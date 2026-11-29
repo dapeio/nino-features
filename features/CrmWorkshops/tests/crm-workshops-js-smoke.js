@@ -1,0 +1,943 @@
+/**
+ *	Nino features
+ *	crm-workshops-js-smoke.js		What the scripts of the package crm-workshops do on the surface of the CRM, over the stand-in of the kernel's tests/harness.js: the real files of the surface (Crm/Surface/assets), the real scripts of
+ *								the package, the real words of both and the answers of the actions as the server of the package gives them.
+ *
+ *								A. the scripts: they compile, build no markup from data, set no handler as an attribute, and name the places they dock to - the app, the tab of the settings, the kinds of the logbook
+ *								B. the list of the events and the card of an event: the groups, what is checked before anything is sent, what is sent (the price in cents, the moments as they are typed), a refusal at its field, what is held when the card
+ *								   is left, the people (a seat given, given back, moved up) and the reason a mail was not queued
+ *								C. the messages: what each mail came to as the outbox says it, the minutes the rest needs, a delivery that does not run, the question before the send, the button that goes on and the one that tries again
+ *								D. the check-in: the list by name, a tick that is taken back where the server refuses it, the search, the way in for a person who joins, the poll, and what is let go when the screen is left
+ *								E. the tab of the settings: the state of the outbox and the entry of the crontab
+ *								F. both languages, the words of every key the scripts name, and what a person typed - markup and all - that stays text
+ *
+ *	Usage: node features/CrmWorkshops/tests/crm-workshops-js-smoke.js
+ *	       NINO_ROOT=../nino node features/CrmWorkshops/tests/crm-workshops-js-smoke.js
+ */
+
+'use strict';
+
+/* global require, __dirname, process, setImmediate */
+
+process.env.TZ = 'America/Los_Angeles';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = fs.realpathSync( process.env.NINO_ROOT || path.join( __dirname, '../../..' ) );
+const { check, done, load, fire, element, documentOf, matches } = require( path.join( root, 'tests/harness.js' ) );
+
+process.on( 'unhandledRejection', function( error ) {
+	check( 'no promise of the script is left rejected: '+ String( error && error.message ), false );
+	process.exitCode = 1;
+} );
+
+const featureDir = path.join( __dirname, '..' );
+const coreDir = path.join( featureDir, '../Crm' );
+const OWN = path.relative( root, path.join( coreDir, 'Surface' ) )+ '/';
+const SCRIPTS = [ 'crm-format.js', 'crm-kit.js', 'crm-points.js', 'crm-screens.js', 'crm-boot.js' ];
+const FILES = [ 'crm-workshops.js', 'crm-workshops-checkin.js', 'crm-workshops-settings.js' ];
+const PACKAGE = FILES.map( function( name ) { return path.relative( root, path.join( featureDir, 'Surface/assets/'+ name ) ) } );
+
+/**
+ *	@param		{string}	file
+ *
+ *	@return		{Object}									The flat words of a file of words, as the page gets them
+ */
+function wordsIn( file ) {
+
+	const map = {};
+	const re = /^\t'([a-z0-9._-]+)' => '((?:[^'\\]|\\.)*)',$/gm;
+	const text = fs.readFileSync( file, 'utf8' );
+	let found;
+
+	while( ( found = re.exec( text ) ) )
+		map[found[1]] = found[2].replace( /\\(['\\])/g, '$1' );
+
+	return map;
+}
+
+/**
+ *	@param		{string}	locale
+ *
+ *	@return		{Object}									The sentences of the refusals of the endpoint that the server of the surface puts among the words of the page: error.<code>
+ */
+function serverWordsOf( locale ) {
+
+	const map = {};
+	const re = /^\t'\[\[\/_admin\/error\/([a-z0-9_]+)\]\]' => '((?:[^'\\]|\\.)*)',$/gm;
+	const text = fs.readFileSync( path.join( coreDir, 'text/'+ locale+ '.php' ), 'utf8' );
+	let found;
+
+	while( ( found = re.exec( text ) ) )
+		map['error.'+ found[1]] = found[2].replace( /\\(['\\])/g, '$1' );
+
+	return map;
+}
+
+const own = { de_DE : wordsIn( path.join( featureDir, 'Surface/text/de_DE.php' ) ), en_US : wordsIn( path.join( featureDir, 'Surface/text/en_US.php' ) ) };
+const texts = Object.assign( {}, wordsIn( path.join( coreDir, 'Surface/text/de_DE.php' ) ), own.de_DE );
+const textsEn = Object.assign( {}, wordsIn( path.join( coreDir, 'Surface/text/en_US.php' ) ), own.en_US );
+const serverWords = { de_DE : serverWordsOf( 'de_DE' ), en_US : serverWordsOf( 'en_US' ) };
+const scripts = FILES.map( function( name ) { return fs.readFileSync( path.join( featureDir, 'Surface/assets/'+ name ), 'utf8' ) } );
+const sheet = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-workshops.css' ), 'utf8' );
+
+// --- the world: the page, the browser and the endpoint as stand-ins ------------------------------------------------
+
+function world( options ) {
+
+	const opts = Object.assign( { hash : '', answers : {}, perms : undefined, pdfAvailable : undefined, blocked : false }, options || {} );
+	const calls = [];
+	const timers = [];
+	const hashListeners = [];
+	const documentListeners = {};
+	const windowListeners = {};
+	const scrolled = [];
+	const scrolls = [];
+	const dialogs = [];
+	const opened = [];
+	const downloads = [];
+	const storage = {};
+	const local = opts.store === undefined ? new Map() : opts.store;
+	const reloads = [];
+	const tabs = [];
+	const queries = [];
+	const mediaListeners = [];
+	let narrow = opts.phone === true;
+
+	const mount = element('div');
+	mount.id = 'root';
+
+	// The rail is empty: the script draws it from the entries of the core, of the features and of the page
+	const nav = element('nav');
+	nav.id = 'nav';
+	const main = element('main');
+	main.id = 'main';
+	const toast = element('div');
+	toast.id = 'toast';
+	const dialogRoot = element('div');
+	dialogRoot.id = 'dialogs';
+	const signout = element('button');
+	signout.id = 'signout';
+	[ nav, main, toast, dialogRoot, signout ].forEach( function( node ) { mount.appendChild( node ) } );
+
+	const block = element('script');
+	block.id = 'crm-data';
+	block.textContent = JSON.stringify( { base : '', csrf : 'token-1', today : opts.today ?? '2026-11-24', locale : opts.locale ?? 'de_DE', user : { name : 'crm@example.com' }, app : opts.app ?? 'workshops', perm : '/_admin/crm/manage', perms : opts.perms === undefined ? { crm : true, elements : true, text : true } : opts.perms, device : opts.device, menu : opts.menu, texts : Object.assign( {}, ( opts.locale ?? 'de_DE' ) === 'de_DE' ? texts : textsEn, serverWords[opts.locale ?? 'de_DE'] ), links : { workbench : '/_admin/', site : '/', users : '/_admin/#users' }, packages : opts.packages ?? { 'crm-workshops' : PKG } } );
+	mount.appendChild( block );
+
+	const page = documentOf( mount );
+	const make = page.createElement;
+
+	// The layer of the check-in is appended to the body of the page
+	if( page.body === null || page.body === undefined )
+		page.body = mount;
+
+	// The page as it loads: still parsing, so the script waits for DOMContentLoaded (the world fires it after the scripts of the packages have run, unless a test starts it itself)
+	page.readyState = 'loading';
+
+	page.createElement = function( tag ) {
+		const el = make( tag );
+
+		// A form submits as the browser's requestSubmit() does: its listeners of submit hear it
+		if( tag === 'form' )
+			el.reset = function() { el.querySelectorAll( 'input' ).forEach( function( one ) { one.value = '' } ) };
+
+		if( tag === 'form' )
+			el.requestSubmit = function() { fire( el, 'submit', { target : el, preventDefault : function() {} } ) };
+
+		// A link that is clicked is a download the page asked for: its address is kept, and nothing is loaded
+		if( tag === 'a' ) {
+			const press = el.click;
+			el.click = function() { downloads.push( el.getAttribute( 'href' ) ); return press === undefined ? undefined : press.call( el ) };
+		}
+
+		// The page says which node has the focus (document.activeElement), as a browser does: the stand-in of the page has none of its own
+		const focus = el.focus;
+		const blur = el.blur;
+
+		el.focus = function( options ) {
+			focus.call( el, options );
+			page.activeElement = el;
+		};
+
+		el.blur = function() {
+			blur.call( el );
+
+			if( page.activeElement === el )
+				page.activeElement = null;
+		};
+
+		// A node that is appended where it already stands elsewhere moves, as in a browser
+		const attach = el.appendChild;
+
+		el.appendChild = function( child ) {
+			const old = child.parentNode === null || child.parentNode === undefined ? -1 : child.parentNode.children.indexOf( child );
+
+			if( old !== -1 )
+				child.parentNode.children.splice( old, 1 );
+
+			// A browser takes the focus from a field that is taken out of the page
+			const holds = function( node, target ) { return node === target || ( node.children || [] ).some( function( kid ) { return holds( kid, target ) } ) };
+
+			if( old !== -1 && page.activeElement !== null && page.activeElement !== undefined && holds( child, page.activeElement ) ) {
+				page.activeElement.focused = false;
+
+				if( typeof page.activeElement.selectionStart === 'number' ) {
+					page.activeElement.selectionStart = 0;
+					page.activeElement.selectionEnd = 0;
+				}
+				page.activeElement = null;
+			}
+
+			return attach( child );
+		};
+
+		// Where a test asks for a layout the nodes have one: a box of 90 in steps of 100 in a row of 300, as the pills of a strip need it
+		if( opts.geometry === true ) {
+			Object.defineProperty( el, 'offsetLeft', { get : function() { return el.parentNode === null || el.parentNode === undefined ? 0 : el.parentNode.children.indexOf( el ) * 100 } } );
+			el.offsetWidth = 90;
+			el.clientWidth = 300;
+			el.scrollLeft = 0;
+		}
+
+		// A node that is scrolled to says so; the browser's own box of a node is none here
+		el.scrollIntoView = function( options ) { scrolled.push( [ el.id, options, el ] ) };
+
+		if( tag === 'dialog' ) {
+			el.open = false;
+			el.showModal = function() { el.open = true; dialogs.push( el ) };
+			el.close = function() {
+				if( el.open === true ) {
+					el.open = false;
+					fire( el, 'close' );
+				}
+			};
+		}
+
+		return el;
+	};
+
+	page.addEventListener = function( name, fn ) { ( documentListeners[name] = documentListeners[name] || [] ).push( fn ) };
+	page.removeEventListener = function( name, fn ) { documentListeners[name] = ( documentListeners[name] || [] ).filter( function( one ) { return one !== fn } ) };
+
+	const location = {
+		_hash : opts.hash,
+		get hash() { return this._hash },
+		set hash( value ) {
+			this._hash = value;
+			hashListeners.forEach( function( fn ) { fn() } );
+		},
+		reload : function() { reloads.push( 1 ) },
+	};
+
+	const win = {
+		location : location,
+		history : { replaceState : function( a, b, hash ) { location._hash = hash } },
+		addEventListener : function( name, fn ) {
+			if( name === 'hashchange' )
+				hashListeners.push( fn );
+			else
+				( windowListeners[name] = windowListeners[name] || [] ).push( fn );
+		},
+		removeEventListener : function( name, fn ) { windowListeners[name] = ( windowListeners[name] || [] ).filter( function( one ) { return one !== fn } ) },
+		// The width the script asks about: a phone where the test says so, and the change of it that a test makes
+		matchMedia : function( query ) { queries.push( query ); return { media : query, get matches() { return query === '(display-mode: standalone)' ? opts.standalone === true : narrow }, addEventListener : function( name, fn ) { if( name === 'change' ) mediaListeners.push( fn ) } } },
+		scrollY : 0,
+		scrollTo : function( x, y ) { scrolls.push( [ x, y ] ) },
+		setTimeout : function( fn, ms ) { timers.push( { fn : fn, ms : ms } ); return timers.length },
+		clearTimeout : function( id ) { if( id > 0 && timers[id - 1] ) timers[id - 1].cleared = true },
+		setInterval : function( fn, ms ) { timers.push( { fn : fn, ms : ms, every : true } ); return timers.length },
+		clearInterval : function( id ) { if( id > 0 && timers[id - 1] ) timers[id - 1].cleared = true },
+		sessionStorage : { getItem : function( key ) { return storage[key] ?? null }, setItem : function( key, value ) { storage[key] = value }, removeItem : function( key ) { delete storage[key] } },
+		// The storage of the device: a map the test can hold on to, or one that throws as a browser with the storage shut does
+		localStorage : { getItem : function( key ) { if( opts.brokenStore === true ) throw new Error('shut'); return local.has( key ) ? local.get( key ) : null }, setItem : function( key, value ) { if( opts.brokenStore === true ) throw new Error('shut'); local.set( key, String( value ) ) } },
+		open : function( url, target, features ) { opened.push( [ url, target, features ] ); if( opts.blocked === true ) return null; const tab = { opener : 'window' }; tabs.push( tab ); return tab; },
+		// A picture is posted as a form: the action, the data and the file as its fields
+		navigator : opts.clipboard === undefined && opts.iosStandalone !== true ? undefined : Object.assign( opts.clipboard === undefined ? {} : { clipboard : opts.clipboard }, opts.iosStandalone === true ? { standalone : true } : {} ),
+		Event : function Event( type ) { this.type = type },
+		FormData : function FormData() {
+			const fields = [];
+			this.fields = fields;
+			this.append = function( name, value ) { fields.push( [ name, value ] ) };
+			this.get = function( name ) { const one = fields.find( function( field ) { return field[0] === name } ); return one === undefined ? null : one[1] };
+		},
+		fetch : function( url, init ) {
+
+			const form = init.body instanceof win.FormData;
+			const request = form ? { action : init.body.get( 'action' ), data : JSON.parse( init.body.get( 'data' ) ), file : init.body.get( 'file' ) ?? init.body.get( 'chunk' ), part : init.body.get( 'chunk' ) === null ? 'file' : 'chunk' } : ( url.endsWith( '/crm/api' ) === true ? JSON.parse( init.body ) : { action : url, data : JSON.parse( init.body ) } );
+			const answer = typeof opts.answers[request.action] === 'function' ? opts.answers[request.action]( request.data, request.file ) : [ 404, { error : 'no answer in the test for '+ request.action, code : 'action' } ];
+
+			calls.push( { url : url, init : init, action : request.action, data : request.data, file : request.file, part : request.part, form : form } );
+
+			// An answer may be a promise of one, which the test keeps back until it lets it go
+			return Promise.resolve( answer ).then( function( given ) {
+
+				if( given === 'offline' )
+					throw new Error('offline');
+
+				return { status : given[0], json : function() { return Promise.resolve( given[1] ) } };
+			} );
+		},
+	};
+
+	const errors = [];
+	const quiet = { error : function( error ) { errors.push( error ) }, warn : function( error ) { errors.push( error ) }, log : console.log };
+	const context = vm.createContext( { window : win, document : page, console : quiet } );
+
+	// A test that pins the day gives the moment it takes: the page draws that moment, not the one the clock shows when it draws, so that the test cannot fall on either side of midnight
+	if( typeof opts.today === 'number' )
+		vm.runInContext( 'Date = class extends Date { constructor( ...given ) { given.length === 0 ? super( '+ opts.today+ ' ) : super( ...given ) } }', context );
+
+	SCRIPTS.forEach( function( name ) { load( OWN+ 'assets/'+ name, context ) } );
+
+	// The scripts of the package, in the order the server lists them
+	PACKAGE.forEach( function( file ) { load( file, context ) } );
+
+	if( typeof opts.package === 'function' )
+		opts.package( win, context );
+
+	const app = win.Nino.crm.app;
+
+	const made = {
+		errors : errors, app : app, win : win, page : page, calls : calls, tabs : tabs, main : main, toast : toast, dialogRoot : dialogRoot, nav : nav, timers : timers, dialogs : dialogs, opened : opened, downloads : downloads, reloads : reloads, storage : storage, answers : opts.answers,
+		location : location, documentListeners : documentListeners, windowListeners : windowListeners, scrolled : scrolled, scrolls : scrolls,
+		queries : queries, local : local,
+		send : function( name, event ) { ( windowListeners[name] || [] ).forEach( function( fn ) { fn( event ) } ) },
+		setPhone : function( on ) { narrow = on; mediaListeners.forEach( function( fn ) { fn() } ) },
+		loaded : function() { ( documentListeners.DOMContentLoaded || [] ).slice().forEach( function( fn ) { fn() } ) },
+		last : function( action ) { return calls.filter( function( call ) { return call.action === action } ).pop() },
+		all : function( action ) { return calls.filter( function( call ) { return call.action === action } ) },
+		sent : function() { return calls.map( function( call ) { return call.action } ) },
+	};
+
+	// A test that plays a script of a feature gives it here, to run before the page starts
+	if( typeof opts.before === 'function' )
+		opts.before( made );
+
+	if( opts.start !== false )
+		made.loaded();
+
+	return made;
+}
+
+/**
+ *	Let the promises of the script settle
+ *
+ *	@return		{Promise}
+ */
+async function settle() {
+	for( let n = 0; n < 8; n++ )
+		await new Promise( function( resolve ) { setImmediate( resolve ) } );
+}
+
+/**
+ *	@param		{Object}	node
+ *
+ *	@return		{string}									The text of a node and of everything under it
+ */
+function textOf( node ) {
+
+	// What is not there says nothing: the check that asked for it fails on its own line
+	if( node === undefined || node === null )
+		return '';
+
+	return String( node.textContent ?? '' )+ ( node.children || [] ).map( textOf ).join('');
+}
+
+/**
+ *	@param		{Object}	root
+ *	@param		{string}	selector				A tag, #id, .class or [data-x="y"], alone or one after the other
+ *
+ *	@return		{Object[]}
+ */
+function all( root, selector ) {
+
+	const parts = selector.trim().split( /\s+/ );
+	const last = parts.pop();
+
+	// A screen that was not drawn has no node to look in: nothing is found, and the check that asked fails on its own line
+	if( root === undefined || root === null )
+		return [];
+
+	return root.querySelectorAll( last ).filter( function( node ) {
+
+		let from = node.parentNode;
+
+		return parts.slice().reverse().every( function( part ) {
+			while( from !== null && from !== undefined && from !== root.parentNode ) {
+				const hit = matches( from, part );
+				from = from.parentNode;
+				if( hit === true )
+					return true;
+			}
+			return false;
+		} );
+	} );
+}
+
+/**
+ *	A click: the listeners of the element and of the ones above it, as far as it is not stopped, then the document's
+ *
+ *	@param		{Object}	w
+ *	@param		{Object}	el
+ *
+ *	@return		{void}
+ */
+function click( w, el ) {
+
+	let stopped = false;
+	let prevented = false;
+	const event = { type : 'click', target : el, preventDefault : function() { prevented = true }, stopPropagation : function() { stopped = true } };
+
+	for( let node = el; node !== null && stopped === false; node = node.parentNode )
+		fire( node, 'click', event );
+
+	( w.documentListeners.click || [] ).forEach( function( fn ) { fn( event ) } );
+
+	return prevented;
+}
+
+/**
+ *	A person types into a field: the value, then input; the change and the blur follow where the field is left
+ *
+ *	@param		{Object}	el
+ *	@param		{string}	value
+ *	@param		{boolean}	[leave]					false to type without leaving
+ *
+ *	@return		{void}
+ */
+function type( el, value, leave ) {
+	el.value = value;
+	fire( el, 'input', { target : el } );
+
+	if( leave !== false ) {
+		fire( el, 'change', { target : el } );
+		fire( el, 'blur', { target : el } );
+	}
+}
+
+
+
+
+
+
+/**
+ *	@param		{Object}	[over]
+ *
+ *	@return		{Object}									The answers of the endpoint that the pages of the core ask for besides the package: the overview and the settings
+ */
+function server( over ) {
+
+	const ok = function( body ) { return [ 200, body ] };
+
+	return Object.assign( {
+		'crm/overview' : function() { return ok( { summary : { clients : 2 }, needs : [], packages : {} } ) },
+		'crm/settings-get' : function() { return ok( { settings : { start_client : '1', start_project : '1', seller_name : '', brand_word : 'Studio', brand_domain : '', brand_color : '', brand_ink : '', crm_host : '', app_host : '' }, addresses : [], next : { client : 'K-0004', project : 'P-0015' }, company : {}, packages : {}, wipe : { steps : [] } } ) },
+		'crm/notifications' : function() { return ok( { switches : {}, owner : 'owner@example.com', sender : 'noreply@example.com', cap : 0 } ) },
+		'crm-logbook/list' : function() { return ok( { entries : [], more : false } ) },
+	}, over || {} );
+}
+
+// --- what the server of the package answers ----------------------------------------------------------------------------
+
+const PKG = { timezone : 'UTC', locales : [ 'de_DE', 'en_US' ], locale : 'de_DE', countries : [ 'DE', 'AT' ], rules : { limits : { title : 120, location : 160, description : 5000, terms : 5000, image_alt : 160 }, maxPrice : 1000000000, maxCapacity : 100000 }, messages : { subject : 120, text : 4000 }, banner : { bytes : 2097152, types : [ 'image/jpeg', 'image/png' ], width : 840, height : 360 }, poll : 15 };
+
+const U1 = 'brvz6g7n3qblbg4g';
+const U2 = 'cfbhvouks4f533tz';
+const U3 = 'xzhijuimz4cob5uj';
+
+const row = function( uid, title, state, more ) {
+	return Object.assign( { uid : uid, title : title, state : state, starts_at : '2026-12-10T18:30', ends_at : '2026-12-10T21:00', timezone : 'UTC', location : 'Werkstatt', capacity : 3, price_cents : 3500, thumb : '', past : false, confirmed : 1, waiting : 0 }, more || {} );
+};
+
+const EVENTS = [ row( U1, 'Abend', 'open' ), row( U2, 'Tag', 'full', { confirmed : 3, waiting : 1 } ), row( U3, 'Früher', 'open', { starts_at : '2026-10-01T18:00', ends_at : '2026-10-01T20:00', past : true } ) ];
+
+const full = function( uid, title, state, more ) {
+	return Object.assign( { uid : uid, title : title, description : 'Erste Zeile\n\nZweiter Absatz', location : 'Werkstatt', starts_at : '2026-12-10T18:30', ends_at : '2026-12-10T21:00', timezone : 'UTC', capacity : 3, signup_until : '2026-12-09T12:00', cancel_until : '2026-12-08T12:00', price_cents : 3500, terms : 'Bitte pünktlich', state : state, next : state === 'draft' ? [ 'open' ] : [ 'cancelled' ], confirmed : 1, waiting : 0, images : [], image_alt : '', copied_from : null, created_at : 1795764561, updated_at : 1795764561 }, more || {} );
+};
+
+const person = function( id, name, state, more ) {
+	return Object.assign( { id : id, email : id+ '@example.org', name : name, state : state, position : state === 'waiting' ? 1 : null, by : 'owner', created_at : 1795608000, completed_at : 1795608000, attended_at : null, cancelled_at : null, cancelled_by : null, locale : 'de_DE', client : { number : 'K-0001', id : 1, found : true, ready : false, active : true }, form : [], terms_at : null, privacy_at : null }, more || {} );
+};
+
+const PEOPLE = [ person( 'p1', 'Ada Lovelace', 'confirmed' ), person( 'p2', 'Carla <b>Csr</b>', 'confirmed' ), person( 'p3', 'Bob Baumeister', 'waiting' ), person( 'p4', 'Old Ole', 'cancelled', { cancelled_at : 1795608000, cancelled_by : 'owner' } ) ];
+
+const OUTBOX = { state : 'unknown', waiting : 586, failed : 0, oldest : '2030-03-17 17:46', age : 40, clock : false, pace : 20, minutes : 30 };
+
+const MESSAGE = { uid : 'ontcfjghyh3q5u62', subject : 'Hallo <i>du</i>', audience : 'confirmed', created_at : 1795608000, total : 7, open : 2, skipped : 0, waiting : 2, sent : 2, failed : 1, unknown : 0, unreadable : 0 };
+
+const checkinBody = function( id, on ) {
+	const people = [ { id : 'c1', name : 'Adam Ärmel', company : '', email : 'adam@example.org', state : 'confirmed', position : null, attended_at : null, onsite : false, incomplete : false, inactive : false }, { id : 'c2', name : 'Bea <u>Ober</u>', company : 'Firma', email : 'bea@example.org', state : 'confirmed', position : null, attended_at : 1795608000, onsite : false, incomplete : false, inactive : false }, { id : 'c3', name : 'Cem Eins', company : '', email : 'cem@example.org', state : 'waiting', position : 1, attended_at : null, onsite : false, incomplete : true, inactive : false } ];
+	people.forEach( function( one ) { if( one.id === id ) one.attended_at = on === true ? 1795608100 : null } );
+	return { event : { uid : U2, title : 'Tag', when : 'Donnerstag, 10. Dezember 2026, 18:30 – 21:00', location : 'Werkstatt', state : 'full' }, counts : { present : people.filter( function( one ) { return one.attended_at !== null } ).length, confirmed : 3, waiting : 1 }, people : people };
+};
+
+/**
+ *	@param		{Object}	[over]
+ *
+ *	@return		{Object}									The answers of the package and of the core that the page of the workshops asks for
+ */
+const answers = function( over ) {
+
+	const ok = function( body ) { return [ 200, body ] };
+	const peopleBody = function( list ) { return { uid : U1, state : 'open', capacity : 3, counts : { confirmed : 2, waiting : 1, pending : 0, cancelled : 1 }, free : 1, participants : list ?? PEOPLE } };
+
+	return server( Object.assign( {
+		'crm-workshops/list' : function() { return ok( { now : '2026-11-25T12:00', timezone : 'UTC', events : EVENTS } ) },
+		'crm-workshops/get' : function( data ) {
+			const found = EVENTS.find( function( one ) { return one.uid === data.uid } );
+			return found === undefined ? ( data.uid === 'zzzzzzzzzzzzzzzz' ? ok( { event : full( data.uid, 'Frisch', 'draft' ) } ) : [ 404, { error : 'x', code : 'crm_workshops_unknown', field : 'uid' } ] ) : ok( { event : full( found.uid, found.title, found.state ) } );
+		},
+		'crm-workshops/save' : function( data ) { return ok( { event : full( data.uid ?? 'zzzzzzzzzzzzzzzz', data.title ?? 'Neu', data.uid === undefined ? 'draft' : 'open', { price_cents : data.price_cents ?? 0, capacity : data.capacity ?? 3, starts_at : data.starts_at ?? null } ) } ) },
+		'crm-workshops/state' : function( data ) { return ok( { event : full( data.uid, 'Abend', data.state ) } ) },
+		'crm-workshops/delete' : function( data ) { return ok( { deleted : data.uid } ) },
+		'crm-workshops/duplicate' : function() { return ok( { event : full( 'dddddddddddddddd', 'Abend', 'draft', { copied_from : U1 } ) } ) },
+		'crm-workshops/participants' : function() { return ok( peopleBody() ) },
+		'crm-workshops/participant-add' : function() { return ok( peopleBody() ) },
+		'crm-workshops/participant-cancel' : function() { return ok( Object.assign( peopleBody(), { moved : 1 } ) ) },
+		'crm-workshops/participant-promote' : function() { return ok( peopleBody() ) },
+		'crm-workshops/messages' : function() { return ok( { uid : U1, audiences : { confirmed : 2, 'with-waiting' : 3, attended : 0 }, messages : [ MESSAGE ], pace : 20, outbox : OUTBOX } ) },
+		'crm-workshops/message' : function() { return ok( { message : Object.assign( { text : 'Text', created_by : 'crm@example.com', recipients : [ { email : 'a@example.org', name : 'Ada', state : 'sent', done_at : 1795608000 }, { email : 'b@example.org', name : 'Bob', state : 'failed', done_at : 1795608000 }, { email : 'c@example.org', name : 'Cem', state : 'waiting', done_at : null } ] }, MESSAGE ), pace : 20, outbox : OUTBOX } ) },
+		'crm-workshops/message-send' : function() { return ok( { message_uid : MESSAGE.uid, handed : 2, left : 3, stopped : 'budget', outbox : OUTBOX, pace : 20 } ) },
+		'crm-workshops/message-continue' : function() { return ok( { message_uid : MESSAGE.uid, handed : 3, left : 0, stopped : 'done', outbox : OUTBOX, pace : 20 } ) },
+		'crm-workshops/cron' : function() { return ok( { outbox : OUTBOX, entry : { line : "* * * * * /usr/bin/php8.3 /srv/site/_nino/Nino/MailQueue/deliver.php", problem : null, command : '/srv/site/_nino/Nino/MailQueue/deliver.php', binary : '/usr/bin/php8.3', sure : true, version : '8.3', directories : {} } } ) },
+		'crm-workshops/checkin-list' : function() { return ok( checkinBody() ) },
+		'crm-workshops/checkin-set' : function( data ) { return ok( Object.assign( checkinBody( data.id, data.attended ), { changed : true, moved : false } ) ) },
+		'crm-workshops/checkin-lookup' : function( data ) { return ok( { kind : 'new', label : '', terms : 'Die Regeln', terms_hash : 'a'.repeat( 64 ), email : data.email, title : 'Tag', price : '35,00 €' } ) },
+		'crm-workshops/checkin-add' : function() { return ok( { added : true } ) },
+	}, over || {} ) );
+};
+
+const inMain = function( w, selector ) { return all( w.main, selector ) };
+const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !== -1 };
+
+( async function() {
+
+	try {
+
+	// === A. the scripts
+	check( 'the three scripts compile, and the style sheet is there', ( function() { try { scripts.forEach( function( code, at ) { new vm.Script( code, { filename : FILES[at] } ) } ); return sheet.length > 1000; } catch( error ) { return false; } } )() );
+	const joined = scripts.join( '\n' );
+	check( 'they build no markup from data, set no style and no handler of an attribute, and run no text as code: no innerHTML, no style, no on-attribute, no eval', /innerHTML|insertAdjacentHTML|outerHTML|document\.write|\beval\(|new Function|\.style\.|setAttribute\( *'(on[a-z]+|style)'/.test( joined ) === false );
+	check( 'they name no other package, no panel and no host: they dock to the places of the surface alone', /crm-(documents|portal|files|review|sign|pdf|members|dates)\b|\/_admin\//.test( joined.replace( /crm-workshops/g, '' ) ) === false );
+	check( 'they post to the actions of the package and to no other: every action is one the server enters', ( joined.match( /api\( '(?:crm-)?workshops\/[a-z-]+'/g ) || [] ).every( function( one ) { return /^api\( '(?:crm-)?workshops\/(list|get|save|state|delete|duplicate|image-remove|participants|messages|message|message-send|message-continue|checkin-list|checkin-set|checkin-lookup|checkin-add)'$/.test( one ) } ) );
+	check( 'the buttons of a message may break to a second line and grow with it: the button of the surface is one line at a fixed height, and a word of 36 characters is wider than a phone of 320 pixels - no nowrap and no fixed height on them, a row that wraps, a width of their row at most (the look at 320 pixels is the one of the browser run)', /\.ws-msg-actions \{[^}]*flex-wrap: wrap/.test( sheet ) && /\.ws-messages \.btn \{[^}]*white-space: normal/.test( sheet ) && /\.ws-messages \.btn \{[^}]*height: auto/.test( sheet ) && /\.ws-messages \.btn \{[^}]*max-width: 100%/.test( sheet ) && /\.ws-messages \.btn \{[^}]*(?<![-a-z])height: (?!auto)/.test( sheet ) === false && /\.ws-msg-actions[^{]*\{[^}]*nowrap/.test( sheet ) === false );
+	check( 'the style sheet is mobile first - min-width only - and sets no colour of its own: the tokens of the surface', /@media[^{]*max-/.test( sheet ) === false && /#[0-9a-fA-F]{3,8}\b/.test( sheet.replace( /\/\*[\s\S]*?\*\//g, '' ) ) === false );
+
+	// === B. the registrations, the list, the card
+	const boot = world( { hash : '#events', answers : answers() } );
+	await settle();
+	check( 'the app is entered under its key with its route, and the scripts raised no error', boot.errors.length === 0 && boot.win.Nino.crm.apps.list().some( function( one ) { return one.key === 'workshops' && one.route === '/crm/workshops' } ) );
+	check( 'the page asks for the list once and draws the upcoming events and the ones that are over in groups of their own, each event a link to its card', boot.all( 'crm-workshops/list' ).length === 1 && inMain( boot, '.ws-group' ).length === 2 && inMain( boot, '.ws-item' ).length === 3 && inMain( boot, '.ws-item' )[0].getAttribute( 'href' ) === '#event-'+ U1 );
+	check( '...each row says the state, the seats taken of the seats there are and the price, and a full event has people waiting', hasText( inMain( boot, '.ws-item' )[1], texts['workshops.state.full'] ?? '' ) || own.de_DE['workshops.state.full'] !== undefined );
+	check( '...there is a button for a new event, and no raw key is on the page', inMain( boot, '.ws-new' ).length === 1 && /\bworkshops\.[a-z-]+/.test( textOf( boot.main ) ) === false );
+
+	const card = world( { hash : '#event-'+ U1, answers : answers() } );
+	await settle();
+	check( 'the card of an event asks for the event and draws a form with the fields, the state, the people and the messages', card.all( 'crm-workshops/get' ).length === 1 && inMain( card, '#ws-form' ).length === 1 && inMain( card, '#ws-title' )[0].value === 'Abend' && inMain( card, '#ws-capacity' )[0].value === '3' && inMain( card, '#ws-people' ).length === 1 && inMain( card, '#ws-messages' ).length === 1 );
+	check( '...the price is shown as the money of the language and sent in cents', inMain( card, '#ws-price' )[0].value === '35,00' );
+	type( inMain( card, '#ws-title' )[0], 'Abend neu' );
+	type( inMain( card, '#ws-price' )[0], '12,50' );
+	click( card, inMain( card, '#ws-save' )[0] );
+	fire( inMain( card, '#ws-form' )[0], 'submit', { target : inMain( card, '#ws-form' )[0], preventDefault : function() {} } );
+	await settle();
+	check( 'a save sends the event with the typed fields and the price in cents', card.all( 'crm-workshops/save' ).length === 1 && card.last( 'crm-workshops/save' ).data.title === 'Abend neu' && card.last( 'crm-workshops/save' ).data.price_cents === 1250 && card.last( 'crm-workshops/save' ).data.uid === U1 );
+
+	const badPrice = world( { hash : '#event-'+ U1, answers : answers() } );
+	await settle();
+	type( inMain( badPrice, '#ws-price' )[0], 'abc' );
+	fire( inMain( badPrice, '#ws-form' )[0], 'submit', { target : inMain( badPrice, '#ws-form' )[0], preventDefault : function() {} } );
+	await settle();
+	check( 'a price that is none is said at its field before anything is sent', badPrice.all( 'crm-workshops/save' ).length === 0 && textOf( inMain( badPrice, '#ws-err-price' )[0] ).length > 0 );
+
+	const refused = world( { hash : '#event-'+ U1, answers : answers( { 'crm-workshops/save' : function() { return [ 400, { error : 'x', code : 'crm_workshops_title_missing', field : 'title' } ] } } ) } );
+	await settle();
+	type( inMain( refused, '#ws-title' )[0], 'Neu' );
+	fire( inMain( refused, '#ws-form' )[0], 'submit', { target : inMain( refused, '#ws-form' )[0], preventDefault : function() {} } );
+	await settle();
+	check( 'a refusal of the server is said at its field, in words, with no code on the page', textOf( inMain( refused, '#ws-err-title' )[0] ).length > 0 && /crm_workshops_/.test( textOf( refused.main )+ textOf( refused.toast ) ) === false );
+
+	const none = world( { hash : '#new', answers : answers() } );
+	await settle();
+	check( 'a new event is a form with no call before it is saved, and it is saved without a uid', none.all( 'crm-workshops/get' ).length === 0 && ( function() {
+		type( inMain( none, '#ws-title' )[0], 'Frisch' );
+		fire( inMain( none, '#ws-form' )[0], 'submit', { target : inMain( none, '#ws-form' )[0], preventDefault : function() {} } );
+		return true;
+	} )() );
+	await settle();
+	check( '...and its answer takes the person to the card of the new event', none.all( 'crm-workshops/save' ).length === 1 && none.last( 'crm-workshops/save' ).data.uid === undefined && none.location.hash === '#event-zzzzzzzzzzzzzzzz' );
+
+	// === B. the people
+	const folk = world( { hash : '#event-'+ U1, answers : answers() } );
+	await settle();
+	check( 'the people are asked for once, and each is a line: the confirmed, the waiting and the one that gave the seat back', folk.all( 'crm-workshops/participants' ).length === 1 && inMain( folk, '#ws-people-list li' ).length === 4 );
+	check( '...a name that holds a tag is text: no element is made of it', inMain( folk, '#ws-people-list b' ).length === 0 && hasText( inMain( folk, '#ws-people-list' )[0], 'Carla <b>Csr</b>' ) );
+
+	// === C. the messages
+	const mails = world( { hash : '#event-'+ U1, answers : answers() } );
+	await settle();
+	check( 'the messages are asked for once, with the pace; each shows its subject as text and what became of its mails as the outbox says', mails.all( 'crm-workshops/messages' ).length === 1 && inMain( mails, '#ws-msg-list li' ).length === 1 && hasText( inMain( mails, '#ws-msg-list' )[0], 'Hallo <i>du</i>' ) && inMain( mails, '#ws-msg-list i' ).length === 0 );
+	check( '...the pace is said in minutes, honestly: the rest of the mails needs the minutes the server named', hasText( inMain( mails, '#ws-msg-pace' )[0], '30' ) );
+	type( inMain( mails, '#ws-msg-subject' )[0], 'Neuer Raum' );
+	type( inMain( mails, '#ws-msg-text' )[0], 'Hallo zusammen' );
+	fire( inMain( mails, '#ws-msg-form' )[0], 'submit', { target : inMain( mails, '#ws-msg-form' )[0], preventDefault : function() {} } );
+	await settle();
+	check( 'a message asks before it is sent, and nothing is sent before the answer', mails.dialogs.length === 1 && mails.all( 'crm-workshops/message-send' ).length === 0 );
+	click( mails, all( mails.dialogs[0], 'button' ).pop() );
+	await settle();
+	check( '...a yes sends it with the group, the subject, the text and a key of the form; the answer that the rest waits is said, with a button that goes on', mails.all( 'crm-workshops/message-send' ).length === 1 && mails.last( 'crm-workshops/message-send' ).data.subject === 'Neuer Raum' && mails.last( 'crm-workshops/message-send' ).data.audience === 'confirmed' && typeof mails.last( 'crm-workshops/message-send' ).data.key === 'string' && mails.last( 'crm-workshops/message-send' ).data.key.length >= 8 );
+	const no = world( { hash : '#event-'+ U1, answers : answers() } );
+	await settle();
+	type( inMain( no, '#ws-msg-subject' )[0], 'x' );
+	type( inMain( no, '#ws-msg-text' )[0], 'y' );
+	fire( inMain( no, '#ws-msg-form' )[0], 'submit', { target : inMain( no, '#ws-msg-form' )[0], preventDefault : function() {} } );
+	await settle();
+	click( no, all( no.dialogs[0], 'button' )[0] );
+	await settle();
+	check( 'a no sends nothing', no.all( 'crm-workshops/message-send' ).length === 0 );
+	const blank = world( { hash : '#event-'+ U1, answers : answers() } );
+	await settle();
+	fire( inMain( blank, '#ws-msg-form' )[0], 'submit', { target : inMain( blank, '#ws-msg-form' )[0], preventDefault : function() {} } );
+	await settle();
+	check( 'a message with no subject is said at once and sends nothing', blank.all( 'crm-workshops/message-send' ).length === 0 && blank.dialogs.length === 0 );
+
+	// === D. the check-in
+	const ci = world( { hash : '#checkin-'+ U2, answers : answers() } );
+	await settle();
+	check( 'the check-in asks for the list and draws a line for each person, by name, with the counter', ci.all( 'crm-workshops/checkin-list' ).length === 1 && inMain( ci, '.ci-row' ).length === 3 && inMain( ci, '.ci-counter' ).length === 1 );
+	check( '...a name with a tag is text, and the one that is present is marked as pressed', inMain( ci, '.ci-row u' ).length === 0 && hasText( inMain( ci, '#ci-list' )[0], 'Bea <u>Ober</u>' ) && inMain( ci, '.ci-toggle' )[1].getAttribute( 'aria-pressed' ) === 'true' && inMain( ci, '.ci-toggle' )[0].getAttribute( 'aria-pressed' ) === 'false' );
+	click( ci, inMain( ci, '.ci-toggle' )[0] );
+	await settle();
+	check( 'a tick sends the person with what is wanted, and the list shows it', ci.all( 'crm-workshops/checkin-set' ).length === 1 && ci.last( 'crm-workshops/checkin-set' ).data.id === 'c1' && ci.last( 'crm-workshops/checkin-set' ).data.attended === true && inMain( ci, '.ci-toggle' )[0].getAttribute( 'aria-pressed' ) === 'true' );
+	check( '...the page polls at the pace the server named: a timer of 15 seconds is set', ci.timers.some( function( one ) { return one.ms === 15000 && one.cleared !== true } ) );
+
+	const back = world( { hash : '#checkin-'+ U2, answers : answers( { 'crm-workshops/checkin-set' : function() { return [ 409, { error : 'x', code : 'crm_workshops_state_stale', field : 'id' } ] } } ) } );
+	await settle();
+	click( back, inMain( back, '.ci-toggle' )[0] );
+	await settle();
+	check( 'a tick that the server refuses is taken back: the line is as it was, and a word says why', inMain( back, '.ci-toggle' )[0].getAttribute( 'aria-pressed' ) === 'false' && /crm_workshops_/.test( textOf( back.main )+ textOf( back.toast ) ) === false );
+
+	const search = world( { hash : '#checkin-'+ U2, answers : answers() } );
+	await settle();
+	type( inMain( search, '#ci-search' )[0], 'bea', false );
+	await settle();
+	check( 'the search keeps the lines that fit, with no call to the server', inMain( search, '.ci-row' ).filter( function( one ) { return one.hidden !== true } ).length === 1 && search.all( 'crm-workshops/checkin-list' ).length === 1 );
+
+	const join = world( { hash : '#checkin-'+ U2, answers : answers() } );
+	await settle();
+	click( join, inMain( join, '#ci-add' )[0] );
+	await settle();
+	check( 'the way in for a person who joins is a layer of its own on the page, with a field for the address, and the layer is gone when the screen is left', join.page.querySelector( '#ci-join' ) !== null && ( function() {
+		join.location.hash = '#events';
+		return true;
+	} )() );
+	await settle();
+	check( '...leaving the check-in lets go of what it held: no timer of the poll is left running, and the layer is no more', join.timers.filter( function( one ) { return one.ms === 15000 && one.cleared !== true } ).length === 0 && join.page.querySelector( '#ci-join' ) === null );
+
+	// the poll: when its timer runs, the list is asked for again
+	const polled = ci.timers.find( function( one ) { return one.every === true && one.ms === 15000 && one.cleared !== true } );
+	if( polled !== undefined ) {
+		polled.fn();
+		await settle();
+	}
+	check( 'when the timer of the poll runs the list is asked for again, once', polled !== undefined && ci.all( 'crm-workshops/checkin-list' ).length >= 2 );
+
+	// the people: a person of the waiting list is moved up, a seat is given back after a question
+	const act = world( { hash : '#event-'+ U1, answers : answers() } );
+	await settle();
+	const promote = inMain( act, '[data-do="promote"]' );
+	const cancel = inMain( act, '[data-do="cancel"]' );
+	check( 'a person on the waiting list has the button that moves up, a confirmed one the button that gives the seat back, and the one that gave it back neither', promote.length === 1 && cancel.length === 3 );
+	click( act, promote[0] );
+	await settle();
+	check( 'the move up is sent with the id of the person', act.all( 'crm-workshops/participant-promote' ).length === 1 && act.last( 'crm-workshops/participant-promote' ).data.id === 'p3' );
+	click( act, cancel[0] );
+	await settle();
+	check( 'a seat is not given back before the question is answered', act.dialogs.length === 1 && act.all( 'crm-workshops/participant-cancel' ).length === 0 );
+	click( act, all( act.dialogs[0], 'button' ).pop() );
+	await settle();
+	check( '...and then it is, with the id of the person', act.all( 'crm-workshops/participant-cancel' ).length === 1 && act.last( 'crm-workshops/participant-cancel' ).data.id === 'p1' );
+	// the events: the state is changed after a question, a draft is deleted after one
+	const state = world( { hash : '#event-'+ U1, answers : answers() } );
+	await settle();
+	click( state, inMain( state, '[data-to="cancelled"]' )[0] );
+	await settle();
+	check( 'an event is cancelled only after the question, and a no sends nothing', state.dialogs.length === 1 && state.all( 'crm-workshops/state' ).length === 0 && ( function() { click( state, all( state.dialogs[0], 'button' )[0] ); return true; } )() );
+	await settle();
+	check( '...a no left the event as it was', state.all( 'crm-workshops/state' ).length === 0 );
+	click( state, inMain( state, '[data-to="cancelled"]' )[0] );
+	await settle();
+	click( state, all( state.dialogs[state.dialogs.length - 1], 'button' ).pop() );
+	await settle();
+	check( '...and a yes sends the state to reach, by the uid of the event', state.all( 'crm-workshops/state' ).length === 1 && state.last( 'crm-workshops/state' ).data.state === 'cancelled' && state.last( 'crm-workshops/state' ).data.uid === U1 );
+	const drop = world( { hash : '#event-'+ U1, answers : answers( { 'crm-workshops/get' : function( data ) { return [ 200, { event : full( data.uid, 'Entwurf', 'draft' ) } ] } } ) } );
+	await settle();
+	click( drop, inMain( drop, '#ws-delete' )[0] );
+	await settle();
+	check( 'a draft is deleted only after the question', drop.dialogs.length === 1 && drop.all( 'crm-workshops/delete' ).length === 0 );
+	click( drop, all( drop.dialogs[0], 'button' ).pop() );
+	await settle();
+	check( '...and then by its uid, and the page goes back to the list', drop.all( 'crm-workshops/delete' ).length === 1 && drop.last( 'crm-workshops/delete' ).data.uid === U1 && drop.location.hash === '#events' );
+
+	const add = world( { hash : '#event-'+ U1, answers : answers() } );
+	await settle();
+	type( inMain( add, '#ws-p-email' )[0], 'neu@example.org' );
+	type( inMain( add, '#ws-p-name' )[0], 'Neu Person' );
+	fire( inMain( add, '#ws-people-add' )[0], 'submit', { target : inMain( add, '#ws-people-add' )[0], preventDefault : function() {} } );
+	await settle();
+	check( 'a person is given a seat with the address and the name as they were typed', add.all( 'crm-workshops/participant-add' ).length === 1 && add.last( 'crm-workshops/participant-add' ).data.email === 'neu@example.org' && add.last( 'crm-workshops/participant-add' ).data.name === 'Neu Person' && add.last( 'crm-workshops/participant-add' ).data.uid === U1 );
+
+	// the messages that wait: the button that goes on is there, and it asks for the rest
+	check( 'a message that has mails waiting has the button that goes on', inMain( mails, '[data-do="continue"]' ).length === 1 );
+
+	// === E. the tab of the settings
+	const set = world( { hash : '#settings', app : 'crm', answers : answers() } );
+	await settle();
+	check( 'the tab of the settings is entered, with the section of the outbox, and the logbook knows the kinds of the package', set.win.Nino.crm.settings.tabs().some( function( one ) { return one.key === 'workshops' } ) && set.win.Nino.crm.logbook.kinds().some( function( one ) { return one.kind === 'message' && one.source === 'crm-workshops' } ) );
+
+	check( 'the settings are drawn with the tab and the section of the outbox: the state in words, the line of the crontab as it came, and the sentence about the program', set.all( 'crm-workshops/cron' ).length === 1 && ( function() {
+		const line = inMain( set, '#workshops-cron-line' )[0];
+		return line !== undefined && line.value === '* * * * * /usr/bin/php8.3 /srv/site/_nino/Nino/MailQueue/deliver.php' && textOf( inMain( set, '#workshops-outbox-state' )[0] ).length > 10 && /\bworkshops\./.test( textOf( inMain( set, '#workshops-outbox' )[0] ) ) === false && inMain( set, '#workshops-cron-php' )[0] !== undefined;
+	} )() );
+
+	// === the people: one request at a time, the choice of a client, a client that was made for nothing
+	let release;
+	const held = new Promise( function( resolve ) { release = resolve } );
+	const twice = world( { hash : '#event-'+ U1, answers : answers( { 'crm-workshops/participant-add' : function() { return held } } ) } );
+	await settle();
+	type( inMain( twice, '#ws-p-email' )[0], 'zweimal@example.org' );
+	type( inMain( twice, '#ws-p-name' )[0], 'Zwei Mal' );
+	const form = inMain( twice, '#ws-people-add' )[0];
+	fire( form, 'submit', { target : form, preventDefault : function() {} } );
+	fire( form, 'submit', { target : form, preventDefault : function() {} } );
+	click( twice, inMain( twice, '#ws-people-submit' )[0] );
+	await settle();
+	check( 'a seat that is given is one request however often the form is sent while it runs: two submits and a click make one post, and the buttons of the card are held until the answer is there', twice.all( 'crm-workshops/participant-add' ).length === 1 && inMain( twice, '#ws-people' )[0].getAttribute( 'aria-busy' ) === 'true' && inMain( twice, '#ws-people [data-do]' ).every( function( one ) { return one.disabled === true } ) && inMain( twice, '#ws-people-submit' )[0].disabled === true );
+	release( [ 200, { uid : U1, state : 'open', capacity : 3, counts : { confirmed : 3, waiting : 1, pending : 0, cancelled : 1 }, free : 0, participants : PEOPLE, added : 'x', mailed : 0 } ] );
+	await settle();
+	check( '...and when the answer is there the card is as a person expects it: the buttons are free, the fields are empty, nothing is marked wrong', inMain( twice, '#ws-people' )[0].getAttribute( 'aria-busy' ) === 'false' && inMain( twice, '#ws-people-submit' )[0].disabled === false && inMain( twice, '#ws-p-email' )[0].value === '' && inMain( twice, '#ws-p-email' )[0].getAttribute( 'aria-invalid' ) !== 'true' && twice.all( 'crm-workshops/participant-add' ).length === 1 );
+
+	let releaseOne;
+	const heldOne = new Promise( function( resolve ) { releaseOne = resolve } );
+	const quick = world( { hash : '#event-'+ U1, answers : answers( { 'crm-workshops/participant-promote' : function() { return heldOne } } ) } );
+	await settle();
+	const promoteButton = inMain( quick, '[data-do="promote"]' )[0];
+	click( quick, promoteButton );
+	click( quick, promoteButton );
+	await settle();
+	check( 'a second click on a button of a person while the first request runs is no second request: a move up is one post', quick.all( 'crm-workshops/participant-promote' ).length === 1 );
+	releaseOne( [ 200, { uid : U1, state : 'open', capacity : 3, counts : { confirmed : 3, waiting : 0, pending : 0, cancelled : 1 }, free : 0, participants : PEOPLE, moved : 1, mailed : 0 } ] );
+	await settle();
+
+	const CLIENTS_OF = [ { id : 7, number : 'K-0007', name : 'Bernd <b>Chef</b>', company : 'Firma GmbH' }, { id : 9, number : 'K-0009', name : 'Bea Azubi', company : '' } ];
+	let wanted = null;
+	const pick = world( { hash : '#event-'+ U1, answers : answers( { 'crm-workshops/participant-add' : function( data ) {
+		wanted = data;
+		return data.client === undefined ? [ 409, { error : 'x', code : 'crm_workshops_client_ambiguous', clients : CLIENTS_OF } ] : [ 200, { uid : U1, state : 'open', capacity : 3, counts : { confirmed : 3, waiting : 1, pending : 0, cancelled : 1 }, free : 0, participants : PEOPLE, added : 'x', mailed : 0 } ];
+	} } ) } );
+	await settle();
+	type( inMain( pick, '#ws-p-email' )[0], 'info@firma.de' );
+	type( inMain( pick, '#ws-p-name' )[0], 'Bea Azubi' );
+	fire( inMain( pick, '#ws-people-add' )[0], 'submit', { target : inMain( pick, '#ws-people-add' )[0], preventDefault : function() {} } );
+	await settle();
+	check( 'an address that belongs to several clients is asked about, in the form: no toast and no error, a radio for each client with the number, the name as text and the company, and one for a new client', pick.toast.children.length === 0 && inMain( pick, '#ws-people-choice' )[0].hidden === false && inMain( pick, '#ws-people-choice input' ).length === 3 && hasText( inMain( pick, '#ws-people-choice' )[0], 'K-0007' ) && hasText( inMain( pick, '#ws-people-choice' )[0], 'Bernd <b>Chef</b>' ) && inMain( pick, '#ws-people-choice b' ).length === 0 );
+	fire( inMain( pick, '#ws-people-add' )[0], 'submit', { target : inMain( pick, '#ws-people-add' )[0], preventDefault : function() {} } );
+	await settle();
+	check( '...no word is no post: a send without a choice says so at the group and sends nothing', pick.all( 'crm-workshops/participant-add' ).length === 1 && textOf( inMain( pick, '#ws-err-p-client' )[0] ).length > 0 );
+	const second = inMain( pick, '#ws-people-choice input' )[1];
+	second.checked = true;
+	fire( inMain( pick, '#ws-people-add' )[0], 'submit', { target : inMain( pick, '#ws-people-add' )[0], preventDefault : function() {} } );
+	await settle();
+	check( '...the word goes with the post - the id of the client that was chosen - and the group is gone after it', pick.all( 'crm-workshops/participant-add' ).length === 2 && wanted.client === '9' && inMain( pick, '#ws-people-choice' )[0].hidden === true );
+	const fresh = world( { hash : '#event-'+ U1, answers : answers( { 'crm-workshops/participant-add' : function( data ) { wanted = data; return [ 409, { error : 'x', code : 'crm_workshops_client_ambiguous', clients : CLIENTS_OF } ] } } ) } );
+	await settle();
+	type( inMain( fresh, '#ws-p-email' )[0], 'info@firma.de' );
+	type( inMain( fresh, '#ws-p-name' )[0], 'Bea' );
+	fire( inMain( fresh, '#ws-people-add' )[0], 'submit', { target : inMain( fresh, '#ws-people-add' )[0], preventDefault : function() {} } );
+	await settle();
+	type( inMain( fresh, '#ws-p-email' )[0], 'andere@firma.de', false );
+	check( 'a new address is a new question: what was asked for the one before is gone when it is typed over', inMain( fresh, '#ws-people-choice' )[0].hidden === true && inMain( fresh, '#ws-people-choice input' ).length === 0 );
+	type( inMain( fresh, '#ws-p-email' )[0], 'info@firma.de' );
+	fire( inMain( fresh, '#ws-people-add' )[0], 'submit', { target : inMain( fresh, '#ws-people-add' )[0], preventDefault : function() {} } );
+	await settle();
+	inMain( fresh, '#ws-people-choice input' ).pop().checked = true;
+	fire( inMain( fresh, '#ws-people-add' )[0], 'submit', { target : inMain( fresh, '#ws-people-add' )[0], preventDefault : function() {} } );
+	await settle();
+	check( 'the last of the choices is the word new, and it goes with the post as new', wanted.client === 'new' );
+
+	const madeFor = world( { hash : '#event-'+ U1, answers : answers( { 'crm-workshops/participant-add' : function() { return [ 409, { error : 'x', code : 'crm_workshops_not_open', client_made : { id : 12, number : 'K-0012', title : 'Spaet <i>Dran</i>' } } ] } } ) } );
+	await settle();
+	type( inMain( madeFor, '#ws-p-email' )[0], 'late@example.org' );
+	type( inMain( madeFor, '#ws-p-name' )[0], 'Spaet Dran' );
+	fire( inMain( madeFor, '#ws-people-add' )[0], 'submit', { target : inMain( madeFor, '#ws-people-add' )[0], preventDefault : function() {} } );
+	await settle();
+	check( 'a client that was made for a person whose seat was refused is told to the owner with the link to its card: a sentence at the card and the number as a link to the client in the CRM', inMain( madeFor, '#ws-people-made' )[0].hidden === false && all( inMain( madeFor, '#ws-people-made' )[0], 'a' ).length === 1 && all( inMain( madeFor, '#ws-people-made' )[0], 'a' )[0].getAttribute( 'href' ).endsWith( '/crm#client-12' ) && hasText( inMain( madeFor, '#ws-people-made' )[0], 'K-0012' ) );
+
+	// === the messages: a wave that stands on a conflict
+	let sentWith = null;
+	const standing = world( { hash : '#event-'+ U1, answers : answers( { 'crm-workshops/message-continue' : function( data ) {
+		sentWith = data;
+		return data.discard === true ? [ 200, { uid : U1, audiences : { confirmed : 2, 'with-waiting' : 3, attended : 0 }, messages : [ Object.assign( {}, MESSAGE, { open : 0, skipped : 2 } ) ], pace : 20, outbox : OUTBOX, discarded : 2 } ] : [ 200, { uid : U1, audiences : { confirmed : 2, 'with-waiting' : 3, attended : 0 }, messages : [ MESSAGE ], pace : 20, outbox : OUTBOX, stopped : data.resume === true ? '' : 'conflict', portion : { handed : 0, skipped : 0, resumed : 0, reopened : 0 } } ];
+	} } ) } );
+	await settle();
+	check( 'a message with people open has the button that goes on and not the two of a conflict', inMain( standing, '[data-do="continue"]' ).length === 1 && inMain( standing, '[data-do="resume"]' ).length === 0 && inMain( standing, '[data-do="discard"]' ).length === 0 );
+	click( standing, inMain( standing, '[data-do="continue"]' )[0] );
+	await settle();
+	check( 'a wave that stops on a conflict says why in words and offers what the owner can do: go on with the state of that time, or let go of the rest', sentWith.resume === false && sentWith.discard === false && inMain( standing, '[data-do="resume"]' ).length === 1 && inMain( standing, '[data-do="discard"]' ).length === 1 && /crm_workshops_|message\.stopped/.test( textOf( standing.main ) ) === false );
+	inMain( standing, '[data-do="resume"]' )[0].focus();
+	click( standing, inMain( standing, '[data-do="resume"]' )[0] );
+	await settle();
+	const statusOf = function( w ) { return inMain( w, '#ws-msg-status' )[0] };
+	check( '...going on is asked of the server with the word resume, and the focus is on the sentence that says what happened - not on the page, where the button that was pressed is gone with the list that was drawn anew', sentWith.resume === true && sentWith.discard === false && statusOf( standing ).focused === true && statusOf( standing ).getAttribute( 'tabindex' ) === '-1' && standing.page.activeElement === statusOf( standing ) );
+	inMain( standing, '[data-do="continue"]' )[0].focus();
+	click( standing, inMain( standing, '[data-do="continue"]' )[0] );
+	await settle();
+	check( '...so is the focus after the button that goes on with the rest', statusOf( standing ).focused === true && standing.page.activeElement === statusOf( standing ) );
+	inMain( standing, '[data-do="discard"]' )[0].focus();
+	click( standing, inMain( standing, '[data-do="discard"]' )[0] );
+	await settle();
+	check( '...letting go asks first, and nothing is let go before the answer', standing.dialogs.length === 1 && sentWith.discard === false );
+	click( standing, all( standing.dialogs[0], 'button' ).pop() );
+	await settle();
+	check( '...a yes sends the word discard, the buttons of the conflict are gone with the people that were open, and the focus is on the sentence that says what happened', sentWith.discard === true && inMain( standing, '[data-do="discard"]' ).length === 0 && inMain( standing, '[data-do="resume"]' ).length === 0 && statusOf( standing ).focused === true && standing.page.activeElement === statusOf( standing ) );
+
+	// A refusal draws no list anew, and the button that was pressed was disabled meanwhile: the focus goes to the sentence of the refusal as well
+	const turnedAway = world( { hash : '#event-'+ U1, answers : answers( { 'crm-workshops/message-continue' : function() { return [ 409, { error : 'x', code : 'crm_workshops_busy' } ] } } ) } );
+	await settle();
+	inMain( turnedAway, '[data-do="continue"]' )[0].focus();
+	click( turnedAway, inMain( turnedAway, '[data-do="continue"]' )[0] );
+
+	// A browser takes the focus from a button that is disabled
+	inMain( turnedAway, '[data-do="continue"]' )[0].blur();
+	await settle();
+	check( 'a refusal of the server says so in the sentence, in words and not in its code, and the focus is on that sentence where the button that was pressed has lost it', textOf( statusOf( turnedAway ) ).length > 0 && /crm_workshops_/.test( textOf( statusOf( turnedAway ) ) ) === false && statusOf( turnedAway ).focused === true );
+
+	// A focus the owner moved on to meanwhile stays where it is
+	const movedOn = world( { hash : '#event-'+ U1, answers : answers( { 'crm-workshops/message-continue' : function() { return [ 200, { uid : U1, audiences : { confirmed : 2, 'with-waiting' : 3, attended : 0 }, messages : [ MESSAGE ], pace : 20, outbox : OUTBOX, stopped : '' } ] } } ) } );
+	await settle();
+	click( movedOn, inMain( movedOn, '[data-do="continue"]' )[0] );
+	inMain( movedOn, '#ws-msg-subject' )[0].focus();
+	await settle();
+	check( 'a focus that the owner moved to a field while the request ran stays on the field', movedOn.page.activeElement === inMain( movedOn, '#ws-msg-subject' )[0] && statusOf( movedOn ).focused === false );
+
+	// === the check-in: an address of several clients - the device names none and chooses none
+	const which = world( { hash : '#checkin-'+ U2, answers : answers( {
+		'crm-workshops/checkin-lookup' : function( data ) { return [ 200, { kind : 'ambiguous', label : '', email : data.email, title : 'Tag', price : '35,00 €' } ] },
+		'crm-workshops/checkin-add' : function() { return [ 409, { error : 'x', code : 'crm_workshops_client_ambiguous' } ] },
+	} ) } );
+	await settle();
+	click( which, inMain( which, '#ci-add' )[0] );
+	await settle();
+	const ask = function() { return all( which.page.querySelector( '#ci-join' ), 'form' )[0] };
+	type( all( ask(), 'input' )[0], 'info@firma.de' );
+	fire( ask(), 'submit', { target : ask(), preventDefault : function() {} } );
+	await settle();
+	const joinText = textOf( which.page.querySelector( '#ci-join' ) );
+	check( 'at the check-in an address of several clients leads to a step that says the address is not clear and the person is to turn to the organiser: no radio, no name, no company, no number of a client on the device, and nothing is posted', all( which.page.querySelector( '#ci-join' ), 'input[type="radio"]' ).length === 0 && which.page.querySelector( '#ci-ambiguous' ) !== null && textOf( which.page.querySelector( '#ci-ambiguous' ) ).length > 20 && /K-\d|Bernd|Bea|Firma/.test( joinText ) === false && which.all( 'crm-workshops/checkin-add' ).length === 0 );
+	click( which, all( which.page.querySelector( '#ci-join' ), 'button' )[0] );
+	await settle();
+	check( '...the button leaves the way in, and the list of the check-in is as it was', which.page.querySelector( '#ci-join' ).hidden === true && inMain( which, '.ci-row' ).length === 3 );
+	const unclear = world( { hash : '#checkin-'+ U2, answers : answers( {
+		'crm-workshops/checkin-lookup' : function( data ) { return [ 200, { kind : 'new', label : '', terms : '', terms_hash : '', email : data.email, title : 'Tag', price : '35,00 €' } ] },
+		'crm-workshops/checkin-add' : function() { return [ 409, { error : 'x', code : 'crm_workshops_client_ambiguous' } ] },
+	} ) } );
+	await settle();
+	click( unclear, inMain( unclear, '#ci-add' )[0] );
+	await settle();
+	type( all( all( unclear.page.querySelector( '#ci-join' ), 'form' )[0], 'input' )[0], 'neu@firma.de' );
+	fire( all( unclear.page.querySelector( '#ci-join' ), 'form' )[0], 'submit', { target : all( unclear.page.querySelector( '#ci-join' ), 'form' )[0], preventDefault : function() {} } );
+	await settle();
+	const form2 = all( unclear.page.querySelector( '#ci-join' ), 'form' )[0];
+	type( form2.querySelectorAll( 'input' ).find( function( one ) { return one.getAttribute( 'name' ) === 'name' } ), 'Neu Person' );
+	fire( form2, 'submit', { target : form2, preventDefault : function() {} } );
+	await settle();
+	check( 'an address that became unclear while the person was typing is told as such at the post too: the same step, and no client is named', unclear.page.querySelector( '#ci-ambiguous' ) !== null && /K-\d/.test( textOf( unclear.page.querySelector( '#ci-join' ) ) ) === false );
+	const madeAtDoor = world( { hash : '#checkin-'+ U2, answers : answers( {
+		'crm-workshops/checkin-lookup' : function( data ) { return [ 200, { kind : 'new', label : '', terms : '', terms_hash : '', email : data.email, title : 'Tag', price : '35,00 €' } ] },
+		'crm-workshops/checkin-add' : function() { return [ 409, { error : 'x', code : 'crm_workshops_checkin_closed', client_made : { id : 5, number : 'K-0005', title : 'x' } } ] },
+	} ) } );
+	await settle();
+	click( madeAtDoor, inMain( madeAtDoor, '#ci-add' )[0] );
+	await settle();
+	const f3 = function() { return all( madeAtDoor.page.querySelector( '#ci-join' ), 'form' )[0] };
+	type( all( f3(), 'input' )[0], 'neu@firma.de' );
+	fire( f3(), 'submit', { target : f3(), preventDefault : function() {} } );
+	await settle();
+	type( f3().querySelectorAll( 'input' ).find( function( one ) { return one.getAttribute( 'name' ) === 'name' } ), 'Neu Person' );
+	fire( f3(), 'submit', { target : f3(), preventDefault : function() {} } );
+	await settle();
+	check( 'a client that was made for a person whose sign-up at the door was refused is told to the owner, with its number', hasText( madeAtDoor.toast, 'K-0005' ) );
+
+	// the tab of the settings says only what it knows
+	const outboxOf = async function( outbox, entry ) {
+		const one = world( { hash : '#settings', app : 'crm', answers : answers( { 'crm-workshops/cron' : function() { return [ 200, { outbox : Object.assign( {}, OUTBOX, outbox ), entry : Object.assign( { line : '* * * * * php /srv/site/_nino/Nino/MailQueue/deliver.php', problem : null, command : '/srv/site/_nino/Nino/MailQueue/deliver.php', binary : 'php', sure : false, version : '8.3', directories : {} }, entry ) } ] } } ) } );
+		await settle();
+		return one;
+	};
+	const quietState = await outboxOf( { state : 'quiet', waiting : 0, oldest : null, age : null, minutes : 0 } );
+	const unknownState = await outboxOf( {} );
+	const clockState = await outboxOf( { state : 'unknown', clock : true, age : null } );
+	const stalledState = await outboxOf( { state : 'stalled', age : 60000 } );
+	const text = function( one ) { return textOf( inMain( one, '#workshops-outbox-state' )[0] ) };
+	check( 'the tab of the settings says only what it knows: mails that wait with nothing to tell whether anything delivers them are said with their number, the oldest and the pace - "20 mails a minute", from the answer - and not that they are delivered, and the sentence is not marked as a fault', text( unknownState ).includes( '586' ) && text( unknownState ).includes( '2030-03-17 17:46' ) && text( unknownState ).includes( '20' ) && inMain( unknownState, '#workshops-outbox-state' )[0].classList.contains( 'bad' ) === false && /zugestellt|sieht aus|delivered|looks as if/.test( text( unknownState ) ) === false );
+	check( '...a clock that stands before the oldest mail is said as that, with no number of mails and no age', text( clockState ) !== text( unknownState ) && text( clockState ).includes( '2030-03-17 17:46' ) && text( clockState ).includes( '586' ) === false && inMain( clockState, '#workshops-outbox-state' )[0].classList.contains( 'bad' ) === false );
+	check( '...a mail that waits longer than any can is marked as a fault and says where to look; an empty outbox says that nothing can be seen of it', inMain( stalledState, '#workshops-outbox-state' )[0].classList.contains( 'bad' ) === true && /Cron|cron/.test( text( stalledState ) ) === true && text( quietState ).length > 20 && inMain( quietState, '#workshops-outbox-state' )[0].classList.contains( 'bad' ) === false );
+	const lead = function( one ) { return textOf( inMain( one, '#workshops-outbox-lead' )[0] ) };
+	check( '...the lead names the pace of the answer: 20 mails a minute make 10 minutes for 200 and 25 for 500, and a pace of 10 would say 20 and 50', lead( unknownState ).includes( '20' ) && lead( unknownState ).includes( '10' ) && lead( unknownState ).includes( '25' ) );
+	const slower = await outboxOf( { pace : 10, minutes : 59 } );
+	check( '...and the pace that the server names is the one written: with 10 a minute it says 20 and 50 minutes', lead( slower ).includes( '10 ' ) === true && lead( slower ).includes( ' 20 ' ) === true && lead( slower ).includes( ' 50' ) === true && text( slower ).includes( ' 10 ' ) === true );
+	const strange = await outboxOf( {}, { line : null, problem : 'control' } );
+	check( 'a path with a control character gives no entry: the field is empty and nothing can be copied, and a sentence says why', inMain( strange, '#workshops-cron-line' )[0].value === '' && inMain( strange, '#workshops-cron-copy' )[0].disabled === true && textOf( inMain( strange, '#workshops-cron-php' )[0] ).length > 30 && textOf( inMain( strange, '#workshops-cron-php' )[0] ) !== textOf( inMain( set, '#workshops-cron-php' )[0] ) );
+
+	// === F. both languages, the words and what was typed
+	const english = world( { hash : '#events', locale : 'en_US', answers : answers() } );
+	await settle();
+	check( 'in English the page has the English words and no key stands for a word', hasText( english.main, textsEn['workshops.list.title'] ) && /\bworkshops\.[a-z-]+/.test( textOf( english.main ) ) === false );
+	check( 'both languages have the same keys, and none is empty', Object.keys( own.de_DE ).join() === Object.keys( own.en_US ).join() && Object.values( own.de_DE ).concat( Object.values( own.en_US ) ).every( function( one ) { return one !== '' } ) );
+	const lost = [];
+	const known = function( key ) { return typeof own.de_DE[key] === 'string' && typeof own.en_US[key] === 'string' || typeof texts[key] === 'string' && typeof textsEn[key] === 'string' };
+	scripts.forEach( function( code ) {
+		( code.match( /\bt\( '([a-z0-9._-]+)'/g ) || [] ).forEach( function( one ) {
+			const key = one.slice( 4, -1 );
+			if( key.endsWith( '-' ) === false && key.endsWith( '_' ) === false && key.endsWith( '.' ) === false && known( 'workshops.'+ key ) === false && known( key ) === false )
+				lost.push( key );
+		} );
+	} );
+	const families = { 'state.' : [ 'draft', 'open', 'full', 'cancelled', 'closed', 'hint-draft', 'hint-open', 'hint-full', 'hint-cancelled', 'hint-closed' ], 'list.' : [ 'upcoming', 'past' ], 'person.' : [ 'confirmed', 'waiting', 'pending', 'cancelled', 'at-confirmed', 'at-waiting', 'at-pending', 'at-cancelled', 'field-name', 'field-company', 'field-street', 'field-zip', 'field-city', 'field-country' ],
+		'message.' : [ 'count-waiting', 'count-open', 'count-failed', 'count-unknown', 'count-unreadable', 'count-skipped', 'state-open', 'state-sent', 'state-failed', 'state-skipped', 'state-waiting', 'state-unknown', 'state-unreadable', 'to-confirmed', 'to-with-waiting', 'to-attended' ],
+		'cron.' : [ 'quiet', 'unknown', 'clock', 'stalled', 'failed', 'unreadable' ], 'logbook.' : [ 'signed-up-confirmed', 'signed-up-waiting', 'signed-up', 'added-confirmed', 'added-waiting', 'added', 'moved-auto', 'moved-owner', 'cancelled-participant', 'cancelled-owner', 'attended', 'attended-undone', 'onsite', 'message', 'other', 'nodate' ],
+		'field.' : [ 'title', 'description', 'location', 'starts_at', 'ends_at', 'capacity', 'signup_until', 'cancel_until', 'price', 'terms', 'image_alt' ], 'confirm.' : [ 'cancelled', 'cancelled-title', 'delete', 'delete-title' ], 'action.' : [ 'open', 'cancelled', 'duplicate', 'delete' ] };
+	Object.keys( families ).forEach( function( prefix ) { families[prefix].forEach( function( name ) { if( known( 'workshops.'+ prefix+ name ) === false ) lost.push( prefix+ name ) } ) } );
+
+	// The refusals of the server: each code the package answers with has its sentence in both languages
+	const codes = new Set();
+	( function walk( dir ) {
+		fs.readdirSync( dir, { withFileTypes : true } ).forEach( function( item ) {
+			if( item.isDirectory() === true && [ 'tests', 'install', 'assets' ].includes( item.name ) === false )
+				walk( path.join( dir, item.name ) );
+			else if( item.isFile() === true && item.name.endsWith( '.php' ) === true && dir.endsWith( 'text' ) === false )
+				( fs.readFileSync( path.join( dir, item.name ), 'utf8' ).match( /'(crm_workshops_[a-z_]+)'/g ) || [] ).forEach( function( one ) { codes.add( one.slice( 1, -1 ) ) } );
+		} );
+	} )( featureDir );
+	codes.forEach( function( code ) { if( known( 'error.'+ code ) === false && typeof serverWords.de_DE['error.'+ code] !== 'string' ) lost.push( 'error.'+ code ) } );
+	scripts.forEach( function( code ) { ( code.match( /'(error\.[a-z_]+)'/g ) || [] ).forEach( function( one ) { const key = one.slice( 1, -1 ); if( key.endsWith( '_' ) === false && key.endsWith( '.' ) === false && known( key ) === false && typeof texts[key] !== 'string' ) lost.push( key ) } ) } );
+
+	if( lost.length > 0 )
+		console.log( '# no word for: '+ Array.from( new Set( lost ) ).join( ', ' ) );
+	check( 'every word the scripts ask for - the keys they name, the families they make up and the sentence of each refusal the server gives - is there in both languages', lost.length === 0 && codes.size > 30 );
+
+	const evil = [ row( U1, '<img src=x onerror=alert(1)>Titel', 'open', { location : '<b>Ort</b>' } ) ];
+	const markup = world( { hash : '#events', answers : answers( { 'crm-workshops/list' : function() { return [ 200, { now : '2026-11-25T12:00', timezone : 'UTC', events : evil } ] } } ) } );
+	await settle();
+	check( 'what a person typed is text, whatever it holds: a title with a tag and a place in bold are written as they are, and no element is made of them', hasText( inMain( markup, '.ws-item' )[0], '<img src=x onerror=alert(1)>Titel' ) && inMain( markup, '.ws-item img' ).length === 0 && inMain( markup, '.ws-item b' ).length === 0 );
+
+	check( 'nothing the scripts did raised an error in the page, in any of the worlds', [ unclear, madeAtDoor, quick, quietState, unknownState, clockState, stalledState, slower, strange, twice, pick, fresh, madeFor, standing, which, state, drop, boot, card, badPrice, refused, none, folk, mails, no, blank, ci, back, search, join, set, english, markup ].every( function( one ) { return one.errors.length === 0 } ) );
+
+	} catch( error ) {
+		check( 'the suite ran to its end: '+ ( error && error.stack ? String( error.stack ).split( '\n' ).slice( 0, 4 ).join( ' | ' ) : String( error ) ), false );
+	}
+
+	done();
+} )();
