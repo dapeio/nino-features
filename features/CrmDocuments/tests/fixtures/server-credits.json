@@ -1,0 +1,261 @@
+[
+    {
+        "name": "three part credit notes of one rate",
+        "steps": [
+            {
+                "lines": [
+                    {
+                        "qty": "-1",
+                        "price": "3,33",
+                        "vat_rate": 1900
+                    }
+                ],
+                "before": [],
+                "answer": {
+                    "net": -333,
+                    "vat": -63,
+                    "gross": -396,
+                    "rates": [
+                        {
+                            "rate": 1900,
+                            "net": -333,
+                            "vat": -63
+                        }
+                    ]
+                }
+            },
+            {
+                "lines": [
+                    {
+                        "qty": "-1",
+                        "price": "3,33",
+                        "vat_rate": 1900
+                    }
+                ],
+                "before": {
+                    "1900": -333
+                },
+                "answer": {
+                    "net": -333,
+                    "vat": -64,
+                    "gross": -397,
+                    "rates": [
+                        {
+                            "rate": 1900,
+                            "net": -333,
+                            "vat": -64
+                        }
+                    ]
+                }
+            },
+            {
+                "lines": [
+                    {
+                        "qty": "-1",
+                        "price": "3,34",
+                        "vat_rate": 1900
+                    }
+                ],
+                "before": {
+                    "1900": -666
+                },
+                "answer": {
+                    "net": -334,
+                    "vat": -63,
+                    "gross": -397,
+                    "rates": [
+                        {
+                            "rate": 1900,
+                            "net": -334,
+                            "vat": -63
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        "name": "two rates and a credit note of each",
+        "steps": [
+            {
+                "lines": [
+                    {
+                        "qty": "-1",
+                        "price": "7,77",
+                        "vat_rate": 1900
+                    },
+                    {
+                        "qty": "-1",
+                        "price": "3,33",
+                        "vat_rate": 700
+                    }
+                ],
+                "before": [],
+                "answer": {
+                    "net": -1110,
+                    "vat": -171,
+                    "gross": -1281,
+                    "rates": [
+                        {
+                            "rate": 1900,
+                            "net": -777,
+                            "vat": -148
+                        },
+                        {
+                            "rate": 700,
+                            "net": -333,
+                            "vat": -23
+                        }
+                    ]
+                }
+            },
+            {
+                "lines": [
+                    {
+                        "qty": "-2",
+                        "price": "7,77",
+                        "vat_rate": 1900
+                    }
+                ],
+                "before": {
+                    "1900": -777,
+                    "700": -333
+                },
+                "answer": {
+                    "net": -1554,
+                    "vat": -295,
+                    "gross": -1849,
+                    "rates": [
+                        {
+                            "rate": 1900,
+                            "net": -1554,
+                            "vat": -295
+                        }
+                    ]
+                }
+            },
+            {
+                "lines": [
+                    {
+                        "qty": "-1",
+                        "price": "3,33",
+                        "vat_rate": 700
+                    }
+                ],
+                "before": {
+                    "1900": -2331,
+                    "700": -333
+                },
+                "answer": {
+                    "net": -333,
+                    "vat": -24,
+                    "gross": -357,
+                    "rates": [
+                        {
+                            "rate": 700,
+                            "net": -333,
+                            "vat": -24
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        "name": "cents of a half that go one way and the other",
+        "steps": [
+            {
+                "lines": [
+                    {
+                        "qty": "-1",
+                        "price": "0,05",
+                        "vat_rate": 700
+                    },
+                    {
+                        "qty": "-1",
+                        "price": "0,05",
+                        "vat_rate": 1900
+                    }
+                ],
+                "before": [],
+                "answer": {
+                    "net": -10,
+                    "vat": -1,
+                    "gross": -11,
+                    "rates": [
+                        {
+                            "rate": 1900,
+                            "net": -5,
+                            "vat": -1
+                        },
+                        {
+                            "rate": 700,
+                            "net": -5,
+                            "vat": 0
+                        }
+                    ]
+                }
+            },
+            {
+                "lines": [
+                    {
+                        "qty": "-1",
+                        "price": "0,05",
+                        "vat_rate": 700
+                    },
+                    {
+                        "qty": "-1",
+                        "price": "0,05",
+                        "vat_rate": 1900
+                    }
+                ],
+                "before": {
+                    "700": -5,
+                    "1900": -5
+                },
+                "answer": {
+                    "net": -10,
+                    "vat": -2,
+                    "gross": -12,
+                    "rates": [
+                        {
+                            "rate": 1900,
+                            "net": -5,
+                            "vat": -1
+                        },
+                        {
+                            "rate": 700,
+                            "net": -5,
+                            "vat": -1
+                        }
+                    ]
+                }
+            },
+            {
+                "lines": [
+                    {
+                        "qty": "-1",
+                        "price": "0,05",
+                        "vat_rate": 1900
+                    }
+                ],
+                "before": {
+                    "700": -10,
+                    "1900": -10
+                },
+                "answer": {
+                    "net": -5,
+                    "vat": -1,
+                    "gross": -6,
+                    "rates": [
+                        {
+                            "rate": 1900,
+                            "net": -5,
+                            "vat": -1
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+]

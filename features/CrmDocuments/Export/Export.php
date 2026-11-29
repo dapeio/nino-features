@@ -264,7 +264,7 @@ namespace Nino\Modules\CrmDocuments {
 
 			$request['/nino/http/response']['file'] = $target;
 			$request['/nino/http/response']['header']['Content-Type'] = 'application/zip';
-			$request['/nino/http/response']['header']['Content-Disposition'] = 'attachment; filename="documents-'. ( $year ?? date( 'Y-m-d' ) ). '.zip"';
+			$request['/nino/http/response']['header']['Content-Disposition'] = 'attachment; filename="documents-'. ( $year ?? Clock::today() ). '.zip"';
 			self::guard( $request );
 
 			\Nino\Modules\Crm\Api::record( $appData, $mail, $left === [] ? 'Exported '. count( $rows ). ' '. ( count( $rows ) === 1 ? 'document' : 'documents' ). ( $year === null ? '' : ' of '. $year ). ' as a zip'

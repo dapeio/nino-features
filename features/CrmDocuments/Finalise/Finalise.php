@@ -31,10 +31,13 @@ namespace Nino\Modules\CrmDocuments {
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		int				$id
+		 *	@param		int|null	$closedYear		The year the caller says it knows the document is dated in, a year that is over: a document dated in a year before this one is finalised only when the year it names is the year of its date
 		 *
-		 *	@return 	array|string
+		 *	@param		int|null	$version			The version of the draft the caller read (Documents::change()): a draft that has been written since is not finalised - what was finalised would not be what the person saw. Null for a caller that has no other window
+		 *
+		 *	@return 	array|string							The finalised document; or what finaliseIn() refuses with, year:<year> where the date lies in a year that is over and the caller did not name it, and changed where the draft is of another version
 		 */
-		public static function finalise( array &$appData, int $id ): array|string {
+		public static function finalise( array &$appData, int $id, ?int $closedYear = null, ?int $version = null ): array|string {
 
 			// A file that a process left under a pending name after its commit is given its name before the next number is drawn
 			Render::settleAll( $appData );
@@ -46,7 +49,7 @@ namespace Nino\Modules\CrmDocuments {
 			try {
 				// What an attempt cut off before its commit left under pending names carries a client's address and mail: it goes under the lock, where nothing is staged but by this call
 				Render::purge( $appData );
-				$outcome = self::finaliseIn( $appData, $pdo, $id, $written );
+				$outcome = self::finaliseIn( $appData, $pdo, $id, $written, $closedYear, $version );
 			}
 			catch( \Throwable $e ) {
 				$pdo->exec( 'ROLLBACK' );
@@ -179,6 +182,44 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
+		 *	The first text of a document, in the order of the sheet, that holds a character the PDF would print as a question mark: the title of a document without lines, the lines (title, description, unit), the inputs of its template and the
+		 *	client as it is frozen. The notes and the buyer reference are not printed, and the particulars of the seller are the settings' (see Glyphs)
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$document			As Documents::get() has it, a draft
+		 *	@param		array 		$frozen				The client as freeze() has it
+		 *
+		 *	@return 	string|null								The field as the editor names it (title, lines.N.title, lines.N.description, lines.N.unit, inputs.NAME) or client.NAME, a colon and the code point in hex; null where everything can be printed
+		 */
+		private static function unprintable( array &$appData, array $document, array $frozen ): ?string {
+
+			$texts = [];
+
+			if( in_array( $document['category'], Documents::PLAIN, true ) === true )
+				$texts['title'] = (string) $document['title'];
+			else
+				foreach( $document['lines'] as $index => $line )
+					foreach( [ 'title', 'description', 'unit' ] as $field )
+						$texts['lines.'. $index. '.'. $field] = (string) $line[$field];
+
+			foreach( \Nino\Modules\Pdf::inputs( $appData, $document['template_key'] ) as $input )
+				$texts['inputs.'. $input['name']] = (string) ( $document['inputs'][$input['name']] ?? '' );
+
+			foreach( [ 'company', 'name', 'street', 'zip', 'city', 'vat_id', 'email', 'number' ] as $field )
+				$texts['client.'. $field] = (string) ( $frozen[$field] ?? '' );
+
+			foreach( $texts as $field => $text ) {
+
+				$char = Glyphs::first( $text );
+
+				if( $char !== null )
+					return $field. ':'. dechex( mb_ord( $char, 'UTF-8' ) ?: 0xFFFD );
+			}
+
+			return null;
+		}
+
+		/**
 		 *	The document in the shape its files are made from: finalised ('open' for the sheet), with the frozen client, a contract with its offer, and no lines where it has none. finaliseIn() makes the files from it
 		 *	and restoreIn() makes them again from it, so that the same document gives the same bytes
 		 *
@@ -206,10 +247,12 @@ namespace Nino\Modules\CrmDocuments {
 		 *	@param		\PDO			$pdo
 		 *	@param		int				$id
 		 *	@param		array 		&$written			The files this call wrote (the PDF, the electronic invoice) as the virtual path they are to have => pending (the absolute path they lie under now) and sha256, for the caller to give their names or to take back
+		 *	@param		int|null	$closedYear		See finalise()
+		 *	@param		int|null	$version			See finalise()
 		 *
 		 *	@return 	true|string
 		 */
-		private static function finaliseIn( array &$appData, \PDO $pdo, int $id, array &$written ): true|string {
+		private static function finaliseIn( array &$appData, \PDO $pdo, int $id, array &$written, ?int $closedYear, ?int $version = null ): true|string {
 
 			$document = Documents::get( $appData, $id );
 
@@ -219,10 +262,14 @@ namespace Nino\Modules\CrmDocuments {
 			if( $document['state'] !== 'draft' )
 				return 'fixed';
 
+			if( $version !== null && $document['version'] !== $version )
+				return 'changed';
+
 			$plain = in_array( $document['category'], Documents::PLAIN, true );
 
+			// An offer, an invoice and a credit note are made of lines: one without a line is nothing to number (the documents without lines - the contract, the privacy document, the information document - have a title instead)
 			if( $plain === false && $document['lines'] === [] )
-				return 'empty';
+				return 'no_lines';
 
 			$client = Clients::get( $appData, $document['client_id'] );
 
@@ -245,8 +292,23 @@ namespace Nino\Modules\CrmDocuments {
 				if( $input['required'] === true && trim( (string) ( $document['inputs'][$input['name']] ?? '' ) ) === '' )
 					return 'inputs:'. $input['name'];
 
+			// What the PDF prints has to be what the owner wrote: a character its font has not would stand in it as a question mark. The check is made on the document as it goes into the files and before any number is spent
+			$missing = self::unprintable( $appData, $document, self::freeze( $client ) );
+
+			if( $missing !== null )
+				return 'glyph:'. $missing;
+
+			// The books of a year that is over are not written into by a slip of the date: the caller has to say the year of the document
+			$year = (int) substr( (string) $document['date'], 0, 4 );
+
+			if( $year < Clock::year() && $closedYear !== $year )
+				return 'year:'. $year;
+
 			$frozen = self::freeze( $client );
-			$now = gmdate( Documents::TIME );
+			$now = Clock::time();
+
+			// The language the numbers and the days of the files are written in is the one of the site now, and stays with the document: the same document gives the same bytes when its file is made again
+			$document['pdf_locale'] = \Nino\Locales::getNativeLocale( $appData );
 
 			// A document without lines has no number and no totals: the PDF is named by its category and id, and a contract quotes its offer
 			if( $plain === true ) {
@@ -263,15 +325,13 @@ namespace Nino\Modules\CrmDocuments {
 
 				$written[$made['path']] = [ 'pending' => $made['pending'], 'sha256' => $made['sha256'] ];
 
-				$pdo->prepare( 'UPDATE documents SET state = \'open\', client_json = :client, finalised = :now, updated = :now, pdf_path = :path, pdf_sha256 = :sha WHERE id = :id AND state = \'draft\'' )
-					->execute( [ 'client' => json_encode( $frozen, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR ), 'now' => $now, 'path' => $made['path'], 'sha' => $made['sha256'], 'id' => $id ] );
+				$pdo->prepare( 'UPDATE documents SET state = \'open\', client_json = :client, finalised = :now, updated = :now, pdf_path = :path, pdf_sha256 = :sha, pdf_locale = :locale WHERE id = :id AND state = \'draft\'' )
+					->execute( [ 'client' => json_encode( $frozen, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR ), 'now' => $now, 'path' => $made['path'], 'sha' => $made['sha256'], 'locale' => $document['pdf_locale'], 'id' => $id ] );
 
 				return true;
 			}
 
-			// A document is dated today at the latest
-			if( $document['date'] > Documents::latest() )
-				return 'date:date';
+			// A day that lies ahead is a day like any other: the number carries the year of the date and counts in the sequence of that year
 
 			$totals = Money::totals( $document['lines'], $document['vat_mode'], $document['reverse_charge'] );
 
@@ -335,15 +395,39 @@ namespace Nino\Modules\CrmDocuments {
 				return $electronic;
 
 			$pdo->prepare( 'UPDATE documents SET number = :number, state = \'open\', net = :net, vat = :vat, gross = :gross, client_json = :client, finalised = :now, updated = :now, pdf_path = :path, pdf_sha256 = :sha,
-				xml_path = :xml_path, xml_sha256 = :xml_sha, xml_lacks = :xml_lacks WHERE id = :id AND state = \'draft\'' )
+				xml_path = :xml_path, xml_sha256 = :xml_sha, xml_lacks = :xml_lacks, pdf_locale = :locale WHERE id = :id AND state = \'draft\'' )
 				->execute( [ 'number' => $number, 'net' => $totals['net'], 'vat' => $totals['vat'], 'gross' => $totals['gross'], 'client' => json_encode( $frozen, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR ),
-					'now' => $now, 'path' => $made['path'], 'sha' => $made['sha256'], 'id' => $id ] + $electronic );
+					'now' => $now, 'path' => $made['path'], 'sha' => $made['sha256'], 'locale' => $document['pdf_locale'], 'id' => $id ] + $electronic );
 
 			// The credit notes that take every rate of an invoice back, together, cancel it; one that takes a part leaves its state
 			if( $parent !== null && ( $account['closes'] ?? false ) === true )
 				$pdo->prepare( 'UPDATE documents SET state = \'cancelled\', updated = :now WHERE id = :id' )->execute( [ 'now' => $now, 'id' => $document['parent']['id'] ] );
 
 			return true;
+		}
+
+		/**
+		 *	The net each rate of an invoice has given back before a credit note: the lines of the credit notes finalised before it - by the time and, within a second, by the number as a counter reads, the shorter first, so
+		 *	that G-9 comes before G-10 - and all of the finalised ones while it is a draft. The editor of a draft is given the same, so that its sums are the ones the finalising makes
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$document			A credit note as get() has it: its id, parent_id, finalised and number
+		 *
+		 *	@return 	array									rate => net in cents; empty where nothing was given back before
+		 */
+		public static function creditBefore( array &$appData, array $document ): array {
+
+			$finalised = (string) ( $document['finalised'] ?? '' );
+			$before = [];
+
+			if( $document['parent_id'] === null )
+				return $before;
+
+			foreach( Db::rows( $appData, 'SELECT l.qty, l.price_net, l.vat_rate FROM document_lines l JOIN documents d ON d.id = l.document_id WHERE d.parent_id = :parent AND d.category = \'credit\' AND d.state != \'draft\' AND d.id != :id
+				AND ( :finalised = \'\' OR d.finalised < :finalised OR ( d.finalised = :finalised AND ( LENGTH( d.number ) < LENGTH( :number ) OR ( LENGTH( d.number ) = LENGTH( :number ) AND d.number < :number ) ) ) )', [ 'parent' => $document['parent_id'], 'id' => $document['id'], 'finalised' => $finalised, 'number' => (string) ( $document['number'] ?? '' ) ] ) as $line )
+				$before[(int) $line['vat_rate']] = ( $before[(int) $line['vat_rate']] ?? 0 ) + Money::lineAmount( (int) $line['qty'], (int) $line['price_net'] );
+
+			return $before;
 		}
 
 		/**
@@ -363,12 +447,7 @@ namespace Nino\Modules\CrmDocuments {
 			if( $document['category'] !== 'credit' || $document['parent_id'] === null || $document['vat_mode'] !== 'regular' || $document['reverse_charge'] === true )
 				return null;
 
-			$finalised = (string) ( $document['finalised'] ?? '' );
-			$before = [];
-
-			foreach( Db::rows( $appData, 'SELECT l.qty, l.price_net, l.vat_rate FROM document_lines l JOIN documents d ON d.id = l.document_id WHERE d.parent_id = :parent AND d.category = \'credit\' AND d.state != \'draft\' AND d.id != :id
-				AND ( :finalised = \'\' OR d.finalised < :finalised OR ( d.finalised = :finalised AND ( LENGTH( d.number ) < LENGTH( :number ) OR ( LENGTH( d.number ) = LENGTH( :number ) AND d.number < :number ) ) ) )', [ 'parent' => $document['parent_id'], 'id' => $document['id'], 'finalised' => $finalised, 'number' => (string) ( $document['number'] ?? '' ) ] ) as $line )
-				$before[(int) $line['vat_rate']] = ( $before[(int) $line['vat_rate']] ?? 0 ) + Money::lineAmount( (int) $line['qty'], (int) $line['price_net'] );
+			$before = self::creditBefore( $appData, $document );
 
 			$own = [];
 
@@ -523,7 +602,7 @@ namespace Nino\Modules\CrmDocuments {
 			$frozen = [];
 
 			foreach( self::CLIENT_FIELDS as $field )
-				$frozen[$field] = $field === 'business' ? ( $client[$field] === true ? '1' : '0' ) : (string) $client[$field];
+				$frozen[$field] = $field === 'business' ? ( $client[$field] === true ? '1' : '0' ) : Lines::normal( (string) $client[$field] );
 
 			return $frozen;
 		}
@@ -580,7 +659,7 @@ namespace Nino\Modules\CrmDocuments {
 			}
 
 			$totals = Money::totals( $lines, $vatMode, $reverse );
-			$date = date( 'Y-m-d' );
+			$date = Clock::today();
 
 			$values = [
 				'category' => $category, 'client_id' => $source['client_id'], 'parent_id' => $source['id'], 'title' => '', 'vat_mode' => $vatMode, 'reverse_charge' => $reverse,
@@ -627,7 +706,7 @@ namespace Nino\Modules\CrmDocuments {
 				}
 
 				$accepted = $pdo->prepare( 'UPDATE documents SET state = \'accepted\', updated = :now WHERE id = :id AND state IN ( \'open\', \'sent\', \'accepted\' )' );
-				$accepted->execute( [ 'now' => gmdate( Documents::TIME ), 'id' => $offer['id'] ] );
+				$accepted->execute( [ 'now' => Clock::time(), 'id' => $offer['id'] ] );
 
 				// An offer that changed its state since it was read is not the offer the invoice was made from
 				if( $accepted->rowCount() === 0 ) {
@@ -750,10 +829,13 @@ namespace Nino\Modules\CrmDocuments {
 			$totals = Money::totals( $document['lines'], $document['vat_mode'], $document['reverse_charge'] );
 			$lines = $plain === true ? [] : array_map( static fn( array $line, int $amount ): array => [ 'amount_net' => $amount ] + $line, $document['lines'], $totals['amounts'] );
 
+			// The draft is written in the language of the site as it is now, which is the language it is finalised in
+			$document['pdf_locale'] = \Nino\Locales::getNativeLocale( $appData );
+
 			// A word or a template the project lacks makes no PDF, and the preview says which
 			try {
 				$data = Render::data( $appData, $document, $lines, $frozen );
-				$title = $plain === true ? $document['title'] : Render::text( $appData, 'title.'. $document['category'] );
+				$title = $plain === true ? $document['title'] : Render::textIn( $appData, (string) $document['pdf_locale'], 'title.'. $document['category'] );
 			}
 			catch( \OutOfBoundsException $e ) {
 				trigger_error( 'Crm: the preview of document '. Render::name( $document ). ' was not made: '. $e->getMessage(), E_USER_WARNING );

@@ -106,8 +106,25 @@ namespace Nino\Modules\CrmDocuments {
 		 */
 		public static function text( array &$appData, string $key, string ...$params ): string {
 
+			return self::textIn( $appData, '', $key, ...$params );
+		}
+
+		/**
+		 *	A word of the documents in the language of a document: the language it was finalised in, which is kept in its row, and where it has none the native language of the website
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$locale				The language of the document (pdf_locale); '' for the native language of the website
+		 *	@param		string		$key					See text()
+		 *	@param		string		...$params		Values for the %s of the word
+		 *
+		 *	@return 	string
+		 *
+		 *	@throws		\OutOfBoundsException			See text()
+		 */
+		public static function textIn( array &$appData, string $locale, string $key, string ...$params ): string {
+
 			$path = self::WORDS. str_replace( '.', '/', $key );
-			$locale = \Nino\Locales::getNativeLocale( $appData );
+			$locale = preg_match( \Nino\Locales::PATTERN, $locale ) === 1 ? $locale : \Nino\Locales::getNativeLocale( $appData );
 			$texts = \Nino\Filesystem::getFileContent( $appData, '/text/'. $locale. '.php', [] );
 			$text = is_array( $texts ) === true ? ( $texts['[['. $path. ']]'] ?? null ) : null;
 
@@ -173,10 +190,27 @@ namespace Nino\Modules\CrmDocuments {
 			return str_replace( Money::NBSP, '&nbsp;', \Nino\Components::escape( $value ) );
 		}
 
+		// The names of the texts of the PDF that the project's words make, as the sentence of a refusal says them (glyph.pdf-<name>): title, period, vatnote, due, valid, text, lines and totals
+		public const array PDF_FIELDS = [ 'title', 'period', 'vatnote', 'due', 'valid', 'text', 'lines', 'totals' ];
+
 		/**
 		 *	The hook that asks other packages for the tokens of the site a document may carry: /site/portal and /site/login are the portal's, which says them where it is on
 		 */
 		public const string TOKENS = '/crm-documents/render/tokens';
+
+		/**
+		 *	The name of the package a callback belongs to: the folder of its namespace below Nino\Modules, as the person knows the package by. '' where it cannot be told
+		 *
+		 *	@param		mixed			$callback
+		 *
+		 *	@return 	string
+		 */
+		private static function packageOf( mixed $callback ): string {
+
+			$class = \Nino\Callbacks::owner( $callback ) ?? '';
+
+			return preg_match( '~^Nino\\\\Modules\\\\([A-Za-z0-9]+)\\\\~D', $class, $found ) === 1 ? $found[1] : '';
+		}
 
 		/**
 		 *	The tokens /site/<name> a package adds to a document: the hook is asked with the id of the document and an empty list, and each listener puts its tokens into it. A token that is no /site/<word>, one that is no text
@@ -187,9 +221,10 @@ namespace Nino\Modules\CrmDocuments {
 		 *
 		 *	@return 	array											/site/<name> => text
 		 */
-		private static function sites( array &$appData, array $document ): array {
+		private static function sites( array &$appData, array $document, array &$origin = [] ): array {
 
 			$tokens = [ '/site/portal' => '', '/site/login' => '' ];
+			$origin = [];
 			$ask = [ 'document' => (int) ( $document['id'] ?? 0 ), 'tokens' => [] ];
 
 			foreach( \Nino\Callbacks::registered( $appData, self::TOKENS ) as $callback ) {
@@ -199,8 +234,10 @@ namespace Nino\Modules\CrmDocuments {
 				$answer = is_array( $returned ) === true ? $returned : $own;
 
 				foreach( is_array( $answer['tokens'] ?? null ) === true ? $answer['tokens'] : [] as $name => $value )
-					if( is_string( $name ) === true && preg_match( '~^/site/[a-z]+(?:-[a-z]+)*$~D', $name ) === 1 && is_string( $value ) === true && ( isset( $tokens[$name] ) === false || $tokens[$name] === '' ) )
+					if( is_string( $name ) === true && preg_match( '~^/site/[a-z]+(?:-[a-z]+)*$~D', $name ) === 1 && is_string( $value ) === true && ( isset( $tokens[$name] ) === false || $tokens[$name] === '' ) ) {
 						$tokens[$name] = $value;
+						$origin[$name] = self::packageOf( $callback );
+					}
 			}
 
 			return $tokens;
@@ -219,6 +256,8 @@ namespace Nino\Modules\CrmDocuments {
 		public static function data( array &$appData, array $document, array $lines, array $client ): array {
 
 			$currency = Settings::get( $appData, 'currency' );
+			$locale = (string) ( $document['pdf_locale'] ?? '' );
+			$english = self::english( $locale );
 			$category = (string) $document['category'];
 			$plain = in_array( $category, Documents::PLAIN, true );
 
@@ -238,7 +277,7 @@ namespace Nino\Modules\CrmDocuments {
 
 			$data = [
 				'tokens' => $tokens,
-				'slots'  => [ 'address' => self::address( $appData, $client ) ],
+				'slots'  => [ 'address' => self::address( $appData, $client, $locale ) ],
 				'inputs' => array_map( 'strval', array_filter( (array) ( $document['inputs'] ?? [] ), 'is_string' ) ),
 			];
 
@@ -246,7 +285,7 @@ namespace Nino\Modules\CrmDocuments {
 
 				$offer = is_array( $document['offer'] ?? null ) === true ? $document['offer'] : null;
 				$data['tokens']['/document/title'] = (string) $document['title'];
-				$data['tokens']['/document/date'] = Format::day( (string) $document['date'] );
+				$data['tokens']['/document/date'] = self::day( (string) $document['date'], $locale );
 				$data['tokens']['/document/parent'] = $offer === null ? '' : (string) $offer['number'];
 
 				if( $offer !== null ) {
@@ -255,14 +294,14 @@ namespace Nino\Modules\CrmDocuments {
 					$totals = Money::totals( $offer['lines'], (string) $offer['vat_mode'], (bool) $offer['reverse_charge'] );
 
 					$data['tokens']['/offer/number'] = (string) $offer['number'];
-					$data['tokens']['/offer/date'] = Format::day( (string) $offer['date'] );
-					$data['tokens']['/offer/valid'] = Format::day( (string) ( $offer['valid_until'] ?? '' ) );
-					$data['tokens']['/offer/valid-sentence'] = self::validSentence( $appData, (string) ( $offer['valid_until'] ?? '' ) );
-					$data['tokens']['/offer/gross'] = Money::format( $totals['gross'], $currency );
-					$offerPeriod = self::period( (string) ( $offer['period_from'] ?? '' ), (string) ( $offer['period_to'] ?? '' ) );
-					$data['tokens']['/offer/period'] = $offerPeriod === '' ? self::text( $appData, 'period.none-offer' ) : $offerPeriod;
-					$data['slots']['lines'] = self::lines( $appData, $offer['lines'], $totals, $regular, $currency );
-					$data['slots']['totals'] = self::totals( $appData, $totals, $regular, $currency );
+					$data['tokens']['/offer/date'] = self::day( (string) $offer['date'], $locale );
+					$data['tokens']['/offer/valid'] = self::day( (string) ( $offer['valid_until'] ?? '' ), $locale );
+					$data['tokens']['/offer/valid-sentence'] = self::validSentence( $appData, (string) ( $offer['valid_until'] ?? '' ), $locale );
+					$data['tokens']['/offer/gross'] = Money::format( $totals['gross'], $currency, $english );
+					$offerPeriod = self::period( (string) ( $offer['period_from'] ?? '' ), (string) ( $offer['period_to'] ?? '' ), $locale );
+					$data['tokens']['/offer/period'] = $offerPeriod === '' ? self::textIn( $appData, $locale, 'period.none-offer' ) : $offerPeriod;
+					$data['slots']['lines'] = self::lines( $appData, $offer['lines'], $totals, $regular, $currency, $locale );
+					$data['slots']['totals'] = self::totals( $appData, $totals, $regular, $currency, $locale );
 				}
 
 				return $data;
@@ -274,45 +313,45 @@ namespace Nino\Modules\CrmDocuments {
 			$vatnote = '';
 
 			if( $regular === false )
-				$vatnote = self::text( $appData, 'vatnote.small-business' );
+				$vatnote = self::textIn( $appData, $locale, 'vatnote.small-business' );
 			elseif( (bool) $document['reverse_charge'] === true )
-				$vatnote = self::text( $appData, 'vatnote.reverse' );
+				$vatnote = self::textIn( $appData, $locale, 'vatnote.reverse' );
 
-			$period = self::period( (string) ( $document['period_from'] ?? '' ), (string) ( $document['period_to'] ?? '' ) );
-			$periodLine = $period === '' ? '' : self::text( $appData, 'period.line', $period );
+			$period = self::period( (string) ( $document['period_from'] ?? '' ), (string) ( $document['period_to'] ?? '' ), $locale );
+			$periodLine = $period === '' ? '' : self::textIn( $appData, $locale, 'period.line', $period );
 
 			if( $period === '' ) {
-				$period = self::text( $appData, $category === 'offer' ? 'period.none-offer' : 'period.none' );
+				$period = self::textIn( $appData, $locale, $category === 'offer' ? 'period.none-offer' : 'period.none' );
 				// An invoice names the time of the service, and says it is the day of the invoice where it has no period; an offer has no line
 				$periodLine = $category === 'offer' ? '' : $period;
 			}
 
-			$data['tokens']['/document/title'] = self::text( $appData, 'title.'. $category );
+			$data['tokens']['/document/title'] = self::textIn( $appData, $locale, 'title.'. $category );
 			$data['tokens']['/document/period-line'] = $periodLine;
 			$data['tokens']['/document/number'] = (string) $document['number'];
-			$data['tokens']['/document/date'] = Format::day( (string) $document['date'] );
+			$data['tokens']['/document/date'] = self::day( (string) $document['date'], $locale );
 			$data['tokens']['/document/parent'] = (string) ( $document['parent_number'] ?? '' );
 			$data['tokens']['/document/vatnote'] = $vatnote;
-			$data['tokens']['/document/net'] = Money::format( $totals['net'], $currency );
-			$data['tokens']['/document/vat'] = Money::format( $totals['vat'], $currency );
-			$data['tokens']['/document/gross'] = Money::format( $totals['gross'], $currency );
+			$data['tokens']['/document/net'] = Money::format( $totals['net'], $currency, $english );
+			$data['tokens']['/document/vat'] = Money::format( $totals['vat'], $currency, $english );
+			$data['tokens']['/document/gross'] = Money::format( $totals['gross'], $currency, $english );
 
 			// An offer says what it is good until and what it comes to; an invoice and a credit note say when they are due and what they are for
 			if( $category === 'offer' ) {
 				$data['tokens']['/offer/number'] = (string) $document['number'];
-				$data['tokens']['/offer/date'] = Format::day( (string) $document['date'] );
-				$data['tokens']['/offer/valid'] = Format::day( (string) ( $document['valid_until'] ?? '' ) );
-				$data['tokens']['/offer/valid-sentence'] = self::validSentence( $appData, (string) ( $document['valid_until'] ?? '' ) );
-				$data['tokens']['/offer/gross'] = Money::format( $totals['gross'], $currency );
+				$data['tokens']['/offer/date'] = self::day( (string) $document['date'], $locale );
+				$data['tokens']['/offer/valid'] = self::day( (string) ( $document['valid_until'] ?? '' ), $locale );
+				$data['tokens']['/offer/valid-sentence'] = self::validSentence( $appData, (string) ( $document['valid_until'] ?? '' ), $locale );
+				$data['tokens']['/offer/gross'] = Money::format( $totals['gross'], $currency, $english );
 				$data['tokens']['/offer/period'] = $period;
 			}
 			else {
-				$data['tokens']['/invoice/due'] = Format::day( (string) ( $document['due_date'] ?? '' ) );
-				$data['tokens']['/invoice/due-sentence'] = self::dueSentence( $appData, (string) ( $document['due_date'] ?? '' ), (string) $document['number'] );
+				$data['tokens']['/invoice/due'] = self::day( (string) ( $document['due_date'] ?? '' ), $locale );
+				$data['tokens']['/invoice/due-sentence'] = self::dueSentence( $appData, (string) ( $document['due_date'] ?? '' ), (string) $document['number'], $locale );
 				$data['tokens']['/invoice/period'] = $period;
 			}
-			$data['slots']['lines'] = self::lines( $appData, $lines, $totals, $regular, $currency );
-			$data['slots']['totals'] = self::totals( $appData, $totals, $regular, $currency );
+			$data['slots']['lines'] = self::lines( $appData, $lines, $totals, $regular, $currency, $locale );
+			$data['slots']['totals'] = self::totals( $appData, $totals, $regular, $currency, $locale );
 
 			return $data;
 		}
@@ -325,7 +364,7 @@ namespace Nino\Modules\CrmDocuments {
 		 *
 		 *	@return 	string
 		 */
-		public static function address( array &$appData, array $client ): string {
+		public static function address( array &$appData, array $client, string $locale = '' ): string {
 
 			$country = (string) ( $client['country'] ?? '' );
 			$lines = array_values( array_filter( [
@@ -333,7 +372,7 @@ namespace Nino\Modules\CrmDocuments {
 				(string) ( $client['name'] ?? '' ),
 				(string) ( $client['street'] ?? '' ),
 				trim( ( $client['zip'] ?? '' ). ' '. ( $client['city'] ?? '' ) ),
-				$country === 'DE' ? '' : Format::country( $country, \Nino\Locales::getNativeLocale( $appData ) ),
+				$country === 'DE' ? '' : Format::country( $country, preg_match( \Nino\Locales::PATTERN, $locale ) === 1 ? $locale : \Nino\Locales::getNativeLocale( $appData ) ),
 			], static fn( string $line ): bool => $line !== '' ) );
 
 			$more = '';
@@ -353,10 +392,13 @@ namespace Nino\Modules\CrmDocuments {
 		 *	@param		array 		$totals				Money::totals()
 		 *	@param		bool			$regular
 		 *	@param		string		$currency
+		 *	@param		string		$locale				The language of the document (pdf_locale)
 		 *
 		 *	@return 	string
 		 */
-		public static function lines( array &$appData, array $lines, array $totals, bool $regular, string $currency ): string {
+		public static function lines( array &$appData, array $lines, array $totals, bool $regular, string $currency, string $locale = '' ): string {
+
+			$english = self::english( $locale );
 
 			$width = $regular === true ? '40%' : '48%';
 			$rows = '';
@@ -371,21 +413,21 @@ namespace Nino\Modules\CrmDocuments {
 					'[[pos]]'         => (string) ( $index + 1 ),
 					'[[title]]'       => self::escape( (string) $line['title'] ),
 					'[[description]]' => $description,
-					'[[qty]]'         => self::escape( Money::formatQty( (int) $line['qty'] ). $unit ),
-					'[[price]]'       => self::escape( Money::format( (int) $line['price_net'], $currency ) ),
-					'[[rate-cell]]'   => $regular === true ? strtr( self::template( $appData, 'line-rate' ), [ '[[rate]]' => self::escape( Money::formatRate( (int) $line['vat_rate'] ) ) ] ) : '',
-					'[[amount]]'      => self::escape( Money::format( $totals['amounts'][$index], $currency ) ),
+					'[[qty]]'         => self::escape( Money::formatQty( (int) $line['qty'], $english ). $unit ),
+					'[[price]]'       => self::escape( Money::format( (int) $line['price_net'], $currency, $english ) ),
+					'[[rate-cell]]'   => $regular === true ? strtr( self::template( $appData, 'line-rate' ), [ '[[rate]]' => self::escape( Money::formatRate( (int) $line['vat_rate'], $english ) ) ] ) : '',
+					'[[amount]]'      => self::escape( Money::format( $totals['amounts'][$index], $currency, $english ) ),
 				] );
 			}
 
 			return strtr( self::template( $appData, 'lines' ), [
 				'[[title-width]]' => $width,
-				'[[head-pos]]'    => self::escape( self::text( $appData, 'head.pos' ) ),
-				'[[head-title]]'  => self::escape( self::text( $appData, 'head.title' ) ),
-				'[[head-qty]]'    => self::escape( self::text( $appData, 'head.qty' ) ),
-				'[[head-price]]'  => self::escape( self::text( $appData, 'head.price' ) ),
-				'[[rate-head]]'   => $regular === true ? strtr( self::template( $appData, 'lines-rate-head' ), [ '[[head-rate]]' => self::escape( self::text( $appData, 'head.rate' ) ) ] ) : '',
-				'[[head-amount]]' => self::escape( self::text( $appData, 'head.amount' ) ),
+				'[[head-pos]]'    => self::escape( self::textIn( $appData, $locale, 'head.pos' ) ),
+				'[[head-title]]'  => self::escape( self::textIn( $appData, $locale, 'head.title' ) ),
+				'[[head-qty]]'    => self::escape( self::textIn( $appData, $locale, 'head.qty' ) ),
+				'[[head-price]]'  => self::escape( self::textIn( $appData, $locale, 'head.price' ) ),
+				'[[rate-head]]'   => $regular === true ? strtr( self::template( $appData, 'lines-rate-head' ), [ '[[head-rate]]' => self::escape( self::textIn( $appData, $locale, 'head.rate' ) ) ] ) : '',
+				'[[head-amount]]' => self::escape( self::textIn( $appData, $locale, 'head.amount' ) ),
 				'[[rows]]'        => $rows,
 			] );
 		}
@@ -397,29 +439,32 @@ namespace Nino\Modules\CrmDocuments {
 		 *	@param		array 		$totals				Money::totals()
 		 *	@param		bool			$regular
 		 *	@param		string		$currency
+		 *	@param		string		$locale				The language of the document (pdf_locale)
 		 *
 		 *	@return 	string
 		 */
-		public static function totals( array &$appData, array $totals, bool $regular, string $currency ): string {
+		public static function totals( array &$appData, array $totals, bool $regular, string $currency, string $locale = '' ): string {
+
+			$english = self::english( $locale );
 
 			$rows = '';
 
 			if( $regular === true ) {
 
 				$row = self::template( $appData, 'totals-rate' );
-				$rows .= strtr( $row, [ '[[label]]' => self::escape( self::text( $appData, 'totals.net' ) ), '[[amount]]' => self::escape( Money::format( $totals['net'], $currency ) ) ] );
+				$rows .= strtr( $row, [ '[[label]]' => self::escape( self::textIn( $appData, $locale, 'totals.net' ) ), '[[amount]]' => self::escape( Money::format( $totals['net'], $currency, $english ) ) ] );
 
 				foreach( $totals['rates'] as $rate => $sums )
 					$rows .= strtr( $row, [
-						'[[label]]'  => self::escape( self::text( $appData, 'totals.vat', Money::formatRate( $rate ), Money::format( $sums['net'], $currency ) ) ),
-						'[[amount]]' => self::escape( Money::format( $sums['vat'], $currency ) ),
+						'[[label]]'  => self::escape( self::textIn( $appData, $locale, 'totals.vat', Money::formatRate( $rate, $english ), Money::format( $sums['net'], $currency, $english ) ) ),
+						'[[amount]]' => self::escape( Money::format( $sums['vat'], $currency, $english ) ),
 					] );
 			}
 
 			return strtr( self::template( $appData, 'totals' ), [
 				'[[rows]]'        => $rows,
-				'[[gross-label]]' => self::escape( self::text( $appData, 'totals.gross' ) ),
-				'[[gross]]'       => self::escape( Money::format( $totals['gross'], $currency ) ),
+				'[[gross-label]]' => self::escape( self::textIn( $appData, $locale, 'totals.gross' ) ),
+				'[[gross]]'       => self::escape( Money::format( $totals['gross'], $currency, $english ) ),
 			] );
 		}
 
@@ -437,7 +482,7 @@ namespace Nino\Modules\CrmDocuments {
 
 			try {
 				$data = self::data( $appData, $document, $lines, $client );
-				$title = in_array( $document['category'], Documents::PLAIN, true ) === true ? (string) $document['title'] : self::text( $appData, 'title.'. $document['category'] ). ' '. $document['number'];
+				$title = in_array( $document['category'], Documents::PLAIN, true ) === true ? (string) $document['title'] : self::textIn( $appData, (string) ( $document['pdf_locale'] ?? '' ), 'title.'. $document['category'] ). ' '. $document['number'];
 			}
 			catch( \OutOfBoundsException $e ) {
 				trigger_error( 'Crm: the PDF of the document with the id '. (string) ( $document['id'] ?? '' ). ' was not made: '. $e->getMessage(), E_USER_WARNING );
@@ -448,6 +493,68 @@ namespace Nino\Modules\CrmDocuments {
 			$bytes = \Nino\Modules\Pdf::render( $appData, (string) $document['template_key'], $data, [ 'title' => $title, 'date' => (string) $document['date'] ] );
 
 			return $bytes === null ? 'render' : [ 'bytes' => $bytes ];
+		}
+
+		/**
+		 *	The first text of everything the package hands to Pdf for a document that the sheet cannot print: the tokens (the particulars of the seller and the currency, the client, the tokens other packages add), the slots (the
+		 *	address with the name of the country in the language of the document, the lines, the totals) and the inputs of the template. What the layout of Pdf brings itself is not looked at
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$document			See data()
+		 *	@param		array 		$lines
+		 *	@param		array 		$client
+		 *
+		 *	@return 	string|null								The field - settings.<key> for a particular of the seller, client.<field>, inputs.<name>, tokens.<name> or slots.<name> - a colon and the code point in hex; null where the sheet prints it all
+		 */
+		public static function unprintable( array &$appData, array $document, array $lines, array $client ): ?string {
+
+			try {
+				$data = self::data( $appData, $document, $lines, $client );
+			}
+			catch( \OutOfBoundsException $e ) {
+				// A word or a template the project lacks is told by bytes()
+				return null;
+			}
+
+			$origin = [];
+			self::sites( $appData, $document, $origin );
+
+			// The name of each text is one the person can read: the particulars of the seller by their setting, the client by its field, a text of the words of the project by what it is in the PDF, and what another package adds by that package and the token
+			$names = [ '/site/tax' => 'settings.tax_id', '/site/bank' => 'settings.bank_name', '/site/iban' => 'settings.iban', '/site/bic' => 'settings.bic', '/customer/vat' => 'client.vat_id' ];
+			$own = [ '/document/title' => 'pdf.title', '/document/period-line' => 'pdf.period', '/invoice/period' => 'pdf.period', '/offer/period' => 'pdf.period', '/document/vatnote' => 'pdf.vatnote', '/invoice/due-sentence' => 'pdf.due', '/offer/valid-sentence' => 'pdf.valid' ];
+			$texts = [ [ 'settings.currency', Settings::get( $appData, 'currency' ) ] ];
+
+			foreach( $data['tokens'] as $name => $text ) {
+
+				$name = (string) $name;
+
+				if( isset( $names[$name] ) === true )
+					$field = $names[$name];
+				elseif( str_starts_with( $name, '/customer/' ) === true )
+					$field = 'client.'. substr( $name, 10 );
+				elseif( isset( $origin[$name] ) === true )
+					$field = 'package.'. ( $origin[$name] === '' ? 'Unknown' : $origin[$name] ). '.'. $name;
+				else
+					$field = $own[$name] ?? 'pdf.text';
+
+				$texts[] = [ $field, (string) $text ];
+			}
+
+			foreach( $data['slots'] as $name => $text )
+				$texts[] = [ $name === 'address' ? 'client.country' : ( in_array( $name, [ 'lines', 'totals' ], true ) === true ? 'pdf.'. $name : 'pdf.text' ), html_entity_decode( strip_tags( (string) $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ];
+
+			foreach( $data['inputs'] as $name => $text )
+				$texts[] = [ 'inputs.'. $name, (string) $text ];
+
+			foreach( $texts as [ $field, $text ] ) {
+
+				$char = Glyphs::first( $text );
+
+				if( $char !== null )
+					return $field. ':'. dechex( mb_ord( $char, 'UTF-8' ) ?: 0xFFFD );
+			}
+
+			return null;
 		}
 
 		/**
@@ -473,6 +580,12 @@ namespace Nino\Modules\CrmDocuments {
 			// A file is written once: what lies at the name already - a file, a link, a folder, whoever wrote it and whatever a row says - is never touched, and the document is not finalised
 			if( self::free( $appData, $path ) === false )
 				return 'exists:'. $path;
+
+			// What the sheet would print as a question mark or as nothing is refused before the file is made: the files are the books
+			$glyph = self::unprintable( $appData, $document, $lines, $client );
+
+			if( $glyph !== null )
+				return 'glyph:'. $glyph;
 
 			$made = self::bytes( $appData, $document, $lines, $client );
 
@@ -847,14 +960,15 @@ namespace Nino\Modules\CrmDocuments {
 		 *	@param		array 		&$appData
 		 *	@param		string		$date					Y-m-d, or '' for an invoice with no due date
 		 *	@param		string		$number				The number of the invoice
+		 *	@param		string		$locale				The language of the document (pdf_locale)
 		 *
 		 *	@return 	string
 		 */
-		public static function dueSentence( array &$appData, string $date, string $number ): string {
+		public static function dueSentence( array &$appData, string $date, string $number, string $locale = '' ): string {
 
-			$day = Format::day( $date );
+			$day = self::day( $date, $locale );
 
-			return $day === '' ? self::text( $appData, 'due.sentence-none', $number ) : self::text( $appData, 'due.sentence', $day, $number );
+			return $day === '' ? self::textIn( $appData, $locale, 'due.sentence-none', $number ) : self::textIn( $appData, $locale, 'due.sentence', $day, $number );
 		}
 
 		/**
@@ -862,14 +976,15 @@ namespace Nino\Modules\CrmDocuments {
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$date					Y-m-d, or '' for an offer with no day
+		 *	@param		string		$locale				The language of the document (pdf_locale)
 		 *
 		 *	@return 	string
 		 */
-		public static function validSentence( array &$appData, string $date ): string {
+		public static function validSentence( array &$appData, string $date, string $locale = '' ): string {
 
-			$day = Format::day( $date );
+			$day = self::day( $date, $locale );
 
-			return $day === '' ? self::text( $appData, 'valid.sentence-none' ) : self::text( $appData, 'valid.sentence', $day );
+			return $day === '' ? self::textIn( $appData, $locale, 'valid.sentence-none' ) : self::textIn( $appData, $locale, 'valid.sentence', $day );
 		}
 
 		/**
@@ -877,12 +992,43 @@ namespace Nino\Modules\CrmDocuments {
 		 *
 		 *	@param		string		$from
 		 *	@param		string		$to
+		 *	@param		string		$locale				The language of the document (pdf_locale)
 		 *
 		 *	@return 	string
 		 */
-		public static function period( string $from, string $to ): string {
+		public static function period( string $from, string $to, string $locale = '' ): string {
 
-			return $from === '' || $to === '' ? '' : Format::day( $from ). ' - '. Format::day( $to );
+			return $from === '' || $to === '' ? '' : self::day( $from, $locale ). ' - '. self::day( $to, $locale );
+		}
+
+		/**
+		 *	Whether the numbers and days of a document are written as English writes them: the document says so with pdf_locale, the language of the site at the time it was finalised (a draft that is looked at is given the language of
+		 *	the site now). A document that says none - one finalised before the language was kept in its row, or one a caller made up - is written the way every document was before, with the German group and decimal signs and the day first. A language other than English and German is written in the German way as well: the words of the documents are those two languages
+		 *
+		 *	@param		string		$locale				pdf_locale of the document
+		 *
+		 *	@return 	bool
+		 */
+		public static function english( string $locale ): bool {
+
+			return str_starts_with( $locale, 'en' );
+		}
+
+		/**
+		 *	A day as the language of a document writes it: 25.11.2026; in American English 11/25/2026, the order of the month, the day and the year the surface of the CRM writes it in, and in any other English (en_GB, en_AU)
+		 *	25/11/2026. A language that is none of English is written as the German day: the languages the documents have words for are German and English
+		 *
+		 *	@param		string		$date					Y-m-d
+		 *	@param		string		$locale				pdf_locale of the document
+		 *
+		 *	@return 	string										'' for anything that is no day
+		 */
+		public static function day( string $date, string $locale = '' ): string {
+
+			if( self::english( $locale ) === false || preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $found ) !== 1 )
+				return Format::day( $date );
+
+			return in_array( $locale, [ 'en', 'en_US' ], true ) === true ? $found[2]. '/'. $found[3]. '/'. $found[1] : $found[3]. '/'. $found[2]. '/'. $found[1];
 		}
 	}
 }

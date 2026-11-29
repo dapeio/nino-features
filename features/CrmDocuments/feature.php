@@ -48,6 +48,14 @@ return [
 				'en_US' => 'Adds the books at a glance, the latest documents and what needs the owner to the first screen of the CRM.',
 				'de_DE' => 'Fügt dem ersten Bildschirm des CRM die Bücher auf einen Blick, die letzten Belege und das, was den Inhaber braucht, hinzu.',
 			],
+			'/crm/client/view' => [
+				'en_US' => 'Adds what the client still owes - the open invoices, what is asked for of them with the credit notes taken off, and how many are overdue - to the card of the client.',
+				'de_DE' => 'Fügt der Karte des Kunden hinzu, was er noch schuldet: die offenen Rechnungen, was davon verlangt wird (die Stornorechnungen abgezogen) und wie viele überfällig sind.',
+			],
+			'/crm/clients/view' => [
+				'en_US' => 'Adds the same to every row of the list of the clients, in one question.',
+				'de_DE' => 'Fügt dasselbe jeder Zeile der Kundenliste hinzu, in einer einzigen Frage.',
+			],
 			'/crm/project/holds' => [
 				'en_US' => 'Says that documents name a project, so that the project is neither deleted nor given to another client.',
 				'de_DE' => 'Meldet, dass Belege ein Projekt nennen, damit das Projekt weder gelöscht noch einem anderen Kunden gegeben wird.',

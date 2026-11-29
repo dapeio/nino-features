@@ -1,0 +1,464 @@
+[
+    {
+        "name": "small business, half cents",
+        "vat_mode": "small_business",
+        "reverse_charge": false,
+        "lines": [
+            {
+                "qty": "0,5",
+                "price": "0,01",
+                "vat_rate": 0
+            },
+            {
+                "qty": "1,5",
+                "price": "0,01",
+                "vat_rate": 0
+            },
+            {
+                "qty": "2,5",
+                "price": "0,03",
+                "vat_rate": 0
+            },
+            {
+                "qty": "0,333",
+                "price": "10,00",
+                "vat_rate": 0
+            }
+        ],
+        "answer": {
+            "net": 344,
+            "vat": 0,
+            "gross": 344,
+            "amounts": [
+                1,
+                2,
+                8,
+                333
+            ],
+            "qtys": [
+                500,
+                1500,
+                2500,
+                333
+            ],
+            "prices": [
+                1,
+                1,
+                3,
+                1000
+            ],
+            "rates": [
+                {
+                    "rate": 0,
+                    "net": 344,
+                    "vat": 0
+                }
+            ]
+        }
+    },
+    {
+        "name": "regular, one rate",
+        "vat_mode": "regular",
+        "reverse_charge": false,
+        "lines": [
+            {
+                "qty": "3",
+                "price": "0,33",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "1",
+                "price": "19,99",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "7",
+                "price": "1,01",
+                "vat_rate": 1900
+            }
+        ],
+        "answer": {
+            "net": 2805,
+            "vat": 533,
+            "gross": 3338,
+            "amounts": [
+                99,
+                1999,
+                707
+            ],
+            "qtys": [
+                3000,
+                1000,
+                7000
+            ],
+            "prices": [
+                33,
+                1999,
+                101
+            ],
+            "rates": [
+                {
+                    "rate": 1900,
+                    "net": 2805,
+                    "vat": 533
+                }
+            ]
+        }
+    },
+    {
+        "name": "regular, three rates",
+        "vat_mode": "regular",
+        "reverse_charge": false,
+        "lines": [
+            {
+                "qty": "1",
+                "price": "100,00",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "2,5",
+                "price": "33,33",
+                "vat_rate": 700
+            },
+            {
+                "qty": "1",
+                "price": "15,55",
+                "vat_rate": 0
+            },
+            {
+                "qty": "12,5",
+                "price": "80,00",
+                "vat_rate": 1900
+            }
+        ],
+        "answer": {
+            "net": 119888,
+            "vat": 21483,
+            "gross": 141371,
+            "amounts": [
+                10000,
+                8333,
+                1555,
+                100000
+            ],
+            "qtys": [
+                1000,
+                2500,
+                1000,
+                12500
+            ],
+            "prices": [
+                10000,
+                3333,
+                1555,
+                8000
+            ],
+            "rates": [
+                {
+                    "rate": 1900,
+                    "net": 110000,
+                    "vat": 20900
+                },
+                {
+                    "rate": 700,
+                    "net": 8333,
+                    "vat": 583
+                },
+                {
+                    "rate": 0,
+                    "net": 1555,
+                    "vat": 0
+                }
+            ]
+        }
+    },
+    {
+        "name": "regular, a discount and a charge",
+        "vat_mode": "regular",
+        "reverse_charge": false,
+        "lines": [
+            {
+                "qty": "1",
+                "price": "1234,56",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "1",
+                "price": "-10,00",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "2",
+                "price": "-0,01",
+                "vat_rate": 700
+            }
+        ],
+        "answer": {
+            "net": 122454,
+            "vat": 23267,
+            "gross": 145721,
+            "amounts": [
+                123456,
+                -1000,
+                -2
+            ],
+            "qtys": [
+                1000,
+                1000,
+                2000
+            ],
+            "prices": [
+                123456,
+                -1000,
+                -1
+            ],
+            "rates": [
+                {
+                    "rate": 1900,
+                    "net": 122456,
+                    "vat": 23267
+                },
+                {
+                    "rate": 700,
+                    "net": -2,
+                    "vat": 0
+                }
+            ]
+        }
+    },
+    {
+        "name": "regular, reverse charge",
+        "vat_mode": "regular",
+        "reverse_charge": true,
+        "lines": [
+            {
+                "qty": "4",
+                "price": "45,00",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "1",
+                "price": "99,99",
+                "vat_rate": 700
+            }
+        ],
+        "answer": {
+            "net": 27999,
+            "vat": 0,
+            "gross": 27999,
+            "amounts": [
+                18000,
+                9999
+            ],
+            "qtys": [
+                4000,
+                1000
+            ],
+            "prices": [
+                4500,
+                9999
+            ],
+            "rates": [
+                {
+                    "rate": 0,
+                    "net": 27999,
+                    "vat": 0
+                }
+            ]
+        }
+    },
+    {
+        "name": "regular, the tax of a rate is rounded on the sum of its net",
+        "vat_mode": "regular",
+        "reverse_charge": false,
+        "lines": [
+            {
+                "qty": "1",
+                "price": "0,07",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "1",
+                "price": "0,07",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "1",
+                "price": "0,07",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "1",
+                "price": "0,07",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "1",
+                "price": "0,07",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "1",
+                "price": "0,07",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "1",
+                "price": "0,07",
+                "vat_rate": 1900
+            }
+        ],
+        "answer": {
+            "net": 49,
+            "vat": 9,
+            "gross": 58,
+            "amounts": [
+                7,
+                7,
+                7,
+                7,
+                7,
+                7,
+                7
+            ],
+            "qtys": [
+                1000,
+                1000,
+                1000,
+                1000,
+                1000,
+                1000,
+                1000
+            ],
+            "prices": [
+                7,
+                7,
+                7,
+                7,
+                7,
+                7,
+                7
+            ],
+            "rates": [
+                {
+                    "rate": 1900,
+                    "net": 49,
+                    "vat": 9
+                }
+            ]
+        }
+    },
+    {
+        "name": "regular, the largest price and the largest line",
+        "vat_mode": "regular",
+        "reverse_charge": false,
+        "lines": [
+            {
+                "qty": "99,999",
+                "price": "9999999,99",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "0,001",
+                "price": "9999999,99",
+                "vat_rate": 700
+            }
+        ],
+        "answer": {
+            "net": 99999999900,
+            "vat": 18999879981,
+            "gross": 118999879881,
+            "amounts": [
+                99998999900,
+                1000000
+            ],
+            "qtys": [
+                99999,
+                1
+            ],
+            "prices": [
+                999999999,
+                999999999
+            ],
+            "rates": [
+                {
+                    "rate": 1900,
+                    "net": 99998999900,
+                    "vat": 18999809981
+                },
+                {
+                    "rate": 700,
+                    "net": 1000000,
+                    "vat": 70000
+                }
+            ]
+        }
+    },
+    {
+        "name": "quantity and price in every written form",
+        "vat_mode": "regular",
+        "reverse_charge": false,
+        "lines": [
+            {
+                "qty": "1,000",
+                "price": "1.234,56",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "1.5",
+                "price": "1234.56",
+                "vat_rate": 1900
+            },
+            {
+                "qty": "2,25",
+                "price": "1234,5",
+                "vat_rate": 700
+            },
+            {
+                "qty": "3",
+                "price": "7",
+                "vat_rate": 0
+            }
+        ],
+        "answer": {
+            "net": 588503,
+            "vat": 78085,
+            "gross": 666588,
+            "amounts": [
+                123456,
+                185184,
+                277763,
+                2100
+            ],
+            "qtys": [
+                1000,
+                1500,
+                2250,
+                3000
+            ],
+            "prices": [
+                123456,
+                123456,
+                123450,
+                700
+            ],
+            "rates": [
+                {
+                    "rate": 1900,
+                    "net": 308640,
+                    "vat": 58642
+                },
+                {
+                    "rate": 700,
+                    "net": 277763,
+                    "vat": 19443
+                },
+                {
+                    "rate": 0,
+                    "net": 2100,
+                    "vat": 0
+                }
+            ]
+        }
+    }
+]

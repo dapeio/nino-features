@@ -159,16 +159,17 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	Cents as 1.234,56, the currency behind a non-breaking space
+		 *	Cents as 1.234,56 - or, for a document in English, as 1,234.56 -, the currency behind a non-breaking space
 		 *
 		 *	@param		int				$cents
 		 *	@param		string		$currency			'' for the number alone
+		 *	@param		bool			$english			The group and the decimal sign of English
 		 *
 		 *	@return 	string
 		 */
-		public static function format( int $cents, string $currency = '' ): string {
+		public static function format( int $cents, string $currency = '', bool $english = false ): string {
 
-			$text = ( $cents < 0 ? '-' : '' ). self::group( intdiv( abs( $cents ), 100 ) ). ','. sprintf( '%02d', abs( $cents ) % 100 );
+			$text = ( $cents < 0 ? '-' : '' ). self::group( intdiv( abs( $cents ), 100 ), $english === true ? ',' : '.' ). ( $english === true ? '.' : ',' ). sprintf( '%02d', abs( $cents ) % 100 );
 
 			return $currency === '' ? $text : $text. self::NBSP. $currency;
 		}
@@ -177,29 +178,31 @@ namespace Nino\Modules\CrmDocuments {
 		 *	Thousandths as 1,5 or 2: the trailing zeros cut, at most three decimals
 		 *
 		 *	@param		int				$thousandths
+		 *	@param		bool			$english			The group and the decimal sign of English
 		 *
 		 *	@return 	string
 		 */
-		public static function formatQty( int $thousandths ): string {
+		public static function formatQty( int $thousandths, bool $english = false ): string {
 
-			$text = ( $thousandths < 0 ? '-' : '' ). self::group( intdiv( abs( $thousandths ), 1000 ) );
+			$text = ( $thousandths < 0 ? '-' : '' ). self::group( intdiv( abs( $thousandths ), 1000 ), $english === true ? ',' : '.' );
 			$fraction = rtrim( sprintf( '%03d', abs( $thousandths ) % 1000 ), '0' );
 
-			return $fraction === '' ? $text : $text. ','. $fraction;
+			return $fraction === '' ? $text : $text. ( $english === true ? '.' : ',' ). $fraction;
 		}
 
 		/**
 		 *	Hundredths of a percent as 19 %, 7 % or 5,5 %
 		 *
 		 *	@param		int				$rate
+		 *	@param		bool			$english			5.5 % for 5,5 %
 		 *
 		 *	@return 	string
 		 */
-		public static function formatRate( int $rate ): string {
+		public static function formatRate( int $rate, bool $english = false ): string {
 
 			$fraction = rtrim( sprintf( '%02d', $rate % 100 ), '0' );
 
-			return intdiv( $rate, 100 ). ( $fraction === '' ? '' : ','. $fraction ). ' %';
+			return intdiv( $rate, 100 ). ( $fraction === '' ? '' : ( $english === true ? '.' : ',' ). $fraction ). ' %';
 		}
 
 		/**
@@ -218,15 +221,16 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	A whole number with a dot between the groups of three digits
+		 *	A whole number with a sign between the groups of three digits
 		 *
 		 *	@param		int				$number
+		 *	@param		string		$sign					The dot of German, the comma of English
 		 *
 		 *	@return 	string
 		 */
-		private static function group( int $number ): string {
+		private static function group( int $number, string $sign = '.' ): string {
 
-			return (string) preg_replace( '/\B(?=(\d{3})+(?!\d))/', '.', (string) $number );
+			return (string) preg_replace( '/\B(?=(\d{3})+(?!\d))/', $sign, (string) $number );
 		}
 	}
 }

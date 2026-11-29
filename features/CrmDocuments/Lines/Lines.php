@@ -47,7 +47,7 @@ namespace Nino\Modules\CrmDocuments {
 				if( is_string( $value ) === false )
 					return 'format:'. $field;
 
-				$value = trim( $value );
+				$value = trim( self::normal( $value ) );
 
 				// What the file of the electronic invoice (XML 1.0) cannot carry is refused, and with it every control character - the description may break lines and be indented, the title and the unit take neither: no mark that
 				// only shows nothing (a soft hyphen, a joiner, a mark of direction) and no private use character is refused, and so is no sign of an emoji. Text that is no UTF-8 is refused too
@@ -81,6 +81,40 @@ namespace Nino\Modules\CrmDocuments {
 				return 'rate:vat_rate';
 
 			return $values + [ 'price_net' => $price, 'vat_rate' => $rate ];
+		}
+
+		// What comes with a text that was copied and means nothing on paper: the soft hyphen, the zero width space, the joiners, the word joiner and the byte order mark
+		public const array INVISIBLE = [ "\u{AD}", "\u{200B}", "\u{200C}", "\u{200D}", "\u{2060}", "\u{FEFF}" ];
+
+		/**
+		 *	A text that goes into the PDF or the electronic invoice as it is kept: what is invisible is taken out (a soft hyphen, a zero width space, a joiner, a word joiner, a byte order mark - they mean nothing on paper, and they come from
+		 *	text that was copied), and the text is put in the normal form C (nfc()). The notes are no such text - they are not printed - and keep the joiners that an emoji is made of: they are only put in the normal form
+		 *
+		 *	@param		string		$text
+		 *
+		 *	@return 	string
+		 */
+		public static function normal( string $text ): string {
+
+			return self::nfc( str_replace( self::INVISIBLE, '', $text ) );
+		}
+
+		/**
+		 *	A text in the normal form C where the extension intl is there, so that a letter and its accent written as two characters is the one character the sheet of the PDF has. Where the extension is not there, or the text
+		 *	is no UTF-8, the text is as it was
+		 *
+		 *	@param		string		$text
+		 *
+		 *	@return 	string
+		 */
+		public static function nfc( string $text ): string {
+
+			if( extension_loaded( 'intl' ) === false )
+				return $text;
+
+			$normal = \Normalizer::normalize( $text, \Normalizer::FORM_C );
+
+			return $normal === false ? $text : $normal;
 		}
 
 		/**

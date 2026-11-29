@@ -30,6 +30,7 @@ namespace Nino\Modules\CrmDocuments {
 			'state'    => [ 409, 'crm_documents_state', '' ],
 			'category' => [ 400, 'crm_documents_category', 'category' ],
 			'client'   => [ 400, 'crm_documents_client', 'client_id' ],
+			'client_gone' => [ 409, 'crm_documents_client_gone', 'client_id' ],
 			'inactive' => [ 409, 'crm_documents_inactive', 'client_id' ],
 			'unready'  => [ 409, 'crm_documents_unready', 'client_id' ],
 			'period'   => [ 400, 'crm_documents_period', 'period_from' ],
@@ -38,7 +39,8 @@ namespace Nino\Modules\CrmDocuments {
 			'total'    => [ 400, 'crm_documents_total', 'lines' ],
 			'pdf'      => [ 409, 'crm_documents_pdf', '' ],
 			'template' => [ 409, 'crm_documents_template', 'template_key' ],
-			'empty'    => [ 409, 'crm_documents_empty', 'lines' ],
+			'no_lines' => [ 400, 'crm_documents_no_lines', 'lines' ],
+			'changed'  => [ 409, 'crm_documents_draft_changed', 'id' ],
 			'gross'    => [ 409, 'crm_documents_gross', 'lines' ],
 			'credit_parent' => [ 409, 'crm_documents_credit_parent', '' ],
 			'credit_lines'  => [ 400, 'crm_documents_credit_lines', 'lines' ],
@@ -182,7 +184,7 @@ namespace Nino\Modules\CrmDocuments {
 				$reminded = Documents::remind( $appData, $document['id'], $notify );
 
 				if( is_string( $reminded ) === true ) {
-					self::_refused( $request, $reminded );
+					self::_refused( $appData, $request, $reminded );
 					return;
 				}
 
@@ -212,12 +214,12 @@ namespace Nino\Modules\CrmDocuments {
 				$made = Finalise::restoreFiles( $appData, $document['id'] );
 
 				if( is_string( $made ) === true ) {
-					self::_refused( $request, $made );
+					self::_refused( $appData, $request, $made, $document['template_key'] );
 					return;
 				}
 
 				if( $made['restored'] === [] && $made['differs'] !== [] ) {
-					self::_refused( $request, 'differs' );
+					self::_refused( $appData, $request, 'differs' );
 					return;
 				}
 
@@ -245,7 +247,9 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	Add a draft (no id: category and client_id) or change one (id). A finalised document takes its notes and nothing else
+		 *	Add a draft (no id: category and client_id) or change one (id and version). A finalised document takes its notes and nothing else. The version is the number of writes of the draft that the request read (every answer
+		 *	that holds a draft has it): where the draft has been written since - in another window - the answer is the 409 crm_documents_draft_changed and nothing is written; where a request of a draft has none it is the 400.
+		 *	The same holds for the deletion of a draft and for its finalising (see _version() for the orders). The answer holds the document and, for a credit note that is a draft, what its invoice has given back (credit_before)
 		 */
 		public static function apiSave( array &$appData, array &$request ): void {
 
@@ -280,23 +284,29 @@ namespace Nino\Modules\CrmDocuments {
 					if( $existing === null )
 						return;
 
+					// A draft is changed from the version that was read: a request that does not say which is no request (400), one that read an older version is the 409 and writes nothing
+					$version = $existing['state'] === 'draft' ? self::_version( $request, $data ) : null;
+
+					if( $existing['state'] === 'draft' && $version === null )
+						return;
+
 					// The notes are what a finalised document still takes; anything else of it is fixed
 					if( $existing['state'] !== 'draft' )
 						$saved = array_diff_key( $input, [ 'notes' => 0 ] ) === [] && array_key_exists( 'notes', $input ) === true && is_string( $input['notes'] ) === true
 							? Documents::setNotes( $appData, $existing['id'], $input['notes'] )
 							: 'fixed';
 					else
-						$saved = Documents::change( $appData, $existing['id'], $input );
+						$saved = Documents::change( $appData, $existing['id'], $input, $version );
 				}
 
 				if( is_string( $saved ) === true ) {
-					self::_refused( $request, $saved );
+					self::_refused( $appData, $request, $saved );
 					return;
 				}
 
 				Endpoint::made( $appData, ( Values::string( $data, 'id' ) !== '' ? 'Changed document ' : 'Added draft ' ). ( $saved['number'] !== '' ? $saved['number'] : (string) $saved['id'] ) );
 
-				\Nino\Http::ok( $request, [ 'document' => self::_shown( $appData, $saved ) ] );
+				\Nino\Http::ok( $request, [ 'document' => self::_shown( $appData, $saved ), 'credit_before' => self::_creditBefore( $appData, $saved ) ] );
 			} );
 		}
 
@@ -315,10 +325,15 @@ namespace Nino\Modules\CrmDocuments {
 				if( $document === null )
 					return;
 
-				$removed = Documents::remove( $appData, $document['id'] );
+				$version = $document['state'] === 'draft' ? self::_version( $request, Values::posted() ) : null;
+
+				if( $document['state'] === 'draft' && $version === null )
+					return;
+
+				$removed = Documents::remove( $appData, $document['id'], $version );
 
 				if( is_string( $removed ) === true ) {
-					self::_refused( $request, $removed );
+					self::_refused( $appData, $request, $removed );
 					return;
 				}
 
@@ -355,7 +370,7 @@ namespace Nino\Modules\CrmDocuments {
 				$moved = Documents::setProject( $appData, $document['id'], $project );
 
 				if( is_string( $moved ) === true ) {
-					self::_refused( $request, $moved );
+					self::_refused( $appData, $request, $moved );
 					return;
 				}
 
@@ -366,7 +381,7 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	Finalise a draft; answers the view of the finalised document, as get does
+		 *	Finalise a draft; answers the view of the finalised document, as get does. A document dated in a year that is over is finalised only with closed_year, the year of its date: without it the answer is 409 crm_documents_year_closed, which names the year
 		 */
 		public static function apiFinalise( array &$appData, array &$request ): void {
 
@@ -375,15 +390,29 @@ namespace Nino\Modules\CrmDocuments {
 
 			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
 
-				$document = self::_document( $appData, $request, Values::posted() );
+				$data = Values::posted();
+				$document = self::_document( $appData, $request, $data );
 
 				if( $document === null )
 					return;
 
-				$final = Finalise::finalise( $appData, $document['id'] );
+				// The year of a date that lies in a year that is over, said by the person who was asked: nothing else is a yes
+				$closed = Values::string( $data, 'closed_year' );
+
+				if( $closed !== '' && preg_match( '/^[0-9]{4}$/D', $closed ) !== 1 ) {
+					\Nino\Http::fail( $request, 400, 'the value has a wrong format', 'crm_documents_format', [], 'closed_year' );
+					return;
+				}
+
+				$version = $document['state'] === 'draft' ? self::_version( $request, $data ) : null;
+
+				if( $document['state'] === 'draft' && $version === null )
+					return;
+
+				$final = Finalise::finalise( $appData, $document['id'], $closed === '' ? null : (int) $closed, $version );
 
 				if( is_string( $final ) === true ) {
-					self::_refused( $request, $final );
+					self::_refused( $appData, $request, $final, $document['template_key'] );
 					return;
 				}
 
@@ -413,7 +442,7 @@ namespace Nino\Modules\CrmDocuments {
 				$moved = Documents::setState( $appData, $document['id'], Values::string( $data, 'state' ), $date === '' ? null : $date );
 
 				if( is_string( $moved ) === true ) {
-					self::_refused( $request, $moved );
+					self::_refused( $appData, $request, $moved );
 					return;
 				}
 
@@ -508,7 +537,7 @@ namespace Nino\Modules\CrmDocuments {
 				$draft = $derive( $appData, $source['id'] );
 
 				if( is_string( $draft ) === true ) {
-					self::_refused( $request, $draft );
+					self::_refused( $appData, $request, $draft );
 					return;
 				}
 
@@ -593,6 +622,8 @@ namespace Nino\Modules\CrmDocuments {
 
 			return [
 				'document'  => self::_shown( $appData, $document ),
+				'files'     => self::_files( $appData, $document ),
+				'credit_before' => self::_creditBefore( $appData, $document ),
 				'templates' => Templates::of( $appData, $document['category'] ),
 				'clients'   => self::_clients( $appData ),
 				'settings'  => self::_settings( $appData ),
@@ -600,6 +631,76 @@ namespace Nino\Modules\CrmDocuments {
 				'offers'    => self::_offers( $appData ),
 				'projects'  => self::_projects( $appData, $document['client_id'] ),
 			];
+		}
+
+		/**
+		 *	The version of a draft a request names: the number of writes the person read it at. A request of a draft without one, or with anything but a number, is the 400 - no request is passed in silence, for it would
+		 *	overwrite what another window wrote. The orders that can happen with two windows on a draft: the first write wins and raises the version; the second names the old one and is refused with 409
+		 *	crm_documents_draft_changed, nothing written; a finalising or a deletion that names an old version is refused the same way, and a draft that is finalised answers fixed to the one that follows, a draft that is deleted - by a window, the deletion of its client, the test phase - answers unknown
+		 *
+		 *	@param		array 		&$request
+		 *	@param		array 		$data
+		 *
+		 *	@return 	int|null								null where the 400 was answered
+		 */
+		private static function _version( array &$request, array $data ): ?int {
+
+			$version = Values::string( $data, 'version' );
+
+			if( preg_match( '/^[0-9]{1,9}$/D', $version ) !== 1 ) {
+				\Nino\Http::fail( $request, 400, 'the version of the draft is missing', 'crm_documents_format', [], 'version' );
+
+				return null;
+			}
+
+			return (int) $version;
+		}
+
+		/**
+		 *	What the invoice of a credit note that is a draft has given back so far, net in cents per rate, which the sums of the editor need to round the tax of the credit note as the finalising does
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$document			As Documents::get() has it
+		 *
+		 *	@return 	array|null								rate => net, written as an object; null for what is no draft of a credit note of an invoice
+		 */
+		private static function _creditBefore( array &$appData, array $document ): ?array {
+
+			if( $document['category'] !== 'credit' || $document['state'] !== 'draft' || $document['parent_id'] === null )
+				return null;
+
+			$before = [];
+
+			foreach( Finalise::creditBefore( $appData, $document ) as $rate => $net )
+				$before[(string) $rate] = $net;
+
+			return $before;
+		}
+
+		/**
+		 *	What lies at the names of the files of a finalised document, for the screen that offers to make a missing one again: a file that a process left under a pending name after its commit is given its name first (Render::settle()),
+		 *	then each file is ok (the file with the stored hash is there), missing (nothing lies at its name) or foreign (anything else: another file, a link, a folder, a file of no bytes - which is never written over) - and none for a
+		 *	file the document does not have (a draft; a document without an electronic invoice)
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$document			As Documents::get() has it
+		 *
+		 *	@return 	array											pdf and xml, each ok, missing, foreign or none
+		 */
+		private static function _files( array &$appData, array $document ): array {
+
+			$state = static function( string $path, string $hash ) use ( &$appData ): string {
+
+				if( $path === '' )
+					return 'none';
+
+				if( Render::settle( $appData, $path, $hash ) === true )
+					return 'ok';
+
+				return Render::looks( $appData, $path ) === 'none' ? 'missing' : 'foreign';
+			};
+
+			return $document['state'] === 'draft' ? [ 'pdf' => 'none', 'xml' => 'none' ] : [ 'pdf' => $state( (string) $document['pdf_path'], (string) $document['pdf_sha256'] ), 'xml' => $state( (string) $document['xml_path'], (string) $document['xml_sha256'] ) ];
 		}
 
 		/**
@@ -681,18 +782,32 @@ namespace Nino\Modules\CrmDocuments {
 		/**
 		 *	The answer to a refusal of the model
 		 *
+		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
 		 *	@param		string		$why					See Documents
+		 *	@param		string		$template			The template of the document, whose inputs a refusal may be about (the label of an input is the template's)
 		 *
 		 *	@return 	void
 		 */
-		private static function _refused( array &$request, string $why ): void {
+		private static function _refused( array &$appData, array &$request, string $why, string $template = '' ): void {
 
 			[ $kind, $rest ] = array_pad( explode( ':', $why, 2 ), 2, '' );
 
 			// A document without lines has a title, and it is the title that is missing, too long or wrong
 			if( $kind === 'empty' && $rest === 'title' ) {
 				\Nino\Http::fail( $request, 400, 'the title is missing', 'crm_documents_title', [], 'title' );
+				return;
+			}
+
+			// The year of the date is over: the owner has to say so before a document is written into it
+			if( $kind === 'year' ) {
+				\Nino\Http::fail( $request, 409, 'the date lies in a year that is over', 'crm_documents_year_closed', [ (int) $rest ], 'date' );
+				return;
+			}
+
+			// A character the PDF has no glyph for: the sentence names it and the field it stands in
+			if( $kind === 'glyph' ) {
+				self::_glyph( $appData, $request, $rest, $template );
 				return;
 			}
 
@@ -713,6 +828,61 @@ namespace Nino\Modules\CrmDocuments {
 				'line'   => self::_refusedLine( $request, $rest ),
 				default  => \Nino\Http::fail( $request, 500, 'the document package refused with "'. $kind. '"' ),
 			};
+		}
+
+		/**
+		 *	A text that holds a character the PDF cannot print: glyph:<field>:<code point in hex>. The sentence says the character, its code point and where it stands, in the words of the person who is signed in
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *	@param		string		$rest					<field>:<hex>, the field as Finalise::unprintable() names it
+		 *	@param		string		$template			The template of the document: an input is named by its label there, the name of the input where the template has none of that name
+		 *
+		 *	@return 	void
+		 */
+		private static function _glyph( array &$appData, array &$request, string $rest, string $template = '' ): void {
+
+			[ $field, $hex ] = array_pad( explode( ':', $rest, 2 ), 2, '' );
+			$char = preg_match( '/^[0-9a-f]{1,6}$/D', $hex ) === 1 ? (string) mb_chr( (int) hexdec( $hex ), 'UTF-8' ) : "\u{FFFD}";
+			$word = static function( string $key ) use ( &$appData ): string { return \Nino\Modules\Crm\Surface\Texts::word( $appData, $key ); };
+
+			$where = match( true ) {
+				$field === 'title'                                                    => $word( 'glyph.field-title' ),
+				preg_match( '/^lines\.([0-9]+)\.(title|description|unit)$/D', $field, $found ) === 1 => sprintf( $word( 'glyph.field-line' ), (int) $found[1] + 1, $word( 'glyph.line-'. $found[2] ) ),
+				preg_match( '/^inputs\.([a-z][a-z0-9-]*)$/D', $field, $found ) === 1    => sprintf( $word( 'glyph.field-input' ), self::_inputLabel( $appData, $template, $found[1] ) ),
+				preg_match( '/^client\.([a-z_]+)$/D', $field, $found ) === 1           => sprintf( $word( 'glyph.field-client' ), $word( 'glyph.client-'. $found[1] ) ),
+				preg_match( '/^pdf\.('. implode( '|', Render::PDF_FIELDS ). ')$/D', $field, $found ) === 1 => $word( 'glyph.pdf-'. $found[1] ),
+				preg_match( '/^package\.([A-Za-z0-9]+)\.(\/site\/[a-z-]+)$/D', $field, $found ) === 1 => sprintf( $word( 'glyph.field-package' ), $found[1], $found[2] ),
+				preg_match( '/^settings\.(tax_id|bank_name|iban|bic|currency)$/D', $field, $found ) === 1 => sprintf( $word( 'glyph.field-setting' ), $word( 'glyph.setting-'. $found[1] ) ),
+				default                                                               => $field,
+			};
+
+			// What is invisible comes from copied text and is taken out when the text is saved: the sentence says that, and not to replace what cannot be seen
+			if( in_array( $char, Lines::INVISIBLE, true ) === true ) {
+				\Nino\Http::fail( $request, 400, 'an invisible character of the document is not printed in the PDF', 'crm_documents_glyph_invisible', [ Glyphs::point( $char ), $where ], str_starts_with( $field, 'client.' ) === true ? 'client_id' : $field );
+
+				return;
+			}
+
+			\Nino\Http::fail( $request, 400, 'a character of the document cannot be printed in the PDF', 'crm_documents_glyph', [ $char, Glyphs::point( $char ), $where ], str_starts_with( $field, 'client.' ) === true ? 'client_id' : $field );
+		}
+
+		/**
+		 *	What a person calls an input of a template: the label the template gives it
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$template
+		 *	@param		string		$name					The name of the input
+		 *
+		 *	@return 	string										The label; the name where the template has no input of that name
+		 */
+		private static function _inputLabel( array &$appData, string $template, string $name ): string {
+
+			foreach( \Nino\Modules\Pdf::inputs( $appData, $template ) as $input )
+				if( $input['name'] === $name && is_string( $input['label'] ?? null ) === true && trim( $input['label'] ) !== '' )
+					return trim( $input['label'] );
+
+			return $name;
 		}
 
 		/**

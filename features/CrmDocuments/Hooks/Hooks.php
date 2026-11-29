@@ -10,7 +10,7 @@ namespace Nino\Modules\CrmDocuments {
 
 	/**
 	 *	Hooks		What the documents answer where the core asks and what they hold of a client: the deletion of a client (a client with a document that is fixed is not deleted, and its drafts go with it), the test phase,
-	 *							the projects (documents that name a project keep it from being deleted and from changing its client), the first screen of the CRM and the settings.
+	 *							the projects (documents that name a project keep it from being deleted and from changing its client), the first screen of the CRM, what each client still owes and the settings.
 	 *
 	 *							A document that is finalised is the books and is never deleted by a step of a package: the deletion of a client refuses while the client has one - the plan names the refusal in front of those of the core -,
 	 *							the drafts are the only rows that go, and nothing is deleted without a step the owner asked for. The refusal is asked again inside the transaction of the deletion, with the write lock held, so that a document
@@ -22,6 +22,9 @@ namespace Nino\Modules\CrmDocuments {
 
 		/**	The kinds of entry the documents write in the logbook; the key of the package is their source	*/
 		public const array KINDS = [ 'document-finalised', 'document-released', 'document-sent', 'document-paid', 'document-reminded', 'document-signed' ];
+
+		/**	What a client that has no invoice open owes	*/
+		private const array NOTHING_OWED = [ 'open_count' => 0, 'open' => 0, 'late' => 0 ];
 
 		/**	The permission of the panel of Pdf that a page needs to look at the templates, which the settings view says whether the account holds	*/
 		private const string PDF_PERM = '/_admin/pdf/manage';
@@ -47,6 +50,8 @@ namespace Nino\Modules\CrmDocuments {
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::HOLDS, [ self::class, 'callbackProjectHolds' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::FIGURES, [ self::class, 'callbackProjectFigures' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Overview::HOOK, [ self::class, 'callbackOverview' ] );
+			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Clients::VIEW, [ self::class, 'callbackClientView' ] );
+			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Clients::VIEWS, [ self::class, 'callbackClientsView' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/view', [ self::class, 'callbackSettingsView' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Settings\Api::SAVE, [ self::class, 'callbackSettingsSave' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Values::START, [ Rules::class, 'callbackStart' ] );
@@ -106,6 +111,57 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
+		 *	'/crm/client/view': what a client still owes - the open invoices it has, what of them is asked for (the credit notes taken off, see Documents::OPEN) and how many of them are overdue - under the key of the package
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$args				client and packages
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackClientView( array &$appData, array &$args ): void {
+
+			$id = (int) ( $args['client']['id'] ?? 0 );
+
+			$args['packages']['crm-documents'] = self::owed( $appData, $id )[$id] ?? self::NOTHING_OWED;
+		}
+
+		/**
+		 *	'/crm/clients/view': what each client of the list still owes, in one question for all of them (see callbackClientView())
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$args				clients and packages
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackClientsView( array &$appData, array &$args ): void {
+
+			$owed = self::owed( $appData, null );
+
+			foreach( is_array( $args['clients'] ?? null ) === true ? $args['clients'] : [] as $client )
+				if( is_array( $client ) === true && is_int( $client['id'] ?? null ) === true )
+					$args['packages']['crm-documents'][$client['id']] = $owed[$client['id']] ?? self::NOTHING_OWED;
+		}
+
+		/**
+		 *	The open invoices of the clients: how many, what is asked for of them and how many are past their due date
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		int|null	$client				One client; all of them for none
+		 *
+		 *	@return 	array											client id => open_count, open (cents) and late
+		 */
+		private static function owed( array &$appData, ?int $client ): array {
+
+			$owed = [];
+
+			foreach( Db::rows( $appData, 'SELECT d.client_id, COUNT(*) AS n, COALESCE( SUM( '. Documents::OPEN. ' ), 0 ) AS open, SUM( CASE WHEN d.due_date IS NOT NULL AND d.due_date < :today THEN 1 ELSE 0 END ) AS late
+				FROM documents d WHERE d.category = \'invoice\' AND d.state IN ( \'open\', \'sent\' )'. ( $client === null ? '' : ' AND d.client_id = :client' ). ' GROUP BY d.client_id', [ 'today' => Clock::today() ] + ( $client === null ? [] : [ 'client' => $client ] ) ) as $row )
+				$owed[(int) $row['client_id']] = [ 'open_count' => (int) $row['n'], 'open' => (int) $row['open'], 'late' => (int) $row['late'] ];
+
+			return $owed;
+		}
+
+		/**
 		 *	'/crm/settings/view': the numbers the sequences give next, the templates of Pdf by tag (the names) and whether Pdf is there and the account may look at it
 		 *
 		 *	@param		array 		&$appData
@@ -115,7 +171,7 @@ namespace Nino\Modules\CrmDocuments {
 		 */
 		public static function callbackSettingsView( array &$appData, array &$args ): void {
 
-			$year = (int) date( 'Y' );
+			$year = Clock::year();
 			$next = [];
 
 			foreach( Rules::FORMATS as $category => $key )
@@ -310,29 +366,68 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	Remove the PDF files and e-invoices of the documents: what the test phase leaves behind (Wipe::add()). A document that is numbered again would find its file. The year directories of the package, and nothing else
+		 *	Remove the PDF files and e-invoices that no document names: what the test phase leaves behind (Wipe::add()). A document that is given the number of a removed one would find its file. The year directories of the package, and nothing else.
+		 *	The leftover runs after the commit of the test phase - days later, or after a restore - and a document may have been finalised since: the file a row names is that document and stays (so does a file that waits under its
+		 *	pending name for the name a row holds); whatever else lies in a year directory goes. The rows are read and the files removed in one transaction that holds the write lock: a finalising stages its files under that
+		 *	lock and its row is there with its commit, so no file is looked at that is on its way to a row
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$done				The counts so far: not touched, the step of the documents counts the documents
 		 *
-		 *	@return 	bool											false where a directory of a year is still there: the run stops at the package and the next press asks again
+		 *	@return 	bool											false where something that no document names is still there: the run stops at the package and the next press asks it once more
 		 */
 		public static function wipeFiles( array &$appData, array &$done ): bool {
 
 			$directory = \Nino\Filesystem::path( $appData, Render::DIR );
+			$pdo = Db::pdo( $appData );
+			$pdo->exec( 'BEGIN IMMEDIATE' );
 
-			foreach( is_dir( $directory ) === true ? ( scandir( $directory ) ?: [] ) : [] as $year ) {
+			try {
+				$named = [];
 
-				if( preg_match( '/^[0-9]{4}$/D', $year ) !== 1 )
-					continue;
+				foreach( Db::rows( $appData, 'SELECT pdf_path, xml_path FROM documents WHERE pdf_path <> :none OR xml_path <> :none', [ 'none' => '' ] ) as $row )
+					foreach( [ 'pdf_path', 'xml_path' ] as $column )
+						$named[basename( dirname( (string) $row[$column] ) ). '/'. basename( (string) $row[$column] )] = true;
 
-				\Nino\Filesystem::removeDir( $directory. '/'. $year );
+				$clean = true;
 
-				if( file_exists( $directory. '/'. $year ) === true || is_link( $directory. '/'. $year ) === true )
-					return false;
+				foreach( is_dir( $directory ) === true ? ( scandir( $directory ) ?: [] ) : [] as $year ) {
+
+					if( preg_match( '/^[0-9]{4}$/D', $year ) !== 1 )
+						continue;
+
+					$kept = 0;
+
+					foreach( is_dir( $directory. '/'. $year ) === true && is_link( $directory. '/'. $year ) === false ? array_diff( scandir( $directory. '/'. $year ) ?: [], [ '.', '..' ] ) : [] as $name ) {
+
+						if( isset( $named[$year. '/'. preg_replace( '/'. preg_quote( Render::PENDING, '/' ). '[0-9a-f]{12}$/D', '', $name )] ) === true ) {
+							$kept++;
+
+							continue;
+						}
+
+						\Nino\Filesystem::removeDir( $directory. '/'. $year. '/'. $name );
+
+						if( file_exists( $directory. '/'. $year. '/'. $name ) === true || is_link( $directory. '/'. $year. '/'. $name ) === true )
+							$clean = false;
+					}
+
+					// A year directory that holds nothing goes as well, and a link at its place goes as the link it is
+					if( $kept === 0 )
+						\Nino\Filesystem::removeDir( $directory. '/'. $year );
+
+					if( $kept === 0 && ( file_exists( $directory. '/'. $year ) === true || is_link( $directory. '/'. $year ) === true ) )
+						$clean = false;
+				}
+
+				$pdo->exec( 'COMMIT' );
+			}
+			catch( \Throwable $e ) {
+				$pdo->exec( 'ROLLBACK' );
+				throw $e;
 			}
 
-			return true;
+			return $clean;
 		}
 	}
 }

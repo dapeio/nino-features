@@ -117,7 +117,7 @@ namespace Nino\Modules\CrmDocuments {
 			if( self::validFormat( $one ) === false || self::validFormat( $other ) === false )
 				return false;
 
-			$year = (int) gmdate( 'Y' );
+			$year = Clock::year();
 
 			foreach( [ 1, 9, 10, 99, 100, 999, 1000, 9999, 10000, 99999, 100000, 999999, 1000000, 9999999, 10000000, 99999999, 100000000, 999999999 ] as $counter )
 				if( strtolower( Numbers::render( $one, $year, $counter ) ) === strtolower( Numbers::render( $other, $year, $counter ) ) )
@@ -135,6 +135,8 @@ namespace Nino\Modules\CrmDocuments {
 		 *	@return 	string|array							The text to store; or [ code ] for a value that fails
 		 */
 		public static function clean( string $key, string $value ): string|array {
+
+			$value = Lines::normal( $value );
 
 			switch( $key ) {
 
@@ -157,17 +159,17 @@ namespace Nino\Modules\CrmDocuments {
 					return preg_match( '/^[0-9]{1,9}$/D', $value ) === 1 && (int) $value >= 1 ? (string) (int) $value : [ 'value:'. $key ];
 
 				case 'currency':
-					return $value !== '' && mb_strlen( $value, 'UTF-8' ) <= 5 && preg_match( '/^[\p{L}\p{Sc}.]+$/Du', $value ) === 1 ? $value : [ 'value:'. $key ];
+					return $value !== '' && mb_strlen( $value, 'UTF-8' ) <= 5 && preg_match( '/^[\p{L}\p{Sc}.]+$/Du', $value ) === 1 && Glyphs::first( $value ) === null ? $value : [ 'value:'. $key ];
 
 				// The particulars of an invoice: each may stay empty, and what is written is a plausible one
 				case 'tax_id':
-					return mb_strlen( $value, 'UTF-8' ) <= self::MAX_TAX && preg_match( '/^[\p{L}\p{N} .\/-]*$/Du', $value ) === 1 ? $value : [ 'value:'. $key ];
+					return mb_strlen( $value, 'UTF-8' ) <= self::MAX_TAX && preg_match( '/^[\p{L}\p{N} .\/-]*$/Du', $value ) === 1 && Glyphs::first( $value ) === null ? $value : [ 'value:'. $key ];
 
 				case 'seller_street':
 				case 'seller_city':
 				case 'seller_contact':
 				case 'vat_exempt_text':
-					return mb_strlen( $value, 'UTF-8' ) <= self::SELLER_TEXTS[$key] && preg_match( '/^[^\p{C}]*$/Du', $value ) === 1 ? $value : [ 'value:'. $key ];
+					return mb_strlen( $value, 'UTF-8' ) <= self::SELLER_TEXTS[$key] && preg_match( '/^[^\p{C}]*$/Du', $value ) === 1 && Lines::marked( $value ) === false ? $value : [ 'value:'. $key ];
 
 				case 'seller_zip':
 					return mb_strlen( $value, 'UTF-8' ) <= self::SELLER_TEXTS[$key] && ( $value === '' || preg_match( '/^[A-Za-z0-9][A-Za-z0-9 -]*$/D', $value ) === 1 ) ? $value : [ 'value:'. $key ];
@@ -190,7 +192,7 @@ namespace Nino\Modules\CrmDocuments {
 					return $value === '' || preg_match( self::VAT_ID, $value ) === 1 ? $value : [ 'value:'. $key ];
 
 				case 'bank_name':
-					return mb_strlen( $value, 'UTF-8' ) <= self::MAX_BANK && preg_match( '/^[^\p{C}]*$/Du', $value ) === 1 ? $value : [ 'value:'. $key ];
+					return mb_strlen( $value, 'UTF-8' ) <= self::MAX_BANK && preg_match( '/^[^\p{C}]*$/Du', $value ) === 1 && Lines::marked( $value ) === false && Glyphs::first( $value ) === null ? $value : [ 'value:'. $key ];
 
 				case 'iban':
 					$iban = self::iban( $value );
@@ -235,10 +237,11 @@ namespace Nino\Modules\CrmDocuments {
 		 *	language of the website - the sentence a PDF of the same document carries
 		 *
 		 *	@param		array 		&$appData
+		 *	@param		string		$locale				The language of the document it is for (pdf_locale); '' for the native language of the website
 		 *
 		 *	@return 	string										'' where the settings have none and the project has no such word
 		 */
-		public static function exemption( array &$appData ): string {
+		public static function exemption( array &$appData, string $locale = '' ): string {
 
 			$set = Settings::get( $appData, 'vat_exempt_text' );
 
@@ -246,7 +249,7 @@ namespace Nino\Modules\CrmDocuments {
 				return $set;
 
 			try {
-				return Render::text( $appData, 'vatnote.small-business' );
+				return Render::textIn( $appData, $locale, 'vatnote.small-business' );
 			}
 			catch( \OutOfBoundsException $e ) {
 				return '';

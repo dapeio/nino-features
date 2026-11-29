@@ -30,7 +30,9 @@ namespace Nino\Modules\CrmDocuments {
 	 *								  lines, total            more than MAX_LINES lines; a net total past Money::MAX_TOTAL
 	 *								  line:<i>:<kind>:<field> a line (counted from 0) whose field is wrong, see Lines::clean() and qty; no field for a line that is no array
 	 *								  unready                 at finalise of an offer, an invoice or a credit note: the client has no company or name, or no street, postal code, city or country yet
-	 *								  pdf, template, inputs:<name>, empty    at finalise: Pdf is off; no template of the tag; a required input is missing; the document has no line
+	 *								  pdf, template, inputs:<name>, no_lines    at finalise: Pdf is off; no template of the tag; a required input is missing; the offer, invoice or credit note has no line
+	 *								  glyph:<field>:<hex>     at finalise: a text holds a character the PDF cannot print (see Glyphs); the field as Finalise::unprintable() names it, the character as the hex of its code point
+	 *								  year:<year>             at finalise: the date lies in a year that is over and the caller did not name it
 	 *								  number                  the number format is none or the number is taken
 	 *								  render, exists:<path>, write   the PDF could not be made, is there already (at that path), could not be written; exists:<path> and write are also what the electronic invoice (XRechnung) is refused with, its path ending in .xml
 	 *								  portal                  at remind() with a mail: the mail goes to the accounts of the client, which the portal brings
@@ -66,6 +68,11 @@ namespace Nino\Modules\CrmDocuments {
 
 		public const string TIME = 'Y-m-d\TH:i:s\Z';
 
+		// What of an invoice (the table is called d) is still asked for: its gross less the credit notes finalised for it, which carry their gross as a negative sum, and never below nothing - an invoice that was credited in full is none. Every
+		// place that counts what is open (the first screen, the list, the client) takes this one expression. An invoice that is credited in the amount but not in every rate (a discount in another rate) stays open with an amount of nothing,
+		// and is counted as an invoice that is open and, when its day has passed, as one that is late: the state moves only where every rate is taken back
+		public const string OPEN = 'MAX( 0, d.gross + COALESCE( ( SELECT SUM( k.gross ) FROM documents k WHERE k.parent_id = d.id AND k.category = \'credit\' AND k.state != \'draft\' ), 0 ) )';
+
 		public const int MAX_REFERENCE = 100;
 
 		// The categories that have a buyer reference of their own: those that can be an electronic invoice
@@ -77,13 +84,13 @@ namespace Nino\Modules\CrmDocuments {
 		 *	@param		array 		&$appData
 		 *	@param		array 		$filter				category, state (or expired), year, client_id, project (the id of a project)
 				 *
-		 *	@return 	array											Each with its client's title as the document shows it, and whether it is expired (an offer) or overdue (an invoice), and the key of the PDF template it was made with (template_key, '' for none), and paid_notice, the day the customer reported that it paid the invoice ('' for none)
+		 *	@return 	array											Each with its client's title as the document shows it, open (what of an invoice that is open or sent is still asked for: its gross less the credit notes finalised for it, never below 0; 0 for any other document), credited (what the credit notes took of an invoice) and whether it is expired (an offer) or overdue (an invoice), and the key of the PDF template it was made with (template_key, '' for none), and paid_notice, the day the customer reported that it paid the invoice ('' for none)
 		 */
 		public static function list( array &$appData, array $filter = [] ): array {
 
 			$where = [];
 			$params = [];
-			$today = date( 'Y-m-d' );
+			$today = Clock::today();
 
 			if( in_array( $filter['category'] ?? null, self::CATEGORIES, true ) === true ) {
 				$where[] = 'd.category = :category';
@@ -120,6 +127,7 @@ namespace Nino\Modules\CrmDocuments {
 			$titles = Projects::titles( $appData );
 
 			$rows = Db::rows( $appData, 'SELECT d.id, d.category, d.number, d.title, d.state, d.date, d.due_date, d.valid_until, d.gross, d.client_id, d.parent_id, d.project, d.template_key, d.client_json, d.released, d.reminded_at, d.reminded_mail, d.sign_id, d.sign_state, c.company AS live_company, c.name AS live_name, c.email AS live_email,
+				d.gross + COALESCE( ( SELECT SUM( k.gross ) FROM documents k WHERE k.parent_id = d.id AND k.category = \'credit\' AND k.state != \'draft\' ), 0 ) AS after_credits,
 				( SELECT SUBSTR( MAX( r.at ), 1, 10 ) FROM records r WHERE r.thing = \'document\' AND r.thing_id = CAST( d.id AS TEXT ) AND r.kind = \'payment\' ) AS paid_notice
 				FROM documents d JOIN clients c ON c.id = d.client_id'. ( $where === [] ? '' : ' WHERE '. implode( ' AND ', $where ) ). ' ORDER BY d.date DESC, d.id DESC', $params );
 
@@ -145,6 +153,8 @@ namespace Nino\Modules\CrmDocuments {
 					'due_date'     => $row['due_date'],
 					'valid_until'  => $row['valid_until'],
 					'gross'        => (int) $row['gross'],
+					'open'         => $row['category'] === 'invoice' && in_array( $row['state'], [ 'open', 'sent' ], true ) === true ? max( 0, (int) $row['after_credits'] ) : 0,
+					'credited'     => $row['category'] === 'invoice' ? max( 0, (int) $row['gross'] - (int) $row['after_credits'] ) : 0,
 					'client_id'    => (int) $row['client_id'],
 					'client_title' => Clients::title( $shown ),
 					'parent_id'    => $row['parent_id'] === null ? null : (int) $row['parent_id'],
@@ -244,7 +254,7 @@ namespace Nino\Modules\CrmDocuments {
 				return 'inactive';
 
 			unset( $input['client_id'], $input['parent_id'] );
-			$date = $input['date'] ?? date( 'Y-m-d' );
+			$date = $input['date'] ?? Clock::today();
 			$base = [
 				'category' => $category, 'client_id' => $clientId, 'parent_id' => $parentId, 'vat_mode' => Settings::get( $appData, 'vat_mode' ), 'reverse_charge' => false, 'date' => $date, 'notes' => '', 'title' => '',
 				'template_key' => '', 'inputs' => [], 'period_from' => null, 'period_to' => null, 'due_date' => null, 'valid_until' => null, 'lines' => [], 'project' => '',
@@ -296,15 +306,18 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	Change a draft: the fields given; the others stay. Lines given replace the lines
+		 *	Change a draft: the fields given; the others stay. Lines given replace the lines. Two windows may have the same draft open: the version the caller has read is checked in the transaction that writes, so of two changes
+		 *	that read the same version the first is written and the second is refused (changed) and writes nothing; every write of the draft raises the version by one
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		int				$id
 		 *	@param		array 		$input				client_id, date, due_date, valid_until, period_from, period_to, template_key, inputs, reverse_charge, notes, lines; title for the documents without lines; parent_id (the offer) for a contract, whose client follows it
 		 *
-		 *	@return 	array|string
+		 *	@param		int|null	$version			The version of the draft the caller read; null for a caller that has no other window (the model, a test) and takes the draft as it is
+		 *
+		 *	@return 	array|string							The draft as get() has it; or why not: unknown (there is no such document, or the draft was deleted since it was read), fixed (the document is there and is no draft), changed (the draft has been written since the version that was read), client_gone (the client it is moved to was deleted since it was looked at) and what clean() refuses with
 		 */
-		public static function change( array &$appData, int $id, array $input ): array|string {
+		public static function change( array &$appData, int $id, array $input, ?int $version = null ): array|string {
 
 			$current = self::get( $appData, $id );
 
@@ -366,17 +379,40 @@ namespace Nino\Modules\CrmDocuments {
 			$pdo->exec( 'BEGIN IMMEDIATE' );
 
 			try {
-				$state = $pdo->prepare( 'SELECT state FROM documents WHERE id = :id' );
+				$state = $pdo->prepare( 'SELECT state, version FROM documents WHERE id = :id' );
 				$state->execute( [ 'id' => $id ] );
+				$held = $state->fetch();
 
-				if( $state->fetchColumn() !== 'draft' ) {
+				// No row is a draft that was deleted since it was read - the deletion of its client, the test phase, a window that deleted it -: it is unknown, never fixed; only a row that is there and is no draft is fixed
+				if( $held === false ) {
+					$pdo->exec( 'ROLLBACK' );
+					return 'unknown';
+				}
+
+				if( $held['state'] !== 'draft' ) {
 					$pdo->exec( 'ROLLBACK' );
 					return 'fixed';
 				}
 
+				if( $version !== null && (int) $held['version'] !== $version ) {
+					$pdo->exec( 'ROLLBACK' );
+					return 'changed';
+				}
+
+				// The client the draft is moved to was looked at before the lock: the deletion of that client may have come between, and the reference to it would refuse the write
+				if( $values['client_id'] !== $current['client_id'] ) {
+					$client = $pdo->prepare( 'SELECT id FROM clients WHERE id = :id' );
+					$client->execute( [ 'id' => $values['client_id'] ] );
+
+					if( $client->fetch() === false ) {
+						$pdo->exec( 'ROLLBACK' );
+						return 'client_gone';
+					}
+				}
+
 				$pdo->prepare( 'UPDATE documents SET client_id = :client_id, parent_id = :parent_id, title = :title, date = :date, due_date = :due_date, valid_until = :valid_until, period_from = :period_from, period_to = :period_to,
-					reverse_charge = :reverse_charge, net = :net, vat = :vat, gross = :gross, template_key = :template_key, inputs_json = :inputs_json, notes = :notes, project = :project, buyer_reference = :buyer_reference, updated = :now WHERE id = :id' )
-					->execute( [ 'id' => $id, 'now' => gmdate( self::TIME ) ] + self::columns( $values ) );
+					reverse_charge = :reverse_charge, net = :net, vat = :vat, gross = :gross, template_key = :template_key, inputs_json = :inputs_json, notes = :notes, project = :project, buyer_reference = :buyer_reference, version = version + CASE WHEN state = \'draft\' THEN 1 ELSE 0 END, updated = :now WHERE id = :id' )
+					->execute( [ 'id' => $id, 'now' => Clock::time() ] + self::columns( $values ) );
 
 				self::writeLines( $pdo, $id, $values['lines'], $values['amounts'] );
 				$pdo->exec( 'COMMIT' );
@@ -414,7 +450,7 @@ namespace Nino\Modules\CrmDocuments {
 			if( $refused !== null )
 				return $refused;
 
-			Db::exec( $appData, 'UPDATE documents SET project = :project, updated = :now WHERE id = :id', [ 'project' => $project, 'now' => gmdate( self::TIME ), 'id' => $id ] );
+			Db::exec( $appData, 'UPDATE documents SET project = :project, version = version + CASE WHEN state = \'draft\' THEN 1 ELSE 0 END, updated = :now WHERE id = :id', [ 'project' => $project, 'now' => Clock::time(), 'id' => $id ] );
 
 			return (array) self::get( $appData, $id );
 		}
@@ -472,7 +508,7 @@ namespace Nino\Modules\CrmDocuments {
 			if( mb_strlen( $notes, 'UTF-8' ) > self::MAX_NOTES )
 				return 'long:notes';
 
-			if( Db::exec( $appData, 'UPDATE documents SET notes = :notes, updated = :now WHERE id = :id', [ 'notes' => $notes, 'now' => gmdate( self::TIME ), 'id' => $id ] ) === 0 )
+			if( Db::exec( $appData, 'UPDATE documents SET notes = :notes, version = version + CASE WHEN state = \'draft\' THEN 1 ELSE 0 END, updated = :now WHERE id = :id', [ 'notes' => $notes, 'now' => Clock::time(), 'id' => $id ] ) === 0 )
 				return 'unknown';
 
 			return (array) self::get( $appData, $id );
@@ -483,20 +519,26 @@ namespace Nino\Modules\CrmDocuments {
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		int				$id
+		 *	@param		int|null	$version			The version of the draft the caller read; where the draft has been written since, nothing is deleted (changed). Null for a caller that has no other window
 		 *
-		 *	@return 	true|string
+		 *	@return 	true|string							unknown, fixed or changed
 		 */
-		public static function remove( array &$appData, int $id ): true|string {
+		public static function remove( array &$appData, int $id, ?int $version = null ): true|string {
 
 			// A record that names the document keeps it: records are evidence, and what they name is not deleted - a draft is named by none, but the books are asked all the same
 			if( Records::names( $appData, 'document', (string) $id ) === true )
 				return 'fixed';
 
 			// The state is part of the statement, so a document finalised a moment ago is not deleted; what it did not delete it tells apart afterwards
-			if( Db::exec( $appData, 'DELETE FROM documents WHERE id = :id AND state = \'draft\' AND number IS NULL', [ 'id' => $id ] ) === 1 )
+			if( Db::exec( $appData, 'DELETE FROM documents WHERE id = :id AND state = \'draft\' AND number IS NULL'. ( $version === null ? '' : ' AND version = :version' ), [ 'id' => $id ] + ( $version === null ? [] : [ 'version' => $version ] ) ) === 1 )
 				return true;
 
-			return Db::row( $appData, 'SELECT id FROM documents WHERE id = :id', [ 'id' => $id ] ) === null ? 'unknown' : 'fixed';
+			$left = Db::row( $appData, 'SELECT state, version FROM documents WHERE id = :id', [ 'id' => $id ] );
+
+			if( $left === null )
+				return 'unknown';
+
+			return $left['state'] === 'draft' && $version !== null && (int) $left['version'] !== $version ? 'changed' : 'fixed';
 		}
 
 		/**
@@ -536,7 +578,7 @@ namespace Nino\Modules\CrmDocuments {
 
 			// The day the owner names is the day of sending or of payment (today where he names none); the entry is of the moment it was noted
 			if( in_array( $state, [ 'sent', 'paid' ], true ) === true )
-				self::logged( $appData, 'document-'. $state, $document, [ 'day' => $date ?? gmdate( 'Y-m-d' ) ] );
+				self::logged( $appData, 'document-'. $state, $document, [ 'day' => $date ?? Clock::today() ] );
 
 			return $document;
 		}
@@ -549,22 +591,23 @@ namespace Nino\Modules\CrmDocuments {
 		 *	@param		string		$state
 		 *	@param		string|null	$date
 		 *
-		 *	@return 	string										'' once the document is moved; or why not: unknown, state, date:date, daterange (the day of sending or of payment is before the document, or the payment before the sending, or the day is to come)
+		 *	@return 	string										'' once the document is moved; or why not: unknown, state, date:date, daterange (the day of sending or of payment is before the day of the document and of the finalising, or the payment before the sending, or the day is to come)
 		 */
 		private static function moveIn( \PDO $pdo, int $id, string $state, ?string $date ): string {
 
-			$statement = $pdo->prepare( 'SELECT category, state, date, sent_at FROM documents WHERE id = :id' );
+			$statement = $pdo->prepare( 'SELECT category, state, date, finalised, sent_at FROM documents WHERE id = :id' );
 			$statement->execute( [ 'id' => $id ] );
 			$row = $statement->fetch();
 
-			// The day of sending and of payment is none before the day of the document, none before the day of sending (a payment) and none to come
-			$earliest = $row === false ? '' : max( (string) $row['date'], $state === 'paid' ? substr( (string) ( $row['sent_at'] ?? '' ), 0, 10 ) : '' );
+			// The day of sending and of payment is none before the day the document is finalised or the day it is dated, whichever is the earlier - a document dated in the time to come is sent when it is finalised, not when its day
+			// has come - none before the day of sending (a payment) and none to come
+			$earliest = $row === false ? '' : max( min( (string) $row['date'], Clock::dayOf( (string) ( $row['finalised'] ?? '' ) ) ?: (string) $row['date'] ), $state === 'paid' ? substr( (string) ( $row['sent_at'] ?? '' ), 0, 10 ) : '' );
 
 			$refused = match( true ) {
 				$row === false                                                                           => 'unknown',
 				in_array( $state, self::TRANSITIONS[$row['category']][$row['state']] ?? [], true ) === false => 'state',
 				$date !== null && self::validDate( $date ) === false                                     => 'date:date',
-				in_array( $state, [ 'sent', 'paid' ], true ) === true && ( ( $date ?? date( 'Y-m-d' ) ) < $earliest || ( $date ?? date( 'Y-m-d' ) ) > self::latest() ) => 'daterange',
+				in_array( $state, [ 'sent', 'paid' ], true ) === true && ( ( $date ?? Clock::today() ) < $earliest || ( $date ?? Clock::today() ) > self::latest() ) => 'daterange',
 				default                                                                                  => '',
 			};
 
@@ -572,7 +615,7 @@ namespace Nino\Modules\CrmDocuments {
 				return $refused;
 
 			$column = $state === 'sent' ? ', sent_at = :time' : ( $state === 'paid' ? ', paid_at = :time' : '' );
-			$params = [ 'id' => $id, 'new' => $state, 'now' => gmdate( self::TIME ) ] + ( $column === '' ? [] : [ 'time' => $date === null ? gmdate( self::TIME ) : $date. 'T00:00:00Z' ] );
+			$params = [ 'id' => $id, 'new' => $state, 'now' => Clock::time() ] + ( $column === '' ? [] : [ 'time' => $date === null ? Clock::time() : $date. 'T00:00:00Z' ] );
 
 			$pdo->prepare( 'UPDATE documents SET state = :new, updated = :now'. $column. ' WHERE id = :id' )->execute( $params );
 
@@ -615,7 +658,7 @@ namespace Nino\Modules\CrmDocuments {
 			if( $mail === true )
 				return 'portal';
 
-			$now = gmdate( self::TIME );
+			$now = Clock::time();
 			$changed = Db::exec( $appData, 'UPDATE documents SET reminded_at = :now, reminded_mail = 0 WHERE id = :id AND category = \'invoice\' AND state IN ( \'open\', \'sent\' )', [ 'now' => $now, 'id' => $id ] );
 
 			if( $changed === 0 )
@@ -695,7 +738,7 @@ namespace Nino\Modules\CrmDocuments {
 		 */
 		public static function overdue( array $row, ?string $today = null ): bool {
 
-			return $row['category'] === 'invoice' && in_array( $row['state'], [ 'open', 'sent' ], true ) === true && is_string( $row['due_date'] ?? null ) === true && $row['due_date'] !== '' && $row['due_date'] < ( $today ?? date( 'Y-m-d' ) );
+			return $row['category'] === 'invoice' && in_array( $row['state'], [ 'open', 'sent' ], true ) === true && is_string( $row['due_date'] ?? null ) === true && $row['due_date'] !== '' && $row['due_date'] < ( $today ?? Clock::today() );
 		}
 
 		/**
@@ -723,7 +766,7 @@ namespace Nino\Modules\CrmDocuments {
 		 */
 		public static function latest(): string {
 
-			return date( 'Y-m-d' );
+			return Clock::today();
 		}
 
 		/**
@@ -809,7 +852,7 @@ namespace Nino\Modules\CrmDocuments {
 				if( is_string( $title ) === false || mb_check_encoding( $title, 'UTF-8' ) === false )
 					return 'format:title';
 
-				$title = trim( $title );
+				$title = trim( Lines::normal( $title ) );
 
 				if( $title === '' )
 					return 'empty:title';
@@ -874,7 +917,7 @@ namespace Nino\Modules\CrmDocuments {
 			if( mb_strlen( $notes, 'UTF-8' ) > self::MAX_NOTES )
 				return 'long:notes';
 
-			$values['notes'] = $notes;
+			$values['notes'] = Lines::nfc( $notes );
 
 			// A buyer reference belongs to the documents that can be an electronic invoice; the others keep none
 			$reference = $input['buyer_reference'] ?? $current['buyer_reference'] ?? '';
@@ -882,7 +925,7 @@ namespace Nino\Modules\CrmDocuments {
 			if( is_string( $reference ) === false || mb_check_encoding( $reference, 'UTF-8' ) === false || preg_match( '/[\p{C}]/u', $reference ) === 1 || Lines::marked( $reference ) === true )
 				return 'format:buyer_reference';
 
-			$reference = trim( $reference );
+			$reference = trim( Lines::normal( $reference ) );
 
 			if( mb_strlen( $reference, 'UTF-8' ) > self::MAX_REFERENCE )
 				return 'long:buyer_reference';
@@ -920,7 +963,7 @@ namespace Nino\Modules\CrmDocuments {
 				if( is_string( $name ) === false || preg_match( '/^[a-z][a-z0-9-]{1,39}$/D', $name ) !== 1 || is_string( $text ) === false || mb_strlen( $text, 'UTF-8' ) > self::MAX_INPUT )
 					return 'format:inputs';
 
-			$values['inputs'] = $inputs;
+			$values['inputs'] = array_map( [ Lines::class, 'normal' ], $inputs );
 
 			$lines = $input['lines'] ?? $current['lines'];
 
@@ -1009,7 +1052,7 @@ namespace Nino\Modules\CrmDocuments {
 		public static function insert( array &$appData, array $values, string $state, bool $joined = false ): int {
 
 			$pdo = Db::pdo( $appData );
-			$now = gmdate( self::TIME );
+			$now = Clock::time();
 			$own = $joined === false;
 
 			if( $own === true )
@@ -1087,6 +1130,8 @@ namespace Nino\Modules\CrmDocuments {
 			foreach( [ 'id', 'client_id', 'net', 'vat', 'gross' ] as $field )
 				$row[$field] = (int) $row[$field];
 
+			$row['version'] = (int) ( $row['version'] ?? 0 );
+
 			$row['parent_id'] = $row['parent_id'] === null ? null : (int) $row['parent_id'];
 			$row['reverse_charge'] = (int) $row['reverse_charge'] === 1;
 			$row['released'] = (int) $row['released'] === 1;
@@ -1099,8 +1144,8 @@ namespace Nino\Modules\CrmDocuments {
 			$row['xml_lacks'] = is_array( $lacks ) === true ? array_values( array_filter( $lacks, 'is_string' ) ) : [];
 			$row['inputs'] = is_array( $inputs ) === true ? $inputs : [];
 			$row['client_frozen'] = is_array( $frozen ) === true ? $frozen : [];
-			$row['expired'] = self::expired( $row, date( 'Y-m-d' ) );
-			$row['overdue'] = self::overdue( $row, date( 'Y-m-d' ) );
+			$row['expired'] = self::expired( $row, Clock::today() );
+			$row['overdue'] = self::overdue( $row, Clock::today() );
 			unset( $row['inputs_json'], $row['client_json'] );
 
 			return $row;

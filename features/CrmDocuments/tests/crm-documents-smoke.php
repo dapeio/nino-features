@@ -6,11 +6,27 @@ declare(strict_types=1);
  *	crm-documents-smoke.php		The test of the feature CrmDocuments ...
  *
  *	Usage: php features/CrmDocuments/tests/crm-documents-smoke.php
+ *	       CRM_DOCUMENTS_CLOCK=2027-01-01 php features/CrmDocuments/tests/crm-documents-smoke.php
  *	       NINO_ROOT=../nino php features/CrmDocuments/tests/crm-documents-smoke.php
  */
 
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 $source = dirname( __DIR__, 2 );
+
+// The run has the day it is given - CRM_DOCUMENTS_CLOCK=2027-01-01 - or the day of the machine; the package asks nobody else (Clock). Worker processes of the suite take the same
+if( (string) getenv( 'CRM_DOCUMENTS_CLOCK' ) !== '' ) {
+
+	$given = (string) getenv( 'CRM_DOCUMENTS_CLOCK' );
+	$parts = explode( '-', $given );
+
+	// A clock that is no day of the calendar stops the run: a suite that runs with the machine's clock instead would say green for the wrong day
+	if( preg_match( '/^\d{4}-\d{2}-\d{2}$/D', $given ) !== 1 || checkdate( (int) $parts[1], (int) $parts[2], (int) $parts[0] ) === false ) {
+		fwrite( STDERR, "CRM_DOCUMENTS_CLOCK is '". $given. "', which is no day (Y-m-d) of the calendar: the run stops\n" );
+		exit( 2 );
+	}
+
+	define( 'NINO_CRM_DOCUMENTS_DAY', $given );
+}
 
 function docCopy( string $from, string $to, array $skip = [] ): void {
 
@@ -66,6 +82,51 @@ function docAwaitIdle( int $pid ): void {
 		$last = $used;
 		usleep( 25000 );
 	}
+}
+
+/**
+ *	A day moved by a number of days
+ *
+ *	@param		string		$day					Y-m-d
+ *	@param		int				$days
+ *
+ *	@return 	string
+ */
+function docShift( string $day, int $days ): string {
+
+	return ( new \DateTimeImmutable( $day ) )->modify( ( $days < 0 ? '' : '+' ). $days. ' days' )->format( 'Y-m-d' );
+}
+
+
+/**
+ *	A day of the clock of the package, which a run may set (CRM_DOCUMENTS_CLOCK=Y-m-d, defined as the constant the package reads before anything of it is used): the suite never asks the machine what day it is
+ *
+ *	@param		int				$days
+ *	@param		string		$format
+ *	@param		string		$shift					A relative time as DateTimeImmutable::modify() takes it, applied before the days
+ *
+ *	@return 	string
+ */
+function docDay( int $days = 0, string $format = 'Y-m-d', string $shift = '' ): string {
+
+	$day = new \DateTimeImmutable( \Nino\Modules\CrmDocuments\Clock::today() );
+
+	return ( $shift === '' ? $day : $day->modify( $shift ) )->modify( ( $days < 0 ? '' : '+' ). $days. ' days' )->format( $format );
+}
+
+
+/**
+ *	The text a PDF of the sheet sets: the content streams of the file, inflated
+ *
+ *	@param		string		$file
+ *
+ *	@return 	string
+ */
+function docPdfText( string $file ): string {
+
+	preg_match_all( '/stream\r?\n(.*?)\r?\nendstream/s', (string) file_get_contents( $file ), $found );
+
+	return implode( "\n", array_map( static fn( string $stream ): string => (string) @gzuncompress( $stream ), $found[1] ) );
 }
 
 function docRemove( string $folder ): void {
@@ -164,6 +225,26 @@ function docSignIn( array &$appData, string $who ): void {
 }
 
 function docPost( array &$appData, string $action, mixed $data = [], array $o = [] ): array {
+
+	// The suite writes documents into many years: a finalising that does not say otherwise confirms the year of the date of the draft, as the person who was asked would. A post that carries closed_year (null too) says it itself
+	if( $action === 'crm-documents/finalise' && is_array( $data ) === true && array_key_exists( 'closed_year', $data ) === false && isset( $data['id'] ) === true ) {
+
+		$dated = \Nino\Modules\Crm\Db::row( $appData, 'SELECT SUBSTR( date, 1, 4 ) AS year FROM documents WHERE id = :id', [ 'id' => (int) $data['id'] ] );
+
+		if( $dated !== null && (int) $dated['year'] < (int) docDay( 0, 'Y' ) )
+			$data['closed_year'] = (string) $dated['year'];
+	}
+
+	// A draft is saved, deleted and finalised from the version that was read: a post that does not say otherwise names the version the draft has now, as the surface does. A post that carries version (null too) says it itself
+	if( in_array( $action, [ 'crm-documents/save', 'crm-documents/remove', 'crm-documents/finalise' ], true ) === true && is_array( $data ) === true && array_key_exists( 'version', $data ) === false && isset( $data['id'] ) === true ) {
+
+		$held = \Nino\Modules\Crm\Db::row( $appData, 'SELECT state, version FROM documents WHERE id = :id', [ 'id' => (int) $data['id'] ] );
+
+		if( $held !== null && $held['state'] === 'draft' )
+			$data['version'] = (string) $held['version'];
+	}
+	elseif( is_array( $data ) === true && array_key_exists( 'version', $data ) === true && $data['version'] === null )
+		unset( $data['version'] );
 
 	$token = array_key_exists( 'token', $o ) === true ? (string) $o['token'] : \Nino\Csrf::getToken( $appData );
 	$server = [ 'REMOTE_ADDR' => '127.0.0.1', 'CONTENT_TYPE' => 'application/json' ];
@@ -381,8 +462,8 @@ if( ( $argv[1] ?? '' ) === 'worker' ) {
 		$took = [];
 
 		foreach( range( 1, 150 ) as $at ) {
-			$pending = \Nino\Modules\CrmDocuments\Render::stage( $worker, '/data/crm/pdf/2019/k'. $at. '.pdf', str_repeat( (string) $argv[5], 262144 ) );
-			$took[$at] = $pending !== '' && \Nino\Modules\CrmDocuments\Render::publish( $worker, '/data/crm/pdf/2019/k'. $at. '.pdf', $pending, hash( 'sha256', str_repeat( (string) $argv[5], 262144 ) ) ) === true;
+			$pending = \Nino\Modules\CrmDocuments\Render::stage( $worker, '/data/crm/pdf/1999/k'. $at. '.pdf', str_repeat( (string) $argv[5], 262144 ) );
+			$took[$at] = $pending !== '' && \Nino\Modules\CrmDocuments\Render::publish( $worker, '/data/crm/pdf/1999/k'. $at. '.pdf', $pending, hash( 'sha256', str_repeat( (string) $argv[5], 262144 ) ) ) === true;
 		}
 
 		echo json_encode( $took );
@@ -415,9 +496,15 @@ if( ( $argv[1] ?? '' ) === 'worker' ) {
 	if( getenv( 'DOCS_MODE' ) === 'change' ) {
 
 		touch( $argv[4]. '-ready' );
-		$answer = docCode( docPost( $worker, 'crm-documents/save', [ 'id' => (int) $argv[5], 'lines' => [ [ 'title' => 'Changed', 'qty' => '1', 'price' => '500,00' ] ] ] ) );
+		$answer = docCode( docPost( $worker, 'crm-documents/save', [ 'id' => (int) $argv[5], 'lines' => [ [ 'title' => 'Changed', 'qty' => '1', 'price' => '500,00' ] ] ] + ( isset( $argv[6] ) === true ? [ 'version' => (string) $argv[6] ] : [] ) + ( isset( $argv[7] ) === true ? [ 'client_id' => (int) $argv[7] ] : [] ) ) );
 
 		echo json_encode( $answer );
+		exit( 0 );
+	}
+
+	// A window that saves a draft from the version it read, at the moment the signal file is there: two of them, started together, are the two windows of one draft
+	if( getenv( 'DOCS_MODE' ) === 'save-version' ) {
+		echo json_encode( docCode( docPost( $worker, 'crm-documents/save', [ 'id' => (int) $argv[5], 'version' => (string) $argv[6], 'lines' => [ [ 'title' => (string) $argv[7], 'qty' => '1', 'price' => '5,00' ] ] ] ) ) );
 		exit( 0 );
 	}
 
@@ -536,6 +623,8 @@ check( 'the line amount is quantity times price, rounded half away from zero, in
 check( 'the tax of a net is the net times the rate, rounded half away from zero', array_filter( $cases['vat'], static fn( array $case ): bool => Money::vat( $case[0], $case[1] ) !== $case[2] ) === [] );
 check( 'a price a person writes is read as cents, and what is no number is none', array_filter( $cases['parse'], static fn( array $case ): bool => Money::parse( $case[0] ) !== $case[1] ) === [] );
 check( 'a quantity a person writes is read as thousandths', array_filter( $cases['parseQty'], static fn( array $case ): bool => Money::parseQty( $case[0] ) !== $case[1] ) === [] );
+check( 'what a person typed is read after PHP trim() takes off a space, a tab, a line feed, a carriage return, a NUL and a vertical tab - no other blank: a non-breaking space, a space of the Unicode kinds and a mark of order are no number, which is what the script of the screen reads the same way (typed, in money-cases.json)',
+	count( $cases['typed'] ) > 20 && array_filter( $cases['typed'], static fn( array $case ): bool => \Nino\Modules\CrmDocuments\Lines::amount( $case[0], 'qty' ) !== $case[1] || \Nino\Modules\CrmDocuments\Lines::amount( $case[0], 'price' ) !== $case[2] ) === [] );
 check( 'cents are written with a comma, a quantity without trailing zeros, a rate in percent', array_filter( $cases['format'], static fn( array $case ): bool => Money::format( $case[0], $case[1] ) !== $case[2] ) === []
 	&& array_filter( $cases['formatQty'], static fn( array $case ): bool => Money::formatQty( $case[0] ) !== $case[1] ) === [] && array_filter( $cases['formatRate'], static fn( array $case ): bool => Money::formatRate( $case[0] ) !== $case[1] ) === [] );
 
@@ -571,7 +660,7 @@ $formatsBefore = [ \Nino\Modules\Crm\Settings::get( $web, 'number_offer' ), \Nin
 
 check( 'one number format for two kinds of document is refused when it is saved, whichever of the two is the one posted, and nothing is saved', $saved( [ 'number_credit' => $formatsBefore[1] ] ) === '400 crm_documents_numberformat_same' && $saved( [ 'number_offer' => $formatsBefore[1] ] ) === '400 crm_documents_numberformat_same'
 	&& $saved( [ 'number_offer' => 'X-{N}', 'number_invoice' => 'X-{N}' ] ) === '400 crm_documents_numberformat_same' && $formatsBefore === [ \Nino\Modules\Crm\Settings::get( $web, 'number_offer' ), \Nino\Modules\Crm\Settings::get( $web, 'number_invoice' ), \Nino\Modules\Crm\Settings::get( $web, 'number_credit' ) ]
-	&& $saved( [ 'number_credit' => 'r-{YYYY}-{NNNN}' ] ) === '400 crm_documents_numberformat_same' && $saved( [ 'number_credit' => 'R-'. gmdate( 'Y' ). '-{NNNN}' ] ) === '400 crm_documents_numberformat_same' && $saved( [ 'number_credit' => 'R-20{YY}-{NNNN}' ] ) === '400 crm_documents_numberformat_same'
+	&& $saved( [ 'number_credit' => 'r-{YYYY}-{NNNN}' ] ) === '400 crm_documents_numberformat_same' && $saved( [ 'number_credit' => 'R-'. docDay( 0, 'Y' ). '-{NNNN}' ] ) === '400 crm_documents_numberformat_same' && $saved( [ 'number_credit' => 'R-20{YY}-{NNNN}' ] ) === '400 crm_documents_numberformat_same'
 	&& $saved( [ 'number_credit' => 'R-{YYYY}-{NNN}' ] ) === '400 crm_documents_numberformat_same' && $saved( [ 'number_credit' => 'r-{YYYY}-{NNNNN}' ] ) === '400 crm_documents_numberformat_same' && $saved( [ 'number_credit' => 'G-{YYYY}-{NNNN}' ] ) === '200 -' && $saved( [ 'number_credit' => $formatsBefore[2] ] ) === '200 -'
 	&& $saved( [ 'number_offer' => $formatsBefore[0] ] ) === '200 -' && $saved( [ 'number_credit' => 'Y-{N}', 'number_invoice' => 'Z-{N}' ] ) === '200 -' && $saved( [ 'number_credit' => $formatsBefore[2], 'number_invoice' => $formatsBefore[1] ] ) === '200 -' );
 check( 'a start number is a whole number from 1 with nine digits at the most', $saved( [ 'start_invoice' => '0' ] ) === '400 crm_startnumber' && $saved( [ 'start_invoice' => '1000000000' ] ) === '400 crm_startnumber' && $saved( [ 'start_invoice' => 'x' ] ) === '400 crm_startnumber' );
@@ -587,7 +676,7 @@ check( 'a post that is refused as a whole writes nothing of it', $saved( [ 'tax_
 
 $view = json_decode( (string) json_encode( docBody( $web, 'crm/settings-get' ) ), true );
 
-check( 'the view of the settings carries the numbers the sequences give next and the templates of Pdf by tag', ( $view['packages']['crm-documents']['next'] ?? [] ) === [ 'offer' => 'A-'. date( 'Y' ). '-0001', 'invoice' => 'R-'. date( 'Y' ). '-0001', 'credit' => 'G-'. date( 'Y' ). '-0001' ]
+check( 'the view of the settings carries the numbers the sequences give next and the templates of Pdf by tag', ( $view['packages']['crm-documents']['next'] ?? [] ) === [ 'offer' => 'A-'. docDay( 0, 'Y' ). '-0001', 'invoice' => 'R-'. docDay( 0, 'Y' ). '-0001', 'credit' => 'G-'. docDay( 0, 'Y' ). '-0001' ]
 	&& array_keys( $view['packages']['crm-documents']['templates'] ?? [] ) === [ 'offer', 'invoice', 'contract', 'privacy', 'information' ] && ( $view['packages']['crm-documents']['pdf']['on'] ?? false ) === true );
 
 // The settings the rest of the suite works with: the seller of an invoice, a business that is no small business is set where the section needs it
@@ -624,6 +713,7 @@ check( 'nothing of this made a warning', $GLOBALS['docWarnings'] === [] );
 
 use Nino\Modules\CrmDocuments\Documents;
 use Nino\Modules\CrmDocuments\Figures;
+use Nino\Modules\CrmDocuments\Glyphs;
 use Nino\Modules\CrmDocuments\Finalise;
 use Nino\Modules\Crm\Db;
 
@@ -635,12 +725,12 @@ check( 'the clients of the suite are there', $ada > 0 && $bare > 0 && $firm > 0 
 $draft = docDraft( $web, 'invoice', $ada );
 
 check( 'a draft has no number, the state draft, the cents of its lines and the due day the setting gives', ( $draft['state'] ?? '' ) === 'draft' && ( $draft['number'] ?? 'x' ) === '' && ( $draft['net'] ?? 0 ) === 10000 && ( $draft['gross'] ?? 0 ) === 10000 && ( $draft['lines'][0]['qty'] ?? 0 ) === 1000
-	&& ( $draft['due_date'] ?? '' ) === Documents::addDays( date( 'Y-m-d' ), 14 ) && array_key_exists( 'valid_until', $draft ) === true && $draft['valid_until'] === null );
+	&& ( $draft['due_date'] ?? '' ) === Documents::addDays( docDay(), 14 ) && array_key_exists( 'valid_until', $draft ) === true && $draft['valid_until'] === null );
 check( 'every amount of a document is a whole number', is_int( $draft['net'] ) && is_int( $draft['vat'] ) && is_int( $draft['gross'] ) && is_int( $draft['lines'][0]['price_net'] ) && is_int( $draft['lines'][0]['amount_net'] ) && is_int( $draft['lines'][0]['qty'] ) );
 
 $offer = docDraft( $web, 'offer', $ada );
 
-check( 'an offer has a validity day and no due day', ( $offer['valid_until'] ?? '' ) === Documents::addDays( date( 'Y-m-d' ), 30 ) && array_key_exists( 'due_date', $offer ) === true && $offer['due_date'] === null );
+check( 'an offer has a validity day and no due day', ( $offer['valid_until'] ?? '' ) === Documents::addDays( docDay(), 30 ) && array_key_exists( 'due_date', $offer ) === true && $offer['due_date'] === null );
 
 $lines = static fn( array $line = [] ): array => [ $line + [ 'title' => 'Mix', 'qty' => '1', 'price' => '10,00' ] ];
 $answer = static fn( string $action, array $data ): string => docAnswer( $web, $action, $data );
@@ -671,16 +761,16 @@ check( 'an id that is none is the 400 and never reaches the database: a text, ze
 
 $items = docBody( $web, 'crm-documents/list' );
 
-check( 'the list carries the documents, the years, the clients with what is missing of their address, the settings with the rates, the items and what the export can do', count( $items['documents'] ?? [] ) === 1 && ( $items['years'] ?? [] ) === [ (int) date( 'Y' ) ] && ( $items['clients'][1]['ready'] ?? true ) === false && ( $items['clients'][0]['ready'] ?? false ) === true
+check( 'the list carries the documents, the years, the clients with what is missing of their address, the settings with the rates, the items and what the export can do', count( $items['documents'] ?? [] ) === 1 && ( $items['years'] ?? [] ) === [ (int) docDay( 0, 'Y' ) ] && ( $items['clients'][1]['ready'] ?? true ) === false && ( $items['clients'][0]['ready'] ?? false ) === true
 	&& ( $items['settings']['rates'] ?? [] ) === [ 1900, 700, 0 ] && ( $items['export']['limit'] ?? 0 ) === 500 && is_bool( $items['export']['zip'] ?? null ) );
-check( 'the list is filtered by kind, state, year, client and project, and a filter that is none is the 400', count( docBody( $web, 'crm-documents/list', [ 'category' => 'offer' ] )['documents'] ) === 0 && count( docBody( $web, 'crm-documents/list', [ 'category' => 'invoice', 'state' => 'draft', 'year' => (int) date( 'Y' ), 'client' => $ada ] )['documents'] ) === 1
+check( 'the list is filtered by kind, state, year, client and project, and a filter that is none is the 400', count( docBody( $web, 'crm-documents/list', [ 'category' => 'offer' ] )['documents'] ) === 0 && count( docBody( $web, 'crm-documents/list', [ 'category' => 'invoice', 'state' => 'draft', 'year' => (int) docDay( 0, 'Y' ), 'client' => $ada ] )['documents'] ) === 1
 	&& $answer( 'crm-documents/list', [ 'year' => 'x' ] ) === '400 crm_documents_format' && $answer( 'crm-documents/list', [ 'client' => '1; DROP TABLE documents' ] ) === '400 crm_documents_format' && $answer( 'crm-documents/list', [ 'project' => 'a b' ] ) === '400 crm_documents_format'
 	&& count( docBody( $web, 'crm-documents/list', [ 'category' => "x' OR '1'='1" ] )['documents'] ) === 1 );
 
 // --- Finalising ---------------------------------------------------------------------------------------------------------------
 
 $answer( 'crm-documents/save', [ 'id' => $id, 'lines' => [ [ 'title' => 'Mix', 'qty' => '1,5', 'price' => '100,00' ] ] ] );
-$year = (int) date( 'Y' );
+$year = (int) docDay( 0, 'Y' );
 
 $stopped = static fn( array $draft ): array => [ $answer( 'crm-documents/finalise', [ 'id' => (int) $draft['id'] ] ), Db::row( $web, 'SELECT next FROM sequences WHERE category = \'invoice\' AND year = :year', [ 'year' => $year ] )['next'] ?? null ];
 
@@ -690,9 +780,9 @@ $empty = (array) docBody( $web, 'crm-documents/save', [ 'category' => 'invoice',
 $wrongTemplate = docDraft( $web, 'invoice', $ada, [ 'template_key' => 'offer' ] );
 
 check( 'a draft with nothing to number is stopped before a number is spent: no address of the client, no template, no line, a template of another tag', $stopped( $unready ) === [ '409 crm_documents_unready', null ] && $stopped( $notemplate ) === [ '409 crm_documents_template', null ]
-	&& $stopped( $empty ) === [ '409 crm_documents_empty', null ] && $wrongTemplate === [] );
-check( 'a draft whose number format is none or whose date lies in the future is stopped as well, and so is an invoice of nothing', $answer( 'crm-documents/finalise', [ 'id' => 999999 ] ) === '404 crm_documents_unknown'
-	&& $answer( 'crm-documents/finalise', [ 'id' => (int) docDraft( $web, 'invoice', $ada, [ 'date' => date( 'Y-m-d', time() + 86400 * 3 ) ] )['id'] ] ) === '400 crm_documents_date' && $answer( 'crm-documents/finalise', [ 'id' => (int) docDraft( $web, 'invoice', $ada, [ 'lines' => [ [ 'title' => 'Zero', 'qty' => '1', 'price' => '0' ] ] ] )['id'] ] ) === '409 crm_documents_gross' );
+	&& $stopped( $empty ) === [ '400 crm_documents_no_lines', null ] && $wrongTemplate === [] );
+check( 'a draft of an invoice of nothing is stopped as well, and an id that is none', $answer( 'crm-documents/finalise', [ 'id' => 999999 ] ) === '404 crm_documents_unknown'
+	&& $answer( 'crm-documents/finalise', [ 'id' => (int) docDraft( $web, 'invoice', $ada, [ 'lines' => [ [ 'title' => 'Zero', 'qty' => '1', 'price' => '0' ] ] ] )['id'] ] ) === '409 crm_documents_gross' );
 
 $final = (array) docBody( $web, 'crm-documents/finalise', [ 'id' => $id ] )['document'];
 $prefix = 'R-'. $year. '-';
@@ -890,14 +980,14 @@ $nobody = 0;
 foreach( range( 1, 150 ) as $at ) {
 
 	$who = array_keys( array_filter( [ 'A' => $took['A'][$at] ?? false, 'B' => $took['B'][$at] ?? false ] ) );
-	$held = (string) @file_get_contents( \Nino\Filesystem::path( $web, '/data/crm/pdf/2019/k'. $at. '.pdf' ), false, null, 0, 1 );
+	$held = (string) @file_get_contents( \Nino\Filesystem::path( $web, '/data/crm/pdf/1999/k'. $at. '.pdf' ), false, null, 0, 1 );
 
 	$twice += count( $who ) > 1 ? 1 : 0;
 	$nobody += $who === [] ? 1 : 0;
 	$wrong += count( $who ) === 1 && $held !== $who[0] ? 1 : 0;
 }
 
-docRemove( \Nino\Filesystem::path( $web, '/data/crm/pdf/2019' ) );
+docRemove( \Nino\Filesystem::path( $web, '/data/crm/pdf/1999' ) );
 
 check( 'two processes that write the same hundred and fifty names of a quarter of a megabyte at once: each name is given to exactly one of them and holds what that one wrote', $twice === 0 && $nobody === 0 && $wrong === 0 );
 
@@ -926,6 +1016,122 @@ unlink( $go. '-ready' );
 $raceAfter = docRow( $web, (int) $race['id'] );
 
 check( 'a change that waited for the lock while its draft was finalised is told the document is fixed and changes nothing: not the lines, not the totals', $raced === '409 crm_documents_fixed' && $raceAfter[1] === $raceBefore[1] && $raceAfter[0]['gross'] === $raceBefore[0]['gross'] && $raceAfter[0]['state'] === 'open' );
+
+// The version of a draft is checked where the draft is written, under the lock: a window that read the draft, and waits for the lock while another window writes it, is refused when it gets the lock - and writes nothing.
+// This process is the other window: it holds the lock, writes the draft by hand, and lets go
+$window = docDraft( $web, 'invoice', $ada, [ 'lines' => [ [ 'title' => 'Window', 'qty' => '1', 'price' => '10,00' ] ] ] );
+$windowRead = (int) $window['version'];
+$go = $where. '/go-window';
+$windowLock = Db::pdo( $web );
+$windowLock->exec( 'BEGIN IMMEDIATE' );
+$other = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $where, $go, (string) $window['id'], (string) $windowRead ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $windowPipes, null, [ 'DOCS_MODE' => 'change' ] + getenv() );
+file_put_contents( $go, 'go' );
+
+while( is_file( $go. '-ready' ) === false )
+	usleep( 1000 );
+
+docAwaitIdle( (int) proc_get_status( $other )['pid'] );
+$windowLock->exec( 'UPDATE documents SET notes = \'the other window\', version = version + 1 WHERE id = '. (int) $window['id'] );
+$windowLock->exec( 'COMMIT' );
+$windowSaid = json_decode( (string) stream_get_contents( $windowPipes[1] ), true );
+stream_get_contents( $windowPipes[2] );
+proc_close( $other );
+unlink( $go );
+unlink( $go. '-ready' );
+$windowAfter = Documents::get( $web, (int) $window['id'] ) ?? [];
+
+check( 'a window that read a draft and waited for the lock while another window wrote it is refused when it gets the lock - the 409 for a draft that was written - and writes nothing: the lines are the other window\'s',
+	$windowSaid === '409 crm_documents_draft_changed' && ( $windowAfter['lines'][0]['title'] ?? '' ) === 'Window' && ( $windowAfter['notes'] ?? '' ) === 'the other window' && ( $windowAfter['version'] ?? -1 ) === $windowRead + 1 );
+
+// Two windows that save the same draft from the same version at the same moment, round after round: of each pair exactly one is written and the other is the 409, and the draft holds what the one wrote. The rounds
+// are few in a run of the suite; CRM_DOCUMENTS_RACE_ROUNDS=200 makes a probe of it
+$pairs = 0;
+$pairsWrong = 0;
+$rounds = max( 1, (int) ( getenv( 'CRM_DOCUMENTS_RACE_ROUNDS' ) ?: 4 ) );
+
+for( $round = 0; $round < $rounds; $round++ ) {
+
+	$pairDraft = docDraft( $web, 'invoice', $ada, [ 'lines' => [ [ 'title' => 'Pair', 'qty' => '1', 'price' => '10,00' ] ] ] );
+	$go = $where. '/go-pair';
+	$sides = [];
+	$sidePipes = [];
+
+	foreach( [ 'one', 'two' ] as $side )
+		$sides[$side] = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $where, $go, (string) $pairDraft['id'], (string) $pairDraft['version'], $side ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $sidePipes[$side], null, [ 'DOCS_MODE' => 'save-version' ] + getenv() );
+
+	docAwaitUp( $go, 2 );
+	file_put_contents( $go, 'go' );
+
+	$said = [];
+
+	foreach( $sides as $side => $process ) {
+		$said[$side] = json_decode( (string) stream_get_contents( $sidePipes[$side][1] ), true );
+		stream_get_contents( $sidePipes[$side][2] );
+		proc_close( $process );
+	}
+
+	array_map( 'unlink', glob( $go. '*' ) ?: [] );
+
+	$winners = array_keys( array_filter( $said, static fn( mixed $code ): bool => $code === '200 -' ) );
+	$held = Documents::get( $web, (int) $pairDraft['id'] ) ?? [];
+	$pairs++;
+	$pairsWrong += count( $winners ) === 1 && count( array_filter( $said, static fn( mixed $code ): bool => $code === '409 crm_documents_draft_changed' ) ) === 1 && ( $held['lines'][0]['title'] ?? '' ) === $winners[0] && ( $held['version'] ?? -1 ) === (int) $pairDraft['version'] + 1 ? 0 : 1;
+}
+
+check( 'two windows that save one draft from the same version at the same moment, '. $rounds. ' times over: exactly one is written and the other is the 409, the draft holds what the one wrote and has one version more', $pairs === $rounds && $pairsWrong === 0 );
+
+// A draft that is deleted while a window that read it waits for the lock: the window meets no row when it gets the lock, and it is told the draft is unknown - never that it is fixed, which a document that is there and is no draft is.
+// This process is the lock; what the other side does to the draft is done by hand, with the steps of the package where there are some (the deletion of a client, the test phase), while the window waits
+$deletedUnder = static function( array $draft, ?int $client, callable $inLock ) use ( &$web, $where, $features ): string {
+
+	$go = $where. '/go-gone';
+	$lock = Db::pdo( $web );
+	$lock->exec( 'BEGIN IMMEDIATE' );
+	$window = proc_open( array_merge( [ PHP_BINARY, __FILE__, 'worker', $features, $where, $go, (string) $draft['id'], (string) $draft['version'] ], $client === null ? [] : [ (string) $client ] ), [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'DOCS_MODE' => 'change' ] + getenv() );
+	file_put_contents( $go, 'go' );
+
+	while( is_file( $go. '-ready' ) === false )
+		usleep( 1000 );
+
+	docAwaitIdle( (int) proc_get_status( $window )['pid'] );
+	$inLock();
+	$lock->exec( 'COMMIT' );
+	$said = json_decode( (string) stream_get_contents( $pipes[1] ), true );
+	stream_get_contents( $pipes[2] );
+	proc_close( $window );
+	array_map( 'unlink', glob( $go. '*' ) ?: [] );
+
+	return (string) $said;
+};
+$inTx = static fn( string $sql, array $params = [] ): int => Db::exec( $web, $sql, $params );
+$leaver = docClient( $web, [ 'name' => 'Leaver Ltd', 'street' => 'Weg 1', 'zip' => '12345', 'city' => 'Berlin', 'country' => 'DE', 'email' => 'leaver@example.org' ] );
+$leaverDraft = docDraft( $web, 'invoice', $leaver );
+$erasedSaid = $deletedUnder( $leaverDraft, null, static function() use ( &$web, $inTx, $leaver ): void {
+	\Nino\Modules\CrmDocuments\Hooks::eraseRows( $web, $inTx, [ 'id' => $leaver ] );
+	$inTx( 'DELETE FROM clients WHERE id = :id', [ 'id' => $leaver ] );
+} );
+$wipedDraft = docDraft( $web, 'invoice', $ada );
+$wipedSaid = $deletedUnder( $wipedDraft, null, static function() use ( $inTx, $wipedDraft ): void {
+	$inTx( 'DELETE FROM document_lines WHERE document_id = :id', [ 'id' => $wipedDraft['id'] ] );
+	$inTx( 'DELETE FROM documents WHERE id = :id', [ 'id' => $wipedDraft['id'] ] );
+} );
+
+check( 'a save that waited for the lock while the deletion of its client deleted the draft is told the draft is unknown - the 404 - and not that it is fixed: nothing is written, the row is gone',
+	$erasedSaid === '404 crm_documents_unknown' && Documents::get( $web, (int) $leaverDraft['id'] ) === null && Db::row( $web, 'SELECT id FROM documents WHERE id = :id', [ 'id' => (int) $leaverDraft['id'] ] ) === null );
+check( 'so is a save that waited while the test phase deleted the draft', $wipedSaid === '404 crm_documents_unknown' && Documents::get( $web, (int) $wipedDraft['id'] ) === null );
+
+// A draft that is moved to a client that is deleted while the window waits for the lock is refused for what is true - the client is gone - with the 409, and the draft stays where it was: the reference to the client would refuse the write
+$stayer = docClient( $web, [ 'name' => 'Stayer Ltd', 'street' => 'Weg 1', 'zip' => '12345', 'city' => 'Berlin', 'country' => 'DE', 'email' => 'stayer@example.org' ] );
+$goer = docClient( $web, [ 'name' => 'Goer Ltd', 'street' => 'Weg 1', 'zip' => '12345', 'city' => 'Berlin', 'country' => 'DE', 'email' => 'goer@example.org' ] );
+$moveDraft = docDraft( $web, 'invoice', $stayer );
+$movedSaid = $deletedUnder( $moveDraft, $goer, static function() use ( $inTx, $goer ): void {
+	$inTx( 'DELETE FROM clients WHERE id = :id', [ 'id' => $goer ] );
+} );
+$movedAfter = (array) Documents::get( $web, (int) $moveDraft['id'] );
+
+check( 'a save that moves a draft to a client who is deleted while it waits for the lock is the 409 that says the client is gone, writes nothing, and the draft stays with its client at its version',
+	$movedSaid === '409 crm_documents_client_gone' && $movedAfter['client_id'] === $stayer && $movedAfter['version'] === $moveDraft['version'] && ( $movedAfter['lines'][0]['title'] ?? '' ) === 'Mix'
+	&& \Nino\Modules\Crm\Surface\Texts::word( $web, 'error.crm_documents_client_gone' ) !== 'error.crm_documents_client_gone' );
 
 // --- A process that is killed while it finalises ---------------------------------------------------------------------------------
 
@@ -1089,7 +1295,7 @@ check( 'a pending name that lies beside the right file, as a link or as a copy, 
 	&& hash_file( 'sha256', $linkedFolder. '/'. $linked['number']. '.pdf' ) === $linked['pdf_sha256'] && hash_file( 'sha256', $linkedFolder. '/'. $linked['number']. '.xml' ) === $linked['xml_sha256'] );
 
 // A file that another process gave the name first is the file of the name where its hash is the stored one, and then the pending name goes; a file of another hash at the name is refused, and what lies there is not touched
-$directPath = '/data/crm/pdf/2019/direct.pdf';
+$directPath = '/data/crm/pdf/1999/direct.pdf';
 $directBytes = 'the bytes of a document';
 $directHash = hash( 'sha256', $directBytes );
 $first = \Nino\Modules\CrmDocuments\Render::stage( $web, $directPath, $directBytes );
@@ -1098,13 +1304,13 @@ $givenByOther = \Nino\Modules\CrmDocuments\Render::publish( $web, $directPath, $
 $second = \Nino\Modules\CrmDocuments\Render::stage( $web, $directPath, 'another content' );
 $keptOther = \Nino\Modules\CrmDocuments\Render::publish( $web, $directPath, $second, $directHash );
 $refused = \Nino\Modules\CrmDocuments\Render::publish( $web, $directPath, $second, hash( 'sha256', 'another content' ) );
-symlink( \Nino\Filesystem::path( $web, $directPath ), \Nino\Filesystem::path( $web, '/data/crm/pdf/2019/link.pdf' ) );
-$viaLink = \Nino\Modules\CrmDocuments\Render::settle( $web, '/data/crm/pdf/2019/link.pdf', $directHash );
+symlink( \Nino\Filesystem::path( $web, $directPath ), \Nino\Filesystem::path( $web, '/data/crm/pdf/1999/link.pdf' ) );
+$viaLink = \Nino\Modules\CrmDocuments\Render::settle( $web, '/data/crm/pdf/1999/link.pdf', $directHash );
 
 check( 'where another process gave the file its name first publishing says it is there and takes the pending name away; where the name holds a file of another hash it says no and leaves both files; and a link at a name is no file of it', $givenByOther === true && is_file( $first ) === false
 	&& $keptOther === true && is_file( $second ) === true && $refused === false && file_get_contents( \Nino\Filesystem::path( $web, $directPath ) ) === $directBytes && $viaLink === false );
 
-docRemove( \Nino\Filesystem::path( $web, '/data/crm/pdf/2019' ) );
+docRemove( \Nino\Filesystem::path( $web, '/data/crm/pdf/1999' ) );
 
 // A link at the name of a file is no file of the document, and the status says that something else lies there; what it says of two things at once, it says of both
 $linkedXml = $linkedFolder. '/'. $linked['number']. '.xml';
@@ -1458,18 +1664,30 @@ check( 'the number the settings show as the next is the number the next document
 
 $step = static fn( int $id, string $state, ?string $date = null ): string => docAnswer( $web, 'crm-documents/state', [ 'id' => $id, 'state' => $state ] + ( $date === null ? [] : [ 'date' => $date ] ) );
 $state = static fn( int $id ): string => (string) Documents::get( $web, $id )['state'];
-$today = date( 'Y-m-d' );
+$today = docDay();
 $inv = (int) $f2['id'];
 
 check( 'an invoice that is open is paid only after it was sent, and a state that is none is the 409', $step( $inv, 'paid' ) === '409 crm_documents_state' && $step( $inv, 'accepted' ) === '409 crm_documents_state' && $step( $inv, 'sent', 'x' ) === '400 crm_documents_date'
 	&& $step( $inv, 'sent', '2026-02-30' ) === '400 crm_documents_date' && $step( $inv, 'cancelled' ) === '409 crm_documents_state' && $step( $inv, 'draft' ) === '409 crm_documents_state' && $step( $inv, "sent'" ) === '409 crm_documents_state' );
-check( 'the day of sending is no day before the document and none to come', $step( $inv, 'sent', date( 'Y-m-d', time() - 400 * 86400 ) ) === '400 crm_documents_date_range' && $step( $inv, 'sent', Documents::addDays( $today, 1 ) ) === '400 crm_documents_date_range' && $state( $inv ) === 'open' );
+$row = Documents::get( $web, $inv );
+$floor = min( (string) $row['date'], substr( (string) $row['finalised'], 0, 10 ) );
+
+check( 'the day of sending is no day before the document and none to come', $step( $inv, 'sent', docShift( $floor, -1 ) ) === '400 crm_documents_date_range' && $step( $inv, 'sent', Documents::addDays( $today, 1 ) ) === '400 crm_documents_date_range' && $state( $inv ) === 'open' );
 check( 'the step to sent keeps the day, the step to paid cannot be before it', $step( $inv, 'sent', $today ) === '200 -' && Documents::get( $web, $inv )['sent_at'] === $today. 'T00:00:00Z' && $step( $inv, 'sent' ) === '409 crm_documents_state'
-	&& $step( $inv, 'paid', date( 'Y-m-d', time() - 1 * 86400 ) ) === '400 crm_documents_date_range' && $step( $inv, 'paid', $today ) === '200 -' && $state( $inv ) === 'paid' && $step( $inv, 'paid' ) === '409 crm_documents_state' );
+	&& $step( $inv, 'paid', docDay( -1 ) ) === '400 crm_documents_date_range' && $step( $inv, 'paid', $today ) === '200 -' && $state( $inv ) === 'paid' && $step( $inv, 'paid' ) === '409 crm_documents_state' );
 
 $sent = Documents::get( $web, $inv );
 
 check( 'a document that is paid has no step left and is no draft any more', $step( $inv, 'sent' ) === '409 crm_documents_state' && $sent['paid_at'] === $today. 'T00:00:00Z' && $sent['number'] === $f2['number'] );
+
+// A document dated in the time to come is sent and paid on the days between its finalising and today: its own day is not the lower bound, a day to come is refused, and so is a day before the finalising
+$ahead30 = docFinal( $web, 'invoice', $ada, [ 'date' => docDay( 30 ), 'lines' => [ [ 'title' => 'Ahead', 'qty' => '1', 'price' => '10,00' ] ] ] );
+$aheadId = (int) ( $ahead30['id'] ?? 0 );
+$finalisedDay = substr( (string) ( $ahead30['finalised'] ?? '' ), 0, 10 );
+
+check( 'a document dated ahead is not sent before it was finalised nor on a day to come, and is sent and paid on today: the day of its own date is no lower bound', $aheadId > 0 && $finalisedDay !== ''
+	&& $step( $aheadId, 'sent', docShift( $finalisedDay, -1 ) ) === '400 crm_documents_date_range' && $step( $aheadId, 'sent', docDay( 1 ) ) === '400 crm_documents_date_range'
+	&& $step( $aheadId, 'sent', docDay() ) === '200 -' && $step( $aheadId, 'paid', docDay() ) === '200 -' && $state( $aheadId ) === 'paid' );
 
 // --- Offers, and the invoice that comes of one -------------------------------------------------------------------------------
 
@@ -1605,6 +1823,19 @@ check( 'a document names a project of its own client, of any state and without a
 	&& hash_file( 'sha256', \Nino\Filesystem::path( $web, Documents::get( $web, $inv )['pdf_path'] ) ) === Documents::get( $web, $inv )['pdf_sha256'] && docAnswer( $web, 'crm-documents/project', [ 'id' => $inv, 'project' => '' ] ) === '200 -' && docAnswer( $web, 'crm-documents/project', [ 'id' => $inv, 'project' => $pid ] ) === '200 -' );
 check( 'a project that is none, that is another client\'s or that is no id is refused with its code, and the project stays as it was', docAnswer( $web, 'crm-documents/project', [ 'id' => $inv, 'project' => '99999' ] ) === '400 crm_documents_project' && docAnswer( $web, 'crm-documents/project', [ 'id' => $inv, 'project' => $oid ] ) === '409 crm_documents_project_foreign'
 	&& docAnswer( $web, 'crm-documents/project', [ 'id' => $inv, 'project' => '../x' ] ) === '400 crm_documents_format' && docAnswer( $web, 'crm-documents/project', [ 'id' => $inv, 'project' => 5 ] ) === '400 crm_documents_format' && Documents::get( $web, $inv )['project'] === $pid );
+
+// The project of a draft is a write of the draft: the version rises with it, so that a window that read the draft before is refused; the project of a finalised document is no write of what it says, and its version stays
+$projected = docDraft( $web, 'invoice', (int) Documents::get( $web, $inv )['client_id'] );
+$projectedStart = (int) $projected['version'];
+$projectedSet = docAnswer( $web, 'crm-documents/project', [ 'id' => $projected['id'], 'project' => $pid ] );
+$projectedOnce = (int) Documents::get( $web, (int) $projected['id'] )['version'];
+$projectedClear = docAnswer( $web, 'crm-documents/project', [ 'id' => $projected['id'], 'project' => '' ] );
+$invVersion = (int) Documents::get( $web, $inv )['version'];
+docAnswer( $web, 'crm-documents/project', [ 'id' => $inv, 'project' => '' ] );
+
+check( 'naming a project raises the version of a draft by one, and so does taking it away; the version of a finalised document stays', $projectedSet === '200 -' && $projectedClear === '200 -' && $projectedOnce === $projectedStart + 1
+	&& (int) Documents::get( $web, (int) $projected['id'] )['version'] === $projectedStart + 2 && (int) Documents::get( $web, $inv )['version'] === $invVersion );
+docAnswer( $web, 'crm-documents/project', [ 'id' => $inv, 'project' => $pid ] );
 
 $holds = array_column( \Nino\Modules\Crm\Projects::holds( $web, $pid ), null, 'key' );
 
@@ -1946,6 +2177,25 @@ $first = docFinal( $web, 'invoice', $again );
 
 check( 'after the test phase the first invoice is the first number again, and its file is written where the old one was removed', ( $first['number'] ?? '' ) === $prefix. '0001' && is_file( \Nino\Filesystem::path( $web, $first['pdf_path'] ?? '/none' ) ) === true );
 
+// The leftover of the test phase runs after its commit, and a document may be finalised before it does: what a row names stays, what no row names goes - a file, a year directory that holds nothing of a row
+$pdfRoot = \Nino\Filesystem::path( $web, '/data/crm/pdf' );
+$firstFile = \Nino\Filesystem::path( $web, $first['pdf_path'] );
+$firstYear = dirname( $firstFile );
+$strays = [ $firstYear. '/STRAY-0001.pdf', $firstYear. '/STRAY-0001.xml', $pdfRoot. '/1999/OLD-0001.pdf' ];
+$waiting = $firstFile. \Nino\Modules\CrmDocuments\Render::PENDING. '0123456789ab';
+mkdir( $pdfRoot. '/1999', 0755, true );
+
+foreach( $strays as $stray )
+	file_put_contents( $stray, 'stray' );
+
+file_put_contents( $waiting, 'waits for its name' );
+$leftoverDone = [];
+$leftover = \Nino\Modules\CrmDocuments\Hooks::wipeFiles( $web, $leftoverDone );
+
+check( 'the leftover of the test phase keeps the file a document finalised since names - and a file that waits under the pending name of it - and removes what no document names, a year directory that is left empty with it',
+	$leftover === true && hash_file( 'sha256', $firstFile ) === $first['pdf_sha256'] && is_file( $waiting ) === true && array_filter( $strays, 'file_exists' ) === [] && is_dir( $pdfRoot. '/1999' ) === false && is_dir( $firstYear ) === true );
+unlink( $waiting );
+
 // --- The logbook, the first screen and the reminder -----------------------------------------------------------------------------------
 
 $logs = static fn( int $client ): array => (array) ( json_decode( (string) json_encode( docBody( $web, 'crm-logbook/list', [ 'client' => $client ] ) ), true )['entries'] ?? [] );
@@ -1964,7 +2214,7 @@ check( 'an entry names the document by its id and its number, in small values, a
 
 $unpaid = docFinal( $web, 'invoice', $again );
 $late = docFinal( $web, 'invoice', $again );
-Db::exec( $web, 'UPDATE documents SET due_date = :past WHERE id = :id', [ 'past' => date( 'Y-m-d', time() - 20 * 86400 ), 'id' => $late['id'] ] );
+Db::exec( $web, 'UPDATE documents SET due_date = :past WHERE id = :id', [ 'past' => docDay( -20 ), 'id' => $late['id'] ] );
 $expiring = docFinal( $web, 'offer', $again );
 Db::exec( $web, 'UPDATE documents SET valid_until = :soon WHERE id = :id', [ 'soon' => Documents::addDays( $today, 3 ), 'id' => $expiring['id'] ] );
 $overview = docBody( $web, 'crm/overview' );
@@ -1972,7 +2222,7 @@ $overview = json_decode( (string) json_encode( $overview ), true );
 $part = $overview['packages']['crm-documents'] ?? [];
 
 check( 'the first screen has the books at a glance: the open invoices and what they come to, what is overdue and since when, the offers, what was paid this year and the drafts', ( $part['summary']['count'] ?? 0 ) === 2 && ( $part['summary']['gross'] ?? 0 ) === 20000 && ( $part['summary']['overdue_count'] ?? 0 ) === 1 && ( $part['summary']['overdue_gross'] ?? 0 ) === 10000
-	&& ( $part['summary']['overdue_oldest'] ?? '' ) === date( 'Y-m-d', time() - 20 * 86400 ) && ( $part['summary']['offers_count'] ?? 0 ) === 1 && ( $part['summary']['paid_count'] ?? 0 ) === 1 && ( $part['summary']['paid_gross'] ?? 0 ) === 10000 && ( $part['summary']['paid_year'] ?? 0 ) === $year );
+	&& ( $part['summary']['overdue_oldest'] ?? '' ) === docDay( -20 ) && ( $part['summary']['offers_count'] ?? 0 ) === 1 && ( $part['summary']['paid_count'] ?? 0 ) === 1 && ( $part['summary']['paid_gross'] ?? 0 ) === 10000 && ( $part['summary']['paid_year'] ?? 0 ) === $year );
 check( 'the documents of the latest dates and the currency are on it, and what needs the owner: an invoice that is overdue and an offer that runs out', count( $part['recent'] ?? [] ) === 4 && ( $part['currency'] ?? '' ) === '€'
 	&& array_values( array_map( static fn( array $need ): string => $need['kind']. ':'. $need['package'], array_filter( $overview['needs'] ?? [], static fn( array $need ): bool => $need['package'] === 'crm-documents' ) ) ) === [ 'overdue:crm-documents', 'expiring:crm-documents' ] );
 
@@ -1988,7 +2238,7 @@ check( 'only an invoice that is open or sent is reminded, and what is none is th
 // The figures
 $figures = docBody( $web, 'crm-documents/figures' );
 
-check( 'the figures of the year: the months of a year with what was billed, what was paid and what is open, the clients billed most, the offers by what became of them', count( $figures['months'] ?? [] ) === 12 && ( $figures['months'][0]['month'] ?? '' ) === date( 'Y-m' ) && ( $figures['months'][0]['billed'] ?? 0 ) === 30000 && ( $figures['months'][0]['paid'] ?? 0 ) === 10000
+check( 'the figures of the year: the months of a year with what was billed, what was paid and what is open, the clients billed most, the offers by what became of them', count( $figures['months'] ?? [] ) === 12 && ( $figures['months'][0]['month'] ?? '' ) === docDay( 0, 'Y-m' ) && ( $figures['months'][0]['billed'] ?? 0 ) === 30000 && ( $figures['months'][0]['paid'] ?? 0 ) === 10000
 	&& ( $figures['months'][0]['open'] ?? 0 ) === 20000 && ( $figures['clients'][0]['billed'] ?? 0 ) === 30000 && ( $figures['offers']['open']['count'] ?? 0 ) === 1 && ( $figures['year'] ?? 0 ) === $year );
 
 // --- The items ---------------------------------------------------------------------------------------------------------------------
@@ -2066,7 +2316,7 @@ check( 'a draft starts with the only template of its tag, else with the one the 
 
 docDraft( $web, 'invoice', $fresh, [ 'template_key' => 'credit-note' ] );
 
-check( '...the one the client was last written with is the one before the standard', $templateOf( 'invoice', $fresh ) === 'credit-note' && $templateOf( 'invoice', $ada ) !== '' );
+check( '...the one the client was last written with is the one before the standard', $templateOf( 'invoice', $fresh ) === 'credit-note' && $templateOf( 'invoice', $again ) !== '' );
 
 // --- The files are in the backup, and the line of the backup says what they weigh ---------------------------------------------------------
 
@@ -2263,7 +2513,7 @@ foreach( $cases['documents'] as $step ) {
 	}
 
 	$ids[$step['name']] = $draft['id'];
-	$final = Finalise::finalise( $bytesWeb, $draft['id'] );
+	$final = Finalise::finalise( $bytesWeb, $draft['id'], (int) substr( (string) $step['date'], 0, 4 ) );
 
 	if( isset( $step['vat_mode'] ) === true )
 		\Nino\Modules\Crm\Settings::set( $bytesWeb, 'vat_mode', $cases['settings']['vat_mode'] );
@@ -2287,26 +2537,407 @@ check( 'the totals of the cases are the ones the books of the old CRM had: the t
 // --- The file of a document is written once -----------------------------------------------------------------------------------------------------------
 
 $keepWeb = $bytesWeb;
-$staged = \Nino\Modules\CrmDocuments\Render::stage( $keepWeb, '/data/crm/pdf/2020/once.pdf', 'first' );
-$restaged = \Nino\Modules\CrmDocuments\Render::stage( $keepWeb, '/data/crm/pdf/2020/once.pdf', 'second' );
-$kept = \Nino\Modules\CrmDocuments\Render::publish( $keepWeb, '/data/crm/pdf/2020/once.pdf', $staged, hash( 'sha256', 'first' ) );
-$again = \Nino\Modules\CrmDocuments\Render::publish( $keepWeb, '/data/crm/pdf/2020/once.pdf', $restaged, hash( 'sha256', 'second' ) );
+$staged = \Nino\Modules\CrmDocuments\Render::stage( $keepWeb, '/data/crm/pdf/1998/once.pdf', 'first' );
+$restaged = \Nino\Modules\CrmDocuments\Render::stage( $keepWeb, '/data/crm/pdf/1998/once.pdf', 'second' );
+$kept = \Nino\Modules\CrmDocuments\Render::publish( $keepWeb, '/data/crm/pdf/1998/once.pdf', $staged, hash( 'sha256', 'first' ) );
+$republished = \Nino\Modules\CrmDocuments\Render::publish( $keepWeb, '/data/crm/pdf/1998/once.pdf', $restaged, hash( 'sha256', 'second' ) );
 
 check( 'a file of the books is written once: it lies under a pending name until it is given its name, two files for one name have two pending names, the second is refused the name and the first bytes stay, and no temporary file is left',
-	$staged !== '' && $restaged !== '' && $staged !== $restaged && preg_match( '~/once\.pdf\.pending-[0-9a-f]{12}$~D', $staged ) === 1 && $kept === true && $again === false && is_file( $restaged ) === true && file_get_contents( \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/2020/once.pdf' ) ) === 'first'
-	&& is_file( $staged ) === false && glob( \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/2020' ). '/*.tmp' ) === [] );
+	$staged !== '' && $restaged !== '' && $staged !== $restaged && preg_match( '~/once\.pdf\.pending-[0-9a-f]{12}$~D', $staged ) === 1 && $kept === true && $republished === false && is_file( $restaged ) === true && file_get_contents( \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/1998/once.pdf' ) ) === 'first'
+	&& is_file( $staged ) === false && glob( \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/1998' ). '/*.tmp' ) === [] );
 
 unlink( $restaged );
 
-check( 'only a place of the shape the package writes takes a file: other years, other names, a path out of the folder, a null byte', array_filter( [ '/data/crm/pdf/20/a.pdf', '/data/crm/pdf/2020/a.php', '/data/crm/pdf/2020/../x.pdf', '/data/crm/pdf/2020/a/b.pdf', '/data/crm/other/2020/a.pdf', "/data/crm/pdf/2020/a\0.pdf", '/data/crm/pdf/2020/'. str_repeat( 'a', 61 ). '.pdf', '/data/crm/pdf/2020/.pdf' ],
-	static fn( string $path ): bool => \Nino\Modules\CrmDocuments\Render::stage( $keepWeb, $path, 'x' ) !== '' ) === [] && glob( \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/2020' ). '/*' ) === [ \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/2020/once.pdf' ) ] );
-check( 'the file reader gives back only a regular file of that shape, and never a link', \Nino\Modules\CrmDocuments\Render::file( $keepWeb, '/data/crm/pdf/2020/once.pdf' ) !== null && \Nino\Modules\CrmDocuments\Render::file( $keepWeb, '/data/crm/pdf/2020/../2020/once.pdf' ) === null && \Nino\Modules\CrmDocuments\Render::file( $keepWeb, '/data/crm.sqlite' ) === null && is_file( \Nino\Filesystem::path( $keepWeb, '/data/crm.sqlite' ) ) === true && \Nino\Modules\CrmDocuments\Render::file( $keepWeb, '' ) === null );
+check( 'only a place of the shape the package writes takes a file: other years, other names, a path out of the folder, a null byte', array_filter( [ '/data/crm/pdf/20/a.pdf', '/data/crm/pdf/1998/a.php', '/data/crm/pdf/1998/../x.pdf', '/data/crm/pdf/1998/a/b.pdf', '/data/crm/other/2020/a.pdf', "/data/crm/pdf/1998/a\0.pdf", '/data/crm/pdf/1998/'. str_repeat( 'a', 61 ). '.pdf', '/data/crm/pdf/1998/.pdf' ],
+	static fn( string $path ): bool => \Nino\Modules\CrmDocuments\Render::stage( $keepWeb, $path, 'x' ) !== '' ) === [] && glob( \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/1998' ). '/*' ) === [ \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/1998/once.pdf' ) ] );
+check( 'the file reader gives back only a regular file of that shape, and never a link', \Nino\Modules\CrmDocuments\Render::file( $keepWeb, '/data/crm/pdf/1998/once.pdf' ) !== null && \Nino\Modules\CrmDocuments\Render::file( $keepWeb, '/data/crm/pdf/1998/../2020/once.pdf' ) === null && \Nino\Modules\CrmDocuments\Render::file( $keepWeb, '/data/crm.sqlite' ) === null && is_file( \Nino\Filesystem::path( $keepWeb, '/data/crm.sqlite' ) ) === true && \Nino\Modules\CrmDocuments\Render::file( $keepWeb, '' ) === null );
 
-symlink( \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/2020/once.pdf' ), \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/2020/linked.pdf' ) );
+symlink( \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/1998/once.pdf' ), \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/1998/linked.pdf' ) );
 
-check( 'a link in the folder is no file of the books', \Nino\Modules\CrmDocuments\Render::file( $keepWeb, '/data/crm/pdf/2020/linked.pdf' ) === null && \Nino\Modules\CrmDocuments\Render::free( $keepWeb, '/data/crm/pdf/2020/linked.pdf' ) === false && \Nino\Modules\CrmDocuments\Render::publish( $keepWeb, '/data/crm/pdf/2020/linked.pdf', \Nino\Modules\CrmDocuments\Render::stage( $keepWeb, '/data/crm/pdf/2020/linked.pdf', 'x' ), hash( 'sha256', 'x' ) ) === false );
+check( 'a link in the folder is no file of the books', \Nino\Modules\CrmDocuments\Render::file( $keepWeb, '/data/crm/pdf/1998/linked.pdf' ) === null && \Nino\Modules\CrmDocuments\Render::free( $keepWeb, '/data/crm/pdf/1998/linked.pdf' ) === false && \Nino\Modules\CrmDocuments\Render::publish( $keepWeb, '/data/crm/pdf/1998/linked.pdf', \Nino\Modules\CrmDocuments\Render::stage( $keepWeb, '/data/crm/pdf/1998/linked.pdf', 'x' ), hash( 'sha256', 'x' ) ) === false );
 
-docRemove( \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/2020' ) );
+docRemove( \Nino\Filesystem::path( $keepWeb, '/data/crm/pdf/1998' ) );
+
+// --- What the owner decided: a year that is over, a document of no line, what is open, the language of the files, a character the PDF has not ---------------
+
+docSignIn( $web, 'admin@example.org' );
+
+$thisYear = (int) docDay( 0, 'Y' );
+$lastYear = $thisYear - 1;
+
+// A date in a year that is over: the answer asks for the year, and nothing is spent until it is said
+$overDraft = docDraft( $web, 'invoice', $again, [ 'date' => $lastYear. '-06-01' ] );
+$nextOf = static fn( int $of ): mixed => Db::row( $web, 'SELECT next FROM sequences WHERE category = \'invoice\' AND year = :year', [ 'year' => $of ] )['next'] ?? null;
+$spent = $nextOf( $lastYear );
+$asked = docPost( $web, 'crm-documents/finalise', [ 'id' => $overDraft['id'], 'closed_year' => null ] );
+$wrongYear = docPost( $web, 'crm-documents/finalise', [ 'id' => $overDraft['id'], 'closed_year' => (string) ( $lastYear - 1 ) ] );
+$badYear = docPost( $web, 'crm-documents/finalise', [ 'id' => $overDraft['id'], 'closed_year' => 'last' ] );
+$thisYearsYes = docPost( $web, 'crm-documents/finalise', [ 'id' => $overDraft['id'], 'closed_year' => (string) $thisYear ] );
+
+check( 'a document dated in a year that is over is not finalised until the year is said: 409 with the year, nothing numbered, the draft stays; a year that is another, this one or no year is no yes', docCode( $asked ) === '409 crm_documents_year_closed'
+	&& $asked[1]['params'] === [ $lastYear ] && $asked[1]['field'] === 'date' && $nextOf( $lastYear ) === $spent && Documents::get( $web, (int) $overDraft['id'] )['state'] === 'draft'
+	&& docCode( $wrongYear ) === '409 crm_documents_year_closed' && docCode( $thisYearsYes ) === '409 crm_documents_year_closed' && docCode( $badYear ) === '400 crm_documents_format' && $badYear[1]['field'] === 'closed_year' );
+
+$overDone = docPost( $web, 'crm-documents/finalise', [ 'id' => $overDraft['id'], 'closed_year' => (string) $lastYear ] );
+
+check( 'with the year of its date said it is finalised, numbered in that year, and its file lies in the folder of that year', docCode( $overDone ) === '200 -' && str_starts_with( (string) $overDone[1]['document']['number'], 'R-'. $lastYear. '-' )
+	&& is_file( \Nino\Filesystem::path( $web, '/data/crm/pdf/'. $lastYear. '/'. $overDone[1]['document']['number']. '.pdf' ) ) === true );
+
+$overPlain = docDraft( $web, 'privacy', $again, [ 'date' => $lastYear. '-01-01' ] );
+
+check( 'a document without lines is held to it as well, a document of this year is asked for nothing, and the model refuses the year where its caller said none', docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => $overPlain['id'], 'closed_year' => null ] ) ) === '409 crm_documents_year_closed'
+	&& Finalise::finalise( $web, (int) $overPlain['id'] ) === 'year:'. $lastYear && docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => $overPlain['id'], 'closed_year' => (string) $lastYear ] ) ) === '200 -'
+	&& docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => docDraft( $web, 'invoice', $again )['id'], 'closed_year' => null ] ) ) === '200 -' );
+
+// No line, no number: an offer, an invoice and a credit note without a line are refused with the code of their own, 400; the documents that have a title instead are the ones that have no line
+$noLines = [ 'offer' => docBody( $web, 'crm-documents/save', [ 'category' => 'offer', 'client_id' => $again, 'template_key' => 'offer', 'lines' => [] ] )['document'], 'invoice' => docBody( $web, 'crm-documents/save', [ 'category' => 'invoice', 'client_id' => ( $again ), 'template_key' => 'invoice', 'lines' => [] ] )['document'] ];
+$noLinesAnswers = array_map( static fn( array $draft ): array => docPost( $web, 'crm-documents/finalise', [ 'id' => $draft['id'] ] ), $noLines );
+
+check( 'an offer and an invoice without a line cannot be finalised: 400 crm_documents_no_lines at the field of the lines, no number spent, no file written', array_map( 'docCode', $noLinesAnswers ) === [ 'offer' => '400 crm_documents_no_lines', 'invoice' => '400 crm_documents_no_lines' ]
+	&& $noLinesAnswers['offer'][1]['field'] === 'lines' && array_filter( $noLines, static fn( array $draft ): bool => Documents::get( $web, (int) $draft['id'] )['state'] !== 'draft' ) === [] );
+check( 'the documents that are made of a title, not of lines - the contract, the privacy document and the information document - are the ones that have none, and a privacy document is finalised without one', Documents::PLAIN === [ 'contract', 'privacy', 'information' ]
+	&& docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => docDraft( $web, 'privacy', $again )['id'] ] ) ) === '200 -' );
+
+// What is open is what is still asked for: the credit notes of an invoice come off, and nothing is below nothing
+$payer = docClient( $web, [ 'name' => 'Pat Payer', 'company' => 'Payer GmbH', 'email' => 'pat@example.org' ] );
+$openInvoice = docFinal( $web, 'invoice', $payer, [ 'lines' => [ [ 'title' => 'Work', 'qty' => '1', 'price' => '100,00' ] ] ] );
+$partCredit = (array) docBody( $web, 'crm-documents/credit', [ 'id' => $openInvoice['id'] ] )['document'];
+docAnswer( $web, 'crm-documents/save', [ 'id' => $partCredit['id'], 'template_key' => 'credit-note', 'lines' => [ [ 'title' => 'Work', 'qty' => '-1', 'price' => '30,00' ] ] ] );
+$partCredited = docBody( $web, 'crm-documents/finalise', [ 'id' => $partCredit['id'] ] )['document'] ?? [];
+$rowOf = static fn( int $id ): array => (array) array_values( array_filter( Documents::list( $web, [] ), static fn( array $row ): bool => $row['id'] === $id ) )[0];
+$figuresBefore = [];
+
+check( 'the invoice that a credit note took a part of is open with the rest: the list says what is open and what was credited, and the invoice stays open', ( $partCredited['gross'] ?? 0 ) === -3000 && $rowOf( (int) $openInvoice['id'] )['open'] === 7000 && $rowOf( (int) $openInvoice['id'] )['credited'] === 3000
+	&& $rowOf( (int) $openInvoice['id'] )['gross'] === 10000 && $rowOf( (int) $openInvoice['id'] )['state'] === 'open' && $rowOf( (int) $partCredited['id'] )['open'] === 0 );
+
+$clientView = \Nino\Modules\Crm\Clients::view( $web, (array) \Nino\Modules\Crm\Clients::get( $web, $payer ) )['packages']['crm-documents'] ?? [];
+$clientsView = array_values( array_filter( \Nino\Modules\Crm\Clients::views( $web, \Nino\Modules\Crm\Clients::list( $web ) ), static fn( array $client ): bool => $client['id'] === $payer ) )[0]['packages']['crm-documents'] ?? [];
+$summary = Figures::summary( $web );
+$invoiceOpenSum = array_sum( array_map( static fn( array $row ): int => $row['open'], Documents::list( $web, [ 'category' => 'invoice' ] ) ) );
+
+check( 'the first screen, the client and the list count the same open sum, with the credit notes off: the summary, the card of the client and the list of the clients', $summary['gross'] === $invoiceOpenSum && ( $clientView['open'] ?? -1 ) === $clientsView['open'] && ( $clientView['open'] ?? -1 ) === array_sum( array_map( static fn( array $row ): int => $row['client_id'] === $payer ? $row['open'] : 0, Documents::list( $web, [ 'category' => 'invoice' ] ) ) )
+	&& ( $clientView['open'] ?? 0 ) >= 7000 && ( $clientView['late'] ?? -1 ) >= 0 && ( $clientView['open_count'] ?? 0 ) >= 1 );
+
+// On the first day of a year nothing of that year is overdue: the invoice that is late is of the year before, and the months of the figures are those of its last day
+$lateYear = docDay( 0, 'm-d' ) === '01-01' ? $thisYear - 1 : $thisYear;
+$figuresDay = $lateYear === $thisYear ? null : $lateYear. '-12-31';
+$late = docFinal( $web, 'invoice', $payer, [ 'date' => $lateYear. '-01-01', 'due_date' => $lateYear. '-01-02', 'lines' => [ [ 'title' => 'Late', 'qty' => '1', 'price' => '200,00' ] ] ] );
+$lateCredit = (array) docBody( $web, 'crm-documents/credit', [ 'id' => $late['id'] ] )['document'];
+docAnswer( $web, 'crm-documents/save', [ 'id' => $lateCredit['id'], 'template_key' => 'credit-note', 'lines' => [ [ 'title' => 'Late', 'qty' => '-1', 'price' => '50,00' ] ] ] );
+docBody( $web, 'crm-documents/finalise', [ 'id' => $lateCredit['id'] ] );
+$needs = array_values( array_filter( Figures::needs( $web ), static fn( array $need ): bool => $need['id'] === $late['id'] ) );
+$summaryAfter = Figures::summary( $web );
+
+check( 'what is overdue is what is open of it as well: the need says the invoice and the rest after the credit note, the summary counts the rest, and the months of the figures count it', ( $needs[0]['kind'] ?? '' ) === 'overdue' && ( $needs[0]['open'] ?? 0 ) === 15000 && ( $needs[0]['gross'] ?? 0 ) === 20000
+	&& $summaryAfter['overdue_gross'] >= 15000 && $summaryAfter['overdue_gross'] === array_sum( array_map( static fn( array $row ): int => $row['overdue'] === true ? $row['open'] : 0, Documents::list( $web, [ 'category' => 'invoice' ] ) ) )
+	&& ( Figures::figures( $web, $figuresDay )['months'][0]['open'] ?? -1 ) === array_sum( array_map( static fn( array $row ): int => substr( $row['date'], 0, 7 ) === substr( $figuresDay ?? docDay(), 0, 7 ) ? $row['open'] : 0, Documents::list( $web, [ 'category' => 'invoice' ] ) ) ) );
+
+$fullCredit = (array) docBody( $web, 'crm-documents/credit', [ 'id' => $openInvoice['id'] ] )['document'];
+docAnswer( $web, 'crm-documents/save', [ 'id' => $fullCredit['id'], 'template_key' => 'credit-note', 'lines' => [ [ 'title' => 'Work', 'qty' => '-1', 'price' => '70,00' ] ] ] );
+$fullCredited = docBody( $web, 'crm-documents/finalise', [ 'id' => $fullCredit['id'] ] )['document'] ?? [];
+
+check( 'an invoice that is credited in full is cancelled and is open with nothing: no count, no sum, never below nothing', ( $fullCredited['gross'] ?? 0 ) === -7000 && $rowOf( (int) $openInvoice['id'] )['state'] === 'cancelled' && $rowOf( (int) $openInvoice['id'] )['open'] === 0 && $rowOf( (int) $openInvoice['id'] )['credited'] === 10000 );
+
+// Credit notes that together take more than the invoice (made up in the rows: the checks of the finalising allow none) leave nothing open and never a negative sum
+Db::exec( $web, 'UPDATE documents SET gross = -90000 WHERE id = :id', [ 'id' => (int) $lateCredit['id'] ] );
+Db::exec( $web, 'UPDATE documents SET state = \'open\' WHERE id = :id', [ 'id' => (int) $openInvoice['id'] ] );
+
+check( 'credit notes that came to more than the invoice leave it nothing open, not a negative sum, in the list, on the first screen, with the client and in the needs', $rowOf( (int) $late['id'] )['open'] === 0 && $rowOf( (int) $openInvoice['id'] )['open'] === 0 && Figures::summary( $web )['gross'] >= 0
+	&& array_filter( Figures::needs( $web ), static fn( array $need ): bool => $need['open'] < 0 ) === [] && ( \Nino\Modules\Crm\Clients::view( $web, (array) \Nino\Modules\Crm\Clients::get( $web, $payer ) )['packages']['crm-documents']['open'] ?? -1 ) >= 0 );
+Db::exec( $web, 'UPDATE documents SET gross = -5000 WHERE id = :id', [ 'id' => (int) $lateCredit['id'] ] );
+Db::exec( $web, 'UPDATE documents SET state = \'cancelled\' WHERE id = :id', [ 'id' => (int) $openInvoice['id'] ] );
+
+// A quantity with a German comma: 1,000 is one - the comma is the decimal sign - and 1.000 is none, so that a thousand is never taken for one
+$comma = docBody( $web, 'crm-documents/save', [ 'category' => 'invoice', 'client_id' => $again, 'template_key' => 'invoice', 'lines' => [ [ 'title' => 'Comma', 'qty' => '1,000', 'price' => '10,00' ] ] ] )['document'] ?? [];
+
+check( 'the quantity 1,000 is one, as the German comma says, and 1.000 is refused: no document counts a thousand where a person wrote one', ( $comma['lines'][0]['qty'] ?? 0 ) === 1000 && ( $comma['gross'] ?? 0 ) === 1000 && Money::parseQty( '1,000' ) === 1000 && Money::parseQty( '1.000' ) === null
+	&& docCode( docPost( $web, 'crm-documents/save', [ 'category' => 'invoice', 'client_id' => $again, 'template_key' => 'invoice', 'lines' => [ [ 'title' => 'Dot', 'qty' => '1.000', 'price' => '10,00' ] ] ] ) ) === '400 crm_documents_line_amount' );
+
+// The seller's texts refuse the separators of a line and of a paragraph, as every other text of a document does
+$separators = [ 'seller_street', 'seller_city', 'seller_contact', 'vat_exempt_text', 'bank_name' ];
+$refusedSeparator = array_filter( $separators, static fn( string $key ): bool => docCode( docPost( $web, 'crm/settings-save', [ $key => "A\u{2028}B" ] ) ) === '400 crm_documents_'. ( in_array( $key, [ 'bank_name' ], true ) === true ? 'particular_bank_name' : 'particular_'. $key ) && docCode( docPost( $web, 'crm/settings-save', [ $key => "A\u{2029}B" ] ) ) !== '200 -' );
+
+check( 'the texts of the seller and the bank refuse U+2028 and U+2029, as the fields of a document do', count( $refusedSeparator ) === 5 && docCode( docPost( $web, 'crm/settings-save', [ 'seller_street' => 'Hauptstr. 2' ] ) ) === '200 -' );
+
+// The language of the files: a document is written in the language of the site as it is when it is finalised - 1,234.56 and 11/27/2026 in English, 1.234,56 and 27.11.2026 in German - and the language stays with it
+$enWeb = $web;
+$enWeb['/nino/locales/native'] = 'en_US';
+$spoken = [ [ 'lines' => [ [ 'title' => 'Mixing', 'qty' => '2,5', 'price' => '1234,56' ] ] ] ];
+$deInvoice = docFinal( $web, 'invoice', $again, $spoken[0] );
+$enInvoice = docFinal( $enWeb, 'invoice', $again, $spoken[0] );
+$fileOf = static fn( array $document ): string => \Nino\Filesystem::path( $web, $document['pdf_path'] );
+$deText = docPdfText( $fileOf( $deInvoice ) );
+$enText = docPdfText( $fileOf( $enInvoice ) );
+$today = [ 'de' => docDay( 0, 'd.m.Y' ), 'en' => docDay( 0, 'm/d/Y' ) ];
+
+check( 'a document keeps the language it was finalised in, and the file says its numbers and days in it: 3.086,40 and 27.11.2026 in German, 3,086.40 and 11/27/2026 in English, the quantity 2,5 and 2.5',
+	Db::row( $web, 'SELECT pdf_locale FROM documents WHERE id = :id', [ 'id' => (int) $deInvoice['id'] ] )['pdf_locale'] === 'de_DE' && Db::row( $web, 'SELECT pdf_locale FROM documents WHERE id = :id', [ 'id' => (int) $enInvoice['id'] ] )['pdf_locale'] === 'en_US'
+	&& str_contains( $deText, '3.086,40' ) === true && str_contains( $deText, $today['de'] ) === true && str_contains( $deText, '3,086.40' ) === false && str_contains( $deText, $today['en'] ) === false && str_contains( $deText, '2,5' ) === true
+	&& str_contains( $enText, '3,086.40' ) === true && str_contains( $enText, $today['en'] ) === true && str_contains( $enText, '3.086,40' ) === false && str_contains( $enText, $today['de'] ) === false && str_contains( $enText, '1,234.56' ) === true && str_contains( $enText, '2.5' ) === true );
+
+// The files of a finalised document are made again as they were, whatever the language of the site is by then: the format and the words are the document's
+unlink( $fileOf( $enInvoice ) );
+unlink( $fileOf( $deInvoice ) );
+$remadeEn = docPost( $web, 'crm-documents/restore-file', [ 'id' => $enInvoice['id'] ] );
+$remadeDe = docPost( $enWeb, 'crm-documents/restore-file', [ 'id' => $deInvoice['id'] ] );
+
+check( 'a file that is made again is the file that was made: a document of the English site is made again under the German site, and a German one under the English, byte for byte', docCode( $remadeEn ) === '200 -' && docCode( $remadeDe ) === '200 -' && $remadeEn[1]['differs'] === [] && $remadeDe[1]['differs'] === []
+	&& hash_file( 'sha256', $fileOf( $enInvoice ) ) === $enInvoice['pdf_sha256'] && hash_file( 'sha256', $fileOf( $deInvoice ) ) === $deInvoice['pdf_sha256'] && docPdfText( $fileOf( $enInvoice ) ) === $enText );
+
+// A document without lines - data protection, and the information and the contract with it - is finalised the same way: its language is kept with it, and the file made anew is the file that was made, under the other language of the site
+$enPrivacy = docFinal( $enWeb, 'privacy', $again, [] );
+$dePrivacy = docFinal( $web, 'privacy', $again, [] );
+unlink( $fileOf( $enPrivacy ) );
+unlink( $fileOf( $dePrivacy ) );
+$remadePrivacy = docPost( $web, 'crm-documents/restore-file', [ 'id' => $enPrivacy['id'] ] );
+$remadeInformation = docPost( $enWeb, 'crm-documents/restore-file', [ 'id' => $dePrivacy['id'] ] );
+
+check( 'a document without lines keeps the language it was finalised in as well, and its file is made anew byte for byte under the other language of the site',
+	Db::row( $web, 'SELECT pdf_locale FROM documents WHERE id = :id', [ 'id' => (int) $enPrivacy['id'] ] )['pdf_locale'] === 'en_US' && Db::row( $web, 'SELECT pdf_locale FROM documents WHERE id = :id', [ 'id' => (int) $dePrivacy['id'] ] )['pdf_locale'] === 'de_DE'
+	&& docCode( $remadePrivacy ) === '200 -' && docCode( $remadeInformation ) === '200 -' && hash_file( 'sha256', $fileOf( $enPrivacy ) ) === $enPrivacy['pdf_sha256'] && hash_file( 'sha256', $fileOf( $dePrivacy ) ) === $dePrivacy['pdf_sha256'] );
+
+// A document that was finalised before the language was kept - its row has none - is written the way it always was, German, whatever the site speaks now
+$legacy = docFinal( $web, 'invoice', $again, $spoken[0] );
+Db::exec( $web, 'UPDATE documents SET pdf_locale = \'\' WHERE id = :id', [ 'id' => (int) $legacy['id'] ] );
+$legacyDoc = (array) Documents::get( $web, (int) $legacy['id'] );
+$legacyTokens = \Nino\Modules\CrmDocuments\Render::data( $enWeb, $legacyDoc, $legacyDoc['lines'], (array) $legacyDoc['client'] )['tokens'];
+$enTokens = \Nino\Modules\CrmDocuments\Render::data( $enWeb, [ 'pdf_locale' => 'en_US' ] + $legacyDoc, $legacyDoc['lines'], (array) $legacyDoc['client'] )['tokens'];
+
+check( 'a document with no language in its row is written with the signs it always was: 3.086,40 and the day first, also under a site in English; the same document in English has 3,086.40 and the month first', str_contains( $legacyTokens['/document/gross'], '3.086,40' ) === true && $legacyTokens['/document/date'] === docDay( 0, 'd.m.Y' )
+	&& str_contains( $enTokens['/document/gross'], '3,086.40' ) === true && $enTokens['/document/date'] === docDay( 0, 'm/d/Y' ) && Money::format( 123456, '', true ) === '1,234.56' && Money::format( -5, '', true ) === '-0.05' && Money::formatQty( 1500, true ) === '1.5' && Money::formatQty( 1234500, true ) === '1,234.5' && Money::formatRate( 550, true ) === '5.5 %' && \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', 'en_US' ) === '11/27/2026'
+	&& \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', 'en_GB' ) === '27/11/2026' && \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', 'en_AU' ) === '27/11/2026' && \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', 'de_DE' ) === '27.11.2026'
+	&& \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', 'ru_RU' ) === '27.11.2026' && \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', '' ) === '27.11.2026' );
+
+// A character the PDF has not: the sentence names it and the field, and nothing is numbered. The characters iconv turns into letters (Ł into L) are printed as letters and are no refusal
+$glyphDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Łódź café', 'qty' => '1', 'price' => '10,00' ], [ 'title' => 'Second', 'description' => "Line one\nΩmega", 'qty' => '1', 'price' => '5,00' ] ] ] );
+$glyphNext = $nextOf( $thisYear );
+$glyph = docPost( $web, 'crm-documents/finalise', [ 'id' => $glyphDraft['id'] ] );
+
+check( 'a character the font of the PDF has not is refused at the finalising with the character, its code point and the field: 400, no number spent, the draft stays', docCode( $glyph ) === '400 crm_documents_glyph' && $glyph[1]['field'] === 'lines.1.description' && $glyph[1]['params'][0] === 'Ω' && $glyph[1]['params'][1] === 'U+03A9'
+	&& $glyph[1]['params'][2] === 'Position 2, Beschreibung' && $nextOf( $thisYear ) === $glyphNext && Documents::get( $web, (int) $glyphDraft['id'] )['state'] === 'draft' );
+
+docAnswer( $web, 'crm-documents/save', [ 'id' => $glyphDraft['id'], 'lines' => [ [ 'title' => 'Łódź café', 'qty' => '1', 'price' => '10,00' ] ] ] );
+
+check( 'the same draft without the character is finalised: Ł and ź are printed as letters by the sheet and are not named', docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => $glyphDraft['id'] ] ) ) === '200 -' );
+
+$glyphClient = docClient( $web, [ 'name' => 'Ada Ω', 'street' => 'Weg 1' ] );
+$glyphKinds = [
+	'client' => [ docDraft( $web, 'invoice', $glyphClient ), 'client_id', 'Kunde, Name' ],
+	'title' => [ docDraft( $web, 'privacy', $again, [ 'title' => 'Datenschutz Ω' ] ), 'title', 'Titel' ],
+	'input' => [ docDraft( $web, 'privacy', $again, [ 'inputs' => [ 'content' => 'Text Ω' ] ] ), 'inputs.content', 'Eingabe, Hinweise zum Datenschutz' ],
+];
+$glyphAnswers = array_map( static fn( array $kind ): array => [ docPost( $web, 'crm-documents/finalise', [ 'id' => $kind[0]['id'] ?? 0 ] ), $kind[1], $kind[2] ], $glyphKinds );
+
+check( 'the title of a document without lines, an input of its template and the master data of the client are looked at as well, each named by its field', array_filter( $glyphAnswers, static fn( array $answer ): bool => docCode( $answer[0] ) !== '400 crm_documents_glyph' || $answer[0][1]['field'] !== $answer[1] || $answer[0][1]['params'][2] !== $answer[2] ) === [] );
+
+$glyphEn = docPost( $web, 'crm-documents/save', [ 'id' => $glyphKinds['title'][0]['id'], 'title' => 'Datenschutz' ] );
+check( 'what the sheet turns into letters or sets is no refusal, a character it cannot turn or drops is, a text that is not UTF-8 gives the replacement character, and a refused title may be changed', Glyphs::first( 'Ł ź ł ß ä € – “ ” … ™' ) === null && Glyphs::first( "a\xC3\x28b" ) === "\u{FFFD}" && Glyphs::first( 'a 中 b' ) === '中' && Glyphs::first( "a\u{AD}b" ) === "\u{AD}" && Glyphs::first( "a\u{200B}b" ) === "\u{200B}" && Glyphs::first( "a\u{200D}b" ) === "\u{200D}" && Glyphs::point( 'Ω' ) === 'U+03A9' && docCode( $glyphEn ) === '200 -' );
+
+// Everything the package hands to the PDF is looked at: the unit of a line, each field of the frozen client, the particulars of the seller and the currency; a mark that stands alone and that the sheet drops is as little to print as a question mark
+$unitDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Mix', 'unit' => 'Ω', 'qty' => '1', 'price' => '10,00' ] ] ] );
+$unitAnswer = docPost( $web, 'crm-documents/finalise', [ 'id' => $unitDraft['id'] ?? 0 ] );
+$aloneDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => "\u{0301}Mix", 'qty' => '1', 'price' => '10,00' ] ] ] );
+$aloneAnswer = docPost( $web, 'crm-documents/finalise', [ 'id' => $aloneDraft['id'] ?? 0 ] );
+
+check( 'the unit of a line is looked at: Ω in it is refused with its field, and a combining mark that stands alone - which the sheet would drop - is refused with its code point, nothing is numbered', docCode( $unitAnswer ) === '400 crm_documents_glyph' && ( $unitAnswer[1]['field'] ?? '' ) === 'lines.0.unit' && ( $unitAnswer[1]['params'][2] ?? '' ) === 'Position 1, Einheit'
+	&& docCode( $aloneAnswer ) === '400 crm_documents_glyph' && ( $aloneAnswer[1]['params'][1] ?? '' ) === 'U+0301' && ( $aloneAnswer[1]['field'] ?? '' ) === 'lines.0.title' && Glyphs::first( "a \u{0301}" ) === "\u{0301}" && Glyphs::first( "\n\t x" ) === null && Glyphs::first( "a\u{00A0}b\u{2003}c" ) === null );
+
+$clientFields = [ 'company' => [ 'Firma Ω', 'Kunde, Firma' ], 'street' => [ 'Weg Ω', 'Kunde, Straße' ], 'city' => [ 'Ωstadt', 'Kunde, Ort' ] ];
+$clientAnswers = [];
+
+foreach( $clientFields as $field => [ $value, $word ] ) {
+
+	$one = docClient( $web, array_merge( [ 'name' => 'Ada Fields', 'street' => 'Weg 1' ], [ $field => $value ] ) );
+	$answer = docPost( $web, 'crm-documents/finalise', [ 'id' => docDraft( $web, 'invoice', $one )['id'] ?? 0 ] );
+	$clientAnswers[$field] = docCode( $answer ) === '400 crm_documents_glyph' && ( $answer[1]['field'] ?? '' ) === 'client_id' && ( $answer[1]['params'][2] ?? '' ) === $word;
+}
+
+check( 'every field of the master data of the client that the PDF prints is looked at, not the name alone: the company, the street and the town are each refused with their own word', array_filter( $clientAnswers, static fn( bool $one ): bool => $one === false ) === [] && count( $clientAnswers ) === 3 );
+
+$settingSave = static fn( array $data ): string => docAnswer( $web, 'crm/settings-save', $data );
+$particularsBefore = [ docSetting( $web, 'tax_id' ), docSetting( $web, 'bank_name' ), docSetting( $web, 'currency' ) ];
+
+check( 'the particulars of the seller that the PDF prints refuse a character it cannot print when they are saved: the tax number, the name of the bank and the currency, and nothing is changed', $settingSave( [ 'tax_id' => 'Steuer Ж-12' ] ) === '400 crm_documents_particular_tax_id' && $settingSave( [ 'bank_name' => 'Bank Ж' ] ) === '400 crm_documents_particular_bank_name'
+	&& $settingSave( [ 'currency' => 'Ж' ] ) === '400 crm_documents_setting' && $settingSave( [ 'bank_name' => 'Bank Łódź', 'currency' => 'zł' ] ) === '200 -' && [ docSetting( $web, 'tax_id' ), docSetting( $web, 'bank_name' ), docSetting( $web, 'currency' ) ] === [ $particularsBefore[0], 'Bank Łódź', 'zł' ] );
+
+$settingSave( [ 'bank_name' => $particularsBefore[1], 'currency' => $particularsBefore[2] ] );
+
+// What an older version let into the settings is looked at too: the token the PDF is given is the one that is refused, named by its setting
+\Nino\Modules\Crm\Db::exec( $web, 'UPDATE settings SET value = :value WHERE key = \'bank_name\'', [ 'value' => 'Bank Ж' ] );
+$legacyDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Legacy', 'qty' => '1', 'price' => '10,00' ] ] ] );
+$legacyAnswer = docPost( $web, 'crm-documents/finalise', [ 'id' => $legacyDraft['id'] ?? 0 ] );
+\Nino\Modules\Crm\Db::exec( $web, 'UPDATE settings SET value = :value WHERE key = \'bank_name\'', [ 'value' => $particularsBefore[1] ] );
+
+check( 'a particular of the seller that is in the settings from before and cannot be printed is refused at the finalising with its setting named, and the draft stays a draft', docCode( $legacyAnswer ) === '400 crm_documents_glyph' && ( $legacyAnswer[1]['params'][0] ?? '' ) === 'Ж' && ( $legacyAnswer[1]['params'][2] ?? '' ) === 'Einstellungen, Bank'
+	&& Documents::get( $web, (int) $legacyDraft['id'] )['state'] === 'draft' && docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => $legacyDraft['id'] ] ) ) === '200 -' );
+
+// A text is kept in the normal form C where the extension is there: a letter and its accent pasted as two characters is the one character the sheet has
+$decomposed = "Mu\u{0308}ller";
+
+if( extension_loaded( 'intl' ) === true ) {
+
+	$normClient = docClient( $web, [ 'name' => $decomposed, 'street' => 'Weg 1' ] );
+	$normDraft = docDraft( $web, 'invoice', $normClient, [ 'lines' => [ [ 'title' => $decomposed, 'description' => $decomposed, 'unit' => $decomposed, 'qty' => '1', 'price' => '10,00' ] ], 'notes' => $decomposed ] );
+	$normDoc = Documents::get( $web, (int) ( $normDraft['id'] ?? 0 ) ) ?? [];
+	$normFinal = docFinal( $web, 'invoice', $normClient, [ 'lines' => [ [ 'title' => 'x', 'qty' => '1', 'price' => '1,00' ] ] ] );
+	$settingSave( [ 'bank_name' => 'Bu'. "\u{0308}". 'ro' ] );
+	$normBank = docSetting( $web, 'bank_name' );
+	$settingSave( [ 'bank_name' => $particularsBefore[1] ] );
+
+	check( 'a text that was written as a letter and an accent is kept as the one character: a line, a note, the name of the client as it is frozen, a particular of the seller - and a text that is in the form already is not touched', ( $normDoc['lines'][0]['title'] ?? '' ) === "M\u{FC}ller" && ( $normDoc['lines'][0]['description'] ?? '' ) === "M\u{FC}ller" && ( $normDoc['lines'][0]['unit'] ?? '' ) === "M\u{FC}ller"
+		&& ( $normDoc['notes'] ?? '' ) === "M\u{FC}ller" && ( $normFinal['client']['name'] ?? '' ) === "M\u{FC}ller" && $normBank === "B\u{FC}ro" && \Nino\Modules\CrmDocuments\Lines::normal( "M\u{FC}ller \u{1F600}" ) === "M\u{FC}ller \u{1F600}" );
+}
+else
+	check( 'the extension intl is not there: a text stays as it was written', \Nino\Modules\CrmDocuments\Lines::normal( $decomposed ) === $decomposed );
+
+// What is invisible comes from text that was copied and means nothing in the PDF: it is taken out when a text is saved - a line, a title, a note, an input, a particular of the seller, the client as it is frozen - with the extension intl or without
+$ghost = "\u{AD}\u{200B}\u{200C}\u{200D}\u{2060}\u{FEFF}";
+$ghostClient = docClient( $web, [ 'name' => 'Ada'. $ghost. ' Ghost', 'street' => 'Weg 1' ] );
+$ghostDraft = docDraft( $web, 'invoice', $ghostClient, [ 'lines' => [ [ 'title' => 'Mi'. $ghost. 'x', 'description' => 'De'. $ghost. 'sc', 'unit' => 'St'. $ghost. 'k', 'qty' => '1', 'price' => '10,00' ] ], 'notes' => 'No'. $ghost. 'te', 'inputs' => [ 'intro' => 'In'. $ghost. 'tro' ] ] );
+$ghostDoc = Documents::get( $web, (int) ( $ghostDraft['id'] ?? 0 ) ) ?? [];
+$ghostTitle = docDraft( $web, 'privacy', $again, [ 'title' => 'Da'. $ghost. 'ta' ] );
+$ghostFinal = docFinal( $web, 'invoice', $ghostClient, [ 'lines' => [ [ 'title' => 'x', 'qty' => '1', 'price' => '1,00' ] ] ] );
+$ghostBank = $settingSave( [ 'bank_name' => 'Ba'. $ghost. 'nk' ] );
+$ghostBankValue = docSetting( $web, 'bank_name' );
+$settingSave( [ 'bank_name' => $particularsBefore[1] ] );
+
+check( 'what is invisible - a soft hyphen, a zero width space, the joiners, the word joiner, a byte order mark - is taken out of every text that goes into the PDF or the electronic invoice when it is saved: the lines, the title, the input, a particular of the seller, the client as it is frozen - and the note, which is not printed, keeps it',
+	( $ghostDoc['lines'][0]['title'] ?? '' ) === 'Mix' && ( $ghostDoc['lines'][0]['description'] ?? '' ) === 'Desc' && ( $ghostDoc['lines'][0]['unit'] ?? '' ) === 'Stk' && ( $ghostDoc['notes'] ?? '' ) === 'No'. $ghost. 'te' && ( $ghostDoc['inputs']['intro'] ?? '' ) === 'Intro'
+	&& ( Documents::get( $web, (int) ( $ghostTitle['id'] ?? 0 ) )['title'] ?? '' ) === 'Data' && ( $ghostFinal['client']['name'] ?? '' ) === 'Ada Ghost' && $ghostBank === '200 -' && $ghostBankValue === 'Bank' && \Nino\Modules\CrmDocuments\Lines::normal( $ghost ) === '' );
+
+$emoji = "Team \u{1F468}\u{200D}\u{1F4BB}";
+docAnswer( $web, 'crm-documents/save', [ 'id' => $ghostDraft['id'], 'notes' => $emoji ] );
+
+check( 'a note is not printed and keeps the joiner an emoji is made of, the title that is printed does not', ( Documents::get( $web, (int) $ghostDraft['id'] )['notes'] ?? '' ) === $emoji && \Nino\Modules\CrmDocuments\Lines::normal( $emoji ) === "Team \u{1F468}\u{1F4BB}" && \Nino\Modules\CrmDocuments\Lines::nfc( $emoji ) === $emoji );
+
+// What the books hold from before is not changed: a draft that has them is refused with its field, and a document that is finalised is made again from what it holds - the sheet drops them - to the bytes it had
+$oldDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Old', 'qty' => '1', 'price' => '10,00' ] ] ] );
+Db::exec( $web, 'UPDATE document_lines SET title = :title WHERE document_id = :id', [ 'title' => "O\u{AD}ld", 'id' => (int) $oldDraft['id'] ] );
+$oldAnswer = docPost( $web, 'crm-documents/finalise', [ 'id' => $oldDraft['id'] ] );
+$oldFinal = docFinal( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Old', 'qty' => '1', 'price' => '10,00' ] ] ] );
+$oldPdf = \Nino\Filesystem::path( $web, $oldFinal['pdf_path'] );
+$oldBytes = (string) file_get_contents( $oldPdf );
+Db::exec( $web, 'UPDATE document_lines SET title = :title WHERE document_id = :id', [ 'title' => "O\u{AD}\u{200B}ld", 'id' => (int) $oldFinal['id'] ] );
+unlink( $oldPdf );
+$oldMade = docPost( $web, 'crm-documents/restore-file', [ 'id' => $oldFinal['id'] ] );
+
+check( 'text in the books that has an invisible character is never changed: a draft is refused with the character and its field and stays as it is, and the file of a finalised document is made again to the bytes it had',
+	docCode( $oldAnswer ) === '400 crm_documents_glyph_invisible' && ( $oldAnswer[1]['params'][0] ?? '' ) === 'U+00AD' && ( $oldAnswer[1]['field'] ?? '' ) === 'lines.0.title' && Documents::get( $web, (int) $oldDraft['id'] )['state'] === 'draft'
+	&& ( Documents::get( $web, (int) $oldDraft['id'] )['lines'][0]['title'] ?? '' ) === "O\u{AD}ld" && $oldMade[0] === 200 && file_get_contents( $oldPdf ) === $oldBytes );
+
+// A credit note that is a draft takes nothing off what is open; the finalised one does - in the list, in the summary, and for the client
+$owedInvoice = docFinal( $web, 'invoice', $payer, [ 'lines' => [ [ 'title' => 'Owed', 'qty' => '1', 'price' => '100,00' ] ] ] );
+$owedBefore = Figures::summary( $web )['gross'];
+$owedCredit = (array) docBody( $web, 'crm-documents/credit', [ 'id' => $owedInvoice['id'] ] )['document'];
+docAnswer( $web, 'crm-documents/save', [ 'id' => $owedCredit['id'], 'template_key' => 'credit-note', 'lines' => [ [ 'title' => 'Owed', 'qty' => '-1', 'price' => '30,00' ] ] ] );
+$owedRow = array_values( array_filter( Documents::list( $web, [] ), static fn( array $row ): bool => $row['id'] === (int) $owedInvoice['id'] ) )[0];
+$owedView = \Nino\Modules\Crm\Clients::view( $web, (array) \Nino\Modules\Crm\Clients::get( $web, $payer ) )['packages']['crm-documents']['open'] ?? -1;
+$owedViewBefore = $owedView;
+$draftSummary = Figures::summary( $web )['gross'];
+docBody( $web, 'crm-documents/finalise', [ 'id' => $owedCredit['id'] ] );
+$owedRowAfter = array_values( array_filter( Documents::list( $web, [] ), static fn( array $row ): bool => $row['id'] === (int) $owedInvoice['id'] ) )[0];
+$owedViewAfter = \Nino\Modules\Crm\Clients::view( $web, (array) \Nino\Modules\Crm\Clients::get( $web, $payer ) )['packages']['crm-documents']['open'] ?? -1;
+
+check( 'what is open is the gross less the credit notes that are finalised: a credit note that is a draft takes nothing off - in the list (open and credited), in the summary and with the client - and the one that is finalised takes its gross off in all three',
+	$owedRow['open'] === 10000 && $owedRow['credited'] === 0 && $draftSummary === $owedBefore && $owedRowAfter['open'] === 7000 && $owedRowAfter['credited'] === 3000 && Figures::summary( $web )['gross'] === $owedBefore - 3000 && $owedViewAfter === $owedViewBefore - 3000 );
+
+// What the screen of a document knows of its files: ok, missing - nothing at the name -, foreign - anything else at the name, which is never written over - and none for a file the document does not have
+$fileDoc = docFinal( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Files', 'qty' => '1', 'price' => '9,00' ] ] ] );
+$fileState = static fn(): array => docBody( $web, 'crm-documents/get', [ 'id' => $fileDoc['id'] ] )['files'] ?? [];
+$filePath = \Nino\Filesystem::path( $web, $fileDoc['pdf_path'] );
+$seen = [ $fileState() ];
+rename( $filePath, $filePath. '.kept' );
+$seen[] = $fileState();
+mkdir( $filePath );
+$seen[] = $fileState();
+rmdir( $filePath );
+rename( $filePath. '.kept', $filePath );
+$seen[] = $fileState();
+
+check( 'a document says what lies at the name of its file: ok, missing, foreign (a folder at the name), ok again, and none for a draft and for the electronic invoice it does not have', $seen === [ [ 'pdf' => 'ok', 'xml' => 'none' ], [ 'pdf' => 'missing', 'xml' => 'none' ], [ 'pdf' => 'foreign', 'xml' => 'none' ], [ 'pdf' => 'ok', 'xml' => 'none' ] ]
+	&& ( docBody( $web, 'crm-documents/get', [ 'id' => docDraft( $web, 'invoice', $again )['id'] ] )['files'] ?? [] ) === [ 'pdf' => 'none', 'xml' => 'none' ] );
+
+// The sums the surface makes while a draft is typed are the sums of the server: the drafts below are posted as they are typed (texts), and what the server answers - the amount of each line, the net, the tax and the gross - is
+// the file fixtures/server-sums.json, which the script of the surface runs its own arithmetic against (crm-documents-js-smoke.js). The run that records it is CRM_DOCUMENTS_RECORD=sums; any other run says whether the file is what the server answers now
+$sumCases = [
+	[ 'small business, half cents', 'small_business', false, [ [ '0,5', '0,01', 0 ], [ '1,5', '0,01', 0 ], [ '2,5', '0,03', 0 ], [ '0,333', '10,00', 0 ] ] ],
+	[ 'regular, one rate', 'regular', false, [ [ '3', '0,33', 1900 ], [ '1', '19,99', 1900 ], [ '7', '1,01', 1900 ] ] ],
+	[ 'regular, three rates', 'regular', false, [ [ '1', '100,00', 1900 ], [ '2,5', '33,33', 700 ], [ '1', '15,55', 0 ], [ '12,5', '80,00', 1900 ] ] ],
+	[ 'regular, a discount and a charge', 'regular', false, [ [ '1', '1234,56', 1900 ], [ '1', '-10,00', 1900 ], [ '2', '-0,01', 700 ] ] ],
+	[ 'regular, reverse charge', 'regular', true, [ [ '4', '45,00', 1900 ], [ '1', '99,99', 700 ] ] ],
+	[ 'regular, the tax of a rate is rounded on the sum of its net', 'regular', false, [ [ '1', '0,07', 1900 ], [ '1', '0,07', 1900 ], [ '1', '0,07', 1900 ], [ '1', '0,07', 1900 ], [ '1', '0,07', 1900 ], [ '1', '0,07', 1900 ], [ '1', '0,07', 1900 ] ] ],
+	[ 'regular, the largest price and the largest line', 'regular', false, [ [ '99,999', '9999999,99', 1900 ], [ '0,001', '9999999,99', 700 ] ] ],
+	[ 'quantity and price in every written form', 'regular', false, [ [ '1,000', '1.234,56', 1900 ], [ '1.5', '1234.56', 1900 ], [ '2,25', '1234,5', 700 ], [ '3', '7', 0 ] ] ],
+];
+$sumFixture = [];
+$sumMode = $web['./doc/sums-mode'] ?? 'x';
+
+foreach( $sumCases as [ $name, $mode, $reverse, $typed ] ) {
+
+	\Nino\Modules\Crm\Settings::set( $web, 'vat_mode', $mode );
+	\Nino\Modules\Crm\Settings::set( $web, 'vat_rates', '1900,700,0' );
+	$sent = array_map( static fn( array $line ): array => [ 'title' => 'Line', 'qty' => $line[0], 'price' => $line[1], 'vat_rate' => $line[2] ], $typed );
+	$made = docBody( $web, 'crm-documents/save', [ 'category' => 'invoice', 'client_id' => $again, 'template_key' => 'invoice', 'reverse_charge' => $reverse, 'lines' => $sent ] )['document'] ?? [];
+	$lines = array_map( static fn( array $line ): array => [ 'qty' => (int) $line['qty'], 'price_net' => (int) $line['price_net'], 'vat_rate' => (int) $line['vat_rate'] ], $made['lines'] ?? [] );
+	$totals = $made === [] ? [ 'rates' => [] ] : Money::totals( $lines, $mode, $reverse );
+	$sumFixture[] = [ 'name' => $name, 'vat_mode' => $mode, 'reverse_charge' => $reverse, 'lines' => array_map( static fn( array $line, array $sentLine ): array => [ 'qty' => $line[0], 'price' => $line[1], 'vat_rate' => $line[2] ], $typed, $sent ),
+		'answer' => [ 'net' => $made['net'] ?? null, 'vat' => $made['vat'] ?? null, 'gross' => $made['gross'] ?? null, 'amounts' => array_column( $made['lines'] ?? [], 'amount_net' ), 'qtys' => array_column( $made['lines'] ?? [], 'qty' ), 'prices' => array_column( $made['lines'] ?? [], 'price_net' ),
+			'rates' => array_map( static fn( int $rate ): array => [ 'rate' => $rate ] + $totals['rates'][$rate], array_keys( $totals['rates'] ) ) ] ];
+}
+
+\Nino\Modules\Crm\Settings::set( $web, 'vat_mode', 'small_business' );
+$sumFile = __DIR__. '/fixtures/server-sums.json';
+$sumJson = json_encode( $sumFixture, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n";
+
+if( getenv( 'CRM_DOCUMENTS_RECORD' ) === 'sums' )
+	file_put_contents( $sumFile, $sumJson );
+
+check( 'the sums of every draft the surface is run against are what the server answers now: fixtures/server-sums.json is the answers of the server, line by line (record it with CRM_DOCUMENTS_RECORD=sums)', is_file( $sumFile ) === true && file_get_contents( $sumFile ) === $sumJson
+	&& count( array_filter( $sumFixture, static fn( array $case ): bool => $case['answer']['gross'] === null ) ) === 0 );
+
+// The tax of a credit note is rounded on what its invoice has given back before it (creditVat): the draft of a credit note is given that, net per rate, by crm-documents/get, and the script of the surface makes the tax of its sums from it.
+// The credit notes of the invoices below are finalised one after the other; what the server was given (the lines as typed), what it gave the editor of each draft (credit_before) and what it wrote at the finalising are the file
+// fixtures/server-credits.json, which the script is run against as well (record it with CRM_DOCUMENTS_RECORD=sums)
+$creditCases = [
+	[ 'three part credit notes of one rate', [ [ '1', '10,00', 1900 ] ], [ [ [ '-1', '3,33', 1900 ] ], [ [ '-1', '3,33', 1900 ] ], [ [ '-1', '3,34', 1900 ] ] ] ],
+	[ 'two rates and a credit note of each', [ [ '3', '7,77', 1900 ], [ '2', '3,33', 700 ] ], [ [ [ '-1', '7,77', 1900 ], [ '-1', '3,33', 700 ] ], [ [ '-2', '7,77', 1900 ] ], [ [ '-1', '3,33', 700 ] ] ] ],
+	[ 'cents of a half that go one way and the other', [ [ '1', '0,70', 700 ], [ '1', '1,50', 1900 ] ], [ [ [ '-1', '0,05', 700 ], [ '-1', '0,05', 1900 ] ], [ [ '-1', '0,05', 700 ], [ '-1', '0,05', 1900 ] ], [ [ '-1', '0,05', 1900 ] ] ] ],
+];
+$creditFixture = [];
+\Nino\Modules\Crm\Settings::set( $web, 'vat_mode', 'regular' );
+\Nino\Modules\Crm\Settings::set( $web, 'vat_rates', '1900,700,0' );
+
+foreach( $creditCases as [ $name, $chargeLines, $creditSets ] ) {
+
+	$charged = docFinal( $web, 'invoice', $again, [ 'lines' => array_map( static fn( array $line ): array => [ 'title' => 'Line', 'qty' => $line[0], 'price' => $line[1], 'vat_rate' => $line[2] ], $chargeLines ) ] );
+	$steps = [];
+
+	foreach( $creditSets as $typed ) {
+
+		$draftOf = (array) ( docBody( $web, 'crm-documents/credit', [ 'id' => $charged['id'] ] )['document'] ?? [] );
+		$sentLines = array_map( static fn( array $line ): array => [ 'title' => 'Line', 'qty' => $line[0], 'price' => $line[1], 'vat_rate' => $line[2] ], $typed );
+		docAnswer( $web, 'crm-documents/save', [ 'id' => $draftOf['id'], 'template_key' => 'credit-note', 'lines' => $sentLines ] );
+		$view = docBody( $web, 'crm-documents/get', [ 'id' => $draftOf['id'] ] );
+		$done = (array) ( docBody( $web, 'crm-documents/finalise', [ 'id' => $draftOf['id'] ] )['document'] ?? [] );
+		$steps[] = [ 'lines' => array_map( static fn( array $line ): array => [ 'qty' => $line[0], 'price' => $line[1], 'vat_rate' => $line[2] ], $typed ), 'before' => $view['credit_before'] ?? null,
+			'answer' => [ 'net' => $done['net'] ?? null, 'vat' => $done['vat'] ?? null, 'gross' => $done['gross'] ?? null, 'rates' => $done['rates'] ?? null ] ];
+	}
+
+	$creditFixture[] = [ 'name' => $name, 'steps' => $steps ];
+}
+
+\Nino\Modules\Crm\Settings::set( $web, 'vat_mode', 'small_business' );
+$creditFile = __DIR__. '/fixtures/server-credits.json';
+$creditJson = json_encode( $creditFixture, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n";
+
+if( getenv( 'CRM_DOCUMENTS_RECORD' ) === 'sums' )
+	file_put_contents( $creditFile, $creditJson );
+
+check( 'the credit notes the surface is run against are what the server wrote: the editor of a draft is given what the invoice has given back before it (nothing as an empty list, the net per rate as an object), and fixtures/server-credits.json is the answers of the server',
+	is_file( $creditFile ) === true && file_get_contents( $creditFile ) === $creditJson && count( $creditFixture ) === 3
+	&& array_filter( $creditFixture, static fn( array $case ): bool => array_filter( $case['steps'], static fn( array $step ): bool => $step['answer']['gross'] === null || $step['before'] === null ) !== [] ) === []
+	&& $creditFixture[0]['steps'][0]['before'] === [] && $creditFixture[0]['steps'][1]['before'] === [ '1900' => -333 ] && $creditFixture[0]['steps'][2]['before'] === [ '1900' => -666 ]
+	&& $creditFixture[0]['steps'][0]['answer']['vat'] === -63 && $creditFixture[0]['steps'][1]['answer']['vat'] === -64 );
 
 // --- The core off, the package off, the package removed ---------------------------------------------------------------------------------------
 
@@ -2350,7 +2981,7 @@ check( 'where the settings cannot be read the form of an item starts empty, hide
 // And a lock that is real: another process holds the database exclusively, and the download of a file is the 503 for it, too. The process says when it holds it and is let go by the removal of the signal file
 $prepared = docRequest( $where );
 docSignIn( $prepared, 'admin@example.org' );
-$lockedDoc = docFinal( $prepared, 'invoice', $ada, [ 'lines' => [ $crashLine ] ] );
+$lockedDoc = docFinal( $prepared, 'invoice', $again, [ 'lines' => [ $crashLine ] ] );
 $lockFile = (string) $settingsTable->query( 'PRAGMA database_list' )->fetch( \PDO::FETCH_ASSOC )['file'];
 $mark = $where. '/locked';
 $locker = proc_open( [ PHP_BINARY, __FILE__, 'locker', $features, $lockFile, $mark ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $lockerPipes );
@@ -2501,7 +3132,7 @@ check( 'with the package switched off it registers nothing: its actions are unkn
 	&& array_key_exists( 'iban', \Nino\Modules\Crm\Settings::defaults( $offWeb ) ) === false && ninoWarnings() === [] && isset( $offWeb['./crm/sequences/categories']['invoice'] ) === false );
 check( 'its data stays where it was and the core knows it as the data of a package that is off, which comes back with it', array_column( \Nino\Modules\Crm\Db::orphans( $offWeb ), 'installed', 'package' ) === [ 'crm-documents' => true ] && docRow( $offWeb, (int) $keepDoc['id'] ) === $keepHash[1] && hash_file( 'sha256', $keepFile ) === $keepHash[0] );
 
-$offDelete = docPost( $offWeb, 'crm-clients/delete', [ 'id' => $keepClient, 'confirm' => 'K-0001' ] );
+$offDelete = docPost( $offWeb, 'crm-clients/delete', [ 'id' => $keepClient, 'confirm' => (string) \Nino\Modules\Crm\Clients::get( $offWeb, $keepClient )['number'] ] );
 $offWipe = docPost( $offWeb, 'crm/wipe', [ 'confirm' => \Nino\Modules\Crm\Wipe::word( $offWeb ) ] );
 
 check( 'a client is not deleted, and the test phase does not run, while the data of the package lies in the database without the package: the answer says so, and nothing is deleted', $offDelete[0] === 409 && in_array( $offDelete[1]['code'] ?? '', [ 'crm_package_off', 'crm_package_data' ], true ) === true && $offWipe[0] === 409 && in_array( $offWipe[1]['code'] ?? '', [ 'crm_package_off', 'crm_package_data' ], true ) === true
@@ -2515,7 +3146,7 @@ $goneWeb = docRequest( $gone[1] );
 docSignIn( $goneWeb, 'admin@example.org' );
 ninoWarnings();
 
-check( 'the package removed: the folder is gone and the data is listed as that of a package that is not installed, with its two tables', $removed === true && \Nino\Features::get( $goneProject, 'crm-documents' ) === null && \Nino\Modules\Crm\Db::orphans( $goneWeb ) === [ [ 'package' => 'crm-documents', 'version' => 1, 'tables' => [ 'documents', 'document_lines' ], 'installed' => false ] ] );
+check( 'the package removed: the folder is gone and the data is listed as that of a package that is not installed, with its two tables', $removed === true && \Nino\Features::get( $goneProject, 'crm-documents' ) === null && \Nino\Modules\Crm\Db::orphans( $goneWeb ) === [ [ 'package' => 'crm-documents', 'version' => 3, 'tables' => [ 'documents', 'document_lines' ], 'installed' => false ] ] );
 
 $goneDelete = docPost( $goneWeb, 'crm-clients/delete', [ 'id' => $keepClient, 'confirm' => \Nino\Modules\Crm\Clients::get( $goneWeb, $keepClient )['number'] ] );
 $goneWipe = docPost( $goneWeb, 'crm/wipe', [ 'confirm' => \Nino\Modules\Crm\Wipe::word( $goneWeb ) ] );
@@ -2534,5 +3165,108 @@ ninoWarnings();
 $coreOff = docRequest( $gone[1] );
 
 check( 'with the core switched off the package, switched on or not, registers nothing and warns of nothing', \Nino\Modules\Crm::featureOn( $coreOff, 'crm' ) === false && isset( $coreOff['./crm/db/schemas'] ) === false && isset( $coreOff['./crm/settings/keys'] ) === false && isset( $coreOff['/nino/http/routes']['GET://.crm/pdf/*'] ) === false && ninoWarnings() === [] );
+
+// The one place the package asks what day it is gives the day the run was given - or, where none was, the day of the machine - and the year with it
+$givenDay = defined( 'NINO_CRM_DOCUMENTS_DAY' ) === true ? (string) constant( 'NINO_CRM_DOCUMENTS_DAY' ) : date( 'Y-m-d' );
+
+check( 'the package asks one place for the day, and the place says the day of the run: the clock that was given, or the machine\'s', \Nino\Modules\CrmDocuments\Clock::today() === $givenDay && \Nino\Modules\CrmDocuments\Clock::year() === (int) substr( $givenDay, 0, 4 ) && Documents::latest() === $givenDay );
+
+// A day that lies ahead is allowed for every kind: the number carries the year of the date, in the sequence of that year, and no year that is over is asked for
+docSignIn( $web, 'admin@example.org' );
+$ahead = [];
+$aheadNumbers = [];
+
+foreach( [ docDay( 1 ), docDay( 0, 'Y-m-d', '+1 year' ), docDay( 0, 'Y-m-d', '+2 years' ) ] as $at => $day ) {
+
+	$later = docBody( $web, 'crm-documents/finalise', [ 'id' => (int) docDraft( $web, 'invoice', $again, [ 'date' => $day ] )['id'] ] );
+	$aheadNumbers[] = (string) ( $later['document']['number'] ?? '' );
+	$ahead[] = str_starts_with( (string) ( $later['document']['number'] ?? '' ), 'R-'. substr( $day, 0, 4 ). '-' ) && ( $at < 2 || $later['document']['number'] === 'R-'. substr( $day, 0, 4 ). '-0001' )
+		&& ( $later['document']['date'] ?? '' ) === $day && ( $later['document']['state'] ?? '' ) === 'open';
+}
+
+check( 'an invoice dated tomorrow, one dated in a year and one in two years are finalised, and the number has the year of the date - the first of a year that has none is 0001', $ahead === [ true, true, true ] && count( array_unique( $aheadNumbers ) ) === 3 );
+
+
+// --- Two windows on one draft: the version -------------------------------------------------------------------------------------
+
+$versionDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Version', 'qty' => '1', 'price' => '10,00' ] ] ] );
+$versionId = (int) ( $versionDraft['id'] ?? 0 );
+$readAt = (int) ( $versionDraft['version'] ?? -1 );
+$line = [ 'title' => 'Version', 'qty' => '1', 'price' => '10,00' ];
+$windowA = docPost( $web, 'crm-documents/save', [ 'id' => $versionId, 'version' => (string) $readAt, 'lines' => [ [ 'title' => 'Window A' ] + $line ] ] );
+$windowB = docPost( $web, 'crm-documents/save', [ 'id' => $versionId, 'version' => (string) $readAt, 'lines' => [ [ 'title' => 'Window B' ] + $line ] ] );
+$afterTwo = Documents::get( $web, $versionId ) ?? [];
+$noVersion = docPost( $web, 'crm-documents/save', [ 'id' => $versionId, 'version' => null, 'title' => 'x' ] );
+$badVersion = docPost( $web, 'crm-documents/save', [ 'id' => $versionId, 'version' => '-1' ] );
+
+check( 'a draft is a version: it counts its writes, the surface names the version it read, and of two saves of the same version the first is written and the second is the 409 that writes nothing',
+	$readAt === 0 && $windowA[0] === 200 && ( $windowA[1]['document']['version'] ?? -1 ) === 1 && docCode( $windowB ) === '409 crm_documents_draft_changed' && ( $afterTwo['lines'][0]['title'] ?? '' ) === 'Window A' && ( $afterTwo['version'] ?? -1 ) === 1 );
+check( 'a save, a deletion and a finalising of a draft that do not name the version are the 400, and so is one that names something that is no number: nothing is passed in silence',
+	docCode( $noVersion ) === '400 crm_documents_format' && ( $noVersion[1]['field'] ?? '' ) === 'version' && docCode( $badVersion ) === '400 crm_documents_format'
+	&& docCode( docPost( $web, 'crm-documents/remove', [ 'id' => $versionId, 'version' => null ] ) ) === '400 crm_documents_format' && docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => $versionId, 'version' => null ] ) ) === '400 crm_documents_format'
+	&& Documents::get( $web, $versionId )['state'] === 'draft' );
+
+$nextNumber = $nextOf( $thisYear );
+$oldFinalise = docPost( $web, 'crm-documents/finalise', [ 'id' => $versionId, 'version' => (string) $readAt ] );
+$oldRemove = docPost( $web, 'crm-documents/remove', [ 'id' => $versionId, 'version' => (string) $readAt ] );
+
+check( 'a draft that was written since is neither finalised nor deleted from the old version: the 409, no number spent, the draft is as it was - and from the version it has now it is finalised',
+	docCode( $oldFinalise ) === '409 crm_documents_draft_changed' && docCode( $oldRemove ) === '409 crm_documents_draft_changed' && $nextOf( $thisYear ) === $nextNumber && Documents::get( $web, $versionId )['state'] === 'draft'
+	&& docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => $versionId, 'version' => '1' ] ) ) === '200 -' );
+
+$notesDoc = docPost( $web, 'crm-documents/save', [ 'id' => $versionId, 'notes' => 'a note', 'version' => null ] );
+$goneDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ $line ] ] );
+
+check( 'a finalised document takes its notes with no version, and a draft is deleted from the version it has',
+	docCode( $notesDoc ) === '200 -' && docCode( docPost( $web, 'crm-documents/remove', [ 'id' => $goneDraft['id'], 'version' => (string) $goneDraft['version'] ] ) ) === '200 -' && Documents::get( $web, (int) $goneDraft['id'] ) === null );
+
+// A credit note that is a draft is given what its invoice has given back with every answer of a save, so that the surface does not rest on what it read when it opened
+$cbInvoice = docFinal( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Credit', 'qty' => '1', 'price' => '10,00', 'vat_rate' => 0 ] ] ] );
+$cbDraft = (array) docBody( $web, 'crm-documents/credit', [ 'id' => $cbInvoice['id'] ] )['document'];
+$cbSave = docPost( $web, 'crm-documents/save', [ 'id' => $cbDraft['id'], 'template_key' => 'credit-note', 'lines' => [ [ 'title' => 'Credit', 'qty' => '-1', 'price' => '3,00' ] ] ] );
+
+check( 'the answer of a save carries what the invoice of a credit note has given back, as the answer of a read does: an object per rate, an empty list for none, null for a document that is no credit note',
+	$cbSave[0] === 200 && array_key_exists( 'credit_before', $cbSave[1] ) === true && $cbSave[1]['credit_before'] === [] && array_key_exists( 'credit_before', $notesDoc[1] ) === true && $notesDoc[1]['credit_before'] === null );
+
+// --- The names of the texts a refusal of a character gives ---------------------------------------------------------------------
+
+eval( 'namespace Nino\Modules\ProbePkg; class Tokens { public static function ask( array &$appData, array &$ask ): void { if( ( $appData[\'./doc/probe\'] ?? false ) === true ) $ask[\'tokens\'][\'/site/probe\'] = "Ж"; } }' );
+\Nino\Callbacks::registerCallback( $web, \Nino\Modules\CrmDocuments\Render::TOKENS, [ 'Nino\Modules\ProbePkg\Tokens', 'ask' ] );
+$probeDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ $line ] ] );
+$web['./doc/probe'] = true;
+$probeAnswer = docPost( $web, 'crm-documents/finalise', [ 'id' => $probeDraft['id'] ] );
+$web['./doc/probe'] = false;
+$words = static fn( string $key ): string => \Nino\Modules\Crm\Surface\Texts::word( $web, $key );
+
+check( 'a text that another package adds to the PDF is named by the package and the token, and not by a key of the code: the sentence says which package gave it',
+	docCode( $probeAnswer ) === '400 crm_documents_glyph' && ( $probeAnswer[1]['params'][2] ?? '' ) === 'Angabe des Pakets ProbePkg (/site/probe)' && ( $probeAnswer[1]['params'][0] ?? '' ) === 'Ж' && Documents::get( $web, (int) $probeDraft['id'] )['state'] === 'draft' );
+
+$pdfWords = array_map( static fn( string $key ): bool => str_starts_with( $words( 'glyph.pdf-'. $key ), 'glyph.' ) === false, \Nino\Modules\CrmDocuments\Render::PDF_FIELDS );
+
+check( 'every text of the PDF that the words of the project make has a name the person can read: no key of the code is left in the sentence', in_array( false, $pdfWords, true ) === false && count( $pdfWords ) === 8 && str_contains( $words( 'glyph.field-package' ), '%s' ) === true );
+
+// --- The clock ------------------------------------------------------------------------------------------------------------------
+
+$badClock = proc_open( [ PHP_BINARY, __FILE__ ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $clockPipes, null, [ 'CRM_DOCUMENTS_CLOCK' => '2026-13-45', 'NINO_ROOT' => $root ] + getenv() );
+stream_get_contents( $clockPipes[1] );
+$clockSaid = stream_get_contents( $clockPipes[2] );
+$clockCode = proc_close( $badClock );
+
+check( 'a clock that is no day of the calendar stops the suite with a sentence that says so, and the package itself takes the clock of the machine for it', $clockCode === 2 && str_contains( $clockSaid, 'is no day' ) === true
+	&& \Nino\Modules\CrmDocuments\Clock::valid( '2026-02-30' ) === false && \Nino\Modules\CrmDocuments\Clock::valid( '2026-13-01' ) === false && \Nino\Modules\CrmDocuments\Clock::valid( '2028-02-29' ) === true );
+
+// The day a time of the rows falls on is the day of the clock of the site: a document finalised in the evening of a zone west of UTC is finalised that day, and a day that is the day of UTC would keep it from being sent that day
+$zone = date_default_timezone_get();
+date_default_timezone_set( 'America/Los_Angeles' );
+$evening = docFinal( $web, 'invoice', $again, [ 'date' => docDay( 30 ), 'lines' => [ $line ] ] );
+Db::exec( $web, 'UPDATE documents SET finalised = :time WHERE id = :id', [ 'time' => docShift( docDay(), 1 ). 'T03:00:00Z', 'id' => (int) $evening['id'] ] );
+$eveningSent = docAnswer( $web, 'crm-documents/state', [ 'id' => $evening['id'], 'state' => 'sent', 'date' => docDay() ] );
+$laDay = \Nino\Modules\CrmDocuments\Clock::dayOf( '2026-03-10T03:00:00Z' );
+date_default_timezone_set( 'UTC' );
+$utcDay = \Nino\Modules\CrmDocuments\Clock::dayOf( '2026-03-10T03:00:00Z' );
+date_default_timezone_set( $zone );
+
+check( 'the day of the finalising is the day of the site: finalised at 03:00 UTC of the next day - the evening of the day before in Los Angeles - the document is sent on that day, though it is dated ahead; the same time is the next day in UTC',
+	$eveningSent === '200 -' && $laDay === '2026-03-09' && $utcDay === '2026-03-10' && \Nino\Modules\CrmDocuments\Clock::dayOf( 'x' ) === '' && \Nino\Modules\CrmDocuments\Clock::dayOf( '' ) === '' );
 
 ninoDone( $web );

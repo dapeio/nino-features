@@ -21,7 +21,8 @@ namespace Nino\Modules\CrmDocuments {
 
 		/**
 		 *	The books at a glance: the open invoices - open or sent, not paid yet - and what they come to, what of them is overdue and since
-		 *	when, the offers still waiting, what was paid this year and the drafts
+		 *	when, the offers still waiting, what was paid this year and the drafts. What an open invoice comes to is what is still asked for of it: the credit notes that were finalised for it are taken off (Documents::OPEN),
+		 *	and an invoice that was credited in full - it is cancelled then - is none
 		 *
 		 *	@param		array 		&$appData
 		 *
@@ -30,11 +31,11 @@ namespace Nino\Modules\CrmDocuments {
 		 */
 		public static function summary( array &$appData ): array {
 
-			$today = date( 'Y-m-d' );
-			$open = Db::row( $appData, 'SELECT COUNT(*) AS n, COALESCE( SUM( gross ), 0 ) AS gross FROM documents WHERE category = \'invoice\' AND state IN ( \'open\', \'sent\' )' );
-			$late = Db::row( $appData, 'SELECT COUNT(*) AS n, COALESCE( SUM( gross ), 0 ) AS gross, MIN( due_date ) AS oldest FROM documents WHERE category = \'invoice\' AND state IN ( \'open\', \'sent\' ) AND due_date IS NOT NULL AND due_date < :today', [ 'today' => $today ] );
+			$today = Clock::today();
+			$open = Db::row( $appData, 'SELECT COUNT(*) AS n, COALESCE( SUM( '. Documents::OPEN. ' ), 0 ) AS gross FROM documents d WHERE d.category = \'invoice\' AND d.state IN ( \'open\', \'sent\' )' );
+			$late = Db::row( $appData, 'SELECT COUNT(*) AS n, COALESCE( SUM( '. Documents::OPEN. ' ), 0 ) AS gross, MIN( d.due_date ) AS oldest FROM documents d WHERE d.category = \'invoice\' AND d.state IN ( \'open\', \'sent\' ) AND d.due_date IS NOT NULL AND d.due_date < :today', [ 'today' => $today ] );
 			$offers = Db::row( $appData, 'SELECT COUNT(*) AS n, COALESCE( SUM( gross ), 0 ) AS gross FROM documents WHERE category = \'offer\' AND state IN ( \'open\', \'sent\' )' );
-			$year = date( 'Y' );
+			$year = (string) Clock::year();
 			$paid = Db::row( $appData, 'SELECT COUNT(*) AS n, COALESCE( SUM( gross ), 0 ) AS gross FROM documents WHERE category = \'invoice\' AND state = \'paid\' AND SUBSTR( paid_at, 1, 4 ) = :year', [ 'year' => $year ] );
 			$drafts = Db::row( $appData, 'SELECT COUNT(*) AS n, MAX( date ) AS last FROM documents WHERE state = \'draft\'' );
 
@@ -58,7 +59,7 @@ namespace Nino\Modules\CrmDocuments {
 		 *	The figures of the first screen's block Zahlen, one query for each table. Months: the invoices and credit notes that are no drafts, by the month of their date,
 		 *	for the month now and the eleven before it, the newest first and a month with nothing in it as a row of zeros - billed (the gross of the invoices less the gross of the
 		 *	credit notes, which carry theirs as a negative sum, by the day of the document), paid (the gross of the invoices that were paid, by the day of the payment - the money came, though
-		 *	a credit note may have taken the invoice back since) and open (the gross of the invoices that are open or sent, by the day of the document, as summary() and the list count them). Clients: the five that were billed most in the year now, by the same sum, the live name of the client. Offers: those of the year now that are no drafts, by what
+		 *	a credit note may have taken the invoice back since) and open (what of the invoices that are open or sent is still asked for, the credit notes taken off, by the day of the document, as summary() and the list count them). Clients: the five that were billed most in the year now, by the same sum, the live name of the client. Offers: those of the year now that are no drafts, by what
 		 *	became of them - accepted, declined, expired (open or sent past the day they are valid until) and open - with their number and their gross
 		 *
 		 *	@param		array 		&$appData
@@ -68,7 +69,7 @@ namespace Nino\Modules\CrmDocuments {
 		 */
 		public static function figures( array &$appData, ?string $today = null ): array {
 
-			$today ??= date( 'Y-m-d' );
+			$today ??= Clock::today();
 			$first = new \DateTimeImmutable( substr( $today, 0, 7 ). '-01' );
 			$months = [];
 
@@ -82,8 +83,8 @@ namespace Nino\Modules\CrmDocuments {
 
 			// One read: what was billed by the month of the document and what is open of it, and - as a second set of rows of the same read - what was paid by the month of the payment
 			foreach( Db::rows( $appData, 'SELECT month, SUM( billed ) AS billed, SUM( paid ) AS paid, SUM( open ) AS open FROM (
-					SELECT SUBSTR( date, 1, 7 ) AS month, gross AS billed, 0 AS paid, CASE WHEN category = \'invoice\' AND state IN ( \'open\', \'sent\' ) THEN gross ELSE 0 END AS open
-						FROM documents WHERE category IN ( \'invoice\', \'credit\' ) AND state != \'draft\' AND date >= :from AND date < :until
+					SELECT SUBSTR( d.date, 1, 7 ) AS month, d.gross AS billed, 0 AS paid, CASE WHEN d.category = \'invoice\' AND d.state IN ( \'open\', \'sent\' ) THEN '. Documents::OPEN. ' ELSE 0 END AS open
+						FROM documents d WHERE d.category IN ( \'invoice\', \'credit\' ) AND d.state != \'draft\' AND d.date >= :from AND d.date < :until
 					UNION ALL
 					SELECT SUBSTR( paid_at, 1, 7 ) AS month, 0 AS billed, gross AS paid, 0 AS open
 						FROM documents WHERE category = \'invoice\' AND paid_at IS NOT NULL AND paid_at >= :from AND paid_at < :until
@@ -190,13 +191,13 @@ namespace Nino\Modules\CrmDocuments {
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											A list in that order; each has kind (overdue, expiring), id (the document), client_id, client_title, number, title, date (the due date, the day the offer runs out), gross and reminded_at (the time of the last payment reminder, '' for none)
+		 *	@return 	array											A list in that order; each has kind (overdue, expiring), id (the document), client_id, client_title, number, title, date (the due date, the day the offer runs out), gross, open (what of an invoice is still asked for, the credit notes taken off; the gross of an offer) and reminded_at (the time of the last payment reminder, '' for none)
 		 */
 		public static function needs( array &$appData ): array {
 
-			$today = date( 'Y-m-d' );
+			$today = Clock::today();
 			$until = Documents::addDays( $today, 7 );
-			$rows = Db::rows( $appData, 'SELECT d.id, d.category, d.number, d.title, d.state, d.date, d.due_date, d.valid_until, d.gross, d.client_id, d.client_json, d.reminded_at
+			$rows = Db::rows( $appData, 'SELECT d.id, d.category, d.number, d.title, d.state, d.date, d.due_date, d.valid_until, d.gross, '. Documents::OPEN. ' AS open_gross, d.client_id, d.client_json, d.reminded_at
 				FROM documents d WHERE d.state IN ( \'open\', \'sent\' ) ORDER BY d.date, d.id' );
 			$groups = [ 'overdue' => [], 'expiring' => [] ];
 
@@ -206,7 +207,7 @@ namespace Nino\Modules\CrmDocuments {
 				$frozen = is_array( $frozen ) === true ? $frozen : [];
 				$entry = [
 					'kind' => '', 'id' => (int) $row['id'], 'client_id' => (int) $row['client_id'], 'client_title' => Clients::title( $frozen ), 'number' => (string) ( $row['number'] ?? '' ),
-					'title' => (string) $row['title'], 'date' => '', 'gross' => (int) $row['gross'], 'reminded_at' => (string) ( $row['reminded_at'] ?? '' ),
+					'title' => (string) $row['title'], 'date' => '', 'gross' => (int) $row['gross'], 'open' => $row['category'] === 'invoice' ? (int) $row['open_gross'] : (int) $row['gross'], 'reminded_at' => (string) ( $row['reminded_at'] ?? '' ),
 				];
 
 				if( Documents::overdue( $row, $today ) === true )

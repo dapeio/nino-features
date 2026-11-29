@@ -375,7 +375,7 @@ namespace Nino\Modules\CrmDocuments {
 				self::put( $w, 'ram:TypeCode', 'VAT' );
 
 				if( $small === true )
-					self::put( $w, 'ram:ExemptionReason', Rules::exemption( $appData ) );
+					self::put( $w, 'ram:ExemptionReason', Rules::exemption( $appData, (string) ( $document['pdf_locale'] ?? '' ) ) );
 
 				self::put( $w, 'ram:BasisAmount', self::amount( $sums['net'] * $sign ) );
 				self::put( $w, 'ram:CategoryCode', $small === true ? 'E' : 'S' );
@@ -391,7 +391,7 @@ namespace Nino\Modules\CrmDocuments {
 			}
 
 			$w->startElement( 'ram:SpecifiedTradePaymentTerms' );
-			self::put( $w, 'ram:Description', Render::dueSentence( $appData, (string) ( $document['due_date'] ?? '' ), $number ) );
+			self::put( $w, 'ram:Description', Render::dueSentence( $appData, (string) ( $document['due_date'] ?? '' ), $number, (string) ( $document['pdf_locale'] ?? '' ) ) );
 
 			if( (string) ( $document['due_date'] ?? '' ) !== '' )
 				self::day( $w, 'ram:DueDateDateTime', (string) $document['due_date'] );
