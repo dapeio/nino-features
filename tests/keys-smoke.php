@@ -42,9 +42,9 @@ const KEYS_WORD = '[a-z0-9]+(?:-[a-z0-9]+)*';
 	files directly in templates/ alone, so a template below them is named here, and a folder of any other name has no words	*/
 const KEYS_TEMPLATE_FOLDERS = [ 'mail', 'pdf' ];
 
-/*	The labels of the Elements panel for the fields of an element type that a unit brings: the workbench's words and no site's, so the unit's
-	blacklist keeps them out of the Text panel	*/
-const KEYS_WORKBENCH = '#^/_admin/elements/field/[a-z0-9-]+/[a-z0-9-]+$#';
+/*	The words of the Elements panel for an element type that a unit brings - the labels of its fields, its title and its hint: the
+	workbench's words and no site's, so the unit's blacklist keeps them out of the Text panel	*/
+const KEYS_WORKBENCH = '#^/_admin/elements/(?:field/[a-z0-9-]+/[a-z0-9-]+|type/[a-z0-9-]+/(?:title|hint))$#';
 
 $locales = [ 'de_DE', 'en_US' ];
 
