@@ -56,6 +56,9 @@ namespace Nino\Modules\Files {
 
 		public const string TIME = 'Y-m-d\TH:i:s\Z';
 
+		// The extensions of an empty text file that createText() makes
+		public const array TEXT = [ 'txt', 'md' ];
+
 		public const int NAME_LENGTH = 160;
 		public const int FOLDER_LENGTH = 80;
 		public const int MEGABYTE = 1048576;
@@ -183,6 +186,40 @@ namespace Nino\Modules\Files {
 				$appData[self::PARSED] = [ 'state' => $state, 'index' => self::parse( $state ) ];
 
 			return $appData[self::PARSED]['index'];
+		}
+
+		/**
+		 *	What the index is, said apart: read() answers an index with nothing in it for a file that is not there and for one that is no index at all - which a caller that must not take
+		 *	"unreadable" for "empty" has to tell apart
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	string										'missing' (there is no file: no folder, no file yet), 'unreadable' (a file that is there and is no array, an array that has no list of folders and no list of files, a file of which parse() leaves out an entry, or a file that php cannot load) or 'readable' (the form this class writes: both lists, every entry kept by parse())
+		 */
+		public static function state( array &$appData ): string {
+
+			try {
+				if( \Nino\Filesystem::fileExists( $appData, self::INDEX ) === false )
+					return 'missing';
+
+				$state = \Nino\Filesystem::getFileContent( $appData, self::INDEX, null );
+
+				// The form this class writes and reads: the folders and the files, each a list. An array that has not both is no index of this feature, whatever else it holds
+				if( is_array( $state ) === false || is_array( $state['folders'] ?? null ) === false || is_array( $state['files'] ?? null ) === false )
+					return 'unreadable';
+
+				// An index that parse() leaves entries out of is no index this class reads whole: whoever tidies up after 'readable' would tidy away what is left out
+				$read = self::parse( $state );
+
+				return count( $read['folders'] ) === count( $state['folders'] ) && count( $read['files'] ) === count( $state['files'] ) ? 'readable' : 'unreadable';
+			}
+			catch( \Throwable $e ) {
+
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
+				return 'unreadable';
+			}
 		}
 
 		/**
@@ -319,7 +356,7 @@ namespace Nino\Modules\Files {
 			$record = [ 'group' => $group, 'name' => $name, 'upload' => false, 'created' => gmdate( self::TIME ) ];
 			$id = '';
 
-			$written = \Nino\Filesystem::mutate( $appData, self::INDEX, static function( mixed $state ) use ( $record, &$id ): array {
+			$written = self::_mutate( $appData, static function( mixed $state ) use ( $record, &$id ): array {
 
 				$index = self::parse( $state );
 
@@ -341,10 +378,11 @@ namespace Nino\Modules\Files {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id
 		 *	@param		string		$name
+		 *	@param		callable|null	$hold				Asked inside the write, right before the name changes - and only where it is another name; see deleteFolder(). null asks nobody
 		 *
-		 *	@return 	array|string							The folder as it is now; or why not: 'unknown', 'empty', 'long', 'write'
+		 *	@return 	array|string							The folder as it stands afterwards; or why not: 'unknown', 'empty', 'long', 'held', 'write'
 		 */
-		public static function renameFolder( array &$appData, string $id, string $name ): array|string {
+		public static function renameFolder( array &$appData, string $id, string $name, ?callable $hold = null ): array|string {
 
 			$name = self::cleanFolder( $name );
 
@@ -356,6 +394,76 @@ namespace Nino\Modules\Files {
 
 			return self::_folderChange( $appData, $id, static function( array &$index ) use ( $id, $name ): void {
 				$index['folders'][$id]['name'] = $name;
+			}, static function( array $index ) use ( $id, $name, $hold ): string {
+
+				$folder = [ 'id' => $id ] + $index['folders'][$id];
+
+				return $hold !== null && $folder['name'] !== $name && $hold( 'folder-rename', null, $folder, '', $name ) !== null ? 'held' : '';
+			} );
+		}
+
+		/**
+		 *	Move a folder to another group: the folder - with its files, which stay in it under their ids - belongs to the group then, and its members see it. The mark of the upload
+		 *	folder is taken off, since the group may have one already, and a file a member of the old group put there is the owner's afterwards, as it is for a file that is moved into another group
+		 *	(moveFile()). The group takes the folder only where it has room for the files that are not removed from the server - decided inside the write. The same group is no move: the folder
+		 *	is answered as it is. With $hold, the question is asked inside the write, right before the folder moves: the folder (op folder-move, to the group), then each file in it (op move,
+		 *	to the id of the folder, which does not change), and the first answer that holds ends it. Against the upload of a member the folder moves before the last chunk's file is put in, or the file is refused as the folder nobody has: that write asks the group and the mark of the upload folder a second time (see Files::folderAllowed()), so that the file of a member never lands in the folder of another group
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id
+		 *	@param		string		$group				A slug
+		 *	@param		callable|null	$hold				See deleteFolder(); null asks nobody
+		 *
+		 *	@return 	array|string							The folder as it stands afterwards; or why not: 'unknown', 'group' (no slug), 'quota', 'held', 'write'
+		 */
+		public static function moveFolder( array &$appData, string $id, string $group, ?callable $hold = null ): array|string {
+
+			if( preg_match( self::GROUP, $group ) !== 1 )
+				return 'group';
+
+			$quota = self::quotaBytes( $appData );
+
+			return self::_folderChange( $appData, $id, static function( array &$index ) use ( $id, $group ): void {
+
+				if( $index['folders'][$id]['group'] === $group )
+					return;
+
+				$index['folders'][$id]['group'] = $group;
+				$index['folders'][$id]['upload'] = false;
+
+				foreach( $index['files'] as $fileId => $file )
+					if( $file['folder'] === $id && $file['by']['kind'] === 'member' )
+						$index['files'][$fileId]['by'] = [ 'kind' => 'owner', 'id' => '' ];
+			}, static function( array $index ) use ( $id, $group, $quota, $hold ): string {
+
+				$folder = [ 'id' => $id ] + $index['folders'][$id];
+
+				if( $folder['group'] === $group )
+					return '';
+
+				if( $quota > 0 ) {
+
+					$bytes = 0;
+
+					foreach( $index['files'] as $file )
+						if( $file['folder'] === $id && isset( $file['gone'] ) === false )
+							$bytes += $file['size'];
+
+					if( self::_used( $index, $group ) + $bytes > $quota )
+						return 'quota';
+				}
+
+				if( $hold === null )
+					return '';
+
+				if( $hold( 'folder-move', null, $folder, $group, '' ) !== null )
+					return 'held';
+
+				foreach( $index['files'] as $fileId => $file )
+					if( $file['folder'] === $id && $hold( 'move', [ 'id' => (string) $fileId ] + $file, $folder, $id, '' ) !== null )
+						return 'held';
+
+				return '';
 			} );
 		}
 
@@ -380,38 +488,73 @@ namespace Nino\Modules\Files {
 		}
 
 		/**
-		 *	Delete a folder and its files: the entries leave the index in one write, the bytes go after that
+		 *	Delete a folder and its files: the entries leave the index in one write, the bytes go after that. With $onlyEmpty the folder goes only where
+		 *	no entry of the index is in it - a file whose bytes were removed from the server is an entry - and that is decided inside the write that deletes it,
+		 *	so that a file put into the folder a moment before is never lost with it. With $hold, the question whether anything holds the folder - and
+		 *	each file in it - is asked inside the same write, right before the entries leave: the folder first, then its files in the order of the index,
+		 *	and the first answer that holds ends it; nothing is deleted then
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id
+		 *	@param		bool			$onlyEmpty		Whether the folder is deleted only where it holds no file
+		 *	@param		callable|null	$hold				( string $op, array|null $file, array|null $folder, string $to, string $name ): string|null - see Files::_hold(); null asks nobody
 		 *
-		 *	@return 	array|string							[ 'folder' => the folder, 'files' => the files it had ]; or why not: 'unknown', 'write'
+		 *	@return 	array|string							[ 'folder' => the folder, 'files' => the files it had ]; or why not: 'unknown', 'notempty' (with $onlyEmpty, a file is in it), 'held', 'write'
 		 */
-		public static function deleteFolder( array &$appData, string $id ): array|string {
+		public static function deleteFolder( array &$appData, string $id, bool $onlyEmpty = false, ?callable $hold = null ): array|string {
 
 			$ran = false;
 			$gone = null;
 			$lost = [];
+			$refused = '';
 
-			$written = \Nino\Filesystem::mutate( $appData, self::INDEX, static function( mixed $state ) use ( $id, &$ran, &$gone, &$lost ): ?array {
+			$written = self::_mutate( $appData, static function( mixed $state ) use ( $id, $onlyEmpty, $hold, &$ran, &$gone, &$lost, &$refused ): ?array {
 
 				$ran = true;
+				$refused = '';
 				$index = self::parse( $state );
 
 				if( isset( $index['folders'][$id] ) === false )
 					return null;
 
-				$gone = [ 'id' => $id ] + $index['folders'][$id];
-				unset( $index['folders'][$id] );
+				$folder = [ 'id' => $id ] + $index['folders'][$id];
+				$inside = [];
 
 				foreach( $index['files'] as $fileId => $file )
-					if( $file['folder'] === $id ) {
-						$lost[] = [ 'id' => (string) $fileId ] + $file;
-						unset( $index['files'][$fileId] );
-					}
+					if( $file['folder'] === $id )
+						$inside[] = [ 'id' => (string) $fileId ] + $file;
+
+				if( $onlyEmpty === true && $inside !== [] ) {
+					$refused = 'notempty';
+					return null;
+				}
+
+				if( $hold !== null ) {
+
+					$asked = [ [ null, $folder, 'folder-delete' ] ];
+
+					foreach( $inside as $file )
+						$asked[] = [ $file, $folder, 'delete' ];
+
+					foreach( $asked as [ $file, $of, $op ] )
+						if( $hold( $op, $file, $of, '', '' ) !== null ) {
+							$refused = 'held';
+							return null;
+						}
+				}
+
+				$gone = $folder;
+				$lost = $inside;
+				unset( $index['folders'][$id] );
+
+				foreach( $inside as $file )
+					unset( $index['files'][$file['id']] );
 
 				return $index;
 			}, [] );
+
+			if( $refused !== '' )
+				return $refused;
 
 			if( $ran === true && $gone === null )
 				return 'unknown';
@@ -426,7 +569,7 @@ namespace Nino\Modules\Files {
 		}
 
 		/**
-		 *	Delete every folder of the groups a test picks, with the files in them: all the entries leave the index in one write, the bytes go after that. A group nobody picks keeps its folders
+		 *	Delete every folder of the groups a test picks, with the files in them: all the entries leave the index in one write, the bytes go after that. A group nobody picks keeps its folders. Nobody is asked whether a file or a folder is held: the group that is wiped takes its data with it (see Files, the callback '/files/held')
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		callable	$select				( string $group ): bool - whether the folders of the group go
@@ -438,7 +581,7 @@ namespace Nino\Modules\Files {
 			$ran = false;
 			$lost = [ 'folders' => [], 'files' => [] ];
 
-			$written = \Nino\Filesystem::mutate( $appData, self::INDEX, static function( mixed $state ) use ( $select, &$ran, &$lost ): ?array {
+			$written = self::_mutate( $appData, static function( mixed $state ) use ( $select, &$ran, &$lost ): ?array {
 
 				$ran = true;
 				$lost = [ 'folders' => [], 'files' => [] ];
@@ -480,19 +623,21 @@ namespace Nino\Modules\Files {
 		 *	@param		array 		$record				folder, name, ext, size, mime, sha256, by, visible, final (false where it is left out) and created
 		 *	@param		int				$quota				The most bytes a group may hold, 0 for no limit
 		 *	@param		string		$upload				The id of the upload the file is made of, whose own reservation is no other upload's: '' for a file that is no upload
+		 *	@param		callable|null	$admit				( array $folder ): bool - asked inside the write, with the folder and its id, where the folder is there: false refuses the file as 'folder'. The route of a member's upload asks in it what it asked before the write; null asks nobody
 		 *
-		 *	@return 	array|string							The file with its id; or why not: 'folder' (gone), 'quota', 'taken' (the id is in use), 'write'
+		 *	@return 	array|string							The file with its id; or why not: 'folder' (gone or not admitted), 'quota', 'taken' (the id is in use), 'write'
 		 */
-		public static function addFile( array &$appData, string $id, array $record, int $quota, string $upload = '' ): array|string {
+		public static function addFile( array &$appData, string $id, array $record, int $quota, string $upload = '', ?callable $admit = null ): array|string {
 
 			$refused = '';
 
-			$written = \Nino\Filesystem::mutate( $appData, self::INDEX, static function( mixed $state ) use ( $appData, $id, $record, $quota, $upload, &$refused ): ?array {
+			$written = self::_mutate( $appData, static function( mixed $state ) use ( $appData, $id, $record, $quota, $upload, $admit, &$refused ): ?array {
 
 				$index = self::parse( $state );
 				$folder = $index['folders'][ (string) $record['folder'] ] ?? null;
 
-				if( $folder === null ) {
+				// A folder that is not there - or that $admit does not let a file into, asked with the folder as the index has it in this write - is a folder nobody has: what the caller decided before the write is decided a second time in it
+				if( $folder === null || ( $admit !== null && $admit( [ 'id' => (string) $record['folder'] ] + $folder ) !== true ) ) {
 					$refused = 'folder';
 					return null;
 				}
@@ -520,21 +665,24 @@ namespace Nino\Modules\Files {
 		}
 
 		/**
-		 *	Change a file: whether it is visible, whether the owner marked it as final, and the folder it is in - another folder of the same group
+		 *	Change a file: its name, whether it is visible, whether the owner marked it as final, and the folder it is in - another folder of the same group. It is one write: the refusals of the name (as renameFile() has them) and of the folder come first, then
+		 *	the questions - rename for another name, move for another folder - and a refusal or a hold leaves everything as it was
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id
-		 *	@param		array 		$changes			Any of 'visible' (bool), 'final' (bool) and 'folder' (an id)
+		 *	@param		array 		$changes			Any of 'visible' (bool), 'final' (bool), 'folder' (an id) and 'name' (as typed)
+		 *	@param		callable|null	$hold				Asked inside the write, right before the file changes - rename for another name, move for another folder; see deleteFolder(). Nothing else of the change is asked. null asks nobody
 		 *
-		 *	@return 	array|string							[ 'file' => as it is now, 'before' => as it was ]; or why not: 'unknown', 'folder' (no such folder, or one of another group), 'write'
+		 *	@return 	array|string							[ 'file' => as it stands afterwards, 'before' => as it was ]; or why not: 'unknown', 'name', 'ext', 'version', 'folder' (no such folder, or one of another group), 'held', 'write'
 		 */
-		public static function changeFile( array &$appData, string $id, array $changes ): array|string {
+		public static function changeFile( array &$appData, string $id, array $changes, ?callable $hold = null ): array|string {
 
 			$before = null;
 			$after = null;
 			$refused = '';
+			$typed = is_string( $changes['name'] ?? null ) === true ? self::cleanName( $changes['name'] ) : null;
 
-			$written = \Nino\Filesystem::mutate( $appData, self::INDEX, static function( mixed $state ) use ( $id, $changes, &$before, &$after, &$refused ): ?array {
+			$written = self::_mutate( $appData, static function( mixed $state ) use ( $id, $changes, $typed, $hold, &$before, &$after, &$refused ): ?array {
 
 				$index = self::parse( $state );
 
@@ -545,6 +693,24 @@ namespace Nino\Modules\Files {
 
 				$before = [ 'id' => $id ] + $index['files'][$id];
 
+				// Every refusal first - the name before the folder - and then every question: a change is made whole or not at all
+				$renames = $typed !== null && $typed[0] !== $before['name'];
+
+				if( $renames === true ) {
+
+					if( $typed[0] === '' )
+						$refused = 'name';
+					else if( $typed[1] !== $before['ext'] )
+						$refused = 'ext';
+					else if( \Nino\Modules\Files::version( $before['name'] )['number'] !== null && \Nino\Modules\Files::version( $typed[0] )['number'] === null )
+						$refused = 'version';
+
+					if( $refused !== '' )
+						return null;
+				}
+
+				$moves = false;
+
 				if( is_string( $changes['folder'] ?? null ) === true ) {
 
 					$target = $index['folders'][ $changes['folder'] ] ?? null;
@@ -554,8 +720,24 @@ namespace Nino\Modules\Files {
 						return null;
 					}
 
-					$index['files'][$id]['folder'] = $changes['folder'];
+					$moves = $changes['folder'] !== $before['folder'];
 				}
+
+				if( $hold !== null && $renames === true && $hold( 'rename', $before, self::_folderOf( $index, $before['folder'] ), '', $typed[0] ) !== null ) {
+					$refused = 'held';
+					return null;
+				}
+
+				if( $hold !== null && $moves === true && $hold( 'move', $before, self::_folderOf( $index, $before['folder'] ), $changes['folder'], '' ) !== null ) {
+					$refused = 'held';
+					return null;
+				}
+
+				if( $renames === true )
+					$index['files'][$id]['name'] = $typed[0];
+
+				if( $moves === true )
+					$index['files'][$id]['folder'] = $changes['folder'];
 
 				if( is_bool( $changes['visible'] ?? null ) === true )
 					$index['files'][$id]['visible'] = $changes['visible'];
@@ -583,17 +765,18 @@ namespace Nino\Modules\Files {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id
 		 *	@param		string		$folder				The id of the folder it goes to
+		 *	@param		callable|null	$hold				Asked inside the write, right after the checks and right before the entry moves - and only where the folder is another one; see deleteFolder(). null asks nobody
 		 *
-		 *	@return 	array|string							[ 'file' => as it is now, 'before' => as it was ]; or why not: 'unknown', 'folder' (no such folder), 'quota', 'write'
+		 *	@return 	array|string							[ 'file' => as it stands afterwards, 'before' => as it was ]; or why not: 'unknown', 'folder' (no such folder), 'quota', 'held', 'write'
 		 */
-		public static function moveFile( array &$appData, string $id, string $folder ): array|string {
+		public static function moveFile( array &$appData, string $id, string $folder, ?callable $hold = null ): array|string {
 
 			$quota = self::quotaBytes( $appData );
 			$before = null;
 			$after = null;
 			$refused = '';
 
-			$written = \Nino\Filesystem::mutate( $appData, self::INDEX, static function( mixed $state ) use ( $id, $folder, $quota, &$before, &$after, &$refused ): ?array {
+			$written = self::_mutate( $appData, static function( mixed $state ) use ( $id, $folder, $quota, $hold, &$before, &$after, &$refused ): ?array {
 
 				$index = self::parse( $state );
 
@@ -612,6 +795,11 @@ namespace Nino\Modules\Files {
 
 				if( $group !== $index['folders'][$before['folder']]['group'] && $quota > 0 && isset( $before['gone'] ) === false && self::_used( $index, $group ) + $before['size'] > $quota ) {
 					$refused = 'quota';
+					return null;
+				}
+
+				if( $hold !== null && $folder !== $before['folder'] && $hold( 'move', $before, self::_folderOf( $index, $before['folder'] ), $folder, '' ) !== null ) {
+					$refused = 'held';
 					return null;
 				}
 
@@ -712,6 +900,92 @@ namespace Nino\Modules\Files {
 		}
 
 		/**
+		 *	Make an empty text file in a folder of any group: the name is cleaned by cleanName() - a name with no dot is a txt -, the extension has to be one of TEXT and one of the setting types,
+		 *	and no file of the folder may have the name, in any case; that is decided inside the write that puts the entry in, so that two at once do not both fit. The bytes are made first, under
+		 *	the name of the entry they are for, and are removed where the entry is refused. The file is hidden from the members until it is shown, the owner's, and counts for nothing against a quota
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$folder				The id of the folder
+		 *	@param		string		$name					As a person typed it
+		 *
+		 *	@return 	array|string							The new file with its id; or why not: 'folder', 'name' (none), 'type' (not a text file of the setting), 'taken', 'write'
+		 */
+		public static function createText( array &$appData, string $folder, string $name ): array|string {
+
+			if( self::folder( $appData, $folder ) === null )
+				return 'folder';
+
+			$typed = trim( $name );
+			[ $clean, $ext ] = self::cleanName( str_contains( $typed, '.' ) === true ? $typed : $typed. '.txt' );
+
+			if( $clean === '' )
+				return 'name';
+
+			if( in_array( $ext, self::TEXT, true ) === false || in_array( $ext, self::types( $appData ), true ) === false )
+				return 'type';
+
+			\Nino\Filesystem::forceDir( $appData, self::BYTES );
+
+			do
+				$id = bin2hex( random_bytes( 6 ) );
+			while( self::file( $appData, $id ) !== null || is_file( (string) self::bytes( $appData, $id, $ext ) ) === true );
+
+			$path = (string) self::bytes( $appData, $id, $ext );
+			$handle = @fopen( $path, 'xb' );
+
+			if( $handle === false )
+				return 'write';
+
+			fclose( $handle );
+
+			$refused = '';
+			$record = [
+				'folder'	=> $folder,
+				'name'		=> $clean,
+				'ext'			=> $ext,
+				'size'		=> 0,
+				'mime'		=> 'text/plain',
+				'sha256'	=> hash( 'sha256', '' ),
+				'by'			=> [ 'kind' => 'owner', 'id' => '' ],
+				'visible'	=> false,
+				'final'		=> false,
+				'created'	=> gmdate( self::TIME ),
+			];
+
+			$written = self::_mutate( $appData, static function( mixed $state ) use ( $id, $record, $clean, &$refused ): ?array {
+
+				$index = self::parse( $state );
+
+				if( isset( $index['folders'][ $record['folder'] ] ) === false ) {
+					$refused = 'folder';
+					return null;
+				}
+
+				if( isset( $index['files'][$id] ) === true ) {
+					$refused = 'write';
+					return null;
+				}
+
+				foreach( $index['files'] as $file )
+					if( $file['folder'] === $record['folder'] && mb_strtolower( $file['name'], 'UTF-8' ) === mb_strtolower( $clean, 'UTF-8' ) ) {
+						$refused = 'taken';
+						return null;
+					}
+
+				$index['files'][$id] = $record;
+
+				return $index;
+			}, [] );
+
+			if( $written === true )
+				return [ 'id' => $id ] + $record;
+
+			@unlink( $path );
+
+			return $refused !== '' ? $refused : 'write';
+		}
+
+		/**
 		 *	Put other bytes in the place of the bytes of a file: they are written to a part first and renamed over the bytes inside the write of the index, so that a reader
 		 *	sees the old bytes or the new ones. Where the write of the index itself fails after the rename the answer is 'write' and the index keeps the old size and sha256 until the next
 		 *	write puts them right. The size, the sha256 and the day follow the bytes (the day is the one the bytes
@@ -722,10 +996,11 @@ namespace Nino\Modules\Files {
 		 *	@param		string		$id
 		 *	@param		string		$bytes				The new content
 		 *	@param		string|null	$expected			The sha256 the file has to have now: a file that has another was changed since the caller read it, and nothing is written. Null: no question
+		 *	@param		callable|null	$hold				Asked inside the write, after the checks and right before the new bytes go over the old - see deleteFolder(). null asks nobody
 		 *
-		 *	@return 	array|string							[ 'file' => as it is now, 'before' => as it was ]; or why not: 'unknown', 'gone' (the bytes were removed or are not there), 'changed', 'quota', 'write'
+		 *	@return 	array|string							[ 'file' => as it stands afterwards, 'before' => as it was ]; or why not: 'unknown', 'gone' (the bytes were removed or are not there), 'changed', 'quota', 'held', 'write'
 		 */
-		public static function writeBytes( array &$appData, string $id, string $bytes, ?string $expected = null ): array|string {
+		public static function writeBytes( array &$appData, string $id, string $bytes, ?string $expected = null, ?callable $hold = null ): array|string {
 
 			$file = self::file( $appData, $id );
 
@@ -758,7 +1033,7 @@ namespace Nino\Modules\Files {
 			$after = null;
 			$refused = '';
 
-			$written = \Nino\Filesystem::mutate( $appData, self::INDEX, static function( mixed $state ) use ( $id, $part, $target, $mime, $sha, $size, $quota, $expected, &$before, &$after, &$refused ): ?array {
+			$written = self::_mutate( $appData, static function( mixed $state ) use ( $id, $part, $target, $mime, $sha, $size, $quota, $expected, $hold, &$before, &$after, &$refused ): ?array {
 
 				$index = self::parse( $state );
 
@@ -783,6 +1058,11 @@ namespace Nino\Modules\Files {
 
 				if( $quota > 0 && $size > $before['size'] && self::_used( $index, $group ) - $before['size'] + $size > $quota ) {
 					$refused = 'quota';
+					return null;
+				}
+
+				if( $hold !== null && $hold( 'write', $before, self::_folderOf( $index, $before['folder'] ), '', '' ) !== null ) {
+					$refused = 'held';
 					return null;
 				}
 
@@ -818,10 +1098,11 @@ namespace Nino\Modules\Files {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id
 		 *	@param		string		$name					As a person typed it: cleanName() makes the name it is kept under
+		 *	@param		callable|null	$hold				Asked inside the write, after the checks and right before the name changes - and only where it is another name; see deleteFolder(). null asks nobody
 		 *
-		 *	@return 	array|string							[ 'file' => as it is now, 'before' => as it was ]; or why not: 'unknown', 'name' (none), 'ext' (not the extension of the file), 'version' (a version no more), 'write'
+		 *	@return 	array|string							[ 'file' => as it stands afterwards, 'before' => as it was ]; or why not: 'unknown', 'name' (none), 'ext' (not the extension of the file), 'version' (a version no more), 'held', 'write'
 		 */
-		public static function renameFile( array &$appData, string $id, string $name ): array|string {
+		public static function renameFile( array &$appData, string $id, string $name, ?callable $hold = null ): array|string {
 
 			[ $clean, $ext ] = self::cleanName( $name );
 
@@ -829,7 +1110,7 @@ namespace Nino\Modules\Files {
 			$after = null;
 			$refused = '';
 
-			$written = \Nino\Filesystem::mutate( $appData, self::INDEX, static function( mixed $state ) use ( $id, $clean, $ext, &$before, &$after, &$refused ): ?array {
+			$written = self::_mutate( $appData, static function( mixed $state ) use ( $id, $clean, $ext, $hold, &$before, &$after, &$refused ): ?array {
 
 				$index = self::parse( $state );
 
@@ -850,6 +1131,11 @@ namespace Nino\Modules\Files {
 				if( $refused !== '' )
 					return null;
 
+				if( $hold !== null && $clean !== $before['name'] && $hold( 'rename', $before, self::_folderOf( $index, $before['folder'] ), '', $clean ) !== null ) {
+					$refused = 'held';
+					return null;
+				}
+
 				$index['files'][$id]['name'] = $clean;
 				$after = [ 'id' => $id ] + $index['files'][$id];
 
@@ -868,27 +1154,38 @@ namespace Nino\Modules\Files {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id
+		 *	@param		callable|null	$hold				Asked inside the write, right before the entry leaves the index - see deleteFolder(); null asks nobody
 		 *
-		 *	@return 	array|string							The file as it was, with its id; or why not: 'unknown', 'write'
+		 *	@return 	array|string							The file as it was, with its id; or why not: 'unknown', 'held', 'write'
 		 */
-		public static function deleteFile( array &$appData, string $id ): array|string {
+		public static function deleteFile( array &$appData, string $id, ?callable $hold = null ): array|string {
 
 			$ran = false;
 			$gone = null;
+			$refused = '';
 
-			$written = \Nino\Filesystem::mutate( $appData, self::INDEX, static function( mixed $state ) use ( $id, &$ran, &$gone ): ?array {
+			$written = self::_mutate( $appData, static function( mixed $state ) use ( $id, $hold, &$ran, &$gone, &$refused ): ?array {
 
 				$ran = true;
+				$refused = '';
 				$index = self::parse( $state );
 
 				if( isset( $index['files'][$id] ) === false )
 					return null;
+
+				if( $hold !== null && $hold( 'delete', [ 'id' => $id ] + $index['files'][$id], self::_folderOf( $index, $index['files'][$id]['folder'] ), '', '' ) !== null ) {
+					$refused = 'held';
+					return null;
+				}
 
 				$gone = [ 'id' => $id ] + $index['files'][$id];
 				unset( $index['files'][$id] );
 
 				return $index;
 			}, [] );
+
+			if( $refused !== '' )
+				return $refused;
 
 			if( $ran === true && $gone === null )
 				return 'unknown';
@@ -908,24 +1205,33 @@ namespace Nino\Modules\Files {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id
+		 *	@param		callable|null	$hold				Asked inside the write, right before the entry gets its time - and only for a file whose bytes are not removed yet; see deleteFolder(). null asks nobody
 		 *
-		 *	@return 	array|string							[ 'file' => as it is now, 'changed' => whether the entry was changed ]; or why not: 'unknown', 'write' (the entry or the bytes could not be written)
+		 *	@return 	array|string							[ 'file' => as it stands afterwards, 'changed' => whether the entry was changed ]; or why not: 'unknown', 'held', 'write' (the entry or the bytes could not be written)
 		 */
-		public static function removeBytes( array &$appData, string $id ): array|string {
+		public static function removeBytes( array &$appData, string $id, ?callable $hold = null ): array|string {
 
 			$after = null;
 			$changed = false;
 			$ran = false;
+			$refused = '';
 
-			$written = \Nino\Filesystem::mutate( $appData, self::INDEX, static function( mixed $state ) use ( $id, &$after, &$changed, &$ran ): ?array {
+			$written = self::_mutate( $appData, static function( mixed $state ) use ( $id, $hold, &$after, &$changed, &$ran, &$refused ): ?array {
 
 				$ran = true;
+				$refused = '';
 				$index = self::parse( $state );
 
 				if( isset( $index['files'][$id] ) === false )
 					return null;
 
 				if( isset( $index['files'][$id]['gone'] ) === false ) {
+
+					if( $hold !== null && $hold( 'remove', [ 'id' => $id ] + $index['files'][$id], self::_folderOf( $index, $index['files'][$id]['folder'] ), '', '' ) !== null ) {
+						$refused = 'held';
+						return null;
+					}
+
 					$index['files'][$id]['gone'] = gmdate( self::TIME );
 					$changed = true;
 				}
@@ -934,6 +1240,9 @@ namespace Nino\Modules\Files {
 
 				return $changed === true ? $index : null;
 			}, [] );
+
+			if( $refused !== '' )
+				return $refused;
 
 			if( $ran === true && $after === null )
 				return 'unknown';
@@ -1183,7 +1492,7 @@ namespace Nino\Modules\Files {
 			if( preg_match( Upload::UPLOAD, $upload ) !== 1 )
 				return 'write';
 
-			\Nino\Filesystem::mutate( $appData, self::INDEX, static function( mixed $state ) use ( $appData, $folder, $upload, $by, $size, $quota, &$refused, &$ran ): ?array {
+			self::_mutate( $appData, static function( mixed $state ) use ( $appData, $folder, $upload, $by, $size, $quota, &$refused, &$ran ): ?array {
 
 				$ran = true;
 				$index = self::parse( $state );
@@ -1325,27 +1634,116 @@ namespace Nino\Modules\Files {
 		}
 
 		/**
+		 *	Remove the uploads that are not finished and that were begun for the folders named: the part, the length kept with it and the reservation of each - what reserve() kept says which folder
+		 *	an upload is for, so a part with no reservation, or with one that cannot be read, is nobody's and stays (sweep() takes it when it is old). It is done inside the write of the index, which
+		 *	holds the beginning of an upload, so that no upload is begun between the look and the removal. An id that is none, or no ids, name no folder: nothing goes; an id of nothing but digits, which array_keys() hands over as an integer, is read as its text
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$folders			The ids of the folders
+		 *
+		 *	@return 	int|string								How many parts went; 'write' where the index could not be locked
+		 */
+		public static function dropPartsOf( array &$appData, array $folders ): int|string {
+
+			// An id of nothing but digits comes out of array_keys() as an integer: ids are text here
+			$named = array_values( array_filter( array_map( static fn( mixed $id ): mixed => is_int( $id ) === true ? (string) $id : $id, $folders ), static fn( mixed $id ): bool => is_string( $id ) === true && preg_match( self::ID, $id ) === 1 ) );
+
+			if( $named === [] )
+				return 0;
+
+			$gone = 0;
+			$ran = false;
+
+			self::_mutate( $appData, static function( mixed $state ) use ( $appData, $named, &$gone, &$ran ): ?array {
+
+				$ran = true;
+				$gone = 0;
+
+				foreach( glob( \Nino\Filesystem::path( $appData, self::PARTS ). '/*.owner' ) ?: [] as $kept ) {
+
+					$upload = basename( $kept, '.owner' );
+					$reserved = preg_match( Upload::UPLOAD, $upload ) === 1 ? self::reservation( $appData, $upload ) : null;
+
+					if( $reserved === null || in_array( $reserved['folder'], $named, true ) === false )
+						continue;
+
+					$part = substr( $kept, 0, -6 ). '.part';
+
+					if( is_file( $part ) === true && @unlink( $part ) === true )
+						$gone++;
+
+					@unlink( substr( $kept, 0, -6 ). '.chunk' );
+					@unlink( $kept );
+				}
+
+				return null;
+			}, [] );
+
+			return $ran === true ? $gone : 'write';
+		}
+
+		/**
+		 *	Make the uploads of an account nameless: every file whose sender is that member has a member without an id as its sender afterwards - one write of the index, through the one
+		 *	gate every write goes through, so that it is refused while a question is heard
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$account			The id of the account
+		 *
+		 *	@return 	bool										False where the write was refused or did not work; true where it was done or there was nothing to change
+		 */
+		public static function forgetSender( array &$appData, string $account ): bool {
+
+			$ran = false;
+			$changed = false;
+
+			$written = self::_mutate( $appData, static function( mixed $state ) use ( $account, &$ran, &$changed ): ?array {
+
+				$ran = true;
+				$changed = false;
+				$index = self::parse( $state );
+
+				foreach( $index['files'] as $key => $file )
+					if( $file['by']['kind'] === 'member' && $file['by']['id'] === $account ) {
+						$index['files'][$key]['by']['id'] = '';
+						$changed = true;
+					}
+
+				return $changed === true ? $index : null;
+			}, [] );
+
+			return $written === true || ( $ran === true && $changed === false );
+		}
+
+		/**
 		 *	Change one folder inside the write and answer it as it is after
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id
 		 *	@param		callable	$change				( array &$index ): void
+		 *	@param		callable|null	$check			( array $index ): string - asked first, inside the write, with the folder in the index: '' to go on, or the code of a refusal, which changes nothing
 		 *
-		 *	@return 	array|string							The folder; 'unknown' or 'write'
+		 *	@return 	array|string							The folder; 'unknown', the code of a refusal of $check, or 'write'
 		 */
-		private static function _folderChange( array &$appData, string $id, callable $change ): array|string {
+		private static function _folderChange( array &$appData, string $id, callable $change, ?callable $check = null ): array|string {
 
 			$found = false;
 			$after = null;
+			$refused = '';
 
-			$written = \Nino\Filesystem::mutate( $appData, self::INDEX, static function( mixed $state ) use ( $id, $change, &$found, &$after ): ?array {
+			$written = self::_mutate( $appData, static function( mixed $state ) use ( $id, $change, $check, &$found, &$after, &$refused ): ?array {
 
+				$refused = '';
 				$index = self::parse( $state );
 
 				if( isset( $index['folders'][$id] ) === false )
 					return null;
 
 				$found = true;
+				$refused = $check === null ? '' : $check( $index );
+
+				if( $refused !== '' )
+					return null;
+
 				$change( $index );
 				$after = [ 'id' => $id ] + $index['folders'][$id];
 
@@ -1355,7 +1753,39 @@ namespace Nino\Modules\Files {
 			if( $found === false )
 				return 'unknown';
 
+			if( $refused !== '' )
+				return $refused;
+
 			return $written === true && $after !== null ? $after : 'write';
+		}
+
+		/**
+		 *	One write of the index: Filesystem::mutate() of it - and nothing, as long as a listener of a question is being heard (Files::ASKING). A question is asked inside a write,
+		 *	under the lock of the index, and what a listener writes of this feature meanwhile would take that lock away and be written over: it is a write that did not work
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		callable	$fn						( mixed $state ): mixed - the new state, or null for none
+		 *	@param		mixed			$default			The state of a file that is not there
+		 *
+		 *	@return 	bool											Whether the new state was written
+		 */
+		private static function _mutate( array &$appData, callable $fn, mixed $default ): bool {
+
+			if( ( $appData[\Nino\Modules\Files::ASKING] ?? false ) === true )
+				return false;
+
+			return \Nino\Filesystem::mutate( $appData, self::INDEX, $fn, $default );
+		}
+
+		/**
+		 *	@param		array 		$index
+		 *	@param		string		$id						The id of a folder
+		 *
+		 *	@return 	array|null								The folder with its id, as the index has it; null where it has none
+		 */
+		private static function _folderOf( array $index, string $id ): ?array {
+
+			return isset( $index['folders'][$id] ) === true ? [ 'id' => $id ] + $index['folders'][$id] : null;
 		}
 
 		/**

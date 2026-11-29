@@ -151,7 +151,7 @@ namespace Nino\Modules\Files {
 			$overview = \Nino\Modules\Files::overview( $appData, \Nino\Admin\Admin::postString( $data, 'group' ), self::_id( $data, 'folder' ) );
 
 			if( is_string( $overview ) === true )
-				self::_failed( $request, $overview );
+				self::_failed( $appData, $request, $overview );
 			else
 				\Nino\Http::ok( $request, $overview );
 		}
@@ -174,7 +174,7 @@ namespace Nino\Modules\Files {
 			$folder = \Nino\Modules\Files::createFolder( $appData, \Nino\Admin\Admin::postString( $data, 'group' ), \Nino\Admin\Admin::postString( $data, 'name' ) );
 
 			if( is_string( $folder ) === true ) {
-				self::_failed( $request, $folder );
+				self::_failed( $appData, $request, $folder );
 				return;
 			}
 
@@ -200,7 +200,7 @@ namespace Nino\Modules\Files {
 			$folder = \Nino\Modules\Files::renameFolder( $appData, self::_id( $data ), \Nino\Admin\Admin::postString( $data, 'name' ) );
 
 			if( is_string( $folder ) === true ) {
-				self::_failed( $request, $folder );
+				self::_failed( $appData, $request, $folder );
 				return;
 			}
 
@@ -223,7 +223,7 @@ namespace Nino\Modules\Files {
 			$gone = \Nino\Modules\Files::deleteFolder( $appData, self::_id( \Nino\Admin\Admin::postData() ) );
 
 			if( is_string( $gone ) === true )
-				self::_failed( $request, $gone );
+				self::_failed( $appData, $request, $gone );
 			else
 				\Nino\Http::ok( $request, $gone );
 		}
@@ -246,7 +246,7 @@ namespace Nino\Modules\Files {
 			$folder = \Nino\Modules\Files::markFolder( $appData, self::_id( $data ), ( $data['on'] ?? true ) !== false );
 
 			if( is_string( $folder ) === true )
-				self::_failed( $request, $folder );
+				self::_failed( $appData, $request, $folder );
 			else
 				\Nino\Http::ok( $request, [ 'folder' => $folder ] );
 		}
@@ -281,7 +281,7 @@ namespace Nino\Modules\Files {
 			$result = \Nino\Modules\Files::upload( $appData, \Nino\Admin\Admin::postString( $data, 'folder' ), $data, $_FILES['chunk'] ?? null, ( $data['visible'] ?? true ) !== false, self::_notify( $data ), self::_page( $data ) );
 
 			if( is_string( $result ) === true ) {
-				self::_failed( $request, $result );
+				self::_failed( $appData, $request, $result );
 				return;
 			}
 
@@ -318,7 +318,7 @@ namespace Nino\Modules\Files {
 			$saved = \Nino\Modules\Files::change( $appData, self::_id( $data ), $data, self::_notify( $data ), self::_page( $data ) );
 
 			if( is_string( $saved ) === true )
-				self::_failed( $request, $saved );
+				self::_failed( $appData, $request, $saved );
 			else
 				\Nino\Http::ok( $request, $saved );
 		}
@@ -343,7 +343,7 @@ namespace Nino\Modules\Files {
 			$told = \Nino\Modules\Files::notify( $appData, is_array( $data['ids'] ?? null ) === true ? array_values( $data['ids'] ) : [], self::_notify( $data ), self::_page( $data ) );
 
 			if( is_string( $told ) === true ) {
-				self::_failed( $request, $told );
+				self::_failed( $appData, $request, $told );
 				return;
 			}
 
@@ -368,7 +368,7 @@ namespace Nino\Modules\Files {
 			$gone = \Nino\Modules\Files::deleteFile( $appData, self::_id( \Nino\Admin\Admin::postData() ) );
 
 			if( is_string( $gone ) === true )
-				self::_failed( $request, $gone );
+				self::_failed( $appData, $request, $gone );
 			else
 				\Nino\Http::ok( $request );
 		}
@@ -393,7 +393,7 @@ namespace Nino\Modules\Files {
 			$removed = \Nino\Modules\Files::removeFile( $appData, self::_id( \Nino\Admin\Admin::postData() ) );
 
 			if( is_string( $removed ) === true ) {
-				self::_failed( $request, $removed );
+				self::_failed( $appData, $request, $removed );
 				return;
 			}
 
@@ -430,12 +430,26 @@ namespace Nino\Modules\Files {
 		 *	Answer a refusal of the store: the failures a person can cause carry a code (and its sentence is in both
 		 *	languages, see text/), the failure of a write is the server's and has none
 		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
-		 *	@param		string		$why					What Files answered: denied, empty, long, group, unknown, folder or write
+		 *	@param		string		$why					What Files answered: denied, empty, long, group, unknown, folder, held or write. A change that is held is a 409 with the sentence of whoever holds it as
+		 *															the one thing the sentence of the code has to say (Files::veto(): cleaned, at most 300 characters); where it gave none the code says that something holds it
 		 *
 		 *	@return 	void
 		 */
-		private static function _failed( array &$request, string $why ): void {
+		private static function _failed( array &$appData, array &$request, string $why ): void {
+
+			if( $why === 'held' ) {
+
+				$sentence = (string) ( \Nino\Modules\Files::veto( $appData )['why'] ?? '' );
+
+				if( $sentence === '' )
+					\Nino\Http::fail( $request, 409, 'something holds the file or the folder', 'files_held_none' );
+				else
+					\Nino\Http::fail( $request, 409, 'something holds the file or the folder: '. $sentence, 'files_held', [ $sentence ] );
+
+				return;
+			}
 
 			match( $why ) {
 				'denied'	=> \Nino\Http::fail( $request, 403, 'the permission of the panel is missing' ),

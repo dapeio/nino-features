@@ -134,6 +134,14 @@ return [
 				'en_US' => 'Asked by allowed() when the rule would say yes, with file, member, download and allowed; a callback may set allowed to false to withhold the file and can never give one.',
 				'de_DE' => 'Wird von allowed() gefragt, wenn die Regel Ja sagen würde, mit file, member, download und allowed; ein Callback darf allowed auf false setzen und nie eine Datei zusprechen.',
 			],
+			'/files/folder-allowed' => [
+				'en_US' => 'Asked for every folder a member would learn of or write into, with group, folder, member, purpose and allowed; a callback that sets allowed to false makes it a folder that is not there.',
+				'de_DE' => 'Wird für jeden Ordner gefragt, von dem ein Mitglied erfährt oder in den es schreibt, mit group, folder, member, purpose und allowed; allowed false macht ihn zu einem Ordner, den es nicht gibt.',
+			],
+			'/files/held' => [
+				'en_US' => 'Asked inside the write of a delete, remove, move, rename, write or folder change, with op, file, folder, to, name, held and why; held true stops it, and why is the sentence shown.',
+				'de_DE' => 'Wird im Schreibvorgang vor Löschen, Entfernen, Verschieben, Umbenennen, Überschreiben und Ordneränderungen gefragt, mit op, file, folder, to, name, held, why; held true hält es an, why ist der Satz.',
+			],
 			'/members/removed' => [
 				'en_US' => 'Heard for every account Members deletes: its uploads stay files of their folder, and the sender of each is a member who has no id any more.',
 				'de_DE' => 'Wird für jedes Konto gehört, das Mitglieder löscht: Seine Uploads bleiben Dateien ihres Ordners, und der Absender jeder ist ein Mitglied ohne Kennung.',
@@ -143,16 +151,20 @@ return [
 				'de_DE' => 'Eine Wiederherstellung behält den Index der Sicherung und zeigt eine Datei, deren Bytes nicht auf dem Server sind, als entfernt, ebenso was der aktuelle Index seither entfernt hat.',
 			],
 			'For other features: \Nino\Modules\Files, read' => [
-				'en_US' => 'Read: folders, files, file, path, allowed, url, version, grouped and disposition.',
-				'de_DE' => 'Lesen: folders, files, file, path, allowed, url, version, grouped und disposition.',
+				'en_US' => 'Read: folders, files, file, path, allowed, folderAllowed, url, version, grouped, disposition, veto and indexState.',
+				'de_DE' => 'Lesen: folders, files, file, path, allowed, folderAllowed, url, version, grouped, disposition, veto und indexState.',
 			],
 			'For other features: \Nino\Modules\Files, tell' => [
 				'en_US' => 'Tell: page, notifyOwner and notifyMembers.',
 				'de_DE' => 'Melden: page, notifyOwner und notifyMembers.',
 			],
 			'For other features: \Nino\Modules\Files, the owner\'s operations' => [
-				'en_US' => 'The owner\'s operations: overview, createFolder, renameFolder, markFolder, deleteFolder, upload, change, notify, deleteFile and removeFile.',
-				'de_DE' => 'Die Operationen des Inhabers: overview, createFolder, renameFolder, markFolder, deleteFolder, upload, change, notify, deleteFile und removeFile.',
+				'en_US' => 'The owner\'s operations: overview, createFolder, renameFolder, moveFolder, markFolder, deleteFolder, upload, change and notify.',
+				'de_DE' => 'Die Operationen des Inhabers: overview, createFolder, renameFolder, moveFolder, markFolder, deleteFolder, upload, change und notify.',
+			],
+			'For other features: \Nino\Modules\Files, the owner\'s file operations' => [
+				'en_US' => 'The owner\'s file operations: deleteFile, removeFile, moveFile, copyFile, renameFile, writeFile and createTextFile; dropParts and forgetSender, which ask no one.',
+				'de_DE' => 'Die Dateioperationen des Inhabers: deleteFile, removeFile, moveFile, copyFile, renameFile, writeFile und createTextFile; dropParts und forgetSender, die niemanden fragen.',
 			],
 			'For other features: the owner\'s operations check for themselves' => [
 				'en_US' => 'Each asks the permission of the panel itself and holds its inputs to their rules, and the panel\'s actions are made of them.',
@@ -163,16 +175,16 @@ return [
 				'de_DE' => 'init, adminPanels, doShortcodeMailHead, die Callbacks und die beiden Komponenten gehören dem Kernel und sind keine Schnittstelle.',
 			],
 			'For other features: \Nino\Modules\Files\Store, data' => [
-				'en_US' => 'The data layer asks no permission: parse, read, folders, folder, files, file, bytes, path, addFolder, renameFolder, markUpload, deleteFolder and wipeGroups.',
-				'de_DE' => 'Die Datenschicht fragt keine Berechtigung: parse, read, folders, folder, files, file, bytes, path, addFolder, renameFolder, markUpload, deleteFolder und wipeGroups.',
+				'en_US' => 'The data layer asks no permission and no listener: parse, read, state, folders, folder, files, file, bytes, path, addFolder, renameFolder, moveFolder, markUpload, deleteFolder and wipeGroups.',
+				'de_DE' => 'Die Datenschicht fragt keine Berechtigung und keinen Hörer: parse, read, state, folders, folder, files, file, bytes, path, addFolder, renameFolder, moveFolder, markUpload, deleteFolder und wipeGroups.',
 			],
 			'For other features: \Nino\Modules\Files\Store, files' => [
-				'en_US' => 'The files of the data layer: addFile, changeFile, moveFile, copyFile, writeBytes, renameFile, deleteFile, removeBytes, reserve and reservation.',
-				'de_DE' => 'Die Dateien der Datenschicht: addFile, changeFile, moveFile, copyFile, writeBytes, renameFile, deleteFile, removeBytes, reserve und reservation.',
+				'en_US' => 'The files of the data layer: addFile, createText, changeFile, moveFile, copyFile, writeBytes, renameFile, deleteFile, removeBytes, forgetSender, reserve and reservation.',
+				'de_DE' => 'Die Dateien der Datenschicht: addFile, createText, changeFile, moveFile, copyFile, writeBytes, renameFile, deleteFile, removeBytes, forgetSender, reserve und reservation.',
 			],
 			'For other features: \Nino\Modules\Files\Store, rules' => [
-				'en_US' => 'The rules of the data layer: used, held, types, cleanName, cleanFolder, sniff, inline, chunkBytes, clamp, maxBytes, quotaBytes, size, sweep and dropParts.',
-				'de_DE' => 'Die Regeln der Datenschicht: used, held, types, cleanName, cleanFolder, sniff, inline, chunkBytes, clamp, maxBytes, quotaBytes, size, sweep und dropParts.',
+				'en_US' => 'The rules of the data layer: used, held, types, cleanName, cleanFolder, sniff, inline, chunkBytes, clamp, maxBytes, quotaBytes, size, sweep, dropParts and dropPartsOf.',
+				'de_DE' => 'Die Regeln der Datenschicht: used, held, types, cleanName, cleanFolder, sniff, inline, chunkBytes, clamp, maxBytes, quotaBytes, size, sweep, dropParts und dropPartsOf.',
 			],
 		],
 		'install' => [

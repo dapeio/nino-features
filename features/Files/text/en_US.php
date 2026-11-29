@@ -155,4 +155,6 @@ return [
 	'[[/_admin/error/files_extension]]'	=> 'The extension of a file stays what it is: the bytes were checked against it.',
 	'[[/_admin/error/files_version]]'	=> 'A name that says a version keeps saying one: Title.03.ext.',
 	'[[/_admin/error/files_write]]'	=> 'The file could not be stored on the server.',
+	'[[/_admin/error/files_held]]'	=> '%s',
+	'[[/_admin/error/files_held_none]]'	=> 'Something holds it: this file or folder cannot be changed at present.',
 ];

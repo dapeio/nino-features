@@ -311,6 +311,15 @@ function words( key ) { return english[key] }
 	w.answer( 404, { error : 'x', code : 'files_unknown' } );
 	check( 'C. a folder that is gone is said in the dialog', made.said.failed.length === 1 && made.said.closed === 0 );
 
+	made = w.controller();
+	dialog.onSubmit( { name : 'Rooms 2' }, made.ctl );
+	w.answer( 409, { error : 'x', code : 'files_held', params : [ 'Booked <b>by</b> a person' ] } );
+	check( 'C. a rename that something holds is said in the dialog in the sentence of whoever holds it - as text, and the dialog stays open', made.said.failed.length === 1 && made.said.failed[0][1] === 'Booked <b>by</b> a person' && made.said.closed === 0 );
+	made = w.controller();
+	dialog.onSubmit( { name : 'Rooms 3' }, made.ctl );
+	w.answer( 409, { error : 'x', code : 'files_held_none' } );
+	check( 'C. ... and where the holder gave no sentence the words of the code say that something holds it', made.said.failed.length === 1 && made.said.failed[0][1] === english['/_admin/error/files_held_none'] && made.said.closed === 0 );
+
 	named( rowsOf( w.folders )[1], W('label/mark') )[0].listeners.click[0]();
 	check( 'C. the mark is an immediate action: it posts the id with on true, and the toast says it', w.requests[0].action === 'files/folder/upload-target' && w.requests[0].payload.on === true );
 	w.answer( 200, { folder : {} } );

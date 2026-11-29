@@ -42,17 +42,26 @@ namespace Nino\Modules {
 	 *										and the panel in Admin/Admin.php manages everything.
 	 *
 	 *										What other features may call - the interface this feature declares:
-	 *										folders(), files(), file(), path(), allowed(), url(), version(),
-	 *										grouped(), disposition(), page(), notifyOwner() and notifyMembers(); the owner's
+	 *										folders(), files(), file(), path(), allowed(), folderAllowed(), url(), version(),
+	 *										grouped(), disposition(), veto(), indexState(), page(), notifyOwner() and notifyMembers(); the owner's
 	 *										operations, which every one of them asks the permission of the panel for itself
-	 *										(overview(), createFolder(), renameFolder(), markFolder(), deleteFolder(), upload(),
-	 *										change(), notify(), deleteFile() and removeFile(), which the panel's actions are made of);
+	 *										(overview(), createFolder(), renameFolder(), moveFolder(), markFolder(), deleteFolder(), upload(),
+	 *										change(), notify(), deleteFile(), removeFile(), moveFile(), copyFile(), renameFile(), writeFile() and
+	 *										createTextFile(), which the panel's actions are made of or which do what its actions do for a file or a folder);
+	 *										dropParts(), which asks no one;
 	 *										and the class Files\Store, the data layer, whose methods do not ask - the caller has
 	 *										decided who may. The callbacks it fires are '/files/upload' (a member's upload), '/files/add' (the
 	 *										owner's) and '/files/delete', each with the entry, '/files/granted',
 	 *										which allowed() fires when its own rule says no for a visible file and which
 	 *										lets a module give a member read access to that file, and '/files/allowed',
-	 *										which allowed() fires when it would say yes and which can withhold the file.
+	 *										which allowed() fires when it would say yes and which can withhold the file. Two more are
+	 *										questions: '/files/folder-allowed' (folderAllowed(): whether a member may know of a folder - the
+	 *										browser, the files of the folder, the upload into it and the mails about it ask it, and a folder that
+	 *										is withheld is a folder that is not there) and '/files/held' (whether a file or a folder is held: asked
+	 *										inside the write of the index, under its lock, right before a file or a folder is deleted, removed,
+	 *										moved, renamed or written over - the Store methods ask it where they are given the question).
+	 *										What a group that is wiped or an account that is erased takes with it (Store::wipeGroups()) is asked
+	 *										nobody: the data of a group that leaves goes with it, and a package that must keep a file keeps the group.
 	 *										It listens to '/members/removed': the uploads of an account that is deleted stay in
 	 *										their folder, and their sender has no name any more.
 	 *
@@ -88,6 +97,28 @@ namespace Nino\Modules {
 
 		// How many mails the last call of notifyMembers() delivered
 		private const string MAILED = './nino/files/mailed';
+
+		// The hooks of the two questions other features answer: whether a member may know of a folder, and whether a file or a folder is held
+		public const string FOLDER_HOOK = '/files/folder-allowed';
+		public const string HELD_HOOK = '/files/held';
+
+		// What the question about a folder is asked for: the folder is listed (browse), a file in it is read (read), a member uploads into it (upload), a mail about it is sent (notify)
+		public const array PURPOSES = [ 'browse', 'read', 'upload', 'notify' ];
+
+		// What the question about a change is asked for
+		public const array OPERATIONS = [ 'delete', 'remove', 'move', 'rename', 'write', 'folder-delete', 'folder-rename', 'folder-move' ];
+
+		// The longest sentence of a listener that is passed on, in characters
+		public const int HELD_LENGTH = 300;
+
+		// Set in the app data while the listeners of the question about a change are heard: the index is locked then, and Store writes nothing of it meanwhile
+		public const string ASKING = './nino/files/asking';
+
+		// Set while the listeners of the question about a folder are heard: a listener that repeats the question is answered no
+		private const string FOLDER_ASKING = './nino/files/folder-asking';
+
+		// The last answer that held something in this request: operation and sentence, see veto()
+		private const string VETO = './nino/files/veto';
 
 		// What the form may say besides nothing: the query 'files' is one of these, the refusals by their codes
 		private const array STATES = [ 'sent', 'files_folder', 'files_type', 'files_size', 'files_post', 'files_quota', 'files_chunk', 'files_limit', 'files_write' ];
@@ -207,6 +238,10 @@ namespace Nino\Modules {
 		 *	allowed (true): a project that has a reason to withhold a file from a member - a condition of its own, before the member has what the group is given - sets
 		 *	allowed to false. It never makes a no a yes: a value other than false is ignored, a no of one callback - allowed false, or the false a callback returns as a veto - stays whatever the next sets, and a no of the rule that no callback granted is not asked about
 		 *
+		 *	Before that, where the rule says yes or a callback granted the file, the folder of the file is asked about with folderAllowed() for the purpose 'read': a folder that a callback of '/files/folder-allowed'
+		 *	withholds from the member withholds every file in it - the uploader's own, and a file that '/files/granted' gave - and the answer is the no of every other, so that a file of such a folder is no file the
+		 *	member can tell from one that is not there (the route answers both the same 404). The order is: the rule, '/files/granted', '/files/folder-allowed', '/files/allowed'; a no ends it
+		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		$file					An entry, as file() answers it
 		 *	@param		bool			$download			Whether the file is asked for to be saved (?download=1) and not shown
@@ -215,6 +250,22 @@ namespace Nino\Modules {
 		 *	@return 	bool
 		 */
 		public static function allowed( array &$appData, array $file, bool $download = false, bool $listing = false ): bool {
+
+			return self::_allowed( $appData, $file, $download, $listing, true );
+		}
+
+		/**
+		 *	allowed(), with the question about the folder left out where the caller has asked it for the same member already (the browser does, for the folder it lists)
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$file					An entry, as file() answers it
+		 *	@param		bool			$download			See allowed()
+		 *	@param		bool			$listing			See allowed()
+		 *	@param		bool			$folderAsked	Whether the folder of the file is asked about - true for every caller but one that did it
+		 *
+		 *	@return 	bool
+		 */
+		private static function _allowed( array &$appData, array $file, bool $download, bool $listing, bool $folderAsked ): bool {
 
 			$member = \Nino\Modules\Members::current( $appData );
 
@@ -237,6 +288,10 @@ namespace Nino\Modules {
 			if( $allowed === false )
 				return false;
 
+			// The folder of the file is a folder the member may know of, or the file is no file for them
+			if( $folderAsked === true && \Nino\Callbacks::registered( $appData, self::FOLDER_HOOK ) !== [] && self::folderAllowed( $appData, \Nino\Modules\Files\Store::folder( $appData, (string) ( $file['folder'] ?? '' ) ) ?? [], $member, 'read' ) === false )
+				return false;
+
 			// Each callback is asked in turn with allowed true, and a no stays a no: what a later callback sets does not take it back
 			$asked = [ 'file' => $file, 'member' => $member, 'download' => $download, 'listing' => $listing, 'allowed' => true ];
 			$denied = false;
@@ -250,6 +305,237 @@ namespace Nino\Modules {
 			}
 
 			return $denied === false;
+		}
+
+		/**
+		 *	Whether a member may know of a folder: the callback '/files/folder-allowed' is asked, once for each listener and in turn, and one no is the answer. It is the ONE question that every place
+		 *	of this feature asks where a member learns of a folder or writes into it - the file browser (for each folder it would list: purpose 'browse'), allowed() for the folder of the file (purpose
+		 *	'read', which is the download, a listing and every feature that filters by allowed()), the upload form and the route of a member's upload (purpose 'upload': a folder that is no folder for the
+		 *	member is the folder that the group has no upload folder in, and the route answers it as the folder nobody has) and the mails to the members about a folder (purpose 'notify', once for each
+		 *	recipient: nobody who may not know of the folder is mailed, and when nobody is left no mail goes out). A folder that is no folder for the member is answered as one that is not there: no name of it,
+		 *	no count, no file, no mail. The owner at the workbench is no member and is not asked: the panel sees everything. The rule of the group - whose folder it is - is the caller's, as it is everywhere
+		 *	in this feature: this asks nothing but the listeners, and with none registered every folder is allowed.
+		 *
+		 *	WHAT A LISTENER IS TOLD: an array of group (the slug of the folder), folder (as folders() has it: id, group, name, upload, created), member (the account as Members has it - id, email, name, group, active,
+		 *	created, login - or null for somebody who is signed in as no member), purpose (one of PURPOSES) and allowed (true). It says no by setting allowed to false in the array it was given, or by returning
+		 *	the array with allowed false; it answers yes by leaving allowed true. Every listener has an array of its own and one no ends the question: what one answers is nothing to the others, and the
+		 *	order of the callbacks is the order of their priority and their registration.
+		 *
+		 *	FAIL CLOSED: the answer is no where a listener throws (a warning names its class), where it returns anything that is no array and is not null (null leaves the array it was given as its answer), and where
+		 *	the array it answers has no allowed that is true. The warning never names a member. Where a listener is registered, a purpose that is none of PURPOSES and a folder that is no folder (no id of 12 hex characters, no group) are a no
+		 *	without asking anybody; where none is, nobody is asked and nothing of the arguments is looked at. A listener reads what it needs; it does not write what is Files', and it does not set the member: what it sets in its array is read for allowed and for nothing else.
+		 *
+		 *	A LISTENER DOES NOT ASK THE QUESTION IT IS ASKED: while the listeners are heard, a call of this method - and with it of allowed(), the browser and everything else that asks it - is answered no, with a warning,
+		 *	so that a question that asks itself ends and is no recursion. A listener reads with folders(), files(), file() and path(), which ask nobody.
+		 *
+		 *	WHEN THE QUESTION IS ASKED: at the moment of looking - a page that was drawn, a mail that was sent and a file that was handed out are what they were; a folder that is withheld afterwards is withheld from the next. The one write is the
+		 *	last chunk of a member's upload: the question 'upload' is asked for each chunk before anything is taken and once more inside the write of the index that puts the file in, under its lock (the listener is heard with the index locked and
+		 *	writes nothing of it, see '/files/held'), together with the rule of the group and the mark of the upload folder, so that the file of a member never lands in a folder that has been moved to another group or has lost its mark.
+		 *
+		 *	TWO LIMITS: the quota of an upload counts the bytes of the folders the member may not know of - the group's room is the group's, and the largest upload a member is told of is what is left of it -, and an id of a file in a withheld folder
+		 *	costs the time of the listeners where an id nobody has costs none: the answers are the same, the time they take is not.
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$folder				A folder, as folders() or folder() has it - its id and its group
+		 *	@param		array|null	$member				The account that asks, as Members::current() has it; null for nobody
+		 *	@param		string		$purpose			browse, read, upload or notify
+		 *
+		 *	@return 	bool
+		 */
+		public static function folderAllowed( array &$appData, array $folder, ?array $member, string $purpose ): bool {
+
+			$listeners = \Nino\Callbacks::registered( $appData, self::FOLDER_HOOK );
+
+			if( $listeners === [] )
+				return true;
+
+			$id = $folder['id'] ?? null;
+			$group = $folder['group'] ?? null;
+
+			if( in_array( $purpose, self::PURPOSES, true ) === false || is_string( $id ) === false || preg_match( \Nino\Modules\Files\Store::ID, $id ) !== 1 || is_string( $group ) === false || $group === '' )
+				return false;
+
+			if( ( $appData[self::FOLDER_ASKING] ?? false ) === true ) {
+				trigger_error( 'Files: a listener of \''. self::FOLDER_HOOK. '\' asked the question it is being asked: the folder is withheld', E_USER_WARNING );
+
+				return false;
+			}
+
+			$appData[self::FOLDER_ASKING] = true;
+
+			try {
+				foreach( $listeners as $callback ) {
+
+					$answer = self::_listen( $appData, $callback, [ 'group' => $group, 'folder' => $folder, 'member' => $member, 'purpose' => $purpose, 'allowed' => true ], self::FOLDER_HOOK );
+
+					if( $answer === null )
+						return false;
+
+					if( ( $answer['allowed'] ?? null ) !== true ) {
+
+						if( ( $answer['allowed'] ?? null ) !== false )
+							trigger_error( 'Files: a listener of \''. self::FOLDER_HOOK. '\' ('. (string) \Nino\Callbacks::owner( $callback ). ') answered with an allowed that is neither true nor false: the folder is withheld', E_USER_WARNING );
+
+						return false;
+					}
+				}
+			}
+			finally {
+				unset( $appData[self::FOLDER_ASKING] );
+			}
+
+			return true;
+		}
+
+		/**
+		 *	What the last question about a change answered in this request, for the one who is told that a change is held (the answer 'held' of deleteFile() and its like)
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array|null								op (the operation that was held) and why (the sentence of the listener, cleaned and cut to HELD_LENGTH characters - '' where it gave none or a broken one); null where nothing was held since the last call of an operation
+		 */
+		public static function veto( array &$appData ): ?array {
+
+			$veto = $appData[self::VETO] ?? null;
+
+			return is_array( $veto ) === true && is_string( $veto['op'] ?? null ) === true && is_string( $veto['why'] ?? null ) === true ? [ 'op' => $veto['op'], 'why' => $veto['why'] ] : null;
+		}
+
+		/**
+		 *	The callable that asks the question about a change for the data layer, which asks it inside its write - or null where nobody listens, which is the data layer asking nobody
+		 *	and doing exactly what it does without the question
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	callable|null							The question for the data layer, which gives it the operation, the file or null, the folder or null, the target and the name, and answers the sentence of a hold or null - see _hold()
+		 */
+		private static function _holder( array &$appData ): ?callable {
+
+			unset( $appData[self::VETO] );
+
+			if( \Nino\Callbacks::registered( $appData, self::HELD_HOOK ) === [] )
+				return null;
+
+			return static function( string $op, ?array $file, ?array $folder, string $to, string $name ) use ( &$appData ): ?string {
+				return self::_hold( $appData, $op, $file, $folder, $to, $name );
+			};
+		}
+
+		/**
+		 *	Whether a change is held: the callback '/files/held' is asked, for each listener and in turn, and the first that holds it ends the question. It is asked INSIDE the write of the index that makes the
+		 *	change - the lock of the index is held from the question to the change, so that nothing is moved, removed or put in between: what is asked about is what is done. Because of that a listener
+		 *	runs under the lock of the index: it reads what it needs (a listener may call the reading methods of this feature, and its own storage), it writes nothing of Files - a write of the index meanwhile is a write that
+		 *	did not work, 'write', and no deadlock - and it takes no long while: every other writer of the index waits for it.
+		 *
+		 *	WHAT IS ASKED ABOUT, by operation: delete (a file leaves the index and the server: deleteFile(), and each file of a folder that is deleted), remove (the bytes of a file leave the server, its row stays:
+		 *	removeFile() - not asked for a file whose bytes are gone already), move (a file goes to another folder: change() with a folder, moveFile(), and each file of a folder that is moved), rename (a file gets another
+		 *	name: change() with a name, renameFile() - not asked where the name stays), write (a file gets other bytes: writeFile()), folder-delete (deleteFolder(), asked before its files), folder-rename (renameFolder()
+		 *	- not asked where the name stays) and folder-move (moveFolder(), asked before its files). Not asked: that a file is shown to the members or hidden, the mark final, a copy (a new file), an upload (a new file), the
+		 *	new empty text file, what a deleted account or a wiped group takes with it (wipeGroups() is no question: the data of a group that is wiped goes - see the class) and a restore of a backup (callbackRestore() puts the index of a
+		 *	day in place of the live one as a whole: nobody is asked about its files, and an entry whose bytes are not on the server is marked as removed).
+		 *
+		 *	WHAT A LISTENER IS TOLD: an array of op (one of OPERATIONS), file (the entry with its id, as file() has it - null for an operation of a folder), folder (the folder as folders() has it: for a file the folder it is in,
+		 *	for a move the folder it leaves), to (the id of the folder a file goes to, the slug of the group a folder goes to, '' for the others), name (the name it is given, cleaned: for rename and folder-rename, '' for the others),
+		 *	held (false) and why (''). It says that the change is held by setting held to true - with why, a sentence for the owner of one line - in the array it was given or in the one it returns (null returns the array it was
+		 *	given). Every listener has an array of its own and the first that holds ends the question.
+		 *
+		 *	FAIL CLOSED: the change is held where a listener throws (a warning names its class), where it returns anything that is no array and is not null, and where the array it answers has a held that is neither true nor
+		 *	false. A why that is no text, or only blanks, is no sentence; a sentence is cleaned of control and format characters, blanks run together and the rest is cut to HELD_LENGTH characters - and what is said of it is
+		 *	said by the panel in its own place and never as markup. The warning of a broken listener never names a file or an account.
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$op						One of OPERATIONS
+		 *	@param		array|null	$file					The file as it is in the index, with its id; null for an operation of a folder
+		 *	@param		array|null	$folder				The folder as it is in the index, with its id
+		 *	@param		string		$to						See above
+		 *	@param		string		$name					See above
+		 *
+		 *	@return 	string|null								null where nothing holds it; the sentence otherwise - '' where there is none: the change is held all the same
+		 */
+		private static function _hold( array &$appData, string $op, ?array $file, ?array $folder, string $to, string $name ): ?string {
+
+			$appData[self::ASKING] = true;
+
+			try {
+				foreach( \Nino\Callbacks::registered( $appData, self::HELD_HOOK ) as $callback ) {
+
+					$answer = self::_listen( $appData, $callback, [ 'op' => $op, 'file' => $file, 'folder' => $folder, 'to' => $to, 'name' => $name, 'held' => false, 'why' => '' ], self::HELD_HOOK );
+
+					// null is a listener that broke (a warning said so): the change is held, with no sentence
+					$held = $answer['held'] ?? null;
+					$said = $answer['why'] ?? null;
+
+					if( $held === false )
+						continue;
+
+					if( $answer !== null && $held !== true )
+						trigger_error( 'Files: a listener of \''. self::HELD_HOOK. '\' ('. (string) \Nino\Callbacks::owner( $callback ). ') answered with a held that is neither true nor false: the change is held', E_USER_WARNING );
+
+					$why = $held === true ? self::_sentence( $said ) : '';
+					$appData[self::VETO] = [ 'op' => $op, 'why' => $why ];
+
+					return $why;
+				}
+			}
+			finally {
+				unset( $appData[self::ASKING] );
+			}
+
+			return null;
+		}
+
+		/**
+		 *	One listener asked: the array it was given and the one it answers
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		mixed			$callback			The listener
+		 *	@param		array 		$asked				What it is told
+		 *	@param		string		$hook					Its name, for the warning
+		 *
+		 *	@return 	array|null								What it answers - the array it returned, or the one it was given where it returned null; null where it threw or returned something that is no array (a warning says so)
+		 */
+		private static function _listen( array &$appData, mixed $callback, array $asked, string $hook ): ?array {
+
+			try {
+				$returned = call_user_func_array( $callback, [ &$appData, &$asked ] );
+			}
+			catch( \Throwable $e ) {
+
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
+				trigger_error( 'Files: a listener of \''. $hook. '\' ('. (string) \Nino\Callbacks::owner( $callback ). ') threw a '. $e::class. ': it is taken as a no', E_USER_WARNING );
+
+				return null;
+			}
+
+			$answer = $returned ?? $asked;
+
+			if( is_array( $answer ) === false ) {
+				trigger_error( 'Files: a listener of \''. $hook. '\' ('. (string) \Nino\Callbacks::owner( $callback ). ') answered with something that is no array: it is taken as a no', E_USER_WARNING );
+
+				return null;
+			}
+
+			return $answer;
+		}
+
+		/**
+		 *	The sentence of a listener as it is passed on: text only, no control or format character, blanks run together, at most HELD_LENGTH characters
+		 *
+		 *	@param		mixed			$why
+		 *
+		 *	@return 	string										'' for anything that is no text, or text of blanks
+		 */
+		private static function _sentence( mixed $why ): string {
+
+			if( is_string( $why ) === false )
+				return '';
+
+			$text = (string) preg_replace( '/[\x00-\x1f\x7f]+/', ' ', mb_scrub( $why, 'UTF-8' ) );
+			$text = (string) preg_replace( '/[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}\x{FEFF}]/u', '', $text );
+
+			return mb_substr( trim( (string) preg_replace( '/\s+/u', ' ', $text ) ), 0, self::HELD_LENGTH, 'UTF-8' );
 		}
 
 		/**
@@ -445,7 +731,8 @@ namespace Nino\Modules {
 		 *	POST /.files/upload: one chunk of a member's upload, with the csrf token of the form (a post the csrf guard
 		 *	refused is left as the kernel answers it, a 403). The visitor is counted first (the setting attempts, per
 		 *	hour), whoever they are; then the member has to be signed in and the folder the one their group uploads
-		 *	into - a visitor, a member of another group and a folder that is not the upload folder are the same
+		 *	into - a visitor, a member of another group, a folder that is not the upload folder and a folder that a listener of
+		 *	'/files/folder-allowed' withholds from the member (folderAllowed(), purpose 'upload', asked for every chunk) are the same
 		 *	files_folder, a 404. The rest is Files\Upload's. The answer is json: the upload id of a chunk that is taken,
 		 *	or the id, the name and the size of the file of the last chunk - and, with that, the callback '/files/upload'
 		 *	and, after the answer, the mail to the owner.
@@ -477,7 +764,8 @@ namespace Nino\Modules {
 			$member = \Nino\Modules\Members::current( $appData );
 			$folder = \Nino\Modules\Files\Store::folder( $appData, self::_posted( 'folder' ) );
 
-			if( $member === null || $folder === null || $member['group'] === '' || $folder['group'] !== $member['group'] || $folder['upload'] !== true ) {
+			// A folder that a listener of '/files/folder-allowed' withholds from the member is the folder nobody has: the answer is the same
+			if( $member === null || $folder === null || $member['group'] === '' || $folder['group'] !== $member['group'] || $folder['upload'] !== true || self::folderAllowed( $appData, $folder, $member, 'upload' ) === false ) {
 				self::_refuse( $appData, $request, $return, [ 404, 'there is no such folder', 'files_folder', [], 'folder' ] );
 				return;
 			}
@@ -500,7 +788,21 @@ namespace Nino\Modules {
 				}
 			}
 
-			$result = \Nino\Modules\Files\Upload::receive( $appData, $folder, $post, $file, [ 'kind' => 'member', 'id' => $member['id'] ], true );
+			// What was asked above is asked a second time inside the write that puts the file in: the folder may have been moved to another group, or lost its mark, since
+			$admit = static function( array $folder ) use ( &$appData, $member ): bool {
+
+				// The listeners of '/files/folder-allowed' are heard under the lock of the index here: what they write of the index is refused as it is while a question of '/files/held' is heard
+				$appData[self::ASKING] = true;
+
+				try {
+					return $folder['group'] === $member['group'] && $folder['upload'] === true && self::folderAllowed( $appData, $folder, $member, 'upload' ) === true;
+				}
+				finally {
+					unset( $appData[self::ASKING] );
+				}
+			};
+
+			$result = \Nino\Modules\Files\Upload::receive( $appData, $folder, $post, $file, [ 'kind' => 'member', 'id' => $member['id'] ], true, $admit );
 
 			if( isset( $result['fail'] ) === true ) {
 				self::_refuse( $appData, $request, $return, $result['fail'] );
@@ -533,7 +835,9 @@ namespace Nino\Modules {
 		/**
 		 *	The account Members deleted: what it uploaded stays in its folder - the files are the folder's - and the sender of each is
 		 *	nobody any more: the entry says it was a member's and no longer which. The write is one mutation of the index; nothing is
-		 *	told to anybody, since no file changed hands
+		 *	told to anybody, since no file changed hands. Where a listener of '/files/held' deletes the account while its question is heard, the index is locked and the write is
+		 *	refused - a warning says so, and the files keep the id of the account as their sender: an id no account has, which allows nobody anything, until forgetSender()
+		 *	is called for it once the question is over, which is for the code that deleted the account to do
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$account			(reference) What '/members/removed' hands over: id, email and group of the account
@@ -547,27 +851,41 @@ namespace Nino\Modules {
 			if( $id === '' )
 				return;
 
-			$ran = false;
-			$changed = false;
-
-			$written = \Nino\Filesystem::mutate( $appData, \Nino\Modules\Files\Store::INDEX, static function( mixed $state ) use ( $id, &$ran, &$changed ): ?array {
-
-				$ran = true;
-				$changed = false;
-				$index = \Nino\Modules\Files\Store::parse( $state );
-
-				foreach( $index['files'] as $key => $file )
-					if( $file['by']['kind'] === 'member' && $file['by']['id'] === $id ) {
-						$index['files'][$key]['by']['id'] = '';
-						$changed = true;
-					}
-
-				return $changed === true ? $index : null;
-			}, [] );
-
 			// A write that did not work leaves the id of a deleted account in the index: said, without the address of the account
-			if( $written === false && ( $ran === false || $changed === true ) )
+			if( \Nino\Modules\Files\Store::forgetSender( $appData, $id ) === false )
 				trigger_error( 'Files: the uploads of a deleted account could not be made nameless, the index was not written', E_USER_WARNING );
+		}
+
+		/**
+		 *	Make the uploads of an account nameless: the sender of each is a member without an id afterwards. It is what '/members/removed' does for a deleted account, and the call that finishes it
+		 *	where the write was refused because a question of '/files/held' was being heard. It asks no permission and takes nothing from the files
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$account			The id of the account that is gone
+		 *
+		 *	@return 	bool										False where the index could not be written, or where Members is not there, cannot be read or still has an account with this id (a warning says so) - nothing is changed then; true where it was or there was nothing to change
+		 */
+		public static function forgetSender( array &$appData, string $account ): bool {
+
+			if( $account === '' )
+				return true;
+
+			// Only for an account that is gone: Members has to be there, its accounts have to be readable and none of them may have this id - a live account keeps its uploads
+			$known = null;
+
+			if( class_exists( '\\Nino\\Modules\\Members' ) === true ) {
+
+				$state = \Nino\Filesystem::getFileContent( $appData, \Nino\Modules\Members::ACCOUNTS, null );
+				$known = is_array( $state ) === true && is_array( $state['accounts'] ?? null ) === true ? \Nino\Modules\Members::account( $appData, $account ) !== null : null;
+			}
+
+			if( $known !== false ) {
+				trigger_error( 'Files: the uploads of an account are made nameless only where Members is there, can be read and has no such account', E_USER_WARNING );
+
+				return false;
+			}
+
+			return \Nino\Modules\Files\Store::forgetSender( $appData, $account );
 		}
 
 		/**
@@ -580,6 +898,10 @@ namespace Nino\Modules {
 		 *	@param		array			$args					The resolved arguments (see \Nino\Components::dispatch())
 		 *	@param		string		$content			What stands between its tags (nothing: it is a leaf)
 		 *	@param		array			$context			Where the call stands
+		 *
+		 *	A folder that a listener of '/files/folder-allowed' withholds from the member (folderAllowed(), purpose 'browse') is left out whole - no name, no count, no row - and where
+		 *	that leaves no folder the page says what it says for a group that has none. The files of a folder that is listed are asked about as allowed() asks, except that the folder is
+		 *	not asked a second time for each of them
 		 *
 		 *	@return 	string
 		 */
@@ -595,12 +917,15 @@ namespace Nino\Modules {
 
 			foreach( $member['group'] === '' ? [] : \Nino\Modules\Files\Store::folders( $appData, $member['group'] ) as $folder ) {
 
+				if( self::folderAllowed( $appData, $folder, $member, 'browse' ) === false )
+					continue;
+
 				$rows = '';
 				$count = 0;
 
 				foreach( \Nino\Modules\Files\Store::files( $appData, $folder['id'] ) as $file ) {
 
-					if( self::allowed( $appData, $file ) === false || isset( $file['gone'] ) === true )
+					if( self::_allowed( $appData, $file, false, false, false ) === false || isset( $file['gone'] ) === true )
 						continue;
 
 					$count++;
@@ -634,7 +959,8 @@ namespace Nino\Modules {
 		 *	the size of the chunks (data-files-chunk) and of the largest file (data-files-max) for the script, the
 		 *	hidden folder, the csrf token and the page the form stands on, and a state line when the query says one. It
 		 *	is a form that posts to /.files/upload and works without the script, for one file at a time. Nothing for a
-		 *	visitor, and nothing for a group without an upload folder
+		 *	visitor, and nothing for a group without an upload folder - or whose upload folder a listener of
+		 *	'/files/folder-allowed' withholds from the member (folderAllowed(), purpose 'upload')
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$args					The resolved arguments
@@ -653,7 +979,7 @@ namespace Nino\Modules {
 			$target = null;
 
 			foreach( \Nino\Modules\Files\Store::folders( $appData, $member['group'] ) as $folder )
-				if( $folder['upload'] === true ) {
+				if( $folder['upload'] === true && self::folderAllowed( $appData, $folder, $member, 'upload' ) === true ) {
 					$target = $folder;
 					break;
 				}
@@ -753,7 +1079,7 @@ namespace Nino\Modules {
 
 		/**
 		 *	Tell a group of files that are there for them, where the setting notifyMembers is on or the owner chose so for this action: one mail to each
-		 *	active member of the folder's group naming the files - all the files of one panel request in one mail - and
+		 *	active member of the folder's group who may know of the folder - folderAllowed() for each, purpose 'notify'; with nobody left no mail goes out and the answer is true - naming the files - all the files of one panel request in one mail - and
 		 *	linking the page members land on after they sign in - or the page the caller names (see page()). The mails go out in one call of the kernel's mail
 		 *	cap, which counts a call and not a mail. Mails that are not all delivered, or that the cap refuses, are a
 		 *	warning that names the files by their ids and never an address
@@ -776,6 +1102,11 @@ namespace Nino\Modules {
 
 			$recipients = array_values( array_filter( \Nino\Modules\Members::accounts( $appData ),
 				static fn( array $account ): bool => $account['group'] === $folder['group'] && $account['active'] === true ) );
+
+			// Who may not know of the folder is not mailed about it: '/files/folder-allowed', once for each recipient, purpose 'notify' - and with nobody left no mail goes out
+			$recipients = array_values( array_filter( $recipients, static function( array $account ) use ( &$appData, $folder ): bool {
+				return self::folderAllowed( $appData, $folder, $account, 'notify' ) === true;
+			} ) );
 
 			if( $recipients === [] )
 				return true;
@@ -930,20 +1261,40 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	Rename a folder. Asks the permission of the panel
+		 *	Rename a folder. Asks the permission of the panel, and - where the name is another one - the callback '/files/held' (operation folder-rename, name the cleaned new name) inside the write
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id						The id of the folder
 		 *	@param		string		$name
 		 *
-		 *	@return 	array|string							The folder as it is now; or why not: 'denied', 'unknown', 'empty', 'long', 'write'
+		 *	@return 	array|string							The folder as it stands afterwards; or why not: 'denied', 'unknown', 'empty', 'long', 'held' (see veto()), 'write'
 		 */
 		public static function renameFolder( array &$appData, string $id, string $name ): array|string {
 
 			if( self::_may( $appData ) === false )
 				return 'denied';
 
-			return \Nino\Modules\Files\Store::renameFolder( $appData, preg_match( \Nino\Modules\Files\Store::ID, $id ) === 1 ? $id : '', $name );
+			return \Nino\Modules\Files\Store::renameFolder( $appData, self::_id( $id ), $name, self::_holder( $appData ) );
+		}
+
+		/**
+		 *	Move a folder to another group, with its files: the members of that group see it and those of the old group do not - the mark of the upload folder is taken off and a file a member put there is the owner's
+		 *	afterwards (see Store::moveFolder()). Where the group is the folder's own group nothing happens and the folder is answered as it is. The group has to have room for the files that are on the server, or
+		 *	the answer is 'quota'; it need not have a member (a folder of a group that has none is the owner's to see, as createFolder() leaves it). The callback '/files/held' is asked inside the write, right before the
+		 *	folder moves: operation folder-move for the folder (to: the group), then operation move for each of its files (to: the id of the folder). Asks the permission of the panel
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id						The id of the folder
+		 *	@param		string		$group				A slug
+		 *
+		 *	@return 	array|string							The folder as it stands afterwards; or why not: 'denied', 'unknown', 'group' (no slug), 'quota', 'held' (see veto()), 'write'
+		 */
+		public static function moveFolder( array &$appData, string $id, string $group ): array|string {
+
+			if( self::_may( $appData ) === false )
+				return 'denied';
+
+			return \Nino\Modules\Files\Store::moveFolder( $appData, self::_id( $id ), $group, self::_holder( $appData ) );
 		}
 
 		/**
@@ -965,19 +1316,23 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	Delete a folder and its files, the bytes with them; the callback '/files/delete' is told of each file. Asks the permission of the panel
+		 *	Delete a folder and its files, the bytes with them; the callback '/files/delete' is told of each file. With $onlyEmpty the folder goes only where nothing of the index is in it - the check and the
+		 *	deletion are ONE write under one lock, so that a file that is moved into the folder that moment is never lost with it: either it was there and the folder stays ('notempty'), or the folder was gone
+		 *	before it came ('folder' for the one who moves). The callback '/files/held' is asked inside that write, right before the entries leave the index: operation folder-delete for the folder, then operation
+		 *	delete for each file in it - the first that holds ends it, and nothing is deleted. Asks the permission of the panel
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id						The id of the folder
+		 *	@param		bool			$onlyEmpty		Whether the folder is deleted only where it holds no file - a file whose bytes were removed from the server is one
 		 *
-		 *	@return 	array|string							deleted, the number of files that went with it; or why not: 'denied', 'unknown', 'write'
+		 *	@return 	array|string							deleted, the number of files that went with it (0 with $onlyEmpty); or why not: 'denied', 'unknown', 'notempty', 'held' (see veto()), 'write'
 		 */
-		public static function deleteFolder( array &$appData, string $id ): array|string {
+		public static function deleteFolder( array &$appData, string $id, bool $onlyEmpty = false ): array|string {
 
 			if( self::_may( $appData ) === false )
 				return 'denied';
 
-			$gone = \Nino\Modules\Files\Store::deleteFolder( $appData, preg_match( \Nino\Modules\Files\Store::ID, $id ) === 1 ? $id : '' );
+			$gone = \Nino\Modules\Files\Store::deleteFolder( $appData, self::_id( $id ), $onlyEmpty, self::_holder( $appData ) );
 
 			if( is_string( $gone ) === true )
 				return $gone;
@@ -1033,7 +1388,8 @@ namespace Nino\Modules {
 
 		/**
 		 *	Change a file: its name, whether it is visible to the members, whether the owner marked it as final, and the folder it is in - another folder of the same group. A file that is
-		 *	made visible is told to the group where the setting notifyMembers is on or $notify says true (false: not told). Asks the permission of the panel
+		 *	made visible is told to the group where the setting notifyMembers is on or $notify says true (false: not told). The change is made whole or not at all, in one write of the index: every refusal comes first - the name before the folder - and then
+		 *	the callback '/files/held' is asked, operation rename (where the name is another one) and operation move (where the folder is another one), so that a veto of either leaves the name, the folder and the rest as they were. Asks the permission of the panel
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id						The id of the file
@@ -1041,7 +1397,7 @@ namespace Nino\Modules {
 		 *	@param		bool|null	$notify				See notifyMembers()
 		 *	@param		string|null	$page					See notifyMembers()
 		 *
-		 *	@return 	array|string							file (as it is now) and mailed; or why not: 'denied', 'unknown', 'name' (none), 'ext' (not the extension of the file), 'version' (a version no more), 'folder', 'write'
+		 *	@return 	array|string							file (as it stands afterwards) and mailed; or why not: 'denied', 'unknown', 'name' (none), 'ext' (not the extension of the file), 'version' (a version no more), 'folder', 'held' (see veto()), 'write'
 		 */
 		public static function change( array &$appData, string $id, array $changes, ?bool $notify = null, ?string $page = null ): array|string {
 
@@ -1060,21 +1416,13 @@ namespace Nino\Modules {
 			if( is_string( $changes['folder'] ?? null ) === true )
 				$wanted['folder'] = $changes['folder'];
 
-			// The name goes first: a refusal of it changes nothing else
-			$file = \Nino\Modules\Files\Store::file( $appData, $id );
+			if( is_string( $changes['name'] ?? null ) === true )
+				$wanted['name'] = $changes['name'];
 
-			if( $file === null )
+			if( \Nino\Modules\Files\Store::file( $appData, $id ) === null )
 				return 'unknown';
 
-			if( is_string( $changes['name'] ?? null ) === true && $file['name'] !== \Nino\Modules\Files\Store::cleanName( $changes['name'] )[0] ) {
-
-				$renamed = \Nino\Modules\Files\Store::renameFile( $appData, $id, $changes['name'] );
-
-				if( is_string( $renamed ) === true )
-					return $renamed;
-			}
-
-			$saved = \Nino\Modules\Files\Store::changeFile( $appData, $id, $wanted );
+			$saved = \Nino\Modules\Files\Store::changeFile( $appData, $id, $wanted, self::_holder( $appData ) );
 
 			if( is_string( $saved ) === true )
 				return $saved;
@@ -1136,19 +1484,20 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	Delete a file, the bytes with it; the callback '/files/delete' is told of it. Asks the permission of the panel
+		 *	Delete a file, the bytes with it; the callback '/files/delete' is told of it - after the deletion, and not where the callback '/files/held' held the file (operation delete, asked inside the write, right
+		 *	before the entry leaves the index). Asks the permission of the panel
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id
 		 *
-		 *	@return 	array|string							The file as it was, with its id; or why not: 'denied', 'unknown', 'write'
+		 *	@return 	array|string							The file as it was, with its id; or why not: 'denied', 'unknown', 'held' (see veto()), 'write'
 		 */
 		public static function deleteFile( array &$appData, string $id ): array|string {
 
 			if( self::_may( $appData ) === false )
 				return 'denied';
 
-			$gone = \Nino\Modules\Files\Store::deleteFile( $appData, preg_match( \Nino\Modules\Files\Store::ID, $id ) === 1 ? $id : '' );
+			$gone = \Nino\Modules\Files\Store::deleteFile( $appData, self::_id( $id ), self::_holder( $appData ) );
 
 			if( is_string( $gone ) === true )
 				return $gone;
@@ -1161,19 +1510,146 @@ namespace Nino\Modules {
 		/**
 		 *	Remove the bytes of a file from the server and keep its row: the name, the size, who put it there and when stay, with the time the bytes went
 		 *	in gone. A file that is removed already is answered as it is, nothing changed; the comments of other features on it stay. No callback is told:
-		 *	the file is still there for them. Asks the permission of the panel
+		 *	the file is still there for them. The callback '/files/held' is asked (operation remove) inside the write, right before the entry gets its time - not for a file that was removed already. Asks the permission of the panel
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id
 		 *
-		 *	@return 	array|string							file (as it is now) and changed (whether the entry was changed); or why not: 'denied', 'unknown', 'write'
+		 *	@return 	array|string							file (as it stands afterwards) and changed (whether the entry was changed); or why not: 'denied', 'unknown', 'held' (see veto()), 'write'
 		 */
 		public static function removeFile( array &$appData, string $id ): array|string {
 
 			if( self::_may( $appData ) === false )
 				return 'denied';
 
-			return \Nino\Modules\Files\Store::removeBytes( $appData, preg_match( \Nino\Modules\Files\Store::ID, $id ) === 1 ? $id : '' );
+			return \Nino\Modules\Files\Store::removeBytes( $appData, self::_id( $id ), self::_holder( $appData ) );
+		}
+
+		/**
+		 *	Move a file into a folder - of its group or of another. The entry changes its folder inside one write; whether it is visible, its id and with that whatever hangs on the id stay. Who put it there
+		 *	stays within the group, and a file of a member that goes into another group is the owner's: the member must not reach a file of another group. Into another group the file goes only where that
+		 *	group has room for it (a file whose bytes were removed takes none). Moving a file into the folder it is in is no move: nothing is asked and the file is answered as it is. The callback '/files/held' is
+		 *	asked (operation move, to the id of the folder) inside the write, after the checks and right before the entry moves. Asks the permission of the panel
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id						The id of the file
+		 *	@param		string		$folder				The id of the folder it goes to
+		 *
+		 *	@return 	array|string							file (as it stands afterwards) and before (as it was); or why not: 'denied', 'unknown', 'folder' (no such folder), 'quota', 'held' (see veto()), 'write'
+		 */
+		public static function moveFile( array &$appData, string $id, string $folder ): array|string {
+
+			if( self::_may( $appData ) === false )
+				return 'denied';
+
+			return \Nino\Modules\Files\Store::moveFile( $appData, self::_id( $id ), self::_id( $folder ), self::_holder( $appData ) );
+		}
+
+		/**
+		 *	Copy a file into a folder of any group under a name: the bytes are copied under a new id first, then the entry is put into the index - the quota of the group of the folder is decided inside that
+		 *	write - and it is visible as the original is. The copy is the owner's, not the member's who put the original there. The name keeps the extension of the original. A copy is a new file and no change
+		 *	of the old one: nobody is asked. Asks the permission of the panel
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id						The id of the file
+		 *	@param		string		$folder				The id of the folder the copy goes to
+		 *	@param		string		$name					As a person typed it: the name it is kept under is made of it as for an upload
+		 *
+		 *	@return 	array|string							The new file, with its id; or why not: 'denied', 'unknown', 'gone' (the bytes were removed or are not there), 'folder', 'name' (none), 'ext' (not the extension of the original), 'quota', 'write'
+		 */
+		public static function copyFile( array &$appData, string $id, string $folder, string $name ): array|string {
+
+			if( self::_may( $appData ) === false )
+				return 'denied';
+
+			return \Nino\Modules\Files\Store::copyFile( $appData, self::_id( $id ), self::_id( $folder ), $name );
+		}
+
+		/**
+		 *	Give a file another name: the name it is kept under, made of what a person typed as for an upload. The extension stays the extension of the file (the bytes were checked against it) and a name
+		 *	that says a version keeps saying one; its folder, whether it is visible, its id and its bytes stay. A name that stays is no change: nothing is asked. The callback '/files/held' is asked (operation rename,
+		 *	name the new name) inside the write, after the checks and right before the name changes. Asks the permission of the panel
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id						The id of the file
+		 *	@param		string		$name					As a person typed it
+		 *
+		 *	@return 	array|string							file (as it stands afterwards) and before (as it was); or why not: 'denied', 'unknown', 'name' (none), 'ext' (not the extension of the file), 'version' (a version no more), 'held' (see veto()), 'write'
+		 */
+		public static function renameFile( array &$appData, string $id, string $name ): array|string {
+
+			if( self::_may( $appData ) === false )
+				return 'denied';
+
+			return \Nino\Modules\Files\Store::renameFile( $appData, self::_id( $id ), $name, self::_holder( $appData ) );
+		}
+
+		/**
+		 *	Put other bytes in the place of the bytes of a file, under its id: they are written beside it first and renamed over it inside the write of the index, so that a reader sees the old bytes or the new
+		 *	ones. The size, the sha256 and the day follow the bytes; the name, the folder, who put it there, whether it is visible and the id stay. A file grows only where its group has room for the growth.
+		 *	$expected is the sha256 the file has to have when it is written: a file that has another was changed since the caller read it, and nothing is written. The callback '/files/held' is asked (operation write) inside
+		 *	the write, after those checks and right before the new bytes go over the old. Asks the permission of the panel
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id						The id of the file
+		 *	@param		string		$bytes				The new content
+		 *	@param		string|null	$expected			The sha256 the file has when it is written, or null for no question
+		 *
+		 *	@return 	array|string							file (as it stands afterwards) and before (as it was); or why not: 'denied', 'unknown', 'gone' (the bytes were removed or are not there), 'changed', 'quota', 'held' (see veto()), 'write'
+		 */
+		public static function writeFile( array &$appData, string $id, string $bytes, ?string $expected = null ): array|string {
+
+			if( self::_may( $appData ) === false )
+				return 'denied';
+
+			return \Nino\Modules\Files\Store::writeBytes( $appData, self::_id( $id ), $bytes, $expected, self::_holder( $appData ) );
+		}
+
+		/**
+		 *	Make an empty text file in a folder of any group: the name made as for an upload - a name with no dot is a txt - has to be a txt or an md that the setting types lists, and no file of the
+		 *	folder may have it, in any case; the last is decided inside the write, so that two at once do not both fit. It is hidden from the members until it is shown, and the owner's. Nobody is asked: it is a
+		 *	new file. Asks the permission of the panel
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$folder				The id of the folder
+		 *	@param		string		$name					As a person typed it
+		 *
+		 *	@return 	array|string							The new file, with its id; or why not: 'denied', 'folder', 'name' (none), 'type' (not a txt or md of the setting), 'taken', 'write'
+		 */
+		public static function createTextFile( array &$appData, string $folder, string $name ): array|string {
+
+			if( self::_may( $appData ) === false )
+				return 'denied';
+
+			return \Nino\Modules\Files\Store::createText( $appData, self::_id( $folder ), $name );
+		}
+
+		/**
+		 *	Remove the uploads that are not finished and that were begun for the folders named - the part, the length kept with it and the reservation of each. Which folder an upload is for is what its
+		 *	reservation says, so a part that has none, or one that cannot be read, is nobody's and stays for the sweep. No ids is nothing, never every folder; an id that is no id of a folder is named for nothing.
+		 *	It asks no permission: it is for what runs without a person at the workbench - a group that is wiped or an account that is erased - and it takes nothing but uploads that are not finished
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$folderIds		The ids of the folders
+		 *
+		 *	@return 	int|string								How many parts went; 'write' where the index could not be locked
+		 */
+		public static function dropParts( array &$appData, array $folderIds ): int|string {
+
+			return \Nino\Modules\Files\Store::dropPartsOf( $appData, $folderIds );
+		}
+
+		/**
+		 *	What the index is: 'missing' (no file: nothing was ever put in), 'unreadable' (a file that is there and is no array, or that php cannot load) or 'readable'. The methods that read the index answer
+		 *	an unreadable one as an index with nothing in it, which is no knowledge: a caller that must not take "unreadable" for "empty" - one that deletes or lets pass for what it does not find - asks here first
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	string
+		 */
+		public static function indexState( array &$appData ): string {
+
+			return \Nino\Modules\Files\Store::state( $appData );
 		}
 
 		/**
@@ -1235,6 +1711,16 @@ namespace Nino\Modules {
 		private static function _may( array &$appData ): bool {
 
 			return \Nino\Auth::checkPermission( $appData, self::MANAGE_PERM ) === true;
+		}
+
+		/**
+		 *	@param		string		$id
+		 *
+		 *	@return 	string										The id where it is the id of a folder or a file; '' for anything else, which is an id nobody has
+		 */
+		private static function _id( string $id ): string {
+
+			return preg_match( \Nino\Modules\Files\Store::ID, $id ) === 1 ? $id : '';
 		}
 
 		/**

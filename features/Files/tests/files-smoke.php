@@ -2095,7 +2095,7 @@ foreach( $codes as $code )
 	foreach( $fills as $locale => $each )
 		if( trim( (string) ( $each['[[/_admin/error/'. $code. ']]'] ?? '' ) ) === '' )
 			$missingCodes[] = $code. ' '. $locale;
-check( 'the code of every refusal - '. implode( ', ', $codes ). ' - has its sentence in both languages', $codes === [ 'files_chunk', 'files_extension', 'files_filename', 'files_folder', 'files_group', 'files_limit', 'files_long', 'files_name', 'files_quota', 'files_size', 'files_target', 'files_type', 'files_unknown', 'files_version', 'files_write' ] && $missingCodes === [] );
+check( 'the code of every refusal - '. implode( ', ', $codes ). ' - has its sentence in both languages', $codes === [ 'files_chunk', 'files_extension', 'files_filename', 'files_folder', 'files_group', 'files_held', 'files_limit', 'files_long', 'files_name', 'files_quota', 'files_size', 'files_target', 'files_type', 'files_unknown', 'files_version', 'files_write' ] && $missingCodes === [] );
 foreach( [ 'files_long', 'files_size', 'files_quota' ] as $code )
 	foreach( $fills as $locale => $each )
 		check( "...the sentence of $code in $locale takes its number", str_contains( $each['[[/_admin/error/'. $code. ']]'], '%s' ) === true );
@@ -3511,21 +3511,21 @@ function filesSpecChecks( array &$appData, array $room, callable $panel ): void 
 	$data = $methods( $store );
 	$unnamed = array_values( array_unique( array_merge( ...array_values( array_map( static fn( string $text ): array => array_filter( array_merge( $ours, $data ), static fn( string $name ): bool => str_contains( $text, $name ) === false ), $manuals ) ) ) ) );
 
-	check( 'the interface of \Nino\Modules\Files is these 31 public methods, those of the Store these 37 - the manual names every one of them in both languages but the ones the kernel calls (the init, the callbacks, the components and the panels), which it says are no interface',
-		$ours === [ 'adminPanels', 'allowed', 'callbackDownload', 'callbackRemoved', 'callbackRestore', 'callbackUpload', 'change', 'componentFilesBrowser', 'componentFilesUpload', 'createFolder', 'deleteFile', 'deleteFolder', 'disposition',
-			'doShortcodeMailHead', 'file', 'files', 'folders', 'grouped', 'init', 'markFolder', 'notify', 'notifyMembers', 'notifyOwner', 'overview', 'page', 'path', 'removeFile', 'renameFolder', 'upload', 'url', 'version' ]
-		&& count( $data ) === 37 && array_diff( $unnamed, $kernel ) === [] && count( array_intersect( $unnamed, $kernel ) ) === count( $unnamed ) );
+	check( 'the interface of \Nino\Modules\Files is these 42 public methods, those of the Store these 42 - the manual names every one of them in both languages but the ones the kernel calls (the init, the callbacks, the components and the panels), which it says are no interface',
+		$ours === [ 'adminPanels', 'allowed', 'callbackDownload', 'callbackRemoved', 'callbackRestore', 'callbackUpload', 'change', 'componentFilesBrowser', 'componentFilesUpload', 'copyFile', 'createFolder', 'createTextFile', 'deleteFile', 'deleteFolder', 'disposition',
+			'doShortcodeMailHead', 'dropParts', 'file', 'files', 'folderAllowed', 'folders', 'forgetSender', 'grouped', 'indexState', 'init', 'markFolder', 'moveFile', 'moveFolder', 'notify', 'notifyMembers', 'notifyOwner', 'overview', 'page', 'path', 'removeFile', 'renameFile', 'renameFolder', 'upload', 'url', 'version', 'veto', 'writeFile' ]
+		&& count( $data ) === 42 && array_diff( $unnamed, $kernel ) === [] && count( array_intersect( $unnamed, $kernel ) ) === count( $unnamed ) );
 
 	// --- the hooks: what the code fires and hears is what the manual lists, and nothing is fired that the manual does not know
 	$code = (string) file_get_contents( dirname( __DIR__ ). '/Files.php' ). (string) file_get_contents( dirname( __DIR__ ). '/Store/Store.php' ). (string) file_get_contents( dirname( __DIR__ ). '/Upload/Upload.php' );
-	preg_match_all( "~(?:doCallbacks|registered|registerCallback)\( \\\$appData, '(/[a-z/]+)'~", $code, $found );
-	$used = array_values( array_unique( $found[1] ) );
+	preg_match_all( "~(?:doCallbacks|registered|registerCallback)\( \\\$appData, '(/[a-z/-]+)'|const string [A-Z]+_HOOK = '(/[a-z/-]+)'~", $code, $found );
+	$used = array_values( array_unique( array_filter( array_merge( $found[1], $found[2] ), static fn( string $hook ): bool => $hook !== '' ) ) );
 	sort( $used );
 	$listed = array_values( array_filter( array_keys( $feature['manual']['callbacks'] ), static fn( string $key ): bool => str_starts_with( $key, '/' ) ) );
 	sort( $listed );
 
-	check( 'the hooks of the manual are the ones the code fires, hears or asks - /files/upload, /files/add, /files/delete, /files/granted, /files/allowed, /members/removed, and /nino/admin/restore - and none besides',
-		$used === $listed && $listed === [ '/files/add', '/files/allowed', '/files/delete', '/files/granted', '/files/upload', '/members/removed', '/nino/admin/restore' ] );
+	check( 'the hooks of the manual are the ones the code fires, hears or asks - /files/upload, /files/add, /files/delete, /files/granted, /files/allowed, /files/folder-allowed, /files/held, /members/removed, and /nino/admin/restore - and none besides',
+		$used === $listed && $listed === [ '/files/add', '/files/allowed', '/files/delete', '/files/folder-allowed', '/files/granted', '/files/held', '/files/upload', '/members/removed', '/nino/admin/restore' ] );
 
 	// --- a deleted account: the uploads stay and the sender has no name
 	$dora = \Nino\Modules\Members::add( $appData, 'dora@example.org', 'Dora', 'staff' );

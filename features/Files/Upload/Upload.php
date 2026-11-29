@@ -63,10 +63,11 @@ namespace Nino\Modules\Files {
 		 *	@param		mixed			$file					The file part of the request, $_FILES['chunk'] - whatever is there
 		 *	@param		array 		$by						kind and id: the owner, or the member by the id of the account
 		 *	@param		bool			$visible			Whether the file is shown to the members once it is in
+		 *	@param		callable|null	$admit				( array $folder ): bool - asked by Store::addFile() inside the write that puts the file in, with the folder as the index has it then: false is the folder nobody has. null asks nobody
 		 *
 		 *	@return 	array										[ 'fail' => [ status, error, code, params, field ] ], or [ 'part' => [ upload, index, count ] ] for a chunk that is taken, or [ 'file' => the entry with its id ] for the last
 		 */
-		public static function receive( array &$appData, array $folder, array $post, mixed $file, array $by, bool $visible ): array {
+		public static function receive( array &$appData, array $folder, array $post, mixed $file, array $by, bool $visible, ?callable $admit = null ): array {
 
 			[ $name, $ext ] = Store::cleanName( self::_text( $post['name'] ?? null ) );
 			$size = self::_number( $post['size'] ?? null );
@@ -179,7 +180,7 @@ namespace Nino\Modules\Files {
 			if( $index < $count - 1 )
 				return [ 'part' => [ 'upload' => $upload, 'index' => $index, 'count' => $count ] ];
 
-			return self::_assemble( $appData, $folder, $part, [ 'name' => $name, 'ext' => $ext, 'size' => $size ], $by, $visible, $quota );
+			return self::_assemble( $appData, $folder, $part, [ 'name' => $name, 'ext' => $ext, 'size' => $size ], $by, $visible, $quota, $admit );
 		}
 
 		/**
@@ -242,10 +243,11 @@ namespace Nino\Modules\Files {
 		 *	@param		array 		$by
 		 *	@param		bool			$visible
 		 *	@param		int				$quota
+		 *	@param		callable|null	$admit				See receive()
 		 *
 		 *	@return 	array										See receive()
 		 */
-		private static function _assemble( array &$appData, array $folder, string $part, array $name, array $by, bool $visible, int $quota ): array {
+		private static function _assemble( array &$appData, array $folder, string $part, array $name, array $by, bool $visible, int $quota, ?callable $admit = null ): array {
 
 			clearstatcache( true, $part );
 
@@ -285,18 +287,28 @@ namespace Nino\Modules\Files {
 
 			$upload = basename( $part, '.part' );
 
-			$added = Store::addFile( $appData, $id, [
-				'folder'	=> $folder['id'],
-				'name'		=> $name['name'],
-				'ext'			=> $name['ext'],
-				'size'		=> $name['size'],
-				'mime'		=> $mime,
-				'sha256'	=> $sha256,
-				'by'			=> $by,
-				'visible'	=> $visible,
-				'final'		=> false,
-				'created'	=> gmdate( Store::TIME ),
-			], $quota, $upload );
+			// The bytes lie under their name before the entry is made (as the uploads of this class always did): where a listener ends the request with a failure in the write, they go and the failure goes on
+			try {
+				$added = Store::addFile( $appData, $id, [
+					'folder'	=> $folder['id'],
+					'name'		=> $name['name'],
+					'ext'			=> $name['ext'],
+					'size'		=> $name['size'],
+					'mime'		=> $mime,
+					'sha256'	=> $sha256,
+					'by'			=> $by,
+					'visible'	=> $visible,
+					'final'		=> false,
+					'created'	=> gmdate( Store::TIME ),
+				], $quota, $upload, $admit );
+			}
+			catch( \Throwable $e ) {
+
+				@unlink( $target );
+				@unlink( self::_owner( $appData, $upload ) );
+
+				throw $e;
+			}
 
 			if( is_string( $added ) === false ) {
 				@unlink( self::_owner( $appData, $upload ) );

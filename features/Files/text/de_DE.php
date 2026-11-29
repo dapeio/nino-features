@@ -155,4 +155,6 @@ return [
 	'[[/_admin/error/files_extension]]'	=> 'Die Endung einer Datei bleibt, wie sie ist: Die Bytes wurden gegen sie geprüft.',
 	'[[/_admin/error/files_version]]'	=> 'Ein Name, der eine Version sagt, sagt weiter eine: Titel.03.ext.',
 	'[[/_admin/error/files_write]]'	=> 'Die Datei konnte auf dem Server nicht gespeichert werden.',
+	'[[/_admin/error/files_held]]'	=> '%s',
+	'[[/_admin/error/files_held_none]]'	=> 'Etwas hält das fest: Diese Datei oder dieser Ordner lässt sich jetzt nicht ändern.',
 ];
