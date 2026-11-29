@@ -277,7 +277,31 @@ function cpPicture( int $width = 40, int $height = 20 ): string {
 }
 
 /**
- *	The text a PDF shows, where pdftotext is there
+ *	Whether pdftotext is missing - and then the pin that reads words through it is NOT run, which is said where it happens, once for each pin, and counted: a missing
+ *	program must not make a pin pass without a word, and must not make it red either. The runner of the CI has no pdftotext (measured there: the pin on the words of
+ *	the preview read an empty text)
+ *
+ *	@param		string		$pin					Which pin, for the line that says it
+ *
+ *	@return 	bool
+ */
+function cpNoPdftotext( string $pin ): bool {
+
+	static $found = null;
+
+	$found ??= trim( (string) shell_exec( 'command -v pdftotext 2>/dev/null' ) ) !== '';
+
+	if( $found === true )
+		return false;
+
+	$GLOBALS['pdfNotes'] = ( $GLOBALS['pdfNotes'] ?? 0 ) + 1;
+	echo "  note - pdftotext is not on the path: the pin on the words of a document ($pin) was NOT run\n";
+
+	return true;
+}
+
+/**
+ *	The text of a PDF as pdftotext reads it
  *
  *	@param		string		$pdf
  *
@@ -685,9 +709,13 @@ $previewed = cpPost( $where4, $both4, 'crm-pdf/preview', $previewBody );
 $layoutPreview = cpPost( $where4, $both4, 'crm-pdf/layout-preview' );
 $leftover = $tempFolder();
 $pdf = (string) base64_decode( (string) ( $previewed[1]['pdf'] ?? '' ), true );
-$words = cpWords( $pdf );
-check( 'the preview of a template that is not saved is a PDF in the answer, as base64: it begins as a PDF does, names the file, and shows the sample values of the vocabulary - a dotted name nested, a name that would stand under a value left out', $previewed[0] === 200 && str_starts_with( $pdf, '%PDF-' ) === true && ( $previewed[1]['file'] ?? '' ) === 'preview.pdf'
-	&& str_contains( $words, $marker ) === true && str_contains( $words, 'LEAF'. $marker ) === true && str_contains( $words, 'CLASH' ) === false && str_contains( $words, 'Header '. $marker ) === true );
+check( 'the preview of a template that is not saved is a PDF in the answer, as base64: it begins as a PDF does and names the file', $previewed[0] === 200 && str_starts_with( $pdf, '%PDF-' ) === true && ( $previewed[1]['file'] ?? '' ) === 'preview.pdf' );
+
+if( cpNoPdftotext( 'the sample values in the preview' ) === false ) {
+
+	$words = cpWords( $pdf );
+	check( '...and it shows the sample values of the vocabulary, in the text and in the header - a dotted name nested, a name that would stand under a value left out', str_contains( $words, $marker ) === true && str_contains( $words, 'LEAF'. $marker ) === true && str_contains( $words, 'CLASH' ) === false && str_contains( $words, 'Header '. $marker ) === true );
+}
 check( '...the layout\'s preview is a PDF the same way', $layoutPreview[0] === 200 && str_starts_with( (string) base64_decode( (string) ( $layoutPreview[1]['pdf'] ?? '' ), true ), '%PDF-' ) === true && ( $layoutPreview[1]['file'] ?? '' ) === 'design.pdf' );
 check( 'the preview writes nothing: the library of the PDF feature is as it was, the template is not stored, no file of the project is a PDF, no temporary file is left, no line of the log is made, and the answer is never cached', cpTree( cpRead( $where4, 'data' ) ) === $libraryBefore && cpRead( $where4, 'template', 'not-saved' ) === null
 	&& $pdfFiles( $sandbox4 ) === $pdfBefore && $leftover === [] && cpLog( $where4, 1 ) === [ 'Save the PDF layout' ] && ( $previewed[3]['/nino/http/response']['header']['Cache-Control'] ?? '' ) === 'no-store' );
@@ -698,7 +726,12 @@ $junk = cpPost( $where4, $both4, 'crm-pdf/preview', [ 'name' => [ 'x' ], 'blocks
 check( 'a preview of what the editor holds is held to what a save is: a name is needed, a block of the library that is not there is named, a body that is no template is refused - and the answer is a refusal, not a PDF', [ $noName[0], $noName[1]['code'] ?? '', $noName[1]['field'] ?? '' ] === [ 400, 'pdf_title', 'name' ]
 	&& [ $wrongBlockPreview[0], $wrongBlockPreview[1]['code'] ?? '' ] === [ 400, 'pdf_block_ref' ] && $junk[0] === 400 && isset( $noName[1]['pdf'] ) === false );
 $inject = cpPost( $where4, $both4, 'crm-pdf/preview', [ 'name' => '<b>[[/document/number]]</b>', 'tag' => '', 'blocks' => [ [ 'type' => 'html', 'html' => '<p>x</p><script>alert(1)</script><p>[[/document/number]]</p>' ] ] ] );
-check( 'HTML and a placeholder in a name and a text are text: the preview is made, and the script of a block does not enter the PDF', $inject[0] === 200 && str_contains( cpWords( (string) base64_decode( (string) $inject[1]['pdf'], true ) ), 'alert(1)' ) === false );
+$injectPdf = (string) base64_decode( (string) ( $inject[1]['pdf'] ?? '' ), true );
+check( 'HTML and a placeholder in a name and a text are text: the preview is made', $inject[0] === 200 && str_starts_with( $injectPdf, '%PDF-' ) === true );
+
+// The words that stay are asked for too: a text that is empty holds no script either, and would pass for it
+if( cpNoPdftotext( 'the script of a block in the preview' ) === false )
+	check( '...and the script of a block does not enter the PDF, whose other words are there', str_contains( cpWords( $injectPdf ), 'alert(1)' ) === false && trim( cpWords( $injectPdf ) ) !== '' );
 unset( $GLOBALS['cpSet'] );
 
 // --- F. where the editor is ---------------------------------------------------------------------------------------
@@ -787,4 +820,5 @@ check( 'the codes that a refused picture can carry have a word of their own, whi
 	&& array_filter( array_keys( $de ), static fn( string $key ): bool => preg_match( '/^(?:pdf\.|error\.pdf_)/', $key ) !== 1 ) === [] );
 
 cpRemove( $features );
+echo ( $GLOBALS['pdfNotes'] ?? 0 ) === 0 ? '' : "\n  note - ". $GLOBALS['pdfNotes']. " pins on the words of a document were NOT run: pdftotext is not on the path\n";
 ninoDone( $a );
