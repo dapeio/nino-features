@@ -122,7 +122,7 @@ return [
 	'[[/_admin/error/crm_elements_unknown]]' => 'There is no such element.',
 	'[[/_admin/error/crm_elements_exists]]' => 'An element of this name exists already.',
 	'[[/_admin/error/crm_elements_value]]' => 'The value of %s is not valid.',
-	'[[/_admin/error/crm_elements_vetoed]]' => 'The element is not deleted: something holds it.',
+	'[[/_admin/error/crm_elements_vetoed]]' => 'The element is not changed or deleted: something holds it.',
 	'[[/_admin/error/crm_elements_failed]]' => 'The element could not be saved.',
 	'[[/_admin/error/crm_clients_id]]' => 'The client is not named.',
 	'[[/_admin/error/crm_clients_unknown]]' => 'There is no such client.',

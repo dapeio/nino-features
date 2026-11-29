@@ -1769,6 +1769,9 @@ $sentences = [
 	'an element that exists, made again' => [ 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'mix', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Mix', 'order' => 1 ] ], '400 crm_elements_exists' ],
 	'a value of the wrong type' => [ 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'mix', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'order' => 'x' ] ], '400 crm_phase_order' ],
 	'a type that is entered and has no file' => [ 'elements/list', [ 'type' => 'crm-probe-values' ], '404 crm_elements_unknown' ],
+	'a type that is entered and has no file, read' => [ 'elements/get', [ 'type' => 'crm-probe-values', 'uri' => 'x', 'locale' => 'de_DE' ], '404 crm_elements_unknown' ],
+	'a type that is entered and has no file, saved' => [ 'elements/save', [ 'type' => 'crm-probe-values', 'uri' => 'x', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'x' ] ], '400 crm_elements_uri' ],
+	'a type that is entered and has no file, deleted' => [ 'elements/delete', [ 'type' => 'crm-probe-values', 'uri' => 'x', 'locale' => 'de_DE' ], '400 crm_elements_uri' ],
 ];
 
 foreach( $sentences as $label => [ $action, $data, $answer ] )
@@ -1778,6 +1781,23 @@ check( 'the field of such a refusal is the one it is about, so that the screen s
 	[ , $other ] = domPost( $a, 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'xx', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'order' => 1 ] ] );
 
 	return ( $body['field'] ?? '' ) === 'uri' && ( $other['field'] ?? '' ) === 'title' && ( $other['code'] ?? '' ) === 'elements_missing_key';
+} )() );
+check( 'the CRM sets the field of each refusal that the kernel sends none for: the language at locale, a uri that is none or not there or taken, and a type that is none, at uri', ( static function() use ( &$a ): bool {
+	$fields = [];
+
+	foreach( [
+		'locale' => [ 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'zz', 'locale' => 'xx_XX', 'isNew' => true, 'fields' => [ 'title' => 'x' ] ] ],
+		'path' => [ 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'a/b', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'order' => 1 ] ] ],
+		'gone' => [ 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'nowhere', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'order' => 1 ] ] ],
+		'read' => [ 'elements/get', [ 'type' => 'crm-phases', 'uri' => 'nowhere', 'locale' => 'de_DE' ] ],
+		'taken' => [ 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'mix', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Mix', 'order' => 1 ] ] ],
+		'type' => [ 'elements/save', [ 'type' => 'crm-probe-values', 'uri' => 'x', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'x' ] ] ],
+		'type read' => [ 'elements/get', [ 'type' => 'crm-probe-values', 'uri' => 'x', 'locale' => 'de_DE' ] ],
+		'type list' => [ 'elements/list', [ 'type' => 'crm-probe-values' ] ],
+	] as $label => [ $action, $data ] )
+		$fields[$label] = domPost( $a, $action, $data )[1]['field'] ?? '';
+
+	return $fields === [ 'locale' => 'locale', 'path' => 'uri', 'gone' => 'uri', 'read' => 'uri', 'taken' => 'uri', 'type' => 'uri', 'type read' => 'uri', 'type list' => 'uri' ];
 } )() );
 }
 catch( \Throwable $e ) {
@@ -5039,7 +5059,7 @@ check( 'a package that breaks when it is told of a new project, and a logbook th
 [ $project, $where, $a, $m ] = domFilled( 'panel' );
 \Nino\Filesystem::putFileContent( $a, '/elements/crm-probe-values.php', [ 'title' => 'Probe', 'model' => [ 'title' => [ 'type' => 'string', 'locale' => true, 'label' => [ 'en_US' => 'T' ] ], 'ref' => [ 'type' => 'element', 'elementType' => '/crm-phases', 'label' => [ 'en_US' => 'R' ] ] ], '*' => [ '*' => [] ] ] );
 domPost( $a, 'elements/save', [ 'type' => 'crm-probe-values', 'uri' => 'three', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'X' ] ] );
-check( 'the sentences of the panel have their codes, each shown by a real request: a reference that points elsewhere is crm_elements_value at its field; a refusal that leaves the element there is crm_elements_vetoed with the listener\'s sentence, whether the listener gave one or not; one that leaves nothing to veto is crm_elements_failed', ( static function() use ( &$a ): bool {
+check( 'the sentences of the panel have their codes, each shown by a real request: a reference that points elsewhere is crm_elements_value at its field; a refusal of a listener is crm_elements_vetoed with the listener\'s sentence, whether the listener gave one or not', ( static function() use ( &$a ): bool {
 	[ $one, $bodyOne ] = domPost( $a, 'elements/save', [ 'type' => 'crm-probe-values', 'uri' => 'one', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'X', 'ref' => '/wrong/x' ] ] );
 	$a['./crm-probe/veto'] = 'silent';
 	[ $two, $bodyTwo ] = domPost( $a, 'elements/delete', [ 'type' => 'crm-probe-values', 'uri' => 'three', 'locale' => 'de_DE' ] );
@@ -5047,19 +5067,44 @@ check( 'the sentences of the panel have their codes, each shown by a real reques
 	[ $three, $bodyThree ] = ( static function() use ( &$a ): array { $answer = []; ninoErrors( static function() use ( &$a, &$answer ): void { $answer = domPost( $a, 'elements/delete', [ 'type' => 'crm-probe-values', 'uri' => 'three', 'locale' => 'de_DE' ] ); } ); return $answer; } )();
 	unset( $a['./crm-probe/veto'] );
 
-	// A 409 of the panel for an element that is not there is no veto: the same translation, asked with the post of one
-	$coded = new \ReflectionMethod( \Nino\Modules\Crm\Values::class, 'coded' );
-	$answer = static function( string $uri ) use ( &$a, $coded ): string {
-		$_POST = [ 'action' => 'elements/delete', 'data' => json_encode( [ 'type' => 'crm-probe-values', 'uri' => $uri ] ) ];
-		$request = [ '/nino/http/response' => [ 'statusCode' => 409, 'body' => [ 'error' => 'The listener says no.' ] ] ];
-		$coded->invokeArgs( null, [ &$a, &$request ] );
-		$_POST = [];
+	return $one === 400 && $bodyOne['code'] === 'crm_elements_value' && $bodyOne['field'] === 'ref' && $bodyOne['params'] === [ 'ref' ] && $two === 409 && $bodyTwo['code'] === 'crm_elements_vetoed' && $three === 409 && $bodyThree['code'] === 'crm_elements_vetoed' && str_contains( (string) $bodyThree['error'], 'The probe keeps it' ) === true;
+} )() );
 
-		return (string) $request['/nino/http/response']['body']['code'];
-	};
+check( 'a refusal of a listener of a save keeps the code the listener gave and its field, and one that gave none is crm_elements_failed; a delete of an element that is not there is no refusal', ( static function() use ( &$a ): bool {
+	$answers = [];
 
-	return $one === 400 && $bodyOne['code'] === 'crm_elements_value' && $bodyOne['field'] === 'ref' && $two === 409 && $bodyTwo['code'] === 'crm_elements_vetoed' && $three === 409 && $bodyThree['code'] === 'crm_elements_vetoed' && str_contains( (string) $bodyThree['error'], 'The probe keeps it' ) === true
-		&& $answer( 'three' ) === 'crm_elements_vetoed' && $answer( 'nothere' ) === 'crm_elements_failed';
+	foreach( [ 'own', 'bare' ] as $refuse ) {
+		$a['./crm-probe/refuse'] = $refuse;
+		$answers[$refuse] = domPost( $a, 'elements/save', [ 'type' => 'crm-probe-values', 'uri' => 'three', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'title' => 'Y' ] ] );
+	}
+
+	unset( $a['./crm-probe/refuse'] );
+
+	return $answers['own'][1]['code'] === 'crm_probe_own' && $answers['own'][1]['field'] === 'title' && $answers['bare'][1]['code'] === 'crm_elements_failed' && domAnswer( $a, 'elements/delete', [ 'type' => 'crm-probe-values', 'uri' => 'nothere', 'locale' => 'de_DE' ] ) === '200 -';
+} )() );
+check( 'a type file that cannot be locked for writing is crm_elements_failed for a save and for a delete: the element is as it was', ( static function() use ( &$a ): bool {
+
+	// The lock of the kernel is a file in /data/.locks; where that is a file, no lock can be taken - the same refusal a disk that cannot be written gives, without the rights of an account to take away
+	$locks = \Nino\Filesystem::path( $a, '/data' ). '/.locks';
+	$aside = $locks. '.aside';
+	$before = \Nino\Elements::queryElements( $a, '/crm-probe-values', [], '*', [] );
+	rename( $locks, $aside );
+	file_put_contents( $locks, '' );
+
+	try {
+		$save = [];
+		$delete = [];
+		ninoErrors( static function() use ( &$a, &$save, &$delete ): void {
+			$save = domPost( $a, 'elements/save', [ 'type' => 'crm-probe-values', 'uri' => 'three', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'title' => 'Y' ] ] );
+			$delete = domPost( $a, 'elements/delete', [ 'type' => 'crm-probe-values', 'uri' => 'three', 'locale' => 'de_DE' ] );
+		} );
+	}
+	finally {
+		unlink( $locks );
+		rename( $aside, $locks );
+	}
+
+	return $save[0] === 400 && $save[1]['code'] === 'crm_elements_failed' && $delete[0] === 409 && $delete[1]['code'] === 'crm_elements_failed' && \Nino\Elements::queryElements( $a, '/crm-probe-values', [], '*', [] ) === $before;
 } )() );
 
 // A reader that lets go after the first wait

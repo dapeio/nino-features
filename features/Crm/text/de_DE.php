@@ -122,7 +122,7 @@ return [
 	'[[/_admin/error/crm_elements_unknown]]' => 'Dieses Element gibt es nicht.',
 	'[[/_admin/error/crm_elements_exists]]' => 'Ein Element mit diesem Namen gibt es schon.',
 	'[[/_admin/error/crm_elements_value]]' => 'Der Wert von %s ist nicht gültig.',
-	'[[/_admin/error/crm_elements_vetoed]]' => 'Das Element wird nicht gelöscht: Etwas hält es fest.',
+	'[[/_admin/error/crm_elements_vetoed]]' => 'Das Element wird nicht geändert oder gelöscht: Etwas hält es fest.',
 	'[[/_admin/error/crm_elements_failed]]' => 'Das Element konnte nicht gespeichert werden.',
 	'[[/_admin/error/crm_clients_id]]' => 'Der Kunde ist nicht benannt.',
 	'[[/_admin/error/crm_clients_unknown]]' => 'Diesen Kunden gibt es nicht.',

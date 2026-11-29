@@ -5,14 +5,14 @@ namespace Nino\Modules\Crm {
 
 	/**
 	 *	Values		The way into the Elements panel of the workbench, and the one class of the core that takes it: what the screens of the values and of the projects take from the panel are its actions -
-	 *						elements/types, list, get, save and delete - answered under the permission of the panel, with the sentences of the panel's codes. This is a bridge until the kernel has a public
+	 *						elements/types, list, get, save and delete - answered under the permission of the panel, with the codes of the CRM in place of the kernel's. This is a bridge until the kernel has a public
 	 *						guard and a public element API: the shell of the workbench (\Nino\Admin\Admin, which guardPerm(), postData() and postString() belong to) is a file only the entry point of the
 	 *						workbench loads, so workbench() loads it, and the api methods of \Nino\Modules\Elements\Admin are called as they are. The guard of the panel starts the daily backup and brings the base texts
 	 *						up to date, as it does for the workbench; a call through here does the same.
 	 *
 	 *						The actions are for the element types that were entered with addType() and for no other: the core enters crm-projects (a screen of its own) and crm-phases (the screen of the values), a
 	 *						package enters its own. A post that names another type, or none, is refused before the panel is asked (404 crm_values_type), so that the endpoint never becomes an editor for the elements
-	 *						of the site. A refusal of the panel that has no code gets one here (coded()), and each sentence of the panel that is translated is pinned by a request.
+	 *						of the site. A refusal of the panel carries the code of the kernel's element API, which coded() turns into the CRM's own, and each of them is pinned by a request.
 	 *
 	 *						Two things the panel does not know are the core's: a project that a package holds (Projects::holds()) is not deleted and its client does not change while it does, and a phase has a key, a
 	 *						title and an order of the shape the screens take. What a package wants of a save is asked with the hook CHECK ('/crm/element/check', [ type, data, refusal ]; a refusal is [ status 400-499,
@@ -364,7 +364,7 @@ namespace Nino\Modules\Crm {
 				return;
 
 			\Nino\Modules\Elements\Admin::apiList( $appData, $request );
-			self::coded( $appData, $request );
+			self::coded( $request, false );
 		}
 
 		/**
@@ -379,7 +379,7 @@ namespace Nino\Modules\Crm {
 				return;
 
 			\Nino\Modules\Elements\Admin::apiGet( $appData, $request );
-			self::coded( $appData, $request );
+			self::coded( $request, false );
 		}
 
 		/**
@@ -433,7 +433,7 @@ namespace Nino\Modules\Crm {
 				}
 			}
 
-			self::coded( $appData, $request );
+			self::coded( $request, true );
 			self::logged( $appData, $request, 'elements/save' );
 		}
 
@@ -452,7 +452,7 @@ namespace Nino\Modules\Crm {
 
 			if( $id === '' ) {
 				\Nino\Modules\Elements\Admin::apiDelete( $appData, $request );
-				self::coded( $appData, $request );
+				self::coded( $request, true );
 				self::logged( $appData, $request, 'elements/delete' );
 				return;
 			}
@@ -545,85 +545,55 @@ namespace Nino\Modules\Crm {
 			if( $through === true )
 				Projects::forgotten( $appData, $id );
 
-			self::coded( $appData, $request );
+			self::coded( $request, true );
 			self::logged( $appData, $request, 'elements/delete' );
 		}
 
 		/**
-		 *	A refusal of the panel that has no code gets one - the panel answers some of its refusals with the sentence of the kernel alone -, and the field it is about where it names one, so that the page
-		 *	says it in its own words at the field. The sentences that are recognised are those of the panel and of the kernel's element store as they are today; each is pinned by a request
+		 *	The code of a refusal of the panel, in the CRM's words: every refusal of the panel carries the code of the kernel's element API (elements_*), and this maps it to the code the screens translate, with the
+		 *	field it is about where the kernel names none. A refusal with no code (a callback that refused without one) is crm_elements_failed, and a code that is not the kernel's element code is left as it is, so that
+		 *	a refusal of a callback keeps its own. Whether the panel was asked to read or to write matters for one code only: a type that is none is an element that is not there for a read, and a uri that is not
+		 *	valid for a write
 		 *
-		 *	@param		array 		&$appData
 		 *	@param		array 		&$request					The answer of the panel
+		 *	@param		bool 			$write						Whether the action is a save or a delete (a get and a list read)
 		 *
 		 *	@return 	void
 		 */
-		private static function coded( array &$appData, array &$request ): void {
+		private static function coded( array &$request, bool $write ): void {
 
 			$body = $request['/nino/http/response']['body'] ?? null;
 
-			if( (int) ( $request['/nino/http/response']['statusCode'] ?? 200 ) < 400 || is_array( $body ) === false || isset( $body['code'] ) === true || is_string( $body['error'] ?? null ) === false )
+			if( (int) ( $request['/nino/http/response']['statusCode'] ?? 200 ) < 400 || is_array( $body ) === false || is_string( $body['code'] ?? '' ) === false )
 				return;
 
-			$error = $body['error'];
-			$data = \Nino\Admin\Admin::postData();
-			$field = '';
+			$kernel = $body['code'] ?? '';
 
-			if( $error === 'invalid type, uri or locale' || $error === 'invalid type or uri' ) {
+			// The one refusal of the panel that sends no code of the kernel's: elements/list of a type that has no file is a bare 404 'unknown type'. A read that is refused with a 404 and no code is that
+			if( $kernel === '' && $write === false && (int) $request['/nino/http/response']['statusCode'] === 404 )
+				$kernel = 'elements_type_unknown';
 
-				$code = match( true ) {
-					$error === 'invalid type, uri or locale' && \Nino\Locales::verifyLocale( $appData, \Nino\Admin\Admin::postString( $data, 'locale' ) ) === false => 'locale',
-					default => 'uri',
-				};
-				$field = $code;
-				$code = 'crm_elements_'. $code;
-			}
-			elseif( str_starts_with( $error, 'not allowed to' ) === true )
-				$code = 'crm_elements_denied';
-			elseif( str_contains( $error, 'does not exist' ) === true || $error === 'unknown type or element' || $error === 'unknown type' || $error === 'element not found' ) {
-				$code = 'crm_elements_unknown';
-				$field = 'uri';
-			}
-			elseif( str_contains( $error, 'already exists' ) === true ) {
-				$code = 'crm_elements_exists';
-				$field = 'uri';
-			}
-			elseif( preg_match( '/^Element reference \'([^\']+)\'/', $error, $found ) === 1 ) {
-				$code = 'crm_elements_value';
-				$field = $found[1];
-			}
-			elseif( (int) $request['/nino/http/response']['statusCode'] === 409 && self::elementStands( $appData, $data ) === true )
-				$code = 'crm_elements_vetoed';
-			else
-				$code = 'crm_elements_failed';
+			// The field the kernel does not send for these: the screen says the refusal at the uri (or the language) it is about
+			[ $code, $field ] = match( $kernel ) {
+				'elements_locale_invalid' => [ 'crm_elements_locale', 'locale' ],
+				'elements_uri_invalid' => [ 'crm_elements_uri', 'uri' ],
+				'elements_type_unknown' => $write === true ? [ 'crm_elements_uri', 'uri' ] : [ 'crm_elements_unknown', 'uri' ],
+				'elements_unknown' => [ 'crm_elements_unknown', 'uri' ],
+				'elements_exists' => [ 'crm_elements_exists', 'uri' ],
+				'elements_insert_not_allowed', 'elements_delete_not_allowed' => [ 'crm_elements_denied', '' ],
+				'elements_reference' => [ 'crm_elements_value', '' ],
+				'elements_vetoed' => [ 'crm_elements_vetoed', '' ],
+				'elements_save_failed', '' => [ 'crm_elements_failed', '' ],
+				default => [ $kernel, '' ],
+			};
+
+			if( $code === ( $body['code'] ?? '' ) )
+				return;
 
 			$request['/nino/http/response']['body']['code'] = $code;
 
 			if( $field !== '' )
 				$request['/nino/http/response']['body']['field'] = $field;
-		}
-
-		/**
-		 *	Whether the element a post names is still there: a refusal of the panel that leaves it is a veto - the reason is the listener's sentence, which the answer carries - and one that does not is a failure
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		array 		$data
-		 *
-		 *	@return 	bool
-		 */
-		private static function elementStands( array &$appData, array $data ): bool {
-
-			$type = \Nino\Admin\Admin::postString( $data, 'type' );
-			$uri = \Nino\Admin\Admin::postString( $data, 'uri' );
-
-			if( $type === '' || $uri === '' )
-				return false;
-
-			foreach( \Nino\Elements::queryElements( $appData, '/'. $type, [], '*', [] ) as $element )
-				if( \Nino\Elements::getElementUriFromUri( (string) ( $element['.uri'] ?? '' ) ) === $uri )
-					return true;
-
-			return false;
 		}
 
 		/**

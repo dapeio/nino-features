@@ -52,6 +52,7 @@ namespace Nino\Modules\CrmProbe {
 
 			// A veto the suite switches on: the element of the probe is not deleted, the way a listener of the kernel's veto says it
 			\Nino\Callbacks::registerCallback( $appData, '/nino/elements/delete/crm-probe-values', [ self::class, 'veto' ] );
+			\Nino\Callbacks::registerCallback( $appData, '/nino/elements/crm-probe-values/update', [ self::class, 'refuse' ] );
 
 			// One listener for every hook there is: what it was asked is kept for the suite, and it answers as the suite steers it for that hook
 			foreach( [ \Nino\Modules\Crm\Clients::ADDED, \Nino\Modules\Crm\Clients::CHANGED, \Nino\Modules\Crm\Clients::ACTIVE, \Nino\Modules\Crm\Erasure::HOLDS, \Nino\Modules\Crm\Erasure::DELETED, \Nino\Modules\Crm\Wipe::WIPED,
@@ -133,6 +134,23 @@ namespace Nino\Modules\CrmProbe {
 			}
 
 			return $typeData;
+		}
+
+		/**
+		 *	A refusal of a save that the suite switches on: it names the title, with a code of the probe's own or with none
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		mixed			&$typeData
+		 *
+		 *	@return 	mixed
+		 */
+		public static function refuse( array &$appData, mixed &$typeData ): mixed {
+
+			return match( $appData['./crm-probe/refuse'] ?? '' ) {
+				'own' => \Nino\Elements::refuse( $appData, 'title', 'The probe says no.', 'crm_probe_own' ),
+				'bare' => \Nino\Elements::refuse( $appData, 'title', 'The probe says no.' ),
+				default => $typeData,
+			};
 		}
 
 		/**
