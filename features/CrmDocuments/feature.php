@@ -34,7 +34,16 @@ return [
 				'de_DE' => 'Die Belege eines Jahres als CSV und die PDF-Dateien eines Jahres oder einer Auswahl als ZIP, für den Steuerberater.',
 			],
 		],
-		'panel' => [],
+		'panel' => [
+			'/crm#documents' => [
+				'en_US' => 'The page Documents of the CRM: list, figures, settings, a document and the editor of a draft, the tab Documents of clients and projects, and five tiles of the overview.',
+				'de_DE' => 'Die Seite Belege des CRM: Liste, Zahlen, Einstellungen, ein Beleg und der Editor eines Entwurfs, der Reiter Belege an Kunden und Projekten und fünf Kacheln der Übersicht.',
+			],
+			'crm-documents/restore-file' => [
+				'en_US' => 'Makes the file of a finalised document again where it is gone and writes it only if it has the stored hash; the button stands on the card of the document.',
+				'de_DE' => 'Erzeugt die Datei eines festgeschriebenen Belegs neu, wo sie fehlt, und schreibt sie nur mit dem gespeicherten Hash; der Knopf steht an der Karte des Belegs.',
+			],
+		],
 		'callbacks' => [
 			'/pdf/template/uses' => [
 				'en_US' => 'Answers which templates of Pdf documents name, so that a template that a document names is not deleted.',

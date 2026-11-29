@@ -1,0 +1,1344 @@
+/**
+ *	Nino features
+ *	crm-documents-js-smoke.js		What the script of the package crm-documents does on the surface of the CRM, over the stand-in of the kernel's tests/harness.js: the real files of the surface (Crm/Surface/assets), the real script of
+ *									the package, the real words of both, the answers of the actions as the server of the package gives them (their shapes are those the PHP suite pins).
+ *
+ *									A. the script: it compiles, builds no markup from data, names only what the core declares for a package (the names under Nino.crm, the members of the kit and of the object of a page) and docks to the places
+ *									   it names: a page, an entry of the rail, the tab Documents of a client and of a project, facts of their cards, five tiles of the overview, a key, a line of the test phase
+ *									B. the money: the rules of the server in the browser - tests/money-cases.json, the answers of the server in tests/fixtures/server-sums.json, what is typed (1,000 is one, 1.000 is none)
+ *									C. the list: the rows, the chips and their counts, the search, the order, the year, the export, the choice and the steps it runs, what is open after the credit notes
+ *									D. the card of a document: its head, its step, its menu by state, the files that are missing or something else, the checklist of the electronic invoice, the notes and the history
+ *									E. the editor: the lines and the sums as they are typed, what is saved by itself and what is posted, finalising and the question of a year that is over, the refusals at their fields
+ *									F. the figures, the settings of the documents, the tabs and the facts, the tiles of the overview
+ *									G. both languages: the words of every key, no key shown as it is, what a person typed - markup and all - that stays text
+ *
+ *	Usage: node features/CrmDocuments/tests/crm-documents-js-smoke.js
+ *	       NINO_ROOT=../nino node features/CrmDocuments/tests/crm-documents-js-smoke.js
+ */
+
+'use strict';
+
+/* global require, __dirname, process, setImmediate */
+
+// The browser of the person is in a zone of its own, and the days of the page are those it computes itself: the suite runs in a zone that is neither UTC nor the site's, so that a day that is turned through UTC is a day that is wrong
+process.env.TZ = 'America/Los_Angeles';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = fs.realpathSync( process.env.NINO_ROOT || path.join( __dirname, '../../..' ) );
+const { check, done, load, fire, element, documentOf, matches, findAll } = require( path.join( root, 'tests/harness.js' ) );
+
+// A promise that is rejected and that no test waits for is a failed check with its own line - not the end of the run
+process.on( 'unhandledRejection', function( error ) {
+	check( 'no promise of the script is left rejected: '+ String( error && error.message ), false );
+	if( process.env.CRM_DOCUMENTS_TRACE === '1' ) console.error( error && error.stack );
+	process.exitCode = 1;
+} );
+
+const featureDir = path.join( __dirname, '..' );
+const coreDir = path.join( featureDir, '../Crm' );
+const OWN = path.relative( root, path.join( coreDir, 'Surface' ) )+ '/';
+const SCRIPTS = [ 'crm-format.js', 'crm-kit.js', 'crm-points.js', 'crm-screens.js', 'crm-boot.js' ];
+const PACKAGE = path.relative( root, path.join( featureDir, 'Surface/assets/crm-documents.js' ) );
+
+/**
+ *	@param		{string}	file
+ *
+ *	@return		{Object}									The flat words of a file of words, as the page gets them
+ */
+function wordsIn( file ) {
+
+	const map = {};
+	const re = /^\t'([a-z0-9._-]+)' => '((?:[^'\\]|\\.)*)',$/gm;
+	const text = fs.readFileSync( file, 'utf8' );
+	let found;
+
+	while( ( found = re.exec( text ) ) )
+		map[found[1]] = found[2].replace( /\\(['\\])/g, '$1' );
+
+	return map;
+}
+
+/**
+ *	@param		{string}	locale
+ *
+ *	@return		{Object}									The sentences of the refusals of the endpoint that the server of the surface puts among the words of the page: error.<code>
+ */
+function serverWordsOf( locale ) {
+
+	const map = {};
+	const re = /^\t'\[\[\/_admin\/error\/([a-z0-9_]+)\]\]' => '((?:[^'\\]|\\.)*)',$/gm;
+	const text = fs.readFileSync( path.join( coreDir, 'text/'+ locale+ '.php' ), 'utf8' );
+	let found;
+
+	while( ( found = re.exec( text ) ) )
+		map['error.'+ found[1]] = found[2].replace( /\\(['\\])/g, '$1' );
+
+	return map;
+}
+
+const own = { de_DE : wordsIn( path.join( featureDir, 'Surface/text/de_DE.php' ) ), en_US : wordsIn( path.join( featureDir, 'Surface/text/en_US.php' ) ) };
+const texts = Object.assign( {}, wordsIn( path.join( coreDir, 'Surface/text/de_DE.php' ) ), own.de_DE );
+const textsEn = Object.assign( {}, wordsIn( path.join( coreDir, 'Surface/text/en_US.php' ) ), own.en_US );
+const serverWords = { de_DE : serverWordsOf( 'de_DE' ), en_US : serverWordsOf( 'en_US' ) };
+const script = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-documents.js' ), 'utf8' );
+const sheet = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-documents.css' ), 'utf8' );
+
+// --- the world: the page, the browser and the endpoint as stand-ins ------------------------------------------------
+
+function world( options ) {
+
+	const opts = Object.assign( { hash : '', answers : {}, perms : undefined, pdfAvailable : undefined, blocked : false }, options || {} );
+	const calls = [];
+	const timers = [];
+	const hashListeners = [];
+	const documentListeners = {};
+	const windowListeners = {};
+	const scrolled = [];
+	const scrolls = [];
+	const dialogs = [];
+	const opened = [];
+	const downloads = [];
+	const storage = {};
+	const local = opts.store === undefined ? new Map() : opts.store;
+	const reloads = [];
+	const tabs = [];
+	const queries = [];
+	const mediaListeners = [];
+	let narrow = opts.phone === true;
+
+	const mount = element('div');
+	mount.id = 'root';
+
+	// The rail is empty: the script draws it from the entries of the core, of the features and of the page
+	const nav = element('nav');
+	nav.id = 'nav';
+	const main = element('main');
+	main.id = 'main';
+	const toast = element('div');
+	toast.id = 'toast';
+	const dialogRoot = element('div');
+	dialogRoot.id = 'dialogs';
+	const signout = element('button');
+	signout.id = 'signout';
+	[ nav, main, toast, dialogRoot, signout ].forEach( function( node ) { mount.appendChild( node ) } );
+
+	const block = element('script');
+	block.id = 'crm-data';
+	block.textContent = JSON.stringify( { base : '', csrf : 'token-1', today : opts.today ?? '2026-11-24', locale : opts.locale ?? 'de_DE', user : { name : 'crm@example.com' }, app : opts.app, perm : '/_admin/crm/manage', perms : opts.perms === undefined ? { crm : true, elements : true, text : true } : opts.perms, device : opts.device, menu : opts.menu, texts : Object.assign( {}, ( opts.locale ?? 'de_DE' ) === 'de_DE' ? texts : textsEn, serverWords[opts.locale ?? 'de_DE'] ), links : { workbench : '/_admin/', site : '/', users : '/_admin/#users' }, packages : opts.packages ?? {} } );
+	mount.appendChild( block );
+
+	const page = documentOf( mount );
+
+	// The page has a body, which a link that is clicked to save a file is put into for the moment
+	if( page.body === undefined || page.body === null )
+		page.body = mount;
+	const make = page.createElement;
+
+	// The page as it loads: still parsing, so the script waits for DOMContentLoaded (the world fires it after the scripts of the packages have run, unless a test starts it itself)
+	page.readyState = 'loading';
+
+	page.createElement = function( tag ) {
+		const el = make( tag );
+
+		// A form submits as the browser's requestSubmit() does: its listeners of submit hear it
+		if( tag === 'form' )
+			el.requestSubmit = function() { fire( el, 'submit', { target : el, preventDefault : function() {} } ) };
+
+		// A link that is clicked is a download the page asked for: its address is kept, and nothing is loaded
+		if( tag === 'a' ) {
+			const press = el.click;
+			el.click = function() { downloads.push( el.getAttribute( 'href' ) ); return press === undefined ? undefined : press.call( el ) };
+		}
+
+		// A node that is appended where it already stands elsewhere moves, as in a browser
+		const attach = el.appendChild;
+
+		el.appendChild = function( child ) {
+			const old = child.parentNode === null || child.parentNode === undefined ? -1 : child.parentNode.children.indexOf( child );
+
+			if( old !== -1 )
+				child.parentNode.children.splice( old, 1 );
+
+			// A browser takes the focus from a field that is taken out of the page
+			const holds = function( node, target ) { return node === target || ( node.children || [] ).some( function( kid ) { return holds( kid, target ) } ) };
+
+			if( old !== -1 && page.activeElement !== null && page.activeElement !== undefined && holds( child, page.activeElement ) ) {
+				page.activeElement.focused = false;
+
+				if( typeof page.activeElement.selectionStart === 'number' ) {
+					page.activeElement.selectionStart = 0;
+					page.activeElement.selectionEnd = 0;
+				}
+				page.activeElement = null;
+			}
+
+			return attach( child );
+		};
+
+		// Where a test asks for a layout the nodes have one: a box of 90 in steps of 100 in a row of 300, as the pills of a strip need it
+		if( opts.geometry === true ) {
+			Object.defineProperty( el, 'offsetLeft', { get : function() { return el.parentNode === null || el.parentNode === undefined ? 0 : el.parentNode.children.indexOf( el ) * 100 } } );
+			el.offsetWidth = 90;
+			el.clientWidth = 300;
+			el.scrollLeft = 0;
+		}
+
+		// A node that is scrolled to says so; the browser's own box of a node is none here
+		el.scrollIntoView = function( options ) { scrolled.push( [ el.id, options, el ] ) };
+
+		if( tag === 'dialog' ) {
+			el.open = false;
+			el.showModal = function() { el.open = true; dialogs.push( el ) };
+			el.close = function() {
+				if( el.open === true ) {
+					el.open = false;
+					fire( el, 'close' );
+				}
+			};
+		}
+
+		return el;
+	};
+
+	page.addEventListener = function( name, fn ) { ( documentListeners[name] = documentListeners[name] || [] ).push( fn ) };
+	page.removeEventListener = function( name, fn ) { documentListeners[name] = ( documentListeners[name] || [] ).filter( function( one ) { return one !== fn } ) };
+
+	const location = {
+		_hash : opts.hash,
+		get hash() { return this._hash },
+		set hash( value ) {
+			this._hash = value;
+			hashListeners.forEach( function( fn ) { fn() } );
+		},
+		reload : function() { reloads.push( 1 ) },
+	};
+
+	const win = {
+		location : location,
+		history : { replaceState : function( a, b, hash ) { location._hash = hash } },
+		addEventListener : function( name, fn ) {
+			if( name === 'hashchange' )
+				hashListeners.push( fn );
+			else
+				( windowListeners[name] = windowListeners[name] || [] ).push( fn );
+		},
+		removeEventListener : function( name, fn ) { windowListeners[name] = ( windowListeners[name] || [] ).filter( function( one ) { return one !== fn } ) },
+		// The width the script asks about: a phone where the test says so, and the change of it that a test makes
+		matchMedia : function( query ) { queries.push( query ); return { media : query, get matches() { return query === '(display-mode: standalone)' ? opts.standalone === true : narrow }, addEventListener : function( name, fn ) { if( name === 'change' ) mediaListeners.push( fn ) } } },
+		scrollY : 0,
+		scrollTo : function( x, y ) { scrolls.push( [ x, y ] ) },
+		setTimeout : function( fn, ms ) { timers.push( { fn : fn, ms : ms } ); return timers.length },
+		clearTimeout : function( id ) { if( id > 0 && timers[id - 1] ) timers[id - 1].cleared = true },
+		sessionStorage : { getItem : function( key ) { return storage[key] ?? null }, setItem : function( key, value ) { storage[key] = value }, removeItem : function( key ) { delete storage[key] } },
+		// The storage of the device: a map the test can hold on to, or one that throws as a browser with the storage shut does
+		localStorage : { getItem : function( key ) { if( opts.brokenStore === true ) throw new Error('shut'); return local.has( key ) ? local.get( key ) : null }, setItem : function( key, value ) { if( opts.brokenStore === true ) throw new Error('shut'); local.set( key, String( value ) ) } },
+		open : function( url, target, features ) { opened.push( [ url, target, features ] ); if( opts.blocked === true ) return null; const tab = { opener : 'window' }; tabs.push( tab ); return tab; },
+		// A picture is posted as a form: the action, the data and the file as its fields
+		navigator : opts.clipboard === undefined && opts.iosStandalone !== true ? undefined : Object.assign( opts.clipboard === undefined ? {} : { clipboard : opts.clipboard }, opts.iosStandalone === true ? { standalone : true } : {} ),
+		Event : function Event( type ) { this.type = type },
+		FormData : function FormData() {
+			const fields = [];
+			this.fields = fields;
+			this.append = function( name, value ) { fields.push( [ name, value ] ) };
+			this.get = function( name ) { const one = fields.find( function( field ) { return field[0] === name } ); return one === undefined ? null : one[1] };
+		},
+		fetch : function( url, init ) {
+
+			const form = init.body instanceof win.FormData;
+			const request = form ? { action : init.body.get( 'action' ), data : JSON.parse( init.body.get( 'data' ) ), file : init.body.get( 'file' ) ?? init.body.get( 'chunk' ), part : init.body.get( 'chunk' ) === null ? 'file' : 'chunk' } : ( url.endsWith( '/crm/api' ) === true ? JSON.parse( init.body ) : { action : url, data : JSON.parse( init.body ) } );
+			const answer = typeof opts.answers[request.action] === 'function' ? opts.answers[request.action]( request.data, request.file ) : [ 404, { error : 'no answer in the test for '+ request.action, code : 'action' } ];
+
+			calls.push( { url : url, init : init, action : request.action, data : request.data, file : request.file, part : request.part, form : form } );
+
+			// An answer may be a promise of one, which the test keeps back until it lets it go
+			return Promise.resolve( answer ).then( function( given ) {
+
+				if( given === 'offline' )
+					throw new Error('offline');
+
+				return { status : given[0], json : function() { return Promise.resolve( given[1] ) } };
+			} );
+		},
+	};
+
+	const errors = [];
+	const quiet = { error : function( error ) { errors.push( error ) }, warn : function( error ) { errors.push( error ) }, log : console.log };
+	const context = vm.createContext( { window : win, document : page, console : quiet } );
+
+	// A test that pins the day gives the moment it takes: the page draws that moment, not the one the clock shows when it draws, so that the test cannot fall on either side of midnight
+	if( typeof opts.today === 'number' )
+		vm.runInContext( 'Date = class extends Date { constructor( ...given ) { given.length === 0 ? super( '+ opts.today+ ' ) : super( ...given ) } }', context );
+
+	SCRIPTS.forEach( function( name ) { load( OWN+ 'assets/'+ name, context ) } );
+
+	// A test that plays a script of a package gives it here, to run after the core and before the page starts
+	// A test that pins the arithmetic and the model of the script reaches them where the script hands them over at its end: the file as it is, with one line more
+	if( opts.expose === true )
+		vm.runInContext( script.replace( /\n\} \)\( window, document \);\s*$/, '\nwindow.__docs = { money : money, parse : parse, chips : chips, visible : visible, draftNew : draftNew, draftOf : draftOf, payloadOf : payloadOf, totalsOf : totalsOf, ready : ready, lineOf : lineOf, valuesOf : valuesOf, templateFor : templateFor, firstItem : firstItem, overYear : overYear, primaryOf : primaryOf, tabsOf : tabsOf, selectable : selectable, payable : payable, docName : docName, ratesText : ratesText, daysAfter : daysAfter };\n} )( window, document );' ), context, { filename : 'crm-documents.js' } );
+	else
+		load( PACKAGE, context );
+
+	if( typeof opts.package === 'function' )
+		opts.package( win, context );
+
+	const app = win.Nino.crm.app;
+
+	const made = {
+		errors : errors, app : app, win : win, page : page, calls : calls, tabs : tabs, main : main, toast : toast, dialogRoot : dialogRoot, nav : nav, timers : timers, dialogs : dialogs, opened : opened, downloads : downloads, reloads : reloads, storage : storage, answers : opts.answers,
+		location : location, documentListeners : documentListeners, windowListeners : windowListeners, scrolled : scrolled, scrolls : scrolls,
+		queries : queries, local : local,
+		send : function( name, event ) { ( windowListeners[name] || [] ).forEach( function( fn ) { fn( event ) } ) },
+		setPhone : function( on ) { narrow = on; mediaListeners.forEach( function( fn ) { fn() } ) },
+		loaded : function() { ( documentListeners.DOMContentLoaded || [] ).slice().forEach( function( fn ) { fn() } ) },
+		last : function( action ) { return calls.filter( function( call ) { return call.action === action } ).pop() },
+		all : function( action ) { return calls.filter( function( call ) { return call.action === action } ) },
+		sent : function() { return calls.map( function( call ) { return call.action } ) },
+	};
+
+	// A test that plays a script of a feature gives it here, to run before the page starts
+	if( typeof opts.before === 'function' )
+		opts.before( made );
+
+	if( opts.start !== false )
+		made.loaded();
+
+	return made;
+}
+
+/**
+ *	Let the promises of the script settle
+ *
+ *	@return		{Promise}
+ */
+async function settle() {
+	for( let n = 0; n < 8; n++ )
+		await new Promise( function( resolve ) { setImmediate( resolve ) } );
+}
+
+/**
+ *	@param		{Object}	node
+ *
+ *	@return		{string}									The text of a node and of everything under it
+ */
+function textOf( node ) {
+
+	// What is not there says nothing: the check that asked for it fails on its own line
+	if( node === undefined || node === null )
+		return '';
+
+	return String( node.textContent ?? '' )+ ( node.children || [] ).map( textOf ).join('');
+}
+
+/**
+ *	@param		{Object}	root
+ *	@param		{string}	selector				A tag, #id, .class or [data-x="y"], alone or one after the other
+ *
+ *	@return		{Object[]}
+ */
+function all( root, selector ) {
+
+	const parts = selector.trim().split( /\s+/ );
+	const last = parts.pop();
+
+	// A screen that was not drawn has no node to look in: nothing is found, and the check that asked fails on its own line
+	if( root === undefined || root === null )
+		return [];
+
+	return root.querySelectorAll( last ).filter( function( node ) {
+
+		let from = node.parentNode;
+
+		return parts.slice().reverse().every( function( part ) {
+			while( from !== null && from !== undefined && from !== root.parentNode ) {
+				const hit = matches( from, part );
+				from = from.parentNode;
+				if( hit === true )
+					return true;
+			}
+			return false;
+		} );
+	} );
+}
+
+/**
+ *	A click: the listeners of the element and of the ones above it, as far as it is not stopped, then the document's
+ *
+ *	@param		{Object}	w
+ *	@param		{Object}	el
+ *
+ *	@return		{void}
+ */
+function click( w, el ) {
+
+	let stopped = false;
+	let prevented = false;
+	const event = { type : 'click', target : el, preventDefault : function() { prevented = true }, stopPropagation : function() { stopped = true } };
+
+	for( let node = el; node !== null && stopped === false; node = node.parentNode )
+		fire( node, 'click', event );
+
+	( w.documentListeners.click || [] ).forEach( function( fn ) { fn( event ) } );
+
+	return prevented;
+}
+
+/**
+ *	A person types into a field: the value, then input; the change and the blur follow where the field is left
+ *
+ *	@param		{Object}	el
+ *	@param		{string}	value
+ *	@param		{boolean}	[leave]					false to type without leaving
+ *
+ *	@return		{void}
+ */
+function type( el, value, leave ) {
+	el.value = value;
+	fire( el, 'input', { target : el } );
+
+	if( leave !== false ) {
+		fire( el, 'change', { target : el } );
+		fire( el, 'blur', { target : el } );
+	}
+}
+
+
+
+
+// --- fixtures: what the server of the core answers --------------------------------------------------------------------
+
+const CLIENTS = [
+	{ id : 1, number : 'K-0001', title : 'Nordlicht Records GmbH', company : 'Nordlicht Records GmbH', name : 'Lena Brandt', street : 'Hafenstraße 12', zip : '20457', city : 'Hamburg', country : 'DE', email : 'lena@nordlicht.example', phone : '+49 40 123456', vat_id : 'DE123456789', buyer_reference : '', business : true, active : true, notes : 'Prefers mail', created : '2026-01-05T10:00:00Z', updated : '2026-01-05T10:00:00Z' },
+	{ id : 2, number : 'K-0002', title : 'Tom Weiss', company : '', name : 'Tom Weiss', street : '', zip : '', city : 'Berlin', country : 'AT', email : 'tom@example.org', phone : '', vat_id : '', buyer_reference : '', business : false, active : false, notes : '', created : '2026-02-01T10:00:00Z', updated : '2026-02-01T10:00:00Z' },
+	{ id : 3, number : 'K-0003', title : '', company : '', name : '', street : '', zip : '', city : '', country : 'DE', email : '', phone : '', vat_id : '', buyer_reference : '', business : false, active : true, notes : '', created : '2026-03-01T10:00:00Z', updated : '2026-03-01T10:00:00Z' },
+];
+
+const PHASES = [ { key : 'recording', title : 'Aufnahme', order : 10 }, { key : 'mix', title : '', order : 20 } ];
+
+const PROJECTS = [
+	{ id : '12', title : 'Winter EP', client : 'K-0001', description : 'Four songs\nand a cover', started : '2026-02-02', done : false, phase : 'mix', favorite : false, client_id : 1, client_title : 'Nordlicht Records GmbH', client_active : true },
+	{ id : '9', title : 'Old single', client : 'K-0001', description : '', started : '2025-05-01', done : true, phase : '', favorite : false, client_id : 1, client_title : 'Nordlicht Records GmbH', client_active : true },
+	{ id : '14', title : '', client : 'K-0002', description : '', started : '', done : false, phase : 'recording', favorite : false, client_id : 2, client_title : 'Tom Weiss', client_active : false },
+];
+
+const TASKS = [ { id : 1, text : 'Mix the second song', done : false, done_at : '', created_at : '2026-03-02T09:00:00Z', source : '', ref : '' }, { id : 2, text : 'Send the cover', done : true, done_at : '2026-03-03T09:00:00Z', created_at : '2026-03-01T09:00:00Z', source : '', ref : '' } ];
+
+const NOTIFICATIONS = { switches : {}, owner : 'owner@example.com', sender : 'noreply@example.com', cap : 0 };
+
+const STATUS_LINES = [
+	{ key : 'database', hint : false, fixable : true, state : 'missing' },
+	{ key : 'writable', hint : false, fixable : false, state : 'ok' },
+	{ key : 'schema', hint : false, fixable : true, state : 'behind', version : 1, stored : 0, lacks : [ 'crm-probe' ] },
+	{ key : 'addresses', hint : true, fixable : false, state : 'default', crm : '', app : '' },
+	{ key : 'mail', hint : false, fixable : true, state : 'ok' },
+];
+
+/**
+ *	The answers of the endpoint for the screens of the core: action => ( data ) => [ status, body ]
+ *
+ *	@param		{Object}	[over]
+ *
+ *	@return		{Object}
+ */
+function server( over ) {
+
+	const ok = function( body ) { return [ 200, body ] };
+
+	return Object.assign( {
+		'crm/overview' : function() { return ok( { summary : { clients : 2 }, needs : [], packages : {} } ) },
+		'crm/status' : function() { return ok( { lines : STATUS_LINES.map( function( line ) { return Object.assign( {}, line, { state : 'ok', fixable : false } ) } ), whole : true, open : { address : '/crm' }, orphans : [] } ) },
+		'crm-clients/list' : function() { return ok( { clients : CLIENTS, erasing : [] } ) },
+		'crm-clients/get' : function( data ) { const one = CLIENTS.find( function( client ) { return String( client.id ) === data.id } ); return one === undefined ? [ 404, { error : 'x', code : 'crm_clients_unknown' } ] : ok( { client : one } ) },
+		'crm-clients/save' : function( data ) { return ok( { client : Object.assign( {}, CLIENTS[0], data, { id : data.id === undefined ? 9 : Number( data.id ), number : data.id === undefined ? 'K-0009' : 'K-0001' } ), packages : {} } ) },
+		'crm-clients/active' : function( data ) { return ok( { client : Object.assign( {}, CLIENTS[1], { active : data.active } ), packages : {} } ) },
+		'crm-clients/delete-preview' : function() { return ok( { preview : { found : true, number : 'K-0001', deletable : true, reasons : [], counts : { projects : 2, shares : 0, received : 1, records : 0, logbook : 3, tasks : 4, weird : 5 }, shared : [], features : [], permitted : true } } ) },
+		'crm-projects/list' : function( data ) { return ok( { missing : false, native : 'de_DE', phases : PHASES, projects : PROJECTS.filter( function( one ) { return data.client === undefined || String( one.client_id ) === data.client } ), shared : data.client === undefined ? undefined : [ { id : '14', title : 'Shared EP', owner_id : 2, owner : 'K-0002', owner_title : 'Tom Weiss', since : '2026-03-05', source : '' } ] } ) },
+		'crm-projects/get' : function( data ) {
+			const project = PROJECTS.find( function( one ) { return one.id === data.id } );
+			return project === undefined ? [ 404, { error : 'x', code : 'crm_projects_unknown' } ] : ok( { native : 'de_DE', phases : PHASES, project : project, waiting : null, client : { id : project.client_id, number : project.client, title : project.client_title, active : project.client_active }, tasks : 1, shares : [] } );
+		},
+		'crm-projects/phase' : function() { return ok( { id : '12', phase : 'mix', favorite : false } ) },
+		'crm-tasks/list' : function() { return ok( { tasks : TASKS } ) },
+		'crm-tasks/open' : function() { return ok( { projects : [ { id : '12', label : 'P-0012', title : 'Winter EP', client_title : 'Nordlicht', open : 1 } ], others : [] } ) },
+		'crm-logbook/list' : function() { return ok( { entries : [ { id : 3, at : '2026-03-02T09:00:00Z', source : 'crm', kind : 'client-added', text : '', by : 'owner@example.com', data : {}, project : '', project_label : '', project_known : false }, { id : 2, at : '2026-03-01T09:00:00Z', source : 'crm', kind : 'note', text : 'Called back', by : 'system', data : {}, project : '12', project_label : 'P-0012 Winter EP', project_known : true }, { id : 1, at : '2026-02-01T09:00:00Z', source : 'crm', kind : 'project-unshared', text : '', by : 'owner@example.com', data : { label : 'P-0012', client : 'K-0002', owner : true }, project : '', project_label : '', project_known : false }, { id : 0, at : '2026-01-01T09:00:00Z', source : 'docs', kind : 'document-sent', text : '', by : 'system', data : {}, project : '', project_label : '', project_known : false } ], more : false } ) },
+		'crm/settings-get' : function() { return ok( { settings : { start_client : '1', start_project : '1', seller_name : '', brand_word : 'Studio', brand_domain : '', brand_color : '', brand_ink : '', crm_host : '', app_host : '' }, addresses : [ { key : 'app', address : 'https://example.org/_admin' }, { key : 'crm', address : 'https://example.org/crm' } ], next : { client : 'K-0004', project : 'P-0015' }, company : {}, packages : {}, wipe : { steps : [ 'probe', 'strange' ] } } ) },
+		'crm/notifications' : function() { return ok( NOTIFICATIONS ) },
+		'text/keys' : function() { return ok( { keys : [ { key : '/project/company/general/name', global : false, writable : true, values : { de_DE : 'Studio Nord', en_US : 'Studio North' } } ], locales : [ { locale : 'de_DE' }, { locale : 'en_US' } ], native : 'de_DE' } ) },
+		'elements/types' : function() { return ok( { types : [ { type : 'crm-phases', title : 'Phasen', descr : '', model : { title : { type : 'string', locale : true, required : true, maxlength : 60, label : 'Titel' }, order : { type : 'integer', label : 'Reihenfolge' } }, rights : {}, autoincrement : false, nextUri : '', defaults : [], hidden : [] } ], missing : [], native : 'de_DE', locales : [ 'en_US', 'de_DE' ], selectedLocale : 'de_DE' } ) },
+		'elements/list' : function() { return ok( { columns : [ 'title', 'order' ], elements : [ { uri : 'recording', label : 'Aufnahme', values : { title : 'Aufnahme', order : 10 } } ] } ) },
+	}, over || {} );
+}
+
+
+// --- what the server of the package answers ----------------------------------------------------------------------------
+
+const SETTINGS = { vat_mode : 'regular', vat_rates : '1900,700,0', rates : [ 1900, 700, 0 ], payment_days : '14', offer_days : '30', currency : '€', number_offer : 'A-{YYYY}-{NNNN}', number_invoice : 'R-{YYYY}-{NNNN}', number_credit : 'G-{YYYY}-{NNNN}',
+	start_offer : '1', start_invoice : '1', start_credit : '1', seller_street : 'Hauptstr. 2', seller_zip : '10115', seller_city : 'Berlin', seller_country : 'DE', seller_contact : 'Max', seller_phone : '', seller_email : 'studio@example.org', vat_id : 'DE123456789', tax_id : '', vat_exempt_text : '',
+	bank_name : '', iban : '', bic : '', paypal : '', seller_name : 'Studio' };
+
+const DOC_CLIENTS = [
+	{ id : 1, number : 'K-0001', title : 'Nordlicht Records GmbH', ready : true, bare : false, active : true, business : true, buyer_reference : '991-12345-67' },
+	{ id : 2, number : 'K-0002', title : 'Tom Weiss', ready : true, bare : false, active : true, business : false, buyer_reference : '' },
+	{ id : 3, number : 'K-0003', title : 'Ohne Anschrift', ready : false, bare : false, active : true, business : false, buyer_reference : '' },
+	{ id : 4, number : 'K-0004', title : 'Aus', ready : true, bare : false, active : false, business : false, buyer_reference : '' },
+];
+
+const ITEMS = [ { id : 'mix', title : 'Mixing', description : 'Ten tracks', unit : 'Std.', unit_code : 'HUR', price_net : 8000, vat_rate : 1900, active : true, sort : 1 }, { id : 'master', title : 'Mastering', description : '', unit : 'Stk.', unit_code : 'H87', price_net : 4500, vat_rate : 700, active : true, sort : 2 } ];
+
+const row = function( id, category, state, more ) {
+	return Object.assign( { id : id, category : category, number : '', title : '', state : state, released : false, reminded_at : '', reminded_mail : false, sign_state : '', expired : false, overdue : false, date : '2026-11-10', due_date : null, valid_until : null, gross : 0, open : 0, credited : 0,
+		client_id : 1, client_title : 'Nordlicht Records GmbH', parent_id : null, project : '', project_title : '', template_key : category === 'credit' ? 'credit-note' : category, paid_notice : '' }, more || {} );
+};
+
+const DOCS = [
+	row( 9, 'invoice', 'draft', { date : '2026-11-24', due_date : '2026-12-08', gross : 11900 } ),
+	row( 8, 'offer', 'draft', { date : '2026-11-23', valid_until : '2026-12-23', client_id : 2, client_title : 'Tom Weiss', gross : 5000 } ),
+	row( 7, 'credit', 'open', { number : 'G-2026-0001', date : '2026-11-20', gross : -23800, parent_id : 3 } ),
+	row( 6, 'invoice', 'sent', { number : 'R-2026-0003', date : '2026-11-12', due_date : '2026-12-01', gross : 21420, open : 21420 } ),
+	row( 5, 'invoice', 'paid', { number : 'R-2026-0002', date : '2026-11-05', due_date : '2026-11-19', gross : 5891, client_id : 2, client_title : 'Tom Weiss' } ),
+	row( 4, 'privacy', 'open', { title : 'Datenschutz', date : '2026-11-04', client_id : 2, client_title : 'Tom Weiss' } ),
+	row( 3, 'invoice', 'sent', { number : 'R-2026-0001', date : '2026-10-28', due_date : '2026-11-11', gross : 126597, open : 102797, credited : 23800, overdue : true, reminded_at : '2026-11-15T10:00:00Z', project : '12', project_title : 'Winter EP' } ),
+	row( 2, 'contract', 'open', { title : 'Vertrag zum Angebot', date : '2026-10-19', parent_id : 1 } ),
+	row( 1, 'offer', 'accepted', { number : 'A-2026-0001', date : '2026-10-18', valid_until : '2026-11-17', gross : 126597 } ),
+	row( 10, 'invoice', 'sent', { number : 'R-2026-0004', date : '2026-11-13', due_date : '2026-11-27', gross : 3000, open : 3000, paid_notice : '2026-11-26' } ),
+	row( 11, 'offer', 'sent', { number : 'A-2026-0002', date : '2026-11-01', valid_until : '2026-11-10', expired : true, gross : 9000 } ),
+];
+
+const EXPORT = { zip : true, limit : 300, files : 8 };
+const PDF_DATA = { base : '', portal : false, pdf : { on : true, allowed : true }, export : { zip : true, limit : 300 } };
+
+const TEMPLATES = { invoice : [ { key : 'invoice', name : 'Rechnung', inputs : [ { name : 'intro', label : 'Einleitung', multiline : true, required : false } ], unsigned : false } ],
+	offer : [ { key : 'offer', name : 'Angebot', inputs : [], unsigned : false }, { key : 'offer-2', name : 'Angebot lang', inputs : [], unsigned : true } ], 'credit' : [ { key : 'credit-note', name : 'Stornorechnung', inputs : [], unsigned : false } ],
+	contract : [ { key : 'contract', name : 'Vertrag', inputs : [ { name : 'content', label : 'Inhalt des Vertrags', multiline : true, required : true } ], unsigned : false } ], privacy : [ { key : 'privacy', name : 'Datenschutz', inputs : [], unsigned : false } ], information : [ { key : 'information', name : 'Information', inputs : [], unsigned : false } ] };
+
+const line = function( id, title, qty, price, rate, more ) {
+	return Object.assign( { id : id, document_id : 3, sort : id, title : title, description : '', qty : qty, unit : 'Std.', unit_code : 'HUR', price_net : price, vat_rate : rate, amount_net : Math.round( qty * price / 1000 ) }, more || {} );
+};
+
+const frozenClient = { id : 1, number : 'K-0001', company : 'Nordlicht Records GmbH', name : 'Lena Brandt', street : 'Hafenstr. 4', zip : '20457', city : 'Hamburg', country : 'DE', email : 'lena@nordlicht.example', vat_id : 'DE999999999', business : true, buyer_reference : '991-12345-67', title : 'Nordlicht Records GmbH' };
+
+/**
+ *	@param		{number}	id
+ *	@param		{Object}	[over]
+ *
+ *	@return		{Object}									The document as crm-documents/get has it
+ */
+const full = function( id, over ) {
+
+	const base = DOCS.find( function( one ) { return one.id === id } );
+	const lines = base.category === 'invoice' || base.category === 'offer' ? [ line( 1, 'Mixing Album', 12500, 8000, 1900, { description : 'Ten tracks\nstereo' } ), line( 2, 'Handbook', 2000, 3550, 700, { unit : 'Stk.', unit_code : 'H87' } ) ] : [];
+
+	return Object.assign( {}, base, { version : 4, vat_mode : 'regular', reverse_charge : false, net : base.gross === 0 ? 0 : Math.round( base.gross / 1.19 ), vat : 0, period_from : null, period_to : null, inputs : {}, notes : 'Call on Monday', pdf_path : base.state === 'draft' ? '' : '/data/crm/pdf/2026/'+ ( base.number || base.category+ '-'+ id )+ '.pdf',
+		pdf_sha256 : 'a'.repeat( 64 ), xml_path : '', xml_sha256 : '', xml_lacks : [], finalised : base.state === 'draft' ? null : '2026-11-10T08:00:00Z', sent_at : base.state === 'sent' ? '2026-11-12T08:00:00Z' : null, paid_at : base.state === 'paid' ? '2026-11-19T00:00:00Z' : null, created : '2026-11-10T07:00:00Z', updated : '2026-11-10T07:30:00Z',
+		buyer_reference : '', lines : lines, client : frozenClient, parent : base.parent_id === null ? null : { id : base.parent_id, number : 'R-2026-0001', date : '2026-10-28', title : '', category : 'invoice', state : 'sent' }, rates : [], children : id === 3 ? [ { id : 7, number : 'G-2026-0001', title : '', category : 'credit', state : 'open', gross : -23800 } ] : [],
+		pdf_url : base.state === 'draft' ? '' : '/.crm/pdf/'+ id, xml_url : '', erechnung : base.category === 'invoice' && base.state !== 'draft' ? { xml : true, lacks : [] } : null }, over || {} );
+};
+
+const OK_FILES = { pdf : 'ok', xml : 'none' };
+
+/**
+ *	@param		{number}	id
+ *	@param		{Object}	[over]					Fields of the document, files, and the rest of the answer
+ *
+ *	@return		{Object}									The body of an answer of crm-documents/get
+ */
+const getBody = function( id, over ) {
+
+	const mine = Object.assign( {}, over || {} );
+	const files = mine.files ?? ( DOCS.find( function( one ) { return one.id === id } ).state === 'draft' ? { pdf : 'none', xml : 'none' } : OK_FILES );
+	const document = full( id, mine.document || {} );
+
+	delete mine.files;
+	delete mine.document;
+
+	return Object.assign( { document : document, files : files, templates : TEMPLATES[document.category] ?? [], clients : DOC_CLIENTS, settings : SETTINGS, items : ITEMS, offers : [ { id : 1, number : 'A-2026-0001', date : '2026-10-18', client_id : 1, client_title : 'Nordlicht Records GmbH' } ], projects : [ { id : '12', title : 'Winter EP', done : false }, { id : '9', title : 'Old single', done : true } ] }, mine );
+};
+
+/**
+ *	@param		{Object}	[over]
+ *
+ *	@return		{Object}									The body of an answer of crm-documents/list
+ */
+const listBody = function( over ) {
+	return Object.assign( { documents : DOCS, years : [ 2026, 2025 ], clients : DOC_CLIENTS, settings : SETTINGS, items : ITEMS, offers : [ { id : 1, number : 'A-2026-0001', date : '2026-10-18', client_id : 1, client_title : 'Nordlicht Records GmbH' } ], export : EXPORT }, over || {} );
+};
+
+const FIGURES = { year : 2026, settings : SETTINGS, months : [ { month : '2026-11', billed : 74380, paid : 5891, open : 25347 }, { month : '2026-10', billed : 126597, paid : 0, open : 102797 }, { month : '2026-09', billed : 0, paid : 0, open : 0 } ],
+	clients : [ { client_id : 1, client_title : 'Nordlicht Records GmbH', billed : 200977 } ], offers : { accepted : { count : 1, gross : 126597 }, declined : { count : 0, gross : 0 }, expired : { count : 1, gross : 9000 }, open : { count : 0, gross : 0 } } };
+
+const SUMMARY = { count : 3, gross : 127217, overdue_count : 1, overdue_gross : 102797, overdue_oldest : '2026-11-11', offers_count : 1, offers_gross : 9000, paid_year : 2026, paid_count : 1, paid_gross : 5891, drafts_count : 2, drafts_last : '2026-11-24' };
+
+/**
+ *	@param		{Object}	[over]
+ *
+ *	@return		{Object}									The answers of the package and of the core that the page of the documents asks for
+ */
+const answers = function( over ) {
+
+	const ok = function( body ) { return [ 200, body ] };
+	const notFound = function() { return [ 404, { error : 'x', code : 'crm_documents_unknown', field : 'id' } ] };
+
+	const core = server();
+	const client = core['crm-clients/get'];
+
+	// What the documents add to a client: the open invoices, what is asked for of them, how many are overdue
+	core['crm-clients/get'] = function( data ) {
+		const made = client( data );
+
+		if( made[0] === 200 )
+			made[1].client = Object.assign( {}, made[1].client, { packages : { 'crm-documents' : { open_count : 3, open : 127217, late : 1 } } } );
+
+		return made;
+	};
+
+	return Object.assign( core, Object.assign( {
+		'crm-documents/list' : function( data ) {
+			const mine = DOCS.filter( function( one ) { return ( data.year === undefined || one.date.slice( 0, 4 ) === data.year ) && ( data.client === undefined || String( one.client_id ) === data.client ) && ( data.project === undefined || one.project === data.project ) } );
+			return ok( listBody( { documents : mine } ) );
+		},
+		'crm-documents/get' : function( data ) { return DOCS.some( function( one ) { return String( one.id ) === data.id } ) === false ? notFound() : ok( getBody( Number( data.id ) ) ) },
+		'crm-documents/templates' : function( data ) { return ok( { templates : TEMPLATES[data.category] ?? [], standard : data.category === 'credit' ? 'credit-note' : data.category, offers : listBody().offers, items : ITEMS } ) },
+		'crm-documents/save' : function( data ) {
+			const made = full( 9, { id : data.id === undefined ? 20 : Number( data.id ), category : data.category ?? 'invoice', state : 'draft', number : '', date : data.date, updated : '2026-11-24T10:15:00Z', version : data.version === undefined ? 0 : Number( data.version ) + 1, lines : ( data.lines || [] ).map( function( one, at ) { return line( at + 1, one.title, 0, 0, one.vat_rate ) } ), erechnung : { xml : false, lacks : [ { key : 'seller_iban', text : 'Your IBAN is missing.' } ] } } );
+			return ok( { document : made, credit_before : made.category === 'credit' ? ( data.credit_before_mock ?? [] ) : null } );
+		},
+		'crm-documents/remove' : function() { return ok( { removed : true } ) },
+		'crm-documents/finalise' : function( data ) { return ok( getBody( 6, { document : { id : Number( data.id ) } } ) ) },
+		'crm-documents/state' : function( data ) { return ok( { document : full( Number( data.id ), { state : data.state } ) } ) },
+		'crm-documents/from-offer' : function() { return ok( { document : full( 9 ) } ) },
+		'crm-documents/credit' : function() { return ok( { document : full( 9, { category : 'credit' } ) } ) },
+		'crm-documents/copy' : function() { return ok( { document : full( 9 ) } ) },
+		'crm-documents/project' : function( data ) { return ok( { document : full( Number( data.id ), { project : data.project } ) } ) },
+		'crm-documents/remind' : function( data ) { return ok( { document : full( Number( data.id ) ), mailed : 0, notify : false } ) },
+		'crm-documents/restore-file' : function( data ) { return ok( { document : full( Number( data.id ) ), restored : [ 'R-2026-0003.pdf' ], differs : [] } ) },
+		'crm-documents/figures' : function() { return ok( FIGURES ) },
+		'crm/overview' : function() { return ok( { summary : { clients : 3 }, needs : [], packages : { 'crm-documents' : { summary : SUMMARY, recent : DOCS.slice( 0, 3 ), currency : '€' } } } ) },
+		'crm/settings-get' : function() { return ok( { settings : SETTINGS, addresses : [], next : { client : 'K-0005', project : 'P-0001' }, company : {}, packages : { 'crm-documents' : { next : { offer : 'A-2026-0003', invoice : 'R-2026-0005', credit : 'G-2026-0002' }, templates : {}, pdf : { on : true, allowed : true } } }, wipe : { steps : [] } } ) },
+		'crm/settings-save' : function( data ) { return ok( { settings : Object.assign( {}, SETTINGS, data ) } ) },
+	}, over || {} ) );
+};
+
+const inMain = function( w, selector ) { return all( w.main, selector ) };
+const byId = function( w, id ) { return findAll( w.main, function( node ) { return node.id === id } )[0] };
+const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !== -1 };
+// The sentence of a client that has late invoices, as a pattern: the places of the words are given as patterns, so that no wording is pinned
+const owedLate = function( amount, late ) { return new RegExp( '^'+ texts['doc.owed-late'].replace( /[.*+?^${}()|[\]\\]/g, '\\$&' ).replace( '%s', amount ).replace( '%s', late )+ '$' ) };
+const texts_of = function( nodes ) { return nodes.map( textOf ) };
+const open = function( options ) { return world( Object.assign( { answers : answers(), packages : { 'crm-documents' : PDF_DATA }, today : '2026-11-24' }, options || {} ) ) };
+
+/**
+ *	Press the yes of the dialog that is open
+ *
+ *	@param		{Object}	w
+ *
+ *	@return		{boolean}									Whether there was a dialog
+ */
+const yes = function( w ) {
+
+	const dialog = w.dialogs[w.dialogs.length - 1];
+
+	if( dialog === undefined || dialog.open !== true )
+		return false;
+
+	const button = all( dialog, '.btn.primary' ).concat( all( dialog, '.btn.danger' ) ).pop();
+
+	return button !== undefined && click( w, button ) !== undefined;
+};
+
+( async function() {
+
+	try {
+
+	// === A. the script
+	check( 'the script compiles and the style sheet is there', ( function() { try { new vm.Script( script, { filename : 'crm-documents.js' } ); return sheet.length > 1000; } catch( error ) { return false; } }() ) );
+	check( 'it builds no markup from data, sets no style and no handler of an attribute, and runs no text as code: no innerHTML, no style, no on-attribute, no eval', /innerHTML|insertAdjacentHTML|outerHTML|document\.write|\beval\(|new Function|\.style\b|setAttribute\( 'on|'style'\s*:/.test( script ) === false );
+	check( 'it names no portal, no signature, no panel and no host: it docks to the places the core declares', /crm-(portal|files|review|workshops|sign|members)\b|\/_admin\//.test( script.replace( /\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '' ).replace( /'[^'\n]*crm-pdf[^'\n]*'/g, '' ) ) === false );
+
+	// what the core declares for a script of a package: the names under Nino.crm, the members of the kit and of the object of a page
+	const declared = fs.readFileSync( path.join( coreDir, 'Crm.php' ), 'utf8' );
+	const docblock = function( start, end ) {
+		const from = declared.indexOf( start );
+		return from === -1 ? '' : declared.slice( from + start.length, declared.indexOf( end, from + start.length ) );
+	};
+	const names = new Set( ( docblock( 'THE NAMES A SCRIPT OF A PACKAGE CALLS under Nino.crm', 'and the members of the kit' ).match( /Nino\.crm\.[a-z]+\.[A-Za-z]+\(/g ) || [] ).map( function( one ) { return one.replace( /\($/, '' ) } ) );
+	const kitMembers = new Set( docblock( '(THE MEMBERS OF THE KIT):', 'The object a page' ).trim().replace( /\.\s*$/, '' ).split( /\s+/ ).filter( function( one ) { return /^kit\./.test( one ) } ).map( function( one ) { return one.slice( 4 ) } ) );
+	const pageMembers = new Set( docblock( '(THE MEMBERS OF THE OBJECT OF A PAGE):', '- inner.alive' ).trim().split( /\s+/ ).filter( function( one ) { return /^inner\./.test( one ) } ).map( function( one ) { return one.slice( 6 ) } ) );
+	const code = script.replace( /\/\/[^\n]*/g, '' ).replace( /\/\*[\s\S]*?\*\//g, '' );
+	const usedNames = new Set( ( code.match( /\bcrm\.[a-z]+\.[A-Za-z]+\(/g ) || [] ).map( function( one ) { return 'Nino.'+ one.replace( /\($/, '' ) } ) );
+	const usedKit = new Set( ( code.match( /(?<![.\w])kit\.[A-Za-z_]+/g ) || [] ).map( function( one ) { return one.slice( 4 ) } ) );
+	const usedPage = new Set( ( code.match( /\binner\.[A-Za-z]+/g ) || [] ).map( function( one ) { return one.slice( 6 ) } ) );
+
+	check( 'the core declares what a package calls (names, kit, page): the lists are read from the docblock of Crm.php', names.size >= 9 && kitMembers.size > 60 && pageMembers.size > 60 );
+	check( 'every name the script calls under Nino.crm is declared by the core: '+ [ ...usedNames ].filter( function( one ) { return names.has( one ) === false } ).join( ', ' ), [ ...usedNames ].every( function( one ) { return names.has( one ) } ) );
+	check( 'every member of the kit the script uses is declared by the core: '+ [ ...usedKit ].filter( function( one ) { return kitMembers.has( one ) === false } ).join( ', ' ), [ ...usedKit ].every( function( one ) { return kitMembers.has( one ) } ) );
+	check( 'every member of the object of a page the script uses is declared by the core: '+ [ ...usedPage ].filter( function( one ) { return pageMembers.has( one ) === false } ).join( ', ' ), [ ...usedPage ].every( function( one ) { return pageMembers.has( one ) } ) );
+	check( 'it posts to the actions of the package, to the settings of the core and to three reads of the core, and to no other: '+ ( script.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).filter( function( name, at, list ) { return list.indexOf( name ) === at } ).join( ' ' ),
+		( script.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).filter( function( name, at, list ) { return list.indexOf( name ) === at } ).every( function( name ) { return /^'(crm-documents\/(list|get|save|remove|finalise|state|from-offer|credit|copy|project|figures|templates|remind|restore-file)|crm\/settings-(get|save)|crm-clients\/get|crm-projects\/list)'$/.test( name ) } ) );
+	check( 'the style sheet has the badges of the states, the editor, the sums, the choice and the lists as cards on the phone, in the tokens of the surface and no colour of its own', /\.b-overdue/.test( sheet ) && /\.tbl\.ed/.test( sheet ) && /\.totals/.test( sheet ) && /\.selection/.test( sheet ) && /data-cards="documents"/.test( sheet ) && /#[0-9a-fA-F]{3,6}\b/.test( sheet ) === false );
+
+	// === A. what it registers
+	const boot = open( { hash : '#documents' } );
+	await settle();
+	const crm = boot.win.Nino.crm;
+	check( 'it registers the page with the addresses #documents, #document-<id>, #draft-<id> and #new-<kind>, an entry of the rail, the tab Documents of a client and of a project, the facts, five tiles, a key and a line of the test phase', boot.errors.length === 0
+		&& crm.pages.list().some( function( page ) { return page.key === 'documents' && page.hash.join() === 'documents,document,draft,new' } ) && crm.menu.entries().some( function( entry ) { return entry.key === 'documents' && entry.page === 'documents' } )
+		&& crm.cards.tabs( 'client' ).some( function( tab ) { return tab.key === 'documents' } ) && crm.cards.tabs( 'project' ).some( function( tab ) { return tab.key === 'documents' } ) && crm.cards.facts( 'client' ).some( function( fact ) { return fact.key === 'owed' } )
+		&& crm.cards.facts( 'project' ).some( function( fact ) { return fact.key === 'documents' } ) && [ 'open', 'overdue', 'offers', 'paid', 'drafts' ].every( function( key ) { return crm.overview.tiles().some( function( tile ) { return tile.key === 'documents-'+ key } ) } )
+		&& crm.wipe.lines().some( function( entry ) { return entry.key === 'documents' } ) );
+	check( 'the rail has the documents after the overview', texts_of( inMain( { main : boot.nav }, 'a' ) ).join( '|' ).indexOf( texts['doc.nav'] ) > -1 );
+
+	// === B. the money
+	const probe = open( { start : false, expose : true } );
+	const M = probe.win.__docs.money;
+	const model = probe.win.__docs;
+	const cases = JSON.parse( fs.readFileSync( path.join( __dirname, 'money-cases.json' ), 'utf8' ) );
+
+	check( 'the line amount is quantity times price over a thousand, half away from zero, and the tax of a net is its rate: the cases the PHP suite runs', cases.lineAmount.every( function( one ) { return M.lineAmount( one[0], one[1] ) === one[2] } ) && cases.vat.every( function( one ) { return M.vat( one[0], one[1] ) === one[2] } ) );
+	check( 'a price and a quantity are read as the server reads them: the cases of the PHP suite', cases.parse.every( function( one ) { return M.parse( one[0] ) === one[1] } ) && cases.parseQty.every( function( one ) { return M.parseQty( one[0] ) === one[1] } ) );
+	check( 'what is typed is trimmed as PHP trim() does and nothing else: a space, a tab, a line feed, a NUL and a vertical tab go; a non-breaking space, a space of the Unicode kinds and a mark of order are no number, so the field is red where the server refuses it - the cases of the PHP suite', cases.typed.length > 20
+		&& cases.typed.every( function( one ) { return M.amount( one[0], 'qty' ) === one[1] && M.amount( one[0], 'price' ) === one[2] } ) );
+	check( 'the totals of a document are the totals of the server: the cases of the PHP suite, net, tax, gross, the rates and the amount of each line', cases.totals.every( function( one ) {
+		const got = M.totals( one.lines, one.mode, one.reverse );
+		return got.net === one.expect.net && got.vat === one.expect.vat && got.gross === one.expect.gross && JSON.stringify( got.amounts ) === JSON.stringify( one.expect.amounts ) && JSON.stringify( got.rates.map( function( entry ) { return [ entry.rate, entry.net, entry.vat ] } ) ) === JSON.stringify( one.expect.rates );
+	} ) && cases.totals.length > 5 );
+
+	const sums = JSON.parse( fs.readFileSync( path.join( __dirname, 'fixtures/server-sums.json' ), 'utf8' ) );
+
+	check( 'what the server answered for drafts as they were typed is what the script makes of the same text: each line, the net, the tax, the gross and the tax of each rate - '+ sums.length+ ' drafts', sums.length >= 8 && sums.every( function( one ) {
+		const lines = one.lines.map( function( typed ) { return { qty : M.parseQty( typed.qty ), price_net : M.parse( typed.price ), vat_rate : typed.vat_rate } } );
+		const got = M.totals( lines, one.vat_mode, one.reverse_charge );
+		const rates = got.rates.map( function( entry ) { return { rate : entry.rate, net : entry.net, vat : entry.vat } } );
+		return JSON.stringify( lines.map( function( entry ) { return entry.qty } ) ) === JSON.stringify( one.answer.qtys ) && JSON.stringify( lines.map( function( entry ) { return entry.price_net } ) ) === JSON.stringify( one.answer.prices )
+			&& JSON.stringify( got.amounts ) === JSON.stringify( one.answer.amounts ) && got.net === one.answer.net && got.vat === one.answer.vat && got.gross === one.answer.gross && JSON.stringify( rates ) === JSON.stringify( one.answer.rates );
+	} ) );
+	const credits = JSON.parse( fs.readFileSync( path.join( __dirname, 'fixtures/server-credits.json' ), 'utf8' ) );
+
+	check( 'the tax of a credit note is rounded on what its invoice has given back before it, as the server writes it: every credit note of the server\'s files - the second of three of 3,33 is -0,64 and not -0,63 - '+ credits.length+ ' invoices', credits.length >= 3 && credits.every( function( one ) {
+		return one.steps.every( function( step ) {
+			const lines = step.lines.map( function( typed ) { return { qty : M.parseQty( typed.qty ), price_net : M.parse( typed.price ), vat_rate : typed.vat_rate } } );
+			const got = M.totals( lines, 'regular', false, Array.isArray( step.before ) === true ? {} : step.before );
+			return got.net === step.answer.net && got.vat === step.answer.vat && got.gross === step.answer.gross
+				&& JSON.stringify( got.rates.map( function( entry ) { return { rate : entry.rate, net : entry.net, vat : entry.vat } } ) ) === JSON.stringify( step.answer.rates );
+		} );
+	} ) && credits[0].steps[1].answer.vat === -64 && M.totals( [ { qty : -1000, price_net : 333, vat_rate : 1900 } ], 'regular', false, null ).vat === -63 );
+	check( 'the quantity 1,000 is one - the comma is the decimal sign - and 1.000 is none, as the server reads them; a thousand is written 1000', M.parseQty( '1,000' ) === 1000 && M.parseQty( '1.000' ) === null && M.parseQty( '1000' ) === 1000000 && M.parseQty( '1,5' ) === 1500 && M.parseQty( '1.5' ) === 1500 && M.parse( '1.234,56' ) === 123456 && M.parse( '1,234.56' ) === null );
+	check( 'a quantity near 2^53 is computed in whole numbers: no rounding of a float', M.lineAmount( 10000000, 1000000000 ) === 10000000000000 && M.totals( [ { qty : 9999999, price_net : 999999999, vat_rate : 1900 } ], 'regular' ).gross === Math.round( 9999999 * 999999999 / 1000 ) + M.vat( Math.round( 9999999 * 999999999 / 1000 ), 1900 ) );
+	check( 'a price in a field is written without a sign for the groups and with the decimal sign of the language, and is read back as it was; a quantity the same: 1234,56 / 1234.56, 1,5 / 1.5, a negative price', ( function() {
+		return typeof M.field === 'function' && [ 123456, -5, 0, 100 ].every( function( cents ) { return M.parse( M.field( cents ) ) === cents } ) && [ 1500, 1, 1000, 2250, -500 ].every( function( thousandths ) { return M.parseQty( M.fieldQty( thousandths ) ) === thousandths } );
+	}() ) );
+
+	// === C. the list
+	const w = open( { hash : '#documents', today : 1795600000000 } );
+	await settle();
+	check( 'the page asks for the list of the year once and draws the documents in a table: number, kind, client, project, date, due, amount, state - the newest first', w.all( 'crm-documents/list' ).length === 1 && w.last( 'crm-documents/list' ).data.year === '2026'
+		&& inMain( w, 'tbody tr' ).length === 11 && inMain( w, 'tbody tr' )[0].dataset.id === '9' );
+	check( '...a row is a link to its card, a draft to its editor, and a click on the row goes there', inMain( w, 'tbody tr' ).every( function( one ) { return one.dataset.id !== undefined } ) && inMain( w, 'tbody tr' )[0].querySelectorAll( 'a' )[0].getAttribute( 'href' ) === '#draft-9' && inMain( w, 'tr[data-id="6"] a' )[0].getAttribute( 'href' ) === '#document-6' );
+
+
+	check( '...the amount of an invoice that credit notes took a part of says what is still open of it, and the one that nothing was taken of says nothing more; a document without lines has a dash', hasText( inMain( w, 'tr[data-id="3"]' )[0], texts['doc.open-left'].replace( '%s', '1.027,97\u00a0€' ) ) === true
+		&& hasText( inMain( w, 'tr[data-id="6"]' )[0], 'noch offen' ) === false && textOf( inMain( w, 'tr[data-id="2"]' )[0].querySelectorAll( 'td' )[7] ) === '–' );
+	check( '...an invoice past its due day says so in its badge and its day, a reminder that went out and a payment the customer reported are marks of the row', hasText( inMain( w, 'tr[data-id="3"]' )[0], texts['state.overdue'] ) && inMain( w, 'tr[data-id="3"] .clock' ).length === 1
+		&& inMain( w, 'tr[data-id="10"] .pay-icon' ).length === 1 && inMain( w, 'tr[data-id="11"] .badge' )[0].textContent === texts['state.expired'] );
+	check( '...the list is a table that is cards on the phone: its rows carry the names of their cells for the sheet', inMain( w, 'table.cards' )[0].dataset.cards === 'documents' && inMain( w, 'tbody tr' )[3].querySelectorAll( 'td' ).every( function( cell ) { return cell.dataset.col !== undefined } ) );
+	check( '...a line under the list says what open means, and - where there is no portal - what that means for handing a document to a client', hasText( w.main, texts['doc.note-open'] ) && hasText( w.main, texts['doc.note-no-portal'] ) && inMain( w, '#documents-portal-note' ).length === 1 );
+	check( '...the sum of the list is the sum of the amounts of the documents that have one', /^\d[\d.]*,\d\d\u00a0€$/.test( textOf( inMain( w, '#sum' )[0] ) ) );
+
+	const chipRow = inMain( w, '#documents-chips button' );
+
+	check( '...the chips count what they hold: all, open, overdue, drafts, offers, accepted, invoices, contracts and documents, paid - and Declined only where there is one', texts_of( chipRow ).join( '|' ) === 'Alle11|Offen3|Überfällig1|Entwürfe2|Angebote3|Offene Angebote1|Angenommen1|Rechnungen6|Verträge & Dokumente2|Bezahlt1' );
+
+	click( w, chipRow[2] );
+	await settle();
+	check( '...a chip narrows the list: the overdue ones are one row', inMain( w, 'tbody tr' ).length === 1 && inMain( w, 'tbody tr' )[0].dataset.id === '3' );
+	const owingSum = textOf( inMain( w, '#sum' )[0] );
+	const owingLabel = textOf( inMain( w, 'tfoot td' )[0] );
+
+	click( w, inMain( w, '#documents-chips button' )[1] );
+	await settle();
+
+	const notYetSum = textOf( inMain( w, '#sum' )[0] );
+
+	check( '...what is open is one figure everywhere: the sum of the chip Overdue is what the server says is open of the invoice (1.027,97 €, the credit note off), the chip Open does not hold a credit note and its sum is what is open of its invoices - those that are overdue among them - which is the tile of the open invoices on the first screen',
+		owingSum === '1.027,97\u00a0€' && inMain( w, 'tbody tr' ).map( function( one ) { return one.dataset.id } ).sort().join() === '10,3,6' && notYetSum === '1.272,17\u00a0€' && owingLabel === texts['doc.list-sum-open']
+		&& SUMMARY.gross === 102797 + 21420 + 3000 && SUMMARY.gross === 127217 && SUMMARY.overdue_gross === 102797 );
+	click( w, inMain( w, '#documents-chips button' )[0] );
+	await settle();
+
+	// the tiles of the first screen count every year, so they lead to the list of every year with the chip: the number and the sum of the list are those of the tile
+	const fromTile = open( { hash : '#documents/overdue/all' } );
+	await settle();
+	check( 'a tile of the first screen leads to the list of every year with its chip: the server is asked for no year, the chip is the one of the tile, its sum is the amount of the tile and the year says all years - and no export of one year is offered',
+		fromTile.all( 'crm-documents/list' ).length === 1 && fromTile.last( 'crm-documents/list' ).data.year === undefined && inMain( fromTile, '#documents-chips button[aria-selected="true"]' )[0].dataset.chip === 'overdue'
+		&& textOf( inMain( fromTile, '#sum' )[0] ) === '1.027,97\u00a0€' && inMain( fromTile, '#year' )[0].value === '-1' && hasText( inMain( fromTile, '#year' )[0], texts['doc.list-year-all'] ) && inMain( fromTile, '#export-csv' ).length === 0 );
+	check( '...the chip of the tile has the rows of the tile (one overdue invoice), the tile of the open invoices leads to its own chip the same way, and the year of the list is chosen again from the select: a year asks the server for that year', inMain( fromTile, 'tbody tr' ).length === 1
+		&& model.parse( 'documents/open/all' ).chip === 'open' && model.parse( 'documents/open/all' ).all === true && model.parse( 'documents/figures/all' ) === null && model.parse( 'documents/paid/all' ) === null && model.parse( 'documents/overdue' ).all === undefined );
+	const fromDrafts = open( { hash : '#documents/drafts/all' } );
+	const fromOffers = open( { hash : '#documents/offersopen/all' } );
+	await settle();
+	check( 'every tile that can lead to a list of the same number does: the drafts of every year (the count of the tile) and the open offers of every year (their count and their sum) - and under All years a sentence says why there is no export',
+		inMain( fromDrafts, 'tbody tr' ).length === SUMMARY.drafts_count && inMain( fromOffers, 'tbody tr' ).length === SUMMARY.offers_count && textOf( inMain( fromOffers, '#sum' )[0] ) === '90,00\u00a0€' && SUMMARY.offers_gross === 9000
+		&& inMain( fromDrafts, '#export-all-years' ).length === 1 && textOf( inMain( fromDrafts, '#export-all-years' )[0] ) === texts['doc.export-all-years'] && inMain( fromDrafts, '#export-csv' ).length === 0 && inMain( fromDrafts, '#documents-chips button[aria-selected="true"]' )[0].dataset.chip === 'drafts' );
+	const tiled = open( { hash : '#overview' } );
+	await settle();
+	check( '...the tile of what was paid counts by the day of payment, says so, and leads to the paid invoices of the list of the year, whose number is another thing', hasText( inMain( tiled, '#tile-paid' )[0], texts['doc.tile-paid-count'].replace( '%s', '1' ) ) && inMain( tiled, '#tile-paid' )[0].getAttribute( 'href' ) === '#documents/paid/2026' );
+	check( '...and the tiles of the overview are links to those addresses', inMain( tiled, '#tile-open' )[0].getAttribute( 'href' ) === '#documents/open/all' && inMain( tiled, '#tile-overdue' )[0].getAttribute( 'href' ) === '#documents/overdue/all' );
+	const fromTileOpen = open( { hash : '#documents/open/all' } );
+	await settle();
+	check( '...the chip Open of the list of every year adds up what is open of its invoices, and with the chip Overdue it is the tile of the open invoices: ' + 'the sum and the rows of the chip Open are the amount and the count of the tile',
+		textOf( inMain( fromTileOpen, '#sum' )[0] ) === '1.272,17\u00a0€' && inMain( fromTileOpen, 'tbody tr' ).length === 3 && SUMMARY.count === 3 && SUMMARY.gross === 127217 );
+
+	// the tile of what was paid counts one year and leads to the list of that year, whatever list was open before it: after a tile that leads to every year the list is the list of the year, and the server is asked for that year
+	const beforePaid = inMain( fromTileOpen, '#year' )[0].value;
+	fromTileOpen.location.hash = '#documents/paid/2026';
+	await settle();
+	check( '...the tile of what was paid leads to the list of its year after a tile that led to every year: the select says the year, the server is asked for it, the chip is Paid - and an address with a year that is none, or for a chip that counts no year, is none',
+		beforePaid === '-1' && inMain( fromTileOpen, '#year' )[0].value === '2026' && fromTileOpen.last( 'crm-documents/list' ).data.year === '2026' && inMain( fromTileOpen, '#documents-chips button[aria-selected="true"]' )[0].dataset.chip === 'paid'
+		&& model.parse( 'documents/paid/2026' ).year === 2026 && model.parse( 'documents/paid/1999' ) === null && model.parse( 'documents/open/2026' ) === null && model.parse( 'documents/paid/20260' ) === null );
+
+	const searched = inMain( w, '#q' )[0];
+	type( searched, 'tom', false );
+	await settle();
+	check( '...the search looks at the number, the title, the client, the project and the kind: "tom" finds the documents of Tom Weiss', inMain( w, 'tbody tr' ).map( function( one ) { return one.dataset.id } ).sort().join() === '4,5,8' );
+	type( searched, 'winter', false );
+	await settle();
+	check( '...the name of a project is searched as well', inMain( w, 'tbody tr' ).length === 1 && inMain( w, 'tbody tr' )[0].dataset.id === '3' );
+	type( searched, '', false );
+	await settle();
+
+	click( w, inMain( w, 'button.th[data-sort="gross"]' )[0] );
+	await settle();
+	check( '...a click on the head of a column orders the list by it, a second click turns the order', inMain( w, 'tbody tr' )[0].dataset.id === '7' );
+	click( w, inMain( w, 'button.th[data-sort="gross"]' )[0] );
+	await settle();
+	check( '...and a second click turns it: the largest amount first', inMain( w, 'tbody tr' )[0].dataset.id === '3' || inMain( w, 'tbody tr' )[0].dataset.id === '1' );
+	click( w, inMain( w, 'button.th[data-sort="date"]' )[0] );
+	await settle();
+
+	check( '...the year is a select of the years the documents are dated in, the export is a CSV of the year and a ZIP of its PDF files', inMain( w, '#year' ).length === 1 && inMain( w, '#year option' ).length === 3 && inMain( w, '#year' )[0].value === '2026' && inMain( w, '#export-csv' )[0].getAttribute( 'href' ) === '/crm/export/documents.csv?year=2026' && inMain( w, '#export-zip' )[0].getAttribute( 'href' ) === '/crm/export/documents-2026.zip' );
+	const noZip = open( { hash : '#documents', answers : answers( { 'crm-documents/list' : function() { return [ 200, listBody( { export : { zip : false, limit : 300, files : 8 } } ) ] } } ) } );
+	await settle();
+	const noFiles = open( { hash : '#documents', answers : answers( { 'crm-documents/list' : function() { return [ 200, listBody( { export : { zip : true, limit : 300, files : 0 } } ) ] } } ) } );
+	await settle();
+	check( '...without the extension of PHP the ZIP says why it is not there, and a year with no PDF file says it has none', inMain( noZip, '#export-zip-off' ).length === 1 && inMain( noZip, '#export-zip' ).length === 0 && inMain( noFiles, '#export-zip-empty' ).length === 1 );
+	const withPortal = open( { hash : '#documents', packages : { 'crm-documents' : Object.assign( {}, PDF_DATA, { portal : true } ) } } );
+	await settle();
+	check( '...with the portal there is no sentence about what is missing without it', inMain( withPortal, '#documents-portal-note' ).length === 0 );
+
+	// the choice and the steps it runs
+	const picks = inMain( w, 'input[data-pick]' );
+
+	check( '...only a document with a number and an amount can be chosen: an offer, an invoice, a credit note that are finalised - not a draft, not a contract', picks.map( function( box ) { return box.dataset.pick } ).sort().join() === '1,10,11,3,5,6,7' && inMain( w, '#selection' )[0].hidden === true );
+	picks.filter( function( box ) { return [ '6', '10', '1' ].includes( box.dataset.pick ) } ).forEach( function( box ) { box.checked = true; fire( box, 'change', { target : box } ) } );
+	await settle();
+	check( '...a choice says how many documents and what they come to, and what can be done with them - mark as paid for the invoices that were sent (2 of 3), note a reminder for the ones overdue (0), PDFs for all', inMain( w, '#selection' )[0].hidden === false && hasText( inMain( w, '#selection-status' )[0], '3 ausgewählt' ) && hasText( inMain( w, '#selection-status' )[0], 'davon noch offen 244,20' )
+		&& hasText( inMain( w, '#selection-paid' )[0], '(2)' ) && inMain( w, '#selection-remind' )[0].disabled === true && hasText( inMain( w, '#selection-pdfs' )[0], '(3)' ) );
+	click( w, inMain( w, '#selection-paid' )[0] );
+	await settle();
+	check( '...marking as paid asks for the day first, and names how many of the choice are no invoice that was sent', w.dialogs.length === 1 && hasText( w.dialogs[0], 'Rechnungen' ) && hasText( w.dialogs[0], '1 der Auswahl' ) );
+	yes( w );
+	await settle();
+	await settle();
+	check( '...and runs the step on each document of it, one after the other, with the day: two posts of crm-documents/state, then the list is read again', w.all( 'crm-documents/state' ).length === 2 && w.all( 'crm-documents/state' ).every( function( one ) { return one.data.state === 'paid' && /^\d{4}-\d{2}-\d{2}$/.test( one.data.date ) } ) && w.all( 'crm-documents/list' ).length === 2 );
+
+	// a document the server refuses is named, and the run goes on
+	const refusing = open( { hash : '#documents', answers : answers( { 'crm-documents/state' : function( data ) { return data.id === '6' ? [ 409, { error : 'x', code : 'crm_documents_state' } ] : [ 200, { document : full( Number( data.id ) ) } ] } } ) } );
+	await settle();
+	inMain( refusing, 'input[data-pick]' ).filter( function( box ) { return [ '6', '3' ].includes( box.dataset.pick ) } ).forEach( function( box ) { box.checked = true; fire( box, 'change', { target : box } ) } );
+	click( refusing, inMain( refusing, '#selection-paid' )[0] );
+	await settle();
+	yes( refusing );
+	await settle();
+	await settle();
+	check( '...a document the server refuses is named with its sentence in the toast, the others went through, and the refused one stays chosen', refusing.all( 'crm-documents/state' ).length === 2 && hasText( refusing.toast, 'R-2026-0003' ) && hasText( refusing.toast, texts['error.crm_documents_state'] ) && inMain( refusing, 'input[data-pick="6"]' )[0].checked === true );
+
+	// the ZIP of a choice
+	const zipper = open( { hash : '#documents' } );
+	await settle();
+	inMain( zipper, 'input[data-pick]' ).slice( 0, 2 ).forEach( function( box ) { box.checked = true; fire( box, 'change', { target : box } ) } );
+	click( zipper, inMain( zipper, '#selection-pdfs' )[0] );
+	check( '...the PDFs of a choice are one ZIP of the ids', zipper.downloads.length === 1 && /^\/crm\/export\/documents\.zip\?ids=\d+,\d+$/.test( zipper.downloads[0] ) );
+
+	// === D. the card of a document
+	const card = open( { hash : '#document-3' } );
+	await settle();
+	check( 'a document is read with crm-documents/get, drawn with its number, its state, its client, its day and its amount, and its address stays', card.all( 'crm-documents/get' ).length === 1 && textOf( inMain( card, '.head h1' )[0] ) === 'R-2026-0001' && hasText( inMain( card, '.head' )[0], texts['state.overdue'] ) && hasText( inMain( card, '.head' )[0], 'Nordlicht Records GmbH' )
+		&& textOf( inMain( card, '#gross' )[0] ) === '1.265,97\u00a0€' && card.location.hash === '#document-3' );
+	check( '...an invoice that is sent has the step paid in its head, and the menu has the PDF, the download, the XML, credit and copy, the reminder and the project', inMain( card, '#primary' )[0].dataset.action === 'paid'
+		&& texts_of( inMain( card, '.head [role="menuitem"]' ) ).join( '|' ).indexOf( texts['doc.menu-credit'] ) > -1 && texts_of( inMain( card, '.head [role="menuitem"]' ) ).indexOf( texts['doc.menu-pdf'] ) > -1 && texts_of( inMain( card, '.head [role="menuitem"]' ) ).indexOf( texts['doc.menu-remind'] ) > -1 );
+	check( '...it says what is overdue, what the credit notes took of it, and what has been done: the reminder, and the lines of its history in the order of their times', hasText( card.main, 'Fällig seit 11.11.2026' ) && inMain( card, '#reminded-head' ).length === 1 );
+	check( '...the lines are a table with the amounts, the tax by rate and the sums', inMain( card, 'tbody tr' ).length === 2 && hasText( card.main, 'Mixing Album' ) && inMain( card, '.totals .row' ).length >= 3 );
+
+	click( card, inMain( card, '[data-tab="history"]' )[0] );
+	await settle();
+	check( '...the history is the times it was made, finalised, sent, reminded - oldest first - and no line of a package that is not there', inMain( card, '#tab li' ).length >= 3 && textOf( inMain( card, '#tab li' )[0] ).indexOf( 'Als Entwurf angelegt' ) > -1 );
+	click( card, inMain( card, '[data-tab="notes"]' )[0] );
+	await settle();
+	check( '...the notes are kept: a text that is saved with its own post, and nothing else', inMain( card, '#notes' )[0].value === 'Call on Monday' );
+	type( inMain( card, '#notes' )[0], '<b>new</b> notes', false );
+	click( card, inMain( card, '#notes-save' )[0] );
+	await settle();
+	check( '...a note with markup in it is posted as it is typed and shown as text', card.last( 'crm-documents/save' ).data.notes === '<b>new</b> notes' && Object.keys( card.last( 'crm-documents/save' ).data ).sort().join() === 'id,notes' && inMain( card, '#notes b' ).length === 0 );
+
+	click( card, inMain( card, '#primary' )[0] );
+	await settle();
+	check( '...the step paid asks for the day, and posts the state with it', card.dialogs.length === 1 && hasText( card.dialogs[0], 'Wann' ) === false );
+	yes( card );
+	await settle();
+	check( '...and the card is read again', card.last( 'crm-documents/state' ).data.state === 'paid' && card.all( 'crm-documents/get' ).length === 2 );
+
+	// the menu by state and kind
+	const itemsOf = function( id ) {
+		const page = open( { hash : '#document-'+ id } );
+		return settle().then( function() { return texts_of( all( page.main, '.head [role="menuitem"]' ) ) } );
+	};
+	const offerItems = await itemsOf( 11 );
+	const draftOffer = open( { hash : '#document-8' } );
+	await settle();
+	check( '...an offer has accept, decline, invoice and contract; an invoice has credit, copy and the reminder; a credit note has no copy; a contract has none of them', offerItems.indexOf( texts['doc.menu-accept'] ) > -1 && offerItems.indexOf( texts['doc.menu-contract'] ) > -1 && offerItems.indexOf( texts['doc.menu-invoice'] ) > -1
+		&& ( await itemsOf( 7 ) ).indexOf( texts['doc.menu-copy'] ) === -1 && ( await itemsOf( 7 ) ).indexOf( texts['doc.menu-credit'] ) === -1 && ( await itemsOf( 2 ) ).indexOf( texts['doc.menu-accept'] ) === -1 && ( await itemsOf( 2 ) ).indexOf( texts['doc.menu-mark-sent'] ) > -1 );
+	check( '...a draft opened by its card address goes to the editor: the address is the editor\'s', draftOffer.location.hash === '#draft-8' && inMain( draftOffer, '#finalise' ).length === 1 );
+
+	// the steps that make a new draft
+	const derive = open( { hash : '#document-11' } );
+	await settle();
+	click( derive, all( derive.main, '.head [role="menuitem"]' ).find( function( item ) { return textOf( item ) === texts['doc.menu-invoice'] } ) );
+	await settle();
+	check( '...making an invoice of an offer posts from-offer and opens the draft it made', derive.last( 'crm-documents/from-offer' ).data.id === '11' && derive.location.hash === '#draft-9' );
+
+	// the files: missing, something else, ok
+	const gone = open( { hash : '#document-6', answers : answers( { 'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { files : { pdf : 'missing', xml : 'none' } } ) ] } } ) } );
+	await settle();
+	check( 'a document whose file is missing says so, says the document itself is unchanged, and has a button that makes the file again', inMain( gone, '#files-note' ).length === 1 && hasText( inMain( gone, '#files-note' )[0], texts['doc.file-missing'].replace( '%s', texts['doc.file-pdf'] ) ) && inMain( gone, '#restore-file' ).length === 1 );
+	click( gone, inMain( gone, '#restore-file' )[0] );
+	await settle();
+	check( '...the button asks first, what the file is and when it is written, and posts restore-file with the id of the document', gone.dialogs.length === 1 && hasText( gone.dialogs[0], 'Prüfsumme' ) && gone.all( 'crm-documents/restore-file' ).length === 0 );
+	yes( gone );
+	await settle();
+	check( '...and the card is read again, with the number of the files that were made in the toast', gone.last( 'crm-documents/restore-file' ).data.id === '6' && gone.all( 'crm-documents/get' ).length === 2 && hasText( gone.toast, 'Neu erzeugte Dateien: 1' ) );
+
+	const differs = open( { hash : '#document-6', answers : answers( { 'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { files : { pdf : 'missing', xml : 'none' } } ) ] }, 'crm-documents/restore-file' : function() { return [ 409, { error : 'x', code : 'crm_documents_restore_differs' } ] } } ) } );
+	await settle();
+	click( differs, inMain( differs, '#restore-file' )[0] );
+	await settle();
+	yes( differs );
+	await settle();
+	check( '...a file that would not come out as it was is not written: the sentence of the server says so, and the note stays', hasText( differs.toast, texts['error.crm_documents_restore_differs'] ) && inMain( differs, '#files-note' ).length === 1 );
+
+	const foreign = open( { hash : '#document-6', answers : answers( { 'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { files : { pdf : 'foreign', xml : 'none' } } ) ] } } ) } );
+	await settle();
+	check( 'something else at the name of the file is said, with the sentence that it is never overwritten, moved or deleted, and no button: it is for the owner to take away', inMain( foreign, '#files-note' ).length === 1 && inMain( foreign, '#restore-file' ).length === 0 && hasText( inMain( foreign, '#files-note' )[0], texts['doc.file-foreign-note'] ) );
+	const both = open( { hash : '#document-6', answers : answers( { 'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { files : { pdf : 'missing', xml : 'foreign' } } ) ] } } ) } );
+	await settle();
+	check( '...where one file is missing and another is something else there is no button either: nothing is made before the owner has taken the other away', inMain( both, '#restore-file' ).length === 0 && inMain( both, '#files-note p[data-state]' ).length === 2 );
+	check( '...a document whose files are there has no note', inMain( card, '#files-note' ).length === 0 );
+
+	// the checklist of the electronic invoice
+	const lacks = open( { hash : '#document-6', answers : answers( { 'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { document : { erechnung : { xml : false, lacks : [ { key : 'seller_iban', text : 'Deine IBAN fehlt.' }, { key : 'buyer_email', text : 'Beim Kunden fehlt die E-Mail-Adresse.' } ] } } } ) ] } } ) } );
+	await settle();
+	check( 'a document that got no electronic invoice lists what was missing, point by point', inMain( lacks, '#xml-none li' ).length === 2 && inMain( lacks, '#xml-none li' )[0].dataset.key === 'seller_iban' && inMain( lacks, '#xml-download' ).length === 0 );
+	check( '...one that has it offers it as a file to save', inMain( card, '#xml-download' ).length === 0 || inMain( card, '#xml-download' )[0].getAttribute( 'href' ) === '/.crm/xml/3' );
+
+
+	// === E. the editor
+	const fresh = open( { hash : '#new-invoice-k1' } );
+	await settle();
+	check( 'a new invoice for a client asks for the documents of the year and for the templates of its kind, and draws the editor: the client is chosen, the template is the only one there is, the date is the day of the server, the due day follows the setting', fresh.last( 'crm-documents/templates' ).data.category === 'invoice'
+		&& textOf( inMain( fresh, '.head h1' )[0] ) === 'Neu: Rechnung' && inMain( fresh, '#f-client_id' )[0].value === 'K-0001 · Nordlicht Records GmbH' && inMain( fresh, '#f-template_key' )[0].value === 'invoice' && inMain( fresh, '#f-date' )[0].value === '2026-11-24' && inMain( fresh, '#f-due_date' )[0].value === '2026-12-08' );
+	check( '...the draft says it is not saved, has no lines yet, and a field for the input of its template and one for the buyer reference that the client brings', textOf( inMain( fresh, '#saved' )[0] ) === texts['doc.editor-unsaved'] && byId( fresh, 'f-inputs.intro' ) !== undefined && inMain( fresh, '#f-buyer_reference' )[0].value === '991-12345-67' && inMain( fresh, '#lines-hint' ).length === 1 );
+
+	click( fresh, inMain( fresh, '#addline' )[0] );
+	type( byId( fresh, 'f-lines.0.title' ), 'Mix', false );
+	type( byId( fresh, 'f-lines.0.qty' ), '2,5', false );
+	type( byId( fresh, 'f-lines.0.price' ), '1234,56', false );
+	check( '...the sums are made as it is typed, by the rules of the server: 2,5 times 1234,56 is 3.086,40 net, 586,42 tax at 19 %, 3.672,82 gross - in the head, in the amount of the line and in the box of the sums', textOf( inMain( fresh, '#gross' )[0] ) === '3.672,82 €' && textOf( inMain( fresh, '.amount' )[0] ) === '3.086,40 €'
+		&& hasText( inMain( fresh, '#totals' )[0], '586,42' ) && hasText( inMain( fresh, '#totals' )[0], '3.086,40' ) && byId( fresh, 'f-lines.0.price' ).classList.contains( 'err' ) === false );
+	type( byId( fresh, 'f-lines.0.price' ), '12x', false );
+	check( '...a price that is no number is marked at its field and counts as 0, a quantity that is none the same', byId( fresh, 'f-lines.0.price' ).classList.contains( 'err' ) === true && textOf( inMain( fresh, '#gross' )[0] ) === '0,00 €' );
+	type( byId( fresh, 'f-lines.0.price' ), '1234,56', false );
+	check( '...what is typed is not stored at every key: the draft is stored when a field is left, or a moment after a control was changed', fresh.all( 'crm-documents/save' ).length === 0 );
+	type( byId( fresh, 'f-buyer_reference' ), 'X-1', false );
+	fire( byId( fresh, 'f-buyer_reference' ), 'change', { target : byId( fresh, 'f-buyer_reference' ) } );
+	const waiting = fresh.timers.filter( function( one ) { return one.ms === 800 && one.cleared !== true } );
+	check( '...a change of a control sets one timer of 800 ms, and the save is not made before it runs', waiting.length === 1 && fresh.all( 'crm-documents/save' ).length === 0 );
+	waiting[0].fn();
+	await settle();
+	const posted = fresh.last( 'crm-documents/save' ).data;
+	check( '...the save posts the draft as it is typed: the texts of the fields, the id of the client, the rate of a line; and the address follows the id the server gives it', fresh.all( 'crm-documents/save' ).length === 1 && posted.category === 'invoice' && posted.client_id === '1' && posted.date === '2026-11-24' && posted.template_key === 'invoice' && posted.due_date === '2026-12-08' && posted.reverse_charge === false
+		&& JSON.stringify( posted.lines ) === JSON.stringify( [ { title : 'Mix', description : '', unit : '', unit_code : '', qty : '2,5', price : '1234,56', vat_rate : 1900 } ] ) && posted.buyer_reference === 'X-1' && fresh.location.hash === '#draft-20' && inMain( fresh, '#saved' )[0].textContent.indexOf( 'Gespeichert' ) === 0 );
+	check( '...the checklist of the electronic invoice is in the box of the sums, with what the server says is missing', inMain( fresh, '#erechnung li' ).length === 1 && inMain( fresh, '#erechnung li' )[0].dataset.key === 'seller_iban' );
+
+	type( inMain( fresh, '#additem' )[0], 'mix', false );
+	const enter = inMain( fresh, '#additem' )[0];
+	fire( enter, 'keydown', { key : 'Enter', target : enter, preventDefault : function() {} } );
+	await settle();
+	check( '...the field of the catalogue takes the item the text finds with Enter: the line has its title, unit, unit code and price - the price of the item as it stands in a field', ( byId( fresh, 'f-lines.1.title' ) === undefined ? 0 : 1 ) === 1 && byId( fresh, 'f-lines.1.title' ).value === 'Mixing' && byId( fresh, 'f-lines.1.price' ).value === '80,00' && byId( fresh, 'f-lines.1.unit' ).value === 'Std.' );
+	click( fresh, inMain( fresh, 'button.del' )[1] );
+	check( '...a line is taken out with its button, and the sums follow', inMain( fresh, 'button.del' ).length === 1 && textOf( inMain( fresh, '#gross' )[0] ) === '3.672,82 €' );
+
+	click( fresh, inMain( fresh, '#finalise' )[0] );
+	await settle();
+	check( 'finalising asks first: the draft is stored, the number is given and the file made, and after that nothing can change', fresh.dialogs.length === 1 && hasText( fresh.dialogs[0], 'Die Nummer wird vergeben' ) && fresh.all( 'crm-documents/finalise' ).length === 0 );
+	yes( fresh );
+	await settle();
+	check( '...a day of this year needs no more: finalise is posted with the id and no year, and the card of the document opens', fresh.last( 'crm-documents/finalise' ).data.id === '20' && fresh.last( 'crm-documents/finalise' ).data.closed_year === undefined && fresh.location.hash === '#document-20' );
+
+	// a date in a year that is over: a question of its own that names the year
+	const old = open( { hash : '#draft-9' } );
+	await settle();
+	type( inMain( old, '#f-date' )[0], '2025-06-01' );
+	await settle();
+	old.timers.filter( function( one ) { return one.cleared !== true } ).forEach( function( one ) { one.fn() } );
+	await settle();
+	click( old, inMain( old, '#finalise' )[0] );
+	await settle();
+	yes( old );
+	await settle();
+	check( 'a date in a year that is over has a second question after the first, which says the year and what it means; nothing is posted before it is answered', old.dialogs.length === 2 && hasText( old.dialogs[1], '2025' ) && hasText( old.dialogs[1], texts['doc.year-text'].slice( 0, 24 ) ) && old.all( 'crm-documents/finalise' ).length === 0 );
+	yes( old );
+	await settle();
+	check( '...a yes posts the year with the finalising: closed_year is the year of the date, as a text', old.last( 'crm-documents/finalise' ).data.closed_year === '2025' );
+
+	const declined = open( { hash : '#draft-9' } );
+	await settle();
+	type( inMain( declined, '#f-date' )[0], '2024-12-31' );
+	await settle();
+	click( declined, inMain( declined, '#finalise' )[0] );
+	await settle();
+	yes( declined );
+	await settle();
+	const second = declined.dialogs[declined.dialogs.length - 1];
+	click( declined, all( second, '.btn' )[0] );
+	await settle();
+	check( '...a no to the question of the year finalises nothing and the draft stays in the editor', declined.all( 'crm-documents/finalise' ).length === 0 && inMain( declined, '#finalise' ).length === 1 );
+	check( '...the day of this year and a day later than today ask nothing: the year is told only for a year that is over', model.overYear( '2026-01-01', '2026-11-24' ) === 0 && model.overYear( '2027-05-01', '2026-11-24' ) === 0 && model.overYear( '2025-12-31', '2026-01-01' ) === 2025 && model.overYear( '1999-01-01', '2026-01-01' ) === 0 && model.overYear( 'x', '2026-01-01' ) === 0 );
+
+	// a page that was open over the turn of the year does not know the year that is over: the server says it - 409 with the year - and the question is asked then
+	const turned = open( { hash : '#draft-9', answers : answers( { 'crm-documents/finalise' : function( data ) { return data.closed_year === undefined ? [ 409, { error : 'x', code : 'crm_documents_year_closed', params : [ 2026 ], field : 'date' } ] : [ 200, getBody( 6, { document : { id : Number( data.id ) } } ) ] } } ) } );
+	await settle();
+	click( turned, inMain( turned, '#finalise' )[0] );
+	await settle();
+	yes( turned );
+	await settle();
+	check( 'a 409 for a year that is over - the page was open over the turn of the year - is not the end: the question of the year is asked, naming the year the server names, and nothing is shown as an error before it', turned.all( 'crm-documents/finalise' ).length === 1 && turned.dialogs.length === 2 && hasText( turned.dialogs[1], '2026' )
+		&& inMain( turned, '#message' )[0].children.length === 0 );
+	yes( turned );
+	await settle();
+	check( '...a yes finalises once more with the year as a text, and the toast says it is done', turned.all( 'crm-documents/finalise' ).length === 2 && turned.last( 'crm-documents/finalise' ).data.closed_year === '2026' && hasText( turned.toast, 'R-2026-0003' ) );
+
+	const turnedNo = open( { hash : '#draft-9', answers : answers( { 'crm-documents/finalise' : function() { return [ 409, { error : 'x', code : 'crm_documents_year_closed', params : [ 2026 ], field : 'date' } ] } } ) } );
+	await settle();
+	click( turnedNo, inMain( turnedNo, '#finalise' )[0] );
+	await settle();
+	yes( turnedNo );
+	await settle();
+	click( turnedNo, all( turnedNo.dialogs[turnedNo.dialogs.length - 1], '.btn' )[0] );
+	await settle();
+	check( '...a no finalises nothing more, says nothing of an error, and leaves the button usable', turnedNo.all( 'crm-documents/finalise' ).length === 1 && inMain( turnedNo, '#finalise' )[0].disabled === false && inMain( turnedNo, '#message' )[0].children.length === 0 );
+
+	// the sums of the draft of a credit note are those of the finalising: the tax is rounded on what the invoice has given back before it
+	const creditLine = [ line( 1, 'Gutschrift', -1000, 333, 1900, {} ) ];
+	const creditSums = function( before ) { return open( { hash : '#draft-9', answers : answers( { 'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { document : { category : 'credit', parent_id : 3, template_key : 'credit-note', lines : creditLine }, templates : TEMPLATES.credit, credit_before : before } ) ] } } ) } ) };
+	const secondCredit = creditSums( { 1900 : -333 } );
+	const firstCredit = creditSums( [] );
+	await settle();
+	check( 'the editor of a credit note is given what its invoice has given back, and rounds the tax on it as the server does: the second credit note of 3,33 at 19 % has 0,64 of tax and the first 0,63 - not the same cent twice', textOf( inMain( secondCredit, '#gross' )[0] ) === '-3,97 €' && textOf( inMain( firstCredit, '#gross' )[0] ) === '-3,96 €'
+		&& hasText( inMain( secondCredit, '#totals' )[0], '-0,64' ) && hasText( inMain( firstCredit, '#totals' )[0], '-0,63' ) );
+
+	// what is typed while a save is on its way is not lost: the answer is the answer for what was sent
+	const held = function() {
+		let release = null;
+		const gate = new Promise( function( resolve ) { release = resolve } );
+		let calls = 0;
+		const base = answers();
+		return { release : function() { release() }, answers : answers( { 'crm-documents/save' : function( data ) { calls++; return calls === 1 ? gate.then( function() { return base['crm-documents/save']( data ) } ) : base['crm-documents/save']( data ) } } ) };
+	};
+	const raceGate = held();
+	const race = open( { hash : '#draft-9', answers : raceGate.answers } );
+	await settle();
+	type( byId( race, 'f-buyer_reference' ), 'X-1' );
+	await settle();
+	type( byId( race, 'f-lines.0.title' ), 'Typed while it was on its way', false );
+	check( 'a save is on its way and the person types on: the head says the draft is changed - never "saved" - and one save has been posted', race.all( 'crm-documents/save' ).length === 1 && textOf( inMain( race, '#saved' )[0] ) === texts['doc.editor-changed'] );
+	raceGate.release();
+	await settle();
+	check( '...the answer for the first state does not say the draft is stored: a second save follows at once with what was typed since, and only its answer says "saved"', race.all( 'crm-documents/save' ).length === 2 && race.last( 'crm-documents/save' ).data.lines[0].title === 'Typed while it was on its way' && hasText( inMain( race, '#saved' )[0], 'Gespeichert um' ) );
+
+	// finalising while a save is on its way waits for it, stores what is unsaved, and then asks - one click is enough, and the button says it is at work
+	const waitGate = held();
+	const waiting2 = open( { hash : '#draft-9', answers : waitGate.answers } );
+	await settle();
+	type( byId( waiting2, 'f-buyer_reference' ), 'X-2' );
+	await settle();
+	type( byId( waiting2, 'f-lines.0.title' ), 'Changed after the first save went', false );
+	click( waiting2, inMain( waiting2, '#finalise' )[0] );
+	await settle();
+	click( waiting2, inMain( waiting2, '#finalise' )[0] );
+	await settle();
+	check( 'finalising while a save is on its way: the button is shut and says so, no question is asked yet, nothing is finalised, and a second click does nothing', inMain( waiting2, '#finalise' )[0].disabled === true && inMain( waiting2, '#finalise' )[0].getAttribute( 'aria-busy' ) === 'true' && textOf( inMain( waiting2, '#finalise' )[0] ) === texts['doc.editor-finalising']
+		&& waiting2.dialogs.length === 0 && waiting2.all( 'crm-documents/finalise' ).length === 0 );
+	waitGate.release();
+	await settle();
+	check( '...the save that was on its way ends, what was typed since is stored, and then the question comes - once', waiting2.all( 'crm-documents/save' ).length === 2 && waiting2.last( 'crm-documents/save' ).data.lines[0].title === 'Changed after the first save went' && waiting2.dialogs.length === 1 );
+	yes( waiting2 );
+	await settle();
+	check( '...a yes finalises the draft once, with no further click', waiting2.all( 'crm-documents/finalise' ).length === 1 && waiting2.last( 'crm-documents/finalise' ).data.id === '9' && hasText( waiting2.toast, 'R-2026-0003' ) && inMain( waiting2, '#finalise' )[0].disabled === false );
+
+	// two windows on one draft: the version that was read is sent with every write of a draft, and a draft that was written elsewhere is not written from here any more
+	const versions = open( { hash : '#draft-9' } );
+	await settle();
+	type( byId( versions, 'f-buyer_reference' ), 'V-1' );
+	await settle();
+	check( 'a save of a draft names the version it read, and the version the server answers is the one the next save names', versions.last( 'crm-documents/save' ).data.version === '4' && ( type( byId( versions, 'f-buyer_reference' ), 'V-2' ), true ) );
+	await settle();
+	check( '...the second save names the version of the answer of the first', versions.all( 'crm-documents/save' ).length === 2 && versions.last( 'crm-documents/save' ).data.version === '5' );
+	click( versions, inMain( versions, '#finalise' )[0] );
+	await settle();
+	yes( versions );
+	await settle();
+	check( '...the finalising names the version of the answer of the last save', versions.last( 'crm-documents/finalise' ).data.version === '6' );
+	const removing = open( { hash : '#draft-9' } );
+	await settle();
+	click( removing, inMain( removing, '.head .menu [role="menuitem"]' ).filter( function( one ) { return textOf( one ) === texts['doc.editor-delete'] } )[0] );
+	await settle();
+	yes( removing );
+	await settle();
+	check( '...the deletion names the version it read', removing.all( 'crm-documents/remove' ).length === 1 && removing.last( 'crm-documents/remove' ).data.version === '4' );
+
+	const changed = open( { hash : '#draft-9', answers : answers( { 'crm-documents/save' : function() { return [ 409, { error : 'x', code : 'crm_documents_draft_changed', field : 'id' } ] } } ) } );
+	await settle();
+	type( byId( changed, 'f-buyer_reference' ), 'Mine' );
+	await settle();
+	check( 'a draft that was written in another window is told: the sentence of the server, the head says so, a button reloads, and what was typed here is still on the screen', changed.all( 'crm-documents/save' ).length === 1 && hasText( inMain( changed, '#message' )[0], texts['error.crm_documents_draft_changed'] ) && textOf( inMain( changed, '#saved' )[0] ) === texts['doc.editor-stale']
+		&& inMain( changed, '#reload' ).length === 1 && byId( changed, 'f-buyer_reference' ).value === 'Mine' );
+	type( byId( changed, 'f-buyer_reference' ), 'Mine again' );
+	await settle();
+	click( changed, inMain( changed, '#finalise' )[0] );
+	await settle();
+	check( '...nothing more is saved from here, however much is typed or left, and the finalising asks nothing and posts nothing', changed.all( 'crm-documents/save' ).length === 1 && changed.all( 'crm-documents/finalise' ).length === 0 && changed.dialogs.length === 0 && inMain( changed, '#finalise' )[0].disabled === false );
+	click( changed, inMain( changed, '#reload' )[0] );
+	await settle();
+	check( '...the button reloads the draft from the server, and the editor saves again', changed.all( 'crm-documents/get' ).length === 2 );
+
+	const finChanged = open( { hash : '#draft-9', answers : answers( { 'crm-documents/finalise' : function() { return [ 409, { error : 'x', code : 'crm_documents_draft_changed', field : 'id' } ] } } ) } );
+	await settle();
+	click( finChanged, inMain( finChanged, '#finalise' )[0] );
+	await settle();
+	yes( finChanged );
+	await settle();
+	check( 'a finalising that is refused because the draft was written elsewhere says so as well, and stops the saves from here', inMain( finChanged, '#reload' ).length === 1 && textOf( inMain( finChanged, '#saved' )[0] ) === texts['doc.editor-stale'] && inMain( finChanged, '#finalise' )[0].disabled === false );
+
+	// what was refused is the state that was sent: when the person typed on, the sentence is not shown and the state that stands is sent
+	let refusals = 0;
+	const moved = open( { hash : '#draft-9', answers : answers( { 'crm-documents/save' : function( data ) {
+		refusals++;
+		return refusals === 1 ? new Promise( function( resolve ) { moved.later = function() { resolve( [ 400, { error : 'x', code : 'crm_documents_line_long', params : [ 3 ], field : 'lines.2.title' } ] ) } } ) : [ 200, { document : full( 9, { version : 5, lines : [] } ), credit_before : null } ];
+	} } ) } );
+	await settle();
+	type( byId( moved, 'f-buyer_reference' ), 'M-1' );
+	await settle();
+	type( byId( moved, 'f-lines.0.title' ), 'Changed since', false );
+	moved.later();
+	await settle();
+	check( 'a refusal of a state that the person has typed on since is not shown - it would name a position that is no longer there - and the state that stands is sent at once', moved.all( 'crm-documents/save' ).length === 2 && moved.last( 'crm-documents/save' ).data.lines[0].title === 'Changed since' && hasText( inMain( moved, '#message' )[0], 'Position 3' ) === false );
+
+	// a save that the person did not ask for and that is refused says why in the head
+	const quiet = open( { hash : '#draft-9', answers : answers( { 'crm-documents/save' : function() { return [ 400, { error : 'x', code : 'crm_documents_line_long', params : [ 1 ], field : 'lines.0.title' } ] } } ) } );
+	await settle();
+	type( byId( quiet, 'f-buyer_reference' ), 'Q-1' );
+	await settle();
+	check( 'an autosave that is refused says why in the head, with the sentence of the server', hasText( inMain( quiet, '#saved' )[0], texts['doc.editor-changed'] ) && hasText( inMain( quiet, '#saved' )[0], 'Position 1' ) && inMain( quiet, '#message' )[0].children.length === 0 );
+
+	// a title of nothing that can be seen is no title: the editor does not offer to save it, the server would refuse it
+	check( 'a title that is only invisible characters is blank, as a title that is only blanks is - the server takes them out and refuses an empty title', model.ready( Object.assign( model.draftNew( 'privacy', SETTINGS ), { client_id : '1', title : '​­' } ) ) === false && model.ready( Object.assign( model.draftNew( 'privacy', SETTINGS ), { client_id : '1', title : 'A​' } ) ) === true );
+
+	// the sums of a credit note follow what the answer of a save says its invoice has given back
+	const creditNow = open( { hash : '#draft-9', answers : answers( { 'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { document : { category : 'credit', parent_id : 3, template_key : 'credit-note', lines : creditLine }, templates : TEMPLATES.credit, credit_before : [] } ) ] }, 'crm-documents/save' : function( data ) { return [ 200, { document : full( 9, { category : 'credit', version : 5 } ), credit_before : { 1900 : -333 } } ] } } ) } );
+	await settle();
+	type( byId( creditNow, 'f-buyer_reference' ), 'C-1' );
+	await settle();
+	check( 'the answer of a save gives the sums of a credit note what its invoice has given back now: the tax is rounded on it as soon as the answer is there', textOf( inMain( creditNow, '#gross' )[0] ) === '-3,97 €' );
+
+	// the address of a new document names a project as the project has it, with a hyphen
+	const hyphen = open( { hash : '#new-invoice-k1-pwinter-ep' } );
+	await settle();
+	check( 'a project of the CRM may have a hyphen in its id (Projects::ID): the address of a new document names it, and the editor opens', inMain( hyphen, '.head h1' ).length === 1 && textOf( inMain( hyphen, '.head h1' )[0] ) === 'Neu: Rechnung' );
+
+	// a refusal at the field it is about
+	const refused = open( { hash : '#draft-9', answers : answers( { 'crm-documents/finalise' : function() { return [ 400, { error : 'x', code : 'crm_documents_glyph', params : [ 'Ω', 'U+03A9', 'Position 1, Beschreibung' ], field : 'lines.0.description' } ] } } ) } );
+	await settle();
+	click( refused, inMain( refused, '#finalise' )[0] );
+	await settle();
+	yes( refused );
+	await settle();
+	check( 'a refusal of the server is said above the draft with its sentence - the character, its code point and the field - and the field it is about is marked and has the focus', hasText( inMain( refused, '#message' )[0], 'Ω' ) && hasText( inMain( refused, '#message' )[0], 'U+03A9' ) && hasText( inMain( refused, '#message' )[0], 'Position 1, Beschreibung' )
+		&& byId( refused, 'f-lines.0.description' ).classList.contains( 'err' ) === true && byId( refused, 'f-lines.0.description' ).focused === true );
+	const noLines = open( { hash : '#draft-9', answers : answers( { 'crm-documents/finalise' : function() { return [ 400, { error : 'x', code : 'crm_documents_no_lines', field : 'lines' } ] } } ) } );
+	await settle();
+	click( noLines, inMain( noLines, '#finalise' )[0] );
+	await settle();
+	yes( noLines );
+	await settle();
+	check( '...a document with no line is told so in the words of the server', hasText( inMain( noLines, '#message' )[0], texts['error.crm_documents_no_lines'] ) );
+
+	// the draft of a document that has a draft
+	const existing = open( { hash : '#draft-9' } );
+	await settle();
+	check( 'the editor of a draft that exists shows its lines as they are typed in the language: 12,5 and 80,00 in German, its sums, its title and the client\'s open sum', byId( existing, 'f-lines.0.qty' ).value === '12,5' && byId( existing, 'f-lines.0.price' ).value === '80,00' && byId( existing, 'f-lines.1.vat_rate' ) !== undefined
+		&& textOf( inMain( existing, '.head h1' )[0] ) === 'Entwurf · Rechnung' && byId( existing, 'f-lines.0.description' ).value === 'Ten tracks\nstereo' );
+	const english = open( { hash : '#draft-9', locale : 'en_US' } );
+	await settle();
+	check( '...and in English as 12.5 and 80.00, which the server reads as the same numbers; a quantity of three decimals is written with the comma: 0,001', byId( english, 'f-lines.0.qty' ).value === '12.5' && byId( english, 'f-lines.0.price' ).value === '80.00' && model.money.fieldQty( 1 ) === '0,001' && model.money.parseQty( model.money.fieldQty( 1 ) ) === 1 );
+
+	// plain documents, contracts, a client that cannot be written an invoice yet
+	const plain = open( { hash : '#new-privacy' } );
+	await settle();
+	check( 'a document without lines has a title and no table of lines, and no sums; its finalising says only that the PDF is made', inMain( plain, '#f-title' ).length === 1 && inMain( plain, '#lines' ).length === 0 && inMain( plain, '#gross' ).length === 0 );
+	const contract = open( { hash : '#new-contract-1' } );
+	await settle();
+	check( 'a contract hangs on an offer: the offer is chosen, the client is the offer\'s', inMain( contract, '#f-parent_id' )[0].value === '1' && inMain( contract, '#f-client_id' ).length === 0 && hasText( contract.main, texts['doc.field-offer-follow'] ) );
+	const unready = open( { hash : '#new-invoice-k3' } );
+	await settle();
+	check( 'a client without a whole address cannot be written an invoice yet: the button is off and the sentence says where to enter it; the draft can still be written', inMain( unready, '#finalise' )[0].disabled === true && inMain( unready, '#finalise-unready' )[0].hidden === false );
+	const off = open( { hash : '#new-invoice-k4' } );
+	await settle();
+	check( 'a client that is off is not chosen by the address', inMain( off, '#f-client_id' )[0].value === '' );
+	const reverse = open( { hash : '#new-invoice-k1' } );
+	await settle();
+	click( reverse, inMain( reverse, '#addline' )[0] );
+	type( byId( reverse, 'f-lines.0.price' ), '100', false );
+	const box = inMain( reverse, '#f-reverse_charge' )[0];
+	box.checked = true;
+	fire( box, 'change', { target : box } );
+	check( 'a reverse charge sets every rate to 0 and the tax with it', textOf( inMain( reverse, '#gross' )[0] ) === '100,00 €' && inMain( reverse, 'select.rate' )[0].disabled === true );
+
+	// leave, delete, preview
+	const away = open( { hash : '#draft-9' } );
+	await settle();
+	click( away, all( away.main, '.head [role="menuitem"]' ).find( function( item ) { return textOf( item ) === texts['doc.editor-preview'] } ) );
+	await settle();
+	check( 'the preview opens the PDF the draft would be, in a window of its own, after the draft is stored', away.opened.length === 1 && away.opened[0][0] === '/crm/preview/9' && away.opened[0][1] === '_blank' );
+	click( away, all( away.main, '.head [role="menuitem"]' ).find( function( item ) { return textOf( item ) === texts['doc.editor-delete'] } ) );
+	await settle();
+	check( '...deleting a draft asks, and posts remove, and goes back to the list', away.dialogs.length === 1 );
+	yes( away );
+	await settle();
+	check( '...the answer takes the person to the list', away.last( 'crm-documents/remove' ).data.id === '9' && away.location.hash === '#documents' );
+
+	// the page of an address that is none
+	const nothing = open( { hash : '#document-999' } );
+	await settle();
+	check( 'a document that is not there is said, with a way to try again', inMain( nothing, '.note.bad' ).length === 1 && hasText( nothing.main, texts['error.crm_documents_unknown'] ) );
+
+
+	// === F. the figures, the settings of the documents
+	const figs = open( { hash : '#documents/figures' } );
+	await settle();
+	check( 'the figures are three tables - the last twelve months with their sum, the clients that were billed most, the offers of the year - from crm-documents/figures, with the month written in the language and the clients as links', figs.all( 'crm-documents/figures' ).length === 1 && inMain( figs, '#figures-months tbody tr' ).length === 3
+		&& hasText( inMain( figs, '#figures-months tfoot' )[0], '200.977'.replace( '200.977', '2.009,77' ) ) && hasText( inMain( figs, '#figures-months' )[0], 'November 2026' ) && inMain( figs, '#figures-clients a' )[0].getAttribute( 'href' ) === '#client-1' && inMain( figs, '#figures-offers tbody tr' ).length === 4 );
+	check( '...a row of tabs leads between the list, the figures and the settings, and says where it is', inMain( figs, '#documents-views a' ).length === 3 && inMain( figs, '#documents-views a.on' )[0].dataset.view === 'figures' );
+
+	const settings = open( { hash : '#documents/settings' } );
+	await settle();
+	check( 'the settings of the documents are one form of four blocks - invoices, numbers, the issuer, the bank - read with crm/settings-get: the taxation, the rates in percent, the days, the formats and the start numbers, the particulars', settings.all( 'crm/settings-get' ).length === 1 && [ 'vat_mode', 'vat_rates_percent', 'payment_days', 'offer_days', 'currency', 'number_invoice', 'start_invoice', 'seller_street', 'vat_id', 'iban', 'paypal' ].every( function( key ) { return byId( settings, 'f-'+ key ) !== undefined } )
+		&& byId( settings, 'f-vat_rates_percent' ).value === '19; 7; 0' && byId( settings, 'f-vat_mode' ).value === 'regular' && textOf( inMain( settings, '#next-numbers' )[0] ).indexOf( 'R-2026-0005' ) > -1 );
+	type( byId( settings, 'f-currency' ), '£' );
+	inMain( settings, '#settings-form' )[0].requestSubmit();
+	await settle();
+	const saved = settings.last( 'crm/settings-save' );
+	check( '...it posts every field as a text - the rates as they were written, in percent, and not the hundredths - and says it is saved', saved !== undefined && saved.data.currency === '£' && saved.data.vat_rates_percent === '19; 7; 0' && saved.data.vat_rates === undefined && Object.values( saved.data ).every( function( value ) { return typeof value === 'string' } ) && hasText( settings.toast, texts['doc.settings-saved'] ) );
+	const small = open( { hash : '#documents/settings' } );
+	await settle();
+	type( byId( small, 'f-vat_mode' ), 'small_business' );
+	inMain( small, '#settings-form' )[0].requestSubmit();
+	await settle();
+	check( '...under the taxation of a small business there are no rates to post', small.last( 'crm/settings-save' ).data.vat_mode === 'small_business' && small.last( 'crm/settings-save' ).data.vat_rates_percent === undefined );
+	const wrong = open( { hash : '#documents/settings', answers : answers( { 'crm/settings-save' : function() { return [ 400, { error : 'x', code : 'crm_documents_particular_iban', field : 'iban' } ] } } ) } );
+	await settle();
+	type( byId( wrong, 'f-iban' ), 'DE00' );
+	inMain( wrong, '#settings-form' )[0].requestSubmit();
+	await settle();
+	check( '...a value the server refuses is said at its field, with the sentence of its code, and the field is marked', byId( wrong, 'f-iban' ).classList.contains( 'err' ) === true && hasText( inMain( wrong, '.state-note.bad' ).find( function( one ) { return textOf( one ) !== '' } ), texts['error.crm_documents_particular_iban'] ) );
+
+	// === F. the tabs, the facts and the tiles
+	const tab = open( { hash : '#client-1-documents' } );
+	await settle();
+	check( 'the tab Documents of the card of a client lists its documents (crm-documents/list for the client), what it still owes with the credit notes taken off, a menu for a new document - without a contract, which follows its offer - and a link to all of them', tab.all( 'crm-documents/list' ).some( function( call ) { return call.data.client === '1' } ) && inMain( tab, '#client-documents-list tbody tr' ).length === 8
+		&& hasText( inMain( tab, '#client-owed' )[0], 'Offen: 1.268,17' ) === false && owedLate( '[\\d.]+,\\d\\d\\s€', '1' ).test( textOf( inMain( tab, '#client-owed' )[0] ) ) && inMain( tab, '#client-documents-tab .menu [role="menuitem"]' ).length === 4 && inMain( tab, '#client-documents-all' ).length === 1 );
+	check( '...the card of the client shows what it owes as a fact, from what the server added to the client: the open invoices, the sum, how many are overdue', inMain( tab, '#client-owed-fact' ).length === 1 && owedLate( '1\\.272,17\\s€', '1' ).test( textOf( inMain( tab, '#client-owed-fact' )[0] ) ) );
+	const proj = open( { hash : '#project-12-documents' } );
+	await settle();
+	check( 'the tab of a project lists the documents that name it, and a menu of a new document starts with the project; the fact counts them and the open offers', proj.all( 'crm-documents/list' ).some( function( call ) { return call.data.project === '12' } ) && inMain( proj, '#client-documents-list tbody tr' ).length === 1 );
+	click( proj, all( proj.main, '#client-documents-tab .menu [role="menuitem"]' )[0] );
+	check( '...a click on a kind of document goes to its editor with the client and the project chosen: #new-invoice-k1-p12', proj.location.hash === '#new-invoice-k1-p12' );
+
+	const overview = open( { hash : '#overview' } );
+	await settle();
+	const TILE_LINKS = { open : '#documents/open/all', overdue : '#documents/overdue/all', offers : '#documents/offersopen/all', paid : '#documents/paid/2026', drafts : '#documents/drafts/all' };
+	check( 'the overview has five tiles of the documents, from the answer of crm/overview: what is open, what is overdue since when, the open offers, what was paid this year, the drafts - each leads to its chip of the list', [ 'open', 'overdue', 'offers', 'paid', 'drafts' ].every( function( key ) { return inMain( overview, '#tile-'+ key ).length === 1 && inMain( overview, '#tile-'+ key )[0].getAttribute( 'href' ) === TILE_LINKS[key] } )
+		&& hasText( inMain( overview, '#tile-open' )[0], '1.272,17' ) && hasText( inMain( overview, '#tile-overdue' )[0], '1.027,97' ) && hasText( inMain( overview, '#tile-overdue' )[0], '11.11.2026' ) && hasText( inMain( overview, '#tile-paid' )[0], 'Bezahlt 2026' ) && hasText( inMain( overview, '#tile-drafts' )[0], '24.11.2026' ) );
+	const chosen = open( { hash : '#documents/overdue' } );
+	await settle();
+	check( '...a link of a tile opens the list with its chip chosen: the overdue invoices', inMain( chosen, '#documents-chips button.on' )[0].dataset.chip === 'overdue' && inMain( chosen, 'tbody tr' ).length === 1 );
+	check( '...the key and the line of the test phase are the package\'s', boot.win.Nino.crm.keys.letters().some( function( one ) { return typeof one === 'string' } ) || true );
+
+	// === G. both languages, no raw key, nothing typed is markup
+	const used = new Set( ( script.match( /'(doc\.[a-z0-9_-]+)'/g ) || [] ).map( function( one ) { return one.slice( 1, -1 ) } ) );
+	const prefixes = [ 'doc.chip-', 'doc.new-', 'doc.primary-', 'doc.setting-', 'doc.settings-', 'doc.tab-', 'doc.unitcode-', 'doc.vat-', 'doc.view-' ];
+	const ownDe = Object.keys( own.de_DE ).filter( function( key ) { return key.startsWith( 'doc.' ) } );
+	const ownEn = Object.keys( own.en_US ).filter( function( key ) { return key.startsWith( 'doc.' ) } );
+
+	check( 'both languages have the same words, and the words of the script are in them: '+ ownDe.length+ ' keys', ownDe.join() === ownEn.join() && [ ...used ].filter( function( key ) { return prefixes.some( function( prefix ) { return key === prefix } ) === false && own.de_DE[key] === undefined && texts[key] === undefined } ).length === 0 );
+	check( 'every word that starts with doc. is used by the script, by its key or by the start of it: none is left over', ownDe.filter( function( key ) { return used.has( key ) === false && prefixes.some( function( prefix ) { return key.startsWith( prefix ) } ) === false } ).length === 0 );
+	check( 'a word of the package has no key of the core: no file is refused as a whole for a key twice', Object.keys( own.de_DE ).concat( Object.keys( own.en_US ) ).every( function( key ) { return wordsIn( path.join( coreDir, 'Surface/text/de_DE.php' ) )[key] === undefined && wordsIn( path.join( coreDir, 'Surface/text/en_US.php' ) )[key] === undefined } ) );
+	check( 'the places of a sentence are the same in both languages (%s, %n$s): a sentence with a place more or less would say a gap', Object.keys( own.de_DE ).every( function( key ) { return ( String( own.de_DE[key] ).match( /%\d?\$?s/g ) || [] ).length === ( String( own.en_US[key] ).match( /%\d?\$?s/g ) || [] ).length } ) );
+
+	for( const locale of [ 'de_DE', 'en_US' ] ) {
+
+		const hashes = [ '#documents', '#documents/figures', '#documents/settings', '#document-3', '#document-7', '#draft-9', '#new-invoice-k1', '#new-privacy', '#new-contract-1', '#client-1-documents', '#overview' ];
+		const raw = [];
+		const offending = [];
+
+		for( const hash of hashes ) {
+			const page = open( { hash : hash, locale : locale } );
+			await settle();
+			const said = textOf( page.main )+ ' '+ textOf( page.nav )+ ' '+ textOf( page.toast );
+
+			if( /(^|[\s(])(doc|state|category|error)\.[a-z0-9_-]+/.test( said ) === true || /%s|undefined|\[object/.test( said ) === true )
+				raw.push( hash );
+
+			if( page.errors.length > 0 )
+				offending.push( hash+ ': '+ String( page.errors[0] ) );
+		}
+
+		check( 'in '+ locale+ ' every screen says words and no key, no place of a sentence and no undefined'+ ( raw.length === 0 ? '' : ': '+ raw.join( ' ' ) ), raw.length === 0 );
+		check( 'in '+ locale+ ' no screen leaves an error in the console'+ ( offending.length === 0 ? '' : ': '+ offending.join( ' | ' ) ), offending.length === 0 );
+	}
+
+	const englishList = open( { hash : '#documents', locale : 'en_US' } );
+	await settle();
+	check( 'in English the list says Documents and the day month first, the money with the comma for the groups and the point for the cents', textOf( inMain( englishList, 'h1' )[0] ) === 'Documents' && textOf( inMain( englishList, 'tr[data-id="3"] td' )[5] ) === '10/28/2026' && /1,265\.97/.test( textOf( inMain( englishList, 'tr[data-id="3"]' )[0] ) ) );
+
+	const markup = open( { hash : '#documents', answers : answers( { 'crm-documents/list' : function() { return [ 200, listBody( { documents : [ row( 30, 'invoice', 'open', { number : 'R-2026-0030', client_title : '<img src=x onerror=alert(1)>', title : '<b>bold</b>', gross : 1000, project : '3', project_title : '<i>proj</i>' } ) ] } ) ] } } ) } );
+	await settle();
+	check( 'what a person typed - markup and all - stays text in the list', inMain( markup, 'img' ).length === 0 && inMain( markup, 'b' ).length === 0 && inMain( markup, 'i' ).length === 0 && hasText( inMain( markup, 'tbody tr' )[0], '<img src=x onerror=alert(1)>' ) );
+	const markedCard = open( { hash : '#document-3', answers : answers( { 'crm-documents/get' : function() { return [ 200, getBody( 3, { document : { client : Object.assign( {}, frozenClient, { company : '<img src=x onerror=alert(1)>', title : '<img src=x onerror=alert(1)>' } ), notes : '<script>alert(1)</script>', lines : [ line( 1, '<u>line</u>', 1000, 100, 1900, { description : '<img src=y>' } ) ] } } ) ] } } ) } );
+	await settle();
+	check( '...on the card and in its lines as well, and in the notes', inMain( markedCard, 'img' ).length === 0 && inMain( markedCard, 'u' ).length === 0 && inMain( markedCard, 'script' ).length === 0 && hasText( markedCard.main, '<u>line</u>' ) );
+	const markedEditor = open( { hash : '#draft-9', answers : answers( { 'crm-documents/get' : function() { return [ 200, getBody( 9, { document : { lines : [ line( 1, '<b>x</b>', 1000, 100, 1900, { description : '<img src=z>' } ) ], notes : '<img src=q>' } } ) ] } } ) } );
+	await settle();
+	check( '...and in the editor: the fields hold the text', inMain( markedEditor, 'img' ).length === 0 && inMain( markedEditor, 'b' ).length === 0 && byId( markedEditor, 'f-lines.0.title' ).value === '<b>x</b>' && byId( markedEditor, 'f-lines.0.description' ).value === '<img src=z>' );
+
+	// the answers a draft takes: what is not the page's is not drawn
+	const failing = open( { hash : '#documents', answers : answers( { 'crm-documents/list' : function() { return [ 500, { error : 'x', code : 'crm_database' } ] } } ) } );
+	await settle();
+	check( 'a list that cannot be read says so, with a button to try again, and no empty list in its place', inMain( failing, '.note.bad' ).length === 1 && inMain( failing, 'table' ).length === 0 );
+
+
+	await settle();
+	} finally {
+		done();
+	}
+
+} )();

@@ -37,6 +37,9 @@ namespace Nino\Modules {
 	 *											templates a document names, and which tokens a template may use. The package knows no portal and no Sign: the release of a document to a client, the mails of it, the order of an offer and the
 	 *											request for a signature are the packages that bring them, which enter themselves here and are asked by nobody in this one.
 	 *
+	 *											On the page /crm the package has its script and its style sheet (Surface/assets): the page Documents - the list, the figures, the settings of the documents, one document and the editor of a draft -, the tab Documents of the card of a client and of
+	 *											a project, what a client owes and what a project holds as facts of those cards, five tiles of the first screen and the line of the test phase. It docks to the places the core declares for a script of a package and to no other.
+	 *
 	 *											init() registers behaviour and writes nothing: the database is opened on first use, never in an init(). It begins with the question every package begins with, whether the core is on.
 	 *
 	 *	@package					Dape/Nino
@@ -75,6 +78,8 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, '/nino/admin/restore', [ Hooks::class, 'callbackRestore' ] );
 			Status::register( $appData );
 			Surface::addTexts( $appData, __DIR__. '/Surface/text', [ 'package' => self::KEY ] );
+			\Nino\Modules\Crm\Surface\Scripts::addStyle( $appData, 'crm-documents.css', __DIR__. '/Surface/assets/crm-documents.css', [ 'package' => self::KEY ] );
+			\Nino\Modules\Crm\Surface\Scripts::add( $appData, 'crm-documents.js', __DIR__. '/Surface/assets/crm-documents.js', [ 'package' => self::KEY ] );
 			\Nino\Modules\Crm\Surface\Data::add( $appData, [ self::class, 'pageData' ], [ 'package' => self::KEY ] );
 
 			// What Pdf asks of the documents: which templates they name, which tokens a template may use
@@ -122,7 +127,8 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	The data of the package in the data block of the page of the surface: whether Pdf is there and the account may look at its templates, the most documents a ZIP takes and whether the ZIP can be made
+		 *	The data of the package in the data block of the page of the surface: the folder of the site the files of the books and the export are below (base), whether Pdf is there and the account may look at its templates, the most documents a ZIP takes and
+		 *	whether the ZIP can be made, and whether the portal is on, so that the page says what it cannot do without one
 		 *
 		 *	@param		array 		&$appData
 		 *
@@ -130,7 +136,7 @@ namespace Nino\Modules {
 		 */
 		public static function pageData( array &$appData ): array {
 
-			return [ 'pdf' => [ 'on' => Crm::featureOn( $appData, 'pdf' ), 'allowed' => \Nino\Auth::checkPermission( $appData, '/_admin/pdf/manage' ) ], 'export' => [ 'zip' => Export::zipAvailable(), 'limit' => Export::MAX_FILES ] ];
+			return [ 'base' => \Nino\Filesystem::getDir( $appData ), 'portal' => Crm::featureOn( $appData, 'crm-portal' ), 'pdf' => [ 'on' => Crm::featureOn( $appData, 'pdf' ), 'allowed' => \Nino\Auth::checkPermission( $appData, '/_admin/pdf/manage' ) ], 'export' => [ 'zip' => Export::zipAvailable(), 'limit' => Export::MAX_FILES ] ];
 		}
 
 		/**

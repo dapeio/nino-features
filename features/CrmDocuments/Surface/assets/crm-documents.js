@@ -1,0 +1,3218 @@
+/**
+ *	CrmDocuments		The documents on the surface of the CRM, the script of the package crm-documents. It docks to the places the core declares for a package and to no other (Crm: THE NAMES A SCRIPT OF A PACKAGE CALLS):
+ *						the page Documents with its addresses - the list (#documents, #documents/<chip>), the figures (#documents/figures), the settings of the documents (#documents/settings), one document (#document-<id>),
+ *						the editor of a draft (#draft-<id>) and of a new one (#new-<category>, with the offer a contract hangs on, the client and the project it is for) -, its entry of the rail, the tab Documents of the
+ *						card of a client and of a project, what a client owes and what a project holds as facts of those cards, five tiles of the overview, a key and the line of the test phase. What is drawn is the answer of the
+ *						actions of the package (crm-documents/list, get, save, remove, finalise, state, from-offer, credit, copy, project, figures, templates, restore-file) and of the settings of the core.
+ *
+ *						What is not here, because the core names no place for it: the lines of what needs the owner and the block of the figures of the overview, the sentences of the logbook, the columns of the list of the clients,
+ *						the tabs of the settings and the search over the documents. The figures are a view of the page Documents, the settings of the documents a page of it, and what needs the owner the chip Overdue of the list.
+ *						The release of a document to a client, the payment reminder by mail, the order and the signature are the packages that bring the portal and the signature: this script knows no portal and no signature.
+ *
+ *						The sums of a draft are made here with the rules of the server (Money.php): cents, thousandths and hundredths of a percent, every rounding half away from zero, in integers (BigInt, since a product can pass
+ *						2^53). tests/money-cases.json and the answers of the server in tests/fixtures/server-sums.json are run against both. What is typed is read with the rules of the server as well - 1.234,56, 1234,56 and 1234.56
+ *						are the same price, and the quantity 1,000 is one, since the comma is the decimal sign of the server and a dot with three digits is none - and what stands in a field is written without a sign for the groups,
+ *						so that it can be sent back as it stands. Nothing that is typed or read is written as markup.
+ */
+
+( function( wn, dc ) {
+
+	'use strict';
+
+	const crm = wn.Nino.crm;
+	const kit = crm.kit.make( 'crm-documents' );
+	const KEY = 'crm-documents';
+
+	// What the page keeps while it is on: the list as it is filtered, sorted and chosen, the year it shows, the months and the sentence of the last choice
+	const own = crm.state.own( KEY, { filter : { chip : 'all', q : '', sort : 'date', dir : -1, page : 1, year : 0 }, picks : [], pending : 0, saving : false, queued : false, currency : '€' } );
+
+	// The kinds of document a new one can be of, in the order of the menu: the contract hangs on an offer, so a client's own menu has none
+	const NEW_KINDS = [ 'invoice', 'offer', 'contract', 'privacy', 'information' ];
+	const PLAIN = [ 'contract', 'privacy', 'information' ];
+	const REFERENCING = [ 'invoice', 'credit' ];
+	const UNIT_CODES = [ 'H87', 'HUR', 'MIN', 'DAY', 'WEE', 'MON', 'LS', 'C62', 'KMT' ];
+	const AUTOSAVE_MS = 800;
+	// The chips a tile leads to with the list of every year: the tile counts what the chip counts
+	const TILED = [ 'open', 'overdue', 'drafts', 'offersopen' ];
+
+	const CHIPS = [ 'all', 'open', 'overdue', 'drafts', 'offers', 'offersopen', 'accepted', 'declined', 'invoices', 'plain', 'paid' ];
+
+	// The addresses: #documents, #documents/<chip|figures|settings>, #documents/<chip>/all (the list of every year), #documents/<chip>/<year> (the list of that year), #document-<id>, #draft-<id>, #new-<category>[-<offer id>][-k<client id>[-p<project>]]
+	const ONE = /^document-([1-9][0-9]{0,9})$/;
+	const DRAFT = /^draft-([1-9][0-9]{0,9})$/;
+	const NEW = /^new-(invoice|offer|contract|privacy|information)(?:-([1-9][0-9]{0,9}))?(?:-k([1-9][0-9]{0,9})(?:-p([A-Za-z0-9][A-Za-z0-9_-]{0,99}))?)?$/;
+
+	// --- the money: the arithmetic of the server, in the browser -------------------------------------------------
+
+	const MAX_PRICE = 1000000000;
+	const MAX_QTY = 10000000;
+
+	/**
+	 *	A dividend by a divisor, rounded half away from zero
+	 *
+	 *	@param		{bigint}	dividend
+	 *	@param		{bigint}	divisor
+	 *
+	 *	@return		{number}
+	 */
+	const divide = function( dividend, divisor ) {
+
+		const magnitude = dividend < 0n ? -dividend : dividend;
+		const quotient = ( magnitude + divisor / 2n ) / divisor;
+
+		return Number( dividend < 0n ? -quotient : quotient );
+	};
+
+	/**
+	 *	A number with up to `decimals` decimals as a whole number of its smallest part: the forms of Money::parseNumber()
+	 *
+	 *	@param		{string}	text
+	 *	@param		{number}	decimals
+	 *
+	 *	@return		{bigint|null}
+	 */
+	const parseNumber = function( text, decimals ) {
+
+		// 1.000 is a thousand where it is German and one where it is English: a number of one to three digits, a dot and three more is neither
+		if( /^-?\d{1,3}\.\d{3}$/.test( text ) === true )
+			return null;
+
+		const german = new RegExp( '^(-?)(\\d{1,3}(?:\\.\\d{3})+),(\\d{1,'+ decimals+ '})$' );
+		const plain = new RegExp( '^(-?)(\\d{1,15})(?:[.,](\\d{1,'+ decimals+ '}))?$' );
+		let found = german.exec( text );
+
+		if( found !== null )
+			found[2] = found[2].replace( /\./g, '' );
+		else {
+			found = plain.exec( text );
+
+			if( found === null )
+				return null;
+		}
+
+		const value = BigInt( found[2]+ ( found[3] ?? '' ).padEnd( decimals, '0' ) );
+
+		return found[1] === '-' ? -value : value;
+	};
+
+	/**
+	 *	What PHP trim() takes off both ends - a space, a tab, a line feed, a carriage return, a NUL and a vertical tab, and no other character: the server is the measure of what is blank, so that a field the server would
+	 *	refuse is red here, and one it takes is taken
+	 *
+	 *	@param		{string}	text
+	 *
+	 *	@return		{string}
+	 */
+	const phpTrim = function( text ) {
+		return String( text ).replace( /^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, '' );
+	};
+
+	// What is invisible and means nothing on paper, which the server takes out of a text when it is saved (Lines::normal()): a text that is nothing else is blank
+	const INVISIBLE = /[\u00AD\u200B-\u200D\u2060\uFEFF]/g;
+
+	const blank = function( text ) {
+		return phpTrim( String( text ).replace( INVISIBLE, '' ) ) === '';
+	};
+
+	const limited = function( value, max ) {
+		return value === null || value > BigInt( max ) || value < -BigInt( max ) ? null : Number( value );
+	};
+
+	const money = {
+
+		lineAmount : function( qty, price ) { return divide( BigInt( qty ) * BigInt( price ), 1000n ) },
+		vat : function( net, rate ) { return divide( BigInt( net ) * BigInt( rate ), 10000n ) },
+
+		/**
+		 *	The totals of the lines of a document: net per rate, the VAT of each rate's net and the sums; in small_business and in a reverse charge every rate counts as 0
+		 *
+		 *	@param		{Array}			lines				Each with qty, price_net and vat_rate
+		 *	@param		{string}		vatMode			small_business or regular
+		 *	@param		{boolean}		[reverse]
+		 *	@param		{Object|null}	[before]			A credit note: the net its invoice has given back before it, per rate - its tax is rounded on that, as the server does it (Finalise::creditVat): the tax of the rate on what was given back
+		 *														with it and before it, less the tax of the rate on what was given back before it
+		 *
+		 *	@return		{Object}									net, vat, gross, rates ([ { rate, net, vat } ], the highest rate first), amounts
+		 */
+		totals : function( lines, vatMode, reverse, before ) {
+
+			const zero = vatMode === 'small_business' || reverse === true;
+			const sums = new Map();
+			const amounts = [];
+
+			lines.forEach( function( line ) {
+
+				const amount = money.lineAmount( line.qty, line.price_net );
+				const rate = zero === true ? 0 : line.vat_rate;
+
+				amounts.push( amount );
+				sums.set( rate, ( sums.get( rate ) ?? 0 ) + amount );
+			} );
+
+			const rates = [ ...sums.keys() ].sort( function( a, b ) { return b - a } ).map( function( rate ) {
+				const given = before !== undefined && before !== null ? ( before[rate] ?? 0 ) : null;
+
+				return { rate : rate, net : sums.get( rate ), vat : zero === true ? 0 : ( given === null ? money.vat( sums.get( rate ), rate ) : money.vat( given+ sums.get( rate ), rate ) - money.vat( given, rate ) ) };
+			} );
+
+			const net = rates.reduce( function( sum, entry ) { return sum+ entry.net }, 0 );
+			const vat = rates.reduce( function( sum, entry ) { return sum+ entry.vat }, 0 );
+
+			return { net : net, vat : vat, gross : net+ vat, rates : rates, amounts : amounts };
+		},
+
+		/**
+		 *	@param		{string}	text					1.234,56 and 1234,56 and 1234.56 and -12,5
+		 *
+		 *	@return		{number|null}						Cents; null for any other text and for one past the highest price
+		 */
+		parse : function( text ) { return limited( parseNumber( text, 2 ), MAX_PRICE ) },
+
+		/**
+		 *	@param		{string}	text
+		 *
+		 *	@return		{number|null}						Thousandths; null for any other text and for one past the highest quantity
+		 */
+		parseQty : function( text ) { return limited( parseNumber( text, 3 ), MAX_QTY ) },
+
+		/**
+		 *	What a person typed in a field of a line, read as Lines::amount() reads it: the text without what PHP trim() takes off, then the price or the quantity
+		 *
+		 *	@param		{string}	text
+		 *	@param		{string}	kind					price or qty
+		 *
+		 *	@return		{number|null}
+		 */
+		amount : function( text, kind ) { return kind === 'qty' ? money.parseQty( phpTrim( text ) ) : money.parse( phpTrim( text ) ) },
+
+		/**
+		 *	A price as it stands in a field: no sign for the groups, the decimal sign of the language of the page - what the server reads back as the same price
+		 *
+		 *	@param		{number}	cents
+		 *
+		 *	@return		{string}
+		 */
+		field : function( cents ) {
+
+			const magnitude = Math.abs( cents );
+
+			return ( cents < 0 ? '-' : '' )+ Math.floor( magnitude / 100 )+ sign()+ String( magnitude % 100 ).padStart( 2, '0' );
+		},
+
+		/**
+		 *	A quantity as it stands in a field: 1,5 or 2 (1.5 in English), the trailing zeros cut; three decimals are written with a comma, since a dot with three digits is none for the server
+		 *
+		 *	@param		{number}	thousandths
+		 *
+		 *	@return		{string}
+		 */
+		fieldQty : function( thousandths ) {
+
+			const magnitude = Math.abs( thousandths );
+			const fraction = String( magnitude % 1000 ).padStart( 3, '0' ).replace( /0+$/, '' );
+
+			// Three decimals behind a dot (0.001) are what the server takes for none: a quantity with them is written with the comma, which is its decimal sign in every language
+			return ( thousandths < 0 ? '-' : '' )+ Math.floor( magnitude / 1000 )+ ( fraction === '' ? '' : ( fraction.length === 3 ? ',' : sign() )+ fraction );
+		},
+
+		/**
+		 *	A quantity as the page says it: the groups and the decimal sign of the language
+		 *
+		 *	@param		{number}	thousandths
+		 *
+		 *	@return		{string}
+		 */
+		qty : function( thousandths ) {
+
+			const magnitude = Math.abs( thousandths );
+			const whole = String( Math.floor( magnitude / 1000 ) ).replace( /\B(?=(\d{3})+(?!\d))/g, sign() === ',' ? '.' : ',' );
+			const fraction = String( magnitude % 1000 ).padStart( 3, '0' ).replace( /0+$/, '' );
+
+			return ( thousandths < 0 ? '-' : '' )+ whole+ ( fraction === '' ? '' : sign()+ fraction );
+		},
+	};
+
+	/**
+	 *	@return		{string}									The decimal sign of the language of the page
+	 */
+	const sign = function() {
+		return kit.format.locale() === 'de_DE' ? ',' : '.';
+	};
+
+	/**
+	 *	@param		{number}	cents
+	 *
+	 *	@return		{string}									The amount with the currency of the settings, as the language of the page writes it
+	 */
+	const cash = function( cents ) {
+		return kit.format.money( cents, own.currency ?? '€' );
+	};
+
+	/**
+	 *	A rate of hundredths of a percent as the page says it
+	 *
+	 *	@param		{number}	rate
+	 *
+	 *	@return		{string}
+	 */
+	const rateOf = function( rate ) {
+		return kit.format.rate( rate );
+	};
+
+	// --- what a document is called, what it is, what the next step of it is -----------------------------------
+
+	/**
+	 *	@return		{number}									The year of the day of the server
+	 */
+	const thisYear = function() {
+		return Number( kit.today().slice( 0, 4 ) );
+	};
+
+	/**
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{string}									Its number; a document without one its title; a draft without either the word for it
+	 */
+	const docName = function( doc ) {
+		return doc.number || doc.title || kit.t( 'state.draft' );
+	};
+
+	const isPlain = function( doc ) {
+		return PLAIN.includes( doc.category );
+	};
+
+	/**
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{string}									The address of its screen: the editor for a draft, the card for the rest
+	 */
+	const hashOf = function( doc ) {
+		return ( doc.state === 'draft' ? '#draft-' : '#document-' )+ doc.id;
+	};
+
+	/**
+	 *	@return		{string}									The folder of the site below which /.crm/pdf and /crm/export lie
+	 */
+	const base = function() {
+
+		const data = kit.data( KEY );
+
+		return data !== null && typeof data.base === 'string' ? data.base : '';
+	};
+
+	const pdfUrl = function( doc, saved ) {
+		return base()+ '/.crm/pdf/'+ doc.id+ ( saved === true ? '?download=1' : '' );
+	};
+
+	const xmlUrl = function( doc ) {
+		return base()+ '/.crm/xml/'+ doc.id;
+	};
+
+	/**
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{string}									The name of the stored PDF as the person sees it
+	 */
+	const docFile = function( doc ) {
+		return ( doc.number || doc.category+ '-'+ doc.id )+ '.pdf';
+	};
+
+	/**
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{boolean}									Whether it is an invoice that is asked for and was not paid yet
+	 */
+	const openInvoice = function( doc ) {
+		return doc.category === 'invoice' && [ 'open', 'sent' ].includes( doc.state ) === true;
+	};
+
+	/**
+	 *	The day of the last payment reminder of an invoice that is still asked for, as the list has it
+	 *
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{string}									The day (YYYY-MM-DD); '' for an invoice nobody reminded or that is settled
+	 */
+	const remindedDay = function( doc ) {
+		return openInvoice( doc ) === true && typeof doc.reminded_at === 'string' ? doc.reminded_at.slice( 0, 10 ) : '';
+	};
+
+	/**
+	 *	The state of a document as a badge: an offer past its day or an invoice past its due day says so
+	 *
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{Object}
+	 */
+	const stateBadge = function( doc ) {
+
+		if( doc.overdue === true )
+			return kit.badge( 'overdue', kit.t( 'state.overdue' ) );
+
+		if( doc.expired === true )
+			return kit.badge( 'expired', kit.t( 'state.expired' ) );
+
+		return kit.badge( doc.state, kit.has( 'state.'+ doc.state ) === true ? kit.t( 'state.'+ doc.state ) : doc.state );
+	};
+
+	/**
+	 *	The small mark that says a reminder went out and the one that says the customer reported a payment
+	 *
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{Array}
+	 */
+	const marksOf = function( doc ) {
+
+		const marks = [];
+
+		if( remindedDay( doc ) !== '' )
+			marks.push( kit.el( 'span', { class : 'clock', role : 'img', title : kit.t( 'doc.reminded-mark', kit.dmy( remindedDay( doc ) ) ), 'aria-label' : kit.t( 'doc.reminded-mark', kit.dmy( remindedDay( doc ) ) ) } ) );
+
+		if( openInvoice( doc ) === true && typeof doc.paid_notice === 'string' && doc.paid_notice !== '' )
+			marks.push( kit.el( 'span', { class : 'pay-icon', role : 'img', title : kit.t( 'doc.payment-mark', kit.dmy( doc.paid_notice ) ), 'aria-label' : kit.t( 'doc.payment-mark', kit.dmy( doc.paid_notice ) ) } ) );
+
+		return marks;
+	};
+
+	/**
+	 *	The state of a document and its marks, one space between each
+	 *
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{Array}
+	 */
+	const badges = function( doc ) {
+		return [ stateBadge( doc ) ].concat( marksOf( doc ) ).flatMap( function( one, index ) { return index === 0 ? [ one ] : [ ' ', one ] } );
+	};
+
+	const external = function( href, text ) {
+		return kit.link( href, text, { target : '_blank', rel : 'noopener' } );
+	};
+
+	/**
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{boolean}									Whether an offer, an invoice or a credit note is finalised: a document with a number and an amount, which can be chosen in the list
+	 */
+	const selectable = function( doc ) {
+		return [ 'offer', 'invoice', 'credit' ].includes( doc.category ) === true && doc.state !== 'draft';
+	};
+
+	/**
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{boolean}									Whether the choice can mark it as paid: an invoice that was sent
+	 */
+	const payable = function( doc ) {
+		return doc.category === 'invoice' && doc.state === 'sent';
+	};
+
+	// --- the list: the chips, the search, the order ---------------------------------------------------------------
+
+	const chips = [
+		{ key : 'all', test : function() { return true } },
+		{ key : 'open', test : function( doc ) { return openInvoice( doc ) === true } },
+		{ key : 'overdue', test : function( doc ) { return doc.overdue === true } },
+		{ key : 'drafts', test : function( doc ) { return doc.state === 'draft' } },
+		{ key : 'offers', test : function( doc ) { return doc.category === 'offer' } },
+		{ key : 'offersopen', sparse : true, test : function( doc ) { return doc.category === 'offer' && [ 'open', 'sent' ].includes( doc.state ) === true } },
+		{ key : 'accepted', test : function( doc ) { return doc.state === 'accepted' } },
+		{ key : 'declined', sparse : true, test : function( doc ) { return doc.state === 'declined' } },
+		{ key : 'invoices', test : function( doc ) { return doc.category === 'invoice' || doc.category === 'credit' } },
+		{ key : 'plain', test : function( doc ) { return isPlain( doc ) } },
+		{ key : 'paid', test : function( doc ) { return doc.state === 'paid' } },
+	];
+
+	const sortKeys = {
+		number : function( doc ) { return docName( doc ).toLowerCase() },
+		client : function( doc ) { return String( doc.client_title ).toLowerCase() },
+		project : function( doc ) { return kit.projectText( doc.project, doc.project_title ).toLowerCase() },
+		date : function( doc ) { return doc.date },
+		due : function( doc ) { return doc.due_date || doc.valid_until || '' },
+		gross : function( doc ) { return doc.gross },
+	};
+
+	/**
+	 *	The rows the list shows: the chip, then the search, then the order
+	 *
+	 *	@param		{Array}		docs
+	 *	@param		{Object}	filter					chip, q, sort, dir
+	 *
+	 *	@return		{Array}
+	 */
+	const visible = function( docs, filter ) {
+
+		const chip = chips.find( function( one ) { return one.key === filter.chip } ) || chips[0];
+		const query = filter.q.trim().toLowerCase();
+		const key = sortKeys[filter.sort] || sortKeys.date;
+
+		const rows = docs.filter( chip.test ).filter( function( doc ) {
+			return query === '' || ( docName( doc )+ ' '+ doc.title+ ' '+ doc.client_title+ ' '+ doc.project_title+ ' '+ kit.projectLabel( doc.project )+ ' '+ kit.t( 'category.'+ doc.category ) ).toLowerCase().includes( query );
+		} );
+
+		rows.sort( function( a, b ) {
+
+			const left = key( a );
+			const right = key( b );
+			// The name of a project is sorted by its number, so that P-9999 comes before P-10000
+			const order = typeof left === 'string' ? left.localeCompare( right, 'de', filter.sort === 'project' ? { numeric : true } : undefined ) : left - right;
+
+			return order !== 0 ? order * filter.dir : b.id - a.id;
+		} );
+
+		return rows;
+	};
+
+	// --- the draft: the lines as they are typed, the sums, what is posted ---------------------------------------
+
+	/**
+	 *	@param		{number}	[days]
+	 *	@param		{string}	day							Y-m-d
+	 *
+	 *	@return		{string}									The day a number of days after it, Y-m-d; '' where the setting is none
+	 */
+	const daysAfter = function( day, days ) {
+
+		if( Number( days ) > 0 !== true )
+			return '';
+
+		const at = new Date( day+ 'T12:00:00' );
+
+		at.setDate( at.getDate()+ Number( days ) );
+
+		return kit.today( at );
+	};
+
+	/**
+	 *	The item of the catalogue the Enter of the search field takes: the one whose title is the text, else the first whose title begins with it, else the first that holds it
+	 *
+	 *	@param		{Array}		items						The active items of the catalogue
+	 *	@param		{string}	typed
+	 *
+	 *	@return		{Object|undefined}
+	 */
+	const firstItem = function( items, typed ) {
+
+		const wanted = String( typed ).trim().toLowerCase();
+
+		if( wanted === '' )
+			return undefined;
+
+		const lower = function( item ) { return String( item.title ).toLowerCase() };
+
+		return items.find( function( one ) { return lower( one ) === wanted } )
+			?? items.find( function( one ) { return lower( one ).startsWith( wanted ) } )
+			?? items.find( function( one ) { return lower( one ).includes( wanted ) } );
+	};
+
+	/**
+	 *	One line of the editor, as the person types it: the quantity and the price are the text of the fields
+	 *
+	 *	@param		{Object}	[line]					A line of a document
+	 *	@param		{number}	[rate]
+	 *
+	 *	@return		{Object}
+	 */
+	const lineOf = function( line, rate ) {
+
+		if( line === undefined )
+			return { title : '', description : '', unit : '', unit_code : '', qty : '1', price : '', vat_rate : rate || 0 };
+
+		return { title : line.title, description : line.description, unit : line.unit, unit_code : line.unit_code, qty : money.fieldQty( line.qty ), price : money.field( line.price_net ), vat_rate : line.vat_rate };
+	};
+
+	/**
+	 *	What a line is worth for the sums: a field that is no number counts 0 and says so
+	 *
+	 *	@param		{Object}	line
+	 *
+	 *	@return		{Object}									qty, price_net, vat_rate and valid
+	 */
+	const valuesOf = function( line ) {
+
+		const qty = money.amount( line.qty, 'qty' );
+		const price = money.amount( line.price, 'price' );
+
+		return { qty : qty === null ? 0 : qty, price_net : price === null ? 0 : price, vat_rate : line.vat_rate, valid : qty !== null && price !== null };
+	};
+
+	/**
+	 *	@param		{Object}	draft
+	 *
+	 *	@return		{Object}									The totals of its lines, as Money has them
+	 */
+	const totalsOf = function( draft ) {
+		return money.totals( draft.lines.map( valuesOf ), draft.vat_mode, draft.reverse_charge === true && draft.vat_mode === 'regular', draft.category === 'credit' ? draft.before ?? null : null );
+	};
+
+	/**
+	 *	@param		{Array|Object|null|undefined}	given		What the server says its invoice has given back: an object per rate, an empty list for none, null for a document that is no credit note
+	 *
+	 *	@return		{Object|null}
+	 */
+	const beforeOf = function( given ) {
+		return given === undefined || given === null ? null : ( Array.isArray( given ) === true ? {} : given );
+	};
+
+	/**
+	 *	A draft of the editor for a document that is a draft
+	 *
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{Object}
+	 */
+	const draftOf = function( doc ) {
+
+		return {
+			id : doc.id, category : doc.category, vat_mode : doc.vat_mode, client_id : String( doc.client_id ), parent_id : doc.parent_id === null ? '' : String( doc.parent_id ),
+			date : doc.date, due_date : doc.due_date || '', valid_until : doc.valid_until || '', period_from : doc.period_from || '', period_to : doc.period_to || '',
+			template_key : doc.template_key, inputs : Object.assign( {}, doc.inputs ), reverse_charge : doc.reverse_charge === true, title : doc.title, notes : doc.notes, project : doc.project || '',
+			buyer_reference : doc.buyer_reference || '', erechnung : doc.erechnung || null,
+			lines : doc.lines.map( function( line ) { return lineOf( line ) } ), updated : doc.updated, version : doc.version ?? 0, dirty : false, rev : 0, before : null, templates : [],
+		};
+	};
+
+	/**
+	 *	A draft of the editor for a document that is not made yet
+	 *
+	 *	@param		{string}	category
+	 *	@param		{Object}	settings
+	 *	@param		{string}	[offer]					For a contract: the offer it hangs on
+	 *
+	 *	@return		{Object}
+	 */
+	const draftNew = function( category, settings, offer ) {
+
+		const day = kit.today();
+
+		return {
+			id : 0, category : category, vat_mode : settings.vat_mode, client_id : '', parent_id : offer || '', date : day,
+			due_date : category === 'invoice' ? daysAfter( day, settings.payment_days ) : '', valid_until : category === 'offer' ? daysAfter( day, settings.offer_days ) : '',
+			period_from : '', period_to : '', template_key : '', inputs : {}, reverse_charge : false, title : '', notes : '', project : '', buyer_reference : '', erechnung : null,
+			lines : [], updated : '', version : 0, dirty : false, rev : 0, before : null, templates : [],
+		};
+	};
+
+	/**
+	 *	The template a draft starts with, so that the field is not left empty for the person to fill: the only template of the kind; else the one the newest document of the same kind (an invoice and a credit note
+	 *	are two) and the same client was made with, as long as it is one of the templates; else the template the setup made for the kind; else none
+	 *
+	 *	@param		{Object}	draft						category, client_id
+	 *	@param		{Array}		templates				The templates of the kind, each with its key
+	 *	@param		{Array}		documents				The documents of the list, each with id, category, client_id and template_key
+	 *	@param		{string}	standard				The key of the template the setup made for the kind; '' for none
+	 *
+	 *	@return		{string}									The key; '' for none
+	 */
+	const templateFor = function( draft, templates, documents, standard ) {
+
+		if( templates.length === 1 )
+			return templates[0].key;
+
+		const keys = templates.map( function( one ) { return one.key } );
+		const mine = draft.client_id === '' ? [] : documents.filter( function( row ) {
+			return row.category === draft.category && String( row.client_id ) === draft.client_id && typeof row.template_key === 'string' && keys.includes( row.template_key );
+		} ).sort( function( a, b ) { return b.id - a.id } );
+
+		if( mine.length > 0 )
+			return mine[0].template_key;
+
+		return keys.includes( standard ) ? standard : '';
+	};
+
+	/**
+	 *	What the endpoint is posted to save a draft
+	 *
+	 *	@param		{Object}	draft
+	 *
+	 *	@return		{Object}
+	 */
+	const payloadOf = function( draft ) {
+
+		const names = ( draft.templates.find( function( one ) { return one.key === draft.template_key } ) || { inputs : [] } ).inputs.map( function( input ) { return input.name } );
+		const inputs = {};
+
+		names.forEach( function( name ) { inputs[name] = draft.inputs[name] ?? '' } );
+
+		const data = { date : draft.date, template_key : draft.template_key, inputs : inputs, project : draft.project };
+
+		// A draft is written from the version that was read: the server refuses the write of one that was written since
+		if( draft.id !== 0 ) {
+			data.id = String( draft.id );
+			data.version = String( draft.version );
+		}
+		else
+			data.category = draft.category;
+
+		if( draft.category === 'contract' )
+			data.parent_id = draft.parent_id;
+		else
+			data.client_id = draft.client_id;
+
+		if( isPlain( draft ) === true ) {
+			data.title = draft.title;
+			return data;
+		}
+
+		data.period_from = draft.period_from;
+		data.period_to = draft.period_to;
+		data.reverse_charge = draft.reverse_charge === true && draft.vat_mode === 'regular';
+
+		if( draft.category === 'invoice' )
+			data.due_date = draft.due_date;
+
+		if( draft.category === 'offer' )
+			data.valid_until = draft.valid_until;
+
+		data.lines = draft.lines.map( function( line ) {
+			return { title : line.title, description : line.description, unit : line.unit, unit_code : line.unit_code, qty : line.qty, price : line.price, vat_rate : line.vat_rate };
+		} );
+
+		if( REFERENCING.includes( draft.category ) === true )
+			data.buyer_reference = draft.buyer_reference;
+
+		return data;
+	};
+
+	/**
+	 *	Whether a draft is whole enough to be saved without a word of the server: a client (or the offer), a title or lines whose fields are filled and are numbers. It decides whether the editor saves by itself
+	 *	when a field is left
+	 *
+	 *	@param		{Object}	draft
+	 *
+	 *	@return		{boolean}
+	 */
+	const ready = function( draft ) {
+
+		if( draft.category === 'contract' ? draft.parent_id === '' : draft.client_id === '' )
+			return false;
+
+		if( isPlain( draft ) === true )
+			return blank( draft.title ) === false;
+
+		return draft.lines.every( function( line ) { return blank( line.title ) === false && valuesOf( line ).valid === true && valuesOf( line ).qty !== 0 } );
+	};
+
+	/**
+	 *	The year of a date that lies in a year that is over: the year the person is asked to confirm before the document is written into it
+	 *
+	 *	@param		{string}	date						Y-m-d
+	 *	@param		{string}	today						Y-m-d
+	 *
+	 *	@return		{number}									0 for a date of this year or a later one
+	 */
+	const overYear = function( date, today ) {
+
+		const year = Number( String( date ).slice( 0, 4 ) );
+
+		return Number.isInteger( year ) === true && year >= 2000 && year < Number( String( today ).slice( 0, 4 ) ) ? year : 0;
+	};
+
+	// --- the page: loading, the data that comes with a list -----------------------------------------------------
+
+	/**
+	 *	Take over what an answer of the package says of the settings the amounts are written by
+	 *
+	 *	@param		{Object}	body						An answer with settings
+	 *
+	 *	@return		{void}
+	 */
+	const adopt = function( body ) {
+
+		if( body !== null && typeof body === 'object' && body.settings !== null && typeof body.settings === 'object' && typeof body.settings.currency === 'string' )
+			own.currency = body.settings.currency;
+	};
+
+	/**
+	 *	The sentence of a refusal for a failure the page has no field for
+	 *
+	 *	@param		{Object}	inner
+	 *
+	 *	@return		{Object}
+	 */
+	const crumbOf = function( inner, text ) {
+		return inner.crumb( '#documents', kit.t( 'doc.title' ), text );
+	};
+
+	/**
+	 *	The menu that makes a new document
+	 *
+	 *	@param		{string}	label
+	 *	@param		{number}	[client]				The client the document is for: it is chosen in the editor, and a contract - which follows its offer - is not offered
+	 *	@param		{string}	[project]				The project the document is for, which the editor starts with
+	 *
+	 *	@return		{Object}
+	 */
+	const newMenu = function( label, client, project ) {
+
+		const items = [];
+
+		NEW_KINDS.forEach( function( kind ) {
+
+			if( client !== undefined && kind === 'contract' )
+				return;
+
+			if( client === undefined && kind === 'contract' )
+				items.push( 'sep' );
+
+			items.push( { label : kit.t( 'doc.new-'+ kind ), run : function() { wn.location.hash = '#new-'+ kind+ ( client === undefined ? '' : '-k'+ client+ ( project === undefined || project === '' ? '' : '-p'+ project ) ) } } );
+		} );
+
+		return kit.menu( { label : label, button : 'primary', items : items } );
+	};
+
+	/**
+	 *	The row of the pages of the documents: the list, the figures and the settings
+	 *
+	 *	@param		{string}	current					list, figures or settings
+	 *
+	 *	@return		{Object}
+	 */
+	const strip = function( current ) {
+
+		return kit.el( 'div', { class : 'tabs top', role : 'tablist', id : 'documents-views' }, [ [ 'list', '#documents' ], [ 'figures', '#documents/figures' ], [ 'settings', '#documents/settings' ] ].map( function( one ) {
+			return kit.el( 'a', { href : one[1], role : 'tab', class : current === one[0] ? 'on' : '', 'aria-selected' : current === one[0] ? 'true' : 'false', dataset : { view : one[0] }, text : kit.t( 'doc.view-'+ one[0] ) } );
+		} ) );
+	};
+
+	// --- the list ------------------------------------------------------------------------------------------------------
+
+	/**
+	 *	Bring the chosen pill of a row that scrolls into the middle of the row, so that the phone shows where the filter stands
+	 *
+	 *	@param		{Object}	row
+	 *
+	 *	@return		{void}
+	 */
+	const showChosen = function( row ) {
+
+		const on = row.querySelector( '.on' );
+
+		if( on !== null && typeof on.offsetLeft === 'number' )
+			row.scrollLeft = Math.max( 0, on.offsetLeft - ( row.clientWidth - on.offsetWidth ) / 2 );
+	};
+
+	/**
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	where						chip: the chip the address names, '' for none
+	 *
+	 *	@return		{void}
+	 */
+	// The list of every year is the year -1 of the filter; the server is asked with no year then
+	const ALL_YEARS = -1;
+
+	const yearOf = function( filter ) {
+		return filter.year === ALL_YEARS ? {} : { year : String( filter.year ) };
+	};
+
+	const list = function( inner, where ) {
+
+		const filter = own.filter;
+
+		if( where.chip !== '' ) {
+			filter.chip = where.chip;
+			filter.page = 1;
+		}
+
+		if( where.all === true )
+			filter.year = ALL_YEARS;
+
+		if( where.year !== undefined )
+			filter.year = where.year;
+
+		if( filter.year === 0 )
+			filter.year = thisYear();
+
+		inner.loading();
+
+		inner.api( 'crm-documents/list', yearOf( filter ) ).then( function( answer ) {
+
+			if( inner.alive() !== true )
+				return;
+
+			if( answer.ok !== true ) {
+				inner.loadFailed( answer, 'doc.error-load', function() { inner.route() } );
+				return;
+			}
+
+			adopt( answer.body );
+			own.picks = [];
+			drawList( inner, answer.body );
+		} );
+	};
+
+	/**
+	 *	Run one of the single steps on each document of a choice, one after the other, and say how far it is in the toast. A session that ended or a token that went stale stops the run (the page says so itself);
+	 *	a document the server refuses is named with the sentence of its refusal and the run goes on
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Array}		docs
+	 *	@param		{string}	action
+	 *	@param		{Object}	data						The fields beside the id
+	 *	@param		{string}	fallback				The word for what failed
+	 *
+	 *	@return		{Promise}									done, refused ([ name, sentence ]), skipped (the names of those that were not tried because the run stopped)
+	 */
+	const runChosen = function( inner, docs, action, data, fallback ) {
+
+		const result = { done : [], refused : [], skipped : [] };
+		let halted = false;
+
+		return docs.reduce( function( chain, doc, at ) {
+			return chain.then( function() {
+
+				if( halted === true ) {
+					result.skipped.push( docName( doc ) );
+					return null;
+				}
+
+				kit.toast( kit.t( 'doc.select-progress', at + 1, docs.length ) );
+
+				return inner.api( action, Object.assign( { id : String( doc.id ) }, data ) ).then( function( answer ) {
+
+					if( answer.ok === true )
+						result.done.push( doc );
+					else
+						result.refused.push( [ docName( doc ), kit.errorText( answer, fallback ) ] );
+
+					if( answer.handled === true )
+						halted = true;
+				} );
+			} );
+		}, Promise.resolve() ).then( function() { return result } );
+	};
+
+	/**
+	 *	The list read again after a run: the choice keeps the documents that were refused, the others are done with
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	result					As runChosen() has it
+	 *	@param		{string}	said						The sentence for the toast
+	 *
+	 *	@return		{Promise}
+	 */
+	const afterChosen = function( inner, result, said ) {
+
+		own.picks = own.picks.filter( function( id ) { return result.done.some( function( doc ) { return doc.id === id } ) === false } );
+
+		const skipped = result.skipped.length === 0 ? '' : kit.t( 'doc.select-skipped', result.skipped.length > 3 ? kit.t( 'doc.select-more', result.skipped.slice( 0, 3 ).join( ', ' ), result.skipped.length - 3 ) : result.skipped.join( ', ' ) );
+
+		kit.toast( ( said+ ' '+ kit.refusedText( result.refused )+ ' '+ skipped ).replace( /\s+/g, ' ' ).trim(), result.refused.length > 0 || result.skipped.length > 0 );
+
+		// More than the toast names: the whole list, in a dialog of its own
+		if( result.refused.length > 3 )
+			kit.dialog( { title : kit.t( 'doc.select-failed-title' ), text : kit.t( 'doc.select-failed-text' ), facts : result.refused, close : true } );
+
+		kit.refresh();
+
+		return inner.api( 'crm-documents/list', yearOf( own.filter ) ).then( function( answer ) {
+
+			if( inner.alive() !== true )
+				return;
+
+			if( answer.ok === true ) {
+				adopt( answer.body );
+				drawList( inner, answer.body );
+			}
+			else
+				inner.failed( answer, 'doc.error-load' );
+		} );
+	};
+
+	/**
+	 *	The bar over the list while documents are chosen: how many and what they come to, and the three things that can be done with them - each runs the single steps of the documents it fits one after the
+	 *	other - and the way to let go of the choice
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	body						The answer of the list
+	 *	@param		{Function}	chosen					The documents that are chosen
+	 *	@param		{Function}	again						Draws the list again
+	 *
+	 *	@return		{Object}									bar, sync() and release
+	 */
+	const selectionBar = function( inner, body, chosen, again ) {
+
+		const status = kit.el( 'span', { class : 'state-note', id : 'selection-status', role : 'status' } );
+
+		const paid = kit.el( 'button', { type : 'button', class : 'btn sm', id : 'selection-paid', on : { click : function() {
+
+			const docs = chosen().filter( payable );
+			const left = chosen().length - docs.length;
+
+			kit.dialog( { title : kit.t( 'doc.select-paid-title' ), text : ( docs.length === 1 ? kit.t( 'doc.select-paid-text-one' ) : kit.t( 'doc.select-paid-text', docs.length ) )+ ( left > 0 ? ' '+ kit.t( 'doc.select-paid-skipped', left ) : '' ), yes : kit.t( 'doc.select-paid-yes' ),
+				fields : [ { name : 'date', label : kit.t( 'doc.select-paid-date' ), type : 'date', value : kit.today() } ] } ).then( function( values ) {
+
+				if( values === null || inner.alive() !== true )
+					return null;
+
+				return runChosen( inner, docs, 'crm-documents/state', Object.assign( { state : 'paid' }, values.date === '' ? {} : { date : values.date } ), 'doc.error-state' ).then( function( result ) {
+					return afterChosen( inner, result, kit.t( 'doc.select-paid-done', result.done.length, docs.length ) );
+				} );
+			} );
+		} } } );
+
+		const remind = kit.el( 'button', { type : 'button', class : 'btn sm', id : 'selection-remind', on : { click : function() {
+
+			const docs = chosen().filter( function( doc ) { return doc.overdue === true } );
+
+			kit.ask( { title : kit.t( 'doc.remind-title' ), text : docs.length === 1 ? kit.t( 'doc.select-remind-text-one' ) : kit.t( 'doc.select-remind-text', docs.length ), yes : kit.t( 'doc.remind-yes' ) } ).then( function( yes ) {
+
+				if( yes !== true || inner.alive() !== true )
+					return null;
+
+				return runChosen( inner, docs, 'crm-documents/remind', { notify : false }, 'doc.error-remind' ).then( function( result ) {
+					return afterChosen( inner, result, kit.t( 'doc.select-remind-done', result.done.length, docs.length ) );
+				} );
+			} );
+		} } } );
+
+		const pdfs = kit.el( 'button', { type : 'button', class : 'btn sm', id : 'selection-pdfs', on : { click : function() {
+
+			const docs = chosen();
+
+			if( docs.length > body.export.limit ) {
+				kit.toast( kit.t( 'doc.export-zip-many', body.export.limit ), true );
+				return;
+			}
+
+			kit.saveFrom( base()+ '/crm/export/documents.zip?ids='+ docs.map( function( doc ) { return doc.id } ).join( ',' ) );
+		} } } );
+
+		const release = kit.el( 'button', { type : 'button', class : 'btn sm quiet', id : 'selection-clear', text : kit.t( 'doc.select-clear' ), on : { click : function() {
+			own.picks = [];
+			again();
+		} } } );
+		const bar = kit.el( 'div', { class : 'actions selection', id : 'selection', hidden : true }, status, paid, remind, pdfs, release );
+
+		const sync = function() {
+
+			const docs = chosen();
+			const toPay = docs.filter( payable ).length;
+			const toChase = docs.filter( function( doc ) { return doc.overdue === true } ).length;
+
+			bar.hidden = docs.length === 0;
+			status.textContent = kit.t( 'doc.select-status', docs.length, cash( docs.reduce( function( sum, doc ) { return sum+ doc.open }, 0 ) ) );
+			paid.textContent = kit.t( 'doc.select-paid', toPay );
+			paid.disabled = toPay === 0;
+			remind.textContent = kit.t( 'doc.select-remind', toChase );
+			remind.disabled = toChase === 0;
+			pdfs.textContent = kit.t( 'doc.select-pdfs', docs.length );
+			pdfs.disabled = body.export.zip !== true;
+		};
+
+		return { bar : bar, sync : sync };
+	};
+
+	/**
+	 *	The links to what the accountant takes: the documents of the year as a CSV, the PDF files as a ZIP - without the extension of PHP the ZIP says why it is not there
+	 *
+	 *	@param		{Object}	body
+	 *	@param		{number}	year
+	 *
+	 *	@return		{Array}
+	 */
+	const handedOver = function( body, year ) {
+
+		// The accountant takes a year at a time: the list of every year says so
+		if( year === ALL_YEARS )
+			return [ kit.el( 'span', { class : 'state-note', id : 'export-all-years', text : kit.t( 'doc.export-all-years' ) } ) ];
+
+		return [
+			kit.el( 'a', { class : 'btn sm', id : 'export-csv', href : base()+ '/crm/export/documents.csv?year='+ year, download : '', text : kit.t( 'doc.export-csv' ) } ),
+			body.export.zip !== true ? kit.el( 'span', { class : 'state-note', id : 'export-zip-off', text : kit.t( 'doc.export-zip-off' ) } )
+				: ( body.export.files > 0 ? kit.el( 'a', { class : 'btn sm', id : 'export-zip', href : base()+ '/crm/export/documents-'+ year+ '.zip', download : '', text : kit.t( 'doc.export-zip' ) } ) : kit.el( 'span', { class : 'state-note', id : 'export-zip-empty', text : kit.t( 'doc.export-zip-empty' ) } ) ),
+		];
+	};
+
+	/**
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	body						As crm-documents/list has it
+	 *
+	 *	@return		{void}
+	 */
+	const drawList = function( inner, body ) {
+
+		const filter = own.filter;
+		const docs = body.documents;
+		const rows = visible( docs, filter );
+		const pages = Math.max( 1, Math.ceil( rows.length / kit.PAGE_SIZE ) );
+
+		filter.page = Math.min( Math.max( 1, filter.page ), pages );
+
+		const shown = rows.slice( ( filter.page - 1 ) * kit.PAGE_SIZE, filter.page * kit.PAGE_SIZE );
+		// What is open is the figure of the server - the gross less the credit notes, never below nothing - in the chips that are about what is owed; the other lists add up what the documents amount to
+		const owing = filter.chip === 'open' || filter.chip === 'overdue';
+		const sum = rows.reduce( function( total, doc ) { return total+ ( owing === true ? doc.open : ( isPlain( doc ) === true ? 0 : doc.gross ) ) }, 0 );
+		const years = body.years.slice();
+		const redraw = function( typing ) { inner.keepSearch( function() { drawList( inner, body ) }, typing ) };
+
+		if( filter.year !== ALL_YEARS && years.includes( filter.year ) === false )
+			years.push( filter.year );
+
+		years.sort( function( a, b ) { return b - a } );
+
+		const heading = function( key, label, right ) { return inner.sortHead( filter, key, label, right, redraw, key === 'date' ? -1 : 1 ) };
+
+		// What can be chosen is a document with a number and an amount; the choice is held over the search, the chips and the pages, and counts for the documents it names
+		const known = new Map( docs.map( function( doc ) { return [ doc.id, doc ] } ) );
+
+		own.picks = own.picks.filter( function( id ) { return known.has( id ) === true && selectable( known.get( id ) ) === true } );
+
+		const chosen = function() { return own.picks.map( function( id ) { return known.get( id ) } ); };
+		const takeable = rows.filter( selectable );
+		const selection = selectionBar( inner, body, chosen, function() { redraw( false ) } );
+		const boxes = [];
+		const stop = function( event ) { event.stopPropagation() };
+
+		const allChecked = function() { return takeable.length > 0 && takeable.every( function( one ) { return own.picks.includes( one.id ) } ) };
+
+		const pick = function( id, on ) {
+			own.picks = own.picks.filter( function( one ) { return one !== id } ).concat( on === true ? [ id ] : [] );
+		};
+
+		const all = kit.el( 'input', { type : 'checkbox', id : 'pick-all', 'aria-label' : kit.t( 'doc.select-pick-all' ), on : { change : function( event ) {
+
+			takeable.forEach( function( doc ) { pick( doc.id, event.target.checked === true ) } );
+			boxes.forEach( function( box ) { box.checked = own.picks.includes( Number( box.dataset.pick ) ) } );
+			all.checked = allChecked();
+			selection.sync();
+		} } } );
+
+		const body_ = kit.el( 'tbody', {}, shown.length === 0
+			? kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : '10', class : 'muted', text : docs.length === 0 ? kit.t( 'doc.list-empty' ) : kit.t( 'doc.list-none' ) } ) )
+			: shown.map( function( doc ) {
+
+				const file = doc.state === 'draft' ? base()+ '/crm/preview/'+ doc.id : pdfUrl( doc );
+				let box = null;
+
+				if( selectable( doc ) === true ) {
+
+					box = kit.el( 'input', { type : 'checkbox', checked : own.picks.includes( doc.id ), 'aria-label' : kit.t( 'doc.select-pick', docName( doc ) ), dataset : { pick : doc.id }, on : { change : function( event ) {
+						pick( doc.id, event.target.checked === true );
+						all.checked = allChecked();
+						selection.sync();
+					} } } );
+
+					boxes.push( box );
+				}
+
+				return kit.el( 'tr', { dataset : { id : doc.id }, on : { click : function() { wn.location.hash = hashOf( doc ) } } },
+					kit.el( 'td', { class : 'pick', on : { click : stop } }, box === null ? null : kit.el( 'label', { class : 'hit' }, box ) ),
+					kit.el( 'td', { class : 'num', title : docName( doc ) }, kit.link( hashOf( doc ), docName( doc ) ) ),
+					kit.el( 'td', { text : kit.t( 'category.'+ doc.category ) } ),
+					kit.el( 'td', { title : doc.client_title, text : doc.client_title } ),
+					kit.el( 'td', { title : kit.projectText( doc.project, doc.project_title ) }, doc.project === '' ? kit.el( 'span', { class : 'muted', text : '–' } ) : [ doc.project_title === '' ? null : [ kit.projectNo( doc.project ), ' ' ], kit.link( '#project-'+ doc.project, doc.project_title !== '' ? doc.project_title : kit.projectLabel( doc.project ), { on : { click : stop } } ) ] ),
+					kit.el( 'td', { text : kit.dmy( doc.date ) } ),
+					kit.el( 'td', { class : doc.overdue === true ? 'bad' : 'muted', dataset : { label : kit.t( doc.due_date ? 'doc.field-due' : 'doc.field-valid' ) }, text : kit.dmy( doc.due_date || doc.valid_until ) } ),
+					kit.el( 'td', { class : 'r num' }, isPlain( doc ) === true ? kit.el( 'span', { class : 'muted', text : '–' } ) : [ cash( doc.gross ), doc.credited > 0 && doc.open !== doc.gross ? kit.el( 'span', { class : 'open-left', title : kit.t( 'doc.open-after-credit' ), text : kit.t( 'doc.open-left', cash( doc.open ) ) } ) : null ] ),
+					kit.el( 'td', {}, badges( doc ) ),
+					kit.el( 'td', { class : 'r' }, kit.el( 'a', { class : 'btn sm quiet', href : file, target : '_blank', rel : 'noopener', text : kit.t( 'doc.list-pdf' ), on : { click : stop } } ) ) );
+			} ) );
+
+		const table = kit.el( 'div', { class : 'card wrap-x' }, kit.el( 'table', { class : 'tbl' },
+			kit.el( 'thead', {}, kit.el( 'tr', {}, kit.el( 'th', { scope : 'col', class : 'pick' }, kit.el( 'label', { class : 'hit' }, all, kit.el( 'span', { class : 'pick-word', 'aria-hidden' : 'true', text : kit.t( 'doc.select-all' ) } ) ) ), heading( 'number', kit.t( 'column.number' ) ), kit.el( 'th', { scope : 'col', text : kit.t( 'doc.column-category' ) } ), heading( 'client', kit.t( 'column.client' ) ), heading( 'project', kit.t( 'doc.column-project' ) ), heading( 'date', kit.t( 'doc.column-date' ) ), heading( 'due', kit.t( 'doc.column-due' ) ), heading( 'gross', kit.t( 'doc.column-gross' ), true ), kit.el( 'th', { scope : 'col', text : kit.t( 'column.state' ) } ), kit.el( 'th', { scope : 'col' } ) ) ),
+			body_,
+			kit.el( 'tfoot', {}, kit.el( 'tr', {}, kit.el( 'td', { colspan : '7', text : kit.t( owing === true ? 'doc.list-sum-open' : 'doc.list-sum' ) } ), kit.el( 'td', { class : 'r num', id : 'sum', text : cash( sum ) } ), kit.el( 'td', { colspan : '2' } ) ) ) ) );
+
+		const pager = inner.pagerOf( filter, pages, redraw );
+
+		// A pill that is about what the customers did - declined offers - is there while it has a document or is the one chosen
+		const tabs = kit.el( 'div', { class : 'tabs top', role : 'tablist', id : 'documents-chips' }, chips.filter( function( chip ) {
+			return chip.sparse !== true || filter.chip === chip.key || docs.some( chip.test ) === true;
+		} ).map( function( chip ) {
+			return kit.el( 'button', { type : 'button', role : 'tab', 'aria-selected' : filter.chip === chip.key ? 'true' : 'false', class : filter.chip === chip.key ? 'on' : '', dataset : { chip : chip.key }, on : { click : function() {
+				filter.chip = chip.key;
+				filter.page = 1;
+				redraw( false );
+			} } }, kit.t( 'doc.chip-'+ chip.key ), kit.el( 'span', { class : 'n', text : String( docs.filter( chip.test ).length ) } ) );
+		} ) );
+
+		const year = kit.el( 'select', { id : 'year', 'aria-label' : kit.t( 'doc.list-year' ), value : String( filter.year ), on : { change : function( event ) {
+			filter.year = Number( event.target.value );
+			filter.page = 1;
+			inner.route();
+		} } }, [ kit.el( 'option', { value : String( ALL_YEARS ), text : kit.t( 'doc.list-year-all' ) } ) ].concat( years.filter( function( one ) { return one !== ALL_YEARS } ).map( function( one ) { return kit.el( 'option', { value : String( one ), text : String( one ) } ) } ) ) );
+
+		inner.reveal();
+
+		inner.main.appendChild( inner.head( kit.t( 'doc.title' ), kit.el( 'span', { class : 'sub', text : kit.t( 'doc.list-count', rows.length, docs.length ) } ), kit.el( 'span', { class : 'grow' } ),
+			inner.search( kit.t( 'doc.search' ), filter.q, { input : function( event ) {
+				filter.q = event.target.value;
+				filter.page = 1;
+				redraw( true );
+			} } ), newMenu( kit.t( 'doc.new' ) ) ) );
+		inner.main.appendChild( strip( 'list' ) );
+		inner.main.appendChild( kit.el( 'div', { class : 'toolbar' }, tabs, year, handedOver( body, filter.year ) ) );
+		inner.main.appendChild( selection.bar );
+
+		// The pill a link of a tile chose may lie right of the visible part of the row: it is brought into view
+		const onTab = tabs.querySelector( 'button.on' );
+
+		if( onTab !== null && typeof onTab.scrollIntoView === 'function' )
+			onTab.scrollIntoView( { block : 'nearest', inline : 'nearest' } );
+
+		kit.append( inner.main, [ inner.cardList( table, 'documents', [ 'pick', 'id', 'kind', 'who', 'proj', 'date', 'due:l', 'sum', 'state', 'acts' ], filter, redraw ), pager, listNotes( body ) ] );
+		showChosen( tabs );
+		all.checked = allChecked();
+		selection.sync();
+	};
+
+	/**
+	 *	What stands under the list: that the amounts of the invoices that credit notes took a part of are what is left, and - where there is no portal - what that means for handing a document to a client
+	 *
+	 *	@param		{Object}	body
+	 *
+	 *	@return		{Object}
+	 */
+	const listNotes = function( body ) {
+
+		const data = kit.data( KEY );
+
+		return kit.el( 'div', { class : 'notes' },
+			kit.el( 'p', { class : 'state-note', id : 'documents-credit-note', text : kit.t( 'doc.note-open' ) } ),
+			data !== null && data.portal === false ? kit.el( 'p', { class : 'state-note', id : 'documents-portal-note', text : kit.t( 'doc.note-no-portal' ) } ) : null,
+			body.export.zip === true && body.export.files > 0 ? null : null );
+	};
+
+	// --- the figures: the last twelve months, the clients that were billed most, the offers of the year ----------
+
+	/**
+	 *	@param		{string}	month						Y-m
+	 *
+	 *	@return		{string}									November 2026
+	 */
+	const monthName = function( month ) {
+		return new Date( Number( month.slice( 0, 4 ) ), Number( month.slice( 5, 7 ) ) - 1, 1 ).toLocaleDateString( kit.format.locale() === 'de_DE' ? 'de-DE' : 'en-US', { month : 'long', year : 'numeric' } );
+	};
+
+	/**
+	 *	A table of the figures: a caption, the heads, the rows and - where it is given - a foot
+	 *
+	 *	@param		{string}	id
+	 *	@param		{string}	caption
+	 *	@param		{Array}		heads						Texts
+	 *	@param		{Array}		rows						Each a list of cells: a text or a node
+	 *	@param		{Array}		[foot]
+	 *
+	 *	@return		{Object}									The card with the table in it
+	 */
+	const figureTable = function( id, caption, heads, rows, foot ) {
+
+		const lines = function( cells ) {
+			return kit.el( 'tr', {}, cells.map( function( one, at ) { return kit.el( 'td', { class : at === 0 ? null : 'r num' }, one ) } ) );
+		};
+
+		return kit.el( 'div', { class : 'card wrap-x' }, kit.el( 'table', { class : 'tbl static figs', id : id },
+			kit.el( 'caption', { text : caption } ),
+			kit.el( 'thead', {}, kit.el( 'tr', {}, heads.map( function( head, at ) { return kit.el( 'th', { scope : 'col', class : at === 0 ? null : 'r', text : head } ) } ) ) ),
+			kit.el( 'tbody', {}, rows.map( lines ) ),
+			foot === undefined ? null : kit.el( 'tfoot', {}, lines( foot ) ) ) );
+	};
+
+	/**
+	 *	@param		{Object}	inner
+	 *
+	 *	@return		{void}
+	 */
+	const figures = function( inner ) {
+
+		inner.loading();
+
+		inner.api( 'crm-documents/figures' ).then( function( answer ) {
+
+			if( inner.alive() !== true )
+				return;
+
+			if( answer.ok !== true ) {
+				inner.loadFailed( answer, 'doc.figures-error', function() { inner.route() } );
+				return;
+			}
+
+			adopt( answer.body );
+
+			const body = answer.body;
+			const total = function( key ) { return body.months.reduce( function( sum, one ) { return sum+ one[key] }, 0 ) };
+			const offers = [ [ 'accepted', kit.t( 'state.accepted' ) ], [ 'declined', kit.t( 'state.declined' ) ], [ 'expired', kit.t( 'state.expired' ) ], [ 'open', kit.t( 'doc.figures-offer-open' ) ] ];
+
+			inner.reveal();
+			inner.main.appendChild( inner.head( kit.t( 'doc.title' ), kit.el( 'span', { class : 'grow' } ), newMenu( kit.t( 'doc.new' ) ) ) );
+			inner.main.appendChild( strip( 'figures' ) );
+			kit.append( inner.main, [
+				figureTable( 'figures-months', kit.t( 'doc.figures-months' ), [ kit.t( 'doc.figures-month' ), kit.t( 'doc.figures-billed' ), kit.t( 'doc.figures-paid' ), kit.t( 'doc.figures-open' ) ],
+					body.months.map( function( one ) { return [ monthName( one.month ), cash( one.billed ), cash( one.paid ), cash( one.open ) ] } ),
+					[ kit.t( 'doc.figures-sum' ), cash( total( 'billed' ) ), cash( total( 'paid' ) ), cash( total( 'open' ) ) ] ),
+				kit.el( 'p', { class : 'state-note', text : kit.t( 'doc.figures-months-note' ) } ),
+				kit.el( 'div', { class : 'cols' },
+					figureTable( 'figures-clients', kit.t( 'doc.figures-clients', body.year ), [ kit.t( 'column.client' ), kit.t( 'doc.figures-billed' ) ],
+						body.clients.length === 0 ? [ [ kit.t( 'doc.figures-clients-none' ), '' ] ] : body.clients.map( function( one ) { return [ kit.link( '#client-'+ one.client_id, one.client_title ), cash( one.billed ) ] } ) ),
+					figureTable( 'figures-offers', kit.t( 'doc.figures-offers', body.year ), [ kit.t( 'doc.figures-offer-state' ), kit.t( 'doc.figures-offer-count' ), kit.t( 'doc.figures-offer-sum' ) ],
+						offers.map( function( one ) { return [ one[1], String( body.offers[one[0]].count ), cash( body.offers[one[0]].gross ) ] } ) ) ) ] );
+		} );
+	};
+
+	// --- one document: the card ----------------------------------------------------------------------------------
+
+	/**
+	 *	The primary action of a document by its state, or null
+	 *
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{Object|null}							{ action }
+	 */
+	const primaryOf = function( doc ) {
+
+		// A finalised document that is open and is more than text is marked as sent; an invoice that was sent is paid when the money is there; an offer that is sent or accepted becomes an invoice
+		if( doc.state === 'open' && isPlain( doc ) === false )
+			return { action : 'sent' };
+
+		if( doc.state === 'sent' && doc.category === 'invoice' )
+			return { action : 'paid' };
+
+		if( doc.category === 'offer' && [ 'sent', 'accepted' ].includes( doc.state ) === true )
+			return { action : 'invoice' };
+
+		return null;
+	};
+
+	/**
+	 *	The tabs of the card of a document: the lines of a document that has them, the text of the others, the notes and the history
+	 *
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{Array}
+	 */
+	const tabsOf = function( doc ) {
+		return isPlain( doc ) === false ? [ 'lines', 'notes', 'history' ] : [ 'document', 'notes', 'history' ];
+	};
+
+	/**
+	 *	Post a step on a document and draw the answer: the document is read again with everything it brings
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view						The answer of get, which the screen was drawn from
+	 *	@param		{string}	action
+	 *	@param		{Object}	data
+	 *	@param		{string}	fallback
+	 *	@param		{Function}	[say]						The toast for the answer
+	 *
+	 *	@return		{Promise}
+	 */
+	const move = function( inner, view, action, data, fallback, say ) {
+
+		return kit.step( action, Object.assign( { id : String( view.document.id ) }, data ), fallback ).then( function( answer ) {
+
+			if( answer.ok !== true )
+				return answer;
+
+			if( say !== undefined )
+				kit.toast( say( answer.body ) );
+
+			return reload( inner, view ).then( function() { return answer } );
+		} );
+	};
+
+	/**
+	 *	Read a document again and draw its card, unless the person has gone on to another screen
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{Promise}
+	 */
+	const reload = function( inner, view ) {
+
+		return inner.api( 'crm-documents/get', { id : String( view.document.id ) } ).then( function( again ) {
+
+			if( inner.alive() !== true )
+				return null;
+
+			if( again.ok === true ) {
+				again.body.tab = view.tab;
+				inner.clear( inner.main );
+				drawOne( inner, again.body );
+			}
+			else
+				inner.failed( again, 'doc.error-load' );
+
+			return null;
+		} );
+	};
+
+	/**
+	 *	A draft the step made: its editor is opened
+	 *
+	 *	@param		{Object}	view
+	 *	@param		{string}	action
+	 *	@param		{string}	fallback
+	 *	@param		{string}	said
+	 *
+	 *	@return		{Promise}
+	 */
+	const derive = function( view, action, fallback, said ) {
+
+		return kit.step( action, { id : String( view.document.id ) }, fallback ).then( function( answer ) {
+
+			if( answer.ok === true ) {
+				kit.toast( kit.t( said, docName( view.document ) ) );
+				wn.location.hash = '#draft-'+ answer.body.document.id;
+			}
+
+			return answer;
+		} );
+	};
+
+	/**
+	 *	Ask on which day a document was sent, then say so
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{void}
+	 */
+	const markSent = function( inner, view ) {
+
+		kit.dialog( { title : kit.t( 'doc.menu-mark-sent' ), text : kit.t( 'doc.sent-text' ), yes : kit.t( 'doc.sent-yes' ), fields : [ { name : 'date', label : kit.t( 'doc.sent-date' ), type : 'date', value : kit.today() } ] } ).then( function( values ) {
+
+			if( values !== null && inner.alive() === true )
+				move( inner, view, 'crm-documents/state', { state : 'sent', date : values.date }, 'doc.error-state', function() { return kit.t( 'doc.sent-done' ) } );
+		} );
+	};
+
+	/**
+	 *	Ask on which day the money came, then say so
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{void}
+	 */
+	const markPaid = function( inner, view ) {
+
+		kit.dialog( { title : kit.t( 'doc.menu-mark-paid' ), text : kit.t( 'doc.paid-text' ), yes : kit.t( 'doc.paid-yes' ), fields : [ { name : 'date', label : kit.t( 'doc.paid-date' ), type : 'date', value : kit.today() } ] } ).then( function( values ) {
+
+			if( values !== null && inner.alive() === true )
+				move( inner, view, 'crm-documents/state', Object.assign( { state : 'paid' }, values.date === '' ? {} : { date : values.date } ), 'doc.error-state', function() { return kit.t( 'doc.paid-done' ) } );
+		} );
+	};
+
+	/**
+	 *	The project of a document of any state, a finalised one included: the question with the projects of its client, and the step
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{void}
+	 */
+	const changeProject = function( inner, view ) {
+
+		const doc = view.document;
+		const options = [ { value : '', label : kit.t( 'doc.field-project-none' ) } ].concat( ( view.projects || [] ).filter( function( one ) { return one.done !== true || one.id === doc.project } ).map( function( one ) { return { value : one.id, label : kit.projectLabel( one.id )+ ' · '+ one.title } } ) );
+
+		kit.dialog( { title : kit.t( 'doc.menu-project' ), text : kit.t( 'doc.project-text' ), yes : kit.t( 'doc.project-yes' ), fields : [ { name : 'project', label : kit.t( 'doc.field-project' ), options : options, value : doc.project } ] } ).then( function( values ) {
+
+			if( values === null || values.project === doc.project || inner.alive() !== true )
+				return;
+
+			move( inner, view, 'crm-documents/project', { project : values.project }, 'doc.error-project', function() { return kit.t( 'doc.project-done' ) } );
+		} );
+	};
+
+	/**
+	 *	The payment reminder, noted: without the portal there is no mail, so the owner notes the call or the letter
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{void}
+	 */
+	const remind = function( inner, view ) {
+
+		kit.ask( { title : kit.t( 'doc.remind-title' ), text : kit.t( 'doc.remind-text' ), yes : kit.t( 'doc.remind-yes' ) } ).then( function( yes ) {
+
+			if( yes === true && inner.alive() === true )
+				move( inner, view, 'crm-documents/remind', { notify : false }, 'doc.error-remind', function() { return kit.t( 'doc.remind-noted' ) } );
+		} );
+	};
+
+	/**
+	 *	The file of a document that is gone is made again from the document, which does not change: it is written only if it comes out as it was
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{void}
+	 */
+	const restoreFiles = function( inner, view ) {
+
+		kit.ask( { title : kit.t( 'doc.restore-title' ), text : kit.t( 'doc.restore-text' ), yes : kit.t( 'doc.restore-yes' ) } ).then( function( yes ) {
+
+			if( yes !== true || inner.alive() !== true )
+				return;
+
+			inner.api( 'crm-documents/restore-file', { id : String( view.document.id ) } ).then( function( answer ) {
+
+				if( inner.alive() !== true )
+					return;
+
+				if( answer.ok !== true ) {
+					inner.failed( answer, 'doc.error-restore' );
+					return;
+				}
+
+				// A file that would not have come out as it was is not written, and the other one is: the sentence says which was made and which was not
+				kit.toast( kit.t( 'doc.restore-done', answer.body.restored.length ) + ( answer.body.differs.length > 0 ? ' '+ kit.t( 'doc.restore-differs-some', answer.body.differs.length ) : '' ), answer.body.differs.length > 0 );
+				reload( inner, view );
+			} );
+		} );
+	};
+
+	/**
+	 *	The sentence about the files of a finalised document where one is not there: missing, which the owner can have made again, or something else at its name, which nobody touches
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{Object|null}
+	 */
+	const filesNote = function( inner, view ) {
+
+		const files = view.files ?? { pdf : 'none', xml : 'none' };
+		const parts = [];
+
+		[ [ 'pdf', 'doc.file-pdf' ], [ 'xml', 'doc.file-xml' ] ].forEach( function( one ) {
+
+			if( files[one[0]] === 'missing' )
+				parts.push( kit.el( 'p', { dataset : { file : one[0], state : 'missing' } }, kit.t( 'doc.file-missing', kit.t( one[1] ) ) ) );
+			else if( files[one[0]] === 'foreign' )
+				parts.push( kit.el( 'p', { dataset : { file : one[0], state : 'foreign' } }, kit.t( 'doc.file-foreign', kit.t( one[1] ) ) ) );
+		} );
+
+		if( parts.length === 0 )
+			return null;
+
+		const again = [ files.pdf, files.xml ].includes( 'missing' ) === true && [ files.pdf, files.xml ].includes( 'foreign' ) === false;
+
+		return kit.note( 'bad', kit.el( 'div', { id : 'files-note' }, parts,
+			again === true ? kit.el( 'button', { type : 'button', class : 'btn sm', id : 'restore-file', text : kit.t( 'doc.restore-button' ), on : { click : function() { restoreFiles( inner, view ) } } } ) : kit.el( 'p', { class : 'state-note', text : kit.t( 'doc.file-foreign-note' ) } ) ) );
+	};
+
+	/**
+	 *	The menu of a card
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{Object}
+	 */
+	const menuOf = function( inner, view ) {
+
+		const doc = view.document;
+		const items = [
+			{ label : kit.t( 'doc.menu-pdf' ), href : pdfUrl( doc ) },
+			{ label : kit.t( 'doc.menu-download' ), href : pdfUrl( doc, true ) },
+		];
+
+		if( doc.xml_url !== undefined && doc.xml_url !== '' )
+			items.push( { label : kit.t( 'doc.menu-xml' ), href : xmlUrl( doc ) } );
+
+		items.push( 'sep' );
+
+		if( doc.state === 'open' )
+			items.push( { label : kit.t( 'doc.menu-mark-sent' ), run : function() { markSent( inner, view ) } } );
+
+		if( doc.category === 'invoice' && doc.state === 'sent' )
+			items.push( { label : kit.t( 'doc.menu-mark-paid' ), run : function() { markPaid( inner, view ) } } );
+
+		if( doc.category === 'offer' && [ 'open', 'sent' ].includes( doc.state ) === true )
+			items.push(
+				{ label : kit.t( 'doc.menu-accept' ), run : function() { move( inner, view, 'crm-documents/state', { state : 'accepted' }, 'doc.error-state', function() { return kit.t( 'doc.accept-done' ) } ) } },
+				{ label : kit.t( 'doc.menu-decline' ), run : function() { move( inner, view, 'crm-documents/state', { state : 'declined' }, 'doc.error-state', function() { return kit.t( 'doc.decline-done' ) } ) } } );
+
+		if( doc.category === 'offer' && [ 'open', 'sent', 'accepted' ].includes( doc.state ) === true )
+			items.push( { label : kit.t( 'doc.menu-invoice' ), run : function() { derive( view, 'crm-documents/from-offer', 'doc.error-from-offer', 'doc.invoice-done' ) } } );
+
+		if( doc.category === 'offer' && doc.state !== 'draft' )
+			items.push( { label : kit.t( 'doc.menu-contract' ), run : function() { wn.location.hash = '#new-contract-'+ doc.id } } );
+
+		if( doc.category === 'invoice' && [ 'open', 'sent', 'paid' ].includes( doc.state ) === true )
+			items.push( { label : kit.t( 'doc.menu-credit' ), run : function() { derive( view, 'crm-documents/credit', 'doc.error-credit', 'doc.credit-done' ) } } );
+
+		// A credit note takes back an invoice: there is no copy of it
+		if( doc.category !== 'credit' )
+			items.push( { label : kit.t( 'doc.menu-copy' ), run : function() { derive( view, 'crm-documents/copy', 'doc.error-copy', 'doc.copy-done' ) } } );
+
+		if( openInvoice( doc ) === true )
+			items.push( { label : kit.t( 'doc.menu-remind' ), run : function() { remind( inner, view ) } } );
+
+		items.push( 'sep', { label : kit.t( 'doc.menu-project' ), run : function() { changeProject( inner, view ) } }, { label : kit.t( 'doc.menu-notes' ), run : function() { view.tab = 'notes'; reload( inner, view ) } } );
+
+		return kit.menu( { label : '⋯', aria : kit.t( 'menu.more' ), items : items } );
+	};
+
+	/**
+	 *	The totals box of a finalised document: the sums the server stored, the VAT by rate from the lines
+	 *
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{Object}
+	 */
+	const totalsBox = function( doc ) {
+
+		const regular = doc.vat_mode === 'regular';
+		const totals = money.totals( doc.lines.map( function( line ) { return { qty : line.qty, price_net : line.price_net, vat_rate : line.vat_rate } } ), doc.vat_mode, doc.reverse_charge );
+		const days = doc.due_date ? Math.round( ( new Date( doc.due_date+ 'T12:00:00' ) - new Date( doc.date+ 'T12:00:00' ) ) / 86400000 ) : null;
+
+		return kit.el( 'div', { class : 'card totals' },
+			kit.el( 'div', { class : 'row' }, kit.el( 'span', { text : kit.t( 'doc.totals-net' ) } ), kit.el( 'span', { class : 'num', text : cash( doc.net ) } ) ),
+			regular && doc.reverse_charge === false ? ( Array.isArray( doc.rates ) === true && doc.rates.length > 0 ? doc.rates : totals.rates ).map( function( entry ) {
+				return kit.el( 'div', { class : 'row' }, kit.el( 'span', { text : kit.t( 'doc.totals-vat', rateOf( entry.rate ), cash( entry.net ) ) } ), kit.el( 'span', { class : 'num', text : cash( entry.vat ) } ) );
+			} ) : null,
+			kit.el( 'div', { class : 'row sum' }, kit.el( 'span', { text : kit.t( 'doc.totals-gross' ) } ), kit.el( 'span', { class : 'num', text : cash( doc.gross ) } ) ),
+			kit.el( 'p', { class : 'state-note', text : [ kit.t( 'doc.vat-'+ doc.vat_mode ), doc.reverse_charge === true ? kit.t( 'doc.vat-reverse' ) : '', days === null ? '' : kit.t( 'doc.totals-terms', days ) ].filter( function( part ) { return part !== '' } ).join( ' · ' ) } ) );
+	};
+
+	const linesTable = function( inner, doc ) {
+
+		const regular = doc.vat_mode === 'regular';
+
+		return inner.cardList( kit.el( 'div', { class : 'card wrap-x' }, kit.el( 'table', { class : 'tbl static' },
+			kit.el( 'thead', {}, kit.el( 'tr', {}, kit.el( 'th', { text : '#' } ), kit.el( 'th', { text : kit.t( 'doc.column-title' ) } ), kit.el( 'th', { class : 'r', text : kit.t( 'doc.column-qty' ) } ), kit.el( 'th', { text : kit.t( 'doc.column-unit' ) } ), kit.el( 'th', { class : 'r', text : kit.t( 'doc.column-price' ) } ), regular ? kit.el( 'th', { class : 'r', text : kit.t( 'doc.column-rate' ) } ) : null, kit.el( 'th', { class : 'r', text : kit.t( 'doc.column-amount' ) } ) ) ),
+			kit.el( 'tbody', {}, doc.lines.map( function( line, index ) {
+				return kit.el( 'tr', {},
+					kit.el( 'td', { class : 'muted', text : String( index + 1 ) } ),
+					kit.el( 'td', { class : 'wrap' }, line.title, line.description !== '' ? kit.el( 'div', { class : 'muted small pre', text : line.description } ) : null ),
+					kit.el( 'td', { class : 'r num', text : money.qty( line.qty ) } ),
+					kit.el( 'td', { text : line.unit } ),
+					kit.el( 'td', { class : 'r num', text : cash( line.price_net ) } ),
+					regular ? kit.el( 'td', { class : 'r num', text : doc.reverse_charge === true ? rateOf( 0 ) : rateOf( line.vat_rate ) } ) : null,
+					kit.el( 'td', { class : 'r num', text : cash( line.amount_net ) } ) );
+			} ) ) ) ), 'lines', regular ? [ 'num', 'title', 'qty:l', 'unit', 'price:l', 'rate:l', 'amount:l' ] : [ 'num', 'title', 'qty:l', 'unit', 'price:l', 'amount:l' ] );
+	};
+
+	/**
+	 *	What is missing of the electronic invoice of a document, as the sums box of the editor and the card of a finalised document say it
+	 *
+	 *	@param		{Object}	info						The document's erechnung: xml and lacks ( [ { key, text } ] )
+	 *
+	 *	@return		{Object}
+	 */
+	const checklist = function( info ) {
+
+		if( info.lacks.length === 0 )
+			return kit.el( 'p', { class : 'state-note erechnung', id : 'erechnung', dataset : { state : 'complete' }, text : kit.t( 'doc.erechnung-complete' ) } );
+
+		return kit.el( 'div', { class : 'erechnung', id : 'erechnung', dataset : { state : 'lacks' } },
+			kit.el( 'p', { class : 'state-note bad', text : kit.t( 'doc.erechnung-lacks' ) } ),
+			kit.el( 'ul', { class : 'list-mini' }, info.lacks.map( function( one ) { return kit.el( 'li', { dataset : { key : one.key }, text : one.text } ) } ) ) );
+	};
+
+	/**
+	 *	@param		{Object}	doc							A finalised document
+	 *
+	 *	@return		{Object|string}							The button that saves its electronic invoice; the words and the list of what was missing where it has none; '' where it gets none
+	 */
+	const electronicOf = function( doc ) {
+
+		if( doc.erechnung === null || doc.erechnung === undefined )
+			return '';
+
+		if( doc.erechnung.xml === true )
+			return kit.link( xmlUrl( doc ), kit.t( 'doc.erechnung-button' ), { class : 'btn sm', id : 'xml-download' } );
+
+		return kit.el( 'div', { id : 'xml-none' }, kit.el( 'span', { text : kit.t( 'doc.erechnung-none' ) } ),
+			kit.el( 'ul', { class : 'list-mini' }, doc.erechnung.lacks.map( function( one ) { return kit.el( 'li', { dataset : { key : one.key }, text : one.text } ) } ) ) );
+	};
+
+	/**
+	 *	@param		{Object}	view						The answer of get
+	 *
+	 *	@return		{string}									The name of the template of the document; its key where the template is gone; '' for none
+	 */
+	const templateName = function( view ) {
+
+		const template = view.templates.find( function( one ) { return one.key === view.document.template_key } );
+
+		return template === undefined ? view.document.template_key : template.name;
+	};
+
+	const tabDocument = function( view ) {
+
+		const doc = view.document;
+		const template = view.templates.find( function( one ) { return one.key === doc.template_key } );
+		const inputs = ( template === undefined ? [] : template.inputs ).filter( function( input ) { return ( doc.inputs[input.name] ?? '' ) !== '' } );
+		const pairs = [
+			[ kit.t( 'doc.document-template' ), templateName( view ) ],
+			[ kit.t( 'doc.document-offer' ), doc.parent === null ? '' : kit.link( '#document-'+ doc.parent.id, doc.parent.number || doc.parent.title ) ],
+		].concat( inputs.map( function( input ) { return [ input.label, kit.el( 'span', { class : 'pre', text : doc.inputs[input.name] } ) ] } ), [
+			[ kit.t( 'doc.document-pdf' ), external( pdfUrl( doc ), docFile( doc ) ) ],
+			[ kit.t( 'doc.document-hash' ), kit.el( 'span', { class : 'num', text : doc.pdf_sha256.slice( 0, 16 ) } ) ],
+		] );
+
+		return kit.el( 'div', { class : 'cols-3' }, kit.card( kit.t( 'doc.document-title' ), kit.kv( pairs ) ) );
+	};
+
+	const tabNotes = function( inner, view ) {
+
+		const area = kit.el( 'textarea', { id : 'notes', rows : 5, class : 'area', 'aria-label' : kit.t( 'doc.notes-title' ), value : view.document.notes } );
+		let running = false;
+
+		const save = function() {
+
+			running = true;
+
+			kit.step( 'crm-documents/save', { id : String( view.document.id ), notes : area.value }, 'doc.error-save' ).then( function( answer ) {
+
+				running = false;
+
+				if( answer.ok === true ) {
+					view.document.notes = answer.body.document.notes;
+					kit.toast( kit.t( 'doc.notes-done' ) );
+				}
+			} );
+		};
+
+		const box = kit.card( kit.t( 'doc.notes-title' ), area, kit.el( 'div', { class : 'actions top' }, kit.el( 'button', { type : 'button', class : 'btn sm', id : 'notes-save', title : kit.t( 'save.shortcut' ), text : kit.t( 'doc.notes-save' ), on : { click : save } } ) ) );
+
+		kit.saver( 'notes', box, save, function() { return area.value !== String( view.document.notes ?? '' ) }, function() { return running }, true );
+
+		return box;
+	};
+
+	const tabHistory = function( view ) {
+
+		const doc = view.document;
+		const entries = [
+			[ doc.created, kit.t( 'doc.history-created' ) ],
+			[ doc.finalised, doc.number !== '' ? kit.t( 'doc.history-finalised', doc.number ) : kit.t( 'doc.history-finalised-plain' ) ],
+			[ doc.sent_at, kit.t( 'doc.history-sent' ) ],
+			[ doc.reminded_at, kit.t( 'doc.history-reminded' ) ],
+			[ doc.paid_at, kit.t( 'doc.history-paid' ) ],
+			[ doc.signed_at, kit.t( 'doc.history-signed' ) ],
+		].filter( function( entry ) { return typeof entry[0] === 'string' && entry[0] !== '' } );
+
+		entries.sort( function( a, b ) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0 } );
+
+		return kit.card( kit.t( 'doc.history-title' ), kit.el( 'ul', { class : 'log list-mini' }, entries.map( function( entry ) {
+			return kit.el( 'li', {}, kit.el( 'span', { class : 't', text : kit.stamp( entry[0] ) } ), kit.el( 'span', { class : 'pre', text : entry[1] } ) );
+		} ) ) );
+	};
+
+	/**
+	 *	@param		{Object}	inner
+	 *	@param		{number}	id
+	 *
+	 *	@return		{void}
+	 */
+	const one = function( inner, id ) {
+
+		inner.loading();
+
+		inner.api( 'crm-documents/get', { id : String( id ) } ).then( function( answer ) {
+
+			if( inner.alive() !== true )
+				return;
+
+			if( answer.ok !== true ) {
+				inner.loadFailed( answer, 'doc.error-load', function() { inner.route() } );
+				return;
+			}
+
+			adopt( answer.body );
+
+			// A draft is edited, not looked at
+			if( answer.body.document.state === 'draft' ) {
+				wn.history.replaceState( null, '', '#draft-'+ id );
+				editorOf( inner, answer.body );
+				return;
+			}
+
+			drawOne( inner, answer.body );
+		} );
+	};
+
+	/**
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view						The answer of get (tab: the tab that was open)
+	 *
+	 *	@return		{void}
+	 */
+	const drawOne = function( inner, view ) {
+
+		const doc = view.document;
+		const client = doc.client;
+		const tabs = tabsOf( doc );
+		const primary = primaryOf( doc );
+		const start = view.tab !== undefined && tabs.includes( view.tab ) === true ? view.tab : tabs[0];
+
+		view.tab = start;
+		view.mine = inner.mine;
+		inner.reveal();
+
+		const primaryButton = primary === null ? null : kit.el( 'button', { type : 'button', class : 'btn primary', id : 'primary', dataset : { action : primary.action }, text : kit.t( 'doc.primary-'+ primary.action ), on : { click : function() {
+			if( primary.action === 'sent' )
+				markSent( inner, view );
+			else if( primary.action === 'paid' )
+				markPaid( inner, view );
+			else
+				derive( view, 'crm-documents/from-offer', 'doc.error-from-offer', 'doc.invoice-done' );
+		} } } );
+
+		inner.main.appendChild( crumbOf( inner, kit.t( 'category.'+ doc.category ) ) );
+		inner.main.appendChild( inner.head( docName( doc ), stateBadge( doc ), marksOf( doc ),
+			kit.el( 'span', { class : 'sub' }, kit.link( '#client-'+ doc.client_id, kit.clientTitle( client ) ), ' · '+ kit.dmy( doc.date )+ ( doc.due_date ? ' · '+ kit.t( 'doc.head-due', kit.dmy( doc.due_date ) ) : doc.valid_until ? ' · '+ kit.t( 'doc.head-valid', kit.dmy( doc.valid_until ) ) : '' ), doc.project === '' ? null : [ ' · ', kit.link( '#project-'+ doc.project, kit.projectText( doc.project, doc.project_title ), { id : 'doc-project' } ) ] ),
+			kit.el( 'span', { class : 'grow' } ), isPlain( doc ) ? null : kit.el( 'span', { class : 'big num', id : 'gross', text : cash( doc.gross ) } ), primaryButton, menuOf( inner, view ) ) );
+
+		const files = filesNote( inner, view );
+
+		if( files !== null )
+			inner.main.appendChild( files );
+
+		// The reminder that went out stays said: the owner looks here before the next call
+		if( remindedDay( doc ) !== '' )
+			inner.main.appendChild( kit.el( 'p', { class : 'state-note', id : 'reminded-head' }, marksOf( doc )[0], ' '+ kit.t( 'doc.reminded-head', kit.dmy( doc.reminded_at ) ) ) );
+
+		if( doc.overdue === true )
+			inner.main.appendChild( kit.note( '', kit.t( 'doc.overdue-note', kit.dmy( doc.due_date ) ), ' ', kit.el( 'button', { type : 'button', class : 'btn sm', id : 'remind', text : kit.t( 'doc.menu-remind' ), on : { click : function() { remind( inner, view ) } } } ) ) );
+
+		if( doc.credited > 0 )
+			inner.main.appendChild( kit.note( '', kit.t( 'doc.credited-note', cash( doc.credited ), cash( doc.open ) ) ) );
+
+		if( doc.expired === true )
+			inner.main.appendChild( kit.note( '', kit.t( 'doc.expired-note', kit.dmy( doc.valid_until ) ) ) );
+
+		const address = [ client.street, ( client.zip+ ' '+ client.city ).trim(), client.country !== '' && client.country !== 'DE' ? client.country : '' ].filter( function( part ) { return part !== '' } );
+
+		inner.main.appendChild( kit.el( 'div', { class : 'cols-3 gap' },
+			kit.card( kit.t( 'doc.block-client' ), kit.kv( [
+				[ client.company ? kit.t( 'doc.client-company' ) : ( client.name ? kit.t( 'doc.client-name' ) : kit.t( 'doc.client-email' ) ), kit.el( 'span', {}, kit.el( 'b', { text : kit.clientTitle( client ) } ), client.company && client.name ? [ kit.el( 'br' ), client.name ] : null ) ],
+				[ kit.t( 'doc.client-address' ), address.length === 0 ? '' : kit.el( 'span', {}, address.map( function( part, index ) { return [ index === 0 ? null : kit.el( 'br' ), part ] } ) ) ],
+				[ kit.t( 'doc.client-email' ), client.company || client.name ? client.email : '' ],
+				[ kit.t( 'doc.client-vat' ), client.vat_id ],
+				[ kit.t( 'doc.client-number' ), client.number ],
+			] ) ),
+			kit.card( kit.t( 'doc.block-document' ), kit.kv( [
+				[ kit.t( 'doc.document-kind' ), kit.t( 'category.'+ doc.category ) ],
+				[ kit.t( 'doc.document-template' ), templateName( view ) ],
+				[ kit.t( 'doc.document-date' ), kit.dmy( doc.date ) ],
+				[ kit.t( 'doc.document-due' ), kit.dmy( doc.due_date ) ],
+				[ kit.t( 'doc.document-valid' ), kit.dmy( doc.valid_until ) ],
+				[ kit.t( 'doc.document-period' ), doc.period_from && doc.period_to ? kit.dmy( doc.period_from )+ ' – '+ kit.dmy( doc.period_to ) : '' ],
+				[ kit.t( 'doc.document-project' ), doc.project === '' ? '' : kit.link( '#project-'+ doc.project, kit.projectText( doc.project, doc.project_title ) ) ],
+				[ kit.t( 'doc.document-from' ), doc.parent === null ? '' : kit.link( '#document-'+ doc.parent.id, doc.parent.number || doc.parent.title ) ],
+				[ kit.t( 'doc.document-children' ), doc.children.length === 0 ? '' : kit.el( 'span', {}, doc.children.map( function( child, index ) { return [ index === 0 ? null : ', ', kit.link( hashOf( child ), docName( child ) ) ] } ) ) ],
+				[ kit.t( 'doc.document-pdf' ), doc.pdf_path === '' ? '' : external( pdfUrl( doc ), docFile( doc ) ) ],
+				[ kit.t( 'doc.document-xml' ), electronicOf( doc ) ],
+			] ) ) ) );
+
+		const body = kit.el( 'div', { id : 'tab' } );
+
+		inner.main.appendChild( kit.el( 'div', { class : 'tabs', role : 'tablist' }, tabs.map( function( key ) {
+			return kit.el( 'button', { type : 'button', role : 'tab', 'aria-selected' : key === start ? 'true' : 'false', class : key === start ? 'on' : '', dataset : { tab : key }, text : kit.t( 'doc.tab-'+ key ), on : { click : function() {
+
+				if( inner.alive() !== true )
+					return;
+
+				view.tab = key;
+				inner.clear( inner.main );
+				drawOne( inner, view );
+			} } } );
+		} ) ) );
+		inner.main.appendChild( body );
+		kit.unsaver( 'notes' );
+
+		body.appendChild( { lines : function() { return kit.el( 'div', { class : 'docline' }, linesTable( inner, doc ), totalsBox( doc ) ) }, document : function() { return tabDocument( view ) }, notes : function() { return tabNotes( inner, view ) }, history : function() { return tabHistory( view ) } }[start]() );
+	};
+
+	// --- the editor of a draft ------------------------------------------------------------------------------------
+
+	/**
+	 *	The cells of a line of the draft in the order of the window: on a wide one the columns of the table, on the phone the order in which the line is stacked - the title, quantity, price and amount, the unit and
+	 *	the rate, the description, the button - so that the focus walks the card the way the eye does. The description goes into a cell of its own there, which the wide table does not show
+	 *
+	 *	@param		{Object}	row
+	 *	@param		{boolean}	narrow
+	 *
+	 *	@return		{void}
+	 */
+	const arrange = function( row, narrow ) {
+
+		const by = {};
+
+		Array.from( row.children ).forEach( function( cell ) { if( cell.dataset.col !== undefined ) by[cell.dataset.col] = cell } );
+
+		if( by.title === undefined )
+			return;
+
+		const more = by.title.querySelector( 'details' ) || by.desc.querySelector( 'details' );
+
+		( narrow === true ? by.desc : by.title ).appendChild( more );
+		( narrow === true ? [ 'num', 'title', 'qty', 'price', 'amount', 'unit', 'rate', 'desc', 'del' ] : [ 'num', 'title', 'qty', 'unit', 'price', 'rate', 'amount', 'del', 'desc' ] ).forEach( function( col ) {
+			if( by[col] !== undefined )
+				row.appendChild( by[col] );
+		} );
+	};
+
+	/**
+	 *	The editor of a draft; for a new one the data it needs comes with a list and the templates of its kind
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	where						id, or category (and offer, client, project) for a new one
+	 *
+	 *	@return		{void}
+	 */
+	const editor = function( inner, where ) {
+
+		inner.loading();
+
+		if( where.id !== undefined ) {
+
+			inner.api( 'crm-documents/get', { id : String( where.id ) } ).then( function( answer ) {
+
+				if( inner.alive() !== true )
+					return;
+
+				if( answer.ok !== true ) {
+					inner.loadFailed( answer, 'doc.error-load', function() { inner.route() } );
+					return;
+				}
+
+				adopt( answer.body );
+
+				if( answer.body.document.state !== 'draft' ) {
+					wn.history.replaceState( null, '', '#document-'+ where.id );
+					drawOne( inner, answer.body );
+					return;
+				}
+
+				if( answer.body.document.template_key !== '' ) {
+					editorOf( inner, answer.body );
+					return;
+				}
+
+				// A draft made from another document has no template yet: the documents of the year and the template of the kind are looked up, to start it with one
+				Promise.all( [ inner.api( 'crm-documents/list', { year : String( thisYear() ) } ), inner.api( 'crm-documents/templates', { category : answer.body.document.category } ) ] ).then( function( looked ) {
+
+					if( inner.alive() !== true )
+						return;
+
+					if( looked.every( function( one ) { return one.ok === true } ) === true ) {
+						answer.body.history = looked[0].body.documents;
+						answer.body.standard = looked[1].body.standard ?? '';
+					}
+
+					editorOf( inner, answer.body );
+				} );
+			} );
+
+			return;
+		}
+
+		Promise.all( [ inner.api( 'crm-documents/list', { year : String( thisYear() ) } ), inner.api( 'crm-documents/templates', { category : where.category } ) ] ).then( function( answers ) {
+
+			if( inner.alive() !== true )
+				return;
+
+			const failure = answers.find( function( answer ) { return answer.ok !== true } );
+
+			if( failure !== undefined ) {
+				inner.loadFailed( failure, 'doc.error-load', function() { inner.route() } );
+				return;
+			}
+
+			adopt( answers[0].body );
+
+			const draft = draftNew( where.category, answers[0].body.settings, where.offer );
+
+			const chosen = where.client === '' ? undefined : answers[0].body.clients.find( function( one ) { return String( one.id ) === where.client && one.active === true } );
+
+			if( chosen !== undefined ) {
+				draft.client_id = where.client;
+				draft.project = where.project || '';
+
+				// The buyer reference of the client is the one of the draft until the person types another
+				if( REFERENCING.includes( where.category ) === true )
+					draft.buyer_reference = chosen.buyer_reference;
+			}
+
+			draft.templates = answers[1].body.templates;
+			draft.template_key = templateFor( draft, draft.templates, answers[0].body.documents, answers[1].body.standard ?? '' );
+
+			editorOf( inner, { document : null, draft : draft, clients : answers[0].body.clients, settings : answers[0].body.settings, items : answers[0].body.items, offers : answers[1].body.offers, projects : [] } );
+		} );
+	};
+
+	/**
+	 *	Draw the editor. A document that is a draft comes as the answer of get; a new draft as { document: null, draft, clients, settings, items, offers }
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{void}
+	 */
+	const editorOf = function( inner, view ) {
+
+		const draft = view.document === null ? view.draft : draftOf( view.document );
+		const fields = {};
+		const plain = isPlain( draft );
+		const regular = draft.vat_mode === 'regular';
+		const settings = view.settings;
+		const clients = view.clients;
+		const items = view.items;
+		const offers = view.offers;
+		const pdfData = kit.data( KEY );
+		const form = inner.form;
+
+		if( view.document !== null )
+			draft.templates = view.templates;
+
+		// A credit note is given what its invoice has given back before it, which its sums are rounded on
+		draft.before = beforeOf( view.credit_before );
+
+		// A draft that was made from another document has none yet where the kinds differ: it starts with the template a new one of its kind does, and is saved with it
+		if( view.document !== null && draft.template_key === '' && templateFor( draft, draft.templates, view.history ?? [], view.standard ?? '' ) !== '' ) {
+			draft.template_key = templateFor( draft, draft.templates, view.history ?? [], view.standard ?? '' );
+			draft.dirty = true;
+			draft.rev++;
+			form.dirty = true;
+		}
+
+		own.saving = false;
+		own.stale = false;
+		own.queued = false;
+		own.loud = false;
+		own.running = Promise.resolve( false );
+		own.pending = 0;
+		inner.reveal();
+
+		// --- what the person types goes into the draft; a field that matters for a sum draws the sums again
+		// Every change is a state of the draft that is counted: a save knows which one it carries, so that an answer that comes after the person typed on never says the draft is stored
+		const touch = function() {
+			draft.dirty = true;
+			draft.rev++;
+			form.dirty = true;
+			showSaved();
+		};
+
+		const mark = function( name, on ) {
+			if( fields[name] !== undefined ) {
+				fields[name].classList.toggle( 'err', on );
+
+				if( on === true )
+					fields[name].setAttribute( 'aria-invalid', 'true' );
+				else
+					fields[name].removeAttribute( 'aria-invalid' );
+			}
+		};
+
+		const bind = function( name, key, node ) {
+			fields[name] = node;
+			node.addEventListener( 'input', function() {
+				draft[key] = node.value;
+				touch();
+				mark( name, false );
+			} );
+			watch( node );
+			return node;
+		};
+
+		// --- the head
+		const gross = kit.el( 'span', { class : 'big num', id : 'gross' } );
+		const savedAt = kit.el( 'span', { class : 'sub', id : 'saved' } );
+		const message = kit.el( 'div', { id : 'message' } );
+		const heading = kit.el( 'h1' );
+		const showSaved = function() {
+			heading.textContent = draft.id === 0 ? kit.t( 'doc.editor-new', kit.t( 'category.'+ draft.category ) ) : kit.t( 'doc.editor-title', kit.t( 'category.'+ draft.category ) );
+			savedAt.textContent = draft.id === 0 ? kit.t( 'doc.editor-unsaved' ) : ( draft.dirty === true ? kit.t( 'doc.editor-changed' ) : kit.t( 'doc.editor-saved', kit.hm( draft.updated ) ) );
+		};
+
+		const refuse = function( answer, fallback ) {
+
+			const sentence = inner.failed( answer, fallback );
+			const field = answer.body !== null && typeof answer.body === 'object' && typeof answer.body.field === 'string' ? answer.body.field : '';
+
+			kit.clear( message );
+			message.appendChild( kit.note( 'bad', sentence ) );
+
+			// A line that is refused for something no field of it holds (a rate the line does not show, a wrong format) is marked at its title
+			const named = fields[field] !== undefined ? field : ( /^lines\.[0-9]+/.test( field ) === true ? field.replace( /^(lines\.[0-9]+).*$/, '$1.title' ) : '' );
+
+			if( named !== '' && fields[named] !== undefined ) {
+				mark( named, true );
+				fields[named].focus();
+			}
+		};
+
+		const codeOf = function( answer ) {
+			return answer.body !== null && typeof answer.body === 'object' && typeof answer.body.code === 'string' ? answer.body.code : '';
+		};
+
+		/**
+		 *	The draft was written in another window since this one read it: nothing is saved from here any more, the sentence says so, and the button reloads the draft from the server. What was typed here stays on the screen
+		 *	(and the page still asks before it is left) until the person reloads
+		 *
+		 *	@param		{Object}	answer
+		 *
+		 *	@return		{void}
+		 */
+		const conflict = function( answer ) {
+
+			own.stale = true;
+			own.queued = false;
+			form.dirty = true;
+
+			kit.clear( message );
+			message.appendChild( kit.note( 'bad', kit.errorText( answer, 'doc.error-save' ) ) );
+			message.appendChild( kit.el( 'button', { type : 'button', class : 'btn', id : 'reload', text : kit.t( 'doc.reload' ), on : { click : function() {
+				own.stale = false;
+				form.dirty = false;
+				inner.route();
+			} } } ) );
+			savedAt.textContent = kit.t( 'doc.editor-stale' );
+		};
+
+		/**
+		 *	Save the draft: made on the first save, changed on the others. The answer is the document; the address follows the id. One save is on its way at a time; a save asked for meanwhile waits for it and is the one the caller hears of.
+		 *	What the answer says is said of the state that was sent: where the person typed on since, the draft is still unsaved, nothing says "saved", the leave guard stays and the next save follows at once
+		 *
+		 *	@param		{boolean}	quiet						A save the person did not ask for says nothing of a refusal
+		 *
+		 *	@return		{Promise}									true when the draft is stored as it stands
+		 */
+		const save = function( quiet ) {
+
+			wn.clearTimeout( own.pending );
+			own.pending = 0;
+
+			// A draft that was written elsewhere is not written from here any more: what is typed here stays on the screen until the person reloads
+			if( own.stale === true )
+				return Promise.resolve( false );
+
+			if( own.saving === true ) {
+				own.queued = true;
+				own.loud = own.loud === true || quiet !== true;
+				return own.running;
+			}
+
+			own.saving = true;
+
+			const sent = draft.rev;
+
+			own.running = inner.api( 'crm-documents/save', payloadOf( draft ) ).then( function( answer ) {
+
+				own.saving = false;
+
+				if( inner.alive() !== true )
+					return false;
+
+				const loud = own.loud === true || quiet !== true;
+
+				if( answer.ok !== true ) {
+
+					own.queued = false;
+					own.loud = false;
+
+					if( codeOf( answer ) === 'crm_documents_draft_changed' ) {
+						conflict( answer );
+						return false;
+					}
+
+					// What was refused is the state that was sent. The person typed on since - a position was taken out, a text was cut - and the sentence would name a position that is no longer there: the state that stands is sent instead
+					if( sent !== draft.rev )
+						return save( loud === false );
+
+					if( loud === true )
+						refuse( answer, 'doc.error-save' );
+
+					// The head says why, whether or not the person asked for the save
+					showSaved();
+					savedAt.textContent = kit.t( 'doc.editor-changed' )+ ' - '+ kit.errorText( answer, 'doc.error-save' );
+
+					return false;
+				}
+
+				const saved = answer.body.document;
+
+				kit.clear( message );
+				Object.keys( fields ).forEach( function( name ) { mark( name, false ) } );
+
+				if( draft.id === 0 ) {
+					draft.id = saved.id;
+					wn.history.replaceState( null, '', '#draft-'+ saved.id );
+				}
+
+				draft.updated = saved.updated;
+				draft.version = saved.version ?? draft.version;
+				draft.erechnung = saved.erechnung || null;
+
+				// What the invoice of a credit note has given back is read again with every save, so that the sums do not rest on what was read when the editor opened
+				if( answer.body.credit_before !== undefined )
+					draft.before = beforeOf( answer.body.credit_before );
+
+				// The state that was sent is stored; a later one is not
+				const current = sent === draft.rev;
+
+				draft.dirty = current === false;
+				form.dirty = current === false;
+				showSaved();
+				kit.refresh();
+
+				if( plain === false )
+					refreshSums();
+
+				if( current === false && ( ready( draft ) === true || own.queued === true ) ) {
+					own.queued = false;
+					own.loud = false;
+					return save( loud === false );
+				}
+
+				return true;
+			} );
+
+			return own.running;
+		};
+
+		/**
+		 *	The draft changed: store it when it is whole enough to be stored - not at once, but when nothing has changed for a moment, so that a row of changes is one save. A field that is left stores it at once
+		 *
+		 *	@param		{boolean}	[now]						true where a field was left
+		 *
+		 *	@return		{void}
+		 */
+		const autosave = function( now ) {
+
+			wn.clearTimeout( own.pending );
+			own.pending = 0;
+
+			if( draft.dirty !== true || ready( draft ) !== true || own.stale === true )
+				return;
+
+			if( now === true ) {
+				save( true );
+				return;
+			}
+
+			own.pending = wn.setTimeout( function() {
+				own.pending = 0;
+
+				if( inner.alive() === true )
+					autosave( true );
+			}, AUTOSAVE_MS );
+		};
+
+		/**
+		 *	A control of the draft: a change stores it after a moment, leaving it at once
+		 *
+		 *	@param		{Object}	node
+		 *
+		 *	@return		{void}
+		 */
+		const watch = function( node ) {
+			node.addEventListener( 'change', function() { autosave() } );
+			node.addEventListener( 'blur', function() { autosave( true ) } );
+		};
+
+		/**
+		 *	Save what is unsaved before a step that needs the draft as it stands
+		 *
+		 *	@return		{Promise}									true when the draft is stored
+		 */
+		const stored = function() {
+			return draft.id !== 0 && draft.dirty === false ? Promise.resolve( true ) : save( false );
+		};
+
+		const askYear = function( year ) {
+			return kit.ask( { title : kit.t( 'doc.year-title' ), text : kit.t( 'doc.year-text', year ), yes : kit.t( 'doc.year-yes', year ), danger : true } ).then( function( yes ) { return yes === true ? year : null } );
+		};
+
+		const closedYear = function() {
+
+			const year = overYear( draft.date, kit.today() );
+
+			return year === 0 ? Promise.resolve( 0 ) : askYear( year );
+		};
+
+		/**
+		 *	Post the finalising. A page that has been open over the turn of the year does not know the year that is over: the server says so - 409 with the year - and the question is asked then, and the finalising posted once more
+		 *
+		 *	@param		{number}	year						The year that was confirmed, 0 for none
+		 *
+		 *	@return		{Promise}									The answer that is the last one
+		 */
+		const post = function( year ) {
+
+			return inner.api( 'crm-documents/finalise', Object.assign( { id : String( draft.id ), version : String( draft.version ) }, year === 0 ? {} : { closed_year : String( year ) } ) ).then( function( answer ) {
+
+				const body = answer.body !== null && typeof answer.body === 'object' ? answer.body : {};
+
+				if( answer.ok === true || inner.alive() !== true || body.code !== 'crm_documents_year_closed' || Array.isArray( body.params ) === false || Number.isInteger( body.params[0] ) === false || body.params[0] === year )
+					return answer;
+
+				return askYear( body.params[0] ).then( function( confirmed ) { return confirmed === null ? { ok : false, handled : true, status : 0, body : null, cancelled : true } : post( confirmed ) } );
+			} );
+		};
+
+		// The finalising takes the click once: the button is shut, with its state said, from the click to the answer - and what is being saved is waited for, then what is unsaved is saved, and then the draft is written
+		let finalising = false;
+		let unfit = false;
+
+		const busy = function( on ) {
+			finalising = on;
+			finaliseButton.disabled = on || unfit;
+			finaliseButton.setAttribute( 'aria-busy', on ? 'true' : 'false' );
+			finaliseButton.textContent = on ? kit.t( 'doc.editor-finalising' ) : kit.t( 'doc.editor-finalise' );
+		};
+
+		const finalise = function() {
+
+			if( finalising === true || unfit === true )
+				return;
+
+			busy( true );
+
+			stored().then( function( yes ) {
+
+				if( yes !== true )
+					return null;
+
+				return kit.ask( { title : kit.t( 'doc.finalise-title' ), text : plain ? kit.t( 'doc.finalise-text-plain' ) : kit.t( 'doc.finalise-text' ), yes : kit.t( 'doc.finalise-yes' ) } );
+			} ).then( function( yes ) {
+
+				if( yes !== true )
+					return null;
+
+				return closedYear();
+			} ).then( function( year ) {
+
+				if( year === null || year === undefined )
+					return null;
+
+				return post( year ).then( function( answer ) {
+
+					if( inner.alive() !== true || answer.cancelled === true )
+						return;
+
+					if( answer.ok !== true ) {
+
+						if( codeOf( answer ) === 'crm_documents_draft_changed' )
+							conflict( answer );
+						else
+							refuse( answer, 'doc.error-finalise' );
+
+						return;
+					}
+
+					const made = answer.body.document;
+
+					kit.refresh();
+					kit.toast( made.number !== '' ? kit.t( 'doc.finalise-done', made.number ) : kit.t( 'doc.finalise-done-plain' ) );
+					draft.dirty = false;
+					form.dirty = false;
+					wn.location.hash = '#document-'+ made.id;
+				} );
+			} ).then( function() { busy( false ) }, function( error ) { busy( false ); throw error } );
+		};
+
+		const remove = function() {
+
+			if( draft.id === 0 ) {
+				form.dirty = false;
+				wn.location.hash = '#documents';
+				return;
+			}
+
+			kit.ask( { title : kit.t( 'doc.delete-title' ), text : kit.t( 'doc.delete-text' ), yes : kit.t( 'doc.delete-yes' ), danger : true } ).then( function( yes ) {
+
+				if( yes !== true )
+					return;
+
+				kit.step( 'crm-documents/remove', { id : String( draft.id ), version : String( draft.version ) }, 'doc.error-remove' ).then( function( answer ) {
+
+					if( answer.ok === true ) {
+						kit.toast( kit.t( 'doc.delete-done' ) );
+						draft.dirty = false;
+						form.dirty = false;
+						wn.location.hash = '#documents';
+					}
+				} );
+			} );
+		};
+
+		const preview = function() {
+
+			stored().then( function( yes ) {
+				if( yes === true )
+					wn.open( base()+ '/crm/preview/'+ draft.id, '_blank', 'noopener' );
+			} );
+		};
+
+		// An offer, an invoice and a credit note name the client with its address: while the client has not entered it the draft can be written and seen, not finalised
+		const finaliseButton = kit.el( 'button', { type : 'button', class : 'btn primary', id : 'finalise', text : kit.t( 'doc.editor-finalise' ), on : { click : finalise } } );
+		const unready = kit.el( 'p', { class : 'state-note', id : 'finalise-unready', hidden : true, text : kit.t( 'doc.finalise-unready' ) } );
+
+		// A template with a box for the owner's signature, over a layout that has none: said before the draft is finalised, which it may be all the same
+		const unsigned = kit.el( 'p', { class : 'state-note', id : 'finalise-signature', hidden : true }, kit.t( 'doc.finalise-signature' ), pdfData !== null && pdfData.pdf !== undefined && pdfData.pdf.allowed === true ? kit.link( '#pdf-layout', kit.t( 'doc.finalise-signature-link' ) ) : kit.t( 'doc.finalise-signature-link' ), kit.t( 'doc.finalise-signature-end' ) );
+
+		const showSigned = function() {
+
+			const template = draft.templates.find( function( one ) { return one.key === draft.template_key } );
+
+			unsigned.hidden = template === undefined || template.unsigned !== true;
+		};
+
+		inner.main.appendChild( crumbOf( inner, kit.t( 'category.'+ draft.category )+ ' · '+ kit.t( 'state.draft' ) ) );
+		inner.main.appendChild( inner.head( heading, kit.badge( 'draft', kit.t( 'state.draft' ) ), savedAt, kit.el( 'span', { class : 'grow' } ), plain ? null : gross,
+			kit.el( 'button', { type : 'button', class : 'btn', id : 'save', title : kit.t( 'save.shortcut' ), text : kit.t( 'doc.editor-save' ), on : { click : function() { save( false ) } } } ),
+			finaliseButton,
+			kit.menu( { label : '⋯', aria : kit.t( 'menu.more' ), items : [ { label : kit.t( 'doc.editor-preview' ), run : preview }, 'sep', { label : kit.t( 'doc.editor-delete' ), danger : true, run : remove } ] } ) ) );
+		inner.main.appendChild( unready );
+		inner.main.appendChild( unsigned );
+		inner.main.appendChild( message );
+
+		// Ctrl+S is the button Save; the autosave that is running is a save that is running
+		kit.saver( 'draft', inner.main, function() { save( false ) }, undefined, function() { return own.saving === true } );
+
+		// --- the block of the document
+		const clientOptions = clients.filter( function( one ) { return one.active === true || String( one.id ) === draft.client_id } );
+		const projectSelect = kit.el( 'select', { id : 'f-project', value : draft.project } );
+		// The picker of the surface chooses a client by its number: the draft keeps the id, as the server has it
+		const numberOf = function( id ) {
+			const found = clients.find( function( one ) { return String( one.id ) === id } );
+			return found === undefined ? '' : found.number;
+		};
+		const idOf = function( number ) {
+			const found = clients.find( function( one ) { return one.number === number } );
+			return found === undefined ? '' : String( found.id );
+		};
+		const clientPick = inner.clientField( { id : 'f-client_id', label : kit.t( 'doc.field-client' ), placeholder : kit.t( 'doc.field-client-choose' ) }, clientOptions, numberOf( draft.client_id ) );
+		const offerSelect = kit.el( 'select', { id : 'f-parent_id', value : draft.parent_id }, kit.el( 'option', { value : '', text : kit.t( 'doc.field-offer-choose' ) } ), offers.map( function( one ) { return kit.el( 'option', { value : String( one.id ), text : one.number+ ' · '+ one.client_title } ) } ) );
+		const templateSelect = kit.el( 'select', { id : 'f-template_key', value : draft.template_key }, kit.el( 'option', { value : '', text : kit.t( 'doc.field-template-choose' ) } ), draft.templates.map( function( one ) { return kit.el( 'option', { value : one.key, text : one.name } ) } ) );
+		const inputsBox = kit.el( 'div', { class : 'inputs' } );
+		const clientBox = kit.el( 'div', { class : 'card pad', id : 'client-box' } );
+
+		const drawInputs = function() {
+
+			kit.clear( inputsBox );
+
+			const template = draft.templates.find( function( one ) { return one.key === draft.template_key } );
+
+			( template === undefined ? [] : template.inputs ).forEach( function( input ) {
+
+				const name = 'inputs.'+ input.name;
+				const control = input.multiline === true ? kit.el( 'textarea', { id : 'f-'+ name, rows : 4, class : 'area', value : draft.inputs[input.name] ?? '' } ) : kit.el( 'input', { id : 'f-'+ name, type : 'text', value : draft.inputs[input.name] ?? '' } );
+
+				fields[name] = control;
+				control.addEventListener( 'input', function() {
+					draft.inputs[input.name] = control.value;
+					touch();
+					mark( name, false );
+				} );
+				watch( control );
+				inputsBox.appendChild( kit.el( 'label', { class : 'field' }, kit.el( 'span', { text : input.label+ ( input.required === true ? ' *' : '' ) } ), control ) );
+			} );
+		};
+
+		/**
+		 *	The projects the select offers: the client's open ones and the one the draft names. A list that came from the server is the last word - a project that is not in it is no project of this client, and the
+		 *	draft names none
+		 *
+		 *	@param		{Array}			projects
+		 *	@param		{boolean}		[settled]
+		 *
+		 *	@return		{void}
+		 */
+		const fillProjects = function( projects, settled ) {
+
+			const found = projects.some( function( one ) { return one.id === draft.project } );
+
+			if( settled === true && found === false )
+				draft.project = '';
+
+			kit.clear( projectSelect );
+			projectSelect.appendChild( kit.el( 'option', { value : '', text : kit.t( 'doc.field-project-none' ) } ) );
+			projects.filter( function( one ) { return one.done !== true || one.id === draft.project } ).forEach( function( one ) { projectSelect.appendChild( kit.el( 'option', { value : one.id, text : kit.projectLabel( one.id )+ ' · '+ one.title } ) ) } );
+			projectSelect.value = draft.project;
+		};
+
+		fillProjects( view.document === null ? [] : ( view.projects || [] ) );
+		fields.client_id = clientPick.input;
+		watch( clientPick.input );
+		bind( 'project', 'project', projectSelect );
+		bind( 'parent_id', 'parent_id', offerSelect );
+		bind( 'template_key', 'template_key', templateSelect );
+		templateSelect.addEventListener( 'change', drawInputs );
+		templateSelect.addEventListener( 'change', showSigned );
+		showSigned();
+
+		/**
+		 *	The client the draft is for now: the chosen one, for a contract the one of its offer
+		 *
+		 *	@return		{string}									Its id; '' for none
+		 */
+		const chosenClient = function() {
+
+			const chosen = draft.category === 'contract' ? offers.find( function( one ) { return String( one.id ) === draft.parent_id } ) : null;
+
+			return chosen === undefined || chosen === null ? draft.client_id : String( chosen.client_id );
+		};
+
+		/**
+		 *	The sentence over the draft and the state of the button Festschreiben: off while the client of an offer, an invoice or a credit note is not ready for an invoice
+		 *
+		 *	@return		{void}
+		 */
+		const showReady = function() {
+
+			const known = clients.find( function( one ) { return String( one.id ) === chosenClient() } );
+			const blocked = plain === false && known !== undefined && known.ready === false;
+
+			unfit = blocked;
+			finaliseButton.disabled = blocked || finalising;
+			unready.hidden = blocked === false;
+		};
+
+		const drawClient = function() {
+
+			kit.clear( clientBox );
+
+			const id = chosenClient();
+			const known = clients.find( function( one ) { return String( one.id ) === id } );
+
+			showReady();
+
+			const owed = kit.el( 'span', { id : 'client-open', text : '…' } );
+			const where = kit.el( 'span', { id : 'client-address', text : '…' } );
+
+			clientBox.appendChild( kit.el( 'h3', { text : kit.t( 'doc.block-client' ) } ) );
+
+			if( known === undefined ) {
+				fillProjects( [], true );
+				clientBox.appendChild( kit.el( 'p', { class : 'state-note', text : kit.t( 'doc.client-none' ) } ) );
+				return;
+			}
+
+			// The projects of the client are the field Project's options
+			inner.api( 'crm-projects/list', { client : id } ).then( function( answer ) {
+				// The answer of a client that was left again, before it came, is for nobody: the list of the client chosen now is the one that is drawn
+				if( answer.ok === true && inner.alive() === true && projectSelect.parentNode !== null && chosenClient() === id )
+					fillProjects( answer.body.projects, true );
+			} );
+
+			clientBox.appendChild( kit.kv( [
+				[ known.bare === true ? kit.t( 'doc.client-email' ) : kit.t( 'doc.client-name' ), known.title ],
+				[ kit.t( 'doc.client-number' ), known.number ],
+				[ kit.t( 'doc.client-address' ), where ],
+				[ kit.t( 'doc.client-open' ), owed ],
+			] ) );
+
+			// The address and what the client still owes are the client's own: asked for when the client is chosen, and in no list
+			inner.api( 'crm-clients/get', { id : id } ).then( function( answer ) {
+
+				if( answer.ok !== true || inner.alive() !== true || where.parentNode === null )
+					return;
+
+				const card = answer.body.client;
+
+				const lines = [ card.street, ( card.zip+ ' '+ card.city ).trim(), card.country !== '' && card.country !== 'DE' ? card.country : '' ].filter( function( part ) { return part !== '' } );
+				const part = card.packages !== null && typeof card.packages === 'object' && card.packages[KEY] !== undefined ? card.packages[KEY] : null;
+
+				kit.clear( where );
+				kit.append( where, lines.length === 0 ? [ '–' ] : lines.map( function( line, index ) { return [ index === 0 ? null : kit.el( 'br' ), line ] } ) );
+				owed.textContent = part === null ? '–' : cash( part.open );
+			} );
+		};
+
+		// The buyer reference the field was last filled with by the client (or held when the editor opened): the field follows the client as long as the person has typed no other
+		let prefilled = draft.buyer_reference;
+
+		/**
+		 *	Another client is chosen: the buyer reference of the draft follows it where the person has typed none of their own - the field is empty or holds the reference of the client before
+		 *
+		 *	@return		{void}
+		 */
+		const prefillReference = function() {
+
+			const known = clients.find( function( one ) { return String( one.id ) === chosenClient() } );
+
+			if( REFERENCING.includes( draft.category ) === false || known === undefined || fields.buyer_reference === undefined || draft.buyer_reference !== prefilled )
+				return;
+
+			prefilled = known.buyer_reference;
+			draft.buyer_reference = prefilled;
+			fields.buyer_reference.value = prefilled;
+			touch();
+		};
+
+		// Another client has other projects: the draft names none until one is chosen
+		const clientChanged = function() {
+			draft.project = '';
+			drawClient();
+			prefillReference();
+
+			if( plain === false )
+				drawLines();
+		};
+
+		// The client is chosen or let go: the draft follows it, and then what hangs on the client
+		clientPick.listen( function( chosen ) {
+			draft.client_id = chosen === null ? '' : idOf( chosen.value );
+			touch();
+			mark( 'client_id', false );
+			autosave();
+			clientChanged();
+		} );
+		offerSelect.addEventListener( 'change', clientChanged );
+
+		const rows = [
+			[ kit.t( 'doc.document-kind' ), kit.t( 'category.'+ draft.category ) ],
+			draft.category === 'contract' ? [ kit.t( 'doc.field-offer' ), kit.el( 'span', {}, offerSelect, kit.el( 'span', { class : 'state-note', text : kit.t( 'doc.field-offer-follow' ) } ) ) ]
+				// A credit note is the client's of its invoice: the client is told, not chosen
+				: ( draft.category === 'credit' ? [ kit.t( 'doc.field-client' ), kit.el( 'span', { id : 'f-client_text' }, clientOptions.filter( function( one ) { return String( one.id ) === draft.client_id } ).map( function( one ) { return one.number+ ' · '+ one.title } ).join( '' ) ) ] : [ kit.t( 'doc.field-client' ), clientPick.node ] ),
+			[ kit.t( 'doc.field-project' ), projectSelect ],
+		];
+
+		const dl = kit.el( 'dl', { class : 'kv stacked' }, rows.map( function( row ) { return [ kit.el( 'dt', { text : row[0] } ), kit.el( 'dd', {}, row[1] ) ] } ) );
+		const field = function( label, node, id ) {
+			dl.appendChild( kit.el( 'dt', {}, kit.el( 'label', { for : id, text : label } ) ) );
+			dl.appendChild( kit.el( 'dd', {}, node ) );
+		};
+		const optional = function( key ) { return kit.t( key )+ ' ('+ kit.t( 'form.optional' )+ ')' };
+
+		field( kit.t( 'doc.field-date' ), bind( 'date', 'date', kit.el( 'input', { id : 'f-date', type : 'date', value : draft.date } ) ), 'f-date' );
+
+		if( plain === true )
+			field( kit.t( 'doc.field-title' ), bind( 'title', 'title', kit.el( 'input', { id : 'f-title', type : 'text', value : draft.title, maxlength : '120' } ) ), 'f-title' );
+		else {
+			if( draft.category === 'invoice' )
+				field( optional( 'doc.field-due' ), bind( 'due_date', 'due_date', kit.el( 'input', { id : 'f-due_date', type : 'date', value : draft.due_date } ) ), 'f-due_date' );
+
+			if( draft.category === 'offer' )
+				field( optional( 'doc.field-valid' ), bind( 'valid_until', 'valid_until', kit.el( 'input', { id : 'f-valid_until', type : 'date', value : draft.valid_until } ) ), 'f-valid_until' );
+
+			dl.appendChild( kit.el( 'dt', { text : optional( 'doc.field-period' ) } ) );
+			dl.appendChild( kit.el( 'dd', { class : 'pair' },
+				bind( 'period_from', 'period_from', kit.el( 'input', { id : 'f-period_from', type : 'date', value : draft.period_from, 'aria-label' : kit.t( 'doc.field-period-from' ) } ) ),
+				bind( 'period_to', 'period_to', kit.el( 'input', { id : 'f-period_to', type : 'date', value : draft.period_to, 'aria-label' : kit.t( 'doc.field-period-to' ) } ) ) ) );
+
+			if( REFERENCING.includes( draft.category ) === true )
+				field( optional( 'doc.field-buyer-reference' ), bind( 'buyer_reference', 'buyer_reference', kit.el( 'input', { id : 'f-buyer_reference', type : 'text', value : draft.buyer_reference, maxlength : '100', autocomplete : 'off' } ) ), 'f-buyer_reference' );
+		}
+
+		field( kit.t( 'doc.field-template' ), templateSelect, 'f-template_key' );
+
+		const reverse = plain === false && regular === true && draft.category !== 'credit'
+			? kit.el( 'label', { class : 'check' }, kit.el( 'input', { type : 'checkbox', id : 'f-reverse_charge', checked : draft.reverse_charge, on : { change : function( event ) {
+				draft.reverse_charge = event.target.checked;
+				touch();
+				drawLines();
+				autosave();
+			} } } ), ' '+ kit.t( 'doc.field-reverse' ) )
+			: null;
+
+		inner.main.appendChild( kit.el( 'div', { class : 'cols-3' }, kit.el( 'div', { class : 'card pad' }, kit.el( 'h3', { text : kit.t( 'doc.block-document' ) } ), dl, inputsBox, reverse ), clientBox ) );
+
+		drawInputs();
+		drawClient();
+		showSaved();
+
+		// --- the lines
+		const lineBox = kit.el( 'div', { class : 'docline gap', id : 'lines' } );
+		let totalsNode = null;
+		let adder = null;
+
+		const refreshSums = function() {
+
+			const totals = totalsOf( draft );
+
+			gross.textContent = cash( totals.gross );
+			lineBox.querySelectorAll( '.amount' ).forEach( function( cell, index ) { cell.textContent = cash( totals.amounts[index] ) } );
+
+			const box = totalsNode;
+
+			if( box === null )
+				return;
+
+			kit.clear( box );
+			box.appendChild( kit.el( 'div', { class : 'row' }, kit.el( 'span', { text : kit.t( 'doc.totals-net' ) } ), kit.el( 'span', { class : 'num', text : cash( totals.net ) } ) ) );
+
+			if( regular === true && draft.reverse_charge === false )
+				totals.rates.forEach( function( entry ) {
+					box.appendChild( kit.el( 'div', { class : 'row' }, kit.el( 'span', { text : kit.t( 'doc.totals-vat', rateOf( entry.rate ), cash( entry.net ) ) } ), kit.el( 'span', { class : 'num', text : cash( entry.vat ) } ) ) );
+				} );
+
+			box.appendChild( kit.el( 'div', { class : 'row sum' }, kit.el( 'span', { text : kit.t( 'doc.totals-gross' ) } ), kit.el( 'span', { class : 'num', text : cash( totals.gross ) } ) ) );
+			box.appendChild( kit.el( 'p', { class : 'state-note', text : draft.reverse_charge === true && regular === true ? kit.t( 'doc.vat-regular' )+ ' · '+ kit.t( 'doc.vat-reverse' ) : kit.t( 'doc.vat-'+ draft.vat_mode ) } ) );
+
+			if( draft.erechnung !== null )
+				box.appendChild( checklist( draft.erechnung ) );
+		};
+
+		const lineField = function( index, key, props, cls ) {
+
+			const name = 'lines.'+ index+ '.'+ key;
+			const line = draft.lines[index];
+			const control = key === 'description'
+				? kit.el( 'textarea', Object.assign( { id : 'f-'+ name, rows : Math.min( 4, Math.max( 1, line[key].split( '\n' ).length ) ), class : 'desc', value : line[key] }, props ) )
+				: kit.el( 'input', Object.assign( { id : 'f-'+ name, type : 'text', class : cls || '', value : line[key] }, props ) );
+
+			fields[name] = control;
+			control.addEventListener( 'input', function() {
+				line[key] = control.value;
+				touch();
+				mark( name, false );
+
+				if( key === 'qty' || key === 'price' )
+					control.classList.toggle( 'err', key === 'qty' ? money.amount( control.value, 'qty' ) === null : money.amount( control.value, 'price' ) === null );
+
+				refreshSums();
+			} );
+			watch( control );
+
+			return control;
+		};
+
+		// The second unit is the one of the electronic invoice, which only a business customer is sent: for any other the line keeps the unit code of its position, and the field is not shown
+		const forBusiness = function() {
+
+			const known = clients.find( function( one ) { return String( one.id ) === chosenClient() } );
+
+			return known !== undefined && known.business === true;
+		};
+
+		const drawLines = function() {
+
+			const electronic = forBusiness();
+
+			kit.clear( lineBox );
+
+			Object.keys( fields ).filter( function( name ) { return name.indexOf( 'lines.' ) === 0 } ).forEach( function( name ) { delete fields[name] } );
+
+			const rates = settings.rates;
+			const table = kit.el( 'table', { class : 'tbl ed' },
+				kit.el( 'thead', {}, kit.el( 'tr', {}, kit.el( 'th', { text : '#' } ), kit.el( 'th', { class : 'wide', text : kit.t( 'doc.column-title' ) } ), kit.el( 'th', { class : 'r qty', text : kit.t( 'doc.column-qty' ) } ), kit.el( 'th', { class : 'unit', text : kit.t( 'doc.column-unit' ) } ), kit.el( 'th', { class : 'r price', text : kit.t( 'doc.column-price' ) } ), regular ? kit.el( 'th', { class : 'r rate', text : kit.t( 'doc.column-rate' ) } ) : null, kit.el( 'th', { class : 'r amount-head', text : kit.t( 'doc.column-amount' ) } ), kit.el( 'th', {} ) ) ),
+				kit.el( 'tbody', {}, draft.lines.map( function( line, index ) {
+
+					const rate = regular === true
+						? kit.el( 'select', { id : 'f-lines.'+ index+ '.vat_rate', 'aria-label' : kit.t( 'doc.column-rate' ), class : 'rate', value : String( draft.reverse_charge === true ? 0 : line.vat_rate ), disabled : draft.reverse_charge === true, on : { change : function( event ) {
+							line.vat_rate = Number( event.target.value );
+							touch();
+							refreshSums();
+							autosave();
+						} } }, ( rates.includes( line.vat_rate ) ? rates : rates.concat( [ line.vat_rate ] ) ).map( function( one ) { return kit.el( 'option', { value : String( one ), text : rateOf( one ) } ) } ) )
+						: null;
+
+					if( rate !== null )
+						fields['lines.'+ index+ '.vat_rate'] = rate;
+
+					// The unit of the electronic invoice: the code of the position, which the line may change
+					const unitCode = kit.el( 'select', { id : 'f-lines.'+ index+ '.unit_code', 'aria-label' : kit.t( 'doc.column-unit-code' ), class : 'unit-code', value : line.unit_code, on : { change : function( event ) {
+						line.unit_code = event.target.value;
+						touch();
+					} } }, kit.el( 'option', { value : '', text : kit.t( 'doc.unitcode-none' ) } ), UNIT_CODES.map( function( code ) { return kit.el( 'option', { value : code, text : kit.t( 'doc.unitcode-'+ code.toLowerCase() ) } ) } ) );
+
+					fields['lines.'+ index+ '.unit_code'] = unitCode;
+					watch( unitCode );
+
+					// The description is a disclosure: open on a wide window, where the table has the room, and on the phone where the line has one
+					const more = kit.el( 'details', { class : 'desc-box' }, kit.el( 'summary', { text : kit.t( 'doc.column-description' ) } ), lineField( index, 'description', { placeholder : kit.t( 'doc.line-description' ), 'aria-label' : kit.t( 'doc.column-description' ) } ) );
+
+					more.open = kit.phone() === false || line.description !== '';
+
+					const lineRow = kit.el( 'tr', { class : 'plain' },
+						kit.el( 'td', { class : 'muted', dataset : { col : 'num' }, text : String( index + 1 ) } ),
+						kit.el( 'td', { dataset : { col : 'title' } }, lineField( index, 'title', { 'aria-label' : kit.t( 'doc.column-title' ) } ), more ),
+						kit.el( 'td', { dataset : { col : 'desc' } } ),
+						kit.el( 'td', { dataset : { col : 'qty', label : kit.t( 'doc.column-qty' ) } }, lineField( index, 'qty', { 'aria-label' : kit.t( 'doc.column-qty' ), inputmode : 'decimal' }, 'r' ) ),
+						kit.el( 'td', { dataset : { col : 'unit', label : kit.t( 'doc.column-unit' ) } }, lineField( index, 'unit', { 'aria-label' : kit.t( 'doc.column-unit' ) } ), electronic === true ? unitCode : null ),
+						kit.el( 'td', { dataset : { col : 'price', label : kit.t( 'doc.column-price' ) } }, lineField( index, 'price', { 'aria-label' : kit.t( 'doc.column-price' ), inputmode : 'decimal' }, 'r' ) ),
+						rate === null ? null : kit.el( 'td', { dataset : { col : 'rate', label : kit.t( 'doc.column-rate' ) } }, rate ),
+						kit.el( 'td', { class : 'r num amount', dataset : { col : 'amount', label : kit.t( 'doc.column-amount' ) }, text : '' } ),
+						kit.el( 'td', { dataset : { col : 'del' } }, kit.el( 'button', { type : 'button', class : 'del', title : kit.t( 'doc.line-remove' ), 'aria-label' : kit.t( 'doc.line-remove' ), text : '×', dataset : { del : index }, on : { click : function() {
+							draft.lines.splice( index, 1 );
+							touch();
+							drawLines();
+							autosave();
+						} } } ) ) );
+
+					arrange( lineRow, kit.phone() );
+
+					return lineRow;
+				} ),
+				kit.el( 'tr', { class : 'plain', dataset : { picker : '1' } }, kit.el( 'td' ), kit.el( 'td', { colspan : regular ? '7' : '6' }, picker() ) ) ) );
+
+			inner.keepRoles( table );
+			totalsNode = kit.el( 'div', { class : 'card totals', id : 'totals' } );
+			lineBox.appendChild( kit.el( 'div', { class : 'card wrap-x' }, table ) );
+			lineBox.appendChild( totalsNode );
+			lineBox.appendChild( kit.el( 'p', { class : 'state-note', id : 'lines-hint', text : kit.t( 'doc.lines-hint' ) } ) );
+			refreshSums();
+		};
+
+		/**
+		 *	The row that finds an item of the catalogue and inserts it as a line
+		 *
+		 *	@return		{Object}
+		 */
+		const picker = function() {
+
+			const input = kit.el( 'input', { id : 'additem', type : 'text', list : 'items', placeholder : kit.t( 'doc.line-find' ), autocomplete : 'off', 'aria-label' : kit.t( 'doc.line-find' ) } );
+
+			adder = input;
+
+			/**
+			 *	Insert a line: the item of the catalogue the field names; with free true - the Enter - the first item the text finds (firstItem()), and where it finds none the text is a line of its own, one piece, empty
+			 *	unit and price, and the cursor goes to its price
+			 *
+			 *	@param		{boolean}	free
+			 *
+			 *	@return		{void}
+			 */
+			const insert = function( free ) {
+
+				const typed = input.value.trim();
+				const wanted = typed.toLowerCase();
+
+				// The change a browser reports takes the item that was chosen from the list, the title as it is; the Enter takes the first item the list offers for the text
+				const item = free === true ? firstItem( items, typed ) : ( wanted === '' ? undefined : items.find( function( one ) { return one.title.toLowerCase() === wanted } ) );
+
+				if( item === undefined && ( free !== true || typed === '' ) )
+					return;
+
+				// The field is empty from here on: the change a browser reports after the Enter finds nothing to insert
+				input.value = '';
+
+				const line = lineOf( undefined, regular === true ? ( item !== undefined && settings.rates.includes( item.vat_rate ) ? item.vat_rate : ( settings.rates[0] ?? 0 ) ) : 0 );
+
+				line.title = item === undefined ? typed : item.title;
+
+				if( item !== undefined ) {
+					line.description = item.description;
+					line.unit = item.unit;
+					line.unit_code = item.unit_code;
+					line.price = money.field( item.price_net );
+				}
+
+				draft.lines.push( line );
+				touch();
+				drawLines();
+
+				if( item === undefined )
+					fields['lines.'+ ( draft.lines.length - 1 )+ '.price'].focus();
+				else
+					adder.focus();
+
+				autosave();
+			};
+
+			input.addEventListener( 'change', function() { insert( false ) } );
+			input.addEventListener( 'keydown', function( event ) {
+				if( event.key === 'Enter' ) {
+					event.preventDefault();
+					insert( true );
+				}
+			} );
+
+			return kit.el( 'span', { class : 'picker' }, input,
+				kit.el( 'datalist', { id : 'items' }, items.map( function( one ) { return kit.el( 'option', { value : one.title, text : one.unit+ ' · '+ cash( one.price_net ) } ) } ) ),
+				kit.el( 'button', { type : 'button', class : 'btn sm', id : 'addline', text : kit.t( 'doc.line-add' ), on : { click : function() {
+					draft.lines.push( lineOf( undefined, regular === true ? ( settings.rates[0] ?? 0 ) : 0 ) );
+					touch();
+					drawLines();
+					fields['lines.'+ ( draft.lines.length - 1 )+ '.title'].focus();
+				} } } ) );
+		};
+
+		if( plain === false ) {
+			inner.main.appendChild( lineBox );
+			drawLines();
+		}
+	};
+
+	// --- the settings of the documents ----------------------------------------------------------------------------
+
+	const VAT_MODES = [ 'small_business', 'regular' ];
+
+	// The fields of the form: the section they stand in, the key of the setting, the kind of the control and how wide its text may be
+	const SETTING_FIELDS = [
+		[ 'invoices', 'vat_mode', 'select', 0 ], [ 'invoices', 'vat_rates_percent', 'text', 80 ], [ 'invoices', 'payment_days', 'short', 3 ], [ 'invoices', 'offer_days', 'short', 3 ], [ 'invoices', 'currency', 'short', 5 ],
+		[ 'numbers', 'number_offer', 'text', 40 ], [ 'numbers', 'start_offer', 'short', 9 ], [ 'numbers', 'number_invoice', 'text', 40 ], [ 'numbers', 'start_invoice', 'short', 9 ], [ 'numbers', 'number_credit', 'text', 40 ], [ 'numbers', 'start_credit', 'short', 9 ],
+		[ 'seller', 'seller_street', 'text', 120 ], [ 'seller', 'seller_zip', 'short', 12 ], [ 'seller', 'seller_city', 'text', 80 ], [ 'seller', 'seller_country', 'short', 2 ], [ 'seller', 'seller_contact', 'text', 120 ], [ 'seller', 'seller_phone', 'text', 40 ],
+		[ 'seller', 'seller_email', 'text', 160 ], [ 'seller', 'vat_id', 'text', 22 ], [ 'seller', 'tax_id', 'text', 40 ], [ 'seller', 'vat_exempt_text', 'text', 200 ],
+		[ 'bank', 'bank_name', 'text', 80 ], [ 'bank', 'iban', 'text', 42 ], [ 'bank', 'bic', 'text', 11 ], [ 'bank', 'paypal', 'text', 80 ],
+	];
+
+	/**
+	 *	The rates of the setting as a person writes them: hundredths of a percent as 19; 7; 5,5
+	 *
+	 *	@param		{string}	list						1900,700,550
+	 *
+	 *	@return		{string}
+	 */
+	const ratesText = function( list ) {
+		return String( list ).split( ',' ).filter( function( part ) { return /^[0-9]+$/.test( part ) } ).map( function( part ) {
+			const rate = Number( part );
+			const fraction = String( rate % 100 ).padStart( 2, '0' ).replace( /0+$/, '' );
+
+			return Math.floor( rate / 100 )+ ( fraction === '' ? '' : sign()+ fraction );
+		} ).join( '; ' );
+	};
+
+	/**
+	 *	@param		{Object}	inner
+	 *
+	 *	@return		{void}
+	 */
+	const settingsPage = function( inner ) {
+
+		inner.loading();
+
+		inner.api( 'crm/settings-get' ).then( function( answer ) {
+
+			if( inner.alive() !== true )
+				return;
+
+			if( answer.ok !== true ) {
+				inner.loadFailed( answer, 'doc.error-load', function() { inner.route() } );
+				return;
+			}
+
+			drawSettings( inner, answer.body );
+		} );
+	};
+
+	/**
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	body						As crm/settings-get has it
+	 *
+	 *	@return		{void}
+	 */
+	const drawSettings = function( inner, body ) {
+
+		const form = inner.form;
+		const settings = body.settings;
+		const part = body.packages !== null && typeof body.packages === 'object' && body.packages[KEY] !== undefined ? body.packages[KEY] : { next : {}, templates : {}, pdf : { on : false, allowed : false } };
+		const sections = {};
+		const save = kit.el( 'button', { type : 'submit', class : 'btn primary', id : 'settings-save', title : kit.t( 'save.shortcut' ), text : kit.t( 'form.save' ) } );
+
+		const control = function( key, kind, width ) {
+
+			if( key === 'vat_mode' )
+				return kit.el( 'select', { id : 'f-'+ key, value : settings.vat_mode }, VAT_MODES.map( function( mode ) { return kit.el( 'option', { value : mode, text : kit.t( 'doc.vat-'+ mode ) } ) } ) );
+
+			const value = key === 'vat_rates_percent' ? ratesText( settings.vat_rates ) : String( settings[key] ?? '' );
+
+			return kit.el( 'input', { id : 'f-'+ key, type : 'text', value : value, maxlength : String( width ), autocomplete : 'off', class : kind === 'short' ? 'short' : '' } );
+		};
+
+		const rowsOf = function( name ) {
+			return SETTING_FIELDS.filter( function( one ) { return one[0] === name } ).map( function( one ) {
+				return { name : one[1], label : kit.t( 'doc.setting-'+ one[1] ), control : control( one[1], one[2], one[3] ), hint : kit.has( 'doc.setting-'+ one[1]+ '-hint' ) === true ? kit.t( 'doc.setting-'+ one[1]+ '-hint' ) : undefined };
+			} );
+		};
+
+		[ 'invoices', 'numbers', 'seller', 'bank' ].forEach( function( name ) {
+			sections[name] = kit.el( 'div', { class : 'card pad', id : 'settings-'+ name }, kit.el( 'h3', { text : kit.t( 'doc.settings-'+ name ) } ), kit.formList( rowsOf( name ), form ) );
+		} );
+
+		const next = [ 'offer', 'invoice', 'credit' ].filter( function( category ) { return typeof part.next[category] === 'string' && part.next[category] !== '' } ).map( function( category ) { return kit.t( 'category.'+ category )+ ' '+ part.next[category] } );
+
+		sections.numbers.appendChild( kit.el( 'p', { class : 'state-note' }, kit.el( 'b', { text : kit.t( 'doc.settings-next' )+ ': ' } ), kit.el( 'span', { class : 'num', id : 'next-numbers', text : next.join( ' · ' ) } ) ) );
+		sections.numbers.appendChild( kit.el( 'p', { class : 'state-note', text : kit.t( 'doc.settings-numbers-note' ) } ) );
+		sections.seller.appendChild( kit.el( 'p', { class : 'state-note' }, kit.t( 'doc.settings-seller-note' ), ' ', kit.link( '#settings', kit.t( 'doc.settings-seller-link' ) ) ) );
+
+		const submit = function( event ) {
+
+			event.preventDefault();
+
+			const values = kit.valuesOfForm( form );
+			const post = {};
+
+			SETTING_FIELDS.forEach( function( one ) { post[one[1]] = String( values[one[1]] ) } );
+
+			// The rates go as the person wrote them, in percent: the server turns them into the hundredths it keeps - and only the regular mode has any
+			if( post.vat_mode !== 'regular' )
+				delete post.vat_rates_percent;
+
+			save.disabled = true;
+
+			inner.api( 'crm/settings-save', post ).then( function( answer ) {
+
+				save.disabled = false;
+
+				if( inner.alive() !== true )
+					return;
+
+				if( answer.ok !== true ) {
+					kit.refuseAt( form, answer, 'doc.settings-error' );
+					return;
+				}
+
+				form.dirty = false;
+				kit.toast( kit.t( 'doc.settings-saved' ) );
+				inner.route();
+			} );
+		};
+
+		inner.reveal();
+
+		const box = kit.el( 'form', { id : 'settings-form', novalidate : 'novalidate', on : { submit : submit } },
+			inner.head( kit.t( 'doc.title' ), kit.el( 'span', { class : 'grow' } ), kit.el( 'span', { class : 'state-note', text : kit.t( 'doc.settings-saves' ) } ), save ),
+			strip( 'settings' ),
+			kit.el( 'div', { class : 'cols' }, sections.invoices, sections.numbers ),
+			kit.el( 'div', { class : 'cols' }, sections.seller, sections.bank ),
+			part.pdf.on === true && part.pdf.allowed === true ? kit.el( 'p', { class : 'state-note' }, kit.t( 'doc.settings-templates' ), ' ', kit.link( '#pdf', kit.t( 'doc.settings-templates-link' ) ) ) : null );
+
+		inner.main.appendChild( box );
+		kit.submitter( 'documents-settings', box, save, function() { return form.dirty === true } );
+	};
+
+	// --- the places of the surface the documents dock to ---------------------------------------------------------
+
+	/**
+	 *	What the page does with an address
+	 *
+	 *	@param		{string}	text
+	 *
+	 *	@return		{Object|null}
+	 */
+	const parse = function( text ) {
+
+		if( text === 'documents' )
+			return { screen : 'list', chip : '' };
+
+		// The tiles of the first screen count every year: #documents/open/all, #documents/overdue/all, #documents/drafts/all and #documents/offersopen/all lead to the list of every year with that chip; the tile of what was paid
+		// counts one year, and #documents/paid/<year> leads to the list of that year
+		let found = /^documents\/(figures|settings|[a-z]+)(?:\/(all|[0-9]{4}))?$/.exec( text );
+
+		if( found !== null && found[2] === 'all' )
+			return TILED.includes( found[1] ) === true ? { screen : 'list', chip : found[1], all : true } : null;
+
+		if( found !== null && found[2] !== undefined )
+			return found[1] === 'paid' && Number( found[2] ) >= 2000 ? { screen : 'list', chip : found[1], year : Number( found[2] ) } : null;
+
+		if( found !== null )
+			return found[1] === 'figures' || found[1] === 'settings' ? { screen : found[1] } : ( CHIPS.includes( found[1] ) === true ? { screen : 'list', chip : found[1] } : null );
+
+		found = ONE.exec( text );
+
+		if( found !== null )
+			return { screen : 'one', id : Number( found[1] ) };
+
+		found = DRAFT.exec( text );
+
+		if( found !== null )
+			return { screen : 'draft', id : Number( found[1] ) };
+
+		found = NEW.exec( text );
+
+		return found === null ? null : { screen : 'draft', category : found[1], offer : found[2] === undefined ? '' : found[2], client : found[3] === undefined ? '' : found[3], project : found[4] === undefined ? '' : found[4] };
+	};
+
+	crm.pages.add( { key : 'documents', hash : [ 'documents', 'document', 'draft', 'new' ], title : function() { return kit.t( 'doc.title' ) }, parse : parse, draw : function( inner, where ) {
+
+		if( where.screen === 'one' )
+			one( inner, where.id );
+		else if( where.screen === 'draft' )
+			editor( inner, where );
+		else if( where.screen === 'figures' )
+			figures( inner );
+		else if( where.screen === 'settings' )
+			settingsPage( inner );
+		else
+			list( inner, where );
+
+		return null;
+	} } );
+
+	crm.menu.add( { key : 'documents', word : function() { return kit.t( 'doc.nav' ) }, rank : 20, page : 'documents' } );
+
+	// --- the tab Documents of the card of a client and of a project -------------------------------------------------
+
+	/**
+	 *	A short table of documents, as the tabs of a card draw them
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Array}		docs
+	 *	@param		{string}	empty						The sentence of an empty list
+	 *	@param		{string}	id
+	 *
+	 *	@return		{Object}
+	 */
+	const shortTable = function( inner, docs, empty, id ) {
+
+		return inner.cardList( kit.el( 'div', { class : 'card wrap-x' }, kit.el( 'table', { class : 'tbl', id : id },
+			kit.el( 'thead', {}, kit.el( 'tr', {}, kit.el( 'th', { scope : 'col', text : kit.t( 'column.number' ) } ), kit.el( 'th', { scope : 'col', text : kit.t( 'doc.column-category' ) } ), kit.el( 'th', { scope : 'col', text : kit.t( 'doc.column-date' ) } ), kit.el( 'th', { scope : 'col', class : 'r', text : kit.t( 'doc.column-gross' ) } ), kit.el( 'th', { scope : 'col', text : kit.t( 'column.state' ) } ) ) ),
+			kit.el( 'tbody', {}, docs.length === 0
+				? kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : '5', class : 'muted', text : empty } ) )
+				: docs.map( function( doc ) {
+					return kit.el( 'tr', { dataset : { id : doc.id }, on : { click : function() { wn.location.hash = hashOf( doc ) } } },
+						kit.el( 'td', { class : 'num' }, kit.link( hashOf( doc ), docName( doc ) ) ),
+						kit.el( 'td', { text : kit.t( 'category.'+ doc.category ) } ),
+						kit.el( 'td', { text : kit.dmy( doc.date ) } ),
+						kit.el( 'td', { class : 'r num' }, isPlain( doc ) === true ? kit.el( 'span', { class : 'muted', text : '–' } ) : cash( doc.gross ) ),
+						kit.el( 'td', {}, badges( doc ) ) );
+				} ) ) ) ), 'client-documents', [ 'id', 'kind', 'date', 'sum', 'state' ] );
+	};
+
+	/**
+	 *	What the tab of a client and of a project loads: the documents of the client - or of the project - with what is open of them
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	filter					client_id or project, as crm-documents/list takes them
+	 *	@param		{boolean}	active					Whether a new document can be made for the client
+	 *	@param		{number}	client					The id of the client
+	 *	@param		{string}	[project]				The id of the project
+	 *
+	 *	@return		{Object}
+	 */
+	const documentsTab = function( inner, filter, active, client, project ) {
+
+		const box = kit.el( 'div', { id : 'client-documents-tab' }, kit.el( 'p', { class : 'state-note', role : 'status', text : kit.t( 'page.loading' ) } ) );
+
+		inner.api( 'crm-documents/list', filter ).then( function( answer ) {
+
+			if( inner.alive() !== true )
+				return;
+
+			kit.clear( box );
+
+			if( answer.ok !== true ) {
+				box.appendChild( kit.note( 'bad', inner.failed( answer, 'doc.error-load' ) ) );
+				return;
+			}
+
+			adopt( answer.body );
+
+			const docs = answer.body.documents;
+			const owed = docs.filter( openInvoice ).reduce( function( sum, doc ) { return sum+ doc.open }, 0 );
+			const late = docs.filter( function( doc ) { return doc.overdue === true } ).length;
+
+			kit.append( box, [
+				kit.el( 'div', { class : 'actions top' }, active === true ? newMenu( kit.t( 'doc.new' ), client, project ) : null, kit.link( '#documents', kit.t( 'doc.tab-all' ), { class : 'btn', id : 'client-documents-all' } ) ),
+				owed === 0 ? null : kit.el( 'p', { class : 'state-note'+ ( late > 0 ? ' bad' : '' ), id : 'client-owed', text : late > 0 ? kit.t( 'doc.owed-late', cash( owed ), late ) : kit.t( 'doc.owed', cash( owed ) ) } ),
+				shortTable( inner, docs, kit.t( 'doc.client-empty' ), 'client-documents-list' ) ] );
+		} );
+
+		return box;
+	};
+
+	crm.cards.addTab( 'client', { key : 'documents', word : function() { return kit.t( 'doc.tab-documents' ) }, rank : 100, draw : function( inner, record ) {
+		return documentsTab( inner, { client : String( record.client.id ) }, record.client.active === true, record.client.id );
+	} } );
+
+	crm.cards.addTab( 'project', { key : 'documents', word : function() { return kit.t( 'doc.tab-documents' ) }, rank : 200, draw : function( inner, record ) {
+
+		if( record.client === null || record.client === undefined )
+			return null;
+
+		return documentsTab( inner, { project : String( record.project.id ) }, record.client.active === true, record.client.id, String( record.project.id ) );
+	} } );
+
+	// What a client owes and what a project holds, as facts of the cards: the numbers are the server's, read with the card (a client) and with the documents of the project
+	crm.cards.addFact( 'client', { key : 'owed', rank : 300, word : function() { return kit.t( 'doc.fact-owed' ) }, draw : function( inner, record ) {
+
+		const part = record.client.packages !== null && typeof record.client.packages === 'object' && record.client.packages[KEY] !== undefined ? record.client.packages[KEY] : null;
+
+		if( part === null )
+			return null;
+
+		return kit.el( 'span', { id : 'client-owed-fact', class : part.late > 0 ? 'bad' : null, text : part.open_count === 0 ? kit.t( 'doc.fact-owed-none' ) : ( part.late > 0 ? kit.t( 'doc.owed-late', cash( part.open ), part.late ) : kit.t( 'doc.owed', cash( part.open ) ) ) } );
+	} } );
+
+	crm.cards.addFact( 'project', { key : 'documents', rank : 300, word : function() { return kit.t( 'doc.fact-documents' ) }, draw : function( inner, record ) {
+
+		const value = kit.el( 'span', { id : 'project-documents-fact', text : kit.t( 'page.loading' ) } );
+
+		inner.api( 'crm-documents/list', { project : String( record.project.id ) } ).then( function( answer ) {
+
+			if( inner.alive() !== true )
+				return;
+
+			kit.clear( value );
+
+			if( answer.ok !== true ) {
+				value.textContent = kit.t( 'doc.fact-documents-unread' );
+				return;
+			}
+
+			const docs = answer.body.documents;
+			const offers = docs.filter( function( doc ) { return doc.category === 'offer' && [ 'open', 'sent' ].includes( doc.state ) === true } ).length;
+
+			kit.append( value, [ kit.link( '#documents', kit.t( 'doc.fact-documents-count', docs.length ) ), offers === 0 ? '' : ' · '+ kit.t( 'doc.fact-offers-open', offers ) ] );
+		} );
+
+		return value;
+	} } );
+
+	// --- the tiles of the overview: what is open, what is overdue, the offers, what was paid this year, the drafts ----
+
+	/**
+	 *	@param		{Object}	overview
+	 *
+	 *	@return		{Object|null}							The part of the documents of the answer of the overview
+	 */
+	const partOf = function( overview ) {
+
+		const part = overview.packages !== null && typeof overview.packages === 'object' && overview.packages[KEY] !== undefined ? overview.packages[KEY] : null;
+
+		if( part !== null && typeof part.currency === 'string' )
+			own.currency = part.currency;
+
+		return part;
+	};
+
+	/**
+	 *	@param		{string}	key
+	 *	@param		{string}	chip						The chip of the list the tile leads to
+	 *	@param		{number}	rank
+	 *	@param		{Function}	make						( summary ) => [ label, value, hint, tone ]
+	 *	@param		{Function}	[year]						( summary ) => the year the tile counts, where it counts one: the list it leads to is the list of that year
+	 *
+	 *	@return		{void}
+	 */
+	const tile = function( key, chip, rank, make, year ) {
+
+		crm.overview.addTile( { key : 'documents-'+ key, rank : rank, draw : function( inner, overview ) {
+
+			const part = partOf( overview );
+
+			if( part === null || part.summary === null || typeof part.summary !== 'object' )
+				return null;
+
+			const made = make( part.summary );
+
+			return kit.el( 'a', { class : 'card tile', id : 'tile-'+ key, href : '#documents/'+ chip+ ( TILED.includes( chip ) === true ? '/all' : ( year === undefined ? '' : '/'+ year( part.summary ) ) ) },
+				kit.el( 'div', { class : 'l', text : made[0] } ), kit.el( 'div', { class : 'v'+ ( made[3] === '' ? '' : ' '+ made[3] ), text : made[1] } ), kit.el( 'div', { class : 'h', text : made[2] } ) );
+		} } );
+	};
+
+	tile( 'open', 'open', 30, function( sum ) { return [ kit.t( 'doc.tile-open' ), cash( sum.gross ), kit.t( 'doc.tile-open-count', sum.count ), '' ] } );
+	tile( 'overdue', 'overdue', 31, function( sum ) { return [ kit.t( 'doc.tile-overdue' ), cash( sum.overdue_gross ), sum.overdue_count === 0 ? kit.t( 'doc.tile-overdue-none' ) : kit.t( 'doc.tile-overdue-count', sum.overdue_count, kit.dmy( sum.overdue_oldest ) ), sum.overdue_count > 0 ? 'bad' : '' ] } );
+	tile( 'offers', 'offersopen', 32, function( sum ) { return [ kit.t( 'doc.tile-offers' ), cash( sum.offers_gross ), kit.t( 'doc.tile-offers-count', sum.offers_count ), '' ] } );
+	tile( 'paid', 'paid', 33, function( sum ) { return [ kit.t( 'doc.tile-paid', sum.paid_year ), cash( sum.paid_gross ), kit.t( 'doc.tile-paid-count', sum.paid_count ), 'good' ] }, function( sum ) { return String( sum.paid_year ) } );
+	tile( 'drafts', 'drafts', 34, function( sum ) { return [ kit.t( 'doc.tile-drafts' ), String( sum.drafts_count ), sum.drafts_last === '' ? kit.t( 'doc.tile-drafts-none' ) : kit.t( 'doc.tile-drafts-last', kit.dmy( sum.drafts_last ) ), '' ] } );
+
+	crm.keys.add( { key : function() { return kit.t( 'doc.key' ) }, href : '#documents', word : kit.t( 'doc.key-word' ) } );
+
+	crm.wipe.addCount( { key : 'documents', rank : 20, goes : function() { return kit.t( 'doc.wipe-goes' ) }, count : function( inner, number ) { return kit.t( 'doc.wipe-count', number ) } } );
+
+	// A line of the draft shows its description where it has one, or where the window has room; the window that changes its width changes that
+	if( typeof wn.matchMedia === 'function' )
+		wn.matchMedia( kit.PHONE ).addEventListener( 'change', function() {
+
+			// The cells are put in their new places: the field that has the focus keeps it, and the caret in it
+			const held = dc.activeElement;
+			const from = held === null || held === undefined || typeof held.selectionStart !== 'number' ? null : [ held.selectionStart, held.selectionEnd ];
+
+			dc.querySelectorAll( 'table.ed' ).forEach( function( table ) { table.querySelectorAll( 'tr' ).forEach( function( row ) { arrange( row, kit.phone() ) } ) } );
+			dc.querySelectorAll( 'details.desc-box' ).forEach( function( box ) { box.open = kit.phone() === false || box.querySelector( 'textarea' ).value !== '' } );
+
+			if( held !== null && held !== undefined && dc.activeElement !== held && typeof held.focus === 'function' ) {
+				held.focus();
+
+				if( from !== null && typeof held.setSelectionRange === 'function' )
+					held.setSelectionRange( from[0], from[1] );
+			}
+		} );
+
+} )( window, document );
