@@ -37,6 +37,12 @@ jobs:
         with:
           node-version: '22'
 
+      # The suites of Pdf, Sign and CrmPdf read the words of a PDF back
+      # through pdftotext; where the program is missing they leave those pins
+      # out and say so, which would keep them from ever running here
+      - name: Install pdftotext
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+
       - name: Lint all PHP files
         run: find features bin tests -name "*.php" -print0 | xargs -0 -n1 php -l
 
