@@ -978,8 +978,12 @@ foreach( $whole as $what => $mix ) {
 		&& str_contains( $mine, '--brand-font-text: "Open Sans", system-ui, sans-serif;' ) === true && str_contains( $mine, '--brand-on-color-1: #ffffff;' ) === true;
 }
 
-check( 'M1: where the project has said nothing, the brand is the suggestion of the theme the page comes from - the font of craft, the system\'s for band and for a mix that has no part for the page - and nothing at all where there is none',
-	str_contains( $suggested['craft'], '--brand-font-title: "Open Sans", system-ui, sans-serif;' ) === true && str_contains( $suggested['band'], '--brand-font-title: system-ui' ) === true && str_contains( $suggested['mixed'], '--brand-font-title: "Open Sans"' ) === true
+$craftSuggests = (array) \Nino\Modules\Themes\Reader::read( $site )['themes']['craft-probe']['brand'];
+$suggesting = static fn( array $mix, array $suggestion ): string => Compiler::compile( $site, $mix, Brand::clean( $site, [] ), $suggestion )['css'];
+check( 'M1: where the project has said nothing, the brand is the suggestion of the theme - what its theme.json says, whichever part its page comes from: the font of craft in a page of band and in a mix that has no part for the page, nothing where the theme suggests none whatever its page part says - and a mix that is no theme\'s has the suggestion of its page part',
+	str_contains( $suggesting( $bandMix, $craftSuggests ), '--brand-font-title: "Open Sans", system-ui, sans-serif;' ) === true && str_contains( $suggesting( [ 'parts' => [] ], $craftSuggests ), '--brand-font-title: "Open Sans", system-ui, sans-serif;' ) === true
+	&& str_contains( $suggesting( $craftMix, [] ), '--brand-font-title:' ) === false && str_contains( $suggesting( [ 'parts' => [] ], [] ), '--brand-' ) === false
+	&& str_contains( $suggested['craft'], '--brand-font-title: "Open Sans", system-ui, sans-serif;' ) === true && str_contains( $suggested['band'], '--brand-font-title: system-ui' ) === true && str_contains( $suggested['mixed'], '--brand-font-title: "Open Sans"' ) === true
 	&& str_contains( $suggested['standard'], '--brand-' ) === false );
 check( 'M2: a colour, a font and a mode the project set stand in every build: of craft, of band, of a mix of the two and of the standard parts alone', array_values( array_unique( $kept ) ) === [ true ] && count( $kept ) === 4 );
 check( 'M3: taking an own value back is the theme\'s again; the others stay as they were', str_contains( Compiler::compile( $site, $craftMix, Brand::clean( $site, [ 'font-title' => [ 'own' => false ] ] + $brand ) )['css'], '--brand-font-title: "Open Sans"' ) === true
@@ -1162,8 +1166,10 @@ check( 'Nr. 2: and it is a package the kernel takes: \\Nino\\Packages::check() f
 [ $saved, $answer ] = themesCall( $site, 'themes/save', [ 'theme' => 'own:lindner', 'mix' => $lindner, 'brand' => $brandPosted ] );
 check( 'the brand is the project\'s and not a theme\'s: saved with a theme that is not on the website it is on the website all the same, in the stylesheet of the theme that is', $saved === 200 && $answer['applied'] === false && $answer['active']['theme'] === 'craft-probe' && str_contains( (string) file_get_contents( $sheet ), '--brand-color-1: #9a4b1d;' ) === true
 	&& str_contains( (string) file_get_contents( $sheet ), '--section-wrap-space: 1.75rem;' ) === true );
-check( 'M5: the brand is not in the own theme - not a key, not a value - and not the own theme in the brand: it is a file of its own, in the shape of the seven values',
-	str_contains( json_encode( $file ), 'color-1' ) === false && str_contains( json_encode( $file ), '#9a4b1d' ) === false && str_contains( implode( "\n", themesFiles( themesOwn( $site, 'lindner' ) ) ), '#9a4b1d' ) === false
+$savedFolder = themesFiles( themesOwn( $site, 'lindner' ) );
+check( 'M5: the brand that holds when the own theme is saved is in its theme.json - the keys the brand names, in the order of the seven, and nothing it does not name - and not in its mix; the brand of the project is a file of its own, in the shape of the seven values',
+	str_contains( json_encode( $file ), 'color-1' ) === false && str_contains( json_encode( $file ), '#9a4b1d' ) === false && json_decode( $savedFolder['theme.json'], true )['brand'] === [ 'color-1' => '#9a4b1d', 'mode' => 'dark', 'font-title' => 'system-serif' ]
+	&& \Nino\Packages::check( $site, \Nino\Packages::THEME, $savedFolder ) === null
 	&& json_decode( (string) file_get_contents( $state. '/current/brand.json' ), true ) === Brand::clean( $site, $brandPosted ) && array_keys( json_decode( (string) file_get_contents( $state. '/current/brand.json' ), true ) ) === Brand::KEYS );
 
 [ $status, $body ] = themesCall( $site, 'themes/apply', [ 'theme' => 'own:lindner' ] );
@@ -1199,7 +1205,8 @@ themesCall( $site, 'themes/apply', [ 'theme' => 'craft-probe' ] );
 $stored = json_decode( (string) file_get_contents( $state. '/current/brand.json' ), true );
 check( 'M3: "back to the theme\'s" is a value that is not own any more - stored so, and the next build of an own theme on the website follows the theme', $status === 200 && $stored['color-1'] === [ 'own' => false ] && $stored['font-title'] === [ 'own' => true, 'value' => 'system-serif' ] && $body['applied'] === false );
 themesCall( $site, 'themes/apply', [ 'theme' => 'own:lindner' ] );
-check( 'M3: the first colour is the reset\'s - no colour of the brand is written, band suggests none - and the font and mode of the project are still its own', preg_match( '/^\t--brand-(color-1|ground-base):/m', (string) file_get_contents( $sheet ) ) !== 1 && str_contains( (string) file_get_contents( $sheet ), '--brand-font-title: Georgia' ) === true && str_contains( (string) file_get_contents( $sheet ), '--brand-scheme: dark;' ) === true );
+check( 'M3: the first colour is the theme\'s: the theme.json of lindner holds the colour it was saved with, and that is what the website draws where the project has taken its own back - and the font and mode of the project are still its own',
+	str_contains( (string) file_get_contents( $sheet ), '--brand-color-1: #9a4b1d;' ) === true && json_decode( themesFiles( themesOwn( $site, 'lindner' ) )['theme.json'], true )['brand']['color-1'] === '#9a4b1d' && str_contains( (string) file_get_contents( $sheet ), '--brand-font-title: Georgia' ) === true && str_contains( (string) file_get_contents( $sheet ), '--brand-scheme: dark;' ) === true );
 
 // a package that is gone: an own theme holds every part it has in its own folder, and hangs on no package
 $themes = ninoSandboxDir( $site ). '/themes';
@@ -1800,7 +1807,7 @@ $every = [
 	'themes/save-as'	=> [ 'mix' => themesMix( 'X', [] ) ],
 	'themes/duplicate'	=> [ 'theme' => 'craft-probe', 'name' => 'X' ],
 	'themes/brand'		=> [ 'brand' => [], 'brandBase' => 'x' ],
-	'themes/apply'		=> [ 'theme' => 'craft-probe' ],
+	'themes/apply'		=> [ 'theme' => 'craft-probe', 'follow' => [ 'tone' ], 'brandBase' => 'x' ],
 	'themes/restore'	=> [],
 	'themes/delete'		=> [ 'theme' => 'own:x' ],
 	'themes/upload-check'	=> [],
@@ -2648,8 +2655,8 @@ check( 'L. a save and a save as that post the brand of a state that is not the o
 	$status === 409 && $body['code'] === 'themes_brand_changed' && $saveAs === 409 && $bodyAs['code'] === 'themes_brand_changed' && themesOwnMix( $site, 'lindner' )['css'] === '.a { }'
 	&& isset( json_decode( (string) file_get_contents( $state. '/current/brand.json' ), true )['color-1']['value'] ) === true && json_decode( (string) file_get_contents( $state. '/current/brand.json' ), true )['color-1']['value'] === '#2459d8' && is_dir( themesOwn( $site, 'second' ) ) === false );
 [ $status ] = themesCall( $site, 'themes/save', [ 'theme' => 'own:lindner', 'mix' => themesMix( 'Lindner', [], '.b { }' ), 'brand' => $own( [ 'color-1' => '#000000' ] ) ] );
-check( 'L. M5: with the brand posted and its stamp, both are written - the brand in its file and the own theme in its own, in which the brand is not', $status === 200 && json_decode( (string) file_get_contents( $state. '/current/brand.json' ), true )['color-1']['value'] === '#000000'
-	&& strpos( (string) file_get_contents( $state. '/current/own/lindner.json' ), 'color-1' ) === false && strpos( (string) file_get_contents( $state. '/current/own/lindner.json' ), '#000000' ) === false );
+check( 'L. M5: with the brand posted and its stamp, both are written - the brand in its file and, as what the own theme suggests, in its theme.json', $status === 200 && json_decode( (string) file_get_contents( $state. '/current/brand.json' ), true )['color-1']['value'] === '#000000'
+	&& json_decode( (string) file_get_contents( themesOwn( $site, 'lindner' ). '/theme.json' ), true )['brand']['color-1'] === '#000000' );
 
 // -- a rename is a save: the key stays, the name is the new one - and no two own themes carry one name
 themesCall( $site, 'themes/save-as', [ 'mix' => themesMix( 'Second theme', [] ) ] );
@@ -3038,9 +3045,9 @@ $sourceJson = json_decode( $source['theme.json'], true );
 $copiedJson = json_decode( $copied['theme.json'] ?? '', true );
 check( 'M. ...and it is a copy of the folder: every file of a part is the file of the original, byte for byte, and what differs is the theme.json - the key of the folder, the name, and a version that is the first one, as any theme that is made is',
 	array_diff_key( $copied, [ 'theme.json' => 1 ] ) === array_diff_key( $source, [ 'theme.json' => 1 ] ) && array_keys( $copied ) === array_keys( $source ) && $copiedJson['key'] === 'lindner-copy' && $copiedJson['name'] === 'Lindner (copy)' && $copiedJson['version'] === '1.0.0' && $sourceJson['key'] === 'lindner' );
-check( 'M. ...and nothing else is touched: the original is the bytes it was, the brand of the project is not copied - it is the project\'s - and is the bytes it was, the website shows what it showed, and the state before is kept as the last one',
+check( 'M. ...and nothing else is touched: the original is the bytes it was, what it suggests for the brand is copied with it - the theme.json of the copy says the colour of the original\'s - the brand of the project is the bytes it was, the website shows what it showed, and the state before is kept as the last one',
 	themesFiles( themesOwn( $dup, 'lindner' ) ) === $source && (string) file_get_contents( $dupState. '/current/brand.json' ) === $brandBytes && (string) file_get_contents( $dupState. '/current/active.json' ) === $activeBytes
-	&& str_contains( implode( '', $copied ), 'color-1' ) === false && \Nino\Modules\Themes\Store::stamp( $dup ) === $stateBefore );
+	&& $copiedJson['brand'] === [ 'color-1' => '#9a4b1d' ] && $copiedJson['brand'] === $sourceJson['brand'] && \Nino\Modules\Themes\Store::stamp( $dup ) === $stateBefore );
 $after = themesCall( $dup, 'themes/list' )[1];
 check( 'M. the list shows the copy as an own theme, once, with the stamp of its mix, and what the website shows is the theme it showed', count( $after['themes'] ) === count( $before['themes'] ) + 1 && count( array_filter( $after['themes'], static fn( array $theme ): bool => $theme['key'] === 'own:lindner-copy' && $theme['kind'] === 'own' && $theme['stamp'] === $body['stamp'] ) ) === 1 && $after['active']['theme'] === 'nino' );
 
@@ -3799,7 +3806,7 @@ $second = themesReboot( $own, [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Bas
 $failure = \Nino\Modules\Themes\Store::commit( $own, static function( array &$appData, string $next ) use ( &$seen, $changed, &$second ): ?array {
 
 	unset( $appData['./nino/themes/own'] );
-	$seen['wrote'] = \Nino\Modules\Themes\Mix::write( $appData, 'roomy', $changed, \Nino\Modules\Themes\Reader::own( $appData, true )['themes']['roomy'], true );
+	$seen['wrote'] = \Nino\Modules\Themes\Mix::write( $appData, 'roomy', $changed, [], \Nino\Modules\Themes\Reader::own( $appData, true )['themes']['roomy'], true );
 	// What another request does that comes in now - the one that lists the themes finds something left over and makes it whole - cannot: the lock is held
 	$seen['healed'] = \Nino\Modules\Themes\Store::heal( $second );
 	$seen['aside'] = glob( ninoSandboxDir( $appData ). '/private/themes/.roomy.old-*' ) !== [];
@@ -4580,6 +4587,134 @@ foreach( $listed['rejected'] ?? [] as $one )
 ksort( $refusedOwn );
 check( 'a folder of the own themes with a key that is a choice of the lists is refused, with the reason that the key is reserved - and it is no theme of the list', ( $refusedOwn['all'] ?? '' ) === 'key-reserved'
 	&& array_filter( $listed['themes'], static fn( array $theme ): bool => in_array( $theme['key'], [ 'own:all', 'own:Uploaded' ], true ) ) === [] );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nR. The brand travels with an own theme: written by every way an own theme is made, read from its theme.json, and taken over by an apply\n";
+
+( static function(): void {
+
+	$keys = \Nino\Modules\Themes\Brand::KEYS;
+	$all = [ 'color-1' => '#9a4b1d', 'color-2' => '#112233', 'tone' => 'warm', 'mode' => 'dark', 'font-title' => 'system-serif', 'font-text' => 'open-sans', 'font-button' => 'system-mono' ];
+	$brandOf = static fn( array $set ): array => array_merge( array_fill_keys( $keys, [ 'own' => false ] ), array_map( static fn( string $value ): array => [ 'own' => true, 'value' => $value ], $set ) );
+	$jsonOf = static fn( array $site, string $key ): array => (array) json_decode( (string) file_get_contents( themesOwn( $site, $key ). '/theme.json' ), true );
+	$checked = static function( array &$site, string $key ): bool {
+		unset( $site['./nino/themes/own'] );
+		return \Nino\Packages::check( $site, \Nino\Packages::THEME, themesFiles( themesOwn( $site, $key ) ) ) === null;
+	};
+
+	// -- the ways an own theme is made write the brand that holds into its theme.json
+	$r = themesSite();
+	ninoUser( $r, 'designer@example.com' );
+	$state = ninoSandboxDir( $r ). '/private/data/theme';
+	themesCall( $r, 'themes/brand', [ 'brand' => $brandOf( $all ) ] );
+	[ $status, $body ] = themesCall( $r, 'themes/save-as', [ 'theme' => 'band-probe', 'mix' => themesMix( 'Beta', [ 'page' => [ 'from' => 'band-probe' ] ] ) ] );
+	$beta = (array) ( $jsonOf( $r, 'beta' )['brand'] ?? [] );
+	check( 'R. save as writes the brand that holds into the theme.json of the new theme: every key the brand names - all seven where all seven are the project\'s own - with the value the brand has and in the order of the seven; the folder is a package the kernel takes',
+		$status === 200 && $beta === $all && array_keys( $beta ) === $keys && $checked( $r, 'beta' ) === true );
+
+	$s = themesSite();
+	ninoUser( $s, 'designer@example.com' );
+	themesCall( $s, 'themes/brand', [ 'brand' => $brandOf( [ 'color-1' => '#9a4b1d' ] ) ] );
+	themesCall( $s, 'themes/save-as', [ 'theme' => 'band-probe', 'mix' => themesMix( 'Band Rot', [ 'page' => [ 'from' => 'band-probe' ] ] ) ] );
+	themesCall( $s, 'themes/save-as', [ 'mix' => themesMix( 'Ohne Vorlage', [] ) ] );
+	check( 'R. the keys are those the brand names and no more: the second colour is not written where nobody named it - the suggestion of the theme that is open and the colour of the project are - and a save as that names no theme writes the own values of the project alone',
+		array_keys( (array) ( $jsonOf( $s, 'band-rot' )['brand'] ?? [] ) ) === [ 'color-1', 'tone', 'mode', 'font-title', 'font-text', 'font-button' ] && array_keys( (array) ( $jsonOf( $s, 'ohne-vorlage' )['brand'] ?? [] ) ) === [ 'color-1' ] );
+
+	// a save over: the values posted and the suggestion the folder had so far
+	$mixOf = static fn( array $site, string $theme ): array => themesCall( $site, 'themes/open', [ 'theme' => $theme ] )[1]['mix'];
+	[ $status ] = themesCall( $r, 'themes/save', [ 'theme' => 'own:beta', 'mix' => $mixOf( $r, 'own:beta' ), 'brand' => $brandOf( [ 'color-1' => '#000000' ] ) ] );
+	check( 'R. a save writes the brand it posts into the theme.json, and what the theme suggested so far stays for every key the project has no value of its own for', $status === 200 && $jsonOf( $r, 'beta' )['brand'] === array_replace( $all, [ 'color-1' => '#000000' ] ) );
+
+	// the page part that is the standard one loses no brand
+	$before = $jsonOf( $r, 'beta' )['brand'];
+	$mix = $mixOf( $r, 'own:beta' );
+	$mix['parts']['page'] = [ 'from' => 'standard' ];
+	[ $status ] = themesCall( $r, 'themes/save', [ 'theme' => 'own:beta', 'mix' => $mix ] );
+	check( 'R. a save that puts the page on the standard part keeps the brand: the folder of the page part is gone and theme.json says what it said', $status === 200 && is_dir( themesOwn( $r, 'beta' ). '/parts/page' ) === false && $jsonOf( $r, 'beta' )['brand'] === $before );
+
+	// the state of the website kept as a theme
+	themesCall( $r, 'themes/apply', [ 'theme' => 'own:beta' ] );
+	// the project sets another colour after the theme was applied: the copy holds #000000, the project's own value is another one
+	themesCall( $r, 'themes/brand', [ 'brand' => $brandOf( [ 'color-1' => '#abcdef' ] ) ] );
+	[ $status ] = themesCall( $r, 'themes/keep', [ 'name' => 'Stand', 'base' => \Nino\Modules\Themes\Store::stamp( $r ) ] );
+	check( 'R. the state of the website kept as a theme carries the brand: what the held theme suggests, and the own values of the project over it - the colour the copy holds is not the colour the project has set', $status === 200 && $jsonOf( $r, 'stand' )['brand'] === array_replace( $all, [ 'color-1' => '#abcdef' ] ) && $checked( $r, 'stand' ) === true );
+
+	// a copy is a copy: the suggestion of its source goes with it - of an own theme, of an installed one
+	[ $status ] = themesCall( $r, 'themes/duplicate', [ 'theme' => 'own:beta', 'name' => 'Beta Kopie' ] );
+	[ $installed ] = themesCall( $r, 'themes/duplicate', [ 'theme' => 'craft-probe', 'name' => 'Craft Kopie' ] );
+	check( 'R. a copy has the suggestion of its source in its theme.json - of an own theme and of an installed one - and not the brand of the project', $status === 200 && $jsonOf( $r, 'beta-kopie' )['brand'] === $jsonOf( $r, 'beta' )['brand'] && $installed === 200
+		&& $jsonOf( $r, 'craft-kopie' )['brand'] === \Nino\Modules\Themes\Reader::read( $r )['themes']['craft-probe']['brand'] && isset( $jsonOf( $r, 'craft-kopie' )['brand']['color-1'] ) === false );
+
+	// -- what a theme suggests is what its theme.json says, whatever part its page is taken from
+	$h = themesSite();
+	ninoUser( $h, 'designer@example.com' );
+	themesHand( $h, 'band-hand', [ 'page' => 'band-probe', 'section' => 'craft-probe' ], '', [ 'brand' => [ 'color-1' => '#2e8b57' ] ] );
+	themesHand( $h, 'ohne-seite', [ 'section' => 'craft-probe' ], '', [ 'brand' => [ 'color-1' => '#2e8b57', 'font-title' => 'system-serif', 'font-button' => 'open-sans' ] ] );
+	$told = themesCall( $h, 'themes/open', [ 'theme' => 'own:band-hand' ] )[1];
+	check( 'R. open: the suggestion of an own theme is its own, though its page part is the one of an installed theme and is told from it - not the suggestion of that theme',
+		$told['groups']['page']['from'] === 'band-probe@1.0.0' && $told['brand']['suggested'] === [ 'color-1' => '#2e8b57' ] && $told['brand']['effective']['color-1'] === '#2e8b57' && $told['brand']['effective']['font-title'] === 'system-sans' );
+	[ $status, $drafted ] = themesCall( $h, 'themes/preview', [ 'theme' => 'own:band-hand', 'mix' => $told['mix'], 'brand' => $brandOf( [] ) ] );
+	check( 'R. preview: the draft of an own theme suggests what the theme says, looked up by its key, and its stylesheet draws it', $status === 200 && $drafted['brand']['suggested'] === [ 'color-1' => '#2e8b57' ] && $drafted['brand']['effective']['color-1'] === '#2e8b57'
+		&& str_contains( (string) file_get_contents( ninoSandboxDir( $h ). '/private/data/.preview/themes/'. $drafted['token']. '/draft.json' ), '--brand-color-1: #2e8b57;' ) === true );
+	[ $status, $thumbed ] = themesCall( $h, 'themes/thumb', [ 'theme' => 'own:band-hand' ] );
+	$drawn = (array) json_decode( (string) file_get_contents( ninoSandboxDir( $h ). '/private/data/.preview/themes-pictures/'. ( $thumbed['token'] ?? 'x' ). '/draft.json' ), true );
+	check( 'R. thumb: the picture of the card of an own theme draws what the theme suggests', $status === 200 && str_contains( (string) ( $drawn['css'] ?? '' ), '--brand-color-1: #2e8b57;' ) === true );
+	$none = themesCall( $h, 'themes/open', [ 'theme' => 'own:ohne-seite' ] )[1];
+	check( 'R. a theme that has no part for the page suggests all the same: what its theme.json says', $none['groups']['page']['from'] === 'standard' && $none['brand']['suggested'] === [ 'color-1' => '#2e8b57', 'font-title' => 'system-serif', 'font-button' => 'open-sans' ] && $none['brand']['effective']['font-title'] === 'system-serif' );
+	themesCall( $h, 'themes/apply', [ 'theme' => 'own:ohne-seite' ] );
+	$sheet = (string) file_get_contents( ninoSandboxDir( $h ). '/private/assets/theme.css' );
+	check( 'R. ...and the website draws it: the colour and the fonts are in the stylesheet that is built from the copy of such a theme', str_contains( $sheet, '--brand-color-1: #2e8b57;' ) === true && str_contains( $sheet, '--brand-font-title: Georgia' ) === true && str_contains( $sheet, '--brand-font-button: "Open Sans"' ) === true );
+	check( 'R. ...and the fonts of the project say which of them the website uses: the font a theme suggests is in use, whether or not the theme has a page part', \Nino\Modules\Themes\Typefaces::usage( $h ) === [ 'system-serif' => [ 'font-title' ], 'open-sans' => [ 'font-button' ] ] );
+
+	// a brand that is sent is never a suggestion
+	[ $status, $sent ] = themesCall( $h, 'themes/preview', [ 'theme' => 'own:band-hand', 'mix' => $told['mix'], 'brand' => $brandOf( [ 'color-1' => '#123456' ] ), 'suggested' => [ 'color-1' => '#000000' ] ] );
+	[ $noTheme, $noThemeBody ] = themesCall( $h, 'themes/preview', [ 'mix' => [ 'parts' => [] ], 'brand' => $brandOf( [ 'color-1' => '#123456' ] ) ] );
+	[ $unknown, $unknownBody ] = themesCall( $h, 'themes/preview', [ 'theme' => 'own:nope', 'mix' => [ 'parts' => [] ] ] );
+	check( 'R. what a request says is the brand of the project and never the suggestion: a colour that is sent is the own value, the suggestion stays the theme\'s, a field that claims one is not read, and a theme that is not there is 404',
+		$status === 200 && $sent['brand']['effective']['color-1'] === '#123456' && $sent['brand']['suggested'] === [ 'color-1' => '#2e8b57' ] && $noTheme === 200 && (array) $noThemeBody['brand']['suggested'] === [] && $unknown === 404 && $unknownBody['code'] === 'themes_unknown' );
+
+	// the list: every own theme says what it suggests, and the project says its brand
+	[ , $list ] = themesCall( $r, 'themes/list' );
+	$cards = array_column( $list['themes'], null, 'key' );
+	check( 'R. the list gives the suggestion of every own theme as it does for an installed one, and the brand of the project as it is stored - what a panel asks before it applies a theme',
+		$cards['own:beta']['brand'] === $jsonOf( $r, 'beta' )['brand'] && $cards['own:stand']['brand'] === $jsonOf( $r, 'stand' )['brand'] && $cards['craft-probe']['brand']['tone'] === 'warm' && $list['projectBrand'] === \Nino\Modules\Themes\Store::read( $r )['brand'] );
+
+	// -- apply with the values of the theme
+	$f = themesSite();
+	ninoUser( $f, 'designer@example.com' );
+	$fState = ninoSandboxDir( $f ). '/private/data/theme';
+	$fSheet = ninoSandboxDir( $f ). '/private/assets/theme.css';
+	themesCall( $f, 'themes/brand', [ 'brand' => $brandOf( [ 'tone' => 'cool', 'font-title' => 'system-serif' ] ) ] );
+	themesCall( $f, 'themes/apply', [ 'theme' => 'craft-probe' ] );
+	$sheetBefore = (string) file_get_contents( $fSheet );
+	$brandBefore = (string) file_get_contents( $fState. '/current/brand.json' );
+	$stamp = static fn(): string => (string) themesCall( $f, 'themes/list' )[1]['brandStamp'];
+	[ $status, $body ] = themesCall( $f, 'themes/apply', [ 'theme' => 'band-probe', 'follow' => [ 'tone' ], 'brandBase' => $stamp() ] );
+	$brandNow = json_decode( (string) file_get_contents( $fState. '/current/brand.json' ), true );
+	$sheetNow = (string) file_get_contents( $fSheet );
+	check( 'R. apply with a key to follow: the theme is on the website and that value of the brand is the theme\'s - taken back to following it - in the same state; the others the project set stay its own, and the stylesheet is built from both',
+		$status === 200 && $body['applied'] === true && $brandNow['tone'] === [ 'own' => false ] && $brandNow['font-title'] === [ 'own' => true, 'value' => 'system-serif' ] && $sheetNow !== $sheetBefore && str_contains( $sheetNow, '--brand-font-title: Georgia' ) === true );
+	[ $status, $restored ] = themesCall( $f, 'themes/restore' );
+	check( 'R. the last state brings the theme and the brand back: one restore, the website shows the theme it showed and the value the project set is its own once more - the stylesheet and brand.json are the bytes they were',
+		$status === 200 && $restored['active']['theme'] === 'craft-probe' && (string) file_get_contents( $fState. '/current/brand.json' ) === $brandBefore && (string) file_get_contents( $fSheet ) === $sheetBefore );
+
+	$stateStamp = \Nino\Modules\Themes\Store::stamp( $f );
+	$refusals = [];
+
+	foreach( [ [ 'color-1' ], [ 'logo' ], [ 'tone', 'color-2' ], [ 'tone' => true ], [ 5 ], [ 'a' => 'tone' ], [ 'tone', 'tone' ] ] as $follow ) {
+		[ $status, $answer ] = themesCall( $f, 'themes/apply', [ 'theme' => 'band-probe', 'follow' => $follow, 'brandBase' => $stamp() ] );
+		$refusals[] = $status === 400 && $answer['code'] === 'themes_brand' && $answer['field'] === 'brand' && \Nino\Modules\Themes\Store::stamp( $f ) === $stateStamp;
+	}
+
+	check( 'R. a key the theme does not suggest is refused, whatever the request says: 400 at the brand with the key - a key that is none of the seven, a list that has one such among the good ones, a map with a good key as its value, a number, and a key named twice - and nothing is applied',
+		array_unique( $refusals ) === [ true ] && count( $refusals ) === 7 );
+	[ $stale ] = themesCall( $f, 'themes/apply', [ 'theme' => 'band-probe', 'follow' => [ 'tone' ], 'brandBase' => 'stale' ] );
+	[ $without, $withoutBody ] = themesCall( $f, 'themes/apply', [ 'theme' => 'band-probe', 'follow' => [ 'tone' ] ] );
+	check( 'R. the brand is looked at with the lock held, as a save looks at it: a stamp that is not the brand\'s and none at all are 409 themes_brand_changed, and nothing is applied',
+		$stale === 409 && $without === 409 && $withoutBody['code'] === 'themes_brand_changed' && \Nino\Modules\Themes\Store::stamp( $f ) === $stateStamp );
+	[ $plain ] = themesCall( $f, 'themes/apply', [ 'theme' => 'band-probe', 'follow' => [] ] );
+	check( 'R. an apply that follows no key asks for no stamp of the brand and changes no value of it', $plain === 200 && json_decode( (string) file_get_contents( $fState. '/current/brand.json' ), true )['tone'] === [ 'own' => true, 'value' => 'cool' ] );
+} )();
 
 // The links a probe leaves in a sandbox are taken away first: removeDir() does not follow a link, and a folder with a link in it stays
 foreach( $sandboxes as $sandbox ) {

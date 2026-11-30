@@ -21,7 +21,8 @@ namespace Nino\Modules\Themes {
 	 *											"section": { "from": "craft@1.0.0", "standard": { "section-wrap": "soft" }, "values": { "section-wrap.space": 2 } },
 	 *											"button":  { "from": "standard" } } }
 	 *
-	 *										A step is -2 to +2 and 0 is the middle one, which is left out; the brand is not in it (M5). Where a
+	 *										A step is -2 to +2 and 0 is the middle one, which is left out; the brand is not in it - an own theme carries it in its theme.json, written from the
+	 *										brand that holds when the theme is saved (files()). Where a
 	 *										group changes its part, the steps of knobs of the same name stay and every other knob begins at its
 	 *										middle step: clean() keeps what the part has a knob for and drops the rest.
 	 *
@@ -179,16 +180,16 @@ namespace Nino\Modules\Themes {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$key					The key of the theme, which is the name of its folder
 		 *	@param		array			$mix					As clean() answers it, with the name
-		 *	@param		array|null								$base					The theme this one is made of or made over, as the reader has read it: its version, its description and what it suggests for the brand are kept
+		 *	@param		array			$brand				What the theme.json says of the brand: key => value, as Brand::suggestion() answers it - the keys the brand in force names when the theme is written, whatever part its page comes from
+		 *	@param		array|null								$base					The theme this one is made of or made over, as the reader has read it: its version and its description are kept where it is saved over
 		 *	@param		bool			$over					Whether the theme is the one that is saved over - its version and description stay - and not another that is made of it
 		 *
 		 *	@return 	array|string							path => text, or what is wrong
 		 */
-		public static function files( array &$appData, string $key, array $mix, ?array $base = null, bool $over = false ): array|string {
+		public static function files( array &$appData, string $key, array $mix, array $brand, ?array $base = null, bool $over = false ): array|string {
 
 			$groups = \Nino\Components::groups( $appData );
 			$files = [];
-			$brand = [];
 
 			foreach( array_merge( [ 'page' ], array_keys( $groups ) ) as $group ) {
 
@@ -208,9 +209,6 @@ namespace Nino\Modules\Themes {
 
 					if( is_object( $json ) === false )
 						return $group. ': the part of '. $from. ' cannot be read';
-
-					if( $group === 'page' )
-						$brand = $over === true && $base !== null && ( $base['parts']['page']['code'] ?? '' ) === $resolved['code'] ? (array) $base['brand'] : (array) $resolved['brand'];
 				}
 				// A part of the theme's own folder that rests is the theme's to keep, as it was written - what a person put there by hand is not made away by a save of the rest
 				else if( $over === true && $resolved !== null && $from === 'own:'. $key && $resolved['part'] === null && $resolved['problem'] !== '' ) {
@@ -267,6 +265,7 @@ namespace Nino\Modules\Themes {
 
 			$theme = [ 'key' => $key, 'version' => $over === true && $base !== null ? (string) $base['version'] : '1.0.0', 'name' => $over === true && $base !== null && is_array( $base['name'] ?? null ) === true && (string) $mix['name'] === (string) ( $base['label'] ?? '' ) ? $base['name'] : (string) $mix['name'], 'description' => $over === true && $base !== null ? $base['description'] : (string) $mix['name'] ];
 
+			// The theme suggests what its theme.json says, whichever part its page is taken from: the brand is the caller's to name, and a page that is the standard part loses none of it
 			if( $brand !== [] )
 				$theme['brand'] = $brand;
 
@@ -294,17 +293,18 @@ namespace Nino\Modules\Themes {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$key					The key of the theme
 		 *	@param		array			$mix					As clean() answers it, with the name
+		 *	@param		array			$brand				As files() has it
 		 *	@param		array|null								$base					The theme it is made of or made over, as the reader has read it
 		 *	@param		bool			$over					Whether the folder of the theme is replaced
 		 *
 		 *	@return 	bool|string								true, or what is wrong
 		 */
-		public static function write( array &$appData, string $key, array $mix, ?array $base = null, bool $over = false ): bool|string {
+		public static function write( array &$appData, string $key, array $mix, array $brand, ?array $base = null, bool $over = false ): bool|string {
 
 			if( preg_match( \Nino\Components::NAME, $key ) !== 1 || strlen( $key ) > \Nino\Components::NAME_LENGTH )
 				return 'the key of the theme is a slug';
 
-			$files = self::files( $appData, $key, $mix, $base, $over );
+			$files = self::files( $appData, $key, $mix, $brand, $base, $over );
 
 			if( is_string( $files ) === true )
 				return $files;

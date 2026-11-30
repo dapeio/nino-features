@@ -329,9 +329,13 @@ namespace Nino\Modules\Themes {
 			if( $state['active'] !== null )
 				$plan = Reader::using( $appData, \Nino\Filesystem::path( $appData, \Nino\Modules\Themes::DIR. '/current/theme' ), static function( array|string $theme ) use ( &$appData, $state ): ?array {
 
-					$clean = is_array( $theme ) === true ? Mix::clean( $appData, Mix::ofCurrent( $appData, $theme ), false ) : null;
+					if( is_array( $theme ) === false )
+						return null;
 
-					return is_array( $clean ) === true ? Compiler::plan( $appData, $clean, $state['brand'] ) : null;
+					$clean = Mix::clean( $appData, Mix::ofCurrent( $appData, $theme ), false );
+
+					// The copy suggests what its theme.json says, whether or not it holds a page part
+					return is_array( $clean ) === true ? Compiler::plan( $appData, $clean, $state['brand'], (array) $theme['brand'] ) : null;
 				} );
 
 			$values = [];

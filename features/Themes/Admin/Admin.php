@@ -10,12 +10,12 @@ namespace Nino\Modules\Themes {
 	//	themes/open			one theme, its mix, the brand and what they come to: the part of each group, the knobs and their steps, the variants
 	//	themes/thumb		a small picture of a theme: its start page in a draft of its own, one that does not count among the five of the previews
 	//	themes/preview	a draft - a mix, a brand - built for one request in the session that asks, answered as a token, the query that names it, when it runs out and for how many seconds it holds
-	//	themes/save			the mix of an own theme - written as the folder of the theme, private/themes/<key>/ - and the brand where it is posted
+	//	themes/save			the mix of an own theme - written as the folder of the theme, private/themes/<key>/, whose theme.json carries the brand that holds - and the brand where it is posted
 	//	themes/brand		the brand alone: the project's, whichever theme is open
-	//	themes/save-as	a new own theme - a new folder - from a draft
-	//	themes/duplicate	a new own theme from a theme as it is saved: a copy of its folder; the brand is the project's and is not copied
-	//	themes/apply		the website shows a theme: a copy of it, in the form of a package, is the state of the website
-	//	themes/keep			the state of the website saved as an own theme: a folder made of the copy it holds
+	//	themes/save-as	a new own theme - a new folder - from a draft, whose theme.json carries the brand that holds
+	//	themes/duplicate	a new own theme from a theme as it is saved: a copy of its folder, with what its theme.json suggests for the brand
+	//	themes/apply		the website shows a theme: a copy of it, in the form of a package, is the state of the website - and the values of the brand that follow its suggestion, where it is asked for them, are the theme's in the same state
+	//	themes/keep			the state of the website saved as an own theme: a folder made of the copy it holds, with the brand that holds
 	//	themes/restore	the last state in place of this one, and this one in place of the last - asked with the state it was seen in
 	//	themes/delete		an own theme: its folder is taken away
 	//	themes/upload-check	a theme package that was chosen, read and checked, and what is in it - nothing is written; the bytes are held for this session and this account
@@ -156,7 +156,7 @@ namespace Nino\Modules\Themes {
 					if( $part['ok'] === false && isset( $from[$group] ) === true )
 						$from[$group] = 'rests';
 
-				$themes[] = [ 'key' => 'own:'. $key, 'kind' => 'own', 'name' => (string) ( $mix['name'] ?? $key ), 'from' => $from, 'parts' => $parts, 'css' => $css, 'stamp' => self::_ownStamp( $appData, $key ), 'active' => ( $state['active']['theme'] ?? '' ) === 'own:'. $key , 'blocks' => Package::counted( Reader::ownDir( $appData ). '/'. $key ), 'sameKey' => Upload::origin( $appData, (string) $key ) ];
+				$themes[] = [ 'key' => 'own:'. $key, 'kind' => 'own', 'name' => (string) ( $mix['name'] ?? $key ), 'from' => $from, 'parts' => $parts, 'css' => $css, 'stamp' => self::_ownStamp( $appData, $key ), 'active' => ( $state['active']['theme'] ?? '' ) === 'own:'. $key , 'blocks' => Package::counted( Reader::ownDir( $appData ). '/'. $key ), 'sameKey' => Upload::origin( $appData, (string) $key ), 'brand' => $own['themes'][$key]['brand'] ];
 			}
 
 			$groups = [];
@@ -180,7 +180,7 @@ namespace Nino\Modules\Themes {
 			\Nino\Preview::tidy( $appData );
 			self::_dropOld( $appData );
 
-			\Nino\Http::ok( $request, [ 'blocksTake' => Package::blocksAvailable( $appData ), 'themes' => self::_objects( [ 'themes' => $themes ], [ 'themes.*.from', 'themes.*.parts', 'themes.*.brand' ] )['themes'], 'rejected' => $rejected, 'groups' => $groups, 'fonts' => $fonts, 'package' => [ 'bytes' => \Nino\Catalogue::ARCHIVE_BYTES[\Nino\Packages::THEME] ], 'limits' => [ 'css' => Mix::CSS_LENGTH, 'name' => Mix::NAME_LENGTH, 'key' => \Nino\Components::NAME_LENGTH ], 'pages' => self::pages( $appData ) ] + self::_state( $appData, $state ) );
+			\Nino\Http::ok( $request, [ 'blocksTake' => Package::blocksAvailable( $appData ), 'themes' => self::_objects( [ 'themes' => $themes ], [ 'themes.*.from', 'themes.*.parts', 'themes.*.brand' ] )['themes'], 'projectBrand' => $state['brand'], 'rejected' => $rejected, 'groups' => $groups, 'fonts' => $fonts, 'package' => [ 'bytes' => \Nino\Catalogue::ARCHIVE_BYTES[\Nino\Packages::THEME] ], 'limits' => [ 'css' => Mix::CSS_LENGTH, 'name' => Mix::NAME_LENGTH, 'key' => \Nino\Components::NAME_LENGTH ], 'pages' => self::pages( $appData ) ] + self::_state( $appData, $state ) );
 		}
 
 		/**
@@ -215,7 +215,7 @@ namespace Nino\Modules\Themes {
 				return;
 			}
 
-			$plan = Compiler::plan( $appData, $theme['mix'], $state['brand'] );
+			$plan = Compiler::plan( $appData, $theme['mix'], $state['brand'], self::_suggested( $appData, $theme['key'] ) ?? [] );
 
 			\Nino\Http::ok( $request, [ 'theme' => [ 'key' => $theme['key'], 'kind' => $theme['kind'], 'name' => $theme['name'] ], 'mix' => self::_wired( $theme['mix'] ), 'cssRule' => Mix::cssRule( (string) ( $theme['mix']['css'] ?? '' ) ), 'cssFindings' => Mix::cssFindings( (string) ( $theme['mix']['css'] ?? '' ) ), 'stamp' => $theme['kind'] === 'own' ? self::_ownStamp( $appData, substr( $theme['key'], 4 ) ) : '' ] + self::_describe( $appData, $plan, $state['brand'] ) + self::_state( $appData, $state ) );
 		}
@@ -241,7 +241,16 @@ namespace Nino\Modules\Themes {
 				return;
 			}
 
-			$built = Compiler::compile( $appData, $mix, $brand );
+			// What the draft suggests for the brand is what the theme it belongs to says, looked up here by its key: a brand that is sent is the project's draft and is never a suggestion
+			$named = \Nino\Admin\Admin::postString( $data, 'theme' );
+			$suggested = $named === '' ? null : self::_suggested( $appData, $named );
+
+			if( $named !== '' && $suggested === null ) {
+				self::_fail( $request, [ 404, 'there is no such theme', 'themes_unknown', [ self::_named( $named ) ], 'theme' ] );
+				return;
+			}
+
+			$built = Compiler::compile( $appData, $mix, $brand, $suggested );
 			$token = \Nino\Preview::issue( $appData, \Nino\Modules\Themes::KIND, self::perm(), [ 'css' => $built['css'], 'variants' => $built['variants'] ], \Nino\Admin\Admin::postString( $data, 'token' ), \Nino\Modules\Themes::PREVIEWS_MAX );
 
 			if( $token === '' ) {
@@ -274,7 +283,7 @@ namespace Nino\Modules\Themes {
 				return;
 			}
 
-			$built = Compiler::compile( $appData, $mix, $state['brand'] );
+			$built = Compiler::compile( $appData, $mix, $state['brand'], self::_suggested( $appData, $theme['key'] ) ?? [] );
 			$token = \Nino\Preview::issue( $appData, \Nino\Modules\Themes::PICTURES, self::perm(), [ 'css' => $built['css'], 'variants' => $built['variants'] ], \Nino\Admin\Admin::postString( $data, 'token' ), \Nino\Modules\Themes::PICTURES_MAX );
 
 			if( $token === '' ) {
@@ -333,7 +342,8 @@ namespace Nino\Modules\Themes {
 					if( (string) $other !== $key && self::_sameName( (string) $prepared['mix']['name'], $name ) === true )
 						return [ 409, 'an own theme of that name is there', 'themes_name_taken', [ $name ], 'name' ];
 
-				if( ( $failure = self::_write( $appData, $next, $key, $prepared, $current, true ) ) !== null )
+				// The brand that holds when the theme is saved is the theme's: the project's own values - the posted ones, where there are - and what the folder suggested so far
+				if( ( $failure = self::_write( $appData, $next, $key, $prepared, $current, true, self::_written( self::_holding( $appData, $next, $prepared ), (array) $current['brand'] ) ) ) !== null )
 					return $failure;
 
 				// The theme that is on the website is a copy in the state: where this is the one, the copy is made anew, so that what is saved is what the website shows
@@ -362,12 +372,14 @@ namespace Nino\Modules\Themes {
 			// The name, the key and the number of the themes are looked at with the lock held, on the state that is being copied: two requests that save
 			// a theme of one name are not two cards of it. A key that is taken by a theme that has another name is not the name's: the new theme has the next free one
 			$made = '';
-			$failure = Store::commit( $appData, static function( array &$appData, string $next ) use ( &$made, $prepared, $data ): ?array {
+			$from = \Nino\Admin\Admin::postString( $data, 'theme' );
+			$failure = Store::commit( $appData, static function( array &$appData, string $next ) use ( &$made, $prepared, $data, $from ): ?array {
 
 				if( isset( $prepared['brand'] ) === true && ( $failure = self::_brandFailure( $appData, $next, $data ) ) !== null )
 					return $failure;
 
-				return self::_create( $appData, $next, $prepared, null, $made );
+				// The draft is the one of the theme that is open, and what that theme suggests stays what the new one suggests, beside the project's own values
+				return self::_create( $appData, $next, $prepared, null, $made, self::_written( self::_holding( $appData, $next, $prepared ), self::_suggested( $appData, $from, true ) ?? [] ) );
 			}, ( $data['force'] ?? false ) === true );
 
 			self::_finish( $appData, $request, 'own:'. $made, $failure );
@@ -388,7 +400,7 @@ namespace Nino\Modules\Themes {
 			}
 
 			// What is copied is what the folder of an own theme is with the lock held - the stamp says it is the one the person saw - or a theme of a package as it is at that
-			// time. The name is the new one; the brand is the project's, so it is not part of it
+			// time. The name is the new one; what the theme suggests for the brand is copied as it stands
 			$made = '';
 			$key = $theme['key'];
 			$name = \Nino\Admin\Admin::postString( $data, 'name' );
@@ -413,7 +425,7 @@ namespace Nino\Modules\Themes {
 				if( isset( $prepared['failure'] ) === true )
 					return $prepared['failure'];
 
-				return self::_create( $appData, $next, $prepared, $base, $made );
+				return self::_create( $appData, $next, $prepared, $base, $made, (array) ( $base['brand'] ?? [] ) );
 			}, ( $data['force'] ?? false ) === true );
 
 			self::_finish( $appData, $request, 'own:'. $made, $failure );
@@ -468,8 +480,64 @@ namespace Nino\Modules\Themes {
 						return self::_changedFailure( (string) ( $current['label'] ?? substr( $key, 4 ) ) );
 				}
 
+				if( ( $failure = self::_follow( $appData, $next, $key, $data ) ) !== null )
+					return $failure;
+
 				return self::_hold( $appData, $next, $key );
 			}, ( $data['force'] ?? false ) === true ) );
+		}
+
+		/**
+		 *	The values of the brand that go over to the theme that is applied: each key that is named follows the theme - the own value of the project is taken back - in the state that is being
+		 *	made, which is the state the theme comes in, so that one restore brings back the theme and the brand. A key the theme does not suggest is refused, whatever is sent for it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$next					The virtual path of the state
+		 *	@param		string		$key					The key of an installed theme, or own:<key>
+		 *	@param		array			$data					The posted data: 'follow' - the keys, a list - and 'brandBase', the stamp of the brand as the one who asks saw it
+		 *
+		 *	@return 	array|null								The failure, or null
+		 */
+		private static function _follow( array &$appData, string $next, string $key, array $data ): ?array {
+
+			$follow = $data['follow'] ?? [];
+
+			if( $follow === [] )
+				return null;
+
+			if( is_array( $follow ) === false || array_is_list( $follow ) === false )
+				return [ 400, 'the brand is refused at follow', 'themes_brand', [ 'follow' ], 'brand' ];
+
+			$suggested = (array) self::_suggested( $appData, $key, true );
+
+			$seen = [];
+
+			// A key named twice is a request that is wrong, like a key the theme does not suggest
+			foreach( $follow as $name ) {
+
+				if( is_string( $name ) === false )
+					continue;
+
+				if( isset( $seen[$name] ) === true )
+					return [ 400, 'the brand is refused at '. self::_shown( $name ), 'themes_brand', [ self::_shown( $name ) ], 'brand' ];
+
+				$seen[$name] = true;
+			}
+
+			foreach( $follow as $name )
+				if( is_string( $name ) === false || in_array( $name, Brand::KEYS, true ) === false || isset( $suggested[$name] ) === false )
+					return [ 400, 'the brand is refused at '. self::_shown( is_string( $name ) === true ? $name : 'follow' ), 'themes_brand', [ self::_shown( is_string( $name ) === true ? $name : 'follow' ) ], 'brand' ];
+
+			// The brand is looked at with the lock held, as a save of the brand looks at it: a value that was set by another tab since is not taken back unseen
+			if( ( $failure = self::_brandFailure( $appData, $next, $data ) ) !== null )
+				return $failure;
+
+			$brand = Brand::read( $appData, \Nino\Filesystem::getFileContent( $appData, $next. '/brand.json', [] ) );
+
+			foreach( $follow as $name )
+				$brand[$name] = [ 'own' => false ];
+
+			return \Nino\Filesystem::putFileContent( $appData, $next. '/brand.json', $brand ) === true ? null : [ 500, 'the state could not be written', '', [], '' ];
 		}
 
 		/**
@@ -516,7 +584,10 @@ namespace Nino\Modules\Themes {
 					if( isset( $prepared['failure'] ) === true )
 						return $prepared['failure'];
 
-					if( ( $failure = self::_create( $appData, $next, $prepared, $held, $made ) ) !== null )
+					// The theme the state holds suggests what its copy says; the project's own values are the theme's beside it
+					$brand = self::_written( Brand::read( $appData, \Nino\Filesystem::getFileContent( $appData, $next. '/brand.json', [] ) ), (array) $held['brand'] );
+
+					if( ( $failure = self::_create( $appData, $next, $prepared, $held, $made, $brand ) ) !== null )
 						return $failure;
 
 					@unlink( \Nino\Filesystem::path( $appData, $next. '/origin.json' ) );
@@ -1177,12 +1248,13 @@ namespace Nino\Modules\Themes {
 		 *	@param		array			$prepared			As _prepare() answers it
 		 *	@param		array|null								$base					The theme the folder is made of or made over, as the reader has read it
 		 *	@param		bool			$over					Whether the folder of the theme is replaced
+		 *	@param		array			$brand				What the theme.json of the folder says of the brand (see _written())
 		 *
 		 *	@return 	array|null
 		 */
-		private static function _write( array &$appData, string $next, string $key, array $prepared, ?array $base, bool $over ): ?array {
+		private static function _write( array &$appData, string $next, string $key, array $prepared, ?array $base, bool $over, array $brand ): ?array {
 
-			$done = Mix::write( $appData, $key, $prepared['mix'], $base, $over );
+			$done = Mix::write( $appData, $key, $prepared['mix'], $brand, $base, $over );
 
 			if( is_string( $done ) === true )
 				return [ 500, 'the theme could not be written: '. $done, 'themes_write', [ self::_shown( $done ) ], '' ];
@@ -1250,17 +1322,67 @@ namespace Nino\Modules\Themes {
 		 *	@param		array			$prepared			As _prepare() answers it
 		 *	@param		array|null								$base					The theme it is made of, as the reader has read it
 		 *	@param		string		&$made				(reference) The key it was made under
+		 *	@param		array			$brand				What the theme.json of the folder says of the brand (see _written())
 		 *
 		 *	@return 	array|null								The failure, or null
 		 */
-		private static function _create( array &$appData, string $next, array $prepared, ?array $base, string &$made ): ?array {
+		private static function _create( array &$appData, string $next, array $prepared, ?array $base, string &$made, array $brand ): ?array {
 
 			$failure = self::_room( $appData, (string) $prepared['mix']['name'], $made );
 
 			if( $failure !== null )
 				return $failure;
 
-			return self::_write( $appData, $next, $made, $prepared, $base, false );
+			return self::_write( $appData, $next, $made, $prepared, $base, false, $brand );
+		}
+
+		/**
+		 *	What the brand says of a theme, as its theme.json is to say it: every key the brand names - the project's own value, else what the theme suggests - with the value it comes out as.
+		 *	What the brand does not name is not written, so that the colours of a page stay the reset's where nobody chose any
+		 *
+		 *	@param		array			$brand				As Brand::clean() answers it: the brand that holds
+		 *	@param		array			$suggestion		What the theme suggested so far, as Brand::suggestion() answers it
+		 *
+		 *	@return 	array											key => value, in the order of Brand::KEYS
+		 */
+		private static function _written( array $brand, array $suggestion ): array {
+
+			$values = Brand::effective( $brand, $suggestion );
+			$written = [];
+
+			foreach( Brand::named( $brand, $suggestion ) as $name )
+				$written[$name] = $values[$name];
+
+			return $written;
+		}
+
+		/**
+		 *	The brand that holds in a state being made: the one a request posted, else the one the state has
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$next					The virtual path of the state
+		 *	@param		array			$prepared			As _prepare() answers it
+		 *
+		 *	@return 	array											As Brand::clean() answers it
+		 */
+		private static function _holding( array &$appData, string $next, array $prepared ): array {
+			return $prepared['brand'] ?? Brand::read( $appData, \Nino\Filesystem::getFileContent( $appData, $next. '/brand.json', [] ) );
+		}
+
+		/**
+		 *	What a theme suggests for the brand: the brand of its theme.json, looked up by the key a person gives the theme - and never what a request says it is
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$theme				The key of an installed theme, or own:<key>
+		 *	@param		bool			$fresh				Whether the folder of an own theme is read as it is, for a decision with the lock held
+		 *
+		 *	@return 	array|null								null for a theme that is not there
+		 */
+		private static function _suggested( array &$appData, string $theme, bool $fresh = false ): ?array {
+
+			$found = str_starts_with( $theme, 'own:' ) === true ? Reader::own( $appData, $fresh )['themes'][substr( $theme, 4 )] ?? null : Reader::read( $appData )['themes'][$theme] ?? null;
+
+			return $found === null ? null : (array) $found['brand'];
 		}
 
 		/**

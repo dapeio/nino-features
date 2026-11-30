@@ -719,7 +719,8 @@ namespace Nino\Modules\Themes {
 				if( is_string( $mix ) === true )
 					return [ 'failure' => [ 409, 'the mix of the active theme is refused: '. $mix, 'themes_mix', [ $mix, Mix::where( $mix ) ], '' ] ];
 
-				return [ 'built' => Compiler::compile( $appData, $mix, $brand ) ];
+				// What the copy suggests is what its theme.json says, whether or not it holds a page part
+				return [ 'built' => Compiler::compile( $appData, $mix, $brand, (array) $theme['brand'] ) ];
 			} );
 
 			if( isset( $built['failure'] ) === true )

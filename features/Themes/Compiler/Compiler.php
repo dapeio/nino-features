@@ -59,13 +59,16 @@ namespace Nino\Modules\Themes {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$mix					As Mix::clean() answers it
 		 *	@param		array			$brand				As Brand::clean() answers it
+		 *	@param		array|null								$suggestion		What the theme suggests for the brand, as Brand::suggestion() answers it - the brand of its theme.json, whatever part its page comes from, and [] for a theme that suggests none;
+		 *																null for a mix that is no theme's: the suggestion of its page part
 		 *
 		 *	@return 	array											'brand' => key => value, 'page' => [...], 'groups' => group => [...]
 		 */
-		public static function plan( array &$appData, array $mix, array $brand ): array {
+		public static function plan( array &$appData, array $mix, array $brand, ?array $suggestion = null ): array {
 
 			$parts = (array) ( $mix['parts'] ?? [] );
 			$page = self::_part( $appData, 'page', (array) ( $parts['page'] ?? [] ) );
+			$page['brand'] = $suggestion ?? $page['brand'];
 			$page['knobs'] = [];
 
 			foreach( $page['part']['knobs'] ?? [] as $name => $knob )
@@ -88,14 +91,15 @@ namespace Nino\Modules\Themes {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$mix					As Mix::clean() answers it
 		 *	@param		array			$brand				As Brand::clean() answers it
+		 *	@param		array|null								$suggestion		As plan() has it
 		 *
 		 *	@return 	array											'css' => the stylesheet, 'variants' => component => [ the variants a part adds, the standard, the label of each variant it adds: variant => text or locale => text ], 'plan' => see plan(), 'gone' => the fonts the brand names that have no
 		 *																folder, by the key of the brand - the stylesheet has the stack of the system for them, 'faults' => what the own css leaves open, as
 		 *																balance() names it
 		 */
-		public static function compile( array &$appData, array $mix, array $brand ): array {
+		public static function compile( array &$appData, array $mix, array $brand, ?array $suggestion = null ): array {
 
-			$plan = self::plan( $appData, $mix, $brand );
+			$plan = self::plan( $appData, $mix, $brand, $suggestion );
 			$fonts = Brand::fonts( $appData );
 			$values = $plan['brand'];
 			$blocks = [];

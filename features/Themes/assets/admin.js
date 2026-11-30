@@ -815,7 +815,8 @@
 			width : function( px ) { return S.view === null ? undefined : S.view.split.width( px ) },
 		},
 		send : function( token, done ) {
-			Nino.admin.themes.call( 'preview', { mix : sendable(), brand : S.brand, token : token }, done );
+			// The theme is named so that the server looks up what it suggests for the brand: what is sent as the brand is the project's draft and is never a suggestion
+			Nino.admin.themes.call( 'preview', { theme : S.key, mix : sendable(), brand : S.brand, token : token }, done );
 		},
 		address : function( query ) {
 			S.query = query;
@@ -1610,15 +1611,17 @@
 
 	// --- the brand -----------------------------------------------------------------------------------------------
 
-	// The name of the theme the page comes from: the one whose suggestion stands for the values the project has not set
-	const pageTheme = function() {
-
-		const theme = S.described.groups.page.theme;
-
-		return theme === '' ? word('word/standard') : themeName( theme );
+	// The name of the theme that is open: its suggestion stands for the values the project has not set, whatever part its page comes from
+	const suggestingTheme = function() {
+		return localized( S.theme.name );
 	};
 
-	// What a value of the brand is where the project has not set it: what the theme the page comes from suggests, else what Nino.css says
+	// Whether the open theme is the one the website shows
+	const openIsShown = function() {
+		return S.active !== null && S.active !== undefined && S.active.theme === S.key;
+	};
+
+	// What a value of the brand is where the project has not set it: what the open theme suggests - its theme.json says, whichever part its page comes from - else what Nino.css says
 	const themeValue = function( key ) {
 		return ( S.described.brand.suggested ?? {} )[key] ?? S.described.brand.defaults[key];
 	};
@@ -1711,10 +1714,11 @@
 			const own = S.brand[key].own === true;
 			const suggested = ( S.described.brand.suggested ?? {} )[key] !== undefined;
 
-			chip.textContent = own === true ? word('chip/own-value') : ( suggested === true ? word( 'chip/from-theme', pageTheme() ) : word('chip/from-standard') );
+			chip.textContent = own === true ? word('chip/own-value') : ( suggested === true ? word( 'chip/from-theme', suggestingTheme() ) : word('chip/from-standard') );
 			chip.dataset.state = own === true ? 'ok' : 'muted';
 			back.hidden = own === false;
-			back.textContent = word( suggested === true ? 'label/take-back' : 'label/take-back-standard', valueName( key, themeValue( key ) ) );
+			// The value is the open theme's: where that theme is not the website's the label says whose it is - the website follows the theme it shows until this one is applied
+			back.textContent = suggested === true ? ( openIsShown() === true ? word( 'label/take-back', valueName( key, themeValue( key ) ) ) : word( 'label/take-back-of', suggestingTheme(), valueName( key, themeValue( key ) ) ) ) : word( 'label/take-back-standard', valueName( key, themeValue( key ) ) );
 		};
 
 		// The value of the theme is the value again: nothing is the project's own
@@ -2202,7 +2206,7 @@
 
 		Nino.adminUi.confirm( 'big', {
 			title    : word( brand === true ? 'confirm/brand-title' : 'confirm/save-title' ),
-			message    : ( brand === true ? word('confirm/brand') : word( 'confirm/save', S.theme.name ) )+ ' '+ replacesLast(),
+			message    : ( brand === true ? word('confirm/brand')+ ( openIsShown() === true ? '' : ' '+ word('confirm/brand-follow') ) : word( 'confirm/save', S.theme.name ) )+ ' '+ replacesLast(),
 			yes      : word( brand === true ? 'confirm/brand-title' : 'confirm/save-title' ),
 			no      : Nino.content.getText('/_admin/common/label/cancel'),
 			opener    : opener,
@@ -3218,7 +3222,7 @@
 		change( 'save-as', function( force ) {
 
 			const mix = sendable();
-			const posted = { mix : mix, force : force };
+			const posted = { theme : S.key, mix : mix, force : force };
 
 			mix.name = name;
 
@@ -3264,6 +3268,12 @@
 			if( typeof done === 'function' )
 				done( ok );
 		};
+
+		// No theme is open - a change from the list: there is no draft to settle, the list is drawn as it stands and the change is not made
+		if( S.ready !== true || editorShown() === false ) {
+			refreshList( function() { leave( false ) } );
+			return;
+		}
 
 		// What of the brand this tab set and the other one set as well: the values of both, which Overwrite settles for this tab
 		const both = function( now ) {
@@ -3452,8 +3462,7 @@
 	};
 
 	/**
-	 *	The stylesheet of the website is built again from the theme as it is saved - what a save with nothing changed does: it writes the state
-	 *	again, and the state is built when it is written. Offered where the stylesheet is not what the register and the fonts make now
+	 *	The stylesheet of the website is built once more from the theme as it is saved - the theme is applied once more, and the state is built when it is written. Offered where the stylesheet is not what the register and the fonts make at present
 	 *
 	 *	@param		{Element}		opener
 	 *
@@ -3471,47 +3480,157 @@
 			}
 		};
 
-		// A theme of a package is the one the website was given: it is applied once more
-		if( S.theme.kind !== 'own' ) {
-			applyKey( S.key, S.theme.name, opener, function( ok ) { if( ok === true ) finished(); else cancelled() } );
-			return;
-		}
+		// The theme is the one the website shows and is applied once more - an own theme as the folder is saved, with the stamp it was seen in. It is built and no theme is
+		// saved: a save writes the brand that holds into the theme.json, and a build must leave that file as it is
+		applyKey( S.key, S.theme.name, opener, function( ok ) { if( ok === true ) finished(); else cancelled() }, S.theme.kind === 'own' ? S.stamp : undefined, true );
+	};
 
-		reaching( function() {
-			change( 'save', function( force ) {
-				return { theme : S.key, mix : sendable(), base : S.stamp, force : force };
-			}, function( response ) { afterSave( S.key, response, finished ) }, cancelled );
-		}, cancelled );
+	// Whether the screen of a theme is what is shown: its data is the one that is looked at then. After the way back to the list the screen of the theme is gone, though it stays ready
+	const editorShown = function() {
+		return S.ready === true && here().parts.length > 0;
 	};
 
 	/**
-	 *  The website shows a theme: asked first, because visitors see it at once
+	 *  The values of the brand where the theme suggests another value than the one the project has set for itself: what applying the theme would
+	 *  change on the website for a value that is the project's own. A value that is not the project's own follows the theme and is no question
+	 *
+	 *  @param    {string}    key        The key of the theme
+	 *
+	 *  @return    {Array}              [ { key, theme, site } ] - the key of the brand, what the theme suggests, what the website has
+	 */
+	const clashesOf = function( key ) {
+
+		const theme = S.list === null ? undefined : S.list.themes.find( function( candidate ) { return candidate.key === key } );
+		const stored = editorShown() === true ? S.saved.brand.stored : ( S.list === null ? undefined : S.list.projectBrand );
+
+		if( theme === undefined || theme.brand === undefined || stored === undefined )
+			return [];
+
+		return BRAND_KEYS.filter( function( name ) {
+			return theme.brand[name] !== undefined && stored[name].own === true && stored[name].value !== theme.brand[name];
+		} ).map( function( name ) {
+			return { key : name, theme : theme.brand[name], site : stored[name].value };
+		} );
+	};
+
+	/**
+	 *  The website shows a theme: asked first, because visitors see it at once. Where the theme suggests values for the brand that differ from values
+	 *  the project has set for itself, the question has three answers: the website takes the theme's values, keeps its own, or the theme is not applied.
+	 *  Keeping its own is the one that is offered first - it changes no value of the brand
 	 *
 	 *  @param    {string}    key
 	 *  @param    {string}    name
 	 *  @param    {Element}    opener
 	 *  @param    {Function}    done        Called with true when it is applied
 	 *  @param    {string}    [stamp]      The stamp of the own theme as the one who asks saw it: another tab that saved it since is not applied over unseen
+	 *  @param    {boolean}    [built]      The theme is the website's already and is built once more: the values of the project stay its own and nothing of the brand is asked
 	 *
 	 *  @return    {void}
 	 */
-	const applyKey = function( key, name, opener, done, stamp ) {
+	const applyKey = function( key, name, opener, done, stamp, built ) {
 
 		// The theme that is open has the stamp this tab holds now, after an Overwrite
 		const stampOf = function() {
 			return S.ready === true && S.key === key ? S.stamp : stamp;
 		};
 
-		const go = function( force ) {
+		// The stamp of the brand as the one who asks has it: the screen of the theme that is shown, else the list
+		const brandStampOf = function() {
+			return editorShown() === true ? S.brandStamp : S.list.brandStamp;
+		};
+
+		// The question is asked on the brand as it is when it is asked: after a refusal it is asked anew, on the brand that is then the project's
+		const ask = function() {
+
+			const clashes = built === true ? [] : clashesOf( key );
+
+			if( clashes.length === 0 ) {
+
+				Nino.adminUi.confirm( 'big', {
+					title    : word( 'confirm/apply-title', name ),
+					message    : word('confirm/apply')+ ' '+ replacesLast(),
+					yes      : word('label/apply'),
+					no      : Nino.content.getText('/_admin/common/label/cancel'),
+					opener    : opener,
+					onChoose  : function( ok ) { if( ok === true ) go( false, [] ); else done( false ) },
+				} );
+
+				return;
+			}
+
+			// The note of the workbench that visitors see the change at once, as a question of the same kind has it
+			const mode = Nino.admin.mode;
+			const policy = typeof mode === 'object' && mode !== null && typeof mode.policy === 'function' ? mode.policy('big') : { note : '' };
+
+			Nino.adminUi.choiceDialog( {
+				title    : word( 'confirm/apply-title', name ),
+				message  : word('confirm/apply-brand')+ ' '+ replacesLast(),
+				note     : policy.note,
+				details  : clashes.map( function( clash ) { return word( 'line/brand-clash', word( 'label/'+ clash.key ), valueName( clash.key, clash.theme ), valueName( clash.key, clash.site ) ) } ),
+				opener   : opener,
+				escape   : 'cancel',
+				choices  : [
+					{ value : 'theme', label : word('label/apply-theme-brand'), kind : 'secondary' },
+					{ value : 'cancel', label : Nino.content.getText('/_admin/common/label/cancel'), kind : 'secondary' },
+					{ value : 'own', label : word('label/apply-own-brand'), kind : 'primary' },
+				],
+				onChoose : function( value ) {
+
+					if( value === 'theme' )
+						go( false, clashes.map( function( clash ) { return clash.key } ) );
+					else if( value === 'own' )
+						go( false, [] );
+					else
+						done( false );
+				},
+			} );
+		};
+
+		// The brand was changed since the question was asked: it is said as that - the brand, and not the theme -, the brand is read as it stands and the question is asked on it. The
+		// keys that were chosen are not sent a second time: a value that the other window set is not taken back unseen
+		const brandChanged = function( status, response ) {
+
+			const said = Nino.adminUi.api.errorText( status, spoken( response ), '/_admin/themes/error/save' );
+
+			refreshList( function() {
+
+				if( editorShown() === false || S.key !== key ) {
+					Nino.admin.themes.say( said );
+					ask();
+					return;
+				}
+
+				open( key, function() {
+					show( here().parts, { focus : false } );
+
+					if( S.view !== null )
+						S.view.line.error( status, spoken( response ), '/_admin/themes/error/save' );
+
+					ask();
+				} );
+			} );
+		};
+
+		const go = function( force, follow ) {
 
 			const posted = { theme : key, force : force };
 
 			if( stampOf() !== undefined )
 				posted.base = stampOf();
 
+			if( follow.length > 0 ) {
+				posted.follow = follow;
+				posted.brandBase = brandStampOf();
+			}
+
 			Nino.admin.themes.call( 'apply', posted, function( status, response ) {
 
 				if( status !== 200 ) {
+
+					if( response !== null && typeof response === 'object' && response.code === 'themes_brand_changed' ) {
+						brandChanged( status, response );
+						return;
+					}
 
 					// From the list the theme is not open: what another tab saved is said in the list, which is drawn again to show it
 					if( response !== null && typeof response === 'object' && response.code === 'themes_changed' && ( S.ready !== true || S.key !== key ) ) {
@@ -3522,23 +3641,29 @@
 						return;
 					}
 
-					refused( status, response, function( fresh ) { adopt( fresh ); go( fresh === undefined ) }, done );
+					refused( status, response, function( fresh ) { adopt( fresh ); go( fresh === undefined, follow ) }, done );
 					return;
 				}
 
 				settle( response );
-				refreshList( function() { done( true ) } );
+
+				// The theme that is open drew the brand it had: where values went over to the theme it is opened anew, and is the website's
+				refreshList( function() {
+
+					if( follow.length === 0 || S.ready !== true || S.key !== key ) {
+						done( true );
+						return;
+					}
+
+					open( key, function() {
+						show( here().parts, { focus : false } );
+						done( true );
+					} );
+				} );
 			} );
 		};
 
-		Nino.adminUi.confirm( 'big', {
-			title    : word( 'confirm/apply-title', name ),
-			message    : word('confirm/apply')+ ' '+ replacesLast(),
-			yes      : word('label/apply'),
-			no      : Nino.content.getText('/_admin/common/label/cancel'),
-			opener    : opener,
-			onChoose  : function( ok ) { if( ok === true ) go( false ); else done( false ) },
-		} );
+		ask();
 	};
 
 	// The draft is dropped: the working mix is the saved one, and the preview shows it

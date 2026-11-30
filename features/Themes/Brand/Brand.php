@@ -16,10 +16,11 @@ namespace Nino\Modules\Themes {
 	 *	Modules\Themes		The brand of the project: two colours, the tone of the grounds, the mode of the page and a font for
 	 *										the titles, the text and the buttons - and the fonts there are
 	 *
-	 *										Every value is either the project's own or follows the suggestion of the theme the page comes
-	 *										from (M1); an own value wins over any theme (M2) until it is taken back (M3). The brand is no part
-	 *										of a theme and no part of a mix (M5): it is stored once, as
-	 *										{ "color-1": { "own": true, "value": "#9a4b1d" }, "font-title": { "own": false }, ... }.
+	 *										Every value is either the project's own or follows the suggestion of the theme (M1): what the theme.json
+	 *										of the theme says, whichever part its page comes from; an own value wins over any theme (M2) until it is
+	 *										taken back (M3). The brand is no part of a mix (M5): it is stored once, as
+	 *										{ "color-1": { "own": true, "value": "#9a4b1d" }, "font-title": { "own": false }, ... } - and an own theme
+	 *										carries the brand that holds when it is saved in its theme.json, as its suggestion to every project it comes into.
 	 *										A theme brings suggestions for these seven values and never a logo (M4).
 	 *
 	 *										A font is a slug: one of the system stacks, or a folder public/fonts/<slug>/ with a font.json
@@ -272,7 +273,7 @@ namespace Nino\Modules\Themes {
 		}
 
 		/**
-		 *	The keys the brand in force says something of: an own value of the project, or a suggestion of the theme the page comes from.
+		 *	The keys the brand in force says something of: an own value of the project, or a suggestion of the theme.
 		 *	What it does not name is the reset's and is not written
 		 *
 		 *	@param		array			$brand				As clean() answers it
@@ -357,7 +358,7 @@ namespace Nino\Modules\Themes {
 		}
 
 		/**
-		 *	The value of every key: the project's own, else the suggestion of the theme the page comes from, else the default of
+		 *	The value of every key: the project's own, else the suggestion of the theme, else the default of
 		 *	Nino.css
 		 *
 		 *	@param		array			$brand				As clean() answers it

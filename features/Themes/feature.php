@@ -16,8 +16,8 @@ return [
 				'de_DE' => 'Nino ist das Theme des Features: jeder Regler in der Mitte, ein Balken für den Kopfbereich, eine dunkle Fläche für den Fußbereich, ein Band für Abschnitte, eine Linie unter großen Titeln, ein Hero.',
 			],
 			'themes/<key>/theme.json' => [
-				'en_US' => 'A theme is a folder with its key, version, name, description and suggestions for the brand; nothing in it is code and the feature reads no file but theme.json, theme.css, part.json and part.css.',
-				'de_DE' => 'Ein Theme ist ein Ordner mit Schlüssel, Version, Name, Beschreibung und Vorschlägen für die Marke; nichts darin ist Code, und das Feature liest nur theme.json, theme.css, part.json und part.css.',
+				'en_US' => 'A theme is a folder with key, version, name, description and brand suggestions, which hold for all its parts; the feature reads theme.json, theme.css, part.json and part.css and no code.',
+				'de_DE' => 'Ein Theme ist ein Ordner mit Schlüssel, Version, Name, Beschreibung und Marken-Vorschlägen, die für alle seine Teile gelten; gelesen werden theme.json, theme.css, part.json und part.css, kein Code.',
 			],
 			'private/packages/themes/<key>/' => [
 				'en_US' => 'A theme from the catalogue or from an upload is a folder like the one of a shipped theme, and the kernel puts it here.',
@@ -120,8 +120,8 @@ return [
 				'de_DE' => 'Der Stand der Website - die Kopie ihres Themes, die Marke, das Stylesheet - und der davor sowie die Schlüssel hochgeladener Themes; das Backup nimmt sie mit und ein Update ändert sie nicht.',
 			],
 			'private/themes/<key>/' => [
-				'en_US' => 'An own theme: a folder in the form of a theme package that the panel writes whole and can pack as a .tar.gz; a package folder copied in by hand is one as well.',
-				'de_DE' => 'Ein eigenes Theme: ein Ordner in der Form eines Theme-Pakets, den das Panel ganz schreibt und als .tar.gz packt; ein von Hand kopierter Paketordner ist ebenfalls eines.',
+				'en_US' => 'An own theme: a folder in the form of a theme package that the panel writes whole, its theme.json with the brand that holds at the save, and packs as a .tar.gz; one copied in by hand is one too.',
+				'de_DE' => 'Ein eigenes Theme: ein Ordner in der Form eines Theme-Pakets, den das Panel ganz schreibt, mit der Marke des Speicherns in der theme.json, und als .tar.gz packt; ein von Hand kopierter ist auch eines.',
 			],
 			'public/fonts/<slug>/' => [
 				'en_US' => 'A family installed from the repository: .woff2 files, LICENSE.txt and font.json, checked against the signed list and moved into place whole; a folder put there by hand is not replaced.',

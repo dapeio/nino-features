@@ -351,7 +351,7 @@ function mixOf( key ) {
  */
 function world( options ) {
 
-	options = Object.assign( { lang : 'en-US', active : '', modal : true, room : 600, pages : undefined, demos : [], chosen : '/' }, options ?? {} );
+	options = Object.assign( { lang : 'en-US', note : '', active : '', modal : true, room : 600, pages : undefined, demos : [], chosen : '/' }, options ?? {} );
 
 	const page = element('div');
 	const app = element('div');
@@ -449,7 +449,7 @@ function world( options ) {
 		http : { sendRequest : function( uri, method, callback, data ) {
 			requests.push( { uri : uri, action : data.action, payload : JSON.parse( data.data ), callback : callback } );
 		} },
-		admin : { router : router, dirty : dirty },
+		admin : { router : router, dirty : dirty, mode : { policy : function() { return { ask : true, note : options.note } } } },
 	};
 
 	// A word of the panel in the interface language of the page, one of the workbench's own, else nothing
@@ -538,6 +538,9 @@ function world( options ) {
 					listed.themes.forEach( function( theme ) { if( theme.kind === 'own' ) theme.stamp = w.stamp } );
 					listed.last = w.last;
 					listed.state = w.stateStamp;
+					listed.brandStamp = w.listBrandStamp ?? w.brandStamp;
+					listed.projectBrand = w.listBrand ?? w.brandStored;
+					listed.themes.forEach( function( theme ) { if( w.suggests[theme.key] !== undefined ) theme.brand = w.suggests[theme.key] } );
 					listed.canRestore = w.canRestore;
 					listed.current = w.current;
 					w.answer( 200, listed );
@@ -618,8 +621,11 @@ function world( options ) {
 					w.bump();
 					w.answer( 200, { deleted : true, active : w.activeState(), canRestore : true, state : w.stateStamp } );
 				}
+				else if( request.action === 'themes/apply' && payload.follow !== undefined && payload.brandBase !== w.brandStamp )
+					w.answer( 409, { error : 'the brand was changed since it was opened', code : 'themes_brand_changed', params : [], field : 'brand' } );
 				else if( request.action === 'themes/apply' ) {
 					w.active = payload.theme;
+					( payload.follow ?? [] ).forEach( function( key ) { w.brandStored[key] = { own : false } } );
 					w.answer( 200, { saved : true, theme : payload.theme, applied : true, active : w.activeState() } );
 				}
 				else
@@ -631,6 +637,11 @@ function world( options ) {
 
 		active : options.active,
 		stamp : 'stamp-1',
+		// What the list says an installed or an own theme suggests for the brand: key => { brand key => value }
+		suggests : {},
+		// What the list says of the brand where it is not what the open screen says: a list that was drawn before
+		listBrand : undefined,
+		listBrandStamp : undefined,
 		brandStamp : 'brand-1',
 		stateStamp : 'state-1',
 		canRestore : false,
@@ -1308,6 +1319,8 @@ function previewDialog( w, preview ) {
 	w.at( '#themes/themes/craft/section/section-wrap' );
 
 	check( 'G. a theme of a package that is not the active one: the bar offers to apply it', w.button( w.bar(), W('label/apply') ).hidden === false && w.state_() === SAVED );
+	check( 'G. the draft is asked for with the key of the theme it belongs to - the server looks up what that theme suggests for the brand, and what is sent as the brand is the project\'s and never a suggestion', w.sent.filter( function( request ) { return request.action === 'themes/preview' } ).length > 0
+		&& w.sent.filter( function( request ) { return request.action === 'themes/preview' } ).every( function( request ) { return request.payload.theme === 'craft' } ) );
 
 	fire( w.step( 'themes-section-section-wrap-space', 4 ), 'click' );
 	w.tick();
@@ -1328,6 +1341,7 @@ function previewDialog( w, preview ) {
 	fire( goOn( dialog ), 'click' );
 
 	check( 'G. the name goes with the mix to save-as - the name in the mix, the steps, the part - and the theme of the package is not touched', w.requests.length === 1 && w.requests[0].action === 'themes/save-as' && w.requests[0].payload.mix.name === 'Lindner' && w.requests[0].payload.mix.parts.section.values['section-wrap.space'] === 2 && w.requests[0].payload.force === false );
+	check( 'G. ...and the theme that is open goes with it: the new theme says of the brand what that theme suggests, beside the values of the project, and the server looks that up by the key', w.requests[0].payload.theme === 'craft' );
 
 	w.serve();
 
@@ -3773,7 +3787,7 @@ function nameField( w ) {
 	fire( w.button( w.bar(), W('label/rebuild') ), 'click' );
 	pressedOn( w );
 
-	check( 'X. for an own theme it is a save that changes nothing: the theme, its mix as it is saved - the name in it - and the stamp it was seen in, and no brand', w.requests.length === 1 && w.requests[0].action === 'themes/save' && w.requests[0].payload.theme === 'own:lindner' && w.requests[0].payload.base === 'stamp-1' && w.requests[0].payload.mix.name === 'Lindner' && w.requests[0].payload.brand === undefined && w.requests[0].payload.force === false, JSON.stringify( w.requests[0]?.payload ) );
+	check( 'X. for an own theme it is an apply of the theme as the folder is saved - the theme, the stamp it was seen in, nothing of the mix and no brand - and no save: a save writes the brand that holds into the theme.json, a build leaves the theme as it is', w.requests.length === 1 && w.requests[0].action === 'themes/apply' && w.requests[0].payload.theme === 'own:lindner' && w.requests[0].payload.base === 'stamp-1' && w.requests[0].payload.mix === undefined && w.requests[0].payload.brand === undefined && w.requests[0].payload.follow === undefined && w.requests[0].payload.force === false, JSON.stringify( w.requests[0]?.payload ) );
 
 	w.activeState = function() { return { theme : 'own:lindner', built : '', stale : false, back : {} } };
 	w.serve();
@@ -5183,6 +5197,225 @@ function exportOffer( change ) {
 
 	LINDNER_BLOCKS = 0;
 	BLOCKS_TAKE = false;
+}
+
+// --- AI. a theme that suggests other values for the brand than the project has set: the question has three answers --------------------------------
+
+{
+	const set = function( brand ) { return Object.assign( brandNone(), brand ) };
+	const theirs = { 'color-1' : '#b8321c', tone : 'warm', mode : 'dark', 'font-title' : 'open-sans' };
+	const mine = { 'color-1' : { own : true, value : '#2459d8' }, tone : { own : true, value : 'cool' }, mode : { own : true, value : 'dark' } };
+	const dialogOf = function( w ) { return w.dialogs[w.dialogs.length - 1] };
+	const linesOf = function( w ) { return findAll( dialogOf( w ), function( node ) { return node.tagName === 'LI' } ).map( function( node ) { return w.text( node ) } ) };
+	const labelsOf = function( w ) { return findAll( dialogOf( w ), function( node ) { return node.tagName === 'BUTTON' } ).map( function( node ) { return w.text( node ).trim() } ) };
+	const applyCard = function( w, key ) { fire( findAll( w.list, function( node ) { return node.dataset.apply === key } )[0], 'click' ) };
+	const fresh = function( brand, suggests ) {
+
+		const w = world( { active : 'nino' } );
+
+		w.brandStored = set( brand );
+		w.suggests = suggests;
+		w.at( '#themes' );
+
+		return w;
+	};
+
+	// where a suggestion differs from a value the project set: the values are named, the answers are three and the one that keeps the project's own is the main one
+	const w = fresh( mine, { craft : theirs } );
+	applyCard( w, 'craft' );
+
+	check( 'AI. the question names the keys where the theme suggests another value than the project\'s own - the colour and the tone, not the mode that is the same, not the font the project has set nothing for - with both values, theme first and then the website, in the order of the brand',
+		w.requests.length === 0 && linesOf( w ).join('|') === [ Wp( 'line/brand-clash', W('label/color-1'), '#b8321c', '#2459d8' ), Wp( 'line/brand-clash', W('label/tone'), W('word/tone-warm'), W('word/tone-cool') ) ].join('|') );
+	check( 'AI. ...with three answers - the theme\'s brand, cancel, the project\'s own brand - and the last, the main one, is the one that keeps the project\'s own values; the sentence says what stays and that the brand is the question',
+		labelsOf( w ).join('|') === [ W('label/apply-theme-brand'), CANCEL, W('label/apply-own-brand') ].join('|') && /nino-admin-btn-primary/.test( goOn( dialogOf( w ) ).className ) === true && /nino-admin-btn-primary/.test( findAll( dialogOf( w ), function( node ) { return node.tagName === 'BUTTON' } )[0].className ) === false
+		&& w.text( dialogOf( w ) ).indexOf( W('confirm/apply-brand') ) !== -1 && w.text( dialogOf( w ) ).indexOf( W('confirm/apply-title').replace( '%s', 'Craft' ) ) !== -1 );
+
+	// Escape
+	dialogOf( w ).close();
+	check( 'AI. Escape is no: nothing is sent', w.requests.length === 0 && w.actions.indexOf('themes/apply') === -1 );
+
+	applyCard( w, 'craft' );
+	pressed( w, CANCEL );
+	check( 'AI. Cancel is no: nothing is sent', w.requests.length === 0 && w.actions.indexOf('themes/apply') === -1 );
+
+	applyCard( w, 'craft' );
+	pressed( w, W('label/apply-own-brand') );
+
+	check( 'AI. "with my own brand" applies the theme and follows no key: the request is the one an apply has always been, with no key and no stamp of the brand', w.requests.length === 1 && w.requests[0].action === 'themes/apply' && w.requests[0].payload.theme === 'craft' && w.requests[0].payload.force === false
+		&& w.requests[0].payload.follow === undefined && w.requests[0].payload.brandBase === undefined );
+	w.serve();
+
+	check( 'AI. ...and the values of the project are the ones it set', w.active === 'craft' && w.brandStored['color-1'].own === true && w.brandStored.tone.own === true );
+
+	const theme = fresh( mine, { craft : theirs } );
+	applyCard( theme, 'craft' );
+	pressed( theme, W('label/apply-theme-brand') );
+
+	check( 'AI. "with the brand of the theme" names the keys that differ, in the order of the brand, and the stamp of the brand the question was asked on: the server takes the values back to the theme\'s in the same change', theme.requests.length === 1 && theme.requests[0].action === 'themes/apply'
+		&& JSON.stringify( theme.requests[0].payload.follow ) === '["color-1","tone"]' && theme.requests[0].payload.brandBase === 'brand-1' && theme.requests[0].payload.theme === 'craft' );
+	theme.serve();
+
+	check( 'AI. ...and the theme is on the website, with the colour and the tone not the project\'s own any more and the mode that is the same still its own', theme.active === 'craft' && theme.brandStored['color-1'].own === false && theme.brandStored.tone.own === false && theme.brandStored.mode.own === true );
+
+	// nothing to ask: the project has set nothing, the suggestion is what it set, or the theme suggests nothing
+	const nothing = fresh( set( {} ), { craft : theirs } );
+	applyCard( nothing, 'craft' );
+	check( 'AI. where the project has set nothing the question is the one it always was - two answers, the sentence of the apply - and the theme\'s brand is what the website takes', nothing.requests.length === 0 && labelsOf( nothing ).join('|') === [ CANCEL, W('label/apply') ].join('|') && linesOf( nothing ).length === 0
+		&& nothing.text( dialogOf( nothing ) ).indexOf( W('confirm/apply') ) !== -1 );
+	pressed( nothing, W('label/apply') );
+	check( 'AI. ...and it sends no key to follow', nothing.requests.length === 1 && nothing.requests[0].payload.follow === undefined );
+
+	const same = fresh( set( { 'color-1' : { own : true, value : '#b8321c' } } ), { craft : theirs } );
+	applyCard( same, 'craft' );
+	check( 'AI. a value the project set that is the theme\'s suggestion is no question', labelsOf( same ).join('|') === [ CANCEL, W('label/apply') ].join('|') );
+
+	const silent = fresh( mine, {} );
+	applyCard( silent, 'craft' );
+	check( 'AI. a theme that suggests nothing is no question either, whatever the project has set', labelsOf( silent ).join('|') === [ CANCEL, W('label/apply') ].join('|') );
+
+	// the own theme in the list carries its suggestion as an installed one does
+	const lindner = fresh( mine, { 'own:lindner' : { 'color-1' : '#00ff00' } } );
+	applyCard( lindner, 'own:lindner' );
+	check( 'AI. an own theme is asked about as an installed one is: the suggestion in its card against what the project set', linesOf( lindner ).join('|') === Wp( 'line/brand-clash', W('label/color-1'), '#00ff00', '#2459d8' ) );
+	pressed( lindner, W('label/apply-theme-brand') );
+	check( 'AI. ...and the stamp of the theme goes with the keys, as it does with every apply of an own theme', lindner.requests[0].payload.base === 'stamp-1' && JSON.stringify( lindner.requests[0].payload.follow ) === '["color-1"]' );
+
+	// the brand was changed by another window since the list was drawn: said as that - the brand, not the theme -, the list is drawn anew and the question is asked on the brand as it is
+	const stale = fresh( mine, { craft : theirs } );
+	applyCard( stale, 'craft' );
+	stale.brandStored = set( Object.assign( {}, mine, { 'color-1' : { own : true, value : '#000000' } } ) );
+	stale.brandStamp = 'brand-2';
+	pressed( stale, W('label/apply-theme-brand') );
+	stale.serve();
+
+	check( 'AI. a brand that was changed since the list was drawn is 409 at the apply with the keys: the list says that the brand was changed - not the theme - and nothing is applied', stale.active === 'nino' && stale.text( byId( stale.list, 'themes-say' ) ) === E('themes_brand_changed') && stale.actions.filter( function( action ) { return action === 'themes/list' } ).length === 2 && stale.actions.filter( function( action ) { return action === 'themes/apply' } ).length === 1 );
+	check( 'AI. ...and it is asked anew on the brand as it stands, with the value the other window set - the keys that were chosen are not sent a second time', stale.requests.length === 0 && linesOf( stale )[0] === Wp( 'line/brand-clash', W('label/color-1'), '#b8321c', '#000000' ) );
+	pressed( stale, W('label/apply-theme-brand') );
+
+	check( 'AI. ...and the answer to that question names the keys that differ at that time and the stamp of the brand the list has then', JSON.stringify( stale.requests[0]?.payload?.follow ) === '["color-1","tone"]' && stale.requests[0]?.payload?.brandBase === 'brand-2' );
+
+	// where the other window set the value the theme suggests, nothing differs any more: the plain question is asked
+	const equal = fresh( mine, { craft : theirs } );
+	applyCard( equal, 'craft' );
+	equal.brandStored = set( { 'color-1' : { own : true, value : '#b8321c' }, tone : { own : true, value : 'warm' } } );
+	equal.brandStamp = 'brand-2';
+	pressed( equal, W('label/apply-theme-brand') );
+	equal.serve();
+
+	check( 'AI. ...and where nothing differs any more the question is the plain one', equal.requests.length === 0 && labelsOf( equal ).join('|') === [ CANCEL, W('label/apply') ].join('|') && linesOf( equal ).length === 0 );
+
+	// the screen of a theme that was left holds the brand it had: the question of the list is asked on the list
+	const left = world( { active : 'nino' } );
+	left.brandStored = set( mine );
+	left.listBrand = set( { 'color-1' : { own : true, value : '#111111' } } );
+	left.listBrandStamp = 'brand-list';
+	left.suggests = { craft : theirs };
+	left.at( '#themes/themes/craft' );
+	// the address says the list while the screen of the theme is not given up yet
+	left.state.hash = '#themes';
+	applyCard( left, 'craft' );
+
+	check( 'AI. after the way back from the screen of a theme to the list the question is asked on the brand of the list, and not on the one the screen held', linesOf( left ).join('|') === Wp( 'line/brand-clash', W('label/color-1'), '#b8321c', '#111111' ) );
+	pressed( left, W('label/apply-theme-brand') );
+
+	check( 'AI. ...with the stamp of the list', left.requests[0]?.payload?.brandBase === 'brand-list' );
+
+	// the live sentence of the workbench
+	const liveNote = world( { active : 'nino', note : 'Visitors see this at once.' } );
+	liveNote.brandStored = set( mine );
+	liveNote.suggests = { craft : theirs };
+	liveNote.at( '#themes' );
+	applyCard( liveNote, 'craft' );
+	const three = liveNote.text( dialogOf( liveNote ) );
+	pressed( liveNote, CANCEL );
+	liveNote.brandStored = set( {} );
+	liveNote.panel.reload();
+	liveNote.serve();
+	applyCard( liveNote, 'craft' );
+
+	check( 'AI. the question with three answers says what the plain one says of the website: the note of the workbench is in it, and in the plain one', three.indexOf( 'Visitors see this at once.' ) !== -1 && liveNote.text( dialogOf( liveNote ) ).indexOf( 'Visitors see this at once.' ) !== -1);
+
+	// from the screen of the theme: the draft is the one that is saved, and after the apply the screen is the theme's, opened anew
+	const editor = world( { active : 'nino' } );
+	editor.brandStored = set( mine );
+	editor.suggests = { craft : theirs };
+	editor.at( '#themes/themes/craft' );
+	fire( editor.button( editor.bar(), W('label/apply') ), 'click' );
+
+	check( 'AI. the question is the same from the screen of the theme, over the brand the screen holds', labelsOf( editor ).join('|') === [ W('label/apply-theme-brand'), CANCEL, W('label/apply-own-brand') ].join('|') && linesOf( editor ).length === 2 );
+	editor.sent.length = 0;
+	pressed( editor, W('label/apply-theme-brand') );
+
+	check( 'AI. ...and the answer for the theme\'s brand sends the keys and the stamp of the brand the screen holds', editor.requests[0].action === 'themes/apply' && JSON.stringify( editor.requests[0].payload.follow ) === '["color-1","tone"]' && editor.requests[0].payload.brandBase === 'brand-1' );
+	editor.serve();
+
+	check( 'AI. ...then the theme is opened anew, so that the screen draws the brand the website has: the values that follow the theme are not the project\'s own any more', editor.actions.slice( -3 ).indexOf('themes/open') !== -1 && editor.brandStored['color-1'].own === false );
+
+	// two windows, from the screen of the theme: the 409 is asked anew on the brand as the screen reads it then, and the keys of the first question are not sent a second time
+	const twin = world( { active : 'nino' } );
+	twin.brandStored = set( mine );
+	twin.suggests = { craft : theirs };
+	twin.at( '#themes/themes/craft' );
+	fire( twin.button( twin.bar(), W('label/apply') ), 'click' );
+	twin.brandStored = set( Object.assign( {}, mine, { 'color-1' : { own : true, value : '#000000' } } ) );
+	twin.brandStamp = 'brand-2';
+	pressed( twin, W('label/apply-theme-brand') );
+	twin.serve();
+
+	check( 'AI. from the screen of the theme a brand that was changed meanwhile is 409: the question is asked anew with the value the other window set, nothing is applied, no sentence of the save-merge is asked, and the first keys are not sent a second time', twin.active === 'nino' && twin.requests.length === 0 && twin.actions.filter( function( action ) { return action === 'themes/apply' } ).length === 1
+		&& linesOf( twin )[0] === Wp( 'line/brand-clash', W('label/color-1'), '#b8321c', '#000000' ) && twin.text( dialogOf( twin ) ).indexOf( W('msg/brand-merge') ) === -1 && twin.text( twin.byClass( twin.theme, 'nino-admin-status' )[0] ).indexOf( E('themes_brand_changed') ) !== -1 );
+	pressed( twin, W('label/apply-theme-brand') );
+
+	check( 'AI. ...and the answer to that question carries the stamp of the brand the screen has been read with', twin.requests[0]?.payload?.brandBase === 'brand-2' && JSON.stringify( twin.requests[0]?.payload?.follow ) === '["color-1","tone"]' );
+
+	// the screen reads its own brand, the list its own
+	const apart = world( { active : 'nino' } );
+	apart.brandStored = set( mine );
+	apart.listBrand = set( { 'color-1' : { own : true, value : '#111111' }, tone : { own : true, value : 'cool' } } );
+	apart.suggests = { craft : theirs };
+	apart.at( '#themes/themes/craft' );
+	fire( apart.button( apart.bar(), W('label/apply') ), 'click' );
+
+	check( 'AI. the question from the screen of a theme is asked on the brand the screen holds, and not on the one of the list', linesOf( apart )[0] === Wp( 'line/brand-clash', W('label/color-1'), '#b8321c', '#2459d8' ) );
+
+	// the brand saved from the screen of a theme that is not the website's says what its values that follow a theme follow
+	const brandOf = function( active ) {
+
+		const one = world( { active : active } );
+
+		one.at( '#themes/themes/craft/brand/colours' );
+		type( byId( one.theme, 'themes-brand-color-1' ), '#9a4b1d' );
+		one.tick();
+		one.serve();
+		fire( one.button( one.bar(), W('label/save') ), 'click' );
+
+		return one.text( dialogOf( one ) );
+	};
+
+	check( 'AI. the question of the brand says, where the open theme is not the website\'s, that the values that follow a theme follow the theme of the website until this one is applied - and says nothing of it where it is', brandOf('nino').indexOf( W('confirm/brand') ) !== -1 && brandOf('nino').indexOf( W('confirm/brand-follow') ) !== -1 && brandOf('craft').indexOf( W('confirm/brand') ) !== -1 && brandOf('craft').indexOf( W('confirm/brand-follow') ) === -1 );
+
+	// the way back to the value of the theme names the theme where it is not the one of the website
+	const back = world( { active : 'craft' } );
+	back.brandStored = set( { tone : { own : true, value : 'cool' } } );
+	back.at( '#themes/themes/nino/brand/colours' );
+	const shownBack = world( { active : 'nino' } );
+	shownBack.brandStored = set( { tone : { own : true, value : 'cool' } } );
+	shownBack.at( '#themes/themes/nino/brand/colours' );
+
+	check( 'AI. the way back of a value names the theme it is the value of where that theme is not the website\'s, and does not where it is', back.text( byId( back.theme, 'themes-brand-back-tone' ) ) === Wp( 'label/take-back-of', 'Nino', W('word/tone-neutral') ) && shownBack.text( byId( shownBack.theme, 'themes-brand-back-tone' ) ) === Wp( 'label/take-back', W('word/tone-neutral') ) );
+
+	// the theme of the website built once more: the values of the project stay its own, and nothing of the brand is asked
+	const built = world( { active : 'craft' } );
+	built.activeState = function() { return { theme : 'craft', built : '', stale : true, back : {} } };
+	built.brandStored = set( mine );
+	built.suggests = { craft : theirs };
+	built.at( '#themes/themes/craft' );
+	fire( built.button( built.bar(), W('label/rebuild') ), 'click' );
+
+	check( 'AI. building the theme of the website once more asks nothing of the brand, though the theme suggests other values than the project set: the question is the plain one, with two answers', built.requests.length === 0 && labelsOf( built ).join('|') === [ CANCEL, W('label/apply') ].join('|') && linesOf( built ).length === 0 );
+	pressed( built, W('label/apply') );
+
+	check( 'AI. ...and it takes back no value of the project: the request names no key', built.requests.length === 1 && built.requests[0].action === 'themes/apply' && built.requests[0].payload.follow === undefined && built.requests[0].payload.brandBase === undefined );
 }
 
 function Nino_format( text, ...params ) { return String( text ).replace( /%s/g, function() { return String( params.shift() ) } ) }
