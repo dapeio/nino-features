@@ -23,6 +23,7 @@ namespace Nino\Modules\CrmDocuments {
 	 *								  offer                   a contract without an offer of the client in any state but draft
 	 *								  fixed                   the document is no draft any more
 	 *								  state                   the state does not allow it
+	 *								  changed, notes_changed  the draft, or the notes of a finalised document, was written since the version the caller read
 	 *								  date:<field>, period    a date that is none; a period of one day or from after to
 	 *								  long:<field>, format:<field>   notes, inputs, template_key, buyer_reference; for the documents without lines also title, and lines
 	 *								  empty:title             a document without lines has no title
@@ -495,21 +496,23 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	The internal notes of a document, which stay changeable after it is finalised
+		 *	The internal notes of a document, which stay changeable after it is finalised. Two windows may have the notes open: the version the caller has read is checked in the one statement that writes, so of two writes that
+		 *	read the same version the first is written and the second is refused (notes_changed) and writes nothing; every write of the notes raises the version by one. What the document is - its lines, its sums, its client, its files - is not touched
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		int				$id
 		 *	@param		string		$notes
+		 *	@param		int|null	$version			The version of the document the caller read; null for a caller that has no other window (the model, a test) and takes the notes as they are
 		 *
-		 *	@return 	array|string
+		 *	@return 	array|string							The document as get() has it; or why not: long:notes, unknown (there is no such document, or it was deleted since it was read), notes_changed (the notes were written since the version that was read)
 		 */
-		public static function setNotes( array &$appData, int $id, string $notes ): array|string {
+		public static function setNotes( array &$appData, int $id, string $notes, ?int $version = null ): array|string {
 
 			if( mb_strlen( $notes, 'UTF-8' ) > self::MAX_NOTES )
 				return 'long:notes';
 
-			if( Db::exec( $appData, 'UPDATE documents SET notes = :notes, version = version + CASE WHEN state = \'draft\' THEN 1 ELSE 0 END, updated = :now WHERE id = :id', [ 'notes' => $notes, 'now' => Clock::time(), 'id' => $id ] ) === 0 )
-				return 'unknown';
+			if( Db::exec( $appData, 'UPDATE documents SET notes = :notes, version = version + 1, updated = :now WHERE id = :id'. ( $version === null ? '' : ' AND version = :version' ), [ 'notes' => $notes, 'now' => Clock::time(), 'id' => $id ] + ( $version === null ? [] : [ 'version' => $version ] ) ) === 0 )
+				return $version !== null && Db::row( $appData, 'SELECT id FROM documents WHERE id = :id', [ 'id' => $id ] ) !== null ? 'notes_changed' : 'unknown';
 
 			return (array) self::get( $appData, $id );
 		}

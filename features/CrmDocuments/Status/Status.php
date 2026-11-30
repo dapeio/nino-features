@@ -258,7 +258,7 @@ namespace Nino\Modules\CrmDocuments {
 			if( $logo > self::LOGO && $files > 0 )
 				return self::line( $appData, 'backup-size', 'logo', [ 'files' => $files, 'megabytes' => $megabytes, 'logo' => $logo ], [ (string) (int) ceil( $logo / 1024 ) ] );
 
-			return self::line( $appData, 'backup-size', 'ok', [ 'files' => $files, 'megabytes' => $megabytes ], [ (string) $files, (string) $megabytes ] );
+			return self::line( $appData, 'backup-size', 'ok', [ 'files' => $files, 'megabytes' => $megabytes ], [ (string) $files, (string) $megabytes ], $files === 1 );
 		}
 
 		/**
@@ -342,12 +342,13 @@ namespace Nino\Modules\CrmDocuments {
 		 *	@param		string		$state
 		 *	@param		array 		$values				More values the screens may use
 		 *	@param		array 		$params				The values of the sentence
+		 *	@param		bool			$one					The sentence says one thing, as the sentence of the singular does (the word of the state, then -one)
 		 *
 		 *	@return 	array
 		 */
-		private static function line( array &$appData, string $key, string $state, array $values = [], array $params = [] ): array {
+		private static function line( array &$appData, string $key, string $state, array $values = [], array $params = [], bool $one = false ): array {
 
-			$sentence = Texts::word( $appData, 'docs.detail-'. $key. '-'. $state );
+			$sentence = Texts::word( $appData, 'docs.detail-'. $key. '-'. $state. ( $one === true ? '-one' : '' ) );
 
 			return [ 'state' => $state, 'label' => Texts::word( $appData, 'docs.line-'. $key ), 'detail' => $params === [] ? $sentence : vsprintf( $sentence, $params ) ] + $values;
 		}

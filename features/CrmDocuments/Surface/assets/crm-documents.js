@@ -676,6 +676,53 @@
 	};
 
 	/**
+	 *	Whether a document as the server stores it is what a save posted: the same fields, each taken as the server takes it - a text without the characters that show nothing and in the normal form C, a title, a line text and a buyer reference trimmed as well, an input
+	 *	not (the server keeps the blanks at the ends of an input), a number by what it is worth. A save whose answer was lost is stored all the same, and the next save meets it as if it were the write of another window; this tells the one from the other. Where it cannot say that they are the same, they are not
+	 *
+	 *	@param		{Object}	stored					The document of the answer of the server
+	 *	@param		{Object|null}	sent				What payloadOf() gave for the save
+	 *	@param		{Array}		templates				The templates of the draft, which say its inputs
+	 *
+	 *	@return		{boolean}
+	 */
+	const holds = function( stored, sent, templates ) {
+
+		if( sent === null || stored === null || typeof stored !== 'object' || Array.isArray( stored.lines ) === false || ( stored.inputs !== null && typeof stored.inputs !== 'object' ) )
+			return false;
+
+		const mine = Object.assign( draftOf( stored ), { templates : templates } );
+		const theirs = payloadOf( mine );
+		const kept = function( value ) { return String( value ?? '' ).replace( INVISIBLE, '' ).normalize( 'NFC' ) };
+		const plain = function( value ) { return phpTrim( kept( value ) ) };
+
+		return Object.keys( sent ).every( function( key ) {
+
+			if( key === 'id' || key === 'version' )
+				return true;
+
+			if( key === 'lines' )
+				return Array.isArray( theirs.lines ) === true && theirs.lines.length === sent.lines.length && sent.lines.every( function( line, at ) {
+
+					const other = theirs.lines[at];
+					const a = valuesOf( line );
+					const b = valuesOf( other );
+
+					// A reverse charge takes the rate of every line to nothing, whatever the line says
+					return a.valid === true && b.valid === true && a.qty === b.qty && a.price_net === b.price_net && ( sent.reverse_charge === true || line.vat_rate === other.vat_rate )
+						&& [ 'title', 'description', 'unit', 'unit_code' ].every( function( field ) { return plain( line[field] ) === plain( other[field] ) } );
+				} );
+
+			if( key === 'inputs' )
+				return Object.keys( sent.inputs ).every( function( name ) { return kept( sent.inputs[name] ) === kept( ( theirs.inputs || {} )[name] ) } );
+
+			if( typeof sent[key] === 'boolean' )
+				return sent[key] === theirs[key];
+
+			return plain( sent[key] ) === plain( theirs[key] );
+		} );
+	};
+
+	/**
 	 *	Whether a draft is whole enough to be saved without a word of the server: a client (or the offer), a title or lines whose fields are filled and are numbers. It decides whether the editor saves by itself
 	 *	when a field is left
 	 *
@@ -940,14 +987,14 @@
 			const docs = chosen().filter( payable );
 			const left = chosen().length - docs.length;
 
-			kit.dialog( { title : kit.t( 'doc.select-paid-title' ), text : ( docs.length === 1 ? kit.t( 'doc.select-paid-text-one' ) : kit.t( 'doc.select-paid-text', docs.length ) )+ ( left > 0 ? ' '+ kit.t( 'doc.select-paid-skipped', left ) : '' ), yes : kit.t( 'doc.select-paid-yes' ),
+			kit.dialog( { title : kit.t( 'doc.select-paid-title' ), text : ( docs.length === 1 ? kit.t( 'doc.select-paid-text-one' ) : kit.t( 'doc.select-paid-text', docs.length ) )+ ( left > 0 ? ' '+ ( left === 1 ? kit.t( 'doc.select-paid-skipped-one' ) : kit.t( 'doc.select-paid-skipped', left ) ) : '' ), yes : kit.t( 'doc.select-paid-yes' ),
 				fields : [ { name : 'date', label : kit.t( 'doc.select-paid-date' ), type : 'date', value : kit.today() } ] } ).then( function( values ) {
 
 				if( values === null || inner.alive() !== true )
 					return null;
 
 				return runChosen( inner, docs, 'crm-documents/state', Object.assign( { state : 'paid' }, values.date === '' ? {} : { date : values.date } ), 'doc.error-state' ).then( function( result ) {
-					return afterChosen( inner, result, kit.t( 'doc.select-paid-done', result.done.length, docs.length ) );
+					return afterChosen( inner, result, kit.t( docs.length === 1 ? 'doc.select-paid-done-one' : 'doc.select-paid-done', result.done.length, docs.length ) );
 				} );
 			} );
 		} } } );
@@ -962,7 +1009,7 @@
 					return null;
 
 				return runChosen( inner, docs, 'crm-documents/remind', { notify : false }, 'doc.error-remind' ).then( function( result ) {
-					return afterChosen( inner, result, kit.t( 'doc.select-remind-done', result.done.length, docs.length ) );
+					return afterChosen( inner, result, kit.t( docs.length === 1 ? 'doc.select-remind-done-one' : 'doc.select-remind-done', result.done.length, docs.length ) );
 				} );
 			} );
 		} } } );
@@ -1569,7 +1616,7 @@
 				return kit.el( 'div', { class : 'row' }, kit.el( 'span', { text : kit.t( 'doc.totals-vat', rateOf( entry.rate ), cash( entry.net ) ) } ), kit.el( 'span', { class : 'num', text : cash( entry.vat ) } ) );
 			} ) : null,
 			kit.el( 'div', { class : 'row sum' }, kit.el( 'span', { text : kit.t( 'doc.totals-gross' ) } ), kit.el( 'span', { class : 'num', text : cash( doc.gross ) } ) ),
-			kit.el( 'p', { class : 'state-note', text : [ kit.t( 'doc.vat-'+ doc.vat_mode ), doc.reverse_charge === true ? kit.t( 'doc.vat-reverse' ) : '', days === null ? '' : kit.t( 'doc.totals-terms', days ) ].filter( function( part ) { return part !== '' } ).join( ' · ' ) } ) );
+			kit.el( 'p', { class : 'state-note', text : [ kit.t( 'doc.vat-'+ doc.vat_mode ), doc.reverse_charge === true ? kit.t( 'doc.vat-reverse' ) : '', days === null ? '' : kit.t( days === 1 ? 'doc.totals-terms-one' : 'doc.totals-terms', days ) ].filter( function( part ) { return part !== '' } ).join( ' · ' ) } ) );
 	};
 
 	const linesTable = function( inner, doc ) {
@@ -1652,27 +1699,117 @@
 		return kit.el( 'div', { class : 'cols-3' }, kit.card( kit.t( 'doc.document-title' ), kit.kv( pairs ) ) );
 	};
 
+	/**
+	 *	The notes of a finalised document. They are written from the version that was read, as a draft is: where they were written in another window since, the server answers with what it stores and nothing is overwritten. A save whose answer
+	 *	was lost is stored all the same, and the next save meets it: what the server stores being the text that was sent, that is no write of another window and the save goes on. Where the text is another one, both versions are on the screen and the
+	 *	person says which stands - what was typed is dropped by one of the two buttons only. A click on another tab does not drop it: the text stands in the field when the tab is opened a second time, and it is saved or decided from there
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{Object}
+	 */
 	const tabNotes = function( inner, view ) {
 
-		const area = kit.el( 'textarea', { id : 'notes', rows : 5, class : 'area', 'aria-label' : kit.t( 'doc.notes-title' ), value : view.document.notes } );
+		// What was typed before another tab was opened stands in the field; where the text was saved it is the notes
+		const typed = typeof view.kept === 'string' ? view.kept : view.document.notes;
+		const area = kit.el( 'textarea', { id : 'notes', rows : 5, class : 'area', 'aria-label' : kit.t( 'doc.notes-title' ), value : typed } );
+		const between = kit.el( 'div', { id : 'notes-between' } );
 		let running = false;
+		let held = false;
+
+		view.kept = null;
+		view.typed = function() { return area.value };
+
+		// The texts of the saves whose answer did not say they were stored: where the server stores one of them, it was stored by this window
+		let lost = [];
+
+		const take = function( stored ) {
+			view.document.notes = stored.notes;
+			view.document.version = stored.version ?? view.document.version;
+			view.document.updated = stored.updated ?? view.document.updated;
+		};
+
+		const decide = function( stored, answer ) {
+
+			held = true;
+			kit.clear( between );
+
+			const theirs = kit.el( 'pre', { class : 'pre', id : 'notes-theirs', text : stored.notes } );
+			const mine = kit.el( 'button', { type : 'button', class : 'btn primary sm', id : 'notes-mine', text : kit.t( 'doc.notes-mine' ), on : { click : function() {
+				held = false;
+				kit.clear( between );
+				view.document.version = stored.version;
+				area.focus();
+				save();
+			} } } );
+			const dropped = kit.el( 'button', { type : 'button', class : 'btn sm', id : 'notes-take', text : kit.t( 'doc.notes-take' ), on : { click : function() {
+				held = false;
+				kit.clear( between );
+				take( stored );
+				area.value = stored.notes;
+				area.focus();
+			} } } );
+
+			between.appendChild( kit.note( 'bad', kit.errorText( answer, 'doc.error-save' ) ) );
+			between.appendChild( kit.el( 'p', { class : 'state-note', text : kit.t( 'doc.notes-theirs' ) } ) );
+			between.appendChild( theirs );
+			between.appendChild( kit.el( 'div', { class : 'actions top' }, mine, dropped ) );
+		};
 
 		const save = function() {
 
+			// A save is on its way, or the person has not said yet which of the two versions stands
+			if( running === true || held === true )
+				return;
+
 			running = true;
 
-			kit.step( 'crm-documents/save', { id : String( view.document.id ), notes : area.value }, 'doc.error-save' ).then( function( answer ) {
+			const text = area.value;
+
+			inner.api( 'crm-documents/save', { id : String( view.document.id ), notes : text, version : String( view.document.version ?? 0 ) } ).then( function( answer ) {
 
 				running = false;
 
 				if( answer.ok === true ) {
-					view.document.notes = answer.body.document.notes;
+					lost = [];
+					take( answer.body.document );
+					kit.clear( between );
+					kit.refresh();
 					kit.toast( kit.t( 'doc.notes-done' ) );
+					return;
 				}
+
+				const stored = answer.body !== null && typeof answer.body === 'object' && answer.body.document !== null && typeof answer.body.document === 'object' && typeof answer.body.document.notes === 'string' ? answer.body.document : null;
+
+				if( answer.status === 409 && stored !== null && answer.body.code === 'crm_documents_notes_changed' ) {
+
+					// What is stored is what this window sent: nothing was written elsewhere, and nothing is lost
+					if( stored.notes === text || lost.includes( stored.notes ) === true ) {
+						lost = [];
+						take( stored );
+						kit.clear( between );
+
+						if( area.value !== stored.notes )
+							save();
+						else
+							kit.toast( kit.t( 'doc.notes-done' ) );
+
+						return;
+					}
+
+					decide( stored, answer );
+					return;
+				}
+
+				if( lost.includes( text ) === false )
+					lost.push( text );
+
+				inner.failed( answer, 'doc.error-save' );
 			} );
 		};
 
-		const box = kit.card( kit.t( 'doc.notes-title' ), area, kit.el( 'div', { class : 'actions top' }, kit.el( 'button', { type : 'button', class : 'btn sm', id : 'notes-save', title : kit.t( 'save.shortcut' ), text : kit.t( 'doc.notes-save' ), on : { click : save } } ) ) );
+		const box = kit.card( kit.t( 'doc.notes-title' ), area, between, kit.el( 'div', { class : 'actions top' }, kit.el( 'button', { type : 'button', class : 'btn sm', id : 'notes-save', title : kit.t( 'save.shortcut' ), text : kit.t( 'doc.notes-save' ), on : { click : save } } ) ) );
 
 		kit.saver( 'notes', box, save, function() { return area.value !== String( view.document.notes ?? '' ) }, function() { return running }, true );
 
@@ -1812,6 +1949,10 @@
 
 				if( inner.alive() !== true )
 					return;
+
+				// The notes that were typed and not saved stand when the tab is opened a second time
+				if( view.tab === 'notes' && typeof view.typed === 'function' )
+					view.kept = view.typed();
 
 				view.tab = key;
 				inner.clear( inner.main );
@@ -1979,6 +2120,7 @@
 
 		own.saving = false;
 		own.stale = false;
+		own.before = null;
 		own.queued = false;
 		own.loud = false;
 		own.running = Promise.resolve( false );
@@ -2064,9 +2206,17 @@
 			kit.clear( message );
 			message.appendChild( kit.note( 'bad', kit.errorText( answer, 'doc.error-save' ) ) );
 			message.appendChild( kit.el( 'button', { type : 'button', class : 'btn', id : 'reload', text : kit.t( 'doc.reload' ), on : { click : function() {
-				own.stale = false;
-				form.dirty = false;
-				inner.route();
+
+				// What was typed here since the last save is dropped by a yes and by nothing else
+				( draft.dirty === true ? kit.ask( { title : kit.t( 'doc.reload-title' ), text : kit.t( 'doc.reload-text' ), yes : kit.t( 'doc.reload-yes' ), danger : true } ) : Promise.resolve( true ) ).then( function( yes ) {
+
+					if( yes !== true || inner.alive() !== true )
+						return;
+
+					own.stale = false;
+					form.dirty = false;
+					inner.route();
+				} );
 			} } } ) );
 			savedAt.textContent = kit.t( 'doc.editor-stale' );
 		};
@@ -2097,8 +2247,9 @@
 			own.saving = true;
 
 			const sent = draft.rev;
+			const posted = payloadOf( draft );
 
-			own.running = inner.api( 'crm-documents/save', payloadOf( draft ) ).then( function( answer ) {
+			own.running = inner.api( 'crm-documents/save', posted ).then( function( answer ) {
 
 				own.saving = false;
 
@@ -2106,8 +2257,29 @@
 					return false;
 
 				const loud = own.loud === true || quiet !== true;
+				const stored = codeOf( answer ) === 'crm_documents_draft_changed' && answer.body.document !== null && typeof answer.body.document === 'object' ? answer.body.document : null;
+				let saved = answer.ok === true ? answer.body.document : null;
 
-				if( answer.ok !== true ) {
+				// A save whose answer was lost is stored all the same, and the next one names the version it had before: it meets its own write. The server says what is stored, and where that is what was posted - by this save, or by the save before
+				// whose answer did not come - nothing was written elsewhere and nothing is lost. What is stored being another text is the write of another window
+				if( stored !== null && holds( stored, posted, draft.templates ) === true )
+					saved = stored;
+				else if( stored !== null && holds( stored, own.before, draft.templates ) === true ) {
+
+					own.before = null;
+					own.queued = false;
+					own.loud = false;
+					draft.version = stored.version ?? draft.version;
+					draft.updated = stored.updated;
+					draft.erechnung = stored.erechnung || null;
+
+					if( answer.body.credit_before !== undefined )
+						draft.before = beforeOf( answer.body.credit_before );
+
+					return save( loud === false );
+				}
+
+				if( saved === null ) {
 
 					own.queued = false;
 					own.loud = false;
@@ -2116,6 +2288,9 @@
 						conflict( answer );
 						return false;
 					}
+
+					// The answer did not say whether it was stored
+					own.before = posted;
 
 					// What was refused is the state that was sent. The person typed on since - a position was taken out, a text was cut - and the sentence would name a position that is no longer there: the state that stands is sent instead
 					if( sent !== draft.rev )
@@ -2131,7 +2306,7 @@
 					return false;
 				}
 
-				const saved = answer.body.document;
+				own.before = null;
 
 				kit.clear( message );
 				Object.keys( fields ).forEach( function( name ) { mark( name, false ) } );
@@ -3138,7 +3313,7 @@
 			const docs = answer.body.documents;
 			const offers = docs.filter( function( doc ) { return doc.category === 'offer' && [ 'open', 'sent' ].includes( doc.state ) === true } ).length;
 
-			kit.append( value, [ kit.link( '#documents', kit.t( 'doc.fact-documents-count', docs.length ) ), offers === 0 ? '' : ' · '+ kit.t( 'doc.fact-offers-open', offers ) ] );
+			kit.append( value, [ kit.link( '#documents', kit.t( docs.length === 1 ? 'doc.fact-documents-count-one' : 'doc.fact-documents-count', docs.length ) ), offers === 0 ? '' : ' · '+ kit.t( offers === 1 ? 'doc.fact-offers-open-one' : 'doc.fact-offers-open', offers ) ] );
 		} );
 
 		return value;
@@ -3186,10 +3361,10 @@
 		} } );
 	};
 
-	tile( 'open', 'open', 30, function( sum ) { return [ kit.t( 'doc.tile-open' ), cash( sum.gross ), kit.t( 'doc.tile-open-count', sum.count ), '' ] } );
-	tile( 'overdue', 'overdue', 31, function( sum ) { return [ kit.t( 'doc.tile-overdue' ), cash( sum.overdue_gross ), sum.overdue_count === 0 ? kit.t( 'doc.tile-overdue-none' ) : kit.t( 'doc.tile-overdue-count', sum.overdue_count, kit.dmy( sum.overdue_oldest ) ), sum.overdue_count > 0 ? 'bad' : '' ] } );
-	tile( 'offers', 'offersopen', 32, function( sum ) { return [ kit.t( 'doc.tile-offers' ), cash( sum.offers_gross ), kit.t( 'doc.tile-offers-count', sum.offers_count ), '' ] } );
-	tile( 'paid', 'paid', 33, function( sum ) { return [ kit.t( 'doc.tile-paid', sum.paid_year ), cash( sum.paid_gross ), kit.t( 'doc.tile-paid-count', sum.paid_count ), 'good' ] }, function( sum ) { return String( sum.paid_year ) } );
+	tile( 'open', 'open', 30, function( sum ) { return [ kit.t( 'doc.tile-open' ), cash( sum.gross ), kit.t( sum.count === 1 ? 'doc.tile-open-count-one' : 'doc.tile-open-count', sum.count ), '' ] } );
+	tile( 'overdue', 'overdue', 31, function( sum ) { return [ kit.t( 'doc.tile-overdue' ), cash( sum.overdue_gross ), sum.overdue_count === 0 ? kit.t( 'doc.tile-overdue-none' ) : kit.t( sum.overdue_count === 1 ? 'doc.tile-overdue-count-one' : 'doc.tile-overdue-count', sum.overdue_count, kit.dmy( sum.overdue_oldest ) ), sum.overdue_count > 0 ? 'bad' : '' ] } );
+	tile( 'offers', 'offersopen', 32, function( sum ) { return [ kit.t( 'doc.tile-offers' ), cash( sum.offers_gross ), kit.t( sum.offers_count === 1 ? 'doc.tile-offers-count-one' : 'doc.tile-offers-count', sum.offers_count ), '' ] } );
+	tile( 'paid', 'paid', 33, function( sum ) { return [ kit.t( 'doc.tile-paid', sum.paid_year ), cash( sum.paid_gross ), kit.t( sum.paid_count === 1 ? 'doc.tile-paid-count-one' : 'doc.tile-paid-count', sum.paid_count ), 'good' ] }, function( sum ) { return String( sum.paid_year ) } );
 	tile( 'drafts', 'drafts', 34, function( sum ) { return [ kit.t( 'doc.tile-drafts' ), String( sum.drafts_count ), sum.drafts_last === '' ? kit.t( 'doc.tile-drafts-none' ) : kit.t( 'doc.tile-drafts-last', kit.dmy( sum.drafts_last ) ), '' ] } );
 
 	crm.keys.add( { key : function() { return kit.t( 'doc.key' ) }, href : '#documents', word : kit.t( 'doc.key-word' ) } );

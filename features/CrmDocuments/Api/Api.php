@@ -41,6 +41,7 @@ namespace Nino\Modules\CrmDocuments {
 			'template' => [ 409, 'crm_documents_template', 'template_key' ],
 			'no_lines' => [ 400, 'crm_documents_no_lines', 'lines' ],
 			'changed'  => [ 409, 'crm_documents_draft_changed', 'id' ],
+			'notes_changed' => [ 409, 'crm_documents_notes_changed', 'notes' ],
 			'gross'    => [ 409, 'crm_documents_gross', 'lines' ],
 			'credit_parent' => [ 409, 'crm_documents_credit_parent', '' ],
 			'credit_lines'  => [ 400, 'crm_documents_credit_lines', 'lines' ],
@@ -248,7 +249,9 @@ namespace Nino\Modules\CrmDocuments {
 
 		/**
 		 *	Add a draft (no id: category and client_id) or change one (id and version). A finalised document takes its notes and nothing else. The version is the number of writes of the draft that the request read (every answer
-		 *	that holds a draft has it): where the draft has been written since - in another window - the answer is the 409 crm_documents_draft_changed and nothing is written; where a request of a draft has none it is the 400.
+		 *	that holds a document has it): where the draft has been written since - in another window - the answer is the 409 crm_documents_draft_changed and nothing is written; where a request of a draft has none it is the 400.
+		 *	The notes of a finalised document are written from the version that was read in the same way: the 409 is crm_documents_notes_changed, and a request without a version is the 400. A 409 for a version that is old holds what is stored
+		 *	(document, and credit_before as in the answer of a write), so that the window that was refused can tell its own write that was stored but never answered from the write of another window.
 		 *	The same holds for the deletion of a draft and for its finalising (see _version() for the orders). The answer holds the document and, for a credit note that is a draft, what its invoice has given back (credit_before)
 		 */
 		public static function apiSave( array &$appData, array &$request ): void {
@@ -275,6 +278,8 @@ namespace Nino\Modules\CrmDocuments {
 
 			Endpoint::run( $request, static function() use ( &$appData, &$request, $data, $input ): void {
 
+				$existing = null;
+
 				if( Values::string( $data, 'id' ) === '' ) {
 					$saved = Documents::add( $appData, Values::string( $data, 'category' ), $input['client_id'] ?? 0, array_diff_key( $input, [ 'client_id' => 0 ] ) );
 				}
@@ -290,17 +295,30 @@ namespace Nino\Modules\CrmDocuments {
 					if( $existing['state'] === 'draft' && $version === null )
 						return;
 
-					// The notes are what a finalised document still takes; anything else of it is fixed
-					if( $existing['state'] !== 'draft' )
-						$saved = array_diff_key( $input, [ 'notes' => 0 ] ) === [] && array_key_exists( 'notes', $input ) === true && is_string( $input['notes'] ) === true
-							? Documents::setNotes( $appData, $existing['id'], $input['notes'] )
-							: 'fixed';
+					// The notes are what a finalised document still takes, from the version that was read as a draft is; anything else of it is fixed
+					if( $existing['state'] !== 'draft' ) {
+
+						$noted = array_diff_key( $input, [ 'notes' => 0 ] ) === [] && array_key_exists( 'notes', $input ) === true && is_string( $input['notes'] ) === true;
+						$version = $noted === true ? self::_version( $request, $data ) : null;
+
+						if( $noted === true && $version === null )
+							return;
+
+						$saved = $noted === true ? Documents::setNotes( $appData, $existing['id'], $input['notes'], $version ) : 'fixed';
+					}
 					else
 						$saved = Documents::change( $appData, $existing['id'], $input, $version );
 				}
 
 				if( is_string( $saved ) === true ) {
 					self::_refused( $appData, $request, $saved );
+
+					// A window that was refused for a write of another window is told what is stored, so that the person decides with it in front of them
+					if( $existing !== null && in_array( $saved, [ 'changed', 'notes_changed' ], true ) === true && ( $stored = Documents::get( $appData, $existing['id'] ) ) !== null ) {
+						$request['/nino/http/response']['body']['document'] = self::_shown( $appData, $stored );
+						$request['/nino/http/response']['body']['credit_before'] = self::_creditBefore( $appData, $stored );
+					}
+
 					return;
 				}
 

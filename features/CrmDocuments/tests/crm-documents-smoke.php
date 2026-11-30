@@ -61,6 +61,29 @@ function docAwaitUp( string $go, int $count ): void {
 }
 
 /**
+ *	Wait until a signal file is there: for a number of looks, and not beyond the life of the process that is to write it. Where it is not there then, the caller goes on and its check says so - a wait without an end is a suite that hangs and says nothing
+ *
+ *	@param		resource	$process	The process that writes the file
+ */
+function docAwaitFile( string $file, $process ): bool {
+
+	for( $waited = 0; $waited < 20000; $waited++ ) {
+
+		clearstatcache();
+
+		if( is_file( $file ) === true )
+			return true;
+
+		if( proc_get_status( $process )['running'] === false )
+			return is_file( $file );
+
+		usleep( 1000 );
+	}
+
+	return false;
+}
+
+/**
  *	Wait until a process is idle: it has used no time of the processor over some looks one after the other, which is what a process does that waits for the lock of the database. Where /proc is not there it is a short while
  */
 function docAwaitIdle( int $pid ): void {
@@ -235,12 +258,13 @@ function docPost( array &$appData, string $action, mixed $data = [], array $o = 
 			$data['closed_year'] = (string) $dated['year'];
 	}
 
-	// A draft is saved, deleted and finalised from the version that was read: a post that does not say otherwise names the version the draft has now, as the surface does. A post that carries version (null too) says it itself
+	// A draft is saved, deleted and finalised from the version that was read, and the notes of a finalised document are saved from it: a post that does not say otherwise names the version the document has, as the surface does. A post that
+	// carries version (null too) says it itself
 	if( in_array( $action, [ 'crm-documents/save', 'crm-documents/remove', 'crm-documents/finalise' ], true ) === true && is_array( $data ) === true && array_key_exists( 'version', $data ) === false && isset( $data['id'] ) === true ) {
 
 		$held = \Nino\Modules\Crm\Db::row( $appData, 'SELECT state, version FROM documents WHERE id = :id', [ 'id' => (int) $data['id'] ] );
 
-		if( $held !== null && $held['state'] === 'draft' )
+		if( $held !== null && ( $held['state'] === 'draft' || $action === 'crm-documents/save' ) )
 			$data['version'] = (string) $held['version'];
 	}
 	elseif( is_array( $data ) === true && array_key_exists( 'version', $data ) === true && $data['version'] === null )
@@ -508,6 +532,31 @@ if( ( $argv[1] ?? '' ) === 'worker' ) {
 		exit( 0 );
 	}
 
+	// The test phase of the core, run for real by a process of its own, which stops inside its write transaction - at the first row of the documents it deletes - until the signal file of the release is there: a window that read a draft and
+	// waits for the lock of the database meets the draft deleted when it gets the lock. The stop is a function of this connection that a trigger of this connection calls; nothing of the database or of the package is changed for it
+	if( getenv( 'DOCS_MODE' ) === 'wipe-held' ) {
+
+		$connection = \Nino\Modules\Crm\Db::pdo( $worker );
+		$connection->sqliteCreateFunction( 'docs_hold', static function() use ( $argv ): int {
+
+			touch( (string) $argv[4]. '-held' );
+
+			while( clearstatcache( true ) === null && is_file( (string) $argv[4]. '-release' ) === false )
+				usleep( 1000 );
+
+			return 0;
+		} );
+		$connection->exec( 'CREATE TEMP TRIGGER docs_hold BEFORE DELETE ON documents BEGIN SELECT docs_hold(); END' );
+		echo json_encode( docCode( docPost( $worker, 'crm/wipe', [ 'confirm' => \Nino\Modules\Crm\Wipe::word( $worker ) ] ) ) );
+		exit( 0 );
+	}
+
+	// A window that saves the notes of a finalised document from the version it read, at the moment the signal file is there: two of them, started together, are the two windows of one document
+	if( getenv( 'DOCS_MODE' ) === 'save-notes' ) {
+		echo json_encode( docCode( docPost( $worker, 'crm-documents/save', [ 'id' => (int) $argv[5], 'version' => (string) $argv[6], 'notes' => (string) $argv[7] ] ) ) );
+		exit( 0 );
+	}
+
 	$made = [];
 
 	foreach( array_slice( $argv, 5 ) as $id ) {
@@ -689,6 +738,9 @@ check( 'the seller\'s particulars are saved', $saved( [ 'seller_name' => 'Studio
 $lines = array_column( \Nino\Modules\Crm\Status::lines( $web ), null, 'key' );
 
 check( 'the lines of the documents are on the status: Pdf, the tags, a template for an offer and for an invoice, the folder, the files without a document, the items and the backup', count( array_intersect( array_keys( $lines ), [ 'pdf', 'pdf-tags', 'templates-offer', 'templates-invoice', 'pdf-dir', 'pdf-files', 'items', 'backup-size' ] ) ) === 8 );
+$manyStatus = $lines['backup-size'] ?? [];
+
+check( 'the line of the backup says the files in the plural where there are none or some: the world of the suite has no file yet', ( $manyStatus['files'] ?? -1 ) === 0 && $manyStatus['detail'] === sprintf( \Nino\Modules\Crm\Surface\Texts::word( $web, 'docs.detail-backup-size-ok' ), (string) $manyStatus['files'], (string) $manyStatus['megabytes'] ) );
 check( 'a site that has no tags and no templates sees both lines red with a fix, and the hint is no fault', $lines['pdf-tags']['state'] === 'missing' && $lines['pdf-tags']['fixable'] === true && $lines['templates-offer']['state'] === 'none' && $lines['templates-invoice']['fixable'] === true
 	&& $lines['backup-size']['hint'] === true && $lines['pdf-files']['hint'] === true && $lines['pdf-files']['state'] === 'ok' && $lines['pdf']['state'] === 'ok' && $lines['items']['state'] === 'ok' && $lines['pdf-dir']['state'] === 'ok' );
 check( 'no word of a line is a raw key', array_filter( $lines, static fn( array $line ): bool => isset( $line['label'] ) === true && ( str_starts_with( $line['label'], 'docs.' ) === true || str_starts_with( (string) ( $line['detail'] ?? '' ), 'docs.' ) === true ) ) === [] );
@@ -828,7 +880,30 @@ check( 'and the row, its lines and its file are as they were, to the byte', docR
 
 $noted = docBody( $web, 'crm-documents/save', [ 'id' => $id, 'notes' => 'Phoned on the 3rd' ] );
 
-check( 'the notes are what a finalised document still takes, and the rest of the row is as it was', ( $noted['document']['notes'] ?? '' ) === 'Phoned on the 3rd' && array_diff( array_keys( array_diff_assoc( docRow( $web, $id )[0], $frozen[0] ) ), [ 'notes', 'updated' ] ) === [] && docRow( $web, $id )[0]['notes'] === 'Phoned on the 3rd' && docRow( $web, $id )[1] === $frozen[1] );
+check( 'the notes are what a finalised document still takes, and the rest of the row is as it was: the version counts the write of the notes, nothing else of the row changes, and the file is as it was, to the byte',
+	( $noted['document']['notes'] ?? '' ) === 'Phoned on the 3rd' && array_diff( array_keys( array_diff_assoc( docRow( $web, $id )[0], $frozen[0] ) ), [ 'notes', 'updated', 'version' ] ) === [] && docRow( $web, $id )[0]['notes'] === 'Phoned on the 3rd'
+	&& (int) docRow( $web, $id )[0]['version'] === (int) $frozen[0]['version'] + 1 && docRow( $web, $id )[1] === $frozen[1] && [ hash_file( 'sha256', $file ), filesize( $file ), filemtime( $file ) ] === $fileBefore );
+
+// The notes of a finalised document are written from the version that was read, as a draft is: of two windows that read the same version the first is written, and the second is the 409 that writes nothing and answers what is stored
+$noteRead = (int) docRow( $web, $id )[0]['version'];
+$noteOne = docPost( $web, 'crm-documents/save', [ 'id' => $id, 'notes' => 'First window', 'version' => (string) $noteRead ] );
+$noteTwo = docPost( $web, 'crm-documents/save', [ 'id' => $id, 'notes' => 'Second window', 'version' => (string) $noteRead ] );
+$noteAfter = docRow( $web, $id );
+
+check( 'of two windows that read the notes of a finalised document at one version the first is written and the second is the 409 crm_documents_notes_changed: nothing is written, and the answer holds what is stored - the text and the version of the first window, and credit_before as an answer of a write has it',
+	docCode( $noteOne ) === '200 -' && ( $noteOne[1]['document']['version'] ?? -1 ) === $noteRead + 1 && docCode( $noteTwo ) === '409 crm_documents_notes_changed' && ( $noteTwo[1]['field'] ?? '' ) === 'notes' && ( $noteTwo[1]['document']['notes'] ?? '' ) === 'First window'
+	&& ( $noteTwo[1]['document']['version'] ?? -1 ) === $noteRead + 1 && array_key_exists( 'credit_before', $noteTwo[1] ) === true && $noteAfter[0]['notes'] === 'First window' && (int) $noteAfter[0]['version'] === $noteRead + 1
+	&& \Nino\Modules\Crm\Surface\Texts::word( $web, 'error.crm_documents_notes_changed' ) !== 'error.crm_documents_notes_changed' );
+
+$noteThree = docPost( $web, 'crm-documents/save', [ 'id' => $id, 'notes' => 'Second window', 'version' => (string) ( $noteTwo[1]['document']['version'] ?? -1 ) ] );
+$noteNone = docPost( $web, 'crm-documents/save', [ 'id' => $id, 'notes' => 'No version', 'version' => null ] );
+$noteBad = docPost( $web, 'crm-documents/save', [ 'id' => $id, 'notes' => 'Bad version', 'version' => '-1' ] );
+
+check( 'the window that was refused decides with what it was given: from the version of the answer its text is written; a request for the notes of a finalised document with no version, or with one that is no number, is the 400 and writes nothing',
+	docCode( $noteThree ) === '200 -' && docRow( $web, $id )[0]['notes'] === 'Second window' && (int) docRow( $web, $id )[0]['version'] === $noteRead + 2 && docCode( $noteNone ) === '400 crm_documents_format' && ( $noteNone[1]['field'] ?? '' ) === 'version'
+	&& docCode( $noteBad ) === '400 crm_documents_format' && docRow( $web, $id )[0]['notes'] === 'Second window' && (int) docRow( $web, $id )[0]['version'] === $noteRead + 2 );
+check( 'the notes written from every version change nothing of what the finalised document says: the row but for the notes, the stamp and the version, the lines and the file are as they were, to the byte',
+	array_diff( array_keys( array_diff_assoc( docRow( $web, $id )[0], $frozen[0] ) ), [ 'notes', 'updated', 'version' ] ) === [] && docRow( $web, $id )[1] === $frozen[1] && [ hash_file( 'sha256', $file ), filesize( $file ), filemtime( $file ) ] === $fileBefore );
 
 // --- Numbers that run without a gap and are never given twice ---------------------------------------------------------------------
 
@@ -1080,6 +1155,42 @@ for( $round = 0; $round < $rounds; $round++ ) {
 
 check( 'two windows that save one draft from the same version at the same moment, '. $rounds. ' times over: exactly one is written and the other is the 409, the draft holds what the one wrote and has one version more', $pairs === $rounds && $pairsWrong === 0 );
 
+// Two windows that save the notes of one finalised document from the same version at the same moment, round after round: exactly one is written and the other is the 409, and the notes are what the one wrote
+$notesRounds = 0;
+$notesWrong = 0;
+$notesDocument = docFinal( $web, 'invoice', $ada );
+
+for( $round = 0; $round < $rounds; $round++ ) {
+
+	$notesAt = (int) Documents::get( $web, (int) $notesDocument['id'] )['version'];
+	$go = $where. '/go-notes';
+	$sides = [];
+	$sidePipes = [];
+
+	foreach( [ 'one', 'two' ] as $side )
+		$sides[$side] = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $where, $go, (string) $notesDocument['id'], (string) $notesAt, $side ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $sidePipes[$side], null, [ 'DOCS_MODE' => 'save-notes' ] + getenv() );
+
+	docAwaitUp( $go, 2 );
+	file_put_contents( $go, 'go' );
+
+	$said = [];
+
+	foreach( $sides as $side => $process ) {
+		$said[$side] = json_decode( (string) stream_get_contents( $sidePipes[$side][1] ), true );
+		stream_get_contents( $sidePipes[$side][2] );
+		proc_close( $process );
+	}
+
+	array_map( 'unlink', glob( $go. '*' ) ?: [] );
+
+	$winners = array_keys( array_filter( $said, static fn( mixed $code ): bool => $code === '200 -' ) );
+	$held = Documents::get( $web, (int) $notesDocument['id'] ) ?? [];
+	$notesRounds++;
+	$notesWrong += count( $winners ) === 1 && count( array_filter( $said, static fn( mixed $code ): bool => $code === '409 crm_documents_notes_changed' ) ) === 1 && ( $held['notes'] ?? '' ) === $winners[0] && ( $held['version'] ?? -1 ) === $notesAt + 1 ? 0 : 1;
+}
+
+check( 'two windows that save the notes of one finalised document from the same version at the same moment, '. $rounds. ' times over: exactly one is written and the other is the 409, the notes are what the one wrote and have one version more', $notesRounds === $rounds && $notesWrong === 0 );
+
 // A draft that is deleted while a window that read it waits for the lock: the window meets no row when it gets the lock, and it is told the draft is unknown - never that it is fixed, which a document that is there and is no draft is.
 // This process is the lock; what the other side does to the draft is done by hand, with the steps of the package where there are some (the deletion of a client, the test phase), while the window waits
 $deletedUnder = static function( array $draft, ?int $client, callable $inLock ) use ( &$web, $where, $features ): string {
@@ -1110,15 +1221,56 @@ $erasedSaid = $deletedUnder( $leaverDraft, null, static function() use ( &$web, 
 	\Nino\Modules\CrmDocuments\Hooks::eraseRows( $web, $inTx, [ 'id' => $leaver ] );
 	$inTx( 'DELETE FROM clients WHERE id = :id', [ 'id' => $leaver ] );
 } );
-$wipedDraft = docDraft( $web, 'invoice', $ada );
-$wipedSaid = $deletedUnder( $wipedDraft, null, static function() use ( $inTx, $wipedDraft ): void {
-	$inTx( 'DELETE FROM document_lines WHERE document_id = :id', [ 'id' => $wipedDraft['id'] ] );
-	$inTx( 'DELETE FROM documents WHERE id = :id', [ 'id' => $wipedDraft['id'] ] );
-} );
-
 check( 'a save that waited for the lock while the deletion of its client deleted the draft is told the draft is unknown - the 404 - and not that it is fixed: nothing is written, the row is gone',
 	$erasedSaid === '404 crm_documents_unknown' && Documents::get( $web, (int) $leaverDraft['id'] ) === null && Db::row( $web, 'SELECT id FROM documents WHERE id = :id', [ 'id' => (int) $leaverDraft['id'] ] ) === null );
-check( 'so is a save that waited while the test phase deleted the draft', $wipedSaid === '404 crm_documents_unknown' && Documents::get( $web, (int) $wipedDraft['id'] ) === null );
+
+// The same with the test phase of the core, run for real: a process of its own runs it and holds its write transaction at the first document it deletes; a second process - the window - has read the draft and waits for the lock; the signal files let the
+// test phase finish, and then the window gets the lock. The world is a world of its own, so that the test phase takes none of the documents of the other pins
+[ $wipeProject, $wipeWhere ] = docWorld( 'docs-wipe' );
+$wipeWeb = docRequest( $wipeWhere );
+docSignIn( $wipeWeb, 'admin@example.org' );
+docSetupSeller( $wipeWeb );
+$wipeClient = docClient( $wipeWeb );
+$wipeDraft = docDraft( $wipeWeb, 'invoice', $wipeClient );
+$wipeFinal = docFinal( $wipeWeb, 'invoice', $wipeClient );
+$wipeFile = \Nino\Filesystem::path( $wipeWeb, $wipeFinal['pdf_path'] ?? '/none' );
+$wipeBefore = [ Db::row( $wipeWeb, 'SELECT COUNT(*) AS n FROM documents' )['n'], is_file( $wipeFile ) ];
+$wipeStatus = array_column( \Nino\Modules\Crm\Status::lines( $wipeWeb ), null, 'key' )['backup-size'] ?? [];
+
+check( 'the line of the backup says one file in the singular - "1 Datei", never "1 Dateien" - in the words of the site',
+	( $wipeStatus['state'] ?? '' ) === 'ok' && ( $wipeStatus['files'] ?? -1 ) === 1 && ( $wipeStatus['detail'] ?? '' ) === sprintf( \Nino\Modules\Crm\Surface\Texts::word( $wipeWeb, 'docs.detail-backup-size-ok-one' ), '1', (string) ( $wipeStatus['megabytes'] ?? -1 ) ) && str_starts_with( (string) ( $wipeStatus['detail'] ?? '' ), '1 Datei,' ) );
+$wipeGo = $wipeWhere. '/go-wipe';
+$wipeWindowGo = $wipeWhere. '/go-window';
+$wiper = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $wipeWhere, $wipeGo ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $wiperPipes, null, [ 'DOCS_MODE' => 'wipe-held' ] + getenv() );
+docAwaitUp( $wipeGo, 1 );
+file_put_contents( $wipeGo, 'go' );
+
+$wipeStopped = docAwaitFile( $wipeGo. '-held', $wiper );
+
+$wipeWindow = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $wipeWhere, $wipeWindowGo, (string) $wipeDraft['id'], (string) $wipeDraft['version'] ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $windowPipes, null, [ 'DOCS_MODE' => 'change' ] + getenv() );
+docAwaitUp( $wipeWindowGo, 1 );
+file_put_contents( $wipeWindowGo, 'go' );
+
+$wipeReady = docAwaitFile( $wipeWindowGo. '-ready', $wipeWindow );
+
+docAwaitIdle( (int) proc_get_status( $wipeWindow )['pid'] );
+$wipeHeld = $wipeStopped === true && $wipeReady === true && proc_get_status( $wiper )['running'] === true && proc_get_status( $wipeWindow )['running'] === true;
+file_put_contents( $wipeGo. '-release', 'go' );
+$wipeSaid = json_decode( (string) stream_get_contents( $wiperPipes[1] ), true );
+stream_get_contents( $wiperPipes[2] );
+proc_close( $wiper );
+$wipeWindowSaid = json_decode( (string) stream_get_contents( $windowPipes[1] ), true );
+stream_get_contents( $windowPipes[2] );
+proc_close( $wipeWindow );
+array_map( 'unlink', array_merge( glob( $wipeGo. '*' ) ?: [], glob( $wipeWindowGo. '*' ) ?: [] ) );
+$wipeAfter = docRequest( $wipeWhere );
+
+// The session is a global of the process, and the other world signed in over it: the main world signs in once more
+docSignIn( $web, 'admin@example.org' );
+
+check( 'a save that read a draft and waited for the lock of the database while the real test phase of the core - a process of its own, stopped inside its write transaction until the window waited - deleted the draft is told the draft is unknown, the 404: the test phase went through, nothing is written, and the documents and the file are gone',
+	$wipeBefore === [ 2, true ] && $wipeHeld === true && $wipeSaid === '200 -' && $wipeWindowSaid === '404 crm_documents_unknown' && Db::row( $wipeAfter, 'SELECT COUNT(*) AS n FROM documents' )['n'] === 0 && Db::row( $wipeAfter, 'SELECT COUNT(*) AS n FROM document_lines' )['n'] === 0
+	&& Documents::get( $wipeAfter, (int) $wipeDraft['id'] ) === null && is_file( $wipeFile ) === false );
 
 // A draft that is moved to a client that is deleted while the window waits for the lock is refused for what is true - the client is gone - with the 409, and the draft stays where it was: the reference to the client would refuse the write
 $stayer = docClient( $web, [ 'name' => 'Stayer Ltd', 'street' => 'Weg 1', 'zip' => '12345', 'city' => 'Berlin', 'country' => 'DE', 'email' => 'stayer@example.org' ] );
@@ -2771,6 +2923,77 @@ $legacyAnswer = docPost( $web, 'crm-documents/finalise', [ 'id' => $legacyDraft[
 check( 'a particular of the seller that is in the settings from before and cannot be printed is refused at the finalising with its setting named, and the draft stays a draft', docCode( $legacyAnswer ) === '400 crm_documents_glyph' && ( $legacyAnswer[1]['params'][0] ?? '' ) === 'Ж' && ( $legacyAnswer[1]['params'][2] ?? '' ) === 'Einstellungen, Bank'
 	&& Documents::get( $web, (int) $legacyDraft['id'] )['state'] === 'draft' && docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => $legacyDraft['id'] ] ) ) === '200 -' );
 
+// An emoji is a picture the sheet of the PDF cannot draw, and iconv turns some of them into signs of their own - a face into :-), a heart into <3 - which the sheet would print in its place: the finalising refuses it in every text the PDF prints,
+// with the character in the sentence, and nothing is numbered
+$face = "\u{1F642}";
+$faceLine = static fn( array $line ): array => [ 'lines' => [ $line + [ 'title' => 'Mix', 'qty' => '1', 'price' => '10,00' ] ] ];
+$faceKinds = [
+	'lines.0.title' => [ docDraft( $web, 'invoice', $again, $faceLine( [ 'title' => 'Mix '. $face ] ) ), 'Position 1, Bezeichnung' ],
+	'lines.0.description' => [ docDraft( $web, 'invoice', $again, $faceLine( [ 'description' => 'Text '. $face ] ) ), 'Position 1, Beschreibung' ],
+	'lines.0.unit' => [ docDraft( $web, 'invoice', $again, $faceLine( [ 'unit' => $face ] ) ), 'Position 1, Einheit' ],
+	'title' => [ docDraft( $web, 'privacy', $again, [ 'title' => 'Datenschutz '. $face ] ), 'Titel' ],
+	'inputs.content' => [ docDraft( $web, 'privacy', $again, [ 'inputs' => [ 'content' => 'Text '. $face ] ] ), 'Eingabe, Hinweise zum Datenschutz' ],
+];
+
+$faceCore = [];
+
+foreach( [ 'name' => 'Name', 'company' => 'Firma', 'street' => 'Straße', 'zip' => 'Postleitzahl', 'city' => 'Ort', 'vat_id' => 'USt-IdNr.', 'email' => 'E-Mail' ] as $field => $word ) {
+
+	$faceValue = match( $field ) { 'email' => 'face'. $face. '@example.org', 'zip' => '12'. $face, 'vat_id' => 'DE'. $face, default => 'Ada '. $face };
+	$faceClient = docClient( $web, [ $field => $faceValue, 'name' => $field === 'name' ? $faceValue : 'Ada Face', 'street' => $field === 'street' ? $faceValue : 'Weg 1' ] );
+
+	// A field the core of the CRM does not let an emoji into cannot hold one on the PDF: the client is not made, and nothing is left to refuse
+	if( $faceClient === 0 )
+		$faceCore[] = $field;
+	else
+		$faceKinds['client.'. $field] = [ docDraft( $web, 'invoice', $faceClient ), 'Kunde, '. $word ];
+}
+
+$faceNext = $nextOf( $thisYear );
+$faceBad = [];
+
+foreach( $faceKinds as $field => [ $draft, $word ] ) {
+
+	$answer = docPost( $web, 'crm-documents/finalise', [ 'id' => $draft['id'] ?? 0 ] );
+	$faceField = str_starts_with( $field, 'client.' ) === true ? 'client_id' : $field;
+
+	if( docCode( $answer ) !== '400 crm_documents_glyph' || ( $answer[1]['field'] ?? '' ) !== $faceField || ( $answer[1]['params'][0] ?? '' ) !== $face || ( $answer[1]['params'][1] ?? '' ) !== 'U+1F642' || ( $answer[1]['params'][2] ?? '' ) !== $word
+		|| ( $draft['id'] ?? 0 ) === 0 || Documents::get( $web, (int) $draft['id'] )['state'] !== 'draft' )
+		$faceBad[] = $field. ' ('. docCode( $answer ). ')';
+}
+
+check( 'an emoji in any text the PDF prints is refused at the finalising with the character, its code point and the field: the title, the description and the unit of a line, the title and an input of a document without lines, and each field of the master data of the client that the core lets an emoji into - '. count( $faceKinds ). ' places, none numbered, each draft stays a draft'. ( $faceBad === [] ? '' : ': '. implode( ', ', $faceBad ) ),
+	$faceBad === [] && count( $faceKinds ) + count( $faceCore ) === 12 && count( $faceKinds ) >= 9 && $nextOf( $thisYear ) === $faceNext );
+
+$faceOnes = [ "\u{1F642}", "\u{1F600}", "\u{2764}", "\u{263A}", "\u{2665}", "a \u{1F642} b", "\u{1F600}\u{FE0F}" ];
+
+check( 'what iconv turns into a sign of its own is named like the character the code page cannot carry at all, and what the code page has - the copyright sign, the registered sign, the trade mark - is none',
+	array_filter( $faceOnes, static fn( string $one ): bool => Glyphs::first( $one ) === null ) === [] && Glyphs::first( "a \u{1F642} b" ) === "\u{1F642}" && Glyphs::first( "\u{A9} \u{AE} \u{2122} \u{2026} \u{20AC}" ) === null );
+
+$faceSettings = [ docAnswer( $web, 'crm/settings-save', [ 'tax_id' => '12/'. $face ] ), docAnswer( $web, 'crm/settings-save', [ 'bank_name' => 'Bank '. $face ] ), docAnswer( $web, 'crm/settings-save', [ 'currency' => $face ] ) ];
+
+check( 'the particulars of the seller the PDF prints refuse an emoji when they are saved: the tax number, the name of the bank and the currency',
+	$faceSettings === [ '400 crm_documents_particular_tax_id', '400 crm_documents_particular_bank_name', '400 crm_documents_setting' ] && [ docSetting( $web, 'tax_id' ), docSetting( $web, 'bank_name' ), docSetting( $web, 'currency' ) ] === $particularsBefore );
+
+// A document that was finalised before is not touched: its file is made a second time from what it holds, and the same bytes come out - the check of the finalising does not look at it. The document of the test is finalised with a clean client and
+// then given the frozen client of one with an emoji in the company, the way an older version froze it, and its file and the hash of its row are made from that
+$oldClient = docClient( $web, [ 'company' => 'Old Firm', 'name' => 'Ada Old', 'street' => 'Weg 1' ] );
+$oldFinal = docFinal( $web, 'invoice', $oldClient );
+$oldFrozen = (array) Documents::get( $web, (int) $oldFinal['id'] )['client'];
+$oldFrozen['company'] = 'Old Firm '. $face;
+Db::exec( $web, 'UPDATE documents SET client_json = :client WHERE id = :id', [ 'client' => json_encode( $oldFrozen, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ), 'id' => (int) $oldFinal['id'] ] );
+$oldRow = (array) Documents::get( $web, (int) $oldFinal['id'] );
+$oldBytes = \Nino\Modules\CrmDocuments\Render::bytes( $web, [ 'state' => 'open', 'client' => $oldRow['client'], 'lines' => $oldRow['lines'] ] + $oldRow, $oldRow['lines'], $oldRow['client'] );
+$oldFile = \Nino\Filesystem::path( $web, $oldRow['pdf_path'] );
+file_put_contents( $oldFile, $oldBytes['bytes'] );
+Db::exec( $web, 'UPDATE documents SET pdf_sha256 = :sha WHERE id = :id', [ 'sha' => hash( 'sha256', $oldBytes['bytes'] ), 'id' => (int) $oldFinal['id'] ] );
+$oldTaken = [ hash_file( 'sha256', $oldFile ), docRow( $web, (int) $oldFinal['id'] ) ];
+unlink( $oldFile );
+$oldRestore = docPost( $web, 'crm-documents/restore-file', [ 'id' => $oldFinal['id'] ] );
+
+check( 'a document that was finalised before, with an emoji in its frozen client, has its file made a second time with the very bytes it had: nothing of the check of the finalising reaches it, and its row is as it was',
+	is_array( $oldBytes ) === true && docCode( $oldRestore ) === '200 -' && is_file( $oldFile ) === true && hash_file( 'sha256', $oldFile ) === $oldTaken[0] && docRow( $web, (int) $oldFinal['id'] ) === $oldTaken[1] && ( $oldRestore[1]['differs'] ?? [ 'x' ] ) === [] && ( $oldRow['client']['company'] ?? '' ) === 'Old Firm '. $face && ( $oldRestore[1]['restored'] ?? [] ) === [ basename( $oldFile ) ] );
+
 // A text is kept in the normal form C where the extension is there: a letter and its accent pasted as two characters is the one character the sheet has
 $decomposed = "Mu\u{0308}ller";
 
@@ -3206,6 +3429,20 @@ check( 'a save, a deletion and a finalising of a draft that do not name the vers
 	&& docCode( docPost( $web, 'crm-documents/remove', [ 'id' => $versionId, 'version' => null ] ) ) === '400 crm_documents_format' && docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => $versionId, 'version' => null ] ) ) === '400 crm_documents_format'
 	&& Documents::get( $web, $versionId )['state'] === 'draft' );
 
+// A save whose answer was lost is stored all the same: the next save names the version it had and is refused, and the answer holds what is stored - the surface tells that write from the write of another window by it
+$lostDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Lost answer', 'qty' => '1', 'price' => '10,00' ] ] ] );
+$lostAt = (int) $lostDraft['version'];
+$lostFirst = docPost( $web, 'crm-documents/save', [ 'id' => $lostDraft['id'], 'version' => (string) $lostAt, 'buyer_reference' => 'FIRST-1' ] );
+$lostNext = docPost( $web, 'crm-documents/save', [ 'id' => $lostDraft['id'], 'version' => (string) $lostAt, 'buyer_reference' => 'SECOND-2' ] );
+
+check( 'a save from the version that a save before it had - that one was stored and its answer never came - is the 409 that writes nothing, and the answer holds the draft as it is stored: the text, the lines and the version of the save that was lost, and credit_before',
+	docCode( $lostFirst ) === '200 -' && docCode( $lostNext ) === '409 crm_documents_draft_changed' && ( $lostNext[1]['document']['buyer_reference'] ?? '' ) === 'FIRST-1' && ( $lostNext[1]['document']['version'] ?? -1 ) === $lostAt + 1 && ( $lostNext[1]['document']['lines'][0]['title'] ?? '' ) === 'Lost answer'
+	&& array_key_exists( 'credit_before', $lostNext[1] ) === true && Documents::get( $web, (int) $lostDraft['id'] )['buyer_reference'] === 'FIRST-1' && ( $lostFirst[1]['document'] ?? [] ) !== [] );
+
+$lostThen = docPost( $web, 'crm-documents/save', [ 'id' => $lostDraft['id'], 'version' => (string) ( $lostNext[1]['document']['version'] ?? -1 ), 'buyer_reference' => 'SECOND-2' ] );
+
+check( '...and from the version of that answer the next save is written', docCode( $lostThen ) === '200 -' && Documents::get( $web, (int) $lostDraft['id'] )['buyer_reference'] === 'SECOND-2' && Documents::get( $web, (int) $lostDraft['id'] )['version'] === $lostAt + 2 );
+
 $nextNumber = $nextOf( $thisYear );
 $oldFinalise = docPost( $web, 'crm-documents/finalise', [ 'id' => $versionId, 'version' => (string) $readAt ] );
 $oldRemove = docPost( $web, 'crm-documents/remove', [ 'id' => $versionId, 'version' => (string) $readAt ] );
@@ -3214,11 +3451,13 @@ check( 'a draft that was written since is neither finalised nor deleted from the
 	docCode( $oldFinalise ) === '409 crm_documents_draft_changed' && docCode( $oldRemove ) === '409 crm_documents_draft_changed' && $nextOf( $thisYear ) === $nextNumber && Documents::get( $web, $versionId )['state'] === 'draft'
 	&& docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => $versionId, 'version' => '1' ] ) ) === '200 -' );
 
-$notesDoc = docPost( $web, 'crm-documents/save', [ 'id' => $versionId, 'notes' => 'a note', 'version' => null ] );
+$notesNoVersion = docPost( $web, 'crm-documents/save', [ 'id' => $versionId, 'notes' => 'a note', 'version' => null ] );
+$notesUnwritten = Documents::get( $web, $versionId )['notes'] !== 'a note';
+$notesDoc = docPost( $web, 'crm-documents/save', [ 'id' => $versionId, 'notes' => 'a note', 'version' => (string) Documents::get( $web, $versionId )['version'] ] );
 $goneDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ $line ] ] );
 
-check( 'a finalised document takes its notes with no version, and a draft is deleted from the version it has',
-	docCode( $notesDoc ) === '200 -' && docCode( docPost( $web, 'crm-documents/remove', [ 'id' => $goneDraft['id'], 'version' => (string) $goneDraft['version'] ] ) ) === '200 -' && Documents::get( $web, (int) $goneDraft['id'] ) === null );
+check( 'a finalised document takes its notes from the version it has - with none the 400 and nothing written - and a draft is deleted from the version it has',
+	docCode( $notesNoVersion ) === '400 crm_documents_format' && ( $notesNoVersion[1]['field'] ?? '' ) === 'version' && $notesUnwritten === true && docCode( $notesDoc ) === '200 -' && docCode( docPost( $web, 'crm-documents/remove', [ 'id' => $goneDraft['id'], 'version' => (string) $goneDraft['version'] ] ) ) === '200 -' && Documents::get( $web, (int) $goneDraft['id'] ) === null );
 
 // A credit note that is a draft is given what its invoice has given back with every answer of a save, so that the surface does not rest on what it read when it opened
 $cbInvoice = docFinal( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Credit', 'qty' => '1', 'price' => '10,00', 'vat_rate' => 0 ] ] ] );

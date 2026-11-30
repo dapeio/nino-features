@@ -782,7 +782,7 @@ const yes = function( w ) {
 		&& inMain( fromDrafts, '#export-all-years' ).length === 1 && textOf( inMain( fromDrafts, '#export-all-years' )[0] ) === texts['doc.export-all-years'] && inMain( fromDrafts, '#export-csv' ).length === 0 && inMain( fromDrafts, '#documents-chips button[aria-selected="true"]' )[0].dataset.chip === 'drafts' );
 	const tiled = open( { hash : '#overview' } );
 	await settle();
-	check( '...the tile of what was paid counts by the day of payment, says so, and leads to the paid invoices of the list of the year, whose number is another thing', hasText( inMain( tiled, '#tile-paid' )[0], texts['doc.tile-paid-count'].replace( '%s', '1' ) ) && inMain( tiled, '#tile-paid' )[0].getAttribute( 'href' ) === '#documents/paid/2026' );
+	check( '...the tile of what was paid counts by the day of payment, says so, and leads to the paid invoices of the list of the year, whose number is another thing', hasText( inMain( tiled, '#tile-paid' )[0], texts['doc.tile-paid-count-one'].replace( '%s', '1' ) ) && inMain( tiled, '#tile-paid' )[0].getAttribute( 'href' ) === '#documents/paid/2026' );
 	check( '...and the tiles of the overview are links to those addresses', inMain( tiled, '#tile-open' )[0].getAttribute( 'href' ) === '#documents/open/all' && inMain( tiled, '#tile-overdue' )[0].getAttribute( 'href' ) === '#documents/overdue/all' );
 	const fromTileOpen = open( { hash : '#documents/open/all' } );
 	await settle();
@@ -836,7 +836,7 @@ const yes = function( w ) {
 		&& hasText( inMain( w, '#selection-paid' )[0], '(2)' ) && inMain( w, '#selection-remind' )[0].disabled === true && hasText( inMain( w, '#selection-pdfs' )[0], '(3)' ) );
 	click( w, inMain( w, '#selection-paid' )[0] );
 	await settle();
-	check( '...marking as paid asks for the day first, and names how many of the choice are no invoice that was sent', w.dialogs.length === 1 && hasText( w.dialogs[0], 'Rechnungen' ) && hasText( w.dialogs[0], '1 der Auswahl' ) );
+	check( '...marking as paid asks for the day first, and names how many of the choice are no invoice that was sent', w.dialogs.length === 1 && hasText( w.dialogs[0], 'Rechnungen' ) && hasText( w.dialogs[0], texts['doc.select-paid-skipped-one'] ) );
 	yes( w );
 	await settle();
 	await settle();
@@ -852,6 +852,39 @@ const yes = function( w ) {
 	await settle();
 	await settle();
 	check( '...a document the server refuses is named with its sentence in the toast, the others went through, and the refused one stays chosen', refusing.all( 'crm-documents/state' ).length === 2 && hasText( refusing.toast, 'R-2026-0003' ) && hasText( refusing.toast, texts['error.crm_documents_state'] ) && inMain( refusing, 'input[data-pick="6"]' )[0].checked === true );
+
+	// a choice of one document says one: the singular of the words, in both languages
+	const said = function( locale, key, ...given ) {
+
+		let text = own[locale][key];
+
+		given.forEach( function( value ) { text = text.replace( '%s', String( value ) ) } );
+
+		return text;
+	};
+
+	for( const locale of [ 'de_DE', 'en_US' ] ) {
+
+		const oneChoice = open( { hash : '#documents', locale : locale } );
+		await settle();
+		inMain( oneChoice, 'input[data-pick]' ).filter( function( box ) { return box.dataset.pick === '6' } ).forEach( function( box ) { box.checked = true; fire( box, 'change', { target : box } ) } );
+		click( oneChoice, inMain( oneChoice, '#selection-paid' )[0] );
+		await settle();
+		yes( oneChoice );
+		await settle();
+		await settle();
+		check( 'in '+ locale+ ' one invoice marked as paid is said in the singular: "1 of 1 invoice", not "1 of 1 invoices"', hasText( oneChoice.toast, said( locale, 'doc.select-paid-done-one', 1, 1 ) ) && hasText( oneChoice.toast, said( locale, 'doc.select-paid-done', 1, 1 ) ) === false );
+
+		const oneChase = open( { hash : '#documents', locale : locale } );
+		await settle();
+		inMain( oneChase, 'input[data-pick]' ).filter( function( box ) { return box.dataset.pick === '3' } ).forEach( function( box ) { box.checked = true; fire( box, 'change', { target : box } ) } );
+		click( oneChase, inMain( oneChase, '#selection-remind' )[0] );
+		await settle();
+		yes( oneChase );
+		await settle();
+		await settle();
+		check( '...so is one reminder noted: "1 of 1 reminder"', hasText( oneChase.toast, said( locale, 'doc.select-remind-done-one', 1, 1 ) ) && hasText( oneChase.toast, said( locale, 'doc.select-remind-done', 1, 1 ) ) === false );
+	}
 
 	// the ZIP of a choice
 	const zipper = open( { hash : '#documents' } );
@@ -879,7 +912,172 @@ const yes = function( w ) {
 	type( inMain( card, '#notes' )[0], '<b>new</b> notes', false );
 	click( card, inMain( card, '#notes-save' )[0] );
 	await settle();
-	check( '...a note with markup in it is posted as it is typed and shown as text', card.last( 'crm-documents/save' ).data.notes === '<b>new</b> notes' && Object.keys( card.last( 'crm-documents/save' ).data ).sort().join() === 'id,notes' && inMain( card, '#notes b' ).length === 0 );
+	check( '...a note with markup in it is posted as it is typed and shown as text', card.last( 'crm-documents/save' ).data.notes === '<b>new</b> notes' && Object.keys( card.last( 'crm-documents/save' ).data ).sort().join() === 'id,notes,version' && card.last( 'crm-documents/save' ).data.version === '4' && inMain( card, '#notes b' ).length === 0 );
+
+
+	// the notes are written from the version that was read, as a draft is: a write of another window is told with what is stored, a write of this window whose answer was lost is no write of another
+	const notesOf = function( over ) {
+		const held = Object.assign( { notes : 'Call on Monday', version : 4, saves : 0, lose : 0 }, over || {} );
+		held.answers = answers( { 'crm-documents/save' : function( data ) {
+
+			held.saves++;
+
+			if( data.version !== String( held.version ) )
+				return [ 409, { error : 'x', code : 'crm_documents_notes_changed', field : 'notes', document : full( 3, { version : held.version, notes : held.notes } ), credit_before : null } ];
+
+			held.version++;
+			held.notes = data.notes;
+
+			return held.saves <= held.lose ? 'offline' : [ 200, { document : full( 3, { version : held.version, notes : held.notes } ), credit_before : null } ];
+		} } );
+
+		return held;
+	};
+	const openNotes = async function( held ) {
+		const w = open( { hash : '#document-3', answers : held.answers } );
+		await settle();
+		click( w, inMain( w, '[data-tab="notes"]' )[0] );
+		await settle();
+		return w;
+	};
+	const twoHeld = notesOf();
+	const two = await openNotes( twoHeld );
+	twoHeld.notes = 'Written in the other window';
+	twoHeld.version = 5;
+	type( inMain( two, '#notes' )[0], 'Typed in this window', false );
+	click( two, inMain( two, '#notes-save' )[0] );
+	await settle();
+	check( 'the notes of a finalised document written in another window since they were read are refused with what is stored: the sentence of the refusal, the stored text beside what was typed, nothing is written and the typed text is still in the field',
+		two.all( 'crm-documents/save' ).length === 1 && hasText( inMain( two, '#notes-between' )[0], texts['error.crm_documents_notes_changed'] ) && textOf( inMain( two, '#notes-theirs' )[0] ) === 'Written in the other window' && inMain( two, '#notes' )[0].value === 'Typed in this window'
+		&& twoHeld.notes === 'Written in the other window' && two.toast.children.length === 0 );
+	click( two, inMain( two, '#notes-save' )[0] );
+	await settle();
+	check( '...until the person decides nothing more is posted', two.all( 'crm-documents/save' ).length === 1 );
+	click( two, inMain( two, '#notes-mine' )[0] );
+	await settle();
+	check( '...the button for the own version posts it from the version that is stored, and then the notes are the own ones and the question is gone', two.all( 'crm-documents/save' ).length === 2 && two.last( 'crm-documents/save' ).data.version === '5' && two.last( 'crm-documents/save' ).data.notes === 'Typed in this window'
+		&& twoHeld.notes === 'Typed in this window' && inMain( two, '#notes-between' )[0].children.length === 0 && hasText( two.toast, texts['doc.notes-done'] ) );
+
+	const takeHeld = notesOf();
+	const take = await openNotes( takeHeld );
+	takeHeld.notes = 'Stored elsewhere';
+	takeHeld.version = 5;
+	type( inMain( take, '#notes' )[0], 'Typed here', false );
+	click( take, inMain( take, '#notes-save' )[0] );
+	await settle();
+	click( take, inMain( take, '#notes-take' )[0] );
+	await settle();
+	check( '...and the button for the stored version puts it in the field and posts nothing; what was typed goes by this button and by no other', take.all( 'crm-documents/save' ).length === 1 && inMain( take, '#notes' )[0].value === 'Stored elsewhere' && inMain( take, '#notes-between' )[0].children.length === 0 && takeHeld.notes === 'Stored elsewhere' );
+	type( inMain( take, '#notes' )[0], 'Typed after', false );
+	click( take, inMain( take, '#notes-save' )[0] );
+	await settle();
+	check( '...the next save of the notes names the version that was stored', take.last( 'crm-documents/save' ).data.version === '5' && takeHeld.notes === 'Typed after' && takeHeld.version === 6 );
+
+	const lostNotes = notesOf( { lose : 1 } );
+	const lostN = await openNotes( lostNotes );
+	type( inMain( lostN, '#notes' )[0], 'Lost answer', false );
+	click( lostN, inMain( lostN, '#notes-save' )[0] );
+	await settle();
+	click( lostN, inMain( lostN, '#notes-save' )[0] );
+	await settle();
+	check( 'a save of the notes whose answer was lost is stored all the same, and the same text saved a second time is no write of another window: no question, no sentence, the toast says the notes are saved', lostN.all( 'crm-documents/save' ).length === 2 && lostNotes.notes === 'Lost answer' && lostNotes.version === 5
+		&& inMain( lostN, '#notes-between' )[0].children.length === 0 && hasText( lostN.toast, texts['doc.notes-done'] ) );
+	const sameNotes = notesOf();
+	const sameN = await openNotes( sameNotes );
+	sameNotes.notes = 'Same words';
+	sameNotes.version = 5;
+	type( inMain( sameN, '#notes' )[0], 'Same words', false );
+	click( sameN, inMain( sameN, '#notes-save' )[0] );
+	await settle();
+	check( '...and the very text that is stored already, written in another window, is nothing to decide: refused once, then taken with its version, no question', sameN.all( 'crm-documents/save' ).length === 1 && inMain( sameN, '#notes-between' )[0].children.length === 0 && hasText( sameN.toast, texts['doc.notes-done'] ) );
+	const lostMore = notesOf( { lose : 1 } );
+	const lostM = await openNotes( lostMore );
+	type( inMain( lostM, '#notes' )[0], 'First text', false );
+	click( lostM, inMain( lostM, '#notes-save' )[0] );
+	await settle();
+	type( inMain( lostM, '#notes' )[0], 'Second text', false );
+	click( lostM, inMain( lostM, '#notes-save' )[0] );
+	await settle();
+	check( '...and another text after it is posted from the stored version, and is what the notes are', lostM.all( 'crm-documents/save' ).length === 3 && lostM.last( 'crm-documents/save' ).data.version === '5' && lostMore.notes === 'Second text' && inMain( lostM, '#notes-between' )[0].children.length === 0 );
+
+	// two answers lost one after the other: the first save was stored, the second was refused for it and its refusal was lost as well - the third is refused for the first, which is the text of this window
+	const twiceHeld = { notes : 'Call on Monday', version : 4, saves : 0 };
+	twiceHeld.answers = answers( { 'crm-documents/save' : function( data ) {
+
+		twiceHeld.saves++;
+
+		if( data.version !== String( twiceHeld.version ) )
+			return twiceHeld.saves === 2 ? 'offline' : [ 409, { error : 'x', code : 'crm_documents_notes_changed', field : 'notes', document : full( 3, { version : twiceHeld.version, notes : twiceHeld.notes } ), credit_before : null } ];
+
+		twiceHeld.version++;
+		twiceHeld.notes = data.notes;
+
+		return twiceHeld.saves === 1 ? 'offline' : [ 200, { document : full( 3, { version : twiceHeld.version, notes : twiceHeld.notes } ), credit_before : null } ];
+	} } );
+	const twice = await openNotes( twiceHeld );
+	for( const text of [ 'Twice first', 'Twice second', 'Twice third' ] ) {
+		type( inMain( twice, '#notes' )[0], text, false );
+		click( twice, inMain( twice, '#notes-save' )[0] );
+		await settle();
+	}
+	check( 'two saves of the notes whose answers were lost, one after the other, and a third that is refused for the text of the first: the text that is stored is this window\'s own, so there is no question and no sentence, and the third text is saved from the stored version',
+		twice.all( 'crm-documents/save' ).length === 4 && inMain( twice, '#notes-between' )[0].children.length === 0 && inMain( twice, '#notes-mine' ).length === 0 && twiceHeld.notes === 'Twice third' && twiceHeld.version === 6 && hasText( twice.toast, texts['doc.notes-done'] ) );
+
+	// what was typed stays when another tab is opened and the tab of the notes is open once more: with the question standing as well as without it
+	const tabHeld = notesOf();
+	const tabbed = await openNotes( tabHeld );
+	type( inMain( tabbed, '#notes' )[0], 'Typed before the tab', false );
+	click( tabbed, inMain( tabbed, '[data-tab="history"]' )[0] );
+	await settle();
+	click( tabbed, inMain( tabbed, '[data-tab="notes"]' )[0] );
+	await settle();
+	check( 'a click on another tab while the notes hold text that is not saved does not drop it: the field has the typed text when the tab is opened a second time, and nothing is posted', inMain( tabbed, '#notes' )[0].value === 'Typed before the tab' && tabbed.all( 'crm-documents/save' ).length === 0 );
+	click( tabbed, inMain( tabbed, '#notes-save' )[0] );
+	await settle();
+	check( '...and it is saved from there, from the version that was read', tabbed.last( 'crm-documents/save' ).data.notes === 'Typed before the tab' && tabbed.last( 'crm-documents/save' ).data.version === '4' && tabHeld.notes === 'Typed before the tab' );
+	click( tabbed, inMain( tabbed, '[data-tab="history"]' )[0] );
+	await settle();
+	click( tabbed, inMain( tabbed, '[data-tab="notes"]' )[0] );
+	await settle();
+	check( '...and once saved, the tab opened a second time shows the notes as they are stored', inMain( tabbed, '#notes' )[0].value === 'Typed before the tab' && tabbed.all( 'crm-documents/save' ).length === 1 );
+	const tabConflictHeld = notesOf();
+	const tabConflict = await openNotes( tabConflictHeld );
+	tabConflictHeld.notes = 'Written in the other window';
+	tabConflictHeld.version = 5;
+	type( inMain( tabConflict, '#notes' )[0], 'Typed while the question stands', false );
+	click( tabConflict, inMain( tabConflict, '#notes-save' )[0] );
+	await settle();
+	click( tabConflict, inMain( tabConflict, '[data-tab="lines"]' )[0] );
+	await settle();
+	click( tabConflict, inMain( tabConflict, '[data-tab="notes"]' )[0] );
+	await settle();
+	check( 'the same with the question standing: the text that was typed is in the field when the tab is opened a second time, the stored text of the other window is not put in its place, and nothing is posted',
+		inMain( tabConflict, '#notes' )[0].value === 'Typed while the question stands' && tabConflict.all( 'crm-documents/save' ).length === 1 && tabConflictHeld.notes === 'Written in the other window' );
+	click( tabConflict, inMain( tabConflict, '#notes-save' )[0] );
+	await settle();
+	check( '...and a save from there meets the stored text with the question, so that the person says which stands', tabConflict.all( 'crm-documents/save' ).length === 2 && inMain( tabConflict, '#notes-mine' ).length === 1 && textOf( inMain( tabConflict, '#notes-theirs' )[0] ) === 'Written in the other window' );
+
+	// the focus goes to the field of the notes when a button of the question is gone
+	const focusHeld = notesOf();
+	const focusMine = await openNotes( focusHeld );
+	focusHeld.notes = 'Stored elsewhere';
+	focusHeld.version = 5;
+	type( inMain( focusMine, '#notes' )[0], 'Typed here', false );
+	click( focusMine, inMain( focusMine, '#notes-save' )[0] );
+	await settle();
+	click( focusMine, inMain( focusMine, '#notes-mine' )[0] );
+	await settle();
+	check( 'after "save my version" the focus stands on the field of the notes, as the button that had it is gone', inMain( focusMine, '#notes-mine' ).length === 0 && inMain( focusMine, '#notes' )[0].focused === true );
+	const focusTakeHeld = notesOf();
+	const focusTake = await openNotes( focusTakeHeld );
+	focusTakeHeld.notes = 'Stored elsewhere';
+	focusTakeHeld.version = 5;
+	type( inMain( focusTake, '#notes' )[0], 'Typed here', false );
+	click( focusTake, inMain( focusTake, '#notes-save' )[0] );
+	await settle();
+	click( focusTake, inMain( focusTake, '#notes-take' )[0] );
+	await settle();
+	check( '...and after the button for the stored version', inMain( focusTake, '#notes-take' ).length === 0 && inMain( focusTake, '#notes' )[0].focused === true );
 
 	click( card, inMain( card, '#primary' )[0] );
 	await settle();
@@ -1112,14 +1310,22 @@ const yes = function( w ) {
 	await settle();
 	check( 'a draft that was written in another window is told: the sentence of the server, the head says so, a button reloads, and what was typed here is still on the screen', changed.all( 'crm-documents/save' ).length === 1 && hasText( inMain( changed, '#message' )[0], texts['error.crm_documents_draft_changed'] ) && textOf( inMain( changed, '#saved' )[0] ) === texts['doc.editor-stale']
 		&& inMain( changed, '#reload' ).length === 1 && byId( changed, 'f-buyer_reference' ).value === 'Mine' );
-	type( byId( changed, 'f-buyer_reference' ), 'Mine again' );
+	type( byId( changed, 'f-buyer_reference' ), 'Mine, typed on' );
 	await settle();
 	click( changed, inMain( changed, '#finalise' )[0] );
 	await settle();
 	check( '...nothing more is saved from here, however much is typed or left, and the finalising asks nothing and posts nothing', changed.all( 'crm-documents/save' ).length === 1 && changed.all( 'crm-documents/finalise' ).length === 0 && changed.dialogs.length === 0 && inMain( changed, '#finalise' )[0].disabled === false );
 	click( changed, inMain( changed, '#reload' )[0] );
 	await settle();
-	check( '...the button reloads the draft from the server, and the editor saves again', changed.all( 'crm-documents/get' ).length === 2 );
+	check( '...the button asks before it drops what was typed here: nothing is loaded and the typed text is still there while the question stands, and a no leaves both as they are', changed.dialogs.length === 1 && hasText( changed.dialogs[0], texts['doc.reload-text'] ) && changed.all( 'crm-documents/get' ).length === 1 && byId( changed, 'f-buyer_reference' ).value === 'Mine, typed on' );
+	click( changed, all( changed.dialogs[0], '.btn' )[0] );
+	await settle();
+	check( '...a no loads nothing, keeps the text and the sentence, and nothing is saved from here', changed.all( 'crm-documents/get' ).length === 1 && byId( changed, 'f-buyer_reference' ).value === 'Mine, typed on' && inMain( changed, '#reload' ).length === 1 && changed.all( 'crm-documents/save' ).length === 1 );
+	click( changed, inMain( changed, '#reload' )[0] );
+	await settle();
+	yes( changed );
+	await settle();
+	check( '...a yes reloads the draft from the server, and the editor saves', changed.all( 'crm-documents/get' ).length === 2 );
 
 	const finChanged = open( { hash : '#draft-9', answers : answers( { 'crm-documents/finalise' : function() { return [ 409, { error : 'x', code : 'crm_documents_draft_changed', field : 'id' } ] } } ) } );
 	await settle();
@@ -1128,6 +1334,125 @@ const yes = function( w ) {
 	yes( finChanged );
 	await settle();
 	check( 'a finalising that is refused because the draft was written elsewhere says so as well, and stops the saves from here', inMain( finChanged, '#reload' ).length === 1 && textOf( inMain( finChanged, '#saved' )[0] ) === texts['doc.editor-stale'] && inMain( finChanged, '#finalise' )[0].disabled === false );
+
+	// a save whose answer is lost is stored all the same: the next save names the version it had and meets its own write - the server says what is stored, and where that is what this window posted nothing is written elsewhere
+	const serverOf = function( lostFirst ) {
+		const held = { version : 4, reference : '', saves : 0 };
+		held.answers = answers( { 'crm-documents/save' : function( data ) {
+
+			held.saves++;
+
+			if( data.version !== String( held.version ) )
+				return [ 409, { error : 'x', code : 'crm_documents_draft_changed', field : 'id', document : full( 9, { version : held.version, buyer_reference : held.reference } ), credit_before : null } ];
+
+			held.version++;
+			held.reference = data.buyer_reference;
+
+			return held.saves === 1 && lostFirst === true ? 'offline' : [ 200, { document : full( 9, { version : held.version, buyer_reference : held.reference } ), credit_before : null } ];
+		} } );
+
+		return held;
+	};
+	const lostHeld = serverOf( true );
+	const lost = open( { hash : '#draft-9', answers : lostHeld.answers } );
+	await settle();
+	type( byId( lost, 'f-buyer_reference' ), 'L-1' );
+	await settle();
+	check( 'a save whose answer is lost is told as not stored: the head says the draft is changed, and the server has it all the same', lost.all( 'crm-documents/save' ).length === 1 && lostHeld.reference === 'L-1' && lostHeld.version === 5 && hasText( inMain( lost, '#saved' )[0], texts['doc.editor-changed'] ) );
+	type( byId( lost, 'f-buyer_reference' ), 'L-2' );
+	await settle();
+	check( '...the next save names the version it had and is refused for the write that is its own: what is stored is what was posted before, so nothing is told as written elsewhere, nothing is dropped, and the save goes on from the stored version',
+		lost.all( 'crm-documents/save' ).length === 3 && lost.all( 'crm-documents/save' )[1].data.version === '4' && lost.last( 'crm-documents/save' ).data.version === '5' && lost.last( 'crm-documents/save' ).data.buyer_reference === 'L-2'
+		&& inMain( lost, '#reload' ).length === 0 && inMain( lost, '#message' )[0].children.length === 0 && byId( lost, 'f-buyer_reference' ).value === 'L-2' && lostHeld.reference === 'L-2' && lostHeld.version === 6 );
+	check( '...and the head says it is stored, as of the answer of the last save', hasText( inMain( lost, '#saved' )[0], 'Gespeichert um' ) && textOf( inMain( lost, '#saved' )[0] ) !== texts['doc.editor-stale'] );
+
+	const sameHeld = serverOf( true );
+	const same = open( { hash : '#draft-9', answers : sameHeld.answers } );
+	await settle();
+	type( byId( same, 'f-buyer_reference' ), 'S-1' );
+	await settle();
+	fire( byId( same, 'f-buyer_reference' ), 'blur', { target : byId( same, 'f-buyer_reference' ) } );
+	await settle();
+	check( 'a save that is posted a second time with the very text that was stored but never answered is told as stored: one refusal for its own write, no sentence, no button to reload, and the head says it is saved', same.all( 'crm-documents/save' ).length === 2 && inMain( same, '#reload' ).length === 0
+		&& inMain( same, '#message' )[0].children.length === 0 && hasText( inMain( same, '#saved' )[0], 'Gespeichert um' ) && sameHeld.version === 5 );
+
+	const otherHeld = serverOf( false );
+	const other = open( { hash : '#draft-9', answers : otherHeld.answers } );
+	await settle();
+	otherHeld.version = 5;
+	otherHeld.reference = 'Theirs';
+	type( byId( other, 'f-buyer_reference' ), 'Mine' );
+	await settle();
+	check( 'a save that is refused for a write of another window - what is stored is no state this window posted - is the conflict: the sentence, the head and the button, nothing is posted a second time, and what was typed is on the screen', other.all( 'crm-documents/save' ).length === 1 && inMain( other, '#reload' ).length === 1
+		&& textOf( inMain( other, '#saved' )[0] ) === texts['doc.editor-stale'] && byId( other, 'f-buyer_reference' ).value === 'Mine' && otherHeld.reference === 'Theirs' );
+	type( byId( other, 'f-buyer_reference' ), 'Mine, typed on' );
+	await settle();
+	check( '...and what is typed after it posts nothing more', other.all( 'crm-documents/save' ).length === 1 && otherHeld.version === 5 );
+
+	const mixHeld = serverOf( true );
+	const mix = open( { hash : '#draft-9', answers : mixHeld.answers } );
+	await settle();
+	type( byId( mix, 'f-buyer_reference' ), 'M-1' );
+	await settle();
+	mixHeld.reference = 'Elsewhere';
+	mixHeld.version = 6;
+	type( byId( mix, 'f-buyer_reference' ), 'M-2' );
+	await settle();
+	check( 'a save whose answer was lost and a write of another window after it: what is stored is neither state this window posted, so it is the conflict and nothing is overwritten', mix.all( 'crm-documents/save' ).length === 2 && inMain( mix, '#reload' ).length === 1 && mixHeld.reference === 'Elsewhere' && byId( mix, 'f-buyer_reference' ).value === 'M-2' );
+
+	// what the save that was lost stored is compared with what the answer says is stored as the server stores it: a text without the characters that show nothing and in the normal form C, a title and a line text trimmed and an input not, a quantity and a price by what they are worth
+	const baseLines = full( 9 ).lines;
+	const withLine = function( over ) { return [ Object.assign( {}, baseLines[0], over ), baseLines[1] ] };
+	const meet = async function( what, field, text, stored, elsewhere ) {
+
+		const held = { version : 4, saves : 0, over : {} };
+		held.answers = answers( { 'crm-documents/save' : function( data ) {
+
+			held.saves++;
+
+			if( data.version !== String( held.version ) )
+				return [ 409, { error : 'x', code : 'crm_documents_draft_changed', field : 'id', document : full( 9, Object.assign( { version : held.version }, held.over ) ), credit_before : null } ];
+
+			held.version++;
+			held.over = Object.assign( {}, stored, held.saves === 1 ? {} : { buyer_reference : data.buyer_reference } );
+
+			return held.saves === 1 ? 'offline' : [ 200, { document : full( 9, Object.assign( { version : held.version }, held.over ) ), credit_before : null } ];
+		} } );
+
+		const w = open( { hash : '#draft-9', answers : held.answers } );
+		await settle();
+		type( byId( w, field ), text );
+		await settle();
+
+		if( elsewhere !== undefined ) {
+			held.over = elsewhere;
+			held.version = 6;
+		}
+
+		type( byId( w, 'f-buyer_reference' ), 'Z-'+ what );
+		await settle();
+
+		return { saves : w.all( 'crm-documents/save' ).length, question : inMain( w, '#reload' ).length === 1, stored : held.over.buyer_reference };
+	};
+	const kept = { buyer_reference : '' };
+	const meetings = [
+		[ 'the quantity as it is worth: 1,000 is the 1 that is stored', 'f-lines.0.qty', '1,000', Object.assign( { lines : withLine( { qty : 1000 } ) }, kept ), undefined, false ],
+		[ 'the title in the normal form C and without what shows nothing', 'f-lines.0.title', 'Café­​', Object.assign( { lines : withLine( { title : 'Café' } ) }, kept ), undefined, false ],
+		[ 'a title with blanks at its ends, which the server trims', 'f-lines.0.title', '  Mixing  ', Object.assign( { lines : withLine( { title : 'Mixing' } ) }, kept ), undefined, false ],
+		[ 'an input with blanks at its ends, which the server keeps', 'f-inputs.intro', '  Text A1\n\n', Object.assign( { inputs : { intro : '  Text A1\n\n' } }, kept ), undefined, false ],
+		[ 'the quantity another window wrote', 'f-lines.0.qty', '3', Object.assign( { lines : withLine( { qty : 3000 } ) }, kept ), Object.assign( { lines : withLine( { qty : 4000 } ) }, kept ), true ],
+		[ 'the price another window wrote', 'f-lines.0.price', '81,00', Object.assign( { lines : withLine( { price_net : 8100 } ) }, kept ), Object.assign( { lines : withLine( { price_net : 8200 } ) }, kept ), true ],
+		[ 'an input another window wrote with blanks at its ends', 'f-inputs.intro', 'Text A1', Object.assign( { inputs : { intro : 'Text A1' } }, kept ), Object.assign( { inputs : { intro : '  Text A1\n\n' } }, kept ), true ],
+		[ 'a title another window wrote', 'f-lines.0.title', 'Mixing', Object.assign( { lines : withLine( { title : 'Mixing' } ) }, kept ), Object.assign( { lines : withLine( { title : 'Mastering' } ) }, kept ), true ],
+	];
+
+	for( const meeting of meetings ) {
+
+		const seen = await meet( meeting[0], meeting[1], meeting[2], meeting[3], meeting[4] );
+
+		check( 'a save whose answer was lost, then '+ meeting[0]+ ': '+ ( meeting[5] === true ? 'what is stored is the write of another window - the question, nothing is posted over it' : 'what is stored is what was posted - no question, the save goes on from the stored version' ),
+			meeting[5] === true ? seen.saves === 2 && seen.question === true && seen.stored !== 'Z-'+ meeting[0] : seen.saves === 3 && seen.question === false && seen.stored === 'Z-'+ meeting[0] );
+	}
 
 	// what was refused is the state that was sent: when the person typed on, the sentence is not shown and the state that stands is sent
 	let refusals = 0;
@@ -1270,6 +1595,24 @@ const yes = function( w ) {
 	const proj = open( { hash : '#project-12-documents' } );
 	await settle();
 	check( 'the tab of a project lists the documents that name it, and a menu of a new document starts with the project; the fact counts them and the open offers', proj.all( 'crm-documents/list' ).some( function( call ) { return call.data.project === '12' } ) && inMain( proj, '#client-documents-list tbody tr' ).length === 1 );
+	for( const locale of [ 'de_DE', 'en_US' ] ) {
+
+		const overview = open( { hash : '#overview', locale : locale } );
+		const openOne = open( { hash : '#overview', locale : locale, answers : answers( { 'crm/overview' : function() { return [ 200, { summary : { clients : 3 }, needs : [], packages : { 'crm-documents' : { summary : Object.assign( {}, SUMMARY, { count : 1 } ), recent : DOCS.slice( 0, 3 ), currency : '€' } } } ] } } ) } );
+		const factOne = open( { hash : '#project-12', locale : locale, answers : answers( { 'crm-documents/list' : function() { return [ 200, listBody( { documents : DOCS.filter( function( one ) { return one.id === 11 } ) } ) ] } } ) } );
+		const factMany = open( { hash : '#project-12', locale : locale, answers : answers( { 'crm-documents/list' : function() { return [ 200, listBody() ] } } ) } );
+		const terms = open( { hash : '#document-3', locale : locale, answers : answers( { 'crm-documents/get' : function() { return [ 200, getBody( 3, { document : { due_date : '2026-10-29' } } ) ] } } ) } );
+		const termsMany = open( { hash : '#document-3', locale : locale } );
+		await settle();
+
+		check( 'in '+ locale+ ' the tiles of the first screen say one in the singular - one invoice overdue, one offer waiting, one paid - and a count that is not one in the plural',
+			hasText( inMain( overview, '#tile-overdue' )[0], said( locale, 'doc.tile-overdue-count-one', 1, '@' ).split( '@' )[0] ) && hasText( inMain( overview, '#tile-offers' )[0], said( locale, 'doc.tile-offers-count-one', 1 ) )
+			&& hasText( inMain( openOne, '#tile-open' )[0], said( locale, 'doc.tile-open-count-one', 1 ) ) && hasText( inMain( openOne, '#tile-open' )[0], said( locale, 'doc.tile-open-count', 1 ) ) === false && hasText( inMain( overview, '#tile-paid' )[0], said( locale, 'doc.tile-paid-count-one', 1 ) ) && hasText( inMain( overview, '#tile-open' )[0], said( locale, 'doc.tile-open-count', 3 ) ) );
+		check( '...the fact of a project says "1 document" and "1 offer open" for one, the plural for more', hasText( inMain( factOne, '#project-documents-fact' )[0], said( locale, 'doc.fact-documents-count-one', 1 ) ) && hasText( inMain( factOne, '#project-documents-fact' )[0], said( locale, 'doc.fact-offers-open-one', 1 ) )
+			&& hasText( inMain( factOne, '#project-documents-fact' )[0], said( locale, 'doc.fact-documents-count', 1 ) ) === false && hasText( inMain( factMany, '#project-documents-fact' )[0], said( locale, 'doc.fact-documents-count', DOCS.length ) ) );
+		check( '...and the payment terms of one day say "1 day", of fourteen days "14 days"', texts_of( inMain( terms, '.state-note' ) ).join( ' ' ).includes( said( locale, 'doc.totals-terms-one', 1 ) ) && texts_of( inMain( terms, '.state-note' ) ).join( ' ' ).includes( said( locale, 'doc.totals-terms', 1 ) ) === false && texts_of( inMain( termsMany, '.state-note' ) ).join( ' ' ).includes( said( locale, 'doc.totals-terms', 14 ) ) );
+	}
+
 	click( proj, all( proj.main, '#client-documents-tab .menu [role="menuitem"]' )[0] );
 	check( '...a click on a kind of document goes to its editor with the client and the project chosen: #new-invoice-k1-p12', proj.location.hash === '#new-invoice-k1-p12' );
 
