@@ -240,8 +240,12 @@ function themesCall( array &$appData, string $action, array $data = [] ): array 
 	unset( $appData['./nino/themes/own'] );
 
 	// A change of an own theme says which state of it it was made on: the stamp open gives, unless the call names its own (null: none)
-	if( in_array( $action, [ 'themes/save', 'themes/delete', 'themes/apply', 'themes/duplicate' ], true ) === true && array_key_exists( 'base', $data ) === false && str_starts_with( (string) ( $data['theme'] ?? '' ), 'own:' ) === true )
+	if( in_array( $action, [ 'themes/save', 'themes/delete', 'themes/apply', 'themes/duplicate', 'themes/picture' ], true ) === true && array_key_exists( 'base', $data ) === false && str_starts_with( (string) ( $data['theme'] ?? '' ), 'own:' ) === true )
 		$data['base'] = (string) ( ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'theme' => $data['theme'] ], 'themes/open' )[1]['stamp'] ?? '' );
+
+	// A picture says which picture it was made on: the stamp of the picture open gives, unless the call names its own (null: none)
+	if( $action === 'themes/picture' && array_key_exists( 'pictureBase', $data ) === false && str_starts_with( (string) ( $data['theme'] ?? '' ), 'own:' ) === true )
+		$data['pictureBase'] = (string) ( ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'theme' => $data['theme'] ], 'themes/open' )[1]['pictureStamp'] ?? '' );
 
 	// A change that posts the brand says which state of it it was made on: the stamp the list gives, unless the call names its own
 	if( in_array( $action, [ 'themes/save', 'themes/save-as', 'themes/brand' ], true ) === true && array_key_exists( 'brand', $data ) === true && array_key_exists( 'brandBase', $data ) === false )
@@ -466,8 +470,8 @@ foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( dirnam
 check( 'no file of the feature names a glob flag that only some systems define'. ( $named === [] ? '' : ' - '. implode( ', ', $named ) ), $named === [] );
 
 $panels = \Nino\Admin\Admin::panels( $appData );
-check( 'the API is a panel of the workbench, with the right /_admin/themes/manage, and its twenty-one actions are the ones the workbench dispatches', isset( $panels['themes'] ) === true && $panels['themes']['class'] === \Nino\Modules\Themes\Admin::class
-	&& \Nino\Modules\Themes\Admin::perm() === '/_admin/themes/manage' && array_keys( \Nino\Modules\Themes\Admin::actions() ) === [ 'themes/list', 'themes/open', 'themes/preview', 'themes/thumb', 'themes/save', 'themes/save-as', 'themes/duplicate', 'themes/brand', 'themes/apply', 'themes/keep', 'themes/restore', 'themes/export', 'themes/export-blocks', 'themes/blocks', 'themes/blocks-take', 'themes/delete', 'themes/upload-check', 'themes/upload', 'themes/upload-drop', 'themes/upload-own', 'themes/remove' ]
+check( 'the API is a panel of the workbench, with the right /_admin/themes/manage, and its twenty-two actions are the ones the workbench dispatches', isset( $panels['themes'] ) === true && $panels['themes']['class'] === \Nino\Modules\Themes\Admin::class
+	&& \Nino\Modules\Themes\Admin::perm() === '/_admin/themes/manage' && array_keys( \Nino\Modules\Themes\Admin::actions() ) === [ 'themes/list', 'themes/open', 'themes/preview', 'themes/thumb', 'themes/save', 'themes/picture', 'themes/save-as', 'themes/duplicate', 'themes/brand', 'themes/apply', 'themes/keep', 'themes/restore', 'themes/export', 'themes/export-blocks', 'themes/blocks', 'themes/blocks-take', 'themes/delete', 'themes/upload-check', 'themes/upload', 'themes/upload-drop', 'themes/upload-own', 'themes/remove' ]
 	&& array_diff( array_keys( \Nino\Modules\Themes\Admin::actions() ), array_keys( \Nino\Admin\Admin::actions( $appData ) ) ) === [] );
 
 $source = (string) file_get_contents( $featureDir. '/Admin/Admin.php' ). (string) file_get_contents( $featureDir. '/Store/Store.php' );
@@ -1395,7 +1399,7 @@ function themesEmpties( mixed $value, string $path, array &$found ): void {
 }
 
 // The lists an answer of the panel may have empty; every other empty thing in it is a map and is an object
-$lists = '~^(?:themes\.#\.frames|rejected|pages|cssFaults|cssRule|cssFindings|cssFindings\.#\.params|notes|groups\.[a-z-]+\.(?:knobs|components)|brand\.(?:unavailable|named))$~D';
+$lists = '~^(?:themes\.#\.frames|rejected|pages|cssFaults|cssRule|cssFindings|cssFindings\.#\.params|notes|groups\.[a-z-]+\.(?:knobs|components)|brand\.(?:unavailable|named)|details\.unreadable)$~D';
 $arrays = [];
 
 foreach( [ 'list' => $listed, 'open' => $openedShipped, 'open of an own theme' => $opened, 'preview' => $previewed ] as $name => $answer ) {
@@ -1422,7 +1426,7 @@ check( 'a name that a card has is taken, whatever its case: 409 and the name of 
 foreach( [ '', '   ', '!!!', str_repeat( 'x', 61 ), "two\nlines", "nul\0byte" ] as $name ) {
 
 	[ $status, $body ] = themesCall( $site, 'themes/save-as', [ 'mix' => themesMix( $name, [] ) ] );
-	$bad[] = $status === 400 && in_array( $body['code'], [ 'themes_mix', 'themes_name' ], true ) === true;
+	$bad[] = $status === 400 && in_array( $body['code'], [ 'themes_mix', 'themes_name', 'themes_name_words' ], true ) === true;
 }
 check( 'a name is text of one to 60 characters in one line with a letter or a digit in it: six that are not are 400', count( $bad ) === 6 && array_unique( $bad ) === [ true ] && count( glob( themesOwn( $site ). '/*', GLOB_ONLYDIR ) ) === 2 );
 
@@ -1551,6 +1555,11 @@ namespace {
 	\Nino\Modules::callModules( $appData, 'init' );
 	if( $config['action'] === 'restore' )
 		\Nino\Modules\Themes\Store::restore( $appData );
+	else if( $config['action'] === 'picture' )
+		\Nino\Modules\Themes\Store::commit( $appData, static function( array &$appData, string $next ) use ( $config ): ?array {
+			$current = \Nino\Modules\Themes\Reader::own( $appData, true )['themes'][$config['key']];
+			return is_string( \Nino\Modules\Themes\Mix::picture( $appData, $config['key'], $current, base64_decode( $config['picture'] ) ) ) === true ? [ 500, 'the picture could not be written', '', [], '' ] : null;
+		} );
 	else
 		\Nino\Modules\Themes\Store::commit( $appData, static function( array &$appData, string $next ) use ( $config ): ?array {
 			\Nino\Filesystem::putFileContent( $appData, $next. '/active.json', [ 'theme' => $config['theme'], 'mix' => \Nino\Modules\Themes\Mix::of( $appData, $config['theme'] ) ] );
@@ -1803,6 +1812,7 @@ $every = [
 	'themes/open'			=> [ 'theme' => 'craft-probe' ],
 	'themes/preview'	=> [ 'mix' => [ 'parts' => [ 'section' => [ 'from' => 'craft-probe' ] ] ] ],
 	'themes/save'			=> [ 'theme' => 'own:x', 'mix' => themesMix( 'X', [] ) ],
+	'themes/picture'	=> [ 'theme' => 'own:x', 'remove' => true ],
 	'themes/thumb'		=> [ 'theme' => 'craft-probe' ],
 	'themes/save-as'	=> [ 'mix' => themesMix( 'X', [] ) ],
 	'themes/duplicate'	=> [ 'theme' => 'craft-probe', 'name' => 'X' ],
@@ -1822,8 +1832,8 @@ foreach( $every as $action => $data ) {
 	$answers[$action] = [ $status, $body ];
 }
 
-check( 'Nr. 9: an account that has not the right - the Editor of the starter site has not - gets 403 on every one of the fifteen actions, and nothing is read or written: no state, no stylesheet, no draft, no cache of the themes, nothing held by the session',
-	count( $answers ) === 15 && array_filter( $answers, static fn( array $answer ): bool => $answer[0] !== 403 ) === [] && is_dir( $state ) === false && is_file( ninoSandboxDir( $site ). '/private/assets/theme.css' ) === false
+check( 'Nr. 9: an account that has not the right - the Editor of the starter site has not - gets 403 on every one of the sixteen actions, and nothing is read or written: no state, no stylesheet, no draft, no cache of the themes, nothing held by the session',
+	count( $answers ) === 16 && array_filter( $answers, static fn( array $answer ): bool => $answer[0] !== 403 ) === [] && is_dir( $state ) === false && is_file( ninoSandboxDir( $site ). '/private/assets/theme.css' ) === false
 	&& is_dir( ninoSandboxDir( $site ). '/private/data/theme/.cache' ) === false && isset( $_SESSION[$site['./nino/uid']]['/nino/preview/themes'] ) === false && isset( $_SESSION[$site['./nino/uid']]['/nino/preview/themes-pictures'] ) === false );
 
 \Nino\Auth::logoutUser( $site );
@@ -1899,7 +1909,7 @@ $refused = [];
 foreach( $bad as $what => $mix ) {
 
 	[ $status, $body ] = themesCall( $site, 'themes/save-as', [ 'mix' => array_merge( [ 'name' => 'X' ], $mix ) ] );
-	$refused[$what] = $status === 400 && in_array( $body['code'], [ 'themes_mix', 'themes_name' ], true ) === true && strlen( $body['error'] ) < 400 && str_contains( json_encode( $body ), "\0" ) === false && str_contains( $body['error'], ninoSandboxDir( $site ) ) === false;
+	$refused[$what] = $status === 400 && in_array( $body['code'], [ 'themes_mix', 'themes_name', 'themes_name_words' ], true ) === true && strlen( $body['error'] ) < 400 && str_contains( json_encode( $body ), "\0" ) === false && str_contains( $body['error'], ninoSandboxDir( $site ) ) === false;
 }
 
 check( 'Nr. 10: a mix that holds a name that is no slug, a path, a step beyond two or no whole number, a knob that is no knob, a brand, a key of its own, a null byte or a css too long is 400 with the code and a sentence of a few words - '. count( $bad ). ' of them, each', count( $refused ) === count( $bad ) && array_filter( $refused, static fn( bool $ok ): bool => $ok === false ) === [] );
@@ -2488,18 +2498,24 @@ $before = $open( 'own:lindner' )['mix'];
 [ $list ] = themesCall( $site, 'themes/save', [ 'theme' => 'own:lindner', 'mix' => $other, 'base' => [ $next['stamp'] ] ] );
 check( 'K. the second tab - which opened the theme before the first wrote it - is told 409 themes_changed, with the name, and so is a request that posts no stamp, an empty one or a list: nothing is written', $stale === 409 && $body['code'] === 'themes_changed' && $body['params'] === [ 'Lindner' ] && $body['field'] === 'theme' && $none === 409 && $empty === 409 && $list === 409 && $open( 'own:lindner' )['mix'] === $before );
 [ $over ] = themesCall( $site, 'themes/save', [ 'theme' => 'own:lindner', 'mix' => $other, 'base' => $open( 'own:lindner' )['stamp'] ] );
-check( 'K. the one who is told takes the stamp that stands now and writes over it, which is how Overwrite goes', $over === 200 && $open( 'own:lindner' )['mix']['css'] === '.k { color: blue; }' );
+check( 'K. the one who is told takes the stamp that stands and writes over it, which is how Overwrite goes', $over === 200 && $open( 'own:lindner' )['mix']['css'] === '.k { color: blue; }' );
 
 // the stamp is what the files of the theme say: a change by hand to a part is another stamp, and a file that is none of a theme's is not in it
 $folder = themesOwn( $site, 'lindner' );
 $stamped = $open( 'own:lindner' )['stamp'];
 file_put_contents( $folder. '/README.md', 'notes' );
 $withReadme = $open( 'own:lindner' )['stamp'];
+file_put_contents( $folder. '/LICENSE.txt', 'terms' );
+$withLicence = $open( 'own:lindner' )['stamp'];
+file_put_contents( $folder. '/preview.webp', 'picture' );
+$withPicture = $open( 'own:lindner' )['stamp'];
+@unlink( $folder. '/preview.webp' );
+@unlink( $folder. '/LICENSE.txt' );
 $partCss = (string) file_get_contents( $folder. '/parts/section/part.css' );
 file_put_contents( $folder. '/parts/section/part.css', $partCss. "\n/* by hand */\n" );
 $byHand = $open( 'own:lindner' )['stamp'];
 file_put_contents( $folder. '/parts/section/part.css', $partCss );
-check( 'K. the stamp is what the files of the theme say, not what the mix says: a part that was changed by hand is another stamp - and the same bytes are the same stamp again - and a readme, which is no file the reader names, is not in it', $withReadme === $stamped && $byHand !== $stamped && $open( 'own:lindner' )['stamp'] === $stamped );
+check( 'K. the stamp is what the files of the theme say, not what the mix says: a part that was changed by hand is another stamp - and the same bytes are the same stamp - and so is a readme or a licence, which the settings of the theme hold, while the picture, which is written by a request of its own, is not in it', $withReadme !== $stamped && $withLicence !== $withReadme && $withPicture === $withLicence && $byHand !== $withReadme && $open( 'own:lindner' )['stamp'] === $withReadme );
 @unlink( $folder. '/README.md' );
 
 // two answers: the stamp is looked at whatever force says, and force is looked at whatever the stamp says
@@ -2583,8 +2599,8 @@ foreach( \Nino\Modules\Themes\Brand::KEYS as $key )
 $own = static fn( array $set ): array => array_merge( $none, array_map( static fn( string $value ): array => [ 'own' => true, 'value' => $value ], $set ) );
 
 $list = $listOf();
-check( 'L. the list tells the panel what the API takes: the longest css and name, the stamp of the state and the one of the brand - so that it holds nothing of its own - and the fonts there are',
-	$list['limits'] === [ 'css' => \Nino\Modules\Themes\Mix::CSS_LENGTH, 'name' => \Nino\Modules\Themes\Mix::NAME_LENGTH, 'key' => \Nino\Components::NAME_LENGTH ] && $list['limits']['css'] === 65536 && $list['limits']['name'] === 60
+check( 'L. the list tells the panel what the API takes: the longest css, name, description, text of a licence or readme and picture, the stamp of the state and the one of the brand - so that it holds nothing of its own - and the fonts there are',
+	$list['limits'] === [ 'css' => \Nino\Modules\Themes\Mix::CSS_LENGTH, 'name' => \Nino\Modules\Themes\Mix::NAME_LENGTH, 'key' => \Nino\Components::NAME_LENGTH, 'description' => \Nino\Blocks::MAX_DESCRIPTION, 'text' => \Nino\Packages::MAX_TEXT - 1, 'picture' => \Nino\Images::limits()['bytes'], 'pictureTypes' => \Nino\Modules\Themes\Picture::writes( $site ) === true ? [ 'png', 'jpeg', 'webp' ] : [ 'webp' ] ] && $list['limits']['css'] === 65536 && $list['limits']['name'] === 60
 	&& $list['state'] === '' && is_string( $list['brandStamp'] ) === true && strlen( $list['brandStamp'] ) === 64 && array_column( $list['fonts'], 'key' ) === [ 'system-sans', 'system-serif', 'system-mono', 'open-sans' ] );
 
 // -- what a draft says of the brand: where the values come from, and the colours
@@ -3069,10 +3085,10 @@ foreach( [
 	'a name that is taken, as a card is called' => [ [ 'theme' => 'nino', 'name' => 'Lindner (copy)' ], 409, 'themes_name_taken', 'name' ],
 	'a name that is taken in upper case and with other spaces' => [ [ 'theme' => 'nino', 'name' => 'LINDNER   ( COPY )' ], 409, 'themes_name_taken', 'name' ],
 	'a name with no letter or digit' => [ [ 'theme' => 'nino', 'name' => '(*)' ], 400, 'themes_name', 'name' ],
-	'no name' => [ [ 'theme' => 'nino', 'name' => '' ], 400, 'themes_mix', 'name' ],
-	'a name of 61 characters' => [ [ 'theme' => 'nino', 'name' => str_repeat( 'n', 61 ) ], 400, 'themes_mix', 'name' ],
-	'a name with a line break' => [ [ 'theme' => 'nino', 'name' => "a\nb" ], 400, 'themes_mix', 'name' ],
-	'a name that is no text' => [ [ 'theme' => 'nino', 'name' => [ 'a' ] ], 400, 'themes_mix', 'name' ],
+	'no name' => [ [ 'theme' => 'nino', 'name' => '' ], 400, 'themes_name_words', 'name' ],
+	'a name of 61 characters' => [ [ 'theme' => 'nino', 'name' => str_repeat( 'n', 61 ) ], 400, 'themes_name_words', 'name' ],
+	'a name with a line break' => [ [ 'theme' => 'nino', 'name' => "a\nb" ], 400, 'themes_name_words', 'name' ],
+	'a name that is no text' => [ [ 'theme' => 'nino', 'name' => [ 'a' ] ], 400, 'themes_name_words', 'name' ],
 	'a theme that is none' => [ [ 'theme' => 'nope', 'name' => 'Nope' ], 404, 'themes_unknown', 'theme' ],
 	'an own theme that is none' => [ [ 'theme' => 'own:nope', 'name' => 'Nope' ], 404, 'themes_unknown', 'theme' ],
 	'a path for an own theme' => [ [ 'theme' => 'own:../x', 'name' => 'Nope' ], 404, 'themes_unknown', 'theme' ],
@@ -3089,7 +3105,7 @@ foreach( [
 		$refused[] = $what. ' ('. $got. ' '. ( $answer['code'] ?? '' ). ')';
 }
 
-check( 'M. what is refused is refused as the other actions refuse it, with the field the screen shows it at - a name that is taken or says nothing, a name too long or in more than one line, a theme that is none, a stamp that is not the one of the theme or none at all - and nothing is written'. ( $refused === [] ? '' : ' - '. implode( ', ', $refused ) ),
+check( 'M. what is refused is refused as the other actions refuse it, with the field the screen shows it at - a name that is taken or says nothing, a name too long or in more than one line (themes_name_words), a theme that is none, a stamp that is not the one of the theme or none at all - and nothing is written'. ( $refused === [] ? '' : ' - '. implode( ', ', $refused ) ),
 	$refused === [] && \Nino\Modules\Themes\Store::stamp( $dup ) === $state0 && is_dir( $dupState. '/building' ) === false );
 
 // the log says what was done and to what, on one line
@@ -3738,10 +3754,11 @@ check( 'P. reading: the name of a theme that has a text for each language is one
 $keptMix['name'] = 'Kept and renamed';
 [ $status, $body ] = themesCall( $own, 'themes/save', [ 'theme' => 'own:kept', 'mix' => $keptMix ] );
 $json = json_decode( (string) file_get_contents( $hand. '/theme.json' ), true );
-check( 'P. writing: a theme that was put there by hand and is saved over keeps its version and its description, whatever its name is now - the key stays the name of the folder - and what the mix does not say: the licence, the readme, the picture, the blocks and the part of a group no feature brings',
-	$status === 200 && $json['key'] === 'kept' && $json['version'] === '2.3.4' && $json['description'] === [ 'en_US' => 'Kept', 'de_DE' => 'Behalten' ] && $json['name'] === 'Kept and renamed' && (string) file_get_contents( $hand. '/LICENSE.txt' ) === 'licence' && (string) file_get_contents( $hand. '/README.md' ) === 'readme'
+[ $keptWork, $keptOther ] = \Nino\Modules\Themes\Mix::locales( $own );
+check( 'P. writing: a theme that was put there by hand and is saved over keeps its version and its description, and the name in the language the rename is not in, whatever its name is - the key stays the name of the folder - and what the mix does not say: the licence, the readme, the picture, the blocks and the part of a group no feature brings',
+	$status === 200 && $json['key'] === 'kept' && $json['version'] === '2.3.4' && $json['description'] === [ 'en_US' => 'Kept', 'de_DE' => 'Behalten' ] && $json['name'] === array_replace( [ 'en_US' => 'Kept theme', 'de_DE' => 'Behaltenes Theme' ], [ $keptWork => 'Kept and renamed' ] ) && (string) file_get_contents( $hand. '/LICENSE.txt' ) === 'licence' && (string) file_get_contents( $hand. '/README.md' ) === 'readme'
 	&& (string) file_get_contents( $hand. '/preview.webp' ) === 'picture' && is_file( $hand. '/blocks/b1/block.json' ) === true && is_file( $hand. '/parts/no-such-group/part.json' ) === true && is_file( $hand. '/parts/section/part.json' ) === true );
-check( 'P. writing: a theme is renamed by saving it under the name: the folder - the key - is the one it was, and a name that has a locale for each language is the one text it is now', is_dir( $ownDir. '/kept-and-renamed' ) === false && array_values( array_filter( themesCall( $own, 'themes/list' )[1]['themes'], static fn( array $theme ): bool => $theme['key'] === 'own:kept' ) )[0]['name'] === 'Kept and renamed' );
+check( 'P. writing: a theme is renamed by saving it under the name: the folder - the key - is the one it was, and the card has the new name', is_dir( $ownDir. '/kept-and-renamed' ) === false && array_values( array_filter( themesCall( $own, 'themes/list' )[1]['themes'], static fn( array $theme ): bool => $theme['key'] === 'own:kept' ) )[0]['name'] === 'Kept and renamed' );
 
 // a copy takes the licence, the readme, the blocks - and not the picture, which is the one of the theme it is made of
 [ $status, $body ] = themesCall( $own, 'themes/duplicate', [ 'theme' => 'own:kept', 'name' => 'Kept copy' ] );
@@ -4169,7 +4186,7 @@ themesCall( $own, 'themes/save', [ 'theme' => 'own:mapped', 'mix' => $mappedMix 
 $kept = json_decode( (string) file_get_contents( $mapped. '/theme.json' ), true )['name'];
 $mappedMix['name'] = 'Renamed';
 themesCall( $own, 'themes/save', [ 'theme' => 'own:mapped', 'mix' => $mappedMix ] );
-check( 'P. writing: a theme whose name has a text for each language keeps them when it is saved with the name it has - and is the one text when it is renamed', $kept === [ 'en_US' => 'Mapped', 'de_DE' => 'Abgebildet' ] && json_decode( (string) file_get_contents( $mapped. '/theme.json' ), true )['name'] === 'Renamed' );
+check( 'P. writing: a theme whose name has a text for each language keeps them when it is saved with the name it has - and keeps the one of the language the rename is not in when it is renamed', $kept === [ 'en_US' => 'Mapped', 'de_DE' => 'Abgebildet' ] && json_decode( (string) file_get_contents( $mapped. '/theme.json' ), true )['name'] === array_replace( [ 'en_US' => 'Mapped', 'de_DE' => 'Abgebildet' ], [ $keptWork => 'Renamed' ] ) );
 \Nino\Filesystem::removeDir( $mapped );
 unset( $own['./nino/themes/own'] );
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -4714,6 +4731,523 @@ echo "\nR. The brand travels with an own theme: written by every way an own them
 		$stale === 409 && $without === 409 && $withoutBody['code'] === 'themes_brand_changed' && \Nino\Modules\Themes\Store::stamp( $f ) === $stateStamp );
 	[ $plain ] = themesCall( $f, 'themes/apply', [ 'theme' => 'band-probe', 'follow' => [] ] );
 	check( 'R. an apply that follows no key asks for no stamp of the brand and changes no value of it', $plain === 200 && json_decode( (string) file_get_contents( $fState. '/current/brand.json' ), true )['tone'] === [ 'own' => true, 'value' => 'cool' ] );
+} )();
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nS. The details and the picture of an own theme: version, words in each language, licence, readme - saved with the theme - and the picture, a request of its own\n";
+
+( static function(): void {
+
+	global $root, $killer;
+
+	$jsonOf = static fn( array $site, string $key ): array => (array) json_decode( (string) file_get_contents( themesOwn( $site, $key ). '/theme.json' ), true );
+	$checked = static function( array &$site, string $key ): bool {
+		unset( $site['./nino/themes/own'] );
+		return \Nino\Packages::check( $site, \Nino\Packages::THEME, themesFiles( themesOwn( $site, $key ) ) ) === null;
+	};
+	$opened = static fn( array &$site, string $theme ): array => themesCall( $site, 'themes/open', [ 'theme' => $theme ] )[1];
+	$bytes = static function( array $site, string $key ): array {
+
+		$files = [];
+
+		foreach( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( themesOwn( $site ), FilesystemIterator::SKIP_DOTS ) ) as $file )
+			if( $file->isFile() === true )
+				$files[substr( (string) $file, strlen( themesOwn( $site ) ) )] = hash_file( 'sha256', (string) $file );
+
+		ksort( $files );
+
+		return $files;
+	};
+	$leftovers = static fn( array $site ): array => array_values( array_filter( (array) scandir( themesOwn( $site ) ), static fn( string $name ): bool => $name !== '.' && $name !== '..' && str_starts_with( $name, '.' ) === true ) );
+
+	$t = themesSite();
+	ninoUser( $t, 'designer@example.com' );
+	[ $work, $other ] = \Nino\Modules\Themes\Mix::locales( $t );
+	[ $status ] = themesCall( $t, 'themes/save-as', [ 'mix' => themesMix( 'Robin', [ 'page' => [ 'from' => 'band-probe' ] ] ) ] );
+	$folder = themesOwn( $t, 'robin' );
+
+	// -- reading: a theme made before the details were there opens with them, and nothing is written for them
+	$first = $opened( $t, 'own:robin' );
+	$filesBefore = array_keys( $bytes( $t, 'robin' ) );
+	check( 'S. an own theme opens with its details: the version, the name in the other language - none where the name is one text -, the description in each language - the one text of a description that is one - and no licence and no readme, with the two languages the name is said in: the one of the field of the name and the other',
+		$status === 200 && $first['details'] === [ 'version' => '1.0.0', 'other' => '', 'description' => [ 'de_DE' => 'Robin', 'en_US' => 'Robin' ], 'licence' => '', 'readme' => '', 'unreadable' => [], 'locales' => [ $work, $other ] ] && $first['picture'] === ''
+		&& in_array( $work, [ 'de_DE', 'en_US' ], true ) === true && $other !== $work && isset( $opened( $t, 'band-probe' )['details'] ) === false && isset( $opened( $t, 'band-probe' )['picture'] ) === false );
+	[ $status ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $first['mix'] ] );
+	$filesPlain = array_keys( $bytes( $t, 'robin' ) );
+	[ $status2 ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $first['mix'], 'details' => [ 'version' => '1.0.0', 'licence' => '', 'readme' => '' ] ] );
+	check( 'S. a theme that has none of the details - the folder of a theme made before the details were there - is saved with the name it has, and with the details it has, and no file is made that nobody asked for, by a save that names no detail or by one that names them empty: no licence, no readme, no picture',
+		$status === 200 && $status2 === 200 && array_intersect( [ 'LICENSE.txt', 'README.md', 'preview.webp' ], array_map( 'basename', $filesBefore ) ) === [] && $filesPlain === $filesBefore && array_keys( $bytes( $t, 'robin' ) ) === $filesBefore && $leftovers( $t ) === [] );
+
+	// -- writing: every detail saved and read back, in the form of a package
+	$details = [ 'version' => '1.1.0', 'other' => 'Robin (en)', 'description' => [ 'de_DE' => 'Ein Rotkehlchen.', 'en_US' => 'A robin.' ], 'licence' => "Licence text\r\nsecond line\r\n\r\n", 'readme' => "# Robin\n\nA readme.\n" ];
+	[ $status, $body ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $first['mix'], 'details' => $details ] );
+	$json = $jsonOf( $t, 'robin' );
+	check( 'S. a save with the details writes them as a package holds them: the version in theme.json, the name and the description as a text for each language - the name of the field in its language, the other beside it - the licence as LICENSE.txt and the readme as README.md, each with one line end behind the text and the line ends of the text as one kind',
+		$status === 200 && $json['version'] === '1.1.0' && $json['name'] == [ $work => 'Robin', $other => 'Robin (en)' ] && $json['description'] === [ 'de_DE' => 'Ein Rotkehlchen.', 'en_US' => 'A robin.' ]
+		&& (string) file_get_contents( $folder. '/LICENSE.txt' ) === "Licence text\nsecond line\n" && (string) file_get_contents( $folder. '/README.md' ) === "# Robin\n\nA readme.\n" );
+	$reopened = $opened( $t, 'own:robin' );
+	check( 'S. what was saved is read back by open: every field as it was written - the licence and the readme without the line end of the file - and the stamp of the answer is the one a save over it needs',
+		$reopened['details'] === [ 'version' => '1.1.0', 'other' => 'Robin (en)', 'description' => [ 'de_DE' => 'Ein Rotkehlchen.', 'en_US' => 'A robin.' ], 'licence' => "Licence text\nsecond line", 'readme' => "# Robin\n\nA readme.", 'unreadable' => [], 'locales' => [ $work, $other ] ]
+		&& $reopened['mix']['name'] === 'Robin' && $reopened['stamp'] === $body['stamp'] );
+	check( 'S. the folder is a package the kernel takes - Packages::check() finds nothing - and what the panel holds a package to as well - the words are held to Upload::refuse(), the rule an export is held to', $checked( $t, 'robin' ) === true && \Nino\Modules\Themes\Upload::refuse( $json ) === null );
+
+	// the name in each language survives the saves, and the two never contradict: the field of the name is the language it is said in
+	$mix = $reopened['mix'];
+	$mix['name'] = 'Robin Redbreast';
+	[ $status ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix ] );
+	$json = $jsonOf( $t, 'robin' );
+	check( 'S. a rename keeps the name in the other language: the field of the name changes the name in its language and nothing of the other, with or without the details posted - and the card, which reads the language of the site, says the new name',
+		$status === 200 && $json['name'] == [ $work => 'Robin Redbreast', $other => 'Robin (en)' ] && $opened( $t, 'own:robin' )['mix']['name'] === 'Robin Redbreast' && $opened( $t, 'own:robin' )['details']['other'] === 'Robin (en)' );
+	[ $status ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => [ 'other' => '' ] ] );
+	check( 'S. a name in the other language that is emptied is no name in it: the one name is for both languages, as one text - and a name that is the same in both is one text too', $status === 200 && $jsonOf( $t, 'robin' )['name'] === 'Robin Redbreast' );
+	[ $status ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => [ 'other' => 'Rotkehlchen' ] ] );
+	$hand = themesHand( $t, 'hand', [ 'section' => 'craft-probe' ], '', [ 'name' => [ 'en_US' => 'Hand', 'de_DE' => 'Hand DE', 'fr_FR' => 'Main' ], 'description' => [ 'en_US' => 'Hand made', 'fr_FR' => 'Fait main' ] ] );
+	$handMix = $opened( $t, 'own:hand' )['mix'];
+	$handMix['name'] = 'Hand renamed';
+	themesCall( $t, 'themes/save', [ 'theme' => 'own:hand', 'mix' => $handMix, 'details' => [ 'other' => 'Hand DE neu' ] ] );
+	$handJson = $jsonOf( $t, 'hand' );
+	check( 'S. a name in a language the panel does not speak - the one of a theme that was put there by hand - stays where it is written, with its description in that language: only the two languages of the panel are changed',
+		$status === 200 && $handJson['name'] === array_replace( [ 'en_US' => 'Hand', 'de_DE' => 'Hand DE', 'fr_FR' => 'Main' ], [ $work => 'Hand renamed', $other => 'Hand DE neu' ] ) && $handJson['description'] === [ 'en_US' => 'Hand made', 'fr_FR' => 'Fait main' ] );
+	\Nino\Filesystem::removeDir( $hand );
+
+	// a part of the details that is not named is as the folder has it
+	themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => $details ] );
+	$before = $jsonOf( $t, 'robin' );
+	[ $status ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => [ 'version' => '1.2.0' ] ] );
+	$after = $jsonOf( $t, 'robin' );
+	check( 'S. a request that names the version alone changes the version alone: the words, the licence and the readme are as the folder has them',
+		$status === 200 && $after['version'] === '1.2.0' && $after['name'] === $before['name'] && $after['description'] === $before['description'] && (string) file_get_contents( $folder. '/LICENSE.txt' ) === "Licence text\nsecond line\n" && (string) file_get_contents( $folder. '/README.md' ) === "# Robin\n\nA readme.\n" );
+
+	// an empty licence or readme: no file; and an empty description is the name
+	[ $status ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => [ 'licence' => "  \n", 'readme' => '', 'description' => [ 'de_DE' => '', 'en_US' => '' ] ] ] );
+	check( 'S. a licence or a readme that says nothing - empty, or no more than blanks - is no file: the one that was there is gone, and a description that is empty in both languages is the name',
+		$status === 200 && is_file( $folder. '/LICENSE.txt' ) === false && is_file( $folder. '/README.md' ) === false && $jsonOf( $t, 'robin' )['description'] === $jsonOf( $t, 'robin' )['name'] && $checked( $t, 'robin' ) === true );
+	[ $status ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => [ 'description' => [ 'de_DE' => 'Nur deutsch', 'en_US' => '' ] ] ] );
+	check( 'S. a description that has a text for one language only is that text for both, as one text', $status === 200 && $jsonOf( $t, 'robin' )['description'] === 'Nur deutsch' );
+
+	// a licence that is there and cannot be read as a text stays as it is until a text is put in its place
+	file_put_contents( $folder. '/LICENSE.txt', str_repeat( 'x', 70000 ) );
+	$unread = $opened( $t, 'own:robin' );
+	themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $unread['mix'], 'details' => [ 'version' => '1.3.0' ] ] );
+	$kept = strlen( (string) file_get_contents( $folder. '/LICENSE.txt' ) );
+	check( 'S. a licence the folder has and a package may not hold - longer than 64 KB, or no text - is told by open, as no text, and stays in the folder as it is when the details are saved without it; a text put in its place replaces it',
+		$unread['details']['licence'] === '' && $unread['details']['unreadable'] === [ 'licence' ] && $kept === 70000
+		&& themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $unread['mix'], 'details' => [ 'licence' => 'Short' ] ] )[0] === 200 && (string) file_get_contents( $folder. '/LICENSE.txt' ) === "Short\n" );
+	unlink( $folder. '/LICENSE.txt' );
+
+	// -- the limits, each with its code and a sentence that names the field; nothing is written
+	$mix = $opened( $t, 'own:robin' )['mix'];
+	$digest = $bytes( $t, 'robin' );
+	$long = static fn( int $n ): string => str_repeat( 'a', $n );
+	$refusals = [
+		'a version of two numbers'			=> [ [ 'version' => '1.1' ], 'themes_details_version', 'version' ],
+		'a version with a word'				=> [ [ 'version' => 'next' ], 'themes_details_version', 'version' ],
+		'a version of a number that is a list'	=> [ [ 'version' => [ '1.1.0' ] ], 'themes_details_version', 'version' ],
+		'a version of five digits'			=> [ [ 'version' => '10000.0.0' ], 'themes_details_version', 'version' ],
+		'a name in the other language of 61 characters'	=> [ [ 'other' => $long( 61 ) ], 'themes_details_other', 'other' ],
+		'a name with a tag'						=> [ [ 'other' => 'a <b> c' ], 'themes_details_other', 'other' ],
+		'a name with a call'					=> [ [ 'other' => 'see [[/x/y]]' ], 'themes_details_other', 'other' ],
+		'a name in two lines'					=> [ [ 'other' => "a\nb" ], 'themes_details_other', 'other' ],
+		'a name that is no text'				=> [ [ 'other' => 5 ], 'themes_details_other', 'other' ],
+		'a description of 241 characters'	=> [ [ 'description' => [ 'de_DE' => 'ok', 'en_US' => $long( 241 ) ] ], 'themes_details_description', 'description' ],
+		'a description with a tag'			=> [ [ 'description' => [ 'de_DE' => '<i>x</i>', 'en_US' => 'ok' ] ], 'themes_details_description', 'description' ],
+		'a description with a line break'	=> [ [ 'description' => [ 'de_DE' => 'ok', 'en_US' => "a\r\nb" ] ], 'themes_details_description', 'description' ],
+		'a description with a character that turns a line round'	=> [ [ 'description' => [ 'de_DE' => "a\u{2028}b", 'en_US' => 'ok' ] ], 'themes_details_description', 'description' ],
+		'a description that is one language only'	=> [ [ 'description' => [ 'de_DE' => 'ok' ] ], 'themes_details', 'details' ],
+		'a description that is a text'	=> [ [ 'description' => 'ok' ], 'themes_details', 'details' ],
+		'a licence of 64 KB'					=> [ [ 'licence' => $long( 65536 ) ], 'themes_details_licence', 'licence' ],
+		'a licence with a null byte'		=> [ [ 'licence' => "a\0b" ], 'themes_details_licence', 'licence' ],
+		'a licence that is no text'		=> [ [ 'licence' => [ 'x' ] ], 'themes_details_licence', 'licence' ],
+		'a readme of 64 KB'					=> [ [ 'readme' => $long( 65536 ) ], 'themes_details_readme', 'readme' ],
+		'a detail nobody knows'				=> [ [ 'colour' => 'red' ], 'themes_details', 'details' ],
+		'details that are a list'			=> [ [ '1.1.0' ], 'themes_details', 'details' ],
+	];
+	$said = [];
+
+	foreach( $refusals as $name => [ $given, $code, $field ] ) {
+
+		[ $status, $body ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => $given ] );
+		$said[$name] = $status === 400 && $body['code'] === $code && $body['field'] === $field;
+	}
+
+	[ $status ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => [ 'licence' => $long( 65535 ), 'readme' => $long( 65535 ), 'other' => $long( 60 ), 'description' => [ 'de_DE' => $long( 240 ), 'en_US' => $long( 240 ) ], 'version' => '9999.9999.9999-rc.1' ] ] );
+	check( 'S. what the kernel does not take is refused at the field with its code, 400 - a version that is not major.minor.patch, a name of more than 60 characters or with a tag, a call or a line break, a description of more than 240, a text of a licence or readme of 64 KB or with a null byte, a detail nobody knows - and every limit is the one the kernel and Upload::refuse() hold a package to: the longest that is allowed is taken',
+		array_filter( $said, static fn( bool $ok ): bool => $ok === false ) === [] && $status === 200 && $checked( $t, 'robin' ) === true );
+	themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => [ 'licence' => '', 'readme' => '', 'version' => '1.0.0', 'other' => '', 'description' => [ 'de_DE' => 'x', 'en_US' => 'x' ] ] ] );
+	$digest = $bytes( $t, 'robin' );
+	foreach( $refusals as [ $given ] )
+		themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => $given ] );
+	check( 'S. a refused detail is written nowhere: the folder is as it was, byte for byte, and nothing of the broken-off write is left beside it', $bytes( $t, 'robin' ) === $digest && $leftovers( $t ) === [] );
+
+	$sentences = [];
+
+	foreach( [ 'themes_details_version' => [ 'version', 'Version' ], 'themes_details_other' => [ 'name', 'Name' ], 'themes_details_description' => [ 'description', 'Beschreibung' ], 'themes_details_licence' => [ 'licence', 'Lizenz' ], 'themes_details_readme' => [ 'readme', 'Liesmich' ] ] as $code => [ $en, $de ] )
+		$sentences[$code] = stripos( \Nino\Admin\Admin::textFills( $t, '/features/Themes/text', 'en_US' )['[[/_admin/error/'. $code. ']]'] ?? '', $en ) !== false && stripos( \Nino\Admin\Admin::textFills( $t, '/features/Themes/text', 'de_DE' )['[[/_admin/error/'. $code. ']]'] ?? '', $de ) !== false;
+
+	check( 'S. each refusal of a detail has a sentence that names its field, in both interface languages - the version, the name, the description, the licence and the readme - and the one for what is no details at all has one too',
+		array_filter( $sentences, static fn( bool $ok ): bool => $ok === false ) === [] && trim( \Nino\Admin\Admin::textFills( $t, '/features/Themes/text', 'en_US' )['[[/_admin/error/themes_details]]'] ?? '' ) !== '' && trim( \Nino\Admin\Admin::textFills( $t, '/features/Themes/text', 'de_DE' )['[[/_admin/error/themes_details]]'] ?? '' ) !== '' );
+
+	check( 'S. the log of the workbench names the picture that is written and the one that is taken away, each with the theme, on one line and not longer than a name in a sentence',
+		\Nino\Modules\Themes\Admin::log( 'themes/picture', [ 'theme' => 'own:robin' ] ) === 'Save Theme Picture own:robin' && \Nino\Modules\Themes\Admin::log( 'themes/picture', [ 'theme' => 'own:robin', 'remove' => true ] ) === 'Remove Theme Picture own:robin'
+		&& mb_strlen( \Nino\Modules\Themes\Admin::log( 'themes/picture', [ 'theme' => "a\nb". str_repeat( 'x', 300 ) ] ) ) <= 140 && str_contains( \Nino\Modules\Themes\Admin::log( 'themes/picture', [ 'theme' => "a\nb" ] ), "\n" ) === false );
+
+	// the name of the field of the name is held to what a package holds a name to as well
+	$named = [];
+
+	foreach( [ 'a tag' => 'Robin <b>', 'a call' => 'Robin [[/x/y]]', 'a closing bracket' => 'Robin > x', 'a line break' => "Robin\nRed", 'a character that turns a line round' => "Robin\u{2028}Red", 'a name of 61 characters' => str_repeat( 'n', 61 ) ] as $kind => $name ) {
+
+		[ $status, $body ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => array_replace( $mix, [ 'name' => $name ] ) ] );
+		$named[$kind] = $status === 400 && $body['code'] === 'themes_name_words' && $body['field'] === 'name';
+	}
+
+	check( 'S. a name that a package would refuse is refused at the field of the name, 400 - a tag, a call, a closing bracket, a line break, a character that turns a line round, 61 characters - and the theme is as it was', array_filter( $named, static fn( bool $ok ): bool => $ok === false ) === [] && $bytes( $t, 'robin' ) === $digest );
+
+	// the version is the kernel's: what the kernel takes as a version is what is taken here
+	$agree = [];
+
+	foreach( [ '0.0.0', '1.2.3', '1234.1234.1234', '1.0.0-rc.1', '1.0.0-'. $long( 20 ), '1.0.0-'. $long( 21 ), '01.0.0', '1.0', '1.0.0.0', 'v1.0.0', '12345.0.0', '1.0.0-a_b' ] as $version ) {
+
+		$ours = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => [ 'version' => $version ] ] )[0] === 200;
+		$files = themesFiles( themesOwn( $t, 'robin' ) );
+		$json = (array) json_decode( $files['theme.json'], true );
+		$json['version'] = $version;
+		$files['theme.json'] = (string) json_encode( $json );
+		$agree[$version] = $ours === ( \Nino\Packages::check( $t, \Nino\Packages::THEME, $files ) === null );
+	}
+
+	check( 'S. a version is held to the rule of the kernel: the twelve that decide it - the least, the most, a pre-release, one too long, a leading zero, two numbers, four, a prefix, one with a character the kernel does not know - are taken here when the kernel takes the package and refused when it does not', array_filter( $agree, static fn( bool $ok ): bool => $ok === false ) === [] );
+	themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => [ 'version' => '1.4.0' ] ] );
+
+	// -- the stamp: the details are part of what the theme is, and a change of them by another is told
+	$tab = $opened( $t, 'own:robin' );
+	file_put_contents( $folder. '/README.md', "changed by hand\n" );
+	[ $status, $body ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $tab['mix'], 'base' => $tab['stamp'], 'details' => [ 'readme' => 'mine' ] ] );
+	check( 'S. a readme that was changed since the theme was opened - by a hand or another tab - is a change of the theme: 409 themes_changed, and what is there is not written over unseen', $status === 409 && $body['code'] === 'themes_changed' && (string) file_get_contents( $folder. '/README.md' ) === "changed by hand\n" );
+	[ $status ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $tab['mix'], 'details' => [ 'readme' => 'mine' ] ] );
+	check( 'S. and the one who is told takes the stamp that stands and writes over it', $status === 200 && (string) file_get_contents( $folder. '/README.md' ) === "mine\n" );
+	unlink( $folder. '/README.md' );
+
+	// -- a new theme from a draft or a copy
+	$mix = $opened( $t, 'own:robin' )['mix'];
+	themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => [ 'version' => '2.5.0', 'other' => 'Robin EN', 'description' => [ 'de_DE' => 'Beschreibung DE', 'en_US' => 'Description EN' ], 'licence' => 'Mine', 'readme' => 'Read me' ] ] );
+	file_put_contents( $folder. '/preview.webp', 'picture' );
+	[ $status ] = themesCall( $t, 'themes/save-as', [ 'theme' => 'own:robin', 'mix' => array_replace( $mix, [ 'name' => 'Robin Saved As' ] ), 'details' => [ 'version' => '9.9.9', 'other' => 'Saved EN', 'description' => [ 'de_DE' => 'Neu DE', 'en_US' => 'New EN' ], 'licence' => 'Not carried', 'readme' => 'Not carried' ] ] );
+	$as = $jsonOf( $t, 'robin-saved-as' );
+	check( 'S. save as makes a new theme of the draft: the words of the draft go with it - the name in the other language and the description - and the version is 1.0.0, with no licence, no readme and no picture, whatever the draft says of them',
+		$status === 200 && $as['version'] === '1.0.0' && $as['name'] == [ $work => 'Robin Saved As', $other => 'Saved EN' ] && $as['description'] === [ 'de_DE' => 'Neu DE', 'en_US' => 'New EN' ] && array_values( array_intersect( [ 'LICENSE.txt', 'README.md', 'preview.webp' ], array_map( 'basename', array_keys( themesFiles( themesOwn( $t, 'robin-saved-as' ) ) ) ) ) ) === [] );
+	[ $status ] = themesCall( $t, 'themes/save-as', [ 'theme' => 'own:robin', 'mix' => array_replace( $mix, [ 'name' => 'Robin Plain' ] ) ] );
+	check( 'S. save as of a draft that posts no details makes the theme the way it always did: 1.0.0, the name as one text, the description the name, no file of the details', $status === 200 && $jsonOf( $t, 'robin-plain' )['name'] === 'Robin Plain' && $jsonOf( $t, 'robin-plain' )['description'] === 'Robin Plain' );
+	[ $status ] = themesCall( $t, 'themes/duplicate', [ 'theme' => 'own:robin', 'name' => 'Robin Copy' ] );
+	$copy = $jsonOf( $t, 'robin-copy' );
+	check( 'S. a copy keeps the licence and the readme - as the files they are - and the description, at 1.0.0, under the one name it was given for every language - not the picture: it is the picture of the theme it is made of',
+		$status === 200 && $copy['version'] === '1.0.0' && $copy['name'] === 'Robin Copy' && $copy['description'] === [ 'de_DE' => 'Beschreibung DE', 'en_US' => 'Description EN' ]
+		&& (string) file_get_contents( themesOwn( $t, 'robin-copy' ). '/LICENSE.txt' ) === "Mine\n" && (string) file_get_contents( themesOwn( $t, 'robin-copy' ). '/README.md' ) === "Read me\n" && is_file( themesOwn( $t, 'robin-copy' ). '/preview.webp' ) === false );
+	[ $status ] = themesCall( $t, 'themes/duplicate', [ 'theme' => 'band-probe', 'name' => 'Band Copy' ] );
+	$bandCopy = $jsonOf( $t, 'band-copy' );
+	check( 'S. a copy of a theme that comes with a package has the description of that theme, at 1.0.0, under the one name it was given', $status === 200 && $bandCopy['version'] === '1.0.0' && $bandCopy['description'] === \Nino\Modules\Themes\Reader::read( $t )['themes']['band-probe']['description'] && $bandCopy['name'] === 'Band Copy' );
+	$three = themesHand( $t, 'three', [ 'section' => 'craft-probe' ], '', [ 'name' => [ 'de_DE' => 'Drei', 'en_US' => 'Three', 'fr_FR' => 'Trois' ], 'description' => [ 'de_DE' => 'Eins', 'en_US' => 'One', 'fr_FR' => 'Un' ] ] );
+	themesCall( $t, 'themes/duplicate', [ 'theme' => 'own:three', 'name' => 'Three Copy' ] );
+	check( 'S. a copy keeps the description in every language it has - a third one among them - and its name is the one it was given, as one text: no second theme carries the name of the first in another language', $jsonOf( $t, 'three-copy' )['description'] === [ 'de_DE' => 'Eins', 'en_US' => 'One', 'fr_FR' => 'Un' ] && $jsonOf( $t, 'three-copy' )['name'] === 'Three Copy' );
+
+	// a theme whose name was taken before the rule of a package was held to: it opens, is applied, copied and saved as a new theme; saved as it is, it is told what is wrong with the name
+	$old = themesHand( $t, 'alt', [ 'section' => 'craft-probe' ], '', [ 'name' => 'Alt <Rot> [[x]]' ] );
+	$oldOpen = $opened( $t, 'own:alt' );
+	[ $oldSave, $oldBody ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:alt', 'mix' => $oldOpen['mix'] ] );
+	[ $oldCopy ] = themesCall( $t, 'themes/duplicate', [ 'theme' => 'own:alt', 'name' => 'Alt Copy' ] );
+	[ $oldRename ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:alt', 'mix' => array_replace( $oldOpen['mix'], [ 'name' => 'Alt Rot' ] ) ] );
+	check( 'S. a theme whose name was taken before a package\'s rule was held to - a tag, a call - opens with that name, and a save of it as it is is refused at the field of the name with the code of the name, 400 themes_name_words, whose sentence says to change the name - not the one that says to reload; a copy under a new name is made, and a save under a name that is right is taken',
+		$oldOpen['mix']['name'] === 'Alt <Rot> [[x]]' && $oldSave === 400 && $oldBody['code'] === 'themes_name_words' && $oldBody['field'] === 'name' && $oldCopy === 200 && $oldRename === 200
+		&& stripos( \Nino\Admin\Admin::textFills( $t, '/features/Themes/text', 'en_US' )['[[/_admin/error/themes_name_words]]'], 'change the name' ) !== false && stripos( \Nino\Admin\Admin::textFills( $t, '/features/Themes/text', 'de_DE' )['[[/_admin/error/themes_name_words]]'], 'ändere' ) !== false );
+
+	// the card of such a theme has its picture: a thumbnail draws the parts and not the name
+	themesHand( $t, 'alt-thumb', [ 'section' => 'craft-probe' ], '', [ 'name' => 'Alt <Rot> [[x]]' ] );
+	[ $thumbStatus, $thumbBody ] = themesCall( $t, 'themes/thumb', [ 'theme' => 'own:alt-thumb' ] );
+	check( 'S. the card of a theme whose name a package refuses is drawn all the same: the thumbnail is 200 with its token - the name is no part of what a picture shows', $thumbStatus === 200 && is_string( $thumbBody['token'] ?? null ) === true && $thumbBody['token'] !== '' );
+
+	// the sentences of the API name a language in the language the workbench speaks in this session, whatever language the site has
+	\Nino\Runtime::setSessionValue( $t, './admin/locale', 'en_US' );
+	[ , $inEnglish ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => [ 'other' => str_repeat( 'n', 61 ) ] ] );
+	\Nino\Runtime::setSessionValue( $t, './admin/locale', 'de_DE' );
+	[ , $inGerman ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $mix, 'details' => [ 'other' => str_repeat( 'n', 61 ) ] ] );
+	\Nino\Runtime::setSessionValue( $t, './admin/locale', '' );
+	check( 'S. the language a sentence names is named in the language of the workbench in this session and not in the one of the site: German in a German session and English in an English one, on a site whose language is German', $inEnglish['params'] === [ 'English' ] && $inGerman['params'] === [ 'Englisch' ] );
+
+	// a large upload is refused before it is read: a child php with a small memory limit and a file above what the kernel takes answers 400 where reading it first would be a fatal error of the memory
+	$huge = ninoSandboxDir( $t ). '/huge.bin';
+	$handle = fopen( $huge, 'wb' );
+	ftruncate( $handle, 3 * \Nino\Images::MAX_UPLOAD_BYTES );
+	fclose( $handle );
+	$reader = ninoSandboxDir( $t ). '/read.php';
+	file_put_contents( $reader, '<?php require $argv[1]. "/_nino/Nino.php"; require $argv[2]; echo json_encode( \Nino\Modules\Themes\Picture::read( $argv[3] ) );' );
+	$output = [];
+	exec( PHP_BINARY. ' -d memory_limit=12M '. escapeshellarg( $reader ). ' '. escapeshellarg( $root ). ' '. escapeshellarg( dirname( __DIR__ ). '/Picture/Picture.php' ). ' '. escapeshellarg( $huge ). ' 2>&1', $output, $code );
+	$told = json_decode( implode( '', $output ), true );
+	check( 'S. a file above what the kernel takes is refused by its size, before a byte of it is read: with a memory limit of 12 MB a file of 24 MB is 400 image_too_large and no fatal error', $code === 0 && ( $told['failure'][2] ?? '' ) === 'image_too_large' && ( $told['failure'][0] ?? 0 ) === 400 && isset( $told['bytes'] ) === false );
+	unlink( $huge );
+	unlink( $reader );
+
+	// a site whose language is a third one: the field of the name shows the name of the language it is labelled with, and a save changes that name alone
+	$fr = themesSite();
+	ninoUser( $fr, 'designer@example.com' );
+	$fr['/nino/locales/native'] = 'fr_FR';
+	$fr['/nino/locales/available'] = [ 'fr_FR', 'de_DE', 'en_US' ];
+	[ $frWork, $frOther ] = \Nino\Modules\Themes\Mix::locales( $fr );
+	themesHand( $fr, 'drei', [ 'section' => 'craft-probe' ], '', [ 'name' => [ 'de_DE' => 'Drei', 'en_US' => 'Three', 'fr_FR' => 'Trois' ], 'description' => [ 'de_DE' => 'Eins', 'en_US' => 'One', 'fr_FR' => 'Un' ] ] );
+	$threeOpen = $opened( $fr, 'own:drei' );
+	$nameOf = static fn( array $site ): array => $jsonOf( $site, 'drei' )['name'];
+	[ $status ] = themesCall( $fr, 'themes/save', [ 'theme' => 'own:drei', 'mix' => $threeOpen['mix'] ] );
+	$same = $nameOf( $fr ) === [ 'de_DE' => 'Drei', 'en_US' => 'Three', 'fr_FR' => 'Trois' ];
+	themesCall( $fr, 'themes/save', [ 'theme' => 'own:drei', 'mix' => array_replace( $threeOpen['mix'], [ 'name' => 'Three II' ] ) ] );
+	$renamed = $nameOf( $fr ) === [ 'de_DE' => 'Drei', 'en_US' => 'Three II', 'fr_FR' => 'Trois' ];
+	themesCall( $fr, 'themes/save', [ 'theme' => 'own:drei', 'mix' => array_replace( $threeOpen['mix'], [ 'name' => 'Three II' ] ), 'details' => [ 'other' => 'Drei II' ] ] );
+	check( 'S. on a site whose language is neither German nor English the field of the name shows the name in the language it is labelled with - English - and not the one of the site, and a save that changes nothing leaves the theme.json as it was in every name: no text of a language the fields do not show is lost or changed, and a change of one field changes that text alone',
+		$frWork === 'en_US' && $threeOpen['mix']['name'] === 'Three' && $threeOpen['details']['other'] === 'Drei' && $status === 200 && $same === true && $renamed === true && $nameOf( $fr ) === [ 'de_DE' => 'Drei II', 'en_US' => 'Three II', 'fr_FR' => 'Trois' ] );
+	themesHand( $fr, 'only-fr', [ 'section' => 'craft-probe' ], '', [ 'name' => [ 'de_DE' => 'Nur', 'fr_FR' => 'Seulement' ] ] );
+	$onlyOpen = $opened( $fr, 'own:only-fr' );
+	themesCall( $fr, 'themes/save', [ 'theme' => 'own:only-fr', 'mix' => $onlyOpen['mix'] ] );
+	check( 'S. a theme that has no text in the language of the field shows the label the card has, and a save that leaves it makes no text in that language', $jsonOf( $fr, 'only-fr' )['name'] === [ 'de_DE' => 'Nur', 'fr_FR' => 'Seulement' ] && $onlyOpen['mix']['name'] === 'Seulement' );
+	unlink( $folder. '/preview.webp' );
+	$mix = $opened( $t, 'own:robin' )['mix'];
+
+	// -- export carries everything the folder holds, and the catalogue takes what is exported when the picture is there
+	if( function_exists( 'imagewebp' ) === true && function_exists( 'imagecreatetruecolor' ) === true ) {
+
+		$png = static function( int $width, int $height, bool $noise = false ): string {
+
+			$image = imagecreatetruecolor( $width, $height );
+			imagefilledrectangle( $image, 0, 0, $width, $height, 0x335577 );
+
+			if( $noise === true ) {
+				mt_srand( 11 );
+				for( $y = 0; $y < $height; $y++ )
+					for( $x = 0; $x < $width; $x++ )
+						imagesetpixel( $image, $x, $y, mt_rand( 0, 16777215 ) );
+			}
+			else
+				for( $line = 0; $line < $height; $line += 40 )
+					imagefilledrectangle( $image, 20, $line + 8, $width - 20, $line + 20, 0xe8e0d0 );
+
+			ob_start();
+			imagepng( $image, null, 1 );
+
+			return (string) ob_get_clean();
+		};
+		$upload = static function( array &$site, string $content, array $data = [], string $name = 'shot.png' ): array {
+
+			$tmp = ninoSandboxDir( $site ). '/picture-'. bin2hex( random_bytes( 4 ) ). '.tmp';
+			file_put_contents( $tmp, $content );
+			$_FILES['file'] = [ 'name' => $name, 'type' => 'application/octet-stream', 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => strlen( $content ) ];
+			$answer = themesCall( $site, 'themes/picture', $data + [ 'theme' => 'own:robin' ] );
+			unset( $_FILES['file'] );
+			@unlink( $tmp );
+
+			return $answer;
+		};
+		$shot = $png( 1280, 900 );
+		$noPicture = $bytes( $t, 'robin' );
+		[ $status, $body ] = $upload( $t, $shot );
+		$made = (string) @file_get_contents( $folder. '/preview.webp' );
+		$size = \Nino\Images::size( $made );
+		check( 'S. a PNG screenshot becomes preview.webp: a WebP of at most 262144 bytes and 4096 pixels on a side, the one the kernel holds a picture of a package to - written into the folder of the theme, which is a package the kernel takes - and the answer has it as the data URL the panel draws',
+			$status === 200 && $size !== false && $size['type'] === IMAGETYPE_WEBP && strlen( $made ) <= \Nino\Packages::MAX_PREVIEW && $size['width'] <= 1600 && $size['width'] === 1280 && $body['picture'] === 'data:image/webp;base64,'. base64_encode( $made ) && \Nino\Modules\Themes\Picture::fits( $made ) === true && $checked( $t, 'robin' ) === true );
+		check( 'S. and open has it: the picture of the folder as a data URL, and none for a folder that has none', $opened( $t, 'own:robin' )['picture'] === $body['picture'] && $opened( $t, 'own:robin-plain' )['picture'] === '' );
+
+		$withPicture = $bytes( $t, 'robin' );
+		check( 'S. the picture is the one file that is written: the rest of the folder is as it was - theme.json, theme.css and the parts byte for byte, the licence, the readme and the blocks carried', array_diff_key( $withPicture, $noPicture ) === [ '/robin/preview.webp' => $withPicture['/robin/preview.webp'] ] && array_diff_assoc( $noPicture, $withPicture ) === [] && $leftovers( $t ) === [] );
+
+		[ $status, $body ] = $upload( $t, $png( 5000, 400 ) );
+		$wide = \Nino\Images::size( (string) file_get_contents( $folder. '/preview.webp' ) );
+		check( 'S. a screenshot 5000 pixels wide is scaled to 1600: the picture is as wide as the server makes it and as high as the same scale says', $status === 200 && $wide !== false && $wide['width'] === 1600 && $wide['height'] === 128 );
+		[ $status ] = $upload( $t, $png( 300, 12000 ) );
+		$tall = \Nino\Images::size( (string) file_get_contents( $folder. '/preview.webp' ) );
+		check( 'S. a screenshot of a whole page - taller than the kernel allows a picture of a package to be - is scaled until it is not: no side is above 4096', $status === 200 && $tall !== false && $tall['height'] <= \Nino\Blocks::MAX_SIDE && $tall['width'] <= 1600 && $tall['height'] > 3000 );
+		[ $status ] = $upload( $t, $png( 1600, 1200, true ) );
+		$noisy = (string) file_get_contents( $folder. '/preview.webp' );
+		check( 'S. a screenshot that does not come to 262144 bytes at the first quality is made at a lower one, and smaller where it has to be: what is written fits, whatever the picture is', $status === 200 && strlen( $noisy ) <= \Nino\Packages::MAX_PREVIEW && \Nino\Modules\Themes\Picture::fits( $noisy ) === true );
+
+		ob_start();
+		imagejpeg( imagecreatefromstring( $shot ), null, 80 );
+		$jpeg = (string) ob_get_clean();
+		ob_start();
+		imagewebp( imagecreatefromstring( $shot ), null, 80 );
+		$webp = (string) ob_get_clean();
+		[ $jpegStatus ] = $upload( $t, $jpeg, [], 'shot.jpg' );
+		[ $webpStatus ] = $upload( $t, $webp, [], 'shot.webp' );
+		check( 'S. a JPEG and a WebP are taken as well as a PNG, and what is written is a WebP of the same limits - and a still WebP that keeps them is taken as it is, byte for byte, and not made anew', $jpegStatus === 200 && $webpStatus === 200 && \Nino\Modules\Themes\Picture::fits( (string) file_get_contents( $folder. '/preview.webp' ) ) === true && (string) file_get_contents( $folder. '/preview.webp' ) === $webp );
+
+		// the quality is stepped down before the picture is made smaller: a picture that fits at a lower quality keeps its size
+		$noise = $png( 700, 700, true );
+		$upload( $t, $noise );
+		$stepped = (string) file_get_contents( $folder. '/preview.webp' );
+		$steppedSize = \Nino\Images::size( $stepped );
+		check( 'S. a picture that comes to more than 262144 bytes at the first quality and fits at a lower one is written at that lower one, and is not made smaller: 700 pixels stay 700', $steppedSize !== false && $steppedSize['width'] === 700 && strlen( $stepped ) <= \Nino\Packages::MAX_PREVIEW );
+
+		// a photograph is stored as it was seen and carries the turn that makes it upright: the picture is upright
+		$stored = imagecreatetruecolor( 800, 400 );
+		imagefilledrectangle( $stored, 0, 0, 800, 400, 0x2040a0 );
+		imagefilledrectangle( $stored, 0, 0, 120, 120, 0xff0000 );
+		ob_start();
+		imagejpeg( $stored, null, 95 );
+		$plain = (string) ob_get_clean();
+		$exif = "Exif\0\0II*\0". pack( 'V', 8 ). pack( 'v', 1 ). pack( 'vvV', 0x0112, 3, 1 ). pack( 'v', 6 ). "\0\0". pack( 'V', 0 );
+		$turned = substr( $plain, 0, 2 ). "\xFF\xE1". pack( 'n', strlen( $exif ) + 2 ). $exif. substr( $plain, 2 );
+		[ $turnedStatus ] = $upload( $t, $turned, [], 'photo.jpg' );
+		$upright = imagecreatefromstring( (string) file_get_contents( $folder. '/preview.webp' ) );
+		$red = static fn( int $colour ): bool => ( $colour >> 16 & 255 ) > 200 && ( $colour >> 8 & 255 ) < 90;
+		check( 'S. a JPEG that carries the turn of 6 - 800 x 400 as stored - is written upright, 400 x 800, with what is at its top left as stored at its top right: the turn is applied, as the kernel asks of a handler that renders itself',
+			$turnedStatus === 200 && $upright !== false && imagesx( $upright ) === 400 && imagesy( $upright ) === 800 && $red( imagecolorat( $upright, 390, 10 ) ) === true && $red( imagecolorat( $upright, 10, 10 ) ) === false );
+
+		// the picture has a stamp of its own: a picture is written or taken away on the picture that was seen, whatever the stamp of the theme says
+		[ $win ] = [ $opened( $t, 'own:robin' ) ];
+		$seen = $win['pictureStamp'];
+		[ $first ] = $upload( $t, $shot, [ 'pictureBase' => $seen ] );
+		$afterFirst = $bytes( $t, 'robin' );
+		[ $second, $secondBody ] = $upload( $t, $png( 900, 500 ), [ 'pictureBase' => $seen ] );
+		[ $taken, $takenBody ] = themesCall( $t, 'themes/picture', [ 'theme' => 'own:robin', 'remove' => true, 'pictureBase' => $seen ] );
+		[ $nothing ] = themesCall( $t, 'themes/picture', [ 'theme' => 'own:robin', 'remove' => true, 'pictureBase' => null ] );
+		check( 'S. the picture has a stamp of its own - open gives it, as a hash of the picture - and a picture that is written or taken away on an older one is 409 themes_picture_changed at the picture, with the name of the theme: the picture another window wrote is not replaced or taken away unseen, and nothing is written; no stamp at all is 409 as well',
+			preg_match( '/^[0-9a-f]{40}$/D', $seen ) === 1 && $first === 200 && $second === 409 && $secondBody['code'] === 'themes_picture_changed' && $secondBody['field'] === 'picture' && $secondBody['params'] === [ 'Robin Redbreast' ] && $taken === 409 && $takenBody['code'] === 'themes_picture_changed' && $nothing === 409 && $bytes( $t, 'robin' ) === $afterFirst );
+		check( 'S. and a new picture does not make the details a window has open stale: the stamp of the theme is the one it was', $opened( $t, 'own:robin' )['stamp'] === $win['stamp'] && $opened( $t, 'own:robin' )['pictureStamp'] !== $seen );
+		[ $fresh ] = themesCall( $t, 'themes/picture', [ 'theme' => 'own:robin', 'remove' => true ] );
+		check( 'S. the one who is told reads the picture that is there and writes on it', $fresh === 200 && is_file( $folder. '/preview.webp' ) === false );
+		$upload( $t, $shot );
+
+		// what is refused, and that nothing is written for it
+		$known = $bytes( $t, 'robin' );
+		// A WebP of the extended form with the bit of an animation set: the head of a file that moves, which is all the kernel reads of it
+		$moving = 'RIFF'. pack( 'V', 22 ). 'WEBPVP8X'. pack( 'V', 10 ). "\x02\0\0\0". "\x63\0\0". "\x63\0\0";
+		$header = static function( int $width, int $height ): string {
+
+			$chunk = static fn( string $type, string $data ): string => pack( 'N', strlen( $data ) ). $type. $data. pack( 'N', crc32( $type. $data ) );
+
+			return "\x89PNG\r\n\x1a\n". $chunk( 'IHDR', pack( 'NNCCCCC', $width, $height, 8, 2, 0, 0, 0 ) ). $chunk( 'IEND', '' );
+		};
+		ob_start();
+		imagegif( imagecreatefromstring( $shot ) );
+		$gif = (string) ob_get_clean();
+		$cases = [
+			'a text'											=> [ $upload( $t, "this is no picture\n", [], 'shot.png' ), 400, 'themes_picture_type' ],
+			'a GIF'											=> [ $upload( $t, $gif, [], 'shot.gif' ), 400, 'themes_picture_type' ],
+			'an SVG'										=> [ $upload( $t, '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>', [], 'shot.svg' ), 400, 'themes_picture_type' ],
+			'a PNG that is a header only'	=> [ $upload( $t, $header( 800, 600 ) ), 400, 'themes_picture_decode' ],
+			'a PNG of more pixels than the kernel decodes'	=> [ $upload( $t, $header( 6000, 4000 ) ), 400, 'image_too_many_pixels' ],
+			'a file of more than the kernel takes'	=> [ $upload( $t, $shot. str_repeat( "\0", \Nino\Images::MAX_UPLOAD_BYTES ) ), 400, 'image_too_large' ],
+			'an empty file'								=> [ $upload( $t, '' ), 400, 'themes_picture_empty' ],
+			'an animated WebP'						=> [ $upload( $t, $moving, [], 'shot.webp' ), 400, 'themes_picture_moving' ],
+		];
+		$answers = [];
+
+		foreach( $cases as $name => [ $answer, $status, $code ] )
+			$answers[$name] = $answer[0] === $status && $answer[1]['code'] === $code && $answer[1]['field'] === 'file';
+
+		check( 'S. what is no picture, or no picture the kernel takes, is refused at the field with the code of what is wrong, 400 - a text, a GIF, an SVG, a PNG that is a header and no more, a PNG of more pixels than the kernel decodes, a file of more than it takes, an empty one - and nothing is written: the folder is as it was, byte for byte, with nothing left beside it',
+			array_filter( $answers, static fn( bool $ok ): bool => $ok === false ) === [] && $bytes( $t, 'robin' ) === $known && $leftovers( $t ) === [] );
+		unset( $_FILES['file'] );
+		[ $status, $body ] = themesCall( $t, 'themes/picture', [ 'theme' => 'own:robin' ] );
+		check( 'S. a request with no file is refused as one: 400 upload_missing at the file, and the picture is the one it was', $status === 400 && $body['code'] === 'upload_missing' && $body['field'] === 'file' && $bytes( $t, 'robin' ) === $known );
+
+		// who may, on which stamp
+		[ $status, $body ] = $upload( $t, $shot, [ 'base' => 'stale' ] );
+		[ $forced ] = $upload( $t, $shot, [ 'base' => 'stale', 'force' => true ] );
+		[ $none ] = $upload( $t, $shot, [ 'base' => null ] );
+		check( 'S. the picture is written on the stamp of the theme the one who asks has seen, as every change of a theme is: a stamp that is not its - and none at all - is 409 themes_changed, and force is no answer to it: nothing is written', $status === 409 && $body['code'] === 'themes_changed' && $forced === 409 && $none === 409 && $bytes( $t, 'robin' ) === $known );
+		[ $status, $body ] = $upload( $t, $shot, [ 'theme' => 'band-probe' ] );
+		[ $missing, $missingBody ] = $upload( $t, $shot, [ 'theme' => 'own:nowhere' ] );
+		check( 'S. a theme that comes with a package has no picture of the project\'s: 409 themes_not_own - and one that is not there is 404 themes_unknown', $status === 409 && $body['code'] === 'themes_not_own' && $missing === 404 && $missingBody['code'] === 'themes_unknown' );
+		$tmp = ninoSandboxDir( $t ). '/picture-token.tmp';
+		file_put_contents( $tmp, $shot );
+		$_FILES['file'] = [ 'name' => 'shot.png', 'type' => 'image/png', 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => strlen( $shot ) ];
+		[ $status ] = ninoCall( $t, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'theme' => 'own:robin', 'base' => $opened( $t, 'own:robin' )['stamp'] ], 'themes/picture', 403 );
+		unset( $_FILES['file'] );
+		@unlink( $tmp );
+		check( 'S. a request the kernel has refused before it reaches the panel - the token of the request is none - is refused and writes nothing', $status === 403 && $bytes( $t, 'robin' ) === $known );
+		$visitor = themesSite();
+		ninoUser( $visitor, 'editor@example.com', [ '/_admin/elements/manage' ] );
+		themesHand( $visitor, 'robin', [], '' );
+		$visitorBytes = $bytes( $visitor, 'robin' );
+		[ $status ] = $upload( $visitor, $shot );
+		check( 'S. an account that has not the right of the panel gets 403 of the picture, and nothing is written', $status === 403 && $bytes( $visitor, 'robin' ) === $visitorBytes );
+
+		// a server that writes no WebP takes a WebP that keeps the limits as it is, and says so with a code of its own for what it cannot make
+		[ $movingOn ] = $upload( $t, $moving, [], 'shot.webp' );
+		$t['/nino/images/webp'] = false;
+		[ $pngStatus, $pngBody ] = $upload( $t, $shot );
+		[ $okStatus ] = $upload( $t, $webp, [], 'shot.webp' );
+		$asIs = (string) file_get_contents( $folder. '/preview.webp' );
+		$fat = $png( 1600, 1200, true );
+		ob_start();
+		imagewebp( imagecreatefromstring( $fat ), null, 100 );
+		$heavy = (string) ob_get_clean();
+		[ $heavyStatus, $heavyBody ] = $upload( $t, $heavy, [], 'big.webp' );
+		check( 'S. where the server cannot write a WebP - the library has none or the project switched it off - a WebP that keeps the limits is taken as it is, and anything the server would have to make a WebP of - a PNG, a WebP that is too heavy - is refused with a code of its own, 400 themes_picture_webp, that says what is taken',
+			\Nino\Modules\Themes\Picture::writes( $t ) === false && $pngStatus === 400 && $pngBody['code'] === 'themes_picture_webp' && $pngBody['params'] === [ 256, 4096 ] && $pngBody['field'] === 'file' && $okStatus === 200 && $asIs === $webp && $heavyStatus === 400 && $heavyBody['code'] === 'themes_picture_webp' );
+		[ $movingOff ] = $upload( $t, $moving, [], 'shot.webp' );
+		check( 'S. an animated WebP is told the same whether or not this server writes a WebP: 400 themes_picture_moving in both', $movingOff === 400 && $movingOn === 400 );
+		unset( $t['/nino/images/webp'] );
+
+		// the picture is taken away
+		[ $status, $body ] = themesCall( $t, 'themes/picture', [ 'theme' => 'own:robin', 'remove' => true ] );
+		$nowFiles = $bytes( $t, 'robin' );
+		check( 'S. the picture is taken away on request: preview.webp is gone, the answer has none and the rest of the folder is as it was; a theme that has none is as it was too', $status === 200 && $body['picture'] === '' && is_file( $folder. '/preview.webp' ) === false && $checked( $t, 'robin' ) === true && $nowFiles === $noPicture && themesCall( $t, 'themes/picture', [ 'theme' => 'own:robin', 'remove' => true ] )[0] === 200 && $bytes( $t, 'robin' ) === $nowFiles );
+
+		// -- the folder that is the package: exported, it is what the catalogue builds a theme from, with nothing done by hand
+		$upload( $t, $shot );
+		themesCall( $t, 'themes/save', [ 'theme' => 'own:robin', 'mix' => $opened( $t, 'own:robin' )['mix'], 'details' => [ 'version' => '1.1.0', 'other' => 'Robin EN', 'description' => [ 'de_DE' => 'Beschreibung DE', 'en_US' => 'Description EN' ], 'licence' => 'MIT licence text', 'readme' => '# Robin' ] ] );
+		[ $status, $body ] = themesCall( $t, 'themes/export', [ 'theme' => 'own:robin', 'check' => true ] );
+		$made = \Nino\Modules\Themes\Package::export( $t, 'robin', [] );
+		$read = isset( $made['bytes'] ) === true ? \Nino\Modules\Themes\Upload::read( $t, $made['bytes'] ) : [ 'failure' => true ];
+		check( 'S. the export carries all of it, as the folder holds it: theme.json with the version, the words, the licence, the readme, the picture and the parts - the archive is read back by the check an upload is held to (the catalogue itself is not run by this suite) and what it holds is the folder',
+			$status === 200 && $body['file'] === 'robin-1.1.0.tar.gz' && isset( $read['files'] ) === true && isset( $read['files']['LICENSE.txt'], $read['files']['README.md'], $read['files']['preview.webp'], $read['files']['theme.json'] ) === true
+			&& $read['theme']['version'] === '1.1.0' && $read['files']['preview.webp'] === (string) file_get_contents( $folder. '/preview.webp' ) && $read['files']['LICENSE.txt'] === "MIT licence text\n" );
+
+		// -- a request that is killed in front of any rename of the write leaves the folder whole: the picture it had or the one it brings, the rest of it as it was - and the next request is made
+		$old = $png( 800, 600 );
+		$new = $shot;
+		$cuts = 0;
+		$wholeAfter = [];
+
+		for( $point = 1; $point <= 12; $point++ ) {
+
+			$broken = themesSite();
+			ninoUser( $broken, 'designer@example.com' );
+			themesCall( $broken, 'themes/save-as', [ 'mix' => themesMix( 'Robin', [ 'page' => [ 'from' => 'band-probe' ] ] ) ] );
+			[ $oldStatus ] = $upload( $broken, $old );
+			$private = ninoSandboxDir( $broken ). '/private';
+			$kept = $bytes( $broken, 'robin' );
+			$oldPicture = $kept['/robin/preview.webp'];
+			unset( $kept['/robin/preview.webp'] );
+			$configuration = json_encode( [ 'root' => $root, 'features' => NINO_FEATURES_DIR, 'uid' => $broken['./nino/uid'], 'themes' => ninoSandboxDir( $broken ). '/themes', 'kill' => $point, 'action' => 'picture', 'key' => 'robin', 'picture' => base64_encode( (string) file_get_contents( $folder. '/preview.webp' ) ),
+				'keys' => [ './nino/filesystem/path' => $root, './nino/filesystem/configpath' => $broken['./nino/filesystem/configpath'], './nino/filesystem/contentpath' => $broken['./nino/filesystem/contentpath'], './nino/filesystem/publicpath' => $broken['./nino/filesystem/publicpath'],
+				'./nino/locales/current' => 'de_DE', '/nino/locales/native' => 'de_DE', '/nino/locales/available' => [ 'de_DE', 'en_US' ], '/nino/dir' => '', '/nino/install/texts' => \Nino\VERSION ] ] );
+			$output = [];
+			exec( PHP_BINARY. ' '. escapeshellarg( $killer ). ' '. escapeshellarg( $configuration ). ' 2>&1', $output, $code );
+
+			if( in_array( 'finished', $output, true ) === true )
+				break;
+
+			$cuts++;
+			$after = themesReboot( $broken, [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Themes' ] );
+			themesCall( $after, 'themes/list' );
+			$found = $bytes( $after, 'robin' );
+			$picture = $found['/robin/preview.webp'] ?? '';
+			unset( $found['/robin/preview.webp'] );
+			[ $nextStatus ] = $upload( $after, $new );
+			$wholeAfter[] = $oldStatus === 200 && $found === $kept && in_array( $picture, [ $oldPicture, hash( 'sha256', (string) file_get_contents( $folder. '/preview.webp' ) ) ], true ) === true && $leftovers( $after ) === [] && $nextStatus === 200 && $checked( $after, 'robin' ) === true;
+		}
+
+		check( 'S. a write of the picture that is killed in front of any of its renames - '. $cuts. ' points of break - leaves the folder whole: the picture it had or the one it brings, the rest of it as it was, nothing left beside it once the list has been asked for, and the next request is made',
+			$cuts >= 2 && array_unique( $wholeAfter ) === [ true ] && count( $wholeAfter ) === $cuts );
+	}
+	else
+		check( 'S. the picture needs a gd that writes a WebP: this one has none, so the pictures are not made here', true );
+
+	// the folder of a theme with a name in two languages stays a package after every way an own theme is made
+	$all = [];
+
+	foreach( [ 'robin', 'robin-saved-as', 'robin-plain', 'robin-copy', 'band-copy' ] as $key )
+		$all[$key] = $checked( $t, $key );
+
+	check( 'S. every folder made above is a package the kernel takes: Packages::check() finds nothing in a saved theme, a save as, a copy of an own theme and a copy of a theme of a package', array_values( array_unique( $all ) ) === [ true ] );
 } )();
 
 // The links a probe leaves in a sandbox are taken away first: removeDir() does not follow a link, and a folder with a link in it stays

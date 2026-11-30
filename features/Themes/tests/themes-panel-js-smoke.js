@@ -142,7 +142,7 @@ const CHANGED = '\u25CF '+ W('state/changed');
 		asked.add( match[1] );
 
 	// The keys put together from a name or read by the panel of the shell: the sections of the page, the three widths, the two states, the plurals of a summary, the failure of a load
-	[ 'word/type', 'word/measures', 'word/motion', 'word/more', 'word/mobile', 'word/tablet', 'word/desktop', 'state/saved', 'state/applied', 'msg/knob-one', 'msg/knobs', 'variant/regular', 'error/load', 'confirm/brand-title', 'label/take-back', 'label/take-back-standard', 'msg/adjust-darker', 'msg/adjust-lighter', 'msg/palette-ok', 'msg/palette-bad', 'msg/replaces-last', 'msg/unreadable', 'msg/foreign', 'confirm/save-title', 'word/reaches', 'word/falls-short', 'word/colours', 'word/mode', 'word/logo', 'label/color-1', 'label/color-2', 'label/tone', 'label/mode', 'label/font-title', 'label/font-text', 'label/font-button' ]
+	[ 'label/name-de_DE', 'label/name-en_US', 'label/description-de_DE', 'label/description-en_US', 'hint/picture-limits', 'hint/picture-limits-webp', 'error/name-old', 'label/licence', 'label/readme', 'hint/licence', 'hint/readme', 'word/type', 'word/measures', 'word/motion', 'word/more', 'word/mobile', 'word/tablet', 'word/desktop', 'state/saved', 'state/applied', 'msg/knob-one', 'msg/knobs', 'variant/regular', 'error/load', 'confirm/brand-title', 'label/take-back', 'label/take-back-standard', 'msg/adjust-darker', 'msg/adjust-lighter', 'msg/palette-ok', 'msg/palette-bad', 'msg/replaces-last', 'msg/unreadable', 'msg/foreign', 'confirm/save-title', 'word/reaches', 'word/falls-short', 'word/colours', 'word/mode', 'word/logo', 'label/color-1', 'label/color-2', 'label/tone', 'label/mode', 'label/font-title', 'label/font-text', 'label/font-button' ]
 		.concat( [ 'warm', 'neutral', 'cool' ].map( function( tone ) { return 'word/tone-'+ tone } ), [ 'light', 'dark', 'auto' ].map( function( mode ) { return 'word/mode-'+ mode } ), [ 'sans', 'serif', 'mono' ].map( function( font ) { return 'word/font-system-'+ font } ), [ 'shipped', 'catalogue', 'uploaded', 'project' ].map( function( origin ) { return 'chip/'+ origin } ), [ 'written', 'copied', 'skipped', 'left', 'failed', 'untried' ].map( function( result ) { return 'blocks/result-'+ result } ), [ 'base', 'alt', 'tint', 'ink', 'quiet', 'line', 'accent', 'on', 'picture', 'on-primary', 'on-second' ].map( function( role ) { return 'role/'+ role } ) )
 		.forEach( function( key ) { asked.add( key ) } );
 
@@ -320,7 +320,7 @@ function listAnswer( active, extra, pages, demos, copies ) {
 		].concat( ( copies ?? [] ).map( function( copy ) { return { key : copy.key, kind : 'own', name : copy.name, from : { page : 'nino@1.0.0', section : 'nino@1.0.0', header : 'standard' }, active : false } } ) ),
 		rejected : [],
 		groups : [ 'brand', 'footer', 'section', 'settings', 'css', 'groups', 'header' ].map( function( key ) { return { key : key, label : GROUP_LABEL[key], feature : 'basis', components : [], demo : ( demos ?? [] ).indexOf( key ) !== -1 } } ),
-		fonts : FONTS, limits : { css : 65536, name : 60, key : 40 }, state : 'state-1', pages : ( pages ?? [ { path : '/', title : 'Start' }, { path : '/contact', title : '' } ] ).map( function( page ) { return typeof page === 'string' ? { path : page, title : '' } : page } ),
+		fonts : FONTS, limits : { css : 65536, name : 60, key : 40, description : 240, text : 65535, picture : 8388608, pictureTypes : PICTURE_TYPES }, state : 'state-1', pages : ( pages ?? [ { path : '/', title : 'Start' }, { path : '/contact', title : '' } ] ).map( function( page ) { return typeof page === 'string' ? { path : page, title : '' } : page } ),
 		active : active === '' ? null : { theme : active, built : '', stale : false }, foreign : false, canRestore : false, blocksTake : BLOCKS_TAKE,
 	}, extra ?? {} );
 }
@@ -329,6 +329,7 @@ function listAnswer( active, extra, pages, demos, copies ) {
 let LINDNER_BLOCKS = 0;
 let BLOCKS_TAKE = false;
 let SAME_KEY = '';
+let PICTURE_TYPES = [ 'png', 'jpeg', 'webp' ];
 
 // What the own theme Lindner takes its section from: the part of Craft, or - the folder of the theme holds a part that no installed theme has - its own
 let OWN_SECTION = 'craft@1.0.0';
@@ -447,7 +448,7 @@ function world( options ) {
 		events : { bindCallback : function() {} },
 		content : { getText : function( key ) { return words.en[ '[['+ key+ ']]' ] === undefined && key.indexOf('/_admin/themes/') === 0 ? ( options.lang === 'de-DE' ? words.de[key] : words.en[key] ) ?? '' : '' } },
 		http : { sendRequest : function( uri, method, callback, data ) {
-			requests.push( { uri : uri, action : data.action, payload : JSON.parse( data.data ), callback : callback } );
+			requests.push( { uri : uri, action : data.action, payload : JSON.parse( data.data ), file : data.file, callback : callback } );
 		} },
 		admin : { router : router, dirty : dirty, mode : { policy : function() { return { ask : true, note : options.note } } } },
 	};
@@ -532,6 +533,7 @@ function world( options ) {
 				}
 
 				if( request.action === 'themes/list' ) {
+					PICTURE_TYPES = w.pictureTypes ?? [ 'png', 'jpeg', 'webp' ];
 					const listed = listAnswer( w.active, serving.listExtra, options.pages, options.demos, w.copies );
 
 					listed.themes = listed.themes.filter( function( theme ) { return w.deleted.indexOf( theme.key ) === -1 } );
@@ -546,7 +548,7 @@ function world( options ) {
 					w.answer( 200, listed );
 				}
 				else if( request.action === 'themes/open' )
-					w.answer( 200, Object.assign( { theme : { key : payload.theme, kind : payload.theme.indexOf('own:') === 0 ? 'own' : 'theme', name : payload.theme.indexOf('own:') === 0 ? ( w.copies.find( function( copy ) { return copy.key === payload.theme } )?.name ?? 'Lindner' ) : { de_DE : { rest : 'Ruhe', craft : 'Craft' }[payload.theme] ?? 'Nino', en_US : { rest : 'Rest', craft : 'Craft' }[payload.theme] ?? 'Nino' } }, mix : mixOf( payload.theme ), cssRule : w.cssRule, cssFindings : w.cssFindings, stamp : payload.theme.indexOf('own:') === 0 ? w.stamp : '', brandStamp : w.brandStamp, state : w.stateStamp, canRestore : w.canRestore, current : w.current, last : w.last, active : w.activeState() }, describe( mixOf( payload.theme ), w.rest === 'gone' || w.rest === 'adjust' ? w.rest : false, w.brandStored ) ) );
+					w.answer( 200, Object.assign( { theme : { key : payload.theme, kind : payload.theme.indexOf('own:') === 0 ? 'own' : 'theme', name : payload.theme.indexOf('own:') === 0 ? ( w.mixName ?? w.copies.find( function( copy ) { return copy.key === payload.theme } )?.name ?? 'Lindner' ) : { de_DE : { rest : 'Ruhe', craft : 'Craft' }[payload.theme] ?? 'Nino', en_US : { rest : 'Rest', craft : 'Craft' }[payload.theme] ?? 'Nino' } }, mix : Object.assign( mixOf( payload.theme ), w.mixName !== null && payload.theme.indexOf('own:') === 0 ? { name : w.mixName } : {} ), cssRule : w.cssRule, cssFindings : w.cssFindings, stamp : payload.theme.indexOf('own:') === 0 ? w.stamp : '', brandStamp : w.brandStamp, state : w.stateStamp, canRestore : w.canRestore, current : w.current, last : w.last, active : w.activeState() }, describe( mixOf( payload.theme ), w.rest === 'gone' || w.rest === 'adjust' ? w.rest : false, w.brandStored ), payload.theme.indexOf('own:') === 0 && w.details !== null ? { details : JSON.parse( JSON.stringify( w.details ) ), picture : w.picture, pictureStamp : w.pictureStamp } : {} ) );
 				else if( request.action === 'themes/preview' )
 					w.answer( 200, Object.assign( { token : 'a'.repeat( 32 ), query : 'nino-theme-preview='+ 'a'.repeat( 32 ), expires : 4102444800, ttl : 900 }, describe( payload.mix, w.rest, payload.brand ), { cssRule : w.cssRule, cssFindings : w.cssFindings } ) );
 				else if( request.action === 'themes/keep' && payload.name === 'Taken' )
@@ -594,10 +596,27 @@ function world( options ) {
 					w.answer( 409, { error : 'the theme was changed since it was opened', code : 'themes_changed', params : [ 'Lindner' ], field : 'theme' } );
 				else if( ( request.action === 'themes/save' || request.action === 'themes/save-as' || request.action === 'themes/brand' ) && payload.brand !== undefined && payload.brandBase !== w.brandStamp )
 					w.answer( 409, { error : 'the brand was changed since it was opened', code : 'themes_brand_changed', params : [], field : 'brand' } );
+				else if( request.action === 'themes/picture' && payload.base !== w.stamp )
+					w.answer( 409, { error : 'the theme was changed since it was opened', code : 'themes_changed', params : [ 'Lindner' ], field : 'theme' } );
+				else if( request.action === 'themes/picture' && payload.pictureBase !== w.pictureStamp )
+					w.answer( 409, { error : 'the picture was changed since it was opened', code : 'themes_picture_changed', params : [ 'Lindner' ], field : 'picture' } );
+				else if( request.action === 'themes/picture' && w.pictureFail !== null )
+					w.answer( w.pictureFail.status, w.pictureFail.body );
+				else if( request.action === 'themes/picture' ) {
+					w.picture = payload.remove === true ? '' : 'data:image/webp;base64,UklGRg==';
+					w.pictureStamp = payload.remove === true ? '' : 'p'+ ( w.pictures.length + 1 );
+					w.pictures.push( payload.remove === true ? 'removed' : request.file );
+					w.bump();
+					w.answer( 200, { saved : true, theme : payload.theme, stamp : w.stamp, picture : w.picture, pictureStamp : w.pictureStamp, state : w.stateStamp, canRestore : w.canRestore, current : w.current, active : w.activeState() } );
+				}
 				else if( request.action === 'themes/save' || request.action === 'themes/save-as' || request.action === 'themes/brand' ) {
 
 					if( request.action !== 'themes/brand' )
 						w.stamp = 'stamp-'+ ( Number( w.stamp.slice( 6 ) ) + 1 );
+
+					// What the details of a save change in the theme the stand-in holds: what is named, and what is not stays
+					if( request.action === 'themes/save' && payload.details !== undefined && w.details !== null )
+						w.details = Object.assign( w.details, payload.details );
 
 					if( payload.brand !== undefined ) {
 						w.brandStored = payload.brand;
@@ -650,6 +669,14 @@ function world( options ) {
 		brandStored : brandNone(),
 		deleted : [],
 		copies : [],
+		// The details of the own theme and its picture as the server holds them - null for a server that says none - and what the pictures were: the file, or removed
+		details : null,
+		mixName : null,
+		pictureTypes : null,
+		picture : '',
+		pictureStamp : '',
+		pictures : [],
+		pictureFail : null,
 		restored : 0,
 		bump : function() { w.stateStamp = 'state-'+ ( Number( w.stateStamp.slice( 6 ) ) + 1 ); w.canRestore = true },
 		rest : false,
@@ -2614,7 +2641,7 @@ function pressed( w, label ) {
 
 	check( 'R. the settings are a section of the first level with an address of their own, and open: the name of the theme in a field, what the theme is made of in a sentence, and the three things that can be done with it as a whole', w.state.hash === '#themes/themes/own%3Alindner/settings' && name.value === 'Lindner' && w.text( byId( w.theme, 'themes-groups-1-body' ) ).indexOf( W('label/mix') ) !== -1 && byId( w.theme, 'themes-save-as' ) !== undefined && byId( w.theme, 'themes-restore' ) !== undefined && byId( w.theme, 'themes-delete' ) !== undefined );
 	check( 'R. what the theme is made of is the sentence the dialog of the name has: where each group takes its part from', w.text( byId( w.theme, 'themes-groups-1-body' ) ).indexOf( [ Wp( 'msg/made-of', W('word/page'), 'Nino' ), Wp( 'msg/made-of', 'Section', 'Craft' ) ].join(', ')+ ', '+ Wp( 'msg/mix-rest', W('word/standard') ) ) !== -1, w.text( byId( w.theme, 'themes-groups-1-body' ) ) );
-	check( 'R. the name of an own theme is a field that can be written in, one line of at most the longest name the API takes; a name has a sentence that says what it is; the name stands in the head of the section', name.readOnly === false && name.maxLength === 60 && w.text( byId( w.theme, 'themes-name-hint' ) ).indexOf( W('hint/name-own') ) !== -1 && w.text( byId( w.theme, 'themes-groups-1-head' ) ).indexOf('Lindner') !== -1 && name.attributes['aria-describedby'] === 'themes-name-hint' );
+	check( 'R. the name of an own theme is a field that can be written in, one line - its length is held by the script in characters, as the server counts them, and not by the field; a name has a sentence that says what it is; the name stands in the head of the section', name.readOnly === false && name.maxLength < 1 && w.text( byId( w.theme, 'themes-name-hint' ) ).indexOf( W('hint/name-own') ) !== -1 && w.text( byId( w.theme, 'themes-groups-1-head' ) ).indexOf('Lindner') !== -1 && name.attributes['aria-describedby'] === 'themes-name-hint' );
 
 	type( name, 'Lindner Two' );
 
@@ -2622,7 +2649,7 @@ function pressed( w, label ) {
 
 	type( name, '   ' );
 
-	check( 'R. a name that says nothing is said at the field, which is marked, and is not taken: the draft keeps the last name that was one', w.text( byId( w.theme, 'themes-name-error' ) ) === W('error/name-empty') && name.attributes['aria-invalid'] === 'true' && name.attributes['aria-describedby'] === 'themes-name-error' && w.text( byId( w.theme, 'themes-groups-1-head' ) ).indexOf('Lindner Two') !== -1 );
+	check( 'R. a name that says nothing is said at the field, which is marked, and keeps the draft from being saved: the last good name is not saved in its place', w.text( byId( w.theme, 'themes-name-error' ) ) === W('error/name-empty') && name.attributes['aria-invalid'] === 'true' && name.attributes['aria-describedby'] === 'themes-name-error' && w.button( w.bar(), W('label/save') ).disabled === true );
 
 	type( name, 'Lindner Three' );
 
@@ -4486,7 +4513,7 @@ function nameField( w ) {
 	const sheet = require('fs').readFileSync( path.join( featureDir, 'assets/admin.css' ), 'utf8' );
 
 	check( 'T10. the names of fields are the workbench\'s class for them - nino-admin-field-name, which has the size, the weight and the colour of the other panels - and none is the class that the workbench has no rule for; the one rule of the sheet is for the same class',
-		script.indexOf('nino-admin-field-label') === -1 && sheet.indexOf('nino-admin-field-label') === -1 && ( script.match( /nino-admin-field-name/g ) ?? [] ).length === 5 && /\.nino-admin-accordion-body \.nino-admin-field-name \{/.test( sheet ) === true );
+		script.indexOf('nino-admin-field-label') === -1 && sheet.indexOf('nino-admin-field-label') === -1 && ( script.match( /nino-admin-field-name/g ) ?? [] ).length === 6 && /\.nino-admin-accordion-body \.nino-admin-field-name \{/.test( sheet ) === true );
 
 	check( 'F344 c. the value beside the name of a setting is in the normal weight - what the stylesheet declares last for it - where the name has the weight of the workbench: the value is told from its name',
 		( function() {
@@ -5419,5 +5446,388 @@ function exportOffer( change ) {
 }
 
 function Nino_format( text, ...params ) { return String( text ).replace( /%s/g, function() { return String( params.shift() ) } ) }
+
+// --- U. the details of an own theme: version, the name and the description in each language, licence, readme - saved with the bar - and the picture, written when it is chosen ----------
+
+{
+	const detailsOf = function() {
+		return { version : '1.0.0', other : 'Lindner EN', description : { de_DE : 'Beschreibung', en_US : 'Description' }, licence : 'Licence text', readme : '# Readme', unreadable : [], locales : [ 'en_US', 'de_DE' ] };
+	};
+	const rowOf = function( w, locale ) { return findAll( w.theme, function( node ) { return node.tagName === 'INPUT' && node.dataset.key === 'description' && node.dataset.locale === locale } )[0] };
+	const opened = function( options ) {
+
+		const w = world( Object.assign( { active : 'nino' }, options ?? {} ) );
+
+		w.details = detailsOf();
+		w.at( '#themes/themes/own%3Alindner/settings' );
+
+		return w;
+	};
+	const saveButton = function( w ) { return w.button( w.bar(), W('label/save') ) };
+	const previews = function( w ) { return w.requests.filter( function( request ) { return request.action === 'themes/preview' } ) };
+
+	const w = opened();
+
+	check( 'U. the settings of an own theme have the details under the name: the name in the other language, the version, the description in each language, the licence, the readme and the picture - each with what the server holds of it, and the name says the language it is in',
+		byId( w.theme, 'themes-name-other' )?.value === 'Lindner EN' && byId( w.theme, 'themes-version' )?.value === '1.0.0' && rowOf( w, 'de_DE' ).value === 'Beschreibung' && rowOf( w, 'en_US' ).value === 'Description' && byId( w.theme, 'themes-licence' ).value === 'Licence text' && byId( w.theme, 'themes-readme' ).value === '# Readme'
+		&& w.text( byId( w.theme, 'themes-theme-name' ).parentNode ).indexOf( W('label/name-en_US') ) === 0 && w.text( byId( w.theme, 'themes-name-other' ).parentNode ).indexOf( W('label/name-de_DE') ) === 0
+		&& byId( w.theme, 'themes-picture-image' ) !== undefined && byId( w.theme, 'themes-picture-none' ) !== undefined, w.text( byId( w.theme, 'themes-theme-name' ).parentNode ) );
+	check( 'U. the fields are fields of the workbench: a one-line text for the version and the name, a line for the description in each language, named as the names are - the language of the name first - and a field of code for each of the two texts; the limits are held by the script in characters',
+		byId( w.theme, 'themes-name-other' ).maxLength < 1 && rowOf( w, 'en_US' ).maxLength < 1 && byId( w.theme, 'themes-licence' ).tagName === 'TEXTAREA' && byId( w.theme, 'themes-readme' ).tagName === 'TEXTAREA'
+		&& findAll( w.theme, function( node ) { return node.tagName === 'INPUT' && node.dataset.key === 'description' } ).map( function( node ) { return node.dataset.locale } ).join() === 'en_US,de_DE' && w.text( rowOf( w, 'en_US' ).parentNode ).indexOf( W('label/description-en_US') ) === 0 && w.text( rowOf( w, 'de_DE' ).parentNode ).indexOf( W('label/description-de_DE') ) === 0 );
+	check( 'U. the details are no draft until they change: the bar is calm, nothing is asked, and no draft is made of them', w.state_() === SAVED && w.dirty.entries.themes.isDirty() === false && previews( w ).length === 0 );
+
+	// -- changed: the bar, the head of the section, a draft that is saved with the bar
+	type( byId( w.theme, 'themes-version' ), '1.1.0' );
+	w.tick();
+
+	check( 'U. a changed detail is a change of the draft: the bar says changed and so does the head of the settings - and no preview is asked for, since no detail is in the preview',
+		w.state_() === CHANGED && w.dirty.entries.themes.isDirty() === true && w.text( byId( w.theme, 'themes-groups-1-head' ) ).indexOf( W('state/changed-mark') ) !== -1 && previews( w ).length === 0 );
+
+	fire( w.button( w.bar(), W('label/reset') ), 'click' );
+	w.serve();
+
+	check( 'U. Reset takes the details back to what the server holds: the field has the saved value, and the bar is calm',
+		w.state_() === SAVED && byId( w.theme, 'themes-version' ).value === '1.0.0' && w.dirty.entries.themes.isDirty() === false );
+
+	type( byId( w.theme, 'themes-version' ), '1.1.0' );
+	type( byId( w.theme, 'themes-name-other' ), 'Lindner Robin' );
+	type( rowOf( w, 'de_DE' ), 'Neu' );
+	type( byId( w.theme, 'themes-licence' ), 'New licence' );
+	fire( saveButton( w ), 'click' );
+
+	check( 'U. a save sends what is changed with the mix and the stamp the theme was seen in - the version, the name in the other language, the description of both languages as it stands, the licence - and nothing of what is not changed: the readme is not in it',
+		w.requests.length === 1 && w.requests[0].action === 'themes/save' && w.requests[0].payload.base === 'stamp-1' && JSON.stringify( w.requests[0].payload.details ) === JSON.stringify( { version : '1.1.0', other : 'Lindner Robin', description : { de_DE : 'Neu', en_US : 'Description' }, licence : 'New licence' } ),
+		JSON.stringify( w.requests[0]?.payload?.details ) );
+	check( 'U. ...and the details are in no part of the mix: the mix of a save has a name, the css and the parts, as it had', Object.keys( w.requests[0].payload.mix ).sort().join() === 'css,name,parts' || Object.keys( w.requests[0].payload.mix ).sort().join() === 'name,parts' );
+	w.serve();
+	check( 'U. what is saved is the theme as it stands: the bar says saved and the fields have the saved values', w.state_() === SAVED && byId( w.theme, 'themes-version' ).value === '1.1.0' && byId( w.theme, 'themes-licence' ).value === 'New licence' && rowOf( w, 'de_DE' ).value === 'Neu' );
+
+	// a save that changes the name alone sends no details
+	type( byId( w.theme, 'themes-theme-name' ), 'Lindner Two' );
+	fire( saveButton( w ), 'click' );
+	check( 'U. a save that changes the name alone sends no details - what the folder has is not made new by it', w.requests[0]?.action === 'themes/save' && w.requests[0].payload.details === undefined && w.requests[0].payload.mix.name === 'Lindner Two' );
+	w.serve();
+
+}
+
+{
+	// the preview takes no detail with it, whatever is typed: the draft is asked for by the own css, with the details in the draft
+	const w = world( { active : 'nino' } );
+
+	w.details = { version : '1.0.0', other : 'Lindner EN', description : { de_DE : 'Beschreibung', en_US : 'Description' }, licence : 'Licence text', readme : '# Readme', unreadable : [], locales : [ 'en_US', 'de_DE' ] };
+	w.at( '#themes/themes/own%3Alindner/css' );
+	type( byId( w.theme, 'themes-css' ), '.a { color: red; }' );
+	w.tick();
+	w.serve();
+	fire( w.byClass( w.theme, 'nino-admin-accordion-button' )[1], 'click' );
+	type( byId( w.theme, 'themes-version' ), '1.2.0' );
+	type( byId( w.theme, 'themes-css' ) ?? w.byTag( w.theme, 'textarea' )[0], '.a { color: blue; }' );
+	w.tick();
+
+	const asked = w.requests.concat( w.sent ).filter( function( request ) { return request.action === 'themes/preview' } );
+
+	check( 'U. the preview carries no detail: it was asked for, and not a request of it holds a version, a word, a licence or a readme - the mix of a preview is the css, the parts and the name, though the draft holds the details',
+		asked.length >= 1 && asked.every( function( request ) { return request.payload.details === undefined && Object.keys( request.payload.mix ).every( function( key ) { return [ 'css', 'name', 'parts' ].indexOf( key ) !== -1 } ) } ) && byId( w.theme, 'themes-version' ).value === '1.2.0', String( asked.length ) );
+}
+
+{
+	// -- what is wrong is said at the field and keeps the draft from being saved
+	const detailsOf = function() {
+		return { version : '1.0.0', other : '', description : { de_DE : 'Beschreibung', en_US : 'Description' }, licence : '', readme : '', unreadable : [], locales : [ 'en_US', 'de_DE' ] };
+	};
+	const w = world( { active : 'nino' } );
+
+	w.details = detailsOf();
+	w.at( '#themes/themes/own%3Alindner/settings' );
+
+	const save = function() { return w.button( w.bar(), W('label/save') ) };
+	const row = function( locale ) { return findAll( w.theme, function( node ) { return node.tagName === 'INPUT' && node.dataset.key === 'description' && node.dataset.locale === locale } )[0] };
+
+	type( byId( w.theme, 'themes-version' ), '1.1' );
+
+	check( 'U. a version that is no version is said at its field, which is marked - the sentence is the one of the API - and the bar says what is wrong and cannot save; nothing is sent',
+		w.text( byId( w.theme, 'themes-version-error' ) ) === W('error/version') && byId( w.theme, 'themes-version' ).attributes['aria-invalid'] === 'true' && save().disabled === true && w.text( w.bar() ).indexOf( W('error/version') ) !== -1 && ( fire( save(), 'click' ), w.requests.length === 0 ) );
+
+	type( byId( w.theme, 'themes-version' ), '1.1.0' );
+
+	check( 'U. ...and the sentence goes with the next letter that makes it right', byId( w.theme, 'themes-version-error' ) === undefined && save().disabled === false );
+
+	[ '1.0', 'v1.0.0', '1.0.0.0', '10000.0.0', '1.0.0-', '1.0.0-a_b', '' ].forEach( function( version ) { type( byId( w.theme, 'themes-version' ), version ) } );
+	check( 'U. the versions the kernel refuses are refused at the field - two numbers, a prefix, four, five digits, a dash with nothing behind it, a character it does not know, none - and the pre-release the kernel takes is taken', byId( w.theme, 'themes-version-error' ) !== undefined && ( type( byId( w.theme, 'themes-version' ), '1.0.0-rc.1' ), byId( w.theme, 'themes-version-error' ) === undefined ) );
+
+	type( row( 'de_DE' ), '<b>bold</b>' );
+
+	check( 'U. a description with a tag, a call or a character that turns a line round is said at the row of its language and keeps the draft from being saved',
+		w.text( byId( w.theme, 'themes-description-de_DE-error' ) ) === W('error/words') && save().disabled === true && ( type( row( 'de_DE' ), 'a [[call]]' ), w.text( byId( w.theme, 'themes-description-de_DE-error' ) ) === W('error/words') ) && ( type( row( 'de_DE' ), 'a b' ), save().disabled === true )
+		&& ( type( row( 'de_DE' ), 'a plain sentence' ), save().disabled === false && byId( w.theme, 'themes-description-de_DE-error' ) === undefined ) );
+
+	type( byId( w.theme, 'themes-name-other' ), 'a <b> name' );
+
+	check( 'U. a name in the other language with a tag is said at its field as well', w.text( byId( w.theme, 'themes-name-other-error' ) ) === W('error/words') && save().disabled === true );
+	type( byId( w.theme, 'themes-name-other' ), 'a name' );
+
+	type( byId( w.theme, 'themes-theme-name' ), 'A <b> name' );
+
+	check( 'U. and so is the name in the language of the field of the name: it is not taken, as a name that says nothing is not, and the draft keeps the last name that was one', w.text( byId( w.theme, 'themes-name-error' ) ) === W('error/words') && byId( w.theme, 'themes-theme-name' ).attributes['aria-invalid'] === 'true' );
+	type( byId( w.theme, 'themes-theme-name' ), 'Lindner' );
+
+	// the limit of a text is bytes, 64 KB less the line end of the file
+	type( byId( w.theme, 'themes-licence' ), 'ä'.repeat( 32767 ) );
+	const fits = byId( w.theme, 'themes-licence-error' ) === undefined && save().disabled === false;
+	type( byId( w.theme, 'themes-licence' ), 'ä'.repeat( 32768 ) );
+	const long = w.text( byId( w.theme, 'themes-licence-error' ) ) === Wp( 'error/text', 64 ) && save().disabled === true;
+	type( byId( w.theme, 'themes-licence' ), 'a\0b' );
+	check( 'U. a text of a licence or a readme is held to bytes, and not to characters: 32767 letters of two bytes are taken, 32768 are not - a null byte is not either, whatever its length - and the sentence says the limit',
+		fits === true && long === true && save().disabled === true && ( type( byId( w.theme, 'themes-licence' ), '' ), save().disabled === false ) );
+	type( byId( w.theme, 'themes-readme' ), 'x'.repeat( 65536 ) );
+	check( 'U. the readme is held to the same, at its own field', w.text( byId( w.theme, 'themes-readme-error' ) ) === Wp( 'error/text', 64 ) && save().disabled === true );
+	type( byId( w.theme, 'themes-readme' ), 'x'.repeat( 65535 ) );
+	check( 'U. ...the longest text that is allowed is taken', byId( w.theme, 'themes-readme-error' ) === undefined && save().disabled === false );
+}
+
+{
+	// -- save as takes the words of the draft with it
+	const w = world( { active : 'nino' } );
+
+	w.details = { version : '1.4.0', other : 'Lindner EN', description : { de_DE : 'Beschreibung', en_US : 'Description' }, licence : 'Licence text', readme : '# Readme', unreadable : [], locales : [ 'en_US', 'de_DE' ] };
+	w.at( '#themes/themes/own%3Alindner/settings' );
+	type( byId( w.theme, 'themes-licence' ), 'A changed licence' );
+	type( byId( w.theme, 'themes-readme' ), 'A changed readme' );
+	fire( byId( w.theme, 'themes-save-as' ), 'click' );
+	pressedOn( w );
+
+	check( 'U. save as sends the words of the draft - the name in the other language and the description in both languages - with the mix, whether they are changed or not, and no licence and no readme, though both are changed in the draft: the new theme begins at 1.0.0 with none',
+		w.requests[0]?.action === 'themes/save-as' && JSON.stringify( w.requests[0].payload.details ) === JSON.stringify( { other : 'Lindner EN', description : { de_DE : 'Beschreibung', en_US : 'Description' } } ), JSON.stringify( w.requests[0]?.payload?.details ) );
+	w.serve();
+}
+
+{
+	// -- a theme that comes with a package, and a server that says no details: none of the fields
+	const w = world( { active : 'nino' } );
+
+	w.at( '#themes/themes/craft/settings' );
+
+	check( 'U. a theme of a package has no details to change: none of the fields is drawn', byId( w.theme, 'themes-version' ) === undefined && byId( w.theme, 'themes-licence' ) === undefined && byId( w.theme, 'themes-picture-image' ) === undefined && byId( w.theme, 'themes-name-other' ) === undefined );
+
+	const own = world( { active : 'nino' } );
+
+	own.at( '#themes/themes/own%3Alindner/settings' );
+
+	check( 'U. an own theme the server says no details of is the settings it was: the name and the buttons, no field of the details', byId( own.theme, 'themes-theme-name' ) !== undefined && byId( own.theme, 'themes-version' ) === undefined );
+}
+
+{
+	// -- the picture: a file, written when it is chosen, not a value of the draft
+	const w = world( { active : 'nino' } );
+
+	w.details = { version : '1.0.0', other : '', description : { de_DE : 'a', en_US : 'a' }, licence : '', readme : '', unreadable : [], locales : [ 'en_US', 'de_DE' ] };
+	w.at( '#themes/themes/own%3Alindner/settings' );
+
+	// The screen is drawn anew by a reset, and what was found before it is the old one's
+	let image = byId( w.theme, 'themes-picture-image' );
+	let none = byId( w.theme, 'themes-picture-none' );
+	let away = byId( w.theme, 'themes-picture-remove' );
+	let chooser = findAll( w.theme, function( node ) { return node.tagName === 'INPUT' && node.type === 'file' } )[0];
+
+	check( 'U. a theme with no picture says so: the sentence is there, the picture and the way to take it away are not, and the choice of a file says what it takes - PNG, JPEG, WebP - and how large',
+		none.hidden !== true && image.hidden === true && away.hidden === true && chooser.accept === '.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp' && w.text( w.theme ).indexOf( Wp( 'hint/picture-limits', 8 ) ) !== -1, w.text( w.theme ).slice( -200 ) );
+
+	chooser.files = [ { name : 'shot.png', size : 4096 } ];
+	fire( chooser, 'change' );
+
+	check( 'U. a file that is chosen is sent at once, with the stamp the theme was seen in and the file - the picture is written by a request of its own, and is no part of the save: the bar says nothing is changed',
+		w.requests.length === 1 && w.requests[0].action === 'themes/picture' && w.requests[0].payload.theme === 'own:lindner' && w.requests[0].payload.base === 'stamp-1' && w.requests[0].payload.pictureBase === '' && w.requests[0].payload.remove === undefined && w.requests[0].file !== undefined && w.requests[0].file.name === 'shot.png' && w.state_() === SAVED && w.dirty.entries.themes.isDirty() === false );
+	w.serve();
+
+	check( 'U. the picture the server made is shown, as it came: the sentence that there is none goes, the way to take it away comes, the field of the file is empty and the answer is said as a toast',
+		image.hidden !== true && image.src === 'data:image/webp;base64,UklGRg==' && none.hidden === true && away.hidden !== true && w.toasts.indexOf( W('msg/picture-saved') ) !== -1 && w.state_() === SAVED );
+
+	// a picture while a change is not saved: the draft is as it was, and the picture is written
+	type( byId( w.theme, 'themes-version' ), '1.2.0' );
+	chooser.files = [ { name : 'second.webp', size : 2048 } ];
+	fire( chooser, 'change' );
+	w.serve();
+
+	check( 'U. a picture does not touch the draft: a change that is not saved is still there when the picture is written, and so is the bar that says it', byId( w.theme, 'themes-version' ).value === '1.2.0' && w.state_() === CHANGED && w.pictures.length === 2 );
+	fire( w.button( w.bar(), W('label/reset') ), 'click' );
+	w.serve();
+	image = byId( w.theme, 'themes-picture-image' );
+	none = byId( w.theme, 'themes-picture-none' );
+	away = byId( w.theme, 'themes-picture-remove' );
+	chooser = findAll( w.theme, function( node ) { return node.tagName === 'INPUT' && node.type === 'file' } )[0];
+
+	// what is wrong with a file is said at the field of the file
+	w.pictureFail = { status : 400, body : { error : 'the file is no PNG, JPEG or WebP', code : 'themes_picture_type', params : [], field : 'file' } };
+	chooser.files = [ { name : 'text.png', size : 100 } ];
+	fire( chooser, 'change' );
+	w.serve();
+	const fileField = findAll( w.theme, function( node ) { return String( node.className ).indexOf('nino-admin-filefield') !== -1 } )[0];
+
+	check( 'U. a file the server refuses is said at the field of the file, with the sentence of its code - and the picture that is there is the one it was, and nothing else of the screen is touched',
+		w.text( fileField ).indexOf( E('themes_picture_type') ) !== -1 && image.src === 'data:image/webp;base64,UklGRg==' && w.state_() === SAVED );
+	w.pictureFail = null;
+
+	// a file that is too large is refused by the field before anything is sent
+	chooser.files = [ { name : 'large.png', size : 9 * 1048576 } ];
+	fire( chooser, 'change' );
+
+	check( 'U. a file larger than the server takes is refused by the field, and nothing is sent', w.requests.length === 0 && w.text( fileField ).length > 0 );
+	chooser.files = [ { name : 'shot.gif', size : 100 } ];
+	fire( chooser, 'change' );
+	check( 'U. and so is a type that is none of the three: nothing is sent', w.requests.length === 0 );
+
+	// remove: asked, and then done
+	const seen = levels( w );
+
+	fire( away, 'click' );
+
+	check( 'U. taking the picture away is asked first, as a thing that cannot be undone - with the name of the theme - and Cancel sends nothing', seen.join() === 'destructive' && w.dialogs.length === 1 && w.text( w.dialogs[0] ).indexOf( Wp( 'confirm/picture-remove-title', 'Lindner' ) ) !== -1 && ( pressed( w, CANCEL ), w.requests.length === 0 ) );
+
+	fire( away, 'click' );
+	pressedOn( w );
+
+	check( 'U. ...and the answer yes sends remove with the stamp', w.requests.length === 1 && w.requests[0].action === 'themes/picture' && w.requests[0].payload.remove === true && w.requests[0].payload.base === 'stamp-1' && typeof w.requests[0].payload.pictureBase === 'string' && w.requests[0].payload.pictureBase !== '' && w.requests[0].file === undefined );
+	w.serve();
+
+	check( 'U. the picture is gone from the screen: the sentence that there is none is back, and the toast says it', image.hidden === true && none.hidden !== true && away.hidden === true && w.toasts.indexOf( W('msg/picture-removed') ) !== -1 );
+}
+
+{
+	// a picture on a stamp that is stale is the conflict of every other change
+	const w = world( { active : 'nino' } );
+
+	w.details = { version : '1.0.0', other : '', description : { de_DE : 'a', en_US : 'a' }, licence : '', readme : '', unreadable : [], locales : [ 'en_US', 'de_DE' ] };
+	w.at( '#themes/themes/own%3Alindner/settings' );
+	w.stamp = 'stamp-9';
+
+	const chooser = findAll( w.theme, function( node ) { return node.tagName === 'INPUT' && node.type === 'file' } )[0];
+
+	chooser.files = [ { name : 'shot.png', size : 4096 } ];
+	fire( chooser, 'change' );
+	w.serve();
+
+	check( 'U. a picture for a theme that was changed since it was opened is told 409 and asked about as every change is: Overwrite, Reload or Cancel - and nothing is shown as written', w.dialogs.length === 1 && w.dialogs[0].open === true && w.pictures.length === 0 && byId( w.theme, 'themes-picture-image' ).hidden === true );
+}
+
+{
+	// a picture another window wrote: told, and the field shows the picture that holds - the draft of the details is as it was
+	const w = world( { active : 'nino' } );
+
+	w.details = { version : '1.0.0', other : '', description : { de_DE : 'a', en_US : 'a' }, licence : '', readme : '', unreadable : [], locales : [ 'en_US', 'de_DE' ] };
+	w.at( '#themes/themes/own%3Alindner/settings' );
+	type( byId( w.theme, 'themes-version' ), '1.2.0' );
+	w.picture = 'data:image/webp;base64,QUJD';
+	w.pictureStamp = 'other-window';
+
+	const chooser = findAll( w.theme, function( node ) { return node.tagName === 'INPUT' && node.type === 'file' } )[0];
+
+	chooser.files = [ { name : 'shot.png', size : 4096 } ];
+	fire( chooser, 'change' );
+	w.serve();
+
+	check( 'U. a picture written on a picture that another window has replaced is told 409 in the sentence of the code - the picture was changed since it was opened - and the field shows the picture that holds, which the window had not seen; nothing is shown as written and the draft of the details is as it was',
+		w.pictures.length === 0 && byId( w.theme, 'themes-picture-image' ).src === 'data:image/webp;base64,QUJD' && w.text( w.bar() ).indexOf( Wp( 'api/themes_picture_changed', 'Lindner' ) ) !== -1 && byId( w.theme, 'themes-version' ).value === '1.2.0' && w.dialogs.length === 0, w.text( w.bar() ) );
+
+	w.pictureStamp = 'second-other';
+	w.picture = 'data:image/webp;base64,REVG';
+	fire( byId( w.theme, 'themes-picture-remove' ), 'click' );
+	pressedOn( w );
+	w.serve();
+
+	check( 'U. taking a picture away that another window has replaced is told in the same sentence, and the field shows the picture that holds - the one the other window wrote - and nothing was taken away',
+		w.pictures.length === 0 && byId( w.theme, 'themes-picture-image' ).hidden !== true && byId( w.theme, 'themes-picture-image' ).src === 'data:image/webp;base64,REVG' && w.text( w.bar() ).indexOf( Wp( 'api/themes_picture_changed', 'Lindner' ) ) !== -1 && w.dialogs.length === 1, w.text( w.bar() ) );
+}
+
+{
+	// a name that was taken before the rule of a package: said at the field on opening, and the bar says to change it
+	const w = world( { active : 'nino' } );
+
+	w.details = { version : '1.0.0', other : '', description : { de_DE : 'a', en_US : 'a' }, licence : '', readme : '', unreadable : [], locales : [ 'en_US', 'de_DE' ] };
+	w.mixName = 'Old <b> name';
+	w.at( '#themes/themes/own%3Alindner/settings' );
+
+	const save = function() { return w.button( w.bar(), W('label/save') ) };
+
+	check( 'U. a theme whose name a package refuses - it was taken before - says so at the name field as soon as it is open, with the sentence that the name is to be changed, and the bar says the same and cannot save: the person is not sent to reload',
+		w.text( byId( w.theme, 'themes-name-error' ) ) === W('error/name-old') && byId( w.theme, 'themes-theme-name' ).attributes['aria-invalid'] === 'true' && save().disabled === true && w.text( w.bar() ).indexOf( W('error/name-old') ) !== -1 && W('error/name-old').toLowerCase().indexOf('reload') === -1 && w.requests.length === 0 );
+
+	check( 'U. ...and a wrong value the person did not type is no change: the bar says saved and not changed, Reset is off, nothing is asked on leaving - the state of the registry is clean', w.state_().indexOf( W('state/changed') ) === -1 && w.button( w.bar(), W('label/reset') ).disabled === true && w.dirty.entries.themes.isDirty() === false );
+
+	fire( byId( w.theme, 'themes-duplicate' ), 'click' );
+
+	check( 'U. the name a copy is suggested under is one the save takes: what a package refuses is left out of the name of the theme it is made of', findAll( w.dialogs[w.dialogs.length - 1], function( node ) { return node.tagName === 'INPUT' } ).every( function( input ) { return input.value.indexOf('<') === -1 && input.value.indexOf('>') === -1 } ) && findAll( w.dialogs[w.dialogs.length - 1], function( node ) { return node.tagName === 'INPUT' } )[0].value === Wp( 'msg/copy-name', 'Old b name' ), findAll( w.dialogs[w.dialogs.length - 1], function( node ) { return node.tagName === 'INPUT' } )[0]?.value );
+	pressed( w, CANCEL );
+
+	type( byId( w.theme, 'themes-theme-name' ), 'Old name' );
+
+	check( 'U. ...and the name that is right takes the sentence away and lets the draft be saved', byId( w.theme, 'themes-name-error' ) === undefined && save().disabled === false );
+	type( byId( w.theme, 'themes-theme-name' ), 'Old <b> name' );
+
+	check( 'U. ...and a wrong name that is typed is a change: the bar says so', w.state_() === CHANGED );
+}
+
+{
+	// the script counts characters as the server does, and says what is wrong with a name
+	const w = world( { active : 'nino' } );
+
+	w.details = { version : '1.0.0', other : '', description : { de_DE : 'a', en_US : 'a' }, licence : '', readme : '', unreadable : [], locales : [ 'en_US', 'de_DE' ] };
+	w.at( '#themes/themes/own%3Alindner/settings' );
+
+	const save = function() { return w.button( w.bar(), W('label/save') ) };
+	const name = byId( w.theme, 'themes-theme-name' );
+
+	type( name, 'Family \u{1F468}\u200D\u{1F469}\u200D\u{1F467}' );
+
+	check( 'U. an emoji joined by the invisible joiner is refused in a name - a package refuses the joiner - with a sentence that says what is not allowed, the invisible characters: no word of control characters - and the draft is not saved',
+		w.text( byId( w.theme, 'themes-name-error' ) ) === W('error/words') && W('error/words').indexOf('invisible') !== -1 && W('error/words').toLowerCase().indexOf('control') === -1 && save().disabled === true );
+
+	type( name, 'Lindner' );
+	type( byId( w.theme, 'themes-name-other' ), '\u{1F600}'.repeat( 60 ) );
+
+	check( 'U. the length of a name is counted in characters, as the server counts: 60 emoji of two units each are taken, 61 are not - and the sentence says the limit', byId( w.theme, 'themes-name-other-error' ) === undefined && save().disabled === false && ( type( byId( w.theme, 'themes-name-other' ), '\u{1F600}'.repeat( 61 ) ), w.text( byId( w.theme, 'themes-name-other-error' ) ) === Wp( 'error/long', 60 ) && save().disabled === true ) );
+	type( byId( w.theme, 'themes-name-other' ), '' );
+
+	const row = function( locale ) { return findAll( w.theme, function( node ) { return node.tagName === 'INPUT' && node.dataset.key === 'description' && node.dataset.locale === locale } )[0] };
+
+	type( row('de_DE'), '\u{1F600}'.repeat( 240 ) );
+	const taken = save().disabled === false;
+	type( row('de_DE'), '\u{1F600}'.repeat( 241 ) );
+
+	check( 'U. a description is counted the same way: 240 emoji are taken, 241 are not', taken === true && save().disabled === true );
+	type( row('de_DE'), 'a' );
+
+	type( name, '\u{1F600}'.repeat( 60 ) );
+	const nameFits = byId( w.theme, 'themes-name-error' ) === undefined && save().disabled === false;
+	type( name, 'x'.repeat( 61 ) );
+	check( 'U. and the name of the theme too: 60 emoji are taken, 61 characters are refused, with the limit, and keep the draft from being saved', nameFits === true && w.text( byId( w.theme, 'themes-name-error' ) ) === Wp( 'error/long', 60 ) && save().disabled === true );
+}
+
+{
+	// a server that takes only a WebP says the limit that holds
+	const w = world( { active : 'nino' } );
+
+	w.details = { version : '1.0.0', other : '', description : { de_DE : 'a', en_US : 'a' }, licence : '', readme : '', unreadable : [], locales : [ 'en_US', 'de_DE' ] };
+	w.at( '#themes/themes/own%3Alindner/settings' );
+
+	const png = w.text( byId( w.theme, 'themes-picture-image' ).parentNode.parentNode );
+	const only = world( { active : 'nino' } );
+
+	only.details = w.details;
+	only.pictureTypes = [ 'webp' ];
+	only.at( '#themes/themes/own%3Alindner/settings' );
+
+	check( 'U. where the server writes no WebP the hint names the limit of a WebP - 256 KB and 4096 pixels - and not the limit of an upload of a PNG; where it does, the hint is the one of the three types',
+		w.text( byId( w.theme, 'themes-picture-image' ).parentNode.parentNode ).indexOf( Wp( 'hint/picture-limits', 8 ) ) !== -1 && png.indexOf( W('hint/picture-limits-webp') ) === -1 && only.text( byId( only.theme, 'themes-picture-image' ).parentNode.parentNode ).indexOf( W('hint/picture-limits-webp') ) !== -1 && W('hint/picture-limits-webp').indexOf('256 KB') !== -1 );
+}
+
+{
+	// the words: both languages, the same places, for what the picture and the details say - and the sentences of the codes
+	const keys = [ 'label/name-de_DE', 'label/name-en_US', 'hint/picture-limits-webp', 'error/long', 'error/name-old', 'label/version', 'label/description-de_DE', 'label/description-en_US', 'label/licence', 'label/readme', 'label/picture', 'label/picture-file', 'label/picture-choose', 'label/picture-remove', 'label/picture-of', 'hint/name-other', 'hint/version', 'hint/description', 'hint/licence', 'hint/readme', 'hint/text-kept', 'hint/picture', 'hint/picture-none', 'hint/picture-limits', 'error/version', 'error/words', 'error/text', 'confirm/picture-remove-title', 'confirm/picture-remove', 'msg/picture-saved', 'msg/picture-removed' ];
+	const codes = [ 'themes_details', 'themes_details_version', 'themes_details_other', 'themes_details_description', 'themes_details_licence', 'themes_details_readme', 'themes_picture_type', 'themes_picture_decode', 'themes_picture_webp', 'themes_picture_fit' ];
+
+	check( 'U. every word of the details and the picture is a fill of both interface languages, with the same places in each, and every code of the API that is theirs has a sentence in both', keys.every( function( key ) { return typeof words.en['/_admin/themes/'+ key] === 'string' && typeof words.de['/_admin/themes/'+ key] === 'string' && words.en['/_admin/themes/'+ key] !== '' && ( words.en['/_admin/themes/'+ key].match( /%[sdn]/g ) ?? [] ).join() === ( words.de['/_admin/themes/'+ key].match( /%[sdn]/g ) ?? [] ).join() } )
+		&& codes.every( function( code ) { return words.en['/_admin/error/'+ code] !== undefined && words.de['/_admin/error/'+ code] !== undefined && words.en['/_admin/error/'+ code] !== words.de['/_admin/error/'+ code] } ) );
+}
 
 done();

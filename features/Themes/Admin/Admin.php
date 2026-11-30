@@ -10,10 +10,11 @@ namespace Nino\Modules\Themes {
 	//	themes/open			one theme, its mix, the brand and what they come to: the part of each group, the knobs and their steps, the variants
 	//	themes/thumb		a small picture of a theme: its start page in a draft of its own, one that does not count among the five of the previews
 	//	themes/preview	a draft - a mix, a brand - built for one request in the session that asks, answered as a token, the query that names it, when it runs out and for how many seconds it holds
-	//	themes/save			the mix of an own theme - written as the folder of the theme, private/themes/<key>/, whose theme.json carries the brand that holds - and the brand where it is posted
+	//	themes/save			the mix of an own theme - written as the folder of the theme, private/themes/<key>/, whose theme.json carries the brand that holds - the details where they are posted - its version, its name and its description in each language, its licence and its readme - and the brand where it is posted
+	//	themes/picture	the picture of an own theme, preview.webp: made of a PNG, a JPEG or a WebP that was chosen, or taken away
 	//	themes/brand		the brand alone: the project's, whichever theme is open
-	//	themes/save-as	a new own theme - a new folder - from a draft, whose theme.json carries the brand that holds
-	//	themes/duplicate	a new own theme from a theme as it is saved: a copy of its folder, with what its theme.json suggests for the brand
+	//	themes/save-as	a new own theme - a new folder - from a draft, whose theme.json carries the brand that holds, the description and the name in the other language of the draft - no version, licence or readme
+	//	themes/duplicate	a new own theme from a theme as it is saved: a copy of its folder, with what its theme.json suggests for the brand and its description in every language, under one name for all - not its picture
 	//	themes/apply		the website shows a theme: a copy of it, in the form of a package, is the state of the website - and the values of the brand that follow its suggestion, where it is asked for them, are the theme's in the same state
 	//	themes/keep			the state of the website saved as an own theme: a folder made of the copy it holds, with the brand that holds
 	//	themes/restore	the last state in place of this one, and this one in place of the last - asked with the state it was seen in
@@ -39,6 +40,7 @@ namespace Nino\Modules\Themes {
 				'themes/preview'	=> [ self::class, 'apiPreview' ],
 				'themes/thumb'		=> [ self::class, 'apiThumb' ],
 				'themes/save'			=> [ self::class, 'apiSave' ],
+				'themes/picture'	=> [ self::class, 'apiPicture' ],
 				'themes/save-as'	=> [ self::class, 'apiSaveAs' ],
 				'themes/duplicate'	=> [ self::class, 'apiDuplicate' ],
 				'themes/brand'		=> [ self::class, 'apiBrand' ],
@@ -95,6 +97,7 @@ namespace Nino\Modules\Themes {
 			return match( $action ) {
 				'themes/save'			=> 'Save Theme '. self::_shown( \Nino\Admin\Admin::postString( $data, 'theme' ) ),
 				'themes/brand'		=> 'Save Brand',
+				'themes/picture'	=> ( ( $data['remove'] ?? false ) === true ? 'Remove' : 'Save' ). ' Theme Picture '. self::_shown( \Nino\Admin\Admin::postString( $data, 'theme' ) ),
 				'themes/save-as'	=> 'Save Theme As '. self::_shown( (string) ( is_array( $data['mix'] ?? null ) === true ? \Nino\Admin\Admin::postString( $data['mix'], 'name' ) : '' ) ),
 				'themes/duplicate'	=> 'Duplicate Theme '. self::_shown( \Nino\Admin\Admin::postString( $data, 'theme' ) ). ' As '. self::_shown( \Nino\Admin\Admin::postString( $data, 'name' ) ),
 				'themes/apply'		=> 'Apply Theme '. self::_shown( \Nino\Admin\Admin::postString( $data, 'theme' ) ),
@@ -180,7 +183,7 @@ namespace Nino\Modules\Themes {
 			\Nino\Preview::tidy( $appData );
 			self::_dropOld( $appData );
 
-			\Nino\Http::ok( $request, [ 'blocksTake' => Package::blocksAvailable( $appData ), 'themes' => self::_objects( [ 'themes' => $themes ], [ 'themes.*.from', 'themes.*.parts', 'themes.*.brand' ] )['themes'], 'projectBrand' => $state['brand'], 'rejected' => $rejected, 'groups' => $groups, 'fonts' => $fonts, 'package' => [ 'bytes' => \Nino\Catalogue::ARCHIVE_BYTES[\Nino\Packages::THEME] ], 'limits' => [ 'css' => Mix::CSS_LENGTH, 'name' => Mix::NAME_LENGTH, 'key' => \Nino\Components::NAME_LENGTH ], 'pages' => self::pages( $appData ) ] + self::_state( $appData, $state ) );
+			\Nino\Http::ok( $request, [ 'blocksTake' => Package::blocksAvailable( $appData ), 'themes' => self::_objects( [ 'themes' => $themes ], [ 'themes.*.from', 'themes.*.parts', 'themes.*.brand' ] )['themes'], 'projectBrand' => $state['brand'], 'rejected' => $rejected, 'groups' => $groups, 'fonts' => $fonts, 'package' => [ 'bytes' => \Nino\Catalogue::ARCHIVE_BYTES[\Nino\Packages::THEME] ], 'limits' => [ 'css' => Mix::CSS_LENGTH, 'name' => Mix::NAME_LENGTH, 'key' => \Nino\Components::NAME_LENGTH, 'description' => \Nino\Blocks::MAX_DESCRIPTION, 'text' => \Nino\Packages::MAX_TEXT - 1, 'picture' => \Nino\Images::limits()['bytes'], 'pictureTypes' => Picture::writes( $appData ) === true ? [ 'png', 'jpeg', 'webp' ] : [ 'webp' ] ], 'pages' => self::pages( $appData ) ] + self::_state( $appData, $state ) );
 		}
 
 		/**
@@ -217,7 +220,71 @@ namespace Nino\Modules\Themes {
 
 			$plan = Compiler::plan( $appData, $theme['mix'], $state['brand'], self::_suggested( $appData, $theme['key'] ) ?? [] );
 
-			\Nino\Http::ok( $request, [ 'theme' => [ 'key' => $theme['key'], 'kind' => $theme['kind'], 'name' => $theme['name'] ], 'mix' => self::_wired( $theme['mix'] ), 'cssRule' => Mix::cssRule( (string) ( $theme['mix']['css'] ?? '' ) ), 'cssFindings' => Mix::cssFindings( (string) ( $theme['mix']['css'] ?? '' ) ), 'stamp' => $theme['kind'] === 'own' ? self::_ownStamp( $appData, substr( $theme['key'], 4 ) ) : '' ] + self::_describe( $appData, $plan, $state['brand'] ) + self::_state( $appData, $state ) );
+			// What an own theme says besides its mix - its version, its words, its licence and its readme - and the picture of its folder, which are no part of the draft
+			$own = $theme['kind'] === 'own' ? ( Reader::own( $appData )['themes'][substr( $theme['key'], 4 )] ?? null ) : null;
+			$more = $own === null ? [] : [ 'details' => self::_details( $appData, $own ), 'picture' => self::_picture( $own ), 'pictureStamp' => self::_pictureStamp( (string) $own['dir'] ) ];
+
+			// The field of the name shows the name in the language it is labelled with
+			if( $own !== null )
+				$theme['mix']['name'] = Mix::fieldName( $appData, $own );
+
+			\Nino\Http::ok( $request, [ 'theme' => [ 'key' => $theme['key'], 'kind' => $theme['kind'], 'name' => $theme['name'] ], 'mix' => self::_wired( $theme['mix'] ), 'cssRule' => Mix::cssRule( (string) ( $theme['mix']['css'] ?? '' ) ), 'cssFindings' => Mix::cssFindings( (string) ( $theme['mix']['css'] ?? '' ) ), 'stamp' => $theme['kind'] === 'own' ? self::_ownStamp( $appData, substr( $theme['key'], 4 ) ) : '' ] + $more + self::_describe( $appData, $plan, $state['brand'] ) + self::_state( $appData, $state ) );
+		}
+
+		/**
+		 *	The details of an own theme as open answers them: the version, the name in the other language, the description in each language, the licence and the readme - and the two
+		 *	languages the name is said in: the one of the field of the name and the other
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$theme				As the reader has read it
+		 *
+		 *	@return 	array											As Mix::detailsOf() answers, a text that cannot be read as '' - and named under 'unreadable'
+		 */
+		private static function _details( array &$appData, array $theme ): array {
+
+			$details = Mix::detailsOf( $appData, $theme );
+			$unreadable = [];
+
+			foreach( [ 'licence', 'readme' ] as $field )
+				if( $details[$field] === null ) {
+					$details[$field] = '';
+					$unreadable[] = $field;
+				}
+
+			return $details + [ 'unreadable' => $unreadable, 'locales' => Mix::locales( $appData ) ];
+		}
+
+		/**
+		 *	The stamp of the picture of an own theme: the hash of its preview.webp, '' where there is none
+		 *
+		 *	@param		string		$dir					The real path of the folder of the theme
+		 *
+		 *	@return 	string
+		 */
+		private static function _pictureStamp( string $dir ): string {
+
+			$path = $dir. '/preview.webp';
+
+			return is_file( $path ) === true && is_link( $path ) === false && Store::readable( $path ) === true ? (string) sha1_file( $path ) : '';
+		}
+
+		/**
+		 *	The picture of an own theme as a data URL, the way the preview of an uploaded package is shown; '' where there is none, or none the kernel would take
+		 *
+		 *	@param		array			$theme				As the reader has read it
+		 *
+		 *	@return 	string
+		 */
+		private static function _picture( array $theme ): string {
+
+			$path = (string) $theme['dir']. '/preview.webp';
+
+			if( is_file( $path ) === false || is_link( $path ) === true || Store::readable( $path ) === false )
+				return '';
+
+			$bytes = Store::quietRead( $path );
+
+			return $bytes !== false && Picture::fits( $bytes ) === true ? 'data:image/webp;base64,'. base64_encode( $bytes ) : '';
 		}
 
 		public static function apiPreview( array &$appData, array &$request ): void {
@@ -276,7 +343,8 @@ namespace Nino\Modules\Themes {
 			}
 
 			// What is saved of the theme and the brand of the project: a thumbnail shows what the website would show, and nothing of a draft
-			$mix = Mix::clean( $appData, $theme['mix'], $theme['kind'] === 'own' );
+			// ...and not by its name, which a picture does not draw: a theme whose name a package refuses has its card all the same
+			$mix = Mix::clean( $appData, $theme['mix'], false );
 
 			if( is_string( $mix ) === true ) {
 				\Nino\Http::fail( $request, 409, 'the mix is refused: '. $mix, 'themes_mix', [ $mix, Mix::where( $mix ) ], 'mix' );
@@ -355,6 +423,84 @@ namespace Nino\Modules\Themes {
 			self::_finish( $appData, $request, $theme, $failure );
 		}
 
+		/**
+		 *	The picture of an own theme: the screenshot that was chosen made into its preview.webp, or - where 'remove' is posted - taken away. Written as every change of an own theme is, with the lock
+		 *	held, on the stamp of the theme the one who asks has seen: a request that is broken off leaves the folder as it was
+		 */
+		public static function apiPicture( array &$appData, array &$request ): void {
+
+			if( self::_gate( $appData, $request ) === false )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+			$theme = \Nino\Admin\Admin::postString( $data, 'theme' );
+			$key = str_starts_with( $theme, 'own:' ) === true ? substr( $theme, 4 ) : '';
+
+			if( isset( Reader::own( $appData )['themes'][$key] ) === false ) {
+
+				self::_fail( $request, str_starts_with( $theme, 'own:' ) === false && isset( Reader::read( $appData )['themes'][$theme] ) === true
+					? [ 409, 'a theme that comes with a package has no picture of the project\'s', 'themes_not_own', [], 'theme' ]
+					: [ 404, 'there is no such theme', 'themes_unknown', [ self::_named( $theme ) ], 'theme' ] );
+				return;
+			}
+
+			$picture = null;
+
+			if( ( $data['remove'] ?? false ) !== true ) {
+
+				$failure = \Nino\Admin\Admin::uploadError( $_FILES['file'] ?? null );
+
+				if( $failure !== null ) {
+					self::_fail( $request, [ $failure['status'], $failure['error'], $failure['code'], $failure['params'], 'file' ] );
+					return;
+				}
+
+				$tmp = $_FILES['file']['tmp_name'] ?? null;
+				$size = is_string( $tmp ) === true ? (int) @filesize( $tmp ) : 0;
+
+				if( $size < 1 ) {
+					self::_fail( $request, [ 400, 'the file is empty', 'themes_picture_empty', [], 'file' ] );
+					return;
+				}
+
+				$read = Picture::read( (string) $tmp );
+				$made = isset( $read['failure'] ) === true ? $read : Picture::make( $appData, $read['bytes'] );
+
+				if( isset( $made['failure'] ) === true ) {
+					self::_fail( $request, $made['failure'] + [ 4 => 'file' ] );
+					return;
+				}
+
+				$picture = $made['webp'];
+			}
+
+			$failure = Store::commit( $appData, static function( array &$appData, string $next ) use ( $key, $picture, $data ): ?array {
+
+				$current = Reader::own( $appData, true )['themes'][$key] ?? null;
+
+				if( $current === null || self::_changed( $current['stamp'], $data ) === true )
+					return self::_changedFailure( (string) ( $current['label'] ?? $key ) );
+
+				// The picture is no part of the stamp of the theme - a new picture does not make an open form of the details stale - so it has a stamp of its own: the picture the one who asks
+				// has seen is the one that is there, else another window wrote or took away a picture that is not looked at unseen
+				if( is_string( $data['pictureBase'] ?? null ) === false || hash_equals( self::_pictureStamp( (string) $current['dir'] ), $data['pictureBase'] ) === false )
+					return [ 409, 'the picture was changed since it was opened', 'themes_picture_changed', [ (string) $current['label'] ], 'picture' ];
+
+				$done = Mix::picture( $appData, $key, $current, $picture );
+
+				return is_string( $done ) === true ? [ 500, 'the picture could not be written: '. $done, 'themes_write', [ self::_shown( $done ) ], '' ] : null;
+			}, ( $data['force'] ?? false ) === true );
+
+			if( $failure !== null )
+				self::_fail( $request, $failure );
+			else {
+
+				$own = Reader::own( $appData, true )['themes'][$key] ?? null;
+
+				\Nino\Http::ok( $request, [ 'saved' => true, 'theme' => 'own:'. $key, 'stamp' => self::_ownStamp( $appData, $key ), 'picture' => $own === null ? '' : self::_picture( $own ), 'pictureStamp' => $own === null ? '' : self::_pictureStamp( (string) $own['dir'] ) ] + self::_state( $appData, Store::read( $appData ) ) );
+			}
+		}
+
 		public static function apiSaveAs( array &$appData, array &$request ): void {
 
 			if( self::_gate( $appData, $request ) === false )
@@ -368,6 +514,9 @@ namespace Nino\Modules\Themes {
 				self::_fail( $request, $prepared['failure'] );
 				return;
 			}
+
+			// A new theme begins at 1.0.0 and has neither a licence nor a readme: what travels from the draft is the words - the name in the other language and the description
+			unset( $prepared['details']['version'], $prepared['details']['licence'], $prepared['details']['readme'] );
 
 			// The name, the key and the number of the themes are looked at with the lock held, on the state that is being copied: two requests that save
 			// a theme of one name are not two cards of it. A key that is taken by a theme that has another name is not the name's: the new theme has the next free one
@@ -424,6 +573,13 @@ namespace Nino\Modules\Themes {
 
 				if( isset( $prepared['failure'] ) === true )
 					return $prepared['failure'];
+
+				// A copy is the theme as it is saved at 1.0.0, with the description of its source in every language it has and the name the person gave it - one name for every language: a second theme
+				// is not called by the name of the first in the other language. Its licence and its readme are carried as the files they are, and its picture is the theme's
+				if( $base !== null ) {
+
+					$prepared['details'] = [ 'version' => '1.0.0', 'descriptionAs' => $base['description'] ];
+				}
 
 				return self::_create( $appData, $next, $prepared, $base, $made, (array) ( $base['brand'] ?? [] ) );
 			}, ( $data['force'] ?? false ) === true );
@@ -1224,6 +1380,10 @@ namespace Nino\Modules\Themes {
 
 			$mix = Mix::clean( $appData, $data['mix'] ?? null, true );
 
+			// A name that is refused has a code of its own, which says to change the name: a theme whose name was taken before the rule of a package is held to it is told so at the field
+			if( is_string( $mix ) === true && str_starts_with( $mix, 'name:' ) === true )
+				return [ 'failure' => [ 400, 'the name is refused: '. $mix, 'themes_name_words', [], 'name' ] ];
+
 			if( is_string( $mix ) === true )
 				return [ 'failure' => [ 400, 'the mix is refused: '. $mix, 'themes_mix', [ $mix, Mix::where( $mix ) ], in_array( strtok( $mix, ':' ), [ 'name', 'css' ], true ) === true ? (string) strtok( $mix, ':' ) : 'mix' ] ];
 
@@ -1231,12 +1391,71 @@ namespace Nino\Modules\Themes {
 			if( ( $rule = Mix::cssRule( (string) ( $mix['css'] ?? '' ) ) ) !== [] )
 				return [ 'failure' => [ 400, 'the css breaks the rule of a theme: '. implode( '; ', $rule ), 'themes_css_rule', [ implode( '; ', $rule ) ], 'css' ] ];
 
+			$prepared = [ 'mix' => $mix ];
+
+			// The details of the theme - what its settings say besides its name: they are the draft's and go with the save of it, and no preview carries them
+			if( array_key_exists( 'details', $data ) === true ) {
+
+				$details = Mix::details( $appData, $data['details'] );
+
+				if( is_string( $details ) === true )
+					return [ 'failure' => self::_detailsFailure( $appData, $details ) ];
+
+				$prepared['details'] = $details;
+			}
+
 			if( array_key_exists( 'brand', $data ) === false )
-				return [ 'mix' => $mix ];
+				return $prepared;
 
 			$brand = Brand::clean( $appData, $data['brand'], $keep );
 
-			return is_string( $brand ) === true ? [ 'failure' => [ 400, 'the brand is refused at '. self::_shown( $brand ), 'themes_brand', [ self::_shown( $brand ) ], 'brand' ] ] : [ 'mix' => $mix, 'brand' => $brand ];
+			return is_string( $brand ) === true ? [ 'failure' => [ 400, 'the brand is refused at '. self::_shown( $brand ), 'themes_brand', [ self::_shown( $brand ) ], 'brand' ] ] : $prepared + [ 'brand' => $brand ];
+		}
+
+		/**
+		 *	A language of the details by its name, in the language the workbench speaks in this session - the sentences of the API name the language and not its code
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$locale
+		 *
+		 *	@return 	string
+		 */
+		private static function _language( array &$appData, string $locale ): string {
+
+			$german = \Nino\Admin\Admin::sessionLocale( $appData ) === 'de_DE';
+
+			return match( $locale ) { 'de_DE' => $german === true ? 'Deutsch' : 'German', 'en_US' => $german === true ? 'Englisch' : 'English', default => $locale };
+		}
+
+		/**
+		 *	The refusal of the details, as a failure of the panel: a code for each field, the sentence of which names it, and the field it is to be said at
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$reason				What Mix::details() answered, as 'field: reason' or 'description.<language>: reason'
+		 *
+		 *	@return 	array											[ status, message, code, params, field ]
+		 */
+		private static function _detailsFailure( array &$appData, string $reason ): array {
+
+			$where = (string) strstr( $reason, ':', true );
+			$field = (string) strstr( $where. '.', '.', true );
+			$params = match( $field ) {
+				'other'							=> [ self::_language( $appData, Mix::locales( $appData )[1] ) ],
+				'description'				=> [ self::_language( $appData, substr( $where, strlen( 'description.' ) ) ) ],
+				'licence', 'readme'	=> [ intdiv( \Nino\Packages::MAX_TEXT, 1024 ) ],
+				default							=> [],
+			};
+
+			$code = match( $field ) {
+				'version'		=> 'themes_details_version',
+				'other'			=> 'themes_details_other',
+				'description'	=> 'themes_details_description',
+				'licence'		=> 'themes_details_licence',
+				'readme'		=> 'themes_details_readme',
+				default			=> 'themes_details',
+			};
+
+			return [ 400, 'the details are refused: '. $reason, $code, $params, $code === 'themes_details' ? 'details' : $field ];
 		}
 
 		/**
@@ -1254,7 +1473,7 @@ namespace Nino\Modules\Themes {
 		 */
 		private static function _write( array &$appData, string $next, string $key, array $prepared, ?array $base, bool $over, array $brand ): ?array {
 
-			$done = Mix::write( $appData, $key, $prepared['mix'], $brand, $base, $over );
+			$done = Mix::write( $appData, $key, $prepared['mix'], $brand, $base, $over, $prepared['details'] ?? null );
 
 			if( is_string( $done ) === true )
 				return [ 500, 'the theme could not be written: '. $done, 'themes_write', [ self::_shown( $done ) ], '' ];

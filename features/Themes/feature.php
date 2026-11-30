@@ -79,6 +79,10 @@ return [
 				'en_US' => 'A theme package (.tar.gz) is checked and shown first; one uploaded here is replaced by a higher version, removed here or copied as an own theme; blocks ask the right of the features too.',
 				'de_DE' => 'Ein Theme-Paket (.tar.gz) wird zuerst geprüft und gezeigt; ein hochgeladenes wird ersetzt, entfernt oder als eigenes Theme kopiert; Blocks verlangen auch das Recht der Features.',
 			],
+			'Themes > Details of an own theme' => [
+				'en_US' => 'The settings of an own theme hold its version, its name and description in German and English, its licence and readme, and its picture: saved with the bar, the picture when it is chosen.',
+				'de_DE' => 'Die Einstellungen eines eigenen Themes halten Version, Name und Beschreibung auf Deutsch und Englisch, Lizenz, Liesmich und Bild: gespeichert mit der Leiste, das Bild, sobald es gewählt ist.',
+			],
 			'Themes > Blocks' => [
 				'en_US' => 'With the right of Themelab an own theme is exported with blocks of the project chosen in a dialog, and the blocks a theme carries are taken into the project but never over a key it has.',
 				'de_DE' => 'Mit dem Recht von Themelab wird ein eigenes Theme mit Blocks des Projekts aus einem Dialog exportiert, und die Blocks eines Themes kommen ins Projekt, aber nie über einen vorhandenen Schlüssel.',
@@ -120,8 +124,8 @@ return [
 				'de_DE' => 'Der Stand der Website - die Kopie ihres Themes, die Marke, das Stylesheet - und der davor sowie die Schlüssel hochgeladener Themes; das Backup nimmt sie mit und ein Update ändert sie nicht.',
 			],
 			'private/themes/<key>/' => [
-				'en_US' => 'An own theme: a folder in the form of a theme package that the panel writes whole, its theme.json with the brand that holds at the save, and packs as a .tar.gz; one copied in by hand is one too.',
-				'de_DE' => 'Ein eigenes Theme: ein Ordner in der Form eines Theme-Pakets, den das Panel ganz schreibt, mit der Marke des Speicherns in der theme.json, und als .tar.gz packt; ein von Hand kopierter ist auch eines.',
+				'en_US' => 'An own theme: a folder in the form of a theme package, written whole by the panel with its brand, words, licence, readme and picture and packed as a .tar.gz; one copied in by hand is one too.',
+				'de_DE' => 'Ein eigenes Theme: ein Ordner in der Form eines Theme-Pakets, vom Panel ganz geschrieben mit Marke, Worten, Lizenz, Liesmich und Bild und als .tar.gz gepackt; ein von Hand kopierter ist auch eines.',
 			],
 			'public/fonts/<slug>/' => [
 				'en_US' => 'A family installed from the repository: .woff2 files, LICENSE.txt and font.json, checked against the signed list and moved into place whole; a folder put there by hand is not replaced.',

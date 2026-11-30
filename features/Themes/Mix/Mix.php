@@ -37,6 +37,13 @@ namespace Nino\Modules\Themes {
 		private const string FROM = '/^(?:standard|current|own:([a-z0-9]+(?:-[a-z0-9]+)*)|([a-z0-9]+(?:-[a-z0-9]+)*)(?:@(\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[A-Za-z0-9.]{1,20})?))?)$/D';
 		private const string KNOB = '/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?$/D';
 
+		// What the details of an own theme say: the languages its name and its description are in - the two the workbench speaks -, the version as the kernel holds it (\Nino\Packages),
+		// the characters a line of a name or a description may not have (the rule of Upload::refuse(), which an export is held to) and what the kernel does not allow in the words of a package
+		public const array LOCALES = [ 'de_DE', 'en_US' ];
+		private const string VERSION = '/^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[A-Za-z0-9.]{1,20})?$/D';
+		private const string UNSAFE = '/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u';
+		private const string MARKUP = '/[<>]|\[\[/';
+
 		// How much a mix may say: the longest name of an own theme, the longest css, the most groups
 		public const int NAME_LENGTH = 60;
 		public const int CSS_LENGTH = 65536;
@@ -183,10 +190,11 @@ namespace Nino\Modules\Themes {
 		 *	@param		array			$brand				What the theme.json says of the brand: key => value, as Brand::suggestion() answers it - the keys the brand in force names when the theme is written, whatever part its page comes from
 		 *	@param		array|null								$base					The theme this one is made of or made over, as the reader has read it: its version and its description are kept where it is saved over
 		 *	@param		bool			$over					Whether the theme is the one that is saved over - its version and description stay - and not another that is made of it
+		 *	@param		array|null								$details			As details() answers it, with the keys the request named: what the theme.json and the licence and the readme of the folder are to say
 		 *
 		 *	@return 	array|string							path => text, or what is wrong
 		 */
-		public static function files( array &$appData, string $key, array $mix, array $brand, ?array $base = null, bool $over = false ): array|string {
+		public static function files( array &$appData, string $key, array $mix, array $brand, ?array $base = null, bool $over = false, ?array $details = null ): array|string {
 
 			$groups = \Nino\Components::groups( $appData );
 			$files = [];
@@ -263,7 +271,34 @@ namespace Nino\Modules\Themes {
 					return $group. ': '. $checked['problem'];
 			}
 
-			$theme = [ 'key' => $key, 'version' => $over === true && $base !== null ? (string) $base['version'] : '1.0.0', 'name' => $over === true && $base !== null && is_array( $base['name'] ?? null ) === true && (string) $mix['name'] === (string) ( $base['label'] ?? '' ) ? $base['name'] : (string) $mix['name'], 'description' => $over === true && $base !== null ? $base['description'] : (string) $mix['name'] ];
+			// The words and the version: what the details name, else - for the theme that is saved over - what its folder says; a new theme begins at 1.0.0 and its description is its name. The name
+			// of a language the details do not name stays as it is written, so a save of the name in one language is no loss of the other
+			$had = $over === true && $base !== null ? $base : null;
+			$details = $details ?? [];
+			[ $work, $other ] = self::locales( $appData );
+			$said = [ $work => (string) $mix['name'] ];
+
+			// The field of the name shows the text of its own language - or, where the theme has none in it, the label the card carries - and a save that leaves that label as it is
+			// writes no text in a language that had none: nothing the fields do not show is made or changed by a save
+			if( is_array( $had['name'] ?? null ) === true && isset( $had['name'][$work] ) === false && (string) $mix['name'] === (string) ( $had['label'] ?? '' ) )
+				unset( $said[$work] );
+
+			if( isset( $details['other'] ) === true )
+				$said[$other] = (string) $details['other'];
+
+			uksort( $said, static fn( string $one, string $two ): int => array_search( $one, self::LOCALES, true ) <=> array_search( $two, self::LOCALES, true ) );
+
+			$name = self::_worded( $had['name'] ?? null, $said );
+			$description = $had !== null ? $had['description'] : $name;
+
+			if( isset( $details['description'] ) === true )
+				$description = self::_worded( $had['description'] ?? null, $details['description'] ) ?: $name;
+
+			// A copy takes the description of its source as it is, whatever languages it has
+			if( isset( $details['descriptionAs'] ) === true )
+				$description = $details['descriptionAs'];
+
+			$theme = [ 'key' => $key, 'version' => (string) ( $details['version'] ?? ( $had !== null ? $had['version'] : '1.0.0' ) ), 'name' => $name, 'description' => $description ];
 
 			// The theme suggests what its theme.json says, whichever part its page is taken from: the brand is the caller's to name, and a page that is the standard part loses none of it
 			if( $brand !== [] )
@@ -271,10 +306,262 @@ namespace Nino\Modules\Themes {
 
 			$files['theme.json'] = self::_json( (object) $theme );
 
+			// A text of the details is the file as a package holds it; no text is no file (write() takes a file there is away)
+			foreach( [ 'licence' => 'LICENSE.txt', 'readme' => 'README.md' ] as $field => $file )
+				if( ( $details[$field] ?? '' ) !== '' )
+					$files[$file] = $details[$field]. "\n";
+
 			if( trim( (string) ( $mix['css'] ?? '' ) ) !== '' )
 				$files['theme.css'] = trim( (string) $mix['css'] ). "\n";
 
 			return $files;
+		}
+
+		/**
+		 *	The two languages the panel names an own theme in: the one of the name field - the native language of the site where the workbench speaks it, else English - and the other
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											[ the language of the name field, the other one ]
+		 */
+		public static function locales( array &$appData ): array {
+
+			$native = \Nino\Locales::getNativeLocale( $appData );
+			$work = in_array( $native, self::LOCALES, true ) === true ? $native : 'en_US';
+
+			return [ $work, $work === 'de_DE' ? 'en_US' : 'de_DE' ];
+		}
+
+		/**
+		 *	The name the field of the name shows: the text of the theme in the language of the field - the one its label names - and where it has none in it, the label the card carries
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$theme				As the reader has read it, with its label
+		 *
+		 *	@return 	string
+		 */
+		public static function fieldName( array &$appData, array $theme ): string {
+
+			$name = $theme['name'] ?? '';
+			$text = is_array( $name ) === true ? ( $name[self::locales( $appData )[0]] ?? '' ) : '';
+
+			return is_string( $text ) === true && trim( $text ) !== '' ? $text : (string) ( $theme['label'] ?? $theme['key'] );
+		}
+
+		/**
+		 *	The name or the description of a theme as theme.json says it: what it said, with the texts of the languages put in - a language that is given no text has none - and
+		 *	one text where every language says the same. A language the workbench does not speak stays as it was written, in its place
+		 *
+		 *	@param		mixed			$had					What the file said: a text, a map of language => text, or nothing
+		 *	@param		array			$texts				language => text, '' for none
+		 *
+		 *	@return 	array|string							'' where no language has a text
+		 */
+		private static function _worded( mixed $had, array $texts ): array|string {
+
+			$map = is_array( $had ) === true ? array_filter( $had, 'is_string' ) : [];
+
+			foreach( $texts as $locale => $text ) {
+
+				if( $text === '' )
+					unset( $map[$locale] );
+				else
+					$map[$locale] = $text;
+			}
+
+			$same = count( array_unique( array_values( $map ) ) ) === 1;
+
+			// Nothing but the two languages, and the same text in each: it is the text of the theme, for every language
+			if( array_diff( array_keys( $map ), self::LOCALES ) === [] && $same === true )
+				return (string) reset( $map );
+
+			return $map === [] ? '' : $map;
+		}
+
+		/**
+		 *	The details of a theme as the panel shows them, read from its folder: its version, its name in the other language, its description in each language, its licence and its readme
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$theme				As the reader has read it
+		 *
+		 *	@return 	array											'version', 'other' (the name in the other language: '' where the name is one text for both), 'description' => language => text, 'licence' and 'readme' (the text,
+		 *																'' where the folder has no such file and null where it has one that cannot be read as text)
+		 */
+		public static function detailsOf( array &$appData, array $theme ): array {
+
+			$other = self::locales( $appData )[1];
+			$name = $theme['name'] ?? '';
+			$words = $theme['description'] ?? '';
+			$description = [];
+
+			foreach( self::LOCALES as $locale )
+				$description[$locale] = is_string( $words ) === true ? $words : ( is_array( $words ) === true && is_string( $words[$locale] ?? null ) === true ? $words[$locale] : '' );
+
+			return [
+				'version'			=> (string) $theme['version'],
+				'other'				=> is_array( $name ) === true && is_string( $name[$other] ?? null ) === true ? $name[$other] : '',
+				'description'	=> $description,
+				'licence'			=> self::_text( (string) ( $theme['dir'] ?? '' ), 'LICENSE.txt' ),
+				'readme'			=> self::_text( (string) ( $theme['dir'] ?? '' ), 'README.md' ),
+			];
+		}
+
+		/**
+		 *	A text file of the folder of a theme, as the panel shows it: no line end at its end - the file is written with one - and no more than a package holds
+		 *
+		 *	@param		string		$dir					The real path of the folder
+		 *	@param		string		$file
+		 *
+		 *	@return 	string|null								'' where there is no such file, null where it is no text a package may hold or cannot be read
+		 */
+		private static function _text( string $dir, string $file ): ?string {
+
+			$path = $dir. '/'. $file;
+
+			if( $dir === '' || file_exists( $path ) === false && is_link( $path ) === false )
+				return '';
+
+			$real = realpath( $path );
+
+			if( is_link( $path ) === true || $real === false || is_file( $real ) === false || str_starts_with( $real, $dir. '/' ) === false || Store::readable( $real ) === false || filesize( $real ) > \Nino\Packages::MAX_TEXT )
+				return null;
+
+			$text = Store::quietRead( $real );
+
+			if( $text === false || str_contains( $text, "\0" ) === true || mb_check_encoding( $text, 'UTF-8' ) === false )
+				return null;
+
+			return rtrim( str_replace( [ "\r\n", "\r" ], "\n", $text ) );
+		}
+
+		/**
+		 *	Check what a person says of the details of an own theme and make it whole: the keys that are there, each held to what the kernel and the panel hold a package to - no key is
+		 *	made up for one that is not there
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		mixed			$input				'version', 'other' (the name in the other language), 'description' (a map of both languages), 'licence', 'readme'
+		 *
+		 *	@return 	array|string							The clean details, or what is wrong as 'field: reason', 'description.<language>: reason' for the one language
+		 */
+		public static function details( array &$appData, mixed $input ): array|string {
+
+			if( is_array( $input ) === false || array_diff( array_keys( $input ), [ 'version', 'other', 'description', 'licence', 'readme' ] ) !== [] )
+				return 'details: the details are a version, a name in the other language, a description, a licence and a readme';
+
+			$clean = [];
+
+			if( array_key_exists( 'version', $input ) === true ) {
+
+				if( is_string( $input['version'] ) === false || preg_match( self::VERSION, $input['version'] ) !== 1 )
+					return 'version: a version is major.minor.patch';
+
+				$clean['version'] = $input['version'];
+			}
+
+			if( array_key_exists( 'other', $input ) === true ) {
+
+				$text = self::_line( $input['other'], self::NAME_LENGTH );
+
+				if( $text === null )
+					return 'other: a name is text of at most '. self::NAME_LENGTH. ' characters, in one line, with no < or > and no [[';
+
+				$clean['other'] = $text;
+			}
+
+			if( array_key_exists( 'description', $input ) === true ) {
+
+				if( is_array( $input['description'] ) === false || count( $input['description'] ) !== count( self::LOCALES ) || array_diff( self::LOCALES, array_keys( $input['description'] ) ) !== [] )
+					return 'details: a description is a text for each language';
+
+				foreach( self::LOCALES as $locale ) {
+
+					$text = self::_line( $input['description'][$locale], \Nino\Blocks::MAX_DESCRIPTION );
+
+					if( $text === null )
+						return 'description.'. $locale. ': a description is text of at most '. \Nino\Blocks::MAX_DESCRIPTION. ' characters, in one line, with no < or > and no [[';
+
+					$clean['description'][$locale] = $text;
+				}
+			}
+
+			foreach( [ 'licence', 'readme' ] as $field ) {
+
+				if( array_key_exists( $field, $input ) === false )
+					continue;
+
+				$text = $input[$field];
+
+				if( is_string( $text ) === false )
+					return $field. ': a text of at most '. ( \Nino\Packages::MAX_TEXT - 1 ). ' bytes, in UTF-8, with no null byte';
+
+				$text = rtrim( str_replace( [ "\r\n", "\r" ], "\n", $text ) );
+
+				// The file has a line end behind the text: the bytes a package holds are at most MAX_TEXT
+				if( strlen( $text ) >= \Nino\Packages::MAX_TEXT || str_contains( $text, "\0" ) === true || mb_check_encoding( $text, 'UTF-8' ) === false )
+					return $field. ': a text of at most '. ( \Nino\Packages::MAX_TEXT - 1 ). ' bytes, in UTF-8, with no null byte';
+
+				$clean[$field] = $text;
+			}
+
+			return $clean;
+		}
+
+		/**
+		 *	A name or a description as one line: text, trimmed, of at most so many characters, with none of the characters that turn a line round and none that the kernel keeps out of
+		 *	the words of a package
+		 *
+		 *	@param		mixed			$text
+		 *	@param		int				$length
+		 *
+		 *	@return 	string|null								null where it is none
+		 */
+		private static function _line( mixed $text, int $length ): ?string {
+
+			if( is_string( $text ) === false || mb_check_encoding( $text, 'UTF-8' ) === false )
+				return null;
+
+			$text = trim( $text );
+
+			return mb_strlen( $text ) > $length || preg_match( self::UNSAFE, $text ) === 1 || preg_match( self::MARKUP, $text ) === 1 ? null : $text;
+		}
+
+		/**
+		 *	The picture of an own theme written or taken away: its folder is made as a save makes it - next to its place, then in it, with the journal - of what the folder has, theme.json and
+		 *	theme.css byte for byte, the parts, the licence, the readme and the blocks as a save carries them; the picture is the one given, or none
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key					The key of the theme
+		 *	@param		array			$base					The theme as the reader has read it, with the lock held
+		 *	@param		string|null								$picture			The bytes of the webp, or null where the picture is taken away
+		 *
+		 *	@return 	bool|string								true, or what is wrong
+		 */
+		public static function picture( array &$appData, string $key, array $base, ?string $picture ): bool|string {
+
+			if( preg_match( \Nino\Components::NAME, $key ) !== 1 || strlen( $key ) > \Nino\Components::NAME_LENGTH )
+				return 'the key of the theme is a slug';
+
+			$files = [];
+
+			foreach( [ 'theme.json', 'theme.css' ] as $file ) {
+
+				$path = (string) $base['dir']. '/'. $file;
+
+				if( is_file( $path ) === false )
+					continue;
+
+				$bytes = Store::readable( $path ) === true ? Store::quietRead( $path ) : false;
+
+				if( $bytes === false )
+					return $file. ' cannot be read';
+
+				$files[$file] = $bytes;
+			}
+
+			if( $picture !== null )
+				$files['preview.webp'] = $picture;
+
+			return self::_put( $appData, $key, $files, $base, true, false, $picture === null ? [ 'preview.webp' ] : [] );
 		}
 
 		/**
@@ -296,20 +583,28 @@ namespace Nino\Modules\Themes {
 		 *	@param		array			$brand				As files() has it
 		 *	@param		array|null								$base					The theme it is made of or made over, as the reader has read it
 		 *	@param		bool			$over					Whether the folder of the theme is replaced
+		 *	@param		array|null								$details			As files() has it
 		 *
 		 *	@return 	bool|string								true, or what is wrong
 		 */
-		public static function write( array &$appData, string $key, array $mix, array $brand, ?array $base = null, bool $over = false ): bool|string {
+		public static function write( array &$appData, string $key, array $mix, array $brand, ?array $base = null, bool $over = false, ?array $details = null ): bool|string {
 
 			if( preg_match( \Nino\Components::NAME, $key ) !== 1 || strlen( $key ) > \Nino\Components::NAME_LENGTH )
 				return 'the key of the theme is a slug';
 
-			$files = self::files( $appData, $key, $mix, $brand, $base, $over );
+			$files = self::files( $appData, $key, $mix, $brand, $base, $over, $details );
 
 			if( is_string( $files ) === true )
 				return $files;
 
-			return self::_put( $appData, $key, $files, $base, $over, true );
+			// A licence or a readme the details name as no text is no file: what the old folder had of it is not carried
+			$none = [];
+
+			foreach( [ 'licence' => 'LICENSE.txt', 'readme' => 'README.md' ] as $field => $file )
+				if( isset( $details[$field] ) === true && $details[$field] === '' )
+					$none[] = $file;
+
+			return self::_put( $appData, $key, $files, $base, $over, true, $none );
 		}
 
 		/**
@@ -339,8 +634,9 @@ namespace Nino\Modules\Themes {
 		 *	The folder of an own theme made of files, in place and written down: what write() and place() have in common
 		 *
 		 *	@param		bool			$groups				Whether the folders of the groups the register has are the files' alone - what a mix writes - and not what the old folder had
+		 *	@param		array			$none					The files of the old folder that are not carried: the folder is to have no such file
 		 */
-		private static function _put( array &$appData, string $key, array $files, ?array $base, bool $over, bool $groups ): bool|string {
+		private static function _put( array &$appData, string $key, array $files, ?array $base, bool $over, bool $groups, array $none = [] ): bool|string {
 
 			\Nino\Filesystem::forceDir( $appData, \Nino\Modules\Themes::OWN );
 
@@ -358,6 +654,9 @@ namespace Nino\Modules\Themes {
 
 			if( $base !== null && is_string( $base['dir'] ?? null ) === true )
 				self::_carry( $base['dir'], $new, $over === true );
+
+			foreach( $none as $file )
+				@unlink( $new. '/'. $file );
 
 			// What is carried of the folder of a group the register has is not carried: the part of such a group is what the mix says and the files that are written for it - a file in
 			// it that nobody named is none of the theme's. The parts of groups no feature here brings are the theme's to keep
@@ -802,8 +1101,9 @@ namespace Nino\Modules\Themes {
 
 				$name = $input['name'] ?? null;
 
-				if( is_string( $name ) === false || trim( $name ) === '' || mb_strlen( $name ) > self::NAME_LENGTH || preg_match( '/[\x00-\x1F\x7F]/', $name ) === 1 || mb_check_encoding( $name, 'UTF-8' ) === false )
-					return 'name: a name is text of 1 to '. self::NAME_LENGTH. ' characters, in one line';
+				// What a package refuses in a name is refused here: a theme whose name the kernel would not take could not be exported
+				if( is_string( $name ) === false || trim( $name ) === '' || mb_strlen( $name ) > self::NAME_LENGTH || preg_match( '/[\x00-\x1F\x7F]/', $name ) === 1 || mb_check_encoding( $name, 'UTF-8' ) === false || preg_match( self::UNSAFE, $name ) === 1 || preg_match( self::MARKUP, $name ) === 1 )
+					return 'name: a name is text of 1 to '. self::NAME_LENGTH. ' characters, in one line, with no < or > and no [[';
 
 				$clean['name'] = trim( $name );
 			}

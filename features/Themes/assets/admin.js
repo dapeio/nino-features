@@ -53,6 +53,11 @@
 	const RESERVED	= [ 'groups', 'brand', 'settings', 'css' ];
 	const LEVEL_ONE	= [ 'groups', 'settings', 'css' ];
 
+	// The languages the name and the description of an own theme are said in, and what a version is - as the kernel holds a package to it - and what no name or description may hold
+	const LOCALES		= [ 'de_DE', 'en_US' ];
+	const VERSION		= /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[A-Za-z0-9.]{1,20})?$/;
+	const UNSAFE		= /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|[<>]|\[\[/u;
+
 	// The values of the brand, and the sections they stand in on its level
 	const BRAND_KEYS		= [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button' ];
 	const BRAND_SECTIONS	= [ [ 'colours', [ 'color-1', 'color-2', 'tone' ] ], [ 'type', [ 'font-title', 'font-text', 'font-button' ] ], [ 'mode', [ 'mode' ] ], [ 'logo', [] ] ];
@@ -84,6 +89,7 @@
 		theme			: null,
 		saved			: null,
 		mix				: null,
+		details		: null,
 		described	: null,
 		active		: null,
 		query			: '',
@@ -110,6 +116,7 @@
 		healed		: '',
 		said			: false,
 		stamp			: '',
+		pictureStamp	: '',
 		brand			: null,
 		brandStamp	: '',
 		state			: '',
@@ -117,6 +124,7 @@
 		last			: null,
 		current		: null,
 		invalid		: {},
+		inherited	: {},
 		blocked		: '',
 		leftFor		: '',
 		partSteps	: '',
@@ -294,13 +302,31 @@
 		return S.ready === true && canonBrand( S.brand ) !== canonBrand( S.saved.brand.stored );
 	};
 
+	// The details of an own theme as a string that says the same for the same details: the version, the name in the other language, the description in each language and the two texts as the
+	// file will hold them - no line end at their end, one kind of line end
+	const canonDetails = function( details ) {
+
+		if( details === null || details === undefined )
+			return '';
+
+		const text = function( value ) { return String( value ?? '' ).replace( /\r\n?/g, '\n' ).replace( /\s+$/, '' ) };
+
+		return JSON.stringify( [ String( details.version ?? '' ).trim(), String( details.other ?? '' ).trim(), LOCALES.map( function( locale ) { return String( ( details.description ?? {} )[locale] ?? '' ).trim() } ), text( details.licence ), text( details.readme ) ] );
+	};
+
+	const detailsDirty = function() {
+		return S.ready === true && S.details !== null && canonDetails( S.details ) !== canonDetails( S.saved.details );
+	};
+
 	// The draft is the state the server holds: the mix and the brand of an answer
 	const draftFrom = function( saved ) {
 
 		S.mix = clone( saved.mix );
 		S.mix.parts = S.mix.parts ?? {};
+		S.details = saved.details === undefined || saved.details === null ? null : clone( saved.details );
 		S.brand = clone( saved.brand.stored );
 		S.invalid = {};
+		S.inherited = {};
 	};
 
 	// The draft is dropped: what the part has of knobs and variants is what the saved state says
@@ -311,7 +337,7 @@
 	};
 
 	const isDirty = function() {
-		return mixDirty() === true || brandDirty() === true;
+		return mixDirty() === true || brandDirty() === true || detailsDirty() === true;
 	};
 
 	// The entry of the working mix for a group; one is made for a group the mix does not name
@@ -1228,7 +1254,7 @@
 			open		: open === null ? [] : ( LEVEL_ONE.indexOf( open ) === -1 ? 'groups' : open ),
 			sections	: [
 				{ key : 'groups', label : word('label/groups'), help : word('hint/groups'), summary : word( 'msg/groups', groupKeys().length + 1 ), content : function() { const box = el('div'); box.appendChild( list ); reservedNotes( box ); return box } },
-				{ key : 'settings', label : word('label/settings'), summary : S.mix.name ?? S.theme.name, badge : S.theme.kind === 'own' && ( S.mix.name ?? '' ) !== ( S.saved.mix.name ?? '' ) ? word('state/changed-mark') : '', content : settingsOne },
+				{ key : 'settings', label : word('label/settings'), summary : S.mix.name ?? S.theme.name, badge : settingsChanged() === true ? word('state/changed-mark') : '', content : settingsOne },
 				{ key : 'css', label : word('label/css'), summary : cssSummary(), badge : cssOf( S.mix ) !== cssOf( S.saved.mix ) ? word('state/changed-mark') : '', content : cssOne },
 			],
 		} );
@@ -1324,8 +1350,9 @@
 	const blockReason = function() {
 
 		const colour = BRAND_KEYS.find( function( key ) { return S.invalid[key] === true } );
+		const detail = Object.keys( S.invalid ).find( function( key ) { return typeof S.invalid[key] === 'string' } );
 
-		return colour !== undefined ? word( 'error/colour-invalid', word( 'label/'+ colour ) ) : ( cssProblem() !== '' ? cssProblem() : cssRuleText() );
+		return colour !== undefined ? word( 'error/colour-invalid', word( 'label/'+ colour ) ) : ( detail !== undefined ? S.invalid[detail] : ( cssProblem() !== '' ? cssProblem() : cssRuleText() ) );
 	};
 
 	// What the closed head of the own css says: that there is none, or how many lines
@@ -1420,6 +1447,11 @@
 
 	// --- the settings of the theme -------------------------------------------------------------------------------
 
+	// Whether what the settings of an own theme say - its name and its details - is changed in the draft
+	const settingsChanged = function() {
+		return S.theme.kind === 'own' && ( ( S.mix.name ?? '' ) !== ( S.saved.mix.name ?? '' ) || detailsDirty() === true );
+	};
+
 	/**
 	 *	The name is changed in the draft: an own theme is renamed by saving it. A name that says nothing is said at the field and not taken
 	 *
@@ -1429,15 +1461,39 @@
 	 */
 	const renamed = function( value ) {
 
-		nameProblem( '' );
+		const problem = nameCheck( value );
 
-		if( value.trim() === '' ) {
-			nameProblem( word('error/name-empty') );
-			return;
-		}
+		nameProblem( problem );
+
+		// A name that is refused is in the draft all the same, and keeps the draft from being saved: the name that was the last good one is not saved in its place
+		if( problem === '' )
+			delete S.invalid['detail:name'];
+		else
+			S.invalid['detail:name'] = problem;
+
+		delete S.inherited['detail:name'];
 
 		S.mix.name = value.trim();
 		changed();
+	};
+
+	/**
+	 *	What is wrong with a name as the server would refuse it: nothing, a name of more characters than it takes - counted as the server does, in characters and not in the units of the
+	 *	browser - or what a package refuses in a name
+	 *
+	 *	@param		{string}		value
+	 *
+	 *	@return		{string}										The sentence, '' for none
+	 */
+	const nameCheck = function( value ) {
+
+		if( value.trim() === '' )
+			return word('error/name-empty');
+
+		if( UNSAFE.test( value ) === true )
+			return word('error/words');
+
+		return Array.from( value.trim() ).length > S.list.limits.name ? word( 'error/long', S.list.limits.name ) : '';
 	};
 
 	/**
@@ -1466,6 +1522,345 @@
 	};
 
 	/**
+	 *	What is wrong with a detail of an own theme, as the server would refuse it - the version as the kernel holds it, a name or a description of one line without a tag or a call,
+	 *	a text of at most what a package holds -, said as a sentence; '' where nothing is
+	 *
+	 *	@param		{string}		key
+	 *	@param		{string}		value
+	 *
+	 *	@return		{string}
+	 */
+	const detailProblem = function( key, value ) {
+
+		if( key === 'version' )
+			return VERSION.test( value.trim() ) === true ? '' : word('error/version');
+
+		// The length is the server's: characters, and a character that takes two units of the browser is one
+		const longest = key === 'other' ? S.list.limits.name : ( key === 'description' ? S.list.limits.description : Infinity );
+
+		if( Array.from( value.trim() ).length > longest )
+			return word( 'error/long', longest );
+
+		if( key === 'licence' || key === 'readme' ) {
+
+			let bytes = Infinity;
+
+			// A text with a lone surrogate has no UTF-8 form: the encoder of the browser says so by throwing
+			try {
+				bytes = encodeURIComponent( value.replace( /\s+$/, '' ) ).replace( /%[0-9A-F]{2}/g, 'x' ).length;
+			}
+			catch( error ) {
+				return word( 'error/text', Math.round( S.list.limits.text / 1024 ) );
+			}
+
+			return bytes > S.list.limits.text || value.indexOf('\u0000') !== -1 ? word( 'error/text', Math.round( S.list.limits.text / 1024 ) ) : '';
+		}
+
+		return UNSAFE.test( value ) === true ? word('error/words') : '';
+	};
+
+	/**
+	 *	The details of an own theme as the save posts them: only what is changed - what is not named is as the folder has it - the words in full, as a save of a new theme takes them
+	 *
+	 *	@param		{boolean}		whole				Whether the name in the other language and the description are sent whether or not they are changed
+	 *
+	 *	@return		{Object|null}						null where the theme has no details or none is changed
+	 */
+	const detailsSendable = function( whole ) {
+
+		if( S.details === null )
+			return null;
+
+		const saved = S.saved.details;
+		const out = {};
+		const same = function( key ) { return canonDetails( Object.assign( {}, saved, { [ key ] : S.details[key] } ) ) === canonDetails( saved ) };
+
+		[ 'version', 'other', 'description' ].forEach( function( key ) {
+
+			if( whole === true && key !== 'version' || same( key ) === false )
+				out[key] = key === 'description' ? { de_DE : String( S.details.description.de_DE ?? '' ), en_US : String( S.details.description.en_US ?? '' ) } : String( S.details[key] ).trim();
+		} );
+
+		// A text is sent when it is changed, and so a file that cannot be read as text stays as it is until a text is put in its place
+		if( whole !== true )
+			[ 'licence', 'readme' ].forEach( function( key ) {
+				if( same( key ) === false )
+					out[key] = S.details[key];
+			} );
+
+		return Object.keys( out ).length === 0 ? null : out;
+	};
+
+	/**
+	 *	The details of an own theme: its name in the other language, its version, its description in each language, its licence, its readme and its picture - the fields of the settings
+	 *	beside the name. What is typed goes into the draft and is saved with the bar; the picture is a file, which is made and written when it is chosen
+	 *
+	 *	@return		{Element}
+	 */
+	const detailsOne = function() {
+
+		const details = S.details;
+		const [ work, other ] = details.locales;
+		const box = el( 'div', 'themes-details' );
+		const saying = {};
+
+		// A value is taken into the draft: what is wrong with it is said at its field, and keeps the draft from being saved
+		const take = function( key, value, say ) {
+
+			const problem = detailProblem( key.split('.')[0], value );
+
+			say( problem );
+
+			if( problem === '' )
+				delete S.invalid['detail:'+ key];
+			else
+				S.invalid['detail:'+ key] = problem;
+
+			changed();
+		};
+
+		// A field with its error at it: the sentence stands behind the label of the field - where the one before it is taken away - and the field is described by its help alone where there is none
+		const said = function( field, input, id ) {
+
+			const described = input.getAttribute('aria-describedby');
+			let shown = null;
+
+			return function( text ) {
+
+				if( shown !== null )
+					shown.remove();
+
+				shown = null;
+				input.removeAttribute('aria-invalid');
+
+				if( described === null )
+					input.removeAttribute('aria-describedby');
+				else
+					input.setAttribute( 'aria-describedby', described );
+
+				if( text !== '' )
+					shown = Nino.adminUi.fieldError( field, input, id, text );
+			};
+		};
+
+		// A line of text of the details: the draft holds what is typed, and what is wrong with it is said at the field. 'where' names the value in the draft - 'other', or 'description.<language>'
+		const line = function( key, label, help, value, where ) {
+
+			const field = Nino.adminUi.textField( { label : label, id : 'themes-'+ key, value : value, help : help, onInput : function( text ) {
+
+				if( where.indexOf('.') === -1 )
+					details[where] = text;
+				else
+					details[where.split('.')[0]][where.split('.')[1]] = text;
+
+				take( where, text, saying[key] );
+			} } );
+			const input = field.querySelector('input');
+
+			input.name = key;
+			saying[key] = said( field, input, 'themes-'+ key+ '-error' );
+			box.appendChild( field );
+
+			return input;
+		};
+
+		line( 'name-other', word( 'label/name-'+ other ), word('hint/name-other'), details.other, 'other' );
+		line( 'version', word('label/version'), word('hint/version'), details.version, 'version' );
+
+		// The description in each language, a field for each, named as the names are: the language of the name first
+		[ work, other ].forEach( function( locale ) {
+
+			const input = line( 'description-'+ locale, word( 'label/description-'+ locale ), word('hint/description'), details.description[locale] ?? '', 'description.'+ locale );
+
+			input.dataset.key = 'description';
+			input.dataset.locale = locale;
+		} );
+
+		[ [ 'licence', 'LICENSE.txt' ], [ 'readme', 'README.md' ] ].forEach( function( pair ) {
+
+			const key = pair[0];
+			const field = Nino.adminUi.codeField( { label : word( 'label/'+ key ), id : 'themes-'+ key, value : details[key], rows : 8, help : word( 'hint/'+ key ), onInput : function( text ) {
+				details[key] = text;
+				take( key, text, saying[key] );
+			} } );
+			const area = field.querySelector('textarea');
+
+			area.name = key;
+			saying[key] = said( field, area, 'themes-'+ key+ '-error' );
+			box.appendChild( field );
+
+			if( details.unreadable.indexOf( key ) !== -1 ) {
+
+				const kept = Nino.adminUi.hint( word( 'hint/text-kept', pair[1] ) );
+
+				kept.id = 'themes-'+ key+ '-kept';
+				box.appendChild( kept );
+			}
+		} );
+
+		box.appendChild( pictureOne() );
+
+		return box;
+	};
+
+	/**
+	 *	The picture of an own theme: the one the folder has, a file to choose a screenshot with - the server makes the picture of it when it is chosen - and the way to take it away
+	 *
+	 *	@return		{Element}
+	 */
+	const pictureOne = function() {
+
+		const box = el( 'div', 'nino-admin-field themes-picture' );
+		const heading = el( 'div', 'nino-admin-field-name themes-fieldname', word('label/picture') );
+		const view = el( 'div', 'themes-picture-view' );
+		const image = el( 'img', 'themes-picture-image' );
+		const none = Nino.adminUi.hint( word('hint/picture-none') );
+		const bytes = S.list.limits.picture;
+		const file = Nino.adminUi.fileField( { key : 'file', id : 'themes-picture-file', label : word('label/picture-file'), accept : '.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp', maxBytes : bytes, note : S.list.limits.pictureTypes.length === 1 ? word('hint/picture-limits-webp') : word( 'hint/picture-limits', Nino.adminUi.megabytes( bytes ) ), button : word('label/picture-choose'), onChange : function( chosen ) {
+			if( chosen !== null )
+				sendPicture( chosen, file );
+		} } );
+		const away = Nino.adminUi.button( word('label/picture-remove'), function() { removePicture( away ) }, { kind : 'secondary', small : true, id : 'themes-picture-remove' } );
+		const help = Nino.adminUi.fieldHelp( word('hint/picture'), { name : word('label/picture') } );
+
+		heading.appendChild( help );
+		image.alt = word( 'label/picture-of', S.theme.name );
+		none.id = 'themes-picture-none';
+		image.id = 'themes-picture-image';
+
+		view.appendChild( image );
+		view.appendChild( none );
+		box.appendChild( heading );
+		box.appendChild( view );
+		box.appendChild( file.el );
+		box.appendChild( away );
+
+		S.view.picture = { image : image, none : none, remove : away };
+		paintPicture();
+
+		return box;
+	};
+
+	// The picture the folder has, drawn - or the sentence that there is none
+	const paintPicture = function() {
+
+		const one = S.view === null ? null : S.view.picture;
+
+		if( one === null || one === undefined )
+			return;
+
+		const has = typeof S.saved.picture === 'string' && S.saved.picture !== '';
+
+		if( has === true )
+			one.image.src = S.saved.picture;
+		else
+			one.image.removeAttribute('src');
+
+		one.image.hidden = has === false;
+		one.none.hidden = has === true;
+		one.remove.hidden = has === false;
+	};
+
+	/**
+	 *	A screenshot is chosen: the server makes the picture of the theme of it and writes it into the folder, on the stamp of the theme as it was opened. What is wrong with the file is said at the field
+	 *
+	 *	@param		{File}				chosen
+	 *	@param		{Object}			field				The file field, which is emptied when the picture is written
+	 *
+	 *	@return		{void}
+	 */
+	const sendPicture = function( chosen, field ) {
+
+		change( 'picture', function( force ) {
+			return { theme : S.key, base : S.stamp, pictureBase : S.pictureStamp, force : force };
+		}, function( response ) {
+
+			S.saved.picture = typeof response.picture === 'string' ? response.picture : '';
+			S.pictureStamp = typeof response.pictureStamp === 'string' ? response.pictureStamp : S.pictureStamp;
+			S.stamp = typeof response.stamp === 'string' ? response.stamp : S.stamp;
+			S.view.line.idle();
+			field.clear( false );
+			paintPicture();
+			Nino.adminUi.say( word('msg/picture-saved') );
+		}, function() { field.clear( false ) }, function( status, response ) {
+
+			if( status === 409 && response !== null && typeof response === 'object' && response.code === 'themes_picture_changed' ) {
+				pictureChanged( status, response );
+				field.clear( false );
+				return true;
+			}
+
+			// A file the server refuses is said at the field - the sentence of its code - and nothing else of the screen is touched
+			if( status === 409 || response === null || typeof response !== 'object' || response.field !== 'file' )
+				return false;
+
+			S.view.line.idle();
+			field.error( Nino.adminUi.api.errorText( status, response, '/_admin/themes/error/save' ) );
+
+			return true;
+		}, chosen );
+	};
+
+	// The picture is taken away, after the question
+	const removePicture = function( opener ) {
+
+		Nino.adminUi.confirm( 'destructive', {
+			title		: word( 'confirm/picture-remove-title', S.theme.name ),
+			message	: word('confirm/picture-remove'),
+			yes			: word('label/picture-remove'),
+			no			: Nino.content.getText('/_admin/common/label/cancel'),
+			kind		: 'danger',
+			opener	: opener,
+			onChoose	: function( ok ) {
+
+				if( ok !== true ) {
+					land( opener, S.view.title );
+					return;
+				}
+
+				change( 'picture', function( force ) {
+					return { theme : S.key, base : S.stamp, pictureBase : S.pictureStamp, remove : true, force : force };
+				}, function( response ) {
+
+					S.saved.picture = '';
+					S.pictureStamp = typeof response.pictureStamp === 'string' ? response.pictureStamp : '';
+					S.stamp = typeof response.stamp === 'string' ? response.stamp : S.stamp;
+					S.view.line.idle();
+					paintPicture();
+					Nino.adminUi.say( word('msg/picture-removed') );
+					land( null, S.view.title );
+				}, function() { land( opener, S.view.title ) }, function( status, response ) {
+
+					if( status !== 409 || response === null || typeof response !== 'object' || response.code !== 'themes_picture_changed' )
+						return false;
+
+					pictureChanged( status, response );
+					land( null, S.view.title );
+
+					return true;
+				} );
+			},
+		} );
+	};
+
+	// The picture was written or taken away by another window since this one opened the theme: the sentence says so, and the field shows the picture that holds, as the server has it
+	// the draft of the details is as it was
+	const pictureChanged = function( status, response ) {
+
+		S.view.line.error( status, response, '/_admin/themes/error/save' );
+
+		Nino.admin.themes.call( 'open', { theme : S.key }, function( openStatus, fresh ) {
+
+			if( openStatus !== 200 )
+				return;
+
+			S.saved.picture = typeof fresh.picture === 'string' ? fresh.picture : '';
+			S.pictureStamp = typeof fresh.pictureStamp === 'string' ? fresh.pictureStamp : '';
+			paintPicture();
+		} );
+	};
+
+	/**
 	 *	The settings of the theme - a section of the first level: its name, what it is made of, and what can be done with it as a whole
 	 *
 	 *	@return		{Element}
@@ -1475,7 +1870,7 @@
 		const body = el('div');
 		const own = S.theme.kind === 'own';
 		const sentence = own === true ? word('hint/name-own') : word( 'hint/name-package', S.list.themes.find( function( theme ) { return theme.key === S.key } )?.version ?? '' )+ ' '+ word('hint/delete-package');
-		const field = Nino.adminUi.textField( { label : word('label/name'), id : 'themes-theme-name', value : own === true ? ( S.mix.name ?? S.theme.name ) : S.theme.name, required : own, maxLength : S.list.limits.name, help : sentence, onInput : function( value ) { if( own === true ) renamed( value ) } } );
+		const field = Nino.adminUi.textField( { label : own === true && S.details !== null ? word( 'label/name-'+ S.details.locales[0] ) : word('label/name'), id : 'themes-theme-name', value : own === true ? ( S.mix.name ?? S.theme.name ) : S.theme.name, required : own, help : sentence, onInput : function( value ) { if( own === true ) renamed( value ) } } );
 		const input = field.querySelector('input');
 		const actions = el( 'div', 'nino-admin-actions themes-actions' );
 
@@ -1513,6 +1908,24 @@
 		input.setAttribute( 'aria-describedby', 'themes-name-hint' );
 
 		body.appendChild( field );
+
+		// A theme whose name was taken before a package's rule was held to - a tag, a call, a line break - says at once what is wrong with the name: it is to be changed, and the draft
+		// is not saved before it is
+		if( own === true && nameCheck( S.mix.name ?? S.theme.name ) !== '' ) {
+
+			const said = S.mix.name === S.saved.mix.name ? word('error/name-old') : nameCheck( S.mix.name );
+
+			S.invalid['detail:name'] = said;
+			S.inherited['detail:name'] = true;
+			Nino.adminUi.fieldError( field, input, 'themes-name-error', said );
+			paintBar();
+		}
+
+		S.view.picture = null;
+
+		if( own === true && S.details !== null )
+			body.appendChild( detailsOne() );
+
 		body.appendChild( el( 'div', 'nino-admin-field-name themes-fieldname', word('label/mix') ) );
 		body.appendChild( Nino.adminUi.hint( mixSummary()+ '.' ) );
 
@@ -1602,7 +2015,7 @@
 				view.accordion.update( set[0], { summary : brandSummary( set[0] ), badge : brandChangedIn( set[0] ) === true ? word('state/changed-mark') : '' } );
 			} );
 		else {
-			view.accordion.update( 'settings', { summary : S.mix.name ?? S.theme.name, badge : S.theme.kind === 'own' && ( S.mix.name ?? '' ) !== ( S.saved.mix.name ?? '' ) ? word('state/changed-mark') : '' } );
+			view.accordion.update( 'settings', { summary : S.mix.name ?? S.theme.name, badge : settingsChanged() === true ? word('state/changed-mark') : '' } );
 			view.accordion.update( 'css', { summary : cssSummary(), badge : cssOf( S.mix ) !== cssOf( S.saved.mix ) ? word('state/changed-mark') : '' } );
 		}
 
@@ -2224,10 +2637,11 @@
 	 *  @param    {Function}    after        Called with the answer when it was written
 	 *  @param    {Function}    done        Called with false where the change is not made
 	 *  @param    {Function}    [early]      ( status, response, force ) - answers a refusal of its own and says so by true
+	 *  @param    {File}      [file]       The file the request carries
 	 *
 	 *  @return    {void}
 	 */
-	const change = function( action, build, after, done, early ) {
+	const change = function( action, build, after, done, early, file ) {
 
 		const go = function( force ) {
 
@@ -2248,7 +2662,7 @@
 
 				settle( response );
 				after( response );
-			} );
+			}, file === undefined ? undefined : { file : file } );
 		};
 
 		go( false );
@@ -2293,6 +2707,12 @@
 	 *	@return		{string}
 	 */
 	const copyName = function( name ) {
+
+		// What a package refuses in a name is not in the name that is suggested: the save takes it
+		name = Array.from( name ).filter( function( char ) { return UNSAFE.test( char ) === false } ).join('').replace( /\[\[/g, '' ).trim();
+
+		if( name === '' )
+			name = word('label/name');
 
 		// The key a name makes is the slug of the kernel, the one the server makes of it (\Nino\Feature::slug()): an umlaut is ae, oe or ue in both
 		const keyOf = function( text, max ) {
@@ -3018,7 +3438,8 @@
 
 		// A colour that is no colour yet is not in the draft - the draft keeps the last one that was - and is not saved either: the state is not "saved".
 		// What keeps the draft from being saved is said in the bar, where the person is looking, whichever section is open; it goes when the cause does
-		const unsaved = dirty === true || Object.keys( S.invalid ).length > 0;
+		// A wrong value that the person did not type - the name a theme was given before the rule of a package was held to - is no change: the sentence stands and the save is off, and the state is the saved one
+		const unsaved = dirty === true || Object.keys( S.invalid ).some( function( key ) { return S.inherited[key] !== true } );
 
 		S.blocked = blockReason();
 		view.bar.set( { dirty : unsaved, blocked : S.blocked, calm : isActive() === true ? '' : word('state/saved') } );
@@ -3206,6 +3627,10 @@
 			change( 'save', function( force ) {
 
 				const posted = { theme : S.key, mix : sendable(), base : S.stamp, force : force };
+				const details = detailsSendable( false );
+
+				if( details !== null )
+					posted.details = details;
 
 				if( brandDirty() === true ) {
 					posted.brand = S.brand;
@@ -3223,8 +3648,13 @@
 
 			const mix = sendable();
 			const posted = { theme : S.key, mix : mix, force : force };
+			const details = detailsSendable( true );
 
 			mix.name = name;
+
+			// What the draft says of the words goes over to the new theme: the name in the other language and the description
+			if( details !== null )
+				posted.details = details;
 
 			if( brandDirty() === true ) {
 				posted.brand = S.brand;
@@ -3820,9 +4250,11 @@
 			S.stamp		= typeof response.stamp === 'string' ? response.stamp : '';
 			S.brandStamp	= typeof response.brandStamp === 'string' ? response.brandStamp : '';
 
-			// The name of an own theme is part of what is changed and saved: the mix holds it, as the draft does
-			if( S.theme.kind === 'own' )
+			// The name of an own theme is part of what is changed and saved: the mix holds it, as the draft does - the name of the language the field of the name is in, where the server says it
+			if( S.theme.kind === 'own' && typeof response.mix.name !== 'string' )
 				response.mix.name = S.theme.name;
+
+			S.pictureStamp = typeof response.pictureStamp === 'string' ? response.pictureStamp : '';
 
 			draftFrom( response );
 			S.described	= response;

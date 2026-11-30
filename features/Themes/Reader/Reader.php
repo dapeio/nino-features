@@ -348,8 +348,8 @@ namespace Nino\Modules\Themes {
 		}
 
 		/**
-		 *	What the files of a theme say, as one hash: theme.json, theme.css and the part.json and part.css of each part, each by its bytes where it is a file
-		 *	of the folder itself - what a saved theme is told from a theme that somebody changed. Nothing else of the folder is looked at
+		 *	What the files of a theme say, as one hash: theme.json, theme.css, the licence, the readme and the part.json and part.css of each part, each by its bytes where it is a file
+		 *	of the folder itself - what a saved theme is told from a theme that somebody changed. Nothing else of the folder is looked at: the picture is written by a request of its own
 		 *
 		 *	@param		string		$real					The real path of the theme
 		 *
@@ -357,7 +357,7 @@ namespace Nino\Modules\Themes {
 		 */
 		private static function _digest( string $real ): string {
 
-			$files = [ 'theme.json', 'theme.css' ];
+			$files = [ 'theme.json', 'theme.css', 'LICENSE.txt', 'README.md' ];
 
 			foreach( (array) glob( $real. '/parts/*', GLOB_ONLYDIR ) as $part )
 				foreach( [ 'part.json', 'part.css' ] as $name )
@@ -920,6 +920,11 @@ namespace Nino\Modules\Themes {
 				// The css of a theme is stamped by what it says and not by its size and second: a file that is changed to as many bytes in the second it was read is another css
 				foreach( (array) glob( $root. '/*/theme.css' ) as $file )
 					$files[] = $file. '|'. ( is_file( (string) $file ) === true && is_link( (string) $file ) === false ? (string) @sha1_file( (string) $file ) : '' );
+
+				// The licence and the readme are fields of the theme's settings, so a change of either by hand is a change of the theme the one who has it open has to be told of
+				foreach( [ 'LICENSE.txt', 'README.md' ] as $name )
+					foreach( (array) glob( $root. '/*/'. $name ) as $file )
+						$files[] = $file;
 
 				// One pattern for each name: a pattern with braces needs a flag of glob() that not every system has (musl has none)
 				foreach( [ 'part.json', 'part.css' ] as $name )
