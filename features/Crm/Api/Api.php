@@ -298,7 +298,7 @@ namespace Nino\Modules\Crm {
 
 			$request['/nino/http/response']['header']['Cache-Control'] = 'no-store';
 
-			// The shell of the workbench, which only its own entry point loads, is what the actions elements/types and elements/list ask of the Elements panel and what the packages that read the data of the post the way the workbench does are written against
+			// The shell of the workbench, which only its own entry point loads, is what the language of the workbench and the note of a type in elements/types ask for and what the packages that read the data of the post the way the workbench does are written against
 			if( Values::workbench( $appData ) === false ) {
 				\Nino\Http::fail( $request, 500, 'the workbench is not there', 'crm_workbench' );
 				return;

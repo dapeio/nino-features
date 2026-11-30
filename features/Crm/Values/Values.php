@@ -7,18 +7,17 @@ namespace Nino\Modules\Crm {
 	 *	Values		The element types of the CRM and the actions of the screens that edit them - elements/types, list, get, save and delete - answered under the permission of the Elements panel of the
 	 *						workbench, with the codes of the CRM in place of the kernel's.
 	 *
-	 *						get, save and delete are the public element API of the kernel: \Nino\Elements::read(), save() and remove() with the data the endpoint decoded (posted()), and the line of the activity
+	 *						All five actions are the public element API of the kernel: \Nino\Elements::readTypes(), readList(), read(), save() and remove() with the data the endpoint decoded (posted()), and the line of the activity
 	 *						log is the one the panel writes (line()). These functions make every check of the panel and ask no door, so the guard below is asked before each of them and is the only place that does.
 	 *						A save passes the options was and force on as they come (the two windows of the kernel: a field another window changed is a 409 elements_changed, and stored holds the values the file
 	 *						has), a delete passes was on as it comes (an element that another window changed since it was read is a 409 elements_delete_changed, with stored, and nothing is deleted), and a delete
 	 *						that deleted is a 200 whatever a callback said on the way.
 	 *
-	 *						types and list are the two actions the public calls do not carry whole: the answer of types holds the labels of the fields in the language of the workbench, what each type takes
-	 *						placeholders for, the number a numbered type gives next and the language the workbench edits in, and the answer of list the columns, and the rows with the text another language holds
-	 *						where the picked one has none and where each came from. They are asked of the actions of the panel (\Nino\Modules\Elements\Admin::apiTypes() and apiList(), which read the field data of
-	 *						the post and guard their own door) and the shell of the workbench they need is loaded by workbench(). That is also why the endpoint keeps the body it decoded in the field data of the
-	 *						post for the length of a call (Api::callbackApi()): those two calls read it, and so do the packages that call \Nino\Admin\Admin::postData() and \Nino\Modules\Elements\Admin::may*()
-	 *						themselves.
+	 *						types and list are the two actions that add to the public calls: the answer of types is \Nino\Elements::readTypes() in the language of the surface (locale()), cut to the types of the screen of the
+	 *						values and with each type the note, what a new element starts with, what the form leaves out and, beside the types, the ones that are missing, the language the screen writes in and the languages of the site;
+	 *						the answer of list is \Nino\Elements::readList() with the posted options (the language of the cells, a uri, full), the rows of which say where the text of another language was taken from. The kernel's
+	 *						calls ask no door and write no line of the workbench's session: the guard below is asked before them. The endpoint keeps the body it decoded in the field data of the post for the length of a call
+	 *						(Api::callbackApi()): posted() reads it, and so do the packages that call \Nino\Admin\Admin::postData() themselves.
 	 *
 	 *						What the core takes from the kernel's public calls it takes here, in one place each: string() is \Nino\Http::string(), scoped() is \Nino\Auth::scoped(), log() is
 	 *						\Nino\Activity::record() under the key of the core, posted() reads the field data itself, and THE GUARD is \Nino\Auth::guard() and deny() with the call for the daily backup that the
@@ -62,8 +61,7 @@ namespace Nino\Modules\Crm {
 
 		/**
 		 *	Make sure the shell of the workbench is loaded: \Nino\Admin\Admin and its Panels are classes of _admin/Admin.php, which declares them and runs nothing. The public entry point does not load it;
-		 *	_admin/index.php does. It is asked for the two actions of the panel that stay (types and list), for the language of the workbench and the words of its texts, and for the packages that read the
-		 *	workbench's postData() and the may*() of the Elements panel in their own actions
+		 *	_admin/index.php does. It is asked for the language of the workbench, the words of its texts and the note of a type, and for the packages that call classes of the workbench in their own actions
 		 *
 		 *	@param		array 		&$appData
 		 *
@@ -106,7 +104,7 @@ namespace Nino\Modules\Crm {
 		 *	Whether the account holds the permission for the action that runs: the guard of the kernel refuses a request with no valid token (413 post_too_large or 403 csrf, also on a route that has the token guard off,
 		 *	for every method but GET, HEAD and OPTIONS), with no account (401 session) and an account that lacks the permission (403 not_allowed). It writes no line of the log and loads no base texts. A request it let pass
 		 *	asks for the daily backup once (Backups::maybeRun(), behind class_exists(): a delivery may drop the module): the first guarded request of a day makes the archive, any other costs the look at the lock files and
-		 *	a read of the configuration, and one that a restore holds the lock for does not wait. The guard of the workbench that elements/types and elements/list go through asks for it a second time
+		 *	a read of the configuration, and one that a restore holds the lock for does not wait
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -325,7 +323,7 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	The guard of every action: the permission of the panel first, then the type. Only the two actions that are the panel's own (types and list) ask the door of the panel as well
+		 *	The guard of every action: the permission of the panel first, then the type. The kernel's calls ask no door, so this is the one place the permission of the panel is asked
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -399,8 +397,9 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	The types of the screen of the values with their definition: the panel's answer (no public call carries it, see the class) cut to the types of that screen, in their rank, and with each type what a new element starts with and what
-		 *	the form leaves out (defaults, hidden), missing - the types of the screen that the project has not - and native, the language the screen writes in
+		 *	The types of the screen of the values with their definition: \Nino\Elements::readTypes() in the language of the surface (locale()) cut to the types of that screen, in their rank, and with each type
+		 *	what a new element starts with and what the form leaves out (defaults, hidden), missing - the types of the screen that the project has not -, native, the language the screen writes in, and locales,
+		 *	the languages of the site. The fills of a type are an object, so that none is {} and not []
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -412,19 +411,15 @@ namespace Nino\Modules\Crm {
 			if( self::permit( $appData, $request, self::PERM ) === false )
 				return;
 
-			\Nino\Modules\Elements\Admin::apiTypes( $appData, $request );
-
-			$body = $request['/nino/http/response']['body'] ?? null;
-
-			if( (int) ( $request['/nino/http/response']['statusCode'] ?? 200 ) >= 400 || is_array( $body ) === false || is_array( $body['types'] ?? null ) === false )
-				return;
-
+			$read = \Nino\Elements::readTypes( $appData, [ 'locale' => self::locale( $appData ) ] );
 			$wanted = self::types( $appData, 'values' );
 			$found = [];
 
-			foreach( $body['types'] as $type )
-				if( is_array( $type ) === true && in_array( $type['type'] ?? null, $wanted, true ) )
+			foreach( $read['types'] as $type )
+				if( in_array( $type['type'], $wanted, true ) ) {
+					$type['fills'] = (object) $type['fills'];
 					$found[(string) $type['type']] = $type;
+				}
 
 			$types = [];
 			$native = \Nino\Locales::getNativeLocale( $appData );
@@ -439,7 +434,7 @@ namespace Nino\Modules\Crm {
 					$types[] = $found[$name] + [ 'hint' => is_string( $hint ) === true ? $hint : '' ] + self::startOf( $appData, $name );
 				}
 
-			$request['/nino/http/response']['body'] = [ 'types' => $types, 'missing' => array_values( array_diff( $wanted, array_keys( $found ) ) ), 'native' => \Nino\Locales::getNativeLocale( $appData ) ] + $body;
+			\Nino\Http::ok( $request, [ 'types' => $types, 'missing' => array_values( array_diff( $wanted, array_keys( $found ) ) ), 'native' => $native, 'locales' => \Nino\Locales::getAvailableLocales( $appData ) ] );
 		}
 
 		/**
@@ -463,8 +458,9 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	The elements of a type for a list: the answer of the panel's action, which the public calls do not give (the columns, and the row of an element in the language that was picked or in the one that holds
-		 *	its text, with where each text came from)
+		 *	The elements of a type for a list: \Nino\Elements::readList() with the options the post names - locale, the language of the cells, uri, the one element, and full, every row with what elements/get answers
+		 *	for its element - and the answer the screens read: the columns, and the row of an element in the language that was picked or in the one that holds its text, with where each text came from, which is an
+		 *	object so that none is {} and not []
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -476,7 +472,25 @@ namespace Nino\Modules\Crm {
 			if( self::guard( $appData, $request ) === false )
 				return;
 
-			\Nino\Modules\Elements\Admin::apiList( $appData, $request );
+			$data = self::posted();
+			$options = [ 'locale' => self::string( $data, 'locale' ), 'full' => $data['full'] ?? false ];
+
+			// The option is there where the post has the key, whatever it holds: a uri that is no text is a refusal of the kernel
+			if( array_key_exists( 'uri', $data ) === true )
+				$options['uri'] = $data['uri'];
+
+			$list = \Nino\Elements::readList( $appData, self::string( $data, 'type' ), $options );
+
+			if( $list['ok'] === false )
+				self::answered( $request, $list );
+			else {
+
+				foreach( $list['elements'] as $key => $row )
+					$list['elements'][$key]['from'] = (object) $row['from'];
+
+				\Nino\Http::ok( $request, [ 'columns' => $list['columns'], 'elements' => $list['elements'] ] );
+			}
+
 			self::coded( $request, false );
 		}
 
@@ -756,7 +770,7 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	The code of a refusal of the kernel, in the CRM's words: every refusal of the kernel's element API (and of the two actions of the panel) carries a code (elements_*), and this maps it to the code the screens
+		 *	The code of a refusal of the kernel, in the CRM's words: every refusal of the kernel's element API carries a code (elements_*), and this maps it to the code the screens
 		 *	translate, with the field it is about where the kernel names none. A refusal with no code (a callback that refused without one) is crm_elements_failed, and a code that is not the kernel's element code is
 		 *	left as it is, so that a refusal of a callback keeps its own. Whether the action reads or writes matters for one code only: a type that is none is an element that is not there for a read, and a uri that is
 		 *	not valid for a write.

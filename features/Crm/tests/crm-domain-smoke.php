@@ -201,11 +201,14 @@ function domWorld( string $name, bool $probe = true ): array {
 	\Nino\Auth::insertUser( $request, 'texts@example.org', 'texts password', [ '/_admin/crm/manage', '/_admin/text/manage', '/_admin/text/update/project/company/general/name' ] );
 	\Nino\Auth::insertUser( $request, 'elements@example.org', 'elements password', [ '/_admin/crm/manage', '/_admin/elements/manage' ] );
 	\Nino\Auth::insertUser( $request, 'inserter@example.org', 'inserter password', [ '/_admin/crm/manage', '/_admin/elements/manage', '/_admin/elements/crm-projects/insert', '/_admin/elements/crm-projects/update/title', '/_admin/elements/crm-projects/update/client' ] );
+	\Nino\Auth::insertUser( $request, 'panel@example.org', 'panel password', [ '/_admin/elements/manage' ] );
+	\Nino\Auth::insertUser( $request, 'doorless@example.org', 'doorless password', [ '/_admin/crm/manage', '/_admin/elements/crm-phases/update/title' ] );
 
 	// A project that was set up holds the words of the base unit (the company's texts among them), which the workbench merges into its texts at the first request it guards after an update: the actions of the
-	// endpoint that ask the kernel directly do not, so the world has them from a first request of the panel, as every project that is in use has
+	// endpoint that ask the kernel directly do not, so the world has them from a first request of a panel of the workbench itself, as every project that is in use has
 	domSignIn( $request, 'admin@example.org' );
-	domPost( $request, 'elements/types' );
+	ninoCall( $request, [ \Nino\Modules\Elements\Admin::class, 'apiTypes' ] );
+	$_POST = [];
 	domSignIn( $request, '' );
 
 	// What the activation of the kernel says of its own files is not what a test of the core asks about
@@ -240,7 +243,8 @@ function domSignedIn( string $sandbox ): array {
 function domSignIn( array &$appData, string $who ): void {
 
 	$passwords = [ 'admin@example.org' => 'correct horse battery staple', 'plain@example.org' => 'plain password', 'members@example.org' => 'members password', 'crm@example.org' => 'crm password',
-		'scoped@example.org' => 'scoped password', 'texts@example.org' => 'texts password', 'elements@example.org' => 'elements password', 'inserter@example.org' => 'inserter password' ];
+		'scoped@example.org' => 'scoped password', 'texts@example.org' => 'texts password', 'elements@example.org' => 'elements password', 'inserter@example.org' => 'inserter password',
+		'panel@example.org' => 'panel password', 'doorless@example.org' => 'doorless password' ];
 
 	$_SESSION = [];
 	unset( $appData['./nino/auth/current'] );
@@ -1783,6 +1787,30 @@ check( 'a type that is a list is none', domAnswer( $a, 'elements/list', [ 'type'
 domSignIn( $a, 'crm@example.org' );
 check( 'the permission of the Elements panel is the panel\'s: the CRM\'s alone is not enough for any of the five actions', array_unique( array_map( static fn( string $action ): string => domAnswer( $a, $action, [ 'type' => 'crm-projects', 'uri' => '00001', 'locale' => 'de_DE' ] ), [ 'elements/types', 'elements/list', 'elements/get', 'elements/save', 'elements/delete' ] ) ) === [ '403 not_allowed' ] );
 domSignIn( $a, 'admin@example.org' );
+check( 'elements/types and elements/list answer each account as the Elements panel answers it, with the status and the code of the panel and with no second question: nobody 401 session, no token 403 csrf, and 403 not_allowed for an account with no right, with the CRM\'s alone, with the panel\'s alone and with a description of the panel\'s fields and no door; 200 for the account with both doors and for one that is described in detail below them', ( static function() use ( &$a ): bool {
+	$seen = [];
+	$accounts = [ 'nobody' => [ '', '401 session' ], 'plain' => [ 'plain@example.org', '403 not_allowed' ], 'crm' => [ 'crm@example.org', '403 not_allowed' ], 'panel' => [ 'panel@example.org', '403 not_allowed' ],
+		'doorless' => [ 'doorless@example.org', '403 not_allowed' ], 'both' => [ 'elements@example.org', '200 -' ], 'described' => [ 'scoped@example.org', '200 -' ], 'owner' => [ 'admin@example.org', '200 -' ] ];
+	$expected = [];
+
+	foreach( $accounts as $label => [ $who, $answer ] ) {
+		domSignIn( $a, $who );
+
+		foreach( [ 'elements/types' => [], 'elements/list' => [ 'type' => 'crm-phases', 'locale' => 'de_DE' ] ] as $action => $data ) {
+			$seen[$label. ' '. $action] = domAnswer( $a, $action, $data );
+			$expected[$label. ' '. $action] = $answer;
+		}
+	}
+
+	domSignIn( $a, 'admin@example.org' );
+
+	foreach( [ 'elements/types' => [], 'elements/list' => [ 'type' => 'crm-phases', 'locale' => 'de_DE' ] ] as $action => $data ) {
+		$seen['no token '. $action] = domAnswer( $a, $action, $data, [ 'token' => '' ] );
+		$expected['no token '. $action] = '403 csrf';
+	}
+
+	return $seen === $expected;
+} )() );
 
 // A project through the screen: elements/save
 $noClient = domAnswer( $a, 'elements/save', [ 'type' => 'crm-projects', 'uri' => '', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'T', 'client' => 'K-9999' ] ] );
@@ -2199,19 +2227,72 @@ check( 'an account without the permission of the panel is refused before the ker
 	return array_column( [ $got, $saved, $changed, $deleted ], 0 ) === [ 403, 403, 403, 403 ] && array_unique( array_map( static fn( array $answer ): mixed => $answer[1]['code'] ?? null, [ $got, $saved, $changed, $deleted ] ) ) === [ 'not_allowed' ]
 		&& isset( $got[1]['global'] ) === false && \Nino\Elements::getElement( $a, '/crm-probe-values/refused', 'de_DE' ) === false && is_array( \Nino\Elements::getElement( $a, '/crm-phases/mix', 'de_DE' ) ) === true && \Nino\Elements::getElement( $a, '/crm-phases/mix', 'de_DE' )['order'] !== 77;
 } )() );
-check( 'get, save and delete write no line of the workbench\'s session (Login, the base texts): a session that has only read, saved and deleted has none, and the first action of the panel itself (elements/types) writes it', ( static function() use ( &$a, $probe ): bool {
+check( 'none of the five actions writes a line of the workbench\'s session (Login, the base texts): a session that has listed the types and the elements, read, saved and deleted has none, and the first action of the panel itself (elements/types) writes it', ( static function() use ( &$a, $probe ): bool {
 	$logins = static function() use ( &$a ): int { return count( array_filter( array_map( static fn( mixed $l ): string => (string) ( is_array( $l ) === true ? json_encode( $l ) : $l ), \Nino\Modules\Logs\Admin::recentLines( $a, 5000 ) ), static fn( string $l ): bool => preg_match( '/  elements@example\.org  Login$/', $l ) === 1 ) ); };
 	domSignIn( $a, 'elements@example.org' );
 	$before = $logins();
+	domPost( $a, 'elements/types' );
+	domPost( $a, 'elements/list', [ 'type' => 'crm-phases', 'locale' => 'de_DE' ] );
 	domPost( $a, 'elements/get', [ 'type' => 'crm-phases', 'uri' => 'mix', 'locale' => 'de_DE' ] );
 	domPost( $a, 'elements/save', $probe( 'session', true, [ 'title' => 'S' ] ) );
 	domPost( $a, 'elements/delete', [ 'type' => 'crm-probe-values', 'uri' => 'session', 'locale' => 'de_DE' ] );
 	$after = $logins();
-	domPost( $a, 'elements/types' );
+	ninoCall( $a, [ \Nino\Modules\Elements\Admin::class, 'apiTypes' ] );
+	$_POST = [];
 	$typed = $logins();
 	domSignIn( $a, 'admin@example.org' );
 
 	return $before === 0 && $after === 0 && $typed === 1;
+} )() );
+check( 'elements/types is answered in the language the workbench speaks in the session - the title of a type and the label of each field - and in the native language where the session names none or one the site does not serve; the title of a language that has no text is the stored one, and the label a language does not have is the one another language holds', ( static function() use ( &$a ): bool {
+	$seen = [];
+
+	foreach( [ 'de_DE' => 'de_DE', 'en_US' => 'en_US', 'fr_FR' => 'de_DE', '' => 'de_DE' ] as $session => $language ) {
+		domSignIn( $a, 'admin@example.org' );
+
+		if( $session !== '' )
+			\Nino\Runtime::setSessionValue( $a, './admin/locale', $session );
+
+		$types = array_column( (array) ( domBody( $a, 'elements/types' )['types'] ?? [] ), null, 'type' );
+		$seen[$session] = [ $types['crm-phases']['title'] ?? null, $types['crm-phases']['model']['title']['label'] ?? null, $types['crm-probe-values']['title'] ?? null, $types['crm-probe-values']['model']['title']['label'] ?? null ]
+			=== ( $language === 'en_US' ? [ 'Project phases', 'Title', 'Probe', 'T' ] : [ 'Projektphasen', 'Titel', 'Probe', 'T' ] );
+	}
+
+	domSignIn( $a, 'admin@example.org' );
+
+	return array_values( array_unique( $seen ) ) === [ true ] && count( $seen ) === 4;
+} )() );
+check( 'elements/types answers the types of the screen with what the screens read of it, in this order of keys, and no more: the types, the ones that are missing, the native language and the languages of the site; the fills of a type are an object, so that none is {} in the json', ( static function() use ( &$a ): bool {
+	$types = domBody( $a, 'elements/types' );
+	$row = $types['types'][0] ?? [];
+
+	return array_keys( $types ) === [ 'types', 'missing', 'native', 'locales' ] && $types['native'] === 'de_DE' && $types['locales'] === [ 'de_DE', 'en_US' ] && $types['missing'] === []
+		&& array_keys( $row ) === [ 'type', 'title', 'count', 'model', 'rights', 'fills', 'autoincrement', 'nextUri', 'hint', 'defaults', 'hidden' ] && json_encode( $row['fills'] ) === '{}';
+} )() );
+check( 'elements/list answers the columns and the rows in the language of the cells: where a language has no text the cell shows the text another language holds and the row says which, as an object so that none is {} in the json; the option uri narrows the answer to one element, and an element nobody holds is no row', ( static function() use ( &$a, $probe ): bool {
+	domBody( $a, 'elements/save', $probe( 'listed', true, [ 'title' => 'Nur deutsch', 'count' => 3 ] ) );
+	$de = domBody( $a, 'elements/list', [ 'type' => 'crm-probe-values', 'locale' => 'de_DE' ] );
+	$en = domBody( $a, 'elements/list', [ 'type' => 'crm-probe-values', 'locale' => 'en_US' ] );
+	$one = domBody( $a, 'elements/list', [ 'type' => 'crm-probe-values', 'locale' => 'en_US', 'uri' => 'listed' ] );
+	$none = domBody( $a, 'elements/list', [ 'type' => 'crm-probe-values', 'locale' => 'en_US', 'uri' => 'nobody' ] );
+	$row = static fn( array $body, string $uri ): array => array_values( array_filter( $body['elements'] ?? [], static fn( array $row ): bool => $row['uri'] === $uri ) )[0] ?? [];
+	$bad = domPost( $a, 'elements/list', [ 'type' => 'crm-probe-values', 'uri' => [ 'listed' ] ] );
+	domBody( $a, 'elements/delete', [ 'type' => 'crm-probe-values', 'uri' => 'listed', 'locale' => 'de_DE' ] );
+
+	return array_keys( $en ) === [ 'columns', 'elements' ] && $en['columns'] === [ 'title', 'count', 'kind' ] && array_keys( $row( $en, 'listed' ) ) === [ 'uri', 'label', 'values', 'from' ]
+		&& $row( $de, 'listed' )['values'] === [ 'title' => 'Nur deutsch', 'count' => 3, 'kind' => null ] && json_encode( $row( $de, 'listed' )['from'] ) === '{}'
+		&& $row( $en, 'listed' )['values'] === [ 'title' => 'Nur deutsch', 'count' => 3, 'kind' => null ] && $row( $en, 'listed' )['label'] === 'Nur deutsch' && json_encode( $row( $en, 'listed' )['from'] ) === '{"title":"de_DE"}'
+		&& array_column( $one['elements'], 'uri' ) === [ 'listed' ] && $none['elements'] === [] && $bad[0] === 400 && ( $bad[1]['code'] ?? '' ) === 'crm_elements_uri' && ( $bad[1]['field'] ?? '' ) === 'uri';
+} )() );
+check( 'elements/list gives every row what elements/get answers for its element where the post says full is true, and only then: the text yes is none', ( static function() use ( &$a, $probe ): bool {
+	domBody( $a, 'elements/save', $probe( 'listed', true, [ 'title' => 'Nur deutsch', 'count' => 3 ] ) );
+	$full = domBody( $a, 'elements/list', [ 'type' => 'crm-probe-values', 'locale' => 'de_DE', 'full' => true ] );
+	$yes = domBody( $a, 'elements/list', [ 'type' => 'crm-probe-values', 'locale' => 'de_DE', 'full' => 'yes' ] );
+	$read = domBody( $a, 'elements/get', [ 'type' => 'crm-probe-values', 'uri' => 'listed', 'locale' => 'de_DE' ] );
+	domBody( $a, 'elements/delete', [ 'type' => 'crm-probe-values', 'uri' => 'listed', 'locale' => 'de_DE' ] );
+	$row = static fn( array $body ): array => array_values( array_filter( $body['elements'] ?? [], static fn( array $row ): bool => $row['uri'] === 'listed' ) )[0] ?? [];
+
+	return array_keys( $row( $full ) ) === [ 'uri', 'label', 'values', 'from', 'global', 'locales' ] && $row( $full )['global'] === $read['global'] && $row( $full )['locales'] === $read['locales'] && array_keys( $row( $yes ) ) === [ 'uri', 'label', 'values', 'from' ];
 } )() );
 check( 'a project that a package refuses or breaks on when it is told of it is taken back whole: the element is gone, the line of its logbook with it, the packages that were told of it are told it is removed, and none of its rows is left', ( static function() use ( &$a ): bool {
 	$state = static fn(): array => [ array_column( \Nino\Elements::queryElements( $a, '/crm-projects', [], '*', [] ), '.uri' ), domCount( $a, 'logbook', 'kind = \'project-added\'' ), domCount( $a, 'project_states' ), domCount( $a, 'tasks' ) ];
