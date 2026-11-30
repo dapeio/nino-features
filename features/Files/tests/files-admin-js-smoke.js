@@ -128,18 +128,36 @@ function world( list, hash ) {
 	}
 
 	const levels = [];
+	const levelOptions = [];
+	const scrolled = [];
 	const made = [];
 	const directory = h.ui.directory;
+
+	// A document that has no layout has no scrolling and no places: an element the panel makes says what it was asked to roll into view and lies where the test says (100 px from the head by
+	// default); what lies over a place is what the test puts in `over.bar` - a bar that is fixed or sticky, with the lower edge it has - and what the page is scrolled by is kept
+	const create = h.doc.createElement;
+	const over = { bar : null, at : 100 };
+	const scrolls = [];
+
+	h.doc.createElement = function( tag ) {
+		const made = create.call( h.doc, tag );
+		made.scrollIntoView = function( options ) { scrolled.push( [ made, options ] ) };
+		made.getBoundingClientRect = function() { return { left : 0, top : over.at, width : 300, height : 20, bottom : over.at + 20 } };
+		return made;
+	};
+	h.doc.elementFromPoint = function() { return over.bar };
+	h.box.getComputedStyle = function( node ) { return { position : node.position ?? 'static' } };
+	h.box.scrollBy = function( x, y ) { scrolls.push( [ x, y ] ) };
 
 	h.ui.directory = function( options ) { made.push( options ); return directory.call( h.ui, options ) };
 	const shown = h.ui.showLevel;
 
-	h.ui.showLevel = function( name, options ) { levels.push( name ); return shown.call( h.ui, name, options ) };
+	h.ui.showLevel = function( name, options ) { levels.push( name ); levelOptions.push( options ); return shown.call( h.ui, name, options ) };
 	load( relative, h.context );
 
 	const answered = { list : list ?? null };
 	const w = {
-		h : h, panel : h.admin.files, requests : requests, seen : seen, levels : levels, made : made, toasts : toasts, forms : forms, questions : questions, folders : folders, view : view,
+		h : h, panel : h.admin.files, requests : requests, seen : seen, levels : levels, levelOptions : levelOptions, scrolled : scrolled, scrolls : scrolls, over : over, made : made, toasts : toasts, forms : forms, questions : questions, folders : folders, view : view,
 		answer : function( status, body ) {
 			const request = requests.shift();
 			request.callback( { status : status, responseJSON : body } );
@@ -721,6 +739,294 @@ async function addresses() {
 		fire( remove, 'click' );
 		check( 'K. its question stands on the record (nested), is of the level destructive, and says what stays - the entry with its name - and what goes - the bytes - before anything is sent', w.questions.length === 1 && w.questions[0].level === 'destructive' && w.questions[0].options.nested === true && w.questions[0].options.message === W('confirm/remove-one')
 			&& /bytes/.test( W('confirm/remove-one') ) && /stays/.test( W('confirm/remove-one') ) && w.requests.length === 0 );
+	}
+
+	// --- L. a refusal of a change that something holds is said where the person is, and the person stays where the change was asked
+	{
+		const SAID = 'Booked <b>by</b> a person';
+		const held = function() { return { error : 'x', code : 'files_held', params : [ SAID ] } };
+		const alertsOf = function( root ) { return findAll( root, function( node ) { return node.attributes.role === 'alert' } ) };
+		const sayings = function( root ) { return alertsOf( root ).map( function( node ) { return text( node ) } ).join('') };
+		// The page finds the search field by its type, which the stand-in keeps as a property and its selectors do not read: the folder's element answers the question with the field
+		const searchOf = function( root ) { return findAll( root, function( node ) { return node.tagName === 'INPUT' && node.type === 'search' } )[0] };
+		const deleteOf = function( root, id ) { return named( rowsOf( root ).filter( function( each ) { return each.dataset.row === id } )[0], words('/_admin/common/label/delete') )[0] };
+		const markOf = function( root, id ) { return named( rowsOf( root ).filter( function( each ) { return each.dataset.row === id } )[0], W('label/mark') )[0] };
+
+		// The folders after a folder was open: the refusal of a deletion in the directory is said over the directory, which is what is on screen
+		const w = world( null, atFolder( ROOM ) );
+
+		w.open();
+		fire( byClass( w.view, 'nino-admin-back-link' )[0], 'click' );
+		w.answer( 200, LIST() );
+		check( 'L. the way back from a folder shows the folders', w.levels[w.levels.length - 1] === 'files-list' && w.h.hash() === w.h.router.href( 'files', [] ) );
+		fire( deleteOf( w.folders, LOBBY ), 'click' );
+		w.questions[w.questions.length - 1].options.onChoose( true );
+
+		// The row that had the button is redrawn with the list that is read: nothing has the focus when the sentence is said
+		const focused = w.h.context.document.activeElement;
+
+		if( focused !== null )
+			focused.blur();
+
+		w.answer( 409, held() );
+		w.answer( 200, LIST() );
+		check( 'L. a deletion that something holds is said in the sentence of whoever holds it over the folders that are on screen - as text, and not in the view of the folder that is out of sight', sayings( w.folders ) === SAID && sayings( w.view ) === '' );
+		check( 'L. ... and the focus is not lost with the button that was pressed: the sentence has it', alertsOf( w.folders ).some( function( node ) { return node.focused === true } ) );
+
+		// A success after it: the sentence of the refusal is gone
+		fire( markOf( w.folders, ROOM ) ?? markOf( w.folders, SIDE ), 'click' );
+		w.answer( 200, { folder : FOLDERS[0] } );
+		w.answer( 200, LIST() );
+		check( 'L. a later change that goes through takes the old refusal off the screen', sayings( w.folders ) === '' );
+
+		// The deletion of the folder that is open: nothing is left before the answer, and a refusal keeps the person in the folder with the sentence
+		const v = world( null, atFolder( ROOM ) );
+
+		v.open();
+		fire( named( byClass( v.view, 'nino-admin-actionbar' )[0], W('label/delete-folder') )[0], 'click' );
+		v.questions[v.questions.length - 1].options.onChoose( true );
+		check( 'L. the deletion of the open folder sends the one request and leaves the address as it is until the answer', v.requests.length === 1 && v.requests[0].action === 'files/folder/delete' && v.requests[0].payload.id === ROOM && v.h.hash() === atFolder( ROOM )( v.h ) );
+		v.answer( 409, held() );
+		v.answer( 200, LIST( ROOM ) );
+		check( 'L. ... where something holds the folder the person stays in it - its address, its screen - and the sentence is said over its files', v.h.hash() === atFolder( ROOM )( v.h ) && v.levels[v.levels.length - 1] === 'files-folder' && sayings( v.view ) === SAID );
+
+		// ... and where it goes through the folders are shown, at their address
+		const u = world( null, atFolder( ROOM ) );
+
+		u.open();
+		fire( named( byClass( u.view, 'nino-admin-actionbar' )[0], W('label/delete-folder') )[0], 'click' );
+		u.questions[u.questions.length - 1].options.onChoose( true );
+		u.answer( 200, { deleted : 3 } );
+		const after = LIST();
+
+		after.folders = after.folders.filter( function( each ) { return each.id !== ROOM } );
+		u.answer( 200, after );
+		check( 'L. a deleted folder that was open leaves the screen for the folders, at their address, with the toast that says it is gone and no sentence of a folder that is missing', u.h.hash() === u.h.router.href( 'files', [] ) && u.levels[u.levels.length - 1] === 'files-list' && idsOf( u.folders ) === [ SIDE, EMPTY, LOBBY ].join() && u.toasts.length === 1 && text( u.folders ).indexOf( W('error/missing-folder') ) === -1 );
+
+		// A folder deleted from the directory goes through and the person stays at the folders: the screen is not moved - no new entry of the history, the level is shown without taking the focus
+		const g = world( null, atFolder( ROOM ) );
+
+		g.open();
+		fire( byClass( g.view, 'nino-admin-back-link' )[0], 'click' );
+		g.answer( 200, LIST() );
+
+		const entries = g.h.entries.length;
+		const shownBefore = g.levelOptions.length;
+
+		fire( deleteOf( g.folders, LOBBY ), 'click' );
+		g.questions[g.questions.length - 1].options.onChoose( true );
+		g.answer( 200, { deleted : 1 } );
+
+		const rest = LIST();
+
+		rest.folders = rest.folders.filter( function( each ) { return each.id !== LOBBY } );
+		g.answer( 200, rest );
+		check( 'L. a folder deleted from the directory does not move the screen: the history has no new entry and the level is shown with no focus taken', g.h.entries.length === entries && g.levelOptions.length === shownBefore + 1 && g.levelOptions[g.levelOptions.length - 1].focus === false && g.h.hash() === g.h.router.href( 'files', [] ) && g.toasts.length === 1 );
+
+		// The sentence of a refusal after which the directory is empty: another process deleted the last folder first (404) - it is over the empty state, in the document, and has the focus
+		const one = LIST();
+
+		one.folders = [ one.folders[3] ];
+		one.groups = [ 'guests' ];
+
+		const e = world( one );
+
+		e.open();
+		fire( deleteOf( e.folders, LOBBY ), 'click' );
+		e.questions[e.questions.length - 1].options.onChoose( true );
+
+		const emptied = LIST();
+
+		emptied.folders = [];
+		e.h.context.document.activeElement?.blur();
+		e.answer( 404, { error : 'x', code : 'files_unknown' } );
+		e.answer( 200, emptied );
+		check( 'L. a refusal after which no folder is left is said over the empty state, where the document has it: a sentence that is in the tree of the folders, the empty state below it, and it has the focus', alertsOf( e.folders ).length === 1 && sayings( e.folders ) === english['/_admin/error/files_unknown'] && alertsOf( e.folders )[0].focused === true
+			&& text( e.folders ).indexOf( W('empty/folders') ) !== -1 && e.scrolled.some( function( each ) { return each[0] === alertsOf( e.folders )[0] } ) );
+
+		// ... and the open folder that is gone: the person is at the folders, over which the sentence stands
+		const d = world( null, atFolder( ROOM ) );
+
+		d.open();
+		// The title of the panel: where the workbench puts the focus when the level the focus was in leaves the screen
+		const pane = d.folders.parentNode;
+		const title = element('h2');
+
+		pane.attributes['data-panel'] = 'files';
+		title.className = 'admin-panel-title';
+		pane.appendChild( title );
+
+		const dropper = named( byClass( d.view, 'nino-admin-actionbar' )[0], W('label/delete-folder') )[0];
+
+		dropper.focus();
+		fire( dropper, 'click' );
+		d.questions[d.questions.length - 1].options.onChoose( true );
+
+		const bare = LIST();
+
+		bare.folders = [];
+		d.answer( 404, { error : 'x', code : 'files_unknown' } );
+		d.answer( 200, bare );
+		check( 'L. ... a folder that is open and gone, whose deletion is refused, says it over the empty folders, and the focus is where the change of the level put it: on the title of the panel', d.levels[d.levels.length - 1] === 'files-list' && sayings( d.folders ) === english['/_admin/error/files_unknown'] && sayings( d.view ) === '' && title.focused === true && alertsOf( d.folders )[0].focused === false );
+
+		// A selection of files whose dialog gives the focus back to the field of the directory, which may lie under the bar at the head: the sentence of a refusal has the focus and is rolled into view
+		const s = world( null, atFolder( ROOM ) );
+
+		s.open();
+		s.view.querySelector = function() { return searchOf( s.view ) };
+		choose( s.view, [ F1, F2 ] );
+
+		const drop = byClass( s.view, 'nino-admin-btn-danger' ).filter( function( button ) { return button.textContent === words('/_admin/common/label/delete') } )[0];
+
+		fire( drop, 'click' );
+
+		const asked = s.questions[s.questions.length - 1].options;
+
+		asked.opener.focus();
+		asked.onChoose( true );
+		s.answer( 409, held() );
+		s.answer( 200, LIST( ROOM ) );
+
+		const sentence = alertsOf( s.view )[0];
+
+		check( 'L. a refusal in a selection of files: its sentence stands over the files, has the focus although a dialog gave the focus back to the search field, and is rolled into view - where nothing lies over it the page is scrolled no further', sayings( s.view ) === SAID && sentence.focused === true
+			&& s.scrolled.filter( function( each ) { return each[0] === sentence } ).length === 1 && s.scrolled.filter( function( each ) { return each[0] === sentence } )[0][1].block === 'nearest' && s.scrolls.length === 0 );
+
+		// The claim on the focus is spent with the sentence that took it: the person goes back to the field, and the next refusal leaves the focus there
+		searchOf( s.view ).focus();
+		fire( deleteOf( s.view, F2 ), 'click' );
+		s.questions[s.questions.length - 1].options.onChoose( true );
+		s.answer( 409, held() );
+		s.answer( 200, LIST( ROOM ) );
+		check( 'L. ... and a second refusal, the person being in the search field once more, does not take the focus: the sentence that took it first used the claim up', alertsOf( s.view )[0].focused === false && searchOf( s.view ).focused === true );
+
+		// A bar that is sticky and lies over the place of the sentence - the rail at the head of a phone's page, lower than the room the scroller keeps clear - is scrolled past: the sentence is brought down to 8 px under its lower edge
+		const c = world( null, atFolder( ROOM ) );
+		const rail = element('div');
+
+		rail.position = 'sticky';
+		rail.getBoundingClientRect = function() { return { left : 0, top : 0, width : 320, height : 116, bottom : 116 } };
+
+		const inner = element('select');
+
+		rail.appendChild( inner );
+		rail.parentElement = null;
+		inner.parentElement = rail;
+		c.open();
+		fire( named( byClass( c.view, 'nino-admin-actionbar' )[0], W('label/delete-folder') )[0], 'click' );
+		c.questions[c.questions.length - 1].options.onChoose( true );
+		c.h.context.document.activeElement?.blur();
+		c.over.at = 59;
+		c.over.bar = inner;
+		c.answer( 409, held() );
+		c.answer( 200, LIST( ROOM ) );
+		check( 'L. a sentence that a sticky bar lies over (measured at 320 px: the rail is 116 px high and the room kept clear 59) is scrolled past it: the page is moved by the way the sentence lies under the lower edge of the bar, and 8 px more', sayings( c.view ) === SAID && c.scrolls.length === 1 && c.scrolls[0][0] === 0 && c.scrolls[0][1] === 59 - 116 - 8 );
+
+		// The focus is where the person put it after the dialog gave it back: the sentence does not take it
+		const k = world( null, atFolder( ROOM ) );
+
+		k.open();
+		k.view.querySelector = function() { return searchOf( k.view ) };
+		choose( k.view, [ F1, F2 ] );
+		fire( byClass( k.view, 'nino-admin-btn-danger' ).filter( function( button ) { return button.textContent === words('/_admin/common/label/delete') } )[0], 'click' );
+
+		const given = k.questions[k.questions.length - 1].options;
+
+		given.opener.focus();
+		given.onChoose( true );
+
+		const typing = byClass( k.view, 'nino-admin-btn-danger' )[0];
+
+		typing.focus();
+		k.answer( 409, held() );
+		k.answer( 200, LIST( ROOM ) );
+		check( 'L. ... and a person who has moved the focus on keeps it: the sentence is said, rolled into view, and has no focus', sayings( k.view ) === SAID && alertsOf( k.view )[0].focused === false && typing.focused === true );
+
+		// The person types into the field the dialog gave the focus back to, and the refusal comes meanwhile: the sentence leaves the focus where it is, and what is typed stays
+		const y = world( null, atFolder( ROOM ) );
+
+		y.open();
+		y.view.querySelector = function() { return searchOf( y.view ) };
+		choose( y.view, [ F1, F2 ] );
+		fire( byClass( y.view, 'nino-admin-btn-danger' ).filter( function( button ) { return button.textContent === words('/_admin/common/label/delete') } )[0], 'click' );
+
+		const typed = y.questions[y.questions.length - 1].options;
+
+		typed.opener.focus();
+		typed.onChoose( true );
+		fire( searchOf( y.view ), 'input' );
+		y.answer( 409, held() );
+		y.answer( 200, LIST( ROOM ) );
+		check( 'L. a person who types into the field the dialog gave the focus back to while the refusal is on its way keeps the focus there: the sentence is said and has none', sayings( y.view ) === SAID && alertsOf( y.view )[0].focused === false && searchOf( y.view ).focused === true );
+
+		// The person leaves the field the dialog gave the focus back to and comes back to it: it is theirs, and the refusal does not take it
+		const x = world( null, atFolder( ROOM ) );
+
+		x.open();
+		x.view.querySelector = function() { return searchOf( x.view ) };
+		choose( x.view, [ F1, F2 ] );
+		fire( byClass( x.view, 'nino-admin-btn-danger' ).filter( function( button ) { return button.textContent === words('/_admin/common/label/delete') } )[0], 'click' );
+
+		const left = x.questions[x.questions.length - 1].options;
+
+		left.opener.focus();
+		left.onChoose( true );
+		fire( searchOf( x.view ), 'blur' );
+		searchOf( x.view ).focus();
+		x.answer( 409, held() );
+		x.answer( 200, LIST( ROOM ) );
+		check( 'L. a person who left the field the dialog gave the focus back to and came back to it keeps the focus there', sayings( x.view ) === SAID && alertsOf( x.view )[0].focused === false && searchOf( x.view ).focused === true );
+
+		// What a deletion that went through left behind is no claim on the focus: a later refusal, with the person in the field, does not take it
+		const z = world( null, atFolder( ROOM ) );
+
+		z.open();
+		z.view.querySelector = function() { return searchOf( z.view ) };
+		choose( z.view, [ F1 ] );
+		fire( byClass( z.view, 'nino-admin-btn-danger' ).filter( function( button ) { return button.textContent === words('/_admin/common/label/delete') } )[0], 'click' );
+
+		const through = z.questions[z.questions.length - 1].options;
+
+		through.opener.focus();
+		through.onChoose( true );
+		z.answer( 200, { deleted : 1 } );
+		z.answer( 200, LIST( ROOM ) );
+		searchOf( z.view ).focus();
+		fire( deleteOf( z.view, F2 ), 'click' );
+		z.questions[z.questions.length - 1].options.onChoose( true );
+		z.answer( 409, held() );
+		z.answer( 200, LIST( ROOM ) );
+		check( 'L. a refusal after a deletion that went through, with the person in the search field, leaves the focus in it', sayings( z.view ) === SAID && alertsOf( z.view )[0].focused === false && searchOf( z.view ).focused === true );
+	}
+
+	// --- M. what the open record asks is said in the record
+	{
+		const SAID = 'Booked <b>by</b> a person';
+		const w = world( null, atFile( ROOM, F1 ) );
+
+		w.open();
+		await Promise.resolve();
+
+		const dialog = w.h.dialogs.filter( function( d ) { return d.open } )[0];
+		const remove = named( dialog, W('label/remove') )[0];
+
+		fire( remove, 'click' );
+		w.questions[w.questions.length - 1].options.onChoose( true );
+		check( 'M. "Remove from the server" in the record sends the one request of the file', w.requests.length === 1 && w.requests[0].action === 'files/remove' && w.requests[0].payload.id === F1 );
+		w.answer( 409, { error : 'x', code : 'files_held', params : [ SAID ] } );
+		w.answer( 200, LIST( ROOM ) );
+
+		const alerts = findAll( w.folders, function( node ) { return node.attributes.role === 'alert' } ).concat( findAll( w.view, function( node ) { return node.attributes.role === 'alert' } ) );
+
+		check( 'M. a refusal of it is said in the record - as text, in the sentence of whoever holds the file - and not over the directory behind it', text( dialog ).indexOf( SAID ) !== -1 && alerts.every( function( node ) { return text( node ) === '' } ) );
+
+		// The next try goes through: the line of the record is free of the refusal of the one before
+		fire( remove, 'click' );
+		w.questions[w.questions.length - 1].options.onChoose( true );
+		w.answer( 200, { file : FILES[0] } );
+		w.answer( 200, LIST( ROOM ) );
+		check( 'M. a try that goes through after a refusal takes the sentence of the refusal off the line of the record', text( dialog ).indexOf( SAID ) === -1 );
+		check( 'M. the record is still open on the file', w.h.dialogs.filter( function( d ) { return d.open } ).length === 1 && w.h.hash() === atFile( ROOM, F1 )( w.h ) );
 	}
 }
 

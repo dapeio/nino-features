@@ -296,7 +296,7 @@
 	const S = {
 		groups : [], members : [], folders : [], files : [], types : [], notify : false, limits : { chunk : 0, max : 0, php : 0, quota : 0, used : 0, held : 0 },
 		ready : false, loading : false, loaded : '', filesFor : '', moved : false, working : 0,
-		list : null, view : null, record : null, listState : {}, viewState : {}, failed : null, listShape : '',
+		list : null, view : null, record : null, listState : {}, viewState : {}, failedList : null, failedFolder : null, handed : null, listShape : '',
 	};
 
 	const folderOf = function( id ) {
@@ -340,19 +340,74 @@
 		ctl.fail( FIELD[ ( response ?? {} ).code ] ?? first, Nino.adminUi.api.errorText( status, response, fallback ) );
 	};
 
-	// An error of an action that has no field stands over the directory that is on screen
-	const said = function( status, response, fallback ) {
-
-		if( S.failed === null )
-			return;
-
-		S.failed.innerHTML = '';
-		Nino.adminUi.showError( S.failed, status, response, fallback );
+	// The place an error of an action that has no field stands: over the folders or over the folder, whichever is on screen - the other is out of sight, and what is said there is not read
+	const placeOf = function() {
+		return S.loaded === '' ? S.failedList : S.failedFolder;
 	};
 
-	// Where the focus goes back to when a dialog closes: found when it closes, since the screen may be drawn again by then
+	// An element rolled into view with the room clear that the scroller's padding keeps for the bars of the workbench - and past a bar that lies over it all the same: measured at 320 px the
+	// rail at the head of a phone's page is 116 px high where the padding keeps 59, so the element lands under it. The bar is the fixed or sticky element at the element's own place
+	const reveal = function( node ) {
+
+		node.scrollIntoView( { block : 'nearest' } );
+
+		const box = node.getBoundingClientRect();
+		let bar = dc.elementFromPoint( box.left + box.width / 2, box.top + 1 );
+
+		while( bar !== null && node.contains( bar ) === false && [ 'fixed', 'sticky' ].indexOf( wn.getComputedStyle( bar ).position ) === -1 )
+			bar = bar.parentElement;
+
+		if( bar !== null && node.contains( bar ) === false && bar.getBoundingClientRect().bottom > box.top )
+			wn.scrollBy( 0, box.top - bar.getBoundingClientRect().bottom - 8 );
+	};
+
+	// An error of an action that has no field stands over the directory that is on screen (what the open record asks is said in the record). The sentence is rolled into view and takes the
+	// focus where the focus is on nothing or is still where a dialog gave it back to: the button that asked went with the rows that were redrawn, and the field that a selection's dialog
+	// returns to may lie under the bar at the head
+	const said = function( status, response, fallback ) {
+
+		const place = placeOf();
+
+		if( place === null )
+			return;
+
+		place.innerHTML = '';
+		Nino.adminUi.showError( place, status, response, fallback );
+
+		const held = dc.activeElement;
+
+		if( held === null || held === dc.body || held === S.handed ) {
+			place.tabIndex = -1;
+			place.focus( { preventScroll : true } );
+		}
+
+		S.handed = null;
+		reveal( place );
+	};
+
+	// Where the focus goes back to when a dialog closes: found when it closes, since the screen may have been drawn anew by then. What it gave the focus to is kept for a sentence of a refusal that
+	// comes while the person has done nothing there: typing into it or leaving it (the blur) drops it, and so does every end of a batch that no refusal stopped
 	const returnTo = function( find ) {
-		return { focus : function() { const target = find(); if( target !== null && target !== undefined ) target.focus() } };
+		return { focus : function() {
+
+			const target = find();
+
+			if( target === null || target === undefined )
+				return;
+
+			const drop = function() {
+				if( S.handed === target )
+					S.handed = null;
+
+				target.removeEventListener( 'input', drop );
+				target.removeEventListener( 'blur', drop );
+			};
+
+			S.handed = target;
+			target.focus();
+			target.addEventListener( 'input', drop );
+			target.addEventListener( 'blur', drop );
+		} };
 	};
 
 	/**
@@ -391,6 +446,9 @@
 			S.limits = Object.assign( {}, S.limits, response.limits );
 			S.loaded = folderOf( want ) === null ? '' : want;
 			S.ready = true;
+
+			// What was said of an earlier change is not true of what is read here: a refusal that this read follows is said after it
+			[ S.failedList, S.failedFolder ].forEach( function( place ) { if( place !== null ) place.innerHTML = '' } );
 
 			show();
 
@@ -584,7 +642,7 @@
 		const next = function( at ) {
 
 			if( at === ids.length )
-				return load( function() { finish( done ) } );
+				return load( function() { S.handed = null; finish( done ) } );
 
 			each( ids[at], function( status, response ) {
 
@@ -635,14 +693,18 @@
 				if( ok !== true )
 					return;
 
-				const inside = ids.indexOf( S.loaded ) !== -1;
+				// The folder that is open leaves the screen when it is gone and not before: where something holds it the person stays in it, with the sentence over its files
+				batch( ids, function( id, done ) {
+					actions.removeFolder( id, function( status, response ) {
 
-				if( inside === true ) {
-					S.moved = true;
-					Nino.admin.router.go( 'files', [] );
-				}
+						if( status === 200 && id === S.loaded ) {
+							S.moved = true;
+							Nino.admin.router.go( 'files', [] );
+						}
 
-				batch( ids, function( id, done ) { actions.removeFolder( id, done ) }, function( done ) {
+						done( status, response );
+					} );
+				}, function( done ) {
 					Nino.adminUi.say( done === 1 ? t('/_admin/common/msg/deleted') : Nino.adminUi.format( w('msg/folders-deleted'), done ) );
 				} );
 			},
@@ -690,6 +752,11 @@
 		S.list = null;
 		S.listShape = shape;
 
+		// The place of an error that has no field is in every state of the directory, the empty ones too: a refusal after which no folder is left is said over the empty state
+		S.failedList = el( 'div' );
+		S.failedList.setAttribute( 'role', 'alert' );
+		mount.appendChild( S.failedList );
+
 		if( S.members.length === 0 && S.folders.length === 0 ) {
 			mount.appendChild( Nino.adminUi.emptyState( w('empty/groups') ) );
 			return;
@@ -701,10 +768,6 @@
 			mount.appendChild( Nino.adminUi.emptyState( w('empty/folders'), Nino.adminUi.button( w('label/new'), function() { addFolder( make ) }, { kind : 'primary', id : 'files-new-first' } ) ) );
 			return;
 		}
-
-		S.failed = el( 'div' );
-		S.failed.setAttribute( 'role', 'alert' );
-		mount.appendChild( S.failed );
 
 		const tableMount = el( 'div' );
 
@@ -872,10 +935,12 @@
 	 *	@param		{string}		kind						'remove' or 'delete'
 	 *	@param		{Array}			keys
 	 *	@param		{Element|Object|null}	opener
+	 *	@param		{boolean}		[nested]				The question stands on the record
+	 *	@param		{Object|null}	[line]					The status line of the record that asks: a refusal is said there, in the record, and not over the directory behind it
 	 *
 	 *	@return		void
 	 */
-	const takeFiles = function( kind, keys, opener, nested ) {
+	const takeFiles = function( kind, keys, opener, nested, line ) {
 
 		const files = keys.map( fileOf ).filter( function( file ) { return file !== null } );
 		const names = files.slice( 0, 5 ).map( function( file ) { return file.name } );
@@ -897,7 +962,12 @@
 					return;
 
 				batch( keys, function( key, done ) { actions[kind]( fileOf( key ).id, done ) }, function( count ) {
+					if( line !== undefined && line !== null )
+						line.idle();
+
 					Nino.adminUi.say( kind === 'delete' ? ( count === 1 ? t('/_admin/common/msg/deleted') : Nino.adminUi.format( w('msg/files-deleted'), count ) ) : plural( 'msg/removed-one', 'msg/removed', count ) );
+				}, line === undefined || line === null ? undefined : function( status, response ) {
+					line.fail( Nino.adminUi.api.errorText( status, response, '/_admin/files/error/save' ) );
 				} );
 			},
 		} );
@@ -1300,7 +1370,7 @@
 			danger	: { label : w('label/delete-file'), run : removeFile },
 			actions	: [
 				{ label : w('label/download'), hidden : function( row ) { return row.state === 'removed' }, run : function( row ) { download( row ) } },
-				{ label : w('label/remove'), hidden : function( row ) { return row.state === 'removed' }, run : function( row ) { takeFiles( 'remove', [ row.key ], null, true ) } },
+				{ label : w('label/remove'), hidden : function( row ) { return row.state === 'removed' }, run : function( row, ctx ) { takeFiles( 'remove', [ row.key ], null, true, ctx.status ) } },
 			],
 			missing	: function( key ) {
 
@@ -1360,9 +1430,9 @@
 			code	: folder.group,
 		} ) );
 
-		S.failed = el( 'div' );
-		S.failed.setAttribute( 'role', 'alert' );
-		view.appendChild( S.failed );
+		S.failedFolder = el( 'div' );
+		S.failedFolder.setAttribute( 'role', 'alert' );
+		view.appendChild( S.failedFolder );
 
 		const tableMount = el( 'div' );
 

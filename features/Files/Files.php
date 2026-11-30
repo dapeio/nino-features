@@ -332,8 +332,12 @@ namespace Nino\Modules {
 		 *	last chunk of a member's upload: the question 'upload' is asked for each chunk before anything is taken and once more inside the write of the index that puts the file in, under its lock (the listener is heard with the index locked and
 		 *	writes nothing of it, see '/files/held'), together with the rule of the group and the mark of the upload folder, so that the file of a member never lands in a folder that has been moved to another group or has lost its mark.
 		 *
-		 *	TWO LIMITS: the quota of an upload counts the bytes of the folders the member may not know of - the group's room is the group's, and the largest upload a member is told of is what is left of it -, and an id of a file in a withheld folder
-		 *	costs the time of the listeners where an id nobody has costs none: the answers are the same, the time they take is not.
+		 *	THREE LIMITS: the quota of an upload counts the bytes of the folders the member may not know of - the group's room is the group's, and the largest upload a member is told of is what is left of it -, and an id of a file in a withheld folder
+		 *	costs the time of the listeners where an id nobody has costs none: the answers are the same, the time they take is not. The third is the lock: the question inside the write is heard with the lock of the index taken, and every
+		 *	other write of the index - an upload, a change at the workbench, a member's account that is removed - waits for the listener. A second process that asked for the lock while a listener waited for a signal file got none until the signal
+		 *	came (tests/files-hooks-smoke.php), and where the listener slept 0.5 s the upload took 0.52 s and a rename of a folder that was started meanwhile took 0.24 s of its own call: the wait is the rest of the time of the listener, for each last chunk. The question stays in the write because
+		 *	its answer is the listener's, not the index's: a folder can be withheld between a question asked before the lock and the write, which no comparison of the folder with the index could tell, so what is asked in the lock is what is true when the
+		 *	file goes in. A listener of '/files/folder-allowed' therefore answers from what it holds or from one quick read - no network, no waiting for another process - or it holds every writer of the index back with it.
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		$folder				A folder, as folders() or folder() has it - its id and its group
@@ -791,7 +795,7 @@ namespace Nino\Modules {
 			// What was asked above is asked a second time inside the write that puts the file in: the folder may have been moved to another group, or lost its mark, since
 			$admit = static function( array $folder ) use ( &$appData, $member ): bool {
 
-				// The listeners of '/files/folder-allowed' are heard under the lock of the index here: what they write of the index is refused as it is while a question of '/files/held' is heard
+				// The listeners of '/files/folder-allowed' are heard under the lock of the index here: what they write of the index is refused as it is while a question of '/files/held' is heard, and a slow one holds every other write of the index (see folderAllowed())
 				$appData[self::ASKING] = true;
 
 				try {

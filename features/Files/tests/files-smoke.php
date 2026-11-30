@@ -3846,6 +3846,36 @@ function filesSpecChecks( array &$appData, array $room, callable $panel ): void 
 	check( 'an upload of the owner is not held up by what members have begun: 400000 are taken with 800000 held; the member who held them, putting the file together, is held to what lies there - files_quota',
 		isset( $members['part'], $ownerFile['file'] ) === true && ( $finishing['fail'][2] ?? '' ) === 'files_quota' );
 
+	// an upload that is refused where the file is put together takes with it what it made - the reservation as well - and nothing of another upload: the unfinished uploads of the owner in the same folder, of another account in another group and of the same account in another folder go on and are finished
+	// (the quota is checked on every chunk against the files that lie there, and in the write against the uploads that are under way as well: the owner's, which come first, are what makes the last chunk of the member too much)
+	$parts = static fn(): array => array_map( 'basename', glob( \Nino\Filesystem::path( $appData, $store::PARTS ). '/*' ) ?: [] );
+	$mine = $upload::receive( $appData, $tight, $big( 0, '', '' ), filesPart( $appData, $mp3 ), $adaBy, true );
+	$theirs = $upload::receive( $appData, $loose, $big( 0, '', '' ), filesPart( $appData, $mp3 ), $bobBy, true );
+	$third = $store::addFolder( $appData, 'third', 'Third' );
+	$sameAccount = $upload::receive( $appData, $third, $big( 0, '', '' ), filesPart( $appData, $mp3 ), $adaBy, true );
+	$halves = static fn( int $index, string $up ): array => [ 'name' => 'Half.mp3', 'size' => '400000', 'upload' => $up, 'index' => (string) $index, 'count' => '2' ];
+	$ownerBy = [ 'kind' => 'owner', 'id' => '' ];
+	$ownersHalf = $upload::receive( $appData, $tight, $halves( 0, '' ), filesPart( $appData, "\xFF\xFB\x90\x00". str_repeat( 'h', 199996 ) ), $ownerBy, true );
+	$refused = $upload::receive( $appData, $tight, $big( 1, (string) ( $mine['part']['upload'] ?? '' ), '' ), filesPart( $appData, $mp3 ), $adaBy, true );
+	$left = $parts();
+	sort( $left );
+	$ownerUp = (string) ( $ownersHalf['part']['upload'] ?? '' );
+	$theirUp = (string) ( $theirs['part']['upload'] ?? '' );
+	$sameUp = (string) ( $sameAccount['part']['upload'] ?? '' );
+	$expected = [ $ownerUp. '.chunk', $ownerUp. '.owner', $ownerUp. '.part', $theirUp. '.chunk', $theirUp. '.owner', $theirUp. '.part', $sameUp. '.chunk', $sameUp. '.owner', $sameUp. '.part' ];
+	sort( $expected );
+	$finished = $upload::receive( $appData, $loose, $big( 1, $theirUp, '' ), filesPart( $appData, $mp3 ), $bobBy, true );
+	$ownerFinished = $upload::receive( $appData, $tight, $halves( 1, $ownerUp ), filesPart( $appData, str_repeat( 'h', 200000 ) ), $ownerBy, true );
+	$sameFinished = $upload::receive( $appData, $third, $big( 1, $sameUp, '' ), filesPart( $appData, $mp3 ), $adaBy, true );
+	$store::deleteFile( $appData, (string) ( $sameFinished['file']['id'] ?? 'ffffffffffff' ) );
+	$store::deleteFile( $appData, (string) ( $finished['file']['id'] ?? 'ffffffffffff' ) );
+	$store::deleteFile( $appData, (string) ( $ownerFinished['file']['id'] ?? 'ffffffffffff' ) );
+	$store::dropParts( $appData );
+	$store::deleteFolder( $appData, $third['id'] );
+
+	check( 'a last chunk that is refused where the file is put together (files_quota, the owner\'s upload that is under way holds the room) leaves no part, no length and no reservation of its upload, and the unfinished uploads of the owner, of another account and of the same account in another folder keep their three files each and are finished',
+		isset( $mine['part'], $theirs['part'], $ownersHalf['part'], $sameAccount['part'] ) === true && ( $refused['fail'][2] ?? '' ) === 'files_quota' && $left === $expected && isset( $finished['file'], $ownerFinished['file'], $sameFinished['file'] ) === true );
+
 	// a file that is put in directly - not by an upload - is held to the room the unfinished uploads have not taken: the quota counts what they will bring
 	$first = $upload::receive( $appData, $tight, $big( 0, '', '' ), filesPart( $appData, $mp3 ), $adaBy, true );
 	$direct = static fn( int $size ): array|string => $store::addFile( $appData, bin2hex( random_bytes( 6 ) ), [ 'folder' => $tight['id'], 'name' => 'Direct.txt', 'ext' => 'txt', 'size' => $size, 'mime' => 'text/plain', 'sha256' => '', 'by' => [ 'kind' => 'member', 'id' => 'b0b0b0b0b0b0' ], 'visible' => true, 'final' => false, 'created' => gmdate( $store::TIME ) ], 1048576 );

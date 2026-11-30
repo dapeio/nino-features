@@ -1338,6 +1338,18 @@ function hooksUpload( array &$appData, array $job ): array {
 	return [ $request["/nino/http/response"]["statusCode"], $request["/nino/http/response"]["body"] ?? null ];
 }
 
+/*	Whether this process takes the lock of the index at once, without waiting for it	*/
+function hooksTryLock( array &$appData ): bool {
+
+	unset( $appData["./nino/filesystem/cache"], $appData["./files/store/parsed"] );
+	$taken = \Nino\Filesystem::lockFile( $appData, \Nino\Modules\Files\Store::INDEX, false );
+
+	if( $taken === true )
+		\Nino\Filesystem::unlockFile( $appData, \Nino\Modules\Files\Store::INDEX );
+
+	return $taken;
+}
+
 $work = static function( array $job ) use ( &$appData, $files, $until ): array {
 
 	$asked = [];
@@ -1348,7 +1360,8 @@ $work = static function( array $job ) use ( &$appData, $files, $until ): array {
 		$folderListen = $job["folderListen"];
 		$folderPaused = false;
 		\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Files::FOLDER_HOOK, static function( array &$appData, array &$question ) use ( $folderListen, &$folderPaused, $until ): void {
-			if( $folderPaused === false && $question["purpose"] === $folderListen["purpose"] ) {
+			// Outside the lock of the index, or - where the job says inLock - at the question that is heard inside it
+			if( $folderPaused === false && $question["purpose"] === $folderListen["purpose"] && ( ( $appData[\Nino\Modules\Files::ASKING] ?? false ) === true ) === ( $folderListen["inLock"] ?? false ) ) {
 				$folderPaused = true;
 				touch( $folderListen["asked"] );
 				$until( $folderListen["go"] );
@@ -1399,6 +1412,7 @@ $work = static function( array $job ) use ( &$appData, $files, $until ): array {
 		"writeFile"			=> $files::writeFile( $appData, $job["args"][0], $job["args"][1] ),
 		"renameFolder"	=> $files::renameFolder( $appData, $job["args"][0], $job["args"][1] ),
 		"memberUpload"	=> hooksUpload( $appData, $job ),
+		"tryLock"				=> hooksTryLock( $appData ),
 		default					=> "no such operation",
 	};
 
@@ -1787,6 +1801,23 @@ touch( $sig( 'up4-go' ) );
 $resA = hooksFinish( $a, $sig( 'up4-a.json' ) );
 check( 'a folder that is moved to another group and marked as its upload folder is no folder for the member of the first group: the same refusal, nothing is stored', ( $resA['answer'][0] ?? 0 ) === 404 && $store::files( $appData, $upFolder3['id'] ) === [] );
 
+// The question of the last chunk is heard with the index locked: a process that wants the lock meanwhile does not get it, and what it writes waits for the listener - and is there afterwards
+$lockFolder = $store::addFolder( $appData, 'staff', 'Held by a listener' );
+$lockOther = $store::addFolder( $appData, 'staff', 'Waits for a listener' );
+$store::markUpload( $appData, $lockFolder['id'], true );
+$free = hooksFinish( hooksStart( $appData, $child, 'lock-free', [ 'op' => 'tryLock', 'result' => $sig( 'lock-free.json' ) ] ), $sig( 'lock-free.json' ) );
+$a = hooksStart( $appData, $child, 'lock-a', [ 'op' => 'memberUpload', 'args' => [ $lockFolder['id'], 'Slow.txt' ], 'session' => $sessions['ada'], 'tmp' => $sig( 'lock-chunk' ), 'bytes' => 'slow', 'folderListen' => [ 'purpose' => 'upload', 'inLock' => true, 'asked' => $sig( 'lock-asked' ), 'go' => $sig( 'lock-go' ) ], 'result' => $sig( 'lock-a.json' ) ] );
+$sawLocked = hooksSee( $sig( 'lock-asked' ) );
+$tried = hooksFinish( hooksStart( $appData, $child, 'lock-try', [ 'op' => 'tryLock', 'result' => $sig( 'lock-try.json' ) ] ), $sig( 'lock-try.json' ) );
+$b = hooksStart( $appData, $child, 'lock-b', [ 'op' => 'renameFolder', 'args' => [ $lockOther['id'], 'Written after the listener' ], 'started' => $sig( 'lock-b-started' ), 'result' => $sig( 'lock-b.json' ) ] );
+$sawWriter = hooksSee( $sig( 'lock-b-started' ) );
+touch( $sig( 'lock-go' ) );
+$resA = hooksFinish( $a, $sig( 'lock-a.json' ) );
+$resB = hooksFinish( $b, $sig( 'lock-b.json' ) );
+check( 'while a listener of the question about the folder is heard for the last chunk of a member\'s upload, the lock of the index is held: a process that asks for it gets none, one that writes waits for the listener and its write is there afterwards, and the upload is stored',
+	$free['answer'] === true && $sawLocked === true && $sawWriter === true && $tried['answer'] === false && ( $resA['answer'][0] ?? 0 ) === 200 && count( $store::files( $appData, $lockFolder['id'] ) ) === 1 && is_array( $resB['answer'] ) === true && ( $store::folder( $appData, $lockOther['id'] )['name'] ?? '' ) === 'Written after the listener' );
+$store::markUpload( $appData, $lockFolder['id'], false );
+
 // 200 rounds of the upload of a member and the move of its folder to another group, started together: the file is in the folder of the group of the member as the member's, or it was refused - and the folder was moved first
 $dir = ninoSandboxDir( $appData ). '/loop-up';
 @mkdir( $dir );
@@ -1888,7 +1919,7 @@ filesFresh( $appData );
 filesAs( 'ada' );
 $late = filesMemberSend( $appData, [ 'folder' => $drop['id'], 'name' => 'late.txt', 'size' => 4, 'upload' => '', 'index' => 0, 'count' => 1 ], filesPart( $appData, 'late' ) );
 hooksSilence( $appData, \Nino\Modules\Files::FOLDER_HOOK );
-check( 'a listener that says yes before the write and no inside it: the upload is answered as the folder nobody has, no file is stored, no bytes are left', $late[0] === 404 && ( $late[1]['code'] ?? '' ) === 'files_folder' && count( $store::files( $appData, $drop['id'] ) ) === $listing && array_diff( $onDisk(), $diskBefore, array_map( 'basename', glob( $partsDir. '/.upload/*.owner' ) ?: [] ) ) === [] );
+check( 'a listener that says yes before the write and no inside it: the upload is answered as the folder nobody has, no file is stored, no bytes are left - no part, no length and no reservation either', $late[0] === 404 && ( $late[1]['code'] ?? '' ) === 'files_folder' && count( $store::files( $appData, $drop['id'] ) ) === $listing && array_diff( $onDisk(), $diskBefore ) === [] );
 
 // ... and a listener that writes in the lock: its write is refused, the upload goes on
 $wrote = [];

@@ -63,7 +63,7 @@ namespace Nino\Modules\Files {
 		 *	@param		mixed			$file					The file part of the request, $_FILES['chunk'] - whatever is there
 		 *	@param		array 		$by						kind and id: the owner, or the member by the id of the account
 		 *	@param		bool			$visible			Whether the file is shown to the members once it is in
-		 *	@param		callable|null	$admit				( array $folder ): bool - asked by Store::addFile() inside the write that puts the file in, with the folder as the index has it then: false is the folder nobody has. null asks nobody
+		 *	@param		callable|null	$admit				( array $folder ): bool - asked by Store::addFile() inside the write that puts the file in, with the folder as the index has it then: false is the folder nobody has. It runs with the lock of the index taken, so every other write waits for it (see Files::folderAllowed()). null asks nobody
 		 *
 		 *	@return 	array										[ 'fail' => [ status, error, code, params, field ] ], or [ 'part' => [ upload, index, count ] ] for a chunk that is taken, or [ 'file' => the entry with its id ] for the last
 		 */
@@ -315,7 +315,9 @@ namespace Nino\Modules\Files {
 				return [ 'file' => $added ];
 			}
 
+			// The file is refused: its bytes go and so does the reservation of the upload - the part and the length went above, and no other upload's file is touched
 			@unlink( $target );
+			@unlink( self::_owner( $appData, $upload ) );
 
 			return match( $added ) {
 				'folder'	=> self::_fail( 404, 'there is no such folder', 'files_folder' ),
