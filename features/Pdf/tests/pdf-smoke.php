@@ -459,6 +459,86 @@ if( $pdftotext === true ) {
 else
 	echo "note - pdftotext is not on the path: the pins on the words of a document were NOT run\n";
 
+// --- the characters a PDF does not print as they are ----------------------------------------
+
+// The answer is the question put to the encoder: a character is named where what encode() makes of it is not that character in the code page, whatever the letters are that iconv has for it. Oracle of the sweep: the strict conversion, which has
+// the character or has not
+$itself = static function( string $char ): bool {
+	$strict = @iconv( 'UTF-8', 'WINDOWS-1252', $char );
+	return $strict !== false && strlen( $strict ) === 1 && Pdf\Layout\Text::encode( $char ) === $strict && $char !== "\f";
+};
+$sweep = [];
+foreach( [ [ 0x00, 0x24F ], [ 0x370, 0x3FF ], [ 0x2000, 0x2122 ], [ 0x2190, 0x21FF ], [ 0x2600, 0x27BF ], [ 0xFB00, 0xFB06 ], [ 0xFF01, 0xFF5E ], [ 0x1F300, 0x1F64F ] ] as [ $from, $to ] )
+	for( $point = $from; $point <= $to; $point++ )
+		if( $point < 0xD800 || $point > 0xDFFF )
+			$sweep[] = mb_chr( $point, 'UTF-8' );
+$named = Pdf::unprintable( implode( '', $sweep ) );
+$wrongNamed = array_values( array_filter( $sweep, static fn( string $char ): bool => in_array( $char, $named, true ) === $itself( $char ) ) );
+
+check( 'unprintable() names the characters of a text that are not printed as they are: of the '. count( $sweep ). ' characters of the code page, the Latin and Greek letters, the punctuation, the arrows, the symbols and the faces, it names exactly those that the encoder does not make into the character itself',
+	$wrongNamed === [] && count( $named ) > 1000 && count( $named ) < count( $sweep ) && Pdf::unprintable( '' ) === [] && Pdf::unprintable( 'Plain text 0123456789 !"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~' ) === [] );
+check( '...what the code page has stays out - the umlauts, the sharp s, the euro sign, the typographic quotes, the dashes, the bullet, the trade mark, the non-breaking space - and so do the blanks the layout prints as a space: the space, the tab, the line feed and the carriage return',
+	Pdf::unprintable( "\u{E4}\u{F6}\u{FC}\u{C4}\u{DF}\u{20AC}\u{2018}\u{2019}\u{201C}\u{201D}\u{2013}\u{2014}\u{2022}\u{2122}\u{2026}\u{160}\u{17E}\u{152}\u{A0}\u{A9} \t\r\n" ) === [] );
+check( '...and an emoji, an l with a stroke, a ligature, a letter of another script, a non-breaking hyphen, an em space and a combining mark are named: iconv has letters for some of them and none for others, and the PDF prints something else for all of them',
+	Pdf::unprintable( "\u{1F642}\u{142}\u{133}\u{3A9}\u{65E5}\u{2011}\u{2003}\u{301}" ) === [ "\u{1F642}", "\u{142}", "\u{133}", "\u{3A9}", "\u{65E5}", "\u{2011}", "\u{2003}", "\u{301}" ] );
+check( '...each once, in the order of the first place: a text that has a character twice names it at its first, and the answer is a list', Pdf::unprintable( "x\u{142}\u{1F642}y\u{142}\u{1F642}\u{3A9}\u{142}" ) === [ "\u{142}", "\u{1F642}", "\u{3A9}" ] && array_is_list( Pdf::unprintable( "\u{3A9}a\u{3A9}" ) ) === true );
+check( '...what the encoder drops is named - the soft hyphen, the zero width space and joiners, the byte order mark, a control character, the delete character - and the characters next to it are not',
+	Pdf::unprintable( "a\u{AD}b\u{200B}c\u{200C}d\u{200D}e\u{FEFF}f\x01g\x0Bh\x7Fi" ) === [ "\u{AD}", "\u{200B}", "\u{200C}", "\u{200D}", "\u{FEFF}", "\x01", "\x0B", "\x7F" ] );
+check( '...a text that is no UTF-8 names the replacement character once, wherever the bytes are none, and the text around it is read as it stands; numbers of other scripts are no number of the key',
+	Pdf::unprintable( "a\xFFb\xE2\x82" ) === [ "\u{FFFD}" ] && Pdf::unprintable( "\xC3\xA4\xFF\xFE" ) === [ "\u{FFFD}" ] && Pdf::unprintable( "\u{FF11}\u{FF12}1\u{661}" ) === [ "\u{FF11}", "\u{FF12}", "\u{661}" ] );
+
+// What is named is printed as something else in a document, and what is not named is printed as it stands: the characters in one token, each between two letters, set in a real document; the bytes of the content stream, where pdftotext is not there
+$print = [ "\u{E4}", "\u{E9}", "\u{20AC}", "\u{201C}", "\u{2026}", "\u{2022}", "\u{2013}", "\u{2122}", "\u{DF}", "\u{17D}", "\u{A9}", "\u{1F642}", "\u{142}", "\u{15D}", "\u{133}", "\u{3A9}", "\u{65E5}", "\u{2011}", "\u{2764}", "\u{1C6}" ];
+$asked = Pdf::unprintable( implode( '', $print ) );
+$printed = (string) Pdf::render( $appData, 'offer-one', [ 'tokens' => [ 'name' => implode( ' ', array_map( static fn( string $char ): string => 'a'. $char. 'b', $print ) ) ] ] );
+$stream = $content( $printed, 0 );
+$word = static fn( string $ansi ): string => ' '. substr( Pdf\Document\Document::literal( 'a'. $ansi. 'b' ), 1, -1 ). ' ';
+$wrongStream = [];
+foreach( $print as $char ) {
+
+	$strict = @iconv( 'UTF-8', 'WINDOWS-1252', $char );
+	$made = $word( Pdf\Layout\Text::encode( $char ) );
+	$wrongStream[$char] = str_contains( $stream, $made ) === true && ( in_array( $char, $asked, true ) === true ? $strict === false || $made !== $word( $strict ) : $made === $word( (string) $strict ) );
+}
+
+check( 'a document has the characters that are not named as the code page has them, and the characters that are named as the encoder made them - never as they were handed in - in the content stream of its page',
+	array_keys( array_filter( $wrongStream, static fn( bool $right ): bool => $right === false ) ) === [] && count( $asked ) === 9 && count( $print ) === 20 );
+
+// Every control character on both ways a text goes in, a token and an input: what arrives as a space is a blank and is not named; what arrives as anything else - gone, so that the words touch - is named
+$controls = array_merge( range( 0, 0x1F ), [ 0x7F ], range( 0x80, 0x9F ) );
+$notSpace = [];
+foreach( $controls as $point ) {
+
+	$char = mb_chr( $point, 'UTF-8' );
+	$arrives = [];
+
+	foreach( [ 'tokens' => [ [ 'tokens' => [ 'name' => 'a'. $char. 'b' ] ], '(Hello a b' ], 'inputs' => [ [ 'tokens' => [ 'name' => 'X' ], 'inputs' => [ 'note' => 'a'. $char. 'b' ] ], '(a b)' ] ] as $way => [ $given, $space ] )
+		$arrives[$way] = str_contains( $stream = $content( (string) Pdf::render( $appData, 'offer-one', $given ), 0 ), $space ) || ( $way === 'inputs' && str_contains( $stream, '(a) Tj' ) && str_contains( $stream, '(b) Tj' ) );
+
+	if( ( $arrives['tokens'] && $arrives['inputs'] ) !== ( Pdf::unprintable( $char ) === [] ) )
+		$notSpace[] = sprintf( 'U+%04X', $point );
+}
+
+check( 'of the '. count( $controls ). ' control characters of the code points 0 to 1F, 7F and 80 to 9F exactly the tab, the line feed and the carriage return arrive as a space or a line break on both ways - and so are not named - and every other is named: the form feed is gone from a token', $notSpace === [] && Pdf::unprintable( "\f" ) === [ "\f" ] && Pdf::unprintable( "\t\n\r " ) === [] );
+
+// The substitute character of mbstring is the caller's: unprintable() changes it for the length of the call and gives back the value that was there
+$kept = [];
+foreach( [ 0x41, 'none', 'long', 0x3F ] as $given ) {
+	mb_substitute_character( $given );
+	Pdf::unprintable( "a\xFFb" );
+	$kept[] = mb_substitute_character() === $given;
+}
+mb_substitute_character( 0x3F );
+check( 'the substitute character of mbstring is the same after unprintable() as before it, for a text that is none UTF-8 and for one that is', $kept === [ true, true, true, true ] );
+
+if( $pdftotext === true ) {
+
+	$read = preg_split( '/\s+/', $words( $printed, '' ), -1, PREG_SPLIT_NO_EMPTY ) ?: [];
+	$wrongRead = array_filter( $print, static fn( string $char ): bool => in_array( 'a'. $char. 'b', $read, true ) === in_array( $char, $asked, true ) );
+
+	check( '...and pdftotext reads each character that is not named as it was handed in, between its two letters, and none that is named: every one of them is another word in the text', $wrongRead === [] && count( $read ) >= count( $print ) );
+}
+
 // --- the pictures in a document ---------------------------------------------------------
 
 $withSignature = (string) Pdf::render( $appData, 'offer-one', $data, [ 'signatures' => [ 'seller' => $signature, 'buyer' => $signature ] ] );
