@@ -771,6 +771,9 @@ namespace Nino\Modules\CrmProbe {
 		 */
 		public static function writeSwitch( array &$appData, bool $on ): true|string {
 
+			if( ( $appData['./crm-probe/switch-denied'] ?? false ) === true )
+				return 'denied';
+
 			if( ( $appData['./crm-probe/switch-fails'] ?? false ) === true )
 				return 'failed';
 

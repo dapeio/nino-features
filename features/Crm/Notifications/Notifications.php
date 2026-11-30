@@ -31,7 +31,7 @@ namespace Nino\Modules\Crm {
 		 *	Enter a switch
 		 *
 		 *	@param		array 		&$appData
-		 *	@param		array 		$spec					package (the key of the feature that enters it), key (lower case letters, digits and underscores), rank (500 by default), read ([ class, method ]: ( array &$appData ): bool) and write ([ class, method ]: ( array &$appData, bool $on ): true|string)
+		 *	@param		array 		$spec					package (the key of the feature that enters it), key (lower case letters, digits and underscores), rank (500 by default), read ([ class, method ]: ( array &$appData ): bool) and write ([ class, method ]: ( array &$appData, bool $on ): true|string - true where it is written, 'denied' where the account may not write it: 403 not_allowed at the switch, and any other text a setting that could not be written: 500 crm_notify_write)
 		 *
 		 *	@return 	bool											false, with a warning, where the description is refused - a key another package has among them - and nothing is entered
 		 */
@@ -138,7 +138,7 @@ namespace Nino\Modules\Crm {
 
 		/**
 		 *	crm/notifications-save: save switches - any of the keys that were entered, each '0' or '1' and nothing else. Every key is checked before one is written: a key nobody entered, or any other value, is a 400 at the field
-		 *	and nothing is written; a package that cannot write its switch is a 500 and the switches before it stand
+		 *	and nothing is written; a package that cannot write its switch is a 500 and one that says denied is a 403 not_allowed, and the switches before it stand
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -174,11 +174,21 @@ namespace Nino\Modules\Crm {
 				return;
 			}
 
-			foreach( $posted as $key => $on )
-				if( call_user_func_array( $switches[$key]['write'], [ &$appData, $on ] ) !== true ) {
+			foreach( $posted as $key => $on ) {
+
+				$written = call_user_func_array( $switches[$key]['write'], [ &$appData, $on ] );
+
+				// A package says that the account may not write its switch with 'denied': the answer is the refusal of the guard, at the switch; whatever else is not true is a setting that could not be written
+				if( $written === 'denied' ) {
+					\Nino\Http::fail( $request, 403, 'not allowed', 'not_allowed', [], $key );
+					return;
+				}
+
+				if( $written !== true ) {
 					\Nino\Http::fail( $request, 500, 'the setting could not be written', 'crm_notify_write', [], $key );
 					return;
 				}
+			}
 
 			Api::made( $appData, 'Changed the mail notifications: '. implode( ', ', array_keys( $posted ) ) );
 			Api::run( $request, static function() use ( &$appData, &$request ): void {

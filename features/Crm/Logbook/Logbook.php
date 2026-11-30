@@ -524,8 +524,14 @@ namespace Nino\Modules\Crm {
 			// A project a package names is there, and the client it names is the project's own
 			if( $own === false && $project !== '' ) {
 
-				if( Projects::exists( $appData, $project ) === false )
+				// Where nobody knows which projects there are the project is no project the entry can be for: refused, nothing written
+				try {
+					if( Projects::exists( $appData, $project ) === false )
+						return 'project';
+				}
+				catch( \RuntimeException $e ) {
 					return 'project';
+				}
 
 				$owner = self::clientOf( $appData, $project );
 

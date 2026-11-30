@@ -1213,6 +1213,113 @@ check( 'Wipe::unfinished() is true of the moment a package writes where it is as
 
 	return $free === false && $open === true && $refused === 'wiping' && $ask() === false;
 } )() );
+check( 'Projects::exists() throws wherever nobody knows which projects there are, as elementIds() says null: the type file is not there, answers false, a number, a text, an array without a model, with an empty one, with a bucket that is no list or an element that is none - never "there" and never "gone" - and a file that is no php is the kernel\'s own error; with the list in order it answers true and false', ( static function() use ( &$c ): bool {
+
+	$file = \Nino\Filesystem::path( $c, '/elements/crm-projects.php' );
+	$made = cwBody( $c, 'elements/save', [ 'type' => 'crm-projects', 'uri' => '', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Known', 'client' => 'K-0005' ] ] );
+	$kept = (string) file_get_contents( $file );
+	$id = \Nino\Elements::getElementUriFromUri( (string) ( $made['element']['.uri'] ?? '' ) );
+	$forms = [ 'false' => '<?php return false;', 'number' => '<?php return 5;', 'text' => '<?php return \'x\';', 'empty array' => '<?php return [];', 'no model' => '<?php return [ \'title\' => \'Projekte\' ];', 'empty model' => '<?php return [ \'model\' => [], \'*\' => [] ];', 'no bucket for all' => '<?php return [ \'title\' => \'x\', \'model\' => [ \'title\' => [ \'type\' => \'string\' ] ] ];',
+		'bucket that is no list' => '<?php return [ \'model\' => [ \'title\' => \'x\' ], \'*\' => \'x\' ];', 'element that is none' => '<?php return [ \'model\' => [ \'title\' => \'x\' ], \'*\' => [ \'00001\' => \'x\' ] ];', 'missing' => null ];
+	$results = [];
+
+	foreach( $forms as $form => $code ) {
+
+		if( $code === null )
+			rename( $file, $file. '.aside' );
+		else
+			file_put_contents( $file, $code );
+
+		clearstatcache();
+		$fresh = cwRequest( ninoSandboxDir( $c ), [ './crm-probe/domain' => true ] );
+
+		try {
+			$results[$form] = [ 'answered', \Nino\Modules\Crm\Projects::exists( $fresh, $id ) ];
+		}
+		catch( \RuntimeException $e ) {
+			$results[$form] = [ 'threw' ];
+		}
+
+		if( $code === null )
+			rename( $file. '.aside', $file );
+		else
+			file_put_contents( $file, $kept );
+
+		clearstatcache();
+	}
+
+	$bad = [];
+
+	foreach( $results as $form => $result )
+		if( $result !== [ 'threw' ] )
+			$bad[] = $form;
+
+	file_put_contents( $file, '<?php this is no php {' );
+	clearstatcache();
+	$syntax = '';
+
+	try {
+		\Nino\Modules\Crm\Projects::exists( cwRequest( ninoSandboxDir( $c ), [ './crm-probe/domain' => true ] ), $id );
+	}
+	catch( \Throwable $e ) {
+		$syntax = $e instanceof \RuntimeException ? 'runtime' : get_class( $e );
+	}
+
+	file_put_contents( $file, $kept );
+	clearstatcache();
+	$ok = cwRequest( ninoSandboxDir( $c ), [ './crm-probe/domain' => true ] );
+
+	return $bad === [] && $syntax === 'ParseError' && $id !== '' && \Nino\Modules\Crm\Projects::exists( $ok, $id ) === true && \Nino\Modules\Crm\Projects::exists( $ok, '99999999' ) === false;
+} )() );
+check( 'Logbook::add() refuses an entry for a project where nobody knows which projects there are - the type file is not there, has no model, answers false, has no bucket for all - answers project and writes no line; where the projects can be read the line is written', ( static function() use ( &$c ): bool {
+
+	$file = \Nino\Filesystem::path( $c, '/elements/crm-projects.php' );
+	$kept = (string) file_get_contents( $file );
+	preg_match( '/\'(\d{5})\'\s*=>/', $kept, $found );
+	$id = (string) ( $found[1] ?? '' );
+	$entry = [ 'source' => 'crm-probe', 'kind' => 'probe-happened', 'project' => $id, 'data' => [ 'label' => 'x' ] ];
+	$forms = [ 'missing' => null, 'no model' => '<?php return [ \'title\' => \'Projekte\' ];', 'false' => '<?php return false;', 'no bucket for all' => '<?php return [ \'model\' => [ \'title\' => [ \'type\' => \'string\' ] ] ];' ];
+	$before = (int) \Nino\Modules\Crm\Db::row( $c, 'SELECT COUNT(*) AS n FROM logbook' )['n'];
+	$answers = [];
+
+	foreach( $forms as $form => $code ) {
+
+		if( $code === null )
+			rename( $file, $file. '.aside' );
+		else
+			file_put_contents( $file, $code );
+
+		clearstatcache();
+		$fresh = cwRequest( ninoSandboxDir( $c ), [ './crm-probe/domain' => true ] );
+		$answers[$form] = \Nino\Modules\Crm\Logbook::add( $fresh, $entry );
+
+		if( $code === null )
+			rename( $file. '.aside', $file );
+		else
+			file_put_contents( $file, $kept );
+
+		clearstatcache();
+	}
+
+	$after = (int) \Nino\Modules\Crm\Db::row( $c, 'SELECT COUNT(*) AS n FROM logbook' )['n'];
+	$ok = \Nino\Modules\Crm\Logbook::add( cwRequest( ninoSandboxDir( $c ), [ './crm-probe/domain' => true ] ), $entry );
+
+	return $id !== '' && array_values( array_unique( $answers ) ) === [ 'project' ] && $after === $before && is_array( $ok ) === true;
+} )() );
+check( 'a package that answers denied from the write of its switch is the 403 not_allowed at the switch, as the guard says it, with nothing written; any other text is the 500 crm_notify_write, and a switch that is written is 200', ( static function() use ( &$c ): bool {
+
+	$c['./crm-probe/switch'] = false;
+	$c['./crm-probe/switch-denied'] = true;
+	[ $status, $body ] = cwPost( $c, 'crm/notifications-save', [ 'probe_owner' => '1' ] );
+	$denied = [ $status, $body['code'] ?? '', $body['field'] ?? '', $c['./crm-probe/switch'] ];
+	$c['./crm-probe/switch-denied'] = false;
+	$c['./crm-probe/switch-fails'] = true;
+	$failed = cwAnswer( $c, 'crm/notifications-save', [ 'probe_owner' => '1' ] );
+	$c['./crm-probe/switch-fails'] = false;
+	$done = cwAnswer( $c, 'crm/notifications-save', [ 'probe_owner' => '1' ] );
+
+	return $denied === [ 403, 'not_allowed', 'probe_owner', false ] && $failed === '500 crm_notify_write' && $done === '200 -' && $c['./crm-probe/switch'] === true;
+} )() );
 
 echo "The daily backup\n";
 

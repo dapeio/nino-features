@@ -286,7 +286,7 @@ namespace Nino\Modules\Crm {
 
 		/**
 		 *	Whether a project is there, read from the disk at the time of the call and never from what this request has kept of the elements (the cache of the kernel is dropped first, so that a project another process deleted or made a moment ago is
-		 *	seen as it is). An id that is none (not of the shape ID) and a type that is not there are no project: false. A type file that is there and cannot be read is no answer: the call throws, and is never "there".
+		 *	seen as it is). An id that is none (not of the shape ID) and an id the list of the projects does not have are no project: false. Where nobody knows which projects there are - elementIds() says null: the type file is not there, is no array, has no model or an empty one, has no bucket for all or one that is no list, an element that is none - there is no answer: the call throws a \RuntimeException, and is never "there" and never "gone": one rule, asked in one place.
 		 *
 		 *	What it guarantees under concurrency: the answer is true of the moment it was read - a project that was deleted by the CRM, whose deletion holds the write lock of the database until the element is gone, is
 		 *	seen either before that deletion (true) or after it (false), never half. What it does not: it is no lock. A project may be deleted in the Elements panel, or made, the moment after the answer; a package that
@@ -298,17 +298,23 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@return 	bool
 		 *
-		 *	@throws		\RuntimeException			The type file is there and cannot be read
+		 *	@throws		\RuntimeException			Nobody knows which projects there are (the cases of elementIds() that answer null)
 		 */
 		public static function exists( array &$appData, string $id ): bool {
 
-			if( preg_match( self::ID, $id ) !== 1 || self::missing( $appData ) === true )
+			if( preg_match( self::ID, $id ) !== 1 )
 				return false;
 
 			unset( $appData['./nino/elements/cache'], $appData[self::LOOKUPS] );
 
-			if( is_array( \Nino\Filesystem::getFileContent( $appData, self::FILE, null ) ) === false )
+			// The one rule of "nobody knows which projects there are", the same that elementIds() has: no answer, never "there" and never "gone"
+			$ids = self::elementIds( $appData );
+
+			if( $ids === null )
 				throw new \RuntimeException( 'Crm: the type of the projects cannot be read' );
+
+			if( in_array( $id, $ids, true ) === false )
+				return false;
 
 			$element = \Nino\Elements::getElement( $appData, self::TYPE. '/'. $id, '*' );
 
@@ -577,10 +583,10 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function elementIds( array &$appData ): ?array {
 
-			// A type file that is there is one that says what a project is: its model. A file with none - empty, or no type file at all - is a file that cannot be read as the one of the projects
+			// A type file that is there is one that says what a project is: its model. A file with none - empty, or no type file at all - is a file that cannot be read as the one of the projects, and so is one without the bucket for all ('*': the kernel writes it with the type and keeps it when the last element goes)
 			$typeData = self::missing( $appData ) === true ? null : \Nino\Filesystem::getFileContent( $appData, self::FILE, null );
 
-			if( is_array( $typeData ) === false || is_array( $typeData['model'] ?? null ) === false || $typeData['model'] === [] || is_array( $typeData['*'] ?? [] ) === false )
+			if( is_array( $typeData ) === false || is_array( $typeData['model'] ?? null ) === false || $typeData['model'] === [] || is_array( $typeData['*'] ?? null ) === false )
 				return null;
 
 			$ids = [];
