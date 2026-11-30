@@ -5,10 +5,10 @@ namespace Nino\Modules\Crm {
 
 	/**
 	 *	Api		The endpoint of the CRM, POST /crm/api: { "action": "crm-clients/list", "data": { ... } } in, the answer of the method of the action out, with the status, the body, the code, the params and
-	 *				the field the workbench gives them. The kernel checks the token of the session (the route says csrf; the page sends it in X-CSRF-Token) and answers a refused one with the 403 and the
+	 *				the field the workbench gives them. The endpoint asks Values::admit(): the token of the session (the route says csrf; the page sends it in X-CSRF-Token) and a refused one is the 403 with the
 	 *				code csrf; no session is the 401 with the code session, a session without MANAGE_PERM the 403, an action the table does not hold the 404 with the code action, a body that is none the 400 with
 	 *				the code crm_request. The methods an action reaches read their input as the workbench posts it, from $_POST['data']: the endpoint puts the json it was given there for the length of the call and
-	 *				puts back what stood there. A method keeps its own guardPerm().
+	 *				puts back what stood there, and a method reads it with Values::posted(). A method asks Values::permit() first.
 	 *
 	 *				The table of the actions is entered, not written here: the core enters its own in init() and a package enters the actions it owns with add() - a map action => [ class, method ] and
 	 *				the options package (the key of the feature: an action is named by it, <key>/<name>, or by a name that begins with <key>-), files (the actions that take a multipart file) and needs (the key of
@@ -170,30 +170,25 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	A line of the activity log from the request of a package, in the name of an account: what happened, never a name, an address or a text of a client. The package does not reach for the workbench for it
+		 *	A line of the activity log from the request of a package: what happened, never a name, an address or a text of a client. The package does not reach for the workbench for it. The actor is the one the
+		 *	kernel finds - the address of the account that is signed in (the device that was kept signed in has its account signed in by the time its line is written), and for a request that has none feature:crm -, so $actor names nobody: the parameter is not read, and the line is written under the account the kernel finds,
+		 *	and a package that is written for the kernel's call leaves it out. The kernel cleans the line (every control and format character, separator and filler is one blank, a run of blanks is one, trimmed, at most 300
+		 *	characters) and writes none for a line that is empty or no UTF-8, where the log is off or where the Logs module is not delivered
 		 *
 		 *	@param		array 		&$appData
-		 *	@param		string		$actor				The address of the account
-		 *	@param		string		$line					One line; a break in it, or any control character, is a blank, and it is cut at 300 characters
+		 *	@param		string		$actor				Not read (see above)
+		 *	@param		string		$line					One line
 		 *
-		 *	@return 	bool											false where nothing was written: no line, no account, or no workbench
+		 *	@return 	bool											false where no line was written
 		 */
 		public static function record( array &$appData, string $actor, string $line ): bool {
 
-			$clean = static fn( string $text, int $most ): string => trim( (string) preg_replace( '/[\x00-\x1F\x7F\x{2028}\x{2029}]+/u', ' ', mb_substr( $text, 0, $most, 'UTF-8' ) ) );
-			$actor = $clean( $actor, 200 );
-			$line = $clean( $line, 300 );
-
-			if( $actor === '' || $line === '' || Values::workbench( $appData ) === false )
-				return false;
-
-			\Nino\Modules\Crm\Values::log( $appData, $actor, $line );
-
-			return true;
+			return Values::log( $appData, $line );
 		}
 
 		/**
-		 *	The line of the activity log of the action that is running: what it did, never a name, an address or a text of a client. Written by the method of the action after it went through
+		 *	The line of the activity log of the action that is running: what it did, never a name, an address or a text of a client. Written by the method of the action after it went through, and put into the log by
+		 *	the endpoint after an answer of 200 - cleaned by the kernel as record() says
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$line
@@ -202,7 +197,7 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function made( array &$appData, string $line ): void {
 
-			$appData[self::MADE] = (string) preg_replace( '/[\x00-\x1F\x7F]+/', ' ', mb_substr( $line, 0, 300, 'UTF-8' ) );
+			$appData[self::MADE] = $line;
 		}
 
 		/**
@@ -235,7 +230,7 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function id( array &$request, array $data, string $code, string $key = 'id' ): ?int {
 
-			$id = \Nino\Modules\Crm\Values::string( $data, $key );
+			$id = Values::string( $data, $key );
 
 			if( preg_match( self::ID, $id ) !== 1 ) {
 				\Nino\Http::fail( $request, 400, 'the id is not valid', $code, [], $key );
@@ -247,21 +242,44 @@ namespace Nino\Modules\Crm {
 
 		/**
 		 *	What the listeners of a hook answer, each asked on its own: every one is handed the argument as it is built here, and what it returns, unless that is null, takes the place of its argument. What
-		 *	one listener makes of its argument is nothing of the others': a listener whose answer is none takes nothing away from the answer of another
+		 *	one listener makes of its argument is nothing of the others': a listener whose answer is none takes nothing away from the answer of another. A listener that throws is caught - a warning names the hook and the kind
+		 *	of the throwable, never its message - and its answer is none: null stands in its place in the list, so that the caller sees that a listener did not answer and decides, and a caller that asks for a veto
+		 *	refuses then (fail closed); a caller that only collects what is offered leaves null out. The name of the hook is a path of lower case words (/crm/element/check): any other is an InvalidArgumentException, and no
+		 *	listener is asked
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$hook
 		 *	@param		array 		$args
 		 *
-		 *	@return 	array											The argument as each listener left it, in the order of the listeners
+		 *	@return 	array											The argument as each listener left it, in the order of the listeners; null for a listener that threw
+		 *
+		 *	@throws		\InvalidArgumentException	The hook is no path of lower case words
 		 */
 		public static function asked( array &$appData, string $hook, array $args ): array {
+
+			if( preg_match( '~^/[a-z0-9]+(?:[/_-][a-z0-9]+)*$~D', $hook ) !== 1 )
+				throw new \InvalidArgumentException( 'Crm: the name of a hook is a path of lower case words' );
 
 			$answers = [];
 
 			foreach( \Nino\Callbacks::registered( $appData, $hook ) as $callback ) {
+
 				$own = $args;
-				$returned = call_user_func_array( $callback, [ &$appData, &$own ] );
+
+				try {
+					$returned = call_user_func_array( $callback, [ &$appData, &$own ] );
+				}
+				catch( \Throwable $e ) {
+
+					if( $e instanceof \Nino\Failure )
+						throw $e;
+
+					trigger_error( 'Crm: a listener of '. $hook. ' threw ('. strtok( get_class( $e ), "\0" ). ') and has no answer', E_USER_WARNING );
+					$answers[] = null;
+
+					continue;
+				}
+
 				$answers[] = is_array( $returned ) === true ? $returned : $own;
 			}
 
@@ -280,36 +298,21 @@ namespace Nino\Modules\Crm {
 
 			$request['/nino/http/response']['header']['Cache-Control'] = 'no-store';
 
-			// The methods of the actions are written against the shell of the workbench, which only its own entry point loads
+			// The shell of the workbench, which only its own entry point loads, is what the actions elements/types and elements/list ask of the Elements panel and what the packages that read the data of the post the way the workbench does are written against
 			if( Values::workbench( $appData ) === false ) {
 				\Nino\Http::fail( $request, 500, 'the workbench is not there', 'crm_workbench' );
 				return;
 			}
 
-			// The token was refused before this callback ran: say it in the way the page reacts to
-			if( (int) ( $request['/nino/http/response']['statusCode'] ?? 0 ) !== 200 ) {
-				\Nino\Modules\Crm\Values::blocked( $request );
+			if( Values::admit( $appData, $request ) === false )
 				return;
-			}
-
-			$user = \Nino\Auth::getCurrentUser( $appData );
-
-			if( $user === false ) {
-				\Nino\Http::fail( $request, 401, 'not logged in', 'session' );
-				return;
-			}
-
-			if( \Nino\Auth::checkPermission( $appData, \Nino\Modules\Crm::MANAGE_PERM ) === false ) {
-				\Nino\Http::fail( $request, 403, 'not allowed' );
-				return;
-			}
 
 			$actions = self::actions( $appData );
 			$type = strtolower( (string) ( $request['/nino/http/request']['header']['Content-Type'] ?? '' ) );
 
 			// A picture larger than the server takes: the token came in the header, so the kernel let it pass, and php dropped the whole form - no field, no action
 			if( $_POST === [] && str_starts_with( $type, 'multipart/form-data' ) === true && self::oversized( $request ) === true ) {
-				\Nino\Modules\Crm\Values::blocked( $request );
+				Values::blocked( $request );
 				return;
 			}
 
@@ -340,7 +343,7 @@ namespace Nino\Modules\Crm {
 				return;
 			}
 
-			// What the methods read: the posted action and data, as the workbench posts them - and what stood there is put back, so that the next call in this process does not see this one's
+			// What the methods of the panel and of the packages read: the posted action and data, as the workbench posts them (Values::posted() is the way the core and a package that does not need the panel read them) - and what stood there is put back, so that the next call in this process does not see this one's
 			$_POST['action'] = $action;
 			$_POST['data'] = json_encode( is_array( $body['data'] ?? null ) === true ? $body['data'] : [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR );
 			unset( $appData[self::MADE] );
@@ -356,7 +359,7 @@ namespace Nino\Modules\Crm {
 			$line = self::taken( $appData );
 
 			if( self::status( $request ) === 200 && $line !== '' )
-				\Nino\Modules\Crm\Values::log( $appData, (string) $user['mail'], $line );
+				Values::log( $appData, $line );
 		}
 
 		/**

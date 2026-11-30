@@ -285,6 +285,37 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
+		 *	Whether a project is there, read from the disk at the time of the call and never from what this request has kept of the elements (the cache of the kernel is dropped first, so that a project another process deleted or made a moment ago is
+		 *	seen as it is). An id that is none (not of the shape ID) and a type that is not there are no project: false. A type file that is there and cannot be read is no answer: the call throws, and is never "there".
+		 *
+		 *	What it guarantees under concurrency: the answer is true of the moment it was read - a project that was deleted by the CRM, whose deletion holds the write lock of the database until the element is gone, is
+		 *	seen either before that deletion (true) or after it (false), never half. What it does not: it is no lock. A project may be deleted in the Elements panel, or made, the moment after the answer; a package that
+		 *	must not write a row for a project that is gone writes the row in Db::transaction() and asks here inside it - the CRM deletes the rows of a project in the same transaction as the element, and the
+		 *	panel's deletion is told to the core afterwards (callbackCommitted) which clears what names it, so that a row written in between is a stray the sweep takes away, never a row of a project that is made later
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$id						The name of the element, the last part of its uri
+		 *
+		 *	@return 	bool
+		 *
+		 *	@throws		\RuntimeException			The type file is there and cannot be read
+		 */
+		public static function exists( array &$appData, string $id ): bool {
+
+			if( preg_match( self::ID, $id ) !== 1 || self::missing( $appData ) === true )
+				return false;
+
+			unset( $appData['./nino/elements/cache'], $appData[self::LOOKUPS] );
+
+			if( is_array( \Nino\Filesystem::getFileContent( $appData, self::FILE, null ) ) === false )
+				throw new \RuntimeException( 'Crm: the type of the projects cannot be read' );
+
+			$element = \Nino\Elements::getElement( $appData, self::TYPE. '/'. $id, '*' );
+
+			return is_array( $element ) === true && $element !== [];
+		}
+
+		/**
 		 *	What the owner decided about a project for the portal
 		 *
 		 *	@param		array 		&$appData
@@ -424,6 +455,9 @@ namespace Nino\Modules\Crm {
 		 *	@param		string		$project			The id of a project
 		 *	@param		int				$clientId			The client the project is of
 		 *
+		 *	What it checks: that the project is no empty text, and the shape of what a listener answers (a key that is a slug, an id of a whole number from 1 or a name, a label cut to one line); a listener that throws or answers
+		 *	badly has no entry (ask()). What it does not check: that the project is the id of a project that is there, that the client is a client or the owner of the project, or that the listener belongs to a package that is on
+		 *	beyond what the hook says - a caller that must not act for a project that is not there asks Projects::exists() and the client first, and 'nothing holds the files back' is no proof that the project is there
 		 *	@return 	array|null								key, id, label and detail of what holds the files back; null where nothing does
 		 */
 		public static function waiting( array &$appData, string $project, int $clientId ): ?array {
@@ -945,6 +979,10 @@ namespace Nino\Modules\Crm {
 		public static function tell( array &$appData, string $id, string $client, array $posted ): ?array {
 
 			foreach( Api::asked( $appData, self::ADDED, [ 'project' => $id, 'client' => $client, 'posted' => $posted, 'refusal' => null ] ) as $answer ) {
+
+				// A package that was told and broke has taken the project back: the answer is the failure of the packages
+				if( $answer === null )
+					return [ 'status' => 500, 'message' => 'the packages could not be told of the project', 'code' => 'crm_database', 'params' => [], 'field' => '' ];
 
 				$refusal = $answer['refusal'] ?? null;
 

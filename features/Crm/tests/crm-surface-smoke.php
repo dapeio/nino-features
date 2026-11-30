@@ -655,8 +655,8 @@ try {
 	check( 'a visit of the page with the cookie of a device and no session is signed in: the page, not the login, for the account of the device', $status === 200 && srfKind( $status, $body ) === 'page' && srfData( $body )['user'] === [ 'name' => 'crm@example.org' ] );
 	check( 'the token is replaced at that visit: a new cookie for the same row, the hash of the new token in the row and the hash of the old one beside it, with the time', $next !== '' && $next !== $value && strstr( $next, '.', true ) === strstr( $value, '.', true )
 		&& $row['token_sha256'] === hash( 'sha256', $tokenOf( $next ) ) && $row['previous_sha256'] === hash( 'sha256', $tokenOf( $value ) ) && abs( (int) $row['rotated_at'] - time() ) < 30 && str_contains( $nextLine, 'Max-Age='. ( 90 * 86400 ) ) === true );
-	check( 'the days start again at a visit, and the activity log says which account was resumed and never a token', abs( (int) $row['expires'] - ( time() + 90 * 86400 ) ) < 30
-		&& str_contains( json_encode( \Nino\Modules\Logs\Admin::recentLines( $b, 500 ) ), 'Resumed the session of crm@example.org from a remembered device' ) === true && str_contains( json_encode( \Nino\Modules\Logs\Admin::recentLines( $b, 500 ) ), $tokenOf( $next ) ) === false );
+	check( 'the days start anew at a visit, and the activity log says which account was resumed - the account is the actor of the line - and never a token', abs( (int) $row['expires'] - ( time() + 90 * 86400 ) ) < 30
+		&& preg_match( '/  crm@example\.org  Resumed the session of crm@example\.org from a remembered device$/m', implode( "\n", array_map( 'strval', \Nino\Modules\Logs\Admin::recentLines( $b, 500 ) ) ) ) === 1 && str_contains( json_encode( \Nino\Modules\Logs\Admin::recentLines( $b, 500 ) ), $tokenOf( $next ) ) === false );
 
 	// Two tabs that open at once bring the same cookie: the old token still signs in for the grace, with no new token and no write
 	[ $status, $body, , $c ] = srfGet( $where, '/crm', null, [ 'crm_remember' => $value ] );

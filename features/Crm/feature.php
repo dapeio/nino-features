@@ -43,8 +43,8 @@ return [
 				'de_DE' => 'Zeigt, dass ein Name diese Installation ist: den Hash einer für die Frage gemachten Zahl, zehn Minuten lang, und für alle anderen 404.',
 			],
 			'/crm/api' => [
-				'en_US' => 'One POST with an action and its data, answered as json under the permission of the CRM; like every action of the workbench it starts the daily backup and syncs the base texts.',
-				'de_DE' => 'Ein POST mit einer Aktion und ihren Daten, als json beantwortet unter dem Recht des CRM; wie jede Aktion der Werkstatt stößt er die tägliche Sicherung an und gleicht die Basis-Texte ab.',
+				'en_US' => 'One POST with an action and its data, answered as json under the permission of the CRM; a request it lets pass asks for the daily backup, and one that it refuses does not.',
+				'de_DE' => 'Ein POST mit einer Aktion und ihren Daten, als json beantwortet unter dem Recht des CRM; eine Anfrage, die er durchlässt, fragt nach der täglichen Sicherung, eine abgelehnte nicht.',
 			],
 		],
 		'panel' => [
@@ -153,8 +153,8 @@ return [
 				'de_DE' => 'Der Bildplatz des Logos in Mails, 440 mal 88 Pixel; er bleibt leer, bis der Inhaber ein Bild hochlädt.',
 			],
 			'text/<locale>.php' => [
-				'en_US' => 'The four words of the test mail of the wordmark, in the Text panel, where the project keeps them.',
-				'de_DE' => 'Die vier Worte der Testmail der Wortmarke, im Panel Texte, wo das Projekt sie pflegt.',
+				'en_US' => 'The four words of the test mail of the wordmark, in the Text panel, where the project keeps them, and the titles of the two element types.',
+				'de_DE' => 'Die vier Worte der Testmail der Wortmarke, im Panel Texte, wo das Projekt sie pflegt, und die Titel der beiden Elementtypen.',
 			],
 			'/data/crm.sqlite' => [
 				'en_US' => 'The database, of which a backup carries a whole copy that the core makes, kept without a write-ahead log - the price is the readers, who can wait up to about 0.15 s for a write, with the log 0.015 s.',

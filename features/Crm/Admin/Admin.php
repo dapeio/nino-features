@@ -81,7 +81,7 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function apiStatus( array &$appData, array &$request ): void {
 
-			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+			if( Values::permit( $appData, $request, self::perm() ) === false )
 				return;
 
 			\Nino\Http::ok( $request, self::screen( $appData ) );
@@ -97,10 +97,10 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function apiSetup( array &$appData, array &$request ): void {
 
-			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+			if( Values::permit( $appData, $request, self::perm() ) === false )
 				return;
 
-			$key = \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'key' );
+			$key = Values::string( Values::posted(), 'key' );
 
 			if( Register::word( $key ) === false ) {
 				\Nino\Http::fail( $request, 400, 'the line is none', 'crm_setup_unknown', [], 'key' );
@@ -132,18 +132,18 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function apiDropData( array &$appData, array &$request ): void {
 
-			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+			if( Values::permit( $appData, $request, self::perm() ) === false )
 				return;
 
-			$data = \Nino\Admin\Admin::postData();
-			$key = \Nino\Admin\Admin::postString( $data, 'key' );
+			$data = Values::posted();
+			$key = Values::string( $data, 'key' );
 
 			if( Register::word( $key ) === false ) {
 				\Nino\Http::fail( $request, 400, 'the package is none', 'crm_drop_key', [], 'key' );
 				return;
 			}
 
-			if( \Nino\Admin\Admin::postString( $data, 'typed' ) !== $key ) {
+			if( Values::string( $data, 'typed' ) !== $key ) {
 				\Nino\Http::fail( $request, 400, 'the name of the package was not typed', 'crm_drop_typed', [ $key ], 'typed' );
 				return;
 			}

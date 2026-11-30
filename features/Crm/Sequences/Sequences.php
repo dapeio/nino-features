@@ -11,7 +11,7 @@ namespace Nino\Modules\Crm {
 	 *							that lies below what was given changes nothing, so no number is given twice.
 	 *
 	 *							A category is the slug of a kind of number (client, offer, invoice) and belongs to the package that entered it with add(): a category another package has is
-	 *							refused, the same one again is as good as the first time. The core enters client, whose year is 0. How a number is written - its format, its prefix - is the
+	 *							refused, the same one twice is as good as once. The core enters client, whose year is 0. The row of the year -1 of the same category is the counter of the ids of the clients (Clients::ID_YEAR): Clients::add() takes it, the calls of this class refuse a year below 0, and so no package counts with it. How a number is written - its format, its prefix - is the
 	 *							package's; this class counts.
 	 *
 	 *	@package						Dape/Nino

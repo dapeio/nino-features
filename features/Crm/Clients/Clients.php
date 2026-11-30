@@ -59,6 +59,9 @@ namespace Nino\Modules\Crm {
 		/**	The category of the number sequence of the clients: one row, year 0, whose counter is the least the next client may get	*/
 		public const string CATEGORY = 'client';
 
+		/**	The year of the row of the counter of the ids of the clients in the sequences, beside the counter of the numbers, which is the year 0 of the category client: the counter is the least id the next client gets. An id is given once - the table has no AUTOINCREMENT, which would give the id of a client that was deleted last to the next one. A year below 0 is none that Sequences takes, so no package counts with the row	*/
+		public const int ID_YEAR = -1;
+
 		private const string TIME = 'Y-m-d\TH:i:s\Z';
 
 		// The highest number a client has or had, as a figure: the highest of the clients there are and the number a deleted client spent (Erasure keeps the least the next one may get in sequences), so that a number is never given twice
@@ -358,24 +361,34 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	The client whose own address an address is, compared without regard to case and the blanks around it. Where several clients have it, an active one comes first, then the oldest. Nothing is changed;
-		 *	a caller that tells a stranger nothing about who is a client uses it for what it does with the client, never for an answer
+		 *	The active clients whose own address an address is, compared without regard to case and the blanks around it, by id. More than one is possible - the core asks no address to be unique - and a caller that acts for one of
+		 *	them asks the owner which, and never takes the first. A client that is switched off is not one of them. Nothing is changed; a caller that tells a stranger nothing about who is a client uses it for what it does with
+		 *	the client, never for an answer
 		 *
 		 *	@param		array 		&$appData
-		 *	@param		string		$email
+		 *	@param		string		$email					The address; an empty one and one that is longer than the field of a client are no client's
 		 *
-		 *	@return 	array|null								As get() has it; null for an address that is no client's, and for one that is none
+		 *	@return 	array											A list of clients as get() has them, the lowest id first; [] for an address that is no active client's, and for one that is none
 		 */
-		public static function byEmail( array &$appData, string $email ): ?array {
+		public static function byEmail( array &$appData, string $email ): array {
 
+			// The case is folded the way the database folds it, for the letters of ASCII: an address of a client is one that FILTER_VALIDATE_EMAIL takes, which has no others
 			$email = strtolower( trim( $email ) );
 
 			if( $email === '' || mb_strlen( $email, 'UTF-8' ) > self::FIELDS['email'] )
-				return null;
+				return [];
 
-			$row = Db::row( $appData, 'SELECT id FROM clients WHERE LOWER( TRIM( email ) ) = :email ORDER BY active DESC, id LIMIT 1', [ 'email' => $email ] );
+			$clients = [];
 
-			return $row === null ? null : self::get( $appData, (int) $row['id'] );
+			foreach( Db::rows( $appData, 'SELECT id FROM clients WHERE active = 1 AND LOWER( TRIM( email ) ) = :email ORDER BY id', [ 'email' => $email ] ) as $row ) {
+
+				$client = self::get( $appData, (int) $row['id'] );
+
+				if( $client !== null )
+					$clients[] = $client;
+			}
+
+			return $clients;
 		}
 
 		/**
@@ -434,7 +447,8 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	Add a client with the next number
+		 *	Add a client with the next number and the next id: the number is one more than the highest there is or was, the id is the counter of the ids (the row of the year ID_YEAR) or one more than the highest there is, whichever is more - an id that
+		 *	a client had is not given to another, even where the client with the highest id was deleted, so that what was written for it at the wrong moment is nobody's. The write lock is taken first, and the number, the id, the row and the line of the logbook are one step
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		$input				Any of FIELDS, and business (a boolean)
@@ -470,10 +484,14 @@ namespace Nino\Modules\Crm {
 				$max = (int) $pdo->query( self::HIGHEST )->fetchColumn();
 				$number = self::number( max( $max + 1, $start ) );
 
-				$statement = $pdo->prepare( 'INSERT INTO clients ( number, company, name, street, zip, city, country, email, phone, vat_id, buyer_reference, business, notes, active, created, updated )
-					VALUES ( :number, :company, :name, :street, :zip, :city, :country, :email, :phone, :vat_id, :buyer_reference, :business, :notes, 1, :now, :now )' );
-				$statement->execute( [ 'number' => $number, 'now' => $now ] + $values );
-				$id = (int) $pdo->lastInsertId();
+				// The id is the counter's or the next above the highest there is, whichever is more, and the counter goes above it: the id of a client that was deleted is given to no other client, and what was written
+				// for it at the wrong moment stays nobody's
+				$id = (int) $pdo->query( 'SELECT MAX( COALESCE( ( SELECT next FROM sequences WHERE category = \''. self::CATEGORY. '\' AND year = '. self::ID_YEAR. ' ), 1 ), COALESCE( ( SELECT MAX( id ) FROM clients ), 0 ) + 1 )' )->fetchColumn();
+
+				$statement = $pdo->prepare( 'INSERT INTO clients ( id, number, company, name, street, zip, city, country, email, phone, vat_id, buyer_reference, business, notes, active, created, updated )
+					VALUES ( :id, :number, :company, :name, :street, :zip, :city, :country, :email, :phone, :vat_id, :buyer_reference, :business, :notes, 1, :now, :now )' );
+				$statement->execute( [ 'id' => $id, 'number' => $number, 'now' => $now ] + $values );
+				$pdo->prepare( 'INSERT INTO sequences ( category, year, next ) VALUES ( :category, :year, :next ) ON CONFLICT( category, year ) DO UPDATE SET next = MAX( next, excluded.next )' )->execute( [ 'category' => self::CATEGORY, 'year' => self::ID_YEAR, 'next' => $id + 1 ] );
 
 				Logbook::crm( $appData, 'client-added', [ 'client_id' => $id, 'ref' => (string) $id ] );
 

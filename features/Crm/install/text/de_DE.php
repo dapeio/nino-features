@@ -10,4 +10,8 @@ return [
 	'[[/feature/crm/mail-brand/title]]'		=> 'Testmail',
 	'[[/feature/crm/mail-brand/intro]]'		=> 'Diese Mail zeigt das Band mit Deiner Wortmarke so, wie Deine Kunden es in ihrem Mailprogramm sehen. Öffne sie in den Programmen, die Du prüfen willst.',
 	'[[/feature/crm/mail-brand/notice]]'	=> 'Du hast diese Mail selbst ausgelöst. Sie geht an die Kontaktadresse der Firma.',
+
+	// What the Elements panel, the Dashboard and the roles call the two types (the workbench's word: the unit's blacklist keeps it out of the Text panel)
+	'[[/_admin/elements/type/crm-projects/title]]'	=> 'Projekte',
+	'[[/_admin/elements/type/crm-phases/title]]'	=> 'Projektphasen',
 ];

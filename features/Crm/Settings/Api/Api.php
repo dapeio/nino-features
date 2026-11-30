@@ -108,6 +108,12 @@ namespace Nino\Modules\Crm\Settings {
 
 			foreach( Endpoint::asked( $appData, self::SAVE, $ask ) as $answer ) {
 
+				// A listener that threw has no answer: nothing is written
+				if( $answer === null ) {
+					\Nino\Http::fail( $request, 500, 'the database failed', 'crm_database' );
+					return;
+				}
+
 				$refusal = $answer['refusal'] ?? null;
 
 				if( is_array( $refusal ) === true && is_int( $refusal['status'] ?? null ) === true && $refusal['status'] >= 400 && $refusal['status'] <= 499 && is_string( $refusal['message'] ?? null ) === true

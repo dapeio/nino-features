@@ -539,8 +539,8 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 	const kitNames = Object.keys( first.win.Nino.crm.kit.make( 'probe' ) ).sort();
 
 	// What the scripts of the packages call under Nino.crm is declared in the description of the class Crm (Crm.php), and held here: each name is there, is a function and is written in that description
-	const declaredPoints = ['kit.make', 'state.own', 'keys.add', 'menu.add', 'pages.add', 'overview.addTile', 'wipe.addCount', 'cards.addTab', 'cards.addFact'];
-	const declaredKit = ['append', 'ask', 'badge', 'card', 'cardList', 'clear', 'clientField', 'dmy', 'el', 'formList', 'formOf', 'format.locale', 'has', 'kv', 'link', 'menu', 'note', 'submitter', 't', 'toast', 'unsaver', 'valuesOfForm', 'api', 'call', 'crumb', 'search', 'sortHead', 'keepSearch', 'refuseAt', 'failed', 'errorText', 'saver', 'reveal', 'loading', 'loadFailed', 'data', 'dialog', 'head'];
+	const declaredPoints = ['kit.make', 'state.own', 'keys.add', 'menu.add', 'pages.add', 'overview.addTile', 'wipe.addCount', 'cards.addTab', 'cards.addFact', 'cards.define', 'cards.addHead', 'overview.addBlock', 'overview.addNeed', 'overview.addData', 'settings.addTab', 'settings.addSection', 'search.add', 'lists.addColumn', 'lists.addMark', 'logbook.addKind', 'setup.addStep', 'apps.add', 'kit.publish'];
+	const declaredKit = ['append', 'ask', 'badge', 'card', 'cardList', 'clear', 'clientField', 'dmy', 'el', 'formList', 'formOf', 'format.locale', 'has', 'kv', 'link', 'menu', 'note', 'submitter', 't', 'toast', 'unsaver', 'valuesOfForm', 'api', 'call', 'crumb', 'search', 'sortHead', 'keepSearch', 'refuseAt', 'failed', 'errorText', 'saver', 'reveal', 'loading', 'loadFailed', 'data', 'dialog', 'head', 'format.money', 'format.parseMoney', 'format.rate'];
 	const declaredText = fs.readFileSync( path.join( featureDir, 'Crm.php' ), 'utf8' );
 	const missing = declaredPoints.filter( function( name ) {
 
@@ -554,7 +554,7 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 		return typeof found !== 'function' || declaredText.includes( 'kit.'+ name+ '(' ) === false;
 	} ) );
 
-	check( 'every name under Nino.crm that the scripts of the packages call is declared in the description of the class and is a function - '+ declaredPoints.length+ ' registration points and the kit of a package with '+ declaredKit.length+ ' members: a name that goes, or that the description does not write, is a failure of this line', missing.length === 0 && declaredPoints.length === 9 && declaredKit.length === 38 );
+	check( 'every name under Nino.crm that the scripts of the packages call is declared in the description of the class and is a function - '+ declaredPoints.length+ ' registration points and the kit of a package with '+ declaredKit.length+ ' members: a name that goes, or that the description does not write, is a failure of this line', missing.length === 0 && declaredPoints.length === 23 && declaredKit.length === 41 );
 	check( 'the kit a package gets at load time names what the packages after the core need and is frozen: no main, no alive, no title, no form', kitNames.length > 60 && [ 'main', 'alive', 'title', 'form', 'mine' ].every( function( name ) { return kitNames.includes( name ) === false } ) === true && Object.isFrozen( first.win.Nino.crm.kit.make( 'probe' ) ) === true );
 	check( 'the kit has the names of the first group a package draws with (el, t, api, toast, link, note, kv, head, dmy, stamp, clear, append, dialog, ask, projectLabel, projectText, badge, card, today, errorText, clientField)', [ 'el', 't', 'api', 'toast', 'link', 'note', 'kv', 'head', 'dmy', 'stamp', 'clear', 'append', 'dialog', 'ask', 'projectLabel', 'projectText', 'badge', 'card', 'today', 'errorText', 'clientField' ].every( function( name ) { return kitNames.includes( name ) } ) );
 	check( 'the kit has the names of the second group (hm, format, step, failed, loadFailed, loading, reveal, route, wordOf, extra, extraText, search, menu, saver, unsaver, projectNo, clientTitle, pickerClients, cardList, sortHead, keepRoles, phone, pagerOf, keepSearch, refusedText, cardTabs, cardBody, headParts, headItems, headChoice, headHasAction, headLines, PHONE, PAGE_SIZE, settingsOrdered, sitePage, quietField, quietText, saveFrom, showLink)', [ 'hm', 'format', 'step', 'failed', 'loadFailed', 'loading', 'reveal', 'route', 'wordOf', 'extra', 'extraText', 'search', 'menu', 'saver', 'unsaver', 'projectNo', 'clientTitle', 'pickerClients', 'cardList', 'sortHead', 'keepRoles', 'phone', 'pagerOf', 'keepSearch', 'refusedText', 'cardTabs', 'cardBody', 'headParts', 'headItems', 'headChoice', 'headHasAction', 'headLines', 'PHONE', 'PAGE_SIZE', 'settingsOrdered', 'sitePage', 'quietField', 'quietText', 'saveFrom', 'showLink' ].every( function( name ) { return kitNames.includes( name ) } ) );
@@ -1204,6 +1204,51 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 				&& inMain( quiet, '.wipe-pending' ).length === 0 && asked === true && open.last( 'crm/wipe' ).data.confirm === texts['wipe.word'] );
 		}
 
+		// The answers that say the run is half done - the client is deleted, or the clients are, and the file was held - are the sentence of the server in the dialog that stays, and the next press finishes the run: the deletion
+		// of a client by its number (the id is no client any more), the test phase by its word
+		for( const [ status, code ] of [ [ 500, 'crm_clients_delete_step' ], [ 503, 'crm_clients_delete_stopped' ] ] ) {
+
+			let asked = 0;
+			const answers = server( { 'crm-clients/delete' : function( data ) {
+				asked++;
+				return asked === 1 ? [ status, { error : 'x', code : code, params : [ 'probe' ] } ] : ( data.number === 'K-0001' && data.id === undefined ? [ 200, { number : 'K-0001' } ] : [ 404, { error : 'x', code : 'crm_clients_unknown' } ] );
+			} } );
+			const w = world( { hash : '#client-1', answers : answers } );
+			await settle();
+			click( w, inMain( w, '.menu button' ).find( function( button ) { return button.textContent === texts['client-delete.menu'] } ) );
+			await settle();
+			const box = w.dialogs[0];
+			type( all( box, 'input' )[0], 'K-0001' );
+			click( w, all( box, 'button' ).pop() );
+			await settle();
+			const said = textOf( box );
+			click( w, all( box, 'button' ).pop() );
+			await settle();
+			const posts = w.all( 'crm-clients/delete' ).map( function( one ) { return one.data } );
+
+			check( 'a deletion of a client that the server answers with '+ status+ ' '+ code+ ' says the sentence of the server in the dialog, and the next press in the same dialog finishes it by the number of the client, which the server takes', said.includes( serverWords.de_DE['error.'+ code].split( '%s' )[0] ) === true
+				&& posts.length === 2 && posts[0].id !== undefined && posts[0].number === undefined && posts[1].number === 'K-0001' && posts[1].id === undefined && posts[1].confirm === 'K-0001' && w.last( 'crm-clients/delete' ).data.number === 'K-0001' && w.location.hash === '#clients' );
+		}
+
+		{
+			let asked = 0;
+			const w = world( { hash : '#settings/system', answers : server( { 'crm/wipe' : function() { asked++; return asked === 1 ? [ 503, { error : 'x', code : 'crm_wipe_stopped' } ] : [ 200, { clients : 0, projects : 0, records : 0, logbook : 0, shares : 0 } ] } } ), package : probe } );
+			await settle();
+			click( w, inMain( w, '#wipe-open' )[0] );
+			await settle();
+			const box = w.dialogs[0];
+			type( all( box, 'input' )[0], texts['wipe.word'] );
+			click( w, all( box, 'button' ).pop() );
+			await settle();
+			const said = textOf( box );
+			click( w, all( box, 'button' ).pop() );
+			await settle();
+			const posts = w.all( 'crm/wipe' ).map( function( one ) { return one.data } );
+
+			check( 'a test phase that the server answers with 503 crm_wipe_stopped says the sentence of the server in the dialog, and the next press in the same dialog sends the word once more, finishes the run and goes to the overview', said.includes( serverWords.de_DE['error.crm_wipe_stopped'].split( '%s' )[0] ) === true
+				&& posts.length === 2 && posts[0].confirm === texts['wipe.word'] && posts[1].confirm === texts['wipe.word'] && w.location.hash === '#overview' );
+		}
+
 		// A row that cannot be read: the dialog of the test phase stays, a second dialog throws the rest away with the word typed again, and the post carries discard
 		{
 			const sent = [];
@@ -1663,6 +1708,470 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 
 	}
 
+
+	// === F. the focus: the Tab key stays in a dialog, the focus goes back to the control that asked (or to the screen, once it is drawn), and a tab that the focus reaches is brought into its row
+	{
+		const w = world( { hash : '#overview', answers : server() } );
+		await settle();
+
+		/*	What a browser does with the focus, which the stand-in of the document does not: the element that has it is the one in the page that was given it, else the body; a control that is off takes none, and keeps the
+			one it had until the next frame (frame()) or loses it at once (quick); a node in a hidden part takes none and has no box; the key that is pressed goes from the element that has the focus up to the page	*/
+		const body = w.page.createElement( 'body' );
+		const mount = w.main.parentNode;
+		const behaviour = { quick : true };
+		const shut = function( node ) {
+			for( let up = node; up !== null && up !== undefined; up = up.parentNode )
+				if( up.hidden === true )
+					return true;
+			return false;
+		};
+		Object.defineProperty( w.page, 'activeElement', { get : function() { return findAll( mount, function( node ) { return node.focused === true } )[0] ?? body }, set : function() {}, configurable : true } );
+		w.page.body = body;
+
+		const make = w.page.createElement;
+
+		w.page.createElement = function( tag ) {
+
+			const node = make( tag );
+			const focus = node.focus;
+			let off = false;
+
+			node.focus = function() {
+				if( off === true || shut( node ) === true )
+					return;
+				focus.call( node );
+			};
+			node.getClientRects = function() { return shut( node ) === true ? [] : [ {} ] };
+			Object.defineProperty( node, 'disabled', {
+				enumerable : true,
+				configurable : true,
+				get : function() { return off },
+				set : function( value ) {
+					off = value === true;
+					if( off === true && node.focused === true && behaviour.quick === true )
+						node.blur();
+				},
+			} );
+
+			return node;
+		};
+
+		const press = function( name, init ) {
+
+			const target = w.page.activeElement;
+			let prevented = false;
+			const event = Object.assign( { type : name, target : target, preventDefault : function() { prevented = true }, stopPropagation : function() {} }, init );
+
+			for( let node = target; node !== null && node !== undefined && node !== body; node = node.parentNode )
+				fire( node, name, event );
+
+			( w.documentListeners[name] || [] ).slice().forEach( function( fn ) { fn( event ) } );
+
+			return prevented;
+		};
+		const key = function( shift, extra ) { return press( 'keydown', Object.assign( { key : 'Tab', shiftKey : shift === true }, extra ) ) };
+		const kit = w.win.Nino.crm.kit.make( 'probe' );
+		const node = function( tag, parent, attributes ) {
+			const made = w.page.createElement( tag );
+			Object.keys( attributes || {} ).forEach( function( name ) { made.setAttribute( name, attributes[name] ) } );
+			( parent || w.main ).appendChild( made );
+			return made;
+		};
+		const dialogs = function() { return w.dialogs.filter( function( box ) { return box.open === true } ) };
+		// Every timer of the dialogs (0 ms) that is waiting runs, in whatever order they were set
+		const timers = function() { w.timers.filter( function( timer ) { return timer.ms === 0 && timer.cleared !== true } ).forEach( function( timer ) { timer.cleared = true; timer.fn() } ) };
+		const nothing = function() { if( w.page.activeElement !== body ) w.page.activeElement.blur() };
+		const ask = function( then ) { return kit.ask( { title : 'Question', text : 'Sure?', yes : 'Yes', no : 'No' } ).then( then ) };
+
+		// The keyboard: three stops, the key at the last goes to the first, with Shift at the first to the last, and between them the browser moves the focus
+		let asker = node( 'button' );
+		asker.focus();
+		kit.dialog( { title : 'Form', fields : [ { name : 'word', label : 'Word', type : 'text', value : '' } ], yes : 'Save', no : 'Cancel' } );
+		const form = dialogs()[0];
+		const stops = all( form, 'input' ).concat( all( form, 'button' ) );
+
+		check( 'a dialog with a field and two buttons has three stops for the Tab key', stops.length === 3 );
+
+		stops[2].focus();
+		check( 'Tab at the last control of a dialog is taken and the focus goes to the first', key() === true && w.page.activeElement === stops[0] );
+		check( 'Tab at a control between the first and the last is the browser\'s own move', key() === false && w.page.activeElement === stops[0] );
+		check( 'Shift+Tab at the first control of a dialog is taken and the focus goes to the last', key( true ) === true && w.page.activeElement === stops[2] );
+		check( 'Shift+Tab at a control after the first is the browser\'s own move', key( true ) === false );
+
+		nothing();
+		check( 'Tab with the focus on the body (the key is heard on the page, not in the dialog) goes to the first control', key() === true && w.page.activeElement === stops[0] );
+		nothing();
+		check( 'Shift+Tab with the focus on the body goes to the last control', key( true ) === true && w.page.activeElement === stops[2] );
+
+		stops[2].disabled = true;
+		stops[1].focus();
+		check( 'a control that is off is no stop: Tab at the last one that is on goes to the first', key() === true && w.page.activeElement === stops[0] );
+
+		stops[2].disabled = false;
+		stops[2].focus();
+		check( 'Ctrl+Tab, Alt+Tab and Meta+Tab are the browser\'s own: the key is not taken', [ 'ctrlKey', 'altKey', 'metaKey' ].every( function( modifier ) { return key( false, { [modifier] : true } ) === false } ) );
+		click( w, stops[1] );
+		await settle();
+		check( 'a dialog that is closed hears the Tab key no more', dialogs().length === 0 && ( asker.focus(), key() === false ) );
+
+		// What the key does not stop at is no stop: a link with no address, a control with a tabindex of -1, one without a box
+		const aside = w.page.createElement( 'div' );
+		const bare = node( 'a', aside );
+		const skipped = node( 'button', aside, { tabindex : '-1' } );
+		const hidden = node( 'button', node( 'div', aside ) );
+		kit.dialog( { title : 'Optional', body : aside, yes : 'Save', no : 'Cancel' } );
+		hidden.parentNode.hidden = true;
+
+		const optional = dialogs().pop();
+		const options = all( optional, 'button' ).filter( function( one ) { return one !== skipped && one !== hidden } );
+
+		options[0].focus();
+		check( 'a link with no address, a control with tabindex -1 and one without a box are no stops of the Tab key: Shift+Tab at the first button goes to the last', options.length === 2 && key( true ) === true && w.page.activeElement === options[1] && bare !== null );
+		click( w, options[0] );
+		await settle();
+
+		// What a package may put in its dialog and the keyboard reaches: summary, a tabindex of 0 or more, editable content, a frame
+		const holder = w.page.createElement( 'div' );
+		const summary = node( 'summary', holder );
+		const tabbable = node( 'div', holder, { tabindex : '0' } );
+		const editable = node( 'div', holder, { contenteditable : 'true' } );
+		const frame2 = node( 'iframe', holder );
+		const fixed = node( 'div', holder, { contenteditable : 'false' } );
+		kit.dialog( { title : 'Mixed', body : holder, yes : 'Save', no : 'Cancel' } );
+
+		const mixed = dialogs().pop();
+		const last = all( mixed, 'button' ).pop();
+
+		last.focus();
+		check( 'a summary is a stop of the Tab key, the first one here', key() === true && w.page.activeElement === summary );
+		tabbable.focus();
+		check( 'an element with a tabindex of 0 is a stop of the Tab key', key( true ) === false );
+		editable.focus();
+		check( 'an element with editable content is a stop of the Tab key', key( true ) === false );
+		frame2.focus();
+		check( 'a frame is a stop of the Tab key', key( true ) === false );
+		last.focus();
+		fixed.focus();
+		check( 'an element whose content is not editable is no stop: Shift+Tab at it wraps, as it does for what is not in the dialog\'s order', key( true ) === true );
+		click( w, all( mixed, 'button' )[0] );
+		await settle();
+
+		// A dialog with nothing to stop at keeps the key too
+		kit.dialog( { title : 'Alone', text : 'Nothing to choose' } );
+
+		const alone = dialogs().pop();
+
+		all( alone, 'button' ).forEach( function( one ) { one.disabled = true } );
+		alone.setAttribute( 'tabindex', '-1' );
+		alone.focus();
+		check( 'a dialog whose controls are all off takes the Tab key and keeps the focus', key() === true && key( true ) === true );
+		all( alone, 'button' ).forEach( function( one ) { one.disabled = false } );
+		click( w, all( alone, 'button' )[0] );
+		await settle();
+
+		// A group of radios is one stop, the one that is chosen
+		kit.dialog( { title : 'Choice', fields : [ { name : 'way', label : 'Way', type : 'radio', value : 'b', options : [ { value : 'a', label : 'A' }, { value : 'b', label : 'B' }, { value : 'c', label : 'C' } ] } ], yes : 'Save', no : 'Cancel' } );
+
+		const choice = dialogs().pop();
+		const radios = all( choice, 'input' );
+		const ends = all( choice, 'button' );
+
+		ends[1].focus();
+		check( 'a group of radios is one stop, the one that is chosen: Tab at the last control goes to it, Shift+Tab at it to the last', radios.length === 3 && key() === true && w.page.activeElement === radios[1] && key( true ) === true && w.page.activeElement === ends[1] );
+		click( w, ends[0] );
+		await settle();
+
+		// A step that runs: the press on the yes turns the button off, a browser takes the focus from it, and the dialog holds it - the Tab key goes on in the dialog, and where the step is refused the focus is back on the yes
+		let release = null;
+
+		kit.dialog( { title : 'Step', fields : [ { name : 'word', label : 'Word', type : 'text', value : 'x' } ], yes : 'Do it', no : 'Cancel', run : function() { return new Promise( function( resolve ) { release = resolve } ) } } );
+
+		const step = dialogs().pop();
+		const doIt = all( step, 'button' )[1];
+
+		doIt.focus();
+		click( w, doIt );
+		check( 'the step is running and the button that had the focus is off', release !== null && doIt.disabled === true );
+		check( 'the press on the yes of a step that runs leaves the focus in the dialog and not on the body', w.page.activeElement === step );
+		check( 'the Tab key goes on in the dialog while the step runs: to the first control that is on', key() === true && w.page.activeElement === all( step, 'input' )[0] );
+		release( 'Refused' );
+		await settle();
+		check( 'a step that is refused leaves the focus where a person put it in the dialog, the dialog open and the yes on', doIt.disabled === false && dialogs().length === 1 && w.page.activeElement === all( step, 'input' )[0] );
+		doIt.focus();
+		click( w, doIt );
+		release( 'Refused twice' );
+		await settle();
+		check( 'a step that is refused while the dialog holds the focus itself leaves it on the yes', doIt.disabled === false && w.page.activeElement === doIt );
+		click( w, all( step, 'button' )[0] );
+		await settle();
+		timers();
+
+		// The question: the focus is on the control that asked after every way to close it
+		for( const way of [ 'no', 'yes', 'escape' ] ) {
+
+			asker = node( 'button' );
+			asker.focus();
+
+			const answer = kit.ask( { title : 'Question', text : 'Sure?', yes : 'Yes', no : 'No' } );
+			const box = dialogs().pop();
+			const buttons = all( box, 'button' );
+
+			// A browser puts the focus into the dialog it opens
+			buttons[0].focus();
+
+			if( way === 'escape' )
+				box.close();
+			else
+				click( w, buttons[way === 'no' ? 0 : 1] );
+
+			await settle();
+			timers();
+			check( 'the control that asked has the focus when the question is closed by '+ way+ ', the answer is '+ ( way === 'yes' ), w.page.activeElement === asker && await answer === ( way === 'yes' ) );
+		}
+
+		// The control that asked is gone, off, hidden by its parent or never had the focus: the focus goes to the heading of the screen, else to its content, and never stays on the body
+		const heading = w.main.querySelector( 'h1' );
+		const headingIn = heading.parentNode;
+		const cases = {
+			'gone' : function( opener ) { opener.parentNode.removeChild( opener ) },
+			'off' : function( opener ) { behaviour.quick = false; opener.disabled = true },
+			'hidden by its parent' : function( opener ) { opener.parentNode.hidden = true },
+		};
+
+		for( const name of Object.keys( cases ) ) {
+
+			const holder2 = node( 'div' );
+			const opener = node( 'button', holder2 );
+
+			opener.focus();
+			ask( function() { cases[name]( opener ) } );
+			all( dialogs().pop(), 'button' )[0].focus();
+			click( w, all( dialogs().pop(), 'button' )[1] );
+			await settle();
+			timers();
+			check( 'the control that asked is '+ name+ ' when the answer has been given: the focus goes to the heading of the screen', w.page.activeElement === heading );
+			behaviour.quick = true;
+			holder2.parentNode.removeChild( holder2 );
+		}
+
+		headingIn.removeChild( heading );
+		nothing();
+		ask( function() {} );
+		click( w, all( dialogs().pop(), 'button' )[0] );
+		await settle();
+		timers();
+		check( 'a question that nobody asked from a control (the focus was on the body) and a screen with no heading leaves the focus on the content of the page', w.page.activeElement === w.main );
+
+		// The focus that a screen took for itself while the answer was drawn is not taken away
+		const taker = node( 'button' );
+		const keeper = node( 'button' );
+		keeper.focus();
+		ask( function() { keeper.parentNode.removeChild( keeper ); taker.focus() } );
+		click( w, all( dialogs().pop(), 'button' )[1] );
+		await settle();
+		timers();
+		check( 'a control that took the focus while the answer was drawn keeps it', w.page.activeElement === taker );
+
+		// The answer goes to the server and the screen is drawn when it comes back, later than the timer: the focus goes to the heading of the screen that is drawn
+		const list = node( 'div' );
+		const row = node( 'button', list );
+		headingIn.appendChild( heading );
+		let answered = null;
+
+		row.focus();
+		ask( function( yes ) { return yes === true ? new Promise( function( resolve ) { answered = resolve } ) : null } );
+		all( dialogs().pop(), 'button' )[0].focus();
+		click( w, all( dialogs().pop(), 'button' )[1] );
+		await settle();
+		timers();
+		check( 'the control that asked has the focus until the answer of the server is there', answered !== null && w.page.activeElement === row );
+		kit.clear( list );
+		list.appendChild( w.page.createElement( 'p' ) );
+		answered();
+		await settle();
+		check( 'the screen is drawn after the answer of the server, the control that asked is gone: the focus goes to the heading of the screen', w.page.activeElement === heading );
+
+		// A heading that takes no focus (it is hidden) leaves the content of the page
+		const ghost = node( 'h1' );
+
+		headingIn.removeChild( heading );
+		ghost.hidden = true;
+		nothing();
+		ask( function() {} );
+		click( w, all( dialogs().pop(), 'button' )[0] );
+		await settle();
+		timers();
+		check( 'a heading that is hidden takes no focus: the focus goes to the content of the page', w.page.activeElement === w.main );
+		w.main.removeChild( ghost );
+		headingIn.appendChild( heading );
+
+		// A person who acts before the timer runs is not given a focus
+		const early = node( 'button' );
+
+		early.focus();
+		ask( function() {} );
+		click( w, all( dialogs().pop(), 'button' )[0] );
+		await settle();
+		press( 'keydown', { key : 'ArrowDown' } );
+		nothing();
+		timers();
+		check( 'the focus is not put anywhere once a person has pressed a key, whenever the timer of the dialog runs', w.page.activeElement === body );
+
+		// Once a person has acted, nothing is owed: a screen that is drawn later takes no focus
+		const other = node( 'button' );
+		const row2 = node( 'button', list );
+
+		row2.focus();
+		ask( function() {} );
+		click( w, all( dialogs().pop(), 'button' )[0] );
+		await settle();
+		timers();
+		press( 'keydown', { key : 'ArrowDown' } );
+		other.focus();
+		other.blur();
+		kit.clear( list );
+		await settle();
+		check( 'a screen that is drawn after a person has pressed a key takes no focus', w.page.activeElement === body );
+
+		// A press of the mouse also ends what is owed: a screen that is drawn after a click on nothing takes no focus
+		const clicked = node( 'button' );
+
+		clicked.focus();
+		ask( function() {} );
+		click( w, all( dialogs().pop(), 'button' )[0] );
+		await settle();
+		timers();
+		press( 'pointerdown', {} );
+		nothing();
+		kit.clear( list );
+		await settle();
+		check( 'a screen that is drawn after a press of the mouse takes no focus', w.page.activeElement === body );
+
+		// The listeners the dialogs leave at the page: none stay behind a dialog that is closed
+		const heard = function() { return ( w.documentListeners.keydown || [] ).length };
+
+		for( let n = 0; n < 3; n++ ) {
+			ask( function() {} );
+			click( w, all( dialogs().pop(), 'button' )[0] );
+			await settle();
+		}
+
+		const held = heard();
+
+		for( let n = 0; n < 3; n++ ) {
+			ask( function() {} );
+			click( w, all( dialogs().pop(), 'button' )[0] );
+			await settle();
+		}
+
+		check( 'the listeners of the keyboard at the page do not grow with the questions that were asked and closed', heard() === held );
+
+		// The link of a step takes the place of the form: the focus is on a control of the dialog and not on the dialog
+		let shown = null;
+		kit.dialog( { title : 'Link', yes : 'Make it', no : 'Cancel', run : function() { return new Promise( function( resolve ) { shown = resolve } ) } } );
+
+		const linked = dialogs().pop();
+		const linkYes = all( linked, 'button' )[1];
+
+		linkYes.focus();
+		click( w, linkYes );
+		shown( { secret : 'https://example.org/x', note : 'Once' } );
+		await settle();
+		check( 'the link of a step is shown and the focus is on a control of the dialog, not on the dialog itself', linked.contains( w.page.activeElement ) === true && w.page.activeElement !== linked );
+		click( w, all( linked, 'button' ).pop() );
+		await settle();
+
+		// A question from inside a dialog: when the control that asked is gone with the answer, the focus is in the dialog that is open, not on the body under it
+		const outer = w.page.createElement( 'div' );
+		const skip = node( 'button', outer );
+		kit.dialog( { title : 'Outer', body : outer, yes : 'Save', no : 'Cancel' } );
+		skip.focus();
+		ask( function() { skip.parentNode.removeChild( skip ) } );
+
+		const inner = dialogs().pop();
+
+		all( inner, 'button' )[0].focus();
+		check( 'a question from inside a dialog is heard by the topmost: Tab at its first control is the browser\'s own, at its last it goes to its first', key() === false && ( all( inner, 'button' )[1].focus(), key() === true ) && w.page.activeElement === all( inner, 'button' )[0] );
+		click( w, all( inner, 'button' )[1] );
+		await settle();
+		timers();
+		check( 'the control that asked in a dialog is gone with the answer: the focus is on a control of that dialog', dialogs().length === 1 && dialogs()[0].contains( w.page.activeElement ) === true && w.page.activeElement !== body );
+		click( w, all( dialogs()[0], 'button' )[0] );
+		await settle();
+
+		// A dialog that has no control to stop at is given the focus itself
+		const outer3 = w.page.createElement( 'div' );
+		const skip3 = node( 'button', outer3 );
+		kit.dialog( { title : 'Outer', body : outer3, yes : 'Save', no : 'Cancel' } );
+
+		const emptied = dialogs()[0];
+
+		skip3.focus();
+		ask( function() { skip3.parentNode.removeChild( skip3 ); all( emptied, 'button' ).forEach( function( one ) { one.disabled = true } ) } );
+		click( w, all( dialogs().pop(), 'button' )[1] );
+		await settle();
+		timers();
+		check( 'a dialog with nothing left to stop at is given the focus itself when a question from it is closed', w.page.activeElement === emptied );
+		all( emptied, 'button' ).forEach( function( one ) { one.disabled = false } );
+		click( w, all( emptied, 'button' )[0] );
+		await settle();
+
+		// The same where the control that asked is off and still has the focus (a browser takes it from it when it draws next): the focus goes to a control of the dialog that is open
+		const outer2 = w.page.createElement( 'div' );
+		const skip2 = node( 'button', outer2 );
+		kit.dialog( { title : 'Outer', body : outer2, yes : 'Save', no : 'Cancel' } );
+		skip2.focus();
+		behaviour.quick = false;
+		ask( function() { skip2.disabled = true } );
+		click( w, all( dialogs().pop(), 'button' )[1] );
+		await settle();
+		timers();
+		check( 'the control that asked in a dialog is off and has the focus still: the focus goes to a control of that dialog', dialogs().length === 1 && dialogs()[0].contains( w.page.activeElement ) === true && w.page.activeElement !== skip2 );
+		behaviour.quick = true;
+		click( w, all( dialogs()[0], 'button' )[0] );
+		await settle();
+
+		// A page that does not say where its focus is (the stand-in of a document with no focus of its own) is not taken to have lost it: what a screen focuses after the answer is left where it is
+		const plain = world( { hash : '#overview', answers : server() } );
+		await settle();
+
+		const plainKit = plain.win.Nino.crm.kit.make( 'probe' );
+		const field = plain.page.createElement( 'input' );
+		const starter = plain.page.createElement( 'button' );
+
+		plain.main.appendChild( field );
+		plain.main.appendChild( starter );
+		starter.focus();
+		plainKit.ask( { title : 'Question', text : 'Sure?', yes : 'Yes', no : 'No' } ).then( function() { plainKit.clear( plain.dialogRoot ); field.focus() } );
+		click( plain, all( plain.dialogs[plain.dialogs.length - 1], 'button' )[1] );
+		await settle();
+		plain.timers.filter( function( timer ) { return timer.ms === 0 && timer.cleared !== true } ).forEach( function( timer ) { timer.fn() } );
+		check( 'where the page does not say where its focus is, the focus a screen took after the answer stays where it is', field.focused === true );
+
+		// The tabs and the entries of the rail: the one the focus reaches is brought wholly into its row, as far as the fade at the end of the tabs
+		const strip = node( 'div', w.main, { class : 'tabs' } );
+		const tab = node( 'button', strip );
+		const rail = node( 'nav', w.main, { class : 'nav' } );
+		const entry = node( 'a', rail, { href : '#x' } );
+		strip.className = 'tabs';
+		rail.className = 'nav';
+		strip.getBoundingClientRect = function() { return { left : 16, right : 304 } };
+		rail.getBoundingClientRect = function() { return { left : 16, right : 304 } };
+		strip.scrollLeft = 0;
+		rail.scrollLeft = 0;
+
+		tab.getBoundingClientRect = function() { return { left : 250, right : 380 } };
+		press( 'focusin', { target : tab } );
+		check( 'a tab that the focus reaches and that is cut by the right edge is brought in, clear of the fade of 24px', strip.scrollLeft === 100 );
+		tab.getBoundingClientRect = function() { return { left : 0, right : 90 } };
+		press( 'focusin', { target : tab } );
+		check( 'a tab that is cut by the left edge is brought in', strip.scrollLeft === 84 );
+		entry.getBoundingClientRect = function() { return { left : 250, right : 330 } };
+		press( 'focusin', { target : entry } );
+		check( 'an entry of the rail that is cut by the right edge is brought in to the edge', rail.scrollLeft === 26 && strip.scrollLeft === 84 );
+		press( 'focusin', { target : asker } );
+		check( 'a control that is in no row moves no row', rail.scrollLeft === 26 && strip.scrollLeft === 84 );
+	}
 	}
 	catch( error ) {
 		check( 'the run goes through to its end: '+ String( error && error.message ), false );

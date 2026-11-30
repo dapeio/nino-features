@@ -15,6 +15,12 @@ namespace Nino\Modules\Crm {
 	 *								what it calls for the rail: the core does not know the package, shows the sentence as text (never as markup, a shortcode or a placeholder) and links nothing. A package that says its
 	 *								sentence in its own script enters the kinds with addKinds() and then writes them with no text. The source crm is the core's own and is refused to add(); the core writes through crm() and note().
 	 *
+	 *								The question whether the client and the project an entry is about are there is asked under the write lock, in the transaction of the write (or, where the step that writes holds one, in a savepoint of it), and never before it:
+	 *								a deletion of the client at the same moment is before the entry - the answer is 'client' and no row is written, so that a client made later has no row of it - or after it - the row goes with the client, as every row of
+	 *								the client does. The same two orders hold for a project that the CRM deletes (its deletion holds the lock until the element is gone): the project is asked of the disk at that moment (Projects::exists()) and not of what this request
+	 *								has read of it, so that a project that another process deleted is not there for the entry; a project that is deleted in the Elements panel is told to the core afterwards, which clears what names it
+	 *								(Projects::callbackCommitted(), the sweep of the leftovers). No entry is written for a client that was not there when it asked.
+
 	 *								Writing follows what happened and never stands in its way: an entry that cannot be written is a warning in the log, and the step that asked goes on. The core writes on the connection of the step,
 	 *								after the row it is about, so that an entry is there exactly when the step is.
 	 *
@@ -458,28 +464,11 @@ namespace Nino\Modules\Crm {
 			if( $refused !== '' )
 				return $refused;
 
+			// The question whether the client and the project are there, and the row, are one step under the write lock: a deletion of the client is before it - then there is no row, and the answer says so -
+			// or after it - then the row goes with the client. Where the step that writes holds the lock already, the row is written in a savepoint of its transaction
 			try {
-				if( $client !== null && Db::row( $appData, 'SELECT id FROM clients WHERE id = :id', [ 'id' => $client ] ) === null )
-					return 'client';
-
-				// A project a package names is there, and the client it names is the project's own
-				if( $own === false && $project !== '' ) {
-
-					if( Projects::get( $appData, (string) $project ) === null )
-						return 'project';
-
-					$owner = self::clientOf( $appData, (string) $project );
-
-					if( $client !== null && $owner !== null && $owner !== $client )
-						return 'project';
-				}
-
-				$client ??= self::clientOf( $appData, (string) $project );
-
-				if( $client === null && $project === '' )
-					return 'target';
-
 				$pdo = Db::pdo( $appData );
+				$savepoint = Db::begin( $pdo );
 			}
 			catch( \Throwable $e ) {
 				trigger_error( 'Crm: the logbook entry '. (string) $kind. ' of '. (string) $source. ' could not be written', E_USER_WARNING );
@@ -487,47 +476,64 @@ namespace Nino\Modules\Crm {
 				return 'write';
 			}
 
-			// The row is written in a savepoint of the step's transaction, or in a transaction of its own where there is none (a BEGIN that is refused says there is one: the connection does not tell)
-			$mine = false;
-
 			try {
-				$pdo->exec( 'BEGIN IMMEDIATE' );
-				$mine = true;
-			}
-			catch( \Throwable $e ) {
-				// The step holds a transaction already
-			}
+				$found = self::stands( $appData, $own, is_int( $client ) === true ? $client : null, (string) $project );
 
-			try {
-				if( $mine === false )
-					$pdo->exec( 'SAVEPOINT logbook' );
+				if( is_string( $found ) === true ) {
+					Db::back( $pdo, $savepoint );
+
+					return $found;
+				}
+
+				$client = $found[0];
 
 				$pdo->prepare( 'INSERT INTO logbook ( client_id, project, at, source, kind, text, data, ref, "by" ) VALUES ( :client, :project, :at, :source, :kind, :text, :data, :ref, :by )' )
 					->execute( [ 'client' => $client, 'project' => $project, 'at' => $at, 'source' => $source, 'kind' => $kind, 'text' => $text, 'data' => $json, 'ref' => $ref, 'by' => $by ] );
 				$id = (int) $pdo->lastInsertId();
-				$pdo->exec( $mine === true ? 'COMMIT' : 'RELEASE logbook' );
+				$pdo->exec( $savepoint === '' ? 'COMMIT' : 'RELEASE '. $savepoint );
 
 				return self::shape( [ 'id' => $id, 'client_id' => $client, 'project' => $project, 'at' => $at, 'source' => $source, 'kind' => $kind, 'text' => $text, 'data' => $json, 'ref' => $ref, 'by' => $by ] );
 			}
 			catch( \Throwable $e ) {
 
 				// What was written is taken back to the savepoint, and the step goes on; where the transaction itself is gone (the database ended it) there is nothing to go back to, and the step is told
-				try {
-					$pdo->exec( $mine === true ? 'ROLLBACK' : 'ROLLBACK TO logbook' );
-
-					if( $mine === false )
-						$pdo->exec( 'RELEASE logbook' );
-				}
-				catch( \Throwable $gone ) {
-
-					if( $join === true && $mine === false )
-						throw $e;
-				}
+				if( Db::back( $pdo, $savepoint ) === false && $join === true && $savepoint !== '' )
+					throw $e;
 
 				trigger_error( 'Crm: the logbook entry '. (string) $kind. ' of '. (string) $source. ' could not be written', E_USER_WARNING );
 
 				return 'write';
 			}
+		}
+
+		/**
+		 *	Whether what an entry is about is there, asked under the write lock: the client, the project a package names and the client of the project
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		bool			$own					The core writes: a project may be one that is gone
+		 *	@param		int|null	$client
+		 *	@param		string		$project
+		 *
+		 *	@return 	array|string						[ the id of the client the entry is for, null for a project that names none ]; or client or project - the refusal
+		 */
+		private static function stands( array &$appData, bool $own, ?int $client, string $project ): array|string {
+
+			if( $client !== null && Db::row( $appData, 'SELECT id FROM clients WHERE id = :id', [ 'id' => $client ] ) === null )
+				return 'client';
+
+			// A project a package names is there, and the client it names is the project's own
+			if( $own === false && $project !== '' ) {
+
+				if( Projects::exists( $appData, $project ) === false )
+					return 'project';
+
+				$owner = self::clientOf( $appData, $project );
+
+				if( $client !== null && $owner !== null && $owner !== $client )
+					return 'project';
+			}
+
+			return [ $client ?? self::clientOf( $appData, $project ) ];
 		}
 
 		/**

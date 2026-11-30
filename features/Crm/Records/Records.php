@@ -17,7 +17,8 @@ namespace Nino\Modules\Crm {
 	 *								add() answers the record as of() has it, or a string: 'kind' (not entered), 'origin' (no slug of a package, or crm), 'client' (no such client), 'member' (no account; for a proof without one:
 	 *								an account, no address, a name that is no line of text or too long), 'ref' and 'at' (a proof without an account needs its reference and its time, not ahead of the clock), 'thing' (the kind is
 	 *								about a thing and none is named, or one the client does not hold, or a kind that is about none and one is named), 'project', 'purpose', 'parent' (no record of the kind it takes back, of
-	 *								another client, or one that is named already), 'logbook' (the source did not enter the kind of the entry) and 'shown' (nothing was shown). A database failure is a \PDOException the caller answers.
+	 *								another client, or one that is named already), 'logbook' (the source did not enter the kind of the entry), 'shown' (nothing was shown) and, for insert() alone, 'connection' (the connection is not the core's). A record is written in the transaction of the caller, as one step with what it
+	 *								writes beside it: add() takes the write lock itself or - inside Db::transaction() - joins the transaction that is open; insert() is for a caller that holds it. A database failure is a \PDOException the caller answers.
 	 *
 	 *	@package						Dape/Nino
 	 */
@@ -121,7 +122,9 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	Keep a record, in a transaction of its own that takes the write lock first: what it reads - the record it takes back - and what it writes are one step, so that two clicks on one page keep one record
+		 *	Keep a record, in a transaction of its own that takes the write lock first: what it reads - the record it takes back, the client it is for - and what it writes are one step, so that two clicks on one
+		 *	page keep one record and a client that is deleted in the meantime has no record that stays behind. Where a transaction is open already - the one of Db::transaction() - the record is written in a savepoint
+		 *	of it and is the transaction's to keep
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		$input				See insert()
@@ -131,14 +134,19 @@ namespace Nino\Modules\Crm {
 		public static function add( array &$appData, array $input ): array|string {
 
 			$pdo = Db::pdo( $appData );
-			$pdo->exec( 'BEGIN IMMEDIATE' );
+			$savepoint = Db::begin( $pdo );
 
 			try {
 				$record = self::insert( $appData, $pdo, $input );
-				$pdo->exec( is_array( $record ) === true ? 'COMMIT' : 'ROLLBACK' );
+
+				if( is_array( $record ) === true )
+					$pdo->exec( $savepoint === '' ? 'COMMIT' : 'RELEASE '. $savepoint );
+				else
+					Db::back( $pdo, $savepoint );
 			}
 			catch( \Throwable $e ) {
-				$pdo->exec( 'ROLLBACK' );
+				Db::back( $pdo, $savepoint );
+
 				throw $e;
 			}
 
@@ -146,7 +154,7 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	Keep a record on a connection that is in a transaction already (an order: the record and the state of the offer are one step)
+		 *	Keep a record on the connection of the core, which is in a transaction already (Db::transaction(), or one the core began): an order, the record and the state of the offer are one step. A connection that is not the core's is refused (connection)
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		\PDO			$pdo
@@ -156,6 +164,10 @@ namespace Nino\Modules\Crm {
 		 *	@return 	array|string
 		 */
 		public static function insert( array &$appData, \PDO $pdo, array $input ): array|string {
+
+			// The connection of the core and no other: a record is written where the core's rows are, in the step the caller holds open
+			if( $pdo !== Db::pdo( $appData ) )
+				return 'connection';
 
 			$spec = is_string( $input['kind'] ?? null ) === true ? ( self::kinds( $appData )[$input['kind']] ?? null ) : null;
 			$kind = $spec === null ? '' : (string) $input['kind'];

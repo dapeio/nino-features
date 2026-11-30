@@ -43,10 +43,13 @@ namespace Nino\Modules\Crm {
 		public const array STEPS = [ 'records', 'logbook', 'shares', 'tasks', 'client' ];
 
 		// The words a refusal of a package may not be: what the core answers itself, and the steps that stop a run after the database
-		private const array RESERVED = [ 'shared', 'held', 'unknown', 'lock', 'denied', 'orphans', 'projects', 'step', 'busy', 'off', 'unreadable' ];
+		private const array RESERVED = [ 'shared', 'held', 'unknown', 'lock', 'denied', 'orphans', 'projects', 'step', 'busy', 'stopped', 'off', 'unreadable' ];
 
 		// The key of the packages that were entered, in the app data of the request
 		private const string REGISTER = './crm/erasure/tables';
+
+		/**	How long a run that finds the database held by another process for the moment repeats its question, in milliseconds	*/
+		public const int WAIT = 2000;
 
 		// The most characters of the label of a hold and of its sentence
 		private const int LABEL = 60;
@@ -262,24 +265,86 @@ namespace Nino\Modules\Crm {
 		 *	@param		int				$id
 		 *	@param		array|null	&$done				The counts so far, also where a step failed
 		 *
-		 *	@return 	array|string							number, counts (keys() => how many went) and features (key => how many); or why not: denied (the account may not), unknown (no such client), orphans (the data of a package that is gone is in the database), the reason a package entered, shared, held (a package refuses; the plan says which), lock (another deletion holds the lock and did not let go) - nothing is changed for any of these - or the step that stopped, with the database step done: projects, or step:<key> of a package. A \PDOException is the database refusing, with nothing deleted
+		 *	@return 	array|string							number, counts (keys() => how many went) and features (key => how many); or why not: denied (the account may not), unknown (no such client), orphans (the data of a package that is gone is in the database), the reason a package entered, shared, held (a package refuses; the plan says which), lock (another deletion holds the lock and did not let go), busy (another process holds the database and did not let go within WAIT milliseconds, asked once more every tenth of a second until then) - nothing is changed for any of these - or the step that stopped, with the database step done: projects, or step:<key> of a package, or stopped (the database step is done and another process holds the file for longer than the connection waits: the next press finishes the rest). A \PDOException is the database refusing, with nothing deleted
 		 */
 		public static function run( array &$appData, int $id, ?array &$done = null ): array|string {
 
-			$done = array_fill_keys( self::keys( $appData ), 0 ) + [ 'clients' => 0, 'features' => [] ];
+			return self::retried( static function() use ( &$appData, $id, &$done ): array|string {
 
-			if( self::allowed( $appData ) === false )
-				return 'denied';
+				$done = array_fill_keys( self::keys( $appData ), 0 ) + [ 'clients' => 0, 'features' => [] ];
 
-			if( \Nino\Filesystem::lockFile( $appData, self::LOCK ) === false )
-				return 'lock';
+				if( self::allowed( $appData ) === false )
+					return 'denied';
 
-			try {
-				return Clients::get( $appData, $id ) === null ? 'unknown' : self::start( $appData, $id, $done );
+				if( \Nino\Filesystem::lockFile( $appData, self::LOCK ) === false )
+					return 'lock';
+
+				try {
+					return Clients::get( $appData, $id ) === null ? 'unknown' : self::start( $appData, $id, $done );
+				}
+				finally {
+					\Nino\Filesystem::unlockFile( $appData, self::LOCK );
+				}
+			}, static function() use ( &$done ): bool {
+				return (int) ( $done['clients'] ?? 0 ) === 0;
+			} );
+		}
+
+		/**
+		 *	Repeat a run for a short while where it says busy: another process that writes holds the file for the moment, and the owner who presses the button should not be told to press a second time for what a moment settles. The run is
+		 *	repeated every tenth of a second for at most WAIT milliseconds, with the lock of the run let go of between the questions. A process that holds the file for longer than the connection waits (Db::BUSY, five seconds)
+		 *	makes an access of the run throw, and what that means depends on the run: where it has deleted nothing yet ($untouched says so) the answer is busy, where it has begun - the database step is committed, or the deletion of an
+		 *	earlier press is being finished - the answer is stopped, which says the run is half done and the next press finishes it. A run that says busy has not deleted what it was asked to delete; one that says stopped has
+		 *
+		 *	@param		callable		$run					( ): array|string, a whole run
+		 *	@param		callable		$untouched		( ): bool, whether the run has deleted nothing yet; every run says it, so that none is taken for one that has changed nothing by default
+		 *
+		 *	@return 	array|string							What the last question answered; stopped where the file was held after the run began
+		 *
+		 *	@throws		\PDOException							Any failure of the database but the one of a file that is held
+		 *
+		 *	@internal										For the runs of the core: the deletion of a client and the test phase
+		 */
+		public static function retried( callable $run, callable $untouched ): array|string {
+
+			$until = microtime( true ) + self::WAIT / 1000;
+
+			while( true ) {
+
+				try {
+					$answer = $run();
+				}
+				catch( \PDOException $e ) {
+
+					if( self::held( $e ) === false )
+						throw $e;
+
+					// The file is held for longer than the connection waits: where the run has begun the rest is for the next press
+					if( $untouched() === false )
+						return 'stopped';
+
+					$answer = 'busy';
+				}
+
+				if( $answer !== 'busy' || microtime( true ) >= $until )
+					return $answer;
+
+				usleep( 100000 );
 			}
-			finally {
-				\Nino\Filesystem::unlockFile( $appData, self::LOCK );
-			}
+		}
+
+		/**
+		 *	Whether a failure of the database is the file being held by another process for longer than the connection waits (SQLite: busy or locked)
+		 *
+		 *	@param		\PDOException	$e
+		 *
+		 *	@return 	bool
+		 *
+		 *	@internal										For the runs of the core and the action that starts one
+		 */
+		public static function held( \PDOException $e ): bool {
+
+			return in_array( (int) ( $e->errorInfo[1] ?? 0 ), [ 5, 6 ], true );
 		}
 
 		/**
@@ -292,6 +357,33 @@ namespace Nino\Modules\Crm {
 		 *	@return 	array|string							As run() answers; unknown for a number with no deletion to finish - and for one that a client holds again (after the test phase the numbers begin anew), whose journal is dropped
 		 */
 		public static function resume( array &$appData, string $number, ?array &$done = null, array $skip = [] ): array|string {
+
+			// The run says here whether it has begun: retried() asks it where the file is held
+			/** @var bool $finishing */
+			$finishing = false;
+
+			return self::retried( static function() use ( &$appData, $number, &$done, $skip, &$finishing ): array|string {
+
+				$done = [];
+
+				return self::resumed( $appData, $number, $done, $skip, $finishing );
+			}, static function() use ( &$finishing ): bool {
+				return $finishing === false;
+			} );
+		}
+
+		/**
+		 *	One ask of resume()
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$number
+		 *	@param		array 		&$done
+		 *	@param		array 		$skip
+		 *	@param		bool			&$finishing		Set where the steps are begun: a file that is held from then on stops the press, which the next one finishes
+		 *
+		 *	@return 	array|string
+		 */
+		private static function resumed( array &$appData, string $number, array &$done, array $skip, bool &$finishing ): array|string {
 
 			$done = array_fill_keys( self::keys( $appData ), 0 ) + [ 'clients' => 0, 'features' => [] ];
 
@@ -335,6 +427,8 @@ namespace Nino\Modules\Crm {
 
 				if( $left !== [] )
 					return 'off:'. implode( ', ', $left );
+
+				$finishing = true;
 
 				if( $skipped !== [] ) {
 					$journal['skipped'] = $skipped;
@@ -507,6 +601,10 @@ namespace Nino\Modules\Crm {
 			}
 			catch( \Throwable $e ) {
 				$pdo->exec( 'ROLLBACK' );
+
+				// What was counted in the transaction went back with it: the client is there, and the run has deleted nothing (retried())
+				$done['clients'] = 0;
+
 				throw $e;
 			}
 

@@ -433,15 +433,22 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	A plain-text answer that is no file
+		 *	A plain-text answer that is no file: text/plain, not kept by a cache. The body is put in as it stands, as text. A status below 100 or above 599 is none: the answer is 500 and the warning says so
 		 *
 		 *	@param		array 		&$request
-		 *	@param		int				$status
+		 *	@param		int				$status				100 to 599
 		 *	@param		string		$body
 		 *
 		 *	@return 	void
 		 */
 		public static function plain( array &$request, int $status, string $body ): void {
+
+			// A status that is none is no answer a package means: the request is answered 500, with a warning for the programmer
+			if( $status < 100 || $status > 599 ) {
+				trigger_error( 'Crm: a plain answer was asked for with a status that is none', E_USER_WARNING );
+				$status = 500;
+				$body = 'Internal Server Error';
+			}
 
 			$request['/nino/http/response']['statusCode'] = $status;
 			$request['/nino/http/response']['body'] = $body;

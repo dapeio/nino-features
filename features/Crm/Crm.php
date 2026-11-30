@@ -118,18 +118,24 @@ namespace Nino\Modules {
 	 *											- Crm::siteName( array &$appData ): string: the name of the site
 	 *											- Api::ROUTE = '/crm/api'
 	 *											- Api::add( array &$appData, array $actions, array $opts = [] ): bool: enter the actions of a package
-	 *											- Api::made( array &$appData, string $line ): void: the line of the activity log an action makes of what it did, after it answered 200
-	 *											- Api::record( array &$appData, string $actor, string $line ): bool: a line of the activity log in the name of a package
+	 *											- Api::made( array &$appData, string $line ): void: the line of the activity log an action makes of what it did, put into the log after it answered 200 - cleaned by the kernel
+	 *											- Api::record( array &$appData, string $actor, string $line ): bool: a line of the activity log (\Nino\Activity::record() under the key of the core): the actor is the one the kernel finds - the account that is signed in, else feature:crm - and $actor is not read; the kernel cleans the line and cuts it at 300 characters
 	 *											- Api::id( array &$request, array $data, string $code, string $key = 'id' ): ?int: the id an action was posted, or the answer 400 with the code it is given
 	 *											- Api::run( array &$request, callable $run ): void: one action: what throws in it is the answer 500 crm_database or a refusal, never a fault of the page
+	 *											- Api::asked( array &$appData, string $hook, array $args ): array: what the listeners of a hook answer, each asked on its own with a copy of $args: what a listener returns, unless that is null, takes the place of its argument, and the answers come in the order of the listeners; a listener that throws is caught with a warning and its answer is null in the list - the caller that asks for a veto refuses then; a name of a hook that is no path of lower case words is an InvalidArgumentException
 	 *											- Clients::GROUP = '/^k-[0-9]{4,}$/D'
 	 *											- Clients::VIEW = '/crm/client/view'
 	 *											- Clients::VIEWS = '/crm/clients/view'
 	 *											- Clients::PART_DEPTH = 6
+	 *											- Clients::FIELDS = {"company":120,"name":120,"street":120,"zip":12,"city":80,"country":2,"email":160,"phone":40,"vat_id":20,"buyer_reference":100,"notes":2000}: the fields of a client and the most characters of each
+	 *											- Clients::COUNTRIES = ["DE","AT","CH","NL","BE","LU","DK","FR","IT","ES","PT","PL","CZ","SE","NO","FI","IE","GB","US"]: the countries a client's data is offered in
 	 *											- Clients::PART_BYTES = 16384
 	 *											- Clients::LIST_BYTES = 1048576
 	 *											- Clients::get( array &$appData, int $id ): ?array: a client by its id
 	 *											- Clients::list( array &$appData ): array: all clients, by number
+	 *											- Clients::add( array &$appData, array $input, array $posted = [] ): array|string: make a client with the next number and the next id - any of FIELDS and business (a flag); every value is checked, and the answer is the client with packages (what the listeners of the hook answered) or why not: wiping, empty, email:email, long:<field>, format:<field>; it begins a transaction of its own and is refused inside one
+	 *											- Clients::change( array &$appData, int $id, array $input, array $posted = [] ): array|string: change the fields of a client that are given, as add() checks them, in one transaction of its own; unknown for a client that is none
+	 *											- Clients::byEmail( array &$appData, string $email ): array: the ACTIVE clients whose own address the address is - without regard to case and the blanks around it, the lowest id first, none for an address that is empty or longer than the field; more than one is possible, and a caller that acts for one of them asks the owner which
 	 *											- Clients::byNumber( array &$appData, string $number ): ?array: a client by its number
 	 *											- Clients::title( array $client, string $fallback = '' ): string: how a client is called
 	 *											- Clients::complete( array $values ): bool: whether the master data are complete for an invoice
@@ -143,6 +149,7 @@ namespace Nino\Modules {
 	 *											- Db::pdo( array &$appData ): PDO: the connection of the request - a package is code with the rights of the kernel and writes past every check of the core with it: the tables of the core are not the package's, only those it enters with Db::addSchema() are
 	 *											- Db::row( array &$appData, string $sql, array $params = [] ): ?array: one row or none - a package is code with the rights of the kernel and writes past every check of the core with it: the tables of the core are not the package's, only those it enters with Db::addSchema() are
 	 *											- Db::rows( array &$appData, string $sql, array $params = [] ): array: all rows of a question - a package is code with the rights of the kernel and writes past every check of the core with it: the tables of the core are not the package's, only those it enters with Db::addSchema() are
+	 *											- Db::transaction( array &$appData, callable $work ): mixed: one write transaction (BEGIN IMMEDIATE) for a package: $work( PDO $pdo ) runs under the write lock, what it answers is the answer, and the changes are committed when it returns; what it throws takes everything back and goes on. The write ways of the core - Logbook::add(), Records::add() - join it, and a transaction that is open already is joined in a savepoint, so that what $work throws takes back what it wrote and nothing else. Clients::add(), Clients::change() and the deletion of a client begin a transaction of their own and are refused inside one
 	 *											- Erasure::add( array &$appData, array $spec ): bool: enter what a package holds of a client that goes with it
 	 *											- Erasure::peel( callable $run, string $table, string $column, int $client, array $only = [] ): int: delete the rows of a table of a client that name themselves, the rows nobody names first
 	 *											- Format::country( string $code, string $locale ): string: the name of a country in a language
@@ -155,6 +162,7 @@ namespace Nino\Modules {
 	 *											- Logbook::find( array &$appData, string $source, string $kind, array $where, int $limit = 50 ): array: the entries of a source and a kind
 	 *											- Logbook::scrub( string $value ): string: a text made fit for a sentence of the logbook
 	 *											- Logbook::who( array &$appData ): string: the account that is signed in, or system
+	 *											- Logbook::VALUE = 200: the most characters of a value of an entry and of the address of its author
 	 *											- Mail::deliver( array &$appData, array $mails, string $about, bool $many = false, string $key = '', string $kind = 'client', ?array &$ids = null ): string|int: hand mails to the outbox
 	 *											- Mail::addWords( array &$appData, string $root, array $opts = [] ): bool: enter the root of the words of the mails of a package
 	 *											- Erasure::HOLDS = '/crm/client/holds'
@@ -166,24 +174,51 @@ namespace Nino\Modules {
 	 *											- Projects::get( array &$appData, string $id ): ?array: a project
 	 *											- Projects::named( string $id, string $title ): string: the name a project is shown by
 	 *											- Projects::ofClient( array &$appData, string $clientNumber ): array: the projects of a client
+	 *											- Projects::list( array &$appData, ?string $clientNumber = null, bool $openOnly = false, string $search = '' ): array: the projects, the newest first, of one client (its number) or of all, the open ones only where asked, those whose title or number holds the search text; each with the figures the packages add, its phase and its star
+	 *											- Projects::sharedWith( array &$appData, int $clientId ): array: the projects released to a client that are not its own, the earliest release first - [] for an id that is none and for a release whose project is gone
+	 *											- Projects::waiting( array &$appData, string $project, int $clientId ): ?array: what holds the files of a project back from its client, as the packages say it (key, id, label, detail), null where nothing does or the project is ''; the project is one that is there - what the listeners are told is the text as it was given
+	 *											- Projects::exists( array &$appData, string $id ): bool: whether a project is there, read from the disk at the time of the call and not from what the request kept; false for an id that is none and for a type that is not there, a \RuntimeException for a type that cannot be read - never "there"; true of the moment it was read, no lock: asked inside Db::transaction() it is as sure as the transaction
+	 *											- Wipe::unfinished( array &$appData ): bool: whether a run of the test phase is not finished (the row wiping.run is there, readable or not); asked inside Db::transaction() it is true of the moment the package writes - where it is true the package makes nothing; a database that cannot be read throws the \PDOException
 	 *											- Projects::titles( array &$appData ): array: the titles of all projects, by id
 	 *											- Records::of( array &$appData, int $clientId, ?string $kind = null, ?string $purpose = null ): array: the records of a client
 	 *											- Records::ofClients( array &$appData, array $ids, string $kind ): array: the records of many clients
 	 *											- Records::names( array &$appData, string $thing, string $id ): bool: whether a record names a thing
+	 *											- Records::AGENT = 300: the most characters of the browser a record keeps
+	 *											- Records::addKind( array &$appData, array $spec ): bool: enter a kind of record a package writes - package, kind, thing, purposes, logbook, parent, foreign, owner, label; false, with a warning, where the description is refused
+	 *											- Records::add( array &$appData, array $input ): array|string: keep a record in a transaction of its own (or in a savepoint of the transaction that is open), the record as of() has it or why not: kind, origin, client, member, ref, at, thing, project, purpose, parent, logbook, shown
+	 *											- Records::insert( array &$appData, PDO $pdo, array $input ): array|string: keep a record on the connection of the core, in the transaction the caller holds - as add() answers; connection for a connection that is not the core's
 	 *											- Sequences::add( array &$appData, array $spec ): bool: enter a number sequence
 	 *											- Sequences::next( array &$appData, PDO $pdo, string $category, int $year, int $start = 1 ): int: take the next number inside a transaction
 	 *											- Sequences::upcoming( array &$appData, string $category, int $year, int $start = 1 ): int: the number the next one would get, taken or not
+	 *											- Register::owned( array &$appData, mixed $package, mixed $value, ?int $arguments = null, array $reference = [] ): bool: whether a value is a callable of the package - [ class, method ] or class::method, public and static, the class in the namespace of the feature and both in its folder; anything else is no
+	 *											- Register::package( array &$appData, mixed $key ): ?array: who a package is - key, folder and space for a slug that is the key of a feature that is on and none of the first words of the core, else null
 	 *											- Settings::add( array &$appData, array $keys ): bool: enter the settings of a package
 	 *											- Settings::all( array &$appData ): array: all settings
 	 *											- Settings::get( array &$appData, string $key ): string: one setting
 	 *											- Settings::oneOf( string $key, string $value, array $words ): array|string: the rule of a setting that is one of a list of words
 	 *											- Settings::start( array &$appData, string $category ): int: the start number of a category
+	 *											- Settings::set( array &$appData, string $key, mixed $value ): string|true: write a setting that passes the rule of its key - a key nobody entered is unknown, a value that fails is value:<key>, a key that is read only is refused - and tell the packages; the settings of the core are keys like the others, and a package writes its own
+	 *											- Settings::note( string $key, string $value ): array|string: the rule of a text with line breaks of at most 2000 characters, as a key of a package takes it: the text, or [ 'value:<key>' ]
+	 *											- Settings::line( string $key, string $value, int $most ): array|string: the rule of one line of plain text of at most $most characters, which may be empty
+	 *											- Settings::flag( string $key, string $value ): array|string: the rule of a switch, '0' or '1'
+	 *											- Settings::host( string $key, string $value ): array|string: the rule of a host, in lower case, or empty for none
+	 *											- Settings::validHost( string $host ): bool: whether a text is a name a host setting may hold
+	 *											- Settings::isSiteHost( array &$appData, string $host ): bool: whether a name is the host of the website, which a host setting may not be
 	 *											- Settings::ownerName( array &$appData ): string: the name of the owner
 	 *											- Settings::readOnly( array &$appData, string $key ): string: one setting read through a connection that only reads, '' where it cannot be read - what a caller that decides by the answer must not do with an empty one
 	 *											- Settings\Api::SAVE = '/crm/settings/save'
 	 *											- Status::add( array &$appData, array $spec ): bool: enter a line of the status
 	 *											- Surface::addTexts( array &$appData, string $directory, array $opts = [] ): bool: the words of a package for the surface
+	 *											- Surface::plain( array &$request, int $status, string $body ): void: answer a request with a plain text of a status from 100 to 599, no file, not kept by a cache; another status is the answer 500 and a warning
+	 *											- Surface::page( array &$appData, array &$request, string $app ): void: the page of the surface or of an app that was entered, under the gate of the surface: the login for nobody, the page that says so for an account without the permission of the CRM; an app nobody entered is the page of the surface
 	 *											- Surface\Data::add( array &$appData, array $source, array $opts = [] ): bool: what a package adds to the data block of the page
+	 *											- Surface\Apps::add( array &$appData, array $spec ): bool: enter an app of a package - package, key, route, scope, manifest, values, icon; the same description twice is as good as once; false, with a warning, for a key or a route another app has
+	 *											- Surface\Icons::add( array &$appData, array $spec ): bool: enter the icon of an app - package, key, prefix, slot, route, letters or shape, keep; false, with a warning, where the description is refused
+	 *											- Surface\Icons::registerIcons( array &$appData, string $app, ?string $class = null ): bool: register the routes of the icon of an app that was entered (its class is one of the package)
+	 *											- Surface\App::COLOURS = {"page":"#f3f5f7","bar":"#ffffff","page-dark":"#14181d","bar-dark":"#1c2127"}: the colours of the surface a manifest names
+	 *											- Surface\App::values( array &$appData, string $dir, string $app = 'crm' ): array: the tokens the head of a page of an app is filled with - the manifest, the icon for iOS, the colours of the bar and the title
+	 *											- Surface\App::json( array $document ): string: the json of a manifest, its strings with their brackets as \u005b and \u005d, so that a fill or a shortcode in a name is not read
+	 *											- Surface\App::icons( array &$appData, string $dir, string $app = 'crm' ): array: the icons of the manifest of an app
 	 *											- Surface\Scripts::add( array &$appData, string $name, string $file, array $opts = [] ): bool: a script of a package
 	 *											- Surface\Scripts::addStyle( array &$appData, string $name, string $file, array $opts = [] ): bool: a style sheet of a package
 	 *											- Surface\Texts::add( array &$appData, string $directory, array $opts = [] ): bool: the words of a package for the surface
@@ -192,15 +227,15 @@ namespace Nino\Modules {
 	 *											- Surface\Texts::all( array &$appData ): array: all words in the language of the request
 	 *											- Values::START = '/crm/element/start'
 	 *											- Values::addType( array &$appData, array $spec ): bool: enter an element type of the values screen
-	 *											- Values::permit( array &$appData, array &$request, string $perm ): bool: whether the account holds the permission - where not, the refusal is the answer (the bridge to Admin::guardPerm()); the first thing an action of a package does
-	 *											- Values::posted(): array: the data of the action as the workbench posts them (the bridge to Admin::postData())
-	 *											- Values::string( array $data, string $key, string $default = '' ): string: a posted text, with a default (the bridge to Admin::postString())
-	 *											- Values::scoped( array &$appData, string $prefix, string $perm ): bool: the bridge to Admin::scoped(): whether the account holds the permission for the fields below a prefix
-	 *											- Values::workbench( array &$appData ): bool: make sure the shell of the workbench is loaded; the endpoint does it before every action, a package that calls the three bridges outside an action asks it first
+	 *											- Values::permit( array &$appData, array &$request, string $perm ): bool: whether the account holds the permission - where not, the refusal is the answer (413 post_too_large or 403 csrf with no valid token, also on a route that has the token guard off for any method but GET, HEAD and OPTIONS, 401 session with no account, 403 not_allowed without the permission): the guard of the kernel, \Nino\Auth::guard(), asked in this one place, and for a request it lets pass the daily backup (Backups::maybeRun(), once a day, at the most once for a request, never for a request the guard refused - one that passed the guard of the endpoint has asked for it, also where the action then refuses it for a permission of its own); it writes no line of the log and loads no base texts; the first thing an action of a package does
+	 *											- Values::posted(): array: the data of the action as the workbench posts them - the field data of the post, read as json, which the endpoint fills with the body it decoded for the length of the call; [] for anything that is no object
+	 *											- Values::string( array $data, string $key, string $default = '' ): string: a posted value as text, never a cast (\Nino\Http::string()): a text is itself, a whole or a decimal number is its text, anything else is the default; not trimmed
+	 *											- Values::scoped( array &$appData, string $prefix, string $perm ): bool: whether the account holds the permission for the fields below a prefix (\Nino\Auth::scoped()): an account that was described in detail for the panel needs the permission itself, any other holds what its door gives
+	 *											- Values::workbench( array &$appData ): bool: make sure the shell of the workbench is loaded; the endpoint does it before every action, a package that reads the post as the workbench does or calls the may*() calls of the Elements panel outside an action asks it first
 	 *											- Wipe::add( array &$appData, array $spec ): bool: enter what a package removes in the test phase
 	 *											- Wipe::peel( callable $run, string $table, string $column ): int: delete the rows of a table that name themselves
 	 *											THE NAMES A SCRIPT OF A PACKAGE CALLS under Nino.crm (the script of the surface, after the core's own), held by the script suite like the list above: the points a package registers at and the kit it draws with -
-	 *											Nino.crm.kit.make(; Nino.crm.state.own(; Nino.crm.keys.add(; Nino.crm.menu.add(; Nino.crm.pages.add(; Nino.crm.overview.addTile(; Nino.crm.wipe.addCount(; Nino.crm.cards.addTab(; Nino.crm.cards.addFact( ) - and the members of the kit that Nino.crm.kit.make( name ) gives: kit.append(; kit.ask(; kit.badge(; kit.card(; kit.cardList(; kit.clear(; kit.clientField(; kit.dmy(; kit.el(; kit.formList(; kit.formOf(; kit.format.locale(; kit.has(; kit.kv(; kit.link(; kit.menu(; kit.note(; kit.submitter(; kit.t(; kit.toast(; kit.unsaver(; kit.valuesOfForm(; kit.api(; kit.call(; kit.crumb(; kit.search(; kit.sortHead(; kit.keepSearch(; kit.refuseAt(; kit.failed(; kit.errorText(; kit.saver(; kit.reveal(; kit.loading(; kit.loadFailed(; kit.data(; kit.dialog(; kit.head( ). The kit that Nino.crm.kit.make( name ) gives has exactly these members, held against what the core hands over at run time, name for name (THE MEMBERS OF THE KIT): kit.PAGE_SIZE kit.PHONE kit.api kit.append kit.ask kit.badge kit.call kit.card kit.cardBody kit.cardList kit.cardTabs kit.charCount kit.clear kit.clientField kit.clientTitle kit.copyText kit.crumb kit.data kit.dialog kit.dmy kit.el kit.errorText kit.extra kit.extraText kit.failed kit.formList kit.formOf kit.format kit.has kit.head kit.headChoice kit.headHasAction kit.headItems kit.headLines kit.headParts kit.hm kit.keepRoles kit.keepSearch kit.key kit.kv kit.link kit.loadFailed kit.loading kit.menu kit.note kit.pagerOf kit.phone kit.pickerClients kit.post kit.projectLabel kit.projectNo kit.projectText kit.quietField kit.quietText kit.recordWho kit.refresh kit.refuseAt kit.refusedText kit.reveal kit.route kit.saveFrom kit.saver kit.search kit.settingsOrdered kit.showLink kit.showRecord kit.sitePage kit.sortHead kit.stamp kit.step kit.submitter kit.t kit.toast kit.today kit.unsaver kit.valuesOfForm kit.wordOf kit.words kit.workbench. The object a page of a package is given when it draws (Nino.crm.pages.add(), the function draw( inner, where )) is the kit of the page and has exactly these members, held the same way (THE MEMBERS OF THE OBJECT OF A PAGE): inner.PAGE_SIZE inner.PHONE inner.alive inner.api inner.append inner.arm inner.ask inner.badge inner.call inner.card inner.cardBody inner.cardList inner.cardTabs inner.charCount inner.clear inner.clientField inner.clientTitle inner.copyText inner.crumb inner.data inner.dialog inner.dmy inner.el inner.errorText inner.extra inner.extraText inner.failed inner.form inner.formList inner.formOf inner.format inner.has inner.head inner.headChoice inner.headHasAction inner.headItems inner.headLines inner.headParts inner.hm inner.hostCard inner.keepRoles inner.keepSearch inner.kv inner.link inner.loadFailed inner.loading inner.main inner.menu inner.mine inner.note inner.pagerOf inner.phone inner.pickerClients inner.post inner.projectLabel inner.projectNo inner.projectText inner.quietField inner.quietText inner.recordWho inner.refresh inner.refuseAt inner.refusedText inner.release inner.reveal inner.route inner.saveFrom inner.saver inner.search inner.settingsOrdered inner.showLink inner.showRecord inner.sitePage inner.sortHead inner.stamp inner.statusLine inner.step inner.submitter inner.t inner.title inner.toast inner.today inner.unsaver inner.valuesOfForm inner.wordOf inner.words inner.workbench - inner.alive( ) says whether the page is still the one shown, inner.main is the node the page is drawn in, inner.arm( ) and inner.release( ) hold and let go of a form that was not stored. A name that is not in these lists is not the core's to give. What else is under Nino.crm is for the core's own scripts.
+	 *											Nino.crm.kit.make(; Nino.crm.state.own(; Nino.crm.keys.add(; Nino.crm.menu.add(; Nino.crm.pages.add(; Nino.crm.overview.addTile(; Nino.crm.wipe.addCount(; Nino.crm.cards.addTab(; Nino.crm.cards.addFact(; Nino.crm.cards.define(; Nino.crm.cards.addHead(; Nino.crm.overview.addBlock(; Nino.crm.overview.addNeed(; Nino.crm.overview.addData(; Nino.crm.settings.addTab(; Nino.crm.settings.addSection(; Nino.crm.search.add(; Nino.crm.lists.addColumn(; Nino.crm.lists.addMark(; Nino.crm.logbook.addKind(; Nino.crm.setup.addStep(; Nino.crm.apps.add(; Nino.crm.kit.publish( ) - and the members of the kit that Nino.crm.kit.make( name ) gives: kit.append(; kit.ask(; kit.badge(; kit.card(; kit.cardList(; kit.clear(; kit.clientField(; kit.dmy(; kit.el(; kit.formList(; kit.formOf(; kit.format.locale(; kit.has(; kit.kv(; kit.link(; kit.menu(; kit.note(; kit.submitter(; kit.t(; kit.toast(; kit.unsaver(; kit.valuesOfForm(; kit.api(; kit.call(; kit.crumb(; kit.search(; kit.sortHead(; kit.keepSearch(; kit.refuseAt(; kit.failed(; kit.errorText(; kit.saver(; kit.reveal(; kit.loading(; kit.loadFailed(; kit.data(; kit.dialog(; kit.head(; kit.format.money(; kit.format.parseMoney(; kit.format.rate( ). The kit that Nino.crm.kit.make( name ) gives has exactly these members, held against what the core hands over at run time, name for name (THE MEMBERS OF THE KIT): kit.PAGE_SIZE kit.PHONE kit.api kit.append kit.ask kit.badge kit.call kit.card kit.cardBody kit.cardList kit.cardTabs kit.charCount kit.clear kit.clientField kit.clientTitle kit.copyText kit.crumb kit.data kit.dialog kit.dmy kit.el kit.errorText kit.extra kit.extraText kit.failed kit.formList kit.formOf kit.format kit.has kit.head kit.headChoice kit.headHasAction kit.headItems kit.headLines kit.headParts kit.hm kit.keepRoles kit.keepSearch kit.key kit.kv kit.link kit.loadFailed kit.loading kit.menu kit.note kit.pagerOf kit.phone kit.pickerClients kit.post kit.projectLabel kit.projectNo kit.projectText kit.quietField kit.quietText kit.recordWho kit.refresh kit.refuseAt kit.refusedText kit.reveal kit.route kit.saveFrom kit.saver kit.search kit.settingsOrdered kit.showLink kit.showRecord kit.sitePage kit.sortHead kit.stamp kit.step kit.submitter kit.t kit.toast kit.today kit.unsaver kit.valuesOfForm kit.wordOf kit.words kit.workbench. The object a page of a package is given when it draws (Nino.crm.pages.add(), the function draw( inner, where )) is the kit of the page and has exactly these members, held the same way (THE MEMBERS OF THE OBJECT OF A PAGE): inner.PAGE_SIZE inner.PHONE inner.alive inner.api inner.append inner.arm inner.ask inner.badge inner.call inner.card inner.cardBody inner.cardList inner.cardTabs inner.charCount inner.clear inner.clientField inner.clientTitle inner.copyText inner.crumb inner.data inner.dialog inner.dmy inner.el inner.errorText inner.extra inner.extraText inner.failed inner.form inner.formList inner.formOf inner.format inner.has inner.head inner.headChoice inner.headHasAction inner.headItems inner.headLines inner.headParts inner.hm inner.hostCard inner.keepRoles inner.keepSearch inner.kv inner.link inner.loadFailed inner.loading inner.main inner.menu inner.mine inner.note inner.pagerOf inner.phone inner.pickerClients inner.post inner.projectLabel inner.projectNo inner.projectText inner.quietField inner.quietText inner.recordWho inner.refresh inner.refuseAt inner.refusedText inner.release inner.reveal inner.route inner.saveFrom inner.saver inner.search inner.settingsOrdered inner.showLink inner.showRecord inner.sitePage inner.sortHead inner.stamp inner.statusLine inner.step inner.submitter inner.t inner.title inner.toast inner.today inner.unsaver inner.valuesOfForm inner.wordOf inner.words inner.workbench - inner.alive( ) says whether the page is still the one shown, inner.main is the node the page is drawn in, inner.arm( ) and inner.release( ) hold and let go of a form that was not stored. A name that is not in these lists is not the core's to give. What else is under Nino.crm is for the core's own scripts.
 	 *
 	 *	@package					Dape/Nino
 	 */
@@ -208,6 +243,15 @@ namespace Nino\Modules {
 
 		/**	The one permission of the CRM: the panel of the workbench, the surface and the API behind it	*/
 		public const string MANAGE_PERM = '/_admin/crm/manage';
+
+		/**	Where the live file cannot be read, a restore raises the counters of the clients of the copy - the ids and the numbers - by this much above their highest: a gap is harmless, an id or a number given twice is not	*/
+		private const int ID_GAP = 1000000;
+
+		/**	The least the next number of a client is - one above the highest number a client has or had - as Clients::add() counts it (Clients::HIGHEST), asked of a file	*/
+		private const string NUMBERS = 'SELECT MAX( COALESCE( ( SELECT MAX( CAST( SUBSTR( number, 3 ) AS INTEGER ) ) FROM clients ), 0 ), COALESCE( ( SELECT next - 1 FROM sequences WHERE category = \'client\' AND year = 0 ), 0 ) ) + 1';
+
+		/**	How often a restore looks at the live file to see that it has given no id in the meantime, before it says the file is in use	*/
+		private const int LOOKS = 5;
 
 		/**
 		 *	Register the places the core owns while it is on: the number sequence of the clients, the line of the status, the words of the mails, the band at the head of every mail,
@@ -244,7 +288,7 @@ namespace Nino\Modules {
 		 *	Hand the backup a whole copy of the database: the file is copied with VACUUM INTO into the folder of the run, under the name it has below data/, the copy is checked (integrity_check and the application id, Db::backup()), and the backup packs
 		 *	the copy where the live file stands. What is not the core's is not handed over and not touched - a file that is not there, one that has nothing in it, another database, a text, a directory, and a file of the core that is cut
 		 *	off to less than its header of 72 bytes: the backup packs it as it lies, as it would without this callback, and says nothing. What is the core's and cannot be copied - it cannot be read, a writer that has written to the file holds it for longer than the wait,
-		 *	it is damaged or its copy is - throws, and the backup ends with the core named: nothing falls back to the live file. The file is opened for writing, so that a hot journal beside it is rolled back first (Db::backup()). Nothing else is made here: no folder
+		 *	it is damaged or its copy is - throws, and the backup ends with the core named: nothing falls back to the live file; before it throws, the callback lets go of the connections of the request (the connection of the core, the reader of the settings), because the backup then packs the file as it lies and opens it beside any connection that is still open. The file is opened for writing, so that a hot journal beside it is rolled back first (Db::backup()). Nothing else is made here: no folder
 		 *	below data/, no table, no row, and the connection of the request is not used
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -265,7 +309,18 @@ namespace Nino\Modules {
 			// What a replacement of a database left on the way is data of an archive and no database: it never gets into a backup, and goes before the copy is made
 			\Nino\Modules\Crm\Db::clearLeft( $args['dataDir']. '/'. $name );
 
-			\Nino\Modules\Crm\Db::backup( $args['dataDir']. '/'. $name, $args['staging']. '/'. $name, \Nino\Modules\Crm\Db::held( $appData ) );
+			try {
+				\Nino\Modules\Crm\Db::backup( $args['dataDir']. '/'. $name, $args['staging']. '/'. $name, \Nino\Modules\Crm\Db::held( $appData ) );
+			}
+			catch( \Throwable $e ) {
+
+				// The backup packs the file as it lies where this callback throws: with a connection of the request open on it, the kernel would open the file beside that connection. The connections are let go of first
+				// - the connection of the core and the reader of the settings; the request ends with the backup, and what it asks next opens them anew
+				\Nino\Modules\Crm\Db::close( $appData );
+				\Nino\Modules\Crm\Settings::release( $appData );
+
+				throw $e;
+			}
 		}
 
 		/**
@@ -275,7 +330,11 @@ namespace Nino\Modules {
 		 *	'restored': the live database is now the one of the archive. 'kept': the live database is as it was - the archive holds none, the copy of the archive is damaged, is none of the core's or is from a newer version, the live file
 		 *	is held by another process longer than the wait (five seconds), is another application's database or cannot be written, or ext/sqlite3 is not there. A live file that is damaged is overwritten page by page, one that is no database at all is replaced (see THE RESTORE; where either cannot be done the answer is kept) and the answer is restored. In every case the file of the archive and what an open copy leaves beside it are taken out of the staging,
 		 *	so that the kernel never copies a database over the live one. The copy is looked at first, whole (Db::archived()), after its mode was set to DELETE - it is the core's alone at that moment - and is written into the live
-		 *	database with the online backup of SQLite, page by page under its locks. While the connection to the live file is open nothing opens the file beside it (see THE FILE IS OPENED ONLY BY ITS CONNECTION)
+		 *	database with the online backup of SQLite, page by page under its locks. The ids and the numbers (K-0001) of the clients are never given twice, a restore included: the counters of the ids and of the numbers in the copy are raised to what
+		 *	the live file would give next (floors()) and the look is repeated until the live file has given neither in the meantime - one client made between the last look and the copy is the single case left, see floors(). A live file that
+		 *	still gives something after LOOKS looks is in use: the restore says held and writes nothing. Where the live file cannot be read - a damaged one that still opens, or one that is no database at all and is replaced - the counters are raised by a gap (ID_GAP), for a gap is harmless and an id or a number given twice is not;
+		 *	a file without a table has given none, and nothing is raised for it. So a client made after the restore has an id and a number above every one the live file gave before it, and a screen that still shows a client the restore took away
+		 *	meets nobody else. While the connection to the live file is open nothing opens the file beside it (see THE FILE IS OPENED ONLY BY ITS CONNECTION)
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$args				(reference) dataDir: the live data directory, staging: the folder of the extracted archive, which holds a file of data/ below data/
@@ -297,6 +356,9 @@ namespace Nino\Modules {
 			$staged = $staging. '/data/'. $name;
 			$live = $data. '/'. $name;
 			$why = '';
+
+			// For the suites: a callable in the app data is told the name of each place - a copy raised, a file written, cleared, renamed
+			$at = is_callable( $appData['./crm/restore/at'] ?? null ) === true ? $appData['./crm/restore/at'] : null;
 
 			// What an earlier replacement left on the way goes first, whichever way this one goes
 			\Nino\Modules\Crm\Db::clearLeft( $live );
@@ -342,7 +404,8 @@ namespace Nino\Modules {
 				elseif( is_link( $live ) === true )
 					$why = 'link';
 				elseif( $kind === 'foreign' && $detail === 'garbage' )
-					$why = \Nino\Modules\Crm\Db::replace( $staged, $live, is_callable( $appData['./crm/restore/at'] ?? null ) === true ? $appData['./crm/restore/at'] : null, is_string( $appData['./crm/restore/locks'] ?? null ) === true ? $appData['./crm/restore/locks'] : null );
+					// A file that is no database has no id and no number to read: the copy is raised by the gap, as for a live file that cannot be read
+					$why = self::raised( $staged, null ) === false ? 'live' : \Nino\Modules\Crm\Db::replace( $staged, $live, $at, is_string( $appData['./crm/restore/locks'] ?? null ) === true ? $appData['./crm/restore/locks'] : null );
 				elseif( in_array( $kind, [ 'foreign', 'unreadable' ], true ) === true )
 					$why = 'live';
 				elseif( $state === 'busy' )
@@ -353,15 +416,37 @@ namespace Nino\Modules {
 					$to = null;
 
 					try {
-						$from = new \SQLite3( $staged, SQLITE3_OPEN_READONLY );
 						$to = new \SQLite3( $live );
-						$from->enableExceptions( true );
 						$to->enableExceptions( true );
 						$to->busyTimeout( \Nino\Modules\Crm\Db::BUSY );
-						$from->backup( $to );
+
+						// The copy comes with the ids and the numbers above every one the live file has given: the counters of the copy are raised to what the live file would give, and the look is repeated until the live file has given
+						// neither in the meantime (a client that is made between the last look and the copy is the only one this cannot see, see floors()). A file that still gives after LOOKS looks is in use
+						$settled = false;
+
+						for( $look = 0, $floors = self::floors( $to ); $look < self::LOOKS && $settled === false; $look++ ) {
+
+							if( self::raised( $staged, $floors ) === false )
+								throw new \RuntimeException( 'the counters of the copy' );
+
+							if( $at !== null )
+								$at( 'raised' );
+
+							$seen = self::floors( $to );
+							$settled = $seen === $floors;
+							$floors = $seen;
+						}
+
+						if( $settled === false )
+							$why = 'held';
+						else {
+							$from = new \SQLite3( $staged, SQLITE3_OPEN_READONLY );
+							$from->enableExceptions( true );
+							$from->backup( $to );
+						}
 
 						// A file that was damaged is whole after this or it is not written: the check is asked of the connection that wrote, not of the file
-						if( $state === 'damaged' && $to->querySingle( 'PRAGMA integrity_check' ) !== 'ok' )
+						if( $why === '' && $state === 'damaged' && $to->querySingle( 'PRAGMA integrity_check' ) !== 'ok' )
 							$why = 'damagedlive';
 					}
 					catch( \Throwable $e ) {
@@ -390,6 +475,78 @@ namespace Nino\Modules {
 			$appData['./crm/restore'][$staging] = [ 'answer' => $why === '' ? 'restored' : 'kept', 'why' => $why ];
 
 			return $appData['./crm/restore'][$staging]['answer'];
+		}
+
+		/**
+		 *	The ids and the numbers of the clients are never given twice, and a restore brings a file whose counters are the ones of its day: what the live file would give next is read - the next id (the counter of the ids, or one
+		 *	above the highest id it has, whichever is more) and the least the next number is (one above the highest number a client has or had, as Clients::add() counts it) - and the copy is raised to both before it is written (raised()).
+		 *	Where the live file cannot be read - a damaged one that still opens - there is no floor, and the copy is raised by a gap instead (ID_GAP). A file with no table at all - one that was never used, or was made empty - has given
+		 *	nothing: its floors are 0 and the copy is raised by nothing. A file that another process holds is no case for this: the lock is asked for, and the restore says it is held.
+		 *
+		 *	The one window there is: the file cannot be held from the look to the copy (the online backup does nothing inside a transaction that holds the destination), so a client made in the moments between the last look
+		 *	and the copy is replaced by the copy, and the next client may have the id and the number it had. The restore repeats the look until the live file has given neither in the meantime, which leaves that single step
+		 *
+		 *	@param		\SQLite3		$live					The connection to the live file, with the busy timeout set
+		 *
+		 *	@return 	array|null								[ the next id, the least the next number ]; null where the file could not be read
+		 *
+		 *	@throws		\SQLite3Exception						The file is held by another process
+		 */
+		private static function floors( \SQLite3 $live ): ?array {
+
+			try {
+				return [
+					(int) $live->querySingle( 'SELECT MAX( COALESCE( ( SELECT next FROM sequences WHERE category = \''. \Nino\Modules\Crm\Clients::CATEGORY. '\' AND year = '. \Nino\Modules\Crm\Clients::ID_YEAR. ' ), 1 ), COALESCE( ( SELECT MAX( id ) FROM clients ), 0 ) + 1 )' ),
+					(int) $live->querySingle( self::NUMBERS ),
+				];
+			}
+			catch( \SQLite3Exception $e ) {
+
+				if( preg_match( '/lock|busy/i', $e->getMessage() ) === 1 )
+					throw $e;
+			}
+
+			// A file that holds no table has given nothing; one that does and cannot be asked is damaged, and its floors are not known
+			try {
+				return (int) $live->querySingle( 'SELECT COUNT(*) FROM sqlite_master' ) === 0 ? [ 0, 0 ] : null;
+			}
+			catch( \SQLite3Exception $e ) {
+
+				if( preg_match( '/lock|busy/i', $e->getMessage() ) === 1 )
+					throw $e;
+
+				return null;
+			}
+		}
+
+		/**
+		 *	Raise the counters of the clients in the copy that waits in the staging - the ids and the numbers - to the floors of the live file (see floors()), or above their highest in the copy by ID_GAP where there are none
+		 *
+		 *	@param		string		$staged				The copy
+		 *	@param		array|null	$floors				As floors() answers
+		 *
+		 *	@return 	bool											Whether the counters of the copy are raised
+		 */
+		private static function raised( string $staged, ?array $floors ): bool {
+
+			try {
+				$copy = new \PDO( 'sqlite:'. $staged, null, null, [ \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION ] );
+				$highest = (int) $copy->query( 'SELECT COALESCE( MAX( id ), 0 ) + 1 FROM clients' )->fetchColumn();
+				$counter = $copy->query( 'SELECT next FROM sequences WHERE category = \''. \Nino\Modules\Crm\Clients::CATEGORY. '\' AND year = '. \Nino\Modules\Crm\Clients::ID_YEAR )->fetchColumn();
+				$number = (int) $copy->query( self::NUMBERS )->fetchColumn();
+				$gap = $floors === null ? self::ID_GAP : 0;
+				$raise = $copy->prepare( 'INSERT INTO sequences ( category, year, next ) VALUES ( :category, :year, :next ) ON CONFLICT( category, year ) DO UPDATE SET next = MAX( next, excluded.next )' );
+
+				$raise->execute( [ 'category' => \Nino\Modules\Crm\Clients::CATEGORY, 'year' => \Nino\Modules\Crm\Clients::ID_YEAR, 'next' => max( $highest, is_numeric( $counter ) === true ? (int) $counter : 1, $floors[0] ?? 0 ) + $gap ] );
+
+				// The counter of the numbers of the clients (year 0) holds the number a deleted client spent, plus one: the next number is one above the highest of the clients there are and of this counter
+				$raise->execute( [ 'category' => \Nino\Modules\Crm\Clients::CATEGORY, 'year' => 0, 'next' => max( $number, $floors[1] ?? 0 ) + $gap ] );
+
+				return true;
+			}
+			catch( \PDOException $e ) {
+				return false;
+			}
 		}
 
 		/**

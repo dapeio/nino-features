@@ -53,6 +53,7 @@ namespace Nino\Modules\CrmProbe {
 			// A veto the suite switches on: the element of the probe is not deleted, the way a listener of the kernel's veto says it
 			\Nino\Callbacks::registerCallback( $appData, '/nino/elements/delete/crm-probe-values', [ self::class, 'veto' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/elements/crm-probe-values/update', [ self::class, 'refuse' ] );
+			\Nino\Callbacks::registerCallback( $appData, '/nino/elements/committed', [ self::class, 'committed' ] );
 
 			// One listener for every hook there is: what it was asked is kept for the suite, and it answers as the suite steers it for that hook
 			foreach( [ \Nino\Modules\Crm\Clients::ADDED, \Nino\Modules\Crm\Clients::CHANGED, \Nino\Modules\Crm\Clients::ACTIVE, \Nino\Modules\Crm\Erasure::HOLDS, \Nino\Modules\Crm\Erasure::DELETED, \Nino\Modules\Crm\Wipe::WIPED,
@@ -92,6 +93,28 @@ namespace Nino\Modules\CrmProbe {
 			if( $hook === \Nino\Modules\Crm\Wipe::WIPED && ( $appData['./crm-probe/row-at-told'] ?? false ) === true )
 				$appData['./crm-probe/deleted-before'][] = (int) ( \Nino\Modules\Crm\Db::row( $appData, 'SELECT COUNT(*) AS n FROM zz_deleted' )['n'] ?? -1 );
 
+			// What the suite asks for: a package holds a project from the moment a process of its own names it in an item of the probe. The first question of the process is answered as things stand, then the process says it has
+			// asked (the file $signal-asked) and waits for the word to go ($signal-go), so that the item is made after the question and before the write lock; every question after that finds the item
+			if( $hook === \Nino\Modules\Crm\Projects::HOLDS && is_string( $appData['./crm-probe/window'] ?? null ) === true && is_array( $argument ) === true ) {
+
+				$named = static function() use ( &$appData, $argument ): bool { return \Nino\Modules\Crm\Db::row( $appData, 'SELECT id FROM crm_probe_items WHERE label = :label', [ 'label' => (string) ( $argument['project'] ?? '' ) ] ) !== null; };
+				$holding = $named();
+
+				if( count( $appData['./crm-probe/told'][$hook] ) === 1 ) {
+					touch( $appData['./crm-probe/window']. '-asked' );
+
+					for( $wait = 0; is_file( $appData['./crm-probe/window']. '-go' ) === false && $wait < 120000; $wait++ ) {
+						clearstatcache();
+						usleep( 1000 );
+					}
+				}
+
+				if( $holding === true )
+					$argument['holds'][] = [ 'key' => 'crm-probe', 'count' => 1, 'delete' => true, 'why' => 'an item of the probe names the project', 'names' => 'Items' ];
+
+				return $argument;
+			}
+
 			// What the suite asks for: the process ends when the first project is deleted
 			if( $hook === \Nino\Modules\Crm\Projects::REMOVED && ( $appData['./crm-probe/removed-kills'] ?? false ) === true )
 				posix_kill( getmypid(), 9 );
@@ -101,10 +124,13 @@ namespace Nino\Modules\CrmProbe {
 				posix_kill( getmypid(), 9 );
 			$steer = $appData['./crm-probe/steer'][$hook] ?? [];
 
-			if( ( $steer['throw'] ?? false ) === 'pdo' )
+			// A question that breaks the listener from the one after throw_after (none: from the first)
+			$breaks = count( $appData['./crm-probe/told'][$hook] ) > (int) ( $steer['throw_after'] ?? 0 );
+
+			if( $breaks === true && ( $steer['throw'] ?? false ) === 'pdo' )
 				throw new \PDOException( 'the probe breaks the database' );
 
-			if( ( $steer['throw'] ?? false ) === true )
+			if( $breaks === true && ( $steer['throw'] ?? false ) === true )
 				throw new \RuntimeException( 'the probe breaks' );
 
 			if( is_array( $argument ) === false || count( $appData['./crm-probe/told'][$hook] ) <= (int) ( $steer['after'] ?? 0 ) )
@@ -126,14 +152,36 @@ namespace Nino\Modules\CrmProbe {
 
 			if( ( $appData['./crm-probe/veto'] ?? false ) !== false ) {
 
-				// A veto that gives a reason says it, one that does not leaves the word of the kernel
+				// A veto that gives a reason says it, one that does not leaves the word of the kernel, and one that says it under an @ is not heard
 				if( $appData['./crm-probe/veto'] === 'reason' )
 					trigger_error( 'The probe keeps it.' );
+				elseif( $appData['./crm-probe/veto'] === 'quiet' )
+					@trigger_error( 'The probe keeps it quietly.' );
 
 				return false;
 			}
 
 			return $typeData;
+		}
+
+		/**
+		 *	A listener of the kernel's hook for a change that was written, which warns when the suite says so: './crm-probe/warn' is loud (a warning of php) or quiet (the same under an @). It counts the changes it was told of
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		mixed			&$change
+		 *
+		 *	@return 	mixed
+		 */
+		public static function committed( array &$appData, mixed &$change ): mixed {
+
+			$appData['./crm-probe/committed'] = (int) ( $appData['./crm-probe/committed'] ?? 0 ) + 1;
+
+			if( ( $appData['./crm-probe/warn'] ?? '' ) === 'loud' )
+				trigger_error( 'The probe warns after the change.', E_USER_WARNING );
+			elseif( ( $appData['./crm-probe/warn'] ?? '' ) === 'quiet' )
+				@trigger_error( 'The probe warns quietly after the change.', E_USER_WARNING );
+
+			return $change;
 		}
 
 		/**

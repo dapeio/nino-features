@@ -5,7 +5,7 @@ namespace Nino\Modules\Crm {
 
 	/**
 	 *	Db		The SQLite layer of the core: one file, /data/crm.sqlite, one connection for each file and request, kept in $appData. The core's schema is
-	 *				Db/schema.php, whole, version 1; a package that has tables of its own enters them with addSchema() - key, version, the tables it owns and the
+	 *				Db/schema.php, whole, version 2; a package that has tables of its own enters them with addSchema() - key, version, the tables it owns and the
 	 *				file that holds the statements - in its init(), and Db::ensure() makes or raises them in a transaction of their own on the first use of the
 	 *				connection. The register of the schemas of the file is the table schema_versions: a row for each package, the version it made and the tables it
 	 *				owns, so that a package that is switched off or removed leaves its rows and tables where they are and the core knows them as orphans() - and can
@@ -33,7 +33,7 @@ namespace Nino\Modules\Crm {
 
 		/**	The key of the core in the register of the schemas, and the version of its schema (Db/schema.php)	*/
 		public const string CORE = 'crm';
-		public const int VERSION = 1;
+		public const int VERSION = 2;
 
 		/**	The tables the core makes: no package may have one of these names	*/
 		public const array TABLES = [ 'schema_versions', 'clients', 'settings', 'sequences', 'records', 'project_states', 'project_shares', 'tasks', 'logbook', 'owner_devices' ];
@@ -1573,6 +1573,131 @@ namespace Nino\Modules\Crm {
 			self::drop( $appData );
 
 			return $statement->rowCount();
+		}
+
+		/**
+		 *	One write transaction for a package: BEGIN IMMEDIATE takes the write lock first, $work runs with the connection of the core and what it answers is the answer of this call, and the changes are committed
+		 *	when it returns. What $work reads and what it writes are one step: a question "is it still there?" that it asks under the lock is not changed by another process before the write, which is what
+		 *	a question asked before BEGIN is not. The write ways of the core join the transaction that is open - Logbook::add() and Records::add() write in a savepoint of it, as they do inside the transaction of
+		 *	a deletion - and they are one with it: what $work throws takes back everything of it, theirs included.
+		 *
+		 *	Nested is joined: where a transaction is open already - one of this method, or one that the core began (a deletion, the making of a client) - $work runs in a savepoint of it, and what it throws takes back what
+		 *	it wrote and nothing else, the transaction of the caller is the caller's to end. $work throws: ROLLBACK (or the return to the savepoint) and the same throwable goes on. A refusal is not a throwable:
+		 *	a $work that answers a refusal has written nothing, or answers it with a throw. The core's own writes that begin a transaction of their own - Clients::add(), Clients::change(), the deletion of a client and the
+		 *	test phase - are refused inside one ("cannot start a transaction within a transaction"): they are not called from $work.
+		 *
+		 *	$work never ends the transaction itself, with COMMIT, END or ROLLBACK: it is the call's to end. A $work that did is a fault - what it wrote before is kept (COMMIT) or lost (ROLLBACK) as it ended it, the lock is
+		 *	not held for what comes after, and the call throws a \LogicException and gives no answer - and a package that wants a write back throws.
+		 *
+		 *	The file is the core's connection and nobody else's: $work writes through the \PDO it is handed and never opens the file itself. A package that waits for the lock longer than BUSY gets the \PDOException
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		callable	$work					( \PDO $pdo ): mixed
+		 *
+		 *	@return 	mixed											What $work answered
+		 *
+		 *	@throws		\PDOException						The lock was not got in time, or the database refused; what $work throws, as it threw it
+		 *	@throws		\LogicException					$work ended the transaction itself
+		 */
+		public static function transaction( array &$appData, callable $work ): mixed {
+
+			$pdo = self::pdo( $appData );
+			$savepoint = self::begin( $pdo );
+
+			try {
+				$answer = $work( $pdo );
+
+				// A $work that ended the transaction itself (COMMIT, END or ROLLBACK) has taken the write lock away from what follows it, and what it wrote is kept or lost as it ended it: that is a fault of the package, and
+				// the call says so
+				if( self::open( $pdo ) === false )
+					throw new \LogicException( 'Crm: the work of a transaction ended it' );
+
+				$pdo->exec( $savepoint === '' ? 'COMMIT' : 'RELEASE '. $savepoint );
+			}
+			catch( \Throwable $e ) {
+				self::back( $pdo, $savepoint );
+
+				throw $e;
+			}
+
+			// What kept() holds may have been moved by the writes of the work
+			self::drop( $appData );
+
+			return $answer;
+		}
+
+		/**
+		 *	Whether a transaction is open on the connection: asked of SQLite by beginning one, which it refuses where one is open (PDO::inTransaction() knows only of the ones PDO began itself). Where none was open the one this began is
+		 *	ended at once
+		 *
+		 *	@param		\PDO			$pdo
+		 *
+		 *	@return 	bool
+		 */
+		private static function open( \PDO $pdo ): bool {
+
+			try {
+				$pdo->exec( 'BEGIN IMMEDIATE' );
+				$pdo->exec( 'ROLLBACK' );
+
+				return false;
+			}
+			catch( \PDOException $e ) {
+				return str_contains( $e->getMessage(), 'within a transaction' );
+			}
+		}
+
+		/**
+		 *	Begin a write: the transaction with the write lock, or - where one is open already - a savepoint of it. The one place that tells the two apart, for transaction() and for the writes of the core that join
+		 *
+		 *	@param		\PDO			$pdo
+		 *
+		 *	@return 	string										'' for a transaction of its own; the name of the savepoint where one is open
+		 *
+		 *	@throws		\PDOException						The lock was not got within BUSY, or the statement was refused for another reason than that a transaction is open
+		 */
+		public static function begin( \PDO $pdo ): string {
+
+			try {
+				$pdo->exec( 'BEGIN IMMEDIATE' );
+
+				return '';
+			}
+			catch( \PDOException $e ) {
+
+				// SQLite says it in one way only: the code of a general error, and a transaction that is open. A lock that is held (5, 6) is a wait that ran out and is not joined
+				if( ( (int) ( $e->errorInfo[1] ?? 0 ) & 0xFF ) !== 1 || str_contains( $e->getMessage(), 'within a transaction' ) === false )
+					throw $e;
+			}
+
+			$pdo->exec( 'SAVEPOINT nino_write' );
+
+			return 'nino_write';
+		}
+
+		/**
+		 *	Take back what a write began with begin() wrote: the transaction, or the savepoint. Where the transaction itself is gone (the database ended it) there is nothing to go back to
+		 *
+		 *	@param		\PDO			$pdo
+		 *	@param		string		$savepoint			As begin() answered
+		 *
+		 *	@return 	bool											Whether it was taken back
+		 */
+		public static function back( \PDO $pdo, string $savepoint ): bool {
+
+			try {
+				if( $savepoint === '' )
+					$pdo->exec( 'ROLLBACK' );
+				else {
+					$pdo->exec( 'ROLLBACK TO '. $savepoint );
+					$pdo->exec( 'RELEASE '. $savepoint );
+				}
+
+				return true;
+			}
+			catch( \PDOException ) {
+				return false;
+			}
 		}
 
 		/**

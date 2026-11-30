@@ -9,7 +9,7 @@ namespace Nino\Modules\Crm {
 	 *							What goes - the movements of the clients:
 	 *							- the tables clients, records, logbook, project_shares, project_states, tasks and sequences of the database, and the tables the packages entered (add()) - and the journal rows of the deletions of single clients
 	 *								that were not finished (settings, erasing.*) -, in one transaction: where it fails, nothing is deleted. The numbers of the clients begin again (and the sequences of the packages with them); the ids of the records
-	 *								and of the logbook count on (AUTOINCREMENT), so that a screen that still shows an old one cannot write into a new one - the ids of the clients are made anew, as the table has no such counter
+	 *								and of the logbook count on (AUTOINCREMENT), so that a screen that still shows an old one cannot write into a new one - the numbers of the clients begin anew, their ids do not: the counter of the ids is a row of the sequences (Clients::ID_YEAR) that the run leaves, so that what a request read before the run, or a step of a package that finishes later, never meets a client made after it under the same id
 	 *							- the elements of the type /crm-projects (the favorites and the phases of the projects were in project_states; the projects number from 00001 again, or from the start number)
 	 *							- what a package holds outside the database, which it removes in its leftover
 	 *
@@ -164,6 +164,25 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
+		 *	The packages that ask a permission the account that is signed in lacks, for a run - the test phase or the deletion of a client -: the keys of the packages that entered the permission with perm, and crm for the one of the Elements
+		 *	panel, which the core asks for the projects. The refusal of a run says them, so that the owner knows whose right is missing and the run that did not start is not a riddle
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	array											A list of keys, each once, in the order the permissions are asked; [] where none is missing
+		 */
+		public static function lacking( array &$appData ): array {
+
+			$lacking = \Nino\Auth::checkPermission( $appData, Values::PERM ) === false ? [ \Nino\Modules\Crm\Api::CORE ] : [];
+
+			foreach( array_merge( self::entered( $appData ), Erasure::entered( $appData ) ) as $spec )
+				if( $spec['perm'] !== null && \Nino\Auth::checkPermission( $appData, (string) $spec['perm'] ) === false )
+					$lacking[] = (string) $spec['package'];
+
+			return array_values( array_unique( $lacking ) );
+		}
+
+		/**
 		 *	Whether the account that is signed in holds the permission of every panel whose data a run takes along
 		 *
 		 *	@param		array 		&$appData
@@ -197,9 +216,38 @@ namespace Nino\Modules\Crm {
 		 *	@param		array 		&$appData
 		 *	@param		array|null	&$done					The counts so far, also where a step failed
 		 *
-		 *	@return 	array|string							The counts (keys() => how many went); or why not: denied (the account may not), orphans (the data of a package that is gone is in the database), lock (another run holds it and did not let go), projects, or the key of a package whose leftover failed (step:<key>) - the database step is atomic, and a \PDOException is the database refusing, with nothing deleted
+		 *	@return 	array|string							The counts (keys() => how many went); or why not: busy (the database is held by another process and did not let go within Erasure::WAIT; nothing is deleted), stopped (the database step is done, or an earlier press did it, and another process holds the file for longer than the connection waits: the next press finishes the run), denied (the account may not), orphans (the data of a package that is gone is in the database), lock (another run holds it and did not let go), projects, or the key of a package whose leftover failed (step:<key>) - the database step is atomic, and a \PDOException is the database refusing, with nothing deleted
 		 */
 		public static function run( array &$appData, ?array &$done = null, array $forget = [], bool $discard = false ): array|string {
+
+			// A run that finds the database held by another process repeats its question for a moment and, where the file is held for longer, says busy where nothing is deleted yet and stopped where the database step is done, as the deletion of a client does
+			// (Erasure::WAIT): a press that was cut off by it is finished by the next press, whose row of the run says where it stands
+			// The run says here whether it has begun: retried() asks it where the file is held
+			/** @var bool $begun */
+			$begun = false;
+
+			return Erasure::retried( static function() use ( &$appData, &$done, &$begun, $forget, $discard ): array|string {
+
+				$done = [];
+
+				return self::ran( $appData, $done, $begun, $forget, $discard );
+			}, static function() use ( &$begun ): bool {
+				return $begun === false;
+			} );
+		}
+
+		/**
+		 *	One ask of run()
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$done
+		 *	@param		bool			&$begun				Set where the run has gone past the point at which a file that is held is busy: the database step is done or was done by an earlier press
+		 *	@param		array 		$forget
+		 *	@param		bool			$discard
+		 *
+		 *	@return 	array|string
+		 */
+		private static function ran( array &$appData, array &$done, bool &$begun, array $forget, bool $discard ): array|string {
 
 			$done = array_fill_keys( self::keys( $appData ), 0 );
 
@@ -228,7 +276,7 @@ namespace Nino\Modules\Crm {
 				return 'lock';
 
 			try {
-				return self::step( $appData, $done, $forget, $discard );
+				return self::step( $appData, $done, $begun, $forget, $discard );
 			}
 			finally {
 				\Nino\Filesystem::unlockFile( $appData, self::LOCK );
@@ -241,11 +289,12 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$counts				The counts so far, which the caller keeps for a step that fails
+		 *	@param		bool			&$begun
 		 *	@param		array 		$forget					The keys of the steps the owner gives up
 		 *
 		 *	@return 	array|string
 		 */
-		private static function step( array &$appData, array &$counts, array $forget, bool $discard ): array|string {
+		private static function step( array &$appData, array &$counts, bool &$begun, array $forget, bool $discard ): array|string {
 
 			// A row that cannot be read is not "nothing held": nothing is deleted
 			$run = self::open( $appData );
@@ -269,6 +318,9 @@ namespace Nino\Modules\Crm {
 			}
 
 			if( $run !== null ) {
+
+				// The database step of this run is done: a file that is held from here on stops the press, and the next one finishes the run
+				$begun = true;
 
 				// The owner gives a step up by naming it with the package that holds it: a step that names the core, or another package than the one the row holds, gives up nothing
 				foreach( $forget as $name => $package )
@@ -337,7 +389,7 @@ namespace Nino\Modules\Crm {
 				}
 			}
 
-			return self::begin( $appData, $counts );
+			return self::begin( $appData, $counts, $begun );
 		}
 
 		/**
@@ -346,10 +398,11 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$counts
+		 *	@param		bool			&$begun				Set once the database step is committed
 		 *
 		 *	@return 	array|string
 		 */
-		private static function begin( array &$appData, array &$counts ): array|string {
+		private static function begin( array &$appData, array &$counts, bool &$begun ): array|string {
 
 			$gathered = [];
 			$held = [ self::CORE => [ 'package' => 'crm', 'folder' => 'Crm', 'list' => [] ] ];
@@ -408,6 +461,7 @@ namespace Nino\Modules\Crm {
 				return $tabled;
 
 			$counts = $tabled;
+			$begun = true;
 
 			// The row is the word that this run is the one that stands: where it is not, the database was written back and the clients that are there are not those of this run
 			if( self::stands( $appData, $began ) === false ) {
@@ -498,7 +552,10 @@ namespace Nino\Modules\Crm {
 
 		/**
 		 *	Whether a run of the test phase is not finished: the row of the journal is there, whether it can be read or not. While it is, the core makes no client and no project (Clients::add(), Projects::add()
-		 *	answer 'wiping'): what a package still holds from the run was read before the rows went, and a new row could be taken for one of them. Reading stays what it is
+		 *	answer 'wiping'): what a package still holds from the run was read before the rows went, and a new row could be taken for one of them. Reading stays what it is.
+		 *
+		 *	For a package: asked inside Db::transaction() it is asked under the write lock, and a run of the test phase takes that lock to write its row and to delete - so the answer is true of the moment the package writes: where it is false, no run
+		 *	begins before the package commits (a run waits for the lock), and where it is true the package makes nothing. Asked outside a transaction it is no more than the state of the moment. The database that cannot be read throws the \PDOException: that is no "false"
 		 *
 		 *	@param		array 		&$appData
 		 *
@@ -576,7 +633,7 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	One line of the activity log, in the name of the account that is signed in
+		 *	One line of the activity log, in the name of the account that is signed in (the kernel names it)
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$line
@@ -585,8 +642,7 @@ namespace Nino\Modules\Crm {
 		 */
 		private static function said( array &$appData, string $line ): void {
 
-			$user = \Nino\Auth::getCurrentUser( $appData );
-			Values::log( $appData, is_array( $user ) === true ? (string) $user['mail'] : '', $line );
+			Values::log( $appData, $line );
 		}
 
 		/**
@@ -634,6 +690,12 @@ namespace Nino\Modules\Crm {
 
 			$pdo = Db::pdo( $appData );
 
+			// For the suites: a closure in the app data is told the place before the write lock is asked for, and a process of its own can take the file there
+			$at = $appData['./crm/wipe/at'] ?? null;
+
+			if( $at instanceof \Closure )
+				$at( 'tables' );
+
 			$pdo->exec( 'BEGIN IMMEDIATE' );
 
 			try {
@@ -675,7 +737,8 @@ namespace Nino\Modules\Crm {
 				$pdo->exec( 'DELETE FROM project_states' );
 				$pdo->exec( 'DELETE FROM tasks' );
 				$packages( 'sequences' );
-				$pdo->exec( 'DELETE FROM sequences' );
+				// The numbers begin anew; the counter of the ids of the clients does not (the row of the year Clients::ID_YEAR): a request that read the id of a client before the run must never meet a client made after it under that id
+				$pdo->exec( 'DELETE FROM sequences WHERE NOT ( category = \''. Clients::CATEGORY. '\' AND year = '. Clients::ID_YEAR. ' )' );
 
 				// The deletions of single clients that were not finished (Erasure) are moot: their clients are gone, and the numbers begin anew
 				$pdo->exec( 'DELETE FROM settings WHERE key LIKE \''. Erasure::JOURNAL. '%\'' );

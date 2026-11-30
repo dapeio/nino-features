@@ -782,8 +782,8 @@
 						offered = answer.status === 409 && typeof answer.body === 'object' && answer.body !== null && answer.body.code === 'crm_package_gone' && Array.isArray( answer.body.skippable ) === true ? answer.body.skippable.filter( function( key ) { return typeof key === 'string' } ) : [];
 						showSkips();
 
-						// The database step went through: the client is not to be found by its id any more, the next press names the number
-						if( answer.status === 500 && typeof answer.body === 'object' && answer.body !== null && /^crm_clients_delete_/.test( String( answer.body.code ) ) === true )
+						// The database step went through - a step stopped (500), or the file was held after it (503 crm_clients_delete_stopped): the client is not to be found by its id any more, the next press names the number
+						if( typeof answer.body === 'object' && answer.body !== null && ( ( answer.status === 500 && /^crm_clients_delete_/.test( String( answer.body.code ) ) === true ) || ( answer.status === 503 && answer.body.code === 'crm_clients_delete_stopped' ) ) )
 							resume = true;
 
 						return errorText( answer, 'error.client-delete' );

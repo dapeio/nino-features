@@ -4,19 +4,37 @@ declare(strict_types=1);
 namespace Nino\Modules\Crm {
 
 	/**
-	 *	Values		The way into the Elements panel of the workbench, and the one class of the core that takes it: what the screens of the values and of the projects take from the panel are its actions -
-	 *						elements/types, list, get, save and delete - answered under the permission of the panel, with the codes of the CRM in place of the kernel's. This is a bridge until the kernel has a public
-	 *						guard and a public element API: the shell of the workbench (\Nino\Admin\Admin, which guardPerm(), postData() and postString() belong to) is a file only the entry point of the
-	 *						workbench loads, so workbench() loads it, and the api methods of \Nino\Modules\Elements\Admin are called as they are. The guard of the panel starts the daily backup and brings the base texts
-	 *						up to date, as it does for the workbench; a call through here does the same.
+	 *	Values		The element types of the CRM and the actions of the screens that edit them - elements/types, list, get, save and delete - answered under the permission of the Elements panel of the
+	 *						workbench, with the codes of the CRM in place of the kernel's.
+	 *
+	 *						get, save and delete are the public element API of the kernel: \Nino\Elements::read(), save() and remove() with the data the endpoint decoded (posted()), and the line of the activity
+	 *						log is the one the panel writes (line()). These functions make every check of the panel and ask no door, so the guard below is asked before each of them and is the only place that does.
+	 *						A save passes the options was and force on as they come (the two windows of the kernel: a field another window changed is a 409 elements_changed, and stored holds the values the file
+	 *						has), a delete passes was on as it comes (an element that another window changed since it was read is a 409 elements_delete_changed, with stored, and nothing is deleted), and a delete
+	 *						that deleted is a 200 whatever a callback said on the way.
+	 *
+	 *						types and list are the two actions the public calls do not carry whole: the answer of types holds the labels of the fields in the language of the workbench, what each type takes
+	 *						placeholders for, the number a numbered type gives next and the language the workbench edits in, and the answer of list the columns, and the rows with the text another language holds
+	 *						where the picked one has none and where each came from. They are asked of the actions of the panel (\Nino\Modules\Elements\Admin::apiTypes() and apiList(), which read the field data of
+	 *						the post and guard their own door) and the shell of the workbench they need is loaded by workbench(). That is also why the endpoint keeps the body it decoded in the field data of the
+	 *						post for the length of a call (Api::callbackApi()): those two calls read it, and so do the packages that call \Nino\Admin\Admin::postData() and \Nino\Modules\Elements\Admin::may*()
+	 *						themselves.
+	 *
+	 *						What the core takes from the kernel's public calls it takes here, in one place each: string() is \Nino\Http::string(), scoped() is \Nino\Auth::scoped(), log() is
+	 *						\Nino\Activity::record() under the key of the core, posted() reads the field data itself, and THE GUARD is \Nino\Auth::guard() and deny() with the call for the daily backup that the
+	 *						guard leaves to the surface that asks for it: permit(), blocked() and admit() are the one place that asks the kernel's guard for the endpoint (Auth::guard() and deny() are called nowhere else). Other places ask the account something
+	 *						of their own and decide something else: Surface::gate() who gets the login or the 403 of a page, Surface\Devices whether a device that stays signed in is let in, Erasure::allowed() and Wipe::ran() whether a run of
+	 *						the deletion may begin - they ask of their own because they are calls that do not trust the one who makes them -, and Wipe::permitted() whether the account holds the permission of every panel whose data a run takes
+	 *						along, which the actions of the deletion of a client and of the test phase answer with a 403 of their own.
 	 *
 	 *						The actions are for the element types that were entered with addType() and for no other: the core enters crm-projects (a screen of its own) and crm-phases (the screen of the values), a
-	 *						package enters its own. A post that names another type, or none, is refused before the panel is asked (404 crm_values_type), so that the endpoint never becomes an editor for the elements
-	 *						of the site. A refusal of the panel carries the code of the kernel's element API, which coded() turns into the CRM's own, and each of them is pinned by a request.
+	 *						package enters its own. A post that names another type, or none, is refused before the kernel is asked (404 crm_values_type), so that the endpoint never becomes an editor for the
+	 *						elements of the site. A refusal of the kernel carries the code of its element API, which coded() turns into the CRM's own or leaves as the kernel sent it, and each of them is pinned by
+	 *						a request.
 	 *
-	 *						Two things the panel does not know are the core's: a project that a package holds (Projects::holds()) is not deleted and its client does not change while it does, and a phase has a key, a
-	 *						title and an order of the shape the screens take. What a package wants of a save is asked with the hook CHECK ('/crm/element/check', [ type, data, refusal ]; a refusal is [ status 400-499,
-	 *						message, code, params, field ]) and what a new element of a type starts with with the hook START ('/crm/element/start', [ type, defaults, hidden ]).
+	 *						Two things the kernel does not know are the core's: a project that a package holds (Projects::holds()) is not deleted and its client does not change while it does, and a phase has a
+	 *						key, a title and an order of the shape the screens take. What a package wants of a save is asked with the hook CHECK ('/crm/element/check', [ type, data, refusal ]; a refusal is [
+	 *						status 400-499, message, code, params, field ]) and what a new element of a type starts with with the hook START ('/crm/element/start', [ type, defaults, hidden ]).
 	 *
 	 *	@package						Dape/Nino
 	 */
@@ -33,6 +51,9 @@ namespace Nino\Modules\Crm {
 		public const string PROJECTS = 'crm-projects';
 		public const string PHASES = 'crm-phases';
 
+		// Whether the daily backup was asked for in this request: the state is the request's, in the app data, and admit() begins it anew
+		private const string ASKED = './crm/backup/asked';
+
 		// The actions of the panel that are offered, and the method that answers each
 		private const array ACTIONS = [ 'elements/types' => 'apiTypes', 'elements/list' => 'apiList', 'elements/get' => 'apiGet', 'elements/save' => 'apiSave', 'elements/delete' => 'apiDelete' ];
 
@@ -41,7 +62,8 @@ namespace Nino\Modules\Crm {
 
 		/**
 		 *	Make sure the shell of the workbench is loaded: \Nino\Admin\Admin and its Panels are classes of _admin/Admin.php, which declares them and runs nothing. The public entry point does not load it;
-		 *	_admin/index.php does
+		 *	_admin/index.php does. It is asked for the two actions of the panel that stay (types and list), for the language of the workbench and the words of its texts, and for the packages that read the
+		 *	workbench's postData() and the may*() of the Elements panel in their own actions
 		 *
 		 *	@param		array 		&$appData
 		 *
@@ -75,11 +97,17 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	The one bridge to the helpers of the workbench: every other class of the feature calls these, so that the day the helpers have a public guard they are replaced in one place. They need the shell loaded
-		 *	(workbench()), which the endpoint does before it runs an action
+		 *	THE GUARD, in three methods and nowhere else: the question whether a request may go on, and the answer where it may not. The classes of the core ask permit() first in every action and admit() asks it for the
+		 *	endpoint: both ask the guard of the kernel, \Nino\Auth::guard(), write its refusal with \Nino\Auth::deny() and - after the guard has let the request pass, never for one it refused - ask for the daily backup, at the most once for
+		 *	a request: one that the guard of the endpoint let pass has asked for it, also where the action then refuses the request for a permission of its own
 		 */
 
 		/**
+		 *	Whether the account holds the permission for the action that runs: the guard of the kernel refuses a request with no valid token (413 post_too_large or 403 csrf, also on a route that has the token guard off,
+		 *	for every method but GET, HEAD and OPTIONS), with no account (401 session) and an account that lacks the permission (403 not_allowed). It writes no line of the log and loads no base texts. A request it let pass
+		 *	asks for the daily backup once (Backups::maybeRun(), behind class_exists(): a delivery may drop the module): the first guarded request of a day makes the archive, any other costs the look at the lock files and
+		 *	a read of the configuration, and one that a restore holds the lock for does not wait. The guard of the workbench that elements/types and elements/list go through asks for it a second time
+		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
 		 *	@param		string		$perm
@@ -88,18 +116,67 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function permit( array &$appData, array &$request, string $perm ): bool {
 
-			return \Nino\Admin\Admin::guardPerm( $appData, $request, $perm );
+			$refusal = \Nino\Auth::guard( $appData, $request, $perm );
+
+			if( $refusal !== null ) {
+				\Nino\Auth::deny( $request, $refusal );
+
+				return false;
+			}
+
+			// Once for a request, whatever number of times the guard is asked: the endpoint asks first (admit()), the action asks for the permission of its own as well
+			if( ( $appData[self::ASKED] ?? false ) !== true && class_exists( '\\Nino\\Modules\\Backups' ) === true ) {
+				$appData[self::ASKED] = true;
+				\Nino\Modules\Backups::maybeRun( $appData );
+			}
+
+			return true;
 		}
 
 		/**
-		 *	@return 	array											The data of the action as the workbench posts them
+		 *	Answer a request the token guard refused: the 403 csrf, or the 413 post_too_large where the body never arrived
+		 *
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function blocked( array &$request ): void {
+
+			\Nino\Auth::deny( $request, \Nino\Auth::blockedRefusal( $request ) );
+		}
+
+		/**
+		 *	The question of the endpoint before it reads a body: permit() with the permission of the CRM
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	bool											Whether the endpoint goes on; the answer is written where it does not
+		 */
+		public static function admit( array &$appData, array &$request ): bool {
+
+			unset( $appData[self::ASKED] );
+
+			return self::permit( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM );
+		}
+
+		/**
+		 *	The data of the action as the workbench posts them: the field data of the post, read as json. The endpoint puts the body it decoded there for the length of the call and puts back what stood
+		 *	there; the actions of the panel of the workbench read the same field. Anything that is no object - a field that is no text, a text that is no json, one that is a number - is []
+		 *
+		 *	@return 	array
 		 */
 		public static function posted(): array {
 
-			return \Nino\Admin\Admin::postData();
+			$data = json_decode( is_string( $_POST['data'] ?? null ) === true ? $_POST['data'] : '', true );
+
+			return is_array( $data ) === true ? $data : [];
 		}
 
 		/**
+		 *	One posted value as a text, never a cast: \Nino\Http::string() - a text is itself, a whole or a decimal number is its text, and an array, a flag, null and a key that is not there are $default.
+		 *	Not trimmed
+		 *
 		 *	@param		array 		$data
 		 *	@param		string		$key
 		 *	@param		string		$default
@@ -108,35 +185,30 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function string( array $data, string $key, string $default = '' ): string {
 
-			return \Nino\Admin\Admin::postString( $data, $key, $default );
+			return \Nino\Http::string( $data, $key, $default );
 		}
 
 		/**
-		 *	One line of the activity log, as it is given: @internal for the endpoint, the deletion of a client and the test phase, which have made the line themselves. A package writes its line through Api::record(),
-		 *	which cleans it
+		 *	One line of the activity log in the name of the core: the sentence of what was done, with the ids and the numbers of what it was done to, never a name, an address or a text of a client. The actor
+		 *	is the one the kernel finds - the address of the account that is signed in, and where nobody is, feature:crm -, and the kernel cleans the line (every control and format character, separator and
+		 *	filler is one blank, a run of blanks is one, at most 300 characters) and writes none for a line that is empty or no UTF-8, where the log is off, or where the Logs module is not delivered.
+		 *	A package writes its line through Api::record() or Api::made()
+		 *
+		 *	@internal										For the endpoint, the deletion of a client and the test phase
 		 *
 		 *	@param		array 		&$appData
-		 *	@param		string		$actor
 		 *	@param		string		$line
 		 *
-		 *	@return 	void
+		 *	@return 	bool											Whether the line is in the log
 		 */
-		public static function log( array &$appData, string $actor, string $line ): void {
+		public static function log( array &$appData, string $line ): bool {
 
-			\Nino\Admin\Admin::record( $appData, $actor, $line );
+			return \Nino\Activity::record( $appData, Api::CORE, $line );
 		}
 
 		/**
-		 *	@param		array 		&$request
+		 *	Whether the account holds a fine permission below a prefix: \Nino\Auth::scoped() - an account that was described in detail for the panel needs the permission itself, any other holds what its door gives
 		 *
-		 *	@return 	void
-		 */
-		public static function blocked( array &$request ): void {
-
-			\Nino\Admin\Admin::failBlocked( $request );
-		}
-
-		/**
 		 *	@param		array 		&$appData
 		 *	@param		string		$prefix
 		 *	@param		string		$perm
@@ -145,7 +217,7 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function scoped( array &$appData, string $prefix, string $perm ): bool {
 
-			return \Nino\Admin\Admin::scoped( $appData, $prefix, $perm );
+			return \Nino\Auth::scoped( $appData, $prefix, $perm );
 		}
 
 		/**
@@ -253,19 +325,19 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	The guard of every action: the permission of the panel first (a 403 as the panel gives it), then the type
+		 *	The guard of every action: the permission of the panel first, then the type. Only the two actions that are the panel's own (types and list) ask the door of the panel as well
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
 		 *
-		 *	@return 	bool											Whether the panel may be asked
+		 *	@return 	bool											Whether the kernel may be asked
 		 */
 		private static function guard( array &$appData, array &$request ): bool {
 
-			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::PERM ) === false )
+			if( self::permit( $appData, $request, self::PERM ) === false )
 				return false;
 
-			if( in_array( \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'type' ), self::types( $appData ), true ) === false ) {
+			if( in_array( self::string( self::posted(), 'type' ), self::types( $appData ), true ) === false ) {
 				\Nino\Http::fail( $request, 404, 'these actions are for the element types that were entered', 'crm_values_type' );
 				return false;
 			}
@@ -274,7 +346,26 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	The line of the log of a save and a delete as the panel phrases it
+		 *	The line of the log of a save and a delete, in the words the Elements panel writes it in: Add Element /<type>/<uri> for a new element (a numbered type has no uri yet), Edit Element and Delete Element
+		 *
+		 *	@param		string		$action
+		 *	@param		array 		$data						What was posted
+		 *
+		 *	@return 	string										'' for any other action
+		 */
+		private static function line( string $action, array $data ): string {
+
+			$element = self::string( $data, 'type' ). '/'. self::string( $data, 'uri' );
+
+			return match( $action ) {
+				'elements/save' => ( ( $data['isNew'] ?? false ) === true ? 'Add Element /' : 'Edit Element /' ). $element,
+				'elements/delete' => 'Delete Element /'. $element,
+				default => '',
+			};
+		}
+
+		/**
+		 *	The line of the log of a save and a delete that went through
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		$request
@@ -285,11 +376,30 @@ namespace Nino\Modules\Crm {
 		private static function logged( array &$appData, array $request, string $action ): void {
 
 			if( (int) ( $request['/nino/http/response']['statusCode'] ?? 0 ) === 200 )
-				Api::made( $appData, \Nino\Modules\Elements\Admin::log( $action, \Nino\Admin\Admin::postData() ) );
+				Api::made( $appData, self::line( $action, self::posted() ) );
 		}
 
 		/**
-		 *	The types of the screen of the values with their definition: the panel's answer cut to the types of that screen, in their rank, and with each type what a new element starts with and what
+		 *	The refusal of a call of the kernel's element API as the answer: its status, sentence, code, params and field, the fields a callback refused and, for a stamp that is out of date (a save or a delete), the values that are stored
+		 *
+		 *	@param		array 		&$request
+		 *	@param		array 		$refusal					[ ok => false, status, error, code, params, field, fields ] and, for elements_changed and elements_delete_changed, stored
+		 *
+		 *	@return 	void
+		 */
+		private static function answered( array &$request, array $refusal ): void {
+
+			\Nino\Http::fail( $request, $refusal['status'], $refusal['error'], $refusal['code'], $refusal['params'], $refusal['field'] );
+
+			if( $refusal['fields'] !== [] )
+				$request['/nino/http/response']['body']['fields'] = $refusal['fields'];
+
+			if( isset( $refusal['stored'] ) === true )
+				$request['/nino/http/response']['body']['stored'] = $refusal['stored'];
+		}
+
+		/**
+		 *	The types of the screen of the values with their definition: the panel's answer (no public call carries it, see the class) cut to the types of that screen, in their rank, and with each type what a new element starts with and what
 		 *	the form leaves out (defaults, hidden), missing - the types of the screen that the project has not - and native, the language the screen writes in
 		 *
 		 *	@param		array 		&$appData
@@ -299,7 +409,7 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function apiTypes( array &$appData, array &$request ): void {
 
-			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::PERM ) === false )
+			if( self::permit( $appData, $request, self::PERM ) === false )
 				return;
 
 			\Nino\Modules\Elements\Admin::apiTypes( $appData, $request );
@@ -353,6 +463,9 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
+		 *	The elements of a type for a list: the answer of the panel's action, which the public calls do not give (the columns, and the row of an element in the language that was picked or in the one that holds
+		 *	its text, with where each text came from)
+		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
 		 *
@@ -368,6 +481,8 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
+		 *	One element for editing: \Nino\Elements::read()
+		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
 		 *
@@ -378,7 +493,16 @@ namespace Nino\Modules\Crm {
 			if( self::guard( $appData, $request ) === false )
 				return;
 
-			\Nino\Modules\Elements\Admin::apiGet( $appData, $request );
+			$data = self::posted();
+			$result = \Nino\Elements::read( $appData, self::string( $data, 'type' ), self::string( $data, 'uri' ) );
+
+			if( $result['ok'] === false )
+				self::answered( $request, $result );
+			else {
+				unset( $result['ok'] );
+				\Nino\Http::ok( $request, $result );
+			}
+
 			self::coded( $request, false );
 		}
 
@@ -393,12 +517,27 @@ namespace Nino\Modules\Crm {
 			if( self::guard( $appData, $request ) === false || self::projectSaved( $appData, $request ) === false || self::phaseSaved( $appData, $request ) === false || self::checked( $appData, $request ) === false )
 				return;
 
-			\Nino\Modules\Elements\Admin::apiSave( $appData, $request );
+			$data = self::posted();
+			$isNew = ( $data['isNew'] ?? false ) === true;
 
-			$data = \Nino\Admin\Admin::postData();
+			// The values the form was drawn from and the decision to write over what another window stored are the two keys beside the fields, handed on as they came: \Nino\Elements::save() judges their shape
+			$options = [ 'new' => $isNew ];
+
+			foreach( [ 'was', 'force' ] as $option )
+				if( array_key_exists( $option, $data ) === true )
+					$options[$option] = $data[$option];
+
+			$saved = \Nino\Elements::save( $appData, self::string( $data, 'type' ), self::string( $data, 'uri' ), self::string( $data, 'locale' ), is_array( $data['fields'] ?? null ) === true ? $data['fields'] : [], $options );
+
+			if( $saved['ok'] === false )
+				self::answered( $request, $saved );
+			else {
+				unset( $saved['ok'] );
+				\Nino\Http::ok( $request, $saved );
+			}
 
 			// A project that was made is told to the packages, with what the screen posted for them: a package that refuses takes it back, and the save is none
-			if( (int) ( $request['/nino/http/response']['statusCode'] ?? 0 ) === 200 && ( $data['isNew'] ?? false ) === true && \Nino\Admin\Admin::postString( $data, 'type' ) === self::PROJECTS ) {
+			if( (int) ( $request['/nino/http/response']['statusCode'] ?? 0 ) === 200 && $isNew === true && self::string( $data, 'type' ) === self::PROJECTS ) {
 
 				$body = $request['/nino/http/response']['body'] ?? null;
 				$id = is_array( $body ) === true && is_array( $body['element'] ?? null ) === true ? \Nino\Elements::getElementUriFromUri( (string) ( $body['element']['.uri'] ?? '' ) ) : '';
@@ -419,6 +558,7 @@ namespace Nino\Modules\Crm {
 
 				if( $refusal !== null ) {
 
+					// No right is asked of the account: it was let make the project, and taking it back is no deletion of its own. A project the kernel's remove() refused to delete for want of the right would stay
 					\Nino\Elements::deleteElement( $appData, '/'. self::PROJECTS. '/'. $id, '*' );
 
 					try {
@@ -451,13 +591,70 @@ namespace Nino\Modules\Crm {
 			$id = self::projectId( $appData );
 
 			if( $id === '' ) {
-				\Nino\Modules\Elements\Admin::apiDelete( $appData, $request );
+				self::removed( $appData, $request );
 				self::coded( $request, true );
 				self::logged( $appData, $request, 'elements/delete' );
 				return;
 			}
 
 			self::deleteProject( $appData, $request, $id );
+		}
+
+		/**
+		 *	Delete the element the post names: \Nino\Elements::remove(), whose return value decides - an element that is gone is a 200 whatever notice a callback or a hook raised on the way, and one that is not
+		 *	there is deleted all the same. The option was is passed on as it came, with no check of its form (the kernel judges it): where another window changed the element since it was read,
+		 *	nothing is deleted and the answer is the 409 elements_delete_changed with the element as the file holds it; without was the element is deleted as it is
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		private static function removed( array &$appData, array &$request ): void {
+
+			$data = self::posted();
+			$options = [];
+
+			if( array_key_exists( 'was', $data ) === true )
+				$options['was'] = $data['was'];
+
+			$result = \Nino\Elements::remove( $appData, self::string( $data, 'type' ), self::string( $data, 'uri' ), $options );
+
+			if( $result['ok'] === false )
+				self::answered( $request, $result );
+			else
+				\Nino\Http::ok( $request );
+		}
+
+		/**
+		 *	The answer of a delete that the veto of the kernel refused, where a package holds the project or a record names it: a hold or a record that came into being in the window between the question of projectDeleted() and the
+		 *	write lock is found by the veto in the writer, whose answer is elements_vetoed. Both are asked once more inside the transaction, and a project that is held is refused as projectDeleted() refuses it - crm_project_held with the
+		 *	sentence and the count of the package - and one that a record names as crm_project_records. Any other refusal of the kernel stays as it is, and so does the veto where the question cannot be answered or nothing holds the project and
+		 *	no record names it any more: the project is not deleted in any of these cases
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *	@param		string		$id
+		 *
+		 *	@return 	void
+		 */
+		private static function holding( array &$appData, array &$request, string $id ): void {
+
+			if( (int) ( $request['/nino/http/response']['statusCode'] ?? 0 ) === 200 || ( $request['/nino/http/response']['body']['code'] ?? '' ) !== 'elements_vetoed' )
+				return;
+
+			try {
+				$hold = Projects::held( $appData, $id, 'delete' );
+				$named = $hold === null && Records::namesProject( $appData, $id ) === true;
+			}
+			catch( \Throwable $e ) {
+				return;
+			}
+
+			if( $hold !== null )
+				self::refuse( $request, $hold, 'delete' );
+			elseif( $named === true )
+				self::recorded( $request );
 		}
 
 		/**
@@ -469,15 +666,16 @@ namespace Nino\Modules\Crm {
 		 */
 		private static function projectId( array &$appData ): string {
 
-			$data = \Nino\Admin\Admin::postData();
-			$uri = \Nino\Admin\Admin::postString( $data, 'uri' );
+			$data = self::posted();
+			$uri = self::string( $data, 'uri' );
 
-			return \Nino\Admin\Admin::postString( $data, 'type' ) === self::PROJECTS && preg_match( Projects::ID, $uri ) === 1 ? $uri : '';
+			return self::string( $data, 'type' ) === self::PROJECTS && preg_match( Projects::ID, $uri ) === 1 ? $uri : '';
 		}
 
 		/**
 		 *	Delete a project: the rows of the core and the element go together or not at all. The transaction is opened first - where it cannot be (the file is held), the element is not touched and the answer
-		 *	is 503 crm_busy -, the rows are deleted, then the element; where the panel deletes it the transaction is committed and the packages are told, else it is rolled back and the rows are as they were
+		 *	is 503 crm_busy -, the rows are deleted, then the element; where the kernel deletes it the transaction is committed and the packages are told, else it is rolled back and the rows are as they were: a refusal of the kernel - a stamp that is out of date (409 elements_delete_changed), a veto -
+		 *						changes nothing, tells no package and writes no line of the log, and a veto that is a hold or a record that came into being since the question at the head of the action is answered as the hold or the record (holding())
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -489,6 +687,13 @@ namespace Nino\Modules\Crm {
 
 			try {
 				$pdo = Db::pdo( $appData );
+
+				// For the suites: a closure in the app data is told the place before the write lock is asked for, and a process of its own can write there
+				$at = $appData['./crm/values/at'] ?? null;
+
+				if( $at instanceof \Closure )
+					$at( 'delete' );
+
 				$pdo->exec( 'BEGIN IMMEDIATE' );
 			}
 			catch( \PDOException $e ) {
@@ -501,7 +706,8 @@ namespace Nino\Modules\Crm {
 
 			try {
 				Projects::dropRows( $appData, $id );
-				\Nino\Modules\Elements\Admin::apiDelete( $appData, $request );
+				self::removed( $appData, $request );
+				self::holding( $appData, $request, $id );
 				$through = (int) ( $request['/nino/http/response']['statusCode'] ?? 0 ) === 200;
 				$committed = $through === false;
 
@@ -550,12 +756,17 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	The code of a refusal of the panel, in the CRM's words: every refusal of the panel carries the code of the kernel's element API (elements_*), and this maps it to the code the screens translate, with the
-		 *	field it is about where the kernel names none. A refusal with no code (a callback that refused without one) is crm_elements_failed, and a code that is not the kernel's element code is left as it is, so that
-		 *	a refusal of a callback keeps its own. Whether the panel was asked to read or to write matters for one code only: a type that is none is an element that is not there for a read, and a uri that is not
-		 *	valid for a write
+		 *	The code of a refusal of the kernel, in the CRM's words: every refusal of the kernel's element API (and of the two actions of the panel) carries a code (elements_*), and this maps it to the code the screens
+		 *	translate, with the field it is about where the kernel names none. A refusal with no code (a callback that refused without one) is crm_elements_failed, and a code that is not the kernel's element code is
+		 *	left as it is, so that a refusal of a callback keeps its own. Whether the action reads or writes matters for one code only: a type that is none is an element that is not there for a read, and a uri that is
+		 *	not valid for a write.
 		 *
-		 *	@param		array 		&$request					The answer of the panel
+		 *	Eight codes are the kernel's own on purpose and leave as they came: elements_fields_not_allowed, elements_image_upload, elements_wrong_type, elements_missing_key, elements_value_refused,
+		 *	elements_changed, elements_delete_changed and elements_stamp_invalid. The kernel sends the key they are about as the param and the field (elements_changed: the fields as one text and the first of them, and stored, the values the file
+		 *	holds; elements_delete_changed: no param and no field, and stored, the element as the file holds it), and the sentence for each of them, in both languages, is in the texts of the Elements panel, which the surface reads (Surface\Texts::all()): a CRM code would say the same. The codes of
+		 *	elements/fills and the image actions of the panel (elements_fills_unavailable, elements_image_field) are for actions the endpoint does not offer
+		 *
+		 *	@param		array 		&$request					The answer
 		 *	@param		bool 			$write						Whether the action is a save or a delete (a get and a list read)
 		 *
 		 *	@return 	void
@@ -568,10 +779,6 @@ namespace Nino\Modules\Crm {
 				return;
 
 			$kernel = $body['code'] ?? '';
-
-			// The one refusal of the panel that sends no code of the kernel's: elements/list of a type that has no file is a bare 404 'unknown type'. A read that is refused with a 404 and no code is that
-			if( $kernel === '' && $write === false && (int) $request['/nino/http/response']['statusCode'] === 404 )
-				$kernel = 'elements_type_unknown';
 
 			// The field the kernel does not send for these: the screen says the refusal at the uri (or the language) it is about
 			[ $code, $field ] = match( $kernel ) {
@@ -607,9 +814,9 @@ namespace Nino\Modules\Crm {
 		 */
 		private static function projectSaved( array &$appData, array &$request ): bool {
 
-			$data = \Nino\Admin\Admin::postData();
+			$data = self::posted();
 
-			if( \Nino\Admin\Admin::postString( $data, 'type' ) !== self::PROJECTS || is_array( $data['fields'] ?? null ) === false || array_key_exists( 'client', $data['fields'] ) === false )
+			if( self::string( $data, 'type' ) !== self::PROJECTS || is_array( $data['fields'] ?? null ) === false || array_key_exists( 'client', $data['fields'] ) === false )
 				return true;
 
 			$number = is_string( $data['fields']['client'] ) === true ? $data['fields']['client'] : '';
@@ -622,7 +829,7 @@ namespace Nino\Modules\Crm {
 					return;
 				}
 
-				$id = \Nino\Admin\Admin::postString( $data, 'uri' );
+				$id = self::string( $data, 'uri' );
 				$before = ( $data['isNew'] ?? false ) === true ? null : Projects::get( $appData, $id );
 				$hold = $before !== null && $before['client'] !== $number ? Projects::held( $appData, $id, 'client' ) : null;
 
@@ -651,12 +858,12 @@ namespace Nino\Modules\Crm {
 		 */
 		private static function phaseSaved( array &$appData, array &$request ): bool {
 
-			$data = \Nino\Admin\Admin::postData();
+			$data = self::posted();
 
-			if( \Nino\Admin\Admin::postString( $data, 'type' ) !== self::PHASES )
+			if( self::string( $data, 'type' ) !== self::PHASES )
 				return true;
 
-			if( ( $data['isNew'] ?? false ) === true && preg_match( Projects::PHASE_KEY, \Nino\Admin\Admin::postString( $data, 'uri' ) ) !== 1 ) {
+			if( ( $data['isNew'] ?? false ) === true && preg_match( Projects::PHASE_KEY, self::string( $data, 'uri' ) ) !== 1 ) {
 				\Nino\Http::fail( $request, 400, 'the key of a phase is lower-case words divided by hyphens', 'crm_phase_key', [], 'uri' );
 				return false;
 			}
@@ -686,9 +893,16 @@ namespace Nino\Modules\Crm {
 		 */
 		private static function checked( array &$appData, array &$request ): bool {
 
-			$data = \Nino\Admin\Admin::postData();
+			$data = self::posted();
 
-			foreach( Api::asked( $appData, self::CHECK, [ 'type' => \Nino\Admin\Admin::postString( $data, 'type' ), 'data' => $data, 'refusal' => null ] ) as $answer ) {
+			foreach( Api::asked( $appData, self::CHECK, [ 'type' => self::string( $data, 'type' ), 'data' => $data, 'refusal' => null ] ) as $answer ) {
+
+				// A listener that threw has no answer, and a check that did not answer is no check that passed: the save is refused
+				if( $answer === null ) {
+					\Nino\Http::fail( $request, 500, 'a package that checks the save broke', 'crm_elements_failed' );
+
+					return false;
+				}
 
 				$refusal = $answer['refusal'] ?? null;
 
@@ -714,15 +928,15 @@ namespace Nino\Modules\Crm {
 		 */
 		private static function phaseDeleted( array &$appData, array &$request ): bool {
 
-			$data = \Nino\Admin\Admin::postData();
+			$data = self::posted();
 
-			if( \Nino\Admin\Admin::postString( $data, 'type' ) !== self::PHASES )
+			if( self::string( $data, 'type' ) !== self::PHASES )
 				return true;
 
 			$count = null;
 
 			Api::run( $request, static function() use ( &$appData, $data, &$count ): void {
-				$count = Projects::inPhase( $appData, \Nino\Admin\Admin::postString( $data, 'uri' ) );
+				$count = Projects::inPhase( $appData, self::string( $data, 'uri' ) );
 			} );
 
 			if( $count === null )
@@ -746,9 +960,9 @@ namespace Nino\Modules\Crm {
 		 */
 		private static function projectDeleted( array &$appData, array &$request ): bool {
 
-			$data = \Nino\Admin\Admin::postData();
+			$data = self::posted();
 
-			if( \Nino\Admin\Admin::postString( $data, 'type' ) !== self::PROJECTS )
+			if( self::string( $data, 'type' ) !== self::PROJECTS )
 				return true;
 
 			$hold = null;
@@ -756,7 +970,7 @@ namespace Nino\Modules\Crm {
 			$named = false;
 
 			Api::run( $request, static function() use ( &$appData, $data, &$hold, &$asked, &$named ): void {
-				$uri = \Nino\Admin\Admin::postString( $data, 'uri' );
+				$uri = self::string( $data, 'uri' );
 				$hold = Projects::held( $appData, $uri, 'delete' );
 				$asked = true;
 				$named = Records::namesProject( $appData, $uri );
@@ -771,11 +985,23 @@ namespace Nino\Modules\Crm {
 			}
 
 			if( $named === true ) {
-				\Nino\Http::fail( $request, 409, 'a record of the evidence names this project', 'crm_project_records' );
+				self::recorded( $request );
 				return false;
 			}
 
 			return true;
+		}
+
+		/**
+		 *	The refusal of a delete of a project that a record of the evidence names
+		 *
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		private static function recorded( array &$request ): void {
+
+			\Nino\Http::fail( $request, 409, 'a record of the evidence names this project', 'crm_project_records' );
 		}
 
 		/**

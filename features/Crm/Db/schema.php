@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// The schema of the core, version 1, in one piece: what Db::ensure() runs on a file that has none of it. A later version adds its steps under 'steps',
+// The schema of the core, version 2, in one piece: what Db::ensure() runs on a file that has none of it. A later version adds its steps under 'steps',
 // n => the statements that lead from n - 1 to n, and changes 'create' to the whole schema of that version. The tables are the ones Db::TABLES names.
 // A foreign key that restricts names the client, so that a path that forgets the rows of a client cannot delete it. A project is an element of the
 // type crm-projects, which holds its id as text, so no foreign key points at it. The first statement is the register of the schemas of this file:
@@ -138,5 +138,15 @@ return [
 		'CREATE INDEX owner_devices_user ON owner_devices ( user_mail )',
 	],
 
-	'steps' => [],
+	'steps' => [
+
+		// Version 2: the counter of the ids of the clients, the row ( client, -1 ) of the sequences - beside the counter of the numbers, ( client, 0 ), and a year below 0 is none that Sequences takes, so that no package counts with it.
+		// The table of the clients has no AUTOINCREMENT, which would give the id of the client that was deleted last to the next one, and what the core or a package wrote for the deleted one at the wrong moment would be
+		// the new one's. Clients::add() takes the counter under the write lock and raises it; a row is made by the first client. For a file that has clients the counter starts above every id a client has, above every
+		// client any row of the logbook names - the rows of a client that was deleted at the wrong moment are the ones to keep a new client from - and above the number of the client with the highest number there ever was,
+		// which is no less than any id given: the n-th client has a number of n or more and an id of n or less
+		2 => [
+			'INSERT OR IGNORE INTO sequences ( category, year, next ) SELECT \'client\', -1, MAX( COALESCE( ( SELECT MAX( id ) FROM clients ), 0 ), COALESCE( ( SELECT MAX( client_id ) FROM logbook ), 0 ), COALESCE( ( SELECT next - 1 FROM sequences WHERE category = \'client\' AND year = 0 ), 0 ) ) + 1',
+		],
+	],
 ];

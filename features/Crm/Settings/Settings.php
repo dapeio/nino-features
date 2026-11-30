@@ -521,7 +521,9 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	Write a setting that passes the rule of its key
+		 *	Write a setting that passes the rule of its key. What it checks: that the key was entered (the core's own keys and the keys of the packages), that the value is a text or a whole number without a null byte, the rule
+		 *	of the key - a key that is read only is refused - and, for the hosts, that they are no other's. What it does not check: which package asks. The call has no caller, so a package that writes the key of another package
+		 *	or of the core is held by the rule of that key alone; a package writes its own keys
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$key

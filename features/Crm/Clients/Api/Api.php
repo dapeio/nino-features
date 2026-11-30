@@ -186,7 +186,8 @@ namespace Nino\Modules\Crm\Clients {
 		 *	Delete a client with everything that hangs on it (id and confirm, which has to be the number of the client exactly - not trimmed, not in small letters - else 400 crm_clients_delete_confirm and nothing is
 		 *	changed), or finish the deletion of one that stopped (number and confirm, the same number). The permission of the CRM is asked for by the endpoint and, before the number is read, the permission of every
 		 *	panel whose data goes (403 crm_clients_delete_perm). A client a package refuses is 409 with the code the package entered, one with a project another client names 409 crm_clients_delete_shared and one a package
-		 *	holds back 409 crm_clients_delete_held; a step that stopped after the database is 500 crm_clients_delete_projects (the core's) or crm_clients_delete_step (a package's) and the same press finishes it. The log names the
+		 *	holds back 409 crm_clients_delete_held; a step that stopped after the database is 500 crm_clients_delete_projects (the core's) or crm_clients_delete_step (a package's) and the same press finishes it, and a file that another process
+		 *	holds for longer than the connection waits is 503 crm_busy with Retry-After where nothing is deleted, and 503 crm_clients_delete_stopped where the client is deleted and the next press finishes the rest. The log names the
 		 *	number of the client, never a name or an address
 		 */
 		public static function apiDelete( array &$appData, array &$request ): void {
@@ -196,98 +197,129 @@ namespace Nino\Modules\Crm\Clients {
 
 			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
 
-				$data = \Nino\Modules\Crm\Values::posted();
-				$posted = \Nino\Modules\Crm\Values::string( $data, 'number' );
-				$client = null;
-
-				if( $posted !== '' ) {
-
-					$number = Erasure::pendingNumber( $appData, $posted );
-
-					if( $number === '' ) {
-						\Nino\Http::fail( $request, 404, 'there is no such client', 'crm_clients_unknown', [], 'number' );
-						return;
-					}
+				// A file that another process holds for longer than the connection waits stops the reads that come before the deletion, and that is busy, not a failure of the database: nothing is deleted yet. Once the deletion
+				// has changed something the run says stopped itself (Erasure::retried()), so that a failure of the database that is none of these is the only one that comes through
+				try {
+					self::deleted( $appData, $request );
 				}
-				else {
-					$client = self::client( $appData, $request, $data );
+				catch( \PDOException $e ) {
 
-					if( $client === null )
-						return;
+					if( Erasure::held( $e ) === false )
+						throw $e;
 
-					$number = (string) $client['number'];
+					\Nino\Http::fail( $request, 503, 'the database is held by another process', 'crm_busy' );
+					$request['/nino/http/response']['header']['Retry-After'] = '5';
 				}
-
-				if( Wipe::permitted( $appData ) === false ) {
-					\Nino\Http::fail( $request, 403, 'not allowed', 'crm_clients_delete_perm' );
-					return;
-				}
-
-				// Compared here and not in the script: the word is the number of the client, as it is written, exactly
-				if( ( $data['confirm'] ?? null ) !== $number ) {
-					\Nino\Http::fail( $request, 400, 'the number is not the one', 'crm_clients_delete_confirm', [ $number ], 'confirm' );
-					return;
-				}
-
-				$so = [];
-				$user = \Nino\Auth::getCurrentUser( $appData );
-				$mail = is_array( $user ) === true ? (string) $user['mail'] : '';
-				$skip = is_array( $data['skip'] ?? null ) === true && array_is_list( $data['skip'] ) === true && count( $data['skip'] ) <= 20 ? array_values( array_filter( $data['skip'], static fn( mixed $key ): bool => is_string( $key ) === true && Register::word( $key ) === true ) ) : [];
-				$done = $client === null ? Erasure::resume( $appData, $number, $so, $skip ) : Clients::delete( $appData, $client['id'], $so );
-
-				if( is_string( $done ) === true ) {
-
-					if( $done === 'projects' || str_starts_with( $done, 'step:' ) === true ) {
-						\Nino\Modules\Crm\Values::log( $appData, $mail, 'Stopped deleting client '. $number. ' at '. ( $done === 'projects' ? $done : substr( $done, 5 ) ) );
-
-						if( $done === 'projects' )
-							\Nino\Http::fail( $request, 500, 'the client could not be deleted completely', 'crm_clients_delete_projects' );
-						else
-							\Nino\Http::fail( $request, 500, 'the client could not be deleted completely', 'crm_clients_delete_step', [ substr( $done, 5 ) ] );
-
-						return;
-					}
-
-					if( $done === 'held' && $client !== null ) {
-						$why = array_values( array_filter( array_column( array_filter( Clients::deletable( $appData, $client['id'] )['features'], static fn( array $one ): bool => $one['blocks'] === true ), 'why' ) ) );
-						\Nino\Http::fail( $request, 409, 'a package holds the client', 'crm_clients_delete_held', [ $why[0] ?? '' ] );
-						return;
-					}
-
-					if( $done === 'busy' ) {
-						\Nino\Http::fail( $request, 503, 'the database is held by another process', 'crm_busy' );
-						$request['/nino/http/response']['header']['Retry-After'] = '5';
-						return;
-					}
-
-					// A package that is not removed (off, not readable, something unknown beside it) is one answer; a package that is removed is another, and with its data still in the database a third. Only where
-					// every step of the deletion is of a package that is removed and has no data is a step offered to be given up
-					if( str_starts_with( $done, 'off:' ) === true ) {
-						$removed = Erasure::stepsOfRemoved( $appData, $number );
-						\Nino\Http::fail( $request, 409, 'a package the deletion was begun with is not on', $removed === true ? 'crm_package_gone' : 'crm_package_off', [ substr( $done, 4 ) ] );
-						$request['/nino/http/response']['body']['skippable'] = $removed === true ? Erasure::skippable( $appData, $number ) : [];
-						return;
-					}
-
-					if( $done === 'orphans' ) {
-						\Nino\Http::fail( $request, 409, 'the data of a package that is gone is still here', Erasure::dataOfRemoved( $appData ) === true ? 'crm_package_data' : 'crm_package_off', [ implode( ', ', (array) Erasure::orphanKeys( $appData ) ) ] );
-						$request['/nino/http/response']['body']['skippable'] = [];
-						return;
-					}
-
-					match( $done ) {
-						'shared'  => \Nino\Http::fail( $request, 409, 'a project of the client is named by another client', 'crm_clients_delete_shared' ),
-						'lock'    => \Nino\Http::fail( $request, 409, 'another deletion is running', 'crm_clients_delete_lock' ),
-						'denied'  => \Nino\Http::fail( $request, 403, 'not allowed', 'crm_clients_delete_perm' ),
-						default   => ( $answer = Erasure::answerOf( $appData, $done ) ) === null ? \Nino\Http::fail( $request, 404, 'there is no such client', 'crm_clients_unknown', [], 'id' ) : \Nino\Http::fail( $request, $answer[0], $answer[1], $answer[2] ),
-					};
-
-					return;
-				}
-
-				Endpoint::made( $appData, 'Deleted client '. $done['number']. ( is_array( $done['skipped'] ?? null ) === true ? ' and gave up the steps of '. implode( ', ', $done['skipped'] ) : '' ) );
-				\Nino\Http::ok( $request, $done );
 			} );
+		}
+
+		/**
+		 *	The work of apiDelete(): the client, the permission, the number, the deletion and the answer
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		private static function deleted( array &$appData, array &$request ): void {
+
+			$data = \Nino\Modules\Crm\Values::posted();
+			$posted = \Nino\Modules\Crm\Values::string( $data, 'number' );
+			$client = null;
+
+			if( $posted !== '' ) {
+
+				$number = Erasure::pendingNumber( $appData, $posted );
+
+				if( $number === '' ) {
+					\Nino\Http::fail( $request, 404, 'there is no such client', 'crm_clients_unknown', [], 'number' );
+					return;
+				}
+			}
+			else {
+				$client = self::client( $appData, $request, $data );
+
+				if( $client === null )
+					return;
+
+				$number = (string) $client['number'];
+			}
+
+			if( Wipe::permitted( $appData ) === false ) {
+				\Nino\Http::fail( $request, 403, 'not allowed', 'crm_clients_delete_perm', [ implode( ', ', Wipe::lacking( $appData ) ) ] );
+				return;
+			}
+
+			// Compared here and not in the script: the word is the number of the client, as it is written, exactly
+			if( ( $data['confirm'] ?? null ) !== $number ) {
+				\Nino\Http::fail( $request, 400, 'the number is not the one', 'crm_clients_delete_confirm', [ $number ], 'confirm' );
+				return;
+			}
+
+			$so = [];
+			$skip = is_array( $data['skip'] ?? null ) === true && array_is_list( $data['skip'] ) === true && count( $data['skip'] ) <= 20 ? array_values( array_filter( $data['skip'], static fn( mixed $key ): bool => is_string( $key ) === true && Register::word( $key ) === true ) ) : [];
+			$done = $client === null ? Erasure::resume( $appData, $number, $so, $skip ) : Clients::delete( $appData, $client['id'], $so );
+
+			if( is_string( $done ) === true ) {
+
+				if( $done === 'projects' || str_starts_with( $done, 'step:' ) === true ) {
+					\Nino\Modules\Crm\Values::log( $appData, 'Stopped deleting client '. $number. ' at '. ( $done === 'projects' ? $done : substr( $done, 5 ) ) );
+
+					if( $done === 'projects' )
+						\Nino\Http::fail( $request, 500, 'the client could not be deleted completely', 'crm_clients_delete_projects' );
+					else
+						\Nino\Http::fail( $request, 500, 'the client could not be deleted completely', 'crm_clients_delete_step', [ substr( $done, 5 ) ] );
+
+					return;
+				}
+
+				if( $done === 'held' && $client !== null ) {
+					$why = array_values( array_filter( array_column( array_filter( Clients::deletable( $appData, $client['id'] )['features'], static fn( array $one ): bool => $one['blocks'] === true ), 'why' ) ) );
+					\Nino\Http::fail( $request, 409, 'a package holds the client', 'crm_clients_delete_held', [ $why[0] ?? '' ] );
+					return;
+				}
+
+				if( $done === 'busy' ) {
+					\Nino\Http::fail( $request, 503, 'the database is held by another process', 'crm_busy' );
+					$request['/nino/http/response']['header']['Retry-After'] = '5';
+					return;
+				}
+
+				// The client is deleted and the file was held for longer than the connection waits: what is left waits for the next press
+				if( $done === 'stopped' ) {
+					\Nino\Modules\Crm\Values::log( $appData, 'Stopped deleting client '. $number. ', the database is held by another process' );
+					\Nino\Http::fail( $request, 503, 'the database was held by another process before the deletion was finished', 'crm_clients_delete_stopped' );
+					$request['/nino/http/response']['header']['Retry-After'] = '5';
+					return;
+				}
+
+				// A package that is not removed (off, not readable, something unknown beside it) is one answer; a package that is removed is another, and with its data still in the database a third. Only where
+				// every step of the deletion is of a package that is removed and has no data is a step offered to be given up
+				if( str_starts_with( $done, 'off:' ) === true ) {
+					$removed = Erasure::stepsOfRemoved( $appData, $number );
+					\Nino\Http::fail( $request, 409, 'a package the deletion was begun with is not on', $removed === true ? 'crm_package_gone' : 'crm_package_off', [ substr( $done, 4 ) ] );
+					$request['/nino/http/response']['body']['skippable'] = $removed === true ? Erasure::skippable( $appData, $number ) : [];
+					return;
+				}
+
+				if( $done === 'orphans' ) {
+					\Nino\Http::fail( $request, 409, 'the data of a package that is gone is still here', Erasure::dataOfRemoved( $appData ) === true ? 'crm_package_data' : 'crm_package_off', [ implode( ', ', (array) Erasure::orphanKeys( $appData ) ) ] );
+					$request['/nino/http/response']['body']['skippable'] = [];
+					return;
+				}
+
+				match( $done ) {
+					'shared'  => \Nino\Http::fail( $request, 409, 'a project of the client is named by another client', 'crm_clients_delete_shared' ),
+					'lock'    => \Nino\Http::fail( $request, 409, 'another deletion is running', 'crm_clients_delete_lock' ),
+					'denied'  => \Nino\Http::fail( $request, 403, 'not allowed', 'crm_clients_delete_perm', [ implode( ', ', Wipe::lacking( $appData ) ) ] ),
+					default   => ( $answer = Erasure::answerOf( $appData, $done ) ) === null ? \Nino\Http::fail( $request, 404, 'there is no such client', 'crm_clients_unknown', [], 'id' ) : \Nino\Http::fail( $request, $answer[0], $answer[1], $answer[2] ),
+				};
+
+				return;
+			}
+
+			Endpoint::made( $appData, 'Deleted client '. $done['number']. ( is_array( $done['skipped'] ?? null ) === true ? ' and gave up the steps of '. implode( ', ', $done['skipped'] ) : '' ) );
+			\Nino\Http::ok( $request, $done );
 		}
 
 		/**
@@ -324,6 +356,9 @@ namespace Nino\Modules\Crm\Clients {
 		private static function shown( array $client ): array {
 
 			$client['packages'] = (object) array_map( static fn( array $part ): object => (object) $part, (array) ( $client['packages'] ?? [] ) );
+
+			// Whether the master data are complete for an invoice: the list and the card say it the same way
+			$client['ready'] = Clients::complete( $client );
 
 			return $client;
 		}

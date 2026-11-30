@@ -14,7 +14,8 @@ namespace Nino\Modules\Crm\Wipe {
 	 *																the code crm_wipe_confirm and nothing is deleted. The permission of the CRM is asked for (by the endpoint), and with it - each on its own, before the word is read - the permission of the Elements panel
 	 *																(the projects are elements) and of the panel of each package whose data goes: an account that lacks one gets the 403 with the code crm_wipe_perm and nothing is deleted. Where the data of a
 	 *																package that is gone is in the database the answer is the 409 with the code crm_package_data where every package that holds data is removed, else crm_package_off, and nothing is deleted. The answer is the counts; a second press answers zeros. The activity log
-	 *																gets one line, "Wiped ..." with the counts - never a name, a number or an address
+	 *																gets one line, "Wiped ..." with the counts - never a name, a number or an address. A file that another process holds for longer than the connection waits is the 503 crm_busy with Retry-After where nothing is deleted yet,
+	 *																and the 503 crm_wipe_stopped with Retry-After where the database step is done: the clients are gone, and the next press finishes the run
 	 *
 	 *									A run that was begun holds what the steps of the packages read of the clients (Wipe::JOURNAL): where that cannot be read the answer is the 409 crm_wipe_journal and nothing is deleted - unless the post carries discard: true, which replaces the row, in one write, by one that holds only the step of the core in the mode of the clients that are gone (a warning, a line of the activity log), and goes on - the projects of the clients that are gone are deleted first -, and where a package that is not on holds a step the
 	 *									answer is the 409 crm_wipe_held_off (the package is off: it has to be on), crm_wipe_held_step (the package is on and has no such step any more) or crm_wipe_held_gone (the package is removed), with the key of the package and the key of the step in the params;
@@ -46,7 +47,7 @@ namespace Nino\Modules\Crm\Wipe {
 				return;
 
 			if( Wipe::permitted( $appData ) === false ) {
-				\Nino\Http::fail( $request, 403, 'not allowed', 'crm_wipe_perm' );
+				\Nino\Http::fail( $request, 403, 'not allowed', 'crm_wipe_perm', [ implode( ', ', Wipe::lacking( $appData ) ) ] );
 				return;
 			}
 
@@ -94,13 +95,21 @@ namespace Nino\Modules\Crm\Wipe {
 						return;
 					}
 
+					// The database step is done and the file was held for longer than the connection waits: the clients are gone, the rest waits for the next press
+					if( $done === 'stopped' ) {
+						\Nino\Modules\Crm\Values::log( $appData, 'Stopped wiping the data of the clients, the database is held by another process: '. $line( $so ) );
+						\Nino\Http::fail( $request, 503, 'the database was held by another process before the run was finished', 'crm_wipe_stopped' );
+						$request['/nino/http/response']['header']['Retry-After'] = '5';
+						return;
+					}
+
 					if( $done === 'open' ) {
 						\Nino\Http::fail( $request, 409, 'finish the open deletion of a client first', 'crm_wipe_open' );
 						return;
 					}
 
 					if( $done === 'denied' ) {
-						\Nino\Http::fail( $request, 403, 'not allowed', 'crm_wipe_perm' );
+						\Nino\Http::fail( $request, 403, 'not allowed', 'crm_wipe_perm', [ implode( ', ', Wipe::lacking( $appData ) ) ] );
 						return;
 					}
 
@@ -133,8 +142,7 @@ namespace Nino\Modules\Crm\Wipe {
 					}
 
 					// An answer of 500 writes no line of the dispatcher: the stop is told to the activity log here
-					$user = \Nino\Auth::getCurrentUser( $appData );
-					\Nino\Modules\Crm\Values::log( $appData, is_array( $user ) === true ? (string) $user['mail'] : '', 'Stopped wiping the data of the clients at '. ( str_starts_with( $done, 'step:' ) === true ? substr( $done, 5 ) : $done ). ': '. $line( $so ) );
+					\Nino\Modules\Crm\Values::log( $appData, 'Stopped wiping the data of the clients at '. ( str_starts_with( $done, 'step:' ) === true ? substr( $done, 5 ) : $done ). ': '. $line( $so ) );
 
 					if( str_starts_with( $done, 'step:' ) === true )
 						\Nino\Http::fail( $request, 500, 'the data could not be wiped completely', 'crm_wipe_step', [ substr( $done, 5 ) ] );

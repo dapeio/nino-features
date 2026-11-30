@@ -39,10 +39,11 @@
 	 *
 	 *	@param		{Object}		row
 	 *	@param		{Object|null}	entry
+	 *	@param		{number}		[gap]					How far from the right edge the entry stands when it is brought in from there
 	 *
 	 *	@return		{void}
 	 */
-	const bringIntoRow = function( row, entry ) {
+	const bringIntoRow = function( row, entry, gap = 0 ) {
 
 		if( entry === null || entry === undefined || typeof entry.getBoundingClientRect !== 'function' )
 			return;
@@ -50,8 +51,8 @@
 		const box = row.getBoundingClientRect();
 		const spot = entry.getBoundingClientRect();
 
-		if( spot.right > box.right )
-			row.scrollLeft += spot.right - box.right;
+		if( spot.right > box.right - gap )
+			row.scrollLeft += spot.right - ( box.right - gap );
 		else if( spot.left < box.left )
 			row.scrollLeft -= box.left - spot.left;
 	};
@@ -386,6 +387,17 @@
 		home.card = null;
 		wn.addEventListener( 'beforeinstallprompt', homeOffer );
 		wn.addEventListener( 'appinstalled', homePut );
+
+		// A tab or an entry of the rail that the focus reaches is brought wholly into its row: a browser rolls a row only for what is out of sight altogether, and leaves an entry cut by the edge as it is
+		dc.addEventListener( 'focusin', function( event ) {
+
+			const target = event.target !== null && event.target !== undefined && typeof event.target.closest === 'function' ? event.target : null;
+			const row = target === null ? null : target.closest( '.tabs, .nav' );
+
+			// The tabs fade out over their last 24px at the phone, which the entry is brought clear of
+			if( row !== null )
+				bringIntoRow( row, target, row.classList.contains( 'tabs' ) === true ? 24 : 0 );
+		} );
 
 		dc.addEventListener( 'click', function( event ) {
 

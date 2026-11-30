@@ -113,6 +113,32 @@ define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
 /**
+ *	One request of an action of the panel of the CRM, as the workbench hands it to the panel: ninoCall() with what the guard of the kernel asks of a request that changes something - the method POST and the token of
+ *	the session in the header - so that what is pinned is the answer of the action and not the refusal of a request that carries no token
+ *
+ *	@param		array 		&$appData
+ *	@param		callable	$target
+ *	@param		array 		$data
+ *	@param		string|null	$action
+ *	@param		int				$statusBefore
+ *
+ *	@return 	array											[ statusCode, body, request ]
+ */
+function crmCall( array &$appData, callable $target, array $data = [], ?string $action = null, int $statusBefore = 200 ): array {
+
+	$_POST['data'] = json_encode( $data );
+
+	if( $action !== null )
+		$_POST['action'] = $action;
+
+	$request = [ '/nino/http/response' => [ 'statusCode' => $statusBefore ], '/nino/http/request' => [ 'method' => 'POST', 'header' => [ 'X-CSRF-Token' => \Nino\Csrf::getToken( $appData ) ] ] ];
+
+	$target( $appData, $request );
+
+	return [ $request['/nino/http/response']['statusCode'], $request['/nino/http/response']['body'] ?? null, $request ];
+}
+
+/**
  *	A sandbox of the harness, remembered: the suite takes every one of them away at its end
  *
  *	@param		string		$name
@@ -883,9 +909,9 @@ $troubled = crmRequest( $pkDir, false );
 $withProblems = [ \Nino\Features::get( $troubled, 'crm-probe' )['active'], \Nino\Features::get( $troubled, 'crm-probe' )['problems'] !== [], \Nino\Modules\Crm::featureOn( $troubled, 'crm-probe' ) ];
 file_put_contents( $manifestFile, $original );
 check( 'a package that is switched on and has a problem - an extension it needs that is not there - is not on: featureOn() is false for it, so that nothing docks to a package that cannot run', $withProblems === [ true, true, false ] );
-check( 'the package entered its schema without the core naming it, and nothing is opened by entering it: the versions are the core\'s and the package\'s, and the file is not there yet', \Nino\Modules\Crm\Db::versions( $pkRequest ) === [ 'crm' => 1, 'crm-probe' => 1 ] && is_file( $pkFile ) === false );
+check( 'the package entered its schema without the core naming it, and nothing is opened by entering it: the versions are the core\'s and the package\'s, and the file is not there yet', \Nino\Modules\Crm\Db::versions( $pkRequest ) === [ 'crm' => \Nino\Modules\Crm\Db::VERSION, 'crm-probe' => 1 ] && is_file( $pkFile ) === false );
 $pkPdo = \Nino\Modules\Crm\Db::pdo( $pkRequest );
-check( 'the first use of the connection made both schemas, the core\'s first, and the register holds a row for each with the tables it owns', $pkPdo->query( 'SELECT package, version, tables FROM schema_versions ORDER BY package' )->fetchAll( \PDO::FETCH_NUM ) === [ [ 'crm', 1, json_encode( \Nino\Modules\Crm\Db::TABLES ) ], [ 'crm-probe', 1, '["crm_probe_items"]' ] ]
+check( 'the first use of the connection made both schemas, the core\'s first, and the register holds a row for each with the tables it owns', $pkPdo->query( 'SELECT package, version, tables FROM schema_versions ORDER BY package' )->fetchAll( \PDO::FETCH_NUM ) === [ [ 'crm', \Nino\Modules\Crm\Db::VERSION, json_encode( \Nino\Modules\Crm\Db::TABLES ) ], [ 'crm-probe', 1, '["crm_probe_items"]' ] ]
 	&& \Nino\Modules\Crm\Db::schemas( $pkRequest )['crm-probe'] === [ 'registered' => true, 'version' => 1, 'stored' => 1, 'tables' => [ 'crm_probe_items' ] ] && \Nino\Modules\Crm\Db::orphans( $pkRequest ) === [] );
 check( 'the register keeps beside each package the name of the folder the kernel lists for it - none for the core - and a row that keeps none is a package that is installed', ( static function() use ( $pkPdo, $pkRequest ): bool {
 	$folders = $pkPdo->query( 'SELECT package, folder FROM schema_versions ORDER BY package' )->fetchAll( \PDO::FETCH_KEY_PAIR );
@@ -908,7 +934,7 @@ check( 'the table of the package names the clients of the core with a foreign ke
 } )() === true );
 check( 'entering the same schema again is as good as the first time, and a second description of the same package that differs is refused with a warning and nothing is entered', \Nino\Modules\Crm\Db::addSchema( $pkRequest, [ 'package' => 'crm-probe', 'version' => 1, 'tables' => [ 'crm_probe_items' ], 'file' => $features. '/CrmProbe/schema.php' ] ) === true
 	&& \Nino\Modules\Crm\Db::ensure( $pkRequest ) === 0 && \Nino\Modules\Crm\Db::addSchema( $pkRequest, [ 'package' => 'crm-probe', 'version' => 2, 'tables' => [ 'crm_probe_items' ], 'file' => $features. '/CrmProbe/schema-2.php' ] ) === false
-	&& count( ninoWarnings() ) === 1 && \Nino\Modules\Crm\Db::versions( $pkRequest ) === [ 'crm' => 1, 'crm-probe' => 1 ] );
+	&& count( ninoWarnings() ) === 1 && \Nino\Modules\Crm\Db::versions( $pkRequest ) === [ 'crm' => \Nino\Modules\Crm\Db::VERSION, 'crm-probe' => 1 ] );
 
 // What a description may not be: each with a warning, none entered
 $base = [ 'package' => 'crm-probe-two', 'version' => 1, 'tables' => [ 'crm_two_items' ], 'file' => $features. '/CrmProbe/schema.php' ];
@@ -930,7 +956,7 @@ foreach( $bad as $label => $spec )
 		$refused[] = $label;
 
 check( 'a schema with a key of the core or that is no slug, a version that is no whole number from 1, tables that are the core\'s, the engine\'s, another package\'s or no names, and a file that is none, outside the features directory or no php is refused with one warning each', $refused === [] && count( $bad ) === 28 );
-check( '...and none of them was entered: the versions are what they were, and the warning of one names no table and no path', \Nino\Modules\Crm\Db::versions( $pkRequest ) === [ 'crm' => 1, 'crm-probe' => 1 ] && ( static function() use ( $pkRequest, $base ): bool { \Nino\Modules\Crm\Db::addSchema( $pkRequest, [ 'tables' => [ 'clients' ] ] + $base ); $warning = ninoWarnings()[0] ?? 'x'; return str_contains( $warning, 'clients' ) === false && str_contains( $warning, '/tmp' ) === false; } )() === true );
+check( '...and none of them was entered: the versions are what they were, and the warning of one names no table and no path', \Nino\Modules\Crm\Db::versions( $pkRequest ) === [ 'crm' => \Nino\Modules\Crm\Db::VERSION, 'crm-probe' => 1 ] && ( static function() use ( $pkRequest, $base ): bool { \Nino\Modules\Crm\Db::addSchema( $pkRequest, [ 'tables' => [ 'clients' ] ] + $base ); $warning = ninoWarnings()[0] ?? 'x'; return str_contains( $warning, 'clients' ) === false && str_contains( $warning, '/tmp' ) === false; } )() === true );
 
 // A higher version, in a request of its own: the file has the old one, the step leads from it, and what the package holds stays
 $next = crmRequest( $pkDir, false );
@@ -1109,7 +1135,7 @@ $offRequest = crmRequest( $pkDir, false );
 \Nino\Features::deactivate( $pk, 'crm-probe' );
 $offRequest = crmRequest( $pkDir );
 $rows = \Nino\Modules\Crm\Db::pdo( $offRequest )->query( 'SELECT COUNT(*) FROM crm_probe_items' )->fetchColumn();
-check( 'a package that is switched off does not enter its schema, and its table and its row of the register stay as they were: the core lists it as data of a package that is gone, installed, with its tables', \Nino\Modules\Crm\Db::versions( $offRequest ) === [ 'crm' => 1 ]
+check( 'a package that is switched off does not enter its schema, and its table and its row of the register stay as they were: the core lists it as data of a package that is gone, installed, with its tables', \Nino\Modules\Crm\Db::versions( $offRequest ) === [ 'crm' => \Nino\Modules\Crm\Db::VERSION ]
 	&& \Nino\Modules\Crm\Db::orphans( $offRequest ) === [ [ 'package' => 'crm-probe', 'version' => 2, 'tables' => [ 'crm_probe_items' ], 'installed' => true ] ] && (int) $rows === 1 );
 $twin = crmRequest( $pkDir );
 \Nino\Modules\Crm\Db::addSchema( $twin, [ 'package' => 'crm-probe-two', 'version' => 1, 'tables' => [ 'crm_probe_items' ], 'file' => $features. '/CrmProbeTwo/schema.php' ] );
@@ -2368,7 +2394,7 @@ $lines = \Nino\Modules\Crm\Status::lines( $suRequest );
 check( 'the lines of the core and of the package that entered one stand in the order of their rank and then of their entering, and where there is no database the status is a read: it makes none and writes nothing',
 	array_column( $lines, 'key' ) === [ 'database', 'writable', 'schema', 'strays', 'probe-line', 'addresses', 'mail', 'mail-head' ] && is_file( $suFile ) === false && glob( $suDir. '/private/data/crm*' ) === [] );
 check( 'with no database the database is missing, it can be written, the schema is none - the one press that makes it is at the line of the database, and the line of the schema has none -, and the line of the package says its own words: a label, a detail and the values that are text, numbers or lists of them - an object, a list of lists and a name that is no name are left out',
-	array_column( $lines, 'state', 'key' ) === [ 'database' => 'missing', 'writable' => 'ok', 'schema' => 'none', 'strays' => 'ok', 'probe-line' => 'ok', 'addresses' => 'default', 'mail' => 'ok', 'mail-head' => 'ok' ] && $lines[2]['stored'] === 0 && $lines[2]['version'] === 1
+	array_column( $lines, 'state', 'key' ) === [ 'database' => 'missing', 'writable' => 'ok', 'schema' => 'none', 'strays' => 'ok', 'probe-line' => 'ok', 'addresses' => 'default', 'mail' => 'ok', 'mail-head' => 'ok' ] && $lines[2]['stored'] === 0 && $lines[2]['version'] === \Nino\Modules\Crm\Db::VERSION
 	&& $lines[4] === [ 'key' => 'probe-line', 'hint' => false, 'fixable' => true, 'state' => 'ok', 'label' => 'Probe', 'detail' => 'A line of a package', 'items' => 3, 'list' => [ 'x', 'y' ] ] && array_column( $lines, 'fixable', 'key' ) === [ 'database' => true, 'writable' => false, 'schema' => false, 'strays' => true, 'probe-line' => true, 'addresses' => false, 'mail' => false, 'mail-head' => false ]
 	&& array_column( $lines, 'hint', 'key' )['addresses'] === true );
 check( '...and an empty file is no database either: it is missing, and the fix makes the schema in it', ( static function() use ( &$suRequest, $suFile ): bool {
@@ -2379,13 +2405,13 @@ check( '...and an empty file is no database either: it is missing, and the fix m
 	return $state === 'missing' && $fixed === true && \Nino\Modules\Crm\Status::database( $suRequest )['state'] === 'ok';
 } )() === true );
 $lines = $by( $suRequest );
-check( 'a database that is there is whole: the database is ok, the schema is ok with the version of the file, and the status of the whole is that nothing is lacking - the line that is only a hint does not count', $lines['database']['state'] === 'ok' && $lines['schema']['state'] === 'ok' && $lines['schema']['stored'] === 1 && $lines['schema']['lacks'] === [] && \Nino\Modules\Crm\Status::whole( array_values( $lines ) ) === true );
+check( 'a database that is there is whole: the database is ok, the schema is ok with the version of the file, and the status of the whole is that nothing is lacking - the line that is only a hint does not count', $lines['database']['state'] === 'ok' && $lines['schema']['state'] === 'ok' && $lines['schema']['stored'] === \Nino\Modules\Crm\Db::VERSION && $lines['schema']['lacks'] === [] && \Nino\Modules\Crm\Status::whole( array_values( $lines ) ) === true );
 
 // A schema the code wants and the file lacks, and one the file has and the code does not know
 $ahead = crmRequest( $suDir, false, [ './crm-probe/version' => 2, './crm-probe/schema' => 'schema-2.php' ] );
 \Nino\Modules::callModules( $ahead, 'init' );
 $behind = \Nino\Modules\Crm\Status::schema( $ahead );
-check( 'a package whose code wants a version the file does not have is behind, with the package named, and the fix raises it; a file that holds a newer version than the code knows is ahead', $behind['state'] === 'behind' && $behind['lacks'] === [ 'crm-probe' ] && $behind['version'] === 1 && \Nino\Modules\Crm\Status::fix( $ahead, 'schema' ) === true && \Nino\Modules\Crm\Status::schema( $ahead )['state'] === 'ok' && \Nino\Modules\Crm\Status::schema( $suRequest )['state'] === 'ahead' );
+check( 'a package whose code wants a version the file does not have is behind, with the package named, and the fix raises it; a file that holds a newer version than the code knows is ahead', $behind['state'] === 'behind' && $behind['lacks'] === [ 'crm-probe' ] && $behind['version'] === \Nino\Modules\Crm\Db::VERSION && \Nino\Modules\Crm\Status::fix( $ahead, 'schema' ) === true && \Nino\Modules\Crm\Status::schema( $ahead )['state'] === 'ok' && \Nino\Modules\Crm\Status::schema( $suRequest )['state'] === 'ahead' );
 check( 'the lines that are not whole make the status not whole, and a hint that fails does not: the line of the package that is broken is a line that is not whole, and without it the status is whole', ( static function() use ( &$ahead, $by ): bool {
 
 	$ahead['./crm-probe/state'] = 'broken';
@@ -2496,7 +2522,7 @@ crmAccounts( $pwRequest );
 $pwActions = \Nino\Admin\Admin::actions( $pwRequest );
 check( 'the three actions of the panel are known to the workbench, each with the class of the panel', array_keys( array_filter( $pwActions, static fn( array $target, string $action ): bool => str_starts_with( $action, 'crm/' ), ARRAY_FILTER_USE_BOTH ) ) === [ 'crm/status', 'crm/setup', 'crm/drop-data' ] && $pwActions['crm/status'][0] === \Nino\Modules\Crm\Admin::class );
 
-$ask = static fn( string $action, array $data = [], int $before = 200 ): array => ninoCall( $GLOBALS['pwRequest'], $GLOBALS['post'], $data, $action, $before );
+$ask = static fn( string $action, array $data = [], int $before = 200 ): array => crmCall( $GLOBALS['pwRequest'], $GLOBALS['post'], $data, $action, $before );
 $kinds = [ 'crm/status' => [], 'crm/setup' => [ 'key' => 'database' ], 'crm/drop-data' => [ 'key' => 'crm-probe', 'typed' => 'crm-probe' ] ];
 $denied = [];
 
@@ -2561,10 +2587,10 @@ $fpRequest = crmRequest( $fpDir );
 crmAccounts( $fpRequest );
 crmWorkbench( $fpRequest, 'admin@example.org' );
 $kept = crmFingerprint( $fpFile );
-$fpAnswer = ninoCall( $fpRequest, $post, [ 'key' => 'database' ], 'crm/setup' );
-$fpStatus = ninoCall( $fpRequest, $post, [], 'crm/status' );
+$fpAnswer = crmCall( $fpRequest, $post, [ 'key' => 'database' ], 'crm/setup' );
+$fpStatus = crmCall( $fpRequest, $post, [], 'crm/status' );
 ninoWarnings();
-$fpDrop = ninoCall( $fpRequest, $post, [ 'key' => 'crm-probe', 'typed' => 'crm-probe' ], 'crm/drop-data' );
+$fpDrop = crmCall( $fpRequest, $post, [ 'key' => 'crm-probe', 'typed' => 'crm-probe' ], 'crm/drop-data' );
 check( 'where the file is not the core\'s the fix is refused with the code of a step that failed and the line it was asked for, the data of a package is a failure of the database, the status says the file is foreign, and the bytes are the same', $fpAnswer[0] === 500 && $fpAnswer[1]['code'] === 'crm_setup_step' && $fpAnswer[1]['params'] === [ 'database' ] && $fpDrop[0] === 500 && $fpDrop[1]['code'] === 'crm_database' && $fpStatus[0] === 200 && array_column( $fpStatus[1]['lines'], 'state', 'key' )['database'] === 'foreign' && crmFingerprint( $fpFile ) === $kept );
 crmRemove( $fpDir );
 
@@ -2580,13 +2606,13 @@ crmAccounts( $oneRequest );
 $oneRequest = crmRequest( $oneDir );
 crmAccounts( $oneRequest );
 crmWorkbench( $oneRequest, 'crm@example.org' );
-$off = ninoCall( $oneRequest, $post, [], 'crm/status' );
+$off = crmCall( $oneRequest, $post, [], 'crm/status' );
 check( 'the data of a package that is switched off is no data of a removed package: the panel lists none, since the package comes back with its data and nothing here takes it away', $off[1]['orphans'] === [] && \Nino\Modules\Crm\Db::orphans( $oneRequest ) === [ [ 'package' => 'crm-probe', 'version' => 1, 'tables' => [ 'crm_probe_items' ], 'installed' => true ] ] );
 $refused = [
-	'a name that is none' => ninoCall( $oneRequest, $post, [ 'key' => 'x"; DROP TABLE clients; --', 'typed' => 'x"; DROP TABLE clients; --' ], 'crm/drop-data' ), 'no name' => ninoCall( $oneRequest, $post, [], 'crm/drop-data' ), 'a name that is a list' => ninoCall( $oneRequest, $post, [ 'key' => [ 'crm-probe' ], 'typed' => 'crm-probe' ], 'crm/drop-data' ),
-	'the name not typed' => ninoCall( $oneRequest, $post, [ 'key' => 'crm-probe' ], 'crm/drop-data' ), 'another name typed' => ninoCall( $oneRequest, $post, [ 'key' => 'crm-probe', 'typed' => 'crm' ], 'crm/drop-data' ), 'the name typed in capitals' => ninoCall( $oneRequest, $post, [ 'key' => 'crm-probe', 'typed' => 'CRM-PROBE' ], 'crm/drop-data' ),
-	'a package that is only off' => ninoCall( $oneRequest, $post, [ 'key' => 'crm-probe', 'typed' => 'crm-probe' ], 'crm/drop-data' ), 'the core' => ninoCall( $oneRequest, $post, [ 'key' => 'crm', 'typed' => 'crm' ], 'crm/drop-data' ), 'a package nobody has' => ninoCall( $oneRequest, $post, [ 'key' => 'crm-nothing', 'typed' => 'crm-nothing' ], 'crm/drop-data' ),
-	'every package' => ninoCall( $oneRequest, $post, [ 'key' => 'all', 'typed' => 'all' ], 'crm/drop-data' ),
+	'a name that is none' => crmCall( $oneRequest, $post, [ 'key' => 'x"; DROP TABLE clients; --', 'typed' => 'x"; DROP TABLE clients; --' ], 'crm/drop-data' ), 'no name' => crmCall( $oneRequest, $post, [], 'crm/drop-data' ), 'a name that is a list' => crmCall( $oneRequest, $post, [ 'key' => [ 'crm-probe' ], 'typed' => 'crm-probe' ], 'crm/drop-data' ),
+	'the name not typed' => crmCall( $oneRequest, $post, [ 'key' => 'crm-probe' ], 'crm/drop-data' ), 'another name typed' => crmCall( $oneRequest, $post, [ 'key' => 'crm-probe', 'typed' => 'crm' ], 'crm/drop-data' ), 'the name typed in capitals' => crmCall( $oneRequest, $post, [ 'key' => 'crm-probe', 'typed' => 'CRM-PROBE' ], 'crm/drop-data' ),
+	'a package that is only off' => crmCall( $oneRequest, $post, [ 'key' => 'crm-probe', 'typed' => 'crm-probe' ], 'crm/drop-data' ), 'the core' => crmCall( $oneRequest, $post, [ 'key' => 'crm', 'typed' => 'crm' ], 'crm/drop-data' ), 'a package nobody has' => crmCall( $oneRequest, $post, [ 'key' => 'crm-nothing', 'typed' => 'crm-nothing' ], 'crm/drop-data' ),
+	'every package' => crmCall( $oneRequest, $post, [ 'key' => 'all', 'typed' => 'all' ], 'crm/drop-data' ),
 ];
 check( 'the data of a package is taken away only on its name and its name typed: a name that is none, none, a list, a name not typed, typed with another or in capitals is 400 with its code; the data of a package that is only off and of the core are 409; of a package nobody has and of "every package" 404 - and nothing is lost',
 	array_map( static fn( array $answer ): array => [ $answer[0], $answer[1]['code'] ?? '' ], $refused ) === [ 'a name that is none' => [ 400, 'crm_drop_key' ], 'no name' => [ 400, 'crm_drop_key' ], 'a name that is a list' => [ 400, 'crm_drop_key' ], 'the name not typed' => [ 400, 'crm_drop_typed' ], 'another name typed' => [ 400, 'crm_drop_typed' ], 'the name typed in capitals' => [ 400, 'crm_drop_typed' ],
@@ -2599,12 +2625,12 @@ exec( 'rm -rf '. escapeshellarg( $features. '/CrmProbe' ) );
 $oneRequest = crmRequest( $oneDir );
 crmAccounts( $oneRequest );
 crmWorkbench( $oneRequest, 'crm@example.org' );
-$gone = ninoCall( $oneRequest, $post, [], 'crm/status' );
+$gone = crmCall( $oneRequest, $post, [], 'crm/status' );
 check( 'the data of a package that is removed is listed as that of a package that is not installed', $gone[1]['orphans'] === [ [ 'key' => 'crm-probe', 'package' => 'crm-probe', 'version' => 1, 'tables' => 1 ] ] );
-$dropped = ninoCall( $oneRequest, $post, [ 'key' => 'crm-probe', 'typed' => 'crm-probe' ], 'crm/drop-data' );
+$dropped = crmCall( $oneRequest, $post, [ 'key' => 'crm-probe', 'typed' => 'crm-probe' ], 'crm/drop-data' );
 check( 'the data of a package that is removed is deleted on its typed name: the answer is the screen without it and the number of tables, the table is gone, the core is as it was and the status is whole', $dropped[0] === 200 && $dropped[1]['dropped'] === 1 && $dropped[1]['orphans'] === [] && (int) \Nino\Modules\Crm\Db::pdo( $oneRequest )->query( 'SELECT COUNT(*) FROM sqlite_master WHERE name LIKE \'crm\_probe%\' ESCAPE \'\\\'' )->fetchColumn() === 0
 	&& crmShape( \Nino\Modules\Crm\Db::pdo( $oneRequest ) ) === crmShape( $reference ) && $dropped[1]['whole'] === true );
-check( 'asked twice it is 404: the data is gone', ninoCall( $oneRequest, $post, [ 'key' => 'crm-probe', 'typed' => 'crm-probe' ], 'crm/drop-data' )[0] === 404 );
+check( 'asked twice it is 404: the data is gone', crmCall( $oneRequest, $post, [ 'key' => 'crm-probe', 'typed' => 'crm-probe' ], 'crm/drop-data' )[0] === 404 );
 crmCopy( $source. '/tests/fixtures/CrmProbe', $features. '/CrmProbe' );
 // ...and the data another package points at is not taken away: the panel says so with a code of its own
 [ $rp, $rDir, $rAfter ] = $ghost( 'crm6-ghost-panel', [
@@ -2615,7 +2641,7 @@ ninoWarnings();
 $rPanel = crmRequest( $rDir );
 crmAccounts( $rPanel );
 crmWorkbench( $rPanel, 'crm@example.org' );
-$rAnswer = ninoCall( $rPanel, $post, [ 'key' => 'crm-probe-two', 'typed' => 'crm-probe-two' ], 'crm/drop-data' );
+$rAnswer = crmCall( $rPanel, $post, [ 'key' => 'crm-probe-two', 'typed' => 'crm-probe-two' ], 'crm/drop-data' );
 $finish();
 check( 'the data of a package that another package has a key to is refused by the panel with a 409 and a code of its own, and nothing is lost', $rAnswer[0] === 409 && ( $rAnswer[1]['code'] ?? '' ) === 'crm_drop_referenced' && (int) \Nino\Modules\Crm\Db::pdo( $rPanel )->query( 'SELECT COUNT(*) FROM crm_two_docs' )->fetchColumn() === 1 );
 crmRemove( $rDir );
@@ -2653,7 +2679,7 @@ foreach( [ [ '\\Nino\\Modules\\Crm', '\\Nino\\Modules\\CrmProbe' ], [ '\\Nino\\M
 }
 
 check( 'a package docks to the schema, the settings, the number sequences, the status, the shared paths, the words and the band of the mails and the view of the settings - and in either order of the registration of the core and the package the result is the same, point by point', $orders[0] === $orders[1]
-	&& $orders[0]['versions'] === [ 'crm' => 1, 'crm-probe' => 1 ] && array_keys( $orders[0]['defaults'] ) === [ 'start_client', 'start_project', 'probe_limit', 'seller_name', 'brand_word', 'brand_domain', 'brand_color', 'brand_ink', 'crm_host', 'app_host', 'probe_host' ] && $orders[0]['shared'] === [ true, true, false ]
+	&& $orders[0]['versions'] === [ 'crm' => \Nino\Modules\Crm\Db::VERSION, 'crm-probe' => 1 ] && array_keys( $orders[0]['defaults'] ) === [ 'start_client', 'start_project', 'probe_limit', 'seller_name', 'brand_word', 'brand_domain', 'brand_color', 'brand_ink', 'crm_host', 'app_host', 'probe_host' ] && $orders[0]['shared'] === [ true, true, false ]
 	&& array_keys( $orders[0]['categories'] ) === [ 'client', 'probe-invoice' ] && $orders[0]['lines']['probe-line'] === 'ok' && in_array( 'table crm_probe_items', $orders[0]['tables'], true ) === true && array_keys( $orders[0]['words'] ) === [ '/feature/crm-probe/', '/feature/crm/' ] );
 check( 'the core names no package: no file of the feature outside its tests names the package of the suite, another feature of the catalogue, or a class that begins with Crm after the module - the one place that says a package is on is featureOn()', ( static function() use ( $dir ): bool {
 
@@ -3574,6 +3600,41 @@ Values::scoped|( array &$appData, string $prefix, string $perm ): bool
 Values::workbench|( array &$appData ): bool
 Wipe::add|( array &$appData, array $spec ): bool
 Wipe::peel|( callable $run, string $table, string $column ): int
+Api::asked|( array &$appData, string $hook, array $args ): array
+Clients::FIELDS|const {"company":120,"name":120,"street":120,"zip":12,"city":80,"country":2,"email":160,"phone":40,"vat_id":20,"buyer_reference":100,"notes":2000}
+Clients::COUNTRIES|const ["DE","AT","CH","NL","BE","LU","DK","FR","IT","ES","PT","PL","CZ","SE","NO","FI","IE","GB","US"]
+Clients::add|( array &$appData, array $input, array $posted = [] ): array|string
+Clients::change|( array &$appData, int $id, array $input, array $posted = [] ): array|string
+Clients::byEmail|( array &$appData, string $email ): array
+Db::transaction|( array &$appData, callable $work ): mixed
+Logbook::VALUE|const 200
+Projects::list|( array &$appData, ?string $clientNumber = null, bool $openOnly = false, string $search = '' ): array
+Projects::sharedWith|( array &$appData, int $clientId ): array
+Projects::waiting|( array &$appData, string $project, int $clientId ): ?array
+Records::AGENT|const 300
+Records::addKind|( array &$appData, array $spec ): bool
+Records::add|( array &$appData, array $input ): array|string
+Records::insert|( array &$appData, PDO $pdo, array $input ): array|string
+Register::owned|( array &$appData, mixed $package, mixed $value, ?int $arguments = null, array $reference = [] ): bool
+Register::package|( array &$appData, mixed $key ): ?array
+Settings::set|( array &$appData, string $key, mixed $value ): string|true
+Settings::note|( string $key, string $value ): array|string
+Settings::line|( string $key, string $value, int $most ): array|string
+Settings::flag|( string $key, string $value ): array|string
+Settings::host|( string $key, string $value ): array|string
+Settings::validHost|( string $host ): bool
+Settings::isSiteHost|( array &$appData, string $host ): bool
+Surface::plain|( array &$request, int $status, string $body ): void
+Surface::page|( array &$appData, array &$request, string $app ): void
+Surface\Apps::add|( array &$appData, array $spec ): bool
+Surface\Icons::add|( array &$appData, array $spec ): bool
+Surface\Icons::registerIcons|( array &$appData, string $app, ?string $class = null ): bool
+Surface\App::COLOURS|const {"page":"#f3f5f7","bar":"#ffffff","page-dark":"#14181d","bar-dark":"#1c2127"}
+Surface\App::values|( array &$appData, string $dir, string $app = 'crm' ): array
+Surface\App::json|( array $document ): string
+Surface\App::icons|( array &$appData, string $dir, string $app = 'crm' ): array
+Projects::exists|( array &$appData, string $id ): bool
+Wipe::unfinished|( array &$appData ): bool
 LIST;
 $whole = (string) file_get_contents( $source. '/Crm.php' );
 $from = strpos( $whole, 'THE CALLS A PACKAGE MAKES OF THE CORE' );
@@ -3595,7 +3656,8 @@ foreach( explode( "\n", $declared ) as $line ) {
 
 		$value = constant( $full. '::'. $member );
 
-		if( 'const '. json_encode( $value, JSON_UNESCAPED_SLASHES ) !== $signature || str_contains( $described, $name. ' = \''. $value. '\'' ) === false && str_contains( $described, $name. ' = '. $value ) === false )
+		// A constant that is a list or a map is declared as the json of its value
+		if( 'const '. json_encode( $value, JSON_UNESCAPED_SLASHES ) !== $signature || ( is_array( $value ) === true ? str_contains( $described, $name. ' = '. json_encode( $value, JSON_UNESCAPED_SLASHES ) ) === false : ( str_contains( $described, $name. ' = \''. $value. '\'' ) === false && str_contains( $described, $name. ' = '. $value ) === false ) ) )
 			$differ[] = $name;
 
 		continue;
@@ -3631,12 +3693,16 @@ foreach( explode( "\n", $declared ) as $line ) {
 }
 
 check( 'the description says of the calls of the database what they are: a package is code with the rights of the kernel, and what Db::exec() and Db::pdo() let it write passes no check of the core', str_contains( $whole, 'with the rights of the kernel' ) === true && str_contains( $whole, 'Db::exec(), Db::pdo() - passes no check of the core' ) === true && str_contains( (string) substr( $described, (int) strpos( $described, '- Db::exec( array' ), 700 ), 'the tables of the core are not the package' ) === true );
-check( 'every call that the packages make of the core is declared in the description of the class with the signature php says - a public static method of that name, its parameters with their types, references and defaults, its type of answer - and every constant with its value: a signature that changes is a failure of this line, and so is a line of the description that is no longer what the code says ('. $seen. ' places)', $differ === [] && $seen === 87 );
+check( 'every call that the packages make of the core is declared in the description of the class with the signature php says - a public static method of that name, its parameters with their types, references and defaults, its type of answer - and every constant with its value: a signature that changes is a failure of this line, and so is a line of the description that is not what the code says ('. $seen. ' places)', $differ === [] && $seen === 122 );
 
 }
 catch( \Throwable $crash ) {
 	crmCrashed( 'What the packages asked of the core a second time', $crash );
 }
 
+
+// The sandboxes the second part made are taken away like the ones before it: a folder of the suite that is left lies in the temporary directory of the machine for good
+array_map( 'crmRemove', array_unique( $GLOBALS['crmSandboxes'] ) );
+check( 'the suite leaves no sandbox of its own behind at its end either: every folder it made through crmSandbox() and crmWorld() is gone, those of the second part among them', array_filter( $GLOBALS['crmSandboxes'], static fn( string $folder ): bool => file_exists( $folder ) === true ) === [] && count( $GLOBALS['crmSandboxes'] ) >= 16 );
 
 ninoDone( $appData );

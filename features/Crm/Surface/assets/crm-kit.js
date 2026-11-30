@@ -149,6 +149,10 @@
 
 		while( node.firstChild !== null && node.firstChild !== undefined )
 			node.removeChild( node.firstChild );
+
+		// A screen is drawn anew here, after an answer of the server as well: once what is drawn after it stands, the focus is put where a dialog owes it
+		if( state.owed === true )
+			Promise.resolve().then( place );
 	};
 	/**
 	 *	@param		{string}	key
@@ -351,6 +355,131 @@
 
 		return { field : field, node : el( 'div', { class: 'secret' }, el( 'label', { class: 'field' }, el( 'span', { text: spec.label } ), field ), el( 'div', { class: 'actions' }, copy, line ), el( 'p', { class: 'state-note', text: spec.note } ) ) };
 	};
+	// What a key of Tab reaches in a dialog: the controls, the elements that open and close (summary), a frame, and what has a tabindex of its own or can be edited
+	const STOPS = 'a, button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]';
+	/**
+	 *	The controls of a node that the Tab key stops at, in the order of the page (a tabindex above nought does not change the order): a control that is off, one taken out of the order by a negative tabindex, a link with no
+	 *	address, an element that is not edited (contenteditable="false") or a node without a box (hidden) is none, and of a group of radios the one that is chosen (the first where none is)
+	 *
+	 *	@param		{Object}	root
+	 *
+	 *	@return		{Array}
+	 */
+	const stopsOf = function( root ) {
+
+		const all = Array.from( root.querySelectorAll( STOPS ) ).filter( function( node ) {
+
+			const index = node.getAttribute( 'tabindex' );
+			const edit = node.getAttribute( 'contenteditable' );
+			const native = [ 'A', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY', 'IFRAME' ].includes( node.tagName );
+
+			if( node.disabled === true || ( index !== null && Number.parseInt( index, 10 ) < 0 ) || boxed( node ) === false )
+				return false;
+
+			// A link with no address is a stop only where it has a tabindex or is edited, as any other element is
+			return native === true && ( node.tagName !== 'A' || node.getAttribute( 'href' ) !== null ) ? true : index !== null || ( edit !== null && edit !== 'false' );
+		} );
+
+		return all.filter( function( node ) {
+
+			if( node.type !== 'radio' )
+				return true;
+
+			const group = all.filter( function( other ) { return other.type === 'radio' && other.name === node.name } );
+			const chosen = group.find( function( other ) { return other.checked === true } );
+
+			return node === ( chosen === undefined ? group[0] : chosen );
+		} );
+	};
+	// The dialogs that are open, the last one the topmost: a browser keeps the page below a modal dialog out of reach, so only the topmost takes the Tab key and the focus
+	const openBoxes = [];
+	// Whether a node has a box: one that is hidden has none
+	const boxed = function( node ) { return typeof node.getClientRects !== 'function' || node.getClientRects().length > 0 };
+	/**
+	 *	Whether the focus is nowhere: on the page's body, on a control that is off (a browser takes the focus from it only when it draws next) or on a node that has no box
+	 *
+	 *	@return		{boolean}
+	 */
+	const lost = function() {
+
+		const held = dc.activeElement;
+
+		// A browser always names an element here (the body at the least). A document stand-in that names none - the ones the suites of the packages draw the screens in - is not asked more than it says: its focus is not taken for lost, so that what a screen focused itself is left where it is
+		return held !== undefined && held !== null && ( held === dc.body || held.disabled === true || boxed( held ) === false );
+	};
+	/**
+	 *	Give the focus to a node: a node that is hidden, off or gone takes none, and the focus stays where it is
+	 *
+	 *	@param		{Object|null}	node
+	 *
+	 *	@return		{void}
+	 */
+	const reach = function( node ) {
+
+		if( node !== null && node !== undefined && typeof node.focus === 'function' )
+			node.focus();
+	};
+	/**
+	 *	A node that is no control takes the focus by a tabindex of -1: the heading of a screen, the content of the page, the dialog itself
+	 *
+	 *	@param		{Object|null}	node
+	 *
+	 *	@return		{void}
+	 */
+	const reachPlain = function( node ) {
+
+		if( node !== null && node !== undefined && node.getAttribute( 'tabindex' ) === null )
+			node.setAttribute( 'tabindex', '-1' );
+
+		reach( node );
+	};
+	/**
+	 *	Put the focus where it belongs after a dialog: a dialog that is open takes it for its first control, and on the page it is the heading of the screen, else the content. Where the focus stands on a control it is left
+	 *	where it is; the content of the page is left for the heading once the screen has one
+	 *
+	 *	@return		{void}
+	 */
+	const place = function() {
+
+		if( state.owed !== true )
+			return;
+
+		const top = openBoxes[openBoxes.length - 1];
+
+		if( top !== undefined ) {
+
+			if( top.contains( dc.activeElement ) !== true || lost() === true ) {
+				const stops = stopsOf( top );
+
+				if( stops.length === 0 )
+					reachPlain( top );
+				else
+					reach( stops[0] );
+			}
+
+			return;
+		}
+
+		if( lost() === false && dc.activeElement !== state.main )
+			return;
+
+		const heading = state.main === undefined || state.main === null ? null : state.main.querySelector( 'h1' );
+
+		// A heading that has no box (it is hidden) takes no focus: the content of the page does
+		reachPlain( heading !== null && boxed( heading ) === true ? heading : state.main );
+	};
+	// What is owed to the page lasts until a person acts: a screen that is drawn after the answer of the server gets the focus where it is lost, whenever that is
+	const quit = function() {
+		state.owed = false;
+		dc.removeEventListener( 'keydown', quit );
+		dc.removeEventListener( 'pointerdown', quit );
+	};
+	const owe = function() {
+		quit();
+		state.owed = true;
+		dc.addEventListener( 'keydown', quit );
+		dc.addEventListener( 'pointerdown', quit );
+	};
 	/**
 	 *	A dialog with one question: the text, optionally fields, and two buttons. Escape and the second button are the no
 	 *
@@ -368,6 +497,8 @@
 
 		return new Promise( function( resolve ) {
 
+			// What had the focus when the question was asked: the control that asked
+			const opener = dc.activeElement;
 			let answer = null;
 			let closed = false;
 			let decided = false;
@@ -417,6 +548,11 @@
 					return;
 
 				running = true;
+
+				// A control that is made off while it has the focus loses it to the body of the page: the dialog holds it itself, so that the Tab key and Escape reach the dialog
+				if( dc.activeElement === yes || dc.activeElement === no )
+					reachPlain( box );
+
 				yes.disabled = true;
 				problem.hidden = true;
 
@@ -434,6 +570,7 @@
 					if( typeof result === 'string' ) {
 						problem.textContent = result;
 						problem.hidden = false;
+						inside( yes );
 						return;
 					}
 
@@ -449,6 +586,7 @@
 					form.appendChild( secret.node );
 					form.appendChild( el( 'p', { class: 'state-note', id: 'dlg-note', text: result.note } ) );
 					form.appendChild( el( 'div', { class: 'actions end' }, el( 'button', { type: 'button', class: 'btn primary', text: t( 'dialog.close' ), on: { click: function() { finish( values ) } } } ) ) );
+					inside( null );
 				} );
 			};
 
@@ -509,6 +647,46 @@
 
 			let secret = spec.secret === undefined ? null : shownLink( spec.secret );
 
+			// The focus goes back to the control that asked, where it takes it
+			const giveBack = function() { reach( opener ) };
+
+			// After a step the focus stays in the dialog: on the control that is asked for, else on the first one, where the dialog holds it itself or it is lost
+			const inside = function( prefer ) {
+
+				if( box.contains( dc.activeElement ) === true && dc.activeElement !== box && lost() === false )
+					return;
+
+				const stops = stopsOf( box );
+
+				if( stops.length > 0 )
+					reach( prefer !== null && stops.includes( prefer ) === true ? prefer : stops[0] );
+			};
+
+			// The Tab key stays in the dialog: at its last control it goes to the first, and with Shift at the first to the last - a browser lets it out to its own bar, and the focus is the page's body for a stop. The
+			// key is heard where it is pressed, on the page: with the focus on the body the dialog does not hear it
+			const trap = function( event ) {
+
+				if( event.key !== 'Tab' || event.ctrlKey === true || event.altKey === true || event.metaKey === true || openBoxes[openBoxes.length - 1] !== box )
+					return;
+
+				const stops = stopsOf( box );
+				const at = stops.indexOf( dc.activeElement );
+
+				if( stops.length === 0 ) {
+					event.preventDefault();
+					return;
+				}
+
+				if( event.shiftKey === true && at <= 0 ) {
+					event.preventDefault();
+					stops[stops.length - 1].focus();
+				}
+				else if( event.shiftKey !== true && ( at === -1 || at === stops.length - 1 ) ) {
+					event.preventDefault();
+					stops[0].focus();
+				}
+			};
+
 			box.addEventListener( 'close', function() {
 
 				// A close request that came without a cancel (a second Escape in the browser) does not end a step that runs: the dialog is shown again, with the answer still to come
@@ -529,7 +707,17 @@
 				if( box.parentNode !== null )
 					box.parentNode.removeChild( box );
 
+				dc.removeEventListener( 'keydown', trap );
+				if( openBoxes.includes( box ) === true )
+					openBoxes.splice( openBoxes.indexOf( box ), 1 );
+
+				giveBack();
+				owe();
 				resolve( answer );
+
+				// What the answer does with the page - the control that asked is made new, is off, is gone - may be done by the time of this call, and the screen drawn after an answer of the server is drawn later (clear()):
+				// the focus is put where it belongs whenever it is lost until a person acts
+				wn.setTimeout( place, 0 );
 			} );
 
 			const form = el( 'form', { on: { submit: function( event ) { event.preventDefault(); accept() } } },
@@ -603,6 +791,8 @@
 			box.appendChild( form );
 			state.dialogs.appendChild( box );
 			box.showModal();
+			openBoxes.push( box );
+			dc.addEventListener( 'keydown', trap );
 		} );
 	};
 	/**

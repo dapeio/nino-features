@@ -49,6 +49,8 @@ main { padding-block: 16px 48px; padding-left: max(20px, env(safe-area-inset-lef
 .crumb a, .kv dd a, .head .sub a, .state-note a { padding-block: 5px }
 .search { display: flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius); padding: 0 8px; height: 30px; min-width: 220px }
 .search input { align-self: stretch; border: 0; background: transparent; outline: 0; font: inherit; color: inherit; width: 100%; }
+/* The field is the box with its border: the input inside has no ring of its own, so the ring of the focus is the box's, like the one of every other field */
+.search:focus-within { outline: 2px solid var(--accent); outline-offset: 1px }
 .search kbd { font: 11px var(--mono); color: var(--fg-3); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px }
 .btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--line-strong); background: var(--surface); cursor: pointer; white-space: nowrap }
 .btn:hover { background: var(--surface-2) }
@@ -101,8 +103,10 @@ main > .cols, main > .card { margin-bottom: 12px }
 .kv input.ro, .kv textarea.ro { color: var(--fg-3); background: transparent }
 .kv input, .kv select, .kv textarea { width: 100%; height: 28px; border: 1px solid var(--control); border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; padding: 0 8px }
 .kv textarea { height: auto; padding: 6px 8px }
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 16px 0 12px; overflow-x: auto }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 16px 0 12px; overflow-x: auto; overflow-y: hidden }
+/* A row that rolls clips what lies outside it: the ring of the focus lies inside the tab, and what lies below the row (the last pixel of the line under the tab) is clipped and not rolled to, so the row rolls sideways only (measured at 320px: the ring was cut by 3px on three sides and the row rolled 1px up and down) */
 .tabs button, .tabs a { border: 0; background: transparent; padding: 8px 12px; cursor: pointer; color: var(--fg-2); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; font: inherit }
+.tabs button:focus-visible, .tabs a:focus-visible { outline-offset: -3px }
 .tabs a:hover { text-decoration: none; color: var(--fg) }
 .tabs button.on, .tabs a.on { color: var(--fg); border-bottom-color: var(--accent); font-weight: 500 }
 .tabs .n { font-size: 11px; color: var(--fg-3); background: var(--surface-2); border-radius: 10px; padding: 0 6px; margin-left: 4px }
@@ -143,7 +147,7 @@ main > .cols, main > .card { margin-bottom: 12px }
 .skip { position: absolute; left: -9999px; top: 0; background: var(--surface); padding: 6px 10px; z-index: 30 }
 .skip:focus { left: 8px; top: 8px }
 .rail .foot .who { display: block; color: var(--fg-2); overflow-wrap: anywhere; margin-bottom: 4px }
-main:focus { outline: 0 }
+main:focus, main h1:focus { outline: 0 }
 .blank { max-width: 480px; margin: 12vh auto 0; padding: 0 16px }
 .blank h1 { font-size: 18px; margin: 0 0 8px }
 .login .brand { margin-bottom: 14px }
@@ -318,17 +322,23 @@ dialog.dlg .delete-blocked p { margin: 0 0 10px; overflow-wrap: anywhere }
 #numbers, #seller, #company-holder, #mailnotes, #testphase { scroll-margin-top: 56px }
 .settings-panel[hidden] { display: none }
 .settings-panel > [id], .settings-panel #numbers, .settings-panel #seller { scroll-margin-top: 56px }
-.settings-tabs a:focus-visible { outline-offset: -2px }
+/* The ring lies inside the tab, as in every row of tabs (the row clips) */
+.settings-tabs a:focus-visible { outline-offset: -3px }
 #newclient-optional { margin: 0 0 12px }
 .tile .l { color: var(--fg-2) }
 dialog.dlg .field > span { color: var(--fg-2) }
-/* The phone: the rail is one row that scrolls, the tiles a flat grid of two, and what a finger meets is 44px high */
+/* The phone: the rail is the name above a row of entries that scrolls, the tiles a flat grid of two, and what a finger meets is 44px high */
 @media (max-width: 760px) {
 	.app { grid-template-columns: minmax(0, 1fr) }
-	.rail { flex-wrap: nowrap; gap: 4px; min-width: 0; padding-top: 4px; padding-bottom: 4px }
-	.brand { flex: 0 0 auto; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+	.rail { flex-wrap: wrap; gap: 0 4px; min-width: 0; padding-top: 4px; padding-bottom: 4px }
+	/* The name of the website takes the line it needs - it wraps and is never cut - with the way out beside it; the entries of the menu are a row of their own that scrolls. Measured at 320px with a name of 52 characters in German */
+	.brand { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere }
+	.brand b { min-width: 0 }
 	.brand span { display: none }
-	.nav { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none }
+	.rail .foot { flex: 0 0 auto }
+	.nav { order: 1; flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none }
+	/* The row clips, so the ring lies inside the entry */
+	.nav a:focus-visible { outline-offset: -3px }
 	.nav::-webkit-scrollbar { display: none }
 	.nav a { flex: 0 0 auto; min-height: 44px; padding: 0 12px; white-space: nowrap }
 	.tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
