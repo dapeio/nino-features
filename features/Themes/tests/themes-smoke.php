@@ -236,8 +236,8 @@ function themesReboot( array $old, array $modules ): array {
  */
 function themesCall( array &$appData, string $action, array $data = [] ): array {
 
-	// What a request holds of the own themes is its own: the folders may have been changed since the one before
-	unset( $appData['./nino/themes/own'] );
+	// What a request holds of the themes is its own: the folders may have been changed since the one before - the answer of a change reads the themes of the packages once it is done
+	unset( $appData['./nino/themes/own'], $appData['./nino/themes/read'] );
 
 	// A change of an own theme says which state of it it was made on: the stamp open gives, unless the call names its own (null: none)
 	if( in_array( $action, [ 'themes/save', 'themes/delete', 'themes/apply', 'themes/duplicate', 'themes/picture' ], true ) === true && array_key_exists( 'base', $data ) === false && str_starts_with( (string) ( $data['theme'] ?? '' ), 'own:' ) === true )
@@ -5248,6 +5248,149 @@ echo "\nS. The details and the picture of an own theme: version, words in each l
 		$all[$key] = $checked( $t, $key );
 
 	check( 'S. every folder made above is a package the kernel takes: Packages::check() finds nothing in a saved theme, a save as, a copy of an own theme and a copy of a theme of a package', array_values( array_unique( $all ) ) === [ true ] );
+} )();
+
+// -- a folder that was changed by hand is offered: active.differs holds where what the build reads of the folder is not what the copy of the theme in the state holds
+( static function(): void {
+
+	$t = themesSite();
+	ninoUser( $t, 'designer@example.com' );
+	$sheetFile = ninoSandboxDir( $t ). '/private/assets/theme.css';
+	$stateDir = ninoSandboxDir( $t ). '/private/data/theme';
+	$says = static function() use ( &$t ): mixed {
+		return themesCall( $t, 'themes/list' )[1]['active']['differs'] ?? null;
+	};
+	$stale = static function() use ( &$t ): mixed {
+		return themesCall( $t, 'themes/list' )[1]['active']['stale'] ?? null;
+	};
+	$brand = static fn( array $set ): array => array_map( static fn( string $value ): array => [ 'own' => true, 'value' => $value ], $set ) + array_fill_keys( \Nino\Modules\Themes\Brand::KEYS, [ 'own' => false ] );
+
+	themesCall( $t, 'themes/apply', [ 'theme' => 'craft-probe' ] );
+	themesCall( $t, 'themes/duplicate', [ 'theme' => 'craft-probe', 'name' => 'Handarbeit' ] );
+	[ $applied ] = themesCall( $t, 'themes/apply', [ 'theme' => 'own:handarbeit' ] );
+	$folder = themesOwn( $t, 'handarbeit' );
+	check( 'T. the state of an own theme that was applied says differs false, as a bool: its folder is what the copy holds', $applied === 200 && $says() === false );
+
+	$opened = themesCall( $t, 'themes/open', [ 'theme' => 'own:handarbeit' ] )[1];
+	[ $saved, $savedBody ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:handarbeit', 'mix' => $opened['mix'] ] );
+	check( 'T. a save of the theme that is on the website leaves differs false, in its own answer and in the next one', $saved === 200 && $savedBody['active']['differs'] === false && $says() === false );
+
+	$opened = themesCall( $t, 'themes/open', [ 'theme' => 'own:handarbeit' ] )[1];
+	$renamed = $opened['mix'];
+	$renamed['name'] = 'Handarbeit zwei';
+	[ $status, $body ] = themesCall( $t, 'themes/save', [ 'theme' => 'own:handarbeit', 'mix' => $renamed ] );
+	check( 'T. a rename by a save leaves differs false', $status === 200 && $body['active']['differs'] === false );
+
+	[ $status, $body ] = themesCall( $t, 'themes/brand', [ 'brand' => $brand( [ 'color-1' => '#2e8b57' ] ) ] );
+	check( 'T. a save of the brand of the project leaves differs false: the folder suggests, the project\'s own value is no change of the folder', $status === 200 && $body['active']['differs'] === false && $says() === false );
+
+	[ $status ] = themesCall( $t, 'themes/duplicate', [ 'theme' => 'own:handarbeit', 'name' => 'Handarbeit Kopie' ] );
+	check( 'T. a copy of the theme leaves differs false', $status === 200 && $says() === false );
+
+	// what the build does not read changes nothing: the licence, the readme, the picture, the names, the description and the version
+	$json = json_decode( (string) file_get_contents( $folder. '/theme.json' ), true );
+	$json['version'] = '7.7.7';
+	$json['name'] = [ 'de_DE' => 'Von Hand', 'en_US' => 'By hand' ];
+	$json['description'] = [ 'de_DE' => 'Ein Wort', 'en_US' => 'A word' ];
+	file_put_contents( $folder. '/theme.json', json_encode( $json ) );
+	file_put_contents( $folder. '/LICENSE.txt', "Licence of the folder\n" );
+	file_put_contents( $folder. '/README.md', "# Readme of the folder\n" );
+	file_put_contents( $folder. '/preview.webp', 'RIFF' );
+	check( 'T. a change of the licence, the readme, the picture, the names, the description and the version alone leaves differs false', $says() === false );
+
+	// theme.css
+	$before = (string) file_get_contents( $sheetFile );
+	file_put_contents( $folder. '/theme.css', ".handmade { margin: 0; }\n" );
+	check( 'T. a change of theme.css by hand makes differs true, and the website is as it was', $says() === true && (string) file_get_contents( $sheetFile ) === $before );
+	[ $status, $body ] = themesCall( $t, 'themes/apply', [ 'theme' => 'own:handarbeit' ] );
+	check( 'T. applying the theme once more builds the folder into the website - the rule is in the stylesheet - and differs is false', $status === 200 && $body['active']['differs'] === false && str_contains( (string) file_get_contents( $sheetFile ), '.handmade' ) === true && $says() === false );
+	[ $status, $body ] = themesCall( $t, 'themes/restore' );
+	check( 'T. the last state is the one before the folder was read: the website has not the rule, and differs holds for the folder that still carries it', $status === 200 && (string) file_get_contents( $sheetFile ) === $before && $body['active']['differs'] === true && $body['canRestore'] === true );
+	themesCall( $t, 'themes/apply', [ 'theme' => 'own:handarbeit' ] );
+
+	// a part.css, a part.json
+	$partCss = $folder. '/parts/section/part.css';
+	file_put_contents( $partCss, (string) file_get_contents( $partCss ). "\n.section-col--variant-card { opacity: 0.99; }\n" );
+	check( 'T. a change of the part.css of a part by hand makes differs true', $says() === true );
+	themesCall( $t, 'themes/apply', [ 'theme' => 'own:handarbeit' ] );
+	check( 'T. applied once more, the part is in the stylesheet and differs is false', $says() === false && str_contains( (string) file_get_contents( $sheetFile ), 'opacity: 0.99' ) === true );
+
+	$partJson = $folder. '/parts/section/part.json';
+	$was = (string) file_get_contents( $partJson );
+	file_put_contents( $partJson, '{ "broken": ' );
+	check( 'T. a part.json that is broken makes differs true, and the list says that the part rests', $says() === true && themesCall( $t, 'themes/list' )[1]['themes'][array_search( 'own:handarbeit', array_column( themesCall( $t, 'themes/list' )[1]['themes'], 'key' ), true )]['parts']['section']['ok'] === false );
+	file_put_contents( $partJson, $was );
+	check( 'T. the part.json as it was is what the copy holds: differs is false', $says() === false );
+	file_put_contents( $partJson, str_replace( '"0.6rem"', '"0.7rem"', $was ) );
+	check( 'T. a part.json with another step makes differs true', $was !== (string) file_get_contents( $partJson ) && $says() === true );
+	file_put_contents( $partJson, $was );
+
+	// a part that is taken away
+	$kept = [ $partCss => (string) file_get_contents( $partCss ), $partJson => $was ];
+	unlink( $partCss );
+	unlink( $partJson );
+	rmdir( $folder. '/parts/section' );
+	check( 'T. a part that is taken away from the folder makes differs true', $says() === true );
+	@mkdir( $folder. '/parts/section' );
+
+	foreach( $kept as $path => $text )
+		file_put_contents( $path, $text );
+
+	check( 'T. the part put back is what the copy holds: differs is false', $says() === false );
+
+	// the brand of the theme.json - a key the project sets itself too
+	$json = json_decode( (string) file_get_contents( $folder. '/theme.json' ), true );
+	$json['brand'] = [ 'color-1' => '#7b2e8b' ] + (array) ( $json['brand'] ?? [] );
+	file_put_contents( $folder. '/theme.json', json_encode( $json ) );
+	check( 'T. a change of the brand in theme.json by hand makes differs true - also for the key the project sets itself: the folder is another', $says() === true );
+	themesCall( $t, 'themes/apply', [ 'theme' => 'own:handarbeit' ] );
+	check( 'T. applied once more, differs is false', $says() === false );
+
+	// what is outside of the folder changes the build, and is stale: not differs
+	$active = json_decode( (string) file_get_contents( $stateDir. '/current/active.json' ), true );
+	$active['register'] = 'another register';
+	file_put_contents( $stateDir. '/current/active.json', json_encode( $active ) );
+	check( 'T. a stylesheet that was built for another register is stale and differs is false: nothing in the folder was changed', $stale() === true && $says() === false );
+	file_put_contents( $folder. '/theme.css', ".handmade { margin: 1px; }\n" );
+	check( 'T. a folder that is changed as well is both: stale and differs', $stale() === true && $says() === true );
+	themesCall( $t, 'themes/apply', [ 'theme' => 'own:handarbeit' ] );
+	check( 'T. applying builds both away: neither stale nor differs', $stale() === false && $says() === false );
+
+	// a state that was restored is what the folder is, or is not
+	themesCall( $t, 'themes/apply', [ 'theme' => 'craft-probe' ] );
+	themesCall( $t, 'themes/apply', [ 'theme' => 'own:handarbeit' ] );
+	[ $status, $body ] = themesCall( $t, 'themes/restore' );
+	check( 'T. the last state is the theme of a package whose folder is what its copy holds: differs is false', $status === 200 && $body['active']['theme'] === 'craft-probe' && $body['active']['differs'] === false );
+
+	// the state kept as a theme: the project sets color-1 itself, the theme suggests the other values
+	themesCall( $t, 'themes/brand', [ 'brand' => $brand( [ 'color-1' => '#2e8b57' ] ) ] );
+	[ $status, $body ] = themesCall( $t, 'themes/keep', [ 'name' => 'Gesichert', 'base' => \Nino\Modules\Themes\Store::stamp( $t ) ] );
+	check( 'T. the website state kept as an own theme leaves differs false, with an own value of the project beside what the theme suggests', $status === 200 && $body['active']['theme'] === 'own:gesichert' && $body['active']['differs'] === false && $says() === false );
+
+	// an installed theme: its package is replaced
+	themesCall( $t, 'themes/apply', [ 'theme' => 'craft-probe' ] );
+	$dir = (string) \Nino\Modules\Themes\Reader::read( $t )['themes']['craft-probe']['dir'];
+	check( 'T. the theme of a package that is on the website says differs false', $says() === false );
+	file_put_contents( $dir. '/theme.css', ".replaced { margin: 0; }\n" );
+	check( 'T. a package that was replaced by one whose css is another makes differs true', $says() === true );
+	themesCall( $t, 'themes/apply', [ 'theme' => 'craft-probe' ] );
+	check( 'T. applied once more, the package is on the website and differs is false', $says() === false && str_contains( (string) file_get_contents( $sheetFile ), '.replaced' ) === true );
+
+	// a folder that is refused or gone is no difference: there is nothing to apply
+	themesCall( $t, 'themes/apply', [ 'theme' => 'own:handarbeit' ] );
+	$json = (string) file_get_contents( $folder. '/theme.json' );
+	file_put_contents( $folder. '/theme.json', '{ "key": ' );
+	check( 'T. an own theme whose theme.json is refused has no difference: differs is false', $says() === false );
+	file_put_contents( $folder. '/theme.json', $json );
+	rename( $folder, $folder. '-away' );
+	check( 'T. an own theme whose folder is gone has no difference: differs is false', $says() === false );
+	rename( $folder. '-away', $folder );
+	check( 'T. the folder back is what the copy holds: differs is false', $says() === false );
+
+	// nothing on the website: nothing differs
+	$empty = themesSite();
+	ninoUser( $empty, 'designer@example.com' );
+	check( 'T. with no theme on the website the state says no active theme and so no differs', themesCall( $empty, 'themes/list' )[1]['active'] === null );
 } )();
 
 // The links a probe leaves in a sandbox are taken away first: removeDir() does not follow a link, and a folder with a link in it stays

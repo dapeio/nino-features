@@ -127,6 +127,10 @@ return [
 				'en_US' => 'An own theme: a folder in the form of a theme package, written whole by the panel with its brand, words, licence, readme and picture and packed as a .tar.gz; one copied in by hand is one too.',
 				'de_DE' => 'Ein eigenes Theme: ein Ordner in der Form eines Theme-Pakets, vom Panel ganz geschrieben mit Marke, Worten, Lizenz, Liesmich und Bild und als .tar.gz gepackt; ein von Hand kopierter ist auch eines.',
 			],
+			'private/themes/<key>/*' => [
+				'en_US' => 'A change made to these files by hand is on the website once the theme is applied once more, which the panel offers where what the build reads of the folder is another.',
+				'de_DE' => 'Eine Änderung an diesen Dateien von Hand ist auf der Website, sobald das Theme erneut angewandt ist; das Panel bietet es an, wo das, was der Bau vom Ordner liest, ein anderes ist.',
+			],
 			'public/fonts/<slug>/' => [
 				'en_US' => 'A family installed from the repository: .woff2 files, LICENSE.txt and font.json, checked against the signed list and moved into place whole; a folder put there by hand is not replaced.',
 				'de_DE' => 'Eine aus dem Repository installierte Familie: .woff2-Dateien, LICENSE.txt und font.json, gegen die signierte Liste geprüft und als Ganzes abgelegt; ein Ordner von Hand wird nicht ersetzt.',

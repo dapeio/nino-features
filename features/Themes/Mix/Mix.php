@@ -806,25 +806,10 @@ namespace Nino\Modules\Themes {
 		 */
 		public static function copy( string $from, string $to ): bool {
 
-			$files = [ 'theme.json', 'theme.css', 'LICENSE.txt', 'README.md' ];
+			$files = array_merge( [ 'theme.json', 'theme.css', 'LICENSE.txt', 'README.md' ], self::_parts( $from ) );
 
 			if( is_link( $from ) === true || is_dir( $from ) === false )
 				return false;
-
-			// A part is copied whole or not at all: one of its files that is a link, or longer than may be, leaves the part out - it rests where it was, and is not made another by a copy that
-			// has the rest of it
-			foreach( is_dir( $from. '/parts' ) === true && is_link( $from. '/parts' ) === false ? (array) glob( $from. '/parts/*', GLOB_ONLYDIR ) : [] as $part ) {
-
-				$whole = is_link( (string) $part ) === false && preg_match( \Nino\Components::NAME, basename( (string) $part ) ) === 1;
-
-				foreach( [ 'part.json', 'part.css' ] as $name )
-					if( $whole === true && ( file_exists( $part. '/'. $name ) === true || is_link( $part. '/'. $name ) === true ) && ( is_link( $part. '/'. $name ) === true || is_file( $part. '/'. $name ) === false || filesize( $part. '/'. $name ) > 2097152 ) )
-						$whole = false;
-
-				if( $whole === true )
-					foreach( [ 'part.json', 'part.css' ] as $name )
-						$files[] = 'parts/'. basename( (string) $part ). '/'. $name;
-			}
 
 			if( is_dir( $to ) === false && @mkdir( $to, 0755, true ) === false )
 				return false;
@@ -844,6 +829,69 @@ namespace Nino\Modules\Themes {
 			}
 
 			return true;
+		}
+
+		/**
+		 *	The files of the parts of a folder that a copy takes: a part is copied whole or not at all - one of its files that is a link, or longer than may be, leaves the part out: it rests
+		 *	where it was, and is not made another by a copy that has the rest of it
+		 *
+		 *	@param		string		$from					The folder of the theme
+		 *
+		 *	@return 	array											The paths below the folder: parts/<group>/part.json and parts/<group>/part.css
+		 */
+		private static function _parts( string $from ): array {
+
+			$files = [];
+
+			foreach( is_dir( $from. '/parts' ) === true && is_link( $from. '/parts' ) === false ? (array) glob( $from. '/parts/*', GLOB_ONLYDIR ) : [] as $part ) {
+
+				$whole = is_link( (string) $part ) === false && preg_match( \Nino\Components::NAME, basename( (string) $part ) ) === 1;
+
+				foreach( [ 'part.json', 'part.css' ] as $name )
+					if( $whole === true && ( file_exists( $part. '/'. $name ) === true || is_link( $part. '/'. $name ) === true ) && ( is_link( $part. '/'. $name ) === true || is_file( $part. '/'. $name ) === false || filesize( $part. '/'. $name ) > 2097152 ) )
+						$whole = false;
+
+				if( $whole === true )
+					foreach( [ 'part.json', 'part.css' ] as $name )
+						$files[] = 'parts/'. basename( (string) $part ). '/'. $name;
+			}
+
+			return $files;
+		}
+
+		/**
+		 *	What the build of the website reads of a folder, as one hash: the css of the theme, the parts that a copy takes - the files of each - and the brand its theme.json suggests. The
+		 *	folder of a theme and the copy of it that the state holds say the same here where the build of the one is the build of the other; the name, the version, the description, the
+		 *	licence, the readme and the picture are no part of it
+		 *
+		 *	@param		string		$dir					The folder of a theme, or the copy of one
+		 *
+		 *	@return 	string										A sha256
+		 */
+		public static function drawn( string $dir ): string {
+
+			$sort = static function( mixed $value ) use ( &$sort ): mixed {
+
+				if( is_array( $value ) === false )
+					return $value;
+
+				ksort( $value );
+
+				return array_map( $sort, $value );
+			};
+			$hashes = [];
+
+			foreach( array_merge( [ 'theme.css' ], self::_parts( $dir ) ) as $file ) {
+
+				$path = $dir. '/'. $file;
+				$hashes[] = $file. ':'. ( is_file( $path ) === true && is_link( $path ) === false && filesize( $path ) <= 2097152 && Store::readable( $path ) === true ? sha1_file( $path ) : '-' );
+			}
+
+			$json = is_file( $dir. '/theme.json' ) === true && is_link( $dir. '/theme.json' ) === false && Store::readable( $dir. '/theme.json' ) === true ? json_decode( (string) Store::quietRead( $dir. '/theme.json' ), true ) : null;
+			$brand = is_array( $json ) === true && is_array( $json['brand'] ?? null ) === true ? $json['brand'] : [];
+			$hashes[] = 'brand:'. json_encode( $sort( $brand ) );
+
+			return hash( 'sha256', implode( "\n", $hashes ) );
 		}
 
 		/**

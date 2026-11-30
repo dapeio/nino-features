@@ -748,6 +748,13 @@ namespace Nino\Modules\Themes {
 
 					@unlink( \Nino\Filesystem::path( $appData, $next. '/origin.json' ) );
 
+					// The copy of the theme the state holds says the brand the folder was written with, as the copy of an own theme does: what the folder suggests and what the copy suggests are one
+					$json = \Nino\Filesystem::getFileContent( $appData, $next. '/theme/theme.json', [] );
+					$json['brand'] = $brand;
+
+					if( \Nino\Filesystem::putFileContent( $appData, $next. '/theme/theme.json', $json ) === false )
+						return [ 500, 'the state could not be written', '', [], '' ];
+
 					return \Nino\Filesystem::putFileContent( $appData, $next. '/active.json', [ 'theme' => 'own:'. $made ] ) === true ? null : [ 500, 'the state could not be written', '', [], '' ];
 				} );
 			}, ( $data['force'] ?? false ) === true );
@@ -1787,7 +1794,7 @@ namespace Nino\Modules\Themes {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$state				As Store::read() answers it
 		 *
-		 *	@return 	array											'active' => [ 'theme', 'built', 'stale', 'back' (the fonts that are there again, by the key of the brand: the stylesheet has the stack of the system for them until it is built again) ] or null, 'last' => when the last state was saved and which theme the website showed in it, or null, 'foreign' => bool, 'unreadable' => bool (the file is there and cannot be read: it is somebody else's), 'canRestore' => bool, 'state' => the stamp of the
+		 *	@return 	array											'active' => [ 'theme', 'built', 'stale', 'differs' (whether what the build reads of the folder of the theme is not what the copy in the state holds), 'back' (the fonts that have come back, by the key of the brand: the stylesheet has the stack of the system for them until the next build) ] or null, 'last' => when the last state was saved and which theme the website showed in it, or null, 'foreign' => bool, 'unreadable' => bool (the file is there and cannot be read: it is somebody else's), 'canRestore' => bool, 'state' => the stamp of the
 		 *																state, which a restore is asked against, 'brandStamp' => the stamp of the brand
 		 */
 		private static function _state( array &$appData, array $state ): array {
@@ -1816,6 +1823,7 @@ namespace Nino\Modules\Themes {
 					'stale'		=> ( $active['feature'] ?? '' ) !== (string) ( \Nino\Features::get( $appData, 'themes' )['version'] ?? '' ) || ( $active['register'] ?? '' ) !== \Nino\Components::version( $appData ) || $back !== [] || $drifted === true,
 					// The stylesheet names files of a font that its folder has not: the list says that, and not that the feature changed
 					'fonts'		=> $drifted,
+					'differs'	=> self::_differs( $appData, $state ),
 					// The fonts that are there again, by the key of the brand: a map, and an empty one goes out as an object
 					'back'		=> $back === [] ? new \stdClass() : $back,
 				],
@@ -1827,6 +1835,30 @@ namespace Nino\Modules\Themes {
 				'current'		=> [ 'theme' => $active === null ? '' : $active['theme'], 'name' => $state['held']['name'] ?? '', 'origin' => $state['origin'] === [] ? new \stdClass() : $state['origin'] ],
 				'brandStamp'	=> self::_stamp( $state['brand'] ),
 			];
+		}
+
+		/**
+		 *	Whether what the build reads of the folder of the theme the website shows is not what the copy of the theme in the state holds - the css of the theme, its parts and the brand its
+		 *	theme.json suggests: applying the theme would change the website. What the build reads from outside the folder - a feature that is switched on, a font, the kernel - is no part of it:
+		 *	that is what stale says. The two are hashes of files, no stylesheet is built
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$state				As Store::read() answers it
+		 *
+		 *	@return 	bool											false where no theme is shown, where its folder is gone or is refused, and where the folder is what the copy holds
+		 */
+		private static function _differs( array &$appData, array $state ): bool {
+
+			$active = $state['active'];
+
+			if( $active === null )
+				return false;
+
+			$key = (string) $active['theme'];
+			$dir = str_starts_with( $key, 'own:' ) === true ? ( Reader::own( $appData )['themes'][substr( $key, 4 )]['dir'] ?? '' ) : ( Reader::read( $appData )['themes'][$key]['dir'] ?? '' );
+			$copy = \Nino\Filesystem::path( $appData, \Nino\Modules\Themes::DIR. '/current/theme' );
+
+			return $dir !== '' && is_dir( $copy ) === true && Mix::drawn( (string) $dir ) !== Mix::drawn( $copy );
 		}
 
 		/**

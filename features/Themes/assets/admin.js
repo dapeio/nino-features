@@ -3126,10 +3126,19 @@
 
 			if( block.state === 'taken' ) {
 
-				row.appendChild( Nino.adminUi.selectField( { key : 'how:'+ block.key, label : held === true ? word('blocks/held-by-theme') : word('blocks/exists'), options : [ { value : 'skip', label : word('blocks/how-skip') }, { value : 'copy', label : word('blocks/how-copy') } ], value : pick.how, className : 'nino-admin-field themes-blocks-how', onChange : function( value ) { pick.how = value } } ) );
+				const how = Nino.adminUi.selectField( { key : 'how:'+ block.key, label : held === true ? word('blocks/held-by-theme') : word('blocks/exists'), options : [ { value : 'skip', label : word('blocks/how-skip') }, { value : 'copy', label : word('blocks/how-copy') } ], value : pick.how, className : 'nino-admin-field themes-blocks-how', onChange : function( value ) { pick.how = value } } );
 
-				if( held === true )
-					row.appendChild( el( 'small', 'nino-admin-hint themes-blocks-why', word('blocks/copy-why') ) );
+				row.appendChild( how );
+
+				// The sentence that says why the row starts at a copy is read with the choice
+				if( held === true ) {
+
+					const why = el( 'small', 'nino-admin-hint themes-blocks-why', word('blocks/copy-why') );
+
+					why.id = 'themes-blocks-why-'+ block.key;
+					how.querySelector('select')?.setAttribute( 'aria-describedby', why.id );
+					row.appendChild( why );
+				}
 			}
 
 			holder.appendChild( row );
@@ -3434,6 +3443,37 @@
 		return S.active !== null && S.active.theme === S.key;
 	};
 
+	/**
+	 *  The sentence over the screen that says the folder of the theme is not what the website shows: where the panel puts its notices, and not in the place of the bar that says what is saved.
+	 *  Where the stylesheet is old as well, the sentence says both
+	 *
+	 *  @param    {boolean}    differs
+	 *
+	 *  @return    {void}
+	 */
+	const paintDiffers = function( differs ) {
+
+		const view = S.view;
+
+		if( differs === false || view.split === null ) {
+
+			if( view.differs !== undefined && view.differs !== null )
+				view.differs.remove();
+
+			view.differs = null;
+			return;
+		}
+
+		const text = S.active.stale === true ? word('msg/differs-stale') : word('msg/differs');
+
+		if( view.differs === undefined || view.differs === null ) {
+			view.differs = Nino.adminUi.notice( text );
+			view.level.insertBefore( view.differs, view.split.el );
+		}
+		else
+			view.differs.textContent = text;
+	};
+
 	const paintBar = function() {
 
 		const view	= S.view;
@@ -3449,7 +3489,10 @@
 		const unsaved = dirty === true || Object.keys( S.invalid ).some( function( key ) { return S.inherited[key] !== true } );
 
 		S.blocked = blockReason();
+		const differs = isActive() === true && S.active.differs === true;
+
 		view.bar.set( { dirty : unsaved, blocked : S.blocked, calm : isActive() === true ? '' : word('state/saved') } );
+		paintDiffers( differs );
 
 		// A draft that could not be made is told until the state is right again, which it is where the draft is the saved state: the bar leaves a refusal where it is
 		if( unsaved === false && S.blocked === '' && view.line.state === 'error' )
@@ -3457,10 +3500,12 @@
 
 		view.reset.disabled = unsaved === false;
 		view.save.textContent = S.theme.kind === 'theme' && mixDirty() === true ? word('label/save-as') : word('label/save');
-		view.apply.hidden = isActive();
+		view.apply.hidden = isActive() === true && differs === false;
+		view.apply.textContent = differs === true ? word('label/apply-folder') : word('label/apply');
 		view.apply.disabled = dirty === true;
 		view.apply.title = dirty === true ? word('hint/apply-saved') : '';
-		view.rebuild.hidden = isActive() === false || S.active.stale !== true;
+		// A folder that is not what the website shows is applied once more, which builds the stylesheet as well: the button of the stylesheet waits
+		view.rebuild.hidden = isActive() === false || S.active.stale !== true || differs === true;
 		view.rebuild.disabled = dirty === true;
 		view.rebuild.title = dirty === true ? word('hint/apply-saved') : '';
 		fill( view.head, view.title, ...chipsOf() );
@@ -3726,7 +3771,7 @@
 			Nino.adminUi.conflict( {
 				opener		: saver(),
 				message		: Nino.adminUi.api.errorText( status, response, '/_admin/themes/error/save' )+ ( now === null ? '' : ' '+ word('msg/brand-merge')+ ( clash.length === 0 ? '' : ' '+ word( 'msg/brand-both', clash.map( function( key ) { return word( 'label/'+ key ) } ).join(', ') ) ) ),
-				text			: { title : word('confirm/changed-title'), reloadTitle : word('confirm/reload-title'), reloadMessage : word('confirm/reload') },
+				text			: { title : word('confirm/changed-title'), reloadTitle : isDirty() === true ? word('confirm/reload-title') : word('confirm/reload-saved-title'), reloadMessage : isDirty() === true ? word('confirm/reload') : word('confirm/reload-saved') },
 				onCancel	: function() { leave( false ) },
 				onReload	: function() {
 					open( S.key, function() {
@@ -3895,7 +3940,7 @@
 				S.view.line.idle( word( 'msg/applied', name ) );
 				land( opener, S.view.title );
 			}
-		}, S.theme !== null && S.theme.kind === 'own' ? S.stamp : undefined );
+		}, S.theme !== null && S.theme.kind === 'own' ? S.stamp : undefined, isActive() === true && S.active.differs === true );
 	};
 
 	/**
@@ -3976,6 +4021,19 @@
 			return editorShown() === true ? S.brandStamp : S.list.brandStamp;
 		};
 
+		// A part of the theme that rests is not on the website once the theme is applied: the question says which, in the words of the card
+		const restingNote = function() {
+
+			const theme = S.list === null ? undefined : S.list.themes.find( function( candidate ) { return candidate.key === key } );
+
+			if( built !== true || theme === undefined || theme.parts === undefined || theme.parts === null )
+				return '';
+
+			const resting = Object.keys( theme.parts ).filter( function( group ) { return theme.parts[group].ok === false } );
+
+			return resting.length === 0 ? '' : resting.map( function( group ) { return word( 'msg/card-rests', groupLabelOf( group ), reasonText( theme.parts[group].why ) ).replace( /([^.!?])$/, '$1.' ) } ).join(' ')+ ' '+ word('msg/apply-rests')+ ' ';
+		};
+
 		// The question is asked on the brand as it is when it is asked: after a refusal it is asked anew, on the brand that is then the project's
 		const ask = function() {
 
@@ -3985,7 +4043,7 @@
 
 				Nino.adminUi.confirm( 'big', {
 					title    : word( 'confirm/apply-title', name ),
-					message    : word('confirm/apply')+ ' '+ replacesLast(),
+					message    : word('confirm/apply')+ ' '+ restingNote()+ replacesLast(),
 					yes      : word('label/apply'),
 					no      : Nino.content.getText('/_admin/common/label/cancel'),
 					opener    : opener,
@@ -5212,8 +5270,18 @@
 		// Apply is a button with its word; editing, duplicating and deleting or removing are icons - editing named by its word, the others by the theme they are about
 		const actions = el( 'div', 'nino-admin-actions themes-card-actions' );
 
-		if( theme.active !== true ) {
-			const use = Nino.adminUi.button( word('card/apply'), function() {
+		const differs = theme.active === true && S.active !== null && S.active.differs === true;
+
+		if( differs === true ) {
+
+			const note = el( 'p', 'nino-admin-hint themes-rests themes-clamp', word('msg/card-differs') );
+
+			note.title = note.textContent;
+			card.insertBefore( note, head.nextSibling );
+		}
+
+		if( theme.active !== true || differs === true ) {
+			const use = Nino.adminUi.button( differs === true ? word('card/apply-folder') : word('card/apply'), function() {
 				applyKey( theme.key, localized( theme.name ), use, function( ok ) {
 					if( ok !== true )
 						return;
@@ -5222,7 +5290,7 @@
 
 					// The list was drawn again: the card of the theme that was applied is a new one, and the link of the card is where the focus goes
 					land( dc.getElementById('themes-list').querySelector( '[data-edit="'+ theme.key+ '"]' ), null );
-				}, theme.stamp );
+				}, theme.stamp, differs );
 			}, { className : 'nino-admin-btn--small' } );
 			use.dataset.apply = theme.key;
 			actions.appendChild( use );

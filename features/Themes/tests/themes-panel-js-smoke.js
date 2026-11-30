@@ -3845,6 +3845,155 @@ function nameField( w ) {
 }
 
 {
+	// a folder that is not what the website shows: the bar and the card say so and offer to apply it once more, and only where the answer says it
+	const noteOf = function( w ) { return w.byClass( w.theme, 'nino-admin-notice' ).filter( function( node ) { return w.text( node ).indexOf( W('msg/differs') ) === 0 || w.text( node ).indexOf( W('msg/differs-stale') ) === 0 } )[0] };
+	const w = world( { active : 'own:lindner' } );
+
+	w.activeState = function() { return { theme : 'own:lindner', built : '', stale : true, differs : true, back : {} } };
+	w.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+
+	const folderApply = w.button( w.bar(), W('label/apply-folder') );
+
+	check( 'X. where the folder of the theme that is on the website is not what the website shows - and the stylesheet is old as well - a sentence over the screen says both, the place of the bar says Saved and active and nothing false, and the button of Apply is there with its other label',
+		w.state_() === APPLIED && noteOf( w ) !== undefined && w.text( noteOf( w ) ) === W('msg/differs-stale') && folderApply !== undefined && folderApply.hidden === false && folderApply.disabled === false && w.button( w.bar(), W('label/apply') ) === undefined );
+	check( 'X. ...and Rebuild waits: applying the folder builds the stylesheet as well - the sentence is no mark of the saved state, the bar has no check mark before it', w.button( w.bar(), W('label/rebuild') ).hidden === true && w.text( noteOf( w ) ).indexOf('✓') === -1 && w.text( w.bar() ).indexOf( W('msg/differs') ) === -1 );
+
+	fire( folderApply, 'click' );
+	pressed( w, W('label/apply') );
+
+	check( 'X. the button asks the question of Apply with the sentence of the last state, and posts the apply of the theme with the stamp it was seen in - no mix, no brand, no new action', w.requests.length === 1 && w.requests[0].action === 'themes/apply' && w.requests[0].payload.theme === 'own:lindner' && w.requests[0].payload.base === 'stamp-1' && w.requests[0].payload.mix === undefined && w.requests[0].payload.force === false );
+
+	w.activeState = function() { return { theme : 'own:lindner', built : '', stale : false, differs : false, back : {} } };
+	w.serve();
+
+	check( 'X. once it is applied the sentence is gone, the state is Saved and active, the button is gone and the line says what the website shows', noteOf( w ) === undefined && w.state_() === APPLIED && w.button( w.bar(), W('label/apply-folder') ) === undefined && w.button( w.bar(), W('label/apply') )?.hidden === true && w.text( w.byClass( w.theme, 'nino-admin-status' )[0] ).indexOf( 'The website shows the theme' ) !== -1 );
+
+	// a draft that is not saved waits, as Apply does
+	const draft = world( { active : 'own:lindner' } );
+
+	draft.activeState = function() { return { theme : 'own:lindner', built : '', stale : false, differs : true, back : {} } };
+	draft.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+	fire( draft.step( 'themes-section-section-wrap-space', 3 ), 'click' );
+
+	check( 'X. where the draft holds a change the button of the folder waits, and says why', draft.button( draft.bar(), W('label/apply-folder') )?.disabled === true && draft.button( draft.bar(), W('label/apply-folder') )?.title === W('hint/apply-saved') );
+
+	// the theme of a package is a folder too, and so is a theme that is not the website's: no sentence, no button
+	const plain = world( { active : 'own:lindner' } );
+
+	plain.activeState = function() { return { theme : 'own:lindner', built : '', stale : false, back : {} } };
+	plain.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+
+	check( 'X. an answer with no differs - or with a false one - has no sentence and no button: Saved and active, nothing to apply', plain.state_() === APPLIED && plain.button( plain.bar(), W('label/apply-folder') ) === undefined );
+
+	const other = world( { active : 'craft' } );
+
+	other.activeState = function() { return { theme : 'craft', built : '', stale : false, differs : true, back : {} } };
+	other.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+
+	check( 'X. the editor of a theme that is not the website\'s keeps its Apply, whatever the folder of the other one is', other.button( other.bar(), W('label/apply') )?.hidden === false && other.button( other.bar(), W('label/apply-folder') ) === undefined );
+
+	// the sentence alone, where the stylesheet is not old
+	const only = world( { active : 'own:lindner' } );
+
+	only.activeState = function() { return { theme : 'own:lindner', built : '', stale : false, differs : true, back : {} } };
+	only.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+
+	check( 'X. where only the folder differs the sentence says that and not a word of the stylesheet', only.text( noteOf( only ) ) === W('msg/differs') && only.button( only.bar(), W('label/rebuild') ).hidden === true );
+
+	// where the stylesheet is old and the folder is not changed: Rebuild, and no sentence of the folder
+	const old = world( { active : 'own:lindner' } );
+
+	old.activeState = function() { return { theme : 'own:lindner', built : '', stale : true, differs : false, back : {} } };
+	old.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+
+	check( 'X. a stylesheet that is old and a folder that is the copy keep the button of Rebuild and have no sentence of the folder and no button of it', noteOf( old ) === undefined && old.button( old.bar(), W('label/rebuild') ).hidden === false && old.button( old.bar(), W('label/apply-folder') ) === undefined );
+
+	// no question of the brand: a theme that suggests other values than the project has set is applied as it is built, with one question and nothing to follow
+	const clash = world( { active : 'own:lindner' } );
+
+	clash.suggests = { 'own:lindner' : { 'color-1' : '#b8321c' } };
+	clash.brandStored = Object.assign( brandNone(), { 'color-1' : { own : true, value : '#2459d8' } } );
+	clash.activeState = function() { return { theme : 'own:lindner', built : '', stale : false, differs : true, back : {} } };
+	clash.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+	fire( clash.button( clash.bar(), W('label/apply-folder') ), 'click' );
+
+	check( 'X. the question of the brand is not asked where the folder is applied once more: the dialog is the one of Apply, with no choice of the brand', clash.dialogs.length === 1 && clash.text( clash.dialogs[0] ).indexOf( W('confirm/apply') ) !== -1 && clash.text( clash.dialogs[0] ).indexOf( W('label/apply-own-brand') ) === -1 );
+
+	pressed( clash, W('label/apply') );
+
+	check( 'X. ...and the apply it posts follows no value of the brand', clash.requests.length === 1 && clash.requests[0].action === 'themes/apply' && clash.requests[0].payload.follow === undefined && clash.requests[0].payload.brandBase === undefined );
+
+	// a part that rests is said in the question, in the words of the card
+	const rests = world( { active : 'own:lindner' } );
+
+	rests.at( '#themes' );
+	rests.panel.reload();
+	rests.serve( { listExtra : { active : { theme : 'own:lindner', built : '', stale : false, differs : true, back : {} }, themes : [ { key : 'own:lindner', kind : 'own', name : 'Lindner', from : { section : 'own:lindner' }, stamp : 'stamp-1', active : true, parts : { section : { ok : false, problem : 'English detail of the css', why : CSS_WHY } } } ] } } );
+	fire( findAll( rests.list, function( node ) { return node.dataset.apply === 'own:lindner' } )[0], 'click' );
+
+	check( 'X. a part of the folder that rests is said in the question of Apply: which part, why - the words of the card - and that the website does not show it once the theme is applied',
+		rests.dialogs.length === 1 && rests.text( rests.dialogs[0] ).indexOf( Wp( 'msg/card-rests', GROUP_LABEL.section.en_US, W('why/css') ) ) !== -1 && rests.text( rests.dialogs[0] ).indexOf( W('msg/apply-rests') ) !== -1 );
+
+	const whole = world( { active : 'own:lindner' } );
+
+	whole.activeState = function() { return { theme : 'own:lindner', built : '', stale : false, differs : true, back : {} } };
+	whole.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+	fire( whole.button( whole.bar(), W('label/apply-folder') ), 'click' );
+
+	check( 'X. where no part rests the question says nothing of one', whole.text( whole.dialogs[0] ).indexOf( W('msg/apply-rests') ) === -1 );
+
+	// a folder that was changed once more since it was seen: the refusal is the one of a saved theme, and says nothing of a draft where there is none
+	const twice = world( { active : 'own:lindner' } );
+
+	twice.activeState = function() { return { theme : 'own:lindner', built : '', stale : false, differs : true, back : {} } };
+	twice.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+	fire( twice.button( twice.bar(), W('label/apply-folder') ), 'click' );
+	pressed( twice, W('label/apply') );
+	twice.answer( 409, { error : 'the theme was changed since it was opened', code : 'themes_changed', params : [ 'Lindner' ], field : 'theme' } );
+
+	const refusal = twice.text( twice.dialogs[twice.dialogs.length - 1] );
+
+	check( 'X. the refusal of an apply of a folder that was changed since it was seen offers to load it as it is saved, and says nothing of the changes of a draft that is none', refusal.indexOf( W('confirm/reload-saved') ) !== -1 && refusal.indexOf( W('confirm/reload') ) === -1 && refusal.indexOf( W('confirm/reload-title') ) === -1 );
+
+	// the card
+	const cardOf = function( w, key ) { return w.byTag( w.list, 'article' ).find( function( one ) { return one.dataset.theme === key } ) };
+	const applyOf = function( card, key ) { return findAll( card, function( node ) { return node.dataset.apply === key } ) };
+	const shown = function( world_, active, differs ) {
+
+		world_.at( '#themes' );
+		world_.panel.reload();
+		world_.serve( { listExtra : { active : { theme : active, built : '', stale : false, differs : differs, back : {} } } } );
+	};
+	const list = world( { active : 'own:lindner' } );
+
+	shown( list, 'own:lindner', true );
+
+	check( 'X. the card of the theme that is on the website says that its folder is not what the website shows, and has the button that applies it once more', list.text( cardOf( list, 'own:lindner' ) ).indexOf( W('msg/card-differs') ) !== -1 && applyOf( cardOf( list, 'own:lindner' ), 'own:lindner' ).length === 1 && list.text( applyOf( cardOf( list, 'own:lindner' ), 'own:lindner' )[0] ) === W('card/apply-folder') );
+	check( 'X. ...and the cards of the other themes have their Apply and no sentence of that kind', applyOf( cardOf( list, 'craft' ), 'craft' ).length === 1 && list.text( applyOf( cardOf( list, 'craft' ), 'craft' )[0] ) === W('card/apply') && list.text( cardOf( list, 'craft' ) ).indexOf( W('msg/card-differs') ) === -1 );
+
+	fire( applyOf( cardOf( list, 'own:lindner' ), 'own:lindner' )[0], 'click' );
+	pressed( list, W('label/apply') );
+
+	check( 'X. the button of the card posts the apply of the theme with the stamp the list has of it', list.requests.length === 1 && list.requests[0].action === 'themes/apply' && list.requests[0].payload.theme === 'own:lindner' && list.requests[0].payload.base === 'stamp-1' );
+
+	list.serve( { listExtra : { active : { theme : 'own:lindner', built : '', stale : false, differs : false, back : {} } } } );
+
+	check( 'X. once it is applied the card has neither the sentence nor a button', list.text( cardOf( list, 'own:lindner' ) ).indexOf( W('msg/card-differs') ) === -1 && applyOf( cardOf( list, 'own:lindner' ), 'own:lindner' ).length === 0 );
+
+	const calm = world( { active : 'nino' } );
+
+	shown( calm, 'nino', false );
+
+	check( 'X. a list that says differs false has no sentence and no button on the card of the theme that is on the website', calm.text( cardOf( calm, 'nino' ) ).indexOf( W('msg/card-differs') ) === -1 && applyOf( cardOf( calm, 'nino' ), 'nino' ).length === 0 );
+
+	const installed = world( { active : 'nino' } );
+
+	shown( installed, 'nino', true );
+
+	check( 'X. the theme of a package is offered the same where its folder differs', installed.text( cardOf( installed, 'nino' ) ).indexOf( W('msg/card-differs') ) !== -1 && applyOf( cardOf( installed, 'nino' ), 'nino' ).length === 1 );
+}
+
+{
 	// R6: the dialog that saves a draft under a name says that it replaces the last state, as every question that writes does
 	const w = world( { active : 'nino' } );
 
@@ -5253,6 +5402,9 @@ function exportOffer( change ) {
 		selects.length === 2 && selects[0].value === 'copy' && w.text( rows[0] ).indexOf( W('blocks/held-by-theme') ) !== -1 && w.text( rows[0] ).indexOf( W('blocks/copy-why') ) !== -1 && w.text( rows[0] ).indexOf( W('blocks/exists') ) === -1 );
 	check( 'W3. a key that another block holds is the conflict it was: it starts at skip, says "Exists already" and says nothing of the theme; a free key has no choice',
 		selects[1].value === 'skip' && w.text( rows[1] ).indexOf( W('blocks/exists') ) !== -1 && w.text( rows[1] ).indexOf( W('blocks/held-by-theme') ) === -1 && w.text( rows[1] ).indexOf( W('blocks/copy-why') ) === -1 && findAll( rows[2], function( node ) { return node.tagName === 'SELECT' } ).length === 0 );
+
+	check( 'W3. the sentence that says why is read with the choice: the select of such a row is described by it, and the select of a conflict is not',
+		selects[0].attributes['aria-describedby'] !== undefined && w.text( byId( dialog, selects[0].attributes['aria-describedby'] ) ) === W('blocks/copy-why') && selects[1].attributes['aria-describedby'] === undefined );
 
 	pressed( w, W('blocks/submit') );
 
