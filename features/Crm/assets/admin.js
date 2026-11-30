@@ -33,7 +33,7 @@
 	// The states that are as they should be, the ones that are a hint of the owner's own and the ones that are a fault; any other is something to do
 	const FINE = [ 'ok', 'own' ];
 	const QUIET = [ 'default' ];
-	const FAULT = [ 'error', 'foreign', 'damaged', 'unwritable', 'invalid', 'failed', 'stuck', 'ahead', 'unraised' ];
+	const FAULT = [ 'error', 'foreign', 'damaged', 'unwritable', 'invalid', 'failed', 'stuck', 'ahead', 'unraised', 'unreadable' ];
 
 	// The panel's state: what the server answered last, and the blocks drawn from it
 	const S = { data : null, mount : null, status : null, orphans : null, bar : null };

@@ -1606,6 +1606,50 @@ domSignIn( $a, 'crm@example.org' );
 
 check( 'no client yet: the list is empty and no deletion is waiting', domBody( $a, 'crm-clients/list' ) === [ 'clients' => [], 'erasing' => [], 'wiping' => false ] );
 
+check( 'Db::begin() while another process holds the write lock for longer than the connection waits throws the lock of SQLite (code 5), opens no transaction and joins no savepoint it has no lock for, and Db::transaction() does not run its work; with the lock let go it begins, and where a transaction is open it joins it', ( static function() use ( &$a ): bool {
+
+	$pdo = \Nino\Modules\Crm\Db::pdo( $a );
+	$pdo->exec( 'PRAGMA busy_timeout = 50' );
+	$holder = domHold( \Nino\Filesystem::path( $a, '/data/crm.sqlite' ), '$db->exec( "BEGIN IMMEDIATE" );' );
+	$seen = [];
+
+	try {
+		try {
+			$seen['begin'] = \Nino\Modules\Crm\Db::begin( $pdo );
+		}
+		catch( \PDOException $e ) {
+			$seen['begin'] = (int) ( $e->errorInfo[1] ?? 0 ) & 0xFF;
+		}
+
+		$ran = false;
+
+		try {
+			\Nino\Modules\Crm\Db::transaction( $a, static function() use ( &$ran ): void { $ran = true; } );
+			$seen['transaction'] = 'went through';
+		}
+		catch( \Throwable $e ) {
+			$seen['transaction'] = [ $e instanceof \PDOException ? (int) ( $e->errorInfo[1] ?? 0 ) & 0xFF : get_class( $e ), $ran ];
+		}
+	}
+	finally {
+		domRelease( $holder );
+		$pdo->exec( 'PRAGMA busy_timeout = '. \Nino\Modules\Crm\Db::BUSY );
+	}
+
+	// Nothing the refused attempts began is open: the first begin is a transaction of its own, the one inside it joins it, and after both are taken back the next is a transaction of its own as the first was
+	$own = \Nino\Modules\Crm\Db::begin( $pdo );
+	$seen['own'] = $own;
+	$joined = \Nino\Modules\Crm\Db::begin( $pdo );
+	$seen['joined'] = $joined;
+	\Nino\Modules\Crm\Db::back( $pdo, $joined );
+	\Nino\Modules\Crm\Db::back( $pdo, $own );
+	$third = \Nino\Modules\Crm\Db::begin( $pdo );
+	$seen['third'] = $third;
+	\Nino\Modules\Crm\Db::back( $pdo, $third );
+
+	return domSaw( $seen === [ 'begin' => 5, 'transaction' => [ 5, false ], 'own' => '', 'joined' => 'nino_write', 'third' => '' ], $seen );
+} )() );
+
 $made = domBody( $a, 'crm-clients/save', [ 'company' => 'Studio GmbH', 'name' => 'Ada Example', 'street' => 'Weg 1', 'zip' => '12345', 'city' => 'Stadt', 'country' => 'at', 'email' => 'ada@example.org', 'phone' => '+49 (30) 123-456', 'vat_id' => 'de 123456789', 'buyer_reference' => 'ref-1', 'notes' => "one\ntwo", 'business' => true ] );
 $one = $made['client'] ?? [];
 check( 'a client is made with the next number, in one piece: K- and four digits, active, the country and the VAT id in capitals without blanks, the title its company', ( $one['number'] ?? '' ) === 'K-0001' && $one['active'] === true && $one['country'] === 'AT' && $one['vat_id'] === 'DE123456789'
@@ -8044,6 +8088,36 @@ check( 'where it cannot be told whether the file is in use - the list of the loc
 	}
 
 	return domSaw( str_contains( $thrown, 'cannot be found out here' ) === true && str_contains( $thrown, '/' ) === false && sha1_file( $live ) === $bytes && glob( dirname( $staged ). '/crm.sqlite*' ) === [] && glob( $live. '.restore-*' ) === [], [ $thrown ] );
+} ) );
+
+check( 'a live file that is no database is not replaced where the counters of the copy cannot be raised - the copy refuses the write of its sequences: the answer is kept, the callback throws that the live database cannot be written, the file is the bytes it was with the inode it had, and nothing is left in the staging or beside it', domSafe( static function(): bool {
+
+	[ , $where, $a ] = domWorld( 'restore-raise' );
+	domSignIn( $a, 'admin@example.org' );
+	domClient( $a, [ 'name' => 'Ada' ] );
+	[ $args, $staged ] = domStaged( $a, $where, 'raise' );
+
+	// A whole copy of the core that refuses the one write the restore makes into it before it replaces a file
+	$copy = new \PDO( 'sqlite:'. $staged, null, null, [ \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION ] );
+	$copy->exec( 'CREATE TRIGGER refuse_sequences BEFORE INSERT ON sequences BEGIN SELECT RAISE( ABORT, \'refused\' ); END' );
+	$copy = null;
+	$live = \Nino\Filesystem::path( $a, \Nino\Modules\Crm\Db::FILE );
+	\Nino\Modules\Crm\Db::close( $a );
+	file_put_contents( $live, str_repeat( 'a text that is no database ', 400 ) );
+	$bytes = sha1_file( $live );
+	$inode = fileinode( $live );
+	$thrown = '';
+
+	try {
+		\Nino\Modules\Crm::callbackRestore( $a, $args );
+	}
+	catch( \RuntimeException $e ) {
+		$thrown = $e->getMessage();
+	}
+
+	clearstatcache( true, $live );
+
+	return domSaw( \Nino\Modules\Crm::restore( $a, $args ) === 'kept' && str_contains( $thrown, 'cannot be written' ) === true && sha1_file( $live ) === $bytes && fileinode( $live ) === $inode && glob( dirname( $staged ). '/crm.sqlite*' ) === [] && glob( $live. '.restore-*' ) === [], [ $thrown ] );
 } ) );
 
 check( 'a link in the place of the file is not replaced and not written through: the answer is kept, the callback throws that it is a link or no ordinary file, and the file the link names is the bytes it was', domSafe( static function(): bool {

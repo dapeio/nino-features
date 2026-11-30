@@ -885,6 +885,558 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 		check( 'the head of a column of a type is the label its model has in the language, the key where it has none, and the sentence over the list is the hint the server sends for the type', hasText( phases.main, 'Label of the order' ) && inMain( phases, '#values-hint' ).length === 1 && inMain( phases, '#values-hint' )[0].textContent === 'The hint of the type');
 	}
 
+	// two windows: a save and a delete of a value send what was read, and where another window changed it since, the person sees what stands there and what is typed here and chooses - nothing typed is lost before
+	{
+		const START = { global : { order : 20 }, locales : { de_DE : { title : 'Mix' }, en_US : { title : 'Mix EN' } } };
+
+		// The kernel's rule for `was` as the panel keeps it: a field of the post that holds another value than the one that was read is a 409 with the values that are stored; nothing is written then
+		const kernel = function() {
+
+			const store = JSON.parse( JSON.stringify( START ) );
+			const stored = function( locale, key ) { return key === 'order' ? store.global.order : ( store.locales[locale] || {} )[key]; };
+			const refuse = { locale : '' };
+			const alter = { order : 0 };
+			let gone = false;
+
+			return { store : store, refuse : refuse, alter : alter, gone : function() { return gone }, answers : server( {
+				'elements/get' : function() { return gone === true ? [ 404, { error : 'x', code : 'elements_unknown' } ] : [ 200, { global : store.global, locales : store.locales, raw : {} } ] },
+				'elements/save' : function( data ) {
+
+					const changed = {};
+
+					if( data.locale === refuse.locale )
+						return [ 400, { error : 'refused', code : 'elements_value_refused', params : [ 'title' ], field : 'title' } ];
+
+					Object.keys( data.was || {} ).forEach( function( key ) {
+						if( JSON.stringify( data.was[key] ?? null ) !== JSON.stringify( stored( data.locale, key ) ?? null ) )
+							changed[key] = stored( data.locale, key ) ?? null;
+					} );
+
+					if( Object.keys( changed ).length > 0 )
+						return [ 409, { error : 'changed since it was read', code : 'elements_changed', params : [ Object.keys( changed ).join( ', ' ) ], field : Object.keys( changed )[0], fields : [], stored : changed } ];
+
+					Object.keys( data.fields ).forEach( function( key ) {
+						if( key === 'order' )
+							store.global.order = data.fields[key] + alter.order;
+						else {
+							store.locales[data.locale] = store.locales[data.locale] || {};
+							store.locales[data.locale][key] = data.fields[key];
+						}
+					} );
+
+					return [ 200, { element : Object.assign( {}, store.global, store.locales[data.locale], { '.locale' : data.locale, '.uri' : '/crm-phases/mix' } ), nextUri : '' } ];
+				},
+				'elements/delete' : function( data ) {
+
+					if( data.was !== undefined && JSON.stringify( data.was ) !== JSON.stringify( { global : store.global, locales : store.locales } ) )
+						return [ 409, { error : 'changed since it was read', code : 'elements_delete_changed', params : [], field : '', stored : { global : store.global, locales : store.locales } } ];
+
+					gone = true;
+
+					return [ 200, { ok : true } ];
+				},
+			} ) };
+		};
+		const submit = async function( w ) {
+			fire( inMain( w, '#value-form' )[0], 'submit', { preventDefault : function() {} } );
+			await settle();
+		};
+		const open = async function( options ) {
+
+			const k = kernel();
+			const w = world( Object.assign( { hash : '#values/crm-phases/e/mix', answers : k.answers }, options || {} ) );
+
+			await settle();
+
+			return [ w, k ];
+		};
+		const pressOf = function( w, id ) { return inMain( w, '#'+ id )[0] };
+		const unloads = function( w ) {
+
+			const event = { prevented : false, returnValue : undefined, preventDefault : function() { this.prevented = true } };
+
+			w.send( 'beforeunload', event );
+
+			return event.prevented === true && event.returnValue === '';
+		};
+
+		{
+			const [ w, k ] = await open();
+
+			type( pressOf( w, 'f-title-de_DE' ), 'Mix 2' );
+			type( pressOf( w, 'f-order' ), '25' );
+			await submit( w );
+
+			const first = w.all( 'elements/save' ).pop();
+
+			check( 'a save of an element that is there posts what was read for each field it writes as was: a field of a language with its value in that language, a field of all languages with the global one', first !== undefined && JSON.stringify( first.data.was ) === JSON.stringify( { title : 'Mix', order : 20 } ) && first.data.force === undefined && k.store.locales.de_DE.title === 'Mix 2' );
+
+			type( pressOf( w, 'f-order' ), '30' );
+			await submit( w );
+
+			check( 'the next save of the same screen was read as it was written: the value the server answered, not the one that was read at first', w.all( 'elements/save' ).length === 2 && JSON.stringify( w.last( 'elements/save' ).data.was ) === JSON.stringify( { order : 25 } ) && k.store.global.order === 30 );
+		}
+
+		{
+			const [ w, k ] = await open( { locale : 'en_US' } );
+
+			k.store.locales.de_DE.title = 'Theirs';
+			type( pressOf( w, 'f-title-de_DE' ), 'Mine' );
+			await submit( w );
+
+			const box = inMain( w, '#value-conflict' )[0];
+			const saves = w.all( 'elements/save' ).length;
+
+			check( 'a field that another window changed is not written: the box says it, in the language of the page, with the value that stands there and the one that is typed here, and the two ways on', saves === 1 && k.store.locales.de_DE.title === 'Theirs' && hasText( box, textsEn['values.conflict-title'] ) && hasText( box, textsEn['values.conflict-theirs'] ) && hasText( box, 'Theirs' ) && hasText( box, textsEn['values.conflict-yours'] ) && hasText( box, 'Mine' )
+				&& hasText( box, textsEn['values.conflict-mine'] ) && hasText( box, textsEn['values.conflict-take'] ) && hasText( box, 'Titel' ) );
+			check( 'what was typed is still in the field, and the page asks before it is left', inMain( w, '#f-title-de_DE' )[0].value === 'Mine' && unloads( w ) === true );
+
+			// Save is pressed a second time while the box asks: nothing is posted
+			await submit( w );
+
+			check( 'a second press of Save while the choice is open posts nothing', w.all( 'elements/save' ).length === 1 );
+
+			click( w, inMain( w, '#value-conflict-mine' )[0] );
+			await settle();
+
+			check( 'the person\'s version is sent with the stored value as was, so that a third change in between is a conflict once more; the server takes it, and the box is gone', w.all( 'elements/save' ).length === 2 && JSON.stringify( w.last( 'elements/save' ).data.was ) === JSON.stringify( { title : 'Theirs' } ) && w.last( 'elements/save' ).data.force === undefined && k.store.locales.de_DE.title === 'Mine' && inMain( w, '#value-conflict section' ).length === 0 );
+		}
+
+		{
+			const [ w, k ] = await open();
+
+			k.store.locales.de_DE.title = 'Theirs';
+			type( pressOf( w, 'f-title-de_DE' ), 'Mine' );
+			await submit( w );
+			k.store.locales.de_DE.title = 'Theirs twice';
+			click( w, inMain( w, '#value-conflict-mine' )[0] );
+			await settle();
+
+			check( 'a third change between the box and the choice is a conflict once more: nothing is written, the box says what stands there', k.store.locales.de_DE.title === 'Theirs twice' && w.all( 'elements/save' ).length === 2 && hasText( inMain( w, '#value-conflict' )[0], 'Theirs twice' ) && inMain( w, '#f-title-de_DE' )[0].value === 'Mine' );
+		}
+
+		{
+			const [ w, k ] = await open();
+
+			k.store.locales.de_DE.title = 'Theirs';
+			type( pressOf( w, 'f-title-de_DE' ), 'Mine' );
+			type( pressOf( w, 'f-order' ), '40' );
+			await submit( w );
+
+			const reads = w.all( 'elements/get' ).length;
+
+			click( w, inMain( w, '#value-conflict-take' )[0] );
+			await settle();
+
+			check( 'the stored version replaces the typed one for the field that conflicted only: the title is theirs, the order that was typed stays, the box is gone, nothing was written, and the page still asks before it is left for the order', inMain( w, '#f-title-de_DE' )[0].value === 'Theirs' && inMain( w, '#f-order' )[0].value === '40' && inMain( w, '#value-conflict section' ).length === 0 && w.all( 'elements/save' ).length === 1 && k.store.global.order === 20 && unloads( w ) === true );
+
+			await submit( w );
+
+			check( 'what is left to save after that is saved against the stored version: the order only, with was of the order, the title nowhere', w.all( 'elements/save' ).length === 2 && JSON.stringify( w.last( 'elements/save' ).data.fields ) === JSON.stringify( { order : 40 } ) && JSON.stringify( w.last( 'elements/save' ).data.was ) === JSON.stringify( { order : 20 } ) && k.store.global.order === 40 && k.store.locales.de_DE.title === 'Theirs' && reads >= 1 );
+		}
+
+		{
+			const [ w, k ] = await open();
+
+			k.store.locales.de_DE.title = 'Theirs';
+			type( pressOf( w, 'f-title-de_DE' ), 'Mine' );
+			await submit( w );
+			click( w, inMain( w, '#value-conflict-take' )[0] );
+			await settle();
+
+			check( 'where the stored version is the only thing that differed, nothing is left to save and the page asks nothing when it is left', inMain( w, '#f-title-de_DE' )[0].value === 'Theirs' && unloads( w ) === false );
+		}
+
+		{
+			const [ w, k ] = await open();
+
+			k.store.locales.en_US.title = 'Theirs EN';
+			type( pressOf( w, 'f-title-en_US' ), 'Mine EN' );
+			type( pressOf( w, 'f-title-de_DE' ), 'Mix 2' );
+			await submit( w );
+
+			check( 'two languages: the native one is saved, the other is refused as the 409 of its own language and says which language it is', k.store.locales.de_DE.title === 'Mix 2' && k.store.locales.en_US.title === 'Theirs EN' && hasText( inMain( w, '#value-conflict' )[0], 'Theirs EN' ) && hasText( inMain( w, '#value-conflict' )[0], 'Mine EN' ) && inMain( w, '#f-title-en_US' )[0].value === 'Mine EN' );
+
+			click( w, inMain( w, '#value-conflict-mine' )[0] );
+			await settle();
+
+			check( 'and the version of the person for that language is then written, against what was stored there', k.store.locales.en_US.title === 'Mine EN' && JSON.stringify( w.last( 'elements/save' ).data.was ) === JSON.stringify( { title : 'Theirs EN' } ) && w.last( 'elements/save' ).data.locale === 'en_US' );
+		}
+
+		{
+			const [ w, k ] = await open();
+
+			k.refuse.locale = 'en_US';
+			type( pressOf( w, 'f-order' ), '25' );
+			type( pressOf( w, 'f-title-en_US' ), 'Mix EN 2' );
+			await submit( w );
+
+			check( 'two posts of one save, the second refused: the first is stored and the screen stays as it is', k.store.global.order === 25 && k.store.locales.en_US.title === 'Mix EN' && w.all( 'elements/save' ).length === 2 );
+
+			k.refuse.locale = '';
+			type( pressOf( w, 'f-order' ), '30' );
+			await submit( w );
+
+			check( 'the save after it is against what the first post stored - the order is 25 there, not the 20 that was read - and writes the language that was refused', JSON.stringify( w.all( 'elements/save' )[2].data.was ) === JSON.stringify( { order : 25 } ) && k.store.global.order === 30 && k.store.locales.en_US.title === 'Mix EN 2' );
+		}
+
+		const choose = async function( w, label ) {
+			click( w, inMain( w, '.menu button' ).find( function( button ) { return button.textContent === label } ) );
+			await settle();
+			click( w, all( w.dialogs[0], 'button' ).pop() );
+			await settle();
+		};
+		const focusOf = function( w ) { return all( w.main, '*' ).filter( function( node ) { return node.focused === true } ).map( function( node ) { return node.id || node.tagName } ).join( '|' ) };
+
+		{
+			// A conflict in the second language, the first language typed on and changed by a third party: the choice is for the language of the refusal only
+			const [ w, k ] = await open();
+
+			k.store.locales.en_US.title = 'Theirs EN';
+			type( pressOf( w, 'f-title-de_DE' ), 'Mix 2' );
+			type( pressOf( w, 'f-title-en_US' ), 'Mine EN' );
+			await submit( w );
+
+			check( 'a conflict in the second language: the first language is saved, the second is the one box', k.store.locales.de_DE.title === 'Mix 2' && inMain( w, '#value-conflict section' ).length === 1 && hasText( inMain( w, '#value-conflict' )[0], 'Theirs EN' ) && focusOf( w ).includes( 'value-conflict-title' ) );
+
+			k.store.locales.de_DE.title = 'Third de';
+			type( pressOf( w, 'f-title-de_DE' ), 'Mine de' );
+			click( w, inMain( w, '#value-conflict-mine' )[0] );
+			await settle();
+
+			const first = w.all( 'elements/save' ).pop();
+
+			check( 'the stored value of the refusal is the stamp of the post of its own language: the first language is sent against what this window knows of it, a change of a third party there is a 409 for it, and nothing is written over it', k.store.locales.de_DE.title === 'Third de' && first.data.locale === 'de_DE' && JSON.stringify( first.data.was ) === JSON.stringify( { title : 'Mix 2' } ) && hasText( inMain( w, '#value-conflict' )[0], 'Third de' ) && hasText( inMain( w, '#value-conflict' )[0], 'Mine de' ) );
+			check( 'one conflict is one box: the earlier box is replaced, not added to, and the value this window saved itself is never shown as the change of another person', inMain( w, '#value-conflict section' ).length === 1 && hasText( inMain( w, '#value-conflict' )[0], 'Mix 2' ) === false );
+
+			click( w, inMain( w, '#value-conflict-mine' )[0] );
+			await settle();
+
+			check( 'the choice for the first language writes it against the stored value, the second language then meets its own refusal in a box of its own, and what was typed is kept', k.store.locales.de_DE.title === 'Mine de' && inMain( w, '#value-conflict section' ).length === 1 && hasText( inMain( w, '#value-conflict' )[0], 'Theirs EN' ) && pressOf( w, 'f-title-en_US' ).value === 'Mine EN' );
+		}
+
+		{
+			// A value the server stores as another one is the stamp of the next save, also where the screen is not read a second time between two posts of one save
+			const [ w, k ] = await open();
+
+			k.alter.order = 1;
+			k.refuse.locale = 'en_US';
+			type( pressOf( w, 'f-order' ), '25' );
+			type( pressOf( w, 'f-title-en_US' ), 'Mix EN 2' );
+			await submit( w );
+			k.refuse.locale = '';
+			k.alter.order = 0;
+			type( pressOf( w, 'f-order' ), '30' );
+			await submit( w );
+
+			check( 'the stamp of a field is what the server answered for it, not what was sent (the order was stored as 26)', JSON.stringify( w.all( 'elements/save' )[2].data.was ) === JSON.stringify( { order : 26 } ) );
+		}
+
+		{
+			// Take the stored version of a field, then change that field: the stamp is the stored value; and a choice made once is not used for the next refusal
+			const [ w, k ] = await open();
+
+			k.store.locales.de_DE.title = 'T1';
+			type( pressOf( w, 'f-title-de_DE' ), 'Mine' );
+			await submit( w );
+			k.store.locales.de_DE.title = 'T2';
+			click( w, inMain( w, '#value-conflict-mine' )[0] );
+			await settle();
+
+			check( 'the second refusal after a choice says what stands there then (T2)', hasText( inMain( w, '#value-conflict' )[0], 'T2' ) && w.last( 'elements/save' ).data.was.title === 'T1' );
+
+			click( w, inMain( w, '#value-conflict-take' )[0] );
+			await settle();
+			type( pressOf( w, 'f-title-de_DE' ), 'Z' );
+			await submit( w );
+
+			check( 'after the stored version was taken, a change of the same field is saved against it - T2, not the value that was read and not the one of the choice before', w.last( 'elements/save' ).data.was.title === 'T2' && k.store.locales.de_DE.title === 'Z' );
+		}
+
+		{
+			// Deleting after a conflict: the focus is never on the body
+			const [ w, k ] = await open();
+
+			k.store.global.order = 99;
+			await choose( w, texts['values.delete'] );
+			click( w, inMain( w, '#value-conflict-take' )[0] );
+			await settle();
+
+			check( 'the stored version of a delete puts the focus on Save, as a save does', focusOf( w ) === 'value-save' );
+		}
+
+
+		{
+			// A switch that is off and a field that holds nothing are one value: the delete conflict lists the fields that differ and not this one
+			const typed = server( {
+				'elements/types' : function() { return [ 200, { types : [ { type : 'crm-phases', title : 'Phasen', descr : '', model : { title : { type : 'string', locale : true, required : true, label : 'Titel' }, active : { type : 'boolean', label : 'Aktiv' } }, rights : {}, autoincrement : false, nextUri : '', defaults : [], hidden : [] } ], missing : [], native : 'de_DE', locales : [ 'en_US', 'de_DE' ] } ] },
+				'elements/get' : function() { return [ 200, { global : {}, locales : { de_DE : { title : 'Mix' }, en_US : { title : 'Mix EN' } }, raw : {} } ] },
+				'elements/delete' : function() { return [ 409, { error : 'x', code : 'elements_delete_changed', params : [], field : '', stored : { global : { active : false }, locales : { de_DE : { title : 'Theirs' }, en_US : { title : 'Mix EN' } } } } ] },
+			} );
+			const w = world( { hash : '#values/crm-phases/e/mix', answers : typed } );
+
+			await settle();
+			await choose( w, texts['values.delete'] );
+
+			check( 'a switch that is off and one that holds nothing are the same value: the conflict of a delete names the title that differs and not the switch', hasText( inMain( w, '#value-conflict' )[0], 'Theirs' ) && hasText( inMain( w, '#value-conflict' )[0], 'Aktiv' ) === false );
+		}
+
+		{
+			const [ w, k ] = await open();
+
+			await choose( w, texts['values.delete'] );
+
+			check( 'a delete sends the element as it was read - the values of all languages and of none - as was, and an element that is as it was is deleted: the list opens', JSON.stringify( w.last( 'elements/delete' ).data.was ) === JSON.stringify( START ) && k.gone() === true && w.location.hash === '#values/crm-phases' );
+		}
+
+		{
+			const [ w, k ] = await open( { locale : 'en_US' } );
+
+			k.store.locales.de_DE.title = 'Theirs';
+			type( pressOf( w, 'f-title-de_DE' ), 'Typed' );
+			await choose( w, textsEn['values.delete'] );
+
+			const box = inMain( w, '#value-conflict' )[0];
+
+			check( 'an element that another window changed is not deleted: the box says what stands there and what the element was when it was opened, and what was typed stays', k.gone() === false && hasText( box, textsEn['values.conflict-delete'] ) && hasText( box, textsEn['values.conflict-take'] ) && hasText( box, 'Theirs' ) && hasText( box, 'Mix' ) && hasText( box, textsEn['values.conflict-read'] ) && inMain( w, '#f-title-de_DE' )[0].value === 'Typed' && w.location.hash === '#values/crm-phases/e/mix' );
+
+			click( w, inMain( w, '#value-conflict-mine' )[0] );
+			await settle();
+
+			check( 'Delete anyway deletes the element as it stands there: the delete is sent with the stored element as was, the list opens, and nothing asks about what was typed for an element that is gone', JSON.stringify( w.last( 'elements/delete' ).data.was ) === JSON.stringify( { global : k.store.global, locales : k.store.locales } ) && k.gone() === true && w.location.hash === '#values/crm-phases' && w.dialogs.length === 1 );
+		}
+
+		{
+			const [ w, k ] = await open();
+
+			k.store.global.order = 99;
+			type( pressOf( w, 'f-title-de_DE' ), 'Typed' );
+			await choose( w, texts['values.delete'] );
+
+			const reads = w.all( 'elements/get' ).length;
+
+			click( w, inMain( w, '#value-conflict-take' )[0] );
+			await settle();
+
+			check( 'the stored version of a delete is the element read anew: the screen draws what stands there, what was typed is dropped by that choice, and nothing is deleted', k.gone() === false && w.all( 'elements/get' ).length === reads + 1 && inMain( w, '#f-order' )[0].value === '99' && inMain( w, '#f-title-de_DE' )[0].value === 'Mix' && w.all( 'elements/delete' ).length === 1 );
+		}
+	}
+
+	// the tasks: the list is drawn anew from the answer of a deletion, and the page keeps its place and the focus goes to the task that is next to the one that went
+	{
+		const many = [ 1, 2, 3, 4 ].map( function( id ) { return Object.assign( {}, TASKS[0], { id : id, text : 'Task '+ id } ) } );
+		let rest = many;
+		const answers = server( {
+			'crm-tasks/list' : function() { return [ 200, { tasks : rest } ] },
+			'crm-tasks/delete' : function( data ) { rest = rest.filter( function( one ) { return one.id !== data.id } ); return [ 200, { tasks : rest, open : rest.length } ]; },
+		} );
+		const owner = function( node ) { return node === null || node === undefined ? '' : ( node.closest( 'li.task' ) === null ? node.id : node.closest( 'li.task' ).dataset.id+ ' '+ node.className ); };
+		const remove = async function( id, how, only ) {
+
+			rest = only === true ? [ many[0] ] : many;
+
+			const w = world( { hash : '#project-12', answers : answers } );
+
+			await settle();
+			w.win.scrollY = 1234;
+
+			const row = inMain( w, 'li.task' ).find( function( li ) { return li.dataset.id === String( id ) } );
+
+			if( how === 'icon' )
+				click( w, all( row, '.task-delete' )[0] );
+			else
+				click( w, all( row, 'button' ).find( function( button ) { return button.textContent === texts['tasks.delete'] } ) );
+
+			await settle();
+			click( w, all( w.dialogs[0], 'button' ).pop() );
+			await settle();
+
+			// The focus of the stand-in is one for all the worlds: it is read before the next one is made
+			w.focused = all( w.main, '*' ).filter( function( node ) { return node.focused === true } ).map( owner ).join( ' | ' );
+
+			return w;
+		};
+
+		const icon = await remove( 2, 'icon' );
+		const menu = await remove( 2, 'menu' );
+		const last = await remove( 4, 'icon' );
+		const alone = await remove( 1, 'icon', true );
+
+		// A control that is not shown (a button of the row on a phone) has no box and takes no focus: the next one in the row does
+		{
+			const hidden = function( made ) {
+				const make = made.page.createElement;
+
+				made.page.createElement = function( tag ) {
+					const node = make( tag );
+
+					node.getClientRects = function() { return String( node.className ).includes( 'task-delete' ) === true ? [] : [ {} ]; };
+
+					return node;
+				};
+			};
+
+			rest = many;
+
+			const w = world( { hash : '#project-12', answers : answers, before : hidden } );
+
+			await settle();
+
+			click( w, all( inMain( w, 'li.task' ).find( function( li ) { return li.dataset.id === '2' } ), '.task-delete' )[0] );
+			await settle();
+			click( w, all( w.dialogs[0], 'button' ).pop() );
+			await settle();
+
+			check( 'a button of the row that has no box takes no focus: the focus goes to the box of the done mark of the next task', all( w.main, '*' ).filter( function( node ) { return node.focused === true } ).map( owner ).join( '|' ) === '3 task-box' );
+		}
+
+		// A deletion that is refused leaves nothing to land on: the next list drawn - another task is marked done - takes no focus from where it is
+		{
+			let refuse = true;
+			const refusing = server( {
+				'crm-tasks/list' : function() { return [ 200, { tasks : many } ] },
+				'crm-tasks/delete' : function() { return refuse === true ? [ 500, { error : 'x', code : 'crm_failed' } ] : [ 200, { tasks : many.slice( 1 ), open : 3 } ]; },
+				'crm-tasks/done' : function() { return [ 200, { tasks : many, open : 4 } ]; },
+			} );
+			const w = world( { hash : '#project-12', answers : refusing } );
+
+			await settle();
+			click( w, all( inMain( w, 'li.task' ).find( function( li ) { return li.dataset.id === '2' } ), '.task-delete' )[0] );
+			await settle();
+			click( w, all( w.dialogs[0], 'button' ).pop() );
+			await settle();
+
+			const box = all( inMain( w, 'li.task' ).find( function( li ) { return li.dataset.id === '1' } ), '.task-box' )[0];
+
+			box.checked = true;
+			fire( box, 'change', { target : box } );
+			await settle();
+
+			check( 'after a deletion the server refused, the list that is drawn next gives the focus to nobody: the neighbour of the task is not where the focus goes', all( w.main, '*' ).filter( function( node ) { return node.focused === true } ).length === 0 );
+		}
+
+		check( 'a task that is deleted in a list that was scrolled down leaves the page where it was: the list is drawn anew, and the place is put back to what it was before', [ icon, menu, last, alone ].every( function( w ) { return w.scrolls.length > 0 && JSON.stringify( w.scrolls[w.scrolls.length - 1] ) === JSON.stringify( [ 0, 1234 ] ) } ) );
+		check( 'the focus goes to the control of the same kind of the task that was next to the one deleted, the one before it where it was the last, and to the list where none is left', icon.focused === '3 btn sm quiet task-delete' && last.focused === '3 btn sm quiet task-delete' && alone.focused === 'tasks' && menu.focused.startsWith( '3 ' ) === true && menu.focused.includes( 'task-delete' ) === false );
+	}
+
+	// a dialog that holds a frame: Escape in a frame of the page's own origin is the no of the dialog, as it is in the page; a cancel that a listener refuses keeps the dialog
+	{
+		const w = world( { answers : server(), hash : '#overview' } );
+		await settle();
+
+		w.win.Event = function( type, init ) {
+
+			const self = this;
+
+			this.type = type;
+			this.cancelable = init.cancelable === true;
+			this.defaultPrevented = false;
+			this.preventDefault = function() { self.defaultPrevented = true };
+		};
+
+		const kit = w.win.Nino.crm.kit.make( 'probe' );
+		const answered = [];
+		const framed = function() {
+
+			const doc = { listeners : {}, addEventListener : function( name, fn ) { ( doc.listeners[name] = doc.listeners[name] || [] ).push( fn ) } };
+			const frame = kit.el( 'iframe', { id : 'inner' } );
+
+			frame.contentDocument = doc;
+
+			return [ frame, doc ];
+		};
+		const key = function( doc, event ) {
+			( doc.listeners.keydown || [] ).forEach( function( fn ) { fn( Object.assign( { preventDefault : function() { this.defaultPrevented = true }, defaultPrevented : false }, event ) ) } );
+		};
+
+		const [ frame, doc ] = framed();
+
+		kit.dialog( { title : 'With a frame', body : frame } ).then( function( value ) { answered.push( value ) } );
+		await settle();
+
+		const box = w.dialogs[w.dialogs.length - 1];
+
+		check( 'the document of a frame in a dialog is listened to for the keys', ( doc.listeners.keydown || [] ).length === 1 && box.open === true );
+
+		key( doc, { key : 'a' } );
+		key( doc, { key : 'Escape', ctrlKey : true } );
+		await settle();
+
+		check( 'a key that is no Escape, and an Escape with a modifier, leave the dialog open', box.open === true && answered.length === 0 );
+
+		key( doc, { key : 'Escape' } );
+		await settle();
+
+		check( 'Escape in the frame closes the dialog with the no: the promise is answered null, and the dialog is gone', box.open === false && answered.length === 1 && answered[0] === null );
+
+		const [ held2, other ] = framed();
+
+		kit.dialog( { title : 'Held', body : held2 } ).then( function( value ) { answered.push( value ) } );
+		await settle();
+
+		const held = w.dialogs[w.dialogs.length - 1];
+
+		held.addEventListener( 'cancel', function( event ) { event.preventDefault() } );
+		key( other, { key : 'Escape' } );
+		await settle();
+
+		check( 'a cancel that a listener of the dialog refuses - a step that is not to be given up - keeps the dialog open as it keeps it for Escape in the page', held.open === true && answered.length === 1 );
+
+		// Escape that a handler of the frame took (defaultPrevented) is the frame's, and a dialog that is not the topmost does not close from its frame
+		{
+			const [ pframe, pdoc ] = framed();
+
+			kit.dialog( { title : 'Taken', body : pframe } ).then( function( value ) { answered.push( value ) } );
+			await settle();
+
+			const taken = w.dialogs[w.dialogs.length - 1];
+
+			key( pdoc, { key : 'Escape', defaultPrevented : true } );
+			await settle();
+
+			const before = answered.length;
+
+			check( 'an Escape that the frame itself took is no no of the dialog', taken.open === true && before === answered.length );
+
+			kit.dialog( { title : 'Above' } ).then( function( value ) { answered.push( value ) } );
+			await settle();
+			key( pdoc, { key : 'Escape' } );
+			await settle();
+
+			check( 'a dialog below another one is not closed by the Escape of its frame', taken.open === true && answered.length === before );
+		}
+
+		// a frame that loads later - its document is a new one - is listened to when it has loaded
+		const [ late ] = framed();
+		const lateDoc = { listeners : {}, addEventListener : function( name, fn ) { ( lateDoc.listeners[name] = lateDoc.listeners[name] || [] ).push( fn ) } };
+
+		late.contentDocument = undefined;
+		kit.dialog( { title : 'Late', body : late } ).then( function( value ) { answered.push( value ) } );
+		await settle();
+
+		const lateBox = w.dialogs[w.dialogs.length - 1];
+
+		late.contentDocument = lateDoc;
+		( lateBox.listeners.load || [] ).forEach( function( fn ) { fn( { target : late } ) } );
+		key( lateDoc, { key : 'Escape' } );
+		await settle();
+
+		check( 'a frame whose document comes after the dialog is open (a load) is listened to from the load on', lateBox.open === false && answered.length === 2 && answered[1] === null );
+	}
+
+	// the width of a phone is one: the script and every rule of the stylesheet that makes the phone layout name the same number
+	{
+		const w = world( { answers : server(), hash : '#overview' } );
+		await settle();
+
+		const css = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm.css' ), 'utf8' );
+		const phone = Number( ( /\(max-width: (\d+)px\)/.exec( w.win.Nino.crm.kit.make( 'probe' ).PHONE ) || [] )[1] );
+		const widths = [ ...css.matchAll( /@media \(max-width: (\d+)px\)/g ) ].map( function( found ) { return Number( found[1] ) } );
+		const near = widths.filter( function( width ) { return Math.abs( width - phone ) <= 1 } );
+
+		check( 'the width of a phone in the script is a number, and every media query of the stylesheet within a pixel of it is that one - not the next pixel, where the layout of a phone would meet the behaviour of a desktop', phone > 0 && near.length >= 6 && near.every( function( width ) { return width === phone } ) );
+	}
+
 	{
 		const w = world( { hash : '#settings', answers : server() } );
 		await settle();

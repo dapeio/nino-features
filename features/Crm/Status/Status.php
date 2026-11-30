@@ -213,7 +213,7 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											state ok, missing (nothing there yet, or an empty file), foreign (a file that is another database or none: it is never touched) busy (another process holds it locked) or damaged
+		 *	@return 	array											state ok, missing (nothing there yet, or an empty file), foreign (a file that is another database or none: it is never touched), unreadable (the file cannot be read: it is told nothing of and never replaced) busy (another process holds it locked) or damaged
 		 */
 		public static function database( array &$appData ): array {
 
@@ -221,6 +221,7 @@ namespace Nino\Modules\Crm {
 				'ours' => 'ok',
 				'absent', 'empty' => 'missing',
 				'foreign' => 'foreign',
+				'unreadable' => 'unreadable',
 				'busy' => 'busy',
 				default => 'damaged',
 			};
@@ -250,7 +251,7 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											state ok, none (no database yet), behind (the file has an older version of something than the code), ahead (a newer one), foreign, busy or damaged; version and stored for the core, lacks the packages that are behind
+		 *	@return 	array											state ok, none (no database yet), behind (the file has an older version of something than the code), ahead (a newer one), foreign, unreadable, busy or damaged; version and stored for the core, lacks the packages that are behind
 		 */
 		public static function schema( array &$appData ): array {
 
@@ -258,7 +259,7 @@ namespace Nino\Modules\Crm {
 
 			// The line of the database has the press for a file that is not there yet; this one has none for it
 			if( in_array( $seen['file'], [ 'foreign', 'damaged', 'unreadable', 'busy' ], true ) === true )
-				return [ 'state' => $seen['file'] === 'foreign' || $seen['file'] === 'busy' ? $seen['file'] : 'damaged', 'fixable' => false ];
+				return [ 'state' => in_array( $seen['file'], [ 'foreign', 'unreadable', 'busy' ], true ) === true ? $seen['file'] : 'damaged', 'fixable' => false ];
 
 			if( $seen['file'] !== 'ours' )
 				return [ 'state' => 'none', 'version' => Db::VERSION, 'stored' => 0, 'lacks' => [], 'fixable' => false ];

@@ -10,7 +10,7 @@
 	'use strict';
 
 	const core = wn.Nino.crm.core;
-	const { ADDRESS, CLIENT_FIELDS, PAGE_SIZE, WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, api, append, ask, badge, call, card, cardFacts, cardList, cardStrip, clear, clientField, clientPicker, clientTitle, columnRole, columnTd, columnTh, copyText, coreValues, countOpen, dataList, deviceCard, dialog, dmy, el, entryFailed, entryNode, errorText, extraText, failed, formDone, formList, formOf, formParts, formValues, guarded, has, head, headItems, headParts, holds, homeHint, keepSearch, kitOf, kv, link, listColumns, listMarks, loadColumns, loadFailed, loading, logbookKind, mailtoOf, menu, needExtra, needKnown, note, overviewBlocks, overviewTiles, packageStates, pagerOf, pickerClients, projectLabel, projectNo, refresh, refuseAt, reveal, saver, search, searchBox, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, sortHead, stamp, state, step, stepList, stepStand, submitter, t, tabPattern, telOf, tile, toast, unsaver, valuesOfForm, wipeLines, wipeSentence, wordOf } = core;
+	const { ADDRESS, CLIENT_FIELDS, PAGE_SIZE, WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, api, append, ask, badge, call, card, cardFacts, cardList, cardStrip, clear, clientField, clientPicker, clientTitle, columnRole, columnTd, columnTh, copyText, coreValues, countOpen, dataList, deviceCard, dialog, dmy, el, entryFailed, entryNode, errorText, extraText, failed, formDone, formList, formOf, formParts, formValues, guarded, has, head, headItems, headParts, holds, homeHint, keepSearch, kitOf, kv, link, listColumns, listMarks, loadColumns, loadFailed, loading, logbookKind, mailtoOf, menu, needExtra, needKnown, note, overviewBlocks, overviewTiles, owe, packageStates, pagerOf, pickerClients, projectLabel, projectNo, refresh, refuseAt, reveal, saver, search, searchBox, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, sortHead, stamp, state, step, stepList, stepStand, submitter, t, tabPattern, telOf, tile, toast, unsaver, valuesOfForm, wipeLines, wipeSentence, wordOf } = core;
 
 	/**
 	 *	@param		{Object}	need						An entry of needs()
@@ -1631,6 +1631,40 @@
 		return el( 'input', { id : id, type : kind === 'date' ? 'date' : 'text', value : String( value ), maxlength : kind === 'line' ? String( field.maxlength || 200 ) : null, autocomplete : 'off', inputmode : kind === 'integer' ? 'numeric' : ( kind === 'number' ? 'decimal' : null ), class : kind === 'line' || kind === 'date' ? null : 'short' } );
 	};
 	/**
+	 *	A value of the server as the stamp of a field keeps it: the value, nothing for a field that holds none (the server reads nothing and an empty text as one)
+	 *
+	 *	@param		{*}				value
+	 *
+	 *	@return		{*}
+	 */
+	const valueStamp = function( value ) {
+		return value === undefined || value === null ? null : JSON.parse( JSON.stringify( value ) );
+	};
+	/**
+	 *	A map of the answer of elements/get as a copy that nothing typed later can change: an empty map reaches the script as an empty list
+	 *
+	 *	@param		{*}				map
+	 *
+	 *	@return		{Object}
+	 */
+	const valuePlain = function( map ) {
+		return map === null || typeof map !== 'object' || Array.isArray( map ) === true ? {} : JSON.parse( JSON.stringify( map ) );
+	};
+	/**
+	 *	Whether two values of a field read the same: nothing, an empty text and a switch that is off are one
+	 *
+	 *	@param		{*}				one
+	 *	@param		{*}				other
+	 *
+	 *	@return		{boolean}
+	 */
+	const valueSame = function( one, other ) {
+
+		const plain = function( value ) { return value === undefined || value === null || value === '' || value === false ? '' : JSON.stringify( value ) };
+
+		return plain( one ) === plain( other );
+	};
+	/**
 	 *	The form of an element: a card for each language of the site (the native one first) with the fields the model keeps per language, one for the key and the values that are the same
 	 *	in all of them, Save, and the menu with Delete
 	 *
@@ -1657,6 +1691,15 @@
 		let uri = given;
 		let saving = false;
 		let keyTouched = false;
+
+		// What each field held when the element was read, and what it holds after each save of this form: a save of an element that is there sends it as `was`, so that the server refuses a field that another window
+		// changed meanwhile (409 elements_changed), and a delete sends the whole of it (409 elements_delete_changed). A new element has none
+		const known = { global : valuePlain( got === null ? null : got.global ), locales : valuePlain( got === null ? null : got.locales ) };
+		// The refusal the person has not decided yet: what stands there and what is held here, and the two ways on. Nothing that was typed is dropped before one of them is pressed
+		const conflict = el( 'div', { id : 'value-conflict' } );
+		let held = null;
+
+		Object.keys( known.locales ).forEach( function( locale ) { known.locales[locale] = valuePlain( known.locales[locale] ) } );
 
 		const cardOf = function( locale, index ) {
 
@@ -1739,6 +1782,91 @@
 				button.focus();
 		};
 
+		const know = function( locale, key, value ) {
+
+			if( wordKeys.includes( key ) === true ) {
+				known.locales[locale] = known.locales[locale] || {};
+				known.locales[locale][key] = valueStamp( value );
+			}
+			else
+				known.global[key] = valueStamp( value );
+		};
+
+		/**
+		 *	What a post carries as `was`: the value each field held when it was read; for a field that the person decided on, the value the refusal said is stored
+		 *
+		 *	@param		{Object}	one						The post: locale and fields
+		 *	@param		{Object}	[theirs]			field => the value the server holds
+		 *
+		 *	@return		{Object}
+		 */
+		const wasOf = function( one, theirs ) {
+
+			const was = {};
+
+			Object.keys( one.fields ).forEach( function( key ) {
+				was[key] = theirs !== undefined && Object.hasOwn( theirs, key ) === true ? valueStamp( theirs[key] ) : valueStamp( wordKeys.includes( key ) === true ? ( known.locales[one.locale] || {} )[key] : known.global[key] );
+			} );
+
+			return was;
+		};
+
+		// A value as the conflict says it: the word of a choice, yes or no, the number with its sign; a field that holds nothing says so
+		const said = function( key, value ) {
+
+			const text = valueCell( type, key, value );
+
+			return text === '' ? t( 'values.conflict-empty' ) : text;
+		};
+
+		/**
+		 *	Say that another window changed the element: what stands there and what is held here for each field, and the two ways on - the stored version, or this one. The focus goes to the head of the box
+		 *
+		 *	@param		{Object}		answer
+		 *	@param		{Array}			lines					[ { label, theirs, yours } ]
+		 *	@param		{string}		kind					save or delete
+		 *	@param		{Function}	mine					What the person's own version does
+		 *	@param		{Function}	take					What the stored version does
+		 *
+		 *	@return		{void}
+		 */
+		const conflicted = function( answer, lines, kind, mine, take ) {
+
+			const title = el( 'h3', { id : 'value-conflict-title', tabindex : '-1', text : t( 'values.conflict-title' ) } );
+			const choose = function( button, run ) {
+				button.addEventListener( 'click', function() {
+					button.disabled = true;
+					run();
+				} );
+				return button;
+			};
+
+			clear( conflict );
+			conflict.appendChild( el( 'section', { class : 'card pad', role : 'group', 'aria-labelledby' : 'value-conflict-title' }, title,
+				note( 'bad', errorText( answer, kind === 'save' ? 'values.error-save' : 'values.error-delete' ) ),
+				el( 'p', { class : 'state-note', text : t( 'values.conflict-help-'+ kind ) } ),
+				kv( lines.map( function( line ) {
+					return [ line.label, el( 'div', {},
+						el( 'div', {}, el( 'span', { class : 'state-note', text : t( 'values.conflict-theirs' ) } ), ' ', el( 'span', { class : 'pre', text : line.theirs } ) ),
+						el( 'div', {}, el( 'span', { class : 'state-note', text : t( kind === 'save' ? 'values.conflict-yours' : 'values.conflict-read' ) } ), ' ', el( 'span', { class : 'pre', text : line.yours } ) ) ) ];
+				} ) ),
+				el( 'div', { class : 'actions top' },
+					choose( el( 'button', { type : 'button', class : 'btn '+ ( kind === 'delete' ? 'danger' : 'primary' ), id : 'value-conflict-mine', text : t( kind === 'save' ? 'values.conflict-mine' : 'values.conflict-delete' ) } ), mine ),
+					choose( el( 'button', { type : 'button', class : 'btn', id : 'value-conflict-take', text : t( 'values.conflict-take' ) } ), take ) ) ) );
+			title.focus();
+		};
+
+		// The names a refusal lists, as the screen names the fields
+		const named = function( answer ) {
+
+			const body = answer.body !== null && typeof answer.body === 'object' ? answer.body : null;
+
+			if( body !== null && Array.isArray( body.params ) === true )
+				body.params = body.params.map( function( names ) {
+					return String( names ).split( ', ' ).map( function( name ) { return type.model[name] === undefined ? name : labelOf( type, name ) } ).join( ', ' );
+				} );
+		};
+
 		const remove = function() {
 
 			ask( { title : t( 'values.delete' ), text : t( 'values.delete-text', heading ), yes : t( 'values.delete' ), danger : true } ).then( function( yes ) {
@@ -1748,16 +1876,79 @@
 					return;
 				}
 
-				call( 'elements/delete', { type : type.type, uri : uri }, 'values.error-delete' ).then( function( answer ) {
-					if( answer.ok === true && state.view === mine ) {
-						toast( t( 'values.deleted' ) );
-						wn.location.hash = valuesHash( type.type );
-					}
-					else
-						focusMenu();
-				} );
+				erase( null );
 			} );
 		};
+
+		/**
+		 *	Delete the element, as it was read - or as the server said it stands, where the person decided to delete it as it is
+		 *
+		 *	@param		{Object|null}	stored			The element the refusal of an earlier try said is stored: global and locales
+		 *
+		 *	@return		{void}
+		 */
+		const erase = function( stored ) {
+
+			api( 'elements/delete', { type : type.type, uri : uri, was : stored === null ? { global : known.global, locales : known.locales } : { global : valuePlain( stored.global ), locales : stored.locales } } ).then( function( answer ) {
+
+				if( answer.ok === true && state.view === mine ) {
+
+					// The element is gone: what was typed for it is nothing to save
+					form.dirty = false;
+					toast( t( 'values.deleted' ) );
+
+					// The focus goes where it goes after a deletion that asked nothing: the head of the list, once it is drawn
+					owe();
+					wn.location.hash = valuesHash( type.type );
+					return;
+				}
+
+				if( state.view !== mine )
+					return;
+
+				const body = answer.body !== null && typeof answer.body === 'object' ? answer.body : null;
+
+				// Another window changed the element since it was read: nothing is deleted. What differs is said, and the person says which stands
+				if( answer.ok !== true && answer.status === 409 && body !== null && body.code === 'elements_delete_changed' && body.stored !== null && typeof body.stored === 'object' ) {
+
+					const theirs = { global : valuePlain( body.stored.global ), locales : valuePlain( body.stored.locales ) };
+					const places = Object.keys( known.locales ).concat( Object.keys( theirs.locales ).filter( function( locale ) { return known.locales[locale] === undefined } ) );
+					const lines = [];
+
+					Object.keys( theirs.locales ).forEach( function( locale ) { theirs.locales[locale] = valuePlain( theirs.locales[locale] ) } );
+
+					sharedKeys.forEach( function( key ) {
+						if( valueSame( known.global[key], theirs.global[key] ) === false )
+							lines.push( { label : labelOf( type, key ), theirs : said( key, theirs.global[key] ), yours : said( key, known.global[key] ) } );
+					} );
+
+					places.forEach( function( locale ) {
+						wordKeys.forEach( function( key ) {
+							const ours = ( known.locales[locale] || {} )[key];
+							const there = ( theirs.locales[locale] || {} )[key];
+
+							if( valueSame( ours, there ) === false )
+								lines.push( { label : t( 'values.conflict-label', labelOf( type, key ), languageName( locale ) ), theirs : said( key, there ), yours : said( key, ours ) } );
+						} );
+					} );
+
+					conflicted( answer, lines, 'delete', function() { erase( theirs ) }, function() {
+
+						// The element is drawn anew, with a form of its own that holds nothing unsaved, as after a save: the focus is on Save
+						state.wfocus = 'save';
+						core.route();
+					} );
+					return;
+				}
+
+				failed( answer, 'values.error-delete' );
+				focusMenu();
+			} );
+		};
+
+		// What the person decided on after a refusal that another window made: the values the server holds, sent as `was` with the next post
+		let override;
+		let overrideLocale = '';
 
 		const submit = function( event ) {
 
@@ -1765,6 +1956,18 @@
 
 			if( saving === true )
 				return;
+
+			// The person has not said yet which of the two versions stands: the save waits for the choice
+			if( held !== null ) {
+				dc.getElementById( 'value-conflict-title' ).focus();
+				return;
+			}
+
+			const theirs = override;
+			const theirsLocale = overrideLocale;
+
+			override = undefined;
+			overrideLocale = '';
 
 			Object.keys( form.controls ).forEach( function( name ) {
 				form.controls[name].classList.remove( 'err' );
@@ -1835,8 +2038,22 @@
 
 				const one = made.posts[index];
 				const first = index === 0 && uri === undefined;
+				const post = { type : type.type, uri : first === true ? ( type.autoincrement === true ? '' : key ) : uri, locale : one.locale, isNew : first, fields : one.fields };
 
-				api( 'elements/save', { type : type.type, uri : first === true ? ( type.autoincrement === true ? '' : key ) : uri, locale : one.locale, isNew : first, fields : one.fields } ).then( function( answer ) {
+				// An element that is there is saved against what was read of it; a new element has nothing to compare with (the post that makes it)
+				if( first === false )
+					post.was = wasOf( one, one.locale === theirsLocale ? theirs : undefined );
+
+				api( 'elements/save', post ).then( function( answer ) {
+
+					const body = answer.body !== null && typeof answer.body === 'object' ? answer.body : null;
+
+					// Another window changed a field this post writes: nothing was written. What stands there and what is typed here is said, and the person says which stands
+					if( answer.ok !== true && answer.status === 409 && body !== null && body.code === 'elements_changed' && body.stored !== null && typeof body.stored === 'object' ) {
+						over();
+						dispute( answer, one );
+						return;
+					}
 
 					if( answer.ok !== true ) {
 						refuse( answer, one.locale );
@@ -1851,8 +2068,11 @@
 					if( index === 0 )
 						uriNote.textContent = '/'+ type.type+ '/'+ uri;
 
-					// What went out is what the element holds now: a later save of the same form posts what was changed since
+					// What went out is what the element holds after the save: a later save of the same form posts what was changed since, against what the server answered (a callback of the type may store another value)
 					Object.keys( one.fields ).forEach( function( name ) {
+
+						know( one.locale, name, body !== null && body.element !== null && typeof body.element === 'object' && Object.hasOwn( body.element, name ) === true ? body.element[name] : one.fields[name] );
+
 						if( wordKeys.includes( name ) === true )
 							draft.words[one.locale][name] = typed.words[one.locale][name];
 						else if( sharedKeys.includes( name ) === true )
@@ -1879,12 +2099,70 @@
 				} );
 			};
 
+			/**
+			 *	The refusal of a post that another window changed the fields of: the box that says what stands there and what is typed here. The stored version replaces the typed one for these fields and the post is not sent a second time;
+			 *	this version is sent a second time with the stored one as `was`, so that a third change in between is a conflict once more
+			 *
+			 *	@param		{Object}	answer
+			 *	@param		{Object}	one					The post
+			 *
+			 *	@return		{void}
+			 */
+			const dispute = function( answer, one ) {
+
+				const stored = answer.body.stored;
+				const keys = Object.keys( one.fields ).filter( function( name ) { return Object.hasOwn( stored, name ) === true } );
+
+				named( answer );
+				held = { locale : one.locale };
+				conflicted( answer, keys.map( function( name ) {
+					return { label : wordKeys.includes( name ) === true ? t( 'values.conflict-label', labelOf( type, name ), languageName( one.locale ) ) : labelOf( type, name ), theirs : said( name, stored[name] ), yours : said( name, one.fields[name] ) };
+				} ), 'save', function() {
+					held = null;
+					clear( conflict );
+					override = stored;
+					overrideLocale = one.locale;
+					box.requestSubmit();
+				}, function() {
+
+					held = null;
+					clear( conflict );
+
+					// The stored value stands in the control and is what the form holds as its start: only what else was changed is left to save
+					keys.forEach( function( name ) {
+
+						know( one.locale, name, stored[name] );
+
+						const field = type.model[name];
+						const kind = fieldKind( field );
+						const control = form.controls[wordKeys.includes( name ) === true ? name+ '.'+ one.locale : name];
+
+						if( kind === 'switch' )
+							control.checked = stored[name] === true;
+						else
+							control.value = valueText( field, kind === 'select' && ( stored[name] === undefined || stored[name] === null ) ? field.default : stored[name] );
+
+						if( wordKeys.includes( name ) === true )
+							draft.words[one.locale][name] = control.value;
+						else
+							draft.shared[name] = kind === 'switch' ? control.checked : control.value;
+					} );
+
+					form.dirty = valuePosts( type, read(), draft, locales, false ).posts.length > 0;
+					toast( t( 'values.conflict-taken' ) );
+
+					if( keys.length > 0 )
+						form.controls[wordKeys.includes( keys[0] ) === true ? keys[0]+ '.'+ one.locale : keys[0]].focus();
+				} );
+			};
+
 			send( 0 );
 		};
 
 		state.main.appendChild( el( 'div', { class: 'crumb' }, link( valuesHash( type.type ), typeWord( type ) ), ' › ', heading ) );
 		const box = el( 'form', { id: 'value-form', novalidate: 'novalidate', on: { submit: submit } },
 			head( heading, uriNote, el( 'span', { class: 'grow' } ), given === undefined || may( type, 'delete' ) === false ? null : menu( { label : '⋯', aria : t( 'values.more' ), items : [ { label : t( 'values.delete' ), danger : true, run : remove } ] } ), save ),
+			conflict,
 			el( 'div', { class: 'tpl-grid' }, el( 'div', { class: 'stack' }, cards ), shared ) );
 
 		state.main.appendChild( box );
@@ -2527,6 +2805,8 @@
 		const live = function() { return state.view === options.mine };
 		let adding = false;
 		let draw = null;
+		// Where the focus goes when the list is drawn after a deletion: the task next to the one that was deleted (the control of the kind that was pressed), and nothing - the list itself - where none is left
+		let landing = null;
 
 		const take = function( answer ) {
 
@@ -2617,14 +2897,33 @@
 			return post( action, Object.assign( { id : id }, extra || {} ) );
 		};
 
-		const remove = function( task ) {
+		/**
+		 *	Delete a task after the question. The list is drawn anew from the answer; the focus goes to the task that is next to the one that was deleted (the one before it for the last), where the list has one
+		 *
+		 *	@param		{Object}	task
+		 *	@param		{string}	how						icon for the button of the row, menu for the entry of its menu: the control of the same kind of the next task takes the focus
+		 *
+		 *	@return		{void}
+		 */
+		const remove = function( task, how ) {
 
 			ask( { title : t( 'tasks.delete-title' ), text : t( 'tasks.delete-text' ), yes : t( 'tasks.delete' ), danger : true } ).then( function( yes ) {
 
-				if( yes === true && live() === true ) {
-					delete drafts[task.id];
-					act( 'crm-tasks/delete', task.id );
-				}
+				if( yes !== true || live() !== true )
+					return;
+
+				const at = current.findIndex( function( one ) { return one.id === task.id } );
+				const next = current[at + 1] ?? current[at - 1];
+
+				delete drafts[task.id];
+				landing = { id : next === undefined ? null : next.id, how : how };
+
+				act( 'crm-tasks/delete', task.id ).then( function( answer ) {
+
+					// An answer that did not draw the list leaves nothing to land on
+					if( answer.ok !== true || live() !== true )
+						landing = null;
+				} );
 			} );
 		};
 
@@ -2637,11 +2936,38 @@
 
 		draw = function() {
 
+			// The list is emptied and filled anew, and the page grows a text area at a time: the page is as high as the list that is drawn so far, so a position far down is lost on the way (measured at 390 px: a deletion
+			// 25 rows down threw the page to the top). The position is put back once the list is whole
+			const scrolled = typeof wn.scrollY === 'number' ? wn.scrollY : null;
+
 			slots.splice( 0 ).forEach( unsaver );
 			clear( list );
 
+			const settle = function() {
+
+				if( scrolled !== null && typeof wn.scrollTo === 'function' )
+					wn.scrollTo( wn.scrollX || 0, scrolled );
+
+				if( landing === null )
+					return;
+
+				const row = landing.id === null ? null : list.querySelector( 'li.task[data-id="'+ landing.id+ '"]' );
+				const more = row === null ? null : row.querySelector( '.task-more' );
+				const target = row === null ? list : ( [ landing.how === 'icon' ? row.querySelector( '.task-delete' ) : ( more === null ? null : more.querySelector( 'button' ) ), row.querySelector( '.task-box' ) ].find( function( node ) {
+					return node !== null && ( typeof node.getClientRects !== 'function' || node.getClientRects().length > 0 );
+				} ) ?? list );
+
+				landing = null;
+
+				if( target === list )
+					list.setAttribute( 'tabindex', '-1' );
+
+				target.focus();
+			};
+
 			if( current.length === 0 ) {
 				list.appendChild( el( 'li', { class: 'task-empty muted', text: t( 'tasks.empty' ) } ) );
+				settle();
 				return;
 			}
 
@@ -2670,7 +2996,7 @@
 				}
 
 				items.push( { label : t( 'tasks.copy' ), run : function() { copy( task ) } } );
-				items.push( { label : t( 'tasks.delete' ), run : function() { remove( task ) }, danger : true } );
+				items.push( { label : t( 'tasks.delete' ), run : function() { remove( task, 'menu' ) }, danger : true } );
 
 				const shown = items.filter( function( item ) { return item.off !== true } );
 				const dated = options.app === true ? null : el( 'span', { class: 'task-date muted', text: task.done === true ? t( 'tasks.done-on', dmy( task.done_at ) ) : dmy( task.created_at ) } );
@@ -2678,7 +3004,7 @@
 					task.done === true ? null : el( 'button', { type: 'button', class: 'btn sm quiet task-up', title: t( 'tasks.up' ), 'aria-label': t( 'tasks.up' ), disabled: first, text: '↑', on: { click: function() { act( 'crm-tasks/move', task.id, { dir : 'up' } ) } } } ),
 					task.done === true ? null : el( 'button', { type: 'button', class: 'btn sm quiet task-down', title: t( 'tasks.down' ), 'aria-label': t( 'tasks.down' ), disabled: last, text: '↓', on: { click: function() { act( 'crm-tasks/move', task.id, { dir : 'down' } ) } } } ),
 					el( 'button', { type: 'button', class: 'btn sm quiet task-copy', title: t( 'tasks.copy' ), 'aria-label': t( 'tasks.copy' ), text: '⧉', on: { click: function() { copy( task ) } } } ),
-					el( 'button', { type: 'button', class: 'btn sm quiet task-delete', title: t( 'tasks.delete' ), 'aria-label': t( 'tasks.delete' ), text: '✕', on: { click: function() { remove( task ) } } } ) ] );
+					el( 'button', { type: 'button', class: 'btn sm quiet task-delete', title: t( 'tasks.delete' ), 'aria-label': t( 'tasks.delete' ), text: '✕', on: { click: function() { remove( task, 'icon' ) } } } ) ] );
 				const row = el( 'li', { class: 'task'+ ( task.done === true ? ' done' : '' ), dataset: { id: String( task.id ) } },
 					el( 'label', { class: 'hit task-hit' }, box ),
 					el( 'div', { class: 'task-main' }, area,
@@ -2700,6 +3026,8 @@
 				list.appendChild( row );
 				growArea( area );
 			} );
+
+			settle();
 		};
 
 		draw();

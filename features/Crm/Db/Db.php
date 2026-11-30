@@ -151,9 +151,14 @@ namespace Nino\Modules\Crm {
 			if( is_readable( $file ) === false )
 				return 'unreadable';
 
-			$head = file_get_contents( $file, false, null, 0, 100 );
+			$head = @file_get_contents( $file, false, null, 0, 100 );
 
-			if( is_string( $head ) === false || strlen( $head ) < 72 || str_starts_with( $head, "SQLite format 3\0" ) === false )
+			// A read that fails tells nothing of the bytes: the file is not "no database" - which a restore replaces - but cannot be told, as where the account may not read it (is_readable() says so above; measured as another user). This is the read
+			// that fails after is_readable() said yes: a read error of the disk, a file taken away between the two
+			if( $head === false )
+				return 'unreadable';
+
+			if( strlen( $head ) < 72 || str_starts_with( $head, "SQLite format 3\0" ) === false )
 				return 'foreign';
 
 			// Another application's database: a valid header with another application id - not a file that is damaged

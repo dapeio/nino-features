@@ -489,7 +489,7 @@
 	 *														is the link of the step, shown once in the place of the form, with the sentence note beneath it; anything else closes the dialog with the values). A field of the type radio has options ([ { value, label } ]) and its value is the one that is chosen; a field of the type client has the same options and is a picker of a client;
 	 *														a field with needs (the name of a box of the dialog) is off while that box is not ticked; follow ({ field, on, off }: the name of a box and the words of the yes while it is ticked and while it is not) lets the button say what the box makes of it;
 	 *														setup (a function of the controls and of put(), which puts a node of its own in the form above the buttons) lets a dialog tie its fields together - the folder that depends on the client -, and a field has maxlength for the text it takes and autocomplete for the browser's help, hint (a sentence under it) and count (the longest text it takes: the field says how many characters it holds of them), and a field with needs and hide is gone, not only off, while that box is not ticked;
-	 *														body (a node or a list of nodes between the text and the fields); unlock ({ field, word }: the yes is off until the field holds the word exactly, and while a step runs neither the no nor Escape closes the dialog)
+	 *														body (a node or a list of nodes between the text and the fields; a frame in it closes the dialog with Escape only where it has the origin of the page - the page cannot hear the key of a frame of another origin); unlock ({ field, word }: the yes is off until the field holds the word exactly, and while a step runs neither the no nor Escape closes the dialog)
 	 *
 	 *	@return		{Promise}									The values of the fields (an empty object without fields) for the yes; null for the no
 	 */
@@ -788,11 +788,46 @@
 					}
 				} );
 
+			// A browser closes a modal dialog on Escape only where the key is pressed in the document of the dialog: with the focus in a frame the key goes to the frame (measured in Chromium with a frame from srcdoc: the
+			// dialog stayed open). A frame of the same origin is listened to, as the document is, and its Escape is the dialog's no - after the same 'cancel' a step that is not to be given up cancels. A frame of another
+			// origin cannot be listened to (reading its document throws): its Escape stays its own, and the dialog is closed by its buttons
+			const frameKey = function( event ) {
+
+				if( event.key !== 'Escape' || event.defaultPrevented === true || event.ctrlKey === true || event.altKey === true || event.metaKey === true || event.shiftKey === true || openBoxes[openBoxes.length - 1] !== box )
+					return;
+
+				event.preventDefault();
+
+				const cancel = new wn.Event( 'cancel', { cancelable : true } );
+
+				box.dispatchEvent( cancel );
+
+				if( cancel.defaultPrevented === false )
+					finish( null );
+			};
+
+			const listenIn = function( frame ) {
+
+				try {
+					frame.contentDocument.addEventListener( 'keydown', frameKey );
+				}
+				catch( e ) {
+					// A frame of another origin, or one with no document yet: it is listened to when it has loaded, if it can be
+				}
+			};
+
+			// A frame that is drawn into the dialog has its own document, a new one at each load
+			box.addEventListener( 'load', function( event ) {
+				if( event.target !== null && event.target.tagName === 'IFRAME' )
+					listenIn( event.target );
+			}, true );
+
 			box.appendChild( form );
 			state.dialogs.appendChild( box );
 			box.showModal();
 			openBoxes.push( box );
 			dc.addEventListener( 'keydown', trap );
+			box.querySelectorAll( 'iframe' ).forEach( listenIn );
 		} );
 	};
 	/**
@@ -2283,6 +2318,6 @@
 		return el( 'span', { class: 'pno num', text: projectLabel( id ) } );
 	};
 
-	Object.assign( core, { ADDRESS, CLIENT_FIELDS, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientPicker, clientTitle, closeMenus, countOpen, deviceCard, dialog, dmy, el, errorText, failed, formList, formOf, head, hm, holds, home, homeHint, homeOffer, homePut, keepRoles, keepSearch, kv, leave, link, loadFailed, loading, mailtoOf, menu, note, pagerOf, phone, pickerClients, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reset, reveal, saver, search, searchBox, unsaved, shortcut, showLink, sortHead, stamp, state, step, submitter, t, telOf, tile, toast, today, unsaver, valuesOfForm } );
+	Object.assign( core, { ADDRESS, CLIENT_FIELDS, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientPicker, clientTitle, closeMenus, countOpen, deviceCard, dialog, dmy, el, errorText, failed, formList, formOf, head, hm, holds, home, homeHint, homeOffer, homePut, keepRoles, keepSearch, kv, leave, link, loadFailed, loading, mailtoOf, menu, note, owe, pagerOf, phone, pickerClients, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reset, reveal, saver, search, searchBox, unsaved, shortcut, showLink, sortHead, stamp, state, step, submitter, t, telOf, tile, toast, today, unsaver, valuesOfForm } );
 
 } )( window, document );

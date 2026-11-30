@@ -804,6 +804,78 @@ check( '...and the core\'s upgrade() refuses the update with a warning where the
 rmdir( $foreignFile );
 crmRemove( $foreignDir );
 
+// A read of the head of the file that fails after the file was found readable says nothing of its bytes: the file is unreadable - which nothing replaces - and never "no database", which a restore does replace. A file whose
+// read gives bytes that are none of a database is the other answer. The paths are those of a stream wrapper of the suite, which says it is a plain file of 4096 bytes the account may read and fails the read of one of them
+final class CrmUnreadableFile {
+
+	public $context;
+
+	public function url_stat( string $path, int $flags ): array|false {
+		return [ 'dev' => 1, 'ino' => 2, 'mode' => 0100644, 'nlink' => 1, 'uid' => getmyuid(), 'gid' => getmygid(), 'rdev' => 0, 'size' => 4096, 'atime' => 0, 'mtime' => 0, 'ctime' => 0, 'blksize' => -1, 'blocks' => -1 ];
+	}
+
+	public function stream_open( string $path, string $mode, int $options, ?string &$opened ): bool {
+		return str_ends_with( $path, '/bytes' );
+	}
+
+	public function stream_read( int $count ): string|false {
+		return str_repeat( 'bytes that are no header of a database ', 5 );
+	}
+
+	public function stream_eof(): bool {
+		return true;
+	}
+
+	public function stream_stat(): array|false {
+		return [];
+	}
+}
+
+ninoWarnings();
+stream_wrapper_register( 'crmfile', CrmUnreadableFile::class );
+$unreadable = \Nino\Modules\Crm\Db::kind( 'crmfile://gone/fails', [], $why );
+$bytes = \Nino\Modules\Crm\Db::kind( 'crmfile://gone/bytes', [], $whyBytes );
+stream_wrapper_unregister( 'crmfile' );
+check( 'a file whose read fails after it was found readable is unreadable - never the file that is no database, which a restore replaces - and a file that reads as bytes that are no header of a database is that one, garbage; no warning is raised for either', $unreadable === 'unreadable' && $bytes === 'foreign' && $whyBytes === 'garbage' && ninoWarnings() === [] );
+
+// What the rest of the core and the kernel say of such a file - the paths are those of the wrapper, below the content path of a project: the status says that it cannot be read, not that it is damaged, and its one fix
+// replaces nothing; the backup of the kernel is refused with the name of the core (the person is told that no backup was made), where it ran without the database before
+ninoWarnings();
+stream_wrapper_register( 'crmfile', CrmUnreadableFile::class );
+$unread = crmSandbox( 'crm6-unreadable' );
+\Nino\Features::activate( $unread, 'crm' );
+$unread['./nino/filesystem/contentpath'] = 'crmfile://gone';
+\Nino\Html::init( $unread );
+\Nino\Modules::callModules( $unread, 'init' );
+$unreadStage = ninoSandboxDir( $unread ). '/stage';
+$unreadThrown = '';
+$unreadCode = 0;
+
+try {
+	\Nino\Backup::stage( $unread, [], $unreadStage );
+}
+catch( \RuntimeException $e ) {
+	$unreadThrown = $e->getMessage();
+	$unreadCode = $e->getCode();
+}
+
+$unreadStatus = [ \Nino\Modules\Crm\Status::database( $unread ), \Nino\Modules\Crm\Status::schema( $unread ), \Nino\Modules\Crm\Status::fix( $unread, 'database' ) ];
+stream_wrapper_unregister( 'crmfile' );
+ninoWarnings();
+check( 'a database file that cannot be read is "not readable" in the status, as the database and as the schema, and not "damaged": there is no fix that replaces it (the press is refused)', $unreadStatus === [ [ 'state' => 'unreadable' ], [ 'state' => 'unreadable', 'fixable' => false ], 'failed' ] );
+check( 'the backup of the kernel is refused where the core cannot read its database: the run ends with the failure of a hook that names the core, and nothing is packed - it does not run without the database', $unreadCode === \Nino\Backup::HOOK_FAILED && str_contains( $unreadThrown, '"crm"' ) === true && str_contains( $unreadThrown, 'no backup was made' ) === true );
+
+// Where the account that runs the suite may not read the file - an account that is not root - the file is unreadable by what the system says; root reads every file, so there the answer is the one of its bytes
+if( function_exists( 'posix_geteuid' ) === true && posix_geteuid() !== 0 ) {
+	$sealed = sys_get_temp_dir(). '/nino-crm-sealed-'. bin2hex( random_bytes( 6 ) );
+	file_put_contents( $sealed, str_repeat( 'x', 4096 ) );
+	chmod( $sealed, 0 );
+	check( 'a file the account may not read is unreadable, never the file that is no database', \Nino\Modules\Crm\Db::kind( $sealed ) === 'unreadable' );
+	unlink( $sealed );
+}
+else
+	echo "SKIPPED - a file the account may not read: the suite runs as root, which reads every file\n";
+
 // Another process makes a file that is not the core's between the look at the header and the transaction: the connection is the one that was opened before - here a database of another program, put in its place - and the
 // schema is refused inside the transaction, with nothing made in it
 $late = crmSandbox( 'crm6-late' );
