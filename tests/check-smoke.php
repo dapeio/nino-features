@@ -18,6 +18,9 @@ declare(strict_types=1);
  *										E. a second run in the same checkout while the first is going ends with 2 and a sentence, and the first one ends with 0
  *										F. a Nino with a Basis of its own is turned away by bin/check.sh and bin/applicable.php with a sentence and a status that is not 0, with
  *										   nothing copied
+ *										G. the JavaScript suite of a copied feature (tests/*-js-smoke.js) runs from the folder the PHP suites run from, and a red one ends the run
+ *										   with a status that is not 0 and leaves nothing behind - the folders and the lock are gone
+ *										H. where node is not on the path the run says so in one sentence on stderr, ends with 0 and has run the PHP suites
  *
  *	Usage: php tests/check-smoke.php
  *	       NINO_ROOT=/path/to/nino php tests/check-smoke.php
@@ -68,12 +71,24 @@ if( getenv( "CHECK_SMOKE_WAIT" ) !== false ) {
 }
 PHP;
 
+// The JavaScript suite of Probe leaves a line in the file js-ran beside the checkout - a trace only its run makes - and, with CHECK_SMOKE_JS_FAIL, is red
+$probeJs = <<<'JS'
+'use strict';
+const fs = require( 'fs' );
+const path = require( 'path' );
+fs.appendFileSync( path.join( path.dirname( process.env.NINO_ROOT ), 'js-ran' ), path.basename( path.dirname( __dirname ) ) + ' ' + process.cwd() + '\n' );
+process.exit( process.env.CHECK_SMOKE_JS_FAIL === undefined ? 0 : 1 );
+JS;
+
 foreach( [ 'Probe' => 'probe', 'Basis' => 'basis' ] as $directory => $key ) {
 
 	mkdir( $work. '/repo/features/'. $directory. '/tests', 0755, true );
 	file_put_contents( $work. '/repo/features/'. $directory. '/feature.php', '<?php return [ \'key\' => \''. $key. '\', \'name\' => [ \'en_US\' => \''. $directory. '\', \'de_DE\' => \''. $directory. '\' ], \'description\' => [ \'en_US\' => \'A probe.\', \'de_DE\' => \'Eine Probe.\' ], \'category\' => \'system\', \'version\' => \'1.0.0\', \'nino\' => \'^2.0\' ];' );
 	file_put_contents( $work. '/repo/features/'. $directory. '/'. $directory. '.php', '<?php namespace Nino\\Modules { class '. $directory. ' {} }' );
 	file_put_contents( $work. '/repo/features/'. $directory. '/tests/'. $key. '-smoke.php', $key === 'probe' ? $probe : '<?php echo "RAN basis from ", basename( dirname( __DIR__ ) ), "\n";' );
+
+	if( $key === 'probe' )
+		file_put_contents( $work. '/repo/features/'. $directory. '/tests/'. $key. '-js-smoke.js', $probeJs );
 }
 
 /**
@@ -254,6 +269,65 @@ check( 'bin/check.sh ends with 2 and says that the catalogue needs a Nino withou
 [ $status, $out, $err ] = $finish( $start( 'applicable.php', $own ) );
 
 check( 'bin/applicable.php ends with a status that is not 0, names no feature and says the same', $status !== 0 && $out === '' && str_contains( $err, 'without a Basis of its own' ) === true );
+
+// Where node is not on the path of this run, the suites of G are left out, as the PHP suites of the features leave their pins out
+$node = function_exists( 'shell_exec' ) === true ? trim( (string) @shell_exec( 'command -v node 2>/dev/null' ) ) : '';
+$traces = static fn(): array => is_file( $work. '/js-ran' ) === true ? array_values( array_filter( explode( "\n", (string) file_get_contents( $work. '/js-ran' ) ) ) ) : [];
+
+echo "\nG. The JavaScript suites of the features\n";
+
+if( $node === '' )
+	echo "  --  - node is not available here: the JavaScript suite of Probe was NOT run\n";
+else {
+
+	$third = $checkout( 'third' );
+	@unlink( $work. '/js-ran' );
+
+	[ $status, $out, $err ] = $run( $third );
+
+	check( 'a run ends with 0 and the JavaScript suite of Probe ran once, from the folder the PHP suites run from, and nothing is left below features/',
+		$status === 0 && $traces() === [ 'Probe '. realpath( $work. '/repo' ) ] && str_contains( $out, 'RAN probe from Probe' ) === true && $err === '' && $left( $third ) === [ '.htaccess' ] );
+
+	unlink( $work. '/js-ran' );
+	[ $status, $out, $err ] = $run( $third, [ 'CHECK_SMOKE_JS_FAIL' => '1' ] );
+
+	check( 'a red JavaScript suite ends the run with a status that is not 0 after its PHP suites ran, and the copied folders and the lock are gone',
+		$status !== 0 && count( $traces() ) === 1 && str_contains( $out, 'RAN probe from Probe' ) === true && $left( $third ) === [ '.htaccess' ] && file_exists( $third. '/features/.check-sh.lock' ) === false );
+
+	[ $status ] = $run( $third );
+
+	check( 'the next run needs nothing taken away: it ends with 0', $status === 0 && $left( $third ) === [ '.htaccess' ] );
+}
+
+echo "\nH. No node on the path\n";
+
+// A path of its own: a folder with the tools the script and the suites call and with php, then the folders of the path of this run that hold no node
+// (a tool that wraps another one, as a wrapper of rm does, finds the next one there)
+$bare = $work. '/bare';
+mkdir( $bare, 0755 );
+$directories = array_values( array_filter( explode( ':', (string) getenv( 'PATH' ) ), static fn( string $directory ): bool => $directory !== '' ) );
+
+foreach( [ 'sh', 'cat', 'cp', 'rm', 'rmdir', 'mkdir', 'dirname', 'kill', 'ps', 'sleep', 'env' ] as $tool )
+	foreach( $directories as $directory )
+		if( is_file( $directory. '/'. $tool ) === true && is_executable( $directory. '/'. $tool ) === true ) {
+			symlink( $directory. '/'. $tool, $bare. '/'. $tool );
+			break;
+		}
+
+symlink( PHP_BINARY, $bare. '/php' );
+
+$without = implode( ':', array_merge( [ $bare ], array_filter( $directories, static fn( string $directory ): bool => is_executable( $directory. '/node' ) === false ) ) );
+
+check( 'the path of this run has php and no node', trim( (string) shell_exec( 'PATH='. escapeshellarg( $without ). ' command -v php' ) ) === $bare. '/php' && trim( (string) shell_exec( 'PATH='. escapeshellarg( $without ). ' command -v node 2>/dev/null' ) ) === '' );
+
+$fourth = $checkout( 'fourth' );
+@unlink( $work. '/js-ran' );
+
+[ $status, $out, $err ] = $run( $fourth, [ 'PATH' => $without ] );
+
+check( 'a run without node ends with 0, says on stderr that 1 JavaScript suite was left out, and ran the PHP suites of the features',
+	$status === 0 && trim( $err ) === 'node is not on the path: 1 JavaScript suite of the features was left out' && str_contains( $out, 'RAN probe from Probe' ) === true && str_contains( $out, 'RAN basis from Basis' ) === true
+	&& $traces() === [] && $left( $fourth ) === [ '.htaccess' ] );
 
 $empty = [];
 ninoDone( $empty );

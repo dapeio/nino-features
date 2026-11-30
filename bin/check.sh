@@ -7,6 +7,10 @@
 # Basis is a feature like the others: a Nino that carries a Basis of its own
 # (_nino/Nino/Modules/Basis) is turned away with a sentence before anything is
 # copied.
+# After the PHP tests of the features come their JavaScript tests, every
+# tests/*-js-smoke.js of the copied features, run with node; where node is not on
+# the path they are left out with one sentence on stderr and the status does not
+# depend on them (CI has node, so they always run there).
 # Then every test of this repository's own under tests/, against the same
 # checkout - each test's header says what it holds.
 #
@@ -148,6 +152,26 @@ for test in "$root"/features/*/tests/*-smoke.php; do
 	[ -e "$test" ] || continue
 	php "$test"
 done
+
+# The JavaScript suites of the copied features run the way the PHP suites do, from the same folder. Where node is not on the path (the server of
+# a release may have none) they are counted and left out with one sentence, and the status does not depend on them
+if command -v node > /dev/null 2>&1; then
+	for test in "$root"/features/*/tests/*-js-smoke.js; do
+		[ -e "$test" ] || continue
+		node "$test"
+	done
+else
+	skipped=0
+	for test in "$root"/features/*/tests/*-js-smoke.js; do
+		[ -e "$test" ] || continue
+		skipped=$((skipped + 1))
+	done
+	case "$skipped" in
+		0) ;;
+		1) echo "node is not on the path: 1 JavaScript suite of the features was left out" >&2 ;;
+		*) echo "node is not on the path: $skipped JavaScript suites of the features were left out" >&2 ;;
+	esac
+fi
 
 for test in "$here"/tests/*-smoke.php; do
 	[ -e "$test" ] || continue

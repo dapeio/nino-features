@@ -72,6 +72,12 @@ jobs:
       - name: Run every feature's own smoke tests
         run: for test in nino/features/*/tests/*-smoke.php; do [ -e "$test" ] || continue; php "$test" || exit 1; done
 
+      # The JavaScript suites of the features (tests/*-js-smoke.js) run the way
+      # bin/check.sh runs them after the PHP ones: with node, over the copies
+      # in the checkout. node is set up above, so none is left out here
+      - name: Run every feature's own JavaScript tests
+        run: for test in nino/features/*/tests/*-js-smoke.js; do [ -e "$test" ] || continue; node "$test" || exit 1; done
+
       # Every test of this repository's own, against the same checkout: each
       # test's header says what it holds
       - name: Run the catalogue's own tests
