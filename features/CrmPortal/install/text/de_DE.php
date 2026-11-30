@@ -1,0 +1,53 @@
+<?php
+declare(strict_types=1);
+
+// The words of the three mails the portal sends to the owner - merged into the project's own text/de_DE.php on every activation, add-only: a key the project already has stays. From then on an editor keeps them current in the Text panel and never opens a feature directory. A %s is a place for a value, in the order Mail gives them; a mail to the owner is written in the native language of the website, so the words are read in that language and a word the project lacks makes no mail
+return [
+
+	'[[/feature/crm-portal/mail-data/subject]]' => 'Kundendaten geändert: %s',
+	'[[/feature/crm-portal/mail-data/title]]' => 'Ein Kunde hat seine Daten geändert',
+	'[[/feature/crm-portal/mail-data/intro]]' => 'Im Kundenportal hat ein Kunde seine Daten geändert:',
+	'[[/feature/crm-portal/mail-data/head-field]]' => 'Angabe',
+	'[[/feature/crm-portal/mail-data/head-before]]' => 'Vorher',
+	'[[/feature/crm-portal/mail-data/head-after]]' => 'Nachher',
+	'[[/feature/crm-portal/mail-data/empty]]' => '(leer)',
+	'[[/feature/crm-portal/mail-data/account]]' => 'Geändert von: %s',
+	'[[/feature/crm-portal/mail-data/notice]]' => 'Belege, die schon festgeschrieben sind, behalten die alten Angaben. Der nächste Beleg trägt die neuen.',
+	'[[/feature/crm-portal/mail-data/field-company]]' => 'Firma',
+	'[[/feature/crm-portal/mail-data/field-name]]' => 'Name',
+	'[[/feature/crm-portal/mail-data/field-street]]' => 'Straße',
+	'[[/feature/crm-portal/mail-data/field-zip]]' => 'PLZ',
+	'[[/feature/crm-portal/mail-data/field-city]]' => 'Ort',
+	'[[/feature/crm-portal/mail-data/field-country]]' => 'Land',
+	'[[/feature/crm-portal/mail-data/field-phone]]' => 'Telefon',
+	'[[/feature/crm-portal/mail-data/field-vat-id]]' => 'USt-IdNr.',
+	'[[/feature/crm-portal/mail-data/field-login]]' => 'Anmeldeadresse',
+	'[[/feature/crm-portal/mail-data/notice-login]]' => 'Das Konto meldet sich ab jetzt mit der neuen Adresse an. Die Adresse in den Stammdaten des Kunden bleibt, wie sie ist.',
+
+	'[[/feature/crm-portal/mail-consent/subject]]' => 'Einwilligung widerrufen: %s, Projekt %s, Kunde %s durch %s',
+	'[[/feature/crm-portal/mail-consent/title]]' => 'Ein Kunde hat eine Einwilligung widerrufen',
+	'[[/feature/crm-portal/mail-consent/intro]]' => 'Im Kundenportal wurde eine Einwilligung widerrufen. Der Widerruf gilt für die Zukunft:',
+	'[[/feature/crm-portal/mail-consent/purpose]]' => 'Einwilligung: %s',
+	'[[/feature/crm-portal/mail-consent/project]]' => 'Projekt: %s',
+	'[[/feature/crm-portal/mail-consent/project-all]]' => 'Projekt: alle Projekte',
+	'[[/feature/crm-portal/mail-consent/all]]' => 'alle Projekte',
+	'[[/feature/crm-portal/mail-consent/client]]' => 'Kunde: %s',
+	'[[/feature/crm-portal/mail-consent/account]]' => 'Widerrufen von: %s',
+	'[[/feature/crm-portal/mail-consent/button]]' => 'Kunden öffnen',
+	'[[/feature/crm-portal/mail-consent/notice]]' => 'Was der Kunde gegeben hatte, steht bei dem Kunden im Reiter Portal, mit Satz, Uhrzeit, Adresse und Prüfsumme.',
+	'[[/feature/crm-portal/mail-consent/purpose-social]]' => 'Social-Media- und Referenznutzung',
+	'[[/feature/crm-portal/mail-consent/purpose-archive]]' => 'Langzeitarchivierung',
+
+	'[[/feature/crm-portal/mail-problem/subject]]' => 'Problem im Portal: %s – %s',
+	'[[/feature/crm-portal/mail-problem/title]]' => 'Ein Kunde meldet ein Problem',
+	'[[/feature/crm-portal/mail-problem/intro]]' => 'Im Kundenportal wurde ein Problem gemeldet:',
+	'[[/feature/crm-portal/mail-problem/client]]' => 'Kunde: %s',
+	'[[/feature/crm-portal/mail-problem/page]]' => 'Seite:',
+	'[[/feature/crm-portal/mail-problem/time]]' => 'Zeit: %s',
+	'[[/feature/crm-portal/mail-problem/agent]]' => 'Browser: %s',
+	'[[/feature/crm-portal/mail-problem/agent-none]]' => 'Browser: unbekannt',
+	'[[/feature/crm-portal/mail-problem/account]]' => 'Gemeldet von: %s',
+	'[[/feature/crm-portal/mail-problem/button]]' => 'Kunden öffnen',
+	'[[/feature/crm-portal/mail-problem/notice]]' => 'Wenn Du auf diese Mail antwortest, geht die Antwort an das Konto, das das Problem gemeldet hat.',
+	'[[/feature/crm-portal/form/busy]]' => 'Das Portal ist gerade ausgelastet und hat davon nichts behalten - bitte sende es noch einmal.',
+];
