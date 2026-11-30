@@ -152,10 +152,11 @@ const WS_ACCOUNTS = [
  *
  *	@param		string		$name
  *	@param		array 		$only					The features to switch on, in order; the core and the package by default
+ *	@param		bool			$base					Whether the workbench has been opened once, as it has on a site: its first guarded request writes the base texts of the kernel ([[/project/mail/address/envelope]] and the rest) into the text files of the project. False is a site that has not been opened since it was set up
  *
  *	@return 	array											[ the directory of the project, the sessions of the accounts by their address ]
  */
-function wsWorld( string $name, array $only = [ 'crm', 'crm-workshops' ] ): array {
+function wsWorld( string $name, array $only = [ 'crm', 'crm-workshops' ], bool $base = true ): array {
 
 	$project = ninoSandbox( $name );
 	$GLOBALS['wsSandboxes'][] = ninoSandboxDir( $project );
@@ -174,6 +175,13 @@ function wsWorld( string $name, array $only = [ 'crm', 'crm-workshops' ] ): arra
 		$b = wsRequest( $where );
 		\Nino\Auth::loginUser( $b, $mail, $password );
 		$sessions[$mail] = $_SESSION;
+	}
+
+	// The workbench opened by its owner: the guard of the workbench writes the base texts once for the version of the kernel
+	if( $base === true ) {
+		$b = wsRequest( $where, $sessions['admin@example.org'] );
+		$request = ninoVisit( $b, '/_admin/', 'GET' );
+		\Nino\Admin\Admin::guard( $b, $request ) === true || exit( "the suite cannot open the workbench of the world {$name}\n" );
 	}
 
 	$w = ninoWarnings(); if( $w !== [] ) print_r( $w ); check( 'the world of the suite, '. $name. ', starts with no warning or notice of PHP', $w === [] );
@@ -429,14 +437,14 @@ check( 'the app is entered under its key with the route of its page, its scope a
 echo "The guard of the actions\n";
 
 check( 'no session is the 401 with the code session', wsAnswer( $where, null, 'crm-workshops/list' ) === '401 session' );
-check( 'a session without the permission of the CRM is the 403', wsAnswer( $where, $plain, 'crm-workshops/list' ) === '403 -' );
+check( 'a session without the permission of the CRM is the 403', wsAnswer( $where, $plain, 'crm-workshops/list' ) === '403 not_allowed' );
 check( 'a post without the token is the 403 with the code csrf, whatever the session holds', wsAnswer( $where, $crm, 'crm-workshops/list', [], [ 'token' => '' ] ) === '403 csrf' );
 check( 'an action the table does not hold is the 404 with the code action: a name of the old endpoint is none', wsAnswer( $where, $crm, 'workshops/list' ) === '404 action' && wsAnswer( $where, $crm, 'crm-workshops/invoices' ) === '404 action' && wsAnswer( $where, $crm, 'crm-workshops/project-make' ) === '404 action' );
 $refused = [];
 
 foreach( array_keys( \Nino\Modules\CrmWorkshops\Api::actions() ) as $action )
 	$refused[$action] = wsAnswer( $where, $plain, $action, [ 'uid' => 'aaaaaaaaaaaaaaaa' ] );
-check( 'every action of the package holds the permission itself: a session without it gets the 403 from each of the twenty-one, and nothing is written', array_values( array_unique( $refused ) ) === [ '403 -' ] && count( $refused ) === 21 && (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_events' )[0]['n'] === 0 );
+check( 'every action of the package holds the permission itself: a session without it gets the 403 from each of the twenty-one, and nothing is written', array_values( array_unique( $refused ) ) === [ '403 not_allowed' ] && count( $refused ) === 21 && (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_events' )[0]['n'] === 0 );
 check( 'the list of an empty project is empty, with the clock and the zone of the site', ( static function() use ( $where, $crm, $now ): bool { $list = wsBody( $where, $crm, 'crm-workshops/list', [], [ 'set' => $now ] ); return $list['events'] === [] && $list['now'] === '2026-11-25T12:00' && $list['timezone'] === 'UTC'; } )() );
 
 
@@ -741,6 +749,22 @@ check( 'a seat given back is told to the person in its own words, with the title
 	wsDeliver( $where, WS_T0 + 20 );
 	return $body['mailed'] === 1 && count( $GLOBALS['wsMails'] ) === 1 && $GLOBALS['wsMails'][0]['to'] === 'mia@example.org' && str_contains( (string) $GLOBALS['wsMails'][0]['subject'], 'Mailabend' ) === true && str_contains( (string) $GLOBALS['wsMails'][0]['body'], wsWord( $where, '/feature/crm-workshops/mail/cancelled-title' ) ) === true && wsWord( $where, '/feature/crm-workshops/mail/cancelled-title' ) !== '';
 } )() );
+
+echo "A site whose workbench was never opened\n";
+
+// The base texts of the kernel are written by the first guarded request of the workbench; a site that has none still takes a seat and sends its mail, as the owner's address, and the kernel says so in two warnings
+[ $whereB, $sessionsB ] = wsWorld( 'nobase', [ 'crm', 'crm-workshops' ], false );
+$crmB = $sessionsB['crm@example.org'];
+$eventB = wsMake( $whereB, $crmB, [ 'title' => 'Ohne Basis', 'capacity' => 5 ] );
+$GLOBALS['wsMails'] = [];
+ninoWarnings();
+[ $statusB, $givenB ] = wsPost( $whereB, $crmB, 'crm-workshops/participant-add', [ 'uid' => $eventB, 'email' => 'bea@example.org', 'name' => 'Bea' ], [ 'set' => $now + [ './nino/mail/now' => WS_T0 ] ] );
+$queuedB = ninoWarnings();
+$doneB = wsDeliver( $whereB, WS_T0 );
+$sentB = ninoWarnings();
+check( 'where the workbench has not been opened and the kernel has no sender address, a seat is given and its mail is queued: the request is 200, one mail waits, and the kernel says in one warning that the reply address is none', $statusB === 200 && $givenB['mailed'] === 1 && $givenB['reason'] === '' && wsSaid( $queuedB, [ '~^Mail: a reply address is none - the mail goes out without a Reply-To header\.$~' ] ) && count( $queuedB ) === 1 );
+check( '...the outbox delivers it as the owner\'s address, with no sender and no reply address of its own, and says in one warning that the address of the kernel is no sender: nothing fails, and the mail is sent', $doneB['delivered'] === 1 && $doneB['failed'] === 0 && count( $GLOBALS['wsMails'] ) === 1 && $GLOBALS['wsMails'][0]['to'] === 'bea@example.org' && $GLOBALS['wsMails'][0]['sender'] === '' && $GLOBALS['wsMails'][0]['replyTo'] === '' && wsSaid( $sentB, [ '~is no sender address - the mail went out as the owner address\.$~' ] ) && count( $sentB ) === 1 );
+check( '...and the next request is answered all the same: the list has the event and the person, and no warning is raised', ( static function() use ( $whereB, $crmB, $eventB ): bool { $list = wsBody( $whereB, $crmB, 'crm-workshops/participants', [ 'uid' => $eventB ] ); return count( $list['participants'] ?? [] ) === 1 && ninoWarnings() === []; } )() );
 
 echo "The messages to the people of an event\n";
 
@@ -1484,7 +1508,7 @@ define( 'NINO_PRIVATE_DIR', '/srv/site/private' );
 define( 'NINO_CONFIG_DIR', "/srv/it's/config" );
 $with = \Nino\Modules\CrmWorkshops\Cron::entry( $a, 'cli', '/usr/bin/php' );
 check( 'the directories the entry point of the site defines are given to the command from the environment, quoted, in a fixed order, and only the ones it defines', array_keys( $with['directories'] ) === [ 'NINO_PRIVATE_DIR', 'NINO_CONFIG_DIR', 'NINO_FEATURES_DIR' ] && $with['directories']['NINO_CONFIG_DIR'] === "/srv/it's/config" && str_starts_with( $with['line'], "* * * * * NINO_PRIVATE_DIR='/srv/site/private' NINO_CONFIG_DIR='/srv/it'\\''s/config' NINO_FEATURES_DIR=" ) === true && str_ends_with( $with['line'], ' /usr/bin/php '. $real['command'] ) === true );
-check( 'the entry on the tab of the settings is the one the action answers, and the action holds the permission: nothing of the outbox is shown to a session without it', wsBody( $where6, $admin6, 'crm-workshops/cron' )['entry']['command'] === $real['command'] && wsAnswer( $where6, $sessions6['plain@example.org'], 'crm-workshops/cron' ) === '403 -' );
+check( 'the entry on the tab of the settings is the one the action answers, and the action holds the permission: nothing of the outbox is shown to a session without it', wsBody( $where6, $admin6, 'crm-workshops/cron' )['entry']['command'] === $real['command'] && wsAnswer( $where6, $sessions6['plain@example.org'], 'crm-workshops/cron' ) === '403 not_allowed' );
 
 // What a crontab does with a line: a percent sign is a line feed unless it is written \%, and the rest is read by a shell
 define( 'NINO_APP_DIR', "/srv/100%site/`app` \"q\" \$HOME it's" );
