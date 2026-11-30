@@ -3425,6 +3425,90 @@ echo json_encode( $answer );
 }
 
 /**
+ *	The last chunk of an upload held at one step of putting the part together (files-hold.php) while another request runs to its end in a process of its own: the beginning
+ *	of another upload of the same account in the same folder, which takes the part away (Store::reserve()), or the removal of every part (Store::dropParts()). Three processes meet:
+ *	the one that is held, the one that acts - started once the first stands at the step, and waited for until it is through - and this one, which lets the first go
+ *
+ *	@param		array 		&$appData
+ *	@param		string		$root					The checkout the suite runs against
+ *	@param		string		$stage				The step to hold at: order, append, lock, size, sniff, hash or rename
+ *	@param		array 		$held					The request that is held: folder (the entry), by, post, bytes
+ *	@param		array 		$other				The request that acts: do (receive or drop), and for receive folder, by, post, bytes
+ *
+ *	@return 	array										held (whether the first process stood at the step), answer and said (what it answered and every message php gave it) for each of the two; stderr of the first
+ */
+function filesHeld( array &$appData, string $root, string $stage, array $held, array $other ): array {
+
+	$sandbox = ninoSandboxDir( $appData );
+	$script = $sandbox. '/held.php';
+	$signals = $sandbox. '/held-'. bin2hex( random_bytes( 4 ) );
+
+	mkdir( $signals );
+	file_put_contents( $script, '<?php
+define( "NINO_FEATURES_DIR", '. var_export( NINO_FEATURES_DIR, true ). ' );
+require '. var_export( $root. '/tests/harness.php', true ). ';
+$sandbox = '. var_export( $sandbox, true ). ';
+$_SERVER["REMOTE_ADDR"] = "127.0.0.1";
+$appData = [ "./nino/uid" => $sandbox ];
+\Nino\AppData::prepare( $appData );
+$appData["./nino/filesystem/path"] = $sandbox;
+$appData["./nino/filesystem/configpath"] = $sandbox. "/private";
+$appData["./nino/filesystem/contentpath"] = $sandbox. "/private";
+$appData["./nino/filesystem/publicpath"] = $sandbox. "/public";
+$appData["./nino/test/sandbox"] = $sandbox;
+\Nino\Filesystem::init( $appData );
+\Nino\AppData::init( $appData );
+$job = json_decode( (string) file_get_contents( $argv[1] ), true );
+$bytes = base64_decode( $job["bytes"] );
+$tmp = $argv[1]. ".bytes";
+file_put_contents( $tmp, $bytes );
+$said = [];
+set_error_handler( static function( int $level, string $message ) use ( &$said ): bool { if( ( error_reporting() & $level ) !== 0 ) $said[] = $message; return true; } );
+if( isset( $job["hold"] ) ) {
+	class_exists( \Nino\Modules\Files\Store::class );
+	class_exists( \Nino\Modules\Files\Upload::class );
+	require '. var_export( __DIR__. '/files-hold.php', true ). ';
+	FilesHold::install( $job["hold"], $job["signals"] );
+}
+$answer = $job["do"] === "drop" ? \Nino\Modules\Files\Store::dropParts( $appData ) : \Nino\Modules\Files\Upload::receive( $appData, $job["folder"], $job["post"], [ "error" => 0, "tmp_name" => $tmp, "size" => strlen( $bytes ) ], $job["by"], true );
+echo json_encode( [ "answer" => $answer, "said" => $said ] );
+' );
+
+	$start = static function( string $name, array $job ) use ( $script, $signals ): array {
+
+		$file = $signals. '/'. $name. '.json';
+		file_put_contents( $file, json_encode( [ 'bytes' => base64_encode( (string) ( $job['bytes'] ?? '' ) ) ] + $job ) );
+
+		return [ proc_open( [ PHP_BINARY, $script, $file ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes ), $pipes ];
+	};
+	$finish = static function( array $running ): array {
+
+		[ $process, $pipes ] = $running;
+		$answer = (array) json_decode( (string) stream_get_contents( $pipes[1] ), true );
+		$errors = (string) stream_get_contents( $pipes[2] );
+
+		fclose( $pipes[1] );
+		fclose( $pipes[2] );
+		proc_close( $process );
+
+		return $answer + [ 'answer' => null, 'said' => [ 'not run' ], 'stderr' => $errors ];
+	};
+
+	$first = $start( 'held', [ 'do' => 'receive', 'hold' => $stage, 'signals' => $signals ] + $held );
+
+	// The first process stands at the step once it says so: asked until it does (a fuse of ten seconds, no verdict)
+	for( $wait = 0; $wait < 20000 && is_file( $signals. '/held.'. $stage ) === false; $wait++ )
+		usleep( 500 );
+
+	$stood = is_file( $signals. '/held.'. $stage );
+	$acted = $finish( $start( 'other', $other ) );
+
+	touch( $signals. '/go.'. $stage );
+
+	return [ 'held' => $stood, 'first' => $finish( $first ), 'other' => $acted ];
+}
+
+/**
  *	A deleted account's hook run by a process that may read the data and take the locks and may not write a file of it: what the hook says of the write that fails
  *
  *	@param		array 		&$appData
@@ -3931,6 +4015,76 @@ function filesSpecChecks( array &$appData, array $room, callable $panel ): void 
 
 	check( 'a chunk is appended only to a part that is as long as it has to be: the wrong length is "order" and the part is as it was, the right one is appended once',
 		$wrong === 'order' && $right === '' && $content === 'abcdefghij' );
+
+	// what a part that cannot be opened is: gone where a later chunk finds none, a failure to write where the first chunk cannot make it or where the chunk's own bytes cannot be read
+	$noPart = ninoSandboxDir( $appData ). '/none.part';
+	$noDirectory = ninoSandboxDir( $appData ). '/no-such-directory/none.part';
+	$source = ninoSandboxDir( $appData ). '/source.chunk';
+	file_put_contents( $source, 'fghij' );
+	$opened = [ $append->invoke( null, $noPart, $source, 5, 5, false ), $append->invoke( null, $noDirectory, $source, 0, 5, true ), $append->invoke( null, $noPart, ninoSandboxDir( $appData ). '/no-source', 5, 5, false ) ];
+	unlink( $source );
+
+	check( 'a later chunk that finds no part is "gone"; a first chunk that cannot make its part, and a chunk whose bytes cannot be read, are "write" - and nothing is made',
+		$opened === [ 'gone', 'write', 'write' ] && file_exists( $noPart ) === false );
+
+	// the part of an upload is taken away by another request at each step of putting its last chunk together: another upload of the same account in the same folder is begun (Store::reserve() gives the
+	// older one up), or every part is removed (Store::dropParts()). Three processes meet at each step (filesHeld()); the answer is the one of a chunk of an upload nobody has, whatever step it stood at
+	$lostPost = static fn( int $index, string $up, int $count ): array => [ 'name' => 'Lost.mp3', 'size' => (string) ( 400000 * $count ), 'upload' => $up, 'index' => (string) $index, 'count' => (string) $count ];
+	$nobody = [ 'fail' => [ 400, 'there is no such upload', 'files_chunk', [], '' ] ];
+	$uploadsDir = \Nino\Filesystem::path( $appData, $store::PARTS );
+	$entriesBefore = array_keys( $store::read( $appData )['files'] );
+	$bytesBefore = glob( \Nino\Filesystem::path( $appData, $store::BYTES ). '/*' ) ?: [];
+	$lostCases = [];
+	$serial = [];
+
+	foreach( [ 'begin', 'drop' ] as $acts )
+		foreach( [ 'order' => 2, 'append' => 3, 'lock' => 3, 'size' => 2, 'sniff' => 2, 'hash' => 2, 'rename' => 2 ] as $stage => $count ) {
+
+			$store::dropParts( $appData );
+
+			$first = $upload::receive( $appData, $room, $lostPost( 0, '', $count ), filesPart( $appData, $chunk ), $adaBy, true );
+			$lost = (string) ( $first['part']['upload'] ?? '' );
+
+			if( $count === 3 )
+				$upload::receive( $appData, $room, $lostPost( 1, $lost, 3 ), filesPart( $appData, $chunk ), $adaBy, true );
+
+			$scene = filesHeld( $appData, $root, $stage, [ 'folder' => $room, 'by' => $adaBy, 'post' => $lostPost( $count - 1, $lost, $count ), 'bytes' => $chunk ],
+				$acts === 'drop' ? [ 'do' => 'drop' ] : [ 'do' => 'receive', 'folder' => $room, 'by' => $adaBy, 'post' => $lostPost( 0, '', 2 ), 'bytes' => $chunk ] );
+			$begun = (string) ( $scene['other']['answer']['part']['upload'] ?? '' );
+			$left = array_map( 'basename', glob( $uploadsDir. '/*' ) ?: [] );
+			sort( $left );
+
+			// What is left is what the other request made - the upload it began, whole - and nothing of the upload that was held: no part, no length, no reservation, no file, no entry
+			$expected = $acts === 'drop' ? [] : [ $begun. '.chunk', $begun. '.owner', $begun. '.part' ];
+			sort( $expected );
+
+			$lostCases[$acts. '/'. $stage] = $scene['held'] === true && $scene['first']['answer'] === $nobody && $scene['first']['said'] === [] && $scene['first']['stderr'] === '' && $scene['other']['said'] === []
+				&& ( $acts === 'drop' ? is_int( $scene['other']['answer'] ) === true : $begun !== '' ) && $left === $expected
+				&& array_keys( $store::read( $appData )['files'] ) === $entriesBefore && ( glob( \Nino\Filesystem::path( $appData, $store::BYTES ). '/*' ) ?: [] ) === $bytesBefore;
+
+			// The same two requests one after the other: the account begins a second upload or the parts are removed, and then the last chunk comes
+			if( $stage === 'hash' ) {
+
+				$store::dropParts( $appData );
+
+				$one = $upload::receive( $appData, $room, $lostPost( 0, '', 2 ), filesPart( $appData, $chunk ), $adaBy, true );
+
+				if( $acts === 'drop' )
+					$store::dropParts( $appData );
+				else
+					$upload::receive( $appData, $room, $lostPost( 0, '', 2 ), filesPart( $appData, $chunk ), $adaBy, true );
+
+				$serial[$acts] = $upload::receive( $appData, $room, $lostPost( 1, (string) ( $one['part']['upload'] ?? '' ), 2 ), filesPart( $appData, $chunk ), $adaBy, true );
+			}
+		}
+
+	$store::dropParts( $appData );
+
+	foreach( $lostCases as $name => $good )
+		check( 'the last chunk of an upload whose part goes while it is put together ('. $name. '): it is answered as the chunk of an upload nobody has - 400 files_chunk - with no message of php, and no part, length, reservation, file or entry of it is left',
+			$good === true );
+
+	check( 'the same two requests one after the other - a second upload begun by the account in the folder, or the parts removed - give the same answer to the last chunk', $serial === [ 'begin' => $nobody, 'drop' => $nobody ] );
 	$store::deleteFolder( $appData, $bobsFolder['id'] );
 	$store::deleteFolder( $appData, $sideFolder['id'] );
 

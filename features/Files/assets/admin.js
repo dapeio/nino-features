@@ -296,7 +296,7 @@
 	const S = {
 		groups : [], members : [], folders : [], files : [], types : [], notify : false, limits : { chunk : 0, max : 0, php : 0, quota : 0, used : 0, held : 0 },
 		ready : false, loading : false, loaded : '', filesFor : '', moved : false, working : 0,
-		list : null, view : null, record : null, listState : {}, viewState : {}, failedList : null, failedFolder : null, handed : null, listShape : '',
+		list : null, view : null, record : null, shown : null, listState : {}, viewState : {}, failedList : null, failedFolder : null, handed : null, listShape : '',
 	};
 
 	const folderOf = function( id ) {
@@ -937,10 +937,11 @@
 	 *	@param		{Element|Object|null}	opener
 	 *	@param		{boolean}		[nested]				The question stands on the record
 	 *	@param		{Object|null}	[line]					The status line of the record that asks: a refusal is said there, in the record, and not over the directory behind it
+	 *	@param		{Function}		[then]					then( count ) once the files are removed or deleted and the list is read anew
 	 *
 	 *	@return		void
 	 */
-	const takeFiles = function( kind, keys, opener, nested, line ) {
+	const takeFiles = function( kind, keys, opener, nested, line, then ) {
 
 		const files = keys.map( fileOf ).filter( function( file ) { return file !== null } );
 		const names = files.slice( 0, 5 ).map( function( file ) { return file.name } );
@@ -966,6 +967,9 @@
 						line.idle();
 
 					Nino.adminUi.say( kind === 'delete' ? ( count === 1 ? t('/_admin/common/msg/deleted') : Nino.adminUi.format( w('msg/files-deleted'), count ) ) : plural( 'msg/removed-one', 'msg/removed', count ) );
+
+					if( typeof then === 'function' )
+						then( count );
 				}, line === undefined || line === null ? undefined : function( status, response ) {
 					line.fail( Nino.adminUi.api.errorText( status, response, '/_admin/files/error/save' ) );
 				} );
@@ -1231,6 +1235,10 @@
 		const folder = folderOf( row.folder );
 		const removed = row.state === 'removed';
 
+		// The handles of a form drawn before are gone with it: save() posts what the fields of this one hold. The ctx is the one the record keeps for save(): an action is given a copy of it
+		S.shown = ctx;
+		ctx.fields = fields;
+		ctx.folder = ctx.visible = ctx.final = undefined;
 		ctx.name = Nino.adminUi.textField( { key : 'name', label : w('label/name'), value : row.name, maxLength : 160, counter : true, required : true } );
 		fields.appendChild( ctx.name );
 
@@ -1261,6 +1269,48 @@
 
 	const input = function( field ) {
 		return field.querySelector('input, select');
+	};
+
+	/**
+	 *	The record of a file whose bytes were just removed from the server shows what is true of the file after it: the fields only a file with bytes has are gone, the line that says
+	 *	when they went is there, and the buttons that need the bytes are not drawn. The record keeps the row it was opened with - it asks that row whether a button fits - so the row is
+	 *	brought to the file as the panel has it, and the form is drawn from it anew. A name that was typed and not saved stays typed and stays unsaved; the focus, which was on
+	 *	the button that is gone, is on the main button
+	 *
+	 *	@param		{Object}		ctx							The record's, as the action was given it
+	 *
+	 *	@return		void
+	 */
+	const settleRemoved = function( ctx ) {
+
+		const shown = S.shown;
+		const file = fileOf( ctx.key );
+
+		if( file === null || shown === null || shown.key !== ctx.key || shown.fields === undefined || shown.fields.isConnected !== true )
+			return;
+
+		// The action's ctx is a copy made at the click: the record may have shown the entry anew since (a step to another entry and back), and what it asks and paints is the entry it shows
+		const typed = input( shown.name ).value;
+		const edited = typed !== shown.row.name;
+
+		Object.assign( shown.row, data.fileRows( [ file ] )[0] );
+		shown.fields.replaceWith( body( Object.assign( {}, shown.row, { name : typed } ), shown ) );
+
+		// What the form holds is the baseline of what is unsaved, and the name that was typed is the one change that is still there
+		Nino.admin.dirty.snapshot( 'files' );
+
+		if( edited === true )
+			shown.touch();
+
+		if( typeof shown.bar.paint === 'function' )
+			shown.bar.paint( { dirty : edited, fresh : edited === false } );
+
+		Array.from( shown.bar.el.querySelectorAll('button') ).forEach( function( button ) {
+			if( [ w('label/download'), w('label/remove') ].indexOf( button.textContent ) !== -1 )
+				button.hidden = true;
+		} );
+
+		( shown.bar.primary ?? shown.bar.el ).focus();
 	};
 
 	// The save of the record: what differs is posted, then the row and the directory are brought to what is saved
@@ -1370,7 +1420,7 @@
 			danger	: { label : w('label/delete-file'), run : removeFile },
 			actions	: [
 				{ label : w('label/download'), hidden : function( row ) { return row.state === 'removed' }, run : function( row ) { download( row ) } },
-				{ label : w('label/remove'), hidden : function( row ) { return row.state === 'removed' }, run : function( row, ctx ) { takeFiles( 'remove', [ row.key ], null, true, ctx.status ) } },
+				{ label : w('label/remove'), hidden : function( row ) { return row.state === 'removed' }, run : function( row, ctx ) { takeFiles( 'remove', [ row.key ], null, true, ctx.status, function() { settleRemoved( ctx ) } ) } },
 			],
 			missing	: function( key ) {
 

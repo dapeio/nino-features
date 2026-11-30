@@ -1028,6 +1028,118 @@ async function addresses() {
 		check( 'M. a try that goes through after a refusal takes the sentence of the refusal off the line of the record', text( dialog ).indexOf( SAID ) === -1 );
 		check( 'M. the record is still open on the file', w.h.dialogs.filter( function( d ) { return d.open } ).length === 1 && w.h.hash() === atFile( ROOM, F1 )( w.h ) );
 	}
+
+	// --- N. a file whose bytes were removed from the server is shown by the record that is open as the file it has become
+	{
+		const removedList = function() {
+			const list = LIST( ROOM );
+			list.files[0].gone = '2026-11-05T09:00:00Z';
+			return list;
+		};
+		const opened = function( typed ) {
+			const w = world( null, atFile( ROOM, F1 ) );
+
+			w.open();
+
+			const dialog = w.h.dialogs.filter( function( d ) { return d.open } )[0];
+			const name = findAll( dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'text' } )[0];
+
+			if( typed !== undefined ) {
+				name.value = typed;
+				fire( name, 'input' );
+			}
+
+			fire( named( dialog, W('label/remove') )[0], 'click' );
+			w.questions[w.questions.length - 1].options.onChoose( true );
+			w.answer( 200, { file : Object.assign( {}, FILES[0], { gone : '2026-11-05T09:00:00Z' } ) } );
+			w.answer( 200, removedList() );
+
+			return { w : w, dialog : dialog, bar : byClass( dialog, 'nino-admin-record-bar' )[0] ?? byClass( dialog, 'nino-admin-actionbar' )[0] };
+		};
+		const shownButtons = function( o ) { return buttons( o.bar ).filter( function( button ) { return button.hidden !== true } ).map( function( button ) { return button.textContent } ) };
+		const dirty = function( o ) { return o.w.h.admin.dirty._entries.files.isDirty() };
+
+		const o = opened();
+		const afterwards = shownButtons( o );
+
+		check( 'N. the record shows the file that was removed: no Download and no Remove from the server, and still Delete file, Save and Save and continue', afterwards.indexOf( W('label/download') ) === -1 && afterwards.indexOf( W('label/remove') ) === -1 && afterwards.indexOf( W('label/delete-file') ) !== -1 && afterwards.indexOf( words('/_admin/common/label/save') ) !== -1 && afterwards.length === 3 );
+		check( 'N. ... the folder and the two switches only a file with bytes has are gone, the name stays, and the line that says when the bytes went is there', findAll( o.dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' || node.tagName === 'SELECT' } ).length === 0
+			&& findAll( o.dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'text' } ).length === 1 && text( o.dialog ).indexOf( W('label/removed-day') ) !== -1 );
+		check( 'N. ... the focus is on the main button, the one the removal took it from is not drawn, and the record is open on the file with nothing unsaved', named( o.bar, words('/_admin/common/label/save') )[0].focused === true && o.w.h.dialogs.filter( function( d ) { return d.open } ).length === 1 && dirty( o ) === false );
+
+		const save = named( o.bar, words('/_admin/common/label/save') )[0];
+		const name = findAll( o.dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'text' } )[0];
+
+		// A save with nothing changed hands the record the row it was opened with: the buttons are asked of it anew
+		fire( save, 'click' );
+		check( 'N. a save with nothing changed posts nothing, and the record still hides what needs the bytes - the row it asks was brought to the file', o.w.requests.length === 0 && shownButtons( o ).indexOf( W('label/download') ) === -1 && shownButtons( o ).indexOf( W('label/remove') ) === -1 );
+
+		name.value = 'Renamed.03.mp3';
+		fire( name, 'input' );
+		fire( save, 'click' );
+		check( 'N. a save after it posts the name alone - there is no folder, no switch left to post - and the record, which asks the row that was brought to the file, still hides what needs the bytes', o.w.requests.length === 1 && JSON.stringify( o.w.requests[0].payload ) === JSON.stringify( { id : F1, notify : false, name : 'Renamed.03.mp3' } )
+			&& shownButtons( o ).indexOf( W('label/download') ) === -1 );
+
+		// The record is shown anew while the request runs (a step to the next entry and back): what it asks and paints is the row it shows, not the copy the click made
+		const stepped = function( switchOn ) {
+			const w = world( null, atFile( ROOM, F1 ) );
+
+			w.open();
+
+			const dialog = w.h.dialogs.filter( function( d ) { return d.open } )[0];
+			const bar = byClass( dialog, 'nino-admin-record-bar' )[0] ?? byClass( dialog, 'nino-admin-actionbar' )[0];
+			const key = function( name ) { fire( dialog, 'keydown', { altKey : true, shiftKey : true, key : name } ) };
+
+			if( switchOn === true ) {
+				const toggle = findAll( dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' } )[0];
+
+				toggle.checked = toggle.checked === false;
+				fire( toggle, 'change' );
+			}
+
+			fire( named( bar, W('label/remove') )[0], 'click' );
+			w.questions[w.questions.length - 1].options.onChoose( true );
+
+			return { w : w, dialog : dialog, bar : bar, key : key };
+		};
+		const back = stepped();
+
+		back.key( 'ArrowRight' );
+		back.key( 'ArrowLeft' );
+		back.w.answer( 200, { file : Object.assign( {}, FILES[0], { gone : '2026-11-05T09:00:00Z' } ) } );
+		back.w.answer( 200, removedList() );
+		fire( named( back.bar, words('/_admin/common/label/save') )[0], 'click' );
+		check( 'N. the record that was left and came back while the request ran hides what needs the bytes, before and after a save that changes nothing - the row it shows is the one that was brought to the file',
+			shownButtons( back ).indexOf( W('label/download') ) === -1 && shownButtons( back ).indexOf( W('label/remove') ) === -1 && back.w.requests.length === 0 && shownButtons( back ).length === 3 );
+
+		// The entry that was shown when the request ended is another file: it keeps its fields and its buttons
+		const other = stepped();
+
+		other.key( 'ArrowRight' );
+		other.w.answer( 200, { file : Object.assign( {}, FILES[0], { gone : '2026-11-05T09:00:00Z' } ) } );
+		other.w.answer( 200, removedList() );
+		check( 'N. a step to another file while the request runs leaves that file as it is: its Download, its Remove from the server and its fields',
+			shownButtons( other ).indexOf( W('label/download') ) !== -1 && shownButtons( other ).indexOf( W('label/remove') ) !== -1 && findAll( other.dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' } ).length === 2 && text( other.dialog ).indexOf( W('label/removed-day') ) === -1 );
+
+		// A switch changed and not saved when the bytes went is not posted by the next save: the file has no switch any more
+		const toggled = stepped( true );
+
+		toggled.w.answer( 200, { file : Object.assign( {}, FILES[0], { gone : '2026-11-05T09:00:00Z' } ) } );
+		toggled.w.answer( 200, removedList() );
+		fire( named( toggled.bar, words('/_admin/common/label/save') )[0], 'click' );
+		check( 'N. a switch changed and not saved when the bytes were removed is not posted by a save after it', toggled.w.requests.length === 0 );
+
+		// A name that was typed and not saved when the bytes went says "Changed" in the bar
+		const badge = opened( 'Typed.03.mp3' );
+
+		check( 'N. a name typed and not saved when the bytes were removed is marked as changed in the bar of the record', text( badge.bar ).indexOf( english['/_admin/common/savebar/changed'] ) !== -1 );
+
+		// A name that was typed and not saved when the bytes went stays typed, and stays unsaved
+		const t = opened( 'Typed.03.mp3' );
+		const typed = findAll( t.dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'text' } )[0];
+
+		check( 'N. a name typed and not saved when the bytes were removed stays in the field and stays unsaved', typed.value === 'Typed.03.mp3' && dirty( t ) === true && shownButtons( t ).indexOf( W('label/remove') ) === -1 );
+	}
 }
 
 addresses().then( done );

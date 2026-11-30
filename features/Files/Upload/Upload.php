@@ -39,7 +39,10 @@ namespace Nino\Modules\Files {
 	 *										the file asks. The last chunk assembles: the part has to be as long as
 	 *										size says, finfo has to agree with the extension of the name, the
 	 *										sha256 is taken, the part is renamed to /data/files/<id>.<ext> and the
-	 *										entry goes into the index. Whatever fails removes the part.
+	 *										entry goes into the index. Whatever fails removes the part. A part that another
+	 *										request took away on the way - the beginning of another upload of the account in
+	 *										the folder, or the removal of every part - is an upload that is gone, whatever step
+	 *										the chunk stood at: it is answered as a chunk of an upload nobody has.
 	 *
 	 *										Who may upload into the folder is the caller's to have decided; the
 	 *										limits - the types, the size of the file, the quota of the group - are
@@ -128,7 +131,7 @@ namespace Nino\Modules\Files {
 				clearstatcache( true, self::_part( $appData, $upload ) );
 
 				if( (int) @filesize( self::_part( $appData, $upload ) ) !== $index * $chunk )
-					return self::_fail( 400, 'the chunk is not the next of the upload', 'files_chunk' );
+					return is_file( self::_part( $appData, $upload ) ) === false ? self::_fail( 400, 'there is no such upload', 'files_chunk' ) : self::_fail( 400, 'the chunk is not the next of the upload', 'files_chunk' );
 			}
 
 			if( $count !== intdiv( $size + $chunk - 1, $chunk ) )
@@ -175,7 +178,11 @@ namespace Nino\Modules\Files {
 			}
 
 			if( $appended !== '' )
-				return $appended === 'order' ? self::_fail( 400, 'the chunk is not the next of the upload', 'files_chunk' ) : self::_fail( 500, 'the chunk could not be stored', 'files_write' );
+				return match( $appended ) {
+					'order'		=> self::_fail( 400, 'the chunk is not the next of the upload', 'files_chunk' ),
+					'gone'		=> self::_fail( 400, 'there is no such upload', 'files_chunk' ),
+					default		=> self::_fail( 500, 'the chunk could not be stored', 'files_write' ),
+				};
 
 			if( $index < $count - 1 )
 				return [ 'part' => [ 'upload' => $upload, 'index' => $index, 'count' => $count ] ];
@@ -192,19 +199,22 @@ namespace Nino\Modules\Files {
 		 *	@param		int				$length				How long the chunk is
 		 *	@param		bool			$first				Whether this makes the part
 		 *
-		 *	@return 	string										'' when it is appended; 'order' when the part is not as long as it has to be; 'write' when the bytes could not be written
+		 *	@return 	string										'' when it is appended; 'order' when the part is not as long as it has to be; 'gone' when there is no part (another request took it away - see _refuse()); 'write' when the bytes could not be written
 		 */
 		private static function _append( string $part, string $source, int $before, int $length, bool $first ): string {
 
+			// A part that is not there is never made here but by the first chunk: r+b has no way to create it, where ab would make an empty one of an upload that was given up
 			$from = @fopen( $source, 'rb' );
-			$to = $from === false ? false : @fopen( $part, $first === true ? 'xb' : 'ab' );
+			$to = $from === false ? false : @fopen( $part, $first === true ? 'xb' : 'r+b' );
 
 			if( $from === false || $to === false ) {
 
 				if( $from !== false )
 					fclose( $from );
 
-				return 'write';
+				clearstatcache( true, $part );
+
+				return $from !== false && $first === false && is_file( $part ) === false ? 'gone' : 'write';
 			}
 
 			$result = 'write';
@@ -214,8 +224,8 @@ namespace Nino\Modules\Files {
 				clearstatcache( true, $part );
 
 				if( (int) @filesize( $part ) !== $before )
-					$result = 'order';
-				else if( @stream_copy_to_stream( $from, $to ) === $length && fflush( $to ) === true )
+					$result = is_file( $part ) === true ? 'order' : 'gone';
+				else if( fseek( $to, 0, SEEK_END ) === 0 && @stream_copy_to_stream( $from, $to ) === $length && fflush( $to ) === true )
 					$result = '';
 				else
 					@ftruncate( $to, $before );
@@ -251,24 +261,20 @@ namespace Nino\Modules\Files {
 
 			clearstatcache( true, $part );
 
-			if( (int) @filesize( $part ) !== $name['size'] ) {
-				self::_drop( $part );
-				return self::_fail( 400, 'the upload is not as long as the file says', 'files_chunk' );
-			}
+			if( (int) @filesize( $part ) !== $name['size'] )
+				return self::_refuse( $part, self::_fail( 400, 'the upload is not as long as the file says', 'files_chunk' ) );
 
 			$mime = Store::sniff( $part, $name['ext'] );
 
-			if( $mime === '' ) {
-				self::_drop( $part );
-				return self::_fail( 400, 'the bytes are not what the name says', 'files_type', [], 'name' );
-			}
+			if( $mime === '' )
+				return self::_refuse( $part, self::_fail( 400, 'the bytes are not what the name says', 'files_type', [], 'name' ) );
 
-			$sha256 = hash_file( 'sha256', $part );
+			// The part is read with the warning off: another request that begins an upload of the account in the folder, or that drops the parts, takes it away at any step of this one - in 200 rounds of the last chunk against a second process the
+			// warning of hash_file() came 18 times against the beginning of another upload and 21 times against the removal of the parts
+			$sha256 = @hash_file( 'sha256', $part );
 
-			if( $sha256 === false ) {
-				self::_drop( $part );
-				return self::_fail( 500, 'the file could not be read', 'files_write' );
-			}
+			if( $sha256 === false )
+				return self::_refuse( $part, self::_fail( 500, 'the file could not be read', 'files_write' ) );
 
 			\Nino\Filesystem::forceDir( $appData, Store::BYTES );
 
@@ -278,10 +284,8 @@ namespace Nino\Modules\Files {
 
 			$target = (string) Store::bytes( $appData, $id, $name['ext'] );
 
-			if( @rename( $part, $target ) === false ) {
-				self::_drop( $part );
-				return self::_fail( 500, 'the file could not be stored', 'files_write' );
-			}
+			if( @rename( $part, $target ) === false )
+				return self::_refuse( $part, self::_fail( 500, 'the file could not be stored', 'files_write' ) );
 
 			@unlink( substr( $part, 0, -5 ). '.chunk' );
 
@@ -324,6 +328,27 @@ namespace Nino\Modules\Files {
 				'quota'		=> self::_fail( 400, 'the quota of the group is used up', 'files_quota', [ intdiv( $quota, Store::MEGABYTE ) ] ),
 				default		=> self::_fail( 500, 'the file could not be stored', 'files_write' ),
 			};
+		}
+
+		/**
+		 *	A step of putting the last chunk together failed: the upload goes - the part, the length kept with it and its reservation - and the answer is the failure the step has, unless the part is not there. A part that is gone
+		 *	was taken by another request (the beginning of another upload of the account in the folder, Store::reserve(); the removal of the parts, Store::dropParts()), and the upload is one nobody has any more: the answer
+		 *	of a chunk of an upload that is not there, whatever step it was at. Whether the part is there is asked before it is removed here
+		 *
+		 *	@param		string		$part
+		 *	@param		array 		$fail					The failure of the step, as _fail() makes it
+		 *
+		 *	@return 	array										[ 'fail' => [ status, error, code, params, field ] ]
+		 */
+		private static function _refuse( string $part, array $fail ): array {
+
+			clearstatcache( true, $part );
+
+			$gone = is_file( $part ) === false;
+
+			self::_drop( $part );
+
+			return $gone === true ? self::_fail( 400, 'there is no such upload', 'files_chunk' ) : $fail;
 		}
 
 		/**
