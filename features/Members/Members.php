@@ -78,7 +78,7 @@ namespace Nino\Modules {
 	 *											keeps its place), and the old address is told.
 	 *
 	 *											Other features build on it through current(), account(),
-	 *											accounts() and groups(), and by the callbacks '/members/login',
+	 *											accounts(), accountsRead() (the accounts, or null for a file that cannot be read) and groups(), and by the callbacks '/members/login',
 	 *											'/members/logout', '/members/changed' and '/members/removed', which
 	 *											are fired with the account as their argument (the third with who changed
 	 *											the address, too, the last with the id, the address and the group of an
@@ -334,6 +334,59 @@ namespace Nino\Modules {
 			$accounts = [];
 
 			foreach( self::_accountsOf( \Nino\Filesystem::getFileContent( $appData, self::ACCOUNTS, [] ) ) as $id => $record )
+				$accounts[] = [ 'id' => (string) $id ] + self::_plain( $record );
+
+			usort( $accounts, static fn( array $a, array $b ): int => [ mb_strtolower( self::_label( $a ) ), $a['email'], $a['id'] ] <=> [ mb_strtolower( self::_label( $b ) ), $b['email'], $b['id'] ] );
+
+			return $accounts;
+		}
+
+		/**
+		 *	Every account as accounts() has them - and whether the file of the accounts could be read at all. accounts() answers an empty list for a file that is not readable as it does for a file with no
+		 *	account, which a feature that deletes what belongs to an account cannot tell apart; this answers null for the one and the empty list for the other. Nothing is written, no lock is taken, and
+		 *	no bytes of the file are kept: it is read as it lies at the call.
+		 *
+		 *	Readable is a file that is not there (no account was ever made: an empty list) and a file of the form Members writes: an array with the list 'accounts', an array, whose every entry is an array under an id of twelve hexadecimal
+		 *	characters - [ 'accounts' => [] ] holds none. Not readable is anything else: a file that has a syntax error or throws, that returns anything but an array (a string, a number, nothing), an array without the list 'accounts'
+		 *	(Members never writes one), a list that is no array, an entry that is no array or has no id (accounts() leaves such an entry out; a feature that deletes by the group cannot know what it was), and a path that is no file or cannot be
+		 *	read. The warnings of the reading are not raised: the answer says it. A file that another process is writing is read whole or not at all (a write replaces the file whole), and a lock somebody holds does not stop a read
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array|null								A list of accounts as accounts() has it; null where the file of the accounts cannot be read
+		 */
+		public static function accountsRead( array &$appData ): ?array {
+
+			$path = \Nino\Filesystem::path( $appData, self::ACCOUNTS );
+			clearstatcache( true, $path );
+
+			if( file_exists( $path ) === false && is_link( $path ) === false )
+				return [];
+
+			// A syntax error is an exception, a file that cannot be opened a warning: neither goes further than the answer
+			set_error_handler( static fn(): bool => true );
+
+			try {
+				$state = is_file( $path ) === true && is_readable( $path ) === true ? include $path : null;
+			}
+			catch( \Throwable $e ) {
+				$state = null;
+			}
+			finally {
+				restore_error_handler();
+			}
+
+			if( is_array( $state ) === false || is_array( $state['accounts'] ?? null ) === false )
+				return null;
+
+			// An entry that Members would leave out is a file it did not write: the id is a key of twelve hexadecimal characters (all digits makes it a number in php), the record an array
+			foreach( $state['accounts'] as $id => $record )
+				if( preg_match( '/^[0-9a-f]{12}$/D', (string) $id ) !== 1 || is_array( $record ) === false )
+					return null;
+
+			$accounts = [];
+
+			foreach( self::_accountsOf( $state ) as $id => $record )
 				$accounts[] = [ 'id' => (string) $id ] + self::_plain( $record );
 
 			usort( $accounts, static fn( array $a, array $b ): int => [ mb_strtolower( self::_label( $a ) ), $a['email'], $a['id'] ] <=> [ mb_strtolower( self::_label( $b ) ), $b['email'], $b['id'] ] );

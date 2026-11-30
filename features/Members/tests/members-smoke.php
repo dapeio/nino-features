@@ -3561,6 +3561,7 @@ membersRememberFixChecks( $appData );
 membersRemoveGroupsChecks( $appData );
 membersVoidChecks( $appData );
 membersExpiryChecks( $appData );
+membersAccountsReadChecks( $appData );
 
 echo "\n";
 ninoDone( $appData );
@@ -5782,4 +5783,96 @@ function membersVoidChecks( array &$appData ): void {
 	ninoCounterSet( $appData, 'members-tries', [] );
 
 	unset( $appData['./nino/filesystem/cache'] );
+}
+
+/**
+ *	accountsRead(): the accounts, or null for a file that cannot be read - which accounts() answers as an empty list
+ *
+ *	@param		array 		&$appData
+ *
+ *	@return 	void
+ */
+function membersAccountsReadChecks( array &$appData ): void {
+
+	echo "\nThe accounts that can be read and the file that cannot\n";
+
+	$members = \Nino\Modules\Members::class;
+	$ignored = ninoWarnings();
+	membersFresh( $appData );
+	$path = \Nino\Filesystem::path( $appData, $members::ACCOUNTS );
+	$made = $members::add( $appData, 'ar-one@example.org', 'Eins', 'ar-group' );
+	$saved = (string) file_get_contents( $path );
+	$put = static function( ?string $text ) use ( $path, &$appData ): void {
+
+		if( is_dir( $path ) === true )
+			rmdir( $path );
+
+		if( $text === null )
+			@unlink( $path );
+		else
+			file_put_contents( $path, $text );
+
+		clearstatcache();
+		unset( $appData['./nino/filesystem/cache'] );
+	};
+	$mtime = static fn(): int|false => @filemtime( $path );
+
+	check( 'a file with accounts answers them as accounts() does, in the same order and with the same fields', is_array( $made ) === true && $members::accountsRead( $appData ) === $members::accounts( $appData ) && count( (array) $members::accountsRead( $appData ) ) === 1 );
+
+	$put( "<?php return [ 'accounts' => [] ];\n" );
+	check( 'a file that is readable and holds no account answers an empty list, which is no null: there is no account', $members::accountsRead( $appData ) === [] && $members::accounts( $appData ) === [] );
+
+	$put( "<?php return [ 'accounts' => [ 123456789012 => [ 'email' => 'digits@example.org', 'name' => 'Ziffern', 'group' => 'ar-group', 'active' => true ] ] ];\n" );
+	check( 'an account whose id is nothing but digits - a number as a key in php - is read: it is the form Members writes', array_column( (array) $members::accountsRead( $appData ), 'id' ) === [ '123456789012' ] );
+
+	$put( null );
+	check( 'a file that is not there - no account was ever made - answers an empty list: Members reads it as no account, as accounts() does', $members::accountsRead( $appData ) === [] && $members::accounts( $appData ) === [] && file_exists( $path ) === false );
+
+	$cases = [
+		'a syntax error'						=> "<?php return [ 'accounts' => [ ;\n",
+		'a string'									=> "<?php return 'broken';\n",
+		'a number'									=> "<?php return 7;\n",
+		'no return'								=> "<?php \$x = 1;\n",
+		'an empty file'						=> '',
+		'a list of accounts that is none'	=> "<?php return [ 'accounts' => 'no' ];\n",
+		'no list of accounts'			=> "<?php return [];\n",
+		'an entry that is no array'	=> "<?php return [ 'accounts' => [ 'abcabcabcabc' => 'no' ] ];\n",
+		'an entry with no id'			=> "<?php return [ 'accounts' => [ 'nobody' => [ 'email' => 'a@example.org' ] ] ];\n",
+		'a list of entries'				=> "<?php return [ 'accounts' => [ [ 'email' => 'a@example.org' ] ] ];\n",
+		'an exception'							=> "<?php throw new \\RuntimeException( 'no' );\n",
+	];
+
+	foreach( $cases as $name => $text ) {
+
+		$put( $text );
+		$before = $mtime();
+		$answer = $members::accountsRead( $appData );
+		$raised = ninoWarnings();
+		// accounts() reads the file as php does: a syntax error or a throw in it is thrown by accounts(), anything else it answers as an empty list
+		try {
+			$old = $members::accounts( $appData );
+		}
+		catch( \Throwable $e ) {
+			$old = 'thrown';
+		}
+
+		check( 'a file with '. $name. ' cannot be read: the answer is null - where accounts() says the empty list or throws -, no warning is raised and the file is as it was', $answer === null && in_array( $old, [ [], 'thrown' ], true ) === true && $raised === [] && (string) file_get_contents( $path ) === $text && $mtime() === $before );
+	}
+
+	$put( null );
+	mkdir( $path );
+	check( 'a path that is a directory is no file that can be read: null, and nothing is written', $members::accountsRead( $appData ) === null && is_dir( $path ) === true );
+	rmdir( $path );
+
+	$put( $saved );
+	$handle = fopen( $path, 'r' );
+	$locked = $handle !== false && flock( $handle, LOCK_EX ) === true;
+	$answer = $members::accountsRead( $appData );
+	$handle !== false && flock( $handle, LOCK_UN ) && fclose( $handle );
+	check( 'a lock that somebody holds on the file does not stop the read: the accounts are answered', $locked === true && is_array( $answer ) === true && count( $answer ) === 1 && $answer === $members::accounts( $appData ) );
+
+	$put( $saved );
+	$members::remove( $appData, (string) $made['id'] );
+	check( 'the file as it was is read after the repair, and the account that was made goes with remove(): an empty list', $members::accountsRead( $appData ) === [] && ninoWarnings() === [] );
+	unset( $ignored );
 }
