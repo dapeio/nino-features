@@ -24,7 +24,7 @@ namespace Nino\Modules\CrmDates {
 	 *						the element of another group, of none, of a client that is not there or of one whose row is another's answers 404 as a name that is not there does - the actions are no editor for the
 	 *						type, and the Elements panel stays the place of every other date. The elements are written through the kernel (\Nino\Elements), under the permission of the panel and the scoped rights
 	 *						it holds for the type (\Nino\Modules\Elements\Admin::mayInsert(), mayUpdate(), mayDelete()), field by field, so that an account that may not add, change a field or delete is refused here as
-	 *						it is there; what is written is what the panel writes. Where the type is not whole (state()) nothing is read, written or deleted and the answer says why, in a code of its own for each state.
+	 *						it is there; what is written is what the panel writes. What an action is posted is read with Values::posted() of the core and the guard of every action is its Values::permit(): the two calls the core declares for a package. Where the type is not whole (state()) nothing is read, written or deleted and the answer says why, in a code of its own for each state.
 	 *
 	 *	@package						Dape/Nino
 	 */
@@ -67,7 +67,7 @@ namespace Nino\Modules\CrmDates {
 			if( self::guard( $appData, $request, false ) === false )
 				return;
 
-			$data = \Nino\Admin\Admin::postData();
+			$data = \Nino\Modules\Crm\Values::posted();
 			$days = $data['days'] ?? Dates::AHEAD;
 
 			if( ( array_key_exists( 'client', $data ) === true && is_string( $data['client'] ) === false ) || is_int( $days ) === false || $days < 1 || $days > Dates::MOST ) {
@@ -119,7 +119,7 @@ namespace Nino\Modules\CrmDates {
 			if( self::guard( $appData, $request, false ) === false )
 				return;
 
-			$data = \Nino\Admin\Admin::postData();
+			$data = \Nino\Modules\Crm\Values::posted();
 
 			if( is_string( $data['id'] ?? null ) === false ) {
 				\Nino\Http::fail( $request, 400, 'the name of the date is not valid', 'crm_dates_format', [], 'id' );
@@ -167,7 +167,7 @@ namespace Nino\Modules\CrmDates {
 			if( self::guard( $appData, $request, true ) === false )
 				return;
 
-			$read = self::read( $request, \Nino\Admin\Admin::postData() );
+			$read = self::read( $request, \Nino\Modules\Crm\Values::posted() );
 
 			if( $read === null )
 				return;
@@ -343,7 +343,7 @@ namespace Nino\Modules\CrmDates {
 			if( self::guard( $appData, $request, true ) === false )
 				return;
 
-			$data = \Nino\Admin\Admin::postData();
+			$data = \Nino\Modules\Crm\Values::posted();
 
 			if( is_string( $data['id'] ?? null ) === false ) {
 				\Nino\Http::fail( $request, 400, 'the name of the date is not valid', 'crm_dates_format', [], 'id' );
@@ -391,7 +391,7 @@ namespace Nino\Modules\CrmDates {
 			if( self::guard( $appData, $request, true ) === false )
 				return;
 
-			$data = \Nino\Admin\Admin::postData();
+			$data = \Nino\Modules\Crm\Values::posted();
 			$group = $data['group'] ?? null;
 			$mode = $data['mode'] ?? null;
 
@@ -514,7 +514,7 @@ namespace Nino\Modules\CrmDates {
 			if( self::guard( $appData, $request, true ) === false )
 				return;
 
-			$data = \Nino\Admin\Admin::postData();
+			$data = \Nino\Modules\Crm\Values::posted();
 
 			if( is_int( $data['count'] ?? null ) === false || $data['count'] < 1 ) {
 				\Nino\Http::fail( $request, 400, 'the number of rows is not valid', 'crm_dates_format', [], 'count' );
@@ -682,10 +682,10 @@ namespace Nino\Modules\CrmDates {
 		 */
 		private static function guard( array &$appData, array &$request, bool $write ): bool {
 
-			if( \Nino\Admin\Admin::guardPerm( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
+			if( \Nino\Modules\Crm\Values::permit( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
 				return false;
 
-			return $write === false || \Nino\Admin\Admin::guardPerm( $appData, $request, self::ELEMENTS ) === true;
+			return $write === false || \Nino\Modules\Crm\Values::permit( $appData, $request, self::ELEMENTS ) === true;
 		}
 
 		/**
