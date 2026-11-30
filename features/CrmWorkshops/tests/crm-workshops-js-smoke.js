@@ -77,6 +77,8 @@ function serverWordsOf( locale ) {
 }
 
 const own = { de_DE : wordsIn( path.join( featureDir, 'Surface/text/de_DE.php' ) ), en_US : wordsIn( path.join( featureDir, 'Surface/text/en_US.php' ) ) };
+// A sentence of the page as the words say it, in German, with the values put in as the page puts them: the pins ask for the sentence, never for words of it
+const say = function( key, ...values ) { let at = 0; return own.de_DE['workshops.'+ key].replace( /%s/g, function() { return String( values[at++] ) } ) };
 const texts = Object.assign( {}, wordsIn( path.join( coreDir, 'Surface/text/de_DE.php' ) ), own.de_DE );
 const textsEn = Object.assign( {}, wordsIn( path.join( coreDir, 'Surface/text/en_US.php' ) ), own.en_US );
 const serverWords = { de_DE : serverWordsOf( 'de_DE' ), en_US : serverWordsOf( 'en_US' ) };
@@ -464,7 +466,7 @@ const person = function( id, name, state, more ) {
 
 const PEOPLE = [ person( 'p1', 'Ada Lovelace', 'confirmed' ), person( 'p2', 'Carla <b>Csr</b>', 'confirmed' ), person( 'p3', 'Bob Baumeister', 'waiting' ), person( 'p4', 'Old Ole', 'cancelled', { cancelled_at : 1795608000, cancelled_by : 'owner' } ) ];
 
-const OUTBOX = { state : 'unknown', waiting : 586, failed : 0, oldest : '2030-03-17 17:46', age : 40, clock : false, pace : 20, minutes : 30 };
+const OUTBOX = { state : 'running', last : '2030-03-17 17:50', stale : 15, waiting : 586, failed : 0, unreadable : false, oldest : '2030-03-17 17:46', pace : 20, minutes : 30 };
 
 const MESSAGE = { uid : 'ontcfjghyh3q5u62', subject : 'Hallo <i>du</i>', audience : 'confirmed', created_at : 1795608000, total : 7, open : 2, skipped : 0, waiting : 2, sent : 2, failed : 1, unknown : 0, unreadable : 0 };
 
@@ -580,6 +582,81 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 	await settle();
 	check( 'the messages are asked for once, with the pace; each shows its subject as text and what became of its mails as the outbox says', mails.all( 'crm-workshops/messages' ).length === 1 && inMain( mails, '#ws-msg-list li' ).length === 1 && hasText( inMain( mails, '#ws-msg-list' )[0], 'Hallo <i>du</i>' ) && inMain( mails, '#ws-msg-list i' ).length === 0 );
 	check( '...the pace is said in minutes, honestly: the rest of the mails needs the minutes the server named', hasText( inMain( mails, '#ws-msg-pace' )[0], '30' ) );
+	const paceOf = async function( outbox ) {
+		const one = world( { hash : '#event-'+ U1, answers : answers( { 'crm-workshops/messages' : function() { return [ 200, { uid : U1, audiences : { confirmed : 2, 'with-waiting' : 3, attended : 0 }, messages : [ MESSAGE ], pace : 20, outbox : Object.assign( {}, OUTBOX, outbox ) } ] } } ) } );
+		await settle();
+		return one;
+	};
+	const neverMails = await paceOf( { state : 'never', last : null } );
+	const stalledMails = await paceOf( { state : 'stalled', last : '2030-03-17 16:00' } );
+	const quietMails = await paceOf( { waiting : 0, minutes : 0 } );
+	const aheadMails = await paceOf( { state : 'ahead', last : '2030-03-18 00:00' } );
+	const sayOf = function( one ) { return inMain( one, '#ws-msg-pace' )[0] };
+	check( '...mails that wait while no run of the cron job is noted are said so, as a fault, with their number and without the minutes the rest would need; mails that wait while the last run stayed away are said so with the minute of that run', hasText( sayOf( neverMails ), '586' ) && sayOf( neverMails ).classList.contains( 'bad' ) === true && textOf( sayOf( neverMails ) ).includes( '30' ) === false && hasText( sayOf( stalledMails ), '2030-03-17 16:00' ) && hasText( sayOf( stalledMails ), '15' ) && sayOf( stalledMails ).classList.contains( 'bad' ) === true && textOf( sayOf( stalledMails ) ) !== textOf( sayOf( neverMails ) ) && sayOf( mails ).classList.contains( 'bad' ) === false );
+	check( '...and mails that wait while the note of the last run lies ahead of the clock are said with that: no claim of a period, no minutes, and not a fault', textOf( sayOf( aheadMails ) ) === say( 'message.pace-ahead', 586, 20 ) && sayOf( aheadMails ).classList.contains( 'bad' ) === false );
+	check( '...and with nothing waiting the page says nothing of the pace, whatever the cron job did', textOf( sayOf( quietMails ) ) === '' && sayOf( quietMails ).classList.contains( 'bad' ) === false );
+	// the poll while mails wait: what the owner is doing stays where it is - the focus, the text that was typed, the open message - and an item whose mail the outbox says nothing new of is not drawn a second time
+	const other = Object.assign( {}, MESSAGE, { uid : 'zweitezweitezwei1', subject : 'Zweite', open : 0, failed : 0, waiting : 1, sent : 6, total : 7 } );
+	let current = [ MESSAGE, other ];
+	let holding = null;
+	const read = answers()['crm-workshops/message'];
+	const watched = world( { hash : '#event-'+ U1, answers : answers( { 'crm-workshops/message' : function( data, file ) { return holding === null ? read( data, file ) : holding }, 'crm-workshops/messages' : function() { return [ 200, { uid : U1, audiences : { confirmed : 2, 'with-waiting' : 3, attended : 0 }, messages : current, pace : 20, outbox : OUTBOX } ] } } ) } );
+	await settle();
+	const poll = async function() {
+		const timer = watched.timers.filter( function( one ) { return one.ms === 15000 && one.every !== true && one.cleared !== true } ).pop();
+		if( timer !== undefined )
+			timer.fn();
+		await settle();
+		return timer !== undefined;
+	};
+	const items = function() { return inMain( watched, '#ws-msg-list li.ws-msg' ) };
+	const on = function() { return watched.page.activeElement };
+	type( inMain( watched, '#ws-msg-subject' )[0], 'Betreff in Arbeit', false );
+	type( inMain( watched, '#ws-msg-text' )[0], 'Text, der noch nicht gesendet ist', false );
+	const firstItem = items()[0];
+	const secondItem = items()[1];
+	const details = inMain( watched, '#ws-msg-list details' )[0];
+	details.open = true;
+	fire( details, 'toggle', {} );
+	await settle();
+	const readBefore = watched.all( 'crm-workshops/message' ).length;
+	const retry = inMain( watched, '#ws-msg-list [data-do="retry"]' )[0];
+	retry.focus();
+	// the sentence of the pace is written where it differs: a line that is a status is read out each time it is written
+	const paceLine = inMain( watched, '#ws-msg-pace' )[0];
+	let paceWrites = 0;
+	let paceHeld = paceLine.textContent;
+	Object.defineProperty( paceLine, 'textContent', { get : function() { return paceHeld }, set : function( value ) { paceWrites++; paceHeld = value }, configurable : true } );
+	const polledOnce = await poll();
+	check( 'a poll that finds nothing new leaves the list as it is: the same items, the focus on the same button, the open message open and not read a second time, and what was typed in the form', polledOnce === true && watched.all( 'crm-workshops/messages' ).length === 2 && items()[0] === firstItem && items()[1] === secondItem && on() === retry && retry.isConnected === true && inMain( watched, '#ws-msg-list details' )[0] === details && details.open === true && watched.all( 'crm-workshops/message' ).length === readBefore && inMain( watched, '#ws-msg-subject' )[0].value === 'Betreff in Arbeit' && inMain( watched, '#ws-msg-text' )[0].value === 'Text, der noch nicht gesendet ist' && paceWrites === 0 );
+	current = [ Object.assign( {}, MESSAGE, { sent : 3, waiting : 1 } ), other ];
+	const readsBefore = watched.all( 'crm-workshops/message' ).length;
+	await poll();
+	const renewed = inMain( watched, '#ws-msg-list [data-do="retry"]' )[0];
+	check( '...a poll that finds one message moved on draws that item anew and no other: the focus goes on to the same button of the new item, the message that was open is open - shown at once, read a second time - and what was typed is still there', items().length === 2 && items()[0] !== firstItem && items()[1] === secondItem && textOf( items()[0] ) !== textOf( firstItem ) && renewed !== retry && on() === renewed && renewed.isConnected === true && inMain( watched, '#ws-msg-list details' )[0].open === true && watched.all( 'crm-workshops/message' ).length === readsBefore + 1 && inMain( watched, '#ws-msg-subject' )[0].value === 'Betreff in Arbeit' );
+	const goOn = inMain( watched, '#ws-msg-list [data-do="continue"]' )[0];
+	goOn.focus();
+	current = [ Object.assign( {}, MESSAGE, { sent : 3, waiting : 1, open : 0 } ), other ];
+	await poll();
+	check( '...a button that the item has no more passes the focus to the summary of the item, and the focus is never left on a node that is gone', on() !== goOn && on() !== null && on().isConnected === true && on().tagName === 'SUMMARY' && items()[0].contains( on() ) === true );
+	inMain( watched, '#ws-msg-list [data-do="retry"]' )[0].focus();
+	current = [ other ];
+	await poll();
+	check( '...a message that is not there any more takes its item with it, and the focus goes to the sentence that tells what the page shows - not to the page', items().length === 1 && items()[0] === secondItem && on() === inMain( watched, '#ws-msg-status' )[0] && on().isConnected === true );
+	// an entry that the poll finds is drawn at its place and the entries beside it are left; the details of a message that is open are not thrown away while they are read a second time
+	const newest = Object.assign( {}, other, { uid : 'neuneuneuneuneu1', subject : 'Neueste', waiting : 2 } );
+	current = [ newest, other ];
+	await poll();
+	check( 'a poll that finds a message that was sent meanwhile draws it at the head of the list and leaves the item that was there: two items, the new one first with its subject, the old one the same node', items().length === 2 && items()[0].getAttribute( 'data-uid' ) === newest.uid && hasText( items()[0], 'Neueste' ) && items()[1] === secondItem );
+	const lastOpen = inMain( watched, '#ws-msg-list details' )[0];
+	lastOpen.open = true;
+	fire( lastOpen, 'toggle', {} );
+	await settle();
+	holding = new Promise( function() {} );
+	current = [ Object.assign( {}, newest, { sent : 1, waiting : 1 } ), other ];
+	await poll();
+	check( '...the message that is open and moved on shows its people at once while they are read a second time - not the sentence that they are being read', inMain( watched, '#ws-msg-list .ws-msg-people li' ).length > 0 && hasText( inMain( watched, '#ws-msg-list li.ws-msg' )[0], own.de_DE['workshops.message.loading'] ) === false );
+	holding = null;
 	type( inMain( mails, '#ws-msg-subject' )[0], 'Neuer Raum' );
 	type( inMain( mails, '#ws-msg-text' )[0], 'Hallo zusammen' );
 	fire( inMain( mails, '#ws-msg-form' )[0], 'submit', { target : inMain( mails, '#ws-msg-form' )[0], preventDefault : function() {} } );
@@ -876,16 +953,27 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 		await settle();
 		return one;
 	};
-	const quietState = await outboxOf( { state : 'quiet', waiting : 0, oldest : null, age : null, minutes : 0 } );
-	const unknownState = await outboxOf( {} );
-	const clockState = await outboxOf( { state : 'unknown', clock : true, age : null } );
-	const stalledState = await outboxOf( { state : 'stalled', age : 60000 } );
+	const quietState = await outboxOf( { waiting : 0, oldest : null, minutes : 0 } );
+	const runningState = await outboxOf( {} );
+	const neverState = await outboxOf( { state : 'never', last : null, waiting : 0, oldest : null, minutes : 0 } );
+	const neverWaiting = await outboxOf( { state : 'never', last : null } );
+	const stalledState = await outboxOf( { state : 'stalled', last : '2030-03-17 16:00' } );
+	const failedState = await outboxOf( { failed : 3, waiting : 0, oldest : null, minutes : 0 } );
+	const unreadableState = await outboxOf( { unreadable : true } );
+	const aheadState = await outboxOf( { state : 'ahead', last : '2030-03-17 19:00' } );
+	const unreadableEmpty = await outboxOf( { unreadable : true, waiting : 0, oldest : null, minutes : 0 } );
 	const text = function( one ) { return textOf( inMain( one, '#workshops-outbox-state' )[0] ) };
-	check( 'the tab of the settings says only what it knows: mails that wait with nothing to tell whether anything delivers them are said with their number, the oldest and the pace - "20 mails a minute", from the answer - and not that they are delivered, and the sentence is not marked as a fault', text( unknownState ).includes( '586' ) && text( unknownState ).includes( '2030-03-17 17:46' ) && text( unknownState ).includes( '20' ) && inMain( unknownState, '#workshops-outbox-state' )[0].classList.contains( 'bad' ) === false && /zugestellt|sieht aus|delivered|looks as if/.test( text( unknownState ) ) === false );
-	check( '...a clock that stands before the oldest mail is said as that, with no number of mails and no age', text( clockState ) !== text( unknownState ) && text( clockState ).includes( '2030-03-17 17:46' ) && text( clockState ).includes( '586' ) === false && inMain( clockState, '#workshops-outbox-state' )[0].classList.contains( 'bad' ) === false );
-	check( '...a mail that waits longer than any can is marked as a fault and says where to look; an empty outbox says that nothing can be seen of it', inMain( stalledState, '#workshops-outbox-state' )[0].classList.contains( 'bad' ) === true && /Cron|cron/.test( text( stalledState ) ) === true && text( quietState ).length > 20 && inMain( quietState, '#workshops-outbox-state' )[0].classList.contains( 'bad' ) === false );
+	const bad = function( one ) { return inMain( one, '#workshops-outbox-state' )[0].classList.contains( 'bad' ) };
+	check( 'the tab of the settings says what is known of a cron job that ran in time: the minute of its last run and the minutes a run may be old, the mails that wait with their number and the oldest, the pace - "20 mails a minute", from the answer - and it is not marked as a fault', text( runningState ).includes( '2030-03-17 17:50' ) && text( runningState ).includes( '15' ) && text( runningState ).includes( '586' ) && text( runningState ).includes( '2030-03-17 17:46' ) && text( runningState ).includes( '20' ) && text( runningState ).includes( '30' ) && bad( runningState ) === false );
+	check( '...with nothing in the outbox it still says that the cron job ran, and when - and that nothing waits - and is no fault', text( quietState ).includes( '2030-03-17 17:50' ) && text( quietState ).includes( '586' ) === false && text( quietState ) !== text( runningState ) && text( quietState ).length > 20 && bad( quietState ) === false );
+	check( '...a cron job of which no run is noted is said as that - with no minute, and with the pace the page names: 200 mails need 10 minutes - and is a fault only where mails wait for it', text( neverState ).includes( '2030-03-17' ) === false && text( neverState ).includes( '10' ) && text( neverState ) !== text( quietState ) && bad( neverState ) === false && bad( neverWaiting ) === true && text( neverWaiting ).includes( '586' ) === true && text( neverWaiting ).includes( '2030-03-17 17:46' ) === true );
+	check( '...a run that stayed away is marked as a fault and says where to look and when the last one was: the minute and the minutes - and it does not say how long the rest needs', bad( stalledState ) === true && /Cron|cron/.test( text( stalledState ) ) === true && text( stalledState ).includes( '2030-03-17 16:00' ) && text( stalledState ).includes( '15' ) && text( stalledState ).includes( '586' ) && text( stalledState ).includes( '30 min' ) === false );
+	check( '...mails the outbox gave up on and a file of it that cannot be read are marked as a fault although the cron job ran, each with a sentence of its own', bad( failedState ) === true && text( failedState ).includes( '3' ) && text( failedState ).includes( '2030-03-17 17:50' ) && bad( unreadableState ) === true && text( unreadableState ) !== text( runningState ) && text( unreadableState ).startsWith( text( runningState ).split( '.' )[0] ) );
+	check( 'a note that lies ahead of the clock is said as that, with its minute, and nothing is claimed of a period of time or of a pace: no sentence of a run in time, none of the pace, the mails that wait named, and no fault', text( aheadState ).includes( say( 'cron.ahead', '2030-03-17 19:00' ) ) && text( aheadState ).includes( say( 'cron.running', '2030-03-17 19:00', 15 ) ) === false && text( aheadState ).includes( say( 'cron.pace', 20, 30 ) ) === false && text( aheadState ).includes( say( 'cron.waiting', 586, '2030-03-17 17:46' ) ) && bad( aheadState ) === false );
+	check( 'each sentence stands where its condition holds: the pace and the empty outbox only for a cron job that ran in time - the pace where mails wait, the empty outbox where none does and every file could be read - the mails that wait wherever they do', text( runningState ).includes( say( 'cron.pace', 20, 30 ) ) && text( runningState ).includes( say( 'cron.empty' ) ) === false && text( quietState ).includes( say( 'cron.empty' ) ) && text( quietState ).includes( say( 'cron.pace', 20, 0 ) ) === false && text( quietState ).includes( say( 'cron.waiting', 0, '' ) ) === false && text( neverWaiting ).includes( say( 'cron.waiting', 586, '2030-03-17 17:46' ) ) && text( neverWaiting ).includes( say( 'cron.pace', 20, 30 ) ) === false && text( stalledState ).includes( say( 'cron.waiting', 586, '2030-03-17 17:46' ) ) && text( stalledState ).includes( say( 'cron.pace', 20, 30 ) ) === false && text( neverState ).includes( say( 'cron.empty' ) ) === false && text( stalledState ).includes( say( 'cron.empty' ) ) === false );
+	check( 'a file of the outbox that cannot be read is not an empty outbox: the sentence that nothing waits is not said, the sentence about the file is, and it is a fault', text( unreadableEmpty ).includes( say( 'cron.empty' ) ) === false && text( unreadableEmpty ).includes( say( 'cron.unreadable' ) ) && bad( unreadableEmpty ) === true );
 	const lead = function( one ) { return textOf( inMain( one, '#workshops-outbox-lead' )[0] ) };
-	check( '...the lead names the pace of the answer: 20 mails a minute make 10 minutes for 200 and 25 for 500, and a pace of 10 would say 20 and 50', lead( unknownState ).includes( '20' ) && lead( unknownState ).includes( '10' ) && lead( unknownState ).includes( '25' ) );
+	check( '...the lead names the pace of the answer: 20 mails a minute make 10 minutes for 200 and 25 for 500, and a pace of 10 would say 20 and 50', lead( runningState ).includes( '20' ) && lead( runningState ).includes( '10' ) && lead( runningState ).includes( '25' ) );
 	const slower = await outboxOf( { pace : 10, minutes : 59 } );
 	check( '...and the pace that the server names is the one written: with 10 a minute it says 20 and 50 minutes', lead( slower ).includes( '10 ' ) === true && lead( slower ).includes( ' 20 ' ) === true && lead( slower ).includes( ' 50' ) === true && text( slower ).includes( ' 10 ' ) === true );
 	const strange = await outboxOf( {}, { line : null, problem : 'control' } );
@@ -907,7 +995,7 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 	} );
 	const families = { 'state.' : [ 'draft', 'open', 'full', 'cancelled', 'closed', 'hint-draft', 'hint-open', 'hint-full', 'hint-cancelled', 'hint-closed' ], 'list.' : [ 'upcoming', 'past' ], 'person.' : [ 'confirmed', 'waiting', 'pending', 'cancelled', 'at-confirmed', 'at-waiting', 'at-pending', 'at-cancelled', 'field-name', 'field-company', 'field-street', 'field-zip', 'field-city', 'field-country' ],
 		'message.' : [ 'count-waiting', 'count-open', 'count-failed', 'count-unknown', 'count-unreadable', 'count-skipped', 'state-open', 'state-sent', 'state-failed', 'state-skipped', 'state-waiting', 'state-unknown', 'state-unreadable', 'to-confirmed', 'to-with-waiting', 'to-attended' ],
-		'cron.' : [ 'quiet', 'unknown', 'clock', 'stalled', 'failed', 'unreadable' ], 'logbook.' : [ 'signed-up-confirmed', 'signed-up-waiting', 'signed-up', 'added-confirmed', 'added-waiting', 'added', 'moved-auto', 'moved-owner', 'cancelled-participant', 'cancelled-owner', 'attended', 'attended-undone', 'onsite', 'message', 'other', 'nodate' ],
+		'cron.' : [ 'never', 'ahead', 'stalled', 'running', 'waiting', 'pace', 'empty', 'failed', 'unreadable' ], 'logbook.' : [ 'signed-up-confirmed', 'signed-up-waiting', 'signed-up', 'added-confirmed', 'added-waiting', 'added', 'moved-auto', 'moved-owner', 'cancelled-participant', 'cancelled-owner', 'attended', 'attended-undone', 'onsite', 'message', 'other', 'nodate' ],
 		'field.' : [ 'title', 'description', 'location', 'starts_at', 'ends_at', 'capacity', 'signup_until', 'cancel_until', 'price', 'terms', 'image_alt' ], 'confirm.' : [ 'cancelled', 'cancelled-title', 'delete', 'delete-title' ], 'action.' : [ 'open', 'cancelled', 'duplicate', 'delete' ] };
 	Object.keys( families ).forEach( function( prefix ) { families[prefix].forEach( function( name ) { if( known( 'workshops.'+ prefix+ name ) === false ) lost.push( prefix+ name ) } ) } );
 
@@ -933,7 +1021,7 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 	await settle();
 	check( 'what a person typed is text, whatever it holds: a title with a tag and a place in bold are written as they are, and no element is made of them', hasText( inMain( markup, '.ws-item' )[0], '<img src=x onerror=alert(1)>Titel' ) && inMain( markup, '.ws-item img' ).length === 0 && inMain( markup, '.ws-item b' ).length === 0 );
 
-	check( 'nothing the scripts did raised an error in the page, in any of the worlds', [ unclear, madeAtDoor, quick, quietState, unknownState, clockState, stalledState, slower, strange, twice, pick, fresh, madeFor, standing, which, state, drop, boot, card, badPrice, refused, none, folk, mails, no, blank, ci, back, search, join, set, english, markup ].every( function( one ) { return one.errors.length === 0 } ) );
+	check( 'nothing the scripts did raised an error in the page, in any of the worlds', [ unclear, madeAtDoor, quick, watched, neverMails, stalledMails, quietMails, aheadMails, aheadState, unreadableEmpty, quietState, runningState, neverState, stalledState, slower, strange, twice, pick, fresh, madeFor, standing, which, state, drop, boot, card, badPrice, refused, none, folk, mails, no, blank, ci, back, search, join, set, english, markup ].every( function( one ) { return one.errors.length === 0 } ) );
 
 	} catch( error ) {
 		check( 'the suite ran to its end: '+ ( error && error.stack ? String( error.stack ).split( '\n' ).slice( 0, 4 ).join( ' | ' ) : String( error ) ), false );

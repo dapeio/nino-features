@@ -23,7 +23,7 @@ namespace Nino\Modules {
 	 *										backup of the images), the page of the owner at /crm/workshops - an app of the surface of the CRM (Surface), with the check-in on the day as one of its screens -, its words, its script and its style sheet
 	 *										through the places the surface offers, and its actions behind the endpoint of the CRM (Api). What the owner does to the people of an event - a seat given by hand, a seat given back, a person moved up, a
 	 *										message to the people - is a mail of the owner through the outbox of the kernel (Mails, Messages), and a message to 200 people needs a cron job that runs every minute: the status line of the package
-	 *										says whether the outbox is delivered regularly and the tab Workshops of the settings gives the entry of the crontab (Cron).
+	 *										says when the cron job of the outbox last ran and the tab Workshops of the settings gives the entry of the crontab (Cron).
 	 *
 	 *										init() docks to the core with the places it offers and writes nothing: the database is opened on first use. A package begins with the question whether the core is on.
 	 *

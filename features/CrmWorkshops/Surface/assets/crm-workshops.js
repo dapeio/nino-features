@@ -1442,18 +1442,24 @@
 	};
 
 	/**
-	 *	What the page says of the pace: how long the mails that wait need at the pace the outbox delivers the mails of the owner at, and - where the oldest one has waited longer than that - that nothing seems to
-	 *	deliver. The outbox of the kernel tells how many mails wait and when the oldest was queued, and nothing more: this is a conclusion, and it says so
+	 *	What the page says of the pace: how long the mails that wait need at the pace the outbox delivers the mails of the owner at, and - where the cron job of the outbox has not run in time, or never - that they are not delivered regularly.
+	 *	The kernel notes each run of the command of the outbox, so this is what is known: the sentence names the last run
 	 *
-	 *	@param		{Object}	outbox					state, waiting, minutes
+	 *	@param		{Object}	outbox					state, last, stale, waiting, minutes
 	 *	@param		{number}	pace						Mails a minute
 	 *
 	 *	@return		{Object}									text and bad
 	 */
 	const paceText = function( outbox, pace ) {
 
-		if( outbox.state === 'stalled' )
-			return { text : t( 'message.pace-stalled', outbox.waiting, pace ), bad : true };
+		if( outbox.waiting > 0 && outbox.state === 'stalled' )
+			return { text : t( 'message.pace-stalled', outbox.waiting, outbox.last, outbox.stale, pace ), bad : true };
+
+		if( outbox.waiting > 0 && outbox.state === 'ahead' )
+			return { text : t( 'message.pace-ahead', outbox.waiting, pace ), bad : false };
+
+		if( outbox.waiting > 0 && outbox.state === 'never' )
+			return { text : t( 'message.pace-never', outbox.waiting, pace ), bad : true };
 
 		if( outbox.waiting > 0 )
 			return { text : t( 'message.pace', outbox.waiting, pace, outbox.minutes ), bad : false };
@@ -1501,6 +1507,8 @@
 
 		const opened = new Set();
 		const details = {};
+		// What each item of the list shows, as the outbox said it: the poll leaves an item that the outbox says nothing new of
+		const signs = new Map();
 		let key = newKey();
 		let busy = false;
 		let counts = { confirmed : 0, 'with-waiting' : 0, attended : 0 };
@@ -1679,6 +1687,72 @@
 			}, WATCH * 1000 );
 		};
 
+		// The list of the messages made new: every item is made over
+		const redraw = function() {
+
+			signs.clear();
+
+			while( list.firstChild !== null )
+				list.removeChild( list.firstChild );
+
+			if( messages.length === 0 )
+				list.appendChild( el( 'li', { class : 'ws-msg-none', text : t( 'message.none' ) } ) );
+
+			messages.forEach( function( message ) {
+				signs.set( message.uid, JSON.stringify( message ) );
+				list.appendChild( itemOf( message ) );
+			} );
+		};
+
+		// The list of the messages after a poll: an item whose message the outbox says nothing new of is left as it is - with its focus, its open details and where they are scrolled to -, an item that changed is replaced
+		// where it stands, with the focus put on the same control of the new one, and what is not there any more goes. A node that is taken out and put back in loses its focus, so nothing is moved that need not be
+		const refresh = function() {
+
+			const on = dc.activeElement;
+			const inside = on !== null && on !== undefined && list.contains( on ) === true ? Array.from( list.children ).find( function( item ) { return item.contains( on ) } ) : undefined;
+			const wanted = new Set( messages.map( function( message ) { return message.uid } ) );
+			let put = null;
+
+			Array.from( list.children ).forEach( function( item ) {
+
+				if( item.classList.contains( 'ws-msg-none' ) === true || wanted.has( item.getAttribute( 'data-uid' ) ) === false )
+					item.remove();
+			} );
+
+			if( messages.length === 0 )
+				list.appendChild( el( 'li', { class : 'ws-msg-none', text : t( 'message.none' ) } ) );
+
+			messages.forEach( function( message, at ) {
+
+				const sign = JSON.stringify( message );
+				const there = Array.from( list.children ).find( function( item ) { return item.getAttribute( 'data-uid' ) === message.uid } );
+
+				if( there !== undefined && signs.get( message.uid ) === sign )
+					return;
+
+				const fresh = itemOf( message );
+				signs.set( message.uid, sign );
+
+				if( there !== undefined ) {
+					there.replaceWith( fresh );
+
+					if( there === inside )
+						put = { item : fresh, was : on };
+				}
+				else
+					list.insertBefore( fresh, list.children[at] || null );
+			} );
+
+			// The focus was on a control of an item that was replaced: it goes to the same control, else to the summary of the item; on an item that is gone it goes to the sentence that says what the page shows
+			if( put !== null ) {
+
+				const same = put.was.getAttribute( 'data-do' ) === null ? null : put.item.querySelector( '[data-do="'+ put.was.getAttribute( 'data-do' ) + '"]' );
+				( same || put.item.querySelector( 'summary' ) ).focus( { preventScroll : true } );
+			}
+			else if( inside !== undefined && inside.isConnected === false )
+				ground();
+		};
+
 		const apply = function( body, say ) {
 
 			if( body === null || typeof body !== 'object' || Array.isArray( body.messages ) === false ) {
@@ -1689,8 +1763,9 @@
 			counts = body.audiences;
 			messages = body.messages;
 
-			// The details of a message that is open are read anew: its people have moved on
-			Object.keys( details ).forEach( function( uid ) { delete details[uid] } );
+			// The details of a message that is open are read anew: its people have moved on. A poll keeps what an item shows until its own reading is there
+			if( say === true )
+				Object.keys( details ).forEach( function( uid ) { delete details[uid] } );
 
 			[ 'confirmed', 'with-waiting', 'attended' ].forEach( function( name ) { labels[name].textContent = t( 'message.to-'+ name, counts[name] ) } );
 
@@ -1701,17 +1776,17 @@
 			if( counts.attended === 0 && radios.attended.checked === true )
 				radios.confirmed.checked = true;
 
-			while( list.firstChild !== null )
-				list.removeChild( list.firstChild );
-
-			if( messages.length === 0 )
-				list.appendChild( el( 'li', { class : 'ws-msg-none', text : t( 'message.none' ) } ) );
-
-			messages.forEach( function( message ) { list.appendChild( itemOf( message ) ) } );
+			if( say === true || signs.size === 0 )
+				redraw();
+			else
+				refresh();
 
 			const said = paceText( body.outbox, body.pace );
 
-			pace.textContent = said.text;
+			// The sentence is written where it differs: a line that is a status is read out each time it is written
+			if( pace.textContent !== said.text )
+				pace.textContent = said.text;
+
 			pace.classList.toggle( 'bad', said.bad );
 
 			if( messages.some( function( message ) { return message.waiting > 0 } ) === true )

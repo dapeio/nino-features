@@ -666,6 +666,20 @@ function wsDeliver( string $where, int $at, int $limit = 100 ): array {
 }
 
 /**
+ *	The note of a run of the command of the outbox, as the command makes it: the second of the outbox clock is written to the file the kernel reads (\Nino\Mail::cron())
+ *
+ *	@param		string		$where
+ *	@param		int				$at						The second of the outbox clock
+ *
+ *	@return 	void
+ */
+function wsRan( string $where, int $at ): void {
+
+	$a = wsRequest( $where, null, [ './nino/mail/now' => $at ] );
+	\Nino\MailQueue::ran( $a ) === true || exit( "the suite cannot note a run of the outbox\n" );
+}
+
+/**
  *	What the outbox says of the mails under some keys
  *
  *	@param		string		$where
@@ -780,7 +794,7 @@ check( 'a message to a group that has nobody is the 409 at the group, and nothin
 [ $status, $sent ] = $send();
 $message = (string) ( $sent['message_uid'] ?? '' );
 check( 'a message to 45 people is kept with the list of its people and handed to the outbox in this request: 45 mails of the owner wait, none was sent, and the answer says why it stopped - it did not', $status === 200 && $sent['portion'] === [ 'handed' => 45, 'skipped' => 0 ] && $sent['stopped'] === '' && $sent['messages'][0]['total'] === 45 && $sent['messages'][0]['waiting'] === 45 && $sent['messages'][0]['sent'] === 0 && $sent['messages'][0]['open'] === 0 && $GLOBALS['wsMails'] === [] );
-check( '...the page is told the pace of the outbox and what it makes of its state: 20 mails a minute, 45 waiting that need three runs, and nothing to tell whether a delivery runs', $sent['pace'] === 20 && $sent['outbox']['waiting'] === 45 && $sent['outbox']['minutes'] === 3 && $sent['outbox']['state'] === 'unknown' );
+check( '...the page is told the pace of the outbox and what it makes of its state: 20 mails a minute, 45 waiting that need three runs, and no run of the cron job noted', $sent['pace'] === 20 && $sent['outbox']['waiting'] === 45 && $sent['outbox']['minutes'] === 3 && $sent['outbox']['state'] === 'never' );
 check( '...each person has a key of the outbox under the message and the registration, and the rows of the people say what was done: handed over, with the moment', (int) wsRows( $where, "SELECT COUNT(*) AS n FROM workshop_recipients WHERE state = 'queued' AND handed_at IS NOT NULL" )[0]['n'] === 45 && count( array_filter( wsStates( $where, array_map( static fn( string $registration ): string => 'crm-workshops/m-'. $message. '-'. $registration, $people ), WS_T0 ), static fn( string $state ): bool => $state === 'waiting' ) ) === 45 );
 check( 'the second press of the same button - the same key of the form - is the same message: resumed, nothing handed again, nothing doubled in the outbox', ( static function() use ( $send, $message, $where ): bool { [ $status, $again ] = $send(); return $status === 200 && $again['message_uid'] === $message && $again['resumed'] === true && $again['portion']['handed'] === 0 && (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_messages' )[0]['n'] === 1 && wsStates( $where, [ 'crm-workshops/m-'. $message. '-'. wsRows( $where, 'SELECT registration_uid FROM workshop_recipients ORDER BY id LIMIT 1' )[0]['registration_uid'] ], WS_T0 )['crm-workshops/m-'. $message. '-'. wsRows( $where, 'SELECT registration_uid FROM workshop_recipients ORDER BY id LIMIT 1' )[0]['registration_uid']] === 'waiting'; } )() );
 $done = wsDeliver( $where, WS_T0 + 100 );
@@ -788,7 +802,7 @@ $progress = wsBody( $where, $crm, 'crm-workshops/messages', [ 'uid' => $wave ], 
 check( 'a run of the outbox delivers 20 of them, the pace of the owner: the list says 20 sent and 25 waiting, and the minutes they need', $done['delivered'] === 20 && count( $GLOBALS['wsMails'] ) === 20 && $progress['messages'][0]['sent'] === 20 && $progress['messages'][0]['waiting'] === 25 && $progress['outbox']['minutes'] === 2 );
 check( '...the next run a minute after delivers 20 more and the third the rest: 45 mails to 45 different people, each once, whatever order the runs came in', wsDeliver( $where, WS_T0 + 160 )['delivered'] === 20 && wsDeliver( $where, WS_T0 + 220 )['delivered'] === 5 && count( $GLOBALS['wsMails'] ) === 45 && count( array_unique( array_column( $GLOBALS['wsMails'], 'to' ) ) ) === 45 );
 $progress = wsBody( $where, $crm, 'crm-workshops/messages', [ 'uid' => $wave ], [ 'set' => $now + [ './nino/mail/now' => WS_T0 + 230 ] ] );
-check( '...and the list says it: 45 sent, none waiting, the outbox quiet', $progress['messages'][0]['sent'] === 45 && $progress['messages'][0]['waiting'] === 0 && $progress['outbox']['state'] === 'quiet' );
+check( '...and the list says it: 45 sent, none waiting, nothing given up on in the outbox', $progress['messages'][0]['sent'] === 45 && $progress['messages'][0]['waiting'] === 0 && $progress['outbox']['waiting'] === 0 && $progress['outbox']['failed'] === 0 );
 $one = $GLOBALS['wsMails'][0];
 check( 'the text of the owner is text in every mail: the tag is escaped, the line break is a break, the fill and the place of a value are only letters, and no line of the body passes the limit of a mail', str_contains( (string) $one['body'], '&lt;i&gt;alle&lt;/i&gt;,<br>' ) === true && str_contains( (string) $one['body'], '{facts} [[/project/company/general/name]]' ) === true && substr_count( (string) $one['body'], 'Wann:' ) === 1 && max( array_map( 'strlen', explode( "\n", (string) $one['body'] ) ) ) < 998 && str_contains( (string) $one['subject'], 'Neuer Raum' ) === true );
 check( 'a person gets the line of the logbook of its client for the message once: only the people that have a client, and the line is in the kind of the package with the subject - the people here have none, so none is written', (int) wsRows( $where, "SELECT COUNT(*) AS n FROM logbook WHERE source = 'crm-workshops' AND kind = 'message'" )[0]['n'] === 0 );
@@ -813,7 +827,7 @@ foreach( [ 0, 100, 500, 2400, 9700, 53000 ] as $step ) {
 
 check( 'a mail the transport refuses waits for another try and is given up after the last: the people are waiting through five tries and failed after the sixth, and the page says what the outbox says', array_map( 'implode', array_slice( $states, 0, 5 ) ) === array_fill( 0, 5, 'waiting' ) && $states['53000'] === [ 'failed' ] );
 $listed = wsBody( $where, $crm, 'crm-workshops/messages', [ 'uid' => $fail ], [ 'set' => $now + [ './nino/mail/now' => $at ] ] );
-check( '...the list has 3 failed, none waiting, and the outbox says it gave up on mails', $listed['messages'][0]['failed'] === 3 && $listed['messages'][0]['waiting'] === 0 && $listed['outbox']['state'] === 'failed' && $listed['outbox']['failed'] === 3 );
+check( '...the list has 3 failed, none waiting, and the outbox says it gave up on mails', $listed['messages'][0]['failed'] === 3 && $listed['messages'][0]['waiting'] === 0 && $listed['outbox']['waiting'] === 0 && $listed['outbox']['failed'] === 3 );
 check( '...the outbox says in a warning that it gave up on the three, with no address in it', wsSaid( ninoWarnings(), [ '~^Mail queue: 3 mail\(s\) could not be delivered and were given up on~' ] ) );
 $GLOBALS['wsTransport'] = true;
 [ , $again ] = wsPost( $where, $crm, 'crm-workshops/message-continue', [ 'uid' => $fail, 'id' => $failMessage ], [ 'set' => $now + [ './nino/mail/now' => $at ] ] );
@@ -1365,6 +1379,197 @@ check( 'where the archive holds no database the live one stays and nothing is ta
 array_map( 'wsRemove', [ $archive, $emptyStaging ] );
 ninoWarnings();
 
+/**
+ *	The protocol of the files with a stop in it: it passes every call on to the real one and, at the first look at one path - after the answer to that look is known - tells a signal file that it is there and waits for another. It is
+ *	installed in a process of its own around the one call that is looked at, and takes the real protocol back when it is let go: a process that stands still at one look at one file is the only way to put a second process
+ *	between two looks of a reader without a seam in the code of the package
+ */
+final class WsStall {
+
+	/**	The path to stop at, the signal file that says that the process stands there and the signal file that lets it go	*/
+	private static string $path = '';
+	private static string $there = '';
+	private static string $go = '';
+
+	/**	The stops that follow the first one, each [ path, there, go ], and the path that cannot be opened for reading	*/
+	private static array $then = [];
+	private static string $unreadable = '';
+
+	/**	@var resource|null	*/
+	public $context;
+
+	/** @var resource|null */
+	private $handle = null;
+
+	/**
+	 *	@param		string		$path
+	 *	@param		string		$there
+	 *	@param		string		$go
+	 *
+	 *	@return 	void
+	 */
+	public static function arm( string $path, string $there, string $go, array $then = [] ): void {
+
+		self::$path = $path;
+		self::$there = $there;
+		self::$go = $go;
+		self::$then = $then;
+		stream_wrapper_unregister( 'file' );
+		stream_wrapper_register( 'file', self::class );
+	}
+
+	/**
+	 *	A file that is there and cannot be read - what a file of another owner is to the user of the web server, which a suite that runs as the owner cannot make with a mode
+	 *
+	 *	@param		string		$path
+	 *
+	 *	@return 	void
+	 */
+	public static function unreadable( string $path ): void {
+
+		self::$unreadable = $path;
+		stream_wrapper_unregister( 'file' );
+		stream_wrapper_register( 'file', self::class );
+	}
+
+	/**
+	 *	@return 	void
+	 */
+	public static function off(): void {
+
+		@stream_wrapper_unregister( 'file' );
+		stream_wrapper_restore( 'file' );
+		self::$path = '';
+		self::$then = [];
+		self::$unreadable = '';
+	}
+
+	/**
+	 *	@param		string		$path
+	 *	@param		int				$flags
+	 *
+	 *	@return 	array|false
+	 */
+	public function url_stat( string $path, int $flags ): array|false {
+
+		stream_wrapper_restore( 'file' );
+		$stat = ( $flags & STREAM_URL_STAT_LINK ) !== 0 ? @lstat( $path ) : @stat( $path );
+
+		if( self::$path !== '' && $path === self::$path ) {
+
+			self::$path = '';
+			touch( self::$there );
+			$until = microtime( true ) + 10;
+
+			while( is_file( self::$go ) === false && microtime( true ) < $until )
+				usleep( 200 );
+
+			if( self::$then !== [] )
+				[ self::$path, self::$there, self::$go ] = array_shift( self::$then );
+		}
+
+		stream_wrapper_unregister( 'file' );
+		stream_wrapper_register( 'file', self::class );
+
+		return $stat;
+	}
+
+	/**
+	 *	@param		string		$path
+	 *
+	 *	@return 	bool
+	 */
+	public function unlink( string $path ): bool {
+
+		stream_wrapper_restore( 'file' );
+		$done = @unlink( $path );
+		stream_wrapper_unregister( 'file' );
+		stream_wrapper_register( 'file', self::class );
+
+		return $done;
+	}
+
+	/**
+	 *	@param		string		$path
+	 *	@param		string		$mode
+	 *	@param		int				$options
+	 *	@param		string|null	$opened
+	 *
+	 *	@return 	bool
+	 */
+	public function stream_open( string $path, string $mode, int $options, ?string &$opened ): bool {
+
+		if( self::$unreadable !== '' && $path === self::$unreadable && str_contains( $mode, 'r' ) === true )
+			return false;
+
+		stream_wrapper_restore( 'file' );
+		$handle = @fopen( $path, $mode );
+		stream_wrapper_unregister( 'file' );
+		stream_wrapper_register( 'file', self::class );
+		$this->handle = $handle === false ? null : $handle;
+
+		return $handle !== false;
+	}
+
+	public function stream_read( int $count ): string|false { return fread( $this->handle, $count ); }
+	public function stream_write( string $data ): int { return (int) fwrite( $this->handle, $data ); }
+	public function stream_eof(): bool { return feof( $this->handle ); }
+	public function stream_stat(): array|false { return fstat( $this->handle ); }
+	public function stream_flush(): bool { return fflush( $this->handle ); }
+	public function stream_close(): void { fclose( $this->handle ); }
+	public function stream_seek( int $offset, int $whence ): bool { return fseek( $this->handle, $offset, $whence ) === 0; }
+	public function stream_tell(): int|false { return ftell( $this->handle ); }
+	public function stream_lock( int $operation ): bool { return flock( $this->handle, $operation ); }
+	public function stream_truncate( int $size ): bool { return ftruncate( $this->handle, $size ); }
+	public function stream_set_option( int $option, int $arg1, ?int $arg2 ): bool { return false; }
+
+	/**
+	 *	What is not a stream: the calls that take a path, passed on to the real protocol
+	 *
+	 *	@param		string		$name
+	 *	@param		array 		$arguments
+	 *
+	 *	@return 	mixed
+	 */
+	private static function real( string $name, array $arguments ): mixed {
+
+		stream_wrapper_restore( 'file' );
+
+		try {
+			return @$name( ...$arguments );
+		}
+		finally {
+			stream_wrapper_unregister( 'file' );
+			stream_wrapper_register( 'file', self::class );
+		}
+	}
+
+	public function rename( string $from, string $to ): bool { return self::real( 'rename', [ $from, $to ] ); }
+	public function mkdir( string $path, int $mode, int $options ): bool { return self::real( 'mkdir', [ $path, $mode, ( $options & STREAM_MKDIR_RECURSIVE ) !== 0 ] ); }
+	public function rmdir( string $path, int $options ): bool { return self::real( 'rmdir', [ $path ] ); }
+
+	public function stream_metadata( string $path, int $option, mixed $value ): bool {
+
+		return match( $option ) {
+			STREAM_META_TOUCH => self::real( 'touch', array_merge( [ $path ], (array) $value ) ),
+			STREAM_META_ACCESS => self::real( 'chmod', [ $path, $value ] ),
+			default => false,
+		};
+	}
+
+	public function dir_opendir( string $path, int $options ): bool {
+
+		$handle = self::real( 'opendir', [ $path ] );
+		$this->handle = $handle === false ? null : $handle;
+
+		return $handle !== false;
+	}
+
+	public function dir_readdir(): string|false { return readdir( $this->handle ); }
+	public function dir_rewinddir(): bool { rewinddir( $this->handle ); return true; }
+	public function dir_closedir(): bool { closedir( $this->handle ); return true; }
+}
+
 echo "The name of a banner comes after the commit\n";
 
 $named = wsMake( $where5, $crm5, [ 'title' => 'Name danach' ] );
@@ -1414,6 +1619,69 @@ $whole = \Nino\Modules\CrmWorkshops\Banner::stage( $a9, $named, (string) file_ge
 \Nino\Modules\CrmWorkshops\Banner::publish( $a9, [ 'files' => array_slice( $whole['files'], 0, 1, true ) ] );
 check( 'a banner of which one file has its name and two have not is whole at the next look: three urls and no pending name - not at the next upload', count( \Nino\Modules\CrmWorkshops\Banner::names( $a9, (string) $whole['image'] ) ) === 1 && count( \Nino\Modules\CrmWorkshops\Banner::urls( $a9, (string) $whole['image'] ) ) === 3 && $pendingOf() === [] );
 \Nino\Modules\CrmWorkshops\Banner::sweep( $a9, $named, [ \Nino\Modules\CrmWorkshops\Banner::stem( (string) $whole['image'] ) ], time() + 60 );
+
+// Two looks at once: a reader that reads the banner of an event while another request replaces it sees a whole set - the one the row named when it read, or the one that replaced it - and never a part of one
+$looks = wsMake( $where5, $crm5, [ 'title' => 'Zwei Blicke' ] );
+wsUpload( $where5, $crm5, $looks, wsPicture( 1700, 800, 'png', 41 ) );
+$dirLooks = $where5. '/public/images/workshops/'. $looks;
+wsAge( $dirLooks );
+$stemOf = static fn( string $uid ): string => substr( \Nino\Modules\CrmWorkshops\Banner::stem( (string) wsRows( $where5, 'SELECT image FROM workshop_events WHERE uid = :uid', [ 'uid' => $uid ] )[0]['image'] ), -8 );
+$stemBefore = $stemOf( $looks );
+$oldImage = (string) wsRows( $where5, 'SELECT image FROM workshop_events WHERE uid = :uid', [ 'uid' => $looks ] )[0]['image'];
+wsExec( $where5, 'UPDATE workshop_events SET image_alt = :alt WHERE uid = :uid', [ 'alt' => 'Alt', 'uid' => $looks ] );
+$results = wsRace( [
+	'WsStall::arm( $where. "/public/images/". $image, $dir. "/read", $dir. "/replaced" );
+	try { $body = wsBody( $where, $crm, "crm-workshops/get", [ "uid" => $uid ] ); } finally { WsStall::off(); }
+	wsResult( [ array_column( $body["event"]["images"] ?? [], "url" ), $body["event"]["image_alt"] ?? null ] );',
+	'$until = microtime( true ) + 10; while( is_file( $dir. "/read" ) === false && microtime( true ) < $until ) usleep( 200 );
+	wsExec( $where, "UPDATE workshop_events SET image_alt = :alt WHERE uid = :uid", [ "alt" => "Neu", "uid" => $uid ] ); wsUpload( $where, $crm, $uid, wsPicture( 1700, 800, "png", 42 ) ); touch( $dir. "/replaced" ); wsResult( 1 );',
+], [ 'where' => $where5, 'crm' => $crm5, 'uid' => $looks, 'image' => $oldImage ] );
+$stemAfter = $stemOf( $looks );
+check( 'a request that read the row of an event before another request replaced its banner and looks at the files after it - the set the row named is taken away by then - answers the whole set that replaced it, with the text of that set: three addresses, all of the new set, none of the old, and the text of the banner that was saved with them', $stemBefore !== $stemAfter && ( $results[0][1] ?? null ) === 'Neu' && count( $results[0][0] ?? [] ) === 3 && count( array_filter( (array) ( $results[0][0] ?? [] ), static fn( string $url ): bool => str_contains( $url, '/'. $stemAfter. '.' ) === true ) ) === 3 && count( glob( $dirLooks. '/*' ) ?: [] ) === 3 );
+
+// The writer gives the names of a set one after the other: a reader that has seen two of the three at their names and then looks for files that wait for theirs must not find none and answer two. The writer stands still before the third
+// name, the reader stands still at its look at the third name - after it has seen what lies there - and the writer goes on and ends before the reader does
+wsUpload( $where5, $crm5, $looks, wsPicture( 1700, 800, 'png', 43 ) );
+wsAge( $dirLooks );
+$a11 = wsRequest( $where5 );
+$old = (string) wsRows( $where5, 'SELECT image FROM workshop_events WHERE uid = :uid', [ 'uid' => $looks ] )[0]['image'];
+$staged = \Nino\Modules\CrmWorkshops\Banner::stage( $a11, $looks, (string) file_get_contents( wsPicture( 1700, 800, 'png', 44 ) ) );
+\Nino\Modules\CrmWorkshops\Store::setImage( $a11, $looks, $old, (string) $staged['image'] );
+$pendings = array_keys( $staged['files'] );
+$finals = array_values( $staged['files'] );
+$results = wsRace( [
+	'$a = wsRequest( $where ); WsStall::arm( $where. "/public/images/". $pending, $dir. "/writer-there", $dir. "/writer-go" ); \Nino\Modules\CrmWorkshops\Banner::publish( $a, $staged ); WsStall::off(); wsResult( 1 );',
+	'$until = microtime( true ) + 10; while( is_file( $dir. "/writer-there" ) === false && microtime( true ) < $until ) usleep( 200 );
+	$a = wsRequest( $where ); $urls = ( static function() use ( &$a, $image, $dir, $where, $final ): array { WsStall::arm( $where. "/public/images/". $final, $dir. "/reader-there", $dir. "/reader-go" ); try { return \Nino\Modules\CrmWorkshops\Banner::urls( $a, $image ); } finally { WsStall::off(); } } )(); wsResult( count( $urls ) );',
+	'$until = microtime( true ) + 10; while( is_file( $dir. "/reader-there" ) === false && microtime( true ) < $until ) usleep( 200 ); touch( $dir. "/writer-go" );
+	while( is_file( $dir. "/result-0" ) === false && microtime( true ) < $until ) usleep( 200 ); touch( $dir. "/reader-go" );',
+], [ 'where' => $where5, 'staged' => $staged, 'pending' => $pendings[2], 'final' => $finals[2], 'image' => (string) $staged['image'] ] );
+check( 'a reader whose look at the files comes between two of the three names a writer gives: the files that wait are looked for before the names are read, so the three are found - not two, which is what a set that is whole at the next moment looked like', ( $results[0] ?? null ) === 1 && ( $results[1] ?? null ) === 3 && count( \Nino\Modules\CrmWorkshops\Banner::names( $a11, (string) $staged['image'] ) ) === 3 && glob( $dirLooks. '/*.pending-*' ) === [] );
+\Nino\Modules\CrmWorkshops\Banner::sweep( $a11, $looks, [ \Nino\Modules\CrmWorkshops\Banner::stem( (string) $staged['image'] ) ], time() + 60 );
+ninoWarnings();
+
+// A reader that is overtaken twice: the banner is replaced while it looks at the files of the set it read, and replaced a second time while it looks at the files of that one - it ends with the set that stands, whole
+$twice = wsMake( $where5, $crm5, [ 'title' => 'Zweimal' ] );
+wsUpload( $where5, $crm5, $twice, wsPicture( 1700, 800, 'png', 51 ) );
+wsAge( $where5. '/public/images/workshops/'. $twice );
+$a12 = wsRequest( $where5 );
+$imageA = (string) \Nino\Modules\CrmWorkshops\Store::get( $a12, $twice )['image'];
+$stagedB = \Nino\Modules\CrmWorkshops\Banner::stage( $a12, $twice, (string) file_get_contents( wsPicture( 1700, 800, 'png', 52 ) ) );
+$results = wsRace( [
+	'$a = wsRequest( $where, $crm ); $row = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid );
+	WsStall::arm( $where. "/public/images/". $imageA, $dir. "/first-there", $dir. "/first-go", [ [ $where. "/public/images/". $firstB, $dir. "/second-there", $dir. "/second-go" ] ] );
+	try { $got = \Nino\Modules\CrmWorkshops\Banner::seen( $a, $row ); } finally { WsStall::off(); }
+	wsResult( [ array_values( $got["urls"] ), (string) $got["row"]["image"] ] );',
+	'$until = microtime( true ) + 10; while( is_file( $dir. "/first-there" ) === false && microtime( true ) < $until ) usleep( 200 );
+	$a = wsRequest( $where ); \Nino\Modules\CrmWorkshops\Store::setImage( $a, $uid, $imageA, (string) $stagedB["image"] ); \Nino\Modules\CrmWorkshops\Banner::publish( $a, $stagedB );
+	\Nino\Modules\CrmWorkshops\Banner::sweep( $a, $uid, [ \Nino\Modules\CrmWorkshops\Banner::stem( (string) $stagedB["image"] ) ], time() + 60 ); touch( $dir. "/first-go" );
+	while( is_file( $dir. "/second-there" ) === false && microtime( true ) < $until ) usleep( 200 );
+	$stagedC = \Nino\Modules\CrmWorkshops\Banner::stage( $a, $uid, (string) file_get_contents( wsPicture( 1700, 800, "png", 53 ) ) );
+	\Nino\Modules\CrmWorkshops\Store::setImage( $a, $uid, (string) $stagedB["image"], (string) $stagedC["image"] ); \Nino\Modules\CrmWorkshops\Banner::publish( $a, $stagedC );
+	\Nino\Modules\CrmWorkshops\Banner::sweep( $a, $uid, [ \Nino\Modules\CrmWorkshops\Banner::stem( (string) $stagedC["image"] ) ], time() + 60 ); touch( $dir. "/second-go" ); wsResult( (string) $stagedC["image"] );',
+], [ 'where' => $where5, 'crm' => $crm5, 'uid' => $twice, 'imageA' => $imageA, 'stagedB' => $stagedB, 'firstB' => (string) array_values( $stagedB['files'] )[0] ] );
+check( 'a reader that is overtaken twice - the set it read is replaced while it looks at its files, and the set that replaced it is replaced while it looks at those - answers the set that stands: three addresses of it, and its row', is_string( $results[1] ?? null ) === true && ( $results[0][1] ?? '' ) === $results[1] && count( $results[0][0] ?? [] ) === 3 && count( array_filter( (array) ( $results[0][0] ?? [] ), static fn( string $url ): bool => str_contains( $url, '/'. substr( \Nino\Modules\CrmWorkshops\Banner::stem( (string) $results[1] ), -8 ). '.' ) === true ) ) === 3 );
+ninoWarnings();
 
 // The ways a file is given its name: a hard link, a rename, a copy and a delete - each gives it, and none replaces a name that is taken
 foreach( [ 'link', 'rename', 'copy' ] as $way ) {
@@ -1473,25 +1741,86 @@ $line = static function( array $a, string $key = 'workshops-mail' ): array {
 $GLOBALS['wsCronWhere'] = $where6;
 $GLOBALS['wsCronAdmin'] = $admin6;
 $cron = static fn( int $at ): array => wsBody( $where6, $admin6, 'crm-workshops/cron', [], [ 'set' => [ './nino/mail/now' => $at ] ] );
+// A sentence of the line as the surface says it, in the language of the account, with the values filled in: the pins ask for the sentence itself, never for words of it
+$said = static function( string $key, string ...$values ) use ( $where6, $admin6 ): string { $a = wsRequest( $where6, $admin6 ); return vsprintf( \Nino\Modules\Crm\Surface\Texts::word( $a, $key ), $values ); };
 $empty = $cron( WS_T0 );
-check( 'an outbox with nothing in it is quiet - the state says nothing can be judged - and the line of the status is a hint with no fix, in the state of a thing still to do', $empty['outbox']['state'] === 'quiet' && $empty['outbox']['waiting'] === 0 && $empty['outbox']['oldest'] === null && $line( [ './nino/mail/now' => WS_T0 ] )['state'] === 'other' && $line( [ './nino/mail/now' => WS_T0 ] )['hint'] === true && $line( [ './nino/mail/now' => WS_T0 ] )['fixable'] === false );
+check( 'an outbox with nothing in it and no run of the command noted: the state is never - that the cron job has not run is known although nothing waits - and the line of the status is a hint with no fix, in the state of a thing that is missing', $empty['outbox']['state'] === 'never' && $empty['outbox']['last'] === null && $empty['outbox']['waiting'] === 0 && $empty['outbox']['oldest'] === null && $line( [ './nino/mail/now' => WS_T0 ] )['state'] === 'missing' && $line( [ './nino/mail/now' => WS_T0 ] )['hint'] === true && $line( [ './nino/mail/now' => WS_T0 ] )['fixable'] === false );
+wsRan( $where6, WS_T0 );
+check( 'the command of the outbox ran and nothing waits: the state is running with the minute of the run and the minutes a run may be old - and the line of the status is ok, which it can say where a run is known', ( static function() use ( $cron, $line ): bool { $c = $cron( WS_T0 )['outbox']; $l = $line( [ './nino/mail/now' => WS_T0 ] ); return $c['state'] === 'running' && $c['last'] === date( 'Y-m-d H:i', WS_T0 ) && $c['stale'] === 15 && $c['waiting'] === 0 && $l['state'] === 'ok' && str_contains( (string) $l['detail'], $c['last'] ) === true; } )() );
+check( '...and the run of a cron job that stays away is old when it is older than the kernel lets it be: at the limit it is running, a second later it stalled - and with nothing waiting the line is missing, not stuck', ( static function() use ( $cron, $line ): bool { return $cron( WS_T0 + \Nino\Mail::CRON_STALE )['outbox']['state'] === 'running' && $cron( WS_T0 + \Nino\Mail::CRON_STALE + 1 )['outbox']['state'] === 'stalled' && $line( [ './nino/mail/now' => WS_T0 + \Nino\Mail::CRON_STALE ] )['state'] === 'ok' && $line( [ './nino/mail/now' => WS_T0 + \Nino\Mail::CRON_STALE + 1 ] )['state'] === 'missing'; } )() );
+check( '...an empty outbox is only said to be empty where the cron job ran in time: where no run is noted and where the run stayed away the sentence of an empty outbox is not in the line', str_contains( (string) $line( [ './nino/mail/now' => WS_T0 + \Nino\Mail::CRON_STALE + 1 ] )['detail'], $said( 'workshops.cron.empty' ) ) === false && str_contains( (string) $line( [ './nino/mail/now' => WS_T0 + \Nino\Mail::CRON_STALE ] )['detail'], $said( 'workshops.cron.empty' ) ) === true );
 wsPost( $where6, $admin6, 'crm-workshops/message-send', [ 'uid' => $cronEvent, 'key' => 'cron-key-0001', 'subject' => 'Takt', 'text' => 'x', 'audience' => 'confirmed' ], [ 'set' => $now + [ './nino/mail/now' => WS_T0 ] ] );
-check( 'with 100 mails waiting and nothing to tell whether anything delivers them - the oldest is a few minutes old, which a good cron job and none both look like - the state is unknown and the line is never ok: it says what waits and how long it needs at the pace, and not that it runs', ( static function() use ( $cron, $line ): bool { $c = $cron( WS_T0 + 120 ); $l = $line( [ './nino/mail/now' => WS_T0 + 120 ] ); return $c['outbox']['state'] === 'unknown' && $c['outbox']['waiting'] === 100 && $c['outbox']['minutes'] === 5 && $c['outbox']['clock'] === false && $c['outbox']['age'] >= 120 && $c['outbox']['age'] < 180 && $l['state'] === 'other' && str_contains( (string) $l['detail'], '20' ) === true; } )() );
-check( '...the same an hour later with no run in between: still unknown - a mail can wait for its next try as long as the tries take, and the line does not say stuck for it', ( static function() use ( $cron, $line ): bool { return $cron( WS_T0 + 3000 )['outbox']['state'] === 'unknown' && $line( [ './nino/mail/now' => WS_T0 + 3000 ] )['state'] === 'other'; } )() );
-check( 'a clock that was set back, so that it stands before the minute the oldest mail was queued, can judge nothing: unknown, no age, and a sentence that says so - not a delivery that runs and not one that does not', ( static function() use ( $cron, $line ): bool { $c = $cron( WS_T0 - 3600 ); $l = $line( [ './nino/mail/now' => WS_T0 - 3600 ] ); return $c['outbox']['state'] === 'unknown' && $c['outbox']['clock'] === true && $c['outbox']['age'] === null && $l['state'] === 'other' && $l['detail'] !== $line( [ './nino/mail/now' => WS_T0 + 120 ] )['detail']; } )() );
+check( 'with 100 mails waiting and the cron job in time: the state is running, the mails that wait are counted with the pace and the minutes the rest needs, and the line is ok and says them - a run of the command is the knowledge, whatever the age of the mails is', ( static function() use ( $cron, $line ): bool { $c = $cron( WS_T0 + 120 )['outbox']; $l = $line( [ './nino/mail/now' => WS_T0 + 120 ] ); return $c['state'] === 'running' && $c['waiting'] === 100 && $c['minutes'] === 5 && $c['pace'] === 20 && $l['state'] === 'ok' && str_contains( (string) $l['detail'], '100' ) === true && str_contains( (string) $l['detail'], '20' ) === true; } )() );
+check( '...that line says what waits and how long the rest needs - and not that nothing waits: the sentences of the waiting mails (their number and the oldest) and of the pace are in it, the sentence of an empty outbox is not', ( static function() use ( $cron, $line, $said ): bool { $c = $cron( WS_T0 + 120 )['outbox']; $d = (string) $line( [ './nino/mail/now' => WS_T0 + 120 ] )['detail']; return str_contains( $d, $said( 'workshops.cron.waiting', '100', (string) $c['oldest'] ) ) === true && str_contains( $d, $said( 'workshops.cron.pace', '20', '5' ) ) === true && str_contains( $d, $said( 'workshops.cron.empty' ) ) === false; } )() );
+check( '...the run that stays away while mails wait is stalled, and the line says stuck, with the minute of the last run and the number of minutes in the sentence; at the limit itself it is not', ( static function() use ( $cron, $line ): bool { $c = $cron( WS_T0 + \Nino\Mail::CRON_STALE + 1 )['outbox']; $l = $line( [ './nino/mail/now' => WS_T0 + \Nino\Mail::CRON_STALE + 1 ] ); return $c['state'] === 'stalled' && $c['waiting'] === 100 && $l['state'] === 'stuck' && str_contains( (string) $l['detail'], $c['last'] ) === true && str_contains( (string) $l['detail'], '15' ) === true && $line( [ './nino/mail/now' => WS_T0 + \Nino\Mail::CRON_STALE ] )['state'] === 'ok'; } )() );
+check( '...a run that stays away is told with the mails that wait and without the pace, which says nothing of a cron job that does not run: the sentence of the waiting mails is in the line, the sentence of the pace is not, and the sentence of a run in time is not', ( static function() use ( $cron, $line, $said ): bool { $c = $cron( WS_T0 + \Nino\Mail::CRON_STALE + 1 )['outbox']; $d = (string) $line( [ './nino/mail/now' => WS_T0 + \Nino\Mail::CRON_STALE + 1 ] )['detail']; return str_contains( $d, $said( 'workshops.cron.waiting', '100', (string) $c['oldest'] ) ) === true && str_contains( $d, $said( 'workshops.cron.pace', '20', '5' ) ) === false && str_contains( $d, $said( 'workshops.cron.running', (string) $c['last'], '15' ) ) === false; } )() );
+check( 'a clock that was set back, so that the note of the last run lies ahead of it, can judge nothing: the state is ahead - not running, no period of time is claimed - and the line is missing, with the minute of the note and a sentence that says that nothing can be judged', ( static function() use ( $cron, $line, $said ): bool { $c = $cron( WS_T0 - 3600 )['outbox']; $l = $line( [ './nino/mail/now' => WS_T0 - 3600 ] ); $d = (string) $l['detail']; return $c['state'] === 'ahead' && $c['last'] === date( 'Y-m-d H:i', WS_T0 ) && $l['state'] === 'missing' && str_contains( $d, $said( 'workshops.cron.ahead', (string) $c['last'] ) ) === true && str_contains( $d, $said( 'workshops.cron.running', (string) $c['last'], '15' ) ) === false && str_contains( $d, $said( 'workshops.cron.pace', '20', '5' ) ) === false && $cron( WS_T0 )['outbox']['state'] === 'running'; } )() );
 $GLOBALS['wsTransport'] = false;
 
-for( $at = WS_T0 + 120; $at <= WS_T0 + 3600; $at += 60 )
+for( $at = WS_T0 + 120; $at <= WS_T0 + 3600; $at += 60 ) {
 	wsDeliver( $where6, $at, 100 );
+	wsRan( $where6, $at );
+}
 
 $GLOBALS['wsTransport'] = true;
-check( 'a cron job that runs every minute for an hour while the transport refuses the mails leaves them waiting for their next tries (a minute, five, thirty): that is no sign of a missing cron job - the state is not stalled and the line is not stuck', ( static function() use ( $cron, $line ): bool { $c = $cron( WS_T0 + 3600 ); return $c['outbox']['waiting'] === 100 && $c['outbox']['state'] === 'unknown' && $line( [ './nino/mail/now' => WS_T0 + 3600 ] )['state'] === 'other'; } )() );
-check( '...and a mail that waits longer than every try of the outbox takes together and the pace - about fifteen hours - is not tried at all: stalled, and the line says stuck', ( static function() use ( $cron, $line ): bool { $c = $cron( WS_T0 + 60000 ); return $c['outbox']['state'] === 'stalled' && $line( [ './nino/mail/now' => WS_T0 + 60000 ] )['state'] === 'stuck'; } )() );
+check( 'a cron job that runs every minute for an hour while the transport refuses the mails leaves them waiting for their next tries (a minute, five, thirty): that is no sign of a missing cron job - the state is running and the line is ok', ( static function() use ( $cron, $line ): bool { $c = $cron( WS_T0 + 3600 )['outbox']; return $c['waiting'] === 100 && $c['state'] === 'running' && $line( [ './nino/mail/now' => WS_T0 + 3600 ] )['state'] === 'ok'; } )() );
+check( '...and the same mails with no run since - the cron job stopped - are told so a quarter of an hour on, and not before: the state is stalled and the line says stuck', ( static function() use ( $cron, $line ): bool { return $cron( WS_T0 + 3600 + \Nino\Mail::CRON_STALE )['outbox']['state'] === 'running' && $cron( WS_T0 + 3600 + \Nino\Mail::CRON_STALE + 1 )['outbox']['state'] === 'stalled' && $cron( WS_T0 + 60000 )['outbox']['waiting'] === 100 && $line( [ './nino/mail/now' => WS_T0 + 60000 ] )['state'] === 'stuck'; } )() );
 $told = $line( [ './nino/mail/now' => WS_T0 + 60000 ] );
-check( 'the sentence of the line is a sentence in the language of the account, with the numbers in it, and no key of a word', is_string( $told['detail'] ) === true && str_contains( $told['detail'], '100' ) === true && str_starts_with( $told['label'], 'workshops.' ) === false && str_starts_with( $told['detail'], 'workshops.' ) === false );
-for( $i = 0; $i < 7; $i++ )
+check( 'the sentence of the line is a sentence in the language of the account, with the numbers in it, and no key of a word', is_string( $told['detail'] ) === true && str_contains( $told['detail'], '100' ) === true && str_starts_with( $told['label'], 'workshops.' ) === false && str_starts_with( $told['detail'], 'workshops.' ) === false && preg_match( '/%[sd]|workshops\.cron/', $told['detail'] ) !== 1 );
+for( $i = 0; $i < 7; $i++ ) {
 	wsDeliver( $where6, WS_T0 + 100000 + $i * 70, 100 );
-check( 'a delivery that runs empties the outbox of the wave and the state is quiet again', $cron( WS_T0 + 110000 )['outbox']['waiting'] === 0 && $cron( WS_T0 + 110000 )['outbox']['state'] === 'quiet' );
+	wsRan( $where6, WS_T0 + 100000 + $i * 70 );
+}
+check( '...and the line of an outbox that is empty says so, in the sentence of an empty outbox', str_contains( (string) $line( [ './nino/mail/now' => WS_T0 + 100000 + 6 * 70 + 60 ] )['detail'], $said( 'workshops.cron.empty' ) ) === true );
+check( 'a delivery that runs empties the outbox of the wave: nothing waits, nothing was given up on, and the cron job that ran is running', ( static function() use ( $cron, $line ): bool { $c = $cron( WS_T0 + 100000 + 6 * 70 + 60 )['outbox']; return $c['waiting'] === 0 && $c['failed'] === 0 && $c['state'] === 'running' && $line( [ './nino/mail/now' => WS_T0 + 100000 + 6 * 70 + 60 ] )['state'] === 'ok'; } )() );
+
+// Mails that the transport refuses until the outbox gives up on them: the cron job runs, and the mails are failed - a run is no sign that a mail was delivered
+$failEvent = wsMake( $where6, $admin6, [ 'title' => 'Aufgegeben', 'capacity' => 10 ] );
+wsPeople( $where6, $failEvent, 3, 'g' );
+$GLOBALS['wsTransport'] = false;
+wsPost( $where6, $admin6, 'crm-workshops/message-send', [ 'uid' => $failEvent, 'key' => 'cron-key-0002', 'subject' => 'Zweite', 'text' => 'x', 'audience' => 'confirmed' ], [ 'set' => $now + [ './nino/mail/now' => WS_T0 + 200000 ] ] );
+
+foreach( [ 0, 100, 500, 2400, 9700, 53000 ] as $step ) {
+	wsDeliver( $where6, WS_T0 + 200000 + $step, 100 );
+	wsRan( $where6, WS_T0 + 200000 + $step );
+}
+
+$GLOBALS['wsTransport'] = true;
+$failedAt = WS_T0 + 200000 + 53000;
+check( 'mails that the outbox gave up on while the cron job runs: the state is running, the mails are counted as failed and nothing waits - and the line is failed, with the number in its sentence', ( static function() use ( $cron, $line, $failedAt ): bool { $c = $cron( $failedAt )['outbox']; $l = $line( [ './nino/mail/now' => $failedAt ] ); return $c['state'] === 'running' && $c['waiting'] === 0 && $c['failed'] === 3 && $l['state'] === 'failed' && preg_match( '/(?<![\d:-])3(?![\d:-])/', (string) $l['detail'] ) === 1; } )() );
+check( 'a file of the outbox that is there and cannot be read is no empty outbox: the line is unreadable, it says that the file cannot be read and does not say that nothing waits - and where the cron job stayed away it is missing, with the same sentence', ( static function() use ( $where6, $line, $said, $failedAt ): bool {
+	$a = wsRequest( $where6 );
+	WsStall::unreadable( \Nino\Filesystem::path( $a, \Nino\MailQueue::FAILED ) );
+
+	try {
+		$l = $line( [ './nino/mail/now' => $failedAt ] );
+		$stayed = $line( [ './nino/mail/now' => $failedAt + \Nino\Mail::CRON_STALE + 1 ] );
+		$outbox = wsBody( $where6, $GLOBALS['wsCronAdmin'], 'crm-workshops/cron', [], [ 'set' => [ './nino/mail/now' => $failedAt ] ] )['outbox'] ?? [];
+	}
+	finally {
+		WsStall::off();
+	}
+
+	ninoWarnings();
+
+	return $outbox['unreadable'] === true && $outbox['waiting'] === 0 && $outbox['state'] === 'running' && $l['state'] === 'unreadable' && str_contains( (string) $l['detail'], $said( 'workshops.cron.unreadable' ) ) === true && str_contains( (string) $l['detail'], $said( 'workshops.cron.empty' ) ) === false && $stayed['state'] === 'missing' && str_contains( (string) $stayed['detail'], $said( 'workshops.cron.unreadable' ) ) === true;
+} )() );
+check( '...and with the cron job gone the line says what is the larger fault: missing, with the failed mails in the sentence still', ( static function() use ( $line, $failedAt ): bool { $l = $line( [ './nino/mail/now' => $failedAt + \Nino\Mail::CRON_STALE + 1 ] ); return $l['state'] === 'missing' && $l['failed'] === 3 && preg_match( '/(?<![\d:-])3(?![\d:-])/', (string) $l['detail'] ) === 1; } )() );
+
+// Mails that wait where no run of the command was ever noted: the line says what waits and nothing of a pace or of an empty outbox
+[ $whereN, $sessionsN ] = wsWorld( 'cronnever' );
+$adminN = $sessionsN['admin@example.org'];
+$neverEvent = wsMake( $whereN, $adminN, [ 'title' => 'Nie', 'capacity' => 50 ] );
+wsPeople( $whereN, $neverEvent, 7, 'n' );
+wsPost( $whereN, $adminN, 'crm-workshops/message-send', [ 'uid' => $neverEvent, 'key' => 'cron-key-0003', 'subject' => 'Nie', 'text' => 'x', 'audience' => 'confirmed' ], [ 'set' => $now + [ './nino/mail/now' => WS_T0 ] ] );
+check( 'mails that wait while no run of the command is noted: the state is never and the line is missing - its sentence names the mails that wait and the oldest, and has neither the sentence of the pace nor that of an empty outbox nor that of a run', ( static function() use ( $whereN, $adminN, $said ): bool {
+	$status = wsBody( $whereN, $adminN, 'crm/status', [], [ 'set' => [ './nino/mail/now' => WS_T0 + 120 ] ] );
+	$l = array_values( array_filter( $status['lines'] ?? [], static fn( array $one ): bool => $one['key'] === 'workshops-mail' ) )[0] ?? [];
+	$c = wsBody( $whereN, $adminN, 'crm-workshops/cron', [], [ 'set' => [ './nino/mail/now' => WS_T0 + 120 ] ] )['outbox'] ?? [];
+	$d = (string) ( $l['detail'] ?? '' );
+
+	return ( $c['state'] ?? '' ) === 'never' && $c['waiting'] === 7 && ( $l['state'] ?? '' ) === 'missing' && str_contains( $d, $said( 'workshops.cron.waiting', '7', (string) $c['oldest'] ) ) === true && str_contains( $d, $said( 'workshops.cron.pace', '20', '1' ) ) === false && str_contains( $d, $said( 'workshops.cron.empty' ) ) === false;
+} )() );
 
 $a = wsRequest( $where6 );
 $real = \Nino\Modules\CrmWorkshops\Cron::entry( $a, 'cli', '/usr/local/bin/php8.3' );

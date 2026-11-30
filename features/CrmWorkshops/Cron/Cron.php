@@ -4,16 +4,13 @@ declare(strict_types=1);
 namespace Nino\Modules\CrmWorkshops {
 
 	/**
-	 *	Cron		Whether the outbox of the kernel is delivered regularly, and the entry of the crontab that does it. A round mail to the people of an event is a wave of mails of the kind OWNER, which the outbox delivers
+	 *	Cron		Whether the cron job of the outbox of the kernel runs, and the entry of the crontab that does it. A round mail to the people of an event is a wave of mails of the kind OWNER, which the outbox delivers
 	 *						at a pace of MailQueue::OWNER_BURST at once and one for each MailQueue::OWNER_GAP seconds - 20 a minute for a cron job that runs every minute: 200 mails need ten runs, 500 need twenty-five. Without a cron
 	 *						job a request of the site delivers a few mails after its response and never more than the pace allows, so that a wave of a site that is not visited waits for the next visitor.
 	 *
-	 *						What the kernel says in public of its outbox is \Nino\Mail::queued() - how many mails wait, how many were given up on, the minute the oldest that waits was queued - and nothing of the last run of a
-	 *						command: nothing says that a cron job ran. So the line claims what it knows and no more. It says stalled only for a mail that waits longer than any mail can wait that is delivered by a cron job and
-	 *						tried again at the intervals of the kernel (MailQueue::BACKOFF) at the pace - a mail that waits for its next try after a failure is no sign of a missing cron job. It says unknown for every other
-	 *						outbox that holds mails - mails wait, and whether anything delivers them cannot be told from here, as little as that nothing does - and for a clock that stands before the minute the oldest mail was
-	 *						queued (set back: no age can be told). Where nothing waits there is nothing to judge (quiet) - an empty outbox is what a site with a good cron job and one with none both look like. Nothing here says
-	 *						ok. The entry is the one the manual of the kernel gives, made of what the
+	 *						The command of the outbox notes the second of each of its runs, and \Nino\Mail::cron() answers it: so the state says what is known and no more - never (no run is noted: \Nino\Mail::cron() answers null for a command that has not run, for a project with no folder to note it in and for a note that cannot be read alike, so no more is said), ahead (the note lies ahead of the clock: it was set back or the note is from a machine with another clock, and no age can be told), stalled (the last run is older than \Nino\Mail::CRON_STALE seconds: it stayed away) or running (the last run is not older than that) - and says it of an outbox that holds no
+	 *						mail as well as of one that does. A run says nothing of the mails: what waits, what was given up on and whether a file of the outbox cannot be read are facts beside the state, never the state - a
+	 *						mail that waits for its next try after a failure is no sign of a missing cron job, and a cron job that runs is no sign that every mail was delivered. The dashboard of the kernel says nothing of a note that lies ahead of the clock and gives it no tolerance; neither does this: a note that lies ahead at all is ahead, never a run that is fresh. The entry is the one the manual of the kernel gives, made of what the
 	 *						kernel knows of this installation: the path of the command below the kernel that is running, the directories the entry point of the site defines (NINO_PRIVATE_DIR and the others, where it defines them), and the
 	 *						PHP of the command line - the binary that runs this request where this request is the command line, else the word php with the sentence that the path is the hoster's to check: under php-fpm or Apache
 	 *						PHP_BINARY is the binary of the web server and no command line, and the directory of the PHP of this build (PHP_BINDIR) may hold a php that another version has taken the name of. A crontab reads
@@ -24,11 +21,8 @@ namespace Nino\Modules\CrmWorkshops {
 	 */
 	class Cron {
 
-		/**	The states of the outbox as the page tells them	*/
-		public const array STATES = [ 'quiet', 'unknown', 'stalled', 'failed', 'unreadable' ];
-
-		/**	How long the oldest mail that waits may be older than the pace and the tries need, in seconds, before the outbox counts as not delivered: a run that is late, a request that finds the mail due	*/
-		public const int GRACE = 300;
+		/**	The states of the cron job as the page tells them	*/
+		public const array STATES = [ 'never', 'ahead', 'stalled', 'running' ];
 
 		/**	The command of the outbox below the root of the kernel	*/
 		public const string COMMAND = '_nino/Nino/MailQueue/deliver.php';
@@ -37,11 +31,11 @@ namespace Nino\Modules\CrmWorkshops {
 		public const array DIRECTORIES = [ 'NINO_PRIVATE_DIR', 'NINO_CONFIG_DIR', 'NINO_APP_DIR', 'NINO_FEATURES_DIR' ];
 
 		/**
-		 *	What the outbox looks like now
+		 *	What the cron job and the outbox look like at the time of the call
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											state (one of STATES), waiting, failed, oldest (the minute, 'Y-m-d H:i', or null), age (seconds the oldest has waited, null for none or for a clock that stands before it), clock (true where it does), pace (mails a minute the outbox delivers of the owner's), minutes (how long the mails that wait need at that pace, at the most: the others that wait are not of the owner)
+		 *	@return 	array											state (one of STATES), last (the minute of the last run, 'Y-m-d H:i', or null for never), stale (minutes a run may be old and still count as one), waiting, failed, unreadable (true where a file of the outbox cannot be read: what is counted is what could be read), oldest (the minute, 'Y-m-d H:i', or null), pace (mails a minute the outbox delivers of the owner's), minutes (how long the mails that wait need at that pace, at the most: the others that wait are not of the owner)
 		 */
 		public static function state( array &$appData ): array {
 
@@ -49,22 +43,25 @@ namespace Nino\Modules\CrmWorkshops {
 			$pace = intdiv( 60, max( 1, \Nino\MailQueue::OWNER_GAP ) );
 			$waiting = (int) $counts['waiting'];
 			$oldest = is_string( $counts['oldest'] ) === true ? $counts['oldest'] : null;
-			$queued = $oldest === null ? false : strtotime( $oldest );
-			$now = \Nino\MailQueue::now( $appData );
-
-			// The minute is cut to the minute: a mail queued at 10:00:59 is 'queued' at 10:00, so a clock that is a minute before it is still the same minute
-			$clock = $queued !== false && $queued > $now + 60;
-			$age = $queued === false || $clock === true ? null : max( 0, $now - $queued );
-			$minutes = (int) ceil( $waiting / $pace );
-			$longest = (int) array_sum( \Nino\MailQueue::BACKOFF ) + $minutes * 60 + self::GRACE + 60;
+			$last = \Nino\Mail::cron( $appData );
 			$state = match( true ) {
-				$counts['unreadable'] === true => 'unreadable',
-				$waiting === 0 => (int) $counts['failed'] > 0 ? 'failed' : 'quiet',
-				$age !== null && $age > $longest => 'stalled',
-				default => 'unknown',
+				$last === null => 'never',
+				$last > \Nino\MailQueue::now( $appData ) => 'ahead',
+				\Nino\MailQueue::now( $appData ) - $last > \Nino\Mail::CRON_STALE => 'stalled',
+				default => 'running',
 			};
 
-			return [ 'state' => $state, 'waiting' => $waiting, 'failed' => (int) $counts['failed'], 'oldest' => $oldest, 'age' => $age, 'clock' => $clock, 'pace' => $pace, 'minutes' => $minutes ];
+			return [
+				'state'			=> $state,
+				'last'			=> $last === null ? null : date( 'Y-m-d H:i', $last ),
+				'stale'			=> intdiv( \Nino\Mail::CRON_STALE, 60 ),
+				'waiting'		=> $waiting,
+				'failed'		=> (int) $counts['failed'],
+				'unreadable'	=> $counts['unreadable'] === true,
+				'oldest'		=> $oldest,
+				'pace'			=> $pace,
+				'minutes'		=> (int) ceil( $waiting / $pace ),
+			];
 		}
 
 		/**

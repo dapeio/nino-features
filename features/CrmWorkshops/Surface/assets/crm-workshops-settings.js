@@ -1,6 +1,6 @@
 /**
  *	Workshops settings		The tab "Workshops" of the settings of the CRM, the third script of the package crm-workshops: one section, the outbox. A message to the people of an event is a wave of mails of the owner that the outbox of
- *												the kernel delivers at a pace - 20 a minute for a cron job that runs every minute, so that 200 mails need ten runs -, and the section says whether it looks as if the outbox is delivered regularly and gives the
+ *												the kernel delivers at a pace - 20 a minute for a cron job that runs every minute, so that 200 mails need ten runs -, and the section says when the cron job of the outbox last ran, what waits in it, and gives the
  *												entry of the crontab that does it, made of what the server knows of this installation (crm-workshops/cron). It also tells the logbook how to say what the package wrote there, in the words of the page.
  *												What is typed is nothing: the section has no field to save, and the entry is text. Nothing that is read is written as markup.
  */
@@ -83,12 +83,29 @@
 
 			lead.textContent = t( 'settings.lead', pace, Math.ceil( 200 / pace ), Math.ceil( 500 / pace ) );
 
-			// The sentence of each state names what it needs, in the order the status line of the CRM names them: nothing here says ok, for nothing here knows it
-			const key = outbox.state === 'unknown' && outbox.clock === true ? 'clock' : outbox.state;
-			const params = { unknown : [ outbox.waiting, outbox.oldest === null ? '' : outbox.oldest, pace, outbox.minutes ], clock : [ outbox.oldest === null ? '' : outbox.oldest ], stalled : [ outbox.waiting, outbox.oldest === null ? '' : outbox.oldest ], failed : [ outbox.failed ], quiet : [ Math.ceil( 200 / pace ), pace ] }[key] ?? [];
+			// What is known, in the order the status line of the CRM names it: when the cron job last ran, what waits, what was given up on. A run says nothing of the mails and the mails say nothing of the run
+			const oldest = outbox.oldest === null ? '' : outbox.oldest;
+			const last = outbox.last === null ? '' : outbox.last;
+			const bits = [ outbox.state === 'never' ? t( 'cron.never', Math.ceil( 200 / pace ), pace ) : ( outbox.state === 'ahead' ? t( 'cron.ahead', last ) : t( 'cron.'+ outbox.state, last, outbox.stale ) ) ];
 
-			state.textContent = t( 'cron.'+ key, ...params );
-			state.classList.toggle( 'bad', outbox.state === 'stalled' || outbox.state === 'failed' || outbox.state === 'unreadable' );
+			if( outbox.waiting > 0 )
+				bits.push( t( 'cron.waiting', outbox.waiting, oldest ) );
+
+			if( outbox.waiting > 0 && outbox.state === 'running' )
+				bits.push( t( 'cron.pace', pace, outbox.minutes ) );
+
+			// What cannot be read is not empty
+			if( outbox.waiting === 0 && outbox.state === 'running' && outbox.unreadable === false )
+				bits.push( t( 'cron.empty' ) );
+
+			if( outbox.failed > 0 )
+				bits.push( t( 'cron.failed', outbox.failed ) );
+
+			if( outbox.unreadable === true )
+				bits.push( t( 'cron.unreadable' ) );
+
+			state.textContent = bits.join( ' ' );
+			state.classList.toggle( 'bad', outbox.state === 'stalled' || ( outbox.state === 'never' && outbox.waiting > 0 ) || outbox.failed > 0 || outbox.unreadable === true );
 
 			// A path with a control character has no entry: the sentence says why, and nothing is offered to copy
 			if( entry.line === null ) {

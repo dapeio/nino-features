@@ -29,7 +29,7 @@ namespace Nino\Modules\CrmWorkshops {
 	 *						crm-workshops/checkin-set				uid, id, attended (true or false: the state to reach, not a toggle) -> the check-in; a person of the waiting list who is ticked off is confirmed, and no mail goes out
 	 *						crm-workshops/checkin-lookup		uid, email -> what the person who joins on the day is shown: listed (ticked off by the next action), known (the name cut short, the terms of the event) or new (the form of a client, the terms), with the hash of the terms
 	 *						crm-workshops/checkin-add				uid, email, terms, terms_shown and the fields of a client -> the check-in, or the fields to put right (errors); the person joins confirmed and ticked off, the client is found or made as the sign-up does it, and no mail goes out
-	 *						crm-workshops/cron							-> whether the outbox of the kernel is delivered regularly, and the entry of the crontab that does it (Cron)
+	 *						crm-workshops/cron							-> when the cron job of the outbox of the kernel last ran, what waits in the outbox, and the entry of the crontab that does it (Cron)
 	 *
 	 *						What comes back of the owner's text is text: the answer is JSON, the page writes it with textContent, nothing here puts it into markup or into a line of the log (the log names the uid).
 	 *
@@ -1011,7 +1011,7 @@ namespace Nino\Modules\CrmWorkshops {
 		}
 
 		/**
-		 *	Whether the outbox of the kernel is delivered regularly, and the entry of the crontab that does it
+		 *	When the cron job of the outbox of the kernel last ran, what waits in the outbox, and the entry of the crontab that does it
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -1463,7 +1463,7 @@ namespace Nino\Modules\CrmWorkshops {
 		 */
 		private static function summary( array &$appData, array $row, int $clock, array $counts ): array {
 
-			$urls = Banner::urls( $appData, (string) $row['image'] );
+			$urls = Banner::seen( $appData, $row )['urls'];
 
 			return [
 				'uid'         => $row['uid'],
@@ -1495,7 +1495,10 @@ namespace Nino\Modules\CrmWorkshops {
 			$images = [];
 			$counted = Registrations::counts( $appData, (int) $row['id'] );
 
-			foreach( Banner::urls( $appData, (string) $row['image'] ) as $width => $url )
+			// The row the pictures belong to: the text for those who cannot see them is of the same set
+			[ 'urls' => $urls, 'row' => $row ] = Banner::seen( $appData, $row );
+
+			foreach( $urls as $width => $url )
 				$images[] = [ 'width' => $width, 'url' => $url ];
 
 			return [
