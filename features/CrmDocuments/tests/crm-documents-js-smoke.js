@@ -239,6 +239,8 @@ function world( options ) {
 		// A picture is posted as a form: the action, the data and the file as its fields
 		navigator : opts.clipboard === undefined && opts.iosStandalone !== true ? undefined : Object.assign( opts.clipboard === undefined ? {} : { clipboard : opts.clipboard }, opts.iosStandalone === true ? { standalone : true } : {} ),
 		Event : function Event( type ) { this.type = type },
+		// The source of random numbers of the browser, which the page makes the mark of a new draft with; a test says it is not there
+		crypto : opts.crypto === false ? undefined : ( opts.crypto === 'fixed' ? { getRandomValues : function( bytes ) { for( let at = 0; at < bytes.length; at++ ) bytes[at] = at; return bytes } } : require( 'crypto' ).webcrypto ),
 		FormData : function FormData() {
 			const fields = [];
 			this.fields = fields;
@@ -676,6 +678,11 @@ const yes = function( w ) {
 	check( 'every member of the object of a page the script uses is declared by the core: '+ [ ...usedPage ].filter( function( one ) { return pageMembers.has( one ) === false } ).join( ', ' ), [ ...usedPage ].every( function( one ) { return pageMembers.has( one ) } ) );
 	check( 'it posts to the actions of the package, to the settings of the core and to three reads of the core, and to no other: '+ ( script.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).filter( function( name, at, list ) { return list.indexOf( name ) === at } ).join( ' ' ),
 		( script.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).filter( function( name, at, list ) { return list.indexOf( name ) === at } ).every( function( name ) { return /^'(crm-documents\/(list|get|save|remove|finalise|state|from-offer|credit|copy|project|figures|templates|remind|restore-file)|crm\/settings-(get|save)|crm-clients\/get|crm-projects\/list)'$/.test( name ) } ) );
+	// The cards of the lines of a document: the grid names areas, and a cell with no area of its own is placed after the one before it, which put a price into the first column (measured at 320 and 390 px); the phone is the width
+	// of the core (759 px), not the next pixel
+	check( 'the cells of the card of the lines are each placed in the area of their name, and no rule of the sheet makes the phone one pixel wider than the core does', [ 'num', 'title', 'qty', 'unit', 'price', 'rate', 'amount' ].every( function( name ) {
+		return new RegExp( '\\.tbl\\.cards\\[data-cards="lines"\\] td\\[data-col="'+ name+ '"\\] \\{ grid-area: '+ name+ ' \\}' ).test( sheet );
+	} ) && /@media \(max-width: 759px\)/.test( sheet ) && /@media \(max-width: 760px\)/.test( sheet ) === false );
 	check( 'the style sheet has the badges of the states, the editor, the sums, the choice and the lists as cards on the phone, in the tokens of the surface and no colour of its own', /\.b-overdue/.test( sheet ) && /\.tbl\.ed/.test( sheet ) && /\.totals/.test( sheet ) && /\.selection/.test( sheet ) && /data-cards="documents"/.test( sheet ) && /#[0-9a-fA-F]{3,6}\b/.test( sheet ) === false );
 
 	// === A. what it registers
@@ -1085,6 +1092,284 @@ const yes = function( w ) {
 	yes( card );
 	await settle();
 	check( '...and the card is read again', card.last( 'crm-documents/state' ).data.state === 'paid' && card.all( 'crm-documents/get' ).length === 2 );
+
+
+	// === a draft that is made once, what was typed in the notes, a draft that was never stored
+	// The server of the marks: a new draft is made once for its mark, and the second save of a mark is answered with the draft that was made, as it was stored (replayed)
+	const markServer = function( lose ) {
+
+		const held = { saves : [], stored : null, made : 0 };
+		const docOf = function( data, id, version ) {
+			return full( 9, { id : id, category : 'invoice', state : 'draft', version : version, date : data.date, due_date : data.due_date, template_key : data.template_key, inputs : data.inputs, project : data.project, buyer_reference : data.buyer_reference, reverse_charge : data.reverse_charge,
+				client_id : Number( data.client_id ), lines : data.lines.map( function( one, at ) { return line( at + 1, one.title, one.qty === '2,5' ? 2500 : 1000, one.price === '1234,56' ? 123456 : 1000, one.vat_rate, { unit : one.unit, unit_code : one.unit_code } ) } ), erechnung : null } );
+		};
+
+		held.answers = answers( { 'crm-documents/save' : function( data ) {
+
+			held.saves.push( data );
+
+			let replayed = false;
+			let document;
+
+			if( data.id === undefined ) {
+
+				if( held.stored !== null && held.stored.mark === data.mark ) {
+					document = held.stored.document;
+					replayed = true;
+				}
+				else {
+					document = docOf( data, 20, 0 );
+					held.stored = { mark : data.mark, document : document };
+					held.made++;
+				}
+			}
+			else
+				document = docOf( data, Number( data.id ), Number( data.version ) + 1 );
+
+			return held.saves.length <= lose ? 'offline' : [ 200, Object.assign( { document : document, credit_before : null }, replayed ? { replayed : true } : {} ) ];
+		} } );
+
+		return held;
+	};
+	const typeDraft = function( w, title ) {
+		click( w, inMain( w, '#addline' )[0] );
+		type( byId( w, 'f-lines.0.title' ), title, false );
+		type( byId( w, 'f-lines.0.qty' ), '2,5', false );
+		type( byId( w, 'f-lines.0.price' ), '1234,56', false );
+	};
+
+	const lostFirst = markServer( 1 );
+	const lostDraft = open( { hash : '#new-invoice-k1', answers : lostFirst.answers, crypto : 'fixed' } );
+	await settle();
+	typeDraft( lostDraft, 'Mix' );
+	click( lostDraft, inMain( lostDraft, '#save' )[0] );
+	await settle();
+	check( 'a new draft is saved with a mark of 32 hexadecimal characters that the page made, and no id: the answer to this save is lost', lostFirst.saves.length === 1 && lostFirst.saves[0].mark === '000102030405060708090a0b0c0d0e0f' && lostFirst.saves[0].id === undefined && lostDraft.location.hash === '#new-invoice-k1' );
+	click( lostDraft, inMain( lostDraft, '#save' )[0] );
+	await settle();
+	check( '...the next save of the same draft has the same mark and still no id, and it is the draft that the first made: one draft made, the address follows its id, and the head says it is saved', lostFirst.saves.length === 2 && /^[0-9a-f]{32}$/.test( lostFirst.saves[1].mark ) === true && lostFirst.saves[1].mark === lostFirst.saves[0].mark && lostFirst.saves[1].id === undefined && lostFirst.made === 1
+		&& lostDraft.location.hash === '#draft-20' && inMain( lostDraft, '#saved' )[0].textContent.indexOf( 'Gespeichert' ) === 0 && lostFirst.saves.length === 2 );
+	type( byId( lostDraft, 'f-lines.0.title' ), 'Mix 2' );
+	await settle();
+	check( '...from then on a save is made from the version it has, by its id, with no mark', lostFirst.saves.length === 3 && lostFirst.saves[2].id === '20' && lostFirst.saves[2].version === '0' && lostFirst.saves[2].mark === undefined );
+
+	const otherDraft = open( { hash : '#new-invoice-k1', answers : markServer( 0 ).answers } );
+	await settle();
+	typeDraft( otherDraft, 'Mix' );
+	click( otherDraft, inMain( otherDraft, '#save' )[0] );
+	await settle();
+	check( '...and another new draft has a mark of its own', /^[0-9a-f]{32}$/.test( otherDraft.last( 'crm-documents/save' ).data.mark ) === true && otherDraft.last( 'crm-documents/save' ).data.mark !== lostFirst.saves[0].mark );
+
+	// What was typed after the lost save is not what the server holds: the answer that says it is the draft of the lost save does not say the typed text is saved, and the text follows by the id of the draft
+	const lostMoreServer = markServer( 1 );
+	const lostMoreDraft = open( { hash : '#new-invoice-k1', answers : lostMoreServer.answers } );
+	await settle();
+	typeDraft( lostMoreDraft, 'Mix' );
+	click( lostMoreDraft, inMain( lostMoreDraft, '#save' )[0] );
+	await settle();
+	type( byId( lostMoreDraft, 'f-lines.0.title' ), 'Typed after the answer was lost', false );
+	click( lostMoreDraft, inMain( lostMoreDraft, '#save' )[0] );
+	await settle();
+	check( 'a draft whose first save was lost and that was changed before the next save is answered with the draft of the first: its text is not said to be saved, and the text is posted at once by the id of the draft, from the version of that answer',
+		lostMoreServer.saves.length === 3 && lostMoreServer.saves[1].mark === lostMoreServer.saves[0].mark && lostMoreServer.made === 1 && lostMoreServer.saves[2].id === '20' && lostMoreServer.saves[2].version === '0' && lostMoreServer.saves[2].lines[0].title === 'Typed after the answer was lost'
+		&& byId( lostMoreDraft, 'f-lines.0.title' ).value === 'Typed after the answer was lost' && textOf( inMain( lostMoreDraft, '#saved' )[0] ).indexOf( 'Gespeichert' ) === 0 );
+
+	// A browser without random numbers posts no mark, and the draft is saved
+	const bare = markServer( 0 );
+	const noCrypto = open( { hash : '#new-invoice-k1', answers : bare.answers, crypto : false } );
+	await settle();
+	typeDraft( noCrypto, 'Mix' );
+	click( noCrypto, inMain( noCrypto, '#save' )[0] );
+	await settle();
+	check( 'a browser that has no source of random numbers posts no mark, and the draft is saved all the same', bare.saves.length === 1 && Object.prototype.hasOwnProperty.call( bare.saves[0], 'mark' ) === false && noCrypto.location.hash === '#draft-20' );
+
+	// A draft that was never stored is not dropped without a question where something was typed
+	const nothingTyped = open( { hash : '#new-invoice-k1' } );
+	await settle();
+	click( nothingTyped, all( nothingTyped.main, '.head [role="menuitem"]' ).find( function( item ) { return textOf( item ) === texts['doc.editor-delete'] } ) );
+	await settle();
+	check( 'deleting a draft that was never stored and where nothing was typed asks nothing and goes to the list', nothingTyped.dialogs.length === 0 && nothingTyped.location.hash === '#documents' && nothingTyped.all( 'crm-documents/remove' ).length === 0 );
+
+	const typedDraft = open( { hash : '#new-invoice-k1' } );
+	await settle();
+	type( byId( typedDraft, 'f-buyer_reference' ), 'X-9', false );
+	click( typedDraft, all( typedDraft.main, '.head [role="menuitem"]' ).find( function( item ) { return textOf( item ) === texts['doc.editor-delete'] } ) );
+	await settle();
+	check( '...where something was typed it asks first, with the question of leaving the page with what was not saved, and nothing is dropped while it stands', typedDraft.dialogs.length === 1 && hasText( typedDraft.dialogs[0], texts['leave.title'] ) && hasText( typedDraft.dialogs[0], texts['leave.text-form'] ) && typedDraft.location.hash === '#new-invoice-k1'
+		&& byId( typedDraft, 'f-buyer_reference' ).value === 'X-9' );
+	// A question that was not asked has no button: the checks that follow say so on their own lines
+	if( typedDraft.dialogs[0] !== undefined )
+		click( typedDraft, all( typedDraft.dialogs[0], '.btn' )[0] );
+
+	await settle();
+	check( '...a no leaves the draft as it is, with what was typed', typedDraft.location.hash === '#new-invoice-k1' && byId( typedDraft, 'f-buyer_reference' ).value === 'X-9' && typedDraft.all( 'crm-documents/save' ).length === 0 );
+
+	// The draft that was dropped without the question is not on the screen to be dropped a second time: the check that follows says so
+	if( typedDraft.location.hash === '#new-invoice-k1' ) {
+		click( typedDraft, all( typedDraft.main, '.head [role="menuitem"]' ).find( function( item ) { return textOf( item ) === texts['doc.editor-delete'] } ) );
+		await settle();
+		yes( typedDraft );
+		await settle();
+	}
+
+	check( '...and a yes goes to the list and posts nothing: no draft is made for what was dropped', typedDraft.location.hash === '#documents' && typedDraft.all( 'crm-documents/save' ).length === 0 && typedDraft.all( 'crm-documents/remove' ).length === 0 );
+
+	// The first save of the draft is on its way when the draft is deleted: what it makes is what is deleted, so the answer is waited for and the question is the one of a draft that is stored
+	const wayHeld = ( function() {
+		let release = null;
+		const gate = new Promise( function( resolve ) { release = resolve } );
+		const base = markServer( 0 );
+		return { release : function() { release() }, base : base, answers : Object.assign( {}, base.answers, { 'crm-documents/save' : function( data ) { const answer = base.answers['crm-documents/save']( data ); return gate.then( function() { return answer } ) } } ) };
+	}() );
+	const onItsWay = open( { hash : '#new-invoice-k1', answers : wayHeld.answers } );
+	await settle();
+	typeDraft( onItsWay, 'Mix' );
+	click( onItsWay, inMain( onItsWay, '#save' )[0] );
+	await settle();
+	click( onItsWay, all( onItsWay.main, '.head [role="menuitem"]' ).find( function( item ) { return textOf( item ) === texts['doc.editor-delete'] } ) );
+	await settle();
+	check( 'deleting a draft while its first save is on its way asks nothing and leaves nothing: the answer is waited for', onItsWay.dialogs.length === 0 && onItsWay.location.hash === '#new-invoice-k1' && onItsWay.all( 'crm-documents/remove' ).length === 0 );
+	wayHeld.release();
+	await settle();
+	check( '...and the draft that the save made is asked about as a draft that is stored: the question of the deletion, and the deletion posts the id and the version', onItsWay.dialogs.length === 1 && hasText( onItsWay.dialogs[0], texts['doc.delete-title'] ) === true && hasText( onItsWay.dialogs[0], texts['leave.title'] ) === false );
+	yes( onItsWay );
+	await settle();
+	check( '...a yes posts remove for it and goes to the list', onItsWay.all( 'crm-documents/remove' ).length === 1 && onItsWay.last( 'crm-documents/remove' ).data.id === '20' && onItsWay.location.hash === '#documents' );
+
+	// A draft that was written in another window between the lost answer and the second save is not written over: the stored draft is the address, nothing is posted by its id, and the person decides in the view of a conflict
+	const unload = function( w ) {
+		const event = { prevented : false, preventDefault : function() { this.prevented = true } };
+		w.send( 'beforeunload', event );
+		return event.prevented;
+	};
+	const elsewhereCases = {
+		title : function( document ) { return Object.assign( {}, document, { version : 1, lines : [ Object.assign( {}, document.lines[0], { title : 'Title of the other window' } ) ] } ) },
+		lines : function( document ) { return Object.assign( {}, document, { version : 1, lines : document.lines.concat( [ line( 2, 'A line of the other window', 1000, 500, 1900 ) ] ) } ) },
+		client : function( document ) { return Object.assign( {}, document, { version : 1, client_id : 3 } ) },
+	};
+
+	for( const name of Object.keys( elsewhereCases ) ) {
+
+		const other = markServer( 1 );
+		const otherDraft = open( { hash : '#new-invoice-k1', answers : other.answers } );
+		await settle();
+		typeDraft( otherDraft, 'Mix' );
+		click( otherDraft, inMain( otherDraft, '#save' )[0] );
+		await settle();
+		other.stored.document = elsewhereCases[name]( other.stored.document );
+		type( byId( otherDraft, 'f-buyer_reference' ), 'Typed after the lost answer', false );
+		click( otherDraft, inMain( otherDraft, '#save' )[0] );
+		await settle();
+		check( 'a save of a new draft whose answer was lost and that meets a draft written in another window since ('+ name+ ') writes nothing over it: no save by the id, the view of the conflict with the button to load the draft stored, and what was typed here stays in its field',
+			other.saves.length === 2 && other.saves.every( function( one ) { return one.id === undefined } ) && inMain( otherDraft, '#reload' ).length === 1 && hasText( inMain( otherDraft, '#message' )[0], texts['error.crm_documents_draft_changed'] ) && otherDraft.location.hash === '#draft-20'
+			&& byId( otherDraft, 'f-buyer_reference' ).value === 'Typed after the lost answer' && unload( otherDraft ) === true );
+		type( byId( otherDraft, 'f-buyer_reference' ), 'Typed on', false );
+		await settle();
+		check( '...and typing on posts nothing either ('+ name+ ')', other.saves.length === 2 );
+	}
+
+	// The notes that were typed and not saved are held over a change of tab: the page asks before it is left, and Ctrl+S saves them from the other tab
+	const heldHeld = notesOf();
+	const heldTab = await openNotes( heldHeld );
+	type( inMain( heldTab, '#notes' )[0], 'Typed and then another tab', false );
+	check( 'the notes that were typed and not saved ask before the page is left (the check of the page that is the guard of the leaving)', unload( heldTab ) === true );
+	click( heldTab, inMain( heldTab, '[data-tab="lines"]' )[0] );
+	await settle();
+	check( '...and after another tab was opened as well: the typed text is held, and the page still asks', unload( heldTab ) === true && heldTab.all( 'crm-documents/save' ).length === 0 );
+	click( heldTab, all( heldTab.nav, 'a' )[0] );
+	await settle();
+	check( '...a link of the rail asks with the question of leaving what was not saved, and the page stays where it is', heldTab.dialogs.length === 1 && hasText( heldTab.dialogs[0], texts['leave.title'] ) && heldTab.location.hash === '#document-3' );
+	if( heldTab.dialogs[0] !== undefined )
+		click( heldTab, all( heldTab.dialogs[0], '.btn' )[0] );
+
+	await settle();
+	check( '...a no keeps the text and the question: the page asks on', heldTab.location.hash === '#document-3' && unload( heldTab ) === true );
+	const ctrlS = { ctrlKey : true, key : 's', preventDefault : function() { this.prevented = true } };
+	( heldTab.documentListeners.keydown || [] ).forEach( function( fn ) { fn( ctrlS ) } );
+	await settle();
+	check( '...and Ctrl+S saves it from there: the tab of the notes is opened, the text is posted from the version that was read, and nothing is held any more', ctrlS.prevented === true && heldTab.all( 'crm-documents/save' ).length === 1 && heldTab.last( 'crm-documents/save' ).data.notes === 'Typed and then another tab' && heldTab.last( 'crm-documents/save' ).data.version === '4'
+		&& heldHeld.notes === 'Typed and then another tab' && inMain( heldTab, '#notes' )[0].value === 'Typed and then another tab' && unload( heldTab ) === false );
+	check( '...and the focus stands in the field of the notes, as after "save my version"', inMain( heldTab, '#notes' )[0].focused === true );
+	click( heldTab, inMain( heldTab, '[data-tab="lines"]' )[0] );
+	await settle();
+	check( '...a text that was saved is nothing to hold: another tab and back, and the page leaves without a question', unload( heldTab ) === false );
+
+	const unchangedHeld = notesOf();
+	const unchangedTab = await openNotes( unchangedHeld );
+	click( unchangedTab, inMain( unchangedTab, '[data-tab="lines"]' )[0] );
+	await settle();
+	check( 'notes that were not changed hold nothing: the tab is changed and the page asks nothing', unload( unchangedTab ) === false );
+
+	// The notes that were typed stand where the document is read a second time, as a step of its state does: on the tab of the notes and held under another tab
+	const readHeld = notesOf();
+	const readAgain = await openNotes( readHeld );
+	type( inMain( readAgain, '#notes' )[0], 'Typed before the step', false );
+	click( readAgain, inMain( readAgain, '#primary' )[0] );
+	await settle();
+	yes( readAgain );
+	await settle();
+	check( 'the notes that were typed and not saved stay in their field where the document is read a second time after a step: the card is drawn from the new answer, the typed text is in the field, nothing is posted for it, and the page asks before it is left',
+		readAgain.all( 'crm-documents/state' ).length === 1 && readAgain.all( 'crm-documents/get' ).length === 2 && inMain( readAgain, '#notes' )[0].value === 'Typed before the step' && readAgain.all( 'crm-documents/save' ).length === 0 && unload( readAgain ) === true );
+	const readHeldOther = notesOf();
+	const readOther = await openNotes( readHeldOther );
+	type( inMain( readOther, '#notes' )[0], 'Typed, then another tab, then the step', false );
+	click( readOther, inMain( readOther, '[data-tab="lines"]' )[0] );
+	await settle();
+	click( readOther, inMain( readOther, '#primary' )[0] );
+	await settle();
+	yes( readOther );
+	await settle();
+	check( '...and held under another tab it stays through the same step, in a page that asks before it is left', readOther.all( 'crm-documents/state' ).length === 1 && unload( readOther ) === true && readOther.all( 'crm-documents/save' ).length === 0 );
+	click( readOther, inMain( readOther, '[data-tab="notes"]' )[0] );
+	await settle();
+	check( '...and is in the field when the tab of the notes is opened', inMain( readOther, '#notes' )[0].value === 'Typed, then another tab, then the step' );
+
+	// The text was written in another window while the document was read a second time: the typed text is saved from the version it was typed on, and is met with the question
+	const elsewhere = notesOf();
+	elsewhere.answers['crm-documents/get'] = function( data ) { return [ 200, getBody( 3, { document : { version : elsewhere.version, notes : elsewhere.notes } } ) ] };
+	const elsewhereTab = await openNotes( elsewhere );
+	type( inMain( elsewhereTab, '#notes' )[0], 'Typed here', false );
+	elsewhere.notes = 'Written in the other window';
+	elsewhere.version = 5;
+	click( elsewhereTab, inMain( elsewhereTab, '#primary' )[0] );
+	await settle();
+	yes( elsewhereTab );
+	await settle();
+	click( elsewhereTab, inMain( elsewhereTab, '#notes-save' )[0] );
+	await settle();
+	check( 'a document that is read a second time after another window wrote its notes keeps what was typed here and does not write it over the other text: the save names the version that was typed on, and the answer is the question with both texts',
+		inMain( elsewhereTab, '#notes' )[0].value === 'Typed here' && elsewhereTab.last( 'crm-documents/save' ).data.version === '4' && elsewhere.notes === 'Written in the other window' && textOf( inMain( elsewhereTab, '#notes-theirs' )[0] ) === 'Written in the other window' && inMain( elsewhereTab, '#notes-mine' ).length === 1 );
+
+	// The texts of saves whose answer was lost stand while the document is open: over a change of tab, and over a second reading of the document
+	const lostTabHeld = notesOf( { lose : 1 } );
+	const lostTab = await openNotes( lostTabHeld );
+	type( inMain( lostTab, '#notes' )[0], 'First text', false );
+	click( lostTab, inMain( lostTab, '#notes-save' )[0] );
+	await settle();
+	click( lostTab, inMain( lostTab, '[data-tab="lines"]' )[0] );
+	await settle();
+	click( lostTab, inMain( lostTab, '[data-tab="notes"]' )[0] );
+	await settle();
+	type( inMain( lostTab, '#notes' )[0], 'Second text', false );
+	click( lostTab, inMain( lostTab, '#notes-save' )[0] );
+	await settle();
+	check( 'a save of the notes whose answer was lost is the own write of this window also after another tab was opened: the next text is posted from the stored version with no question and no sentence, and the toast says the notes are saved',
+		lostTab.all( 'crm-documents/save' ).length === 3 && lostTabHeld.notes === 'Second text' && inMain( lostTab, '#notes-between' )[0].children.length === 0 && inMain( lostTab, '#notes-mine' ).length === 0 && hasText( lostTab.toast, texts['doc.notes-done'] ) );
+
+	const lostReadHeld = notesOf( { lose : 1 } );
+	const lostRead = await openNotes( lostReadHeld );
+	type( inMain( lostRead, '#notes' )[0], 'First text', false );
+	click( lostRead, inMain( lostRead, '#notes-save' )[0] );
+	await settle();
+	click( lostRead, inMain( lostRead, '#primary' )[0] );
+	await settle();
+	yes( lostRead );
+	await settle();
+	type( inMain( lostRead, '#notes' )[0], 'Second text', false );
+	click( lostRead, inMain( lostRead, '#notes-save' )[0] );
+	await settle();
+	check( '...and over the document being read a second time, as a step of its state does it: the text whose answer was lost is still the own write of this window, so the next text is saved with no question',
+		lostReadHeld.notes === 'Second text' && inMain( lostRead, '#notes-between' )[0].children.length === 0 && inMain( lostRead, '#notes-mine' ).length === 0 && lostRead.all( 'crm-documents/save' ).length === 3 );
 
 	// the menu by state and kind
 	const itemsOf = function( id ) {

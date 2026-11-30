@@ -222,10 +222,23 @@ namespace Nino\Modules\CrmDocuments {
 		 *	@param		string		$category
 		 *	@param		int				$clientId			An active client. A contract takes the client of its offer: 0, or the same client
 		 *	@param		array 		$input				See change(); parent_id (the offer) for a contract; the date is today and the due or validity date follows from the settings where they are not given
+		 *	@param		string		$mark				What a save of the surface names its draft with (the key of Api::_key()), '' for a caller that makes a draft once. Where a draft has the mark, no other is made: the draft that there is, as it is stored, is the answer.
+		 *														A save whose answer was lost is stored all the same, and the same save sent a second time meets it. The orders that can happen: two saves with the mark at one time are written one after the other (the
+		 *														transaction that inserts is the one that decides) and the second finds the first; a draft that was deleted since the first save, or whose client was, is no draft that there is, and the second save makes
+		 *														one; a draft that was finalised since is answered with fixed
+		 *	@param		bool			&$replayed		Set to true where the draft is the one that the mark had made
 		 *
-		 *	@return 	array|string							The draft as get() has it; or category (none of the six, or a credit note), client, inactive, date:<field> and what clean() refuses with
+		 *	@return 	array|string							The draft as get() has it; or category (none of the six, or a credit note), client, inactive, date:<field>, fixed (the draft of the mark is finalised) and what clean() refuses with
 		 */
-		public static function add( array &$appData, string $category, int $clientId, array $input = [] ): array|string {
+		public static function add( array &$appData, string $category, int $clientId, array $input = [], string $mark = '', bool &$replayed = false ): array|string {
+
+			$replayed = false;
+
+			if( $mark !== '' && ( $held = self::marked( $appData, $mark ) ) !== null ) {
+				$replayed = true;
+
+				return $held['state'] === 'draft' ? $held : 'fixed';
+			}
 
 			if( in_array( $category, self::CATEGORIES, true ) === false || $category === 'credit' )
 				return 'category';
@@ -276,7 +289,24 @@ namespace Nino\Modules\CrmDocuments {
 			if( is_string( $values ) === true )
 				return $values;
 
-			return (array) self::get( $appData, self::insert( $appData, $values, 'draft' ) );
+			$made = (array) self::get( $appData, self::insert( $appData, $values, 'draft', false, $mark, $replayed ) );
+
+			return $replayed === true && $made['state'] !== 'draft' ? 'fixed' : $made;
+		}
+
+		/**
+		 *	The document a key has made
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$key
+		 *
+		 *	@return 	array|null								As get() has it; null for a key that made none, or whose document is gone
+		 */
+		private static function marked( array &$appData, string $key ): ?array {
+
+			$row = Db::row( $appData, 'SELECT id FROM documents WHERE draft_mark = :mark', [ 'mark' => $key ] );
+
+			return $row === null ? null : self::get( $appData, (int) $row['id'] );
 		}
 
 		/**
@@ -1049,10 +1079,14 @@ namespace Nino\Modules\CrmDocuments {
 		 *	@param		array 		$values				See clean()
 		 *	@param		string		$state
 		 *	@param		bool			$joined				The caller has a transaction open, which this one joins
+		 *	@param		string		$key					See add(); where a document has it in the transaction that inserts, that one is the id and nothing is inserted
+		 *	@param		bool			&$found				Set to true where the key had made the document
 		 *
 		 *	@return 	int												The id
 		 */
-		public static function insert( array &$appData, array $values, string $state, bool $joined = false ): int {
+		public static function insert( array &$appData, array $values, string $state, bool $joined = false, string $key = '', bool &$found = false ): int {
+
+			$found = false;
 
 			$pdo = Db::pdo( $appData );
 			$now = Clock::time();
@@ -1062,9 +1096,27 @@ namespace Nino\Modules\CrmDocuments {
 				$pdo->exec( 'BEGIN IMMEDIATE' );
 
 			try {
-				$pdo->prepare( 'INSERT INTO documents ( category, client_id, parent_id, title, state, date, due_date, valid_until, period_from, period_to, vat_mode, reverse_charge, net, vat, gross, template_key, inputs_json, notes, project, buyer_reference, created, updated )
-					VALUES ( :category, :client_id, :parent_id, :title, :state, :date, :due_date, :valid_until, :period_from, :period_to, :vat_mode, :reverse_charge, :net, :vat, :gross, :template_key, :inputs_json, :notes, :project, :buyer_reference, :now, :now )' )
-					->execute( [ 'category' => $values['category'], 'vat_mode' => $values['vat_mode'], 'state' => $state, 'now' => $now ] + self::columns( $values ) );
+				// The check and the insert are one transaction: of two saves with the key the first inserts and the second finds it
+				if( $key !== '' ) {
+
+					$held = $pdo->prepare( 'SELECT id FROM documents WHERE draft_mark = :mark' );
+					$held->execute( [ 'mark' => $key ] );
+					$there = $held->fetchColumn();
+
+					if( $there !== false ) {
+
+						if( $own === true )
+							$pdo->exec( 'COMMIT' );
+
+						$found = true;
+
+						return (int) $there;
+					}
+				}
+
+				$pdo->prepare( 'INSERT INTO documents ( category, client_id, parent_id, title, state, date, due_date, valid_until, period_from, period_to, vat_mode, reverse_charge, net, vat, gross, template_key, inputs_json, notes, project, buyer_reference, draft_mark, created, updated )
+					VALUES ( :category, :client_id, :parent_id, :title, :state, :date, :due_date, :valid_until, :period_from, :period_to, :vat_mode, :reverse_charge, :net, :vat, :gross, :template_key, :inputs_json, :notes, :project, :buyer_reference, :mark, :now, :now )' )
+					->execute( [ 'category' => $values['category'], 'vat_mode' => $values['vat_mode'], 'state' => $state, 'mark' => $key, 'now' => $now ] + self::columns( $values ) );
 
 				$id = (int) $pdo->lastInsertId();
 				self::writeLines( $pdo, $id, $values['lines'], $values['amounts'] );
@@ -1149,7 +1201,7 @@ namespace Nino\Modules\CrmDocuments {
 			$row['client_frozen'] = is_array( $frozen ) === true ? $frozen : [];
 			$row['expired'] = self::expired( $row, Clock::today() );
 			$row['overdue'] = self::overdue( $row, Clock::today() );
-			unset( $row['inputs_json'], $row['client_json'] );
+			unset( $row['inputs_json'], $row['client_json'], $row['draft_mark'] );
 
 			return $row;
 		}

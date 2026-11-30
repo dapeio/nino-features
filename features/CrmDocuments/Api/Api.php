@@ -252,7 +252,10 @@ namespace Nino\Modules\CrmDocuments {
 		 *	that holds a document has it): where the draft has been written since - in another window - the answer is the 409 crm_documents_draft_changed and nothing is written; where a request of a draft has none it is the 400.
 		 *	The notes of a finalised document are written from the version that was read in the same way: the 409 is crm_documents_notes_changed, and a request without a version is the 400. A 409 for a version that is old holds what is stored
 		 *	(document, and credit_before as in the answer of a write), so that the window that was refused can tell its own write that was stored but never answered from the write of another window.
-		 *	The same holds for the deletion of a draft and for its finalising (see _version() for the orders). The answer holds the document and, for a credit note that is a draft, what its invoice has given back (credit_before)
+		 *	The same holds for the deletion of a draft and for its finalising (see _version() for the orders). The answer holds the document and, for a credit note that is a draft, what its invoice has given back (credit_before).
+		 *	A new draft may come with a mark (32 hexadecimal characters, which the page makes once for the draft it opens): the draft is made once for the mark - a save whose answer was lost, sent a second time, is answered with the draft that
+		 *	was made, as it is stored (replayed: true), and nothing is written; see Documents::add() for the orders. The mark counts for the account, the kind of document and the client (the offer of a contract) it was posted with: the same mark of
+		 *	another account, kind or client makes a draft of its own. A mark that has another form is the 400 crm_documents_format at mark; a save of a draft that is made already ignores a mark that has the form
 		 */
 		public static function apiSave( array &$appData, array &$request ): void {
 
@@ -276,12 +279,20 @@ namespace Nino\Modules\CrmDocuments {
 			if( preg_match( '/^[1-9][0-9]{0,9}$/D', $offer ) === 1 )
 				$input['parent_id'] = (int) $offer;
 
-			Endpoint::run( $request, static function() use ( &$appData, &$request, $data, $input ): void {
+			if( array_key_exists( 'mark', $data ) === true && preg_match( '/^[0-9a-f]{32}$/D', Values::string( $data, 'mark' ) ) !== 1 ) {
+				\Nino\Http::fail( $request, 400, 'the mark of the draft has no form', 'crm_documents_format', [], 'mark' );
+				return;
+			}
+
+			$key = self::_key( $appData, Values::string( $data, 'category' ), $input, Values::string( $data, 'mark' ) );
+
+			Endpoint::run( $request, static function() use ( &$appData, &$request, $data, $input, $key ): void {
 
 				$existing = null;
+				$replayed = false;
 
 				if( Values::string( $data, 'id' ) === '' ) {
-					$saved = Documents::add( $appData, Values::string( $data, 'category' ), $input['client_id'] ?? 0, array_diff_key( $input, [ 'client_id' => 0 ] ) );
+					$saved = Documents::add( $appData, Values::string( $data, 'category' ), $input['client_id'] ?? 0, array_diff_key( $input, [ 'client_id' => 0 ] ), $key, $replayed );
 				}
 				else {
 					$existing = self::_document( $appData, $request, $data );
@@ -322,9 +333,10 @@ namespace Nino\Modules\CrmDocuments {
 					return;
 				}
 
-				Endpoint::made( $appData, ( Values::string( $data, 'id' ) !== '' ? 'Changed document ' : 'Added draft ' ). ( $saved['number'] !== '' ? $saved['number'] : (string) $saved['id'] ) );
+				if( $replayed === false )
+					Endpoint::made( $appData, ( Values::string( $data, 'id' ) !== '' ? 'Changed document ' : 'Added draft ' ). ( $saved['number'] !== '' ? $saved['number'] : (string) $saved['id'] ) );
 
-				\Nino\Http::ok( $request, [ 'document' => self::_shown( $appData, $saved ), 'credit_before' => self::_creditBefore( $appData, $saved ) ] );
+				\Nino\Http::ok( $request, [ 'document' => self::_shown( $appData, $saved ), 'credit_before' => self::_creditBefore( $appData, $saved ) ] + ( $replayed === true ? [ 'replayed' => true ] : [] ) );
 			} );
 		}
 
@@ -672,6 +684,27 @@ namespace Nino\Modules\CrmDocuments {
 			}
 
 			return (int) $version;
+		}
+
+		/**
+		 *	The key a new draft is made under: a hash of the account that is signed in, the kind of document, the client (the offer of a contract) and the mark that was posted, so that the mark of another account, kind or client
+		 *	is no mark of this draft. The one string that is hashed is a list, so that no two sets of values are one text. Nothing is the key for a save that has no mark, for one that changes a draft, and for a caller without an account
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$category
+		 *	@param		array 		$input					client_id and parent_id as the request was read
+		 *	@param		string		$mark						As posted; a form that was checked
+		 *
+		 *	@return 	string										'' for none
+		 */
+		private static function _key( array &$appData, string $category, array $input, string $mark ): string {
+
+			$user = $mark === '' ? false : \Nino\Auth::getCurrentUser( $appData );
+
+			if( $user === false || is_string( $user['mail'] ?? null ) === false )
+				return '';
+
+			return hash( 'sha256', json_encode( [ $user['mail'], $category, $input['client_id'] ?? 0, $input['parent_id'] ?? 0, $mark ], JSON_THROW_ON_ERROR ) );
 		}
 
 		/**

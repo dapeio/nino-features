@@ -532,6 +532,14 @@ if( ( $argv[1] ?? '' ) === 'worker' ) {
 		exit( 0 );
 	}
 
+	// A window that saves a new draft under a mark, at the moment the signal file is there: two of them, started together, are the two sends of one save whose answer was lost
+	if( getenv( 'DOCS_MODE' ) === 'save-mark' ) {
+		touch( $argv[4]. '-ready' );
+		[ $status, $body ] = docPost( $worker, 'crm-documents/save', [ 'category' => 'invoice', 'client_id' => (int) $argv[5], 'template_key' => 'invoice', 'mark' => (string) $argv[6], 'lines' => [ [ 'title' => 'Marked', 'qty' => '1', 'price' => '5,00' ] ] ] );
+		echo json_encode( [ docCode( [ $status, $body ] ), $body['replayed'] ?? false, $body['document']['id'] ?? 0 ] );
+		exit( 0 );
+	}
+
 	// The test phase of the core, run for real by a process of its own, which stops inside its write transaction - at the first row of the documents it deletes - until the signal file of the release is there: a window that read a draft and
 	// waits for the lock of the database meets the draft deleted when it gets the lock. The stop is a function of this connection that a trigger of this connection calls; nothing of the database or of the package is changed for it
 	if( getenv( 'DOCS_MODE' ) === 'wipe-held' ) {
@@ -3336,6 +3344,225 @@ check( 'and a restore that is asked with no place for the files is refused with 
 	return '';
 } )() === 'the restore did not say where the data is and where the copy lies' );
 
+// --- A draft that is made once for its mark ---------------------------------------------------------------------------------
+
+// The page gives a new draft a mark and posts it with every save of the draft until the first answer has come: a save whose answer was lost is stored all the same, and the same save sent a second time must find the draft it made
+docSignIn( $web, 'admin@example.org' );
+$markLine = [ 'title' => 'Mark', 'qty' => '1', 'price' => '10,00' ];
+$markBase = [ 'category' => 'invoice', 'client_id' => $again, 'template_key' => 'invoice', 'lines' => [ $markLine ] ];
+$markRows = static function() use ( &$web ): int {
+	return (int) Db::row( $web, 'SELECT COUNT(*) AS n FROM documents' )['n'];
+};
+$rowsBefore = $markRows();
+$markOne = md5( 'mark one' );
+$markFirst = docPost( $web, 'crm-documents/save', $markBase + [ 'mark' => $markOne ] );
+$markSecond = docPost( $web, 'crm-documents/save', [ 'lines' => [ [ 'title' => 'Typed after the answer was lost' ] + $markLine ] ] + $markBase + [ 'mark' => $markOne ] );
+$markId = (int) ( $markFirst[1]['document']['id'] ?? 0 );
+
+check( 'a new draft saved a second time with the same mark is the draft that the first save made: one row, the same id, and the answer says it is the one that was made (replayed) - the first answer does not say it',
+	docCode( $markFirst ) === '200 -' && docCode( $markSecond ) === '200 -' && $markId > 0 && ( $markSecond[1]['document']['id'] ?? 0 ) === $markId && $markRows() === $rowsBefore + 1 && ( $markSecond[1]['replayed'] ?? false ) === true && array_key_exists( 'replayed', $markFirst[1] ) === false );
+check( '...and the answer holds the draft as it is stored - what the first save wrote, not what the second carried - so that the page can tell the two apart; the second save changes nothing and its version is the first one\'s',
+	( $markSecond[1]['document']['lines'][0]['title'] ?? '' ) === 'Mark' && Documents::get( $web, $markId )['lines'][0]['title'] === 'Mark' && ( $markSecond[1]['document']['version'] ?? -1 ) === ( $markFirst[1]['document']['version'] ?? -2 ) );
+
+$markTwo = docPost( $web, 'crm-documents/save', $markBase + [ 'mark' => md5( 'mark two' ) ] );
+$markNone = [ docPost( $web, 'crm-documents/save', $markBase ), docPost( $web, 'crm-documents/save', $markBase ) ];
+
+check( 'a second mark is a second draft, and a save without a mark makes a draft each time, as every caller that does not know the mark does',
+	docCode( $markTwo ) === '200 -' && ( $markTwo[1]['document']['id'] ?? 0 ) !== $markId && ( $markTwo[1]['replayed'] ?? false ) === false && ( $markNone[0][1]['document']['id'] ?? 0 ) !== ( $markNone[1][1]['document']['id'] ?? 0 ) && $markNone[1][1]['document']['id'] > 0 );
+
+// The mark counts for the account, the kind of document and the client that it was posted with
+$markOther = docClient( $web, [ 'name' => 'Mark Other' ] );
+$markKinds = [
+	'client'   => docPost( $web, 'crm-documents/save', [ 'client_id' => $markOther ] + $markBase + [ 'mark' => $markOne ] ),
+	'category' => docPost( $web, 'crm-documents/save', [ 'category' => 'offer', 'template_key' => 'offer' ] + $markBase + [ 'mark' => $markOne ] ),
+];
+docSignIn( $web, 'crm@example.org' );
+$markKinds['account'] = docPost( $web, 'crm-documents/save', $markBase + [ 'mark' => $markOne ] );
+$markKinds['account second'] = docPost( $web, 'crm-documents/save', $markBase + [ 'mark' => $markOne ] );
+docSignIn( $web, 'admin@example.org' );
+$markIds = array_map( static fn( array $answer ): int => (int) ( $answer[1]['document']['id'] ?? 0 ), $markKinds );
+
+check( 'the mark of another client, of another kind of document and of another account is no mark of that draft: each makes a draft of its own and is no replay - the same account sending it a second time meets its own',
+	count( array_unique( array_merge( [ $markId ], $markIds ) ) ) === 4 && min( $markIds ) > 0 && array_filter( [ $markKinds['client'], $markKinds['category'], $markKinds['account'] ], static fn( array $answer ): bool => array_key_exists( 'replayed', $answer[1] ) === true ) === []
+	&& ( $markKinds['account second'][1]['replayed'] ?? false ) === true && $markIds['account second'] === $markIds['account']
+	&& Documents::get( $web, $markIds['client'] )['client_id'] === $markOther && Documents::get( $web, $markIds['category'] )['category'] === 'offer' );
+
+$stored = (string) Db::row( $web, 'SELECT draft_mark FROM documents WHERE id = :id', [ 'id' => $markId ] )['draft_mark'];
+
+check( 'what the row holds is a hash of the account, the kind, the client and the mark - 64 hexadecimal characters that are not the mark - and each of the four drafts above holds another', preg_match( '/^[0-9a-f]{64}$/D', $stored ) === 1 && $stored !== $markOne && str_contains( $stored, $markOne ) === false && count( array_unique( array_map( static fn( int $id ): string => (string) Db::row( $web, 'SELECT draft_mark FROM documents WHERE id = :id', [ 'id' => $id ] )['draft_mark'], array_merge( [ $markId ], $markIds ) ) ) ) === 4 );
+
+// A mark that has no form is the 400 and makes nothing, whatever else the post says
+$markBefore = $markRows();
+$markBad = [];
+
+foreach( [ 'x', strtoupper( md5( 'up' ) ), substr( md5( 'short' ), 1 ), md5( 'long' ). 'a', md5( 'line' ). "\n", "\n". md5( 'line' ), '', null, [ md5( 'array' ) ], 12345678901234567890123456789012, true ] as $bad )
+	$markBad[] = docCode( docPost( $web, 'crm-documents/save', $markBase + [ 'mark' => $bad ] ) ). ' '. ( docPost( $web, 'crm-documents/save', $markBase + [ 'mark' => $bad ] )[1]['field'] ?? '' );
+
+check( 'a mark that is no 32 hexadecimal characters in lower case - too short, too long, upper case, empty, null, a list, a number, a flag - is the 400 at mark and nothing is made; a draft that is saved by its id takes a mark of the form and ignores it, and refuses one that has none',
+	count( array_unique( $markBad ) ) === 1 && $markBad[0] === '400 crm_documents_format mark' && $markRows() === $markBefore
+	&& docCode( docPost( $web, 'crm-documents/save', [ 'id' => $markId, 'title' => 'x', 'mark' => md5( 'ignored' ) ] ) ) === '200 -' && docCode( docPost( $web, 'crm-documents/save', [ 'id' => $markId, 'mark' => 'x' ] ) ) === '400 crm_documents_format'
+	&& (string) Db::row( $web, 'SELECT draft_mark FROM documents WHERE id = :id', [ 'id' => $markId ] )['draft_mark'] === $stored );
+
+// The draft of the mark is deleted since the first save: there is no draft that the mark made, and the save makes one. It is finalised since: the draft is no draft any more, and the save says so and writes nothing
+$goneMark = md5( 'mark gone' );
+$goneFirst = docPost( $web, 'crm-documents/save', $markBase + [ 'mark' => $goneMark ] );
+docPost( $web, 'crm-documents/remove', [ 'id' => $goneFirst[1]['document']['id'] ] );
+$goneSecond = docPost( $web, 'crm-documents/save', $markBase + [ 'mark' => $goneMark ] );
+$fixedMark = md5( 'mark fixed' );
+$fixedFirst = docPost( $web, 'crm-documents/save', $markBase + [ 'mark' => $fixedMark ] );
+$fixedFinal = docPost( $web, 'crm-documents/finalise', [ 'id' => $fixedFirst[1]['document']['id'] ] );
+$fixedRows = $markRows();
+$fixedSecond = docPost( $web, 'crm-documents/save', $markBase + [ 'mark' => $fixedMark ] );
+
+check( 'the mark of a draft that was deleted since makes a new draft, as no draft is there; the mark of a draft that was finalised since is the 409 fixed, and nothing is written - no second document and no second number',
+	docCode( $goneSecond ) === '200 -' && ( $goneSecond[1]['document']['id'] ?? 0 ) > 0 && ( $goneSecond[1]['document']['id'] ?? 0 ) !== ( $goneFirst[1]['document']['id'] ?? -1 ) && array_key_exists( 'replayed', $goneSecond[1] ) === false
+	&& docCode( $fixedSecond ) === '409 crm_documents_fixed' && $markRows() === $fixedRows );
+
+// The hash of the mark is the table's own: no answer of the package carries it - not the save, the replay, the read, the finalising or a list
+$shownKeys = static fn( array $answer ): bool => array_key_exists( 'draft_mark', (array) ( $answer[1]['document'] ?? [] ) ) === false;
+
+check( 'the hash of the mark is in no answer: not in the save, in the replay, in the read of the draft and of the document that was finalised, and not in the list',
+	$shownKeys( $markFirst ) && $shownKeys( $markSecond ) && $shownKeys( $fixedFinal ) && array_key_exists( 'draft_mark', docBody( $web, 'crm-documents/get', [ 'id' => $markId ] )['document'] ?? [] ) === false
+	&& array_key_exists( 'draft_mark', docBody( $web, 'crm-documents/get', [ 'id' => $fixedFirst[1]['document']['id'] ] )['document'] ?? [] ) === false && str_contains( (string) json_encode( docBody( $web, 'crm-documents/list' ) ), 'draft_mark' ) === false
+	&& array_key_exists( 'draft_mark', Documents::get( $web, $markId ) ?? [] ) === false );
+
+// The offer a contract hangs on is part of the key: the same mark for a contract on another offer of the client is a draft of its own, and on the same offer it is the replay
+$offerOne = docFinal( $web, 'offer', $again );
+$offerTwo = docFinal( $web, 'offer', $again );
+$contractMark = md5( 'mark contract' );
+$contractOf = static fn( array $offer, string $mark = '' ): array => docPost( $web, 'crm-documents/save', [ 'category' => 'contract', 'client_id' => $again, 'parent_id' => $offer['id'], 'template_key' => 'contract', 'title' => 'Contract', 'mark' => $mark === '' ? $contractMark : $mark ] );
+$contractA = $contractOf( $offerOne );
+$contractB = $contractOf( $offerTwo );
+$contractA2 = $contractOf( $offerOne );
+
+check( 'the mark of a contract on another offer of the client makes a draft of its own, and on the same offer it is the replay',
+	docCode( $contractA ) === '200 -' && docCode( $contractB ) === '200 -' && ( $contractB[1]['document']['id'] ?? 0 ) !== ( $contractA[1]['document']['id'] ?? -1 ) && ( $contractB[1]['replayed'] ?? false ) === false
+	&& ( $contractA2[1]['document']['id'] ?? 0 ) === ( $contractA[1]['document']['id'] ?? -1 ) && ( $contractA2[1]['replayed'] ?? false ) === true && ( $contractB[1]['document']['parent_id'] ?? 0 ) === $offerTwo['id'] );
+
+// A replay is no second write: the log of the activity holds one line for the draft that was made
+$loggedFor = static fn( int $id ): int => count( array_filter( \Nino\Modules\Logs\Admin::recentLines( $web, 1000 ), static fn( mixed $line ): bool => str_contains( (string) $line, 'Added draft '. $id ) && preg_match( '/Added draft '. $id. '\b/', (string) $line ) === 1 ) );
+$logId = (int) ( $contractA[1]['document']['id'] ?? 0 );
+
+check( '...so that the replay of the save of a draft writes no second line "Added draft" to the log of the activity', $logId > 0 && $loggedFor( $logId ) === 1 && ( $contractA2[1]['replayed'] ?? false ) === true );
+
+// The table lets no two documents have a mark, and any number have none
+$markTable = Db::pdo( $web );
+$markInsert = static function( string $mark ) use ( $markTable, $again ): string {
+
+	try {
+		$markTable->prepare( 'INSERT INTO documents ( category, client_id, state, date, vat_mode, draft_mark ) VALUES ( \'invoice\', :client, \'draft\', \'2026-01-01\', \'regular\', :mark )' )->execute( [ 'client' => $again, 'mark' => $mark ] );
+
+		return 'made';
+	}
+	catch( \PDOException $e ) {
+		return 'refused';
+	}
+};
+$markTaken = $markInsert( $stored );
+
+check( 'the table holds a mark once: a second row with a mark that is taken is refused, and as many rows as there are without one are made', $markTaken === 'refused' && $markInsert( '' ) === 'made' && $markInsert( '' ) === 'made' && $markInsert( md5( 'free' ) ) === 'made' );
+
+// Two sends of one save at one moment, round after round: of each pair one makes the draft and the other finds it - one row, one id, exactly one answer that says replayed
+$markRaced = 0;
+$markRaceWrong = 0;
+$markWhere = (string) $web['./nino/test/sandbox'];
+
+for( $round = 0; $round < $rounds; $round++ ) {
+
+	$go = $markWhere. '/go-mark';
+	$sides = [];
+	$sidePipes = [];
+	$rowsThen = $markRows();
+	$raceMark = md5( 'race '. $round );
+
+	foreach( [ 'one', 'two' ] as $side )
+		$sides[$side] = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $markWhere, $go, (string) $again, $raceMark ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $sidePipes[$side], null, [ 'DOCS_MODE' => 'save-mark' ] + getenv() );
+
+	docAwaitUp( $go, 2 );
+	file_put_contents( $go, 'go' );
+
+	$said = [];
+
+	foreach( $sides as $side => $process ) {
+		$said[$side] = json_decode( (string) stream_get_contents( $sidePipes[$side][1] ), true );
+		stream_get_contents( $sidePipes[$side][2] );
+		proc_close( $process );
+	}
+
+	array_map( 'unlink', glob( $go. '*' ) ?: [] );
+
+	$markRaced++;
+	$markRaceWrong += ( $said['one'][0] ?? '' ) === '200 -' && ( $said['two'][0] ?? '' ) === '200 -' && ( $said['one'][2] ?? 0 ) > 0 && ( $said['one'][2] ?? 0 ) === ( $said['two'][2] ?? -1 ) && ( $said['one'][1] === true ) !== ( $said['two'][1] === true ) && $markRows() === $rowsThen + 1 ? 0 : 1;
+}
+
+check( 'two sends of one save of a new draft at the same moment, '. $rounds. ' times over: both are answered 200 with one id, exactly one of them says it is the replay, and one row is made', $markRaced === $rounds && $markRaceWrong === 0 );
+
+// The window between the first look for the mark and the transaction that inserts: another send of the same save is written in it, and the one that waited for the lock finds it - one row, the one id, and the answer says it is the replay.
+// This process is the lock; the other send is made by hand while the window waits for it
+$windowRun = static function( string $windowMark, string $state ) use ( &$web, $markWhere, $features, $again, $markRows ): array {
+
+	$windowKey = ( new \ReflectionMethod( \Nino\Modules\CrmDocuments\Api::class, '_key' ) )->invokeArgs( null, [ &$web, 'invoice', [ 'client_id' => $again ], $windowMark ] );
+	$go = $markWhere. '/go-window';
+	$windowLock = Db::pdo( $web );
+	$windowLock->exec( 'BEGIN IMMEDIATE' );
+	$rowsThen = $markRows();
+	$windowSide = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $markWhere, $go, (string) $again, $windowMark ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $windowPipes, null, [ 'DOCS_MODE' => 'save-mark' ] + getenv() );
+	docAwaitUp( $go, 1 );
+	file_put_contents( $go, 'go' );
+
+	while( is_file( $go. '-ready' ) === false )
+		usleep( 1000 );
+
+	docAwaitIdle( (int) proc_get_status( $windowSide )['pid'] );
+	$windowLock->exec( 'INSERT INTO documents ( category, client_id, state, date, vat_mode, draft_mark ) VALUES ( \'invoice\', '. (int) $again. ', '. $windowLock->quote( $state ). ', \'2026-01-01\', \'regular\', '. $windowLock->quote( $windowKey ). ' )' );
+	$windowId = (int) $windowLock->lastInsertId();
+	$windowLock->exec( 'COMMIT' );
+	$windowSaid = json_decode( (string) stream_get_contents( $windowPipes[1] ), true );
+	stream_get_contents( $windowPipes[2] );
+	proc_close( $windowSide );
+	array_map( 'unlink', glob( $go. '*' ) ?: [] );
+
+	return [ $windowSaid, $windowId, $markRows() - $rowsThen ];
+};
+[ $windowSaid, $windowId, $windowMade ] = $windowRun( md5( 'mark window' ), 'draft' );
+
+check( 'a save of a new draft that waited for the lock while the same save was written meets it when it gets the lock: it makes no second draft, it answers 200 with the draft that was written and says it is the replay - the table is not asked to refuse it',
+	( $windowSaid[0] ?? '' ) === '200 -' && ( $windowSaid[1] ?? false ) === true && ( $windowSaid[2] ?? 0 ) === $windowId && $windowId > 0 && $windowMade === 1 );
+
+// The same window where the draft that was written is finalised by the time the lock is given: it is no draft, and the save is told so with the 409 fixed - never answered as a draft that can be written
+[ $windowFixed, $windowFixedId, $windowFixedMade ] = $windowRun( md5( 'mark window fixed' ), 'open' );
+
+check( '...and where that draft was finalised since, the save is the 409 fixed and writes nothing', ( $windowFixed[0] ?? '' ) === '409 crm_documents_fixed' && $windowFixedId > 0 && $windowFixedMade === 1 );
+
+// The branch that finds the mark in the transaction ends the transaction it began: the connection has none open afterwards
+$foundKey = (string) Db::row( $web, 'SELECT draft_mark FROM documents WHERE id = :id', [ 'id' => $windowId ] )['draft_mark'];
+$foundIn = false;
+$foundId = \Nino\Modules\CrmDocuments\Documents::insert( $web, [], 'draft', false, $foundKey, $foundIn );
+
+check( '...and the transaction of the save that found the draft in it is ended: the connection holds none open, and the id is the one of the draft that was there', $foundIn === true && $foundId === $windowId && Db::pdo( $web )->inTransaction() === false );
+
+// The first look for the mark is made before the draft is read and checked: a save that was stored and whose answer was lost is answered with its draft also where the client has been switched off since - a refusal would tell the person that nothing was saved
+$quietClient = docClient( $web, [ 'name' => 'Quiet Ltd' ] );
+$quietMark = md5( 'mark quiet' );
+$quietFirst = docPost( $web, 'crm-documents/save', [ 'client_id' => $quietClient ] + $markBase + [ 'mark' => $quietMark ] );
+Db::exec( $web, 'UPDATE clients SET active = 0 WHERE id = :id', [ 'id' => $quietClient ] );
+$quietSecond = docPost( $web, 'crm-documents/save', [ 'client_id' => $quietClient ] + $markBase + [ 'mark' => $quietMark ] );
+$quietOther = docPost( $web, 'crm-documents/save', [ 'client_id' => $quietClient ] + $markBase + [ 'mark' => md5( 'mark quiet other' ) ] );
+
+check( 'a save whose answer was lost, sent a second time after its client was switched off, is answered with its draft - and a new mark for that client is refused as it always was: the 409 inactive',
+	docCode( $quietFirst ) === '200 -' && docCode( $quietSecond ) === '200 -' && ( $quietSecond[1]['replayed'] ?? false ) === true && ( $quietSecond[1]['document']['id'] ?? 0 ) === ( $quietFirst[1]['document']['id'] ?? -1 ) && docCode( $quietOther ) === '409 crm_documents_inactive' );
+
+// A file of the version before has the column and the index when the package opens it: the step of the schema
+Db::exec( $web, 'DROP INDEX documents_draft_mark' );
+Db::exec( $web, 'ALTER TABLE documents DROP COLUMN draft_mark' );
+Db::exec( $web, 'UPDATE schema_versions SET version = 3 WHERE package = \'crm-documents\'' );
+$upgraded = docRequest( $markWhere );
+$columns = array_column( Db::rows( $upgraded, 'PRAGMA table_info( documents )' ), 'name' );
+$index = Db::row( $upgraded, 'SELECT sql FROM sqlite_master WHERE type = \'index\' AND name = \'documents_draft_mark\'' );
+$registered = Db::row( $upgraded, 'SELECT version FROM schema_versions WHERE package = \'crm-documents\'' );
+
+check( 'a file that the package made at version 3 gets the column of the mark and its index when the package opens it, and the register says 4', in_array( 'draft_mark', $columns, true ) === true && str_contains( (string) ( $index['sql'] ?? '' ), 'UNIQUE' ) === true && ( $registered['version'] ?? 0 ) === 4 );
+
 $gone = docWorld( 'docs-gone' );
 $goneWeb = docRequest( $gone[1] );
 docSignIn( $goneWeb, 'admin@example.org' );
@@ -3369,7 +3596,7 @@ $goneWeb = docRequest( $gone[1] );
 docSignIn( $goneWeb, 'admin@example.org' );
 ninoWarnings();
 
-check( 'the package removed: the folder is gone and the data is listed as that of a package that is not installed, with its two tables', $removed === true && \Nino\Features::get( $goneProject, 'crm-documents' ) === null && \Nino\Modules\Crm\Db::orphans( $goneWeb ) === [ [ 'package' => 'crm-documents', 'version' => 3, 'tables' => [ 'documents', 'document_lines' ], 'installed' => false ] ] );
+check( 'the package removed: the folder is gone and the data is listed as that of a package that is not installed, with its two tables', $removed === true && \Nino\Features::get( $goneProject, 'crm-documents' ) === null && \Nino\Modules\Crm\Db::orphans( $goneWeb ) === [ [ 'package' => 'crm-documents', 'version' => 4, 'tables' => [ 'documents', 'document_lines' ], 'installed' => false ] ] );
 
 $goneDelete = docPost( $goneWeb, 'crm-clients/delete', [ 'id' => $keepClient, 'confirm' => \Nino\Modules\Crm\Clients::get( $goneWeb, $keepClient )['number'] ] );
 $goneWipe = docPost( $goneWeb, 'crm/wipe', [ 'confirm' => \Nino\Modules\Crm\Wipe::word( $goneWeb ) ] );

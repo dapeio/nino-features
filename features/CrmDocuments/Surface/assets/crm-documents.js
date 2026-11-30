@@ -574,6 +574,24 @@
 	};
 
 	/**
+	 *	The mark of a new draft: 32 hexadecimal characters that are made once, when the editor of the draft is opened, and posted with every save of the draft until an answer has said which document it is. A save whose answer was lost is stored all the same;
+	 *	the server makes a draft once for a mark, so that the save that follows meets it and makes no second one. A browser without a source of random numbers has no mark: the draft is saved, as it is saved by a server that does not know the mark, and what was lost is made twice
+	 *
+	 *	@return		{string}
+	 */
+	const newMark = function() {
+
+		if( wn.crypto === undefined || wn.crypto === null || typeof wn.crypto.getRandomValues !== 'function' )
+			return '';
+
+		let mark = '';
+
+		Array.from( wn.crypto.getRandomValues( new Uint8Array( 16 ) ) ).forEach( function( byte ) { mark += ( byte < 16 ? '0' : '' )+ byte.toString( 16 ) } );
+
+		return mark;
+	};
+
+	/**
 	 *	A draft of the editor for a document that is not made yet
 	 *
 	 *	@param		{string}	category
@@ -590,7 +608,7 @@
 			id : 0, category : category, vat_mode : settings.vat_mode, client_id : '', parent_id : offer || '', date : day,
 			due_date : category === 'invoice' ? daysAfter( day, settings.payment_days ) : '', valid_until : category === 'offer' ? daysAfter( day, settings.offer_days ) : '',
 			period_from : '', period_to : '', template_key : '', inputs : {}, reverse_charge : false, title : '', notes : '', project : '', buyer_reference : '', erechnung : null,
-			lines : [], updated : '', version : 0, dirty : false, rev : 0, before : null, templates : [],
+			lines : [], updated : '', version : 0, dirty : false, rev : 0, before : null, templates : [], mark : newMark(),
 		};
 	};
 
@@ -642,8 +660,12 @@
 			data.id = String( draft.id );
 			data.version = String( draft.version );
 		}
-		else
+		else {
 			data.category = draft.category;
+
+			if( typeof draft.mark === 'string' && draft.mark !== '' )
+				data.mark = draft.mark;
+		}
 
 		if( draft.category === 'contract' )
 			data.parent_id = draft.parent_id;
@@ -697,8 +719,12 @@
 
 		return Object.keys( sent ).every( function( key ) {
 
-			if( key === 'id' || key === 'version' )
+			if( key === 'id' || key === 'version' || key === 'mark' )
 				return true;
+
+			// The kind of a draft is what it was made with
+			if( key === 'category' )
+				return stored.category === sent.category;
 
 			if( key === 'lines' )
 				return Array.isArray( theirs.lines ) === true && theirs.lines.length === sent.lines.length && sent.lines.every( function( line, at ) {
@@ -1376,6 +1402,17 @@
 
 			if( again.ok === true ) {
 				again.body.tab = view.tab;
+				again.body.lost = view.lost;
+
+				// What was typed in the notes and not stored is in the document that is drawn: typed on the tab of the notes, or held while another tab is open. It is saved from the version it was typed on, so that a write of another window since
+				// is met with the question which text stands and nothing is overwritten
+				const typed = view.tab === 'notes' && typeof view.typed === 'function' ? view.typed() : view.kept;
+
+				if( typeof typed === 'string' && typed !== String( view.document.notes ?? '' ) ) {
+					again.body.kept = typed;
+					again.body.document.version = view.document.version;
+				}
+
 				inner.clear( inner.main );
 				drawOne( inner, again.body );
 			}
@@ -1721,8 +1758,9 @@
 		view.kept = null;
 		view.typed = function() { return area.value };
 
-		// The texts of the saves whose answer did not say they were stored: where the server stores one of them, it was stored by this window
-		let lost = [];
+		// The texts of the saves whose answer did not say they were stored: where the server stores one of them, it was stored by this window. The list stays with the document that is open, over a change of tab and over a second reading of the document
+		if( Array.isArray( view.lost ) === false )
+			view.lost = [];
 
 		const take = function( stored ) {
 			view.document.notes = stored.notes;
@@ -1772,7 +1810,7 @@
 				running = false;
 
 				if( answer.ok === true ) {
-					lost = [];
+					view.lost = [];
 					take( answer.body.document );
 					kit.clear( between );
 					kit.refresh();
@@ -1785,8 +1823,8 @@
 				if( answer.status === 409 && stored !== null && answer.body.code === 'crm_documents_notes_changed' ) {
 
 					// What is stored is what this window sent: nothing was written elsewhere, and nothing is lost
-					if( stored.notes === text || lost.includes( stored.notes ) === true ) {
-						lost = [];
+					if( stored.notes === text || view.lost.includes( stored.notes ) === true ) {
+						view.lost = [];
 						take( stored );
 						kit.clear( between );
 
@@ -1802,12 +1840,17 @@
 					return;
 				}
 
-				if( lost.includes( text ) === false )
-					lost.push( text );
+				if( view.lost.includes( text ) === false )
+					view.lost.push( text );
 
 				inner.failed( answer, 'doc.error-save' );
 			} );
 		};
+
+		// Another tab of the document saves what was typed here by it
+		view.saveNotes = save;
+		view.focusNotes = function() { area.focus() };
+		view.notesRunning = function() { return running };
 
 		const box = kit.card( kit.t( 'doc.notes-title' ), area, between, kit.el( 'div', { class : 'actions top' }, kit.el( 'button', { type : 'button', class : 'btn sm', id : 'notes-save', title : kit.t( 'save.shortcut' ), text : kit.t( 'doc.notes-save' ), on : { click : save } } ) ) );
 
@@ -1866,6 +1909,17 @@
 
 			drawOne( inner, answer.body );
 		} );
+	};
+
+	/**
+	 *	Whether the notes of a document hold what was typed and not stored, which the tab of the notes took with it when another tab was opened
+	 *
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{boolean}
+	 */
+	const heldNotes = function( view ) {
+		return typeof view.kept === 'string' && view.kept !== String( view.document.notes ?? '' );
 	};
 
 	/**
@@ -1961,6 +2015,16 @@
 		} ) ) );
 		inner.main.appendChild( body );
 		kit.unsaver( 'notes' );
+
+		// What was typed in the notes and is held while another tab is open is not stored: the page asks before it lets go of it, and Ctrl+S opens the notes and saves it
+		if( start !== 'notes' && heldNotes( view ) === true )
+			kit.saver( 'notes', body, function() {
+				view.tab = 'notes';
+				inner.clear( inner.main );
+				drawOne( inner, view );
+				view.saveNotes();
+				view.focusNotes();
+			}, function() { return heldNotes( view ) }, function() { return typeof view.notesRunning === 'function' && view.notesRunning() === true }, true );
 
 		body.appendChild( { lines : function() { return kit.el( 'div', { class : 'docline' }, linesTable( inner, doc ), totalsBox( doc ) ) }, document : function() { return tabDocument( view ) }, notes : function() { return tabNotes( inner, view ) }, history : function() { return tabHistory( view ) } }[start]() );
 	};
@@ -2306,7 +2370,21 @@
 					return false;
 				}
 
+				const lostSend = own.before;
+
 				own.before = null;
+
+				// A new draft that met a draft which holds neither what was sent nor the save whose answer was lost was written by another window since: nothing is saved over it from here, the draft that is stored is the address,
+				// and the person decides in the view of a conflict
+				if( answer.body.replayed === true && holds( saved, posted, draft.templates ) !== true && ( lostSend === null || holds( saved, lostSend, draft.templates ) !== true ) ) {
+
+					draft.id = saved.id;
+					draft.version = saved.version ?? draft.version;
+					wn.history.replaceState( null, '', '#draft-'+ saved.id );
+					conflict( { ok : false, status : 409, handled : false, body : { error : 'the draft was written in another window', code : 'crm_documents_draft_changed' } } );
+
+					return false;
+				}
 
 				kit.clear( message );
 				Object.keys( fields ).forEach( function( name ) { mark( name, false ) } );
@@ -2324,8 +2402,9 @@
 				if( answer.body.credit_before !== undefined )
 					draft.before = beforeOf( answer.body.credit_before );
 
-				// The state that was sent is stored; a later one is not
-				const current = sent === draft.rev;
+				// The state that was sent is stored; a later one is not. A new draft that met the draft of a save whose answer was lost holds what that save wrote: where that is not what was sent, what was sent is not stored and follows
+				// as a save of the draft by its id
+				const current = sent === draft.rev && ( answer.body.replayed !== true || holds( saved, posted, draft.templates ) === true );
 
 				draft.dirty = current === false;
 				form.dirty = current === false;
@@ -2490,9 +2569,38 @@
 
 		const remove = function() {
 
+			// The first save of the draft is on its way: what it makes is what is deleted, and is asked about by its answer
+			if( draft.id === 0 && own.saving === true ) {
+
+				own.running.then( function() {
+
+					if( inner.alive() === true )
+						remove();
+				} );
+
+				return;
+			}
+
 			if( draft.id === 0 ) {
-				form.dirty = false;
-				wn.location.hash = '#documents';
+
+				const discard = function() {
+					draft.dirty = false;
+					form.dirty = false;
+					wn.location.hash = '#documents';
+				};
+
+				// A draft that was never stored is dropped with what was typed: it is asked, as when the page is left with what was not stored, and where nothing was typed there is nothing to ask
+				if( draft.dirty !== true ) {
+					discard();
+					return;
+				}
+
+				kit.ask( { title : kit.t( 'leave.title' ), text : kit.t( 'leave.text-form' ), yes : kit.t( 'leave.yes' ), danger : true } ).then( function( yes ) {
+
+					if( yes === true && inner.alive() === true )
+						discard();
+				} );
+
 				return;
 			}
 

@@ -27,7 +27,7 @@
 .selection .state-note { margin: 0 auto 0 0; color: var(--fg) }
 .notes { margin-top: 10px }
 #notes-between .actions { flex-wrap: wrap }
-#notes-between .actions .btn { max-width: 100%; height: auto; min-height: 30px; white-space: normal; text-align: center; line-height: 1.3; padding-block: 5px }
+#notes-between .actions .btn { max-width: 100%; height: auto; white-space: normal; text-align: center; line-height: 1.3; padding-block: 5px }
 .figs caption { caption-side: top; text-align: left; padding: 10px 10px 2px; font-size: 12px; font-weight: 600; color: var(--fg-2) }
 .figs th { cursor: default }
 .figs td.r { white-space: nowrap }
@@ -55,7 +55,7 @@
 .inputs .field { display: block; margin-bottom: 8px }
 .inputs .field > span { display: block; color: var(--fg-2); margin-bottom: 2px }
 .inputs textarea, .inputs input { width: 100%; border: 1px solid var(--control); border-radius: 4px; background: var(--surface); color: inherit; font: inherit; padding: 4px 6px }
-@media (max-width: 760px) {
+@media (max-width: 759px) {
 	.docline { grid-template-columns: 1fr }
 	.figs td, .figs th { padding-inline: 4px }
 	.figs th { white-space: normal; letter-spacing: 0; vertical-align: bottom }
@@ -89,7 +89,7 @@
 	.tbl.cards[data-cards="documents"] td[data-col="acts"] { order: 11; margin-left: auto }
 	.tbl.cards[data-cards="documents"] td[data-col="date"]::before { content: "· " / "" }
 	.tbl.cards[data-cards="documents"] td[data-col="due"]::before { content: "· " attr(data-label) " " / attr(data-label) " " }
-	.tbl.cards[data-cards="documents"] td[data-col="pick"] { order: 0; flex: 0 0 44px; display: flex; margin-left: -12px }
+	.tbl.cards[data-cards="documents"] td[data-col="pick"] { order: 0; flex: 0 0 44px; display: flex; margin-left: -12px; padding-inline: 0 }
 	.tbl.cards[data-cards="documents"] td[data-col="pick"] label.hit { flex: 1 1 auto }
 	.tbl.cards[data-cards="documents"] thead { display: block }
 	.tbl.cards[data-cards="documents"] thead tr { display: block; padding: 0 12px; border-bottom: 1px solid var(--line) }
@@ -98,7 +98,14 @@
 	.tbl.cards[data-cards="documents"] th.pick label.hit { justify-content: flex-start; gap: 10px }
 	.tbl.cards[data-cards="documents"] th.pick .pick-word { display: inline; color: var(--fg-2); font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 12.5px }
 	.tbl.cards[data-cards="client-documents"] tbody tr { grid-template-columns: minmax(0, 1fr) fit-content(60%); grid-template-areas: "id state" "kind date" "sum sum" }
-	.tbl.cards[data-cards="lines"] tbody tr { grid-template-columns: 22px minmax(0, .8fr) minmax(0, 1.2fr) minmax(0, 1.2fr); grid-template-areas: "num title title title" ". qty price amount" ". unit rate rate"; gap: 4px 10px }
+	.tbl.cards[data-cards="lines"] tbody tr { grid-template-columns: 18px minmax(54px, .5fr) minmax(0, 1.25fr) minmax(0, 1.25fr); grid-template-areas: "num title title title" ". qty price amount" ". unit rate rate"; gap: 4px 5px }
+	.tbl.cards[data-cards="lines"] td[data-col="num"] { grid-area: num }
+	.tbl.cards[data-cards="lines"] td[data-col="title"] { grid-area: title }
+	.tbl.cards[data-cards="lines"] td[data-col="qty"] { grid-area: qty }
+	.tbl.cards[data-cards="lines"] td[data-col="unit"] { grid-area: unit }
+	.tbl.cards[data-cards="lines"] td[data-col="price"] { grid-area: price }
+	.tbl.cards[data-cards="lines"] td[data-col="rate"] { grid-area: rate }
+	.tbl.cards[data-cards="lines"] td[data-col="amount"] { grid-area: amount }
 	.tbl.cards[data-cards="lines"] td[data-lab]::before { display: block; font-size: 11px }
 	.tbl.cards[data-cards="lines"] td[data-col="qty"], .tbl.cards[data-cards="lines"] td[data-col="price"], .tbl.cards[data-cards="lines"] td[data-col="rate"], .tbl.cards[data-cards="lines"] td[data-col="unit"] { color: var(--fg-2); font-size: 12.5px }
 	.tbl.ed { min-width: 0; table-layout: auto }
