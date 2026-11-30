@@ -3104,7 +3104,7 @@
 
 	// What a theme carries in its folder blocks/, one line for each block: the box before its name, and quietly what it is; where the project has the key, the choice of what is done - a
 	// block is skipped or comes in as a copy under a key of its own, and none replaces another
-	const blockRows = function( offer, picks ) {
+	const blockRows = function( offer, picks, themeKey ) {
 
 		const holder = el( 'div', 'themes-blocks' );
 
@@ -3114,7 +3114,9 @@
 		offer.blocks.forEach( function( block ) {
 
 			const row = el( 'div', 'themes-blocks-row' );
-			const pick = { take : true, how : 'skip' };
+			// A key that the block of the theme itself holds is no conflict: the theme is what the project would take from, so the copy under a key of the project's own is the way
+			const held = block.state === 'taken' && block.origin === themeKey;
+			const pick = { take : true, how : held === true ? 'copy' : 'skip' };
 			const tick = Nino.adminUi.checkField( { key : 'take:'+ block.key, label : block.name, checked : true, className : 'nino-admin-field themes-blocks-take', onChange : function( on ) { pick.take = on } } );
 			const facts = el( 'small', 'nino-admin-hint themes-blocks-facts', [ block.kind, word( 'blocks/variants', block.variants.length ), word( 'blocks/images', block.images ) ].join(' · ') );
 
@@ -3122,8 +3124,13 @@
 			row.appendChild( tick );
 			row.appendChild( facts );
 
-			if( block.state === 'taken' )
-				row.appendChild( Nino.adminUi.selectField( { key : 'how:'+ block.key, label : word('blocks/exists'), options : [ { value : 'skip', label : word('blocks/how-skip') }, { value : 'copy', label : word('blocks/how-copy') } ], value : 'skip', className : 'nino-admin-field themes-blocks-how', onChange : function( value ) { pick.how = value } } ) );
+			if( block.state === 'taken' ) {
+
+				row.appendChild( Nino.adminUi.selectField( { key : 'how:'+ block.key, label : held === true ? word('blocks/held-by-theme') : word('blocks/exists'), options : [ { value : 'skip', label : word('blocks/how-skip') }, { value : 'copy', label : word('blocks/how-copy') } ], value : pick.how, className : 'nino-admin-field themes-blocks-how', onChange : function( value ) { pick.how = value } } ) );
+
+				if( held === true )
+					row.appendChild( el( 'small', 'nino-admin-hint themes-blocks-why', word('blocks/copy-why') ) );
+			}
 
 			holder.appendChild( row );
 		} );
@@ -3171,7 +3178,7 @@
 
 			Nino.adminUi.choiceDialog( {
 				title		: word('blocks/title'),
-				content	: blockRows( response, picks ),
+				content	: blockRows( response, picks, key ),
 				size		: 'form',
 				opener	: opener,
 				choices	: [ { value : 'cancel', label : Nino.adminUi.text('/_admin/common/label/cancel'), kind : 'secondary' }, { value : 'take', label : word('blocks/submit'), kind : 'primary' } ],

@@ -5226,6 +5226,47 @@ function exportOffer( change ) {
 	BLOCKS_TAKE = false;
 }
 
+{
+	// the blocks of an installed theme: the key that the block of the theme itself holds is taken as a copy; a key that another block holds is the conflict it was
+	const w = world( { active : 'nino' } );
+	const craft = { key : 'craft', kind : 'theme', origin : 'uploaded', css : { lines : 0, why : null }, version : '1.0.0', name : { de_DE : 'Craft', en_US : 'Craft' }, description : { de_DE : 'Warm.', en_US : 'Warm.' }, brand : {}, parts : { section : { ok : true, problem : '', why : null } }, active : false, blocks : 2 };
+
+	BLOCKS_TAKE = true;
+	w.blocksOffer = { theme : 'Craft', blocks : [
+		{ key : 'hero-soft', name : 'Hero soft', category : 'content', kind : 'Static content', variants : [], images : 0, state : 'taken', origin : 'craft', replace : false },
+		{ key : 'my-split', name : 'My split', category : 'content', kind : 'Static content', variants : [], images : 0, state : 'taken', origin : 'project', replace : true },
+		{ key : 'hero-free', name : 'Hero free', category : 'content', kind : 'Static content', variants : [], images : 0, state : 'free', origin : '', replace : false },
+	] };
+	w.blocksResults = [ { key : 'hero-soft', name : 'Hero soft', result : 'copied', as : 'hero-soft-2' }, { key : 'my-split', name : 'My split', result : 'skipped', as : '' }, { key : 'hero-free', name : 'Hero free', result : 'written', as : '' } ];
+	w.at( '#themes' );
+	w.panel.reload();
+	w.serve( { listExtra : { themes : [ craft ] } } );
+	w.sent.length = 0;
+	fire( findAll( w.list, function( node ) { return node.dataset.blocks === 'craft' } )[0], 'click' );
+	w.serve();
+
+	const dialog = w.dialogs[w.dialogs.length - 1];
+	const rows = w.byClass( dialog, 'themes-blocks-row' );
+	const selects = findAll( dialog, function( node ) { return node.tagName === 'SELECT' } );
+
+	check( 'W3. the block of an installed theme that holds the key itself starts at a copy under a new key, with the words that say why - the block of the theme carries the key, the copy is the project\'s and is edited in Themelab - and not at "Exists already"',
+		selects.length === 2 && selects[0].value === 'copy' && w.text( rows[0] ).indexOf( W('blocks/held-by-theme') ) !== -1 && w.text( rows[0] ).indexOf( W('blocks/copy-why') ) !== -1 && w.text( rows[0] ).indexOf( W('blocks/exists') ) === -1 );
+	check( 'W3. a key that another block holds is the conflict it was: it starts at skip, says "Exists already" and says nothing of the theme; a free key has no choice',
+		selects[1].value === 'skip' && w.text( rows[1] ).indexOf( W('blocks/exists') ) !== -1 && w.text( rows[1] ).indexOf( W('blocks/held-by-theme') ) === -1 && w.text( rows[1] ).indexOf( W('blocks/copy-why') ) === -1 && findAll( rows[2], function( node ) { return node.tagName === 'SELECT' } ).length === 0 );
+
+	pressed( w, W('blocks/submit') );
+
+	check( 'W3. taken as it stands the answer asks for the copy of the block of the theme and the skip of the conflict',
+		w.requests.length === 1 && w.requests[0].action === 'themes/blocks-take' && JSON.stringify( w.requests[0].payload.items ) === JSON.stringify( { 'hero-soft' : { take : true, how : 'copy' }, 'my-split' : { take : true, how : 'skip' }, 'hero-free' : { take : true, how : 'skip' } } ) );
+
+	w.serve();
+
+	check( 'W3. the result names the copy that was written under its new key, and the key that was skipped',
+		w.text( w.dialogs[w.dialogs.length - 1] ).indexOf( Wp( 'blocks/result-copied', 'Hero soft', 'hero-soft-2' ) ) !== -1 && w.text( w.dialogs[w.dialogs.length - 1] ).indexOf( Wp( 'blocks/result-skipped', 'My split' ) ) !== -1 );
+
+	BLOCKS_TAKE = false;
+}
+
 // --- AI. a theme that suggests other values for the brand than the project has set: the question has three answers --------------------------------
 
 {

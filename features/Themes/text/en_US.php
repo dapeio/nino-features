@@ -642,6 +642,8 @@ return [
 	'[[/_admin/themes/blocks/variants]]'	=> 'Variants: %s',
 	'[[/_admin/themes/blocks/images]]'	=> 'Picture places: %s',
 	'[[/_admin/themes/blocks/exists]]'	=> 'Exists already:',
+	'[[/_admin/themes/blocks/held-by-theme]]'	=> 'The block of the theme carries this key:',
+	'[[/_admin/themes/blocks/copy-why]]'	=> 'The copy belongs to the project and can be edited in Themelab.',
 	'[[/_admin/themes/blocks/how-skip]]'	=> 'Skip',
 	'[[/_admin/themes/blocks/how-copy]]'	=> 'As a copy with a new key',
 	'[[/_admin/themes/blocks/submit]]'	=> 'Take',
