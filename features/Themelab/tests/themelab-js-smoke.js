@@ -30,14 +30,15 @@ const { check, done, fills, load, element, findAll, fire, documentOf, shellRoute
 
 const featureDir = path.join( __dirname, '..' );
 const builderDir = path.join( featureDir, '../Builder' );
+const themesDir = path.join( featureDir, '../Themes' );
 const scriptPath = path.join( featureDir, 'assets/admin.js' );
 const builderPath = path.join( builderDir, 'assets/admin.js' );
 const relative = path.relative( root, scriptPath );
 const builderRelative = path.relative( root, builderPath );
 
 const words = {
-	en : Object.assign( {}, fills( path.relative( root, path.join( builderDir, 'text/en_US.php' ) ) ), fills( path.relative( root, path.join( featureDir, 'text/en_US.php' ) ) ) ),
-	de : Object.assign( {}, fills( path.relative( root, path.join( builderDir, 'text/de_DE.php' ) ) ), fills( path.relative( root, path.join( featureDir, 'text/de_DE.php' ) ) ) ),
+	en : Object.assign( {}, fills( path.relative( root, path.join( themesDir, 'text/en_US.php' ) ) ), fills( path.relative( root, path.join( builderDir, 'text/en_US.php' ) ) ), fills( path.relative( root, path.join( featureDir, 'text/en_US.php' ) ) ) ),
+	de : Object.assign( {}, fills( path.relative( root, path.join( themesDir, 'text/de_DE.php' ) ) ), fills( path.relative( root, path.join( builderDir, 'text/de_DE.php' ) ) ), fills( path.relative( root, path.join( featureDir, 'text/de_DE.php' ) ) ) ),
 };
 const workbench = fills('_admin/text/en_US.php');
 
@@ -171,7 +172,7 @@ function world( options ) {
 	};
 
 	// The router of the workbench itself, over the panes of the panels that are loaded: what they write is read back by it
-	const codec = shellRouter( { themelab : [ [ 'themelab', 'themelab' ] ], builder : [ [ 'builder', 'builder' ], [ 'builder-frames', 'frames' ], [ 'builder-settings', 'settings' ] ] } );
+	const codec = shellRouter( { themelab : [ [ 'themelab', 'themelab' ] ], builder : [ [ 'builder', 'builder' ], [ 'builder-frames', 'frames' ], [ 'builder-settings', 'settings' ] ], themes : [ [ 'themes', 'themes' ], [ 'themes-settings', 'settings' ] ] } );
 	const router = codec.stub( {
 		current : function() { return codec.read( state.hash ) },
 		go : function( panel, parts ) { const hash = codec.check( panel, parts ); if( hash !== state.hash ) { state.hash = hash; state.pushed.push( hash ) } },
@@ -342,13 +343,14 @@ const opened = function( options ) {
 const LIST = function( extra ) {
 
 	return Object.assign( {
-		tab : 'blocks', theme : { key : 'nino', name : 'Nino', version : '1.2.0', origin : 'package' }, sources : [ { key : 'nino', label : { en_US : 'Nino', de_DE : 'Nino' }, theme : true } ], counts : { blocks : 2, frames : 2 },
+		tab : 'blocks', theme : { key : 'nino', name : 'Nino', version : '1.2.0', origin : 'shipped' }, sources : [ { key : 'nino', label : { en_US : 'Nino', de_DE : 'Nino' }, theme : true } ], counts : { blocks : 2, frames : 2 },
 		blocks : [
 			{ key : 'karten', name : { de_DE : 'Karten', en_US : 'Cards' }, description : { de_DE : 'Vier Karten', en_US : 'Four cards' }, category : 'content', group : 'content', variants : 2, variantNames : [ { de_DE : 'Standard', en_US : 'Standard' }, { de_DE : 'Dunkel', en_US : 'Dark' } ], rank : 900, origin : 'project', own : true, openable : true },
 			{ key : 'held', name : 'Held', category : 'intro', group : 'intro', variants : 0, rank : 900, origin : 'project', own : true, openable : true },
 		],
-		library : [ { key : 'hero-full', name : { en_US : 'Hero' }, origin : { en_US : 'Basis' }, own : false }, { key : 'karten', name : { en_US : 'Cards' }, origin : { en_US : 'Project' }, own : true } ],
-		categories : [ 'intro', 'content', 'trust', 'offer', 'action', 'contact' ],
+		library : [ { key : 'hero-full', name : { en_US : 'Hero' }, origin : { en_US : 'Basis' }, own : false }, { key : 'karten', name : { en_US : 'Cards' }, origin : { en_US : 'Project' }, own : true },
+			{ key : 'header-line', name : { en_US : 'Header line' }, origin : { en_US : 'Basis' }, own : false, side : 'header' }, { key : 'mein-kopf', name : { en_US : 'My head' }, origin : { en_US : 'Project' }, own : true, side : 'header' }, { key : 'footer-columns', name : { en_US : 'Footer columns' }, origin : { en_US : 'Basis' }, own : false, side : 'footer' } ],
+		categories : [ 'intro', 'content', 'trust', 'offer', 'action', 'contact' ], frameCategories : [ 'header', 'footer' ],
 		contentLocale : 'de_DE', native : 'de_DE', locales : LOCALES, dir : '', shell : true, site : 'example.test', package : { bytes : 2097152, version : '1.0.0', name : { de_DE : 'Blocks von %s', en_US : 'Blocks of %s' } }, copy : { de_DE : ' Kopie', en_US : ' copy', fr_FR : ' copie' }, fresh : { de_DE : 'Neuer Block', en_US : 'New block', fr_FR : 'Nouveau bloc' },
 	}, extra ?? {} );
 };
@@ -407,13 +409,13 @@ const typed = function( dialog, values ) {
 		return tabsOf( w ).join() === W('tab/blocks')+ ','+ W('tab/info') && words.en['/_admin/themelab/tab/frames'] === undefined && words.de['/_admin/themelab/tab/frames'] === undefined && tabsOf( none ).join() === tabsOf( w ).join()
 			&& optionsOf( choiceOf( w ) ) === 'all='+ W('source/all')+ ',own='+ W('tab/project')+ ',nino='+ W( 'tab/theme', 'Nino' ) && choiceOf( w ).value === 'own' && optionsOf( choiceOf( none ) ) === 'all='+ W('source/all')+ ',own='+ W('tab/project');
 	} )() );
-	check( 'A. the third tab is the theme in use and only reads: its name, version and origin, how many blocks and frames the project has, and what a theme package will hold - with a (?) that says export and import follow, and no button, no field, no bar of actions', ( function() {
-		const x = shown( '#themelab/themelab/@theme', LIST( { tab : 'info' } ) );
+	check( 'A. the third tab is the theme in use and only reads: its name, version and origin, how many blocks and frames the project has, and what a theme package holds - and no button, no field, no bar of actions', ( function() {
+		const x = shown( '#themelab/themelab/@theme', LIST( { tab : 'info', themesAt : true } ) );
 		const page = textOf( x.w.page );
 		const view = findAll( x.w.page, function( el ) { return String( el.className ).split(' ').indexOf('themelab-info') !== -1 } )[0];
 		const writing = view === undefined ? [ 'none' ] : findAll( view, function( el ) { return /^(INPUT|SELECT|TEXTAREA)$/.test( el.tagName ) || ( el.tagName === 'BUTTON' && String( el.className ).indexOf('nino-admin-help') === -1 && el.attributes['aria-expanded'] === undefined ) } );
 
-		return x.asked.payload.tab === 'info' && page.indexOf('1.2.0') !== -1 && page.indexOf( W('info/origin-package') ) !== -1 && page.indexOf( W('info/package-design') ) !== -1 && writing.length === 0 && page.indexOf( W('new/button') ) === -1;
+		return x.asked.payload.tab === 'info' && page.indexOf('1.2.0') !== -1 && page.indexOf( W('info/origin-shipped') ) !== -1 && page.indexOf( W('info/package-design') ) !== -1 && page.indexOf( W('info/package-left') ) !== -1 && writing.length === 0 && page.indexOf( W('new/button') ) === -1;
 	} )() );
 	check( 'A. a block of the project has three things to do in its row - duplicate, rename, delete - and each is named for the block; one of the theme has one: copy it as a block of the project', ( function() {
 		const theme = shown( '#themelab/themelab/@blocks/nino', THEME() ).w;
@@ -488,10 +490,29 @@ const typed = function( dialog, values ) {
 	const selects = findAll( dialog, function( el ) { return el.tagName === 'SELECT' } );
 	const inputs = findAll( dialog, function( el ) { return el.tagName === 'INPUT' && String( el.className ).indexOf('nino-admin-input') !== -1 } );
 
-	check( 'B. a new block asks for a name in each language of the site, for a category - those of the kernel but the frames - and for what it begins with: nothing, or the copy of a block of the library with the name of its source',
-		inputs.length === 2 && selects.length === 2 && findAll( selects[0], function( el ) { return el.tagName === 'OPTION' } ).map( function( el ) { return el.value } ).join() === 'intro,content,trust,offer,action,contact'
+	check( 'B. a new block asks for a name in each language of the site, for a category - those of the pages, then the header and the footer - and for what it begins with: nothing, or the copy of a block of a page with the name of its source',
+		inputs.length === 2 && selects.length === 2 && findAll( selects[0], function( el ) { return el.tagName === 'OPTION' } ).map( function( el ) { return el.value } ).join() === 'intro,content,trust,offer,action,contact,header,footer'
 		&& findAll( selects[1], function( el ) { return el.tagName === 'OPTION' } ).map( textOf ).join('|') === W('new/empty')+ '|'+ W( 'new/copy-of', 'Hero' )+ ' · Basis|'+ W( 'new/copy-of', 'Cards' )+ ' · '+ W('tab/project') );
 
+	// The category of a header or of a footer changes what is begun with: the copies of the blocks of that side only, no empty one, the first chosen - and back to a category of a page, the blocks of the pages
+	const fromOf = function() { return findAll( dialog, function( el ) { return el.tagName === 'SELECT' && el.dataset.key === 'from' } )[0] };
+	const pick = function( value ) { selects[0].value = value; fire( selects[0], 'change' ) };
+	const offered = function() { return findAll( fromOf(), function( el ) { return el.tagName === 'OPTION' } ).map( function( el ) { return el.value } ).join() };
+
+	pick('header');
+
+	const header = offered()+ '|'+ fromOf().value;
+
+	pick('footer');
+
+	const footer = offered()+ '|'+ fromOf().value;
+
+	pick('trust');
+
+	check( 'B. a header begins with the copies of the blocks of headers - none empty, the first chosen -, a footer with the copies of those of footers, and a category of a page with what the pages have, with the empty block chosen',
+		header === 'header-line,mein-kopf|header-line' && footer === 'footer-columns|footer-columns' && offered() === ',hero-full,karten' && fromOf().value === '' );
+
+	pick('content');
 	typed( dialog, [ 'Neu', 'New' ] );
 	pressed( dialog, W('new/submit') );
 
@@ -504,6 +525,28 @@ const typed = function( dialog, values ) {
 
 			return findAll( dialog, function( el ) { return String( el.className ).indexOf('nino-admin-field-error') !== -1 } ).length === 1 && w.state.hash === '#themelab';
 		} )() );
+}
+
+// A new header: its category and the copy it begins with are what is sent - and the block it makes opens in the editor
+{
+	const w = shown('#themelab').w;
+
+	fire( findAll( w.page, function( el ) { return el.tagName === 'BUTTON' && textOf( el ) === W('new/button') } )[0], 'click' );
+
+	const dialog = dialogOf( w );
+	const category = findAll( dialog, function( el ) { return el.tagName === 'SELECT' && el.dataset.key === 'category' } )[0];
+
+	category.value = 'header';
+	fire( category, 'change' );
+	typed( dialog, [ 'Kopf', 'Head' ] );
+	pressed( dialog, W('new/submit') );
+
+	const sent = request( w, 'themelab/create' );
+
+	answerOf( sent, 200, { key : 'kopf' } );
+
+	check( 'B. a new header is asked of the server with the category header and the copy of the first header, and the block it makes is opened in the editor',
+		sent !== undefined && sent.payload.category === 'header' && sent.payload.from === 'header-line' && sent.payload.name.de_DE === 'Kopf' && w.state.hash === '#themelab/themelab/kopf' );
 }
 
 {
@@ -1863,6 +1906,34 @@ const asked = function( w, action ) { return w.requests.filter( function( entry 
 	fire( category, 'change' );
 
 	check( 'H. under the list of the blocks of a header or of a footer the same link stands - and under no other list of blocks', link( blocks ).length === 1 && link( shown( '#themelab', LIST( { framesAt : true, blocks : headed.blocks } ) ).w ).length === 0 );
+}
+
+// The way to the package of the theme in use, which the panel Themes makes: a link to the settings of the theme there for the account that holds the right of that panel - the list says so - for an
+// own theme to export it and for any other to save it as an own theme first; the account without the right is told the panel and no link, and where no theme has a folder there is none
+{
+	const link = function( drawn ) { return findAll( drawn.page, function( el ) { return el.tagName === 'A' && el.dataset.key === 'package-at' } ) };
+	// The panel is named by the word of its rail - the one the panel Themes has in each language - in the sentences and in the link, and the link names the theme, so that it is not read as a tab of the panel
+	const panelName = W('info/themes-name');
+	const own = { key : 'own:boxed', name : 'Boxed', version : '2.3.4', origin : 'own' };
+	const railWords = words.en['/_admin/themes/nav'] === words.en['/_admin/themelab/info/themes-name'] && words.de['/_admin/themes/nav'] === words.de['/_admin/themelab/info/themes-name'];
+	const one = shown( '#themelab/themelab/@theme', LIST( { tab : 'info', themesAt : true, theme : own } ) ).w;
+	const other = shown( '#themelab/themelab/@theme', LIST( { tab : 'info', themesAt : true } ) ).w;
+	const without = shown( '#themelab/themelab/@theme', LIST( { tab : 'info', themesAt : false, theme : own } ) ).w;
+	const none = shown( '#themelab/themelab/@theme', LIST( { tab : 'info', themesAt : true, theme : null } ) ).w;
+	const gone = shown( '#themelab/themelab/@theme', LIST( { tab : 'info', themesAt : true, theme : { key : 'own:boxed', name : 'own:boxed', version : '', origin : '' } } ) ).w;
+
+	// The (?) beside the title says where the package is made, with the name of the panel in it
+	check( 'P. the help of the title of the package says which panel makes it, by its name - and keeps no place for the name unfilled',
+		textOf( one.page ).indexOf( W( 'info/package-help', panelName ) ) !== -1 && W( 'info/package-help', panelName ).indexOf('%s') === -1 && textOf( one.page ).indexOf('%s') === -1 );
+	check( 'P. the panel that makes the package is called in the sentences as the rail of the workbench calls it - the word of the panel Themes in German and in English', railWords === true && panelName !== '' );
+	check( 'P. the tab of an own theme says its name, its version and that it is an own theme, and draws a link to its settings in the panel Themes - where it is exported - with the sentence that says so',
+		textOf( one.page ).indexOf('Boxed') !== -1 && textOf( one.page ).indexOf('2.3.4') !== -1 && textOf( one.page ).indexOf( W('info/origin-own') ) !== -1 && link( one ).length === 1 && link( one )[0].href === '#themes/themes/own%3Aboxed/settings'
+		&& textOf( link( one )[0] ) === W( 'info/package-link', panelName, 'Boxed' ) && textOf( one.page ).indexOf( W( 'info/package-own', panelName ) ) !== -1 && textOf( one.page ).indexOf( W( 'info/package-other', panelName ) ) === -1 );
+	check( 'P. the tab of a theme that is not an own one draws the link to its settings in Themes and says that only an own theme is exported and that it is copied there with the "Duplicate" of the panel - which takes the blocks of the theme along -, and the copy is exported',
+		link( other ).length === 1 && link( other )[0].href === '#themes/themes/nino/settings' && textOf( link( other )[0] ) === W( 'info/package-link', panelName, 'Nino' ) && textOf( other.page ).indexOf( W( 'info/package-other', panelName ) ) !== -1 && textOf( other.page ).indexOf( W( 'info/package-own', panelName ) ) === -1 && textOf( other.page ).indexOf( '“'+ words.en['/_admin/themes/label/duplicate']+ '”' ) !== -1 && words.de['/_admin/themelab/info/package-other'].indexOf( '„'+ words.de['/_admin/themes/label/duplicate']+ '“' ) !== -1 );
+	check( 'P. the account the list does not give the right of the panel Themes is told which panel makes the package and gets no link; no theme, and a theme without a folder, have no way to a package and no origin',
+		link( without ).length === 0 && textOf( without.page ).indexOf( W( 'info/package-panel', panelName ) ) !== -1 && link( none ).length === 0 && textOf( none.page ).indexOf( W( 'info/package-panel', panelName ) ) === -1 && textOf( none.page ).indexOf( W('info/none') ) !== -1
+		&& link( gone ).length === 0 && textOf( gone.page ).indexOf( W( 'info/package-panel', panelName ) ) === -1 && textOf( gone.page ).indexOf( W('info/origin') ) === -1 );
 }
 
 // The fixed addresses are words: a block whose key is "frames", "theme" or "theme-blocks" opens its editor by its key, the tabs go by their words, a word the panel has not is the list - and

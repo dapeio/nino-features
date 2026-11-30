@@ -177,6 +177,34 @@ namespace Nino\Modules\Themelab {
 		}
 
 		/**
+		 *	The key of a block of a header or of a footer that the kernel lists, of any source: a key of the form of a key that is listed with the side header or footer. The block is
+		 *	copied from, never changed, so it need not be the project's
+		 *
+		 *	@return 	string|null								null after the answer
+		 */
+		private static function _frame( array &$appData, array &$request, string $key, string $field = 'key' ): ?string {
+
+			if( strlen( $key ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $key ) !== 1 || self::_side( $appData, $key ) === Library::PAGE || isset( \Nino\Blocks::all( $appData )[$key] ) === false ) {
+				self::_noFrame( $request, $field );
+				return null;
+			}
+
+			return $key;
+		}
+
+		/**
+		 *	The answer for a block of a header or of a footer that is none or cannot be read, at the field of the form that named it: the key of a request that copies a block, the block
+		 *	a new one begins with in the form of a new block
+		 */
+		private static function _noFrame( array &$request, string $field ): void {
+
+			if( $field === 'from' )
+				self::_fail( $request, 404, 'there is no block of a header or a footer to begin with', 'themelab_from_unknown', [], 'from' );
+			else
+				self::_fail( $request, 404, 'there is no such block of a header or a footer', 'themelab_unknown', [], 'key' );
+		}
+
+		/**
 		 *	The side a block of the library is of - the page for the block of a page, the header or the footer for a frame: the kernel's word for the block, never the request's
 		 */
 		private static function _side( array &$appData, string $key ): string {
@@ -195,9 +223,9 @@ namespace Nino\Modules\Themelab {
 		private static function _block( array &$appData, array &$request, string $key, bool $any, bool $frames = false ): ?array {
 
 			$listed = \Nino\Blocks::all( $appData )[$key] ?? null;
-			$theme = Sheet::theme( $appData );
+			$theme = Sheet::themeKey( $appData );
 
-			if( strlen( $key ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $key ) !== 1 || $listed === null || ( $any === false && (string) $listed['origin'] !== 'project' && ( $theme === null || (string) $listed['origin'] !== $theme['key'] ) ) ) {
+			if( strlen( $key ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $key ) !== 1 || $listed === null || ( $any === false && (string) $listed['origin'] !== 'project' && ( $theme === null || (string) $listed['origin'] !== $theme ) ) ) {
 				self::_fail( $request, 404, 'there is no such block', 'themelab_unknown', [], 'key' );
 				return null;
 			}
@@ -417,9 +445,11 @@ namespace Nino\Modules\Themelab {
 			if( $locale === null )
 				return;
 
-			$theme = Sheet::theme( $appData );
 			$asked = \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'tab' );
 			$tab = $asked === 'info' ? 'info' : 'blocks';
+
+			// Where the theme comes from is shown on the tab of the theme alone
+			$theme = Sheet::theme( $appData, $tab === 'info' );
 			$blocks = [];
 			$origins = [];
 
@@ -449,8 +479,9 @@ namespace Nino\Modules\Themelab {
 
 			$library = [];
 
-			foreach( Sheet::listed( $appData, '' ) as $key => $block )
-				$library[] = [ 'key' => $key, 'name' => $block['name'], 'origin' => is_array( $block['label'] ?? null ) === true ? $block['label'] : (string) ( $block['label'] ?? $block['origin'] ), 'own' => $block['origin'] === 'project' ];
+			// What a new block begins with: the blocks of the pages and, each with its side, the blocks of a header and of a footer - a new header or footer is the copy of one of its side
+			foreach( Sheet::listed( $appData, '', true ) as $key => $block )
+				$library[] = [ 'key' => $key, 'name' => $block['name'], 'origin' => is_array( $block['label'] ?? null ) === true ? $block['label'] : (string) ( $block['label'] ?? $block['origin'] ), 'own' => $block['origin'] === 'project', 'side' => (string) $block['side'] ];
 
 			\Nino\Http::ok( $request, [
 				'tab'				=> $tab,
@@ -463,8 +494,12 @@ namespace Nino\Modules\Themelab {
 				'ownKeys'		=> array_map( 'strval', array_keys( array_filter( Sheet::listed( $appData, '', true ), static fn( array $block ): bool => (string) $block['origin'] === 'project' || ( $theme !== null && (string) $block['origin'] === $theme['key'] ) ) ) ),
 				// Where the frames of the site are written: in the panel of the pages, for whoever holds its right and designs - the link to it is shown to them and to no other
 				'framesAt'	=> \Nino\Auth::checkPermission( $appData, \Nino\Modules\Builder::PERM ) === true && \Nino\Modules\Builder::frameLevel( $appData ) >= \Nino\Modules\Builder::LEVEL_DESIGN,
+				// Where a theme package is made: in the panel Themes, for whoever holds its right - the link to it is shown to them and to no other
+				'themesAt'	=> $theme !== null && \Nino\Auth::checkPermission( $appData, \Nino\Modules\Themes::PERM ) === true,
 				'library'		=> $library,
 				'categories'	=> Library::categories( Library::PAGE ),
+				// The categories of a new header and of a new footer: they are the sides themselves
+				'frameCategories'	=> [ 'header', 'footer' ],
 				'contentLocale'	=> $locale,
 				'native'		=> \Nino\Locales::getNativeLocale( $appData ),
 				'locales'		=> \Nino\Admin\Admin::textLocales( $appData ),
@@ -1216,7 +1251,11 @@ namespace Nino\Modules\Themelab {
 
 			$data = \Nino\Admin\Admin::postData();
 			$names = self::_names( $appData, $request, $data['name'] ?? null, 'name', $locale );
-			$category = $names === null ? null : self::_category( $request, \Nino\Admin\Admin::postString( $data, 'category' ) );
+			$asked = \Nino\Admin\Admin::postString( $data, 'category' );
+
+			// The side of the new block is the one its category names: a header and a footer are the categories of their own sides, the others are the pages'
+			$side = in_array( $asked, [ 'header', 'footer' ], true ) === true ? $asked : Library::PAGE;
+			$category = $names === null ? null : self::_category( $request, $asked, $side );
 
 			if( $names === null || $category === null || self::_distinct( $appData, $request, $names, '', 'name' ) === false )
 				return;
@@ -1229,6 +1268,29 @@ namespace Nino\Modules\Themelab {
 			}
 
 			$from = \Nino\Admin\Admin::postString( $data, 'from' );
+
+			// A header or a footer begins with the copy of one of its side: there is no empty one
+			if( $side !== Library::PAGE && $from === '' ) {
+				self::_fail( $request, 400, 'a header or a footer begins with the copy of one', 'themelab_from', [], 'from' );
+				return;
+			}
+
+			if( $from !== '' && isset( \Nino\Blocks::all( $appData )[$from] ) === true && self::_side( $appData, $from ) !== $side ) {
+				self::_fail( $request, 400, 'the block to begin with is not of the side of the category', 'themelab_from_side', [], 'from' );
+				return;
+			}
+
+			// The files of a header or a footer are copied as they are: the root keeps the id the frame stands on, which a new key would rename
+			if( $side !== Library::PAGE ) {
+
+				$frame = self::_frame( $appData, $request, $from, 'from' );
+
+				if( $frame !== null )
+					self::_writeCopy( $appData, $request, $frame, $key, $names, 'from' );
+
+				return;
+			}
+
 			$block = $from === '' ? Sheet::blank( $key ) : self::_block( $appData, $request, $from, true );
 
 			if( $block === null )
@@ -1454,7 +1516,7 @@ namespace Nino\Modules\Themelab {
 			$data = \Nino\Admin\Admin::postData();
 			$from = \Nino\Admin\Admin::postString( $data, 'key' );
 
-			// A block of a header or a footer of the project is copied as the files it is: the root keeps the id the frame has, since the frame stands on it
+			// A block of a header or a footer, of any source, is copied as the files it is: the root keeps the id the frame has, since the frame stands on it
 			if( ( \Nino\Blocks::all( $appData )[$from]['side'] ?? Library::PAGE ) !== Library::PAGE ) {
 				self::_copyFrame( $appData, $request, $from, $data, $locale );
 				return;
@@ -1479,11 +1541,11 @@ namespace Nino\Modules\Themelab {
 		}
 
 		/**
-		 *	A block of a header or of a footer, of the project, copied under a new name: the files of it, the words and the pictures as they are
+		 *	A block of a header or of a footer, of any source, copied under a new name: the files of it, the words and the pictures as they are
 		 */
 		private static function _copyFrame( array &$appData, array &$request, string $from, array $data, string $locale ): void {
 
-			$from = self::_own( $appData, $request, $from );
+			$from = self::_frame( $appData, $request, $from );
 			$names = $from === null ? null : self::_names( $appData, $request, $data['name'] ?? null, 'name', $locale );
 
 			if( $from === null || $names === null || self::_distinct( $appData, $request, $names, '', 'name' ) === false )
@@ -1496,15 +1558,32 @@ namespace Nino\Modules\Themelab {
 				return;
 			}
 
+			self::_writeCopy( $appData, $request, $from, $key, $names );
+		}
+
+		/**
+		 *	The files of a block of a header or of a footer written as the block of the project a key and names make: block.json with the new names, the template, the words and the
+		 *	pictures of the block, of whatever source it is - the files of the first as they are, held to the rule of the kernel before a file is made. Not made through _make(): the
+		 *	root of a frame keeps its id
+		 *
+		 *	@param		string		$field				The field of the request the block was named in, for the answer where it cannot be read
+		 */
+		private static function _writeCopy( array &$appData, array &$request, string $from, string $key, array $names, string $field = 'key' ): void {
+
 			$parts = Sheet::partsOf( $appData, $from );
 
 			if( $parts === null ) {
-				self::_fail( $request, 404, 'there is no such block of the project', 'themelab_unknown', [], 'key' );
+				self::_noFrame( $request, $field );
 				return;
 			}
 
 			$meta = json_decode( $parts['json'], true );
 			$meta['name'] = $names + (array) $meta['name'];
+
+			// The rank of a block of Basis or of a theme (10, 20) puts a copy among those blocks in every list that goes by rank: a copy of another source is ranked as a new block is
+			if( (string) ( \Nino\Blocks::all( $appData )[$from]['origin'] ?? '' ) !== 'project' )
+				$meta['rank'] = Custom::RANK;
+
 			$parts['json'] = json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n";
 
 			if( self::_checked( $appData, $request, $key, $parts ) === null )

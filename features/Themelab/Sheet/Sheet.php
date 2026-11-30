@@ -93,27 +93,48 @@ namespace Nino\Modules\Themelab {
 		}
 
 		/**
-		 *	The theme in use and the blocks it brings: its key as the kernel names an origin, and its name
+		 *	The key of the theme in use, as the kernel names the origin of its blocks
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array|null								[ 'key', 'name', 'version', 'origin' ] - origin is 'package' for an installed package of a theme, 'feature' for one that comes with Themes; null without the feature Themes or a theme in use
+		 *	@return 	string|null								null without the feature Themes or a theme in use
 		 */
-		public static function theme( array &$appData ): ?array {
+		public static function themeKey( array &$appData ): ?string {
 
 			if( ( \Nino\Features::all( $appData )['themes']['active'] ?? false ) !== true || class_exists( \Nino\Modules\Themes\Store::class ) === false )
 				return null;
 
 			$key = \Nino\Modules\Themes\Store::read( $appData )['active']['theme'] ?? null;
 
-			if( is_string( $key ) === false || $key === '' )
+			return is_string( $key ) === true && $key !== '' ? $key : null;
+		}
+
+		/**
+		 *	The theme in use and the blocks it brings: its key, its name, its version and where it comes from
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		bool			$origin				Whether the origin is looked up: for an uploaded package it reads every file of it, so it is asked for only where it is shown
+		 *
+		 *	@return 	array|null								[ 'key', 'name', 'version', 'origin' ] - origin is 'own' for a theme of the project's own, else the word of Themes\Upload::origin() ('shipped', 'uploaded', 'catalogue', 'project', or '' where no theme has the key - an own theme whose folder is gone included, and any theme where $origin is false); null without the feature Themes or a theme in use
+		 */
+		public static function theme( array &$appData, bool $origin = true ): ?array {
+
+			$key = self::themeKey( $appData );
+
+			if( $key === null )
 				return null;
 
-			$found = \Nino\Modules\Themes\Reader::read( $appData )['themes'][$key] ?? [];
-			$dir = (string) ( $found['dir'] ?? '' );
-			$packages = realpath( \Nino\Packages::dir( $appData, \Nino\Packages::THEME, '' ) );
+			// An own theme is a folder of the project that the reader of the installed themes does not list; where the folder is gone the key is its name and it has no origin
+			if( str_starts_with( $key, 'own:' ) === true ) {
 
-			return [ 'key' => $key, 'name' => $found['name'] ?? $key, 'version' => (string) ( $found['version'] ?? '' ), 'origin' => $packages !== false && str_starts_with( $dir, $packages. '/' ) === true ? 'package' : 'feature' ];
+				$found = \Nino\Modules\Themes\Reader::own( $appData )['themes'][substr( $key, 4 )] ?? null;
+
+				return [ 'key' => $key, 'name' => $found['label'] ?? $key, 'version' => (string) ( $found['version'] ?? '' ), 'origin' => $found === null ? '' : 'own' ];
+			}
+
+			$found = \Nino\Modules\Themes\Reader::read( $appData )['themes'][$key] ?? [];
+
+			return [ 'key' => $key, 'name' => $found['name'] ?? $key, 'version' => (string) ( $found['version'] ?? '' ), 'origin' => $origin === true ? \Nino\Modules\Themes\Upload::origin( $appData, $key ) : '' ];
 		}
 
 		/**
@@ -557,6 +578,24 @@ namespace Nino\Modules\Themelab {
 		}
 
 		/**
+		 *	The folder of the pictures of a block: images/ of the folder the block has in the root of its origin, as a real path with a slash at its end
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$origin				The origin the kernel lists the block with
+		 *	@param		string		$key
+		 *
+		 *	@return 	string										'' where the root or the folder is not there
+		 */
+		private static function _folder( array &$appData, string $origin, string $key ): string {
+
+			foreach( \Nino\Blocks::roots( $appData ) as $root )
+				if( (string) $root['origin'] === $origin && ( $base = realpath( (string) $root['dir'] ) ) !== false && is_dir( $base. '/'. $key. '/images' ) === true )
+					return realpath( $base. '/'. $key. '/images' ) === $base. '/'. $key. '/images' ? $base. '/'. $key. '/images/' : '';
+
+			return '';
+		}
+
+		/**
 		 *	The parts of a block of any source as the files of a block hold them - what is written again where the block is changed, copied or renamed: block.json with the
 		 *	details of each language, the variants and the places of the pictures, block.tpl as it is written, and the words of each language
 		 *
@@ -588,16 +627,17 @@ namespace Nino\Modules\Themelab {
 			$flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
 			$parts = [ 'json' => json_encode( $meta, $flags ). "\n", 'tpl' => rtrim( $block['source'] ). "\n", 'texts' => [], 'pictures' => [] ];
 
-			// The pictures a block of the project has of its own - one that came in with a package - are part of it: what writes the block anew writes them with it
-			if( ( $block['pictures'] ?? [] ) !== [] && (string) ( $block['origin'] ?? '' ) === 'project' ) {
+			// The pictures a block has of its own - one that came in with a package, or a block of a theme - are part of it: what writes the block anew writes them with it. They are read from the
+			// folder of the block in the root it is listed from, each as the kernel reads it: a file of its own that is no link, of at most the size a picture of a block has
+			$dir = self::_folder( $appData, (string) ( $block['origin'] ?? '' ), $key );
 
-				$dir = (string) ( $appData['./nino/filesystem/contentpath'] ?? '' ). \Nino\Blocks::OWN. '/'. $key. '/images/';
+			if( ( $block['pictures'] ?? [] ) !== [] && $dir !== '' ) {
 
 				foreach( (array) $block['pictures'] as $relative ) {
 
 					$file = basename( (string) $relative );
 
-					if( preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:svg|webp|png|jpg)$/D', $file ) === 1 && is_file( $dir. $file ) === true && is_link( $dir. $file ) === false && is_string( $bytes = @file_get_contents( $dir. $file ) ) === true )
+					if( preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:svg|webp|png|jpg)$/D', $file ) === 1 && is_file( $dir. $file ) === true && realpath( $dir. $file ) === $dir. $file && filesize( $dir. $file ) <= \Nino\Blocks::MAX_PICTURE && is_string( $bytes = @file_get_contents( $dir. $file ) ) === true )
 						$parts['pictures'][$file] = $bytes;
 				}
 			}

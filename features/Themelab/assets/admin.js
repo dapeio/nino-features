@@ -558,8 +558,38 @@
 		return line;
 	};
 
-	// The third tab: the theme in use - its name, its version and where it comes from - how many blocks and frames the project has of its own, and what a package of a theme will hold.
-	// Nothing in it can be pressed: the export and the import of a theme package are not here yet, and the (?) says so
+	// The panel that makes the package, as the rail of the workbench calls it
+	const themesName = function() {
+		return word('info/themes-name');
+	};
+
+	// The way to the package of the theme in use, which the panel Themes makes: a link to the settings of the theme there - where an own theme is exported and any other is first saved as
+	// an own theme - for the account that holds the right of that panel, the list says so; any other is told the panel and gets no link, which would lead to the dashboard
+	const packageLink = function( data ) {
+
+		const theme = data.theme;
+		const panel = themesName();
+
+		// A theme without a folder has no package to make
+		if( theme === null || theme.origin === '' )
+			return null;
+
+		if( data.themesAt !== true )
+			return el( 'p', 'nino-admin-hint themelab-package-at', word( 'info/package-panel', panel ) );
+
+		const own = theme.origin === 'own';
+		const line = el( 'p', 'nino-admin-hint themelab-package-at', word( own ? 'info/package-own' : 'info/package-other', panel )+ ' ' );
+		const link = el( 'a', '', word( 'info/package-link', panel, localized( theme.name ) ) );
+
+		link.href = Nino.admin.router.href( 'themes', [ theme.key, 'settings' ] );
+		link.dataset.key = 'package-at';
+		line.appendChild( link );
+
+		return line;
+	};
+
+	// The tab of the theme in use - its name, its version and where it comes from - how many blocks and frames the project has of its own, what a theme package holds and the way to the panel
+	// that makes it. Nothing in it is written: the package is made in Themes
 	const infoView = function( data ) {
 
 		const view = el( 'div', 'themelab-info' );
@@ -576,7 +606,10 @@
 		else {
 			fact( word('info/name'), localized( theme.name ) );
 			fact( word('info/version'), theme.version );
-			fact( word('info/origin'), word( 'info/origin-'+ theme.origin ) );
+
+			// A theme whose folder is gone - its origin is none - is named by its key and says no origin
+			if( theme.origin !== '' )
+				fact( word('info/origin'), word( 'info/origin-'+ theme.origin ) );
 		}
 
 		fact( word('info/blocks'), String( data.counts.blocks ) );
@@ -591,13 +624,19 @@
 
 		const title = el( 'h2', 'nino-admin-section-title', word('info/package') );
 
-		title.appendChild( Nino.adminUi.fieldHelp( word('info/package-help'), { name : word('info/package') } ) );
+		title.appendChild( Nino.adminUi.fieldHelp( word( 'info/package-help', themesName() ), { name : word('info/package') } ) );
 		view.appendChild( title );
 
 		const list = el( 'ul', 'themelab-package' );
 
-		[ 'info/package-design', 'info/package-blocks', 'info/package-frames' ].forEach( function( key ) { list.appendChild( el( 'li', '', word( key ) ) ) } );
+		[ 'info/package-design', 'info/package-blocks' ].forEach( function( key ) { list.appendChild( el( 'li', '', word( key ) ) ) } );
 		view.appendChild( list );
+		view.appendChild( el( 'p', 'nino-admin-hint themelab-package-left', word('info/package-left') ) );
+
+		const make = packageLink( data );
+
+		if( make !== null )
+			view.appendChild( make );
 
 		return view;
 	};
@@ -649,7 +688,7 @@
 
 		mount.appendChild( holder );
 
-		// The theme in use, and what a package of a theme will hold: it is read here and nothing is written
+		// The theme in use, what a package of a theme holds and the way to make it: it is read here and nothing is written
 		if( data.tab === 'info' ) {
 
 			holder.appendChild( infoView( data ) );
@@ -983,17 +1022,25 @@
 
 		clearFail();
 
-		const copies = [ { value : '', label : word('new/empty') } ].concat( N.data.library.map( function( entry ) {
-			return { value : entry.key, label : word( 'new/copy-of', localized( entry.name ) ) + ' · ' + ( entry.own === true ? word('tab/project') : localized( entry.origin ) ) };
-		} ) );
+		// What the block begins with depends on the category: a block of a page begins with nothing or the copy of a block of a page, a header or a footer with the copy of one of its side - there is no empty
+		// one - and the first of them is chosen
+		const sideOf = function( category ) { return N.data.frameCategories.indexOf( category ) === -1 ? 'page' : category };
+		const copiesOf = function( side ) {
 
-		Nino.adminUi.formDialog( {
+			const rows = N.data.library.filter( function( entry ) { return ( entry.side ?? 'page' ) === side } ).map( function( entry ) {
+				return { value : entry.key, label : word( 'new/copy-of', localized( entry.name ) ) + ' · ' + ( entry.own === true ? word('tab/project') : localized( entry.origin ) ) };
+			} );
+
+			return side === 'page' ? [ { value : '', label : word('new/empty') } ].concat( rows ) : rows;
+		};
+
+		const dialog = Nino.adminUi.formDialog( {
 			title		: word('new/title'),
 			message	: word('new/message'),
 			fields	: [
 				nameField( { [ Nino.admin.workLocale.current ] : N.data.fresh[Nino.admin.workLocale.current] ?? '' } ),
-				{ key : 'category', type : 'select', label : word('new/category'), options : N.data.categories.map( function( category ) { return { value : category, label : categoryWord( category ) } } ), value : 'content', required : true },
-				{ key : 'from', type : 'select', label : word('new/from'), options : copies, value : '', help : word('new/from-help') },
+				{ key : 'category', type : 'select', label : word('new/category'), options : N.data.categories.concat( N.data.frameCategories ).map( function( category ) { return { value : category, label : categoryWord( category ) } } ), value : 'content', required : true },
+				{ key : 'from', type : 'select', label : word('new/from'), options : copiesOf( 'page' ), value : '', help : word('new/from-help') },
 			],
 			submit	: word('new/submit'),
 			cancel	: Nino.adminUi.text('/_admin/common/label/cancel'),
@@ -1016,6 +1063,29 @@
 				} );
 			},
 		} );
+
+		// The choice of what to begin with is made anew where the category changes the side: the options of the side, the first one chosen
+		if( dialog !== false ) {
+
+			const category = dialog.el.querySelector('[data-key="category"]');
+			const from = dialog.el.querySelector('[data-key="from"]');
+
+			category.addEventListener( 'change', function() {
+
+				from.innerHTML = '';
+
+				copiesOf( sideOf( category.value ) ).forEach( function( option ) {
+
+					const entry = dc.createElement('option');
+
+					entry.value = option.value;
+					entry.textContent = option.label;
+					from.appendChild( entry );
+				} );
+
+				from.value = from.firstChild === null ? '' : from.firstChild.value;
+			} );
+		}
 
 		tuck();
 	};

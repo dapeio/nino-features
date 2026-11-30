@@ -7,6 +7,7 @@ declare(strict_types=1);
  *
  *												E. the block among the blocks of the project: listed - the own ones, and the ones of a theme and of the features, which are only looked at -, copied, its details changed,
  *												   taken away, handed out in a package and taken in by a second site; its picture is drawn like the picture of a block of a page
+ *												F. a header and a footer begin here: the blocks of Basis and of the project copied, a new one made from the dialog of a new block, offered to the frame of its side, and what a request may not ask
  *
  *	Usage: php features/Themelab/tests/themelab-frame-block-smoke.php
  *				 NINO_ROOT=../nino php features/Themelab/tests/themelab-frame-block-smoke.php
@@ -191,5 +192,153 @@ ninoUser( $site, 'labonly@example.com', [ \Nino\Modules\Themelab::PERM ] );
 
 check( 'the way from Themelab to the frames of the site is shown to the account that holds the right of the pages and designs - the list says where they are written - and to no other; the tab of the frames is none: asked for, the list is the list of the blocks',
 	( $info['framesAt'] ?? false ) === true && ( $infoLab['framesAt'] ?? true ) === false && isset( $info['frames'] ) === false && fbCall( $site, 'themelab/list', [ 'tab' => 'frames' ] )[1]['tab'] === 'blocks' );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nF. A header and a footer begin in Themelab\n";
+
+// a block of a header or of a footer of any source is copied as the files it is: the block of Basis too, which the project does not own
+[ $copiedBase, $copyBase ] = fbCall( $site, 'themelab/duplicate', [ 'key' => 'header-line', 'name' => [ 'de_DE' => 'Kopf Basis', 'en_US' => 'Head base' ] ] );
+unset( $site['./nino/blocks/state'] );
+$baseKey = (string) ( $copyBase['key'] ?? '' );
+$baseDir = ninoSandboxDir( $site ). '/private/blocks/'. $baseKey;
+$origin = dirname( __DIR__, 2 ). '/Basis/blocks/header-line';
+$baseBlock = \Nino\Blocks::all( $site )[$baseKey] ?? [];
+
+check( 'the block of a header that Basis brings is copied as the block of the project it makes: the template and the words are the files of the first, the root keeps the id the frame stands on, the category is its side, its rank is the one of a new block - not the 10 of the block it is made of, which would put it among the blocks of Basis in a list by rank - and the copy is the project\'s',
+	$copiedBase === 200 && $baseKey !== '' && trim( fbFile( $baseDir. '/block.tpl' ) ) === trim( fbFile( $origin. '/block.tpl' ) ) && str_starts_with( fbFile( $baseDir. '/block.tpl' ), '[header-wrap id="header"' ) === true && json_decode( fbFile( $baseDir. '/text/de_DE.json' ), true ) === json_decode( fbFile( $origin. '/text/de_DE.json' ), true )
+	&& ( $baseBlock['category'] ?? '' ) === 'header' && ( $baseBlock['side'] ?? '' ) === 'header' && ( $baseBlock['rank'] ?? 0 ) === \Nino\Modules\Builder\Custom::RANK && ( $baseBlock['origin'] ?? '' ) === 'project' && ( $baseBlock['name']['en_US'] ?? '' ) === 'Head base' );
+
+[ $copiedFoot, $copyFoot ] = fbCall( $site, 'themelab/duplicate', [ 'key' => 'footer-columns', 'name' => [ 'de_DE' => 'Fuss Basis', 'en_US' => 'Foot base' ] ] );
+unset( $site['./nino/blocks/state'] );
+
+check( 'the block of a footer that Basis brings is copied too; a key that is no block of a header or of a footer - a block of a page, none, a path - is 404 and writes nothing',
+	$copiedFoot === 200 && str_starts_with( fbFile( ninoSandboxDir( $site ). '/private/blocks/'. ( $copyFoot['key'] ?? 'x' ). '/block.tpl' ), '[footer-wrap id="footer"' ) === true
+	&& fbCall( $site, 'themelab/duplicate', [ 'key' => 'no-such-block', 'name' => [ 'de_DE' => 'Nichts', 'en_US' => 'None' ] ] )[0] === 404 && fbCall( $site, 'themelab/duplicate', [ 'key' => '../header-line', 'name' => [ 'de_DE' => 'Pfad', 'en_US' => 'Path' ] ] )[0] === 404 );
+
+// a new header and a new footer are made in the dialog of a new block: the category names the side, and what it begins with is the copy of a block of that side
+$before = fbSnapshot( $site );
+[ $newHead, $made ] = fbCall( $site, 'themelab/create', [ 'name' => [ 'de_DE' => 'Neuer Kopf', 'en_US' => 'New head' ], 'category' => 'header', 'from' => 'header-line' ] );
+[ $newFoot, $madeFoot ] = fbCall( $site, 'themelab/create', [ 'name' => [ 'de_DE' => 'Neuer Fuss', 'en_US' => 'New foot' ], 'category' => 'footer', 'from' => 'footer-columns' ] );
+unset( $site['./nino/blocks/state'] );
+$headKey = (string) ( $made['key'] ?? '' );
+$footKey = (string) ( $madeFoot['key'] ?? '' );
+$listed = \Nino\Blocks::all( $site );
+
+check( 'a new header is the copy of a header and a new footer the copy of a footer: their template is the first block\'s, the root keeps its id, the category is the side, and the kernel lists them as blocks of the project of that side',
+	$newHead === 200 && $newFoot === 200 && trim( fbFile( ninoSandboxDir( $site ). '/private/blocks/'. $headKey. '/block.tpl' ) ) === trim( fbFile( $origin. '/block.tpl' ) ) && str_starts_with( fbFile( ninoSandboxDir( $site ). '/private/blocks/'. $footKey. '/block.tpl' ), '[footer-wrap id="footer"' ) === true
+	&& ( $listed[$headKey]['side'] ?? '' ) === 'header' && ( $listed[$footKey]['side'] ?? '' ) === 'footer' && ( $listed[$headKey]['origin'] ?? '' ) === 'project' && fbSnapshot( $site ) !== $before );
+
+// the block is offered to the frame of its side, and opens in the editor
+ninoUser( $site, 'designer@example.com', [ \Nino\Modules\Themelab::PERM, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+[ , $choicesHead ] = fbCall( $site, 'builder/framechoices', [ 'template' => 'frame-header' ] );
+[ , $choicesFoot ] = fbCall( $site, 'builder/framechoices', [ 'template' => 'frame-footer' ] );
+[ $opened, $sheet ] = fbCall( $site, 'themelab/open', [ 'key' => $headKey ] );
+
+check( 'a new header is offered to the frame of a header and not to the frame of a footer, a new footer the other way round, and a new header opens in the editor as the block of a header it is',
+	in_array( $headKey, array_column( $choicesHead['blocks'] ?? [], 'key' ), true ) === true && in_array( $headKey, array_column( $choicesFoot['blocks'] ?? [], 'key' ), true ) === false
+	&& in_array( $footKey, array_column( $choicesFoot['blocks'] ?? [], 'key' ), true ) === true && in_array( $footKey, array_column( $choicesHead['blocks'] ?? [], 'key' ), true ) === false && $opened === 200 && ( $sheet['side'] ?? '' ) === 'header' );
+
+// what a request may not ask: a header or a footer that begins with nothing, a copy of the wrong side, a category of a page that begins with a header
+$write = fbSnapshot( $site );
+$refuse = static function( array $data ) use ( &$site ): array {
+	[ $status, $body ] = fbCall( $site, 'themelab/create', $data + [ 'name' => [ 'de_DE' => 'Probe', 'en_US' => 'Try' ] ] );
+	return [ $status, $body['code'] ?? '' ];
+};
+
+check( 'a new header or footer with no block to begin with is 400 and says so, a block of the wrong side - a page, the other of header and footer - is 400 and says that, a category of a page that begins with a header is the same 400, a block that is none is 404, and nothing is written',
+	$refuse( [ 'category' => 'header', 'from' => '' ] ) === [ 400, 'themelab_from' ] && $refuse( [ 'category' => 'footer', 'from' => '' ] ) === [ 400, 'themelab_from' ] && $refuse( [ 'category' => 'header', 'from' => 'hero-full' ] ) === [ 400, 'themelab_from_side' ]
+	&& $refuse( [ 'category' => 'header', 'from' => 'footer-columns' ] ) === [ 400, 'themelab_from_side' ] && $refuse( [ 'category' => 'content', 'from' => 'header-line' ] ) === [ 400, 'themelab_from_side' ] && $refuse( [ 'category' => 'header', 'from' => 'no-such-block' ] )[0] === 404
+	&& $refuse( [ 'category' => 'header', 'from' => '../header-line' ] )[0] === 404 && fbSnapshot( $site ) === $write );
+
+// the list gives what the dialog begins with: the blocks of the pages and of the headers and footers, each with its side
+[ , $info ] = fbCall( $site, 'themelab/list', [ 'tab' => 'blocks' ] );
+$library = array_column( $info['library'] ?? [], 'side', 'key' );
+
+check( 'the list answers the blocks a new block may begin with: those of the pages with the side page and those of a header and of a footer with theirs, and the categories of a header and of a footer',
+	( $library['header-line'] ?? '' ) === 'header' && ( $library['footer-columns'] ?? '' ) === 'footer' && ( $library['hero-full'] ?? '' ) === 'page' && ( $library[$headKey] ?? '' ) === 'header' && ( $info['frameCategories'] ?? [] ) === [ 'header', 'footer' ] );
+
+echo "\nG. A header and a footer that a theme brings are copied with what they hold\n";
+
+// the blocks a theme brings come by the hook of the kernel, as Themes hands them over: a header with a picture of its own, in a folder of its own that is no folder of the project
+$themeDir = $sandbox. '/theme-blocks';
+$zeder = $themeDir. '/kopf-zeder';
+@mkdir( $zeder. '/images', 0755, true );
+@mkdir( $zeder. '/text', 0755, true );
+$basis = dirname( __DIR__, 2 ). '/Basis/blocks/header-line';
+$meta = json_decode( fbFile( $basis. '/block.json' ), true );
+$meta['name'] = [ 'de_DE' => 'Kopf mit Zier', 'en_US' => 'Head with ornament' ];
+$meta['images'] = [ 'zier' => [ 'placeholder' => '/nino/placeholder/landscape', 'width' => 200, 'height' => 80, 'label' => [ 'de_DE' => 'Zier', 'en_US' => 'Ornament' ] ] ];
+file_put_contents( $zeder. '/block.json', json_encode( $meta ) );
+file_put_contents( $zeder. '/block.tpl', str_replace( '[header-logo]', '[image ~zier ratio="4-3"]', fbFile( $basis. '/block.tpl' ) ) );
+
+foreach( [ 'de_DE', 'en_US' ] as $locale )
+	copy( $basis. '/text/'. $locale. '.json', $zeder. '/text/'. $locale. '.json' );
+
+$picture = (string) base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' );
+file_put_contents( $zeder. '/images/zier.png', $picture );
+\Nino\Callbacks::registerCallback( $site, \Nino\Blocks::HOOK, static function( array &$appData, array $roots ) use ( $themeDir ): array { return array_merge( $roots, [ [ 'dir' => $themeDir, 'origin' => 'zeder-probe', 'label' => 'Zeder' ] ] ); } );
+unset( $site['./nino/blocks/state'] );
+$theirs = \Nino\Blocks::all( $site )['kopf-zeder'] ?? [];
+
+check( 'the fixture is a header of another source with a picture of its own: the kernel lists it with the origin of the theme, the side header and the picture of its slot',
+	( $theirs['origin'] ?? '' ) === 'zeder-probe' && ( $theirs['side'] ?? '' ) === 'header' && ( $theirs['pictures'] ?? [] ) === [ 'zier' => 'images/zier.png' ] );
+
+// the copy of it carries the files of the first - the picture too -, and so does the new header that begins with it
+[ $dupStatus, $dup ] = fbCall( $site, 'themelab/duplicate', [ 'key' => 'kopf-zeder', 'name' => [ 'de_DE' => 'Zier Kopie', 'en_US' => 'Ornament copy' ] ] );
+[ $newStatus, $new ] = fbCall( $site, 'themelab/create', [ 'name' => [ 'de_DE' => 'Zier Neu', 'en_US' => 'Ornament new' ], 'category' => 'header', 'from' => 'kopf-zeder' ] );
+unset( $site['./nino/blocks/state'] );
+$all = \Nino\Blocks::all( $site );
+$shape = static function( string $key ) use ( $sandbox, $all ): array {
+
+	$block = $all[$key] ?? [];
+	$dir = $sandbox. '/private/blocks/'. $key;
+
+	return [ $block['origin'] ?? '', $block['side'] ?? '', $block['rank'] ?? 0, array_keys( (array) ( $block['images'] ?? [] ) ), (array) ( $block['pictures'] ?? [] ), str_starts_with( fbFile( $dir. '/block.tpl' ), '[header-wrap id="header"' ), fbFile( $dir. '/images/zier.png' ) !== '' ];
+};
+$expected = [ 'project', 'header', \Nino\Modules\Builder\Custom::RANK, [ 'zier' ], [ 'zier' => 'images/zier.png' ], true, true ];
+
+check( 'the copy of the header of another source has its files - the template with the root on the id of the frame, the slot of the picture and the picture itself - is a block of the project of the side header, and is ranked as a new block is',
+	$dupStatus === 200 && $shape( (string) ( $dup['key'] ?? 'x' ) ) === $expected );
+check( 'a new header that begins with the header of another source is the same: the picture, the slot, the root on the id of the frame, the rank',
+	$newStatus === 200 && $shape( (string) ( $new['key'] ?? 'x' ) ) === $expected );
+
+// what is copied is held to the rule of the kernel: a picture that is no picture of its type is refused with its sentence, and no file is made
+file_put_contents( $zeder. '/images/zier.png', 'this is no png' );
+$before = fbSnapshot( $site );
+[ $badStatus, $bad ] = fbCall( $site, 'themelab/duplicate', [ 'key' => 'kopf-zeder', 'name' => [ 'de_DE' => 'Zier Schlecht', 'en_US' => 'Ornament bad' ] ] );
+[ $badNew, $badNewBody ] = fbCall( $site, 'themelab/create', [ 'name' => [ 'de_DE' => 'Zier Schlecht Neu', 'en_US' => 'Ornament bad new' ], 'category' => 'header', 'from' => 'kopf-zeder' ] );
+file_put_contents( $zeder. '/images/zier.png', $picture );
+
+check( 'a header of another source whose picture the kernel would not take is not copied - the copy and the new header are 400 themelab_invalid, the sentence names the picture the kernel found fault with, and nothing is written',
+	$badStatus === 400 && ( $bad['code'] ?? '' ) === 'themelab_invalid' && $badNew === 400 && ( $badNewBody['code'] ?? '' ) === 'themelab_invalid'
+	&& str_contains( (string) ( $bad['params'][0] ?? '' ), 'zier.png' ) === true && str_contains( (string) ( $badNewBody['params'][0] ?? '' ), 'zier.png' ) === true && fbSnapshot( $site ) === $before );
+
+// a block that is not there or cannot be read is said at the field of the form that named it
+[ $gone, $goneBody ] = fbCall( $site, 'themelab/create', [ 'name' => [ 'de_DE' => 'Nirgends', 'en_US' => 'Nowhere' ], 'category' => 'header', 'from' => 'gibt-es-nicht' ] );
+[ $goneKey, $goneKeyBody ] = fbCall( $site, 'themelab/duplicate', [ 'key' => 'gibt-es-nicht', 'name' => [ 'de_DE' => 'Nirgends', 'en_US' => 'Nowhere' ] ] );
+
+check( 'a new header or footer that begins with a block that is none is 404 with the code and the field of the form - from - and a copy of a block that is none keeps its code and its field - key',
+	$gone === 404 && ( $goneBody['code'] ?? '' ) === 'themelab_from_unknown' && ( $goneBody['field'] ?? '' ) === 'from' && $goneKey === 404 && ( $goneKeyBody['code'] ?? '' ) === 'themelab_unknown' && ( $goneKeyBody['field'] ?? '' ) === 'key' );
+
+// a block the kernel lists and cannot read - its template calls a component of a feature that is off - is said at the field of the form too: the block a new one begins with is "from"
+$dark = $sandbox. '/private/blocks/menu-kopf-probe';
+@mkdir( $dark. '/text', 0755, true );
+$darkMeta = json_decode( fbFile( $basis. '/block.json' ), true );
+$darkMeta['name'] = [ 'de_DE' => 'Kopf mit Menü', 'en_US' => 'Head with menu' ];
+file_put_contents( $dark. '/block.json', json_encode( $darkMeta ) );
+file_put_contents( $dark. '/block.tpl', "[header-wrap id=\"header\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[menu]\n\t\t[/section-col]\n\t[/section-row]\n[/header-wrap]\n" );
+
+foreach( [ 'de_DE', 'en_US' ] as $locale )
+	file_put_contents( $dark. '/text/'. $locale. '.json', '{}' );
+
+unset( $site['./nino/blocks/state'] );
+$listedDark = \Nino\Blocks::all( $site )['menu-kopf-probe'] ?? [];
+$beforeDark = fbSnapshot( $site );
+[ $darkNew, $darkNewBody ] = fbCall( $site, 'themelab/create', [ 'name' => [ 'de_DE' => 'Dunkel Neu', 'en_US' => 'Dark new' ], 'category' => 'header', 'from' => 'menu-kopf-probe' ] );
+[ $darkDup, $darkDupBody ] = fbCall( $site, 'themelab/duplicate', [ 'key' => 'menu-kopf-probe', 'name' => [ 'de_DE' => 'Dunkel Kopie', 'en_US' => 'Dark copy' ] ] );
+
+check( 'a header that the kernel lists and cannot read is listed with what it lacks, a new header that begins with it is 404 themelab_from_unknown at the field from, a copy of it is 404 themelab_unknown at the field key, and nothing is written',
+	( $listedDark['missing'] ?? [] ) !== [] && ( $listedDark['side'] ?? '' ) === 'header' && $darkNew === 404 && ( $darkNewBody['code'] ?? '' ) === 'themelab_from_unknown' && ( $darkNewBody['field'] ?? '' ) === 'from'
+	&& $darkDup === 404 && ( $darkDupBody['code'] ?? '' ) === 'themelab_unknown' && ( $darkDupBody['field'] ?? '' ) === 'key' && fbSnapshot( $site ) === $beforeDark );
 
 ninoDone( $site );
