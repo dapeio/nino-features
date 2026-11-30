@@ -121,6 +121,8 @@ const DT_ACCOUNTS = [
 	'delete@example.org'		=> [ 'delete password', [ '/_admin/crm/manage', '/_admin/elements/manage', '/_admin/elements/events/delete' ] ],
 	'insert@example.org'		=> [ 'insert password', [ '/_admin/crm/manage', '/_admin/elements/manage', '/_admin/elements/events/insert' ] ],
 	'title@example.org'		=> [ 'title password', [ '/_admin/crm/manage', '/_admin/elements/manage', '/_admin/elements/events/update/title' ] ],
+	'change@example.org'		=> [ 'change password', [ '/_admin/crm/manage', '/_admin/elements/manage', '/_admin/elements/events/update/title', '/_admin/elements/events/update/start', '/_admin/elements/events/update/end', '/_admin/elements/events/update/place', '/_admin/elements/events/update/text', '/_admin/elements/events/update/group' ] ],
+	'ungrouped@example.org'	=> [ 'ungrouped password', [ '/_admin/crm/manage', '/_admin/elements/manage', '/_admin/elements/events/insert', '/_admin/elements/events/delete', '/_admin/elements/events/update/title', '/_admin/elements/events/update/start', '/_admin/elements/events/update/end', '/_admin/elements/events/update/place', '/_admin/elements/events/update/text' ] ],
 ];
 
 /**
@@ -1025,6 +1027,34 @@ check( 'insert only is no right to make a date: the panel asks for the right to 
 check( 'the right to change the title alone is no right to change a date that names the place, the moments and the client: a post is refused whole, and the date is as it was', dtAnswer( $where, $s['title@example.org'], 'crm-dates/save', [ 'id' => 'on-a-past' ] + $one ) === '403 crm_dates_denied' && dtFile( $where ) === $bytes );
 check( 'the one that may delete deletes: the date is gone, the others are not', dtAnswer( $where, $s['delete@example.org'], 'crm-dates/delete', [ 'id' => 'on-a-past' ] ) === '200 -' && in_array( 'on-a-past', dtNames( $where ), true ) === false && in_array( 'on-a-far', dtNames( $where ), true ) === true );
 check( 'an account with the door of the Elements panel and of the CRM, described in no detail, may do all of it', ( dtBody( $where, $s['elements@example.org'], 'crm-dates/list', [], [ 'set' => $clock ] )['can'] ?? [] ) === [ 'insert' => true, 'update' => true, 'delete' => true ] );
+check( 'what an account may not do is refused as the panel refuses it, whatever the action asks - the right to add, to change each field and to delete, asked in the list (can), the save of a new date and of a changed one, the delete, the adoption and the tidying - with the status and the code of the package, and changes nothing', ( static function() use ( &$where, &$s, $one, $clock ): bool {
+	$bytes = dtFile( $where );
+	$seen = [];
+	$change = [ 'id' => 'on-a-future' ] + $one;
+	$drop = [ 'group' => 'k-0099', 'mode' => 'delete', 'confirm' => 'k-0099', 'count' => 1 ];
+
+	foreach( [ 'delete@example.org' => [ 'save new', 'save changed' ], 'insert@example.org' => [ 'save new', 'delete', 'adopt delete', 'tidy' ], 'title@example.org' => [ 'save new', 'save changed', 'delete', 'adopt delete', 'tidy' ],
+		'change@example.org' => [ 'save new', 'delete', 'adopt delete', 'tidy' ], 'ungrouped@example.org' => [] ] as $who => $actions ) {
+		$seen[$who. ' can'] = json_encode( dtBody( $where, $s[$who], 'crm-dates/list', [], [ 'set' => $clock ] )['can'] ?? null );
+
+		foreach( $actions as $action )
+			$seen[$who. ' '. $action] = match( $action ) {
+				'save new' => dtAnswer( $where, $s[$who], 'crm-dates/save', $one ),
+				'save changed' => dtAnswer( $where, $s[$who], 'crm-dates/save', $change ),
+				'delete' => dtAnswer( $where, $s[$who], 'crm-dates/delete', [ 'id' => 'on-a-future' ] ),
+				'adopt delete' => dtAnswer( $where, $s[$who], 'crm-dates/adopt', $drop ),
+				'tidy' => dtAnswer( $where, $s[$who], 'crm-dates/tidy', [ 'count' => 1 ] ),
+			};
+	}
+
+	$denied = '403 crm_dates_denied';
+
+	return dtFile( $where ) === $bytes && $seen === [ 'delete@example.org can' => '{"insert":false,"update":false,"delete":true}', 'delete@example.org save new' => $denied, 'delete@example.org save changed' => $denied,
+		'insert@example.org can' => '{"insert":false,"update":false,"delete":false}', 'insert@example.org save new' => $denied, 'insert@example.org delete' => $denied, 'insert@example.org adopt delete' => $denied, 'insert@example.org tidy' => $denied,
+		'title@example.org can' => '{"insert":false,"update":false,"delete":false}', 'title@example.org save new' => $denied, 'title@example.org save changed' => $denied, 'title@example.org delete' => $denied, 'title@example.org adopt delete' => $denied, 'title@example.org tidy' => $denied,
+		'change@example.org can' => '{"insert":false,"update":true,"delete":false}', 'change@example.org save new' => $denied, 'change@example.org delete' => $denied, 'change@example.org adopt delete' => $denied, 'change@example.org tidy' => $denied,
+		'ungrouped@example.org can' => '{"insert":false,"update":false,"delete":true}' ];
+} )() );
 check( 'no warning or notice of PHP was raised by what was asked of the actions', ninoWarnings() === [] );
 
 echo "\nThe times of the site\n";
@@ -1098,6 +1128,7 @@ foreach( [ 'missing', 'garbage', 'no model', 'wrong field', 'bucket', 'element',
 	$bytes = dtFile( $where3 );
 	$list = dtBody( $where3, $s3['admin@example.org'], 'crm-dates/list', [], [ 'set' => $clock ] );
 	check( "[$case] the list says why there are no dates and is no empty list that says none: the state is $expected, the lists are empty, and there is no zone or moment", ( $list['state'] ?? '' ) === $expected && ( $list['upcoming'] ?? [ 'x' ] ) === [] && ( $list['past'] ?? [ 'x' ] ) === [] && ( $list['zone'] ?? 'x' ) === '' && ( $list['now'] ?? 'x' ) === '' );
+	check( "[$case] the answer says the account may do nothing with a type that is not whole, and the file of the type is not asked for rights", ( $list['can'] ?? [] ) === [ 'insert' => false, 'update' => false, 'delete' => false ] );
 	check( "[$case] nothing is read, made, changed or deleted: get, save and delete are 409 crm_dates_$expected, and the file is the bytes it was", dtAnswer( $where3, $s3['admin@example.org'], 'crm-dates/get', [ 'id' => 'on-a-future' ] ) === "409 crm_dates_$expected"
 		&& dtAnswer( $where3, $s3['admin@example.org'], 'crm-dates/save', [ 'client' => (string) $ids3['K-0001'], 'title' => 'x', 'start' => '2026-12-01T10:00', 'end' => '', 'place' => '' ] ) === "409 crm_dates_$expected"
 		&& dtAnswer( $where3, $s3['admin@example.org'], 'crm-dates/delete', [ 'id' => 'on-a-future' ] ) === "409 crm_dates_$expected" && dtFile( $where3 ) === $bytes );
@@ -1223,6 +1254,14 @@ check( 'the adoption is asked for as the owner says it: to delete, the group typ
 	&& dtFile( $where5 ) === $before5 && count( dtRows( $where5 ) ) === 7 );
 check( 'what the owner was shown is what is done: an assign that names another client or another number of dates than there are is 409 crm_dates_changed, and nothing is changed', array_unique( [ dtAnswer( $where5, $admin5, 'crm-dates/adopt', $asg( 'k-0001', 'K-0002', 2 ) ), dtAnswer( $where5, $admin5, 'crm-dates/adopt', $asg( 'k-0001', 'K-0001', 3 ) ), dtAnswer( $where5, $admin5, 'crm-dates/adopt', $asg( 'k-0001', 'K-0001', 1 ) ) ] ) === [ '409 crm_dates_changed' ]
 	&& dtFile( $where5 ) === $before5 && count( dtRows( $where5 ) ) === 7 );
+check( 'the group of the dates is given to a client only by an account that may change the field group: the accounts that may not - the right to delete alone, to insert alone, the title alone, every field but the group - are refused 403 crm_dates_denied, and the rows are as they were', ( static function() use ( &$where5, &$s5, $asg, $before5 ): bool {
+	$seen = [];
+
+	foreach( [ 'delete@example.org', 'insert@example.org', 'title@example.org', 'ungrouped@example.org' ] as $who )
+		$seen[$who] = dtAnswer( $where5, $s5[$who], 'crm-dates/adopt', $asg( 'k-0001', 'K-0001', 2 ) );
+
+	return $seen === [ 'delete@example.org' => '403 crm_dates_denied', 'insert@example.org' => '403 crm_dates_denied', 'title@example.org' => '403 crm_dates_denied', 'ungrouped@example.org' => '403 crm_dates_denied' ] && dtFile( $where5 ) === $before5 && count( dtRows( $where5 ) ) === 7;
+} )() );
 check( 'an account with the CRM and not the Elements panel may adopt nothing: 403, and the rows are as they were', dtAnswer( $where5, $s5['crm@example.org'], 'crm-dates/adopt', $asg( 'k-0001', 'K-0001', 2 ) ) === '403 not_allowed' && dtAnswer( $where5, $s5['crm@example.org'], 'crm-dates/adopt', [ 'group' => 'k-0001', 'mode' => 'delete', 'confirm' => 'k-0001', 'count' => 1 ] ) === '403 not_allowed' && count( dtRows( $where5 ) ) === 7 );
 check( 'the adoption asks the scoped rights of the Elements panel, as the other writes do: an account that may delete and not change the group may not assign (403), one that may only insert or only change the title may not delete (403), and the rows and the elements are as they were', dtAnswer( $where5, $s5['delete@example.org'], 'crm-dates/adopt', $asg( 'k-0001', 'K-0001', 2 ) ) === '403 crm_dates_denied'
 	&& dtAnswer( $where5, $s5['insert@example.org'], 'crm-dates/adopt', [ 'group' => 'k-0099', 'mode' => 'delete', 'confirm' => 'k-0099', 'count' => 1 ] ) === '403 crm_dates_denied' && dtAnswer( $where5, $s5['title@example.org'], 'crm-dates/adopt', [ 'group' => 'k-0099', 'mode' => 'delete', 'confirm' => 'k-0099', 'count' => 1 ] ) === '403 crm_dates_denied'

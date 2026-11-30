@@ -23,7 +23,7 @@ namespace Nino\Modules\CrmDates {
 	 *						A date is one of a client and only so: it is a row of the table of the package that names it for that client AND an element whose group is the group of that client. A name that is
 	 *						the element of another group, of none, of a client that is not there or of one whose row is another's answers 404 as a name that is not there does - the actions are no editor for the
 	 *						type, and the Elements panel stays the place of every other date. The elements are written through the kernel (\Nino\Elements), under the permission of the panel and the scoped rights
-	 *						it holds for the type (\Nino\Modules\Elements\Admin::mayInsert(), mayUpdate(), mayDelete()), field by field, so that an account that may not add, change a field or delete is refused here as
+	 *						it holds for the type (\Nino\Elements::rights()), field by field, so that an account that may not add, change a field or delete is refused here as
 	 *						it is there; what is written is what the panel writes. What an action is posted is read with Values::posted() of the core and the guard of every action is its Values::permit(): the two calls the core declares for a package. Where the type is not whole (state()) nothing is read, written or deleted and the answer says why, in a code of its own for each state.
 	 *
 	 *	@package						Dape/Nino
@@ -234,7 +234,7 @@ namespace Nino\Modules\CrmDates {
 				}
 
 				// The panel asks the right to add and then the right to change each field that is posted, for a new element as for one that is changed
-				if( ( $before === null && \Nino\Modules\Elements\Admin::mayInsert( $appData, ltrim( Dates::TYPE, '/' ) ) === false ) || self::denied( $appData, array_keys( $fields ) ) !== [] ) {
+				if( ( $before === null && self::rights( $appData )['insert'] === false ) || self::denied( $appData, array_keys( $fields ) ) !== [] ) {
 					\Nino\Http::fail( $request, 403, 'not allowed to change the date', 'crm_dates_denied' );
 					return;
 				}
@@ -364,7 +364,7 @@ namespace Nino\Modules\CrmDates {
 					return;
 				}
 
-				if( \Nino\Modules\Elements\Admin::mayDelete( $appData, ltrim( Dates::TYPE, '/' ) ) === false ) {
+				if( self::rights( $appData )['delete'] === false ) {
 					\Nino\Http::fail( $request, 403, 'not allowed to delete the date', 'crm_dates_denied' );
 					return;
 				}
@@ -427,8 +427,6 @@ namespace Nino\Modules\CrmDates {
 					return;
 				}
 
-				$type = ltrim( Dates::TYPE, '/' );
-
 				if( $mode === 'assign' ) {
 
 					$client = \Nino\Modules\Crm\Clients::ofGroup( $appData, $group );
@@ -450,7 +448,7 @@ namespace Nino\Modules\CrmDates {
 						return;
 					}
 
-					if( \Nino\Modules\Elements\Admin::mayUpdate( $appData, $type, 'group' ) === false ) {
+					if( ( self::rights( $appData )['update']['group'] ?? false ) === false ) {
 						\Nino\Http::fail( $request, 403, 'not allowed to change the group of a date', 'crm_dates_denied' );
 						return;
 					}
@@ -485,7 +483,7 @@ namespace Nino\Modules\CrmDates {
 						return;
 					}
 
-					if( \Nino\Modules\Elements\Admin::mayDelete( $appData, $type ) === false ) {
+					if( self::rights( $appData )['delete'] === false ) {
 						\Nino\Http::fail( $request, 403, 'not allowed to delete the dates', 'crm_dates_denied' );
 						return;
 					}
@@ -524,7 +522,7 @@ namespace Nino\Modules\CrmDates {
 			self::run( $request, static function() use ( &$appData, &$request, $data ): void {
 
 				// What the surface shows the button for: the right to delete the dates of the type
-				if( \Nino\Modules\Elements\Admin::mayDelete( $appData, ltrim( Dates::TYPE, '/' ) ) === false ) {
+				if( self::rights( $appData )['delete'] === false ) {
 					\Nino\Http::fail( $request, 403, 'not allowed to delete dates', 'crm_dates_denied' );
 					return;
 				}
@@ -707,7 +705,7 @@ namespace Nino\Modules\CrmDates {
 		}
 
 		/**
-		 *	What every answer carries: the state of the type, the language the words are written in, the moment of the site and the zone the times are read in, and what the account may do
+		 *	What every answer carries: the state of the type, the language the words are written in, the moment of the site and the zone the times are read in, and what the account may do - nothing where the type is not whole (state()), whose file is not asked for rights
 		 *
 		 *	@param		array 		&$appData
 		 *
@@ -722,7 +720,7 @@ namespace Nino\Modules\CrmDates {
 				'native'	=> \Nino\Locales::getNativeLocale( $appData ),
 				'now'			=> $state === 'ok' ? \Nino\Modules\Events::now( $appData )->format( 'Y-m-d\TH:i' ) : '',
 				'zone'		=> $state === 'ok' ? \Nino\Modules\Events::zone( $appData )->getName() : '',
-				'can'			=> self::can( $appData ),
+				'can'			=> $state === 'ok' ? self::can( $appData ) : [ 'insert' => false, 'update' => false, 'delete' => false ],
 			];
 		}
 
@@ -738,10 +736,22 @@ namespace Nino\Modules\CrmDates {
 			if( \Nino\Auth::checkPermission( $appData, self::ELEMENTS ) === false )
 				return [ 'insert' => false, 'update' => false, 'delete' => false ];
 
-			$type = ltrim( Dates::TYPE, '/' );
+			$rights = self::rights( $appData );
 			$update = self::denied( $appData, self::FIELDS ) === [];
 
-			return [ 'insert' => $update === true && \Nino\Modules\Elements\Admin::mayInsert( $appData, $type ), 'update' => $update, 'delete' => \Nino\Modules\Elements\Admin::mayDelete( $appData, $type ) ];
+			return [ 'insert' => $update === true && $rights['insert'], 'update' => $update, 'delete' => $rights['delete'] ];
+		}
+
+		/**
+		 *	What the account may do with the type of the dates, as the Elements panel asks it: \Nino\Elements::rights(), the scoped rights for adding, deleting and changing each field. The door of the panel is not asked here
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	array											insert (bool), delete (bool), update (field => bool)
+		 */
+		private static function rights( array &$appData ): array {
+
+			return \Nino\Elements::rights( $appData, ltrim( Dates::TYPE, '/' ) );
 		}
 
 		/**
@@ -755,9 +765,10 @@ namespace Nino\Modules\CrmDates {
 		private static function denied( array &$appData, array $fields ): array {
 
 			$denied = [];
+			$update = self::rights( $appData )['update'];
 
 			foreach( $fields as $field )
-				if( \Nino\Modules\Elements\Admin::mayUpdate( $appData, ltrim( Dates::TYPE, '/' ), (string) $field ) === false )
+				if( ( $update[(string) $field] ?? false ) === false )
 					$denied[] = (string) $field;
 
 			return $denied;
