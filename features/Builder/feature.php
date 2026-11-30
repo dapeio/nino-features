@@ -48,8 +48,8 @@ return [
 				'de_DE' => 'Die Tür /_admin/builder/manage ist nötig; content/* erlaubt Texte und Bilder, design/* auch Gestalten, Kopf- und Fußbereich eingeschlossen; html dort braucht das Recht von Themelab.',
 			],
 			'Header/footer' => [
-				'en_US' => 'The tab for the header and the footer of the site: a table with search and a choice of the side, and New, Edit, Choose, Save as block, Rename and Delete for whoever designs.',
-				'de_DE' => 'Der Reiter für Kopf- und Fußbereich der Website: eine Tabelle mit Suche und Auswahl des Bereichs, und Neu, Bearbeiten, Auswählen, Als Block sichern, Umbenennen und Löschen für alle, die gestalten.',
+				'en_US' => 'The tab for the header and the footer: a table with search, New, Choose, Rename and Delete for whoever designs, Edit for one with a block, Save as block for one made of a block, and a note below.',
+				'de_DE' => 'Der Reiter für Kopf- und Fußbereich: Tabelle mit Suche, Neu, Auswählen, Umbenennen, Löschen; Bearbeiten bei einem Bereich mit Block, Als Block sichern bei einem aus einem Block; ein Hinweis darunter.',
 			],
 			'Variant' => [
 				'en_US' => 'A block of the catalogue with variants has a choice of them in its bar and in its look, for whoever designs; a variant sets looks and keeps the texts and pictures.',
@@ -61,7 +61,7 @@ return [
 			],
 			'Take over into Own blocks …' => [
 				'en_US' => 'In the lightbox of the block, for whoever holds the right of Themelab: the block is kept as a block of the project and the page stays as it is; it is deleted in Themelab.',
-				'de_DE' => 'In der Lightbox des Blocks, für alle, die das Recht von Themelab haben: der Block wird als Block des Projekts abgelegt, die Seite bleibt, wie sie ist; gelöscht wird er im Panel Blocks.',
+				'de_DE' => 'In der Lightbox des Blocks, für alle, die das Recht von Themelab haben: der Block wird als Block des Projekts abgelegt, die Seite bleibt, wie sie ist; gelöscht wird er in Themelab.',
 			],
 			'New page …' => [
 				'en_US' => 'In the view #builder/builder/@new, for whoever designs and may write routes: names, addresses, menus and a first block make the template, routes, menu entry and words in one step.',

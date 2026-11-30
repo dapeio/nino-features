@@ -5,14 +5,16 @@
  *															is stood in for, to see what the tab hands it:
  *
  *															A. the list: a table of the workbench with the choice of the side, the search and the actions of a row - the standard frames have no rename and no delete -,
+ *															   the pencil and the keeping as a block only for a frame made of a block, the sentence under the table that says the way for the others,
  *															   the word of the side in the main button, the box of a site that has none, a refusal said above the table
  *															B. the choice of a block: the dialog of the blocks of the panel of the pages, the question before anything is written - for the standard frame without its
  *															   name said twice -, the frame that was saved meanwhile is not forced, the last choice taken back
  *															C. a new frame: the form, the side in the source, the block that is chosen after it, what the server refuses at its field, the editor on the new frame
  *															D. renamed and taken away: the name in each language, the question, the pages that choose a frame said by number and by name and no button that deletes
- *															E. kept as a block: only where the account holds the right that writes one; the key follows the name, the question first, the languages without a text
+ *															E. kept as a block: only for a frame made of a block and where the account holds the right that writes one; the name of a frame of its own is its name, the key
+ *															   follows the name, the question first, the languages without a text
  *															F. the editor and the address: #builder/frames/<frame>, every request of the sheet the action of a frame, the way back to the list, the unsaved work, the
- *															   address that is none, the way into the editor from the list and back, and the language of the workbench
+ *															   address that is none, a frame of the HTML template that does not open, the way into the editor from the list and back, and the language of the workbench
  *
  *	Usage: node features/Builder/tests/builder-frames-js-smoke.js
  *	       NINO_ROOT=../nino node features/Builder/tests/builder-frames-js-smoke.js
@@ -48,11 +50,14 @@ const textOf = function( node ) { return node === undefined || node === null ? '
 const LOCALES = [ { locale : 'de_DE', active : true }, { locale : 'en_US', active : true } ];
 
 const FRAMES = [
-	{ key : 'header', side : 'header', template : 'frame-header', default : true, names : {}, name : '', uses : 3, pages : [ 'Home', 'Contact', 'About' ], stamp : 'aa', last : 0, undo : false },
-	{ key : 'header-landing', side : 'header', template : 'frame-header-landing', default : false, names : { de_DE : 'Landung', en_US : 'Landing' }, name : 'Landing', uses : 1, pages : [ 'Home' ], stamp : 'cc', last : 0, undo : false },
-	{ key : 'header-shop', side : 'header', template : 'frame-header-shop', default : false, names : {}, name : '', uses : 0, pages : [], stamp : 'dd', last : 0, undo : false },
-	{ key : 'footer', side : 'footer', template : 'frame-footer', default : true, names : {}, name : '', uses : 0, pages : [], stamp : 'bb', last : 1763356920, undo : true },
+	{ key : 'header', side : 'header', template : 'frame-header', default : true, names : {}, name : '', uses : 3, pages : [ 'Home', 'Contact', 'About' ], stamp : 'aa', last : 0, undo : false, block : false, editor : false, free : true },
+	{ key : 'header-landing', side : 'header', template : 'frame-header-landing', default : false, names : { de_DE : 'Landung', en_US : 'Landing' }, name : 'Landing', uses : 1, pages : [ 'Home' ], stamp : 'cc', last : 0, undo : false, block : true, editor : true, free : false },
+	{ key : 'header-shop', side : 'header', template : 'frame-header-shop', default : false, names : {}, name : '', uses : 0, pages : [], stamp : 'dd', last : 0, undo : false, block : false, editor : false, free : true },
+	{ key : 'footer', side : 'footer', template : 'frame-footer', default : true, names : {}, name : '', uses : 0, pages : [], stamp : 'bb', last : 1763356920, undo : true, block : true, editor : true, free : false },
 ];
+
+/** The frames of a site whose standard header was made of a block by a choice: it is a frame of a block */
+const CHOSEN = FRAMES.map( function( frame ) { return frame.key === 'header' ? Object.assign( {}, frame, { block : true, editor : true, free : false } ) : frame } );
 
 /** The answer of the list of the frames */
 const answer = function( extra ) {
@@ -86,6 +91,7 @@ function world( options ) {
 	const timers = [];
 	const dialogs = [];
 	const said = [];
+	const kinds = [];
 	const answers = [];
 	const questions = [];
 	const state = { hash : options.hash, pushed : [], opened : [], closed : 0, saved : [], sheet : false, held : 0 };
@@ -195,7 +201,7 @@ function world( options ) {
 	load( '_admin/assets/Nino.admin.js', context );
 
 	Nino.adminUi.locales = { native : 'de_DE', names : { de_DE : 'Deutsch', en_US : 'English (US)' } };
-	Nino.adminUi.say = function( text ) { said.push( text ) };
+	Nino.adminUi.say = function( text, extra ) { said.push( text ); kinds.push( ( extra ?? {} ).kind ?? 'success' ) };
 	Nino.adminUi.confirm = function( level, optionsOf ) { questions.push( { level : level, options : optionsOf } ); return true };
 
 	load( path.relative( root, path.join( featureDir, 'assets/admin.js' ) ), context );
@@ -204,7 +210,7 @@ function world( options ) {
 	const editor = Nino.admin.builder.editor;
 	const open = { adapter : null, draft : null };
 
-	editor.open = function( adapter, draft ) { open.adapter = adapter; open.draft = draft; state.opened.push( adapter.template ); state.sheet = true; return true };
+	editor.open = function( adapter, draft ) { if( options.noSheet === true ) return false; open.adapter = adapter; open.draft = draft; state.opened.push( adapter.template ); state.sheet = true; return true };
 	editor.close = function() { if( state.sheet === true ) state.closed++; state.sheet = false; open.adapter = null };
 	editor.state = function() { return { sheet : state.sheet === true ? 'block' : 'page', adapter : open.adapter ?? { panel : 'builder' }, ready : state.sheet, locale : 'de_DE', view : { bar : { buttons : { frameblock : null, frameadopt : null }, line : { idle : function() {}, fail : function() {}, error : function() {} } } } } };
 	editor.hold = function() { state.held++ };
@@ -216,7 +222,7 @@ function world( options ) {
 	load( path.relative( root, path.join( featureDir, 'assets/admin-frames.js' ) ), context );
 
 	const w = {
-		Nino : Nino, title : title, timers : timers, ui : Nino.adminUi, doc : doc, codec : codec, page : page, list : list, sheet : sheet, requests : requests, dialogs : dialogs, said : said, questions : questions, answers : answers, state : state, dirty : dirty, open : open, locale : locale, editor : editor,
+		Nino : Nino, title : title, timers : timers, ui : Nino.adminUi, doc : doc, codec : codec, page : page, list : list, sheet : sheet, requests : requests, dialogs : dialogs, said : said, kinds : kinds, questions : questions, answers : answers, state : state, dirty : dirty, open : open, locale : locale, editor : editor,
 		tab : Nino.admin['builder-frames'],
 
 		/** Answer the oldest request that waits, and say which it was */
@@ -319,9 +325,89 @@ function world( options ) {
 	const names = function( row ) { return w.buttons( row ).map( function( el ) { return el.attributes['aria-label'] ?? textOf( el ) } ) };
 	const menuOf = function( row ) { return findAll( row, function( el ) { return el.tagName === 'BUTTON' && el.attributes['aria-haspopup'] === 'menu' } )[0] };
 
-	check( 'A. the standard header has the pencil, the choice and the keeping as a block - and no rename, no delete; a named frame has the pencil and the choice in its row and the others behind "more", the delete the last of them',
-		names( w.row('header') ).join() === [ W('frame/edit-header'), W('frame/choose-header'), W('frame/adopt-header') ].join()
-		&& names( w.row('header-landing') ).slice( 0, 2 ).join() === [ W( 'frame/edit-of-header', 'Landing' ), W( 'frame/choose-of-header', 'Landing' ) ].join() && menuOf( w.row('header-landing') ) !== undefined && menuOf( w.row('header') ) === undefined );
+	const chosen = world( { list : answer( { frames : CHOSEN } ) } );
+
+	chosen.show('#builder/frames');
+
+	check( 'A. the standard header made of a block has the pencil, the choice and the keeping as a block - and no rename, no delete; a named frame has the pencil and the choice in its row and the others behind "more", the delete the last of them',
+		( function() { const row = names( chosen.row('header') ); return row.join() === [ W('frame/edit-header'), W('frame/choose-header'), W('frame/adopt-header') ].join() } )()
+		&& names( w.row('header-landing') ).slice( 0, 2 ).join() === [ W( 'frame/edit-of-header', 'Landing' ), W( 'frame/choose-of-header', 'Landing' ) ].join() && menuOf( w.row('header-landing') ) !== undefined && menuOf( chosen.row('header') ) === undefined );
+
+	// a frame of the HTML template is no block: it has no pencil and no keeping as a block - not shut, not there, not in a menu - and the list says once what to do
+	const hintsOf = function( x ) { return findAll( x.list, function( el ) { return String( el.className ).split(' ').indexOf('builder-frames-hint') !== -1 } ) };
+
+	check( 'A. the standard header of free HTML has the choice and nothing else - no pencil, no keeping as a block; a named frame of free HTML has the choice and, as every named frame has, rename and delete behind "more" - and neither of them has the word of the keeping anywhere; both say "Free HTML" in their second line and the frames of a block do not',
+		names( w.row('header') ).join() === W('frame/choose-header') && menuOf( w.row('header') ) === undefined
+		&& names( w.row('header-shop') )[0] === W( 'frame/choose-of-header', 'shop' ) && menuOf( w.row('header-shop') ) !== undefined && names( w.row('header-shop') )[1] === menuOf( w.row('header-shop') ).attributes['aria-label']
+		&& ( function() {
+			fire( menuOf( w.row('header-shop') ), 'click' );
+			return findAll( w.row('header-shop'), function( el ) { return el.attributes.role === 'menuitem' } ).map( function( el ) { return textOf( el ).trim() } ).join() === [ W( 'frame/rename-of-header', 'shop' ), W( 'frame/remove-of-header', 'shop' ) ].join();
+		} )()
+		&& textOf( w.row('header') ).indexOf( W('frame/adopt') ) === -1 && textOf( w.row('header-shop') ).indexOf( W('frame/adopt') ) === -1
+		&& findAll( w.row('header-shop'), function( el ) { return el.attributes['aria-label'] === W( 'frame/adopt-of-header', 'shop' ) || el.attributes['aria-label'] === W( 'frame/edit-of-header', 'shop' ) } ).length === 0
+		&& textOf( w.row('header') ).indexOf( W('word/free') ) !== -1 && textOf( w.row('header-shop') ).indexOf( W('word/free') ) !== -1 && textOf( w.row('header-landing') ).indexOf( W('word/free') ) === -1 && textOf( w.row('footer') ).indexOf( W('word/free') ) === -1 );
+
+	// an empty frame and a frame that cannot be read are not free HTML: neither carries the word, the list says nothing for them, and the frame that cannot be read but holds a block keeps its
+	// pencil - the editor says where it stops
+	const odd = world( { list : answer( { frames : [
+		{ key : 'header-leer', side : 'header', template : 'frame-header-leer', default : false, names : {}, name : '', uses : 0, pages : [], stamp : 'ff', last : 0, undo : false, block : false, editor : false, free : false },
+		{ key : 'header-kaputt', side : 'header', template : 'frame-header-kaputt', default : false, names : {}, name : '', uses : 0, pages : [], stamp : 'gg', last : 0, undo : false, block : false, editor : true, free : false },
+	] } ) } );
+
+	odd.show('#builder/frames');
+
+	check( 'A. an empty frame and a frame that cannot be read are not called free HTML and the list says nothing under the table for them; the frame that cannot be read but holds a block has the pencil and no keeping as a block, the empty one has neither',
+		textOf( odd.row('header-leer') ).indexOf( W('word/free') ) === -1 && textOf( odd.row('header-kaputt') ).indexOf( W('word/free') ) === -1 && hintsOf( odd ).length === 0
+		&& names( odd.row('header-kaputt') )[0] === W( 'frame/edit-of-header', 'kaputt' ) && names( odd.row('header-leer') )[0] === W( 'frame/choose-of-header', 'leer' )
+		&& findAll( odd.list, function( el ) { return el.attributes['aria-label'] === W( 'frame/adopt-of-header', 'kaputt' ) || el.attributes['aria-label'] === W( 'frame/edit-of-header', 'leer' ) } ).length === 0 );
+
+	// the hint is said of the rows that the side and the search leave, whatever page and sort the table shows: one frame of free HTML among sixty frames of a block is on the second page
+	const many = world( { list : answer( { frames : Array.from( { length : 60 }, function( _, index ) {
+		const key = 'header-'+ String( index + 10 );
+		return { key : key, side : 'header', template : 'frame-'+ key, default : false, names : {}, name : '', uses : 0, pages : [], stamp : 'h'+ index, last : 0, undo : false, block : true, editor : true, free : false };
+	} ).concat( [ { key : 'header-zz', side : 'header', template : 'frame-header-zz', default : false, names : {}, name : '', uses : 0, pages : [], stamp : 'zz', last : 0, undo : false, block : false, editor : false, free : true } ] ) } ) } );
+	const pager = function( label ) { return findAll( many.list, function( el ) { return el.tagName === 'BUTTON' && el.attributes['aria-label'] === label } )[0] };
+
+	many.show('#builder/frames');
+
+	const onFirst = [ many.rows().length, hintsOf( many ).length ];
+
+	fire( pager( workbench['/_admin/common/label/nextpage'] ), 'click' );
+
+	const onSecond = [ many.rows().length, hintsOf( many ).length ];
+
+	many.search('header-1');
+	const found = hintsOf( many ).length;
+	many.search('');
+
+	check( 'A. the hint is said where a frame of free HTML is among the rows the side and the search leave, on the first page of the table as on the page that shows it, and not where the search leaves none',
+		onFirst[0] === 50 && onFirst[1] === 1 && onSecond[0] === 11 && onSecond[1] === 1 && found === 0 && hintsOf( many ).length === 1 );
+
+	// the rule of the pencil is the editor's, the rule of the keeping is the other: a frame with a call before its block, or with the block of the other side, is opened by the editor and cannot be kept
+	const mixed = world( { list : answer( { frames : [ { key : 'header-gemischt', side : 'header', template : 'frame-header-gemischt', default : false, names : {}, name : '', uses : 0, pages : [], stamp : 'ee', last : 0, undo : false, block : false, editor : true, free : false } ] } ) } );
+
+	mixed.show('#builder/frames');
+
+	check( 'A. a frame the editor opens but that is not made of a block - a call before its block, the block of the other side - has the pencil and no keeping as a block, is not called free HTML, and the list says nothing under the table',
+		names( mixed.row('header-gemischt') )[0] === W( 'frame/edit-of-header', 'gemischt' ) && findAll( mixed.row('header-gemischt'), function( el ) { return el.attributes['aria-label'] === W( 'frame/adopt-of-header', 'gemischt' ) } ).length === 0
+		&& textOf( mixed.row('header-gemischt') ).indexOf( W('word/free') ) === -1 && hintsOf( mixed ).length === 0 );
+
+	check( 'A. under the table the list says once - not in each row - why a frame of free HTML has no pencil and what to do, and that "Save as block" is there for a frame made of a block; where the account may not keep a frame as a block the second sentence is left out, and where the editor opens every listed frame nothing is said',
+		hintsOf( w ).length === 1 && textOf( hintsOf( w )[0] ) === W('frame/html-hint')+ ' '+ W('frame/html-hint-adopt')
+		&& ( function() {
+			const plainHint = world( { list : answer( { bridge : false } ) } );
+			const blocks = world( { list : answer( { frames : FRAMES.filter( function( frame ) { return frame.block === true } ) } ) } );
+			plainHint.show('#builder/frames');
+			blocks.show('#builder/frames');
+			return hintsOf( plainHint ).length === 1 && textOf( hintsOf( plainHint )[0] ) === W('frame/html-hint') && hintsOf( blocks ).length === 0;
+		} )() );
+
+	check( 'A. the hint follows what the table shows - the side that is chosen and the search: with only the footers, or only the frame of a block, found it is not said, and it is back when the search is cleared',
+		( function() {
+			w.side('footer'); const footers = hintsOf( w ).length; w.side('header'); const headers = hintsOf( w ).length; w.side('all');
+			w.search('landing'); const found = hintsOf( w ).length; w.search('shop'); const free = hintsOf( w ).length; w.search('');
+			return footers === 0 && headers === 1 && found === 0 && free === 1 && hintsOf( w ).length === 1;
+		} )() );
 
 	check( 'A. the row has no "›" at its end - the list is a table, not a list of rows that open - and a click on the row opens nothing: the pencil does',
 		findAll( w.list, function( el ) { return String( el.className ).indexOf('nino-admin-row-chev') !== -1 } ).length === 0 && ( function() { const before = w.state.hash; fire( w.row('header-shop'), 'click' ); return w.state.hash === before && w.state.opened.length === 0 } )() );
@@ -346,6 +432,11 @@ function world( options ) {
 			const names = itemsOf( phone, 'header-landing' );
 			return names.length === 4 && names[0] === W( 'frame/choose-of-header', 'Landing' ) && names[names.length - 1] === W( 'frame/remove-of-header', 'Landing' ) && names.every( function( name ) { return name.indexOf( W('frame/header') ) === 0 && name.indexOf('\u201eLanding\u201c') !== -1 || name.indexOf( W( 'frame/header' ).toLowerCase() ) !== -1 && name.indexOf('\u201cLanding\u201d') !== -1 } );
 		} )() );
+
+	check( 'A. on a narrow pane the standard header made of the HTML template stands with the choice alone - no menu, no keeping as a block behind it - and a named frame of the HTML template has the choice and, in the menu, rename and delete',
+		stands( phone, 'header' ).join() === W('frame/choose-header') && more( phone, 'header' ) === undefined && stands( phone, 'header-shop' ).join() === W( 'frame/choose-of-header', 'shop' )
+		&& itemsOf( phone, 'header-shop' ).join() === [ W( 'frame/rename-of-header', 'shop' ), W( 'frame/remove-of-header', 'shop' ) ].join()
+		&& findAll( phone.list, function( el ) { return ( el.tagName === 'BUTTON' || el.attributes.role === 'menuitem' ) && textOf( el ).indexOf( W('frame/adopt') ) !== -1 } ).length === 0 && hintsOf( phone ).length === 1 );
 
 	// the pane turned wide again: the row is the wide one
 	const turn = { matches : true };
@@ -622,6 +713,12 @@ function world( options ) {
 
 		const menu = findAll( world.row( key ), function( el ) { return el.tagName === 'BUTTON' && el.attributes['aria-haspopup'] === 'menu' } )[0];
 
+		// A row of up to three buttons has them all in the row: the one that is named is pressed there
+		if( menu === undefined ) {
+			fire( world.named( world.row( key ), text ), 'click' );
+			return;
+		}
+
 		fire( menu, 'click' );
 
 		const item = findAll( world.row( key ), function( el ) { return el.attributes.role === 'menuitem' && textOf( el ) === text } )[0];
@@ -717,7 +814,7 @@ function world( options ) {
 // --- E. kept as a block ----------------------------------------------------------------------------------------
 
 {
-	const w = world();
+	const w = world( { list : answer( { frames : CHOSEN } ) } );
 
 	w.show('#builder/frames');
 
@@ -725,7 +822,7 @@ function world( options ) {
 
 	check( 'E. a frame is kept as a block where the account holds the right that writes one - the list says so - with a button for it in the row', adopt !== undefined );
 
-	const plain = world( { list : answer( { bridge : false } ) } );
+	const plain = world( { list : answer( { bridge : false, frames : CHOSEN } ) } );
 
 	plain.show('#builder/frames');
 
@@ -771,6 +868,20 @@ function world( options ) {
 
 	check( 'E. the toast says the block that was made', w.said.indexOf( W( 'frame/adopt-done', 'Anderer Kopf' ) ) !== -1 );
 
+	// a frame with a name of its own is kept under that name - "of the site" is said of the standard frames only - and the key follows the name
+	const named = world();
+
+	named.show('#builder/frames');
+	fire( findAll( named.row('header-landing'), function( el ) { return el.tagName === 'BUTTON' && el.attributes['aria-haspopup'] === 'menu' } )[0], 'click' );
+	fire( findAll( named.row('header-landing'), function( el ) { return el.attributes.role === 'menuitem' && textOf( el ) === W( 'frame/adopt-of-header', 'Landing' ) } )[0], 'click' );
+
+	const namedInputs = findAll( named.dialog(), function( el ) { return el.tagName === 'INPUT' } );
+	const namedDe = namedInputs.filter( function( el ) { return el.dataset.key === 'name' && el.dataset.locale === 'de_DE' } )[0];
+	const namedKey = namedInputs.filter( function( el ) { return el.dataset.key === 'key' } )[0];
+
+	check( 'E. the dialog of a frame with a name of its own begins with that name - "of the site" is said of the standard frames only - and the key is made of it',
+		namedDe !== undefined && namedDe.value === 'Landing' && namedKey.value === 'landing' );
+
 	// a key that is taken is refused at the field and the dialog stays
 	const taken = world();
 
@@ -782,7 +893,7 @@ function world( options ) {
 	check( 'E. a key that is taken is refused by the server and the dialog names it, at the field, and stays open', textOf( taken.dialog() ).indexOf( 'fusszeile-der-website' ) !== -1 && taken.asked('themelab/adopt').length === 0 );
 
 	// a language that lacks a text is said before anything is written
-	const gaps = world();
+	const gaps = world( { list : answer( { frames : CHOSEN } ) } );
 
 	gaps.show('#builder/frames');
 	fire( gaps.named( gaps.row('header'), W('frame/adopt-header') ), 'click' );
@@ -829,6 +940,22 @@ function world( options ) {
 	check( 'F. the sheet has the button that replaces the frame by a block in the word of its side, and - where the account holds the right that writes an own block - the button that keeps it as one',
 		adapter.buttons.map( function( button ) { return button.key } ).join() === 'frameblock,frameadopt' && adapter.buttons[0].label === W('frame/insert-header') && adapter.buttons[1].label === W('frame/adopt') && adapter.buttons[0].name === W( 'frame/insert-of-header', 'Landing' ) && adapter.buttons[1].name === W( 'frame/adopt-of-header', 'Landing' ) );
 
+	// the keeping as a block is offered in the sheet of a frame made of a block only
+	const shop = world();
+
+	shop.show('#builder/frames/header-shop');
+
+	check( 'F. the sheet of a frame that is not made of a block has the button that replaces it by a block and none that keeps it as one - not shut, not there',
+		shop.open.adapter.buttons.map( function( button ) { return button.key } ).join() === 'frameblock' );
+
+	// a frame of the HTML template has no block for the editor to open: the address ends in the list, and it says why and what to do
+	const html = world( { noSheet : true } );
+
+	html.show('#builder/frames/header');
+
+	check( 'F. the address of a frame of the HTML template - typed by hand - ends in the list with a sentence that names the frame and says what to do, and no sheet is open',
+		html.state.hash === '#builder/frames' && html.state.sheet === false && html.said.join() === W( 'frame/html-open', W('frame/header') ) && html.kinds.join() === 'info' && html.table() !== null );
+
 	// the footer says its own word
 	const foot = world();
 
@@ -866,13 +993,13 @@ function world( options ) {
 	const go = world();
 
 	go.show('#builder/frames');
-	fire( go.buttons( go.row('header-shop') )[0], 'click' );
+	fire( go.buttons( go.row('header-landing') )[0], 'click' );
 	go.serve();
 
 	const reached = go.state.hash;
 	const openedNow = go.state.opened.join();
 
-	check( 'F. the pencil of a row opens the frame in the editor: the address is the frame\'s, the sheet is the sheet of that frame, and the list is given up - nothing of it stays in its mount', reached === '#builder/frames/header-shop' && openedNow === 'frame-header-shop' && go.list.children.length === 0 );
+	check( 'F. the pencil of a row opens the frame in the editor: the address is the frame\'s, the sheet is the sheet of that frame, and the list is given up - nothing of it stays in its mount', reached === '#builder/frames/header-landing' && openedNow === 'frame-header-landing' && go.list.children.length === 0 );
 
 	go.state.hash = '#builder/frames';
 	go.tab.showCurrent();

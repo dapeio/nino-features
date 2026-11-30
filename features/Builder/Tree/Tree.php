@@ -42,6 +42,27 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
+		 *	Where a source stops being read as it stands: the line where the reading noticed something it could not take, or the first byte where the source written from its nodes is not the
+		 *	source. The one rule that says a template is read as it is written - the editor and the keeping refuse a template that is not, and the list of the frames says so for each
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$source
+		 *	@param		array			$nodes				read( $source ) with its notes
+		 *	@param		array			$notes				What \Nino\Markup noticed while reading
+		 *
+		 *	@return 	int|null									null where the template is read and written as it is
+		 */
+		public static function stops( array &$appData, string $source, array $nodes, array $notes ): ?int {
+
+			$written = \Nino\Markup::write( $nodes, \Nino\Components::containers( $appData ) );
+
+			if( $notes === [] && $written === $source )
+				return null;
+
+			return $notes !== [] ? (int) ( $notes[0]['offset'] ?? 0 ) : strspn( $source ^ $written, "\0" );
+		}
+
+		/**
 		 *	The nodes without the offsets of the read
 		 *
 		 *	@param		array			$nodes

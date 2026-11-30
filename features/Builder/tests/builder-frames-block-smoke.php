@@ -12,6 +12,7 @@ declare(strict_types=1);
  *												D. who and what: the right that writes an own block - the one of Themelab - together with the step of the design, and the token of the session; a template that is no
  *												   frame, a key that is a path or taken, markup in a name
  *												F. the request, the languages and the names: nothing of what is in the frame is read from the request, a language without a text is filled only when it is told
+ *												G. the list of the frames says which frame is made of a block, by the rule the keeping applies: the others are refused with 404
  *
  *	Usage: php features/Builder/tests/builder-frames-block-smoke.php
  *				 NINO_ROOT=../nino php features/Builder/tests/builder-frames-block-smoke.php
@@ -372,6 +373,58 @@ check( 'the block of a frame is made of the root of the side of the frame: the r
 
 check( 'the block that is written over a key that is taken says so as a frame does: the code of a frame, 409',
 	( $taken['failure'][0] ?? 0 ) === 409 && ( $taken['failure'][2] ?? '' ) === 'builder_frame_taken' );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nG. The list says which frames can be kept\n";
+
+// A frame of free HTML, one whose first component is the root of the other side, one with a call before the root of a block, one that holds no component, one that is not written as it
+// is read, and the standard footer written as free HTML. The keeping refuses the one that holds no component later, as a frame that cannot be read, which is its own answer
+\Nino\Filesystem::putFileContent( $site, '/templates/frame-header-html.tpl', "<header class=\"site-header\">[link /contact]Contact[/link]</header>\n" );
+\Nino\Filesystem::putFileContent( $site, '/templates/frame-header-crossed.tpl', "[footer-wrap id=\"footer\"]\n[/footer-wrap]\n" );
+\Nino\Filesystem::putFileContent( $site, '/templates/frame-header-mixed.tpl', "[link /contact]Contact[/link]\n[header-wrap id=\"header\"]\n[/header-wrap]\n" );
+\Nino\Filesystem::putFileContent( $site, '/templates/frame-header-empty.tpl', "\n" );
+\Nino\Filesystem::putFileContent( $site, '/templates/frame-header-broken.tpl', "[header-wrap id=\"header\"]\n[/header-wrap]\n[/section-col]\n" );
+// Free HTML that is not read as it is written: an end with no start
+\Nino\Filesystem::putFileContent( $site, '/templates/frame-header-htmlbroken.tpl', "<header>[link /contact]Contact[/link]</header>\n[/section-col]\n" );
+// Read without a note and not written as it was read: a space before the end of a call
+\Nino\Filesystem::putFileContent( $site, '/templates/frame-header-spaced.tpl', "[header-wrap id=\"header\" ]\n[/header-wrap]\n" );
+$footerTpl = fbFile( $sandbox. '/private/templates/frame-footer.tpl' );
+$flags = static function( array &$site, string $flag ): array {
+	[ , $listed ] = fbCall( $site, 'builder/frame-list' );
+	return array_map( static fn( array $row ): mixed => $row[$flag] ?? null, array_column( $listed['frames'] ?? [], null, 'key' ) );
+};
+$made = $flags( $site, 'block' );
+$opens = $flags( $site, 'editor' );
+$free = $flags( $site, 'free' );
+\Nino\Filesystem::putFileContent( $site, '/templates/frame-footer.tpl', "<footer>[link /contact]Contact[/link]</footer>\n" );
+$written = $flags( $site, 'block' );
+
+check( 'the list of the frames says for each frame whether it is made of a block of its side - the first component is the root the keeping applies - true for the frame of a block, false for free HTML, for the root of the other side, for a call before the root, for a frame with no component and for one that is not written as it is read; the standard footer follows its file',
+	( $made['header'] ?? null ) === true && ( $made['footer'] ?? null ) === true && ( $made['header-html'] ?? null ) === false && ( $made['header-crossed'] ?? null ) === false && ( $made['header-mixed'] ?? null ) === false && ( $made['header-empty'] ?? null ) === false
+	&& ( $made['header-broken'] ?? null ) === false && ( $made['header-spaced'] ?? null ) === false && ( $written['footer'] ?? null ) === false && ( $written['header'] ?? null ) === true );
+
+check( 'the list says for each frame whether the pencil is offered - a block anywhere on the top level, whatever its side, whatever stands before it and whether the frame is read as it is written, which the editor says itself - which the keeping as a block does not: the frame with a call before its root, the root of the other side and the two frames that are not read as they are written are offered, free HTML and an empty frame are not',
+	( $opens['header'] ?? null ) === true && ( $opens['header-mixed'] ?? null ) === true && ( $opens['header-crossed'] ?? null ) === true && ( $opens['header-broken'] ?? null ) === true && ( $opens['header-spaced'] ?? null ) === true
+	&& ( $opens['header-html'] ?? null ) === false && ( $opens['header-empty'] ?? null ) === false && ( $opens['header-htmlbroken'] ?? null ) === false );
+
+check( 'the list calls a frame free HTML only where it is read as it is written, holds something and holds no block: the frame of HTML is, a frame with a block on its top level is not - nor one that is not read as it is written, with a block or without, nor an empty one',
+	( $free['header-html'] ?? null ) === true && ( $free['header'] ?? null ) === false && ( $free['header-mixed'] ?? null ) === false && ( $free['header-crossed'] ?? null ) === false && ( $free['header-broken'] ?? null ) === false
+	&& ( $free['header-spaced'] ?? null ) === false && ( $free['header-empty'] ?? null ) === false && ( $free['header-htmlbroken'] ?? null ) === false );
+
+// The list and the keeping are one rule: the frames the list calls false are the ones the keeping refuses with 404 and its code; a request for them is still answered
+$kept = [];
+
+foreach( [ 'frame-header' => 'header', 'frame-header-html' => 'header-html', 'frame-header-crossed' => 'header-crossed', 'frame-header-mixed' => 'header-mixed', 'frame-header-empty' => 'header-empty', 'frame-header-broken' => 'header-broken', 'frame-header-spaced' => 'header-spaced', 'frame-header-htmlbroken' => 'header-htmlbroken', 'frame-footer' => 'footer' ] as $template => $key ) {
+
+	[ $status, $answer ] = fbCall( $site, 'themelab/adopt', [ 'template' => $template, 'key' => 'ein-'. $key, 'name' => [ 'de_DE' => 'Probe '. $key, 'en_US' => 'Probe '. $key ], 'description' => [], 'check' => true ] );
+	$kept[$key] = [ $status, $answer['code'] ?? '' ];
+}
+
+check( 'a frame the list calls no block is refused by the keeping with 404 and builder_frame_block - the same rule says both - or, where it holds no component or cannot be read, with 409 and builder_unreadable; a frame the list calls a block is not refused',
+	$kept['header'][0] === 200 && $kept['header-html'] === [ 404, 'builder_frame_block' ] && $kept['header-crossed'] === [ 404, 'builder_frame_block' ] && $kept['header-mixed'] === [ 404, 'builder_frame_block' ] && $kept['footer'] === [ 404, 'builder_frame_block' ]
+	&& $kept['header-empty'] === [ 409, 'builder_unreadable' ] && $kept['header-broken'] === [ 409, 'builder_unreadable' ] && $kept['header-spaced'] === [ 409, 'builder_unreadable' ] && $kept['header-htmlbroken'] === [ 409, 'builder_unreadable' ] );
+
+\Nino\Filesystem::putFileContent( $site, '/templates/frame-footer.tpl', $footerTpl );
 
 
 ninoDone( $site );

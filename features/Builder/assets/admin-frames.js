@@ -476,7 +476,8 @@
 		const side = sideOf( frame );
 		const work = Nino.admin.workLocale.current;
 		const locales = F.data.locales.map( function( entry ) { return entry.locale } );
-		const first = word( 'frame/adopt-default-name', title );
+		// Only a standard frame is "of the site"; a frame that has a name of its own is kept under that name
+		const first = frame.default === true ? word( 'frame/adopt-default-name', title ) : title;
 
 		// What is asked of the server: the frame, the names and the key that stands in the field - the one that is written
 		const asked = function( values, more ) {
@@ -572,6 +573,11 @@
 		cell.appendChild( el( 'strong', '', value ) );
 		const line = el( 'span', 'builder-cell-file', row.word );
 
+		// A frame that is read as it is written, holds something and holds no block is marked by what it is made of - the word the panel has for it elsewhere - and the sentence under the
+		// table says what to do about it. A frame that cannot be read, and an empty one, are not free HTML
+		if( row.frame.free === true )
+			line.appendChild( el( 'span', 'builder-cell-free', ' \u00b7 '+ word('word/free') ) );
+
 		// On a phone the column of the side gives way, and the side is said here, after the word
 		line.appendChild( el( 'span', 'builder-cell-side', ' \u00b7 '+ row.side ) );
 		cell.appendChild( line );
@@ -587,12 +593,16 @@
 	// The small buttons of a row, the dangerous one last: edit and choose stand in the row, what is left is behind "more" - the table does that by itself; on a narrow pane the pencil is the only one
 	// that stands and all of the others are behind "more"
 	const rowButtons = function( row ) {
-		return narrowed( rowActionButtons( row ) );
+
+		const buttons = rowActionButtons( row );
+
+		// A named frame has its choice in the row and rename and delete behind "more", whether or not it has the pencil: three buttons would all stand in the row otherwise
+		return narrowed( buttons, row.frame.default === false && buttons.length === 3 );
 	};
 
-	const narrowed = function( buttons ) {
+	const narrowed = function( buttons, always ) {
 
-		if( narrow() === false || buttons.length < 2 )
+		if( ( narrow() === false && always !== true ) || buttons.length < 2 )
 			return buttons;
 
 		const named = function( button ) { return String( button.getAttribute('aria-label') || button.title || button.textContent || '' ).trim() };
@@ -613,13 +623,17 @@
 		const title = frameName( frame );
 		const actions = [];
 
-		actions.push( Nino.adminUi.iconButton( 'pencil', nameOf( 'edit', frame, title ), function() { go( partsOf( frame.key ) ) }, { small : true } ) );
+		// The editor opens a frame that holds a block on its top level - the rule of the sheet, which the list says - and a frame of free HTML has no pencil: the list says why
+		if( frame.editor === true )
+			actions.push( Nino.adminUi.iconButton( 'pencil', nameOf( 'edit', frame, title ), function() { go( partsOf( frame.key ) ) }, { small : true } ) );
+
 		actions.push( Nino.adminUi.button( word('frame/choose'), function( event ) { askChoose( frame, event.currentTarget ) }, { small : true, name : nameOf( 'choose', frame, title ) } ) );
 
 		if( frame.undo === true )
 			actions.push( Nino.adminUi.button( word('frame/undo'), function() { askUndo( frame ) }, { small : true, name : nameOf( 'undo', frame, title ) } ) );
 
-		if( F.data.bridge === true && typeof Nino.admin.themelab === 'object' )
+		// Kept as a block where the frame is made of one - the server applies the same rule to a request
+		if( frame.block === true && F.data.bridge === true && typeof Nino.admin.themelab === 'object' )
 			actions.push( Nino.adminUi.button( word('frame/adopt'), function( event ) { askAdopt( frame, event.currentTarget ) }, { small : true, name : nameOf( 'adopt', frame, title ) } ) );
 
 		if( frame.default === false ) {
@@ -649,6 +663,25 @@
 		return word( F.side === 'header' ? 'frame/new-header' : ( F.side === 'footer' ? 'frame/new-footer' : 'frame/new' ) );
 	};
 
+	// Said once, under the table, where a frame of free HTML is among the rows that the side and the search leave - whatever the sort and the page show: why it has no pencil, and how to get
+	// a frame that has one. The search is read as the table reads it
+	const hint = function( mount, holder, rows, columns, searchText ) {
+
+		const old = mount.querySelector('.builder-frames-hint');
+
+		if( old !== null )
+			old.parentNode.removeChild( old );
+
+		const shown = function( row, column ) {
+			return column.key === 'name' ? String( column.render( row.name, row ).textContent ?? '' ) : ( column.key === 'uses' ? usesWord( row.uses ) : String( row[column.key] ) );
+		};
+
+		if( Nino.adminUi.tableModel.filter( rows, columns, F.query, searchText, shown ).some( function( row ) { return row.frame.free === true } ) === false )
+			return;
+
+		mount.insertBefore( el( 'p', 'nino-admin-hint builder-frames-hint', word('frame/html-hint')+ ( F.data.bridge === true && typeof Nino.admin.themelab === 'object' ? ' '+ word('frame/html-hint-adopt') : '' ) ), holder.nextSibling );
+	};
+
 	const render = function() {
 
 		const data = F.data;
@@ -662,23 +695,28 @@
 		F.button = null;
 		mount.appendChild( holder );
 
+		const columns = [
+			{ key : 'name', label : word('frame/col-name'), type : 'string', render : nameCell },
+			{ key : 'side', label : word('frame/col-side'), type : 'string' },
+			{ key : 'uses', label : word('frame/col-pages'), type : 'integer', render : function( value ) { return usesWord( value ) } },
+		];
+		const searchText = function( row ) { return row.key+ ' '+ row.frame.template+ '.tpl' };
+
 		Nino.adminUi.table( {
 			mount			: holder,
 			filter		: choice(),
 			rowKey		: 'key',
-			columns		: [
-				{ key : 'name', label : word('frame/col-name'), type : 'string', render : nameCell },
-				{ key : 'side', label : word('frame/col-side'), type : 'string' },
-				{ key : 'uses', label : word('frame/col-pages'), type : 'integer', render : function( value ) { return usesWord( value ) } },
-			],
+			columns		: columns,
 			rows			: rows,
 			actions		: rowButtons,
 			labels		: { search : word('frame/search'), empty : word('frame/none-listed'), noMatch : word('frame/no-match') },
 			search		: true,
 			query			: F.query,
-			onQuery		: function( query ) { F.query = query },
-			searchText	: function( row ) { return row.key+ ' '+ row.frame.template+ '.tpl' },
+			onQuery		: function( query ) { F.query = query; hint( mount, holder, rows, columns, searchText ) },
+			searchText	: searchText,
 		} );
+
+		hint( mount, holder, rows, columns, searchText );
 
 		F.button = Nino.adminUi.button( newWord(), function() { askNew( F.button ) }, { kind : 'primary', id : 'builder-frame-new' } );
 		mount.appendChild( Nino.adminUi.actionBar( { list : true, primary : F.button } ).el );
@@ -766,9 +804,9 @@
 		const template = 'frame-'+ key;
 		const buttons = [ { key : 'frameblock', label : word( 'frame/insert-'+ side ), name : key === side ? word( 'frame/insert-'+ side ) : word( 'frame/insert-of-'+ side, title ), onPress : function() { askFrameBlock( adapter ) } } ];
 
-		// Kept as a block by the right that writes an own block: the one of Themelab, which is where the action is
-		if( response.bridge === true && typeof Nino.admin.themelab === 'object' )
-			buttons.push( { key : 'frameadopt', label : word('frame/adopt'), name : key === side ? word( 'frame/adopt-'+ side ) : word( 'frame/adopt-of-'+ side, title ), onPress : function() { Nino.admin.dirty.guard( [ TAB ], function() { askAdopt( entry ?? { key : key, template : template, side : side, default : key === side, names : {}, name : title }, editor().state().view.bar.buttons.frameadopt ) } ) } } );
+		// Kept as a block by the right that writes an own block - the one of Themelab, which is where the action is - and only where the list says the frame is made of a block
+		if( response.bridge === true && typeof Nino.admin.themelab === 'object' && entry !== undefined && entry.block === true )
+			buttons.push( { key : 'frameadopt', label : word('frame/adopt'), name : key === side ? word( 'frame/adopt-'+ side ) : word( 'frame/adopt-of-'+ side, title ), onPress : function() { Nino.admin.dirty.guard( [ TAB ], function() { askAdopt( entry, editor().state().view.bar.buttons.frameadopt ) } ) } } );
 
 		const adapter = {
 			panel		: TAB,
@@ -823,7 +861,10 @@
 			const open = function() {
 
 				if( editor().open( adapterOf( key, Object.assign( { bridge : F.data !== null && F.data.bridge === true }, response ) ), response ) === false ) {
+
+					// A frame of the HTML template has no block for the editor to open: the list is shown, and it says what to do
 					go( [] );
+					Nino.adminUi.say( word( 'frame/html-open', frameName( frameOf( key ) ?? { key : key, default : key === response.side, side : response.side, name : '' } ) ), { kind : 'info' } );
 					return;
 				}
 

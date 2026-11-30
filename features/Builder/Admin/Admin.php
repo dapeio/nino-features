@@ -1233,11 +1233,7 @@ namespace Nino\Modules\Builder {
 				return;
 
 			[ $template, $state, $nodes ] = $opened;
-			$at = null;
-
-			foreach( $nodes as $index => $node )
-				if( isset( $node['n'] ) === true && $at === null )
-					$at = $index;
+			$at = Custom::frameRoot( $nodes );
 
 			if( $at === null ) {
 				self::_fail( $request, [ 409, 'the frame holds no block', 'builder_unreadable', [ Store::shown( $template ), '' ], 'template' ] );
@@ -1406,7 +1402,7 @@ namespace Nino\Modules\Builder {
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											[ [ key, template, last, undo, locked ] ] - locked: the frame holds a piece that the account may not write, which a choice of a block takes away
+		 *	@return 	array											[ [ key, template, last, undo, locked, block, editor, free ] ] - locked: the frame holds a piece that the account may not write, which a choice of a block takes away; block: the frame is read as it is written and made of a block, so that it can be kept as one; editor: a block stands on its top level, so that the pencil is offered; free: the frame is read as it is written, holds something and no block
 		 */
 		private static function _frames( array &$appData, string $locale ): array {
 
@@ -1420,9 +1416,17 @@ namespace Nino\Modules\Builder {
 
 					$template = $entry['template'];
 					$stamp = Store::stamp( $state );
+					$source = (string) $state['source'];
+					$notes = [];
+					$nodes = Tree::read( $appData, $source, $notes );
+					$root = Custom::frameRoot( $nodes );
+					$readable = Tree::stops( $appData, $source, $nodes, $notes ) === null;
+					$holds = Custom::holdsBlock( $nodes, $registry );
 
-					// The way back is for the frame the choice wrote: as long as the frame is that one, and no other
-					$out[] = $entry + [ 'stamp' => $stamp, 'last' => self::_last( $appData, $template ), 'undo' => self::_undoable( $appData, $template, $state, $level ) !== null, 'locked' => $develop === false && Tree::pieced( Tree::read( $appData, (string) $state['source'] ), $registry ) ];
+					// The way back is for the frame the choice wrote: as long as the frame is that one, and no other. The three answers about the block are three rules: block - the frame is read
+					// as it is written and made of a block of its side, which is what keeping it as a block asks; editor - a block stands on the top level, which is what the pencil asks, and the
+					// editor says itself where a frame cannot be read; free - the frame is read as it is written, holds something and no block, the one the list calls free HTML
+					$out[] = $entry + [ 'stamp' => $stamp, 'last' => self::_last( $appData, $template ), 'undo' => self::_undoable( $appData, $template, $state, $level ) !== null, 'locked' => $develop === false && Tree::pieced( $nodes, $registry ), 'block' => $readable === true && $root !== null && Custom::isBlockRoot( $appData, $nodes[$root], Library::sideOf( $template ), $registry ), 'editor' => $holds, 'free' => $readable === true && $holds === false && trim( $source ) !== '' ];
 				}
 
 			return $out;
@@ -1761,11 +1765,7 @@ namespace Nino\Modules\Builder {
 				return;
 			}
 
-			$at = null;
-
-			foreach( $nodes as $index => $node )
-				if( isset( $node['n'] ) === true && $at === null )
-					$at = $index;
+			$at = Custom::frameRoot( $nodes );
 
 			if( $at === null ) {
 				self::_fail( $request, [ 409, 'the frame holds no block', 'builder_unreadable', [ Store::shown( $template ), '' ], 'template' ] );
@@ -2177,11 +2177,9 @@ namespace Nino\Modules\Builder {
 
 			// A template that is not written as it was read would be changed by being saved: it is left to the one who wrote it, and the line where the reading
 			// stops is told - a start without an end, an end without a start
-			$written = \Nino\Markup::write( $nodes, \Nino\Components::containers( $appData ) );
+			$offset = Tree::stops( $appData, $state['source'], $nodes, $notes );
 
-			if( $notes !== [] || $written !== $state['source'] ) {
-
-				$offset = $notes !== [] ? (int) ( $notes[0]['offset'] ?? 0 ) : strspn( $state['source'] ^ $written, "\0" );
+			if( $offset !== null ) {
 
 				self::_fail( $request, [ 409, 'the template cannot be read as it stands', 'builder_unreadable', [ Store::shown( Store::named( $template )['frame'] === true ? self::_word( $appData, 'word/'. $template ) : Pages::label( $appData, $template, $locale ) ), Store::line( $state['source'], $offset ) ], 'template' ] );
 				return null;

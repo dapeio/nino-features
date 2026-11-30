@@ -2050,6 +2050,9 @@ check( 'within a header or a footer the menu is listed where it does not fit - t
 	&& $greyPlace( $dialog( '[footer-wrap][/footer-wrap]', 'footer-wrap' ), 'menu' ) === true && $greyPlace( $dialog( '[header-wrap][section-row][section-col][button-group][/button-group][/section-col][/section-row][/header-wrap]', 'button-group' ), 'menu' ) === true
 	&& isset( $pageRow['menu'] ) === false && $greyPlace( $pageRow, 'social' ) === true && ( $inPage['social'] ?? null ) === true );
 
+// the sandbox of the dialogs has no more use after this check: it is taken away, as the one of the suite is at its end
+\Nino\Filesystem::removeDir( ninoSandboxDir( $framed ) );
+
 // the dialog of the components has its own parts - a section, a card, what is general, what a feature brings, the groups, the loops - and each component stands in one of them, told by
 // the one place that says it; what the place does not take is in the dialog all the same, grey, with the word for it - never left out
 $byName = array_column( $offer['offers'], null, 'name' );
