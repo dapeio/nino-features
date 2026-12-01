@@ -75,10 +75,11 @@ namespace Nino\Modules {
 	 *											them, once, in time and within five tries. Every link and code the
 	 *											account has out dies with the change, the account gets an epoch of
 	 *											its own that ends every other session of it (the one that confirms
-	 *											keeps its place), and the old address is told.
+	 *											keeps its place), and the old address is told: the notice waits in the outbox under one of the keys
+	 *											members/changed-<id of the account>-<0 to NOTICE_SLOTS - 1>, which withdrawNotices() takes it out under.
 	 *
 	 *											Other features build on it through current(), account(),
-	 *											accounts(), accountsRead() (the accounts, or null for a file that cannot be read) and groups(), and by the callbacks '/members/login',
+	 *											accounts(), accountsRead() (the accounts, or null for a file that cannot be read), withdrawNotices() and groups(), and by the callbacks '/members/login',
 	 *											'/members/logout', '/members/changed' and '/members/removed', which
 	 *											are fired with the account as their argument (the third with who changed
 	 *											the address, too, the last with the id, the address and the group of an
@@ -97,6 +98,9 @@ namespace Nino\Modules {
 		// them: /features is the installed features directory, wherever
 		// NINO_FEATURES_DIR put it
 		public const string TEMPLATES = '/features/Members/templates';
+
+		/**	How many notices of an address change of one account the outbox holds under a key of the account at once: a key is a slot, and a notice takes the first that is free	*/
+		public const int NOTICE_SLOTS = 8;
 
 		// The accounts: [ 'accounts' => [ <id> => [ email, name, group, active, created, login ] ] ]; an account whose address was changed has an
 		// 'epoch' besides, 32 hex characters, which the sessions of the account carry (see current())
@@ -756,6 +760,46 @@ namespace Nino\Modules {
 			self::_removed( $appData, [ $gone ] );
 
 			return 'ok';
+		}
+
+		/**
+		 *	Take the notice of an address change that waits for an account out of the outbox, with its text. The notice goes to the address the account had; a feature that deletes the data of
+		 *	a person calls this after the account is gone - an account that is not there asks for no notice, so nothing queues a new one - and calls it until it answers true. Only the notice is
+		 *	the account's: the codes that are mailed to an address wait under keys of the session that asked for them, are good for minutes and name nobody. A notice that a deliverer holds
+		 *	is not called back (its attempt is the last, the outbox says 'waiting' until the deliverer is through). Every slot of the account is asked; a notice that was queued with no key (see _notice()) is not found
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id						The id of the account, which need not be there
+		 *
+		 *	@return 	bool										Whether no notice of the account waits any more; false where a deliverer holds it, or the outbox cannot be written or read
+		 */
+		public static function withdrawNotices( array &$appData, string $id ): bool {
+
+			$done = true;
+
+			for( $slot = 0; $slot < self::NOTICE_SLOTS; $slot++ ) {
+
+				$key = self::_noticeKey( $id, $slot );
+
+				// 'waiting' is a mail a deliverer holds or an outbox that cannot be written, 'unreadable' a file that cannot be read: none of them is "gone"; the other slots are taken out all the same
+				if( \Nino\Mail::withdraw( $appData, $key ) === false && in_array( \Nino\Mail::state( $appData, $key ), [ \Nino\Mail::STATE_WAITING, \Nino\Mail::STATE_UNREADABLE ], true ) === true )
+					$done = false;
+			}
+
+			return $done;
+		}
+
+		/**
+		 *	The key of the notice of an address change of an account in one slot of the outbox
+		 *
+		 *	@param		string		$id						The id of the account
+		 *	@param		int				$slot					0 to NOTICE_SLOTS - 1
+		 *
+		 *	@return 	string
+		 */
+		private static function _noticeKey( string $id, int $slot ): string {
+
+			return 'members/changed-'. $id. '-'. $slot;
 		}
 
 		/**
@@ -2535,6 +2579,12 @@ namespace Nino\Modules {
 		 *	no secret. It carries no 'expires': it is worth as much a day later as at once - the member is told that the address of the account was changed - so it is tried for as long as
 		 *	the outbox tries a mail. What the outbox refuses is a warning for the log that names no address
 		 *
+		 *	The notice goes under a key of the account, so that withdrawNotices() finds it when the account is deleted: members/changed-<id>-<n>, the first n of NOTICE_SLOTS for which the outbox takes the mail. The outbox keeps a key for a mail
+		 *	that waits - for as long as it tries the mail, \Nino\MailQueue::MAX_AGE, two days - and for ten minutes after it went out (\Nino\MailQueue::KEY_MEMORY), and refuses another mail under it as a conflict - so every notice carries a token of its own in
+		 *	a comment of its body, which the reader of the mail does not see, and a slot that is taken is a conflict and the next one is tried: an address that is changed a second time while the first notice waits, or within ten minutes of its
+		 *	going out, tells each old address, with no state kept anywhere. Where every slot is taken, or the outbox refuses for another reason, the notice is queued with no key, as a mail that nobody withdraws: the one boundary of the key, an account
+		 *	that changed its address NOTICE_SLOTS times and more while its notices wait - with a transport that takes none, up to two days - or went out in the last ten minutes
+		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$to						The old address
 		 *	@param		string		$id						The account
@@ -2544,6 +2594,18 @@ namespace Nino\Modules {
 		private static function _notice( array &$appData, string $to, string $id ): bool {
 
 			[ $subject, $body, $replyTo ] = self::_compose( $appData, $id, 'changed', '', false, '' );
+
+			$token = '<!-- '. bin2hex( random_bytes( 8 ) ). ' -->';
+
+			for( $slot = 0; $slot < self::NOTICE_SLOTS; $slot++ ) {
+
+				if( \Nino\Mail::queue( $appData, [ 'to' => $to, 'subject' => $subject, 'body' => $body. $token, 'replyTo' => $replyTo ], \Nino\Mail::CLIENT, self::_noticeKey( $id, $slot ) ) !== '' )
+					return true;
+
+				// Only a key that another mail holds is a reason for the next slot; whatever else the outbox says, the notice goes without a key
+				if( \Nino\Mail::queueRefused( $appData ) !== 'conflict' )
+					break;
+			}
 
 			if( \Nino\Mail::queue( $appData, [ 'to' => $to, 'subject' => $subject, 'body' => $body, 'replyTo' => $replyTo ], \Nino\Mail::CLIENT ) !== '' )
 				return true;

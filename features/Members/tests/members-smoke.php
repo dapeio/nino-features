@@ -2649,6 +2649,7 @@ membersBothGatesChecks( $appData );
 membersWorkerChecks( $appData );
 membersEndChecks( $appData );
 membersRemovedChecks( $appData );
+membersNoticeChecks( $appData );
 membersProofChecks( $appData );
 membersRoundTripChecks( $appData );
 
@@ -4176,6 +4177,166 @@ function membersRemovedChecks( array &$appData ): void {
 	check( 'the delete of the panel tells the callback: one account, with its id, address and group - the group empty as the account had none', $status === 200 && $removed === [ [ 'id' => $three['id'], 'email' => 'gone-three@example.org', 'group' => '' ] ] );
 	\Nino\Callbacks::removeCallbacks( $appData, '/members/removed' );
 	\Nino\Callbacks::registerCallback( $appData, '/members/removed', static function( array &$appData, array &$account ) use ( &$removed ): void { $removed[] = $account; } );
+}
+
+/**
+ *	The notice to the old address of an account waits in the outbox under a key made of the account: withdrawNotices() takes the notice of that account out with its text and nobody else's, says false for a notice
+ *	that a deliverer holds and for an outbox that cannot be written, and true once the deliverer is through; the mail itself is the same as it was
+ *
+ *	@param		array 		&$appData
+ *
+ *	@return 	void
+ */
+function membersNoticeChecks( array &$appData ): void {
+
+	global $mails, $delivery, $ask, $confirm, $digitsOfLast;
+
+	echo "\nThe notice to an old address can be taken back\n";
+
+	$members = \Nino\Modules\Members::class;
+	$state = static fn( array $account ): string => \Nino\Mail::state( $GLOBALS['appData'], 'members/changed-'. $account['id']. '-0' );
+	$waitingTo = static function(): array {
+
+		clearstatcache();
+		$stored = \Nino\MailQueue::decode( (string) @file_get_contents( \Nino\Filesystem::path( $GLOBALS['appData'], \Nino\MailQueue::WAITING ) ) );
+
+		return is_array( $stored ) === true ? array_column( (array) ( $stored['waiting'] ?? [] ), 'to' ) : [];
+	};
+	$accounts = [];
+	$confirmed = [];
+	membersFresh( $appData );
+
+	// The member's own confirmation, with no transport that takes the notice: it waits
+	foreach( [ 'pia', 'ned', 'ola' ] as $name ) {
+
+		$accounts[$name] = $members::add( $appData, $name. '.old@example.org', ucfirst( $name ), '' );
+		membersVisitor();
+		membersSignIn( $appData, $accounts[$name] );
+		$delivery = true;
+		$mails = [];
+		$ask( $name. '.new@example.org' );
+		$digits = $digitsOfLast();
+		$delivery = false;
+		$confirmed[$name] = $confirm( $digits );
+		$delivery = true;
+	}
+
+	check( 'the notice to the old address waits under the key members/changed-<id>-0 of its account, one for each account, whatever the others did',
+		$confirmed === [ 'pia' => 'ok', 'ned' => 'ok', 'ola' => 'ok' ] && $state( $accounts['pia'] ) === \Nino\Mail::STATE_WAITING && $state( $accounts['ned'] ) === \Nino\Mail::STATE_WAITING && $state( $accounts['ola'] ) === \Nino\Mail::STATE_WAITING );
+
+	// A deliverer holds the notice of one of the three - the first that is due, a minute and more after they were refused; the account it belongs to is the one the rest of the pins call the held one
+	$appData['./nino/mail/now'] = time() + 120;
+	$gave = 0;
+	$unwritable = false;
+	$held = \Nino\MailQueue::claim( $appData, 'aaaa', time() + 120, $gave, $unwritable );
+	$names = array_keys( array_filter( $accounts, static fn( array $account ): bool => is_array( $held ) === true && $held['to'] === $account['email'] ) );
+	$taken = array_values( array_diff( array_keys( $accounts ), $names ) );
+	$heldAccount = $accounts[ $names[0] ?? 'pia' ];
+	$answers = [ $members::withdrawNotices( $appData, $heldAccount['id'] ), $state( $heldAccount ) ];
+	check( 'a notice that a deliverer holds is not taken back: withdrawNotices() says false, and the key says waiting until the deliverer is through - the attempt it holds is its last',
+		is_array( $held ) === true && $answers === [ false, \Nino\Mail::STATE_WAITING ] );
+	\Nino\MailQueue::settle( $appData, 'aaaa', (string) $held['id'], 'sent', '', time() + 120 );
+	check( '...and once the deliverer is through it says true: the mail went out and the key says sent', $members::withdrawNotices( $appData, $heldAccount['id'] ) === true && $state( $heldAccount ) === \Nino\Mail::STATE_SENT );
+	$ned = $accounts[$taken[0]];
+	$ola = $accounts[$taken[1]];
+
+	// The disk cannot be written: the notice stays and the answer is false - nothing is "gone" that is still in the file
+	$before = hash_file( 'sha256', \Nino\Filesystem::path( $appData, \Nino\MailQueue::WAITING ) );
+	FaultFs::on( [ 'rename' => static fn( string $to ): bool => basename( $to ) === 'mail-queue.php' ] );
+	$stuck = [ $members::withdrawNotices( $appData, $ned['id'] ), $state( $ned ) ];
+	FaultFs::off();
+	check( 'an outbox that cannot be written does not say that the notice is gone: false, the file as it was, the key says waiting', $stuck === [ false, \Nino\Mail::STATE_WAITING ] && hash_file( 'sha256', \Nino\Filesystem::path( $appData, \Nino\MailQueue::WAITING ) ) === $before );
+
+	$blind = static function( callable $do ): mixed {
+
+		FaultFs::on( [ 'read' => static fn( string $name ): bool => basename( $name ) === 'mail-queue.php' ] );
+
+		try {
+			return $do();
+		}
+		finally {
+			FaultFs::off();
+		}
+	};
+	check( '...nor does one that cannot be read: it is no empty outbox', $blind( static fn(): bool => $members::withdrawNotices( $GLOBALS['appData'], $ned['id'] ) ) === false );
+
+	// The notice of one account goes with the account, with its text, and the notice of another account is as it was
+	check( 'withdrawNotices() takes the notice of the account out: true, the key says nothing is known of it, and its address is in no mail that waits',
+		$members::withdrawNotices( $appData, $ned['id'] ) === true && $state( $ned ) === \Nino\Mail::STATE_UNKNOWN && in_array( $ned['email'], $waitingTo(), true ) === false );
+	check( '...the notice of another account is as it was - waiting, in the file - and a second call, and a call for an account that has no notice, say true as well', $state( $ola ) === \Nino\Mail::STATE_WAITING && in_array( $ola['email'], $waitingTo(), true ) === true
+		&& $members::withdrawNotices( $appData, $ned['id'] ) === true && $members::withdrawNotices( $appData, 'ffffffffffff' ) === true );
+
+	$mails = [];
+	$appData['./nino/mail/now'] = time() + 7200;
+	\Nino\Mail::deliverQueued( $appData );
+	unset( $appData['./nino/mail/now'] );
+	check( '...the next run delivers the notice that stayed and never the one that was taken out: the mail is the one it was - the old address, no new address, no code, no link',
+		array_column( $mails, 'to' ) === [ $ola['email'] ] && str_contains( (string) $mails[0]['body'], '.new@example.org' ) === false && membersCodeOf( $mails[0] ) === '' && str_contains( (string) $mails[0]['body'], 'href=' ) === false );
+
+	// The caps of the sign-in and the memory of the session for a code are a new window for each change; the keys and the states of the outbox are kept - they are what is asked
+	$window = static function() use ( &$appData ): void {
+
+		ninoCounterSet( $appData, 'members-tries', [] );
+		ninoCounterSet( $appData, 'ratelimit', [] );
+		\Nino\Runtime::unsetSessionValue( $appData, './members/slot-change' );
+	};
+
+	// An address that is changed a second time within the minutes the outbox remembers a key: every old address is told, with no warning - the chain old, one, two, old, one, with a transport that takes the notices and with one that does not
+	foreach( [ true, false ] as $taking ) {
+
+		membersFresh( $appData );
+		$twice = $members::add( $appData, ( $taking ? 'tom' : 'uma' ). '.old@example.org', 'Tom', '' );
+		membersVisitor();
+		membersSignIn( $appData, $twice );
+		$chain = [ $twice['email'], ( $taking ? 'tom' : 'uma' ). '.one@example.org', ( $taking ? 'tom' : 'uma' ). '.two@example.org', $twice['email'], ( $taking ? 'tom' : 'uma' ). '.one@example.org' ];
+		$results = [];
+		$mails = [];
+
+		for( $at = 1; $at < count( $chain ); $at++ ) {
+
+			$window();
+			$delivery = true;
+			$ask( $chain[$at] );
+			$digits = $digitsOfLast();
+			$delivery = $taking;
+			ninoWarnings();
+			$results[] = [ $confirm( $digits ), count( ninoWarnings() ) ];
+		}
+
+		$delivery = true;
+		$heard = $taking === true ? array_column( array_filter( $mails, static fn( array $mail ): bool => membersCodeOf( $mail ) === '' ), 'to' ) : $waitingTo();
+		check( 'an address that is changed four times within minutes tells each old address at its change - '. ( $taking ? 'a transport that takes the notices' : 'notices that wait' ). ': the notice of every change is there, one for each old address of the chain, and no warning is raised',
+			$results === [ [ 'ok', 0 ], [ 'ok', 0 ], [ 'ok', 0 ], [ 'ok', 0 ] ] && array_count_values( $heard ) === [ $chain[0] => 2, $chain[1] => 1, $chain[2] => 1 ] );
+		$withdrawn = $members::withdrawNotices( $appData, $twice['id'] );
+
+		if( $taking === false )
+			check( '...and withdrawNotices() takes the four notices that wait out of the outbox - every one waited under a key of the account', $withdrawn === true && array_filter( $waitingTo(), static fn( string $to ): bool => in_array( $to, $chain, true ) === true ) === [] );
+	}
+
+	// More changes than there are slots: the ones after the last slot are queued with no key and are told as well; withdrawNotices() takes the slots out and no more
+	membersFresh( $appData );
+	$many = $members::add( $appData, 'vic.0@example.org', 'Vic', '' );
+	membersVisitor();
+	membersSignIn( $appData, $many );
+	$results = [];
+
+	for( $at = 1; $at <= $members::NOTICE_SLOTS + 1; $at++ ) {
+
+		$window();
+		$delivery = true;
+		$ask( 'vic.'. $at. '@example.org' );
+		$digits = $digitsOfLast();
+		$delivery = false;
+		ninoWarnings();
+		$results[] = [ $confirm( $digits ), count( ninoWarnings() ) ];
+	}
+
+	$delivery = true;
+	$held = array_values( array_filter( $waitingTo(), static fn( string $to ): bool => str_starts_with( $to, 'vic.' ) === true ) );
+	check( 'an account that changes its address once more than the outbox has slots for is told at every change: the notices of the slots wait under the keys and the last one waits with none, with no warning',
+		count( $results ) === $members::NOTICE_SLOTS + 1 && array_unique( array_map( 'json_encode', $results ) ) === [ json_encode( [ 'ok', 0 ] ) ] && count( $held ) === $members::NOTICE_SLOTS + 1 );
+	check( '...and withdrawNotices() takes the notices of the slots out - all of them - and leaves the one with no key, which is the boundary the docblock names',
+		$members::withdrawNotices( $appData, $many['id'] ) === true && count( array_filter( $waitingTo(), static fn( string $to ): bool => str_starts_with( $to, 'vic.' ) === true ) ) === 1 );
 }
 
 /**
