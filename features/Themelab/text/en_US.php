@@ -25,7 +25,7 @@ return [
 	'[[/_admin/themelab/info/package]]'	=> 'A theme package holds',
 	'[[/_admin/themelab/info/package-help]]'	=> 'The package is made in the panel “%s”, which exports an own theme as a file (.tar.gz). This page shows what a package holds.',
 	'[[/_admin/themelab/info/themes-name]]'	=> 'Theme',
-	'[[/_admin/themelab/info/package-design]]'	=> 'the parts of the theme, its theme CSS, the colours the theme carries and the fonts of the brand by name – no font files',
+	'[[/_admin/themelab/info/package-design]]'	=> 'the parts of the theme, its theme CSS, the colours the theme carries and the fonts of the brand by name – no font files – and its version and, where the package has them, its picture, licence and readme',
 	'[[/_admin/themelab/info/package-blocks]]'	=> 'the own blocks you choose at the export – header and footer saved as a block too –, and the blocks in the folder of the theme',
 	'[[/_admin/themelab/info/package-left]]'	=> 'Not in the package: “Own CSS” (style.css) stays with the site, and the headers and footers of the site itself do not travel.',
 	'[[/_admin/themelab/info/package-own]]'	=> 'An own theme is exported in the panel “%s”, in the settings of the theme:',

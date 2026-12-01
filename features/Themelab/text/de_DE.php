@@ -25,7 +25,7 @@ return [
 	'[[/_admin/themelab/info/package]]'	=> 'Ein Theme-Paket enthält',
 	'[[/_admin/themelab/info/package-help]]'	=> 'Das Paket entsteht im Panel „%s“: Dort wird ein eigenes Theme als Datei (.tar.gz) exportiert. Diese Seite zeigt, was ein Paket enthält.',
 	'[[/_admin/themelab/info/themes-name]]'	=> 'Theme',
-	'[[/_admin/themelab/info/package-design]]'	=> 'die Teile des Themes, sein Theme-CSS, die Farben, die das Theme trägt, und die Schriften der Marke dem Namen nach – ohne Schriftdateien',
+	'[[/_admin/themelab/info/package-design]]'	=> 'die Teile des Themes, sein Theme-CSS, die Farben, die das Theme trägt, und die Schriften der Marke dem Namen nach – ohne Schriftdateien – und seine Version und, soweit das Paket sie trägt, sein Bild, seine Lizenz und sein Liesmich',
 	'[[/_admin/themelab/info/package-blocks]]'	=> 'die eigenen Blocks, die Du beim Export wählst – auch als Block gesicherte Kopf- und Fußbereiche –, und die Blocks im Ordner des Themes',
 	'[[/_admin/themelab/info/package-left]]'	=> 'Nicht im Paket: „Eigenes CSS“ (style.css) bleibt bei der Website, und die Kopf- und Fußbereiche der Website selbst reisen nicht mit.',
 	'[[/_admin/themelab/info/package-own]]'	=> 'Ein eigenes Theme wird im Panel „%s“ exportiert, in den Einstellungen des Themes:',

@@ -88,8 +88,8 @@ return [
 				'de_DE' => 'Die Einstellungen eines eigenen Themes halten Version, Name und Beschreibung auf Deutsch und Englisch, Lizenz, Liesmich und Bild: gespeichert mit der Leiste, das Bild, sobald es gewählt ist.',
 			],
 			'Themes > Blocks' => [
-				'en_US' => 'With the right of Themelab an own theme is exported with blocks of the project chosen in a dialog, and the blocks a theme carries are taken into the project but never over a key it has.',
-				'de_DE' => 'Mit dem Recht von Themelab wird ein eigenes Theme mit Blocks des Projekts aus einem Dialog exportiert, und die Blocks eines Themes kommen ins Projekt, aber nie über einen vorhandenen Schlüssel.',
+				'en_US' => 'With the right of Themelab an own theme is exported with blocks of the project, and the blocks of a theme are copied into the project, skipped or under a new key where theirs is taken.',
+				'de_DE' => 'Mit dem Recht von Themelab wird ein eigenes Theme mit Blocks des Projekts exportiert, die Blocks eines Themes kommen als Kopie ins Projekt, übersprungen oder unter neuem Schlüssel, wo er vergeben ist.',
 			],
 			'Themes > Fonts' => [
 				'en_US' => 'The fonts of public/fonts/ with their licence and their place in the brand, and the signed list of the repository, loaded on the button alone, to install a family from.',
