@@ -13,6 +13,8 @@
 # depend on them (CI has node, so they always run there).
 # Then every test of this repository's own under tests/, against the same
 # checkout - each test's header says what it holds.
+# A red suite does not stop the run: every suite runs, and a run with a red one
+# names each red suite on stderr at the end and ends with 1.
 #
 # What the run puts below features/ is told apart by a mark: every folder it copies
 # holds the file .check-sh-mark, written by this script before the first file of
@@ -148,9 +150,20 @@ for name in $applicable; do
 done
 
 php "$here/bin/catalogue.php" "$root" > /dev/null
+
+# A red suite does not end the run: every suite runs, the red ones are named at the end, and only then does the run end with 1 - so that one red
+# suite hides none behind it. Each is named by its path below the checkout (features/...) or below this repository (tests/...)
+red=""
+redCount=0
+failed() {
+	red="$red
+  $1"
+	redCount=$((redCount + 1))
+}
+
 for test in "$root"/features/*/tests/*-smoke.php; do
 	[ -e "$test" ] || continue
-	php "$test"
+	php "$test" || failed "${test#"$root"/}"
 done
 
 # The JavaScript suites of the copied features run the way the PHP suites do, from the same folder. Where node is not on the path (the server of
@@ -158,7 +171,7 @@ done
 if command -v node > /dev/null 2>&1; then
 	for test in "$root"/features/*/tests/*-js-smoke.js; do
 		[ -e "$test" ] || continue
-		node "$test"
+		node "$test" || failed "${test#"$root"/}"
 	done
 else
 	skipped=0
@@ -175,5 +188,12 @@ fi
 
 for test in "$here"/tests/*-smoke.php; do
 	[ -e "$test" ] || continue
-	NINO_ROOT="$root" php "$test"
+	NINO_ROOT="$root" php "$test" || failed "${test#"$here"/}"
 done
+
+case "$redCount" in
+	0) exit 0 ;;
+	1) echo "1 suite was red:$red" >&2 ;;
+	*) echo "$redCount suites were red:$red" >&2 ;;
+esac
+exit 1

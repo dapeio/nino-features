@@ -21,6 +21,8 @@ declare(strict_types=1);
  *										G. the JavaScript suite of a copied feature (tests/*-js-smoke.js) runs from the folder the PHP suites run from, and a red one ends the run
  *										   with a status that is not 0 and leaves nothing behind - the folders and the lock are gone
  *										H. where node is not on the path the run says so in one sentence on stderr, ends with 0 and has run the PHP suites
+ *										I. a red suite ends no run: the suites after it run - PHP, JavaScript and this repository's own -, and at the end the run names every red
+ *										   suite on stderr by its path, ends with 1 and leaves nothing behind
  *
  *	Usage: php tests/check-smoke.php
  *	       NINO_ROOT=/path/to/nino php tests/check-smoke.php
@@ -85,7 +87,7 @@ foreach( [ 'Probe' => 'probe', 'Basis' => 'basis' ] as $directory => $key ) {
 	mkdir( $work. '/repo/features/'. $directory. '/tests', 0755, true );
 	file_put_contents( $work. '/repo/features/'. $directory. '/feature.php', '<?php return [ \'key\' => \''. $key. '\', \'name\' => [ \'en_US\' => \''. $directory. '\', \'de_DE\' => \''. $directory. '\' ], \'description\' => [ \'en_US\' => \'A probe.\', \'de_DE\' => \'Eine Probe.\' ], \'category\' => \'system\', \'version\' => \'1.0.0\', \'nino\' => \'^2.0\' ];' );
 	file_put_contents( $work. '/repo/features/'. $directory. '/'. $directory. '.php', '<?php namespace Nino\\Modules { class '. $directory. ' {} }' );
-	file_put_contents( $work. '/repo/features/'. $directory. '/tests/'. $key. '-smoke.php', $key === 'probe' ? $probe : '<?php echo "RAN basis from ", basename( dirname( __DIR__ ) ), "\n";' );
+	file_put_contents( $work. '/repo/features/'. $directory. '/tests/'. $key. '-smoke.php', $key === 'probe' ? $probe : '<?php echo "RAN basis from ", basename( dirname( __DIR__ ) ), "\n"; exit( getenv( "CHECK_SMOKE_BASIS_FAIL" ) === false ? 0 : 1 );' );
 
 	if( $key === 'probe' )
 		file_put_contents( $work. '/repo/features/'. $directory. '/tests/'. $key. '-js-smoke.js', $probeJs );
@@ -328,6 +330,31 @@ $fourth = $checkout( 'fourth' );
 check( 'a run without node ends with 0, says on stderr that 1 JavaScript suite was left out, and ran the PHP suites of the features',
 	$status === 0 && trim( $err ) === 'node is not on the path: 1 JavaScript suite of the features was left out' && str_contains( $out, 'RAN probe from Probe' ) === true && str_contains( $out, 'RAN basis from Basis' ) === true
 	&& $traces() === [] && $left( $fourth ) === [ '.htaccess' ] );
+
+echo "\nI. Red suites end no run\n";
+
+// Basis is red with CHECK_SMOKE_BASIS_FAIL, the JavaScript suite of Probe with CHECK_SMOKE_JS_FAIL, and a test of the repository's own is red: each is
+// followed by a suite that has to run all the same - Probe after Basis, the test of the repository after the JavaScript suite
+file_put_contents( $work. '/repo/tests/own-smoke.php', '<?php echo "RAN own\n"; exit( 1 );' );
+$fifth = $checkout( 'fifth' );
+@unlink( $work. '/js-ran' );
+
+[ $status, $out, $err ] = $run( $fifth, [ 'CHECK_SMOKE_BASIS_FAIL' => '1', 'CHECK_SMOKE_JS_FAIL' => '1' ] );
+
+$expected = $node === ''
+	? "2 suites were red:\n  features/Basis/tests/basis-smoke.php\n  tests/own-smoke.php"
+	: "3 suites were red:\n  features/Basis/tests/basis-smoke.php\n  features/Probe/tests/probe-js-smoke.js\n  tests/own-smoke.php";
+
+check( 'the run ends with 1 and the suites after a red one ran: Probe after Basis, the JavaScript suite, the test of the repository',
+	$status === 1 && str_contains( $out, 'RAN basis from Basis' ) === true && str_contains( $out, 'RAN probe from Probe' ) === true && str_contains( $out, 'RAN own' ) === true
+	&& count( $traces() ) === ( $node === '' ? 0 : 1 ) );
+check( 'at its end it names every red suite on stderr by its path, in the order they ran, and says how many', str_ends_with( $err, $expected. "\n" ) === true );
+check( 'the copied folders and the lock are gone', $left( $fifth ) === [ '.htaccess' ] && file_exists( $fifth. '/features/.check-sh.lock' ) === false );
+
+unlink( $work. '/repo/tests/own-smoke.php' );
+[ $status, , $err ] = $run( $fifth, [ 'CHECK_SMOKE_BASIS_FAIL' => '1' ] );
+
+check( 'one red suite is named in a sentence of one', $status === 1 && str_ends_with( $err, "1 suite was red:\n  features/Basis/tests/basis-smoke.php\n" ) === true );
 
 $empty = [];
 ninoDone( $empty );
