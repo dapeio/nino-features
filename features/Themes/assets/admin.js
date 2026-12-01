@@ -5123,6 +5123,102 @@
 		return holder;
 	};
 
+	// The two answers that say another request holds the themes or the packages while a package is put in place: the server keeps the bytes it holds for the package then, so
+	// the same step can be sent once more
+	const isBusy = function( status, response ) {
+		return response !== null && typeof response === 'object' && ( ( status === 409 && response.code === 'themes_upload_busy' ) || ( status === 400 && response.code === 'themes_upload_package_busy' ) );
+	};
+
+	// The button beside the sentence of a refusal that says busy: the line of the list holds one, and the step it sends is the last one that was refused
+	const retry = { button : null, text : null, step : null, sending : false };
+
+	// The sentence of the refusal in the line of the list, with the button that sends the refused step once more and the focus on the button. A second refusal in a row changes
+	// the sentence and leaves the button where it is
+	const sayRetry = function( sentence, step ) {
+
+		const line = dc.getElementById('themes-say');
+
+		if( line === null )
+			return;
+
+		retry.sending = false;
+		retry.step = step;
+
+		if( retry.button === null || line.contains( retry.button ) === false ) {
+
+			retry.text = el( 'span', 'themes-say-text', '' );
+			retry.button = Nino.adminUi.button( word('upload/retry'), function() {
+
+				// One request at a time: the button stays until the answer says what became of the step
+				if( retry.sending === true )
+					return;
+
+				retry.sending = true;
+				retry.step();
+			}, { kind : 'secondary', small : true, className : 'themes-say-retry' } );
+			line.textContent = '';
+			line.appendChild( retry.text );
+			line.appendChild( retry.button );
+		}
+
+		retry.text.textContent = sentence;
+		retry.button.focus();
+	};
+
+	// The button and the sentence beside it are taken out of the line of the list
+	const dropRetry = function() {
+
+		if( retry.button !== null ) {
+			retry.button.remove();
+			retry.text.remove();
+		}
+
+		retry.sending = false;
+		retry.button = null;
+	};
+
+	// The line of the list says the sentence of another answer: the button goes with the sentence it stood beside, and the focus it had goes to the button that chooses a package
+	const sayPlain = function( sentence ) {
+
+		const held = retry.button !== null && dc.activeElement === retry.button;
+
+		dropRetry();
+		Nino.admin.themes.say( sentence );
+
+		if( held === true )
+			land( dc.getElementById('themes-upload'), null );
+	};
+
+	/**
+	 *	One step of the upload that writes - install, replace - sent with the key of the bytes the server holds. Where the server says that another request holds the themes or the
+	 *	packages, the sentence stands in the line of the list with the button that sends the same step once more, with the same key and no file chosen; any other answer takes the
+	 *	button away
+	 *
+	 *	@param		{Object}			payload			What upload takes: the key, replace and the language
+	 *	@param		{Function}		done				Called with the answer of the server where the step is done
+	 *
+	 *	@return		{void}
+	 */
+	const sendUpload = function( payload, done ) {
+
+		Nino.admin.themes.call( 'upload', payload, function( status, response ) {
+
+			// The sentence of a refusal goes with its button; a sentence of anything else that stands in the line is left as it is
+			if( status === 200 ) {
+				dropRetry();
+				done( response );
+				return;
+			}
+
+			const sentence = Nino.adminUi.api.errorText( status, response, '/_admin/themes/error/upload' );
+
+			if( isBusy( status, response ) === true )
+				sayRetry( sentence, function() { sendUpload( payload, done ) } );
+			else
+				sayPlain( sentence );
+		} );
+	};
+
 	// What was installed, and what the kernel left out or let rest; a font the theme names that the project has not, with the way to the tab of the fonts
 	const askUploadDone = function( done, theme, opener, applied, why ) {
 
@@ -5250,12 +5346,8 @@
 					return;
 				}
 
-				Nino.admin.themes.call( 'upload', { id : preview.id, replace : true, locale : uploadLocale() }, function( status, response ) {
-
-					if( status !== 200 ) {
-						Nino.admin.themes.say( Nino.adminUi.api.errorText( status, response, '/_admin/themes/error/upload' ) );
-						return;
-					}
+				// The chain is sent from its first step where the themes are busy: the question was answered, and what it named is held to the state it was asked on
+				sendUpload( { id : preview.id, replace : true, locale : uploadLocale() }, function( response ) {
 
 					refreshList( function() {
 
@@ -5327,13 +5419,7 @@
 					return;
 				}
 
-				Nino.admin.themes.call( 'upload', { id : preview.id, replace : pick.replace === true, locale : uploadLocale() }, function( status, response ) {
-
-					if( status !== 200 ) {
-						Nino.admin.themes.say( Nino.adminUi.api.errorText( status, response, '/_admin/themes/error/upload' ) );
-						return;
-					}
-
+				sendUpload( { id : preview.id, replace : pick.replace === true, locale : uploadLocale() }, function( response ) {
 					refreshList( function() { askUploadDone( response.installed, theme, opener ) } );
 				} );
 			},
@@ -5382,6 +5468,8 @@
 						return;
 					}
 
+					// The server holds the bytes of this package and none of the one a refusal was about: the button of that refusal goes with its sentence
+					dropRetry();
 					preview = response;
 					handle.close( 'check' );
 				}, { file : chosen } );

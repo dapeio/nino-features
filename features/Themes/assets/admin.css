@@ -197,6 +197,11 @@
 	display: none;
 }
 
+/* The button that sends a refused step once more stands beside the sentence of the refusal, and under it where the line is narrow */
+#themes-app .themes-say-retry {
+	margin-left: .5rem;
+}
+
 /* The name of an open theme stands in the context bar of the workbench; this is its title */
 #themes-app .themes-name {
 	overflow-wrap: anywhere;

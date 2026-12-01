@@ -502,6 +502,7 @@ return [
 	'[[/_admin/themes/upload/done-not-applied-same]]'	=> 'The theme "%s" is replaced by version %s but not applied: the website shows a state that looks like this version.',
 	'[[/_admin/themes/upload/done-not-applied-changed]]'	=> 'The theme "%s" is replaced by version %s but not applied: the website changed after the question was asked. Applying from the card asks afresh.',
 	'[[/_admin/themes/upload/close]]'	=> 'Close',
+	'[[/_admin/themes/upload/retry]]'	=> 'Try once more',
 	'[[/_admin/themes/upload/blocks-in]]'	=> 'Blocks in the library: %d',
 	'[[/_admin/themes/msg/removed]]'	=> 'The theme "%s" is removed.',
 	'[[/_admin/themes/confirm/remove-title]]'	=> 'Remove theme "%s"',

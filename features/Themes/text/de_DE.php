@@ -502,6 +502,7 @@ return [
 	'[[/_admin/themes/upload/done-not-applied-same]]'	=> 'Das Theme „%s“ ist durch Version %s ersetzt, aber nicht angewendet: Die Website zeigt einen Stand, der so aussieht wie diese Version.',
 	'[[/_admin/themes/upload/done-not-applied-changed]]'	=> 'Das Theme „%s“ ist durch Version %s ersetzt, aber nicht angewendet: Die Website hat sich geändert, seit die Frage gestellt wurde. Das Anwenden an der Karte fragt von vorn.',
 	'[[/_admin/themes/upload/close]]'	=> 'Schließen',
+	'[[/_admin/themes/upload/retry]]'	=> 'Noch einmal',
 	'[[/_admin/themes/upload/blocks-in]]'	=> 'Blocks in der Bibliothek: %d',
 	'[[/_admin/themes/msg/removed]]'	=> 'Das Theme „%s“ ist entfernt.',
 	'[[/_admin/themes/confirm/remove-title]]'	=> 'Theme „%s“ entfernen',

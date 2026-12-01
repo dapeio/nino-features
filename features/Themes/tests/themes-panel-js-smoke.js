@@ -1065,6 +1065,198 @@ function previewDialog( w, preview ) {
 		refusedUp.requests.length === 0 && refusedUp.actions.filter( function( action ) { return action === 'themes/apply' } ).length === 0 && refusedUp.actions.filter( function( action ) { return action === 'themes/list' } ).length === listsBefore
 		&& refusedUp.text( refusedUp.list ).indexOf( Wp( 'api/themes_upload_busy' ) ) !== -1 );
 
+	// a package that is refused as busy has its step sent once more from the sentence, with the bytes the server still holds and no file chosen
+	const BUSY = { 409 : { error : 'busy', code : 'themes_upload_busy', params : [], field : 'theme' }, 400 : { error : 'busy', code : 'themes_upload_package_busy', params : [ '-', '' ], field : 'file' } };
+	const KEY = 'a'.repeat( 32 );
+	const sayLine = function( w ) { return byId( w.list, 'themes-say' ) };
+	const retryOf = function( w ) { return findAll( sayLine( w ), function( node ) { return node.tagName === 'BUTTON' } ) };
+	const upload = function( w ) { return w.requests.filter( function( request ) { return request.action === 'themes/upload' } ).map( function( request ) { return JSON.stringify( request.payload ) } ) };
+
+	// the refused step: Install, Replace, or Replace and apply at the theme the website shows
+	const busyAt = function( step, status ) {
+
+		const w = world( { active : step === 'apply' ? 'craft' : 'nino' } );
+
+		w.at( '#themes' );
+
+		if( step === 'install' )
+			previewDialog( w, previewOfTheme( { installed : null } ) );
+		else
+			previewDialog( w, previewOfTheme( { key : step === 'apply' ? 'craft' : 'second', installed : { origin : 'uploaded', version : '1.2.0', replace : true } } ) );
+
+		if( step === 'replace' ) {
+			const box = findAll( w.dialogs[w.dialogs.length - 1], function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' } )[0];
+
+			box.checked = true;
+			fire( box, 'change' );
+		}
+
+		pressed( w, step === 'install' ? W('upload/submit') : ( step === 'replace' ? W('upload/submit-replace') : W('upload/submit-apply') ) );
+
+		if( step === 'apply' )
+			pressed( w, W('upload/submit-apply') );
+
+		w.answer( status, BUSY[status] );
+
+		// One element has the focus in the whole suite: where it stands is read before the next page is built
+		w.retryFocused = retryOf( w ).length === 1 && retryOf( w )[0].focused === true;
+
+		return w;
+	};
+
+	const shapes = [ [ 'install', 409, 'themes_upload_busy' ], [ 'install', 400, 'themes_upload_package_busy' ], [ 'replace', 409, 'themes_upload_busy' ], [ 'replace', 400, 'themes_upload_package_busy' ], [ 'apply', 409, 'themes_upload_busy' ], [ 'apply', 400, 'themes_upload_package_busy' ] ];
+	const refused = shapes.map( function( shape ) { return busyAt( shape[0], shape[1] ) } );
+
+	check( 'B. a package refused because another request holds the themes (409) or the packages (400) - at Install, at Replace and at Replace and apply - says the sentence of the refusal in the line of the list with one button that sends the step once more: the label of the words, the focus on it, no request sent, no dialog left open',
+		refused.every( function( w, at ) {
+			return retryOf( w ).length === 1 && w.text( retryOf( w )[0] ) === W('upload/retry') && w.retryFocused === true && w.text( sayLine( w ) ).indexOf( Wp( 'api/'+ shapes[at][2] ) ) !== -1 && w.requests.length === 0 && w.dialogs.every( function( dialog ) { return dialog.open === false } );
+		} ));
+
+	// the button sends the same step with the same key and the same choice, and chooses no file: nothing else is asked of the server first - no check, no file sent along, no
+	// dialog that chooses one - and a double press is one request
+	const sent = refused.map( function( w ) {
+
+		const dialogs = w.dialogs.length;
+
+		fire( retryOf( w )[0], 'click' );
+		fire( retryOf( w )[0], 'click' );
+
+		return { w : w, queued : w.requests.map( function( request ) { return request.action+ ' '+ JSON.stringify( request.payload ) } ), files : w.requests.filter( function( request ) { return request.file !== undefined } ).length, dialogs : w.dialogs.length - dialogs };
+	} );
+
+	check( 'B. the button sends upload with the key of the bytes that are held and the replace the step had, and nothing else - no check, no file sent along, no dialog that chooses one - and pressed twice it sends once',
+		sent.every( function( one, at ) { return one.queued.join() === 'themes/upload '+ JSON.stringify( { id : KEY, replace : shapes[at][0] !== 'install', locale : '' } ) && one.files === 0 && one.dialogs === 0 } ) );
+
+	// a second refusal in a row changes nothing but the sentence: the same button stays, and the focus stays on it
+	const twice = busyAt( 'install', 409 );
+	const first = retryOf( twice )[0];
+
+	fire( first, 'click' );
+	twice.answer( 400, BUSY[400] );
+
+	check( 'B. a second refusal as busy leaves the button where it is - the same one, alone, with the focus - and the line says the sentence of the second',
+		retryOf( twice ).length === 1 && retryOf( twice )[0] === first && first.focused === true && twice.text( sayLine( twice ) ).indexOf( Wp( 'api/themes_upload_package_busy' ) ) !== -1 && twice.text( sayLine( twice ) ).indexOf( Wp( 'api/themes_upload_busy' ) ) === -1 );
+
+	// pressed once more after the second refusal, the step is sent once more
+	fire( first, 'click' );
+
+	check( 'B. ...and the button sends the step after the second refusal', upload( twice ).length === 1 );
+
+	// success: the line says nothing, the dialog of what was installed opens, and the list is read
+	twice.answer( 200, { installed : { key : 'second', version : '1.3.0', name : 'Second <b>look</b>', replaced : false, parts : [], blocks : [], left : [] } } );
+
+	check( 'B. the step done after a refusal as busy takes the sentence and the button away at the answer, before the list is read',
+		retryOf( twice ).length === 0 && twice.text( sayLine( twice ) ) === '' );
+
+	twice.serve();
+
+	check( 'B. ...and the dialog says what was installed, as it does where nothing was refused',
+		twice.text( twice.dialogs[twice.dialogs.length - 1] ).indexOf( Wp( 'upload/done', 'Second <b>look</b>', '1.3.0' ) ) !== -1 );
+
+	// another answer than busy: the sentence of that answer, no button, and the focus goes to the button that chooses a package - the bytes that are gone are said as the server says it
+	const gone = busyAt( 'install', 409 );
+
+	fire( retryOf( gone )[0], 'click' );
+	gone.doc.activeElement = retryOf( gone )[0];
+	gone.answer( 403, { error : 'no such package', code : 'themes_upload_unknown', params : [], field : 'id' } );
+
+	check( 'B. where the bytes that were held are gone by the time the step is sent once more, the line says the sentence of the server, the button is gone with the sentence it stood beside, and the focus is on the button that chooses a package',
+		retryOf( gone ).length === 0 && gone.text( sayLine( gone ) ) === Wp( 'api/themes_upload_unknown' ) && byId( gone.list, 'themes-upload' ).focused === true );
+
+	// the question of Replace and apply is not asked a second time, and the stamp of the state rules as it does where nothing was refused
+	const chain = busyAt( 'apply', 409 );
+	const questions = levels( chain );
+
+	fire( retryOf( chain )[0], 'click' );
+	chain.answer( 200, { installed : { key : 'craft', version : '1.3.0', name : 'Second <b>look</b>', replaced : true, parts : [], blocks : [], left : [] } } );
+	chain.serve();
+
+	check( 'B. Replace and apply after a refusal as busy goes on from its first step where the button is pressed: the upload, the list, the apply - and no second question',
+		chain.actions.slice( -4 ).join() === 'themes/upload,themes/list,themes/apply,themes/list' && questions.length === 0 && chain.text( chain.dialogs[chain.dialogs.length - 1] ).indexOf( Wp( 'upload/done-applied', 'Second <b>look</b>', '1.3.0' ) ) !== -1 && chain.active === 'craft' );
+
+	const changed = busyAt( 'apply', 400 );
+
+	changed.bump();
+	fire( retryOf( changed )[0], 'click' );
+	changed.answer( 200, { installed : { key : 'craft', version : '1.3.0', name : 'Second <b>look</b>', replaced : true, parts : [], blocks : [], left : [] } } );
+	changed.serve();
+
+	check( 'B. ...and where the website changed while the step was refused, nothing is applied and the dialog says that the theme is replaced and not applied, as it does where the website changed during the question',
+		changed.sent.filter( function( request ) { return request.action === 'themes/apply' } ).length === 0 && changed.text( changed.dialogs[changed.dialogs.length - 1] ).indexOf( Wp( 'upload/done-not-applied-changed', 'Second <b>look</b>', '1.3.0' ) ) !== -1 );
+
+	// an answer that is no busy - a 409 or a 400 of another kind - takes the button away with the sentence of that answer, whatever its status: the step would be refused in the
+	// same way, and the focus goes to the button that chooses a package
+	const notBusy = function( status, body ) {
+
+		const w = busyAt( 'install', 409 );
+
+		fire( retryOf( w )[0], 'click' );
+		w.doc.activeElement = retryOf( w )[0];
+		w.answer( status, body );
+
+		return { w : w, buttons : retryOf( w ).length, said : w.text( sayLine( w ) ), focused : byId( w.list, 'themes-upload' ).focused === true };
+	};
+
+	const existed = notBusy( 409, { error : 'existed', code : 'themes_upload_exists', params : [ 'second' ], field : 'theme' } );
+
+	check( 'B. a 409 that is no busy - another window put the same theme in place: it exists - gives the sentence of that answer, no button, and the focus on the button that chooses a package',
+		existed.buttons === 0 && existed.said === Wp( 'api/themes_upload_exists', 'second' ) && existed.focused === true );
+
+	const staged = notBusy( 400, { error : 'staged', code : 'themes_upload_package_stage', params : [], field : 'file' } );
+
+	check( 'B. a 400 that is no busy - the package could not be written - gives the sentence of that answer, no button, and the focus on the button that chooses a package',
+		staged.buttons === 0 && staged.said === Wp( 'api/themes_upload_package_stage' ) && staged.focused === true );
+
+	// a package that is checked while the button of a refusal stands: the server holds the bytes of the new one, so the button and its sentence go; and the refusal of the new
+	// package has a button of its own that sends the step of the new package
+	const swapped = busyAt( 'install', 409 );
+	const secondPack = previewOfTheme( { key : 'third', installed : null } );
+
+	secondPack.id = 'b'.repeat( 32 );
+	previewDialog( swapped, secondPack );
+
+	check( 'B. a package that is checked while the button of a refusal stands takes the button and its sentence away: the bytes it was for are not held any more',
+		retryOf( swapped ).length === 0 && swapped.text( sayLine( swapped ) ) === '' );
+
+	pressed( swapped, W('upload/submit') );
+	swapped.answer( 400, BUSY[400] );
+	fire( retryOf( swapped )[0], 'click' );
+
+	check( 'B. ...and the refusal of that package as busy has the button that sends its step: upload with the key of the second package, once',
+		upload( swapped ).join() === JSON.stringify( { id : 'b'.repeat( 32 ), replace : false, locale : '' } ) );
+
+	// a sentence of another action that stands in the line is left as it is by an upload that is done without any refusal
+	const leftAlone = world( { active : 'nino' } );
+
+	leftAlone.at( '#themes' );
+	previewDialog( leftAlone, previewOfTheme( { installed : null } ) );
+	leftAlone.panel.say( 'Another sentence' );
+	pressed( leftAlone, W('upload/submit') );
+	leftAlone.answer( 200, { installed : { key : 'second', version : '1.3.0', name : 'Second <b>look</b>', replaced : false, parts : [], blocks : [], left : [] } } );
+
+	check( 'B. an upload that is done with no refusal before it leaves the sentence of another action in the line of the list, until the list is redrawn',
+		leftAlone.text( sayLine( leftAlone ) ) === 'Another sentence' );
+
+	// the question of Replace and apply named the state of the website when it was asked: where the state that the screen holds changed between the refusal and the button - a
+	// theme was opened and the list is back - the state that rules is still the asked one, and nothing is applied
+	const reopened = busyAt( 'apply', 409 );
+
+	reopened.bump();
+	reopened.panel.go( [ 'nino' ], {} );
+	reopened.serve();
+	reopened.panel.go( [], {} );
+	reopened.serve();
+
+	check( 'B. the line of the list still has the button after a theme was opened and left',
+		retryOf( reopened ).length === 1 );
+
+	fire( retryOf( reopened )[0], 'click' );
+	reopened.answer( 200, { installed : { key : 'craft', version : '1.3.0', name : 'Second <b>look</b>', replaced : true, parts : [], blocks : [], left : [] } } );
+	reopened.serve();
+
+	check( 'B. Replace and apply sent once more after the state of the website changed between the refusal and the button is replaced and not applied: the state that the question named rules, not the one at the press',
+		reopened.sent.filter( function( request ) { return request.action === 'themes/apply' } ).length === 0 && reopened.text( reopened.dialogs[reopened.dialogs.length - 1] ).indexOf( Wp( 'upload/done-not-applied-changed', 'Second <b>look</b>', '1.3.0' ) ) !== -1 );
+
 	// the one question is left: the bytes are let go of, and nothing is written
 	const left = world( { active : 'craft' } );
 
