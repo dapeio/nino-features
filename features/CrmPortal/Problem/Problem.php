@@ -190,6 +190,10 @@ namespace Nino\Modules\CrmPortal {
 				if( is_string( $logged ) === true )
 					trigger_error( 'CrmPortal: the logbook entry of a problem report was not written ('. $logged. ')', E_USER_WARNING );
 
+				// The key of the mail to the owner is kept in this transaction: where the COMMIT is refused the report and the row go back together, and no mail is made for a report that is not there
+				if( Mail::keepIn( $appData, $client, Mail::problemKey( $row ) ) === false )
+					return false;
+
 				return $row;
 			} );
 
@@ -209,7 +213,7 @@ namespace Nino\Modules\CrmPortal {
 			}
 
 			// Neither the mail nor the line can take the report back: what does not go out is a warning, and the client is told the report is there
-			Mail::problem( $appData, $client, [ 'member_name' => (string) $member['name'], 'member_email' => (string) $member['email'] ], $text, $where, $agent, $at, $row );
+			Mail::problem( $appData, $client, [ 'member_name' => (string) $member['name'], 'member_email' => (string) $member['email'] ], $text, $where, $agent, $at, $row, true );
 
 			Gate::redirect( $appData, $request, $to( 'problem-sent' ) );
 		}

@@ -84,6 +84,8 @@ if( $worker === false ) {
 	$holds = [
 		[ 'Crm/Logbook/Logbook.php', "\t\t\tif( \$client !== null && Db::row( \$appData, 'SELECT id FROM clients WHERE id = :id', [ 'id' => \$client ] ) === null )\n\t\t\t\treturn 'client';\n", 'logbook' ],
 		[ 'CrmPortal/Problem/Problem.php', "\t\t\t\$row = Write::asAccount(", 'before-problem', true ],
+		[ 'CrmPortal/Mail/Mail.php', "\t\t\t\$taken = \\Nino\\Modules\\Crm\\Mail::deliver( ", 'before-queue', true ],
+		[ 'CrmPortal/Profile/Profile.php', "\t\t\tAccounts::forgetCurrent( \$appData );\n", 'after-data' ],
 		[ 'CrmPortal/Accounts/Accounts.php', "\t\t\ttry {\n\t\t\t\t\$done = Write::run(", 'before-link', true ],
 		[ 'CrmPortal/Accounts/Accounts.php', "\t\t\t\t\t\$told['moved'] = true;\n", 'in-link' ],
 		[ 'CrmPortal/Consent/Consent.php', "\t\t\ttry {\n\t\t\t\t\$record = Write::asAccount(", 'before-revoke', true ],
@@ -100,6 +102,10 @@ if( $worker === false ) {
 		[ 'CrmPortal/Profile/Profile.php', "\t\t\t\$forgot = Write::asAccount( ", 'before-devices', true ],
 		[ 'CrmPortal/Profile/Profile.php', "\t\t\t\ttry {\n\t\t\t\t\t\$asked = Write::inAccount( ", 'before-box', true ],
 		[ 'CrmPortal/Accounts/Accounts.php', "\t\t\t\t\treturn \$made;\n\t\t\t\t}, static function( mixed \$made )", 'in-invite', true ],
+		[ 'CrmPortal/Mail/Mail.php', "\t\t\t\$kept = [];\n\n\t\t\ttry {\n\t\t\t\tDb::transaction(", 'before-catch-up', true ],
+		[ 'CrmPortal/Erasure/Erasure.php', "\t\t\t\$gone = \\Nino\\Modules\\Members::removeGroups( \$appData, static fn( string \$each ): bool => \$each === \$group );\n", 'after-remove-groups' ],
+		[ 'CrmPortal/Erasure/Erasure.php', "\t\t\t// The file of Members could not be read when the journal was made", 'before-unread', true ],
+		[ 'CrmPortal/Erasure/Erasure.php', "\t\t\t\$gone = \\Nino\\Modules\\Members::removeGroups( \$appData, static fn( string \$each ): bool => \$each === \$group );\n", 'before-remove-groups', true ],
 	];
 
 	foreach( $holds as $hold ) {
@@ -124,6 +130,7 @@ if( $worker === false ) {
 defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-portal-smoke.php names its own features directory: NINO_FEATURES_DIR is defined already\n" );
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
+require_once $root. '/tests/fixtures/faultfs.php';
 
 date_default_timezone_set( 'UTC' );
 
@@ -166,6 +173,14 @@ function ptRequest( string $sandbox, ?array $session = null, array $set = [] ): 
 	\Nino\Csrf::init( $appData );
 	\Nino\Auth::init( $appData );
 	\Nino\Callbacks::registerCallback( $appData, \Nino\Mail::TRANSPORT, static function( array &$appData, array &$mail ): void {
+
+		// A mail the suite holds back - in this process ($GLOBALS['ptHold']) or in a process it started (PT_HOLD_MAIL) - is refused by the transport and waits in the outbox for its next attempt; the addresses of $GLOBALS['ptLet'] are taken
+		if( ( ( $GLOBALS['ptHold'] ?? false ) === true || getenv( 'PT_HOLD_MAIL' ) === '1' ) && in_array( $mail['to'], (array) ( $GLOBALS['ptLet'] ?? [] ), true ) === false ) {
+			$mail['sent'] = false;
+
+			return;
+		}
+
 		$GLOBALS['ptMails'][] = $mail;
 		$mail['sent'] = true;
 	} );
@@ -611,6 +626,23 @@ function ptRaceDo( string $where, array $job, int $round ): string {
 		'dismiss'	=> (string) ptServe( $where, $session, '/.crm/portal/message/dismiss', 'POST', [ 'sha256' => $job['sum'] ] )[0],
 		'problem'	=> (string) ptServe( $where, $session, '/.crm/portal/problem', 'POST', [ 'text' => 'A report of the race, long enough' ] )[0],
 		'revoke'	=> (string) ptServe( $where, $session, '/.crm/portal/consent/revoke', 'POST', [ 'id' => (string) $job['consent'] ] )[0],
+		'locker'	=> ( function() use ( $where, $job ): string {
+
+			// A second connection that holds the whole file - no read, no write of another process - until it is told to let go
+			$path = ptAsk( $where, static fn( array &$a ): string => \Nino\Filesystem::path( $a, '/data/crm.sqlite' ) );
+			$locking = new \PDO( 'sqlite:'. $path );
+			$locking->setAttribute( \PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION );
+			$locking->exec( 'BEGIN EXCLUSIVE' );
+			touch( (string) $job['signals']. '/held-locker' );
+			$until = microtime( true ) + 120;
+
+			while( is_file( (string) $job['signals']. '/release-locker' ) === false && microtime( true ) < $until )
+				usleep( 200 );
+
+			$locking->exec( 'ROLLBACK' );
+
+			return 'locked';
+		} )(),
 		'reader'	=> ( function() use ( $where, $job ): string {
 
 			// A second connection that holds a read transaction of the database until it is told to let go: a writer can begin beside it, but its COMMIT waits for it
@@ -632,7 +664,7 @@ function ptRaceDo( string $where, array $job, int $round ): string {
 		'language'	=> (string) ptServe( $where, $session, '/.crm/portal/language', 'POST', [ 'locale' => 'en_US' ] )[0],
 		'welcome'	=> (string) ptServe( $where, $session, '/.crm/portal/welcome', 'POST', [] )[0],
 		'address'	=> (string) ptServe( $where, $session, '/.crm/portal/address', 'POST', [ 'email' => 'newaddress@client.example' ] )[0],
-		'code'		=> (string) ptServe( $where, $session, '/.crm/portal/address/code', 'POST', [ 'code' => '123456' ] )[0],
+		'code'		=> (string) ptServe( $where, $session, '/.crm/portal/address/code', 'POST', [ 'code' => (string) ( $job['code'] ?? '123456' ) ] )[0],
 		'devices'	=> (string) ptServe( $where, $session, '/.crm/portal/devices', 'POST', [] )[0],
 		'box'		=> (string) ptServe( $where, $session, '/.crm/portal/data', 'POST', [ 'company' => 'Box Co', 'street' => 'Box Street 1', 'zip' => '80331', 'city' => 'Boxcity', 'country' => 'DE', 'login' => '1' ] )[0],
 		'data'		=> (string) ptServe( $where, $session, '/.crm/portal/data', 'POST', [ 'company' => 'Stale Co', 'street' => 'Stale Street 1', 'zip' => '80331', 'city' => 'Stalecity', 'country' => 'DE' ] )[0],
@@ -1582,6 +1614,32 @@ check( 'the step of the deletion that has accounts to delete is not done while M
 	ptAsk( $off, static function( array &$a ): array { $done = []; return [ \Nino\Modules\CrmPortal\Erasure::finish( $a, [ 'group' => 'k-0099', 'members' => [ str_repeat( 'a', 12 ) ] ], $done ), \Nino\Modules\CrmPortal\Erasure::finish( $a, [ 'group' => 'k-0099', 'members' => [] ], $done ), \Nino\Modules\CrmPortal\Erasure::finish( $a, [ 'group' => 'k-0001', 'members' => [ str_repeat( 'a', 12 ) ] ], $done ) ]; } ) === [ false, true, true ]
 	&& ptAsk( $off, static function( array &$a ): array { $thrown = ''; try { \Nino\Modules\CrmPortal\Erasure::gatherAll( $a ); } catch( \RuntimeException $e ) { $thrown = $e->getMessage(); } return [ $thrown ]; } ) !== [ '' ] );
 ninoWarnings();
+
+// The mails of the portal wait in the outbox of the kernel, and Members has nothing to do with them: where Members is off a client with no account is done when its mails are out; a group that a client holds is no business of the step, mails and rows stay
+$offMails = ptAsk( $off, static function( array &$a ): array {
+
+	$keep = static function( string $group, string $key ) use ( &$a ): string {
+
+		\Nino\Mail::queue( $a, [ 'to' => 'owner@example.org', 'subject' => 'Off subject '. $key, 'body' => '<p>Off text 9090</p>', 'replyTo' => '' ], \Nino\Mail::CLIENT, $key );
+		\Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO portal_state ( name, value ) VALUES ( :n, :v )', [ 'n' => 'mail.'. $group. '.'. $key, 'v' => (string) time() ] );
+
+		return \Nino\Mail::state( $a, $key );
+	};
+	$gone = $keep( 'k-0099', 'crm-portal/problem-9090' );
+	$held = $keep( 'k-0001', 'crm-portal/problem-9091' );
+	$done = [];
+	$finished = [ \Nino\Modules\CrmPortal\Erasure::finish( $a, [ 'group' => 'k-0099', 'members' => [] ], $done ), \Nino\Modules\CrmPortal\Erasure::finish( $a, [ 'group' => 'k-0001', 'members' => [] ], $done ) ];
+
+	return [ $gone, $held, $finished, \Nino\Mail::state( $a, 'crm-portal/problem-9090' ), \Nino\Mail::state( $a, 'crm-portal/problem-9091' ), array_values( array_filter( array_keys( \Nino\Modules\CrmPortal\Mail::kept( $a ) ), static fn( string $name ): bool => str_contains( $name, 'problem-909' ) ) ) ];
+} );
+check( 'the step of the deletion takes the mails of a client with no account out of the outbox where Members is off, and leaves the mails and the rows of a group that a client holds',
+	$offMails === [ \Nino\Mail::STATE_WAITING, \Nino\Mail::STATE_WAITING, [ true, true ], \Nino\Mail::STATE_UNKNOWN, \Nino\Mail::STATE_WAITING, [ 'mail.k-0001.crm-portal/problem-9091' ] ] );
+ptAsk( $off, static function( array &$a ): int {
+
+	\Nino\Mail::withdraw( $a, 'crm-portal/problem-9091' );
+
+	return \Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM portal_state WHERE name LIKE \'mail.%problem-909%\'' );
+} );
 $wipeWord = ptAsk( $off, static fn( array &$a ): string => \Nino\Modules\Crm\Wipe::word( $a ) );
 $wiped = ptAnswer( $off, $offAdmin, 'crm/wipe', [ 'confirm' => $wipeWord ] );
 check( 'the test phase ends before anything is deleted while Members cannot be read and the portal holds accounts: the client and its account are as they were, and the run says which step stopped it', $wiped !== '200 -' && ptRows( $off, 'SELECT COUNT(*) AS n FROM clients' )[0]['n'] === 1 && ptRows( $off, 'SELECT COUNT(*) AS n FROM client_accounts' )[0]['n'] === 1 );
@@ -2267,7 +2325,7 @@ check( 'the mails of the package are the kernel\'s CLIENT mails with a key below
 	$bare = (string) preg_replace( '~/\*.*?\*/~s', '', $mail );
 
 	return str_contains( $bare, 'Mail::CLIENT' ) === true && str_contains( $bare, 'Mail::OWNER' ) === false && str_contains( $bare, 'Mail::SYSTEM' ) === false && str_contains( $bare, "'expires'" ) === false
-		&& substr_count( $bare, "\\Nino\\Modules\\CrmPortal::KEY. '/" ) === 3;
+		&& substr_count( $bare, "\\Nino\\Modules\\CrmPortal::KEY. '/" ) === 4;
 } )() );
 check( 'every registration at the core names its package: each call of an add function of the core up to its semicolon holds the package', ( function() use ( $sources, $code ): bool {
 
@@ -2304,12 +2362,13 @@ $signals = sys_get_temp_dir(). '/nino-crm-portal-signals-'. bin2hex( random_byte
 mkdir( $signals, 0755, true );
 $GLOBALS['ptSandboxes'][] = $signals;
 $log = $signals. '/worker.log';
-$process = proc_open( [ PHP_BINARY, '-d', 'error_reporting=-1', __FILE__, 'race-worker', $features, $race, $signals ], [ 0 => [ 'file', '/dev/null', 'r' ], 1 => [ 'file', $log, 'w' ], 2 => [ 'file', $log, 'a' ] ], $pipes, null, [ 'NINO_ROOT' => $root, 'PATH' => (string) getenv( 'PATH' ) ] );
+// The transport takes no mail in either process of the races: what a round leaves waiting in the outbox is a mail that nothing took back
+$process = proc_open( [ PHP_BINARY, '-d', 'error_reporting=-1', __FILE__, 'race-worker', $features, $race, $signals ], [ 0 => [ 'file', '/dev/null', 'r' ], 1 => [ 'file', $log, 'w' ], 2 => [ 'file', $log, 'a' ] ], $pipes, null, [ 'NINO_ROOT' => $root, 'PATH' => (string) getenv( 'PATH' ), 'PT_HOLD_MAIL' => '1', 'PROBE_SIGNALS' => $signals ] );
 check( 'the second process of the races is started', is_resource( $process ) === true );
 
-$ops = [ 'message', 'dismiss', 'problem', 'privacy', 'invite' ];
+$ops = [ 'message', 'dismiss', 'problem', 'privacy', 'invite', 'data' ];
 $orders = [ 'op first', 'delete first', 'together' ];
-$rounds = 210;
+$rounds = 252;
 $bad = [];
 $seen = [];
 $until = static function( string $file ) use ( $signals ): ?array {
@@ -2328,6 +2387,8 @@ $until = static function( string $file ) use ( $signals ): ?array {
 };
 $deleteIt = static fn( array $client, array $o = [] ): string => ptAnswer( $race, $raceAdmin, 'crm-clients/delete', [ 'id' => (string) $client['id'], 'confirm' => (string) $client['number'] ], $o );
 
+putenv( 'PT_HOLD_MAIL=1' );
+
 for( $round = 1; $round <= $rounds; $round++ ) {
 
 	$op = $ops[( $round - 1 ) % count( $ops )];
@@ -2337,11 +2398,11 @@ for( $round = 1; $round <= $rounds; $round++ ) {
 	$session = [];
 	$sum = '';
 
-	if( in_array( $op, [ 'dismiss', 'problem', 'privacy' ], true ) === true )
+	if( in_array( $op, [ 'dismiss', 'problem', 'privacy', 'data' ], true ) === true )
 		[ , $session ] = ptMember( $race, $client, 'member'. $round. '@client.example', 'Member '. $round );
 
 	// The forms of the portal are for a client that has taken note of the privacy text; the form of the agreement itself is the thing the round does
-	if( in_array( $op, [ 'dismiss', 'problem' ], true ) === true )
+	if( in_array( $op, [ 'dismiss', 'problem', 'data' ], true ) === true )
 		ptServe( $race, $session, '/.crm/portal/privacy', 'POST', [ 'shown' => $raceShown, 'agree' => '1' ] );
 
 	if( $op === 'dismiss' ) {
@@ -2360,6 +2421,19 @@ for( $round = 1; $round <= $rounds; $round++ ) {
 	elseif( $order === 'delete first' ) {
 		$deleted = $deleteIt( $client );
 		touch( $signals. '/go-'. $round );
+		$result = $until( 'result-'. $round. '.json' );
+	}
+	elseif( $op === 'data' ) {
+
+		// The two orders in equal numbers, with signal files: the form is held before the write of the data - the deletion goes first - or after it, before its mail - the deletion goes between the write and the mail
+		$together = ( $together ?? 0 ) + 1;
+		$place = $together % 2 === 1 ? 'after-data' : 'before-data';
+		ptArm( $signals, $place );
+		touch( $signals. '/go-'. $round );
+		$until( 'held-'. $place );
+		$deleted = $deleteIt( $client );
+		unlink( $signals. '/hold-'. $place );
+		touch( $signals. '/release-'. $place );
 		$result = $until( 'result-'. $round. '.json' );
 	}
 	else {
@@ -2391,25 +2465,30 @@ for( $round = 1; $round <= $rounds; $round++ ) {
 		return count( array_filter( \Nino\Modules\Members::accounts( $a ), static fn( array $account ): bool => $account['group'] === $group ) );
 	} );
 	$allowed = match( $order ) {
-		'op first'		=> [ 'message' => [ 'ok' ], 'invite' => [ 'ok' ], 'dismiss' => [ '303' ], 'problem' => [ '303' ], 'privacy' => [ '303' ] ][$op],
-		'delete first'	=> [ 'message' => [ 'unknown' ], 'invite' => [ 'unknown' ], 'dismiss' => [ '404' ], 'problem' => [ '404' ], 'privacy' => [ '404' ] ][$op],
-		default				=> [ 'message' => [ 'ok', 'unknown' ], 'invite' => [ 'ok', 'unknown' ], 'dismiss' => [ '303', '404' ], 'problem' => [ '303', '404' ], 'privacy' => [ '303', '404' ] ][$op],
+		'op first'		=> [ 'message' => [ 'ok' ], 'invite' => [ 'ok' ], 'dismiss' => [ '303' ], 'problem' => [ '303' ], 'privacy' => [ '303' ], 'data' => [ '303' ] ][$op],
+		'delete first'	=> [ 'message' => [ 'unknown' ], 'invite' => [ 'unknown' ], 'dismiss' => [ '404' ], 'problem' => [ '404' ], 'privacy' => [ '404' ], 'data' => [ '404' ] ][$op],
+		default				=> [ 'message' => [ 'ok', 'unknown' ], 'invite' => [ 'ok', 'unknown' ], 'dismiss' => [ '303', '404' ], 'problem' => [ '303', '404' ], 'privacy' => [ '303', '404' ], 'data' => [ '303', '404' ] ][$op],
 	};
 
-	if( in_array( $answer, $allowed, true ) === false || ( $result['warnings'] ?? [ 'none' ] ) !== [] || str_starts_with( $deleted, '200' ) === false || (int) $rows['client'] !== 0 || array_sum( array_slice( $rows, 1 ) ) !== 0 || $left !== 0 )
-		$bad[] = '#'. $round. ' '. $op. ' / '. $order. ': '. $answer. ' '. $deleted. ' '. json_encode( $rows ). ' accounts left '. $left. ' '. json_encode( $result['warnings'] ?? null );
+	// A mail of the client that waits in the outbox, or a row that keeps its key, is one that nothing took back
+	$mailsLeft = ptAsk( $race, static fn( array &$a ): array => [ \Nino\Mail::queued( $a )['waiting'], count( \Nino\Modules\CrmPortal\Mail::kept( $a ) ) ] );
+
+	if( in_array( $answer, $allowed, true ) === false || ( $result['warnings'] ?? [ 'none' ] ) !== [] || str_starts_with( $deleted, '200' ) === false || (int) $rows['client'] !== 0 || array_sum( array_slice( $rows, 1 ) ) !== 0 || $left !== 0 || $mailsLeft !== [ 0, 0 ] )
+		$bad[] = '#'. $round. ' '. $op. ' / '. $order. ': '. $answer. ' '. $deleted. ' '. json_encode( $rows ). ' accounts left '. $left. ' mails and rows left '. json_encode( $mailsLeft ). ' '. json_encode( $result['warnings'] ?? null );
 }
 
 
+putenv( 'PT_HOLD_MAIL' );
+
 // The windows held open: a real second process waits at a place of the copy of the code under test while the first does the other thing
 $rw = $race;
-$once = static function( array $job, string $hold = '' ) use ( $features, $root, $signals, $rw ): array {
+$once = static function( array $job, string $hold = '', array $more = [] ) use ( $features, $root, $signals, $rw ): array {
 
 	static $count = 0;
 	$count++;
 	$file = $signals. '/once-'. $count. '.json';
 	file_put_contents( $file, json_encode( $job ) );
-	$env = [ 'NINO_ROOT' => $root, 'PATH' => (string) getenv( 'PATH' ), 'PROBE_SIGNALS' => $signals ];
+	$env = [ 'NINO_ROOT' => $root, 'PATH' => (string) getenv( 'PATH' ), 'PROBE_SIGNALS' => $signals ] + $more;
 	$process = proc_open( [ PHP_BINARY, '-d', 'error_reporting=-1', __FILE__, 'race-once', $features, $rw, $signals, $file ], [ 0 => [ 'file', '/dev/null', 'r' ], 1 => [ 'file', $signals. '/once-'. $count. '.log', 'w' ], 2 => [ 'file', $signals. '/once-'. $count. '.log', 'a' ] ], $pipes, null, $env );
 
 	return [ $process, $file ];
@@ -2933,8 +3012,9 @@ $taken = $withReader( static function() use ( $race, &$sessionOf, $readerCode ):
 	return [ $answer[0], $answer[1]['Location'] ?? '' ];
 } );
 $emailAfter = $readerEmail();
-check( 'the code of a new sign-in address taken while a reader holds the file: the address is changed in Members and the answer says so - 303 to the state login-changed - and not that nothing was kept',
-	$readerCode !== '' && $taken[0] === 303 && str_contains( $taken[1], 'state=login-changed' ) === true && $emailAfter === 'readernew@client.example' );
+$takenWarnings = ninoWarnings();
+check( 'the code of a new sign-in address taken while a reader holds the file: the address is changed in Members and the answer says so - 303 to the state login-changed - and not that nothing was kept; the mail to the owner that the change makes goes with one warning, that its row could not be written',
+	$readerCode !== '' && $taken[0] === 303 && str_contains( $taken[1], 'state=login-changed' ) === true && $emailAfter === 'readernew@client.example' && count( $takenWarnings ) === 1 && str_contains( (string) $takenWarnings[0], 'with no row that names its key' ) === true );
 
 $epochBefore = $readerEpoch();
 $forgot = $withReader( static function() use ( $race, &$sessionOf ): array {
@@ -2988,10 +3068,994 @@ $ndProblem = ptServe( $nd, $ndMember, '/.crm/portal/problem', 'POST', [ 'text' =
 check( 'a table that is gone is no lock: the message of the owner is the 500 crm_database of the core - not the 503 crm_busy and not "the client is not there" - and the report of a problem is not answered as busy either: it goes on as the failure it is',
 	$ndMessage === '500 crm_database' && $ndProblem[0] === 599 && ( $ndProblem[1]['Retry-After'] ?? '' ) === '' && ninoWarnings() === [] );
 
+// The mails that wait in the outbox when a client is deleted or the test phase runs: the three mails to the owner and the notices of Members are taken out, the mails of everybody else are not
+echo "\nThe mails of a client that is deleted\n";
+
+/**
+ *	A client that has set off every mail the portal and Members keep waiting for it - the changed data, a report, a revocation, a changed sign-in address (the mail to the owner and the notice to the old address) - with a transport that takes none of them
+ *
+ *	@param		string		$where
+ *	@param		array 		$owner				The session of the owner of the CRM
+ *	@param		string		$tag					A word that is in every text of the client and no other client's
+ *	@param		bool			$address			Whether the member changes its sign-in address, which leaves the notice to the old address and a mail to the owner waiting
+ *
+ *	@return 	array											client, account, keys (every key that waits for it), needles (texts that are in its mails)
+ */
+function ptMailClient( string $where, array $owner, string $tag, bool $address = true ): array {
+
+	$title = ucfirst( $tag ). ' Mailworks 7731';
+	$fields = [ 'company' => $title, 'street' => ucfirst( $tag ). 'street 1', 'zip' => '80331', 'city' => 'Muenchen', 'country' => 'DE' ];
+	$client = ptClient( $where, $fields );
+	[ $account, $session ] = ptMember( $where, $client, $tag. '.old@client.example', ucfirst( $tag ) );
+	$GLOBALS['ptHold'] = true;
+	$GLOBALS['ptLet'] = [];
+	$street = ucfirst( $tag ). 'street 4417';
+
+	// Each of the mails is the first of its address in the hour: the cap of the kernel is no part of this
+	ptFresh( $where );
+	ptServe( $where, $session, '/.crm/portal/data', 'POST', [ 'street' => $street ] + $fields );
+	ptFresh( $where );
+	ptServe( $where, $session, '/.crm/portal/problem', 'POST', [ 'text' => ucfirst( $tag ). ' problem text 5521 of the portal' ] );
+
+	ptBody( $where, $owner, 'crm/settings-save', [ 'consent_social' => 'I allow the use of the work for references.' ] );
+	$given = ptAsk( $where, static function( array &$a ) use ( $client, $account, $tag ): array|string {
+
+		$pdo = \Nino\Modules\Crm\Db::pdo( $a );
+		$pdo->exec( 'BEGIN IMMEDIATE' );
+		$kept = \Nino\Modules\CrmPortal\Consent::give( $a, $pdo, $client, [ 'id' => $account['id'], 'email' => $tag. '.old@client.example', 'name' => ucfirst( $tag ) ], 'social', '', [ 'ip' => '127.0.0.1', 'agent' => 'Smoke/1.0 (Test)' ] );
+		$pdo->exec( is_array( $kept ) === true ? 'COMMIT' : 'ROLLBACK' );
+
+		return $kept;
+	} );
+	ptFresh( $where );
+	ptServe( $where, $session, '/.crm/portal/consent/revoke', 'POST', [ 'id' => (string) ( is_array( $given ) === true ? $given['id'] : 0 ) ] );
+
+	// The sign-in address: the code goes to the new address - the one mail the transport takes - and the address that is changed is told to the owner and to the old address
+	if( $address === true ) {
+
+		$GLOBALS['ptLet'] = [ $tag. '.new@client.example' ];
+		$GLOBALS['ptMails'] = [];
+		ptFresh( $where );
+		ptServe( $where, $session, '/.crm/portal/address', 'POST', [ 'email' => $tag. '.new@client.example' ] );
+		$sent = array_values( array_filter( $GLOBALS['ptMails'], static fn( array $mail ): bool => $mail['to'] === $tag. '.new@client.example' ) )[0] ?? [];
+		$code = preg_match( '~>\s*([0-9]{3} [0-9]{3})\s*</p>~', (string) ( $sent['body'] ?? '' ), $found ) === 1 ? str_replace( ' ', '', $found[1] ) : '';
+		$GLOBALS['ptLet'] = [];
+		ptFresh( $where );
+		ptServe( $where, $session, '/.crm/portal/address/code', 'POST', [ 'code' => $code ] );
+	}
+
+	$group = \Nino\Modules\Crm\Clients::group( (string) $client['number'] );
+	$keys = ptAsk( $where, static fn( array &$a ): array => array_column( \Nino\Modules\CrmPortal\Mail::kept( $a, $group ), 1 ) );
+
+	if( $address === true )
+		$keys[] = 'members/changed-'. $account['id']. '-0';
+
+	return [ 'client' => $client, 'account' => $account, 'session' => $session, 'keys' => $keys, 'needles' => [ $title, $street, ucfirst( $tag ). ' problem text 5521', $tag. '.old@client.example' ] ];
+}
+
+/**
+ *	The files of the outbox that hold a text: the mails that wait, the texts of the mails of the owner, the notes of the mails that went out and the record of the ones given up on
+ *
+ *	@param		string		$where
+ *	@param		string		$needle
+ *
+ *	@return 	array											The names of the files, relative to the project
+ */
+function ptHolding( string $where, string $needle ): array {
+
+	$found = [];
+
+	foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $where, \FilesystemIterator::SKIP_DOTS ) ) as $file )
+		if( $file->isFile() === true && ( str_starts_with( $file->getFilename(), 'mail-' ) === true || str_contains( (string) $file->getPathname(), '/.mail-bodies/' ) === true ) && str_contains( (string) file_get_contents( (string) $file->getPathname() ), $needle ) === true )
+			$found[] = substr( (string) $file->getPathname(), strlen( $where ) + 1 );
+
+	return $found;
+}
+
+/**
+ *	The addresses of the mails that wait in the outbox file
+ *
+ *	@param		string		$where
+ *
+ *	@return 	array
+ */
+function ptWaitingTo( string $where ): array {
+
+	$path = ptAsk( $where, static fn( array &$a ): string => \Nino\Filesystem::path( $a, \Nino\MailQueue::WAITING ) );
+	clearstatcache();
+	$stored = \Nino\MailQueue::decode( (string) @file_get_contents( $path ) );
+
+	return is_array( $stored ) === true ? array_values( array_column( (array) ( $stored['waiting'] ?? [] ), 'to' ) ) : [];
+}
+
+$pmStates = static fn( string $where, array $keys ): array => ptAsk( $where, static fn( array &$a ): array => \Nino\Mail::states( $a, $keys ) );
+$pmWaiting = static fn( string $where, array $keys ): array => array_keys( array_filter( $pmStates( $where, $keys ), static fn( string $state ): bool => $state === \Nino\Mail::STATE_WAITING ) );
+$pmForeign = static function( string $where, string $key ): string {
+
+	ptFresh( $where );
+
+	return ptAsk( $where, static fn( array &$a ): string => \Nino\Mail::queue( $a, [ 'to' => 'foreign-9981@example.net', 'subject' => 'Foreign subject 9981', 'body' => '<p>Foreign text 9981</p>', 'replyTo' => '' ], \Nino\Mail::CLIENT, $key ) );
+};
+$pmRows = static fn( string $where ): array => array_keys( ptAsk( $where, static fn( array &$a ): array => \Nino\Modules\CrmPortal\Mail::kept( $a ) ) );
+$pmDelete = static fn( string $where, array $owner, array $client ): string => ptAnswer( $where, $owner, 'crm-clients/delete', [ 'id' => (string) $client['id'], 'confirm' => (string) $client['number'] ] );
+$pmJournal = static fn( string $where, array $client ): int => (int) ptRows( $where, 'SELECT COUNT(*) AS n FROM settings WHERE key = :key', [ 'key' => 'erasing.'. $client['number'] ] )[0]['n'];
+
+// The transport takes no mail of this part, so that what waits in the outbox is what the deletions are asked about; the last pin of the part gives it back
+$GLOBALS['ptHold'] = true;
+[ $pm, $pmSes ] = ptWorld( 'portal-mail' );
+$pmOwner = $pmSes['admin@example.org'];
+$pmAlpha = ptMailClient( $pm, $pmOwner, 'alpha' );
+$pmBeta = ptMailClient( $pm, $pmOwner, 'beta' );
+$pmForeignId = $pmForeign( $pm, 'other-feature/keep-1' );
+$pmBefore = $pmStates( $pm, array_merge( $pmAlpha['keys'], $pmBeta['keys'], [ 'other-feature/keep-1' ] ) );
+check( 'a client that changed its data, reported a problem, took a consent back and changed its sign-in address has five mails waiting - the data, the report, the revocation, the address to the owner and the notice to the old address - each under a key of its own, and so has the other client; nobody has the keys of another',
+	count( $pmAlpha['keys'] ) === 5 && count( $pmBeta['keys'] ) === 5 && count( array_unique( array_merge( $pmAlpha['keys'], $pmBeta['keys'] ) ) ) === 10 && array_values( array_unique( $pmBefore ) ) === [ \Nino\Mail::STATE_WAITING ] && $pmForeignId !== ''
+	&& count( array_filter( $pmAlpha['keys'], static fn( string $key ): bool => str_starts_with( $key, 'crm-portal/' ) === true ) ) === 4 && count( $pmRows( $pm ) ) === 8 );
+check( '...and their texts are in the files of the outbox: the client and its data, the report, the old address - the search finds what it looks for',
+	array_filter( array_merge( $pmAlpha['needles'], $pmBeta['needles'] ), static fn( string $needle ): bool => ptHolding( $pm, $needle ) === [] ) === [] && ptHolding( $pm, 'Foreign text 9981' ) !== [] );
+
+$pmWaitingBefore = ptAsk( $pm, static fn( array &$a ): int => \Nino\Mail::queued( $a )['waiting'] );
+$pmDeleted = $pmDelete( $pm, $pmOwner, $pmAlpha['client'] );
+$pmAfter = $pmStates( $pm, array_merge( $pmAlpha['keys'], $pmBeta['keys'], [ 'other-feature/keep-1' ] ) );
+check( 'the deletion of a client takes its mails out of the outbox: every key of it - the three mails to the owner and the notice of Members - says nothing is known of the mail, and none of its texts is in a file of the outbox',
+	str_starts_with( $pmDeleted, '200' ) === true && array_values( array_unique( array_intersect_key( $pmAfter, array_flip( $pmAlpha['keys'] ) ) ) ) === [ \Nino\Mail::STATE_UNKNOWN ] && array_filter( $pmAlpha['needles'], static fn( string $needle ): bool => ptHolding( $pm, $needle ) !== [] ) === [] );
+check( '...and nothing else: the five mails of the other client wait under their keys and with their texts, the mail of another feature waits, the outbox holds six mails where it held eleven, and the rows that keep the keys of the client are gone with it - the five of the other stay',
+	array_values( array_unique( array_intersect_key( $pmAfter, array_flip( array_merge( $pmBeta['keys'], [ 'other-feature/keep-1' ] ) ) ) ) ) === [ \Nino\Mail::STATE_WAITING ] && array_filter( array_merge( $pmBeta['needles'], [ 'Foreign text 9981' ] ), static fn( string $needle ): bool => ptHolding( $pm, $needle ) === [] ) === []
+	&& $pmWaitingBefore === 11 && ptAsk( $pm, static fn( array &$a ): int => \Nino\Mail::queued( $a )['waiting'] ) === 6 && $pmRows( $pm ) === array_map( static fn( string $key ): string => 'mail.'. \Nino\Modules\Crm\Clients::group( (string) $pmBeta['client']['number'] ). '.'. $key, array_slice( $pmBeta['keys'], 0, 4 ) ) );
+ninoWarnings();
+
+// A client that is gone has no mails: the mail of a client that is not there is not made, with no key kept and no warning
+ptAsk( $pm, static fn( array &$a ): int|string => \Nino\Modules\CrmPortal\Mail::problem( $a, $pmAlpha['client'], [ 'member_name' => 'Late', 'member_email' => 'late@client.example' ], 'A report that comes after the deletion', '/portal', 'Agent', gmdate( 'Y-m-d\TH:i:s\Z' ), 77 ) );
+check( 'a mail for a client that was deleted is not made: nothing is queued under the key of the report, no row keeps a key of the client and nothing is warned of',
+	$pmStates( $pm, [ 'crm-portal/problem-77' ] ) === [ 'crm-portal/problem-77' => \Nino\Mail::STATE_UNKNOWN ] && count( $pmRows( $pm ) ) === 4 && ninoWarnings() === [] );
+
+// An outbox that cannot be written: the step is not done, the journal stays, and the press after the repair finishes it
+$pmGamma = ptMailClient( $pm, $pmOwner, 'gamma', false );
+$pmPath = ptAsk( $pm, static fn( array &$a ): string => \Nino\Filesystem::path( $a, \Nino\MailQueue::WAITING ) );
+$pmSha = hash_file( 'sha256', $pmPath );
+FaultFs::on( [ 'rename' => static fn( string $to ): bool => basename( $to ) === 'mail-queue.php' ] );
+$pmStuck = $pmDelete( $pm, $pmOwner, $pmGamma['client'] );
+FaultFs::off();
+ninoWarnings();
+check( 'the deletion of a client whose mails are those of the portal alone, while the outbox cannot be written, is not done: the answer is the step that stopped, the journal is kept, the mails are in the outbox as they were - byte for byte - and the rows that keep their keys are there',
+	$pmStuck === '500 crm_clients_delete_step' && $pmJournal( $pm, $pmGamma['client'] ) === 1 && hash_file( 'sha256', $pmPath ) === $pmSha && count( $pmWaiting( $pm, $pmGamma['keys'] ) ) === 3 && count( $pmRows( $pm ) ) === 7 );
+$pmRepaired = ptAnswer( $pm, $pmOwner, 'crm-clients/delete', [ 'number' => (string) $pmGamma['client']['number'], 'confirm' => (string) $pmGamma['client']['number'] ] );
+check( '...and the press that comes after the repair finishes it: the mails are out of the outbox with their texts, the rows and the journal are gone, and the other client is as it was',
+	str_starts_with( $pmRepaired, '200' ) === true && $pmWaiting( $pm, $pmGamma['keys'] ) === [] && $pmJournal( $pm, $pmGamma['client'] ) === 0 && array_filter( $pmGamma['needles'], static fn( string $needle ): bool => ptHolding( $pm, $needle ) !== [] ) === []
+	&& count( $pmRows( $pm ) ) === 4 && count( $pmWaiting( $pm, $pmBeta['keys'] ) ) === 5 );
+
+// An outbox that cannot be read is no empty outbox
+$pmDelta = ptMailClient( $pm, $pmOwner, 'delta', false );
+// The account is taken out of Members first: with no account of the client the step asks the outbox for the mails of the portal alone
+ptAsk( $pm, static fn( array &$a ): string => \Nino\Modules\Members::remove( $a, $pmDelta['account']['id'] ) );
+FaultFs::on( [ 'read' => static fn( string $name ): bool => basename( $name ) === 'mail-queue.php' ] );
+$pmBlind = $pmDelete( $pm, $pmOwner, $pmDelta['client'] );
+FaultFs::off();
+ninoWarnings();
+check( 'the deletion of a client with no account while the outbox cannot be read is not done either - the mails that wait are not "none" -, the journal stays, and the press after the file is readable finishes it',
+	$pmBlind === '500 crm_clients_delete_step' && $pmJournal( $pm, $pmDelta['client'] ) === 1 && count( $pmWaiting( $pm, $pmDelta['keys'] ) ) === 3
+	&& str_starts_with( ptAnswer( $pm, $pmOwner, 'crm-clients/delete', [ 'number' => (string) $pmDelta['client']['number'], 'confirm' => (string) $pmDelta['client']['number'] ] ), '200' ) === true && $pmWaiting( $pm, $pmDelta['keys'] ) === [] && $pmJournal( $pm, $pmDelta['client'] ) === 0 );
+
+// A mail that a deliverer holds is not called back: the step waits for the deliverer and not for the mail - it is done in the press after the deliverer is through
+[ $ph, $phSes ] = ptWorld( 'portal-mail-held' );
+$phOwner = $phSes['admin@example.org'];
+$phClient = ptMailClient( $ph, $phOwner, 'eta' );
+// The clock of the outbox stands a minute after the mails were refused, so that they are due, in every request that follows
+$phAt = time() + 61;
+$GLOBALS['ptSet'] = [ './nino/mail/now' => $phAt ];
+$phGave = 0;
+$phUnwritable = false;
+$phHeld = ptAsk( $ph, static function( array &$a ) use ( &$phGave, &$phUnwritable, $phAt ): ?array {
+
+	return \Nino\MailQueue::claim( $a, 'aaaa', $phAt, $phGave, $phUnwritable );
+} );
+$phPath = ptAsk( $ph, static fn( array &$a ): string => \Nino\Filesystem::path( $a, \Nino\MailQueue::WAITING ) );
+clearstatcache();
+$phStored = \Nino\MailQueue::decode( (string) @file_get_contents( $phPath ) );
+$phHash = is_array( $phHeld ) === true && is_array( $phStored ) === true ? (string) ( array_column( (array) ( $phStored['waiting'] ?? [] ), null, 'id' )[ $phHeld['id'] ]['key'] ?? '' ) : '';
+$phKeys = array_values( array_filter( $phClient['keys'], static fn( string $key ): bool => hash( 'sha256', $key ) === $phHash ) );
+$phStep = $pmDelete( $ph, $phOwner, $phClient['client'] );
+check( 'a mail that a deliverer holds is not called back, and the step says so: the deletion is not done while the key says waiting - the one that is held, and no other of the client\'s -, the journal stays and the rows that keep the keys stay',
+	is_array( $phHeld ) === true && count( $phKeys ) === 1 && $phStep === '500 crm_clients_delete_step' && $pmJournal( $ph, $phClient['client'] ) === 1 && $pmWaiting( $ph, $phClient['keys'] ) === $phKeys && count( $pmRows( $ph ) ) === 4 );
+ptAsk( $ph, static function( array &$a ) use ( $phHeld, $phAt ): void {
+	\Nino\MailQueue::settle( $a, 'aaaa', (string) $phHeld['id'], 'sent', '', $phAt );
+} );
+$phDone = ptAnswer( $ph, $phOwner, 'crm-clients/delete', [ 'number' => (string) $phClient['client']['number'], 'confirm' => (string) $phClient['client']['number'] ] );
+unset( $GLOBALS['ptSet'] );
+check( '...and the press after the deliverer is through ends it: the mail went out, which the key says, no other mail of the client is left and no text of it is in a file of the outbox, the journal and the rows are gone',
+	str_starts_with( $phDone, '200' ) === true && $pmWaiting( $ph, $phClient['keys'] ) === [] && $pmStates( $ph, $phKeys ) === [ $phKeys[0] => \Nino\Mail::STATE_SENT ] && $pmJournal( $ph, $phClient['client'] ) === 0 && $pmRows( $ph ) === [] );
+
+// The notice alone is what a deliverer holds: the step is not done for it, whatever the rest of the client is
+$phTau = ptMailClient( $ph, $phOwner, 'tau' );
+ptAsk( $ph, static function( array &$a ) use ( $phTau ): void {
+	\Nino\Modules\CrmPortal\Mail::withdraw( $a, array_values( array_filter( $phTau['keys'], static fn( string $key ): bool => str_starts_with( $key, 'crm-portal/' ) === true ) ) );
+} );
+$phAt2 = time() + 61;
+$GLOBALS['ptSet'] = [ './nino/mail/now' => $phAt2 ];
+$phTauHeld = ptAsk( $ph, static function( array &$a ) use ( &$phGave, &$phUnwritable, $phAt2 ): ?array {
+	return \Nino\MailQueue::claim( $a, 'aaaa', $phAt2, $phGave, $phUnwritable );
+} );
+$phTauKey = 'members/changed-'. $phTau['account']['id']. '-0';
+$phTauStep = $pmDelete( $ph, $phOwner, $phTau['client'] );
+check( 'a notice that a deliverer holds keeps the step of the deletion open when it is all the client has waiting: the answer is the step that stopped, the key of the notice says waiting, the journal stays - and the press after the deliverer is through ends it',
+	is_array( $phTauHeld ) === true && $phTauHeld['to'] === 'tau.old@client.example' && $phTauStep === '500 crm_clients_delete_step' && $pmWaiting( $ph, [ $phTauKey ] ) === [ $phTauKey ] && $pmJournal( $ph, $phTau['client'] ) === 1
+	&& ptAsk( $ph, static function( array &$a ) use ( $phTauHeld, $phAt2 ): bool { \Nino\MailQueue::settle( $a, 'aaaa', (string) $phTauHeld['id'], 'sent', '', $phAt2 ); return true; } ) === true
+	&& str_starts_with( ptAnswer( $ph, $phOwner, 'crm-clients/delete', [ 'number' => (string) $phTau['client']['number'], 'confirm' => (string) $phTau['client']['number'] ] ), '200' ) === true && $pmJournal( $ph, $phTau['client'] ) === 0 );
+
+// One key that cannot be taken back does not stop the others: the first of the keys is held, the second is taken out all the same
+$phKeys = [ 'crm-portal/problem-9301', 'crm-portal/problem-9302' ];
+$phTwo = ptAsk( $ph, static function( array &$a ) use ( $phKeys, &$phGave, &$phUnwritable, $phAt2 ): array {
+
+	foreach( $phKeys as $at => $key )
+		\Nino\Mail::queue( $a, [ 'to' => 'two-'. $at. '@example.net', 'subject' => 'Two '. $at, 'body' => '<p>Two '. $at. '</p>', 'replyTo' => '' ], \Nino\Mail::CLIENT, $key );
+
+	$held = \Nino\MailQueue::claim( $a, 'bbbb', $phAt2, $phGave, $phUnwritable );
+	$order = is_array( $held ) === true && $held['to'] === 'two-1@example.net' ? array_reverse( $phKeys ) : $phKeys;
+	$answer = \Nino\Modules\CrmPortal\Mail::withdraw( $a, $order );
+	$states = \Nino\Mail::states( $a, $phKeys );
+
+	if( is_array( $held ) === true )
+		\Nino\MailQueue::settle( $a, 'bbbb', (string) $held['id'], 'sent', '', $phAt2 );
+
+	$counts = array_count_values( $states );
+	ksort( $counts );
+
+	return [ $answer, $counts ];
+} );
+check( 'the withdrawal goes on past a key that is held: false for the one that cannot be taken back, the other is out of the outbox - one waits, one is unknown', $phTwo === [ false, [ \Nino\Mail::STATE_UNKNOWN => 1, \Nino\Mail::STATE_WAITING => 1 ] ] );
+
+// The rows of a group are the rows of that group: k-1000 and k-10000 are two groups, and the test phase leaves the rows and the mails of a group that a client holds
+$phUps = ptClient( $ph, [ 'company' => 'Upsilon Ltd' ] );
+$phUpsGroup = \Nino\Modules\Crm\Clients::group( (string) $phUps['number'] );
+$phRows = ptAsk( $ph, static function( array &$a ) use ( $phUpsGroup ): array {
+
+	foreach( [ 'mail.k-1000.crm-portal/problem-9201', 'mail.k-10000.crm-portal/problem-9202', 'mail.'. $phUpsGroup. '.crm-portal/problem-9203' ] as $name )
+		\Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO portal_state ( name, value ) VALUES ( :n, :v )', [ 'n' => $name, 'v' => (string) time() ] );
+
+	\Nino\Mail::queue( $a, [ 'to' => 'held-9203@example.net', 'subject' => 'Held 9203', 'body' => '<p>Held 9203</p>', 'replyTo' => '' ], \Nino\Mail::CLIENT, 'crm-portal/problem-9203' );
+	$first = [ array_keys( \Nino\Modules\CrmPortal\Mail::kept( $a, 'k-1000' ) ), array_keys( \Nino\Modules\CrmPortal\Mail::kept( $a, 'k-10000' ) ) ];
+	$done = [];
+	$left = \Nino\Modules\CrmPortal\Erasure::leftover( $a, $done, [] );
+	$answer = [ $first[0], $first[1], $left, \Nino\Mail::state( $a, 'crm-portal/problem-9203' ), array_keys( \Nino\Modules\CrmPortal\Mail::kept( $a, $phUpsGroup ) ) ];
+	\Nino\Mail::withdraw( $a, 'crm-portal/problem-9203' );
+	\Nino\Modules\CrmPortal\Mail::forget( $a, array_keys( \Nino\Modules\CrmPortal\Mail::kept( $a ) ) );
+
+	return $answer;
+} );
+check( 'the rows of a group are asked by the group: k-1000 has its row and not the row of k-10000; the test phase takes no row and no mail of a group that a client holds',
+	$phRows === [ [ 'mail.k-1000.crm-portal/problem-9201' ], [ 'mail.k-10000.crm-portal/problem-9202' ], true, \Nino\Mail::STATE_WAITING, [ 'mail.'. $phUpsGroup. '.crm-portal/problem-9203' ] ] );
+unset( $GLOBALS['ptSet'] );
+
+// The notice of an account that lives on is not the deletion's: an account that Members moved into another group, or into the group of another client, stays in Members - removeGroups() leaves it - and keeps its notice
+foreach( [ 'mu' => 'club', 'nu' => \Nino\Modules\Crm\Clients::group( (string) $pmBeta['client']['number'] ) ] as $tag => $into ) {
+
+	$live = ptMailClient( $pm, $pmOwner, $tag );
+	$liveKey = 'members/changed-'. $live['account']['id']. '-0';
+	ptAsk( $pm, static fn( array &$a ): mixed => \Nino\Modules\Members::change( $a, (string) $live['account']['id'], [ 'group' => $into ] ) );
+	$liveDeleted = $pmDelete( $pm, $pmOwner, $live['client'] );
+	check( 'the deletion of a client leaves the notice of an account that Members moved into the group "'. $into. '": the account is there, its notice waits, and the mails of the portal of the client are out',
+		str_starts_with( $liveDeleted, '200' ) === true && ( ptAsk( $pm, static fn( array &$a ): ?array => \Nino\Modules\Members::account( $a, (string) $live['account']['id'] ) )['group'] ?? '' ) === $into && $pmWaiting( $pm, $live['keys'] ) === [ $liveKey ]
+		&& in_array( $tag. '.old@client.example', ptWaitingTo( $pm ), true ) === true );
+}
+
+// An account of the client that has no row of the portal any more is in the group all the same: its notice goes with it
+$pmSigma = ptMailClient( $pm, $pmOwner, 'sigma' );
+ptAsk( $pm, static fn( array &$a ): int => \Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM client_accounts WHERE member_id = :m', [ 'm' => $pmSigma['account']['id'] ] ) );
+$pmSigmaDeleted = $pmDelete( $pm, $pmOwner, $pmSigma['client'] );
+check( 'the notice of an account that is in the group of the client and has no row of the portal goes with the account: it is not among the accounts that were gathered, and it is taken out',
+	str_starts_with( $pmSigmaDeleted, '200' ) === true && $pmWaiting( $pm, $pmSigma['keys'] ) === [] && ptAsk( $pm, static fn( array &$a ): bool => \Nino\Modules\Members::account( $a, (string) $pmSigma['account']['id'] ) === null ) === true );
+
+// The first press removes the accounts and cannot take the notice out; the press after it, which finds no account in Members any more, takes it out from the accounts that were gathered
+$pmRho = ptMailClient( $pm, $pmOwner, 'rho' );
+$pmRhoPath = ptAsk( $pm, static fn( array &$a ): string => \Nino\Filesystem::path( $a, \Nino\MailQueue::WAITING ) );
+FaultFs::on( [ 'rename' => static fn( string $to ): bool => basename( $to ) === 'mail-queue.php' ] );
+$pmRhoStuck = $pmDelete( $pm, $pmOwner, $pmRho['client'] );
+FaultFs::off();
+ninoWarnings();
+$pmRhoDone = ptAnswer( $pm, $pmOwner, 'crm-clients/delete', [ 'number' => (string) $pmRho['client']['number'], 'confirm' => (string) $pmRho['client']['number'] ] );
+check( 'a deletion whose first press removes the accounts and cannot write the outbox is finished by the next press, which asks Members for no account and takes the notice out all the same',
+	$pmRhoStuck === '500 crm_clients_delete_step' && str_starts_with( $pmRhoDone, '200' ) === true && $pmWaiting( $pm, $pmRho['keys'] ) === [] && ptAsk( $pm, static fn( array &$a ): bool => \Nino\Modules\Members::account( $a, (string) $pmRho['account']['id'] ) === null ) === true );
+
+// An account of the group of the client that has no row of the portal is asked for by the press after one that was cut off: the first press removes both accounts - the one with a row and the one the owner moved into the group - and cannot write the outbox, the next one takes both notices out
+$pmPhi = ptMailClient( $pm, $pmOwner, 'phi' );
+$pmChi = ptMailClient( $pm, $pmOwner, 'chi' );
+$pmMove = static function( array $into, array $from ) use ( $pm ): void {
+
+	ptAsk( $pm, static function( array &$a ) use ( $into, $from ): void {
+
+		\Nino\Modules\Members::change( $a, (string) $from['account']['id'], [ 'group' => \Nino\Modules\Crm\Clients::group( (string) $into['client']['number'] ) ] );
+		\Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM client_accounts WHERE member_id = :m', [ 'm' => $from['account']['id'] ] );
+	} );
+};
+$pmMove( $pmPhi, $pmChi );
+$pmPhiKeys = [ 'members/changed-'. $pmPhi['account']['id']. '-0', 'members/changed-'. $pmChi['account']['id']. '-0' ];
+FaultFs::on( [ 'rename' => static fn( string $to ): bool => basename( $to ) === 'mail-queue.php' ] );
+$pmPhiStuck = $pmDelete( $pm, $pmOwner, $pmPhi['client'] );
+FaultFs::off();
+ninoWarnings();
+$pmPhiHeld = $pmWaiting( $pm, $pmPhiKeys );
+$pmPhiDone = ptAnswer( $pm, $pmOwner, 'crm-clients/delete', [ 'number' => (string) $pmPhi['client']['number'], 'confirm' => (string) $pmPhi['client']['number'] ] );
+check( 'a deletion whose first press removes the accounts of the group - one with a row of the portal and one without - and cannot write the outbox is finished by the next press, which asks for both: both notices wait after the first press and none after the second',
+	$pmPhiStuck === '500 crm_clients_delete_step' && $pmPhiHeld === $pmPhiKeys && str_starts_with( $pmPhiDone, '200' ) === true && $pmWaiting( $pm, $pmPhiKeys ) === [] && $pmJournal( $pm, $pmPhi['client'] ) === 0 );
+$pmDelete( $pm, $pmOwner, $pmChi['client'] );
+ninoWarnings();
+
+// The test phase takes the mails of every client, and no other mail
+[ $pw2, $pw2Ses ] = ptWorld( 'portal-mail-wipe' );
+$pw2Owner = $pw2Ses['admin@example.org'];
+$pw2Theta = ptMailClient( $pw2, $pw2Owner, 'theta' );
+$pw2Iota = ptMailClient( $pw2, $pw2Owner, 'iota' );
+$pmForeign( $pw2, 'other-feature/keep-2' );
+$pw2Keys = array_merge( $pw2Theta['keys'], $pw2Iota['keys'] );
+$pw2Word = ptAsk( $pw2, static fn( array &$a ): string => \Nino\Modules\Crm\Wipe::word( $a ) );
+$pw2Wiped = ptAnswer( $pw2, $pw2Owner, 'crm/wipe', [ 'confirm' => $pw2Word ] );
+check( 'the test phase takes the mails of every client out of the outbox - the keys of both clients say nothing is known of them and none of their texts is in a file of the outbox - and the mail of another feature waits as it did, with its text; no row that keeps a key is left',
+	$pw2Wiped === '200 -' && array_values( array_unique( $pmStates( $pw2, $pw2Keys ) ) ) === [ \Nino\Mail::STATE_UNKNOWN ] && array_filter( array_merge( $pw2Theta['needles'], $pw2Iota['needles'] ), static fn( string $needle ): bool => ptHolding( $pw2, $needle ) !== [] ) === []
+	&& $pmWaiting( $pw2, [ 'other-feature/keep-2' ] ) === [ 'other-feature/keep-2' ] && ptHolding( $pw2, 'Foreign text 9981' ) !== [] && ptAsk( $pw2, static fn( array &$a ): int => \Nino\Mail::queued( $a )['waiting'] ) === 1 && $pmRows( $pw2 ) === [] );
+
+$pw2Kappa = ptMailClient( $pw2, $pw2Owner, 'kappa', false );
+$pw2Path = ptAsk( $pw2, static fn( array &$a ): string => \Nino\Filesystem::path( $a, \Nino\MailQueue::WAITING ) );
+$pw2Sha = hash_file( 'sha256', $pw2Path );
+FaultFs::on( [ 'rename' => static fn( string $to ): bool => basename( $to ) === 'mail-queue.php' ] );
+$pw2Stuck = ptAnswer( $pw2, $pw2Owner, 'crm/wipe', [ 'confirm' => $pw2Word ] );
+FaultFs::off();
+ninoWarnings();
+$pw2Row = (int) ptRows( $pw2, 'SELECT COUNT(*) AS n FROM settings WHERE key = :key', [ 'key' => 'wiping.run' ] )[0]['n'];
+check( 'the test phase while the outbox cannot be written is not done: the run says which step stopped it, its row stays, the mails wait in the outbox byte for byte as they were - and the press after the repair ends it, with the mails out and the row gone',
+	$pw2Stuck !== '200 -' && $pw2Row === 1 && hash_file( 'sha256', $pw2Path ) === $pw2Sha && count( $pmWaiting( $pw2, $pw2Kappa['keys'] ) ) === 3 && ptAnswer( $pw2, $pw2Owner, 'crm/wipe', [ 'confirm' => $pw2Word ] ) === '200 -'
+	&& $pmWaiting( $pw2, $pw2Kappa['keys'] ) === [] && (int) ptRows( $pw2, 'SELECT COUNT(*) AS n FROM settings WHERE key = :key', [ 'key' => 'wiping.run' ] )[0]['n'] === 0 && $pmRows( $pw2 ) === [] && $pmWaiting( $pw2, [ 'other-feature/keep-2' ] ) === [ 'other-feature/keep-2' ] );
+
+// The same in the test phase: an account in the group of a client that has no row of the portal is gathered with the others, and the press after one that could not write the outbox takes both notices out
+$pw2Lambda = ptMailClient( $pw2, $pw2Owner, 'lambda' );
+$pw2Nu = ptMailClient( $pw2, $pw2Owner, 'nu2' );
+ptAsk( $pw2, static function( array &$a ) use ( $pw2Lambda, $pw2Nu ): void {
+
+	\Nino\Modules\Members::change( $a, (string) $pw2Nu['account']['id'], [ 'group' => \Nino\Modules\Crm\Clients::group( (string) $pw2Lambda['client']['number'] ) ] );
+	\Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM client_accounts WHERE member_id = :m', [ 'm' => $pw2Nu['account']['id'] ] );
+} );
+$pw2LKeys = [ 'members/changed-'. $pw2Lambda['account']['id']. '-0', 'members/changed-'. $pw2Nu['account']['id']. '-0' ];
+FaultFs::on( [ 'rename' => static fn( string $to ): bool => basename( $to ) === 'mail-queue.php' ] );
+$pw2LStuck = ptAnswer( $pw2, $pw2Owner, 'crm/wipe', [ 'confirm' => $pw2Word ] );
+FaultFs::off();
+ninoWarnings();
+$pw2LHeld = $pmWaiting( $pw2, $pw2LKeys );
+$pw2LDone = ptAnswer( $pw2, $pw2Owner, 'crm/wipe', [ 'confirm' => $pw2Word ] );
+check( 'the test phase whose first press removes the accounts - with a row of the portal and without - and cannot write the outbox is finished by the next press, which takes both notices out',
+	$pw2LStuck !== '200 -' && $pw2LHeld === $pw2LKeys && $pw2LDone === '200 -' && $pmWaiting( $pw2, $pw2LKeys ) === [] && $pmRows( $pw2 ) === [] );
+
+// The test phase is refused while a deletion that kept the ids of a group is open, with Members off or on: the row and the notices stay until the press of the deletion ends it
+$pw2Psi = ptMailClient( $pw2, $pw2Owner, 'xi' );
+$pw2Omega = ptMailClient( $pw2, $pw2Owner, 'omicron' );
+ptAsk( $pw2, static function( array &$a ) use ( $pw2Psi, $pw2Omega ): void {
+
+	\Nino\Modules\Members::change( $a, (string) $pw2Omega['account']['id'], [ 'group' => \Nino\Modules\Crm\Clients::group( (string) $pw2Psi['client']['number'] ) ] );
+	\Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM client_accounts WHERE member_id = :m', [ 'm' => $pw2Omega['account']['id'] ] );
+} );
+$pw2OKeys = [ 'members/changed-'. $pw2Psi['account']['id']. '-0', 'members/changed-'. $pw2Omega['account']['id']. '-0' ];
+$pw2OFile = ptAsk( $pw2, static fn( array &$a ): string => \Nino\Filesystem::path( $a, '/data/members.php' ) );
+$pw2OText = (string) file_get_contents( $pw2OFile );
+file_put_contents( $pw2OFile, "<?php return 'broken';\n" );
+clearstatcache();
+$pmDelete( $pw2, $pw2Owner, $pw2Psi['client'] );
+file_put_contents( $pw2OFile, $pw2OText );
+clearstatcache();
+$pw2ONumber = (string) $pw2Psi['client']['number'];
+FaultFs::on( [ 'rename' => static fn( string $to ): bool => basename( $to ) === 'mail-queue.php' ] );
+ptAnswer( $pw2, $pw2Owner, 'crm-clients/delete', [ 'number' => $pw2ONumber, 'confirm' => $pw2ONumber ] );
+FaultFs::off();
+$pw2ORow = static fn(): int => (int) ptRows( $pw2, 'SELECT COUNT(*) AS n FROM portal_state WHERE name = :name', [ 'name' => 'accounts.'. \Nino\Modules\Crm\Clients::group( $pw2ONumber ) ] )[0]['n'];
+$pw2OBefore = [ $pw2ORow(), $pmWaiting( $pw2, $pw2OKeys ) ];
+ptSwitch( $pw2, 'members', false );
+$pw2OOff = ptAnswer( $pw2, $pw2Owner, 'crm/wipe', [ 'confirm' => $pw2Word ] );
+ptSwitch( $pw2, 'members', true );
+ninoWarnings();
+$pw2OHeld = [ $pw2ORow(), $pmWaiting( $pw2, $pw2OKeys ) ];
+ptSwitch( $pw2, 'members', false );
+$pw2ODelete = ptAnswer( $pw2, $pw2Owner, 'crm-clients/delete', [ 'number' => $pw2ONumber, 'confirm' => $pw2ONumber ] );
+ptSwitch( $pw2, 'members', true );
+$pw2OKept = [ $pw2ORow(), $pmWaiting( $pw2, $pw2OKeys ) ];
+$pw2OEnd = ptAnswer( $pw2, $pw2Owner, 'crm-clients/delete', [ 'number' => $pw2ONumber, 'confirm' => $pw2ONumber ] );
+$pw2OOn = ptAnswer( $pw2, $pw2Owner, 'crm/wipe', [ 'confirm' => $pw2Word ] );
+check( 'the test phase while a deletion that kept the ids of a group is open is the 409 of an open deletion with Members off: the row and both notices stay; the press of the deletion with Members off is not done either, the one with Members on takes the notices out and deletes the row, and the test phase after it is done',
+	$pw2OBefore === [ 1, $pw2OKeys ] && $pw2OOff === '409 crm_wipe_open' && $pw2OHeld === [ 1, $pw2OKeys ] && str_starts_with( $pw2ODelete, '200' ) === false && $pw2OKept === [ 1, $pw2OKeys ] && str_starts_with( $pw2OEnd, '200' ) === true && $pmWaiting( $pw2, $pw2OKeys ) === [] && $pw2ORow() === 0 && $pw2OOn === '200 -' );
+ninoWarnings();
+
+$GLOBALS['ptHold'] = false;
+
+// The confirmation of a new sign-in address while a reader of the file refuses the COMMIT: the address is changed in Members and the answer stands, so the mail to the owner goes on and the row of its key, which went back with the transaction, is written in a transaction of its own once the reader has let go
+$GLOBALS['ptHold'] = true;
+$bOwnerWaits = static fn(): int => count( array_filter( ptWaitingTo( $race ), static fn( string $to ): bool => $to === 'owner@example.org' ) );
+$bAsked = static function( string $name, string $address ) use ( $anew, $race ): array {
+
+	[ $client, $account, $session ] = $anew( $name );
+	$GLOBALS['ptLet'] = [ $address ];
+	$GLOBALS['ptMails'] = [];
+	ptFresh( $race );
+	ptServe( $race, $session, '/.crm/portal/address', 'POST', [ 'email' => $address ] );
+	$sent = array_values( array_filter( $GLOBALS['ptMails'], static fn( array $mail ): bool => $mail['to'] === $address ) )[0] ?? [];
+	$code = preg_match( '~>\s*([0-9]{3} [0-9]{3})\s*</p>~', (string) ( $sent['body'] ?? '' ), $found ) === 1 ? str_replace( ' ', '', $found[1] ) : '';
+	$GLOBALS['ptLet'] = [];
+	ptFresh( $race );
+
+	return [ $client, $account, $session, $code ];
+};
+[ $bc, $ba, $bs, $bCode ] = $bAsked( 'Reader Mail', 'readermail.new@client.example' );
+$bGroup = \Nino\Modules\Crm\Clients::group( (string) $bc['number'] );
+$bRows = static fn(): array => array_values( array_filter( $pmRows( $race ), static fn( string $name ): bool => str_starts_with( $name, 'mail.'. $bGroup. '.' ) ) );
+$bOwnerBefore = $bOwnerWaits();
+ptArm( $signals, 'before-catch-up' );
+@unlink( $signals. '/held-reader' );
+@unlink( $signals. '/release-reader' );
+$bReading = $once( [ 'op' => 'reader', 'signals' => $signals ] );
+$gets( $signals. '/held-reader' );
+$bConfirming = $once( [ 'op' => 'code', 'session' => $bs, 'code' => $bCode ], '', [ 'PT_HOLD_MAIL' => '1' ] );
+$gets( $signals. '/held-before-catch-up' );
+
+// The COMMIT is refused and the request stands before the catch-up: the row went back with the transaction and the mail is not in the outbox yet
+$bRowsHeld = $bRows();
+$bOwnerHeld = $bOwnerWaits();
+unlink( $signals. '/hold-before-catch-up' );
+touch( $signals. '/release-reader' );
+$finish( $bReading );
+touch( $signals. '/release-before-catch-up' );
+$bResult = $finish( $bConfirming );
+$bKeys = array_values( array_map( static fn( string $name ): string => (string) substr( $name, strlen( 'mail.'. $bGroup. '.' ) ), $bRows() ) );
+check( 'a confirmation whose COMMIT a reader of the file refuses, where the reader lets go before the row is written once more: the address is changed in Members, the answer is the 303 of the confirmation - and no warning is raised',
+	$bCode !== '' && ( $bResult['result'] ?? '' ) === '303' && ( $bResult['warnings'] ?? [ 'none' ] ) === [] && ptAsk( $race, static fn( array &$a ): string => (string) ( \Nino\Modules\Members::account( $a, $ba['id'] )['email'] ?? '' ) ) === 'readermail.new@client.example' );
+check( '...the mail to the owner goes on: it is not in the outbox while the request waits for the reader, it waits there after it, and its key is in the row of the client that was written in a transaction of its own',
+	$bRowsHeld === [] && $bOwnerHeld === $bOwnerBefore && $bOwnerWaits() === $bOwnerBefore + 1 && count( $bKeys ) === 1 && str_starts_with( $bKeys[0], 'crm-portal/data-'. $bc['id']. '-' ) === true && $pmStates( $race, $bKeys ) === [ $bKeys[0] => \Nino\Mail::STATE_WAITING ] );
+$bDeleted = substr( $deleteIt( $bc ), 0, 3 );
+check( '...and the deletion of the client takes it out with the notice to the old address: nothing of the client waits, no row keeps a key, no text of the client is in a file of the outbox',
+	$bDeleted === '200' && $bOwnerWaits() === $bOwnerBefore && $bRows() === [] && $pmStates( $race, $bKeys ) === [ $bKeys[0] => \Nino\Mail::STATE_UNKNOWN ] && ptAsk( $race, static fn( array &$a ): int => \Nino\Mail::queued( $a )['waiting'] ) === 0 && ptHolding( $race, 'Hold Reader Mail' ) === [] );
+
+// ...and where the reader holds on, so that the row cannot be written either: the mail goes without its row and one warning says so, which names no client and no address
+[ $dc, $da, $ds, $dCode ] = $bAsked( 'Reader Held', 'readerheld.new@client.example' );
+$dGroup = \Nino\Modules\Crm\Clients::group( (string) $dc['number'] );
+$dSession = $ds;
+ninoWarnings();
+$dConfirmed = $withReader( static function() use ( $race, &$dSession, $dCode ): int {
+	return ptServe( $race, $dSession, '/.crm/portal/address/code', 'POST', [ 'code' => $dCode ] )[0];
+} );
+$dWarnings = ninoWarnings();
+$dKey = \Nino\Modules\CrmPortal::KEY. '/data-'. $dc['id']. '-'. substr( hash( 'sha256', (string) json_encode( [ [ 'login' => [ 'readerheld@client.example', 'readerheld.new@client.example' ] ], 'readerheld.new@client.example' ] ) ), 0, 16 );
+check( 'a confirmation whose COMMIT a reader of the file refuses, and whose row cannot be written afterwards either: the address is changed, the answer is 303, and exactly one warning says that a mail waits with no row - it names no client and no address',
+	$dCode !== '' && $dConfirmed === 303 && count( $dWarnings ) === 1 && str_contains( (string) $dWarnings[0], 'with no row that names its key' ) === true && str_contains( (string) $dWarnings[0], (string) $dc['number'] ) === false && str_contains( (string) $dWarnings[0], 'readerheld' ) === false
+	&& ptAsk( $race, static fn( array &$a ): string => (string) ( \Nino\Modules\Members::account( $a, $da['id'] )['email'] ?? '' ) ) === 'readerheld.new@client.example' );
+check( '...the mail to the owner waits in the outbox under its key and no row keeps the key - the limit the docblock names',
+	$pmStates( $race, [ $dKey ] ) === [ $dKey => \Nino\Mail::STATE_WAITING ] && array_values( array_filter( $pmRows( $race ), static fn( string $name ): bool => str_starts_with( $name, 'mail.'. $dGroup. '.' ) ) ) === [] );
+$dDeleted = substr( $deleteIt( $dc ), 0, 3 );
+check( '...the deletion of that client is done and leaves that one mail where it is and nothing else of the client: the notice to the old address is gone',
+	$dDeleted === '200' && $pmWaiting( $race, [ $dKey ] ) === [ $dKey ] && ptAsk( $race, static fn( array &$a ): int => \Nino\Mail::queued( $a )['waiting'] ) === 1 && in_array( 'readerheld@client.example', ptWaitingTo( $race ), true ) === false );
+ptAsk( $race, static fn( array &$a ): bool => \Nino\Modules\CrmPortal\Mail::withdraw( $a, [ $dKey ] ) );
+
+// A refusal of the database that is no lock - a trigger that aborts the write of the row of the key - is the failure of a step that writes, and nothing of a step that only looks: the address is changed in Members, the answer is 303 and the mail to the owner goes, with one warning that its row is missing
+[ $tc, $ta, $ts, $tCode ] = $bAsked( 'Trigger Mail', 'triggermail.new@client.example' );
+$tGroup = \Nino\Modules\Crm\Clients::group( (string) $tc['number'] );
+$tOwnerBefore = $bOwnerWaits();
+ptAsk( $race, static fn( array &$a ): int|false => \Nino\Modules\Crm\Db::pdo( $a )->exec( "CREATE TRIGGER portal_state_refused BEFORE INSERT ON portal_state BEGIN SELECT RAISE( ABORT, 'refused' ); END" ) );
+ninoWarnings();
+$tSession = $ts;
+$tAnswer = ptServe( $race, $tSession, '/.crm/portal/address/code', 'POST', [ 'code' => $tCode ] );
+$tWarnings = ninoWarnings();
+$tKey = \Nino\Modules\CrmPortal::KEY. '/data-'. $tc['id']. '-'. substr( hash( 'sha256', (string) json_encode( [ [ 'login' => [ 'triggermail@client.example', 'triggermail.new@client.example' ] ], 'triggermail.new@client.example' ] ) ), 0, 16 );
+check( 'a row of a key that the database refuses for no lock, in the confirmation of a new sign-in address: the address is changed in Members and the answer is 303 - the request does not throw -, and exactly one warning says that the mail waits with no row',
+	$tCode !== '' && $tAnswer[0] === 303 && count( $tWarnings ) === 1 && str_contains( (string) $tWarnings[0], 'with no row that names its key (the database refused)' ) === true && str_contains( (string) $tWarnings[0], (string) $tc['number'] ) === false
+	&& ptAsk( $race, static fn( array &$a ): string => (string) ( \Nino\Modules\Members::account( $a, $ta['id'] )['email'] ?? '' ) ) === 'triggermail.new@client.example' );
+check( '...the mail to the owner waits in the outbox under its key, and no row keeps the key',
+	$bOwnerWaits() === $tOwnerBefore + 1 && $pmStates( $race, [ $tKey ] ) === [ $tKey => \Nino\Mail::STATE_WAITING ] && array_filter( $pmRows( $race ), static fn( string $name ): bool => str_starts_with( $name, 'mail.'. $tGroup. '.' ) ) === [] );
+
+// ...and in a step that writes the same refusal is its failure: the report is not kept and no mail waits
+[ $uc, $ua, $us ] = $anew( 'Trigger Report' );
+$uOwnerBefore = $bOwnerWaits();
+$uAnswer = ptServe( $race, $us, '/.crm/portal/problem', 'POST', [ 'text' => 'A report while the database refuses the row of the key' ] );
+ninoWarnings();
+check( 'a row of a key that the database refuses, in a step that writes - the report of a problem -, takes the step back: it is not answered with a redirect, no report is kept and no mail to the owner waits',
+	$uAnswer[0] !== 303 && (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM portal_problems WHERE client_id = :c', [ 'c' => $uc['id'] ] )[0]['n'] === 0 && $bOwnerWaits() === $tOwnerBefore + 1 );
+// The same refusal in a step that writes, asked of the class directly - no mail of the portal is made in a step that writes by a callback: the step is taken back, it throws, and nothing waits
+$wClient = ptClient( $race, [ 'company' => 'Trigger Direct Ltd' ] );
+$wGroup = \Nino\Modules\Crm\Clients::group( (string) $wClient['number'] );
+$wDirect = ptAsk( $race, static function( array &$a ) use ( $wClient, $wGroup ): array {
+
+	$thrown = '';
+
+	try {
+		\Nino\Modules\CrmPortal\Write::run( $a, static function() use ( &$a, $wClient ): bool {
+
+			\Nino\Modules\CrmPortal\Mail::problem( $a, $wClient, [ 'member_name' => 'Direct', 'member_email' => 'direct@client.example' ], 'A report in a step that writes', '/portal', 'Agent', gmdate( 'Y-m-d\TH:i:s\Z' ), 9514 );
+
+			return true;
+		} );
+	}
+	catch( \PDOException $e ) {
+		$thrown = 'PDOException';
+	}
+
+	return [ $thrown, \Nino\Mail::state( $a, 'crm-portal/problem-9514' ), count( \Nino\Modules\CrmPortal\Mail::kept( $a, $wGroup ) ) ];
+} );
+check( 'a row of a key that the database refuses, in a step that writes, is the failure of the step: it throws, nothing is queued and no row is left',
+	$wDirect === [ 'PDOException', \Nino\Mail::STATE_UNKNOWN, 0 ] );
+// The same refusal after a transaction of a step that only looks has ended inside the step that writes: what the inner one was is not what the outer one is - the refusal is still the failure of the step that writes
+$wNested = ptAsk( $race, static function( array &$a ) use ( $wClient, $wGroup ): array {
+
+	$thrown = '';
+
+	try {
+		\Nino\Modules\CrmPortal\Write::run( $a, static function() use ( &$a, $wClient ): bool {
+
+			\Nino\Modules\CrmPortal\Write::run( $a, static fn(): bool => true, null, false );
+			\Nino\Modules\CrmPortal\Mail::problem( $a, $wClient, [ 'member_name' => 'Direct', 'member_email' => 'direct@client.example' ], 'A report after an inner step that only looks', '/portal', 'Agent', gmdate( 'Y-m-d\TH:i:s\Z' ), 9515 );
+
+			return true;
+		} );
+	}
+	catch( \PDOException $e ) {
+		$thrown = 'PDOException';
+	}
+
+	return [ $thrown, \Nino\Mail::state( $a, 'crm-portal/problem-9515' ), count( \Nino\Modules\CrmPortal\Mail::kept( $a, $wGroup ) ) ];
+} );
+check( 'a row of a key that the database refuses, in a step that writes that has run a step that only looks inside it, is the failure of the step: it throws, nothing is queued and no row is left',
+	$wNested === [ 'PDOException', \Nino\Mail::STATE_UNKNOWN, 0 ] );
+$deleteIt( $wClient );
+ptAsk( $race, static fn( array &$a ): int|false => \Nino\Modules\Crm\Db::pdo( $a )->exec( 'DROP TRIGGER portal_state_refused' ) );
+$deleteIt( $tc );
+$deleteIt( $uc );
+ptAsk( $race, static fn( array &$a ): bool => \Nino\Modules\CrmPortal\Mail::withdraw( $a, [ $tKey ] ) );
+ninoWarnings();
+
+// A transaction of a step that only looks that the database ends itself (a trigger that raises ROLLBACK, as a full disk or an error of the file does) or whose COMMIT a foreign key refuses: the address is changed in Members, so the answer stands and the mail to the owner goes
+$cKeyOf = static fn( array $client, string $before, string $after ): string => \Nino\Modules\CrmPortal::KEY. '/data-'. $client['id']. '-'. substr( hash( 'sha256', (string) json_encode( [ [ 'login' => [ $before, $after ] ], $after ] ) ), 0, 16 );
+$cRowsOf = static fn( string $group ): array => array_values( array_filter( $pmRows( $race ), static fn( string $name ): bool => str_starts_with( $name, 'mail.'. $group. '.' ) ) );
+$cRefusals = [
+	'rollback' => [ [ "CREATE TRIGGER portal_state_ended BEFORE INSERT ON portal_state BEGIN SELECT RAISE( ROLLBACK, 'ended' ); END" ], [ 'DROP TRIGGER portal_state_ended' ] ],
+	'foreign key' => [ [ 'CREATE TABLE portal_probe_parent ( id INTEGER PRIMARY KEY )', 'CREATE TABLE portal_probe_child ( parent INTEGER REFERENCES portal_probe_parent ( id ) DEFERRABLE INITIALLY DEFERRED )',
+		'CREATE TRIGGER portal_state_deferred AFTER INSERT ON portal_state BEGIN INSERT INTO portal_probe_child ( parent ) VALUES ( 99 ); END' ], [ 'DROP TRIGGER portal_state_deferred', 'DROP TABLE portal_probe_child', 'DROP TABLE portal_probe_parent' ] ],
+];
+$cRun = static fn( array $statements ): mixed => ptAsk( $race, static function( array &$a ) use ( $statements ): void {
+
+	foreach( $statements as $statement )
+		\Nino\Modules\Crm\Db::pdo( $a )->exec( $statement );
+} );
+$cAddress = static fn( array $account ): string => ptAsk( $race, static fn( array &$a ): string => (string) ( \Nino\Modules\Members::account( $a, $account['id'] )['email'] ?? '' ) );
+
+foreach( $cRefusals as $cName => [ $cMake, $cDrop ] ) {
+
+	$cSlug = str_replace( ' ', '', $cName );
+
+	// Where the database keeps refusing, the row cannot be written afterwards either: the mail goes with no row and one warning says so
+	[ $xc, $xa, $xs, $xCode ] = $bAsked( 'End Held '. $cName, 'endheld'. $cSlug. '.new@client.example' );
+	$xGroup = \Nino\Modules\Crm\Clients::group( (string) $xc['number'] );
+	$xOwnerBefore = $bOwnerWaits();
+	$cRun( $cMake );
+	ninoWarnings();
+	$xSession = $xs;
+	$xAnswer = ptServe( $race, $xSession, '/.crm/portal/address/code', 'POST', [ 'code' => $xCode ] );
+	$xWarnings = ninoWarnings();
+	$cRun( $cDrop );
+	$xKey = $cKeyOf( $xc, 'endheld'. $cSlug. '@client.example', 'endheld'. $cSlug. '.new@client.example' );
+	check( 'a confirmation whose transaction ends in a failure after the step ('. $cName. '), and whose row cannot be written afterwards either: the address is changed in Members and the answer is 303 - the request does not throw - and exactly one warning says that the mail waits with no row, naming no client and no address',
+		$xCode !== '' && $xAnswer[0] === 303 && count( $xWarnings ) === 1 && str_contains( (string) $xWarnings[0], 'with no row that names its key (the database refused)' ) === true && str_contains( (string) $xWarnings[0], (string) $xc['number'] ) === false && str_contains( (string) $xWarnings[0], 'endheld' ) === false
+		&& $cAddress( $xa ) === 'endheld'. $cSlug. '.new@client.example' );
+	check( '...the mail to the owner waits in the outbox under its key, once, and no row keeps the key - the limit the docblock names',
+		$bOwnerWaits() === $xOwnerBefore + 1 && $pmStates( $race, [ $xKey ] ) === [ $xKey => \Nino\Mail::STATE_WAITING ] && $cRowsOf( $xGroup ) === [] );
+	$xDeleted = substr( $deleteIt( $xc ), 0, 3 );
+	check( '...the deletion of that client is done and leaves that one mail where it is and nothing else of the client',
+		$xDeleted === '200' && $pmWaiting( $race, [ $xKey ] ) === [ $xKey ] && in_array( 'endheld'. $cSlug. '@client.example', ptWaitingTo( $race ), true ) === false );
+	ptAsk( $race, static fn( array &$a ): bool => \Nino\Modules\CrmPortal\Mail::withdraw( $a, [ $xKey ] ) );
+
+	// Where the database lets go before the row is written once more, the row is there and the deletion finds the mail
+	[ $yc, $ya, $ys, $yCode ] = $bAsked( 'End Freed '. $cName, 'endfreed'. $cSlug. '.new@client.example' );
+	$yGroup = \Nino\Modules\Crm\Clients::group( (string) $yc['number'] );
+	$yOwnerBefore = $bOwnerWaits();
+	$cRun( $cMake );
+	ptArm( $signals, 'before-catch-up' );
+	$yConfirming = $once( [ 'op' => 'code', 'session' => $ys, 'code' => $yCode ], '', [ 'PT_HOLD_MAIL' => '1' ] );
+	$gets( $signals. '/held-before-catch-up' );
+	$cRun( $cDrop );
+	unlink( $signals. '/hold-before-catch-up' );
+	touch( $signals. '/release-before-catch-up' );
+	$yResult = $finish( $yConfirming );
+	$yKey = $cKeyOf( $yc, 'endfreed'. $cSlug. '@client.example', 'endfreed'. $cSlug. '.new@client.example' );
+	check( 'a confirmation whose transaction ends in a failure after the step ('. $cName. '), where the database lets go before the row is written once more: the address is changed in Members, the answer is 303, no warning is raised, the mail waits and its row names its key',
+		$yCode !== '' && ( $yResult['result'] ?? '' ) === '303' && ( $yResult['warnings'] ?? [ 'none' ] ) === [] && $cAddress( $ya ) === 'endfreed'. $cSlug. '.new@client.example'
+		&& $bOwnerWaits() === $yOwnerBefore + 1 && $pmStates( $race, [ $yKey ] ) === [ $yKey => \Nino\Mail::STATE_WAITING ] && count( $cRowsOf( $yGroup ) ) === 1 );
+	$yDeleted = substr( $deleteIt( $yc ), 0, 3 );
+	check( '...and the deletion of the client takes that mail out of the outbox with the notice to the old address',
+		$yDeleted === '200' && $bOwnerWaits() === $yOwnerBefore && $pmWaiting( $race, [ $yKey ] ) === [] && $cRowsOf( $yGroup ) === [] && ptHolding( $race, 'End Freed '. $cName ) === [] );
+}
+ninoWarnings();
+
+// A step that makes a mail to the owner and answers false is taken back whole: the mail is dropped with its row, it is not queued
+$vClient = ptClient( $race, [ 'company' => 'Refused Ltd' ] );
+$vGroup = \Nino\Modules\Crm\Clients::group( (string) $vClient['number'] );
+$vRefused = ptAsk( $race, static function( array &$a ) use ( $vClient, $vGroup ): array {
+
+	$answer = \Nino\Modules\CrmPortal\Write::run( $a, static function() use ( &$a, $vClient ): bool {
+
+		\Nino\Modules\CrmPortal\Mail::problem( $a, $vClient, [ 'member_name' => 'Refused', 'member_email' => 'refused@client.example' ], 'A report of a step that refuses', '/portal', 'Agent', gmdate( 'Y-m-d\TH:i:s\Z' ), 9513 );
+
+		return false;
+	} );
+
+	return [ $answer, \Nino\Mail::state( $a, 'crm-portal/problem-9513' ), count( \Nino\Modules\CrmPortal\Mail::kept( $a, $vGroup ) ) ];
+} );
+check( 'a step that makes a mail to the owner and answers false is the answer false, and nothing waits for it: the key says nothing is known of the mail and no row is left',
+	$vRefused === [ false, \Nino\Mail::STATE_UNKNOWN, 0 ] );
+$deleteIt( $vClient );
+
+// The key of the mail about changed data is made of what was posted and of what the client was: the same data posted from two states of the client are two changes and two mails, each under a key of its own, and the deletion of the client takes both
+[ $nc, $na, $ns ] = $anew( 'Data Twice' );
+$nPost = [ 'company' => 'Hold Data Twice', 'street' => 'Twice Street 1', 'zip' => '80331', 'city' => 'Muenchen', 'country' => 'DE' ];
+$nGroup = \Nino\Modules\Crm\Clients::group( (string) $nc['number'] );
+$nOwnerBefore = $bOwnerWaits();
+ptServe( $race, $ns, '/.crm/portal/data', 'POST', $nPost );
+ptAsk( $race, static fn( array &$a ): mixed => \Nino\Modules\Crm\Clients::change( $a, (int) $nc['id'], [ 'street' => 'Owner Street 9', 'zip' => '10115', 'city' => 'Berlin' ] + $nPost ) );
+ptFresh( $race );
+ptServe( $race, $ns, '/.crm/portal/data', 'POST', $nPost );
+$nKeys = array_values( array_map( static fn( string $name ): string => (string) substr( $name, strlen( 'mail.'. $nGroup. '.' ) ), array_values( array_filter( $pmRows( $race ), static fn( string $name ): bool => str_starts_with( $name, 'mail.'. $nGroup. '.' ) ) ) ) );
+check( 'the same data posted twice from two states of the client - the owner changed the client between the posts - are two mails to the owner under two keys, each waiting with its row',
+	$bOwnerWaits() === $nOwnerBefore + 2 && count( $nKeys ) === 2 && count( array_unique( $nKeys ) ) === 2 && $pmWaiting( $race, $nKeys ) === $nKeys );
+$nDeleted = substr( $deleteIt( $nc ), 0, 3 );
+check( '...and the deletion of the client takes both of them out of the outbox',
+	$nDeleted === '200' && $bOwnerWaits() === $nOwnerBefore && $pmWaiting( $race, $nKeys ) === [] && array_filter( $pmRows( $race ), static fn( string $name ): bool => str_starts_with( $name, 'mail.'. $nGroup. '.' ) ) === [] );
+
+// A report of a problem whose COMMIT a reader of the file refuses is a write that is taken back whole: the 503 of a busy portal, no report, no row of a key and no mail to the owner
+[ $pc, $pa, $ps ] = $anew( 'Reader Report' );
+$pGroup = \Nino\Modules\Crm\Clients::group( (string) $pc['number'] );
+$pOwnerBefore = $bOwnerWaits();
+ninoWarnings();
+$pSession = $ps;
+$pAnswer = $withReader( static function() use ( $race, &$pSession ): array {
+	$answer = ptServe( $race, $pSession, '/.crm/portal/problem', 'POST', [ 'text' => 'A report while a reader holds the file' ] );
+
+	return [ $answer[0], $answer[1]['Retry-After'] ?? '' ];
+} );
+check( 'a report of a problem whose COMMIT a reader of the file refuses is the 503 with Retry-After: no report is kept, no row keeps a key, no mail to the owner waits, and no warning was raised',
+	$pAnswer === [ 503, '5' ] && (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM portal_problems WHERE client_id = :c', [ 'c' => $pc['id'] ] )[0]['n'] === 0 && array_filter( $pmRows( $race ), static fn( string $name ): bool => str_starts_with( $name, 'mail.'. $pGroup. '.' ) ) === []
+	&& $bOwnerWaits() === $pOwnerBefore && ninoWarnings() === [] );
+$deleteIt( $pc );
+
+// A transaction of Write inside another: the mails wait for the COMMIT of the one that is outermost. The package runs none inside another; the pins ask the class directly
+$fClient = ptClient( $race, [ 'company' => 'Nested Ltd' ] );
+$fGroup = \Nino\Modules\Crm\Clients::group( (string) $fClient['number'] );
+$fAt = gmdate( 'Y-m-d\TH:i:s\Z' );
+$fAccount = [ 'member_name' => 'Nested', 'member_email' => 'nested@client.example' ];
+$fOpen = ptAsk( $race, static function( array &$a ) use ( $fClient, $fGroup, $fAt, $fAccount ): array {
+
+	$during = '';
+
+	try {
+		\Nino\Modules\CrmPortal\Write::run( $a, static function() use ( &$a, $fClient, $fAt, $fAccount, &$during ): bool {
+
+			\Nino\Modules\CrmPortal\Mail::problem( $a, $fClient, $fAccount, 'A report in a transaction that goes back', '/portal', 'Agent', $fAt, 9511 );
+
+			// The end of a transaction that runs inside the open one does not put the mails of the open one into the outbox
+			\Nino\Modules\CrmPortal\Write::run( $a, static fn(): bool => true );
+			$during = \Nino\Mail::state( $a, 'crm-portal/problem-9511' );
+
+			throw new \RuntimeException( 'the step goes back' );
+		} );
+	}
+	catch( \RuntimeException $e ) {
+	}
+
+	return [ $during, \Nino\Mail::state( $a, 'crm-portal/problem-9511' ), count( \Nino\Modules\CrmPortal\Mail::kept( $a, $fGroup ) ) ];
+} );
+check( 'a transaction of Write that ends inside another one queues nothing: the mail of the outer one is not in the outbox while it is open, and where it goes back no mail waits and no row is left',
+	$fOpen === [ \Nino\Mail::STATE_UNKNOWN, \Nino\Mail::STATE_UNKNOWN, 0 ] );
+
+// The limit the docblock of Write names: the inner transaction goes back and the outer one goes through - the mail of the inner one is queued with the COMMIT of the outer one, and its row went back with the savepoint
+$fInner = ptAsk( $race, static function( array &$a ) use ( $fClient, $fGroup, $fAt, $fAccount ): array {
+
+	\Nino\Modules\CrmPortal\Write::run( $a, static function() use ( &$a, $fClient, $fAt, $fAccount ): bool {
+
+		\Nino\Modules\CrmPortal\Write::run( $a, static function() use ( &$a, $fClient, $fAt, $fAccount ): bool {
+
+			\Nino\Modules\CrmPortal\Mail::problem( $a, $fClient, $fAccount, 'A report of an inner transaction that goes back', '/portal', 'Agent', $fAt, 9512 );
+
+			return false;
+		} );
+
+		return true;
+	} );
+
+	return [ \Nino\Mail::state( $a, 'crm-portal/problem-9512' ), count( \Nino\Modules\CrmPortal\Mail::kept( $a, $fGroup ) ) ];
+} );
+check( 'an inner transaction of Write that goes back while the outer one goes through leaves its mail in the outbox with no row, as the docblock says',
+	$fInner === [ \Nino\Mail::STATE_WAITING, 0 ] );
+ptAsk( $race, static fn( array &$a ): bool => \Nino\Modules\CrmPortal\Mail::withdraw( $a, [ 'crm-portal/problem-9512' ] ) );
+$deleteIt( $fClient );
+
+
+// A press that is killed after it took the accounts of the group out of Members - one with a row of the portal, one without - and before it took the notices out: the press after it asks for both
+$GLOBALS['ptHold'] = true;
+$kMake = static function( string $name ) use ( $bAsked, $race ): array {
+
+	[ $client, $account, $session, $code ] = $bAsked( $name, strtolower( str_replace( ' ', '', $name ) ). '.new@client.example' );
+	ptServe( $race, $session, '/.crm/portal/address/code', 'POST', [ 'code' => $code ] );
+
+	return [ 'client' => $client, 'account' => $account ];
+};
+$kPsi = $kMake( 'Kill Psi' );
+$kOmega = $kMake( 'Kill Omega' );
+ptAsk( $race, static function( array &$a ) use ( $kPsi, $kOmega ): void {
+
+	\Nino\Modules\Members::change( $a, (string) $kOmega['account']['id'], [ 'group' => \Nino\Modules\Crm\Clients::group( (string) $kPsi['client']['number'] ) ] );
+	\Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM client_accounts WHERE member_id = :m', [ 'm' => $kOmega['account']['id'] ] );
+} );
+$kKeys = [ 'members/changed-'. $kPsi['account']['id']. '-0', 'members/changed-'. $kOmega['account']['id']. '-0' ];
+ptArm( $signals, 'after-remove-groups' );
+$killed = $once( [ 'op' => 'delete', 'admin' => $raceAdmin, 'client' => $kPsi['client'], 'started' => $signals. '/started-killed' ] );
+$gets( $signals. '/held-after-remove-groups' );
+proc_terminate( $killed[0], 9 );
+proc_close( $killed[0] );
+unlink( $signals. '/hold-after-remove-groups' );
+$kJournal = (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM settings WHERE key = :key', [ 'key' => 'erasing.'. $kPsi['client']['number'] ] )[0]['n'];
+$kLeft = $pmWaiting( $race, $kKeys );
+$kAccounts = ptAsk( $race, static fn( array &$a ): array => [ \Nino\Modules\Members::account( $a, (string) $kPsi['account']['id'] ), \Nino\Modules\Members::account( $a, (string) $kOmega['account']['id'] ) ] );
+$kDone = ptAnswer( $race, $raceAdmin, 'crm-clients/delete', [ 'number' => (string) $kPsi['client']['number'], 'confirm' => (string) $kPsi['client']['number'] ] );
+check( 'a deletion whose process is killed after the accounts of the group went out of Members - one with a row of the portal, one without - is finished by the next press: the journal and both notices are there after the kill, and none after the press',
+	$kJournal === 1 && $kLeft === $kKeys && $kAccounts === [ null, null ] && str_starts_with( $kDone, '200' ) === true && $pmWaiting( $race, $kKeys ) === [] && (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM settings WHERE key = :key', [ 'key' => 'erasing.'. $kPsi['client']['number'] ] )[0]['n'] === 0 );
+$deleteIt( $kOmega['client'] );
+ninoWarnings();
+
+// The file of Members cannot be read when the journal is made and is read by the time the accounts are taken out: the press reads the group before any account goes and keeps what it read, so that the press after a kill asks for the same accounts and takes their notices out
+$GLOBALS['ptHold'] = true;
+$jPsi = $kMake( 'Unread Psi' );
+$jOmega = $kMake( 'Unread Omega' );
+ptAsk( $race, static function( array &$a ) use ( $jPsi, $jOmega ): void {
+
+	\Nino\Modules\Members::change( $a, (string) $jOmega['account']['id'], [ 'group' => \Nino\Modules\Crm\Clients::group( (string) $jPsi['client']['number'] ) ] );
+	\Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM client_accounts WHERE member_id = :m', [ 'm' => $jOmega['account']['id'] ] );
+} );
+$jKeys = [ 'members/changed-'. $jPsi['account']['id']. '-0', 'members/changed-'. $jOmega['account']['id']. '-0' ];
+$jFile = ptAsk( $race, static fn( array &$a ): string => \Nino\Filesystem::path( $a, '/data/members.php' ) );
+$jText = (string) file_get_contents( $jFile );
+file_put_contents( $jFile, "<?php return 'broken';\n" );
+clearstatcache();
+ptArm( $signals, 'before-unread' );
+ptArm( $signals, 'after-remove-groups' );
+$jKilled = $once( [ 'op' => 'delete', 'admin' => $raceAdmin, 'client' => $jPsi['client'], 'started' => $signals. '/started-unread' ] );
+$gets( $signals. '/held-before-unread' );
+file_put_contents( $jFile, $jText );
+clearstatcache();
+unlink( $signals. '/hold-before-unread' );
+touch( $signals. '/release-before-unread' );
+$gets( $signals. '/held-after-remove-groups' );
+proc_terminate( $jKilled[0], 9 );
+proc_close( $jKilled[0] );
+unlink( $signals. '/hold-after-remove-groups' );
+$jLeft = $pmWaiting( $race, $jKeys );
+$jJournal = $pmJournal( $race, $jPsi['client'] );
+$jRow = (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM portal_state WHERE name = :name', [ 'name' => 'accounts.'. \Nino\Modules\Crm\Clients::group( (string) $jPsi['client']['number'] ) ] )[0]['n'];
+$jDone = ptAnswer( $race, $raceAdmin, 'crm-clients/delete', [ 'number' => (string) $jPsi['client']['number'], 'confirm' => (string) $jPsi['client']['number'] ] );
+check( 'a deletion whose journal was made while the file of Members could not be read, and whose process is killed after the accounts went out of Members: the journal stays, the press read the group before and kept it, both notices wait - the one of the account with a row and the one of the account without -, and the press after it takes both out and is done, with the journal and the kept ids gone',
+	$jLeft === $jKeys && $jJournal === 1 && $jRow === 1 && str_starts_with( $jDone, '200' ) === true && $pmWaiting( $race, $jKeys ) === [] && $pmJournal( $race, $jPsi['client'] ) === 0
+	&& (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM portal_state WHERE name = :name', [ 'name' => 'accounts.'. \Nino\Modules\Crm\Clients::group( (string) $jPsi['client']['number'] ) ] )[0]['n'] === 0 );
+$deleteIt( $jOmega['client'] );
+ninoWarnings();
+
+// The same journal, and a press that fails after the accounts went and not by a kill - the outbox cannot be written -: the press after the repair is the one that takes the notices out, and it says done only then
+$GLOBALS['ptHold'] = true;
+$hPsi = $kMake( 'Failed Psi' );
+$hOmega = $kMake( 'Failed Omega' );
+ptAsk( $race, static function( array &$a ) use ( $hPsi, $hOmega ): void {
+
+	\Nino\Modules\Members::change( $a, (string) $hOmega['account']['id'], [ 'group' => \Nino\Modules\Crm\Clients::group( (string) $hPsi['client']['number'] ) ] );
+	\Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM client_accounts WHERE member_id = :m', [ 'm' => $hOmega['account']['id'] ] );
+} );
+$hKeys = [ 'members/changed-'. $hPsi['account']['id']. '-0', 'members/changed-'. $hOmega['account']['id']. '-0' ];
+$hFile = ptAsk( $race, static fn( array &$a ): string => \Nino\Filesystem::path( $a, '/data/members.php' ) );
+$hText = (string) file_get_contents( $hFile );
+$hNumber = (string) $hPsi['client']['number'];
+file_put_contents( $hFile, "<?php return 'broken';\n" );
+clearstatcache();
+$hFirst = $deleteIt( $hPsi['client'] );
+file_put_contents( $hFile, $hText );
+clearstatcache();
+$hMid = [ $pmJournal( $race, $hPsi['client'] ), $pmWaiting( $race, $hKeys ) ];
+$hRow = 'accounts.'. \Nino\Modules\Crm\Clients::group( $hNumber );
+
+// A row of kept ids that cannot be read is no row with no ids: the press is not done and takes no account out
+ptAsk( $race, static fn( array &$a ): int => \Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO portal_state ( name, value ) VALUES ( :name, :value )', [ 'name' => $hRow, 'value' => 'not json' ] ) );
+$hBad = ptAnswer( $race, $raceAdmin, 'crm-clients/delete', [ 'number' => $hNumber, 'confirm' => $hNumber ] );
+$hBadLeft = ptAsk( $race, static fn( array &$a ): array => [ \Nino\Modules\Members::account( $a, (string) $hPsi['account']['id'] ) !== null, \Nino\Modules\Members::account( $a, (string) $hOmega['account']['id'] ) !== null ] );
+ptAsk( $race, static fn( array &$a ): int => \Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM portal_state WHERE name = :name', [ 'name' => $hRow ] ) );
+ninoWarnings();
+FaultFs::on( [ 'rename' => static fn( string $to ): bool => basename( $to ) === 'mail-queue.php' ] );
+$hSecond = ptAnswer( $race, $raceAdmin, 'crm-clients/delete', [ 'number' => $hNumber, 'confirm' => $hNumber ] );
+FaultFs::off();
+ninoWarnings();
+$hStuck = [ $pmJournal( $race, $hPsi['client'] ), $pmWaiting( $race, $hKeys ), ptAsk( $race, static fn( array &$a ): array => [ \Nino\Modules\Members::account( $a, (string) $hPsi['account']['id'] ), \Nino\Modules\Members::account( $a, (string) $hOmega['account']['id'] ) ] ) ];
+$hThird = ptAnswer( $race, $raceAdmin, 'crm-clients/delete', [ 'number' => $hNumber, 'confirm' => $hNumber ] );
+check( 'a deletion whose journal was made while the file of Members could not be read is not done where the row of the ids that a press kept cannot be read: no account is taken out',
+	str_starts_with( $hBad, '200' ) === false && $hBadLeft === [ true, true ] );
+check( 'a deletion whose journal was made while the file of Members could not be read is not done while the file is unread; the press that reads it takes the accounts out and cannot write the outbox and is not done either - the journal stays, both notices wait and both accounts are gone -, and the press after the repair takes both notices out and is done',
+	str_starts_with( $hFirst, '200' ) === false && $hMid === [ 1, $hKeys ] && str_starts_with( $hSecond, '200' ) === false && $hStuck === [ 1, $hKeys, [ null, null ] ] && str_starts_with( $hThird, '200' ) === true && $pmWaiting( $race, $hKeys ) === [] && $pmJournal( $race, $hPsi['client'] ) === 0
+	&& (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM portal_state WHERE name = :name', [ 'name' => 'accounts.'. \Nino\Modules\Crm\Clients::group( $hNumber ) ] )[0]['n'] === 0 );
+$deleteIt( $hOmega['client'] );
+ninoWarnings();
+
+// The file of Members cannot be read when the journal is made, and between the press reading the group and taking the accounts out the owner links an account of the group with another client: its notice waits on - only the notices of accounts that Members does not have are taken out
+$GLOBALS['ptHold'] = true;
+$mPsi = $kMake( 'Moved Psi' );
+$mOmega = $kMake( 'Moved Omega' );
+$mOther = $kMake( 'Moved Other' );
+ptAsk( $race, static function( array &$a ) use ( $mPsi, $mOmega ): void {
+
+	\Nino\Modules\Members::change( $a, (string) $mOmega['account']['id'], [ 'group' => \Nino\Modules\Crm\Clients::group( (string) $mPsi['client']['number'] ) ] );
+	\Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM client_accounts WHERE member_id = :m', [ 'm' => $mOmega['account']['id'] ] );
+} );
+$mKeys = [ 'members/changed-'. $mPsi['account']['id']. '-0', 'members/changed-'. $mOmega['account']['id']. '-0' ];
+$mFile = ptAsk( $race, static fn( array &$a ): string => \Nino\Filesystem::path( $a, '/data/members.php' ) );
+$mText = (string) file_get_contents( $mFile );
+file_put_contents( $mFile, "<?php return 'broken';\n" );
+clearstatcache();
+ptArm( $signals, 'before-unread' );
+ptArm( $signals, 'before-remove-groups' );
+$mRunning = $once( [ 'op' => 'delete', 'admin' => $raceAdmin, 'client' => $mPsi['client'], 'started' => $signals. '/started-moved' ] );
+$gets( $signals. '/held-before-unread' );
+file_put_contents( $mFile, $mText );
+clearstatcache();
+unlink( $signals. '/hold-before-unread' );
+touch( $signals. '/release-before-unread' );
+$gets( $signals. '/held-before-remove-groups' );
+ptAsk( $race, static fn( array &$a ): mixed => \Nino\Modules\Members::change( $a, (string) $mOmega['account']['id'], [ 'group' => \Nino\Modules\Crm\Clients::group( (string) $mOther['client']['number'] ) ] ) );
+unlink( $signals. '/hold-before-remove-groups' );
+touch( $signals. '/release-before-remove-groups' );
+$mResult = $finish( $mRunning );
+$mAccounts = ptAsk( $race, static fn( array &$a ): array => [ \Nino\Modules\Members::account( $a, (string) $mPsi['account']['id'] ), (string) ( \Nino\Modules\Members::account( $a, (string) $mOmega['account']['id'] )['group'] ?? '' ) ] );
+check( 'a deletion whose journal was made while the file of Members could not be read, where the owner links an account of the group with another client before the accounts are taken out: the deletion is done, the account that was taken out has no notice waiting and the account that lives on - in the group of the other client - keeps its notice',
+	str_starts_with( (string) ( $mResult['result'] ?? '' ), '200' ) === true && $mAccounts === [ null, \Nino\Modules\Crm\Clients::group( (string) $mOther['client']['number'] ) ] && $pmWaiting( $race, $mKeys ) === [ $mKeys[1] ] && $pmJournal( $race, $mPsi['client'] ) === 0 );
+$deleteIt( $mOther['client'] );
+$deleteIt( $mOmega['client'] );
+ptAsk( $race, static function( array &$a ) use ( $mKeys ): void {
+
+	foreach( $mKeys as $mKey )
+		\Nino\Mail::withdraw( $a, $mKey );
+} );
+ninoWarnings();
+
+// Members is off while a deletion has something of Members open: the step is not done - the journal stays, the accounts and their notices stay - and the press with Members on ends it
+$oGroup = static fn( array $client ): string => \Nino\Modules\Crm\Clients::group( (string) $client['number'] );
+$oRow = static fn( array $client ): int => (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM portal_state WHERE name = :name', [ 'name' => 'accounts.'. $oGroup( $client ) ] )[0]['n'];
+$oMake = static function( string $tag ) use ( $kMake, $race ): array {
+
+	$psi = $kMake( $tag. ' Psi' );
+	$omega = $kMake( $tag. ' Omega' );
+	ptAsk( $race, static function( array &$a ) use ( $psi, $omega ): void {
+
+		\Nino\Modules\Members::change( $a, (string) $omega['account']['id'], [ 'group' => \Nino\Modules\Crm\Clients::group( (string) $psi['client']['number'] ) ] );
+		\Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM client_accounts WHERE member_id = :m', [ 'm' => $omega['account']['id'] ] );
+		\Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM client_accounts WHERE member_id = :m', [ 'm' => $psi['account']['id'] ] );
+	} );
+
+	return [ $psi, $omega, [ 'members/changed-'. $psi['account']['id']. '-0', 'members/changed-'. $omega['account']['id']. '-0' ] ];
+};
+$oPress = static fn( array $client ): string => ptAnswer( $race, $raceAdmin, 'crm-clients/delete', [ 'number' => (string) $client['number'], 'confirm' => (string) $client['number'] ] );
+$oFile = ptAsk( $race, static fn( array &$a ): string => \Nino\Filesystem::path( $a, '/data/members.php' ) );
+
+// (a) the journal says that the file of Members could not be read, and an account of the group has no row
+$GLOBALS['ptHold'] = true;
+[ $aPsi, $aOmega, $aKeys ] = $oMake( 'Off A' );
+$oText = (string) file_get_contents( $oFile );
+file_put_contents( $oFile, "<?php return 'broken';\n" );
+clearstatcache();
+$aFirst = $deleteIt( $aPsi['client'] );
+file_put_contents( $oFile, $oText );
+clearstatcache();
+ptSwitch( $race, 'members', false );
+$aOff = $oPress( $aPsi['client'] );
+ptSwitch( $race, 'members', true );
+$aHeld = [ $pmJournal( $race, $aPsi['client'] ), $pmWaiting( $race, $aKeys ), ptAsk( $race, static fn( array &$a ): bool => \Nino\Modules\Members::account( $a, (string) $aOmega['account']['id'] ) !== null ) ];
+$aOn = $oPress( $aPsi['client'] );
+check( 'a deletion whose journal says that the file of Members could not be read is not done while Members is off: the journal stays, the account of the group with no row is still in Members and its notice waits - and the press with Members on takes both notices out and is done',
+	str_starts_with( $aFirst, '200' ) === false && str_starts_with( $aOff, '200' ) === false && $aHeld === [ 1, $aKeys, true ] && str_starts_with( $aOn, '200' ) === true && $pmWaiting( $race, $aKeys ) === [] && $pmJournal( $race, $aPsi['client'] ) === 0 );
+$deleteIt( $aOmega['client'] );
+ninoWarnings();
+
+// (b) a press kept the ids of the group in a row and took the accounts out, and failed at the outbox
+[ $bPsi, $bOmega, $bKeys ] = $oMake( 'Off B' );
+$oText = (string) file_get_contents( $oFile );
+file_put_contents( $oFile, "<?php return 'broken';\n" );
+clearstatcache();
+$deleteIt( $bPsi['client'] );
+file_put_contents( $oFile, $oText );
+clearstatcache();
+FaultFs::on( [ 'rename' => static fn( string $to ): bool => basename( $to ) === 'mail-queue.php' ] );
+$bStuck = $oPress( $bPsi['client'] );
+FaultFs::off();
+ptSwitch( $race, 'members', false );
+$bOff = $oPress( $bPsi['client'] );
+ptSwitch( $race, 'members', true );
+$bHeld = [ $pmJournal( $race, $bPsi['client'] ), $oRow( $bPsi['client'] ), $pmWaiting( $race, $bKeys ) ];
+$bOn = $oPress( $bPsi['client'] );
+check( 'a deletion whose press kept the ids of the group and took the accounts out, and could not write the outbox, is not done while Members is off: the journal and the row stay and both notices wait - and the press with Members on takes the notices out and is done, with the row gone',
+	str_starts_with( $bStuck, '200' ) === false && str_starts_with( $bOff, '200' ) === false && $bHeld === [ 1, 1, $bKeys ] && str_starts_with( $bOn, '200' ) === true && $pmWaiting( $race, $bKeys ) === [] && $pmJournal( $race, $bPsi['client'] ) === 0 && $oRow( $bPsi['client'] ) === 0 );
+$deleteIt( $bOmega['client'] );
+ninoWarnings();
+
+// The step of a deletion with Members off, asked of the class for a group that no client holds: done only where the journal names no account, does not say unread and no row of kept ids names the group - a row that cannot be read is not done
+$gGroup = $oGroup( $aPsi['client'] );
+$gAsk = static fn( array $journal ): bool => ptAsk( $race, static function( array &$a ) use ( $journal ): bool {
+
+	$done = [];
+
+	return \Nino\Modules\CrmPortal\Erasure::finish( $a, $journal, $done );
+} );
+$gPut = static fn( string $value ): int => ptAsk( $race, static fn( array &$a ): int => \Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO portal_state ( name, value ) VALUES ( :name, :value ) ON CONFLICT( name ) DO UPDATE SET value = excluded.value', [ 'name' => 'accounts.'. $gGroup, 'value' => $value ] ) );
+ptSwitch( $race, 'members', false );
+$gNone = $gAsk( [ 'group' => $gGroup, 'members' => [], 'unread' => 0 ] );
+$gUnread = $gAsk( [ 'group' => $gGroup, 'members' => [], 'unread' => 1 ] );
+$gMember = $gAsk( [ 'group' => $gGroup, 'members' => [ '0123456789ab' ], 'unread' => 0 ] );
+$gPut( '["0123456789ab"]' );
+$gRow = $gAsk( [ 'group' => $gGroup, 'members' => [], 'unread' => 0 ] );
+$gPut( 'not json' );
+$gBad = $gAsk( [ 'group' => $gGroup, 'members' => [], 'unread' => 0 ] );
+ptAsk( $race, static fn( array &$a ): int => \Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM portal_state WHERE name = :name', [ 'name' => 'accounts.'. $gGroup ] ) );
+ptSwitch( $race, 'members', true );
+check( 'the step of a deletion with Members off is done where nothing of Members can be open, and not where the journal names an account, says that the file was unread, or a row of kept ids names the group - or cannot be read',
+	$gNone === true && $gUnread === false && $gMember === false && $gRow === false && $gBad === false );
+
+// A client that holds the group takes the row of the ids away with it: the journal of a deletion that a restore left is no business of the step
+$dClient = ptClient( $race, [ 'company' => 'Row Holder Ltd' ] );
+$dGroup = $oGroup( $dClient );
+ptAsk( $race, static fn( array &$a ): int => \Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO portal_state ( name, value ) VALUES ( :name, :value )', [ 'name' => 'accounts.'. $dGroup, 'value' => '["0123456789ab"]' ] ) );
+$dRow = $oRow( $dClient );
+$dAnswer = ptAsk( $race, static function( array &$a ) use ( $dGroup ): bool {
+
+	$done = [];
+
+	return \Nino\Modules\CrmPortal\Erasure::finish( $a, [ 'group' => $dGroup, 'members' => [], 'unread' => 0 ], $done );
+} );
+check( 'the step of a deletion for a group that a client holds is done and takes the row of the kept ids with it',
+	$dRow === 1 && $dAnswer === true && $oRow( $dClient ) === 0 );
+$deleteIt( $dClient );
+
+// The database is held for longer than the connection waits, in a second process: a mail whose key is kept already is queued, and the look at the client that cannot be made is no "the client is gone"
+[ $lc, $la, $ls ] = $anew( 'Locker Mail' );
+@unlink( $signals. '/held-locker' );
+@unlink( $signals. '/release-locker' );
+$locking = $once( [ 'op' => 'locker', 'signals' => $signals ] );
+$gets( $signals. '/held-locker' );
+ninoWarnings();
+$lAnswer = ptAsk( $race, static function( array &$a ) use ( $lc ): string {
+
+	try {
+		return (string) \Nino\Modules\CrmPortal\Mail::problem( $a, $lc, [ 'member_name' => 'Lock', 'member_email' => 'lockermail@client.example' ], 'A report while the file is held', '/portal', 'Agent', gmdate( 'Y-m-d\TH:i:s\Z' ), 9401, true );
+	}
+	catch( \Throwable $e ) {
+		return get_class( $e );
+	}
+} );
+touch( $signals. '/release-locker' );
+$finish( $locking );
+$lState = $pmStates( $race, [ 'crm-portal/problem-9401' ] );
+$lWarnings = ninoWarnings();
+check( 'a mail whose key is kept is queued while the database is held by another process, and the look at the client that the held file refuses does not take it back',
+	$lAnswer === '1' && $lState === [ 'crm-portal/problem-9401' => \Nino\Mail::STATE_WAITING ] );
+ptAsk( $race, static fn( array &$a ): bool => \Nino\Modules\CrmPortal\Mail::withdraw( $a, [ 'crm-portal/problem-9401' ] ) );
+$GLOBALS['ptHold'] = false;
+
+// The client is deleted after the key of a mail is kept and before the mail is queued: the deletion has nothing to take back, and the request that queues the mail takes it back itself
+[ $qc, $qa, $qs ] = $anew( 'Hold Queue' );
+ptArm( $signals, 'before-queue' );
+$queued1 = $once( [ 'op' => 'problem', 'session' => $qs, 'client' => $qc ], '', [ 'PT_HOLD_MAIL' => '1' ] );
+$gets( $signals. '/held-before-queue' );
+$problemId = (int) ( ptRows( $race, 'SELECT id FROM portal_problems WHERE client_id = :c', [ 'c' => $qc['id'] ] )[0]['id'] ?? 0 );
+$queuedDeleted = substr( $deleteIt( $qc ), 0, 3 );
+$keptBefore = array_values( array_filter( $pmRows( $race ), static fn( string $name ): bool => str_starts_with( $name, 'mail.'. \Nino\Modules\Crm\Clients::group( (string) $qc['number'] ). '.' ) ) );
+unlink( $signals. '/hold-before-queue' );
+touch( $signals. '/release-before-queue' );
+$queuedR = $finish( $queued1 );
+check( 'a client that is deleted between the key of its report and the mail: the deletion finds nothing of the mail in the outbox and is done, the request that was held makes the mail and takes it back at once - nothing waits under the key, no text of the client is in the outbox, and no warning was raised',
+	$problemId > 0 && $queuedDeleted === '200' && $queuedR['result'] === '303' && ( $queuedR['warnings'] ?? [ 'none' ] ) === [] && $keptBefore === [] && $pmStates( $race, [ 'crm-portal/problem-'. $problemId ] ) === [ 'crm-portal/problem-'. $problemId => \Nino\Mail::STATE_UNKNOWN ]
+	&& ptAsk( $race, static fn( array &$a ): int => \Nino\Mail::queued( $a )['waiting'] ) === 0 && ptHolding( $race, 'A report of the race, long enough' ) === [] );
+
 touch( $signals. '/stop' );
 proc_close( $process );
 ksort( $seen );
-check( $rounds. ' rounds in which the write of the portal and the deletion of its client run at once, one after the other and the other way round, in two processes with signal files: every answer is true to one of the orders, the deletion is done, no row of a client that is gone is left (accounts, messages, reports, dismissals, records, logbook), no account of its group is left in Members, and no warning was raised - '. json_encode( $seen ), $bad === [] );
+check( $rounds. ' rounds in which the write of the portal and the deletion of its client run at once, one after the other and the other way round, in two processes with signal files and a transport that takes no mail: every answer is true to one of the orders, the deletion is done, no row of a client that is gone is left (accounts, messages, reports, dismissals, records, logbook), no account of its group is left in Members, no mail of it waits in the outbox and no row keeps the key of one, and no warning was raised - '. json_encode( $seen ), $bad === [] );
 
 if( $bad !== [] )
 	echo '  '. implode( "\n  ", array_slice( $bad, 0, 8 ) ). "\n";

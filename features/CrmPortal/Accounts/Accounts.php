@@ -511,9 +511,9 @@ namespace Nino\Modules\CrmPortal {
 		 */
 		public static function removeAccount( array &$appData, int $id, string $memberId ): string {
 
-			// The write transaction first, then Members: its hook '/members/removed' takes the row away in the same transaction, so the account and its row go together. A COMMIT that a reader of the file refuses
-			// leaves the account deleted in Members and its row where it was - a row of an account that is gone, which the lists show as gone and which the next removal or the deletion of the client takes - and the answer
-			// is the one of the removal that was made, since the account is gone ($writes false)
+			// The write transaction first, then Members: its hook '/members/removed' takes the row away in the same transaction, so the account and its row go together. Whatever ends the transaction after the step - a COMMIT that a reader of the file or a foreign key refuses, a transaction that the database takes back itself - leaves the account deleted in Members and the rows that the hook took
+			// away where they were: its row of client_accounts and the rows of portal_dismissals that name it - rows of an account that is gone, which the lists show as gone and which the next removal or the deletion of the client takes - and the answer
+			// is the one of the removal that was made, 'ok', which is true since the account is gone ($writes false)
 			$answer = Write::run( $appData, static function() use ( &$appData, $memberId ): string|false {
 
 				$removed = \Nino\Modules\Members::remove( $appData, $memberId );

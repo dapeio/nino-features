@@ -41,7 +41,9 @@ namespace Nino\Modules {
 	 *
 	 *											Whether an account of Members is signed in is Members' own state, and nothing the kernel's account of the workbench (\Nino\Auth::getCurrentUser()) knows: a member of the portal is no account of the workbench. What a client sets off in
 	 *											the portal is a visitor's request, so its mails to the owner are CLIENT mails of the outbox; the mails the owner sets off at clients (the release of a document, a round mail) are OWNER, which the outbox takes only from an account of the workbench.
-	 *											The mails of Members to the accounts - the invitation, the link, the code - are Members' own and stay as they are.
+	 *											The mails of Members to the accounts - the invitation, the link, the code - are Members' own and stay as they are. What waits in the outbox when a client is deleted or the test phase runs goes with it: the three mails to the owner (their keys
+	 *											are kept in rows of portal_state, see Mail) and the notices of Members to the old addresses of the accounts (Members::withdrawNotices()) are taken out of the outbox by the step of the deletion, which is not done while one of them waits
+	 *											(Erasure); the codes that Members mails to an address stay, they name nobody and lapse with the code.
 	 *
 	 *											init() registers behaviour and writes nothing: the database is opened on first use, never in an init(). It begins with the question every package begins with, whether the core is on, and asks as well whether the package itself is -
 	 *											where a package it requires is not installed it has a problem and is on for nobody, and a call to the places of the core would be refused with a warning at every request.

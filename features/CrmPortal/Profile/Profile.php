@@ -131,8 +131,19 @@ namespace Nino\Modules\CrmPortal {
 			// client that comes between the look and the write is the order deletion first - the id is given once, so the core finds no client with it, answers 'unknown' and nothing is written - and the answer is 404 as it is for a client that is not there. What the
 			// look cannot shut is the removal of the account itself (the owner took the account out of the client) in that time: the one change of the data of a client that the account began is still made
 			// A database that another process holds is no client that is not there: the answer says it is busy, and nothing was written - the change of the core is a transaction that is begun before it writes
+			$dataKey = '';
+
 			try {
 				if( Accounts::holds( Db::pdo( $appData ), (int) $client['id'], (string) $member['id'] ) === false ) {
+					Gate::notFound( $request );
+
+					return;
+				}
+
+				// The key of the mail to the owner is kept before the data are written - the write of the core is a transaction of its own - and in a statement that a held database refuses as it refuses the write; the mail is made after it
+				$dataKey = Mail::dataKey( (int) $client['id'], $input, array_intersect_key( $client, self::FIELDS ), (string) $member['email'] );
+
+				if( Mail::keepIn( $appData, $client, $dataKey ) === false ) {
 					Gate::notFound( $request );
 
 					return;
@@ -183,7 +194,7 @@ namespace Nino\Modules\CrmPortal {
 					$differences[$name] = [ (string) $client[$name], (string) $changed[$name] ];
 
 			if( $differences !== [] )
-				Mail::dataChanged( $appData, $changed, $differences, $member );
+				Mail::dataChanged( $appData, $changed, $differences, $member, 'crm-portal-data-mail', $dataKey );
 
 			// The box of the form: the address the client has is the sign-in address as well - saved first, then a code to it, and the page shows the second step under the note that it was saved. An address the account has already, or none, asks for nothing
 			if( ( $_POST['login'] ?? null ) === '1' && (string) $changed['email'] !== '' && mb_strtolower( (string) $changed['email'], 'UTF-8' ) !== $member['email'] ) {

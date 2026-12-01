@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Nino\Modules\CrmPortal {
 
+	use Nino\Modules\Crm\Db;
 	use Nino\Modules\Crm\Records;
 	use Nino\Modules\Crm\Settings;
 
@@ -146,6 +147,15 @@ namespace Nino\Modules\CrmPortal {
 						return false;
 					}
 
+					// The key of the mail to the owner is kept in this transaction, with the record
+					$number = (string) ( Db::row( $appData, 'SELECT number FROM clients WHERE id = :id', [ 'id' => $clientId ] )['number'] ?? '' );
+
+					if( Mail::keepIn( $appData, [ 'id' => $clientId, 'number' => $number ], Mail::revocationKey( (int) $made['id'] ) ) === false ) {
+						$why = 'parent';
+
+						return false;
+					}
+
 					return $made;
 				} );
 			}
@@ -202,7 +212,7 @@ namespace Nino\Modules\CrmPortal {
 			}
 
 			// The page promises nothing about the mail to the owner except that the revocation is kept; it says so where the mail did not go out
-			$mailed = Mail::revoked( $appData, $record, $client );
+			$mailed = Mail::revoked( $appData, $record, $client, true );
 			self::redirect( $appData, $request, is_int( $mailed ) === true && $mailed > 0 ? 'revoked' : 'nomail' );
 		}
 
