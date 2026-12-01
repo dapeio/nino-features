@@ -1860,6 +1860,9 @@ check( 'the Dashboard tile counts the templates there are now', \Nino\Modules\Pd
 pinFontSizeAllow();
 pinFontSizeDrawn( $appData, $post, $content );
 
+// --- a character above ASCII in every element, whatever the parser makes of the element's content ------------------------
+pinCharacters( $appData, $post, $words, $pdftotext );
+
 // --- the rows of a table by their parity, and the ground of a cell by its own style ------------------------------------
 pinStripeSheet( $appData, $post );
 pinStripeDrawn( $appData, $post, $content );
@@ -1888,6 +1891,122 @@ else {
 ninoDone( $appData );
 
 // --- pins: the font size of an element's own style (named, so that each can be broken on a copy) --------------------
+
+/**
+ *	A character above ASCII that the owner typed arrives as that character: in the text a save stores, in what is named as not printed as it is, in the text the layout reads and in the words of the document -
+ *	in the elements whose content an HTML5 tokenizer reads as plain text (iframe, noembed, noframes, xmp, plaintext) as in any other. Every value is the one for either parser of libxml
+ */
+function pinCharacters( array &$appData, callable $post, callable $words, bool $pdftotext ): void {
+
+	$post( 'pdf/layout/save', [ 'format' => 'a4', 'margins' => [ 20, 20, 20, 20 ], 'font' => 'helvetica', 'size' => 10, 'header' => '', 'footer' => '' ] );
+	$post( 'pdf/templates/save', [ 'key' => 'characters', 'isNew' => true, 'name' => 'Characters', 'tag' => 'information', 'blocks' => [ [ 'type' => 'slot', 'name' => 'rows' ] ] ] );
+
+	// An o umlaut has a place in the code page of the font; a ligature, a Greek capital and an emoji have none and are named. The word on the page is what pdftotext reads of it: the ligature as its two letters, the emoji as the face the transliteration makes of it
+	$characters = [ "\u{E4}" => [ [], "\u{E4}" ], "\u{133}" => [ [ "\u{133}" ], 'ij' ], "\u{3A9}" => [ [ "\u{3A9}" ], '?' ], "\u{1F600}" => [ [ "\u{1F600}" ], ':-D' ] ];
+
+	// The element round the character, the text a save stores, and the text the layout reads of it: a tag that is not listed is its text, a title goes with what it holds, and a plaintext has no end
+	$elements = [
+		'iframe'		=> [ '<iframe>%s</iframe>', '%s', '%s' ],
+		'noembed'		=> [ '<noembed>%s</noembed>', '%s', '%s' ],
+		'noframes'	=> [ '<noframes>%s</noframes>', '%s', '%s' ],
+		'xmp'				=> [ '<xmp>%s</xmp>', '%s', '%s' ],
+		'textarea'	=> [ '<textarea>%s</textarea>', '%s', '%s' ],
+		'title'			=> [ '<title>%s</title>', '', '' ],
+		'section'		=> [ '<section>%s</section>', '%s', '%s' ],
+		'span'			=> [ '<span>%s</span>', '<span>%s</span>', '%s' ],
+		'b'					=> [ '<b>%s</b>', '<b>%s</b>', '%s' ],
+		'p'					=> [ '<p>%s</p>', '<p>%s</p>', '%s' ],
+		'plaintext'	=> [ '<plaintext>%s', '%s', '%s' ],
+	];
+
+	$wrong = [ 'html' => [], 'read' => [], 'named' => [], 'words' => [] ];
+	$count = 0;
+
+	foreach( $characters as $character => [ $named, $word ] ) {
+
+		$character = (string) $character;
+
+		foreach( $elements as $name => [ $markup, $stored, $text ] ) {
+
+			// The first paragraph and the last keep the element off the start of the text, where the parsers differ in a paragraph of their own
+			$html = '<p>a</p>'. sprintf( $markup, $character ). ( $name === 'plaintext' ? '' : '<p>b</p>' );
+			$kept = '<p>a</p>'. ( $stored === '' ? '' : sprintf( $stored, $character ) ). ( $name === 'plaintext' ? '' : '<p>b</p>' );
+			$layout = 'a'. ( $text === '' ? '' : $character ). ( $name === 'plaintext' ? '' : 'b' );
+
+			if( Allow::html( $html ) !== $kept )
+				$wrong['html'][] = $name. ' '. bin2hex( $character );
+
+			if( \Nino\Modules\Pdf\Layout\Html::text( $html ) !== $layout )
+				$wrong['read'][] = $name. ' '. bin2hex( $character );
+
+			if( Pdf::unprintableHtml( $html ) !== ( $text === '' ? [] : $named ) )
+				$wrong['named'][] = $name. ' '. bin2hex( $character );
+
+			$count++;
+
+			if( $pdftotext === true && preg_split( '/\s+/', trim( $words( (string) Pdf::render( $appData, 'characters', [ 'slots' => [ 'rows' => $html ] ] ), '' ) ), -1, PREG_SPLIT_NO_EMPTY ) !== array_values( array_filter( [ 'a', $text === '' ? '' : $word, $name === 'plaintext' ? '' : 'b' ] ) ) )
+				$wrong['words'][] = $name. ' '. bin2hex( $character );
+		}
+	}
+
+	$all = count( $characters ) * count( $elements );
+
+	check( 'a character above ASCII that was typed is that character in the text a save stores, in an iframe, a noembed, a noframes, an xmp, a plaintext, a textarea, a section, a span, a b and a p, and nowhere in a title: an o umlaut, a ligature, a Greek capital, an emoji', $wrong['html'] === [] && $count === $all );
+	check( '...and in the text the layout reads of it, and in what is named as not printed as it is: the ligature, the capital and the emoji, and not the o umlaut', $wrong['read'] === [] && $wrong['named'] === [] );
+
+	if( $pdftotext === true )
+		check( '...and in the words of the document: the o umlaut as it is, the ligature as ij, the capital as ? and the emoji as :-D, each between the words of its paragraphs, and none as the digits of a character reference', $wrong['words'] === [] );
+
+	// A reference the owner typed is the character in an element that holds plain text as in any other; a reference spelled out with its ampersand is the text it spells
+	check( '...a decimal or lower-case hexadecimal reference the owner typed above ASCII is the character it names in an xmp, and a reference spelled out with its ampersand is no character: in a p, a section and an unknown tag it stays the text it spells',
+		Allow::html( '<p>a</p><xmp>&#228;&#x3b1;&#128512;</xmp><p>b</p>' ) === "<p>a</p>\u{E4}\u{3B1}\u{1F600}<p>b</p>" && Allow::html( '<p>a</p><p>&amp;#228;</p>' ) === '<p>a</p><p>&amp;#228;</p>'
+		&& str_contains( Allow::html( '<p>a</p><xmp>&amp;#228;</xmp><p>b</p>' ), "\u{E4}" ) === false && str_contains( Allow::html( '<p>a</p><iframe>&amp;#228;</iframe><p>b</p>' ), "\u{E4}" ) === false
+		&& Allow::html( '<p>a</p><xmp>&#228;</xmp><p>&amp;#228;</p><section>&amp;#228;</section><x-y>&amp;#228;</x-y>' ) === "<p>a</p>\u{E4}<p>&amp;#228;</p>&amp;#228;&amp;#228;" );
+
+	// A control character U+0080 to U+009F is in every element what the parser makes of its reference in a p: itself, or the character of Windows-1252 that a browser reads for it (a dash for U+0096), and nothing else.
+	// One that the tokenizer maps (U+0080, U+0096, U+009F) and one it does not (U+0081)
+	$badControls = [];
+
+	foreach( [ "\u{80}", "\u{81}", "\u{96}", "\u{9F}" ] as $control ) {
+
+		$made = Allow::html( '<p>x'. $control. 'y</p>' );
+		$result = (string) preg_replace( '#^<p>x(.*)y</p>$#su', '$1', $made );
+		$windows = (string) @iconv( 'Windows-1252', 'UTF-8', chr( mb_ord( $control, "UTF-8" ) ) );
+
+		if( in_array( $result, [ $control, $windows ], true ) === false )
+			$badControls[] = 'p '. bin2hex( $control ). ' '. bin2hex( $result );
+
+		foreach( [ '<p>a</p><xmp>x'. $control. 'y</xmp>' => '<p>a</p>x'. $result. 'y', '<p>a</p><iframe>'. $control. '</iframe><p>b</p>' => '<p>a</p>'. $result. '<p>b</p>', '<table><tr><td>'. $control. '</td></tr></table>' => '<table><tr><td>'. $result. '</td></tr></table>' ] as $html => $kept ) {
+
+			$stored = Allow::html( $html );
+
+			if( $stored !== $kept || Allow::html( $stored ) !== $stored || preg_match( '//u', $stored ) !== 1 )
+				$badControls[] = 'stored '. bin2hex( $control ). ' '. bin2hex( $html ). ' '. bin2hex( $stored );
+		}
+
+		if( Allow::html( $made ) !== $made || preg_match( '//u', $made ) !== 1 )
+			$badControls[] = 'second pass '. bin2hex( $control );
+
+		// What is named is what stands in the result and is not printed as it is: a control character is, a character of Windows-1252 is not
+		$named = $result === $control ? [ $control ] : [];
+
+		if( Pdf::unprintableHtml( '<p>x'. $control. 'y</p>' ) !== $named || Pdf::unprintableHtml( '<p>a</p><xmp>'. $control. '</xmp>' ) !== $named || \Nino\Modules\Pdf\Layout\Html::text( '<p>a</p><xmp>x'. $control. 'y</xmp>' ) !== 'ax'. $result. 'y' )
+			$badControls[] = 'named '. bin2hex( $control );
+	}
+
+	check( '...a control character U+0080, U+0081, U+0096 or U+009F is in an xmp, an iframe and a cell what it is in a p - itself or the character of Windows-1252 for it, nothing else - in what a save stores, in what the layout reads and in what is named as not printed as it is, and a second pass over it changes nothing', $badControls === [] );
+
+	// No text of the document is invalid UTF-8, the text of the DOM that the layout reads included: a reference to a surrogate is no character
+	$surrogates = [ Allow::html( '<p>a</p><xmp>x&#xD800;y&#xDFFF;z</xmp><iframe>&#55357;</iframe>' ), Allow::html( '<p>x&#xD800;y</p>' ) ];
+	$dom = Allow::body( '<p>a</p><xmp>x&#xD800;y&#xDFFF;z</xmp><iframe>&#55357;</iframe>' )?->textContent;
+	check( '...and a reference to a surrogate, that is no character, leaves a text that is UTF-8, in what a save stores and in the DOM that the layout reads, and the letters round it', is_string( $dom ) === true && preg_match( '//u', $dom ) === 1 && str_contains( $dom, 'x' ) === true && str_contains( $dom, 'z' ) === true
+		&& preg_match( '//u', $surrogates[0] ) === 1 && preg_match( '//u', $surrogates[1] ) === 1 && str_contains( $surrogates[0], 'x' ) === true && str_contains( $surrogates[0], 'z' ) === true && Allow::html( $surrogates[0] ) === $surrogates[0] );
+
+	// The way a text is stored
+	[ $status ] = $post( 'pdf/blocks/save', [ 'key' => 'frame', 'isNew' => true, 'title' => 'Frame', 'html' => "<p>a</p><iframe src=\"https://example.org/\">\u{133}</iframe><noframes>\u{3A9}</noframes>" ] );
+	check( '...a text with a character in an iframe is stored with the character, the one the save answers and the one a fresh read holds', $status === 200 && Pdf::blocks( $appData )['frame']['html'] === "<p>a</p>\u{133}\u{3A9}" );
+	$post( 'pdf/blocks/delete', [ 'key' => 'frame' ] );
+}
 
 /**
  *	What Allow keeps of a font-size: the elements that read it, the units, the range, the baits

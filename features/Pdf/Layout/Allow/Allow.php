@@ -56,8 +56,17 @@ namespace Nino\Modules\Pdf\Layout {
 	 *										stored is what the engine will read - and what an editor shows after a
 	 *										save. The parse is the engine's: the text is handed to libxml as
 	 *										numeric entities, which is the way a UTF-8 string reaches its HTML
-	 *										parser unchanged without an envelope of markup around it, and the
-	 *										document is what the parser puts in the body.
+	 *										parser as it is, without an envelope of markup around it - and where
+	 *										the parser keeps such an entity as text (an iframe's content), it is
+	 *										decoded after the parse - and the document is what the parser puts in
+	 *										the body.
+	 *
+	 *										A character from U+0080 to U+009F is what the parser makes of its
+	 *										reference in an ordinary element, in every element: itself under
+	 *										libxml 2.9, and under a parser that reads references as HTML5 does
+	 *										the character of Windows-1252 (a dash for U+0096; itself for U+0081,
+	 *										U+008D, U+008F, U+0090 and U+009D) - that is what is stored and
+	 *										printed then, and a second pass over it changes nothing.
 	 *
 	 *										The string written out is data, not a view: it is the tags of the
 	 *										list round the text the person typed.
@@ -102,6 +111,9 @@ namespace Nino\Modules\Pdf\Layout {
 		// Elements with no content and no closing tag
 		private const array VOID = [ 'br', 'hr', 'img' ];
 
+		// The characters that reach the parser as a numeric character reference: every one above ASCII but the surrogates, which no text of UTF-8 holds (see body() and _references())
+		private const array REFERENCES = [ 0x80, 0xD7FF, 0, 0x1FFFFF, 0xE000, 0x10FFFF, 0, 0x1FFFFF ];
+
 		/**
 		 *	The body of a text, parsed and cleaned
 		 *
@@ -126,7 +138,7 @@ namespace Nino\Modules\Pdf\Layout {
 
 			$previous = libxml_use_internal_errors( true );
 			$doc = new \DOMDocument();
-			$doc->loadHTML( (string) mb_encode_numericentity( $html, [ 0x80, 0x10FFFF, 0, 0x1FFFFF ], 'UTF-8' ), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_HTML_NODEFDTD );
+			$doc->loadHTML( (string) mb_encode_numericentity( $html, self::REFERENCES, 'UTF-8' ), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_HTML_NODEFDTD );
 			libxml_clear_errors();
 			libxml_use_internal_errors( $previous );
 
@@ -135,7 +147,8 @@ namespace Nino\Modules\Pdf\Layout {
 			if( $body instanceof \DOMElement === false )
 				return null;
 
-			self::_clean( $body );
+			$literal = [];
+			self::_clean( $body, $literal );
 
 			return $body;
 		}
@@ -158,10 +171,11 @@ namespace Nino\Modules\Pdf\Layout {
 		 *	The children of a node held to the list: what is not listed is unwrapped or removed, in place
 		 *
 		 *	@param		\DOMNode	$parent
+		 *	@param		array 		&$literal			(reference) Per element name, whether the parser leaves a character reference in its text as it is (see _literal()); under no name, what it makes of the control characters
 		 *
 		 *	@return 	void
 		 */
-		private static function _clean( \DOMNode $parent ): void {
+		private static function _clean( \DOMNode $parent, array &$literal ): void {
 
 			foreach( iterator_to_array( $parent->childNodes ) as $child ) {
 
@@ -182,7 +196,8 @@ namespace Nino\Modules\Pdf\Layout {
 					continue;
 				}
 
-				self::_clean( $child );
+				self::_references( $child, $literal );
+				self::_clean( $child, $literal );
 
 				if( isset( self::TAGS[$tag] ) === false ) {
 
@@ -195,6 +210,104 @@ namespace Nino\Modules\Pdf\Layout {
 
 				self::_attributes( $child, $tag );
 			}
+		}
+
+		/**
+		 *	The characters above ASCII in the text of an element, as the characters they are - a control character U+0080 to U+009F as what the parser makes of its reference in ordinary text (_controls())
+		 *
+		 *	body() hands every character above ASCII to the parser as a numeric character reference. A parser that reads the content of an
+		 *	iframe, a noembed, a noframes, an xmp and a plaintext as plain text (libxml 2.14 and later; measured with 2.15.2, against 2.9.14 that
+		 *	reads it as HTML) keeps the reference there as the text it is, and the layout would print "&#307;" and a save would store it. The
+		 *	parser is asked, once per element name and body, whether it keeps a reference in the text of this element (_literal()), and only
+		 *	where it does the references of the text nodes are decoded with the same map that wrote them. Where it reads them, nothing is
+		 *	touched: a text that spells a reference out ("&amp;#228;") stays what the parser made of it.
+		 *	No list of elements and no version of the parser is asked.
+		 *
+		 *	@param		\DOMElement	$element
+		 *	@param		array 		&$literal			(reference) Per element name, the answer of _literal(); under "\0controls", which is no name of an element, the answer of _controls()
+		 *
+		 *	@return 	void
+		 */
+		private static function _references( \DOMElement $element, array &$literal ): void {
+
+			foreach( $element->childNodes as $node ) {
+
+				if( $node instanceof \DOMText === false )
+					continue;
+
+				$text = mb_decode_numericentity( $node->data, self::REFERENCES, 'UTF-8' );
+
+				if( $text === $node->data )
+					continue;
+
+				$name = strtolower( $element->nodeName );
+				$literal[$name] ??= self::_literal( $name );
+
+				if( $literal[$name] === false )
+					return;
+
+				// A control character is what the parser makes of its reference in an ordinary element (see _controls())
+				if( preg_match( '/[\x{80}-\x{9F}]/u', $text ) === 1 )
+					$text = strtr( $text, $literal["\0controls"] ??= self::_controls() );
+
+				$node->data = $text;
+			}
+		}
+
+		/**
+		 *	What the parser makes of the references &#128; to &#159; in an ordinary element, as a list from the control character to it
+		 *
+		 *	libxml 2.9 reads them as the control characters, the tokenizer of libxml 2.14 and later as the characters of Windows-1252, a dash for &#150;
+		 *	(measured with 2.9.14 and 2.15.2). No table is kept: the parser answers. Where it does not answer with 32 characters, the list is empty and
+		 *	a control character stays what it is.
+		 *
+		 *	@return 	array 										[ control character => character ]
+		 */
+		private static function _controls(): array {
+
+			$previous = libxml_use_internal_errors( true );
+			$doc = new \DOMDocument();
+			$doc->loadHTML( implode( '', array_map( static fn( int $code ): string => '&#'. $code. ';', range( 0x80, 0x9F ) ) ), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_HTML_NODEFDTD );
+			libxml_clear_errors();
+			libxml_use_internal_errors( $previous );
+
+			$made = mb_str_split( (string) $doc->getElementsByTagName( 'body' )->item( 0 )?->textContent, 1, 'UTF-8' );
+
+			if( count( $made ) !== 32 )
+				return [];
+
+			$list = [];
+
+			foreach( $made as $at => $character )
+				$list[(string) mb_chr( 0x80 + $at, 'UTF-8' )] = $character;
+
+			return $list;
+		}
+
+		/**
+		 *	Whether the parser leaves a numeric character reference in the text of an element as the text it is
+		 *
+		 *	Asked of the parser with a text of its own, the element left open: the content of a plaintext has no end, and an end tag in it would be its text.
+		 *	The answer is no where the name is no plain tag name, where the parser makes no element of it and where the text is neither the reference as it stands nor the character: nothing is decoded then
+		 *
+		 *	@param		string		$name
+		 *
+		 *	@return 	bool
+		 */
+		private static function _literal( string $name ): bool {
+
+			if( preg_match( '/^[a-z][a-z0-9]*$/D', $name ) !== 1 )
+				return false;
+
+			$previous = libxml_use_internal_errors( true );
+			$doc = new \DOMDocument();
+			$doc->loadHTML( '<'. $name. '>&#228;', LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_HTML_NODEFDTD );
+			libxml_clear_errors();
+			libxml_use_internal_errors( $previous );
+
+			$element = $doc->getElementsByTagName( $name )->item( 0 );
+
+			return $element !== null && $element->textContent === '&#228;';
 		}
 
 		/**
