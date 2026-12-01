@@ -1536,4 +1536,23 @@ check( 'the list tells an own theme whose key an installed theme has what that t
 	$sameKeys === [ 'own:dupe' => 'uploaded', 'own:nino' => 'shipped' ] && $outcome === [ 'dupe' => [ 409, 'themes_upload_exists' ], 'nino' => [ 409, 'themes_upload_taken_shipped' ] ] && upFiles( $installedDir ) === $installedBefore && $installedBefore !== [] );
 
 
+echo "\nM. The copy of every theme the feature brings\n";
+
+// a copy carries the words of its source: a theme of the feature whose copy cannot be exported is a theme that cannot be made one's own and sent on
+$site = upSite();
+$_SESSION = [];
+$shipped = array_map( 'basename', (array) glob( dirname( __DIR__ ). '/themes/*', GLOB_ONLYDIR ) );
+$kept = [];
+
+foreach( $shipped as $key ) {
+
+	[ $made, $copy ] = upCall( $site, 'themes/duplicate', [ 'theme' => $key, 'name' => 'Copy of '. $key ] );
+	[ $dry, $said ] = upCall( $site, 'themes/export', [ 'theme' => (string) ( $copy['theme'] ?? '' ), 'check' => true ] );
+	[ $file, $bytes ] = upCall( $site, 'themes/export', [ 'theme' => (string) ( $copy['theme'] ?? '' ) ] );
+	$kept[$key] = [ $made, $dry, is_array( $said ) === true ? ( $said['code'] ?? 'ok' ) : 'none', $file, is_string( $bytes ) === true && $bytes !== '' ];
+}
+
+check( 'the copy of each theme the feature brings is exported: the check of the export answers 200 and the file is sent - '. implode( ', ', $shipped ),
+	$shipped !== [] && in_array( 'nino', $shipped, true ) === true && array_values( array_unique( array_map( 'json_encode', $kept ) ) ) === [ json_encode( [ 200, 200, 'ok', 200, true ] ) ] );
+
 ninoDone( $site );

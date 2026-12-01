@@ -34,8 +34,6 @@ Ein Theme zeigt sich auf einer Seite, die aus Komponenten gebaut ist. Die Starts
 
 Ein Theme aus einem Paket wird nie überschrieben; **Als eigenes Theme speichern** und **Duplizieren** in seinen **Einstellungen** machen ein eigenes Theme daraus.
 
-Die Beschreibung von „Nino“ ist länger als 240 Zeichen, und eine Kopie trägt sie mit. Das Theme lässt sich erst exportieren, wenn Du die Beschreibung kürzt (siehe [Die Angaben des Pakets](#die-angaben-des-pakets)).
-
 ## Farben und Schriften
 
 1. Öffne im Editor die Gruppe **Marke**. **Farben** ist offen; schreibe in **Markenfarbe 1** eine Farbe, etwa `#b8321c`. Die Zeile darunter nennt den Kontrast der Schrift darauf.
@@ -90,7 +88,7 @@ Um das Theme bei der Arbeit zu sehen, drücke in der Leiste des Editors **Auf We
 
 **Speichern** schreibt die Felder. Das Bild wird sofort geschrieben, wenn Du es wählst. Ein Katalog zeigt jedes Theme an seinem Bild und nimmt keines ohne.
 
-Vor **Exportieren** prüft der Editor das Paket. Solange etwas nicht stimmt, sagt der Knopf warum: „Nicht exportierbar: ...“. Meist ist es die Beschreibung einer Kopie von „Nino“, und der Satz sagt, dass der Wert „description“ höchstens 240 Zeichen hat. Schreibe einen eigenen Satz, speichere, und die Prüfung besteht.
+Vor **Exportieren** prüft der Editor das Paket. Solange etwas nicht stimmt, sagt der Knopf warum: „Nicht exportierbar: ...“. Meist ist es eine Beschreibung von mehr als 240 Zeichen, und der Satz sagt, dass der Wert „description“ höchstens 240 Zeichen hat. Kürze sie, speichere, und die Prüfung besteht.
 
 ## Export und Probe in einem anderen Projekt
 

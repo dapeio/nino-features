@@ -34,8 +34,6 @@ A theme shows on a page that is built from components. The start page and the co
 
 A theme from a package is never overwritten; **Save as own theme** and **Duplicate** in its **Settings** make an own theme of it.
 
-The description of "Nino" is longer than 240 characters, and a copy carries it. The theme cannot be exported until you shorten the description (see [Settings of the package](#settings-of-the-package)).
-
 ## Colours and fonts
 
 1. In the editor open the group **Brand**. **Colours** is open; write a colour in **Brand colour 1**, for example `#b8321c`. The line below it tells the contrast of the text on it.
@@ -90,7 +88,7 @@ Open the editor of your theme and open **Settings**.
 
 **Save** writes the fields. The picture is written at once, when you choose it. A catalogue shows every theme by its picture and takes none without one.
 
-Before **Export** the editor checks the package. While something is wrong, the button says why: "Not exportable: ...". The description of a copy of "Nino" is the usual cause, and the sentence says that the description of the theme has at most 240 characters. Write your own sentence, save, and the check passes.
+Before **Export** the editor checks the package. While something is wrong, the button says why: "Not exportable: ...". A description of more than 240 characters is the usual cause, and the sentence says that the description of the theme has at most 240 characters. Shorten it, save, and the check passes.
 
 ## Export and try it elsewhere
 
