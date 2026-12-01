@@ -77,7 +77,7 @@ namespace Nino\Modules\Pdf\Layout {
 		/**
 		 *	The characters of a text that encode() does not print as they are: one it turns into others (an l with a stroke into l, a face into :-) ), one it turns into a question mark, and one it drops (the soft hyphen,
 		 *	the zero width characters, a control character). A character is printed as itself where what encode() makes of it is one byte that is the character in the code page - the question is put to encode() itself, so that
-		 *	there is no second set of rules. The space, the tab, the line feed and the carriage return are blanks: the layout prints each as a space. The form feed is no such blank - the layout drops it from the text of a token and sets a space for it in an input - so it is named. What a font of the project lacks of the code page is not asked here
+		 *	there is no second set of rules. The space, the tab, the line feed and the carriage return are blanks: the layout prints each as a space. The form feed is no such blank on every server - the HTML parser of an older libxml drops it from the text of a token, and an input sets a space for it - so it is named. What a font of the project lacks of the code page is not asked here
 		 *
 		 *	@param		string		$text					UTF-8; the bytes that are none are the replacement character
 		 *
@@ -106,7 +106,7 @@ namespace Nino\Modules\Pdf\Layout {
 
 				$ansi = self::encode( $char );
 
-				// encode() keeps the form feed, and the layout does not print it as itself on every way a text goes in (measured: gone from a token, a space in an input)
+				// encode() keeps the form feed, and the layout does not print it as itself on every way a text goes in (measured: gone from a token with libxml 2.9 and a space with a parser that takes it for a blank, a space in an input)
 				$printed[$char] = strlen( $ansi ) === 1 && @iconv( 'WINDOWS-1252', 'UTF-8', $ansi ) === $char && $char !== "\f";
 
 				if( $printed[$char] === false )

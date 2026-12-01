@@ -515,11 +515,19 @@ foreach( $controls as $point ) {
 	foreach( [ 'tokens' => [ [ 'tokens' => [ 'name' => 'a'. $char. 'b' ] ], '(Hello a b' ], 'inputs' => [ [ 'tokens' => [ 'name' => 'X' ], 'inputs' => [ 'note' => 'a'. $char. 'b' ] ], '(a b)' ] ] as $way => [ $given, $space ] )
 		$arrives[$way] = str_contains( $stream = $content( (string) Pdf::render( $appData, 'offer-one', $given ), 0 ), $space ) || ( $way === 'inputs' && str_contains( $stream, '(a) Tj' ) && str_contains( $stream, '(b) Tj' ) );
 
+	// The form feed in a token is the HTML parser's of the server: libxml 2.9 drops it, a parser that reads HTML as the browsers do takes it for a blank. It is named on every server, and asked on its own below
+	if( $point === 0x0C ) {
+		$feed = $arrives;
+		continue;
+	}
+
 	if( ( $arrives['tokens'] && $arrives['inputs'] ) !== ( Pdf::unprintable( $char ) === [] ) )
 		$notSpace[] = sprintf( 'U+%04X', $point );
 }
 
-check( 'of the '. count( $controls ). ' control characters of the code points 0 to 1F, 7F and 80 to 9F exactly the tab, the line feed and the carriage return arrive as a space or a line break on both ways - and so are not named - and every other is named: the form feed is gone from a token', $notSpace === [] && Pdf::unprintable( "\f" ) === [ "\f" ] && Pdf::unprintable( "\t\n\r " ) === [] );
+check( 'of the '. count( $controls ). ' control characters of the code points 0 to 1F, 7F and 80 to 9F exactly the tab, the line feed and the carriage return arrive as a space or a line break on both ways - and so are not named - and every other is named'. ( $notSpace === [] ? '' : ' (not so: '. implode( ' ', $notSpace ). ')' ), $notSpace === [] && Pdf::unprintable( "\t\n\r " ) === [] );
+check( '...the form feed is named whatever the HTML parser of the server makes of it in a token - gone, or a space - for an input sets a space for it and no way prints it as itself', Pdf::unprintable( "\f" ) === [ "\f" ] && ( $feed['inputs'] ?? false ) === true
+	&& ( ( $feed['tokens'] ?? false ) === true || str_contains( $content( (string) Pdf::render( $appData, 'offer-one', [ 'tokens' => [ 'name' => "a\fb" ] ] ), 0 ), '(Hello ab' ) === true ) );
 
 // The substitute character of mbstring is the caller's: unprintable() changes it for the length of the call and gives back the value that was there
 $kept = [];

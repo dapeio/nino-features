@@ -371,7 +371,7 @@ namespace Nino\Modules {
 		 *	the code page has is one byte and stands as itself, and any other is written as what the encoder makes of it - the letters iconv has for it (an l with a stroke is an l, a face is :-) ), a question mark where it has none,
 		 *	nothing for the soft hyphen, the zero width characters and the control characters. A caller whose text is the books asks first and refuses what it cannot have printed in other letters than it was written.
 		 *	The answer is the encoder's own: each character is put to \Nino\Modules\Pdf\Layout\Text::encode(), and it is named where what comes out is not that character in one byte. The space, the tab, the line feed and
-		 *	the carriage return are blanks, which the layout prints as a space, and are not named; the form feed is named, for a token drops it and an input sets a space for it. What a TrueType file of the project lacks of the code page is no question of the encoder and is not named, nor is a token that the layout takes out
+		 *	the carriage return are blanks, which the layout prints as a space, and are not named; the form feed is named, for the HTML parser of an older libxml drops it from a token and an input sets a space for it. What a TrueType file of the project lacks of the code page is no question of the encoder and is not named, nor is a token that the layout takes out
 		 *	because nobody has it. What is no UTF-8 is the replacement character, once, wherever a sequence of bytes is none
 		 *
 		 *	@param		string		$text					UTF-8
