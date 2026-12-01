@@ -145,10 +145,11 @@ const words = {
 	// A page that has lost the call of its head or of its foot, and the way to put it back
 	[ 'header', 'footer' ].forEach( function( key ) { [ 'missing-', 'restore-', 'restored-' ].forEach( function( kind ) { asked.add( 'frame/'+ kind+ key ) } ) } );
 	// The dialog that gives a frame its block, and what is said of the choice, in the words of the side that is chosen for
-	[ 'header', 'footer' ].forEach( function( key ) { [ 'choose-title', 'pick-note', 'changed', 'none', 'confirm-title', 'confirm-message', 'chosen', 'undone' ].forEach( function( kind ) { asked.add( 'frame/'+ kind+ '-'+ key ) } ) } );
+	[ 'header', 'footer' ].forEach( function( key ) { [ 'choose-title', 'pick-note', 'changed', 'none', 'confirm-title', 'confirm-message', 'confirm-free', 'chosen', 'undone' ].forEach( function( kind ) { asked.add( 'frame/'+ kind+ '-'+ key ) } ) } );
 	// The tab of the frames says what it does in the word of the side of the frame: made, edited, renamed, deleted, kept as a block, and the block that replaces the standard one
 	[ 'header', 'footer' ].forEach( function( key ) { [ 'created', 'edit-of', 'edit', 'choose', 'choose-of', 'undo', 'undo-of', 'adopt', 'rename-of', 'rename-title', 'renamed', 'remove-of', 'remove-title', 'remove-message', 'remove-used', 'removed', 'adopt-of', 'adopt-message', 'insert', 'insert-of', 'confirm-message' ].forEach( function( kind ) { asked.add( 'frame/'+ kind+ '-'+ key ) } ); asked.add( 'frame/confirm-message-'+ key+ '-standard' ) } );
 	// The main button of the tab says the word of the side that is chosen, and the question about a language that has no text one of two sentences
+	asked.add('frame/confirm-nolegal');
 	[ 'frame/new', 'frame/new-header', 'frame/new-footer', 'frame/adopt-gaps-message', 'frame/adopt-gaps-own' ].forEach( function( key ) { asked.add( key ) } );
 	// The two pages whose button to delete is shut, each with its reason, and the word the server puts behind the name of a copy in the language of each name
 	[ 'home', 'not-found', 'runtime' ].forEach( function( key ) { asked.add( 'list/locked-'+ key ) } );
@@ -162,6 +163,15 @@ const words = {
 	const missing = Array.from( asked ).filter( function( key ) { return words.en['/_admin/builder/'+ key] === undefined || words.de['/_admin/builder/'+ key] === undefined } );
 
 	check( 'A. every word the script asks for - '+ asked.size+ ' of them - is a fill of the panel in both interface languages', missing.length === 0 && asked.size > 20 );
+	// The word after a new frame is made names the way to a page that shows it - the place where a page chooses its frames - in each language of the panel
+	const created = [ 'de', 'en' ].every( function( lang ) { return [ 'header', 'footer' ].every( function( side ) {
+
+		const said = String( words[lang]['/_admin/builder/frame/created-'+ side] ), label = String( words[lang]['/_admin/builder/frames/page'] );
+
+		return label !== 'undefined' && said.indexOf( label ) !== -1 && said.indexOf('%s') !== -1;
+	} ) } );
+
+	check( 'A. the word that follows a new header or footer names the place where a page chooses its frames, in the words of both languages of the panel', created === true );
 	check( 'A. every question the panel asks has a title, a word of the panel or of the workbench', dialogsWithoutTitle( [ path.join( featureDir, 'assets/admin.js' ) ] ).length === 0, dialogsWithoutTitle( [ path.join( featureDir, 'assets/admin.js' ) ] ).join() );
 	check( 'A. a dialog of the panel takes its width from the size the workbench gives it: no call names a class of a dialog, and the stylesheet gives no dialog a width', /nino-admin-dialog--/.test( script ) === false && /dialog[^{}]*\{[^}]*\bwidth\s*:/.test( fs.readFileSync( path.join( featureDir, 'assets/admin.css' ), 'utf8' ) ) === false );
 	check( 'A. no fill of the panel is left without a reader, the same fills stand in both languages and a placeholder is the same in both', Object.keys( words.en ).filter( function( key ) {

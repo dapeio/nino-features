@@ -217,6 +217,7 @@
 			name : name,
 			standard : frame.default === true,
 			locked : frame.locked === true,
+			free : frame.free === true,
 			opener : opener,
 			dir : F.data.dir ?? '',
 			load : function( done ) { call( 'framechoices', { template : frame.template }, done ) },

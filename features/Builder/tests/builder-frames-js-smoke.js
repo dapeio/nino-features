@@ -513,7 +513,7 @@ function world( options ) {
 	const question = w.questions[w.questions.length - 1];
 
 	check( 'B. the whole frame goes by the choice, so it is asked first - destructive - and the question of the standard frame says the side and the block, not the name of the frame - which is the side - a second time',
-		question !== undefined && question.level === 'destructive' && question.options.message === W( 'frame/confirm-message-header-standard', 'soft' ) && question.options.message.indexOf( W('frame/header') ) === question.options.message.lastIndexOf( W('frame/header') ) );
+		question !== undefined && question.level === 'destructive' && question.options.message === W( 'frame/confirm-free-header', 'soft' ) && question.options.message.indexOf( W('frame/header') ) === question.options.message.lastIndexOf( W('frame/header') ) );
 
 	check( 'B. only the answer yes asks the server to write: the template, the key, the stamp of the frame the list saw and the language, and no tree, no words, no right',
 		w.asked('builder/framechoose').length === 0 && ( question.options.onChoose( true ), w.asked('builder/framechoose').length === 1 )
@@ -548,7 +548,28 @@ function world( options ) {
 	const plainQuestion = askedFor( shut, 'header-landing', 'Landing' );
 
 	check( 'B. the question of a frame that holds parts the account may not write says in one sentence that they go and that "Undo" brings them back; the question of a frame without them does not',
-		shopQuestion === W( 'frame/confirm-message-header', 'shop', 'mine' ) + ' '+ W('frame/confirm-locked') && plainQuestion === W( 'frame/confirm-message-header', 'Landing', 'mine' ) && W('frame/confirm-locked').indexOf('. ') === -1 );
+		shopQuestion === W( 'frame/confirm-free-header', 'mine' ) + ' '+ W('frame/confirm-locked') && plainQuestion === W( 'frame/confirm-message-header', 'Landing', 'mine' ) && W('frame/confirm-locked').indexOf('. ') === -1 );
+
+	// a frame of free HTML has a question of its own - what goes, once, and that "Undo" brings it back, once - and the footer carries the sentence about the legal pages, whatever block is chosen; the header does not
+	const freeList = function( side ) { return answer( { frames : FRAMES.map( function( frame ) { return frame.key === side ? Object.assign( {}, frame, { block : false, editor : false, free : true, undo : false } ) : frame } ) } ) };
+	const freeQuestion = function( side, extra ) {
+
+		const x = world( { list : freeList( side ) } );
+
+		x.show('#builder/frames');
+		fire( x.named( x.row( side ), W( 'frame/choose-'+ side ) ), 'click' );
+		x.asked('builder/framechoices')[0].callback( { status : 200, responseJSON : { blocks : [ entry( 'mine', 'project', 'project', 'Project', Object.assign( { category : side }, extra ?? {} ) ) ], categories : [] }, getAllResponseHeaders : function() { return 'x' } } );
+		fire( findAll( x.dialog(), function( el ) { return el.tagName === 'BUTTON' && el.className.indexOf('nino-admin-pick-item') !== -1 } )[0], 'click' );
+
+		return x.questions[x.questions.length - 1].options.message;
+	};
+	const sentence = W('frame/confirm-nolegal');
+
+	check( 'B. the question of a footer of free HTML says that the free HTML is replaced and goes with its texts and links, and that "Undo" brings it back - each once - and carries the sentence about the legal pages once, whatever block is chosen; the question of a header of free HTML has no such sentence, and a frame that holds a block has the question it had',
+		freeQuestion( 'footer' ) === W( 'frame/confirm-free-footer', 'mine' )+ ' '+ sentence && freeQuestion( 'footer', { legal : true } ) === freeQuestion( 'footer' ) && freeQuestion( 'footer' ).split( sentence ).length === 2
+		&& freeQuestion( 'header' ) === W( 'frame/confirm-free-header', 'mine' ) && freeQuestion( 'header' ).indexOf( sentence ) === -1
+		&& W( 'frame/confirm-free-header', 'x' ).split('Undo').length === 2 && W( 'frame/confirm-free-footer', 'x' ).split('Undo').length === 2
+		&& named.questions[named.questions.length - 1].options.message === W( 'frame/confirm-message-header', 'Landing', 'mine' ) && question.options.message.indexOf( sentence ) === -1 );
 
 	// the frame was saved elsewhere meanwhile: the server says so with its own code - the list says it in words and is drawn again, and nothing is forced
 	const chose = w.asked('builder/framechoose')[0];
@@ -622,7 +643,9 @@ function world( options ) {
 
 	w.reply( 200, { key : 'footer-fuss-der-landung', template : 'frame-footer-fuss-der-landung', side : 'footer' } );
 
-	check( 'C. the frame that was made is told in the word of its side and is open in the editor by its address', w.said.indexOf( W( 'frame/created-footer', 'Fuß der Landung' ) ) !== -1 && w.state.hash === '#builder/frames/footer-fuss-der-landung' );
+	check( 'C. the frame that was made is told in the word of its side - with the word that no page shows it yet and the place where a page chooses it - and is open in the editor by its address',
+		w.said.indexOf( W( 'frame/created-footer', 'Fuß der Landung' ) ) !== -1 && w.state.hash === '#builder/frames/footer-fuss-der-landung'
+		&& [ 'header', 'footer' ].every( function( side ) { return W( 'frame/created-'+ side, 'x' ).indexOf( W('frames/page') ) !== -1 && W( 'frame/created-'+ side, 'x' ).indexOf('x') !== -1 } ) );
 
 	// a refusal is said at its field and the dialog stays
 	const again = world();

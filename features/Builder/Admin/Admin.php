@@ -1739,7 +1739,7 @@ namespace Nino\Modules\Builder {
 		/**
 		 *	A frame given a block of its kind: the block that stands in the frame is the one that is chosen - the kind of it, where it comes from and the rule of the kernel are asked of
 		 *	\Nino\Blocks, never of the request, which names only the frame and the key - and the frame is written as the editor of the frames writes it, with the words of the block
-		 *	under the ids it has in the frame. The last state is kept, so that the choice can be taken back
+		 *	under the ids it has in the frame. A frame that holds no block on its top level - free HTML - is replaced as a whole. The last state is kept, so that the choice can be taken back
 		 */
 		public static function apiFrameChoose( array &$appData, array &$request ): void {
 
@@ -1769,19 +1769,28 @@ namespace Nino\Modules\Builder {
 				return;
 			}
 
-			$at = Custom::frameRoot( $nodes );
-
-			if( $at === null ) {
-				self::_fail( $request, [ 409, 'the frame holds no block', 'builder_unreadable', [ Store::shown( $template ), '' ], 'template' ] );
-				return;
-			}
-
 			// The frame stands on the id of the block and nothing else stands in it: the words of the block are the frame's under the same ids. The component that stood first in it - the root the frame
 			// is kept as a block by - is replaced: its ids are free for the new block, which comes in with its own picture where it has one, else the placeholder
 			$registry = \Nino\Components::components( $appData );
-			$free = Tree::taken( [ $nodes[$at] ], $registry, [] );
-			$tree = $nodes;
-			$tree[$at] = $block['tree'][0];
+
+			// A frame that holds a block on its top level has its first component replaced - the root the frame is kept as a block by, which is the block in the usual frame - and what stands round it stays. A frame that holds none - free HTML, calls that are none of a block, nothing
+			// at all - is replaced as a whole: the file is the block and nothing of the old markup, for a piece of it would stand in the middle of the free HTML, which no step may split. The
+			// words and the slots of the old frame go with it - every id it had is free - and the last state keeps them for the way back
+			$whole = Custom::holdsBlock( $nodes, $registry ) === false;
+
+			if( $whole === false ) {
+
+				$at = (int) Custom::frameRoot( $nodes );
+				$free = Tree::taken( [ $nodes[$at] ], $registry, [] );
+				$tree = $nodes;
+				$tree[$at] = $block['tree'][0];
+			}
+			else {
+
+				$free = Tree::taken( $nodes, $registry, array_merge( array_keys( $state['texts'] ), array_keys( $state['slots'] ) ) );
+				$tree = [ $block['tree'][0], [ 't' => "\n" ] ];
+			}
+
 			$native = \Nino\Locales::getNativeLocale( $appData );
 			$texts = [];
 
@@ -1797,8 +1806,9 @@ namespace Nino\Modules\Builder {
 					$own = $block['texts'][$code][$slot['name']] ?? null;
 					$text = is_string( $own ) === true ? $own : ( $code === $native ? ( $block['texts']['en_US'][$slot['name']] ?? null ) : null );
 
-					if( is_string( $text ) === true )
-						$texts[$place][$code] = $text;
+					// A frame that is replaced as a whole has none of its old words under the ids of the block: a language the block has no words in is written empty, as the old word would stand there
+					if( is_string( $text ) === true || $whole === true )
+						$texts[$place][$code] = is_string( $text ) === true ? $text : '';
 				}
 			}
 

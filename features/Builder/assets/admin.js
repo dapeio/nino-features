@@ -10737,6 +10737,7 @@
 	 *	@param		{string}		options.name					What the frame is called: "Header"
 	 *	@param		{string}		options.side					'header' or 'footer': the words of the dialog are those of that side
 	 *	@param		{boolean}		[options.locked]			true where the frame holds parts the account may not write: the question says that they go with it and that "Undo" brings them back
+	 *	@param		{boolean}		[options.free]				true where the frame is free HTML and holds no block: the question is then its own - the free HTML goes as a whole, with its texts and links, and "Undo" brings it back - and, for a footer, says what the website has of the legal pages where the block brings no links to them
 	 *	@param		{boolean}		[options.standard]		true for the standard frame of the side, which has no name of its own: the question then says the side and the block, and not the name twice
 	 *	@param		{Element}		options.opener				What opened it: the focus returns there
 	 *	@param		{Function}	options.load					load( done ) - asks the server for the blocks of the kind of the frame; done( status, response )
@@ -10804,7 +10805,10 @@
 					// The whole frame goes: it is asked, and it can be taken back
 					Nino.adminUi.confirm( 'destructive', {
 						title		: word( 'frame/confirm-title-'+ side ),
-						message	: ( options.standard === true ? word( 'frame/confirm-message-'+ side+ '-standard', localized( entry.name ) ) : word( 'frame/confirm-message-'+ side, options.name, localized( entry.name ) ) ) + ( options.locked === true ? ' '+ word('frame/confirm-locked') : '' ),
+						message	: ( options.free === true
+								? word( 'frame/confirm-free-'+ side, localized( entry.name ) )+ ( side === 'footer' ? ' '+ word('frame/confirm-nolegal') : '' )
+								: ( options.standard === true ? word( 'frame/confirm-message-'+ side+ '-standard', localized( entry.name ) ) : word( 'frame/confirm-message-'+ side, options.name, localized( entry.name ) ) ) )
+							+ ( options.locked === true ? ' '+ word('frame/confirm-locked') : '' ),
 						yes			: word('frame/confirm-yes'),
 						no			: Nino.adminUi.text('/_admin/common/label/cancel'),
 						kind		: 'danger',
