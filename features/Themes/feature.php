@@ -76,8 +76,12 @@ return [
 				'de_DE' => 'Der Bildschirm der Werkbank für die Themes: die Liste, und je Theme Gruppen mit dem Feld „CSS des Teils“, Marke, Einstellungen und eigenes CSS neben einer Vorschau; das Recht: /_admin/themes/manage.',
 			],
 			'Themes > Upload theme' => [
-				'en_US' => 'A theme package (.tar.gz) is checked and shown first; one uploaded here is replaced by a higher version, removed here or copied as an own theme; blocks ask the right of the features too.',
-				'de_DE' => 'Ein Theme-Paket (.tar.gz) wird zuerst geprüft und gezeigt; ein hochgeladenes wird ersetzt, entfernt oder als eigenes Theme kopiert; Blocks verlangen auch das Recht der Features.',
+				'en_US' => 'A theme package (.tar.gz) is checked first; a higher version replaces the uploaded theme, applied in one step where the website shows it, and Restore brings the old version back.',
+				'de_DE' => 'Ein Theme-Paket (.tar.gz) wird zuerst geprüft; eine höhere Version ersetzt das hochgeladene Theme und wird, wo die Website es zeigt, gleich angewendet; Wiederherstellen bringt die alte zurück.',
+			],
+			'Themes > Remove an uploaded theme' => [
+				'en_US' => 'An uploaded theme is removed here unless the website or the last state shows it, or copied as an own theme; its blocks ask the right of the features too.',
+				'de_DE' => 'Ein hochgeladenes Theme wird hier entfernt, außer die Website oder der letzte Stand zeigt es, oder als eigenes Theme kopiert; seine Blocks verlangen auch das Recht der Features.',
 			],
 			'Themes > Details of an own theme' => [
 				'en_US' => 'The settings of an own theme hold its version, its name and description in German and English, its licence and readme, and its picture: saved with the bar, the picture when it is chosen.',

@@ -441,8 +441,8 @@ namespace Nino\Modules\Themes {
 		// --- what keeps a theme in place ---------------------------------------------------------------------------------------
 
 		/**
-		 *	What keeps a theme of the panel in place: the state of the website shows it, or the last state does. An own theme holds no theme in place: it keeps every part it
-		 *	has in its own folder
+		 *	What keeps a theme of the panel from being taken away: the state of the website shows it, or the last state does. An own theme holds no theme in place: it keeps
+		 *	every part it has in its own folder. A replacement is not held by it: the website and the last state are drawn from the copies of the theme that the states keep
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$key
@@ -470,11 +470,11 @@ namespace Nino\Modules\Themes {
 		/**
 		 *	The refusal that a hold is, as a failure: the website shows the theme, the last state does
 		 */
-		private static function _held( array $by, string $key, string $name, string $verb ): array {
+		private static function _held( array $by, string $key, string $name ): array {
 
 			$what = [ 'active' => 'active', 'last' => 'last' ][$by[0]];
 
-			return self::_fail( 409, $verb. '_'. $what, isset( $by[1] ) === true ? [ self::_shown( $by[1] ), $name ] : [ $name ], 'theme', 'the theme is held: '. $by[0] );
+			return self::_fail( 409, 'in_use_'. $what, isset( $by[1] ) === true ? [ self::_shown( $by[1] ), $name ] : [ $name ], 'theme', 'the theme is held: '. $by[0] );
 		}
 
 		/**
@@ -633,14 +633,11 @@ namespace Nino\Modules\Themes {
 			$name = self::_nameOf( $appData, $key, $locale );
 			$installed = (string) ( Reader::read( $appData )['themes'][$key]['version'] ?? '' );
 
-			// Only a higher version: a card never shows another theme than the one the website draws, and a version that is the same or lower is not an update
+			// Only a higher version: a version that is the same or lower is not an update. A state of the website that shows the theme does not stand in the way: it draws
+			// from the copy of the theme it holds (measured by replacing the folder under a theme the website shows: the stylesheet is the one of the copy, the card says the
+			// folder differs, and applying shows the new one)
 			if( version_compare( $version, $installed ) <= 0 )
 				return self::_fail( 409, version_compare( $version, $installed ) === 0 ? 'not_newer_same' : 'not_newer_older', [ $name, $installed, $version ], 'file', 'the version is not higher than the one that is installed' );
-
-			$by = self::heldBy( $appData, $key );
-
-			if( $by !== null )
-				return self::_held( $by, $key, $name, 'replace_held' );
 
 			return null;
 		}
@@ -816,7 +813,8 @@ namespace Nino\Modules\Themes {
 
 		/**
 		 *	Put a package in place - read and held to the rule again from the bytes that were held, a theme of that key only where it is one of the panel's, the person said to
-		 *	replace it and the version is higher, and no state of the website holds it
+		 *	replace it and the version is higher. The state is held while the folder is put in place: an apply in another request does not meet the folder between the two
+		 *	renames of the exchange, and where the state is held by another request the answer is that the themes are busy
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$bytes				The held bytes
@@ -826,6 +824,24 @@ namespace Nino\Modules\Themes {
 		 *	@return 	array											'key', 'version', 'name', 'replaced', 'parts' (the groups that rest, with why), 'blocks' (the keys of the blocks that are there, and 'left' the ones that are not, with the origin that has the key); or 'failure'
 		 */
 		public static function install( array &$appData, string $bytes, bool $replace, string $locale ): array {
+
+			$lock = \Nino\Modules\Themes::DIR. '/state.lock';
+
+			if( \Nino\Filesystem::lockFile( $appData, $lock, false ) === false )
+				return self::_fail( 409, 'busy', [], 'theme', 'another change of the themes is running' );
+
+			try {
+				return self::_install( $appData, $bytes, $replace, $locale );
+			}
+			finally {
+				\Nino\Filesystem::unlockFile( $appData, $lock );
+			}
+		}
+
+		/**
+		 *	What install() does with the state held
+		 */
+		private static function _install( array &$appData, string $bytes, bool $replace, string $locale ): array {
 
 			$read = self::read( $appData, $bytes );
 
@@ -961,7 +977,7 @@ namespace Nino\Modules\Themes {
 					$by = self::heldBy( $appData, $key );
 
 					if( $by !== null )
-						return self::_held( $by, $key, $name, 'in_use' );
+						return self::_held( $by, $key, $name );
 
 					$gone = \Nino\Packages::remove( $appData, \Nino\Packages::THEME, $key );
 

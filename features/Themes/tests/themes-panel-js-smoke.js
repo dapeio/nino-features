@@ -316,7 +316,7 @@ function plain( name, component, offers ) {
 	return { label : GROUP_LABEL[name], from : 'standard', theme : '', version : '', origin : 'standard', package : '', problem : '', why : null, missing : false, offers : offers, css : '', cssRule : [], cssFindings : [], knobs : [], components : [ { name : component, label : COMPONENT_LABEL[component] ?? { de_DE : component, en_US : component }, variants : [ { name : 'regular', label : null, source : 'schema' } ], standard : 'regular' } ] };
 }
 
-function listAnswer( active, extra, pages, demos, copies ) {
+function listAnswer( active, extra, pages, demos, copies, differs ) {
 
 	return Object.assign( {
 		themes : [
@@ -328,7 +328,7 @@ function listAnswer( active, extra, pages, demos, copies ) {
 		rejected : [],
 		groups : [ 'brand', 'footer', 'section', 'settings', 'css', 'groups', 'header' ].map( function( key ) { return { key : key, label : GROUP_LABEL[key], feature : 'basis', components : [], demo : ( demos ?? [] ).indexOf( key ) !== -1 } } ),
 		fonts : FONTS, limits : { css : 65536, name : 60, key : 40, description : 240, text : 65535, picture : 8388608, pictureTypes : PICTURE_TYPES }, state : 'state-1', pages : ( pages ?? [ { path : '/', title : 'Start' }, { path : '/contact', title : '' } ] ).map( function( page ) { return typeof page === 'string' ? { path : page, title : '' } : page } ),
-		active : active === '' ? null : { theme : active, built : '', stale : false }, foreign : false, canRestore : false, blocksTake : BLOCKS_TAKE,
+		active : active === '' ? null : { theme : active, built : '', stale : false, differs : differs === true }, foreign : false, canRestore : false, blocksTake : BLOCKS_TAKE,
 	}, extra ?? {} );
 }
 
@@ -546,7 +546,7 @@ function world( options ) {
 
 				if( request.action === 'themes/list' ) {
 					PICTURE_TYPES = w.pictureTypes ?? [ 'png', 'jpeg', 'webp' ];
-					const listed = listAnswer( w.active, serving.listExtra, options.pages, options.demos, w.copies );
+					const listed = listAnswer( w.active, serving.listExtra, options.pages, options.demos, w.copies, w.differs );
 
 					listed.themes = listed.themes.filter( function( theme ) { return w.deleted.indexOf( theme.key ) === -1 } );
 					listed.themes.forEach( function( theme ) { if( theme.kind === 'own' ) theme.stamp = w.stamp } );
@@ -701,7 +701,7 @@ function world( options ) {
 		cssRule : [],
 		cssFindings : [],
 		sent : [],
-		activeState : function() { return w.active === '' ? null : { theme : w.active, built : '', stale : false } },
+		activeState : function() { return w.active === '' ? null : { theme : w.active, built : '', stale : false, differs : w.differs === true } },
 
 		/** The boxes that wait to come on screen, and the way a test brings one of them */
 		watched : watched,
@@ -917,12 +917,209 @@ function previewDialog( w, preview ) {
 
 	const box = findAll( w.dialogs[w.dialogs.length - 1], function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' } )[0];
 
+	check( 'B. the preview of a package whose theme the website does not show has the box to tick', box !== undefined );
+
 	box.checked = true;
 	fire( box, 'change' );
 	pressed( w, W('upload/submit-replace') );
 
 	check( 'B. Replace without the tick sends nothing and says at the box what to do - and with the tick the request is upload with the key and replace as true, and nothing of the package',
 		ask === true && none === true && w.requests.map( function( request ) { return request.action+ ' '+ JSON.stringify( request.payload ) } ).join() === 'themes/upload {"id":"'+ 'a'.repeat( 32 )+ '","replace":true,"locale":""}', w.requests.map( function( request ) { return request.action+ ' '+ JSON.stringify( request.payload ) } ).join() );
+}
+
+{
+	// the theme the website shows: one button that replaces and applies, no box, one question that says both ends, then the two actions of the panel one after the other
+	const w = world( { active : 'craft' } );
+	const seen = levels( w );
+
+	w.canRestore = true;
+	w.last = { at : 1700000000, theme : 'nino', name : 'Nino', version : '1.0.0' };
+
+	// the website shows the copy of 1.1.0 while the folder is 1.2.0 (the folder differs): the copy is what becomes the last state
+	w.current = { theme : 'craft', name : 'Craft', version : '1.1.0', origin : {} };
+	w.differs = true;
+	w.at( '#themes' );
+
+	const before = w.actions.length;
+	const preview = previewDialog( w, previewOfTheme( { key : 'craft', version : '1.3.0', installed : { origin : 'uploaded', version : '1.2.0', replace : true } } ) );
+	const buttons = findAll( preview, function( node ) { return node.tagName === 'BUTTON' } ).map( function( node ) { return node.textContent.trim() } );
+
+	check( 'B. the preview of a package whose theme the website shows has the button that replaces and applies and no box to tick and no button that only replaces - and sends nothing',
+		buttons.indexOf( W('upload/submit-apply') ) !== -1 && buttons.indexOf( W('upload/submit-replace') ) === -1 && findAll( preview, function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' } ).length === 0 && w.requests.length === 0 );
+
+	pressed( w, W('upload/submit-apply') );
+
+	const question = w.text( w.dialogs[w.dialogs.length - 1] );
+
+	check( 'B. the one question is asked as a big thing, before anything is sent, and says both ends: the website shows the new version of the theme at once, the last state that is kept is replaced - the one it names - and the old version of the theme is what the last state then brings back',
+		seen.join() === 'big' && w.requests.length === 0 && question.indexOf( Wp( 'confirm/replace-apply', '1.3.0', 'Second <b>look</b>' ) ) !== -1 && question.indexOf( Wp( 'msg/replaces-last', Wp( 'msg/last-state', new Date( 1700000000 * 1000 ).toLocaleString( 'en-US', { dateStyle : 'medium', timeStyle : 'short' } ), Wp( 'msg/shown-theme-version', 'Nino', '1.0.0' ) ) ) ) !== -1
+		&& question.indexOf( Wp( 'confirm/replace-apply-back', '1.1.0', 'Craft' ) ) !== -1 && question.indexOf( '1.2.0' ) === -1 );
+
+	pressed( w, W('upload/submit-apply') );
+
+	check( 'B. Yes sends the upload with the key and replace as true, and nothing of the package - and no apply before the upload is answered',
+		w.requests.map( function( request ) { return request.action+ ' '+ JSON.stringify( request.payload ) } ).join() === 'themes/upload {"id":"'+ 'a'.repeat( 32 )+ '","replace":true,"locale":""}' );
+
+	w.answer( 200, { installed : { key : 'craft', version : '1.3.0', name : 'Second <b>look</b>', replaced : true, parts : [], blocks : [], left : [] } } );
+	w.serve();
+
+	const done = w.text( w.dialogs[w.dialogs.length - 1] );
+
+	check( 'B. the upload is answered, the list is read once more and the theme is applied - in that order, with the request an apply has always been and no second question - and the dialog says that it is replaced and that the website shows it',
+		w.actions.slice( before ).join() === 'themes/upload-check,themes/upload,themes/list,themes/apply,themes/list' && seen.length === 1 && w.sent.filter( function( request ) { return request.action === 'themes/apply' } ).map( function( request ) { return JSON.stringify( request.payload ) } ).join() === '{"theme":"craft","force":false}'
+		&& done.indexOf( Wp( 'upload/done-applied', 'Second <b>look</b>', '1.3.0' ) ) !== -1 && w.active === 'craft' );
+}
+
+{
+	// where the second action does not happen the dialog says what is true: replaced, not applied - the card is there to apply it once more. The question of the brand comes as the second question, and only where the new version suggests values that differ from the project's own
+	const set = function( brand ) { return Object.assign( brandNone(), brand ) };
+	const theirs = { 'color-1' : '#b8321c', tone : 'warm', mode : 'dark', 'font-title' : 'open-sans' };
+	const mine = { 'color-1' : { own : true, value : '#2459d8' }, tone : { own : true, value : 'cool' }, mode : { own : true, value : 'dark' } };
+	const run = function( brand, suggests, differs ) {
+
+		const w = world( { active : 'craft' } );
+		const seen = levels( w );
+
+		w.brandStored = set( brand );
+		w.suggests = suggests;
+		w.differs = differs === true;
+		w.at( '#themes' );
+		previewDialog( w, previewOfTheme( { key : 'craft', version : '1.3.0', installed : { origin : 'uploaded', version : '1.2.0', replace : true } } ) );
+		pressed( w, W('upload/submit-apply') );
+		pressed( w, W('upload/submit-apply') );
+		w.answer( 200, { installed : { key : 'craft', version : '1.3.0', name : 'Second <b>look</b>', replaced : true, parts : [], blocks : [], left : [] } } );
+		w.serve();
+
+		return { w : w, seen : seen };
+	};
+
+	const clash = run( mine, { craft : theirs }, true );
+	const second = clash.w.text( clash.w.dialogs[clash.w.dialogs.length - 1] );
+
+	check( 'B. where the new version suggests values for the brand that differ from the project\'s own, the question of the brand is the second question - the one an apply has - and the apply waits for its answer',
+		clash.seen.length === 1 && second.indexOf( W('confirm/apply-brand') ) !== -1 && clash.w.sent.filter( function( request ) { return request.action === 'themes/apply' } ).length === 0 );
+
+	pressed( clash.w, CANCEL );
+
+	check( 'B. ...and where it is left, nothing is applied and the dialog says that the folder is replaced and the website shows the state before, and that applying once more shows the new version',
+		clash.w.sent.filter( function( request ) { return request.action === 'themes/apply' } ).length === 0 && clash.w.text( clash.w.dialogs[clash.w.dialogs.length - 1] ).indexOf( Wp( 'upload/done-not-applied', 'Second <b>look</b>', '1.3.0' ) ) !== -1 );
+
+	// a new version that changes only its number leaves the folder as the website has it: the card has no button to apply once more, and the sentence does not point to one
+	const numbered = run( mine, { craft : theirs }, false );
+
+	pressed( numbered.w, CANCEL );
+
+	check( 'B. ...and where the folder is what the website shows - the new version changed only its number - the sentence says that the website shows a state that looks like this version, and names no button the card does not have',
+		numbered.w.text( numbered.w.dialogs[numbered.w.dialogs.length - 1] ).indexOf( Wp( 'upload/done-not-applied-same', 'Second <b>look</b>', '1.3.0' ) ) !== -1 && numbered.w.text( numbered.w.dialogs[numbered.w.dialogs.length - 1] ).indexOf( W('label/apply-folder') ) === -1 );
+
+	const own = run( mine, { craft : theirs } );
+
+	pressed( own.w, W('label/apply-own-brand') );
+	own.w.serve();
+
+	check( 'B. ...and where the project\'s own brand is chosen the theme is applied with no key to follow, and the dialog says that the website shows it',
+		own.w.sent.filter( function( request ) { return request.action === 'themes/apply' } ).map( function( request ) { return JSON.stringify( request.payload ) } ).join() === '{"theme":"craft","force":false}' && own.w.text( own.w.dialogs[own.w.dialogs.length - 1] ).indexOf( Wp( 'upload/done-applied', 'Second <b>look</b>', '1.3.0' ) ) !== -1 );
+
+	const quiet = run( set( {} ), { craft : theirs } );
+
+	check( 'B. where the project has set nothing for the brand there is no question of the brand: the one question is all, and the theme is applied',
+		quiet.seen.length === 1 && quiet.w.sent.filter( function( request ) { return request.action === 'themes/apply' } ).length === 1 && quiet.w.text( quiet.w.dialogs[quiet.w.dialogs.length - 1] ).indexOf( W('confirm/apply-brand') ) === -1 );
+
+	// another window applied something while the question was open: the list read after the upload says so, and nothing is applied over that choice
+	const stale = function( change ) {
+
+		const w = world( { active : 'craft' } );
+
+		w.current = { theme : 'craft', name : 'Craft', version : '1.1.0', origin : {} };
+		w.at( '#themes' );
+		previewDialog( w, previewOfTheme( { key : 'craft', version : '1.3.0', installed : { origin : 'uploaded', version : '1.2.0', replace : true } } ) );
+		pressed( w, W('upload/submit-apply') );
+		pressed( w, W('upload/submit-apply') );
+		w.answer( 200, { installed : { key : 'craft', version : '1.3.0', name : 'Second <b>look</b>', replaced : true, parts : [], blocks : [], left : [] } } );
+		change( w );
+		w.serve();
+
+		return w;
+	};
+
+	const other = stale( function( w ) { w.active = 'nino'; w.bump() } );
+	const moved = stale( function( w ) { w.current = { theme : 'craft', name : 'Craft', version : '1.0.0', origin : {} }; w.bump() } );
+	const same = stale( function( w ) { w.bump() } );
+
+	check( 'B. where the website shows another theme by the time the list is read, or another state of the theme than the one the question named - the same theme in the same version, with another stamp of the state, included - nothing is applied: the dialog says that the theme is replaced, not applied, and why',
+		[ other, moved, same ].every( function( w ) { return w.sent.filter( function( request ) { return request.action === 'themes/apply' } ).length === 0 && w.text( w.dialogs[w.dialogs.length - 1] ).indexOf( Wp( 'upload/done-not-applied-changed', 'Second <b>look</b>', '1.3.0' ) ) !== -1 } ) );
+
+	// an upload that the server refuses: no list, no apply, and the sentence of the refusal
+	const refusedUp = world( { active : 'craft' } );
+
+	refusedUp.at( '#themes' );
+	previewDialog( refusedUp, previewOfTheme( { key : 'craft', version : '1.3.0', installed : { origin : 'uploaded', version : '1.2.0', replace : true } } ) );
+	pressed( refusedUp, W('upload/submit-apply') );
+	pressed( refusedUp, W('upload/submit-apply') );
+
+	const listsBefore = refusedUp.actions.filter( function( action ) { return action === 'themes/list' } ).length;
+
+	refusedUp.answer( 409, { error : 'busy', code : 'themes_upload_busy', params : [], field : 'theme' } );
+
+	check( 'B. an upload that the server refuses in the way of the shown theme - the themes are busy - applies nothing and reads no list: the sentence of the refusal is said',
+		refusedUp.requests.length === 0 && refusedUp.actions.filter( function( action ) { return action === 'themes/apply' } ).length === 0 && refusedUp.actions.filter( function( action ) { return action === 'themes/list' } ).length === listsBefore
+		&& refusedUp.text( refusedUp.list ).indexOf( Wp( 'api/themes_upload_busy' ) ) !== -1 );
+
+	// the one question is left: the bytes are let go of, and nothing is written
+	const left = world( { active : 'craft' } );
+
+	left.at( '#themes' );
+	previewDialog( left, previewOfTheme( { key : 'craft', version : '1.3.0', installed : { origin : 'uploaded', version : '1.2.0', replace : true } } ) );
+	pressed( left, W('upload/submit-apply') );
+	pressed( left, CANCEL );
+
+	check( 'B. the question of replacing and applying answered with No lets go of the bytes that are held and writes nothing: upload-drop with the key of the preview',
+		left.requests.map( function( request ) { return request.action+ ' '+ request.payload.id } ).join() === 'themes/upload-drop '+ 'a'.repeat( 32 ) );
+
+	// a theme that only the last state shows, or none, keeps the box and the button that only replaces
+	const kept = world( { active : 'nino' } );
+
+	kept.at( '#themes' );
+
+	const keptPreview = previewDialog( kept, previewOfTheme( { key : 'craft', version : '1.3.0', installed : { origin : 'uploaded', version : '1.2.0', replace : true } } ) );
+
+	check( 'B. a package of a theme that the website does not show - the last state may - has the box and the button that only replaces, as it did, and no button that applies',
+		findAll( keptPreview, function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' } ).length === 1 && findAll( keptPreview, function( node ) { return node.tagName === 'BUTTON' && node.textContent.trim() === W('upload/submit-apply') } ).length === 0 );
+}
+
+{
+	// the question of Restore names the version the last state holds, so that two versions of a theme are not read alike
+	const ask = function( last ) {
+
+		const w = world( { active : 'nino' } );
+
+		w.canRestore = true;
+		w.last = last;
+		w.at( '#themes/themes/own%3Alindner/settings' );
+		fire( byId( w.theme, 'themes-restore' ), 'click' );
+
+		return w.text( w.dialogs[w.dialogs.length - 1] );
+	};
+
+	const one = ask( { at : 1700000000, theme : 'craft', name : 'Craft', version : '1.0.0' } );
+	const two = ask( { at : 1700000000, theme : 'craft', name : 'Craft', version : '1.1.0' } );
+	const none = ask( { at : 1700000000, theme : 'craft', name : 'Craft', version : '' } );
+	const own = ask( { at : 1700000000, theme : '', name : '', version : '' } );
+
+	check( 'R. the question of Restore names the theme of the last state with its version where it has one: 1.0.0 and 1.1.0 are not read alike - and a theme with no version, and the standard parts, are said as they were',
+		one.indexOf( Wp( 'msg/shown-theme-version', 'Craft', '1.0.0' ) ) !== -1 && two.indexOf( Wp( 'msg/shown-theme-version', 'Craft', '1.1.0' ) ) !== -1 && one !== two && none.indexOf( Wp( 'msg/shown-theme', 'Craft' ) ) !== -1 && none.indexOf( '1.' ) === -1 && own.indexOf( W('word/standard-parts') ) !== -1 );
+}
+
+{
+	// the css a package brings: one line is said as one line
+	const w = world( { active : 'nino' } );
+
+	w.at( '#themes' );
+
+	const dialog = previewDialog( w, previewOfTheme( { css : { lines : 1, text : '.a { color: red }' } } ) );
+
+	check( 'B. a theme css of one line is said as one line, in the words of the field of the editor - a theme css, not the css of the project - and the button that shows it says so too',
+		w.text( dialog ).indexOf( W('upload/css-one') ) !== -1 && w.text( dialog ).indexOf( Wp( 'upload/css', 1 ) ) === -1 && w.text( findAll( dialog, function( node ) { return node.id === 'themes-upload-css-toggle' } )[0] ) === W('upload/css-show') && W('upload/css-show').indexOf( W('label/css') ) !== -1 );
 }
 
 {

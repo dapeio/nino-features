@@ -279,12 +279,12 @@ $digest = upFiles( $dir );
 $newer = upFiles2( 'second-look', '1.3.0' );
 [ , $second ] = upChoose( $site, upPack( $newer ) );
 [ $quiet, $no ] = upCall( $site, 'themes/upload', [ 'id' => upHeld() ] );
-$unchanged = upFiles( $dir ) === $digest;
+$stayed = upFiles( $dir ) === $digest;
 upChoose( $site, upPack( $newer ) );
 [ $replaced, $yes ] = upCall( $site, 'themes/upload', [ 'id' => upHeld(), 'replace' => true ] );
 
 check( 'a theme of that key that was uploaded is shown with its version, and it is replaced only where the person said so: without it the answer is a 409 and the folder is as it was, with it the folder is the new version and the answer says it replaced one',
-	( $second['theme']['installed'] ?? [] ) === [ 'origin' => 'uploaded', 'version' => '1.2.0', 'replace' => true ] && $quiet === 409 && ( $no['code'] ?? '' ) === 'themes_upload_exists' && $unchanged === true
+	( $second['theme']['installed'] ?? [] ) === [ 'origin' => 'uploaded', 'version' => '1.2.0', 'replace' => true ] && $quiet === 409 && ( $no['code'] ?? '' ) === 'themes_upload_exists' && $stayed === true
 	&& $replaced === 200 && ( $yes['installed']['replaced'] ?? false ) === true && ( $yes['installed']['version'] ?? '' ) === '1.3.0' && json_decode( (string) file_get_contents( $dir. '/second-look/theme.json' ), true )['version'] === '1.3.0' );
 
 // a key of the theme that comes with the feature, and a key of a package the catalogue put in place
@@ -551,8 +551,8 @@ upCall( $site, 'themes/apply', [ 'theme' => 'nino' ] );
 upCall( $site, 'themes/apply', [ 'theme' => 'spare' ] );
 [ $removedLast ] = upCall( $site, 'themes/remove', [ 'theme' => 'light-last' ] );
 
-check( 'the last state that is kept - what Restore brings back - holds a theme too: it is not taken away and not replaced while that state shows it, the answers say so and the preview has no button; once another state has taken its place, the theme is taken away',
-	$heldLast === 409 && ( $bodyLast['code'] ?? '' ) === 'themes_upload_in_use_last' && $replaceLast === 409 && ( $bodyReplaceLast['code'] ?? '' ) === 'themes_upload_replace_held_last' && ( $shownLast['theme']['canInstall'] ?? true ) === false && $removedLast === 200 );
+check( 'the last state that is kept - what Restore brings back - holds a theme too: it is not taken away while that state shows it, the answer says so; a higher version replaces it all the same, and the preview has a button for that; once another state has taken its place, the theme is taken away',
+	$heldLast === 409 && ( $bodyLast['code'] ?? '' ) === 'themes_upload_in_use_last' && $replaceLast === 200 && ( $bodyReplaceLast['installed']['replaced'] ?? false ) === true && ( $shownLast['theme']['canInstall'] ?? false ) === true && ( $shownLast['theme']['refused'] ?? [ 'x' ] ) === [] && $removedLast === 200 );
 
 // an own theme that is made of a part of the theme does not hold it: it has the part in its own folder
 $site = upSite();
@@ -570,6 +570,27 @@ $partBefore = (string) file_get_contents( ninoSandboxDir( $site ). '/private/the
 check( 'an own theme that is made of a part of an uploaded theme holds that theme in place no more than a copy does: the part is in its folder, so the theme is taken away - and the own theme stands on it: its part is told from the theme while it is there, and from another installed theme that has the same part when it is gone - the comparison is of what is in the files -, and it is applied',
 	$openedBefore['groups']['button']['from'] === 'light-one@1.0.0' && $heldNow === 200 && is_dir( ninoSandboxDir( $site ). '/private/packages/themes/light-one' ) === false && $openedStatus === 200 && $opened['groups']['button']['from'] === 'spare@1.0.0' && $opened['groups']['button']['problem'] === ''
 	&& $appliedStatus === 200 && (string) file_get_contents( ninoSandboxDir( $site ). '/private/themes/mine/parts/button/part.json' ) === $partBefore );
+
+// a theme that only the last state shows is replaced by a higher version too, and Restore brings the old version back as it was: the last state draws from its own copy
+$site = upSite();
+$_SESSION = [];
+$dir = ninoSandboxDir( $site ). '/private/packages/themes';
+$sheetFile = ninoSandboxDir( $site ). '/private/assets/theme.css';
+upChoose( $site, upPack( upLight( 'kept', '1.0.0' ) ) );
+upCall( $site, 'themes/upload', [ 'id' => upHeld() ] );
+upCall( $site, 'themes/apply', [ 'theme' => 'kept' ] );
+$sheetKept = (string) file_get_contents( $sheetFile );
+upCall( $site, 'themes/apply', [ 'theme' => 'nino' ] );
+[ , $beforeReplace ] = upCall( $site, 'themes/list' );
+upChoose( $site, upPack( upLight( 'kept', '1.1.0', '.45' ) ) );
+[ $replacedKept ] = upCall( $site, 'themes/upload', [ 'id' => upHeld(), 'replace' => true ] );
+$sheetNino = (string) file_get_contents( $sheetFile );
+[ $restoredKept ] = upCall( $site, 'themes/restore', [ 'base' => \Nino\Modules\Themes\Store::stamp( $site ) ] );
+[ , $afterKept ] = upCall( $site, 'themes/list' );
+
+check( 'a theme that only the last state shows is replaced by a higher version, and the last state says the version it holds - the website is not touched by it, and Restore brings the old version back as it was: the stylesheet is the bytes it was, the folder is the new version and the list says so',
+	( $beforeReplace['last']['theme'] ?? '' ) === 'kept' && ( $beforeReplace['last']['version'] ?? '' ) === '1.0.0' && $replacedKept === 200 && $restoredKept === 200 && $sheetKept !== '' && (string) file_get_contents( $sheetFile ) === $sheetKept && $sheetNino !== $sheetKept
+	&& ( $afterKept['active']['theme'] ?? '' ) === 'kept' && ( $afterKept['active']['differs'] ?? null ) === true && json_decode( (string) file_get_contents( $dir. '/kept/theme.json' ), true )['version'] === '1.1.0' );
 
 echo "\nF. Replacing\n";
 
@@ -593,17 +614,65 @@ check( 'a theme that was uploaded is replaced by a higher version only: the same
 	array_filter( $answers, static fn( bool $ok ): bool => $ok === false ) === [] && upFiles( $dir ) === $digest );
 
 upCall( $site, 'themes/apply', [ 'theme' => 'rep' ] );
-[ , $shown ] = upChoose( $site, upPack( upLight( 'rep', '1.4.0' ) ) );
-[ $held, $body ] = upCall( $site, 'themes/upload', [ 'id' => upHeld(), 'replace' => true ] );
+$sheetFile = ninoSandboxDir( $site ). '/private/assets/theme.css';
+$sheetBefore = (string) file_get_contents( $sheetFile );
+$partFile = ninoSandboxDir( $site ). '/private/data/theme/previous/theme/parts/button/part.css';
+$digest = upFiles( $dir );
+$differs = static function() use ( &$site ): mixed {
+	return upCall( $site, 'themes/list' )[1]['active']['differs'] ?? null;
+};
+[ , $shown ] = upChoose( $site, upPack( upLight( 'rep', '1.4.0', '.35' ) ) );
+[ $replacedShown, $bodyShown ] = upCall( $site, 'themes/upload', [ 'id' => upHeld(), 'replace' => true ] );
+[ , $listed ] = upCall( $site, 'themes/list' );
+$card = array_values( array_filter( $listed['themes'], static fn( array $one ): bool => $one['key'] === 'rep' ) )[0] ?? [];
+$written = (array) json_decode( (string) file_get_contents( $dir. '/rep/theme.json' ), true );
 
-check( 'a theme is not replaced while the website shows it, whatever the version: the preview says to apply another theme first and has no button, and a request that asks is a 409 - and the folder is as it was',
-	$held === 409 && ( $body['code'] ?? '' ) === 'themes_upload_replace_held_active' && ( $shown['theme']['canInstall'] ?? true ) === false && in_array( 'replace_held_active', array_column( $shown['theme']['refused'] ?? [], 'code' ), true ) === true && upFiles( $dir ) === $digest );
+check( 'a higher version replaces the theme the website shows: the preview has no refusal and has the button, the answer is a 200 that says it replaced, the folder is the new version and its mark is the one of the new folder, the card says the new version - and the stylesheet of the website is the same bytes as before, and the list says the folder is not what the website shows',
+	( $shown['theme']['canInstall'] ?? false ) === true && ( $shown['theme']['refused'] ?? [ 'x' ] ) === [] && ( $shown['theme']['installed']['replace'] ?? false ) === true && $replacedShown === 200 && ( $bodyShown['installed']['replaced'] ?? false ) === true && ( $bodyShown['installed']['version'] ?? '' ) === '1.4.0'
+	&& ( $written['version'] ?? '' ) === '1.4.0' && Upload::origin( $site, 'rep' ) === 'uploaded' && ( $card['version'] ?? '' ) === '1.4.0' && (string) file_get_contents( $sheetFile ) === $sheetBefore && $sheetBefore !== '' && $differs() === true && upFiles( $dir ) !== $digest );
+
+// the website is given the new version by applying the theme, and the state before is the last state: the copy of the old version
+[ $appliedNew ] = upCall( $site, 'themes/apply', [ 'theme' => 'rep' ] );
+$sheetNew = (string) file_get_contents( $sheetFile );
+[ , $afterApply ] = upCall( $site, 'themes/list' );
+
+check( 'applying the theme that was replaced shows the new version - the stylesheet has the new part, the list says the folder is the website\'s - and the last state is the copy of the old version: the theme, its version and its part',
+	$appliedNew === 200 && str_contains( $sheetNew, 'rgb( 0 0 0 / .35 )' ) === true && str_contains( $sheetNew, 'rgb( 0 0 0 / .15 )' ) === false && ( $afterApply['active']['differs'] ?? null ) === false
+	&& ( $afterApply['last']['theme'] ?? '' ) === 'rep' && ( $afterApply['last']['version'] ?? '' ) === '1.3.0' && str_contains( (string) file_get_contents( $partFile ), '.15' ) === true );
+
+// Restore brings the old version back, and once more the new one: the copies are what the website and the last state draw
+[ $restoredOld ] = upCall( $site, 'themes/restore', [ 'base' => \Nino\Modules\Themes\Store::stamp( $site ) ] );
+$sheetOld = (string) file_get_contents( $sheetFile );
+$differsOld = $differs();
+[ , $afterRestore ] = upCall( $site, 'themes/list' );
+[ $restoredNew ] = upCall( $site, 'themes/restore', [ 'base' => \Nino\Modules\Themes\Store::stamp( $site ) ] );
+$sheetAgain = (string) file_get_contents( $sheetFile );
+
+check( 'Restore after the replacement brings the old version back intact - the stylesheet is the bytes it was, the folder is the new version and the list says it is not what the website shows, and the last state says the new version, while the state of the website says the version of the copy it shows and not the one of the folder - and a second Restore brings the new one',
+	$restoredOld === 200 && $sheetOld === $sheetBefore && $differsOld === true && ( $afterRestore['last']['version'] ?? '' ) === '1.4.0' && ( $afterRestore['current']['version'] ?? '' ) === '1.3.0' && ( $afterApply['current']['version'] ?? '' ) === '1.4.0' && $restoredNew === 200 && $sheetAgain === $sheetNew && $differs() === false );
+
+// the version rule holds for the theme the website shows, and so does the hold of removing: the folder is as it was
+$digest = upFiles( $dir );
+$rules = [];
+
+foreach( [ '1.4.0' => 'themes_upload_not_newer_same', '1.3.0' => 'themes_upload_not_newer_older' ] as $version => $code ) {
+
+	[ , $shown ] = upChoose( $site, upPack( upLight( 'rep', $version ) ) );
+	[ $status, $body ] = upCall( $site, 'themes/upload', [ 'id' => upHeld(), 'replace' => true ] );
+	$rules[$version] = $status === 409 && ( $body['code'] ?? '' ) === $code && ( $body['params'] ?? [] ) === [ 'Second look', '1.4.0', $version ] && ( $shown['theme']['canInstall'] ?? true ) === false
+		&& in_array( str_replace( 'themes_upload_', '', $code ), array_column( $shown['theme']['refused'] ?? [], 'code' ), true ) === true;
+}
+
+[ $removeShown, $bodyRemove ] = upCall( $site, 'themes/remove', [ 'theme' => 'rep' ] );
+
+check( 'the theme the website shows is replaced by a higher version only - the same version and an older one are a 409 that names both versions, there is no button - and it is not taken away while the website shows it: a 409, and the folder is as it was',
+	array_filter( $rules, static fn( bool $ok ): bool => $ok === false ) === [] && $removeShown === 409 && ( $bodyRemove['code'] ?? '' ) === 'themes_upload_in_use_active' && upFiles( $dir ) === $digest );
 
 // the same second, the same size: what the reader of the themes kept of the folder before is not what is read after, and the website draws the version that was put in place
 upCall( $site, 'themes/apply', [ 'theme' => 'nino' ] );
 upSpare( $site );
 upCall( $site, 'themes/apply', [ 'theme' => 'spare' ] );
-upChoose( $site, upPack( upLight( 'rep', '1.3.1', '.25' ) ) );
+upChoose( $site, upPack( upLight( 'rep', '1.5.0', '.25' ) ) );
 [ $replacedAt ] = upCall( $site, 'themes/upload', [ 'id' => upHeld(), 'replace' => true ] );
 upCall( $site, 'themes/apply', [ 'theme' => 'rep' ] );
 $sheet = (string) file_get_contents( ninoSandboxDir( $site ). '/private/assets/theme.css' );
@@ -611,7 +680,7 @@ $sheet = (string) file_get_contents( ninoSandboxDir( $site ). '/private/assets/t
 $card = array_values( array_filter( $listed['themes'], static fn( array $one ): bool => $one['key'] === 'rep' ) )[0] ?? [];
 
 check( 'after a replacement the website draws the version that was put in place: applied at once, in the same second and with files of the same size, the stylesheet has the new part and the card says the new version',
-	$replacedAt === 200 && str_contains( $sheet, 'rgb( 0 0 0 / .25 )' ) === true && str_contains( $sheet, 'rgb( 0 0 0 / .15 )' ) === false && ( $card['version'] ?? '' ) === '1.3.1' );
+	$replacedAt === 200 && str_contains( $sheet, 'rgb( 0 0 0 / .25 )' ) === true && str_contains( $sheet, 'rgb( 0 0 0 / .15 )' ) === false && ( $card['version'] ?? '' ) === '1.5.0' );
 
 echo "\nG. Keys and blocks\n";
 
@@ -852,6 +921,48 @@ $stays = upHeld() === $id;
 check( 'while another change of the packages is at work the answer is that it is busy and the bytes are still held: asking again with the same key writes the package',
 	$locked === true && $busyStatus === 400 && ( $busyBody['code'] ?? '' ) === 'themes_upload_package_busy' && $stays === true && $retried === 200 && is_file( $dir. '/wait-for/theme.json' ) === true );
 
+// a second process holds the state of the themes - an apply is at work there: a package is not put in place meanwhile, the folder is as it was and the bytes stay held; the process
+// tells that it holds the lock by a line on its pipe and lets go when the pipe is closed, so that nothing waits for a time
+upChoose( $site, upPack( upLight( 'busy-state', '1.0.0' ) ) );
+upCall( $site, 'themes/upload', [ 'id' => upHeld() ] );
+$digest = upFiles( $dir );
+$probe = $site;
+unset( $probe['./nino/filesystem/locks'] );
+\Nino\Filesystem::lockFile( $probe, \Nino\Modules\Themes::DIR. '/state.lock', false );
+$lockFile = '';
+
+// the file of the lock of the state is the one that cannot be locked while the probe holds it
+foreach( (array) glob( \Nino\Filesystem::path( $site, '/data' ). '/.locks/*.lock' ) as $candidate ) {
+
+	$handle = fopen( (string) $candidate, 'c' );
+
+	if( $handle !== false && flock( $handle, LOCK_EX | LOCK_NB ) === false )
+		$lockFile = (string) $candidate;
+
+	if( $handle !== false )
+		fclose( $handle );
+}
+
+\Nino\Filesystem::unlockFile( $probe, \Nino\Modules\Themes::DIR. '/state.lock' );
+$process = proc_open( [ PHP_BINARY, '-r', '$lock = fopen( $argv[1], "c" ); flock( $lock, LOCK_EX ); fwrite( STDOUT, "held\n" ); fgets( STDIN );', '--', $lockFile ], [ [ 'pipe', 'r' ], [ 'pipe', 'w' ] ], $pipes );
+$said = is_resource( $process ) === true ? trim( (string) fgets( $pipes[1] ) ) : '';
+upChoose( $site, upPack( upLight( 'busy-state', '1.1.0' ) ) );
+$id = upHeld();
+[ $busyState, $busyStateBody ] = upCall( $site, 'themes/upload', [ 'id' => $id, 'replace' => true ] );
+$stayed = upFiles( $dir ) === $digest && upHeld() === $id;
+
+if( is_resource( $process ) === true ) {
+	fclose( $pipes[0] );
+	fclose( $pipes[1] );
+	proc_close( $process );
+}
+
+[ $retriedState, $retriedBody ] = upCall( $site, 'themes/upload', [ 'id' => $id, 'replace' => true ] );
+
+check( 'while another process holds the state of the themes the answer to a package is that the themes are busy - a 409, the folder is as it was and the bytes are still held - and once the other process has let go the same key puts the package in place',
+	$lockFile !== '' && $said === 'held' && $busyState === 409 && ( $busyStateBody['code'] ?? '' ) === 'themes_upload_busy' && $stayed === true && $retriedState === 200 && ( $retriedBody['installed']['replaced'] ?? false ) === true
+	&& json_decode( (string) file_get_contents( $dir. '/busy-state/theme.json' ), true )['version'] === '1.1.0' );
+
 // the bytes of a preview that was left are let go of at any action of the panel, and not only at the ones of the upload
 upChoose( $site, upPack( upLight( 'left-over', '1.0.0' ) ) );
 $_SESSION[Upload::SESSION]['until'] = time() - 1;
@@ -1034,12 +1145,14 @@ $sayings = [ 'de_DE' => require dirname( __DIR__ ). '/text/de_DE.php', 'en_US' =
 $codes = array_merge(
 	array_map( static fn( string $code ): string => 'themes_upload_archive_'. str_replace( '-', '_', $code ), [ 'gzip', 'bomb', 'trailing', 'truncated', 'header', 'type', 'pax', 'path', 'depth', 'folder', 'duplicate', 'name', 'count', 'file-size', 'total-size', 'unsupported', 'refused' ] ),
 	array_map( static fn( string $code ): string => 'themes_upload_package_'. str_replace( '-', '_', $code ), [ 'empty', 'files-many', 'bytes-many', 'path', 'twice', 'not-allowed', 'missing', 'long', 'text', 'json', 'file-key', 'file-slug', 'file-version', 'file-words', 'file-markup', 'file-map', 'parts-many', 'part', 'part_values', 'css', 'theme_css', 'theme_css_any', 'block', 'preview', 'brand', 'words', 'block_loop', 'block_place', 'block_text', 'block_source', 'busy', 'unlockable', 'stage', 'swap', 'refused' ] ),
-	array_map( static fn( string $code ): string => 'themes_upload_'. $code, [ 'large', 'nofile', 'unknown', 'exists', 'taken_shipped', 'taken_catalogue', 'taken_project', 'not_uploaded', 'in_use_active', 'in_use_last', 'busy', 'key_reserved', 'key_like', 'not_newer_same', 'not_newer_older', 'replace_held_active', 'replace_held_last', 'too_many', 'block_displaces' ] ),
+	array_map( static fn( string $code ): string => 'themes_upload_'. $code, [ 'large', 'nofile', 'unknown', 'exists', 'taken_shipped', 'taken_catalogue', 'taken_project', 'not_uploaded', 'in_use_active', 'in_use_last', 'busy', 'key_reserved', 'key_like', 'not_newer_same', 'not_newer_older', 'too_many', 'block_displaces' ] ),
 	[ 'themes_export_unknown', 'themes_export_rejected', 'themes_export_archive', 'themes_export_large', 'themes_import_name' ]
 );
 $unsaid = array_filter( $codes, static fn( string $code ): bool => isset( $sayings['de_DE']['[[/_admin/error/'. $code. ']]'], $sayings['en_US']['[[/_admin/error/'. $code. ']]'] ) === false );
 
-check( 'every refusal of the upload and of the export has its sentence in both languages - each code of the reader of archives, each of the rule of the packages, each of the rules of the panel, each of the export and of the copy as an own theme - and each code is one the panel looks a sentence up by: letters, digits and underscores', $unsaid === [] && array_filter( $codes, static fn( string $code ): bool => preg_match( '/^[a-z][a-z0-9_]*$/D', $code ) !== 1 ) === [] );
+$unsent = array_filter( array_merge( array_keys( $sayings['de_DE'] ), array_keys( $sayings['en_US'] ) ), static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/error/themes_upload_' ) === true && in_array( substr( $key, 16, -2 ), $codes, true ) === false && str_contains( $key, '_package_' ) === false && str_contains( $key, '_archive_' ) === false );
+
+check( 'every refusal of the upload and of the export has its sentence in both languages - each code of the reader of archives, each of the rule of the packages, each of the rules of the panel, each of the export and of the copy as an own theme - and each code is one the panel looks a sentence up by: letters, digits and underscores; and no sentence of the upload is one that no code of the list has', $unsaid === [] && $unsent === [] && array_filter( $codes, static fn( string $code ): bool => preg_match( '/^[a-z][a-z0-9_]*$/D', $code ) !== 1 ) === [] );
 
 echo "\nL. An own theme as a package, and a package as an own theme\n";
 

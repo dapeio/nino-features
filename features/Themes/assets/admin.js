@@ -2839,8 +2839,8 @@
 	 *
 	 *  @return   {string}
 	 */
-	const replacesLast = function() {
-		return S.canRestore !== true ? '' : ( S.last === null || S.last === undefined ? word('msg/replaces-last-plain') : word( 'msg/replaces-last', lastSaid() ) );
+	const replacesLast = function( versioned ) {
+		return S.canRestore !== true ? '' : ( S.last === null || S.last === undefined ? word('msg/replaces-last-plain') : word( 'msg/replaces-last', lastSaid( versioned ) ) );
 	};
 
 	// Where nothing is on the website, what is saved reaches no visitor: the question that says "at once" would be untrue
@@ -3606,9 +3606,11 @@
 	 *  When the last state was saved, and with which theme, as a person says it: "16 Nov 2026, 10:52, with the theme Nino" - or a word that says it is
 	 *  not known
 	 *
+	 *  @param    {boolean}    [versioned]    The version of the theme is said too, where the copy the state holds has one
+	 *
 	 *  @return    {string}
 	 */
-	const lastSaid = function() {
+	const lastSaid = function( versioned ) {
 
 		if( S.last === null || S.last === undefined )
 			return word('msg/last-unknown');
@@ -3616,7 +3618,10 @@
 		const lang = String( ( dc.documentElement && dc.documentElement.lang ) || '' ).replace( '_', '-' );
 		const when = new Date( S.last.at * 1000 ).toLocaleString( lang === '' ? undefined : lang, { dateStyle : 'medium', timeStyle : 'short' } );
 
-		return word( 'msg/last-state', when, S.last.theme === '' ? word('word/standard-parts') : word( 'msg/shown-theme', localized( S.last.name ) ) );
+		if( S.last.theme === '' )
+			return word( 'msg/last-state', when, word('word/standard-parts') );
+
+		return word( 'msg/last-state', when, versioned === true && typeof S.last.version === 'string' && S.last.version !== '' ? word( 'msg/shown-theme-version', localized( S.last.name ), S.last.version ) : word( 'msg/shown-theme', localized( S.last.name ) ) );
 	};
 
 	// The state of before the last save, in place of this one - which becomes the last, so that a second restore is the state as it is now
@@ -3651,7 +3656,7 @@
 
 		Nino.adminUi.confirm( 'big', {
 			title    : word('confirm/restore-title'),
-			message    : word( 'confirm/restore', lastSaid() ),
+			message    : word( 'confirm/restore', lastSaid( true ) ),
 			yes      : word('label/restore'),
 			no      : Nino.content.getText('/_admin/common/label/cancel'),
 			opener    : opener,
@@ -4256,10 +4261,11 @@
 	 *  @param    {Function}    done        Called with true when it is applied
 	 *  @param    {string}    [stamp]      The stamp of the own theme as the one who asks saw it: another tab that saved it since is not applied over unseen
 	 *  @param    {boolean}    [built]      The theme is the website's already and is built once more: the values of the project stay its own and nothing of the brand is asked
+	 *  @param    {boolean}    [asked]      The one who calls asked the question of applying already: only the question of the brand is asked, where there is one
 	 *
 	 *  @return    {void}
 	 */
-	const applyKey = function( key, name, opener, done, stamp, built ) {
+	const applyKey = function( key, name, opener, done, stamp, built, asked ) {
 
 		// The theme that is open has the stamp this tab holds now, after an Overwrite
 		const stampOf = function() {
@@ -4288,6 +4294,11 @@
 		const ask = function() {
 
 			const clashes = built === true ? [] : clashesOf( key );
+
+			if( clashes.length === 0 && asked === true ) {
+				go( false, [] );
+				return;
+			}
 
 			if( clashes.length === 0 ) {
 
@@ -5054,7 +5065,7 @@
 		// The css the package brings: how long it is, and the text of it behind a button, as the licence is
 		if( theme.css.lines > 0 ) {
 
-			say( word( 'upload/css', theme.css.lines ) );
+			say( theme.css.lines === 1 ? word('upload/css-one') : word( 'upload/css', theme.css.lines ) );
 
 			if( theme.css.text !== '' )
 				textToggle( holder, word('upload/css-show'), theme.css.text, 'themes-upload-css-toggle' );
@@ -5091,7 +5102,8 @@
 			if( there.origin === 'uploaded' )
 				say( word( 'upload/there', there.version ), 'nino-admin-hint themes-upload-warn' );
 
-			if( there.replace === true ) {
+			// The theme the website shows is replaced by the button that applies it as well: there is no box to tick
+			if( there.replace === true && pick.shown !== true ) {
 
 				const tick = Nino.adminUi.checkField( { key : 'replace', label : word('upload/replace'), checked : false, className : 'nino-admin-field themes-upload-replace', onChange : function( on ) {
 					pick.replace = on;
@@ -5112,12 +5124,12 @@
 	};
 
 	// What was installed, and what the kernel left out or let rest; a font the theme names that the project has not, with the way to the tab of the fonts
-	const askUploadDone = function( done, theme, opener ) {
+	const askUploadDone = function( done, theme, opener, applied, why ) {
 
 		const holder = el( 'div', 'themes-upload' );
 		const choices = [ { value : 'close', label : word('upload/close'), kind : theme.fonts.length > 0 ? 'secondary' : 'primary' } ];
 
-		holder.appendChild( el( 'p', '', done.replaced === true ? word( 'upload/done-replaced', done.name, done.version ) : word( 'upload/done', done.name, done.version ) ) );
+		holder.appendChild( el( 'p', '', done.replaced === true ? ( applied === undefined ? word( 'upload/done-replaced', done.name, done.version ) : ( applied === true ? word( 'upload/done-applied', done.name, done.version ) : ( why === 'changed' ? word( 'upload/done-not-applied-changed', done.name, done.version ) : ( S.active !== null && S.active.differs === true ? word( 'upload/done-not-applied', done.name, done.version ) : word( 'upload/done-not-applied-same', done.name, done.version ) ) ) ) ) : word( 'upload/done', done.name, done.version ) ) );
 		holder.appendChild( el( 'p', 'nino-admin-hint', word( 'upload/blocks-in', done.blocks.length ) ) );
 
 		done.parts.forEach( function( part ) {
@@ -5202,12 +5214,73 @@
 		send('');
 	};
 
+	/**
+	 *	The package of the theme the website shows, put in place over the one that is there and applied: one question that says both what the website shows and what the
+	 *	last state becomes, then the two actions of the panel one after the other. Where the second does not happen - the question of the brand is left, the apply is refused -
+	 *	the folder is the new version and the card offers to apply it once more, and the dialog says so
+	 *
+	 *	@param		{Object}			preview			What upload-check answered
+	 *	@param		{Object}			theme				The theme of the package
+	 *	@param		{Element}			opener
+	 *
+	 *	@return		{void}
+	 */
+	const replaceAndApply = function( preview, theme, opener ) {
+
+		const name = themeName( theme.key );
+
+		// The state that becomes the last state is the copy the website shows, whose version is not the one of the folder where the folder differs from it
+		const shownVersion = S.current !== null && S.current !== undefined && typeof S.current.version === 'string' ? S.current.version : '';
+
+		// The stamp of the state is the digest of every file of the state - the copy of the theme the website shows, the brand, which theme it is -, so it says whether the
+		// website still shows the very state the question named
+		const askedState = S.state;
+
+		Nino.adminUi.confirm( 'big', {
+			title		: word( 'confirm/replace-apply-title', name ),
+			message	: [ word( 'confirm/replace-apply', theme.version, theme.name ), replacesLast( true ), shownVersion === '' ? word( 'confirm/replace-apply-back-plain', name ) : word( 'confirm/replace-apply-back', shownVersion, name ) ].filter( function( part ) { return part !== '' } ).join(' '),
+			yes			: word('upload/submit-apply'),
+			no			: Nino.content.getText('/_admin/common/label/cancel'),
+			opener	: opener,
+			onChoose	: function( ok ) {
+
+				if( ok !== true ) {
+					Nino.admin.themes.call( 'upload-drop', { id : preview.id }, function() {} );
+					land( opener, null );
+					return;
+				}
+
+				Nino.admin.themes.call( 'upload', { id : preview.id, replace : true, locale : uploadLocale() }, function( status, response ) {
+
+					if( status !== 200 ) {
+						Nino.admin.themes.say( Nino.adminUi.api.errorText( status, response, '/_admin/themes/error/upload' ) );
+						return;
+					}
+
+					refreshList( function() {
+
+						// What the question said holds only while the website shows what it named: another window may have applied something since the list was read
+						if( S.state !== askedState ) {
+							askUploadDone( response.installed, theme, opener, false, 'changed' );
+							return;
+						}
+
+						applyKey( theme.key, themeName( theme.key ), opener, function( applied ) { askUploadDone( response.installed, theme, opener, applied === true ) }, undefined, false, true );
+					} );
+				} );
+			},
+		} );
+	};
+
 	// The package as it was shown: put in place on Install, let go of on anything else
 	const askUploadPreview = function( preview, opener ) {
 
-		const pick = { replace : false, box : null, ask : null };
 		const theme = preview.theme;
 		const replacing = theme.installed !== null && theme.installed.replace === true;
+
+		// The theme the website shows: the package replaces it and is applied in one go, with one question
+		const shown = replacing === true && S.active !== null && S.active.theme === theme.key;
+		const pick = { replace : shown, shown : shown, box : null, ask : null };
 		const choices = [ { value : 'cancel', label : theme.canInstall === true ? Nino.adminUi.text('/_admin/common/label/cancel') : word('upload/close'), kind : theme.canInstall === true ? 'secondary' : 'primary' } ];
 
 		// A package is copied as an own theme where it may not be installed as well - the key of the own theme is its own - and nothing is installed or put on the website by it
@@ -5215,7 +5288,7 @@
 
 		// Where the package may not be put in, there is nothing more to press: the preview says why
 		if( theme.canInstall === true )
-			choices.push( { value : 'install', label : replacing === true ? word('upload/submit-replace') : word('upload/submit'), kind : 'primary' } );
+			choices.push( { value : 'install', label : shown === true ? word('upload/submit-apply') : ( replacing === true ? word('upload/submit-replace') : word('upload/submit') ), kind : 'primary' } );
 
 		Nino.adminUi.choiceDialog( {
 			title		: word('upload/preview-title'),
@@ -5246,6 +5319,11 @@
 				// A preview that is left lets go of the bytes that are held for it
 				if( value !== 'install' ) {
 					Nino.admin.themes.call( 'upload-drop', { id : preview.id }, function() {} );
+					return;
+				}
+
+				if( shown === true ) {
+					replaceAndApply( preview, theme, opener );
 					return;
 				}
 

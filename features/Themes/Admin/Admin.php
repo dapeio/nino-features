@@ -908,8 +908,8 @@ namespace Nino\Modules\Themes {
 
 			$done = Upload::install( $appData, $bytes, ( $data['replace'] ?? false ) === true, self::_locale( $appData, $data ) );
 
-			// The bytes are let go of once the package is written or is refused; where another change of the packages was at work they stay, and the person asks again
-			if( ( $done['failure'][2] ?? '' ) !== 'themes_upload_package_busy' )
+			// The bytes are let go of once the package is written or is refused; where another change of the packages or of the state was at work they stay, and the person asks once more
+			if( in_array( $done['failure'][2] ?? '', [ 'themes_upload_package_busy', 'themes_upload_busy' ], true ) === false )
 				Upload::release();
 
 			if( isset( $done['failure'] ) === true ) {
@@ -1895,7 +1895,7 @@ namespace Nino\Modules\Themes {
 				'canRestore'	=> $state['previous'],
 				'last'			=> $state['previous'] === true ? Store::last( $appData ) : null,
 				'state'			=> Store::stamp( $appData ),
-				'current'		=> [ 'theme' => $active === null ? '' : $active['theme'], 'name' => $state['held']['name'] ?? '', 'origin' => $state['origin'] === [] ? new \stdClass() : $state['origin'] ],
+				'current'		=> [ 'theme' => $active === null ? '' : $active['theme'], 'name' => $state['held']['name'] ?? '', 'version' => (string) ( $state['held']['version'] ?? '' ), 'origin' => $state['origin'] === [] ? new \stdClass() : $state['origin'] ],
 				'brandStamp'	=> self::_stamp( $state['brand'] ),
 			];
 		}

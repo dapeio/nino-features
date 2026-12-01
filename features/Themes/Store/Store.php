@@ -144,12 +144,12 @@ namespace Nino\Modules\Themes {
 		}
 
 		/**
-		 *	What the last state is, for a person to read: when it was saved and which theme the website showed in it. A state that was saved before
+		 *	What the last state is, for a person to read: when it was saved, which theme the website showed in it and the version of that theme. A state that was saved before
 		 *	the time was kept says nothing of it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array|null								[ 'at' => unix time, 'theme' => key or '', 'name' => the name of the theme, a string or a locale => string map, '' for none ], null where there is none to tell of
+		 *	@return 	array|null								[ 'at' => unix time, 'theme' => key or '', 'name' => the name of the theme, a string or a locale => string map, '' for none, 'version' => the version in the theme.json of the copy, '' for none ], null where there is none to tell of
 		 */
 		public static function last( array &$appData ): ?array {
 
@@ -161,12 +161,17 @@ namespace Nino\Modules\Themes {
 
 			$key = $saved['theme'];
 			$name = '';
+			$version = '';
 
-			// The name of the theme is the one in the copy that state holds: the theme may be gone or have another name since
-			if( $key !== '' )
-				$name = self::_load( $appData, $dir. '/theme/theme.json' )['name'] ?? ( str_starts_with( $key, 'own:' ) === true ? substr( $key, 4 ) : $key );
+			// The name and the version of the theme are the ones in the copy that state holds: the theme may be gone, have another name or be another version since
+			if( $key !== '' ) {
 
-			return [ 'at' => $saved['at'], 'theme' => $key, 'name' => $name ];
+				$copy = self::_load( $appData, $dir. '/theme/theme.json' );
+				$name = $copy['name'] ?? ( str_starts_with( $key, 'own:' ) === true ? substr( $key, 4 ) : $key );
+				$version = is_string( $copy['version'] ?? null ) === true ? $copy['version'] : '';
+			}
+
+			return [ 'at' => $saved['at'], 'theme' => $key, 'name' => $name, 'version' => $version ];
 		}
 
 		/**
