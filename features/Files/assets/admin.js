@@ -345,23 +345,8 @@
 		return S.loaded === '' ? S.failedList : S.failedFolder;
 	};
 
-	// An element rolled into view with the room clear that the scroller's padding keeps for the bars of the workbench - and past a bar that lies over it all the same: measured at 320 px the
-	// rail at the head of a phone's page is 116 px high where the padding keeps 59, so the element lands under it. The bar is the fixed or sticky element at the element's own place
-	const reveal = function( node ) {
-
-		node.scrollIntoView( { block : 'nearest' } );
-
-		const box = node.getBoundingClientRect();
-		let bar = dc.elementFromPoint( box.left + box.width / 2, box.top + 1 );
-
-		while( bar !== null && node.contains( bar ) === false && [ 'fixed', 'sticky' ].indexOf( wn.getComputedStyle( bar ).position ) === -1 )
-			bar = bar.parentElement;
-
-		if( bar !== null && node.contains( bar ) === false && bar.getBoundingClientRect().bottom > box.top )
-			wn.scrollBy( 0, box.top - bar.getBoundingClientRect().bottom - 8 );
-	};
-
-	// An error of an action that has no field stands over the directory that is on screen (what the open record asks is said in the record). The sentence is rolled into view and takes the
+	// An error of an action that has no field stands over the directory that is on screen (what the open record asks is said in the record). The sentence is rolled into view - the workbench keeps
+	// the room of its bars at the head and at the foot clear of what is rolled there - and takes the
 	// focus where the focus is on nothing or is still where a dialog gave it back to: the button that asked went with the rows that were redrawn, and the field that a selection's dialog
 	// returns to may lie under the bar at the head
 	const said = function( status, response, fallback ) {
@@ -382,7 +367,7 @@
 		}
 
 		S.handed = null;
-		reveal( place );
+		place.scrollIntoView( { block : 'nearest' } );
 	};
 
 	// Where the focus goes back to when a dialog closes: found when it closes, since the screen may have been drawn anew by then. What it gave the focus to is kept for a sentence of a refusal that

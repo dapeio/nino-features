@@ -133,20 +133,15 @@ function world( list, hash ) {
 	const made = [];
 	const directory = h.ui.directory;
 
-	// A document that has no layout has no scrolling and no places: an element the panel makes says what it was asked to roll into view and lies where the test says (100 px from the head by
-	// default); what lies over a place is what the test puts in `over.bar` - a bar that is fixed or sticky, with the lower edge it has - and what the page is scrolled by is kept
+	// A document that has no layout has no scrolling: an element the panel makes says what it was asked to roll into view, and what the page is scrolled by on top of that is kept
 	const create = h.doc.createElement;
-	const over = { bar : null, at : 100 };
 	const scrolls = [];
 
 	h.doc.createElement = function( tag ) {
 		const made = create.call( h.doc, tag );
 		made.scrollIntoView = function( options ) { scrolled.push( [ made, options ] ) };
-		made.getBoundingClientRect = function() { return { left : 0, top : over.at, width : 300, height : 20, bottom : over.at + 20 } };
 		return made;
 	};
-	h.doc.elementFromPoint = function() { return over.bar };
-	h.box.getComputedStyle = function( node ) { return { position : node.position ?? 'static' } };
 	h.box.scrollBy = function( x, y ) { scrolls.push( [ x, y ] ) };
 
 	h.ui.directory = function( options ) { made.push( options ); return directory.call( h.ui, options ) };
@@ -157,7 +152,7 @@ function world( list, hash ) {
 
 	const answered = { list : list ?? null };
 	const w = {
-		h : h, panel : h.admin.files, requests : requests, seen : seen, levels : levels, levelOptions : levelOptions, scrolled : scrolled, scrolls : scrolls, over : over, made : made, toasts : toasts, forms : forms, questions : questions, folders : folders, view : view,
+		h : h, panel : h.admin.files, requests : requests, seen : seen, levels : levels, levelOptions : levelOptions, scrolled : scrolled, scrolls : scrolls, made : made, toasts : toasts, forms : forms, questions : questions, folders : folders, view : view,
 		answer : function( status, body ) {
 			const request = requests.shift();
 			request.callback( { status : status, responseJSON : body } );
@@ -889,7 +884,7 @@ async function addresses() {
 
 		const sentence = alertsOf( s.view )[0];
 
-		check( 'L. a refusal in a selection of files: its sentence stands over the files, has the focus although a dialog gave the focus back to the search field, and is rolled into view - where nothing lies over it the page is scrolled no further', sayings( s.view ) === SAID && sentence.focused === true
+		check( 'L. a refusal in a selection of files: its sentence stands over the files, has the focus although a dialog gave the focus back to the search field, and is rolled into view with the one call the workbench keeps its bars clear of - the panel measures no bar and scrolls the page no further itself', sayings( s.view ) === SAID && sentence.focused === true
 			&& s.scrolled.filter( function( each ) { return each[0] === sentence } ).length === 1 && s.scrolled.filter( function( each ) { return each[0] === sentence } )[0][1].block === 'nearest' && s.scrolls.length === 0 );
 
 		// The claim on the focus is spent with the sentence that took it: the person goes back to the field, and the next refusal leaves the focus there
@@ -899,28 +894,6 @@ async function addresses() {
 		s.answer( 409, held() );
 		s.answer( 200, LIST( ROOM ) );
 		check( 'L. ... and a second refusal, the person being in the search field once more, does not take the focus: the sentence that took it first used the claim up', alertsOf( s.view )[0].focused === false && searchOf( s.view ).focused === true );
-
-		// A bar that is sticky and lies over the place of the sentence - the rail at the head of a phone's page, lower than the room the scroller keeps clear - is scrolled past: the sentence is brought down to 8 px under its lower edge
-		const c = world( null, atFolder( ROOM ) );
-		const rail = element('div');
-
-		rail.position = 'sticky';
-		rail.getBoundingClientRect = function() { return { left : 0, top : 0, width : 320, height : 116, bottom : 116 } };
-
-		const inner = element('select');
-
-		rail.appendChild( inner );
-		rail.parentElement = null;
-		inner.parentElement = rail;
-		c.open();
-		fire( named( byClass( c.view, 'nino-admin-actionbar' )[0], W('label/delete-folder') )[0], 'click' );
-		c.questions[c.questions.length - 1].options.onChoose( true );
-		c.h.context.document.activeElement?.blur();
-		c.over.at = 59;
-		c.over.bar = inner;
-		c.answer( 409, held() );
-		c.answer( 200, LIST( ROOM ) );
-		check( 'L. a sentence that a sticky bar lies over (measured at 320 px: the rail is 116 px high and the room kept clear 59) is scrolled past it: the page is moved by the way the sentence lies under the lower edge of the bar, and 8 px more', sayings( c.view ) === SAID && c.scrolls.length === 1 && c.scrolls[0][0] === 0 && c.scrolls[0][1] === 59 - 116 - 8 );
 
 		// The focus is where the person put it after the dialog gave it back: the sentence does not take it
 		const k = world( null, atFolder( ROOM ) );
