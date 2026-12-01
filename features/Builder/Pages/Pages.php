@@ -374,8 +374,6 @@ namespace Nino\Modules\Builder {
 			// The words and the pictures of the block, under the id it has, as they are put in a page
 			$set = [];
 			$formats = [];
-			$slots = [];
-			$files = [];
 
 			if( $block !== null ) {
 
@@ -385,18 +383,8 @@ namespace Nino\Modules\Builder {
 
 				foreach( Library::places( $block, (string) $block['id'], $template ) as $place ) {
 
-					if( $place['kind'] === 'image' ) {
-
-						$spec = $block['images'][$place['name']] ?? null;
-
-						if( $spec === null )
-							continue;
-
-						$file = ltrim( $place['key'], '/' ). '.svg';
-						$slots[$place['key']] = [ 'label' => (string) ( $spec['label'][$native] ?? $spec['label'][\Nino\Blocks::FALLBACK] ?? reset( $spec['label'] ) ), 'width' => $spec['width'], 'height' => $spec['height'], 'filename' => $file ];
-						$files[$file] = $spec['placeholder'];
+					if( $place['kind'] === 'image' )
 						continue;
-					}
 
 					foreach( $locales as $locale ) {
 
@@ -415,32 +403,20 @@ namespace Nino\Modules\Builder {
 						if( Tree::linkTarget( $appData, (string) $words, false ) === false )
 							return [ 'failure' => [ 403, 'the block is none that is offered', 'builder_block', [], 'block' ] ];
 
+			// The pictures of the block - its own, else the placeholder - are made last, after every refusal that comes of the block: what is staged here is taken back with the page
+			$pictures = $block === null ? [ 'slots' => [], 'files' => [], 'drafts' => [], 'staged' => [] ] : Library::pictures( $appData, $block, (string) $block['id'], $template, $native, true );
 			$before = $set === [] ? [] : \Nino\Text::put( $appData, $set, [], $formats );
 			$was = [];
 			$made = [];
 
 			if( $before === null ) {
-				self::_undo( $appData, $set, [], [], [] );
+				self::_undo( $appData, $set, [], [], $pictures['staged'] );
 				return [ 'failure' => [ 500, 'the page could not be written, and is as it was', 'builder_write', [], '' ] ];
 			}
 
-			foreach( $slots as $uri => $slot ) {
-
-				$bytes = \Nino\Images::PLACEHOLDERS[(string) $files[$slot['filename']]]['svg'] ?? false;
-
-				if( $bytes !== false && \Nino\Images::restore( $appData, (string) $slot['filename'], $bytes ) === true ) {
-					$made[] = $slot['filename'];
-					$done = \Nino\Images::putSlot( $appData, (string) $uri, $slot );
-				}
-				else
-					$done = false;
-
-				if( $done === false ) {
-					self::_undo( $appData, $set, $before, $was, $made );
-					return [ 'failure' => [ 500, 'the page could not be written, and is as it was', 'builder_write', [], '' ] ];
-				}
-
-				$was[$uri] = $done;
+			if( Pictures::put( $appData, $pictures, $was, $made ) === false ) {
+				self::_undo( $appData, $set, $before, $was, $made );
+				return [ 'failure' => [ 500, 'the page could not be written, and is as it was', 'builder_write', [], '' ] ];
 			}
 
 			$put = \Nino\Pages::put( $appData, [ 'uri' => '/'. $slug, 'originalUri' => '', 'template' => $template, 'httpUris' => $given, 'text' => $text, 'navs' => $navs, 'source' => $source ] );
@@ -648,21 +624,7 @@ namespace Nino\Modules\Builder {
 			if( $back !== [] || $drop !== [] )
 				\Nino\Text::put( $appData, $back, $drop );
 
-			foreach( $slots as $uri => $was )
-				if( $was === [] )
-					\Nino\Images::dropSlot( $appData, (string) $uri );
-				else
-					\Nino\Images::putSlot( $appData, (string) $uri, $was );
-
-			// The folders that were made for the files go with them, as far as they are empty: a page that is refused leaves no folder of its pictures
-			foreach( $made as $file ) {
-
-				\Nino\Images::delete( $appData, (string) $file );
-
-				for( $folder = dirname( (string) $file ); $folder !== '.' && $folder !== '/' && $folder !== 'template' && str_starts_with( $folder, 'template/' ) === true; $folder = dirname( $folder ) )
-					if( @rmdir( \Nino\Filesystem::path( $appData, '/images/'. $folder ) ) === false )
-						break;
-			}
+			Pictures::undo( $appData, $slots, $made );
 		}
 	}
 }

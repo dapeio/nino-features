@@ -466,6 +466,54 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
+		 *	The picture places of a block that is put in a template under an id - the one rule for every way a block comes in: the editor's insert, a new page, a new frame, a
+		 *	frame that is given the block. A place that the block has a picture of its own for (and $own says the account may use it) is a slot with that picture, made as
+		 *	an upload is made and staged under a name that comes of its bytes; any other place is a slot with the placeholder of the kernel as its file. Nothing is written
+		 *	here but the staged pictures: the slots and the placeholder files are the caller's to write (Pictures::put())
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$block				As block() answers it
+		 *	@param		string		$id						The id the root has
+		 *	@param		string		$template
+		 *	@param		string		$locale				The language of the labels of the slots
+		 *	@param		bool			$own					Whether the pictures a block has of its own are made - for the one who designs
+		 *	@param		array|null								$only					The keys of the places to make, key => true; null for every picture place of the block
+		 *	@param		array			$leave				The keys of the places that stay as they are, key => anything
+		 *
+		 *	@return 	array											'slots' (uri => slot), 'files' (placeholder file => the reference of the picture of the kernel), 'drafts' (uri => the reference a draft draws), 'staged' (the files of the own pictures)
+		 */
+		public static function pictures( array &$appData, array $block, string $id, string $template, string $locale, bool $own, ?array $only = null, array $leave = [] ): array {
+
+			$made = [ 'slots' => [], 'files' => [], 'drafts' => [], 'staged' => [] ];
+
+			foreach( self::places( $block, $id, $template ) as $place ) {
+
+				$spec = $block['images'][$place['name']] ?? null;
+
+				if( $place['kind'] !== 'image' || $spec === null || ( $only !== null && isset( $only[$place['key']] ) === false ) || isset( $leave[$place['key']] ) === true )
+					continue;
+
+				$label = (string) ( $spec['label'][$locale] ?? $spec['label'][\Nino\Blocks::FALLBACK] ?? reset( $spec['label'] ) );
+				$picture = $own === true ? self::picture( $appData, (string) $block['key'], (string) $place['name'] ) : null;
+				$file = $picture === null ? false : Pictures::stageOwn( $appData, $place['key'], $picture, (int) $spec['width'], (int) $spec['height'] );
+
+				if( $file !== false ) {
+
+					$made['slots'][$place['key']] = [ 'label' => $label, 'width' => $spec['width'], 'height' => $spec['height'], 'filename' => $file ];
+					$made['staged'][] = $file;
+					continue;
+				}
+
+				$file = ltrim( $place['key'], '/' ). '.svg';
+				$made['slots'][$place['key']] = [ 'label' => $label, 'width' => $spec['width'], 'height' => $spec['height'], 'filename' => $file ];
+				$made['files'][$file] = $spec['placeholder'];
+				$made['drafts'][$place['key']] = $spec['placeholder'];
+			}
+
+			return $made;
+		}
+
+		/**
 		 *	A tile of the dialog: the block alone, on a bare page that has the stylesheet of the site and nothing of the header or the footer, for a draft that is drawn
 		 *	small. The texts are those of the language of the view - or the English ones, where the block has none in it -, the pictures are the kernel's
 		 *

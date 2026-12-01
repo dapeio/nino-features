@@ -442,7 +442,11 @@ namespace Nino\Modules\Builder {
 
 			ksort( $target['texts'] );
 
-			if( $target['source'] === $state['source'] && $changes['set'] === [] && $changes['drop'] === [] && $changes['dropSlots'] === [] && $prepared['slots'] === [] ) {
+			// A slot that the draft makes the way the state has it already - the same label, size and file - is no change: a choice that leaves the file, the words and the slots as they are writes
+			// nothing and leaves the last state alone
+			$slotsMade = array_filter( $prepared['slots'], static fn( mixed $slot, mixed $uri ): bool => ( $state['slots'][$uri] ?? null ) !== $slot, ARRAY_FILTER_USE_BOTH );
+
+			if( $target['source'] === $state['source'] && $changes['set'] === [] && $changes['drop'] === [] && $changes['dropSlots'] === [] && $slotsMade === [] ) {
 				\Nino\Http::ok( $request, [ 'saved' => true, 'changed' => false, 'stamp' => Store::stamp( $state ) ] + self::_after( $appData, $template, $level ) );
 				return;
 			}
@@ -1772,30 +1776,21 @@ namespace Nino\Modules\Builder {
 				return;
 			}
 
-			// The frame stands on the id of the block and nothing else stands in it: the words and the picture places of the block are the frame's under the same ids
+			// The frame stands on the id of the block and nothing else stands in it: the words of the block are the frame's under the same ids. The component that stood first in it - the root the frame
+			// is kept as a block by - is replaced: its ids are free for the new block, which comes in with its own picture where it has one, else the placeholder
+			$registry = \Nino\Components::components( $appData );
+			$free = Tree::taken( [ $nodes[$at] ], $registry, [] );
 			$tree = $nodes;
 			$tree[$at] = $block['tree'][0];
 			$native = \Nino\Locales::getNativeLocale( $appData );
 			$texts = [];
-			$pictures = [];
 
 			foreach( $block['slots'] as $slot ) {
 
-				$id = $slot['scope'] === '' ? $block['id'] : $block['id']. '-'. $slot['scope'];
-				$place = '/template/'. $template. '/'. $id. '/'. $slot['word'];
-
-				if( $slot['kind'] === 'image' ) {
-
-					$spec = $block['images'][$slot['name']] ?? null;
-
-					if( is_array( $spec ) === true ) {
-
-						$label = (array) ( $spec['label'] ?? [] );
-						$pictures[$place] = [ 'label' => (string) ( $label[$locale] ?? $label['en_US'] ?? ( $label === [] ? $slot['word'] : reset( $label ) ) ), 'width' => (int) $spec['width'], 'height' => (int) $spec['height'] ];
-					}
-
+				if( $slot['kind'] === 'image' )
 					continue;
-				}
+
+				$place = '/template/'. $template. '/'. ( $slot['scope'] === '' ? $block['id'] : $block['id']. '-'. $slot['scope'] ). '/'. $slot['word'];
 
 				foreach( \Nino\Locales::getTextLocales( $appData ) as $code ) {
 
@@ -1807,7 +1802,7 @@ namespace Nino\Modules\Builder {
 				}
 			}
 
-			$prepared = Store::prepare( $appData, $template, $state, $tree, $texts, [], [ $block['id'] => $key ], $level, $pictures );
+			$prepared = Store::prepare( $appData, $template, $state, $tree, $texts, [], [ $block['id'] => $key ], $level, [], $free );
 
 			if( isset( $prepared['failure'] ) === true ) {
 				self::_fail( $request, $prepared['failure'] );

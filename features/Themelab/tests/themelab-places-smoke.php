@@ -359,6 +359,26 @@ $pictureFile = $sandbox. '/private/blocks/'. $key. '/images/bild.'. $kind;
 check( 'the save makes the picture the own picture of the place - the file, which is the kernel\'s writing of it and holds nothing that was appended, stands in the folder of the block, the draft says which places have one, and the file that was put aside is gone',
 	$made === 200 && is_file( $pictureFile ) === true && str_contains( (string) file_get_contents( $pictureFile ), '<?php' ) === false && ( (array) ( $after['own'] ?? [] ) ) === [ 'bild' => $kind ] && is_file( $staging. $staged['file'] ) === false );
 
+// the preview of the editor shows the picture the block has of its own, saved, in the place - not the placeholder of the kernel - and the placeholder where the block has none
+[ $previewed, $preview ] = placesCall( $site, 'themelab/preview', [ 'key' => $key, 'tree' => $after['tree'], 'texts' => $after['texts'] ] );
+$drawn = (array) \Nino\Filesystem::getFileContent( $site, \Nino\Preview::DIR. '/'. \Nino\Modules\Themelab::KIND. '/'. (string) ( $preview['token'] ?? '-' ). '/draft.json', [] );
+$slotFile = (string) ( array_values( (array) ( $drawn['slots'] ?? [] ) )[0]['filename'] ?? '' );
+[ , $bare ] = placesCall( $site, 'themelab/create', [ 'name' => 'Ohne Bild', 'category' => 'content', 'from' => '' ] );
+[ , $bareDraft ] = placesCall( $site, 'themelab/open', [ 'key' => $bare['key'] ] );
+[ , $barePreview ] = placesCall( $site, 'themelab/preview', [ 'key' => $bare['key'], 'tree' => $bareDraft['tree'], 'texts' => $bareDraft['texts'] ] );
+$bareDrawn = (array) \Nino\Filesystem::getFileContent( $site, \Nino\Preview::DIR. '/'. \Nino\Modules\Themelab::KIND. '/'. (string) ( $barePreview['token'] ?? '-' ). '/draft.json', [] );
+
+check( 'the preview of a block that has a picture of its own for a place draws it - the draft has a slot with the file that was made of the picture, which is there, and the source has no placeholder for the place - and a block that has none keeps the placeholder',
+	$previewed === 200 && count( (array) ( $drawn['slots'] ?? [] ) ) === 1 && preg_match( '#^template/[a-z0-9-]+/[a-z0-9-]+/bild\.s[0-9a-f]{12}\.800x600\.(?:webp|png|jpg)$#D', $slotFile ) === 1 && \Nino\Images::read( $site, $slotFile ) !== false
+	&& str_contains( (string) ( $drawn['source'] ?? '' ), '/nino/placeholder/' ) === false && (array) ( $bareDrawn['slots'] ?? [ 'x' ] ) === [] );
+
+// a place whose own picture the draft takes away - not saved yet - shows the placeholder; the place the draft names no other way keeps the saved picture
+[ , $takenPreview ] = placesCall( $site, 'themelab/preview', [ 'key' => $key, 'tree' => $after['tree'], 'texts' => $after['texts'], 'taken' => [ 'bild' ] ] );
+$takenDrawn = (array) \Nino\Filesystem::getFileContent( $site, \Nino\Preview::DIR. '/'. \Nino\Modules\Themelab::KIND. '/'. (string) ( $takenPreview['token'] ?? '-' ). '/draft.json', [] );
+
+check( 'the preview of a draft that takes the own picture of a place away draws the placeholder there - the draft has no slot - and the preview of the draft that does not still draws the saved picture',
+	(array) ( $takenDrawn['slots'] ?? [ 'x' ] ) === [] && str_contains( (string) ( $takenDrawn['source'] ?? '' ), '/nino/placeholder/' ) === true && count( (array) ( $drawn['slots'] ?? [] ) ) === 1 );
+
 $refusals = [];
 
 foreach( [ 'a place that is none' => [ [ 'nope' => $hostileStaged['file'] ], 'themelab_picture_own' ], 'a name that is no name' => [ [ '../x' => $hostileStaged['file'] ], 'themelab_picture_name' ], 'a name that is a path to a picture' => [ [ '../../../blocks/'. $key. '/images/bild' => '' ], 'themelab_picture_name' ], 'a token that is a path' => [ [ 'bild' => '../../x.png' ], 'themelab_picture_own' ], 'a token that is gone' => [ [ 'bild' => str_repeat( 'a', 32 ). '.png' ], 'themelab_picture_own' ] ] as $label => [ $own, $code ] ) {

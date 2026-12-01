@@ -570,6 +570,7 @@ namespace Nino\Modules\Themelab {
 			$words = is_array( $data['texts'] ?? null ) === true ? $data['texts'] : [];
 			$fills = [];
 			$pictures = [];
+			$wanted = [];
 			$chosen = is_array( $data['pictures'] ?? null ) === true ? $data['pictures'] : [];
 
 			foreach( Tree::readKeys( $sheet['nodes'], $sheet['registry'], $template, $source ) as $read ) {
@@ -590,10 +591,35 @@ namespace Nino\Modules\Themelab {
 				$width = (int) ( $slot['width'] ?? 0 );
 				$height = (int) ( $slot['height'] ?? 0 );
 				$pictures[$entry['key']] = $width >= $height * 1.25 ? '/nino/placeholder/landscape' : '/nino/placeholder/mark';
+				$wanted[$entry['key']] = true;
 			}
 
-			// The sheet as it is written - the two calls of the frame and the block - with the placeholder of the kernel for each picture that has no file
-			$draft = [ 'template' => $template, 'source' => \Nino\Markup::write(																																																																								Sheet::hinted( $appData, Tree::shown( $sheet['nodes'], $sources, $pictures ), \Nino\Admin\Admin::postString( $data, 'hint' ) ), \Nino\Components::containers( $appData ) ), 'fills' => $fills, 'slots' => new \stdClass(), 'locale' => $locale, 'side' => $sheet['side'], 'hint' => Sheet::words( [ $locale ], 'preview/page' )[$locale] ];
+			// A place that the saved block has a picture of its own for shows that picture - the one the block brings with it into a page, frame or new page - made the way the tile makes
+			// it, under a name that comes of the bytes; a place that has none keeps the placeholder of the kernel
+			// A place whose own picture the draft takes away shows the placeholder, as the saved block will; the draft names the places by their names
+			$away = is_array( $data['taken'] ?? null ) === true ? array_filter( $data['taken'], 'is_string' ) : [];
+			$block = $key === '' || $wanted === [] ? null : Library::block( $appData, $key, $sheet['side'] );
+
+			if( $block !== null )
+				foreach( Library::places( $block, (string) $block['id'], $template ) as $place )
+					if( in_array( $place['name'], $away, true ) === true )
+						unset( $wanted[$place['key']] );
+
+			$slots = [];
+
+			if( $block !== null ) {
+
+				$made = Library::pictures( $appData, $block, (string) $block['id'], $template, $locale, true, $wanted );
+
+				foreach( $made['slots'] as $uri => $slot )
+					if( in_array( $slot['filename'], $made['staged'], true ) === true ) {
+						$slots[$uri] = $slot;
+						unset( $pictures[$uri] );
+					}
+			}
+
+			// The sheet as it is written - the two calls of the frame and the block - with the picture of the block where it has one of its own, else the placeholder of the kernel
+			$draft = [ 'template' => $template, 'source' => \Nino\Markup::write(																																																																								Sheet::hinted( $appData, Tree::shown( $sheet['nodes'], $sources, $pictures ), \Nino\Admin\Admin::postString( $data, 'hint' ) ), \Nino\Components::containers( $appData ) ), 'fills' => $fills, 'slots' => $slots === [] ? new \stdClass() : $slots, 'locale' => $locale, 'side' => $sheet['side'], 'hint' => Sheet::words( [ $locale ], 'preview/page' )[$locale] ];
 			$token = \Nino\Preview::issue( $appData, \Nino\Modules\Themelab::KIND, self::perm(), $draft, \Nino\Admin\Admin::postString( $data, 'token' ) );
 
 			if( $token === '' ) {

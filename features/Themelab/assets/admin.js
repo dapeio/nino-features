@@ -1451,6 +1451,10 @@
 			body.details = x.details;
 		}
 
+		// The places whose own picture the draft takes away: the preview draws the placeholder there
+		if( action === 'preview' && x.ownChosen !== undefined )
+			body.taken = Object.keys( x.ownChosen ).filter( function( spot ) { return x.ownChosen[spot] === '' } );
+
 		// The pictures that were chosen for a place, or taken away: what the save makes of the staged files
 		if( action === 'save' && x.ownChosen !== undefined && Object.keys( x.ownChosen ).length > 0 )
 			body.own = x.ownChosen;

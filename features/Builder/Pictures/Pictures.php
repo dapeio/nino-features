@@ -98,6 +98,73 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
+		 *	Write what Library::pictures() made: the placeholder files, and each slot. Every file the pictures made is noted in $made before anything is written, so that undo()
+		 *	takes all of them away where a write fails; each slot written is noted in $was as the kernel answered it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$made					As Library::pictures() answers it
+		 *	@param		array			&$was					(reference) uri => what Images::putSlot() answered, for undo()
+		 *	@param		array			&$files				(reference) The files below /images/ that were made, for undo()
+		 *
+		 *	@return 	bool											false where a write failed; the caller calls undo()
+		 */
+		public static function put( array &$appData, array $made, array &$was, array &$files ): bool {
+
+			foreach( $made['slots'] as $slot )
+				if( is_string( $slot['filename'] ?? null ) === true )
+					$files[] = $slot['filename'];
+
+			foreach( $made['slots'] as $uri => $slot ) {
+
+				$file = (string) $slot['filename'];
+
+				if( isset( $made['files'][$file] ) === true ) {
+
+					$bytes = \Nino\Images::PLACEHOLDERS[(string) $made['files'][$file]]['svg'] ?? false;
+
+					if( $bytes === false || \Nino\Images::restore( $appData, $file, $bytes ) === false )
+						return false;
+				}
+
+				$done = \Nino\Images::putSlot( $appData, (string) $uri, $slot );
+
+				if( $done === false )
+					return false;
+
+				$was[$uri] = $done;
+			}
+
+			return true;
+		}
+
+		/**
+		 *	Take back what put() wrote: each slot as it was - dropped where it was none -, each file that was made, and the folders that were made for the files as far as they are empty
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$was					As put() noted it
+		 *	@param		array			$files				As put() noted it
+		 *
+		 *	@return 	void
+		 */
+		public static function undo( array &$appData, array $was, array $files ): void {
+
+			foreach( $was as $uri => $before )
+				if( $before === [] )
+					\Nino\Images::dropSlot( $appData, (string) $uri );
+				else
+					\Nino\Images::putSlot( $appData, (string) $uri, $before );
+
+			foreach( $files as $file ) {
+
+				\Nino\Images::delete( $appData, (string) $file );
+
+				for( $folder = dirname( (string) $file ); $folder !== '.' && $folder !== '/' && $folder !== 'template' && str_starts_with( $folder, 'template/' ) === true; $folder = dirname( $folder ) )
+					if( @rmdir( \Nino\Filesystem::path( $appData, '/images/'. $folder ) ) === false )
+						break;
+			}
+		}
+
+		/**
 		 *	The slots a request names that are the page's: each is a slot of its namespace, made from a label and a size where the page has none, and given the
 		 *	file that was uploaded for it where it names one. Only a slot that a source of the tree reads is made
 		 *

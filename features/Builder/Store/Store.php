@@ -486,10 +486,13 @@ namespace Nino\Modules\Builder {
 		 *	@param		mixed			$inserted			id of the root of a block that was put in => the key of the block, which \Nino\Blocks is asked for
 		 *	@param		int				$level				The step the account holds
 		 *	@param		mixed			$chosen				uri of a slot of the page => [ label, width, height, file ]: the pictures a person made and has not saved
+		 *	@param		array			$free					The ids the tree takes the place of - a frame that is given a block: the ids of its root, or every id of it where the block replaces it whole. The words and the slots under
+		 *										them are none of the state for the rules of the new ids and for the slots of the blocks put in, so that a block that comes in under such an id is a new block, with its
+		 *										own picture and its words; the save takes away what the new tree does not read
 		 *
 		 *	@return 	array											'source', 'draft' (the source as a draft draws it), 'tree', 'sources', 'formats', 'texts' (key => language => text as it is kept), 'slots' (the slots of the copies and of the blocks put in, uri => slot), 'files', 'findings' (what the register has against the tree, for the screen of a person who designs) - or 'failure' => [ status, message, code, params, field ]
 		 */
-		public static function prepare( array &$appData, string $template, array $state, mixed $tree, mixed $texts, mixed $copies = [], mixed $inserted = [], int $level = \Nino\Modules\Builder::LEVEL_CONTENT, mixed $chosen = [] ): array {
+		public static function prepare( array &$appData, string $template, array $state, mixed $tree, mixed $texts, mixed $copies = [], mixed $inserted = [], int $level = \Nino\Modules\Builder::LEVEL_CONTENT, mixed $chosen = [], array $free = [] ): array {
 
 			$registry = \Nino\Components::components( $appData );
 			$canonical = \Nino\Modules\Builder\Tree::canonical( $appData, $tree );
@@ -500,7 +503,22 @@ namespace Nino\Modules\Builder {
 			[ $source, $nodes ] = $canonical;
 			$old = \Nino\Modules\Builder\Tree::read( $appData, $state['source'] );
 
-			$taken = \Nino\Modules\Builder\Tree::taken( $old, $registry, array_merge( array_keys( $state['texts'] ), array_keys( $state['slots'] ) ) );
+			// A frame whose root is given another block under the id it has - the editor of a frame replaces the block, keeping the id - takes the place of that root: the block that comes in is
+			// a new block, with its own picture and its words, and the old words and slots under the ids of the old root are none of the state. Choosing the same block is no replacement
+			if( self::side( $template ) !== null && is_array( $inserted ) === true )
+				foreach( $nodes as $node )
+					if( isset( $node['n'] ) === true && isset( $registry[$node['n']] ) === true && ( $name = \Nino\Modules\Builder\Tree::idAttribute( $registry[$node['n']] ) ) !== '' && is_string( $node['a'][$name] ?? null ) === true && isset( $inserted[$node['a'][$name]] ) === true )
+						foreach( $old as $original )
+							if( isset( $original['n'] ) === true && ( $original['a'][$name] ?? null ) === $node['a'][$name] && \Nino\Modules\Builder\Tree::likeBlock( $node, $original, $registry ) === false )
+								$free = array_merge( $free, \Nino\Modules\Builder\Tree::taken( [ $original ], $registry, [] ) );
+
+			// What the tree takes the place of is not the state of the page any more, for the rules below: the words and the slots under a freed id are left out of the state they read
+			foreach( [ 'texts', 'slots' ] as $part )
+				foreach( array_keys( $state[$part] ) as $key )
+					if( count( $parts = explode( '/', (string) $key ) ) === 5 && in_array( $parts[3], $free, true ) === true )
+						unset( $state[$part][$key] );
+
+			$taken = array_values( array_diff( \Nino\Modules\Builder\Tree::taken( $old, $registry, array_merge( array_keys( $state['texts'] ), array_keys( $state['slots'] ) ) ), $free ) );
 
 			// The blocks that are put in: each is a block that \Nino\Blocks offers now, and the rule holds the tree to it
 			$blocks = [];
@@ -725,40 +743,28 @@ namespace Nino\Modules\Builder {
 			}
 
 			// The slots of the blocks that were put in: each picture of the block is a slot of the namespace of its new id, with the size and the name the block says and
-			// the picture of the kernel as its file. Where the page has the slot already - it was copied above, or the id was the page's - nothing is made
+			// the picture of the block as its file where it has one of its own - for the one who designs - and the picture of the kernel otherwise. Where the page has the slot
+			// already - it was copied above, or the id was the page's - nothing is made
 			$pictures = [];
 			$staged = [];
 			$locale = \Nino\Locales::getNativeLocale( $appData );
 
 			foreach( $fresh as $id => $block ) {
 
-				foreach( \Nino\Modules\Builder\Library::places( $block, $id, $template ) as $place ) {
+				$made = \Nino\Modules\Builder\Library::pictures( $appData, $block, $id, $template, $locale, $level >= \Nino\Modules\Builder::LEVEL_DESIGN, $images, $slots + $state['slots'] );
 
-					$spec = $block['images'][$place['name']] ?? null;
+				foreach( $made['slots'] as $uri => $slot ) {
 
-					if( $place['kind'] !== 'image' || $spec === null || isset( $images[$place['key']] ) === false || isset( $slots[$place['key']] ) === true || isset( $state['slots'][$place['key']] ) === true )
-						continue;
+					$slots[$uri] = $slot;
 
-					$file = ltrim( $place['key'], '/' ). '.svg';
-					$label = (string) ( $spec['label'][$locale] ?? $spec['label'][\Nino\Blocks::FALLBACK] ?? reset( $spec['label'] ) );
-
-					// A slot that the block has a picture of its own for has that picture to begin with, for the one who designs: made from what the server reads of the block, as a
-					// picture of the slot is made of an upload. The page owns it from then on - the block that changes later changes nothing of it. Any other slot has the placeholder
-					$own = $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? \Nino\Modules\Builder\Library::picture( $appData, (string) $block['key'], (string) $place['name'] ) : null;
-					$made = $own === null ? false : \Nino\Modules\Builder\Pictures::stageOwn( $appData, $place['key'], $own, (int) $spec['width'], (int) $spec['height'] );
-
-					if( $made !== false ) {
-
-						$slots[$place['key']] = [ 'label' => $label, 'width' => $spec['width'], 'height' => $spec['height'], 'filename' => $made ];
-						$shown[$place['key']] = $slots[$place['key']];
-						$staged[] = $made;
-						continue;
-					}
-
-					$slots[$place['key']] = [ 'label' => $label, 'width' => $spec['width'], 'height' => $spec['height'], 'filename' => $file ];
-					$files[$file] = $spec['placeholder'];
-					$pictures[$place['key']] = $spec['placeholder'];
+					// A picture that was made is the draft's file; a placeholder is drawn from its reference until the save writes it
+					if( in_array( $slot['filename'], $made['staged'], true ) === true )
+						$shown[$uri] = $slot;
 				}
+
+				$files += $made['files'];
+				$pictures += $made['drafts'];
+				$staged = array_merge( $staged, $made['staged'] );
 			}
 
 			// The pictures a person chose and has not saved: a slot of the page that is made, a file that was uploaded for it - the draft shows them

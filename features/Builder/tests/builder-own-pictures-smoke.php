@@ -222,6 +222,16 @@ $after = Store::state( $site, 'page-home' )['slots'][$uri]['filename'] ?? '';
 check( 'the preview says which files were made for the draft, and the save gives the slot of the page the picture: after it the file is the picture of the page',
 	$previewStatus === 200 && ( $preview['staged'] ?? [] ) === [ $got ] && $saved === 200 && $after === $got && \Nino\Images::read( $site, $got ) !== false );
 
+// a block that is put in and is the copy of a block of the page has the slot of the copy - made from the picture of the page's block - and no picture of the library's block over it
+[ , $nowOpen ] = ownCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+$nowOpen += [ 'slots' => (array) ( $nowOpen['slots'] ?? [] ) ];
+$copyPut = ownInsert( $site, $nowOpen, $keys['png'], (int) array_key_last( array_filter( $nowOpen['tree'], static fn( array $node ): bool => ( $node['n'] ?? '' ) === 'template' ) ), 'bildkopie' );
+$copyUri = '/template/page-home/bildkopie/picture';
+$copied = Store::prepare( $site, 'page-home', Store::state( $site, 'page-home' ), $copyPut['tree'], $copyPut['texts'], [ $copyUri => $uri ], $copyPut['inserted'], \Nino\Modules\Builder::LEVEL_DESIGN, [] );
+
+check( 'the slot of a copy that is also a block put in is the copy of the slot of the page: its file is made from the file the page has, no picture of the block of the library is made for it, and nothing is staged',
+	isset( $copied['failure'] ) === false && $copied['staged'] === [] && ( $copied['files'][(string) ( $copied['slots'][$copyUri]['filename'] ?? '' )] ?? '' ) === $got );
+
 // the block of the library may go: the page keeps the picture
 ninoUser( $site, 'blocks@example.com', [ \Nino\Modules\Themelab::PERM ] );
 [ $removed ] = ownCall( $site, 'themelab/remove', [ 'key' => $keys['png'] ] );

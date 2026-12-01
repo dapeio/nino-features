@@ -1244,6 +1244,21 @@ check( 'C2. the panel holds the place of the column before it draws the sheet an
 	check( 'D. the own picture that was chosen for a place is shown by the page where the place is, from the file that was put aside for this block: the panel asks for it once - by its name and the key of the block - and the image of the place has it as its source, with no srcset; the picture the server drew for the draft is only the placeholder',
 		asked.length === 1 && asked[0].payload.file === 'a'.repeat( 32 )+ '.png' && asked[0].payload.key !== undefined && picture.attributes.src === 'data:image/png;base64,AAAA' && picture.attributes.srcset === undefined );
 
+	// a place whose own picture the draft takes away is told to the preview, which draws the placeholder there
+	const chosenNow = picSheet.extra.ownChosen[placed];
+	const bodyFor = function( action ) { const body = { tree : [] }; picSheet.adapter.out( action, body ); return body };
+
+	picSheet.extra.ownChosen[placed] = '';
+
+	const takenPreview = bodyFor( 'preview' );
+
+	picSheet.extra.ownChosen[placed] = chosenNow;
+
+	const chosenPreview = bodyFor( 'preview' );
+
+	check( 'D. a place whose own picture is taken away in the draft is named in what the preview is asked, by its name - and a place that has a picture chosen is not',
+		Array.isArray( takenPreview.taken ) === true && takenPreview.taken.join() === placed && Array.isArray( chosenPreview.taken ) === true && chosenPreview.taken.length === 0 );
+
 	// a picture that was put aside and is not wanted - another one came for the place, the draft is given up - is let go of at the server
 	pic.requests.length = 0;
 	chooser.files = [ { name : 'b.png' } ];

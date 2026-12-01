@@ -226,6 +226,7 @@ namespace Nino\Modules\Builder {
 
 					foreach( $block['slots'] as $slot ) {
 
+						// The pictures of the block are made below: its own, else the placeholder
 						if( $slot['kind'] === 'image' )
 							continue;
 
@@ -242,7 +243,13 @@ namespace Nino\Modules\Builder {
 					}
 				}
 
-				if( \Nino\Filesystem::putFileContent( $appData, '/templates/'. $template. '.tpl', $source ) !== true || ( $set !== [] && \Nino\Text::put( $appData, $set, [], $formats ) === null ) ) {
+				// A picture that is staged for the frame is a file before it is a slot: where the frame is refused after that, the picture goes with it
+				$pictures = $block === null ? [ 'slots' => [], 'files' => [], 'drafts' => [], 'staged' => [] ] : Library::pictures( $appData, $block, (string) $block['id'], $template, \Nino\Locales::getNativeLocale( $appData ), true );
+				$was = [];
+				$made = [];
+
+				if( Pictures::put( $appData, $pictures, $was, $made ) === false || \Nino\Filesystem::putFileContent( $appData, '/templates/'. $template. '.tpl', $source ) !== true || ( $set !== [] && \Nino\Text::put( $appData, $set, [], $formats ) === null ) ) {
+					Pictures::undo( $appData, $was, array_values( array_unique( array_merge( $made, $pictures['staged'] ) ) ) );
 					\Nino\Http::fail( $request, 500, 'the frame could not be written', 'builder_frames_write' );
 					return;
 				}
