@@ -13,6 +13,7 @@ namespace Nino\Modules {
 	use Nino\Modules\Pdf\Document\Document;
 	use Nino\Modules\Pdf\Images\Image;
 	use Nino\Modules\Pdf\Layout\Engine;
+	use Nino\Modules\Pdf\Layout\Html;
 	use Nino\Modules\Pdf\Layout\Sheet;
 	use Nino\Modules\Pdf\Layout\Text;
 	use Nino\Modules\Pdf\Layout\Tokens;
@@ -44,6 +45,7 @@ namespace Nino\Modules {
 	 *										  design( $appData )                               the rules a PDF is set with: the feature's, the owner's over them
 	 *										  sheet( $appData )                                the feature's own rules as CSS text
 	 *										  unprintable( $text )                             the characters of a text that the PDF does not print as they are
+	 *										  unprintableHtml( $html )                         the same for a piece of HTML, asked of the text the layout reads of it
 	 *										  install( $appData, $templates, $blocks, $layout ) add what a caller brings, add-only
 	 *
 	 *										What a package that brings a screen of its own may build on - the public interface, which
@@ -384,6 +386,22 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	The characters of a piece of HTML that the PDF does not print as they are: unprintable() asked of the text the layout prints of the HTML, which is the text Html::blocks() reads while it lays it out (Html::text()) - entities
+		 *	resolved, tags gone, a script, a style, a head, a title and a template gone with what they hold, attributes and comments no text, and the text that a list holds outside its items or a table outside the cells of its rows
+		 *	no text either, for the layout reads none of it. A caller whose text is HTML that a PDF is made of - a block, a header, a footer - asks this and not unprintable(), which would name the markup. The HTML that is no UTF-8
+		 *	is read as the layout reads it: the replacement character stands for each sequence of bytes that is none. It asks what is read and not what is drawn: a footer taller than the layout cuts off, a row of a table that is taller than a page, whose rest is cut off, and a box of a signature that
+		 *	lies below the paper, are read and named though no page shows them
+		 *
+		 *	@param		string		$html
+		 *
+		 *	@return 	array 										As unprintable(); [] where the HTML has no text
+		 */
+		public static function unprintableHtml( string $html ): array {
+
+			return Text::unprintable( Html::text( $html ) );
+		}
+
+		/**
 		 *	The feature's own rules as CSS text, for the layout's font and size: what the panel shows beside the owner's
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -438,7 +456,7 @@ namespace Nino\Modules {
 		 *	@param		array 		$posted				name, tag, blocks
 		 *	@param		array 		$data					See render()
 		 *
-		 *	@return 	array											[ bytes ], or [ fail ] - the arguments of \Nino\Http::fail(), as Store answers a refusal
+		 *	@return 	array											[ bytes, template ] - template is what the preview was made of: the template as it was accepted, the blocks that were printed - or [ fail ], the arguments of \Nino\Http::fail(), as Store answers a refusal
 		 */
 		public static function preview( array &$appData, array $posted, array $data = [] ): array {
 
@@ -450,7 +468,7 @@ namespace Nino\Modules {
 			if( isset( $checked['fail'] ) === true )
 				return [ 'fail' => $checked['fail'] ];
 
-			return [ 'bytes' => self::compose( $appData, $checked['template'], $data, [ 'title' => $checked['template']['name'] ], true ) ];
+			return [ 'bytes' => self::compose( $appData, $checked['template'], $data, [ 'title' => $checked['template']['name'] ], true ), 'template' => $checked['template'] ];
 		}
 
 		/**

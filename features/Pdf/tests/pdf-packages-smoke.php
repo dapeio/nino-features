@@ -316,11 +316,14 @@ function pinPreview( array &$appData, callable $post ): void {
 	$before = $tree();
 	$answer = Pdf::preview( $appData, $posted, [ 'tokens' => [ 'customer' => [ 'name' => 'Ada <b>' ], '/site/portal' => 'Door [[x]]' ] ] );
 
-	check( 'preview() answers the bytes of a PDF for what an editor posts, with the tokens a caller hands in laid in, a token it has no value for as [name], and the text of a value as text', array_keys( $answer ) === [ 'bytes' ] && str_starts_with( $answer['bytes'], '%PDF-' )
+	check( 'preview() answers the bytes of a PDF for what an editor posts, with the tokens a caller hands in laid in, a token it has no value for as [name], and the text of a value as text', array_keys( $answer ) === [ 'bytes', 'template' ] && $answer['template']['name'] === $posted['name'] && str_starts_with( $answer['bytes'], '%PDF-' )
 		&& str_contains( $text( $answer['bytes'] ), '(Hello Ada <b> and Door [[x]] and [other])' ) );
 	check( '...it is the answer of the panel\'s preview: the same bytes as pdf/preview base64 encoded', base64_decode( (string) $post( 'pdf/preview', $posted )[1]['pdf'], true ) === Pdf::preview( $appData, $posted )['bytes'] );
 	check( '...and it writes nothing: the data of the feature is byte for byte what it was', $tree() === $before );
 
+	$mapped = Pdf::preview( $appData, [ 'name' => 'Map', 'tag' => '', 'blocks' => [ 'a' => [ 'type' => 'html', 'html' => '<p>Mapped</p>' ] ] ] );
+	check( 'preview() answers the template it was made of: the blocks of a list as they were accepted, and none for blocks that are a map - the preview is then the sample text, and the answer says what was printed', $answer['template']['blocks'] === [ [ 'type' => 'html', 'html' => '<p>Hello [[customer.name]] and [[/site/portal]] and [[other]]</p>' ] ]
+		&& $mapped['template']['blocks'] === [] && array_keys( $mapped ) === [ 'bytes', 'template' ] );
 	$refused = Pdf::preview( $appData, [ 'name' => '', 'tag' => 'zzz', 'blocks' => [] ] );
 	$block = Pdf::preview( $appData, [ 'name' => 'A', 'tag' => '', 'blocks' => [ [ 'type' => 'html', 'block' => 'nowhere' ] ] ] );
 	$oversized = Pdf::preview( $appData, [ 'name' => 'A', 'tag' => '', 'blocks' => array_fill( 0, Pdf::MAX_BLOCKS + 1, [ 'type' => 'pagebreak' ] ) ] );

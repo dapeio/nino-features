@@ -100,10 +100,11 @@ namespace Nino\Modules\Pdf\Layout {
 		 *	@param		Image|null	$logo				What src="pdf:logo" is
 		 *	@param		float			$width				The width of the column in points, which a picture is held to
 		 *	@param		string		$scope				.header or .footer for the text of a band, else nothing
+		 *	@param		\ArrayObject|null	$read		Where the text nodes the layout reads are appended, in the order it reads them (see text())
 		 *
 		 *	@return 	array
 		 */
-		public static function blocks( string $html, array $rules, ?Image $logo, float $width, string $scope = '' ): array {
+		public static function blocks( string $html, array $rules, ?Image $logo, float $width, string $scope = '', ?\ArrayObject $read = null ): array {
 
 			$body = Allow::body( $html );
 
@@ -111,9 +112,26 @@ namespace Nino\Modules\Pdf\Layout {
 				return [];
 
 			$base = self::base( $rules, $scope );
-			$ctx = [ 'rules' => $rules, 'size' => $base['size'], 'logo' => $logo, 'width' => $width, 'indent' => 0.0, 'inset' => 0.0, 'align' => $base['align'], 'depth' => 0, 'cell' => false ];
+			$ctx = [ 'rules' => $rules, 'size' => $base['size'], 'logo' => $logo, 'width' => $width, 'indent' => 0.0, 'inset' => 0.0, 'align' => $base['align'], 'depth' => 0, 'cell' => false, 'read' => $read ];
 
 			return self::_content( $body, [ 'fam' => $base['family'], 'b' => $base['b'], 'i' => $base['i'], 'u' => false, 'z' => $base['size'], 'c' => $base['c'], 'l' => $base['l'] ], $ctx );
+		}
+
+		/**
+		 *	The text a piece of HTML prints: the text nodes that blocks() reads while it lays the HTML out - the way a list reads only its items and a table only the cells of its rows included - joined, in the order they are read.
+		 *	The text of an element the layout does not read (the text a list or a table holds outside an item or a cell) is none of it
+		 *
+		 *	@param		string		$html
+		 *
+		 *	@return 	string
+		 */
+		public static function text( string $html ): string {
+
+			$read = new \ArrayObject();
+
+			self::blocks( $html, Sheet::defaults( 'helvetica', 10 ), null, 400.0, '', $read );
+
+			return implode( '', $read->getArrayCopy() );
 		}
 
 		/**
@@ -152,6 +170,7 @@ namespace Nino\Modules\Pdf\Layout {
 		private static function _node( \DOMNode $node, array $style, array $ctx, array &$blocks, array &$inline ): void {
 
 			if( $node instanceof \DOMText ) {
+				$ctx['read']?->append( $node->data );
 				array_push( $inline, ...Text::atoms( $node->data, self::_type( $style ) ) );
 				return;
 			}

@@ -539,6 +539,76 @@ foreach( [ 0x41, 'none', 'long', 0x3F ] as $given ) {
 mb_substitute_character( 0x3F );
 check( 'the substitute character of mbstring is the same after unprintable() as before it, for a text that is none UTF-8 and for one that is', $kept === [ true, true, true, true ] );
 
+// unprintableHtml() asks unprintable() of the text the layout reads of a piece of HTML
+check( 'unprintableHtml() reads the text of the HTML: entities - named, decimal and hexadecimal - are the characters, the tags and their attributes are no text, a comment is none, and the markup is not named',
+	Pdf::unprintableHtml( '<p class="x" title="'. "\u{142}". '">&Omega; &#322; &#x1F642; <b>a</b><!-- '. "\u{3A9}". ' --><br>&amp; &lt;i&gt; &nbsp; &auml;</p>' ) === [ "\u{3A9}", "\u{142}", "\u{1F642}" ] );
+check( '...a script, a style, a head, a title and a template are gone with what they hold, and a tag the layout does not know is unwrapped to its text',
+	Pdf::unprintableHtml( "<head><title>\u{3A9}</title></head><p>a</p><title>\u{3A9}</title><template>\u{3A9}</template><style>x</style><script>y</script><foo>\u{142}</foo>" ) === [ "\u{142}" ] );
+check( '...a text with nothing in it, a text of blanks and a text that is no UTF-8: [] for the first two, the replacement character once for the third, where the bytes of the text around it are read as they stand',
+	Pdf::unprintableHtml( '' ) === [] && Pdf::unprintableHtml( " \n\t " ) === [] && Pdf::unprintableHtml( "<p>a\xFFb \xE2\x82</p>" ) === [ "\u{FFFD}" ] && Pdf::unprintableHtml( '<p>Plain &amp; 0123 äöü €</p>' ) === [] );
+check( '...each once, in the order of the first place, and the substitute character of mbstring is the one that was there',
+	Pdf::unprintableHtml( "<p>x\u{142}<b>\u{3A9}</b>\u{142}</p><p>\u{3A9}\u{1F642}</p>" ) === [ "\u{142}", "\u{3A9}", "\u{1F642}" ] && ( static function(): bool { mb_substitute_character( 0x41 ); Pdf::unprintableHtml( "<p>a\xFF</p>" ); $kept = mb_substitute_character() === 0x41; mb_substitute_character( 0x3F ); return $kept; } )() === true );
+
+// Against a real document: what is named is what the page of the PDF does not print as it is, in each place of a piece of HTML that a character may stand in
+$htmlSweep = [ "\u{E4}", "\u{20AC}", "\u{A0}", "\u{142}", "\u{133}", "\u{202F}", "\u{1F642}", "\u{AD}", "\u{200B}", "\u{3A9}", "\u{65E5}", "\u{2003}", "\u{301}" ];
+$htmlWords = static fn( string $ansi ): string => substr( Pdf\Document\Document::literal( 'a'. $ansi. 'b' ), 1, -1 );
+$htmlWays = [
+	'a text'			=> static fn( string $c ): string => '<p>a'. $c. 'b</p>',
+	'a tag that is unknown'	=> static fn( string $c ): string => '<p>a<foo bar="1">'. $c. '</foo>b</p>',
+	'a cell'			=> static fn( string $c ): string => '<table><tr><td>a'. $c. 'b</td></tr></table>',
+	'an entity'		=> static fn( string $c ): string => '<p>a'. ( $c === 'Z' ? 'Z' : '&#x'. dechex( mb_ord( $c, 'UTF-8' ) ). ';' ). 'b</p>',
+	'an item of a list'	=> static fn( string $c ): string => '<ul><li>a'. $c. 'b</li></ul>',
+	'an item of an ordered list in a cell'	=> static fn( string $c ): string => '<table><tr><td><ol><li>a'. $c. 'b</li></ol></td></tr></table>',
+	'a header cell'	=> static fn( string $c ): string => '<table><thead><tr><th>a'. $c. 'b</th></tr></thead></table>',
+	'text in a list outside an item'	=> static fn( string $c ): string => '<ul>a'. $c. 'b<li>x</li></ul>',
+	'a paragraph in a list'	=> static fn( string $c ): string => '<ul><p>a'. $c. 'b</p><li>x</li></ul>',
+	'a span in an ordered list'	=> static fn( string $c ): string => '<ol><span>a'. $c. 'b</span><li>x</li></ol>',
+	'text in a table outside a row'	=> static fn( string $c ): string => '<table>a'. $c. 'b<tr><td>x</td></tr></table>',
+	'text in a row outside a cell'	=> static fn( string $c ): string => '<table><tr>a'. $c. 'b<td>x</td></tr></table>',
+	'bold in a row outside a cell'	=> static fn( string $c ): string => '<table><tr><b>a'. $c. 'b</b><td>x</td></tr></table>',
+	'a caption'	=> static fn( string $c ): string => '<table><caption>a'. $c. 'b</caption><tr><td>x</td></tr></table>',
+	'a paragraph in a table body'	=> static fn( string $c ): string => '<table><tbody><p>a'. $c. 'b</p><tr><td>x</td></tr></tbody></table>',
+	'text in a head of a table outside a row'	=> static fn( string $c ): string => '<table><thead>a'. $c. 'b<tr><th>x</th></tr></thead></table>',
+	'a table in an item'	=> static fn( string $c ): string => '<ul><li><table>a'. $c. 'b<tr><td>x</td></tr></table></li></ul>',
+	'a script'		=> static fn( string $c ): string => '<p>a</p><script>'. $c. '</script><p>b</p>',
+	'a title'			=> static fn( string $c ): string => '<p>a</p><title>'. $c. '</title><p>b</p>',
+	'a template'	=> static fn( string $c ): string => '<p>a</p><template>'. $c. '</template><p>b</p>',
+	'a comment'		=> static fn( string $c ): string => '<p>a<!-- '. $c. ' -->b</p>',
+	'an attribute'	=> static fn( string $c ): string => '<p title="'. $c. '">ab</p>',
+];
+$wrongWays = [];
+$counts = [];
+
+foreach( $htmlWays as $way => $make ) {
+
+	$made = static fn( string $c ): string => $content( Pdf::compose( $appData, [ 'name' => 'T', 'tag' => '', 'blocks' => [ [ 'type' => 'html', 'html' => $make( $c ) ] ] ], [], [], false ), 0 );
+	$printedZ = str_contains( $made( 'Z' ), $htmlWords( 'Z' ) );
+	$expected = [];
+
+	foreach( $htmlSweep as $char ) {
+		$strict = (string) @iconv( 'UTF-8', 'WINDOWS-1252', $char );
+
+		if( $printedZ === true && ( $strict === '' || str_contains( $made( $char ), $htmlWords( $strict ) ) === false ) )
+			$expected[] = $char;
+	}
+
+	$given = [];
+
+	foreach( $htmlSweep as $char )
+		if( Pdf::unprintableHtml( $make( $char ) ) !== [] )
+			$given[] = $char;
+
+	// How many characters a place prints otherwise is asked of two places that print and of one that prints nothing; where the HTML parser of the server puts a text that stands in a table outside its cells is the parser's,
+	// and those places are held to the pages alone
+	$counts[$way] = count( $expected );
+
+	if( $given !== $expected )
+		$wrongWays[] = $way;
+}
+
+check( 'unprintableHtml() names exactly what the page of a real document does not print as it is - in a text, an item, a cell, as an entity - and nothing of what stands where nothing is printed: a script, a title, a template, a comment, an attribute, the text of a list or a table outside its items, rows and cells: '. count( $htmlWays ). ' places, '. count( $htmlSweep ). ' characters', $wrongWays === [] && $counts['an item of a list'] > 5 && $counts['a header cell'] > 5 && $counts['text in a list outside an item'] === 0 );
+
+
 if( $pdftotext === true ) {
 
 	$read = preg_split( '/\s+/', $words( $printed, '' ), -1, PREG_SPLIT_NO_EMPTY ) ?: [];
