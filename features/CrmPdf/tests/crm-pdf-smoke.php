@@ -464,12 +464,12 @@ foreach( $ACTIONS as $action ) {
 		'crm' => cpPost( $where, $sessions['crm@example.org'], 'crm-pdf/'. $action, $payload )[0],
 		'pdf' => cpPost( $where, $sessions['pdf@example.org'], 'crm-pdf/'. $action, $payload )[0],
 	];
-	$refused[$action] = cpPost( $where, $sessions['crm@example.org'], 'crm-pdf/'. $action, $payload )[1];
+	$refused[$action] = [ cpPost( $where, $sessions['crm@example.org'], 'crm-pdf/'. $action, $payload )[1], cpPost( $where, $sessions['pdf@example.org'], 'crm-pdf/'. $action, $payload )[1] ];
 }
 
 check( 'every action is refused with no session (401), with a stale token (403) and to an account with no right (403)', count( array_filter( $denied, static fn( array $row ): bool => $row['none'] === 401 && $row['token'] === 403 && $row['bare'] === 403 ) ) === 15 );
 check( 'every action is refused (403) to an account that holds the permission of the CRM alone - the PDF panel\'s right is asked on top - and to one that holds the permission of the PDF panel alone', count( array_filter( $denied, static fn( array $row ): bool => $row['crm'] === 403 && $row['pdf'] === 403 ) ) === 15 );
-check( '...a refusal reads and writes nothing: it carries no data of the library, and the data of the PDF feature are as they were', count( array_filter( $refused, static fn( mixed $body ): bool => is_array( $body ) === true && array_keys( $body ) === [ 'error' ] ) ) === 15
+check( '...a refusal reads and writes nothing: it carries the sentence and the code not_allowed whichever of the two rights is missing and no data of the library, and the data of the PDF feature are as they were', count( array_filter( $refused, static fn( array $bodies ): bool => $bodies === [ [ 'error' => 'not allowed', 'code' => 'not_allowed' ], [ 'error' => 'not allowed', 'code' => 'not_allowed' ] ] ) ) === 15
 	&& cpTree( \Nino\Filesystem::path( $a, '/data/pdf' ) ) === $before );
 
 $direct = [];

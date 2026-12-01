@@ -76,7 +76,7 @@ namespace Nino\Modules\CrmPdf {
 				return false;
 
 			if( \Nino\Auth::checkPermission( $appData, \Nino\Modules\Crm::MANAGE_PERM ) === false ) {
-				\Nino\Http::fail( $request, 403, 'not allowed' );
+				\Nino\Http::fail( $request, 403, 'not allowed', 'not_allowed' );
 				return false;
 			}
 

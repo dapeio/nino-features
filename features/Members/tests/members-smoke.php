@@ -900,7 +900,7 @@ foreach( $posts as $action => $data ) {
 }
 
 check( 'every action refuses a visitor with 401 and the code session', array_values( array_unique( array_map( 'json_encode', $denied['signed out'] ) ) ) === [ '[401,"session"]' ] && count( $denied['signed out'] ) === 6 );
-check( '...and an account without the permission with 403, writing nothing', array_values( array_unique( array_map( 'json_encode', $denied['without the permission'] ) ) ) === [ '[403,""]' ]
+check( '...and an account without the permission with 403 and the code not_allowed, writing nothing', array_values( array_unique( array_map( 'json_encode', $denied['without the permission'] ) ) ) === [ '[403,"not_allowed"]' ]
 	&& membersFile( $appData, 'accounts' ) === [] && $mails === [] && membersFile( $appData, 'session' ) === [] );
 
 \Nino\Auth::loginUser( $appData, 'admin@example.com', 'correct horse battery staple' );
