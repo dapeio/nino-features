@@ -41,6 +41,12 @@ label.btn:has(+ input.file:focus-visible) { outline: 2px solid var(--accent); ou
 #legend table { table-layout: auto }
 .tbl.cards[data-cards="pdf-templates"] tbody tr { grid-template-columns: minmax(0, 1fr) fit-content(60%); grid-template-areas: "id state" "date date" }
 .tbl.cards[data-cards="pdf-blocks"] tbody tr { grid-template-columns: minmax(0, 1fr); grid-template-areas: "id" "sub" }
+dialog.dlg .note.unprintable { display: block; margin: 0 0 8px }
+dialog.dlg .unprintable p { margin: 0 }
+.unprintable ul { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 6px 0; padding: 0 }
+.unprintable li { display: inline-flex; align-items: center; gap: 6px; height: 24px }
+.unprintable .glyph { font-size: 15px; font-weight: 600; line-height: 24px }
+.unprintable code { font: 12px/24px var(--mono) }
 @media (min-width: 768px) {
 	.tagline { flex: 1 1 360px }
 	.block { grid-template-columns: minmax(0, 1fr) auto }

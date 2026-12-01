@@ -20,6 +20,9 @@ namespace Nino\Modules\CrmPdf {
 	 *					context                                                                       what the screens show beside the lists of the feature: who uses a template, the day it was changed, which
 	 *					                                                                              templates use a block, the texts of the site a template may place, the vocabulary of the callers
 	 *
+	 *					The two previews answer the bytes (pdf, file) and the characters of the owner's texts that the PDF does not print as they are (unprintable, a list of at most Unprintable::LIMIT, and unprintableMore, how many others
+	 *					there are); a refusal carries neither.
+	 *
 	 *					A picture is posted as base64 in the data of the action (kind, data): the endpoint takes json, and the token of the page is the page's. A picture is at most CrmPdf::PICTURE_MAX (4 MB); a request that is longer
 	 *					than that is turned away by its length before the endpoint reads it (CrmPdf::callbackRequest()), and the action answers 413 for it.
 	 *
@@ -291,7 +294,7 @@ namespace Nino\Modules\CrmPdf {
 		}
 
 		/**
-		 *	A PDF of the sample text with the layout and the design as they are saved, as base64 in the answer
+		 *	A PDF of the sample text with the layout and the design as they are saved, as base64 in the answer, and the characters of the header and the footer that the PDF does not print as they are (see Unprintable)
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -308,7 +311,7 @@ namespace Nino\Modules\CrmPdf {
 			if( isset( $previewed['fail'] ) === true )
 				\Nino\Http::fail( $request, ...$previewed['fail'] );
 			else
-				\Nino\Http::ok( $request, [ 'pdf' => base64_encode( $previewed['bytes'] ), 'file' => 'design.pdf' ] );
+				\Nino\Http::ok( $request, [ 'pdf' => base64_encode( $previewed['bytes'] ), 'file' => 'design.pdf' ] + self::_unprintable( Unprintable::ofLayout( $appData ) ) );
 		}
 
 		public static function apiBlocksList( array &$appData, array &$request ): void {
@@ -454,7 +457,7 @@ namespace Nino\Modules\CrmPdf {
 		}
 
 		/**
-		 *	A PDF of what the editor holds - saved or not - with the sample values of the vocabulary, as base64 in the answer. It is written nowhere
+		 *	A PDF of what the editor holds - saved or not - with the sample values of the vocabulary, as base64 in the answer, and the characters of the owner's texts in it that the PDF does not print as they are (see Unprintable). It is written nowhere
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -466,12 +469,25 @@ namespace Nino\Modules\CrmPdf {
 			if( self::_guard( $appData, $request ) === false )
 				return;
 
-			$previewed = Feature::preview( $appData, \Nino\Admin\Admin::postData(), [ 'tokens' => self::_tokens( $appData ) ] );
+			$posted = \Nino\Admin\Admin::postData();
+			$previewed = Feature::preview( $appData, $posted, [ 'tokens' => self::_tokens( $appData ) ] );
 
 			if( isset( $previewed['fail'] ) === true )
 				\Nino\Http::fail( $request, ...$previewed['fail'] );
 			else
-				\Nino\Http::ok( $request, [ 'pdf' => base64_encode( $previewed['bytes'] ), 'file' => 'preview.pdf' ] );
+				\Nino\Http::ok( $request, [ 'pdf' => base64_encode( $previewed['bytes'] ), 'file' => 'preview.pdf' ] + self::_unprintable( Unprintable::ofTemplate( $appData, $previewed['template'], $previewed['bytes'] ) ) );
+		}
+
+		/**
+		 *	The two fields a preview carries for the characters of the owner's texts that the PDF does not print as they are
+		 *
+		 *	@param		array 		$named				characters, more - as Unprintable answers them
+		 *
+		 *	@return 	array											unprintable (the characters, the first Unprintable::LIMIT of them, each once, in the order of the page; [] where there is none), unprintableMore (how many others there are)
+		 */
+		private static function _unprintable( array $named ): array {
+
+			return [ 'unprintable' => $named['characters'], 'unprintableMore' => $named['more'] ];
 		}
 	}
 }

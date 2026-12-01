@@ -215,6 +215,8 @@ return [
 	'pdf.title' => 'PDF-Vorlagen',
 	'pdf.tok-page' => 'Seitenzahl',
 	'pdf.tok-pages' => 'Zahl der Seiten',
+	'pdf.unprintable' => 'Das PDF druckt diese Zeichen aus Deinen Texten anders, als Du sie geschrieben hast: als ähnlichen Buchstaben, als Fragezeichen oder gar nicht.',
+	'pdf.unprintable-more' => 'und %s weitere',
 	'pdf.up' => 'Nach oben',
 	'pdf.upload' => 'Hochladen',
 	'pdf.upload-logo' => 'Logo hochladen',

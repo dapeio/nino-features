@@ -252,10 +252,38 @@
 	};
 
 	/**
+	 *	The hint under the sentence of a preview: the characters of the owner's texts that the PDF does not print as they are, each with its code point - a character that shows nothing (a soft hyphen, a space of no width, a mark that
+	 *	stands alone) by its code point alone - and how many more there are. It is a hint and stops nothing: the links of the dialog are there as they are. What the server names is set as text
+	 *
+	 *	@param		{Object}	body						The answer of the preview: unprintable (the characters) and unprintableMore (how many others there are)
+	 *
+	 *	@return		{Object|null}							The hint; null where the PDF prints every character as it is
+	 */
+	const unprintableNote = function( body ) {
+
+		const list = Array.isArray( body.unprintable ) === true ? body.unprintable.filter( function( one ) { return typeof one === 'string' && one !== '' } ) : [];
+
+		if( list.length === 0 )
+			return null;
+
+		const more = Number.isInteger( body.unprintableMore ) === true && body.unprintableMore > 0 ? body.unprintableMore : 0;
+
+		return el( 'div', { class : 'note unprintable', id : 'preview-unprintable' },
+			el( 'p', { text : t( 'pdf.unprintable' ) } ),
+			el( 'ul', {}, list.map( function( one ) {
+
+				const point = 'U+'+ one.codePointAt( 0 ).toString( 16 ).toUpperCase().padStart( 4, '0' );
+
+				return el( 'li', {}, /^[\p{L}\p{N}\p{P}\p{S}]$/u.test( one ) === true ? el( 'span', { class : 'glyph', text : one } ) : null, el( 'code', { text : point } ) );
+			} ) ),
+			more > 0 ? el( 'p', { text : t( 'pdf.unprintable-more', more ) } ) : null );
+	};
+
+	/**
 	 *	Show a PDF the server made as bytes in an answer: a link that opens it and a link that saves it, in a dialog. The bytes live in the memory of the page and in an address it makes for them, which goes with the dialog;
 	 *	the page's policy has no frame for them, and a new tab is the person's to open
 	 *
-	 *	@param		{Object}	body						pdf (base64) and file (the name it is saved under)
+	 *	@param		{Object}	body						pdf (base64) and file (the name it is saved under), and what unprintableNote() reads
 	 *
 	 *	@return		{Promise}									Settled when the dialog is closed, or at once where there is nothing to show
 	 */
@@ -277,9 +305,9 @@
 			return Promise.resolve();
 		}
 
-		return dialog( { title : t( 'pdf.preview' ), text : t( 'pdf.preview-ready' ), close : true, body : el( 'p', { class : 'actions' },
+		return dialog( { title : t( 'pdf.preview' ), text : t( 'pdf.preview-ready' ), close : true, body : [ unprintableNote( body ), el( 'p', { class : 'actions' },
 			el( 'a', { class : 'btn primary', id : 'preview-open', href : url, target : '_blank', rel : 'noopener', text : t( 'pdf.preview-open' ) } ),
-			el( 'a', { class : 'btn', id : 'preview-save', href : url, download : String( body.file ).replace( /[^A-Za-z0-9._-]/g, '' ) || 'preview.pdf', text : t( 'pdf.preview-save' ) } ) ) } ).then( function() {
+			el( 'a', { class : 'btn', id : 'preview-save', href : url, download : String( body.file ).replace( /[^A-Za-z0-9._-]/g, '' ) || 'preview.pdf', text : t( 'pdf.preview-save' ) } ) ) ] } ).then( function() {
 			wn.URL.revokeObjectURL( url );
 		} );
 	};

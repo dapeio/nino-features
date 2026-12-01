@@ -8,7 +8,7 @@
  *												B. the page and the rail: the entry is there for an account that may use the screens and hidden for one that may not, and a screen of an account that may not says so without a request
  *												C. the addresses: each screen, and an address that is none of the package's
  *												D. the list of the templates, the editor of a template, the text blocks, the layout and the design
- *												E. the preview, the pictures, and what is said where the server refuses
+ *												E. the preview - and the hint under it for the characters the PDF does not print as they are -, the pictures, and what is said where the server refuses
  *
  *												The helpers - check(), done(), load(), findAll(), element(), fire() and documentOf() - are those of tests/harness.js of the checkout, three levels up or the one NINO_ROOT names.
  *
@@ -25,7 +25,7 @@ const path = require('path');
 const vm = require('vm');
 
 const root = fs.realpathSync( process.env.NINO_ROOT || path.join( __dirname, '../../..' ) );
-const { check, done, load, element, fire, documentOf, matches } = require( path.join( root, 'tests/harness.js' ) );
+const { check, done, load, element, fire, documentOf, matches, markupWrites } = require( path.join( root, 'tests/harness.js' ) );
 
 process.on( 'unhandledRejection', function( error ) {
 	check( 'no promise of the script is left rejected: '+ String( error && error.message ), false );
@@ -567,6 +567,60 @@ function server( over ) {
 		click( one( broken, '#tpl-preview' ) );
 		await settle();
 		check( 'bytes that are no base64 are said in a word and no address is made', broken.urls.made.length === 0 && textOf( broken.toast ).indexOf( texts.de_DE['pdf.preview-failed'] ) !== -1 && one( broken, '#tpl-preview' ).focused === true );
+
+		// The hint under the sentence of the dialog: the characters the PDF does not print as they are, each with its code point, a character that shows nothing by its code point alone
+		const hinted = async function( body, hash, button, locale ) {
+
+			const w = world( { hash : hash, locale : locale ?? 'de_DE', answers : server( { 'crm-pdf/preview' : function() { return [ 200, body ] }, 'crm-pdf/layout-preview' : function() { return [ 200, body ] } } ) } );
+			await settle();
+			click( one( w, button ) );
+			await settle();
+
+			return { w : w, dialog : dialogOf( w ) };
+		};
+		const strange = { pdf : pdfBytes, file : 'preview.pdf', unprintable : [ '\u0142', '\u202F', '\u00AD', '<', '\u{1F600}', '\u0301' ], unprintableMore : 3 };
+		const writes = markupWrites.length;
+		const withList = await hinted( strange, '#pdf-template-offer-one', '#tpl-preview' );
+		const note = all( withList.dialog, '#preview-unprintable' )[0];
+		const items = all( note, 'li' );
+		const glyphs = items.map( function( li ) { return all( li, '.glyph' ).map( textOf ).join( '' ) } );
+		const codes = items.map( function( li ) { return textOf( all( li, 'code' )[0] ) } );
+		check( 'a preview whose answer names characters says so under the sentence of the dialog: one sentence, the characters in the order of the answer, each with its code point as U+ and at least four hex digits', note !== undefined && items.length === 6
+			&& JSON.stringify( codes ) === JSON.stringify( [ 'U+0142', 'U+202F', 'U+00AD', 'U+003C', 'U+1F600', 'U+0301' ] ) && textOf( all( note, 'p' )[0] ) === texts.de_DE['pdf.unprintable'] );
+		check( '...a character that shows something is shown, a space of another width, a soft hyphen and a mark that stands alone are named by their code point alone - no empty element, no element with nothing in it to read', JSON.stringify( glyphs ) === JSON.stringify( [ '\u0142', '', '', '<', '\u{1F600}', '' ] )
+			&& items.every( function( li ) { return textOf( li ).trim() !== '' && all( li, 'code' ).length === 1 } ) );
+		check( '...the others are counted in a sentence of their own, with the number', textOf( all( note, 'p' )[1] ) === texts.de_DE['pdf.unprintable-more'].replace( '%s', '3' ) && all( note, 'p' ).length === 2 );
+		check( '...a character the answer names is text and never markup: the sign of a tag is the sign, no element is made of it and nothing is written as markup', glyphs[3] === '<' && all( withList.dialog, 'img' ).length === 0 && markupWrites.length === writes );
+		const children = withList.dialog.querySelectorAll( 'form' )[0].children;
+		const at = function( node ) { return children.indexOf( node ) };
+		const openAt = children.findIndex( function( node ) { return all( node, '#preview-open' ).length > 0 } );
+		check( '...it stands in the flow of the dialog between its sentence and its links, as a note that is no refusal - no alert, nothing red - and the links to open and to save are there as they are, so the hint stops nothing',
+			at( note ) > 1 && at( note ) < openAt && note.getAttribute( 'role' ) === null && note.className.indexOf( 'bad' ) === -1 && all( withList.dialog, '#preview-open' ).length === 1 && all( withList.dialog, '#preview-save' ).length === 1
+			&& withList.w.urls.made.length === 1 );
+		const english = await hinted( strange, '#pdf-template-offer-one', '#tpl-preview', 'en_US' );
+		check( '...in English it says its English words, with the same number', textOf( all( all( english.dialog, '#preview-unprintable' )[0], 'p' )[0] ) === texts.en_US['pdf.unprintable'] && textOf( all( all( english.dialog, '#preview-unprintable' )[0], 'p' )[1] ) === texts.en_US['pdf.unprintable-more'].replace( '%s', '3' ) );
+		const few = await hinted( { pdf : pdfBytes, file : 'preview.pdf', unprintable : [ '\u03A9' ], unprintableMore : 0 }, '#pdf-template-offer-one', '#tpl-preview' );
+		check( '...with no others there is no sentence that counts them', all( all( few.dialog, '#preview-unprintable' )[0], 'p' ).length === 1 && all( all( few.dialog, '#preview-unprintable' )[0], 'li' ).length === 1 );
+
+		// Without a list the dialog is what it was: no box, no empty note
+		const bare = await hinted( { pdf : pdfBytes, file : 'preview.pdf' }, '#pdf-template-offer-one', '#tpl-preview' );
+		const none = await hinted( { pdf : pdfBytes, file : 'preview.pdf', unprintable : [], unprintableMore : 0 }, '#pdf-template-offer-one', '#tpl-preview' );
+		const shapeOf = function( node ) { return [ node.tagName, node.className, node.id, ( node.children || [] ).map( shapeOf ) ] };
+		check( 'an answer with no characters - an empty list, or an answer that has no such field - leaves the dialog as it is: the same elements, no box, no empty note, no element of the hint', JSON.stringify( shapeOf( none.dialog ) ) === JSON.stringify( shapeOf( bare.dialog ) )
+			&& all( none.dialog, '#preview-unprintable' ).length === 0 && all( none.dialog, '.note' ).length === 0 && all( none.dialog, 'ul' ).length === 0 );
+		const notList = await hinted( { pdf : pdfBytes, file : 'preview.pdf', unprintable : 'ł', unprintableMore : 'many' }, '#pdf-template-offer-one', '#tpl-preview' );
+		const oddList = await hinted( { pdf : pdfBytes, file : 'preview.pdf', unprintable : [ 7, null, '', { a : 1 }, '\u0142' ], unprintableMore : '4' }, '#pdf-template-offer-one', '#tpl-preview' );
+		check( 'what is no list of characters is no hint, and what in a list is no character is left out: a text for the list, numbers, nothing, an object - and a count that is no whole number above nought - a text of digits - is not said', all( notList.dialog, '#preview-unprintable' ).length === 0
+			&& all( oddList.dialog, 'li' ).length === 1 && all( all( oddList.dialog, '#preview-unprintable' )[0], 'p' ).length === 1 );
+
+		// The preview of the layout and of the design show it the same way
+		const designed = Object.assign( {}, strange, { file : 'design.pdf' } );
+		const layoutHint = await hinted( designed, '#pdf-layout', '#layout-preview' );
+		const designHint = await hinted( designed, '#pdf-design', '#design-preview' );
+		check( 'the previews of the layout and of the design show the hint the same way: the same characters and the same number', [ layoutHint, designHint ].every( function( shown ) {
+			const box = all( shown.dialog, '#preview-unprintable' )[0];
+			return box !== undefined && all( box, 'li' ).length === 6 && textOf( all( box, 'p' )[1] ) === texts.de_DE['pdf.unprintable-more'].replace( '%s', '3' );
+		} ) );
 
 		// Delete: a template in use is not asked for, the server decides for the rest
 		const used = world( { hash : '#pdf-template-offer-one', answers : server() } );

@@ -215,6 +215,8 @@ return [
 	'pdf.title' => 'PDF templates',
 	'pdf.tok-page' => 'Page number',
 	'pdf.tok-pages' => 'Number of pages',
+	'pdf.unprintable' => 'The PDF prints these characters of your texts differently from how you wrote them: as a similar letter, as a question mark or not at all.',
+	'pdf.unprintable-more' => 'and %s more',
 	'pdf.up' => 'Move up',
 	'pdf.upload' => 'Upload',
 	'pdf.upload-logo' => 'Upload the logo',

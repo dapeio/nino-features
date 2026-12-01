@@ -318,6 +318,35 @@ function cpWords( string $pdf ): string {
 }
 
 /**
+ *	What the pages of a PDF of the PDF feature print, read from the bytes of the pages and not through a program: the text of each run of its content streams, from the Windows-1252 bytes it is written in to UTF-8, joined with nothing
+ *	between them. A character that arrives as itself is there; what arrives as another character, as a question mark or not at all is not
+ *
+ *	@param		string		$pdf
+ *
+ *	@return 	string
+ */
+function cpPrinted( string $pdf ): string {
+
+	$printed = '';
+
+	if( preg_match_all( '~/Filter /FlateDecode /Length ([0-9]+) >>\nstream\n~', $pdf, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE ) < 1 )
+		return '';
+
+	foreach( $found as $stream ) {
+
+		$content = (string) @gzuncompress( substr( $pdf, $stream[0][1] + strlen( $stream[0][0] ), (int) $stream[1][0] ) );
+
+		if( preg_match_all( '~\(([^()]*)\) Tj ET~', $content, $runs ) < 1 )
+			continue;
+
+		foreach( $runs[1] as $run )
+			$printed .= (string) mb_convert_encoding( (string) preg_replace_callback( '~\\\\([0-7]{3})~', static fn( array $octal ): string => chr( (int) octdec( $octal[1] ) ), $run ), 'UTF-8', 'Windows-1252' );
+	}
+
+	return $printed;
+}
+
+/**
  *	The lines of the activity log, the newest first, without their date and account
  *
  *	@param		string		$where
@@ -733,6 +762,201 @@ check( 'HTML and a placeholder in a name and a text are text: the preview is mad
 if( cpNoPdftotext( 'the script of a block in the preview' ) === false )
 	check( '...and the script of a block does not enter the PDF, whose other words are there', str_contains( cpWords( $injectPdf ), 'alert(1)' ) === false && trim( cpWords( $injectPdf ) ) !== '' );
 unset( $GLOBALS['cpSet'] );
+
+// --- E2. the characters the preview names ---------------------------------------------------------------------------
+
+// The preview names the characters of the owner's texts that the PDF does not print as they are. What is measured is the PDF itself: the characters its pages print (cpPrinted), asked of the same answer that names them
+[ $where7, $sessions7 ] = cpWorld( 'crm-pdf-e2' );
+$both7 = $sessions7['both@example.org'];
+$send = static fn( array $blocks, string $name = 'Preview' ): array => cpPost( $GLOBALS['where7'], $GLOBALS['both7'], 'crm-pdf/preview', [ 'name' => $name, 'tag' => '', 'blocks' => $blocks ] );
+$ownHtml = static fn( string $html ): array => [ 'type' => 'html', 'html' => $html ];
+$bytesOf = static fn( array $answer ): string => (string) base64_decode( (string) ( $answer[1]['pdf'] ?? '' ), true );
+$direct = static function( ?array $posted ) use ( $where7 ): array {
+	$one = cpRequest( $where7 );
+	$made = $posted === null ? \Nino\Modules\Pdf::previewLayout( $one, [ 'tokens' => [] ] ) : \Nino\Modules\Pdf::preview( $one, $posted, [ 'tokens' => [] ] );
+	return [ 'pdf' => base64_encode( $made['bytes'] ), 'file' => $posted === null ? 'design.pdf' : 'preview.pdf' ];
+};
+$cjk = static fn( int $from, int $count ): array => array_map( static fn( int $at ): string => mb_chr( 0x4E00 + $at, 'UTF-8' ), range( $from, $from + $count - 1 ) );
+
+// A text with nothing the PDF prints otherwise: the list is empty, and the rest of the answer is what it was - the bytes of the PDF and the name of the file, as the feature makes them
+$plainPosted = [ 'name' => 'Plain', 'tag' => '', 'blocks' => [ $ownHtml( '<p>Gr' ."\u{FC}". "\u{DF}e \u{20AC} \u{201C}x\u{201D} \u{2022} caf\u{E9} &amp; &lt;b&gt; &#xE4; &nbsp;</p>" ) ] ];
+$plain = cpPost( $where7, $both7, 'crm-pdf/preview', $plainPosted );
+$plainLayout = cpPost( $where7, $both7, 'crm-pdf/layout-preview' );
+check( 'a text the PDF prints as it is gives an empty list and no more: the answer is the bytes and the name of the file as the feature makes them, and then the two fields, in this order', $plain[0] === 200 && array_slice( $plain[1], 0, 2 ) === $direct( $plainPosted ) && array_keys( $plain[1] ) === [ 'pdf', 'file', 'unprintable', 'unprintableMore' ]
+	&& $plain[1]['unprintable'] === [] && $plain[1]['unprintableMore'] === 0 );
+check( '...the preview of the layout the same', $plainLayout[0] === 200 && array_slice( $plainLayout[1], 0, 2 ) === $direct( null ) && array_keys( $plainLayout[1] ) === [ 'pdf', 'file', 'unprintable', 'unprintableMore' ] && $plainLayout[1]['unprintable'] === [] && $plainLayout[1]['unprintableMore'] === 0 );
+check( 'the preview of a template with no block is the layout around the sample text of the feature, and the sample names nothing', cpPost( $where7, $both7, 'crm-pdf/preview', [ 'name' => 'Empty', 'tag' => '', 'blocks' => [] ] )[1]['unprintable'] === [] );
+
+// The words of a header, a text of a block, a block of the library and a footer: in the order of the page, each once
+cpPost( $where7, $both7, 'crm-pdf/layout-save', [ 'format' => 'a4', 'margins' => [ 20, 20, 20, 20 ], 'font' => 'helvetica', 'size' => 10, 'header' => "<p>Head \u{142}</p>", 'footer' => "<p>Foot \u{3A9} \u{142}</p>" ] );
+$saved = cpPost( $where7, $both7, 'crm-pdf/block-save', [ 'key' => 'greeting', 'isNew' => true, 'title' => "T\u{133}tel", 'html' => "<p>Lib x\u{AD}y \u{1F600} \u{3A9}</p>" ] );
+$order = $send( [ $ownHtml( "<p>One \u{142} two\u{202F}three \u{1F600}</p>" ), [ 'type' => 'html', 'block' => 'greeting' ] ], "\u{141}\u{F3}d\u{17A} \u{142}" );
+check( 'a header, a text of a block, a block of the library the template names and a footer are asked, in the order of the page - header, blocks, footer - each character once: a text that holds a character twice names it at its first place',
+	$saved[0] === 200 && $order[0] === 200 && $order[1]['unprintable'] === [ "\u{142}", "\u{202F}", "\u{1F600}", "\u{AD}", "\u{3A9}" ] && $order[1]['unprintableMore'] === 0 );
+check( '...the name of the template and the title of a block of the library are not asked - the PDF keeps the name as the title of the file in UTF-16, every character as it is, and prints the title nowhere', str_contains( $bytesOf( $order ), strtoupper( bin2hex( (string) mb_convert_encoding( "\u{141}\u{F3}d\u{17A} \u{142}", 'UTF-16BE', 'UTF-8' ) ) ) ) === true
+	&& in_array( "\u{133}", $order[1]['unprintable'], true ) === false && in_array( "\u{141}", $order[1]['unprintable'], true ) === false );
+$onlyLayout = cpPost( $where7, $both7, 'crm-pdf/layout-preview' );
+check( 'the preview of the layout names the header and the footer and nothing of the sample text: each character once, header first', $onlyLayout[1]['unprintable'] === [ "\u{142}", "\u{3A9}" ] && $onlyLayout[1]['unprintableMore'] === 0 );
+
+// A label of an input is printed in brackets; a label of a signature under its box - on a page the document has. The header and the footer are still the ones above: the head of the list and its last
+$labels = $send( [ $ownHtml( '<p>Page one</p>' ), [ 'type' => 'pagebreak' ], $ownHtml( '<p>Page two</p>' ),
+	[ 'type' => 'input', 'name' => 'field-one', 'label' => "Name \u{FF11}", 'multiline' => false, 'required' => false ],
+	[ 'type' => 'signature', 'name' => 'sign-one', 'party' => 'owner', 'label' => "Sign \u{65E5}", 'page' => 'last', 'x' => 20, 'y' => 200, 'w' => 60, 'h' => 20, 'line' => false ],
+	[ 'type' => 'signature', 'name' => 'sign-two', 'party' => 'member', 'label' => "Second \u{1F4A9}", 'page' => '2', 'x' => 20, 'y' => 230, 'w' => 60, 'h' => 20, 'line' => false ],
+	[ 'type' => 'signature', 'name' => 'sign-three', 'party' => 'member', 'label' => "Third \u{1F4AA}", 'page' => 3, 'x' => 20, 'y' => 260, 'w' => 60, 'h' => 20, 'line' => false ] ] );
+$printedLabels = cpPrinted( $bytesOf( $labels ) );
+check( 'the label of an input block and of a signature block on a page the document has are asked; that of a box on a page the document has not is not - it is not drawn, which the bytes of the pages show',
+	str_contains( $printedLabels, '[Name ' ) === true && str_contains( $printedLabels, 'Sign ' ) === true && str_contains( $printedLabels, 'Second ' ) === true && str_contains( $printedLabels, 'Third' ) === false
+	&& $labels[1]['unprintable'] === [ "\u{142}", "\u{FF11}", "\u{65E5}", "\u{1F4A9}", "\u{3A9}" ] && $labels[1]['unprintableMore'] === 0 );
+cpPost( $where7, $both7, 'crm-pdf/layout-save', [ 'format' => 'a4', 'margins' => [ 20, 20, 20, 20 ], 'font' => 'helvetica', 'size' => 10, 'header' => '', 'footer' => '' ] );
+
+// What the token stands for is not the owner's text
+[ $where8, $sessions8 ] = cpWorld( 'crm-pdf-e3', true );
+$GLOBALS['cpSet'] = [ './crm-pdf-probe/vocabulary' => [ 'groups' => [ [ 'key' => 'document', 'label' => [ 'en_US' => 'Document', 'de_DE' => 'Beleg' ], 'tokens' => [ [ 'token' => '/document/number', 'label' => [ 'en_US' => 'Number' ] ], [ 'token' => 'probe.name', 'label' => [ 'en_US' => 'Name' ] ] ] ] ],
+	'slots' => [], 'sample' => [ '/document/number' => "MK-\u{142}-x", 'probe.name' => "Ab\u{1F600}cd" ] ] ];
+cpPost( $where8, $sessions8['both@example.org'], 'crm-pdf/layout-save', [ 'format' => 'a4', 'margins' => [ 20, 20, 20, 20 ], 'font' => 'helvetica', 'size' => 10, 'header' => '<p>[[/document/number]]</p>', 'footer' => '' ] );
+$tokens = cpPost( $where8, $sessions8['both@example.org'], 'crm-pdf/preview', [ 'name' => 'Tokens', 'tag' => '', 'blocks' => [ $ownHtml( '<p>Number [[/document/number]], name [[probe.name]], unknown [[/nothing/here]] [[page]]</p>' ) ] ] );
+$tokensLayout = cpPost( $where8, $sessions8['both@example.org'], 'crm-pdf/layout-preview' );
+$printedTokens = cpPrinted( (string) base64_decode( (string) ( $tokens[1]['pdf'] ?? '' ), true ) );
+check( 'the sample value of a token is not the owner\'s text and is not asked: it is printed - the character of it that the code page does not have as a letter of its own - and the answer names nothing, in the text and in the header, and in the preview of the layout',
+	$tokens[0] === 200 && str_contains( $printedTokens, 'Number MK-l-x' ) === true && str_contains( $printedTokens, '[/nothing/here]' ) === true && $tokens[1]['unprintable'] === [] && $tokensLayout[1]['unprintable'] === [] );
+unset( $GLOBALS['cpSet'] );
+
+// The limit: the answer names the first of them and counts the others, whatever the texts hold
+$many = $cjk( 0, 30 );
+$limited = $send( [ $ownHtml( '<p>'. implode( '', array_slice( $many, 0, 20 ) ). '</p>' ), $ownHtml( '<p>'. implode( '', array_slice( $many, 10, 20 ) ). '</p>' ) ] );
+check( 'the answer names at most twelve characters and counts the others: thirty different characters in two blocks, ten of them in both, are the first twelve in order and eighteen more', \Nino\Modules\CrmPdf\Unprintable::LIMIT === 12 && $limited[1]['unprintable'] === array_slice( $many, 0, 12 ) && $limited[1]['unprintableMore'] === 18 );
+$flood = $send( [ $ownHtml( '<p>'. implode( '', $cjk( 0, 3000 ) ). '</p>' ), $ownHtml( '<p>'. implode( '', $cjk( 100, 3000 ) ). '</p>' ) ] );
+check( '...a text of thousands of characters that are all strange does not make the answer longer than a list of twelve and a number: the counted are 3100, and the two fields weigh a few hundred bytes', $flood[1]['unprintable'] === array_slice( $cjk( 0, 12 ), 0, 12 ) && $flood[1]['unprintableMore'] === 3100 - 12
+	&& strlen( (string) json_encode( [ $flood[1]['unprintable'], $flood[1]['unprintableMore'] ] ) ) < 200 );
+$overflowLayout = cpPost( $where7, $both7, 'crm-pdf/layout-save', [ 'format' => 'a4', 'margins' => [ 20, 20, 20, 20 ], 'font' => 'helvetica', 'size' => 10, 'header' => '<p>'. implode( '', $cjk( 0, 40 ) ). '</p>', 'footer' => '<p>'. implode( '', $cjk( 20, 40 ) ). '</p>' ] );
+$limitedLayout = cpPost( $where7, $both7, 'crm-pdf/layout-preview' );
+check( '...and so does the preview of the layout: sixty characters in the header and the footer, twenty of them in both', $overflowLayout[0] === 200 && $limitedLayout[1]['unprintable'] === $cjk( 0, 12 ) && $limitedLayout[1]['unprintableMore'] === 60 - 12 );
+cpPost( $where7, $both7, 'crm-pdf/layout-save', [ 'format' => 'a4', 'margins' => [ 20, 20, 20, 20 ], 'font' => 'helvetica', 'size' => 10, 'header' => '', 'footer' => '' ] );
+
+// A refusal carries neither field: it reads and writes nothing of the texts
+$refusals = [
+	'no session'							=> cpPost( $where7, null, 'crm-pdf/preview', [ 'name' => 'X', 'tag' => '', 'blocks' => [ $ownHtml( "<p>\u{142}</p>" ) ] ] ),
+	'the CRM alone'						=> cpPost( $where7, $sessions7['crm@example.org'], 'crm-pdf/preview', [ 'name' => 'X', 'tag' => '', 'blocks' => [ $ownHtml( "<p>\u{142}</p>" ) ] ] ),
+	'the PDF panel alone'			=> cpPost( $where7, $sessions7['pdf@example.org'], 'crm-pdf/layout-preview' ),
+	'a stale token'						=> cpPost( $where7, $both7, 'crm-pdf/preview', [ 'name' => 'X', 'tag' => '', 'blocks' => [ $ownHtml( "<p>\u{142}</p>" ) ] ], [ 'token' => 'stale' ] ),
+	'no name'									=> $send( [ $ownHtml( "<p>\u{142}</p>" ) ], '' ),
+	'a block that is none'		=> $send( [ [ 'type' => 'html', 'block' => 'nonesuch' ], $ownHtml( "<p>\u{142}</p>" ) ] ),
+	'a text that is too long'	=> $send( [ $ownHtml( '<p>'. str_repeat( "\u{142}", \Nino\Modules\Pdf::MAX_HTML + 1 ). '</p>' ) ] ),
+	'no token'								=> cpPost( $where7, $both7, 'crm-pdf/preview', [ 'name' => 'X', 'tag' => '', 'blocks' => [ $ownHtml( "<p>\u{142}</p>" ) ] ], [ 'token' => '' ] ),
+	'a key that is a path'		=> $send( [ [ 'type' => 'html', 'block' => '../../data/crm' ], $ownHtml( "<p>\u{142}</p>" ) ] ),
+];
+check( 'a preview that is refused - no session, the right of the CRM alone, the right of the PDF panel alone, an old token, no token, no name, a block that is not there, a key that is a path, a text that is too long - says so and carries neither field, and no PDF',
+	array_filter( $refusals, static fn( array $answer ): bool => $answer[0] === 200 || isset( $answer[1]['unprintable'] ) === true || isset( $answer[1]['unprintableMore'] ) === true || isset( $answer[1]['pdf'] ) === true ) === [] );
+
+// A text with a NUL byte, with markup that is no markup of the layout, and a label with a tag: texts, never more
+ninoWarnings();
+$probes = $send( [ $ownHtml( "<p>a\0b \u{142}</p><img src=\"x\" onerror=\"alert(1)\"><a href=\"javascript:alert(1)\">\u{3A9}</a><iframe src=\"https://example.org/\">\u{133}</iframe>" ),
+	[ 'type' => 'input', 'name' => 'probe-one', 'label' => "A\0B <b>x</b> \"q\" [[page]]", 'multiline' => false, 'required' => false ] ] );
+check( 'a NUL byte and markup that is none of the layout\'s are texts: the answer is made, it names the three letters that are not printed as they are and the NUL byte of a label - what a parser makes of a NUL byte in the HTML is the parser\'s, and the answer holds nothing else but that - and raises no PHP message', $probes[0] === 200 && array_values( array_intersect( $probes[1]['unprintable'], [ "\u{142}", "\u{3A9}", "\u{133}" ] ) ) === [ "\u{142}", "\u{3A9}", "\u{133}" ]
+	&& in_array( "\0", $probes[1]['unprintable'], true ) === true && array_diff( $probes[1]['unprintable'], [ "\u{142}", "\u{3A9}", "\u{133}", "\0", "\u{FFFD}" ] ) === [] && $probes[1]['unprintableMore'] === 0 && ninoWarnings() === []
+	&& str_contains( cpPrinted( $bytesOf( $probes ) ), 'ij' ) === true && str_contains( cpPrinted( $bytesOf( $probes ) ), 'alert' ) === false );
+
+// A label is trimmed as the feature trims it, and what is printed is what is named: the NUL byte and the vertical tab around a label are no part of it
+$trimmed = $send( [ [ 'type' => 'input', 'name' => 'field-one', 'label' => "\0Name\x0B", 'multiline' => false, 'required' => false ], [ 'type' => 'signature', 'name' => 'sign-one', 'party' => 'owner', 'label' => "Sig\0", 'page' => 'last', 'x' => 20, 'y' => 200, 'w' => 60, 'h' => 20, 'line' => false ] ] );
+check( 'a label with a NUL byte or a control character at its ends names nothing: the page prints the label as it was trimmed, in brackets for an input, and the answer is the one of the page', $trimmed[0] === 200 && str_contains( cpPrinted( $bytesOf( $trimmed ) ), '[Name]' ) === true && str_contains( cpPrinted( $bytesOf( $trimmed ) ), 'Sig' ) === true
+	&& $trimmed[1]['unprintable'] === [] && $trimmed[1]['unprintableMore'] === 0 );
+
+// Blocks that are a map are no blocks: the feature prints the sample text for them and the answer asks nothing of them - not their texts, and at no cost of theirs
+$asMap = cpPost( $where7, $both7, 'crm-pdf/preview', [ 'name' => 'Map', 'tag' => '', 'blocks' => [ 'a' => [ 'type' => 'html', 'html' => "<p>\u{142}</p>" ], 'b' => [ 'type' => 'input', 'name' => 'field-one', 'label' => "\u{3A9}", 'multiline' => false, 'required' => false ] ] ] );
+$asEmpty = cpPost( $where7, $both7, 'crm-pdf/preview', [ 'name' => 'Map', 'tag' => '', 'blocks' => [] ] );
+check( 'blocks that are a map, not a list, are none: the preview prints what it prints for no block - the same bytes - and names nothing, though the blocks hold characters that are not printed as they are',
+	$asMap[0] === 200 && $asMap[1]['pdf'] === $asEmpty[1]['pdf'] && $asMap[1]['unprintable'] === [] && $asMap[1]['unprintableMore'] === 0 && cpPrinted( $bytesOf( $asMap ) ) === cpPrinted( $bytesOf( $asEmpty ) ) );
+
+// What is measured: the PDF. For each of the characters below, in each way a text can hold it, the answer names it exactly where the pages do not print it as it is - and a character that stands where nothing is printed (a script, a comment, an attribute) is never named
+$sweep = [ "\u{E4}", "\u{20AC}", "\u{201C}", "\u{A0}", "\u{2022}", "\u{142}", "\u{133}", "\u{202F}", "\u{1F600}", "\u{AD}", "\u{200B}", "\u{FEFF}", "\u{3A9}", "\u{65E5}", "\u{2003}", "\u{301}", "\u{2011}", "\u{FF21}" ];
+$names = [ "\u{E4}" => 'auml', "\u{20AC}" => 'euro', "\u{201C}" => 'ldquo', "\u{A0}" => 'nbsp', "\u{2022}" => 'bull', "\u{3A9}" => 'Omega', "\u{2003}" => 'emsp' ];
+$ways = [
+	'a text'							=> static fn( string $c, string $l, string $r ): ?string => '<p>'. $l. $c. $r. '</p>',
+	'bold'								=> static fn( string $c, string $l, string $r ): ?string => '<p>'. $l. '<b>'. $c. '</b>'. $r. '</p>',
+	'a tag the layout does not know'	=> static fn( string $c, string $l, string $r ): ?string => '<p>'. $l. '<foo bar="1">'. $c. '</foo>'. $r. '</p>',
+	'a link'							=> static fn( string $c, string $l, string $r ): ?string => '<p>'. $l. '<a href="https://example.org/">'. $c. '</a>'. $r. '</p>',
+	'a cell'							=> static fn( string $c, string $l, string $r ): ?string => '<table><tr><td>'. $l. $c. $r. '</td></tr></table>',
+	'a heading'						=> static fn( string $c, string $l, string $r ): ?string => '<h2>'. $l. $c. $r. '</h2>',
+	'a list'							=> static fn( string $c, string $l, string $r ): ?string => '<ul><li>'. $l. $c. $r. '</li></ul>',
+	'a hexadecimal entity'	=> static fn( string $c, string $l, string $r ): ?string => '<p>'. $l. ( $c === 'Z' ? 'Z' : '&#x'. dechex( mb_ord( $c, 'UTF-8' ) ). ';' ). $r. '</p>',
+	'a decimal entity'		=> static fn( string $c, string $l, string $r ): ?string => '<p>'. $l. ( $c === 'Z' ? 'Z' : '&#'. mb_ord( $c, 'UTF-8' ). ';' ). $r. '</p>',
+	'a named entity'			=> static fn( string $c, string $l, string $r ): ?string => $c === 'Z' ? '<p>'. $l. 'Z'. $r. '</p>' : ( isset( $GLOBALS['names'][$c] ) === true ? '<p>'. $l. '&'. $GLOBALS['names'][$c]. ';'. $r. '</p>' : null ),
+	'a script'						=> static fn( string $c, string $l, string $r ): ?string => '<p>'. $l. '</p><script>'. $c. '</script><p>'. $r. '</p>',
+	'a style'							=> static fn( string $c, string $l, string $r ): ?string => '<p>'. $l. '<style>'. $c. '</style>'. $r. '</p>',
+	'a comment'						=> static fn( string $c, string $l, string $r ): ?string => '<p>'. $l. '<!-- '. $c. ' -->'. $r. '</p>',
+	'an attribute'				=> static fn( string $c, string $l, string $r ): ?string => '<p>'. $l. '<span title="'. $c. '" class="'. $c. '"></span>'. $r. '</p>',
+	'a template element'	=> static fn( string $c, string $l, string $r ): ?string => '<p>'. $l. '</p><template>'. $c. '</template><p>'. $r. '</p>',
+	'a title element'			=> static fn( string $c, string $l, string $r ): ?string => '<p>'. $l. '</p><title>'. $c. '</title><p>'. $r. '</p>',
+];
+$measured = [];
+$named = static fn( array $expected ): array => [ array_slice( $expected, 0, \Nino\Modules\CrmPdf\Unprintable::LIMIT ), max( 0, count( $expected ) - \Nino\Modules\CrmPdf\Unprintable::LIMIT ) ];
+
+foreach( $ways as $way => $make ) {
+
+	$blocks = [];
+	$probe = [];
+	$kept = [];
+
+	foreach( $sweep as $at => $char ) {
+
+		$left = 'K'. $at. 'K';
+		$right = 'R'. $at. 'R';
+		$html = $make( $char, $left, $right );
+		$ask = $make( 'Z', $left, $right );
+
+		if( $html === null )
+			continue;
+
+		$blocks[] = $ownHtml( $html );
+		$probe[] = $ownHtml( (string) $ask );
+		$kept[] = [ $char, $left, $right ];
+	}
+
+	$answered = $send( $blocks );
+	$asked = $send( $probe );
+	$printed = cpPrinted( $bytesOf( $answered ) );
+	$printedProbe = cpPrinted( $bytesOf( $asked ) );
+	$expected = [];
+
+	foreach( $kept as [ $char, $left, $right ] )
+		if( str_contains( $printedProbe, $left. 'Z'. $right ) === true && str_contains( $printed, $left. $char. $right ) === false )
+			$expected[] = $char;
+
+	$measured[$way] = $expected;
+	check( 'what the pages print is what the answer names - '. $way. ': of '. count( $kept ). ' characters those that the bytes of the pages do not show as they are - the first twelve, and the number of the others - and none that they do', $answered[0] === 200 && [ $answered[1]['unprintable'], $answered[1]['unprintableMore'] ] === $named( $expected ) );
+}
+
+check( 'the sweep itself is no empty one: a text names the letters the code page has no place for and not the ones it has, a script, a style, a comment, an attribute, a template and a title element name nothing, and a named entity is read as the character', $measured['a text'] === [ "\u{142}", "\u{133}", "\u{202F}", "\u{1F600}", "\u{AD}", "\u{200B}", "\u{FEFF}", "\u{3A9}", "\u{65E5}", "\u{2003}", "\u{301}", "\u{2011}", "\u{FF21}" ]
+	&& $measured['a script'] === [] && $measured['a style'] === [] && $measured['a comment'] === [] && $measured['an attribute'] === [] && $measured['a template element'] === [] && $measured['a title element'] === [] && $measured['a named entity'] === [ "\u{3A9}", "\u{2003}" ] );
+
+// The same for what stands where the owner writes it elsewhere: a block of the library, a header and a footer, a label
+$elsewhere = [];
+
+foreach( $sweep as $at => $char )
+	$elsewhere[] = [ $char, 'K'. $at. 'K', 'R'. $at. 'R' ];
+
+cpPost( $where7, $both7, 'crm-pdf/block-save', [ 'key' => 'sweep', 'isNew' => true, 'title' => 'Sweep', 'html' => implode( '', array_map( static fn( array $one ): string => '<p>'. $one[1]. $one[0]. $one[2]. '</p>', $elsewhere ) ) ] );
+cpPost( $where7, $both7, 'crm-pdf/layout-save', [ 'format' => 'a4', 'margins' => [ 20, 20, 20, 20 ], 'font' => 'helvetica', 'size' => 10, 'header' => implode( '', array_map( static fn( array $one ): string => '<p>'. $one[1]. $one[0]. $one[2]. '</p>', array_slice( $elsewhere, 0, 9 ) ) ),
+	'footer' => implode( '', array_map( static fn( array $one ): string => '<p>'. $one[1]. $one[0]. $one[2]. '</p>', array_slice( $elsewhere, 9 ) ) ) ] );
+$viaLibrary = $send( [ [ 'type' => 'html', 'block' => 'sweep' ] ] );
+$viaLayout = cpPost( $where7, $both7, 'crm-pdf/layout-preview' );
+$viaBody = $send( [ $ownHtml( '<p>Body</p>' ) ] );
+check( 'a block of the library the template names is asked as the pages print it: the characters of it that do not arrive as they are, all of the sweep that the text way names', [ $viaLibrary[1]['unprintable'], $viaLibrary[1]['unprintableMore'] ] === $named( $measured['a text'] ) );
+check( 'the header and the footer are asked as the pages print them, in the preview of the layout and in the preview of a template - the header first, then the footer, each character of the sweep once', [ $viaLayout[1]['unprintable'], $viaLayout[1]['unprintableMore'] ] === $named( $measured['a text'] ) && [ $viaBody[1]['unprintable'], $viaBody[1]['unprintableMore'] ] === $named( $measured['a text'] ) );
+cpPost( $where7, $both7, 'crm-pdf/layout-save', [ 'format' => 'a4', 'margins' => [ 20, 20, 20, 20 ], 'font' => 'helvetica', 'size' => 10, 'header' => '', 'footer' => '' ] );
+$inputs = [];
+$signatures = [];
+
+foreach( $sweep as $at => $char ) {
+	$inputs[] = [ 'type' => 'input', 'name' => 'field-'. $at, 'label' => 'K'. $at. 'K'. $char. 'R'. $at. 'R', 'multiline' => false, 'required' => false ];
+	$signatures[] = [ 'type' => 'signature', 'name' => 'sign-'. $at, 'party' => 'owner', 'label' => 'K'. $at. 'K'. $char. 'R'. $at. 'R', 'page' => 'last', 'x' => 10, 'y' => 10 + 14 * $at, 'w' => 40, 'h' => 10, 'line' => false ];
+}
+
+$viaInputs = $send( $inputs );
+$viaSignatures = $send( $signatures );
+check( 'the label of an input block and the label of a signature block are asked as the pages print them: the characters of the sweep that the bytes of the pages do not show as they are, the soft hyphen and the zero width ones among them',
+	[ $viaInputs[1]['unprintable'], $viaInputs[1]['unprintableMore'] ] === $named( $measured['a text'] ) && [ $viaSignatures[1]['unprintable'], $viaSignatures[1]['unprintableMore'] ] === $named( $measured['a text'] ) && str_contains( cpPrinted( $bytesOf( $viaInputs ) ), "[K0K\u{E4}R0R]" ) === true );
 
 // --- F. where the editor is ---------------------------------------------------------------------------------------
 

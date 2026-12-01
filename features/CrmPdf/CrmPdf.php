@@ -29,7 +29,8 @@ namespace Nino\Modules {
 	 *										the rail, no listener.
 	 *
 	 *										THE PREVIEW writes nothing: the bytes of the PDF go back in the answer, as base64, and the answer is never cached (the endpoint says no-store). Its tokens are the sample
-	 *										values of the vocabulary and nothing of a client.
+	 *										values of the vocabulary and nothing of a client. The answer of a preview names, beside the bytes, the characters of the owner's texts in it that the PDF does not print as they are (Unprintable): a hint for the
+	 *										screen, which stops nothing.
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
