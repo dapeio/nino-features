@@ -587,6 +587,93 @@ namespace Nino\Modules\Themes {
 		}
 
 		/**
+		 *	The contract a part that is no more than a contract has for a group: the feature the group is, at the version it has - 'basis@^1.0'
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$group				A group of the register
+		 *
+		 *	@return 	string|null								null where the register has no such group or its feature is not there
+		 */
+		public static function contract( array &$appData, string $group ): ?string {
+
+			$feature = \Nino\Components::groups( $appData )[$group]['feature'] ?? null;
+			$found = $feature === null ? null : \Nino\Features::get( $appData, $feature );
+
+			if( $found === null )
+				return null;
+
+			$parts = explode( '.', (string) $found['version'] );
+
+			return $feature. '@^'. $parts[0]. '.'. ( $parts[1] ?? '0' );
+		}
+
+		/**
+		 *	The css of a part as the theme it comes from holds it, as resolve() answered for it: the css of the part that is read, else - a part that rests, or one that is read
+		 *	for no more than the css - the text of its part.css; '' for the standard part and for a theme that brings no part for the group
+		 *
+		 *	@param		array			$resolved			As resolve() answers it
+		 *	@param		string		$group
+		 *
+		 *	@return 	string
+		 */
+		public static function cssOf( array $resolved, string $group ): string {
+
+			if( $resolved['part'] !== null )
+				return (string) $resolved['part']['css'];
+
+			return $resolved['dir'] === '' ? '' : self::partFiles( (string) $resolved['dir'], $group )[1];
+		}
+
+		/**
+		 *	Whether two texts of css are the same css: the same but for the line endings and the space round them
+		 *
+		 *	@return 	bool
+		 */
+		public static function sameCss( string $one, string $two ): bool {
+
+			$plain = static fn( string $text ): string => trim( str_replace( [ "\r\n", "\r" ], "\n", $text ) );
+
+			return $plain( $one ) === $plain( $two );
+		}
+
+		/**
+		 *	The part of a group the way resolve() answers it, with the css that was typed in the place of the one the part has. It is checked as a part is read - check() on the part.json of the part
+		 *	and the css - and it is the project's own part: not the theme's it was made of. A css that is the one the part has leaves it as it is. A group that takes the standard part, or a theme
+		 *	that brings no part for it, has a part.json that is no more than a contract; a part that rests for what its part.json says keeps that reason
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$from					'standard', or as resolve() takes it
+		 *	@param		string		$group				A group of the register
+		 *	@param		string		$css					As Mix::css() answers it
+		 *
+		 *	@return 	array											As resolve() answers it, with 'css' - what the part has of it without the typed one - and 'drawn' - what was checked and is drawn
+		 */
+		public static function resolveWith( array &$appData, string $from, string $group, string $css ): array {
+
+			$resolved = $from === 'standard' ? [ 'theme' => '', 'version' => '', 'origin' => 'standard', 'dir' => '', 'brand' => [], 'part' => null, 'problem' => '', 'code' => '' ] : self::resolve( $appData, $from, $group );
+			$stored = self::cssOf( $resolved, $group );
+
+			// A theme that is not there, or css that is the css the part has
+			if( $resolved['origin'] === '' || self::sameCss( $css, $stored ) === true )
+				return $resolved + [ 'css' => $stored, 'drawn' => $stored ];
+
+			$raw = null;
+
+			// The part.json of the part as it is in its folder - a part that has none of its own, or the standard part, is no more than its contract
+			if( $resolved['dir'] !== '' && ( $resolved['part'] !== null || $resolved['problem'] !== '' ) )
+				$raw = self::part( (string) $resolved['dir'], $resolved['dir']. '/parts/'. $group );
+			else if( ( $contract = self::contract( $appData, $group ) ) !== null )
+				$raw = [ 'json' => [ 'contract' => $contract ], 'css' => '', 'problem' => '' ];
+
+			if( $raw === null )
+				return $resolved + [ 'css' => $stored, 'drawn' => $stored ];
+
+			$checked = self::check( $appData, $group, [ 'css' => $css ] + $raw );
+
+			return [ 'origin' => 'own', 'theme' => '', 'version' => '', 'part' => $checked['part'], 'problem' => $checked['problem'], 'code' => $checked['code'], 'css' => $stored, 'drawn' => $css ] + $resolved;
+		}
+
+		/**
 		 *	A folder as a theme, read and checked, whatever its name is: the copy of the theme the website shows, in the state. Not kept anywhere
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data

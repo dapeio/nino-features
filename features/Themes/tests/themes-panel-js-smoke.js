@@ -267,22 +267,29 @@ function describe( mix, rest, brand ) {
 	const own = from.indexOf('own:') === 0;
 	const theme = from === 'standard' || own === true ? '' : from.split('@')[0];
 	const standard = ( section.standard ?? {} )['section-wrap'] ?? ( theme === 'craft' ? 'soft' : 'regular' );
+	// The css of the part: what the part has, what is typed for it, and what the rule of a part finds in what is typed - the stand-in finds !important and nothing else. A part that rests for the css it is
+	// typed has the knobs of the standard part, and is the project's own where the css is not the one it has
+	const stored = from === 'standard' ? '' : ( own === true ? OWN_CSS : ( theme === 'craft' ? CRAFT_CSS : NINO_CSS ) );
+	const typed = section.css;
+	const broken = typed !== undefined && typed.indexOf('!important') !== -1;
+	const edited = typed !== undefined && typed.trim() !== stored.trim();
 	const variants = [ { name : 'regular', label : null, source : 'schema' }, { name : theme === 'craft' ? 'soft' : 'band', label : { de_DE : theme === 'craft' ? 'Weiche Fläche' : 'Band', en_US : theme === 'craft' ? 'Soft surface' : 'Band' }, source : 'part' } ];
 	const offers = [ { theme : 'nino', version : '1.0.0', ok : true, problem : '', why : null }, { theme : 'craft', version : '1.0.0', ok : true, problem : '', why : null, values : { 'section-wrap.space' : -1 } }, { theme : 'rest', version : '1.0.0', ok : false, problem : 'English detail of the css', why : CSS_WHY } ];
 
 	return {
 		groups : {
-			page : { label : '', from : ( part.page ?? {} ).from ?? 'standard', theme : 'nino', version : '1.0.0', origin : 'installed', package : 'installed', problem : '', why : null, missing : false, components : [], offers : offers,
+			page : { label : '', from : ( part.page ?? {} ).from ?? 'standard', theme : 'nino', version : '1.0.0', origin : 'installed', package : 'installed', problem : '', why : null, missing : false, components : [], offers : offers, css : '', cssRule : [], cssFindings : [],
 				knobs : [ { key : 'size', label : { de_DE : 'Grundgröße', en_US : 'Base size' }, extra : false, small : false, step : ( ( part.page ?? {} ).values ?? {} ).size ?? 0, default : { '--page-size' : '100%' }, ladder : [ { '--page-size' : '90%' }, { '--page-size' : '95%' }, { '--page-size' : '100%' }, { '--page-size' : '105%' }, { '--page-size' : '110%' } ] },
 					{ key : 'motion', label : { de_DE : 'Bewegung', en_US : 'Motion' }, extra : false, small : false, step : 0, default : { '--page-motion' : '.15s' }, ladder : [ { '--page-motion' : '0s' }, { '--page-motion' : '.1s' }, { '--page-motion' : '.15s' }, { '--page-motion' : '.25s' }, { '--page-motion' : '.4s' } ] } ] },
-			section : { label : GROUP_LABEL.section, from : from, theme : theme, version : theme === '' ? '' : '1.0.0', origin : own === true ? 'own' : ( theme === '' ? 'standard' : 'installed' ), package : theme === '' ? '' : 'installed', problem : rest === true ? 'English detail of the version' : '', why : rest === true ? VERSION_WHY : null, missing : false, offers : offers,
-				knobs : knobs( from, section.values ?? {} ),
+			section : { label : GROUP_LABEL.section, from : from, theme : edited === true ? '' : theme, version : theme === '' || edited === true ? '' : '1.0.0', origin : own === true || edited === true ? 'own' : ( theme === '' ? 'standard' : 'installed' ), package : theme === '' || edited === true ? '' : 'installed', problem : broken === true ? 'English detail of the css' : ( rest === true ? 'English detail of the version' : '' ), why : broken === true ? CSS_WHY : ( rest === true ? VERSION_WHY : null ), missing : false, offers : offers,
+				css : stored, cssRule : broken === true ? [ 'uses !important' ] : [], cssFindings : broken === true ? [ { code : 'important', params : [] } ] : [],
+				knobs : knobs( broken === true ? 'standard' : from, section.values ?? {} ),
 				components : [
 					{ name : 'section-title', label : COMPONENT_LABEL['section-title'], variants : [ { name : 'regular', label : null, source : 'schema' } ], standard : 'regular' },
 					{ name : 'section-wrap', label : COMPONENT_LABEL['section-wrap'], variants : variants, standard : standard },
 					{ name : 'section-col', label : COMPONENT_LABEL['section-col'], variants : [ { name : 'regular', label : null, source : 'schema' } ], standard : 'regular' },
 				] },
-			header : { label : GROUP_LABEL.header, from : header.from ?? 'standard', theme : '', version : '', origin : 'standard', package : '', problem : '', why : null, missing : false, offers : [ offers[0] ], knobs : [], components : [ { name : 'header-wrap', label : COMPONENT_LABEL['header-wrap'], variants : [ { name : 'regular', label : null, source : 'schema' } ], standard : 'regular' } ] },
+			header : { label : GROUP_LABEL.header, from : header.from ?? 'standard', theme : '', version : '', origin : 'standard', package : '', problem : '', why : null, missing : false, offers : [ offers[0] ], css : '', cssRule : [], cssFindings : [], knobs : [], components : [ { name : 'header-wrap', label : COMPONENT_LABEL['header-wrap'], variants : [ { name : 'regular', label : null, source : 'schema' } ], standard : 'regular' } ] },
 			footer : plain( 'footer', 'footer-wrap', [ offers[0] ] ),
 			brand : plain( 'brand', 'brand-wrap', [] ),
 			settings : plain( 'settings', 'settings-wrap', [] ),
@@ -306,7 +313,7 @@ function describe( mix, rest, brand ) {
 
 /** A group that has the standard part and one component, as a register has it: the footer, and two groups that are called as sections of the panel are */
 function plain( name, component, offers ) {
-	return { label : GROUP_LABEL[name], from : 'standard', theme : '', version : '', origin : 'standard', package : '', problem : '', why : null, missing : false, offers : offers, knobs : [], components : [ { name : component, label : COMPONENT_LABEL[component] ?? { de_DE : component, en_US : component }, variants : [ { name : 'regular', label : null, source : 'schema' } ], standard : 'regular' } ] };
+	return { label : GROUP_LABEL[name], from : 'standard', theme : '', version : '', origin : 'standard', package : '', problem : '', why : null, missing : false, offers : offers, css : '', cssRule : [], cssFindings : [], knobs : [], components : [ { name : component, label : COMPONENT_LABEL[component] ?? { de_DE : component, en_US : component }, variants : [ { name : 'regular', label : null, source : 'schema' } ], standard : 'regular' } ] };
 }
 
 function listAnswer( active, extra, pages, demos, copies ) {
@@ -330,6 +337,11 @@ let LINDNER_BLOCKS = 0;
 let BLOCKS_TAKE = false;
 let SAME_KEY = '';
 let PICTURE_TYPES = [ 'png', 'jpeg', 'webp' ];
+
+// The css of the section of Craft, of Nino and of the section of the own theme Lindner that no installed theme has the same of
+const CRAFT_CSS = ".section-wrap--variant-soft { margin: 0; }\n";
+const NINO_CSS = ".section-wrap--variant-band { margin: 0; }\n";
+const OWN_CSS = ".section-title { color: red; }\n";
 
 // What the own theme Lindner takes its section from: the part of Craft, or - the folder of the theme holds a part that no installed theme has - its own
 let OWN_SECTION = 'craft@1.0.0';
@@ -549,8 +561,14 @@ function world( options ) {
 				}
 				else if( request.action === 'themes/open' )
 					w.answer( 200, Object.assign( { theme : { key : payload.theme, kind : payload.theme.indexOf('own:') === 0 ? 'own' : 'theme', name : payload.theme.indexOf('own:') === 0 ? ( w.mixName ?? w.copies.find( function( copy ) { return copy.key === payload.theme } )?.name ?? 'Lindner' ) : { de_DE : { rest : 'Ruhe', craft : 'Craft' }[payload.theme] ?? 'Nino', en_US : { rest : 'Rest', craft : 'Craft' }[payload.theme] ?? 'Nino' } }, mix : Object.assign( mixOf( payload.theme ), w.mixName !== null && payload.theme.indexOf('own:') === 0 ? { name : w.mixName } : {} ), cssRule : w.cssRule, cssFindings : w.cssFindings, stamp : payload.theme.indexOf('own:') === 0 ? w.stamp : '', brandStamp : w.brandStamp, state : w.stateStamp, canRestore : w.canRestore, current : w.current, last : w.last, active : w.activeState() }, describe( mixOf( payload.theme ), w.rest === 'gone' || w.rest === 'adjust' ? w.rest : false, w.brandStored ), payload.theme.indexOf('own:') === 0 && w.details !== null ? { details : JSON.parse( JSON.stringify( w.details ) ), picture : w.picture, pictureStamp : w.pictureStamp } : {} ) );
-				else if( request.action === 'themes/preview' )
-					w.answer( 200, Object.assign( { token : 'a'.repeat( 32 ), query : 'nino-theme-preview='+ 'a'.repeat( 32 ), expires : 4102444800, ttl : 900 }, describe( payload.mix, w.rest, payload.brand ), { cssRule : w.cssRule, cssFindings : w.cssFindings } ) );
+				else if( request.action === 'themes/preview' ) {
+
+					const drawn = Object.assign( { token : 'a'.repeat( 32 ), query : 'nino-theme-preview='+ 'a'.repeat( 32 ), expires : 4102444800, ttl : 900 }, describe( payload.mix, w.rest, payload.brand ), { cssRule : w.cssRule, cssFindings : w.cssFindings } );
+
+					// A draft names the css of a part only for the groups it is asked for
+					Object.keys( drawn.groups ).forEach( function( group ) { if( ( payload.cssOf ?? [] ).indexOf( group ) === -1 ) delete drawn.groups[group].css } );
+					w.answer( 200, drawn );
+				}
 				else if( request.action === 'themes/keep' && payload.name === 'Taken' )
 					w.answer( 409, { error : 'an own theme of that name is there', code : 'themes_name_taken', params : [ 'Taken Before' ], field : 'name' } );
 				else if( request.action === 'themes/keep' ) {
@@ -6021,6 +6039,337 @@ function Nino_format( text, ...params ) { return String( text ).replace( /%s/g, 
 
 	check( 'U. every word of the details and the picture is a fill of both interface languages, with the same places in each, and every code of the API that is theirs has a sentence in both', keys.every( function( key ) { return typeof words.en['/_admin/themes/'+ key] === 'string' && typeof words.de['/_admin/themes/'+ key] === 'string' && words.en['/_admin/themes/'+ key] !== '' && ( words.en['/_admin/themes/'+ key].match( /%[sdn]/g ) ?? [] ).join() === ( words.de['/_admin/themes/'+ key].match( /%[sdn]/g ) ?? [] ).join() } )
 		&& codes.every( function( code ) { return words.en['/_admin/error/'+ code] !== undefined && words.de['/_admin/error/'+ code] !== undefined && words.en['/_admin/error/'+ code] !== words.de['/_admin/error/'+ code] } ) );
+}
+
+// --- AG. the css of a part is written where the part is chosen ------------------------------------------------------------------------
+
+{
+	// the field stands in the screen of a group, under the choice of the part, with the css of the part that is chosen - and in no other: the page has no stylesheet
+	const w = world( { active : 'nino' } );
+
+	w.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+
+	const field = byId( w.theme, 'themes-part-css' );
+	const choice = byId( w.theme, 'themes-part-section' );
+	const order = findAll( w.theme, function( node ) { return node === choice || node === field } );
+
+	check( 'AG1. the screen of a group has the field of the css of its part, after the choice of the part, a field of code with the css the part has and the name of the field in the words of the panel',
+		field !== undefined && field.tagName === 'TEXTAREA' && field.value === CRAFT_CSS && order[0] === choice && order[1] === field && w.text( field.parentNode ).indexOf( W('label/part-css') ) !== -1 && w.text( field.parentNode ).indexOf( Wp( 'hint/part-css', 64 ) ) !== -1 );
+	check( 'AG1. ...the field has no mark and no finding, and the screen is as it was saved: nothing to save', w.byClass( w.theme, 'themes-part-css-mark' ).length === 0 && byId( w.theme, 'themes-part-css-problem' ) === undefined && w.button( w.bar(), W('label/save') ).disabled === true );
+
+	w.state.hash = '#themes/themes/own%3Alindner/header/header-wrap';
+	w.panel.showCurrent();
+	check( 'AG1. a group that takes the standard part has the field too, and it is empty', byId( w.theme, 'themes-part-css' ) !== undefined && byId( w.theme, 'themes-part-css' ).value === '' );
+
+	w.state.hash = '#themes/themes/own%3Alindner/page/type';
+	w.panel.showCurrent();
+	check( 'AG1. the page has none: its part is its part.json alone', byId( w.theme, 'themes-part-css' ) === undefined && w.byTag( w.theme, 'textarea' ).length === 0 );
+}
+
+{
+	// typing: the draft is asked for with the css, the group says changed, a text that is the css the part has is no change
+	const w = world( { active : 'nino' } );
+
+	w.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+	w.sent.length = 0;
+
+	const field = byId( w.theme, 'themes-part-css' );
+	const typed = CRAFT_CSS+ ".section-title { letter-spacing: .2em; }\n";
+
+	type( field, typed );
+
+	check( 'AG2. typing waits for the hand to rest, as the own css does - no request yet - and the field says that it is changed, and the bar that the theme is', w.requests.length === 0 && w.byClass( w.theme, 'themes-part-css-mark' ).length === 1 && w.text( w.byClass( w.theme, 'themes-part-css-mark' )[0] ) === W('state/changed-mark') && w.button( w.bar(), W('label/save') ).disabled === false );
+	w.tick();
+	w.serve();
+
+	const previews = w.sent.filter( function( request ) { return request.action === 'themes/preview' } );
+	const last = previews[previews.length - 1].payload.mix;
+
+	check( 'AG2. the preview is asked for with the css in the entry of the group - the text as it was typed - and no other group has css of its own', previews.length === 1 && last.parts.section.css === typed && last.parts.section.from === 'craft@1.0.0' && Object.keys( last.parts ).filter( function( group ) { return last.parts[group].css !== undefined } ).join() === 'section' );
+
+	type( field, CRAFT_CSS+ '\r\n' );
+
+	check( 'AG2. css that is the css the part has - whatever its line ends and the space round it - is no change: the mark goes, and the entry says nothing of css', w.byClass( w.theme, 'themes-part-css-mark' ).length === 0 && w.button( w.bar(), W('label/save') ).disabled === true );
+	w.tick();
+	w.serve();
+	check( 'AG2. ...and the preview that follows names no css', w.sent.filter( function( request ) { return request.action === 'themes/preview' } ).pop().payload.mix.parts.section.css === undefined );
+
+	type( field, typed );
+	w.tick();
+	w.serve();
+	w.state.hash = '#themes/themes/own%3Alindner/groups';
+	w.panel.showCurrent();
+
+	check( 'AG2. the group is told changed in the list of the groups', w.byClass( w.theme, 'themes-groups' )[0].children.filter( function( item ) { return item.children[0].dataset.group === 'section' } ).every( function( item ) { return w.text( item ).indexOf( W('state/changed-mark') ) !== -1 } ) );
+
+	w.state.hash = '#themes/themes/own%3Alindner/section/section-wrap';
+	w.panel.showCurrent();
+	check( 'AG2. the field has the css that was typed when the screen of the group is drawn anew, and says that it is changed', byId( w.theme, 'themes-part-css' ).value === typed && w.byClass( w.theme, 'themes-part-css-mark' ).length === 1 );
+
+	fire( w.button( w.bar(), W('label/save') ), 'click' );
+	const saved = w.requests.filter( function( request ) { return request.action === 'themes/save' } )[0];
+
+	check( 'AG2. save sends the css of the part in the entry of its group, with the stamp the person has', saved !== undefined && saved.payload.mix.parts.section.css === typed && saved.payload.base === 'stamp-1' );
+}
+
+{
+	// what the server finds is said at the field, in the words of the workbench, and keeps the save off - and a css that puts it right does not
+	const w = world( { active : 'nino' } );
+
+	w.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+
+	const field = byId( w.theme, 'themes-part-css' );
+
+	type( field, '.section-title { color: red !important; }' );
+	w.tick();
+	w.serve();
+
+	const said = Nino_format( words.en['/_admin/themes/msg/part-css-rule'], 'Section', Wp( 'rule/important' ) );
+
+	check( 'AG3. a finding is said at the field as one sentence in the words of the workbench - the group, the sentence of its code - the field is marked and points at it, and Save cannot be pressed', w.text( byId( w.theme, 'themes-part-css-problem' ) ) === said && byId( w.theme, 'themes-part-css' ).attributes['aria-invalid'] === 'true' && byId( w.theme, 'themes-part-css' ).attributes['aria-describedby'].indexOf('themes-part-css-problem') === 0 && w.button( w.bar(), W('label/save') ).disabled === true );
+	check( 'AG3. ...and the bar says why the save is off, whichever screen is open - the sentence that the field has', w.text( w.bar() ).indexOf( said ) !== -1 );
+
+	type( byId( w.theme, 'themes-part-css' ), '.section-title { color: red; }' );
+	w.tick();
+	w.serve();
+	check( 'AG3. the css put right: the sentence goes, the field is not marked, and Save can be pressed', byId( w.theme, 'themes-part-css-problem' ) === undefined && byId( w.theme, 'themes-part-css' ).attributes['aria-invalid'] === undefined && w.button( w.bar(), W('label/save') ).disabled === false && w.text( w.bar() ).indexOf( said ) === -1 );
+
+}
+
+{
+	// the steps that were set for a knob of the part stay while the css rests the part: the knobs of the standard part are not the knobs the person turned
+	const w = world( { active : 'nino' } );
+
+	w.at( '#themes/themes/own%3Alindner/section/section-col' );
+
+	const field = byId( w.theme, 'themes-part-css' );
+
+	fire( w.step( 'themes-section-section-col-x-shadow', 3 ), 'click' );
+	w.tick();
+	w.serve();
+	type( field, '.section-title { color: red !important; }' );
+	w.tick();
+	w.serve();
+	type( field, '.section-title { color: blue; }' );
+	w.tick();
+	w.serve();
+
+	const steps = w.sent.filter( function( request ) { return request.action === 'themes/preview' } ).slice( -3 ).map( function( request ) { return request.payload.mix.parts.section.values['section-col.x-shadow'] } );
+
+	check( 'AG3. a knob of the part that was turned stays turned while the part rests for the css that was typed, and the css that puts it right sends it on: the steps are the person\'s', steps.join() === '1,1,1', steps.join() );
+}
+
+{
+	// ...in German, with the words of the German workbench
+	const w = world( { active : 'nino', lang : 'de-DE' } );
+
+	w.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+	type( byId( w.theme, 'themes-part-css' ), '.section-title { color: red !important; }' );
+	w.tick();
+	w.serve();
+
+	check( 'AG4. the finding is said in German in a German workbench - by its code - and the name of the field and of the group are German', w.text( byId( w.theme, 'themes-part-css-problem' ) ) === Nino_format( words.de['/_admin/themes/msg/part-css-rule'], 'Abschnitt', words.de['/_admin/themes/rule/important'] ) && words.de['/_admin/themes/rule/important'] !== words.en['/_admin/themes/rule/important'] && w.text( byId( w.theme, 'themes-part-css' ).parentNode ).indexOf( words.de['/_admin/themes/label/part-css'] ) !== -1 );
+}
+
+{
+	// a part chosen for the group while css was typed: asked first; Cancel leaves the choice and the field as they were
+	const w = world( { active : 'nino' } );
+
+	w.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+
+	const select = byId( w.theme, 'themes-part-section' );
+
+	// no css typed: the part is changed with no question, and the field has the css of the part that was chosen
+	select.value = 'nino@1.0.0';
+	fire( select, 'change' );
+	w.tick();
+	w.serve();
+
+	check( 'AG5. where nothing was typed the part is chosen with no question, and the field has the css of the part that is chosen', w.dialogs.length === 0 && byId( w.theme, 'themes-part-css' ).value === NINO_CSS && byId( w.theme, 'themes-part-section' ).value === 'nino@1.0.0' );
+
+	const typed = NINO_CSS+ ".section-title { color: blue; }\n";
+
+	type( byId( w.theme, 'themes-part-css' ), typed );
+	w.tick();
+	w.serve();
+	w.sent.length = 0;
+	byId( w.theme, 'themes-part-section' ).value = 'craft@1.0.0';
+	fire( byId( w.theme, 'themes-part-section' ), 'change' );
+
+	check( 'AG5. where css was typed it is asked, as a destructive thing: a dialog with its title, a sentence that says that the css written for this part is discarded, and the group by its name - and nothing is asked of the server',
+		w.dialogs.length === 1 && w.dialogs[0].open === true && w.requests.length === 0 && w.text( w.dialogs[0] ).indexOf( Wp( 'confirm/part-css', 'Section' ) ) !== -1 && w.text( w.dialogs[0] ).indexOf( W('confirm/part-css-title') ) !== -1 && kindsOf( w.dialogs[0] ).indexOf('danger') !== -1 );
+
+	fire( findAll( w.dialogs[0], function( node ) { return node.tagName === 'BUTTON' && node.textContent === CANCEL } )[0], 'click' );
+	w.tick();
+
+	check( 'AG5. Cancel leaves the choice and the field as they were: the part that stood, the css that was typed, the mark, and nothing is sent', byId( w.theme, 'themes-part-section' ).value === 'nino@1.0.0' && byId( w.theme, 'themes-part-css' ).value === typed && w.byClass( w.theme, 'themes-part-css-mark' ).length === 1 && w.requests.length === 0 );
+
+	byId( w.theme, 'themes-part-section' ).value = 'craft@1.0.0';
+	fire( byId( w.theme, 'themes-part-section' ), 'change' );
+	fire( goOn( w.dialogs[w.dialogs.length - 1] ), 'click' );
+	w.tick();
+	w.serve();
+
+	const asked = w.sent.filter( function( request ) { return request.action === 'themes/preview' } );
+
+	check( 'AG5. the answer yes takes the part: the draft is asked for with the new part and no css, and the field has the css of the new part - the css typed is gone, and the mark with it',
+		asked.length === 1 && asked[0].payload.mix.parts.section.from === 'craft@1.0.0' && asked[0].payload.mix.parts.section.css === undefined && byId( w.theme, 'themes-part-css' ).value === CRAFT_CSS && w.byClass( w.theme, 'themes-part-css-mark' ).length === 0 && w.button( w.bar(), W('label/save') ).disabled === false );
+}
+
+{
+	// a css that is too long or has a null byte is not sent, and is said at the field
+	const w = world( { active : 'nino' } );
+
+	w.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+	w.sent.length = 0;
+
+	type( byId( w.theme, 'themes-part-css' ), '/*'+ 'x'.repeat( 65536 )+ '*/' );
+	w.tick();
+
+	check( 'AG6. css longer than the bytes of a part.css is said at the field with the limit, in the words of the workbench, and is not asked for: no preview, and Save is off',
+		w.text( byId( w.theme, 'themes-part-css-problem' ) ) === Wp( 'error/part-css-long', 'Section', 64 ) && w.requests.length === 0 && w.button( w.bar(), W('label/save') ).disabled === true );
+
+	type( byId( w.theme, 'themes-part-css' ), 'a\0b' );
+	w.tick();
+	check( 'AG6. css with a null byte is said, and not asked for', w.text( byId( w.theme, 'themes-part-css-problem' ) ) === Wp( 'error/part-css-null', 'Section' ) && w.requests.length === 0 && w.button( w.bar(), W('label/save') ).disabled === true );
+
+	type( byId( w.theme, 'themes-part-css' ), '.section-title { color: red; }' );
+	w.tick();
+	w.serve();
+	check( 'AG6. css that takes is asked for, with the text', byId( w.theme, 'themes-part-css-problem' ) === undefined && w.sent.filter( function( request ) { return request.action === 'themes/preview' } ).length === 1 );
+}
+
+{
+	// a part that rests for css that was typed is the theme's own, which the note says in a sentence that names no theme
+	const w = world( { active : 'nino' } );
+
+	w.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+	type( byId( w.theme, 'themes-part-css' ), '.section-title { color: red !important; }' );
+	w.tick();
+	w.serve();
+	w.state.hash = '#themes/themes/own%3Alindner/groups';
+	w.panel.showCurrent();
+	w.state.hash = '#themes/themes/own%3Alindner/section/section-wrap';
+	w.panel.showCurrent();
+
+	const notes = w.byClass( w.theme, 'nino-admin-notice' );
+
+	check( 'AG7. the note of a part that rests says it of the part of the theme itself where the part is the theme\'s own: no theme to name - the word "changed" is no name - and the reason in the words of the panel',
+		notes.some( function( note ) { return w.text( note ).indexOf( Wp( 'msg/rests-own', W('why/css') ) ) !== -1 } ) && notes.every( function( note ) { return w.text( note ).indexOf( 'changed rests' ) === -1 && w.text( note ).indexOf( 'of changed' ) === -1 } ), notes.map( function( note ) { return w.text( note ) } ).join( ' | ' ) );
+}
+
+{
+	// Reset takes the css that was typed away: the field has the css the part has, and nothing is changed
+	const w = world( { active : 'nino' } );
+
+	w.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+	type( byId( w.theme, 'themes-part-css' ), '.section-title { color: red; }' );
+	w.tick();
+	w.serve();
+	fire( w.button( w.bar(), W('label/reset') ), 'click' );
+	w.tick();
+	w.serve();
+
+	check( 'AG9. Reset drops the css that was typed: the field has the css the part has, the mark is gone, nothing is left to save, and the preview that follows names no css',
+		byId( w.theme, 'themes-part-css' ).value === CRAFT_CSS && w.byClass( w.theme, 'themes-part-css-mark' ).length === 0 && w.button( w.bar(), W('label/save') ).disabled === true && w.sent.filter( function( request ) { return request.action === 'themes/preview' } ).pop().payload.mix.parts.section.css === undefined );
+}
+
+{
+	// a part the server refuses at the save is said where the person looks, in the words of the answer - the group and the reason - and the draft is kept
+	const w = world( { active : 'nino' } );
+	const refusal = { error : 'the part of the group "section" is refused (css)', code : 'themes_part', params : [ 'Section', 'The CSS of the part: uses url()', 'section' ], field : 'part' };
+
+	w.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+	type( byId( w.theme, 'themes-part-css' ), '.section-title { color: red; }' );
+	w.tick();
+	w.serve();
+	fire( w.button( w.bar(), W('label/save') ), 'click' );
+	w.serve( { fail : function( request ) { return request.action === 'themes/save' ? { status : 400, body : refusal } : null } } );
+
+	const said = w.text( w.bar() );
+
+	fire( w.button( w.bar(), W('label/save') ), 'click' );
+
+	check( 'AG10. a 400 of the server for a part - its code themes_part, the group and the reason in its params - is said in the bar with the sentence of the code, and the draft is kept: the css typed stays in the field, and the draft is the one that is saved when Save is pressed a second time',
+		said.indexOf( Wp( 'api/themes_part', 'Section', 'The CSS of the part: uses url()' ) ) !== -1 && byId( w.theme, 'themes-part-css' ).value === '.section-title { color: red; }' && w.byClass( w.theme, 'themes-part-css-mark' ).length === 1
+		&& w.requests.length === 1 && w.requests[0].action === 'themes/save' && w.requests[0].payload.mix.parts.section.css === '.section-title { color: red; }' );
+}
+
+{
+	// the part that rests for the css that was typed is the part that does not rest once the css is put right, and the screen of the group is drawn as the answer says: the note, the knobs - and the field keeps its text, its focus and its caret
+	const w = world( { active : 'nino' } );
+
+	w.at( '#themes/themes/own%3Alindner/section/section-col' );
+
+	const hasKnob = function() { return byId( w.theme, 'themes-section-section-col-x-shadow' ) !== undefined };
+	const notes = function() { return w.byClass( w.theme, 'nino-admin-notice' ).filter( function( note ) { return w.text( note ).indexOf( Wp( 'msg/rests-own', W('why/css') ) ) !== -1 } ).length };
+	const before = hasKnob();
+
+	type( byId( w.theme, 'themes-part-css' ), '.section-title { color: red !important; }' );
+	w.tick();
+	w.serve();
+
+	check( 'AG11. the answer that says the part rests draws the screen of the group anew: the note stands, the knob of the part is gone - the knobs are the standard part\'s - and the field has its text', before === true && hasKnob() === false && notes() === 1 && byId( w.theme, 'themes-part-css' ).value === '.section-title { color: red !important; }' );
+
+	type( byId( w.theme, 'themes-part-css' ), '.section-title { color: blue; }' );
+	w.tick();
+	w.serve();
+
+	check( 'AG11. ...and the answer that says it does not rest any more draws it anew the other way: no note, the knob of the part is back, the field has what was typed', hasKnob() === true && notes() === 0 && byId( w.theme, 'themes-part-css' ).value === '.section-title { color: blue; }' );
+}
+
+{
+	// the css of a part that the server would refuse is held back by every draft, not only by the one the typing asks for: a knob turned with such css in the field sends none
+	const w = world( { active : 'nino' } );
+
+	w.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+	type( byId( w.theme, 'themes-part-css' ), '/*'+ 'x'.repeat( 65536 )+ '*/' );
+	w.tick();
+	w.sent.length = 0;
+	fire( w.step( 'themes-section-section-wrap-space', 3 ), 'click' );
+	w.tick();
+	w.serve();
+
+	const asked = w.sent.filter( function( request ) { return request.action === 'themes/preview' } );
+
+	check( 'AG12. a knob turned while the css of the part is longer than a part.css may be is asked for without that css - one draft, the part as it is, which the server takes', asked.length === 1 && asked[0].payload.mix.parts.section.css === undefined && asked[0].payload.mix.parts.section.values['section-wrap.space'] === 1 );
+}
+
+{
+	// the css of the part that was chosen is held by the panel: a draft that is not for a change of the part does not name it, and the draft for the change does - the field has the css of the part chosen, also after other drafts
+	const w = world( { active : 'nino' } );
+
+	w.at( '#themes/themes/own%3Alindner/section/section-wrap' );
+	w.sent.length = 0;
+	fire( w.step( 'themes-section-section-wrap-space', 3 ), 'click' );
+	w.tick();
+	w.serve();
+	const turned = w.sent.filter( function( request ) { return request.action === 'themes/preview' } ).pop().payload;
+
+	byId( w.theme, 'themes-part-section' ).value = 'nino@1.0.0';
+	fire( byId( w.theme, 'themes-part-section' ), 'change' );
+	const changing = w.requests.filter( function( request ) { return request.action === 'themes/preview' } ).pop().payload;
+
+	w.serve();
+
+	check( 'AG13. a draft for a turned knob asks for the css of no group, the draft for another part asks for the css of the group whose part it is, and the field has the css of the part that was chosen', turned.cssOf.length === 0 && changing.cssOf.join() === 'section' && byId( w.theme, 'themes-part-css' ).value === NINO_CSS );
+
+	type( byId( w.theme, 'themes-part-css' ), NINO_CSS );
+	w.tick();
+	w.serve();
+	check( 'AG13. ...and the css of that part is still what the panel holds after drafts that did not name it: the text of the part is no change', w.byClass( w.theme, 'themes-part-css-mark' ).length === 0 && w.sent.filter( function( request ) { return request.action === 'themes/preview' } ).pop().payload.mix.parts.section.css === undefined );
+}
+
+{
+	// the words: each is a fill of both languages, with the same places, and the German is not the English
+	const keys = [ 'label/part-css', 'label/part-css-drop', 'hint/part-css', 'msg/part-css-rule', 'msg/rests-own', 'error/part-css-null', 'error/part-css-long', 'confirm/part-css-title', 'confirm/part-css' ];
+
+	check( 'AG8. every word of the css of a part is a fill of both interface languages, with the same places in each, and the German says it in German', keys.every( function( key ) {
+		const en = words.en['/_admin/themes/'+ key];
+		const de = words.de['/_admin/themes/'+ key];
+
+		return typeof en === 'string' && typeof de === 'string' && en !== de && ( en.match( /%[sdn]/g ) ?? [] ).join() === ( de.match( /%[sdn]/g ) ?? [] ).join();
+	} ) && words.en['/_admin/error/themes_part'] !== undefined && words.de['/_admin/error/themes_part'] !== undefined && ( words.en['/_admin/error/themes_part'].match( /%s/g ) ?? [] ).length === 2 && ( words.de['/_admin/error/themes_part'].match( /%s/g ) ?? [] ).length === 2 );
 }
 
 done();

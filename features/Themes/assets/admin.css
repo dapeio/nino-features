@@ -307,6 +307,16 @@
 	overflow: auto;
 }
 
+/* The css of a part: a field of code under the choice of the part, with the mark that it is changed beside its name */
+#themes-app .themes-part-css {
+	margin: 0 0 1rem;
+}
+
+#themes-app .themes-part-css .nino-admin-badge {
+	margin-left: .5rem;
+	vertical-align: middle;
+}
+
 /* The brand: a value, and under it whether it is the project's own or the theme's, with the way back to the theme's */
 #themes-app .themes-brand-field {
 	margin: 0 0 1rem;

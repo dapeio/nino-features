@@ -18,8 +18,11 @@ namespace Nino\Modules\Themes {
 	 *
 	 *										{ "name": "Lindner", "css": "...", "parts": {
 	 *											"page":    { "from": "nino@2.0.0", "values": { "radius": 1 } },
-	 *											"section": { "from": "craft@1.0.0", "standard": { "section-wrap": "soft" }, "values": { "section-wrap.space": 2 } },
+	 *											"section": { "from": "craft@1.0.0", "standard": { "section-wrap": "soft" }, "values": { "section-wrap.space": 2 }, "css": "..." },
 	 *											"button":  { "from": "standard" } } }
+	 *
+	 *										The css of a part is the part.css the part is to have: where a part says none, its part is as the theme it comes from has it. It is held to the rule of a part,
+	 *										not to the one of the css of a theme, and a part has its own limit for it
 	 *
 	 *										A step is -2 to +2 and 0 is the middle one, which is left out; the brand is not in it - an own theme carries it in its theme.json, written from the
 	 *										brand that holds when the theme is saved (files()). Where a
@@ -210,6 +213,9 @@ namespace Nino\Modules\Themes {
 				$text = null;
 				$css = '';
 
+				// The css that was typed for the part, where it was: the part.css of the part is that, and what the part had of it is not carried
+				$typed = $group !== 'page' && is_string( $entry['css'] ?? null ) === true ? (string) $entry['css'] : null;
+
 				if( $resolved !== null && $resolved['part'] !== null && $resolved['problem'] === '' ) {
 
 					[ $text, $css ] = Reader::partFiles( $resolved['dir'], $group );
@@ -217,31 +223,50 @@ namespace Nino\Modules\Themes {
 
 					if( is_object( $json ) === false )
 						return $group. ': the part of '. $from. ' cannot be read';
+
+					$css = self::_typed( $typed, $css );
 				}
-				// A part of the theme's own folder that rests is the theme's to keep, as it was written - what a person put there by hand is not made away by a save of the rest
-				else if( $over === true && $resolved !== null && $from === 'own:'. $key && $resolved['part'] === null && $resolved['problem'] !== '' ) {
+				// A part of the theme's own folder that rests is the theme's to keep, as it was written - what a person put there by hand is not made away by a save of the rest. Where css is typed
+				// for a part that rests it is put right: the part.json in its folder - of whichever theme it is - stands with the typed css, as the preview checked it, and what the preview says
+				// rests is not written as another part
+				else if( $resolved !== null && $resolved['part'] === null && $resolved['problem'] !== '' && $resolved['dir'] !== '' && ( $typed !== null || ( $over === true && $from === 'own:'. $key ) ) ) {
 
 					[ $kept, $keptCss ] = Reader::partFiles( $resolved['dir'], $group );
 
-					if( is_string( $kept ) === true ) {
-						$files['parts/'. $group. '/part.json'] = $kept;
+					if( $typed === null ) {
 
-						if( trim( $keptCss ) !== '' )
-							$files['parts/'. $group. '/part.css'] = $keptCss;
+						if( is_string( $kept ) === true ) {
+							$files['parts/'. $group. '/part.json'] = $kept;
+
+							if( trim( $keptCss ) !== '' )
+								$files['parts/'. $group. '/part.css'] = $keptCss;
+						}
+
+						continue;
 					}
 
-					continue;
+					$json = is_string( $kept ) === true ? json_decode( $kept, false, 16 ) : null;
+
+					if( is_object( $json ) === false )
+						return $group. ': '. $resolved['problem'];
+
+					$text = $kept;
+					$css = self::_typed( $typed, $keptCss );
+
+					// The steps and the variants the part says stay, where the mix says none: the knobs it was drawn with were the ones of the standard part
+					$values = $values !== [] ? $values : (array) ( $json->values ?? [] );
 				}
-				// The standard part has no folder of its own - unless steps or variants are said for it, which the part.json of a part that is no more than a contract keeps
-				else if( $group !== 'page' && ( $values !== [] || $standard !== [] ) ) {
+				// The standard part has no folder of its own - unless steps or variants are said for it, which the part.json of a part that is no more than a contract keeps, or css is typed
+				// for it, which is a part of the project's own
+				else if( $group !== 'page' && ( $values !== [] || $standard !== [] || trim( (string) $typed ) !== '' ) ) {
 
-					$feature = \Nino\Features::get( $appData, $groups[$group]['feature'] );
+					$contract = Reader::contract( $appData, $group );
 
-					if( $feature === null )
+					if( $contract === null )
 						continue;
 
-					$parts = explode( '.', (string) $feature['version'] );
-					$json = (object) [ 'contract' => $groups[$group]['feature']. '@^'. $parts[0]. '.'. ( $parts[1] ?? '0' ) ];
+					$json = (object) [ 'contract' => $contract ];
+					$css = self::_typed( $typed, '' );
 				}
 
 				if( $json === null )
@@ -315,6 +340,26 @@ namespace Nino\Modules\Themes {
 				$files['theme.css'] = trim( (string) $mix['css'] ). "\n";
 
 			return $files;
+		}
+
+		/**
+		 *	The part.css a part is written with: the css that was typed for it, as a file - a line ending at its end, as theme.css has - and the css it has where nothing was typed or what was typed is what it has,
+		 *	byte for byte
+		 *
+		 *	@param		string|null								$typed				The css of the entry of the mix, null where it says none
+		 *	@param		string		$had					The css the part has
+		 *
+		 *	@return 	string
+		 */
+		private static function _typed( ?string $typed, string $had ): string {
+
+			if( $typed === null || Reader::sameCss( $typed, $had ) === true )
+				return $had;
+
+			// A line end behind css that fills the limit would make a file the reader does not take: a part.css is read up to the bytes a mix may name for it
+			$text = trim( $typed );
+
+			return strlen( $text ) < self::CSS_LENGTH ? ( $text === '' ? '' : $text. "\n" ) : $text;
 		}
 
 		/**
@@ -1175,8 +1220,8 @@ namespace Nino\Modules\Themes {
 				if( is_string( $group ) === false || ( $group !== 'page' && preg_match( \Nino\Components::NAME, $group ) !== 1 ) || strlen( $group ) > \Nino\Components::NAME_LENGTH )
 					return 'parts: a group is a slug';
 
-				if( is_array( $entry ) === false || array_diff( array_keys( $entry ), [ 'from', 'standard', 'values' ] ) !== [] )
-					return $group. ': a part is from, standard and values';
+				if( is_array( $entry ) === false || array_diff( array_keys( $entry ), [ 'from', 'standard', 'values', 'css' ] ) !== [] )
+					return $group. ': a part is from, standard, values and css';
 
 				// What neither the register nor the page has is not kept: a mix does not grow by what nothing reads
 				if( $group !== 'page' && isset( $groups[$group] ) === false )
@@ -1238,6 +1283,20 @@ namespace Nino\Modules\Themes {
 						$mix['standard'][$component] = $variant;
 				}
 
+				// The css of a part: what the part.css of the part is to be, which says nothing where it is left out. The page has no stylesheet
+				if( array_key_exists( 'css', $entry ) === true ) {
+
+					if( $group === 'page' )
+						return 'page.css: the page has no stylesheet: its part is part.json alone';
+
+					$partCss = self::css( $entry['css'] );
+
+					if( $partCss === null )
+						return $group. '.css: the css of a part is text of at most '. self::CSS_LENGTH. ' bytes, with no null byte';
+
+					$mix['css'] = $partCss;
+				}
+
 				foreach( [ 'standard', 'values' ] as $key ) {
 
 					if( isset( $mix[$key] ) === false )
@@ -1254,8 +1313,13 @@ namespace Nino\Modules\Themes {
 
 			ksort( $clean['parts'] );
 
-			// Nothing is written that the store would not read back
-			if( strlen( (string) json_encode( $clean ) ) > self::BYTES )
+			// Nothing is written that the store would not read back. The css of a part has the limit of a part.css, for each part: the bytes of the mix are what it says without them
+			$sparse = $clean;
+
+			foreach( $sparse['parts'] as $group => $mix )
+				unset( $sparse['parts'][$group]['css'] );
+
+			if( strlen( (string) json_encode( $sparse ) ) > self::BYTES )
 				return 'mix: a mix is at most '. self::BYTES. ' bytes';
 
 			return $clean;
@@ -1307,6 +1371,67 @@ namespace Nino\Modules\Themes {
 				return [];
 
 			return array_map( static fn( array $found ): array => [ 'code' => (string) $found['code'], 'params' => array_map( 'strval', (array) $found['params'] ), 'line' => $found['line'] ?? null ], (array) $kernel->getMethod( 'themeFindings' )->invoke( null, $css ) );
+		}
+
+		/**
+		 *	What the css of a part does against the rule of a part (\Nino\Components::partProblems()), by code: the sentence the kernel gives for each, and the code of CSS_WHY it is a sentence of with the params
+		 *	that stand where its %s are - so that the panel says it in its own words, the way it says what cssFindings() gives. The kernel gives a part's findings as sentences alone, without a line
+		 *
+		 *	@param		string		$css					The css as it is stored
+		 *	@param		array			$components		The names of the components of the group
+		 *
+		 *	@return 	array											[ [ 'code' => ..., 'params' => [ ... ], 'text' => the sentence ], ... ] in the order of partProblems(); a sentence that is none of CSS_WHY has no code - ''
+		 */
+		public static function partFindings( string $css, array $components ): array {
+
+			if( trim( $css ) === '' )
+				return [];
+
+			return array_map( static fn( string $sentence ): array => self::partCode( $sentence ) + [ 'text' => $sentence ], \Nino\Components::partProblems( $css, $components ) );
+		}
+
+		/**
+		 *	The code and the params of a sentence of the rule of a part - what Reader::explain() does for the sentences of the reader. A sentence is the one of the code it fits; where two fit -
+		 *	'uses @%s' and 'uses @page' - the one that names no param is the code's own
+		 *
+		 *	@param		string		$sentence			A sentence of \Nino\Components::CSS_WHY with its params put in
+		 *
+		 *	@return 	array											[ 'code' => ..., 'params' => [ ... ] ]; the code is '' for a sentence that is none of them
+		 */
+		public static function partCode( string $sentence ): array {
+
+			$coded = [ 'code' => '', 'params' => [] ];
+			$places = 0;
+
+			foreach( \Nino\Components::CSS_WHY as $code => $words )
+				if( preg_match( '/^'. str_replace( '%s', '(.*?)', preg_quote( $words, '/' ) ). '$/Ds', $sentence, $match ) === 1 && ( $coded['code'] === '' || substr_count( $words, '%s' ) < $places ) ) {
+					$coded = [ 'code' => $code, 'params' => array_slice( $match, 1 ) ];
+					$places = substr_count( $words, '%s' );
+				}
+
+			return $coded;
+		}
+
+		/**
+		 *	The part a refusal of files() or write() is about, where a part is what is refused: the group it names and the reason as the reader gives it
+		 *
+		 *	@param		string		$reason				What write() answered
+		 *
+		 *	@return 	array|null								[ 'group' => ..., 'why' => [ 'code' => ..., 'params' => [ ... ] ] ]; null for any other refusal
+		 */
+		public static function refusal( string $reason ): ?array {
+
+			if( preg_match( '/^([a-z][a-z0-9-]*): (.*)$/Ds', $reason, $found ) !== 1 )
+				return null;
+
+			try {
+				$why = Reader::explain( $found[2] );
+			}
+			catch( \LogicException ) {
+				return null;
+			}
+
+			return $why === null ? null : [ 'group' => $found[1], 'why' => $why ];
 		}
 
 		/**

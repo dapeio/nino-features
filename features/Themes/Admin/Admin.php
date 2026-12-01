@@ -325,7 +325,7 @@ namespace Nino\Modules\Themes {
 				return;
 			}
 
-			\Nino\Http::ok( $request, [ 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL, 'cssFaults' => $built['faults'], 'cssRule' => $built['rule'], 'cssFindings' => $built['findings'] ] + self::_describe( $appData, $built['plan'], $brand ) );
+			\Nino\Http::ok( $request, [ 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL, 'cssFaults' => $built['faults'], 'cssRule' => $built['rule'], 'cssFindings' => $built['findings'] ] + self::_describe( $appData, $built['plan'], $brand, array_values( array_filter( (array) ( $data['cssOf'] ?? [] ), 'is_string' ) ) ) );
 		}
 
 		public static function apiThumb( array &$appData, array &$request ): void {
@@ -1267,10 +1267,12 @@ namespace Nino\Modules\Themes {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$plan					As Compiler::plan() answers it
 		 *	@param		array			$brand				As Brand::clean() answers it: the brand of the draft or the stored one
+		 *	@param		array|null								$cssFor				The groups whose answer names the css of their part; null for every group. A draft is asked for at every rest of the hand and names the css only of the
+		 *																group whose part was just changed - what else the panel holds of it, it sent or had from open
 		 *
 		 *	@return 	array											'groups', 'brand', 'palette', 'notes'
 		 */
-		private static function _describe( array &$appData, array $plan, array $brand ): array {
+		private static function _describe( array &$appData, array $plan, array $brand, ?array $cssFor = null ): array {
 
 			$read = Reader::read( $appData );
 			$schemas = \Nino\Components::components( $appData );
@@ -1289,10 +1291,15 @@ namespace Nino\Modules\Themes {
 					'problem'		=> $entry['problem'],
 					'why'				=> Reader::explain( $entry['problem'] ),
 					'missing'		=> $entry['missing'],
+					'cssRule'		=> array_column( $entry['rule'] ?? [], 'text' ),
+					'cssFindings'	=> array_map( static fn( array $found ): array => [ 'code' => $found['code'], 'params' => $found['params'] ], $entry['rule'] ?? [] ),
 					'knobs'			=> [],
 					'components'	=> [],
 					'offers'		=> [],
 				];
+
+				if( $cssFor === null || in_array( $group, $cssFor, true ) === true )
+					$groups[$group]['css'] = (string) ( $entry['css'] ?? '' );
 
 				foreach( $entry['knobs'] as $key => $knob )
 					$groups[$group]['knobs'][] = [ 'key' => $key, 'label' => $knob['label'], 'extra' => $knob['extra'] ?? false, 'small' => $knob['small'] ?? false, 'step' => $knob['step'], 'delivered' => $knob['delivered'] ?? 0, 'default' => $knob['ladder'][2], 'ladder' => $knob['ladder'] ];
@@ -1482,6 +1489,10 @@ namespace Nino\Modules\Themes {
 
 			$done = Mix::write( $appData, $key, $prepared['mix'], $brand, $base, $over, $prepared['details'] ?? null );
 
+			// A part the reader would not take is the refusal of what was posted for it - the group and the reason - and no failure of the folder
+			if( is_string( $done ) === true && ( $refused = Mix::refusal( $done ) ) !== null )
+				return self::_refusedPart( $appData, $refused['group'], $refused['why'], $done, $prepared['mix']['parts'][$refused['group']]['css'] ?? null );
+
 			if( is_string( $done ) === true )
 				return [ 500, 'the theme could not be written: '. $done, 'themes_write', [ self::_shown( $done ) ], '' ];
 
@@ -1489,6 +1500,58 @@ namespace Nino\Modules\Themes {
 				return [ 500, 'the state could not be written', '', [], '' ];
 
 			return null;
+		}
+
+		/**
+		 *	The refusal of a part the reader would not take, as a failure of the panel: the label of its group and the reason in the language the workbench speaks - the sentence of the reader with the
+		 *	words of the panel for its code, and where the css is what breaks the rule the sentences of the kernel behind it - and the key of the group
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$group				The key of the group, 'page' for the page
+		 *	@param		array			$why					[ 'code' => ..., 'params' => [ ... ] ] as Reader::explain() answers it
+		 *	@param		string		$reason				What write() answered
+		 *	@param		string|null								$css					The css the mix has for the part, where it has: what breaks the rule is said by its findings in the words of the panel, as the field of the part says them
+		 *
+		 *	@return 	array											[ status, message, code, params, field ]
+		 */
+		private static function _refusedPart( array &$appData, string $group, array $why, string $reason, ?string $css ): array {
+
+			$locale = \Nino\Admin\Admin::sessionLocale( $appData );
+			$fills = \Nino\Admin\Admin::textFills( $appData, self::text(), $locale );
+			$word = (string) ( $fills['[[/_admin/themes/why/'. $why['code']. ']]'] ?? '' );
+			$label = $group === 'page' ? (string) ( $fills['[[/_admin/themes/word/page]]'] ?? $group ) : \Nino\Features::localized( \Nino\Components::groups( $appData )[$group]['label'] ?? $group, $locale );
+
+			// Where the css is what is wrong the kernel's sentences stand behind the words - they are what the rule says; no other reason has a param that is no word of its own
+			$said = $word === '' ? self::_shown( $reason ) : ( $why['code'] === 'css' ? $word. ': '. implode( '; ', self::_findings( $appData, $fills, $group, $css, $why['params'] ) ) : vsprintf( $word, array_pad( $why['params'], substr_count( $word, '%s' ), '' ) ) );
+
+			return [ 400, 'the part of the group "'. $group. '" is refused ('. $why['code']. ')', 'themes_part', [ $label, $said, $group ], 'part' ];
+		}
+
+		/**
+		 *	What the css of a part breaks of the rule of a part, one sentence each in the words of the panel by the code of the finding - the sentence of the kernel where the panel has none, or where
+		 *	there is no css to read the findings from
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$fills				The words of the panel in the language of the workbench
+		 *	@param		string		$group
+		 *	@param		string|null								$css
+		 *	@param		array			$sentences		What the reader says, as the sentences of the kernel
+		 *
+		 *	@return 	array
+		 */
+		private static function _findings( array &$appData, array $fills, string $group, ?string $css, array $sentences ): array {
+
+			$found = $css === null ? [] : Mix::partFindings( $css, (array) ( \Nino\Components::groups( $appData )[$group]['components'] ?? [] ) );
+
+			if( $found === [] )
+				return $sentences;
+
+			return array_map( static function( array $finding ) use ( $fills ): string {
+
+				$word = (string) ( $fills['[[/_admin/themes/rule/'. $finding['code']. ']]'] ?? '' );
+
+				return $word === '' ? $finding['text'] : vsprintf( $word, array_pad( $finding['params'], substr_count( $word, '%s' ), '' ) );
+			}, $found );
 		}
 
 		/**

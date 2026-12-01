@@ -129,6 +129,7 @@
 		leftFor		: '',
 		partSteps	: '',
 		exported	: null,
+		stored		: {},
 	};
 
 	/**
@@ -275,10 +276,14 @@
 				standard[key] = entry.standard[key];
 			} );
 
-			if( ( entry.from ?? 'standard' ) === 'standard' && Object.keys( values ).length === 0 && Object.keys( standard ).length === 0 )
+			if( ( entry.from ?? 'standard' ) === 'standard' && Object.keys( values ).length === 0 && Object.keys( standard ).length === 0 && entry.css === undefined )
 				return;
 
 			parts[group] = { from : entry.from ?? 'standard', values : values, standard : standard };
+
+			// The css of a part is part of the group only where one was typed for it
+			if( entry.css !== undefined )
+				parts[group].css = cssOf( entry );
 		} );
 
 		return JSON.stringify( { name : mix.name ?? '', css : cssOf( mix ), parts : parts } );
@@ -358,6 +363,18 @@
 
 	const described = function( group ) {
 		return S.described.groups[group];
+	};
+
+	// The css the part of a group has, as the panel holds it: what open said, and what a draft said of the group whose part was just changed - the other drafts leave it out
+	const storedCss = function( group ) {
+		return S.stored[group] ?? '';
+	};
+
+	const keepCss = function( answer ) {
+		Object.keys( answer.groups ).forEach( function( group ) {
+			if( typeof answer.groups[group].css === 'string' )
+				S.stored[group] = answer.groups[group].css;
+		} );
 	};
 
 	// The standard variant of a component as the draft has it: what the mix says, else what the part says
@@ -543,7 +560,12 @@
 
 		const was = ( S.saved.mix.parts ?? {} )[group] ?? { from : 'standard' };
 
-		return partOf( group ).from !== ( was.from ?? 'standard' ) || sectionsOf( group ).some( function( section ) { return changedIn( group, section ) } );
+		return partOf( group ).from !== ( was.from ?? 'standard' ) || partCssChanged( group ) === true || sectionsOf( group ).some( function( section ) { return changedIn( group, section ) } );
+	};
+
+	// Whether css was typed for the part of a group, which is other than the css the part has
+	const partCssChanged = function( group ) {
+		return ( ( S.mix.parts ?? {} )[group] ?? {} ).css !== undefined;
 	};
 
 	// What the ladder of a knob says at a step, where it is a plain length or number: calc() and var() say nothing beside a name
@@ -657,6 +679,12 @@
 
 		const mix = { parts : clone( S.mix.parts ?? {} ) };
 
+		// The css of a part that the server would refuse is not sent either: the group is drawn with the part it has, and the field says why
+		Object.keys( mix.parts ).forEach( function( group ) {
+			if( partCssProblem( group ) !== '' )
+				delete mix.parts[group].css;
+		} );
+
 		// A css that the server would refuse is not sent: the draft is made without it, and the field says why
 		if( typeof S.mix.css === 'string' && cssProblem() === '' )
 			mix.css = S.mix.css;
@@ -682,12 +710,18 @@
 
 		S.described = answer;
 
+		keepCss( answer );
+
 		Object.keys( S.mix.parts ?? {} ).forEach( function( group ) {
 
 			const entry = S.mix.parts[group];
 			const known = answer.groups[group];
 
 			if( known === undefined )
+				return;
+
+			// A part that rests for the css that was typed for it has the knobs of the standard part, and what was set for the knobs of the part is what the css is to put right
+			if( entry.css !== undefined && known.cssRule.length > 0 )
 				return;
 
 			Object.keys( entry.values ?? {} ).forEach( function( key ) {
@@ -842,7 +876,8 @@
 		},
 		send : function( token, done ) {
 			// The theme is named so that the server looks up what it suggests for the brand: what is sent as the brand is the project's draft and is never a suggestion
-			Nino.admin.themes.call( 'preview', { theme : S.key, mix : sendable(), brand : S.brand, token : token }, done );
+			// The css of a part is named for the group whose part was just changed: the panel holds it for the others
+			Nino.admin.themes.call( 'preview', { theme : S.key, mix : sendable(), brand : S.brand, token : token, cssOf : S.structural === null ? [] : [ S.structural ] }, done );
 		},
 		address : function( query ) {
 			S.query = query;
@@ -878,13 +913,35 @@
 			sayCss();
 			paintBar();
 
+			// Whether the part of the group that is open rests, before the answer and with it: a part that rests has the knobs of the standard part and a note, which a part that does not has not
+			const open = S.view !== null && S.view.kind === 'group' ? S.view.group : '';
+			const rested = open !== '' && S.described.groups[open] !== undefined ? S.described.groups[open].problem !== '' : null;
 			const dropped = take( response );
 
-			// The structure of the screen changed with this answer - another part of a group: it is drawn again
+			if( S.structural === null && rested !== null && response.groups[open] !== undefined && ( response.groups[open].problem !== '' ) !== rested )
+				S.structural = open;
+
+			// What the answer finds in the css of the part that is open is said at its field - the draft's own, which a change of the part draws anew - and in the bar, which says
+			// what keeps the draft from being saved: the groups the answer describes are taken in at this point
+			if( S.structural === null && open !== '' )
+				paintPartCss( open );
+
+			paintBar();
+
+			// The structure of the screen changed with this answer - another part of a group, or the part that is open rests or does not rest since the css that was typed: it is drawn anew,
+			// and the field keeps its text, its focus and its caret
 			if( S.structural !== null ) {
 				const group = S.structural;
+				const area = dc.getElementById('themes-part-css');
+				const caret = area !== null && dc.activeElement === area ? [ area.selectionStart, area.selectionEnd ] : null;
+
 				S.structural = null;
 				draw( group );
+
+				const redrawn = dc.getElementById('themes-part-css');
+
+				if( caret !== null && redrawn !== null && typeof redrawn.setSelectionRange === 'function' )
+					redrawn.setSelectionRange( caret[0], caret[1] );
 			}
 
 			if( S.view !== null && typeof S.view.repaint === 'function' )
@@ -1041,7 +1098,7 @@
 		if( options.some( function( option ) { return option.value === current } ) === false )
 			options.push( { value : current, label : sourceOf( group ), disabled : false } );
 
-		const field = Nino.adminUi.selectField( { key : 'part-'+ group, label : word('label/part-of'), options : options, value : current, onChange : function( value ) { changePart( group, value ) } } );
+		const field = Nino.adminUi.selectField( { key : 'part-'+ group, label : word('label/part-of'), options : options, value : current, onChange : function( value ) { choosePart( group, value, select, current ) } } );
 		const select = field.querySelector('select');
 
 		select.id = 'themes-part-'+ group;
@@ -1051,6 +1108,44 @@
 		} );
 
 		return field;
+	};
+
+	/**
+	 *	Another part chosen for a group. Where css was typed for the part that is there, the choice asks first: the css that was written for that part is lost with it - the new part has the css it has -
+	 *	and Cancel leaves the choice and the field as they were
+	 *
+	 *	@param		{string}				group
+	 *	@param		{string}				value				The part that was chosen
+	 *	@param		{Element}				select			The choice
+	 *	@param		{string}				was					The part that stood
+	 *
+	 *	@return		{void}
+	 */
+	const choosePart = function( group, value, select, was ) {
+
+		if( partCssChanged( group ) === false ) {
+			changePart( group, value );
+			return;
+		}
+
+		Nino.adminUi.confirm( 'destructive', {
+			title		: word('confirm/part-css-title'),
+			message	: word( 'confirm/part-css', groupLabel( group ) ),
+			yes			: word('label/part-css-drop'),
+			no			: Nino.content.getText('/_admin/common/label/cancel'),
+			kind		: 'danger',
+			opener	: select,
+			onChoose	: function( ok ) {
+
+				if( ok === true ) {
+					changePart( group, value );
+					return;
+				}
+
+				select.value = was;
+				land( select, S.view.title );
+			},
+		} );
 	};
 
 	/**
@@ -1077,6 +1172,9 @@
 		const replaced = Object.keys( Object.assign( {}, set, was ) ).some( function( key ) { return ( set[key] ?? 0 ) !== ( was[key] ?? 0 ) && ( set[key] ?? 0 ) !== ( delivered[key] ?? 0 ) } );
 
 		entry.from = value;
+
+		// The css that was typed was for the part that stood
+		delete entry.css;
 
 		if( offer !== undefined || value === 'standard' )
 			entry.values = delivered;
@@ -1107,7 +1205,97 @@
 		if( entry.problem === '' )
 			return null;
 
-		return Nino.adminUi.notice( word( 'msg/rests', sourceOf( group ), reasonText( entry.why ) ) );
+		// The part of a theme is told by the theme, the part that is the theme's own - changed by hand, or by css - is no theme to name
+		return Nino.adminUi.notice( entry.origin === 'own' ? word( 'msg/rests-own', reasonText( entry.why ) ) : word( 'msg/rests', sourceOf( group ), reasonText( entry.why ) ) );
+	};
+
+	/**
+	 *	The field of the css of the part of a group: the part.css the part has, or what is typed for it, which is previewed as the hand rests and is written by a save. What the server finds
+	 *	in it - as the rule of a part says it - is said at the field, and keeps the draft from being saved
+	 *
+	 *	@param		{string}		group
+	 *
+	 *	@return		{Element}
+	 */
+	const partCssOne = function( group ) {
+
+		const entry = partOf( group );
+		const field = Nino.adminUi.codeField( {
+			key			: 'part-css-'+ group,
+			id			: 'themes-part-css',
+			label		: word('label/part-css'),
+			note		: word( 'hint/part-css', Math.round( S.list.limits.css / 1024 ) ),
+			rows		: 10,
+			value		: entry.css ?? storedCss( group ),
+			onInput	: function( value ) { typePartCss( group, value, field.querySelector('textarea') ) },
+		} );
+		const text = field.querySelector('textarea');
+
+		const box = el( 'div', 'themes-part-css' );
+
+		text.classList.add('themes-code');
+		text.name = 'part-css';
+		text.dataset.described = String( text.getAttribute('aria-describedby') ?? '' );
+		box.appendChild( field );
+		paintPartCss( group, text );
+
+		return box;
+	};
+
+	// The css typed for a part: it is the draft's where it is not the css the part has, and the preview is asked for where the server would take it
+	const typePartCss = function( group, value, text ) {
+
+		const entry = partOf( group );
+
+		if( cssOf( { css : value } ) === cssOf( { css : storedCss( group ) } ) )
+			delete entry.css;
+		else
+			entry.css = value;
+
+		paintPartCss( group, text );
+		changed();
+
+		if( partCssProblem( group ) === '' )
+			loop.schedule( TYPING );
+	};
+
+	/**
+	 *	What stands at the field of the css of a part: that it is changed, and what is wrong with it - drawn anew where the answer for the draft comes
+	 *
+	 *	@param		{string}				group
+	 *	@param		{Element}			[area]			The textarea, where it is not in the page yet
+	 *
+	 *	@return		{void}
+	 */
+	const paintPartCss = function( group, area ) {
+
+		const text = area ?? dc.getElementById('themes-part-css');
+
+		if( text === null )
+			return;
+
+		const label = text.closest('label') ?? text.parentNode;
+		const name = label.querySelector('span');
+		const old = dc.getElementById('themes-part-css-problem');
+		const mark = label.querySelector('.themes-part-css-mark');
+		const problem = partCssProblem( group ) !== '' ? partCssProblem( group ) : partRuleText( group );
+
+		if( old !== null )
+			old.remove();
+
+		text.removeAttribute('aria-invalid');
+		text.setAttribute( 'aria-describedby', text.dataset.described );
+
+		if( problem !== '' )
+			Nino.adminUi.fieldError( label, text, 'themes-part-css-problem', problem );
+
+		if( partCssChanged( group ) === true && mark === null ) {
+			const badge = el( 'span', 'nino-admin-badge themes-part-css-mark', word('state/changed-mark') );
+			badge.dataset.state = 'warn';
+			name.appendChild( badge );
+		}
+		else if( partCssChanged( group ) === false && mark !== null )
+			mark.remove();
 	};
 
 	/**
@@ -1130,6 +1318,10 @@
 
 		if( note !== null )
 			root.appendChild( note );
+
+		// The page has no stylesheet: its part is its part.json alone
+		if( group !== 'page' )
+			root.appendChild( partCssOne( group ) );
 
 		S.view.accordion = null;
 
@@ -1352,7 +1544,65 @@
 		const colour = BRAND_KEYS.find( function( key ) { return S.invalid[key] === true } );
 		const detail = Object.keys( S.invalid ).find( function( key ) { return typeof S.invalid[key] === 'string' } );
 
-		return colour !== undefined ? word( 'error/colour-invalid', word( 'label/'+ colour ) ) : ( detail !== undefined ? S.invalid[detail] : ( cssProblem() !== '' ? cssProblem() : cssRuleText() ) );
+		return colour !== undefined ? word( 'error/colour-invalid', word( 'label/'+ colour ) ) : ( detail !== undefined ? S.invalid[detail] : ( cssProblem() !== '' ? cssProblem() : ( cssRuleText() !== '' ? cssRuleText() : partsBlock() ) ) );
+	};
+
+	/**
+	 *	What keeps the draft from being saved for the css that was typed for a part: the first group whose css is too long, has a null byte, or breaks the rule of a part as the server said of the
+	 *	draft. The css a part has is no draft of the person's: a part that rests for what its folder holds is the folder's to put right, and a save that leaves it alone is made
+	 *
+	 *	@return   {string}
+	 */
+	const partsBlock = function() {
+
+		const group = Object.keys( S.mix.parts ?? {} ).find( function( key ) { return partCssChanged( key ) === true && ( partCssProblem( key ) !== '' || partRuleText( key ) !== '' ) } );
+
+		return group === undefined ? '' : ( partCssProblem( group ) !== '' ? partCssProblem( group ) : partRuleText( group ) );
+	};
+
+	/**
+	 *	What is wrong with the css typed for the part of a group, as a sentence the browser can tell at once; '' where the server takes it: it is too long, or it has a null byte
+	 *
+	 *	@param    {string}    group
+	 *
+	 *	@return   {string}
+	 */
+	const partCssProblem = function( group ) {
+
+		const css = String( ( ( S.mix.parts ?? {} )[group] ?? {} ).css ?? '' );
+
+		if( css === '' )
+			return '';
+
+		if( css.indexOf('\0') !== -1 )
+			return word( 'error/part-css-null', groupLabel( group ) );
+
+		return bytesOf( css ) > S.list.limits.css ? word( 'error/part-css-long', groupLabel( group ), Math.round( S.list.limits.css / 1024 ) ) : '';
+	};
+
+	/**
+	 *	What the css of the part of a group does against the rule of a part, as the server says it of the draft - or of the part as it is, where it rests: every finding in one sentence, in the
+	 *	words of the workbench by its code, and in the sentence of the kernel where it gave none; '' where it keeps the rule
+	 *
+	 *	@param    {string}    group
+	 *
+	 *	@return   {string}
+	 */
+	const partRuleText = function( group ) {
+
+		const entry = S.described.groups[group];
+
+		if( entry === undefined || entry.cssRule.length === 0 )
+			return '';
+
+		const said = entry.cssFindings.length === entry.cssRule.length ? entry.cssFindings.map( function( found, at ) {
+
+			const sentence = word( 'rule/'+ found.code, ...found.params );
+
+			return sentence === '' ? entry.cssRule[at] : sentence;
+		} ) : entry.cssRule;
+
+		return word( 'msg/part-css-rule', groupLabel( group ), said.join('; ') );
 	};
 
 	// What the closed head of the own css says: that there is none, or how many lines
@@ -4323,6 +4573,8 @@
 
 			draftFrom( response );
 			S.described	= response;
+			S.stored		= {};
+			keepCss( response );
 			settle( response );
 
 			// The draft of what was opened is asked for before the screen is drawn: the preview shows the theme and not the website. The screen of the

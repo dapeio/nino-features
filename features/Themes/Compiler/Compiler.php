@@ -365,20 +365,32 @@ namespace Nino\Modules\Themes {
 		}
 
 		/**
-		 *	The part a mix names for the page or a group, resolved
+		 *	The part a mix names for the page or a group, resolved. A group whose entry carries css has the part with that css in place of the one it has: checked as a part is read, and the
+		 *	project's own where it differs
 		 *
-		 *	@return 	array											'from', 'theme', 'version', 'origin' (standard, installed, own, current), 'dir', 'brand' (what the theme suggests), 'part', 'problem', 'missing' (the theme has no part for it), 'values'
+		 *	@return 	array											'from', 'theme', 'version', 'origin' (standard, installed, own, current), 'dir', 'brand' (what the theme suggests), 'part', 'problem', 'missing' (the theme has no part for it), 'values', 'css' (the css the part has), 'drawn' (the css that was checked)
 		 */
 		private static function _part( array &$appData, string $group, array $entry ): array {
 
 			$from = (string) ( $entry['from'] ?? 'standard' );
 
+			if( $group !== 'page' && is_string( $entry['css'] ?? null ) === true ) {
+
+				$resolved = Reader::resolveWith( $appData, $from, $group, $entry['css'] ) + [ 'from' => $from ];
+				$resolved['missing'] = $from !== 'standard' && $resolved['part'] === null && $resolved['problem'] === '' && $resolved['origin'] !== '';
+				$resolved['values'] = (array) ( $entry['values'] ?? [] );
+
+				return $resolved;
+			}
+
 			if( $from === 'standard' )
-				return [ 'from' => 'standard', 'theme' => '', 'version' => '', 'origin' => 'standard', 'dir' => '', 'brand' => [], 'part' => null, 'problem' => '', 'missing' => false, 'values' => (array) ( $entry['values'] ?? [] ) ];
+				return [ 'from' => 'standard', 'theme' => '', 'version' => '', 'origin' => 'standard', 'dir' => '', 'brand' => [], 'part' => null, 'problem' => '', 'missing' => false, 'values' => (array) ( $entry['values'] ?? [] ), 'css' => '', 'drawn' => '' ];
 
 			$resolved = Reader::resolve( $appData, $from, $group ) + [ 'from' => $from ];
 			$resolved['missing'] = $resolved['part'] === null && $resolved['problem'] === '' && $resolved['origin'] !== '';
 			$resolved['values'] = (array) ( $entry['values'] ?? [] );
+			$resolved['css'] = $group === 'page' ? '' : Reader::cssOf( $resolved, $group );
+			$resolved['drawn'] = $resolved['css'];
 
 			return $resolved;
 		}
@@ -386,7 +398,7 @@ namespace Nino\Modules\Themes {
 		/**
 		 *	A group with the part a mix gives it: the knobs with their steps and the variants of each component
 		 *
-		 *	@return 	array											'label', 'from', 'theme', 'version', 'origin', 'dir', 'part', 'problem', 'missing', 'knobs', 'variants'
+		 *	@return 	array											'label', 'from', 'theme', 'version', 'origin', 'dir', 'part', 'problem', 'missing', 'css', 'knobs', 'variants', 'rule' (the findings of the css of a part that rests for it)
 		 */
 		private static function _group( array &$appData, string $group, array $declared, array $entry ): array {
 
@@ -412,7 +424,10 @@ namespace Nino\Modules\Themes {
 				$variants[$component] = [ $added, $standard, array_intersect_key( (array) ( $part['variants'][$component] ?? [] ), array_flip( $added ) ) ];
 			}
 
-			return array_diff_key( $resolved, [ 'values' => 1, 'brand' => 1, 'step' => 1 ] ) + [ 'label' => $declared['label'], 'knobs' => $knobs, 'variants' => $variants ];
+			// What a part that rests for its css breaks of the rule of a part, said by code: the field of the part shows it. A part that is read has nothing to say
+			$rule = $resolved['problem'] !== '' && ( Reader::explain( $resolved['problem'] )['code'] ?? '' ) === 'css' ? Mix::partFindings( (string) $resolved['drawn'], $declared['components'] ) : [];
+
+			return array_diff_key( $resolved, [ 'values' => 1, 'brand' => 1, 'step' => 1, 'drawn' => 1 ] ) + [ 'label' => $declared['label'], 'knobs' => $knobs, 'variants' => $variants, 'rule' => $rule ];
 		}
 	}
 }

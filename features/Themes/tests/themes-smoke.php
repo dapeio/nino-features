@@ -1399,7 +1399,7 @@ function themesEmpties( mixed $value, string $path, array &$found ): void {
 }
 
 // The lists an answer of the panel may have empty; every other empty thing in it is a map and is an object
-$lists = '~^(?:themes\.#\.frames|rejected|pages|cssFaults|cssRule|cssFindings|cssFindings\.#\.params|notes|groups\.[a-z-]+\.(?:knobs|components)|brand\.(?:unavailable|named)|details\.unreadable)$~D';
+$lists = '~^(?:themes\.#\.frames|rejected|pages|cssFaults|cssRule|cssFindings|cssFindings\.#\.params|notes|groups\.[a-z-]+\.(?:knobs|components|cssRule|cssFindings)|groups\.[a-z-]+\.cssFindings\.#\.params|brand\.(?:unavailable|named)|details\.unreadable)$~D';
 $arrays = [];
 
 foreach( [ 'list' => $listed, 'open' => $openedShipped, 'open of an own theme' => $opened, 'preview' => $previewed ] as $name => $answer ) {
@@ -5391,6 +5391,267 @@ echo "\nS. The details and the picture of an own theme: version, words in each l
 	$empty = themesSite();
 	ninoUser( $empty, 'designer@example.com' );
 	check( 'T. with no theme on the website the state says no active theme and so no differs', themesCall( $empty, 'themes/list' )[1]['active'] === null );
+} )();
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nU. The css of a part, written where the part is chosen: named by open, drawn and checked by preview, written by save\n";
+
+( static function(): void {
+
+	$u = themesSite();
+	ninoUser( $u, 'designer@example.com' );
+	$opened = static fn( string $theme ): array => themesCall( $u, 'themes/open', [ 'theme' => $theme ] )[1];
+	$mixOf = static function( array $open, array $set = [] ): array {
+
+		$parts = [];
+
+		foreach( (array) $open['mix']['parts'] as $group => $entry )
+			$parts[$group] = (array) $entry;
+
+		foreach( $set as $group => $entry )
+			$parts[$group] = $entry + ( $parts[$group] ?? [] );
+
+		return [ 'name' => (string) ( $open['mix']['name'] ?? 'Teile' ), 'css' => (string) ( $open['mix']['css'] ?? '' ), 'parts' => $parts ];
+	};
+	$bytes = static function() use ( &$u ): array {
+
+		$files = [];
+
+		foreach( themesFiles( themesOwn( $u, 'teile' ) ) as $path => $text )
+			$files[$path] = hash( 'sha256', $text );
+
+		return $files;
+	};
+	$leftovers = static fn(): array => array_values( array_filter( (array) scandir( themesOwn( $u ) ), static fn( string $name ): bool => $name !== '.' && $name !== '..' && str_starts_with( $name, '.' ) === true ) );
+	$cache = ninoSandboxDir( $u ). '/private/data/.preview/'. \Nino\Modules\Themes::KIND;
+	$drawn = static function( string $token ) use ( $cache ): string {
+		return (string) ( json_decode( (string) file_get_contents( $cache. '/'. $token. '/draft.json' ), true )['css'] ?? '' );
+	};
+
+	[ $status ] = themesCall( $u, 'themes/save-as', [ 'mix' => themesMix( 'Teile', [ 'page' => [ 'from' => 'band-probe' ], 'section' => [ 'from' => 'craft-probe' ], 'header' => [ 'from' => 'band-probe' ] ] ) ] );
+	$folder = themesOwn( $u, 'teile' );
+	$craftCss = (string) file_get_contents( $folder. '/parts/section/part.css' );
+	$first = $opened( 'own:teile' );
+
+	// -- open names the css of the part each group takes
+	check( 'U. open names the css of the part of every group - the part.css the part has: the section of Craft its rules, a group on the standard part and the page none - and nothing found where the css keeps the rule',
+		$status === 200 && $craftCss !== '' && $first['groups']['section']['css'] === $craftCss && $first['groups']['header']['css'] === (string) file_get_contents( $folder. '/parts/header/part.css' ) && $first['groups']['button']['css'] === '' && $first['groups']['page']['css'] === ''
+		&& array_values( array_unique( array_map( static fn( array $group ): string => json_encode( [ $group['cssRule'], $group['cssFindings'] ] ), $first['groups'] ) ) ) === [ '[[],[]]' ] );
+
+	// -- preview: the css that is sent is drawn in the place of the one the part has
+	$typed = ".section-title { letter-spacing: 0.2em; }\n";
+	[ $status, $body ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'cssOf' => [ 'section' ], 'mix' => $mixOf( $first, [ 'section' => [ 'css' => $typed ] ] ) ] );
+	$css = $drawn( (string) $body['token'] );
+	check( 'U. a preview with css for a part draws that css in the layer of the theme and the css the part has is not drawn; the answer names the css the part has - not the typed - and the part as the project\'s own: the group is changed, whichever theme it was chosen from, and no finding',
+		$status === 200 && str_contains( $css, 'letter-spacing: 0.2em' ) === true && str_contains( $css, '.section-wrap--variant-soft' ) === false && $body['groups']['section']['css'] === $craftCss && $body['groups']['section']['origin'] === 'own'
+		&& $body['groups']['section']['problem'] === '' && $body['groups']['section']['cssRule'] === [] && $body['groups']['section']['cssFindings'] === [] && $body['groups']['section']['from'] === 'craft-probe@1.0.0' );
+	[ $status, $plain ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $first ) ] );
+	[ , $asked ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'cssOf' => [ 'section', 'header', 7, 'nothing' ], 'mix' => $mixOf( $first ) ] );
+	check( 'U. a preview names the css of a part only for the groups it is asked for - the panel has it from open for the others, and a draft is asked for at every rest of the hand - and the rule and the findings of every group always: no group has css in the answer that was asked for none',
+		array_filter( $plain['groups'], static fn( array $group ): bool => array_key_exists( 'css', $group ) === true ) === [] && array_keys( array_filter( $asked['groups'], static fn( array $group ): bool => array_key_exists( 'css', $group ) === true ) ) === [ 'header', 'section' ]
+		&& $asked['groups']['section']['css'] === $craftCss && array_filter( $plain['groups'], static fn( array $group ): bool => is_array( $group['cssRule'] ) === true && is_array( $group['cssFindings'] ) === true ) === $plain['groups'] );
+	[ $status2, $same ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $first, [ 'section' => [ 'css' => $craftCss ] ] ) ] );
+	check( 'U. a preview without the css is the css the part has, as it was, and the css that is the part\'s own css, with another line end, is no change: the draft is the same stylesheet, the part is the theme\'s and the group is not told changed',
+		$status === 200 && $status2 === 200 && str_contains( $drawn( (string) $plain['token'] ), '.section-wrap--variant-soft' ) === true && $drawn( (string) $plain['token'] ) === $drawn( (string) $same['token'] ) && $plain['groups']['section']['origin'] === 'installed' && $same['groups']['section']['origin'] === 'installed'
+		&& $plain['groups'] == $same['groups'] );
+
+	// -- the rule of a part, said by code: not the rule of the css of a theme
+	$broken = ".section-title { letter-spacing: 1px !important; }\n.button { color: red; }\n.section-col { background: url(a.png); }\n.section-wrap p { margin: 0; }\n";
+	[ $status, $body ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $first, [ 'section' => [ 'css' => $broken ] ] ) ] );
+	$found = $body['groups']['section'];
+	check( 'U. css that breaks the rule of a part is found as the rule of a part finds it - !important, a class of another component, url() - each as its sentence and as its code with the params that stand in it, and an element below an own class, which a theme.css may not have, is none; the part rests, with the reason, and the draft is drawn without the css',
+		$status === 200 && $found['cssRule'] === [ 'uses !important', 'meets the class .button, which is no class of its own components', 'uses url()' ] && $found['cssFindings'] === [ [ 'code' => 'important', 'params' => [] ], [ 'code' => 'class-foreign', 'params' => [ 'button' ] ], [ 'code' => 'url', 'params' => [] ] ]
+		&& $found['problem'] !== '' && $found['why']['code'] === 'css' && str_contains( $drawn( (string) $body['token'] ), 'letter-spacing' ) === false );
+	[ $status, $body ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $first, [ 'section' => [ 'css' => str_repeat( ' ', 3 ). "\r\n". $typed ] ] ) ] );
+	check( 'U. the css that is sent is made as the server keeps it - a line end, the space round it - before it is drawn', $status === 200 && str_contains( $drawn( (string) $body['token'] ), "letter-spacing: 0.2em;\n}" ) === false && str_contains( $drawn( (string) $body['token'] ), 'letter-spacing: 0.2em' ) === true && $body['groups']['section']['problem'] === '' );
+
+	// -- the rule is the rule of a part, and the field is no wider than an upload of the same part: what a part may hold in a string - a closing style tag among it - is drawn by the preview as
+	// the bundle of an upload is, escaped where the style element of the preview is made
+	$hostile = ".section-title::after { content: \"</style><script>alert(1)</script><!--\"; }\n";
+	[ $status, $body ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $first, [ 'section' => [ 'css' => $hostile ] ] ) ] );
+	ninoVisit( $u, '/?'. $body['query'] );
+	$page = \Nino\Html::renderHtml( $u, '[assets '. THEMES_BUNDLE. ']' );
+	check( 'U. css that a part may hold - a closing style tag in a string - is no more than a part of an upload may hold, and the preview draws it where it cannot end the style element: the element is one, and what stands in the string is the text of the css',
+		$status === 200 && $body['groups']['section']['problem'] === '' && substr_count( $page, '</style>' ) === 1 && str_contains( $page, '<\\/style><script>alert(1)' ) === true );
+
+	// -- every code of the rule of a part has its sentence in the code table, and each finding the kernel makes of a stylesheet is a code of it
+	$samples = [
+		'escape' => ".section-title { content: \"a\"; color: \\red; }", 'important' => '.section-title { color: red !important; }', 'url' => '.section-title { background: url(x.png); }', 'loads' => '.section-title { background: image-set(a 1x); }',
+		'picture' => '.section-title { background: image(a); }', 'at' => '@import "a.css";', 'class-foreign' => '.button { color: red; }', 'id' => '#a .section-title { color: red; }', 'token-set' => '.section-title { --brand-color-1: red; }',
+		'token-read' => '.section-title { color: var(--button-bg); }', 'braces' => '.section-title { color: red;', 'unreadable' => '.section-title { content: "a }', 'selector-empty' => ', .section-title { color: red; }', 'selector-noclass' => 'p { color: red; }',
+		'selector-more' => '.section-title#a { color: red; }', 'attribute-class' => '.section-title[class="a"] { color: red; }', 'selector-own' => ':root .a, .b { color: red; }',
+	];
+	$found = [];
+	$orphans = [];
+
+	foreach( $samples as $expected => $sample )
+		foreach( \Nino\Modules\Themes\Mix::partFindings( $sample, [ 'section-title', 'section-wrap', 'section-col' ] ) as $finding ) {
+
+			$found[$finding['code']] = true;
+
+			if( $finding['code'] === '' || vsprintf( \Nino\Components::CSS_WHY[$finding['code']], $finding['params'] ) !== $finding['text'] )
+				$orphans[] = $finding['text'];
+		}
+
+	$every = [];
+
+	foreach( \Nino\Components::CSS_WHY as $code => $words )
+		$every[$code] = \Nino\Modules\Themes\Mix::partCode( vsprintf( $words, array_fill( 0, substr_count( $words, '%s' ), 'x' ) ) )['code'];
+
+	check( 'U. the sentences of the rule of a part are taken back to their codes as the reader does for its own, without a change of the kernel: every finding of a stylesheet that breaks it is a code of the table with the params that make its sentence, and every code of the table is the code of its own sentence',
+		$orphans === [] && count( $found ) >= 10 && $every === array_combine( array_keys( $every ), array_keys( $every ) ), json_encode( [ $orphans, array_keys( $found ), $every ] ) );
+
+	// -- save writes the css as the part.css of the part, and nothing else of the folder is changed by it
+	$before = $bytes();
+	[ $status, $body ] = themesCall( $u, 'themes/save', [ 'theme' => 'own:teile', 'mix' => $mixOf( $first ) ] );
+	check( 'U. a save that says nothing of the css of a part writes the folder as it was: every file of it, byte for byte, and no leftover of the change', $status === 200 && $bytes() === $before && $leftovers() === [] );
+	$jsonBefore = (string) file_get_contents( $folder. '/parts/section/part.json' );
+	[ $status, $body ] = themesCall( $u, 'themes/save', [ 'theme' => 'own:teile', 'mix' => $mixOf( $first, [ 'section' => [ 'css' => $typed ] ] ) ] );
+	$after = $opened( 'own:teile' );
+	check( 'U. a save with css for a part writes it as the part.css of the part - with the line end a file has - and the part.json is the one the part has, byte for byte; the theme is read back with the part as its own - the group says changed - and open names the css',
+		$status === 200 && (string) file_get_contents( $folder. '/parts/section/part.css' ) === trim( $typed ). "\n" && (string) file_get_contents( $folder. '/parts/section/part.json' ) === $jsonBefore && $after['groups']['section']['css'] === trim( $typed ). "\n" && $after['groups']['section']['origin'] === 'own'
+		&& $after['mix']['parts']['section']['from'] === 'own:teile' && $leftovers() === [] && array_diff_key( $bytes(), [ 'parts/section/part.css' => 1 ] ) === array_diff_key( $before, [ 'parts/section/part.css' => 1 ] ) );
+	check( 'U. the folder is still a package the kernel takes, with the part as it stands', \Nino\Packages::check( $u, \Nino\Packages::THEME, themesFiles( $folder ) ) === null );
+
+	// a part of another theme, chosen with css: the copy with the new css, which the next read tells from the theme it was made of
+	[ $status, $body ] = themesCall( $u, 'themes/save', [ 'theme' => 'own:teile', 'mix' => $mixOf( $after, [ 'section' => [ 'from' => 'craft-probe@1.0.0' ], 'header' => [ 'from' => 'band-probe@1.0.0', 'css' => ".header-wrap { opacity: .9; }\n" ] ] ) ] );
+	$list = themesCall( $u, 'themes/list' )[1]['themes'];
+	$card = array_values( array_filter( $list, static fn( array $theme ): bool => $theme['key'] === 'own:teile' ) )[0];
+	check( 'U. a part taken from another theme with css is written as a copy with that css - and the part that was taken from the same theme without css is its copy as it is: the next read says the first is the theme\'s own and the second is the theme it came from',
+		$status === 200 && (string) file_get_contents( $folder. '/parts/header/part.css' ) === ".header-wrap { opacity: .9; }\n" && (string) file_get_contents( $folder. '/parts/section/part.css' ) === $craftCss && $card['from']['header'] === 'own:teile' && $card['from']['section'] === 'craft-probe@1.0.0'
+		&& (string) file_get_contents( $folder. '/parts/header/part.json' ) === (string) file_get_contents( __DIR__. '/fixtures/themes/band-probe/parts/header/part.json' ) );
+
+	// the standard part with css: a part of its own, which is no more than the contract and the css
+	[ $status ] = themesCall( $u, 'themes/save', [ 'theme' => 'own:teile', 'mix' => $mixOf( $opened( 'own:teile' ), [ 'button' => [ 'from' => 'standard', 'css' => ".button { letter-spacing: .05em; }\n" ] ] ) ] );
+	$contract = json_decode( (string) file_get_contents( $folder. '/parts/button/part.json' ), true );
+	check( 'U. a group on the standard part with css is written as a part.json that is no more than its contract - the feature and the version it has - and the css as its part.css, and read back it is a part of the theme\'s own',
+		$status === 200 && array_keys( (array) $contract ) === [ 'contract' ] && preg_match( '/^basis@\^\d+\.\d+$/', (string) $contract['contract'] ) === 1 && (string) file_get_contents( $folder. '/parts/button/part.css' ) === ".button { letter-spacing: .05em; }\n" && $opened( 'own:teile' )['groups']['button']['css'] === ".button { letter-spacing: .05em; }\n"
+		&& $opened( 'own:teile' )['groups']['button']['origin'] === 'own' );
+
+	// an empty field removes the file, and the folder has no empty one
+	[ $status ] = themesCall( $u, 'themes/save', [ 'theme' => 'own:teile', 'mix' => $mixOf( $opened( 'own:teile' ), [ 'button' => [ 'css' => "  \n" ], 'header' => [ 'css' => '' ], 'image' => [ 'from' => 'standard', 'css' => '' ] ] ) ] );
+	$buttons = $opened( 'own:teile' )['mix']['parts']['button']['from'];
+	check( 'U. an empty field - or one of space - writes no part.css, and none is left where there was one; the part.json of the part stays, a part that is no more than its contract is read back as the standard part, and a group on the standard part with no css is no folder at all',
+		$status === 200 && file_exists( $folder. '/parts/header/part.css' ) === false && is_file( $folder. '/parts/header/part.json' ) === true && file_exists( $folder. '/parts/button/part.css' ) === false && $buttons === 'standard' && file_exists( $folder. '/parts/image' ) === false && $leftovers() === [] );
+
+	// -- a part that is refused is a 400 with its code and its group, and nothing is written
+	$before = $bytes();
+	[ $status, $body ] = themesCall( $u, 'themes/save', [ 'theme' => 'own:teile', 'mix' => $mixOf( $opened( 'own:teile' ), [ 'section' => [ 'css' => $broken ] ] ) ] );
+	check( 'U. css for a part that breaks the rule is refused with a 400 - the code themes_part, the group - and not a failure of the folder: the folder is as it was, every file of it, and nothing of the change is left',
+		$status === 400 && $body['code'] === 'themes_part' && $body['field'] === 'part' && $body['params'][2] === 'section' && $bytes() === $before && $leftovers() === [] && str_contains( (string) $body['params'][1], 'uses !important' ) === false, json_encode( $body ) );
+	$locale = \Nino\Admin\Admin::sessionLocale( $u );
+	$fills = \Nino\Admin\Admin::textFills( $u, '/features/Themes/text', $locale );
+	check( 'U. the refusal says the group in its words and the reason in the words of the panel, in the language of the workbench - the findings of the css each by its code in the words of the panel, as the field says them',
+		$body['params'][0] === \Nino\Features::localized( \Nino\Components::groups( $u )['section']['label'], $locale ) && str_starts_with( (string) $body['params'][1], $fills['[[/_admin/themes/why/css]]']. ': '. $fills['[[/_admin/themes/rule/important]]']. '; ' ) === true && str_contains( (string) $body['params'][1], 'uses !important' ) === false && str_contains( (string) $body['params'][1], sprintf( $fills['[[/_admin/themes/rule/class-foreign]]'], 'button' ) ) === true && $fills['[[/_admin/themes/why/css]]'] !== \Nino\Admin\Admin::textFills( $u, '/features/Themes/text', $locale === 'de_DE' ? 'en_US' : 'de_DE' )['[[/_admin/themes/why/css]]'] );
+	[ $status, $body ] = themesCall( $u, 'themes/save-as', [ 'mix' => [ 'name' => 'Zwei' ] + $mixOf( $opened( 'own:teile' ), [ 'section' => [ 'css' => $broken ] ] ) ] );
+	check( 'U. a save as, which writes a folder of its own, refuses it the same way and makes none', $status === 400 && $body['code'] === 'themes_part' && $body['params'][2] === 'section' && is_dir( themesOwn( $u, 'zwei' ) ) === false && $leftovers() === [] );
+
+	// every reason the reader names for a part is such a refusal: a part that rests for what its part.json says cannot be put right by css
+	$restJson = [ 'part-contract' => '{ "contract": 3 }', 'part-key' => '{ "contract": "basis@^1.0", "bogus": 1 }', 'ladder-unknown' => '{ "contract": "basis@^1.0", "ladders": { "nothing.here": [ "1", "2", "3", "4", "5" ] } }',
+		'group-version' => '{ "contract": "basis@^99.0" }', 'group-feature' => '{ "contract": "forms@^1.0" }', 'standard' => '{ "contract": "basis@^1.0", "standard": { "section-wrap": "nothing" } }' ];
+	$reasons = [];
+
+	foreach( $restJson as $code => $json ) {
+
+		$was = (string) file_get_contents( $folder. '/parts/section/part.json' );
+		file_put_contents( $folder. '/parts/section/part.json', $json );
+		$before = $bytes();
+		$open = $opened( 'own:teile' );
+		[ $status, $body ] = themesCall( $u, 'themes/save', [ 'theme' => 'own:teile', 'mix' => $mixOf( $open, [ 'section' => [ 'css' => ".section-title { margin: 0; }\n" ] ] ) ] );
+		$reasons[$code] = [ $status, $body['code'] ?? '', $body['params'][2] ?? '', $open['groups']['section']['why']['code'] ?? '', $bytes() === $before ];
+		file_put_contents( $folder. '/parts/section/part.json', $was );
+	}
+
+	check( 'U. a reason the reader gives for a part - its contract, its keys, a ladder, a version, a feature, a standard - is the refusal of the part too, 400 themes_part with the group, whatever it is: the folder is as it was, and no reason is a failure of the folder',
+		array_map( static fn( array $reason ): array => [ $reason[0], $reason[1], $reason[2], $reason[4] ], $reasons ) === array_map( static fn( string $code ): array => [ 400, 'themes_part', 'section', true ], $restJson ) && array_keys( $reasons ) === array_keys( $restJson ), json_encode( $reasons ) );
+
+	// -- a part that rests for its css: the field shows its css and what it breaks, and css that puts it right is written
+	file_put_contents( $folder. '/parts/section/part.css', ".section-title { color: red !important; }\n" );
+	$rests = $opened( 'own:teile' );
+	$list = themesCall( $u, 'themes/list' )[1]['themes'];
+	check( 'U. a part that rests for its css - put there by hand - is opened with that css and what it breaks, said as the preview says it: the group rests with its reason, and the css is the text of the file',
+		$rests['groups']['section']['css'] === ".section-title { color: red !important; }\n" && $rests['groups']['section']['problem'] !== '' && $rests['groups']['section']['cssRule'] === [ 'uses !important' ] && $rests['groups']['section']['cssFindings'] === [ [ 'code' => 'important', 'params' => [] ] ] && $rests['groups']['section']['why']['code'] === 'css' );
+	$jsonKept = (string) file_get_contents( $folder. '/parts/section/part.json' );
+	[ $status, $body ] = themesCall( $u, 'themes/save', [ 'theme' => 'own:teile', 'mix' => $mixOf( $rests ) ] );
+	check( 'U. a save that says nothing of the css of a part that rests keeps it as it was written - its css too', $status === 200 && (string) file_get_contents( $folder. '/parts/section/part.css' ) === ".section-title { color: red !important; }\n" && (string) file_get_contents( $folder. '/parts/section/part.json' ) === $jsonKept );
+	[ $status, $body ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $rests, [ 'section' => [ 'css' => ".section-title { color: red; }\n" ] ] ) ] );
+	check( 'U. the css put right is drawn - the part rests not, and the preview says nothing is found', $status === 200 && $body['groups']['section']['problem'] === '' && $body['groups']['section']['cssRule'] === [] && str_contains( $drawn( (string) $body['token'] ), 'color: red;' ) === true );
+	[ $status, $body ] = themesCall( $u, 'themes/save', [ 'theme' => 'own:teile', 'mix' => $mixOf( $rests, [ 'section' => [ 'css' => ".section-title { color: red; }\n" ] ] ) ] );
+	$after = $opened( 'own:teile' );
+	check( 'U. and the css that puts it right is written, with the part.json it had: the part is read and does not rest',
+		$status === 200 && (string) file_get_contents( $folder. '/parts/section/part.css' ) === ".section-title { color: red; }\n" && (string) file_get_contents( $folder. '/parts/section/part.json' ) === $jsonKept && $after['groups']['section']['problem'] === '' && $after['groups']['section']['origin'] === 'own' );
+
+	// -- what the preview shows is what the save writes: a part that rests keeps the part.json of its folder when css is typed for it, whichever theme it is saved into
+	$was = (string) file_get_contents( $folder. '/parts/section/part.css' );
+	$jsonOfPart = (string) file_get_contents( $folder. '/parts/section/part.json' );
+	file_put_contents( $folder. '/parts/section/part.css', ".section-title { color: red !important; }\n" );
+	$resting = $opened( 'own:teile' );
+	[ $status, $body ] = themesCall( $u, 'themes/save-as', [ 'mix' => [ 'name' => 'Vier' ] + $mixOf( $resting, [ 'section' => [ 'css' => ".section-title { color: red; }\n" ] ] ) ] );
+	check( 'U. a part that rests for its css, put right in the field and saved as a new theme, takes its part.json with it - the ladders, the knob of its own, the variant - byte for byte, and the css that puts it right: the copy is the part the preview drew',
+		$resting['groups']['section']['problem'] !== '' && $status === 200 && strlen( $jsonOfPart ) > 500 && (string) file_get_contents( themesOwn( $u, 'vier' ). '/parts/section/part.json' ) === $jsonOfPart && (string) file_get_contents( themesOwn( $u, 'vier' ). '/parts/section/part.css' ) === ".section-title { color: red; }\n"
+		&& $opened( 'own:vier' )['groups']['section']['problem'] === '' && count( $opened( 'own:vier' )['groups']['section']['knobs'] ) > 5 );
+	file_put_contents( $folder. '/parts/section/part.css', $was );
+
+	// the part of another theme that rests for what its part.json says is not made a part that holds: the preview says it rests and the save refuses it, with the group
+	$gone = json_decode( $jsonOfPart, true );
+	$gone['contract'] = 'basis@^99.0';
+	themesHand( $u, 'quelle', [ 'section' => 'craft-probe' ] );
+	file_put_contents( themesOwn( $u, 'quelle' ). '/parts/section/part.json', json_encode( $gone ) );
+	$fixed = [ 'section' => [ 'from' => 'own:quelle', 'css' => ".section-title { color: blue; }\n" ] ];
+	[ $status, $body ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $after, $fixed ) ] );
+	[ $status2, $body2 ] = themesCall( $u, 'themes/save-as', [ 'mix' => [ 'name' => 'Fuenf' ] + $mixOf( $after, $fixed ) ] );
+	check( 'U. a part that rests for its contract is no part that holds with css typed for it: the preview says it rests - group-version - and the save is refused with the group, 400 themes_part, and writes no theme',
+		$status === 200 && $body['groups']['section']['why']['code'] === 'group-version' && $status2 === 400 && $body2['code'] === 'themes_part' && $body2['params'][2] === 'section' && is_dir( themesOwn( $u, 'fuenf' ) ) === false && $leftovers() === [] );
+
+	// the steps a part that rests says stay where css puts it right
+	themesHand( $u, 'werte', [ 'section' => 'craft-probe' ] );
+	$withValues = json_decode( $jsonOfPart, true );
+	$withValues['values'] = [ 'section-wrap.space' => 1 ];
+	file_put_contents( themesOwn( $u, 'werte' ). '/parts/section/part.json', json_encode( $withValues ) );
+	file_put_contents( themesOwn( $u, 'werte' ). '/parts/section/part.css', ".section-title { color: red !important; }\n" );
+	$werte = $opened( 'own:werte' );
+	[ $status ] = themesCall( $u, 'themes/save', [ 'theme' => 'own:werte', 'mix' => $mixOf( $werte, [ 'section' => [ 'css' => ".section-title { color: red; }\n" ] ] ) ] );
+	check( 'U. the steps a part that rests has in its part.json stay where css puts it right and the mix names none: the group is read with them', $werte['groups']['section']['problem'] !== '' && $status === 200
+		&& ( json_decode( (string) file_get_contents( themesOwn( $u, 'werte' ). '/parts/section/part.json' ), true )['values'] ?? [] ) === [ 'section-wrap.space' => 1 ] && $opened( 'own:werte' )['mix']['parts']['section']['values'] === [ 'section-wrap.space' => 1 ] );
+
+	// the group on the standard part with css is drawn by the preview as the part of the theme's own
+	[ $status, $body ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $after, [ 'image' => [ 'from' => 'standard', 'css' => ".image { letter-spacing: 9px; }\n" ] ] ) ] );
+	check( 'U. a preview of a group on the standard part with css draws the css and says the part is the theme\'s own: the group is changed and does not rest', $status === 200 && str_contains( $drawn( (string) $body['token'] ), 'letter-spacing: 9px' ) === true && $body['groups']['image']['origin'] === 'own' && $body['groups']['image']['problem'] === '' );
+
+	// css that is the css the part has, another way written, is no change of the file at the save
+	file_put_contents( $folder. '/parts/section/part.css', (string) file_get_contents( $folder. '/parts/section/part.css' ). "\n\n" );
+	$bytesNow = (string) file_get_contents( $folder. '/parts/section/part.css' );
+	[ $status ] = themesCall( $u, 'themes/save', [ 'theme' => 'own:teile', 'mix' => $mixOf( $opened( 'own:teile' ), [ 'section' => [ 'css' => str_replace( "\n", "\r\n", $bytesNow ). "\r\n\r\n" ] ] ) ] );
+	check( 'U. css that is the css the part has - with other line ends and space round it - leaves the file as it is - a hand-written file with blank lines at its end is not tidied - byte for byte, at the save', $status === 200 && $bytesNow !== '' && (string) file_get_contents( $folder. '/parts/section/part.css' ) === $bytesNow );
+
+	// -- the page has no stylesheet; a css that is too long is no css
+	[ $status, $body ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $after, [ 'page' => [ 'css' => '.a { color: red; }' ] ] ) ] );
+	check( 'U. a page with css is refused as a mix is, at the page: 400 themes_mix with the group - the part of the page is part.json alone - by preview and by save', $status === 400 && $body['code'] === 'themes_mix' && $body['params'][1] === 'page'
+		&& themesCall( $u, 'themes/save', [ 'theme' => 'own:teile', 'mix' => $mixOf( $after, [ 'page' => [ 'css' => '.a { color: red; }' ] ] ) ] )[1]['params'][1] === 'page' );
+	$full = static fn( int $bytes ): string => '/*'. str_repeat( 'x', $bytes - 4 ). '*/';
+	[ $status, $body ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $after, [ 'section' => [ 'css' => $full( 65537 ) ] ] ) ] );
+	[ $status2, $body2 ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $after, [ 'section' => [ 'css' => "a\0b" ] ] ) ] );
+	[ $status3, $body3 ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $after, [ 'section' => [ 'css' => $full( 65536 ) ] ] ) ] );
+	check( 'U. the css of a part is at most the bytes of a part.css - 65536 - with no null byte: over it is a 400 themes_mix with the group, at the limit it is taken',
+		$status === 400 && $body['code'] === 'themes_mix' && $body['params'][1] === 'section' && $status2 === 400 && $body2['params'][1] === 'section' && $status3 === 200 );
+
+	// the css of the parts counts for each part, not for the mix: six parts of the most a part may be are no mix that is too big
+	$six = [];
+
+	foreach( [ 'section', 'header', 'footer', 'text', 'image', 'button' ] as $group )
+		$six[$group] = [ 'css' => $full( 65536 ) ];
+
+	[ $status, $body ] = themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $after, $six ) ] );
+	[ $saved ] = themesCall( $u, 'themes/save', [ 'theme' => 'own:teile', 'mix' => $mixOf( $after, $six ) ] );
+	$sizes = array_map( static fn( string $group ): int => (int) @filesize( $folder. '/parts/'. $group. '/part.css' ), array_keys( $six ) );
+	check( 'U. six parts that have the most css a part may have are no mix that is more than a mix may be: they are drawn and written, each part.css with its own limit - the bytes of the mix are what it says without them',
+		$status === 200 && $saved === 200 && $sizes === array_fill( 0, 6, 65536 ) && Mix::BYTES < 6 * 65536 && themesCall( $u, 'themes/preview', [ 'theme' => 'own:teile', 'mix' => $mixOf( $after, $six ) + [ 'css' => $full( 65536 ) ] ] )[0] === 200 );
+
+	// -- a theme that is no own theme: the draft is saved as an own theme, and the css goes with it
+	[ $status ] = themesCall( $u, 'themes/save', [ 'theme' => 'band-probe', 'mix' => $mixOf( $after, [ 'section' => [ 'css' => $typed ] ] ) ] );
+	[ $status2, $body2 ] = themesCall( $u, 'themes/save-as', [ 'theme' => 'band-probe', 'mix' => [ 'name' => 'Drei' ] + $mixOf( $opened( 'band-probe' ), [ 'section' => [ 'css' => $typed ] ] ) ] );
+	check( 'U. a theme of a package is not written - 409 themes_not_own, as it was - and its draft saved as an own theme takes the css of the part with it: the part.css of the new folder is the css, the part.json the theme\'s',
+		$status === 409 && $status2 === 200 && (string) file_get_contents( themesOwn( $u, 'drei' ). '/parts/section/part.css' ) === trim( $typed ). "\n" && (string) file_get_contents( themesOwn( $u, 'drei' ). '/parts/section/part.json' ) === (string) file_get_contents( __DIR__. '/fixtures/themes/band-probe/parts/section/part.json' ) );
 } )();
 
 // The links a probe leaves in a sandbox are taken away first: removeDir() does not follow a link, and a folder with a link in it stays

@@ -40,8 +40,8 @@ return [
 				'de_DE' => 'Der Teil einer Gruppe nennt Vertrag und Leitern der Regler, bringt Varianten und eine Standard-Variante mit und kann die Stufen nennen, auf denen er ausgeliefert wird (values).',
 			],
 			'parts/<group>/part.css' => [
-				'en_US' => 'The css of a part lies on the standard part and keeps the rule of mixing; it rules over its modifiers, so it computes with tokens and calc() and sets no absolute value.',
-				'de_DE' => 'Das CSS eines Teils liegt auf dem Standard-Teil und hält die Regel des Mischens; es schlägt dessen Modifikatoren, darum rechnet es mit Tokens und calc() statt mit festen Werten.',
+				'en_US' => 'The css of a part lies on the standard part and keeps the rule of mixing; the field "CSS of the part" writes it, and it rules over its modifiers, so it computes with tokens, not absolute values.',
+				'de_DE' => 'Das CSS eines Teils liegt auf dem Standard-Teil und hält die Regel des Mischens; das Feld „CSS des Teils“ schreibt es, es schlägt dessen Modifikatoren, darum rechnet es mit Tokens statt Festwerten.',
 			],
 			'a step of a ladder' => [
 				'en_US' => 'A step is a length with its unit, 0px and not 0, because the factors of the fixed steps multiply it; its parentheses stand as pairs.',
@@ -72,8 +72,8 @@ return [
 		],
 		'panel' => [
 			'Themes' => [
-				'en_US' => 'The screen of the workbench for the themes: the list, and for a theme its groups, brand, settings and own css beside a preview of the draft or a demo; the right is /_admin/themes/manage.',
-				'de_DE' => 'Der Bildschirm der Werkbank für die Themes: die Liste, und je Theme Gruppen, Marke, Einstellungen und eigenes CSS neben einer Vorschau des Entwurfs oder einer Demo; das Recht: /_admin/themes/manage.',
+				'en_US' => 'The screen of the workbench for the themes: the list, and for a theme its groups with the field "CSS of the part", brand, settings and own css beside a preview; the right is /_admin/themes/manage.',
+				'de_DE' => 'Der Bildschirm der Werkbank für die Themes: die Liste, und je Theme Gruppen mit dem Feld „CSS des Teils“, Marke, Einstellungen und eigenes CSS neben einer Vorschau; das Recht: /_admin/themes/manage.',
 			],
 			'Themes > Upload theme' => [
 				'en_US' => 'A theme package (.tar.gz) is checked and shown first; one uploaded here is replaced by a higher version, removed here or copied as an own theme; blocks ask the right of the features too.',
