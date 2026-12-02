@@ -649,7 +649,7 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 		const missing = inTemplates.concat( viaServer ).filter( function( key ) { return texts[key] === undefined || textsEn[key] === undefined } );
 
 		check( 'every word of the files is asked for by the script (by its key or by the start of a key it builds), by a template or by the server'+ ( left.length === 0 ? '' : ' - '+ left.join( ', ' ) ), left.length === 0 && new Set( kinds ).size === 2 && inTemplates.length > 10 );
-		check( 'every sentence of a veto the core gives is a word of the surface in both languages, and none is written in the code: the words are veto.<name>, one for each call of the class of the projects ('+ vetoWords.length+ ' of them)', vetoWords.length === 9 && [ ...new Set( vetoCalls ) ].sort().join() === vetoWords.sort().join() && vetoWords.every( function( key ) { return textsEn[key] !== undefined } ) === true
+		check( 'every sentence of a veto the core gives is a word of the surface in both languages, and none is written in the code: the words are veto.<name>, one for each call of the class of the projects ('+ vetoWords.length+ ' of them)', vetoWords.length === 11 && [ ...new Set( vetoCalls ) ].sort().join() === vetoWords.sort().join() && vetoWords.every( function( key ) { return textsEn[key] !== undefined } ) === true
 			&& [ ...projects.matchAll( /trigger_error\( ([^;]*?) \);/g ) ].filter( function( one ) { return one[1].includes( 'E_USER_' ) === false } ).every( function( one ) { return one[1].startsWith( 'self::veto( ' ) } ) === true );
 		check( 'every word a template or the server of the surface asks for is in both languages'+ ( missing.length === 0 ? '' : ' - '+ missing.join( ', ' ) ), missing.length === 0 );
 	}

@@ -455,14 +455,16 @@ namespace Nino\Modules\Crm {
 		 *	What holds the files of a project back from its client: a package says so through the hook WITHHELD ('/crm/project/withheld'; the argument has project and client and
 		 *	withheld, a list the listener adds to: key - the slug of the package -, id - a whole number from 1 or a name -, label - a few words as one line of text, what the owner
 		 *	reads - and detail, the package's own record of what holds the files back, for the pages of the package). While something holds them the client has a step to take first;
-		 *	it is taken, declined or taken back, or it runs out, and the files are open again. Every listener is asked on its own (ask()): the files are held back as soon as one of them says so, and the entry of the first listener that does is the answer (its label is what the owner reads); none where no package listens or none says so
+		 *	it is taken, declined or taken back, or it runs out, and the files are open. Every listener is asked on its own (ask()): the files are held back as soon as one of them says so, and the entry of the first listener that does is the answer (its label is what the owner reads); none where no package listens or none says so.
+		 *	A listener that does not answer holds the files back too (fail closed: what is given cannot be taken back, and a listener that cannot say no has not said it): one that throws, one whose answer is no array or has no list,
+		 *	and an entry that is no entry of the form (an entry under the key of the core, crm, is one: a package does not speak for the core) each are the entry of the core - key crm, id unanswered, a sentence of the surface for the label, no detail -, in the place of the listener in the order of the answers, so that a valid entry of
+		 *	an earlier listener is the answer. The warning that says so names the hook and the kind of the throwable, never its message. A failure that ends the request is not an answer and ends it
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$project			The id of a project
 		 *	@param		int				$clientId			The client the project is of
 		 *
-		 *	What it checks: that the project is no empty text, and the shape of what a listener answers (a key that is a slug, an id of a whole number from 1 or a name, a label cut to one line); a listener that throws or answers
-		 *	badly has no entry (ask()). What it does not check: that the project is the id of a project that is there, that the client is a client or the owner of the project, or that the listener belongs to a package that is on
+		 *	What it checks: that the project is no empty text, and the shape of what a listener answers (a key that is a slug, an id of a whole number from 1 or a name, a label cut to one line); what a listener answers badly holds the files back (above). What it does not check: that the project is the id of a project that is there, that the client is a client or the owner of the project, or that the listener belongs to a package that is on
 		 *	beyond what the hook says - a caller that must not act for a project that is not there asks Projects::exists() and the client first, and 'nothing holds the files back' is no proof that the project is there
 		 *	@return 	array|null								key, id, label and detail of what holds the files back; null where nothing does
 		 */
@@ -473,13 +475,20 @@ namespace Nino\Modules\Crm {
 
 			return self::remember( $appData, 'waiting|'. $project. '|'. $clientId, static function() use ( &$appData, $project, $clientId ): ?array {
 
-				foreach( self::ask( $appData, self::WITHHELD, [ 'project' => $project, 'client' => $clientId, 'withheld' => [] ], 'withheld' ) as $held ) {
+				foreach( self::ask( $appData, self::WITHHELD, [ 'project' => $project, 'client' => $clientId, 'withheld' => [] ], 'withheld', true ) as $held ) {
 
 					$key = is_array( $held ) === true && is_string( $held['key'] ?? null ) === true ? $held['key'] : '';
 					$id = is_array( $held ) === true ? ( $held['id'] ?? null ) : null;
 
-					if( preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $key ) !== 1 || ( is_int( $id ) === false || $id < 1 ) && ( is_string( $id ) === false || $id === '' ) )
-						continue;
+					// A listener that did not answer (null) and an entry of no form: the files are held back, and the owner reads why
+					if( preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $key ) !== 1 || $key === Api::CORE || ( is_int( $id ) === false || $id < 1 ) && ( is_string( $id ) === false || $id === '' ) ) {
+
+						// The key of the core is the core's: an entry under it is no entry of a package
+						if( $key === Api::CORE )
+							trigger_error( 'Crm: a listener of '. self::WITHHELD. ' answered under the key of the core: its answer is not counted', E_USER_WARNING );
+
+						return [ 'key' => Api::CORE, 'id' => 'unanswered', 'label' => self::veto( $appData, 'unanswered' ), 'detail' => [] ];
+					}
 
 					return [ 'key' => $key, 'id' => $id, 'label' => self::line( $held['label'] ?? '', self::WHY ), 'detail' => is_array( $held['detail'] ?? null ) === true ? $held['detail'] : [] ];
 				}
@@ -493,15 +502,17 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@param		mixed			$answer				What the argument is after the listener
 		 *	@param		string		$list
+		 *	@param		bool			$closed				Whether a veto is asked for: an answer without the list is none then, and an empty list otherwise
 		 *
 		 *	@return 	array|null								The list; null where the answer is no array or the list is none
 		 */
-		private static function listed( mixed $answer, string $list ): ?array {
+		private static function listed( mixed $answer, string $list, bool $closed = false ): ?array {
 
 			if( is_array( $answer ) === false )
 				return null;
 
-			return array_key_exists( $list, $answer ) === false ? [] : ( is_array( $answer[$list] ) === true ? $answer[$list] : null );
+			// Where a veto is asked for, a list that is not there is no answer: the listener took away what it was handed to add to
+			return array_key_exists( $list, $answer ) === false ? ( $closed === true ? null : [] ) : ( is_array( $answer[$list] ) === true ? $answer[$list] : null );
 		}
 
 		/**
@@ -1401,7 +1412,7 @@ namespace Nino\Modules\Crm {
 		 *	package name the project -, delete - whether the project is not deleted while it does -, client - whether the client of the project does not change while it does -, why - the sentence
 		 *	of the refusal, as one line of text - and names, who names the project in the line of the log: 'Tasks' makes 'Tasks name the project 00001.', and the line is what the panel of the workbench answers with). Every listener is asked on its own
 		 *	(ask()) and the answers are put together: a listener can add a hold and cannot take one away. Holds of one key are one hold - the greatest count, a refusal that any of them makes, the
-		 *	first sentence and the first names there are. An entry of another form is dropped, and what a listener answers wrongly is nothing of the others'
+		 *	first sentence and the first names there are. A listener that does not answer holds the project (fail closed: a refusal that cannot be read is no leave to delete): one that throws - the warning names the hook and the kind of the throwable, never its message -, one whose answer is no array or has no list, and an entry of no form (an entry under the key crm is one: a package does not speak for the core) are the hold of the core, key crm, after the holds the packages named, which keeps the delete and the client and is refused with the code crm_project_unanswered; a listener that answers null with its argument as it was, or with an empty list, holds nothing. A failure that ends the request is thrown on. What a listener answers wrongly is nothing of the others'
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$id						The id of a project
@@ -1411,14 +1422,24 @@ namespace Nino\Modules\Crm {
 		public static function holds( array &$appData, string $id ): array {
 
 			$found = [];
+			$unanswered = null;
 
-			foreach( self::ask( $appData, self::HOLDS, [ 'project' => $id, 'holds' => [] ], 'holds' ) as $hold ) {
+			foreach( self::ask( $appData, self::HOLDS, [ 'project' => $id, 'holds' => [] ], 'holds', true ) as $hold ) {
 
 				$key = is_array( $hold ) === true && is_string( $hold['key'] ?? null ) === true ? $hold['key'] : '';
 				$count = is_array( $hold ) === true ? ( $hold['count'] ?? null ) : null;
 
-				if( preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $key ) !== 1 || is_int( $count ) === false || $count < 1 )
+				// A listener that did not answer (null) and an entry of no form: the project is held, and its delete and its client stay (fail closed). The hold is the core's own, whatever else holds
+				if( preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $key ) !== 1 || $key === Api::CORE || is_int( $count ) === false || $count < 1 ) {
+
+					// The key of the core is the core's: an entry under it is no entry of a package
+					if( $key === Api::CORE )
+						trigger_error( 'Crm: a listener of '. self::HOLDS. ' answered under the key of the core: its answer is not counted', E_USER_WARNING );
+
+					$unanswered = [ 'key' => Api::CORE, 'count' => 1, 'delete' => true, 'client' => true, 'why' => self::veto( $appData, 'hold-unanswered', $id ), 'names' => ucfirst( Api::CORE ), 'delete_code' => 'crm_project_unanswered', 'client_code' => 'crm_project_unanswered' ];
+
 					continue;
+				}
 
 				$one = [ 'key' => $key, 'count' => $count, 'delete' => ( $hold['delete'] ?? false ) === true, 'client' => ( $hold['client'] ?? false ) === true, 'why' => self::line( $hold['why'] ?? '', self::WHY ), 'names' => self::line( $hold['names'] ?? '', self::WHY ),
 					'delete_code' => self::code( $hold['delete_code'] ?? '' ), 'client_code' => self::code( $hold['client_code'] ?? '' ) ];
@@ -1433,23 +1454,27 @@ namespace Nino\Modules\Crm {
 
 			ksort( $found );
 
-			return array_values( $found );
+			// The hold of the core comes after the holds the packages named: the first hold a caller reads is the one that says what holds the project
+			return array_merge( array_values( $found ), $unanswered === null ? [] : [ $unanswered ] );
 		}
 
 		/**
 		 *	What the listeners of a hook answer, each asked on its own: every one is handed an argument of its own, as it is built here, and the contract of the kernel's hooks holds for it and for it alone - what it
 		 *	returns, unless that is null, takes the place of its argument, and the list in the argument it ends with is its answer (a listener may fill the list by reference or return the argument, and a
 		 *	return is the answer where it does both). What one listener makes of its argument is nothing of the others': the kernel's hooks hand one argument through all listeners, and this is not one of them,
-		 *	because a refusal that a listener can take away is none. An answer that is no array, or whose list is none, is not counted and is said in a warning, so that the author of the package sees it
+		 *	because a refusal that a listener can take away is none. An answer that is no array, or whose list is none, is not counted and is said in a warning, so that the author of the package sees it.
+		 *	Where the caller asks for a veto ($closed), a listener that throws and one that answers so stand as null in the entries and are not left out, and the warning says the hook and the kind of the throwable, never its message:
+		 *	the caller decides what a listener that did not answer means (fail closed). A failure that ends the request is thrown on; with no veto asked for, a listener that throws ends the question with its exception
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$hook
 		 *	@param		array 		$args					The argument of the hook, as a listener finds it
 		 *	@param		string		$list					The key of the list the listeners add to
+		 *	@param		bool			$closed				Whether a listener that did not answer is an entry of its own (null) in the list
 		 *
-		 *	@return 	array											The entries of every listener, one after the other, in the order of the listeners (the order they were registered in: the priority, then the registration)
+		 *	@return 	array											The entries of every listener, one after the other, in the order of the listeners (the order they were registered in: the priority, then the registration); null for a listener that did not answer where $closed
 		 */
-		private static function ask( array &$appData, string $hook, array $args, string $list ): array {
+		private static function ask( array &$appData, string $hook, array $args, string $list, bool $closed = false ): array {
 
 			$entries = [];
 
@@ -1457,11 +1482,29 @@ namespace Nino\Modules\Crm {
 
 				// The contract of the kernel's hooks, for this one listener: what it returns, unless that is null, takes the place of its argument; else the argument as it left it is the answer
 				$own = $args;
-				$returned = call_user_func_array( $callback, [ &$appData, &$own ] );
-				$answer = self::listed( $returned ?? $own, $list );
+
+				try {
+					$returned = call_user_func_array( $callback, [ &$appData, &$own ] );
+				}
+				catch( \Throwable $e ) {
+
+					if( $closed === false || $e instanceof \Nino\Failure )
+						throw $e;
+
+					trigger_error( 'Crm: a listener of '. $hook. ' threw ('. strtok( get_class( $e ), "\0" ). ') and has no answer', E_USER_WARNING );
+					$entries[] = null;
+
+					continue;
+				}
+
+				$answer = self::listed( $returned ?? $own, $list, $closed );
 
 				if( $answer === null ) {
 					trigger_error( 'Crm: a listener of '. $hook. ' answered in a form that is none: its answer is not counted', E_USER_WARNING );
+
+					if( $closed === true )
+						$entries[] = null;
+
 					continue;
 				}
 
@@ -1580,14 +1623,19 @@ namespace Nino\Modules\Crm {
 
 					$hold = self::held( $appData, (string) $id, 'delete' );
 
+					if( $hold !== null && $hold['key'] === Api::CORE ) {
+						trigger_error( self::veto( $appData, 'hold-unanswered', (string) $id ) );
+						return false;
+					}
+
 					if( $hold !== null ) {
-						trigger_error( self::veto( $appData, 'hold', (string) $hold['names'], $id ) );
+						trigger_error( self::veto( $appData, 'hold', (string) $hold['names'], (string) $id ) );
 						return false;
 					}
 
 					// A record of what a customer agreed to is evidence that names the project: the project stays as long as any record of it does
 					if( Records::namesProject( $appData, (string) $id ) === true ) {
-						trigger_error( self::veto( $appData, 'records', $id ) );
+						trigger_error( self::veto( $appData, 'records', (string) $id ) );
 						return false;
 					}
 				}
@@ -1626,14 +1674,19 @@ namespace Nino\Modules\Crm {
 						continue;
 
 					if( $client === '' || Clients::byNumber( $appData, $client ) === null ) {
-						trigger_error( self::veto( $appData, 'client', $client, $id ) );
+						trigger_error( self::veto( $appData, 'client', $client, (string) $id ) );
 						return false;
 					}
 
 					$hold = $before === null ? null : self::held( $appData, (string) $id, 'client' );
 
+					if( $hold !== null && $hold['key'] === Api::CORE ) {
+						trigger_error( self::veto( $appData, 'hold-unanswered', (string) $id ) );
+						return false;
+					}
+
 					if( $hold !== null ) {
-						trigger_error( self::veto( $appData, 'hold-client', (string) $hold['names'], $id ) );
+						trigger_error( self::veto( $appData, 'hold-client', (string) $hold['names'], (string) $id ) );
 						return false;
 					}
 				}

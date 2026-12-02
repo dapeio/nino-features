@@ -197,7 +197,7 @@ namespace Nino\Modules\CrmPortal {
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	true|string								Why not: members (Members is not on), pages (the portal has no start page) or write (the settings of Members could not be written)
+		 *	@return 	true|string								Why not: members (Members is not on), Status::DENIED (the account may not manage Members), pages (the portal has no start page) or write (the settings of Members could not be written)
 		 */
 		public static function fixMembers( array &$appData ): true|string {
 
@@ -208,7 +208,7 @@ namespace Nino\Modules\CrmPortal {
 
 			// The settings of Members are the owner's of Members
 			if( \Nino\Auth::checkPermission( $appData, Accounts::LINK_PERM ) !== true )
-				return 'permission';
+				return \Nino\Modules\Crm\Status::DENIED;
 
 			if( $base === '' )
 				return 'pages';

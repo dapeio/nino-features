@@ -133,6 +133,10 @@ namespace Nino\Modules\CrmProbe {
 			if( $breaks === true && ( $steer['throw'] ?? false ) === true )
 				throw new \RuntimeException( 'the probe breaks' );
 
+			// What the suite asks for: the listener answers with this value, whatever it is (false, a number, a text) - it breaks no rule of PHP, and it is no answer
+			if( array_key_exists( 'return', $steer ) === true && $breaks === true )
+				return $steer['return'];
+
 			if( is_array( $argument ) === false || count( $appData['./crm-probe/told'][$hook] ) <= (int) ( $steer['after'] ?? 0 ) )
 				return null;
 

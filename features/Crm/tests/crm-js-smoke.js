@@ -381,7 +381,7 @@ const block = function( name, run ) {
 		} );
 
 		[ 'state/error' ].forEach( function( key ) { read.add( '/_admin/crm/'+ key ) } );
-		[ 'crm_setup_unknown', 'crm_setup_none', 'crm_setup_step', 'crm_drop_key', 'crm_drop_typed', 'crm_drop_unknown', 'crm_drop_failed', 'crm_drop_refused', 'crm_database' ].forEach( function( code ) { read.add( '/_admin/error/'+ code ) } );
+		[ 'crm_setup_unknown', 'crm_setup_none', 'crm_setup_denied', 'crm_setup_step', 'crm_drop_key', 'crm_drop_typed', 'crm_drop_unknown', 'crm_drop_failed', 'crm_drop_refused', 'crm_database' ].forEach( function( code ) { read.add( '/_admin/error/'+ code ) } );
 
 		const wanted = Array.from( read ).filter( function( key ) { return key.indexOf('/_admin/common/') !== 0 && key !== '/_admin/crm/' } ).filter( function( key ) { return key.indexOf('//') === -1 } );
 		const missing = wanted.filter( function( key ) { return words[key] === undefined || words[key] === '' || german[key] === undefined || german[key] === '' } );

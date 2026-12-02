@@ -1822,6 +1822,12 @@ $a['./crm-probe/steer'][\Nino\Modules\Crm\Values::START] = [ 'merge' => [ 'defau
 $types = domBody( $a, 'elements/types' );
 check( 'what a package says a new element starts with and what the form leaves out is on the type', ( $types['types'][0]['defaults'] ?? null ) === [ 'order' => 50 ] && ( $types['types'][0]['hidden'] ?? null ) === [ 'order' ] );
 unset( $a['./crm-probe/steer'] );
+$a['./crm-probe/steer'][\Nino\Modules\Crm\Values::START] = [ 'return' => false ];
+ninoWarnings();
+$types = domBody( $a, 'elements/types' );
+$said = ninoWarnings();
+check( 'a listener of what a new element starts with that returns a value that is no array has said nothing: the type is told as it is without it, and one warning says so - a question that only collects what is offered leaves the answer that is none out', ( $types['types'][0]['defaults'] ?? null ) === [] && ( $types['types'][0]['hidden'] ?? null ) === [] && count( $said ) === 1 && str_contains( $said[0], \Nino\Modules\Crm\Values::START ) === true );
+unset( $a['./crm-probe/steer'] );
 
 // The guard of the type
 foreach( [ 'a type nobody entered' => 'posts', 'no type' => '', 'a type that is a path' => '../crm-projects', 'the type with a capital' => 'CRM-PROJECTS' ] as $label => $type )
@@ -1936,12 +1942,156 @@ $denied = ninoErrors( static function() use ( &$a, $p3, &$result ): void { $resu
 check( '...and in English where the request is English', $result !== true && str_contains( implode( ' ', array_column( $denied, 1 ) ), 'Things name the project' ) === true && str_contains( implode( ' ', array_column( $denied, 1 ) ), 'nennen' ) === false );
 unset( $a['./crm/surface/texts/locale'], $a['./crm/surface/texts/words'] );
 unset( $a['./crm-probe/steer'] );
-check( 'the holds are asked on their own: one listener that answers with nonsense takes nothing from the others, and a project nobody holds is deleted', ( static function() use ( &$a, $p3 ): bool {
+check( 'the holds are asked on their own: one listener that answers with nonsense takes nothing from the others, the entries of no form are one hold of the core that keeps the project, after the valid one', ( static function() use ( &$a, $p3 ): bool {
 	$a['./crm-probe/steer'][\Nino\Modules\Crm\Projects::HOLDS] = [ 'merge' => [ 'holds' => [ [ 'key' => 'Bad Key', 'count' => 1, 'delete' => true ], [ 'key' => 'ok', 'count' => 0, 'delete' => true ], [ 'key' => 'fine', 'count' => 1, 'delete' => false, 'client' => false ], 'text' ] ] ];
 	$held = \Nino\Modules\Crm\Projects::holds( $a, $p3 );
+	$first = [ \Nino\Modules\Crm\Projects::held( $a, $p3, 'delete' )['key'] ?? '', \Nino\Modules\Crm\Projects::held( $a, $p3, 'client' )['key'] ?? '' ];
 	unset( $a['./crm-probe/steer'] );
 
-	return array_column( $held, 'key' ) === [ 'fine' ] && \Nino\Modules\Crm\Projects::held( $a, $p3, 'delete' ) === null;
+	return array_column( $held, 'key' ) === [ 'fine', 'crm' ] && $first === [ 'crm', 'crm' ];
+} )() );
+// A listener of the holds that does not answer keeps the project: the question is put to listeners of the suite's own, whatever else listens is set aside for it and put back
+$holdAsk = static function( array $listeners, callable $then ) use ( &$a ): array {
+
+	$kept = $a['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] ?? null;
+	unset( $a['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] );
+
+	foreach( $listeners as $listener )
+		\Nino\Callbacks::registerCallback( $a, \Nino\Modules\Crm\Projects::HOLDS, $listener );
+
+	ninoWarnings();
+
+	try {
+		$result = $then();
+		$said = ninoWarnings();
+	}
+	finally {
+		unset( $a['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] );
+
+		if( $kept !== null )
+			$a['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] = $kept;
+	}
+
+	return [ $result, $said ];
+};
+$holdEntry = static fn( array $over = [] ): array => $over + [ 'key' => 'crm-probe', 'count' => 2, 'delete' => true, 'client' => true, 'why' => 'two things name it', 'names' => 'Things', 'delete_code' => 'crm_probe_held' ];
+$holders = [
+	'throws' => static function( array &$appData, mixed &$argument ): mixed { throw new \RuntimeException( 'the probe breaks secretly' ); },
+	'five' => static function( array &$appData, mixed &$argument ): mixed { return 5; },
+	'false' => static function( array &$appData, mixed &$argument ): mixed { return false; },
+	'deletes' => static function( array &$appData, mixed &$argument ): void { unset( $argument['holds'] ); },
+	'not a list' => static function( array &$appData, mixed &$argument ): void { $argument['holds'] = 'all'; },
+	'bad entry' => static function( array &$appData, mixed &$argument ): void { $argument['holds'][] = 'text'; },
+	'bad key' => static function( array &$appData, mixed &$argument ) use ( $holdEntry ): void { $argument['holds'][] = $holdEntry( [ 'key' => 'Bad Key' ] ); },
+	'bad count' => static function( array &$appData, mixed &$argument ) use ( $holdEntry ): void { $argument['holds'][] = $holdEntry( [ 'count' => 0 ] ); },
+	'valid' => static function( array &$appData, mixed &$argument ) use ( $holdEntry ): void { $argument['holds'][] = $holdEntry(); },
+	'core key' => static function( array &$appData, mixed &$argument ) use ( $holdEntry ): void { $argument['holds'][] = $holdEntry( [ 'key' => 'crm', 'count' => 5, 'delete_code' => 'crm_probe_held', 'why' => 'A package speaks for the core' ] ); },
+	'nothing' => static function( array &$appData, mixed &$argument ): mixed { return null; },
+	'empty' => static function( array &$appData, mixed &$argument ): void { $argument['holds'] = []; },
+];
+$unanswers = [
+	'a listener that throws' => [ [ $holders['throws'] ], 1 ],
+	'one that returns a number' => [ [ $holders['five'] ], 1 ],
+	'one that returns false' => [ [ $holders['false'] ], 1 ],
+	'one that deletes the list' => [ [ $holders['deletes'] ], 1 ],
+	'one whose list is no list' => [ [ $holders['not a list'] ], 1 ],
+	'one whose entry is no entry' => [ [ $holders['bad entry'] ], 0 ],
+	'one whose entry has a key that is none' => [ [ $holders['bad key'] ], 0 ],
+	'one whose entry has a count that is none' => [ [ $holders['bad count'] ], 0 ],
+	'one whose entry is under the key of the core' => [ [ $holders['core key'] ], 1 ],
+	'a valid listener and then one under the key of the core' => [ [ $holders['valid'], $holders['core key'] ], 1 ],
+	'a listener that holds and then one that throws' => [ [ $holders['valid'], $holders['throws'] ], 1 ],
+	'one that throws and then one that does not answer in form' => [ [ $holders['throws'], $holders['five'] ], 2 ],
+];
+$gotHolds = [];
+
+foreach( $unanswers as $label => [ $listeners, $warnings ] ) {
+	[ $answers, $said ] = $holdAsk( $listeners, static function() use ( &$a, $p3 ): array {
+		$asked = [ domPost( $a, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $p3, 'locale' => 'de_DE' ] ), domPost( $a, 'elements/save', [ 'type' => 'crm-projects', 'uri' => $p3, 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'client' => 'K-0003' ] ] ) ];
+
+		return [ $asked, \Nino\Modules\Crm\Projects::get( $a, $p3 )['client'] ?? '' ];
+	} );
+	[ [ $delete, $client ], $stays ] = $answers;
+	$own = count( $listeners ) > 1 && $listeners[0] === $holders['valid'];
+	$gotHolds[$label] = $delete[0] === 409 && $client[0] === 409 && $client[1]['field'] === 'client' && $stays === 'K-0002' && \Nino\Modules\Crm\Projects::get( $a, $p3 ) !== null
+		&& ( $own === true ? [ $delete[1]['code'], $delete[1]['params'], $client[1]['code'], $client[1]['params'] ] === [ 'crm_probe_held', [ 2 ], 'crm_project_client_held', [ 'crm-probe', 2 ] ] : [ $delete[1]['code'], $delete[1]['params'], $client[1]['code'], $client[1]['params'] ] === [ 'crm_project_unanswered', [ 1 ], 'crm_project_unanswered', [ 1 ] ] && str_contains( (string) $delete[1]['error'], 'Paket hat nicht gesagt' ) === true && str_contains( (string) $client[1]['error'], $p3 ) === true )
+		&& count( $said ) === $warnings * 2 && str_contains( implode( "\n", $said ), 'secretly' ) === false;
+}
+
+check( 'a listener of the holds that throws or answers in no form keeps the project: the delete and the change of its client are refused with 409 crm_project_unanswered (at the field client for the change), the project and its client stay, a valid hold of an earlier listener is the one that is told, and each question warns once for each listener that did not answer - never with its message', array_filter( $gotHolds, static fn( bool $one ): bool => $one === false ) === [] && count( $gotHolds ) === count( $unanswers ) );
+check( 'the sentence of the hold of the core is a word of the surface in the language of the request, and the kernel vetoes the delete and the change of the client with it wherever they are asked: the project and its client stay', ( static function() use ( &$a, $p3, $holdAsk, $holders ): bool {
+	[ $said ] = $holdAsk( [ $holders['throws'] ], static function() use ( &$a, $p3 ): array {
+		$delete = ninoErrors( static function() use ( &$a, $p3, &$result ): void { $result = \Nino\Elements::deleteElement( $a, '/crm-projects/'. $p3, '*' ); } );
+		$deleted = [ $result, implode( ' ', array_column( $delete, 1 ) ) ];
+		$change = ninoErrors( static function() use ( &$a, $p3, &$updated ): void { $updated = \Nino\Elements::updateElement( $a, '/crm-projects/'. $p3, [ 'client' => 'K-0003' ], 'de_DE' ); } );
+
+		return [ $deleted, [ $updated, implode( ' ', array_column( $change, 1 ) ) ] ];
+	} );
+	[ $deleted, $changed ] = $said;
+
+	return $deleted[0] !== true && str_contains( $deleted[1], 'Paket hat nicht gesagt' ) === true && str_contains( $deleted[1], $p3 ) === true && $changed[0] !== true && str_contains( $changed[1], 'Paket hat nicht gesagt' ) === true && str_contains( $changed[1], $p3 ) === true
+		&& \Nino\Modules\Crm\Projects::get( $a, $p3 ) !== null && \Nino\Modules\Crm\Projects::get( $a, $p3 )['client'] === 'K-0002';
+} )() );
+check( 'a listener of the holds that answers nothing - null with the argument as it was - or with an empty list holds nothing', ( static function() use ( &$a, $p3, $holdAsk, $holders ): bool {
+	[ $held, $said ] = $holdAsk( [ $holders['nothing'], $holders['empty'] ], static function() use ( &$a, $p3 ): array { return [ \Nino\Modules\Crm\Projects::holds( $a, $p3 ), \Nino\Modules\Crm\Projects::held( $a, $p3, 'delete' ), \Nino\Modules\Crm\Projects::held( $a, $p3, 'client' ) ]; } );
+
+	return $held === [ [], null, null ] && $said === [];
+} )() );
+check( 'a project whose id is made of digits only - the id is an integer as the key of a list - is refused by the kernel with the sentence, not with a crash, for each veto that names it: the hold of a package for the delete and for the change of the client, the hold of the core, a record that names it, a client that is none', ( static function(): bool {
+	// A veto that is handed an integer is a TypeError of the kernel: caught here, so that it is a failure of this line and not the end of the section
+	try {
+		[ , , $r, ] = domFilled( 'holds-digits' );
+		[ $status ] = domPost( $r, 'elements/save', [ 'type' => 'crm-projects', 'uri' => '42', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Digits', 'client' => 'K-0002' ] ] );
+		$made = $status === 200 && \Nino\Modules\Crm\Projects::get( $r, '42' ) !== null;
+		$said = static function( callable $run ): string { return implode( ' ', array_column( ninoErrors( $run ), 1 ) ); };
+		$both = static function() use ( $said, &$r ): array {
+			return [ $said( static function() use ( &$r ): void { \Nino\Elements::deleteElement( $r, '/crm-projects/42', '*' ); } ), $said( static function() use ( &$r ): void { \Nino\Elements::updateElement( $r, '/crm-projects/42', [ 'client' => 'K-0003' ], 'de_DE' ); } ) ];
+		};
+		$with = static function( ?callable $listener, callable $then ) use ( &$r ): array {
+			$kept = $r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] ?? null;
+			unset( $r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] );
+
+			if( $listener !== null )
+				\Nino\Callbacks::registerCallback( $r, \Nino\Modules\Crm\Projects::HOLDS, $listener );
+
+			try {
+				return $then();
+			}
+			finally {
+				unset( $r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] );
+
+				if( $kept !== null )
+					$r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] = $kept;
+			}
+		};
+		$nobody = $said( static function() use ( &$r ): void { \Nino\Elements::updateElement( $r, '/crm-projects/42', [ 'client' => 'K-9999' ], 'de_DE' ); } );
+		$held = $with( static function( array &$appData, mixed &$argument ): void { $argument['holds'][] = [ 'key' => 'crm-probe', 'count' => 2, 'delete' => true, 'client' => true, 'names' => 'Things' ]; }, $both );
+		$silent = $with( static function( array &$appData, mixed &$argument ): void { throw new \RuntimeException( 'x' ); }, $both );
+		\Nino\Modules\Crm\Records::add( $r, [ 'kind' => 'probe-visit', 'client_id' => 2, 'origin' => 'crm-probe', 'member' => [ 'email' => 'w@example.org', 'name' => 'W' ], 'ref' => 'w42', 'shown' => 'text', 'project' => '42' ] );
+		$named = $with( null, static function() use ( $said, &$r ): array { return [ $said( static function() use ( &$r ): void { \Nino\Elements::deleteElement( $r, '/crm-projects/42', '*' ); } ) ]; } );
+		ninoWarnings();
+
+		return $made === true && str_contains( $nobody, '42' ) === true && str_contains( $held[0], 'Things nennen das Projekt 42' ) === true && str_contains( $held[1], 'Things nennen das Projekt 42' ) === true
+			&& str_contains( $silent[0], 'Paket hat nicht gesagt' ) === true && str_contains( $silent[1], 'Paket hat nicht gesagt' ) === true && str_contains( $named[0], '42' ) === true && \Nino\Modules\Crm\Projects::get( $r, '42' )['client'] === 'K-0002';
+	}
+	catch( \TypeError ) {
+		return false;
+	}
+} )() );
+check( 'a failure that ends the request is not swallowed by the question about the holds, and the listeners after it are not asked', ( static function() use ( &$a, $p3, $holdAsk ): bool {
+	$later = 0;
+	[ $ended ] = $holdAsk( [ static function( array &$appData, mixed &$argument ): mixed { throw new \Nino\Failure( 'the request ends', __FILE__, __LINE__ ); }, static function( array &$appData, mixed &$argument ) use ( &$later ): mixed { $later++; return null; } ], static function() use ( &$a, $p3 ): bool {
+		try {
+			\Nino\Modules\Crm\Projects::holds( $a, $p3 );
+		}
+		catch( \Nino\Failure ) {
+			return true;
+		}
+
+		return false;
+	} );
+
+	return $ended === true && $later === 0;
 } )() );
 
 // A record names a project: it stays
@@ -2040,6 +2190,147 @@ $a['./crm-probe/steer'][\Nino\Modules\Crm\Projects::WITHHELD] = [ 'merge' => [ '
 $waiting = domBody( $a, 'crm-projects/get', [ 'id' => '00001' ] )['waiting'] ?? null;
 check( 'what a package holds back from the client of a project is told with its id and its label', $waiting === [ 'id' => 7, 'number' => 'Waits for the client' ] );
 unset( $a['./crm-probe/steer'] );
+
+// A listener of the hook that does not answer holds the files back: the question is put to listeners of the suite's own, whatever else listens is set aside for it and put back
+$ask = static function( array $listeners, ?callable $then = null ) use ( &$a ): array {
+
+	$kept = $a['./nino/callbacks'][\Nino\Modules\Crm\Projects::WITHHELD] ?? null;
+	unset( $a['./nino/callbacks'][\Nino\Modules\Crm\Projects::WITHHELD], $a['./crm/projects/lookups'] );
+
+	foreach( $listeners as $listener )
+		\Nino\Callbacks::registerCallback( $a, \Nino\Modules\Crm\Projects::WITHHELD, $listener );
+
+	ninoWarnings();
+
+	try {
+		[ $status, $body ] = domPost( $a, 'crm-projects/get', [ 'id' => '00001' ] );
+		$said = ninoWarnings();
+		$direct = $then === null ? null : $then();
+	}
+	finally {
+		unset( $a['./nino/callbacks'][\Nino\Modules\Crm\Projects::WITHHELD], $a['./crm/projects/lookups'] );
+
+		if( $kept !== null )
+			$a['./nino/callbacks'][\Nino\Modules\Crm\Projects::WITHHELD] = $kept;
+	}
+
+	return [ $status, $body['waiting'] ?? 'none', $said, $direct ];
+};
+$entry = static fn( array $over = [] ): array => $over + [ 'key' => 'crm-probe', 'id' => 7, 'label' => 'Waits for the client', 'detail' => [ 'a' => 1 ] ];
+$listens = [
+	'throws' => static function( array &$appData, mixed &$argument ): mixed { throw new \RuntimeException( 'the probe breaks secretly' ); },
+	'five' => static function( array &$appData, mixed &$argument ): mixed { return 5; },
+	'false' => static function( array &$appData, mixed &$argument ): mixed { return false; },
+	'text' => static function( array &$appData, mixed &$argument ): mixed { return 'withheld'; },
+	'deletes' => static function( array &$appData, mixed &$argument ): void { unset( $argument['withheld'] ); },
+	'not a list' => static function( array &$appData, mixed &$argument ): void { $argument['withheld'] = 'all'; },
+	'bad key' => static function( array &$appData, mixed &$argument ) use ( $entry ): void { $argument['withheld'][] = $entry( [ 'key' => 'Bad Key' ] ); },
+	'bad id' => static function( array &$appData, mixed &$argument ) use ( $entry ): void { $argument['withheld'][] = $entry( [ 'id' => 0 ] ); },
+	'no entry' => static function( array &$appData, mixed &$argument ): void { $argument['withheld'][] = 'x'; },
+	'valid' => static function( array &$appData, mixed &$argument ) use ( $entry ): void { $argument['withheld'][] = $entry(); },
+	'core key' => static function( array &$appData, mixed &$argument ) use ( $entry ): void { $argument['withheld'][] = $entry( [ 'key' => 'crm', 'id' => 'unanswered', 'label' => 'A package speaks for the core' ] ); },
+	'returns valid' => static function( array &$appData, mixed &$argument ) use ( $entry ): mixed { return [ 'project' => '00001', 'client' => 1, 'withheld' => [ $entry() ] ]; },
+	'nothing' => static function( array &$appData, mixed &$argument ): mixed { return null; },
+	'empty' => static function( array &$appData, mixed &$argument ): void { $argument['withheld'] = []; },
+];
+$sentence = \Nino\Modules\Crm\Surface\Texts::word( $a, 'veto.unanswered' );
+$unanswered = [ 'id' => 'unanswered', 'number' => $sentence ];
+$answers = [
+	'a listener that throws' => [ [ $listens['throws'] ], $unanswered, 1 ],
+	'one that returns a number' => [ [ $listens['five'] ], $unanswered, 1 ],
+	'one that returns false' => [ [ $listens['false'] ], $unanswered, 1 ],
+	'one that returns a text' => [ [ $listens['text'] ], $unanswered, 1 ],
+	'one that deletes the list' => [ [ $listens['deletes'] ], $unanswered, 1 ],
+	'one whose list is no list' => [ [ $listens['not a list'] ], $unanswered, 1 ],
+	'one whose entry has a key that is none' => [ [ $listens['bad key'] ], $unanswered, 0 ],
+	'one whose entry has an id that is none' => [ [ $listens['bad id'] ], $unanswered, 0 ],
+	'one whose entry is no entry' => [ [ $listens['no entry'] ], $unanswered, 0 ],
+	'one whose entry is under the key of the core' => [ [ $listens['core key'] ], $unanswered, 1 ],
+	'a valid listener and then one under the key of the core' => [ [ $listens['valid'], $listens['core key'] ], [ 'id' => 7, 'number' => 'Waits for the client' ], 0 ],
+	'a valid listener and then one that throws' => [ [ $listens['valid'], $listens['throws'] ], [ 'id' => 7, 'number' => 'Waits for the client' ], 1 ],
+	'a valid listener that returns its argument and then one that answers a number' => [ [ $listens['returns valid'], $listens['five'] ], [ 'id' => 7, 'number' => 'Waits for the client' ], 1 ],
+	'one that throws and then a valid one' => [ [ $listens['throws'], $listens['valid'] ], $unanswered, 1 ],
+	'one that answers nothing, and one with an empty list' => [ [ $listens['nothing'], $listens['empty'] ], 'none', 0 ],
+	'no listener' => [ [], 'none', 0 ],
+];
+$got = [];
+
+foreach( $answers as $label => [ $listeners, $expected, $warnings ] ) {
+	[ $status, $waits, $said ] = $ask( $listeners );
+	$got[$label] = $status === 200 && $waits === $expected && count( $said ) === $warnings && str_contains( implode( "\n", $said ), 'secretly' ) === false;
+}
+
+check( 'a listener of the hook of what is withheld that throws or answers in no form holds the files back: the entry of the core with the id unanswered and a sentence for the owner, one warning and never its message; a valid entry of an earlier listener goes first, a listener that answers nothing or has an empty list holds nothing back',
+	array_filter( $got, static fn( bool $one ): bool => $one === false ) === [] && $sentence !== '' && $sentence !== 'veto.unanswered' && count( $got ) === count( $answers ) );
+check( 'the warning of a listener that throws names the hook and the kind of the throwable and the one of a listener that answers in no form names the hook',
+	( static function() use ( $ask, $listens ): bool {
+		$thrown = $ask( [ $listens['throws'] ] )[2];
+		$five = $ask( [ $listens['five'] ] )[2];
+
+		return count( $thrown ) === 1 && str_contains( $thrown[0], \Nino\Modules\Crm\Projects::WITHHELD ) === true && str_contains( $thrown[0], 'RuntimeException' ) === true && str_contains( $thrown[0], 'secretly' ) === false
+			&& count( $five ) === 1 && str_contains( $five[0], \Nino\Modules\Crm\Projects::WITHHELD ) === true;
+	} )() );
+check( 'what holds the files back is the same for the rest of the request: a listener that throws is asked once however often the project is asked about, and the entry is the same each time',
+	( static function() use ( &$a, $ask, $listens ): bool {
+		$asked = 0;
+		$counting = static function( array &$appData, mixed &$argument ) use ( &$asked ): mixed { $asked++; throw new \LogicException( 'counted' ); };
+		[ , , , $direct ] = $ask( [ $counting ], static function() use ( &$a ): array {
+			return [ \Nino\Modules\Crm\Projects::waiting( $a, '00001', 1 ), \Nino\Modules\Crm\Projects::waiting( $a, '00001', 1 ), \Nino\Modules\Crm\Projects::waiting( $a, '00001', 2 ) ];
+		} );
+
+		return $asked === 2 && $direct[0] === $direct[1] && $direct[0]['key'] === 'crm' && $direct[0]['id'] === 'unanswered' && $direct[0]['detail'] === [] && $direct[2] === $direct[0];
+	} )() );
+check( 'a failure that ends the request is not swallowed by the question about what is withheld, and the listeners after it are not asked',
+	( static function() use ( &$a, $ask ): bool {
+		$later = 0;
+		$ending = static function( array &$appData, mixed &$argument ): mixed { throw new \Nino\Failure( 'the request ends', __FILE__, __LINE__ ); };
+		$after = static function( array &$appData, mixed &$argument ) use ( &$later ): mixed { $later++; return null; };
+		$kept = $a['./nino/callbacks'][\Nino\Modules\Crm\Projects::WITHHELD] ?? null;
+		unset( $a['./nino/callbacks'][\Nino\Modules\Crm\Projects::WITHHELD], $a['./crm/projects/lookups'] );
+		\Nino\Callbacks::registerCallback( $a, \Nino\Modules\Crm\Projects::WITHHELD, $ending );
+		\Nino\Callbacks::registerCallback( $a, \Nino\Modules\Crm\Projects::WITHHELD, $after );
+		$ended = false;
+		ninoWarnings();
+
+		try {
+			\Nino\Modules\Crm\Projects::waiting( $a, '00001', 1 );
+		}
+		catch( \Nino\Failure ) {
+			$ended = true;
+		}
+		finally {
+			unset( $a['./nino/callbacks'][\Nino\Modules\Crm\Projects::WITHHELD], $a['./crm/projects/lookups'] );
+
+			if( $kept !== null )
+				$a['./nino/callbacks'][\Nino\Modules\Crm\Projects::WITHHELD] = $kept;
+		}
+
+		return $ended === true && $later === 0 && ninoWarnings() === [];
+	} )() );
+check( 'the other questions to the listeners keep their way: a listener of the figures of the rows of a list that throws is not caught by what the question about the files does',
+	( static function() use ( &$a ): bool {
+		$kept = $a['./nino/callbacks'][\Nino\Modules\Crm\Projects::FIGURES] ?? null;
+		unset( $a['./nino/callbacks'][\Nino\Modules\Crm\Projects::FIGURES] );
+		\Nino\Callbacks::registerCallback( $a, \Nino\Modules\Crm\Projects::FIGURES, static function( array &$appData, mixed &$argument ): mixed { throw new \RuntimeException( 'figures' ); } );
+		$thrown = false;
+
+		try {
+			\Nino\Modules\Crm\Projects::list( $a );
+		}
+		catch( \RuntimeException ) {
+			$thrown = true;
+		}
+		finally {
+			unset( $a['./nino/callbacks'][\Nino\Modules\Crm\Projects::FIGURES] );
+
+			if( $kept !== null )
+				$a['./nino/callbacks'][\Nino\Modules\Crm\Projects::FIGURES] = $kept;
+		}
+
+		ninoWarnings();
+
+		return $thrown === true;
+	} )() );
 
 // The sentences of the panel that the core turns into codes, each asked as a request
 domSignIn( $a, 'scoped@example.org' );
@@ -2361,6 +2652,34 @@ check( 'a listener of the check of a save that breaks is no listener that said y
 	unset( $a['./crm-probe/steer'] );
 
 	return $answer[0] === 500 && ( $answer[1]['code'] ?? '' ) === 'crm_elements_failed' && \Nino\Elements::getElement( $a, '/crm-phases/check-breaks', 'de_DE' ) === false;
+} )() );
+check( 'a listener of the check of a save, of the news of a project and of the settings that returns a value that is no array - false, true, a number, a text - has not answered: the save is refused with 500 crm_elements_failed, the project is taken back whole, the settings are not written (500 crm_database), and one warning names the hook and the kind of the value, never the value', ( static function() use ( &$a ): bool {
+	$state = static fn(): array => [ array_column( \Nino\Elements::queryElements( $a, '/crm-projects', [], '*', [] ), '.uri' ), domCount( $a, 'logbook', 'kind = \'project-added\'' ), domCount( $a, 'project_states' ), domCount( $a, 'tasks' ) ];
+	$before = $state();
+	domPost( $a, 'crm/settings-save', [ 'seller_name' => 'Kept Ltd' ] );
+	$settings = static fn(): string => \Nino\Modules\Crm\Settings::get( $a, 'seller_name' );
+	$kept = $settings();
+	$seen = [];
+
+	foreach( [ 'false' => [ false, 'boolean' ], 'true' => [ true, 'boolean' ], 'a number' => [ 5, 'integer' ], 'a text' => [ 'sesame-seed', 'string' ] ] as $label => [ $value, $kind ] ) {
+		unset( $a['./crm-probe/told'] );
+		ninoWarnings();
+		$a['./crm-probe/steer'] = [ \Nino\Modules\Crm\Values::CHECK => [ 'return' => $value ] ];
+		$check = domPost( $a, 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'check-returns', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Check', 'order' => 9 ] ] );
+		$checkSaid = ninoWarnings();
+		$a['./crm-probe/steer'] = [ \Nino\Modules\Crm\Projects::ADDED => [ 'return' => $value ], \Nino\Modules\Crm\Settings\Api::SAVE => [ 'return' => $value ] ];
+		$project = domPost( $a, 'elements/save', [ 'type' => 'crm-projects', 'uri' => '', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Returns', 'client' => 'K-0001' ] ] );
+		$projectSaid = ninoWarnings();
+		$save = domPost( $a, 'crm/settings-save', [ 'seller_name' => 'Returned Ltd' ] );
+		$saveSaid = ninoWarnings();
+		unset( $a['./crm-probe/steer'] );
+		$said = static fn( array $lines, string $hook ): bool => count( $lines ) === 1 && str_contains( $lines[0], $hook ) === true && str_contains( $lines[0], $kind ) === true && str_contains( $lines[0], 'sesame' ) === false;
+		$seen[$label] = $check[0] === 500 && ( $check[1]['code'] ?? '' ) === 'crm_elements_failed' && \Nino\Elements::getElement( $a, '/crm-phases/check-returns', 'de_DE' ) === false && $said( $checkSaid, \Nino\Modules\Crm\Values::CHECK )
+			&& $project[0] === 500 && ( $project[1]['code'] ?? '' ) === 'crm_database' && $state() === $before && $said( $projectSaid, \Nino\Modules\Crm\Projects::ADDED )
+			&& $save[0] === 500 && ( $save[1]['code'] ?? '' ) === 'crm_database' && $settings() === $kept && $said( $saveSaid, \Nino\Modules\Crm\Settings\Api::SAVE );
+	}
+
+	return array_values( array_unique( $seen ) ) === [ true ] && count( $seen ) === 4;
 } )() );
 check( 'a project that the packages refuse when they are told of it is taken back for an account that may add projects and may not delete them: the answer is the 500 crm_database and no project is left', ( static function() use ( &$a ): bool {
 	$count = static function() use ( &$a ): int { return count( \Nino\Elements::queryElements( $a, '/crm-projects', [], '*', [] ) ); };
@@ -5852,7 +6171,7 @@ check( 'a delete that another window made stale, while a hold comes into being b
 
 	return domSaw( is_array( $said ) === true && array_slice( $said, 0, 2 ) === [ 409, 'elements_delete_changed' ] && \Nino\Modules\Crm\Projects::get( $r, $mr['p3'] ) !== null, [ $said ] );
 } )() );
-check( 'a hold that the question inside the transaction cannot be asked about - the listener of the package breaks - leaves the veto of the kernel as it is: 409 crm_elements_vetoed, the project and its rows stay, and no package is told', ( static function(): bool {
+check( 'a hold that the question inside the transaction cannot be asked about - the listener of the package breaks - is the hold of the core and the veto of the kernel stands: 409 crm_project_unanswered, the project and its rows stay, and no package is told', ( static function(): bool {
 
 	[ , $w, $r, $mr ] = domFilled( 'window-throw' );
 	$tasks = domCount( $r, 'tasks', 'project = \''. $mr['p3']. '\'' );
@@ -5863,7 +6182,51 @@ check( 'a hold that the question inside the transaction cannot be asked about - 
 	unset( $r['./crm-probe/steer'] );
 	ninoWarnings();
 
-	return domSaw( $status === 409 && ( $body['code'] ?? '' ) === 'crm_elements_vetoed' && $asked === 3 && \Nino\Modules\Crm\Projects::get( $r, $mr['p3'] ) !== null && domCount( $r, 'tasks', 'project = \''. $mr['p3']. '\'' ) === $tasks && count( $r['./crm-probe/told'][\Nino\Modules\Crm\Projects::REMOVED] ?? [] ) === 0, [ $status, $body['code'] ?? null, $asked ] );
+	return domSaw( $status === 409 && ( $body['code'] ?? '' ) === 'crm_project_unanswered' && $asked === 3 && \Nino\Modules\Crm\Projects::get( $r, $mr['p3'] ) !== null && domCount( $r, 'tasks', 'project = \''. $mr['p3']. '\'' ) === $tasks && count( $r['./crm-probe/told'][\Nino\Modules\Crm\Projects::REMOVED] ?? [] ) === 0, [ $status, $body['code'] ?? null, $asked ] );
+} )() );
+// The deletion of a client and the test phase ask the kernel to delete each project, and the kernel asks the holds: a listener that does not answer keeps a project, as a hold of a package does. The deletion of a client is journaled: what the kernel keeps is the answer
+// 500 crm_clients_delete_projects with the client gone, and the next press - with the listeners that answer - finishes it; the test phase ends the same way, stopped after its database step and finished by the next press. The preview does not ask the holds of the projects
+check( 'a listener of the holds that does not answer keeps the projects of a client that is deleted: the preview says it may go, the press is the 500 crm_clients_delete_projects with the client gone and its projects there, the number is not given away, and the same press with listeners that answer finishes the deletion', ( static function(): bool {
+
+	[ , , $r, $mr ] = domFilled( 'holds-erasure' );
+	$listener = static function( array &$appData, mixed &$argument ): mixed { return 5; };
+	$kept = $r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] ?? null;
+	$preview = domBody( $r, 'crm-clients/delete-preview', [ 'id' => $mr['a'] ] )['preview'] ?? [];
+	unset( $r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] );
+	\Nino\Callbacks::registerCallback( $r, \Nino\Modules\Crm\Projects::HOLDS, $listener );
+	ninoWarnings();
+	[ $status, $body ] = domPost( $r, 'crm-clients/delete', [ 'id' => $mr['a'], 'confirm' => 'K-0001' ] );
+	$warned = ninoWarnings();
+	$half = [ \Nino\Modules\Crm\Clients::get( $r, $mr['a'] ), \Nino\Modules\Crm\Projects::get( $r, $mr['p1'] ) !== null, \Nino\Modules\Crm\Projects::get( $r, $mr['p2'] ) !== null ];
+	unset( $r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] );
+
+	if( $kept !== null )
+		$r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] = $kept;
+
+	unset( $r['./crm-probe/told'] );
+	$finished = domAnswer( $r, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] );
+
+	return ( $preview['deletable'] ?? null ) === true && $status === 500 && ( $body['code'] ?? '' ) === 'crm_clients_delete_projects' && $half === [ null, true, true ] && count( $warned ) >= 1
+		&& $finished === '200 -' && \Nino\Modules\Crm\Projects::get( $r, $mr['p1'] ) === null && \Nino\Modules\Crm\Projects::get( $r, $mr['p2'] ) === null && \Nino\Modules\Crm\Projects::get( $r, $mr['p3'] ) !== null;
+} )() );
+check( 'the test phase with a listener of the holds that does not answer: the answer is the 500 crm_wipe_projects, the projects stay where the holds keep them, and the same press with listeners that answer finishes the run', ( static function(): bool {
+
+	[ , , $r, $mr ] = domFilled( 'holds-wipe' );
+	$kept = $r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] ?? null;
+	unset( $r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] );
+	\Nino\Callbacks::registerCallback( $r, \Nino\Modules\Crm\Projects::HOLDS, static function( array &$appData, mixed &$argument ): mixed { return 5; } );
+	ninoWarnings();
+	[ $status, $body ] = domPost( $r, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	ninoWarnings();
+	$left = [ \Nino\Modules\Crm\Projects::get( $r, $mr['p1'] ) !== null, \Nino\Modules\Crm\Projects::get( $r, $mr['p3'] ) !== null ];
+	unset( $r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] );
+
+	if( $kept !== null )
+		$r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] = $kept;
+
+	$finished = domAnswer( $r, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+
+	return $status === 500 && ( $body['code'] ?? '' ) === 'crm_wipe_projects' && $left === [ true, true ] && $finished === '200 -' && \Nino\Modules\Crm\Projects::get( $r, $mr['p1'] ) === null && \Nino\Modules\Crm\Projects::get( $r, $mr['p3'] ) === null;
 } )() );
 check( 'a project that is deleted goes with its rows, and the packages that keep something of it are told', ( static function() use ( &$a, $m, $rowsOf ): bool {
 	$status = domAnswer( $a, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $m['p3'], 'locale' => '*' ] );

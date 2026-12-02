@@ -25,6 +25,9 @@ namespace Nino\Modules\Crm {
 		/**	The templates of the band at the head of the mails, which the unit brings to the project	*/
 		public const array HEAD = [ 'crm-head', 'crm-head-word', 'crm-head-domain', 'crm-head-sign' ];
 
+		/**	The word a fix gives where the account that presses it lacks a right the fix needs: the press is refused as the other actions are (403 crm_setup_denied) and is no step that failed. The word is the contract of the packages: a fix gives it for this reason and for no other, and a package that is not allowed to say it gives another word	*/
+		public const string DENIED = 'permission';
+
 		/**	How long a mail may wait in the outbox before the status says nothing delivers it, in seconds	*/
 		private const int STUCK = 3600;
 
@@ -32,7 +35,7 @@ namespace Nino\Modules\Crm {
 		 *	Enter a line of the status
 		 *
 		 *	@param		array 		&$appData
-		 *	@param		array 		$spec					package (the key of the feature that enters it), key (lower case words joined by hyphens), rank (the order, 500 by default), state ([ class, method ]: ( array &$appData ): array), hint (a line that is only a hint; false) and fix (none, or [ class, method ]: ( array &$appData ): true|string)
+		 *	@param		array 		$spec					package (the key of the feature that enters it), key (lower case words joined by hyphens), rank (the order, 500 by default), state ([ class, method ]: ( array &$appData ): array), hint (a line that is only a hint; false) and fix (none, or [ class, method ]: ( array &$appData ): true|string - true, or the word that says why not; Status::DENIED where the account lacks a right the fix needs)
 		 *
 		 *	@return 	bool											false, with a warning, where the description is refused - a key another line has, a callable that is none - and nothing is entered
 		 */
@@ -171,12 +174,12 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	Mend one line: run its fix
+		 *	Mend one line: run its fix. A fix that needs a right the account may lack answers DENIED
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$key					The line, by name - never every line at once
 		 *
-		 *	@return 	true|string								true where it was mended; else why not: unknown (no such line), none (the line has no fix), failed
+		 *	@return 	true|string								true where it was mended; else why not: unknown (no such line), none (the line has no fix), failed, DENIED (the fix says that the account lacks a right it needs) or another word the fix gives
 		 */
 		public static function fix( array &$appData, string $key ): true|string {
 

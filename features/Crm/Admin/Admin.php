@@ -88,7 +88,7 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	Mend one line of the status: its fix, run by its name. A line that has no fix, and a line nobody entered, are refused; no line is mended that was not named
+		 *	Mend one line of the status: its fix, run by its name. A line that has no fix, and a line nobody entered, are refused; no line is mended that was not named. A fix that says the account lacks a right it needs (Status::DENIED) is the 403 crm_setup_denied
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -115,6 +115,8 @@ namespace Nino\Modules\Crm {
 				\Nino\Http::fail( $request, 409, 'the line has no fix', 'crm_setup_none', [], 'key' );
 			else if( $done === 'unreadable' )
 				\Nino\Http::fail( $request, 503, 'the projects cannot be read', 'crm_projects_unreadable' );
+			else if( $done === Status::DENIED )
+				\Nino\Http::fail( $request, 403, 'not allowed', 'crm_setup_denied', [ $key ], 'key' );
 			else if( $done !== true )
 				\Nino\Http::fail( $request, 500, 'the line could not be mended ('. $done. ')', 'crm_setup_step', [ $key ] );
 			else

@@ -991,6 +991,39 @@ check( 'a listener of a hook that throws is caught with one warning and has no a
 
 	return $answers === [ [ 'said' => 'one' ], null, [ 'said' => 'three' ] ] && count( $warned ) === 1 && str_contains( $warned[0], 'DomainException' ) === true && str_contains( $warned[0], 'secret' ) === false && $bad === 7;
 } )() );
+check( 'a listener of a hook that returns a value that is neither null nor an array - false, true, a number, a text, an object - has no answer: null stands in its place with a warning that names the hook and the kind of the value, never the value; a return of null is the argument as the listener left it, an array is the answer, a failure that ends the request is thrown on, and the answers keep the places of the listeners', ( static function() use ( &$c ): bool {
+
+	$values = [ 'false' => [ false, 'boolean' ], 'true' => [ true, 'boolean' ], 'a number' => [ 5, 'integer' ], 'a float' => [ 1.5, 'double' ], 'a text' => [ 'sesame-seed', 'string' ], 'an object' => [ new \ArrayObject( [ 'sesame' => 1 ] ), 'object' ] ];
+	$seen = [];
+
+	foreach( $values as $label => [ $value, $kind ] ) {
+
+		$hook = '/crm/test/value-'. substr( md5( $label ), 0, 6 );
+		\Nino\Callbacks::registerCallback( $c, $hook, static function( array &$appData, array &$argument ): array { return [ 'said' => 'one' ]; } );
+		\Nino\Callbacks::registerCallback( $c, $hook, static function( array &$appData, array &$argument ) use ( $value ): mixed { $argument['said'] = 'changed'; return $value; } );
+		\Nino\Callbacks::registerCallback( $c, $hook, static function( array &$appData, array &$argument ): mixed { $argument['said'] = 'by reference'; return null; } );
+		\Nino\Callbacks::registerCallback( $c, $hook, static function( array &$appData, array &$argument ): array { return [ 'said' => 'four' ]; } );
+		ninoWarnings();
+		$answers = \Nino\Modules\Crm\Api::asked( $c, $hook, [ 'said' => '' ] );
+		$warned = ninoWarnings();
+		$seen[$label] = $answers === [ [ 'said' => 'one' ], null, [ 'said' => 'by reference' ], [ 'said' => 'four' ] ] && count( $warned ) === 1 && str_contains( $warned[0], $hook ) === true && str_contains( $warned[0], $kind ) === true && str_contains( $warned[0], 'sesame' ) === false;
+	}
+
+	$hook = '/crm/test/value-failure';
+	$later = 0;
+	\Nino\Callbacks::registerCallback( $c, $hook, static function( array &$appData, array &$argument ): mixed { throw new \Nino\Failure( 'the request ends', __FILE__, __LINE__ ); } );
+	\Nino\Callbacks::registerCallback( $c, $hook, static function( array &$appData, array &$argument ) use ( &$later ): mixed { $later++; return []; } );
+	$ended = false;
+
+	try {
+		\Nino\Modules\Crm\Api::asked( $c, $hook, [] );
+	}
+	catch( \Nino\Failure ) {
+		$ended = true;
+	}
+
+	return array_values( array_unique( $seen ) ) === [ true ] && count( $seen ) === count( $values ) && $ended === true && $later === 0 && ninoWarnings() === [];
+} )() );
 check( 'the restore of an older copy: the counter of the ids is lifted to the one of the live file, whatever the copy says (a copy of this version brings its own counter, a copy of the version before has none), so that the first client made after it has an id above every id the file had given before - the one of a client that was deleted too - and a screen that still shows a client of before is told that there is none', ( static function(): bool {
 
 	[ , $home, $f ] = cwWorld( 'restored' );

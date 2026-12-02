@@ -28,7 +28,7 @@ namespace Nino\Modules\CrmFiles {
 	 *						FAIL CLOSED. A file is held where a listener cannot be trusted to have said no: it throws; it answers anything that is no array and is not null (null is no answer, which says no); it answers held with anything
 	 *						but true or false, or why with anything but a text; or it belongs to no package that is on. The last is read from the class of the listener (Register::owned(): a method [ class, method ] written down, public and static, declared in a file in the folder of
 	 *						a feature that is on and in its namespace) and never from a name: a listener that is a closure, a function or a class of no feature is none of a package. Such a refusal names the package where it can be told
-	 *						and says, in its sentence, what was the matter; it is never silent. The hook of Files itself is asked with Api::asked() nowhere here: that call takes an answer that is no array for the argument as it was given, which for a veto says no hold.
+	 *						and says, in its sentence, what was the matter; it is never silent. The hook of Files itself is asked with Api::asked() nowhere here: that call answers null, with a warning, for a listener that throws or returns what is neither null nor an array, and the caller of a veto refuses then; this class asks the listeners itself and holds the same way.
 	 *
 	 *	@package						Dape/Nino
 	 */

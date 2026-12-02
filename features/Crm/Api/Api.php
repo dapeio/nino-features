@@ -244,14 +244,15 @@ namespace Nino\Modules\Crm {
 		 *	What the listeners of a hook answer, each asked on its own: every one is handed the argument as it is built here, and what it returns, unless that is null, takes the place of its argument. What
 		 *	one listener makes of its argument is nothing of the others': a listener whose answer is none takes nothing away from the answer of another. A listener that throws is caught - a warning names the hook and the kind
 		 *	of the throwable, never its message - and its answer is none: null stands in its place in the list, so that the caller sees that a listener did not answer and decides, and a caller that asks for a veto
-		 *	refuses then (fail closed); a caller that only collects what is offered leaves null out. The name of the hook is a path of lower case words (/crm/element/check): any other is an InvalidArgumentException, and no
+		 *	refuses then (fail closed); a caller that only collects what is offered leaves null out. A return that is neither null nor an array (false, true, a number, a text, an object) is no answer either: the same
+		 *	null and a warning that names the hook and the kind of the value, never the value. A return of null is what the kernel's hooks allow - the argument as the listener left it - and stays an answer. The name of the hook is a path of lower case words (/crm/element/check): any other is an InvalidArgumentException, and no
 		 *	listener is asked
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$hook
 		 *	@param		array 		$args
 		 *
-		 *	@return 	array											The argument as each listener left it, in the order of the listeners; null for a listener that threw
+		 *	@return 	array											The argument as each listener left it, in the order of the listeners; null for a listener that threw or answered with a value that is no array
 		 *
 		 *	@throws		\InvalidArgumentException	The hook is no path of lower case words
 		 */
@@ -280,7 +281,15 @@ namespace Nino\Modules\Crm {
 					continue;
 				}
 
-				$answers[] = is_array( $returned ) === true ? $returned : $own;
+				// null is the contract of the kernel's hooks: the argument as the listener left it. Any other value that is no array (false, true, a number, a text, an object) is no answer
+				if( $returned !== null && is_array( $returned ) === false ) {
+					trigger_error( 'Crm: a listener of '. $hook. ' answered with a value of the kind '. gettype( $returned ). ' and has no answer', E_USER_WARNING );
+					$answers[] = null;
+
+					continue;
+				}
+
+				$answers[] = $returned ?? $own;
 			}
 
 			return $answers;

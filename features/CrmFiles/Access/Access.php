@@ -72,8 +72,8 @@ namespace Nino\Modules\CrmFiles {
 		}
 
 		/**
-		 *	Whether something holds the files of a project back from its client: a listener of the hook says so with an entry of the list withheld, or breaks - what it would have said is not known. This asks more strictly than Projects::waiting(), which takes a
-		 *	listener that throws or answers in no form for one that holds nothing back: here a listener that cannot be trusted to have said no holds the files back, since what is given cannot be taken back (fail closed)
+		 *	Whether something holds the files of a project back from its client: a listener of the hook says so with an entry of the list withheld, or breaks - what it would have said is not known. A listener that throws or answers in no form holds the files back
+		 *	here as it does in Projects::waiting() (fail closed: what is given cannot be taken back); this asks the listeners afresh each time, where waiting() keeps its answer for the rest of the request, and a release that cannot be taken back is not made on an answer that was kept
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$project

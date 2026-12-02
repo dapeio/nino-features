@@ -150,6 +150,9 @@ namespace Nino\Modules {
 			if( $how === 'junk' )
 				return 'Not A Reason';
 
+			if( $how === 'denied' )
+				return \Nino\Modules\Crm\Status::DENIED;
+
 			$appData['./crm-probe/state'] = 'ok';
 			$appData['./crm-probe/fixed'] = ( $appData['./crm-probe/fixed'] ?? 0 ) + 1;
 

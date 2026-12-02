@@ -1906,7 +1906,7 @@ ptAnswer( $pw, $pwAdmin, 'crm/settings-save', [ 'portal_host' => '' ] );
 // What the fix of the status keeps
 ptAsk( $pw, static fn( array &$a ): array => \Nino\Features::saveSettings( $a, 'members', [ 'paths' => [ '/other', '/second' ], 'start' => '/' ] ) );
 check( 'the fix of the line portal-members is refused to an account that may not manage Members, and the settings of Members are as they were',
-	ptAnswer( $pw, $pwSes['crm@example.org'], 'crm/setup', [ 'key' => 'portal-members' ] ) === '500 crm_setup_step' && ptAsk( $pw, static fn( array &$a ): mixed => \Nino\Features::setting( $a, 'members', 'paths', [] ) ) === [ '/other', '/second' ] );
+	ptAnswer( $pw, $pwSes['crm@example.org'], 'crm/setup', [ 'key' => 'portal-members' ] ) === '403 crm_setup_denied' && ptAsk( $pw, static fn( array &$a ): mixed => \Nino\Features::setting( $a, 'members', 'paths', [] ) ) === [ '/other', '/second' ] );
 ptAnswer( $pw, $pwAdmin, 'crm/setup', [ 'key' => 'portal-members' ] );
 check( 'the fix of the line portal-members adds the base to the paths of Members and keeps those that were there', ptAsk( $pw, static fn( array &$a ): mixed => \Nino\Features::setting( $a, 'members', 'paths', [] ) ) === [ '/other', '/second', '/portal' ] );
 
@@ -2137,8 +2137,8 @@ $fixLine = static fn( array $session ): array => array_values( array_filter( $st
 check( 'the line portal-members is red for everybody and offers its fix to an account that may manage Members only: the account of the CRM alone has no button, and the sentence of its line says that the right is the reason',
 	( $fixLine( $pwSes['crm@example.org'] )['state'] ?? '' ) === 'missing' && ( $fixLine( $pwSes['crm@example.org'] )['fixable'] ?? true ) === false && str_contains( (string) json_encode( $fixLine( $pwSes['crm@example.org'] ), JSON_UNESCAPED_UNICODE ), 'Recht, Members zu verwalten' ) === true
 	&& ( $fixLine( $pwAdmin )['state'] ?? '' ) === 'missing' && ( $fixLine( $pwAdmin )['fixable'] ?? false ) === true );
-check( '...and the press that is made all the same is the refusal the core gives for a fix that did not mend: nothing is written to the settings of Members',
-	ptAnswer( $pw, $pwSes['crm@example.org'], 'crm/setup', [ 'key' => 'portal-members' ] ) === '500 crm_setup_step' && ptAsk( $pw, static fn( array &$a ): mixed => \Nino\Features::setting( $a, 'members', 'paths', [] ) ) === [] );
+check( '...and the press that is made all the same is the refusal the core gives for a fix that lacks a right (403 crm_setup_denied): nothing is written to the settings of Members',
+	ptAnswer( $pw, $pwSes['crm@example.org'], 'crm/setup', [ 'key' => 'portal-members' ] ) === '403 crm_setup_denied' && ptAsk( $pw, static fn( array &$a ): mixed => \Nino\Features::setting( $a, 'members', 'paths', [] ) ) === [] );
 ptAnswer( $pw, $pwAdmin, 'crm/setup', [ 'key' => 'portal-members' ] );
 ptAsk( $pw, static fn( array &$a ): array => \Nino\Features::saveSettings( $a, 'members', [ 'paths' => [ '/other', '/second' ], 'start' => '/' ] ) );
 check( 'the row of an account at a client is the row of that account and that client: the account of the other client, an account that has no row and a client that has none are not it',

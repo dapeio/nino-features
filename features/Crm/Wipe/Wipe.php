@@ -21,6 +21,7 @@ namespace Nino\Modules\Crm {
 	 *							The runs are idempotent: a second one finds nothing and answers zeros. The steps after the database go one after the other - where one fails, the run stops there and answers what it was (a string), and a
 	 *							second press finishes the rest; the database step is the only one that is atomic. Where the data of a package that is gone is in the database (Db::orphans()), nothing is wiped: its tables may name the clients.
 	 *							A destructive call checks the right itself: the account holds the permission of the CRM and of every panel whose data goes along, or the answer is denied and nothing changes.
+	 *							A project that is held - by a package through the hook of the holds of a project, or by a listener of it that does not answer, which is a hold of the core - is not deleted by the kernel: the run stops after its database step with the 500 crm_wipe_projects, the projects stay, and the next press finishes the run once nothing holds them.
 	 *
 	 *	@package						Dape/Nino
 	 */

@@ -2648,6 +2648,17 @@ ninoWarnings();
 check( 'a fix that throws something that is no database failure is a 500 with the code of a step that failed and the name of the line - not a crash of the action - and one that gives a reason is the same 500 and says the reason', $broken[0] === 500 && $broken[1]['code'] === 'crm_setup_step' && $broken[1]['params'] === [ 'probe-line' ] && $brokenWarned === 1 && $reasoned[0] === 500 && $reasoned[1]['code'] === 'crm_setup_step'
 	&& str_contains( (string) ( $reasoned[1]['error'] ?? '' ), 'disk-full' ) === true && str_contains( (string) ( $broken[1]['error'] ?? '' ), 'breaks' ) === false );
 
+$pwRequest['./crm-probe/fix'] = 'denied';
+$fixedBefore = (int) ( $pwRequest['./crm-probe/fixed'] ?? 0 );
+ninoWarnings();
+$denied = $ask( 'crm/setup', [ 'key' => 'probe-line' ] );
+$deniedWarned = count( ninoWarnings() );
+$statusAfter = $ask( 'crm/status' );
+unset( $pwRequest['./crm-probe/fix'] );
+check( 'a fix that says the account lacks a right it needs is a 403 with a code of its own, the line it was asked for and the field, no warning and no step that failed; nothing is mended, and the status is still the screen',
+	$denied[0] === 403 && $denied[1]['code'] === 'crm_setup_denied' && $denied[1]['params'] === [ 'probe-line' ] && $denied[1]['field'] === 'key' && $deniedWarned === 0 && (int) ( $pwRequest['./crm-probe/fixed'] ?? 0 ) === $fixedBefore
+	&& $statusAfter[0] === 200 && isset( $statusAfter[1]['lines'] ) === true );
+
 // A file that is not the core's: the fix is a 500 with its code, and the file is as it was
 $foreignPanel = crmSandbox( 'crm6-panel-foreign' );
 \Nino\Features::activate( $foreignPanel, 'crm' );
@@ -3655,6 +3666,7 @@ Settings::ownerName|( array &$appData ): string
 Settings::readOnly|( array &$appData, string $key ): string
 Settings\Api::SAVE|const "/crm/settings/save"
 Status::add|( array &$appData, array $spec ): bool
+Status::DENIED|const "permission"
 Surface::addTexts|( array &$appData, string $directory, array $opts = [] ): bool
 Surface\Data::add|( array &$appData, array $source, array $opts = [] ): bool
 Surface\Scripts::add|( array &$appData, string $name, string $file, array $opts = [] ): bool
@@ -3765,7 +3777,7 @@ foreach( explode( "\n", $declared ) as $line ) {
 }
 
 check( 'the description says of the calls of the database what they are: a package is code with the rights of the kernel, and what Db::exec() and Db::pdo() let it write passes no check of the core', str_contains( $whole, 'with the rights of the kernel' ) === true && str_contains( $whole, 'Db::exec(), Db::pdo() - passes no check of the core' ) === true && str_contains( (string) substr( $described, (int) strpos( $described, '- Db::exec( array' ), 700 ), 'the tables of the core are not the package' ) === true );
-check( 'every call that the packages make of the core is declared in the description of the class with the signature php says - a public static method of that name, its parameters with their types, references and defaults, its type of answer - and every constant with its value: a signature that changes is a failure of this line, and so is a line of the description that is not what the code says ('. $seen. ' places)', $differ === [] && $seen === 122 );
+check( 'every call that the packages make of the core is declared in the description of the class with the signature php says - a public static method of that name, its parameters with their types, references and defaults, its type of answer - and every constant with its value: a signature that changes is a failure of this line, and so is a line of the description that is not what the code says ('. $seen. ' places)', $differ === [] && $seen === 123 );
 
 }
 catch( \Throwable $crash ) {
