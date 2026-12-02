@@ -555,12 +555,12 @@ function packageEntry( array &$appData, string $kind, string $key, array $files,
 			if( is_string( $font ) === false || in_array( $font, $fonts, true ) === true )
 				continue;
 
-			if( class_exists( '\\Nino\\Modules\\Themes\\Brand' ) === false ) {
-				$problems[] = $label. '/theme.json: names the font "'. $font. '" and this repository has no feature Themes, which says what a font of the system is';
+			if( class_exists( '\\Nino\\Modules\\Design\\Brand' ) === false ) {
+				$problems[] = $label. '/theme.json: names the font "'. $font. '" and this repository has no feature Design, which says what a font of the system is';
 				break;
 			}
 
-			if( isset( \Nino\Modules\Themes\Brand::SYSTEM[$font] ) === false )
+			if( isset( \Nino\Modules\Design\Brand::SYSTEM[$font] ) === false )
 				$fonts[] = $font;
 		}
 

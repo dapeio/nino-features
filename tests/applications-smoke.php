@@ -230,6 +230,8 @@ $order = $website['features'] ?? [];
 
 check( 'The application provides its own start page and lists Website start right behind Basis, the feature whose components its pages are made of', ( $website['start'] ?? '' ) === 'own' && array_search( 'websitestart', $order, true ) === array_search( 'basis', $order, true ) + 1 );
 
+check( 'The application switches on Design, behind Builder and Websitestart: the look of the project is set in a feature of its own', in_array( 'design', $order, true ) === true && array_search( 'design', $order, true ) > array_search( 'builder', $order, true ) && array_search( 'design', $order, true ) > array_search( 'websitestart', $order, true ) );
+
 $app = $project( 'applications-'. $appKey. '-wizard' );
 $dir = ninoSandboxDir( $app );
 $app['/nino/html/navs'] = \Nino\AppData::DEFAULTS['/nino/html/navs'];
