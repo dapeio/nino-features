@@ -849,7 +849,7 @@ function world( options ) {
 		{ key : 'header-landing', side : 'header', template : 'frame-header-landing', default : false, names : { de_DE : 'Landung', en_US : 'Landing' }, name : 'Landing', uses : 1, stamp : 'cc', last : 0, undo : false },
 		{ key : 'footer', side : 'footer', template : 'frame-footer', default : true, names : {}, name : '', uses : 4, stamp : 'bb', last : 0, undo : false } ];
 
-	const w = world( { list : answer( { frames : named, bridge : true } ) } );
+	const w = world( { list : answer( { frames : named, keep : true } ) } );
 
 	w.open('#builder');
 
@@ -857,7 +857,7 @@ function world( options ) {
 		w.rows().length === 3 && findAll( w.list, function( el ) { return el.dataset !== undefined && ( el.dataset.row === 'header' || el.dataset.row === 'header-landing' ) } ).length === 0 && w.frames.children.length === 0 );
 
 	// the frames are the tab #builder/frames of the pane, and a page called "frames" is a page, for the one who designs too: the word @frames is none of the panel's
-	const framesPage = world( { list : answer( { frames : named, bridge : true } ) } );
+	const framesPage = world( { list : answer( { frames : named, keep : true } ) } );
 
 	framesPage.open('#builder/builder/frames');
 	framesPage.panel.follow();
@@ -865,7 +865,7 @@ function world( options ) {
 	check( 'T. a page whose address is "frames" is opened by #builder/builder/frames, as any page - and the list of the pages is not replaced by the frames',
 		framesPage.requests.some( function( entry ) { return entry.action === 'builder/open' && entry.payload.template === 'page-frames' } ) === true && findAll( framesPage.list, function( el ) { return el.dataset !== undefined && el.dataset.row === 'footer' } ).length === 0 );
 
-	const word = world( { list : answer( { frames : named, bridge : true } ) } );
+	const word = world( { list : answer( { frames : named, keep : true } ) } );
 
 	word.open('#builder/builder/@frames');
 

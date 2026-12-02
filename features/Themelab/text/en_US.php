@@ -128,8 +128,6 @@ return [
 	'[[/_admin/error/themelab_changed]]'	=> 'The block was changed since you opened it.',
 	'[[/_admin/error/themelab_place_twice]]'	=> 'Two components of the block have the id “%s”. Give each its own.',
 	'[[/_admin/error/themelab_picture_own]]'	=> 'The picture for this place is none the block takes.',
-	'[[/_admin/error/themelab_picture_empty]]'	=> 'The file is empty.',
-	'[[/_admin/error/themelab_picture_type]]'	=> 'A block takes PNG, JPEG, WebP or SVG; a picture of that kind it does not.',
 	'[[/_admin/error/themelab_picture_name]]'	=> 'The name of the place is none.',
 	'[[/_admin/error/themelab_refused]]'	=> 'The block may not be changed like that. Reload the block and try again.',
 	'[[/_admin/error/themelab_tree]]'	=> 'What was sent is no block.',

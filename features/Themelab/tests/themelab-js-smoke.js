@@ -1223,10 +1223,10 @@ check( 'C2. the panel holds the place of the column before it draws the sheet an
 
 	chooser.files = [ { name : 'a.png' } ];
 	fire( chooser, 'change' );
-	answerOf( request( pic, 'themelab/picture' ), 200, { file : 'a'.repeat( 32 )+ '.png', type : 'png' } );
+	answerOf( request( pic, 'builder/picture' ), 200, { file : 'a'.repeat( 32 )+ '.png', type : 'png' } );
 
 	check( 'D. an own picture that is given to a place is a change of the draft - it stands in what the save sends, as the name of the staged file - and a place that has none is told so',
-		picSheet.extra.ownChosen[placed] === 'a'.repeat( 32 )+ '.png' && pic.builder.model.isDirty() === true && request( pic, 'themelab/picture' ).payload.name === placed && request( pic, 'themelab/picture' ).payload.key !== undefined );
+		picSheet.extra.ownChosen[placed] === 'a'.repeat( 32 )+ '.png' && pic.builder.model.isDirty() === true && request( pic, 'builder/picture' ).payload.name === placed && request( pic, 'builder/picture' ).payload.key !== undefined );
 
 	// the picture that was chosen is drawn in the page where the place is - from the file that was put aside, asked of the panel for this block - and the page the server drew is not touched
 	const picture = { attributes : { srcset : 'x 2x' }, setAttribute : function( name, value ) { this.attributes[name] = value }, removeAttribute : function( name ) { delete this.attributes[name] }, matches : function() { return true } };
@@ -1237,7 +1237,7 @@ check( 'C2. the panel holds the place of the column before it draws the sheet an
 	pic.builder.editor.paintOwn();
 	pic.builder.editor.paintOwn();
 
-	const asked = pic.requests.filter( function( entry ) { return entry.action === 'themelab/picture-show' } );
+	const asked = pic.requests.filter( function( entry ) { return entry.action === 'builder/picture-show' } );
 
 	answerOf( asked[0], 200, { url : 'data:image/png;base64,AAAA' } );
 
@@ -1263,14 +1263,14 @@ check( 'C2. the panel holds the place of the column before it draws the sheet an
 	pic.requests.length = 0;
 	chooser.files = [ { name : 'b.png' } ];
 	fire( chooser, 'change' );
-	answerOf( request( pic, 'themelab/picture' ), 200, { file : 'b'.repeat( 32 )+ '.png', type : 'png' } );
+	answerOf( request( pic, 'builder/picture' ), 200, { file : 'b'.repeat( 32 )+ '.png', type : 'png' } );
 
-	const replaced = request( pic, 'themelab/picture-drop' );
+	const replaced = request( pic, 'builder/picture-drop' );
 
 	pic.requests.length = 0;
 	pic.builder.model.discard();
 
-	const given = request( pic, 'themelab/picture-drop' );
+	const given = request( pic, 'builder/picture-drop' );
 
 	check( 'D. a picture that was put aside is let go of when another comes for the place and when the draft is given up: the server is asked to drop the file that is not wanted, and the draft has none chosen after',
 		replaced !== undefined && replaced.payload.files.join() === 'a'.repeat( 32 )+ '.png' && given !== undefined && given.payload.files.join() === 'b'.repeat( 32 )+ '.png' && Object.keys( picSheet.extra.ownChosen ).length === 0 );

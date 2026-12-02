@@ -44,8 +44,8 @@ return [
 				'de_DE' => 'Der Stift an einer Komponente und eine Zeile des Baums öffnen ihre Eigenschaften in einer Lightbox: Quelle, Inhalt, Aussehen und Erweitert (die Kennung), die letzten beiden für alle, die gestalten.',
 			],
 			'/_admin/builder/*' => [
-				'en_US' => 'The door /_admin/builder/manage is needed; content/* allows texts and pictures, design/* also designing, header and footer too; html there needs the right of Themelab.',
-				'de_DE' => 'Die Tür /_admin/builder/manage ist nötig; content/* erlaubt Texte und Bilder, design/* auch Gestalten, Kopf- und Fußbereich eingeschlossen; html dort braucht das Recht von Themelab.',
+				'en_US' => 'The door /_admin/builder/manage is needed; content/* allows texts and pictures, design/* also designing, header and footer too; html there needs the right /_admin/builder/develop.',
+				'de_DE' => 'Die Tür /_admin/builder/manage ist nötig; content/* erlaubt Texte und Bilder, design/* auch Gestalten, Kopf- und Fußbereich eingeschlossen; html dort braucht das Recht /_admin/builder/develop.',
 			],
 			'Header/footer' => [
 				'en_US' => 'The tab for the header and the footer: a table with search, New, Choose, Rename and Delete for whoever designs, Edit for one with a block, Save as block for one made of a block, and a note below.',
@@ -60,8 +60,8 @@ return [
 				'de_DE' => 'Woher Text, Adresse oder Bild einer Komponente kommen: ein Text, der da ist, oder ein neuer, ein fester Text, eine Seite, eine Adresse, ein Bildplatz oder ein Feld des Elements einer Schleife.',
 			],
 			'Take over into Own blocks …' => [
-				'en_US' => 'In the lightbox of the block, for whoever holds the right of Themelab: the block is kept as a block of the project and the page stays as it is; it is deleted in Themelab.',
-				'de_DE' => 'In der Lightbox des Blocks, für alle, die das Recht von Themelab haben: der Block wird als Block des Projekts abgelegt, die Seite bleibt, wie sie ist; gelöscht wird er in Themelab.',
+				'en_US' => 'In the lightbox of the block, where a feature answers /builder/keep for the account: the block is kept as a block of the project and the page stays as it is.',
+				'de_DE' => 'In der Lightbox des Blocks, wo ein Feature /builder/keep für das Konto beantwortet: der Block wird als Block des Projekts abgelegt, die Seite bleibt, wie sie ist.',
 			],
 			'New page …' => [
 				'en_US' => 'In the view #builder/builder/@new, for whoever designs and may write routes: names, addresses, menus and a first block make the template, routes, menu entry and words in one step.',
@@ -81,6 +81,10 @@ return [
 			],
 		],
 		'callbacks' => [
+			'/builder/keep' => [
+				'en_US' => 'A feature that keeps blocks answers it: with check set it says whether the account may keep one, without it it writes the block of the request with Builder\\Admin::adopt() and answers the request.',
+				'de_DE' => 'Ein Feature, das Blocks sichert, beantwortet ihn: mit check sagt es, ob das Konto einen sichern darf, ohne check schreibt es den Block der Anfrage mit Builder\\Admin::adopt() und beantwortet sie.',
+			],
 			'/nino/pages/removed' => [
 				'en_US' => 'When the kernel has removed a page, the Builder takes away what it kept of it: the last state and the drafts of its previews.',
 				'de_DE' => 'Hat der Kernel eine Seite entfernt, nimmt der Builder weg, was er von ihr hielt: den letzten Stand und die Entwürfe ihrer Vorschauen.',

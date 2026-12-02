@@ -1070,7 +1070,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		w.serve();
 
 		const adapter = {
-			panel : 'themelab', level : 'builder-page', template : 'page-home', name : 'Team', slug : 'home', dir : 'ltr', restore : false, sources : 'block', uploads : false,
+			panel : 'hosting', level : 'builder-page', template : 'page-home', name : 'Team', slug : 'home', dir : 'ltr', restore : false, sources : 'block', uploads : false,
 			call : function( action, payload, done, extra ) { w.panel.call( action, payload, done, extra ) },
 			base : function() { return { template : 'page-home', locale : 'de_DE' } },
 			go : function() {}, href : function( parts ) { return w.Nino.admin.router.href( 'builder', parts ) },
@@ -1318,6 +1318,55 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 		return { dialog : dialog, keys : findAll( dialog, function( el ) { return el.dataset !== undefined && el.dataset.key !== undefined } ).map( function( el ) { return el.dataset.key } ), controls : findAll( dialog, function( el ) { return /^(INPUT|TEXTAREA|SELECT)$/.test( el.tagName ) && el.type !== 'file' } ).length, close : function() { fire( dialog, 'close' ) } };
 	};
+
+	check( 'H. the list says whether the way to keep a block is open: the lightbox of a section has the button for an account that the list says may and none for one that it says may not', ( function() {
+		const buttonsOf = function( keep ) {
+
+			const w = opened( { list : answer( { keep : keep } ), page : pageAnswer( { tree : tree, level : 3, texts : texts, schemas : Object.assign( {}, pageAnswer().schemas, schemas ) } ) } );
+			const model = w.panel.model;
+			const at = model.state.top.findIndex( function( node ) { return node.n === 'section-wrap' } );
+
+			model.state.box = null;
+			model.openProperties( at, 'root', element('button'), function() {} );
+
+			return findAll( w.dialogs[w.dialogs.length - 1], function( el ) { return el.dataset !== undefined && el.dataset.key === 'block:own' } ).length;
+		};
+
+		return buttonsOf( true ) === 1 && buttonsOf( false ) === 0;
+	} )() );
+
+	check( 'H. the way to keep a block, pressed in the lightbox of a section, asks the action keep with the place of that block - the index of the section in the tree - and not with the place of nothing: the lightbox is shut when the dialog of the name asks, and the place is the one it had when the button was pressed', ( function() {
+		const x = ofLevel( 3 );
+		const at = x.S.top.findIndex( function( node ) { return node.n === 'section-wrap' } );
+
+		x.S.keep = true;
+		x.S.box = null;
+		x.model.openProperties( at, 'root', element('button'), function() {} );
+
+		const lightbox = x.w.dialogs[x.w.dialogs.length - 1];
+		const own = findAll( lightbox, function( el ) { return el.dataset !== undefined && el.dataset.key === 'block:own' } )[0];
+
+		if( own === undefined )
+			return false;
+
+		fire( own, 'click' );
+		fire( lightbox, 'close' );
+
+		const form = x.w.dialogs[x.w.dialogs.length - 1];
+		const name = findAll( form, function( el ) { return el.tagName === 'INPUT' && el.dataset !== undefined && el.dataset.key === 'own-name' } )[0];
+
+		if( form === lightbox || name === undefined )
+			return false;
+
+		name.value = 'Probe';
+		fire( name, 'input' );
+		x.w.requests.length = 0;
+		fire( form.querySelector('form') ?? form, 'submit' );
+
+		const asked = x.w.requests.filter( function( request ) { return request.action === 'builder/keep' } );
+
+		return asked.length === 1 && asked[0].payload.at === String( at ) && asked[0].payload.at !== '-1' && asked[0].payload.template === 'page-home' && asked[0].payload.key === 'probe';
+	} )() );
 
 	check( 'H. the account that may only write the content is given the words of the page and the alt of a picture as fields, and no other: no button that changes a source, no field for a fixed text, for the text of a tip or of a target, and no markup', ( function() {
 		const x = ofLevel( 1 );
@@ -1800,6 +1849,43 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 		return out === true && x.S.sheet === 'page';
 	} )() );
+	check( 'K. the pictures that a person puts aside for the places of a block go to the actions of this panel - picture, picture-show, picture-drop - with the key of the block the sheet names, whichever panel holds the sheet: none of the three goes through the adapter of the sheet, and none to an action of another panel', ( function() {
+		const x = sheet();
+		const draft = pageAnswer( { tree : [ { n : 'section-wrap', s : '', a : { id : 'karten' }, c : [ { t : '\n\t' }, { n : 'image', s : '~bild', a : {}, c : null }, { t : '\n' } ] } ], level : 3, schemas : Object.assign( {}, pageAnswer().schemas, { image : schema( 'Image', 'image', 'image' ) } ) } );
+
+		x.adapter.base = function() { return { key : 'karten', locale : x.S.locale } };
+		x.editor.open( x.adapter, draft );
+		x.S.extra = { own : {}, ownChosen : {}, details : { images : { bild : { placeholder : '/nino/placeholder/landscape', width : 800, height : 600, label : { de_DE : 'Bild', en_US : 'Picture' } } } } };
+		x.w.requests.length = 0;
+
+		const token = 'a'.repeat( 32 )+ '.png';
+		const asked = function( action ) { return x.w.requests.filter( function( request ) { return request.action === action } ) };
+
+		// the pictures that are not wanted are let go of
+		x.w.panel.model.dropStaged( [ token ] );
+
+		// the picture that was chosen is asked for, to be drawn where the place is
+		x.S.found = { all : [], blocks : [] };
+		x.S.extra.ownChosen = { bild : token };
+		x.w.panel.editor.paintOwn();
+
+		// a picture is chosen for a place: the lightbox of the image has the file field
+		x.editor.properties( x.S.top.findIndex( function( node ) { return node.n === 'section-wrap' } ), '1', element('button'), function() {} );
+
+		const box = x.w.dialogs[x.w.dialogs.length - 1];
+		const chooser = findAll( box, function( el ) { return el.tagName === 'INPUT' && el.type === 'file' } )[0];
+
+		if( chooser === undefined )
+			return false;
+
+		chooser.files = [ { name : 'a.png' } ];
+		fire( chooser, 'change' );
+
+		const own = [ 'picture', 'picture-show', 'picture-drop' ].map( function( name ) { return asked( 'builder/'+ name ) } );
+
+		return own.every( function( list ) { return list.length === 1 && list[0].payload.key === 'karten' } ) && own[0][0].payload.name === 'bild' && own[2][0].payload.files.join() === token && own[1][0].payload.file === token
+			&& x.sent.filter( function( entry ) { return /picture/.test( entry.action ) } ).length === 0 && x.w.requests.filter( function( request ) { return /picture/.test( request.action ) && request.action.indexOf('builder/') !== 0 } ).length === 0;
+	} )() );
 	check( 'K. a change in the lightbox of the sheet and Undo and Redo are the draft of the sheet - one step each - and the draft is told to the registry of the panel that owns the adapter; saving it is a request of the adapter, never an action of the pages', ( function() {
 		const x = sheet();
 
@@ -1925,7 +2011,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		Object.keys( inner( frameRows ) ).length >= 4 && JSON.stringify( inner( frameRows ) ) === JSON.stringify( inner( pageRows ) ) && frameDesign.S.frame === true && pageDesign.S.frame === false && frameDesign.S.level === 2 );
 	check( 'L. what is offered is what the server takes of a page, and of a frame the same: the call of html has the button that takes it away and no button that copies it, and the free text has the buttons of a locked piece',
 		html !== undefined && buttonsOf( html ).indexOf('remove') !== -1 && buttonsOf( html ).indexOf('copy') === -1 && buttonsOf( html ).length > 0 );
-	check( 'L. for the step that holds the right of Themelab too the call of html is a component like any other: it has the buttons of one, and what it holds is a row of its own',
+	check( 'L. for the step that holds the right to develop too the call of html is a component like any other: it has the buttons of one, and what it holds is a row of its own',
 		developHtml !== undefined && buttonsOf( developHtml ).length > 0 && develop.S.level === 3 && develop.rows().some( function( row ) { return row.dataset.id === '1.1.0' } ) === true );
 }
 

@@ -467,8 +467,8 @@
 	};
 
 	// A frame of the site kept as a block of the project: a name in each language, the short name the folder has - made of the name until it is written over - and a description. The
-	// block is the frame as it is SAVED: what is not saved in the editor is asked about first, and the frame is not changed. The right that writes an own block is the one of Themelab,
-	// whose action it is
+	// block is the frame as it is SAVED: what is not saved in the editor is asked about first, and the frame is not changed. The block is kept by whoever answers the hook of the blocks
+	// that are kept (see Modules\Builder::KEEP), through the action keep
 	const askAdopt = function( frame, opener ) {
 
 		clearFail();
@@ -500,7 +500,7 @@
 
 				const write = function( more ) {
 
-					Nino.admin.themelab.call( 'adopt', asked( values, more ), function( status, response ) {
+					call( 'keep', asked( values, more ), function( status, response ) {
 
 						if( status !== 200 ) {
 							refused( ctl, status, response, '/_admin/builder/error/frame-adopt' );
@@ -513,7 +513,7 @@
 				};
 
 				// Asked first, nothing written: which language lacks a text for which part - none is made up for it; the person fills them from the working language, or does not
-				Nino.admin.themelab.call( 'adopt', asked( values, { check : true } ), function( status, response ) {
+				call( 'keep', asked( values, { check : true } ), function( status, response ) {
 
 					if( status !== 200 ) {
 						refused( ctl, status, response, '/_admin/builder/error/frame-adopt' );
@@ -634,7 +634,7 @@
 			actions.push( Nino.adminUi.button( word('frame/undo'), function() { askUndo( frame ) }, { small : true, name : nameOf( 'undo', frame, title ) } ) );
 
 		// Kept as a block where the frame is made of one - the server applies the same rule to a request
-		if( frame.block === true && F.data.bridge === true && typeof Nino.admin.themelab === 'object' )
+		if( frame.block === true && F.data.keep === true )
 			actions.push( Nino.adminUi.button( word('frame/adopt'), function( event ) { askAdopt( frame, event.currentTarget ) }, { small : true, name : nameOf( 'adopt', frame, title ) } ) );
 
 		if( frame.default === false ) {
@@ -680,7 +680,7 @@
 		if( Nino.adminUi.tableModel.filter( rows, columns, F.query, searchText, shown ).some( function( row ) { return row.frame.free === true } ) === false )
 			return;
 
-		mount.insertBefore( el( 'p', 'nino-admin-hint builder-frames-hint', word('frame/html-hint')+ ( F.data.bridge === true && typeof Nino.admin.themelab === 'object' ? ' '+ word('frame/html-hint-adopt') : '' ) ), holder.nextSibling );
+		mount.insertBefore( el( 'p', 'nino-admin-hint builder-frames-hint', word('frame/html-hint')+ ( F.data.keep === true ? ' '+ word('frame/html-hint-adopt') : '' ) ), holder.nextSibling );
 	};
 
 	const render = function() {
@@ -805,8 +805,8 @@
 		const template = 'frame-'+ key;
 		const buttons = [ { key : 'frameblock', label : word( 'frame/insert-'+ side ), name : key === side ? word( 'frame/insert-'+ side ) : word( 'frame/insert-of-'+ side, title ), onPress : function() { askFrameBlock( adapter ) } } ];
 
-		// Kept as a block by the right that writes an own block - the one of Themelab, which is where the action is - and only where the list says the frame is made of a block
-		if( response.bridge === true && typeof Nino.admin.themelab === 'object' && entry !== undefined && entry.block === true )
+		// Kept as a block where the list says that the account may and the frame is made of a block
+		if( response.keep === true && entry !== undefined && entry.block === true )
 			buttons.push( { key : 'frameadopt', label : word('frame/adopt'), name : key === side ? word( 'frame/adopt-'+ side ) : word( 'frame/adopt-of-'+ side, title ), onPress : function() { Nino.admin.dirty.guard( [ TAB ], function() { askAdopt( entry, editor().state().view.bar.buttons.frameadopt ) } ) } } );
 
 		const adapter = {
@@ -861,7 +861,7 @@
 			// Whether the account may keep the frame as a block is the list's to say
 			const open = function() {
 
-				if( editor().open( adapterOf( key, Object.assign( { bridge : F.data !== null && F.data.bridge === true }, response ) ), response ) === false ) {
+				if( editor().open( adapterOf( key, Object.assign( { keep : F.data !== null && F.data.keep === true }, response ) ), response ) === false ) {
 
 					// A frame of the HTML template has no block for the editor to open: the list is shown, and it says what to do
 					go( [] );

@@ -29,7 +29,7 @@ $sandbox = ninoSandboxDir( $site );
 $site['./nino/filesystem/path'] = $root;
 $site['/nino/html/assets'] = [];
 $site['/nino/html/navs'] = [ 'main' ];
-$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections', '\\Nino\\Modules\\Builder', '\\Nino\\Modules\\Themelab' ];
+$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ];
 \Nino\Html::init( $site );
 \Nino\Features::registerComponents( $site );
 \Nino\Modules::callModules( $site, 'init' );
@@ -52,7 +52,7 @@ foreach( [ 'de_DE', 'en_US' ] as $locale )
 \Nino\Filesystem::putFileContent( $site, '/templates/page-contact.tpl', "<!-- nino:template-name Contact -->\n[template /templates/html-header]\n[template /templates/html-footer]\n" );
 $site['/nino/http/routes'] = [ 'GET://home' => [ 'uri' => '/home', 'body' => '[template /templates/page-home]' ], 'GET://contact' => [ 'uri' => '/contact', 'body' => '[template /templates/page-contact]' ] ];
 
-$LAB = \Nino\Modules\Themelab::PERM;
+$LAB = \Nino\Modules\Builder::DEVELOP;
 $DESIGN = [ '/_admin/builder/manage', '/_admin/builder/design/*' ];
 $as = static function( array &$site, string $who ) use ( $DESIGN, $LAB ): void { ninoUser( $site, $who. '@example.com', $who === 'designlab' ? array_merge( $DESIGN, [ $LAB ] ) : $DESIGN ); };
 $file = static fn( string $template ): string => (string) file_get_contents( ninoSandboxDir( $GLOBALS['site'] ). '/private/templates/'. $template. '.tpl' );

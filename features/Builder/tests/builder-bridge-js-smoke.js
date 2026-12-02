@@ -1,10 +1,10 @@
 /**
  *	Nino features
- *	builder-bridge-js-smoke.js	What the script and the style of the panel do since the extended view and the frames went to the editor of the blocks - read
+ *	builder-bridge-js-smoke.js	What the script and the style of the panel do since the extended view and the frames left the panel of the pages - read
  *															from their source, as the page that draws them is looked at in a browser:
  *
  *															A. the page has no extended view, no frames and no own-block drop; the old address of a block marks it in the page
- *															B. the way to the editor of the blocks is for the one who holds its right, and is the only way
+ *															B. the way to keep a block as a block of the project is for the account that a listener of the hook says may, and is the only way
  *															C. the work surface: the field of the pencil, the quiet hover, the place above a section, the roll under a pointer that stands still,
  *															   the background of a section and the pictures of the devices
  *															D. the lightbox: the dimmed area closes it and nothing else, the width of it is the width of the preview, the box of the widths
@@ -50,22 +50,19 @@ check( 'A2. the old address #builder/<page>/<block> opens the page with the bloc
 check( 'A3. the dialog "Insert block" has no button that takes a block of the project away, and the panel asks for no action that takes one: dead code, dead texts, dead actions are gone',
 	has( /blockdrop|askDrop|builder-tile-drop|insert\/drop|confirm\/drop/ ) === false && sheet.indexOf( 'builder-tile-drop' ) === -1 && /builder\/(blocksave|blockdrop|offer|notation)/.test( panelPhp ) === false
 	&& has( /api\( '(blocksave|blockdrop)'/ ) === false );
-check( 'A4. the words of what is gone are gone in both languages: Advanced, the frames of the list, the step of the development, the question of a drop - and the two files have the same keys',
-	[ 'label/advanced', 'label/frames', 'label/frames-edit', 'msg/no-advanced', 'scope/develop', 'scope/develop-edit', 'confirm/drop-title', 'insert/drop', 'msg/dropped' ].every( function( key ) { return word( de, key ) === '' && word( en, key ) === '' } ) );
+check( 'A4. the words of what is gone are gone in both languages: Advanced, the frames of the list, the old name of the step of the development, the way to open a block somewhere else, the question of a drop - and the two files have the same keys',
+	[ 'label/advanced', 'label/frames', 'label/frames-edit', 'msg/no-advanced', 'scope/develop-edit', 'confirm/drop-title', 'insert/drop', 'msg/dropped', 'own/edit' ].every( function( key ) { return word( de, key ) === '' && word( en, key ) === '' } ) );
 
-console.log( '\nB. The way to the editor of the blocks' );
+console.log( '\nB. The way to keep a block' );
 
-check( 'B1. a block of the page is taken as a block of the project - the page unchanged - or opened in the editor where it is built like one: both in the lightbox of the block, for the one who holds the right, and nowhere else',
-	has( /if\( rel === 'root' && S\.sheet === 'page' && S\.bridge === true \)/ ) === true && has( /own\/open/ ) === true && has( /S\.own\[box\.block\] !== undefined/ ) === true && has( /askBlocks\( 'adopt'/ ) === true && has( /api\( 'adopt'/ ) === false
-	&& has( /S\.bridge = data\.bridge === true/ ) === true && has( /S\.own = response\.own \?\? /) === true );
-check( 'B2. the way is asked about unsaved work first, and goes to the address of the block in the panel of the blocks - never to a block the page names itself',
-	has( /Nino\.admin\.dirty\.guard\( \[ 'builder' \], function\(\) \{ Nino\.admin\.router\.go\( 'themelab', \[ key \] \) \} \)/ ) === true && has( /editInBlocks\( S\.own\[box\.block\] \)/ ) === true );
+// The way to keep a block of a page - the button in the lightbox, the request keep with the place of the block - is held by builder-surface-js-smoke.js, which runs the panel
+
 check( 'B3. the rows of the header and the footer in the outline are a display - "applies to all pages" - and have a button to the editor of that frame, in the tab of the frames of this pane, for the one who designs',
 	has( /item\.kind === 'frame' && S\.level >= DESIGN && \( row\.key === '@header' \|\| row\.key === '@footer' \)/ ) === true && has( /key : 'frame-edit'/ ) === true && has( /'builder-frames', \[ choice === 'default' \|\| choice === 'none' \? side : side\+ '-'\+ choice \]/ ) === true );
-check( 'B3b. the way from the row of a frame in the outline of a page to the editor of that frame is the address of the tab of the frames: #builder-frames/header, #builder-frames/footer and #builder-frames/header-landing for the frame the page chooses - and the page has no way into Themelab for it',
-	has( /router\.go\( 'builder-frames', \[/ ) === true && has( /router\.go\( 'themelab', \[ '@frames'/ ) === false && has( /sideOfCall\( node \) === side/ ) === true );
-check( 'B4. the words of the two ways are in both languages and say what they do: "take over into own blocks", "open in Themelab"',
-	word( de, 'own/open' ).indexOf( 'Eigene Blocks' ) !== -1 && word( en, 'own/open' ).indexOf( 'Own blocks' ) !== -1 && word( de, 'own/edit' ).indexOf( 'Themelab' ) !== -1 && word( en, 'own/edit' ).indexOf( 'Themelab' ) !== -1 );
+check( 'B3b. the way from the row of a frame in the outline of a page to the editor of that frame is the address of the tab of the frames: #builder-frames/header, #builder-frames/footer and #builder-frames/header-landing for the frame the page chooses - and the page has no other way to a frame',
+	has( /router\.go\( 'builder-frames', \[/ ) === true && has( /\[ '@frames'/ ) === false && has( /sideOfCall\( node \) === side/ ) === true );
+check( 'B4. the word of the way is in both languages and says what it does: "take over into own blocks"',
+	word( de, 'own/open' ).indexOf( 'Eigene Blocks' ) !== -1 && word( en, 'own/open' ).indexOf( 'Own blocks' ) !== -1 );
 
 check( 'B4b. the question before a frame is replaced says what goes with it - its texts and links are replaced by those of the block - and what the way back does, in both languages and with the capital Du',
 	/Texte und Links/.test( word( de, 'frame/confirm-message-footer' ) ) === true && /Rückgängig/.test( word( de, 'frame/confirm-message-footer' ) ) === true && /\bDu\b/.test( word( de, 'frame/confirm-message-footer' ) ) === true && /texts and links/.test( word( en, 'frame/confirm-message-footer' ) ) === true && /Undo/.test( word( en, 'frame/confirm-message-footer' ) ) === true );
@@ -110,9 +107,9 @@ check( 'C6b. the window of the workbench rolled under a pointer that stands stil
 check( 'C7. the picture behind a section is set in the dialog of the section and has no button in the page: no "Edit background" - no text, no way, no call - and the one who writes the content keeps "Replace picture" where there is a picture',
 	has( /openBackground|backgroundRows|const BACKGROUND|bg\/edit|bg\/title|'sliders-horizontal'/ ) === false && has( /if\( S\.level < 2 \|\| rootSide\( nodeAt\( target\.path \) \?\? \{\} \) !== 'page' \)\s*behind\.push\( \{ target : target, element : element \} \);/ ) === true
 	&& word( de, 'bg/edit' ) === '' && word( en, 'bg/edit' ) === '' && word( de, 'bg/title' ) === '' && word( en, 'bg/title' ) === '' && has( /openProperties = function\( at, rel, opener, back \)/ ) === true );
-check( 'C8. a section is ONE flat list for the one who designs, in the order of the form: the id, the height, the variant, the ground, whether the picture shows, the picture, whether it is dimmed - then what the section has besides, and the way into the editor of the blocks under the list; each by the same control and the same step of the undo as in any other lightbox',
+check( 'C8. a section is ONE flat list for the one who designs, in the order of the form: the id, the height, the variant, the ground, whether the picture shows, the picture, whether it is dimmed - then what the section has besides, and the way to keep the block under the list; each by the same control and the same step of the undo as in any other lightbox',
 	has( /const flat = S\.level >= 2 && placing\(\) === false && rootSide\( now \) === 'page' && rel === 'root';/ ) === true
-	&& /const id = idRow\( rel, box \);[\s\S]*?push\( attribute\('height'\) \);[\s\S]*?variantField\( rel, node, schema[\s\S]*?push\( attribute\('ground'\) \);[\s\S]*?const shows = push\( attribute\('picture'\) \);[\s\S]*?contentRows\( rel, plan \)[\s\S]*?push\( attribute\('dim'\), about \);[\s\S]*?const bridge = bridgeRow\( rel, box \);/.test( script ) === true );
+	&& /const id = idRow\( rel, box \);[\s\S]*?push\( attribute\('height'\) \);[\s\S]*?variantField\( rel, node, schema[\s\S]*?push\( attribute\('ground'\) \);[\s\S]*?const shows = push\( attribute\('picture'\) \);[\s\S]*?contentRows\( rel, plan \)[\s\S]*?push\( attribute\('dim'\), about \);[\s\S]*?const kept = keepRow\( rel, box \);/.test( script ) === true );
 check( 'C9. what is about the picture of a section - the picture and whether it is dimmed - is not drawn where the picture does not show, and is there again with its values the moment it shows: hidden by the switch, never written by it; a section with no picture has "Add picture", and the place is made with the same step of the undo as the setting',
 	has( /about\.forEach\( function\( row \) \{ row\.hidden = \( relNode\( rel \)\.a \?\? \{\} \)\.picture === 'off' \} \);/ ) === true && has( /shows\.querySelector\('input'\)\.addEventListener\( 'change', sync \)/ ) === true
 	&& /\.builder-box-body \[hidden\] \{\s*display: none;/.test( sheet ) === true
@@ -130,8 +127,9 @@ check( 'D2. the width that is chosen in the lightbox is the width of the preview
 	has( /const showWidth = function\( device \)/ ) === true && has( /S\.view\.preview\.width\( device\.width \)/ ) === true && has( /S\.tools\.setWidth\( device\.width \)/ ) === true && has( /showWidth\( DEVICES\.find\( function\( device \) \{ return device\.width === value \} \) \)/ ) === true );
 check( 'D6. the wide column of the settings beside the preview is the workbench\'s: split() is given settingsWidth \'wide\' for a sheet that opens its properties in the column - the Blocks editors - and for no other, and the stylesheet of the feature has no rule of its own for the width of the column of a split',
 	has( /settingsWidth\s*: S\.adapter\.props === 'panel' \? 'wide' : undefined/ ) === true && /nino-admin-split--fill > \.nino-admin-split-grid \{\s*grid-template-columns/.test( sheet ) === false && /480px/.test( sheet ) === false );
-check( 'D7. a column too narrow for a label beside its field stacks them - the label over the field -, so that a choice is never cut: the label goes to the left of the field only where the column is 22 rem wide - the column is the one of the workbench, and the preview gives way - and the strip of the preview over the column of a narrow window is the one rule for it, in a container query of the split, for #builder-frames-app and #themelab-app',
-	/@container builder-props \(min-width: 22rem\) \{\s*\.builder-props \.nino-admin-field \{\s*display: grid;/.test( sheet ) === true && /@container nino-split \(max-width: 44rem\) \{[\s\S]*?:is\( #builder-frames-app, #themelab-app \) \.nino-admin-split--fill\.builder-props-live\[data-view="settings"\] > \.nino-admin-split-grid \{\s*grid-template-rows: 9rem minmax\(0, 1fr\);/.test( sheet ) === true );
+// A source reading of the stylesheet: the node harness lays nothing out, so the rule is held by what the file says
+check( 'D7. a column too narrow for a label beside its field stacks them - the label over the field -, so that a choice is never cut: the label goes to the left of the field only where the column is 22 rem wide - the column is the one of the workbench, and the preview gives way - and the strip of the preview over the column of a narrow window is the one rule for it, in a container query of the split, for #builder-frames-app and what hosts the editor of a block (.builder-hosted)',
+	/@container builder-props \(min-width: 22rem\) \{\s*\.builder-props \.nino-admin-field \{\s*display: grid;/.test( sheet ) === true && /@container nino-split \(max-width: 44rem\) \{[\s\S]*?:is\( #builder-frames-app, \.builder-hosted \) \.nino-admin-split--fill\.builder-props-live\[data-view="settings"\] > \.nino-admin-split-grid \{\s*grid-template-rows: 9rem minmax\(0, 1fr\);/.test( sheet ) === true );
 check( 'D3. the row of the devices has no caption on the screen and keeps its name for a screen reader; the inputs that the width switches share one quiet surface with it - and so does a setting that has one value for each width',
 	has( /el\( 'span', 'nino-admin-sr-only', word\('rows\/width'\) \)/ ) === true && has( /'builder-widths-group builder-widths-box'/ ) === true && has( /'nino-admin-field builder-widths-set builder-widths-box'/ ) === true
 	&& /\.builder-lightbox \.builder-widths-box \{[^}]*background: var\(--editor-bg\);/.test( sheet ) === true );
@@ -179,9 +177,6 @@ check( 'F299 T1. the button of a row of the tab of the header/footer says "Ausw�
 	word( de, 'frame/choose' ) === 'Auswählen' && word( en, 'frame/choose' ) === 'Choose' && word( de, 'frame/choose-of-header' ) === 'Kopfbereich „%s“ auswählen' && word( en, 'frame/choose-of-header' ) === 'Choose header “%s”' && word( de, 'frame/choose-footer' ) === 'Fußbereich auswählen'
 	&& word( de, 'frame/choose-title-header' ) === 'Kopfbereich wählen' && word( de, 'frame/choose-title-footer' ) === 'Fußbereich wählen' && word( en, 'frame/choose-title-header' ) === 'Choose header' && word( en, 'frame/choose-title-footer' ) === 'Choose footer'
 	&& has( /title\s*: word\( 'frame\/choose-title-'\+ side \)/ ) === true && /Nino\.adminUi\.button\( word\('frame\/choose'\)/.test( tabScript ) === true );
-
-check( 'F326 e. a row of the tab "Header/footer" has no button "Edit in Themelab": no call, no word, no name of it - the tab chooses, Themelab is where a header and a footer are written',
-	has( /frame\/themelab|\[ '@frames', frame\.key \]/ ) === false && word( de, 'frame/themelab' ) === '' && word( en, 'frame/themelab' ) === '' && word( de, 'frame/themelab-of' ) === '' && word( en, 'frame/themelab-of' ) === '' );
 
 console.log( '\nF312. The pane of the pages' );
 

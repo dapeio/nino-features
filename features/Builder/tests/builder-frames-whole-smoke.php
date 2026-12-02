@@ -56,7 +56,7 @@ $sandbox = ninoSandboxDir( $site );
 $site['./nino/filesystem/path'] = $root;
 $site['/nino/html/assets'] = [];
 $site['/nino/html/navs'] = [ 'main' ];
-$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections', '\\Nino\\Modules\\Builder', '\\Nino\\Modules\\Themelab' ];
+$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ];
 \Nino\Html::init( $site );
 \Nino\Features::registerComponents( $site );
 \Nino\Modules::callModules( $site, 'init' );
@@ -91,7 +91,7 @@ $page = static function( string $template ): string {
 
 	return \Nino\Html::renderSource( $GLOBALS['site'], '[template /templates/'. $template. ']' );
 };
-$LAB = \Nino\Modules\Themelab::PERM;
+$LAB = \Nino\Modules\Builder::DEVELOP;
 $develop = [ '/_admin/builder/manage', '/_admin/builder/design/*', $LAB ];
 $design = [ '/_admin/builder/manage', '/_admin/builder/design/*' ];
 ninoUser( $site, 'lab@example.com', $develop );

@@ -128,8 +128,6 @@ return [
 	'[[/_admin/error/themelab_changed]]'	=> 'Der Block wurde geändert, seit Du ihn geöffnet hast.',
 	'[[/_admin/error/themelab_place_twice]]'	=> 'Zwei Komponenten des Blocks haben die Kennung „%s“. Gib jeder ihre eigene.',
 	'[[/_admin/error/themelab_picture_own]]'	=> 'Das Bild für diesen Platz ist keins, das der Block annimmt.',
-	'[[/_admin/error/themelab_picture_empty]]'	=> 'Die Datei ist leer.',
-	'[[/_admin/error/themelab_picture_type]]'	=> 'Ein Block nimmt PNG, JPEG, WebP oder SVG; ein Bild dieser Art nicht.',
 	'[[/_admin/error/themelab_picture_name]]'	=> 'Der Name des Platzes ist keiner.',
 	'[[/_admin/error/themelab_refused]]'	=> 'Der Block darf so nicht geändert werden. Lade den Block neu und versuche es noch einmal.',
 	'[[/_admin/error/themelab_tree]]'	=> 'Das Gesendete ist kein Block.',

@@ -95,8 +95,8 @@ $about = [ 'de_DE' => 'Kopf der Website', 'en_US' => 'Head of the site' ];
 
 
 // the block of a header the project has of its own: the frame kept as a block
-[ $status, $made ] = fbCall( $site, 'themelab/adopt', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => $names, 'description' => $about ] );
-[ , $madeFoot ] = fbCall( $site, 'themelab/adopt', [ 'template' => 'frame-footer', 'key' => 'mein-fuss', 'name' => [ 'de_DE' => 'Mein Fuss', 'en_US' => 'My foot' ], 'description' => $about ] );
+[ $status, $made ] = fbCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => $names, 'description' => $about ] );
+[ , $madeFoot ] = fbCall( $site, 'builder/keep', [ 'template' => 'frame-footer', 'key' => 'mein-fuss', 'name' => [ 'de_DE' => 'Mein Fuss', 'en_US' => 'My foot' ], 'description' => $about ] );
 unset( $site['./nino/blocks/state'] );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -340,5 +340,46 @@ $beforeDark = fbSnapshot( $site );
 check( 'a header that the kernel lists and cannot read is listed with what it lacks, a new header that begins with it is 404 themelab_from_unknown at the field from, a copy of it is 404 themelab_unknown at the field key, and nothing is written',
 	( $listedDark['missing'] ?? [] ) !== [] && ( $listedDark['side'] ?? '' ) === 'header' && $darkNew === 404 && ( $darkNewBody['code'] ?? '' ) === 'themelab_from_unknown' && ( $darkNewBody['field'] ?? '' ) === 'from'
 	&& $darkDup === 404 && ( $darkDupBody['code'] ?? '' ) === 'themelab_unknown' && ( $darkDupBody['field'] ?? '' ) === 'key' && fbSnapshot( $site ) === $beforeDark );
+
+echo "\nH. A header and a footer kept as a block - this panel answers the hook of the Builder\n";
+
+// The Builder asks whoever answers /builder/keep: this panel says yes to the account that holds its right, and does what the Builder asks of it - the checks that are this panel's: the names, one in each language, the key a block has already, the right
+$shown = [];
+
+foreach( [ 'a designer' => [ '/_admin/builder/manage', '/_admin/builder/design/*' ], 'this panel alone' => [ \Nino\Modules\Themelab::PERM ], 'both' => [ \Nino\Modules\Themelab::PERM, '/_admin/builder/manage', '/_admin/builder/design/*' ] ] as $who => $perms ) {
+
+	ninoUser( $site, 'hook'. count( $shown ). '@example.com', $perms );
+	$shown[$who] = \Nino\Modules\Builder::keep( $site );
+}
+
+ninoUser( $site, 'plain-designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+$beforeKeep = fbSnapshot( $site );
+[ $designerKeep ] = fbCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'ohne-recht', 'name' => [ 'de_DE' => 'Ohne Recht', 'en_US' => 'Without right' ], 'description' => [] ] );
+ninoUser( $site, 'panel@example.com', [ \Nino\Modules\Themelab::PERM ] );
+[ $panelKeep ] = fbCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'ohne-tuer', 'name' => [ 'de_DE' => 'Ohne Tür', 'en_US' => 'Without door' ], 'description' => [] ] );
+// the door of the Builder is asked before this panel's checks are: an account that has no door is told 403 and not what is wrong with a key it names
+[ $panelTaken ] = fbCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'header-line', 'name' => [ 'de_DE' => 'Doppelt', 'en_US' => 'Twice' ], 'description' => [] ] );
+ninoUser( $site, 'lab@example.com', [ \Nino\Modules\Themelab::PERM, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+$sameNames = array_map( 'strval', (array) ( \Nino\Blocks::all( $site )['header-line']['name'] ?? [] ) );
+$asked = [
+	'a key a block has'			=> fbCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'header-line', 'name' => [ 'de_DE' => 'Neu A', 'en_US' => 'New A' ], 'description' => [] ] ),
+	'names a block has'			=> fbCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'noch-ein-kopf', 'name' => $sameNames, 'description' => [] ] ),
+	'markup in a name'			=> fbCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'noch-ein-kopf', 'name' => [ 'de_DE' => '<b>x</b>', 'en_US' => 'x' ], 'description' => [] ] ),
+	'no name'								=> fbCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'noch-ein-kopf', 'name' => [], 'description' => [] ] ),
+];
+
+check( 'this panel answers the hook of the Builder: it says yes to the account that holds its right - alone or with the rights of the Builder - and no to the one that designs; the one that designs is 403 and so is the one that holds this right and no door of the Builder, and nothing is written',
+	$shown === [ 'a designer' => false, 'this panel alone' => true, 'both' => true ] && $designerKeep === 403 && $panelKeep === 403 && $panelTaken === 403 && fbSnapshot( $site ) === $beforeKeep );
+
+check( 'the checks that are this panel\'s stand when a frame is kept through the Builder: a key that a block has is 409 themelab_taken at the field key, names that a block has are 409 themelab_name_taken, markup in a name and no name are 400 themelab_name - and nothing is written',
+	$asked['a key a block has'][0] === 409 && ( $asked['a key a block has'][1]['code'] ?? '' ) === 'themelab_taken' && ( $asked['a key a block has'][1]['field'] ?? '' ) === 'key' && $asked['names a block has'][0] === 409 && ( $asked['names a block has'][1]['code'] ?? '' ) === 'themelab_name_taken'
+	&& $asked['markup in a name'][0] === 400 && ( $asked['markup in a name'][1]['code'] ?? '' ) === 'themelab_name' && $asked['no name'][0] === 400 && ( $asked['no name'][1]['code'] ?? '' ) === 'themelab_name' && fbSnapshot( $site ) === $beforeKeep );
+
+// the action of this panel for the same thing is the same answer: it writes the block the Builder's action writes through the hook, with the same checks
+[ $direct, $directBody ] = fbCall( $site, 'themelab/adopt', [ 'template' => 'frame-footer', 'key' => 'fuss-direkt', 'name' => [ 'de_DE' => 'Fuss direkt', 'en_US' => 'Foot direct' ], 'description' => [] ] );
+[ $directTaken ] = fbCall( $site, 'themelab/adopt', [ 'template' => 'frame-footer', 'key' => 'fuss-direkt', 'name' => [ 'de_DE' => 'Fuss zwei', 'en_US' => 'Foot two' ], 'description' => [] ] );
+
+check( 'the action themelab/adopt of this panel is the answer it gives the hook, asked of it directly: the block is written - the files of an own block - and a key that a block has is 409',
+	$direct === 200 && ( $directBody['key'] ?? '' ) === 'fuss-direkt' && is_file( $sandbox. '/private/blocks/fuss-direkt/block.json' ) === true && $directTaken === 409 );
 
 ninoDone( $site );

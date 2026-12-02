@@ -28,8 +28,9 @@ namespace Nino\Modules\Themelab {
 	//	themelab/offer		what the register offers at a place of the tree of the sheet
 	//	themelab/notation	the notation of the block and of a component, as the template has them written
 	//	themelab/keys			the fields and the types a loop of the sheet is told by - and nothing of the texts or the pictures of the site, which a block does not read
-	//	themelab/adopt		a block of a page - or a frame of the site - as a block of the project, the page or the frame unchanged. The frames of the site themselves are written in the panel of the pages
-	//							(Builder, the tab Header/footer); what keeps a frame as a block is the right of this panel, which writes every own block
+	//	themelab/adopt		a block of a page - or a frame of the site - as a block of the project, the page or the frame as they are: what this panel answers to the hook of the Builder for the blocks that are kept
+	//							(keep()), asked of this panel itself. The frames of the site themselves are written in the panel of the pages (Builder, the tab Header/footer); what keeps a frame as a block is
+	//							the right of this panel, which writes every own block
 	//	themelab/tile			a draft of a page with one block in it, for the small picture of the block in the list
 	class Admin {
 
@@ -56,9 +57,6 @@ namespace Nino\Modules\Themelab {
 				'themelab/notation'	=> [ self::class, 'apiNotation' ],
 				'themelab/keys'			=> [ self::class, 'apiKeys' ],
 				'themelab/tile'			=> [ self::class, 'apiTile' ],
-				'themelab/picture'	=> [ self::class, 'apiPicture' ],
-				'themelab/picture-drop'	=> [ self::class, 'apiPictureDrop' ],
-				'themelab/picture-show'	=> [ self::class, 'apiPictureShow' ],
 				'themelab/adopt'		=> [ self::class, 'apiAdopt' ],
 				'themelab/export'		=> [ self::class, 'apiExport' ],
 				'themelab/import-check'	=> [ self::class, 'apiImportCheck' ],
@@ -95,15 +93,14 @@ namespace Nino\Modules\Themelab {
 
 			return match( $action ) {
 				'themelab/save'			=> 'Save Block '. $key( 'key' ),
-				'themelab/picture'	=> 'Upload Block Picture '. $key( 'key' ),
 				'themelab/saveas'		=> 'Save Block As '. $key( 'name' ),
+				'themelab/adopt'		=> 'Adopt '. ( \Nino\Modules\Builder\Store::side( \Nino\Admin\Admin::postString( $data, 'template' ) ) === null ? 'Block ' : 'Frame '. $key( 'template' ). ' As ' ). $key( 'key' ),
 				'themelab/create'		=> 'Create Block '. $key( 'name' ),
 				'themelab/duplicate'	=> 'Duplicate Block '. $key( 'key' ),
 				'themelab/rename'		=> 'Rename Block '. $key( 'key' ),
 				'themelab/remove'		=> 'Delete Block '. $key( 'key' ),
 				'themelab/export'		=> 'Export Blocks '. $key( 'key' ),
 				'themelab/import'		=> 'Import Blocks',
-				'themelab/adopt'		=> 'Adopt '. ( \Nino\Modules\Builder\Store::side( \Nino\Admin\Admin::postString( $data, 'template' ) ) === null ? 'Block ' : 'Frame '. $key( 'template' ). ' As ' ). $key( 'key' ),
 				default						=> '',
 			};
 		}
@@ -118,7 +115,7 @@ namespace Nino\Modules\Themelab {
 			if( $allowed === true ) {
 
 				Package::sweep();
-				self::_sweepStaged( $appData );
+				\Nino\Modules\Builder\Staged::sweep( $appData );
 			}
 
 			return $allowed;
@@ -945,7 +942,7 @@ namespace Nino\Modules\Themelab {
 				}
 
 				// A file that was put aside is the session's that did it and the block's it was for
-				if( is_string( $token ) === true && $token !== '' && ( $_SESSION[self::STAGED][$token]['key'] ?? null ) !== $key ) {
+				if( is_string( $token ) === true && $token !== '' && \Nino\Modules\Builder\Staged::holds( $key, $token ) === false ) {
 					self::_fail( $request, 403, 'the picture was put aside for another', 'themelab_picture_own', [ $place ], 'own' );
 					return;
 				}
@@ -955,9 +952,9 @@ namespace Nino\Modules\Themelab {
 
 				if( is_string( $token ) === true && $token !== '' ) {
 
-					$bytes = @file_get_contents( self::_staged( $appData ). $token );
+					$bytes = \Nino\Modules\Builder\Staged::read( $appData, $token );
 
-					if( is_string( $bytes ) === false ) {
+					if( $bytes === null ) {
 						self::_fail( $request, 400, 'the picture of the place is gone', 'themelab_picture_own', [ $place ], 'own' );
 						return;
 					}
@@ -977,204 +974,10 @@ namespace Nino\Modules\Themelab {
 			}
 
 			foreach( $chosen as $token )
-				if( is_string( $token ) === true && preg_match( '/^[a-f0-9]{32}\.(?:svg|webp|png|jpg)$/D', $token ) === 1 )
-					self::_letGo( $appData, $token );
+				if( is_string( $token ) === true && preg_match( \Nino\Modules\Builder\Staged::TOKEN, $token ) === 1 )
+					\Nino\Modules\Builder\Staged::letGo( $appData, $token );
 
 			self::_answer( $appData, $request, $key, $locale, true, (array) ( $made['filled'] ?? [] ) );
-		}
-
-		// Where the session keeps what it put aside: token => [ the block it was for, until when ]
-		private const string STAGED = 'nino_themelab_pictures';
-
-		/**
-		 *	The folder the pictures are in that a person chose for a place and did not save: files of an hour or less, made by apiPicture()
-		 */
-		private static function _staged( array &$appData ): string {
-			return (string) ( $appData['./nino/filesystem/contentpath'] ?? '' ). '/data/.preview/themelab-picture/';
-		}
-
-		/**
-		 *	A file that was put aside is let go of: the file and the session's note of it
-		 */
-		private static function _letGo( array &$appData, string $token ): void {
-
-			unset( $_SESSION[self::STAGED][$token] );
-
-			if( preg_match( '/^[a-f0-9]{32}\.(?:svg|webp|png|jpg)$/D', $token ) === 1 )
-				@unlink( self::_staged( $appData ). $token );
-		}
-
-		/**
-		 *	What was put aside and is old goes, whichever action of the panel is asked: the notes of the session that ran out, and the files of any session that nobody asked for in an hour
-		 */
-		private static function _sweepStaged( array &$appData ): void {
-
-			foreach( (array) ( $_SESSION[self::STAGED] ?? [] ) as $token => $note )
-				if( is_array( $note ) === false || (int) ( $note['until'] ?? 0 ) < time() )
-					self::_letGo( $appData, (string) $token );
-
-			foreach( (array) glob( self::_staged( $appData ). '*' ) as $old )
-				if( is_file( $old ) === true && filemtime( $old ) < time() - 3600 )
-					@unlink( $old );
-		}
-
-		/**
-		 *	A picture for the place of a block: the file is looked at as the kernel looks at a picture, and a raster picture is written anew by the kernel - nothing that was
-		 *	appended to it, no foreign data of it is kept - a svg is cleaned, and any other kind is refused here and not when the block is saved. It is kept apart, for this session and
-		 *	this block, until the block is saved. Nothing of the block is written; the answer is the name the save asks for
-		 */
-		public static function apiPicture( array &$appData, array &$request ): void {
-
-			if( self::_gate( $appData, $request ) === false )
-				return;
-
-			$data = \Nino\Admin\Admin::postData();
-			$key = self::_own( $appData, $request, \Nino\Admin\Admin::postString( $data, 'key' ) );
-
-			if( $key === null )
-				return;
-
-			$failure = \Nino\Admin\Admin::uploadError( $_FILES['file'] ?? null );
-
-			if( $failure !== null ) {
-				\Nino\Http::fail( $request, $failure['status'], $failure['error'], $failure['code'], $failure['params'] );
-				return;
-			}
-
-			$bytes = is_string( $_FILES['file']['tmp_name'] ?? null ) === true ? file_get_contents( $_FILES['file']['tmp_name'] ) : false;
-
-			if( $bytes === false ) {
-				\Nino\Http::fail( $request, 500, 'could not read upload', 'upload_server' );
-				return;
-			}
-
-			if( $bytes === '' ) {
-				\Nino\Http::fail( $request, 400, 'the file is empty', 'themelab_picture_empty' );
-				return;
-			}
-
-			if( str_starts_with( ltrim( $bytes ), '<' ) === true ) {
-
-				$bytes = \Nino\Images::cleanSvg( $bytes );
-
-				if( $bytes === null ) {
-					\Nino\Http::fail( $request, 400, 'the image was refused: svg', 'image_unreadable' );
-					return;
-				}
-
-				$kind = 'svg';
-			}
-			else {
-
-				$rejection = \Nino\Images::reject( $bytes );
-
-				if( $rejection !== null ) {
-					\Nino\Http::fail( $request, 400, 'the image was refused: '. $rejection['code'], $rejection['code'], $rejection['params'] );
-					return;
-				}
-
-				$size = \Nino\Images::size( $bytes );
-
-				// A block carries a png, a jpeg, a webp or a svg: another kind - a gif - is told so at once
-				if( $size === false || in_array( $size['type'], [ IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP ], true ) === false ) {
-					\Nino\Http::fail( $request, 400, 'a block takes no picture of that kind', 'themelab_picture_type' );
-					return;
-				}
-
-				// Written anew by the kernel, as every picture it is given is: the whole picture, upright, never larger than it was
-				$made = \Nino\Images::fit( $appData, $bytes, \Nino\Modules\Builder\Pictures::MAX_SIDE, \Nino\Modules\Builder\Pictures::MAX_SIDE, 'themelab-picture/'. bin2hex( random_bytes( 8 ) ) );
-				$again = $made === false ? false : \Nino\Images::read( $appData, $made );
-
-				if( $made !== false )
-					\Nino\Images::delete( $appData, $made );
-
-				// fit() makes the folder it writes into and the file only passes through it: the folder is not left behind empty (rmdir takes nothing that has a file in it)
-				@rmdir( \Nino\Filesystem::path( $appData, '/images/themelab-picture' ) );
-
-				if( $again === false || $again === '' ) {
-					\Nino\Http::fail( $request, 400, 'the image could not be processed', 'image_unreadable' );
-					return;
-				}
-
-				$bytes = $again;
-				$kind = str_starts_with( $bytes, "\x89PNG" ) === true ? 'png' : ( str_starts_with( $bytes, 'RIFF' ) === true ? 'webp' : 'jpg' );
-			}
-
-			$dir = self::_staged( $appData );
-			$token = bin2hex( random_bytes( 16 ) ). '.'. $kind;
-
-			if( ( is_dir( $dir ) === false && @mkdir( $dir, 0755, true ) === false && is_dir( $dir ) === false ) || file_put_contents( $dir. $token, $bytes ) === false ) {
-				\Nino\Http::fail( $request, 500, 'could not keep the picture', 'themelab_write' );
-				return;
-			}
-
-			$_SESSION[self::STAGED][$token] = [ 'key' => $key, 'until' => time() + 3600 ];
-
-			\Nino\Http::ok( $request, [ 'file' => $token, 'type' => $kind ] );
-		}
-
-		/**
-		 *	The picture that was put aside, for the preview of the editor: the bytes of the file as an address of data, to the session that put it aside and for the block it was for - no
-		 *	address of the site is made for it, and nothing is written
-		 */
-		public static function apiPictureShow( array &$appData, array &$request ): void {
-
-			if( self::_gate( $appData, $request ) === false )
-				return;
-
-			$data = \Nino\Admin\Admin::postData();
-			$key = self::_own( $appData, $request, \Nino\Admin\Admin::postString( $data, 'key' ) );
-
-			if( $key === null )
-				return;
-
-			$token = \Nino\Admin\Admin::postString( $data, 'file' );
-
-			if( preg_match( '/^[a-f0-9]{32}\.(?:svg|webp|png|jpg)$/D', $token ) !== 1 ) {
-				self::_fail( $request, 400, 'the picture of the place is none', 'themelab_picture_own', [ '' ], 'own' );
-				return;
-			}
-
-			if( ( $_SESSION[self::STAGED][$token]['key'] ?? null ) !== $key ) {
-				self::_fail( $request, 403, 'the picture was put aside for another', 'themelab_picture_own', [ '' ], 'own' );
-				return;
-			}
-
-			$bytes = @file_get_contents( self::_staged( $appData ). $token );
-
-			if( is_string( $bytes ) === false ) {
-				self::_fail( $request, 400, 'the picture of the place is gone', 'themelab_picture_own', [ '' ], 'own' );
-				return;
-			}
-
-			$mime = [ 'svg' => 'image/svg+xml', 'webp' => 'image/webp', 'png' => 'image/png', 'jpg' => 'image/jpeg' ][substr( $token, 33 )];
-
-			\Nino\Http::ok( $request, [ 'url' => 'data:'. $mime. ';base64,'. base64_encode( $bytes ) ] );
-		}
-
-		/**
-		 *	Pictures that were put aside and are not wanted - the draft was given up, the editor was left, another picture came for the place: let go of, those of this session and this block
-		 */
-		public static function apiPictureDrop( array &$appData, array &$request ): void {
-
-			if( self::_gate( $appData, $request ) === false )
-				return;
-
-			$data = \Nino\Admin\Admin::postData();
-			$key = self::_own( $appData, $request, \Nino\Admin\Admin::postString( $data, 'key' ) );
-
-			if( $key === null )
-				return;
-
-			$gone = 0;
-
-			foreach( is_array( $data['files'] ?? null ) === true ? array_slice( $data['files'], 0, 64 ) : [] as $token )
-				if( is_string( $token ) === true && ( $_SESSION[self::STAGED][$token]['key'] ?? null ) === $key ) {
-					self::_letGo( $appData, $token );
-					$gone++;
-				}
-
-			\Nino\Http::ok( $request, [ 'dropped' => $gone ] );
 		}
 
 		/**
@@ -1760,12 +1563,37 @@ namespace Nino\Modules\Themelab {
 		}
 
 		/**
-		 *	A block of a page - or a frame of the site - as a block of the project; the page and the frame are not changed. The right of this panel is what writes an own block, and so it is the
-		 *	right that keeps a frame as one: the door of the panel of the pages and its step ask for the page or the frame as they do for any request on it, so the right of this panel
-		 *	alone opens neither. What is asked here is what is a rule of this panel for any new block - the names, one of them in each language, no name of another block, a key no block has
-		 *	- and the rest is the Builder's: the page or the frame as it is saved, mapped by the one rule of the blocks. The request names a page or a frame and nothing of what is in it
+		 *	The answer of this panel to the hook /builder/keep (see \Nino\Modules\Builder::KEEP). Asked with check, whether the account may keep a block: it holds the right of this panel. Asked to
+		 *	keep one, the request the Builder passes is answered here: a block of a page - or a frame of the site - as a block of the project, the page and the frame not changed. The right of this
+		 *	panel is what writes an own block, and so it is the right that keeps a frame as one: the door of the panel of the pages and its step ask for the page or the frame as they do for any
+		 *	request on it, so the right of this panel alone opens neither. What is asked here is what is a rule of this panel for any new block - the names, one of them in each language, no name of
+		 *	another block, a key no block has - and the rest is the Builder's: the page or the frame as it is saved, mapped by the one rule of the blocks. The request names a page or a frame and
+		 *	nothing of what is in it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			&$event				What the Builder asks: check, and for the keeping the request of the action in request
+		 *
+		 *	@return 	void
 		 */
+		public static function keep( array &$appData, array &$event ): void {
+
+			if( ( $event['check'] ?? false ) === true ) {
+				$event['allowed'] = ( $event['allowed'] ?? false ) === true || \Nino\Auth::checkPermission( $appData, \Nino\Modules\Themelab::PERM ) === true;
+				return;
+			}
+
+			if( is_array( $event['request'] ?? null ) === false )
+				return;
+
+			$event['answered'] = true;
+			self::_keep( $appData, $event['request'] );
+		}
+
 		public static function apiAdopt( array &$appData, array &$request ): void {
+			self::_keep( $appData, $request );
+		}
+
+		private static function _keep( array &$appData, array &$request ): void {
 
 			if( self::_gate( $appData, $request ) === false )
 				return;

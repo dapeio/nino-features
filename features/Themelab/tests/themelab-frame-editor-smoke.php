@@ -99,7 +99,7 @@ $about = [ 'de_DE' => 'Kopf der Website', 'en_US' => 'Head of the site' ];
 $both = [ \Nino\Modules\Themelab::PERM, '/_admin/builder/manage', '/_admin/builder/design/*' ];
 $names = [ 'de_DE' => 'Mein Kopf', 'en_US' => 'My head' ];
 
-[ $adopted ] = feCall( $site, 'themelab/adopt', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => $names, 'description' => $names ] );
+[ $adopted ] = feCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => $names, 'description' => $names ] );
 unset( $site['./nino/blocks/state'] );
 $page = [ 'template' => 'page-home' ];
 
@@ -224,6 +224,26 @@ foreach( [ 'themelab/open' => [ 'key' => 'mein-kopf' ], 'themelab/save' => [ 'ke
 check( 'the right of this panel and the token of the session are what it takes: an account with the right of the Builder only and a request without the token are 403 on the sheet of a frame, its save and its texts of the site, and nothing is written',
 	$noRight === [ 403, 403, 403, 403 ] && array_unique( array_values( $tokenless ) ) === [ 403 ] && feSnapshot( $site ) === $snapshot );
 
+// what only this panel does for a block of a header or a footer: no call of html is offered in a block - the call of html is the development's in a frame of the site and a block is none -, the notation
+// of a component is answered for the block that is open, and the actions that a frame has are the Builder's: this panel has none of them
+[ , $offerBlock ] = feCall( $site, 'themelab/offer', [ 'tree' => [ [ 'n' => 'section-wrap', 's' => '', 'a' => [ 'id' => 'x' ], 'c' => [ [ 't' => "\n" ] ] ] ], 'at' => '0' ] );
+[ $notationStatus, $notationBody ] = feCall( $site, 'themelab/notation', [ 'tree' => $now['tree'], 'look' => [ 'block' => (string) $at, 'node' => (string) $at ] ] );
+
+check( 'the offer of a place in a block has no call of html - for the account that holds the right of this panel as for any - and the notation of a component of the block that is open is answered',
+	in_array( 'html', array_column( $offerBlock['offers'] ?? [], 'name' ), true ) === false && $notationStatus === 200 && ( $notationBody['notation']['node'] ?? '' ) !== '' );
+
+$frameFile = feFile( $sandbox. '/private/templates/frame-header.tpl' );
+$gone = [];
+
+foreach( [ 'open', 'preview', 'save', 'restore', 'blocks', 'block', 'tile', 'keys', 'variant', 'offer', 'notation', 'upload', 'unstage', 'create', 'rename', 'remove', 'adopt', 'list' ] as $action )
+	$gone['themelab/frame-'. $action] = feCall( $site, 'themelab/frame-'. $action, [ 'template' => 'frame-header', 'tree' => $now['tree'], 'texts' => [], 'base' => $now['stamp'], 'force' => true ] );
+
+[ $nowhere ] = feCall( $site, 'themelab/nowhere', [ 'template' => 'frame-header' ] );
+[ $nowhereFrames ] = feCall( $site, 'themelab/frames', [ 'locale' => 'en_US' ] );
+
+check( 'the frames of the site are the Builder\'s: this panel has no action for one - each name that it could have had answers as an action that never was does, and the file is as it was',
+	array_unique( array_map( static fn( array $answer ): int => $answer[0], array_values( $gone ) ) ) === [ $nowhere ] && $nowhereFrames === $nowhere && feFile( $sandbox. '/private/templates/frame-header.tpl' ) === $frameFile );
+
 echo "\nD. The texts of the site, and the picture\n";
 
 [ $keysStatus, $keys ] = feCall( $site, 'themelab/keys', [ 'key' => 'mein-kopf', 'kind' => 'text', 'query' => 'name' ] );
@@ -241,7 +261,7 @@ check( 'the picture of the block of a header is drawn for the side the kernel gi
 	$previewStatus === 200 && ( $preview['address'] ?? '' ) !== '' && ( $held['data']['side'] ?? '' ) === 'header' );
 
 // the footer is a block of a frame as well: its root is the footer, and the preview puts the quiet page over it
-[ $footerAdopted ] = feCall( $site, 'themelab/adopt', [ 'template' => 'frame-footer', 'key' => 'mein-fuss', 'name' => [ 'de_DE' => 'Mein Fuss', 'en_US' => 'My foot' ], 'description' => [ 'de_DE' => 'Fuss', 'en_US' => 'Foot' ] ] );
+[ $footerAdopted ] = feCall( $site, 'builder/keep', [ 'template' => 'frame-footer', 'key' => 'mein-fuss', 'name' => [ 'de_DE' => 'Mein Fuss', 'en_US' => 'My foot' ], 'description' => [ 'de_DE' => 'Fuss', 'en_US' => 'Foot' ] ] );
 unset( $site['./nino/blocks/state'] );
 [ $footerOpened, $footerOpen ] = feCall( $site, 'themelab/open', [ 'key' => 'mein-fuss' ] );
 [ $footerSaved, $footerAnswer ] = feCall( $site, 'themelab/save', [ 'key' => 'mein-fuss', 'tree' => $footerOpen['tree'] ?? [], 'texts' => $footerOpen['texts'] ?? [], 'base' => $footerOpen['stamp'] ?? '' ] );

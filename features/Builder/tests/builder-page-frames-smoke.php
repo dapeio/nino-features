@@ -53,7 +53,7 @@ $sandbox = ninoSandboxDir( $site );
 $site['./nino/filesystem/path'] = $root;
 $site['/nino/html/assets'] = [];
 $site['/nino/html/navs'] = [ 'main' ];
-$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections', '\\Nino\\Modules\\Builder' ];
+$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ];
 \Nino\Html::init( $site );
 \Nino\Features::registerComponents( $site );
 \Nino\Modules::callModules( $site, 'init' );
@@ -209,7 +209,7 @@ $content = [
 check( 'the step of the content changes no call of the frame - however the request is made - and has no choice, no picture and no scaffold to turn: 403 each, nothing is written; the page as it is saves',
 	$content === [ 403, 403, 403, 403, 403 ] && $sameSave === 200 && $file( 'page-home' ) === $beforeContent );
 
-ninoUser( $site, 'themelab@example.com', [ '/_admin/themelab/manage' ] );
+ninoUser( $site, 'other@example.com', [ '/_admin/other/manage' ] );
 $other = [ pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] )[0], pfCall( $site, 'builder/scaffold', [ 'side' => 'header' ] )[0] ];
 ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
 $snapshot = pfSnapshot( $site );

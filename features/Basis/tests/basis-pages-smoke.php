@@ -652,10 +652,10 @@ $traced = [];
 foreach( [ '/', '/contact' ] as $uri ) {
 
 	$appData = pagesBoot( $site, 'de_DE' );
-	ninoUser( $appData, 'trace@example.com', [ '/_admin/builder/manage' ] );
-	$token = \Nino\Preview::issue( $appData, 'builder', '/_admin/builder/manage', [] );
+	ninoUser( $appData, 'trace@example.com', [ '/_admin/probe/manage' ] );
+	$token = \Nino\Preview::issue( $appData, 'probe', '/_admin/probe/manage', [] );
 	\Nino\Callbacks::registerCallback( $appData, '/nino/http/request', static function( array &$appData, array &$request ): void {
-		\Nino\Preview::held( $appData, $request, 'builder', '/_admin/builder/manage' ) !== null && \Nino\Preview::trace( $appData );
+		\Nino\Preview::held( $appData, $request, 'probe', '/_admin/probe/manage' ) !== null && \Nino\Preview::trace( $appData );
 	} );
 	$request = \Nino\request( $appData, [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri. '?nino-preview='. $token, 'REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'example.com', 'HTTPS' => 'on' ] );
 	$traced[$uri] = (string) ( $request['/nino/http/response']['body'] ?? '' );

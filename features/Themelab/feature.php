@@ -36,7 +36,12 @@ return [
 				'de_DE' => 'Der Baum eines Blocks, sein Bild von der Website und die Eigenschaften jeder Komponente neben der Vorschau – mit Speichern, Speichern unter und den Schritten von Rückgängig.',
 			],
 		],
-		'callbacks' => [],
+		'callbacks' => [
+			'/builder/keep' => [
+				'en_US' => 'Answers the hook of the Builder for the blocks that are kept: an account with the right of this panel may keep a page or a header/footer as an own block, written with the checks of this panel.',
+				'de_DE' => 'Beantwortet den Hook des Builders für gesicherte Blocks: ein Konto mit dem Recht dieses Panels darf eine Seite oder einen Kopf-/Fußbereich als eigenen Block sichern, mit den Prüfungen dieses Panels.',
+			],
+		],
 		'install' => [],
 	],
 	'category'		=> 'ui',

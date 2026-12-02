@@ -295,12 +295,12 @@ $uploadAs = static function( array &$appData, string $bytes, string $name, strin
 	$path = $sandbox. '/upload-'. bin2hex( random_bytes( 4 ) );
 	file_put_contents( $path, $bytes );
 	$_FILES['file'] = [ 'name' => $name, 'type' => 'application/octet-stream', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => strlen( $bytes ) ];
-	$answer = placesCall( $appData, 'themelab/picture', [ 'key' => $block, 'name' => 'bild' ] );
+	$answer = placesCall( $appData, 'builder/picture', [ 'key' => $block, 'name' => 'bild' ] );
 	unset( $_FILES['file'] );
 
 	return $answer;
 };
-$staging = $sandbox. '/private/data/.preview/themelab-picture/';
+$staging = $sandbox. '/private/data/.preview/builder-picture/';
 $ownFiles = static fn( string $block ): array => array_map( 'basename', (array) glob( $sandbox. '/private/blocks/'. $block. '/images/bild.*' ) );
 [ $sent, $staged ] = $uploadAs( $site, $pngBytes. '<?php echo 1; ?>', 'a.png', $key );
 [ $hostile, $hostileStaged ] = $uploadAs( $site, '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script><rect width="9" height="9"/></svg>', 'b.svg', $key );
@@ -311,7 +311,7 @@ $ownFiles = static fn( string $block ): array => array_map( 'basename', (array) 
 
 check( 'a picture for a place is looked at and written anew - a png with a script appended to it is kept without it -, a svg with a script comes out cleaned, and a file that is no picture, a gif and an empty file are refused with a sentence of their own at once; nothing of the block is written',
 	$sent === 200 && in_array( $staged['type'] ?? '', [ 'png', 'webp', 'jpg' ], true ) === true && str_contains( (string) file_get_contents( $staging. $staged['file'] ), '<?php' ) === false && $hostile === 200 && ( $hostileStaged['type'] ?? '' ) === 'svg'
-	&& $nothing >= 400 && $gif === 400 && ( $gifBody['code'] ?? '' ) === 'themelab_picture_type' && $empty === 400 && ( $emptyBody['code'] ?? '' ) === 'themelab_picture_empty' && $ownFiles( $key ) === []
+	&& $nothing >= 400 && $gif === 400 && ( $gifBody['code'] ?? '' ) === 'builder_stage_type' && $empty === 400 && ( $emptyBody['code'] ?? '' ) === 'builder_stage_empty' && $ownFiles( $key ) === []
 	&& str_contains( (string) file_get_contents( $staging. $hostileStaged['file'] ), 'script' ) === false );
 
 // the file is the session's and the block's: another block, or another session, puts nothing of it in
@@ -339,17 +339,14 @@ check( 'a save that fails - 400 or 403 - keeps the picture that was put aside: i
 	in_array( $failed, [ 400, 403 ], true ) && is_file( $staging. $staged['file'] ) === true && placesSnapshot( $site ) === $beforeFailing );
 
 // and so does one that fails when the kernel looks at the picture - the file is there, a bad picture the kernel refuses, and the one that is good takes its place
-$token = str_repeat( 'c', 32 ). '.png';
-file_put_contents( $staging. $token, 'this is no png' );
-$_SESSION['nino_themelab_pictures'][$token] = [ 'key' => $key, 'until' => time() + 3600 ];
+$token = (string) \Nino\Modules\Builder\Staged::put( $site, $key, 'this is no png', 'png' );
 $beforeBad = placesSnapshot( $site );
 [ $bad ] = placesCall( $site, 'themelab/save', [ 'key' => $key, 'tree' => $draft['tree'], 'texts' => $draft['texts'], 'own' => [ 'bild' => $token ], 'base' => $draft['stamp'], 'force' => true ] );
 
 check( 'a save that the kernel refuses for the picture - 400 - keeps the file that was put aside for the next save, and nothing is written',
 	$bad === 400 && is_file( $staging. $token ) === true && placesSnapshot( $site ) === $beforeBad );
 
-@unlink( $staging. $token );
-unset( $_SESSION['nino_themelab_pictures'][$token] );
+\Nino\Modules\Builder\Staged::letGo( $site, $token );
 
 [ $made ] = placesCall( $site, 'themelab/save', [ 'key' => $key, 'tree' => $draft['tree'], 'texts' => $draft['texts'], 'own' => [ 'bild' => $staged['file'] ], 'base' => $draft['stamp'] ] );
 [ , $after ] = placesCall( $site, 'themelab/open', [ 'key' => $key ] );
@@ -398,26 +395,27 @@ check( 'a place that is told "none" has no picture of its own any more: the file
 
 // what was put aside and is not wanted goes: the draft that is given up lets go of it - of this block, of this session - and whatever is old goes at the next action of the panel, whichever it is
 [ , $again ] = $uploadAs( $site, $pngBytes, 'f.png', $key );
-[ $dropElsewhere ] = placesCall( $site, 'themelab/picture-drop', [ 'key' => $other['key'], 'files' => [ $again['file'] ] ] );
+[ $dropElsewhere ] = placesCall( $site, 'builder/picture-drop', [ 'key' => $other['key'], 'files' => [ $again['file'] ] ] );
 $keptElsewhere = is_file( $staging. $again['file'] ) === true;
-[ $dropped, $droppedBody ] = placesCall( $site, 'themelab/picture-drop', [ 'key' => $key, 'files' => [ $again['file'], '../x', 7 ] ] );
+[ $dropped, $droppedBody ] = placesCall( $site, 'builder/picture-drop', [ 'key' => $key, 'files' => [ $again['file'], '../x', 7 ] ] );
 $old = $staging. str_repeat( 'b', 32 ). '.png';
 file_put_contents( $old, 'old' );
 touch( $old, time() - 4 * 3600 );
 placesCall( $site, 'themelab/list' );
+$sweptByList = is_file( $old ) === false;
 
 [ , $shown ] = $uploadAs( $site, $pngBytes, 'g.png', $key );
-[ $show, $showBody ] = placesCall( $site, 'themelab/picture-show', [ 'key' => $key, 'file' => $shown['file'] ] );
-[ $showElsewhere ] = placesCall( $site, 'themelab/picture-show', [ 'key' => $other['key'], 'file' => $shown['file'] ] );
-[ $showNone ] = placesCall( $site, 'themelab/picture-show', [ 'key' => $key, 'file' => '../x' ] );
-[ $showGone ] = placesCall( $site, 'themelab/picture-show', [ 'key' => $key, 'file' => str_repeat( 'c', 32 ). '.png' ] );
-placesCall( $site, 'themelab/picture-drop', [ 'key' => $key, 'files' => [ $shown['file'] ] ] );
+[ $show, $showBody ] = placesCall( $site, 'builder/picture-show', [ 'key' => $key, 'file' => $shown['file'] ] );
+[ $showElsewhere ] = placesCall( $site, 'builder/picture-show', [ 'key' => $other['key'], 'file' => $shown['file'] ] );
+[ $showNone ] = placesCall( $site, 'builder/picture-show', [ 'key' => $key, 'file' => '../x' ] );
+[ $showGone ] = placesCall( $site, 'builder/picture-show', [ 'key' => $key, 'file' => str_repeat( 'c', 32 ). '.png' ] );
+placesCall( $site, 'builder/picture-drop', [ 'key' => $key, 'files' => [ $shown['file'] ] ] );
 
 check( 'the picture that was put aside is shown to the preview of the editor as an address of data - for the session and the block it was for only: another block 403, a name that is none 400, a file nobody put aside 403 - and the site has no address for it',
-	$show === 200 && str_starts_with( (string) ( $showBody['url'] ?? '' ), 'data:image/' ) === true && base64_decode( substr( (string) $showBody['url'], strpos( (string) $showBody['url'], ',' ) + 1 ) ) !== '' && $showElsewhere === 403 && $showNone === 400 && $showGone === 403 && is_dir( \Nino\Filesystem::path( $site, '/images/themelab-picture' ) ) === false );
+	$show === 200 && str_starts_with( (string) ( $showBody['url'] ?? '' ), 'data:image/' ) === true && base64_decode( substr( (string) $showBody['url'], strpos( (string) $showBody['url'], ',' ) + 1 ) ) !== '' && $showElsewhere === 403 && $showNone === 400 && $showGone === 403 && is_dir( \Nino\Filesystem::path( $site, '/images/builder-picture' ) ) === false );
 
 check( 'a picture that was put aside and is not wanted is let go of by the draft that is given up - only by the block and the session it was for - and a file that is old goes at the next action of the panel, whichever it is',
-	$dropElsewhere === 200 && $keptElsewhere === true && $dropped === 200 && ( $droppedBody['dropped'] ?? 0 ) === 1 && is_file( $staging. $again['file'] ) === false && is_file( $old ) === false );
+	$dropElsewhere === 200 && $keptElsewhere === true && $dropped === 200 && ( $droppedBody['dropped'] ?? 0 ) === 1 && is_file( $staging. $again['file'] ) === false && $sweptByList === true );
 
 }
 

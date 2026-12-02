@@ -38,8 +38,8 @@ const words = {
 	de : fills( path.relative( root, path.join( featureDir, 'text/de_DE.php' ) ) ),
 };
 const workbench = fills('_admin/text/en_US.php');
-// The words of the panel of the blocks too: its sentences for what it refuses are on the page when the tab asks it to keep a frame as a block
-const themelab = fills( path.relative( root, path.join( featureDir, '../Themelab/text/en_US.php' ) ) );
+// The sentence of a code that the one who answers the hook of the blocks that are kept refuses with: it is its own, on the page with its panel, and the tab says it as any code of the server
+const foreign = { '/_admin/error/probe_taken': 'The short name “%s” is taken by another block.' };
 
 /** The words of the panel by their keys: a test asks for the fill and never writes the sentence */
 const W = function( key, ...params ) { return String( words.en['/_admin/builder/'+ key] ).replace( /%[sdn]/g, function() { return String( params.shift() ) } ) };
@@ -62,12 +62,12 @@ const CHOSEN = FRAMES.map( function( frame ) { return frame.key === 'header' ? O
 /** The answer of the list of the frames */
 const answer = function( extra ) {
 
-	return Object.assign( { frames : FRAMES, bridge : true, develop : false, native : 'de_DE', locales : LOCALES, level : 2, contentLocale : 'de_DE', dir : '', dim : 'frame' }, extra ?? {} );
+	return Object.assign( { frames : FRAMES, keep : true, develop : false, native : 'de_DE', locales : LOCALES, level : 2, contentLocale : 'de_DE', dir : '', dim : 'frame' }, extra ?? {} );
 };
 
 /** A block the dialog offers */
 const entry = function( key, source, kind, label, extra ) {
-	return Object.assign( { key : key, name : key, description : '', category : 'header', origin : { kind : kind, label : label }, own : kind === 'project', source : source, applied : false, off : null }, extra ?? {} );
+	return Object.assign( { key : key, name : key, description : '', category : 'header', origin : { kind : kind, label : label }, own : kind === 'project', source : source, off : null }, extra ?? {} );
 };
 
 /**
@@ -176,7 +176,7 @@ function world( options ) {
 	const Nino = {
 		dir : '/site',
 		events : { bindCallback : function() {} },
-		content : { getText : function( key ) { return ( options.lang === 'de-DE' ? words.de[key] : words.en[key] ) ?? themelab[key] ?? workbench[key] ?? '' } },
+		content : { getText : function( key ) { return ( options.lang === 'de-DE' ? words.de[key] : words.en[key] ) ?? foreign[key] ?? workbench[key] ?? '' } },
 		http : { sendRequest : function( uri, method, callback, data ) { requests.push( { action : data.action, payload : JSON.parse( data.data ), callback : callback } ) } },
 		admin : { touch : function() {}, router : router, dirty : dirty, workLocale : locale },
 	};
@@ -217,8 +217,6 @@ function world( options ) {
 	editor.call = function( action, payload, done ) { requests.push( { action : 'editor:'+ action, payload : payload, callback : function( reply ) { done( reply.status, reply.responseJSON ) } } ) };
 	editor.replace = function() { return true };
 
-	Nino.admin.themelab = { call : function( action, payload, done ) { requests.push( { action : 'themelab/'+ action, payload : payload, callback : function( reply ) { done( reply.status, reply.responseJSON ) } } ) } };
-
 	load( path.relative( root, path.join( featureDir, 'assets/admin-frames.js' ) ), context );
 
 	const w = {
@@ -252,7 +250,7 @@ function world( options ) {
 					w.reply( 200, { template : request.payload.template, frame : true, side : request.payload.template.indexOf('footer') !== -1 ? 'footer' : 'header', tree : [], contentLocale : 'de_DE', dir : '', stamp : 'aa', level : 2 } );
 				else if( [ 'builder/frame-create', 'builder/frame-rename', 'builder/frame-remove', 'builder/framechoose', 'builder/framerestore' ].indexOf( request.action ) !== -1 )
 					w.reply( 200, { key : 'header-new', template : 'frame-header-new', side : 'header' } );
-				else if( request.action === 'themelab/adopt' )
+				else if( request.action === 'builder/keep' )
 					w.reply( 200, { key : 'block-x', gaps : [] } );
 				else
 					w.reply( 404, { error : 'not served: '+ request.action } );
@@ -395,7 +393,7 @@ function world( options ) {
 	check( 'A. under the table the list says once - not in each row - why a frame of free HTML has no pencil and what to do, and that "Save as block" is there for a frame made of a block; where the account may not keep a frame as a block the second sentence is left out, and where the editor opens every listed frame nothing is said',
 		hintsOf( w ).length === 1 && textOf( hintsOf( w )[0] ) === W('frame/html-hint')+ ' '+ W('frame/html-hint-adopt')
 		&& ( function() {
-			const plainHint = world( { list : answer( { bridge : false } ) } );
+			const plainHint = world( { list : answer( { keep : false } ) } );
 			const blocks = world( { list : answer( { frames : FRAMES.filter( function( frame ) { return frame.block === true } ) } ) } );
 			plainHint.show('#builder/frames');
 			blocks.show('#builder/frames');
@@ -487,7 +485,7 @@ function world( options ) {
 
 	asked.callback( { status : 200, responseJSON : { blocks : [
 		entry( 'soft', 'second', 'theme', 'Craft' ), entry( 'alike', 'other', 'theme', 'Craft' ), entry( 'basic', 'basis', 'basis', 'Basis' ),
-		entry( 'applied', 'nino', 'theme', 'Nino', { applied : true } ), entry( 'mine', 'project', 'project', 'Project' ),
+		entry( 'applied', 'nino', 'theme', 'Nino' ), entry( 'mine', 'project', 'project', 'Project' ),
 	], categories : [] }, getAllResponseHeaders : function() { return 'x' } } );
 
 	const dialog = w.dialog();
@@ -495,9 +493,9 @@ function world( options ) {
 	const heads = findAll( dialog, function( el ) { return el.className === 'nino-admin-pick-group-title' } ).map( textOf );
 	const tiles = w.asked('builder/frametile');
 
-	check( 'B. the dialog of the choice has the blocks of the kind of the frame from every source under the name of their source - the own ones, the theme in use, then the others by name, two themes of one name told apart by their key - and asks the server by the template of the frame and the language; nothing is written by asking',
-		asked.payload.template === 'frame-header' && asked.payload.locale === 'de_DE' && heads.join('|') === [ W('frame/own'), W( 'frame/theme', 'Nino' ), 'Basis', W( 'frame/theme-key', 'Craft', 'other' ), W( 'frame/theme-key', 'Craft', 'second' ) ].join('|')
-		&& items.map( textOf ).join() === 'mine,applied,basic,alike,soft' && w.asked('builder/framechoose').length === 0
+	check( 'B. the dialog of the choice has the blocks of the kind of the frame from every source under the name of their source - the own ones, then the others by name, two sources of one name told apart by their key - and asks the server by the template of the frame and the language; nothing is written by asking',
+		asked.payload.template === 'frame-header' && asked.payload.locale === 'de_DE' && heads.join('|') === [ W('frame/own'), 'Basis', W( 'frame/theme-key', 'Craft', 'other' ), W( 'frame/theme-key', 'Craft', 'second' ), W( 'frame/theme', 'Nino' ) ].join('|')
+		&& items.map( textOf ).join() === 'mine,basic,alike,soft,applied' && w.asked('builder/framechoose').length === 0
 		&& textOf( dialog ).indexOf( W('frame/choose-title-header') ) !== -1 && textOf( dialog ).indexOf( W('frame/choose-title-footer') ) === -1 );
 
 	tiles.forEach( function( request ) { request.callback( { status : 200, responseJSON : { token : 't', query : 'nino-preview=tok-'+ request.payload.key, ttl : 600, address : '/home' }, getAllResponseHeaders : function() { return 'x' } } ) } );
@@ -506,9 +504,9 @@ function world( options ) {
 	const framed = faces.map( function( face ) { const frame = findAll( face, function( el ) { return el.tagName === 'IFRAME' } )[0]; return frame === undefined ? '' : String( frame.attributes.src ?? frame.src ).split('tok-')[1] } );
 
 	check( 'B. the picture of each item is the tile that the dialog of the blocks draws, asked for once by the template of the frame and the key of the block, and it stands in the face of that item',
-		tiles.length === 5 && tiles.every( function( request ) { return request.payload.template === 'frame-header' } ) && framed.join() === 'mine,applied,basic,alike,soft' );
+		tiles.length === 5 && tiles.every( function( request ) { return request.payload.template === 'frame-header' } ) && framed.join() === 'mine,basic,alike,soft,applied' );
 
-	fire( items[4], 'click' );
+	fire( items[3], 'click' );
 
 	const question = w.questions[w.questions.length - 1];
 
@@ -845,7 +843,7 @@ function world( options ) {
 
 	check( 'E. a frame is kept as a block where the account holds the right that writes one - the list says so - with a button for it in the row', adopt !== undefined );
 
-	const plain = world( { list : answer( { bridge : false, frames : CHOSEN } ) } );
+	const plain = world( { list : answer( { keep : false, frames : CHOSEN } ) } );
 
 	plain.show('#builder/frames');
 
@@ -876,14 +874,14 @@ function world( options ) {
 
 	fire( dialog.querySelector('form'), 'submit' );
 
-	const asked = w.asked('themelab/adopt');
+	const asked = w.asked('builder/keep');
 
-	check( 'E. the first request is a question - check, nothing is written - for the frame, with the names, the description and the key that stands in the field, and no tree and no text of the frame - and it goes to the action of Themelab that writes an own block',
+	check( 'E. the first request is a question - check, nothing is written - for the frame, with the names, the description and the key that stands in the field, and no tree and no text of the frame - and it goes to the action keep of the panel of the pages',
 		asked.length === 1 && asked[0].payload.check === true && asked[0].payload.template === 'frame-header' && asked[0].payload.key === 'eigener-kopf' && asked[0].payload.name.de_DE === 'Anderer Kopf' && asked[0].payload.tree === undefined && asked[0].payload.texts === undefined );
 
 	w.reply( 200, { gaps : [] } );
 
-	const written = w.asked('themelab/adopt');
+	const written = w.asked('builder/keep');
 
 	check( 'E. where no language lacks a text the frame is written at once, with the same key and no check, no fill', written.length === 1 && written[0].payload.check === undefined && written[0].payload.key === 'eigener-kopf' && written[0].payload.fill === undefined );
 
@@ -911,9 +909,9 @@ function world( options ) {
 	taken.show('#builder/frames');
 	fire( taken.named( taken.row('footer'), W('frame/adopt-footer') ), 'click' );
 	fire( taken.dialog().querySelector('form'), 'submit' );
-	taken.reply( 409, { error : 'x', code : 'themelab_taken', params : [ 'fusszeile-der-website' ], field : 'key' } );
+	taken.reply( 409, { error : 'x', code : 'probe_taken', params : [ 'fusszeile-der-website' ], field : 'key' } );
 
-	check( 'E. a key that is taken is refused by the server and the dialog names it, at the field, and stays open', textOf( taken.dialog() ).indexOf( 'fusszeile-der-website' ) !== -1 && taken.asked('themelab/adopt').length === 0 );
+	check( 'E. a key that is taken is refused by the server and the dialog names it, at the field, and stays open', textOf( taken.dialog() ).indexOf( 'fusszeile-der-website' ) !== -1 && taken.asked('builder/keep').length === 0 );
 
 	// a language that lacks a text is said before anything is written
 	const gaps = world( { list : answer( { frames : CHOSEN } ) } );
@@ -926,11 +924,11 @@ function world( options ) {
 	const gap = gaps.dialog();
 
 	check( 'E. a language that lacks a text is said before anything is written: the dialog names the language and the part and offers to fill from the working language, and to cancel - and writes nothing yet',
-		textOf( gap ).indexOf( W('frame/adopt-gaps-title') ) !== -1 && textOf( gap ).indexOf('[button') !== -1 && findAll( gap, function( el ) { return el.tagName === 'BUTTON' && textOf( el ) === W( 'frame/adopt-gaps-fill', 'Deutsch' ) } ).length === 1 && gaps.asked('themelab/adopt').length === 0 );
+		textOf( gap ).indexOf( W('frame/adopt-gaps-title') ) !== -1 && textOf( gap ).indexOf('[button') !== -1 && findAll( gap, function( el ) { return el.tagName === 'BUTTON' && textOf( el ) === W( 'frame/adopt-gaps-fill', 'Deutsch' ) } ).length === 1 && gaps.asked('builder/keep').length === 0 );
 
 	fire( findAll( gap, function( el ) { return el.tagName === 'BUTTON' && textOf( el ) === W( 'frame/adopt-gaps-fill', 'Deutsch' ) } )[0], 'click' );
 
-	const filled = gaps.asked('themelab/adopt')[0];
+	const filled = gaps.asked('builder/keep')[0];
 
 	check( 'E. "Fill from the working language" writes, naming that language - and no other - for the languages that lack a text', filled !== undefined && filled.payload.fill === 'de_DE' && filled.payload.check === undefined );
 }
@@ -986,7 +984,7 @@ function world( options ) {
 
 	check( 'F. the standard footer has the words of the footer: the button says "Replace footer" and the sheet is named by the word of the side', foot.open.adapter.buttons[0].label === W('frame/insert-footer') && foot.open.adapter.name === W('frame/footer') );
 
-	const plain = world( { list : answer( { bridge : false } ) } );
+	const plain = world( { list : answer( { keep : false } ) } );
 
 	plain.show('#builder/frames/header');
 
@@ -1098,7 +1096,7 @@ function world( options ) {
 
 	away.show('#builder/frames/header');
 	away.requests.length = 0;
-	away.state.hash = '#themelab';
+	away.state.hash = '#users';
 	away.tab.showCurrent();
 
 	check( 'F. the tab asks for nothing while a sheet is open and another address is the one that is shown: the sheet is not given up', away.requests.length === 0 && away.state.sheet === true );

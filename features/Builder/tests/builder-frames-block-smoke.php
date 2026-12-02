@@ -9,7 +9,7 @@ declare(strict_types=1);
  *												   links and menu - and the frame itself is not touched
  *												B. the way round: that block put in the frame again gives the frame it was - the markup and the words, compared as the kernel reads them
  *												C. what a block may not hold is refused in the words of the panel, naming the part - the call of html, a source only the site knows - and nothing is written
- *												D. who and what: the right that writes an own block - the one of Themelab - together with the step of the design, and the token of the session; a template that is no
+ *												D. who and what: the right that keeps a block - the one of the answerer of this suite - together with the step of the design, and the token of the session; a template that is no
  *												   frame, a key that is a path or taken, markup in a name
  *												F. the request, the languages and the names: nothing of what is in the frame is read from the request, a language without a text is filled only when it is told
  *												G. the list of the frames says which frame is made of a block, by the rule the keeping applies: the others are refused with 404
@@ -21,6 +21,7 @@ declare(strict_types=1);
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
+require __DIR__. '/fixtures/keeper.php';
 
 function fbCall( array &$appData, string $action, array $data = [] ): array {
 
@@ -78,10 +79,14 @@ $sandbox = ninoSandboxDir( $site );
 $site['./nino/filesystem/path'] = $root;
 $site['/nino/html/assets'] = [];
 $site['/nino/html/navs'] = [ 'main' ];
-$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections', '\\Nino\\Modules\\Builder', '\\Nino\\Modules\\Themelab' ];
+$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ];
 \Nino\Html::init( $site );
 \Nino\Features::registerComponents( $site );
 \Nino\Modules::callModules( $site, 'init' );
+
+// What keeps a block in this suite: the answerer of the hook, for the account that holds the right of the probe
+$KEEP = '/_admin/probe/keep';
+builderKeeper( $site, $KEEP );
 
 $header = "[header-wrap id=\"header\" sticky]\n\t[header-logo]\n\t[header-nav menu=\"main\"]\n\t[header-actions]\n\t\t[button ~button href=\"page:/contact\" size=\"s\"]\n\t[/header-actions]\n[/header-wrap]\n";
 \Nino\Filesystem::putFileContent( $site, '/templates/html-header.tpl', "<header>head</header>\n" );
@@ -94,7 +99,7 @@ $header = "[header-wrap id=\"header\" sticky]\n\t[header-logo]\n\t[header-nav me
 \Nino\Filesystem::putFileContent( $site, '/config.php', [ '/nino/html/navs' => [ 'main' ] ] );
 $site['/nino/http/routes'] = [ 'GET://home' => [ 'uri' => '/home', 'body' => '[template /templates/page-home]' ], 'GET://contact' => [ 'uri' => '/contact', 'body' => '[template /templates/page-contact]' ] ];
 
-ninoUser( $site, 'lab@example.com', [ \Nino\Modules\Themelab::PERM, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+ninoUser( $site, 'lab@example.com', [ $KEEP, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 $names = [ 'de_DE' => 'Mein Kopf', 'en_US' => 'My head' ];
 $about = [ 'de_DE' => 'Kopf der Website', 'en_US' => 'Head of the site' ];
 
@@ -103,7 +108,7 @@ echo "\nA. The frame as a block\n";
 
 $frameBefore = [ fbFile( $sandbox. '/private/templates/frame-header.tpl' ), fbShape( $site, 'frame-header' ) ];
 $before = fbSnapshot( $site );
-[ $status, $made ] = fbCall( $site, 'themelab/adopt', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => $names, 'description' => $about ] );
+[ $status, $made ] = fbCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => $names, 'description' => $about ] );
 $after = fbSnapshot( $site );
 unset( $site['./nino/blocks/state'] );
 $added = array_keys( array_diff_key( $after, $before ) );
@@ -158,8 +163,8 @@ $footer = "[footer-wrap id=\"footer-2\"]\n\t[footer-col size=\"100 m:50\"]\n\t\t
 \Nino\Filesystem::putFileContent( $site, '/text/de_DE.php', [ '[[/template/frame-header/header/button]]' => 'Schreib uns', '[[/template/frame-footer/footer-2/about]]' => 'Ueber uns' ] );
 \Nino\Filesystem::putFileContent( $site, '/text/en_US.php', [ '[[/template/frame-header/header/button]]' => 'Write to us', '[[/template/frame-footer/footer-2/about]]' => 'About us' ] );
 $footerBefore = fbShape( $site, 'frame-footer' );
-ninoUser( $site, 'lab@example.com', [ \Nino\Modules\Themelab::PERM, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
-[ $footerMade ] = fbCall( $site, 'themelab/adopt', [ 'template' => 'frame-footer', 'key' => 'mein-fuss', 'name' => [ 'de_DE' => 'Mein Fuss', 'en_US' => 'My foot' ], 'description' => [] ] );
+ninoUser( $site, 'lab@example.com', [ $KEEP, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+[ $footerMade ] = fbCall( $site, 'builder/keep', [ 'template' => 'frame-footer', 'key' => 'mein-fuss', 'name' => [ 'de_DE' => 'Mein Fuss', 'en_US' => 'My foot' ], 'description' => [] ] );
 unset( $site['./nino/blocks/state'] );
 ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 $footStamp = static function( array &$site ): string {
@@ -179,7 +184,7 @@ check( 'a footer is kept and given back the same way, with the id it stands on -
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nC. What a block may not hold\n";
 
-ninoUser( $site, 'lab@example.com', [ \Nino\Modules\Themelab::PERM, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+ninoUser( $site, 'lab@example.com', [ $KEEP, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 $blocksOf = static function() use ( &$site ): array {
 	return array_filter( fbSnapshot( $site ), static fn( string $path ): bool => str_starts_with( $path, '/private/blocks' ), ARRAY_FILTER_USE_KEY );
 };
@@ -187,7 +192,7 @@ $put = static function( array &$site, string $template, string $source ): void {
 	\Nino\Filesystem::putFileContent( $site, '/templates/'. $template. '.tpl', $source );
 };
 $adopt = static function( array &$site, string $template, string $key, array $more = [] ): array {
-	return fbCall( $site, 'themelab/adopt', $more + [ 'template' => $template, 'key' => $key, 'name' => [ 'de_DE' => 'N '. $key, 'en_US' => 'N '. $key ], 'description' => [] ] );
+	return fbCall( $site, 'builder/keep', $more + [ 'template' => $template, 'key' => $key, 'name' => [ 'de_DE' => 'N '. $key, 'en_US' => 'N '. $key ], 'description' => [] ] );
 };
 /** What a refusal says: the code of each part - [ 'html [html id="x"]', ... ] - from the message, which is the structure; and the sentence for a person */
 $partsOf = static function( array $body ): array {
@@ -262,7 +267,7 @@ $put( $site, 'frame-header', $header );
 $gone = fbShape( $site, 'frame-header' );
 ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 [ $logoBack ] = fbCall( $site, 'builder/framechoose', [ 'template' => 'frame-header', 'key' => 'kopf-logo', 'base' => $stamp( $site ) ] );
-ninoUser( $site, 'lab@example.com', [ \Nino\Modules\Themelab::PERM, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+ninoUser( $site, 'lab@example.com', [ $KEEP, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 
 check( 'the picture a frame names and that is the one the call has by itself - the logo of the header - is written as the call has it: the block has none, a frame made of it draws the same picture, and the template differs by that one word',
 	$logoStatus === 200 && str_contains( $logoTpl, 'light=' ) === false && str_contains( $logoTpl, '[header-logo' ) === true && $logoBack === 200
@@ -273,7 +278,7 @@ echo "\nD. Who and what\n";
 
 $snapshot = fbSnapshot( $site );
 $asked = static function( array &$site, array $data ): int {
-	return fbCall( $site, 'themelab/adopt', $data + [ 'key' => 'ein-kopf', 'name' => [ 'de_DE' => 'Ein Kopf', 'en_US' => 'One head' ], 'description' => [] ] )[0];
+	return fbCall( $site, 'builder/keep', $data + [ 'key' => 'ein-kopf', 'name' => [ 'de_DE' => 'Ein Kopf', 'en_US' => 'One head' ], 'description' => [] ] )[0];
 };
 $refused = [
 	'a page for a frame'		=> $asked( $site, [ 'template' => 'page-home' ] ),
@@ -281,30 +286,29 @@ $refused = [
 	'a path for a key'			=> $asked( $site, [ 'template' => 'frame-header', 'key' => '../../x' ] ),
 	'a key that is taken'		=> $asked( $site, [ 'template' => 'frame-header', 'key' => 'mein-kopf' ] ),
 	'markup in the name'		=> $asked( $site, [ 'template' => 'frame-header', 'name' => [ 'de_DE' => '<b>x</b>', 'en_US' => 'x' ] ] ),
-	'a name that is taken'	=> $asked( $site, [ 'template' => 'frame-header', 'name' => [ 'de_DE' => 'Mein Kopf', 'en_US' => 'My head' ] ] ),
 ];
 
-check( 'what is refused: a template that is no frame - a page, none -, a key that is a path or is taken, markup in a name and a name another block has: 400, 404 or 409 each, and nothing is written',
+check( 'what is refused: a template that is no frame - a page, none -, a key that is a path or is taken and markup in a name: 400, 404 or 409 each, and nothing is written',
 	array_filter( $refused, static fn( int $status ): bool => in_array( $status, [ 400, 404, 409 ], true ) === false ) === [] && $refused['a page for a frame'] === 400 && $refused['a key that is taken'] === 409 && fbSnapshot( $site ) === $snapshot );
 
 ninoUser( $site, 'writer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/builder/content/edit' ] );
 $noRight = $asked( $site, [ 'template' => 'frame-header' ] );
-ninoUser( $site, 'lab@example.com', [ \Nino\Modules\Themelab::PERM, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+ninoUser( $site, 'lab@example.com', [ $KEEP, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 
 $_POST['data'] = json_encode( [ 'template' => 'frame-header', 'key' => 'ein-kopf', 'name' => [ 'de_DE' => 'Ein Kopf', 'en_US' => 'One head' ], 'locale' => \Nino\Locales::getNativeLocale( $site ) ] );
-$_POST['action'] = 'themelab/adopt';
+$_POST['action'] = 'builder/keep';
 $request = [ '/nino/http/response' => [ 'statusCode' => 403 ] ];
 \Nino\Admin\Admin::handlePost( $site, $request );
 $untokened = $request['/nino/http/response']['statusCode'];
 
 ninoUser( $site, 'design-only@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 $designOnly = $asked( $site, [ 'template' => 'frame-header' ] );
-ninoUser( $site, 'themelab-only@example.com', [ \Nino\Modules\Themelab::PERM ] );
+ninoUser( $site, 'keep-only@example.com', [ $KEEP ] );
 $labOnly = $asked( $site, [ 'template' => 'frame-header' ] );
-ninoUser( $site, 'lab@example.com', [ \Nino\Modules\Themelab::PERM, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+ninoUser( $site, 'lab@example.com', [ $KEEP, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 
-check( 'a frame is kept as a block by the account that holds the right that writes an own block and the step of the design: the one that only designs, the one that holds the right of Themelab alone, and a request without the token of the session are refused, 403, and nothing is written, and the Builder has no action of its own for it',
-	$noRight === 403 && $designOnly === 403 && $labOnly === 403 && $untokened === 403 && fbSnapshot( $site ) === $snapshot && isset( \Nino\Modules\Builder\Admin::actions()['builder/frameadopt'] ) === false );
+check( 'a frame is kept as a block by the account that holds the right that writes an own block and the step of the design: the one that only designs, the one that holds the right to keep alone, and a request without the token of the session are refused, 403, and nothing is written, and one action serves the page and the frame - there is none for a frame alone',
+	$noRight === 403 && $designOnly === 403 && $labOnly === 403 && $untokened === 403 && fbSnapshot( $site ) === $snapshot && isset( \Nino\Modules\Builder\Admin::actions()['builder/keep'] ) === true && isset( \Nino\Modules\Builder\Admin::actions()['builder/frameadopt'] ) === false );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nF. The request, the languages and the names\n";
@@ -312,7 +316,7 @@ echo "\nF. The request, the languages and the names\n";
 \Nino\Filesystem::putFileContent( $site, '/templates/frame-header.tpl', $header );
 \Nino\Filesystem::putFileContent( $site, '/text/de_DE.php', [ '[[/template/frame-header/header/button]]' => 'Schreib uns' ] );
 \Nino\Filesystem::putFileContent( $site, '/text/en_US.php', [ '[[/template/frame-header/header/button]]' => 'Write to us' ] );
-ninoUser( $site, 'lab@example.com', [ \Nino\Modules\Themelab::PERM, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+ninoUser( $site, 'lab@example.com', [ $KEEP, '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 $forged = [ [ 'n' => 'header-wrap', 's' => '', 'a' => [ 'id' => 'header' ], 'c' => [ [ 'n' => 'button', 's' => '~button', 'a' => [ 'href' => 'page:/contact' ], 'c' => null ] ] ] ];
 [ $forgedStatus ] = $adopt( $site, 'frame-header', 'erfunden', [ 'tree' => $forged, 'texts' => [ '/template/frame-header/header/button' => [ 'de_DE' => 'Erfunden', 'en_US' => 'Made up' ] ], 'pictures' => [ 'x' => [ 'label' => 'x', 'width' => 10, 'height' => 10 ] ], 'tpl' => '[header-wrap id="x"][/header-wrap]', 'category' => 'content', 'at' => '5' ] );
 unset( $site['./nino/blocks/state'] );
@@ -416,7 +420,7 @@ $kept = [];
 
 foreach( [ 'frame-header' => 'header', 'frame-header-html' => 'header-html', 'frame-header-crossed' => 'header-crossed', 'frame-header-mixed' => 'header-mixed', 'frame-header-empty' => 'header-empty', 'frame-header-broken' => 'header-broken', 'frame-header-spaced' => 'header-spaced', 'frame-header-htmlbroken' => 'header-htmlbroken', 'frame-footer' => 'footer' ] as $template => $key ) {
 
-	[ $status, $answer ] = fbCall( $site, 'themelab/adopt', [ 'template' => $template, 'key' => 'ein-'. $key, 'name' => [ 'de_DE' => 'Probe '. $key, 'en_US' => 'Probe '. $key ], 'description' => [], 'check' => true ] );
+	[ $status, $answer ] = fbCall( $site, 'builder/keep', [ 'template' => $template, 'key' => 'ein-'. $key, 'name' => [ 'de_DE' => 'Probe '. $key, 'en_US' => 'Probe '. $key ], 'description' => [], 'check' => true ] );
 	$kept[$key] = [ $status, $answer['code'] ?? '' ];
 }
 

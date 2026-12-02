@@ -22,15 +22,12 @@ namespace Nino\Modules\Builder {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											[ 'blocks' => [ key, name, description, category, origin, own, source, applied, variants, hint, off ], 'categories' => the words of the categories, in the order of the dialog ]
+		 *	@return 	array											[ 'blocks' => [ key, name, description, category, origin, own, source, variants, off ], 'categories' => the words of the categories, in the order of the dialog ]
 		 */
 		public static function all( array &$appData, string $side = self::PAGE ): array {
 
 			$features = \Nino\Features::all( $appData );
 			$list = [];
-
-			// The theme in use, which a dialog names before the others: only the Themes know it
-			$applied = ( $features['themes']['active'] ?? false ) === true && class_exists( \Nino\Modules\Themes\Store::class ) === true ? (string) ( \Nino\Modules\Themes\Store::read( $appData )['active']['theme'] ?? '' ) : '';
 
 			foreach( \Nino\Blocks::all( $appData ) as $key => $block ) {
 
@@ -52,9 +49,7 @@ namespace Nino\Modules\Builder {
 					'origin'			=> self::_origin( $features, (string) $block['origin'], $block['label'] ?? null ),
 					'own'					=> (string) $block['origin'] === 'project',
 					'source'			=> (string) $block['origin'],
-					'applied'			=> $applied !== '' && (string) $block['origin'] === $applied,
 					'variants'		=> count( (array) ( $block['alternatives'] ?? [] ) ),
-					'hint'				=> $missing === [] ? self::hint( $appData, $block, ( $features['themes']['active'] ?? false ) === true ) : null,
 					'off'					=> $missing === [] ? null : $missing,
 				];
 			}
@@ -349,61 +344,6 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	Which block of the project a block of a page is built like: the first block of the project, by key, whose call is the call of the block - the attributes left out, what a
-		 *	look a person gave it is. It is told from the tree and from nothing a request names; null where no block of the project is it
-		 *
-		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		array			$node					The root of a block of the page
-		 *	@param		array			$registry
-		 *
-		 *	@return 	string|null
-		 */
-		public static function sameAs( array &$appData, array $node, array $registry ): ?string {
-
-			if( self::sideOfRoot( $appData, (string) ( $node['n'] ?? '' ) ) !== self::PAGE )
-				return null;
-
-			foreach( \Nino\Blocks::all( $appData ) as $key => $listed ) {
-
-				if( ( $listed['origin'] ?? '' ) !== 'project' || ( $listed['side'] ?? '' ) !== self::PAGE )
-					continue;
-
-				$own = self::block( $appData, (string) $key );
-
-				if( $own !== null && Tree::likeBlock( self::_shape( $node, $registry ), self::_shape( $own['tree'][0], $registry ), $registry ) === true )
-					return (string) $key;
-			}
-
-			return null;
-		}
-
-		/**
-		 *	The blocks of a page that are built like a block of the project, for the one who may go to the editor of the blocks: the id of each top-level block and the key of
-		 *	that block - what the bridge "open in the editor of the blocks" has
-		 *
-		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		array			$nodes				The tree of the page
-		 *	@param		array			$registry
-		 *
-		 *	@return 	array											id => key
-		 */
-		public static function owned( array &$appData, array $nodes, array $registry ): array {
-
-			$owned = [];
-
-			foreach( $nodes as $node ) {
-
-				$id = isset( $node['n'] ) === true && isset( $registry[$node['n']] ) === true ? (string) ( $node['a'][Tree::idAttribute( $registry[$node['n']] )] ?? '' ) : '';
-				$key = $id === '' ? null : self::sameAs( $appData, $node, $registry );
-
-				if( $key !== null )
-					$owned[$id] = $key;
-			}
-
-			return $owned;
-		}
-
-		/**
 		 *	The blocks of a page that have a choice of variants, for the screen of the one who designs: where the block stands, which catalogue block it is, which variant it has
 		 *	and the names of the variants with their labels, in the order of the block
 		 *
@@ -581,40 +521,6 @@ namespace Nino\Modules\Builder {
 			$kind = $origin === 'project' ? 'project' : ( $origin === 'basis' ? 'basis' : ( isset( $features[$origin] ) === true ? 'feature' : 'theme' ) );
 
 			return [ 'kind' => $kind, 'label' => is_array( $label ) === true || is_string( $label ) === true ? $label : $origin ];
-		}
-
-		/**
-		 *	What the tile says of a block that names a variant the active mix does not have: the word of the variant and the one it is drawn as. Only a feature that
-		 *	tells the register of variants - the Themes - gives it a thing to say, so that with it off there is none
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		array			$block				As \Nino\Blocks::all() has it
-		 *	@param		bool			$themes				Whether the Themes are on
-		 *
-		 *	@return 	array|null								[ 'variant', 'standard', 'labels' => [ 'variant', 'standard' ] - the label the register has for each, a text or a locale => text map, or null ]
-		 */
-		public static function hint( array &$appData, array $block, bool $themes ): ?array {
-
-			if( $themes === false )
-				return null;
-
-			$registry = \Nino\Components::components( $appData );
-
-			foreach( (array) $block['variants'] as $name => $words ) {
-
-				$schema = $registry[$name] ?? null;
-
-				if( $schema === null )
-					continue;
-
-				[ $list, $standard, $labels ] = Tree::variants( $appData, (string) $name );
-
-				foreach( (array) $words as $word )
-					if( in_array( $word, $list, true ) === false )
-						return [ 'variant' => (string) $word, 'standard' => $standard, 'labels' => [ 'variant' => $labels[(string) $word] ?? null, 'standard' => $labels[$standard] ?? null ] ];
-			}
-
-			return null;
 		}
 	}
 }

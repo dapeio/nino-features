@@ -6,8 +6,8 @@ declare(strict_types=1);
  *	builder-frames-editor-smoke.php	Contract test for the editor of the frames of the site in the panel of the pages - the header and the footer, written there and nowhere else:
  *
  *												A. the list, the open and the save of a frame by the step of the design: what the frame is, the stamp, the state before; the step the account has for a frame
- *												B. what only the right of Themelab adds: the call of html in a frame - offered, saved, drawn - for the account that designs and holds it, and never in a block of the library
- *												C. what nobody else writes: a frame by the actions of a page, by the step of the content or by the right of Themelab alone, the actions that Themelab had, and a request that
+ *												B. what only the right to develop adds: the call of html in a frame - offered, saved, drawn - for the account that designs and holds it
+ *												C. what nobody else writes: a frame by the actions of a page, by the step of the content or by the right to develop alone, and a request that
  *												   brings a step of its own
  *												D. the draft of a frame: a token of the kind of a frame, held for the door of the panel and drawn only for an account that still designs, a second session that is told
  *
@@ -39,7 +39,7 @@ $sandbox = ninoSandboxDir( $site );
 $site['./nino/filesystem/path'] = $root;
 $site['/nino/html/assets'] = [];
 $site['/nino/html/navs'] = [ 'main' ];
-$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections', '\\Nino\\Modules\\Builder', '\\Nino\\Modules\\Themelab' ];
+$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ];
 \Nino\Html::init( $site );
 \Nino\Features::registerComponents( $site );
 \Nino\Modules::callModules( $site, 'init' );
@@ -58,7 +58,7 @@ $site['/nino/http/routes'] = [ 'GET://home' => [ 'uri' => '/home', 'body' => '[t
 echo "\nA. A frame by the step of the design\n";
 
 $DESIGN = [ '/_admin/builder/manage', '/_admin/builder/design/*' ];
-$LAB = \Nino\Modules\Themelab::PERM;
+$LAB = \Nino\Modules\Builder::DEVELOP;
 
 ninoUser( $site, 'designer@example.com', $DESIGN );
 [ $status, $list ] = framesCall( $site, 'builder/frame-list' );
@@ -66,7 +66,7 @@ ninoUser( $site, 'designer@example.com', $DESIGN );
 ninoUser( $site, 'developer@example.com', array_merge( $DESIGN, [ $LAB ] ) );
 [ , $frame ] = framesCall( $site, 'builder/frame-open', [ 'template' => 'frame-header' ] );
 
-check( 'the frames are listed for the step of the design in the panel of the pages - header and footer, as files of templates - and a frame opens as the sheet of a page does: its tree, a stamp, and the step the account has for it: the design, and the development where the account holds the right of Themelab too',
+check( 'the frames are listed for the step of the design in the panel of the pages - header and footer, as files of templates - and a frame opens as the sheet of a page does: its tree, a stamp, and the step the account has for it: the design, and the development where the account holds the right to develop too',
 	$status === 200 && array_column( $list['frames'], 'template' ) === [ 'frame-header', 'frame-footer' ] && $opened === 200 && ( $designed['frame'] ?? false ) === true && ( $designed['level'] ?? 0 ) === \Nino\Modules\Builder::LEVEL_DESIGN && ( $designed['stamp'] ?? '' ) !== ''
 	&& ( $frame['level'] ?? 0 ) === \Nino\Modules\Builder::LEVEL_DEVELOP );
 
@@ -91,12 +91,12 @@ echo "\nB. The call of html\n";
 $actions = ( static function( array $nodes ): string { foreach( $nodes[0]['c'] as $at => $inner ) if( ( $inner['n'] ?? '' ) === 'header-actions' ) return '0.'. $at; return ''; } )( $frame['tree'] );
 $withHtml = ( static function( array $nodes ) use ( $actions ): array { $at = (int) substr( $actions, 2 ); $nodes[0]['c'][$at]['c'] = [ [ 't' => "\n\t\t" ], [ 'n' => 'html', 's' => '', 'a' => [], 'c' => [ [ 't' => '<p>Hi</p>' ] ] ], [ 't' => "\n\t" ] ]; return $nodes; } )( $frame['tree'] );
 
-// the account that designs and holds the right of Themelab is offered the call of html and writes it
+// the account that designs and holds the right to develop is offered the call of html and writes it
 ninoUser( $site, 'developer@example.com', array_merge( $DESIGN, [ $LAB ] ) );
 [ $offerStatus, $offer ] = framesCall( $site, 'builder/frame-offer', [ 'template' => 'frame-header', 'tree' => $frame['tree'], 'at' => $actions ] );
 [ $htmlSaved ] = framesCall( $site, 'builder/frame-save', [ 'template' => 'frame-header', 'tree' => $withHtml, 'texts' => [], 'base' => $frame['stamp'] ] );
 
-check( 'the call of html is offered in a frame to the account that designs and holds the right of Themelab and written there as it is - and drawn cleaned by the component where the frame stands',
+check( 'the call of html is offered in a frame to the account that designs and holds the right to develop and written there as it is - and drawn cleaned by the component where the frame stands',
 	$offerStatus === 200 && in_array( 'html', array_column( $offer['offers'] ?? [], 'name' ), true ) === true && $htmlSaved === 200 && str_contains( framesFile( $site, 'frame-header' ), '[html]' ) === true
 	&& str_contains( \Nino\Html::renderSource( $site, framesFile( $site, 'frame-header' ) ), '<p>Hi</p>' ) === true );
 
@@ -112,10 +112,6 @@ check( 'the call of html is no choice for the account that only designs - not of
 	in_array( 'html', array_column( $plainOffer['offers'] ?? [], 'name' ), true ) === false && $plainSave === 403 && framesFile( $site, 'frame-header' ) === $kept );
 
 ninoUser( $site, 'developer@example.com', array_merge( $DESIGN, [ $LAB ] ) );
-[ , $block ] = framesCall( $site, 'themelab/offer', [ 'tree' => [ [ 'n' => 'section-wrap', 's' => '', 'a' => [ 'id' => 'x' ], 'c' => [ [ 't' => "\n" ] ] ] ], 'at' => '0' ] );
-
-check( 'a block of the library has no call of html - its offer and its save refuse it - for the editor that has the right to write it in a frame',
-	in_array( 'html', array_column( $block['offers'] ?? [], 'name' ), true ) === false );
 
 // a block of the frame category takes the place of the frame: the editor offers the blocks of the kind of the frame - header blocks for the header, footer blocks for the footer, no section -
 // and the preview and the save take what it put in
@@ -135,15 +131,14 @@ $id = (string) ( $block['id'] ?? '' );
 check( 'a frame is replaced by a block of its own kind: the header is offered the header blocks and the footer the footer blocks, never a section; the block that was chosen is taken by the preview and by the save, and a block of the other kind is refused',
 	$headerKeys !== [] && $footerKeys !== [] && array_intersect( $headerKeys, $footerKeys ) === [] && $blockStatus === 200 && $wrong === 404 && $replacedPreview === 200 && $replacedSave === 200 && $notOffered === 403 && ( $headerBlocks['categories'] ?? [] ) !== [] );
 
-// the notation of a component - the line the developer copies - is the development's: asked for a frame it is answered to the account that designs and holds the right of Themelab, and for a block of the library by Themelab itself
+// the notation of a component - the line the developer copies - is the development's: asked for a frame it is answered to the account that designs and holds the right to develop
 [ , $frame ] = framesCall( $site, 'builder/frame-open', [ 'template' => 'frame-header' ] );
 [ $notationStatus, $notation ] = framesCall( $site, 'builder/frame-notation', [ 'template' => 'frame-header', 'tree' => $frame['tree'], 'look' => [ 'block' => '0', 'node' => '0' ] ] );
-[ $blockNotation, $ofBlock ] = framesCall( $site, 'themelab/notation', [ 'tree' => $block['tree'] ?? [], 'look' => [ 'block' => '0', 'node' => '0' ] ] );
 ninoUser( $site, 'designer@example.com', $DESIGN );
 [ $plainNotation ] = framesCall( $site, 'builder/frame-notation', [ 'template' => 'frame-header', 'tree' => $frame['tree'], 'look' => [ 'block' => '0', 'node' => '0' ] ] );
 
-check( 'the notation of a component is answered for a frame to the account that designs and holds the right of Themelab and to none other, and for a block of the library by Themelab; the panel of the pages has no action of its own for it',
-	$notationStatus === 200 && str_contains( (string) ( $notation['notation']['node'] ?? '' ), '[header-wrap' ) === true && $plainNotation === 403 && $blockNotation === 200 && ( $ofBlock['notation']['node'] ?? '' ) !== '' && isset( \Nino\Modules\Builder\Admin::actions()['builder/notation'] ) === false );
+check( 'the notation of a component is answered for a frame to the account that designs and holds the right to develop and to none other; the panel of the pages has no action of its own for it',
+	$notationStatus === 200 && str_contains( (string) ( $notation['notation']['node'] ?? '' ), '[header-wrap' ) === true && $plainNotation === 403 && isset( \Nino\Modules\Builder\Admin::actions()['builder/notation'] ) === false );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nC. What nobody else writes\n";
@@ -154,7 +149,7 @@ $answers = [];
 foreach( [ 'builder/open', 'builder/save', 'builder/preview', 'builder/restore', 'builder/blocks', 'builder/block', 'builder/tile', 'builder/variant', 'builder/keys', 'builder/upload', 'builder/unstage' ] as $action )
 	$answers[$action] = framesCall( $site, $action, [ 'template' => 'frame-header', 'tree' => $frame['tree'], 'texts' => [], 'base' => $frame['stamp'], 'force' => true, 'key' => 'header-line', 'kind' => 'text', 'uri' => 'x', 'files' => [] ] )[0];
 
-check( 'the actions of a page reach no frame - 403 for the account that designs and for the account that designs and holds the right of Themelab - and the file is as it was',
+check( 'the actions of a page reach no frame - 403 for the account that designs and for the account that designs and holds the right to develop - and the file is as it was',
 	array_unique( array_values( $answers ) ) === [ 403 ] && framesFile( $site, 'frame-header' ) === $before );
 
 ninoUser( $site, 'developer@example.com', array_merge( $DESIGN, [ $LAB ] ) );
@@ -163,7 +158,7 @@ $answersLab = [];
 foreach( [ 'builder/open', 'builder/save', 'builder/preview', 'builder/restore' ] as $action )
 	$answersLab[$action] = framesCall( $site, $action, [ 'template' => 'frame-header', 'tree' => $frame['tree'], 'texts' => [], 'base' => $frame['stamp'], 'force' => true ] )[0];
 
-check( 'the account that holds the right of Themelab too is given the frame by the actions made for a frame and by none of a page: the same refusals, 403',
+check( 'the account that holds the right to develop too is given the frame by the actions made for a frame and by none of a page: the same refusals, 403',
 	array_unique( array_values( $answersLab ) ) === [ 403 ] && framesFile( $site, 'frame-header' ) === $before );
 
 ninoUser( $site, 'writer@example.com', [ '/_admin/builder/manage', '/_admin/builder/content/*' ] );
@@ -181,20 +176,8 @@ $labOnly = [];
 foreach( [ 'frame-open', 'frame-save', 'frame-preview', 'frame-restore', 'frame-list' ] as $action )
 	$labOnly[$action] = framesCall( $site, 'builder/'. $action, [ 'template' => 'frame-header', 'tree' => $frame['tree'], 'texts' => [], 'base' => $frame['stamp'], 'force' => true ] )[0];
 
-check( 'the right of Themelab alone opens no frame: it is the right to write what goes beyond a design, and an account that does not hold the pages has no use of it - 403 for each action, and the file is as it was',
+check( 'the right to develop alone opens no frame: it is the right to write what goes beyond a design, and an account that does not hold the pages has no use of it - 403 for each action, and the file is as it was',
 	array_unique( array_values( $labOnly ) ) === [ 403 ] && framesFile( $site, 'frame-header' ) === $before );
-
-ninoUser( $site, 'developer@example.com', array_merge( $DESIGN, [ $LAB ] ) );
-$gone = [];
-
-foreach( [ 'open', 'preview', 'save', 'restore', 'blocks', 'block', 'tile', 'keys', 'variant', 'offer', 'notation', 'upload', 'unstage', 'create', 'rename', 'remove', 'adopt', 'list' ] as $action )
-	$gone['themelab/frame-'. $action] = framesCall( $site, 'themelab/frame-'. $action, [ 'template' => 'frame-header', 'tree' => $frame['tree'], 'texts' => [], 'base' => $frame['stamp'], 'force' => true ] );
-
-[ $nowhere ] = framesCall( $site, 'themelab/nowhere', [ 'template' => 'frame-header' ] );
-[ $nowhereFrames ] = framesCall( $site, 'themelab/frames', [ 'locale' => 'en_US' ] );
-
-check( 'the actions Themelab had for a frame are gone: each answers as an action that never was does, and the file is as it was',
-	array_unique( array_map( static fn( array $answer ): int => $answer[0], array_values( $gone ) ) ) === [ $nowhere ] && $nowhereFrames === $nowhere && framesFile( $site, 'frame-header' ) === $before );
 
 ninoUser( $site, 'designer@example.com', $DESIGN );
 [ $notFrame ] = framesCall( $site, 'builder/frame-open', [ 'template' => 'page-home' ] );
@@ -230,7 +213,7 @@ ninoUser( $site, 'framer@example.com', array_merge( $DESIGN, [ $LAB ] ) );
 [ $previewStatus, $preview ] = framesCall( $site, 'builder/frame-preview', [ 'template' => 'frame-header', 'tree' => $withHtml, 'texts' => [], 'token' => '' ] );
 
 check( 'the draft of a frame is a token of its own kind, held for the door of the panel - the draft of a page of the Builder is of another kind',
-	$previewStatus === 200 && ( $preview['token'] ?? '' ) !== '' && \Nino\Modules\Builder::KIND_FRAME !== \Nino\Modules\Builder::KIND && \Nino\Modules\Builder::BRIDGE === \Nino\Modules\Themelab::PERM && \Nino\Modules\Builder::PERM !== \Nino\Modules\Builder::BRIDGE );
+	$previewStatus === 200 && ( $preview['token'] ?? '' ) !== '' && \Nino\Modules\Builder::KIND_FRAME !== \Nino\Modules\Builder::KIND && \Nino\Modules\Builder::DEVELOP === '/_admin/builder/develop' && \Nino\Modules\Builder::PERM !== \Nino\Modules\Builder::DEVELOP );
 
 $request = [ '/nino/http/request' => [ 'query' => [ \Nino\Preview::QUERY => (string) ( $preview['token'] ?? '' ) ] ] ];
 $asked = static fn( string $kind ): ?array => ( static function( array &$site ) use ( $request, $kind ): ?array { return \Nino\Preview::held( $site, $request, $kind, \Nino\Modules\Builder::PERM ); } )( $site );
@@ -250,13 +233,13 @@ $request = [ '/nino/http/request' => [ 'query' => [ \Nino\Preview::QUERY => (str
 \Nino\Modules\Builder::request( $site, $request );
 $drawnWithout = \Nino\Preview::active( $site );
 unset( $site['./nino/preview/held'] );
-$site['./nino/auth/current']['perms'] = [ \Nino\Modules\Themelab::PERM ];
+$site['./nino/auth/current']['perms'] = [ $LAB ];
 $request = [ '/nino/http/request' => [ 'query' => [ \Nino\Preview::QUERY => (string) ( $preview['token'] ?? '' ) ] ] ];
 \Nino\Modules\Builder::request( $site, $request );
 $drawnLab = \Nino\Preview::active( $site );
 unset( $site['./nino/preview/held'] );
 
-check( 'the draft of a frame is drawn for the account that designs: an account of the same session that holds the door and the step of the content only, or the right of Themelab only, is given the page of the site and no draft',
+check( 'the draft of a frame is drawn for the account that designs: an account of the same session that holds the door and the step of the content only, or the right to develop only, is given the page of the site and no draft',
 	$drawnWith === true && $drawnWithout === false && $drawnLab === false );
 
 ninoDone( $site );

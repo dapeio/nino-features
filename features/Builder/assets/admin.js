@@ -32,7 +32,7 @@
 	wn.Nino.admin = wn.Nino.admin || {};
 
 	// How many steps the undo goes back, the widths of the preview and the width the page is laid out at for each: in the page the desktop is as wide as the pane,
-	// beside the tree of the extended view the pane is narrow and the desktop is laid out at DESKTOP and scaled into it, as the preview of the themes does
+	// beside the tree of the extended view the pane is narrow and the desktop is laid out at DESKTOP and scaled into it
 	const MAX_STEPS	= 200;
 	const LAYOUT		= { mobile : 390, tablet : 768, desktop : null };
 	const DESKTOP		= 1280;
@@ -83,9 +83,8 @@
 		ready			: false,
 		saving		: false,
 		dropped		: null,
-		own			: {},
 		extra		: {},
-		bridge		: false,
+		keep			: false,
 		template	: '',
 		frame			: false,
 		top				: [],
@@ -4305,14 +4304,9 @@
 		} );
 	};
 
-	// A variant of a hint, as the register labels it, else as the panel does - '' where it has no word: a key is none for a person
-	const hintWord = function( hint, which ) {
-		return labelOfVariant( { [hint[which]] : ( hint.labels ?? {} )[which] }, hint[which] );
-	};
-
 	/**
-	 *	A block of the dialog: the button that puts it in, with its picture, its name, what it is for, where it comes from and - where the theme does not have a
-	 *	variant it names - the one it appears as. A block that is left out because a feature is off is no button: it says which one
+	 *	A block of the dialog: the button that puts it in, with its picture, its name, what it is for and where it comes from. A block that is left out because a feature is
+	 *	off is no button: it says which one
 	 *
 	 */
 	const tileOf = function( entry, pick ) {
@@ -4322,7 +4316,7 @@
 		const text = el( 'span', 'builder-tile-text' );
 		const name = el( 'strong', 'builder-tile-name', localized( entry.name ) );
 		const about = el( 'span', 'nino-admin-hint builder-tile-about', localized( entry.description ) );
-		const note = entry.off !== null ? word( 'insert/off', entry.off.map( localized ).join(', ') ) : ( entry.hint === null ? '' : ( hintWord( entry.hint, 'variant' ) === '' || hintWord( entry.hint, 'standard' ) === '' ? word('insert/variant-plain') : word( 'insert/variant', hintWord( entry.hint, 'variant' ), hintWord( entry.hint, 'standard' ) ) ) );
+		const note = entry.off !== null ? word( 'insert/off', entry.off.map( localized ).join(', ') ) : '';
 		const described = [];
 
 		thumb.setAttribute( 'aria-hidden', 'true' );
@@ -4688,6 +4682,11 @@
 		S.adapter.call( action, body, done, extra );
 	};
 
+	// The pictures that are put aside for the places of a block of the project are kept by this panel, whichever panel holds the sheet: the request names the block as the adapter of the sheet says
+	const apiPictures = function( action, payload, done, extra ) {
+		Nino.admin.builder.call( action, Object.assign( S.adapter.base(), payload ), done, extra );
+	};
+
 	// The pictures a person chose, as the server takes them: the slot a source reads and the file that was made for it
 	const picturesNow = function() {
 
@@ -4737,7 +4736,6 @@
 		S.level = response.level ?? S.level;
 		S.findings = response.findings ?? {};
 		S.pendingVariants = response.variants ?? [];
-		S.own = response.own ?? S.own;
 		S.typeTitles = response.titles ?? S.typeTitles;
 		S.links = response.links ?? S.links;
 		learn( response.schemas ?? {} );
@@ -4788,7 +4786,6 @@
 				S.address = response.address;
 				S.findings = response.findings ?? {};
 				S.pendingVariants = response.variants ?? [];
-				S.own = response.own ?? {};
 
 				// The pictures a block has of its own were made for the draft: a draft that is thrown away gives them up like the pictures that were uploaded
 				( response.staged ?? [] ).forEach( function( file ) {
@@ -4869,7 +4866,7 @@
 		} );
 	};
 
-	// The last state takes the place of this one, and this one becomes the last: the question is asked, as it is where the Themes do the same
+	// The last state takes the place of this one, and this one becomes the last: the question is asked, as it is wherever an editor does the same
 	const askRestore = function( opener ) {
 
 		const frame = S.frame === true ? nameOfPage( S.template ) : '';
@@ -5350,7 +5347,7 @@
 		if( files.length === 0 || S.sheet !== 'block' || S.frame === true || S.adapter.readOnly === true )
 			return;
 
-		api( 'picture-drop', { files : files }, function() {} );
+		apiPictures( 'picture-drop', { files : files }, function() {} );
 	};
 
 	// The picture that a person chose for a place of a block and did not save is drawn in the page where the place is: from the file that was put aside, which the panel gives as an
@@ -5375,7 +5372,7 @@
 					return;
 
 				S.ownAsked[token] = true;
-				api( 'picture-show', { file : token }, function( status, response ) {
+				apiPictures( 'picture-show', { file : token }, function( status, response ) {
 
 					if( status === 200 && typeof response.url === 'string' ) {
 						S.ownUrls[token] = response.url;
@@ -7537,18 +7534,9 @@
 		return box;
 	};
 
-	// A request to the editor of the blocks, which has its own right: the answer of the panel as the page asks it
+	// A request to keep a block of the page or of a frame: the panel of the pages asks whoever answers the hook of the blocks that are kept
 	const askBlocks = function( action, payload, done ) {
-		Nino.admin.themelab.call( action, payload, done );
-	};
-
-	// The block of the project a block of the page is built like, in the editor of the blocks: the work that is not saved is asked about first
-	const editInBlocks = function( key ) {
-
-		if( typeof key !== 'string' || key === '' )
-			return;
-
-		Nino.admin.dirty.guard( [ 'builder' ], function() { Nino.admin.router.go( 'themelab', [ key ] ) } );
+		Nino.admin.builder.call( action, payload, done );
 	};
 
 	/**
@@ -7556,7 +7544,7 @@
 	 *	kernel takes it as a block; where it does not, the dialog says what is in the way and stays
 	 *
 	 */
-	const openBlockSave = function( opener ) {
+	const openBlockSave = function( opener, at ) {
 
 		const body = el( 'div', 'builder-own-body' );
 		const name = Nino.adminUi.textField( { key : 'own-name', label : word('own/name'), required : true, maxLength : 80, value : '' } );
@@ -7600,7 +7588,7 @@
 				if( NAME.test( key.querySelector('input').value ) === false )
 					return refuse( key, word('own/bad-key') );
 
-				askBlocks( 'adopt', { template : S.template, locale : S.locale, tree : S.top, at : String( rootAt() ), key : key.querySelector('input').value, name : name.querySelector('input').value.trim(), description : about.querySelector('input').value.trim(), category : category.querySelector('select').value, texts : S.texts, pictures : picturesNow() }, function( status, response ) {
+				askBlocks( 'keep', { template : S.template, locale : S.locale, tree : S.top, at : String( at ), key : key.querySelector('input').value, name : name.querySelector('input').value.trim(), description : about.querySelector('input').value.trim(), category : category.querySelector('select').value, texts : S.texts, pictures : picturesNow() }, function( status, response ) {
 
 					if( status !== 200 ) {
 						refuse( ( response ?? {} ).field === 'key' ? key : ( ( response ?? {} ).field === 'category' ? category : name ), Nino.adminUi.api.errorText( status, response, '/_admin/builder/error/own' ) );
@@ -9157,7 +9145,7 @@
 
 					// What the page shows until a picture is chosen: one of the placeholders of the kernel
 					if( placeholders.length > 0 )
-						sizes.appendChild( Nino.adminUi.selectField( { key : rel+ ':placeholder:'+ name, label : word('place/placeholder'), help : word('place/placeholder-help'), options : placeholders.map( function( one ) { return { value : one, label : Nino.content.getText( '/_admin/themelab/details/ph-'+ one.slice( one.lastIndexOf('/') + 1 ) ) } } ), value : held.placeholder ?? ( held.width >= held.height * 1.25 ? '/nino/placeholder/landscape' : '/nino/placeholder/mark' ), onChange : function( value ) {
+						sizes.appendChild( Nino.adminUi.selectField( { key : rel+ ':placeholder:'+ name, label : word('place/placeholder'), help : word('place/placeholder-help'), options : placeholders.map( function( one ) { return { value : one, label : word( 'place/ph-'+ one.slice( one.lastIndexOf('/') + 1 ) ) } } ), value : held.placeholder ?? ( held.width >= held.height * 1.25 ? '/nino/placeholder/landscape' : '/nino/placeholder/mark' ), onChange : function( value ) {
 							change( function() { held.placeholder = value } );
 						} } ) );
 
@@ -9204,7 +9192,7 @@
 
 						status.textContent = word('picture/sending');
 
-						api( 'picture', { name : spot }, function( state, response ) {
+						apiPictures( 'picture', { name : spot }, function( state, response ) {
 
 							if( state !== 200 ) {
 								status.textContent = Nino.adminUi.api.errorText( state, response, '/_admin/builder/error/upload' );
@@ -9524,42 +9512,33 @@
 		} );
 	};
 
-	// What the advanced part holds: the id of a section of a page - the anchor #id of it, which is read nowhere else - the HTML of an html component for the one who develops, and the way from
-	// a page to the editor of the blocks. The id of any other component only names the texts below it, which the content shows: it has no row, and a component with nothing else has no part
+	// What the advanced part holds: the id of a section of a page - the anchor #id of it, which is read nowhere else - the HTML of an html component for the one who develops, and the way to
+	// keep the block of a page as a block of the project. The id of any other component only names the texts below it, which the content shows: it has no row, and a component with nothing else has no part
 	const advancedWants = function( rel ) {
 
 		const node = relNode( rel );
 
 		return ( rel === 'root' && S.sheet === 'page' && Object.keys( S.schemas[node.n].attributes ).some( function( name ) { return S.schemas[node.n].attributes[name].type === 'id' } ) )
 			|| ( isMarkup( node ) === true && S.level >= DEVELOP )
-			|| ( rel === 'root' && S.sheet === 'page' && S.bridge === true );
+			|| ( rel === 'root' && S.sheet === 'page' && S.keep === true );
 	};
 
-		// The way from a page to the editor of the blocks, for the one who holds the right of that panel: the block of the page is taken as a block of the project - the page
-		// stays as it is - or, where it is built like one, opened in the editor. The lightbox gives way to the dialog that asks for its name
-	const bridgeRow = function( rel, box ) {
+	// The way to keep the block of a page as a block of the project - the page stays as it is -, for the account that a listener of the hook of the blocks that are kept says may do it.
+	// The lightbox gives way to the dialog that asks for its name
+	const keepRow = function( rel, box ) {
 
-		if( rel === 'root' && S.sheet === 'page' && S.bridge === true ) {
+		if( rel === 'root' && S.sheet === 'page' && S.keep === true ) {
 
 			const row = el( 'div', 'builder-box-change' );
 			const own = Nino.adminUi.button( word('own/open'), function() {
+				// The place of the block is kept while the lightbox is open: the lightbox is closed when the dialog of the name asks for it, and rootAt() reads the open one
 				box.then = 'own';
+				box.at = rootAt();
 				box.close();
 			}, { className : 'nino-admin-btn--small' } );
 
 			own.dataset.key = 'block:own';
 			row.appendChild( own );
-
-			if( S.own[box.block] !== undefined ) {
-
-				const edit = Nino.adminUi.button( word('own/edit'), function() {
-					box.then = 'edit';
-					box.close();
-				}, { className : 'nino-admin-btn--small' } );
-
-				edit.dataset.key = 'block:edit';
-				row.appendChild( edit );
-			}
 
 			return row;
 		}
@@ -9590,10 +9569,10 @@
 		if( isMarkup( node ) === true && S.level >= DEVELOP )
 			rows.push( htmlRow( rel, node ) );
 
-		const bridge = bridgeRow( rel, box );
+		const kept = keepRow( rel, box );
 
-		if( bridge !== null )
-			rows.push( bridge );
+		if( kept !== null )
+			rows.push( kept );
 
 		return rows;
 	};
@@ -9820,9 +9799,7 @@
 			}
 
 			if( box.then === 'own' )
-				openBlockSave( link );
-			else if( box.then === 'edit' )
-				editInBlocks( S.own[box.block] );
+				openBlockSave( link, box.at );
 		};
 
 		// Escape is the way back from wherever in the view the focus is - the column, the bar under it - unless a control took the key for itself
@@ -10051,10 +10028,10 @@
 		if( shows !== null && shows.querySelector('input') !== null )
 			shows.querySelector('input').addEventListener( 'change', sync );
 
-		const bridge = bridgeRow( rel, box );
+		const kept = keepRow( rel, box );
 
-		if( bridge !== null )
-			rows.push( bridge );
+		if( kept !== null )
+			rows.push( kept );
 
 		return rows;
 	};
@@ -10372,9 +10349,7 @@
 					back();
 
 				if( box.then === 'own' )
-					openBlockSave( opener );
-				else if( box.then === 'edit' )
-					editInBlocks( S.own[box.block] );
+					openBlockSave( opener, box.at );
 			},
 		} );
 
@@ -10765,7 +10740,7 @@
 				return;
 			}
 
-			// The source of a block in words: the own ones, the theme in use and the others; two sources of one name are told apart by their key
+			// The source of a block in words: the own ones and the others; two sources of one name are told apart by their key
 			const labelOf = function( entry ) { return localized( ( entry.origin ?? {} ).label ) };
 			const clash = function( entry ) { return entries.some( function( other ) { return other.source !== entry.source && labelOf( other ) === labelOf( entry ) } ) };
 			const groupOf = function( entry ) {
@@ -10778,7 +10753,7 @@
 
 				return clash( entry ) === true ? labelOf( entry )+ ' ('+ entry.source+ ')' : labelOf( entry );
 			};
-			const rank = function( entry ) { return entry.own === true ? 0 : ( entry.applied === true ? 1 : 2 ) };
+			const rank = function( entry ) { return entry.own === true ? 0 : 1 };
 			const sorted = entries.map( function( entry ) { return { entry : entry, group : groupOf( entry ) } } ).sort( function( one, other ) {
 				return rank( one.entry ) - rank( other.entry ) || one.group.localeCompare( other.group ) || localized( one.entry.name ).localeCompare( localized( other.entry.name ) );
 			} );
@@ -11003,7 +10978,7 @@
 
 		S.list = data;
 		S.level = data.level ?? S.level;
-		S.bridge = data.bridge === true;
+		S.keep = data.keep === true;
 
 		const mount = dc.getElementById('builder-list');
 		const holder = el( 'div', '' );
@@ -11090,7 +11065,7 @@
 			items : items, titleOf : titleOf, settle : settle, free : free, possible : possible, points : points, insert : insert, insertedNow : insertedNow, tileFrame : tileFrame,
 			targetOf : targetOf, rootAt : rootAt, absOf : absOf, itemsNow : itemsNow, siblingAt : siblingAt, moveComponent : moveComponent, removeComponent : removeComponent,
 			addComponent : addComponent, relNode : relNode, sourceOf : sourceOf, setAttr : setAttr, widthsOf : widthsOf, widthsWritten : widthsWritten, fixAttrs : fixAttrs, hintOf : hintOf, partsOf : partsOf,
-			slugOf : slugOf, loopOf : loopOf, keyOf : keyOf, applySource : applySource, fallbackText : fallbackText, picturesNow : picturesNow, pictureTargets : pictureTargets, layoutsOf : layoutsOf, freshText : freshText, backOf : backOf, paintBar : paintBar, hintWord : hintWord, api : api, save : save,
+			slugOf : slugOf, loopOf : loopOf, keyOf : keyOf, applySource : applySource, fallbackText : fallbackText, picturesNow : picturesNow, pictureTargets : pictureTargets, layoutsOf : layoutsOf, freshText : freshText, backOf : backOf, paintBar : paintBar, api : api, save : save,
 			build : build, keyAt : keyAt, atOf : atOf, rowOf : rowOf, outlineItems : outlineItems, leaveExtended : leaveExtended, penOf : penOf, iconOf : iconOf, activeOf : activeOf, lookOf : lookOf,
 			glyphOf : glyphOf, glyph : glyph, DEVICES : DEVICES, selectBlock : selectBlock, variantOfBlock : variantOfBlock, chooseVariant : chooseVariant, blockVariantField : blockVariantField, tileOf : tileOf, typeTitle : typeTitle, loopElements : loopElements, pageDrawn : pageDrawn, seatAfter : seatAfter, roveTo : roveTo, tileTo : tileTo, markedFrame : markedFrame, shownOf : shownOf, rowAction : rowAction, redrawBox : redrawBox, focusWork : focusWork, sortSteps : sortSteps, sortWritten : sortWritten, sortSentence : sortSentence, directionWord : directionWord, sortKind : sortKind, penSpot : penSpot, PEN_INSET : PEN_INSET, PEN_SIZE : PEN_SIZE, markBox : markBox, boxOf : boxOf, aimFor : aimFor, seamAt : seamAt, renameBlock : renameBlock, setFrames : setFrames, sideOfCall : sideOfCall, choiceOfCall : choiceOfCall, frameWord : frameWord, frameGroups : frameGroups, frameValues : frameValues, frameTileChoice : frameTileChoice, legacyTiles : legacyTiles, identProblem : identProblem, identWhy : identWhy, sectionPen : sectionPen, carrierOf : carrierOf, seatOf : seatOf, stopsOf : stopsOf, loopStopsOf : loopStopsOf, openProperties : openProperties, readsOf : readsOf, frameCss : frameCss, paintOutline : paintOutline, elementsOfKey : elementsOfKey, keyInPage : keyInPage,
 		},

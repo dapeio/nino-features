@@ -13,6 +13,7 @@ declare(strict_types=1);
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
+require __DIR__. '/fixtures/keeper.php';
 
 function logCall( array &$appData, string $action, array $data = [] ): array {
 
@@ -40,7 +41,7 @@ $sandbox = ninoSandboxDir( $site );
 $site['./nino/filesystem/path'] = $root;
 $site['/nino/html/assets'] = [];
 $site['/nino/html/navs'] = [ 'main' ];
-$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections', '\\Nino\\Modules\\Builder', '\\Nino\\Modules\\Themelab' ];
+$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ];
 \Nino\Html::init( $site );
 \Nino\Features::registerComponents( $site );
 \Nino\Modules::callModules( $site, 'init' );
@@ -58,7 +59,9 @@ foreach( [ 'de_DE', 'en_US' ] as $locale )
 \Nino\Filesystem::putFileContent( $site, '/config.php', [ '/nino/html/navs' => [ 'main' ] ] );
 $site['/nino/http/routes'] = [ 'GET://home' => [ 'uri' => '/home', 'body' => '[template /templates/page-home]' ] ];
 
-$LAB = \Nino\Modules\Themelab::PERM;
+// What keeps a block here: the answerer of the hook, for the account that holds the right of the probe
+$LAB = '/_admin/probe/keep';
+builderKeeper( $site, $LAB );
 ninoUser( $site, 'maker@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', $LAB ] );
 
 // What was added to the log by one request: the lines after the request that were not there before
@@ -107,8 +110,11 @@ $_FILES['file'] = [ 'name' => 'a.png', 'type' => 'image/png', 'tmp_name' => $pat
 $seen['upload'] = $logged( $site, $sandbox, 'builder/frame-upload', [ 'template' => 'frame-header', 'uri' => '/template/frame-header/header/picture', 'width' => 64, 'height' => 48 ] );
 unset( $_FILES['file'] );
 
+// the question before keeping a block - check - writes nothing and leaves no line
+$seen['probe'] = $logged( $site, $sandbox, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'block-probe', 'name' => [ 'de_DE' => 'Probe', 'en_US' => 'Probe' ], 'description' => 'x', 'check' => true ] );
+
 // kept as a block
-$seen['block'] = $logged( $site, $sandbox, 'themelab/adopt', [ 'template' => 'frame-header', 'key' => 'block-kopf', 'name' => [ 'de_DE' => 'Kopf', 'en_US' => 'Head' ], 'description' => 'x' ] );
+$seen['block'] = $logged( $site, $sandbox, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'block-kopf', 'name' => [ 'de_DE' => 'Kopf', 'en_US' => 'Head' ], 'description' => 'x' ] );
 
 $lineOf = static function( array $entry ): string { return $entry[0] === 200 && count( $entry[1] ) === 1 ? (string) preg_replace( '/^.*?(maker@example\.com)\s*/', '$1 ', $entry[1][0] ) : $entry[0]. ' '. count( $entry[1] ); };
 
@@ -119,8 +125,10 @@ check( 'making, renaming and taking away a frame leave one line each: the accoun
 check( 'saving a frame, taking its last state back, choosing a block for it and taking the choice back leave one line each, with the template',
 	( $lines['save'] ?? '' ) === 'maker@example.com Save Frame frame-header-shop' && ( $lines['restore'] ?? '' ) === 'maker@example.com Restore Last Frame State frame-header-shop' && ( $lines['choose'] ?? '' ) === 'maker@example.com Choose Frame Block frame-header-shop header-line'
 	&& ( $lines['back'] ?? '' ) === 'maker@example.com Restore Last Frame State frame-header-shop' );
+check( 'the question that asks before a block is kept - check - is answered and leaves no line: nothing is written, so nothing is told',
+	( $lines['probe'] ?? '' ) === '200 0' );
 check( 'the texts of a frame, a picture of it and keeping it as a block leave one line each: the template, the address of the picture, and the frame with the key of the block that was made',
-	( $lines['texts'] ?? '' ) === 'maker@example.com Save Frame Texts frame-header' && ( $lines['upload'] ?? '' ) === 'maker@example.com Upload Frame Picture /template/frame-header/header/picture' && ( $lines['block'] ?? '' ) === 'maker@example.com Adopt Frame frame-header As block-kopf' );
+	( $lines['texts'] ?? '' ) === 'maker@example.com Save Frame Texts frame-header' && ( $lines['upload'] ?? '' ) === 'maker@example.com Upload Frame Picture /template/frame-header/header/picture' && ( $lines['block'] ?? '' ) === 'maker@example.com Keep Frame frame-header As block-kopf' );
 
 echo "\nB. What reads or is refused leaves none\n";
 

@@ -19,6 +19,7 @@ declare(strict_types=1);
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
+require __DIR__. '/fixtures/keeper.php';
 
 use Nino\Modules\Builder\Store;
 
@@ -52,10 +53,13 @@ $sandbox = ninoSandboxDir( $site );
 $site['./nino/filesystem/path'] = $root;
 $site['/nino/html/assets'] = [];
 $site['/nino/html/navs'] = [ 'main' ];
-$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections', '\\Nino\\Modules\\Builder', '\\Nino\\Modules\\Themelab' ];
+$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ];
 \Nino\Html::init( $site );
 \Nino\Features::registerComponents( $site );
 \Nino\Modules::callModules( $site, 'init' );
+
+// What keeps a block here: the answerer of the hook, for the account that holds the right of the probe
+builderKeeper( $site, '/_admin/probe/keep' );
 
 $head = static fn( string $id ): string => "[header-wrap id=\"". $id. "\"]\n\t[header-logo]\n[/header-wrap]\n";
 $foot = static fn( string $id ): string => "[footer-wrap id=\"". $id. "\"]\n[/footer-wrap]\n";
@@ -183,9 +187,9 @@ $labActions = [];
 foreach( [ 'open', 'preview', 'save', 'restore', 'blocks', 'block', 'tile', 'keys', 'variant', 'offer', 'notation', 'upload', 'unstage', 'rename', 'remove' ] as $action )
 	$labActions['builder/frame-'. $action] = [ 'tree' => [], 'texts' => [], 'base' => 'x', 'key' => 'header-line', 'name' => [ 'de_DE' => 'N', 'en_US' => 'N' ], 'at' => '0', 'uri' => 'x', 'files' => [] ];
 
-$labActions['themelab/adopt'] = [ 'key' => 'neu-kopf', 'name' => [ 'de_DE' => 'N', 'en_US' => 'N' ], 'description' => 'D' ];
+$labActions['builder/keep'] = [ 'key' => 'neu-kopf', 'name' => [ 'de_DE' => 'N', 'en_US' => 'N' ], 'description' => 'D' ];
 
-ninoUser( $site, 'both@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/builder/content/*', \Nino\Modules\Themelab::PERM ] );
+ninoUser( $site, 'both@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/builder/content/*', '/_admin/probe/keep' ] );
 $snapshot = namedSnapshot( $site );
 $answers = [];
 
@@ -193,7 +197,7 @@ foreach( $names as $name )
 	foreach( $builderActions + $labActions as $action => $data )
 		$answers[$action. ' '. $name] = namedCall( $site, $action, $data + [ 'template' => $name ] )[0];
 
-$loose = array_filter( $answers, static fn( int $status, string $at ): bool => str_starts_with( $at, 'themelab/adopt' ) === true ? in_array( $status, [ 400, 404 ], true ) === false : $status !== 400, ARRAY_FILTER_USE_BOTH );
+$loose = array_filter( $answers, static fn( int $status, string $at ): bool => str_starts_with( $at, 'builder/keep' ) === true ? in_array( $status, [ 400, 404 ], true ) === false : $status !== 400, ARRAY_FILTER_USE_BOTH );
 
 check( 'every action of a frame - the four of the choice, the thirteen of the editor, the renaming, the taking away and the keeping as a block - refuses what is no frame of the site as it refuses a foreign template: a path, a capital, none, default, another side, a page, a word that is too long, and a name of the right form that has no file - 400, and nothing is written',
 	$loose === [] && count( $answers ) === count( $names ) * ( count( $builderActions ) + count( $labActions ) ) && namedSnapshot( $site ) === $snapshot );

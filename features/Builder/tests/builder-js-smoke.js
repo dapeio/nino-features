@@ -155,7 +155,9 @@ const words = {
 	[ 'home', 'not-found', 'runtime' ].forEach( function( key ) { asked.add( 'list/locked-'+ key ) } );
 	asked.add('new/copy');
 	[ 'header', 'footer' ].forEach( function( key ) { asked.add( 'frame/'+ key ) } );
-	[ 'content', 'design', 'content-edit', 'design-edit' ].forEach( function( key ) { asked.add( 'scope/'+ key ) } );
+	[ 'content', 'design', 'develop', 'content-edit', 'design-edit', 'develop-html' ].forEach( function( key ) { asked.add( 'scope/'+ key ) } );
+	// The two placeholders of the kernel, which the script puts together from their addresses
+	[ 'landscape', 'mark' ].forEach( function( key ) { asked.add( 'place/ph-'+ key ) } );
 	// The failure of a load is the one the shell's panel() asks for by the name of the panel
 	asked.add('error/load');
 	Array.from( asked ).filter( function( key ) { return key.slice( -1 ) === '-' } ).forEach( function( key ) { asked.delete( key ) } );
@@ -511,11 +513,6 @@ check( 'B. the page goes back to the list, keeping nothing of an extended view: 
 	S.template = 'page-contact';
 	const way = builder.backOf( false );
 	return way.parts.length === 0 && way.keep === false && way.block === false && typeof builder.openExtended === 'undefined';
-} )() );
-check( 'B. a variant that a hint names is told by the label the register gives it, and a variant that has none has no word - never its key', ( function() {
-	const labelled = builder.hintWord( { variant : 'band', standard : 'soft', labels : { variant : null, standard : { en_US : 'Soft surface' } } }, 'standard' );
-	const bare = builder.hintWord( { variant : 'band', standard : 'soft', labels : { variant : null, standard : null } }, 'variant' );
-	return labelled === 'Soft surface' && bare === '';
 } )() );
 check( 'B. the bar offers the last state where there is one, and has it off with its reason where the account may not put it back', ( function() {
 	fresh();

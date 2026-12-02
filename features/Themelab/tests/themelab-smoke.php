@@ -153,6 +153,9 @@ check( 'the blocks of the owner are "Own blocks" - "Eigene Blocks" - in every wo
 
 $style = (string) file_get_contents( $feature. '/assets/admin.css' );
 
+check( 'the panel carries the class that the stylesheet of the Builder is written for - the editor of a block is drawn the way the Builder draws its own sheets, and the Builder names no panel of this one\'s',
+	str_contains( (string) file_get_contents( $feature. '/templates/panel.tpl' ), 'builder-hosted' ) === true && str_contains( (string) file_get_contents( dirname( $feature ). '/Builder/assets/admin.css' ), '.builder-hosted' ) === true );
+
 check( 'a name in the list is broken where it is long, never cut off, and the head of the column of the pictures is set like the heads of the others: small, quiet capitals',
 	preg_match( '/\.builder-cell-name[^{]*\{[^}]*overflow-wrap:\s*anywhere[^}]*white-space:\s*normal/s', $style ) === 1
 	&& preg_match( '/th\[data-key="tile"\]\s*\{[^}]*text-transform:\s*uppercase/', $style ) === 1 );
@@ -195,9 +198,6 @@ $every = [
 	'themelab/notation'	=> [ 'tree' => [] ],
 	'themelab/keys'			=> [ 'kind' => 'types' ],
 	'themelab/tile'			=> [ 'key' => 'hero-full' ],
-	'themelab/picture'	=> [ 'key' => 'karten', 'name' => 'bild' ],
-	'themelab/picture-drop'	=> [ 'key' => 'karten', 'files' => [] ],
-	'themelab/picture-show'	=> [ 'key' => 'karten', 'file' => 'x' ],
 	'themelab/adopt'		=> [ 'template' => 'page-home', 'tree' => [], 'at' => '0', 'key' => 'neu', 'name' => 'Neu', 'category' => 'content' ],
 	'themelab/export'		=> [ 'keys' => [ 'hero-full' ], 'key' => 'x', 'version' => '1.0.0', 'name' => 'X' ],
 	'themelab/import-check'	=> [],
@@ -212,7 +212,7 @@ $answers = [];
 foreach( $every as $action => $data )
 	$answers[$action] = themelabCall( $site, $action, $data )[0];
 
-check( 'an account that has the rights of the Builder and not /_admin/themelab/manage gets 403 on every action of the panel - the thirteen, the adopting of a block of a page or of a frame, the export and the import - and nothing is written', array_unique( array_values( $answers ) ) === [ 403 ] && count( $answers ) === 21 && array_keys( $every ) === array_keys( \Nino\Modules\Themelab\Admin::actions() ) && themelabSnapshot( $site ) === $before );
+check( 'an account that has the rights of the Builder and not /_admin/themelab/manage gets 403 on every action of the panel - the thirteen, the adopting of a block of a page or of a frame, the export and the import - and nothing is written', array_unique( array_values( $answers ) ) === [ 403 ] && count( $answers ) === 18 && array_keys( $every ) === array_keys( \Nino\Modules\Themelab\Admin::actions() ) && themelabSnapshot( $site ) === $before );
 
 ninoUser( $site, 'blocks@example.com', [ \Nino\Modules\Themelab::PERM ] );
 $answers = [];

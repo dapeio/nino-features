@@ -76,7 +76,7 @@ $sandbox = ninoSandboxDir( $site );
 $site['./nino/filesystem/path'] = $root;
 $site['/nino/html/assets'] = [];
 $site['/nino/html/navs'] = [ 'main' ];
-$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections', '\\Nino\\Modules\\Builder', '\\Nino\\Modules\\Themelab' ];
+$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ];
 \Nino\Html::init( $site );
 \Nino\Features::registerComponents( $site );
 \Nino\Modules::callModules( $site, 'init' );
@@ -130,7 +130,7 @@ foreach( $made as $key => [ $category, $tpl ] ) {
 
 \Nino\Blocks::forget( $site );
 unset( $site['./nino/blocks/state'] );
-ninoUser( $site, 'lab@example.com', [ \Nino\Modules\Themelab::PERM, '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
+ninoUser( $site, 'lab@example.com', [ \Nino\Modules\Builder::DEVELOP, '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
 $names = [ 'de_DE' => 'Bildkopf', 'en_US' => 'Picture head' ];
 $slotOf = static fn( string $template, string $id = 'header' ): array => (array) ( \Nino\Filesystem::getFileContent( $GLOBALS['site'], '/config.php', [] )['/nino/html/images']['/template/'. $template. '/'. $id. '/bild'] ?? [] );
 $real = static fn( array $slot ): bool => is_string( $slot['filename'] ?? null ) === true && is_file( $GLOBALS['sandbox']. '/public/images/'. $slot['filename'] ) === true;

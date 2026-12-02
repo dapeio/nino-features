@@ -17,8 +17,8 @@ namespace Nino\Modules\Builder {
 	 *										through, and the frames made, renamed and taken away (the tab "Header/footer" of the pane of the pages, assets/admin-frames.js)
 	 *
 	 *										A frame is a template like a page's, and its right is the right of the pages: whoever holds the door of this panel and the step of the design - the account that
-	 *										designs a page - makes, writes, renames and takes away a frame. What goes further is the right of Themelab, and only in the editor of the frame: the call of html, free
-	 *										values, units and the notation (see Builder::frameLevel(), which reads it from what the account holds and from nothing a request brings). The right of Themelab on its
+	 *										designs a page - makes, writes, renames and takes away a frame. What goes further is the right to develop, and only in the editor of the frame: the call of html, free
+	 *										values, units and the notation (see Builder::frameLevel(), which reads it from what the account holds and from nothing a request brings). The right to develop on its
 	 *										own opens no frame
 	 *
 	 *	@package					Dape/Nino

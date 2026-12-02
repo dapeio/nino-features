@@ -654,7 +654,7 @@ builderAccount( $site, 'content@example.com', [ '/_admin/builder/manage', '/_adm
 \Nino\Filesystem::putFileContent( $site, '/templates/frame-header.tpl', "[header-wrap id=\"header\"]\n\t[header-logo]\n[/header-wrap]\n" );
 \Nino\Filesystem::putFileContent( $site, '/templates/frame-footer.tpl', "[footer-wrap id=\"footer\"]\n[/footer-wrap]\n" );
 $answers = [];
-$whos = [ 'content' => [ '/_admin/builder/manage', '/_admin/builder/content/*' ], 'design' => [ '/_admin/builder/manage', '/_admin/builder/design/*' ], 'door' => [ '/_admin/builder/manage' ], 'old development' => [ '/_admin/builder/manage', '/_admin/builder/develop/*' ], 'blanket' => [ '/*' ] ];
+$whos = [ 'content' => [ '/_admin/builder/manage', '/_admin/builder/content/*' ], 'design' => [ '/_admin/builder/manage', '/_admin/builder/design/*' ], 'door' => [ '/_admin/builder/manage' ], 'develop' => [ '/_admin/builder/manage', '/_admin/builder/develop' ], 'blanket' => [ '/*' ] ];
 
 foreach( $whos as $who => $perms )
 	builderAccount( $site, 'frames-'. str_replace( ' ', '', $who ). '@example.com', $perms );
@@ -671,7 +671,7 @@ foreach( $whos as $who => $perms ) {
 }
 
 builderAccount( $site, 'content@example.com', [ '/_admin/builder/manage', '/_admin/builder/content/*' ] );
-check( 'a frame is no page of this panel, for anybody: the list has none among its pages, and every action that names it - open, preview, save, restore, tile, blocks, keys, variant, upload - is a 403 for the content step, the design, the door alone, the old development and the whole site, with nothing written',
+check( 'a frame is no page of this panel, for anybody: the list has none among its pages, and every action that names it - open, preview, save, restore, tile, blocks, keys, variant, upload - is a 403 for the content step, the design, the door alone, the right to develop and the whole site, with nothing written',
 	array_filter( array_column( (array) ( builderCall( $site, 'builder/list' )[1]['pages'] ?? [] ), 'template' ), static fn( string $template ): bool => str_starts_with( $template, 'frame-' ) ) === [] && array_unique( $answers ) === [ 403 ] && array_diff_key( builderSnapshot( $site ), [ 'config' => 1 ] ) === array_diff_key( $snapshot, [ 'config' => 1 ] ) );
 
 // the texts of a frame: the content step - and the design above it - reads and writes the words the frame holds as its own, with the frame's structure and every other key out of reach
@@ -1446,15 +1446,15 @@ $goneRequest['/nino/http/response']['header']['Cache-Control'] = 'public, max-ag
 [ $keptStray ] = $strayOf( $site, '/?'. ( $freshStatus === 200 ? $fresh['query'] : '' ) );
 [ $plainStray ] = $strayOf( $site, '/' );
 
-// held by another feature - a tile of Themelab, a draft of Themes - and by the account that is signed in: not stray
+// held by another feature - a tile of one, a draft of another - and by the account that is signed in: not stray
 $foreign = [];
 
-foreach( [ 'themelab-tile', 'themes-pictures' ] as $kind )
+foreach( [ 'other-tile', 'other-pictures' ] as $kind )
 	$foreign[$kind] = $strayOf( $site, $word( \Nino\Preview::issue( $site, $kind, \Nino\Modules\Builder::PERM, [ 'a' => 1 ] ) ) )[0];
 
 // a token whose time is out, its folder still there: no draft, like one that was dropped
-$ran = \Nino\Preview::issue( $site, 'themelab-tile', \Nino\Modules\Builder::PERM, [ 'a' => 1 ] );
-\Nino\Filesystem::putFileContent( $site, \Nino\Preview::DIR. '/themelab-tile/'. $ran. '/meta.json', [ 'user' => 'builder@example.com', 'expires' => time() - 5 ] );
+$ran = \Nino\Preview::issue( $site, 'other-tile', \Nino\Modules\Builder::PERM, [ 'a' => 1 ] );
+\Nino\Filesystem::putFileContent( $site, \Nino\Preview::DIR. '/other-tile/'. $ran. '/meta.json', [ 'user' => 'builder@example.com', 'expires' => time() - 5 ] );
 [ $ranStray ] = $strayOf( $site, $word( $ran ) );
 
 // a token of a wrong form is none: capitals, a short one, a path, a pattern, a list, nothing - whatever the files hold
@@ -1468,7 +1468,7 @@ check( 'the address of a draft that nobody holds - dropped, never given, or run 
 	&& $freshStatus === 200 && $keptStray === false && $plainStray === false && $ranStray === true );
 
 check( 'a draft that another feature holds is no stray, and a token of a wrong form is never one - it does not go to the files',
-	$foreign === [ 'themelab-tile' => false, 'themes-pictures' => false ] && array_filter( $wrong ) === [] );
+	$foreign === [ 'other-tile' => false, 'other-pictures' => false ] && array_filter( $wrong ) === [] );
 
 // the tab "Header/footer" of the pane is for the accounts that design: with the area of the panel - the door alone is every right of it - and not for an account that is described to write the content;
 // a kernel that knows no scope() of a tab keeps the tab as it was, for everybody who has the panel
@@ -1568,15 +1568,13 @@ $snapshot = builderSnapshot( $site );
 check( 'an address that runs a script is never offered - not in the dialog, not as a block, not put in by naming its key - and nothing is written',
 	in_array( 'evil-link', array_column( (array) ( $offered['blocks'] ?? [] ), 'key' ), true ) === false && $named === 404 && $asked >= 400 && builderSnapshot( $site ) === $snapshot );
 
-// the hint of a variant: the one the mix has not got, with the one it appears as - and none where the Themes are off
-$band = \Nino\Blocks::all( $site )['has-band'] ?? [];
+// the mix of the register has a standard variant of its own for the section, which a block of a theme that names another one does not find
 \Nino\Callbacks::registerCallback( $site, \Nino\Components::VARIANTS, static function( array &$appData, array $asked ): array {
 	return $asked['name'] === 'section-wrap' ? [ 'name' => 'section-wrap', 'variants' => array_merge( $asked['variants'], [ 'soft' ] ), 'standard' => 'soft', 'labels' => [ 'soft' => [ 'de_DE' => 'Weiche Fläche', 'en_US' => 'Soft surface' ] ] ] : $asked;
 } );
-$said = \Nino\Modules\Builder\Library::hint( $site, $band, true );
 
-check( 'a block that names a variant the active mix has not got says which one it appears as - with the label the register gives each, where it has one - and with the Themes off it says nothing', $band !== [] && ( $said['variant'] ?? '' ) === 'band' && ( $said['standard'] ?? '' ) === 'soft'
-	&& ( $said['labels']['standard']['en_US'] ?? '' ) === 'Soft surface' && $said['labels']['variant'] === null && \Nino\Modules\Builder\Library::hint( $site, $band, false ) === null && array_key_exists( 'hint', $entries['has-band'] ) === true && $entries['has-band']['hint'] === null );
+check( 'an entry of the dialog says what the block is and where it stands - and nothing of a theme in use or of a variant the mix has not got: no applied, no hint',
+	isset( $entries['has-band'] ) === true && array_key_exists( 'applied', $entries['has-band'] ) === false && array_key_exists( 'hint', $entries['has-band'] ) === false && $entries['has-band']['origin']['kind'] !== '' && array_key_exists( 'off', $entries['has-band'] ) === true );
 
 // a block of a theme that is not the active one - its variant is not in the mix - is a block like any other, whatever the step of permission: put in, drawn, saved,
 // copied and taken back
@@ -1805,7 +1803,7 @@ echo "\nI. The extended view\n";
 $steps = [];
 
 foreach( [ 'door' => [ [ '/_admin/builder/manage' ], 2 ], 'content' => [ [ '/_admin/builder/manage', '/_admin/builder/content/*' ], 1 ], 'design' => [ [ '/_admin/builder/manage', '/_admin/builder/design/*' ], 2 ],
-	'develop' => [ [ '/_admin/builder/manage', '/_admin/builder/develop/*' ], 2 ], 'blanket' => [ [ '/*' ], 2 ], 'other' => [ [ '/_admin/builder/manage', '/_admin/builder/content/edit', '/_admin/builder/zzz/edit' ], 1 ],
+	'develop' => [ [ '/_admin/builder/manage', '/_admin/builder/develop' ], 2 ], 'blanket' => [ [ '/*' ], 2 ], 'other' => [ [ '/_admin/builder/manage', '/_admin/builder/content/edit', '/_admin/builder/zzz/edit' ], 1 ],
 	'none' => [ [ '/_admin/builder/manage', '/_admin/builder/zzz/edit' ], 0 ] ] as $name => [ $perms, $step ] ) {
 
 	builderAccount( $site, $name. '-steps@example.com', $perms );
@@ -1814,8 +1812,8 @@ foreach( [ 'door' => [ [ '/_admin/builder/manage' ], 2 ], 'content' => [ [ '/_ad
 
 $scopes = \Nino\Modules\Builder\Admin::scopes( $site )[0];
 
-check( 'the two steps are told from what an account holds: the door alone and the permission of the design may design - the whole site and a development that an older version gave too, for they hold the design -, the content is a step of its own; a described account that holds none of them does nothing, and the roles tab offers the two',
-	array_filter( $steps, static fn( bool $ok ): bool => $ok === false ) === [] && array_column( $scopes['areas'], 'perm' ) === [ '/_admin/builder/content/*', '/_admin/builder/design/*' ] && $scopes['door'] === \Nino\Modules\Builder::PERM );
+check( 'the two steps are told from what an account holds: the door alone and the permission of the design may design - the whole site and the right to develop, which describes nothing, as well -, the content is a step of its own; a described account that holds none of them does nothing, and the roles tab offers the two and, beside them, the right to develop as a permission of its own',
+	array_filter( $steps, static fn( bool $ok ): bool => $ok === false ) === [] && array_column( $scopes['areas'], 'perm' ) === [ '/_admin/builder/content/*', '/_admin/builder/design/*' ] && array_column( $scopes['areas'], 'id' ) === [ 'content', 'design', 'develop' ] && array_column( $scopes['areas'][2]['actions'], 'perm' ) === [ \Nino\Modules\Builder::DEVELOP ] && $scopes['door'] === \Nino\Modules\Builder::PERM );
 
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', (string) file_get_contents( __DIR__. '/fixtures/pages/page-home.tpl' ) );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-contact.tpl', (string) file_get_contents( __DIR__. '/fixtures/pages/page-contact.tpl' ) );
@@ -2420,8 +2418,8 @@ $panelWords = [ 'de_DE' => require dirname( __DIR__ ). '/text/de_DE.php', 'en_US
 $actions = array_merge( ...array_map( static fn( array $area ): array => array_column( $area['actions'], 'label' ), \Nino\Modules\Builder\Admin::scopes( $site )[0]['areas'] ) );
 \Nino\Locales::useLocale( $site, 'en_US' );
 
-check( 'the two steps are words in the roles tab, in the language of the workbench: the label of an area is no key and no path, the two languages differ, and each area has an action with a sentence of its own in both languages',
-	array_filter( array_merge( ...array_values( $labels ) ), static fn( string $label ): bool => $label === '' || str_contains( $label, '/' ) === true || str_contains( $label, '[[' ) === true ) === [] && $labels['en_US'] !== $labels['de_DE'] && count( array_unique( $actions ) ) === 2
+check( 'the two steps and the right to develop are words in the roles tab, in the language of the workbench: the label of an area is no key and no path, the two languages differ, and each area has an action with a sentence of its own in both languages',
+	array_filter( array_merge( ...array_values( $labels ) ), static fn( string $label ): bool => $label === '' || str_contains( $label, '/' ) === true || str_contains( $label, '[[' ) === true ) === [] && $labels['en_US'] !== $labels['de_DE'] && count( array_unique( $actions ) ) === 3
 	&& array_filter( $actions, static fn( string $key ): bool => isset( $panelWords['en_US']['[['. $key. ']]'], $panelWords['de_DE']['[['. $key. ']]'] ) === false ) === [] );
 
 // the words of a variant are the register's: what a callback says of a variant is what the panel is told, and a variant with no label has none

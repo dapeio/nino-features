@@ -86,7 +86,7 @@ $sandbox = ninoSandboxDir( $site );
 $site['./nino/filesystem/path'] = $root;
 $site['/nino/html/assets'] = [];
 $site['/nino/html/navs'] = [ 'main' ];
-$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections', '\\Nino\\Modules\\Builder', '\\Nino\\Modules\\Themelab' ];
+$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ];
 \Nino\Html::init( $site );
 \Nino\Features::registerComponents( $site );
 \Nino\Modules::callModules( $site, 'init' );
@@ -99,7 +99,7 @@ foreach( [ 'de_DE', 'en_US' ] as $locale )
 	\Nino\Filesystem::putFileContent( $site, '/text/'. $locale. '.php', [ '[[/template/page-home/hero/title]]' => 'Hallo' ] );
 
 $site['/nino/http/routes'] = [ 'GET://home' => [ 'uri' => '/home', 'body' => '[template /templates/page-home]' ] ];
-ninoUser( $site, 'blocks@example.com', [ \Nino\Modules\Themelab::PERM ] );
+ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 
 // Two blocks of the project that have a picture of their own for their slot - a png, and a svg with a script in it - and one that has none
 $names = [ 'png' => [ 'Mit Bild', 'With picture' ], 'svg' => [ 'Mit Vektor', 'With vector' ], 'plain' => [ 'Ohne Bild', 'Without picture' ] ];
@@ -107,9 +107,26 @@ $keys = [];
 
 foreach( $names as $at => [ $de, $en ] ) {
 
-	[ , $made ] = ownCall( $site, 'themelab/create', [ 'name' => [ 'de_DE' => $de, 'en_US' => $en ], 'category' => 'content', 'from' => 'split-image-text' ] );
-	$keys[$at] = (string) ( $made['key'] ?? '' );
+	// A block of the project, made as a copy of a block of the Basis: its folder with the markup, the words and a name of its own, the way the kernel reads any block of the project
+	$key = 'own-'. $at;
+	$folder = $sandbox. '/private/blocks/'. $key;
+	$meta = json_decode( (string) file_get_contents( NINO_FEATURES_DIR. '/Basis/blocks/split-image-text/block.json' ), true );
+	$meta['name'] = [ 'de_DE' => $de, 'en_US' => $en ];
+	unset( $meta['variants'] );
+	@mkdir( $folder. '/text', 0755, true );
+	file_put_contents( $folder. '/block.json', json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n" );
+
+	// A copy is its own block and is told from its template by the id of its root: the root has the key for its id, as a block of the project made by hand has it
+	file_put_contents( $folder. '/block.tpl', str_replace( 'id="split"', 'id="'. $key. '"', (string) file_get_contents( NINO_FEATURES_DIR. '/Basis/blocks/split-image-text/block.tpl' ) ) );
+
+	foreach( [ 'text/de_DE.json', 'text/en_US.json' ] as $part )
+		copy( NINO_FEATURES_DIR. '/Basis/blocks/split-image-text/'. $part, $folder. '/'. $part );
+
+	$keys[$at] = $key;
 }
+
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
 
 // The pictures are made with gd, as the pictures of the kernel's own suites are: a php without it leaves everything that needs a picture out and says so
 if( function_exists( 'imagecreatetruecolor' ) === false ) {
@@ -166,20 +183,22 @@ Library::tile( $site, 'page-home', $keys['png'], 'de_DE', true );
 
 check( 'a tile that is drawn again makes no more files: the same picture is the same file', ( $again['slots'][$uriOf( 'page-home', 'png' )]['filename'] ?? '' ) === $file && $images() === $files );
 
-// a block of a package of the catalogue has its pictures beside it, and is drawn with them
-$pack = $sandbox. '/private/packages/blocks/pictured';
-@mkdir( $pack. '/pic-block/text', 0755, true );
-@mkdir( $pack. '/pic-block/images', 0755, true );
-file_put_contents( $pack. '/pack.json', json_encode( [ 'key' => 'pictured', 'version' => '1.0.0', 'name' => 'Pictured', 'description' => 'Pictured' ] ). "\n" );
+// a block of a root that is added by the hook of the blocks - the folder of a package of blocks, as a feature adds one - has its pictures beside it, and is drawn with them
+$probeRoot = $sandbox. '/probe-blocks';
+@mkdir( $probeRoot. '/pic-block/text', 0755, true );
+@mkdir( $probeRoot. '/pic-block/images', 0755, true );
 
 foreach( [ 'block.json', 'block.tpl', 'text/de_DE.json', 'text/en_US.json', 'images/picture.png' ] as $part )
-	file_put_contents( $pack. '/pic-block/'. $part, (string) file_get_contents( $sandbox. '/private/blocks/'. $keys['png']. '/'. $part ) );
+	file_put_contents( $probeRoot. '/pic-block/'. $part, (string) file_get_contents( $sandbox. '/private/blocks/'. $keys['png']. '/'. $part ) );
 
+\Nino\Callbacks::registerCallback( $site, \Nino\Blocks::HOOK, static function( array &$appData, mixed $given ) use ( $probeRoot ): array {
+	return array_merge( (array) $given, [ [ 'dir' => $probeRoot, 'origin' => 'probe-root' ] ] );
+} );
 \Nino\Blocks::forget( $site );
 $packed = Library::picture( $site, 'pic-block', 'picture' );
 $packedTile = Library::tile( $site, 'page-home', 'pic-block', 'de_DE', true );
 
-check( 'a block of a package has its picture beside it, and the picture is its tile\'s: the bytes are read from the folder of the package - the origin of the block says where - and a block of the kernel that has none has none',
+check( 'a block of a root that the hook adds has its picture beside it, and the picture is its tile\'s: the bytes are read from the folder of the root - the origin of the block says where - and a block of the kernel that has none has none',
 	is_array( $packed ) === true && $packed['type'] === 'png' && $packed['bytes'] === $png && count( (array) ( $packedTile['slots'] ?? [] ) ) === 1 && Library::picture( $site, 'hero-full', 'picture' ) === null );
 
 echo "\nB. A block that is put in\n";
@@ -233,14 +252,12 @@ check( 'the slot of a copy that is also a block put in is the copy of the slot o
 	isset( $copied['failure'] ) === false && $copied['staged'] === [] && ( $copied['files'][(string) ( $copied['slots'][$copyUri]['filename'] ?? '' )] ?? '' ) === $got );
 
 // the block of the library may go: the page keeps the picture
-ninoUser( $site, 'blocks@example.com', [ \Nino\Modules\Themelab::PERM ] );
-[ $removed ] = ownCall( $site, 'themelab/remove', [ 'key' => $keys['png'] ] );
-ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+$removed = \Nino\Modules\Builder\Custom::drop( $site, $keys['png'] );
 \Nino\Blocks::forget( $site );
 unset( $site['./nino/blocks/state'] );
 
 check( 'the picture is the page\'s own from the save on: the block of the library is taken away, and the slot of the page has its file still, whose bytes are the picture',
-	$removed === 200 && ( Store::state( $site, 'page-home' )['slots'][$uri]['filename'] ?? '' ) === $got && \Nino\Images::read( $site, $got ) !== false && isset( \Nino\Blocks::all( $site )[$keys['png']] ) === false );
+	$removed === null && ( Store::state( $site, 'page-home' )['slots'][$uri]['filename'] ?? '' ) === $got && \Nino\Images::read( $site, $got ) !== false && isset( \Nino\Blocks::all( $site )[$keys['png']] ) === false );
 
 // a svg is the picture that is cleaned, in a file of the page as well
 $vector = Store::prepare( $site, 'page-home', Store::state( $site, 'page-home' ), $with( 'svg' ), $words( 'svg' ), [], [ $block( 'svg' )['id'] => $keys['svg'] ], \Nino\Modules\Builder::LEVEL_DESIGN, [] );

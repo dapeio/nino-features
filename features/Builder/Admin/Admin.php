@@ -22,6 +22,8 @@ namespace Nino\Modules\Builder {
 	//	builder/frame-<x>		the editor of a frame of the site, for the account that designs: open, preview, save, restore, blocks, block, tile, keys, variant, offer, notation, upload, unstage - the code of
 	//											the actions of a page, run for a frame with the step the account has for one - and create, rename, remove (see Frames)
 	//	builder/create		a page: its template, its routes, its menu entries and the words of its first block, in one step
+	//	builder/keep			a block of a page or of a frame as a block of the project, kept by whoever answers the hook /builder/keep (see Builder::KEEP): the page or the frame stays as it is
+	//	builder/picture		a picture for the place of a block of the project, put aside for this session and this block until the block is saved (see Staged); -show gives it back as an address of data and -drop lets go of it
 	class Admin {
 
 		// How many texts a search of the dialog Source answers with
@@ -78,11 +80,16 @@ namespace Nino\Modules\Builder {
 				'builder/frame-notation'	=> [ self::class, 'apiFrameNotation' ],
 				'builder/frame-upload'	=> [ self::class, 'apiFrameUpload' ],
 				'builder/frame-unstage'	=> [ self::class, 'apiFrameUnstage' ],
+				'builder/keep'		=> [ self::class, 'apiKeep' ],
+				'builder/picture'	=> [ self::class, 'apiPicture' ],
+				'builder/picture-show'	=> [ self::class, 'apiPictureShow' ],
+				'builder/picture-drop'	=> [ self::class, 'apiPictureDrop' ],
 			];
 		}
 
 		/**
-		 *	The permissions of the two steps for the roles tab: the area of each, and the one action that stands for it
+		 *	The permissions of the two steps for the roles tab: the area of each, and the one action that stands for it - and the right to develop, which is no step of the scope: it is one
+		 *	segment below it, so an account that holds the door and it is not described in detail (see Builder::_scoped())
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -101,6 +108,13 @@ namespace Nino\Modules\Builder {
 					'perm'			=> \Nino\Modules\Builder::SCOPE. $area. '/*',
 					'actions'		=> [ [ 'id' => 'edit', 'label' => '/_admin/builder/scope/'. $area. '-edit', 'perm' => $perm ] ],
 				];
+
+			// The right to develop has no blanket of its own to offer, only the one permission
+			$areas[] = [
+				'id'				=> 'develop',
+				'label'			=> self::_word( $appData, 'scope/develop' ),
+				'actions'		=> [ [ 'id' => 'html', 'label' => '/_admin/builder/scope/develop-html', 'perm' => \Nino\Modules\Builder::DEVELOP ] ],
+			];
 
 			return [ [ 'scope' => \Nino\Modules\Builder::SCOPE, 'door' => self::perm(), 'label' => '/_admin/builder/scope/name', 'areas' => $areas ] ];
 		}
@@ -173,6 +187,9 @@ namespace Nino\Modules\Builder {
 				'builder/create'	=> 'Create Page '. Store::shown( is_array( $data['addresses'] ?? null ) === true ? implode( ' ', array_filter( array_map( 'strval', array_slice( array_values( $data['addresses'] ), 0, 3 ) ), 'is_string' ) ) : '' ),
 				'builder/duplicate'	=> 'Duplicate Page '. Store::shown( \Nino\Admin\Admin::postString( $data, 'from' ) ). ' as '. Store::shown( is_array( $data['addresses'] ?? null ) === true ? implode( ' ', array_filter( array_map( 'strval', array_slice( array_values( $data['addresses'] ), 0, 3 ) ), 'is_string' ) ) : '' ),
 				'builder/remove'	=> 'Delete Page '. Store::shown( \Nino\Admin\Admin::postString( $data, 'template' ) ),
+				// The question that only asks - check - writes nothing and leaves no line
+				'builder/keep'		=> ( $data['check'] ?? false ) === true ? '' : 'Keep '. ( Store::side( \Nino\Admin\Admin::postString( $data, 'template' ) ) === null ? 'Block ' : 'Frame '. Store::shown( \Nino\Admin\Admin::postString( $data, 'template' ) ). ' As ' ). Store::shown( \Nino\Admin\Admin::postString( $data, 'key' ) ),
+				'builder/picture'	=> 'Upload Block Picture '. Store::shown( \Nino\Admin\Admin::postString( $data, 'key' ) ),
 				default						=> '',
 			};
 		}
@@ -198,7 +215,7 @@ namespace Nino\Modules\Builder {
 			// A page is made by the one who may design and may write routes: the list says so, and the action asks again
 			$create = $level >= \Nino\Modules\Builder::LEVEL_DESIGN && \Nino\Auth::checkPermission( $appData, \Nino\Modules\Builder::ROUTES ) === true;
 
-			\Nino\Http::ok( $request, [ 'pages' => $pages, 'frames' => $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? self::_frames( $appData, $locale ) : [], 'create' => $create, 'bridge' => \Nino\Modules\Builder::bridge( $appData ), 'navs' => \Nino\Pages::navKeys( $appData ) ] + self::_view( $appData, $locale, $level ) );
+			\Nino\Http::ok( $request, [ 'pages' => $pages, 'frames' => $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? self::_frames( $appData, $locale ) : [], 'create' => $create, 'keep' => \Nino\Modules\Builder::keep( $appData ), 'navs' => \Nino\Pages::navKeys( $appData ) ] + self::_view( $appData, $locale, $level ) );
 		}
 
 		public static function apiOpen( array &$appData, array &$request ): void {
@@ -382,7 +399,7 @@ namespace Nino\Modules\Builder {
 				'address'		=> self::_address( $appData, $template, $locale, \Nino\Admin\Admin::postString( $data, 'page' ) ),
 				'findings'	=> $prepared['findings'],
 				'notation'	=> $level >= \Nino\Modules\Builder::LEVEL_DEVELOP ? self::_notation( $appData, $prepared['tree'], $data['look'] ?? null ) : [],
-			] + ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? [ 'variants' => Library::variants( $appData, $prepared['tree'], \Nino\Components::components( $appData ), is_array( $data['inserted'] ?? null ) === true ? $data['inserted'] : [] ) ] : [] ) + ( \Nino\Modules\Builder::bridge( $appData ) === true ? [ 'own' => Library::owned( $appData, $prepared['tree'], \Nino\Components::components( $appData ) ) ] : [] ) );
+			] + ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? [ 'variants' => Library::variants( $appData, $prepared['tree'], \Nino\Components::components( $appData ), is_array( $data['inserted'] ?? null ) === true ? $data['inserted'] : [] ) ] : [] ) );
 		}
 
 		public static function apiSave( array &$appData, array &$request ): void {
@@ -686,7 +703,7 @@ namespace Nino\Modules\Builder {
 		}
 
 		// Where a component stands in the dialog that offers them - the one place that says it, for the blocks, the frames and every other place a component is put in. It is the
-		// dialog's own order and no group of the register, which belongs to the themes: a part of a section, a part of a card, what is of a group of components, the loops, what a
+		// dialog's own order and no group of the register: a part of a section, a part of a card, what is of a group of components, the loops, what a
 		// feature brings under the name of the feature, and the rest as general
 		private const array DIALOG = [
 			'section-row'			=> 'section',
@@ -1171,9 +1188,40 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	A block of the page - or of a frame of the site - as a block of the project: private/blocks/<key>/, only if the kernel takes it as one - the page or the frame is not changed. The
-		 *	caller held the right of Themelab, which is the right that writes an own block, and this panel asks for its own door and step as well: for a page the step of the content, for
-		 *	a frame the step of the design; whether a link may name a page the site has not yet is not for a request to say
+		 *	A block of a page or of a frame of the site kept as a block of the project: the hook KEEP is called with the request, and whoever answers it - the one that holds the right to keep a
+		 *	block, checks the names and the key and writes the block with adopt() - gives the answer of the request. The door of this panel is asked here; the page or the frame is read by adopt()
+		 *	with the step it needs. Where nobody answers there is no way to keep a block, and the request is told so
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			&$request			(reference) The request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiKeep( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+			$event = [ 'check' => false, 'frame' => ( Store::named( \Nino\Admin\Admin::postString( $data, 'template' ) )['frame'] ?? false ) === true, 'data' => $data, 'request' => $request, 'answered' => false ];
+
+			foreach( \Nino\Callbacks::registered( $appData, \Nino\Modules\Builder::KEEP ) as $callback ) {
+
+				$answer = \Nino\Modules\Builder::listen( $appData, $callback, $event );
+
+				if( ( $answer['answered'] ?? false ) === true && is_array( $answer['request']['/nino/http/response'] ?? null ) === true ) {
+					$request['/nino/http/response'] = $answer['request']['/nino/http/response'];
+					return;
+				}
+			}
+
+			self::_fail( $request, [ 404, 'nothing here keeps a block', 'builder_keep_none', [], '' ] );
+		}
+
+		/**
+		 *	A block of the page - or of a frame of the site - as a block of the project: private/blocks/<key>/, only if the kernel takes it as one - the page or the frame is not changed. It
+		 *	is what the listener of KEEP calls to write the block, once it has asked what is its own to ask; this panel asks for its own door and step as well: for a page the step of the content,
+		 *	for a frame the step of the design; whether a link may name a page the site has not yet is not for a request to say
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			&$request			(reference) The request
@@ -1188,7 +1236,7 @@ namespace Nino\Modules\Builder {
 				return;
 			}
 
-			// The page is read by the door and the step of this panel, as every action on a page does: the right of Themelab alone opens no page
+			// The page is read by the door and the step of this panel, as every action on a page does: the right of the listener alone opens no page
 			$level = self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_CONTENT );
 
 			if( $level === null )
@@ -1261,6 +1309,214 @@ namespace Nino\Modules\Builder {
 			}
 
 			\Nino\Http::ok( $request, $made );
+		}
+
+		/**
+		 *	The door of the actions that put the pictures of a block of the project aside: the door of this panel and the step of the design, and what was put aside and is old is let go of
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			&$request			(reference) The request
+		 *
+		 *	@return 	bool
+		 */
+		private static function _gatePicture( array &$appData, array &$request ): bool {
+
+			if( self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_DESIGN ) === null )
+				return false;
+
+			Staged::sweep( $appData );
+
+			return true;
+		}
+
+		/**
+		 *	The key of a block of the project, as a request names it: a key of the form of a key - no path, no capital, no null byte - that the kernel lists with the origin 'project'.
+		 *	Anything else is refused with its answer
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			&$request			(reference) The request
+		 *
+		 *	@return 	string|null								null after the answer
+		 */
+		private static function _project( array &$appData, array &$request ): ?string {
+
+			$key = \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'key' );
+
+			if( strlen( $key ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $key ) !== 1 || ( \Nino\Blocks::all( $appData )[$key]['origin'] ?? '' ) !== 'project' ) {
+				self::_fail( $request, [ 404, 'there is no such block of the project', 'builder_stage_unknown', [], 'key' ] );
+				return null;
+			}
+
+			return $key;
+		}
+
+		/**
+		 *	A picture for the place of a block of the project: the file is looked at as the kernel looks at a picture, and a raster picture is written anew by the kernel - nothing that was
+		 *	appended to it, no foreign data of it is kept - a svg is cleaned, and any other kind is refused here and not when the block is saved. It is kept apart, for this session and
+		 *	this block, until the block is saved (see Staged). Nothing of the block is written; the answer is the name the save asks for
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			&$request			(reference) The request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiPicture( array &$appData, array &$request ): void {
+
+			if( self::_gatePicture( $appData, $request ) === false )
+				return;
+
+			$key = self::_project( $appData, $request );
+
+			if( $key === null )
+				return;
+
+			$failure = \Nino\Admin\Admin::uploadError( $_FILES['file'] ?? null );
+
+			if( $failure !== null ) {
+				\Nino\Http::fail( $request, $failure['status'], $failure['error'], $failure['code'], $failure['params'] );
+				return;
+			}
+
+			$bytes = is_string( $_FILES['file']['tmp_name'] ?? null ) === true ? file_get_contents( $_FILES['file']['tmp_name'] ) : false;
+
+			if( $bytes === false ) {
+				\Nino\Http::fail( $request, 500, 'could not read upload', 'upload_server' );
+				return;
+			}
+
+			if( $bytes === '' ) {
+				self::_fail( $request, [ 400, 'the file is empty', 'builder_stage_empty', [], '' ] );
+				return;
+			}
+
+			if( str_starts_with( ltrim( $bytes ), '<' ) === true ) {
+
+				$bytes = \Nino\Images::cleanSvg( $bytes );
+
+				if( $bytes === null ) {
+					\Nino\Http::fail( $request, 400, 'the image was refused: svg', 'image_unreadable' );
+					return;
+				}
+
+				$kind = 'svg';
+			}
+			else {
+
+				$rejection = \Nino\Images::reject( $bytes );
+
+				if( $rejection !== null ) {
+					\Nino\Http::fail( $request, 400, 'the image was refused: '. $rejection['code'], $rejection['code'], $rejection['params'] );
+					return;
+				}
+
+				$size = \Nino\Images::size( $bytes );
+
+				// A block carries a png, a jpeg, a webp or a svg: another kind - a gif - is told so at once
+				if( $size === false || in_array( $size['type'], [ IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP ], true ) === false ) {
+					self::_fail( $request, [ 400, 'a block takes no picture of that kind', 'builder_stage_type', [], '' ] );
+					return;
+				}
+
+				// Written anew by the kernel, as every picture it is given is: the whole picture, upright, never larger than it was
+				$made = \Nino\Images::fit( $appData, $bytes, Pictures::MAX_SIDE, Pictures::MAX_SIDE, 'builder-picture/'. bin2hex( random_bytes( 8 ) ) );
+				$remade = $made === false ? false : \Nino\Images::read( $appData, $made );
+
+				if( $made !== false )
+					\Nino\Images::delete( $appData, $made );
+
+				// fit() makes the folder it writes into and the file only passes through it: the folder is not left behind empty (rmdir takes nothing that has a file in it)
+				@rmdir( \Nino\Filesystem::path( $appData, '/images/builder-picture' ) );
+
+				if( $remade === false || $remade === '' ) {
+					\Nino\Http::fail( $request, 400, 'the image could not be processed', 'image_unreadable' );
+					return;
+				}
+
+				$bytes = $remade;
+				$kind = str_starts_with( $bytes, "\x89PNG" ) === true ? 'png' : ( str_starts_with( $bytes, 'RIFF' ) === true ? 'webp' : 'jpg' );
+			}
+
+			$token = Staged::put( $appData, $key, $bytes, $kind );
+
+			if( $token === null ) {
+				self::_fail( $request, [ 500, 'could not keep the picture', 'builder_stage_write', [], '' ] );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'file' => $token, 'type' => $kind ] );
+		}
+
+		/**
+		 *	The picture that was put aside, for the preview of the editor: the bytes of the file as an address of data, to the session that put it aside and for the block it was for - no
+		 *	address of the site is made for it, and nothing is written
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			&$request			(reference) The request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiPictureShow( array &$appData, array &$request ): void {
+
+			if( self::_gatePicture( $appData, $request ) === false )
+				return;
+
+			$key = self::_project( $appData, $request );
+
+			if( $key === null )
+				return;
+
+			$token = \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'file' );
+
+			if( preg_match( Staged::TOKEN, $token ) !== 1 ) {
+				self::_fail( $request, [ 400, 'the picture of the place is none', 'builder_stage_file', [], 'own' ] );
+				return;
+			}
+
+			if( Staged::holds( $key, $token ) === false ) {
+				self::_fail( $request, [ 403, 'the picture was put aside for another', 'builder_stage_file', [], 'own' ] );
+				return;
+			}
+
+			$bytes = Staged::read( $appData, $token );
+
+			if( $bytes === null ) {
+				self::_fail( $request, [ 400, 'the picture of the place is gone', 'builder_stage_file', [], 'own' ] );
+				return;
+			}
+
+			$mime = [ 'svg' => 'image/svg+xml', 'webp' => 'image/webp', 'png' => 'image/png', 'jpg' => 'image/jpeg' ][substr( $token, 33 )];
+
+			\Nino\Http::ok( $request, [ 'url' => 'data:'. $mime. ';base64,'. base64_encode( $bytes ) ] );
+		}
+
+		/**
+		 *	Pictures that were put aside and are not wanted - the draft was given up, the editor was left, another picture came for the place: let go of, those of this session and this block
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			&$request			(reference) The request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiPictureDrop( array &$appData, array &$request ): void {
+
+			if( self::_gatePicture( $appData, $request ) === false )
+				return;
+
+			$key = self::_project( $appData, $request );
+
+			if( $key === null )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+			$gone = 0;
+
+			foreach( is_array( $data['files'] ?? null ) === true ? array_slice( $data['files'], 0, 64 ) : [] as $token )
+				if( is_string( $token ) === true && Staged::holds( $key, $token ) === true ) {
+					Staged::letGo( $appData, $token );
+					$gone++;
+				}
+
+			\Nino\Http::ok( $request, [ 'dropped' => $gone ] );
 		}
 
 		/**
@@ -1838,7 +2094,7 @@ namespace Nino\Modules\Builder {
 
 		/**
 		 *	The frames of the site for the tab "Header/footer": each with the pages that choose it, whether the last choice can be taken back, and where the account may keep a frame as a block
-		 *	- it holds the right of Themelab, which writes an own block. The door is the one of a frame: the right of this panel and the step of the design
+		 *	- a listener of KEEP says it may keep one. The door is the one of a frame: the right of this panel and the step of the design
 		 */
 		public static function apiFrameList( array &$appData, array &$request ): void {
 
@@ -1852,7 +2108,7 @@ namespace Nino\Modules\Builder {
 			if( $locale === null )
 				return;
 
-			\Nino\Http::ok( $request, [ 'frames' => array_values( array_filter( self::_frames( $appData, $locale ), static fn( array $entry ): bool => is_file( \Nino\Filesystem::path( $appData, '/templates/'. $entry['template']. '.tpl' ) ) === true ) ), 'bridge' => \Nino\Modules\Builder::bridge( $appData ), 'develop' => $level >= \Nino\Modules\Builder::LEVEL_DEVELOP ] + self::_view( $appData, $locale, $level ) );
+			\Nino\Http::ok( $request, [ 'frames' => array_values( array_filter( self::_frames( $appData, $locale ), static fn( array $entry ): bool => is_file( \Nino\Filesystem::path( $appData, '/templates/'. $entry['template']. '.tpl' ) ) === true ) ), 'keep' => \Nino\Modules\Builder::keep( $appData ), 'develop' => $level >= \Nino\Modules\Builder::LEVEL_DEVELOP ] + self::_view( $appData, $locale, $level ) );
 		}
 
 		// The editor of a frame: the actions of a page, run for a frame with the step the account has for one. The action each runs is named here, in the code, and never by a request
@@ -1910,7 +2166,7 @@ namespace Nino\Modules\Builder {
 
 		/**
 		 *	What the register offers at a place of the tree of a frame, as the account may put it in: the step is the account's, so the call of html is offered to the account that holds
-		 *	the right of Themelab and to no other
+		 *	the right to develop and to no other
 		 */
 		private static function _frameOffer( array &$appData, array &$request ): void {
 
@@ -2523,7 +2779,7 @@ namespace Nino\Modules\Builder {
 		private static function _gate( array &$appData, array &$request, int $least ): ?int {
 
 			// A request for a frame of the site is run by _asFrame(), which asked for the door, the step of the account and the frame before it set the step: the request is for a frame and
-			// for nothing else, and the step it has is the one the account has for a frame - the design, or the development where it holds the right of Themelab too
+			// for nothing else, and the step it has is the one the account has for a frame - the design, or the development where it holds the right to develop too
 			if( self::$frame !== null ) {
 
 				if( ( Store::named( \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'template' ) )['frame'] ?? false ) !== true || self::$frame < $least ) {

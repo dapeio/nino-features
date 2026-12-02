@@ -36,23 +36,27 @@ namespace Nino\Modules {
 		// What a person may do once inside, in two steps: the content (the blocks of a page and the words in them) and the design (the components of a block and their
 		// settings). The scope is the panel's: an account that holds no permission below it - the door alone - is not described in detail and may design; one that is
 		// described holds what it is given, and the permission of a step is any that lies below it. The frames of the site are written with the step of the design (see
-		// frameLevel()); the call of html, free values, units and the notation are not a step of this panel: they are what the right of Themelab adds in a frame
+		// frameLevel()); the call of html, free values, units and the notation are not a step of this panel: they are what the right to develop adds in a frame
 		public const string SCOPE = '/_admin/builder/';
 		public const string CONTENT = '/_admin/builder/content/edit';
 		public const string DESIGN = '/_admin/builder/design/edit';
 
-		// The step that was once "Development" and the permissions of it: they have no effect any more, and the update of the feature gives whoever held one the right of
-		// Themelab (see upgrade())
-		public const string DEVELOPED = '/_admin/builder/develop/';
-
-		// The steps as numbers. The third is no step of an account of this panel: it is what the account that designs has for a frame of the site where it holds the right of
-		// Themelab too (see frameLevel()), which may write a frame down to its markup - html among it
+		// The steps as numbers. The third is no step of an account of this panel: it is what the account that designs has for a frame of the site where it holds the right to
+		// develop too (see frameLevel()), which may write a frame down to its markup - html among it
 		public const int LEVEL_CONTENT = 1;
 		public const int LEVEL_DESIGN = 2;
 		public const int LEVEL_DEVELOP = 3;
 
-		// The right of Themelab, by its name: the bridge from a page to it is shown to whoever holds it, and the call of html in a frame is written by whoever holds it too
-		public const string BRIDGE = '/_admin/themelab/manage';
+		// The right to develop: it has no part in the description of an account in detail (what lies one segment below the scope does not describe it, see _scoped()), so the
+		// door alone and the door with this right are both the step of the design. What holds it - the permission itself, a blanket of the panel, of the admin or of the site - gives
+		// the call of html in a frame
+		public const string DEVELOP = '/_admin/builder/develop';
+
+		// The hook of the blocks that are kept: whoever answers it makes a block of the project of a page or of a frame. Asked with check set, it is the question whether the account that
+		// is signed in may keep one (the answer is allowed set to true); asked without it, it is the keeping itself, with the request of the action in request, the payload in data, whether
+		// the target is a frame in frame, and the answer in the response of that request - answered set to true says that the listener took it (see Admin::apiKeep()). Where nobody
+		// answers, the Builder offers no way to keep a block
+		public const string KEEP = '/builder/keep';
 
 		// What the drafts of the previews are called in \Nino\Preview - and the ones of a frame, which are drawn only for an account that still designs
 		public const string KIND = 'builder';
@@ -86,9 +90,9 @@ namespace Nino\Modules {
 		}
 
 		/**
-			 *	The step of work the signed-in account may do: 2 for the one who may design - the door without a description in detail, the permission of the design, the blanket of the
-		 *	panel or of the site, and the step of the development of an older version, which is no more than the design here -, 1 for the content, 0 for none of them. 3 is no step
-		 *	of this panel: it is what an account that designs has for a frame where it holds the right of Themelab too, and frameLevel() says it
+		 *	The step of work the signed-in account may do: 2 for the one who may design - the door without a description in detail, the permission of the design, the blanket of the
+		 *	panel or of the site -, 1 for the content, 0 for none of them. 3 is no step of this panel: it is what an account that designs has for a frame where it holds the right to
+		 *	develop too, and frameLevel() says it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -96,8 +100,7 @@ namespace Nino\Modules {
 		 */
 		public static function level( array &$appData ): int {
 
-			// What held the step of the development held that of the design too: it still does, until the update has written the design into the account
-			if( self::_scoped( $appData, self::DESIGN ) === true || \Nino\Auth::checkPermission( $appData, self::DEVELOPED. 'edit' ) === true )
+			if( self::_scoped( $appData, self::DESIGN ) === true )
 				return self::LEVEL_DESIGN;
 
 			return self::_scoped( $appData, self::CONTENT ) === true ? self::LEVEL_CONTENT : 0;
@@ -135,10 +138,11 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	The step of work the signed-in account has for a frame of the site - the header and the footer: the design, or the development where it also holds the right of Themelab,
+		 *	The step of work the signed-in account has for a frame of the site - the header and the footer: the design, or the development where it also holds the right to develop,
 		 *	0 for an account that may not design. It is read from what the account holds and from nothing a request brings: no parameter, no name of a template and no mark raises it.
-		 *	The right of Themelab alone gives none - it is the right to write the call of html, free values, units and the notation in a frame, which only an account that designs
-		 *	has any use for. The door of the panel is asked by the caller
+		 *	The right to develop describes nothing (see DEVELOP), so an account that holds it and no other right of the panel counts as designing and is given the third step here:
+		 *	the door of the panel is what it lacks, and the caller asks for it - without the door there is no way in. Held with the step of the content, or as an area of its own
+		 *	(develop/*), it gives none
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -149,89 +153,57 @@ namespace Nino\Modules {
 			if( self::level( $appData ) < self::LEVEL_DESIGN )
 				return 0;
 
-			return self::bridge( $appData ) === true ? self::LEVEL_DEVELOP : self::LEVEL_DESIGN;
+			return \Nino\Auth::checkPermission( $appData, self::DEVELOP ) === true ? self::LEVEL_DEVELOP : self::LEVEL_DESIGN;
 		}
 
 		/**
-		 *	The step of the development is gone from this panel: what it was for - the markup of a component, the frames - is written in the editor of the blocks. The accounts that held
-		 *	it are given what that costs them, in plain sight and once: the right of the editor of the blocks - which is the whole of what the step could do, own blocks included - and
-		 *	the step of the design in place of the one that is gone. The blanket of the site and of the whole of the panel hold what they held; nobody holds more than before
+		 *	Whether the signed-in account may keep a block of a page or of a frame as a block of the project: somebody answers the hook KEEP and says yes for this account. What the
+		 *	page and the tab of the frames show of it - the way to keep a block - and nothing more: the action asks for the door and the step itself, and the listener for its own right
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		string		$fromVersion	The version that was installed
 		 *
 		 *	@return 	bool
 		 */
-		public static function upgrade( array &$appData, string $fromVersion ): bool {
+		public static function keep( array &$appData ): bool {
 
-			// The move is made once, by the update that comes from a version before this one: a later update gives nobody the right - not back to one it was taken from, not to
-			// an account that was made after the move with the blanket of the panel
-			if( version_compare( $fromVersion, '1.1.0', '>=' ) === true )
-				return true;
+			foreach( \Nino\Callbacks::registered( $appData, self::KEEP ) as $callback )
+				if( ( self::listen( $appData, $callback, [ 'check' => true, 'allowed' => false ] )['allowed'] ?? false ) === true )
+					return true;
 
-			// Who could develop: the door of the panel and the step held together, as the account holds them - by a permission of its own, by a blanket or by its role - the
-			// same reading of a list of permissions that gave the step to a request
-			$could = static fn( array $perms ): bool => \Nino\Auth::holds( $perms, self::PERM ) === true && \Nino\Auth::holds( $perms, self::DEVELOPED. 'edit' ) === true;
-			$dead = static fn( array $perms ): array => array_values( array_filter( $perms, static fn( string $perm ): bool => $perm !== self::DEVELOPED. 'edit' && $perm !== self::DEVELOPED. '*' ) );
-			$given = static function( array $perms ) use ( $dead ): array {
+			return false;
+		}
 
-				$perms = $dead( $perms );
+		/**
+		 *	One listener of the hook KEEP asked: what it answers, or null where it threw or answered with no array - a listener that broke says no and is told in a warning
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		mixed			$callback			The callable that is registered
+		 *	@param		array			$event				What is asked, as KEEP says
+		 *
+		 *	@return 	array|null
+		 */
+		public static function listen( array &$appData, mixed $callback, array $event ): ?array {
 
-				if( \Nino\Auth::holds( $perms, self::BRIDGE ) === false )
-					$perms[] = self::BRIDGE;
+			try {
+				$answer = call_user_func_array( $callback, [ &$appData, &$event ] ) ?? $event;
+			}
+			catch( \Throwable $e ) {
 
-				if( \Nino\Auth::holds( $perms, self::DESIGN ) === false )
-					$perms[] = self::DESIGN;
+				if( $e instanceof \Nino\Failure )
+					throw $e;
 
-				return array_values( array_unique( $perms ) );
-			};
-			$roles = (array) ( $appData['/nino/auth/roles'] ?? [] );
-			$users = (array) ( $appData['/nino/auth/user'] ?? [] );
-			$strings = static fn( mixed $perms ): array => is_array( $perms ) === true ? array_values( array_filter( $perms, 'is_string' ) ) : [];
-			$grants = [];
+				trigger_error( 'Builder: a listener of \''. self::KEEP. '\' ('. (string) \Nino\Callbacks::owner( $callback ). ') threw a '. $e::class. ': it is taken as a no', E_USER_WARNING );
 
-			// An account is given the right where it could develop as it stands - by its own permissions and its role together - and gets it among its own; what holds the step
-			// without the door never had a way in, and has nothing to move
-			foreach( $users as $mail => $user )
-				if( is_array( $user ) === true && $could( \Nino\Auth::permissions( $appData, $user ) ) === true )
-					$grants['user'][$mail] = true;
-
-			foreach( $roles as $id => $role )
-				if( is_array( $role ) === true && $could( $strings( $role['perms'] ?? null ) ) === true )
-					$grants['role'][$id] = true;
-
-			foreach( $roles as $id => $role )
-				if( is_array( $role ) === true && is_array( $role['perms'] ?? null ) === true )
-					$appData['/nino/auth/roles'][$id]['perms'] = isset( $grants['role'][$id] ) === true ? $given( $strings( $role['perms'] ) ) : $dead( $strings( $role['perms'] ) );
-
-			foreach( $users as $mail => $user ) {
-
-				if( is_array( $user ) === false || is_array( $user['perms'] ?? null ) === false )
-					continue;
-
-				$mine = $strings( $user['perms'] );
-				// Held through a role that was moved, the right is the role's; held any other way it is written into the account
-				$viaRole = \Nino\Auth::holds( \Nino\Auth::permissions( $appData, [ 'perms' => [], 'role' => (string) ( $user['role'] ?? '' ) ] ), self::BRIDGE ) === true && isset( $grants['user'][$mail] ) === true && $could( $mine ) === false;
-				$appData['/nino/auth/user'][$mail]['perms'] = isset( $grants['user'][$mail] ) === true && $viaRole === false ? $given( $mine ) : $dead( $mine );
+				return null;
 			}
 
-			// Nothing is written where nothing moved
-			if( ( $appData['/nino/auth/roles'] ?? [] ) !== $roles || ( $appData['/nino/auth/user'] ?? [] ) !== $users )
-				\Nino\AppData::writeContentData( $appData, [ '/nino/auth/roles', '/nino/auth/user' ] );
+			if( is_array( $answer ) === false ) {
+				trigger_error( 'Builder: a listener of \''. self::KEEP. '\' ('. (string) \Nino\Callbacks::owner( $callback ). ') answered with something that is no array: it is taken as a no', E_USER_WARNING );
 
-			return true;
-		}
+				return null;
+			}
 
-		/**
-		 *	Whether the signed-in account may go from a page to the editor of the blocks: the right of that panel is held and the feature is on - what the bridge of a page shows
-		 *	and nothing more: the actions of the editor ask for the right themselves
-		 *
-		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *
-		 *	@return 	bool
-		 */
-		public static function bridge( array &$appData ): bool {
-			return ( \Nino\Features::all( $appData )['themelab']['active'] ?? false ) === true && \Nino\Auth::checkPermission( $appData, self::BRIDGE ) === true;
+			return $answer;
 		}
 
 		/**

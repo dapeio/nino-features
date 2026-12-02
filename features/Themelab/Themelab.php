@@ -34,6 +34,7 @@ namespace Nino\Modules {
 		public static function init( array &$appData ): void {
 
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/request', [ self::class, 'request' ] );
+			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Builder::KEEP, [ \Nino\Modules\Themelab\Admin::class, 'keep' ] );
 
 			if( ( $appData[self::MOVED] ?? false ) !== true )
 				self::move( $appData );

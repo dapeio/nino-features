@@ -52,7 +52,7 @@ $sandbox = ninoSandboxDir( $site );
 $site['./nino/filesystem/path'] = $root;
 $site['/nino/html/assets'] = [];
 $site['/nino/html/navs'] = [ 'main' ];
-$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections', '\\Nino\\Modules\\Builder', '\\Nino\\Modules\\Themelab' ];
+$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ];
 \Nino\Html::init( $site );
 \Nino\Features::registerComponents( $site );
 \Nino\Modules::callModules( $site, 'init' );
@@ -73,7 +73,7 @@ $put( $site, 'page-other', "[template /templates/html-header]\n[section-wrap id=
 \Nino\Filesystem::putFileContent( $site, '/config.php', [ '/nino/html/navs' => [ 'main' ] ] );
 $site['/nino/http/routes'] = [ 'GET://home' => [ 'uri' => '/home', 'body' => '[template /templates/page-home]' ], 'GET://other' => [ 'uri' => '/other-page', 'body' => '[template /templates/page-other]' ] ];
 
-$both = [ \Nino\Modules\Themelab::PERM, '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ];
+$both = [ \Nino\Modules\Builder::DEVELOP, '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ];
 ninoUser( $site, 'lab@example.com', $both );
 $names = [ 'de_DE' => 'Landing', 'en_US' => 'Landing page' ];
 
@@ -160,11 +160,11 @@ foreach( [ 'builder/frame-create' => [ 'side' => 'header', 'word' => 'neu', 'nam
 	$untokened[$action] = $request['/nino/http/response']['statusCode'];
 }
 
-ninoUser( $site, 'themelab@example.com', [ \Nino\Modules\Themelab::PERM ] );
+ninoUser( $site, 'develop@example.com', [ \Nino\Modules\Builder::DEVELOP ] );
 $labOnly = [ fmCall( $site, 'builder/frame-create', [ 'side' => 'header', 'word' => 'neu', 'name' => 'Neu', 'from' => 'frame-header' ] )[0], fmCall( $site, 'builder/frame-rename', [ 'template' => 'frame-header-landing', 'name' => 'X' ] )[0], fmCall( $site, 'builder/frame-remove', [ 'template' => 'frame-header-zwei' ] )[0] ];
 ninoUser( $site, 'lab@example.com', $both );
 
-check( 'making, renaming and taking away need the step of the design in the panel of the pages and the token of the session: the step of the content, the right of Themelab alone and a request without the token are 403, and nothing is written',
+check( 'making, renaming and taking away need the step of the design in the panel of the pages and the token of the session: the step of the content, the right to develop alone and a request without the token are 403, and nothing is written',
 	$noRight === [ 403, 403, 403 ] && $labOnly === [ 403, 403, 403 ] && array_unique( array_values( $untokened ) ) === [ 403 ] && fmSnapshot( $site ) === $snapshot );
 
 // ---------------------------------------------------------------------------------------------------------------------------------

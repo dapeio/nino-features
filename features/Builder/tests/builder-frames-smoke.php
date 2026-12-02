@@ -3,13 +3,13 @@ declare(strict_types=1);
 
 /**
  *	Nino features
- *	builder-frames-smoke.php	Contract test for the choice of a frame in the list of the pages - a header or a footer given a block of its kind, with Themelab off:
+ *	builder-frames-smoke.php	Contract test for the choice of a frame in the list of the pages - a header or a footer given a block of its kind, with no feature beside the Builder that keeps blocks:
  *
  *														A. who may: the design does, the content step and an account with no right of the Builder do not, and a request without the token of the session is refused
  *														B. what is chosen: only a block of the kind of the frame that the kernel offers - a block of a page, a key that is none and a template that is no frame are refused
  *														   and nothing is written - and the frame is written as the editor writes it: the block, its words, one last state to go back to
  *
- *														One sandbox with the kernel's Basis and the Builder - no Themelab: nothing in it names that feature.
+ *														One sandbox with the kernel's Basis and the Builder alone.
  *
  *	Usage: php features/Builder/tests/builder-frames-smoke.php
  *				 NINO_ROOT=../nino php features/Builder/tests/builder-frames-smoke.php
@@ -51,7 +51,7 @@ $site = ninoSandbox( 'builder-frames' );
 $site['./nino/filesystem/path'] = $root;
 $site['/nino/html/assets'] = [];
 $site['/nino/html/navs'] = [ 'main' ];
-$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections', '\\Nino\\Modules\\Builder' ];
+$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ];
 \Nino\Html::init( $site );
 \Nino\Features::registerComponents( $site );
 \Nino\Modules::callModules( $site, 'init' );
@@ -80,8 +80,8 @@ check( 'the list of the pages has the two frames for the step of the design, and
 [ , $lying ] = frameCall( $site, 'builder/framechoices', [ 'template' => 'frame-header', 'source' => 'theme-evil', 'origin' => [ 'kind' => 'theme', 'label' => 'Evil' ], 'applied' => true ] );
 $entry = $lying['blocks'][0] ?? [];
 
-check( 'each choice carries what the dialog groups by - the origin as the kernel names it (kind and label), the source key and whether the source is the theme in use - and a request that names an origin of its own does not change it',
-	( $entry['origin']['kind'] ?? '' ) === 'basis' && ( $entry['source'] ?? '' ) === 'basis' && ( $entry['applied'] ?? null ) === false && is_array( $entry['origin']['label'] ?? null ) && $entry === ( $offer['blocks'][0] ?? null ) );
+check( 'each choice carries what the dialog groups by - the origin as the kernel names it (kind and label) and the source key, and no mark of a theme in use - and a request that names an origin of its own does not change it',
+	( $entry['origin']['kind'] ?? '' ) === 'basis' && ( $entry['source'] ?? '' ) === 'basis' && array_key_exists( 'applied', $entry ) === false && is_array( $entry['origin']['label'] ?? null ) && $entry === ( $offer['blocks'][0] ?? null ) );
 
 // The picture of a block is its tile, drawn the way the page tiles are, from the frame's own wrap
 [ $tileStatus, $tile ] = frameCall( $site, 'builder/frametile', [ 'template' => 'frame-header', 'key' => 'header-line' ] );
@@ -101,10 +101,10 @@ check( 'the picture of a block of the kind of the frame is its tile - a token, a
 ninoUser( $site, 'writer@example.com', [ '/_admin/builder/manage', '/_admin/builder/content/edit' ] );
 $content = [ frameCall( $site, 'builder/framechoices', [ 'template' => 'frame-header' ] )[0], frameCall( $site, 'builder/framechoose', [ 'template' => 'frame-header', 'key' => 'header-line' ] )[0], frameCall( $site, 'builder/framerestore', [ 'template' => 'frame-header', 'force' => true ] )[0], frameCall( $site, 'builder/frametile', [ 'template' => 'frame-header', 'key' => 'header-line' ] )[0] ];
 [ , $contentList ] = frameCall( $site, 'builder/list' );
-ninoUser( $site, 'themelab@example.com', [ '/_admin/themelab/manage' ] );
+ninoUser( $site, 'other@example.com', [ '/_admin/other/manage' ] );
 $other = [ frameCall( $site, 'builder/framechoices', [ 'template' => 'frame-header' ] )[0], frameCall( $site, 'builder/framechoose', [ 'template' => 'frame-header', 'key' => 'header-line' ] )[0], frameCall( $site, 'builder/frametile', [ 'template' => 'frame-header', 'key' => 'header-line' ] )[0] ];
 
-check( 'the step of the content - the list gives it no frame and the four actions - the picture of a block as well - are 403 - and an account with the right of Themelab and no right of the Builder is refused: nothing is written',
+check( 'the step of the content - the list gives it no frame and the four actions - the picture of a block as well - are 403 - and an account with the right of another panel and no right of the Builder is refused: nothing is written',
 	$content === [ 403, 403, 403, 403 ] && ( $contentList['frames'] ?? null ) === [] && $other === [ 403, 403, 403 ] && frameSnapshot( $site ) === $before );
 
 ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
@@ -227,7 +227,7 @@ check( 'a request that names a block of another side is refused, whatever the na
 check( 'the block of the side of the frame is chosen: the header is the block of the root the schema says is a header',
 	$chosen === 200 && str_starts_with( (string) @file_get_contents( ninoSandboxDir( $site ). '/private/templates/frame-header.tpl' ), '[probe-head id="x"' ) === true );
 
-check( 'the feature Themelab is not in this sandbox and the choice, the way back and the list have worked without it',
-	in_array( '\\Nino\\Modules\\Themelab', (array) $site['/nino/modules'], true ) === false );
+check( 'the sandbox has the Basis and the Builder and nothing that keeps blocks, and the choice, the way back and the list have worked in it',
+	array_diff( (array) $site['/nino/modules'], [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ] ) === [] && \Nino\Modules\Builder::keep( $site ) === false );
 
 ninoDone( $site );

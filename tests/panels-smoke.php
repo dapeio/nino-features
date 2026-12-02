@@ -622,10 +622,7 @@ echo "\nThe words of a panel\n";
 // Known, and to be fixed by the feature: a key that stands in neither language of the panel and is no key of /common/. Each panel works - the
 // kernel's Features module has the word - but a panel owns every word it reads (the kernel has /_admin/common/split/settings as well). An entry
 // that the scripts stop offending against fails the test, so the list is one of what is still to be fixed
-$known = [
-	// The Builder reads the names of the picture shapes, which the words of Themelab hold, with its own prefix; found when the work surfaces came under this rule
-	'Builder /_admin/themelab/details/ph-...' => true,
-];
+$known = [];
 
 $open = array_keys( array_diff_key( $found['unsaid'], $known ) );
 $gone = array_keys( array_diff_key( $known, $found['unsaid'] ) );
