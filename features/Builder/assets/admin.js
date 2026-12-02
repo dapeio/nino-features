@@ -37,9 +37,11 @@
 	const LAYOUT		= { mobile : 390, tablet : 768, desktop : null };
 	const DESKTOP		= 1280;
 
-	// The step that designs - the components of a block, a page or a frame and their settings - and the step that writes the markup in a call of html
-	const DESIGN		= 2;
-	const DEVELOP		= 3;
+	// The step that builds - the blocks of a page and the pages -, the step that designs - the components of a block, a page or a frame and their settings - and the step that writes the
+	// markup in a call of html
+	const BUILD			= 2;
+	const DESIGN		= 3;
+	const DEVELOP		= 4;
 
 	// Below this width of the preview a person who has chosen no width is shown the page as a phone shows it
 	const NARROW		= 520;
@@ -560,10 +562,10 @@
 		step( S.redo, S.undo );
 	};
 
-	// The build of a page - blocks put in, moved, copied, taken out - is the work of the one who designs: the one who changes the content holds the words and the pictures of the
-	// blocks that stand there and no more. The server holds the same line (Tree::refused)
+	// The build of a page - blocks put in, moved, copied, taken out, a variant chosen - is the work of the one who builds, and of the one who designs: the one who changes the content
+	// holds the words and the pictures of the blocks that stand there and no more. The server holds the same line (Tree::refused for the content, Tree::built for the build)
 	const builds = function() {
-		return S.level >= 2;
+		return S.level >= BUILD;
 	};
 
 	/**
@@ -1030,10 +1032,10 @@
 
 	// What the server read of a root of the page from its marks, and told with the page that is drawn: the block it is - key and name -, the variant it has - '' for the template block.tpl -
 	// and the forms it can be put in; a root that carries no marks is its own layout, one whose block the project has not is told so, and neither has a choice. None where the account does
-	// not design, or where the place is no block - the one rule for every place the block is shown, in a frame as on a page
+	// not build (a frame: not design), or where the place is no block - the one rule for every place the block is shown, in a frame as on a page
 	const variantOfBlock = function( at ) {
 
-		if( S.level < 2 || S.top[at] === undefined || kindOf( S.top[at] ) !== 'block' )
+		if( S.level < ( S.frame === true ? DESIGN : BUILD ) || S.top[at] === undefined || kindOf( S.top[at] ) !== 'block' )
 			return undefined;
 
 		return S.variants.find( function( entry ) { return entry.at === at } );
@@ -1473,7 +1475,7 @@
 	// The frames of the page that it has not: the call of the head and the call of the foot, by the template each names. Only a page, and only for the one who designs
 	const missingFrames = function() {
 
-		if( S.sheet !== 'page' || S.frame === true || builds() === false || Array.isArray( S.top ) === false )
+		if( S.sheet !== 'page' || S.frame === true || S.level < DESIGN || Array.isArray( S.top ) === false )
 			return [];
 
 		return [ 'header', 'footer' ].filter( function( side ) {
@@ -1484,7 +1486,7 @@
 	// The call of the head or of the foot is put back where it belongs: the head behind the note of the page, the foot at its end
 	const restoreFrame = function( which ) {
 
-		if( builds() === false || S.frame === true || missingFrames().indexOf( which ) === -1 )
+		if( S.level < DESIGN || S.frame === true || missingFrames().indexOf( which ) === -1 )
 			return;
 
 		const call = { n : 'template', s : FRAME_CALLS[which === 'header' ? 0 : 1], a : {}, c : null };
@@ -1510,7 +1512,7 @@
 	 */
 	const setFrames = function( choices ) {
 
-		if( builds() === false || S.frame === true || S.sheet !== 'page' )
+		if( S.level < DESIGN || S.frame === true || S.sheet !== 'page' )
 			return false;
 
 		const wanted = {};
@@ -1786,7 +1788,7 @@
 	 */
 	const openPageFrames = function( opener ) {
 
-		if( S.sheet !== 'page' || S.frame === true || builds() === false || S.stale === true || S.editing !== null )
+		if( S.sheet !== 'page' || S.frame === true || S.level < DESIGN || S.stale === true || S.editing !== null )
 			return;
 
 		api( 'pageframes', {}, function( status, response ) {
@@ -2549,7 +2551,7 @@
 		if( S.sheet === 'block' )
 			return 'block';
 
-		if( builds() === false )
+		if( S.level < DESIGN )
 			return 'content';
 
 		return free( node ) === false ? 'locked' : '';
@@ -4244,7 +4246,7 @@
 
 			if( target.attribute === true ) {
 				// The picture behind a section of a page is set in the dialog of the section, for the one who designs: it has no button in the page
-				if( S.level < 2 || rootSide( nodeAt( target.path ) ?? {} ) !== 'page' )
+				if( S.level < DESIGN || rootSide( nodeAt( target.path ) ?? {} ) !== 'page' )
 					behind.push( { target : target, element : element } );
 
 				return;
@@ -5233,7 +5235,7 @@
 		} );
 
 		// "Frames of this page": for the one who designs a page - the header and the footer it has - beside its name
-		if( S.sheet === 'page' && S.frame === false && advanced === false && builds() === true ) {
+		if( S.sheet === 'page' && S.frame === false && advanced === false && S.level >= DESIGN ) {
 
 			const frames = Nino.adminUi.iconButton( 'panels-top-left', word('frames/page'), function( event ) { openPageFrames( event.currentTarget ) }, { small : true, className : 'builder-context-button' } );
 
@@ -6287,7 +6289,7 @@
 	// The finding of a loop whose sort the list cannot show - a field the type has not, the word random, too many steps: the row of the tree says it as the lightbox does
 	const unsortable = function( node, schema ) {
 
-		if( schema === undefined || schema.loop !== true || S.level < 2 || typeof node.s !== 'string' || S.fieldInfo[node.s] === undefined )
+		if( schema === undefined || schema.loop !== true || S.level < DESIGN || typeof node.s !== 'string' || S.fieldInfo[node.s] === undefined )
 			return undefined;
 
 		const given = typeof ( node.a ?? {} ).sort === 'string' ? node.a.sort : '';
@@ -8830,7 +8832,7 @@
 					redrawBox();
 
 					// The fields of the new type are what the sort is made of: they are asked for, and the lightbox is drawn again with them
-					if( picked !== '' && S.level >= 2 )
+					if( picked !== '' && S.level >= DESIGN )
 						askFields( redrawBox );
 				},
 			} );
@@ -8904,13 +8906,13 @@
 			const key = read.form === 'first' ? read.source.key : ( read.form === 'fixed' ? '' : keyOf( rel, read.written ) );
 			const mine = key !== '' && key.indexOf( own ) === 0;
 
-			if( read.kind === 'text' && read.form === 'fixed' && S.level >= 2 )
+			if( read.kind === 'text' && read.form === 'fixed' && S.level >= DESIGN )
 				plan.push( { how : 'text', read : read, key : '' } );
-			else if( read.kind === 'text' && mine === true && ( S.level >= 2 || read.form === 'first' || read.attr === 'alt' ) && ( read.form !== 'first' || read.source.editable === true ) )
+			else if( read.kind === 'text' && mine === true && ( S.level >= DESIGN || read.form === 'first' || read.attr === 'alt' ) && ( read.form !== 'first' || read.source.editable === true ) )
 				plan.push( { how : 'text', read : read, key : key } );
 			else if( read.kind === 'image' && mine === true && S.frame === false && ( S.images[key] !== undefined || S.pictures[key] !== undefined ) )
 				plan.push( { how : 'picture', read : read, key : key } );
-			else if( S.level >= 2 )
+			else if( S.level >= DESIGN )
 				plan.push( { how : 'sentence', read : read, key : key } );
 		} );
 
@@ -8921,7 +8923,7 @@
 	// look and the advanced part as well
 	const hasProperties = function( rel ) {
 
-		if( S.level >= 2 )
+		if( S.level >= DESIGN )
 			return true;
 
 		const reads = readsOf( rel );
@@ -8980,7 +8982,7 @@
 				value.appendChild( el( 'p', 'builder-box-sentence', word( 'source/used', S.uses[key] ) ) );
 		}
 
-		if( S.level >= 2 )
+		if( S.level >= DESIGN )
 			value.appendChild( changeButton( rel, read ) );
 
 		row.appendChild( value );
@@ -9061,7 +9063,7 @@
 
 		const schema = S.schemas[relNode( rel ).n];
 
-		if( S.level < 2 || read.kind !== 'link' || read.attr === '' || schema.attributes.target === undefined || schema.attributes.target.type !== 'choice' )
+		if( S.level < DESIGN || read.kind !== 'link' || read.attr === '' || schema.attributes.target === undefined || schema.attributes.target.type !== 'choice' )
 			return [];
 
 		return [ attributeField( rel, 'target', schema.attributes.target ) ];
@@ -9433,7 +9435,7 @@
 		if( schema.attributes.sort !== undefined )
 			rows.push( sortRow( rel, node, schema, type ) );
 
-		if( S.level >= 2 )
+		if( S.level >= DESIGN )
 			[ 'limit', 'offset', 'query' ].forEach( function( name ) {
 				if( schema.attributes[name] !== undefined )
 					rows.push( attributeField( rel, name, schema.attributes[name] ) );
@@ -9474,7 +9476,7 @@
 		row.appendChild( value );
 
 		// Without the fields of the type - the step below the design does not have them, or they are on their way - the sort is the sentence of what is written
-		if( S.level < 2 || info === undefined ) {
+		if( S.level < DESIGN || info === undefined ) {
 			value.appendChild( el( 'p', 'builder-box-sentence', sortSentence( type, given ) ) );
 			return row;
 		}
@@ -9563,7 +9565,7 @@
 				const row = step.how === 'text' ? textRow( rel, step ) : pictureRow( rel, step );
 
 				// The button that changes the source stands where it stands at every other value: at the left of the value's column, under the value
-				if( S.level >= 2 )
+				if( S.level >= DESIGN )
 					( step.how === 'text' ? row : row.querySelector('.builder-box-value') ).appendChild( moreRow( rel, step.read ) );
 
 				rows.push( row );
@@ -9758,7 +9760,7 @@
 	// What every change leaves in the lightbox that is open: the notation
 	const paintBox = function() {
 
-		if( S.box !== null && S.box.notationOn === true && S.level >= 2 )
+		if( S.box !== null && S.box.notationOn === true && S.level >= DESIGN )
 			askNotation( S.box );
 	};
 
@@ -10236,7 +10238,7 @@
 		const box = { panel : inPanel, leave : null, block : idOf( root ), rel : rel, width : undefined, open : '', code : null, notationOn : false, asked : 0, then : '', draw : null, close : null, gone : false, recount : null };
 
 		// The notation is read and copied from a small window of its own, for the account that designs: the one that writes content has no such button
-		if( S.level >= 2 && S.sheet === 'block' ) {
+		if( S.level >= DESIGN && S.sheet === 'block' ) {
 			box.code = el( 'pre', 'builder-code', '' );
 			box.code.tabIndex = 0;
 		}
@@ -10294,7 +10296,7 @@
 			const sections = [];
 
 			// A section of a page is one flat list for the one who designs: its id, the height, the look, the ground and the picture behind it - no section, no head
-			const flat = S.level >= 2 && placing() === false && rootSide( now ) === 'page' && rel === 'root';
+			const flat = S.level >= DESIGN && placing() === false && rootSide( now ) === 'page' && rel === 'root';
 
 			if( placing() === true ) {
 
@@ -10323,10 +10325,10 @@
 				if( flatRows.length > 0 )
 					sections.push( { key : 'look', label : word('box/look'), content : function() { return body( flatRows, 'look' ) } } );
 			}
-			else if( S.level >= 2 && lookRows( rel ).length > 0 )
+			else if( S.level >= DESIGN && lookRows( rel ).length > 0 )
 				sections.push( { key : 'look', label : word('box/look'), summary : lookSummary( now ), content : function() { return body( lookRows( rel ), 'look' ) } } );
 
-			if( flat === false && S.level >= 2 && advancedWants( rel ) === true )
+			if( flat === false && S.level >= DESIGN && advancedWants( rel ) === true )
 				sections.push( { key : 'advanced', label : word('box/advanced'), content : function() { return body( advancedRows( rel, box ) ) } } );
 
 			if( sections.length > 0 && sections.some( function( section ) { return section.key === box.open } ) === false )
@@ -10335,7 +10337,7 @@
 			S.strips = {};
 			holder.innerHTML = '';
 
-			const finding = S.level >= 2 ? hintOf( absOf( rel ) ) : undefined;
+			const finding = S.level >= DESIGN ? hintOf( absOf( rel ) ) : undefined;
 
 			if( finding !== undefined )
 				holder.appendChild( Nino.adminUi.notice( finding.text ) );
@@ -10450,7 +10452,7 @@
 		box.draw();
 
 		// The types of elements are the design's to read: a loop is told by the path of its type to the step below
-		if( S.level >= 2 ) {
+		if( S.level >= DESIGN ) {
 			askTypes( redrawBox );
 			askFields( redrawBox );
 		}
@@ -11205,7 +11207,7 @@
 
 		// The model, for what drives it without a page
 		model : {
-			state : S, builds : builds, lengthsOf : lengthsOf, restoreFrame : restoreFrame, missingFrames : missingFrames, dropStaged : dropStaged, openOffer : openOffer, discard : discard, snap : snap, loremOf : loremOf, lengthOf : lengthOf, kindOfPlace : kindOfPlace, placeName : placeName, normalize : normalize, kindOf : kindOf, neighbour : neighbour, move : move, duplicate : duplicate, remove : remove,
+			state : S, builds : builds, lengthsOf : lengthsOf, restoreFrame : restoreFrame, missingFrames : missingFrames, openPageFrames : openPageFrames, dropStaged : dropStaged, openOffer : openOffer, discard : discard, snap : snap, loremOf : loremOf, lengthOf : lengthOf, kindOfPlace : kindOfPlace, placeName : placeName, normalize : normalize, kindOf : kindOf, neighbour : neighbour, move : move, duplicate : duplicate, remove : remove,
 			undo : undo, redo : redo, isDirty : isDirty, nodeAt : nodeAt, templateOf : templateOf, addressOf : addressOf,
 			items : items, titleOf : titleOf, settle : settle, free : free, possible : possible, points : points, insert : insert, insertedNow : insertedNow, tileFrame : tileFrame,
 			targetOf : targetOf, rootAt : rootAt, absOf : absOf, itemsNow : itemsNow, siblingAt : siblingAt, moveComponent : moveComponent, removeComponent : removeComponent,

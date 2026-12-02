@@ -33,22 +33,25 @@ namespace Nino\Modules {
 		// The right to work in the panel and through its API; the Editor role does not get it by itself
 		public const string PERM = '/_admin/builder/manage';
 
-		// What a person may do once inside, in two steps: the content (the blocks of a page and the words in them) and the design (the components of a block and their
-		// settings). The scope is the panel's: an account that holds no permission below it - the door alone - is not described in detail and may design; one that is
-		// described holds what it is given, and the permission of a step is any that lies below it. The frames of the site are written with the step of the design (see
-		// frameLevel()); the call of html, free values, units and the notation are not a step of this panel: they are what the right to develop adds in a frame
+		// What a person may do once inside, in four steps: the content (the words and the pictures of the blocks of a page), the build (the blocks of a page and the pages themselves: blocks are put
+		// in, moved, copied and taken out, a variant is chosen, a page is made, copied and removed), the design (the components of a block and their settings, the head and the foot) and, for a frame
+		// of the site, the development. The scope is the panel's: an account that holds no permission below it - the door alone - is not described in detail and works at the content; one that
+		// is described holds what it is given, and the permission of a step is any that lies below it. The frames of the site are written with the step of the design (see frameLevel()); the
+		// call of html, free values, units and the notation are not a step of this panel: they are what the right to develop adds in a frame
 		public const string SCOPE = '/_admin/builder/';
 		public const string CONTENT = '/_admin/builder/content/edit';
+		public const string BUILD = '/_admin/builder/build/edit';
 		public const string DESIGN = '/_admin/builder/design/edit';
 
-		// The steps as numbers. The third is no step of an account of this panel: it is what the account that designs has for a frame of the site where it holds the right to
+		// The steps as numbers. The fourth is no step of an account of this panel: it is what the account that designs has for a frame of the site where it holds the right to
 		// develop too (see frameLevel()), which may write a frame down to its markup - html among it
 		public const int LEVEL_CONTENT = 1;
-		public const int LEVEL_DESIGN = 2;
-		public const int LEVEL_DEVELOP = 3;
+		public const int LEVEL_BUILD = 2;
+		public const int LEVEL_DESIGN = 3;
+		public const int LEVEL_DEVELOP = 4;
 
 		// The right to develop: it has no part in the description of an account in detail (what lies one segment below the scope does not describe it, see _scoped()), so the
-		// door alone and the door with this right are both the step of the design. What holds it - the permission itself, a blanket of the panel, of the admin or of the site - gives
+		// door alone is the step of the content and the door with this right is the step of the design. What holds it - the permission itself, a blanket of the panel, of the admin or of the site - gives
 		// the call of html in a frame
 		public const string DEVELOP = '/_admin/builder/develop';
 
@@ -90,9 +93,9 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	The step of work the signed-in account may do: 2 for the one who may design - the door without a description in detail, the permission of the design, the blanket of the
-		 *	panel or of the site -, 1 for the content, 0 for none of them. 3 is no step of this panel: it is what an account that designs has for a frame where it holds the right to
-		 *	develop too, and frameLevel() says it
+		 *	The step of work the signed-in account may do: 3 for the one who may design - the permission of the design, the blanket of the panel or of the site -, 2 for the one who may
+		 *	build, 1 for the content - which is all the door alone gives -, 0 for none of them. 4 is no step of this panel: it is what an account that designs has for a frame where it holds
+		 *	the right to develop too, and frameLevel() says it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -103,13 +106,18 @@ namespace Nino\Modules {
 			if( self::_scoped( $appData, self::DESIGN ) === true )
 				return self::LEVEL_DESIGN;
 
+			if( self::_scoped( $appData, self::BUILD ) === true )
+				return self::LEVEL_BUILD;
+
 			return self::_scoped( $appData, self::CONTENT ) === true ? self::LEVEL_CONTENT : 0;
 		}
 
 		/**
-		 *	Whether the signed-in account may do what a permission of the scope of this panel names: the account that no permission below the scope describes - the door alone or a blanket - may do
-		 *	all of it, one that is described may do what it holds. It is the reading of \Nino\Admin\Admin::scoped() for this scope, kept here because the class of the workbench is not there in a
-		 *	request of the site, which asks for the step of an account when it is shown the draft of a frame (see request()); the test of the panel holds the two together
+		 *	Whether the signed-in account may do what a permission of the scope of this panel names. One that is described - it holds a permission below the scope that is neither the blanket nor the
+		 *	right to develop - may do what it holds. One that is not described holds the door alone, a blanket or the right to develop: the door alone may do the content and nothing above it, a
+		 *	blanket what it covers, and the right to develop - the step above the design - every step below it. It is the reading of \Nino\Admin\Admin::scoped() for this scope but for the door alone,
+		 *	which that gives every step and this gives the content; it is kept here because the class of the workbench is not there in a request of the site, which asks for the step of an account
+		 *	when it is shown the draft of a frame (see request())
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$perm					The permission of a step
@@ -134,15 +142,15 @@ namespace Nino\Modules {
 					return \Nino\Auth::checkPermission( $appData, $perm );
 			}
 
-			return true;
+			// Not described: what a blanket covers, every step for the right to develop, and the content for the door - no step above it comes with the door alone
+			return $perm === self::CONTENT || \Nino\Auth::checkPermission( $appData, $perm ) === true || \Nino\Auth::checkPermission( $appData, self::DEVELOP ) === true;
 		}
 
 		/**
 		 *	The step of work the signed-in account has for a frame of the site - the header and the footer: the design, or the development where it also holds the right to develop,
 		 *	0 for an account that may not design. It is read from what the account holds and from nothing a request brings: no parameter, no name of a template and no mark raises it.
-		 *	The right to develop describes nothing (see DEVELOP), so an account that holds it and no other right of the panel counts as designing and is given the third step here:
-		 *	the door of the panel is what it lacks, and the caller asks for it - without the door there is no way in. Held with the step of the content, or as an area of its own
-		 *	(develop/*), it gives none
+		 *	The right to develop describes nothing (see DEVELOP) and is the step above the design: held with the door alone it gives the development, held with the content or the build, or as an
+		 *	area of its own (develop/*), it gives none
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *

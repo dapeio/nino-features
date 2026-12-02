@@ -316,7 +316,7 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The blocks of a page as the marks of their roots say it, for the screen of the one who designs: where the block stands and what it is. A root that carries the marks of a block the
+		 *	The blocks of a page as the marks of their roots say it, for the screen of the one who builds and the one who designs: where the block stands and what it is. A root that carries the marks of a block the
 		 *	project has is that block in the variant its mark names, with the forms it can be put in; one whose block the project does not have is told so - no choice, the page stays as it is; one
 		 *	without marks was built by hand or before the marks were written: its own layout. Nothing is told from the form of the tree
 		 *

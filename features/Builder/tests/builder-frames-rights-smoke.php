@@ -125,6 +125,7 @@ $accounts = [
 	'content'		=> [ '/_admin/builder/manage', '/_admin/builder/content/*' ],
 	'lab'				=> $LAB,
 	'door'			=> [ '/_admin/builder/manage' ],
+	'build'			=> [ '/_admin/builder/manage', '/_admin/builder/build/*' ],
 	'design'		=> [ '/_admin/builder/manage', '/_admin/builder/design/*' ],
 	'designlab'	=> [ '/_admin/builder/manage', '/_admin/builder/design/*', ...$LAB ],
 ];
@@ -156,7 +157,8 @@ $expected = [
 	'nobody'		=> $no,
 	'content'		=> [ 'texts' => 200, 'write texts' => 200 ] + $no,
 	'lab'				=> $no,
-	'door'			=> [ 'block' => 403, 'notation' => 403 ] + $yes,
+	'door'			=> [ 'texts' => 200, 'write texts' => 200 ] + $no,
+	'build'			=> [ 'texts' => 200, 'write texts' => 200 ] + $no,
 	'design'		=> [ 'block' => 403, 'notation' => 403 ] + $yes,
 	'designlab'	=> $yes,
 ];
@@ -241,7 +243,7 @@ foreach( $expected as $who => $row )
 		if( ( $answers[$who][$name] ?? 0 ) !== $status )
 			$loose[] = $who. ' '. $name. ' '. ( $answers[$who][$name] ?? 'none' ). '!='. $status;
 
-check( 'each account is answered as the matrix says - nobody and the rights to develop and to keep a block alone: 403 for each action; the content step: the texts of a frame and no more; the door of the pages with no right of its own and the design: every action but the keeping as a block and the notation; the design with the two rights: every action',
+check( 'each account is answered as the matrix says - nobody and the rights to develop and to keep a block alone: 403 for each action; the content step, the door of the pages with no right of its own and the build: the texts of a frame and no more; the design: every action but the keeping as a block and the notation; the design with the two rights: every action',
 	$loose === [] );
 
 check( 'where a request of the matrix is refused nothing is written: the templates, the texts, the data of the Builder, the own blocks and the pictures are as they were after each of the 403 - and what is allowed has written what it does',
@@ -249,9 +251,9 @@ check( 'where a request of the matrix is refused nothing is written: the templat
 
 [ $keepsStatus ] = rightsCall( $site, 'builder/frame-open', [ 'template' => 'frame-header-keep' ] );
 
-check( 'the frames the accounts left are what the matrix says: the standard header is still a header, the frame of the two rights alone and of nobody is there as it was, and each allowed account made its own',
-	$keepsStatus === 200 && is_file( $sandbox. '/private/templates/frame-header-neu-door.tpl' ) === true && is_file( $sandbox. '/private/templates/frame-header-neu-designlab.tpl' ) === true && is_file( $sandbox. '/private/templates/frame-header-neu-nobody.tpl' ) === false
-	&& is_file( $sandbox. '/private/templates/frame-header-neu-lab.tpl' ) === false && is_file( $sandbox. '/private/templates/frame-header-neu-content.tpl' ) === false && is_file( $sandbox. '/private/templates/frame-header-door.tpl' ) === false
+check( 'the frames the accounts left are what the matrix says: the standard header is still a header, the frame of the two rights alone, of the door, of the build and of nobody is there as it was, and each allowed account made its own',
+	$keepsStatus === 200 && is_file( $sandbox. '/private/templates/frame-header-neu-door.tpl' ) === false && is_file( $sandbox. '/private/templates/frame-header-neu-build.tpl' ) === false && is_file( $sandbox. '/private/templates/frame-header-neu-design.tpl' ) === true && is_file( $sandbox. '/private/templates/frame-header-neu-designlab.tpl' ) === true && is_file( $sandbox. '/private/templates/frame-header-neu-nobody.tpl' ) === false
+	&& is_file( $sandbox. '/private/templates/frame-header-neu-lab.tpl' ) === false && is_file( $sandbox. '/private/templates/frame-header-neu-content.tpl' ) === false && is_file( $sandbox. '/private/templates/frame-header-door.tpl' ) === true
 	&& is_file( $sandbox. '/private/templates/frame-header-lab.tpl' ) === false && is_file( $sandbox. '/private/blocks/block-designlab/block.json' ) === true && is_file( $sandbox. '/private/blocks/block-design/block.json' ) === false );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -408,7 +410,7 @@ ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/bu
 [ $chose ] = rightsCall( $site, 'builder/framechoose', [ 'template' => 'frame-header-undo', 'key' => 'header-line', 'base' => $undoBefore['stamp'] ?? '' ] );
 $undoAfter = $undoRows( $site );
 $chosenFile = rightsFile( $site, 'frame-header-undo' );
-[ $editorBack, $editorBody ] = rightsCall( $site, 'builder/frame-restore', [ 'template' => 'frame-header-undo', 'base' => $undoAfter['stamp'] ?? '', 'choice' => true, 'force' => true, 'level' => 3, 'develop' => true, 'as' => true ] );
+[ $editorBack, $editorBody ] = rightsCall( $site, 'builder/frame-restore', [ 'template' => 'frame-header-undo', 'base' => $undoAfter['stamp'] ?? '', 'choice' => true, 'force' => true, 'level' => 4, 'develop' => true, 'as' => true ] );
 $stillChosen = rightsFile( $site, 'frame-header-undo' );
 [ $back, $backBody ] = rightsCall( $site, 'builder/framerestore', [ 'template' => 'frame-header-undo', 'base' => $undoAfter['stamp'] ?? '' ] );
 $backFile = rightsFile( $site, 'frame-header-undo' );
@@ -425,12 +427,25 @@ check( 'the editor\'s own way back is held to what the account may write: after 
 $before = Store::state( $site, 'frame-header-undo' );
 [ $chosenAgain ] = rightsCall( $site, 'builder/framechoose', [ 'template' => 'frame-header-undo', 'key' => 'header-line', 'base' => Store::stamp( $before ) ] );
 $kept = \Nino\Filesystem::getFileContent( $site, Store::PREVIOUS. '/frame-header-undo.php', [] );
+unset( $kept['step'] );
 $kept['level'] = \Nino\Modules\Builder::LEVEL_DEVELOP;
 \Nino\Filesystem::putFileContent( $site, Store::PREVIOUS. '/frame-header-undo.php', $kept );
 [ $oldBack ] = rightsCall( $site, 'builder/framerestore', [ 'template' => 'frame-header-undo', 'base' => Store::stamp( Store::state( $site, 'frame-header-undo' ) ) ] );
 
-check( 'a choice whose last state was kept by the step of the development - how a choice made before this version left it - is taken back by the account that only designs as well: 200, and the frame is as it was',
-	$chosenAgain === 200 && ( (int) $kept['level'] ) === 3 && $oldBack === 200 && rightsFile( $site, 'frame-header-undo' ) === $undoPrepared );
+check( 'a choice whose last state says the step of the development in the key an earlier version used - how a choice made before this version left it - is taken back by the account that only designs as well, by the way back of the choice itself: 200, and the frame is as it was',
+	$chosenAgain === 200 && isset( $kept['step'] ) === false && ( (int) $kept['level'] ) === \Nino\Modules\Builder::LEVEL_DEVELOP && $oldBack === 200 && rightsFile( $site, 'frame-header-undo' ) === $undoPrepared );
+
+// a last state that an earlier version kept - it says a step in the key `level`, and the step is none the way back trusts - is held to the rule of the account that asks: the one that designs does not
+// bring back the call of html with a script in it, whatever step the file says
+$oldFrame = "[header-wrap id=\"old\" sticky]\n\t[header-logo]\n[/header-wrap]\n";
+\Nino\Filesystem::putFileContent( $site, '/templates/frame-header-old.tpl', $oldFrame );
+\Nino\Filesystem::putFileContent( $site, Store::PREVIOUS. '/frame-header-old.php', [ 'saved' => time(), 'level' => 3, 'source' => "[header-wrap id=\"old\" sticky]\n\t[header-logo]\n\t[html]\n\t\t<script>alert(1)</script>\n\t[/html]\n[/header-wrap]\n", 'texts' => [], 'slots' => [] ] );
+ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+$snapshotOld = rightsSnapshot( $site );
+[ $oldStatus, $oldBody ] = rightsCall( $site, 'builder/frame-restore', [ 'template' => 'frame-header-old', 'base' => Store::stamp( Store::state( $site, 'frame-header-old' ) ) ] );
+
+check( 'a last state of a frame that an earlier version kept with the step 3 and the call of html with a script in it is not taken back by the account that designs: 403, builder_restore_develop, and the frame is as it was',
+	$oldStatus === 403 && ( $oldBody['code'] ?? '' ) === 'builder_restore_develop' && rightsSnapshot( $site ) === $snapshotOld && rightsFile( $site, 'frame-header-old' ) === $oldFrame );
 
 // the mark of a choice that was taken back is gone with the request: the editor's own way back after another choice is held to the step as ever - nothing of the first stays set
 [ $chosenFourth ] = rightsCall( $site, 'builder/framechoose', [ 'template' => 'frame-header-undo', 'key' => 'header-line', 'base' => Store::stamp( Store::state( $site, 'frame-header-undo' ) ) ] );
@@ -457,14 +472,14 @@ check( 'a frame that was changed after the choice is no frame the choice wrote: 
 echo "\nC. The step is the account's\n";
 
 ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
-[ , $ours ] = rightsCall( $site, 'builder/frame-open', [ 'template' => 'frame-header', 'level' => 3, 'step' => 3, 'develop' => true, 'keep' => true, 'as' => true, 'perm' => '/_admin/builder/develop' ] );
-[ , $offered ] = rightsCall( $site, 'builder/frame-offer', [ 'template' => 'frame-header', 'tree' => $ours['tree'], 'at' => '0', 'level' => 3, 'develop' => true ] );
+[ , $ours ] = rightsCall( $site, 'builder/frame-open', [ 'template' => 'frame-header', 'level' => 4, 'step' => 4, 'develop' => true, 'keep' => true, 'as' => true, 'perm' => '/_admin/builder/develop' ] );
+[ , $offered ] = rightsCall( $site, 'builder/frame-offer', [ 'template' => 'frame-header', 'tree' => $ours['tree'], 'at' => '0', 'level' => 4, 'develop' => true ] );
 $markup = $ours['tree'];
 $markup[0]['c'][] = [ 'n' => 'html', 's' => '', 'a' => [], 'c' => [ [ 't' => '<i>x</i>' ] ] ];
 $before = rightsSnapshot( $site );
-[ $asked ] = rightsCall( $site, 'builder/frame-save', [ 'template' => 'frame-header', 'tree' => $markup, 'texts' => [], 'base' => $ours['stamp'], 'level' => 3, 'step' => 3, 'develop' => true, 'as' => true ] );
+[ $asked ] = rightsCall( $site, 'builder/frame-save', [ 'template' => 'frame-header', 'tree' => $markup, 'texts' => [], 'base' => $ours['stamp'], 'level' => 4, 'step' => 4, 'develop' => true, 'as' => true ] );
 [ $named ] = rightsCall( $site, 'builder/frame-save', [ 'template' => 'frame-header-develop', 'tree' => $markup, 'texts' => [], 'base' => $ours['stamp'] ] );
-[ $notationAsked ] = rightsCall( $site, 'builder/frame-notation', [ 'template' => 'frame-header', 'tree' => $ours['tree'], 'look' => [ 'block' => '0', 'node' => '0' ], 'level' => 3, 'develop' => true ] );
+[ $notationAsked ] = rightsCall( $site, 'builder/frame-notation', [ 'template' => 'frame-header', 'tree' => $ours['tree'], 'look' => [ 'block' => '0', 'node' => '0' ], 'level' => 4, 'develop' => true ] );
 
 check( 'a request that names a step, a level, a mark, a right or a template of its own is given what the account holds: the design - the step it is answered with, the offer of the register without the call of html, the save and the notation refused - and nothing is written',
 	( $ours['level'] ?? 0 ) === \Nino\Modules\Builder::LEVEL_DESIGN && in_array( 'html', array_column( $offered['offers'] ?? [], 'name' ), true ) === false && $asked === 403 && $named === 400 && $notationAsked === 403 && rightsSnapshot( $site ) === $before );
@@ -496,26 +511,37 @@ check( 'the draft a frame made is drawn for the account that designs and for no 
 // the step of an account is read from the account alone, so that a request of the site - which has no class of the workbench - may ask for it: it is the reading the workbench has
 $mismatch = [];
 
-foreach( [ [], [ '/_admin/builder/manage' ], [ '/_admin/builder/manage', '/_admin/builder/content/edit' ], [ '/_admin/builder/manage', '/_admin/builder/design/edit' ], [ '/_admin/builder/manage', '/_admin/builder/design/*' ], [ '/_admin/builder/manage', '/_admin/builder/content/*', '/_admin/builder/design/edit' ],
+foreach( [ [], [ '/_admin/builder/manage' ], [ '/_admin/builder/manage', '/_admin/builder/content/edit' ], [ '/_admin/builder/manage', '/_admin/builder/design/edit' ], [ '/_admin/builder/manage', '/_admin/builder/design/*' ], [ '/_admin/builder/manage', '/_admin/builder/build/edit' ], [ '/_admin/builder/manage', '/_admin/builder/build/*' ], [ '/_admin/builder/manage', '/_admin/builder/content/*', '/_admin/builder/design/edit' ],
 	[ '/_admin/builder/*' ], [ '/_admin/*' ], [ '/*' ], [ '/_admin/builder/manage', '/_admin/builder/develop' ], [ '/_admin/builder/manage', '/_admin/builder/develop/*' ], [ '/_admin/builder/manage', '/_admin/builder/other/thing' ], [ '/_admin/builder/develop' ], [ '/_admin/builder/manage', '/_admin/builder/*' ] ] as $at => $perms ) {
 
 	ninoUser( $site, 'step'. $at. '@example.com', $perms );
-	$workbench = \Nino\Admin\Admin::scoped( $site, \Nino\Modules\Builder::SCOPE, \Nino\Modules\Builder::DESIGN ) === true ? 2 : ( \Nino\Admin\Admin::scoped( $site, \Nino\Modules\Builder::SCOPE, \Nino\Modules\Builder::CONTENT ) === true ? 1 : 0 );
+
+	// The workbench reads what an account holds; the door alone is no description and is given every step by it, and the panel gives it the content only: no step above it comes without the permission of the step or the right to develop
+	$steps = [ \Nino\Modules\Builder::DESIGN => 3, \Nino\Modules\Builder::BUILD => 2 ];
+	$workbench = 0;
+
+	foreach( $steps as $perm => $step )
+		if( $workbench === 0 && \Nino\Admin\Admin::scoped( $site, \Nino\Modules\Builder::SCOPE, $perm ) === true && ( \Nino\Auth::checkPermission( $site, $perm ) === true || \Nino\Auth::checkPermission( $site, \Nino\Modules\Builder::DEVELOP ) === true ) )
+			$workbench = $step;
+
+	if( $workbench === 0 && \Nino\Admin\Admin::scoped( $site, \Nino\Modules\Builder::SCOPE, \Nino\Modules\Builder::CONTENT ) === true )
+		$workbench = 1;
 
 	if( \Nino\Modules\Builder::level( $site ) !== $workbench )
 		$mismatch[] = json_encode( $perms );
 }
 
-check( 'the step an account has is the one the workbench reads - for no right, the door, the door with a step of the content, with a step of the design, with both, a blanket of the panel, of the workbench and of the site, the right to develop with the door, as an area of its own and alone, a permission of the panel that is no step',
+check( 'the step an account has is the one the workbench reads - for no right, the door, the door with a step of the content, with a step of the build, with a step of the design, with both, a blanket of the panel, of the workbench and of the site, the right to develop with the door, as an area of its own and alone, a permission of the panel that is no step',
 	$mismatch === [] );
 
 // the right to develop is a right of the Builder and of nothing beside it - no other feature is in this sandbox: the account that designs and holds it, by the permission itself or by a blanket of the
-// panel, of the workbench or of the site, has the development for a frame; held alone, with the step of the content or as an area of its own it gives nothing
+// panel, of the workbench or of the site, has the development for a frame; held alone it has the step and no way in, with the step of the content or of the build or as an area of its own it gives nothing
 $levels = [];
 $whoFor = [
 	'design'								=> [ [ '/_admin/builder/manage', '/_admin/builder/design/*' ], \Nino\Modules\Builder::LEVEL_DESIGN, true ],
 	'design and develop'		=> [ [ '/_admin/builder/manage', '/_admin/builder/design/*', \Nino\Modules\Builder::DEVELOP ], \Nino\Modules\Builder::LEVEL_DEVELOP, true ],
 	'door and develop'			=> [ [ '/_admin/builder/manage', \Nino\Modules\Builder::DEVELOP ], \Nino\Modules\Builder::LEVEL_DEVELOP, true ],
+	'build and develop'			=> [ [ '/_admin/builder/manage', '/_admin/builder/build/*', \Nino\Modules\Builder::DEVELOP ], 0, true ],
 	'blanket of the panel'	=> [ [ '/_admin/builder/*' ], \Nino\Modules\Builder::LEVEL_DEVELOP, true ],
 	'blanket of the workbench' => [ [ '/_admin/*' ], \Nino\Modules\Builder::LEVEL_DEVELOP, true ],
 	'blanket of the site'		=> [ [ '/*' ], \Nino\Modules\Builder::LEVEL_DEVELOP, true ],
@@ -533,7 +559,7 @@ foreach( $whoFor as $who => [ $perms, $level, $door ] ) {
 	$levels[$who] = [ \Nino\Modules\Builder::frameLevel( $site ) === $level, $door === false || $level === 0 ? $listStatus === 403 : ( ( $list['develop'] ?? null ) === ( $level === \Nino\Modules\Builder::LEVEL_DEVELOP ) && ( $opened['level'] ?? 0 ) === $level ) ];
 }
 
-check( 'the step an account has for a frame is the development where it designs and holds the right to develop - the permission, a blanket of the panel, of the workbench or of the site - and the design where it does not; the right alone has no way in, and with the step of the content or as an area of its own it gives no frame: the level, the list and the open say the same',
+check( 'the step an account has for a frame is the development where it designs and holds the right to develop - the permission, a blanket of the panel, of the workbench or of the site - and the design where it does not; the right alone has the step and no way in, and with the step of the content or of the build or as an area of its own it gives no frame: the level, the list and the open say the same',
 	array_filter( $levels, static fn( array $row ): bool => $row !== [ true, true ] ) === [] );
 
 ninoDone( $site );

@@ -155,7 +155,7 @@ const words = {
 	[ 'home', 'not-found', 'runtime' ].forEach( function( key ) { asked.add( 'list/locked-'+ key ) } );
 	asked.add('new/copy');
 	[ 'header', 'footer' ].forEach( function( key ) { asked.add( 'frame/'+ key ) } );
-	[ 'content', 'design', 'develop', 'content-edit', 'design-edit', 'develop-html' ].forEach( function( key ) { asked.add( 'scope/'+ key ) } );
+	[ 'content', 'build', 'design', 'develop', 'content-edit', 'build-edit', 'design-edit', 'develop-html' ].forEach( function( key ) { asked.add( 'scope/'+ key ) } );
 	// The two placeholders of the kernel, which the script puts together from their addresses
 	[ 'landscape', 'mark' ].forEach( function( key ) { asked.add( 'place/ph-'+ key ) } );
 	// The failure of a load is the one the shell's panel() asks for by the name of the panel
@@ -229,7 +229,7 @@ const fresh = function() {
 	S.undo = [];
 	S.redo = [];
 	S.frame = false;
-	S.level = 2;
+	S.level = 3;
 	S.locale = 'de_DE';
 	S.ready = true;
 	S.pictures = {};
@@ -437,21 +437,26 @@ check( 'B. the extended view lays the desktop out at 1280 and scales it into its
 	const basic = builder.layoutsOf( false );
 	return advanced.desktop === 1280 && advanced.tablet === 768 && advanced.mobile === 390 && basic.desktop === null && basic.tablet === 768;
 } )() );
-check( 'B. the build of a page is the design step\'s: for the content step there is no place to put a block in, and a block is not moved, copied or taken out - whatever presses the way it is done', ( function() {
-	fresh();
-	const was = JSON.stringify( S.top );
-	const before = builder.points().length;
-	S.level = 1;
-	const none = builder.points().length === 0 && builder.builds() === false;
-	const [ one ] = blocks();
-	builder.move( one, 1, 'frame' );
-	builder.duplicate( one, 'frame' );
-	builder.remove( one, 'frame' );
-	const same = JSON.stringify( S.top ) === was && S.undo.length === 0;
-	S.level = 2;
-	return before > 0 && none === true && same === true && builder.builds() === true && builder.points().length === before;
-} )() );
-check( 'B. a page that has no call of its foot says so quietly in the outline - "No footer", no word of a fault - for the one who designs, with the way to put it back at its end, once; the one who changes the content is told nothing and has no way',
+check( 'B. the build of a page is the build step\'s and the design\'s: for the content step there is no place to put a block in, and a block is not moved, copied or taken out - whatever presses the way it is done - and the step of the build has them all',
+	( function() {
+		fresh();
+		const was = JSON.stringify( S.top );
+		const before = builder.points().length;
+		S.level = 1;
+		const none = builder.points().length === 0 && builder.builds() === false;
+		const [ one ] = blocks();
+		builder.move( one, 1, 'frame' );
+		builder.duplicate( one, 'frame' );
+		builder.remove( one, 'frame' );
+		const same = JSON.stringify( S.top ) === was && S.undo.length === 0;
+		S.level = 2;
+		const build = builder.builds() === true && builder.points().length === before && builder.possible( one, 'down' ) === true && builder.possible( one, 'copy' ) === true && builder.possible( one, 'remove' ) === true;
+		builder.duplicate( one, 'frame' );
+		const copied = S.top.length > JSON.parse( was ).length && S.undo.length === 1;
+		S.level = 3;
+		return before > 0 && none === true && same === true && build === true && copied === true && builder.builds() === true;
+	} )() );
+check( 'B. a page that has no call of its foot says so quietly in the outline - "No footer", no word of a fault - for the one who designs, with the way to put it back at its end, once; the one who changes the content or builds is told nothing and has no way',
 	( function() {
 		fresh();
 		const wasFoot = S.top.findIndex( function( node ) { return node.n === 'template' && node.s === '/templates/html-footer' } );
@@ -462,9 +467,11 @@ check( 'B. a page that has no call of its foot says so quietly in the outline - 
 		const quiet = builder.missingFrames().join() === 'footer' && says() === 1 && builder.outlineItems()[builder.outlineItems().length - 1].id === '@missing-footer';
 		S.level = 1;
 		const none = builder.missingFrames().length === 0 && says() === 0;
-		builder.restoreFrame( 'footer' );
-		const refused = S.top.some( function( node ) { return node.s === '/templates/html-footer' } ) === false;
 		S.level = 2;
+		const noneBuilding = builder.missingFrames().length === 0 && says() === 0;
+		builder.restoreFrame( 'footer' );
+		const refused = noneBuilding === true && S.top.some( function( node ) { return node.s === '/templates/html-footer' } ) === false;
+		S.level = 3;
 		builder.restoreFrame( 'footer' );
 		builder.restoreFrame( 'footer' );
 		const back = S.top.filter( function( node ) { return node.s === '/templates/html-footer' } ).length === 1 && S.top[S.top.length - 2].s === '/templates/html-footer';
@@ -482,9 +489,9 @@ check( 'B. the component whose schema says markup is the markup of the page what
 		const block = { n : 'section-wrap', s : '', a : { id : 'raw' }, c : [ { t : '\n' }, { n : 'rawbox', s : '', a : {}, c : [ { t : '<p>x</p>' } ] }, { t : '\n' } ] };
 		S.known.rawbox = { label : 'Raw', id : '', source : 'none' };
 		S.schemas.rawbox = { label : 'Raw', markup : true, container : false, side : '' };
-		S.level = 2;
-		const closed = builder.free( block );
 		S.level = 3;
+		const closed = builder.free( block );
+		S.level = 4;
 		const open = builder.free( block );
 		return closed === false && open === true && builder.iconOf( block ) === 'code';
 	} )() );
@@ -494,9 +501,9 @@ check( 'B. what the call of html holds is the account\'s that may develop: for t
 	const block = { n : 'section-wrap', s : '', a : { id : 'raw' }, c : [ { t : '\n' }, html, { t : '\n' } ] };
 	S.known.html = { label : 'HTML', id : '', source : 'none' };
 	S.schemas.html = { label : 'HTML', markup : true, container : false, side : '' };
-	S.level = 2;
-	const closed = builder.free( block );
 	S.level = 3;
+	const closed = builder.free( block );
+	S.level = 4;
 	const open = builder.free( block );
 	S.level = 1;
 	S.fresh = { de_DE : 'Neuer Text', en_US : 'New text' };
@@ -505,7 +512,7 @@ check( 'B. what the call of html holds is the account\'s that may develop: for t
 } )() );
 context.window.Nino.admin.builder.call = function( name, data ) { went.calls.push( [ name, data ] ) };
 
-const listed = { pages : [ { template : 'page-home', name : 'Home', path : '/', locales : [] }, { template : 'page-contact', name : 'Contact', path : '/contact', locales : [] } ], frames : [ { template : 'frame-header', key : 'header' } ], level : 2 };
+const listed = { pages : [ { template : 'page-home', name : 'Home', path : '/', locales : [] }, { template : 'page-contact', name : 'Contact', path : '/contact', locales : [] } ], frames : [ { template : 'frame-header', key : 'header' } ], level : 3 };
 
 check( 'B. the page goes back to the list, keeping nothing of an extended view: the way back of a page is the list and it has no block in it', ( function() {
 	fresh();
@@ -587,7 +594,7 @@ const extended = function() {
 	fresh();
 	S.schemas = schemas;
 	S.known = { 'section-wrap' : { label : 'Section', id : 'id', source : 'none' }, 'section-col' : { label : 'Column', id : 'id', source : 'none' }, 'section-title' : { label : 'Title', id : '', source : 'text' }, text : { label : 'Text', id : '', source : 'text' }, spacer : { label : 'Spacer', id : '', source : 'none' } };
-	S.level = 2;
+	S.level = 3;
 	S.findings = {};
 	S.mode = 'advanced';
 	S.adv = { slug : 'home', block : 'hero' };
@@ -993,7 +1000,7 @@ check( 'P6. an id that is no id, is too long or is another one of the page - or 
 	return answers.join() === 'form,form,form,form,form,form,long,taken,taken' && unsaved === 'taken' && JSON.stringify( [ S.top, S.texts, S.copies ] ) === before && S.undo.length === 0 && builder.identProblem( at, 'fresh-id' ) === '';
 } )() );
 
-check( 'P6. the id stays where it is the page\'s or the block\'s own and says why: not for the one who writes the content, not in a frame of the site, not in the editor of a block, not for a block with a locked piece', ( function() {
+check( 'P6. the id stays where it is the page\'s or the block\'s own and says why: not for the one who writes the content or builds, not in a frame of the site, not in the editor of a block, not for a block with a locked piece', ( function() {
 	fresh();
 	const [ at ] = blocks();
 	const open = builder.identWhy( S.top[at] ) === '';
@@ -1001,6 +1008,8 @@ check( 'P6. the id stays where it is the page\'s or the block\'s own and says wh
 	S.level = 1;
 	const content = builder.identWhy( S.top[at] ) !== '' && builder.renameBlock( at, 'intro' ) === 'locked';
 	S.level = 2;
+	const building = builder.identWhy( S.top[at] ) !== '' && builder.renameBlock( at, 'intro' ) === 'locked';
+	S.level = 3;
 	S.frame = true;
 	const frame = builder.identWhy( S.top[at] ) !== '' && builder.renameBlock( at, 'intro' ) === 'locked';
 	S.frame = false;
@@ -1008,7 +1017,7 @@ check( 'P6. the id stays where it is the page\'s or the block\'s own and says wh
 	const sheet = builder.identWhy( S.top[at] ) !== '' && builder.renameBlock( at, 'intro' ) === 'locked';
 	S.sheet = 'page';
 
-	return open === true && content === true && frame === true && sheet === true && idsOf().join() === 'hero,start';
+	return open === true && content === true && building === true && frame === true && sheet === true && idsOf().join() === 'hero,start';
 } )() );
 
 check( 'P6. the bar of a section shows the id and not the word Section: the id is a button that a press turns into a field in the same place - Enter and leaving take it, Escape leaves it as it was - and what is wrong with it is said at the field', ( function() {
@@ -1084,7 +1093,7 @@ check( 'F285. a choice that is the choice is no change and makes no step; a word
 
 		S.level = 1;
 		const content = builder.setFrames( { footer : 'none' } );
-		S.level = 2;
+		S.level = 3;
 		S.frame = true;
 		const frame = builder.setFrames( { footer : 'none' } );
 		S.frame = false;
@@ -1096,7 +1105,7 @@ check( 'F285. the lightbox "Frames of this page" is the workbench\'s dialog with
 	( function() {
 		const script = require('fs').readFileSync( require('path').join( __dirname, '../assets/admin.js' ), 'utf8' );
 
-		return /Nino\.adminUi\.iconButton\( 'panels-top-left', word\('frames\/page'\)/.test( script ) === true && /S\.sheet === 'page' && S\.frame === false && advanced === false && builds\(\) === true/.test( script ) === true
+		return /Nino\.adminUi\.iconButton\( 'panels-top-left', word\('frames\/page'\)/.test( script ) === true && /S\.sheet === 'page' && S\.frame === false && advanced === false && S\.level >= DESIGN/.test( script ) === true
 			&& /api\( 'pageframes', \{\}/.test( script ) === true && /api\( 'pageframetile', \{ side : group\.key, word : item\.value \}/.test( script ) === true && /typeof Nino\.adminUi\.tileChoice === 'function' \? Nino\.adminUi\.tileChoice\( options \) : legacyTiles\( options \)/.test( script ) === true
 			&& /const tiles = frameTileChoice\( groups \);/.test( script ) === true && /if\( value === 'set' \)\s*setFrames\( frameValues\( tiles, groups, have \) \)/.test( script ) === true && /content\s*: root,/.test( script ) === true
 			&& /api\( 'scaffold', \{ side : side \}/.test( script ) === true && /Nino\.adminUi\.confirm\( 'destructive', \{[\s\S]{0,260}nested\s*: true/.test( script ) === true;

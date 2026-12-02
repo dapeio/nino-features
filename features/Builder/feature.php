@@ -26,8 +26,8 @@ return [
 				'de_DE' => 'Jede Seite der Website, mit dem Token eines Entwurfs von der Sitzung aufgerufen, die ihn hält, zeigt den Entwurf mit markierten Blocks, solange das Token gilt.',
 			],
 			'/_admin/builder/blockuses' => [
-				'en_US' => 'Counts for each block and variant the pages, headers and footers whose roots carry its marks, their last state too, for whoever designs.',
-				'de_DE' => 'Zählt je Block und Variante die Seiten, Kopf- und Fußbereiche, deren Wurzeln seine Marken tragen, auch ihren letzten Stand, für alle, die gestalten.',
+				'en_US' => 'Counts for each block and variant the pages, headers and footers whose roots carry its marks, their last state too, for whoever builds.',
+				'de_DE' => 'Zählt je Block und Variante die Seiten, Kopf- und Fußbereiche, deren Wurzeln seine Marken tragen, auch ihren letzten Stand, für alle, die bauen.',
 			],
 			'?nino-preview=<token> (tile)' => [
 				'en_US' => 'The same query with the token of a tile draws one block alone on a bare page, small and without scripts, for the picture of the block in the dialog Insert block.',
@@ -36,8 +36,8 @@ return [
 		],
 		'panel' => [
 			'Builder' => [
-				'en_US' => 'The screen for the pages: the table with its search and a page with its outline, where whoever designs has a bar on each block to move, copy and remove it; the right is /_admin/builder/manage.',
-				'de_DE' => 'Der Bildschirm für die Seiten: die Tabelle mit Suche und je Seite die Gliederung; wer gestaltet, hat an jedem Block eine Leiste (Verschieben, Kopieren, Löschen); das Recht: /_admin/builder/manage.',
+				'en_US' => 'The screen for the pages: the table with its search and a page with its outline, where whoever builds has a bar on each block to move, copy and remove it; the right is /_admin/builder/manage.',
+				'de_DE' => 'Der Bildschirm für die Seiten: die Tabelle mit Suche und je Seite die Gliederung; wer baut, hat an jedem Block eine Leiste (Verschieben, Kopieren, Löschen); das Recht: /_admin/builder/manage.',
 			],
 			'Advanced' => [
 				'en_US' => 'On a block of the page: the tree of its components, which are put in, moved and taken out where the register allows, and the properties of each in the lightbox.',
@@ -48,16 +48,16 @@ return [
 				'de_DE' => 'Der Stift an einer Komponente und eine Zeile des Baums öffnen ihre Eigenschaften in einer Lightbox: Quelle, Inhalt, Aussehen und Erweitert (die Kennung), die letzten beiden für alle, die gestalten.',
 			],
 			'/_admin/builder/*' => [
-				'en_US' => 'The door /_admin/builder/manage is needed; content/* allows texts and pictures, design/* also designing, header and footer too; html there needs the right /_admin/builder/develop.',
-				'de_DE' => 'Die Tür /_admin/builder/manage ist nötig; content/* erlaubt Texte und Bilder, design/* auch Gestalten, Kopf- und Fußbereich eingeschlossen; html dort braucht das Recht /_admin/builder/develop.',
+				'en_US' => 'The door /_admin/builder/manage allows texts and pictures; build/* also pages and blocks with variants, design/* also designing, header and footer; html needs the right /_admin/builder/develop.',
+				'de_DE' => 'Die Tür /_admin/builder/manage erlaubt Texte und Bilder; build/* auch Seiten und Blocks mit Varianten, design/* auch Gestalten, Kopf- und Fußbereich; html braucht das Recht /_admin/builder/develop.',
 			],
 			'Header/footer' => [
 				'en_US' => 'The tab for the header and the footer: a table with search, New, Choose, Rename and Delete for whoever designs, Edit for one with a block, Save as block for one made of a block, and a note below.',
 				'de_DE' => 'Der Reiter für Kopf- und Fußbereich: Tabelle mit Suche, Neu, Auswählen, Umbenennen, Löschen; Bearbeiten bei einem Bereich mit Block, Als Block sichern bei einem aus einem Block; ein Hinweis darunter.',
 			],
 			'Variant' => [
-				'en_US' => 'A block with variants is one tile of the insert dialog; a section carries block and variant as marks, and its bar and look show and change them, for whoever designs.',
-				'de_DE' => 'Ein Block mit Varianten ist eine Kachel des Einfügen-Dialogs; ein Abschnitt trägt Block und Variante als Marken, Leiste und Aussehen zeigen und wechseln sie, für alle, die gestalten.',
+				'en_US' => 'A block with variants is one tile of the insert dialog; a section carries block and variant as marks; its bar shows and changes them for whoever builds, its look too for whoever designs.',
+				'de_DE' => 'Ein Block mit Varianten ist eine Kachel des Einfügen-Dialogs; ein Abschnitt trägt Block und Variante als Marken; die Leiste wechselt sie für alle, die bauen, das Aussehen für alle, die gestalten.',
 			],
 			'Source' => [
 				'en_US' => 'Where the text, the address or the picture of a component comes from: a text that is there or a new one, a fixed text, a page, an address, a picture slot or a field of the element of a loop.',
@@ -68,8 +68,8 @@ return [
 				'de_DE' => 'In der Lightbox des Blocks, wo ein Feature /builder/keep für das Konto beantwortet: der Block wird als Block des Projekts abgelegt, die Seite bleibt, wie sie ist.',
 			],
 			'New page …' => [
-				'en_US' => 'In the view #builder/builder/@new, for whoever designs and may write routes: names, addresses, menus and a first block make the template, routes, menu entry and words in one step.',
-				'de_DE' => 'In der Ansicht #builder/builder/@new, für alle, die gestalten und Routen schreiben dürfen: Namen, Adressen, Menüs und ein erster Block machen Vorlage, Routen, Menüeintrag und Texte in einem Schritt.',
+				'en_US' => 'In the view #builder/builder/@new, for whoever builds and may write routes: names, addresses, menus and a first block make the template, routes, menu entry and words in one step.',
+				'de_DE' => 'In der Ansicht #builder/builder/@new, für alle, die bauen und Routen schreiben dürfen: Namen, Adressen, Menüs und ein erster Block machen Vorlage, Routen, Menüeintrag und Texte in einem Schritt.',
 			],
 			'Duplicate (row)' => [
 				'en_US' => 'In a row of the table, for the same accounts: the view #builder/builder/@new/<page> makes a copy of the page with its texts and pictures, from names and addresses that are free.',

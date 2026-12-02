@@ -75,7 +75,7 @@ const answer = function( extra ) {
 		navs : [ 'main', 'footer' ],
 		native : 'de_DE',
 		locales : LOCALES,
-		level : 3,
+		level : 4,
 		contentLocale : 'de_DE',
 		dir : '',
 	}, extra ?? {} );

@@ -62,7 +62,7 @@ const CHOSEN = FRAMES.map( function( frame ) { return frame.key === 'header' ? O
 /** The answer of the list of the frames */
 const answer = function( extra ) {
 
-	return Object.assign( { frames : FRAMES, keep : true, develop : false, native : 'de_DE', locales : LOCALES, level : 2, contentLocale : 'de_DE', dir : '', dim : 'frame' }, extra ?? {} );
+	return Object.assign( { frames : FRAMES, keep : true, develop : false, native : 'de_DE', locales : LOCALES, level : 3, contentLocale : 'de_DE', dir : '', dim : 'frame' }, extra ?? {} );
 };
 
 /** A block the dialog offers */
@@ -247,7 +247,7 @@ function world( options ) {
 				else if( serving[request.action] !== undefined )
 					w.reply( serving[request.action].status, serving[request.action].body );
 				else if( request.action === 'builder/frame-open' )
-					w.reply( 200, { template : request.payload.template, frame : true, side : request.payload.template.indexOf('footer') !== -1 ? 'footer' : 'header', tree : [], contentLocale : 'de_DE', dir : '', stamp : 'aa', level : 2 } );
+					w.reply( 200, { template : request.payload.template, frame : true, side : request.payload.template.indexOf('footer') !== -1 ? 'footer' : 'header', tree : [], contentLocale : 'de_DE', dir : '', stamp : 'aa', level : 3 } );
 				else if( [ 'builder/frame-create', 'builder/frame-rename', 'builder/frame-remove', 'builder/framechoose', 'builder/framerestore' ].indexOf( request.action ) !== -1 )
 					w.reply( 200, { key : 'header-new', template : 'frame-header-new', side : 'header' } );
 				else if( request.action === 'builder/keep' )
@@ -995,7 +995,7 @@ function world( options ) {
 
 	odd.state.hash = '#builder/frames/header-landing';
 	odd.tab.showCurrent();
-	odd.serve( { 'builder/frame-open' : { status : 200, body : { template : 'frame-header-landing', frame : true, side : 'footer', tree : [], contentLocale : 'de_DE', dir : '', stamp : 'aa', level : 2 } } } );
+	odd.serve( { 'builder/frame-open' : { status : 200, body : { template : 'frame-header-landing', frame : true, side : 'footer', tree : [], contentLocale : 'de_DE', dir : '', stamp : 'aa', level : 3 } } } );
 
 	check( 'F. the side of the sheet is the side the server gives the frame: the buttons say the word of that side', odd.open.adapter.side === 'footer' && odd.open.adapter.buttons[0].label === W('frame/insert-footer') );
 

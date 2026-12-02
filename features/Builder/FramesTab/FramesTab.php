@@ -28,23 +28,9 @@ namespace Nino\Modules\Builder {
 			return [ 'builder-frames', '/_admin/builder/tab/frames', 10 ];
 		}
 
-		// The tab is for the accounts that design: the right of the step - held as the panel holds it, by the scope below. A kernel that knows no scope() of a tab would check the right alone and
-		// shut out an account that holds the door only and designs, as the panel counts it: with such a kernel the tab keeps the right of the panel, as before
+		// The tab is for the accounts that design: the right of the step. It has no scope of the kernel's own kind - the account that holds the door alone is not given it, as it is not given the design
 		public static function perm(): string {
-			return is_callable( self::_areaCall() ) === true ? \Nino\Modules\Builder::DESIGN : Admin::perm();
-		}
-
-		/**
-		 *	The call of the kernel that checks a tab by its area, as class and method
-		 *
-		 *	@return 	array{string, string}
-		 */
-		private static function _areaCall(): array {
-			return [ '\\Nino\\Admin\\Admin', 'mayUse' ];
-		}
-
-		public static function scope(): string {
-			return \Nino\Modules\Builder::SCOPE;
+			return \Nino\Modules\Builder::DESIGN;
 		}
 
 		public static function assets(): array {

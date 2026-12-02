@@ -89,7 +89,7 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The permissions of the two steps for the roles tab: the area of each, and the one action that stands for it - and the right to develop, which is no step of the scope: it is one
+		 *	The permissions of the three steps for the roles tab: the area of each, and the one action that stands for it - and the right to develop, which is no step of the scope: it is one
 		 *	segment below it, so an account that holds the door and it is not described in detail (see Builder::_scoped())
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -102,7 +102,7 @@ namespace Nino\Modules\Builder {
 
 			// The label of an area is shown as it is, and so the words are the ones of the language of the workbench; the label of an action is a fill key the roles tab
 			// resolves itself
-			foreach( [ 'content' => \Nino\Modules\Builder::CONTENT, 'design' => \Nino\Modules\Builder::DESIGN ] as $area => $perm )
+			foreach( [ 'content' => \Nino\Modules\Builder::CONTENT, 'build' => \Nino\Modules\Builder::BUILD, 'design' => \Nino\Modules\Builder::DESIGN ] as $area => $perm )
 				$areas[] = [
 					'id'				=> $area,
 					'label'			=> self::_word( $appData, 'scope/'. $area ),
@@ -213,8 +213,8 @@ namespace Nino\Modules\Builder {
 			foreach( $pages as $page )
 				Pictures::sweep( $appData, $page['template'] );
 
-			// A page is made by the one who may design and may write routes: the list says so, and the action asks again
-			$create = $level >= \Nino\Modules\Builder::LEVEL_DESIGN && \Nino\Auth::checkPermission( $appData, \Nino\Modules\Builder::ROUTES ) === true;
+			// A page is made by the one who may build and may write routes: the list says so, and the action checks it as well
+			$create = $level >= \Nino\Modules\Builder::LEVEL_BUILD && \Nino\Auth::checkPermission( $appData, \Nino\Modules\Builder::ROUTES ) === true;
 
 			\Nino\Http::ok( $request, [ 'pages' => $pages, 'frames' => $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? self::_frames( $appData, $locale ) : [], 'create' => $create, 'keep' => \Nino\Modules\Builder::keep( $appData ), 'navs' => \Nino\Pages::navKeys( $appData ) ] + self::_view( $appData, $locale, $level ) );
 		}
@@ -400,7 +400,7 @@ namespace Nino\Modules\Builder {
 				'address'		=> self::_address( $appData, $template, $locale, \Nino\Admin\Admin::postString( $data, 'page' ) ),
 				'findings'	=> $prepared['findings'],
 				'notation'	=> $level >= \Nino\Modules\Builder::LEVEL_DEVELOP ? self::_notation( $appData, $prepared['tree'], $data['look'] ?? null ) : [],
-			] + ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? [ 'variants' => Library::shown( $appData, $prepared['tree'], \Nino\Components::components( $appData ), Library::sideOf( $template ) ) ] : [] ) );
+			] + ( $level >= \Nino\Modules\Builder::LEVEL_BUILD ? [ 'variants' => Library::shown( $appData, $prepared['tree'], \Nino\Components::components( $appData ), Library::sideOf( $template ) ) ] : [] ) );
 		}
 
 		public static function apiSave( array &$appData, array &$request ): void {
@@ -558,8 +558,8 @@ namespace Nino\Modules\Builder {
 			$back = Tree::read( $appData, $previous['source'] );
 
 			// A last state that was kept by a save of this step or a lower one is that save taken back, and is the account's to swap: nobody is held to what they wrote
-			// themselves. One that a higher step kept - or one that says no step is the content's - is held to the rule of the account as a save would be
-			$wrote = is_int( $previous['level'] ?? null ) === true ? $previous['level'] : \Nino\Modules\Builder::LEVEL_CONTENT;
+			// themselves. One that a higher step kept - or one that says no step, as every state of an earlier version does - is held to the rule of the account as a save would be
+			$wrote = is_int( $previous['step'] ?? null ) === true ? $previous['step'] : PHP_INT_MAX;
 
 			if( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ) {
 
@@ -569,7 +569,9 @@ namespace Nino\Modules\Builder {
 			else {
 
 				$taken = Tree::taken( $back, $registry, array_merge( array_keys( $previous['texts'] ), array_keys( $previous['slots'] ) ) );
-				$why = Tree::refused( $back, $nodes, $registry );
+
+				// The build puts back what it wrote itself - or the content did; the last state of a higher step is held to the page as the content holds it
+				$why = $level >= \Nino\Modules\Builder::LEVEL_BUILD && $level >= $wrote ? null : Tree::refused( $back, $nodes, $registry );
 			}
 
 			if( $why !== null ) {
@@ -578,13 +580,14 @@ namespace Nino\Modules\Builder {
 				return [ 403, 'the last state may not be put back: '. $why, $code, [], 'tree' ];
 			}
 
-			// What the last state brings back is held to the rule for where a link goes, as a save of this step is
-			$links = Tree::linksOk( $appData, $back, $registry );
+			// What the last state brings back is held to the rule for where a link goes, as the block that is put in is: by the form of the target, not by whether the page is there -
+			// a block of the catalogue brings page:/contact on a site that may have no such page (measured: Undo of a put in hero-full)
+			$links = Tree::linksOk( $appData, $back, $registry, false );
 
 			foreach( Tree::sources( $back, $registry, $template ) as $entry )
 				if( $entry['kind'] === 'link' && Tree::own( $entry['key'], $template ) === true )
 					foreach( (array) ( $previous['texts'][$entry['key']] ?? [] ) as $word )
-						$links = $links === true && Tree::linkTarget( $appData, (string) $word ) === true;
+						$links = $links === true && Tree::linkTarget( $appData, (string) $word, false ) === true;
 
 			if( $links === false ) {
 				return [ 403, 'the last state may not be put back: link', 'builder_refused_link', [], 'tree' ];
@@ -624,7 +627,7 @@ namespace Nino\Modules\Builder {
 
 		public static function apiBlocks( array &$appData, array &$request ): void {
 
-			if( self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_DESIGN ) === null )
+			if( self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_BUILD ) === null )
 				return;
 
 			\Nino\Http::ok( $request, Library::all( $appData, self::_side( $appData ) ) );
@@ -632,7 +635,7 @@ namespace Nino\Modules\Builder {
 
 		public static function apiBlock( array &$appData, array &$request ): void {
 
-			$level = self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_DESIGN );
+			$level = self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_BUILD );
 
 			if( $level === null )
 				return;
@@ -654,7 +657,7 @@ namespace Nino\Modules\Builder {
 
 		public static function apiTile( array &$appData, array &$request ): void {
 
-			$level = self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_DESIGN );
+			$level = self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_BUILD );
 
 			if( $level === null )
 				return;
@@ -686,7 +689,7 @@ namespace Nino\Modules\Builder {
 				return;
 
 			[ $template, , , $locale ] = $opened;
-			$tile = Library::tile( $appData, $template, \Nino\Admin\Admin::postString( $data, 'key' ), \Nino\Admin\Admin::postString( $data, 'variant' ), $locale, $level >= \Nino\Modules\Builder::LEVEL_DESIGN, Library::sideOf( $template ) );
+			$tile = Library::tile( $appData, $template, \Nino\Admin\Admin::postString( $data, 'key' ), \Nino\Admin\Admin::postString( $data, 'variant' ), $locale, $level >= \Nino\Modules\Builder::LEVEL_BUILD, Library::sideOf( $template ) );
 
 			if( $tile === null ) {
 				self::_fail( $request, [ 404, 'there is no such block', 'builder_block', [], 'key' ] );
@@ -900,7 +903,7 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The variant of a block of the page: the one who designs names the place of the block in the draft and the name of a variant, '' for the template block.tpl. The block and the
+		 *	The variant of a block of the page: the one who builds names the place of the block in the draft and the name of a variant, '' for the template block.tpl. The block and the
 		 *	variant it has are those its root carries as marks - the request names neither -, and the answer is the root of the same block in the template of the new variant: its tree
 		 *	under the id the root has, with the marks. What the draft holds under the root is replaced; the words and the pictures that both templates read stay, the answer says which ones the new
 		 *	template brings, and which ones it does not read and are lost, so that the screen can ask before it changes the draft. Nothing is written here: the draft that comes of it is held to the
@@ -913,7 +916,7 @@ namespace Nino\Modules\Builder {
 		 */
 		public static function apiVariant( array &$appData, array &$request ): void {
 
-			$level = self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_DESIGN );
+			$level = self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_BUILD );
 
 			if( $level === null )
 				return;
@@ -1045,7 +1048,7 @@ namespace Nino\Modules\Builder {
 		 */
 		public static function apiBlockUses( array &$appData, array &$request ): void {
 
-			if( self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_DESIGN ) === null )
+			if( self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_BUILD ) === null )
 				return;
 
 			\Nino\Http::ok( $request, [ 'uses' => Library::uses( $appData ) ] );
@@ -2407,7 +2410,7 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The door of what makes, copies and takes away a page: the step of the design and the right of the routes, both - the right that makes a page is the one that takes it
+		 *	The door of what makes, copies and takes away a page: the step of the build and the right of the routes, both - the right that makes a page is the one that takes it
 		 *	away and copies it
 		 *
 		 *	@param		array 		&$appData
@@ -2416,7 +2419,7 @@ namespace Nino\Modules\Builder {
 		 *	@return 	bool											false after the answer that says why not
 		 */
 		private static function _maker( array &$appData, array &$request ): bool {
-			return self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_DESIGN ) !== null && \Nino\Admin\Admin::guardPerm( $appData, $request, \Nino\Modules\Builder::ROUTES ) === true;
+			return self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_BUILD ) !== null && \Nino\Admin\Admin::guardPerm( $appData, $request, \Nino\Modules\Builder::ROUTES ) === true;
 		}
 
 		public static function apiCopyOf( array &$appData, array &$request ): void {
@@ -2695,7 +2698,7 @@ namespace Nino\Modules\Builder {
 			$registry = \Nino\Components::components( $appData );
 
 			return [ 'last' => self::_last( $appData, $template ), 'unback' => $state === null ? '' : self::_unbacked( $appData, $template, $state, $nodes, $level ), 'stamp' => $state === null ? '' : Store::stamp( $state ), 'tree' => $nodes, 'texts' => $state['texts'] ?? [], 'sources' => Tree::sources( $nodes, $registry, $template ), 'known' => Tree::known( $nodes, $registry ), 'slots' => array_keys( $state['slots'] ?? [] ), 'images' => Pictures::shown( $appData, $state['slots'] ?? [] ) ]
-				+ [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ) ] + ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? [ 'findings' => Tree::findings( $appData, $nodes ), 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ) ) ] : [] );
+				+ [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ) ] + ( $level >= \Nino\Modules\Builder::LEVEL_BUILD ? [ 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ) ) ] : [] ) + ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? [ 'findings' => Tree::findings( $appData, $nodes ) ] : [] );
 		}
 
 		/**
@@ -2714,8 +2717,9 @@ namespace Nino\Modules\Builder {
 
 			// What the lightbox of a component is drawn from - its kind, what it reads and what it offers - is the register's and is told to every step: it shows the account that may write the
 			// content the source to read and the content to write. The findings and the pages a link may go to are for the design
+			// The variants a block of the page has are for the account that builds: it chooses them
 			if( $level < \Nino\Modules\Builder::LEVEL_DESIGN )
-				return [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ), 'titles' => self::_titles( $appData, $nodes ) ];
+				return [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ), 'titles' => self::_titles( $appData, $nodes ) ] + ( $level >= \Nino\Modules\Builder::LEVEL_BUILD ? [ 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ) ) ] : [] );
 
 			$links = [];
 

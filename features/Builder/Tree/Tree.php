@@ -824,6 +824,140 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
+		 *	What a person who may build may do to the template of a page - the rule for the draft, the save and the last state of that step, between the content's (refused()) and the design's (designed())
+		 *
+		 *	The pieces that are no blocks - free markup, a call that has no schema, a block that holds free markup, the calls of the head and the foot of the page and the choice of a frame - stay as
+		 *	they are, to the byte but for the fixed texts of their calls, in number and order, and the head stays the first and the foot the last. Between them stand the blocks, and a block of
+		 *	the new page is one of three: a block the old page has in that place of it - the same id, the old block to the byte but for the fixed texts and the blanks round it, put anywhere
+		 *	among the blocks of its place, any of them left out -; a block that is new - the id is none of the page's and none of its words or slots - which is the template the library offers for the
+		 *	block and the variant its root claims, or a copy of a block the old page has and keeps; or a block of the old page whose root carries the marks of another variant of the same block, which is
+		 *	the template of that variant under the id it has. Nothing else is taken: no attribute, no source, no look, no call and no markup changes by any other way than the template of a
+		 *	block says
+		 *
+		 *	@param		array			$old					The tree the page has
+		 *	@param		array			$new					The tree that is asked for
+		 *	@param		array			$registry			The schemas
+		 *	@param		array			$taken				What the old page uses as an id, see taken()
+		 *	@param		array			$claims				id of a root => the block as Library::block() answers it for the key and the variant the root claims: the blocks that were put in and the roots that were switched
+		 *
+		 *	@return 	string|null								What is refused: 'ids', 'free', 'frame', 'id' or 'built'; null where the page is the old one built anew
+		 */
+		public static function built( array $old, array $new, array $registry, array $taken, array $claims ): ?string {
+
+			if( self::twice( $new, $registry ) !== null )
+				return 'ids';
+
+			$kept = [ [], [] ];
+			$runs = [ [ [] ], [ [] ] ];
+
+			foreach( [ $old, $new ] as $at => $nodes )
+				foreach( $nodes as $node ) {
+
+					$kind = self::kind( $node, $registry );
+					$framed = ( ( $node['n'] ?? '' ) === 'template' && in_array( $node['s'] ?? '', self::FRAME_CALLS, true ) === true ) || self::frameChoice( $node ) !== null;
+
+					if( $kind === 'block' && $framed === false && self::_free( $node, $registry ) === false )
+						$runs[$at][count( $runs[$at] ) - 1][] = $node;
+					else if( $kind !== 'gap' ) {
+						$kept[$at][] = isset( $node['t'] ) === true ? [ 't' => trim( $node['t'], " \t\r\n" ) ] : $node;
+						$runs[$at][] = [];
+					}
+				}
+
+			if( count( $kept[0] ) !== count( $kept[1] ) )
+				return 'free';
+
+			foreach( $kept[0] as $at => $piece ) {
+
+				$other = $kept[1][$at];
+
+				if( isset( $piece['n'] ) === true && isset( $registry[$piece['n']] ) === true ? ( isset( $other['n'] ) === false || self::_alike( $piece, $other, $registry, [ self::_id( $piece, $registry ), self::_id( $piece, $registry ) ] ) === false ) : json_encode( $piece ) !== json_encode( $other ) )
+					return 'free';
+			}
+
+			if( self::_framed( self::unframed( $old ), self::unframed( $new ) ) === null )
+				return 'frame';
+
+			// A block is new where its id is none of the old page's; the ids of the old page, wherever they stand. The original of a copy stays in the page: a block put under another id and
+			// the old one taken out is a change of the id, which is the design's
+			$here = self::taken( $old, $registry, [] );
+			$all = array_merge( ...$runs[0] );
+			$stays = array_map( fn( array $node ): string => self::_id( $node, $registry ), array_merge( ...$runs[1] ) );
+
+			foreach( $runs[1] as $run => $nodes ) {
+
+				$was = [];
+
+				foreach( $runs[0][$run] as $original )
+					$was[self::_id( $original, $registry )][] = $original;
+
+				foreach( $nodes as $node ) {
+
+					$id = self::_id( $node, $registry );
+					$template = isset( $claims[$id] ) === true && $id !== '' ? ( $claims[$id]['tree'][0] ?? null ) : null;
+					$original = null;
+
+					// The block the old page has under this id in this place, or without an id the first of those that is the same
+					foreach( $was[$id] ?? [] as $at => $candidate )
+						if( $id !== '' || self::_alike( $candidate, $node, $registry, [ '', '' ] ) === true ) {
+							$original = $candidate;
+							unset( $was[$id][$at] );
+							break;
+						}
+
+					if( $original !== null ) {
+
+						$marksOld = self::marks( $original );
+						$marksNew = self::marks( $node );
+
+						// The root of another variant of its block: the template of that variant under the id the root has
+						if( $template !== null && $marksOld !== null && $marksNew !== null && $marksOld['block'] === $marksNew['block'] && $marksOld['variant'] !== $marksNew['variant'] )
+							$like = self::likeBlock( $node, $template, $registry );
+						else
+							$like = self::_alike( $original, $node, $registry, [ $id, $id ] );
+
+						if( $like === false )
+							return 'built';
+
+						continue;
+					}
+
+					// An id the old page has in another place - a block moved across what is not a block - is no new block, and one without an id is none that can be told from another
+					if( $id === '' || in_array( $id, $here, true ) === true )
+						return 'built';
+
+					if( $template !== null ) {
+
+						if( self::likeBlock( $node, $template, $registry ) === false )
+							return 'built';
+
+						continue;
+					}
+
+					$copy = false;
+
+					foreach( $all as $candidate )
+						if( self::likeBlock( $node, $candidate, $registry ) === true && in_array( self::_id( $candidate, $registry ), $stays, true ) === true ) {
+							$copy = true;
+							break;
+						}
+
+					if( $copy === false )
+						return 'built';
+				}
+
+				// What is left of the old blocks of this place is left out
+			}
+
+			// No id of the new page is one that the words and the pictures of the old page stand under, or a word that is none
+			foreach( self::taken( $new, $registry, [] ) as $id )
+				if( in_array( $id, $here, true ) === false && ( self::isId( $id ) === false || in_array( $id, $taken, true ) === true ) )
+					return 'id';
+
+			return null;
+		}
+
+		/**
 		 *	What a person who may design may do to a template, and the one who may develop: the new tree differs from the old as far as it likes, in what the register
 		 *	holds, and in nothing else. The register is asked of both (\Nino\Components::check()) and the new tree may have nothing against it that the old one had not
 		 *	by the same name and attributes - but for a look the active mix has not got, which is a hint for each step. What the call of html holds is its own for the one

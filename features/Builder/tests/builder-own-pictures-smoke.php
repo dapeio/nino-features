@@ -317,6 +317,23 @@ check( 'what an account that does not design gets of this is nothing: the block 
 	( $content['failure'][2] ?? '' ) === 'builder_refused_block' && ( $contentTile['slots'] ?? [ 'x' ] ) === [] && $untouched === true
 	&& count( $design['staged'] ?? [] ) === 1 );
 
+// the account that builds puts the block in as it is offered: with the picture it has of its own, in the tile and in the save, as the account that designs
+ninoUser( $site, 'builds@example.com', [ '/_admin/builder/manage', '/_admin/builder/build/*' ] );
+$drawn = static function() use ( &$site, $keys ): array {
+
+	[ , $answer ] = ownCall( $site, 'builder/tile', [ 'template' => 'page-home', 'key' => $keys['plain'] ] );
+	$request = [ '/nino/http/request' => [ 'query' => [ \Nino\Preview::QUERY => (string) ( $answer['token'] ?? '' ) ] ] ];
+
+	return (array) ( \Nino\Preview::held( $site, $request, Library::KIND, \Nino\Modules\Builder::PERM )['data']['slots'] ?? [ 'none' ] );
+};
+$buildTile = $drawn();
+$buildPut = Store::prepare( $site, 'page-home', Store::state( $site, 'page-home' ), $with( 'plain' ), $words( 'plain' ), [], $put( 'plain' )['inserted'], \Nino\Modules\Builder::LEVEL_BUILD, [] );
+ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+$designTile = $drawn();
+
+check( 'what the account that builds gets of a block that has a picture of its own is that picture: the tile draws the slot with it and the save stages its file - as the account that designs gets it',
+	$buildTile !== [] && isset( $buildPut['failure'] ) === false && count( $buildPut['staged'] ?? [] ) === 1 && $designTile !== [] && count( $design['staged'] ?? [] ) === 1 );
+
 // the draft that is thrown away gives its pictures up: the files that nobody was given are taken away, those of a slot of the page are not
 $thrown = Store::prepare( $site, 'page-home', Store::state( $site, 'page-home' ), $with( 'svg' ), $words( 'svg' ), [], [ $block( 'svg' )['id'] => $keys['svg'] ], \Nino\Modules\Builder::LEVEL_DESIGN, [] );
 $staged = $thrown['staged'];

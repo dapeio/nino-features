@@ -474,8 +474,8 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	What is checked of a draft or a save, before anything is drawn or written: the tree is one the Builder takes, it is the old page with its blocks
-		 *	moved, copied or left out, its fixed texts are texts, and the words are for keys of the namespace, in languages of the site, and kept for the keys a call still reads
+		 *	What is checked of a draft or a save, before anything is drawn or written: the tree is one the Builder takes, it is the old page as the step of the account may change it
+		 *	- the content: its words and pictures; the build: its blocks moved, copied, left out, put in and switched to another variant; the design: what the register takes -, its fixed texts are texts, and the words are for keys of the namespace, in languages of the site, and kept for the keys a call still reads
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$template
@@ -528,8 +528,8 @@ namespace Nino\Modules\Builder {
 			if( is_array( $inserted ) === false || count( $inserted ) > self::MAX_KEYS )
 				return [ 'failure' => [ 400, 'the blocks are none', 'builder_block', [], 'blocks' ] ];
 
-			// The content of the blocks of a page is the content step's, the build of the page is not: no block is put in, and none is copied
-			if( $level < \Nino\Modules\Builder::LEVEL_DESIGN && ( $inserted !== [] || empty( $copies ) === false ) )
+			// The content of the blocks of a page is the content step's, the build of the page is the step above it: no block is put in, and none is copied, below the build
+			if( $level < \Nino\Modules\Builder::LEVEL_BUILD && ( $inserted !== [] || empty( $copies ) === false ) )
 				return [ 'failure' => [ 403, 'the page may not be changed like that: block', 'builder_refused_block', [], 'tree' ] ];
 
 			foreach( $inserted as $id => $claim ) {
@@ -550,9 +550,14 @@ namespace Nino\Modules\Builder {
 						return [ 'failure' => [ 403, 'the root does not carry the marks of the block', 'builder_block', [], 'blocks' ] ];
 			}
 
-			$why = $level >= \Nino\Modules\Builder::LEVEL_DESIGN
-				? \Nino\Modules\Builder\Tree::designed( $appData, $old, $nodes, $registry, $taken, $level >= \Nino\Modules\Builder::LEVEL_DEVELOP )
-				: \Nino\Modules\Builder\Tree::refused( $old, $nodes, $registry );
+			// Each step has the rule of its own: the content's (the old page with its words and pictures new), the build's (the old blocks, and the blocks of the library put in, copied or
+			// switched to another variant) and the design's (the register's); the build is never held to the design's rule
+			if( $level >= \Nino\Modules\Builder::LEVEL_DESIGN )
+				$why = \Nino\Modules\Builder\Tree::designed( $appData, $old, $nodes, $registry, $taken, $level >= \Nino\Modules\Builder::LEVEL_DEVELOP );
+			else if( $level >= \Nino\Modules\Builder::LEVEL_BUILD )
+				$why = \Nino\Modules\Builder\Tree::built( $old, $nodes, $registry, $taken, $blocks );
+			else
+				$why = \Nino\Modules\Builder\Tree::refused( $old, $nodes, $registry );
 
 			if( $why !== null )
 				return [ 'failure' => [ 403, 'the page may not be changed like that: '. $why, 'builder_refused_'. $why, [], 'tree' ] ];
@@ -768,7 +773,8 @@ namespace Nino\Modules\Builder {
 
 			foreach( $fresh as $id => $block ) {
 
-				$made = \Nino\Modules\Builder\Library::pictures( $appData, $block, $id, $template, $locale, $level >= \Nino\Modules\Builder::LEVEL_DESIGN, $images, $slots + $state['slots'] );
+				// The block is put in with the pictures it has of its own by whoever may put it in: the step that builds as well as the one that designs
+				$made = \Nino\Modules\Builder\Library::pictures( $appData, $block, $id, $template, $locale, $level >= \Nino\Modules\Builder::LEVEL_BUILD, $images, $slots + $state['slots'] );
 
 				foreach( $made['slots'] as $uri => $slot ) {
 
@@ -900,7 +906,7 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	Keep a state as the last one
+		 *	Keep a state as the last one, with the step of the account that is about to replace it - the key 'step' is the one the way back trusts; a state with none was kept by an earlier version
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$template
@@ -909,7 +915,7 @@ namespace Nino\Modules\Builder {
 		 *	@return 	bool
 		 */
 		public static function keep( array &$appData, string $template, array $state, int $level = \Nino\Modules\Builder::LEVEL_CONTENT ): bool {
-			return \Nino\Filesystem::putFileContent( $appData, self::PREVIOUS. '/'. $template. '.php', [ 'saved' => time(), 'level' => $level ] + $state ) === true;
+			return \Nino\Filesystem::putFileContent( $appData, self::PREVIOUS. '/'. $template. '.php', [ 'saved' => time(), 'step' => $level ] + $state ) === true;
 		}
 
 		/**

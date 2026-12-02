@@ -149,13 +149,14 @@ echo "\nB. The right to develop\n";
 
 $levels = [];
 $whoFor = [
-	'design'								=> [ $DESIGN, 2 ],
-	'design and develop'		=> [ array_merge( $DESIGN, [ $DEVELOP ] ), 3 ],
-	'door and develop'			=> [ [ '/_admin/builder/manage', $DEVELOP ], 3 ],
-	'blanket of the panel'	=> [ [ '/_admin/builder/*' ], 3 ],
-	'blanket of the workbench' => [ [ '/_admin/*' ], 3 ],
-	'blanket of the site'		=> [ [ '/*' ], 3 ],
-	'door'									=> [ [ '/_admin/builder/manage' ], 2 ],
+	'design'								=> [ $DESIGN, \Nino\Modules\Builder::LEVEL_DESIGN ],
+	'design and develop'		=> [ array_merge( $DESIGN, [ $DEVELOP ] ), \Nino\Modules\Builder::LEVEL_DEVELOP ],
+	'door and develop'			=> [ [ '/_admin/builder/manage', $DEVELOP ], \Nino\Modules\Builder::LEVEL_DEVELOP ],
+	'build and develop'			=> [ [ '/_admin/builder/manage', '/_admin/builder/build/*', $DEVELOP ], 0 ],
+	'blanket of the panel'	=> [ [ '/_admin/builder/*' ], \Nino\Modules\Builder::LEVEL_DEVELOP ],
+	'blanket of the workbench' => [ [ '/_admin/*' ], \Nino\Modules\Builder::LEVEL_DEVELOP ],
+	'blanket of the site'		=> [ [ '/*' ], \Nino\Modules\Builder::LEVEL_DEVELOP ],
+	'door'									=> [ [ '/_admin/builder/manage' ], 0 ],
 ];
 
 foreach( $whoFor as $who => [ $perms, $level ] ) {
@@ -172,10 +173,12 @@ foreach( $whoFor as $who => [ $perms, $level ] ) {
 	[ $htmlStatus ] = aloneCall( $site, 'builder/frame-save', [ 'template' => 'frame-header', 'tree' => $withHtml, 'texts' => [], 'base' => $frame['stamp'] ?? '' ] );
 	[ $notationStatus ] = aloneCall( $site, 'builder/frame-notation', [ 'template' => 'frame-header', 'tree' => $frame['tree'] ?? [], 'look' => [ 'block' => '0', 'node' => '0' ] ] );
 	\Nino\Filesystem::putFileContent( $site, '/templates/frame-header.tpl', $head );
-	$levels[$who] = [ \Nino\Modules\Builder::frameLevel( $site ) === $level, $listStatus === 200 && ( $list['develop'] ?? null ) === ( $level === 3 ), $openStatus === 200 && ( $frame['level'] ?? 0 ) === $level, $htmlStatus === ( $level === 3 ? 200 : 403 ), $notationStatus === ( $level === 3 ? 200 : 403 ) ];
+	$levels[$who] = $level === 0
+		? [ \Nino\Modules\Builder::frameLevel( $site ) === 0, $listStatus === 403, $openStatus === 403, $htmlStatus === 403, $notationStatus === 403 ]
+		: [ \Nino\Modules\Builder::frameLevel( $site ) === $level, $listStatus === 200 && ( $list['develop'] ?? null ) === ( $level === \Nino\Modules\Builder::LEVEL_DEVELOP ), $openStatus === 200 && ( $frame['level'] ?? 0 ) === $level, $htmlStatus === ( $level === \Nino\Modules\Builder::LEVEL_DEVELOP ? 200 : 403 ), $notationStatus === ( $level === \Nino\Modules\Builder::LEVEL_DEVELOP ? 200 : 403 ) ];
 }
 
-check( 'the development of a frame - the level 3, the call of html, the notation - is the account\'s that designs and holds /_admin/builder/develop, by the permission itself or by a blanket of the panel, of the workbench or of the site, and it is no other: the design and the door alone have the design, 2, and are refused the call of html and the notation, 403',
+check( 'the development of a frame - the level 4, the call of html, the notation - is the account\'s that designs and holds /_admin/builder/develop, by the permission itself or by a blanket of the panel, of the workbench or of the site, and it is no other: the design has the design, 3, and is refused the call of html and the notation, 403; the door alone and the build have no frame at all, 403',
 	\Nino\Modules\Builder::DEVELOP === '/_admin/builder/develop' && array_filter( $levels, static fn( array $row ): bool => $row !== [ true, true, true, true, true ] ) === [] );
 
 ninoUser( $site, 'steps@example.com', [ '/_admin/builder/manage', $DEVELOP ] );
@@ -186,7 +189,7 @@ ninoUser( $site, 'content@example.com', [ '/_admin/builder/manage', '/_admin/bui
 $steps[] = \Nino\Modules\Builder::level( $site );
 $steps[] = \Nino\Modules\Builder::frameLevel( $site );
 
-check( 'the right describes nothing: the door with it is the design - 2 - for a page and not a description in detail, as the door alone is; the same right held as an area of its own gives no step, and with the step of the content it gives no frame - the development is above the design and never beside it',
+check( 'the right describes nothing: the door with it is the design - 3 - for a page and not a description in detail, as the door alone is; the same right held as an area of its own gives no step, and with the step of the content it gives no frame - the development is above the design and never beside it',
 	$steps === [ \Nino\Modules\Builder::LEVEL_DESIGN, 0, \Nino\Modules\Builder::LEVEL_CONTENT, 0 ] );
 
 if( class_exists( '\\Nino\\Modules\\Users\\Admin' ) === true && method_exists( '\\Nino\\Modules\\Users\\Admin', 'scopeOptions' ) === true ) {
@@ -196,8 +199,8 @@ if( class_exists( '\\Nino\\Modules\\Users\\Admin' ) === true && method_exists( '
 	$words = [ 'en_US' => require dirname( __DIR__ ). '/text/en_US.php', 'de_DE' => require dirname( __DIR__ ). '/text/de_DE.php' ];
 	$labels = array_column( array_merge( ...array_map( static fn( array $area ): array => $area['actions'], $mine[0]['areas'] ?? [] ) ), 'label', 'perm' );
 
-	check( 'the roles tab offers /_admin/builder/develop beside the two steps, with a sentence of the Builder in both languages - the kernel keeps the permission as the shape it is offered under',
-		count( $mine ) === 1 && in_array( $DEVELOP, $offered, true ) === true && in_array( '/_admin/builder/content/edit', $offered, true ) === true && in_array( '/_admin/builder/design/edit', $offered, true ) === true
+	check( 'the roles tab offers /_admin/builder/develop beside the three steps, with a sentence of the Builder in both languages - the kernel keeps the permission as the shape it is offered under',
+		count( $mine ) === 1 && in_array( $DEVELOP, $offered, true ) === true && in_array( '/_admin/builder/content/edit', $offered, true ) === true && in_array( '/_admin/builder/build/edit', $offered, true ) === true && in_array( '/_admin/builder/design/edit', $offered, true ) === true
 		&& isset( $words['en_US']['[['. ( $labels[$DEVELOP] ?? '' ). ']]'], $words['de_DE']['[['. ( $labels[$DEVELOP] ?? '' ). ']]'] ) === true );
 }
 

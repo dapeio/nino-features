@@ -57,7 +57,7 @@ const answer = function( extra ) {
 	return Object.assign( {
 		pages : [ { template : 'page-home', name : 'Home', path : '/', locales : [ 'de_DE', 'en_US' ], navs : [], complete : true, blocks : 3, saved : 1763356920 } ],
 		frames : [ { key : 'header', template : 'frame-header' }, { key : 'footer', template : 'frame-footer' } ],
-		create : true, navs : [], native : 'de_DE', locales : LOCALES, level : 3, contentLocale : 'de_DE', dir : '',
+		create : true, navs : [], native : 'de_DE', locales : LOCALES, level : 4, contentLocale : 'de_DE', dir : '',
 	}, extra ?? {} );
 };
 
@@ -85,7 +85,7 @@ const pageAnswer = function( extra ) {
 		texts : { '/template/page-home/hero/title' : { de_DE : 'Hallo', en_US : 'Hello' }, '/template/page-home/cards/title' : { de_DE : 'Karten', en_US : 'Cards' } },
 		known : { 'section-wrap' : { label : 'Section', icon : 'panel-top', id : 'id', source : 'none' }, 'section-title' : { label : 'Title', icon : 'heading', id : '', source : 'text' }, 'section-row' : { label : 'Row', icon : 'rows-2', id : '', source : 'none' }, 'section-col' : { label : 'Column', icon : 'columns-3', id : 'id', source : 'none' }, collection : { label : 'Collection', icon : 'database', id : '', source : 'none' } },
 		schemas : { 'section-wrap' : schema( 'Section', 'panel-top', 'none', { side : 'page' } ), 'section-title' : schema( 'Title', 'heading', 'text' ), collection : schema( 'Collection', 'database', 'none', { loop : true } ), 'section-row' : schema( 'Row', 'rows-2', 'none' ), 'section-col' : schema( 'Column', 'columns-3', 'none' ), html : schema( 'HTML', 'code', 'none', { markup : true, container : false } ) },
-		findings : {}, links : [], contentLocale : 'de_DE', native : 'de_DE', locales : LOCALES, dir : '', level : 3, dim : 'frame',
+		findings : {}, links : [], contentLocale : 'de_DE', native : 'de_DE', locales : LOCALES, dir : '', level : 4, dim : 'frame',
 	}, extra ?? {} );
 };
 
@@ -503,7 +503,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		S.level = 1;
 		const own = model.penOf( '2.1', S.top[2].c[1] );
 		const loopWrap = model.penOf( '4.3', S.top[4].c[3] );
-		S.level = 3;
+		S.level = 4;
 
 		return text.name === W( 'label/edit-component', 'Title' ) && wrap !== null && wrap.source === false && opened === true && own !== null && loopWrap === null;
 	} )() );
@@ -550,7 +550,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	};
 
 	check( 'E. the lightbox is one dialog of the workbench in the size of a form with the title "<kind> edit", and its sections stand in the fixed order - the source first, and open, where the content comes from one, then the content, how it looks, the advanced part - each only where it has something to show (the title of its own has no source, the column has neither source nor content, and none of them has an advanced part: the id of a component below the section is no row; the column has the look alone, open, with no head)', ( function() {
-		const x = world2( 3 );
+		const x = world2( 4 );
 		const field = open( x, '3.1' );
 		const fieldHeads = names( field.dialog );
 		const fieldOpen = heads( field.dialog ).map( function( head ) { return head.attributes['aria-expanded'] } ).join();
@@ -571,9 +571,32 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 			&& columnHeads.length === 0 && columnBodies === 1 && form === true && title === W( 'label/edit-component', 'Column' );
 	} )() );
 
+	check( 'E. the lightbox of a section is for the account that builds what it is for the one that writes the content: no section of the look, no id to rename and no button that changes a source - which the account that designs has',
+		( function() {
+			const keysOf = function( x, rel ) {
+
+				const shown = open( x, rel );
+				const keys = findAll( shown.dialog, function( el ) { return el.dataset !== undefined && el.dataset.key !== undefined } ).map( function( el ) { return el.dataset.key } );
+				const heads = names( shown.dialog );
+
+				shown.close();
+
+				return { keys : keys, heads : heads };
+			};
+			const build = world2( 2 );
+			const design = world2( 3 );
+			const column = keysOf( build, '3.1' );
+			const root = keysOf( build, 'root' );
+			const designed = keysOf( design, '3.1' );
+			const lookWord = W('box/look');
+
+			return column.heads.every( function( head ) { return head.indexOf( lookWord ) !== 0 } ) && root.keys.every( function( key ) { return /^root:(look|ground|height|id-rename)/.test( key ) === false } ) && column.keys.some( function( key ) { return /:source:/.test( key ) } ) === false
+				&& designed.heads.some( function( head ) { return head.indexOf( lookWord ) === 0 } ) === true;
+		} )() );
+
 	check( 'F294 T5. the advanced part is where an anchor is read - the id of a section of the page - and nowhere else: a component below it has no "Id" row and no part; the section has the id as text, in the one flat list of its dialog, and a button to rename it - and a section with no id and nothing else says there is nothing to set',
 		( function() {
-			const w = opened( { page : pageAnswer( { tree : tree, level : 3, schemas : Object.assign( {}, pageAnswer().schemas, attributes, { 'section-wrap' : schema( 'Section', 'rows', 'none', { side : 'page', attributes : { id : { type : 'id', label : 'Id', hint : '', default : '' } } } ) } ) } ) } );
+			const w = opened( { page : pageAnswer( { tree : tree, level : 4, schemas : Object.assign( {}, pageAnswer().schemas, attributes, { 'section-wrap' : schema( 'Section', 'rows', 'none', { side : 'page', attributes : { id : { type : 'id', label : 'Id', hint : '', default : '' } } } ) } ) } ) } );
 			const x = { w : w, S : w.panel.model.state, model : w.panel.model };
 
 			x.S.hot = '';
@@ -596,7 +619,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 			section.close();
 
-			const poor = open( world2( 3 ), 'root' );
+			const poor = open( world2( 4 ), 'root' );
 			const none = textOf( poor.dialog ).indexOf( W('box/none') ) !== -1 && heads( poor.dialog ).length === 0;
 
 			poor.close();
@@ -606,7 +629,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		} )() );
 
 	check( 'E. a value that is changed in the lightbox is in the draft at once and is one step of the undo, the lightbox has nothing to apply - Close is its only button - and the undo takes the changes back one by one', ( function() {
-		const x = world2( 3 );
+		const x = world2( 4 );
 		const box = open( x, '5' );
 		const select = findAll( box.dialog, function( el ) { return el.tagName === 'SELECT' && el.dataset.key === '5:size' } )[0];
 		const look = findAll( box.dialog, function( el ) { return el.tagName === 'SELECT' && el.dataset.key === '5:look' } )[0];
@@ -633,7 +656,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	} )() );
 
 	check( 'E. the lightbox gives the focus back to what opened it when it is closed, and holds nothing of the component afterwards', ( function() {
-		const x = world2( 3 );
+		const x = world2( 4 );
 		const box = open( x, '1' );
 
 		box.close();
@@ -706,14 +729,14 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	const picture = function( node ) { return findAll( node, function( el ) { return String( el.tagName ).toLowerCase() === 'svg' } ).length };
 
 	check( 'I. 3: the outline is folded when a page is opened for the first time - the strip of the icons of the types is there and the body is not - and what a person chooses stays', ( function() {
-		const x = make( 3 );
+		const x = make( 4 );
 		const aside = x.S.view.split.aside;
 
 		return aside !== null && aside.collapsed() === true && /aside\s*:[^}]*collapsed\s*:\s*true/.test( script ) === true;
 	} )() );
 
 	check( 'I. 6: the page keeps the lightbox for the properties of a component: its adapter does not ask for the column, the properties open in a dialog of the workbench, and no column of properties is drawn in the page - the sheet of a block is the one that says where they open', ( function() {
-		const x = make( 3 );
+		const x = make( 4 );
 		const before = x.w.dialogs.length;
 		const row = lightbox( x, '3' );
 		const made = x.w.dialogs.length === before + 1 && row.dialog !== undefined && String( row.dialog.className ).indexOf('builder-lightbox') !== -1;
@@ -725,7 +748,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	} )() );
 
 	check( 'I. 7: the width of the preview is chosen by the devices - the phone, the tablet, the desktop - each a picture with its word for the tooltip and for a screen reader', ( function() {
-		const x = make( 3 );
+		const x = make( 4 );
 		const steps = findAll( x.w.view, function( el ) { return el.tagName === 'BUTTON' && String( el.className ).indexOf('nino-admin-steps-step') !== -1 && el.attributes.role === 'radio' } );
 		const widths = steps.filter( function( step ) { return [ 'Mobile', 'Tablet', 'Desktop' ].indexOf( textOf( step ).trim() ) !== -1 } );
 
@@ -733,7 +756,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	} )() );
 
 	check( 'I. 12: a strip whose values the builder has a picture for - the alignments, the direction - is a strip of pictures, each named by its word; a value or an attribute it has none for stays a word; the table is ONE place, by the name of the attribute and the value', ( function() {
-		const x = make( 3 );
+		const x = make( 4 );
 		const row = lightbox( x, '3' );
 		const strip = function( key ) { return findAll( row.dialog, function( el ) { return el.dataset !== undefined && el.dataset.stepKey === key } )[0] };
 		const across = strip( '3:halign' );
@@ -751,7 +774,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	} )() );
 
 	check( 'I. 13: a setting with a value for each width that is alone in its section has the three devices as the heads of three columns and a choice under each; each choice writes its part of the value and is one step of the undo', ( function() {
-		const x = make( 3 );
+		const x = make( 4 );
 		const row = lightbox( x, '3' );
 		const heads = withClass( row.dialog, 'builder-device' );
 		const selects = findAll( row.dialog, function( el ) { return el.tagName === 'INPUT' && /^3:reverse:/.test( el.dataset.key ?? '' ) } );
@@ -772,7 +795,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	} )() );
 
 	check( 'I. 13: several settings with a value for each width in one section have ONE choice of the width - the devices - and one choice for each setting for that width; the dot at a device says that something is written for it, the choice of the width is the width of the preview, and a change is one step of the undo', ( function() {
-		const x = make( 3 );
+		const x = make( 4 );
 
 		x.S.width = 'tablet';
 
@@ -804,7 +827,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 	check( 'I. 14: in a column the alignment is a strip of pictures for each width - with a first step that gives the width the value of the one below - and hiding is ONE row with three small switches, one under each device: a width that writes nothing is quiet (dimmed) and its row has no sentence - what it inherits is its name and tooltip -, a width that writes a value is drawn full, its device has a dot, and a small icon button gives it back to the one below',
 		( function() {
-		const x = make( 3 );
+		const x = make( 4 );
 
 		x.S.width = 'tablet';
 
@@ -833,7 +856,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 	check( 'I. 15: where a call opens its link stands with the link - under it, in the section Content, where the link is - and not among the looks of the call: the button has "Open in" under its link and the weight under the looks',
 		( function() {
-			const x = make( 3 );
+			const x = make( 4 );
 
 			x.model.state.box = null;
 			x.model.openProperties( 4, '1', element('button'), function() {} );
@@ -855,7 +878,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		} )() );
 
 	check( 'I. 9: "Change source" stands where the value stands - in its column, under it, at the left - at every value alike: the text, the link; one place for every row', ( function() {
-		const x = make( 3 );
+		const x = make( 4 );
 		const own = lightbox( x, '1' );
 		const buttons = findAll( own.dialog, function( el ) { return el.tagName === 'BUTTON' && /:source:/.test( el.dataset.key ?? '' ) } );
 		const places = buttons.map( function( button ) {
@@ -872,7 +895,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	} )() );
 
 	check( 'I. 10: the dialog of the source of a link has the tabs "Internal page", "Address", "Choose a value", "New" in that order, and the one that shows what the link has now is open - the first where it has nothing', ( function() {
-		const x = make( 3 );
+		const x = make( 4 );
 		const tabs = function( written ) {
 
 			x.S.top[2].c[1].a = written === '' ? {} : { href : written };
@@ -896,7 +919,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	} )() );
 
 	check( 'F326 c. the dialog of the source lists each text with its words, where it is from and - quietly, in monospace, on a line of its own - the key it is saved under; the same key twice is ONE row, two keys with the same words are two rows each with its own key; no row says "Page Page ..." or "Another place"; the search finds a key as it finds words', ( function() {
-		const x = make( 3 );
+		const x = make( 4 );
 
 		x.model.state.box = { block : 'team' };
 		x.w.panel.editor.source( '1', { kind : 'text', attr : '', label : 'Title' }, element('button') );
@@ -943,7 +966,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	} )() );
 
 	check( 'I. 11: the notation of a component is no row of "Advanced" but behind the button <> in the foot of the lightbox - for the account that designs and not for the one that writes the content; Escape closes the small window of it and not the lightbox', ( function() {
-		const x = make( 3 );
+		const x = make( 4 );
 		x.model.state.sheet = 'block';
 		const box = lightbox( x, '1' );
 		const button = findAll( box.dialog, function( el ) { return el.tagName === 'BUTTON' && el.dataset.key === 'notation' } )[0];
@@ -1322,7 +1345,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	check( 'H. the list says whether the way to keep a block is open: the lightbox of a section has the button for an account that the list says may and none for one that it says may not', ( function() {
 		const buttonsOf = function( keep ) {
 
-			const w = opened( { list : answer( { keep : keep } ), page : pageAnswer( { tree : tree, level : 3, texts : texts, schemas : Object.assign( {}, pageAnswer().schemas, schemas ) } ) } );
+			const w = opened( { list : answer( { keep : keep } ), page : pageAnswer( { tree : tree, level : 4, texts : texts, schemas : Object.assign( {}, pageAnswer().schemas, schemas ) } ) } );
 			const model = w.panel.model;
 			const at = model.state.top.findIndex( function( node ) { return node.n === 'section-wrap' } );
 
@@ -1336,7 +1359,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	} )() );
 
 	check( 'H. the way to keep a block, pressed in the lightbox of a section, asks the action keep with the place of that block - the index of the section in the tree - and not with the place of nothing: the lightbox is shut when the dialog of the name asks, and the place is the one it had when the button was pressed', ( function() {
-		const x = ofLevel( 3 );
+		const x = ofLevel( 4 );
 		const at = x.S.top.findIndex( function( node ) { return node.n === 'section-wrap' } );
 
 		x.S.keep = true;
@@ -1378,15 +1401,36 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return title.keys.some( function( key ) { return /:source:/.test( key ) } ) === false && title.keys.indexOf('1:content') !== -1 && title.keys.indexOf('1:alt') !== -1 && title.keys.indexOf('1:tip') === -1 && title.keys.indexOf('1:href') === -1
 			&& title.controls === 2 && fixed === null && markup === null;
 	} )() );
+	check( 'H. the account that builds is given what the one that writes the content is - the words of the page and the alt of a picture as fields, and no other: no button that changes a source, no field for a fixed text, for the text of a tip or of a target, and no markup', ( function() {
+		const x = ofLevel( 2 );
+		const title = show( x, '1' );
+		title.close();
+		const fixed = x.model.penOf( '2.3', x.S.top[2].c[3] );
+		const markup = x.model.penOf( '2.5', x.S.top[2].c[5] );
+
+		const designs = ofLevel( 3 );
+		const framesOf = function( who ) {
+
+			who.S.sheet = 'page';
+			who.S.stale = false;
+			who.w.requests.length = 0;
+			who.model.openPageFrames( element('button') );
+
+			return who.w.requests.filter( function( request ) { return request.action === 'builder/pageframes' } ).length;
+		};
+		return title.keys.some( function( key ) { return /:source:/.test( key ) } ) === false && title.keys.indexOf('1:content') !== -1 && title.keys.indexOf('1:alt') !== -1 && title.keys.indexOf('1:tip') === -1 && title.keys.indexOf('1:href') === -1
+			&& title.controls === 2 && fixed === null && markup === null
+			&& x.model.setFrames( { header : 'landing' } ) === false && framesOf( x ) === 0 && framesOf( designs ) === 1;
+	} )() );
 	check( 'H. the account that may design gets the tip, the target and the fixed text as fields and the buttons that change a source, and the markup of a call of html only from the step of the development', ( function() {
-		const two = ofLevel( 2 );
+		const two = ofLevel( 3 );
 		const title = show( two, '1' );
 		title.close();
 		const fixed = show( two, '3' );
 		fixed.close();
 		const noMarkup = show( two, '5' );
 		noMarkup.close();
-		const three = ofLevel( 3 );
+		const three = ofLevel( 4 );
 		const markup = show( three, '5' );
 		markup.close();
 
@@ -1394,7 +1438,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 			&& noMarkup.keys.indexOf('5:content') === -1 && markup.keys.indexOf('5:content') !== -1;
 	} )() );
 	check( 'H. what the lightbox shows is drawn again by an undo and a redo - the value that was taken back is the one in the field - and the pencil is given back the focus when the lightbox is closed', ( function() {
-		const x = ofLevel( 3 );
+		const x = ofLevel( 4 );
 		const box = show( x, '1', true );
 		const field = function() { return findAll( box.dialog, function( el ) { return el.dataset !== undefined && el.dataset.key === '1:content' } )[0] };
 		const before = field().value;
@@ -1438,7 +1482,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return x.w === null && said.indexOf('Beispiel GmbH') !== -1 && helps.indexOf( W('word/not-here') ) !== -1;
 	} )() );
 	check( 'H. a lightbox whose component is taken away closes, and the focus goes to the work surface - never to the body of the page - and the notation of the component before is not shown in the next', ( function() {
-		const x = ofLevel( 3 );
+		const x = ofLevel( 4 );
 		const box = show( x, '5' );
 
 		x.S.notation = { node : '[old]' };
@@ -1497,7 +1541,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	};
 
 	check( 'I. the source of a loop is the one section of its lightbox - open, with no head of an accordion - and holds its type, its sort, how many at most, from which on and the query, and what it shows now; none of them is in the look or in the advanced part', ( function() {
-		const x = ofLoop( 3, '-date,title' );
+		const x = ofLoop( 4, '-date,title' );
 		const box = open( x );
 		const heads = box.heads.length;
 		const inSource = box.keys();
@@ -1511,7 +1555,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return heads === 0 && once === true;
 	} )() );
 	check( 'I. the sort is a list of steps that is the attribute in both directions: a step is a field and a direction, a change writes the attribute in its form, a step is added and taken away, at most three - and a value the list cannot show stays as it is written until a new one is made', ( function() {
-		const x = ofLoop( 3, '-date,title' );
+		const x = ofLoop( 4, '-date,title' );
 		const node = function() { return x.S.top[2].c[1].c[1] };
 		const box = open( x );
 		const direction = box.field('1.1:sort:0:direction');
@@ -1541,7 +1585,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		const removed = node().a.sort === 'title,price';
 		box.close();
 
-		const strange = ofLoop( 3, '-nothing,title' );
+		const strange = ofLoop( 4, '-nothing,title' );
 		const other = open( strange );
 		const kept = strange.S.top[2].c[1].c[1].a.sort === '-nothing,title' && other.field('1.1:sort:0:field') === undefined && other.field('1.1:sort:reset') !== undefined;
 
@@ -1552,7 +1596,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return shown === true && written === true && added === true && reversed === true && removed === true && kept === true && reset === true;
 	} )() );
 	check( 'I. the words of a direction follow the type of the field - text, date, number - and the loop in the tree is told by its type, its sort in those words and the number of its elements', ( function() {
-		const x = ofLoop( 3, '-date,title' );
+		const x = ofLoop( 4, '-date,title' );
 		const words = [ 'title', 'date', 'price' ].map( function( name ) { return [ x.model.directionWord( '/team', name, false ), x.model.directionWord( '/team', name, true ) ].join('|') } );
 		const kinds = [ 'title', 'date', 'price' ].map( function( name ) { return W( 'sort/asc-'+ x.model.sortKind( x.S.fieldInfo['/team'].types[name] ) )+ '|'+ W( 'sort/desc-'+ x.model.sortKind( x.S.fieldInfo['/team'].types[name] ) ) } );
 		x.S.adv = { slug : 'home', block : 'team' };
@@ -1561,7 +1605,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return new Set( words ).size === 3 && words.join() === kinds.join() && loop.loop.detail.indexOf( W( 'sort/by', '' ).trim() ) !== -1 && loop.loop.detail.indexOf('Name') !== -1 && loop.loop.detail.indexOf( W( 'sort/desc-date' ) ) !== -1;
 	} )() );
 	check( 'I. a loop is counted as the repetition of one: a table draws its first component once more in its head, which is no element, and a loop in a loop is drawn for each element of the outer one - the number is of one', ( function() {
-		const x = ofLoop( 3, '' );
+		const x = ofLoop( 4, '' );
 		const list = function() { return x.S.top[2].c[1].c[1] };
 
 		x.S.adv = { slug : 'home', block : 'team' };
@@ -1582,7 +1626,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return plain === 4 && table === 3 && nested === 4;
 	} )() );
 	check( 'I. the number a loop shows follows every page that is drawn - in the lightbox that is open and in the tree - whichever view drew the page - the draw of the basic view and the one of the extended view both call it', ( function() {
-		const x = ofLoop( 3, '' );
+		const x = ofLoop( 4, '' );
 		let told = 0;
 		let updated = 0;
 
@@ -1596,7 +1640,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return told === 2 && updated === 1 && ( script.match( /pageDrawn\(/g ) ?? [] ).length === 2;
 	} )() );
 	check( 'I. a number the setting does not take is told at its field and stays out of the draft - a minus where the least is nought, a word, a value above the most - and a good one is written and the sentence is gone', ( function() {
-		const x = ofLoop( 3, '' );
+		const x = ofLoop( 4, '' );
 		const node = function() { return x.S.top[2].c[1].c[1] };
 		const box = open( x );
 		const input = findAll( box.dialog, function( el ) { return el.tagName === 'INPUT' && el.dataset !== undefined && el.dataset.key === '1.1:limit' } )[0];
@@ -1612,8 +1656,8 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return tried.every( function( pair ) { return pair[0] === undefined && pair[1] === 1 } ) && good === true;
 	} )() );
 	check( 'I. a sort the list cannot show is a finding at the row of the loop in the tree as it is in the lightbox, one it can show is none - and a field the type gives no label is told by its plain name, with no mark round it, one with a label by the label', ( function() {
-		const strange = ofLoop( 3, '-nothing,title' );
-		const fine = ofLoop( 3, '-date,title' );
+		const strange = ofLoop( 4, '-nothing,title' );
+		const fine = ofLoop( 4, '-date,title' );
 
 		strange.S.adv = { slug : 'home', block : 'team' };
 		fine.S.adv = { slug : 'home', block : 'team' };
@@ -1624,7 +1668,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return row( strange ).finding !== undefined && row( fine ).finding === undefined && sentence.indexOf('Name') !== -1 && sentence.indexOf('price') !== -1 && sentence.indexOf('`') === -1;
 	} )() );
 	check( 'I. a filter holds the loop and is none: it has its type icon and neither the loop icon nor the pattern, the list in it has both - and the account that may only write the content reads the type and the sort and has no field to change either', ( function() {
-		const x = ofLoop( 3, '' );
+		const x = ofLoop( 4, '' );
 
 		x.S.adv = { slug : 'home', block : 'team' };
 
@@ -1656,11 +1700,12 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return { w : w, S : S, model : w.panel.model };
 	};
 
-	check( 'J. the choice of a variant is there for a block that the server told of and for the account that designs, on a page and in a frame - and for no other block and no account that only writes the content', ( function() {
-		const design = ofVariants( 2, '' );
-		const develop = ofVariants( 3, '' );
+	check( 'J. the choice of a variant is there for a block that the server told of and for the account that builds and the one that designs, on a page and in a frame - and for no other block and no account that only writes the content', ( function() {
+		const design = ofVariants( 3, '' );
+		const building = ofVariants( 2, '' );
+		const develop = ofVariants( 4, '' );
 		const content = ofVariants( 1, '' );
-		const framed = ofVariants( 3, '' );
+		const framed = ofVariants( 4, '' );
 
 		framed.S.frame = true;
 		design.S.variants.push( { at : 1, state : 'own' } );
@@ -1668,7 +1713,11 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 		framedContent.S.frame = true;
 
-		return design.model.variantOfBlock( 2 ) !== undefined && develop.model.variantOfBlock( 2 ) !== undefined && design.model.variantOfBlock( 4 ) === undefined && design.model.variantOfBlock( 1 ) === undefined && content.model.variantOfBlock( 2 ) === undefined && framed.model.variantOfBlock( 2 ) !== undefined && framedContent.model.variantOfBlock( 2 ) === undefined
+		const framedBuild = ofVariants( 2, '' );
+
+		framedBuild.S.frame = true;
+
+		return design.model.variantOfBlock( 2 ) !== undefined && building.model.variantOfBlock( 2 ) !== undefined && framedBuild.model.variantOfBlock( 2 ) === undefined && develop.model.variantOfBlock( 2 ) !== undefined && design.model.variantOfBlock( 4 ) === undefined && design.model.variantOfBlock( 1 ) === undefined && content.model.variantOfBlock( 2 ) === undefined && framed.model.variantOfBlock( 2 ) !== undefined && framedContent.model.variantOfBlock( 2 ) === undefined
 			&& textOf( framed.model.blockVariantField( 2 ) ).indexOf( 'Picture left' ) !== -1;
 	} )() );
 	check( 'J. the dialog of a section that is a block - on a page and in a frame - names its look "Look of the component", since the choice of the variant stands beside it, and one that is no block of the list names it "Look"', ( function() {
@@ -1680,15 +1729,15 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 			return textOf( x.w.dialogs[x.w.dialogs.length - 1] );
 		};
-		const framed = ofVariants( 3, '' );
+		const framed = ofVariants( 4, '' );
 
 		framed.S.frame = true;
 
-		const none = ofVariants( 3, '' );
+		const none = ofVariants( 4, '' );
 
 		none.S.variants = [];
 
-		const one = lookWords( ofVariants( 3, '' ) );
+		const one = lookWords( ofVariants( 4, '' ) );
 		const inFrame = lookWords( framed );
 		const alone = lookWords( none );
 
@@ -1700,13 +1749,13 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	const outlineOf = function( x ) { return x.model.outlineItems().find( function( entry ) { return entry.id === x.model.keyAt( 2 ) } ) };
 
 	check( 'J. what a block is is shown as "Block · Variant", in the words of the block - in the lightbox of its root as in the outline - the form of block.tpl by the label block.json gives it; a root that was built by hand is shown as an own layout and one whose block the project has not as that, each with nothing that can be chosen', ( function() {
-		const x = ofVariants( 3, 'image-right' );
+		const x = ofVariants( 4, 'image-right' );
 		const field = x.model.blockVariantField( 2 );
-		const first = ofVariants( 3, '' );
-		const own = ofVariants( 3, '', { state : 'own', key : undefined, name : undefined, items : undefined } );
-		const gone = ofVariants( 3, '', { state : 'gone', key : 'vanished', name : undefined, items : undefined } );
-		const alone = ofVariants( 3, '', { items : [] } );
-		const many = ofVariants( 3, 'image-right' );
+		const first = ofVariants( 4, '' );
+		const own = ofVariants( 4, '', { state : 'own', key : undefined, name : undefined, items : undefined } );
+		const gone = ofVariants( 4, '', { state : 'gone', key : 'vanished', name : undefined, items : undefined } );
+		const alone = ofVariants( 4, '', { items : [] } );
+		const many = ofVariants( 4, 'image-right' );
 
 		many.S.variants[0].items = items.concat( [ [ 'a', labelled( 'A', 'A' ) ], [ 'b', labelled( 'B', 'B' ) ], [ 'c', labelled( 'C', 'C' ) ] ] );
 
@@ -1719,12 +1768,12 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 			&& pick.length === 6 && pick.map( function( option ) { return option.value } ).join() === ',image-right,plain,a,b,c' && pick.every( function( option ) { return option.disabled !== true } );
 	} )() );
 	check( 'J. a variant that is chosen is asked of the server by the place and the name only, and the answer is the block in the draft in ONE step that undoes, with the claim the server holds the root to - a refusal changes nothing and says so, and the variant the block has is no choice, and a root that is no block the project has asks for none', ( function() {
-		const x = ofVariants( 3, '' );
+		const x = ofVariants( 4, '' );
 		const before = JSON.stringify( x.S.top );
 		const steps = x.S.undo.length;
 
-		const own = ofVariants( 3, '', { state : 'own', items : undefined } );
-		const gone = ofVariants( 3, '', { state : 'gone', items : undefined } );
+		const own = ofVariants( 4, '', { state : 'own', items : undefined } );
+		const gone = ofVariants( 4, '', { state : 'gone', items : undefined } );
 
 		own.model.chooseVariant( 2, 'image-right' );
 		gone.model.chooseVariant( 2, 'image-right' );
@@ -1758,7 +1807,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return none === true && asked.length === 1 && /^at,inserted,locale,name,pictures,slots,template,texts,tree$/.test( keys ) && asked[0].payload.at === '2' && asked[0].payload.name === 'image-right' && done === true && back === true && x.S.undo.length === steps && JSON.stringify( x.S.top ) === before;
 	} )() );
 	check( 'J. the texts and the pictures that a variant does not read are named before it is put in: the question lists each, the draft stays as it is until it is answered yes - Cancel changes nothing - and the answer then puts the new words and the places of the pictures in, takes the lost ones out and is one step that undoes', ( function() {
-		const x = ofVariants( 3, '' );
+		const x = ofVariants( 4, '' );
 		const before = JSON.stringify( x.S.top );
 		const steps = x.S.undo.length;
 		const lost = [ { kind : 'layout', key : '', component : 'section-wrap', label : '' }, { kind : 'text', key : '/template/page-home/hero/text', component : 'section-title', label : 'Mein Text' }, { kind : 'image', key : '/template/page-home/hero/one', component : 'section-wrap', label : 'First picture' } ];
@@ -1806,7 +1855,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return asked !== null && named === true && untouched === true && no.length === 1 && cancelled === true && yes.length === 1 && done === true && JSON.stringify( x.S.top ) === before && x.S.texts['/template/page-home/hero/text'].en_US === 'My text' && x.S.pictures['/template/page-home/hero/one'] !== undefined;
 	} )() );
 	check( 'J. the answer to a choice is for the block that was asked about: a block that was moved, taken out or brought back while it came gets nothing written - the answer is dropped and said so - and while a choice is asked for no other can be made', ( function() {
-		const x = ofVariants( 3, '' );
+		const x = ofVariants( 4, '' );
 		const before = JSON.stringify( x.S.top );
 		const steps = x.S.undo.length;
 
@@ -1835,7 +1884,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return once === true && locked === true && dropped === true && x.w.requests.filter( function( request ) { return request.action === 'builder/variant' } ).length === 1 && x.S.top.length === JSON.parse( before ).length;
 	} )() );
 	check( 'J. the strip of the lightbox chooses with every arrow key and asks the server once it has rested - going past a variant is no request and no step - and a root that is no block the project has gives no strip, a root of its own layout neither', ( function() {
-		const x = ofVariants( 3, '' );
+		const x = ofVariants( 4, '' );
 
 		x.w.requests.length = 0;
 		x.S.box = null;
@@ -1868,9 +1917,9 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	} )() );
 	check( 'J. a form whose template needs a feature that is off is grey wherever it is offered - in the tile, in the strip and in the pick of the lightbox - with the words that say so, and asking for it asks nothing; a mark that names a variant the block has not is shown as an unknown variant, in the outline and in the field', ( function() {
 		const grey = items.concat( [ [ 'wide', labelled( 'Breit', 'Wide' ), [ 'copy' ] ] ] );
-		const x = ofVariants( 3, '', { items : grey } );
+		const x = ofVariants( 4, '', { items : grey } );
 		const strip = radios( x.model.blockVariantField( 2 ) );
-		const many = ofVariants( 3, '', { items : grey.concat( [ [ 'a', labelled( 'A', 'A' ), [] ], [ 'b', labelled( 'B', 'B' ), [] ] ] ) } );
+		const many = ofVariants( 4, '', { items : grey.concat( [ [ 'a', labelled( 'A', 'A' ), [] ], [ 'b', labelled( 'B', 'B' ), [] ] ] ) } );
 		const pick = findAll( many.model.blockVariantField( 2 ), function( el ) { return el.tagName === 'OPTION' } );
 		const w = opened();
 		const inTile = findAll( w.panel.model.tileOf( { key : 'k', name : 'K', description : 'K', origin : { label : 'x' }, own : false, variants : grey, hint : null, off : null }, function() {} ), function( el ) { return el.tagName === 'OPTION' } );
@@ -1878,7 +1927,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		x.w.requests.length = 0;
 		x.model.chooseVariant( 2, 'wide' );
 
-		const odd = ofVariants( 3, 'nonsense', { unknown : true } );
+		const odd = ofVariants( 4, 'nonsense', { unknown : true } );
 
 		return strip.length === 4 && strip[3].disabled === true && strip[0].disabled !== true && textOf( strip[3] ).indexOf( W('variant/off') ) !== -1
 			&& pick.length === 6 && pick[3].disabled === true && pick[0].disabled !== true && inTile.length === 4 && inTile[3].disabled === true && inTile[1].disabled !== true && textOf( inTile[3] ).indexOf( W('variant/off') ) !== -1
@@ -1965,7 +2014,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 			fail : function() {},
 			back : function() { return { parts : [ 'list' ], name : 'Blocks', keep : false, block : false } },
 		};
-		const draft = pageAnswer( { tree : [ block( 'split', columns ) ], level : 3 } );
+		const draft = pageAnswer( { tree : [ block( 'split', columns ) ], level : 4 } );
 
 		w.requests.length = 0;
 
@@ -1987,7 +2036,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	} )() );
 	check( 'K. the pictures that a person puts aside for the places of a block go to the actions of this panel - picture, picture-show, picture-drop - with the key of the block the sheet names, whichever panel holds the sheet: none of the three goes through the adapter of the sheet, and none to an action of another panel', ( function() {
 		const x = sheet();
-		const draft = pageAnswer( { tree : [ { n : 'section-wrap', s : '', a : { id : 'karten' }, c : [ { t : '\n\t' }, { n : 'image', s : '~bild', a : {}, c : null }, { t : '\n' } ] } ], level : 3, schemas : Object.assign( {}, pageAnswer().schemas, { image : schema( 'Image', 'image', 'image' ) } ) } );
+		const draft = pageAnswer( { tree : [ { n : 'section-wrap', s : '', a : { id : 'karten' }, c : [ { t : '\n\t' }, { n : 'image', s : '~bild', a : {}, c : null }, { t : '\n' } ] } ], level : 4, schemas : Object.assign( {}, pageAnswer().schemas, { image : schema( 'Image', 'image', 'image' ) } ) } );
 
 		x.adapter.base = function() { return { key : 'karten', locale : x.S.locale } };
 		x.editor.open( x.adapter, draft );
@@ -2134,21 +2183,21 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	// the buttons of the row itself, not of the rows inside it
 	const buttonsOf = function( row ) { return findAll( row.querySelector('.nino-admin-tree-row') ?? row, function( el ) { return el.tagName === 'BUTTON' && el.dataset.key !== undefined } ).map( function( button ) { return button.dataset.key } ) };
 	const rowsOf = function( x ) { const out = {}; x.rows().forEach( function( row ) { out[row.dataset.id] = textOf( row ).replace( /\s+/g, ' ' ).trim() + ' | ' + buttonsOf( row ).join() } ); return out };
-	const frameDesign = sheet_( true, 2 );
-	const pageDesign = sheet_( false, 2 );
+	const frameDesign = sheet_( true, 3 );
+	const pageDesign = sheet_( false, 3 );
 	const frameRows = rowsOf( frameDesign );
 	const pageRows = rowsOf( pageDesign );
 	const inner = function( rows ) { const out = {}; Object.keys( rows ).filter( function( id ) { return id.indexOf('1.') === 0 } ).forEach( function( id ) { out[id] = rows[id] } ); return out };
 	const html = frameDesign.rows().find( function( row ) { return /^HTML/.test( textOf( row ) ) } );
-	const develop = sheet_( true, 3 );
+	const develop = sheet_( true, 4 );
 	const developHtml = develop.rows().find( function( row ) { return /^HTML/.test( textOf( row ) ) } );
 
 	check( 'L. a frame offers the step that designs what a page offers it: the rows inside the header, with the buttons of each row - the call of html and the free text included - are those of the same tree on a page, row for row',
-		Object.keys( inner( frameRows ) ).length >= 4 && JSON.stringify( inner( frameRows ) ) === JSON.stringify( inner( pageRows ) ) && frameDesign.S.frame === true && pageDesign.S.frame === false && frameDesign.S.level === 2 );
+		Object.keys( inner( frameRows ) ).length >= 4 && JSON.stringify( inner( frameRows ) ) === JSON.stringify( inner( pageRows ) ) && frameDesign.S.frame === true && pageDesign.S.frame === false && frameDesign.S.level === 3 );
 	check( 'L. what is offered is what the server takes of a page, and of a frame the same: the call of html has the button that takes it away and no button that copies it, and the free text has the buttons of a locked piece',
 		html !== undefined && buttonsOf( html ).indexOf('remove') !== -1 && buttonsOf( html ).indexOf('copy') === -1 && buttonsOf( html ).length > 0 );
 	check( 'L. for the step that holds the right to develop too the call of html is a component like any other: it has the buttons of one, and what it holds is a row of its own',
-		developHtml !== undefined && buttonsOf( developHtml ).length > 0 && develop.S.level === 3 && develop.rows().some( function( row ) { return row.dataset.id === '1.1.0' } ) === true );
+		developHtml !== undefined && buttonsOf( developHtml ).length > 0 && develop.S.level === 4 && develop.rows().some( function( row ) { return row.dataset.id === '1.1.0' } ) === true );
 }
 
 
