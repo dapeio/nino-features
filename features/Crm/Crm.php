@@ -119,7 +119,7 @@ namespace Nino\Modules {
 	 *											- Api::ROUTE = '/crm/api'
 	 *											- Api::add( array &$appData, array $actions, array $opts = [] ): bool: enter the actions of a package
 	 *											- Api::made( array &$appData, string $line ): void: the line of the activity log an action makes of what it did, put into the log after it answered 200 - cleaned by the kernel
-	 *											- Api::record( array &$appData, string $actor, string $line ): bool: a line of the activity log (\Nino\Activity::record() under the key of the core): the actor is the one the kernel finds - the account that is signed in, else feature:crm - and $actor is not read; the kernel cleans the line and cuts it at 300 characters
+	 *											- Api::record( array &$appData, string $line ): bool: a line of the activity log (\Nino\Activity::record() under the key of the core): the actor is the one the kernel finds - the account that is signed in, else feature:crm -; the kernel cleans the line and cuts it at 300 characters
 	 *											- Api::id( array &$request, array $data, string $code, string $key = 'id' ): ?int: the id an action was posted, or the answer 400 with the code it is given
 	 *											- Api::run( array &$request, callable $run ): void: one action: what throws in it is the answer 500 crm_database or a refusal, never a fault of the page
 	 *											- Api::asked( array &$appData, string $hook, array $args ): array: what the listeners of a hook answer, each asked on its own with a copy of $args: what a listener returns, unless that is null, takes the place of its argument, and the answers come in the order of the listeners; a listener that throws, or returns a value that is neither null nor an array, is caught with a warning and its answer is null in the list - the caller that asks for a veto refuses then; a name of a hook that is no path of lower case words is an InvalidArgumentException
@@ -192,6 +192,7 @@ namespace Nino\Modules {
 	 *											- Sequences::upcoming( array &$appData, string $category, int $year, int $start = 1 ): int: the number the next one would get, taken or not
 	 *											- Register::owned( array &$appData, mixed $package, mixed $value, ?int $arguments = null, array $reference = [] ): bool: whether a value is a callable of the package - [ class, method ] or class::method, public and static, the class in the namespace of the feature and both in its folder; anything else is no
 	 *											- Register::package( array &$appData, mixed $key ): ?array: who a package is - key, folder and space for a slug that is the key of a feature that is on and none of the first words of the core, else null
+	 *											- Register::word( mixed $value, int $most = 40, string $joiner = '-' ): bool: whether a value is a word of lower case letters and digits, joined by the joiner ('-' or '_'), beginning with a letter, at most $most characters - a key of a setting, the slug of a feature
 	 *											- Settings::add( array &$appData, array $keys ): bool: enter the settings of a package
 	 *											- Settings::all( array &$appData ): array: all settings
 	 *											- Settings::get( array &$appData, string $key ): string: one setting

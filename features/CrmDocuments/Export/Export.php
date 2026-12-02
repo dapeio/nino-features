@@ -87,11 +87,11 @@ namespace Nino\Modules\CrmDocuments {
 
 			try {
 				if( $name === 'documents.csv' )
-					self::sendCsv( $appData, $request, (string) $user['mail'], $query );
+					self::sendCsv( $appData, $request, $query );
 				elseif( preg_match( '/^documents-([0-9]{4})\.zip$/D', $name, $found ) === 1 )
-					self::sendZip( $appData, $request, (string) $user['mail'], (int) $found[1], [] );
+					self::sendZip( $appData, $request, (int) $found[1], [] );
 				elseif( $name === 'documents.zip' )
-					self::sendZip( $appData, $request, (string) $user['mail'], null, self::ids( $query ) );
+					self::sendZip( $appData, $request, null, self::ids( $query ) );
 				else
 					Render::answer( $request, 404, Texts::word( $appData, 'export.unknown' ) );
 			}
@@ -182,12 +182,11 @@ namespace Nino\Modules\CrmDocuments {
 		/**
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
-		 *	@param		string		$mail					The account that asked
 		 *	@param		array 		$query
 		 *
 		 *	@return 	void
 		 */
-		private static function sendCsv( array &$appData, array &$request, string $mail, array $query ): void {
+		private static function sendCsv( array &$appData, array &$request, array $query ): void {
 
 			$texts = Texts::all( $appData );
 			$year = is_string( $query['year'] ?? null ) === true && preg_match( '/^2[0-9]{3}$/D', $query['year'] ) === 1 ? (int) $query['year'] : 0;
@@ -199,19 +198,18 @@ namespace Nino\Modules\CrmDocuments {
 
 			\Nino\Http::download( $request, self::csv( Figures::ledger( $appData, $year ), $texts ), 'documents-'. $year. '.csv', 'text/csv; charset=utf-8' );
 
-			\Nino\Modules\Crm\Api::record( $appData, $mail, 'Exported the documents of '. $year. ' as a csv' );
+			\Nino\Modules\Crm\Api::record( $appData, 'Exported the documents of '. $year. ' as a csv' );
 		}
 
 		/**
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
-		 *	@param		string		$mail					The account that asked
 		 *	@param		int|null	$year					The year, or null for a choice
 		 *	@param		array 		$ids					The choice
 		 *
 		 *	@return 	void
 		 */
-		private static function sendZip( array &$appData, array &$request, string $mail, ?int $year, array $ids ): void {
+		private static function sendZip( array &$appData, array &$request, ?int $year, array $ids ): void {
 
 			if( self::zipAvailable() === false ) {
 				Render::answer( $request, 409, Texts::word( $appData, 'export.zip-off' ) );
@@ -267,7 +265,7 @@ namespace Nino\Modules\CrmDocuments {
 			$request['/nino/http/response']['header']['Content-Disposition'] = 'attachment; filename="documents-'. ( $year ?? Clock::today() ). '.zip"';
 			self::guard( $request );
 
-			\Nino\Modules\Crm\Api::record( $appData, $mail, $left === [] ? 'Exported '. count( $rows ). ' '. ( count( $rows ) === 1 ? 'document' : 'documents' ). ( $year === null ? '' : ' of '. $year ). ' as a zip'
+			\Nino\Modules\Crm\Api::record( $appData, $left === [] ? 'Exported '. count( $rows ). ' '. ( count( $rows ) === 1 ? 'document' : 'documents' ). ( $year === null ? '' : ' of '. $year ). ' as a zip'
 				: 'Exported '. count( $files ). ' of '. count( $rows ). ' documents'. ( $year === null ? '' : ' of '. $year ). ' as a zip, '. count( $left ). ' left out' );
 		}
 

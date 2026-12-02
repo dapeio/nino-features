@@ -219,13 +219,20 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
+		 *	The languages of the texts, each with whether it is on - the list the workbench gives its pickers, read from \Nino\Locales so that it needs no class of the workbench
+		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											The languages of the texts
+		 *	@return 	array											locale and active for each language of the texts
 		 */
 		public static function locales( array &$appData ): array {
 
-			return \Nino\Admin\Admin::textLocales( $appData );
+			$locales = [];
+
+			foreach( \Nino\Locales::getTextLocales( $appData ) as $locale )
+				$locales[] = [ 'locale' => $locale, 'active' => \Nino\Locales::verifyLocale( $appData, $locale ) ];
+
+			return $locales;
 		}
 
 		/**

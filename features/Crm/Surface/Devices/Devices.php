@@ -470,7 +470,7 @@ namespace Nino\Modules\Crm\Surface {
 			if( \Nino\Auth::resumeUser( $appData, $mail ) === false )
 				return;
 
-			\Nino\Modules\Crm\Api::record( $appData, $mail, 'Resumed the session of '. $mail. ' from a remembered device' );
+			\Nino\Modules\Crm\Api::record( $appData, 'Resumed the session of '. $mail. ' from a remembered device' );
 		}
 
 		/**

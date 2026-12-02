@@ -658,7 +658,7 @@ check( 'a line that no account stands behind is the line of the core: the actor 
 
 	cwSignIn( $a, '' );
 	$before = count( cwLog( $a, 200 ) );
-	$written = \Nino\Modules\Crm\Api::record( $a, 'admin@example.org', 'Resumed a thing' );
+	$written = \Nino\Modules\Crm\Api::record( $a, 'Resumed a thing' );
 	$lines = cwLog( $a, 1 );
 	cwSignIn( $a, 'admin@example.org' );
 
@@ -667,9 +667,9 @@ check( 'a line that no account stands behind is the line of the core: the actor 
 check( 'a line that is no UTF-8 and one that is empty once cleaned write nothing and say so; where the log is switched off nothing is written and the line is told as not written', ( static function() use ( &$a ): bool {
 
 	$before = count( cwLog( $a, 200 ) );
-	$none = [ \Nino\Modules\Crm\Api::record( $a, '', "bad \xC3\x28 bytes" ), \Nino\Modules\Crm\Api::record( $a, '', "\u{200B}\u{A0}" ), \Nino\Modules\Crm\Values::log( $a, '' ) ];
+	$none = [ \Nino\Modules\Crm\Api::record( $a, "bad \xC3\x28 bytes" ), \Nino\Modules\Crm\Api::record( $a, "\u{200B}\u{A0}" ), \Nino\Modules\Crm\Values::log( $a, '' ) ];
 	$a['/nino/admin/logs'] = false;
-	$off = \Nino\Modules\Crm\Api::record( $a, '', 'Not written' );
+	$off = \Nino\Modules\Crm\Api::record( $a, 'Not written' );
 	unset( $a['/nino/admin/logs'] );
 
 	return $none === [ false, false, false ] && $off === false && count( cwLog( $a, 200 ) ) === $before;

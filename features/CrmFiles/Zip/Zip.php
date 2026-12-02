@@ -204,11 +204,10 @@ namespace Nino\Modules\CrmFiles {
 		 *	@param		array 		&$request
 		 *	@param		array 		$files				As packable() has them
 		 *	@param		string		$name					uploads or files
-		 *	@param		string		$mail					The account, for the activity log
 		 *
 		 *	@return 	void
 		 */
-		public static function send( array &$appData, array &$request, array $files, string $name, string $mail ): void {
+		public static function send( array &$appData, array &$request, array $files, string $name ): void {
 
 			self::sweep( $appData );
 
@@ -245,7 +244,7 @@ namespace Nino\Modules\CrmFiles {
 			$request['/nino/http/response']['header']['Cache-Control'] = 'private, no-store';
 			$request['/nino/http/response']['header']['X-Content-Type-Options'] = 'nosniff';
 
-			\Nino\Modules\Crm\Api::record( $appData, $mail, 'Downloaded '. count( $files ). ' '. ( $name === self::UPLOADS ? 'uploaded ' : '' ). ( count( $files ) === 1 ? 'file' : 'files' ). ' of the clients as a zip' );
+			\Nino\Modules\Crm\Api::record( $appData, 'Downloaded '. count( $files ). ' '. ( $name === self::UPLOADS ? 'uploaded ' : '' ). ( count( $files ) === 1 ? 'file' : 'files' ). ' of the clients as a zip' );
 		}
 
 		/**
@@ -321,7 +320,7 @@ namespace Nino\Modules\CrmFiles {
 				return;
 			}
 
-			self::send( $appData, $request, $files, $uploads === true ? self::UPLOADS : self::FILES, (string) $user['mail'] );
+			self::send( $appData, $request, $files, $uploads === true ? self::UPLOADS : self::FILES );
 		}
 
 		/**

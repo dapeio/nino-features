@@ -171,17 +171,16 @@ namespace Nino\Modules\Crm {
 
 		/**
 		 *	A line of the activity log from the request of a package: what happened, never a name, an address or a text of a client. The package does not reach for the workbench for it. The actor is the one the
-		 *	kernel finds - the address of the account that is signed in (the device that was kept signed in has its account signed in by the time its line is written), and for a request that has none feature:crm -, so $actor names nobody: the parameter is not read, and the line is written under the account the kernel finds,
-		 *	and a package that is written for the kernel's call leaves it out. The kernel cleans the line (every control and format character, separator and filler is one blank, a run of blanks is one, trimmed, at most 300
+		 *	kernel finds - the address of the account that is signed in (the device that was kept signed in has its account signed in by the time its line is written), and for a request that has none feature:crm -: the
+		 *	caller names nobody. The kernel cleans the line (every control and format character, separator and filler is one blank, a run of blanks is one, trimmed, at most 300
 		 *	characters) and writes none for a line that is empty or no UTF-8, where the log is off or where the Logs module is not delivered
 		 *
 		 *	@param		array 		&$appData
-		 *	@param		string		$actor				Not read (see above)
 		 *	@param		string		$line					One line
 		 *
 		 *	@return 	bool											false where no line was written
 		 */
-		public static function record( array &$appData, string $actor, string $line ): bool {
+		public static function record( array &$appData, string $line ): bool {
 
 			return Values::log( $appData, $line );
 		}

@@ -421,7 +421,7 @@ namespace Nino\Modules\CrmPdf {
 				$user = \Nino\Auth::getCurrentUser( $appData );
 
 				if( $user !== false )
-					\Nino\Modules\Crm\Api::record( $appData, (string) $user['mail'], 'Refused to delete PDF template "'. self::_named( $data ). '": no valid answer about its use' );
+					\Nino\Modules\Crm\Api::record( $appData, 'Refused to delete PDF template "'. self::_named( $data ). '": no valid answer about its use' );
 			}
 
 			\Nino\Modules\Crm\Api::made( $appData, 'Delete PDF template "'. self::_named( $data ). '"' );

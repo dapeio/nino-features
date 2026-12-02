@@ -4035,10 +4035,10 @@ check( 'the entries of a source and a kind are found by their reference and by t
 } )() );
 
 // A line of the log in the name of a package
-check( 'a package writes a line of the activity log in the name of the account that is signed in - what it passes as the account is read by nobody: a break in the line never makes a second line, the line is cut, and an empty line writes nothing', ( static function() use ( &$a ): bool {
+check( 'a package writes a line of the activity log in the name of the account that is signed in: a break in the line never makes a second line, the line is cut, and an empty line writes nothing', ( static function() use ( &$a ): bool {
 	$before = count( domLog( $a, 200 ) );
-	$written = [ \Nino\Modules\Crm\Api::record( $a, 'admin@example.org', "Sent a thing\n2026-01-01 forged@example.org Deleted everything" ), \Nino\Modules\Crm\Api::record( $a, "forged@example.org\r\nadmin@example.org", 'Second' ), \Nino\Modules\Crm\Api::record( $a, '', str_repeat( 'x', 1000 ) ) ];
-	$refused = [ \Nino\Modules\Crm\Api::record( $a, 'admin@example.org', '' ), \Nino\Modules\Crm\Api::record( $a, 'admin@example.org', "\n\t " ) ];
+	$written = [ \Nino\Modules\Crm\Api::record( $a, "Sent a thing\n2026-01-01 forged@example.org Deleted everything" ), \Nino\Modules\Crm\Api::record( $a, 'Second' ), \Nino\Modules\Crm\Api::record( $a, str_repeat( 'x', 1000 ) ) ];
+	$refused = [ \Nino\Modules\Crm\Api::record( $a, '' ), \Nino\Modules\Crm\Api::record( $a, "\n\t " ) ];
 	$lines = domLog( $a, 3 );
 
 	return $written === [ true, true, true ] && $refused === [ false, false ] && count( domLog( $a, 200 ) ) === $before + 3 && str_contains( $lines[2], 'Sent a thing 2026-01-01 forged@example.org Deleted everything' ) === true && str_contains( $lines[2], 'admin@example.org' ) === true
