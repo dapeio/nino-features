@@ -1394,6 +1394,14 @@ crmRelease( $held );
 $after = $lkFresh();
 $states = array_column( \Nino\Modules\Crm\Status::lines( $after ), 'state', 'key' );
 check( 'where the lock is let go the status is what it was: the database ok, the schema ok, the addresses ok', $states['database'] === 'ok' && $states['schema'] === 'ok' && $states['addresses'] === 'ok' && \Nino\Modules\Crm\Db::inspect( $after )['file'] === 'ours' );
+
+// A project whose path holds ? and #: the look at the file opens that file, and not the one an address of SQLite would make of the path (the part before the ?)
+$odd = $lkDir. '-a?b#c';
+crmCopy( $lkDir, $odd );
+$oddRequest = crmRequest( $odd );
+check( 'a project whose path holds a ? and a # is read as it is: the status says the database of the CRM, with its register, and not a damaged file', \Nino\Modules\Crm\Db::inspect( $oddRequest )['file'] === 'ours'
+	&& isset( \Nino\Modules\Crm\Db::inspect( $oddRequest )['stored']['crm'] ) === true && array_column( \Nino\Modules\Crm\Status::lines( $oddRequest ), 'state', 'key' )['database'] === 'ok' );
+crmRemove( $odd );
 crmRemove( $lkDir );
 }
 catch( \Throwable $crash ) {

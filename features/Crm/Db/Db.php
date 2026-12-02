@@ -1339,18 +1339,32 @@ namespace Nino\Modules\Crm {
 		/**
 		 *	The register of the schemas of the file, as it stands
 		 *
-		 *	@param		\PDO			$pdo
+		 *	@param		\PDO|\SQLite3	$db					The connection of the core, or a file opened for reading only (readOnly())
 		 *
 		 *	@return 	array											package => version, tables (a list of names, what a damaged row holds that is none is left out), applied, folder ('' where the row keeps none)
 		 */
-		private static function stored( \PDO $pdo ): array {
+		private static function stored( \PDO|\SQLite3 $db ): array {
 
-			if( $pdo->query( 'SELECT 1 FROM sqlite_master WHERE type = \'table\' AND name = \'schema_versions\'' )->fetchColumn() === false )
+			$rows = static function( string $sql ) use ( $db ): array {
+
+				if( $db instanceof \PDO )
+					return $db->query( $sql )->fetchAll( \PDO::FETCH_ASSOC );
+
+				$found = [];
+				$result = $db->query( $sql );
+
+				while( ( $row = $result->fetchArray( SQLITE3_ASSOC ) ) !== false )
+					$found[] = $row;
+
+				return $found;
+			};
+
+			if( $rows( 'SELECT 1 FROM sqlite_master WHERE type = \'table\' AND name = \'schema_versions\'' ) === [] )
 				return [];
 
 			$stored = [];
 
-			foreach( $pdo->query( 'SELECT package, version, tables, applied, folder FROM schema_versions ORDER BY package' )->fetchAll() as $row ) {
+			foreach( $rows( 'SELECT package, version, tables, applied, folder FROM schema_versions ORDER BY package' ) as $row ) {
 
 				$tables = json_decode( (string) $row['tables'], true );
 				$tables = is_array( $tables ) === true && array_is_list( $tables ) === true ? array_values( array_filter( $tables, static fn( mixed $table ): bool => is_string( $table ) === true && preg_match( self::TABLE, $table ) === 1 ) ) : [];
@@ -1544,18 +1558,24 @@ namespace Nino\Modules\Crm {
 
 			if( $kind === 'ours' ) {
 
+				$db = null;
+
+				// Opened through readOnly() and not through a file: address in a DSN, whose path is not encoded - a ? or # in it opens another file - and which open_basedir turns away as a path
 				try {
-					$pdo = new \PDO( 'sqlite:file:'. $file. '?mode=ro', null, null, [ \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC ] );
-					$pdo->exec( 'PRAGMA busy_timeout = 200' );
-					$stored = self::stored( $pdo );
+					$db = self::readOnly( $file );
+					$db->busyTimeout( 200 );
+					$stored = self::stored( $db );
 
 					// The mark of the core and no row of the core in the register is what pdo() refuses as not the database of the CRM: the status says the same
 					if( isset( $stored[self::CORE] ) === false )
 						$kind = 'foreign';
 				}
-				catch( \PDOException $e ) {
-					// A file another process holds locked is busy, not damaged: it is read when the lock is gone
-					$kind = self::occupied( $e ) === true ? 'busy' : 'damaged';
+				catch( \Exception $e ) {
+					// A file another process holds locked is busy, not damaged: it is read when the lock is gone. SQLite3 says the code of SQLite in the exception (5 busy, 6 locked)
+					$kind = in_array( $e->getCode() & 0xFF, [ 5, 6 ], true ) === true || preg_match( '/locked|busy/i', $e->getMessage() ) === 1 ? 'busy' : 'damaged';
+				}
+				finally {
+					$db?->close();
 				}
 			}
 
