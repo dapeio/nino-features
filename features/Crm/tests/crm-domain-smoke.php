@@ -635,11 +635,14 @@ function domPeerStop( array &$peer ): void {
 function domArm( array &$appData, array &$peer, array &$seen, ?\PDO $pdo = null ): void {
 
 	$pdo ??= \Nino\Modules\Crm\Db::pdo( $appData );
-	$pdo->sqliteCreateFunction( 'dom_peer', static function() use ( &$peer, &$seen ): int {
+	$peerAsks = static function() use ( &$peer, &$seen ): int {
 		$seen[] = domPeerAsk( $peer );
 
 		return 0;
-	} );
+	};
+
+	// PDO::sqliteCreateFunction() is deprecated from PHP 8.5. Db::connect() hands out a Pdo\Sqlite, which has createFunction(), where PDO::connect() exists (8.4); on 8.3 the old method is the only one
+	method_exists( $pdo, 'createFunction' ) === true ? $pdo->createFunction( 'dom_peer', $peerAsks ) : $pdo->sqliteCreateFunction( 'dom_peer', $peerAsks );
 
 	foreach( $pdo->query( 'SELECT name FROM sqlite_master WHERE type = \'table\' AND name NOT LIKE \'sqlite\_%\' ESCAPE \'\\\'' )->fetchAll( \PDO::FETCH_COLUMN ) as $table )
 		foreach( [ 'INSERT', 'UPDATE', 'DELETE' ] as $event )
@@ -7651,7 +7654,10 @@ check( 'every other write the endpoint makes - a client added and changed, a tas
 \Nino\Features::activate( $project, 'crm-probe' );
 $late = domRequest( $where, [ './crm-probe/domain' => true ] );
 $lateFile = \Nino\Filesystem::path( $late, \Nino\Modules\Crm\Db::FILE );
-$own = new \PDO( 'sqlite:'. $lateFile, null, null, [ \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC, \PDO::ATTR_EMULATE_PREPARES => false ] );
+$ownOptions = [ \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC, \PDO::ATTR_EMULATE_PREPARES => false ];
+
+// A Pdo\Sqlite where PDO::connect() exists, as the connection of the core is (domArm() calls createFunction() on it)
+$own = method_exists( \PDO::class, 'connect' ) === true ? \PDO::connect( 'sqlite:'. $lateFile, null, null, $ownOptions ) : new \PDO( 'sqlite:'. $lateFile, null, null, $ownOptions );
 $own->exec( 'PRAGMA busy_timeout = 5000' );
 $own->exec( 'PRAGMA foreign_keys = ON' );
 $own->exec( 'PRAGMA journal_mode = DELETE' );
@@ -7798,7 +7804,7 @@ check( 'the header of the file is read in one place, Db::kind(), and asked in fi
 
 	return $calls === [ 'Crm.php' => [ 'kindFor' => 1 ], 'Db/Db.php' => [ 'kind' => 2, 'kindFor' => 2 ], 'Mail/Mail.php' => [ 'kindFor' => 1 ], 'Settings/Settings.php' => [ 'kindFor' => 1 ] ];
 } )() );
-check( 'no function of php that opens or reads a file is given the path of the database, and no method that opens one - ->openFile(), Filesystem::copy(), ::copyDir(), SplFileInfo - is in the feature (what a variable function or a name built from text calls is not seen by this reading; the windows that watch the opens, the second process and strace see it): of the functions that open, the feature has the read of the header in Db::kind() - one -, the two connections of the online backup of the restore in Crm.php, the two of the replacement of a file that is damaged and the read of the list of the locks in Db.php, and, besides what it does with files of its own, nothing', ( static function() use ( $source ): bool {
+check( 'no function of php that opens or reads a file is given the path of the database, and no method that opens one - ->openFile(), Filesystem::copy(), ::copyDir(), SplFileInfo - is in the feature (what a variable function or a name built from text calls is not seen by this reading; the windows that watch the opens, the second process and strace see it): of the functions that open, the feature has the read of the header in Db::kind() - one -, the two connections of the online backup of the restore in Crm.php, the two of the replacement of a file that is damaged, the one of Db::readOnly() that looks at a database or a copy and writes nothing to it, and the read of the list of the locks in Db.php, and, besides what it does with files of its own, nothing', ( static function() use ( $source ): bool {
 	$opens = [ 'SQLite3', 'file_get_contents', 'fopen', 'file', 'readfile', 'copy', 'hash_file', 'md5_file', 'sha1_file', 'SplFileObject', 'finfo', 'fpassthru', 'parse_ini_file', 'file_put_contents', 'touch', 'rename', 'unlink', 'getimagesize', 'mime_content_type', 'fileinode', 'hash_update_file', 'finfo_open', 'finfo_file', 'exif_read_data', 'exif_thumbnail', 'simplexml_load_file', 'highlight_file', 'show_source', 'php_strip_whitespace', 'readgzfile', 'gzfile', 'gzopen', 'bzopen', 'fscanf', 'popen' ];
 	$found = [];
 	$methods = [];
@@ -7849,7 +7855,7 @@ check( 'no function of php that opens or reads a file is given the path of the d
 
 	// What each does, and with which file: the header of the database (Db::kind, once), the copy that is a backup (the target is a file that is not there, written by SQLite; the files a failed copy leaves are taken away),
 	// the files of the surface (its own stylesheets, scripts and icons, below the folder of the feature), the files of the project the kernel writes through Filesystem and none of them is the database
-	return domSaw( $methods === [] && $files === [ 'Crm.php' => [ 'SQLite3' => 2, 'unlink' => 1 ], 'Db/Db.php' => [ 'SQLite3' => 2, 'file_get_contents' => 2, 'rename' => 1, 'unlink' => 7 ], 'Surface/Icons/Icons.php' => [ 'file_get_contents' => 3, 'file_put_contents' => 1, 'getimagesize' => 2, 'rename' => 1, 'sha1_file' => 2, 'unlink' => 3 ], 'Surface/Scripts/Scripts.php' => [ 'hash_file' => 1 ], 'Surface/Surface.php' => [ 'hash_file' => 1 ] ]
+	return domSaw( $methods === [] && $files === [ 'Crm.php' => [ 'SQLite3' => 2, 'unlink' => 1 ], 'Db/Db.php' => [ 'SQLite3' => 3, 'file_get_contents' => 2, 'rename' => 1, 'unlink' => 7 ], 'Surface/Icons/Icons.php' => [ 'file_get_contents' => 3, 'file_put_contents' => 1, 'getimagesize' => 2, 'rename' => 1, 'sha1_file' => 2, 'unlink' => 3 ], 'Surface/Scripts/Scripts.php' => [ 'hash_file' => 1 ], 'Surface/Surface.php' => [ 'hash_file' => 1 ] ]
 		&& preg_match( '/function kind\(.*?file_get_contents\(.*?function kindFor\(/s', (string) file_get_contents( $source. '/Db/Db.php' ) ) === 1, [ $files, $methods ] );
 } )() );
 
@@ -8538,6 +8544,64 @@ check( 'the replacement of a file asked for directly does what the restore asks 
 	$wrong['damaged copy'] = \Nino\Modules\Crm\Db::replace( $bad, $live ) === 'live' && sha1_file( $live ) === $bytes && glob( $live. '.restore-*' ) === [];
 
 	return domSaw( array_values( array_unique( $wrong ) ) === [ true ], $wrong );
+} ) );
+
+check( 'the three looks at a database file that is not the connection of the request open it for reading only: Db::damaged(), Db::archived() and Db::verifyCopy() find a file that a writer left a hot journal beside damaged, and the file keeps its bytes and its time, the journal stays and no file is added - where a connection that may write rolls the journal back', domSafe( static function(): bool {
+
+	[ , $where ] = domWorld( 'look-hot' );
+	$live = $where. '/hot-live.sqlite';
+	$hot = $where. '/hot.sqlite';
+	$control = $where. '/hot-control.sqlite';
+
+	// The state of a writer that was ended in the middle of its transaction: the file and its journal, taken while a transaction of more than the cache is open
+	$pdo = new \PDO( 'sqlite:'. $live, null, null, [ \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION ] );
+	$pdo->exec( 'PRAGMA application_id = '. \Nino\Modules\Crm\Db::APPLICATION_ID );
+	$pdo->exec( 'CREATE TABLE hot ( id INTEGER PRIMARY KEY, v TEXT )' );
+	$pdo->beginTransaction();
+
+	for( $row = 0; $row < 300; $row++ )
+		$pdo->exec( "INSERT INTO hot ( v ) VALUES ( '". str_repeat( 'x', 200 ). "' )" );
+
+	$pdo->commit();
+	$pdo->exec( 'PRAGMA cache_size = 2' );
+	$pdo->beginTransaction();
+	$pdo->exec( "UPDATE hot SET v = '". str_repeat( 'y', 200 ). "'" );
+	$premise = is_file( $live. '-journal' ) === true && filesize( $live. '-journal' ) > 4096;
+
+	foreach( [ $hot, $control ] as $copy ) {
+		copy( $live, $copy );
+		copy( $live. '-journal', $copy. '-journal' );
+		touch( $copy, 1700000000 );
+	}
+
+	$pdo->rollBack();
+	$pdo = null;
+	unlink( $live );
+	$seen = static function() use ( $where ): array {
+
+		clearstatcache();
+
+		return [ hash_file( 'sha256', $where. '/hot.sqlite' ), filemtime( $where. '/hot.sqlite' ), hash_file( 'sha256', $where. '/hot.sqlite-journal' ), glob( $where. '/hot.sqlite*' ) ];
+	};
+	$before = $seen();
+	$threw = false;
+
+	try {
+		\Nino\Modules\Crm\Db::verifyCopy( $hot );
+	}
+	catch( \PDOException ) {
+		$threw = true;
+	}
+
+	$answers = [ \Nino\Modules\Crm\Db::damaged( $hot ), \Nino\Modules\Crm\Db::archived( $hot ) ];
+
+	// The control: a connection that may write rolls the journal back, which is what the looks above leave to the next writer
+	$writer = new \SQLite3( $control );
+	$writer->querySingle( 'SELECT COUNT(*) FROM hot' );
+	$writer->close();
+	clearstatcache();
+
+	return domSaw( $premise === true && $threw === true && $answers === [ 'damaged', 'damaged' ] && $seen() === $before && is_file( $control. '-journal' ) === false, [ $premise, $threw, $answers, $seen() === $before, is_file( $control. '-journal' ) ] );
 } ) );
 
 // Each of the two questions about the locks carries a pin of its own: a process that holds a lock on a file that is no database, from before the restore, and one that takes it in the moment between the copy and the rename

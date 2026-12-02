@@ -447,6 +447,22 @@ if( ( $argv[1] ?? '' ) === 'locker' ) {
 }
 
 /*	Worker modes: this same file re-entered as a process of its own, pointed at a sandbox somebody else built. The numbers that processes take at once are only seen from other processes: a lock of the file is per process	*/
+/**
+ *	A function of SQL that a trigger of the connection calls
+ *
+ *	PDO::sqliteCreateFunction() is deprecated from PHP 8.5. Db::connect() hands out a Pdo\Sqlite, which has createFunction(), where PDO::connect() exists (8.4); on 8.3 the old method is the only one
+ *
+ *	@param		\PDO		$connection
+ *	@param		string		$name
+ *	@param		callable	$function
+ *
+ *	@return 	void
+ */
+function docFunction( \PDO $connection, string $name, callable $function ): void {
+
+	method_exists( $connection, 'createFunction' ) === true ? $connection->createFunction( $name, $function ) : $connection->sqliteCreateFunction( $name, $function );
+}
+
 if( ( $argv[1] ?? '' ) === 'worker' ) {
 
 	$worker = docRequest( (string) $argv[3] );
@@ -456,11 +472,11 @@ if( ( $argv[1] ?? '' ) === 'worker' ) {
 	// line of the finalising is written, which comes right after the commit and before the files get their names
 	if( in_array( getenv( 'DOCS_CRASH' ), [ '1', '2', '3' ], true ) ) {
 		$connection = \Nino\Modules\Crm\Db::pdo( $worker );
-		$connection->sqliteCreateFunction( 'docs_crash', static function(): int { posix_kill( getmypid(), 9 ); sleep( 5 ); return 0; } );
+		docFunction( $connection, 'docs_crash', static function(): int { posix_kill( getmypid(), 9 ); sleep( 5 ); return 0; } );
 
 		// 3: the process stops at the moment the number is written to the row - the files lie under pending names, the write lock is held, nothing is committed - and goes on when the signal file of the release is there
 		if( getenv( 'DOCS_CRASH' ) === '3' )
-			$connection->sqliteCreateFunction( 'docs_crash', static function() use ( $argv ): int {
+			docFunction( $connection, 'docs_crash', static function() use ( $argv ): int {
 
 				touch( (string) $argv[4]. '-held' );
 
@@ -545,7 +561,7 @@ if( ( $argv[1] ?? '' ) === 'worker' ) {
 	if( getenv( 'DOCS_MODE' ) === 'wipe-held' ) {
 
 		$connection = \Nino\Modules\Crm\Db::pdo( $worker );
-		$connection->sqliteCreateFunction( 'docs_hold', static function() use ( $argv ): int {
+		docFunction( $connection, 'docs_hold', static function() use ( $argv ): int {
 
 			touch( (string) $argv[4]. '-held' );
 

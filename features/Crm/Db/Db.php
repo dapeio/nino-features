@@ -236,11 +236,16 @@ namespace Nino\Modules\Crm {
 			if( $kind === 'foreign' || $kind === 'unreadable' )
 				throw new \PDOException( $kind === 'foreign' ? 'the file is not the database of the CRM' : 'the database of the CRM cannot be read' );
 
-			$pdo = new \PDO( 'sqlite:'. $file, null, null, [
+			$options = [
 				\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
 				\PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
 				\PDO::ATTR_EMULATE_PREPARES => false,
-			] );
+			];
+
+			// From PHP 8.4 PDO::connect() answers with the class of the driver, Pdo\Sqlite, whose createFunction() takes the place of PDO::sqliteCreateFunction() - deprecated from PHP 8.5, and the only one on 8.3 -
+			// that a test calls to stop a connection inside its transaction; `new \PDO` is the generic class on every version. Both are the same connection otherwise. The version is asked and not the method: PHPStan,
+			// which runs as 8.4, reports method_exists( \PDO::class, 'connect' ) as always true
+			$pdo = \PHP_VERSION_ID >= 80400 ? \PDO::connect( 'sqlite:'. $file, null, null, $options ) : new \PDO( 'sqlite:'. $file, null, null, $options );
 
 			foreach( self::PRAGMAS as $pragma ) {
 				$pdo->exec( 'PRAGMA '. $pragma );
@@ -326,14 +331,39 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function damaged( string $file ): string {
 
-			try {
-				$pdo = new \PDO( 'sqlite:'. $file, null, null, [ \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::ATTR_TIMEOUT => (int) ( self::BUSY / 1000 ), \PDO::SQLITE_ATTR_OPEN_FLAGS => \PDO::SQLITE_OPEN_READONLY ] );
+			$db = null;
 
-				return $pdo->query( 'PRAGMA integrity_check' )->fetchAll( \PDO::FETCH_COLUMN ) === [ 'ok' ] ? 'ok' : 'damaged';
+			try {
+				$db = self::readOnly( $file );
+				$db->busyTimeout( self::BUSY );
+
+				return $db->querySingle( 'PRAGMA integrity_check' ) === 'ok' ? 'ok' : 'damaged';
 			}
-			catch( \PDOException $e ) {
+			catch( \Exception $e ) {
 				return preg_match( '/locked|busy/i', $e->getMessage() ) === 1 ? 'busy' : 'damaged';
 			}
+			finally {
+				$db?->close();
+			}
+		}
+
+		/**
+		 *	A database file opened for reading only, with the exceptions on: SQLite refuses every write, and a journal that a writer left beside the file is not rolled back. SQLite3 is the way to ask for it on every version
+		 *	of PHP: PDO takes the flag as PDO::SQLITE_ATTR_OPEN_FLAGS up to 8.3 - deprecated from 8.5 - and as Pdo\Sqlite::ATTR_OPEN_FLAGS from 8.4, and a file: address with mode=ro in the DSN is read by SQLite but is
+		 *	taken for a path by open_basedir, which then turns every file away
+		 *
+		 *	@param		string		$file
+		 *
+		 *	@return 	\SQLite3
+		 *
+		 *	@throws		\Exception								The file cannot be opened
+		 */
+		private static function readOnly( string $file ): \SQLite3 {
+
+			$db = new \SQLite3( $file, SQLITE3_OPEN_READONLY );
+			$db->enableExceptions( true );
+
+			return $db;
 		}
 
 		/**
@@ -495,24 +525,29 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function archived( string $copy ): string {
 
-			try {
-				$pdo = new \PDO( 'sqlite:'. $copy, null, null, [ \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::SQLITE_ATTR_OPEN_FLAGS => \PDO::SQLITE_OPEN_READONLY ] );
+			$db = null;
 
-				if( $pdo->query( 'PRAGMA integrity_check' )->fetchAll( \PDO::FETCH_COLUMN ) !== [ 'ok' ] )
+			try {
+				$db = self::readOnly( $copy );
+
+				if( $db->querySingle( 'PRAGMA integrity_check' ) !== 'ok' )
 					return 'damaged';
 
-				if( (int) $pdo->query( 'PRAGMA application_id' )->fetchColumn() !== self::APPLICATION_ID || $pdo->query( 'SELECT 1 FROM sqlite_master WHERE type = \'table\' AND name = \'schema_versions\'' )->fetchColumn() === false )
+				if( (int) $db->querySingle( 'PRAGMA application_id' ) !== self::APPLICATION_ID || $db->querySingle( 'SELECT 1 FROM sqlite_master WHERE type = \'table\' AND name = \'schema_versions\'' ) === null )
 					return 'foreign';
 
-				$version = $pdo->query( 'SELECT version FROM schema_versions WHERE package = '. $pdo->quote( self::CORE ) )->fetchColumn();
+				$version = $db->querySingle( 'SELECT version FROM schema_versions WHERE package = \''. \SQLite3::escapeString( self::CORE ). '\'' );
 
-				if( $version === false )
+				if( $version === null )
 					return 'foreign';
 
 				return (int) $version > self::VERSION ? 'newer' : '';
 			}
-			catch( \PDOException $e ) {
+			catch( \Exception $e ) {
 				return 'damaged';
+			}
+			finally {
+				$db?->close();
 			}
 		}
 
@@ -528,9 +563,20 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function verifyCopy( string $copy ): void {
 
-			$pdo = new \PDO( 'sqlite:'. $copy, null, null, [ \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::SQLITE_ATTR_OPEN_FLAGS => \PDO::SQLITE_OPEN_READONLY ] );
+			$db = null;
 
-			if( $pdo->query( 'PRAGMA integrity_check' )->fetchAll( \PDO::FETCH_COLUMN ) !== [ 'ok' ] || (int) $pdo->query( 'PRAGMA application_id' )->fetchColumn() !== self::APPLICATION_ID )
+			try {
+				$db = self::readOnly( $copy );
+				$whole = $db->querySingle( 'PRAGMA integrity_check' ) === 'ok' && (int) $db->querySingle( 'PRAGMA application_id' ) === self::APPLICATION_ID;
+			}
+			catch( \Exception $e ) {
+				throw new \PDOException( $e->getMessage(), 0, $e );
+			}
+			finally {
+				$db?->close();
+			}
+
+			if( $whole === false )
 				throw new \PDOException( 'the copy of the database of the CRM is damaged' );
 		}
 

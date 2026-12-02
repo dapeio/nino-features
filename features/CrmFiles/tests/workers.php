@@ -26,7 +26,7 @@ $data = (array) json_decode( (string) getenv( 'CF_DATA' ), true );
 $pause = static function( string $when, string $table ) use ( &$worker, $go ): void {
 
 	$connection = \Nino\Modules\Crm\Db::pdo( $worker );
-	$connection->sqliteCreateFunction( 'cf_hold', static function() use ( $go ): int {
+	$hold = static function() use ( $go ): int {
 
 		touch( $go. '-held' );
 
@@ -34,7 +34,10 @@ $pause = static function( string $when, string $table ) use ( &$worker, $go ): v
 			usleep( 500 );
 
 		return 0;
-	} );
+	};
+
+	// PDO::sqliteCreateFunction() is deprecated from PHP 8.5. Db::connect() hands out a Pdo\Sqlite, which has createFunction(), where PDO::connect() exists (8.4); on 8.3 the old method is the only one
+	method_exists( $connection, 'createFunction' ) === true ? $connection->createFunction( 'cf_hold', $hold ) : $connection->sqliteCreateFunction( 'cf_hold', $hold );
 	$connection->exec( 'CREATE TEMP TRIGGER cf_hold '. $when. ' ON '. $table. ' BEGIN SELECT cf_hold(); END' );
 };
 
