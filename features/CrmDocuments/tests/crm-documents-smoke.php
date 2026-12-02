@@ -2018,10 +2018,26 @@ $holds = array_column( \Nino\Modules\Crm\Projects::holds( $web, $pid ), null, 'k
 check( 'the documents that name a project hold it: it is not deleted and does not change its client, with the codes of the package', ( $holds['crm-documents']['count'] ?? 0 ) === 1 && ( $holds['crm-documents']['delete'] ?? false ) === true && ( $holds['crm-documents']['client'] ?? false ) === true
 	&& ( $holds['crm-documents']['delete_code'] ?? '' ) === 'crm_documents_project_named' && ( $holds['crm-documents']['client_code'] ?? '' ) === 'crm_documents_project_client' );
 
-$deleted = docPost( $web, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => '/crm-projects/'. $pid, 'locale' => '*' ] );
+$heldSaid = [];
+
+foreach( [ 'de_DE' => [ 'Belege', 'Belege nennen dieses Projekt.' ], 'en_US' => [ 'Documents', 'Documents name this project.' ] ] as $locale => [ $names, $why ] ) {
+	$web['./crm/surface/texts/locale'] = $locale;
+	unset( $web['./crm/surface/texts/words'] );
+	$one = array_column( \Nino\Modules\Crm\Projects::holds( $web, $pid ), null, 'key' )['crm-documents'] ?? [];
+	$refused = docPost( $web, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $pid, 'locale' => 'de_DE' ] );
+	$changed = docPost( $web, 'elements/save', [ 'type' => 'crm-projects', 'uri' => $pid, 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'client' => $firmNumber ] ] );
+	$heldSaid[$locale] = ( $one['names'] ?? '' ) === $names && ( $one['why'] ?? '' ) === $why && $refused[0] === 409 && ( $refused[1]['error'] ?? '' ) === $why && $changed[0] === 409 && ( $changed[1]['error'] ?? '' ) === $why;
+}
+
+unset( $web['./crm/surface/texts/locale'], $web['./crm/surface/texts/words'] );
 ninoWarnings();
 
-check( 'a project that a document names is not deleted - by the endpoint of the surface or by the workbench', $deleted[0] !== 200 && \Nino\Modules\Crm\Projects::get( $web, $pid ) !== null );
+check( 'the sentence and the name of the hold the documents put on a project are words of the surface in the language of the request: the hold, the refusal of the delete and the refusal of the change of the client say them in German and in English', $heldSaid === [ 'de_DE' => true, 'en_US' => true ] );
+
+$deleted = docPost( $web, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $pid, 'locale' => 'de_DE' ] );
+ninoWarnings();
+
+check( 'a project that a document names is not deleted - by the endpoint of the surface or by the workbench', $deleted[0] === 409 && ( $deleted[1]['code'] ?? '' ) === 'crm_documents_project_named' && \Nino\Modules\Crm\Projects::get( $web, $pid ) !== null );
 check( 'a project that a document of another client names is not the client\'s to take along: the deletion of that client names it as shared', \Nino\Modules\CrmDocuments\Hooks::sharedProjects( $web, $firm, [ $pid ] ) === [ $pid ] && \Nino\Modules\CrmDocuments\Hooks::sharedProjects( $web, $ada, [ $pid ] ) === [] && \Nino\Modules\CrmDocuments\Hooks::sharedProjects( $web, $ada, [] ) === [] );
 
 $figures = [ 'projects' => [ $pid, $oid ], 'figures' => [] ];

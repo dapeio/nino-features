@@ -1992,6 +1992,61 @@ $holders = [
 	'nothing' => static function( array &$appData, mixed &$argument ): mixed { return null; },
 	'empty' => static function( array &$appData, mixed &$argument ): void { $argument['holds'] = []; },
 ];
+// A flag of an entry that is there and is no bool is no answer in form: the entry is the hold of the core, which keeps the delete and the client of the project whatever the flag says
+$flagForms = [ 'delete 1' => [ 'delete' => 1 ], 'delete true as text' => [ 'delete' => 'true' ], 'delete yes' => [ 'delete' => 'yes' ], 'delete an empty list' => [ 'delete' => [] ], 'delete null' => [ 'delete' => null ], 'client yes' => [ 'client' => 'yes' ], 'client 0' => [ 'client' => 0 ], 'client a list' => [ 'client' => [ true ] ], 'delete false and client 1' => [ 'delete' => false, 'client' => 1 ] ];
+$flagGot = [];
+
+foreach( $flagForms as $label => $flags ) {
+	$a['./crm-probe/steer'][\Nino\Modules\Crm\Projects::HOLDS] = [ 'merge' => [ 'holds' => [ $holdEntry( $flags + [ 'delete' => false, 'client' => false ] ) ] ] ];
+	ninoWarnings();
+	$kinds = array_column( \Nino\Modules\Crm\Projects::holds( $a, $p3 ), 'key' );
+	[ $delete, $client ] = [ domPost( $a, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $p3, 'locale' => 'de_DE' ] ), domPost( $a, 'elements/save', [ 'type' => 'crm-projects', 'uri' => $p3, 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'client' => 'K-0003' ] ] ) ];
+	$said = ninoWarnings();
+	$flagGot[$label] = $kinds === [ 'crm' ] && $delete[0] === 409 && $delete[1]['code'] === 'crm_project_unanswered' && $delete[1]['params'] === [ 1 ] && str_contains( (string) $delete[1]['error'], 'Paket hat nicht gesagt' ) === true
+		&& $client[0] === 409 && $client[1]['code'] === 'crm_project_unanswered' && $client[1]['field'] === 'client' && \Nino\Modules\Crm\Projects::get( $a, $p3 )['client'] === 'K-0002' && $said === [] && \Nino\Modules\Crm\Projects::get( $a, $p3 ) !== null;
+	unset( $a['./crm-probe/steer'] );
+}
+
+check( 'an entry of a hold whose delete or client is there and is no bool (1, a text, a list, null, 0) is an entry of no form: the delete and the change of the client of the project are refused with 409 crm_project_unanswered, the project and its client stay, and there is no warning', array_filter( $flagGot, static fn( bool $one ): bool => $one === false ) === [] && count( $flagGot ) === count( $flagForms ) );
+check( 'a hold of no form for the delete of a project holds the client that it belongs to: the press is the 409 crm_clients_delete_projects_held with the sentence of the core, and the client, its project and every table are as they were', ( static function() use ( &$a, $flagForms, $holdEntry ): bool {
+	$all = true;
+
+	foreach( $flagForms as $flags ) {
+		$id = domClient( $a, [ 'name' => 'Flag Fiona' ] );
+		$number = (string) \Nino\Modules\Crm\Clients::get( $a, $id )['number'];
+		$project = domProject( $a, $number, 'Flagged' );
+		$before = domTables( $a );
+		unset( $a['./crm-probe/steer'][\Nino\Modules\Crm\Erasure::HOLDS], $a['./crm-probe/told'] );
+		$a['./crm-probe/steer'][\Nino\Modules\Crm\Projects::HOLDS] = [ 'merge' => [ 'holds' => [ $holdEntry( $flags + [ 'delete' => false, 'client' => false ] ) ] ] ];
+		[ $status, $body ] = domPost( $a, 'crm-clients/delete', [ 'id' => $id, 'confirm' => $number ] );
+		$diff = domDiff( $before, domTables( $a ) );
+		$stays = \Nino\Modules\Crm\Clients::get( $a, $id ) !== null && \Nino\Modules\Crm\Projects::get( $a, $project ) !== null;
+		unset( $a['./crm-probe/steer'] );
+		$deleted = domAnswer( $a, 'crm-clients/delete', [ 'id' => $id, 'confirm' => $number ] );
+		$all = $all && $status === 409 && ( $body['code'] ?? '' ) === 'crm_clients_delete_projects_held' && str_contains( (string) ( $body['params'][1] ?? '' ), 'Paket hat nicht gesagt' ) === true && $diff === [] && $stays === true && $deleted === '200 -';
+	}
+
+	return $all;
+} )() );
+check( 'a flag that is false or not there is an answer in form, as it was: delete false and client false hold nothing, one flag alone holds only what it says, and no hold of the core and no warning comes of it', ( static function() use ( &$a, $p3, $holdAsk, $holdEntry ): bool {
+	$cases = [
+		[ [ 'delete' => false, 'client' => false ], [ null, null ] ],
+		[ [ 'delete' => true ], [ 'crm-probe', null ] ],
+		[ [ 'client' => true ], [ null, 'crm-probe' ] ],
+		[ [ 'delete' => false ], [ null, null ] ],
+	];
+	$same = true;
+
+	foreach( $cases as [ $flags, $want ] ) {
+		$entry = array_diff_key( $holdEntry(), [ 'delete' => 1, 'client' => 1 ] ) + $flags;
+		[ $got, $said ] = $holdAsk( [ static function( array &$appData, mixed &$argument ) use ( $entry ): void { $argument['holds'][] = $entry; } ], static function() use ( &$a, $p3 ): array {
+			return [ \Nino\Modules\Crm\Projects::held( $a, $p3, 'delete' )['key'] ?? null, \Nino\Modules\Crm\Projects::held( $a, $p3, 'client' )['key'] ?? null, array_column( \Nino\Modules\Crm\Projects::holds( $a, $p3 ), 'key' ) ];
+		} );
+		$same = $same && [ $got[0], $got[1] ] === $want && in_array( 'crm', $got[2], true ) === false && $said === [];
+	}
+
+	return $same;
+} )() );
 $unanswers = [
 	'a listener that throws' => [ [ $holders['throws'] ], 1 ],
 	'one that returns a number' => [ [ $holders['five'] ], 1 ],

@@ -6,6 +6,7 @@ namespace Nino\Modules\CrmDocuments {
 	use Nino\Modules\Crm\Db;
 	use Nino\Modules\Crm\Erasure;
 	use Nino\Modules\Crm\Settings;
+	use Nino\Modules\Crm\Surface\Texts;
 	use Nino\Modules\Crm\Wipe;
 
 	/**
@@ -60,7 +61,8 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	'/crm/project/holds': the documents that name a project keep it from being deleted and from changing its client (the CRM asks before it deletes a project and before it changes the client of one)
+		 *	'/crm/project/holds': the documents that name a project keep it from being deleted and from changing its client (the CRM asks before it deletes a project and before it changes the client of one). The sentence and the
+		 *	name of the hold are words of the surface in the language of the request, as the refusal of the CRM says them
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$args				project and holds
@@ -72,7 +74,7 @@ namespace Nino\Modules\CrmDocuments {
 			$count = (int) ( Db::row( $appData, 'SELECT COUNT(*) AS n FROM documents WHERE project = :project', [ 'project' => (string) ( $args['project'] ?? '' ) ] )['n'] ?? 0 );
 
 			if( $count > 0 )
-				$args['holds'][] = [ 'key' => 'crm-documents', 'count' => $count, 'delete' => true, 'client' => true, 'why' => 'documents name this project', 'names' => 'Documents', 'delete_code' => 'crm_documents_project_named', 'client_code' => 'crm_documents_project_client' ];
+				$args['holds'][] = [ 'key' => 'crm-documents', 'count' => $count, 'delete' => true, 'client' => true, 'why' => Texts::word( $appData, 'project-hold.why' ), 'names' => Texts::word( $appData, 'project-hold.names' ), 'delete_code' => 'crm_documents_project_named', 'client_code' => 'crm_documents_project_client' ];
 		}
 
 		/**

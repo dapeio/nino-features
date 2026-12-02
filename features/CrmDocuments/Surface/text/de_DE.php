@@ -576,6 +576,10 @@ return [
 	'preview.template' => 'Wähle im Entwurf eine Vorlage und speichere ihn, dann zeigt die Vorschau ihn.',
 	'preview.words' => 'Dem Projekt fehlt für das PDF das Wort %s, oder es hat keinen Text oder passt nicht zu seinen Werten. Behebe die Zeile der Vorlagen im Zustand oder trage das Wort im Panel Texte nach.',
 
+	// project-hold
+	'project-hold.names' => 'Belege',
+	'project-hold.why' => 'Belege nennen dieses Projekt.',
+
 	// state
 	'state.accepted' => 'angenommen',
 	'state.cancelled' => 'storniert',

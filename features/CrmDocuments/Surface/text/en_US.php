@@ -576,6 +576,10 @@ return [
 	'preview.template' => 'Choose a template in the draft and save it, then the preview shows it.',
 	'preview.words' => 'The project lacks the word %s for the PDF, or it has no text or does not fit its values. Mend the line of the templates in the status or enter the word in the Text panel.',
 
+	// project-hold
+	'project-hold.names' => 'Documents',
+	'project-hold.why' => 'Documents name this project.',
+
 	// state
 	'state.accepted' => 'accepted',
 	'state.cancelled' => 'cancelled',

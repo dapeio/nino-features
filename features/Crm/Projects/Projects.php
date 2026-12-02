@@ -1419,7 +1419,7 @@ namespace Nino\Modules\Crm {
 		 *	package name the project -, delete - whether the project is not deleted while it does -, client - whether the client of the project does not change while it does -, why - the sentence
 		 *	of the refusal, as one line of text - and names, who names the project in the line of the log: 'Tasks' makes 'Tasks name the project 00001.', and the line is what the panel of the workbench answers with). Every listener is asked on its own
 		 *	(ask()) and the answers are put together: a listener can add a hold and cannot take one away. Holds of one key are one hold - the greatest count, a refusal that any of them makes, the
-		 *	first sentence and the first names there are. The deletion of a client asks it inside its write transaction (Erasure), so a listener only reads, through Db:: of the core, and writes, opens and locks nothing. A listener that does not answer holds the project (fail closed: a refusal that cannot be read is no leave to delete): one that throws - the warning names the hook and the kind of the throwable, never its message -, one whose answer is no array or has no list, and an entry of no form (an entry under the key crm is one: a package does not speak for the core) are the hold of the core, key crm, after the holds the packages named, which keeps the delete and the client and is refused with the code crm_project_unanswered; a listener that answers null with its argument as it was, or with an empty list, holds nothing. A failure that ends the request is thrown on. What a listener answers wrongly is nothing of the others'
+		 *	first sentence and the first names there are. The deletion of a client asks it inside its write transaction (Erasure), so a listener only reads, through Db:: of the core, and writes, opens and locks nothing. A listener that does not answer holds the project (fail closed: a refusal that cannot be read is no leave to delete): one that throws - the warning names the hook and the kind of the throwable, never its message -, one whose answer is no array or has no list, and an entry of no form (no array, a key that is no slug, a count that is no whole number from 1, a delete or a client that is there and is no bool - none is no hold, a missing flag is false; an entry under the key crm is one: a package does not speak for the core) are the hold of the core, key crm, after the holds the packages named, which keeps the delete and the client and is refused with the code crm_project_unanswered; a listener that answers null with its argument as it was, or with an empty list, holds nothing. A failure that ends the request is thrown on. What a listener answers wrongly is nothing of the others'
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$id						The id of a project
@@ -1436,8 +1436,8 @@ namespace Nino\Modules\Crm {
 				$key = is_array( $hold ) === true && is_string( $hold['key'] ?? null ) === true ? $hold['key'] : '';
 				$count = is_array( $hold ) === true ? ( $hold['count'] ?? null ) : null;
 
-				// A listener that did not answer (null) and an entry of no form: the project is held, and its delete and its client stay (fail closed). The hold is the core's own, whatever else holds
-				if( preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $key ) !== 1 || $key === Api::CORE || is_int( $count ) === false || $count < 1 ) {
+				// A listener that did not answer (null) and an entry of no form (a delete or a client that is there and is no bool is one): the project is held, and its delete and its client stay (fail closed). The hold is the core's own, whatever else holds
+				if( preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $key ) !== 1 || $key === Api::CORE || is_int( $count ) === false || $count < 1 || self::unsure( $hold, 'delete' ) === true || self::unsure( $hold, 'client' ) === true ) {
 
 					// The key of the core is the core's: an entry under it is no entry of a package
 					if( $key === Api::CORE )
@@ -1463,6 +1463,19 @@ namespace Nino\Modules\Crm {
 
 			// The hold of the core comes after the holds the packages named: the first hold a caller reads is the one that says what holds the project
 			return array_merge( array_values( $found ), $unanswered === null ? [] : [ $unanswered ] );
+		}
+
+		/**
+		 *	Whether an entry of a listener has a flag that is there and is no bool: a refusal that cannot be read (1, 'true', [] and null are none) is no leave to delete or to change the client, so the entry is of no form. A flag that is not there is no hold
+		 *
+		 *	@param		mixed			$hold					An entry of a listener
+		 *	@param		string		$flag					delete or client
+		 *
+		 *	@return 	bool
+		 */
+		private static function unsure( mixed $hold, string $flag ): bool {
+
+			return is_array( $hold ) === true && array_key_exists( $flag, $hold ) === true && is_bool( $hold[$flag] ) === false;
 		}
 
 		/**
