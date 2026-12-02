@@ -322,7 +322,7 @@ return [
 	'workshops.cron.pace' => 'Bei %s Mails je Minute braucht der Rest höchstens %s min, wenn der Cron-Job jede Minute läuft; eine Mail, die auf einen neuen Versuch wartet, braucht länger.',
 	'workshops.cron.empty' => 'Im Postausgang wartet nichts.',
 	'workshops.cron.failed' => '%s Mails hat der Postausgang aufgegeben (in den letzten 14 Tagen).',
-	'workshops.cron.unreadable' => 'Eine Datei des Postausgangs ist da und nicht lesbar (sie gehört einem anderen Benutzer). Es ist nicht bekannt, was aus den Mails wurde.',
+	'workshops.cron.unreadable' => 'Eine Datei des Postausgangs ist da und nicht lesbar (Besitzer oder Rechte prüfen). Es ist nicht bekannt, was aus den Mails wurde.',
 	'workshops.settings.tab' => 'Workshops',
 	'workshops.settings.outbox' => 'Postausgang',
 	'workshops.settings.loading' => 'Der Postausgang wird gelesen …',

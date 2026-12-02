@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Nino\Modules\CrmFiles {
 
+	use Nino\Modules\Crm\Api as Endpoint;
 	use Nino\Modules\Crm\Values;
 	use Nino\Modules\Files;
 	use Nino\Modules\Files\Store;
@@ -53,6 +54,32 @@ namespace Nino\Modules\CrmFiles {
 			unset( $appData[Held::KEPT] );
 
 			return self::readable( $appData, $request );
+		}
+
+		/**
+		 *	One action that only reads, as the core runs one (Api::run()) with one thing said by this class: a database that another process holds for longer than the core waits (SQLITE_BUSY, SQLITE_LOCKED) is the 503 crm_busy with the time to wait,
+		 *	as the writing actions answer it - nothing was written, and the next try may succeed. Any other failure of the database is the core's: 500 crm_database
+		 *
+		 *	@param		array 		&$request
+		 *	@param		callable	$run
+		 *
+		 *	@return 	void
+		 */
+		public static function run( array &$request, callable $run ): void {
+
+			Endpoint::run( $request, static function() use ( &$request, $run ): void {
+
+				try {
+					$run();
+				}
+				catch( \PDOException $e ) {
+
+					if( in_array( (int) ( $e->errorInfo[1] ?? 0 ) & 0xFF, [ 5, 6 ], true ) === false )
+						throw $e;
+
+					self::busy( $request );
+				}
+			} );
 		}
 
 		/**

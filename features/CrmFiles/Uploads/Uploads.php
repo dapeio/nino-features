@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Nino\Modules\CrmFiles {
 
-	use Nino\Modules\Crm\Api as Endpoint;
 	use Nino\Modules\Crm\Clients;
 	use Nino\Modules\Crm\Values;
 	use Nino\Modules\Files;
@@ -43,7 +42,7 @@ namespace Nino\Modules\CrmFiles {
 			if( Guard::reading( $appData, $request ) === false )
 				return;
 
-			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
+			Guard::run( $request, static function() use ( &$appData, &$request ): void {
 
 				\Nino\Http::ok( $request, [
 					'allowed'  => \Nino\Auth::checkPermission( $appData, Files::MANAGE_PERM ),

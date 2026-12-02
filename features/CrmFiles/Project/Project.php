@@ -72,7 +72,7 @@ namespace Nino\Modules\CrmFiles {
 			if( Guard::reading( $appData, $request ) === false )
 				return;
 
-			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
+			Guard::run( $request, static function() use ( &$appData, &$request ): void {
 
 				$found = self::projectOf( $appData, $request );
 
@@ -242,7 +242,7 @@ namespace Nino\Modules\CrmFiles {
 			if( Guard::changing( $appData, $request ) === false )
 				return;
 
-			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
+			Guard::run( $request, static function() use ( &$appData, &$request ): void {
 
 				$data = Values::posted();
 				$client = self::clientOf( $appData, $request, Values::string( $data, 'client' ) );

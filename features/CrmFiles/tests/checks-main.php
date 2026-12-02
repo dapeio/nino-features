@@ -1324,6 +1324,59 @@ proc_close( $n7locker );
 unset( $n7w['./files/store/parsed'] );
 check( 'a database that another process holds is no transaction of the caller: the download, the folder and the form of a project are answered 503 (crm_busy with the time to wait for the actions), as the core says it, no row is written, and the folder that the call made is deleted: nothing names it', ( $n7told['refusal']['status'] ?? 0 ) === 503 && ( $n7told['refusal']['code'] ?? '' ) === 'crm_files_folder_busy' && $n7download[0] === 503 && ( $n7download[1]['code'] ?? '' ) === 'crm_busy' && $n7make[0] === 503 && ( $n7make[1]['code'] ?? '' ) === 'crm_busy' && ( $n7make[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && cfRows( $n7w, 'SELECT * FROM files_downloads' ) === [] && cfRows( $n7w, 'SELECT * FROM files_folders WHERE project = :p', [ 'p' => $n7id ] ) === [] && count( \Nino\Modules\Files\Store::folders( $n7w, cfGroup( $n7c ) ) ) === 1 );
 
+// A database that is busy is no database that failed, for the actions that only read as well: the second process holds the file locked for reading - EXCLUSIVE; a writer that holds the write lock alone leaves the readers their reading - for longer than the core waits
+[ $n8w, $n8where, $n8c, $n8id, $n8folder ] = $fresh( 'cf-n8' );
+$n8file = cfFile( $n8w, $n8folder, 'Note.txt', 'NOTE', [ 'kind' => 'owner', 'id' => '' ], true, 'text/plain' );
+$n8ways = [
+	'tree'     => [ 'crm-files/tree', [] ],
+	'client'   => [ 'crm-files/tree', [ 'client' => (string) $n8c['id'] ] ],
+	'list'     => [ 'crm-files/list', [ 'folder' => $n8folder ] ],
+	'project'  => [ 'crm-files/project', [ 'id' => $n8id ] ],
+	'uploads'  => [ 'crm-files/uploads', [] ],
+	'overview' => [ 'crm-files/overview', [ 'client' => (string) $n8c['id'] ] ],
+	'read'     => [ 'crm-files/read', [ 'id' => $n8file['id'] ] ],
+	'zip'      => [ 'crm-files/zip', [ 'ids' => [ $n8file['id'] ] ] ],
+];
+$n8before = [];
+
+foreach( $n8ways as $name => [ $action, $data ] )
+	$n8before[$name] = cfCode( cfPost( $n8w, $action, $data ) );
+
+// The connection of this request is open when the lock comes, as it is for a request that the lock overtakes, and waits for it a moment only, so that the ways are asked one after the other. A request that begins under the lock is answered by the core before it reaches the package
+\Nino\Modules\Crm\Db::pdo( $n8w )->exec( 'PRAGMA busy_timeout = 50' );
+$n8sig = $signals. '/reading-'. bin2hex( random_bytes( 4 ) );
+$n8code = '$p = new PDO( "sqlite:'. $n8where. '/private/data/crm.sqlite" ); $p->exec( "BEGIN EXCLUSIVE" ); touch( "'. $n8sig. '-held" ); while( is_file( "'. $n8sig. '-go" ) === false ) usleep( 1000 ); $p->exec( "ROLLBACK" );';
+$n8locker = proc_open( [ PHP_BINARY, '-r', $n8code ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $n8pipes );
+cfAwait( $n8sig. '-held' );
+$n8held = [];
+$n8retry = [];
+
+foreach( $n8ways as $name => [ $action, $data ] ) {
+	$answer = cfPost( $n8w, $action, $data );
+	$n8held[$name] = cfCode( $answer );
+	$n8retry[$name] = $answer[2]['/nino/http/response']['header']['Retry-After'] ?? '';
+}
+
+touch( $n8sig. '-go' );
+fclose( $n8pipes[1] );
+fclose( $n8pipes[2] );
+proc_close( $n8locker );
+$n8after = [];
+
+foreach( $n8ways as $name => [ $action, $data ] )
+	$n8after[$name] = cfCode( cfPost( $n8w, $action, $data ) );
+
+check( 'the control: where nothing holds the database every way that only reads answers 200', array_values( array_unique( array_merge( array_values( $n8before ), array_values( $n8after ) ) ) ) === [ '200 -' ] );
+check( 'a database that another process holds locked for longer than the core waits is answered 503 crm_busy with the time to wait by every action that only reads - the folders of the clients, a folder, a project, the uploads, the overview of a client, the text of a file and the question before a ZIP - and not as a database that failed',
+	array_values( array_unique( $n8held ) ) === [ '503 crm_busy' ] && count( $n8held ) === count( $n8ways ) && array_values( array_unique( $n8retry ) ) === [ '5' ] );
+
+// Another failure of the database stays the failure of the database for the same ways
+\Nino\Modules\Crm\Db::exec( $n8w, 'ALTER TABLE project_states RENAME TO project_states_aside' );
+$n8failed = [ cfAnswer( $n8w, 'crm-files/tree' ), cfAnswer( $n8w, 'crm-files/list', [ 'folder' => $n8folder ] ), cfAnswer( $n8w, 'crm-files/project', [ 'id' => $n8id ] ) ];
+\Nino\Modules\Crm\Db::exec( $n8w, 'ALTER TABLE project_states_aside RENAME TO project_states' );
+check( 'a table that cannot be read is still the failure of the database for the ways that only read: 500 crm_database', $n8failed === [ '500 crm_database', '500 crm_database', '500 crm_database' ] );
+ninoWarnings();
+
 // A file that is held against deletion comes into a folder while the folder is being deleted: Files asks the packages about the folder and about each file in it INSIDE the write that deletes them, under the lock of its index. The second process
 // stands still in that question - the hold package waits for a signal file, the lock held - and a third moves the held file into the folder: it waits for the lock, and finds no folder when it has it. Nothing that is held is deleted
 $hp3 = cfProject( $hold, (int) $hc['id'], 'Window' );

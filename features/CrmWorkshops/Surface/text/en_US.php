@@ -322,7 +322,7 @@ return [
 	'workshops.cron.pace' => 'At %s mails a minute the rest needs %s min at most if the cron job runs every minute; a mail that waits for another try needs longer.',
 	'workshops.cron.empty' => 'Nothing waits in the outbox.',
 	'workshops.cron.failed' => 'The outbox gave up on %s mails (in the last 14 days).',
-	'workshops.cron.unreadable' => 'A file of the outbox is there and cannot be read (it belongs to another user). What became of the mails is not known.',
+	'workshops.cron.unreadable' => 'A file of the outbox is there and cannot be read (check its owner or its permissions). What became of the mails is not known.',
 	'workshops.settings.tab' => 'Workshops',
 	'workshops.settings.outbox' => 'Outbox',
 	'workshops.settings.loading' => 'The outbox is being read …',

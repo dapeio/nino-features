@@ -136,7 +136,7 @@ namespace Nino\Modules\CrmFiles {
 			if( Guard::reading( $appData, $request ) === false )
 				return;
 
-			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
+			Guard::run( $request, static function() use ( &$appData, &$request ): void {
 
 				$asked = Values::string( Values::posted(), 'client' );
 				$index = Store::read( $appData );
@@ -213,7 +213,7 @@ namespace Nino\Modules\CrmFiles {
 			if( Guard::reading( $appData, $request ) === false )
 				return;
 
-			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
+			Guard::run( $request, static function() use ( &$appData, &$request ): void {
 
 				$found = Guard::folderOf( $appData, $request, Values::string( Values::posted(), 'folder' ) );
 
@@ -449,7 +449,7 @@ namespace Nino\Modules\CrmFiles {
 			if( Guard::changing( $appData, $request ) === false )
 				return;
 
-			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
+			Guard::run( $request, static function() use ( &$appData, &$request ): void {
 
 				$found = self::textFileOf( $appData, $request, Values::string( Values::posted(), 'id' ) );
 
@@ -664,7 +664,7 @@ namespace Nino\Modules\CrmFiles {
 			if( Guard::changing( $appData, $request ) === false )
 				return;
 
-			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
+			Guard::run( $request, static function() use ( &$appData, &$request ): void {
 
 				if( Zip::available() === false ) {
 					\Nino\Http::fail( $request, 409, 'ZipArchive is not there', 'crm_files_zip' );
