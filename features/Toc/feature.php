@@ -6,7 +6,7 @@ return [
 	'name'				=> [ 'en_US' => 'Table of Contents', 'de_DE' => 'Inhaltsverzeichnis' ],
 	'description'	=> [
 		'en_US' => 'Table of Contents lists the headings of a long page, built from the page itself. It marks the section that is being read, and every heading can carry an anchor, so a passage can be linked to. The list comes in three looks: a line, numbered, or a box.',
-		'de_DE' => 'Das Inhaltsverzeichnis listet die Überschriften einer langen Seite, aus der Seite selbst gebaut. Es markiert den Abschnitt, der gerade gelesen wird, und jede Überschrift kann einen Anker tragen, damit sich eine Stelle verlinken lässt. Die Liste gibt es in drei Ausführungen: mit Linie, nummeriert oder als Kasten.',
+		'de_DE' => 'Das Inhaltsverzeichnis listet die Überschriften einer langen Seite, aus der Seite selbst gebaut. Es markiert den Abschnitt, der gerade gelesen wird, und jede Überschrift kann einen Anker tragen, damit sich eine Stelle verlinken lässt. Die Liste gibt es in drei Stilen: mit Linie, nummeriert oder als Kasten.',
 	],
 	'manual'			=> [
 		'shortcodes' => [
@@ -18,9 +18,9 @@ return [
 				'en_US' => 'Takes h2 only, the headings from inside one element, a title of its own, and keeps the list at the edge of the window beside a long text.',
 				'de_DE' => 'Nimmt nur h2, die Überschriften aus einem Element, einen eigenen Titel und hält die Liste neben einem langen Text am Rand des Fensters.',
 			],
-			'[toc variant="numbered"]' => [
-				'en_US' => 'The entries with numbers in front of them and no line, and variant="box" for a ground of its own with a line all round.',
-				'de_DE' => 'Die Einträge mit Zahlen davor und ohne Linie, und variant="box" für einen eigenen Grund mit einer Linie ringsum.',
+			'[toc look="numbered"]' => [
+				'en_US' => 'The entries with numbers in front of them and no line, and look="box" for a ground of its own with a line all round.',
+				'de_DE' => 'Die Einträge mit Zahlen davor und ohne Linie, und look="box" für einen eigenen Grund mit einer Linie ringsum.',
 			],
 		],
 		'markup' => [

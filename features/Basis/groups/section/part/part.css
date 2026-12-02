@@ -89,11 +89,11 @@
 .section-col--pad-2 { --section-col--f: 1; }
 .section-col--pad-3 { --section-col--f: 1.5; }
 .section-col--pad-4 { --section-col--f: 2.5; }
-.section-col:where( [class*="--ground-"], [class*="--pad-"], .section-col--variant-card ) { padding: var(--section-col--inset); }
+.section-col:where( [class*="--ground-"], [class*="--pad-"], .section-col--look-card ) { padding: var(--section-col--inset); }
 .section-col:where( [class*="--ground-"] ) { background-color: var(--brand-ground); color: var(--brand-ink); }
 
 /*	The card: a column that is a surface of its own	*/
-.section-col--variant-card { border: var(--section-col-line) solid var(--brand-line); border-radius: var(--section-col-radius); background-color: var(--brand-ground); overflow: hidden; }
+.section-col--look-card { border: var(--section-col-line) solid var(--brand-line); border-radius: var(--section-col-radius); background-color: var(--brand-ground); overflow: hidden; }
 /*	A picture that reaches the edge of the card has no corner of its own: Nino.css tells the first child of a card with bleed (--page-bleed) and the picture's part leaves its
 	corners out, so the corners are the card's. The pull to the edge is for a first child that holds a picture - in its link if it has one, as the image component draws it - not
 	for whatever comes first: any other first child keeps its padding	*/
@@ -171,6 +171,6 @@
 @media print {
 	.section-wrap, .section-wrap:has( > .section-wrap-image ), .section-wrap-image ~ .section-row, .section-col:where( [class*="--ground-"] ) { color-scheme: light; background: none; color: #000; min-height: 0; }
 	.section-wrap-image { display: none; }
-	.section-col--variant-card { border-color: #000; }
+	.section-col--look-card { border-color: #000; }
 	.section-subtitle { color: #000; }
 }

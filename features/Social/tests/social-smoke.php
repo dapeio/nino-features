@@ -48,8 +48,8 @@ check( 'every attribute has a label in both languages', array_filter( $names, st
 check( 'the standard part keeps the rule of mixing', \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/social/part/part.css' ), $names ) === [] );
 check( 'a tool offers the list in a column, in the foot and in the actions of the header',
 	array_filter( [ 'section-col', 'footer-col', 'header-actions' ], static fn( string $place ): bool => array_diff( $names, \Nino\Components::allowed( $appData, $place ) ) !== [] ) === [] );
-check( 'the group has a size and a gap as tokens, and two variants besides the plain one', array_map( static fn( array $token ): string => $token['kind'], \Nino\Components::groups( $appData )['social']['tokens'] ?? [] ) === [ 'social.size' => 'length', 'social.gap' => 'space' ]
-	&& ( \Nino\Components::variants( $appData, 'social' )['variants'] ?? [] ) !== [] && array_keys( \Nino\Components::variants( $appData, 'social' )['variants'] ) === [ 'regular', 'badges', 'outline' ] );
+check( 'the group has a size and a gap as tokens, and two looks besides the plain one', array_map( static fn( array $token ): string => $token['kind'], \Nino\Components::groups( $appData )['social']['tokens'] ?? [] ) === [ 'social.size' => 'length', 'social.gap' => 'space' ]
+	&& ( \Nino\Components::looks( $appData, 'social' )['looks'] ?? [] ) !== [] && array_keys( \Nino\Components::looks( $appData, 'social' )['looks'] ) === [ 'regular', 'badges', 'outline' ] );
 
 // The list
 $html = $draw( $appData, '[social show="both"]' );
@@ -70,8 +70,8 @@ check( 'show is a class, and the icon alone, the name alone and both are all dra
 	str_contains( $draw( $appData, '[social show="icon"]' ), 'social-link social-link--show-icon' ) === true && substr_count( $draw( $appData, '[social show="icon"]' ), 'class="social-label"' ) === 4
 	&& substr_count( $draw( $appData, '[social show="text"]' ), '<svg' ) === 0 && substr_count( $draw( $appData, '[social show="text"]' ), 'class="social-label"' ) === 4
 	&& substr_count( $draw( $appData, '[social show="both"]' ), '<svg' ) === 4 && str_contains( $draw( $appData, '[social show="both"]' ), 'social-link--show-' ) === false && str_contains( $draw( $appData, '[social]' ), 'social-link--show-icon' ) === true );
-check( 'a size and a variant are classes of the register', str_contains( $draw( $appData, '[social size="large" variant="badges"]' ), 'class="social social--size-large social--variant-badges"' ) === true
-	&& str_contains( $draw( $appData, '[social size="huge" variant="neon"]' ), 'class="social"' ) === true );
+check( 'a size and a look are classes of the register', str_contains( $draw( $appData, '[social size="large" look="badges"]' ), 'class="social social--size-large social--look-badges"' ) === true
+	&& str_contains( $draw( $appData, '[social size="huge" look="neon"]' ), 'class="social"' ) === true );
 check( 'with no link left the list draws nothing', $draw( $site( [] ), '[social]' ) === '' && $draw( $appData, '[social only="nobody"]' ) === '' );
 
 // SECURITY: the address of a link is held to a list of schemes

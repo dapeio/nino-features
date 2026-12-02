@@ -120,9 +120,9 @@ $wrong = static function( string $name, string $handle, array $line ) use ( $sch
 
 	foreach( $named as [ , $attribute, $values ] ) {
 
-		if( $attribute === 'variant' ) {
-			if( in_array( $values, (array) ( $schema['variants'] ?? [] ), true ) === false )
-				$wrong[] = $name. ': the handle names the variant "'. $values. '", which the schema does not have';
+		if( $attribute === 'look' ) {
+			if( in_array( $values, (array) ( $schema['looks'] ?? [] ), true ) === false )
+				$wrong[] = $name. ': the handle names the look "'. $values. '", which the schema does not have';
 
 			continue;
 		}

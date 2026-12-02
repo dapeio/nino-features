@@ -18,10 +18,10 @@
 .collection-list { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--collection-list-gap); margin: 0; padding: 0 0 0 1.25em; list-style: disc; max-width: 100%; }
 .collection-list-row { min-width: 0; list-style: inherit; }
 .collection-list-row::marker { color: var(--brand-accent); }
-.collection-list--variant-numbered { padding-inline-start: 1.75em; list-style: decimal; }
-.collection-list--variant-plain, .collection-list--variant-check { padding-inline-start: 0; list-style: none; }
-.collection-list--variant-check > .collection-list-row { position: relative; padding-inline-start: 1.75em; }
-.collection-list--variant-check > .collection-list-row::before {
+.collection-list--look-numbered { padding-inline-start: 1.75em; list-style: decimal; }
+.collection-list--look-plain, .collection-list--look-check { padding-inline-start: 0; list-style: none; }
+.collection-list--look-check > .collection-list-row { position: relative; padding-inline-start: 1.75em; }
+.collection-list--look-check > .collection-list-row::before {
 	content: ""; position: absolute; inset-inline-start: .3em; top: .3em; width: .4em; height: .75em;
 	border: solid var(--brand-accent); border-width: 0 .18em .18em 0; transform: rotate( 45deg );
 }

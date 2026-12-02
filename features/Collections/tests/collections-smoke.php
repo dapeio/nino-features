@@ -11,7 +11,7 @@ declare(strict_types=1);
  *													B. the loop: three elements as cards in a row, as a list and as a table; the loop in a page, a flow and a
  *													   row; sort, limit, offset and query against [elements] - the same elements in the same order -; loops in
  *													   loops, where the inner element wins; a list with nothing in it and the text for it
- *													C. what every component draws: the classes of each variant and option, computed from the schema; the
+ *													C. what every component draws: the classes of each look and option, computed from the schema; the
  *													   table - heading, scope, alignment, caption, the box that scrolls -; the filter, what it marks and the
  *													   order of its buttons
  *													D. the contract of group, part and token, and the rule of mixing (T3) for the part
@@ -202,11 +202,11 @@ function collectionsBoth( array &$appData, string $arguments ): array {
 
 /**
  *	The classes a call writes, worked out of the schema: the name, then for each choice that is a class and is not its default
- *	name--attribute-value, for each bool that is on name--attribute, and the variant as name--variant-word
+ *	name--attribute-value, for each bool that is on name--attribute, and the look as name--look-word
  *
  *	@param		string		$name
  *	@param		array			$schema
- *	@param		array			$given				attribute => the word written, for a bool true; 'variant' => the variant
+ *	@param		array			$given				attribute => the word written, for a bool true; 'look' => the look
  *
  *	@return 	string
  */
@@ -225,8 +225,8 @@ function collectionsClasses( string $name, array $schema, array $given ): string
 			$class .= ' '. $name. '--'. $attribute. '-'. $given[$attribute];
 	}
 
-	if( isset( $given['variant'] ) === true && $given['variant'] !== 'regular' && in_array( $given['variant'], $schema['variants'], true ) === true )
-		$class .= ' '. $name. '--variant-'. $given['variant'];
+	if( isset( $given['look'] ) === true && $given['look'] !== 'regular' && in_array( $given['look'], $schema['looks'], true ) === true )
+		$class .= ' '. $name. '--look-'. $given['look'];
 
 	return $class;
 }
@@ -396,12 +396,12 @@ echo "\nB. The loop: cards, list, table, and what [elements] draws\n";
 $ignored = ninoWarnings();
 
 $cards = '[section-wrap][section-row][collection /services sort="title" limit="3"]'
-	. '[section-col variant="card" size="100 m:33"][section-title .title tag="h3"][text .summary][/section-col][/collection][/section-row][/section-wrap]';
+	. '[section-col look="card" size="100 m:33"][section-title .title tag="h3"][text .summary][/section-col][/collection][/section-row][/section-wrap]';
 $html = collectionsDraw( $appData, $cards );
 preg_match_all( '/<div class="(section-col[^"]*)"><h3 class="section-title">([^<]*)<\/h3><div class="text">([^<]*)<\/div><\/div>/', $html, $found );
-check( 'three elements as cards in one row: three section-col with variant card, each with the title and the summary of its element, in the order of the sort',
+check( 'three elements as cards in one row: three section-col with look card, each with the title and the summary of its element, in the order of the sort',
 	count( $found[0] ) === 3 && $found[2] === [ 'Farbe', 'Glas', 'Holz' ] && $found[3] === [ 'Text von Farbe', 'Text von Glas', 'Text von Holz' ]
-	&& $found[1] === array_fill( 0, 3, 'section-col section-col--m-size-33 section-col--variant-card' ) );
+	&& $found[1] === array_fill( 0, 3, 'section-col section-col--m-size-33 section-col--look-card' ) );
 check( 'the cards stand directly in the row - nothing of the collection is drawn around them', str_contains( $html, '<div class="section-row"><div class="section-col' ) === true && substr_count( $html, 'collection' ) === 0 );
 
 [ $viaElements, $viaCollection ] = collectionsBoth( $appData, '' );
@@ -493,18 +493,18 @@ check( 'a column outside a table is nothing', collectionsDraw( $appData, '[colle
 echo "\nC. What every component draws\n";
 
 $wrong = [];
-foreach( $schemas['collection-list']['variants'] as $variant ) {
+foreach( $schemas['collection-list']['looks'] as $look ) {
 
-	$drawn = collectionsFirstClass( collectionsDraw( $appData, '[collection-list /services limit="1" variant="'. $variant. '"][text .title][/collection-list]' ) );
+	$drawn = collectionsFirstClass( collectionsDraw( $appData, '[collection-list /services limit="1" look="'. $look. '"][text .title][/collection-list]' ) );
 
-	if( $drawn !== collectionsClasses( 'collection-list', $schemas['collection-list'], [ 'variant' => $variant ] ) )
-		$wrong[] = $variant;
+	if( $drawn !== collectionsClasses( 'collection-list', $schemas['collection-list'], [ 'look' => $look ] ) )
+		$wrong[] = $look;
 }
-check( 'the list writes the class of each of its variants, worked out of the schema, and the regular one has none'. ( $wrong === [] ? '' : ' - '. implode( ', ', $wrong ) ), $wrong === [] && $schemas['collection-list']['variants'] === [ 'regular', 'check', 'numbered', 'plain' ]
-	&& collectionsFirstClass( collectionsDraw( $appData, '[collection-list /services limit="1" variant="nonsense"][text .title][/collection-list]' ) ) === 'collection-list' );
-check( 'a numbered list is an ol and every other one a ul', str_starts_with( collectionsDraw( $appData, '[collection-list /services limit="1" variant="numbered"][text .title][/collection-list]' ), '<ol class="collection-list collection-list--variant-numbered">' ) === true
-	&& str_ends_with( collectionsDraw( $appData, '[collection-list /services limit="1" variant="numbered"][text .title][/collection-list]' ), '</ol>' ) === true
-	&& str_starts_with( collectionsDraw( $appData, '[collection-list /services limit="1" variant="check"][text .title][/collection-list]' ), '<ul ' ) === true );
+check( 'the list writes the class of each of its looks, worked out of the schema, and the regular one has none'. ( $wrong === [] ? '' : ' - '. implode( ', ', $wrong ) ), $wrong === [] && $schemas['collection-list']['looks'] === [ 'regular', 'check', 'numbered', 'plain' ]
+	&& collectionsFirstClass( collectionsDraw( $appData, '[collection-list /services limit="1" look="nonsense"][text .title][/collection-list]' ) ) === 'collection-list' );
+check( 'a numbered list is an ol and every other one a ul', str_starts_with( collectionsDraw( $appData, '[collection-list /services limit="1" look="numbered"][text .title][/collection-list]' ), '<ol class="collection-list collection-list--look-numbered">' ) === true
+	&& str_ends_with( collectionsDraw( $appData, '[collection-list /services limit="1" look="numbered"][text .title][/collection-list]' ), '</ol>' ) === true
+	&& str_starts_with( collectionsDraw( $appData, '[collection-list /services limit="1" look="check"][text .title][/collection-list]' ), '<ul ' ) === true );
 
 $wrong = [];
 foreach( $schemas['collection-col']['attributes']['align']['options'] as $align ) {
@@ -551,9 +551,9 @@ check( 'the label of the first button is a text: a ~name of the section reads it
 	&& collectionsAttribute( collectionsDraw( $appData, '[collection-filter by=".category" all="/template/page-x/hero/all"][collection-list /services][text .slug][/collection-list][/collection-filter]' ), 'data-all' ) === 'Alles zeigen' );
 check( 'a ~name that no section has is no label: the box is drawn bare, as for a filter with no label at all', str_contains( collectionsDraw( $appData, '[collection-filter by=".category" all="~none"][collection-list /services][text .slug][/collection-list][/collection-filter]', [ 'scope' => 'hero' ] ), 'data-all="~none"' ) === false );
 
-$cardsFiltered = collectionsDraw( $appData, '[section-wrap][section-row][collection-filter by=".category"][collection /services sort="title" limit="2"][section-col variant="card"][section-title .title][/section-col][/collection][/collection-filter][/section-row][/section-wrap]' );
+$cardsFiltered = collectionsDraw( $appData, '[section-wrap][section-row][collection-filter by=".category"][collection /services sort="title" limit="2"][section-col look="card"][section-title .title][/section-col][/collection][/collection-filter][/section-row][/section-wrap]' );
 check( 'cards in a row are filtered too: each card is in a box that carries its value, and the box of the filter is the only other thing in the row',
-	preg_match_all( '/<div class="collection-item" data-collection-value="([^"]*)"><div class="section-col section-col--variant-card">/', $cardsFiltered, $found ) === 2 && $found[1] === [ 'Maler', 'Fenster' ]
+	preg_match_all( '/<div class="collection-item" data-collection-value="([^"]*)"><div class="section-col section-col--look-card">/', $cardsFiltered, $found ) === 2 && $found[1] === [ 'Maler', 'Fenster' ]
 	&& str_starts_with( $cardsFiltered, '<section class="section-wrap"><div class="section-row"><div class="collection-filter" data-collection-filter ' ) === true );
 check( 'a collection no filter asks for is drawn bare, and a table is filtered by its rows', str_contains( collectionsDraw( $appData, '[collection /services limit="1"][text .title][/collection]' ), 'collection-item' ) === false
 	&& substr_count( collectionsDraw( $appData, '[collection-filter by=".category"][collection-table /services limit="3"][collection-col .title][/collection-table][/collection-filter]' ), '<tr class="collection-table-row" data-collection-value="' ) === 3 );
@@ -728,7 +728,7 @@ $one = 'query="date=2026-12-01"';
 
 $least = [ 'cards' => 1000000, 'list' => 2000000, 'table' => 1000000, 'filter' => 1000 ];
 foreach( [
-	'cards'	=> '[collection /services '. $one. '][section-col variant="card"][section-title .title][text .summary][/section-col][/collection]',
+	'cards'	=> '[collection /services '. $one. '][section-col look="card"][section-title .title][text .summary][/section-col][/collection]',
 	'list'	=> '[collection-list /services '. $one. '][text .title][text .summary][html][[title]] [[category]] [[summary]][/html][/collection-list]',
 	'table'	=> '[collection-table /services '. $one. '][collection-col .title title="Titel"][collection-col .summary][collection-col .category][/collection-table]',
 	'filter'	=> '[collection-filter by=".category"][collection-list /services][text .title][/collection-list][/collection-filter]',
@@ -816,7 +816,7 @@ check( 'limit and offset are whole numbers from 0, a limit up to 10000 and an of
 
 // an id in a loop: no component of a loop carries one - it would stand once for each element - and a ~name there reads the section round the loop
 \Nino\Html::addFills( $appData, [ '/template/page-x/card/title' => 'TITLE-OF-THE-CARD', '/template/page-x/outer/title' => 'TITLE-OUTSIDE', '/template/page-x/top/title' => 'TITLE-OUTSIDE' ], 'de_DE' );
-$ids = collectionsDraw( $appData, '[section-row][collection /services limit="3"][section-col id="card" variant="card"][section-title ~title][/section-col][/collection][/section-row]', [ 'scope' => 'outer' ] );
+$ids = collectionsDraw( $appData, '[section-row][collection /services limit="3"][section-col id="card" look="card"][section-title ~title][/section-col][/collection][/section-row]', [ 'scope' => 'outer' ] );
 check( 'a component with an id in a loop is drawn with none, for each element, and its ~name reads the section outside the loop', substr_count( $ids, ' id=' ) === 0 && substr_count( $ids, 'TITLE-OUTSIDE' ) === 3 && str_contains( $ids, 'TITLE-OF-THE-CARD' ) === false );
 $ids = collectionsDraw( $appData, '[section-wrap id="top"][section-row][collection-list /services limit="2"][collection /tags][section-col id="deep" size="50"][section-title ~title id="deeper"][/section-col][/collection][/collection-list][/section-row][/section-wrap]', [ 'scope' => 'outer' ] );
 check( 'in loops in loops no id is left, at any depth - and the id of what stands outside every loop is still its own', substr_count( $ids, ' id="' ) === 1 && str_contains( $ids, '<section id="top"' ) === true && substr_count( $ids, 'TITLE-OUTSIDE' ) === 4 );
@@ -1035,14 +1035,14 @@ $median = static function( callable $run, int $rounds = 5 ): float {
 	return $times[intdiv( $rounds, 2 )];
 };
 
-$kids = '[section-col variant="card" size="100 m:33"][section-title .title tag="h3"][text .summary][/section-col]';
+$kids = '[section-col look="card" size="100 m:33"][section-title .title tag="h3"][text .summary][/section-col]';
 $notes = [];
 $children = \Nino\Markup::parse( $kids, \Nino\Components::containers( $busy ), $notes );
 $elements = \Nino\Modules\Elements::queryLoop( $busy, [ '/many', 'sort' => 'title' ], true );
 $model = \Nino\Elements::getElementModel( $busy, '/many' );
 $loop = '';
 $whole = $median( static function() use ( &$busy, &$loop ): void {
-	$loop = collectionsDraw( $busy, '[collection /many sort="title"]'. '[section-col variant="card" size="100 m:33"][section-title .title tag="h3"][text .summary][/section-col]'. '[/collection]' );
+	$loop = collectionsDraw( $busy, '[collection /many sort="title"]'. '[section-col look="card" size="100 m:33"][section-title .title tag="h3"][text .summary][/section-col]'. '[/collection]' );
 } );
 $alone = $median( static function() use ( &$busy, $children, $elements, $model ): void {
 
@@ -1058,7 +1058,7 @@ $viaElements = $median( static function() use ( &$busy ): void {
 
 echo sprintf( "  ..  - 1000 elements as cards: %.1f ms for the loop, %.1f ms for the children alone, %.1f ms for the query alone, %.1f ms for [elements] with markup of its own\n", $whole, $alone, $asking, $viaElements );
 
-check( 'a thousand elements as cards: all of them drawn, in a time a page can bear - and each one costs what drawing its children costs, with the query and the fields on top, not more than twice', substr_count( $loop, 'section-col--variant-card' ) === $thousand
+check( 'a thousand elements as cards: all of them drawn, in a time a page can bear - and each one costs what drawing its children costs, with the query and the fields on top, not more than twice', substr_count( $loop, 'section-col--look-card' ) === $thousand
 	&& $whole < 1500 && $whole <= 2 * $alone + $asking + 25 );
 
 // what the register costs a loop: the table of the fills, read again by every drawing that reads a key
@@ -1069,10 +1069,10 @@ for( $i = 0; $i < 5000; $i++ )
 
 \Nino\Html::addFills( $busy, $fills, 'de_DE' );
 $plainRound = $median( static function() use ( &$busy ): void {
-	collectionsDraw( $busy, '[collection /many sort="title"][section-col variant="card"][section-title .title][text .summary][/section-col][/collection]' );
+	collectionsDraw( $busy, '[collection /many sort="title"][section-col look="card"][section-title .title][text .summary][/section-col][/collection]' );
 }, 3 );
 $keyedRound = $median( static function() use ( &$busy ): void {
-	collectionsDraw( $busy, '[collection /many sort="title"][section-col variant="card"][section-title .title][text .summary][text /template/x/k5][/section-col][/collection]' );
+	collectionsDraw( $busy, '[collection /many sort="title"][section-col look="card"][section-title .title][text .summary][text /template/x/k5][/section-col][/collection]' );
 }, 3 );
 $reads = $median( static function() use ( &$busy ): void {
 

@@ -3,7 +3,7 @@
 		[section-col align="center"]
 			[section-title ~title tag="h2"]
 			[text ~text]
-			[countdown to="2030-06-01 12:00" variant="big"]
+			[countdown to="2030-06-01 12:00" look="big"]
 		[/section-col]
 	[/section-row]
 [/section-wrap]

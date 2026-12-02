@@ -19,9 +19,9 @@ return [
 				'en_US' => 'Sets the number of columns for this one place, 2 to 6; anything else is no choice, and the grid takes the album\'s own.',
 				'de_DE' => 'Setzt die Spaltenzahl für diese eine Stelle, 2 bis 6; alles andere ist keine Wahl, und das Raster nimmt die des Albums.',
 			],
-			'[gallery variant="mat"]' => [
-				'en_US' => 'The look of the grid: mat puts a ground and a line round each picture, seamless sets the pictures edge to edge; without variant it is the grid.',
-				'de_DE' => 'Das Aussehen des Rasters: mat legt Grund und Linie um jedes Bild, seamless setzt die Bilder Kante an Kante; ohne variant ist es das Raster.',
+			'[gallery look="mat"]' => [
+				'en_US' => 'The look of the grid: mat puts a ground and a line round each picture, seamless sets the pictures edge to edge; without look it is the grid.',
+				'de_DE' => 'Der Stil des Rasters: mat legt Grund und Linie um jedes Bild, seamless setzt die Bilder Kante an Kante; ohne look ist es das Raster.',
 			],
 		],
 		'markup' => [

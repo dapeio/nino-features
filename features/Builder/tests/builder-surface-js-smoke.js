@@ -63,7 +63,7 @@ const answer = function( extra ) {
 
 /** The schema of a component as the server tells it */
 const schema = function( label, icon, source, extra ) {
-	return Object.assign( { label : label, group : '', icon : icon, container : source === 'none', loop : false, source : source, format : source === 'text' ? 'inline' : '', id : source === 'none' ? 'id' : '', attributes : {}, variants : [], variantLabels : {}, standard : '' }, extra ?? {} );
+	return Object.assign( { label : label, group : '', icon : icon, container : source === 'none', loop : false, source : source, format : source === 'text' ? 'inline' : '', id : source === 'none' ? 'id' : '', attributes : {}, looks : [], lookLabels : {}, standard : '' }, extra ?? {} );
 };
 
 /** A block: a section with a title, three of them between the calls of the head and the foot of the site */
@@ -513,9 +513,9 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 // --- E. the lightbox -----------------------------------------------------------------------------------------------
 
 {
-	/** The page of the lightbox: a column with a width and a variant, a title that reads a field of the elements inside a collection, and a title of its own */
+	/** The page of the lightbox: a column with a width and a look, a title that reads a field of the elements inside a collection, and a title of its own */
 	const attributes = {
-		'section-col' : schema( 'Column', 'columns-3', 'none', { variants : [ 'card' ], standard : 'regular', attributes : {
+		'section-col' : schema( 'Column', 'columns-3', 'none', { looks : [ 'card' ], standard : 'regular', attributes : {
 			id : { type : 'id', label : 'Id', hint : '', default : '' },
 			size : { type : 'choice', label : 'Width', hint : 'How wide', default : '100', options : [ '25', '50', '100' ], optionLabels : { '25' : 'A quarter of the row', '50' : 'Half of the row', '100' : 'The whole row' }, responsive : false },
 		} } ),
@@ -609,7 +609,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		const x = world2( 3 );
 		const box = open( x, '5' );
 		const select = findAll( box.dialog, function( el ) { return el.tagName === 'SELECT' && el.dataset.key === '5:size' } )[0];
-		const variant = findAll( box.dialog, function( el ) { return el.tagName === 'SELECT' && el.dataset.key === '5:variant' } )[0];
+		const look = findAll( box.dialog, function( el ) { return el.tagName === 'SELECT' && el.dataset.key === '5:look' } )[0];
 		const buttons = findAll( box.dialog.querySelector('.nino-admin-dialog-actions'),																																																																																			function( el ) { return el.tagName === 'BUTTON' && /nino-admin-btn-(?:primary|secondary|danger)/.test( el.className ) } );
 		const column = function() { return x.S.top[2].c[5].a };
 		const steps = x.S.undo.length;
@@ -617,13 +617,13 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		select.value = '25';
 		fire( select, 'change' );
 		const sized = column().size === '25' && x.S.undo.length === steps + 1;
-		variant.value = 'card';
-		fire( variant, 'change' );
-		const varied = column().variant === 'card' && x.S.undo.length === steps + 2;
+		look.value = 'card';
+		fire( look, 'change' );
+		const varied = column().look === 'card' && x.S.undo.length === steps + 2;
 		const open2 = x.w.dialogs[x.w.dialogs.length - 1] === box.dialog && x.S.box !== null;
 
 		x.model.undo();
-		const one = column().variant === undefined && column().size === '25';
+		const one = column().look === undefined && column().size === '25';
 		x.model.undo();
 		const two = column().size === '50';
 
@@ -665,13 +665,13 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 {
 	/** A column and a row with settings of every kind: one with a value for each width alone, two of them, the strips that are pictures, a strip that is none, and a word */
 	const attrs = {
-		'section-col' : schema( 'Column', 'columns-3', 'none', { variants : [], standard : 'regular', attributes : {
+		'section-col' : schema( 'Column', 'columns-3', 'none', { looks : [], standard : 'regular', attributes : {
 			id : { type : 'id', label : 'Id', hint : '', default : '' },
 			size : { type : 'choice', label : 'Width', hint : '', default : '100', options : [ '25', '50', '100' ], optionLabels : null, responsive : true },
 			align : { type : 'choice', label : 'Align', hint : '', default : 'start', options : [ 'start', 'center', 'end' ], optionLabels : { start : 'Start', center : 'Centre', end : 'End' }, responsive : true },
 			hide : { type : 'choice', label : 'Hide', hint : '', default : 'off', options : [ 'off', 'on' ], optionLabels : { off : 'Off', on : 'On' }, responsive : true },
 		} } ),
-		'section-row' : schema( 'Row', 'rows-2', 'none', { variants : [], standard : 'regular', attributes : {
+		'section-row' : schema( 'Row', 'rows-2', 'none', { looks : [], standard : 'regular', attributes : {
 			id : { type : 'id', label : 'Id', hint : '', default : '' },
 			reverse : { type : 'choice', label : 'Reverse', hint : '', default : 'off', options : [ 'off', 'on' ], optionLabels : { off : 'Off', on : 'On' }, responsive : true },
 			halign : { type : 'choice', label : 'Across', hint : '', default : 'start', options : [ 'start', 'center', 'end', 'between' ], optionLabels : { start : 'Start', center : 'Centre', end : 'End', between : 'Between' }, responsive : false },

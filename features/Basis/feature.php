@@ -31,7 +31,7 @@ return [
 				'en_US' => 'A section of the page, with [section-row]s of [section-col]s; ground, image, picture on or off, dim and height are its own.',
 				'de_DE' => 'Ein Abschnitt der Seite, mit [section-row]-Zeilen aus [section-col]-Spalten; Grund, Bild, picture on oder off, Abdunkeln und Höhe sind seine eigenen.',
 			],
-			'[section-col variant="card"]' => [
+			'[section-col look="card"]' => [
 				'en_US' => 'A card, a column that is a surface of its own: ground and pad are its own, bleed lets a picture that is the first child reach the edge, and link makes the link of the title cover the whole card.',
 				'de_DE' => 'Eine Karte, eine Spalte als eigene Fläche: ground und pad sind ihre eigenen, bleed lässt ein Bild als erstes Kind bis an den Rand reichen, und link macht den Link des Titels zur ganzen Karte.',
 			],
@@ -222,8 +222,8 @@ return [
 				'de_DE' => 'Ein schmaler Abschnitt aus Titel und Text für eine Seite, die gelesen wird.',
 			],
 			'blocks/three-columns' => [
-				'en_US' => 'Three columns of cards, each a [section-col variant="card"] with a title and a text.',
-				'de_DE' => 'Drei Spalten aus Karten, jede ein [section-col variant="card"] mit Titel und Text.',
+				'en_US' => 'Three columns of cards, each a [section-col look="card"] with a title and a text.',
+				'de_DE' => 'Drei Spalten aus Karten, jede ein [section-col look="card"] mit Titel und Text.',
 			],
 			'blocks/header-line' => [
 				'en_US' => 'A header in one line: the logo, the menu and a button, built of a row and its columns.',

@@ -10,10 +10,10 @@
 .gallery-thumb { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--page-motion) ease; }
 .gallery-link:hover .gallery-thumb { transform: scale( 1.04 ); }
 .gallery-link:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 3px; }
-.gallery--variant-mat > .gallery-cell { padding: var(--page-space-2); border: var(--page-line) solid var(--brand-line); border-radius: var(--gallery-radius); background-color: var(--brand-ground-alt); }
-.gallery--variant-mat .gallery-link { border-radius: calc( var(--gallery-radius) / 2 ); }
-.gallery--variant-seamless { --gallery-gap: 0rem; --gallery-radius: 0rem; }
-.gallery--variant-seamless .gallery-link:focus-visible { z-index: 1; outline-offset: -3px; }
+.gallery--look-mat > .gallery-cell { padding: var(--page-space-2); border: var(--page-line) solid var(--brand-line); border-radius: var(--gallery-radius); background-color: var(--brand-ground-alt); }
+.gallery--look-mat .gallery-link { border-radius: calc( var(--gallery-radius) / 2 ); }
+.gallery--look-seamless { --gallery-gap: 0rem; --gallery-radius: 0rem; }
+.gallery--look-seamless .gallery-link:focus-visible { z-index: 1; outline-offset: -3px; }
 .gallery-view { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; color-scheme: dark; background: color-mix( in srgb, var(--brand-ground) 94%, transparent ); color: var(--brand-ink); opacity: 0; transition: opacity calc( var(--page-motion) * 1.5 ) ease; backdrop-filter: blur( 6px ); }
 .gallery-view.gallery-view-is-open { opacity: 1; }
 .gallery-view-stage { position: relative; display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 0; padding: 3.5rem .5rem 4.5rem; }

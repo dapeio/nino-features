@@ -559,7 +559,7 @@ check( 'the line a list writes for nothing to list is text: the entity of a word
 \Nino\Html::addFills( $appData, [ '[[/feature/events/state/upcoming]]' => 'Es stehen keine Termine an.' ], 'de_DE' );
 $appData['./nino/locales/current'] = 'de_DE';
 
-$columns = eventsRender( $appData, '[section-row][events limit="2"][section-col id="own" size="50" variant="card"][event-when .start end="end"][section-title .title tag="h3"][event-ics .slug][/section-col][/events][/section-row]' );
+$columns = eventsRender( $appData, '[section-row][events limit="2"][section-col id="own" size="50" look="card"][event-when .start end="end"][section-title .title tag="h3"][event-ics .slug][/section-col][/events][/section-row]' );
 check( 'the children are drawn once for each date, a column of Basis in a row: two columns, each with the chip, the title and the link of its date, and the id of a call inside is not repeated for the dates', count( eventsFind( $columns, '//div[contains(@class, "section-row")]/div[contains(@class, "section-col")]' ) ) === 2
 	&& count( eventsFind( $columns, '//div[contains(@class, "section-col")]/time[@class="event-when event-when--today"]/following-sibling::h3/following-sibling::a[@class="event-ics"]' ) ) === 2
 	&& eventsFind( $columns, '//h3' )[0]->textContent === 'Läuft' && eventsFind( $columns, '//h3' )[1]->textContent === 'Jetzt' && str_contains( $columns, ' id="' ) === false );

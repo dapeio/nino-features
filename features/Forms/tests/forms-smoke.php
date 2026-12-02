@@ -109,8 +109,8 @@ $group = \Nino\Components::groups( $appData )['form'] ?? [];
 check( 'the component is registered in its group, with a label in both languages, an icon of the table and a standard part',
 	( $schema['group'] ?? '' ) === 'form' && isset( $schema['label']['de_DE'], $schema['label']['en_US'] ) === true && ( $schema['icon'] ?? '' ) === 'text-cursor-input' && in_array( $schema['icon'], \Nino\Components::ICONS, true ) === true
 	&& ( $group['part'] ?? false ) === true );
-check( 'every attribute has a label in both languages, and the component has the two variants', array_filter( $schema['attributes'] ?? [], static fn( array $a ): bool => isset( $a['label']['de_DE'], $a['label']['en_US'] ) === false ) === []
-	&& array_keys( \Nino\Components::variants( $appData, 'form' )['variants'] ?? [] ) === [ 'regular', 'filled', 'line' ] );
+check( 'every attribute has a label in both languages, and the component has the two looks', array_filter( $schema['attributes'] ?? [], static fn( array $a ): bool => isset( $a['label']['de_DE'], $a['label']['en_US'] ) === false ) === []
+	&& array_keys( \Nino\Components::looks( $appData, 'form' )['looks'] ?? [] ) === [ 'regular', 'filled', 'line' ] );
 check( 'the group has the three tokens, and the standard part keeps the rule of mixing', array_map( static fn( array $token ): string => $token['kind'], $group['tokens'] ?? [] ) === [ 'form.gap' => 'space', 'form.radius' => 'length', 'form.size' => 'text' ]
 	&& \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/form/part/part.css' ), [ 'form' ] ) === [] );
 check( 'a tool offers it in the flow of a column', in_array( 'form', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true );
@@ -125,7 +125,7 @@ check( 'a block needs no form of its own: with none defined the form it draws is
 	\Nino\Form::forms( $appData )[0]['key'] === 'contact' && str_contains( $draw( \Nino\Blocks::get( $appData, 'contact-form' )['source'] ?? '' ), 'name="form" value="contact"' ) === true );
 
 $demo = $group['demo'] ?? '';
-check( 'the demo of the group is read without a note and draws the component, in the two variants and without one', $demo !== '' && substr_count( $draw( $demo ), 'class="form-submit"' ) === 3 );
+check( 'the demo of the group is read without a note and draws the component, in the two looks and without one', $demo !== '' && substr_count( $draw( $demo ), 'class="form-submit"' ) === 3 );
 check( 'the part is in the style bundle, in the layer of the components', str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.form-control' ) === true );
 
 $off = ninoSandbox( 'forms-off' );

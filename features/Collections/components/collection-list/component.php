@@ -8,7 +8,7 @@ return [
 	'in'         => [ 'flow', 'collection-filter' ],
 	'offers'     => [ 'flow' ],
 	'children'   => 'nodes',
-	'variants'   => [ 'check', 'numbered', 'plain' ],
+	'looks'      => [ 'check', 'numbered', 'plain' ],
 	'preview'    => 'text',
 	'attributes' => [
 		'sort'   => [ 'type' => 'string', 'default' => '', 'label' => [ 'de_DE' => 'Sortierung', 'en_US' => 'Sort' ], 'hint' => [ 'de_DE' => 'Felder mit Komma, ein Minus davor kehrt um: -date', 'en_US' => 'Fields with a comma, a minus in front reverses: -date' ] ],

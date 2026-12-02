@@ -55,9 +55,9 @@
 
 	/**
 	 *	Whether the look in use is a modal one: a look says so with the custom
-	 *	property --consent-modal set to 1 (the variant dialog of the standard part),
+	 *	property --consent-modal set to 1 (the look dialog of the standard part),
 	 *	which the part declares as 0. The script reads it where the banner stands,
-	 *	so the variant a theme chose is all it takes
+	 *	so the look a theme chose is all it takes
 	 *
 	 *	@param		{Element}		el
 	 *

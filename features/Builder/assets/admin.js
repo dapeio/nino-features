@@ -5911,7 +5911,7 @@
 		if( found === undefined )
 			return undefined;
 
-		// The words are the ones the schema gives: the label of the attribute and of the component, and of the variant - never the key
+		// The words are the ones the schema gives: the label of the attribute and of the component, and of the look - never the key
 		const node = nodeAt( abs ) ?? {};
 		const schema = node.n === undefined ? undefined : S.schemas[node.n];
 		const attribute = function( name ) { return schema !== undefined && schema.attributes[name] !== undefined ? localized( schema.attributes[name].label ) : name };
@@ -5926,8 +5926,8 @@
 			if( entry[0] === 'outside' || entry[0] === 'foreign' )
 				return word( 'finding/'+ entry[0], attribute( entry[1] ) );
 
-			if( entry[0] === 'variant' )
-				return schema === undefined || labelOfVariant( schema.variantLabels, entry[1] ) === '' ? word('finding/variant-plain') : word( 'finding/variant', variantLabel( schema, entry[1] ) );
+			if( entry[0] === 'look' )
+				return schema === undefined || labelOfLook( schema.lookLabels, entry[1] ) === '' ? word('finding/look-plain') : word( 'finding/look', lookLabel( schema, entry[1] ) );
 
 			if( entry[0] === 'unknown' )
 				return entry[2] === undefined ? word( 'finding/nofeature', component( entry[1] ) ) : word( 'finding/unknown', component( entry[1] ), localized( entry[2] ) );
@@ -5938,17 +5938,17 @@
 		return { text : found.map( say ).join(' '), state : 'warn' };
 	};
 
-	// The word of a variant: the label the register gives it, else the word of this panel for the standard one, else ''
-	const labelOfVariant = function( labels, variant ) {
+	// The word of a look: the label the register gives it, else the word of this panel for the standard one, else ''
+	const labelOfLook = function( labels, look ) {
 
-		if( labels !== undefined && labels !== null && labels[variant] !== undefined && labels[variant] !== null )
-			return localized( labels[variant] );
+		if( labels !== undefined && labels !== null && labels[look] !== undefined && labels[look] !== null )
+			return localized( labels[look] );
 
-		return Nino.content.getText( '/_admin/builder/variant/'+ variant );
+		return Nino.content.getText( '/_admin/builder/look/'+ look );
 	};
 
-	const variantLabel = function( schema, variant ) {
-		return labelOfVariant( schema.variantLabels, variant ) || variant;
+	const lookLabel = function( schema, look ) {
+		return labelOfLook( schema.lookLabels, look ) || look;
 	};
 
 	const actionsOf = function( rel, container, editable ) {
@@ -5978,19 +5978,19 @@
 		return list;
 	};
 
-	// The note at the right of an entry: the width of a column - the one every screen has - and the variant where it is not the standard one
+	// The note at the right of an entry: the width of a column - the one every screen has - and the look where it is not the standard one
 	const metaOf = function( node, schema ) {
 
 		const parts = [];
 		const width = schema.attributes.size !== undefined && schema.attributes.size.responsive === true ? widthsOf( ( node.a ?? {} ).size )[''] : '';
-		const variant = typeof ( node.a ?? {} ).variant === 'string' ? node.a.variant : '';
+		const look = typeof ( node.a ?? {} ).look === 'string' ? node.a.look : '';
 
 		// A share of the row is a number and says so; auto and fill are words of the schema, and not a share
 		if( width !== '' )
 			parts.push( /^\d+$/.test( width ) === true ? width+ ' %' : attrWord( schema.attributes.size, width ) );
 
-		if( variant !== '' && variant !== schema.standard )
-			parts.push( variantLabel( schema, variant ) );
+		if( look !== '' && look !== schema.standard )
+			parts.push( lookLabel( schema, look ) );
 
 		return parts.join(' · ');
 	};
@@ -6348,7 +6348,7 @@
 	const LOOP_PATTERNS = {
 		'collection-list'		: { a : { sort : 'title' }, c : [ { n : 'text', s : '.title', a : {}, c : null } ], words : {} },
 		'collection-table'	: { a : {}, c : [ { n : 'collection-col', s : '.title', a : { title : '~heading-title', rowhead : true }, c : null }, { n : 'collection-col', s : '.text', a : { title : '~heading-text' }, c : null } ], words : { 'heading-title' : 'Titel', 'heading-text' : 'Text' } },
-		'collection'				: { a : {}, c : [ { n : 'section-col', s : '', a : { size : '100 m:50', variant : 'card' }, c : [ { n : 'section-title', s : '.title', a : { tag : 'h3', size : 's' }, c : null }, { n : 'text', s : '.text', a : {}, c : null } ] } ], words : {} },
+		'collection'				: { a : {}, c : [ { n : 'section-col', s : '', a : { size : '100 m:50', look : 'card' }, c : [ { n : 'section-title', s : '.title', a : { tag : 'h3', size : 's' }, c : null }, { n : 'text', s : '.text', a : {}, c : null } ] } ], words : {} },
 	};
 	const LENGTHS = [ [ 'short', 3 ], [ 'line', 8 ], [ 'paragraph', 30 ], [ 'long', 80 ] ];
 	const LOREM = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum'.split( ' ' );
@@ -8595,17 +8595,17 @@
 		}
 	};
 
-	// The variant: the schema's and the ones the theme adds - a word of a variant that the theme does not have stays where it is, with the sentence of the register
-	const variantField = function( rel, node, schema, beside ) {
+	// The look: the schema's and the ones the theme adds - a word of a look that the theme does not have stays where it is, with the sentence of the register
+	const lookField = function( rel, node, schema, beside ) {
 
-		const given = typeof ( node.a ?? {} ).variant === 'string' ? node.a.variant : '';
-		const labelOf = function( variant ) { return variantLabel( schema, variant ) };
-		const options = [ { value : '', label : word( 'variant/standard', labelOf( schema.standard ) ) } ].concat( schema.variants.map( function( variant ) { return { value : variant, label : labelOf( variant ) } } ) );
+		const given = typeof ( node.a ?? {} ).look === 'string' ? node.a.look : '';
+		const labelOf = function( look ) { return lookLabel( schema, look ) };
+		const options = [ { value : '', label : word( 'look/standard', labelOf( schema.standard ) ) } ].concat( schema.looks.map( function( look ) { return { value : look, label : labelOf( look ) } } ) );
 
-		if( given !== '' && schema.variants.indexOf( given ) === -1 )
-			options.push( { value : given, label : word( 'variant/missing', given ) } );
+		if( given !== '' && schema.looks.indexOf( given ) === -1 )
+			options.push( { value : given, label : word( 'look/missing', given ) } );
 
-		return Nino.adminUi.selectField( { key : rel+ ':variant', label : schema.attributes.variant !== undefined ? localized( schema.attributes.variant.label ) : word( beside === true ? 'field/variant-component' : 'field/variant' ), options : options, value : given, onChange : function( value ) { setAttr( rel, 'variant', value === '' ? null : value ) } } );
+		return Nino.adminUi.selectField( { key : rel+ ':look', label : schema.attributes.look !== undefined ? localized( schema.attributes.look.label ) : word( beside === true ? 'field/look-component' : 'field/look' ), options : options, value : given, onChange : function( value ) { setAttr( rel, 'look', value === '' ? null : value ) } } );
 	};
 
 	// --- the properties of a component: the lightbox ----------------------------------------------------------------------------------
@@ -9428,7 +9428,7 @@
 		return rows;
 	};
 
-	// How it looks and where it stands: the variant and the settings of the schema - not what a call reads, which is its content, and not its id
+	// How it looks and where it stands: the look and the settings of the schema - not what a call reads, which is its content, and not its id
 	// What a sheet with variants says at a row of the look: that the value is the template's - for every variant - or the set of the variant that is edited, with the way back
 	const decorate = function( row, rel, names ) {
 
@@ -9446,9 +9446,9 @@
 		if( rel === 'root' && S.frame === false && variantOfBlock( rootAt() ) !== undefined )
 			rows.push( blockVariantField( rootAt() ) );
 
-		if( schema.variants.length > 0 ) {
-			rows.push( variantField( rel, node, schema, rows.length > 0 || typeof S.adapter.note === 'function' ) );
-			decorate( rows[rows.length - 1], rel, [ 'variant' ] );
+		if( schema.looks.length > 0 ) {
+			rows.push( lookField( rel, node, schema, rows.length > 0 || typeof S.adapter.note === 'function' ) );
+			decorate( rows[rows.length - 1], rel, [ 'look' ] );
 		}
 
 		const shown = Object.keys( schema.attributes ).filter( function( name ) {
@@ -9946,7 +9946,7 @@
 		return row;
 	};
 
-	// A section of a page, for the one who designs, as ONE flat list - no head over it, no section in it -: its id, the height, the variant, the ground, whether the picture behind it shows and, only
+	// A section of a page, for the one who designs, as ONE flat list - no head over it, no section in it -: its id, the height, the look, the ground, whether the picture behind it shows and, only
 	// where it does, the picture and whether it is dimmed. What the section has besides follows; the way into the editor of the blocks is a quiet button under the list. Where the picture does not show, what is
 	// about it is not drawn - it is there again, with the values it has, the moment the picture shows
 	const sectionRows = function( rel, plan, box ) {
@@ -9988,17 +9988,17 @@
 
 		push( attribute('height') );
 
-		// The variant of the block and of the component: where the look of a section begins
+		// The variant of the block and the look of the component: where the look of a section begins
 		const ofBlock = rel === 'root' && S.frame === false && variantOfBlock( rootAt() ) !== undefined;
 
 		if( ofBlock === true )
 			rows.push( blockVariantField( rootAt() ) );
 
-		if( schema.variants.length > 0 ) {
+		if( schema.looks.length > 0 ) {
 
-			// The title of the dialog says it is the section, so "Variant" is enough - unless the block has a variant of its own beside it, or the sheet says what each variant sets
-			rows.push( variantField( rel, node, schema, ofBlock === true || typeof S.adapter.note === 'function' ) );
-			decorate( rows[rows.length - 1], rel, [ 'variant' ] );
+			// The title of the dialog says it is the section, so "Look" is enough - unless the block has a variant of its own beside it, or the sheet says what each variant sets
+			rows.push( lookField( rel, node, schema, ofBlock === true || typeof S.adapter.note === 'function' ) );
+			decorate( rows[rows.length - 1], rel, [ 'look' ] );
 		}
 
 		push( attribute('ground') );
@@ -10148,7 +10148,7 @@
 			const plan = contentPlan( rel, reads );
 			const sections = [];
 
-			// A section of a page is one flat list for the one who designs: its id, the height, the variant, the ground and the picture behind it - no section, no head
+			// A section of a page is one flat list for the one who designs: its id, the height, the look, the ground and the picture behind it - no section, no head
 			const flat = S.level >= 2 && placing() === false && rootSide( now ) === 'page' && rel === 'root';
 
 			if( placing() === true ) {
@@ -10179,7 +10179,7 @@
 					sections.push( { key : 'look', label : word('box/look'), content : function() { return body( flatRows, 'look' ) } } );
 			}
 			else if( S.level >= 2 && lookRows( rel ).length > 0 )
-				sections.push( { key : 'look', label : word('box/look'), summary : variantSummary( now ), content : function() { return body( lookRows( rel ), 'look' ) } } );
+				sections.push( { key : 'look', label : word('box/look'), summary : lookSummary( now ), content : function() { return body( lookRows( rel ), 'look' ) } } );
 
 			if( flat === false && S.level >= 2 && advancedWants( rel ) === true )
 				sections.push( { key : 'advanced', label : word('box/advanced'), content : function() { return body( advancedRows( rel, box ) ) } } );
@@ -10358,7 +10358,7 @@
 
 	// --- the extended view: the tree of a block ---
 
-	const variantSummary = function( node ) {
+	const lookSummary = function( node ) {
 
 		const count = Object.keys( node.a ?? {} ).filter( function( name ) { return name !== 'id' } ).length;
 

@@ -127,7 +127,7 @@ check( 'every attribute is labelled in both languages, and the album is a choice
 $group = \Nino\Components::groups( $appData )['gallery'] ?? [];
 check( 'the group has a standard part, which keeps the rule of mixing, and two tokens', ( $group['part'] ?? false ) === true && \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/gallery/part/part.css' ), [ 'gallery' ] ) === []
 	&& array_map( static fn( array $token ): string => $token['kind'], $group['tokens'] ?? [] ) === [ 'gallery.gap' => 'space', 'gallery.radius' => 'length' ] );
-check( 'a tool offers it in a column, with the two looks as variants', in_array( 'gallery', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && $schema['variants'] === [ 'regular', 'mat', 'seamless' ] );
+check( 'a tool offers it in a column, with the two looks', in_array( 'gallery', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && $schema['looks'] === [ 'regular', 'mat', 'seamless' ] );
 check( 'the part is in the style bundle, and so is the overlay', str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.gallery-view' ) === true );
 check( 'the demo is read without a note', ( $group['demo'] ?? '' ) !== '' );
 $block = \Nino\Blocks::get( $appData, 'gallery-album' );
@@ -167,9 +167,9 @@ check( 'every link carries what the overlay reads: the large picture, its group,
 	&& str_contains( $trip, 'data-caption=""' ) === true );
 check( 'the second gallery of the same album on a page is a group of its own', str_contains( galleryDraw( $site, '[gallery album="trip"][gallery album="trip"]' ), 'data-lightbox="gallery-trip-2"' ) === true
 	&& str_contains( galleryDraw( $site, '[gallery album="trip"]' ), 'data-lightbox="gallery-trip-2"' ) === false );
-check( 'a count of columns of the choices wins, anything else is the album\'s own; a variant is a class', str_contains( galleryDraw( $site, '[gallery album="trip" columns="5"]' ), '--gallery-columns:5' ) === true
-	&& str_contains( galleryDraw( $site, '[gallery album="trip" columns="9"]' ), '--gallery-columns:3' ) === true && str_contains( galleryDraw( $site, '[gallery album="trip" variant="mat"]' ), 'class="gallery gallery--variant-mat"' ) === true
-	&& str_contains( galleryDraw( $site, '[gallery album="trip" variant="loud"]' ), 'class="gallery"' ) === true );
+check( 'a count of columns of the choices wins, anything else is the album\'s own; a look is a class', str_contains( galleryDraw( $site, '[gallery album="trip" columns="5"]' ), '--gallery-columns:5' ) === true
+	&& str_contains( galleryDraw( $site, '[gallery album="trip" columns="9"]' ), '--gallery-columns:3' ) === true && str_contains( galleryDraw( $site, '[gallery album="trip" look="mat"]' ), 'class="gallery gallery--look-mat"' ) === true
+	&& str_contains( galleryDraw( $site, '[gallery album="trip" look="loud"]' ), 'class="gallery"' ) === true );
 check( 'no album named is the first one, one that is none the same, and an album with no picture draws nothing', str_contains( galleryDraw( $site, '[gallery]' ), 'gallery-trip' ) === true
 	&& str_contains( galleryDraw( $site, '[gallery album="../x"]' ), 'gallery-trip' ) === true && str_contains( galleryDraw( $site, '[gallery album="wild\' onclick=\'x"]' ), 'onclick' ) === false );
 $none = gallerySite( $root, [ [ 'key' => 'empty', 'name' => 'Nothing yet', 'images' => [] ] ] );

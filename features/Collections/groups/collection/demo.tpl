@@ -2,7 +2,7 @@
 	[section-row]
 		[section-col]
 			[section-title tag="h2" size="m" text="A list"]
-			[collection-list /_placeholder variant="check" sort="title"][text .title][/collection-list]
+			[collection-list /_placeholder look="check" sort="title"][text .title][/collection-list]
 		[/section-col]
 	[/section-row]
 	[section-row]

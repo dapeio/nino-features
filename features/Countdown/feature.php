@@ -23,9 +23,9 @@ return [
 				'en_US' => 'Sets the sentence for afterwards, the date format in the letters of date() (F, M, l and D come in the words of the Text panel) and the sign between the parts (none, colon or dot).',
 				'de_DE' => 'Setzt den Satz für danach, das Datumsformat in den Buchstaben von date() (F, M, l und D kommen in den Wörtern des Panels Texte) und das Zeichen zwischen den Teilen (none, colon oder dot).',
 			],
-			'[countdown to="..." variant="tiles"]' => [
+			'[countdown to="..." look="tiles"]' => [
 				'en_US' => 'The look of the counter: plain (none), tiles or big.',
-				'de_DE' => 'Der Look des Zählers: schlicht (keiner), tiles oder big.',
+				'de_DE' => 'Der Stil des Zählers: schlicht (keiner), tiles oder big.',
 			],
 		],
 		'markup' => [

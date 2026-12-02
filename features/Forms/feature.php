@@ -14,9 +14,9 @@ return [
 				'en_US' => 'Draws that form; without a key, or with a key no form has, it draws the first form.',
 				'de_DE' => 'Zeichnet dieses Formular; ohne key oder mit einem Schlüssel, den kein Formular hat, zeichnet es das erste.',
 			],
-			'[form variant="line"]' => [
+			'[form look="line"]' => [
 				'en_US' => 'Draws the first form in the look "line" (fields are a rule under the words); "filled" gives tinted fields.',
-				'de_DE' => 'Zeichnet das erste Formular im Aussehen „line“ (die Felder sind eine Linie unter den Wörtern); „filled“ gibt getönte Felder.',
+				'de_DE' => 'Zeichnet das erste Formular im Stil „line“ (die Felder sind eine Linie unter den Wörtern); „filled“ gibt getönte Felder.',
 			],
 		],
 		'markup' => [

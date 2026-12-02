@@ -14,9 +14,9 @@ return [
 				'en_US' => 'Draws what it holds once for each element of the type, the fields read with .name; empty="…" is the text where there is none.',
 				'de_DE' => 'Zeichnet, was darin steht, einmal für jedes Element des Typs, die Felder mit .name gelesen; empty="…" ist der Text, wenn es keines gibt.',
 			],
-			'[collection-list /services variant="check"]' => [
-				'en_US' => 'A list with one row for each element, drawn from what it holds; the variants are check, numbered and plain.',
-				'de_DE' => 'Eine Liste mit einer Zeile je Element, gezeichnet aus dem, was darin steht; die Varianten sind check, numbered und plain.',
+			'[collection-list /services look="check"]' => [
+				'en_US' => 'A list with one row for each element, drawn from what it holds; the looks are check, numbered and plain.',
+				'de_DE' => 'Eine Liste mit einer Zeile je Element, gezeichnet aus dem, was darin steht; die Stile sind check, numbered und plain.',
 			],
 			'[collection-table /services caption="Prices"]' => [
 				'en_US' => 'A table with one row for each element and one cell in it for each collection-col; the box round it scrolls where the page is narrow.',

@@ -13,7 +13,7 @@ declare(strict_types=1);
  *											F. the draft: the page drawn from it with the trace, for the session that asked and for nobody else
  *											G. rights: every action wants the right and the token of the session, and a request that asks for nothing is not looked at
  *											H. insert block: the list of the dialog, every block put in with ids by the rule and its words and pictures, the rule that holds a new
- *											   block to the block it is, the tile of the dialog, the blocks that are left out and the hint of a variant
+ *											   block to the block it is, the tile of the dialog, the blocks that are left out and the hint of a look
  *											I. what is measured, which is printed and never held to a limit
 											   and the suite of the script of the panel, where node is
  *
@@ -308,7 +308,7 @@ check( 'the manifest is the one of a feature that is written for the kernel of N
 check( 'the right is /_admin/builder/manage, and the manual of the feature names the panel', \Nino\Modules\Builder::PERM === '/_admin/builder/manage' && str_contains( $manifest['manual']['panel']['Builder']['en_US'], '/_admin/builder/manage' ) === true );
 
 $words = [ 'de_DE' => require $feature. '/text/de_DE.php', 'en_US' => require $feature. '/text/en_US.php' ];
-$codes = [ 'unknown', 'gone', 'unreadable', 'tree', 'block', 'level', 'place', 'refused_free', 'refused_block', 'refused_ids', 'refused_copy', 'refused_id', 'refused_html', 'refused_check', 'refused_link', 'refused_value', 'refused_image', 'refused_variant', 'fixed', 'texts', 'key', 'locale', 'text', 'preview', 'changed', 'write', 'nothing', 'refused_source', 'variant', 'picture', 'picture_gone',
+$codes = [ 'unknown', 'gone', 'unreadable', 'tree', 'block', 'level', 'place', 'refused_free', 'refused_block', 'refused_ids', 'refused_copy', 'refused_id', 'refused_html', 'refused_check', 'refused_link', 'refused_value', 'refused_image', 'refused_look', 'fixed', 'texts', 'key', 'locale', 'text', 'preview', 'changed', 'write', 'nothing', 'refused_source', 'variant', 'picture', 'picture_gone',
 	'own_block', 'own_key', 'own_name', 'own_category', 'own_id', 'own_locked', 'own_html', 'own_foreign', 'own_address', 'own_picture', 'own_empty', 'own_long', 'own_taken', 'own_invalid', 'own_write',
 	'page_missing_name', 'page_invalid_uri', 'page_invalid_http_uri', 'page_missing_http_uri', 'page_reserved_http_uri', 'page_duplicate_uri', 'page_duplicate_http_uri', 'page_reserved_uri', 'page_http_uri_taken', 'page_invalid_template', 'page_reserved_template', 'page_template_exists' ];
 
@@ -1539,7 +1539,7 @@ $write = static function( string $name, string $tpl, array $words = [ 'title' =>
 $write( 'needs-lists', "[section-wrap id=\"lists\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n\t\t\t[collection-list]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]" );
 $write( 'evil-link', "[section-wrap id=\"evil\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[button ~label href=\"~href\"]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]", [ 'label' => 'Go', 'href' => 'javascript:alert(1)' ] );
 $write( 'sneaky', "[section-wrap id=\"sneaky\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n\t\t\t<script>alert(1)</script>\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]" );
-$write( 'has-band', "[section-wrap id=\"band\" variant=\"band\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]" );
+$write( 'has-band', "[section-wrap id=\"band\" look=\"band\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]" );
 $ignored = ninoWarnings();
 \Nino\Blocks::all( $site );
 $site['./nino/blocks/state'] = null;
@@ -1568,15 +1568,15 @@ $snapshot = builderSnapshot( $site );
 check( 'an address that runs a script is never offered - not in the dialog, not as a block, not put in by naming its key - and nothing is written',
 	in_array( 'evil-link', array_column( (array) ( $offered['blocks'] ?? [] ), 'key' ), true ) === false && $named === 404 && $asked >= 400 && builderSnapshot( $site ) === $snapshot );
 
-// the mix of the register has a standard variant of its own for the section, which a block of a theme that names another one does not find
-\Nino\Callbacks::registerCallback( $site, \Nino\Components::VARIANTS, static function( array &$appData, array $asked ): array {
-	return $asked['name'] === 'section-wrap' ? [ 'name' => 'section-wrap', 'variants' => array_merge( $asked['variants'], [ 'soft' ] ), 'standard' => 'soft', 'labels' => [ 'soft' => [ 'de_DE' => 'Weiche Fläche', 'en_US' => 'Soft surface' ] ] ] : $asked;
+// the mix of the register has a standard look of its own for the section, which a block of a theme that names another one does not find
+\Nino\Callbacks::registerCallback( $site, \Nino\Components::LOOKS, static function( array &$appData, array $asked ): array {
+	return $asked['name'] === 'section-wrap' ? [ 'name' => 'section-wrap', 'looks' => array_merge( $asked['looks'], [ 'soft' ] ), 'standard' => 'soft', 'labels' => [ 'soft' => [ 'de_DE' => 'Weiche Fläche', 'en_US' => 'Soft surface' ] ] ] : $asked;
 } );
 
-check( 'an entry of the dialog says what the block is and where it stands - and nothing of a theme in use or of a variant the mix has not got: no applied, no hint',
+check( 'an entry of the dialog says what the block is and where it stands - and nothing of a theme in use or of a look the mix has not got: no applied, no hint',
 	isset( $entries['has-band'] ) === true && array_key_exists( 'applied', $entries['has-band'] ) === false && array_key_exists( 'hint', $entries['has-band'] ) === false && $entries['has-band']['origin']['kind'] !== '' && array_key_exists( 'off', $entries['has-band'] ) === true );
 
-// a block of a theme that is not the active one - its variant is not in the mix - is a block like any other, whatever the step of permission: put in, drawn, saved,
+// a block of a theme that is not the active one - its look is not in the mix - is a block like any other, whatever the step of permission: put in, drawn, saved,
 // copied and taken back
 $bandSteps = [];
 $bandBase = (string) file_get_contents( builderFile( $site, 'page-home' ) );
@@ -1595,12 +1595,12 @@ foreach( [ 'design' => [ '/_admin/builder/manage', '/_admin/builder/design/*' ],
 	[ $copied ] = builderCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $copy['tree'], 'texts' => $copy['texts'], 'slots' => $copy['slots'], 'base' => $page['stamp'] ] );
 	[ , $page ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
 	[ $restored ] = builderCall( $site, 'builder/restore', [ 'base' => $page['stamp'] ] + [ 'template' => 'page-home' ] );
-	$bandSteps[$step] = [ $previewed, $saved, $copied, $restored, substr_count( (string) file_get_contents( builderFile( $site, 'page-home' ) ), 'variant="band"' ) ];
+	$bandSteps[$step] = [ $previewed, $saved, $copied, $restored, substr_count( (string) file_get_contents( builderFile( $site, 'page-home' ) ), 'look="band"' ) ];
 }
 
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $bandBase );
 
-check( 'a block of a theme that is not active - the variant its root names is not in the mix - is put in, drawn, saved, copied and taken back for the design and the development alike, and keeps its word',
+check( 'a block of a theme that is not active - the look its root names is not in the mix - is put in, drawn, saved, copied and taken back for the design and the development alike, and keeps its word',
 	$bandSteps === [ 'design' => [ 200, 200, 200, 200, 1 ], 'develop' => [ 200, 200, 200, 200, 1 ] ] );
 
 // every block of the starter pages is copied as the panel copies it - the hero reads the name of the contact page by a key of the kernel, which a copy reads too - and the
@@ -1825,9 +1825,9 @@ $registry = \Nino\Components::components( $site );
 $column = builderFind( $tree, static fn( array $node ): bool => ( $node['n'] ?? '' ) === 'section-col' && ( $node['a']['id'] ?? '' ) === 'start-1' ) ?? '';
 $source = (string) file_get_contents( builderFile( $site, 'page-home' ) );
 
-check( 'what the designer is told of the page: the schema of each component - its attributes with their types and options, its variants - what the register has against it, and the pages a link can name',
+check( 'what the designer is told of the page: the schema of each component - its attributes with their types and options, its looks - what the register has against it, and the pages a link can name',
 	isset( $open['schemas']['section-col']['attributes']['size'] ) === true && $open['schemas']['section-col']['attributes']['size']['responsive'] === true && $open['schemas']['section-col']['container'] === true && $open['schemas']['button']['source'] === 'text'
-	&& is_array( $open['findings'] ) === true && in_array( 'card', $open['schemas']['section-col']['variants'], true ) === true && $open['level'] === 2 && is_array( $open['links'] ) === true );
+	&& is_array( $open['findings'] ) === true && in_array( 'card', $open['schemas']['section-col']['looks'], true ) === true && $open['level'] === 2 && is_array( $open['links'] ) === true );
 
 // the words of a new text are the panel's own in each language of the site, so that a component put in while the page is written in English is called in English
 $panelText = static fn( string $locale ): string => (string) ( ( require $feature. '/text/'. $locale. '.php' )['[[/_admin/builder/new/text]]'] ?? '' );
@@ -1873,47 +1873,47 @@ $answers = [ $new, builderCall( $site, 'builder/save', [ 'template' => 'page-hom
 
 check( 'a value the register has something against - one the attribute does not take, an attribute it does not have - is refused, and nothing is written', $answers === [ 403, 403 ] && builderSnapshot( $site ) === $before );
 
-// a variant nobody knows is a hint and never a refusal, for the step of the design and the one of the development alike: the call keeps its word, the page draws the standard
-$variantSaved = [];
-$variantStatus = [];
+// a look nobody knows is a hint and never a refusal, for the step of the design and the one of the development alike: the call keeps its word, the page draws the standard
+$lookSaved = [];
+$lookStatus = [];
 
-foreach( [ 'designer-variant@example.com' => [ '/_admin/builder/manage', '/_admin/builder/design/*' ], 'developer-variant@example.com' => [ '/*' ] ] as $mail => $perms ) {
+foreach( [ 'designer-look@example.com' => [ '/_admin/builder/manage', '/_admin/builder/design/*' ], 'developer-look@example.com' => [ '/*' ] ] as $mail => $perms ) {
 
 	builderAccount( $site, $mail, $perms );
 	\Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
 	[ , $fresh ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
-	[ $variantStatus[] ] = builderCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => builderEdit( $fresh['tree'], $column, static function( array $node ): array {
-		$node['a']['variant'] = 'nothing-like-it';
+	[ $lookStatus[] ] = builderCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => builderEdit( $fresh['tree'], $column, static function( array $node ): array {
+		$node['a']['look'] = 'nothing-like-it';
 		return $node;
 	} ), 'texts' => [], 'base' => $fresh['stamp'] ] );
-	$variantSaved[] = (string) file_get_contents( builderFile( $site, 'page-home' ) );
+	$lookSaved[] = (string) file_get_contents( builderFile( $site, 'page-home' ) );
 }
 
-check( 'a variant that nobody knows is a hint and never a refusal, for the one who designs and the one who develops: it is saved as it is written, and the page draws the standard variant',
-	$variantStatus === [ 200, 200 ] && str_contains( $variantSaved[0], 'variant="nothing-like-it"' ) === true && str_contains( $variantSaved[1], 'variant="nothing-like-it"' ) === true && str_contains( \Nino\Html::renderSource( $site, $variantSaved[1] ), 'nothing-like-it' ) === false );
+check( 'a look that nobody knows is a hint and never a refusal, for the one who designs and the one who develops: it is saved as it is written, and the page draws the standard look',
+	$lookStatus === [ 200, 200 ] && str_contains( $lookSaved[0], 'look="nothing-like-it"' ) === true && str_contains( $lookSaved[1], 'look="nothing-like-it"' ) === true && str_contains( \Nino\Html::renderSource( $site, $lookSaved[1] ), 'nothing-like-it' ) === false );
 
-builderAccount( $site, 'designer-after-variant@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+builderAccount( $site, 'designer-after-look@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
 
-// a variant has the form and the length of a word of the register: another is refused with a sentence of its own, unless it stood in the template
+// a look has the form and the length of a word of the register: another is refused with a sentence of its own, unless it stood in the template
 [ , $page ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
 $shaped = [];
 
 foreach( [ 'Band', 'a b', str_repeat( 'a', 41 ), '[[/x]]' ] as $word )
 	$shaped[] = builderCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => builderEdit( $page['tree'], $column, static function( array $node ) use ( $word ): array {
-		$node['a']['variant'] = $word;
+		$node['a']['look'] = $word;
 		return $node;
 	} ), 'texts' => [], 'base' => $page['stamp'] ] );
 
-\Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', str_replace( 'id="start-1" size="100 m:50" variant="card"', 'id="start-1" size="100 m:50" variant="Odd Word"', $after ) );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', str_replace( 'id="start-1" size="100 m:50" look="card"', 'id="start-1" size="100 m:50" look="Odd Word"', $after ) );
 [ , $stood ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
 [ $kept ] = builderCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => builderEdit( $stood['tree'], $column, static function( array $node ): array {
 	$node['a']['size'] = '100 m:33';
 	return $node;
 } ), 'texts' => [], 'base' => $stood['stamp'] ] );
 
-check( 'a variant that is no word of the register - capitals, a blank, more than a name may have - is refused with a sentence of its own and one that stood in the template stays',
-	array_column( $shaped, 0 ) === [ 403, 403, 403, 403 ] && $shaped[0][1]['code'] === 'builder_refused_variant' && $shaped[2][1]['code'] === 'builder_refused_variant' && $kept === 200 && str_contains( (string) file_get_contents( builderFile( $site, 'page-home' ) ), 'variant="Odd Word"' ) === true );
+check( 'a look that is no word of the register - capitals, a blank, more than a name may have - is refused with a sentence of its own and one that stood in the template stays',
+	array_column( $shaped, 0 ) === [ 403, 403, 403, 403 ] && $shaped[0][1]['code'] === 'builder_refused_look' && $shaped[2][1]['code'] === 'builder_refused_look' && $kept === 200 && str_contains( (string) file_get_contents( builderFile( $site, 'page-home' ) ), 'look="Odd Word"' ) === true );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
 
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', str_replace( 'id="start-3" size="100 m:33"', 'id="start-3" size="777"', $after ) );
@@ -2422,13 +2422,13 @@ check( 'the two steps and the right to develop are words in the roles tab, in th
 	array_filter( array_merge( ...array_values( $labels ) ), static fn( string $label ): bool => $label === '' || str_contains( $label, '/' ) === true || str_contains( $label, '[[' ) === true ) === [] && $labels['en_US'] !== $labels['de_DE'] && count( array_unique( $actions ) ) === 3
 	&& array_filter( $actions, static fn( string $key ): bool => isset( $panelWords['en_US']['[['. $key. ']]'], $panelWords['de_DE']['[['. $key. ']]'] ) === false ) === [] );
 
-// the words of a variant are the register's: what a callback says of a variant is what the panel is told, and a variant with no label has none
-\Nino\Callbacks::registerCallback( $site, \Nino\Components::VARIANTS, static function( array &$appData, array $asked ): array {
+// the words of a look are the register's: what a callback says of a look is what the panel is told, and a look with no label has none
+\Nino\Callbacks::registerCallback( $site, \Nino\Components::LOOKS, static function( array &$appData, array $asked ): array {
 	return $asked['name'] === 'section-col' ? $asked + [ 'labels' => [ 'card' => [ 'en_US' => 'Card', 'de_DE' => 'Karte' ] ] ] : $asked;
 } );
 [ , $open ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
 
-check( 'the variants of a component come with the labels the register has for them, and a variant that has none is a word without a label', ( $open['schemas']['section-col']['variantLabels']['card']['de_DE'] ?? '' ) === 'Karte' && isset( $open['schemas']['section-col']['variantLabels']['regular'] ) === false );
+check( 'the looks of a component come with the labels the register has for them, and a look that has none is a word without a label', ( $open['schemas']['section-col']['lookLabels']['card']['de_DE'] ?? '' ) === 'Karte' && isset( $open['schemas']['section-col']['lookLabels']['regular'] ) === false );
 
 // the stamp and the last state hold for the designer as they do for everybody: a page that was changed meanwhile is a 409, and the last state comes back
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $source );
@@ -2453,7 +2453,7 @@ $blockAt = (string) builderAt( $tree, 'start' );
 [ , $previewed ] = builderCall( $site, 'builder/preview', [ 'template' => 'page-home', 'tree' => $tree, 'texts' => [], 'look' => [ 'block' => $blockAt, 'node' => $column ], 'page' => '' ] );
 
 check( 'the notation of the block is the template as it is written and that of a component is its first line, for the draft - the answer of the draft of this panel has none, that is for the editor of the blocks - and a position that names no call says nothing',
-	$status === 200 && str_contains( (string) file_get_contents( builderFile( $site, 'page-home' ) ), $written['notation']['block'] ) === true && $written['notation']['node'] === '[section-col id="start-1" size="100 m:33" variant="card"]' && $previewed['notation'] === []
+	$status === 200 && str_contains( (string) file_get_contents( builderFile( $site, 'page-home' ) ), $written['notation']['block'] ) === true && $written['notation']['node'] === '[section-col id="start-1" size="100 m:33" look="card"]' && $previewed['notation'] === []
 	&& builderNotation( $site, $tree, [ 'block' => '0', 'node' => '99.9' ] )[1]['notation'] === [] );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -2480,7 +2480,7 @@ foreach( $numbers as $name => $ms )
 check( 'the times are told, none is held to a limit: the machines the suite runs on differ', count( $numbers ) === 4 );
 
 // the lightbox is for whoever may change the content what the server lets that account write: the account that holds the content step and nothing above it cannot write, by any
-// route the lightbox has, a look (a variant, a width), an id, a fixed text, the source of a value or the markup of a call - save and preview both refuse, and nothing is written -
+// route the lightbox has, a look (the word of the component, a width), an id, a fixed text, the source of a value or the markup of a call - save and preview both refuse, and nothing is written -
 // and writes the words of the page
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', (string) file_get_contents( __DIR__. '/fixtures/pages/page-home.tpl' ) );
 builderAccount( $site, 'lightbox-content@example.com', [ '/_admin/builder/manage', '/_admin/builder/content/*' ] );
@@ -2492,7 +2492,7 @@ $attribute = static fn( string $at, string $name, string $value ): array => buil
 	return $node;
 } );
 $edits = [
-	'a variant'				=> $attribute( $column, 'variant', 'plain' ),
+	'a look'				=> $attribute( $column, 'look', 'plain' ),
 	'a width'					=> $attribute( $column, 'size', '100 m:50' ),
 	'an id'						=> $attribute( $column, 'id', 'start-9' ),
 	'a fixed text'		=> $attribute( $heading, 'text', 'Fixed' ),
@@ -2541,7 +2541,7 @@ foreach( [ 'content' => [ '/_admin/builder/manage', '/_admin/builder/content/*' 
 		$shared = $open['shared'] ?? [];
 		$used = $open['uses'] ?? [];
 		$mixed = builderEdit( $open['tree'], builderFind( $open['tree'], static fn( array $node ): bool => ( $node['a']['id'] ?? '' ) === 'start-1' ) ?? '', static function( array $node ): array {
-			$node['a']['variant'] = 'plain';
+			$node['a']['look'] = 'plain';
 			return $node;
 		} );
 		$before = builderSnapshot( $site );

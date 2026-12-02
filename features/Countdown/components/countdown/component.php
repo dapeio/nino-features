@@ -8,7 +8,7 @@ return [
 	'in'         => [ 'flow' ],
 	'source'     => 'none',
 	'preview'    => 'block',
-	'variants'   => [ 'tiles', 'big' ],
+	'looks'      => [ 'tiles', 'big' ],
 	'labels'     => [
 		'regular' => [ 'de_DE' => 'Schlicht', 'en_US' => 'Plain' ],
 		'tiles'   => [ 'de_DE' => 'Kacheln', 'en_US' => 'Tiles' ],

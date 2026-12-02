@@ -14,9 +14,9 @@ return [
 				'en_US' => 'Draws every link that is not hidden as a row of icons in the order of the field Position; only="instagram,youtube" takes only these, exclude="telegram" leaves some out.',
 				'de_DE' => 'Zeichnet alle nicht ausgeblendeten Links als Reihe von Icons in der Reihenfolge des Felds Position; only="instagram,youtube" nimmt nur diese, exclude="telegram" lässt welche weg.',
 			],
-			'[social show="both" size="large" variant="badges"]' => [
-				'en_US' => 'show chooses icon, text (the name alone) or both; size is regular, small or large; variant is badges (a round ground behind each icon) or outline (a ring round it), and none is plain.',
-				'de_DE' => 'show wählt icon, text (nur der Name) oder both; size ist regular, small oder large; variant ist badges (ein runder Grund hinter jedem Icon) oder outline (ein Ring darum), keine Angabe ist schlicht.',
+			'[social show="both" size="large" look="badges"]' => [
+				'en_US' => 'show chooses icon, text (the name alone) or both; size is regular, small or large; look is badges (a round ground behind each icon) or outline (a ring round it), and none is plain.',
+				'de_DE' => 'show wählt icon, text (nur der Name) oder both; size ist regular, small oder large; look ist badges (ein runder Grund hinter jedem Icon) oder outline (ein Ring darum), keine Angabe ist schlicht.',
 			],
 			'[social-link profile="instagram" show="both"]' => [
 				'en_US' => 'One link with icon and name, for running text; profile is the id of an element of the type, and a profile that is none draws nothing.',

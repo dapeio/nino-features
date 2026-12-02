@@ -26,7 +26,7 @@ namespace Nino\Modules {
 	 *										output phase draws it at the start of the body, so
 	 *										that a project cannot leave it out of a frame it
 	 *										wrote, and a page that is a draft preview has none.
-	 *										Its look is the variant the theme chose for the
+	 *										Its look is the one the theme chose for the
 	 *										component. The button that opens the choice again is
 	 *										the component consent-settings, which a page, a block
 	 *										and the section of the privacy policy put where they
@@ -135,7 +135,7 @@ namespace Nino\Modules {
 				// A banner in the flow of a preview is shown; the one of a page waits for the script
 				'[[hidden]]'		=> $args['inline'] === '1' ? '' : ' hidden',
 				// The dialog holds the page and is a dialog; the bar and the box are a notice that leaves the page as it is
-				'[[role]]'			=> ( $args['variant'] ?? '' ) === 'dialog' ? 'dialog' : 'region',
+				'[[role]]'			=> ( $args['look'] ?? '' ) === 'dialog' ? 'dialog' : 'region',
 				'[[cookie]]'		=> \Nino\Components::escape( $cookieName ),
 				'[[days]]'			=> (string) $days,
 				'[[policy]]'		=> $policy,

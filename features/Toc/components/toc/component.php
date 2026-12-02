@@ -7,7 +7,7 @@ return [
 	'icon'       => 'list',
 	'in'         => [ 'flow' ],
 	'preview'    => 'text',
-	'variants'   => [ 'numbered', 'box' ],
+	'looks'      => [ 'numbered', 'box' ],
 	'labels'     => [
 		'regular'  => [ 'de_DE' => 'Linie', 'en_US' => 'Line' ],
 		'numbered' => [ 'de_DE' => 'Nummeriert', 'en_US' => 'Numbered' ],

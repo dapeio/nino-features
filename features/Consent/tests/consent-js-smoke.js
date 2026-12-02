@@ -216,7 +216,7 @@ function page( elements, options ) {
 		dispatchEvent : function() {},
 		requestAnimationFrame : function() {},
 		setTimeout : function( fn ) { timeouts.push( fn ); return timeouts.length },
-		// The look is modal where the page says --consent-modal: 1, as the variant dialog of the part does
+		// The look is modal where the page says --consent-modal: 1, as the look dialog of the part does
 		getComputedStyle : function() { return { getPropertyValue : function( name ) { return name === '--consent-modal' && options.modal === true ? ' 1' : '' } } },
 	};
 	sandbox.window = sandbox;

@@ -50,18 +50,18 @@ check( 'the component is in its group, labelled in both languages, with an icon 
 	&& ( \Nino\Components::groups( $appData )['toc']['part'] ?? false ) === true );
 $part = (string) file_get_contents( $dir. '/groups/toc/part/part.css' );
 check( 'the standard part keeps the rule of mixing and is in the style bundle', \Nino\Components::partProblems( $part, [ 'toc' ] ) === [] && str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.toc-link' ) === true );
-check( 'a tool offers it in a column; it has the variants numbered and box and three tokens of the group', in_array( 'toc', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true
-	&& array_keys( \Nino\Components::variants( $appData, 'toc' )['variants'] ) === [ 'regular', 'numbered', 'box' ] && array_map( static fn( array $token ): string => $token['kind'], \Nino\Components::groups( $appData )['toc']['tokens'] ?? [] ) === [ 'toc.indent' => 'space', 'toc.gap' => 'space', 'toc.space' => 'space' ] );
+check( 'a tool offers it in a column; it has the looks numbered and box and three tokens of the group', in_array( 'toc', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true
+	&& array_keys( \Nino\Components::looks( $appData, 'toc' )['looks'] ) === [ 'regular', 'numbered', 'box' ] && array_map( static fn( array $token ): string => $token['kind'], \Nino\Components::groups( $appData )['toc']['tokens'] ?? [] ) === [ 'toc.indent' => 'space', 'toc.gap' => 'space', 'toc.space' => 'space' ] );
 
 $html = $draw( '[toc]' );
 check( 'it draws a nav that is hidden, named by its title, with an empty list for the script to fill and the data the script reads',
 	str_starts_with( $html, '<nav class="toc" data-toc-levels="2,3" data-toc-within="" data-toc-anchors="1"' ) === true && str_contains( $html, 'aria-labelledby="toc-title" hidden>' ) === true
 	&& str_contains( $html, '<h2 class="toc-title" id="toc-title">On this page</h2><ol class="toc-list"></ol></nav>' ) === true && str_contains( $html, '[[' ) === false );
 check( 'without JavaScript nothing is drawn: the nav is written hidden and the part keeps it so', str_contains( $html, ' hidden>' ) === true && preg_match( '/\.toc\[hidden\]\s*\{\s*display:\s*none/', $part ) === 1 );
-$shaped = $draw( '[toc levels="3" within="#article" title="Mine" sticky variant="numbered"]' );
-check( 'levels, the element it is taken from and the title are what the call says, and sticky and the variant are classes of the register',
-	str_contains( $shaped, 'class="toc toc--sticky toc--variant-numbered" data-toc-levels="3" data-toc-within="#article"' ) === true && str_contains( $shaped, '>Mine</h2>' ) === true
-	&& str_contains( $draw( '[toc variant="box"]' ), 'class="toc toc--variant-box"' ) === true );
+$shaped = $draw( '[toc levels="3" within="#article" title="Mine" sticky look="numbered"]' );
+check( 'levels, the element it is taken from and the title are what the call says, and sticky and the look are classes of the register',
+	str_contains( $shaped, 'class="toc toc--sticky toc--look-numbered" data-toc-levels="3" data-toc-within="#article"' ) === true && str_contains( $shaped, '>Mine</h2>' ) === true
+	&& str_contains( $draw( '[toc look="box"]' ), 'class="toc toc--look-box"' ) === true );
 check( 'levels outside the options and an empty title are the default and the word of the project', str_contains( $draw( '[toc levels="2,3,4,5" title=""]' ), 'data-toc-levels="2,3"' ) === true && str_contains( $draw( '[toc title=""]' ), '>On this page</h2>' ) === true );
 
 // What lands in the markup is text: the selector, the title and the word of the anchor

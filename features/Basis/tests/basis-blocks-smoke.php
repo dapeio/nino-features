@@ -141,7 +141,7 @@ check( 'the eight blocks of basis are listed, all of basis and made of its compo
 	&& \Nino\Blocks::rejected( $appData ) === [] && ninoWarnings() === [] );
 check( 'they are listed by category and rank, the header and the footer last, each with its words in both languages', array_column( $all, 'category' ) === [ 'intro', 'intro', 'intro', 'content', 'content', 'content', 'header', 'footer' ]
 	&& array_unique( array_map( static fn( array $block ): string => implode( ',', array_keys( $block['name'] ) ), $all ) ) === [ 'hero-full' => 'de_DE,en_US' ] );
-check( 'a variant the block names is told, with the component that has it', $all['three-columns']['variants'] === [ 'section-col' => [ 'card' ] ] && $all['hero-full']['variants'] === [] );
+check( 'a look the block names is told, with the component that has it', $all['three-columns']['looks'] === [ 'section-col' => [ 'card' ] ] && $all['hero-full']['looks'] === [] );
 
 $bytes = 0;
 $tight = true;
@@ -300,5 +300,47 @@ echo "\nC. The three roots\n";
 $wraps = \Nino\Blocks::wraps( $appData );
 ksort( $wraps );
 check( 'the roots of a block that the feature Basis says are three, each with its side: the section of a page, the header and the footer', $wraps === [ 'footer-wrap' => 'footer', 'header-wrap' => 'header', 'section-wrap' => 'page' ] );
+
+// --- D. the templates of every feature of the run -------------------------------------------------------
+
+echo "\nD. The templates that a feature puts into a block, a demo or a project\n";
+
+// The templates of every feature in the run, read with the components of all of them registered: a call of a component that
+// names the word variant is foreign to the register - the look of a component is look - and a block that writes it is refused; a name
+// that is no component of the run comes back unknown and would let the word pass, so it is a finding of its own
+$listed = [];
+
+foreach( glob( NINO_FEATURES_DIR. '/*/feature.php' ) ?: [] as $manifest )
+	$listed[] = '\\Nino\\Modules\\'. basename( dirname( $manifest ) );
+
+$every = blocksSite();
+$every['/nino/modules'] = $listed;
+unset( $every['./nino/features/listed'] );
+\Nino\Features::registerComponents( $every );
+
+$templates = array_merge( glob( NINO_FEATURES_DIR. '/*/blocks/*/block.tpl' ) ?: [], glob( NINO_FEATURES_DIR. '/*/groups/*/demo.tpl' ) ?: [], glob( NINO_FEATURES_DIR. '/*/install/templates/*.tpl' ) ?: [] );
+$foreign = [];
+
+foreach( $templates as $template ) {
+
+	$notes = [];
+	$found = \Nino\Components::check( $every, \Nino\Markup::parse( (string) file_get_contents( $template ), \Nino\Components::containers( $every ), $notes ) );
+
+	foreach( $found as $list )
+		foreach( $list as $finding )
+			if( ( $finding['code'] === \Nino\Components::CODE_FOREIGN && $finding['detail'] === 'variant' ) || $finding['code'] === \Nino\Components::CODE_UNKNOWN )
+				$foreign[] = substr( $template, strlen( NINO_FEATURES_DIR ) + 1 ). ' ('. $finding['code']. ')';
+}
+
+$probe = static function( string $attribute ) use ( $every ): int {
+
+	$notes = [];
+	$found = \Nino\Components::check( $every, \Nino\Markup::parse( '[section-col '. $attribute. '="card"]x[/section-col]', \Nino\Components::containers( $every ), $notes ) );
+
+	return count( array_filter( $found, static fn( array $list ): bool => in_array( [ 'code' => \Nino\Components::CODE_FOREIGN, 'detail' => 'variant' ], $list, true ) ) );
+};
+
+check( 'every block.tpl, demo.tpl and install template of the run is read, and none of them writes variant on a component or names a component the run lacks'. ( $foreign === [] ? '' : ' - '. implode( ', ', $foreign ) ),
+	count( $templates ) > 0 && $foreign === [] && $probe( 'variant' ) === 1 && $probe( 'look' ) === 0 );
 
 ninoDone( $appData );

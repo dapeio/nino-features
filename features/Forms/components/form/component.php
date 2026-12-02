@@ -8,7 +8,7 @@ return [
 	'in'         => [ 'flow' ],
 	'source'     => 'none',
 	'preview'    => 'block',
-	'variants'   => [ 'filled', 'line' ],
+	'looks'      => [ 'filled', 'line' ],
 	'labels'     => [
 		'regular' => [ 'de_DE' => 'Umrandet', 'en_US' => 'Boxed' ],
 		'filled'  => [ 'de_DE' => 'Getönt', 'en_US' => 'Filled' ],

@@ -181,6 +181,36 @@ check( 'every group has its group.php, which the kernel reads, and is the group 
 check( 'the part of every group keeps the rule of mixing'. $what( $parts ), $parts === [] );
 check( 'every group has a demo'. $what( $demos ), $demos === [] );
 
+// The looks of a component are classes of the register: name--look-word. The part of its group styles each of them, and no selector of it
+// names a look the schema lacks or the old word - read from the register after registering, not from component.php
+$selectors = [];
+
+foreach( $features as $feature )
+	foreach( (array) glob( $feature['dir']. '/groups/*', GLOB_ONLYDIR ) as $folder ) {
+
+		$where = $feature['name']. ' ['. basename( (string) $folder ). ']';
+		$names = $byGroup[$feature['name']. '/'. basename( (string) $folder )] ?? [];
+		$css = is_file( $folder. '/part/part.css' ) === true ? (string) file_get_contents( $folder. '/part/part.css' ) : '';
+		$styled = [];
+
+		preg_match_all( '/\.([a-z0-9]+(?:-[a-z0-9]+)*)--(look|variant)-([a-z0-9]+(?:-[a-z0-9]+)*)/', $css, $found, PREG_SET_ORDER );
+
+		foreach( $found as [ $selector, $name, $kind, $word ] ) {
+
+			if( $kind !== 'look' || in_array( $name, $names, true ) === false || array_key_exists( $word, \Nino\Components::looks( $appData, $name )['looks'] ) === false )
+				$selectors[] = $where. ' '. $selector;
+			else
+				$styled[$name][$word] = true;
+		}
+
+		foreach( $names as $name )
+			foreach( array_diff( array_keys( \Nino\Components::looks( $appData, $name )['looks'] ), [ 'regular' ] ) as $word )
+				if( isset( $styled[$name][$word] ) === false )
+					$selectors[] = $where. ' has no selector for the look '. $name. '--look-'. $word;
+	}
+
+check( 'every look of a component has a selector in the part of its group, and every selector of a look is a look of a component of that group'. $what( $selectors ), $selectors === [] );
+
 echo "\nBlocks\n";
 
 $blocks = \Nino\Blocks::all( $appData );

@@ -2,13 +2,13 @@
 declare(strict_types=1);
 
 // The banner. It has no `in`: no tool offers it and no page writes it - the output phase draws it (Consent::callbackBanner())
-// and the theme chooses its look, the variant that stands where nobody names one
+// and the theme chooses its look, the one that stands where nobody names one
 return [
 	'group'      => 'consent',
 	'label'      => [ 'de_DE' => 'Einwilligungs-Banner', 'en_US' => 'Consent banner' ],
 	'icon'       => 'text',
 	'preview'    => 'block',
-	'variants'   => [ 'box', 'dialog' ],
+	'looks'      => [ 'box', 'dialog' ],
 	'labels'     => [
 		'regular' => [ 'de_DE' => 'Leiste', 'en_US' => 'Bar' ],
 		'box'    => [ 'de_DE' => 'Kasten', 'en_US' => 'Box' ],

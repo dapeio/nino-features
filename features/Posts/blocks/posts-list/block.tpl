@@ -6,7 +6,7 @@
 	[/section-row]
 	[section-row]
 		[posts /_placeholder]
-			[section-col size="100 m:50 l:33" variant="card" link]
+			[section-col size="100 m:50 l:33" look="card" link]
 				[text .date size="s"]
 				[section-title .title href=".link" tag="h3" size="s"]
 				[text .text size="s"]

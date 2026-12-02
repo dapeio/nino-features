@@ -439,7 +439,7 @@ namespace Nino\Modules {
 
 		/**
 		 *	Replace collection-list: a list with one row for each element, the children of the call in it. The marker of the
-		 *	row is a variant: a check, a number or none
+		 *	row is a look: a check, a number or none
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$args					The arguments made ready by the register
@@ -458,7 +458,7 @@ namespace Nino\Modules {
 			if( $rows === '' )
 				return self::_empty( $args );
 
-			return \Nino\Components::fill( $appData, 'collection-list', $args, $rows, [ '[[tag]]' => $args['variant'] === 'numbered' ? 'ol' : 'ul' ] );
+			return \Nino\Components::fill( $appData, 'collection-list', $args, $rows, [ '[[tag]]' => $args['look'] === 'numbered' ? 'ol' : 'ul' ] );
 		}
 
 		/**

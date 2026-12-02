@@ -9,7 +9,7 @@
 	[/section-row]
 	[section-row]
 		[posts]
-			[section-col size="100 m:50 l:33" variant="card" link]
+			[section-col size="100 m:50 l:33" look="card" link]
 				[image .image ratio="16-9"]
 				[text .date size="s"]
 				[section-title .title href=".url" tag="h3" size="s"]

@@ -29,12 +29,12 @@
 .form .form-message[data-form-outcome]:not([tabindex]) { display: none; }
 .form:target > .form-message[data-form-outcome]:not([tabindex]) { display: block; }
 /*	filled: tinted fields without a box, the line under a field only	*/
-.form--variant-filled .form-control { border-width: 0 0 var(--page-line); border-color: var(--brand-ink-quiet); background: color-mix( in srgb, var(--brand-ink) 7%, var(--brand-ground) ); }
-.form--variant-filled .form-control:focus-visible { background: var(--brand-ground); }
+.form--look-filled .form-control { border-width: 0 0 var(--page-line); border-color: var(--brand-ink-quiet); background: color-mix( in srgb, var(--brand-ink) 7%, var(--brand-ground) ); }
+.form--look-filled .form-control:focus-visible { background: var(--brand-ground); }
 /*	line: a field is a rule under the words, no fill and no corner	*/
-.form--variant-line .form-control { padding-inline: 0; border-width: 0 0 var(--page-line); border-radius: 0; background: transparent; }
-.form--variant-line .form-control:focus-visible { border-bottom-width: 2px; outline-offset: 4px; }
-.form--variant-line .form-message { border-radius: 0; }
+.form--look-line .form-control { padding-inline: 0; border-width: 0 0 var(--page-line); border-radius: 0; background: transparent; }
+.form--look-line .form-control:focus-visible { border-bottom-width: 2px; outline-offset: 4px; }
+.form--look-line .form-message { border-radius: 0; }
 @media print {
 	.form .form-submit { background: none; color: #000; border-color: #000; }
 }

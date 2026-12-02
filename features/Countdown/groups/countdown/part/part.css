@@ -11,11 +11,11 @@
 .countdown-part { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 3.5ch; }
 .countdown-value { font-size: calc( var(--countdown-size) * var(--countdown-scale) ); font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; line-height: 1.1; }
 .countdown-name { font-size: var(--page-text-1); color: var(--brand-ink-quiet); }
-.countdown--variant-tiles { --countdown-scale: 1.5; }
-.countdown--variant-tiles .countdown-part { padding: var(--page-space-1) var(--page-space-2); border-radius: var(--countdown-radius); background: color-mix( in srgb, var(--brand-ink) 10%, var(--brand-ground) ); color: var(--brand-ink); }
-.countdown--variant-big { --countdown-scale: 2.5; }
-.countdown--variant-big .countdown-value { font-family: var(--brand-font-title); font-weight: var(--page-weight-title); }
-.countdown--variant-big .countdown-name { letter-spacing: .08em; text-transform: uppercase; }
+.countdown--look-tiles { --countdown-scale: 1.5; }
+.countdown--look-tiles .countdown-part { padding: var(--page-space-1) var(--page-space-2); border-radius: var(--countdown-radius); background: color-mix( in srgb, var(--brand-ink) 10%, var(--brand-ground) ); color: var(--brand-ink); }
+.countdown--look-big { --countdown-scale: 2.5; }
+.countdown--look-big .countdown-value { font-family: var(--brand-font-title); font-weight: var(--page-weight-title); }
+.countdown--look-big .countdown-name { letter-spacing: .08em; text-transform: uppercase; }
 .countdown--separator-colon { --countdown-separator: ":"; }
 .countdown--separator-dot { --countdown-separator: "\00b7"; }
 .countdown--separator-colon .countdown-part:not(:last-child)::after, .countdown--separator-dot .countdown-part:not(:last-child)::after { content: var(--countdown-separator); position: absolute; inset-inline-start: 100%; width: var(--countdown-gap); font-size: calc( var(--countdown-size) * var(--countdown-scale) ); line-height: 1.1; text-align: center; color: var(--brand-ink-quiet); pointer-events: none; }

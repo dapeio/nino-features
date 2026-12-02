@@ -53,13 +53,13 @@ check( 'both components are in their group, labelled in both languages, with an 
 	|| isset( $schemas[$name]['label']['de_DE'], $schemas[$name]['label']['en_US'] ) === false || in_array( $schemas[$name]['icon'] ?? '', \Nino\Components::ICONS, true ) === false
 	|| array_filter( $schemas[$name]['attributes'] ?? [], static fn( array $a ): bool => isset( $a['label']['de_DE'], $a['label']['en_US'] ) === false ) !== [] ) === []
 	&& ( \Nino\Components::groups( $appData )['consent']['part'] ?? false ) === true );
-$variants = \Nino\Components::variants( $appData, 'consent' );
-check( 'the banner has the bar as its standard and the box and the dialog as variants', $variants['standard'] === 'regular' && array_keys( $variants['variants'] ) === [ 'regular', 'box', 'dialog' ] );
+$looks = \Nino\Components::looks( $appData, 'consent' );
+check( 'the banner has the bar as its standard and the box and the dialog as looks', $looks['standard'] === 'regular' && array_keys( $looks['looks'] ) === [ 'regular', 'box', 'dialog' ] );
 check( 'a tool offers the button in a column and in the footer, and offers the banner nowhere (the output phase draws it)', in_array( 'consent-settings', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true
 	&& in_array( 'consent-settings', \Nino\Components::allowed( $appData, 'footer-col' ), true ) === true && array_filter( [ '', 'page', 'section-col', 'footer-col', 'header-actions', 'section-row' ], static fn( string $place ): bool => in_array( 'consent', \Nino\Components::allowed( $appData, $place ), true ) === true ) === [] );
 $part = (string) file_get_contents( $dir. '/groups/consent/part/part.css' );
 check( 'the standard part keeps the rule of mixing, sets the modal token only for the dialog and is in the style bundle', \Nino\Components::partProblems( $part, [ 'consent', 'consent-settings' ] ) === []
-	&& preg_match( '/\.consent--variant-dialog\s*\{[^}]*--consent-modal:\s*1/', $part ) === 1 && str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.consent-button' ) === true );
+	&& preg_match( '/\.consent--look-dialog\s*\{[^}]*--consent-modal:\s*1/', $part ) === 1 && str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.consent-button' ) === true );
 
 // The banner: what the settings switch on is in it, what they do not is neither shown nor storable
 $banner = $draw( '[consent]' );
@@ -86,9 +86,9 @@ $configuredPage = static function() use ( &$configured ): string {
 };
 check( 'the root element lists the offered categories in the order of the banner and not the one that is off', str_contains( $configuredPage(), '<html data-consent-offered="necessary,statistics,marketing">' ) === true );
 check( 'a banner in the flow of a preview is shown and says so', str_contains( $draw( '[consent inline]' ), ' hidden' ) === false && str_contains( $draw( '[consent inline]' ), 'class="consent consent--inline"' ) === true );
-check( 'the bar and the box are a region with a name and leave the page as it is; the dialog is a dialog', str_contains( $draw( '[consent variant="box"]' ), 'role="region" aria-labelledby="consent-title"' ) === true
-	&& str_contains( $draw( '[consent variant="dialog"]' ), 'role="dialog" aria-labelledby="consent-title"' ) === true && str_contains( $draw( '[consent inline]' ), 'role="region"' ) === true );
-check( 'a variant is a class of the banner', str_contains( $draw( '[consent variant="dialog"]' ), 'class="consent consent--variant-dialog"' ) === true && str_contains( $draw( '[consent variant="nonsense"]' ), 'class="consent"' ) === true );
+check( 'the bar and the box are a region with a name and leave the page as it is; the dialog is a dialog', str_contains( $draw( '[consent look="box"]' ), 'role="region" aria-labelledby="consent-title"' ) === true
+	&& str_contains( $draw( '[consent look="dialog"]' ), 'role="dialog" aria-labelledby="consent-title"' ) === true && str_contains( $draw( '[consent inline]' ), 'role="region"' ) === true );
+check( 'a look is a class of the banner', str_contains( $draw( '[consent look="dialog"]' ), 'class="consent consent--look-dialog"' ) === true && str_contains( $draw( '[consent look="nonsense"]' ), 'class="consent"' ) === true );
 check( 'the button that opens the choice is a button with its word - a filled one, never the key', preg_match( '/^<button type="button" class="consent-settings">[^<\[]+<\/button>$/', $draw( '[consent-settings]' ) ) === 1 );
 
 // The output phase draws the banner: once, into the pages of the site and nowhere else

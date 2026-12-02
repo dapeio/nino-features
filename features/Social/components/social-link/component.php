@@ -7,7 +7,7 @@ return [
 	'icon'       => 'share-2',
 	'in'         => [ 'flow', 'footer-col', 'header-actions' ],
 	'preview'    => 'button',
-	'variants'   => [ 'badges', 'outline' ],
+	'looks'      => [ 'badges', 'outline' ],
 	'labels'     => [
 		'regular' => [ 'de_DE' => 'Schlicht', 'en_US' => 'Plain' ],
 		'badges'  => [ 'de_DE' => 'Plaketten', 'en_US' => 'Badges' ],

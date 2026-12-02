@@ -278,7 +278,7 @@ foreach( [ $page, $list ] as $source )
 				$found[] = $problem['code'];
 check( 'the two pages of the unit are made of components: no class of Nino 1, no element of its own, nothing a tool keeps as free html', preg_match( '/nino-|<section|<div|<article|<h1/', $page. $list ) === 0 && $found === [] );
 $full = \Nino\Html::renderSource( $appData, $list, [ 'template' => 'page-posts' ] + \Nino\Html::context( $appData ) );
-check( 'the list page draws the cards with a link, and the pager', str_contains( $full, 'section-col--variant-card' ) === true && str_contains( $full, 'href="/blog/' ) === true );
+check( 'the list page draws the cards with a link, and the pager', str_contains( $full, 'section-col--look-card' ) === true && str_contains( $full, 'href="/blog/' ) === true );
 
 echo "\nThe hooks, against the real features\n";
 $map = static function( array $pages ): array { return array_column( $pages, null, 'externalPath' ); };

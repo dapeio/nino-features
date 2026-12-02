@@ -14,11 +14,11 @@
 .social-icon { --social-box: var(--social-fit, calc( var(--social-size) * 5 / 6 )); display: inline-block; flex: none; width: var(--social-box); height: var(--social-box); vertical-align: -.25em; color: currentColor; }
 .social-icon + .social-label { margin-inline-start: .4em; }
 .social-icon > svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; }
-.social--variant-badges .social-link, .social--variant-outline .social-link, .social-link--variant-badges, .social-link--variant-outline { border-radius: 99rem; }
-.social--variant-badges .social-icon, .social-link--variant-badges .social-icon, .social-icon--variant-badges { box-sizing: content-box; padding: calc( var(--social-box) * .4 ); border: var(--page-line) solid var(--brand-line); border-radius: 50%; background-color: var(--brand-ground-alt); color: var(--brand-ink); }
-.social--variant-outline .social-icon, .social-link--variant-outline .social-icon, .social-icon--variant-outline { box-sizing: content-box; padding: calc( var(--social-box) * .4 ); border-radius: 50%; box-shadow: inset 0 0 0 calc( var(--social-box) / 12 ) currentColor; }
-.social-link--variant-badges .social-icon, .social-icon--variant-badges { margin-block: calc( var(--social-box) * -.4 - var(--page-line) ); }
-.social-link--variant-outline .social-icon, .social-icon--variant-outline { margin-block: calc( var(--social-box) * -.4 ); }
+.social--look-badges .social-link, .social--look-outline .social-link, .social-link--look-badges, .social-link--look-outline { border-radius: 99rem; }
+.social--look-badges .social-icon, .social-link--look-badges .social-icon, .social-icon--look-badges { box-sizing: content-box; padding: calc( var(--social-box) * .4 ); border: var(--page-line) solid var(--brand-line); border-radius: 50%; background-color: var(--brand-ground-alt); color: var(--brand-ink); }
+.social--look-outline .social-icon, .social-link--look-outline .social-icon, .social-icon--look-outline { box-sizing: content-box; padding: calc( var(--social-box) * .4 ); border-radius: 50%; box-shadow: inset 0 0 0 calc( var(--social-box) / 12 ) currentColor; }
+.social-link--look-badges .social-icon, .social-icon--look-badges { margin-block: calc( var(--social-box) * -.4 - var(--page-line) ); }
+.social-link--look-outline .social-icon, .social-icon--look-outline { margin-block: calc( var(--social-box) * -.4 ); }
 @media (forced-colors: active) {
-	.social--variant-outline .social-icon, .social-link--variant-outline .social-icon, .social-icon--variant-outline { border: var(--page-line) solid currentColor; }
+	.social--look-outline .social-icon, .social-link--look-outline .social-icon, .social-icon--look-outline { border: var(--page-line) solid currentColor; }
 }

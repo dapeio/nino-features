@@ -40,7 +40,7 @@ check( 'the date is a string with a hint and no more: the schema knows no date t
 $part = (string) file_get_contents( $dir. '/groups/countdown/part/part.css' );
 check( 'the standard part keeps the rule of mixing and is in the style bundle', \Nino\Components::partProblems( $part, [ 'countdown' ] ) === [] && str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.countdown-part' ) === true );
 check( 'a tool offers it in a column, with the looks tiles and big beside the plain one', in_array( 'countdown', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true
-	&& array_keys( \Nino\Components::variants( $appData, 'countdown' )['variants'] ?? [] ) === [ 'regular', 'tiles', 'big' ] );
+	&& array_keys( \Nino\Components::looks( $appData, 'countdown' )['looks'] ?? [] ) === [ 'regular', 'tiles', 'big' ] );
 check( 'nothing in the part moves: no animation, no transition, so there is nothing for "less motion" to take away', preg_match( '/\banimation\b|\btransition\b|@keyframes/', $part ) === 0 );
 
 // The moment, once, with its offset: the same instant for every reader
@@ -148,9 +148,9 @@ foreach( [ 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', '
 check( 'both languages bring the same words, and they are exactly the ones the code asks for: both forms of four units, twelve months and seven days whole and short, and the sentence for afterwards',
 	$ofUnit['de_DE'] === $ofUnit['en_US'] && count( $asked ) === 8 + 24 + 14 + 1 && array_diff( array_map( static fn( string $key ): string => '[['. $key. ']]', $asked ), $ofUnit['en_US'] ) === [] && count( $ofUnit['en_US'] ) === count( $asked ) );
 
-// Variants and the sign between the parts are classes of the register
-check( 'a look and a separator are classes, and the plain look with no separator writes none', str_contains( $draw( '[countdown to="2026-12-24 18:00" variant="big" separator="dot"]' ), 'class="countdown countdown--separator-dot countdown--variant-big"' ) === true
-	&& str_contains( $html, 'class="countdown"' ) === true && str_contains( $draw( '[countdown to="2026-12-24 18:00" variant="neon" separator="star"]' ), 'class="countdown"' ) === true );
+// Looks and the sign between the parts are classes of the register
+check( 'a look and a separator are classes, and the plain look with no separator writes none', str_contains( $draw( '[countdown to="2026-12-24 18:00" look="big" separator="dot"]' ), 'class="countdown countdown--separator-dot countdown--look-big"' ) === true
+	&& str_contains( $html, 'class="countdown"' ) === true && str_contains( $draw( '[countdown to="2026-12-24 18:00" look="neon" separator="star"]' ), 'class="countdown"' ) === true );
 
 $groups = \Nino\Components::groups( $appData );
 check( 'the demo of the group is read without a note and draws the component three times', ( $groups['countdown']['demo'] ?? '' ) !== '' && substr_count( $draw( $groups['countdown']['demo'] ), 'class="countdown-parts"' ) === 3 );

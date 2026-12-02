@@ -230,8 +230,8 @@ function basisTable( array $schemas ): string {
 					$tokens[] = '`[['. ( $declared['type'] === 'id' ? 'id' : $attribute ). ']]`';
 			}
 
-			foreach( array_diff( $schema['variants'], [ 'regular' ] ) as $variant )
-				$classes[] = '`--variant-'. $variant. '`';
+			foreach( array_diff( $schema['looks'], [ 'regular' ] ) as $look )
+				$classes[] = '`--look-'. $look. '`';
 
 			$rows .= '| '. ( $group === $last ? '' : '**'. $group. '**' ). ' | `'. $name. '`'. ( $schema['once'] === true ? ' (once)' : '' ). ' | '. implode( ', ', $schema['in'] ). ' | '
 				. ( isset( $schema['offers'] ) === true ? ( $schema['offers'] === [] ? 'itself' : 'itself, '. implode( ', ', $schema['offers'] ) ) : '- (a leaf)' ). ' | '
@@ -458,17 +458,17 @@ foreach( $schemas as $name => $schema )
 
 check( 'every option of every choice of basis has a label in de_DE and en_US'. ( $unlabelled === [] ? '' : ' - '. implode( ', ', array_slice( $unlabelled, 0, 5 ) ) ), $unlabelled === [] );
 
-// ...and so does every variant a component of basis has beside the regular one, as the register answers it
+// ...and so does every look a component of basis has beside the regular one, as the register answers it
 $unnamed = [];
 
 foreach( array_keys( $schemas ) as $name )
-	foreach( \Nino\Components::variants( $appData, $name )['variants'] as $variant => $label )
-		if( $variant !== 'regular' )
+	foreach( \Nino\Components::looks( $appData, $name )['looks'] as $look => $label )
+		if( $look !== 'regular' )
 			foreach( [ 'de_DE', 'en_US' ] as $language )
 				if( is_array( $label ) === false || is_string( $label[$language] ?? null ) === false || $label[$language] === '' )
-					$unnamed[] = $name. '.'. $variant. ' ('. $language. ')';
+					$unnamed[] = $name. '.'. $look. ' ('. $language. ')';
 
-check( 'every variant of basis but the regular one has a label in de_DE and en_US'. ( $unnamed === [] ? '' : ' - '. implode( ', ', $unnamed ) ), $unnamed === [] && array_key_exists( 'card', \Nino\Components::variants( $appData, 'section-col' )['variants'] ) === true );
+check( 'every look of basis but the regular one has a label in de_DE and en_US'. ( $unnamed === [] ? '' : ' - '. implode( ', ', $unnamed ) ), $unnamed === [] && array_key_exists( 'card', \Nino\Components::looks( $appData, 'section-col' )['looks'] ) === true );
 
 // every component of basis names an icon, and it is one the workbench draws: the table of icon() in the script is the table of the register, name for name
 $unpictured = [];
@@ -525,8 +525,8 @@ sort( $containers );
 check( 'the containers are the nine', $containers === [ 'button-group', 'footer-col', 'footer-wrap', 'header-actions', 'header-wrap', 'html', 'section-col', 'section-row', 'section-wrap' ] );
 $once = array_keys( array_filter( array_map( static fn( array $schema ): bool => $schema['once'], $schemas ) ) );
 sort( $once );
-check( 'header-logo, header-nav and footer-legal are once, and the column has the variant card', $once === [ 'footer-legal', 'header-logo', 'header-nav' ]
-	&& $schemas['section-col']['variants'] === [ 'regular', 'card' ] );
+check( 'header-logo, header-nav and footer-legal are once, and the column has the look card', $once === [ 'footer-legal', 'header-logo', 'header-nav' ]
+	&& $schemas['section-col']['looks'] === [ 'regular', 'card' ] );
 
 $renderers = array_keys( (array) $appData[\Nino\Components::RENDERERS] );
 sort( $renderers );
@@ -618,27 +618,27 @@ foreach( $schemas as $name => $schema ) {
 		}
 	}
 
-	foreach( array_diff( $schema['variants'], [ 'regular' ] ) as $variant ) {
+	foreach( array_diff( $schema['looks'], [ 'regular' ] ) as $look ) {
 
 		$cases++;
-		$html = basisDraw( $appData, basisCall( $name, $schema, ' variant="'. $variant. '"' ) );
+		$html = basisDraw( $appData, basisCall( $name, $schema, ' look="'. $look. '"' ) );
 
-		if( basisFirstClass( $html ) !== $name. ' '. $name. '--variant-'. $variant )
-			$classProblems[] = $name. ' variant '. $variant;
+		if( basisFirstClass( $html ) !== $name. ' '. $name. '--look-'. $look )
+			$classProblems[] = $name. ' look '. $look;
 	}
 
 	// nothing written: the name alone
 	if( basisFirstClass( basisDraw( $appData, basisCall( $name, $schema, '' ) ) ) !== $name )
 		$classProblems[] = $name. ' with nothing written';
 }
-check( 'every component with every value of every attribute that is a class, and every variant, writes the classes the schema says ('. $cases. ' calls)'. ( $classProblems === [] ? '' : ' - '. implode( '; ', array_slice( $classProblems, 0, 5 ) ) ), $classProblems === [] && $cases > 100 );
+check( 'every component with every value of every attribute that is a class, and every look, writes the classes the schema says ('. $cases. ' calls)'. ( $classProblems === [] ? '' : ' - '. implode( '; ', array_slice( $classProblems, 0, 5 ) ) ), $classProblems === [] && $cases > 100 );
 ninoWarnings();
 
 // the markup each one writes, by what it is for
 $draw = static fn( string $source ): string => basisDraw( $appData, $source );
 
-check( 'a section is a section with an id, a row a div, a column a div that may hold a card', $draw( '[section-wrap id="a" ground="alt"][section-row][section-col variant="card"]x[/section-col][/section-row][/section-wrap]' )
-	=== '<section id="a" class="section-wrap section-wrap--ground-alt"><div class="section-row"><div class="section-col section-col--variant-card">x</div></div></section>' );
+check( 'a section is a section with an id, a row a div, a column a div that may hold a card', $draw( '[section-wrap id="a" ground="alt"][section-row][section-col look="card"]x[/section-col][/section-row][/section-wrap]' )
+	=== '<section id="a" class="section-wrap section-wrap--ground-alt"><div class="section-row"><div class="section-col section-col--look-card">x</div></div></section>' );
 check( 'a title is the element its tag says, in a link where it has an address that is one; the subtitle is a paragraph', $draw( '[section-title text="T" tag="h3" size="s" href="page:/contact"]' ) === '<h3 class="section-title section-title--size-s"><a href="/contact">T</a></h3>'
 	&& $draw( '[section-title text="T" tag="h4"]' ) === '<h4 class="section-title">T</h4>' && $draw( '[section-subtitle text="S"]' ) === '<p class="section-subtitle">S</p>' );
 check( 'a title with a tag that is none of the list is the default', $draw( '[section-title text="T" tag="script"]' ) === '<h2 class="section-title">T</h2>' );
@@ -830,7 +830,7 @@ unset( $home[\Nino\Components::NOTICED] );
 basisDraw( $home, '[section-wrap][/section-wrap]' );
 $later = ninoWarnings();
 check( 'F1b: the log says it once an hour for each name and not at every request - a second request is silent, another name says it, and when the hour is over it says it once more', $second === [] && count( $other ) === 1 && str_contains( $other[0], 'section-row' ) && count( $later ) === 1 && str_contains( $later[0], 'section-wrap' ) );
-check( 'F2: a variant that the schema does not have is the standard one', $draw( '[section-col variant="fancy"]x[/section-col]' ) === '<div class="section-col">x</div>' );
+check( 'F2: a look that the schema does not have is the standard one', $draw( '[section-col look="fancy"]x[/section-col]' ) === '<div class="section-col">x</div>' );
 check( 'F3: a value outside its list is the default and an attribute the schema does not have falls away', $draw( '[section-row gap="9" colour="red" width="wide"][/section-row]' ) === '<div class="section-row section-row--width-wide"></div>' );
 check( 'F7: a component at a place that is not meant for it is drawn all the same', $draw( '[section-col]x[/section-col][section-row]y[/section-row]' ) === '<div class="section-col">x</div><div class="section-row">y</div>' );
 
@@ -1841,7 +1841,7 @@ foreach( $schemas as $name => $schema )
 	if( preg_match( '/\['. preg_quote( $name, '/' ). '[\s\]\/]/', (string) file_get_contents( $fixtureDir. '/page.tpl' ) ) !== 1 )
 		$allCalled[] = $name;
 check( 'the fixture page calls every one of the twenty components'. ( $allCalled === [] ? '' : ' - '. implode( ', ', $allCalled ) ), $allCalled === [] );
-check( 'a card is a column: one h1 on the page, three cards in one row, the whole card a link where it says link', substr_count( $pages['de_DE'], '<h1' ) === 1 && substr_count( $pages['de_DE'], 'section-col--variant-card' ) === 3 && substr_count( $pages['de_DE'], 'section-col--link' ) === 1 );
+check( 'a card is a column: one h1 on the page, three cards in one row, the whole card a link where it says link', substr_count( $pages['de_DE'], '<h1' ) === 1 && substr_count( $pages['de_DE'], 'section-col--look-card' ) === 3 && substr_count( $pages['de_DE'], 'section-col--link' ) === 1 );
 
 // --- H. The demos of the groups --------------------------------------------------------------------------
 
@@ -1906,20 +1906,20 @@ foreach( BASIS_COMPONENTS as $group => $members ) {
 		}
 	}
 
-	// ...and every variant of a component of the group, the regular one as a call that names none
+	// ...and every look of a component of the group, the regular one as a call that names none
 	foreach( $members as $name )
-		foreach( $schemas[$name]['variants'] as $variant ) {
+		foreach( $schemas[$name]['looks'] as $look ) {
 
-			$found = array_filter( $calls[$name] ?? [], static fn( array $attributes ): bool => ( $attributes['variant'] ?? 'regular' ) === $variant );
+			$found = array_filter( $calls[$name] ?? [], static fn( array $attributes ): bool => ( $attributes['look'] ?? 'regular' ) === $look );
 
 			if( $found === [] )
-				$demoProblems[] = $group. ': '. $name. ' has no call of the variant '. $variant;
+				$demoProblems[] = $group. ': '. $name. ' has no call of the look '. $look;
 		}
 }
 $demoTones = array_unique( array_column( $demoSeen['button']['button'] ?? [], 'tone' ) );
 sort( $demoTones );
 check( 'the demo of the buttons shows every weight, and the ground dark as well as the light one', $demoTones === [ 'outline', 'primary', 'quiet', 'secondary' ] && in_array( 'dark', array_column( $demoSeen['button']['section-wrap'] ?? [], 'ground' ), true ) === true && in_array( 'base', array_column( $demoSeen['button']['section-wrap'] ?? [], 'ground' ), true ) === true );
-check( 'each demo is read with no note, calls every component of its group, and shows every value of a choice a token hangs on and every variant: the schema says which ('. count( $demoSeen ). ' demos)'
+check( 'each demo is read with no note, calls every component of its group, and shows every value of a choice a token hangs on and every look: the schema says which ('. count( $demoSeen ). ' demos)'
 	. ( $demoProblems === [] ? '' : ' - '. implode( '; ', array_slice( $demoProblems, 0, 6 ) ) ), $demoProblems === [] );
 
 // Drawn the way a caller draws it: renderSource() with nothing of the project's but its menus
@@ -2057,7 +2057,7 @@ $startPage = static function( int $sections ): array {
 		foreach( [ 'title' => 'Title '. $s, 'subtitle' => 'A subtitle that is a little longer', 'text' => 'A paragraph of text as a start page has it. It has two sentences.', 'more' => 'Learn more', 'side' => 'A second paragraph in the right column.', 'note' => 'And a third, short one.' ] as $n => $v )
 			$fills[$k. $n] = $v;
 
-		$home .= "[section-wrap id=\"s$s\" ground=\"alt\"]\n\t[section-row]\n\t\t[section-col size=\"100 m:50\"]\n\t\t\t[section-title ~title]\n\t\t\t[section-subtitle ~subtitle]\n\t\t\t[text ~text]\n\t\t\t[text ~more]\n\t\t[/section-col]\n\t\t[section-col size=\"100 m:50\" variant=\"card\"]\n\t\t\t[text ~side]\n\t\t\t[text ~note]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]\n";
+		$home .= "[section-wrap id=\"s$s\" ground=\"alt\"]\n\t[section-row]\n\t\t[section-col size=\"100 m:50\"]\n\t\t\t[section-title ~title]\n\t\t\t[section-subtitle ~subtitle]\n\t\t\t[text ~text]\n\t\t\t[text ~more]\n\t\t[/section-col]\n\t\t[section-col size=\"100 m:50\" look=\"card\"]\n\t\t\t[text ~side]\n\t\t\t[text ~note]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]\n";
 	}
 
 

@@ -6,7 +6,7 @@
 	[/section-row]
 	[section-row]
 		[events /_placeholder limit="3"]
-			[section-col size="100 m:33" variant="card"]
+			[section-col size="100 m:33" look="card"]
 				[event-when .date end="end"]
 				[section-title .title tag="h3" size="s"]
 				[text .text size="s"]

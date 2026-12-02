@@ -385,13 +385,13 @@ namespace Nino\Modules\Builder {
 
 		/**
 		 *	What the screen knows of one component to show its settings: its label, group, where it holds calls, what its source is, its attributes as the schema
-		 *	declares them - with the options a method answered - and its variants, the schema's and what the callbacks of the theme add, with the standard
+		 *	declares them - with the options a method answered - and its looks, the schema's and what the callbacks of the theme add, with the standard
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$registry
 		 *	@param		string		$name
 		 *
-		 *	@return 	array											'label', 'group', 'icon', 'container', 'markup', 'side', 'loop', 'source', 'format', 'id', 'attributes', 'variants', 'standard'
+		 *	@return 	array											'label', 'group', 'icon', 'container', 'markup', 'side', 'loop', 'source', 'format', 'id', 'attributes', 'looks', 'standard'
 		 */
 		public static function schema( array &$appData, array $registry, string $name ): array {
 
@@ -413,7 +413,7 @@ namespace Nino\Modules\Builder {
 					'class'				=> ( $declared['class'] ?? false ) === true,
 				];
 
-			[ $variants, $standard, $variantLabels ] = self::variants( $appData, $name );
+			[ $looks, $standard, $lookLabels ] = self::looks( $appData, $name );
 
 			return [
 				'label'				=> $schema['label'],
@@ -429,8 +429,8 @@ namespace Nino\Modules\Builder {
 				'format'			=> (string) ( $schema['format'] ?? '' ),
 				'id'					=> self::idAttribute( $schema ),
 				'attributes'	=> $attributes,
-				'variants'		=> $variants,
-				'variantLabels'	=> $variantLabels,
+				'looks'		=> $looks,
+				'lookLabels'	=> $lookLabels,
 				'standard'		=> $standard,
 			];
 		}
@@ -475,24 +475,24 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The variants of a component, the standard one and the label of each that has one - as the register reads them: the schema's, what the callbacks of the
-		 *	variants add, and the labels of both
+		 *	The looks of a component, the standard one and the label of each that has one - as the register reads them: the schema's, what the callbacks of the
+		 *	looks add, and the labels of both
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$name
 		 *
-		 *	@return 	array											[ the variants, the standard, variant => label (a text or a locale => text map) ]
+		 *	@return 	array											[ the looks, the standard, look => label (a text or a locale => text map) ]
 		 */
-		public static function variants( array &$appData, string $name ): array {
+		public static function looks( array &$appData, string $name ): array {
 
-			$answer = \Nino\Components::variants( $appData, $name );
+			$answer = \Nino\Components::looks( $appData, $name );
 			$labels = [];
 
-			foreach( $answer['variants'] as $word => $label )
+			foreach( $answer['looks'] as $word => $label )
 				if( $label !== null )
 					$labels[(string) $word] = $label;
 
-			return [ array_map( 'strval', array_keys( $answer['variants'] ) ), $answer['standard'], $labels ];
+			return [ array_map( 'strval', array_keys( $answer['looks'] ) ), $answer['standard'], $labels ];
 		}
 
 		/**
@@ -826,7 +826,7 @@ namespace Nino\Modules\Builder {
 		/**
 		 *	What a person who may design may do to a template, and the one who may develop: the new tree differs from the old as far as it likes, in what the register
 		 *	holds, and in nothing else. The register is asked of both (\Nino\Components::check()) and the new tree may have nothing against it that the old one had not
-		 *	by the same name and attributes - but for a variant the active mix has not got, which is a hint for each step. What the call of html holds is its own for the one
+		 *	by the same name and attributes - but for a look the active mix has not got, which is a hint for each step. What the call of html holds is its own for the one
 		 *	who may develop. Free markup and calls without a schema - and for the one who may not develop the call of html and what it holds - are
 		 *	pieces of the old tree to the byte, and the pieces that follow one another are one unit - but for a call of a frame that follows another, which is a unit of its
 		 *	own, so that the first block of an empty page goes between the header and the footer - : it stays in its container, whole and in its order, and is moved
@@ -841,7 +841,7 @@ namespace Nino\Modules\Builder {
 		 *	@param		array			$taken				What the old page uses as an id, see taken()
 		 *	@param		bool			$develop			Whether the call of html may be new
 		 *
-		 *	@return 	string|null								What is refused: 'ids', 'html', 'free', 'unit', 'check', 'link', 'value', 'variant', 'image' or 'id'; null where the tree is taken
+		 *	@return 	string|null								What is refused: 'ids', 'html', 'free', 'unit', 'check', 'link', 'value', 'look', 'image' or 'id'; null where the tree is taken
 		 */
 		public static function designed( array &$appData, array $old, array $new, array $registry, array $taken, bool $develop ): ?string {
 
@@ -904,7 +904,7 @@ namespace Nino\Modules\Builder {
 			self::_values( $new, $registry, $given );
 			$known = array_count_values( array_column( $known, 0 ) );
 
-			foreach( $given as [ $key, $value, $link, $picture, $variant ] ) {
+			foreach( $given as [ $key, $value, $link, $picture, $look ] ) {
 
 				if( ( $known[$key] ?? 0 ) > 0 ) {
 					$known[$key]--;
@@ -917,9 +917,9 @@ namespace Nino\Modules\Builder {
 				if( $link === true && self::linkTarget( $appData, $value ) === false )
 					return 'link';
 
-				// A variant is a word of the register: as long as a name may be and written as one
-				if( $variant === true && ( strlen( $value ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $value ) !== 1 ) )
-					return 'variant';
+				// A look is a word of the register: as long as a name may be and written as one
+				if( $look === true && ( strlen( $value ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $value ) !== 1 ) )
+					return 'look';
 
 				// A picture is a place for a picture: the page draws none from an address, so a new one is no picture the page would show
 				if( $picture === true && preg_match( '#^\s*(?:[a-z][a-z0-9+.\-]*:|//)#i', $value ) === 1 )
@@ -1188,10 +1188,10 @@ namespace Nino\Modules\Builder {
 
 				foreach( $found as $finding ) {
 
-					// What is not in the register - html, a call without a schema, free markup - is the pieces' rule. A variant the active mix has not got is a hint, never a
-					// refusal, for any step of permission: the call keeps its word, the page draws the standard variant, and a word that is drawn as nothing but a choice among the
+					// What is not in the register - html, a call without a schema, free markup - is the pieces' rule. A look the active mix has not got is a hint, never a
+					// refusal, for any step of permission: the call keeps its word, the page draws the standard look, and a word that is drawn as nothing but a choice among the
 					// register's own cannot carry anything onto the page. So a block of a theme that is not active is put in, saved, copied and restored like any other
-					if( in_array( $finding['code'], [ \Nino\Components::CODE_HTML, \Nino\Components::CODE_BARE, \Nino\Components::CODE_FREE, \Nino\Components::CODE_UNKNOWN, \Nino\Components::CODE_VARIANT ], true ) === true )
+					if( in_array( $finding['code'], [ \Nino\Components::CODE_HTML, \Nino\Components::CODE_BARE, \Nino\Components::CODE_FREE, \Nino\Components::CODE_UNKNOWN, \Nino\Components::CODE_LOOK ], true ) === true )
 						continue;
 
 					$value = in_array( $finding['code'], [ \Nino\Components::CODE_OUTSIDE, \Nino\Components::CODE_FOREIGN ], true ) === true ? (string) json_encode( $node['a'][$finding['detail']] ?? null ) : '';
@@ -1474,7 +1474,7 @@ namespace Nino\Modules\Builder {
 		 *
 		 *	@param		array			$nodes
 		 *	@param		array			$registry
-		 *	@param		array			&$out					(reference) [ [ call, attribute and value as one string, value, link, picture, variant ], ... ]
+		 *	@param		array			&$out					(reference) [ [ call, attribute and value as one string, value, link, picture, look ], ... ]
 		 *
 		 *	@return 	void
 		 */
@@ -1491,7 +1491,7 @@ namespace Nino\Modules\Builder {
 
 				foreach( (array) ( $node['a'] ?? [] ) as $name => $value )
 					if( is_string( $value ) === true )
-						$out[] = [ $node['n']. "\0". $name. "\0". $value, $value, ( $registry[$node['n']]['attributes'][$name]['type'] ?? '' ) === 'link', ( $registry[$node['n']]['attributes'][$name]['type'] ?? '' ) === 'image', $name === 'variant' ];
+						$out[] = [ $node['n']. "\0". $name. "\0". $value, $value, ( $registry[$node['n']]['attributes'][$name]['type'] ?? '' ) === 'link', ( $registry[$node['n']]['attributes'][$name]['type'] ?? '' ) === 'image', $name === 'look' ];
 
 				if( is_array( $node['c'] ?? null ) === true )
 					self::_values( $node['c'], $registry, $out );

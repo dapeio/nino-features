@@ -118,13 +118,13 @@ const words = {
 	[ 'all', 'intro', 'content', 'dynamic', 'trust', 'offer', 'action', 'contact' ].forEach( function( key ) { asked.add( 'insert/cat-'+ key ) } );
 	[ 'before', 'after' ].forEach( function( key ) { asked.add( 'label/insert-'+ key ) } );
 	// The words of the extended view that are put together: what the register has against a place and why a component is grey, the three rows of a width, the
-	// two variants that have a word, what a field says of the id and the picture - and the three steps of the roles tab, which the kernel reads
-	[ 'unknown', 'variant', 'outside', 'foreign', 'place', 'once', 'self', 'depth', 'duplicate', 'nofield' ].forEach( function( key ) { asked.add( 'finding/'+ key ) } );
+	// two looks that have a word, what a field says of the id and the picture - and the three steps of the roles tab, which the kernel reads
+	[ 'unknown', 'look', 'outside', 'foreign', 'place', 'once', 'self', 'depth', 'duplicate', 'nofield' ].forEach( function( key ) { asked.add( 'finding/'+ key ) } );
 	[ 'once', 'depth', 'self', 'place' ].forEach( function( key ) { asked.add( 'offer/why-'+ key ) } );
 	[ 'section', 'card', 'general', 'features', 'groups', 'loops' ].forEach( function( key ) { asked.add( 'offer/sec-'+ key ) } );
 	[ 'all', 'tablet', 'desktop' ].forEach( function( key ) { asked.add( 'rows/'+ key ) } );
 	[ 'shows-on', 'shows-off' ].forEach( function( key ) { asked.add( 'rows/'+ key ) } );
-	asked.add('variant/regular');
+	asked.add('look/regular');
 	// The id of a section in its bar: what is wrong with a new one
 	[ 'form', 'long', 'taken', 'why-frame', 'why-block', 'why-content', 'why-locked' ].forEach( function( key ) { asked.add( 'ident/'+ key ) } );
 	asked.add('field/read-id');
@@ -575,11 +575,11 @@ check( 'B. the dialog asks for as many pictures as the server keeps, and the scr
 // --- C. the extended view ---------------------------------------------------------------------------------------
 
 const schemas = {
-	'section-wrap' : { icon : 'panel-top', label : 'Section', group : 'section', side : 'page', container : true, source : 'none', format : '', id : 'id', variants : [], standard : 'regular', attributes : { id : { type : 'id', label : 'Id', hint : '', default : '' }, ground : { type : 'choice', label : 'Ground', hint : '', default : 'base', options : [ 'base', 'alt' ], optionLabels : null, responsive : false } } },
-	'section-col' : { icon : 'columns-3', label : 'Column', group : 'section', container : true, source : 'none', format : '', id : 'id', variants : [ 'card' ], standard : 'regular', attributes : { id : { type : 'id', label : 'Id', hint : '', default : '' }, size : { type : 'choice', label : 'Width', hint : '', default : '100', options : [ '25', '33', '50', '100', 'auto', 'fill' ], optionLabels : { auto : 'As wide as its content', fill : 'The rest of the row' }, responsive : true }, link : { type : 'bool', label : 'Link', hint : '', default : false } } },
-	'section-title' : { icon : 'heading', label : 'Title', group : 'section', container : false, source : 'text', format : 'inline', id : '', variants : [], standard : 'regular', attributes : {} },
-	'text' : { icon : 'text', label : 'Text', group : 'text', container : false, source : 'text', format : 'blocks', id : '', variants : [], standard : 'regular', attributes : {} },
-	'spacer' : { icon : 'ellipsis', label : 'Spacer', group : 'text', container : false, source : 'none', format : '', id : '', variants : [], standard : 'regular', attributes : {} },
+	'section-wrap' : { icon : 'panel-top', label : 'Section', group : 'section', side : 'page', container : true, source : 'none', format : '', id : 'id', looks : [], standard : 'regular', attributes : { id : { type : 'id', label : 'Id', hint : '', default : '' }, ground : { type : 'choice', label : 'Ground', hint : '', default : 'base', options : [ 'base', 'alt' ], optionLabels : null, responsive : false } } },
+	'section-col' : { icon : 'columns-3', label : 'Column', group : 'section', container : true, source : 'none', format : '', id : 'id', looks : [ 'card' ], standard : 'regular', attributes : { id : { type : 'id', label : 'Id', hint : '', default : '' }, size : { type : 'choice', label : 'Width', hint : '', default : '100', options : [ '25', '33', '50', '100', 'auto', 'fill' ], optionLabels : { auto : 'As wide as its content', fill : 'The rest of the row' }, responsive : true }, link : { type : 'bool', label : 'Link', hint : '', default : false } } },
+	'section-title' : { icon : 'heading', label : 'Title', group : 'section', container : false, source : 'text', format : 'inline', id : '', looks : [], standard : 'regular', attributes : {} },
+	'text' : { icon : 'text', label : 'Text', group : 'text', container : false, source : 'text', format : 'blocks', id : '', looks : [], standard : 'regular', attributes : {} },
+	'spacer' : { icon : 'ellipsis', label : 'Spacer', group : 'text', container : false, source : 'none', format : '', id : '', looks : [], standard : 'regular', attributes : {} },
 };
 
 const extended = function() {
@@ -623,10 +623,10 @@ check( 'C. the tree of a block is its components with their kind and first words
 		&& column.children[2].actions.map( function( action ) { return action.key } ).join() === 'up,down,remove';
 } )() );
 
-check( 'C. an entry of the tree carries the icon of its component, the kind and the content apart, the width and the variant as its note, a lock for what is locked and the finding as its hint', ( function() {
+check( 'C. an entry of the tree carries the icon of its component, the kind and the content apart, the width and the look as its note, a lock for what is locked and the finding as its hint', ( function() {
 	extended();
 	S.texts['/template/page-home/hero-1/title'] = { de_DE : 'Hallo Welt' };
-	S.top[3].c[1].a.variant = 'card';
+	S.top[3].c[1].a.look = 'card';
 	S.top[3].c[1].a.size = '50 m:100';
 	S.findings = { '3.1.1': [ [ 'outside', 'size' ] ] };
 
@@ -653,7 +653,7 @@ check( 'C. the note of a column that is as wide as its content or takes the rest
 
 check( 'C. a component that repeats its children for each element is a loop with its type and sort, and a value that comes from a field of the element is the field as its source', ( function() {
 	extended();
-	S.schemas = Object.assign( {}, schemas, { 'collection-list' : { icon : 'list', label : 'List', group : 'collection', container : true, loop : true, source : 'none', format : '', id : '', variants : [], standard : 'regular', attributes : { sort : { type : 'string', label : 'Sort', hint : '', default : '', options : null, optionLabels : null, responsive : false }, limit : { type : 'int', label : 'At most', hint : '', default : 0 }, offset : { type : 'int', label : 'Skip', hint : '', default : 0 }, query : { type : 'string', label : 'Query', hint : '', default : '' } } } } );
+	S.schemas = Object.assign( {}, schemas, { 'collection-list' : { icon : 'list', label : 'List', group : 'collection', container : true, loop : true, source : 'none', format : '', id : '', looks : [], standard : 'regular', attributes : { sort : { type : 'string', label : 'Sort', hint : '', default : '', options : null, optionLabels : null, responsive : false }, limit : { type : 'int', label : 'At most', hint : '', default : 0 }, offset : { type : 'int', label : 'Skip', hint : '', default : 0 }, query : { type : 'string', label : 'Query', hint : '', default : '' } } } } );
 	S.known['collection-list'] = { label : 'List', id : '', source : 'none' };
 	S.types = [ { type : '/services', title : 'Services' } ];
 	S.top[3].c[1].c = [ { t : '\n\t\t' }, { n : 'collection-list', s : '/services', a : { sort : '-date' }, c : [ { t : '\n' }, { n : 'section-title', s : '.title', a : {}, c : null }, { t : '\n' } ] }, { t : '\n' } ];

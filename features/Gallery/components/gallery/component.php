@@ -8,7 +8,7 @@ return [
 	'in'         => [ 'flow' ],
 	'source'     => 'none',
 	'preview'    => 'image',
-	'variants'   => [ 'mat', 'seamless' ],
+	'looks'      => [ 'mat', 'seamless' ],
 	'labels'     => [
 		'regular'  => [ 'de_DE' => 'Raster', 'en_US' => 'Grid' ],
 		'mat'      => [ 'de_DE' => 'Passepartout', 'en_US' => 'Mat' ],
