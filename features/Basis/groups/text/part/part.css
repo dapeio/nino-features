@@ -3,12 +3,15 @@
 	and anywhere does not. A title, a subtitle and a caption stand in blocks that are as wide as their parent and need nothing	*/
 :root {
 	--text-size: var(--page-text-2);
+	--text-size-s: calc( var(--text-size) * .875 );
+	--text-size-l: calc( var(--text-size) * 1.125 );
 	--text-gap: var(--page-space-3);
+	--text-measure: 70ch;
 }
-.text { --text--f: 1; font-size: calc( var(--text-size) * var(--text--f) ); max-width: 70ch; overflow-wrap: anywhere; }
-/*	A fixed size is a factor on the knob, as the steps of a row are: smaller by an eighth, larger by an eighth	*/
-.text--size-s { --text--f: .875; }
-.text--size-l { --text--f: 1.125; }
+.text { font-size: var(--text-size); max-width: var(--text-measure); overflow-wrap: anywhere; }
+/*	A fixed size is a token of its own, whose value is the factor of the size token that the default of the token says; a size token set below :root moves the m step only: the s and l steps read their own tokens, which are worked out on :root: smaller by an eighth, larger by an eighth	*/
+.text--size-s { font-size: var(--text-size-s); }
+.text--size-l { font-size: var(--text-size-l); }
 .text > * + * { margin-top: var(--text-gap); }
 .text :where( ul, ol ) { padding-left: 1.25em; text-align: start; }
 .text ul { list-style: disc; }

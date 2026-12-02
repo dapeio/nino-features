@@ -959,28 +959,110 @@ check( 'Nino.css sets every token of the brand and of the page - '. count( $requ
 $formCss = (string) file_get_contents( $root. '/_nino/Nino/Modules/Form/assets/form.css' );
 $imageCss = (string) file_get_contents( $basisDir. '/groups/image/part/part.css' );
 $partOf = static fn( string $group ): string => (string) file_get_contents( $basisDir. '/groups/'. $group. '/part/part.css' );
-check( 'the weight of a title and of the text are --page-weight-title (700) and --page-weight-text (400): the headings, the name of the logo, the body and the check of a form read them, and no part writes a fixed 700 or 400'
+$weightOf = static function( string $group, string $key ) use ( $read ): string { return (string) ( $read['groups'][$group]['tokens'][$key]['default'] ?? '' ); };
+check( 'the weight of a title and of the text are --page-weight-title (700) and --page-weight-text (400): the headings, the name of the logo, the body and the check of a form read them, the weight of a title, of a subtitle and of the entries of the menu is a token that says them, and no part writes a fixed 700 or 400'
 	, preg_match( '/^\s*--page-weight-title:\s*700;/m', $nino ) === 1 && preg_match( '/^\s*--page-weight-text:\s*400;/m', $nino ) === 1
 	&& preg_match( '/h1, h2, h3, h4, h5, h6 \{[^}]*font-weight: var\(--page-weight-title\);/', $nino ) === 1 && str_contains( basisBody( array_filter( basisRules( $nino ), static fn( array $rule ): bool => $rule['selector'] === 'body' ), 'body', '@layer nino.reset' ), 'font-weight: var(--page-weight-text);' ) === true
 	&& str_contains( basisBody( basisRules( $partOf( 'header' ) ), '.header-logo' ), 'font-weight: var(--page-weight-title);' ) === true && str_contains( $formCss, '.nino-forms-check { display: flex; align-items: center; gap: var(--page-space-2); font-weight: var(--page-weight-text); }' ) === true
 	&& preg_match( '/font-weight:\s*(?:700|400|normal|bold)\b/', $nino. $partOf( 'header' ). $imageCss. $partOf( 'text' ). $partOf( 'section' ). $partOf( 'button' ). str_replace( '.footer-nav a[aria-current], .footer-legal a[aria-current] { font-weight: 700; text-decoration: none; }', '', $partOf( 'footer' ) ). $formCss ) !== 1
 	&& str_contains( $partOf( 'footer' ), '.footer-legal a[aria-current] { font-weight: 700; text-decoration: none; }' ) === true
-	&& str_contains( basisBody( array_filter( basisRules( $partOf( 'section' ) ), static fn( array $rule ): bool => $rule['selector'] === '.section-title' ), '.section-title' ), 'font-family: var(--brand-font-title); font-size: var(--page-text-5); font-weight: var(--page-weight-title);' ) === true );
+	&& str_contains( basisBody( array_filter( basisRules( $partOf( 'section' ) ), static fn( array $rule ): bool => $rule['selector'] === '.section-title' ), '.section-title' ), 'font-family: var(--brand-font-title); font-size: var(--section-title-size); font-weight: var(--section-title-weight);' ) === true
+	&& $weightOf( 'section', 'section-title.weight' ) === 'var(--page-weight-title)' && $weightOf( 'section', 'section-subtitle.weight' ) === 'var(--page-weight-text)' && $weightOf( 'header', 'header-nav.weight' ) === 'var(--page-weight-text)'
+	&& str_contains( basisBody( basisRules( $partOf( 'section' ) ), '.section-subtitle' ), 'font-weight: var(--section-subtitle-weight);' ) === true && str_contains( basisBody( basisRules( $partOf( 'header' ) ), '.header-nav a' ), 'font-weight: var(--header-nav-weight);' ) === true );
 // the header that stays lets go in the preview of the workbench: the mark that previewFrame() writes on the page, a rule after the one that makes it stay
 $headerSelectors = array_column( basisRules( $partOf( 'header' ) ), 'selector' );
 $looseAt = array_search( '[data-nino-preview="loose"] .header-wrap--sticky', $headerSelectors, true );
 check( 'the sticky header is static under the mark the preview of the workbench sets on its page, by a rule that stands after the one that sticks it - and nothing else of the part reads the mark'
 	, $looseAt !== false && $looseAt > array_search( '.header-wrap--sticky', $headerSelectors, true ) && trim( basisBody( basisRules( $partOf( 'header' ) ), '[data-nino-preview="loose"] .header-wrap--sticky' ) ) === 'position: static;'
 	&& substr_count( $partOf( 'header' ), 'data-nino-preview' ) === 1 );
-// the tokens of basis are the ones the group.php files hold, seventeen of them: a custom property, a kind and the default the kernel reports from the part, each
+// the tokens of basis are the ones the group.php files hold, sixty of them: a custom property, a kind and the default the kernel reports from the part, each
 $rows = [];
 
 foreach( $read['groups'] as $declared )
 	foreach( $declared['tokens'] as $tokenKey => $tokenOf )
 		$rows[] = '| `'. $tokenKey. '` | `'. $tokenOf['token']. '` | '. ( $tokenOf['kind'] ?? '' ). ' | `'. ( $tokenOf['default'] ?? '' ). '` |';
 
-check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text or length and a default',
-	count( $rows ) === 17 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length) \| `[^`]+` \|$/', $row ) === 1 ) ) === 17 );
+check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text, length, number, choice, colour or font and a default',
+	count( $rows ) === 60 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 60 );
+
+// the tokens that carry the size, the weight, the case, the spacing and the lines of the writing and of the controls: each with its kind and the value the page has without a token set
+$baseTokens = [
+	'button.size-s' => [ 'text', 'calc( var(--button-size) * .875 )' ], 'button.size-l' => [ 'text', 'calc( var(--button-size) * 1.125 )' ],
+	'button.height' => [ 'length', '2.75rem' ], 'button.height-s' => [ 'length', '2.25rem' ], 'button.height-l' => [ 'length', '3.25rem' ],
+	'button.space-inline' => [ 'space', 'calc( var(--button-space) * 2.5 )' ], 'button.line' => [ 'length', 'var(--page-line)' ], 'button.weight' => [ 'number', '600' ],
+	'button.transform' => [ 'choice', 'none' ], 'button.tracking' => [ 'length', '0em' ], 'button-group.gap' => [ 'space', 'var(--page-space-2)' ],
+	'section-title.size-s' => [ 'text', 'var(--page-text-4)' ], 'section-title.size' => [ 'text', 'var(--page-text-5)' ], 'section-title.size-l' => [ 'text', 'calc( ( var(--page-text-5) + var(--page-text-6) ) / 2 )' ],
+	'section-title.size-xl' => [ 'text', 'var(--page-text-6)' ], 'section-title.weight' => [ 'number', 'var(--page-weight-title)' ], 'section-title.leading' => [ 'number', '1.2' ],
+	'section-title.transform' => [ 'choice', 'none' ], 'section-title.tracking' => [ 'length', '0em' ], 'section-title.rule' => [ 'length', '0px' ],
+	'section-subtitle.size' => [ 'text', 'var(--page-text-3)' ], 'section-subtitle.weight' => [ 'number', 'var(--page-weight-text)' ], 'section-subtitle.transform' => [ 'choice', 'none' ],
+	'section-subtitle.tracking' => [ 'length', '0em' ],
+	'section-row.narrow' => [ 'length', 'calc( var(--page-width) * .62 )' ], 'section-row.wide' => [ 'length', 'calc( var(--page-width) * 1.25 )' ], 'section-col.line' => [ 'length', 'var(--page-line)' ],
+	'text.size-s' => [ 'text', 'calc( var(--text-size) * .875 )' ], 'text.size-l' => [ 'text', 'calc( var(--text-size) * 1.125 )' ], 'text.measure' => [ 'length', '70ch' ],
+	'image.caption-size' => [ 'text', 'var(--page-text-1)' ], 'header-wrap.line' => [ 'length', 'var(--page-line)' ], 'header-logo.size' => [ 'text', 'var(--page-text-2)' ],
+	'header-nav.size' => [ 'text', 'var(--page-text-2)' ], 'header-nav.weight' => [ 'number', 'var(--page-weight-text)' ], 'header-nav.transform' => [ 'choice', 'none' ], 'header-nav.tracking' => [ 'length', '0em' ],
+	'header-nav.font' => [ 'font', 'var(--brand-font-text)' ], 'header-nav.toggle' => [ 'length', '2.75rem' ], 'header-nav.radius' => [ 'length', 'var(--page-radius)' ], 'header-actions.gap' => [ 'space', 'var(--page-space-2)' ],
+	'footer-wrap.size' => [ 'text', 'var(--page-text-1)' ], 'footer-logo.height' => [ 'length', '2rem' ],
+];
+$baseSeen = [];
+$baseProblems = [];
+
+foreach( $read['groups'] as $declared )
+	foreach( $declared['tokens'] as $tokenKey => $tokenOf )
+		if( isset( $baseTokens[$tokenKey] ) === true ) {
+
+			$baseSeen[] = $tokenKey;
+			[ $baseKind, $baseDefault ] = $baseTokens[$tokenKey];
+
+			if( $tokenOf['kind'] !== $baseKind || ( $tokenOf['default'] ?? null ) !== $baseDefault )
+				$baseProblems[] = $tokenKey. ' is '. $tokenOf['kind']. ' '. ( $tokenOf['default'] ?? '' );
+
+			if( $baseKind === 'number' && ( ( $tokenOf['min'] ?? null ) === null || ( $tokenOf['max'] ?? null ) === null || ( $tokenOf['step'] ?? null ) === null ) )
+				$baseProblems[] = $tokenKey. ' has no min, max and step';
+
+			if( $baseKind === 'choice' && array_keys( $tokenOf['options'] ?? [] ) !== [ 'none', 'uppercase' ] )
+				$baseProblems[] = $tokenKey. ' has not the options none and uppercase';
+		}
+
+check( 'the '. count( $baseTokens ). ' tokens of the size, the weight, the case, the spacing and the lines are declared with their kind and with the value the page had before they were tokens as their default'. ( $baseProblems === [] ? '' : ' - '. implode( ', ', $baseProblems ) ),
+	count( $baseSeen ) === count( $baseTokens ) && $baseProblems === [] && count( $baseTokens ) === 43 );
+
+// the leading of a title is a number from 0.8 to 2.4 in steps of a twentieth, every weight one from 100 to 900 in steps of a hundred
+$numbers = [];
+
+foreach( $read['groups'] as $declared )
+	foreach( $declared['tokens'] as $tokenKey => $tokenOf )
+		if( $tokenOf['kind'] === 'number' )
+			$numbers[$tokenKey] = $tokenOf;
+
+$leading = $numbers['section-title.leading'] ?? [];
+$weights = array_diff_key( $numbers, [ 'section-title.leading' => 1 ] );
+check( 'the leading of a title is a number from 0.8 to 2.4 in steps of 0.05, and the '. count( $weights ). ' weights are numbers from 100 to 900 in steps of 100',
+	( $leading['min'] ?? null ) === 0.8 && ( $leading['max'] ?? null ) === 2.4 && ( $leading['step'] ?? null ) === 0.05
+	&& \Nino\Components::validValue( $leading, '1.2' ) === true && \Nino\Components::validValue( $leading, '2.5' ) === false && \Nino\Components::validValue( $leading, '1.22' ) === false
+	&& count( $weights ) === 4 && array_filter( $weights, static fn( array $weight ): bool => $weight['min'] !== 100 || $weight['max'] !== 900 || $weight['step'] !== 100 ) === [] );
+
+// every token of a group is read by a rule of its part that is no :root rule, and only the rule of the roles sets one below :root: the colours of a title and of a subtitle, said where a ground stands
+$unread = [];
+$setBelow = [];
+
+foreach( $read['groups'] as $groupName => $declared ) {
+
+	$rules = basisRules( $partOf( $groupName ) );
+	$reads = implode( ' ', array_column( array_filter( $rules, static fn( array $rule ): bool => $rule['selector'] !== ':root' ), 'body' ) );
+
+	foreach( $declared['tokens'] as $tokenKey => $tokenOf ) {
+
+		if( str_contains( $reads, 'var('. $tokenOf['token']. ')' ) === false )
+			$unread[] = $tokenKey;
+
+		foreach( $rules as $rule )
+			if( $rule['selector'] !== ':root' && preg_match( '/(?<![\w-])'. preg_quote( $tokenOf['token'], '/' ). '\s*:/', $rule['body'] ) === 1 )
+				$setBelow[] = $tokenKey. ' in '. $rule['selector'];
+	}
+}
+
+check( 'a rule of a part reads each of the 60 tokens, and none is set below :root'. ( $unread === [] ? '' : ' - unread: '. implode( ', ', $unread ) ). ( $setBelow === [] ? '' : ' - set below :root: '. implode( ', ', $setBelow ) ),
+	$unread === [] && $setBelow === [] );
 $bleedRule = array_values( array_filter( basisRules( $nino ), static fn( array $rule ): bool => str_contains( $rule['body'], '--page-bleed' ) ) );
 $bleedWhole = ':where( [class$="--bleed"], [class*="--bleed "] ) > :first-child';
 check( 'bleed is a name of the page and is for the first child only: the reset sets --page-bleed to 1 there, whole word, and to 0 on everything inside it, and nothing else sets it; the figure of a picture works its corner out of it, with 0 where it is not set, and the picture reads that'
@@ -1178,11 +1260,10 @@ if( str_contains( $cell, 'grid-area: 1 / 1;' ) === false || str_contains( basisB
 	|| preg_match( '/\.header-logo-(?:light|dark)(?!:not\( :only-of-type \))[^{]*\{[^}]*(?:mask-image|display: none)/', $css['header'] ) === 1 || str_contains( $css['header'], 'prefers-color-scheme' ) === true || str_contains( $css['header'], '.header-logo:has( .header-logo-dark )' ) === true )
 	$bad[] = 'the logo for a dark ground does not follow the colour scheme of the header it stands in';
 
-// a fixed step is a factor on the token of the same size: it never sets the token itself, so a theme that turns the token turns the steps with it, in the same order
+// a fixed step of a gap, a pad and a height is a factor on the token of the same size: it never sets the token itself, so a theme that turns the token turns the steps with it, in the same order
 // ...by the factors the manual names: 0, a half, one, one and a half, two and a half for a gap and a pad, an eighth under and over for a size; each grounds rule of the component says its own 1, so that no factor is inherited by what stands in it
 $steps = [ 'section' => [ 'section-row' => [ 'gap', '--section-row--f', '--section-row-gap', [ 0.0, 0.5, 1.0, 1.5, 2.5 ] ], 'section-col' => [ 'pad', '--section-col--f', '--section-col-pad', [ 0.0, 0.5, 1.0, 1.5, 2.5 ] ] ],
-	'image' => [ 'image' => [ 'height', '--image--f', '--image-height', [ 0.5, 1.0, 1.5, 2.5 ] ] ],
-	'text' => [ 'text' => [ 'size', '--text--f', '--text-size', [ 0.875, 1.0, 1.125 ] ] ], 'button' => [ 'button' => [ 'size', '--button--f', '--button-size', [ 0.875, 1.0, 1.125 ] ] ] ];
+	'image' => [ 'image' => [ 'height', '--image--f', '--image-height', [ 0.5, 1.0, 1.5, 2.5 ] ] ] ];
 
 foreach( $steps as $stepGroup => $stepComponents )
 	foreach( $stepComponents as $stepComponent => [ $stepName, $factor, $sizeToken, $values ] ) {
@@ -1211,11 +1292,51 @@ foreach( $steps as $stepGroup => $stepComponents )
 			$bad[] = $stepComponent. ' '. $stepName. ' has the factors '. implode( ' ', $got ). ' and not '. implode( ' ', $values );
 	}
 
+// a fixed size of a text and of a button is a token of its own, whose default is the factor on the token of the size - an eighth under and over it - and the class of the step reads that token: it never sets the size token or a factor, so the steps keep their order
+// and follow a token that is set on :root. The default is worked out on :root, so a size set below it does not reach the steps
+$sizeSteps = [ 'text' => [ 'text', '--text-size', [ 0.875, 1.0, 1.125 ] ], 'button' => [ 'button', '--button-size', [ 0.875, 1.0, 1.125 ] ] ];
+
+foreach( $sizeSteps as $sizeGroup => [ $sizeComponent, $sizeToken, $sizeFactors ] ) {
+
+	$sizeOptions = array_values( array_diff( $schemas[$sizeComponent]['attributes']['size']['options'], [ 'auto' ] ) );
+	$sizeDefault = $schemas[$sizeComponent]['attributes']['size']['default'];
+	$sizeGot = [];
+	$sizeLast = -1.0;
+
+	if( str_contains( basisBody( array_filter( $partRules[$sizeGroup], static fn( array $rule ): bool => $rule['selector'] === '.'. $sizeComponent ), '.'. $sizeComponent ), 'font-size: var('. $sizeToken. ');' ) === false )
+		$bad[] = $sizeComponent. ' does not read the token of its size';
+
+	foreach( $sizeOptions as $option ) {
+
+		$body = basisBody( array_filter( $partRules[$sizeGroup], static fn( array $rule ): bool => $rule['selector'] === '.'. $sizeComponent. '--size-'. $option ), '.'. $sizeComponent. '--size-'. $option );
+		$stepToken = $read['groups'][$sizeGroup]['tokens'][$sizeComponent. '.size-'. $option] ?? null;
+
+		if( $option === $sizeDefault ) {
+
+			$sizeValue = $body === '' && $stepToken === null ? 1.0 : -2.0;
+		}
+		else {
+
+			$sizeValue = $stepToken !== null && preg_match( '/^calc\( var\('. preg_quote( $sizeToken, '/' ). '\) \* (\d*\.?\d+) \)$/', (string) ( $stepToken['default'] ?? '' ), $found ) === 1 && str_contains( $body, 'font-size: var('. $stepToken['token']. ');' ) === true ? (float) $found[1] : -2.0;
+		}
+
+		if( $sizeValue <= $sizeLast || str_contains( $body, $sizeToken. ':' ) === true || str_contains( $body, '--'. $sizeComponent. '--f' ) === true )
+			$bad[] = $sizeComponent. ' size="'. $option. '" is no factor above the step before it, or its class sets the size token or reads no token of its own';
+
+		$sizeLast = $sizeValue;
+		$sizeGot[] = $sizeValue;
+	}
+
+	if( $sizeGot !== $sizeFactors )
+		$bad[] = $sizeComponent. ' size has the factors '. implode( ' ', $sizeGot ). ' and not '. implode( ' ', $sizeFactors );
+
+	if( str_contains( $partOf( $sizeGroup ), '--'. $sizeComponent. '--f' ) === true )
+		$bad[] = $sizeComponent. ' still says a factor of its own on the element';
+}
+
 if( str_contains( basisBody( $partRules['section'], '.section-row' ), '--section-row--space: calc( var(--section-row-gap) * var(--section-row--f) );' ) === false
 	|| str_contains( basisBody( array_filter( $partRules['section'], static fn( array $rule ): bool => $rule['selector'] === '.section-row' ), '.section-row' ), 'gap: var(--section-row--space);' ) === false
 	|| str_contains( basisBody( $partRules['section'], '.section-col', '' ), '--section-col--inset: calc( var(--section-col-pad) * var(--section-col--f) );' ) === false
-	|| str_contains( basisBody( $partRules['text'], '.text' ), 'font-size: calc( var(--text-size) * var(--text--f) );' ) === false
-	|| str_contains( basisBody( $partRules['button'], '.button' ), 'font-size: calc( var(--button-size) * var(--button--f) );' ) === false
 	|| substr_count( $css['section'], 'var(--section-row-gap)' ) !== 1 || substr_count( $css['section'], 'var(--section-col-pad)' ) !== 1 )
 	$bad[] = 'a part reads the token of a step where it should read the token times the factor';
 
@@ -1910,7 +2031,7 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-check( 'the six standard parts are 32 KB together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 32768 && count( $parts ) === 6 );
+check( 'the six standard parts are 36 KB together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 36864 && count( $parts ) === 6 );
 
 $listing = [];
 foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $basisDir, \FilesystemIterator::SKIP_DOTS ) ) as $file )

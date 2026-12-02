@@ -122,52 +122,68 @@ return [
 				'de_DE' => 'Die Tokens, die die Standard-Teile lesen, gesetzt in Nino.css; ein Projekt dreht sie in assets/style.css.',
 			],
 			'Tokens: button' => [
-				'en_US' => 'The tokens of button: space, radius, size.',
-				'de_DE' => 'Die Tokens von button: space, radius, size.',
+				'en_US' => 'The tokens of button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking.',
+				'de_DE' => 'Die Tokens von button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking.',
+			],
+			'Tokens: button-group' => [
+				'en_US' => 'The tokens of button-group: gap.',
+				'de_DE' => 'Die Tokens von button-group: gap.',
 			],
 			'Tokens: footer-wrap' => [
-				'en_US' => 'The tokens of footer-wrap: space.',
-				'de_DE' => 'Die Tokens von footer-wrap: space.',
+				'en_US' => 'The tokens of footer-wrap: space, size.',
+				'de_DE' => 'Die Tokens von footer-wrap: space, size.',
 			],
 			'Tokens: footer-col' => [
 				'en_US' => 'The tokens of footer-col: gap.',
 				'de_DE' => 'Die Tokens von footer-col: gap.',
 			],
+			'Tokens: footer-logo' => [
+				'en_US' => 'The tokens of footer-logo: height.',
+				'de_DE' => 'Die Tokens von footer-logo: height.',
+			],
 			'Tokens: header-wrap' => [
-				'en_US' => 'The tokens of header-wrap: space.',
-				'de_DE' => 'Die Tokens von header-wrap: space.',
+				'en_US' => 'The tokens of header-wrap: space, line.',
+				'de_DE' => 'Die Tokens von header-wrap: space, line.',
 			],
 			'Tokens: header-logo' => [
-				'en_US' => 'The tokens of header-logo: height.',
-				'de_DE' => 'Die Tokens von header-logo: height.',
+				'en_US' => 'The tokens of header-logo: height, size.',
+				'de_DE' => 'Die Tokens von header-logo: height, size.',
 			],
 			'Tokens: header-nav' => [
-				'en_US' => 'The tokens of header-nav: gap.',
-				'de_DE' => 'Die Tokens von header-nav: gap.',
+				'en_US' => 'The tokens of header-nav: gap, size, weight, transform, tracking, font, toggle, radius.',
+				'de_DE' => 'Die Tokens von header-nav: gap, size, weight, transform, tracking, font, toggle, radius.',
+			],
+			'Tokens: header-actions' => [
+				'en_US' => 'The tokens of header-actions: gap.',
+				'de_DE' => 'Die Tokens von header-actions: gap.',
 			],
 			'Tokens: image' => [
-				'en_US' => 'The tokens of image: radius, height.',
-				'de_DE' => 'Die Tokens von image: radius, height.',
+				'en_US' => 'The tokens of image: radius, height, caption-size.',
+				'de_DE' => 'Die Tokens von image: radius, height, caption-size.',
 			],
 			'Tokens: section-wrap' => [
 				'en_US' => 'The tokens of section-wrap: space.',
 				'de_DE' => 'Die Tokens von section-wrap: space.',
 			],
 			'Tokens: section-row' => [
-				'en_US' => 'The tokens of section-row: gap.',
-				'de_DE' => 'Die Tokens von section-row: gap.',
+				'en_US' => 'The tokens of section-row: gap, narrow, wide.',
+				'de_DE' => 'Die Tokens von section-row: gap, narrow, wide.',
 			],
 			'Tokens: section-col' => [
-				'en_US' => 'The tokens of section-col: pad, radius.',
-				'de_DE' => 'Die Tokens von section-col: pad, radius.',
+				'en_US' => 'The tokens of section-col: pad, radius, line.',
+				'de_DE' => 'Die Tokens von section-col: pad, radius, line.',
 			],
 			'Tokens: section-title' => [
-				'en_US' => 'The tokens of section-title: space.',
-				'de_DE' => 'Die Tokens von section-title: space.',
+				'en_US' => 'The tokens of section-title: space, size-s, size, size-l, size-xl, weight, leading, transform, tracking, rule.',
+				'de_DE' => 'Die Tokens von section-title: space, size-s, size, size-l, size-xl, weight, leading, transform, tracking, rule.',
+			],
+			'Tokens: section-subtitle' => [
+				'en_US' => 'The tokens of section-subtitle: size, weight, transform, tracking.',
+				'de_DE' => 'Die Tokens von section-subtitle: size, weight, transform, tracking.',
 			],
 			'Tokens: text' => [
-				'en_US' => 'The tokens of text: size, gap.',
-				'de_DE' => 'Die Tokens von text: size, gap.',
+				'en_US' => 'The tokens of text: size, size-s, size-l, gap, measure.',
+				'de_DE' => 'Die Tokens von text: size, size-s, size-l, gap, measure.',
 			],
 			'gap="2", pad="2", height="3"' => [
 				'en_US' => 'The fixed steps 0 to 4 of gap, pad and height are factors on the token of the same size, so a token set on :root turns every step with it and the steps keep their order.',

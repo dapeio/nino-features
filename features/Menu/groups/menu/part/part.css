@@ -87,7 +87,7 @@
 			.menu:not( .menu--footer ) .menu-item { flex-wrap: nowrap; }
 			.menu:not( .menu--footer ) .menu-link { flex: 0 1 auto; }
 			.menu:not( .menu--footer ) .menu-toggle { width: 1.75rem; height: 1.75rem; }
-			.menu:not( .menu--footer ) .menu-panel { position: absolute; top: calc( 100% + var(--menu-offset) ); inset-inline-start: 0; z-index: 1; width: min( var(--menu-width), calc( 100vw - 2 * var(--page-space-3) ) ); padding: var(--page-space-4); background: var(--brand-ground); color: var(--brand-ink); border: var(--page-line) solid var(--brand-line); border-radius: var(--menu-radius); box-shadow: 0 .5rem 1.5rem color-mix( in srgb, var(--brand-ink) 16%, transparent ); translate: var(--menu-shift, 0px) 0; }
+			.menu:not( .menu--footer ) .menu-panel { position: absolute; top: calc( 100% + var(--menu-offset) ); inset-inline-start: 0; z-index: 1; width: min( var(--menu-width), calc( 100vw - 2 * var(--page-gutter) ) ); padding: var(--page-space-4); background: var(--brand-ground); color: var(--brand-ink); border: var(--page-line) solid var(--brand-line); border-radius: var(--menu-radius); box-shadow: 0 .5rem 1.5rem color-mix( in srgb, var(--brand-ink) 16%, transparent ); translate: var(--menu-shift, 0px) 0; }
 			.menu:not( .menu--footer ) .menu-panel::before { content: ""; position: absolute; inset-inline: 0; bottom: 100%; height: var(--menu-offset); }
 			.menu:not( .menu--footer, .menu--ready ) .menu-panel { visibility: hidden; }
 			.menu:not( .menu--footer, .menu--ready ) .menu-item:hover > .menu-panel, .menu:not( .menu--footer, .menu--ready ) .menu-item:focus-within > .menu-panel { visibility: visible; }

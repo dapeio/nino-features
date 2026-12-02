@@ -1,15 +1,25 @@
 /*	button - the standard part	*/
 :root {
 	--button-space: var(--page-space-2);
+	--button-space-inline: calc( var(--button-space) * 2.5 );
 	--button-radius: var(--page-radius);
 	--button-size: var(--page-text-2);
+	--button-size-s: calc( var(--button-size) * .875 );
+	--button-size-l: calc( var(--button-size) * 1.125 );
+	--button-height: 2.75rem;
+	--button-height-s: 2.25rem;
+	--button-height-l: 3.25rem;
+	--button-line: var(--page-line);
+	--button-weight: 600;
+	--button-transform: none;
+	--button-tracking: 0em;
+	--button-group-gap: var(--page-space-2);
 }
 .button {
-	--button--f: 1;
-	display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem;
-	padding: var(--button-space) calc( var(--button-space) * 2.5 ); border: var(--page-line) solid var(--brand-accent); border-radius: var(--button-radius);
+	display: inline-flex; align-items: center; justify-content: center; min-height: var(--button-height);
+	padding: var(--button-space) var(--button-space-inline); border: var(--button-line) solid var(--brand-accent); border-radius: var(--button-radius);
 	background-color: var(--brand-accent); color: var(--brand-on-accent);
-	font-family: var(--brand-font-button); font-size: calc( var(--button-size) * var(--button--f) ); font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; overflow-wrap: anywhere;
+	font-family: var(--brand-font-button); font-size: var(--button-size); font-weight: var(--button-weight); line-height: 1.2; text-transform: var(--button-transform); letter-spacing: var(--button-tracking); text-align: center; text-decoration: none; overflow-wrap: anywhere;
 	transition: filter var(--page-motion);
 }
 a.button:hover { filter: brightness( .9 ); }
@@ -21,11 +31,11 @@ a.button--tone-outline:hover { background-color: var(--brand-accent); color: var
 .button--tone-quiet { --button--quiet-fill: color-mix( in srgb, var(--brand-ink) 10%, var(--brand-ground) ); --button--quiet-ink: var(--brand-ink); border-color: var(--button--quiet-fill); background-color: var(--button--quiet-fill); color: var(--button--quiet-ink); }
 a.button--tone-quiet:hover { --button--quiet-fill: color-mix( in srgb, var(--brand-ink) 14%, var(--brand-ground) ); filter: none; }
 .button--tone-quiet:focus-visible { outline-color: var(--button--quiet-ink); }
-/*	A fixed size is a factor on the knob, as in a text	*/
-.button--size-s { --button--f: .875; min-height: 2.25rem; }
-.button--size-l { --button--f: 1.125; min-height: 3.25rem; }
+/*	A fixed size is a token of its own, whose value is the factor of the size token that the default of the token says; a size token set below :root moves the m step only: the s and l steps read their own tokens, which are worked out on :root	*/
+.button--size-s { font-size: var(--button-size-s); min-height: var(--button-height-s); }
+.button--size-l { font-size: var(--button-size-l); min-height: var(--button-height-l); }
 .button--wide { display: flex; width: 100%; }
-.button-group { display: flex; flex-wrap: wrap; gap: var(--page-space-2); max-width: 100%; }
+.button-group { display: flex; flex-wrap: wrap; gap: var(--button-group-gap); max-width: 100%; }
 .button-group--align-center { justify-content: center; align-self: center; }
 .button-group--align-end { justify-content: flex-end; align-self: flex-end; }
 

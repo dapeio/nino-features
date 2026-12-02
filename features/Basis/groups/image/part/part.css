@@ -2,6 +2,7 @@
 :root {
 	--image-radius: var(--page-radius);
 	--image-height: var(--page-space-6);
+	--image-caption-size: var(--page-text-1);
 }
 .image { --image--f: 1; --image--corner: calc( var(--image-radius) * ( 1 - var(--page-bleed, 0) ) ); width: 100%; }
 /*	A picture that stands at the edge of its component (--page-bleed, Nino.css) has no corner of its own: the edge of the component is the corner. The figure works the
@@ -14,7 +15,7 @@
 .image--ratio-3-4 img { aspect-ratio: 3 / 4; }
 .image--ratio-16-9 img { aspect-ratio: 16 / 9; }
 .image--ratio-21-9 img { aspect-ratio: 21 / 9; }
-/*	fit: the whole picture in the box of the ratio. A height is a factor on the knob (a half, one, one and a half, two and a half); the width follows the picture, at most the column, which fits it	*/
+/*	fit: the whole picture in the box of the ratio. A height is a factor on the token (a half, one, one and a half, two and a half); the width follows the picture, at most the column, which fits it	*/
 .image--fit img { object-fit: contain; }
 .image--height-1 { --image--f: .5; }
 .image--height-2 { --image--f: 1; }
@@ -31,4 +32,4 @@
 .image--focus-top-right img { object-position: top right; }
 .image--focus-bottom-left img { object-position: bottom left; }
 .image--focus-bottom-right img { object-position: bottom right; }
-.image figcaption { margin-top: var(--page-space-2); font-size: var(--page-text-1); color: var(--brand-ink-quiet); }
+.image figcaption { margin-top: var(--page-space-2); font-size: var(--image-caption-size); color: var(--brand-ink-quiet); }
