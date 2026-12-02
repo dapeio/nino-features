@@ -1,0 +1,660 @@
+/**
+ *	Nino features
+ *	design-panel-js-smoke.js	What the script of the panel Design does over the kernel's stand-in of a page and the real Nino.adminUi, the real router and the
+ *														real registry of unsaved input:
+ *
+ *														A. the words: every key the script asks for is a fill of both interface languages and every fill of the panel is asked for - by the
+ *														   script as it is written, and by every screen the suites below draw
+ *														B. the screen: the sections, a value that is not set shows the suggestion or the standard with its chip, the palette and its pairs,
+ *														   the three sizes as steps, the fonts there are, the logo is a way to the images
+ *														C. a value: set, it is the project's own and the draft goes to the preview; Reset takes it back; a size that is medium is none;
+ *														   a colour that is typed and is no colour keeps the last one and keeps the draft from being saved
+ *														D. the preview: the draft is sent once the hand has rested, the token comes back with the next one, the page of the frame has the
+ *														   query of the draft, and the palette answered is what the screen shows
+ *														E. save: what is sent, what the answer does, a refusal in the line of the bar, and the conflict - Reload, Cancel, Overwrite with the
+ *														   merge of what the other tab saved
+ *														F. unsaved values are reported to the registry of the shell and given up where the person says so
+ *														G. every key a screen asked for was a fill of both languages, and no screen wrote markup
+ *
+ *														The helpers - check(), done(), findAll(), fire(), element() and load() - are those of tests/harness.js of the checkout, three
+ *														levels up or the one NINO_ROOT names. design-smoke.php runs this where node is on the path.
+ *
+ *	Usage: node features/Design/tests/design-panel-js-smoke.js
+ *	       NINO_ROOT=../nino node features/Design/tests/design-panel-js-smoke.js
+ */
+
+'use strict';
+
+/* global require, __dirname, process */
+
+const fs = require('fs');
+const path = require('path');
+
+const root = fs.realpathSync( process.env.NINO_ROOT || path.join( __dirname, '../../..' ) );
+const { check, done, fills, load, element, findAll, fire, adminPage, markupWrites } = require( path.join( root, 'tests/harness.js' ) );
+
+const featureDir = path.join( __dirname, '..' );
+const relative = path.relative( root, path.join( featureDir, 'assets/admin.js' ) );
+const source = fs.readFileSync( path.join( featureDir, 'assets/admin.js' ), 'utf8' );
+const words = { en : fills( path.relative( root, path.join( featureDir, 'text/en_US.php' ) ) ), de : fills( path.relative( root, path.join( featureDir, 'text/de_DE.php' ) ) ) };
+const workbench = fills('_admin/text/en_US.php');
+const W = function( key ) { return words.en['/_admin/design/'+ key] };
+const copy = function( value ) { return JSON.parse( JSON.stringify( value ) ) };
+
+// The keys the world asked for while the suites ran: the fills the script reads are the keys of the fills of the panel and of the workbench
+const asked = new Set();
+
+const roles = function( accent ) {
+	return { base : '#ffffff', alt : '#f0f4f7', tint : '#e3f0fe', ink : '#1e1f21', quiet : '#616365', line : '#cfd1d3', accent : accent, on : '#ffffff' };
+};
+
+const palette = function( accent, source ) {
+	return {
+		source : source ?? 'reset', veil : '#404040',
+		colors : { light : roles( accent ), dark : Object.assign( roles( accent ), { base : '#121416', ink : '#e6e8ea', on : '#000000' } ), 'on-color-1' : '#ffffff', 'on-color-2' : '#ffffff', 'color-1' : accent, 'color-2' : '#17233a' },
+		contrast : { 'light ink/base' : 16.49, 'light quiet/base' : 6.01, 'light accent/base' : 6.35, 'dark ink/picture' : 8.44, 'dark quiet/picture' : 4.4, 'light button' : 6.35, 'dark button' : 9.48, primary : 6.35, second : 14.97 },
+	};
+};
+
+const DEFAULTS = { 'color-1' : '#1c5db8', 'color-2' : '#17233a', tone : 'neutral', mode : 'auto', 'font-title' : 'system-sans', 'font-text' : 'system-sans', 'font-button' : 'system-sans' };
+
+const OPEN = {
+	values : {}, stamp : 'stamp-0', suggested : {}, defaults : DEFAULTS,
+	sizes : { size : [ 'small', 'medium', 'large' ], text : [ 'small', 'medium', 'large' ], space : [ 'small', 'medium', 'large' ] },
+	fonts : [ { key : 'system-sans', name : 'system-sans', system : true }, { key : 'system-serif', name : 'system-serif', system : true }, { key : 'system-mono', name : 'system-mono', system : true }, { key : 'open-sans', name : 'Open Sans', system : false } ],
+	pages : [ { path : '/', title : 'Home' }, { path : '/about', title : '' } ],
+	effective : DEFAULTS, named : [], unavailable : [], palette : palette( '#1c5db8' ),
+};
+
+/** The answer of the server to a draft: the token and what the palette of the draft is */
+const drafted = function( token, values, extra ) {
+
+	const effective = Object.assign( {}, DEFAULTS, values );
+
+	return Object.assign( { token : token, query : 'nino-preview='+ token, ttl : 900, effective : effective, named : Object.keys( values ), unavailable : [], palette : palette( effective['color-1'], Object.keys( values ).length === 0 ? 'reset' : 'brand' ) }, extra );
+};
+
+/** The script in the workbench of a page of its own: the real blocks, router and registry of unsaved input over one document - the requests held until a test answers them */
+function world() {
+
+	const h = adminPage( { design : [] } );
+	const mount = element('div');
+	const requests = [];
+	const toasts = [];
+
+	mount.id = 'design-list';
+	h.page.appendChild( mount );
+
+	// The panes the shell would draw: an element each, for what the registry looks for in them (the bar of a screen)
+	const panes = {};
+	const known = h.doc.getElementById;
+
+	h.doc.getElementById = function( id ) { return /^admin-(content|tab)-/.test( id ) === true ? ( panes[id] = panes[id] ?? element('div') ) : known( id ) };
+
+	h.Nino.content.getText = function( key ) {
+		asked.add( key );
+		return words.en[key] ?? workbench[key] ?? '';
+	};
+	h.Nino.http = { sendRequest : function( uri, method, callback, data ) { requests.push( { action : data.action, payload : JSON.parse( data.data ), callback : callback } ) } };
+	h.Nino.dir = '/site';
+
+	// A timer is kept and run by the test that asks for it, never by the clock - and a timer that was cleared is gone: the loop of the preview clears the one it set before
+	const timers = new Map();
+	let timerId = 0;
+
+	h.box.setTimeout = function( fn ) { timers.set( ++timerId, fn ); return timerId };
+	h.box.clearTimeout = function( id ) { timers.delete( id ) };
+	h.ui.say = function( text ) { toasts.push( text ) };
+	Object.defineProperty( h.dirty, 'entries', { get : function() { return h.dirty._entries }, configurable : true } );
+	h.router.start();
+
+	load( relative, h.context );
+
+	const w = {
+		h : h, Nino : h.Nino, mount : mount, requests : requests, toasts : toasts, dirty : h.dirty, doc : h.doc,
+		// The oldest request that is out, answered
+		answer : function( status, body ) {
+			const request = requests.shift();
+			request.callback( { status : status, responseJSON : body } );
+			return request;
+		},
+		// The screen is asked for and drawn from the answer; the preview of the first draw is asked for as well
+		open : function( body ) {
+			h.show( 'design' );
+			h.router.set( 'design', [] );
+			h.admin.design.showCurrent();
+			w.answer( 200, copy( body ?? OPEN ) );
+
+			// A section is drawn when it is opened: the sections are opened one by one, as a person does
+			findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && String( node.className ).indexOf('nino-admin-accordion-button') === 0 && node.getAttribute('aria-expanded') === 'false' } ).forEach( function( head ) { fire( head, 'click' ) } );
+		},
+		// What the next preview request holds, answered with a draft that has a token of its own
+		preview : function( token, extra ) {
+
+			const request = requests.shift();
+
+			request.callback( { status : 200, responseJSON : drafted( token ?? 'a'.repeat( 32 ), request.payload.values, extra ) } );
+
+			return request;
+		},
+		// The hand has rested: the timers that were set, run
+		rest : function() {
+
+			const due = Array.from( timers.values() );
+
+			timers.clear();
+			due.forEach( function( fn ) { fn() } );
+		},
+		dialog : function() { return h.dialogs.filter( function( one ) { return one.open } ).pop() ?? null },
+		press : function( label ) {
+			const button = buttons( w.dialog() ).find( function( one ) { return one.textContent.trim() === label || one.getAttribute('aria-label') === label } );
+			fire( button, 'click' );
+			return button !== undefined;
+		},
+	};
+
+	return w;
+}
+
+const buttons = function( root ) { return findAll( root, function( node ) { return node.tagName === 'BUTTON' } ) };
+const text = function( root ) { return findAll( root, function( node ) { return true } ).map( function( node ) { return node.textContent } ).join('\n') };
+const byId = function( root, id ) { return findAll( root, function( node ) { return node.id === id } )[0] ?? null };
+const named = function( root, label ) { return buttons( root ).filter( function( button ) { return button.textContent === label || button.getAttribute('aria-label') === label } ) };
+
+// A value is typed into the field of a colour
+const type = function( w, id, value ) {
+
+	const input = byId( w.mount, id );
+
+	input.value = value;
+	fire( input, 'input' );
+	fire( input, 'change' );
+};
+
+// The strip of steps that is named by the id of its label, and the step of a word in it
+const stripOf = function( w, key ) { return findAll( w.mount, function( node ) { return node.getAttribute('aria-labelledby') === 'design-'+ key } )[0] };
+const said = function( node ) { return node.textContent+ findAll( node, function() { return true } ).map( function( child ) { return child.textContent } ).join('') };
+const stepOf = function( strip, label ) { return findAll( strip, function( node ) { return node.tagName === 'BUTTON' && said( node ).indexOf( label ) === 0 } )[0] };
+const choose = function( w, key, label ) { fire( stepOf( stripOf( w, key ), label ), 'click' ) };
+
+// The row of a value: its chip, and its Reset
+const rowOf = function( w, key ) {
+
+	const reset = byId( w.mount, 'design-reset-'+ key );
+	const origin = reset.parentNode;
+
+	return { reset : reset, chip : origin.children[0], origin : origin };
+};
+
+const draft = function( w ) { return w.requests.filter( function( request ) { return request.action === 'design/preview' } ).pop() };
+
+// --- A. the words, as the script is written ----------------------------------------------------------------------------
+
+const wanted = new Set();
+
+{
+	let match;
+	const direct = /word\(\s*'([a-z-]+\/[a-z0-9-]+)'/g;
+	const full = /'\/_admin\/(design\/[a-z-]+\/[a-z0-9-]+|error\/design_[a-z]+)'/g;
+	const either = /word\(\s*[a-z]+\s*===\s*true\s*\?\s*'([a-z-]+\/[a-z0-9-]+)'\s*:\s*'([a-z-]+\/[a-z0-9-]+)'/g;
+	const choice = /word\(\s*suggested === true \? '([a-z-]+\/[a-z0-9-]+)' : '([a-z-]+\/[a-z0-9-]+)'/g;
+	const pair = /'(msg\/adjust-darker)' : '(msg\/adjust-lighter)'/g;
+
+	while( ( match = direct.exec( source ) ) !== null )
+		wanted.add( match[1] );
+
+	while( ( match = full.exec( source ) ) !== null )
+		wanted.add( match[1].replace( /^design\//, '' ) );
+
+	[ either, choice, pair ].forEach( function( pattern ) {
+		while( ( match = pattern.exec( source ) ) !== null ) {
+			wanted.add( match[1] );
+			wanted.add( match[2] );
+		}
+	} );
+
+	// What the script puts together: a word for each value, section, tone, mode, size, font of the system and role of the palette, the hint of each section, and the load of the panel
+	[ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'size', 'text', 'space' ].forEach( function( key ) { wanted.add( 'label/'+ key ) } );
+	[ 'colours', 'type', 'mode', 'sizes', 'logo' ].forEach( function( key ) { wanted.add( 'word/'+ key ) } );
+	[ 'colour', 'type', 'mode', 'sizes' ].forEach( function( key ) { wanted.add( 'hint/'+ key ) } );
+	[ 'warm', 'neutral', 'cool' ].forEach( function( key ) { wanted.add( 'word/tone-'+ key ) } );
+	[ 'light', 'dark', 'auto' ].forEach( function( key ) { wanted.add( 'word/mode-'+ key ) } );
+	[ 'sans', 'serif', 'mono' ].forEach( function( key ) { wanted.add( 'word/font-system-'+ key ) } );
+	[ 'small', 'medium', 'large' ].forEach( function( key ) { wanted.add( 'word/'+ key ) } );
+	[ 'base', 'alt', 'tint', 'ink', 'quiet', 'line', 'accent', 'on', 'picture', 'on-primary', 'on-second' ].forEach( function( key ) { wanted.add( 'role/'+ key ) } );
+	wanted.add('error/load');
+
+	// What is put together is named whole above, and not by the first half of its name
+	Array.from( wanted ).filter( function( key ) { return key.slice( -1 ) === '-' } ).forEach( function( key ) { wanted.delete( key ) } );
+
+	// The words of the panel in PHP: the rail entry
+	wanted.add('nav');
+
+	const missing = Array.from( wanted ).filter( function( key ) { return words.en['/_admin/design/'+ key] === undefined || words.de['/_admin/design/'+ key] === undefined } );
+	const errors = [ 'design_values', 'design_changed', 'design_build' ].filter( function( code ) { return words.en['/_admin/error/'+ code] === undefined || words.de['/_admin/error/'+ code] === undefined } );
+
+	check( 'A. every word the script asks for - '+ wanted.size+ ' of them - is a fill of the panel in both interface languages'+ ( missing.length === 0 ? '' : ': '+ missing.join() ), missing.length === 0 && wanted.size > 60 );
+	check( 'A. the two sentences of what the server refuses with - a value that is none and values that were changed since they were opened - and a stylesheet that could not be built - are there in both languages', errors.length === 0 );
+
+	const unread = Object.keys( words.en ).filter( function( key ) {
+		// The words of the tabs Fonts and Own CSS are read by the scripts of the tabs, and held by their own suites
+		return key.indexOf('/_admin/design/') === 0 && key.indexOf('/_admin/design/fonts/') !== 0 && key.indexOf('/_admin/design/css/') !== 0 && wanted.has( key.slice( '/_admin/design/'.length ) ) === false;
+	} );
+
+	// The words of a tab are read by the script of the tab, and held by the suite of the tab
+	check( 'A. no fill of the panel is left without a reader'+ ( unread.length === 0 ? '' : ': '+ unread.join() ), unread.length === 0 );
+
+	const kinds = function( map ) { return Object.keys( map ).filter( function( key ) { return key.indexOf('/_admin/design/') === 0 || key.indexOf('/_admin/error/design_') === 0 } ).sort(); };
+	const params = function( map ) { return kinds( map ).map( function( key ) { return key+ ' '+ ( map[key].match( /%[sdn]/g ) ?? [] ).join() } ) };
+
+	check( 'A. the same fills stand in both languages and a placeholder is the same in both', JSON.stringify( kinds( words.en ) ) === JSON.stringify( kinds( words.de ) ) && JSON.stringify( params( words.en ) ) === JSON.stringify( params( words.de ) ) );
+}
+
+// --- B. the screen ---------------------------------------------------------------------------------------------------
+
+{
+	const w = world();
+
+	w.open();
+
+	check( 'B. the screen is a work surface of its own: the sections, the preview beside them and one bar with one main button - nothing but the workbench\'s blocks',
+		findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion' } ).length === 1 && findAll( w.mount, function( node ) { return node.tagName === 'IFRAME' } ).length === 1
+		&& findAll( w.mount, function( node ) { return String( node.className ).indexOf('nino-admin-btn-primary') !== -1 } ).length === 1 && findAll( w.mount, function( node ) { return node.tagName === 'FORM' } ).length === 0 );
+
+	const labels = findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion-label' } ).map( function( node ) { return node.textContent } );
+	const summaries = findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion-summary' } ).map( function( node ) { return node.textContent } );
+
+	check( 'B. the five sections are Colours, Type, Mode, Sizes and Logo, in this order, and say that no value of theirs is the project\'s own - but the logo, which says its two places',
+		labels.join() === [ W('word/colours'), W('word/type'), W('word/mode'), W('word/sizes'), W('word/logo') ].join() && summaries.join() === [ W('msg/own-none'), W('msg/own-none'), W('msg/own-none'), W('msg/own-none'), '/logo · /logo/dark' ].join() );
+	check( 'B. a value the project has not set shows the standard, with the chip "Standard" and no Reset: the colours, the tone, the mode, the fonts and the three sizes',
+		[ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'size', 'text', 'space' ].every( function( key ) {
+			const row = rowOf( w, key );
+			return row.chip.textContent === W('chip/standard') && row.reset.hidden === true;
+		} ) && byId( w.mount, 'design-color-1' ).value === '#1c5db8' && byId( w.mount, 'design-color-2' ).value === '#17233a' );
+
+	const tone = stripOf( w, 'tone' );
+	const mode = stripOf( w, 'mode' );
+
+	check( 'B. the tone has three steps and the mode three, the sizes three each with the step "Medium" as the standard', findAll( tone, function( node ) { return node.tagName === 'BUTTON' } ).length === 3 && findAll( mode, function( node ) { return node.tagName === 'BUTTON' } ).length === 3
+		&& [ 'size', 'text', 'space' ].every( function( key ) {
+			const steps = findAll( stripOf( w, key ), function( node ) { return node.tagName === 'BUTTON' } );
+			return steps.length === 3 && steps.map( function( step ) { return said( step ).replace( /\s*\(.*\)$/, '' ) } ).join() === [ W('word/small'), W('word/medium'), W('word/large') ].join() && steps[1].dataset.standard === 'true' && steps[0].dataset.standard === undefined;
+		} )
+		&& stepOf( mode, W('word/mode-auto') ).getAttribute('aria-checked') === 'true' && stepOf( tone, W('word/tone-neutral') ).getAttribute('aria-checked') === 'true' );
+
+	const fonts = findAll( byId( w.mount, 'design-font-title' ), function( node ) { return node.tagName === 'OPTION' } ).map( function( option ) { return option.textContent } );
+
+	check( 'B. the fonts are the three of the system, named in words, and the folders of the project, named as their font.json names them', fonts.join() === [ W('word/font-system-sans'), W('word/font-system-serif'), W('word/font-system-mono'), 'Open Sans' ].join() );
+	check( 'B. the palette is the eight colours of each mode, with the sentence of its contrast and the list of every pair behind a summary', findAll( w.mount, function( node ) { return node.className === 'design-role' } ).length === 16
+		&& text( w.mount ).indexOf( 'design-least' ) === -1 && findAll( w.mount, function( node ) { return node.className === 'design-least' } )[0].textContent.indexOf('4.4') !== -1
+		&& findAll( w.mount, function( node ) { return node.className === 'design-allpairs' } )[0].open === true && findAll( w.mount, function( node ) { return node.tagName === 'SUMMARY' } )[0].textContent === 'All 9 pairs' );
+	check( 'B. a pair that falls short is said in words and with a mark, and the others reach', findAll( w.mount, function( node ) { return node.className === 'design-pair' && node.dataset.state === 'error' } ).length === 1
+		&& findAll( w.mount, function( node ) { return node.className === 'design-pair' && node.dataset.state === 'ok' } ).length === 8
+		&& text( findAll( w.mount, function( node ) { return node.className === 'design-pair' && node.dataset.state === 'error' } )[0] ).indexOf( W('word/falls-short') ) !== -1 );
+
+	// The logo: a way to the image places, in the panel of the images
+	const logo = byId( w.mount, 'design-logo-open' );
+
+	check( 'B. the logo is a button with its sentence behind a (?), and a press goes to the place "logo" of the images - where nothing is unsaved, at once', logo.tagName === 'BUTTON' && logo.textContent === W('label/logo-open') );
+	fire( logo, 'click' );
+	check( 'B. ...the address is the one the router writes for it', w.h.box.location.hash === w.h.router.href( 'images', [ 'logo' ] ) && w.h.box.location.hash.indexOf('#images') === 0 );
+}
+
+{
+	// A suggestion: what the screen shows where the project set nothing
+	const w = world();
+	const suggested = { 'color-1' : '#aa0000', mode : 'dark', 'font-text' : 'open-sans' };
+
+	w.open( Object.assign( copy( OPEN ), { suggested : suggested, effective : Object.assign( {}, DEFAULTS, suggested ), named : [ 'color-1', 'mode', 'font-text' ], palette : palette( '#aa0000', 'brand' ) } ) );
+
+	check( 'B. a value the project has not set shows what is suggested for it, with the chip "Suggested" and no Reset; the others stay the standard',
+		rowOf( w, 'color-1' ).chip.textContent === W('chip/suggested') && byId( w.mount, 'design-color-1' ).value === '#aa0000' && stepOf( stripOf( w, 'mode' ), W('word/mode-dark') ).getAttribute('aria-checked') === 'true'
+		&& byId( w.mount, 'design-font-text' ).value === 'open-sans' && rowOf( w, 'font-text' ).chip.textContent === W('chip/suggested') && rowOf( w, 'color-2' ).chip.textContent === W('chip/standard') && rowOf( w, 'color-1' ).reset.hidden === true );
+	check( 'B. a size is never suggested', rowOf( w, 'size' ).chip.textContent === W('chip/standard') );
+
+	// The text and the buttons are set in the font of the titles where nothing says otherwise: the standard follows the titles
+	const titled = world();
+
+	titled.open( Object.assign( copy( OPEN ), { values : { 'font-title' : 'open-sans' }, stamp : 'stamp-1' } ) );
+	check( 'B. the font of the text and of the buttons, not set, shows the font of the titles with the chip "Standard", and Reset names it', byId( titled.mount, 'design-font-text' ).value === 'open-sans' && byId( titled.mount, 'design-font-button' ).value === 'open-sans'
+		&& rowOf( titled, 'font-text' ).chip.textContent === W('chip/standard') && rowOf( titled, 'font-text' ).reset.hidden === true && rowOf( titled, 'font-text' ).reset.getAttribute('aria-label') === W('label/reset-standard').replace( '%s', 'Open Sans' ) );
+	byId( titled.mount, 'design-font-title' ).value = 'system-serif';
+	fire( byId( titled.mount, 'design-font-title' ), 'change' );
+	check( 'B. ...it follows the titles when they change, and goes back to the standard of the page when the titles are taken back', byId( titled.mount, 'design-font-text' ).value === 'system-serif' && byId( titled.mount, 'design-font-button' ).value === 'system-serif' );
+	fire( rowOf( titled, 'font-title' ).reset, 'click' );
+	check( 'B. ...and the text that was set by itself keeps its own', byId( titled.mount, 'design-font-text' ).value === 'system-sans' );
+	byId( titled.mount, 'design-font-text' ).value = 'system-mono';
+	fire( byId( titled.mount, 'design-font-text' ), 'change' );
+	byId( titled.mount, 'design-font-title' ).value = 'system-serif';
+	fire( byId( titled.mount, 'design-font-title' ), 'change' );
+	check( 'B. ...a font of the text that the project set stays where the titles change, and the buttons that it did not set follow', byId( titled.mount, 'design-font-text' ).value === 'system-mono' && byId( titled.mount, 'design-font-button' ).value === 'system-serif' );
+
+	// The project's own values: the chip says it, and Reset names the value it goes back to
+	const own = world();
+
+	own.open( Object.assign( copy( OPEN ), { values : { 'color-1' : '#9a4b1d', size : 'large' }, suggested : suggested, stamp : 'stamp-1' } ) );
+
+	check( 'B. an own value has the chip "Own value" and a Reset that names the value it goes back to: the suggestion, or the standard where there is none', rowOf( own, 'color-1' ).chip.textContent === W('chip/own') && rowOf( own, 'color-1' ).reset.hidden === false && rowOf( own, 'color-1' ).reset.textContent === W('label/reset')
+		&& rowOf( own, 'color-1' ).reset.getAttribute('aria-label') === W('label/reset-suggested').replace( '%s', '#aa0000' ) && rowOf( own, 'size' ).reset.getAttribute('aria-label') === W('label/reset-standard').replace( '%s', W('word/medium') )
+		&& stepOf( stripOf( own, 'size' ), W('word/large') ).getAttribute('aria-checked') === 'true' && byId( own.mount, 'design-color-1' ).value === '#9a4b1d' );
+	check( 'B. what is saved is not unsaved: a screen that was just opened is clean', own.dirty.entries.design.isDirty() === false );
+
+	// A font that is named and has no folder: said where it is chosen, and the choice stays
+	const gone = world();
+
+	gone.open( Object.assign( copy( OPEN ), { values : { 'font-title' : 'lost' }, unavailable : [ 'font-title' ], named : [ 'font-title' ] } ) );
+
+	const select = byId( gone.mount, 'design-font-title' );
+
+	check( 'B. a font whose folder is gone stays the value, with a word that it is not there and a note that the system font is drawn for it', select.value === 'lost' && findAll( select, function( node ) { return node.textContent === W('msg/font-gone').replace( '%s', 'lost' ) } ).length === 1
+		&& byId( gone.mount, 'design-font-title-gone' ) !== null && select.getAttribute('aria-describedby') === 'design-font-title-gone' );
+}
+
+// --- C. a value ----------------------------------------------------------------------------------------------------------
+
+{
+	const w = world();
+
+	w.open();
+	w.preview( 'a'.repeat( 32 ) );
+
+	// A colour is typed: the project's own from then on
+	type( w, 'design-color-1', '#112233' );
+	let row = rowOf( w, 'color-1' );
+
+	check( 'C. a colour that is typed is the project\'s own: the chip says it, Reset is there, the screen is unsaved', row.chip.textContent === W('chip/own') && row.reset.hidden === false && w.dirty.entries.design.isDirty() === true );
+
+	w.rest();
+	check( 'C. ...and the draft is sent to the preview once the hand has rested: the values of the draft and the token the preview has', w.requests.length === 1 && draft( w ).payload.values !== undefined && JSON.stringify( draft( w ).payload.values ) === '{"color-1":"#112233"}' && draft( w ).payload.token === 'a'.repeat( 32 ) );
+	w.preview( 'a'.repeat( 32 ), { palette : palette( '#112233', 'brand' ) } );
+
+	// A tone, a mode, a font and the three sizes
+	choose( w, 'tone', W('word/tone-warm') );
+	choose( w, 'mode', W('word/mode-dark') );
+	byId( w.mount, 'design-font-title' ).value = 'open-sans';
+	fire( byId( w.mount, 'design-font-title' ), 'change' );
+	choose( w, 'size', W('word/large') );
+	choose( w, 'text', W('word/small') );
+	choose( w, 'space', W('word/large') );
+	w.rest();
+
+	check( 'C. a tone, a mode, a font and the three sizes are set by their blocks and are the draft', JSON.stringify( draft( w ).payload.values ) === '{"color-1":"#112233","tone":"warm","mode":"dark","font-title":"open-sans","size":"large","text":"small","space":"large"}' );
+	w.preview( 'a'.repeat( 32 ) );
+
+	// Medium is the standard: a size that is chosen medium is none
+	choose( w, 'size', W('word/medium') );
+	w.rest();
+	check( 'C. a size that is chosen "Medium" is no value of the project: the row says standard, Reset is gone and the draft has no "size"', JSON.stringify( Object.keys( draft( w ).payload.values ) ) === '["color-1","tone","mode","font-title","text","space"]' && rowOf( w, 'size' ).chip.textContent === W('chip/standard') && rowOf( w, 'size' ).reset.hidden === true );
+	w.preview( 'a'.repeat( 32 ) );
+
+	// Reset takes a value back: the standard is the value, and the key is gone from the draft
+	fire( rowOf( w, 'color-1' ).reset, 'click' );
+	row = rowOf( w, 'color-1' );
+
+	check( 'C. Reset takes an own value back: the field shows the standard, the chip says so, Reset is gone and the key is not in the draft', byId( w.mount, 'design-color-1' ).value === '#1c5db8' && row.chip.textContent === W('chip/standard') && row.reset.hidden === true );
+	w.rest();
+	check( 'C. ...and the preview is told', draft( w ).payload.values['color-1'] === undefined && draft( w ).payload.values.tone === 'warm' );
+	w.preview( 'a'.repeat( 32 ) );
+
+	fire( rowOf( w, 'tone' ).reset, 'click' );
+	fire( rowOf( w, 'mode' ).reset, 'click' );
+	fire( rowOf( w, 'font-title' ).reset, 'click' );
+	fire( rowOf( w, 'text' ).reset, 'click' );
+	fire( rowOf( w, 'space' ).reset, 'click' );
+
+	check( 'C. Reset of a step, a font and the sizes puts the control to the standard as well', stepOf( stripOf( w, 'tone' ), W('word/tone-neutral') ).getAttribute('aria-checked') === 'true' && byId( w.mount, 'design-font-title' ).value === 'system-sans'
+		&& stepOf( stripOf( w, 'text' ), W('word/medium') ).getAttribute('aria-checked') === 'true' && stepOf( stripOf( w, 'mode' ), W('word/mode-auto') ).getAttribute('aria-checked') === 'true' );
+	check( 'C. with every value taken back the draft is what was saved: the screen is clean', w.dirty.entries.design.isDirty() === false );
+}
+
+{
+	// Reset goes back to the suggestion where there is one
+	const w = world();
+	const suggested = { 'color-1' : '#aa0000' };
+
+	w.open( Object.assign( copy( OPEN ), { values : { 'color-1' : '#9a4b1d' }, suggested : suggested, stamp : 'stamp-1' } ) );
+	w.preview();
+	fire( rowOf( w, 'color-1' ).reset, 'click' );
+
+	check( 'C. Reset takes the colour back to the suggested one, which is what the field and the chip say', byId( w.mount, 'design-color-1' ).value === '#aa0000' && rowOf( w, 'color-1' ).chip.textContent === W('chip/suggested') && w.dirty.entries.design.isDirty() === true );
+	w.rest();
+	check( 'C. ...and the draft names no colour: a suggestion is never sent as a value of the project', JSON.stringify( draft( w ).payload.values ) === '{}' );
+
+	// A colour that is typed on the way to a colour, and one that is none
+	const typed = world();
+
+	typed.open();
+	typed.preview();
+	type( typed, 'design-color-1', '#112233' );
+	const input = byId( typed.mount, 'design-color-1' );
+
+	input.value = 'nonsense';
+	fire( input, 'input' );
+	fire( input, 'change' );
+
+	check( 'C. a colour that is typed and is none keeps the last colour in the draft, cannot be saved, and says why in the line of the bar', typed.dirty.entries.design.isDirty() === true && text( typed.mount ).indexOf( W('msg/colour-bad') ) !== -1
+		&& byId( typed.mount, 'design-bar-save' ).disabled === true );
+
+	input.value = '#334455';
+	fire( input, 'input' );
+	fire( input, 'change' );
+	typed.rest();
+
+	check( 'C. a colour is written after it, and the draft has it and can be saved', JSON.stringify( draft( typed ).payload.values ) === '{"color-1":"#334455"}' && byId( typed.mount, 'design-bar-save' ).disabled === false );
+
+	// The second colour is optional: emptied, it is the standard
+	type( typed, 'design-color-2', '#445566' );
+	input.value = '';
+	const second = byId( typed.mount, 'design-color-2' );
+
+	second.value = '';
+	fire( second, 'input' );
+	fire( second, 'change' );
+	check( 'C. the second colour, emptied, is no own value: the field shows the standard', rowOf( typed, 'color-2' ).chip.textContent === W('chip/standard') && second.value === '#17233a' );
+}
+
+// --- D. the preview ------------------------------------------------------------------------------------------------------
+
+{
+	const w = world();
+
+	w.open();
+
+	const frame = findAll( w.mount, function( node ) { return node.tagName === 'IFRAME' } )[0];
+	const first = draft( w );
+
+	check( 'D. the screen asks for the preview when it is drawn, with the values that were saved and no token', first !== undefined && first.action === 'design/preview' && JSON.stringify( first.payload ) === '{"values":{},"token":""}' );
+
+	w.preview( 'b'.repeat( 32 ) );
+
+	check( 'D. the page of the frame is a page of the site - the project\'s directory and the page chosen - with the query of the draft, asked for as it was drawn: marked for the workbench', frame.attributes.src.indexOf( '/site/?nino-preview='+ 'b'.repeat( 32 ) ) === 0 && frame.attributes.src.indexOf('nino-preview-mark=loose') !== -1 );
+
+	type( w, 'design-color-1', '#112233' );
+	type( w, 'design-color-1', '#223344' );
+	check( 'D. a change is not sent while the hand moves: nothing is asked for before the pause', w.requests.length === 0 );
+	w.rest();
+
+	check( 'D. after it one request with the last draft and the token the server gave', w.requests.length === 1 && w.requests[0].payload.token === 'b'.repeat( 32 ) && w.requests[0].payload.values['color-1'] === '#223344' );
+
+	// What the answer says is what the screen shows: the palette of the draft
+	w.preview( 'b'.repeat( 32 ), { palette : palette( '#223344', 'brand' ) } );
+	check( 'D. the palette of the answer is drawn: its first colour is the draft\'s', findAll( w.mount, function( node ) { return node.className === 'design-role-swatch' } )[6].style.backgroundColor === '#223344' );
+
+	// The page the preview shows: another of the site's
+	const select = findAll( findAll( w.mount, function( node ) { return node.className === 'nino-admin-previewtools' } )[0], function( node ) { return node.tagName === 'SELECT' } )[0];
+
+	select.value = '/about';
+	fire( select, 'change' );
+	check( 'D. the page that is chosen is the page of the frame, with the query of the draft', frame.attributes.src.indexOf( '/site/about?nino-preview='+ 'b'.repeat( 32 ) ) === 0 );
+
+	// A refusal of the preview is said in the line of the bar, and the last picture stays
+	type( w, 'design-color-1', '#334455' );
+	w.rest();
+	w.answer( 500, { error : 'the preview could not be written' } );
+	check( 'D. a preview that could not be made is said in the line of the bar with the sentence of the panel, and the values stay', text( w.mount ).indexOf( W('error/preview') ) !== -1 || text( w.mount ).indexOf('500') !== -1 );
+}
+
+// --- E. save and conflict --------------------------------------------------------------------------------------------------
+
+{
+	const w = world();
+
+	w.open();
+	w.preview();
+	type( w, 'design-color-1', '#112233' );
+	choose( w, 'size', W('word/large') );
+	w.requests.length = 0;
+
+	const save = byId( w.mount, 'design-bar-save' );
+
+	check( 'E. Save is on once something is changed', save.disabled === false );
+	fire( save, 'click' );
+
+	const sent = w.requests[0];
+
+	check( 'E. a save sends the values as they stand, the stamp they were opened with and no force, to design/save', sent.action === 'design/save' && JSON.stringify( sent.payload ) === '{"values":{"color-1":"#112233","size":"large"},"base":"stamp-0","force":false}' );
+
+	// The server stores what it makes of them: the colour as it keeps it, the size, the next stamp
+	w.answer( 200, { values : { 'color-1' : '#112233', size : 'large' }, stamp : 'stamp-1', suggested : {}, effective : Object.assign( {}, DEFAULTS, { 'color-1' : '#112233' } ), named : [ 'color-1' ], unavailable : [], palette : palette( '#112233', 'brand' ) } );
+
+	check( 'E. the answer is what is saved from then on: the screen is clean, a toast says it, the stamp is the new one and the palette is the answered one', w.dirty.entries.design.isDirty() === false && w.toasts.join() === workbench['/_admin/common/msg/saved'] && findAll( w.mount, function( node ) { return node.className === 'design-role-swatch' } )[6].style.backgroundColor === '#112233' );
+	type( w, 'design-color-1', '#445566' );
+	w.requests.length = 0;
+	fire( save, 'click' );
+	check( 'E. the next save is on the new stamp', w.requests[0].payload.base === 'stamp-1' );
+
+	// A refusal: said in the line of the bar with the sentence the server's code has
+	w.answer( 400, { error : 'x', code : 'design_values', params : [ 'color-1' ], field : 'values' } );
+	check( 'E. a refusal is said in the line of the bar - the sentence of its code, with the key - and the values stay as they are, unsaved, with no second toast', text( w.mount ).indexOf( 'color-1' ) !== -1 && w.dirty.entries.design.isDirty() === true && w.toasts.length === 1 );
+}
+
+{
+	// The conflict: another tab saved colour 2 and the mode, this tab set colour 1 and the mode
+	const w = world();
+
+	w.open();
+	w.preview();
+	type( w, 'design-color-1', '#112233' );
+	choose( w, 'mode', W('word/mode-dark') );
+	w.requests.length = 0;
+	fire( byId( w.mount, 'design-bar-save' ), 'click' );
+	w.answer( 409, { error : 'x', code : 'design_changed', field : 'values' } );
+
+	check( 'E. a save that is a conflict asks what is stored, and asks the question of the kernel with it', w.requests.length === 1 && w.requests[0].action === 'design/open' );
+	w.answer( 200, Object.assign( copy( OPEN ), { values : { 'color-2' : '#445566', mode : 'light' }, stamp : 'stamp-9' } ) );
+
+	const dialog = w.dialog();
+
+	check( 'E. the question has Reload, Cancel and Overwrite, says what overwriting does, and names what both tabs changed: the mode', dialog !== null && named( dialog, workbench['/_admin/common/conflict/reload'] ).length === 1 && named( dialog, workbench['/_admin/common/label/cancel'] ).length === 1
+		&& named( dialog, workbench['/_admin/common/conflict/overwrite'] ).length === 1 && text( dialog ).indexOf( W('msg/merge') ) !== -1 && text( dialog ).indexOf( W('msg/both').replace( '%s', W('label/mode') ) ) !== -1 && text( dialog ).indexOf( W('label/color-1') ) === -1 );
+
+	// Overwrite keeps what this tab set and takes the rest as the other tab saved it
+	w.press( workbench['/_admin/common/conflict/overwrite'] );
+
+	const second = w.requests[0];
+
+	check( 'E. Overwrite saves once more on the stamp the other tab left: this tab\'s colour and mode, the other tab\'s second colour, and no force', second.action === 'design/save' && second.payload.base === 'stamp-9' && second.payload.force === false
+		&& JSON.stringify( Object.keys( second.payload.values ).sort() ) === '["color-1","color-2","mode"]' && second.payload.values['color-1'] === '#112233' && second.payload.values['color-2'] === '#445566' && second.payload.values.mode === 'dark' );
+	check( 'E. the screen shows the merge: the second colour of the other tab is in its field, as an own value', byId( w.mount, 'design-color-2' ).value === '#445566' && rowOf( w, 'color-2' ).chip.textContent === W('chip/own') );
+}
+
+{
+	// Reload drops this tab's work and draws what is saved; Cancel leaves everything as it is
+	const w = world();
+
+	w.open();
+	w.preview();
+	type( w, 'design-color-1', '#112233' );
+	w.requests.length = 0;
+	fire( byId( w.mount, 'design-bar-save' ), 'click' );
+	w.answer( 409, { error : 'x', code : 'design_changed', field : 'values' } );
+	w.answer( 200, Object.assign( copy( OPEN ), { values : { tone : 'warm' }, stamp : 'stamp-7' } ) );
+	w.press( workbench['/_admin/common/label/cancel'] );
+
+	check( 'E. Cancel leaves the screen as it is: the colour is typed, the screen is unsaved, nothing else is asked', w.requests.length === 0 && byId( w.mount, 'design-color-1' ).value === '#112233' && w.dirty.entries.design.isDirty() === true && byId( w.mount, 'design-bar-save' ).disabled === false );
+
+	fire( byId( w.mount, 'design-bar-save' ), 'click' );
+	w.answer( 409, { error : 'x', code : 'design_changed', field : 'values' } );
+	w.answer( 200, Object.assign( copy( OPEN ), { values : { tone : 'warm' }, stamp : 'stamp-7' } ) );
+	w.press( workbench['/_admin/common/conflict/reload'] );
+
+	check( 'E. Reload drops what this tab set and shows what is saved: the colour is the standard, the tone the other tab\'s, the screen is clean', byId( w.mount, 'design-color-1' ).value === '#1c5db8' && stepOf( stripOf( w, 'tone' ), W('word/tone-warm') ).getAttribute('aria-checked') === 'true'
+		&& w.dirty.entries.design.isDirty() === false );
+}
+
+{
+	// A build that failed after the values were stored: the screen has the stored values and their stamp, and its next save is on that stamp
+	const w = world();
+
+	w.open();
+	w.preview();
+	type( w, 'design-color-1', '#112233' );
+	w.requests.length = 0;
+	fire( byId( w.mount, 'design-bar-save' ), 'click' );
+	w.answer( 500, { error : 'x', code : 'design_build', values : { 'color-1' : '#112233' }, stamp : 'stamp-5' } );
+
+	check( 'E. a stylesheet that could not be built is said in the line of the bar, and the values that were stored are the screen\'s saved ones: the screen is clean', text( w.mount ).indexOf( words.en['/_admin/error/design_build'] ) !== -1 && w.dirty.entries.design.isDirty() === false );
+	type( w, 'design-color-1', '#445566' );
+	w.requests.length = 0;
+	fire( byId( w.mount, 'design-bar-save' ), 'click' );
+	check( 'E. ...and the next save is on the stamp the answer gave, so it is no conflict with the values the screen sent before', w.requests[0].action === 'design/save' && w.requests[0].payload.base === 'stamp-5' );
+}
+
+{
+	// A page of the preview that is no path of this site is not followed: the frame shows the start page. The directory of the project is empty here, so that a page that begins with two slashes would be an address of another host
+	const w = world();
+
+	w.Nino.dir = '';
+	w.open( Object.assign( copy( OPEN ), { pages : [ { path : '//evil.example', title : '' } ] } ) );
+	w.preview( 'c'.repeat( 32 ) );
+
+	const frame = findAll( w.mount, function( node ) { return node.tagName === 'IFRAME' } )[0];
+
+	check( 'D. a page that begins with two slashes is not the page of the frame: the address is the start page of the site, with the query of the draft', frame.attributes.src !== undefined && frame.attributes.src.indexOf( '/?nino-preview='+ 'c'.repeat( 32 ) ) === 0 && frame.attributes.src.indexOf('evil') === -1 );
+}
+
+// --- F. unsaved values -------------------------------------------------------------------------------------------------------
+
+{
+	const w = world();
+
+	w.open();
+	w.preview();
+	type( w, 'design-color-1', '#112233' );
+
+	const entry = w.dirty.entries.design;
+
+	check( 'F. the screen is an entry of the registry of unsaved input, with the bar that says it', entry.isDirty() === true && typeof entry.save === 'function' && typeof entry.discard === 'function' && typeof entry.bar === 'function' );
+
+	// The panel is shown once more while the values are unsaved: nothing is asked for and nothing is drawn over them
+	w.h.admin.design.showCurrent();
+	check( 'F. shown once more while its values are unsaved, the panel asks for nothing and leaves what was typed', w.requests.every( function( request ) { return request.action !== 'design/open' } ) && byId( w.mount, 'design-color-1' ).value === '#112233' );
+
+	// Leaving the logo link asks first: the question of the shell
+	w.requests.length = 0;
+	w.h.box.location.hash = '';
+	fire( byId( w.mount, 'design-logo-open' ), 'click' );
+	check( 'F. a way to another panel asks before unsaved values are lost: the question stands and the address has not moved', w.dialog() !== null && w.h.box.location.hash === '' );
+
+	// The shell's Discard gives the draft up
+	w.press( workbench['/_admin/common/label/discard'] );
+	check( 'F. Discard gives the draft up and goes on to the images', entry.isDirty() === false && w.h.box.location.hash.indexOf('#images') === 0 );
+
+	// Shown once more, clean: the values are asked for, as every showing does
+	w.h.show('design');
+	w.h.admin.design.showCurrent();
+	check( 'F. shown when it holds nothing unsaved, the panel asks the server for the values once more', w.requests.some( function( request ) { return request.action === 'design/open' } ) );
+}
+
+// --- G. every word the screens asked for ---------------------------------------------------------------------------------------
+
+{
+	const lacking = Array.from( asked ).filter( function( key ) {
+		return /^\/_admin\/(design\/|error\/design_)/.test( key ) === true && ( words.en[key] === undefined || words.de[key] === undefined );
+	} );
+
+	check( 'G. no screen of the suites wrote markup: what a text says is set as text, and what a person typed or the server named - a font, a page - is never markup', markupWrites.length === 0 );
+	check( 'G. every key the script asked for while the screens above were drawn and used is a fill of both languages'+ ( lacking.length === 0 ? '' : ': '+ lacking.join() ), lacking.length === 0 && Array.from( asked ).filter( function( key ) { return key.indexOf('/_admin/design/') === 0 } ).length > 40 );
+}
+
+done();

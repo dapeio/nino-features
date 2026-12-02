@@ -1,0 +1,178 @@
+@layer nino.system, nino.tool, nino.local;
+
+/**
+ *	Nino features
+ *	Design						What the tab of the fonts needs beyond the design system: the two halves side by side, the cards of the installed
+ *										families, the rows of the list of the repository, the licence and the link to the source of a family. Scoped to the
+ *										mount of the tab; space, type, weight and height are the steps of the design system.
+ *
+ *	@package					Dape/Nino
+ *	@author						David Perchermeier <mail@dape.io>
+ *	@link							https://github.com/dapeio/nino
+ */
+
+@layer nino.tool {
+
+/* The box of the tab measures its own width and not the window's: the rail takes a part of the pane. From 46 rem - the width from which the workbench lets
+   a view put two columns side by side, as split() does for its settings - the two halves stand beside one another, below it one under the other */
+#design-fonts-list #design-fonts-box {
+	container: design-fonts / inline-size;
+}
+
+#design-fonts-list .design-fonts-say {
+	margin: 0;
+}
+
+#design-fonts-list .design-fonts-cols {
+	display: grid;
+	gap: var(--nino-admin-space-7);
+	align-items: start;
+}
+
+@container design-fonts (min-width: 46rem) {
+
+	#design-fonts-list .design-fonts-cols {
+		grid-template-columns: repeat( 2, minmax( 0, 1fr ) );
+	}
+}
+
+#design-fonts-list .design-fonts-half {
+	min-width: 0;
+}
+
+#design-fonts-list .design-fonts-half > h3 {
+	margin: 0 0 var(--nino-admin-space-3);
+}
+
+/* The installed families: a card each, as many beside one another as there is room for, all of one height in a row */
+#design-fonts-list .design-fonts-cards {
+	display: grid;
+	grid-template-columns: repeat( auto-fill, minmax( min( 100%, 19rem ), 1fr ) );
+	gap: var(--nino-admin-space-5);
+}
+
+#design-fonts-list .design-fonts-card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--nino-admin-space-3);
+	min-width: 0;
+	margin: 0;
+}
+
+#design-fonts-list .design-fonts-card > p {
+	margin: 0;
+}
+
+#design-fonts-list .design-fonts-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--nino-admin-space-2) var(--nino-admin-space-3);
+}
+
+#design-fonts-list .design-fonts-card-title {
+	display: flex;
+	flex: 0 1 auto;
+	align-items: center;
+	gap: var(--nino-admin-space-2);
+	min-width: 0;
+}
+
+#design-fonts-list .design-fonts-card-title h4 {
+	margin: 0;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-size: var(--nino-admin-text-lg);
+}
+
+#design-fonts-list .design-fonts-card .nino-admin-actions {
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--nino-admin-space-3);
+	margin: 0;
+}
+
+/* A button with the (?) that says why it is off: the two stay in one line */
+#design-fonts-list .design-fonts-action {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--nino-admin-space-2);
+}
+
+/* The licence of a family: the text as it is, in a region that scrolls when it is long and that a keyboard can reach to scroll it - a rule above it and no frame, since the card is the frame */
+#design-fonts-list .design-fonts-license-text {
+	max-height: 16rem;
+	margin: 0;
+	padding: var(--nino-admin-space-3) 0 0;
+	overflow: auto;
+	border: 0;
+	border-top: 1px solid var(--editor-border);
+	font-size: var(--nino-admin-text-xs);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+#design-fonts-list .design-fonts-bar {
+	align-items: center;
+	margin-bottom: var(--nino-admin-space-3);
+}
+
+#design-fonts-list .design-fonts-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--nino-admin-space-3) var(--nino-admin-space-6);
+	align-items: end;
+	margin: var(--nino-admin-space-3) 0;
+}
+
+#design-fonts-list .design-fonts-tools .nino-admin-field {
+	min-width: min(100%, 14rem);
+}
+
+/* The families of the list: a row each between hairlines, the words on the left and the button at the right edge, under one another where there is no room for both */
+#design-fonts-list .design-fonts-rows {
+	display: grid;
+	margin: var(--nino-admin-space-3) 0;
+	padding: 0;
+	list-style: none;
+}
+
+#design-fonts-list .design-fonts-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--nino-admin-space-3) var(--nino-admin-space-6);
+	padding: var(--nino-admin-space-4) 0;
+	border-bottom: 1px solid var(--editor-border);
+}
+
+#design-fonts-list .design-fonts-row:last-child {
+	border-bottom: 0;
+}
+
+#design-fonts-list .design-fonts-row-text {
+	display: grid;
+	gap: var(--nino-admin-space-1);
+	min-width: 0;
+	flex: 1 1 14rem;
+	overflow-wrap: anywhere;
+}
+
+#design-fonts-list .design-fonts-pager {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--nino-admin-space-3);
+}
+
+#design-fonts-list .design-fonts-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--nino-admin-control-icon-small);
+	padding: 0 var(--nino-admin-space-1);
+	font-size: var(--nino-admin-text-sm);
+	font-weight: var(--nino-admin-weight-strong);
+}
+
+}
