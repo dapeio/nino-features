@@ -558,7 +558,7 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	What hangs on a client and whether it may be deleted: see Erasure
+		 *	What hangs on a client and whether it may be deleted: see Erasure. The holds of the projects that go with it are not asked here: the deletion asks them inside its transaction, and says projects-held
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		int				$id
@@ -577,7 +577,7 @@ namespace Nino\Modules\Crm {
 		 *	@param		int				$id
 		 *	@param		array|null	&$done				The counts so far, also where a step failed
 		 *
-		 *	@return 	array|string							number, counts and features; or why not, see Erasure::run()
+		 *	@return 	array|string							number, counts and features; or why not, see Erasure::run() - projects-held where a package holds a project that goes with the client: nothing is changed, and $done['kept'] names the projects
 		 */
 		public static function delete( array &$appData, int $id, ?array &$done = null ): array|string {
 

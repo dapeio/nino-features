@@ -75,8 +75,8 @@ return [
 				'de_DE' => 'Fragt, was ein Paket den Zeilen der Kundenliste hinzufügt, in einer Frage für alle: eine Zuordnung von Kundenkennung zu seinen Feldern unter packages, unter dem Schlüssel des Pakets.',
 			],
 			'/crm/client/holds' => [
-				'en_US' => 'Asked what a package holds on a client; a listener adds an entry to holds, and one that blocks keeps the client from being deleted.',
-				'de_DE' => 'Fragt, was ein Paket an einem Kunden hält; ein Listener ergänzt holds um einen Eintrag, und ein sperrender hält den Kunden vor dem Löschen zurück.',
+				'en_US' => 'Asked what a package holds on a client, each listener on its own; one that blocks keeps the client from being deleted, and so does one that does not answer.',
+				'de_DE' => 'Fragt, was ein Paket an einem Kunden hält, jeden Listener für sich; ein sperrender und einer ohne Antwort halten den Kunden vor dem Löschen zurück.',
 			],
 			'/crm/client/deleted' => [
 				'en_US' => 'Tells a package that a client is gone, with its number and addresses; it answers in gone (how many it deleted) or in failed.',

@@ -700,6 +700,7 @@ return [
 	// wipe
 	'veto.busy' => 'Das CRM ist gerade beschäftigt, versuche es gleich noch einmal.',
 	'veto.client' => 'Der Kunde %s des Projekts %s ist keiner.',
+	'veto.client-hold-unanswered' => 'Ein Paket hat nicht gesagt, ob es den Kunden %s hält, daher wird der Kunde nicht gelöscht.',
 	'veto.hold' => '%s nennen das Projekt %s.',
 	'veto.hold-client' => '%s nennen das Projekt %s, sein Kunde bleibt.',
 	'veto.hold-unanswered' => 'Ein Paket hat nicht gesagt, ob es das Projekt %s hält, daher bleibt das Projekt, wie es ist.',

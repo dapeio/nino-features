@@ -2046,6 +2046,18 @@ $delDone = docBody( $web, 'crm-clients/delete', [ 'id' => $del, 'confirm' => $de
 
 check( 'a client with drafts only is deleted with them, and with their lines', ( $delDone['number'] ?? '' ) === $delNumber && Db::row( $web, 'SELECT COUNT(*) AS n FROM documents WHERE client_id = :id', [ 'id' => $del ] )['n'] === 0 && Db::row( $web, 'SELECT COUNT(*) AS n FROM document_lines WHERE document_id = :id', [ 'id' => (int) $delDraft['id'] ] )['n'] === 0 );
 
+// A draft of the client that names a project of the client goes with the client, and the project with it: the documents that the deletion itself takes do not hold the project
+$drafted = docClient( $web, [ 'name' => 'Drafted Dora' ] );
+$draftedNumber = (string) \Nino\Modules\Crm\Clients::get( $web, $drafted )['number'];
+$draftedProject = \Nino\Elements::getElementUriFromUri( (string) ( docBody( $web, 'elements/save', [ 'type' => 'crm-projects', 'uri' => '', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Of Dora', 'client' => $draftedNumber ] ] )['element']['.uri'] ?? '' ) );
+$draftedOffer = docDraft( $web, 'offer', $drafted );
+$named = docAnswer( $web, 'crm-documents/project', [ 'id' => (int) $draftedOffer['id'], 'project' => $draftedProject ] );
+$draftedPreview = docBody( $web, 'crm-clients/delete-preview', [ 'id' => $drafted ] );
+$draftedDone = docAnswer( $web, 'crm-clients/delete', [ 'id' => $drafted, 'confirm' => $draftedNumber ] );
+
+check( 'a client with a project and a draft that names the project is deleted with both: the draft is the client\'s own and does not hold the project', $named === '200 -' && ( $draftedPreview['preview']['deletable'] ?? false ) === true && $draftedDone === '200 -' && \Nino\Modules\Crm\Clients::get( $web, $drafted ) === null
+	&& \Nino\Modules\Crm\Projects::get( $web, $draftedProject ) === null && Db::row( $web, 'SELECT COUNT(*) AS n FROM documents WHERE client_id = :id OR project = :project', [ 'id' => $drafted, 'project' => $draftedProject ] )['n'] === 0 );
+
 $keep = docClient( $web, [ 'name' => 'Kept Client', 'street' => 'Weg 2', 'zip' => '12345', 'city' => 'Berlin', 'country' => 'DE' ] );
 $keepFinal = docFinal( $web, 'invoice', $keep );
 $keepDraft = docDraft( $web, 'invoice', $keep );

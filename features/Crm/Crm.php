@@ -165,10 +165,10 @@ namespace Nino\Modules {
 	 *											- Logbook::VALUE = 200: the most characters of a value of an entry and of the address of its author
 	 *											- Mail::deliver( array &$appData, array $mails, string $about, bool $many = false, string $key = '', string $kind = 'client', ?array &$ids = null ): string|int: hand mails to the outbox
 	 *											- Mail::addWords( array &$appData, string $root, array $opts = [] ): bool: enter the root of the words of the mails of a package
-	 *											- Erasure::HOLDS = '/crm/client/holds'
+	 *											- Erasure::HOLDS = '/crm/client/holds': the hook a package listens to to hold a client back from its deletion; every listener is asked on its own and adds entries (key, label, count from 0, blocks, why) to the list holds of its argument - it can add a hold and take none away - and a listener that throws, answers in no form, takes the list away or answers an entry of no form or under the key crm holds the client with the entry of the core (key crm, blocks, a sentence of the surface), after those of the packages
 	 *											- Overview::HOOK = '/crm/overview'
 	 *											- Projects::FIGURES = '/crm/project/figures'
-	 *											- Projects::HOLDS = '/crm/project/holds'
+	 *											- Projects::HOLDS = '/crm/project/holds': asked what keeps a project from being deleted or from changing its client (Projects::holds()); the deletion of a client asks it inside its write transaction, after the rows of the client are gone, so a listener only reads, through Db:: of the core - it writes nothing, opens no file of the database and takes no lock
 	 *											- Projects::ID = '/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/D'
 	 *											- Projects::forget( array &$appData ): void: forget what the request kept of the projects
 	 *											- Projects::get( array &$appData, string $id ): ?array: a project

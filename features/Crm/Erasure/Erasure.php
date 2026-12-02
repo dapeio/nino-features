@@ -10,7 +10,7 @@ namespace Nino\Modules\Crm {
 	 *								client names, or that a package says another client names, is not deleted with its client either, and neither is a client that a package holds back (the hook HOLDS). Everything else goes with the client, and only the
 	 *								client's: the records (the one place the module deletes a record), the logbook, what the packages hold of it (add()), the projects with their states and tasks, and what a package holds outside the database. The number
 	 *								is spent: the next client is never given it (a row of sequences, category client, year 0, holds the least number the next client may get).
-	 *								The holds of a project that a package answers (Projects::holds()) are not asked by the plan: the preview says a client may go where nothing else stops it. The kernel asks them when it deletes each project, after the database step, and a project that is held - by a package, or by a listener that does not answer, which is a hold of the core - stays: the answer is 500 crm_clients_delete_projects with the client gone, and the press that carries its number finishes the deletion once nothing holds the project
+	 *								The holds of a client (the hook HOLDS) are asked of every listener on its own, and a listener that does not answer - it throws, answers in no form, takes the list away or speaks under the key of the core - is the hold of the core, which blocks (fail closed): features(). The holds of the projects that go with the client (Projects::holds()) are not asked by the plan: it cannot know what the database step deletes (the drafts of the client, say, which a package counts as naming a project). They are asked inside the transaction of the database step, after the rows of the client and of the packages are deleted in it and before the commit: a project that a hold keeps from being deleted - a package's, or the core's where a listener of the holds of projects does not answer - takes everything back, the client is whole, and the answer is projects-held with the projects in the counts ('kept'). A listener of the hook that runs there reads through Db:: of the core, the connection of the transaction, and answers; it writes nothing, opens no file of the database and takes no lock. A hold that comes after the database step is asked once more, when the kernel deletes each project: a project that is held then stays, the answer is 500 crm_clients_delete_projects with the client gone, and the press that carries its number finishes the deletion once nothing holds the project
 	 *
 	 *								The order is the one that leaves nothing behind that a person can reach if a step fails. The database goes first, in one transaction - the rows of the client, the number spent and a journal row of settings
 	 *								(erasing.<number>: the number, the projects and what the packages gathered) that says what is still to go; where anything in it fails, nothing changes. Then, one after the other: the steps of the packages (finish), the
@@ -222,7 +222,7 @@ namespace Nino\Modules\Crm {
 		 *	@param		array 		&$appData
 		 *	@param		int				$id
 		 *
-		 *	@return 	array											found (whether the client is there; false: the rest is empty), number, deletable, reasons (why not: orphans, the reasons the packages entered, then shared, held), counts (keys() => how many), shared (the projects that a record or a package says another client names), features (what the packages hold: key, label, count, blocks, why)
+		 *	@return 	array											found (whether the client is there; false: the rest is empty), number, deletable, reasons (why not: orphans, the reasons the packages entered, then shared, held - a package holds the client, or a listener of its holds did not answer -), counts (keys() => how many), shared (the projects that a record or a package says another client names), features (what the packages hold: key, label, count, blocks, why; the hold of the core, key crm, where a listener did not answer)
 		 */
 		public static function plan( array &$appData, int $id ): array {
 
@@ -266,7 +266,7 @@ namespace Nino\Modules\Crm {
 		 *	@param		int				$id
 		 *	@param		array|null	&$done				The counts so far, also where a step failed
 		 *
-		 *	@return 	array|string							number, counts (keys() => how many went) and features (key => how many); or why not: denied (the account may not), unknown (no such client), orphans (the data of a package that is gone is in the database), the reason a package entered, shared, held (a package refuses; the plan says which), lock (another deletion holds the lock and did not let go), busy (another process holds the database and did not let go within WAIT milliseconds, asked once more every tenth of a second until then) - nothing is changed for any of these - or the step that stopped, with the database step done: projects, or step:<key> of a package, or stopped (the database step is done and another process holds the file for longer than the connection waits: the next press finishes the rest). A \PDOException is the database refusing, with nothing deleted
+		 *	@return 	array|string							number, counts (keys() => how many went) and features (key => how many); or why not: denied (the account may not), unknown (no such client), orphans (the data of a package that is gone is in the database), the reason a package entered, shared, held (a package refuses; the plan says which, and $done['why'] has the sentence of the first hold), projects-held (a package holds a project that goes with the client, found in the transaction of the database step: nothing is changed, and $done['kept'] lists the projects - project, label, key, names, why), lock (another deletion holds the lock and did not let go), busy (another process holds the database and did not let go within WAIT milliseconds, asked once more every tenth of a second until then) - nothing is changed for any of these - or the step that stopped, with the database step done: projects, or step:<key> of a package, or stopped (the database step is done and another process holds the file for longer than the connection waits: the next press finishes the rest). A \PDOException is the database refusing, with nothing deleted
 		 */
 		public static function run( array &$appData, int $id, ?array &$done = null ): array|string {
 
@@ -522,7 +522,7 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	The first part of a run: the client is there. The plan, the database in one transaction, then the rest
+		 *	The first part of a run: the client is there. The plan, the database in one transaction - with the holds of the projects asked in it, after the rows, before the commit - then the rest
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		int				$id
@@ -540,8 +540,12 @@ namespace Nino\Modules\Crm {
 
 			$plan = self::plan( $appData, $id );
 
-			if( $plan['deletable'] === false )
+			// What says why a client is held goes with the answer, so that the caller does not ask a second time: the sentence of the first hold that blocks
+			if( $plan['deletable'] === false ) {
+				$done['why'] = (string) ( array_values( array_filter( array_column( array_filter( $plan['features'], static fn( array $one ): bool => $one['blocks'] === true ), 'why' ) ) )[0] ?? '' );
+
 				return $plan['reasons'][0];
+			}
 
 			$client = Clients::get( $appData, $id );
 
@@ -596,6 +600,18 @@ namespace Nino\Modules\Crm {
 				if( self::rows( $appData, $pdo, $id, $who, $journal, $done ) === false ) {
 					$pdo->exec( 'ROLLBACK' );
 					return 'unknown';
+				}
+
+				// The holds of the projects are asked last, with the rows of the client and of the packages gone in this transaction: a package that counts what the deletion takes with it (the drafts of the client, say) does not hold a project by it.
+				// What a listener of the hook does here: it reads, through Db:: of the core (the connection of the transaction), and answers; it writes nothing, opens no file of the database and takes no lock. A listener that throws holds the
+				// project (the hold of the core), a \Nino\Failure ends the request after the ROLLBACK below. A project that is held: nothing of the deletion stays, the client is whole
+				$kept = self::kept( $appData, $journal['projects'] );
+
+				if( $kept !== [] ) {
+					$pdo->exec( 'ROLLBACK' );
+					$done = array_fill_keys( self::keys( $appData ), 0 ) + [ 'clients' => 0, 'features' => [], 'kept' => $kept ];
+
+					return 'projects-held';
 				}
 
 				$pdo->exec( 'COMMIT' );
@@ -816,41 +832,89 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	What the packages hold on a client: the hook is asked and what it answers is checked, an entry that is none is left out
+		 *	What the packages hold on a client: the hook HOLDS is asked of every listener on its own (Api::asked()) and the answers are put together - a listener can add a hold and cannot take one away. Holds of one key are one hold: the greatest count, a block that any of them makes,
+		 *	the first label and the first sentence there are. A listener that does not answer holds the client (fail closed: a hold that cannot be read is no leave to delete): one that throws - the warning names the hook and the kind of the throwable, never its message -,
+		 *	one whose answer is no array or has no list, an entry of no form (no array, a key that is no slug, a count that is no whole number from 0, a flag blocks that is neither true nor false - none is no block) and an entry under the key of the core - a package does not speak for the core - are the hold of the core,
+		 *	key crm, which blocks and says so in a sentence of the surface, after the holds the packages named. A count of 0 is an answer in form; whether it blocks is the flag blocks, as for any other count. A failure that ends the request is thrown on
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		$client
 		 *
-		 *	@return 	array											A list of key, label, count, blocks and why, by key
+		 *	@return 	array											A list of key, label, count, blocks and why, by key, the hold of the core last
 		 */
 		private static function features( array &$appData, array $client ): array {
 
 			$who = self::who( $client );
-			$asked = [ 'id' => $client['id'], 'number' => $who['number'], 'emails' => $who['email'] === '' ? [] : [ $who['email'] ], 'holds' => [] ];
-			\Nino\Callbacks::doCallbacks( $appData, self::HOLDS, $asked );
-
 			$found = [];
+			$unanswered = false;
 
-			foreach( is_array( $asked ) === true && is_array( $asked['holds'] ?? null ) === true ? $asked['holds'] : [] as $hold ) {
+			foreach( Api::asked( $appData, self::HOLDS, [ 'id' => $client['id'], 'number' => $who['number'], 'emails' => $who['email'] === '' ? [] : [ $who['email'] ], 'holds' => [] ] ) as $answer ) {
 
-				$key = is_array( $hold ) === true && is_string( $hold['key'] ?? null ) === true ? $hold['key'] : '';
-				$count = is_array( $hold ) === true ? ( $hold['count'] ?? null ) : null;
+				// A listener that threw or answered with a value that is no array (null: Api::asked() warned), and one whose list is none
+				if( is_array( $answer ) === false || is_array( $answer['holds'] ?? null ) === false ) {
 
-				if( preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $key ) !== 1 || is_int( $count ) === false || $count < 0 )
+					if( $answer !== null )
+						trigger_error( 'Crm: a listener of '. self::HOLDS. ' answered in a form that is none: its answer is not counted', E_USER_WARNING );
+
+					$unanswered = true;
+
 					continue;
+				}
 
-				$found[$key] = [
-					'key'    => $key,
-					'label'  => self::line( $hold['label'] ?? '', self::LABEL ),
-					'count'  => $count,
-					'blocks' => ( $hold['blocks'] ?? false ) === true,
-					'why'    => self::line( $hold['why'] ?? '', self::WHY ),
-				];
+				foreach( $answer['holds'] as $hold ) {
+
+					$key = is_array( $hold ) === true && is_string( $hold['key'] ?? null ) === true ? $hold['key'] : '';
+					$count = is_array( $hold ) === true ? ( $hold['count'] ?? null ) : null;
+
+					// An entry of no form is no hold of a package; the key of the core is the core's
+					if( preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $key ) !== 1 || $key === Api::CORE || is_int( $count ) === false || $count < 0 || ( array_key_exists( 'blocks', $hold ) === true && is_bool( $hold['blocks'] ) === false ) ) {
+
+						if( $key === Api::CORE )
+							trigger_error( 'Crm: a listener of '. self::HOLDS. ' answered under the key of the core: its answer is not counted', E_USER_WARNING );
+
+						$unanswered = true;
+
+						continue;
+					}
+
+					$one = [ 'key' => $key, 'label' => self::line( $hold['label'] ?? '', self::LABEL ), 'count' => $count, 'blocks' => ( $hold['blocks'] ?? false ) === true, 'why' => self::line( $hold['why'] ?? '', self::WHY ) ];
+
+					if( isset( $found[$key] ) === true )
+						$one = [ 'key' => $key, 'label' => $found[$key]['label'] !== '' ? $found[$key]['label'] : $one['label'], 'count' => max( $one['count'], $found[$key]['count'] ), 'blocks' => $one['blocks'] || $found[$key]['blocks'], 'why' => $found[$key]['why'] !== '' ? $found[$key]['why'] : $one['why'] ];
+
+					$found[$key] = $one;
+				}
 			}
 
 			ksort( $found );
 
-			return array_values( $found );
+			// The hold of the core comes after the holds the packages named: the first hold a caller reads is the one that says what holds the client
+			return array_merge( array_values( $found ), $unanswered === false ? [] : [ [ 'key' => Api::CORE, 'label' => ucfirst( Api::CORE ), 'count' => 1, 'blocks' => true, 'why' => self::line( sprintf( Surface\Texts::word( $appData, 'veto.client-hold-unanswered' ), $who['number'] ), self::WHY ) ] ] );
+		}
+
+		/**
+		 *	The projects that go with a client and that a hold keeps from being deleted: each is asked what holds it (Projects::holds()), and one with a hold that keeps it from being deleted - a hold of the core among them: a listener that does not
+		 *	answer holds the project - is named. Asked in the transaction of the database step, after the rows that go with the client are deleted in it
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$projects			The ids of the projects of the client
+		 *
+		 *	@return 	array											A list of project (the id), label (P-0001), key (of the hold), names (who holds it) and why (its sentence), in the order of the projects
+		 */
+		private static function kept( array &$appData, array $projects ): array {
+
+			$kept = [];
+
+			foreach( $projects as $id ) {
+
+				$id = (string) $id;
+				$hold = Projects::held( $appData, $id, 'delete' );
+
+				if( $hold !== null )
+					$kept[] = [ 'project' => $id, 'label' => Projects::label( $id ), 'key' => $hold['key'], 'names' => $hold['names'], 'why' => $hold['why'] ];
+			}
+
+			return $kept;
 		}
 
 		/**

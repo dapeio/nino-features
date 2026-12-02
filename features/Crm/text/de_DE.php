@@ -138,6 +138,7 @@ return [
 	'[[/_admin/error/crm_clients_delete_perm]]' => 'Du darfst nicht löschen, was an einem Kunden hängt: Für %s fehlt Deinem Konto ein Recht.',
 	'[[/_admin/error/crm_clients_delete_shared]]' => 'Ein Projekt dieses Kunden nennt ein anderer Kunde; der Kunde wird deshalb nicht gelöscht.',
 	'[[/_admin/error/crm_clients_delete_held]]' => 'Der Kunde wird festgehalten: %s',
+	'[[/_admin/error/crm_clients_delete_projects_held]]' => 'Ein Projekt dieses Kunden wird festgehalten, daher wird der Kunde nicht gelöscht. %s: %s',
 	'[[/_admin/error/crm_clients_delete_lock]]' => 'Eine andere Löschung läuft. Versuch es gleich noch einmal.',
 	'[[/_admin/error/crm_clients_delete_projects]]' => 'Der Kunde ist gelöscht, aber seine Projekte konnten nicht alle entfernt werden. Drück noch einmal, um fertig zu werden.',
 	'[[/_admin/error/crm_clients_delete_step]]' => 'Der Kunde ist gelöscht, aber der Teil %s konnte nicht fertig werden. Drück noch einmal, um fertig zu werden.',

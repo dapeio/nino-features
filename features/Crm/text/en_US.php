@@ -138,6 +138,7 @@ return [
 	'[[/_admin/error/crm_clients_delete_perm]]' => 'You are not allowed to delete what hangs on a client: your account lacks a permission for %s.',
 	'[[/_admin/error/crm_clients_delete_shared]]' => 'A project of this client is named by another client, so the client is not deleted.',
 	'[[/_admin/error/crm_clients_delete_held]]' => 'The client is held back: %s',
+	'[[/_admin/error/crm_clients_delete_projects_held]]' => 'A project of this client is held, so the client is not deleted. %s: %s',
 	'[[/_admin/error/crm_clients_delete_lock]]' => 'Another deletion is running. Try again in a moment.',
 	'[[/_admin/error/crm_clients_delete_projects]]' => 'The client is deleted, but its projects could not all be removed. Press again to finish.',
 	'[[/_admin/error/crm_clients_delete_step]]' => 'The client is deleted, but the part %s could not finish. Press again to finish.',

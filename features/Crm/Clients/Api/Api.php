@@ -186,7 +186,7 @@ namespace Nino\Modules\Crm\Clients {
 		 *	Delete a client with everything that hangs on it (id and confirm, which has to be the number of the client exactly - not trimmed, not in small letters - else 400 crm_clients_delete_confirm and nothing is
 		 *	changed), or finish the deletion of one that stopped (number and confirm, the same number). The permission of the CRM is asked for by the endpoint and, before the number is read, the permission of every
 		 *	panel whose data goes (403 crm_clients_delete_perm). A client a package refuses is 409 with the code the package entered, one with a project another client names 409 crm_clients_delete_shared and one a package
-		 *	holds back 409 crm_clients_delete_held; a step that stopped after the database is 500 crm_clients_delete_projects (the core's) or crm_clients_delete_step (a package's) and the same press finishes it, and a file that another process
+		 *	holds back 409 crm_clients_delete_held (a listener of the holds of the client that does not answer holds it back as well), one with a project that goes with it and that a package holds 409 crm_clients_delete_projects_held (found in the transaction of the deletion, nothing is changed); a step that stopped after the database is 500 crm_clients_delete_projects (the core's) or crm_clients_delete_step (a package's) and the same press finishes it, and a file that another process
 		 *	holds for longer than the connection waits is 503 crm_busy with Retry-After where nothing is deleted, and 503 crm_clients_delete_stopped where the client is deleted and the next press finishes the rest. The log names the
 		 *	number of the client, never a name or an address
 		 */
@@ -274,8 +274,13 @@ namespace Nino\Modules\Crm\Clients {
 				}
 
 				if( $done === 'held' && $client !== null ) {
-					$why = array_values( array_filter( array_column( array_filter( Clients::deletable( $appData, $client['id'] )['features'], static fn( array $one ): bool => $one['blocks'] === true ), 'why' ) ) );
-					\Nino\Http::fail( $request, 409, 'a package holds the client', 'crm_clients_delete_held', [ $why[0] ?? '' ] );
+					\Nino\Http::fail( $request, 409, 'a package holds the client', 'crm_clients_delete_held', [ (string) ( $so['why'] ?? '' ) ] );
+					return;
+				}
+
+				// A project that goes with the client is held by a package, found in the transaction of the deletion: the first one is named, and the client stays whole
+				if( $done === 'projects-held' && $client !== null ) {
+					\Nino\Http::fail( $request, 409, 'a package holds a project of the client', 'crm_clients_delete_projects_held', [ (string) ( $so['kept'][0]['label'] ?? '' ), (string) ( $so['kept'][0]['why'] ?? '' ) ] );
 					return;
 				}
 
