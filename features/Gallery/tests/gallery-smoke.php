@@ -125,8 +125,8 @@ foreach( $schema['attributes'] ?? [] as $name => $attribute )
 		$unlabelled[] = $name;
 check( 'every attribute is labelled in both languages, and the album is a choice of the albums there are', $unlabelled === [] && ( (array) include $dir. '/components/gallery/component.php' )['attributes']['album']['options'] === '\Nino\Modules\Gallery::albumOptions' );
 $group = \Nino\Components::groups( $appData )['gallery'] ?? [];
-check( 'the group has a standard part, which keeps the rule of mixing, and two knobs', ( $group['part'] ?? false ) === true && \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/gallery/part/part.css' ), [ 'gallery' ] ) === []
-	&& array_keys( $group['knobs'] ?? [] ) === [ 'gallery.gap', 'gallery.radius' ] );
+check( 'the group has a standard part, which keeps the rule of mixing, and two tokens', ( $group['part'] ?? false ) === true && \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/gallery/part/part.css' ), [ 'gallery' ] ) === []
+	&& array_map( static fn( array $token ): string => $token['kind'], $group['tokens'] ?? [] ) === [ 'gallery.gap' => 'space', 'gallery.radius' => 'length' ] );
 check( 'a tool offers it in a column, with the two looks as variants', in_array( 'gallery', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && $schema['variants'] === [ 'regular', 'mat', 'seamless' ] );
 check( 'the part is in the style bundle, and so is the overlay', str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.gallery-view' ) === true );
 check( 'the demo is read without a note', ( $group['demo'] ?? '' ) !== '' );

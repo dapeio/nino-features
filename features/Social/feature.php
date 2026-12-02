@@ -40,9 +40,9 @@ return [
 				'en_US' => 'The name of a link; with show="icon" it stays in the page for a screen reader and is hidden from the eye.',
 				'de_DE' => 'Der Name eines Links; bei show="icon" bleibt er für Vorleseprogramme in der Seite und ist dem Auge verborgen.',
 			],
-			'--social-size, --social-gap' => [
-				'en_US' => 'The size of an icon and the space between two links: the knobs of the group, which a theme turns or a project sets in its own css on :root.',
-				'de_DE' => 'Die Größe eines Icons und der Abstand zweier Links: die Regler der Gruppe, die ein Theme dreht oder ein Projekt in seinem CSS auf :root setzt.',
+			'Tokens: social' => [
+				'en_US' => 'The tokens of social: size, gap.',
+				'de_DE' => 'Die Tokens von social: size, gap.',
 			],
 		],
 		'routes' => [],

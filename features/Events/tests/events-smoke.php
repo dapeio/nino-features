@@ -418,7 +418,7 @@ $mine = array_keys( array_filter( $components, static fn( array $schema ): bool 
 sort( $mine );
 
 check( 'the folders are read without a reason or a warning, and the register holds the four components, in one group of this feature', \Nino\Features::componentProblems( $appData, 'events' ) === [] && ninoWarnings() === []
-	&& $mine === [ 'event-feed', 'event-ics', 'event-when', 'events' ] && ( $group['feature'] ?? '' ) === 'events' && ( $group['part'] ?? false ) === true && array_keys( $group['knobs'] ?? [] ) === [ 'event-when.space', 'event-when.radius' ] );
+	&& $mine === [ 'event-feed', 'event-ics', 'event-when', 'events' ] && ( $group['feature'] ?? '' ) === 'events' && ( $group['part'] ?? false ) === true && array_map( static fn( array $token ): string => $token['kind'], $group['tokens'] ?? [] ) === [ 'event-when.space' => 'space', 'event-when.radius' => 'length' ] );
 check( '...each is labelled in both languages and names an icon of the table in its file, which the register would otherwise replace by the neutral one', array_filter( $mine, static fn( string $name ): bool => isset( $components[$name]['label']['de_DE'], $components[$name]['label']['en_US'] ) === false || in_array( ( include $dir. '/components/'. $name. '/component.php' )['icon'] ?? '', \Nino\Components::ICONS, true ) === false ) === []
 	&& array_filter( $mine, static fn( string $name ): bool => $components[$name]['icon'] === \Nino\Components::NEUTRAL_ICON ) === [] );
 check( '...events is a loop that draws what it holds: through, with nodes as its children, a scope of three words and an order of two', ( $components['events']['through'] ?? false ) === true && ( $components['events']['children'] ?? '' ) === 'nodes'

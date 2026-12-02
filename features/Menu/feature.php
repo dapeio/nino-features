@@ -44,6 +44,10 @@ return [
 				'en_US' => 'From 768px a panel hangs from its entry; where the list wraps into a second row it can cover the buttons below it, and Esc or a click outside closes it.',
 				'de_DE' => 'Ab 768 px hängt ein Panel an seinem Eintrag; wo die Liste in eine zweite Zeile umbricht, kann es die Knöpfe darunter verdecken, und Esc oder ein Klick außerhalb schließt es.',
 			],
+			'Tokens: menu' => [
+				'en_US' => 'The tokens of menu: width, gap, radius, offset.',
+				'de_DE' => 'Die Tokens von menu: width, gap, radius, offset.',
+			],
 		],
 		'routes' => [],
 		'panel' => [

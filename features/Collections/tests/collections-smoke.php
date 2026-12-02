@@ -14,7 +14,7 @@ declare(strict_types=1);
  *													C. what every component draws: the classes of each variant and option, computed from the schema; the
  *													   table - heading, scope, alignment, caption, the box that scrolls -; the filter, what it marks and the
  *													   order of its buttons
- *													D. the contract of group, part, ladder and token, and the rule of mixing (T3) for the part
+ *													D. the contract of group, part and token, and the rule of mixing (T3) for the part
  *													E. what must never be read: a field, a text, a title and a value that spell a call, a fill, a quote, a null
  *													   byte, a megabyte; a query, a sort and a type of elements that are none; the lang of each field; the
  *													   fields of an element in the attributes of a button and the picture of an image field
@@ -604,9 +604,9 @@ check( 'a filter that names no field - none, a path, a space, a leading digit, a
 check( 'a filter with nothing in it is nothing, and a filter with a loop that has no element too', collectionsDraw( $appData, '[collection-filter by=".category"][/collection-filter]' ) === ''
 	&& collectionsDraw( $appData, '[collection-filter by=".category"][collection-list /services query="category=Gibtsnicht"][text .title][/collection-list][/collection-filter]' ) === '' );
 
-// --- D. group, part, ladder and token ----------------------------------------------------------------------
+// --- D. group, part and token ----------------------------------------------------------------------
 
-echo "\nD. The contract of group, part, ladder and token\n";
+echo "\nD. The contract of group, part and token\n";
 
 $ninoCss = (string) file_get_contents( $root. '/_nino/Nino.css' );
 preg_match_all( '/^\s*(--(?:brand|page)-[a-z0-9-]+)\s*:/m', $ninoCss, $tokens );
@@ -628,29 +628,30 @@ $firstRoot = preg_match( '/^\s*:root\s*\{([^}]*)\}/', $plain, $found ) === 1 ? $
 if( str_starts_with( ltrim( $plain ), ':root' ) === false )
 	$problems[] = 'the part does not begin with :root';
 
-foreach( $declared['knobs'] as $key => $knob ) {
+foreach( $declared['tokens'] as $key => $groupToken ) {
 
-	[ $component, $knobName ] = explode( '.', $key );
+	[ $component, $tokenName ] = explode( '.', $key );
 	$per[$component] = ( $per[$component] ?? 0 ) + 1;
 
-	if( in_array( $component, COLLECTIONS_COMPONENTS, true ) === false || $knob['token'] !== '--'. $component. '-'. $knobName || count( $knob['ladder'] ) !== 5 )
-		$problems[] = $key. ': not a knob of a component of the group, not its token or not five steps';
+	if( in_array( $component, COLLECTIONS_COMPONENTS, true ) === false || $groupToken['token'] !== '--'. $component. '-'. $tokenName || in_array( $groupToken['kind'] ?? null, \Nino\Components::KINDS, true ) === false )
+		$problems[] = $key. ': not a token of a component of the group, not its custom property, or not of a kind';
 
-	// the middle step is the default, and it stands in the part, in the first :root
-	if( preg_match( '/(?:^|[\s;])'. preg_quote( $knob['token'], '/' ). ':\s*'. preg_quote( $knob['ladder'][2], '/' ). '\s*;/', $firstRoot ) !== 1 )
-		$problems[] = $key. ': the middle step is not what the part sets';
+	// the default the kernel reports is the line the part sets in its first :root
+	if( isset( $groupToken['default'] ) === false || preg_match( '/(?:^|[\s;])'. preg_quote( $groupToken['token'], '/' ). ':\s*'. preg_quote( (string) $groupToken['default'], '/' ). '\s*;/', $firstRoot ) !== 1 )
+		$problems[] = $key. ': the default the kernel reports is not what the part sets';
 
-	if( isset( $knob['label']['de_DE'], $knob['label']['en_US'] ) === false )
+	if( isset( $groupToken['label']['de_DE'], $groupToken['label']['en_US'] ) === false )
 		$problems[] = $key. ': no label in both languages';
 
-	foreach( $knob['ladder'] as $step )
-		if( preg_match( '/var\(\s*(--[a-z0-9-]+)/', $step, $used ) === 1 && in_array( $used[1], $declaredTokens, true ) === false )
-			$problems[] = $key. ': a step reads '. $used[1]. ', which Nino.css does not set';
+	if( preg_match_all( '/var\(\s*(--(?:brand|page)-[a-z0-9-]+)/', (string) ( $groupToken['default'] ?? '' ), $used ) > 0 )
+		foreach( $used[1] as $usedToken )
+			if( in_array( $usedToken, $declaredTokens, true ) === false )
+				$problems[] = $key. ': the default reads '. $usedToken. ', which Nino.css does not set';
 }
 
 foreach( $per as $component => $count )
-	if( $count > 6 )
-		$problems[] = $component. ': more than six knobs';
+	if( $count > \Nino\Components::TOKENS )
+		$problems[] = $component. ': more than '. \Nino\Components::TOKENS. ' tokens';
 
 // what the part reads of the brand and of the page is set in Nino.css
 preg_match_all( '/var\(\s*(--(?:brand|page)-[a-z0-9-]+)/', $css, $reads );
@@ -659,17 +660,17 @@ foreach( array_unique( $reads[1] ) as $token )
 	if( in_array( $token, $declaredTokens, true ) === false )
 		$problems[] = 'the part reads '. $token. ', which Nino.css does not set';
 
-// every token the part sets is a token of its own components, and every knob has a token the part sets
+// every token the part sets is a token of its own components, and every token of the group is one the part sets
 preg_match_all( '/(?:^|[\s;{])(--[a-z0-9-]+)\s*:/m', $firstRoot, $sets );
-$knobTokens = array_column( $declared['knobs'], 'token' );
+$groupTokens = array_column( $declared['tokens'], 'token' );
 
-if( array_diff( $sets[1], $knobTokens ) !== [] || array_diff( $knobTokens, $sets[1] ) !== [] )
-	$problems[] = 'the tokens of :root and the knobs are not the same list';
+if( array_diff( $sets[1], $groupTokens ) !== [] || array_diff( $groupTokens, $sets[1] ) !== [] )
+	$problems[] = 'the tokens of :root and the tokens of the group are not the same list';
 
-check( 'the group: a name in both languages, knobs of its components with their token, five steps and a label in both, the middle step set in the part, at most six for a component, a part that keeps the rule of mixing and reads only what Nino.css sets'
-	. ( $problems === [] ? '' : ' - '. implode( '; ', array_slice( $problems, 0, 4 ) ) ), $problems === [] && count( $declared['knobs'] ) === 4 );
+check( 'the group: a name in both languages, tokens of its components with their custom property, a kind and a label in both, the default the kernel reports set in the part, at most the limit for a component, a part that keeps the rule of mixing and reads only what Nino.css sets'
+	. ( $problems === [] ? '' : ' - '. implode( '; ', array_slice( $problems, 0, 4 ) ) ), $problems === [] && count( $declared['tokens'] ) === 4 );
 
-// Mutations of the rule, in the suite: the check has to see a foreign class, a foreign token and an important - and a sixth step, a seventh knob
+// Mutations of the rule, in the suite: the check has to see a foreign class, a foreign token and an important - and an unknown key of a token, a component with more tokens than the limit
 check( 'T3 sees a class that is no component of the group\'s, one of another feature\'s, a token that is none of the brand, the page or the group\'s - read or set -, an important, an @import and a url()',
 	\Nino\Components::partProblems( $css. "\n.card { color: red; }", COLLECTIONS_COMPONENTS ) !== [] && \Nino\Components::partProblems( $css. "\n.section-col { color: red; }", COLLECTIONS_COMPONENTS ) !== []
 	&& \Nino\Components::partProblems( $css. "\n.collection-list { color: var(--foreign-ink); }", COLLECTIONS_COMPONENTS ) !== [] && \Nino\Components::partProblems( $css. "\n.collection-list { --section-wrap-space: 1px; }", COLLECTIONS_COMPONENTS ) !== []
@@ -677,11 +678,11 @@ check( 'T3 sees a class that is no component of the group\'s, one of another fea
 	&& \Nino\Components::partProblems( $css. "\n.collection-list { background: url(x.png); }", COLLECTIONS_COMPONENTS ) !== [] && \Nino\Components::partProblems( $css. "\nbutton { color: red; }", COLLECTIONS_COMPONENTS ) !== [] );
 $group = include $featureDir. '/groups/collection/group.php';
 $six = $group;
-$six['knobs']['collection-list.gap']['ladder'][] = '1rem';
+$six['tokens']['collection-list.gap']['nope'] = 'x';
 $seven = $group;
-for( $more = 0; $more < 7; $more++ )
-	$seven['knobs']['collection-list.more'. $more] = [ 'token' => '--collection-list-more'. $more, 'label' => 'x', 'ladder' => [ '1rem', '2rem', '3rem', '4rem', '5rem' ] ];
-check( 'a sixth step is refused, and so is a component with more than six knobs, and a knob of a component that is in no such group', is_string( \Nino\Components::validateGroup( 'collection', $six, COLLECTIONS_COMPONENTS ) ) === true
+for( $more = 0; $more <= \Nino\Components::TOKENS; $more++ )
+	$seven['tokens']['collection-list.more'. $more] = [ 'token' => '--collection-list-more'. $more, 'label' => 'x', 'kind' => 'space' ];
+check( 'an unknown key of a token is refused, and so is a component with more tokens than the limit, and a token of a component that is in no such group', is_string( \Nino\Components::validateGroup( 'collection', $six, COLLECTIONS_COMPONENTS ) ) === true
 	&& is_string( \Nino\Components::validateGroup( 'collection', $seven, COLLECTIONS_COMPONENTS ) ) === true && is_string( \Nino\Components::validateGroup( 'collection', $group, [ 'collection' ] ) ) === true
 	&& is_array( \Nino\Components::validateGroup( 'collection', $group, COLLECTIONS_COMPONENTS ) ) === true );
 

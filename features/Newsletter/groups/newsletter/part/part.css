@@ -1,5 +1,5 @@
 /*	newsletter - the standard part: the signup form, the unsubscribe form that is the same one, and the page a link of a mail leads to.
-	The fields are read from the tokens of the page and the brand the way the part of the group form reads them, with tokens of their own: a theme that turns the knobs of both makes them look alike.
+	The fields are read from the tokens of the page and the brand the way the part of the group form reads them, with tokens of their own: a theme that sets the tokens of both makes them look alike.
 	A signup carries .nino-form for the script of the kernel and nothing else of it	*/
 :root {
 	--newsletter-signup-gap: var(--page-space-3);

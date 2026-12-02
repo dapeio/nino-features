@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 return [
 	'label' => [ 'de_DE' => 'Öffnungszeiten', 'en_US' => 'Opening hours' ],
-	'knobs' => [
-		'hours.gap' => [ 'token' => '--hours-gap', 'label' => [ 'de_DE' => 'Abstand von Woche, Abweichungen und Hinweis', 'en_US' => 'Space between the week, the closures and the note' ],
-			'ladder' => [ 'var(--page-space-2)', 'calc( var(--page-space-3) * .75 )', 'var(--page-space-3)', 'var(--page-space-4)', 'var(--page-space-5)' ] ],
+	'tokens' => [
+		'hours.width' => [ 'token' => '--hours-width', 'kind' => 'length', 'label' => [ 'de_DE' => 'Breite der Tabelle', 'en_US' => 'Width of the table' ] ],
+		'hours.days' => [ 'token' => '--hours-days', 'kind' => 'length', 'label' => [ 'de_DE' => 'Breite der Tagesspalte', 'en_US' => 'Width of the day column' ] ],
+		'hours.gap' => [ 'token' => '--hours-gap', 'kind' => 'space', 'label' => [ 'de_DE' => 'Abstand von Woche, Abweichungen und Hinweis', 'en_US' => 'Space between the week, the closures and the note' ] ],
+		'hours.row-gap' => [ 'token' => '--hours-row-gap', 'kind' => 'space', 'label' => [ 'de_DE' => 'Abstand der Zeilen der Woche', 'en_US' => 'Space between the rows of the week' ] ],
 	],
 ];

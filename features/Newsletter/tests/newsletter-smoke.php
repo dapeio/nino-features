@@ -75,7 +75,7 @@ check( 'the signup has the one attribute inline, a bool with a label and a hint 
 	&& ( $schemas['newsletter-signup']['attributes']['inline']['type'] ?? '' ) === 'bool' && isset( $schemas['newsletter-signup']['attributes']['inline']['label']['de_DE'], $schemas['newsletter-signup']['attributes']['inline']['label']['en_US'], $schemas['newsletter-signup']['attributes']['inline']['hint']['de_DE'], $schemas['newsletter-signup']['attributes']['inline']['hint']['en_US'] ) === true );
 $group = \Nino\Components::groups( $appData )['newsletter'] ?? [];
 $part = (string) file_get_contents( $dir. '/groups/newsletter/part/part.css' );
-check( 'the group has its knobs and a demo, and the standard part keeps the rule of mixing', array_keys( $group['knobs'] ?? [] ) === [ 'newsletter-signup.gap', 'newsletter-signup.radius', 'newsletter-signup.size' ]
+check( 'the group has its tokens and a demo, and the standard part keeps the rule of mixing', array_map( static fn( array $token ): string => $token['kind'], $group['tokens'] ?? [] ) === [ 'newsletter-signup.gap' => 'space', 'newsletter-signup.radius' => 'length', 'newsletter-signup.size' => 'text', 'newsletter-result.gap' => 'space' ]
 	&& ( $group['demo'] ?? '' ) !== '' && \Nino\Components::partProblems( $part, $own ) === [] );
 check( 'the part is in the style bundle, and it keeps off the form group: no token of it is read', str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.newsletter-signup-control' ) === true
 	&& preg_match( '/--form-|\.form\b|\.form-/', $part ) === 0 );

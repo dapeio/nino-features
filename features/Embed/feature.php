@@ -38,7 +38,12 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [],
+		'panel' => [
+			'Tokens: embed' => [
+				'en_US' => 'The tokens of embed: radius.',
+				'de_DE' => 'Die Tokens von embed: radius.',
+			],
+		],
 		'callbacks' => [
 			'/nino/http/output' => [
 				'en_US' => 'Adds the hosts of the embeds on this page to the policy\'s frame-src.',

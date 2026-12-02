@@ -23,8 +23,8 @@ return [
 				'de_DE' => 'Ist open aus, stehen auch die unterschriebenen Anfragen in der Liste; an, der Standard, zeigt sie, was noch wartet oder abgelehnt, zurückgezogen oder abgelaufen ist.',
 			],
 			'[sign-form sample]' => [
-				'en_US' => 'Draws the form, or the list with sample, without any request behind it and with its buttons off, for a tool that shows what the knobs of the group do.',
-				'de_DE' => 'Zeichnet das Formular, oder die Liste mit sample, ohne eine Anfrage dahinter und mit abgeschalteten Knöpfen, für ein Werkzeug, das zeigt, was die Regler der Gruppe tun.',
+				'en_US' => 'Draws the form, or the list with sample, without any request behind it and with its buttons off, for a tool that shows what the tokens of the group do.',
+				'de_DE' => 'Zeichnet das Formular, oder die Liste mit sample, ohne eine Anfrage dahinter und mit abgeschalteten Knöpfen, für ein Werkzeug, das zeigt, was die Tokens der Gruppe tun.',
 			],
 		],
 		'markup' => [
@@ -36,9 +36,9 @@ return [
 				'en_US' => 'What sign.js looks for in the form; the typed name is a way to sign as good as the pad and works without the script, with the keyboard alone.',
 				'de_DE' => 'Wonach sign.js im Formular sucht; der getippte Name ist ein Weg zur Unterschrift, so gut wie das Feld, und geht ohne das Skript, allein mit der Tastatur.',
 			],
-			'--sign-form-space, --sign-form-radius' => [
-				'en_US' => 'The tokens of the standard part: the space inside the form and the corners of form, field and button, which the knobs of the group turn.',
-				'de_DE' => 'Die Tokens des Standard-Teils: der Innenabstand des Formulars und die Ecken von Formular, Feld und Knopf, die die Regler der Gruppe drehen.',
+			'Tokens: sign-form' => [
+				'en_US' => 'The tokens of sign-form: space, radius.',
+				'de_DE' => 'Die Tokens von sign-form: space, radius.',
 			],
 			'templates/record.tpl' => [
 				'en_US' => 'The record of a signing, the page appended to the signed PDF: who, when, from which address and browser, the hash of the shown document, how, and the sentence agreed to.',

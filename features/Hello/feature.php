@@ -15,7 +15,12 @@ return [
 				'de_DE' => 'Grüßt Ada, in Großbuchstaben.',
 			],
 		],
-		'markup' => [],
+		'markup' => [
+			'Tokens: hello' => [
+				'en_US' => 'The tokens of hello: space.',
+				'de_DE' => 'Die Tokens von hello: space.',
+			],
+		],
 		'routes' => [
 			'/hello' => [
 				'en_US' => 'The page of the greeting.',

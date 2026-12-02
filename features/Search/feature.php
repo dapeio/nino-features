@@ -31,6 +31,10 @@ return [
 				'en_US' => 'The list asks /search/hit for each hit it draws and reads .url, a path of this site that a feature answers, and .link for a block, which reads /_placeholder; a hit with none has no link.',
 				'de_DE' => 'Die Liste fragt /search/hit für jeden gezeichneten Treffer und liest .url, einen Pfad dieser Website, den ein Feature antwortet, und .link für einen Block; ein Treffer ohne hat keinen Link.',
 			],
+			'Tokens: search-form' => [
+				'en_US' => 'The tokens of search-form: radius, gap.',
+				'de_DE' => 'Die Tokens von search-form: radius, gap.',
+			],
 		],
 		'routes' => [
 			'GET /.search?q=…&type=/products&limit=20&offset=0' => [

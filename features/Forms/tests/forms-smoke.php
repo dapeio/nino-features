@@ -111,7 +111,7 @@ check( 'the component is registered in its group, with a label in both languages
 	&& ( $group['part'] ?? false ) === true );
 check( 'every attribute has a label in both languages, and the component has the two variants', array_filter( $schema['attributes'] ?? [], static fn( array $a ): bool => isset( $a['label']['de_DE'], $a['label']['en_US'] ) === false ) === []
 	&& array_keys( \Nino\Components::variants( $appData, 'form' )['variants'] ?? [] ) === [ 'regular', 'filled', 'line' ] );
-check( 'the group has the three knobs, and the standard part keeps the rule of mixing', array_keys( $group['knobs'] ?? [] ) === [ 'form.gap', 'form.radius', 'form.size' ]
+check( 'the group has the three tokens, and the standard part keeps the rule of mixing', array_map( static fn( array $token ): string => $token['kind'], $group['tokens'] ?? [] ) === [ 'form.gap' => 'space', 'form.radius' => 'length', 'form.size' => 'text' ]
 	&& \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/form/part/part.css' ), [ 'form' ] ) === [] );
 check( 'a tool offers it in the flow of a column', in_array( 'form', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true );
 check( 'the key is a choice among the forms there are - the first form for the empty word', ( $schema['attributes']['key']['type'] ?? '' ) === 'choice'

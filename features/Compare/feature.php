@@ -31,7 +31,12 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [],
+		'panel' => [
+			'Tokens: compare' => [
+				'en_US' => 'The tokens of compare: radius.',
+				'de_DE' => 'Die Tokens von compare: radius.',
+			],
+		],
 		'callbacks' => [],
 		'install' => [
 			'text/<locale>.php' => [

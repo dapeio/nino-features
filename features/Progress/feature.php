@@ -31,7 +31,12 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [],
+		'panel' => [
+			'Tokens: progress' => [
+				'en_US' => 'The tokens of progress: height.',
+				'de_DE' => 'Die Tokens von progress: height.',
+			],
+		],
 		'callbacks' => [],
 		'install' => [],
 	],

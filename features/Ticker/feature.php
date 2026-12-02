@@ -35,7 +35,12 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [],
+		'panel' => [
+			'Tokens: ticker' => [
+				'en_US' => 'The tokens of ticker: picture-height.',
+				'de_DE' => 'Die Tokens von ticker: picture-height.',
+			],
+		],
 		'callbacks' => [],
 		'install' => [
 			'text/<locale>.php' => [

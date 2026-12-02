@@ -28,9 +28,13 @@ return [
 			],
 		],
 		'markup' => [
-			'--files-browser-space, --files-browser-radius' => [
-				'en_US' => 'The tokens of the standard part for the browser: the space inside and the corners, which the knobs of the group turn; the form has --files-upload-space and --files-upload-radius.',
-				'de_DE' => 'Die Tokens des Standard-Teils für den Browser: der Innenabstand und die Ecken, die die Regler der Gruppe drehen; das Formular hat --files-upload-space und --files-upload-radius.',
+			'Tokens: files-browser' => [
+				'en_US' => 'The tokens of files-browser: space, radius.',
+				'de_DE' => 'Die Tokens von files-browser: space, radius.',
+			],
+			'Tokens: files-upload' => [
+				'en_US' => 'The tokens of files-upload: space, radius.',
+				'de_DE' => 'Die Tokens von files-upload: space, radius.',
 			],
 			'.files-browser, .files-upload' => [
 				'en_US' => 'The classes of the two components, with -folder, -title, -list, -row, -link, -size, -date and -download for the browser and -label, -input, -hint, -state, -list and -button for the form.',

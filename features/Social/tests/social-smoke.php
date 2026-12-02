@@ -48,7 +48,7 @@ check( 'every attribute has a label in both languages', array_filter( $names, st
 check( 'the standard part keeps the rule of mixing', \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/social/part/part.css' ), $names ) === [] );
 check( 'a tool offers the list in a column, in the foot and in the actions of the header',
 	array_filter( [ 'section-col', 'footer-col', 'header-actions' ], static fn( string $place ): bool => array_diff( $names, \Nino\Components::allowed( $appData, $place ) ) !== [] ) === [] );
-check( 'the group has a size and a gap as knobs, and two variants besides the plain one', array_keys( \Nino\Components::groups( $appData )['social']['knobs'] ?? [] ) === [ 'social.size', 'social.gap' ]
+check( 'the group has a size and a gap as tokens, and two variants besides the plain one', array_map( static fn( array $token ): string => $token['kind'], \Nino\Components::groups( $appData )['social']['tokens'] ?? [] ) === [ 'social.size' => 'length', 'social.gap' => 'space' ]
 	&& ( \Nino\Components::variants( $appData, 'social' )['variants'] ?? [] ) !== [] && array_keys( \Nino\Components::variants( $appData, 'social' )['variants'] ) === [ 'regular', 'badges', 'outline' ] );
 
 // The list

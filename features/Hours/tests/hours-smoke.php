@@ -89,7 +89,7 @@ check( 'the standard part keeps the rule of mixing', \Nino\Components::partProbl
 check( 'a tool offers the week in a column and the line for today in a column, the foot and the actions of the header',
 	in_array( 'hours', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && in_array( 'hours-today', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true
 	&& in_array( 'hours-today', \Nino\Components::allowed( $appData, 'footer-col' ), true ) === true && in_array( 'hours-today', \Nino\Components::allowed( $appData, 'header-actions' ), true ) === true );
-check( 'the group has the knob gap', array_keys( \Nino\Components::groups( $appData )['hours']['knobs'] ?? [] ) === [ 'hours.gap' ] );
+check( 'the group has the tokens width, days, gap and row-gap', array_map( static fn( array $token ): string => $token['kind'], \Nino\Components::groups( $appData )['hours']['tokens'] ?? [] ) === [ 'hours.width' => 'length', 'hours.days' => 'length', 'hours.gap' => 'space', 'hours.row-gap' => 'space' ] );
 
 // The notation of a day
 check( 'a day is read in its notations and stored in the normal form, and what cannot be read says why',

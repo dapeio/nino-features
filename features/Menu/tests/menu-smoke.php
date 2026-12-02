@@ -206,7 +206,7 @@ check( 'the component is registered in its group, with a label in both languages
 	&& ( $group['part'] ?? false ) === true && ( $schema['once'] ?? false ) === true );
 check( 'every attribute has a label in both languages, and the key is a choice among the menus there are', array_filter( $schema['attributes'] ?? [], static fn( array $a ): bool => isset( $a['label']['de_DE'], $a['label']['en_US'] ) === false ) === []
 	&& ( $schema['attributes']['key']['type'] ?? '' ) === 'choice' );
-check( 'the group has its three knobs, and the standard part keeps the rule of mixing', array_keys( $group['knobs'] ?? [] ) === [ 'menu.width', 'menu.gap', 'menu.radius' ]
+check( 'the group has its four tokens, and the standard part keeps the rule of mixing', array_map( static fn( array $token ): string => $token['kind'], $group['tokens'] ?? [] ) === [ 'menu.width' => 'length', 'menu.gap' => 'space', 'menu.radius' => 'length', 'menu.offset' => 'space' ]
 	&& \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/menu/part/part.css' ), [ 'menu' ] ) === [] );
 $offered = static fn( array $path ): bool => ( \Nino\Components::offer( $appData, $path, [] )['menu'] ?? null ) === true;
 $found = static fn( string $source ): array => \Nino\Components::check( $appData, \Nino\Markup::parse( $source, \Nino\Components::containers( $appData ) ) );

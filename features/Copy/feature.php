@@ -12,7 +12,13 @@ return [
 			'[copy ~iban]' => [ 'en_US' => 'The text of a key with a button that copies it.', 'de_DE' => 'Der Text eines Schlüssels mit einem Knopf, der ihn kopiert.' ],
 			'[copy text="DE02 1203" copied="DE021203" name="IBAN" block]' => [ 'en_US' => 'A fixed text; copied is what the button copies, name what it is for, block keeps the whitespace.', 'de_DE' => 'Ein fester Text; copied ist, was der Knopf kopiert, name, wofür er da ist, block erhält die Leerräume.' ],
 		],
-		'markup' => [], 'routes' => [], 'panel' => [], 'callbacks' => [],
+		'markup' => [
+			'Tokens: copy' => [
+				'en_US' => 'The tokens of copy: radius.',
+				'de_DE' => 'Die Tokens von copy: radius.',
+			],
+		],
+		'routes' => [], 'panel' => [], 'callbacks' => [],
 		'install' => [
 			'text/<locale>.php' => [ 'en_US' => 'The three words of the button.', 'de_DE' => 'Die drei Wörter des Knopfs.' ],
 			'blocks/copy-line/' => [ 'en_US' => 'A block: a headline and a line to copy.', 'de_DE' => 'Ein Block: eine Überschrift und eine Zeile zum Kopieren.' ],

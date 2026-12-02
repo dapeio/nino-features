@@ -41,6 +41,10 @@ return [
 				'en_US' => 'The thumbnail carries its album\'s size and an alt text taken from the picture, its caption, or the album\'s name with the picture\'s place.',
 				'de_DE' => 'Die Vorschau trägt das Maß ihres Albums und einen Alternativtext, der aus dem Bild, der Bildunterschrift oder dem Albumnamen mit der Stelle des Bildes kommt.',
 			],
+			'Tokens: gallery' => [
+				'en_US' => 'The tokens of gallery: gap, radius.',
+				'de_DE' => 'Die Tokens von gallery: gap, radius.',
+			],
 		],
 		'routes' => [],
 		'panel' => [

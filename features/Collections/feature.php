@@ -56,6 +56,18 @@ return [
 				'en_US' => 'Read as [elements] reads them, but a field name or a character the kernel never uses ends the list: a query that cannot be read selects nothing.',
 				'de_DE' => 'Gelesen wie bei [elements], aber ein Feldname oder ein Zeichen, das der Kernel nie nutzt, beendet die Liste: Eine Abfrage, die sich nicht lesen lässt, wählt nichts aus.',
 			],
+			'Tokens: collection-list' => [
+				'en_US' => 'The tokens of collection-list: gap.',
+				'de_DE' => 'Die Tokens von collection-list: gap.',
+			],
+			'Tokens: collection-table' => [
+				'en_US' => 'The tokens of collection-table: pad.',
+				'de_DE' => 'Die Tokens von collection-table: pad.',
+			],
+			'Tokens: collection-filter' => [
+				'en_US' => 'The tokens of collection-filter: gap, radius.',
+				'de_DE' => 'Die Tokens von collection-filter: gap, radius.',
+			],
 		],
 		'routes' => [],
 		'panel' => [],

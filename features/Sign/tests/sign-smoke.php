@@ -611,10 +611,10 @@ echo "\nThe components - registry and standard part\n";
 
 $schemas = array_intersect_key( \Nino\Components::components( $appData ), array_flip( [ 'sign-form', 'sign-list' ] ) );
 check( 'the folders are read without a reason or a warning', \Nino\Features::componentProblems( $appData, 'sign' ) === [] && $ignored === [] );
-check( 'the registry knows the form and the list, in their group, labelled in both languages, each with an icon of the table, and the group has a standard part, a demo and two knobs',
+check( 'the registry knows the form and the list, in their group, labelled in both languages, each with an icon of the table, and the group has a standard part, a demo and two tokens',
 	array_keys( $schemas ) === [ 'sign-form', 'sign-list' ] && array_unique( array_column( $schemas, 'group' ) ) === [ 'sign' ]
 	&& array_filter( $schemas, static fn( array $schema ): bool => isset( $schema['label']['de_DE'], $schema['label']['en_US'] ) === false || in_array( $schema['icon'] ?? '', \Nino\Components::ICONS, true ) === false ) === []
-	&& ( \Nino\Components::groups( $appData )['sign']['part'] ?? false ) === true && trim( (string) ( \Nino\Components::groups( $appData )['sign']['demo'] ?? '' ) ) !== '' && count( \Nino\Components::groups( $appData )['sign']['knobs'] ) === 2 );
+	&& ( \Nino\Components::groups( $appData )['sign']['part'] ?? false ) === true && trim( (string) ( \Nino\Components::groups( $appData )['sign']['demo'] ?? '' ) ) !== '' && array_map( static fn( array $token ): string => $token['kind'], \Nino\Components::groups( $appData )['sign']['tokens'] ) === [ 'sign-form.space' => 'space', 'sign-form.radius' => 'length' ] );
 check( 'the standard part keeps the rule of mixing', \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/sign/part/part.css' ), [ 'sign-form', 'sign-list' ] ) === [] );
 check( '...the form has the attribute sample, the list has open and sample, all of them bools: open on and sample off by default', array_keys( $schemas['sign-form']['attributes'] ) === [ 'sample' ] && array_keys( $schemas['sign-list']['attributes'] ) === [ 'open', 'sample' ]
 	&& $schemas['sign-list']['attributes']['open']['default'] === true && $schemas['sign-form']['attributes']['sample']['default'] === false );

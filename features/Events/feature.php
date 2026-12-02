@@ -52,9 +52,9 @@ return [
 				'en_US' => 'The chip, with event-when--today and event-when--past, a datetime attribute and the text; the links are a.event-ics and a.event-feed and the line for nothing to list is p.events-empty.',
 				'de_DE' => 'Der Chip, mit event-when--today und event-when--past, einem Attribut datetime und dem Text; die Links sind a.event-ics und a.event-feed und die Zeile für nichts zu Listendes ist p.events-empty.',
 			],
-			'Custom properties' => [
-				'en_US' => 'The knobs of the group move the chip through --event-when-space and --event-when-radius, and the rest is drawn from the tokens of the page.',
-				'de_DE' => 'Die Regler der Gruppe bewegen den Chip über --event-when-space und --event-when-radius, und der Rest wird aus den Tokens der Seite gezeichnet.',
+			'Tokens: event-when' => [
+				'en_US' => 'The tokens of event-when: space, radius.',
+				'de_DE' => 'Die Tokens von event-when: space, radius.',
 			],
 			'Timezone' => [
 				'en_US' => 'The times of a date are wall-clock times read in the zone of the setting timezone, written by the chip in that zone and converted from it to UTC in the calendar files.',

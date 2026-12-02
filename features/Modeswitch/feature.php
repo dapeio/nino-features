@@ -31,7 +31,12 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [],
+		'panel' => [
+			'Tokens: mode-switch' => [
+				'en_US' => 'The tokens of mode-switch: radius.',
+				'de_DE' => 'Die Tokens von mode-switch: radius.',
+			],
+		],
 		'callbacks' => [
 			'/nino/http/output' => [
 				'en_US' => 'Puts a few lines of script into the head of every page of the site, so that the choice is on the page before it is painted.',

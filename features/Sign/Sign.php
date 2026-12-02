@@ -666,7 +666,7 @@ namespace Nino\Modules {
 		 *	as the pad, for a browser without the script, a keyboard or a pen -, the key of the request, the return page, the token of the
 		 *	session, the two buttons and the state a refusal left, said at the field it is about; for any other request, its state and, once
 		 *	it is signed, the link to the signed document. Nothing on any other page, but with the attribute sample, which draws the form
-		 *	with nothing behind it for a tool that shows what the knobs of the group do. The form is no .nino-form on purpose: the kernel's
+		 *	with nothing behind it for a tool that shows what the tokens of the group do. The form is no .nino-form on purpose: the kernel's
 		 *	script would post it by XHR, and it is answered by a redirect. What is drawn is finished: nothing of it is read again, so
 		 *	the token of the session stands in the form as the value of a field
 		 *
@@ -733,7 +733,7 @@ namespace Nino\Modules {
 		 *	title, how it stands, the day, a link to the page of the request (/.sign?r=<id>) and, once it is signed, a link to the signed
 		 *	document. With the attribute open on - it is - the signed ones are left out. A line says that there are none where there are
 		 *	none, and the state of a signing or a decline that was redirected to the page, ?sign-state=, is said above the list. Nothing for
-		 *	a visitor, but with the attribute sample, which draws two rows with nothing behind them for a tool that shows what the knobs do
+		 *	a visitor, but with the attribute sample, which draws two rows with nothing behind them for a tool that shows what the tokens do
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		$args					The attributes of the call

@@ -50,8 +50,8 @@ check( 'the component is in its group, labelled in both languages, with an icon 
 	&& ( \Nino\Components::groups( $appData )['toc']['part'] ?? false ) === true );
 $part = (string) file_get_contents( $dir. '/groups/toc/part/part.css' );
 check( 'the standard part keeps the rule of mixing and is in the style bundle', \Nino\Components::partProblems( $part, [ 'toc' ] ) === [] && str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.toc-link' ) === true );
-check( 'a tool offers it in a column; it has the variants numbered and box and two knobs of the group', in_array( 'toc', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true
-	&& array_keys( \Nino\Components::variants( $appData, 'toc' )['variants'] ) === [ 'regular', 'numbered', 'box' ] && array_keys( \Nino\Components::groups( $appData )['toc']['knobs'] ?? [] ) === [ 'toc.indent', 'toc.gap' ] );
+check( 'a tool offers it in a column; it has the variants numbered and box and three tokens of the group', in_array( 'toc', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true
+	&& array_keys( \Nino\Components::variants( $appData, 'toc' )['variants'] ) === [ 'regular', 'numbered', 'box' ] && array_map( static fn( array $token ): string => $token['kind'], \Nino\Components::groups( $appData )['toc']['tokens'] ?? [] ) === [ 'toc.indent' => 'space', 'toc.gap' => 'space', 'toc.space' => 'space' ] );
 
 $html = $draw( '[toc]' );
 check( 'it draws a nav that is hidden, named by its title, with an empty list for the script to fill and the data the script reads',

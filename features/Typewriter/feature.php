@@ -43,7 +43,12 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [],
+		'panel' => [
+			'Tokens: typewriter' => [
+				'en_US' => 'The tokens of typewriter: cursor-width.',
+				'de_DE' => 'Die Tokens von typewriter: cursor-width.',
+			],
+		],
 		'callbacks' => [],
 		'install' => [
 			'text/<locale>.php' => [

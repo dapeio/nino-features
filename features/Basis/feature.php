@@ -100,12 +100,12 @@ return [
 				'de_DE' => 'Das Bild eines Platzes oder eines Bildfelds mit alt, decorative, caption und href; ratio und fit formen es, height 1 bis 4 setzt eine feste Höhe, und focus sagt, welcher Teil beim Beschneiden bleibt.',
 			],
 			'[text]' => [
-				'en_US' => 'A text with paragraphs and lists: size s, m or l, format inline, lines or blocks, and the room between its paragraphs set by the knob text.gap.',
-				'de_DE' => 'Ein Text mit Absätzen und Listen: size s, m oder l, format inline, lines oder blocks, und der Raum zwischen den Absätzen durch den Regler text.gap.',
+				'en_US' => 'A text with paragraphs and lists: size s, m or l, format inline, lines or blocks, and the room between its paragraphs set by the token text.gap.',
+				'de_DE' => 'Ein Text mit Absätzen und Listen: size s, m oder l, format inline, lines oder blocks, und der Raum zwischen den Absätzen durch das Token text.gap.',
 			],
 			'[spacer]' => [
-				'en_US' => 'Room between two things, size 1 to 6 with 2 by default, a step of the page and no knob of a part.',
-				'de_DE' => 'Raum zwischen zwei Dingen, size 1 bis 6, standardmäßig 2, ein Schritt der Seite und kein Regler eines Teils.',
+				'en_US' => 'Room between two things, size 1 to 6 with 2 by default, a step of the page and no token of a part.',
+				'de_DE' => 'Raum zwischen zwei Dingen, size 1 bis 6, standardmäßig 2, ein Schritt der Seite und kein Token eines Teils.',
 			],
 			'[html]' => [
 				'en_US' => 'A block of markup that is cleaned before it is drawn, in a page or in flow; where Basis is off it and what stands in it draws nothing.',
@@ -121,33 +121,57 @@ return [
 				'en_US' => 'The tokens the standard parts read, set in Nino.css; a project turns them in assets/style.css.',
 				'de_DE' => 'Die Tokens, die die Standard-Teile lesen, gesetzt in Nino.css; ein Projekt dreht sie in assets/style.css.',
 			],
-			'--header-wrap-space, --header-logo-height, --header-nav-gap' => [
-				'en_US' => 'The knobs of the group header, each a token with a ladder of five steps that a theme turns: header-wrap.space, header-logo.height and header-nav.gap.',
-				'de_DE' => 'Die Regler der Gruppe header, je ein Token mit einer Leiter aus fünf Stufen, die ein Theme dreht: header-wrap.space, header-logo.height und header-nav.gap.',
+			'Tokens: button' => [
+				'en_US' => 'The tokens of button: space, radius, size.',
+				'de_DE' => 'Die Tokens von button: space, radius, size.',
 			],
-			'--footer-wrap-space, --footer-col-gap' => [
-				'en_US' => 'The knobs of the group footer, each with a ladder of five steps: footer-wrap.space for the room above and below, footer-col.gap for the gap between columns.',
-				'de_DE' => 'Die Regler der Gruppe footer, je mit einer Leiter aus fünf Stufen: footer-wrap.space für den Raum oben und unten, footer-col.gap für die Lücke zwischen Spalten.',
+			'Tokens: footer-wrap' => [
+				'en_US' => 'The tokens of footer-wrap: space.',
+				'de_DE' => 'Die Tokens von footer-wrap: space.',
 			],
-			'--section-wrap-space, --section-row-gap, --section-col-pad, --section-col-radius, --section-title-space' => [
-				'en_US' => 'The knobs of the group section, each with a ladder of five steps: section-wrap.space, section-row.gap, section-col.pad, section-col.radius and section-title.space.',
-				'de_DE' => 'Die Regler der Gruppe section, je mit einer Leiter aus fünf Stufen: section-wrap.space, section-row.gap, section-col.pad, section-col.radius und section-title.space.',
+			'Tokens: footer-col' => [
+				'en_US' => 'The tokens of footer-col: gap.',
+				'de_DE' => 'Die Tokens von footer-col: gap.',
 			],
-			'--button-space, --button-radius, --button-size' => [
-				'en_US' => 'The knobs of the group button, each with a ladder of five steps: button.space for the padding, button.radius for the corners and button.size for the writing.',
-				'de_DE' => 'Die Regler der Gruppe button, je mit einer Leiter aus fünf Stufen: button.space für den Innenabstand, button.radius für die Ecken und button.size für die Schrift.',
+			'Tokens: header-wrap' => [
+				'en_US' => 'The tokens of header-wrap: space.',
+				'de_DE' => 'Die Tokens von header-wrap: space.',
 			],
-			'--image-radius, --image-height' => [
-				'en_US' => 'The knobs of the group image, each with a ladder of five steps: image.radius for the corners and image.height for the fixed heights 1 to 4 of an [image].',
-				'de_DE' => 'Die Regler der Gruppe image, je mit einer Leiter aus fünf Stufen: image.radius für die Ecken und image.height für die festen Höhen 1 bis 4 eines [image].',
+			'Tokens: header-logo' => [
+				'en_US' => 'The tokens of header-logo: height.',
+				'de_DE' => 'Die Tokens von header-logo: height.',
 			],
-			'--text-size, --text-gap' => [
-				'en_US' => 'The knobs of the group text, each with a ladder of five steps: text.size for the writing of a [text] and text.gap for the room between its paragraphs.',
-				'de_DE' => 'Die Regler der Gruppe text, je mit einer Leiter aus fünf Stufen: text.size für die Schrift eines [text] und text.gap für den Raum zwischen seinen Absätzen.',
+			'Tokens: header-nav' => [
+				'en_US' => 'The tokens of header-nav: gap.',
+				'de_DE' => 'Die Tokens von header-nav: gap.',
+			],
+			'Tokens: image' => [
+				'en_US' => 'The tokens of image: radius, height.',
+				'de_DE' => 'Die Tokens von image: radius, height.',
+			],
+			'Tokens: section-wrap' => [
+				'en_US' => 'The tokens of section-wrap: space.',
+				'de_DE' => 'Die Tokens von section-wrap: space.',
+			],
+			'Tokens: section-row' => [
+				'en_US' => 'The tokens of section-row: gap.',
+				'de_DE' => 'Die Tokens von section-row: gap.',
+			],
+			'Tokens: section-col' => [
+				'en_US' => 'The tokens of section-col: pad, radius.',
+				'de_DE' => 'Die Tokens von section-col: pad, radius.',
+			],
+			'Tokens: section-title' => [
+				'en_US' => 'The tokens of section-title: space.',
+				'de_DE' => 'Die Tokens von section-title: space.',
+			],
+			'Tokens: text' => [
+				'en_US' => 'The tokens of text: size, gap.',
+				'de_DE' => 'Die Tokens von text: size, gap.',
 			],
 			'gap="2", pad="2", height="3"' => [
-				'en_US' => 'The fixed steps 0 to 4 of gap, pad and height are factors on the knob of the same size, so a theme that turns a knob turns every step with it and the steps keep their order.',
-				'de_DE' => 'Die festen Stufen 0 bis 4 von gap, pad und height sind Faktoren auf dem Regler gleicher Größe, sodass ein Theme, das einen Regler dreht, jede Stufe mitdreht und die Stufen ihre Reihenfolge behalten.',
+				'en_US' => 'The fixed steps 0 to 4 of gap, pad and height are factors on the token of the same size, so a token set on :root turns every step with it and the steps keep their order.',
+				'de_DE' => 'Die festen Stufen 0 bis 4 von gap, pad und height sind Faktoren auf dem Token gleicher Größe, sodass ein Token auf :root jede Stufe mitdreht und die Stufen ihre Reihenfolge behalten.',
 			],
 			'details[data-header-menu]' => [
 				'en_US' => 'The folded menu is a details of the browser whose open list lies over the window under the header; a menu of another component that says data-header-menu is held the same way.',

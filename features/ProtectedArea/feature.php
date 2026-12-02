@@ -20,7 +20,12 @@ return [
 				'de_DE' => 'Ein Link, der die Sitzung wieder sperrt, nur für einen Besucher gezeichnet, der entsperrt hat.',
 			],
 		],
-		'markup' => [],
+		'markup' => [
+			'Tokens: protected-form' => [
+				'en_US' => 'The tokens of protected-form: gap, radius.',
+				'de_DE' => 'Die Tokens von protected-form: gap, radius.',
+			],
+		],
 		'routes' => [
 			'/.protected' => [
 				'en_US' => 'Where the password form posts to; a right password unlocks the session and a wrong one counts as an attempt.',

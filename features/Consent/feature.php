@@ -44,7 +44,12 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [],
+		'panel' => [
+			'Tokens: consent' => [
+				'en_US' => 'The tokens of consent: space, radius.',
+				'de_DE' => 'Die Tokens von consent: space, radius.',
+			],
+		],
 		'callbacks' => [
 			'/nino/http/output' => [
 				'en_US' => 'Draws the banner at the start of the body of every page, names the offered categories on the root element and adds the hosts of consent-gated scripts to the policy.',

@@ -44,9 +44,9 @@ return [
 				'en_US' => 'A Place with an OpeningHoursSpecification for each time of the week and each listed closure, once for each location on a page; every angle bracket in it is an escape, so no text can end the element.',
 				'de_DE' => 'Ein Place mit einer OpeningHoursSpecification für jede Zeit der Woche und jede aufgelistete Abweichung, einmal je Standort und Seite; jede spitze Klammer darin ist ein Escape, kein Text beendet es.',
 			],
-			'--hours-gap, --hours-width, --hours-days' => [
-				'en_US' => 'The space between the week, the closures and the note is a knob of the group; the widest the hours grow and the column of days are tokens a project sets on :root.',
-				'de_DE' => 'Der Abstand von Woche, Abweichungen und Hinweis ist ein Regler der Gruppe; die größte Breite und die Spalte der Tage sind Eigenschaften, die ein Projekt auf :root setzt.',
+			'Tokens: hours' => [
+				'en_US' => 'The tokens of hours: width, days, gap, row-gap.',
+				'de_DE' => 'Die Tokens von hours: width, days, gap, row-gap.',
 			],
 		],
 		'routes' => [],

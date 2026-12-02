@@ -43,6 +43,10 @@ return [
 				'en_US' => 'On puts a link on every heading the list holds, and off draws no link.',
 				'de_DE' => 'An setzt an jede Überschrift der Liste einen Link, und aus zeichnet keinen Link.',
 			],
+			'Tokens: toc' => [
+				'en_US' => 'The tokens of toc: indent, gap, space.',
+				'de_DE' => 'Die Tokens von toc: indent, gap, space.',
+			],
 		],
 		'callbacks' => [],
 		'install' => [

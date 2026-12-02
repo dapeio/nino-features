@@ -31,8 +31,8 @@ check( 'the component is in its group, labelled in both languages, with an icon 
 	&& ( \Nino\Components::groups( $appData )['progress']['part'] ?? false ) === true );
 $part = (string) file_get_contents( $dir. '/groups/progress/part/part.css' );
 check( 'the standard part keeps the rule of mixing and is in the style bundle', \Nino\Components::partProblems( $part, [ 'progress' ] ) === [] && str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.progress-is-ready' ) === true );
-check( 'the schema places it in the page and the flow, a tool offers it in a column, and the group has the one knob, the height',
-	( $schema['in'] ?? [] ) === [ 'page', 'flow' ] && in_array( 'progress', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && array_keys( \Nino\Components::groups( $appData )['progress']['knobs'] ?? [] ) === [ 'progress.height' ] );
+check( 'the schema places it in the page and the flow, a tool offers it in a column, and the group has the one token, the height',
+	( $schema['in'] ?? [] ) === [ 'page', 'flow' ] && in_array( 'progress', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && array_map( static fn( array $token ): string => $token['kind'], \Nino\Components::groups( $appData )['progress']['tokens'] ?? [] ) === [ 'progress.height' => 'length' ] );
 check( 'the part shows nothing until the script has measured, so that a page without JavaScript has no stripe across it', preg_match( '/\.progress:not\(\.progress-is-ready\)\s*\{\s*display:\s*none/', $part ) === 1 );
 
 check( 'it draws an empty element for the script, measuring #article where the call says nothing, and without a name',

@@ -11,7 +11,7 @@ declare(strict_types=1);
  *										   off, with the one script of its menu, and nothing in the kernel names it
  *										B. what every component draws: the classes of every value of every attribute, computed from the schema;
  *										   the markup of each one, the pictures, the menus, the links that are none; the fall-back rules
- *										C. the contract of group, part, ladder and token: the seven things a group keeps, the tokens that Nino.css
+ *										C. the contract of group, part and token: the seven things a group keeps, the tokens that Nino.css
  *										   sets and the parts read, the parts in the bundle and what the hook of the parts does to them
  *										D. both states: where basis is off text, button, image, spacer and html are names nobody registered, where it
  *										   is on the register draws them; [title] is such a name in both
@@ -841,9 +841,9 @@ unset( $lang['./nino/html/filecache'] );
 check( 'F8: a text that is missing in the language of the page is the text of the native language, with its lang; one that is missing everywhere draws nothing', basisDraw( $lang, '[section-title /template/page-basis/fall/back]' ) === '<h2 class="section-title" lang="de-DE">Nur deutsch</h2>'
 	&& basisDraw( $lang, '[section-title /template/page-basis/fall/none][button /template/page-basis/fall/none href="/x"]' ) === '' );
 
-// --- C. group, part, ladder and token --------------------------------------------------------------------
+// --- C. group, part and token ----------------------------------------------------------------------------
 
-echo "\nC. The contract of group, part, ladder and token\n";
+echo "\nC. The contract of group, part and token\n";
 
 $nino = (string) file_get_contents( $root. '/_nino/Nino.css' );
 $problems = [];
@@ -867,31 +867,32 @@ foreach( $read['groups'] as $group => $declared ) {
 
 	$per = [];
 
-	foreach( $declared['knobs'] as $key => $knob ) {
+	foreach( $declared['tokens'] as $key => $token ) {
 
-		[ $component, $knobName ] = explode( '.', $key );
+		[ $component, $tokenName ] = explode( '.', $key );
 		$per[$component] = ( $per[$component] ?? 0 ) + 1;
 
-		if( in_array( $component, $own, true ) === false || $knob['token'] !== '--'. $component. '-'. $knobName || count( $knob['ladder'] ) !== 5 )
-			$problems[] = $key. ': not a knob of a component of the group, not its token or not five steps';
+		if( in_array( $component, $own, true ) === false || $token['token'] !== '--'. $component. '-'. $tokenName || in_array( $token['kind'] ?? null, \Nino\Components::KINDS, true ) === false )
+			$problems[] = $key. ': not a token of a component of the group, not its custom property, or not of a kind';
 
-		// the middle step is the default, and it stands in the part, in the first :root
+		// the default the kernel reports is the line the part sets in its first :root
 		$firstRoot = preg_match( '/^\s*:root\s*\{([^}]*)\}/', (string) preg_replace( '#/\*.*?\*/#s', '', $css ), $found ) === 1 ? $found[1] : '';
 
-		if( preg_match( '/(?:^|[\s;])'. preg_quote( $knob['token'], '/' ). ':\s*'. preg_quote( $knob['ladder'][2], '/' ). '\s*;/', $firstRoot ) !== 1 )
-			$problems[] = $key. ': the middle step is not what the part sets';
+		if( isset( $token['default'] ) === false || preg_match( '/(?:^|[\s;])'. preg_quote( $token['token'], '/' ). ':\s*'. preg_quote( (string) $token['default'], '/' ). '\s*;/', $firstRoot ) !== 1 )
+			$problems[] = $key. ': the default the kernel reports is not what the part sets';
 
 		if( preg_match( '/--[a-z-]+:[^;]*;/', explode( '}', $css )[0] ) !== 1 || str_starts_with( ltrim( preg_replace( '#/\*.*?\*/#s', '', $css ) ), ':root' ) === false )
 			$problems[] = $group. ': the part does not begin with :root';
 
-		foreach( $knob['ladder'] as $step )
-			if( preg_match( '/var\(\s*(--[a-z0-9-]+)/', $step, $used ) === 1 && in_array( $used[1], $declaredTokens, true ) === false )
-				$problems[] = $key. ': a step reads '. $used[1]. ', which Nino.css does not set';
+		if( preg_match_all( '/var\(\s*(--(?:brand|page)-[a-z0-9-]+)/', (string) ( $token['default'] ?? '' ), $used ) > 0 )
+			foreach( $used[1] as $usedToken )
+				if( in_array( $usedToken, $declaredTokens, true ) === false )
+					$problems[] = $key. ': the default reads '. $usedToken. ', which Nino.css does not set';
 	}
 
 	foreach( $per as $component => $count )
-		if( $count > 6 )
-			$problems[] = $component. ': more than six knobs';
+		if( $count > \Nino\Components::TOKENS )
+			$problems[] = $component. ': more than '. \Nino\Components::TOKENS. ' tokens';
 
 	// what a part reads of the brand and of the page is set in Nino.css
 	preg_match_all( '/var\(\s*(--(?:brand|page)-[a-z0-9-]+)/', $css, $reads );
@@ -903,47 +904,47 @@ foreach( $read['groups'] as $group => $declared ) {
 	if( preg_match( '/!important|@import|url\s*\(/i', $css ) === 1 )
 		$problems[] = $group. ': important, import or url';
 }
-check( 'every group: components, a name in both languages, knobs of its components with their token and five steps, the middle step set in the part, at most six knobs for a component, a part that keeps the rule of mixing and reads only what Nino.css sets'
+check( 'every group: components, a name in both languages, tokens of its components with their custom property and a kind, the default the kernel reports set in the part, at most the limit of tokens for a component, a part that keeps the rule of mixing and reads only what Nino.css sets'
 	. ( $problems === [] ? '' : ' - '. implode( '; ', array_slice( $problems, 0, 5 ) ) ), $problems === [] && count( $read['groups'] ) === 6 );
 
-// Mutations of the rule, in the suite: the check has to see a foreign class, a foreign token and a sixth step
+// Mutations of the rule, in the suite: the check has to see a foreign class, a foreign token, an unknown key of a token and a component with more tokens than the limit
 $section = (string) file_get_contents( $basisDir. '/groups/section/part/part.css' );
 check( 'T3 sees a class that is no component of the group\'s, a token that is none of the brand, the page or the group\'s, and an important', \Nino\Components::partProblems( $section. "\n.card { color: red; }", $members['section'] ) !== []
 	&& \Nino\Components::partProblems( $section. "\n.section-col { color: var(--foreign-ink); }", $members['section'] ) !== [] && \Nino\Components::partProblems( $section. "\n.section-col { color: red !important; }", $members['section'] ) !== []
 	&& \Nino\Components::partProblems( (string) file_get_contents( $basisDir. '/groups/button/part/part.css' ), $members['section'] ) !== [] );
 $group = include $basisDir. '/groups/section/group.php';
 $six = $group;
-$six['knobs']['section-wrap.space']['ladder'][] = '1rem';
+$six['tokens']['section-wrap.space']['nope'] = 'x';
 $seven = $group;
-for( $more = 0; $more < 7; $more++ )
-	$seven['knobs']['section-wrap.more'. $more] = [ 'token' => '--section-wrap-more'. $more, 'label' => 'x', 'ladder' => [ '1rem', '2rem', '3rem', '4rem', '5rem' ] ];
-check( 'a sixth step is refused, and so is a component with more than six knobs, and a knob of a component that is in no such group', is_string( \Nino\Components::validateGroup( 'section', $six, $members['section'] ) ) === true
+for( $more = 0; $more <= \Nino\Components::TOKENS; $more++ )
+	$seven['tokens']['section-wrap.more'. $more] = [ 'token' => '--section-wrap-more'. $more, 'label' => 'x', 'kind' => 'space' ];
+check( 'an unknown key of a token is refused, and so is a component with more tokens than the limit, and a token of a component that is in no such group', is_string( \Nino\Components::validateGroup( 'section', $six, $members['section'] ) ) === true
 	&& is_string( \Nino\Components::validateGroup( 'section', $seven, $members['section'] ) ) === true && is_string( \Nino\Components::validateGroup( 'section', $group, $members['button'] ) ) === true
 	&& is_array( \Nino\Components::validateGroup( 'section', $group, $members['section'] ) ) === true );
 
-// a helper token of a part is --<component>--<name>: a part may set it, since it is its own, and no knob can be named so - a name has no hyphen at its start
+// a helper token of a part is --<component>--<name>: a part may set it, since it is its own, and no token can be named so - a name has no hyphen at its start
 $twoHyphens = $group;
-$twoHyphens['knobs']['section-row.-f'] = [ 'token' => '--section-row--f', 'label' => 'x', 'ladder' => [ '1rem', '2rem', '3rem', '4rem', '5rem' ] ];
-check( 'a helper token of two hyphens (--section-row--f) is a token of its component for a part, and the group refuses a knob that would be named so',
+$twoHyphens['tokens']['section-row.-f'] = [ 'token' => '--section-row--f', 'label' => 'x', 'kind' => 'space' ];
+check( 'a helper token of two hyphens (--section-row--f) is a token of its component for a part, and the group refuses a token that would be named so',
 	\Nino\Components::partProblems( ".section-row { --section-row--f: 1; gap: calc( var(--section-row-gap) * var(--section-row--f) ); }", [ 'section-row' ] ) === []
 	&& is_string( \Nino\Components::validateGroup( 'section', $twoHyphens, $members['section'] ) ) === true );
 
-// what a standard part sets itself is a knob of a group or a helper of two hyphens: a helper of one hyphen has the form of a knob and would meet one
+// what a standard part sets itself is a token of a group or a helper of two hyphens: a helper of one hyphen has the form of a token and would meet one
 $basisGroups = $basisDir. '/groups';
-$knobTokens = [];
+$groupTokens = [];
 $setAside = [];
 
 foreach( (array) glob( $basisGroups. '/*/group.php' ) as $groupFile )
 	if( preg_match_all( '/--[a-z0-9-]+/', (string) file_get_contents( (string) $groupFile ), $found ) > 0 )
-		$knobTokens = array_merge( $knobTokens, $found[0] );
+		$groupTokens = array_merge( $groupTokens, $found[0] );
 
 foreach( (array) glob( $basisGroups. '/*/part/part.css' ) as $partFile )
 	if( preg_match_all( '/(?<![\w-])(--[a-z0-9-]+)\s*:/', (string) preg_replace( '~/\*.*?\*/~s', '', (string) file_get_contents( (string) $partFile ) ), $found ) > 0 )
 		foreach( array_unique( $found[1] ) as $token )
-			if( in_array( $token, $knobTokens, true ) === false && preg_match( '/^--[a-z]+(?:-[a-z]+)*--[a-z]+(?:-[a-z]+)*$/', $token ) !== 1 )
+			if( in_array( $token, $groupTokens, true ) === false && preg_match( '/^--[a-z]+(?:-[a-z]+)*--[a-z]+(?:-[a-z]+)*$/', $token ) !== 1 )
 				$setAside[] = basename( dirname( (string) $partFile, 2 ) ). ': '. $token;
 
-check( 'a standard part sets no token but the knobs of the groups and helpers named --<component>--<name>'. ( $setAside === [] ? '' : ' - '. implode( ', ', $setAside ) ), $setAside === [] && count( $knobTokens ) >= 16 );
+check( 'a standard part sets no token but the tokens of the groups and helpers named --<component>--<name>'. ( $setAside === [] ? '' : ' - '. implode( ', ', $setAside ) ), $setAside === [] && count( $groupTokens ) >= 16 );
 
 // the tokens of the brand and of the page are the contract: all of them in Nino.css, in the layer of the reset
 $required = [ '--brand-scheme', '--brand-color-1', '--brand-color-2', '--brand-font-title', '--brand-font-text', '--brand-font-button', '--brand-ground-base', '--brand-ground-alt', '--brand-ground-tint', '--brand-ink-base',
@@ -971,15 +972,15 @@ $looseAt = array_search( '[data-nino-preview="loose"] .header-wrap--sticky', $he
 check( 'the sticky header is static under the mark the preview of the workbench sets on its page, by a rule that stands after the one that sticks it - and nothing else of the part reads the mark'
 	, $looseAt !== false && $looseAt > array_search( '.header-wrap--sticky', $headerSelectors, true ) && trim( basisBody( basisRules( $partOf( 'header' ) ), '[data-nino-preview="loose"] .header-wrap--sticky' ) ) === 'position: static;'
 	&& substr_count( $partOf( 'header' ), 'data-nino-preview' ) === 1 );
-// the knobs of basis are the ones the group.php files hold, seventeen of them: a token and a ladder each
+// the tokens of basis are the ones the group.php files hold, seventeen of them: a custom property, a kind and the default the kernel reports from the part, each
 $rows = [];
 
-foreach( glob( $basisDir. '/groups/*/group.php' ) as $groupFile )
-	foreach( ( include $groupFile )['knobs'] as $knobKey => $knobOf )
-		$rows[] = '| `'. $knobKey. '` | `'. $knobOf['token']. '` | `'. implode( '`, `', $knobOf['ladder'] ). '` |';
+foreach( $read['groups'] as $declared )
+	foreach( $declared['tokens'] as $tokenKey => $tokenOf )
+		$rows[] = '| `'. $tokenKey. '` | `'. $tokenOf['token']. '` | '. ( $tokenOf['kind'] ?? '' ). ' | `'. ( $tokenOf['default'] ?? '' ). '` |';
 
-check( 'the groups hold '. count( $rows ). ' knobs of basis, each with a token and a ladder of five steps',
-	count( $rows ) === 17 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:[^|]*`, `){4}[^|]*` \|$/', $row ) === 1 ) ) === 17 );
+check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text or length and a default',
+	count( $rows ) === 17 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length) \| `[^`]+` \|$/', $row ) === 1 ) ) === 17 );
 $bleedRule = array_values( array_filter( basisRules( $nino ), static fn( array $rule ): bool => str_contains( $rule['body'], '--page-bleed' ) ) );
 $bleedWhole = ':where( [class$="--bleed"], [class*="--bleed "] ) > :first-child';
 check( 'bleed is a name of the page and is for the first child only: the reset sets --page-bleed to 1 there, whole word, and to 0 on everything inside it, and nothing else sets it; the figure of a picture works its corner out of it, with 0 where it is not set, and the picture reads that'
@@ -1177,14 +1178,14 @@ if( str_contains( $cell, 'grid-area: 1 / 1;' ) === false || str_contains( basisB
 	|| preg_match( '/\.header-logo-(?:light|dark)(?!:not\( :only-of-type \))[^{]*\{[^}]*(?:mask-image|display: none)/', $css['header'] ) === 1 || str_contains( $css['header'], 'prefers-color-scheme' ) === true || str_contains( $css['header'], '.header-logo:has( .header-logo-dark )' ) === true )
 	$bad[] = 'the logo for a dark ground does not follow the colour scheme of the header it stands in';
 
-// a fixed step is a factor on the knob of the same size: it never sets the token of the knob, so a theme that turns the knob turns the steps with it, in the same order
+// a fixed step is a factor on the token of the same size: it never sets the token itself, so a theme that turns the token turns the steps with it, in the same order
 // ...by the factors the manual names: 0, a half, one, one and a half, two and a half for a gap and a pad, an eighth under and over for a size; each grounds rule of the component says its own 1, so that no factor is inherited by what stands in it
 $steps = [ 'section' => [ 'section-row' => [ 'gap', '--section-row--f', '--section-row-gap', [ 0.0, 0.5, 1.0, 1.5, 2.5 ] ], 'section-col' => [ 'pad', '--section-col--f', '--section-col-pad', [ 0.0, 0.5, 1.0, 1.5, 2.5 ] ] ],
 	'image' => [ 'image' => [ 'height', '--image--f', '--image-height', [ 0.5, 1.0, 1.5, 2.5 ] ] ],
 	'text' => [ 'text' => [ 'size', '--text--f', '--text-size', [ 0.875, 1.0, 1.125 ] ] ], 'button' => [ 'button' => [ 'size', '--button--f', '--button-size', [ 0.875, 1.0, 1.125 ] ] ] ];
 
 foreach( $steps as $stepGroup => $stepComponents )
-	foreach( $stepComponents as $stepComponent => [ $stepName, $factor, $knob, $values ] ) {
+	foreach( $stepComponents as $stepComponent => [ $stepName, $factor, $sizeToken, $values ] ) {
 
 		$options = array_values( array_diff( $schemas[$stepComponent]['attributes'][$stepName]['options'], [ 'auto' ] ) );
 		$default = $schemas[$stepComponent]['attributes'][$stepName]['default'];
@@ -1199,7 +1200,7 @@ foreach( $steps as $stepGroup => $stepComponents )
 			$body = basisBody( array_filter( $partRules[$stepGroup], static fn( array $rule ): bool => $rule['selector'] === '.'. $stepComponent. '--'. $stepName. '-'. $option ), '.'. $stepComponent. '--'. $stepName. '-'. $option );
 			$value = $option === $default && $body === '' ? 1.0 : ( preg_match( '/^'. preg_quote( $factor, '/' ). ': (\d*\.?\d+);/', $body, $found ) === 1 ? (float) $found[1] : -2.0 );
 
-			if( $value <= $last || str_contains( $body, $knob ) === true )
+			if( $value <= $last || str_contains( $body, $sizeToken ) === true )
 				$bad[] = $stepComponent. ' '. $stepName. '="'. $option. '" is no factor above the step before it';
 
 			$last = $value;
@@ -1216,9 +1217,9 @@ if( str_contains( basisBody( $partRules['section'], '.section-row' ), '--section
 	|| str_contains( basisBody( $partRules['text'], '.text' ), 'font-size: calc( var(--text-size) * var(--text--f) );' ) === false
 	|| str_contains( basisBody( $partRules['button'], '.button' ), 'font-size: calc( var(--button-size) * var(--button--f) );' ) === false
 	|| substr_count( $css['section'], 'var(--section-row-gap)' ) !== 1 || substr_count( $css['section'], 'var(--section-col-pad)' ) !== 1 )
-	$bad[] = 'a part reads the knob of a step where it should read the knob times the factor';
+	$bad[] = 'a part reads the token of a step where it should read the token times the factor';
 
-// a picture is fitted by object-fit and a fixed height is a factor on the knob of its own, which the step never sets: the width follows the picture and is cut at the column, and the picture is fitted into what is left
+// a picture is fitted by object-fit and a fixed height is a factor on the token of its own, which the step never sets: the width follows the picture and is cut at the column, and the picture is fitted into what is left
 $imageRules = $partRules['image'];
 
 if( str_contains( basisBody( $imageRules, '.image--fit img' ), 'object-fit: contain;' ) === false
@@ -1227,7 +1228,7 @@ if( str_contains( basisBody( $imageRules, '.image--fit img' ), 'object-fit: cont
 	|| trim( basisBody( array_filter( $imageRules, static fn( array $rule ): bool => $rule['selector'] === '.image:where( [class*="--height-"] )' ), 'image:where' ) ) !== 'width: auto;'
 	|| trim( basisBody( array_filter( $imageRules, static fn( array $rule ): bool => $rule['selector'] === '.image:where( [class*="--height-"] ) img' && str_contains( $rule['body'], 'inline-block' ) ), 'image:where' ) ) !== 'display: inline-block; vertical-align: top;'
 	|| str_contains( basisBody( $imageRules, '.image--height-' ), '--image-height' ) === true )
-	$bad[] = 'a fitted picture or one of a fixed height is not fitted by object-fit, or a step of the height sets the knob and not a factor';
+	$bad[] = 'a fitted picture or one of a fixed height is not fitted by object-fit, or a step of the height sets the token and not a factor';
 
 // the columns of a fifth and a sixth stand at every width, and a row says where its columns stand with the line that wraps
 foreach( [ '16' => '6', '20' => '5' ] as $size => $count )
@@ -1766,8 +1767,8 @@ foreach( BASIS_COMPONENTS as $group => $members ) {
 		if( isset( $calls[$name] ) === false )
 			$demoProblems[] = $group. ' does not call '. $name;
 
-	// Where a knob hangs on a choice of its component - section-row.gap on the gap of a row - every value of the choice is in it, a default one as a call that does not say it
-	foreach( \Nino\Components::groups( $demoSite )[$group]['knobs'] as $key => $knob ) {
+	// Where a token hangs on a choice of its component - section-row.gap on the gap of a row - every value of the choice is in it, a default one as a call that does not say it
+	foreach( \Nino\Components::groups( $demoSite )[$group]['tokens'] as $key => $token ) {
 
 		[ $name, $word ] = explode( '.', $key );
 		$declared = $schemas[$name]['attributes'][$word] ?? null;
@@ -1797,7 +1798,7 @@ foreach( BASIS_COMPONENTS as $group => $members ) {
 $demoTones = array_unique( array_column( $demoSeen['button']['button'] ?? [], 'tone' ) );
 sort( $demoTones );
 check( 'the demo of the buttons shows every weight, and the ground dark as well as the light one', $demoTones === [ 'outline', 'primary', 'quiet', 'secondary' ] && in_array( 'dark', array_column( $demoSeen['button']['section-wrap'] ?? [], 'ground' ), true ) === true && in_array( 'base', array_column( $demoSeen['button']['section-wrap'] ?? [], 'ground' ), true ) === true );
-check( 'each demo is read with no note, calls every component of its group, and shows every value of a choice a knob hangs on and every variant: the schema says which ('. count( $demoSeen ). ' demos)'
+check( 'each demo is read with no note, calls every component of its group, and shows every value of a choice a token hangs on and every variant: the schema says which ('. count( $demoSeen ). ' demos)'
 	. ( $demoProblems === [] ? '' : ' - '. implode( '; ', array_slice( $demoProblems, 0, 6 ) ) ), $demoProblems === [] );
 
 // Drawn the way a caller draws it: renderSource() with nothing of the project's but its menus

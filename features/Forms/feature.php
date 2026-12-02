@@ -32,6 +32,10 @@ return [
 				'en_US' => 'Without JavaScript the message of a sent form is written into the paragraph of every form on the page and shown by the one the address names (the fragment).',
 				'de_DE' => 'Ohne JavaScript steht die Meldung eines gesendeten Formulars im Absatz jedes Formulars der Seite und wird von dem gezeigt, das die Adresse nennt (das Fragment).',
 			],
+			'Tokens: form' => [
+				'en_US' => 'The tokens of form: gap, radius, size.',
+				'de_DE' => 'Die Tokens von form: gap, radius, size.',
+			],
 		],
 		'routes' => [],
 		'panel' => [

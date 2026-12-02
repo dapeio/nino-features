@@ -36,9 +36,9 @@ return [
 				'en_US' => 'The classes of the forms, with -label, -input, -button, -state, -intro, -email and -again for their parts and --code, --signed and --inline for their shapes.',
 				'de_DE' => 'Die Klassen der Formulare, mit -label, -input, -button, -state, -intro, -email und -again für ihre Teile und --code, --signed und --inline für ihre Formen.',
 			],
-			'--members-login-space, --members-login-radius' => [
-				'en_US' => 'The tokens of the standard part: the space inside the forms and the corners of form, field and button, which the knobs of the group turn.',
-				'de_DE' => 'Die Tokens des Standard-Teils: der Innenabstand der Formulare und die Ecken von Formular, Feld und Knopf, die die Regler der Gruppe drehen.',
+			'Tokens: members-login' => [
+				'en_US' => 'The tokens of members-login: space, radius.',
+				'de_DE' => 'Die Tokens von members-login: space, radius.',
 			],
 			'[[message]] (mail-invite.tpl, mail-send.tpl)' => [
 				'en_US' => 'The place of the message of the owner in the mail of an invitation or of a link the owner sends; without a message it is empty, and the message is written as text.',

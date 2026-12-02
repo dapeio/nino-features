@@ -35,6 +35,14 @@ return [
 				'en_US' => 'Without JavaScript the message of a sent signup is written into the paragraph of every signup form on the page and shown by the one the address names (the fragment).',
 				'de_DE' => 'Ohne JavaScript steht die Meldung einer gesendeten Anmeldung im Absatz jedes Anmeldeformulars der Seite und wird von dem gezeigt, das die Adresse nennt (das Fragment).',
 			],
+			'Tokens: newsletter-signup' => [
+				'en_US' => 'The tokens of newsletter-signup: gap, radius, size.',
+				'de_DE' => 'Die Tokens von newsletter-signup: gap, radius, size.',
+			],
+			'Tokens: newsletter-result' => [
+				'en_US' => 'The tokens of newsletter-result: gap.',
+				'de_DE' => 'Die Tokens von newsletter-result: gap.',
+			],
 		],
 		'routes' => [
 			'POST /.newsletter' => [

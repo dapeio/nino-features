@@ -36,6 +36,10 @@ return [
 				'en_US' => 'Inside a block the names of the example elements work: .text is the summary of a list and the body of a post, .link the address.',
 				'de_DE' => 'In einem Block gelten die Namen der Beispielelemente: .text ist die Zusammenfassung in einer Liste und der Text in einem Beitrag, .link die Adresse.',
 			],
+			'Tokens: posts-pager' => [
+				'en_US' => 'The tokens of posts-pager: radius, gap.',
+				'de_DE' => 'Die Tokens von posts-pager: radius, gap.',
+			],
 		],
 		'routes' => [
 			'/blog' => [

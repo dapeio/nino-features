@@ -79,8 +79,8 @@ foreach( array_merge( glob( $basis. '/groups/*/part/part.css' ) ?: [], glob( $ba
 }
 
 foreach( glob( $basis. '/groups/*/group.php' ) ?: [] as $file )
-	foreach( (array) ( include $file )['knobs'] as $knob )
-		$tokens[] = (string) $knob['token'];
+	foreach( (array) ( include $file )['tokens'] as $groupToken )
+		$tokens[] = (string) $groupToken['token'];
 
 // A component without a hyphen is a class of the same name where a page is drawn - button, image, spacer, text, html: a stylesheet that styles .button styles Basis's
 $bare = array_values( array_filter( $names, static fn( string $name ): bool => str_contains( $name, '-' ) === false ) );

@@ -35,7 +35,12 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [],
+		'panel' => [
+			'Tokens: countdown' => [
+				'en_US' => 'The tokens of countdown: size, gap, radius.',
+				'de_DE' => 'Die Tokens von countdown: size, gap, radius.',
+			],
+		],
 		'callbacks' => [],
 		'install' => [
 			'text/<locale>.php' => [
