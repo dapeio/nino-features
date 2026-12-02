@@ -170,6 +170,11 @@ namespace Nino\Modules\CrmPortal {
 					$met = call_user_func_array( $entry['ready'], [ &$appData, $client ] );
 				}
 				catch( \Throwable $e ) {
+
+					// A failure of the kernel ends the request: it is no condition that could not be told
+					if( $e instanceof \Nino\Failure )
+						throw $e;
+
 					trigger_error( 'CrmPortal: a condition of the data of a client ('. $entry['key']. ') could not be told ('. strtok( get_class( $e ), "\0" ). ')', E_USER_WARNING );
 
 					return false;

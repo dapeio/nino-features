@@ -535,6 +535,11 @@ namespace Nino\Modules\Crm\Surface {
 				$said = call_user_func_array( $spec['letters'], [ &$appData ] );
 			}
 			catch( \Throwable $e ) {
+
+				// A failure of the kernel ends the request: it is no letters that were not said
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
 				$said = null;
 			}
 

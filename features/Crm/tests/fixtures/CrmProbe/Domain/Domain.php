@@ -65,7 +65,7 @@ namespace Nino\Modules\CrmProbe {
 		}
 
 		/**
-		 *	What a hook was asked is kept for the suite, and the listener answers as the suite steers it for that hook: throw (it breaks), merge (keys it puts into the argument)
+		 *	What a hook was asked is kept for the suite, and the listener answers as the suite steers it for that hook: throw (it breaks: true, 'pdo', or 'failure' for the failure that ends the request), merge (keys it puts into the argument)
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$hook
@@ -132,6 +132,9 @@ namespace Nino\Modules\CrmProbe {
 
 			if( $breaks === true && ( $steer['throw'] ?? false ) === true )
 				throw new \RuntimeException( 'the probe breaks' );
+
+			if( $breaks === true && ( $steer['throw'] ?? false ) === 'failure' )
+				\Nino\Runtime::fail( 'the probe ends the request' );
 
 			// What the suite asks for: the listener answers with this value, whatever it is (false, a number, a text) - it breaks no rule of PHP, and it is no answer
 			if( array_key_exists( 'return', $steer ) === true && $breaks === true )
@@ -397,6 +400,9 @@ namespace Nino\Modules\CrmProbe {
 				return false;
 			}
 
+			if( ( $appData['./crm-probe/finish-failure'] ?? false ) === true )
+				\Nino\Runtime::fail( 'the probe ends the request in its finish' );
+
 			// What the suite asks for: a package that writes to counts that are not its own, and to its own below what stood there
 			if( ( $appData['./crm-probe/finish-tamper'] ?? false ) === true ) {
 				$done['records'] = 99;
@@ -456,6 +462,9 @@ namespace Nino\Modules\CrmProbe {
 			if( ( $appData['./crm-probe/leftover-fails'] ?? false ) === true )
 				return false;
 
+			if( ( $appData['./crm-probe/leftover-failure'] ?? false ) === true )
+				\Nino\Runtime::fail( 'the probe ends the request in its leftover' );
+
 			// What the suite asks for: a package that writes to a count that is not its own
 			if( ( $appData['./crm-probe/leftover-tamper'] ?? false ) === true ) {
 				$done['records'] = 99;
@@ -491,6 +500,9 @@ namespace Nino\Modules\CrmProbe {
 
 			if( $how === 'text' )
 				return 'no list';
+
+			if( $how === 'failure' )
+				\Nino\Runtime::fail( 'the probe ends the request in its gather' );
 
 			// What cannot be held whole: a number that is none, a text that is none, too deep, too large - and the two sizes at the limit
 			$deep = [ 'end' => 1 ];
@@ -612,6 +624,9 @@ namespace Nino\Modules\CrmProbe {
 			if( ( $steer['throw'] ?? false ) === true )
 				throw new \RuntimeException( 'the probe breaks the card' );
 
+			if( ( $steer['failure'] ?? false ) === true )
+				\Nino\Runtime::fail( 'the probe ends the request in the card' );
+
 			$id = (int) ( $argument['client']['id'] ?? 0 );
 			$argument['packages']['crm-probe'] = [ 'items' => (int) \Nino\Modules\Crm\Db::row( $appData, 'SELECT COUNT(*) AS n FROM crm_probe_items WHERE client_id = :id', [ 'id' => $id ] )['n'], 'tags' => [ 'a', 'b' ], 'nested' => [ 'x' => [ 'y' => 1 ] ] ];
 
@@ -704,6 +719,9 @@ namespace Nino\Modules\CrmProbe {
 
 			if( ( $steer['throw'] ?? false ) === true )
 				throw new \RuntimeException( 'the probe breaks the list' );
+
+			if( ( $steer['failure'] ?? false ) === true )
+				\Nino\Runtime::fail( 'the probe ends the request in the list' );
 
 			$part = [];
 

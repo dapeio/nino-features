@@ -1764,6 +1764,21 @@ check( 'a condition that does not say yes is not met: one that says no, one that
 
 		return [ $answers, count( ninoWarnings() ) ];
 	} ) === [ [ 'no' => false, 'throws' => false, 'text' => false, 'yes' => true ], 2 ] );
+check( 'a condition that throws a failure of the kernel ends the request: it is no condition that could not be told, and no warning says it',
+	ptAsk( $gate, static function( array &$a ) use ( $ga ): array {
+		ninoWarnings();
+		$a['./crm/portal/slots']['ready'] = [ 'ends' => [ 'package' => 'crm-portal-probe', 'key' => 'ends', 'ready' => static function( array &$a, array $client ): bool { \Nino\Runtime::fail( 'the condition ends the request' ); } ] ];
+
+		try {
+			\Nino\Modules\CrmPortal\Slots::dataReady( $a, $ga );
+			$ended = '';
+		}
+		catch( \Nino\Failure $failure ) {
+			$ended = $failure->getMessage();
+		}
+
+		return [ $ended, ninoWarnings() ];
+	} ) === [ 'the condition ends the request', [] ] );
 
 // The activity of the portal
 $rows = ptBody( $gate, $gateOwner, 'crm-portal/activity' )['rows'] ?? [];

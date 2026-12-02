@@ -70,6 +70,10 @@ namespace Nino\Modules {
 		 */
 		public static function initials( array &$appData ): string {
 
+			// What the suite asks for: the method ends the request
+			if( ( $appData['./crm-surface-probe/letters-failure'] ?? false ) === true )
+				\Nino\Runtime::fail( 'the probe ends the request in its letters' );
+
 			return 'FN';
 		}
 

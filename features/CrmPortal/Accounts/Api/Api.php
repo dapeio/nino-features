@@ -440,6 +440,10 @@ namespace Nino\Modules\CrmPortal\Accounts {
 							Clients::change( $appData, (int) $client['id'], [ 'email' => $old ] );
 						}
 						catch( \Throwable $e ) {
+
+							if( $e instanceof \Nino\Failure )
+								throw $e;
+
 							trigger_error( 'CrmPortal: the address of a client could not be taken back after the account refused its address', E_USER_WARNING );
 						}
 

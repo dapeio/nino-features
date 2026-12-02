@@ -338,6 +338,10 @@ namespace Nino\Modules\Crm\Surface {
 			catch( \Throwable $e ) {
 				$pdo->rollBack();
 
+				// A failure of the kernel ends the request: it is no device that could not be kept
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
 				return false;
 			}
 

@@ -458,7 +458,8 @@ namespace Nino\Modules\Crm {
 		 *	it is taken, declined or taken back, or it runs out, and the files are open. Every listener is asked on its own (ask()): the files are held back as soon as one of them says so, and the entry of the first listener that does is the answer (its label is what the owner reads); none where no package listens or none says so.
 		 *	A listener that does not answer holds the files back too (fail closed: what is given cannot be taken back, and a listener that cannot say no has not said it): one that throws, one whose answer is no array or has no list,
 		 *	and an entry that is no entry of the form (an entry under the key of the core, crm, is one: a package does not speak for the core) each are the entry of the core - key crm, id unanswered, a sentence of the surface for the label, no detail -, in the place of the listener in the order of the answers, so that a valid entry of
-		 *	an earlier listener is the answer. The warning that says so names the hook and the kind of the throwable, never its message. A failure that ends the request is not an answer and ends it
+		 *	an earlier listener is the answer. The warning that says so names the hook and the kind of the throwable, never its message. A failure that ends the request is not an answer and ends it.
+		 *	The answer is kept for the request, except the entry of the core that says a listener did not answer (id unanswered): that one is no state of the project, and the next question asks the listeners anew
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$project			The id of a project
@@ -494,7 +495,7 @@ namespace Nino\Modules\Crm {
 				}
 
 				return null;
-			} );
+			}, static fn( ?array $answer ): bool => ( $answer['id'] ?? null ) !== 'unanswered' );
 		}
 
 		/**
@@ -518,20 +519,26 @@ namespace Nino\Modules\Crm {
 		/**
 		 *	The answer to a question about a project, kept for the request: a page asks it for each row of a list, and it takes a handful of queries. The answer is kept with
 		 *	the question it was read for, so that a second request in the same process (a test, a worker) never gets the answer of the first; a write that moves it -
-		 *	a release or a state of what holds the files back, a project written or deleted - drops what was kept (forget())
+		 *	a release or a state of what holds the files back, a project written or deleted - drops what was kept (forget()). An answer that $keeps refuses is given and not kept: the next question reads anew
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$key
 		 *	@param		callable	$read
+		 *	@param		callable|null	$keeps			( array|null $answer ): bool, whether the answer is kept; null keeps every answer
 		 *
 		 *	@return 	array|null
 		 */
-		private static function remember( array &$appData, string $key, callable $read ): ?array {
+		private static function remember( array &$appData, string $key, callable $read, ?callable $keeps = null ): ?array {
 
-			if( array_key_exists( $key, $appData[self::LOOKUPS] ?? [] ) === false )
-				$appData[self::LOOKUPS][$key] = $read();
+			if( array_key_exists( $key, $appData[self::LOOKUPS] ?? [] ) === true )
+				return $appData[self::LOOKUPS][$key];
 
-			return $appData[self::LOOKUPS][$key];
+			$answer = $read();
+
+			if( $keeps === null || $keeps( $answer ) === true )
+				$appData[self::LOOKUPS][$key] = $answer;
+
+			return $answer;
 		}
 
 		/**

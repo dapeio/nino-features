@@ -130,7 +130,8 @@ namespace Nino\Modules\CrmPortal {
 
 				// A step that wrote nothing in the database does not lose its answer to the end of its transaction, whatever ends it: the lock of a reader, a foreign key that is checked at the COMMIT, a transaction that the database took back itself
 				// (Db::transaction() then throws a \LogicException, as it finds no transaction to end) - the step has done its work in Members, which no rollback reaches
-				if( $stepped === true && $writes === false ) {
+				// A failure of the kernel ends the request and answers nothing: the step is not let stand, and goes back as for a failed COMMIT
+				if( $stepped === true && $writes === false && $e instanceof \Nino\Failure === false ) {
 					$stood = true;
 
 					return $answer;

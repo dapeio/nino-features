@@ -779,6 +779,11 @@ namespace Nino\Modules\Crm {
 						$done[$key] = $mine[$key];
 				}
 				catch( \Throwable $e ) {
+
+					// A failure of the kernel ends the request: it is no step that failed
+					if( $e instanceof \Nino\Failure )
+						throw $e;
+
 					trigger_error( 'Crm: the step of the package '. $key. ' of the deletion of client '. $journal['number']. ' failed', E_USER_WARNING );
 					$ended = false;
 				}
@@ -813,6 +818,11 @@ namespace Nino\Modules\Crm {
 				\Nino\Callbacks::doCallbacks( $appData, self::DELETED, $told );
 			}
 			catch( \Throwable $e ) {
+
+				// A failure of the kernel ends the request: it is no package that broke
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
 				trigger_error( 'Crm: a package could not be told that client '. $journal['number']. ' is deleted', E_USER_WARNING );
 				$told = [ 'gone' => [], 'failed' => [ 'callback' ] ];
 			}

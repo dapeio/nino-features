@@ -564,6 +564,7 @@ namespace Nino\Modules\Crm {
 				$id = is_array( $body ) === true && is_array( $body['element'] ?? null ) === true ? \Nino\Elements::getElementUriFromUri( (string) ( $body['element']['.uri'] ?? '' ) ) : '';
 				$posted = is_array( $data['packages'] ?? null ) === true && array_is_list( $data['packages'] ) === false ? $data['packages'] : [];
 				$refusal = null;
+				$failure = null;
 
 				// The project is made whole or not at all: its line in the logbook is there, and the packages have been told and none of them broke - else it is taken back and the answer says what failed
 				try {
@@ -573,7 +574,13 @@ namespace Nino\Modules\Crm {
 						$refusal = Projects::tell( $appData, $id, is_string( $data['fields']['client'] ?? null ) === true ? $data['fields']['client'] : '', $posted );
 				}
 				catch( \Throwable $e ) {
-					trigger_error( 'Crm: a package that was told of the project '. $id. ' broke', E_USER_WARNING );
+
+					// A failure of the kernel ends the request, but the project is taken back first, as for a package that broke
+					$failure = $e instanceof \Nino\Failure ? $e : null;
+
+					if( $failure === null )
+						trigger_error( 'Crm: a package that was told of the project '. $id. ' broke', E_USER_WARNING );
+
 					$refusal = [ 'status' => 500, 'message' => 'the packages could not be told of the project', 'code' => 'crm_database', 'params' => [], 'field' => '' ];
 				}
 
@@ -588,6 +595,9 @@ namespace Nino\Modules\Crm {
 					catch( \PDOException $e ) {
 						trigger_error( 'Crm: the logbook of the project '. $id. ' could not be cleared', E_USER_WARNING );
 					}
+
+					if( $failure !== null )
+						throw $failure;
 
 					\Nino\Http::fail( $request, $refusal['status'], $refusal['message'], $refusal['code'], $refusal['params'], $refusal['field'] );
 					return;
@@ -669,6 +679,11 @@ namespace Nino\Modules\Crm {
 				$named = $hold === null && Records::namesProject( $appData, $id ) === true;
 			}
 			catch( \Throwable $e ) {
+
+				// A failure of the kernel ends the request: it is no question that cannot be answered
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
 				return;
 			}
 
@@ -763,6 +778,11 @@ namespace Nino\Modules\Crm {
 				}
 
 				unset( $appData[Projects::DELETING] );
+
+				// A failure of the kernel ends the request, with the rows back as they were: it is no failure of the database
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
 				\Nino\Http::fail( $request, 500, 'the database failed', 'crm_database' );
 				return;
 			}

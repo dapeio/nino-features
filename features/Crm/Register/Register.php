@@ -223,7 +223,7 @@ namespace Nino\Modules\Crm {
 
 		/**
 		 *	The class of a name, loaded the way the autoloader of the kernel loads it, or null where there is none to ask: no class of that name, or a class whose file does not load. A file whose code throws when it is loaded
-		 *	(a ParseError, an exception at its top) makes the class no class, in this question and in every later one of the request: the throw is caught here and what was said of it is kept in the app data - PHP itself keeps a class
+		 *	(a ParseError, an exception at its top) makes the class no class, in this question and in every later one of the request: the throw is caught here - a failure of the kernel, which ends the request, is not - and what was said of it is kept in the app data - PHP itself keeps a class
 		 *	that its file declared before the code that threw, so that the second question would find it and be told yes by PHP. What is kept is the name of the class and the kind of the throwable (its class; of an anonymous class what stands before its null byte, where PHP puts the file), never its message and no path (cause()): a message is the package's own text and may carry what the package holds. The memory is the key ./crm/register/broken of the app data of the request, one entry for each class in lower case (PHP finds a class whatever its letters). A package is code with the rights of the kernel and can change that key, so the memory is a guard against a package that is broken, not against one that deceives. A file that
 		 *	cannot be compiled - a method declared twice, a class that extends one that is not there - is a fatal error of PHP, which nothing catches: it ends the request, here as anywhere. A class that was loaded by other code of the
 		 *	request before the first question, or by a file that threw there, is as PHP has it: the register knows only the loads it made itself
@@ -251,6 +251,10 @@ namespace Nino\Modules\Crm {
 				// No class of that name is no class that failed
 				if( $e instanceof \ReflectionException )
 					return null;
+
+				// A failure of the kernel ends the request: it is no class that could not be loaded
+				if( $e instanceof \Nino\Failure )
+					throw $e;
 
 				$appData[self::BROKEN][$key] = ': the class '. $class. ' could not be loaded ('. strtok( get_class( $e ), "\0" ). ')';
 				$appData[self::CAUSE] = $appData[self::BROKEN][$key];
@@ -285,7 +289,7 @@ namespace Nino\Modules\Crm {
 
 		/**
 		 *	Whether a value is a callable as the registers take it: [ class, method ] as two strings - no closure, nothing that cannot be written down - of a public static method that the class has under that name, see written().
-		 *	Everything else is refused before PHP is asked about it. A class that cannot be loaded (its file does not parse, its code throws) is no class, see reflect(): the answer is false and nothing is thrown
+		 *	Everything else is refused before PHP is asked about it. A class that cannot be loaded (its file does not parse, its code throws) is no class, see reflect(): the answer is false and nothing is thrown, a failure of the kernel apart
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		mixed			$value

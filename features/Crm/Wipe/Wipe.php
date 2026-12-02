@@ -422,6 +422,11 @@ namespace Nino\Modules\Crm {
 						$read = call_user_func_array( $package['gather'], [ &$appData ] );
 					}
 					catch( \Throwable $e ) {
+
+						// A failure of the kernel ends the request: it is no package that could not read
+						if( $e instanceof \Nino\Failure )
+							throw $e;
+
 						trigger_error( 'Crm: the package '. $key. ' could not read what it keeps of the clients ('. strtok( get_class( $e ), "\0" ). ')', E_USER_WARNING );
 
 						return 'step:'. $key;
@@ -525,6 +530,11 @@ namespace Nino\Modules\Crm {
 					trigger_error( 'Crm: the package '. $key. ' did not say that it removed what it kept of the clients: it answered '. get_debug_type( $answer ), E_USER_WARNING );
 			}
 			catch( \Throwable $e ) {
+
+				// A failure of the kernel ends the request: it is no package that could not remove
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
 				trigger_error( 'Crm: the package '. $key. ' could not remove what it kept of the clients', E_USER_WARNING );
 				$ended = false;
 			}

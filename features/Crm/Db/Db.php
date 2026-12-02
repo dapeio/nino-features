@@ -907,6 +907,10 @@ namespace Nino\Modules\Crm {
 					// No transaction is open: the failure that is thrown on is the one that matters
 				}
 
+				// A failure of the kernel ends the request as it is: it is no failure of the schema
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
 				throw $e instanceof \PDOException ? $e : new \PDOException( 'the schema of '. $key. ' failed: '. $e->getMessage() );
 			}
 		}

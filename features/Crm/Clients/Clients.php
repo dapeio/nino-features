@@ -170,6 +170,11 @@ namespace Nino\Modules\Crm {
 					$returned = call_user_func_array( $callback, [ &$appData, &$own ] );
 				}
 				catch( \Throwable $e ) {
+
+					// A failure of the kernel ends the request: it is no listener that broke
+					if( $e instanceof \Nino\Failure )
+						throw $e;
+
 					trigger_error( 'Crm: a listener of '. $hook. ' was left out ('. strtok( get_class( $e ), "\0" ). ')', E_USER_WARNING );
 
 					continue;

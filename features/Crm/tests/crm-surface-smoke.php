@@ -1311,6 +1311,20 @@ try {
 	[ $status, $body ] = srfGet( $where, '/crm/probeapp/icon.svg' );
 	check( 'letters that are the name of a function of php are the letters, in the icon and in the page of the app, and a method of the package says them from the app', $wrong === [] && $status === 200 && str_contains( (string) $body, '>FN</text>' ) === true );
 
+	// A failure of the kernel that the method of the package throws ends the request: it is no letters that were not said, and the icon is no 404
+	$GLOBALS['srfSet'] = [ './crm-surface-probe/letters' => [ \Nino\Modules\CrmSurfaceProbe::class, 'initials' ], './crm-surface-probe/letters-failure' => true ];
+	$ended = '';
+
+	try {
+		srfGet( $where, '/crm/probeapp/icon.svg' );
+	}
+	catch( \Nino\Failure $failure ) {
+		$ended = $failure->getMessage();
+	}
+
+	check( 'a failure of the kernel that the method of the package throws for the letters of its icon ends the request: the failure comes out of the request and the icon is no 404', $ended === 'the probe ends the request in its letters' );
+	$GLOBALS['srfSet'] = [ './crm-surface-probe/letters' => [ \Nino\Modules\CrmSurfaceProbe::class, 'initials' ] ];
+
 	foreach( [ [ 'self', 'initials' ], [ \Nino\Modules\CrmSurfaceProbeTwo::class, 'init' ], 'strtoupper' ] as $letters ) {
 
 		$GLOBALS['srfSet'] = [ './crm-surface-probe/letters' => $letters ];

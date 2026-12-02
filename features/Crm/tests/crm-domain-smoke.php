@@ -2273,7 +2273,7 @@ check( 'the warning of a listener that throws names the hook and the kind of the
 		return count( $thrown ) === 1 && str_contains( $thrown[0], \Nino\Modules\Crm\Projects::WITHHELD ) === true && str_contains( $thrown[0], 'RuntimeException' ) === true && str_contains( $thrown[0], 'secretly' ) === false
 			&& count( $five ) === 1 && str_contains( $five[0], \Nino\Modules\Crm\Projects::WITHHELD ) === true;
 	} )() );
-check( 'what holds the files back is the same for the rest of the request: a listener that throws is asked once however often the project is asked about, and the entry is the same each time',
+check( 'a listener of what is withheld that throws has no answer to keep: it is asked at every question - the card of the project and three questions after it - and the entry of the core that says so is the same each time',
 	( static function() use ( &$a, $ask, $listens ): bool {
 		$asked = 0;
 		$counting = static function( array &$appData, mixed &$argument ) use ( &$asked ): mixed { $asked++; throw new \LogicException( 'counted' ); };
@@ -2281,7 +2281,7 @@ check( 'what holds the files back is the same for the rest of the request: a lis
 			return [ \Nino\Modules\Crm\Projects::waiting( $a, '00001', 1 ), \Nino\Modules\Crm\Projects::waiting( $a, '00001', 1 ), \Nino\Modules\Crm\Projects::waiting( $a, '00001', 2 ) ];
 		} );
 
-		return $asked === 2 && $direct[0] === $direct[1] && $direct[0]['key'] === 'crm' && $direct[0]['id'] === 'unanswered' && $direct[0]['detail'] === [] && $direct[2] === $direct[0];
+		return $asked === 4 && $direct[0] === $direct[1] && $direct[0]['key'] === 'crm' && $direct[0]['id'] === 'unanswered' && $direct[0]['detail'] === [] && $direct[2] === $direct[0];
 	} )() );
 check( 'a failure that ends the request is not swallowed by the question about what is withheld, and the listeners after it are not asked',
 	( static function() use ( &$a, $ask ): bool {
@@ -8959,6 +8959,210 @@ check( 'in every window of this suite that watched the opens of the file the cor
 }
 catch( \Throwable $e ) {
 	domCrashed( 'the file and its connection', $e );
+}
+
+// --- A failure of the kernel ends the request ---------------------------------------------------------------------------------
+
+echo "A failure of the kernel\n";
+
+try {
+
+// The worlds of the pins: the card of the clients with a listener that is steered, and the test phase with a gather that is steered
+$viewing = static function( string $name, array $steer ): array {
+
+	[ $project, $where ] = domWorld( $name );
+	\Nino\Features::activate( $project, 'crm-probe-two' );
+	$GLOBALS['domSet'] = [ './crm-probe/domain' => true, './crm-probe/view' => $steer, './crm-probe/view-two' => [] ];
+	$b = domRequest( $where, $GLOBALS['domSet'] );
+	unset( $GLOBALS['domSet'] );
+	domSignIn( $b, 'admin@example.org' );
+	$ids = [ 'a' => domClient( $b, [ 'name' => 'Ada', 'email' => 'ada@example.org' ] ), 'b' => domClient( $b, [ 'name' => 'Bea' ] ) ];
+	ninoWarnings();
+
+	return [ $project, $where, $b, $ids ];
+};
+$wipeWorld = static function( string $name, string $how ): array {
+
+	$GLOBALS['domSet'] = [ './crm-probe/gather' => $how ];
+	$world = domFilled( $name );
+	unset( $GLOBALS['domSet'] );
+
+	return $world;
+};
+
+// What a request that is ended by a failure of the kernel looks like from outside: the failure comes out of the endpoint, with the sentence it was thrown with
+$ends = static function( callable $run ): string {
+
+	try {
+		$run();
+	}
+	catch( \Nino\Failure $failure ) {
+		return $failure->getMessage();
+	}
+
+	return '';
+};
+
+check( 'a listener of the card of a client and one of the list of clients that throw a failure of the kernel end the request: the failure comes out of the endpoint, with no warning and no answer made of the other listeners', ( static function() use ( $viewing, $ends ): bool {
+
+	[ , , $b, $id ] = $viewing( 'failure-view', [ 'failure' => true ] );
+	ninoWarnings();
+	$card = $ends( static function() use ( &$b, $id ): void { domPost( $b, 'crm-clients/get', [ 'id' => $id['a'] ] ); } );
+	$list = $ends( static function() use ( &$b ): void { domPost( $b, 'crm-clients/list', [] ); } );
+
+	return $card === 'the probe ends the request in the card' && $list === 'the probe ends the request in the list' && ninoWarnings() === [];
+} )() );
+check( 'a listener of the card that breaks with an exception is still left out with a warning, and the card is answered 200: only a failure of the kernel ends the request', ( static function() use ( $viewing, $ends ): bool {
+
+	[ , , $b, $id ] = $viewing( 'failure-view-throw', [ 'throw' => true ] );
+	ninoWarnings();
+	$status = 0;
+	$ended = $ends( static function() use ( &$b, $id, &$status ): void { [ $status ] = domPost( $b, 'crm-clients/get', [ 'id' => $id['a'] ] ); } );
+	$said = ninoWarnings();
+
+	return $ended === '' && $status === 200 && count( $said ) === 1 && str_contains( $said[0], \Nino\Modules\Crm\Clients::VIEW ) === true;
+} )() );
+check( 'a listener of what is withheld that does not answer holds the files back, and the entry that says so is not kept, and the next question on the same app data asks the listeners: a listener that throws at the first question and answers at the second has its answer at the second, and an answer is kept for the rest of the request', ( static function(): bool {
+
+	[ , , $b, $m ] = domFilled( 'failure-waiting' );
+	unset( $b['./nino/callbacks'][\Nino\Modules\Crm\Projects::WITHHELD] );
+	$calls = 0;
+	\Nino\Callbacks::registerCallback( $b, \Nino\Modules\Crm\Projects::WITHHELD, static function( array &$appData, mixed &$argument ) use ( &$calls ): mixed {
+
+		if( ++$calls === 1 )
+			throw new \RuntimeException( 'the first question breaks' );
+
+		$argument['withheld'][] = [ 'key' => 'crm-probe', 'id' => 7, 'label' => 'Waits for the client', 'detail' => [] ];
+
+		return $argument;
+	} );
+	unset( $b['./crm/projects/lookups'] );
+	ninoWarnings();
+	$first = \Nino\Modules\Crm\Projects::waiting( $b, $m['p1'], 1 );
+	$second = \Nino\Modules\Crm\Projects::waiting( $b, $m['p1'], 1 );
+	$third = \Nino\Modules\Crm\Projects::waiting( $b, $m['p1'], 1 );
+	$said = ninoWarnings();
+
+	return ( $first['key'] ?? '' ) === 'crm' && ( $first['id'] ?? '' ) === 'unanswered' && ( $second['key'] ?? '' ) === 'crm-probe' && ( $second['id'] ?? 0 ) === 7 && $third === $second && $calls === 2 && count( $said ) === 1;
+} )() );
+
+foreach( [ 'a gather' => [ 'wipe-failure-gather', 'failure', null ], 'a leftover' => [ 'wipe-failure-leftover', 'ok', './crm-probe/leftover-failure' ] ] as $what => [ $name, $how, $steer ] ) {
+
+	check( 'a failure of the kernel that '. $what. ' of a package throws in the test phase ends the request: it is no warning and no failed step, nothing of the clients is touched where it is the gather, and the next press, with the package in order, runs through', ( static function() use ( $wipeWorld, $ends, $name, $how, $steer ): bool {
+
+		[ , , $b ] = $wipeWorld( $name, $how );
+
+		if( $steer !== null )
+			$b[$steer] = true;
+
+		$before = [ domCount( $b, 'clients' ), domCount( $b, 'crm_probe_items' ) ];
+		ninoWarnings();
+		$ended = $ends( static function() use ( &$b ): void { domPost( $b, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ); } );
+		$said = ninoWarnings();
+		$mid = [ domCount( $b, 'clients' ), domCount( $b, 'crm_probe_items' ) ];
+		$b['./crm-probe/gather'] = 'ok';
+		unset( $b['./crm-probe/leftover-failure'] );
+		$next = domAnswer( $b, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+
+		return str_contains( $ended, 'the probe ends the request' ) === true && $said === [] && ( $steer !== null || $mid === $before ) && $before[0] === 3 && $next === '200 -' && domCount( $b, 'clients' ) === 0;
+	} )() );
+}
+
+foreach( [ 'a step after the database' => [ 'erasure-failure-finish', './crm-probe/finish-failure' ], 'a package that is told the client is gone' => [ 'erasure-failure-told', null ] ] as $what => [ $name, $steer ] ) {
+
+	check( 'a failure of the kernel that '. $what. ' throws in the deletion of a client ends the request: it is no warning and no failed step, the database step stands with its journal, and the next press, with the package in order, finishes the deletion', ( static function() use ( $ends, $name, $steer ): bool {
+
+		[ , , $b, $m ] = domFilled( $name );
+
+		if( $steer !== null )
+			$b[$steer] = true;
+		else
+			$b['./crm-probe/steer'][\Nino\Modules\Crm\Erasure::DELETED] = [ 'throw' => 'failure' ];
+
+		ninoWarnings();
+		$ended = $ends( static function() use ( &$b, $m ): void { domPost( $b, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] ); } );
+		$said = ninoWarnings();
+		$journal = domCount( $b, 'settings', 'key = \'erasing.K-0001\'' );
+		unset( $b[$steer ?? './crm-probe/finish-failure'], $b['./crm-probe/steer'] );
+		$next = domAnswer( $b, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] );
+
+		return str_contains( $ended, 'the probe ends the request' ) === true && $said === [] && $journal === 1 && $next === '200 -' && domCount( $b, 'settings', 'key = \'erasing.K-0001\'' ) === 0;
+	} )() );
+}
+
+check( 'a failure of the kernel that a package throws when it is told of a project that was just made ends the request, and the project is taken back first: no project and no line of the logbook is left of it, and the same save with the package in order is made', ( static function() use ( $ends ): bool {
+
+	[ , , $b ] = domFilled( 'failure-added' );
+	$count = static function() use ( &$b ): int { return count( \Nino\Elements::queryElements( $b, '/crm-projects', [], '*', [] ) ); };
+	$save = static function() use ( &$b ): array { return domPost( $b, 'elements/save', [ 'type' => 'crm-projects', 'uri' => '', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Whole', 'client' => 'K-0001' ] ] ); };
+	$before = $count();
+	$logged = domCount( $b, 'logbook', 'kind = \'project-added\'' );
+	$b['./crm-probe/steer'][\Nino\Modules\Crm\Projects::ADDED] = [ 'throw' => 'failure' ];
+	ninoWarnings();
+	$ended = $ends( static function() use ( $save ): void { $save(); } );
+	$said = ninoWarnings();
+	$after = [ $count(), domCount( $b, 'logbook', 'kind = \'project-added\'' ) ];
+	unset( $b['./crm-probe/steer'] );
+	[ $fine ] = $save();
+
+	return str_contains( $ended, 'the probe ends the request' ) === true && $said === [] && $after === [ $before, $logged ] && $fine === 200 && $count() === $before + 1;
+} )() );
+check( 'a failure of the kernel that a listener of the holds throws where a delete of a project was vetoed and the holds are asked once more ends the request: the project and its rows stay, and no package is told that it is gone', ( static function() use ( $ends ): bool {
+
+	[ , , $b, $m ] = domFilled( 'failure-holding' );
+	$tasks = domCount( $b, 'tasks', 'project = \''. $m['p3']. '\'' );
+	$b['./crm-probe/steer'][\Nino\Modules\Crm\Projects::HOLDS] = [ 'after' => 1, 'merge' => [ 'holds' => [ [ 'key' => 'crm-probe', 'count' => 1, 'delete' => true, 'why' => 'late', 'names' => 'Things' ] ] ], 'throw' => 'failure', 'throw_after' => 2 ];
+	unset( $b['./crm-probe/told'] );
+	ninoWarnings();
+	$ended = $ends( static function() use ( &$b, $m ): void { domPost( $b, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $m['p3'], 'locale' => '*' ] ); } );
+	$asked = count( $b['./crm-probe/told'][\Nino\Modules\Crm\Projects::HOLDS] ?? [] );
+	ninoWarnings();
+
+	return str_contains( $ended, 'the probe ends the request' ) === true && $asked === 3 && \Nino\Modules\Crm\Projects::get( $b, $m['p3'] ) !== null && domCount( $b, 'tasks', 'project = \''. $m['p3']. '\'' ) === $tasks && count( $b['./crm-probe/told'][\Nino\Modules\Crm\Projects::REMOVED] ?? [] ) === 0;
+} )() );
+
+check( 'a failure of the kernel that the file of a class of a package throws when the class is loaded for the register ends the request: it is no class that could not be loaded, and nothing is kept of it', ( static function() use ( $ends ): bool {
+
+	[ $project, $where ] = domWorld( 'failure-reflect' );
+	\Nino\Features::activate( $project, 'crm-probe-two' );
+	$features = NINO_FEATURES_DIR;
+	mkdir( $features. '/CrmProbeTwo/Ended' );
+	file_put_contents( $features. '/CrmProbeTwo/Ended/Ended.php', "<?php\nnamespace Nino\\Modules\\CrmProbeTwo;\n\\Nino\\Runtime::fail( 'the file ends the request' );\nclass Ended { public static function x( array &\$appData ): bool { return true; } }\n" );
+	$copy = domRequest( $where );
+	ninoWarnings();
+	$asked = $ends( static function() use ( &$copy ): void { \Nino\Modules\Crm\Erasure::add( $copy, [ 'package' => 'crm-probe-two', 'key' => 'twos', 'count' => [ 'Nino\\Modules\\CrmProbeTwo\\Ended', 'x' ], 'reason' => 'twos' ] ); } );
+
+	domRemove( $features. '/CrmProbeTwo/Ended' );
+
+	return $asked === 'the file ends the request' && ( $copy['./crm/register/broken'] ?? [] ) === [] && ninoWarnings() === [];
+} )() );
+check( 'a failure of the kernel that the file of the schema of a package throws when the schema is made ends the request, with the transaction of the schema taken back: it is no schema that failed, and the next question with a file that is in order makes the tables', ( static function() use ( $ends ): bool {
+
+	[ $project, $where ] = domWorld( 'failure-schema' );
+	\Nino\Features::activate( $project, 'crm-probe-two' );
+	$features = NINO_FEATURES_DIR;
+	file_put_contents( $features. '/CrmProbeTwo/schema-ends.php', "<?php\n\\Nino\\Runtime::fail( 'the schema ends the request' );\n" );
+	$r = domRequest( $where );
+	ninoWarnings();
+	$ended = $ends( static function() use ( &$r, $features ): void {
+		\Nino\Modules\Crm\Db::addSchema( $r, [ 'package' => 'crm-probe-two', 'version' => 1, 'tables' => [ 'crm_two_items' ], 'file' => $features. '/CrmProbeTwo/schema-ends.php' ] );
+		\Nino\Modules\Crm\Db::pdo( $r );
+		\Nino\Modules\Crm\Db::row( $r, 'SELECT 1' );
+	} );
+	$said = ninoWarnings();
+	unlink( $features. '/CrmProbeTwo/schema-ends.php' );
+	file_put_contents( $features. '/CrmProbeTwo/schema-own.php', "<?php\nreturn [ 'create' => [ 'CREATE TABLE crm_two_items ( id INTEGER PRIMARY KEY )' ], 'steps' => [] ];\n" );
+	$fresh = domRequest( $where );
+	$entered = \Nino\Modules\Crm\Db::addSchema( $fresh, [ 'package' => 'crm-probe-two', 'version' => 1, 'tables' => [ 'crm_two_items' ], 'file' => $features. '/CrmProbeTwo/schema-own.php' ] );
+	$made = domCount( $fresh, 'crm_two_items' ) === 0;
+	ninoWarnings();
+
+	return $ended === 'the schema ends the request' && $said === [] && $entered === true && $made === true;
+} )() );
+
+}
+catch( \Throwable $e ) {
+	domCrashed( 'a failure of the kernel', $e );
 }
 
 // the end of this part of the suite is written below

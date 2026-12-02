@@ -141,6 +141,11 @@ namespace Nino\Modules\Crm {
 				return self::write( $appData, $entry, false, false );
 			}
 			catch( \Throwable $e ) {
+
+				// A failure of the kernel ends the request: it is no entry that could not be written
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
 				trigger_error( 'Crm: the logbook entry of '. ( is_string( $entry['source'] ?? null ) === true ? $entry['source'] : '' ). ' could not be written', E_USER_WARNING );
 
 				return 'write';
@@ -186,6 +191,11 @@ namespace Nino\Modules\Crm {
 				return self::write( $appData, [ 'source' => self::SOURCE, 'kind' => self::NOTE, 'text' => $text, 'client_id' => $scope['client'] ?? null, 'project' => $scope['project'] ?? '', 'by' => $by ], false, false );
 			}
 			catch( \Throwable $e ) {
+
+				// A failure of the kernel ends the request: it is no entry that could not be written
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
 				trigger_error( 'Crm: the line of the owner could not be written', E_USER_WARNING );
 
 				return 'write';
@@ -471,6 +481,11 @@ namespace Nino\Modules\Crm {
 				$savepoint = Db::begin( $pdo );
 			}
 			catch( \Throwable $e ) {
+
+				// A failure of the kernel ends the request: it is no entry that could not be written
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
 				trigger_error( 'Crm: the logbook entry '. (string) $kind. ' of '. (string) $source. ' could not be written', E_USER_WARNING );
 
 				return 'write';
@@ -496,8 +511,8 @@ namespace Nino\Modules\Crm {
 			}
 			catch( \Throwable $e ) {
 
-				// What was written is taken back to the savepoint, and the step goes on; where the transaction itself is gone (the database ended it) there is nothing to go back to, and the step is told
-				if( Db::back( $pdo, $savepoint ) === false && $join === true && $savepoint !== '' )
+				// What was written is taken back to the savepoint, and the step goes on; where the transaction itself is gone (the database ended it) there is nothing to go back to, and the step is told. A failure of the kernel ends the request
+				if( Db::back( $pdo, $savepoint ) === false && $join === true && $savepoint !== '' || $e instanceof \Nino\Failure )
 					throw $e;
 
 				trigger_error( 'Crm: the logbook entry '. (string) $kind. ' of '. (string) $source. ' could not be written', E_USER_WARNING );

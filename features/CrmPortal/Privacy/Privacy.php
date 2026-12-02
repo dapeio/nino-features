@@ -241,6 +241,11 @@ namespace Nino\Modules\CrmPortal {
 				} );
 			}
 			catch( \Throwable $e ) {
+
+				// A failure of the kernel ends the request: it is no failed keeping
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
 				$kept = false;
 				$failed = get_class( $e );
 			}
