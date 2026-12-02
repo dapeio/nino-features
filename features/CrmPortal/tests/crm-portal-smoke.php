@@ -2913,10 +2913,8 @@ $fifth = ptServe( $race, $hs, '/.crm/portal/problem', 'POST', [ 'text' => 'A rep
 touch( $signals. '/release-before-problem' );
 $capDone = $finish( $capWorker );
 // The mails to the owner that the cap of mails an hour of the kernel refuses are a warning of the core. A kernel that writes a line to the log where the work it was asked to do after a response is dropped - the redirect of a report has no body -
-// raises that line here as well. A kernel whose outbox reads a file of its own that another process writes at that moment as one that cannot be read - the owner of the file and the process
-// are the same, and a second read finds it - raises that line under load. This pin may raise these three and no other
-$capWarnings = array_unique( array_map( static fn( string $warning ): string => str_contains( $warning, 'was refused by the cap of mails an hour' ) === true || str_starts_with( $warning, 'Work after the response is dropped for this request' ) === true
-	|| ( str_starts_with( $warning, 'Mail queue: mail-queue.php is there and cannot be read' ) === true && preg_match( '/\(owner (\d+), mode \d+, this process runs as user (\d+)\)/', $warning, $own ) === 1 && $own[1] === $own[2] ) ? 'cap of mails' : $warning, ninoWarnings() ) );
+// raises that line here as well. This pin may raise these two and no other
+$capWarnings = array_unique( array_map( static fn( string $warning ): string => str_contains( $warning, 'was refused by the cap of mails an hour' ) === true || str_starts_with( $warning, 'Work after the response is dropped for this request' ) === true ? 'cap of mails' : $warning, ninoWarnings() ) );
 check( 'two reports of one account at once, the fifth and one that was begun when there were four: one is kept and the other is told the cap is reached, so that five reports are kept and no more',
 	[ $fifth[0], $capDone['result'] ?? '', (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM portal_problems WHERE member_id = :m', [ 'm' => $ha['id'] ] )[0]['n'], array_diff( $capWarnings, [ 'cap of mails' ] ), array_diff( (array) ( $capDone['warnings'] ?? [ 'none' ] ), [ 'Crm: the mail about the problem report was refused by the cap of mails an hour' ] ) ] === [ 303, '303', 5, [], [] ] );
 
