@@ -109,7 +109,7 @@ check( 'the detector finds the old words and lets the technical names be: "der R
 // A sentence that is said of one side - its key ends in -header or -footer - names that side and never the word for both; the name of the tab, in quotes, is the tab's
 $both = [];
 
-foreach( [ 'Builder', 'Themelab', 'Themes' ] as $module )
+foreach( [ 'Builder' ] as $module )
 	foreach( [ 'de_DE' => '/Kopf-\/Fußbereich/u', 'en_US' => '/header\/footer/i' ] as $locale => $pattern )
 		foreach( (array) ( static fn( string $file ): mixed => require $file )( $here. '/features/'. $module. '/text/'. $locale. '.php' ) as $key => $text )
 			if( preg_match( '/-(?:header|footer)(?:-standard)?\]\]$/D', (string) $key ) === 1 && preg_match( $pattern, (string) preg_replace( '/„[^“]*“|“[^”]*”/u', '', (string) $text ) ) === 1 )
@@ -120,7 +120,7 @@ check( 'a sentence of the panels that is said of one side - its key ends in -hea
 // What is said of one side is said of the other: a key for the header has its key for the footer, in each language of each panel
 $lonely = [];
 
-foreach( [ 'Builder', 'Themelab', 'Themes' ] as $module )
+foreach( [ 'Builder' ] as $module )
 	foreach( [ 'de_DE', 'en_US' ] as $locale ) {
 
 		$keys = array_keys( (array) ( static fn( string $file ): mixed => require $file )( $here. '/features/'. $module. '/text/'. $locale. '.php' ) );

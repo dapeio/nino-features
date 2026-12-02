@@ -74,7 +74,7 @@ check( 'a page of the site gets the early script once, last in its head, under t
 check( 'the workbench, a response that is no page, a page with no head, a draft that is previewed and a page that has no nonce get none',
 	$run( $page( $document, '/_admin/' ) ) === $document && $run( $page( $document, '/_admin' ) ) === $document && $run( $page( $document, '/x', 'application/json' ) ) === $document
 	&& $run( $page( '<body>x</body>' ) ) === '<body>x</body>' && $run( $page( '' ) ) === '' && ( static function() use ( &$appData, $page, $run, $document ): bool {
-		$appData['./nino/preview/held'] = [ 'kind' => 'themes', 'token' => 'probe' ];
+		$appData['./nino/preview/held'] = [ 'kind' => 'probe', 'token' => 'probe' ];
 		$previewed = $run( $page( $document ) ) === $document;
 		unset( $appData['./nino/preview/held'] );
 		$appData['./nino/jstext/nonce'] = '';

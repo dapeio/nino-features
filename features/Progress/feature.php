@@ -31,12 +31,7 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [
-			'Themes: the part of the group Reading progress' => [
-				'en_US' => 'The Themes panel offers the bar as the component progress with a knob for its height.',
-				'de_DE' => 'Das Panel Themes bietet den Balken als Komponente progress an, mit einem Regler für seine Höhe.',
-			],
-		],
+		'panel' => [],
 		'callbacks' => [],
 		'install' => [],
 	],

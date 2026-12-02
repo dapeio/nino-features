@@ -43,10 +43,6 @@ return [
 				'en_US' => 'On puts a link on every heading the list holds, and off draws no link.',
 				'de_DE' => 'An setzt an jede Überschrift der Liste einen Link, und aus zeichnet keinen Link.',
 			],
-			'Themes: the part of the group Table of contents' => [
-				'en_US' => 'The Themes panel offers the list with knobs for the indent of the sub-level and the space between the entries.',
-				'de_DE' => 'Das Panel Themes bietet die Liste mit Reglern für den Einzug der Unterebene und den Abstand der Einträge an.',
-			],
 		],
 		'callbacks' => [],
 		'install' => [

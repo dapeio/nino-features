@@ -6,9 +6,8 @@ declare(strict_types=1);
  *								the catalogue.json that lists them in format 2 - what
  *								\Nino\Catalogue in Nino fetches, verifies and installs from.
  *								A package is a feature (features/<Name>/, exactly the directory
- *								that lands below a project's features/), a theme (themes/<key>/)
- *								or a package of blocks (blocks/<key>/); the archive of the
- *								two latter holds the folder of their key. Every package is read
+ *								that lands below a project's features/) or a theme (themes/<key>/);
+ *								the archive of a theme holds the folder of its key. Every package is read
  *								through the kernel of a Nino checkout first, with the function
  *								that installs it - \Nino\Packages::check() over the files, in
  *								the register of the components of every feature of this
@@ -33,9 +32,9 @@ declare(strict_types=1);
  *								package that did change gives other bytes under the same
  *								name <kind>-<key>-<version>.tar.gz, and its entry carries the
  *								new sha256 and size. There is one entry per package, the
- *								version of its manifest, theme.json or pack.json; an archive
+ *								version of its manifest, theme.json; an archive
  *								or a picture in the output directory that no entry names is
- *								removed. The picture of a theme or a package of blocks
+ *								removed. The picture of a theme
  *								(preview.webp of its folder) stands beside the archive as
  *								<kind>-<key>-<version>.webp, and its entry names its digest.
  *
@@ -475,7 +474,7 @@ foreach( $sources as $source ) {
 
 // --- The entries -------------------------------------------------------------
 
-// In the order they were read: the features, the themes, the packages of blocks, each by key
+// In the order they were read: the features, the themes, each by key
 $entries = [];		// kind:key => entry, as the catalogue carries it
 
 foreach( $built as $id => &$one ) {

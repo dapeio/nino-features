@@ -6,7 +6,7 @@ Der Feature-Katalog von [Nino](https://github.com/dapeio/nino): die Features, di
 
 ## Nino 2 entsteht
 
-`main` wird für Nino 2 neu gebaut, das Komponenten, Blocks und Themes auf neue Weise liest. Jedes Feature und jede Anwendung, die für Nino 1 geschrieben sind, wartet in `features-1x/` und `applications-1x/`, die Tests, die sie lesen, in `tests-1x/`, bis sie umgezogen sind; `features/`, `applications/` und `tests/` enthalten, was schon Nino 2 ist. Kein Skript und kein Test liest die Warteordner, und `bin/release.sh` verweigert den Lauf, solange es `features-1x/` gibt: [catalogue.getnino.dev](https://catalogue.getnino.dev) liefert weiter den letzten Katalog für Nino 1, das ist der Tag `v1-final`. Der Rest dieses Dokuments beschreibt den Katalog, wie er nach dem Umzug arbeitet.
+`main` wird für Nino 2 neu gebaut, das Komponenten, Blocks und Themes auf neue Weise liest. Jede Anwendung, die für Nino 1 geschrieben ist, wartet in `applications-1x/`, die Tests, die sie lesen, in `tests-1x/`, bis sie umgezogen sind; `features/`, `applications/` und `tests/` enthalten, was schon Nino 2 ist. Kein Skript und kein Test liest die Warteordner, und `bin/release.sh` verweigert den Lauf, solange es `features-1x/` gibt: [catalogue.getnino.dev](https://catalogue.getnino.dev) liefert weiter den letzten Katalog für Nino 1, das ist der Tag `v1-final`. Der Rest dieses Dokuments beschreibt den Katalog, wie er nach dem Umzug arbeitet.
 
 ## Was dieser Katalog ist
 
@@ -14,9 +14,9 @@ Ein Nino-Checkout liefert kein Feature aus. Was ein Projekt über den Kernel hin
 
 `features/<Name>/` ist genau das, was in einem Projekt landet. Das Repository macht nichts über das Netz: Es ist ein Dateibestand, den man klont oder kopiert, und die Quelle dessen, was getnino.dev als signierte Archive ausliefert. Was `main` trägt, listet der Katalog, siehe [Ein Release](#ein-release).
 
-Ein Feature ist in seinem Manifest dokumentiert: Das `manual` in `feature.php` zeigt das Features-Panel auf dem Tab Beschreibung, und der `hint` einer Einstellung steht neben dem Feld im Formular. Ein Theme hat eine Anleitung, [Ein Theme schreiben](docs/themes.de.md), auf Deutsch und auf Englisch. Weitere Dokumentation gibt es nicht zu pflegen. Die Geschichte eines Features ist die Commit-Historie.
+Ein Feature ist in seinem Manifest dokumentiert: Das `manual` in `feature.php` zeigt das Features-Panel auf dem Tab Beschreibung, und der `hint` einer Einstellung steht neben dem Feld im Formular. Weitere Dokumentation gibt es nicht zu pflegen. Die Geschichte eines Features ist die Commit-Historie.
 
-Neben den Features veröffentlicht der Katalog zwei Sorten Paket, die keinen Code enthalten: ein **Theme** (`themes/<key>/`: `theme.json`, ein Teil – `part.json` und `part.css` – für die Seite und für jede Gruppe von Komponenten, eine `theme.css`, eigene Blocks, eine `preview.webp`, eine `LICENSE.txt` und eine `README.md`) und ein **Block-Paket** (`blocks/<key>/`: `pack.json`, je Block ein Ordner mit `block.json`, `block.tpl`, `text/<xx_XX>.json` und `images/<slot>.svg|webp|png|jpg`, eine `preview.webp`). Sie werden unter `private/packages/` installiert, das kein Webserver ausliefert, und zwar von derselben Funktion, die sie schon beim Bauen prüft: Was ein Projekt ausführt, steckt nicht in ihnen. [Wie ein Paket gebaut und geprüft wird](#wie-ein-paket-gebaut-und-geprüft-wird), steht weiter unten, und wie ein Theme hierher kommt, steht in [Ein Theme schreiben](docs/themes.de.md#in-den-katalog).
+Neben den Features veröffentlicht der Katalog eine Sorte Paket, die keinen Code enthält: ein **Theme** (`themes/<key>/`: `theme.json`, ein Teil – `part.json` und `part.css` – für die Seite und für jede Gruppe von Komponenten, eine `theme.css`, eigene Blocks, eine `preview.webp`, eine `LICENSE.txt` und eine `README.md`). Es wird unter `private/packages/` installiert, das kein Webserver ausliefert, und zwar von derselben Funktion, die es schon beim Bauen prüft: Was ein Projekt ausführt, steckt nicht in ihm. [Wie ein Paket gebaut und geprüft wird](#wie-ein-paket-gebaut-und-geprüft-wird), steht weiter unten.
 
 Neben den Features führt der Katalog wenige **Anwendungen** – benannte Verbünde von Features, die zusammen funktionieren, mit einem Einstieg; siehe [Eine Anwendung schreiben](#eine-anwendung-schreiben).
 
@@ -90,12 +90,6 @@ return [
 
 `legal` sind die erste und die letzte Position der Abschnitte in `install/elements/privacy.php`: der Bereich, in den ein Abschnitt dieser Art gehört – Cookies und Einwilligung 400–499, Kontakt, Formulare und Mail 500–599, Statistik 600–699, eingebettete Inhalte 700–799, weitere Features 800–899 –, auch wenn ihn ein anderes Feature schon hat, und eine Position, die kein anderes Feature hat. `pages` nennt jede Seite, der die Einheit unter `/_nino/webpage<uri>/...` Worte gibt, und die Datei des Features, in der ihre Route entsteht: der Test sucht im Code dieser PHP-Datei – ein Kommentar zählt nicht, und weder `feature.php` noch etwas unter `tests/` ist die Datei, die eine Route anmeldet – nach `'uri' => '/hello'`. Eine Adresse, die gebaut wird, nennt die Konstante, die die Element-URI selbst hält und dort mit `const` definiert ist, `[ 'Posts.php', 'INDEX_URI' ]`, oder mit einem Format und der Konstante, die es füllt, `[ 'Posts.php', 'INDEX_URI', [ 'Sections/Sections.php', 'DEFAULT_KEY' ] ]`; eine Datei außerhalb des Ordners des Features wird abgewiesen. Ein Panel, das eine Arbeitsfläche ist oder nur liest, kann `'surface' => 'der Grund'` oder `'reading' => 'der Grund'` sagen und ist von den Regeln seiner Gestalt oder seiner Erfolgsmeldung nur befreit, wo `tests/panels-smoke.php` das Feature freigegeben hat. Eine fehlende oder falsche Angabe ist rot, und der Satz nennt die Datei. Die Worte einer Mail- oder PDF-Vorlage, die die Einheit in `install/templates/mail/` oder `install/templates/pdf/` hält, sind `/template/mail-<name>/...` und `/template/pdf-<name>/...`, und kein anderes Feature hat eine Vorlage dieses Namens; die Einheit nennt eine solche Vorlage unter `templates` (`'templates' => [ 'mail/welcome.tpl' ]`), denn der Kernel kopiert nur, was die Einheit nennt. Ein Abschnitt der Datenschutzerklärung hat die Id des Features oder Schlüssel und Namen und die Form aus Abschnitt 4c von AGENTS.md; der `name` eines Features ist in keiner Sprache der eines anderen. Ein Skript, das eine Klasse des Features an `\Nino\Admin\Panels::relative()` gibt, unterliegt den Panel-Regeln wie `assets/admin.js`.
 
-## Ein Theme schreiben
-
-Die Anleitung [Ein Theme schreiben](docs/themes.de.md) ([English](docs/themes.md)) führt ein Theme von einem leeren Projekt zu einem Paket, das sich in einem anderen Projekt installieren lässt: in der Werkbank gemacht, exportiert, in einem zweiten Projekt probiert und, als Dateien, von `bin/catalogue.php` gelesen und von `bin/build.php` gebaut. Ihre letzten Abschnitte sind das Nachschlagewerk für die Dateien eines Themes, für `part.json` und für die Regeln des CSS eines Themes.
-
-Ein Theme des Katalogs ist der Ordner `themes/<key>/`: Kopiere den Export der Werkbank dorthin, mit seiner `preview.webp`, und erhöhe `version` in `theme.json`, wenn installierte Projekte ein Update angeboten bekommen sollen.
-
 ## Eine Anwendung schreiben
 
 Eine **Anwendung** ist ein benannter Verbund von Features, die nur zusammen funktionieren, mit einem Einstieg – eine Webseite, ein Blog, eine vCard, später ein CRM. Das ist der Maßstab: sie funktioniert nur im Verbund und hat einen Einstieg. Ein Zusatz wie Medien oder Statistik bleibt ein einzelnes Feature, das man im Features-Panel findet. Der Katalog führt absichtlich wenige Anwendungen: ein Türöffner für eine Art von Projekt, keine Sammlung von Kombinationen. Der Index trägt sie, damit die Einrichtung eines Kernels sie anbieten kann; welche davon eine Installation anbietet, entscheidet der Kernel, wie bei den Features.
@@ -107,7 +101,7 @@ return [
 	'key'					=> 'website',
 	'name'				=> [ 'en_US' => 'Website', 'de_DE' => 'Webseite' ],
 	'description'	=> [ 'en_US' => '...', 'de_DE' => '...' ],
-	'features'		=> [ 'basis', 'themes', 'builder', 'consent' ],
+	'features'		=> [ 'basis', 'builder', 'consent' ],
 	'next'				=> '/_admin/#dashboard',
 	'start'				=> 'starter',
 	'menu'				=> null,
@@ -136,9 +130,9 @@ git pull
 NINO_CATALOGUE_KEY=/safe/place/catalogue-key.pem bin/release.sh
 ```
 
-Es führt zuerst `bin/check.sh` aus (`--quick` überspringt das), dann baut `bin/build.php` jedes Archiv und das Bild jedes Themes und Block-Pakets nach `public/`, schreibt `catalogue.json` und signiert es; jede Datei landet ganz, per Umbenennen. `NINO_ROOT` nennt den Nino-Checkout (Standard `../nino`), `NINO_CATALOGUE_URL`, wo `public/` ausgeliefert wird (Standard `https://catalogue.getnino.dev`). Eine Probe ist der Build in ein anderes Verzeichnis: `php bin/build.php ../nino /tmp/rehearsal`.
+Es führt zuerst `bin/check.sh` aus (`--quick` überspringt das), dann baut `bin/build.php` jedes Archiv und das Bild jedes Themes nach `public/`, schreibt `catalogue.json` und signiert es; jede Datei landet ganz, per Umbenennen. `NINO_ROOT` nennt den Nino-Checkout (Standard `../nino`), `NINO_CATALOGUE_URL`, wo `public/` ausgeliefert wird (Standard `https://catalogue.getnino.dev`). Eine Probe ist der Build in ein anderes Verzeichnis: `php bin/build.php ../nino /tmp/rehearsal`.
 
-Es gibt einen Eintrag je Paket, die Version seines Manifests, von `theme.json` oder `pack.json`, und kein Tag. Eine Änderung ohne neue `version` erreicht neue Installationen, bestehende nicht: Das Features-Panel bietet ein Update aus dem Katalog nur für eine höhere Version an. Die `version` wird also erhöht, wenn installierte Projekte das Update angeboten bekommen sollen.
+Es gibt einen Eintrag je Paket, die Version seines Manifests, von `theme.json`, und kein Tag. Eine Änderung ohne neue `version` erreicht neue Installationen, bestehende nicht: Das Features-Panel bietet ein Update aus dem Katalog nur für eine höhere Version an. Die `version` wird also erhöht, wenn installierte Projekte das Update angeboten bekommen sollen.
 
 ## Der Server
 
@@ -168,13 +162,13 @@ Ohne `--key` schreibt es keine Signatur und gibt diesen Einzeiler aus; mit `--ke
 
 ## Wie ein Paket gebaut und geprüft wird
 
-`bin/build.php` liest `features/<Name>/`, `themes/<key>/` und `blocks/<key>/` – die beiden letzten halten ein `.gitkeep`, solange es kein Theme und kein Block-Paket gibt – durch den Kernel eines Nino-Checkouts und bricht bei dem Ersten ab, was der Kernel ablehnen würde, mit dem Pfad der Datei und einem Satz, bevor es etwas schreibt:
+`bin/build.php` liest `features/<Name>/`, und `themes/<key>/` durch den Kernel eines Nino-Checkouts und bricht bei dem Ersten ab, was der Kernel ablehnen würde, mit dem Pfad der Datei und einem Satz, bevor es etwas schreibt:
 
-- Jedes Paket wird nach den Regeln geprüft, nach denen der Kernel es installiert, mit derselben Funktion – `\Nino\Packages::check()` – über die Dateien seines Ordners, im Register der Komponenten aller Features dieses Repositorys, sodass jede Gruppe, die ein Teil nennt, als das gelesen wird, was sie ist. Ein Theme oder Block-Paket enthält, was seine Sorte aufzählt, und sonst nichts: eine `.php`, eine `.htaccess`, ein Skript oder eine versteckte Datei wird mit ihrem Pfad abgelehnt; die `part.css` eines Teils nach den Regeln eines Teils (kein `@import`, kein `url()`, kein `!important`, keine Klasse und kein Token einer anderen Gruppe); ein Block nach den Regeln eines Blocks (kein `[html]`, kein eigenes Markup, nur Komponenten);
-- darüber hinaus: Ein SVG, dessen Neubau durch `\Nino\Images::cleanSvg()` ein Element oder ein Attribut verliert, bricht den Build ab – was der Kernel in ein Projekt schreibt, ist der Neubau, nie die Datei, wie sie kam, und der Autor soll sehen, was vom Bild übrig bleibt –, ebenso ein Teil einer Gruppe, die kein Feature dieses Repositorys mitbringt, und ein Theme oder Block-Paket ohne `preview.webp` oder mit einem Ordner, der nicht sein Key ist;
-- was ein Eintrag über den Bedarf eines Pakets sagt, wird aus den Dateien gerechnet und nie hingeschrieben: Ein Theme braucht `themes`, das Feature jeder Gruppe seiner Teile und die Features, deren Komponenten seine Blocks aufrufen, und die Schriften, die seine Marke (`theme.json`, `brand`) vorschlägt, die Systemschriften ausgenommen; ein Block-Paket die Features, deren Komponenten seine Blocks aufrufen; ein Feature, was sein Manifest verlangt.
+- Jedes Paket wird nach den Regeln geprüft, nach denen der Kernel es installiert, mit derselben Funktion – `\Nino\Packages::check()` – über die Dateien seines Ordners, im Register der Komponenten aller Features dieses Repositorys, sodass jede Gruppe, die ein Teil nennt, als das gelesen wird, was sie ist. Ein Theme enthält, was seine Sorte aufzählt, und sonst nichts: eine `.php`, eine `.htaccess`, ein Skript oder eine versteckte Datei wird mit ihrem Pfad abgelehnt; die `part.css` eines Teils nach den Regeln eines Teils (kein `@import`, kein `url()`, kein `!important`, keine Klasse und kein Token einer anderen Gruppe); ein Block nach den Regeln eines Blocks (kein `[html]`, kein eigenes Markup, nur Komponenten);
+- darüber hinaus: Ein SVG, dessen Neubau durch `\Nino\Images::cleanSvg()` ein Element oder ein Attribut verliert, bricht den Build ab – was der Kernel in ein Projekt schreibt, ist der Neubau, nie die Datei, wie sie kam, und der Autor soll sehen, was vom Bild übrig bleibt –, ebenso ein Teil einer Gruppe, die kein Feature dieses Repositorys mitbringt, und ein Theme ohne `preview.webp` oder mit einem Ordner, der nicht sein Key ist;
+- was ein Eintrag über den Bedarf eines Pakets sagt, wird aus den Dateien gerechnet und nie hingeschrieben: Ein Theme braucht `themes`, das Feature jeder Gruppe seiner Teile und die Features, deren Komponenten seine Blocks aufrufen, und die Schriften, die seine Marke (`theme.json`, `brand`) vorschlägt, die Systemschriften ausgenommen; ein Feature, was sein Manifest verlangt.
 
-Jedes Archiv ist ein einfacher Tar, vom Skript geschrieben, deterministisch, und wird mit `\Nino\Archive` zurückgelesen – dem Leser, mit dem der Kernel installiert –, bevor ihm getraut wird: Es muss die Dateien enthalten, aus denen es gebaut wurde. Das fertige Dokument läuft durch `\Nino\Catalogue::parse()`, und ein Eintrag, den der Kernel nicht lesen kann, ist ein Fehler des Builds. Das Bild eines Themes oder Block-Pakets liegt neben seinem Archiv als `<kind>-<key>-<version>.webp`.
+Jedes Archiv ist ein einfacher Tar, vom Skript geschrieben, deterministisch, und wird mit `\Nino\Archive` zurückgelesen – dem Leser, mit dem der Kernel installiert –, bevor ihm getraut wird: Es muss die Dateien enthalten, aus denen es gebaut wurde. Das fertige Dokument läuft durch `\Nino\Catalogue::parse()`, und ein Eintrag, den der Kernel nicht lesen kann, ist ein Fehler des Builds. Das Bild eines Themes liegt neben seinem Archiv als `<kind>-<key>-<version>.webp`.
 
 ## Der Katalog, Format 2
 
@@ -186,17 +180,17 @@ Der Kernel liest Format 2 und sonst nichts; ein Eintrag einer `kind`, die er nic
 
 | Feld | Sorten | Was es sagt |
 | --- | --- | --- |
-| `kind` | alle | `feature`, `theme` oder `blocks` |
+| `kind` | alle | `feature` oder `theme` |
 | `key` | alle | ein Slug, je Sorte eindeutig – `newsletter`, `craft`, `gastro` |
-| `version` | alle | `major.minor.patch`: die des Manifests, von `theme.json`, von `pack.json` |
+| `version` | alle | `major.minor.patch`: die des Manifests, von `theme.json` |
 | `name`, `description` | alle | ein String oder eine Abbildung `locale => string` |
 | `category`, `maturity` | feature | die des Manifests; `maturity` fehlt, wo es keine nennt |
 | `directory` | feature | das eine Verzeichnis, das das Archiv enthält – `Newsletter`, der Klassenname |
 | `requires` | alle | `{ "nino": "^2.0", "php": [ ... ], "features": [ ... ], "fonts": [ ... ] }`: der Kernel, gegen den das Paket geprüft wurde, die PHP-Erweiterungen eines Features, die Keys der Features, die es benötigt, die Schriften eines Themes |
 | `parts` | theme | je Gruppe der Teile der Vertrag ihrer `part.json`: `{ "section": { "feature": "basis", "contract": "^1.0" }, "page": { "contract": "kernel@^2.0" } }` |
-| `blocks` | theme, blocks | die Keys der Blocks eines Themes; bei einem Block-Paket Key und Kategorie jedes Blocks |
-| `preview` | theme, blocks | `{ "url", "sha256", "size" }` der `preview.webp`, höchstens 256 KB |
-| `archive` | alle | die https-URL des Archivs, `<kind>-<key>-<version>.tar.gz` – gepackt höchstens 8 MB bei einem Feature, 2 MB bei einem Theme oder Block-Paket |
+| `blocks` | theme | die Keys der Blocks eines Themes |
+| `preview` | theme | `{ "url", "sha256", "size" }` der `preview.webp`, höchstens 256 KB |
+| `archive` | alle | die https-URL des Archivs, `<kind>-<key>-<version>.tar.gz` – gepackt höchstens 8 MB bei einem Feature, 2 MB bei einem Theme |
 | `sha256`, `size` | alle | die Hex-Prüfsumme des Archivs – wogegen der Kernel einen Download prüft – und seine Größe in Bytes |
 | `released` | alle | der Tag, an dem dieses Archiv zum ersten Mal so veröffentlicht wurde, `YYYY-MM-DD` |
 

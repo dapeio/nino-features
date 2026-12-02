@@ -1,1 +1,0 @@
-<div class="nino-vcard-foot">[[locales]][[copyright]][[scheme]]</div>

@@ -43,12 +43,7 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [
-			'Themes: the part of the group Typewriter' => [
-				'en_US' => 'The Themes panel offers the typewriter as a component with a knob for the width of its cursor.',
-				'de_DE' => 'Das Panel Themes bietet die Schreibmaschine als Komponente an, mit einem Regler für die Breite ihres Cursors.',
-			],
-		],
+		'panel' => [],
 		'callbacks' => [],
 		'install' => [
 			'text/<locale>.php' => [

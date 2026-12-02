@@ -4,19 +4,15 @@ declare(strict_types=1);
 /**
  *	Nino features
  *	build-smoke.php	Contract test for bin/build.php, the publishing tool, and for the catalogue of format 2 it builds. A tree of this run's own -
- *									three features (copies of Basis, of Themes and of Collections), a theme (the craft-probe of Themes' fixtures, with a picture, and a part of the group Collections brings), a package of blocks with
- *									a svg and a png, an application - is built into a directory with a key of this run's own, and then what has to hold:
+ *									two features (copies of Basis and of Collections) and an application - is built into a directory with a key of this run's own, and then what has to hold:
  *
- *										A. the index: the kernel reads every entry; kind, requires, parts and blocks are what the files say, not what anybody
- *										   wrote down; the archive, the picture and the signature are the bytes the entry names; the kernel's reader gives back
- *										   the files the archives were built from
+ *										A. the index: the kernel reads every entry; kind and requires are what the files say, not what anybody wrote down; the archive
+ *										   and the signature are the bytes the entry names; the kernel's reader gives back the files the archives were built from
  *										B. a second run gives the same bytes and writes nothing; what no entry names is removed; a catalogue of another format
  *										   is not built over
- *										C. what the build refuses, with the path of the file and before a file is written: a theme with a php file, an @import, a
- *										   token of another group, a group no feature brings, no picture, a folder that is not its key; a svg that loses an
- *										   element or an attribute in the rebuild; a block with [html]; an application that breaks a rule; the usage
- *										D. from the built directory to a project: Catalogue::install() of the theme and of the package of blocks through the stub
- *										   of the client, the svg written as the rebuild of the kernel
+ *										C. what the build refuses, with the path of the file and before a file is written: a feature with a file the reader of the kernel
+ *										   refuses, one that does not validate, one under a category the kernel does not name; an application that breaks a rule; the usage
+ *										D. from the built directory to a project: Catalogue::install() of a feature through the stub of the client
  *
  *									Runs against the checkout beside this repository (../nino) or the one NINO_ROOT names, over its tests/harness.php.
  *
@@ -49,13 +45,6 @@ register_shutdown_function( static fn() => \Nino\Filesystem::removeDir( $work ) 
 
 $repo			= dirname( __DIR__ );
 $baseUrl	= 'https://catalogue.test/packages';
-
-
-// A picture of each kind a block may bring, and a svg that the rebuild of the kernel keeps whole - a comment is no element and no attribute, and the rebuild
-// does not keep it
-$webp	= (string) base64_decode( 'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==' );
-$png	= (string) base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' );
-$svg	= '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><!-- the original --><rect id="a" width="10" height="10" fill="#f00"/></svg>'. "\n";
 
 
 // --- Helpers -----------------------------------------------------------------
@@ -131,55 +120,22 @@ function digestsOf( string $dir ): array {
 }
 
 /**
- *	The block of a package of blocks: the files below its folder, with a slot for a svg and one for a png
- */
-function gastroBlock( string $svg, string $png ): array {
-
-	$words = static fn( string $de, string $en ): array => [ 'de_DE' => $de, 'en_US' => $en ];
-	$slot = static fn( string $label ): array => [ 'placeholder' => '/nino/placeholder/landscape', 'width' => 800, 'height' => 600, 'label' => $words( $label, $label ) ];
-
-	return [
-		'block.json'				=> json_encode( [ 'name' => $words( 'Speisen', 'Menu' ), 'description' => $words( 'Eine Karte', 'A menu' ), 'category' => 'content', 'rank' => 5,
-			'images' => [ 'background' => $slot( 'Hintergrund' ), '1-photo' => $slot( 'Foto' ) ] ] ),
-		'block.tpl'					=> "[section-wrap id=\"menu\" image=\"~background\"]\n\t[section-row]\n\t\t[section-col id=\"menu-1\"]\n\t\t\t[section-title ~title]\n\t\t\t[image ~photo alt=\"\"]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]",
-		'text/de_DE.json'		=> json_encode( [ '1-title' => 'Titel' ] ),
-		'text/en_US.json'		=> json_encode( [ '1-title' => 'Title' ] ),
-		'images/background.svg'	=> $svg,
-		'images/1-photo.png'		=> $png,
-	];
-}
-
-/**
- *	The tree bin/build.php reads, below a directory: the tool beside it, a feature, a theme, a package of blocks and an application. The tool locates
- *	features/, themes/ and blocks/ beside its own bin/, so the copy is what it reads
+ *	The tree bin/build.php reads, below a directory: the tool beside it, two features and an application. The tool locates features/ beside its own bin/,
+ *	so the copy is what it reads
  */
 function makeTree( string $dest ): void {
 
-	global $repo, $webp, $png, $svg;
+	global $repo;
 
 	copyTree( $repo. '/bin', $dest. '/bin', [ 'check.sh', 'release.sh' ] );
 	copyTree( $repo. '/features/Basis', $dest. '/features/Basis', [ 'tests' ] );
-	copyTree( $repo. '/features/Themes', $dest. '/features/Themes', [ 'tests' ] );
 	copyTree( $repo. '/features/Collections', $dest. '/features/Collections', [ 'tests' ] );
 	// What a feature tells the tests of the catalogue lies in its tests/, which no archive carries: this one is there to be left out
 	mkdir( $dest. '/features/Collections/tests' );
 	copy( $repo. '/features/Hello/tests/catalogue.php', $dest. '/features/Collections/tests/catalogue.php' );
-	copyTree( $repo. '/features/Themes/tests/fixtures/themes/craft-probe', $dest. '/themes/craft-probe' );
-	file_put_contents( $dest. '/themes/craft-probe/preview.webp', $webp );
-	mkdir( $dest. '/themes/craft-probe/parts/collection' );
-	file_put_contents( $dest. '/themes/craft-probe/parts/collection/part.json', '{ "contract": "collections@^1.0" }' );
-
-	mkdir( $dest. '/blocks/gastro/menu', 0755, true );
-	file_put_contents( $dest. '/blocks/gastro/pack.json', json_encode( [ 'key' => 'gastro', 'version' => '1.0.0', 'name' => [ 'de_DE' => 'Gastro', 'en_US' => 'Gastro' ], 'description' => [ 'de_DE' => 'Karten', 'en_US' => 'Menus' ] ] ) );
-	file_put_contents( $dest. '/blocks/gastro/preview.webp', $webp );
-
-	foreach( gastroBlock( $svg, $png ) as $path => $bytes ) {
-		@mkdir( dirname( $dest. '/blocks/gastro/menu/'. $path ), 0755, true );
-		file_put_contents( $dest. '/blocks/gastro/menu/'. $path, $bytes );
-	}
 
 	mkdir( $dest. '/applications', 0755, true );
-	file_put_contents( $dest. '/applications/website.php', "<?php\nreturn [ 'key' => 'website', 'name' => [ 'de_DE' => 'Webseite', 'en_US' => 'Website' ], 'description' => [ 'de_DE' => 'Eine Seite', 'en_US' => 'A site' ],\n\t'features' => [ ". "'basis', ". "'themes' ], 'next' => '/_admin/#themes', 'start' => null, 'menu' => null ];\n" );
+	file_put_contents( $dest. '/applications/website.php', "<?php\nreturn [ 'key' => 'website', 'name' => [ 'de_DE' => 'Webseite', 'en_US' => 'Website' ], 'description' => [ 'de_DE' => 'Eine Seite', 'en_US' => 'A site' ],\n\t'features' => [ ". "'basis', ". "'collections' ], 'next' => '/_admin/#dashboard', 'start' => null, 'menu' => null ];\n" );
 }
 
 /**
@@ -223,69 +179,42 @@ echo "Checkout: $root (Nino ". \Nino\VERSION. ")\nWork:     $work\n\n";
 
 // --- A. The index --------------------------------------------------------------
 
-echo "bin/build.php - a feature, a theme and a package of blocks into a catalogue of format 2\n";
+echo "bin/build.php - two features into a catalogue of format 2\n";
 
 [ $status, $stdout, $stderr ] = buildTree( $tree, $out );
 
-$expected = array_merge( [ 'blocks-gastro-1.0.0.tar.gz', 'blocks-gastro-1.0.0.webp', 'catalogue.json', 'catalogue.json.sig' ], [ 'feature-basis-1.0.0.tar.gz' ], [ 'feature-collections-1.0.0.tar.gz', 'feature-themes-1.0.0.tar.gz', 'theme-craft-probe-1.0.0.tar.gz', 'theme-craft-probe-1.0.0.webp' ] );
+$expected = [ 'catalogue.json', 'catalogue.json.sig', 'feature-basis-1.0.0.tar.gz', 'feature-collections-1.0.0.tar.gz' ];
 
-check( 'the build of the tree succeeds, says nothing on stderr, and writes one archive per package, a picture per theme and per package of blocks, the index and its signature', $status === 0 && $stderr === '' && array_keys( filesOf( $out ) ) === $expected );
+check( 'the build of the tree succeeds, says nothing on stderr, and writes one archive per package, the index and its signature', $status === 0 && $stderr === '' && array_keys( filesOf( $out ) ) === $expected );
 
 $json			= (string) @file_get_contents( $out. '/catalogue.json' );
 $document	= (array) json_decode( $json, true );
 $parsed		= \Nino\Catalogue::parse( $json );
 $parsed		= is_array( $parsed ) === true ? $parsed : [ 'packages' => [], 'unreadable' => [ $parsed ], 'applications' => [] ];
-$feature	= entryOf( $document, 'feature', 'themes' );
-$theme		= entryOf( $document, 'theme', 'craft-probe' );
-$pack			= entryOf( $document, 'blocks', 'gastro' );
+$feature	= entryOf( $document, 'feature', 'collections' );
 
-check( 'the kernel reads the index whole - every entry, none left out, in the order feature, theme, blocks - and the signature holds over its bytes',
-	$parsed['unreadable'] === [] && array_map( static fn( array $entry ): string => $entry['kind']. ':'. $entry['key'], $parsed['packages'] ) === array_merge( [ 'feature:basis' ], [ 'feature:collections', 'feature:themes', 'theme:craft-probe', 'blocks:gastro' ] )
+check( 'the kernel reads the index whole - every entry, none left out, in the order of their keys - and the signature holds over its bytes',
+	$parsed['unreadable'] === [] && array_map( static fn( array $entry ): string => $entry['kind']. ':'. $entry['key'], $parsed['packages'] ) === [ 'feature:basis', 'feature:collections' ]
 	&& array_column( $parsed['applications'], 'key' ) === [ 'website' ] && \Nino\Catalogue::verify( $json, (string) file_get_contents( $out. '/catalogue.json.sig' ), $publicPem ) === true );
 
-$source		= filesOf( $tree. '/themes/craft-probe' );
-$groups		= [];
-
-foreach( array_keys( $source ) as $path )
-	if( preg_match( '#^parts/([^/]+)/part\.json$#D', $path, $found ) === 1 )
-		$groups[$found[1]] = (string) json_decode( $source[$path], true )['contract'];
-
-ksort( $groups );
-
-check( 'what a theme requires is computed from its files - the feature of the theme, the feature of every group of its parts and of the components of its blocks, the fonts of its brand without the stacks of the system - and each part carries the contract of its part.json, the page the one of the kernel',
-	$theme['requires'] === [ 'nino' => '^2.0', 'features' => [ 'basis', 'collections', 'themes' ], 'fonts' => [ 'open-sans' ] ] && $theme['blocks'] === [ 'hero-soft' ] && array_keys( $theme['parts'] ) === array_keys( $groups ) && $theme['parts']['page'] === [ 'contract' => $groups['page'] ]
-	&& $theme['parts']['section'] === [ 'feature' => 'basis', 'contract' => substr( $groups['section'], strlen( 'basis@' ) ) ] && $theme['parts']['collection'] === [ 'feature' => 'collections', 'contract' => '^1.0' ] && str_starts_with( $groups['page'], 'kernel@' ) === true );
-
-check( 'what a package of blocks requires is the feature of the components its blocks call, and it lists its blocks with their category; a feature requires what its manifest says and has no picture',
-	$pack['requires'] === [ 'nino' => '^2.0', 'features' => [ 'basis' ] ] && $pack['blocks'] === [ [ 'key' => 'menu', 'category' => 'content' ] ]
-	&& $feature['requires'] === [ 'nino' => '^2.0', 'php' => [], 'features' => [ 'basis' ] ] && $feature['directory'] === 'Themes' && isset( $feature['preview'] ) === false && isset( $feature['parts'] ) === false );
+check( 'a feature requires what its manifest says and has no picture, no parts and no blocks',
+	$feature['requires'] === [ 'nino' => '^2.0', 'php' => [], 'features' => [ 'basis' ] ] && $feature['directory'] === 'Collections' && isset( $feature['preview'] ) === false && isset( $feature['parts'] ) === false && isset( $feature['blocks'] ) === false );
 
 // the bytes each entry names, and what the reader of the kernel makes of the archive
 $wrong = [];
 
-foreach( array_merge( [ [ entryOf( $document, 'feature', 'basis' ), 'features/Basis' ] ], [ [ $feature, 'features/Themes' ], [ entryOf( $document, 'feature', 'collections' ), 'features/Collections' ], [ $theme, 'themes/craft-probe' ], [ $pack, 'blocks/gastro' ] ] ) as [ $entry, $folder ] ) {
+foreach( [ [ entryOf( $document, 'feature', 'basis' ), 'features/Basis' ], [ $feature, 'features/Collections' ] ] as [ $entry, $folder ] ) {
 
 	$name		= $entry['kind']. '-'. $entry['key']. '-'. $entry['version'];
 	$bytes	= (string) @file_get_contents( $out. '/'. $name. '.tar.gz' );
-	$files	= \Nino\Archive::read( $bytes, $entry['kind'] === 'feature' ? $entry['directory'] : $entry['key'], \Nino\Packages::LIMITS[$entry['kind']]['files'], \Nino\Packages::LIMITS[$entry['kind']]['bytes'], \Nino\Packages::LIMITS[$entry['kind']]['bytes'] );
-	$from		= filesOf( $tree. '/'. $folder );
-
-	if( $entry['kind'] === 'feature' )
-		$from = array_filter( $from, static fn( string $path ): bool => explode( '/', $path )[0] !== 'tests', ARRAY_FILTER_USE_KEY );
+	$files	= \Nino\Archive::read( $bytes, $entry['directory'], \Nino\Packages::LIMITS['feature']['files'], \Nino\Packages::LIMITS['feature']['bytes'], \Nino\Packages::LIMITS['feature']['bytes'] );
+	$from		= array_filter( filesOf( $tree. '/'. $folder ), static fn( string $path ): bool => explode( '/', $path )[0] !== 'tests', ARRAY_FILTER_USE_KEY );
 
 	if( $entry['archive'] !== $baseUrl. '/'. $name. '.tar.gz' || $entry['sha256'] !== hash( 'sha256', $bytes ) || $entry['size'] !== strlen( $bytes ) || is_array( $files ) === false || $files !== $from )
 		$wrong[] = $name;
-
-	if( $entry['kind'] !== 'feature' ) {
-
-		$picture = (string) @file_get_contents( $out. '/'. $name. '.webp' );
-
-		if( $entry['preview'] !== [ 'url' => $baseUrl. '/'. $name. '.webp', 'sha256' => hash( 'sha256', $picture ), 'size' => strlen( $picture ) ] || $picture !== $webp )
-			$wrong[] = $name. '.webp';
-	}
 }
 
-check( 'the archive, the picture and the digest an entry names are the bytes in the directory, and the reader of the kernel gives back the files of the folder each archive was built from - the svg as it was, the tests of a feature not among them'. ( $wrong === [] ? '' : ' - NOT: '. implode( ', ', $wrong ) ),
+check( 'the archive and the digest an entry names are the bytes in the directory, and the reader of the kernel gives back the files of the folder each archive was built from, the tests of a feature not among them'. ( $wrong === [] ? '' : ' - NOT: '. implode( ', ', $wrong ) ),
 	$wrong === [] );
 
 echo "\n";
@@ -344,29 +273,10 @@ $refusal = static function( callable $change ) use ( $tree, $work ): array {
 	return [ $status, $stderr, filesOf( $into ) ];
 };
 
-$craft = '/themes/craft-probe';
-$pack = '/blocks/gastro';
-
 $cases = [
-	// the three of a theme, and what the kernel says of its neighbours
-	[ 'a theme with a php file'							, 'themes/craft-probe/parts/section/x.php'						, static function( string $tree ) use ( $craft ): void { file_put_contents( $tree. $craft. '/parts/section/x.php', '<?php echo 1;' ); } ],
-	[ 'a theme with an @import'							, 'themes/craft-probe/parts/section/part.css'					, static function( string $tree ) use ( $craft ): void { file_put_contents( $tree. $craft. '/parts/section/part.css', "@import 'other.css';\n". file_get_contents( $tree. $craft. '/parts/section/part.css' ) ); } ],
-	[ 'a theme that reads a token of another group'	, 'themes/craft-probe/parts/section/part.css'	, static function( string $tree ) use ( $craft ): void { file_put_contents( $tree. $craft. '/parts/section/part.css', ".section-wrap { color: var( --header-wrap-ink ); }\n" ); } ],
-	[ 'a theme that sets a token of the page'		, 'themes/craft-probe/parts/section/part.css'	, static function( string $tree ) use ( $craft ): void { file_put_contents( $tree. $craft. '/parts/section/part.css', ".section-wrap { --page-size: 20px; }\n" ); } ],
-	// the rules of the build itself
-	[ 'a theme that names a group no feature brings'	, 'themes/craft-probe/parts/cards'							, static function( string $tree ) use ( $craft ): void { mkdir( $tree. $craft. '/parts/cards' ); file_put_contents( $tree. $craft. '/parts/cards/part.json', '{ "contract": "cards@^1.0" }' ); } ],
-	[ 'a theme without a picture'						, 'themes/craft-probe'														, static function( string $tree ) use ( $craft ): void { unlink( $tree. $craft. '/preview.webp' ); } ],
-	[ 'a folder that is not the key of its package'	, 'themes/craft/theme.json'													, static function( string $tree ) use ( $craft ): void { rename( $tree. $craft, $tree. '/themes/craft' ); } ],
-	[ 'a package of blocks with a block with [html]'	, 'blocks/gastro/menu'													, static function( string $tree ) use ( $pack ): void { file_put_contents( $tree. $pack. '/menu/block.tpl', "[section-wrap id=\"menu\" image=\"~background\"]\n\t[html]<b>x</b>[/html]\n\t[image ~photo alt=\"\"]\n[/section-wrap]" ); } ],
-	[ 'a svg that loses an attribute in the rebuild'	, 'blocks/gastro/menu/images/background.svg'						, static function( string $tree ) use ( $pack ): void { file_put_contents( $tree. $pack. '/menu/images/background.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#f00" onclick="x()"/></svg>' ); } ],
-	[ 'a svg that loses an element in the rebuild'	, 'blocks/gastro/menu/images/background.svg'						, static function( string $tree ) use ( $pack ): void { file_put_contents( $tree. $pack. '/menu/images/background.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#f00"/><script>alert(1)</script></svg>' ); } ],
-	[ 'a file that is no file of a package of blocks'	, 'blocks/gastro/menu/.htaccess'										, static function( string $tree ) use ( $pack ): void { file_put_contents( $tree. $pack. '/menu/.htaccess', 'Options +ExecCGI' ); } ],
-	[ 'an application that names a feature nobody has'	, 'website'																, static function( string $tree ): void { file_put_contents( $tree. '/applications/website.php', str_replace( "'themes'", "'nobody'", (string) file_get_contents( $tree. '/applications/website.php' ) ) ); } ],
-	[ 'an application that lists a feature before the feature it requires'	, 'applications/website.php'		, static function( string $tree ): void {
-		file_put_contents( $tree. '/features/Collections/feature.php', str_replace( "'requires'		=> [ 'basis' ],", "'requires'		=> [ 'basis', 'themes' ],", (string) file_get_contents( $tree. '/features/Collections/feature.php' ) ) );
-		file_put_contents( $tree. '/applications/website.php', str_replace( "'themes'", "'collections', 'themes'", (string) file_get_contents( $tree. '/applications/website.php' ) ) );
-	} ],
-	[ 'a feature with a file the reader of the kernel refuses'	, 'features/Themes/.hidden.php'							, static function( string $tree ): void { file_put_contents( $tree. '/features/Themes/.hidden.php', '<?php' ); } ],
+	[ 'an application that names a feature nobody has'	, 'website'																, static function( string $tree ): void { file_put_contents( $tree. '/applications/website.php', str_replace( "'collections'", "'nobody'", (string) file_get_contents( $tree. '/applications/website.php' ) ) ); } ],
+	[ 'an application that lists a feature before the feature it requires'	, 'applications/website.php'		, static function( string $tree ): void { file_put_contents( $tree. '/applications/website.php', str_replace( "'basis', 'collections'", "'collections', 'basis'", (string) file_get_contents( $tree. '/applications/website.php' ) ) ); } ],
+	[ 'a feature with a file the reader of the kernel refuses'	, 'features/Collections/.hidden.php'				, static function( string $tree ): void { file_put_contents( $tree. '/features/Collections/.hidden.php', '<?php' ); } ],
 	[ 'a feature that does not validate'			, 'features/Broken'														, static function( string $tree ): void { mkdir( $tree. '/features/Broken' ); file_put_contents( $tree. '/features/Broken/feature.php', "<?php\nreturn 'not a manifest';\n" ); file_put_contents( $tree. '/features/Broken/Broken.php', "<?php\nnamespace Nino\\Modules { class Broken {} }\n" ); } ],
 ];
 
@@ -429,13 +339,12 @@ echo "\n";
 
 // --- D. From the built directory to a project -------------------------------------
 
-echo "\\Nino\\Catalogue - the built theme and package of blocks installed through the client's stub\n";
+echo "\\Nino\\Catalogue - the built feature installed through the client's stub\n";
 
 $appData = ninoSandbox( 'build' );
 $appData['/nino/modules']					= [ '\\Nino\\Modules\\Basis' ];
 
-// The groups of the parts of the theme are read against the register as it stands when the theme comes, and the features it brings are placed in that same step: Basis, the folder
-// below the features/ of the project, is there before the theme
+// Basis, the folder below the features/ of the project, is there before the feature that requires it
 copyTree( $repo. '/features/Basis', NINO_FEATURES_DIR. '/Basis', [ 'tests' ] );
 $appData['/nino/catalogue/url']		= $baseUrl. '/catalogue.json';
 $appData['/nino/catalogue/key']		= $publicPem;
@@ -455,19 +364,14 @@ $appData['./nino/fetch/stub'] = static function( string $url, array $options ) u
 	return [ 'ok' => true, 'status' => 200, 'body' => (string) file_get_contents( $file ) ];
 };
 
-$themed		= \Nino\Catalogue::install( $appData, 'theme', 'craft-probe', '1.0.0' );
-$placed		= array_map( static fn( array $one ): string => $one['kind']. ':'. $one['key']. '@'. $one['version'], (array) ( $appData['./nino/catalogue/placed'] ?? [] ) );
-$blocked	= \Nino\Catalogue::install( $appData, 'blocks', 'gastro', '1.0.0' );
+$installed	= \Nino\Catalogue::install( $appData, 'feature', 'collections', '1.0.0' );
+$placed			= array_map( static fn( array $one ): string => $one['kind']. ':'. $one['key']. '@'. $one['version'], (array) ( $appData['./nino/catalogue/placed'] ?? [] ) );
 
-check( 'the theme installs, with the features it requires that the project does not have - the features first, as the entry says - and the package of blocks with nothing else to bring',
-	$themed === true && end( $placed ) === 'theme:craft-probe@1.0.0' && array_slice( $placed, 0, -1 ) === [ 'feature:collections@1.0.0', 'feature:themes@1.0.0' ] && $blocked === true && is_file( NINO_FEATURES_DIR. '/Themes/feature.php' ) === true
-	&& \Nino\Packages::installed( $appData, 'theme' ) === [ 'craft-probe' => '1.0.0' ] && \Nino\Packages::installed( $appData, 'blocks' ) === [ 'gastro' => '1.0.0' ] );
+check( 'the feature installs through the stub of the client, with nothing else to bring: Basis is in the project already',
+	$installed === true && $placed === [ 'feature:collections@1.0.0' ] && is_file( NINO_FEATURES_DIR. '/Collections/feature.php' ) === true );
 
-$installed = filesOf( \Nino\Packages::dir( $appData, 'blocks', 'gastro' ) );
-
-check( 'what lies in the project is the package the build read: the files of the folder, but for the svg, which is the rebuild of the kernel and not the file it was given; the theme as the folder it was built from, down to the last file',
-	array_keys( $installed ) === array_keys( filesOf( $tree. '/blocks/gastro' ) ) && $installed['menu/images/background.svg'] === \Nino\Images::cleanSvg( $svg ) && $installed['menu/images/background.svg'] !== $svg && $installed['menu/images/1-photo.png'] === $png
-	&& filesOf( \Nino\Packages::dir( $appData, 'theme', 'craft-probe' ) ) === filesOf( $tree. '/themes/craft-probe' ) );
+check( 'what lies in the project is the feature the build read: the files of the folder, without its tests',
+	filesOf( NINO_FEATURES_DIR. '/Collections' ) === array_filter( filesOf( $tree. '/features/Collections' ), static fn( string $path ): bool => explode( '/', $path )[0] !== 'tests', ARRAY_FILTER_USE_KEY ) );
 
 echo "\n";
 

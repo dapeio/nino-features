@@ -44,10 +44,6 @@ return [
 				'en_US' => 'From 768px a panel hangs from its entry; where the list wraps into a second row it can cover the buttons below it, and Esc or a click outside closes it.',
 				'de_DE' => 'Ab 768 px hängt ein Panel an seinem Eintrag; wo die Liste in eine zweite Zeile umbricht, kann es die Knöpfe darunter verdecken, und Esc oder ein Klick außerhalb schließt es.',
 			],
-			'--menu-width, --menu-gap, --menu-radius' => [
-				'en_US' => 'The three knobs of the group, width of a panel, space between its columns and corners, which the Themes feature turns and a project sets on :root.',
-				'de_DE' => 'Die drei Regler der Gruppe, Breite eines Panels, Abstand seiner Spalten und Ecken, die das Feature Themes dreht und ein Projekt auf :root setzt.',
-			],
 		],
 		'routes' => [],
 		'panel' => [

@@ -1,1 +1,0 @@
-<h1 class="nino-sr-only">[[name]]</h1>

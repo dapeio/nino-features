@@ -4,8 +4,8 @@ declare(strict_types=1);
  *	Nino features
  *	catalogue.php	The preview: reads every package through a Nino checkout and
  *								prints what the catalogue would list, as JSON - the features
- *								below features/, the themes below themes/ and the packages of
- *								blocks below blocks/ as the entries of format 2, with what is
+ *								below features/ and the themes below themes/ as the entries of
+ *								format 2, with what is
  *								computed of them (what they require, the parts of a theme, the
  *								blocks) - without building an archive, without a picture and
  *								without a signature. A package that does not validate fails the

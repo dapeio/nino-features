@@ -35,12 +35,7 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [
-			'Themes: the part of the group Countdown' => [
-				'en_US' => 'The Themes panel offers the counter as the component countdown with the looks Plain, Tiles and Big and the knobs for the size of the digits, the space between the parts and the corners of the tiles.',
-				'de_DE' => 'Das Panel Themes bietet den Zähler als Komponente countdown an, mit den Looks Schlicht, Kacheln und Groß und den Reglern für die Größe der Ziffern, den Abstand der Teile und die Ecken der Kacheln.',
-			],
-		],
+		'panel' => [],
 		'callbacks' => [],
 		'install' => [
 			'text/<locale>.php' => [

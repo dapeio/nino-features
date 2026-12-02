@@ -35,12 +35,7 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [
-			'Themes: the part of the group Ticker' => [
-				'en_US' => 'The Themes panel offers the row as the component ticker with a knob for the height of its pictures.',
-				'de_DE' => 'Das Panel Themes bietet die Reihe als Komponente ticker an, mit einem Regler für die Höhe ihrer Bilder.',
-			],
-		],
+		'panel' => [],
 		'callbacks' => [],
 		'install' => [
 			'text/<locale>.php' => [

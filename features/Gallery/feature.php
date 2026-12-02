@@ -37,10 +37,6 @@ return [
 				'en_US' => 'The labels of the three controls of the overlay for screen readers; without them the script\'s own English or German words are used.',
 				'de_DE' => 'Die Beschriftungen der drei Bedienelemente des Overlays für Screenreader; ohne sie gelten die englischen oder deutschen Worte des Skripts.',
 			],
-			'--gallery-gap, --gallery-radius' => [
-				'en_US' => 'The two knobs of the grid, space between the pictures and corners of a picture, which the Themes feature turns and a project sets on :root.',
-				'de_DE' => 'Die zwei Regler des Rasters, Abstand der Bilder und Ecken eines Bildes, die das Feature Themes dreht und ein Projekt auf :root setzt.',
-			],
 			'<img width="500" height="500" alt="Trip, picture 3">' => [
 				'en_US' => 'The thumbnail carries its album\'s size and an alt text taken from the picture, its caption, or the album\'s name with the picture\'s place.',
 				'de_DE' => 'Die Vorschau trägt das Maß ihres Albums und einen Alternativtext, der aus dem Bild, der Bildunterschrift oder dem Albumnamen mit der Stelle des Bildes kommt.',

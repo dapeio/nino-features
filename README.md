@@ -6,7 +6,7 @@ The feature catalogue of [Nino](https://github.com/dapeio/nino): the features a 
 
 ## Nino 2 in the making
 
-`main` is being rebuilt for Nino 2, which reads components, blocks and themes in a new way. Every feature and application written for Nino 1 waits in `features-1x/` and `applications-1x/`, the tests that read them in `tests-1x/`, until each is moved; `features/`, `applications/` and `tests/` hold what already is Nino 2. No script and no test reads the waiting folders, and `bin/release.sh` refuses to run while `features-1x/` exists: [catalogue.getnino.dev](https://catalogue.getnino.dev) keeps serving the last Nino 1 catalogue, which is the tag `v1-final`. The rest of this document describes the catalogue as it works once the move is done.
+`main` is being rebuilt for Nino 2, which reads components, blocks and themes in a new way. Every application written for Nino 1 waits in `applications-1x/`, the tests that read it in `tests-1x/`, until each is moved; `features/`, `applications/` and `tests/` hold what already is Nino 2. No script and no test reads the waiting folders, and `bin/release.sh` refuses to run while `features-1x/` exists: [catalogue.getnino.dev](https://catalogue.getnino.dev) keeps serving the last Nino 1 catalogue, which is the tag `v1-final`. The rest of this document describes the catalogue as it works once the move is done.
 
 ## What this catalogue is
 
@@ -14,9 +14,9 @@ A Nino checkout ships no feature. Whatever a project needs beyond the kernel - a
 
 `features/<Name>/` is exactly what lands in a project. The repository does nothing over the network: it is a set of files you clone or copy, and the source of what getnino.dev serves as signed archives. What `main` carries is what the catalogue lists, see [A release](#a-release).
 
-A feature is documented in its manifest: the `manual` in `feature.php` is what the Features panel shows on the Description tab, and the `hint` of a setting is what the form says beside it. A theme has one guide, [Writing a theme](docs/themes.md), in English and in German. There is no other documentation to keep. The history of a feature is the commit history.
+A feature is documented in its manifest: the `manual` in `feature.php` is what the Features panel shows on the Description tab, and the `hint` of a setting is what the form says beside it. There is no other documentation to keep. The history of a feature is the commit history.
 
-Beside the features the catalogue publishes two kinds of package that hold no code: a **theme** (`themes/<key>/`: `theme.json`, a part - `part.json` and `part.css` - for the page and for each group of components, a `theme.css`, blocks of its own, a `preview.webp`, a `LICENSE.txt` and a `README.md`) and a **package of blocks** (`blocks/<key>/`: `pack.json`, one folder per block with `block.json`, `block.tpl`, `text/<xx_XX>.json` and `images/<slot>.svg|webp|png|jpg`, a `preview.webp`). They are installed below `private/packages/`, which no web server delivers, by the same function that holds them to the rules at the build: nothing of what a project runs is in them but data. [How they are built and checked](#how-a-package-is-built-and-checked) is below, and how a theme gets here is in [Writing a theme](docs/themes.md#into-the-catalogue).
+Beside the features the catalogue publishes one kind of package that holds no code: a **theme** (`themes/<key>/`: `theme.json`, a part - `part.json` and `part.css` - for the page and for each group of components, a `theme.css`, blocks of its own, a `preview.webp`, a `LICENSE.txt` and a `README.md`). It is installed below `private/packages/`, which no web server delivers, by the same function that holds it to the rules at the build: nothing of what a project runs is in it but data. [How it is built and checked](#how-a-package-is-built-and-checked) is below.
 
 Beside the features, the catalogue lists a few **applications** - named sets of features that work together, with a place to start in, see [Write an application](#write-an-application).
 
@@ -90,12 +90,6 @@ return [
 
 `legal` is the first and the last position of the sections in `install/elements/privacy.php`: the range in which a section of that kind stands - cookies and consent 400-499, contact, forms and mail 500-599, statistics 600-699, embedded content 700-799, further features 800-899 - even where another feature has it already, and a position no other feature has. `pages` names each page that the unit gives words to under `/_nino/webpage<uri>/...` and the file of the feature in which its route is made: the test looks in the code of that php file - a comment is none, and neither `feature.php` nor anything under `tests/` is the file that makes a route - for `'uri' => '/hello'`. An address that is built names the constant that holds the Element-URI itself, defined there with `const`, `[ 'Posts.php', 'INDEX_URI' ]`, or with a format and the constant that fills it, `[ 'Posts.php', 'INDEX_URI', [ 'Sections/Sections.php', 'DEFAULT_KEY' ] ]`; a file outside the folder of the feature is refused. A panel that is a work surface or only reads can say `'surface' => 'the reason'` or `'reading' => 'the reason'`, and is let off the rules of its look or of its success message only where `tests/panels-smoke.php` has released the feature. A missing or a wrong entry is red, and the sentence names the file. The words of a mail or a pdf the unit keeps in `install/templates/mail/` or `install/templates/pdf/` are `/template/mail-<name>/...` and `/template/pdf-<name>/...`, and no other feature has a template of that name; the unit names such a template under `templates` (`'templates' => [ 'mail/welcome.tpl' ]`), since the kernel copies only what the unit names. A section of the privacy policy has the id of the feature or the key and a name, and the form that section 4c of AGENTS.md gives; the `name` of a feature is the name of no other feature in any language. A script that a class of the feature hands to `\Nino\Admin\Panels::relative()` is held to the panel rules like `assets/admin.js`.
 
-## Write a theme
-
-The guide [Writing a theme](docs/themes.md) ([Deutsch](docs/themes.de.md)) walks a theme from an empty project to a package that installs in another project: made in the workbench, exported, tried in a second project, and, as files, read by `bin/catalogue.php` and built by `bin/build.php`. Its last sections are the reference for the files of a theme, for `part.json` and for the rules of the CSS of a theme.
-
-A theme of the catalogue is the folder `themes/<key>/`: copy the export of the workbench there, with its `preview.webp`, and raise `version` in `theme.json` when installed projects should be offered an update.
-
 ## Write an application
 
 An **application** is a named set of features that work only together, with a place to start in - a website, a blog, a vCard, later a CRM. The measure is that: it works only as a set and it has an entry point. An addition such as media or statistics stays a single feature, found in the Features panel. The catalogue lists few applications on purpose: a door into a kind of project, not a collection of combinations. The index carries them so that a kernel's setup can offer them; which of them an installation offers is the kernel's decision, as for the features.
@@ -107,7 +101,7 @@ return [
 	'key'					=> 'website',
 	'name'				=> [ 'en_US' => 'Website', 'de_DE' => 'Webseite' ],
 	'description'	=> [ 'en_US' => '...', 'de_DE' => '...' ],
-	'features'		=> [ 'basis', 'themes', 'builder', 'consent' ],
+	'features'		=> [ 'basis', 'builder', 'consent' ],
 	'next'				=> '/_admin/#dashboard',
 	'start'				=> 'starter',
 	'menu'				=> null,
@@ -136,9 +130,9 @@ git pull
 NINO_CATALOGUE_KEY=/safe/place/catalogue-key.pem bin/release.sh
 ```
 
-It runs `bin/check.sh` first (`--quick` skips it), then `bin/build.php` builds every archive and the picture of every theme and package of blocks into `public/`, writes `catalogue.json` and signs it; every file lands whole, by rename. `NINO_ROOT` names the Nino checkout (default `../nino`), `NINO_CATALOGUE_URL` where `public/` is served from (default `https://catalogue.getnino.dev`). A rehearsal is the build into another directory: `php bin/build.php ../nino /tmp/rehearsal`.
+It runs `bin/check.sh` first (`--quick` skips it), then `bin/build.php` builds every archive and the picture of every theme into `public/`, writes `catalogue.json` and signs it; every file lands whole, by rename. `NINO_ROOT` names the Nino checkout (default `../nino`), `NINO_CATALOGUE_URL` where `public/` is served from (default `https://catalogue.getnino.dev`). A rehearsal is the build into another directory: `php bin/build.php ../nino /tmp/rehearsal`.
 
-There is one entry per package, the version of its manifest, `theme.json` or `pack.json`, and no tag. A change without a new `version` reaches new installations, not existing ones: the Features panel offers an update from the catalogue only for a higher version. So `version` is raised when installed projects should be offered the update.
+There is one entry per package, the version of its manifest, or `theme.json`, and no tag. A change without a new `version` reaches new installations, not existing ones: the Features panel offers an update from the catalogue only for a higher version. So `version` is raised when installed projects should be offered the update.
 
 ## The server
 
@@ -168,13 +162,13 @@ Without `--key` it writes no signature and prints that one-liner; with `--key ca
 
 ## How a package is built and checked
 
-`bin/build.php` reads `features/<Name>/`, `themes/<key>/` and `blocks/<key>/` - the two latter hold a `.gitkeep` until there is a theme or a package of blocks - through the kernel of a Nino checkout and stops at the first thing the kernel would refuse, with the path of the file and a sentence, before it writes anything:
+`bin/build.php` reads `features/<Name>/`, and `themes/<key>/` through the kernel of a Nino checkout and stops at the first thing the kernel would refuse, with the path of the file and a sentence, before it writes anything:
 
-- every package is held to the rules the kernel installs it by, with the same function - `\Nino\Packages::check()` - over the files of its folder, in the register of the components of every feature of this repository, so that every group a part names is read for what it is. A theme or a package of blocks holds what its kind lists and nothing else: a `.php`, an `.htaccess`, a script or a hidden file is refused by its path; a part's `part.css` is read by the rules of a part (no `@import`, no `url()`, no `!important`, no class or token of another group); a block by the rules of a block (no `[html]`, no markup of its own, only components);
-- beyond the kernel: a svg whose rebuild by `\Nino\Images::cleanSvg()` loses an element or an attribute stops the build - what the kernel writes into a project is the rebuild, never the file as it came, and the author is to see what is left of the picture -, a part of a group that no feature of this repository brings stops it, and so does a theme or a package of blocks without its `preview.webp` or whose folder is not its key;
-- what an entry says a package needs is computed from the files and never written down: a theme requires `themes`, the feature of every group of its parts and the features whose components its blocks call, and the fonts its brand (`theme.json`, `brand`) suggests, the stacks of the system left out; a package of blocks the features whose components its blocks call; a feature what its manifest requires.
+- every package is held to the rules the kernel installs it by, with the same function - `\Nino\Packages::check()` - over the files of its folder, in the register of the components of every feature of this repository, so that every group a part names is read for what it is. A theme holds what its kind lists and nothing else: a `.php`, an `.htaccess`, a script or a hidden file is refused by its path; a part's `part.css` is read by the rules of a part (no `@import`, no `url()`, no `!important`, no class or token of another group); a block by the rules of a block (no `[html]`, no markup of its own, only components);
+- beyond the kernel: a svg whose rebuild by `\Nino\Images::cleanSvg()` loses an element or an attribute stops the build - what the kernel writes into a project is the rebuild, never the file as it came, and the author is to see what is left of the picture -, a part of a group that no feature of this repository brings stops it, and so does a theme without its `preview.webp` or whose folder is not its key;
+- what an entry says a package needs is computed from the files and never written down: a theme requires `themes`, the feature of every group of its parts and the features whose components its blocks call, and the fonts its brand (`theme.json`, `brand`) suggests, the stacks of the system left out; a feature what its manifest requires.
 
-Every archive is a plain tar written by the script, deterministic, and read back with `\Nino\Archive` - the reader the kernel installs with - before it is trusted: it has to hold the files it was built from. The finished document goes through `\Nino\Catalogue::parse()`, and an entry the kernel cannot read is an error of the build. The picture of a theme or a package of blocks lies beside its archive as `<kind>-<key>-<version>.webp`.
+Every archive is a plain tar written by the script, deterministic, and read back with `\Nino\Archive` - the reader the kernel installs with - before it is trusted: it has to hold the files it was built from. The finished document goes through `\Nino\Catalogue::parse()`, and an entry the kernel cannot read is an error of the build. The picture of a theme lies beside its archive as `<kind>-<key>-<version>.webp`.
 
 ## The catalogue, format 2
 
@@ -186,17 +180,17 @@ The kernel reads format 2 and nothing else; an entry of a `kind` it does not kno
 
 | Field | Kinds | What it says |
 | --- | --- | --- |
-| `kind` | all | `feature`, `theme` or `blocks` |
+| `kind` | all | `feature` or `theme` |
 | `key` | all | a slug, unique per kind - `newsletter`, `craft`, `gastro` |
-| `version` | all | `major.minor.patch`: that of the manifest, of `theme.json`, of `pack.json` |
+| `version` | all | `major.minor.patch`: that of the manifest, of `theme.json` |
 | `name`, `description` | all | a string, or a `locale => string` map |
 | `category`, `maturity` | feature | the manifest's; `maturity` is left out where it names none |
 | `directory` | feature | the one directory the archive holds - `Newsletter`, the class name |
 | `requires` | all | `{ "nino": "^2.0", "php": [ ... ], "features": [ ... ], "fonts": [ ... ] }`: the kernel the package was checked against, the PHP extensions of a feature, the keys of the features it requires, the fonts of a theme |
 | `parts` | theme | per group of the parts the contract of its `part.json`: `{ "section": { "feature": "basis", "contract": "^1.0" }, "page": { "contract": "kernel@^2.0" } }` |
-| `blocks` | theme, blocks | the keys of the blocks of a theme; of a package of blocks the key and the category of each |
-| `preview` | theme, blocks | `{ "url", "sha256", "size" }` of the `preview.webp`, at most 256 KB |
-| `archive` | all | the https url of the archive, `<kind>-<key>-<version>.tar.gz` - at most 8 MB packed for a feature, 2 MB for a theme or a package of blocks |
+| `blocks` | theme | the keys of the blocks of a theme |
+| `preview` | theme | `{ "url", "sha256", "size" }` of the `preview.webp`, at most 256 KB |
+| `archive` | all | the https url of the archive, `<kind>-<key>-<version>.tar.gz` - at most 8 MB packed for a feature, 2 MB for a theme |
 | `sha256`, `size` | all | the hex digest of the archive - what the kernel checks a download against - and its size in bytes |
 | `released` | all | the day this archive was first published as it is, `YYYY-MM-DD` |
 

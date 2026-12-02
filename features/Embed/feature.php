@@ -38,12 +38,7 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [
-			'Themes: the part of the group External Embeds' => [
-				'en_US' => 'The Themes panel offers the surface as the component embed with a knob for its corners.',
-				'de_DE' => 'Das Panel Themes bietet die Fläche als Komponente embed an, mit einem Regler für ihre Ecken.',
-			],
-		],
+		'panel' => [],
 		'callbacks' => [
 			'/nino/http/output' => [
 				'en_US' => 'Adds the hosts of the embeds on this page to the policy\'s frame-src.',

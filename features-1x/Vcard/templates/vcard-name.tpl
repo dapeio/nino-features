@@ -1,1 +1,0 @@
-<[[tag]] class="nino-vcard-name">[[name]]</[[tag]]>

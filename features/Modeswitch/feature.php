@@ -31,12 +31,7 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [
-			'Themes: the part of the group Light/dark' => [
-				'en_US' => 'The Themes panel offers the switch as the component mode-switch with a knob for its corners; the mode of the brand there decides whether it shows.',
-				'de_DE' => 'Das Panel Themes bietet den Schalter als Komponente mode-switch an, mit einem Regler für seine Ecken; der Modus der Marke dort entscheidet, ob er erscheint.',
-			],
-		],
+		'panel' => [],
 		'callbacks' => [
 			'/nino/http/output' => [
 				'en_US' => 'Puts a few lines of script into the head of every page of the site, so that the choice is on the page before it is painted.',

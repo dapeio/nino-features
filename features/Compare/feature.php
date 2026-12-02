@@ -31,12 +31,7 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [
-			'Themes: the part of the group Before/After' => [
-				'en_US' => 'The Themes panel offers the pair as the component compare with a knob for the corners of the picture.',
-				'de_DE' => 'Das Panel Themes bietet das Paar als Komponente compare an, mit einem Regler für die Ecken des Bildes.',
-			],
-		],
+		'panel' => [],
 		'callbacks' => [],
 		'install' => [
 			'text/<locale>.php' => [

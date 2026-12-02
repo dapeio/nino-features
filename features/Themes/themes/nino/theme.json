@@ -1,4 +1,0 @@
-{ "key": "nino", "version": "1.0.0",
-  "name": { "de_DE": "Nino", "en_US": "Nino" },
-  "description": { "de_DE": "Neutral und ruhig: Jeder Regler in der Mitte, die Seite wie ohne Theme. Es bringt einen Balken in Markenfarbe für den Kopfbereich, eine dunkle Fläche für den Fußbereich, ein Band für Sektionen und den Regler „Linie unter dem Titel“.", "en_US": "Neutral and calm: every knob stands in the middle, and the page looks as it does without a theme. It brings a brand-colour bar for the header, a dark surface for the footer, a band for sections and a knob for the rule below the title." },
-  "brand": { "font-title": "system-sans", "font-text": "system-sans", "font-button": "system-sans", "tone": "neutral", "mode": "auto" } }

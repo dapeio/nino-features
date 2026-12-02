@@ -44,12 +44,7 @@ return [
 			],
 		],
 		'routes' => [],
-		'panel' => [
-			'Themes: the look of the banner' => [
-				'en_US' => 'The Themes panel offers the banner as the component consent with the looks Bar, Box and Dialog and the knobs for space and corners; the look that stands there is the one the banner has.',
-				'de_DE' => 'Das Panel Themes bietet das Banner als Komponente consent an, mit den Looks Leiste, Kasten und Dialog und den Reglern für Abstand und Ecken; der Look, der dort steht, ist der des Banners.',
-			],
-		],
+		'panel' => [],
 		'callbacks' => [
 			'/nino/http/output' => [
 				'en_US' => 'Draws the banner at the start of the body of every page, names the offered categories on the root element and adds the hosts of consent-gated scripts to the policy.',

@@ -413,7 +413,7 @@ foreach( glob( dirname( __DIR__, 2 ). '/*', GLOB_ONLYDIR ) ?: [] as $folder ) {
 
 /*	The applications of the run: the order of the features of applications/website.php and applications/blog.php, written here because a test of a feature is run from a copy below the
 	kernel's features/, which has no applications/ beside it (bin/check.sh). The start page is the application's own, as it is there	*/
-$website = [ 'basis', 'websitestart', 'themes', 'builder', 'forms', 'consent', 'modeswitch', 'seo' ];
+$website = [ 'basis', 'websitestart', 'builder', 'forms', 'consent', 'modeswitch', 'seo' ];
 $applications = [];
 foreach( [ 'website' => $website, 'blog' => array_merge( array_slice( $website, 0, 8 ), [ 'collections', 'posts', 'search', 'toc', 'progress' ] ) ] as $applicationKey => $applicationFeatures )
 	$applications[] = [ 'key' => $applicationKey, 'name' => [ 'en_US' => ucfirst( $applicationKey ), 'de_DE' => ucfirst( $applicationKey ) ], 'description' => [ 'en_US' => 'An application of this run', 'de_DE' => 'Eine Anwendung dieses Laufs' ],
