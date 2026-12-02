@@ -179,7 +179,7 @@
 
 .builder-tile {
 	display: flex;
-	flex-wrap: wrap;
+	flex-direction: column;
 	min-width: 0;
 	border: 1px solid var(--editor-border);
 	border-radius: var(--editor-radius-sm);
@@ -188,6 +188,7 @@
 
 .builder-tile-pick {
 	display: flex;
+	flex: 1 1 auto;
 	flex-direction: column;
 	gap: .5rem;
 	width: 100%;
@@ -210,6 +211,12 @@
 .builder-tile-pick:focus-visible {
 	outline: 2px solid var(--editor-blue);
 	outline-offset: -2px;
+}
+
+.builder-tile-forms {
+	width: 100%;
+	margin: 0;
+	padding: 0 .5rem .5rem;
 }
 
 .builder-tile--off {

@@ -1541,6 +1541,99 @@ namespace Nino\Modules\Builder {
 			return self::_alike( $expected, $block, $registry, [ self::_id( $expected, $registry ), self::_id( $block, $registry ) ] );
 		}
 
+		// The two attributes a tool writes at the root of a block it puts into a page: the key of the block and, for a template under variants/, the name of the variant
+		public const string MARK_BLOCK = 'block';
+		public const string MARK_VARIANT = 'variant';
+
+		/**
+		 *	The block and the variant a root says it is: the marks it carries, nothing is told from its form
+		 *
+		 *	@param		array			$node					A call
+		 *
+		 *	@return 	array|null								[ 'block' => the key, 'variant' => the name, '' for the template block.tpl ]; null for a call that carries no mark of a block
+		 */
+		public static function marks( array $node ): ?array {
+
+			$block = $node['a'][self::MARK_BLOCK] ?? null;
+			$variant = $node['a'][self::MARK_VARIANT] ?? '';
+
+			return is_string( $block ) === true && $block !== '' ? [ 'block' => $block, 'variant' => is_string( $variant ) === true ? $variant : '' ] : null;
+		}
+
+		/**
+		 *	A root of a block with its marks: block after the id, variant behind it where the template is one of variants/
+		 *
+		 *	@param		array			$node					The root of the template
+		 *	@param		array			$registry
+		 *	@param		string		$key					The block
+		 *	@param		string		$variant			The variant, '' for block.tpl
+		 *
+		 *	@return 	array
+		 */
+		public static function marked( array $node, array $registry, string $key, string $variant ): array {
+
+			$idName = isset( $registry[$node['n'] ?? ''] ) === true ? self::idAttribute( $registry[$node['n']] ) : '';
+			$marks = [ self::MARK_BLOCK => $key ] + ( $variant === '' ? [] : [ self::MARK_VARIANT => $variant ] );
+			$attributes = [];
+			$put = false;
+
+			foreach( self::unmarked( $node )['a'] ?? [] as $name => $value ) {
+
+				$attributes[$name] = $value;
+
+				if( $name === $idName && $put === false ) {
+					$attributes += $marks;
+					$put = true;
+				}
+			}
+
+			$node['a'] = $put === true ? $attributes : $marks + $attributes;
+
+			return $node;
+		}
+
+		/**
+		 *	A call without the marks of a block at its root
+		 *
+		 *	@param		array			$node
+		 *
+		 *	@return 	array
+		 */
+		public static function unmarked( array $node ): array {
+
+			if( is_array( $node['a'] ?? null ) === true )
+				$node['a'] = array_diff_key( $node['a'], [ self::MARK_BLOCK => 1, self::MARK_VARIANT => 1 ] );
+
+			return $node;
+		}
+
+		/**
+		 *	A block under another root id: the id of the root and every id inside it that begins with it - what a copy and a variant that is put in place of another are made by
+		 *
+		 *	@param		array			$node					The root of the block
+		 *	@param		array			$registry
+		 *	@param		string		$from					The id the root has
+		 *	@param		string		$to						The id it is to have
+		 *
+		 *	@return 	array
+		 */
+		public static function renamed( array $node, array $registry, string $from, string $to ): array {
+
+			if( isset( $node['n'] ) === false )
+				return $node;
+
+			$idName = isset( $registry[$node['n']] ) === true ? self::idAttribute( $registry[$node['n']] ) : '';
+
+			if( $idName !== '' && is_string( $node['a'][$idName] ?? null ) === true )
+				$node['a'][$idName] = $node['a'][$idName] === $from ? $to : self::inner( $node['a'][$idName], $from, $to );
+
+			if( is_array( $node['c'] ?? null ) === true )
+				foreach( $node['c'] as $at => $inner )
+					$node['c'][$at] = self::renamed( $inner, $registry, $from, $to );
+
+			return $node;
+		}
+
 		/**
 		 *	Which id of a copy is which id of the original: a block and its copy have the same calls, so the ids come in pairs
 		 *

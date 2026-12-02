@@ -62,6 +62,7 @@ namespace Nino\Modules\Builder {
 				'builder/copyof'	=> [ self::class, 'apiCopyOf' ],
 				'builder/duplicate'	=> [ self::class, 'apiDuplicate' ],
 				'builder/uses'		=> [ self::class, 'apiUses' ],
+				'builder/blockuses'	=> [ self::class, 'apiBlockUses' ],
 				'builder/remove'	=> [ self::class, 'apiRemove' ],
 				'builder/frame-list'	=> [ self::class, 'apiFrameList' ],
 				'builder/frame-create'	=> [ self::class, 'apiFrameCreate' ],
@@ -255,7 +256,7 @@ namespace Nino\Modules\Builder {
 				'last'			=> self::_last( $appData, $template ),
 				'unback'		=> self::_unbacked( $appData, $template, $state, $nodes, $level ),
 				'fresh'			=> array_combine( \Nino\Locales::getTextLocales( $appData ), array_map( static fn( string $text ): string => self::_word( $appData, 'new/text', $text ), \Nino\Locales::getTextLocales( $appData ) ) ),
-			] + self::_more( $appData, $nodes, $registry, $level, $locale ) + self::_view( $appData, $locale, $level ) );
+			] + self::_more( $appData, $nodes, $registry, $level, $locale, $template ) + self::_view( $appData, $locale, $level ) );
 		}
 
 		/**
@@ -399,7 +400,7 @@ namespace Nino\Modules\Builder {
 				'address'		=> self::_address( $appData, $template, $locale, \Nino\Admin\Admin::postString( $data, 'page' ) ),
 				'findings'	=> $prepared['findings'],
 				'notation'	=> $level >= \Nino\Modules\Builder::LEVEL_DEVELOP ? self::_notation( $appData, $prepared['tree'], $data['look'] ?? null ) : [],
-			] + ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? [ 'variants' => Library::variants( $appData, $prepared['tree'], \Nino\Components::components( $appData ), is_array( $data['inserted'] ?? null ) === true ? $data['inserted'] : [] ) ] : [] ) );
+			] + ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? [ 'variants' => Library::shown( $appData, $prepared['tree'], \Nino\Components::components( $appData ), Library::sideOf( $template ) ) ] : [] ) );
 		}
 
 		public static function apiSave( array &$appData, array &$request ): void {
@@ -636,7 +637,8 @@ namespace Nino\Modules\Builder {
 			if( $level === null )
 				return;
 
-			$block = Library::block( $appData, \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'key' ), self::_side( $appData ) );
+			$data = \Nino\Admin\Admin::postData();
+			$block = Library::block( $appData, \Nino\Admin\Admin::postString( $data, 'key' ), \Nino\Admin\Admin::postString( $data, 'variant' ), self::_side( $appData ) );
 
 			if( $block === null ) {
 				self::_fail( $request, [ 404, 'there is no such block', 'builder_block', [], 'key' ] );
@@ -684,7 +686,7 @@ namespace Nino\Modules\Builder {
 				return;
 
 			[ $template, , , $locale ] = $opened;
-			$tile = Library::tile( $appData, $template, \Nino\Admin\Admin::postString( $data, 'key' ), $locale, $level >= \Nino\Modules\Builder::LEVEL_DESIGN, Library::sideOf( $template ) );
+			$tile = Library::tile( $appData, $template, \Nino\Admin\Admin::postString( $data, 'key' ), \Nino\Admin\Admin::postString( $data, 'variant' ), $locale, $level >= \Nino\Modules\Builder::LEVEL_DESIGN, Library::sideOf( $template ) );
 
 			if( $tile === null ) {
 				self::_fail( $request, [ 404, 'there is no such block', 'builder_block', [], 'key' ] );
@@ -699,7 +701,7 @@ namespace Nino\Modules\Builder {
 				return;
 			}
 
-			\Nino\Http::ok( $request, [ 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL, 'address' => self::_address( $appData, $template, $locale ) ] );
+			\Nino\Http::ok( $request, [ 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL, 'address' => self::_address( $appData, $template, $locale, \Nino\Admin\Admin::postString( $data, 'page' ) ) ] );
 		}
 
 		// Where a component stands in the dialog that offers them - the one place that says it, for the blocks, the frames and every other place a component is put in. It is the
@@ -898,9 +900,11 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The variant of a block of the page: the one who designs names the place of the block in the draft and the name of a variant, and the answer is the block with that variant
-		 *	set. The block of the catalogue and the variant it has are told from the tree and from the catalogue - the request names neither - and what is set is what
-		 *	\Nino\Blocks::setVariant() makes of a block that was checked: nothing else of the draft is touched, and the draft that comes of it is held to the rule of a draft
+		 *	The variant of a block of the page: the one who designs names the place of the block in the draft and the name of a variant, '' for the template block.tpl. The block and the
+		 *	variant it has are those its root carries as marks - the request names neither -, and the answer is the root of the same block in the template of the new variant: its tree
+		 *	under the id the root has, with the marks. What the draft holds under the root is replaced; the words and the pictures that both templates read stay, the answer says which ones the new
+		 *	template brings, and which ones it does not read and are lost, so that the screen can ask before it changes the draft. Nothing is written here: the draft that comes of it is held to the
+		 *	rule of a draft like any other
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			&$request			(reference) The request
@@ -920,7 +924,7 @@ namespace Nino\Modules\Builder {
 			if( $opened === null )
 				return;
 
-			[ $template, $state ] = $opened;
+			[ $template, $state, , $locale ] = $opened;
 			$canonical = Tree::canonical( $appData, $data['tree'] ?? null );
 			$at = \Nino\Admin\Admin::postString( $data, 'at' );
 			$name = \Nino\Admin\Admin::postString( $data, 'name' );
@@ -932,25 +936,119 @@ namespace Nino\Modules\Builder {
 			}
 
 			$node = $canonical[1][(int) $at];
-			$origin = Library::origin( $appData, $node, $registry, is_array( $data['inserted'] ?? null ) === true ? $data['inserted'] : [] );
+			$made = Library::variant( $appData, $node, $registry, $name, self::_side( $appData ) );
 
-			if( $origin === null || array_key_exists( $name, array_column( $origin['items'], 1, 0 ) ) === false ) {
-				self::_fail( $request, [ 403, 'the block has no such variant', 'builder_variant', [], 'name' ] );
+			if( is_string( $made ) === true ) {
+				self::_fail( $request, [ 403, $made === 'variant' ? 'the block has no such variant' : ( $made === 'gone' ? 'the block is not in this project' : 'the block has no marks' ), 'builder_variant'. ( $made === 'variant' ? '' : '_'. $made ), [], 'name' ] );
 				return;
 			}
 
+			$block = $made['block'];
+			$id = (string) $made['node']['a'][Tree::idAttribute( $registry[$made['node']['n']] )];
+			$claim = $block['key']. ( $name === '' ? '' : '/'. $name );
 			$tree = $canonical[1];
-			$tree[(int) $at] = \Nino\Blocks::setVariant( $origin['block'], [ $node ], $name )[0];
+			$tree[(int) $at] = $made['node'];
+			$inserted = is_array( $data['inserted'] ?? null ) === true ? $data['inserted'] : [];
+			$inserted[$id] = $claim;
 
 			// The draft that comes of it is a draft like any other: held to the rule of the step, and nothing of it is written here
-			$prepared = Store::prepare( $appData, $template, $state, $tree, $data['texts'] ?? [], $data['slots'] ?? [], $data['inserted'] ?? [], $level, $data['pictures'] ?? [] );
+			$prepared = Store::prepare( $appData, $template, $state, $tree, $data['texts'] ?? [], $data['slots'] ?? [], $inserted, $level, $data['pictures'] ?? [] );
 
 			if( isset( $prepared['failure'] ) === true ) {
 				self::_fail( $request, $prepared['failure'] );
 				return;
 			}
 
-			\Nino\Http::ok( $request, [ 'node' => $tree[(int) $at], 'variant' => \Nino\Blocks::variantOf( $origin['block'], [ $tree[(int) $at] ] ) ] );
+			// What the old root read and the new one reads, by key: the same key is the same word or picture, whatever the template
+			$kinds = static function( array $root ) use ( $registry, $template ): array {
+
+				$keys = [];
+
+				foreach( Tree::sources( [ $root ], $registry, $template ) as $entry )
+					if( $entry['key'] !== '' && Tree::own( $entry['key'], $template ) === true && in_array( $entry['kind'], [ 'text', 'link', 'image' ], true ) === true )
+						$keys[$entry['key']] ??= [ 'kind' => $entry['kind'] === 'image' ? 'image' : 'text', 'component' => $entry['name'] ];
+
+				return $keys;
+			};
+			$was = $kinds( $node );
+			$now = $kinds( $made['node'] );
+			$words = is_array( $data['texts'] ?? null ) === true ? $data['texts'] : [];
+			$pictured = array_merge( is_array( $data['pictures'] ?? null ) === true ? array_keys( $data['pictures'] ) : [], array_keys( $state['slots'] ) );
+			$lost = [];
+
+			// What stands under the root that the template of its variant does not have - a call put in by hand or by the one who designs, an attribute changed - goes with the switch;
+			// both are laid out the same way first, so that a root that is only indented otherwise is its template
+			$marks = Tree::marks( $node );
+			$stock = $marks === null ? null : Library::block( $appData, $marks['block'], $marks['variant'], self::_side( $appData ) );
+
+			if( is_array( $stock['tree'][0] ?? null ) === true && Tree::likeBlock( Tree::strip( \Nino\Markup::layout( [ $node ], 0 ) )[0] ?? $node, $stock['tree'][0], $registry ) === false )
+				$lost[] = [ 'kind' => 'layout', 'key' => '', 'component' => (string) $node['n'], 'label' => '' ];
+
+			foreach( array_diff_key( $was, $now ) as $key => $entry ) {
+
+				if( $entry['kind'] === 'image' ) {
+					if( in_array( $key, $pictured, true ) === true )
+						$lost[] = [ 'kind' => 'image', 'key' => $key, 'component' => $entry['component'], 'label' => (string) ( $state['slots'][$key]['label'] ?? $data['pictures'][$key]['label'] ?? '' ) ];
+
+					continue;
+				}
+
+				$said = array_filter( array_merge( (array) ( $state['texts'][$key] ?? [] ), is_array( $words[$key] ?? null ) === true ? $words[$key] : [] ), static fn( mixed $text ): bool => is_string( $text ) === true && trim( $text ) !== '' );
+
+				if( $said !== [] )
+					$lost[] = [ 'kind' => 'text', 'key' => $key, 'component' => $entry['component'], 'label' => mb_substr( trim( strip_tags( (string) ( $said[$locale] ?? reset( $said ) ) ) ), 0, 60 ) ];
+			}
+
+			// What the new template reads that the old one did not: the words of the block in every language of the site, and the places for its pictures
+			$native = \Nino\Locales::getNativeLocale( $appData );
+			$added = [];
+			$places = [];
+
+			foreach( Library::places( $block, $id, $template ) as $place ) {
+
+				if( isset( $was[$place['key']] ) === true )
+					continue;
+
+				if( $place['kind'] === 'image' ) {
+
+					if( isset( $block['images'][$place['name']] ) === true )
+						$places[$place['key']] = [ 'label' => $block['images'][$place['name']]['label'], 'width' => $block['images'][$place['name']]['width'], 'height' => $block['images'][$place['name']]['height'] ];
+
+					continue;
+				}
+
+				foreach( \Nino\Locales::getTextLocales( $appData ) as $code ) {
+
+					$text = $block['texts'][$code][$place['name']] ?? ( $code === $native ? ( $block['texts'][\Nino\Blocks::FALLBACK][$place['name']] ?? null ) : null );
+
+					if( is_string( $text ) === true )
+						$added[$place['key']][$code] = $text;
+				}
+			}
+
+			\Nino\Http::ok( $request, [
+				'node'			=> $made['node'],
+				'key'				=> $block['key'],
+				'variant'		=> $name,
+				'claim'			=> $claim,
+				'texts'			=> $added,
+				'pictures'	=> $places,
+				'lost'			=> $lost,
+				'known'			=> $block['known'],
+				'schemas'		=> Tree::schemas( $appData, [ $made['node'] ], $registry ),
+			] );
+		}
+
+		/**
+		 *	Where the blocks of the site are used: for each block and variant the page templates and the templates of a header or a footer that carry its marks, and the last state of
+		 *	each (see Library::uses()). The door is the one of the list of the blocks
+		 */
+		public static function apiBlockUses( array &$appData, array &$request ): void {
+
+			if( self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_DESIGN ) === null )
+				return;
+
+			\Nino\Http::ok( $request, [ 'uses' => Library::uses( $appData ) ] );
 		}
 
 		public static function apiKeys( array &$appData, array &$request ): void {
@@ -2018,7 +2116,7 @@ namespace Nino\Modules\Builder {
 			}
 
 			$key = \Nino\Admin\Admin::postString( $data, 'key' );
-			$block = Library::block( $appData, $key, Library::sideOf( $template ) );
+			$block = Library::block( $appData, $key, '', Library::sideOf( $template ) );
 
 			if( $block === null ) {
 				self::_fail( $request, [ 404, 'there is no such block', 'builder_block', [], 'key' ] );
@@ -2462,8 +2560,9 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The path the page is shown at: the address of the language of the view, or - for a frame - of the page the frame is opened from, else of the first page that chooses it, else of the
-		 *	first page: the draft of a frame is then drawn on a page that has the frame in it (see _host())
+		 *	The path the page is shown at: the address of the language of the view, or - for a frame - of the page the frame is opened from, else of the first page that chooses it, else of the first page;
+		 *	none of them is the page of the status 404, whose answer is the page that has no block in it: the draft of a frame is then drawn on a page that has the frame in it
+		 *	(see _host())
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$template
@@ -2478,16 +2577,27 @@ namespace Nino\Modules\Builder {
 
 			if( ( Store::named( $template )['frame'] ?? false ) === true ) {
 
+				// The page of the status 404 answers with the page that has no block in it: a tile is never drawn there, not even where the editor was opened from it
+				$answered = [];
+
+				foreach( $pages as $entry )
+					if( $entry['locked'] === 'not-found' )
+						$answered[$entry['template']] = true;
+
 				if( preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $page ) === 1 )
 					foreach( $pages as $entry )
-						if( $entry['template'] === 'page-'. $page )
+						if( $entry['template'] === 'page-'. $page && isset( $answered[$entry['template']] ) === false )
 							return $entry['path'];
 
 				foreach( Store::frameUsage( $appData, $locale )[$template] ?? [] as $use )
-					if( $use['last'] === false && $use['path'] !== '' )
+					if( $use['last'] === false && $use['path'] !== '' && isset( $answered[$use['template']] ) === false )
 						return $use['path'];
 
-				return $pages[0]['path'] ?? '/';
+				foreach( $pages as $entry )
+					if( isset( $answered[$entry['template']] ) === false )
+						return $entry['path'];
+
+				return '/';
 			}
 
 			foreach( $pages as $page )
@@ -2516,8 +2626,11 @@ namespace Nino\Modules\Builder {
 			$host = '';
 			$users = [];
 
+			// The page of the status 404 is no page a draft is drawn on, whether it chooses the frame or not (see _address())
+			$pages = array_values( array_filter( $pages, static fn( array $entry ): bool => $entry['locked'] !== 'not-found' ) );
+
 			foreach( Store::frameUsage( $appData, $locale )[$template] ?? [] as $use )
-				if( $use['last'] === false && $use['path'] !== '' )
+				if( $use['last'] === false && $use['path'] !== '' && in_array( $use['template'], array_column( $pages, 'template' ), true ) === true )
 					$users[] = $use['template'];
 
 			// The page the editor was opened from is the page of the preview, whether it chooses the frame or not: the frame is drawn in it
@@ -2582,7 +2695,7 @@ namespace Nino\Modules\Builder {
 			$registry = \Nino\Components::components( $appData );
 
 			return [ 'last' => self::_last( $appData, $template ), 'unback' => $state === null ? '' : self::_unbacked( $appData, $template, $state, $nodes, $level ), 'stamp' => $state === null ? '' : Store::stamp( $state ), 'tree' => $nodes, 'texts' => $state['texts'] ?? [], 'sources' => Tree::sources( $nodes, $registry, $template ), 'known' => Tree::known( $nodes, $registry ), 'slots' => array_keys( $state['slots'] ?? [] ), 'images' => Pictures::shown( $appData, $state['slots'] ?? [] ) ]
-				+ [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ) ] + ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? [ 'findings' => Tree::findings( $appData, $nodes ), 'variants' => Library::variants( $appData, $nodes, $registry ) ] : [] );
+				+ [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ) ] + ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? [ 'findings' => Tree::findings( $appData, $nodes ), 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ) ) ] : [] );
 		}
 
 		/**
@@ -2597,7 +2710,7 @@ namespace Nino\Modules\Builder {
 		 *
 		 *	@return 	array
 		 */
-		private static function _more( array &$appData, array $nodes, array $registry, int $level, string $locale ): array {
+		private static function _more( array &$appData, array $nodes, array $registry, int $level, string $locale, string $template ): array {
 
 			// What the lightbox of a component is drawn from - its kind, what it reads and what it offers - is the register's and is told to every step: it shows the account that may write the
 			// content the source to read and the content to write. The findings and the pages a link may go to are for the design
@@ -2610,7 +2723,7 @@ namespace Nino\Modules\Builder {
 				if( preg_match( '#^/(?:[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~-]+)*)?$#D', (string) $page['uri'] ) === 1 )
 					$links[] = [ 'uri' => (string) $page['uri'], 'name' => (string) ( $page['names'][$locale] ?? '' ) !== '' ? (string) $page['names'][$locale] : (string) $page['uri'] ];
 
-			return [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ), 'findings' => Tree::findings( $appData, $nodes ), 'links' => $links, 'variants' => Library::variants( $appData, $nodes, $registry ), 'titles' => self::_titles( $appData, $nodes ) ];
+			return [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ), 'findings' => Tree::findings( $appData, $nodes ), 'links' => $links, 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ) ), 'titles' => self::_titles( $appData, $nodes ) ];
 		}
 
 		/**

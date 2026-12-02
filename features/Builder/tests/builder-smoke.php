@@ -108,9 +108,9 @@ function builderSnapshot( array &$appData ): array {
  *
  *	@return 	array											'tree', 'texts' (what the block brings), 'inserted' (id => key), 'id', 'block'
  */
-function builderInsert( array &$appData, array $page, string $key, int $at, ?string $id = null ): array {
+function builderInsert( array &$appData, array $page, string $key, int $at, ?string $id = null, string $form = '' ): array {
 
-	[ , $block ] = builderCall( $appData, 'builder/block', [ 'key' => $key ] );
+	[ , $block ] = builderCall( $appData, 'builder/block', [ 'key' => $key, 'variant' => $form ] );
 	$registry = \Nino\Components::components( $appData );
 	$taken = Tree::taken( $page['tree'], $registry, array_merge( array_keys( $page['texts'] ), $page['slots'] ) );
 	$base = (string) preg_replace( '/-\d+$/', '', $block['id'] );
@@ -154,7 +154,7 @@ function builderInsert( array &$appData, array $page, string $key, int $at, ?str
 			$texts['/template/page-home/'. $scope. '/'. $slot['word']][$locale] = $words[$slot['name']];
 	}
 
-	return [ 'tree' => $tree, 'texts' => $texts, 'inserted' => [ $now => $key ], 'id' => $now, 'block' => $block ];
+	return [ 'tree' => $tree, 'texts' => $texts, 'inserted' => [ $now => $key. ( $form === '' ? '' : '/'. $form ) ], 'id' => $now, 'block' => $block ];
 }
 
 /**
@@ -1047,6 +1047,7 @@ $every = [
 	'builder/uses'		=> [ 'template' => 'page-home' ],
 	'builder/remove'	=> [ 'template' => 'page-home' ],
 	'builder/variant'	=> [ 'template' => 'page-home', 'tree' => $tree, 'at' => '1', 'name' => 'image-right' ],
+	'builder/blockuses'	=> [],
 ];
 
 ninoUser( $site, 'editor@example.com', [ '/_admin/elements/manage', '/_admin/text/manage' ] );
@@ -1287,6 +1288,41 @@ $told = $kept['/template/page-home/'. $long['id']. '/text']['de_DE'] ?? '';
 check( 'a block that was put in, saved and copied is saved again: its copy has the link and the words of the original, and the paragraphs a text was written in are kept the way its source keeps them',
 	$first === 200 && $second === 200 && ( $kept['/template/page-home/'. $copy['id']. '/link'] ?? [] ) === $kept['/template/page-home/'. $both['id']. '/link'] && substr_count( $told, '<p>' ) === 2 && str_contains( $told, '<strong>' ) === true );
 
+// a block that has variants is put in as the variant that was chosen in the dialog: the root carries the key of the block and the name of the variant - none for the form of block.tpl - what is saved
+// is the template of that variant, and a copy of the block keeps the marks
+\Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', (string) file_get_contents( __DIR__. '/fixtures/pages/page-home.tpl' ) );
+[ , $open ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+$right = builderInsert( $site, [ 'tree' => $open['tree'], 'texts' => $open['texts'], 'slots' => $open['slots'] ], 'split-image-text', builderAt( $open['tree'], 'start' ) + 2, null, 'image-right' );
+$bare = builderInsert( $site, [ 'tree' => $right['tree'], 'texts' => $open['texts'] + $right['texts'], 'slots' => $open['slots'] ], 'hero-full', builderAt( $right['tree'], $right['id'] ) + 2, null, 'plain' );
+$full = builderInsert( $site, [ 'tree' => $bare['tree'], 'texts' => $open['texts'] + $right['texts'] + $bare['texts'], 'slots' => $open['slots'] ], 'hero-full', builderAt( $bare['tree'], $bare['id'] ) + 2 );
+[ $variantsSaved ] = builderCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $full['tree'], 'texts' => $right['texts'] + $bare['texts'] + $full['texts'], 'inserted' => $right['inserted'] + $bare['inserted'] + $full['inserted'], 'base' => $open['stamp'] ] );
+$marks = [];
+
+foreach( Tree::read( $site, builderTreeSource( $site ) ) as $node )
+	if( isset( $node['n'] ) === true && Tree::marks( $node ) !== null )
+		$marks[(string) $node['a']['id']] = Tree::marks( $node );
+
+[ , $reopened ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+$copied = builderCopy( $site, $reopened, $right['id'] );
+[ $copySaved ] = builderCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $copied['tree'], 'texts' => $copied['texts'], 'slots' => $copied['slots'], 'base' => $reopened['stamp'] ] );
+$copyMarks = [];
+
+foreach( Tree::read( $site, builderTreeSource( $site ) ) as $node )
+	if( isset( $node['n'] ) === true && Tree::marks( $node ) !== null )
+		$copyMarks[(string) $node['a']['id']] = Tree::marks( $node );
+
+[ $tileOk ] = builderCall( $site, 'builder/tile', [ 'template' => 'page-home', 'key' => 'hero-full', 'variant' => 'plain' ] );
+[ $tileNone ] = builderCall( $site, 'builder/tile', [ 'template' => 'page-home', 'key' => 'hero-full', 'variant' => 'upside-down' ] );
+[ $blockNone ] = builderCall( $site, 'builder/block', [ 'key' => 'hero-full', 'variant' => 'upside-down' ] );
+
+check( 'a block that is put in as one of its variants carries the key of its block and the name of the variant at its root, and the one that is put in as block.tpl has no variant - saved, the page has the template of each, and the blocks are told by their marks when the page is opened',
+	$variantsSaved === 200 && ( $marks[$right['id']] ?? null ) === [ 'block' => 'split-image-text', 'variant' => 'image-right' ] && ( $marks[$bare['id']] ?? null ) === [ 'block' => 'hero-full', 'variant' => 'plain' ] && ( $marks[$full['id']] ?? null ) === [ 'block' => 'hero-full', 'variant' => '' ]
+	&& str_contains( builderTreeSource( $site ), '[section-wrap id="'. $bare['id']. '" block="hero-full" variant="plain" ground="dark" image="~background" dim height="100" picture="off"]' ) === true && str_contains( builderTreeSource( $site ), '[section-wrap id="'. $full['id']. '" block="hero-full" ground="dark"' ) === true
+	&& array_column( array_filter( $reopened['variants'], static fn( array $entry ): bool => ( $entry['key'] ?? '' ) === 'hero-full' ), 'current' ) === [ 'plain', '' ] && $tileOk === 200 && $tileNone === 404 && $blockNone === 404 );
+
+check( 'a copy of a block that was put in keeps its marks: the key of the block and the variant, whatever the id of the copy is',
+	$copySaved === 200 && ( $copyMarks[$copied['id']] ?? null ) === [ 'block' => 'split-image-text', 'variant' => 'image-right' ] && count( array_filter( $copyMarks, static fn( array $one ): bool => $one === [ 'block' => 'split-image-text', 'variant' => 'image-right' ] ) ) === 2 );
+
 // the rule: a new block is the block of its key and nothing else - each way round it is refused, and nothing is written
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', (string) file_get_contents( __DIR__. '/fixtures/pages/page-home.tpl' ) );
 \Nino\Text::put( $site, [ '/template/page-home/hero-5/title' => [ 'de_DE' => 'Alt' ] ] );
@@ -1509,8 +1545,8 @@ $same = true;
 
 foreach( array_keys( $offered ) as $key ) {
 
-	$block = \Nino\Modules\Builder\Library::block( $site, $key );
-	$draft = \Nino\Modules\Builder\Library::tile( $site, 'page-home', $key, 'de_DE' );
+	$block = \Nino\Modules\Builder\Library::block( $site, $key, '' );
+	$draft = \Nino\Modules\Builder\Library::tile( $site, 'page-home', $key, '', 'de_DE' );
 	$nodes = Tree::read( $site, (string) $draft['source'] );
 	$pictures = [];
 

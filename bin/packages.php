@@ -346,7 +346,7 @@ function packageFolders( string $root, string $kind ): array {
  *
  *	@param		array			$files				path => bytes
  *
- *	@return 	array										block key => [ 'json', 'tpl', 'texts', 'pictures' ]
+ *	@return 	array										block key => [ 'json', 'tpl', 'variants' (name => the template of variants/<name>.tpl), 'texts', 'pictures' ]
  */
 function packageBlocks( array $files ): array {
 
@@ -369,6 +369,8 @@ function packageBlocks( array $files ): array {
 			$blocks[$block]['json'] = $bytes;
 		else if( $name === 'block.tpl' )
 			$blocks[$block]['tpl'] = $bytes;
+		else if( count( $rest ) === 3 && $rest[1] === 'variants' && str_ends_with( $rest[2], '.tpl' ) === true )
+			$blocks[$block]['variants'][substr( $rest[2], 0, -4 )] = $bytes;
 		else if( count( $rest ) === 3 && $rest[1] === 'text' && str_ends_with( $rest[2], '.json' ) === true )
 			$blocks[$block]['texts'][substr( $rest[2], 0, -5 )] = $bytes;
 		else if( count( $rest ) === 3 && $rest[1] === 'images' )
@@ -477,7 +479,7 @@ function packageEntry( array &$appData, string $kind, string $key, array $files,
 
 	foreach( packageBlocks( $files ) as $block => $parts ) {
 
-		$read = \Nino\Blocks::validate( $appData, (string) $block, [ 'json' => (string) ( $parts['json'] ?? '' ), 'tpl' => (string) ( $parts['tpl'] ?? '' ), 'texts' => $parts['texts'] ?? [], 'pictures' => $parts['pictures'] ?? [] ] );
+		$read = \Nino\Blocks::validate( $appData, (string) $block, [ 'json' => (string) ( $parts['json'] ?? '' ), 'tpl' => (string) ( $parts['tpl'] ?? '' ), 'variants' => $parts['variants'] ?? [], 'texts' => $parts['texts'] ?? [], 'pictures' => $parts['pictures'] ?? [] ] );
 
 		if( is_string( $read ) === true ) {
 			$problems[] = $label. '/blocks/'. $block. ': '. $read;
@@ -488,6 +490,13 @@ function packageEntry( array &$appData, string $kind, string $key, array $files,
 			$problems[] = $label. '/blocks/'. $block. ': calls components of the features '. implode( ', ', $read['missing'] ). ', which this repository does not have';
 			continue;
 		}
+
+		// A variant is a template of its own: one that calls a component of a feature this repository does not have is no variant a package can offer
+		foreach( $read['variants'] as $name => $variant )
+			if( $variant['missing'] !== [] ) {
+				$problems[] = $label. '/blocks/'. $block. '/variants/'. $name. '.tpl: calls components of the features '. implode( ', ', $variant['missing'] ). ', which this repository does not have';
+				continue 2;
+			}
 
 		$required	= array_merge( $required, $read['features'] );
 		$blocks[]	= $block;

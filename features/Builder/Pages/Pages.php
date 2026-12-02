@@ -348,7 +348,7 @@ namespace Nino\Modules\Builder {
 			[ 'text' => $text, 'given' => $given, 'navs' => $navs, 'slug' => $slug ] = $form;
 
 			$template = 'page-'. $slug;
-			$block = $key === '' ? null : Library::block( $appData, $key );
+			$block = $key === '' ? null : Library::block( $appData, $key, '' );
 
 			if( $key !== '' && $block === null )
 				return [ 'failure' => [ 403, 'the block is none that is offered', 'builder_block', [], 'block' ] ];

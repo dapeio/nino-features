@@ -211,7 +211,7 @@ check( 'F304 T3. a field of the element is shown by the words the model gives it
 console.log( '\nF302. The section dialog' );
 
 check( 'F302 a. the dialog of a section names the look "Look" - its title says it is the section - and the long name only where a block variant stands beside it or the sheet says what each variant sets; the two buttons of the picture stand one under the other at the distance of buttons: the field of the file and the empty line of the answer take no row of the grid',
-	has( /rows\.push\( lookField\( rel, node, schema, ofBlock === true \|\| typeof S\.adapter\.note === 'function' \) \);/ ) === true && has( /const ofBlock = rel === 'root' && S\.frame === false && variantOfBlock\( rootAt\(\) \) !== undefined;/ ) === true
+	has( /rows\.push\( lookField\( rel, node, schema, ofBlock === true \|\| typeof S\.adapter\.note === 'function' \) \);/ ) === true && has( /const ofBlock = rel === 'root' && variantOfBlock\( rootAt\(\) \) !== undefined;/ ) === true
 	&& /\.builder-picture > \.builder-picture-file,\s*\.builder-picture > \.builder-picture-line:empty \{\s*display: none;/.test( sheet ) === true );
 
 console.log( '\nF301. The lightboxes of the properties' );

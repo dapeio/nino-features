@@ -124,6 +124,12 @@ check( 'both blocks are listed with the feature as their origin, without a missi
 check( 'a block needs no form of its own: with none defined the form it draws is the contact form the kernel falls back to',
 	\Nino\Form::forms( $appData )[0]['key'] === 'contact' && str_contains( $draw( \Nino\Blocks::get( $appData, 'contact-form' )['source'] ?? '' ), 'name="form" value="contact"' ) === true );
 
+$contact = \Nino\Blocks::get( $appData, 'contact-form' ) ?? [];
+$left = $contact['variants']['form-left'] ?? [];
+check( 'the contact form has the form with the form at the right as block.tpl and one variant, form-left: a label in both languages and a template that is block.tpl with the row turned, drawing the same form',
+	array_keys( $contact['variants'] ?? [] ) === [ 'form-left' ] && ( $contact['form']['de_DE'] ?? '' ) !== '' && ( $contact['form']['en_US'] ?? '' ) !== '' && ( $left['label']['de_DE'] ?? '' ) !== '' && ( $left['label']['en_US'] ?? '' ) !== '' && ( $left['missing'] ?? [ 'x' ] ) === []
+	&& ( $left['source'] ?? '' ) === str_replace( '[section-row gap="3"]', '[section-row gap="3" reverse="on"]', (string) ( $contact['source'] ?? '' ) ) && str_contains( $draw( (string) ( $left['source'] ?? '' ) ), 'name="form" value="contact"' ) === true );
+
 $demo = $group['demo'] ?? '';
 check( 'the demo of the group is read without a note and draws the component, in the two looks and without one', $demo !== '' && substr_count( $draw( $demo ), 'class="form-submit"' ) === 3 );
 check( 'the part is in the style bundle, in the layer of the components', str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.form-control' ) === true );

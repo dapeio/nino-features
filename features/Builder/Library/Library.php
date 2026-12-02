@@ -11,6 +11,9 @@ namespace Nino\Modules\Builder {
 		public const string KIND = 'builder-tile';
 		public const int TILES = 12;
 
+		// The folder below /images/template/ in which the pictures of the tiles are made, before the key of the block: tile-<key>, never the name of a page
+		public const string TILE_SPACE = 'tile-';
+
 		// The side of a page a block stands on, as the schema of its root says it (\Nino\Components::SIDES): the blocks of a header and of a footer are blocks too, and are no part of a page
 		public const string PAGE = 'page';
 
@@ -18,11 +21,13 @@ namespace Nino\Modules\Builder {
 		public const array GROUPS = [ 'intro', 'content', 'dynamic', 'trust', 'offer', 'action', 'contact' ];
 
 		/**
-		 *	The blocks of the dialog: each that \Nino\Blocks offers for a page - one that lacks the components of a feature that is off with the names of the features, to be shown grey
+		 *	The blocks of the dialog: each that \Nino\Blocks offers for a page - one that lacks the components of a feature that is off with the names of the features, to be shown grey. A block
+		 *	that has variants lists the forms it can be put in as: the template block.tpl first, under the label block.json gives it, then each variant that can be put in
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$side					page, header or footer
 		 *
-		 *	@return 	array											[ 'blocks' => [ key, name, description, category, origin, own, source, variants, off ], 'categories' => the words of the categories, in the order of the dialog ]
+		 *	@return 	array											[ 'blocks' => [ key, name, description, category, origin, own, source, variants, off ], 'categories' => the words of the categories, in the order of the dialog ] - variants: [ [ name, label ], ... ], the name '' for block.tpl, [] for a block without a choice
 		 */
 		public static function all( array &$appData, string $side = self::PAGE ): array {
 
@@ -31,7 +36,7 @@ namespace Nino\Modules\Builder {
 
 			foreach( \Nino\Blocks::all( $appData ) as $key => $block ) {
 
-				if( $block['side'] !== $side || ( ( $block['missing'] ?? [] ) === [] && self::block( $appData, (string) $key, $side ) === null ) )
+				if( $block['side'] !== $side || ( ( $block['missing'] ?? [] ) === [] && self::block( $appData, (string) $key, '', $side ) === null ) )
 					continue;
 
 				// A block that lacks the components of a feature that is off says which features: the entry is grey and is not put in
@@ -39,6 +44,10 @@ namespace Nino\Modules\Builder {
 
 				foreach( (array) ( $block['missing'] ?? [] ) as $feature )
 					$missing[] = isset( $features[$feature]['name'] ) === true ? $features[$feature]['name'] : (string) $feature;
+
+				// Only the form that needs it is grey: a block whose block.tpl lacks a feature is put in as a variant that lacks none
+				$forms = self::forms( $appData, (string) $key, $block, $side );
+				$open = array_filter( $forms, static fn( array $form ): bool => $form[2] === [] );
 
 				$list[] = [
 					'key'					=> (string) $key,
@@ -49,8 +58,8 @@ namespace Nino\Modules\Builder {
 					'origin'			=> self::_origin( $features, (string) $block['origin'], $block['label'] ?? null ),
 					'own'					=> (string) $block['origin'] === 'project',
 					'source'			=> (string) $block['origin'],
-					'variants'		=> count( (array) ( $block['alternatives'] ?? [] ) ),
-					'off'					=> $missing === [] ? null : $missing,
+					'variants'		=> $missing === [] || $open !== [] ? $forms : [],
+					'off'					=> $missing === [] || $open !== [] ? null : $missing,
 				];
 			}
 
@@ -128,50 +137,72 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	One block as it is put into a page: the root of its template laid out the way the kernel writes a template, what the calls of it are, the texts of it in every
-		 *	language it has and the places of its sources
+		 *	One block as it is put into a page: the root of its template - block.tpl or the template of a variant - laid out the way the kernel writes a template and carrying the marks
+		 *	of the block it is, what the calls of it are, the texts of it in every language it has and the places of its sources
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$key
-		 *	@param		string		$side				The side the block is of: the page, or the header or the footer for a frame
+		 *	@param		string		$variant			The name of the variant; '' for block.tpl
+		 *	@param		string		$side					The side the block is of: the page, or the header or the footer for a frame
 		 *
-		 *	@return 	array|null								[ 'key', 'id', 'tree', 'known', 'texts', 'slots' => [ [ name, scope, word, kind ] ], 'images' => name => [ placeholder, width, height, label ] ]; null for a key that \Nino\Blocks does not offer for a page
+		 *	@return 	array|null								[ 'key', 'variant', 'id', 'tree', 'known', 'texts', 'slots' => [ [ name, scope, word, kind ] ], 'images' => name => [ placeholder, width, height, label ] ]; null for a key that \Nino\Blocks does not offer for a page, for a variant it has not and for a form - block.tpl or a variant - that needs a feature that is off
 		 */
-		public static function block( array &$appData, string $key, string $side = self::PAGE ): ?array {
+		public static function block( array &$appData, string $key, string $variant, string $side = self::PAGE ): ?array {
 
 			$block = \Nino\Blocks::get( $appData, $key );
 
-			if( $block === null || $block['side'] !== $side || ( $block['missing'] ?? [] ) !== [] )
+			// A block whose block.tpl needs a feature that is off is no block to put in as it is; a variant of it that needs none is
+			if( $block === null || $block['side'] !== $side || ( $variant === '' && ( $block['missing'] ?? [] ) !== [] ) )
 				return null;
+
+			// A block whose block.tpl is missing is answered by the kernel without its texts, slots and source: a variant of it brings what it reads itself
+			$source = (string) ( $block['source'] ?? '' );
+			$read = is_array( $block['slots'] ?? null ) === true ? $block['slots'] : [];
+			$texts = is_array( $block['texts'] ?? null ) === true ? $block['texts'] : [];
+
+			if( $variant !== '' ) {
+
+				$one = $block['variants'][$variant] ?? null;
+
+				if( is_array( $one ) === false || ( $one['missing'] ?? [] ) !== [] || is_string( $one['source'] ?? null ) === false )
+					return null;
+
+				$source = $one['source'];
+				$read = $one['slots'];
+				$texts = $texts === [] && is_array( $one['texts'] ?? null ) === true ? $one['texts'] : $texts;
+			}
 
 			$root = null;
 
-			foreach( Tree::read( $appData, (string) $block['source'] ) as $node )
+			foreach( Tree::read( $appData, $source ) as $node )
 				if( isset( $node['n'] ) === true && $root === null )
 					$root = $node;
 
 			if( $root === null )
 				return null;
 
-			$tree = Tree::strip( \Nino\Markup::layout( [ $root ], 0 ) );
+			$registry = \Nino\Components::components( $appData );
+			$tree = Tree::strip( \Nino\Markup::layout( [ Tree::marked( $root, $registry, $key, $variant ) ], 0 ) );
 			$slots = [];
 
 			// A block is offered by one rule for where a link goes, whoever made it: a target in its tree or in a text a link of it reads that the rule does not take is no block to offer
-			$registry = \Nino\Components::components( $appData );
-
 			if( Tree::linksOk( $appData, $tree, $registry, false ) === false )
 				return null;
 
-			foreach( $block['slots'] as $slot )
+			foreach( $read as $slot )
 				if( $slot['kind'] === 'link' )
-					foreach( $block['texts'] as $words )
+					foreach( $texts as $words )
 						if( is_string( $words[$slot['name']] ?? null ) === true && Tree::linkTarget( $appData, $words[$slot['name']], false ) === false )
 							return null;
 
-			foreach( $block['slots'] as $slot )
+			foreach( $read as $slot )
 				$slots[] = [ 'name' => $slot['name'], 'scope' => $slot['scope'], 'word' => substr( (string) $slot['source'], 1 ), 'kind' => $slot['kind'] === 'image' ? 'image' : 'text' ];
 
-			return [ 'key' => $key, 'id' => $block['id'], 'tree' => $tree, 'known' => Tree::known( $tree, \Nino\Components::components( $appData ) ), 'texts' => $block['texts'], 'slots' => $slots, 'images' => $block['images'] ];
+			// The id of the root is the one its template gives it: the marks stand behind it
+			$idName = isset( $registry[$root['n']] ) === true ? Tree::idAttribute( $registry[$root['n']] ) : '';
+			$id = $idName === '' ? '' : (string) ( $root['a'][$idName] ?? '' );
+
+			return [ 'key' => $key, 'variant' => $variant, 'id' => $id, 'tree' => $tree, 'known' => Tree::known( $tree, $registry ), 'texts' => $texts, 'slots' => $slots, 'images' => $block['images'] ?? [] ];
 		}
 
 		/**
@@ -256,134 +287,197 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	Which block of the catalogue a block of a page is, for a block that has variants: a block that \Nino\Blocks offers for a page that has variants, whose places the tree has and
-		 *	whose calls it is - the rule of the Tree for a block that was put in, with the attributes left out. It is told from the tree; a request may only name which of the blocks of
-		 *	that form it put in, and only one of them is taken. Where several blocks have the form, the one put in this session is it, else the one whose root has the id of the block of the page - with the number of a copy - else the one whose
-		 *	variant the calls are in; where that does not decide and the blocks have variants of their own there is no
-		 *	answer, never the variants of a block the page does not have. A block with a call put in, taken out or named another, or another source, is none
+		 *	The forms a block has: block.tpl first, under the label block.json gives it, then each variant - what the one who puts a block in chooses from. A variant whose template
+		 *	needs a feature that is off - block.tpl as well - is listed with the keys of the features it lacks, to be shown grey and not chosen. A block that has no variant has no choice
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		array			$node					The root of a block of the page
-		 *	@param		array			$registry
-		 *	@param		array			$inserted			id of the root of a block put in this session => its key
+		 *	@param		string		$key
+		 *	@param		array			$block				As \Nino\Blocks::all() has it
+		 *	@param		string		$side
 		 *
-		 *	@return 	array|null								[ 'key', 'block' (as \Nino\Blocks::get() answers it), 'current' (the name of the variant, null where it is its own), 'items' => [ [ name, label ] ] ] - null where no block of the catalogue with variants is it
+		 *	@return 	array											[ [ name, label, missing ], ... ], the name '' for block.tpl, missing the keys of the features a variant lacks, [] for a form that can be put in; [] where the block has no variant
 		 */
-		public static function origin( array &$appData, array $node, array $registry, array $inserted = [] ): ?array {
+		public static function forms( array &$appData, string $key, array $block, string $side = self::PAGE ): array {
 
-			if( self::sideOfRoot( $appData, (string) ( $node['n'] ?? '' ) ) !== self::PAGE || isset( $node['a'] ) === false )
-				return null;
+			if( ( $block['variants'] ?? [] ) === [] )
+				return [];
 
-			$name = isset( $registry[$node['n']] ) === true ? Tree::idAttribute( $registry[$node['n']] ) : '';
-			$page = $name === '' ? '' : (string) ( $node['a'][$name] ?? '' );
-			$found = [];
+			$forms = [ [ '', $block['form'], array_values( (array) ( $block['missing'] ?? [] ) ) ] ];
 
-			foreach( \Nino\Blocks::all( $appData ) as $key => $listed ) {
+			foreach( $block['variants'] as $name => $variant ) {
 
-				if( ( $listed['alternatives'] ?? [] ) === [] || ( $listed['side'] ?? '' ) !== self::PAGE )
-					continue;
+				$lacks = array_values( (array) ( $variant['missing'] ?? [] ) );
 
-				$block = \Nino\Blocks::get( $appData, (string) $key );
-				$own = self::block( $appData, (string) $key );
-
-				if( $block === null || $own === null || \Nino\Blocks::variantsFit( $block, [ $node ] ) === false )
-					continue;
-
-				// The block is the block of the catalogue when its calls are the calls of the template with the same sources - what the attributes say, a look a person gave it
-				// among them, is no part of that: it is what the variants are about
-				if( Tree::likeBlock( self::_shape( $node, $registry ), self::_shape( $own['tree'][0], $registry ), $registry ) === false )
-					continue;
-
-				$found[(string) $key] = [ 'block' => $block, 'id' => (string) $own['id'] ];
+				if( $lacks !== [] || self::block( $appData, $key, (string) $name, $side ) !== null )
+					$forms[] = [ (string) $name, $variant['label'], $lacks ];
 			}
 
-			if( $found === [] )
-				return null;
-
-			// Blocks of one form are told apart by the block that was put in this very session, then by the id of the root - the one a block that is put in has, with the number of a copy -
-			// then by the one whose variant the calls are in. Where that does not decide and the blocks have variants of
-			// their own, no block is chosen: the variants of a block that the page does not have are worse than none
-			if( count( $found ) > 1 ) {
-
-				$hinted = $page !== '' && is_string( $inserted[$page] ?? null ) === true ? (string) $inserted[$page] : '';
-
-				if( $hinted !== '' && isset( $found[$hinted] ) === true )
-					$found = [ $hinted => $found[$hinted] ];
-				else {
-
-					// A block that is put in has the id of its root, or that with the number a copy has: the block whose root is the id itself comes first, then the one whose root it
-					// is with a number
-					$exact = array_filter( $found, static fn( array $one ): bool => $page !== '' && $page === $one['id'] );
-					$by = $exact !== [] ? $exact : array_filter( $found, static fn( array $one ): bool => $page !== '' && preg_match( '/^'. preg_quote( (string) preg_replace( '/-\d+$/', '', $one['id'] ), '/' ). '-\d+$/D', $page ) === 1 );
-
-					if( $by !== [] )
-						$found = $by;
-				}
-			}
-
-			if( count( $found ) > 1 ) {
-
-				$named = array_filter( $found, static fn( array $one ): bool => \Nino\Blocks::variantOf( $one['block'], [ $node ] ) !== null );
-				$pool = count( $named ) === 1 ? $named : ( $named === [] ? $found : $named );
-				$sets = array_unique( array_map( static fn( array $one ): string => (string) json_encode( $one['block']['alternatives'] ), $pool ) );
-
-				if( count( $pool ) > 1 && count( $sets ) > 1 )
-					return null;
-
-				$found = [ array_key_first( $pool ) => reset( $pool ) ];
-			}
-
-			$key = (string) array_key_first( $found );
-			$block = $found[$key]['block'];
-			$items = [];
-
-			foreach( $block['alternatives'] as $one => $variant )
-				$items[] = [ (string) $one, $variant['label'] ];
-
-			return [ 'key' => $key, 'block' => $block, 'current' => \Nino\Blocks::variantOf( $block, [ $node ] ), 'items' => $items ];
+			return $forms;
 		}
 
 		/**
-		 *	The blocks of a page that have a choice of variants, for the screen of the one who designs: where the block stands, which catalogue block it is, which variant it has
-		 *	and the names of the variants with their labels, in the order of the block
+		 *	The blocks of a page as the marks of their roots say it, for the screen of the one who designs: where the block stands and what it is. A root that carries the marks of a block the
+		 *	project has is that block in the variant its mark names, with the forms it can be put in; one whose block the project does not have is told so - no choice, the page stays as it is; one
+		 *	without marks was built by hand or before the marks were written: its own layout. Nothing is told from the form of the tree
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$nodes				The tree of the page
 		 *	@param		array			$registry
+		 *	@param		string		$side					The side the roots are of: the page, or the header or the footer for a frame
 		 *
-		 *	@return 	array											[ [ at, key, current, items => [ [ name, label ] ] ] ]
+		 *	@return 	array											[ [ at, state ('block', 'gone' or 'own'), and for the first two key, for 'block' name (locale => text), current (the variant, '' for block.tpl), items (as forms() has them), unknown (true where the mark names a variant the block has not) ] ]
 		 */
-		public static function variants( array &$appData, array $nodes, array $registry, array $inserted = [] ): array {
+		public static function shown( array &$appData, array $nodes, array $registry, string $side = self::PAGE ): array {
 
 			$out = [];
+			$listed = null;
 
-			foreach( $nodes as $at => $node )
-				if( isset( $node['n'] ) === true && ( $origin = self::origin( $appData, $node, $registry, $inserted ) ) !== null )
-					$out[] = [ 'at' => (int) $at, 'key' => $origin['key'], 'current' => $origin['current'], 'items' => $origin['items'] ];
+			foreach( $nodes as $at => $node ) {
+
+				if( isset( $node['n'] ) === false || self::sideOfRoot( $appData, (string) $node['n'] ) !== $side )
+					continue;
+
+				$marks = Tree::marks( $node );
+
+				if( $marks === null ) {
+					$out[] = [ 'at' => (int) $at, 'state' => 'own' ];
+					continue;
+				}
+
+				$listed ??= \Nino\Blocks::all( $appData );
+				$block = $listed[$marks['block']] ?? null;
+
+				if( $block === null || $block['side'] !== $side ) {
+					$out[] = [ 'at' => (int) $at, 'state' => 'gone', 'key' => $marks['block'] ];
+					continue;
+				}
+
+				$entry = [ 'at' => (int) $at, 'state' => 'block', 'key' => $marks['block'], 'name' => $block['name'], 'current' => $marks['variant'], 'items' => self::forms( $appData, $marks['block'], $block, $side ) ];
+
+				// A mark that names a variant the block has not is told so, and not shown as the word it is
+				if( $marks['variant'] !== '' && isset( $block['variants'][$marks['variant']] ) === false )
+					$entry['unknown'] = true;
+
+				$out[] = $entry;
+			}
 
 			return $out;
 		}
 
 		/**
-		 *	A block as the calls it is made of: every call with its source and nothing of its attributes but the id, which the rule for a block that was put in holds to its own form
+		 *	The root of a block of a page in another variant of its block: the tree of that template under the id the root has, with the marks of the block. What stands under the root is the template's;
+		 *	the id of the root and the ids inside it that begin with it are kept, so that a word that both templates read has the same key
 		 *
-		 *	@param		array			$node
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$node					The root of the page
 		 *	@param		array			$registry
+		 *	@param		string		$name					The variant, '' for block.tpl
+		 *	@param		string		$side					The side the block is of: the page, or the header or the footer for a frame
 		 *
-		 *	@return 	array
+		 *	@return 	array|string							[ 'node' => the new root, 'block' => as block() answers it for the variant, 'was' => the marks the root had ] - or why there is none: 'own' for a root that carries no marks or has no id, 'gone' for a block the project has not, 'variant' for a variant it has not
 		 */
-		private static function _shape( array $node, array $registry ): array {
+		public static function variant( array &$appData, array $node, array $registry, string $name, string $side = self::PAGE ): array|string {
 
-			$name = isset( $registry[$node['n'] ?? ''] ) === true ? Tree::idAttribute( $registry[$node['n']] ) : '';
+			$marks = Tree::marks( $node );
+			$idName = isset( $registry[$node['n'] ?? ''] ) === true ? Tree::idAttribute( $registry[$node['n']] ) : '';
+			$id = $idName === '' ? '' : (string) ( $node['a'][$idName] ?? '' );
 
-			$node['a'] = $name !== '' && isset( $node['a'][$name] ) === true ? [ $name => $node['a'][$name] ] : [];
+			if( $marks === null || $id === '' )
+				return 'own';
 
-			if( is_array( $node['c'] ?? null ) === true )
-				foreach( $node['c'] as $at => $inner )
-					if( isset( $inner['n'] ) === true )
-						$node['c'][$at] = self::_shape( $inner, $registry );
+			$listed = \Nino\Blocks::all( $appData )[$marks['block']] ?? null;
 
-			return $node;
+			if( $listed === null || $listed['side'] !== $side )
+				return 'gone';
+
+			$block = self::block( $appData, $marks['block'], $name, $side );
+
+			if( $block === null )
+				return 'variant';
+
+			return [ 'node' => Tree::renamed( $block['tree'][0], $registry, $block['id'], $id ), 'block' => $block, 'was' => $marks ];
+		}
+
+		/**
+		 *	What the pages and the frames of the site use: for each block and each of its variants the templates whose roots carry the marks - the page templates and the templates of the
+		 *	header and the footer as they stand, and the last state the Builder kept of each - so that a change to a block can say where it is in use. A root without marks is counted nowhere;
+		 *	nothing is told from the form of a tree. It reads what is on disk and writes nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											block => variant ('' for block.tpl) => [ 'pages' => how many page templates, 'frames' => how many templates of a header or a footer, 'last' => how many of them only in the last state, 'templates' => template => [ 'live' => bool, 'last' => bool ] ]
+		 */
+		public static function uses( array &$appData ): array {
+
+			$dir = \Nino\Filesystem::path( $appData, '/templates' );
+			$names = [];
+
+			foreach( $dir === '' ? [] : (array) glob( $dir. '/*.tpl' ) as $file ) {
+
+				$name = basename( (string) $file, '.tpl' );
+
+				if( is_link( (string) $file ) === false && Store::named( $name ) !== null )
+					$names[$name] = true;
+			}
+
+			$kept = \Nino\Filesystem::path( $appData, Store::PREVIOUS );
+
+			foreach( $kept === '' ? [] : (array) glob( $kept. '/*.php' ) as $file ) {
+
+				$name = basename( (string) $file, '.php' );
+
+				if( Store::named( $name ) !== null )
+					$names[$name] = true;
+			}
+
+			ksort( $names );
+			$found = [];
+
+			foreach( array_keys( $names ) as $name ) {
+
+				$live = \Nino\Filesystem::getFileContent( $appData, '/templates/'. $name. '.tpl', null );
+				$last = Store::previous( $appData, $name )['source'] ?? null;
+
+				foreach( [ 'live' => $live, 'last' => $last ] as $when => $source ) {
+
+					if( is_string( $source ) === false )
+						continue;
+
+					foreach( Tree::read( $appData, $source ) as $node ) {
+
+						$marks = isset( $node['n'] ) === true ? Tree::marks( $node ) : null;
+
+						// Only a key and a variant that are words like those of a block are counted: any other mark is under no block
+						if( $marks !== null && strlen( $marks['block'] ) <= \Nino\Components::NAME_LENGTH && preg_match( \Nino\Components::NAME, $marks['block'] ) === 1
+							&& ( $marks['variant'] === '' || ( strlen( $marks['variant'] ) <= \Nino\Components::NAME_LENGTH && preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $marks['variant'] ) === 1 ) ) )
+							$found[$marks['block']][$marks['variant']][$name][$when] = true;
+					}
+				}
+			}
+
+			$out = [];
+
+			foreach( $found as $block => $variants )
+				foreach( $variants as $variant => $templates ) {
+
+					$entry = [ 'pages' => 0, 'frames' => 0, 'last' => 0, 'templates' => [] ];
+
+					foreach( $templates as $name => $when ) {
+
+						$entry['templates'][$name] = [ 'live' => isset( $when['live'] ), 'last' => isset( $when['last'] ) ];
+						$entry[Store::side( $name ) === null ? 'pages' : 'frames'] += isset( $when['live'] ) ? 1 : 0;
+						$entry['last'] += isset( $when['live'] ) ? 0 : 1;
+					}
+
+					$out[$block][$variant] = $entry;
+				}
+
+			foreach( $out as $block => $variants )
+				ksort( $out[$block], SORT_STRING );
+
+			ksort( $out, SORT_STRING );
+
+			return $out;
 		}
 
 		/**
@@ -455,20 +549,22 @@ namespace Nino\Modules\Builder {
 
 		/**
 		 *	A tile of the dialog: the block alone, on a bare page that has the stylesheet of the site and nothing of the header or the footer, for a draft that is drawn
-		 *	small. The texts are those of the language of the view - or the English ones, where the block has none in it -, the pictures are the kernel's
+		 *	small. The texts are those of the language of the view - or the English ones, where the block has none in it -, the pictures are the kernel's. A picture the block has of its own
+		 *	is made for the tile under the name TILE_SPACE and the key of the block, a folder of its own: no page's folder holds a file of a tile, and the same picture is the same file
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$template			The page the dialog is on, whose place in the site the draft takes
 		 *	@param		string		$key
+		 *	@param		string		$variant			The variant that is drawn, '' for block.tpl
 		 *	@param		string		$locale
 		 *	@param		bool			$own					Whether the pictures a block has of its own are drawn - for the one who may put the block in
 		 *	@param		string		$side					The side the block is of: the page, or the header or the footer for a frame
 		 *
 		 *	@return 	array|null								[ 'template', 'source', 'fills', 'slots', 'locale' ], the draft; null for a key that \Nino\Blocks does not offer for a page
 		 */
-		public static function tile( array &$appData, string $template, string $key, string $locale, bool $own = false, string $side = self::PAGE ): ?array {
+		public static function tile( array &$appData, string $template, string $key, string $variant, string $locale, bool $own = false, string $side = self::PAGE ): ?array {
 
-			$block = self::block( $appData, $key, $side );
+			$block = self::block( $appData, $key, $variant, $side );
 
 			if( $block === null )
 				return null;
@@ -485,7 +581,7 @@ namespace Nino\Modules\Builder {
 					// The picture a block has of its own for a slot is the picture of the tile, for the one who may put the block in: made as the page makes it, under a name that comes of the bytes
 					$spec = $block['images'][$place['name']] ?? null;
 					$picture = $own === true && $spec !== null ? self::picture( $appData, $key, (string) $place['name'] ) : null;
-					$file = $picture === null ? false : Pictures::stageOwn( $appData, $place['key'], $picture, (int) $spec['width'], (int) $spec['height'] );
+					$file = $picture === null ? false : Pictures::stageOwn( $appData, $place['key'], $picture, (int) $spec['width'], (int) $spec['height'], '/template/'. self::TILE_SPACE. $key. '/'. $block['id']. '/'. $place['word'] );
 
 					if( $file !== false )
 						$slots[$place['key']] = [ 'label' => (string) ( $spec['label'][$locale] ?? reset( $spec['label'] ) ), 'width' => $spec['width'], 'height' => $spec['height'], 'filename' => $file ];

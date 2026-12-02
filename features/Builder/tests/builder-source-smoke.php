@@ -1118,18 +1118,24 @@ check( 'two pages made at the same moment under one address, '. $rounds. ' round
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nH. The variants of a block\n";
 
-// A page with three blocks of the catalogue that have variants - as the dialog puts them in: the template of the block, whatever its first line is
-$basis = ( \Nino\Features::get( $site, 'basis' )['dir'] ?? '' ). '/blocks';
-$blockTpl = static function( string $path ) use ( &$site ): string {
+// A page with three blocks of the catalogue that have variants - as the dialog puts them in: the root of a template with the marks of its block - and two roots that are none of those:
+// one that was built by hand and one whose block the project has not
+$put = static function( string $key, string $form = '' ) use ( &$site ): string {
 
-	// The block as it is put into a page: its root laid out the way the kernel writes a template, each call on a line of its own
-	foreach( Tree::read( $site, (string) file_get_contents( $path. '/block.tpl' ) ) as $node )
-		if( isset( $node['n'] ) === true )
-			return rtrim( \Nino\Markup::write( \Nino\Markup::layout( [ $node ], 0 ), \Nino\Components::containers( $site ) ) );
+	$block = \Nino\Modules\Builder\Library::block( $site, $key, $form );
 
-	return '';
+	return $block === null ? '' : rtrim( \Nino\Markup::write( $block['tree'], \Nino\Components::containers( $site ) ) );
 };
-\Nino\Filesystem::putFileContent( $site, '/templates/page-variants.tpl', "<!-- nino:template-name Variants -->\n[template /templates/html-header]\n". $blockTpl( $basis. '/split-image-text' ). "\n". $blockTpl( $basis. '/hero-full' ). "\n". $blockTpl( NINO_FEATURES_DIR. '/Collections/blocks/list-over-elements' ). "\n[template /templates/html-footer]\n" );
+$vSource = static fn( string $split, string $hero, string $list ): string => "<!-- nino:template-name Variants -->\n[template /templates/html-header]\n". $split. "\n". $hero. "\n". $list
+	. "\n[section-wrap id=\"own\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title text=\"Own\"]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]"
+	. "\n[section-wrap id=\"gone\" block=\"vanished\" variant=\"wide\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title text=\"Gone\"]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]"
+	. "\n[section-wrap id=\"odd\" block=\"hero-full\" variant=\"nonsense\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title text=\"Odd\"]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]"
+	. "\n[section-wrap id=\"badkey\" block=\"Bad Key\" variant=\"x y\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title text=\"Bad\"]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]\n[template /templates/html-footer]\n";
+
+// The page has a route, as a page that is saved must have: it is made by the Builder, and its template is written over
+ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
+$routed = sourceCall( $site, 'builder/create', [ 'names' => [ 'de_DE' => 'Variants', 'en_US' => 'Variants' ], 'addresses' => [ 'de_DE' => '/variants', 'en_US' => '/variants-en' ], 'navs' => [], 'block' => '' ] );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-variants.tpl', $vSource( $put( 'split-image-text' ), $put( 'hero-full' ), $put( 'list-over-elements' ) ) );
 $site['/nino/html/images']['/template/page-variants/split/picture'] = [ 'label' => 'Picture', 'width' => 1200, 'height' => 900, 'filename' => null ];
 $site['/nino/html/images']['/template/page-variants/hero/background'] = [ 'label' => 'Background', 'width' => 1920, 'height' => 1080, 'filename' => null ];
 
@@ -1145,16 +1151,26 @@ $atOf = static function( array $tree, string $id ): string {
 $splitAt = $atOf( $vTree, 'split' );
 $heroAt = $atOf( $vTree, 'hero' );
 $listAt = $atOf( $vTree, 'list' );
+$ownAt = $atOf( $vTree, 'own' );
+$goneAt = $atOf( $vTree, 'gone' );
+$oddAt = $atOf( $vTree, 'odd' );
+$badAt = $atOf( $vTree, 'badkey' );
 $told = [];
 
 foreach( $variantsOpen['variants'] ?? [] as $entry )
-	$told[$entry['key']] = [ (string) $entry['at'], $entry['current'], array_column( $entry['items'], 0 ) ];
+	$told[$entry['at']] = $entry;
 
-check( 'the open answer of the one who designs tells which blocks of the page have variants - by their place, the block of the catalogue they are, the variant they have now and the names in the order of the block, one block once - and no other block',
-	$status === 200 && $splitAt !== '' && $heroAt !== '' && $listAt !== '' && ( $told['split-image-text'] ?? null ) === [ $splitAt, 'image-left', [ 'image-left', 'image-right' ] ] && ( $told['hero-full'][1] ?? '' ) === 'image-full' && ( $told['hero-full'][2] ?? [] )[0] === 'image-full'
-	&& ( $told['list-over-elements'] ?? null ) === [ $listAt, 'plain', [ 'plain', 'offset', 'tinted' ] ] && count( $variantsOpen['variants'] ) === 3 && isset( $variantsOpen['variants'][0]['items'][0][1]['de_DE'], $variantsOpen['variants'][0]['items'][0][1]['en_US'] ) === true );
+check( 'the pages of the variants have a route', $routed[0] === 200 && ( $routed[1]['template'] ?? '' ) === 'page-variants' );
 
-$setVariant = static function( array $tree, string $at, string $name, array $more = [] ) use ( &$site ): array {
+check( 'the open answer of the one who designs tells each block of the page by the marks of its root - the place, the block of the catalogue, its name, the variant it has and the forms it has, the template first - a root without marks as its own layout, and one whose block the project has not as that, with its key',
+	$status === 200 && $splitAt !== '' && $heroAt !== '' && $listAt !== '' && $ownAt !== '' && $goneAt !== '' && $oddAt !== '' && $badAt !== '' && count( $told ) === 7
+	&& array_intersect_key( $told[(int) $splitAt], [ 'state' => 1, 'key' => 1, 'current' => 1, 'items' => 1 ] ) === [ 'state' => 'block', 'key' => 'split-image-text', 'current' => '', 'items' => [ [ '', $told[(int) $splitAt]['items'][0][1], [] ], [ 'image-right', $told[(int) $splitAt]['items'][1][1], [] ] ] ]
+	&& array_column( $told[(int) $heroAt]['items'], 0 ) === [ '', 'image-compact', 'plain' ] && array_column( $told[(int) $listAt]['items'], 0 ) === [ '', 'offset', 'tinted' ] && $told[(int) $heroAt]['current'] === ''
+	&& isset( $told[(int) $splitAt]['name']['de_DE'], $told[(int) $splitAt]['name']['en_US'], $told[(int) $splitAt]['items'][0][1]['de_DE'], $told[(int) $splitAt]['items'][1][1]['en_US'] ) === true
+	&& $told[(int) $ownAt] === [ 'at' => (int) $ownAt, 'state' => 'own' ] && $told[(int) $goneAt] === [ 'at' => (int) $goneAt, 'state' => 'gone', 'key' => 'vanished' ]
+	&& ( $told[(int) $oddAt]['unknown'] ?? false ) === true && $told[(int) $oddAt]['current'] === 'nonsense' && isset( $told[(int) $heroAt]['unknown'] ) === false && $told[(int) $badAt]['state'] === 'gone' );
+
+$choose = static function( array $tree, string $at, string $name, array $more = [] ) use ( &$site ): array {
 	return sourceCall( $site, 'builder/variant', [ 'template' => 'page-variants', 'tree' => $tree, 'at' => $at, 'name' => $name ] + $more );
 };
 $flat = static function( array $nodes ) use ( &$flat ): array {
@@ -1167,140 +1183,155 @@ $flat = static function( array $nodes ) use ( &$flat ): array {
 
 	return $out;
 };
+$template = static function( string $key, string $variant, string $id ) use ( &$site ): array {
+
+	$block = \Nino\Modules\Builder\Library::block( $site, $key, $variant );
+
+	return \Nino\Modules\Builder\Tree::renamed( $block['tree'][0], \Nino\Components::components( $site ), $block['id'], $id );
+};
 $before = sourceSnapshot( $site );
-[ $setStatus, $set ] = $setVariant( $vTree, $splitAt, 'image-right' );
-$row = $set['node']['c'][1]['a'] ?? [];
+[ $setStatus, $set ] = $choose( $vTree, $splitAt, 'image-right' );
 $treeRight = $vTree;
 $treeRight[(int) $splitAt] = $set['node'] ?? [];
-$withoutReverse = $set['node'] ?? [];
-unset( $withoutReverse['c'][1]['a']['reverse'] );
-[ , $backSet ] = $setVariant( $treeRight, $splitAt, 'image-left' );
-[ , $previewRight ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $treeRight, 'texts' => [] ] );
+[ $backStatus, $backSet ] = $choose( $treeRight, $splitAt, '' );
+[ , $previewRight ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $treeRight, 'texts' => [], 'inserted' => [ 'split' => 'split-image-text/image-right' ] ] );
 $rightNow = array_column( array_filter( $previewRight['variants'] ?? [], static fn( array $entry ): bool => $entry['key'] === 'split-image-text' ), 'current' );
 
-check( 'a variant is set by the server from the block it finds in the tree: the row of the picture gets reverse - and nothing else of the page changes, the texts, the sources and the children stay to the letter - the draft that comes of it is told as the variant, and the first variant gives back the tree it began with; nothing is written',
-	$setStatus === 200 && ( $row['reverse'] ?? '' ) === 'on' && $flat( [ $withoutReverse ] ) === $flat( [ $vTree[(int) $splitAt] ] ) && ( $set['variant'] ?? '' ) === 'image-right' && $rightNow === [ 'image-right' ] && ( $backSet['node'] ?? null ) === $vTree[(int) $splitAt] && sourceSnapshot( $site ) === $before );
+check( 'a variant is set by the server from the marks of the root: the root of the template of the variant, under the id the root has and with the marks of the block and the variant - the row of the picture has reverse - the draft that comes of it is told as that variant, the form of block.tpl gives back the tree the page began with, and nothing is written',
+	$setStatus === 200 && ( $set['node']['a']['block'] ?? '' ) === 'split-image-text' && ( $set['node']['a']['variant'] ?? '' ) === 'image-right' && ( $set['node']['c'][1]['a']['reverse'] ?? '' ) === 'on' && $flat( [ $set['node'] ] ) === $flat( [ $template( 'split-image-text', 'image-right', 'split' ) ] )
+	&& ( $set['variant'] ?? '' ) === 'image-right' && ( $set['claim'] ?? '' ) === 'split-image-text/image-right' && $rightNow === [ 'image-right' ] && $backStatus === 200 && $flat( [ $backSet['node'] ?? [] ] ) === $flat( [ $vTree[(int) $splitAt] ] ) && ( $backSet['claim'] ?? '' ) === 'split-image-text'
+	&& ( $set['lost'] ?? null ) === [] && sourceSnapshot( $site ) === $before );
+
+// the root keeps the id it has, whatever the template calls its own: a block with the number of a copy keeps it, and every id inside that begins with the id of the root begins with the same
+$numbered = $vTree;
+$numbered[(int) $splitAt]['a']['id'] = 'split-2';
+[ $numberedStatus, $numberedSet ] = $choose( $numbered, $splitAt, 'image-right' );
+
+check( 'a variant is put in under the id the root has: the root of a copy, split-2, stays split-2 - the template names its root split - and carries the marks of the variant',
+	$numberedStatus === 200 && ( $numberedSet['node']['a']['id'] ?? '' ) === 'split-2' && $flat( [ $numberedSet['node'] ?? [] ] ) === $flat( [ $template( 'split-image-text', 'image-right', 'split-2' ) ] ) && ( $numberedSet['node']['a']['variant'] ?? '' ) === 'image-right' );
 
 // the draft that comes of a variant is held to the rule of the step: a tree that holds markup the one who designs may not write is refused with the markup's own code, whatever the variant
 $withMarkup = $vTree;
 $withMarkup[(int) $listAt]['c'][] = [ 'n' => 'html', 's' => '', 'a' => [], 'c' => [ [ 't' => '<b>x</b>' ] ] ];
-[ $markupStatus, $markupBody ] = $setVariant( $withMarkup, $splitAt, 'image-right' );
+[ $markupStatus, $markupBody ] = $choose( $withMarkup, $splitAt, 'image-right' );
 
 check( 'a variant that is asked for in a draft that holds markup the step may not write is refused by the rule of the draft - 403, the code of the markup - and gives no tree', $markupStatus === 403 && ( $markupBody['code'] ?? '' ) === 'builder_refused_html' && isset( $markupBody['node'] ) === false );
 
-// every variant of every block of the page that has some can be set and is known again - the choice is the same as a person makes by hand
+// every form of every block of the page that has some can be set and is told by its marks
 $all = [];
 
 foreach( $variantsOpen['variants'] ?? [] as $entry )
-	foreach( $entry['items'] as [ $name ] ) {
-		[ $one, $made ] = $setVariant( $vTree, (string) $entry['at'], $name );
+	foreach( $entry['items'] ?? [] as [ $name ] ) {
+		[ $one, $made ] = $choose( $vTree, (string) $entry['at'], $name );
 		$made = $made['node'] ?? [];
 		$copy = $vTree;
 		$copy[(int) $entry['at']] = $made;
-		[ , $answer ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $copy, 'texts' => [] ] );
+		[ , $answer ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $copy, 'texts' => [], 'inserted' => [ (string) $made['a']['id'] => $entry['key']. ( $name === '' ? '' : '/'. $name ) ] ] );
 		$now = array_values( array_filter( $answer['variants'] ?? [], static fn( array $other ): bool => $other['at'] === $entry['at'] ) );
-		$all[$entry['key']. ' '. $name] = $one === 200 && ( $now[0]['current'] ?? null ) === $name && ( $made['a']['id'] ?? '' ) === ( $vTree[(int) $entry['at']]['a']['id'] ?? '' );
+		$marked = $name === '' ? isset( $made['a']['variant'] ) === false : ( $made['a']['variant'] ?? '' ) === $name;
+		$all[$entry['key']. ' '. $name] = $one === 200 && ( $now[0]['current'] ?? null ) === $name && ( $made['a']['id'] ?? '' ) === ( $vTree[(int) $entry['at']]['a']['id'] ?? '' ) && ( $made['a']['block'] ?? '' ) === $entry['key'] && $marked === true;
 	}
 
-check( 'each variant of each block of the page - the picture at either side, the hero in three, the list on three grounds - is set and is the variant that is told for the draft afterwards: '. count( $all ). ' of them', count( $all ) === 8 && array_filter( $all, static fn( bool $ok ): bool => $ok === false ) === [] );
+check( 'each form of each block of the page - the picture at either side, the hero in three, the list on three grounds - is set and is the variant that is told for the draft afterwards: '. count( $all ). ' of them', count( $all ) === 8 && array_filter( $all, static fn( bool $ok ): bool => $ok === false ) === [] );
 
-// what a request names is the place of the block and the name of the variant, and nothing else: another block, another set or a key of the catalogue it brings is not read
-[ $other ] = $setVariant( $vTree, $splitAt, 'image-right', [ 'key' => 'hero-full', 'block' => [ 'alternatives' => [ 'image-right' => [ 'set' => [ 'root' => [ 'ground' => 'dark' ] ] ] ] ], 'set' => [ 'root' => [ 'ground' => 'dark' ] ], 'origin' => 'hero-full' ] );
-[ , $same ] = $setVariant( $vTree, $splitAt, 'image-right', [ 'key' => 'hero-full', 'set' => [ 'root' => [ 'ground' => 'dark' ] ] ] );
+// what a request names is the place of the block and the name of the variant, and nothing else: another block or a key of the catalogue it brings is not read
+[ $other ] = $choose( $vTree, $splitAt, 'image-right', [ 'key' => 'hero-full', 'block' => 'hero-full', 'variant' => 'plain', 'origin' => 'hero-full' ] );
+[ , $same ] = $choose( $vTree, $splitAt, 'image-right', [ 'key' => 'hero-full', 'block' => 'hero-full' ] );
 
-check( 'a request that brings the key of a block, a set of attributes or a block of its own is answered as one that does not: the block and its variants are the catalogue\'s, told from the tree', $other === 200 && ( $same['node'] ?? null ) === ( $set['node'] ?? 0 ) );
+check( 'a request that brings the key of a block or a block of its own is answered as one that does not: the block and its variants are the marks of the root\'s and the catalogue\'s', $other === 200 && ( $same['node'] ?? null ) === ( $set['node'] ?? 0 ) );
 
 $tries = [
-	'a name no block has'							=> [ $splitAt, 'upside-down' ],
-	'a variant of another block'		=> [ $splitAt, 'image-compact' ],
-	'no name'												=> [ $splitAt, '' ],
-	'a name that is no word'				=> [ $splitAt, 'image-right"] [html]' ],
-	'a block that has no variants'	=> [ (string) array_key_first( array_filter( $vTree, static fn( array $node ): bool => ( $node['n'] ?? '' ) === 'template' ) ), 'image-right' ],
-	'a place that is none'					=> [ '99', 'image-right' ],
-	'a place that is no number'			=> [ 'root', 'image-right' ],
-	'a place with a sign'						=> [ '-1', 'image-right' ],
+	'a name no block has'							=> [ $splitAt, 'upside-down', 403, 'builder_variant' ],
+	'a variant of another block'		=> [ $splitAt, 'image-compact', 403, 'builder_variant' ],
+	'a name that is no word'				=> [ $splitAt, 'image-right"] [html]', 403, 'builder_variant' ],
+	'a root without marks'					=> [ $ownAt, 'image-right', 403, 'builder_variant_own' ],
+	'a block the project has not'		=> [ $goneAt, 'wide', 403, 'builder_variant_gone' ],
+	'a call that is no block'				=> [ (string) array_key_first( array_filter( $vTree, static fn( array $node ): bool => ( $node['n'] ?? '' ) === 'template' ) ), 'image-right', 403, '' ],
+	'a place that is none'					=> [ '99', 'image-right', 400, 'builder_place' ],
+	'a place that is no number'			=> [ 'root', 'image-right', 400, 'builder_place' ],
+	'a place with a sign'						=> [ '-1', 'image-right', 400, 'builder_place' ],
 ];
 $answers = [];
 
-foreach( $tries as $label => [ $place, $name ] )
-	$answers[$label] = $setVariant( $vTree, $place, $name )[0];
+foreach( $tries as $label => [ $place, $name, $code, $why ] ) {
+	[ $one, $body ] = $choose( $vTree, $place, $name );
+	$answers[$label] = $one === $code && ( $why === '' || ( $body['code'] ?? '' ) === $why ) && isset( $body['node'] ) === false;
+}
 
-check( 'a name no block has, the variant of another block, no name, a name that is no word, a block that has no variants and a place that is none are refused - 403 for the name and the block, 400 for the place - and nothing is written',
-	array_values( $answers ) === [ 403, 403, 403, 403, 403, 400, 400, 400 ] && sourceSnapshot( $site ) === $before );
+check( 'a name no block has, the variant of another block, a name that is no word, a root without marks, a block the project has not, a call that is no block and a place that is none are refused - 403 for the block and its name with the code that says which, 400 for the place - and nothing is written',
+	array_filter( $answers, static fn( bool $ok ): bool => $ok === false ) === [] && count( $answers ) === 9 && sourceSnapshot( $site ) === $before );
 
-// a block that was rebuilt is none whose variants are told: a row put in, a call taken out and a component of another name each end the choice - at the server, whatever the screen shows
+// the page that is left as it is: a root whose block the project has not is saved as it stands and keeps its marks, the root without marks gets none, and a switch of another block does not touch them
+$retext = static function( array $node, string $text ) use ( &$retext ): array {
+
+	if( ( $node['n'] ?? '' ) === 'section-title' ) {
+		$node['a']['text'] = $text;
+		return $node;
+	}
+
+	foreach( $node['c'] ?? [] as $at => $inner )
+		if( isset( $inner['n'] ) === true && ( $changed = $retext( $inner, $text ) ) !== $inner ) {
+			$node['c'][$at] = $changed;
+			return $node;
+		}
+
+	return $node;
+};
+$edited = $vTree;
+$edited[(int) $ownAt] = $retext( $vTree[(int) $ownAt], 'Own x' );
+$edited[(int) $goneAt] = $retext( $vTree[(int) $goneAt], 'Gone x' );
+[ $stay ] = sourceCall( $site, 'builder/save', [ 'template' => 'page-variants', 'tree' => $edited, 'texts' => [], 'base' => $variantsOpen['stamp'] ] );
+$staySource = (string) file_get_contents( $sandbox. '/private/templates/page-variants.tpl' );
+
+check( 'a page with a root that names a block the project has not and one without marks is saved: what was changed in them is written, the marks of the one are kept to the letter, the other gets none, and the blocks that carry marks are as they were',
+	$stay === 200 && str_contains( $staySource, "[section-wrap id=\"gone\" block=\"vanished\" variant=\"wide\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title text=\"Gone x\"]" ) === true && str_contains( $staySource, "[section-wrap id=\"own\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title text=\"Own x\"]" ) === true
+	&& str_contains( $staySource, $put( 'split-image-text' ) ) === true && str_contains( $staySource, $put( 'hero-full' ) ) === true && str_contains( $staySource, $put( 'list-over-elements' ) ) === true );
+sourceCall( $site, 'builder/restore', [ 'template' => 'page-variants' ] );
+$staySource = (string) file_get_contents( $sandbox. '/private/templates/page-variants.tpl' );
+
+// a block that was rebuilt by hand - a row put in, a call taken out, a component of another name - keeps what its marks say: the marks are not told from the form, and the choice can still be set
 $rebuilt = [
 	'a row put in'					=> static function( array $node ): array { $node['c'][] = [ 'n' => 'section-row', 's' => '', 'a' => [], 'c' => [] ]; return $node; },
 	'the row taken out'			=> static function( array $node ): array { $node['c'] = [ $node['c'][0] ]; return $node; },
-	'another component'			=> static function( array $node ): array { $node['c'][1]['n'] = 'section-wrap'; return $node; },
-	'a source changed'			=> static function( array $node ): array {
-
-		$walk = static function( array $list ) use ( &$walk ): array {
-
-			foreach( $list as $at => $inner )
-				if( isset( $inner['n'] ) === true ) {
-
-					if( $inner['n'] === 'section-title' ) {
-						$list[$at]['s'] = '~other';
-						return $list;
-					}
-
-					if( is_array( $inner['c'] ?? null ) === true && ( $changed = $walk( $inner['c'] ) ) !== $inner['c'] ) {
-						$list[$at]['c'] = $changed;
-						return $list;
-					}
-				}
-
-			return $list;
-		};
-		$node['c'] = $walk( $node['c'] );
-
-		return $node;
-	},
-	'a column taken out'		=> static function( array $node ): array {
-
-		$cols = array_keys( array_filter( $node['c'][1]['c'], static fn( array $inner ): bool => ( $inner['n'] ?? '' ) === 'section-col' ) );
-		unset( $node['c'][1]['c'][end( $cols )], $node['c'][1]['c'][end( $cols ) - 1] );
-		$node['c'][1]['c'] = array_values( $node['c'][1]['c'] );
-
-		return $node;
-	},
+	'the row set by hand'		=> static function( array $node ): array { $node['c'][1]['a']['gap'] = '4'; return $node; },
+	'the ground of the root'	=> static function( array $node ): array { $node['a']['ground'] = 'dark'; return $node; },
 ];
-$refused = [];
+$kept = [];
 
 foreach( $rebuilt as $label => $make ) {
 	$tree = $vTree;
 	$tree[(int) $splitAt] = $make( $tree[(int) $splitAt] );
-	$refused[$label] = [ $setVariant( $tree, $splitAt, 'image-right' )[0], array_column( sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $tree, 'texts' => [] ] )[1]['variants'] ?? [], 'key' ) ];
+	$answer = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $tree, 'texts' => [] ] )[1]['variants'] ?? [];
+	$entry = array_values( array_filter( $answer, static fn( array $one ): bool => $one['key'] === 'split-image-text' ) );
+	[ $reset, $replaced ] = $choose( $tree, $splitAt, 'image-right' );
+	$kept[$label] = count( $entry ) === 1 && $entry[0]['current'] === '' && $reset === 200 && $flat( [ $replaced['node'] ?? [] ] ) === $flat( [ $template( 'split-image-text', 'image-right', 'split' ) ] );
 }
 
-check( 'a block that was rebuilt - a row put in, a call taken out, a component of another name, a source changed, a column taken out - has no choice of variants and cannot be set: 403, and the preview does not list it',
-	array_column( $refused, 0 ) === [ 403, 403, 403, 403, 403 ] && array_filter( $refused, static fn( array $pair ): bool => in_array( 'split-image-text', $pair[1], true ) === true ) === [] && sourceSnapshot( $site ) === $before );
+check( 'a block that was rebuilt by hand - a row put in or taken out, the row set by hand, the ground of the root - is still the block and variant its marks say, and a variant that is set replaces what stands under the root',
+	array_filter( $kept, static fn( bool $ok ): bool => $ok === false ) === [] && count( $kept ) === 4 );
 
-// a change by hand that is none of the variants is its own: the block keeps its choice - the names are told - and says so with null, until a variant is set, which takes the change back
-$handmade = $vTree;
-$handmade[(int) $splitAt]['c'][1]['a']['reverse'] = 'off m:on';
-[ , $handAnswer ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $handmade, 'texts' => [] ] );
-$hand = array_values( array_filter( $handAnswer['variants'] ?? [], static fn( array $entry ): bool => $entry['key'] === 'split-image-text' ) );
-[ $handStatus, $handSet ] = $setVariant( $handmade, $splitAt, 'image-left' );
+// the source of the page laid out afresh - spaces for tabs, the root on one line - tells the same blocks: nothing is told from the way the source is written
+$reindented = str_replace( "\t", '  ', (string) file_get_contents( $sandbox. '/private/templates/page-variants.tpl' ) );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-variants.tpl', $reindented );
+[ , $reOpen ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-variants' ] );
+$kinds = array_map( static fn( array $entry ): array => array_intersect_key( $entry, [ 'state' => 1, 'key' => 1, 'current' => 1 ] ), $reOpen['variants'] ?? [] );
 
-$ground = $vTree;
-$ground[(int) $splitAt]['a']['ground'] = 'dark';
-[ , $groundAnswer ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $ground, 'texts' => [] ] );
-$kept = array_values( array_filter( $groundAnswer['variants'] ?? [], static fn( array $entry ): bool => $entry['key'] === 'split-image-text' ) );
-
-check( 'a block that was changed by hand into none of its variants is told with no variant, its choices are still told, and a variant that is set takes the change back to the template - and a look that no variant names, the ground of the section, keeps the choice and the variant it has',
-	count( $kept ) === 1 && $kept[0]['current'] === 'image-left' && count( $hand ) === 1 && $hand[0]['current'] === null && array_column( $hand[0]['items'], 0 ) === [ 'image-left', 'image-right' ] && $handStatus === 200 && ( $handSet['node'] ?? null ) === $vTree[(int) $splitAt] );
+check( 'a page whose source was laid out afresh by hand - the tabs are spaces - is told the same: the same blocks, the same variants',
+	$reindented !== $staySource && count( $kinds ) === 7 && array_column( $kinds, 'key' ) === array_column( $variantsOpen['variants'], 'key' ) && array_column( $kinds, 'current' ) === array_column( $variantsOpen['variants'], 'current' ) );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-variants.tpl', $staySource );
 
 // the rights: the content step has no choice of variants, in no answer, and every action that sets one is a 403 for it
 ninoUser( $site, 'variants-content@example.com', [ '/_admin/builder/manage', '/_admin/builder/content/*' ] );
 $before = sourceSnapshot( $site );
 [ , $contentOpen ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-variants' ] );
 [ , $contentPreview ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $vTree, 'texts' => [] ] );
-[ $contentStatus, $contentBody ] = $setVariant( $vTree, $splitAt, 'image-right' );
+[ $contentStatus, $contentBody ] = $choose( $vTree, $splitAt, 'image-right' );
+$contentMarks = sourceCall( $site, 'builder/blockuses' );
+[ $contentSwitched ] = sourceCall( $site, 'builder/save', [ 'template' => 'page-variants', 'tree' => $treeRight, 'texts' => [], 'inserted' => [ 'split' => 'split-image-text/image-right' ], 'base' => $contentOpen['stamp'] ?? '' ] );
+[ $contentMarked ] = sourceCall( $site, 'builder/save', [ 'template' => 'page-variants', 'tree' => $treeRight, 'texts' => [], 'base' => $contentOpen['stamp'] ?? '' ] );
 
-check( 'the one who may only write the content is told of no variants - not in the open answer, not in a preview - and is refused by the action that sets one: 403, the level, and nothing is written',
-	isset( $contentOpen['variants'] ) === false && isset( $contentPreview['variants'] ) === false && $contentStatus === 403 && ( $contentBody['code'] ?? '' ) === 'builder_level' && sourceSnapshot( $site ) === $before );
+check( 'the one who may only write the content is told of no variants - not in the open answer, not in a preview - and is refused by the action that sets one and the one that finds where the blocks are used: 403, the level - and a save that changes the marks of a root is refused as a change of the build; nothing is written',
+	isset( $contentOpen['variants'] ) === false && isset( $contentPreview['variants'] ) === false && $contentStatus === 403 && ( $contentBody['code'] ?? '' ) === 'builder_level' && $contentMarks[0] === 403 && $contentSwitched === 403 && $contentMarked === 403 && sourceSnapshot( $site ) === $before );
 
 // the title of a type of elements that a loop of the page shows is told to every step, and no other title: the one who only writes the content reads "Services" where the loop says /services
 \Nino\Elements::insertElementType( $site, '/unused-type', [ 'title' => [ 'type' => 'string' ] ] );
@@ -1314,55 +1345,239 @@ check( 'the answer of an opened page tells the one who may only write the conten
 
 ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
 
-// the tile of the dialog is one for each block and says how many variants it has
+// the tile of the dialog is one for each block and offers its forms: the template first, and each variant that can be put in
 [ , $listed ] = sourceCall( $site, 'builder/blocks' );
-$tiles = array_column( $listed['blocks'] ?? [], 'variants', 'key' );
+$tiles = array_map( static fn( array $forms ): array => array_column( $forms, 0 ), array_column( $listed['blocks'] ?? [], 'variants', 'key' ) );
 $keys = array_column( $listed['blocks'] ?? [], 'key' );
+$plain = array_diff_key( $tiles, [ 'split-image-text' => 1, 'hero-full' => 1, 'list-over-elements' => 1 ] );
+$labelled = array_column( $listed['blocks'] ?? [], 'variants', 'key' )['hero-full'] ?? [];
 
-check( 'the dialog lists one tile for each block - a block with variants is not listed once for each - and the tile has the number of its variants, none where it has none',
-	count( $keys ) === count( array_unique( $keys ) ) && ( $tiles['split-image-text'] ?? -1 ) === 2 && ( $tiles['hero-full'] ?? -1 ) === 3 && ( $tiles['list-over-elements'] ?? -1 ) === 3 && ( $tiles['hero-simple'] ?? $tiles[array_key_first( array_diff_key( $tiles, [ 'split-image-text' => 1, 'hero-full' => 1, 'list-over-elements' => 1 ] ) ) ?? ''] ?? 0 ) === 0 );
+check( 'the dialog lists one tile for each block - a block with variants is not listed once for each - and the tile has the forms of its block, the template first, none where the block has none, each with a label in both languages',
+	count( $keys ) === count( array_unique( $keys ) ) && ( $tiles['split-image-text'] ?? [] ) === [ '', 'image-right' ] && ( $tiles['hero-full'] ?? [] ) === [ '', 'image-compact', 'plain' ] && ( $tiles['list-over-elements'] ?? [] ) === [ '', 'offset', 'tinted' ]
+	&& $plain !== [] && array_filter( $plain, static fn( array $names ): bool => $names !== [] ) === [] && count( $labelled ) === 3 && array_filter( $labelled, static fn( array $form ): bool => ( $form[1]['de_DE'] ?? '' ) === '' || ( $form[1]['en_US'] ?? '' ) === '' ) === [] );
 
-// a block that is put in is the template, and the template is the first variant
+// a variant whose template needs a feature that is off is the only one that is grey: it is listed with the keys of the features it lacks - in the dialog and in the choice of the block that has it -, the
+// form of block.tpl and the other variants can be put in, and the grey one is none that can be set
+$greyWrap = static fn( string $more ): string => "[section-wrap id=\"greyed\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n". $more. "\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]";
+$greyWrote = \Nino\Modules\Builder\Custom::write( $site, 'greyed', [
+	'json'			=> json_encode( [ 'name' => $words = [ 'en_US' => 'Greyed', 'de_DE' => 'Grau' ], 'description' => $words, 'category' => 'content', 'rank' => 95, 'images' => new \stdClass(), 'label' => [ 'en_US' => 'Plain', 'de_DE' => 'Schlicht' ],
+		'variants' => [ 'off' => [ 'label' => [ 'en_US' => 'Copy', 'de_DE' => 'Kopie' ] ], 'on' => [ 'label' => [ 'en_US' => 'Wide', 'de_DE' => 'Breit' ] ] ] ] ). "\n",
+	'tpl'				=> $greyWrap( '' ),
+	'variants'	=> [ 'off' => $greyWrap( "\t\t\t[copy text=\"x\"]\n" ), 'on' => str_replace( '[section-wrap id="greyed"]', '[section-wrap id="greyed" ground="alt"]', $greyWrap( '' ) ) ],
+	'texts'			=> [ 'en_US' => "{\"title\": \"T\"}\n", 'de_DE' => "{\"title\": \"T\"}\n" ],
+] );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+$greyed = \Nino\Blocks::all( $site )['greyed'] ?? [];
+$greyForms = \Nino\Modules\Builder\Library::forms( $site, 'greyed', $greyed );
+[ , $greyListed ] = sourceCall( $site, 'builder/blocks' );
+$greyTile = array_column( $greyListed['blocks'] ?? [], 'variants', 'key' )['greyed'] ?? [];
+$greyRoot = \Nino\Modules\Builder\Library::block( $site, 'greyed', '' )['tree'][0] ?? [];
+$greyTree = $vTree;
+$greyTree[(int) $splitAt] = $greyRoot;
+[ , $greyPreview ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $greyTree, 'texts' => [], 'inserted' => [ 'greyed' => 'greyed' ] ] );
+$greyShown = array_values( array_filter( $greyPreview['variants'] ?? [], static fn( array $entry ): bool => ( $entry['key'] ?? '' ) === 'greyed' ) );
+[ $greySet, $greyBody ] = $choose( $greyTree, $splitAt, 'off' );
+[ $greyOn ] = $choose( $greyTree, $splitAt, 'on' );
+
+check( 'a variant that needs a feature that is off is the only one that is grey: listed with the keys of the features it lacks - in the tile of the dialog and in the forms the page tells of the block - not one that can be put in or set (403, the code of a variant), while the form of block.tpl and the other variant are',
+	isset( $greyWrote['key'] ) === true && array_column( $greyForms, 0 ) === [ '', 'off', 'on' ] && array_column( $greyForms, 2 ) === [ [], [ 'copy' ], [] ] && array_column( $greyTile, 0 ) === [ '', 'off', 'on' ] && array_column( $greyTile, 2 ) === [ [], [ 'copy' ], [] ]
+	&& \Nino\Modules\Builder\Library::block( $site, 'greyed', 'off' ) === null && \Nino\Modules\Builder\Library::block( $site, 'greyed', 'on' ) !== null
+	&& count( $greyShown ) === 1 && array_column( $greyShown[0]['items'], 2 ) === [ [], [ 'copy' ], [] ] && $greySet === 403 && ( $greyBody['code'] ?? '' ) === 'builder_variant' && $greyOn === 200 );
+\Nino\Modules\Builder\Custom::drop( $site, 'greyed' );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+
+// the same where block.tpl needs the feature that is off: only that form is grey, the block is offered with the variant that needs none
+$headWrote = \Nino\Modules\Builder\Custom::write( $site, 'greyhead', [
+	'json'			=> json_encode( [ 'name' => $words = [ 'en_US' => 'Grey head', 'de_DE' => 'Grauer Kopf' ], 'description' => $words, 'category' => 'content', 'rank' => 96, 'images' => new \stdClass(), 'label' => [ 'en_US' => 'Copy', 'de_DE' => 'Kopie' ],
+		'variants' => [ 'on' => [ 'label' => [ 'en_US' => 'Wide', 'de_DE' => 'Breit' ] ] ] ] ). "\n",
+	'tpl'				=> str_replace( 'greyed', 'greyhead', $greyWrap( "\t\t\t[copy text=\"x\"]\n" ) ),
+	'variants'	=> [ 'on' => str_replace( 'greyed', 'greyhead', $greyWrap( '' ) ) ],
+	'texts'			=> [ 'en_US' => "{\"title\": \"T\"}\n", 'de_DE' => "{\"title\": \"T\"}\n" ],
+] );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+ninoWarnings();
+[ $headListStatus, $headListed ] = sourceCall( $site, 'builder/blocks' );
+$headWarned = ninoWarnings();
+$headEntry = array_column( $headListed['blocks'] ?? [], null, 'key' )['greyhead'] ?? [];
+// the variant is put in for real: a page of its own, the block saved with its marks and the words it reads
+sourceCall( $site, 'builder/create', [ 'names' => [ 'de_DE' => 'Grey head', 'en_US' => 'Grey head' ], 'addresses' => [ 'de_DE' => '/greyhead', 'en_US' => '/greyhead-en' ], 'navs' => [], 'block' => '' ] );
+[ , $headOpen ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-greyhead' ] );
+$headNode = \Nino\Modules\Builder\Library::block( $site, 'greyhead', 'on' );
+$headTree = $headOpen['tree'] ?? [];
+$footAt = count( $headTree );
+foreach( $headTree as $at => $node )
+	if( ( $node['n'] ?? '' ) === 'template' && str_contains( (string) ( $node['s'] ?? '' ), 'footer' ) === true )
+		$footAt = (int) $at;
+array_splice( $headTree, $footAt, 0, [ $headNode['tree'][0] ?? [] ] );
+[ $headSaved, $headSave ] = sourceCall( $site, 'builder/save', [ 'template' => 'page-greyhead', 'tree' => $headTree, 'texts' => [ '/template/page-greyhead/greyhead/title' => [ 'de_DE' => (string) ( $headNode['texts']['de_DE']['title'] ?? '' ), 'en_US' => (string) ( $headNode['texts']['en_US']['title'] ?? '' ) ] ], 'inserted' => [ (string) ( $headNode['id'] ?? '' ) => 'greyhead/on' ], 'pictures' => [], 'base' => $headOpen['stamp'] ?? '' ] );
+$headWritten = (string) @file_get_contents( $sandbox. '/private/templates/page-greyhead.tpl' );
+$headMarks = 'block="greyhead" variant="on"';
+$headWarned = array_merge( $headWarned, ninoWarnings() );
+check( 'a block whose block.tpl needs a feature that is off is grey only in that form: the tile offers it with the variant that needs none, block.tpl listed with the features it lacks, and only the variant can be put in',
+	isset( $headWrote['key'] ) === true && array_key_exists( 'off', $headEntry ) === true && $headEntry['off'] === null && array_column( $headEntry['variants'] ?? [], 0 ) === [ '', 'on' ] && array_column( $headEntry['variants'] ?? [], 2 ) === [ [ 'copy' ], [] ]
+	&& \Nino\Modules\Builder\Library::block( $site, 'greyhead', '' ) === null && \Nino\Modules\Builder\Library::block( $site, 'greyhead', 'on' ) !== null
+	&& $headListStatus === 200 && $headWarned === [] && ( $headNode['texts']['en_US']['title'] ?? '' ) === 'T' && $headSaved === 200 && str_contains( $headWritten, $headMarks ) === true
+	&& ( \Nino\Text::values( $site, '/template/page-greyhead' )['/template/page-greyhead/greyhead/title']['en_US'] ?? '' ) === 'T' );
+\Nino\Modules\Builder\Custom::drop( $site, 'greyhead' );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+
+// a block that is put in is a template with the marks of its block: block.tpl without a variant, a variant with its name, and what is none of them is no block
 $firsts = [];
 
 foreach( [ 'hero-full', 'split-image-text', 'list-over-elements' ] as $key ) {
 
 	$catalogue = \Nino\Blocks::get( $site, $key );
-	$put = \Nino\Modules\Builder\Library::block( $site, $key );
-	$firsts[$key] = $catalogue !== null && $put !== null && \Nino\Blocks::variantOf( $catalogue, $put['tree'] ) === array_key_first( $catalogue['alternatives'] );
+	$form = \Nino\Modules\Builder\Library::block( $site, $key, '' );
+	$names = array_keys( $catalogue['variants'] );
+	$one = \Nino\Modules\Builder\Library::block( $site, $key, $names[0] );
+	$firsts[$key] = $form !== null && $one !== null && $form['tree'][0]['a']['block'] === $key && isset( $form['tree'][0]['a']['variant'] ) === false && $one['tree'][0]['a']['block'] === $key && $one['tree'][0]['a']['variant'] === $names[0]
+		&& json_encode( \Nino\Modules\Builder\Tree::unmarked( $form['tree'][0] ) ) !== json_encode( \Nino\Modules\Builder\Tree::unmarked( $one['tree'][0] ) ) && \Nino\Modules\Builder\Library::block( $site, $key, 'nothing' ) === null && \Nino\Modules\Builder\Library::block( $site, $key, '', 'header' ) === null;
 }
 
-check( 'a block that is put in has the first of its variants: the template as the dialog puts it in is the variant that comes first in the file, for each block that has some', array_values( $firsts ) === [ true, true, true ] );
+check( 'a block that is put in has the marks of its block at its root - the key, and the name of the variant where the template is one of variants/ - and the template of a variant is another tree than block.tpl; a variant a block has not and a side it is not of give none', array_values( $firsts ) === [ true, true, true ] );
 
-// the blocks of the catalogue that name variants: valid, with labels in both languages, only attributes the register writes as classes, and a first variant that is the template as it is
-$catalogue = [ 'Forms/blocks/contact-form', 'Collections/blocks/list-over-elements' ];
-$registryNow = \Nino\Components::components( $site );
-$sound = [];
+// the server holds the roots that were put in to the marks they say: a root with other marks than the key and the variant that were claimed is refused
+[ $good ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $treeRight, 'texts' => [], 'inserted' => [ 'split' => 'split-image-text/image-right' ] ] );
+[ $askedOther ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $treeRight, 'texts' => [], 'inserted' => [ 'split' => 'split-image-text' ] ] );
+[ $askedGone ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $treeRight, 'texts' => [], 'inserted' => [ 'split' => 'split-image-text/upside-down' ] ] );
+[ $askedBlock ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $treeRight, 'texts' => [], 'inserted' => [ 'split' => 'hero-full/image-right' ] ] );
 
-foreach( $catalogue as $dir ) {
+check( 'a block that was put in is held to what was claimed: the key and the variant must be the marks of the root - the right claim is taken, a claim of the form of block.tpl, of a variant that is none and of another block is 403',
+	$good === 200 && $askedOther === 403 && $askedGone === 403 && $askedBlock === 403 );
 
-	$json = json_decode( (string) file_get_contents( NINO_FEATURES_DIR. '/'. $dir. '/block.json' ), true );
-	$tpl = (string) file_get_contents( NINO_FEATURES_DIR. '/'. $dir. '/block.tpl' );
-	$variants = is_array( $json['variants'] ?? null ) === true ? $json['variants'] : [];
-	$ok = count( $variants ) >= 2 && count( $variants ) <= \Nino\Blocks::MAX_VARIANTS && ( reset( $variants )['set'] ?? null ) === [];
+// --- a block of the project whose variants read other texts and other pictures: what stays, what comes and what goes with a variant that is put in place of another
+$varied = [
+	'json'		=> json_encode( [ 'name' => [ 'en_US' => 'Varied', 'de_DE' => 'Vielfalt' ], 'description' => [ 'en_US' => 'Two forms', 'de_DE' => 'Zwei Formen' ], 'category' => 'content', 'rank' => 90,
+		'images' => [ 'one' => [ 'placeholder' => '/nino/placeholder/landscape', 'width' => 800, 'height' => 600, 'label' => [ 'en_US' => 'First picture', 'de_DE' => 'Erstes Bild' ] ], 'two' => [ 'placeholder' => '/nino/placeholder/landscape', 'width' => 400, 'height' => 300, 'label' => [ 'en_US' => 'Second picture', 'de_DE' => 'Zweites Bild' ] ] ],
+		'label' => [ 'en_US' => 'With a text', 'de_DE' => 'Mit Text' ], 'variants' => [ 'bare' => [ 'label' => [ 'en_US' => 'With a line', 'de_DE' => 'Mit Zeile' ] ] ] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ). "\n",
+	'tpl'			=> "[section-wrap id=\"varied\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n\t\t\t[text ~text]\n\t\t\t[image ~one ratio=\"4-3\" alt=\"~alt\"]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]",
+	'variants'	=> [ 'bare' => "[section-wrap id=\"varied\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n\t\t\t[section-subtitle ~line]\n\t\t\t[image ~two ratio=\"4-3\" alt=\"~alt\"]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]" ],
+	'texts'		=> [
+		'en_US' => json_encode( [ 'title' => 'A title', 'text' => 'The text', 'line' => 'The line', 'alt' => 'A picture' ], JSON_PRETTY_PRINT ). "\n",
+		'de_DE' => json_encode( [ 'title' => 'Ein Titel', 'text' => 'Der Text', 'line' => 'Die Zeile', 'alt' => 'Ein Bild' ], JSON_PRETTY_PRINT ). "\n",
+	],
+];
+$routedToo = sourceCall( $site, 'builder/create', [ 'names' => [ 'de_DE' => 'Varied', 'en_US' => 'Varied' ], 'addresses' => [ 'de_DE' => '/varied', 'en_US' => '/varied-en' ], 'navs' => [], 'block' => '' ] );
+$wrote = \Nino\Modules\Builder\Custom::write( $site, 'varied', $varied );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+$projectBlock = \Nino\Blocks::get( $site, 'varied' );
+$vFolder = $sandbox. '/private/blocks/varied';
 
-	foreach( $variants as $name => $variant ) {
+check( 'a block of the project with a variant is written with the template of the variant - variants/<name>.tpl - and read by the kernel with both forms; and a block that is written over keeps the folder variants/ of the old block, or has the templates it is given',
+	isset( $wrote['key'] ) === true && is_file( $vFolder. '/variants/bare.tpl' ) === true && is_array( $projectBlock ) === true && array_keys( $projectBlock['variants'] ) === [ 'bare' ] && \Nino\Modules\Builder\Custom::variants( $vFolder ) === [ 'bare' => $varied['variants']['bare'] ]
+	&& ( static function() use ( &$site, $varied, $vFolder ): bool {
 
-		$ok = $ok && is_string( $name ) && preg_match( '/^[a-z][a-z0-9-]*$/D', $name ) === 1 && ( $variant['label']['de_DE'] ?? '' ) !== '' && ( $variant['label']['en_US'] ?? '' ) !== '';
+		$kept = \Nino\Modules\Builder\Custom::replace( $site, 'varied', array_diff_key( $varied, [ 'variants' => 1 ] ) );
+		\Nino\Blocks::forget( $site );
+		$new = $varied['variants']['bare']. "\n";
+		$given = \Nino\Modules\Builder\Custom::replace( $site, 'varied', [ 'variants' => [ 'bare' => $new ] ] + $varied );
 
-		foreach( $variant['set'] ?? [] as $place => $attributes ) {
+		$left = array_values( array_filter( (array) scandir( dirname( $vFolder ) ), static fn( $entry ): bool => str_starts_with( (string) $entry, '.old-' ) === true ) );
 
-			$component = $place === 'root' ? 'section-wrap' : 'section-row';
+		return isset( $kept['key'] ) === true && isset( $given['key'] ) === true && \Nino\Modules\Builder\Custom::variants( $vFolder ) === [ 'bare' => $new ] && $left === [];
+	} )() );
 
-			foreach( $attributes as $attribute => $value )
-				$ok = $ok && in_array( $value, (array) ( $registryNow[$component]['attributes'][$attribute]['options'] ?? [] ), true ) === true && ( $registryNow[$component]['attributes'][$attribute]['class'] ?? true ) !== false && str_contains( $tpl, '['. $component ) === true;
-		}
+// the page that has the block in its first form: the words and the pictures it reads, in both languages, and a slot for its picture
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-varied.tpl', "<!-- nino:template-name Varied -->\n[template /templates/html-header]\n". rtrim( \Nino\Markup::write( \Nino\Modules\Builder\Library::block( $site, 'varied', '' )['tree'], \Nino\Components::containers( $site ) ) ). "\n[template /templates/html-footer]\n" );
+\Nino\Text::put( $site, [
+	'/template/page-varied/varied/title' => [ 'de_DE' => 'Mein Titel', 'en_US' => 'My title' ],
+	'/template/page-varied/varied/text' => [ 'de_DE' => 'Mein Text', 'en_US' => 'My text' ],
+	'/template/page-varied/varied/alt' => [ 'de_DE' => 'Mein Bild', 'en_US' => 'My picture' ],
+] );
+\Nino\Images::putSlot( $site, '/template/page-varied/varied/one', [ 'label' => 'First picture', 'width' => 800, 'height' => 600 ] );
+[ , $variedOpen ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-varied' ] );
+$variedAt = $atOf( $variedOpen['tree'] ?? [], 'varied' );
+$wordsNow = $variedOpen['texts'] ?? [];
+[ $toStatus, $to ] = sourceCall( $site, 'builder/variant', [ 'template' => 'page-varied', 'tree' => $variedOpen['tree'], 'at' => $variedAt, 'name' => 'bare', 'texts' => $wordsNow, 'slots' => [], 'pictures' => [] ] );
+$lostKeys = array_column( $to['lost'] ?? [], 'kind', 'key' );
+$sorted = static function( array $map ): array {
+	ksort( $map );
+	return $map;
+};
+
+check( 'a variant that reads other words and other pictures is asked for: the answer says which texts and pictures the new template reads and the page has not - the words of the block in every language, the place of the picture - and which the page has and it does not read: they are lost, named by kind, key and what they say',
+	$toStatus === 200 && ( $to['claim'] ?? '' ) === 'varied/bare' && $lostKeys === [ '/template/page-varied/varied/text' => 'text', '/template/page-varied/varied/one' => 'image' ] && array_keys( $to['texts'] ?? [] ) === [ '/template/page-varied/varied/line' ]
+	&& $sorted( $to['texts']['/template/page-varied/varied/line'] ?? [] ) === [ 'de_DE' => 'Die Zeile', 'en_US' => 'The line' ] && array_keys( $to['pictures'] ?? [] ) === [ '/template/page-varied/varied/two' ] && ( $to['lost'][0]['label'] ?? '' ) !== '' );
+$handTree = $variedOpen['tree'];
+$handTree[(int) $variedAt]['a']['ground'] = 'alt';
+[ $handStatus, $hand ] = sourceCall( $site, 'builder/variant', [ 'template' => 'page-varied', 'tree' => $handTree, 'at' => $variedAt, 'name' => 'bare', 'texts' => $wordsNow, 'slots' => [], 'pictures' => [] ] );
+$indent = static function( array $nodes ) use ( &$indent ): array {
+	foreach( $nodes as $at => $node ) {
+		if( isset( $node['t'] ) === true && trim( (string) $node['t'] ) === '' )
+			$nodes[$at]['t'] = str_replace( "\t", '  ', (string) $node['t'] );
+		if( is_array( $node['c'] ?? null ) === true )
+			$nodes[$at]['c'] = $indent( $node['c'] );
 	}
+	return $nodes;
+};
+$indentTree = $variedOpen['tree'];
+$indentTree[(int) $variedAt] = $indent( [ $indentTree[(int) $variedAt] ] )[0];
+[ $indentStatus, $indented ] = sourceCall( $site, 'builder/variant', [ 'template' => 'page-varied', 'tree' => $indentTree, 'at' => $variedAt, 'name' => 'bare', 'texts' => $wordsNow, 'slots' => [], 'pictures' => [] ] );
+check( 'a block that was changed below its root - by hand or by the one who designs - is not its template: the answer of the switch says so first, as what is lost with it, and a block as its template is has no such entry - nor one that is only indented otherwise',
+	$handStatus === 200 && ( $hand['lost'][0]['kind'] ?? '' ) === 'layout' && in_array( 'layout', array_column( $to['lost'] ?? [], 'kind' ), true ) === false
+	&& $indentStatus === 200 && $indentTree !== $variedOpen['tree'] && in_array( 'layout', array_column( $indented['lost'] ?? [], 'kind' ), true ) === false );
 
-	$sound[$dir] = $ok;
-}
+// ... and put in place, saved: the id of the root stays, the words both read stay in every language, the new word and the new place come, and what is not read is gone
+$treeBare = $variedOpen['tree'];
+$treeBare[(int) $variedAt] = $to['node'];
+$bareTexts = $wordsNow + array_map( static fn( array $words ): array => $words, $to['texts'] ?? [] );
+[ $bareStatus, $bareSaved ] = sourceCall( $site, 'builder/save', [ 'template' => 'page-varied', 'tree' => $treeBare, 'texts' => $bareTexts, 'inserted' => [ 'varied' => 'varied/bare' ], 'pictures' => [], 'base' => $variedOpen['stamp'] ] );
+$bareWords = \Nino\Text::values( $site, '/template/page-varied' );
+$bareConfig = \Nino\Modules\Builder\Store::state( $site, 'page-varied' )['slots'] ?? [];
+$bareSource = (string) file_get_contents( $sandbox. '/private/templates/page-varied.tpl' );
+$slotsBare = array_keys( $bareConfig );
+sort( $slotsBare );
 
-check( 'the blocks of the catalogue that name variants - the contact form and the list over elements - have two or three, the first of them the template as it is, labels in both languages, and set only the looks that the register takes as classes', array_values( $sound ) === [ true, true ] );
+check( 'a variant that is put in place of another and saved: the root keeps its id, the marks of the variant are in the source, the words both read stay in every language, the word and the picture place the new variant reads are made - the place with the placeholder as its file - and the text and the place of the picture it does not read are gone',
+	$bareStatus === 200 && str_contains( $bareSource, '[section-wrap id="varied" block="varied" variant="bare"]' ) === true && $sorted( $bareWords['/template/page-varied/varied/title'] ?? [] ) === [ 'de_DE' => 'Mein Titel', 'en_US' => 'My title' ] && $sorted( $bareWords['/template/page-varied/varied/alt'] ?? [] ) === [ 'de_DE' => 'Mein Bild', 'en_US' => 'My picture' ]
+	&& $sorted( $bareWords['/template/page-varied/varied/line'] ?? [] ) === [ 'de_DE' => 'Die Zeile', 'en_US' => 'The line' ] && isset( $bareWords['/template/page-varied/varied/text'] ) === false
+	&& $slotsBare === [ '/template/page-varied/varied/two' ] && is_file( $sandbox. '/public/images/'. (string) ( $bareConfig['/template/page-varied/varied/two']['filename'] ?? '-' ) ) === true );
+
+// ... and back, in one more step: the form of block.tpl brings the text back, as the block has it, and keeps the title that the page has been given, and the first picture place comes back
+[ , $bareOpen ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-varied' ] );
+$myTitle = [ 'de_DE' => 'Neuer Titel', 'en_US' => 'New title' ];
+$backTexts = array_replace( $bareOpen['texts'], [ '/template/page-varied/varied/title' => $myTitle ] );
+[ , $from ] = sourceCall( $site, 'builder/variant', [ 'template' => 'page-varied', 'tree' => $bareOpen['tree'], 'at' => $atOf( $bareOpen['tree'], 'varied' ), 'name' => '', 'texts' => $backTexts, 'slots' => [], 'pictures' => [] ] );
+$treeBack = $bareOpen['tree'];
+$treeBack[(int) $atOf( $bareOpen['tree'], 'varied' )] = $from['node'];
+[ $backSaved ] = sourceCall( $site, 'builder/save', [ 'template' => 'page-varied', 'tree' => $treeBack, 'texts' => $backTexts + $from['texts'], 'inserted' => [ 'varied' => 'varied' ], 'pictures' => [], 'base' => $bareOpen['stamp'] ] );
+$backWords = \Nino\Text::values( $site, '/template/page-varied' );
+$backConfig = \Nino\Modules\Builder\Store::state( $site, 'page-varied' )['slots'] ?? [];
+$slotsBack = array_keys( $backConfig );
+sort( $slotsBack );
+$backSource = (string) file_get_contents( $sandbox. '/private/templates/page-varied.tpl' );
+
+check( 'and back to the form of block.tpl in one more step: the text it reads comes as the block has it, the title the page was given stays in both languages, the first place of a picture is made once more and the second is gone, and the root has the marks of block.tpl only',
+	$backSaved === 200 && str_contains( $backSource, '[section-wrap id="varied" block="varied"]' ) === true && $sorted( $backWords['/template/page-varied/varied/text'] ?? [] ) === [ 'de_DE' => '<p>Der Text</p>', 'en_US' => '<p>The text</p>' ] && $sorted( $backWords['/template/page-varied/varied/title'] ?? [] ) === $sorted( $myTitle )
+	&& isset( $backWords['/template/page-varied/varied/line'] ) === false && $slotsBack === [ '/template/page-varied/varied/one' ] );
+
+// --- where the blocks are used: the page templates and the templates of a header or a footer that carry the marks, and the last state of each
+\Nino\Filesystem::putFileContent( $site, '/templates/frame-header-marked.tpl', "[header-wrap id=\"marked\" block=\"header-line\"]\n\t[header-actions]\n\t[/header-actions]\n[/header-wrap]\n" );
+$uses = \Nino\Modules\Builder\Library::uses( $site );
+[ $usesStatus, $usesBody ] = sourceCall( $site, 'builder/blockuses' );
+$live = [ 'live' => true, 'last' => false ];
+$in = static fn( string $block, string $variant, string $name ): array => $uses[$block][$variant]['templates'][$name] ?? [];
+$on = static fn( string $block, string $variant, string $name ): bool => ( $uses[$block][$variant]['templates'][$name]['live'] ?? false ) === true;
+
+check( 'the finder counts for each block and variant the page templates and the templates of a header or a footer whose roots carry its marks - the form of block.tpl under the name \'\' - and the templates whose last state only has them, and the action answers the same to the one who designs',
+	$on( 'split-image-text', '', 'page-variants' ) && $on( 'hero-full', '', 'page-variants' ) && $on( 'list-over-elements', '', 'page-variants' ) && $in( 'header-line', '', 'frame-header-marked' ) === $live
+	&& ( $uses['header-line'][''] ?? [] )['frames'] === 1 && ( $uses['header-line'][''] ?? [] )['pages'] === 0 && ( $uses['split-image-text'][''] ?? [] )['pages'] >= 1 && ( $uses['split-image-text'][''] ?? [] )['frames'] === 0
+	&& $in( 'varied', '', 'page-varied' ) === $live && ( $uses['varied'][''] ?? [] )['pages'] === 1 && $in( 'varied', 'bare', 'page-varied' ) === [ 'live' => false, 'last' => true ] && ( $uses['varied']['bare'] ?? [] )['pages'] === 0 && ( $uses['varied']['bare'] ?? [] )['last'] === 1
+	&& $on( 'vanished', 'wide', 'page-variants' ) && $on( 'hero-full', 'nonsense', 'page-variants' ) && isset( $uses['Bad Key'] ) === false && array_filter( $uses, static fn( array $variants ): bool => isset( $variants['x y'] ) === true ) === [] && $usesStatus === 200 && ( $usesBody['uses'] ?? null ) === $uses );
+
+@unlink( $sandbox. '/private/templates/frame-header-marked.tpl' );
+$droppedVaried = \Nino\Modules\Builder\Custom::drop( $site, 'varied' );
+check( 'a block of the project that has variants is taken away whole: the answer is no failure and its folder, variants/ with it, is gone', $droppedVaried === null && file_exists( $vFolder ) === false );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nI. The seam for a second panel\n";
@@ -1387,6 +1602,15 @@ check( 'the parts of a block come from the tree of a block and nothing is writte
 	&& ( \Nino\Modules\Builder\Custom::parts( $site, 'page-seam', $seamState, $seamOpen['tree'], [ 'key' => 'Bad Key' ] + $seamInput )['failure'][2] ?? '' ) === 'builder_own_key'
 	&& ( \Nino\Modules\Builder\Custom::parts( $site, 'page-seam', $seamState, $seamOpen['tree'], [ 'category' => 'frame' ] + $seamInput )['failure'][2] ?? '' ) === 'builder_own_category'
 	&& ( \Nino\Modules\Builder\Custom::parts( $site, 'page-seam', $seamState, $seamOpen['tree'], [ 'at' => '999' ] + $seamInput )['failure'][2] ?? '' ) === 'builder_own_block' );
+
+// a block of a page that was put in carries the marks of the block it was: the block made of it is a block of its own, and its template carries none
+$markedTree = $seamOpen['tree'];
+$markedTree[(int) $seamAt] = \Nino\Modules\Builder\Tree::marked( $markedTree[(int) $seamAt], \Nino\Components::components( $site ), 'hero-full', 'plain' );
+$fromMarked = \Nino\Modules\Builder\Custom::parts( $site, 'page-seam', $seamState, $markedTree, $seamInput );
+$validated = isset( $fromMarked['parts'] ) === true ? \Nino\Blocks::validate( $site, 'seam-karten', $fromMarked['parts'] ) : 'no parts';
+
+check( 'the block made of a block of a page that carries marks has none in its template - the marks are the page\'s, a block that carries them is refused by the kernel - and is the block the page has, with the id of its root',
+	isset( $fromMarked['parts'] ) === true && str_contains( (string) $fromMarked['parts']['tpl'], 'block=' ) === false && str_contains( (string) $fromMarked['parts']['tpl'], 'variant=' ) === false && str_starts_with( (string) $fromMarked['parts']['tpl'], '[section-wrap id="seam"' ) && is_array( $validated ) === true );
 
 $bad = $seamParts['parts'];
 $bad['tpl'] = "[nothing-like-this-call]\n";

@@ -315,4 +315,43 @@ rename( $wordsFile. '.kept', $wordsFile );
 check( 'a page that is refused after the picture of its block was made - the words cannot be written - leaves nothing of it: no file below public/images, no slot, no template',
 	$refusedPage === 500 && fpFiles( $site ) === $filesBefore && ( $routesAfter['/nino/html/images'] ?? [] ) === ( $routesBefore['/nino/html/images'] ?? [] ) && is_file( $sandbox. '/private/templates/page-wort.tpl' ) === false );
 
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nC. A variant of the block of a frame\n";
+
+// A header of the project with a variant that reads the same place for a picture: the picture a person gave the frame stays where the variant is put in place of the form of block.tpl - the root is
+// not a new block, and its slot is not made anew. The request carries no word and no slot: nothing in it hides what the server does with the slot
+$tplOf = static fn( string $attributes ): string => "[header-wrap id=\"header\"". $attributes. "]\n\t[section-row]\n\t\t[section-col size=\"auto\"]\n\t\t\t[image ~bild]\n\t\t[/section-col]\n\t[/section-row]\n[/header-wrap]\n";
+@mkdir( $sandbox. '/private/blocks/kopf-var/text', 0755, true );
+@mkdir( $sandbox. '/private/blocks/kopf-var/images', 0755, true );
+@mkdir( $sandbox. '/private/blocks/kopf-var/variants', 0755, true );
+file_put_contents( $sandbox. '/private/blocks/kopf-var/block.tpl', $tplOf( '' ) );
+file_put_contents( $sandbox. '/private/blocks/kopf-var/variants/schmal.tpl', $tplOf( ' sticky' ) );
+file_put_contents( $sandbox. '/private/blocks/kopf-var/block.json', json_encode( [ 'name' => [ 'en_US' => 'Var head', 'de_DE' => 'Var Kopf' ], 'description' => [ 'en_US' => 'Var head', 'de_DE' => 'Var Kopf' ], 'category' => 'header', 'rank' => 900, 'images' => [ 'bild' => [ 'placeholder' => '/nino/placeholder/landscape', 'width' => 800, 'height' => 600, 'label' => [ 'en_US' => 'bild', 'de_DE' => 'bild' ] ] ],
+	'label' => [ 'en_US' => 'Plain', 'de_DE' => 'Schlicht' ], 'variants' => [ 'schmal' => [ 'label' => [ 'en_US' => 'Narrow', 'de_DE' => 'Schmal' ] ] ] ], JSON_PRETTY_PRINT ). "\n" );
+file_put_contents( $sandbox. '/private/blocks/kopf-var/text/de_DE.json', "{}\n" );
+file_put_contents( $sandbox. '/private/blocks/kopf-var/text/en_US.json', "{}\n" );
+file_put_contents( $sandbox. '/private/blocks/kopf-var/images/bild.png', $picture( 200 ) );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+ninoUser( $site, 'lab@example.com', [ \Nino\Modules\Builder::DEVELOP, '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
+[ , $frameList ] = fpCall( $site, 'builder/frame-list' );
+$chosenBase = (string) ( array_column( $frameList['frames'] ?? [], null, 'key' )['header']['stamp'] ?? '' );
+[ $chosenVar ] = fpCall( $site, 'builder/framechoose', [ 'template' => 'frame-header', 'key' => 'kopf-var', 'base' => $chosenBase ] );
+$given = $picture( 60 );
+$ownFile = \Nino\Modules\Builder\Pictures::stage( $site, '/template/frame-header/header/bild', $given, 800, 600 );
+\Nino\Images::putSlot( $site, '/template/frame-header/header/bild', [ 'label' => 'bild', 'width' => 800, 'height' => 600, 'filename' => $ownFile ] );
+$before = $slotOf( 'frame-header' );
+[ , $opened ] = fpCall( $site, 'builder/frame-open', [ 'template' => 'frame-header' ] );
+$rootAt = (string) array_key_first( array_filter( $opened['tree'], static fn( array $node ): bool => isset( $node['n'] ) === true ) );
+[ $switchStatus, $switched ] = fpCall( $site, 'builder/frame-variant', [ 'template' => 'frame-header', 'tree' => $opened['tree'], 'at' => $rootAt, 'name' => 'schmal', 'texts' => [], 'slots' => [], 'pictures' => [] ] );
+$treeNarrow = $opened['tree'];
+$treeNarrow[(int) $rootAt] = $switched['node'] ?? [];
+[ $narrowStatus ] = fpCall( $site, 'builder/frame-save', [ 'template' => 'frame-header', 'tree' => $treeNarrow, 'texts' => [], 'inserted' => [ 'header' => 'kopf-var/schmal' ], 'base' => $opened['stamp'] ] );
+$after = $slotOf( 'frame-header' );
+$narrowRoot = '[header-wrap id="header" block="kopf-var" variant="schmal" sticky]';
+
+check( 'a frame whose block is put in as another variant keeps the picture it was given: the slot has the file it had, and that file is not the picture of the block - the root is put in place and no new block - and the frame carries the marks of the variant',
+	$chosenVar === 200 && $ownFile !== false && ( $before['filename'] ?? '' ) === $ownFile && $switchStatus === 200 && $narrowStatus === 200 && ( $after['filename'] ?? '' ) === $ownFile && $real( $after ) === true
+	&& str_contains( (string) file_get_contents( $sandbox. '/private/templates/frame-header.tpl' ), $narrowRoot ) === true );
+
 ninoDone( $site );

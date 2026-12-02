@@ -57,7 +57,8 @@ function fbSnapshot( array &$appData ): array {
 function fbShape( array &$appData, string $template ): array {
 
 	$dir = ninoSandboxDir( $appData );
-	$nodes = \Nino\Modules\Builder\Tree::read( $appData, fbFile( $dir. '/private/templates/'. $template. '.tpl' ) );
+	// A frame that was made of a block carries the marks of the block at its root; the frame it is, its calls and its words, is what is compared
+	$nodes = array_map( static fn( array $node ): array => isset( $node['n'] ) === true ? \Nino\Modules\Builder\Tree::unmarked( $node ) : $node, \Nino\Modules\Builder\Tree::read( $appData, fbFile( $dir. '/private/templates/'. $template. '.tpl' ) ) );
 	$words = [];
 
 	foreach( [ 'de_DE', 'en_US' ] as $locale ) {
@@ -151,6 +152,18 @@ $norm = static fn( string $source ): string => (string) preg_replace( '/\s+/', '
 check( 'the frame replaced by another block, and then by the block that was made of it, is the frame it was - the markup as the kernel reads it and the words in both languages are the same',
 	$choices === 200 && in_array( 'mein-kopf', array_column( $offer['blocks'] ?? [], 'key' ), true ) === true && $others !== [] && $away === 200 && $changed === true && $back === 200
 	&& $norm( fbShape( $site, 'frame-header' )[0] ) === $norm( $frameBefore[1][0] ) && fbShape( $site, 'frame-header' )[1] === $frameBefore[1][1] );
+
+$rootOf = static function( array &$site, string $template ): array {
+
+	foreach( \Nino\Modules\Builder\Tree::read( $site, fbFile( ninoSandboxDir( $site ). '/private/templates/'. $template. '.tpl' ) ) as $node )
+		if( isset( $node['n'] ) === true )
+			return $node;
+
+	return [];
+};
+
+check( 'a frame that is given a block has the marks of that block at its root: the key of the block, and no variant for a block that has none',
+	\Nino\Modules\Builder\Tree::marks( $rootOf( $site, 'frame-header' ) ) === [ 'block' => 'mein-kopf', 'variant' => '' ] && \Nino\Modules\Builder\Tree::marks( $rootOf( $site, 'frame-footer' ) ) === null );
 
 [ $asPage ] = fbCall( $site, 'builder/tile', [ 'template' => 'page-home', 'key' => 'mein-kopf' ] );
 

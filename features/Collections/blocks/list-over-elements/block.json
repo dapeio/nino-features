@@ -4,24 +4,15 @@
 		"en_US": "List over elements"
 	},
 	"description": {
-		"de_DE": "Eine Überschrift und eine Liste mit einer Zeile je Element eines Typs. Welche Elemente sie zeigt, wählst Du in der erweiterten Ansicht.",
-		"en_US": "A headline and a list with one row for each element of a type. You choose in the extended view which elements it shows."
+		"de_DE": "Eine Überschrift und eine Liste mit einer Zeile je Element eines Typs. Welche Elemente sie zeigt, wählt in der erweiterten Ansicht, wer gestaltet.",
+		"en_US": "A headline and a list with one row for each element of a type. Whoever designs chooses in the extended view which elements it shows."
 	},
 	"category": "content",
 	"rank": 40,
 	"images": {},
+	"label": { "de_DE": "Standard", "en_US": "Default" },
 	"variants": {
-		"plain": {
-			"label": { "de_DE": "Standard", "en_US": "Default" },
-			"set": {}
-		},
-		"offset": {
-			"label": { "de_DE": "Abgesetzt", "en_US": "Offset" },
-			"set": { "root": { "ground": "alt" } }
-		},
-		"tinted": {
-			"label": { "de_DE": "Getönt", "en_US": "Tinted" },
-			"set": { "root": { "ground": "tint" } }
-		}
+		"offset": { "label": { "de_DE": "Abgesetzt", "en_US": "Offset" } },
+		"tinted": { "label": { "de_DE": "Getönt", "en_US": "Tinted" } }
 	}
 }

@@ -10,7 +10,7 @@ return [
 	'manual'			=> [
 		'shortcodes' => [
 			'[copy ~iban]' => [ 'en_US' => 'The text of a key with a button that copies it.', 'de_DE' => 'Der Text eines Schlüssels mit einem Knopf, der ihn kopiert.' ],
-			'[copy text="DE02 1203" copied="DE021203" name="IBAN" block]' => [ 'en_US' => 'A fixed text; copied is what the button copies, name what it is for, block keeps the whitespace.', 'de_DE' => 'Ein fester Text; copied ist, was der Knopf kopiert, name, wofür er da ist, block erhält die Leerräume.' ],
+			'[copy text="DE02 1203" copied="DE021203" name="IBAN" pre]' => [ 'en_US' => 'A fixed text; copied is what the button copies, name what it is for, pre keeps the whitespace.', 'de_DE' => 'Ein fester Text; copied ist, was der Knopf kopiert, name, wofür er da ist, pre erhält die Leerräume.' ],
 		],
 		'markup' => [
 			'Tokens: copy' => [

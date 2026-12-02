@@ -202,8 +202,8 @@ return [
 				'de_DE' => 'Worte aus der Modul-Zeit von Basis werden hier gelesen, wo das Feature keine hat; das nächste Einschalten oder Update legt Standardworte unter /feature/basis/navigation/ ab, dort trägt man eigene ein.',
 			],
 			'blocks/hero-full' => [
-				'en_US' => 'A hero with a full screen picture under a veil, a headline, a line and a button; its variants are image-full, image-compact and plain without the picture.',
-				'de_DE' => 'Ein Hero mit einem Bild über den ganzen Schirm unter einem Schleier, mit Überschrift, Zeile und Button; seine Varianten sind image-full, image-compact und plain ohne das Bild.',
+				'en_US' => 'A hero with a full screen picture under a veil, a headline, a line and a button; its form is the full height, its variants are image-compact and plain without the picture.',
+				'de_DE' => 'Ein Hero mit einem Bild über den ganzen Schirm unter einem Schleier, mit Überschrift, Zeile und Button; seine Form ist die volle Höhe, seine Varianten sind image-compact und plain ohne das Bild.',
 			],
 			'blocks/hero-centered' => [
 				'en_US' => 'A hero centered on a colour with a headline, a line and two buttons.',
@@ -214,8 +214,8 @@ return [
 				'de_DE' => 'Ein kleiner Kopf einer Seite: ein Titel und eine Zeile in einer schmalen Zeile.',
 			],
 			'blocks/split-image-text' => [
-				'en_US' => 'A section of picture and text side by side, one above the other on a phone; its variants are image-left and image-right.',
-				'de_DE' => 'Ein Abschnitt aus Bild und Text nebeneinander, auf dem Telefon untereinander; seine Varianten sind image-left und image-right.',
+				'en_US' => 'A section of picture and text side by side, one above the other on a phone; its form has the picture on the left, its variant image-right has it on the right.',
+				'de_DE' => 'Ein Abschnitt aus Bild und Text nebeneinander, auf dem Telefon untereinander; seine Form hat das Bild links, seine Variante image-right hat es rechts.',
 			],
 			'blocks/text-narrow' => [
 				'en_US' => 'A narrow section of a title and a text for a page that is read.',

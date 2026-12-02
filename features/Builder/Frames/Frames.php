@@ -166,7 +166,7 @@ namespace Nino\Modules\Builder {
 				return;
 			}
 
-			$block = $pick === '' ? null : Library::block( $appData, $pick, Library::sideOf( $template ) );
+			$block = $pick === '' ? null : Library::block( $appData, $pick, '', Library::sideOf( $template ) );
 
 			if( $pick !== '' && $block === null ) {
 				\Nino\Http::fail( $request, 404, 'there is no such block for this frame', 'builder_frames_source', [], 'block' );

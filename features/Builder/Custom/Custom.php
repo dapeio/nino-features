@@ -354,6 +354,9 @@ namespace Nino\Modules\Builder {
 			if( self::isBlockRoot( $appData, $root, $side, $registry ) === false )
 				return self::_fail( 404, 'block', 'at' );
 
+			// The marks of the block the root was put in as are the page's: a template of a block carries none, and the new block is one of its own
+			$root = Tree::unmarked( $root );
+
 			if( $key === '' || strlen( $key ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $key ) !== 1 )
 				return self::_fail( 400, 'key', 'key' );
 
@@ -751,7 +754,7 @@ namespace Nino\Modules\Builder {
 			foreach( $parts['texts'] as $locale => $json )
 				$made = $made === true && file_put_contents( $temp. '/text/'. $locale. '.json', $json ) !== false;
 
-			$made = $made === true && self::_pictures( $temp, (array) ( $parts['pictures'] ?? [] ) );
+			$made = $made === true && self::_pictures( $temp, (array) ( $parts['pictures'] ?? [] ) ) && self::_variants( $temp, (array) ( $parts['variants'] ?? [] ) );
 
 			// Moved into its place only where nobody has made one there meanwhile: a folder that is there and holds something is not replaced
 			if( $made === true && file_exists( $folder. '/'. $key ) === false && @rename( $temp, $folder. '/'. $key ) === true )
@@ -764,12 +767,13 @@ namespace Nino\Modules\Builder {
 
 
 		/**
-		 *	Write parts over a block of the project that is there: the key stays, the files are the new ones. What \Nino\Blocks::validate() refuses is not written; the new folder is
+		 *	Write parts over a block of the project that is there: the key stays, the files are the new ones, and so are the templates of its variants where the parts bring them - else the
+		 *	folder variants/ of the old block is kept as it is, and block.json has to name them. What \Nino\Blocks::validate() refuses is not written; the new folder is
 		 *	made beside the old one and swapped for it - the old one is moved aside first and put back where the swap fails, so that a block is never seen half-written or gone
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$key
-		 *	@param		array			$parts				As parts() answers them
+		 *	@param		array			$parts				As parts() answers them, and variants => name => the template of the variant
 		 *
 		 *	@return 	array											[ 'key' ] - or 'failure' => [ status, message, code, params, field ]
 		 */
@@ -789,6 +793,8 @@ namespace Nino\Modules\Builder {
 			if( $content === '' || $real === false || is_link( $folder ) === true || is_dir( $dir ) === false || realpath( $dir ) !== $dir )
 				return self::_fail( 500, 'write' );
 
+			$parts['variants'] = isset( $parts['variants'] ) === true ? (array) $parts['variants'] : self::variants( $dir );
+
 			if( is_string( \Nino\Blocks::validate( $appData, $key, $parts ) ) === true )
 				return self::_fail( 400, 'invalid', 'at' );
 
@@ -800,7 +806,7 @@ namespace Nino\Modules\Builder {
 			foreach( (array) $parts['texts'] as $locale => $json )
 				$made = $made === true && file_put_contents( $temp. '/text/'. $locale. '.json', (string) $json ) !== false;
 
-			$made = $made === true && self::_pictures( $temp, (array) ( $parts['pictures'] ?? [] ) );
+			$made = $made === true && self::_pictures( $temp, (array) ( $parts['pictures'] ?? [] ) ) && self::_variants( $temp, $parts['variants'] );
 
 			$aside = $folder. '/.old-'. bin2hex( random_bytes( 6 ) );
 
@@ -817,6 +823,49 @@ namespace Nino\Modules\Builder {
 			self::_remove( $temp );
 
 			return self::_fail( 500, 'write' );
+		}
+
+		/**
+		 *	The templates of the variants a block of the project has: variants/<name>.tpl of its folder, each a plain file of a size a template may have
+		 *
+		 *	@param		string		$dir					The folder of the block
+		 *
+		 *	@return 	array											name => the source
+		 */
+		public static function variants( string $dir ): array {
+
+			$found = [];
+
+			foreach( (array) glob( $dir. '/variants/*.tpl' ) as $file ) {
+
+				$source = is_file( (string) $file ) === true && is_link( (string) $file ) === false && (int) @filesize( (string) $file ) <= \Nino\Blocks::MAX_TEMPLATE ? @file_get_contents( (string) $file ) : false;
+
+				if( is_string( $source ) === true )
+					$found[basename( (string) $file, '.tpl' )] = $source;
+			}
+
+			return $found;
+		}
+
+		/**
+		 *	The templates of the variants of a block, written into the folder that is made beside its place: variants/<name>.tpl
+		 *
+		 *	@param		string		$temp					The folder
+		 *	@param		array			$variants			name => the source
+		 *
+		 *	@return 	bool											Whether all of them were written
+		 */
+		private static function _variants( string $temp, array $variants ): bool {
+
+			if( $variants === [] )
+				return true;
+
+			$made = @mkdir( $temp. '/variants', 0755, true ) === true || is_dir( $temp. '/variants' ) === true;
+
+			foreach( $variants as $name => $source )
+				$made = $made === true && preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', (string) $name ) === 1 && file_put_contents( $temp. '/variants/'. $name. '.tpl', (string) $source ) !== false;
+
+			return $made;
 		}
 
 		/**
@@ -902,7 +951,7 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	Take away a folder of the files of a block: its files, text/ and images/ and what they hold, and the folder - nothing of a link, nothing deeper
+		 *	Take away a folder of the files of a block: its files, text/, images/ and variants/ and what they hold, and the folder - nothing of a link, nothing deeper
 		 *
 		 *	@param		string		$dir
 		 *
@@ -920,7 +969,7 @@ namespace Nino\Modules\Builder {
 
 				$path = $dir. '/'. $entry;
 
-				if( is_link( $path ) === true || ( is_dir( $path ) === true && $entry !== 'text' && $entry !== 'images' ) )
+				if( is_link( $path ) === true || ( is_dir( $path ) === true && in_array( $entry, [ 'text', 'images', 'variants' ], true ) === false ) )
 					return false;
 
 				if( is_dir( $path ) === true )

@@ -33,7 +33,7 @@ $html = $draw( '[section-wrap id="bank"][section-row][section-col][copy ~iban co
 check( 'it draws the text of the key, the button hidden, what is copied and what it is named',
 	str_contains( $html, '<span class="copy-text">DE02 1203</span>' ) === true && str_contains( $html, 'class="copy-button" hidden data-copy-value="DE021203" data-copy-named="IBAN"' ) === true );
 check( 'the words of the button are filled', str_contains( $html, 'data-copy-done="Copied"' ) === true && str_contains( $html, '[[' ) === false );
-check( 'block is a class of the register', str_contains( $draw( '[copy text="a" block]' ), 'class="copy copy--block"' ) === true );
+check( 'pre is a class of the register', str_contains( $draw( '[copy text="a" pre]' ), 'class="copy copy--pre"' ) === true );
 $hostile = $draw( '[copy text="[csrf] <b>x</b>" copied="\"><script>alert(1)</script> [template /templates/evil]" name="[[/project/company/general/name]]"]' );
 check( 'a text, a value and a name that spell a call or a tag are text', str_contains( $hostile, '<script' ) === false && str_contains( $hostile, 'name="csrf"' ) === false && str_contains( $hostile, '<b>' ) === false );
 check( 'a value is escaped once', str_contains( $draw( '[copy text="a & b" copied="x & y"]' ), 'data-copy-value="x &amp; y"' ) === true && str_contains( $draw( '[copy text="a & b"]' ), '>a &amp; b<' ) === true );

@@ -4,14 +4,8 @@
 	"category": "contact",
 	"rank": 70,
 	"images": {},
+	"label": { "de_DE": "Formular rechts", "en_US": "Form at the right" },
 	"variants": {
-		"form-right": {
-			"label": { "de_DE": "Formular rechts", "en_US": "Form at the right" },
-			"set": {}
-		},
-		"form-left": {
-			"label": { "de_DE": "Formular links", "en_US": "Form at the left" },
-			"set": { "1": { "reverse": "on" } }
-		}
+		"form-left": { "label": { "de_DE": "Formular links", "en_US": "Form at the left" } }
 	}
 }

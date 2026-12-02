@@ -13,6 +13,7 @@ declare(strict_types=1);
  *										C. what the build refuses, with the path of the file and before a file is written: a feature with a file the reader of the kernel
  *										   refuses, one that does not validate, one under a category the kernel does not name; an application that breaks a rule; the usage
  *										D. from the built directory to a project: Catalogue::install() of a feature through the stub of the client
+ *										E. the files of a block of a theme: block.tpl, the templates of its variants by their names, the texts and the pictures, and a theme with such a block read as a package
  *
  *									Runs against the checkout beside this repository (../nino) or the one NINO_ROOT names, over its tests/harness.php.
  *
@@ -372,6 +373,63 @@ check( 'the feature installs through the stub of the client, with nothing else t
 
 check( 'what lies in the project is the feature the build read: the files of the folder, without its tests',
 	filesOf( NINO_FEATURES_DIR. '/Collections' ) === array_filter( filesOf( $tree. '/features/Collections' ), static fn( string $path ): bool => explode( '/', $path )[0] !== 'tests', ARRAY_FILTER_USE_KEY ) );
+
+echo "\nE. The files of a block of a theme\n";
+
+// A block of a theme is read with the templates of its variants: variants/<name>.tpl is a file of it - sorted by name apart from block.tpl - and what lies deeper or is no template is none
+require_once dirname( __DIR__ ). '/bin/packages.php';
+
+$sorted = packageBlocks( [
+	'blocks/probe/block.json'							=> '{}',
+	'blocks/probe/block.tpl'							=> '[section-wrap id="probe"]',
+	'blocks/probe/variants/short.tpl'			=> '[section-wrap id="probe" height="60"]',
+	'blocks/probe/variants/plain.tpl'			=> '[section-wrap id="probe" picture="off"]',
+	'blocks/probe/variants/deeper/x.tpl'	=> 'x',
+	'blocks/probe/variants/note.txt'			=> 'x',
+	'blocks/probe/text/en_US.json'				=> '{}',
+	'blocks/probe/images/one.svg'					=> '<svg/>',
+	'blocks/other/block.tpl'							=> '[section-wrap id="other"]',
+] );
+
+check( 'a block of a theme is sorted into its parts with the templates of its variants by their names: block.tpl, variants/<name>.tpl, the texts and the pictures, and nothing that lies deeper in variants/ or is no template',
+	array_keys( $sorted ) === [ 'other', 'probe' ] && ( $sorted['probe']['variants'] ?? [] ) === [ 'short' => '[section-wrap id="probe" height="60"]', 'plain' => '[section-wrap id="probe" picture="off"]' ] && ( $sorted['probe']['tpl'] ?? '' ) === '[section-wrap id="probe"]'
+	&& array_keys( $sorted['probe']['texts'] ?? [] ) === [ 'en_US' ] && array_keys( $sorted['probe']['pictures'] ?? [] ) === [ 'one.svg' ] && isset( $sorted['other']['variants'] ) === false );
+
+// A theme that carries a block with a variant is read with the template of the variant: valid where block.json names it, a problem line where it does not, and one where the template calls
+// the components of a feature that the repository does not have
+[ $repoFeatures ] = readFeatures( dirname( __DIR__ ). '/features' );
+[ $register ] = packageRegister( $repoFeatures );
+$words = static fn( string $word ): array => [ 'de_DE' => $word, 'en_US' => $word ];
+$image = imagecreatetruecolor( 8, 8 );
+ob_start();
+imagewebp( $image );
+$webp = (string) ob_get_clean();
+$wrap = static fn( string $attributes, string $more ): string => "[section-wrap id=\"probe\"". $attributes. "]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n". $more. "\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]";
+$theme = static fn( array $json, string $variant ): array => [
+	'theme.json'							=> json_encode( [ 'key' => 'probe', 'version' => '1.0.0', 'name' => $words( 'Probe' ), 'description' => $words( 'Probe' ), 'brand' => [] ] ),
+	'parts/page/part.json'		=> json_encode( [ 'contract' => 'kernel@^2.0', 'tokens' => [ 'radius' => '150%' ] ] ),
+	'preview.webp'						=> $webp,
+	'blocks/probe/block.json'	=> json_encode( [ 'name' => $words( 'Probe' ), 'description' => $words( 'Probe' ), 'category' => 'content', 'rank' => 5, 'images' => [], 'label' => $words( 'Form' ) ] + $json ),
+	'blocks/probe/block.tpl'	=> $wrap( '', '' ),
+	'blocks/probe/variants/short.tpl' => $variant,
+	'blocks/probe/text/de_DE.json'		=> '{"title":"T"}',
+	'blocks/probe/text/en_US.json'		=> '{"title":"T"}',
+];
+$named = [ 'variants' => [ 'short' => [ 'label' => $words( 'Short' ) ] ] ];
+$aboutBlock = static fn( array $problems ): array => array_values( array_filter( $problems, static fn( string $line ): bool => str_contains( $line, 'blocks/probe' ) === true ) );
+[ , $valid ] = packageEntry( $register, 'theme', 'probe', $theme( $named, $wrap( ' height="60"', '' ) ), $repoFeatures );
+[ , $unnamed ] = packageEntry( $register, 'theme', 'probe', $theme( [], $wrap( ' height="60"', '' ) ), $repoFeatures );
+
+// Which features are off is the kernel's to see from the folder of the features it has: the case where a feature lacks is read in a process of its own, over the folder of this repository's features
+file_put_contents( $work. '/lacking.ser', serialize( $theme( $named, $wrap( '', "\t\t\t[copy text=\"x\"]\n" ) ) ) );
+file_put_contents( $work. '/lacking.php', "<?php\ndefine( 'NINO_FEATURES_DIR', ". var_export( dirname( __DIR__ ). '/features', true ). " );\nrequire ". var_export( $root. '/tests/harness.php', true ). ";\nrequire ". var_export( dirname( __DIR__ ). '/bin/packages.php', true ). ";\n"
+	. "[ \$all ] = readFeatures( NINO_FEATURES_DIR );\n\$less = array_diff_key( \$all, [ 'copy' => 1 ] );\n[ \$register ] = packageRegister( \$less );\n"
+	. "[ , \$problems ] = packageEntry( \$register, 'theme', 'probe', unserialize( (string) file_get_contents( ". var_export( $work. '/lacking.ser', true ). " ), [ 'allowed_classes' => false ] ), \$less );\necho json_encode( \$problems );\n" );
+$lacking = (array) json_decode( (string) shell_exec( 'env -u TMPDIR '. escapeshellarg( PHP_BINARY ). ' '. escapeshellarg( $work. '/lacking.php' ). ' 2>/dev/null' ), true );
+
+check( 'a theme with a block that has a variant is read with the template of the variant: nothing against the block where block.json names it, a problem line for a template that block.json does not name, and one for a variant that calls the components of a feature the repository does not have',
+	$aboutBlock( $valid ) === [] && count( $aboutBlock( $unnamed ) ) === 1 && str_contains( $aboutBlock( $unnamed )[0], 'variants/short.tpl is the template of no variant' ) === true
+	&& count( $aboutBlock( $lacking ) ) === 1 && str_contains( $aboutBlock( $lacking )[0], 'blocks/probe/variants/short.tpl: calls components of the features copy, which this repository does not have' ) === true );
 
 echo "\n";
 

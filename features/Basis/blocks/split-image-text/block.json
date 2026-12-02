@@ -20,14 +20,8 @@
 			}
 		}
 	},
+	"label": { "de_DE": "Bild links", "en_US": "Picture left" },
 	"variants": {
-		"image-left": {
-			"label": { "de_DE": "Bild links", "en_US": "Picture left" },
-			"set": {}
-		},
-		"image-right": {
-			"label": { "de_DE": "Bild rechts", "en_US": "Picture right" },
-			"set": { "1": { "reverse": "on" } }
-		}
+		"image-right": { "label": { "de_DE": "Bild rechts", "en_US": "Picture right" } }
 	}
 }

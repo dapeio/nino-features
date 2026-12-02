@@ -140,6 +140,31 @@ ninoUser( $site, 'designer@example.com', $DESIGN );
 check( 'the notation of a component is answered for a frame to the account that designs and holds the right to develop and to none other; the panel of the pages has no action of its own for it',
 	$notationStatus === 200 && str_contains( (string) ( $notation['notation']['node'] ?? '' ), '[header-wrap' ) === true && $plainNotation === 403 && isset( \Nino\Modules\Builder\Admin::actions()['builder/notation'] ) === false );
 
+// the variant of the block of a frame is asked with the twin of the action of a page, for the account that designs and develops: the root of the frame carries the marks of the block that was chosen
+// for it, and the answer is the root of that block in the template of the variant - a variant the block has not is refused with the code of a variant
+ninoUser( $site, 'developer@example.com', array_merge( $DESIGN, [ $LAB ] ) );
+[ , $marked ] = framesCall( $site, 'builder/frame-open', [ 'template' => 'frame-header' ] );
+$rootAt = (string) array_key_first( array_filter( $marked['tree'], static fn( array $node ): bool => isset( $node['n'] ) === true ) );
+[ $twinStatus, $twin ] = framesCall( $site, 'builder/frame-variant', [ 'template' => 'frame-header', 'tree' => $marked['tree'], 'at' => $rootAt, 'name' => '' ] );
+[ $twinNone, $twinNoneBody ] = framesCall( $site, 'builder/frame-variant', [ 'template' => 'frame-header', 'tree' => $marked['tree'], 'at' => $rootAt, 'name' => 'upside-down' ] );
+
+check( 'the twin of the variant action answers for a frame: the root of the block it was chosen from - its marks, the id the frame has - and a variant the block has not is refused with the code of a variant, 403',
+	$twinStatus === 200 && ( $twin['claim'] ?? '' ) === $chosen && ( $twin['node']['a']['block'] ?? '' ) === $chosen && ( $twin['node']['a']['id'] ?? '' ) === ( $marked['tree'][(int) $rootAt]['a']['id'] ?? '-' ) && $twinNone === 403 && ( $twinNoneBody['code'] ?? '' ) === 'builder_variant' );
+
+// the editor of a frame is told which block its root is, as the editor of a page is told: the open answer and the answer of a preview carry it for the account that designs - the key, the name, the
+// variant its marks name and the forms of the block - and the account that designs alone switches the variant as well
+[ , $previewed ] = framesCall( $site, 'builder/frame-preview', [ 'template' => 'frame-header', 'tree' => $marked['tree'], 'texts' => [], 'token' => '' ] );
+ninoUser( $site, 'designer@example.com', $DESIGN );
+[ , $designOpen ] = framesCall( $site, 'builder/frame-open', [ 'template' => 'frame-header' ] );
+[ $designTwin ] = framesCall( $site, 'builder/frame-variant', [ 'template' => 'frame-header', 'tree' => $designOpen['tree'], 'at' => $rootAt, 'name' => '' ] );
+$shownIn = static fn( array $answer ): array => array_map( static fn( array $entry ): array => array_intersect_key( $entry, [ 'at' => 1, 'state' => 1, 'key' => 1, 'current' => 1 ] ), $answer['variants'] ?? [] );
+$expected = [ [ 'at' => (int) $rootAt, 'state' => 'block', 'key' => $chosen, 'current' => '' ] ];
+
+check( 'the open answer and the preview of a frame tell the account that designs which block the root is - by its marks, as for a page - and the account that designs alone switches the variant of it: 200',
+	$shownIn( $marked ) === $expected && $shownIn( $previewed ) === $expected && $shownIn( $designOpen ) === $expected && $designTwin === 200 );
+
+ninoUser( $site, 'developer@example.com', array_merge( $DESIGN, [ $LAB ] ) );
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nC. What nobody else writes\n";
 

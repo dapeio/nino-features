@@ -483,7 +483,7 @@ namespace Nino\Modules\Builder {
 		 *	@param		mixed			$tree					What the person sent
 		 *	@param		mixed			$texts				key => language => text
 		 *	@param		mixed			$copies				slot of a copy => the slot of the original it is made from
-		 *	@param		mixed			$inserted			id of the root of a block that was put in => the key of the block, which \Nino\Blocks is asked for
+		 *	@param		mixed			$inserted			id of the root of a block that was put in => the key of the block and, behind a slash, the name of its variant; \Nino\Blocks is asked for both, and the root must carry them as its marks
 		 *	@param		int				$level				The step the account holds
 		 *	@param		mixed			$chosen				uri of a slot of the page => [ label, width, height, file ]: the pictures a person made and has not saved
 		 *	@param		array			$free					The ids the tree takes the place of - a frame that is given a block: the ids of its root, or every id of it where the block replaces it whole. The words and the slots under
@@ -504,12 +504,14 @@ namespace Nino\Modules\Builder {
 			$old = \Nino\Modules\Builder\Tree::read( $appData, $state['source'] );
 
 			// A frame whose root is given another block under the id it has - the editor of a frame replaces the block, keeping the id - takes the place of that root: the block that comes in is
-			// a new block, with its own picture and its words, and the old words and slots under the ids of the old root are none of the state. Choosing the same block is no replacement
+			// a new block, with its own picture and its words, and the old words and slots under the ids of the old root are none of the state. Choosing the same block is no replacement,
+			// and neither is another variant of the block the root already is: that is a root put in place, whose words and slots of the same key stay (below)
 			if( self::side( $template ) !== null && is_array( $inserted ) === true )
 				foreach( $nodes as $node )
 					if( isset( $node['n'] ) === true && isset( $registry[$node['n']] ) === true && ( $name = \Nino\Modules\Builder\Tree::idAttribute( $registry[$node['n']] ) ) !== '' && is_string( $node['a'][$name] ?? null ) === true && isset( $inserted[$node['a'][$name]] ) === true )
 						foreach( $old as $original )
-							if( isset( $original['n'] ) === true && ( $original['a'][$name] ?? null ) === $node['a'][$name] && \Nino\Modules\Builder\Tree::likeBlock( $node, $original, $registry ) === false )
+							if( isset( $original['n'] ) === true && ( $original['a'][$name] ?? null ) === $node['a'][$name] && self::_switched( $original, $node ) === false
+								&& \Nino\Modules\Builder\Tree::likeBlock( \Nino\Modules\Builder\Tree::unmarked( $node ), \Nino\Modules\Builder\Tree::unmarked( $original ), $registry ) === false )
 								$free = array_merge( $free, \Nino\Modules\Builder\Tree::taken( [ $original ], $registry, [] ) );
 
 			// What the tree takes the place of is not the state of the page any more, for the rules below: the words and the slots under a freed id are left out of the state they read
@@ -522,7 +524,6 @@ namespace Nino\Modules\Builder {
 
 			// The blocks that are put in: each is a block that \Nino\Blocks offers now, and the rule holds the tree to it
 			$blocks = [];
-			$offers = [];
 
 			if( is_array( $inserted ) === false || count( $inserted ) > self::MAX_KEYS )
 				return [ 'failure' => [ 400, 'the blocks are none', 'builder_block', [], 'blocks' ] ];
@@ -531,15 +532,22 @@ namespace Nino\Modules\Builder {
 			if( $level < \Nino\Modules\Builder::LEVEL_DESIGN && ( $inserted !== [] || empty( $copies ) === false ) )
 				return [ 'failure' => [ 403, 'the page may not be changed like that: block', 'builder_refused_block', [], 'tree' ] ];
 
-			foreach( $inserted as $id => $key ) {
+			foreach( $inserted as $id => $claim ) {
 
-				$block = is_string( $id ) === true && \Nino\Modules\Builder\Tree::isId( $id ) === true && is_string( $key ) === true ? \Nino\Modules\Builder\Library::block( $appData, $key, \Nino\Modules\Builder\Library::sideOf( $template ) ) : null;
+				// A claim is the key of the block, and behind a slash the name of the variant: the template the root was made of
+				[ $key, $variant ] = is_string( $claim ) === true ? explode( '/', $claim, 2 ) + [ 1 => '' ] : [ '', '' ];
+				$block = is_string( $id ) === true && \Nino\Modules\Builder\Tree::isId( $id ) === true && $key !== '' ? \Nino\Modules\Builder\Library::block( $appData, $key, $variant, \Nino\Modules\Builder\Library::sideOf( $template ) ) : null;
 
 				if( $block === null )
 					return [ 'failure' => [ 403, 'the block is none that is offered', 'builder_block', [], 'blocks' ] ];
 
 				$blocks[$id] = $block;
-				$offers[$id] = $block['tree'][0];
+
+				// The root says what it was made of: the marks it carries are the block and the variant that were claimed
+				foreach( $nodes as $node )
+					if( isset( $node['n'] ) === true && isset( $registry[$node['n']] ) === true && ( $name = \Nino\Modules\Builder\Tree::idAttribute( $registry[$node['n']] ) ) !== '' && ( $node['a'][$name] ?? null ) === $id
+						&& \Nino\Modules\Builder\Tree::marks( $node ) !== [ 'block' => $key, 'variant' => $variant ] )
+						return [ 'failure' => [ 403, 'the root does not carry the marks of the block', 'builder_block', [], 'blocks' ] ];
 			}
 
 			$why = $level >= \Nino\Modules\Builder::LEVEL_DESIGN
@@ -609,14 +617,23 @@ namespace Nino\Modules\Builder {
 			}
 			$formats = [];
 
-			// The blocks that were put in and are on the top level with an id the page did not have: the words they read in an attribute - the text of a link, an alt - are
-			// words of the block as well, as plain text
+			// The blocks that were put in and are on the top level with an id the page did not have, and the roots that were put in place - the id of the page's root, another variant of
+			// its block, or another block in a frame: they bring the picture slots and the words of the template they are made of, and what the page has under the same key stays.
+			// The words they read in an attribute - the text of a link, an alt - are words of the block as well, as plain text
 			$fresh = [];
 
 			foreach( $nodes as $node )
-				if( isset( $node['n'] ) === true && ( $idName = \Nino\Modules\Builder\Tree::idAttribute( $registry[$node['n']] ?? [] ) ) !== '' && is_string( $node['a'][$idName] ?? null ) === true
-					&& isset( $blocks[$node['a'][$idName]] ) === true && in_array( $node['a'][$idName], $taken, true ) === false )
-					$fresh[$node['a'][$idName]] = $blocks[$node['a'][$idName]];
+				if( isset( $node['n'] ) === true && ( $idName = \Nino\Modules\Builder\Tree::idAttribute( $registry[$node['n']] ?? [] ) ) !== '' && is_string( $node['a'][$idName] ?? null ) === true && isset( $blocks[$node['a'][$idName]] ) === true ) {
+
+					$put = in_array( $node['a'][$idName], $taken, true ) === false;
+
+					foreach( $old as $original )
+						if( $put === false && isset( $original['n'] ) === true && ( $original['a'][$idName] ?? null ) === $node['a'][$idName] && self::_switched( $original, $node ) === true )
+							$put = true;
+
+					if( $put === true )
+						$fresh[$node['a'][$idName]] = $blocks[$node['a'][$idName]];
+				}
 
 			// What they bring for those words, by language; and which id of a copy is which id of the block it was made from, whose words it takes
 			$brought = [];
@@ -776,6 +793,22 @@ namespace Nino\Modules\Builder {
 			$draft = $pictures === [] ? $source : \Nino\Markup::write( \Nino\Modules\Builder\Tree::shown( $nodes, $sources, $pictures ), \Nino\Components::containers( $appData ) );
 
 			return [ 'source' => $source, 'draft' => $draft, 'tree' => $nodes, 'sources' => $sources, 'formats' => $formats, 'texts' => $kept, 'raw' => $raw, 'reads' => array_keys( $reads ), 'images' => array_keys( $images ), 'slots' => $slots, 'shown' => $shown, 'staged' => $staged, 'files' => $files, 'registry' => $registry, 'findings' => $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? \Nino\Modules\Builder\Tree::findings( $appData, $nodes ) : [] ];
+		}
+
+		/**
+		 *	Whether the root of a draft is the root the page has under its id with the marks of another block or another variant: a root put in place
+		 *
+		 *	@param		array			$old					The root the page has
+		 *	@param		array			$new					The root of the draft, with the same id
+		 *
+		 *	@return 	bool
+		 */
+		private static function _switched( array $old, array $new ): bool {
+
+			$was = \Nino\Modules\Builder\Tree::marks( $old );
+			$now = \Nino\Modules\Builder\Tree::marks( $new );
+
+			return $now !== null && $was !== null && $was['block'] === $now['block'] && $was['variant'] !== $now['variant'];
 		}
 
 		/**

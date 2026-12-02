@@ -63,21 +63,46 @@ namespace Nino\Modules\Builder {
 		 *	@param		array			$picture			As Library::picture() answers
 		 *	@param		int				$width				The size of the slot
 		 *	@param		int				$height
+		 *	@param		string		$under				The slot the file is named after where that is not the slot of the page - the picture of a tile - '' for $uri
 		 *
 		 *	@return 	string|false							The file below /images/; false where the kernel made none
 		 */
-		public static function stageOwn( array &$appData, string $uri, array $picture, int $width, int $height ): string|false {
+		public static function stageOwn( array &$appData, string $uri, array $picture, int $width, int $height, string $under = '' ): string|false {
 
-			if( \Nino\Images::isSlotUri( $uri ) === false || $width < 1 || $height < 1 || $width > self::MAX_SIDE || $height > self::MAX_SIDE || is_string( $picture['bytes'] ?? null ) === false )
+			$file = self::_stagedOwn( $appData, $uri, $picture, $width, $height, $under );
+
+			// The picture of a tile has a slot of no page that would ever read an older file of it: a picture that was made for the slot is the one that stays in its folder
+			if( $file !== false && $under !== '' ) {
+
+				$dir = \Nino\Filesystem::path( $appData, '/images/'. dirname( ltrim( $under, '/' ) ) );
+
+				foreach( $dir === '' ? [] : (array) glob( $dir. '/'. basename( $under ). '.s*' ) as $path )
+					if( basename( (string) $path ) !== basename( $file ) && self::isStaged( $under, dirname( ltrim( $under, '/' ) ). '/'. basename( (string) $path ) ) === true )
+						\Nino\Images::delete( $appData, dirname( ltrim( $under, '/' ) ). '/'. basename( (string) $path ) );
+			}
+
+			return $file;
+		}
+
+		/**
+		 *	The file stageOwn() made, before an older one of a tile is taken away
+		 *
+		 *	@return 	string|false
+		 */
+		private static function _stagedOwn( array &$appData, string $uri, array $picture, int $width, int $height, string $under ): string|false {
+
+			$named = $under === '' ? $uri : $under;
+
+			if( \Nino\Images::isSlotUri( $uri ) === false || \Nino\Images::isSlotUri( $named ) === false || $width < 1 || $height < 1 || $width > self::MAX_SIDE || $height > self::MAX_SIDE || is_string( $picture['bytes'] ?? null ) === false )
 				return false;
 
-			$base = ltrim( $uri, '/' ). '.s'. substr( hash( 'sha256', $uri. "\0". $picture['bytes'] ), 0, 12 );
+			$base = ltrim( $named, '/' ). '.s'. substr( hash( 'sha256', $named. "\0". $picture['bytes'] ), 0, 12 );
 
 			if( ( $picture['type'] ?? '' ) === 'svg' ) {
 
 				$file = $base. '.'. $width. 'x'. $height. '.svg';
 
-				return ( \Nino\Images::read( $appData, $file ) !== false || \Nino\Images::restore( $appData, $file, $picture['bytes'] ) === true ) && self::isStaged( $uri, $file ) === true ? $file : false;
+				return ( \Nino\Images::read( $appData, $file ) !== false || \Nino\Images::restore( $appData, $file, $picture['bytes'] ) === true ) && self::isStaged( $named, $file ) === true ? $file : false;
 			}
 
 			foreach( [ 'webp', 'png', 'jpg' ] as $type )
@@ -89,7 +114,7 @@ namespace Nino\Modules\Builder {
 			if( $file === false )
 				return false;
 
-			if( self::isStaged( $uri, $file ) === false ) {
+			if( self::isStaged( $named, $file ) === false ) {
 				\Nino\Images::delete( $appData, $file );
 				return false;
 			}

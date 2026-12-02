@@ -25,6 +25,10 @@ return [
 				'en_US' => 'Any page of the site, asked with the token of a draft by the session that holds it, shows the draft with its blocks marked while the token lasts.',
 				'de_DE' => 'Jede Seite der Website, mit dem Token eines Entwurfs von der Sitzung aufgerufen, die ihn hält, zeigt den Entwurf mit markierten Blocks, solange das Token gilt.',
 			],
+			'/_admin/builder/blockuses' => [
+				'en_US' => 'Counts for each block and variant the pages, headers and footers whose roots carry its marks, their last state too, for whoever designs.',
+				'de_DE' => 'Zählt je Block und Variante die Seiten, Kopf- und Fußbereiche, deren Wurzeln seine Marken tragen, auch ihren letzten Stand, für alle, die gestalten.',
+			],
 			'?nino-preview=<token> (tile)' => [
 				'en_US' => 'The same query with the token of a tile draws one block alone on a bare page, small and without scripts, for the picture of the block in the dialog Insert block.',
 				'de_DE' => 'Dieselbe Abfrage mit dem Token einer Kachel zeichnet einen Block allein auf einer nackten Seite, klein und ohne Skripte, für das Bild des Blocks im Dialog Block einfügen.',
@@ -52,8 +56,8 @@ return [
 				'de_DE' => 'Der Reiter für Kopf- und Fußbereich: Tabelle mit Suche, Neu, Auswählen, Umbenennen, Löschen; Bearbeiten bei einem Bereich mit Block, Als Block sichern bei einem aus einem Block; ein Hinweis darunter.',
 			],
 			'Variant' => [
-				'en_US' => 'A block of the catalogue with variants has a choice of them in its bar and in its look, for whoever designs; a variant sets looks and keeps the texts and pictures.',
-				'de_DE' => 'Ein Block des Katalogs mit Varianten hat in Leiste und Aussehen eine Auswahl, für alle, die gestalten; eine Variante setzt Aussehen und lässt Texte und Bilder stehen.',
+				'en_US' => 'A block with variants is one tile of the insert dialog; a section carries block and variant as marks, and its bar and look show and change them, for whoever designs.',
+				'de_DE' => 'Ein Block mit Varianten ist eine Kachel des Einfügen-Dialogs; ein Abschnitt trägt Block und Variante als Marken, Leiste und Aussehen zeigen und wechseln sie, für alle, die gestalten.',
 			],
 			'Source' => [
 				'en_US' => 'Where the text, the address or the picture of a component comes from: a text that is there or a new one, a fixed text, a page, an address, a picture slot or a field of the element of a loop.',

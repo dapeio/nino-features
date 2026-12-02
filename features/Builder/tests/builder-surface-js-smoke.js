@@ -1644,60 +1644,96 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 {
 	const labelled = function( de, en ) { return { de_DE : de, en_US : en } };
-	const items = [ [ 'image-left', labelled( 'Bild links', 'Picture left' ) ], [ 'image-right', labelled( 'Bild rechts', 'Picture right' ) ], [ 'plain', labelled( 'Schlicht', 'Plain' ) ] ];
-	const ofVariants = function( level, current ) {
+	const items = [ [ '', labelled( 'Bild links', 'Picture left' ) ], [ 'image-right', labelled( 'Bild rechts', 'Picture right' ) ], [ 'plain', labelled( 'Schlicht', 'Plain' ) ] ];
+	const named = labelled( 'Bild und Text', 'Picture and text' );
+	const ofVariants = function( level, current, entry ) {
 
 		const w = opened( { page : pageAnswer( { level : level } ) } );
 		const S = w.panel.model.state;
 
-		S.variants = [ { at : 2, key : 'split-image-text', current : current, items : items } ];
+		S.variants = [ Object.assign( { at : 2, state : 'block', key : 'split-image-text', name : named, current : current, items : items }, entry ?? {} ) ];
 
 		return { w : w, S : S, model : w.panel.model };
 	};
 
-	check( 'J. the choice of a variant is there for a block that the server told has variants and for the account that designs - and for no other block, no account that only writes the content, and not in a frame', ( function() {
-		const design = ofVariants( 2, 'image-left' );
-		const develop = ofVariants( 3, 'image-left' );
-		const content = ofVariants( 1, 'image-left' );
-		const framed = ofVariants( 3, 'image-left' );
+	check( 'J. the choice of a variant is there for a block that the server told of and for the account that designs, on a page and in a frame - and for no other block and no account that only writes the content', ( function() {
+		const design = ofVariants( 2, '' );
+		const develop = ofVariants( 3, '' );
+		const content = ofVariants( 1, '' );
+		const framed = ofVariants( 3, '' );
 
 		framed.S.frame = true;
-		design.S.variants.push( { at : 1, key : 'x', current : null, items : items } );
+		design.S.variants.push( { at : 1, state : 'own' } );
+		const framedContent = ofVariants( 1, '' );
 
-		return design.model.variantOfBlock( 2 ) !== undefined && develop.model.variantOfBlock( 2 ) !== undefined && design.model.variantOfBlock( 4 ) === undefined && design.model.variantOfBlock( 1 ) === undefined && content.model.variantOfBlock( 2 ) === undefined && framed.model.variantOfBlock( 2 ) === undefined;
+		framedContent.S.frame = true;
+
+		return design.model.variantOfBlock( 2 ) !== undefined && develop.model.variantOfBlock( 2 ) !== undefined && design.model.variantOfBlock( 4 ) === undefined && design.model.variantOfBlock( 1 ) === undefined && content.model.variantOfBlock( 2 ) === undefined && framed.model.variantOfBlock( 2 ) !== undefined && framedContent.model.variantOfBlock( 2 ) === undefined
+			&& textOf( framed.model.blockVariantField( 2 ) ).indexOf( 'Picture left' ) !== -1;
+	} )() );
+	check( 'J. the dialog of a section that is a block - on a page and in a frame - names its look "Look of the component", since the choice of the variant stands beside it, and one that is no block of the list names it "Look"', ( function() {
+		const lookWords = function( x ) {
+
+			x.S.schemas['section-wrap'] = Object.assign( {}, x.S.schemas['section-wrap'], { looks : [ 'big' ], lookLabels : { big : 'Big' }, standard : '' } );
+			x.S.box = null;
+			x.model.openProperties( 2, 'root', element('button'), function() {} );
+
+			return textOf( x.w.dialogs[x.w.dialogs.length - 1] );
+		};
+		const framed = ofVariants( 3, '' );
+
+		framed.S.frame = true;
+
+		const none = ofVariants( 3, '' );
+
+		none.S.variants = [];
+
+		const one = lookWords( ofVariants( 3, '' ) );
+		const inFrame = lookWords( framed );
+		const alone = lookWords( none );
+
+		return one.indexOf( W('field/look-component') ) !== -1 && inFrame.indexOf( W('field/look-component') ) !== -1 && alone.indexOf( W('field/look-component') ) === -1 && alone.indexOf( W('field/look') ) !== -1;
 	} )() );
 	const radios = function( field ) { return findAll( field, function( el ) { return el.attributes !== undefined && el.attributes['role'] === 'radio' } ) };
 	const checked = function( field ) { return radios( field ).filter( function( el ) { return el.attributes['aria-checked'] === 'true' } ).map( textOf ) };
 	const rest = function( x ) { while( x.w.timers.length > 0 ) x.w.timers.shift()() };
+	const outlineOf = function( x ) { return x.model.outlineItems().find( function( entry ) { return entry.id === x.model.keyAt( 2 ) } ) };
 
-	check( 'J. the variant that holds is the one that is shown, in the words of the block - in the lightbox of its root as in the outline - and one that holds none is shown as "own", no step that is chosen and nothing that can be chosen as it', ( function() {
+	check( 'J. what a block is is shown as "Block · Variant", in the words of the block - in the lightbox of its root as in the outline - the form of block.tpl by the label block.json gives it; a root that was built by hand is shown as an own layout and one whose block the project has not as that, each with nothing that can be chosen', ( function() {
 		const x = ofVariants( 3, 'image-right' );
 		const field = x.model.blockVariantField( 2 );
-		x.S.adv = null;
-
-		const outline = x.model.outlineItems();
-		const row = outline.find( function( entry ) { return entry.id === x.model.keyAt( 2 ) } );
-		const foreign = ofVariants( 3, null );
-		const strange = foreign.model.blockVariantField( 2 );
-		const alone = foreign.model.outlineItems().find( function( entry ) { return entry.id === foreign.model.keyAt( 2 ) } );
-		const many = ofVariants( 3, null );
+		const first = ofVariants( 3, '' );
+		const own = ofVariants( 3, '', { state : 'own', key : undefined, name : undefined, items : undefined } );
+		const gone = ofVariants( 3, '', { state : 'gone', key : 'vanished', name : undefined, items : undefined } );
+		const alone = ofVariants( 3, '', { items : [] } );
+		const many = ofVariants( 3, 'image-right' );
 
 		many.S.variants[0].items = items.concat( [ [ 'a', labelled( 'A', 'A' ) ], [ 'b', labelled( 'B', 'B' ) ], [ 'c', labelled( 'C', 'C' ) ] ] );
 
 		const pick = findAll( many.model.blockVariantField( 2 ), function( el ) { return el.tagName === 'OPTION' } );
 
-		return radios( field ).length === 3 && checked( field ).join() === 'Picture right' && row !== undefined && /Picture right|Bild rechts/.test( row.detail ) === true
-			&& radios( strange ).length === 3 && checked( strange ).length === 0 && textOf( strange ).indexOf( W('variant/own-note') ) !== -1 && radios( strange ).every( function( el ) { return textOf( el ) !== W('variant/own') } ) && alone.detail === ''
-			&& pick.length === 7 && pick[0].value === '' && pick[0].disabled === true && textOf( pick[0] ) === W('variant/own') && pick.slice( 1 ).every( function( option ) { return option.value !== '' } );
+		return radios( field ).length === 3 && checked( field ).join() === 'Picture right' && /Picture and text · Picture right/.test( outlineOf( x ).detail ) === true && /Picture and text · Picture left/.test( outlineOf( first ).detail ) === true && checked( first.model.blockVariantField( 2 ) ).join() === 'Picture left'
+			&& radios( own.model.blockVariantField( 2 ) ).length === 0 && textOf( own.model.blockVariantField( 2 ) ).indexOf( W('variant/own') ) !== -1 && outlineOf( own ).detail === W('variant/own')
+			&& radios( gone.model.blockVariantField( 2 ) ).length === 0 && textOf( gone.model.blockVariantField( 2 ) ).indexOf( W('variant/gone') ) !== -1 && outlineOf( gone ).detail === 'vanished · '+ W('variant/gone')
+			&& radios( alone.model.blockVariantField( 2 ) ).length === 0 && outlineOf( alone ).detail === 'Picture and text'
+			&& pick.length === 6 && pick.map( function( option ) { return option.value } ).join() === ',image-right,plain,a,b,c' && pick.every( function( option ) { return option.disabled !== true } );
 	} )() );
-	check( 'J. a variant that is chosen is asked of the server by the place and the name only, and the answer is the block in the draft in ONE step that undoes - a refusal changes nothing and says so, and "own" is no name that is asked for', ( function() {
-		const x = ofVariants( 3, 'image-left' );
+	check( 'J. a variant that is chosen is asked of the server by the place and the name only, and the answer is the block in the draft in ONE step that undoes, with the claim the server holds the root to - a refusal changes nothing and says so, and the variant the block has is no choice, and a root that is no block the project has asks for none', ( function() {
+		const x = ofVariants( 3, '' );
 		const before = JSON.stringify( x.S.top );
 		const steps = x.S.undo.length;
 
+		const own = ofVariants( 3, '', { state : 'own', items : undefined } );
+		const gone = ofVariants( 3, '', { state : 'gone', items : undefined } );
+
+		own.model.chooseVariant( 2, 'image-right' );
+		gone.model.chooseVariant( 2, 'image-right' );
+
+		const unasked = own.w.requests.filter( function( request ) { return request.action === 'builder/variant' } ).length === 0 && gone.w.requests.filter( function( request ) { return request.action === 'builder/variant' } ).length === 0;
+
 		x.w.requests.length = 0;
 		x.model.chooseVariant( 2, '' );
-		const none = x.w.requests.length === 0;
+		const none = x.w.requests.length === 0 && unasked === true;
 		x.model.chooseVariant( 2, 'image-right' );
 
 		const asked = x.w.requests.filter( function( request ) { return request.action === 'builder/variant' } );
@@ -1705,13 +1741,15 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		const node = JSON.parse( JSON.stringify( x.S.top[2] ) );
 
 		node.a.reverse = 'on';
-		x.w.reply( 200, { node : node, variant : 'image-right' } );
+		node.a.block = 'split-image-text';
+		node.a['variant'] = 'image-right';
+		x.w.reply( 200, { node : node, variant : 'image-right', key : 'split-image-text', claim : 'split-image-text/image-right', texts : {}, pictures : {}, lost : [], known : {}, schemas : {} } );
 
-		const done = x.S.undo.length === steps + 1 && x.S.top[2].a.reverse === 'on';
+		const done = x.S.undo.length === steps + 1 && x.S.top[2].a.reverse === 'on' && x.S.inserted[ x.S.top[2].a.id ] === 'split-image-text/image-right';
 
 		x.model.undo();
 
-		const back = JSON.stringify( x.S.top ) === before;
+		const back = JSON.stringify( x.S.top ) === before && x.S.inserted[ x.S.top[2].a.id ] === undefined;
 
 		x.w.requests.length = 0;
 		x.model.chooseVariant( 2, 'image-right' );
@@ -1719,14 +1757,62 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 		return none === true && asked.length === 1 && /^at,inserted,locale,name,pictures,slots,template,texts,tree$/.test( keys ) && asked[0].payload.at === '2' && asked[0].payload.name === 'image-right' && done === true && back === true && x.S.undo.length === steps && JSON.stringify( x.S.top ) === before;
 	} )() );
+	check( 'J. the texts and the pictures that a variant does not read are named before it is put in: the question lists each, the draft stays as it is until it is answered yes - Cancel changes nothing - and the answer then puts the new words and the places of the pictures in, takes the lost ones out and is one step that undoes', ( function() {
+		const x = ofVariants( 3, '' );
+		const before = JSON.stringify( x.S.top );
+		const steps = x.S.undo.length;
+		const lost = [ { kind : 'layout', key : '', component : 'section-wrap', label : '' }, { kind : 'text', key : '/template/page-home/hero/text', component : 'section-title', label : 'Mein Text' }, { kind : 'image', key : '/template/page-home/hero/one', component : 'section-wrap', label : 'First picture' } ];
+		const reply = function() {
+
+			const node = JSON.parse( JSON.stringify( x.S.top[2] ) );
+
+			node.a['variant'] = 'plain';
+			x.w.requests.length = 0;
+			x.model.chooseVariant( 2, 'plain' );
+			x.w.reply( 200, { node : node, variant : 'plain', key : 'split-image-text', claim : 'split-image-text/plain', texts : { '/template/page-home/hero/line' : { de_DE : 'Zeile', en_US : 'Line' } }, pictures : { '/template/page-home/hero/two' : { label : labelled( 'Zweites', 'Second' ), width : 400, height : 300 } }, lost : lost, known : {}, schemas : {} } );
+		};
+
+		x.S.texts['/template/page-home/hero/text'] = { de_DE : 'Mein Text', en_US : 'My text' };
+		x.S.pictures['/template/page-home/hero/one'] = { label : 'First picture', width : 800, height : 600 };
+
+		const count = x.w.dialogs.length;
+
+		reply();
+
+		const asked = x.w.dialogs.length === count + 1 ? x.w.dialogs[x.w.dialogs.length - 1] : null;
+		const said = asked === null ? '' : textOf( asked );
+		const named = said.indexOf( W( 'variant/lost-text', 'Title', 'Mein Text' ) ) !== -1 && said.indexOf( W( 'variant/lost-image', 'First picture' ) ) !== -1 && said.indexOf( W( 'variant/lost-title' ) ) !== -1 && said.indexOf( W('variant/lost-layout') ) !== -1;
+		const untouched = JSON.stringify( x.S.top ) === before && x.S.undo.length === steps && x.S.texts['/template/page-home/hero/text'] !== undefined;
+		const no = asked === null ? [] : findAll( asked, function( el ) { return el.tagName === 'BUTTON' && textOf( el ) === workbench['/_admin/common/label/cancel'] } );
+
+		if( no.length > 0 )
+			fire( no[0], 'click' );
+
+		const cancelled = JSON.stringify( x.S.top ) === before && x.S.undo.length === steps && x.S.texts['/template/page-home/hero/text'] !== undefined && x.S.variantBusy === false;
+
+		reply();
+
+		const last = x.w.dialogs[x.w.dialogs.length - 1];
+		const yes = last === undefined ? [] : findAll( last, function( el ) { return el.tagName === 'BUTTON' && textOf( el ) === W('variant/lost-yes') } );
+
+		if( yes.length > 0 )
+			fire( yes[0], 'click' );
+
+		const done = x.S.undo.length === steps + 1 && x.S.top[2].a.variant === 'plain' && x.S.inserted[ x.S.top[2].a.id ] === 'split-image-text/plain' && x.S.texts['/template/page-home/hero/text'] === undefined && x.S.pictures['/template/page-home/hero/one'] === undefined
+			&& ( x.S.texts['/template/page-home/hero/line'] ?? {} ).en_US === 'Line' && ( x.S.pictures['/template/page-home/hero/two'] ?? {} ).width === 400;
+
+		x.model.undo();
+
+		return asked !== null && named === true && untouched === true && no.length === 1 && cancelled === true && yes.length === 1 && done === true && JSON.stringify( x.S.top ) === before && x.S.texts['/template/page-home/hero/text'].en_US === 'My text' && x.S.pictures['/template/page-home/hero/one'] !== undefined;
+	} )() );
 	check( 'J. the answer to a choice is for the block that was asked about: a block that was moved, taken out or brought back while it came gets nothing written - the answer is dropped and said so - and while a choice is asked for no other can be made', ( function() {
-		const x = ofVariants( 3, 'image-left' );
+		const x = ofVariants( 3, '' );
 		const before = JSON.stringify( x.S.top );
 		const steps = x.S.undo.length;
 
 		x.w.requests.length = 0;
 		x.model.chooseVariant( 2, 'image-right' );
-		x.model.chooseVariant( 2, 'image-left' );
+		x.model.chooseVariant( 2, 'plain' );
 
 		const once = x.w.requests.filter( function( request ) { return request.action === 'builder/variant' } ).length === 1;
 		const locked = x.S.variantBusy === true;
@@ -1738,7 +1824,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		const node = JSON.parse( JSON.stringify( moved ) );
 
 		node.a.reverse = 'on';
-		x.w.reply( 200, { node : node, variant : 'image-right' } );
+		x.w.reply( 200, { node : node, variant : 'image-right', key : 'split-image-text', claim : 'split-image-text/image-right', texts : {}, pictures : {}, lost : [], known : {}, schemas : {} } );
 
 		const dropped = x.S.top[2].a.reverse === undefined && x.S.undo.length === steps && x.S.variantBusy === false;
 
@@ -1748,8 +1834,8 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 		return once === true && locked === true && dropped === true && x.w.requests.filter( function( request ) { return request.action === 'builder/variant' } ).length === 1 && x.S.top.length === JSON.parse( before ).length;
 	} )() );
-	check( 'J. the strip of the lightbox chooses with every arrow key and asks the server once it has rested - going past a variant is no request and no step - and the field is the choice of the page that was drawn last: a change by hand makes it "own", and the way back is a step', ( function() {
-		const x = ofVariants( 3, 'image-left' );
+	check( 'J. the strip of the lightbox chooses with every arrow key and asks the server once it has rested - going past a variant is no request and no step - and a root that is no block the project has gives no strip, a root of its own layout neither', ( function() {
+		const x = ofVariants( 3, '' );
 
 		x.w.requests.length = 0;
 		x.S.box = null;
@@ -1773,23 +1859,73 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 		x.w.requests.length = 0;
 		x.S.variantBusy = false;
-		x.S.variants = [ { at : 2, key : 'split-image-text', current : null, items : items } ];
+		x.S.variants = [ { at : 2, state : 'gone', key : 'vanished' } ];
 		x.model.pageDrawn( { blocks : [], all : [] } );
 
 		const now = findAll( box, function( el ) { return el.dataset !== undefined && el.dataset.blockVariant !== undefined } )[0];
 
-		return quiet === true && last === true && now !== undefined && now !== field && checked( now ).length === 0 && textOf( now ).indexOf( W('variant/own-note') ) !== -1;
+		return quiet === true && last === true && now !== undefined && now !== field && radios( now ).length === 0 && textOf( now ).indexOf( W('variant/gone') ) !== -1;
+	} )() );
+	check( 'J. a form whose template needs a feature that is off is grey wherever it is offered - in the tile, in the strip and in the pick of the lightbox - with the words that say so, and asking for it asks nothing; a mark that names a variant the block has not is shown as an unknown variant, in the outline and in the field', ( function() {
+		const grey = items.concat( [ [ 'wide', labelled( 'Breit', 'Wide' ), [ 'copy' ] ] ] );
+		const x = ofVariants( 3, '', { items : grey } );
+		const strip = radios( x.model.blockVariantField( 2 ) );
+		const many = ofVariants( 3, '', { items : grey.concat( [ [ 'a', labelled( 'A', 'A' ), [] ], [ 'b', labelled( 'B', 'B' ), [] ] ] ) } );
+		const pick = findAll( many.model.blockVariantField( 2 ), function( el ) { return el.tagName === 'OPTION' } );
+		const w = opened();
+		const inTile = findAll( w.panel.model.tileOf( { key : 'k', name : 'K', description : 'K', origin : { label : 'x' }, own : false, variants : grey, hint : null, off : null }, function() {} ), function( el ) { return el.tagName === 'OPTION' } );
+
+		x.w.requests.length = 0;
+		x.model.chooseVariant( 2, 'wide' );
+
+		const odd = ofVariants( 3, 'nonsense', { unknown : true } );
+
+		return strip.length === 4 && strip[3].disabled === true && strip[0].disabled !== true && textOf( strip[3] ).indexOf( W('variant/off') ) !== -1
+			&& pick.length === 6 && pick[3].disabled === true && pick[0].disabled !== true && inTile.length === 4 && inTile[3].disabled === true && inTile[1].disabled !== true && textOf( inTile[3] ).indexOf( W('variant/off') ) !== -1
+			&& x.w.requests.filter( function( request ) { return request.action === 'builder/variant' } ).length === 0
+			&& /Picture and text · unknown variant/.test( outlineOf( odd ).detail ) === true && textOf( odd.model.blockVariantField( 2 ) ).indexOf( W('variant/unknown') ) !== -1 && textOf( odd.model.blockVariantField( 2 ) ).indexOf( 'nonsense' ) === -1;
+	} )() );
+	check( 'J. a tile whose block.tpl is off chooses the first form that can be put in: its picture and its button are that variant, and the field shows it', ( function() {
+		const forms = [ [ '', labelled( 'Kopie', 'Copy' ), [ 'copy' ] ], [ 'on', labelled( 'Breit', 'Wide' ), [] ] ];
+		const picked = [];
+		const tile = opened().panel.model.tileOf( { key : 'k', name : 'K', description : 'K', origin : { label : 'x' }, own : false, variants : forms, hint : null, off : null }, function( entry, chosen ) { picked.push( chosen ) } );
+		const thumb = findAll( tile, function( el ) { return /builder-tile-thumb/.test( el.className || '' ) } )[0];
+		const button = findAll( tile, function( el ) { return el.tagName === 'BUTTON' } )[0];
+
+		button.dispatchEvent( { type : 'click' } );
+
+		return thumb !== undefined && thumb.dataset.variant === 'on' && picked.length === 1 && picked[0] === 'on';
+	} )() );
+	check( 'J. the arrow keys of the menu of variants step over a form that is off: down from the one before it goes to the one behind it, up from the one behind it goes to the one before it, Home and End end on a form that can be chosen, and a menu with none that can be chosen leads nowhere', ( function() {
+		const step = opened().panel.model.stepOver;
+		const off = [ false, true, false ];
+
+		return step( off, 1, 'ArrowDown' ) === 2 && step( off, 1, 'ArrowUp' ) === 0 && step( [ false, false, true ], 2, 'End' ) === 1 && step( [ true, false, false ], 0, 'Home' ) === 1 && step( off, 3, 'ArrowDown' ) === 0 && step( [ true, true ], 0, 'ArrowDown' ) === -1;
 	} )() );
 	check( 'J. Escape leaves a text that is written as a click beside it does: what was typed stays, the step of Undo takes it back - the script ends the writing with what stands there and takes none back', ( function() {
 		const keys = script.slice( script.indexOf( "editing.keys = function" ), script.indexOf( "editing.blur = function" ) );
 
 		return /event\.key === 'Escape'[\s\S]{0,260}endEdit\( true \)/.test( keys ) === true && keys.indexOf( 'endEdit( false )' ) === -1;
 	} )() );
-	check( 'J. the tile of the dialog says how many variants the block has - none where it has none - in the same tile, once', ( function() {
+	check( 'J. the tile of the dialog offers the variants of its block beside its picture - the template first - in one tile, once, and a block that has none has no choice; the picture and the button put in the variant that is chosen', ( function() {
 		const w = opened();
-		const tile = function( count ) { return w.panel.model.tileOf( { key : 'k', name : 'K', description : 'K', origin : { label : 'x' }, own : false, variants : count, hint : null, off : null }, function() {}, function() {} ) };
+		const picked = [];
+		const tile = function( forms ) { return w.panel.model.tileOf( { key : 'k', name : 'K', description : 'K', origin : { label : 'x' }, own : false, variants : forms, hint : null, off : null }, function( entry, variant ) { picked.push( variant ) } ) };
+		const withForms = tile( items );
+		const options = findAll( withForms, function( el ) { return el.tagName === 'OPTION' } );
+		const select = findAll( withForms, function( el ) { return el.tagName === 'SELECT' } )[0];
 
-		return textOf( tile( 3 ) ).indexOf( W( 'variant/many', 3 ) ) !== -1 && textOf( tile( 1 ) ).indexOf( W('variant/one') ) !== -1 && textOf( tile( 0 ) ).indexOf( 'variants' ) === -1 && findAll( tile( 3 ), function( el ) { return String( el.className ).indexOf('builder-tile-variants') !== -1 } ).length === 1;
+		if( select !== undefined ) {
+			select.value = 'plain';
+			fire( select, 'change' );
+		}
+
+		fire( findAll( withForms, function( el ) { return el.tagName === 'BUTTON' && el.dataset.block === 'k' } )[0], 'click' );
+
+		const thumb = findAll( withForms, function( el ) { return el.dataset !== undefined && el.dataset.block === 'k' && String( el.className ).indexOf('builder-tile-thumb') !== -1 } )[0];
+
+		return options.map( function( option ) { return option.value } ).join() === ',image-right,plain' && findAll( withForms, function( el ) { return el.tagName === 'SELECT' } ).length === 1 && picked.join() === 'plain' && thumb.dataset.variant === 'plain'
+			&& findAll( tile( [] ), function( el ) { return el.tagName === 'SELECT' } ).length === 0 && findAll( tile( [ items[0] ] ), function( el ) { return el.tagName === 'SELECT' } ).length === 0 && textOf( tile( [] ) ).indexOf( 'variants' ) === -1;
 	} )() );
 	check( 'J. a loop is told by the title of its type where the page has one - also for the account that only writes the content, which is not told the types - and by the path where there is none', ( function() {
 		const x = ofVariants( 1, null );

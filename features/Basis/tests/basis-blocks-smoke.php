@@ -249,7 +249,7 @@ echo "\nB. Origin, order of the roots, variants\n";
 
 $features = \Nino\Features::all( $appData );
 check( 'a block of basis is listed with the origin basis and the label of its origin: the name of the feature', ( $all['hero-full']['origin'] ?? '' ) === 'basis' && $all['hero-full']['label'] === $features['basis']['name'] );
-check( 'the blocks that name variants say them: hero-full has some, and three-columns has none', $all['hero-full']['alternatives'] !== [] && $all['three-columns']['alternatives'] === [] );
+check( 'the blocks that name variants say them: hero-full has some, and three-columns has none', $all['hero-full']['variants'] !== [] && $all['three-columns']['variants'] === [] && $all['three-columns']['form'] === [] );
 
 // What decides between two blocks of one key: the project, then the features, each after the one it requires - the two of the test require Basis, so Basis stands before them
 blocksWrite( NINO_FEATURES_DIR. '/Aaa/blocks', 'hero-full', blocksParts() );
@@ -266,32 +266,29 @@ check( 'the order of the roots is the project, Basis, the other features that re
 
 $containers = \Nino\Components::containers( $appData );
 
-$laid = static fn( array $block ): array => \Nino\Markup::layout( [ $block['tree'][0] ], 0 );
-
-$split = \Nino\Blocks::get( $appData, 'split-image-text' );
-$right = \Nino\Blocks::setVariant( $split, $laid( $split ), 'image-right' );
-$extra = \Nino\Markup::parse( str_replace( "\n\t[section-row gap=\"3\"", "\n\t[section-row]\n\t\t[section-col]\n\t\t\t[text text=\"New\"]\n\t\t[/section-col]\n\t[/section-row]\n\t[section-row gap=\"3\"", \Nino\Markup::write( $right, $containers ) ), $containers );
-check( 'a row put in before the picture row is a tree of its own: nothing is told of it, image-left changes nothing, and the picture row is not turned by image-right set on a left tree', \Nino\Blocks::variantOf( $split, $extra ) === null && \Nino\Blocks::setVariant( $split, $extra, 'image-left' ) === $extra
-	&& \Nino\Blocks::variantsFit( $split, $extra ) === false && \Nino\Blocks::variantsFit( $split, $right ) === true );
-
-$names = [ 'hero-full' => [ 'image-full', 'image-compact', 'plain' ], 'split-image-text' => [ 'image-left', 'image-right' ] ];
+// The form of block.tpl and each variant of the two blocks: a label in both languages, a template of its own that is block.tpl with the attributes the variant is about - and the same texts and
+// the same picture slots, so that a change from one to the other loses nothing
+$names = [ 'hero-full' => [ 'image-compact' => [ 'height="100"', 'height="60"' ], 'plain' => [ 'height="100"]', 'height="100" picture="off"]' ] ], 'split-image-text' => [ 'image-right' => [ 'valign="center"]', 'valign="center" reverse="on"]' ] ] ];
 $told = true;
-$moved = true;
+$same = true;
+$drawn = true;
 
 foreach( $names as $key => $variants ) {
 
 	$basis = \Nino\Blocks::get( $appData, $key );
-	$told = $told && array_keys( $basis['alternatives'] ) === $variants && \Nino\Blocks::variantOf( $basis, $basis['tree'] ) === $variants[0] && $basis['alternatives'][$variants[1]]['label']['de_DE'] !== '' && $basis['alternatives'][$variants[1]]['label']['en_US'] !== '';
+	$told = $told && array_keys( $basis['variants'] ) === array_keys( $variants ) && $basis['form']['de_DE'] !== '' && $basis['form']['en_US'] !== '';
 
-	foreach( $variants as $name ) {
+	foreach( $variants as $name => [ $from, $to ] ) {
 
-		$put = \Nino\Blocks::setVariant( $basis, $basis['tree'], $name );
-		$told = $told && \Nino\Blocks::variantOf( $basis, $put ) === $name && ( $name !== 'plain' || ( str_contains( \Nino\Markup::write( $put, $containers ), ' picture="off"' ) === true && str_contains( \Nino\Markup::write( $put, $containers ), 'image="~background"' ) === true ) );
-		$moved = $moved && ( $name === $variants[0] ) === ( $put === $basis['tree'] ) && \Nino\Blocks::setVariant( $basis, $put, $variants[0] ) === $basis['tree'];
+		$one = $basis['variants'][$name];
+		$told = $told && $one['label']['de_DE'] !== '' && $one['label']['en_US'] !== '' && $one['missing'] === [] && $one['tree'] !== $basis['tree'] && $one['source'] === str_replace( $from, $to, $basis['source'] );
+		$same = $same && $one['slots'] === $basis['slots'] && $one['texts'] === $basis['texts'];
+		$drawn = $drawn && ( $name !== 'plain' || ( str_contains( \Nino\Markup::write( $one['tree'], $containers ), ' picture="off"' ) === true && str_contains( \Nino\Markup::write( $one['tree'], $containers ), 'image="~background"' ) === true ) );
 	}
 }
 
-check( 'hero-full and split-image-text load with their variants, each is set on the tree of the block and told again, and the second one is a tree of its own', $told === true && $moved === true );
+check( 'hero-full and split-image-text name their form and their variants, each variant is block.tpl with its attributes in a template of its own, and the second one is a tree of its own', $told === true && $drawn === true );
+check( 'every variant of the two reads the texts and the picture slots block.tpl reads: a change from one to another loses nothing', $same === true );
 
 // --- C. the roots of a block that basis brings -----------------------------------------------------------
 
@@ -318,7 +315,7 @@ $every['/nino/modules'] = $listed;
 unset( $every['./nino/features/listed'] );
 \Nino\Features::registerComponents( $every );
 
-$templates = array_merge( glob( NINO_FEATURES_DIR. '/*/blocks/*/block.tpl' ) ?: [], glob( NINO_FEATURES_DIR. '/*/groups/*/demo.tpl' ) ?: [], glob( NINO_FEATURES_DIR. '/*/install/templates/*.tpl' ) ?: [] );
+$templates = array_merge( glob( NINO_FEATURES_DIR. '/*/blocks/*/block.tpl' ) ?: [], glob( NINO_FEATURES_DIR. '/*/blocks/*/variants/*.tpl' ) ?: [], glob( NINO_FEATURES_DIR. '/*/groups/*/demo.tpl' ) ?: [], glob( NINO_FEATURES_DIR. '/*/install/templates/*.tpl' ) ?: [] );
 $foreign = [];
 
 foreach( $templates as $template ) {
@@ -340,7 +337,7 @@ $probe = static function( string $attribute ) use ( $every ): int {
 	return count( array_filter( $found, static fn( array $list ): bool => in_array( [ 'code' => \Nino\Components::CODE_FOREIGN, 'detail' => 'variant' ], $list, true ) ) );
 };
 
-check( 'every block.tpl, demo.tpl and install template of the run is read, and none of them writes variant on a component or names a component the run lacks'. ( $foreign === [] ? '' : ' - '. implode( ', ', $foreign ) ),
+check( 'every block.tpl, variant template, demo.tpl and install template of the run is read, and none of them writes variant on a component or names a component the run lacks'. ( $foreign === [] ? '' : ' - '. implode( ', ', $foreign ) ),
 	count( $templates ) > 0 && $foreign === [] && $probe( 'variant' ) === 1 && $probe( 'look' ) === 0 );
 
 ninoDone( $appData );

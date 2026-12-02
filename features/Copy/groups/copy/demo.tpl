@@ -3,7 +3,7 @@
 		[section-col]
 			[section-title tag="h2" size="m" text="A line to copy"]
 			[copy text="DE02 1203 0000 0000 2020 51" copied="DE02120300000000202051" name="IBAN"]
-			[copy text="SUMMER-2026" block]
+			[copy text="SUMMER-2026" pre]
 		[/section-col]
 	[/section-row]
 [/section-wrap]

@@ -745,6 +745,11 @@
 		return out;
 	};
 
+	// What the server is told of a block that was put in: its key and, behind a slash, the name of the variant its root was made of - the marks the root carries
+	const claimOf = function( block ) {
+		return block.key+ ( typeof block.variant === 'string' && block.variant !== '' ? '/'+ block.variant : '' );
+	};
+
 	// The words and the picture places of a block that is put in, under the id it has on the page now
 	const carry = function( block, now ) {
 
@@ -798,7 +803,7 @@
 
 			S.top[at] = copy;
 			carry( block, now );
-			S.inserted[now] = block.key;
+			S.inserted[now] = claimOf( block );
 
 			if( name !== undefined )
 				S.named[now] = name;
@@ -850,7 +855,7 @@
 
 			carry( block, now );
 
-			S.inserted[now] = block.key;
+			S.inserted[now] = claimOf( block );
 
 			// The block is called what the dialog called it until it has words to be called by
 			if( name !== undefined )
@@ -1023,14 +1028,38 @@
 		} );
 	};
 
-	// The choice of variants a block of the page has, as the server told it with the page that is drawn: the catalogue block it is, the variant it has - null where it
-	// is its own - and the names. None where the account does not design, in a frame, or where the place is no block - the one rule for every place the choice is shown
+	// What the server read of a root of the page from its marks, and told with the page that is drawn: the block it is - key and name -, the variant it has - '' for the template block.tpl -
+	// and the forms it can be put in; a root that carries no marks is its own layout, one whose block the project has not is told so, and neither has a choice. None where the account does
+	// not design, or where the place is no block - the one rule for every place the block is shown, in a frame as on a page
 	const variantOfBlock = function( at ) {
 
-		if( S.level < 2 || S.frame === true || S.top[at] === undefined || kindOf( S.top[at] ) !== 'block' )
+		if( S.level < 2 || S.top[at] === undefined || kindOf( S.top[at] ) !== 'block' )
 			return undefined;
 
 		return S.variants.find( function( entry ) { return entry.at === at } );
+	};
+
+	// What a block is called where it is shown: its name and the variant it has, "Block · Variant"; the form of block.tpl is called by the label of block.json
+	const blockShown = function( held ) {
+
+		if( held.state === 'own' )
+			return word('variant/own');
+
+		if( held.state === 'gone' )
+			return held.key+ ' · '+ word('variant/gone');
+
+		const form = held.items.find( function( item ) { return item[0] === held.current } );
+
+		// A mark that names a variant the block has not is told so, and not shown as the word it is
+		if( held.unknown === true )
+			return localized( held.name )+ ' · '+ word('variant/unknown');
+
+		return localized( held.name )+ ( form === undefined ? '' : ' · '+ localized( form[1] ) );
+	};
+
+	// What a form of a block is called in a choice: its label, and where its template needs a feature that is off, that it does
+	const formShown = function( item ) {
+		return localized( item[1] )+ ( ( item[2] ?? [] ).length > 0 ? ' · '+ word('variant/off') : '' );
 	};
 
 	// A control that chooses a variant: it cannot be used while a choice is asked of the server - the block of the draft is that block until the answer comes
@@ -1046,12 +1075,60 @@
 		S.pickers.push( set );
 	};
 
-	// A variant is chosen: the server says what the block is with it - which block it is and which variants it has are its to tell - and the block of the draft is that, in one
-	// step to undo. The answer is for the block that was asked about: where the draft has another block at the place - it was moved, taken out or brought back while the
-	// answer came - it is dropped and nothing is written. The place of the choice keeps the focus when the page is drawn
+	// The block of the draft is the block of the answer, in one step to undo: its root under the id it had, the words and the pictures that the new template reads and the page has not, and
+	// without the ones it does not read
+	const putVariant = function( at, response, from ) {
+
+		S.variantFocus = from === 'box';
+		S.refocus = from === 'box' ? null : { at : at, action : 'variant', from : from ?? 'frame' };
+
+		change( function() {
+
+			Object.assign( S.known, response.known );
+			Object.assign( S.schemas, response.schemas ?? {} );
+			S.top[at] = fixAttrs( [ response.node ] )[0];
+			S.inserted[ idOf( S.top[at] ) ] = response.claim;
+
+			Object.keys( response.texts ?? {} ).forEach( function( key ) {
+				if( S.texts[key] === undefined )
+					S.texts[key] = response.texts[key];
+			} );
+
+			Object.keys( response.pictures ?? {} ).forEach( function( key ) {
+				if( S.pictures[key] === undefined && S.slots.indexOf( key ) === -1 )
+					S.pictures[key] = { label : localized( response.pictures[key].label ) || key.slice( key.lastIndexOf('/') + 1 ), width : response.pictures[key].width, height : response.pictures[key].height };
+			} );
+
+			( response.lost ?? [] ).forEach( function( entry ) {
+				delete S.texts[entry.key];
+				delete S.pictures[entry.key];
+			} );
+		} );
+	};
+
+	// The texts and the pictures a variant does not read are lost, and what was changed below the root: the question names each, in the words the person knows it by
+	const lostLines = function( lost ) {
+
+		return lost.map( function( entry ) {
+
+			const kind = S.known[entry.component] !== undefined ? localized( S.known[entry.component].label ) : entry.component;
+
+			if( entry.kind === 'layout' )
+				return word('variant/lost-layout');
+
+			return entry.kind === 'image' ? word( 'variant/lost-image', entry.label === '' ? kind : entry.label ) : word( 'variant/lost-text', kind, entry.label );
+		} );
+	};
+
+	// A variant is chosen: the server says what the block is with it - which block it is and which variant it has are its to tell from the marks of the root - and the block of the draft is
+	// that, in one step to undo, once the person has read what it loses: the texts and the pictures the new variant does not read, where there are any. The answer is for the block that was
+	// asked about: where the draft has another block at the place - it was moved, taken out or brought back while the answer came - it is dropped and nothing is written. The place of the
+	// choice keeps the focus when the page is drawn
 	const chooseVariant = function( at, name, from ) {
 
-		if( S.variantBusy === true || name === '' || variantOfBlock( at ) === undefined )
+		const held = variantOfBlock( at );
+
+		if( S.variantBusy === true || held === undefined || held.state !== 'block' || held.current === name || held.items.some( function( item ) { return item[0] === name && ( item[2] ?? [] ).length > 0 } ) === true )
 			return;
 
 		const sent = JSON.stringify( S.top[at] );
@@ -1071,15 +1148,38 @@
 				return;
 			}
 
-			if( S.top[at] === undefined || JSON.stringify( S.top[at] ) !== sent ) {
+			const stale = function() { return S.top[at] === undefined || JSON.stringify( S.top[at] ) !== sent };
+
+			if( stale() === true ) {
 				S.variantFocus = false;
 				S.view.bar.line.fail( word('msg/variant-stale') );
 				return;
 			}
 
-			S.variantFocus = from === 'box';
-			S.refocus = from === 'box' ? null : { at : at, action : 'variant', from : from ?? 'frame' };
-			change( function() { S.top[at] = fixAttrs( [ response.node ] )[0] } );
+			if( ( response.lost ?? [] ).length === 0 ) {
+				putVariant( at, response, from );
+				return;
+			}
+
+			// Nothing visitors see changes before Save; what the page loses is what the person reads here, and Cancel leaves the block as it is
+			Nino.adminUi.confirm( 'destructive', {
+				title		: word('variant/lost-title'),
+				message	: word( 'variant/lost-message', blockShown( held ) ),
+				details	: lostLines( response.lost ),
+				yes			: word('variant/lost-yes'),
+				no			: Nino.adminUi.text('/_admin/common/label/cancel'),
+				kind		: 'danger',
+				onChoose : function( ok ) {
+
+					if( ok !== true || stale() === true ) {
+						S.variantFocus = from === 'box';
+						paint();
+						return;
+					}
+
+					putVariant( at, response, from );
+				},
+			} );
 		} );
 	};
 
@@ -1362,10 +1462,9 @@
 			if( item.kind === 'frame' && S.level >= DESIGN && ( row.key === '@header' || row.key === '@footer' ) )
 				actions.push( { key : 'frame-edit', icon : 'external-link', name : word( row.key === '@footer' ? 'frame/edit-footer' : 'frame/edit-header' ) } );
 
-			const held = item.kind === 'block' && S.frame === false ? variantOfBlock( item.at ) : undefined;
-			const named = held === undefined || held.current === null ? undefined : held.items.find( function( entry ) { return entry[0] === held.current } );
+			const held = item.kind === 'block' ? variantOfBlock( item.at ) : undefined;
 
-			return { id : row.key, label : row.label, detail : named === undefined ? row.detail : localized( named[1] ), icon : row.icon, locked : row.locked, actions : actions };
+			return { id : row.key, label : row.label, detail : held === undefined ? row.detail : blockShown( held ), icon : row.icon, locked : row.locked, actions : actions };
 		} );
 
 		return lost.filter( function( entry ) { return entry.id === '@missing-header' } ).concat( listed, lost.filter( function( entry ) { return entry.id === '@missing-footer' } ) );
@@ -2811,6 +2910,18 @@
 		return to === undefined || to < 0 || to >= count ? -1 : to;
 	};
 
+	// The member of a list that a key leads to where some members are off: the one the key names, else the next that can have the focus - walking on the way the key goes, round the list - and -1 where none can
+	const stepOver = function( off, to, key ) {
+
+		const step = key === 'ArrowUp' || key === 'End' ? -1 : 1;
+		let target = ( to + off.length ) % off.length;
+
+		for( let tried = 0; off[target] === true && tried < off.length; tried++ )
+			target = ( target + step + off.length ) % off.length;
+
+		return off[target] === true ? -1 : target;
+	};
+
 	/**
 	 *	Hang a bar on each block of the frame: its name and the things that can be done to it, in an element that has a shadow of its own. The bar, the frame of the block
 	 *	and the places to put a block in next to it are drawn for the block that is on, and the pencil for the component under the pointer
@@ -3100,14 +3211,25 @@
 
 			const held = variantOfBlock( block.at );
 
+			// A root that is its own layout, or whose block the project has not, says so where the choice would be: it has none, and the page stays as it is
+			if( held !== undefined && held.state !== 'block' ) {
+
+				const note = doc.createElement('span');
+
+				note.className = 'name';
+				note.dataset.state = held.state;
+				note.textContent = blockShown( held );
+				bar.appendChild( note );
+			}
+
 			// The choice of a variant: a button with the name of the one that holds and a menu of the others - a choice is made when it is confirmed, never by an arrow key
-			if( held !== undefined ) {
+			if( held !== undefined && held.state === 'block' && held.items.length > 1 ) {
 
 				const box = doc.createElement('span');
 				const trigger = doc.createElement('button');
 				const menu = doc.createElement('div');
 				const here = held.items.find( function( item ) { return item[0] === held.current } );
-				const shown = here === undefined ? word('variant/own') : localized( here[1] );
+				const shown = held.unknown === true ? word('variant/unknown') : ( here === undefined ? held.current : localized( here[1] ) );
 				const entries = [];
 
 				box.className = 'variant';
@@ -3148,7 +3270,8 @@
 					entry.setAttribute( 'role', 'menuitemradio' );
 					entry.setAttribute( 'aria-checked', item[0] === held.current ? 'true' : 'false' );
 					entry.dataset.variant = item[0];
-					entry.textContent = localized( item[1] );
+					entry.textContent = formShown( item );
+					entry.disabled = ( item[2] ?? [] ).length > 0;
 					entry.tabIndex = -1;
 					entry.addEventListener( 'click', function() {
 
@@ -3171,7 +3294,11 @@
 						else if( to !== undefined ) {
 							event.preventDefault();
 							event.stopPropagation();
-							entries[( to + entries.length ) % entries.length].focus();
+
+							const target = stepOver( entries.map( function( other ) { return other.disabled === true } ), to, event.key );
+
+							if( target !== -1 )
+								entries[target].focus();
 						}
 					} );
 					entries.push( entry );
@@ -4277,6 +4404,8 @@
 		// A panel that shows tiles outside of a sheet brings its adapter: the request goes through it, the tokens are kept apart from the page panel's, and its dir is the one the picture is asked at
 		const via = adapter ?? S.adapter;
 		const locale = adapter === undefined ? S.locale : adapter.base().locale;
+		// A block has one draft for its picture, whichever variant is shown: another variant is asked for under the token the block has, so that the drafts of the session are those of the blocks
+		const variant = box.dataset.variant ?? '';
 		const key = ( adapter === undefined ? '' : adapter.panel+ '|' )+ box.dataset.block+ '|'+ locale;
 		const held = S.tiles[key];
 		const dir = adapter === undefined ? S.dir : adapter.dir ?? S.dir;
@@ -4284,18 +4413,18 @@
 		if( box.querySelector('iframe') !== null )
 			return;
 
-		if( held !== undefined && Date.now() < held.until ) {
+		if( held !== undefined && held.variant === variant && Date.now() < held.until ) {
 			tileFrame( box, held, dir );
 			return;
 		}
 
-		via.call( 'tile', Object.assign( via.base(), { key : box.dataset.block, token : held === undefined ? '' : held.token } ), function( status, response ) {
+		via.call( 'tile', Object.assign( via.base(), { key : box.dataset.block, variant : variant, page : S.page, token : held === undefined ? '' : held.token } ), function( status, response ) {
 
 			if( status !== 200 )
 				return;
 
 			delete S.tiles[key];
-			S.tiles[key] = { token : response.token, query : response.query, address : response.address, until : Date.now() + response.ttl * 1000 - GRACE };
+			S.tiles[key] = { token : response.token, query : response.query, address : response.address, variant : variant, until : Date.now() + response.ttl * 1000 - GRACE };
 
 			Object.keys( S.tiles ).slice( 0, Math.max( 0, Object.keys( S.tiles ).length - TILES ) ).forEach( function( old ) { delete S.tiles[old] } );
 
@@ -4332,15 +4461,6 @@
 		if( localized( entry.description ) !== localized( entry.name ) )
 			text.appendChild( about );
 
-		if( entry.variants > 0 ) {
-
-			const count = el( 'span', 'nino-admin-hint builder-tile-variants', entry.variants === 1 ? word('variant/one') : word( 'variant/many', entry.variants ) );
-
-			count.id = 'builder-tile-'+ entry.key+ '-variants';
-			described.push( count.id );
-			text.appendChild( count );
-		}
-
 		if( note !== '' ) {
 
 			const line = el( 'span', 'nino-admin-hint builder-tile-note', note );
@@ -4358,15 +4478,38 @@
 
 		const button = el( 'button', 'builder-tile-pick' );
 
+		// The variants of a block are chosen in the tile, beside its button: the picture shows the one that is chosen, and the button puts that one in
+		const forms = Array.isArray( entry.variants ) === true && entry.variants.length > 1 ? entry.variants : [];
+		// The first form that can be put in is chosen: block.tpl, unless it needs a feature that is off
+		const open = forms.find( function( form ) { return ( form[2] ?? [] ).length === 0 } );
+		let chosen = open === undefined ? '' : open[0];
+
 		thumb.dataset.block = entry.key;
+		thumb.dataset.variant = chosen;
 		button.type = 'button';
 		button.dataset.block = entry.key;
 		button.setAttribute( 'aria-label', word( 'insert/pick', localized( entry.name ) ) );
 		button.setAttribute( 'aria-describedby', described.join(' ') );
-		button.addEventListener( 'click', function() { pick( entry ) } );
+		button.addEventListener( 'click', function() { pick( entry, chosen ) } );
 		button.appendChild( thumb );
 		button.appendChild( text );
 		item.appendChild( button );
+
+		if( forms.length > 0 ) {
+
+			const field = Nino.adminUi.selectField( { key : 'tile:'+ entry.key, label : word('label/variant'), options : forms.map( function( form ) { return { value : form[0], label : formShown( form ) } } ), value : chosen, className : 'nino-admin-field builder-tile-forms', onChange : function( value ) {
+
+				chosen = value;
+				thumb.dataset.variant = value;
+				Array.from( thumb.querySelectorAll('iframe') ).forEach( function( frame ) { frame.remove() } );
+				tileAsk( thumb );
+			} } );
+
+			Array.from( field.querySelectorAll('option') ).forEach( function( option ) {
+				option.disabled = ( forms.find( function( form ) { return form[0] === option.value } )[2] ?? [] ).length > 0;
+			} );
+			item.appendChild( field );
+		}
 
 		return item;
 	};
@@ -4395,9 +4538,9 @@
 
 		by.all = catalog.blocks.filter( function( entry ) { return by[entry.group] !== undefined } );
 
-		const close = function( entry ) {
+		const close = function( entry, variant ) {
 
-			picked = entry;
+			picked = { entry : entry, variant : variant ?? '' };
 
 			const dialog = body.closest('dialog');
 
@@ -4486,7 +4629,7 @@
 					looking.disconnect();
 
 				if( picked !== null )
-					put( picked, place, from );
+					put( picked.entry, place, from, picked.variant );
 			},
 		} );
 
@@ -4584,9 +4727,9 @@
 	};
 
 	// The block that was chosen is asked for - its tree, its texts in every language - and put in; what the server says of it is what stands
-	const put = function( entry, place, from ) {
+	const put = function( entry, place, from, variant ) {
 
-		api( 'block', { key : entry.key }, function( status, response ) {
+		api( 'block', { key : entry.key, variant : variant ?? '' }, function( status, response ) {
 
 			if( status !== 200 ) {
 				S.view.bar.line.error( status, response );
@@ -8516,7 +8659,7 @@
 	};
 
 	// The variants of the block, as a choice in the lightbox of its root: a strip of steps for two to five - where an arrow key is a choice that is asked of the server once it has
-	// rested - and a pick for more. One that is none of them is said to be its own and is no step that can be chosen. The field is drawn again with every page that is drawn
+	// rested - and a pick for more. A root that is its own layout, or of a block the project has not, shows that and no choice. The field is drawn with every page that is drawn
 	const blockVariantField = function( at ) {
 
 		const held = variantOfBlock( at );
@@ -8524,43 +8667,45 @@
 		const help = { hint : word('variant/help') };
 		let field;
 
-		if( held.items.length >= 2 && held.items.length <= 5 ) {
+		if( held.state !== 'block' || held.items.length < 2 ) {
+
+			field = el( 'div', 'nino-admin-field' );
+			field.appendChild( el( 'span', 'builder-field-label', label ) );
+			field.appendChild( el( 'p', 'nino-admin-hint', blockShown( held ) ) );
+			field.focusControl = function() {};
+		}
+		else if( held.items.length <= 5 ) {
 
 			const caption = el( 'span', 'builder-field-label', label );
-			const steps = Nino.adminUi.steps( { labelledby : 'builder-block-variant', steps : held.items.map( function( item ) { return { value : item[0], label : localized( item[1] ) } } ), value : held.current ?? '', onChange : function( value ) { queueVariant( at, value, 'box' ) } } );
+			const steps = Nino.adminUi.steps( { labelledby : 'builder-block-variant', steps : held.items.map( function( item ) { return { value : item[0], label : formShown( item ), disabled : ( item[2] ?? [] ).length > 0 } } ), value : held.current, onChange : function( value ) { queueVariant( at, value, 'box' ) } } );
 
 			field = el( 'div', 'nino-admin-field builder-steps-field' );
 			caption.id = 'builder-block-variant';
 			field.appendChild( caption );
 			field.appendChild( steps.el );
-
-			if( held.current === null )
-				field.appendChild( el( 'p', 'nino-admin-hint', word('variant/own-note') ) );
-
 			withHelp( field, caption, steps.el, help, label );
 			pickerLock( function( off ) { steps.disable( off ) }, true );
 			field.focusControl = function() { steps.focus() };
 		}
 		else {
 
-			const options = ( held.current === null ? [ { value : '', label : word('variant/own') } ] : [] ).concat( held.items.map( function( item ) { return { value : item[0], label : localized( item[1] ) } } ) );
-
-			field = Nino.adminUi.selectField( { key : 'root:block-variant', label : label, options : options, value : held.current ?? '', help : help.hint, onChange : function( value ) {
-
-				if( value !== '' )
-					chooseVariant( at, value, 'box' );
+			field = Nino.adminUi.selectField( { key : 'root:block-variant', label : label, options : held.items.map( function( item ) { return { value : item[0], label : formShown( item ) } } ), value : held.current, help : help.hint, onChange : function( value ) {
+				chooseVariant( at, value, 'box' );
 			} } );
 
 			const select = field.querySelector('select');
 
 			Array.from( field.querySelectorAll('option') ).forEach( function( option ) {
-
-				if( option.value === '' )
-					option.disabled = true;
+				option.disabled = ( held.items.find( function( item ) { return item[0] === option.value } )[2] ?? [] ).length > 0;
 			} );
+
 			pickerLock( function( off ) { select.disabled = off }, true );
 			field.focusControl = function() { select.focus() };
 		}
+
+		// A mark that names a variant the block has not is said beside the choice, in the words of the display
+		if( held.state === 'block' && held.unknown === true && held.items.length >= 2 )
+			field.appendChild( el( 'p', 'nino-admin-hint', blockShown( held ) ) );
 
 		field.dataset.blockVariant = '';
 
@@ -9443,7 +9588,7 @@
 		const rows = [];
 
 		// The variant of the block: the first thing of the look of a block that has some - the same choice as the bar of the block has
-		if( rel === 'root' && S.frame === false && variantOfBlock( rootAt() ) !== undefined )
+		if( rel === 'root' && variantOfBlock( rootAt() ) !== undefined )
 			rows.push( blockVariantField( rootAt() ) );
 
 		if( schema.looks.length > 0 ) {
@@ -9989,7 +10134,7 @@
 		push( attribute('height') );
 
 		// The variant of the block and the look of the component: where the look of a section begins
-		const ofBlock = rel === 'root' && S.frame === false && variantOfBlock( rootAt() ) !== undefined;
+		const ofBlock = rel === 'root' && variantOfBlock( rootAt() ) !== undefined;
 
 		if( ofBlock === true )
 			rows.push( blockVariantField( rootAt() ) );
@@ -11067,7 +11212,7 @@
 			addComponent : addComponent, relNode : relNode, sourceOf : sourceOf, setAttr : setAttr, widthsOf : widthsOf, widthsWritten : widthsWritten, fixAttrs : fixAttrs, hintOf : hintOf, partsOf : partsOf,
 			slugOf : slugOf, loopOf : loopOf, keyOf : keyOf, applySource : applySource, fallbackText : fallbackText, picturesNow : picturesNow, pictureTargets : pictureTargets, layoutsOf : layoutsOf, freshText : freshText, backOf : backOf, paintBar : paintBar, api : api, save : save,
 			build : build, keyAt : keyAt, atOf : atOf, rowOf : rowOf, outlineItems : outlineItems, leaveExtended : leaveExtended, penOf : penOf, iconOf : iconOf, activeOf : activeOf, lookOf : lookOf,
-			glyphOf : glyphOf, glyph : glyph, DEVICES : DEVICES, selectBlock : selectBlock, variantOfBlock : variantOfBlock, chooseVariant : chooseVariant, blockVariantField : blockVariantField, tileOf : tileOf, typeTitle : typeTitle, loopElements : loopElements, pageDrawn : pageDrawn, seatAfter : seatAfter, roveTo : roveTo, tileTo : tileTo, markedFrame : markedFrame, shownOf : shownOf, rowAction : rowAction, redrawBox : redrawBox, focusWork : focusWork, sortSteps : sortSteps, sortWritten : sortWritten, sortSentence : sortSentence, directionWord : directionWord, sortKind : sortKind, penSpot : penSpot, PEN_INSET : PEN_INSET, PEN_SIZE : PEN_SIZE, markBox : markBox, boxOf : boxOf, aimFor : aimFor, seamAt : seamAt, renameBlock : renameBlock, setFrames : setFrames, sideOfCall : sideOfCall, choiceOfCall : choiceOfCall, frameWord : frameWord, frameGroups : frameGroups, frameValues : frameValues, frameTileChoice : frameTileChoice, legacyTiles : legacyTiles, identProblem : identProblem, identWhy : identWhy, sectionPen : sectionPen, carrierOf : carrierOf, seatOf : seatOf, stopsOf : stopsOf, loopStopsOf : loopStopsOf, openProperties : openProperties, readsOf : readsOf, frameCss : frameCss, paintOutline : paintOutline, elementsOfKey : elementsOfKey, keyInPage : keyInPage,
+			glyphOf : glyphOf, glyph : glyph, DEVICES : DEVICES, selectBlock : selectBlock, variantOfBlock : variantOfBlock, stepOver : stepOver, chooseVariant : chooseVariant, blockVariantField : blockVariantField, tileOf : tileOf, typeTitle : typeTitle, loopElements : loopElements, pageDrawn : pageDrawn, seatAfter : seatAfter, roveTo : roveTo, tileTo : tileTo, markedFrame : markedFrame, shownOf : shownOf, rowAction : rowAction, redrawBox : redrawBox, focusWork : focusWork, sortSteps : sortSteps, sortWritten : sortWritten, sortSentence : sortSentence, directionWord : directionWord, sortKind : sortKind, penSpot : penSpot, PEN_INSET : PEN_INSET, PEN_SIZE : PEN_SIZE, markBox : markBox, boxOf : boxOf, aimFor : aimFor, seamAt : seamAt, renameBlock : renameBlock, setFrames : setFrames, sideOfCall : sideOfCall, choiceOfCall : choiceOfCall, frameWord : frameWord, frameGroups : frameGroups, frameValues : frameValues, frameTileChoice : frameTileChoice, legacyTiles : legacyTiles, identProblem : identProblem, identWhy : identWhy, sectionPen : sectionPen, carrierOf : carrierOf, seatOf : seatOf, stopsOf : stopsOf, loopStopsOf : loopStopsOf, openProperties : openProperties, readsOf : readsOf, frameCss : frameCss, paintOutline : paintOutline, elementsOfKey : elementsOfKey, keyInPage : keyInPage,
 		},
 
 		/**

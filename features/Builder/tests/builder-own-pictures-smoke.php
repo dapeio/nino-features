@@ -151,7 +151,7 @@ foreach( [ 'png' => [ 'picture.png', $png ], 'svg' => [ 'picture.svg', $svg ] ] 
 
 \Nino\Blocks::forget( $site );
 
-$block = static fn( string $at ): array => (array) Library::block( $site, $keys[$at] );
+$block = static fn( string $at ): array => (array) Library::block( $site, $keys[$at], '' );
 $uriOf = static fn( string $template, string $at ): string => '/template/'. $template. '/'. $block( $at )['id']. '/picture';
 $images = static fn(): array => array_keys( ( static function( string $dir ): array {
 
@@ -165,11 +165,11 @@ $images = static fn(): array => array_keys( ( static function( string $dir ): ar
 
 echo "\nA. The tile\n";
 
-$tile = Library::tile( $site, 'page-home', $keys['png'], 'de_DE', true );
+$tile = Library::tile( $site, 'page-home', $keys['png'], '', 'de_DE', true );
 $slot = $tile['slots'][$uriOf( 'page-home', 'png' )] ?? [];
 $file = (string) ( $slot['filename'] ?? '' );
-$plain = Library::tile( $site, 'page-home', $keys['plain'], 'de_DE', true );
-$without = Library::tile( $site, 'page-home', $keys['png'], 'de_DE', false );
+$plain = Library::tile( $site, 'page-home', $keys['plain'], '', 'de_DE', true );
+$without = Library::tile( $site, 'page-home', $keys['png'], '', 'de_DE', false );
 
 check( 'the tile of a block that has a picture of its own for a slot draws it: the slot of the tile has the file that was made of the picture, in the size of the slot - the picture is no placeholder',
 	preg_match( '#\.s[0-9a-f]{12}\.[0-9]+x[0-9]+\.(?:webp|png|jpg)$#D', $file ) === 1 && \Nino\Images::read( $site, $file ) !== false && ( $slot['width'] ?? 0 ) === $block( 'png' )['images']['picture']['width'] && str_contains( (string) $tile['source'], '/nino/placeholder/' ) === false );
@@ -177,11 +177,33 @@ check( 'the tile of a block that has a picture of its own for a slot draws it: t
 check( 'a block that has no picture of its own has the placeholder in its tile, as it did; and the tile for one who may not put the block in has the placeholder, too',
 	( $plain['slots'] ?? [ 'x' ] ) === [] && str_contains( (string) $plain['source'], '/nino/placeholder/' ) === true && ( $without['slots'] ?? [ 'x' ] ) === [] && str_contains( (string) $without['source'], '/nino/placeholder/' ) === true );
 
-$again = Library::tile( $site, 'page-home', $keys['png'], 'de_DE', true );
+$repeated = Library::tile( $site, 'page-home', $keys['png'], '', 'de_DE', true );
 $files = $images();
-Library::tile( $site, 'page-home', $keys['png'], 'de_DE', true );
+Library::tile( $site, 'page-home', $keys['png'], '', 'de_DE', true );
 
-check( 'a tile that is drawn again makes no more files: the same picture is the same file', ( $again['slots'][$uriOf( 'page-home', 'png' )]['filename'] ?? '' ) === $file && $images() === $files );
+check( 'a tile that is drawn a second time makes no more files: the same picture is the same file', ( $repeated['slots'][$uriOf( 'page-home', 'png' )]['filename'] ?? '' ) === $file && $images() === $files );
+
+check( 'the picture that a tile makes of the picture of a block is a file of a folder of the tile - template/tile-<key>/ - and no folder of a page holds a file of it that no slot of the page reads',
+	str_starts_with( $file, 'template/tile-'. $keys['png']. '/' ) === true && \Nino\Images::read( $site, $file ) !== false && array_filter( $images(), static fn( string $path ): bool => str_contains( $path, '/images/template/page-home/' ) === true ) === [] );
+
+// the folder of the tiles holds the picture of the slot as the block has it: a picture of the block that was changed is a new file there and the old one is gone
+$changed = imagecreatetruecolor( 120, 90 );
+imagefill( $changed, 0, 0, (int) imagecolorallocate( $changed, 20, 200, 30 ) );
+ob_start();
+imagepng( $changed );
+$greenPng = (string) ob_get_clean();
+$tileFiles = static fn( string $key ): array => array_map( 'basename', (array) glob( $sandbox. '/public/images/template/tile-'. $key. '/*/*' ) );
+file_put_contents( $sandbox. '/private/blocks/'. $keys['png']. '/images/picture.png', $greenPng );
+$renewed = Library::tile( $site, 'page-home', $keys['png'], '', 'de_DE', true );
+$renewedFile = (string) ( $renewed['slots'][$uriOf( 'page-home', 'png' )]['filename'] ?? '' );
+$oldGone = is_file( $sandbox. '/public/images/'. $file ) === false;
+$only = $tileFiles( $keys['png'] );
+$renewedHere = is_file( $sandbox. '/public/images/'. $renewedFile );
+file_put_contents( $sandbox. '/private/blocks/'. $keys['png']. '/images/picture.png', $png );
+Library::tile( $site, 'page-home', $keys['png'], '', 'de_DE', true );
+
+check( 'a picture of a block that was changed is a new file in the folder of its tile and the old file is gone: the folder holds one file for the slot',
+	$renewedFile !== '' && $renewedFile !== $file && $oldGone === true && count( $only ) === 1 && $renewedHere === true );
 
 // a block of a root that is added by the hook of the blocks - the folder of a package of blocks, as a feature adds one - has its pictures beside it, and is drawn with them
 $probeRoot = $sandbox. '/probe-blocks';
@@ -196,7 +218,7 @@ foreach( [ 'block.json', 'block.tpl', 'text/de_DE.json', 'text/en_US.json', 'ima
 } );
 \Nino\Blocks::forget( $site );
 $packed = Library::picture( $site, 'pic-block', 'picture' );
-$packedTile = Library::tile( $site, 'page-home', 'pic-block', 'de_DE', true );
+$packedTile = Library::tile( $site, 'page-home', 'pic-block', '', 'de_DE', true );
 
 check( 'a block of a root that the hook adds has its picture beside it, and the picture is its tile\'s: the bytes are read from the folder of the root - the origin of the block says where - and a block of the kernel that has none has none',
 	is_array( $packed ) === true && $packed['type'] === 'png' && $packed['bytes'] === $png && count( (array) ( $packedTile['slots'] ?? [] ) ) === 1 && Library::picture( $site, 'hero-full', 'picture' ) === null );
@@ -287,7 +309,7 @@ file_put_contents( $sandbox. '/private/blocks/'. $keys['plain']. '/images/pictur
 $before = $images();
 $plainUriNow = '/template/page-home/'. $put( 'plain' )['id']. '/picture';
 $content = Store::prepare( $site, 'page-home', Store::state( $site, 'page-home' ), $with( 'plain' ), $words( 'plain' ), [], $put( 'plain' )['inserted'], \Nino\Modules\Builder::LEVEL_CONTENT, [] );
-$contentTile = Library::tile( $site, 'page-home', $keys['plain'], 'de_DE', false );
+$contentTile = Library::tile( $site, 'page-home', $keys['plain'], '', 'de_DE', false );
 $untouched = $images() === $before;
 $design = Store::prepare( $site, 'page-home', Store::state( $site, 'page-home' ), $with( 'plain' ), $words( 'plain' ), [], $put( 'plain' )['inserted'], \Nino\Modules\Builder::LEVEL_DESIGN, [] );
 

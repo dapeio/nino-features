@@ -42,10 +42,12 @@ $put( $site, 'frame-header-shop', $head( 'shop-head' ) );
 $put( $site, 'frame-footer', $foot( 'std-foot' ) );
 $put( $site, 'frame-footer-klein', $foot( 'small-foot' ) );
 $put( $site, 'page-home', "<!-- nino:template-name Home -->\n[template /templates/html-header]\n<p>HOME</p>\n[template /templates/html-footer]\n" );
+// The page of the status 404 has the standard frame like the others, it is the first of the routes and its file sorts before theirs: where it is the page of a preview or of a tile, the answer is the page that has no block in it
+$put( $site, 'page-404', "<!-- nino:template-name Not found -->\n[template /templates/html-header]\n<p>NOT FOUND</p>\n[template /templates/html-footer]\n" );
 $put( $site, 'page-contact', "<!-- nino:template-name Contact -->\n[frame /templates/frame-header-landing]\n<p>CONTACT</p>\n[template /templates/html-footer]\n" );
 foreach( [ 'de_DE', 'en_US' ] as $locale )
 	\Nino\Filesystem::putFileContent( $site, '/text/'. $locale. '.php', [ '[[/template/page-home/hero/title]]' => 'Home' ] );
-$site['/nino/http/routes'] = [ 'GET://home' => [ 'uri' => '/home', 'body' => '[template /templates/page-home]' ], 'GET://contact' => [ 'uri' => '/contact', 'body' => '[template /templates/page-contact]' ] ];
+$site['/nino/http/routes'] = [ 'GET://404' => [ 'uri' => '/404', 'body' => '[template /templates/page-404]' ], 'GET://home' => [ 'uri' => '/home', 'body' => '[template /templates/page-home]' ], 'GET://contact' => [ 'uri' => '/contact', 'body' => '[template /templates/page-contact]' ] ];
 
 ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 
@@ -103,5 +105,15 @@ check( 'the editor of a frame opened from a page that does not choose it is show
 [ , $opened ] = previewCall( $site, 'builder/frame-open', [ 'template' => 'frame-header-landing', 'page' => 'contact' ] );
 check( 'the editor opened from a page is shown that page, and one that has no page is shown the page that chooses the frame',
 	( $opened['address'] ?? '' ) === '/contact' && ( previewCall( $site, 'builder/frame-open', [ 'template' => 'frame-header-landing' ] )[1]['address'] ?? '' ) === '/contact' );
+
+// The picture of a block for a frame - the tile of the dialog - is drawn on the page the editor was opened from, else on the first page that chooses the frame: never on the page of the status 404,
+// where the draft holds no block, even where that page sorts first and even where the editor was opened from it
+$tileAt = static fn( array $extra ): string => (string) ( previewCall( $GLOBALS['site'], 'builder/frametile', [ 'template' => 'frame-header', 'key' => 'header-line' ] + $extra )[1]['address'] ?? '' );
+$tilePage = static fn( array $extra ): string => (string) ( previewCall( $GLOBALS['site'], 'builder/tile', [ 'template' => 'page-home', 'key' => 'hero-full' ] + $extra )[1]['address'] ?? '' );
+
+check( 'the picture of a block for a frame is drawn on the page the editor was opened from, else on the first page that chooses the frame - and never on the page of the status 404: not where it sorts first, not where the editor was opened from it - and the tile of a page block on the page it is for',
+	$tileAt( [] ) === '/home' && $tileAt( [ 'page' => 'contact' ] ) === '/contact' && $tileAt( [ 'page' => '404' ] ) === '/home' && $tileAt( [ 'page' => 'nothing' ] ) === '/home' && $tilePage( [] ) === '/home' );
+check( 'the preview of a frame is not drawn on the page of the status 404 either: the standard header is shown on the first page that has it, though the page of the status 404 comes first in the files and has it too',
+	$sAddress === '/home' && ( previewCall( $site, 'builder/frame-open', [ 'template' => 'frame-header', 'page' => '404' ] )[1]['address'] ?? '' ) === '/home' );
 
 ninoDone( $site );

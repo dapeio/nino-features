@@ -106,7 +106,7 @@ echo "\nA. The standard header is given a block\n";
 $row = wholeRow( $site, 'header' );
 [ $chose, $body ] = wholeCall( $site, 'builder/framechoose', [ 'template' => 'frame-header', 'key' => 'header-line', 'base' => $row['stamp'] ?? '' ] );
 $file = wholeFile( $site, 'frame-header' );
-$block = \Nino\Modules\Builder\Library::block( $site, 'header-line', 'header' );
+$block = \Nino\Modules\Builder\Library::block( $site, 'header-line', '', 'header' );
 $after = wholeRow( $site, 'header' );
 
 check( 'the standard header of the wizard is replaced by the block - 200 - and the file is the block and nothing of the free HTML: the root of the block on the id the frame has, no tag of the old header, no call of its links',
