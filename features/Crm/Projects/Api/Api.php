@@ -90,7 +90,7 @@ namespace Nino\Modules\Crm\Projects {
 				$rows = Projects::list( $appData, $number, ( $data['open'] ?? false ) === true, \Nino\Modules\Crm\Values::string( $data, 'q' ) );
 
 				\Nino\Http::ok( $request, $head + [ 'projects' => self::shown( $appData, $rows ) ] + ( $client === '' ? [] : [ 'shared' => Projects::sharedWith( $appData, (int) $client ) ] ) );
-			} );
+			}, true );
 		}
 
 		/**
@@ -138,7 +138,7 @@ namespace Nino\Modules\Crm\Projects {
 					// The clients the project is released to: the badge and the list of the tab of the releases
 					'shares'  => Projects::sharesOf( $appData, $id ),
 				] );
-			} );
+			}, true );
 		}
 
 		/**
@@ -225,7 +225,7 @@ namespace Nino\Modules\Crm\Projects {
 
 				if( $project !== null )
 					\Nino\Http::ok( $request, self::sharing( $appData, $project ) );
-			} );
+			}, true );
 		}
 
 		/**

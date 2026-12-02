@@ -154,6 +154,7 @@ return [
 	'[[/_admin/error/crm_package_data]]' => '%s: the data of removed packages are still in the database. First delete them in the panel of the CRM under "Data of removed packages", then it goes on.',
 	'[[/_admin/error/crm_package_gone]]' => '%s: the package is removed, its step cannot run. Skip it with the button, then the deletion goes on.',
 	'[[/_admin/error/crm_busy]]' => 'The database is held by another process just now, so nothing was changed. Try again in a moment.',
+	'[[/_admin/error/crm_busy_unsure]]' => 'The database is held by another process at the moment. Whether the change was saved is not certain: check what is saved before you repeat it.',
 	'[[/_admin/error/crm_projects_unreadable]]' => 'The projects cannot be read right now, so nothing was deleted. Check the element type of the projects and try again.',
 	'[[/_admin/error/crm_wipe_open]]' => 'Finish the open deletion of a client first: the button at the client says which one. Then the test phase can be reset.',
 	'[[/_admin/error/crm_wipe_unfinished]]' => 'The test phase is not finished yet: a package still has something to delete, so no client or project is made until it is. Finish it first: the button on the list of the clients does that.',

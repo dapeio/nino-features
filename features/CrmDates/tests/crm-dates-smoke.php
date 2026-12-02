@@ -168,7 +168,7 @@ function dtWorld( string $name, array $only = [ 'basis', 'events', 'crm', 'crm-d
  *	@param		mixed			$data
  *	@param		array 		$o						token (null: the token of the session; '' none), body (the body as it is), set (what the request has before the modules start), hook (a function the request is given once its modules have started)
  *
- *	@return 	array											[ status, body, the app data of the request ]
+ *	@return 	array											[ status, body, the app data of the request, the headers of the answer ]
  */
 function dtPost( string $where, ?array $session, string $action, mixed $data = [], array $o = [] ): array {
 
@@ -206,7 +206,7 @@ function dtPost( string $where, ?array $session, string $action, mixed $data = [
 	$body = $request['/nino/http/response']['body'] ?? null;
 	$body = is_array( $body ) === true ? json_decode( (string) json_encode( $body ), true ) : $body;
 
-	return [ (int) $request['/nino/http/response']['statusCode'], $body, $a ];
+	return [ (int) $request['/nino/http/response']['statusCode'], $body, $a, (array) ( $request['/nino/http/response']['header'] ?? [] ) ];
 }
 
 /**
@@ -1728,6 +1728,41 @@ $fileX = dtFile( $whereR );
 $answerX = dtAnswer( $whereR, $adminR, 'crm-dates/save', [ 'client' => (string) $idsR['K-0001'], 'title' => 'Not for the database', 'start' => '2026-12-22T10:00', 'end' => '', 'place' => '' ], [ 'set' => $clock ] );
 \Nino\Modules\Crm\Db::exec( $aX, 'DROP TRIGGER dates_refuse' );
 check( 'a database that refuses the row of a date is a failure of the database - 500 crm_database - and not a client that is gone: the client is there, no element is written, the rows and the file are as they were', $answerX === '500 crm_database' && dtRows( $whereR ) === $rowsX && dtFile( $whereR ) === $fileX && in_array( 'K-0001', array_column( dtBody( $whereR, $adminR, 'crm-clients/list' )['clients'] ?? [], 'number' ), true ) === true );
+// A database that another process holds for longer than the core waits: the actions of the package answer as the core does, 503 with the time to wait - crm_busy for the one that only reads, crm_busy_unsure for the ones that write, which may have
+// written before the lock stopped them. The second process holds the file locked for reading as well; the connection of the request is open when it takes it and waits for it a moment only
+dtMake( $whereR, 'busy-date', [ 'title' => 'While busy', 'start' => '2026-12-21T12:00', 'group' => \Nino\Modules\Crm\Clients::group( 'K-0001' ) ] );
+$rowsB = dtRows( $whereR );
+$fileB = dtFile( $whereR );
+$heldB = static function( string $action, array $data ) use ( $whereR, $adminR, $clock ): array {
+
+	$holder = null;
+	$pipes = [];
+	[ $status, $body, , $header ] = dtPost( $whereR, $adminR, $action, $data, [ 'set' => $clock, 'hook' => static function( array &$a ) use ( $whereR, &$holder, &$pipes ): void {
+
+		// The connection is open, and the names of the hosts are read, before the file is taken: a request that has to read them under the lock is answered 503 by the gate of the hosts, which is no answer of an action
+		\Nino\Modules\Crm\Db::pdo( $a )->exec( 'PRAGMA busy_timeout = 50' );
+		\Nino\Modules\Crm\Hosts::crm( $a );
+		\Nino\Modules\Crm\Hosts::app( $a );
+		$program = '$p = new PDO( "sqlite:". $argv[1] ); $p->exec( "BEGIN EXCLUSIVE" ); echo "held\n"; fgets( STDIN ); $p->exec( "ROLLBACK" );';
+		$holder = proc_open( [ PHP_BINARY, '-r', $program, $whereR. '/private/data/crm.sqlite' ], [ 0 => [ 'pipe', 'r' ], 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes );
+		stream_set_timeout( $pipes[1], 30 );
+		check( 'the second process holds the database it was asked to hold (a pin that needs it would pass for nothing otherwise)', trim( (string) fgets( $pipes[1] ) ) === 'held' );
+	} ] );
+
+	fwrite( $pipes[0], "go\n" );
+	fclose( $pipes[0] );
+	stream_get_contents( $pipes[1] );
+	stream_get_contents( $pipes[2] );
+	proc_close( $holder );
+
+	return [ $status, is_array( $body ) === true ? (string) ( $body['code'] ?? '-' ) : '-', (string) ( $header['Retry-After'] ?? '' ) ];
+};
+$readsB = [ 'list' => $heldB( 'crm-dates/list', [ 'days' => 400 ] ), 'one' => $heldB( 'crm-dates/get', [ 'id' => 'busy-date' ] ) ];
+$writesB = [ 'delete' => $heldB( 'crm-dates/delete', [ 'id' => 'busy-date' ] ), 'tidy' => $heldB( 'crm-dates/tidy', [ 'count' => 1 ] ), 'save' => $heldB( 'crm-dates/save', [ 'client' => (string) $idsR['K-0001'], 'title' => 'While busy, too', 'start' => '2026-12-22T10:00', 'end' => '', 'place' => '' ] ) ];
+check( 'the control: where nothing holds the database the list and the card of a date answer 200', dtAnswer( $whereR, $adminR, 'crm-dates/list', [ 'days' => 400 ], [ 'set' => $clock ] ) === '200 -' && dtAnswer( $whereR, $adminR, 'crm-dates/get', [ 'id' => 'busy-date' ] ) === '200 -' );
+check( 'a database that another process holds for longer than the core waits is the 503 crm_busy with the time to wait for the actions of the dates that only read - the list and the card of a date - and no failure of the database', array_values( array_unique( array_map( 'json_encode', $readsB ) ) ) === [ json_encode( [ 503, 'crm_busy', '5' ] ) ] && count( $readsB ) === 2 );
+check( 'the same file is the 503 crm_busy_unsure with the time to wait for the actions that write - the deletion of a date, the tidying of the rows, a save -, and nothing of the dates is changed: the rows and the file of the type are what they were', array_values( array_unique( array_map( 'json_encode', $writesB ) ) ) === [ json_encode( [ 503, 'crm_busy_unsure', '5' ] ) ] && count( $writesB ) === 3 && dtRows( $whereR ) === $rowsB && dtFile( $whereR ) === $fileB );
+
 $a = dtRequest( $whereR );
 $refused = false;
 try {

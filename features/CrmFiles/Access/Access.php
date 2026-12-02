@@ -36,6 +36,8 @@ namespace Nino\Modules\CrmFiles {
 		 *	@param		string		$folder
 		 *
 		 *	@return 	array											as (own or none) and projects
+		 *
+		 *	@throws		\PDOException							The database is held by another process for longer than the core waits: it is not known whether the group is being closed, and nothing is given (Scope::closing())
 		 */
 		public static function reach( array &$appData, array $client, string $folder ): array {
 
@@ -210,6 +212,8 @@ namespace Nino\Modules\CrmFiles {
 		 *	@param		array 		$folder				As Files has it
 		 *
 		 *	@return 	bool
+		 *
+		 *	@throws		\PDOException							The database is held by another process for longer than the core waits (Scope::closing()); callbackFolder() takes it for a no, as it takes every question it cannot answer
 		 */
 		public static function shut( array &$appData, array $folder ): bool {
 

@@ -322,6 +322,19 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
+		 *	Whether a failure of the database is the lock of another process that was not let go within BUSY: SQLITE_BUSY or SQLITE_LOCKED, by the primary code of the error (an extended code of them counts as the code it extends) - and nothing else: a full disk,
+		 *	a key that refuses a row, a table that is gone or a file that is damaged is another thing. One place for the question: the actions of the core and of the packages that answer a held file as busy ask it here
+		 *
+		 *	@param		\PDOException	$e
+		 *
+		 *	@return 	bool
+		 */
+		public static function occupied( \PDOException $e ): bool {
+
+			return in_array( (int) ( $e->errorInfo[1] ?? 0 ) & 0xFF, [ 5, 6 ], true );
+		}
+
+		/**
 		 *	What is the matter with a database of the core, asked through SQLite and nothing else: it is opened for reading, with the wait of five seconds and no more, and its integrity check - the full one - is run and the connection is closed.
 		 *	A lock another process holds (SQLITE_BUSY, SQLITE_LOCKED) is never a damage: the answer is busy. Where a connection of the process is open on the file, ask this only after the question what the file is (kindFor()) was answered
 		 *
@@ -1542,7 +1555,7 @@ namespace Nino\Modules\Crm {
 				}
 				catch( \PDOException $e ) {
 					// A file another process holds locked is busy, not damaged: it is read when the lock is gone
-					$kind = in_array( (int) ( $e->errorInfo[1] ?? 0 ) & 0xFF, [ 5, 6 ], true ) === true ? 'busy' : 'damaged';
+					$kind = self::occupied( $e ) === true ? 'busy' : 'damaged';
 				}
 			}
 

@@ -154,6 +154,7 @@ return [
 	'[[/_admin/error/crm_package_data]]' => '%s: Die Daten entfernter Pakete liegen noch in der Datenbank. Lösche sie zuerst im Panel des CRM unter „Daten entfernter Pakete“, dann geht es weiter.',
 	'[[/_admin/error/crm_package_gone]]' => '%s: Das Paket ist entfernt, sein Schritt kann nicht laufen. Überspringe ihn mit dem Knopf, dann geht die Löschung weiter.',
 	'[[/_admin/error/crm_busy]]' => 'Die Datenbank ist gerade von einem anderen Vorgang belegt, deshalb wurde nichts geändert. Versuche es gleich noch einmal.',
+	'[[/_admin/error/crm_busy_unsure]]' => 'Die Datenbank ist gerade von einem anderen Vorgang belegt. Ob die Änderung schon gespeichert wurde, ist nicht sicher: Sieh nach, was gespeichert ist, bevor Du es noch einmal versuchst.',
 	'[[/_admin/error/crm_projects_unreadable]]' => 'Die Projekte lassen sich gerade nicht lesen, deshalb wurde nichts gelöscht. Prüfe den Elementtyp der Projekte und versuche es noch einmal.',
 	'[[/_admin/error/crm_wipe_open]]' => 'Beende zuerst die offene Löschung eines Kunden: Die Schaltfläche beim Kunden sagt, welche. Danach kann die Testphase zurückgesetzt werden.',
 	'[[/_admin/error/crm_wipe_unfinished]]' => 'Die Testphase ist noch nicht zu Ende: Ein Paket hat noch etwas zu löschen, darum wird kein Kunde und kein Projekt angelegt, bis es fertig ist. Schließe sie zuerst ab: Die Schaltfläche in der Kundenliste tut das.',

@@ -200,21 +200,46 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	Run an action over the database: a failure of it is a 500 with the code crm_database
+		 *	Run an action over the database: a failure of it is a 500 with the code crm_database - except a database that another process holds for longer than the connection waits (Db::occupied(): SQLITE_BUSY, SQLITE_LOCKED), which is a 503 with Retry-After (busy()).
+		 *	An action that is not known to have written nothing may have written before the lock stopped it - more than one statement outside a transaction, a read after a commit, a file -, so its answer is crm_busy_unsure, which does not say that nothing was
+		 *	changed. Only an action that says $reads, that it only reads, gets crm_busy
 		 *
 		 *	@param		array 		&$request
 		 *	@param		callable	$run
+		 *	@param		bool			$reads					That the action writes nothing: a held database is then the 503 crm_busy, "nothing was changed"
 		 *
 		 *	@return 	void
 		 */
-		public static function run( array &$request, callable $run ): void {
+		public static function run( array &$request, callable $run, bool $reads = false ): void {
 
 			try {
 				$run();
 			}
 			catch( \PDOException $e ) {
+
+				if( Db::occupied( $e ) === true ) {
+					self::busy( $request, $reads );
+
+					return;
+				}
+
 				\Nino\Http::fail( $request, 500, 'the database failed', 'crm_database' );
 			}
+		}
+
+		/**
+		 *	The answer to a database that another process holds for longer than the connection waits: 503 with the time to wait. crm_busy says that nothing was changed, and the next try may succeed, and is for an action that only reads; crm_busy_unsure
+		 *	is for every other, which may have changed something before the lock stopped it
+		 *
+		 *	@param		array 		&$request
+		 *	@param		bool			$reads					That the action writes nothing
+		 *
+		 *	@return 	void
+		 */
+		public static function busy( array &$request, bool $reads = false ): void {
+
+			\Nino\Http::fail( $request, 503, 'the database is held by another process', $reads === true ? 'crm_busy' : 'crm_busy_unsure' );
+			$request['/nino/http/response']['header']['Retry-After'] = '5';
 		}
 
 		/**

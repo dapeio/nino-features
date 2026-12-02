@@ -44,7 +44,7 @@ namespace Nino\Modules\CrmPortal {
 
 			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request ): void {
 				\Nino\Http::ok( $request, [ 'rows' => self::read( $appData ) ] );
-			} );
+			}, true );
 		}
 
 		/**

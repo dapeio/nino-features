@@ -244,7 +244,7 @@ function wsPost( string $where, ?array $session, string $action, mixed $data = [
 	$body = $request['/nino/http/response']['body'] ?? null;
 	$body = is_array( $body ) === true ? json_decode( (string) json_encode( $body ), true ) : $body;
 
-	return [ (int) $request['/nino/http/response']['statusCode'], $body, $a ];
+	return [ (int) $request['/nino/http/response']['statusCode'], $body, $a, (array) ( $request['/nino/http/response']['header'] ?? [] ) ];
 }
 
 /**
@@ -492,6 +492,36 @@ check( 'a draft is deleted, an event that is open is not', wsAnswer( $where, $cr
 $copy = wsBody( $where, $crm, 'crm-workshops/duplicate', [ 'uid' => $uid ], [ 'set' => $now ] );
 check( 'a duplicate is a new draft with everything but the dates and the state, and says what it was copied from', $copy['event']['uid'] !== $uid && $copy['event']['state'] === 'draft' && $copy['event']['starts_at'] === null && $copy['event']['ends_at'] === null && $copy['event']['signup_until'] === null && $copy['event']['title'] === 'Neuer Titel' && $copy['event']['capacity'] === 2 && $copy['event']['copied_from'] === $uid );
 $other = wsMake( $where, $crm, [ 'title' => 'Nachmittag' ] );
+
+// A database that another process holds for longer than the core waits: an action that does not say it only reads - every one that writes - is the 503 crm_busy_unsure, which does not say that nothing was changed; the one that says it only reads is crm_busy.
+// The connection is open and the names of the hosts are read before the second process takes the file: a request that has to read them under the lock is answered by the gate of the hosts, which is no answer of an action
+$heldWs = static function( string $action, array $data ) use ( $where, $crm ): array {
+
+	$holder = null;
+	$pipes = [];
+	[ $status, $body, , $header ] = wsPost( $where, $crm, $action, $data, [ 'hook' => static function( array &$a ) use ( $where, &$holder, &$pipes ): void {
+
+		\Nino\Modules\Crm\Db::pdo( $a )->exec( 'PRAGMA busy_timeout = 50' );
+		\Nino\Modules\Crm\Hosts::crm( $a );
+		\Nino\Modules\Crm\Hosts::app( $a );
+		$program = '$p = new PDO( "sqlite:". $argv[1] ); $p->exec( "BEGIN EXCLUSIVE" ); echo "held\n"; fgets( STDIN ); $p->exec( "ROLLBACK" );';
+		$holder = proc_open( [ PHP_BINARY, '-r', $program, $where. '/private/data/crm.sqlite' ], [ 0 => [ 'pipe', 'r' ], 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes );
+		stream_set_timeout( $pipes[1], 30 );
+		check( 'the second process holds the database it was asked to hold (a pin that needs it would pass for nothing otherwise)', trim( (string) fgets( $pipes[1] ) ) === 'held' );
+	} ] );
+
+	fwrite( $pipes[0], "go\n" );
+	fclose( $pipes[0] );
+	stream_get_contents( $pipes[1] );
+	stream_get_contents( $pipes[2] );
+	proc_close( $holder );
+
+	return [ $status, is_array( $body ) === true ? (string) ( $body['code'] ?? '-' ) : '-', (string) ( $header['Retry-After'] ?? '' ) ];
+};
+$ownerBefore = wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_events' );
+$heldWrite = $heldWs( 'crm-workshops/save', [ 'uid' => $other, 'title' => 'While busy' ] );
+$heldRead = $heldWs( 'crm-workshops/get', [ 'uid' => $other ] );
+check( 'a database that another process holds for longer than the core waits is the 503 crm_busy_unsure with the time to wait for an action of a package that does not say it only reads - a save of an event - and the 503 crm_busy for the one that does, the card of an event', $heldWrite === [ 503, 'crm_busy_unsure', '5' ] && $heldRead === [ 503, 'crm_busy', '5' ] && wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_events' ) === $ownerBefore );
 wsBody( $where, $crm, 'crm-workshops/state', [ 'uid' => $other, 'state' => 'cancelled' ], [ 'set' => $now ] );
 check( 'a cancelled event is history: no save, no new state, no picture', wsAnswer( $where, $crm, 'crm-workshops/save', [ 'uid' => $other, 'title' => 'x' ] ) === '409 crm_workshops_locked' && wsAnswer( $where, $crm, 'crm-workshops/state', [ 'uid' => $other, 'state' => 'open' ] ) === '409 crm_workshops_state_change' && wsAnswer( $where, $crm, 'crm-workshops/image-remove', [ 'uid' => $other ] ) === '409 crm_workshops_locked' );
 $list = wsBody( $where, $crm, 'crm-workshops/list', [], [ 'set' => $now ] );

@@ -69,7 +69,7 @@ namespace Nino\Modules\Crm {
 
 			Api::run( $request, static function() use ( &$appData, &$request ): void {
 				\Nino\Http::ok( $request, self::read( $appData ) );
-			} );
+			}, true );
 		}
 	}
 }

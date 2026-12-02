@@ -64,7 +64,7 @@ namespace Nino\Modules\Crm\Logbook {
 				}
 
 				\Nino\Http::ok( $request, [ 'entries' => self::rows( $appData, $page['rows'] ), 'more' => $page['more'] ] );
-			} );
+			}, true );
 		}
 
 		/**

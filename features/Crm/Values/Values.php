@@ -883,7 +883,7 @@ namespace Nino\Modules\Crm {
 					Projects::lift( $appData );
 
 				$allowed = true;
-			} );
+			}, true );
 
 			return $allowed;
 		}
@@ -978,7 +978,7 @@ namespace Nino\Modules\Crm {
 
 			Api::run( $request, static function() use ( &$appData, $data, &$count ): void {
 				$count = Projects::inPhase( $appData, self::string( $data, 'uri' ) );
-			} );
+			}, true );
 
 			if( $count === null )
 				return false;
@@ -1015,7 +1015,7 @@ namespace Nino\Modules\Crm {
 				$hold = Projects::held( $appData, $uri, 'delete' );
 				$asked = true;
 				$named = Records::namesProject( $appData, $uri );
-			} );
+			}, true );
 
 			if( $asked === false )
 				return false;

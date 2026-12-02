@@ -75,7 +75,7 @@ namespace Nino\Modules\CrmDates {
 				return;
 			}
 
-			self::run( $request, static function() use ( &$appData, &$request, $data, $days ): void {
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $data, $days ): void {
 
 				$client = null;
 				$found = null;
@@ -103,7 +103,7 @@ namespace Nino\Modules\CrmDates {
 
 					return [ 'group' => $one[0], 'count' => count( $one[1] ), 'client' => $owner === null ? null : [ 'id' => (int) $owner['id'], 'number' => (string) $owner['number'], 'title' => (string) $owner['title'], 'active' => $owner['active'] === true ] ];
 				}, $unassigned ), 'lonely' => is_array( $lonely ) === true ? count( $lonely ) : 0 ] );
-			} );
+			}, true );
 		}
 
 		/**
@@ -126,7 +126,7 @@ namespace Nino\Modules\CrmDates {
 				return;
 			}
 
-			self::run( $request, static function() use ( &$appData, &$request, $data ): void {
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $data ): void {
 
 				$date = Dates::get( $appData, $data['id'] );
 
@@ -141,7 +141,7 @@ namespace Nino\Modules\CrmDates {
 				}
 
 				\Nino\Http::ok( $request, self::context( $appData ) + [ 'date' => $date ] );
-			} );
+			}, true );
 		}
 
 		/**
@@ -172,7 +172,7 @@ namespace Nino\Modules\CrmDates {
 			if( $read === null )
 				return;
 
-			self::run( $request, static function() use ( &$appData, &$request, $read ): void {
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $read ): void {
 
 				$state = Dates::state( $appData );
 
@@ -350,7 +350,7 @@ namespace Nino\Modules\CrmDates {
 				return;
 			}
 
-			self::run( $request, static function() use ( &$appData, &$request, $data ): void {
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $data ): void {
 
 				$date = Dates::get( $appData, $data['id'] );
 
@@ -407,7 +407,7 @@ namespace Nino\Modules\CrmDates {
 				return;
 			}
 
-			self::run( $request, static function() use ( &$appData, &$request, $group, $mode, $data ): void {
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $group, $mode, $data ): void {
 
 				$list = Dates::unassigned( $appData );
 
@@ -519,7 +519,7 @@ namespace Nino\Modules\CrmDates {
 				return;
 			}
 
-			self::run( $request, static function() use ( &$appData, &$request, $data ): void {
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $data ): void {
 
 				// What the surface shows the button for: the right to delete the dates of the type
 				if( self::rights( $appData )['delete'] === false ) {
@@ -684,24 +684,6 @@ namespace Nino\Modules\CrmDates {
 				return false;
 
 			return $write === false || \Nino\Modules\Crm\Values::permit( $appData, $request, self::ELEMENTS ) === true;
-		}
-
-		/**
-		 *	Run an action over the database: a failure of it is a 500 with the code crm_database
-		 *
-		 *	@param		array 		&$request
-		 *	@param		callable	$run
-		 *
-		 *	@return 	void
-		 */
-		private static function run( array &$request, callable $run ): void {
-
-			try {
-				$run();
-			}
-			catch( \PDOException $e ) {
-				\Nino\Http::fail( $request, 500, 'the database failed', 'crm_database' );
-			}
 		}
 
 		/**

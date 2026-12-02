@@ -57,8 +57,8 @@ namespace Nino\Modules\CrmFiles {
 		}
 
 		/**
-		 *	One action that only reads, as the core runs one (Api::run()) with one thing said by this class: a database that another process holds for longer than the core waits (SQLITE_BUSY, SQLITE_LOCKED) is the 503 crm_busy with the time to wait,
-		 *	as the writing actions answer it - nothing was written, and the next try may succeed. Any other failure of the database is the core's: 500 crm_database
+		 *	One action that only reads: the core runs it (Api::run()), which answers a database that another process holds for longer than the core waits (SQLITE_BUSY, SQLITE_LOCKED) as the 503 crm_busy with the time to wait - nothing was written, and the next
+		 *	try may succeed - and any other failure of the database as the 500 crm_database
 		 *
 		 *	@param		array 		&$request
 		 *	@param		callable	$run
@@ -67,19 +67,7 @@ namespace Nino\Modules\CrmFiles {
 		 */
 		public static function run( array &$request, callable $run ): void {
 
-			Endpoint::run( $request, static function() use ( &$request, $run ): void {
-
-				try {
-					$run();
-				}
-				catch( \PDOException $e ) {
-
-					if( in_array( (int) ( $e->errorInfo[1] ?? 0 ) & 0xFF, [ 5, 6 ], true ) === false )
-						throw $e;
-
-					self::busy( $request );
-				}
-			} );
+			Endpoint::run( $request, $run, true );
 		}
 
 		/**
@@ -202,23 +190,10 @@ namespace Nino\Modules\CrmFiles {
 				'client'   => \Nino\Http::fail( $request, 404, 'there is no such client', 'crm_files_client', [], 'client' ),
 				'index'    => \Nino\Http::fail( $request, 503, 'the index of Files cannot be read', 'crm_files_index' ),
 				'projects' => \Nino\Http::fail( $request, 503, 'the projects cannot be read', 'crm_files_projects' ),
-				'busy'     => self::busy( $request ),
+				'busy'     => Endpoint::busy( $request, true ),
 				'wiping'   => \Nino\Http::fail( $request, 409, 'a run of the test phase is not finished', 'crm_files_wiping' ),
 				default    => \Nino\Http::fail( $request, 500, 'could not write the files', 'crm_files_write' ),
 			};
-		}
-
-		/**
-		 *	The database is held by another process for longer than the core waits: 503 crm_busy with the time to wait, as the core says it - nothing was written, and the next try may
-		 *
-		 *	@param		array 		&$request
-		 *
-		 *	@return 	void
-		 */
-		private static function busy( array &$request ): void {
-
-			\Nino\Http::fail( $request, 503, 'the database is held by another process', 'crm_busy' );
-			$request['/nino/http/response']['header']['Retry-After'] = '5';
 		}
 
 		/**

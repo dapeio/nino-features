@@ -3946,6 +3946,75 @@ foreach( [ 'the deletion of a client' => [ 'crm-clients/delete', [ 'id' => $made
 
 check( 'a reader that holds a read transaction for longer than the connection waits keeps the commit of the database step of a run from going through: the deletion of a client and the test phase are 503 crm_busy with the time to wait - they have changed nothing and say so -, no client is gone and no journal stands', $read === [ 'the deletion of a client' => [ 503, 'crm_busy', '5', 3, 0 ], 'the test phase' => [ 503, 'crm_busy', '5', 3, 0 ] ] );
 
+// An action of the core answers a file that another process holds as busy, and no other failure of the database as busy. The file is held by a process of its own (BEGIN EXCLUSIVE: the readers are kept out as well); the connection of this request is open when the
+// lock comes, as it is for a request the lock overtakes, and waits for it a moment only (Db::BUSY is what a request waits where nobody shortens it), so that the actions are asked one after the other
+[ , $bAt, $bz, $bm ] = domFilled( 'busy-core' );
+$bFile = $dbFile( $bz );
+$bHeld = static function( string $action, array $data ) use ( &$bz, $bFile ): array {
+
+	\Nino\Modules\Crm\Db::pdo( $bz )->exec( 'PRAGMA busy_timeout = 50' );
+	$holder = domHold( $bFile, '$db->exec( "BEGIN EXCLUSIVE" );' );
+
+	try {
+		[ $status, $body, $request ] = domPost( $bz, $action, $data );
+	}
+	finally {
+		domRelease( $holder );
+		\Nino\Modules\Crm\Db::pdo( $bz )->exec( 'PRAGMA busy_timeout = '. \Nino\Modules\Crm\Db::BUSY );
+	}
+
+	return [ $status, is_array( $body ) === true ? (string) ( $body['code'] ?? '-' ) : '-', (string) ( $request['/nino/http/response']['header']['Retry-After'] ?? '' ) ];
+};
+$bReads = [ 'overview' => [ 'crm/overview', [] ], 'clients' => [ 'crm-clients/list', [] ], 'one client' => [ 'crm-clients/get', [ 'id' => $bm['a'] ] ], 'tasks' => [ 'crm-tasks/open', [] ], 'logbook' => [ 'crm-logbook/list', [ 'client' => (string) $bm['a'] ] ] ];
+$bWrites = [ 'a client' => [ 'crm-clients/save', [ 'name' => 'Busy One' ] ], 'a task' => [ 'crm-tasks/add', [ 'project' => $bm['p1'], 'text' => 'while busy' ] ], 'a line of the logbook' => [ 'crm-logbook/add', [ 'client' => (string) $bm['a'], 'text' => 'while busy' ] ], 'a phase' => [ 'crm-projects/phase', [ 'id' => $bm['p1'], 'phase' => 'mix' ] ], 'the settings' => [ 'crm/settings-save', [ 'brand_word' => 'Busy' ] ] ];
+$bBefore = [ domCount( $bz, 'clients' ), domCount( $bz, 'tasks' ), domCount( $bz, 'logbook' ) ];
+$bControl = [];
+$bHeldReads = [];
+$bHeldWrites = [];
+
+foreach( $bReads as $name => [ $action, $data ] )
+	$bControl[$name] = domAnswer( $bz, $action, $data );
+
+foreach( $bReads as $name => [ $action, $data ] )
+	$bHeldReads[$name] = $bHeld( $action, $data );
+
+foreach( $bWrites as $name => [ $action, $data ] )
+	$bHeldWrites[$name] = $bHeld( $action, $data );
+
+check( 'the control: where nothing holds the file the actions of the core that only read answer 200', array_values( array_unique( $bControl ) ) === [ '200 -' ] );
+check( 'a file that another process holds for longer than the connection waits is the 503 crm_busy with the time to wait for every action of the core that only reads - the overview, the list and the card of the clients, the open tasks, the logbook - and no failure of the database', array_values( array_unique( array_map( 'json_encode', $bHeldReads ) ) ) === [ json_encode( [ 503, 'crm_busy', '5' ] ) ] && count( $bHeldReads ) === count( $bReads ) );
+check( 'the same file is the 503 crm_busy_unsure with the time to wait for the actions of the core that write - a client, a task, a line of the logbook, a phase, the settings: what they may have written before the lock stopped them is not said to be nothing -, and none of them has written a row', array_values( array_unique( array_map( 'json_encode', $bHeldWrites ) ) ) === [ json_encode( [ 503, 'crm_busy_unsure', '5' ] ) ] && count( $bHeldWrites ) === count( $bWrites ) && [ domCount( $bz, 'clients' ), domCount( $bz, 'tasks' ), domCount( $bz, 'logbook' ) ] === $bBefore );
+
+// Another failure of the database stays the failure of the database for the same actions
+\Nino\Modules\Crm\Db::exec( $bz, 'ALTER TABLE tasks RENAME TO tasks_aside' );
+$bFailed = [ domAnswer( $bz, 'crm-tasks/open' ), domAnswer( $bz, 'crm-tasks/add', [ 'project' => $bm['p1'], 'text' => 'no table' ] ) ];
+\Nino\Modules\Crm\Db::exec( $bz, 'ALTER TABLE tasks_aside RENAME TO tasks' );
+check( 'a table that is gone is no lock: the action that reads it and the one that writes it are the 500 crm_database, as they are where no process holds the file', $bFailed === [ '500 crm_database', '500 crm_database' ] );
+
+// An action that has written before the lock comes: a switch of a package is written - and committed - by the package, and the answer reads it once more. The second process takes the file after the write, by a signal of the read, and the answer is not
+// "nothing was changed": the switch stands
+$bSignal = $bAt. '/unsure-'. bin2hex( random_bytes( 4 ) );
+$bz['./crm-probe/switch-db'] = [ 'ready' => $bSignal. '-ready', 'held' => $bSignal. '-held' ];
+$bProgram = '$db = new PDO( "sqlite:". $argv[1] ); $db->exec( "PRAGMA busy_timeout = 5000" ); for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $argv[2] ) === false; ) usleep( 1000 ); $db->exec( "BEGIN EXCLUSIVE" ); touch( $argv[3] ); fgets( STDIN ); $db->exec( "ROLLBACK" );';
+$bLocker = proc_open( [ PHP_BINARY, '-r', $bProgram, $bFile, $bSignal. '-ready', $bSignal. '-held' ], [ 0 => [ 'pipe', 'r' ], 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $bPipes );
+\Nino\Modules\Crm\Db::pdo( $bz )->exec( 'PRAGMA busy_timeout = 50' );
+
+try {
+	[ $bStatus, $bBody, $bRequest ] = domPost( $bz, 'crm/notifications-save', [ 'probe_owner' => '1' ] );
+}
+finally {
+	fwrite( $bPipes[0], "go\n" );
+	fclose( $bPipes[0] );
+	stream_get_contents( $bPipes[1] );
+	stream_get_contents( $bPipes[2] );
+	proc_close( $bLocker );
+	\Nino\Modules\Crm\Db::pdo( $bz )->exec( 'PRAGMA busy_timeout = '. \Nino\Modules\Crm\Db::BUSY );
+	unset( $bz['./crm-probe/switch-db'] );
+}
+
+check( 'a switch that is written and committed, and an answer that then meets a file another process holds, is the 503 crm_busy_unsure with the time to wait - the answer does not say that nothing was changed, and the switch stands', [ $bStatus, $bBody['code'] ?? '-', $bRequest['/nino/http/response']['header']['Retry-After'] ?? '' ] === [ 503, 'crm_busy_unsure', '5' ]
+	&& ( \Nino\Modules\Crm\Db::row( $bz, 'SELECT value FROM settings WHERE key = \'probe.switch\'' )['value'] ?? '' ) === '1' );
+
 [ $project, $where, $a, $m ] = domFilled( 'stale' );
 check( 'a line of the logbook of a package for a project that another process deleted after this request read it is refused - the project is asked of the disk under the write lock, not of what the request kept - and no row is written; with the project there it is written', ( static function() use ( &$a, $m, $where ): bool {
 	$answers = [];

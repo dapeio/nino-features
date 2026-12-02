@@ -53,7 +53,7 @@ namespace Nino\Modules\Crm\Tasks {
 
 				if( $project !== null )
 					self::answer( $appData, $request, $project );
-			} );
+			}, true );
 		}
 
 		/**
@@ -67,7 +67,7 @@ namespace Nino\Modules\Crm\Tasks {
 			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
 
 				\Nino\Http::ok( $request, Tasks::openProjects( $appData ) );
-			} );
+			}, true );
 		}
 
 		/**

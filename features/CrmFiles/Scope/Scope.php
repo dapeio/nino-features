@@ -122,12 +122,15 @@ namespace Nino\Modules\CrmFiles {
 
 		/**
 		 *	Whether the group of a client is being closed: a client was deleted, or the test phase ran, and the step that deletes the folders of the group is not through. Its folders are shut to the members until it is. A group
-		 *	that is no group of a client is never closed; where the table cannot be read, a group of a client is taken for one that is (what cannot be judged is not given)
+		 *	that is no group of a client is never closed; where the table cannot be read, a group of a client is taken for one that is (what cannot be judged is not given). A database that another process holds is no such table: it is
+		 *	not "closed" either, and the \PDOException goes on to the caller, which decides: the hook of Files (Access::shut() through callbackFolder()) refuses what it cannot judge, so a member is shut out as for a group that is being closed, and a caller inside Api::run() answers 503 with the time to wait
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$group
 		 *
 		 *	@return 	bool
+		 *
+		 *	@throws		\PDOException							The database is held by another process for longer than the core waits (Db::occupied())
 		 */
 		public static function closing( array &$appData, string $group ): bool {
 
@@ -139,7 +142,7 @@ namespace Nino\Modules\CrmFiles {
 			}
 			catch( \Throwable $e ) {
 
-				if( $e instanceof \Nino\Failure )
+				if( $e instanceof \Nino\Failure || ( $e instanceof \PDOException && Db::occupied( $e ) === true ) )
 					throw $e;
 
 				return true;

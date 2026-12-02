@@ -71,8 +71,8 @@ namespace Nino\Modules\CrmPortal\Accounts {
 		}
 
 		/**
-		 *	One action over the database, as the core runs one (Api::run()) with one thing said by this class: a database that another process holds longer than the connection waits is 503 crm_busy with Retry-After - the answer the core
-		 *	gives - and never "there is none" or a failure of the database. Another failure of the database is the core's: 500 crm_database
+		 *	One action over the database, as the core runs one (Api::run()) with one thing said by this class: a database that another process holds longer than the connection waits is 503 crm_busy with Retry-After - "nothing was changed",
+		 *	which holds here because the writes of these actions run through Write::run(), whose transaction keeps all of a write or none of it (read, not pinned for each action) - and never "there is none" or a failure of the database. Another failure of the database is the core's: 500 crm_database
 		 *
 		 *	@param		array 		&$request
 		 *	@param		callable	$run

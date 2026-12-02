@@ -345,7 +345,7 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function held( \PDOException $e ): bool {
 
-			return in_array( (int) ( $e->errorInfo[1] ?? 0 ), [ 5, 6 ], true );
+			return Db::occupied( $e );
 		}
 
 		/**

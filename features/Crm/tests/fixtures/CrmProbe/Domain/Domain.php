@@ -782,7 +782,20 @@ namespace Nino\Modules\CrmProbe {
 		 */
 		public static function readSwitch( array &$appData ): bool {
 
-			return ( $appData['./crm-probe/switch'] ?? false ) === true;
+			$steer = $appData['./crm-probe/switch-db'] ?? null;
+
+			if( is_array( $steer ) === false )
+				return ( $appData['./crm-probe/switch'] ?? false ) === true;
+
+			// The switch lives in the database: the read says it is ready for another process to take the file, and goes on once that process holds it (the suite ends the wait by the signal; only a process that never answers ends it by the clock)
+			touch( (string) $steer['ready'] );
+
+			for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( (string) $steer['held'] ) === false; ) {
+				clearstatcache();
+				usleep( 1000 );
+			}
+
+			return ( \Nino\Modules\Crm\Db::row( $appData, 'SELECT value FROM settings WHERE key = \'probe.switch\'' )['value'] ?? '0' ) === '1';
 		}
 
 		/**
@@ -800,6 +813,10 @@ namespace Nino\Modules\CrmProbe {
 				return 'failed';
 
 			$appData['./crm-probe/switch'] = $on;
+
+			// A switch that lives in the database is written and committed here, before the answer is read
+			if( is_array( $appData['./crm-probe/switch-db'] ?? null ) === true )
+				\Nino\Modules\Crm\Db::exec( $appData, 'INSERT INTO settings ( key, value ) VALUES ( \'probe.switch\', :value ) ON CONFLICT( key ) DO UPDATE SET value = excluded.value', [ 'value' => $on === true ? '1' : '0' ] );
 
 			return true;
 		}

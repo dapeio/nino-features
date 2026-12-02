@@ -265,7 +265,7 @@ namespace Nino\Modules\CrmFiles {
 		}
 
 		/**
-		 *	GET /crm/files.zip and GET /crm/uploads.zip
+		 *	GET /crm/files.zip and GET /crm/uploads.zip. A database that another process holds for longer than the core waits is the 503 with the sentence of crm_busy and Retry-After; any other failure of the database is the 503 with the sentence of crm_database
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -309,6 +309,15 @@ namespace Nino\Modules\CrmFiles {
 				$files = self::packable( $appData, $asked, $uploads );
 			}
 			catch( \PDOException $e ) {
+
+				// A database that another process holds is busy, with the time to wait as the actions of the page say it; any other failure of the database is the one it was
+				if( \Nino\Modules\Crm\Db::occupied( $e ) === true ) {
+					self::answer( $request, 503, Texts::word( $appData, 'error.crm_busy' ) );
+					$request['/nino/http/response']['header']['Retry-After'] = '5';
+
+					return;
+				}
+
 				self::answer( $request, 503, Texts::word( $appData, 'error.crm_database' ) );
 
 				return;

@@ -1377,6 +1377,76 @@ $n8failed = [ cfAnswer( $n8w, 'crm-files/tree' ), cfAnswer( $n8w, 'crm-files/lis
 check( 'a table that cannot be read is still the failure of the database for the ways that only read: 500 crm_database', $n8failed === [ '500 crm_database', '500 crm_database', '500 crm_database' ] );
 ninoWarnings();
 
+// A database that is held is busy for the two routes of the ZIPs as well, and for the question whether a group is being closed: the sentence of crm_busy with the time to wait, and an exception that the caller answers - not "it is being closed". The same
+// second process as above, holding the file locked for reading
+[ $n9w, $n9where, $n9c, $n9id, $n9folder ] = $fresh( 'cf-n9' );
+$n9file = cfFile( $n9w, $n9folder, 'Note.txt', 'NOTE', [ 'kind' => 'owner', 'id' => '' ], true, 'text/plain' );
+$n9group = cfGroup( $n9c );
+$n9asked = static fn( array &$web ): bool => ( static function() use ( &$web, $n9folder ): bool {
+
+	$asked = [ 'allowed' => true, 'folder' => \Nino\Modules\Files\Store::folder( $web, $n9folder ) ];
+	\Nino\Modules\CrmFiles\Access::callbackFolder( $web, $asked );
+
+	return $asked['allowed'] === true;
+} )();
+$n9closing = static function( array &$web ) use ( $n9group ): string {
+
+	try {
+		return \Nino\Modules\CrmFiles\Scope::closing( $web, $n9group ) === true ? 'closing' : 'open';
+	}
+	catch( \PDOException $e ) {
+		return \Nino\Modules\Crm\Db::occupied( $e ) === true ? 'busy' : 'failed';
+	}
+};
+$n9reach = static function( array &$web ) use ( $n9c, $n9folder ): string {
+
+	try {
+		return \Nino\Modules\CrmFiles\Access::reach( $web, $n9c + [ 'number' => (string) $n9c['number'] ], $n9folder )['as'];
+	}
+	catch( \PDOException $e ) {
+		return \Nino\Modules\Crm\Db::occupied( $e ) === true ? 'busy' : 'failed';
+	}
+};
+$n9ways = [ 'files' => '/crm/files.zip?ids='. $n9file['id'], 'uploads' => '/crm/uploads.zip?ids='. $n9file['id'] ];
+$n9before = [ 'files' => cfGet( $n9w, $n9ways['files'] )[0], 'uploads' => cfGet( $n9w, $n9ways['uploads'] )[0], 'closing' => $n9closing( $n9w ), 'reach' => $n9reach( $n9w ), 'folder' => $n9asked( $n9w ) ];
+$n9texts = [ 'busy' => \Nino\Modules\Crm\Surface\Texts::word( $n9w, 'error.crm_busy' ), 'database' => \Nino\Modules\Crm\Surface\Texts::word( $n9w, 'error.crm_database' ) ];
+
+\Nino\Modules\Crm\Db::pdo( $n9w )->exec( 'PRAGMA busy_timeout = 50' );
+$n9sig = $signals. '/zip-'. bin2hex( random_bytes( 4 ) );
+$n9code = '$p = new PDO( "sqlite:'. $n9where. '/private/data/crm.sqlite" ); $p->exec( "BEGIN EXCLUSIVE" ); touch( "'. $n9sig. '-held" ); while( is_file( "'. $n9sig. '-go" ) === false ) usleep( 1000 ); $p->exec( "ROLLBACK" );';
+$n9locker = proc_open( [ PHP_BINARY, '-r', $n9code ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $n9pipes );
+cfAwait( $n9sig. '-held' );
+$n9zip = [];
+
+foreach( $n9ways as $name => $uri ) {
+	$answer = cfGet( $n9w, $uri );
+	$n9zip[$name] = [ $answer[0], $answer[1]['body'] ?? '', $answer[1]['header']['Retry-After'] ?? '', str_starts_with( (string) ( $answer[1]['header']['Content-Type'] ?? '' ), 'text/plain' ) ];
+}
+
+$n9held = [ 'closing' => $n9closing( $n9w ), 'reach' => $n9reach( $n9w ), 'folder' => $n9asked( $n9w ) ];
+touch( $n9sig. '-go' );
+fclose( $n9pipes[1] );
+fclose( $n9pipes[2] );
+proc_close( $n9locker );
+$n9after = [ 'closing' => $n9closing( $n9w ), 'reach' => $n9reach( $n9w ), 'folder' => $n9asked( $n9w ) ];
+check( 'the control: where nothing holds the database the route of the ZIP of files answers 200 and that of the uploads 404 for a file that is no upload, the group is not being closed, the folder reaches the client and the hook of Files lets a member know of it, before the lock and after it', [ $n9before['files'], $n9before['uploads'] ] === [ 200, 404 ] && $n9before['closing'] === 'open' && $n9before['reach'] === 'own' && $n9before['folder'] === true && $n9after === [ 'closing' => 'open', 'reach' => 'own', 'folder' => true ] );
+check( 'a database that another process holds for longer than the core waits is the 503 with the sentence of crm_busy and the time to wait for /crm/files.zip and /crm/uploads.zip - not the sentence of a database that could not be opened, and no ZIP',
+	array_values( array_unique( array_map( 'json_encode', $n9zip ) ) ) === [ json_encode( [ 503, $n9texts['busy'], '5', true ] ) ] && count( $n9zip ) === 2 && $n9texts['busy'] !== $n9texts['database'] && $n9texts['busy'] !== '' );
+check( 'a database that another process holds is not "the group is being closed": closing() throws the exception that the caller answers as busy, reach() passes it on and gives nothing, and the hook of Files still refuses what it cannot judge - the member does not get to know of the folder',
+	$n9held === [ 'closing' => 'busy', 'reach' => 'busy', 'folder' => false ] );
+
+// Any other failure of the database stays what it was for the same ways: the ZIP says the database could not be opened, and a group of a client whose table cannot be read is taken for one that is being closed
+\Nino\Modules\Crm\Db::pdo( $n9w )->exec( 'PRAGMA busy_timeout = '. \Nino\Modules\Crm\Db::BUSY );
+\Nino\Modules\Crm\Db::exec( $n9w, 'ALTER TABLE files_closing RENAME TO files_closing_aside' );
+$n9gone = [ 'closing' => $n9closing( $n9w ), 'folder' => $n9asked( $n9w ) ];
+\Nino\Modules\Crm\Db::exec( $n9w, 'ALTER TABLE files_closing_aside RENAME TO files_closing' );
+\Nino\Modules\Crm\Db::exec( $n9w, 'ALTER TABLE clients RENAME TO clients_aside' );
+$n9zipFailed = cfGet( $n9w, $n9ways['files'] );
+\Nino\Modules\Crm\Db::exec( $n9w, 'ALTER TABLE clients_aside RENAME TO clients' );
+check( 'a table that cannot be read is no lock: a group whose rows of closing cannot be read is taken for one that is being closed and the folder is shut to the member - and a ZIP over a table that is gone says the database could not be opened, with no time to wait',
+	$n9gone === [ 'closing' => 'closing', 'folder' => false ] && $n9zipFailed[0] === 503 && ( $n9zipFailed[1]['body'] ?? '' ) === $n9texts['database'] && ( $n9zipFailed[1]['header']['Retry-After'] ?? '' ) === '' );
+ninoWarnings();
+
 // A file that is held against deletion comes into a folder while the folder is being deleted: Files asks the packages about the folder and about each file in it INSIDE the write that deletes them, under the lock of its index. The second process
 // stands still in that question - the hold package waits for a signal file, the lock held - and a third moves the held file into the folder: it waits for the lock, and finds no folder when it has it. Nothing that is held is deleted
 $hp3 = cfProject( $hold, (int) $hc['id'], 'Window' );

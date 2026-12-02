@@ -163,7 +163,7 @@ namespace Nino\Modules\CrmWorkshops {
 
 				if( $row !== null )
 					\Nino\Http::ok( $request, [ 'event' => self::present( $appData, $row ) ] );
-			} );
+			}, true );
 		}
 
 		/**

@@ -65,7 +65,7 @@ namespace Nino\Modules\Crm\Settings {
 					// What the test phase takes besides the core's own: the key of every step a package entered, so that the dialog of the test phase names what the server does
 					'wipe'      => [ 'steps' => array_map( 'strval', array_keys( \Nino\Modules\Crm\Wipe::entered( $appData ) ) ) ],
 				] );
-			} );
+			}, true );
 		}
 
 		/**

@@ -44,7 +44,7 @@ namespace Nino\Modules\Crm\Clients {
 
 			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
 				\Nino\Http::ok( $request, [ 'clients' => array_map( [ self::class, 'shown' ], Clients::views( $appData, Clients::list( $appData ) ) ), 'erasing' => Erasure::pending( $appData ), 'wiping' => \Nino\Modules\Crm\Wipe::unfinished( $appData ) ] );
-			} );
+			}, true );
 		}
 
 		/**
@@ -61,7 +61,7 @@ namespace Nino\Modules\Crm\Clients {
 
 				if( $client !== null )
 					\Nino\Http::ok( $request, [ 'client' => self::shown( Clients::view( $appData, $client ) ) ] );
-			} );
+			}, true );
 		}
 
 		/**
@@ -179,7 +179,7 @@ namespace Nino\Modules\Crm\Clients {
 
 				if( $client !== null )
 					\Nino\Http::ok( $request, [ 'preview' => Clients::deletable( $appData, $client['id'] ) + [ 'permitted' => Wipe::permitted( $appData ) ] ] );
-			} );
+			}, true );
 		}
 
 		/**

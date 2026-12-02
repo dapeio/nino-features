@@ -3605,7 +3605,8 @@ Api::add|( array &$appData, array $actions, array $opts = [] ): bool
 Api::made|( array &$appData, string $line ): void
 Api::record|( array &$appData, string $line ): bool
 Api::id|( array &$request, array $data, string $code, string $key = 'id' ): ?int
-Api::run|( array &$request, callable $run ): void
+Api::run|( array &$request, callable $run, bool $reads = false ): void
+Api::busy|( array &$request, bool $reads = false ): void
 Clients::GROUP|const "/^k-[0-9]{4,}$/D"
 Clients::VIEW|const "/crm/client/view"
 Clients::VIEWS|const "/crm/clients/view"
@@ -3624,6 +3625,7 @@ Clients::views|( array &$appData, array $clients ): array
 Db::addSchema|( array &$appData, array $spec ): bool
 Db::ensure|( array &$appData ): int
 Db::exec|( array &$appData, string $sql, array $params = [] ): int
+Db::occupied|( PDOException $e ): bool
 Db::pdo|( array &$appData ): PDO
 Db::row|( array &$appData, string $sql, array $params = [] ): ?array
 Db::rows|( array &$appData, string $sql, array $params = [] ): array
@@ -3778,7 +3780,7 @@ foreach( explode( "\n", $declared ) as $line ) {
 }
 
 check( 'the description says of the calls of the database what they are: a package is code with the rights of the kernel, and what Db::exec() and Db::pdo() let it write passes no check of the core', str_contains( $whole, 'with the rights of the kernel' ) === true && str_contains( $whole, 'Db::exec(), Db::pdo() - passes no check of the core' ) === true && str_contains( (string) substr( $described, (int) strpos( $described, '- Db::exec( array' ), 700 ), 'the tables of the core are not the package' ) === true );
-check( 'every call that the packages make of the core is declared in the description of the class with the signature php says - a public static method of that name, its parameters with their types, references and defaults, its type of answer - and every constant with its value: a signature that changes is a failure of this line, and so is a line of the description that is not what the code says ('. $seen. ' places)', $differ === [] && $seen === 124 );
+check( 'every call that the packages make of the core is declared in the description of the class with the signature php says - a public static method of that name, its parameters with their types, references and defaults, its type of answer - and every constant with its value: a signature that changes is a failure of this line, and so is a line of the description that is not what the code says ('. $seen. ' places)', $differ === [] && $seen === 126 );
 
 }
 catch( \Throwable $crash ) {
