@@ -8,7 +8,7 @@ namespace Nino\Modules\CrmWorkshops {
 	 *						at a pace of MailQueue::OWNER_BURST at once and one for each MailQueue::OWNER_GAP seconds - 20 a minute for a cron job that runs every minute: 200 mails need ten runs, 500 need twenty-five. Without a cron
 	 *						job a request of the site delivers a few mails after its response and never more than the pace allows, so that a wave of a site that is not visited waits for the next visitor.
 	 *
-	 *						The command of the outbox notes the second of each of its runs, and \Nino\Mail::cron() answers it: so the state says what is known and no more - never (no run is noted: \Nino\Mail::cron() answers null for a command that has not run, for a project with no folder to note it in and for a note that cannot be read alike, so no more is said), ahead (the note lies ahead of the clock: it was set back or the note is from a machine with another clock, and no age can be told), stalled (the last run is older than \Nino\Mail::CRON_STALE seconds: it stayed away) or running (the last run is not older than that) - and says it of an outbox that holds no
+	 *						The command of the outbox notes the second of each of its runs, and \Nino\Mail::cron() answers it: so the state says what is known and no more - never (no run is noted: \Nino\Mail::cron() answers null for a command that has not run and for a project with no folder to note it in), unread (the note is there and no second can be read from it - its owner or its mode keeps this process out, or it holds no number - which \Nino\Mail::cronUnreadable() tells from a note that was never written: the cron job may run, and the file is what to look at), ahead (the note lies ahead of the clock: it was set back or the note is from a machine with another clock, and no age can be told), stalled (the last run is older than \Nino\Mail::CRON_STALE seconds: it stayed away) or running (the last run is not older than that) - and says it of an outbox that holds no
 	 *						mail as well as of one that does. A run says nothing of the mails: what waits, what was given up on and whether a file of the outbox cannot be read are facts beside the state, never the state - a
 	 *						mail that waits for its next try after a failure is no sign of a missing cron job, and a cron job that runs is no sign that every mail was delivered. The dashboard of the kernel says nothing of a note that lies ahead of the clock and gives it no tolerance; neither does this: a note that lies ahead at all is ahead, never a run that is fresh. The entry is the one the manual of the kernel gives, made of what the
 	 *						kernel knows of this installation: the path of the command below the kernel that is running, the directories the entry point of the site defines (NINO_PRIVATE_DIR and the others, where it defines them), and the
@@ -22,7 +22,7 @@ namespace Nino\Modules\CrmWorkshops {
 	class Cron {
 
 		/**	The states of the cron job as the page tells them	*/
-		public const array STATES = [ 'never', 'ahead', 'stalled', 'running' ];
+		public const array STATES = [ 'never', 'unread', 'ahead', 'stalled', 'running' ];
 
 		/**	The command of the outbox below the root of the kernel	*/
 		public const string COMMAND = '_nino/Nino/MailQueue/deliver.php';
@@ -45,7 +45,7 @@ namespace Nino\Modules\CrmWorkshops {
 			$oldest = is_string( $counts['oldest'] ) === true ? $counts['oldest'] : null;
 			$last = \Nino\Mail::cron( $appData );
 			$state = match( true ) {
-				$last === null => 'never',
+				$last === null => \Nino\Mail::cronUnreadable( $appData ) === true ? 'unread' : 'never',
 				$last > \Nino\MailQueue::now( $appData ) => 'ahead',
 				\Nino\MailQueue::now( $appData ) - $last > \Nino\Mail::CRON_STALE => 'stalled',
 				default => 'running',

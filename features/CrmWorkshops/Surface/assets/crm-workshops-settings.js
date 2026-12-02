@@ -105,7 +105,7 @@
 				bits.push( t( 'cron.unreadable' ) );
 
 			state.textContent = bits.join( ' ' );
-			state.classList.toggle( 'bad', outbox.state === 'stalled' || ( outbox.state === 'never' && outbox.waiting > 0 ) || outbox.failed > 0 || outbox.unreadable === true );
+			state.classList.toggle( 'bad', outbox.state === 'stalled' || outbox.state === 'unread' || ( outbox.state === 'never' && outbox.waiting > 0 ) || outbox.failed > 0 || outbox.unreadable === true );
 
 			// A path with a control character has no entry: the sentence says why, and nothing is offered to copy
 			if( entry.line === null ) {

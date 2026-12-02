@@ -30,6 +30,7 @@ namespace Nino\Modules\CrmWorkshops {
 			$stale = (string) $outbox['stale'];
 			$sentences = [ match( $outbox['state'] ) {
 				'never'		=> $word( 'workshops.cron.never', (string) (int) ceil( 200 / $outbox['pace'] ), (string) $outbox['pace'] ),
+				'unread'	=> $word( 'workshops.cron.unread' ),
 				'stalled'	=> $word( 'workshops.cron.stalled', $last, $stale ),
 				'ahead'		=> $word( 'workshops.cron.ahead', $last ),
 				default		=> $word( 'workshops.cron.running', $last, $stale ),
@@ -54,6 +55,8 @@ namespace Nino\Modules\CrmWorkshops {
 
 			$state = match( true ) {
 				$outbox['state'] === 'stalled' && $outbox['waiting'] > 0 => 'stuck',
+				// A note of the run that cannot be read is a file to look at, not a cron job that is missing
+				$outbox['state'] === 'unread' => 'unreadable',
 				$outbox['state'] !== 'running' => 'missing',
 				$outbox['failed'] > 0 => 'failed',
 				$outbox['unreadable'] === true => 'unreadable',

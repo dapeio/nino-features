@@ -1458,6 +1458,9 @@
 		if( outbox.waiting > 0 && outbox.state === 'ahead' )
 			return { text : t( 'message.pace-ahead', outbox.waiting, pace ), bad : false };
 
+		if( outbox.waiting > 0 && outbox.state === 'unread' )
+			return { text : t( 'message.pace-unread', outbox.waiting, pace ), bad : true };
+
 		if( outbox.waiting > 0 && outbox.state === 'never' )
 			return { text : t( 'message.pace-never', outbox.waiting, pace ), bad : true };
 

@@ -1852,6 +1852,28 @@ check( 'mails that wait while no run of the command is noted: the state is never
 	return ( $c['state'] ?? '' ) === 'never' && $c['waiting'] === 7 && ( $l['state'] ?? '' ) === 'missing' && str_contains( $d, $said( 'workshops.cron.waiting', '7', (string) $c['oldest'] ) ) === true && str_contains( $d, $said( 'workshops.cron.pace', '20', '1' ) ) === false && str_contains( $d, $said( 'workshops.cron.empty' ) ) === false;
 } )() );
 
+// A note of the run that is there and holds no second: cron() reads nothing from it, as from a note that was never written, and the state tells the two apart
+check( 'a note of the run of the command that is there and cannot be read - it holds no number - is no cron job that never ran: the state is unread, the line is unreadable with the sentence of a note that cannot be read and not the one of a run that is not noted, and the mails that wait are named', ( static function() use ( $whereN, $adminN, $said ): bool {
+	$a = wsRequest( $whereN );
+	$note = \Nino\Filesystem::path( $a, \Nino\MailQueue::CRON );
+	file_put_contents( $note, "not a second\n" );
+
+	try {
+		$status = wsBody( $whereN, $adminN, 'crm/status', [], [ 'set' => [ './nino/mail/now' => WS_T0 + 120 ] ] );
+		$l = array_values( array_filter( $status['lines'] ?? [], static fn( array $one ): bool => $one['key'] === 'workshops-mail' ) )[0] ?? [];
+		$c = wsBody( $whereN, $adminN, 'crm-workshops/cron', [], [ 'set' => [ './nino/mail/now' => WS_T0 + 120 ] ] )['outbox'] ?? [];
+	}
+	finally {
+		unlink( $note );
+	}
+
+	$d = (string) ( $l['detail'] ?? '' );
+	$gone = wsBody( $whereN, $adminN, 'crm-workshops/cron', [], [ 'set' => [ './nino/mail/now' => WS_T0 + 120 ] ] )['outbox'] ?? [];
+
+	return ( $c['state'] ?? '' ) === 'unread' && $c['last'] === null && $c['waiting'] === 7 && ( $l['state'] ?? '' ) === 'unreadable' && str_contains( $d, $said( 'workshops.cron.unread' ) ) === true
+		&& str_contains( $d, $said( 'workshops.cron.never', '10', '20' ) ) === false && str_contains( $d, $said( 'workshops.cron.waiting', '7', (string) $c['oldest'] ) ) === true && ( $gone['state'] ?? '' ) === 'never';
+} )() );
+
 $a = wsRequest( $where6 );
 $real = \Nino\Modules\CrmWorkshops\Cron::entry( $a, 'cli', '/usr/local/bin/php8.3' );
 // The suite has its own folder of features, which an entry point of a site would have defined as well
