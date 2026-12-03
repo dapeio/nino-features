@@ -516,12 +516,12 @@ foreach( [ [], [ '/_admin/builder/manage' ], [ '/_admin/builder/manage', '/_admi
 
 	ninoUser( $site, 'step'. $at. '@example.com', $perms );
 
-	// The workbench reads what an account holds; the door alone is no description and is given every step by it, and the panel gives it the content only: no step above it comes without the permission of the step or the right to develop
+	// The workbench reads what an account holds; the door alone is no description and is given every step by it, and the panel gives it the content only: no step above it comes without the permission of the step, and the right to develop - on top of the design - gives none
 	$steps = [ \Nino\Modules\Builder::DESIGN => 3, \Nino\Modules\Builder::BUILD => 2 ];
 	$workbench = 0;
 
 	foreach( $steps as $perm => $step )
-		if( $workbench === 0 && \Nino\Admin\Admin::scoped( $site, \Nino\Modules\Builder::SCOPE, $perm ) === true && ( \Nino\Auth::checkPermission( $site, $perm ) === true || \Nino\Auth::checkPermission( $site, \Nino\Modules\Builder::DEVELOP ) === true ) )
+		if( $workbench === 0 && \Nino\Admin\Admin::scoped( $site, \Nino\Modules\Builder::SCOPE, $perm ) === true && \Nino\Auth::checkPermission( $site, $perm ) === true )
 			$workbench = $step;
 
 	if( $workbench === 0 && \Nino\Admin\Admin::scoped( $site, \Nino\Modules\Builder::SCOPE, \Nino\Modules\Builder::CONTENT ) === true )
@@ -531,21 +531,22 @@ foreach( [ [], [ '/_admin/builder/manage' ], [ '/_admin/builder/manage', '/_admi
 		$mismatch[] = json_encode( $perms );
 }
 
-check( 'the step an account has is the one the workbench reads - for no right, the door, the door with a step of the content, with a step of the build, with a step of the design, with both, a blanket of the panel, of the workbench and of the site, the right to develop with the door, as an area of its own and alone, a permission of the panel that is no step',
+check( 'the step an account has is the one the workbench reads - for no right, the door, the door with a step of the content, with a step of the build, with a step of the design, with both, a blanket of the panel, of the workbench and of the site, the right to develop with the door - which is the door alone -, as an area of its own and alone, a permission of the panel that is no step',
 	$mismatch === [] );
 
 // the right to develop is a right of the Builder and of nothing beside it - no other feature is in this sandbox: the account that designs and holds it, by the permission itself or by a blanket of the
-// panel, of the workbench or of the site, has the development for a frame; held alone it has the step and no way in, with the step of the content or of the build or as an area of its own it gives nothing
+// panel, of the workbench or of the site, has the development for a frame; it is on top of the design, so held with the door alone, alone, with the step of the content or of the build or as an area of
+// its own it gives nothing
 $levels = [];
 $whoFor = [
 	'design'								=> [ [ '/_admin/builder/manage', '/_admin/builder/design/*' ], \Nino\Modules\Builder::LEVEL_DESIGN, true ],
 	'design and develop'		=> [ [ '/_admin/builder/manage', '/_admin/builder/design/*', \Nino\Modules\Builder::DEVELOP ], \Nino\Modules\Builder::LEVEL_DEVELOP, true ],
-	'door and develop'			=> [ [ '/_admin/builder/manage', \Nino\Modules\Builder::DEVELOP ], \Nino\Modules\Builder::LEVEL_DEVELOP, true ],
+	'door and develop'			=> [ [ '/_admin/builder/manage', \Nino\Modules\Builder::DEVELOP ], 0, true ],
 	'build and develop'			=> [ [ '/_admin/builder/manage', '/_admin/builder/build/*', \Nino\Modules\Builder::DEVELOP ], 0, true ],
 	'blanket of the panel'	=> [ [ '/_admin/builder/*' ], \Nino\Modules\Builder::LEVEL_DEVELOP, true ],
 	'blanket of the workbench' => [ [ '/_admin/*' ], \Nino\Modules\Builder::LEVEL_DEVELOP, true ],
 	'blanket of the site'		=> [ [ '/*' ], \Nino\Modules\Builder::LEVEL_DEVELOP, true ],
-	'develop alone'					=> [ [ \Nino\Modules\Builder::DEVELOP ], \Nino\Modules\Builder::LEVEL_DEVELOP, false ],
+	'develop alone'					=> [ [ \Nino\Modules\Builder::DEVELOP ], 0, false ],
 	'content and develop'		=> [ [ '/_admin/builder/manage', '/_admin/builder/content/*', \Nino\Modules\Builder::DEVELOP ], 0, true ],
 	'develop as an area'		=> [ [ '/_admin/builder/manage', '/_admin/builder/develop/*' ], 0, true ],
 ];
@@ -555,11 +556,26 @@ foreach( $whoFor as $who => [ $perms, $level, $door ] ) {
 	ninoUser( $site, 'level'. count( $levels ). '@example.com', $perms );
 	[ $listStatus, $list ] = rightsCall( $site, 'builder/frame-list' );
 	[ , $opened ] = rightsCall( $site, 'builder/frame-open', [ 'template' => 'frame-header' ] );
-	// The door of the panel is asked by the caller of frameLevel(): the right to develop alone has the step and no way in
+	// The door of the panel is asked by the caller of frameLevel(): the right to develop alone has no way in
 	$levels[$who] = [ \Nino\Modules\Builder::frameLevel( $site ) === $level, $door === false || $level === 0 ? $listStatus === 403 : ( ( $list['develop'] ?? null ) === ( $level === \Nino\Modules\Builder::LEVEL_DEVELOP ) && ( $opened['level'] ?? 0 ) === $level ) ];
 }
 
-check( 'the step an account has for a frame is the development where it designs and holds the right to develop - the permission, a blanket of the panel, of the workbench or of the site - and the design where it does not; the right alone has the step and no way in, and with the step of the content or of the build or as an area of its own it gives no frame: the level, the list and the open say the same',
+check( 'the step an account has for a frame is the development where it designs and holds the right to develop - the permission, a blanket of the panel, of the workbench or of the site - and the design where it does not; the right alone, with the door alone, with the step of the content or of the build or as an area of its own it gives no frame: the level, the list and the open say the same',
 	array_filter( $levels, static fn( array $row ): bool => $row !== [ true, true ] ) === [] );
+
+// the right to develop is on top of the design: the door with it and no step of the design is the door alone - the same level, the same refusal of the frames, and no tab of the header and the footer
+$alike = [];
+
+foreach( [ 'door' => [ '/_admin/builder/manage' ], 'door and develop' => [ '/_admin/builder/manage', \Nino\Modules\Builder::DEVELOP ], 'door and design' => [ '/_admin/builder/manage', '/_admin/builder/design/*' ] ] as $who => $perms ) {
+
+	ninoUser( $site, 'alike-'. str_replace( ' ', '-', $who ). '@example.com', $perms );
+	[ $listStatus ] = rightsCall( $site, 'builder/frame-list' );
+	[ $openStatus ] = rightsCall( $site, 'builder/frame-open', [ 'template' => 'frame-header' ] );
+	[ , $pages ] = rightsCall( $site, 'builder/list' );
+	$alike[$who] = [ \Nino\Modules\Builder::level( $site ), \Nino\Modules\Builder::frameLevel( $site ), $listStatus, $openStatus, count( (array) ( $pages['frames'] ?? [] ) ), array_keys( \Nino\Admin\Admin::visiblePanels( $site )['builder']['tabs'] ?? [] ) ];
+}
+
+check( 'the door with the right to develop and no step of the design is what the door alone is: the step of the content, no step for a frame, no frames in the list of the pages, and the list and the open of a frame refused, 403',
+	$alike['door'] === $alike['door and develop'] && $alike['door'][0] === \Nino\Modules\Builder::LEVEL_CONTENT && $alike['door'][1] === 0 && $alike['door'][2] === 403 && $alike['door'][3] === 403 && $alike['door'][4] === 0 && in_array( 'builder-frames', $alike['door'][5], true ) === false && in_array( 'builder-frames', $alike['door and design'][5], true ) === true );
 
 ninoDone( $site );

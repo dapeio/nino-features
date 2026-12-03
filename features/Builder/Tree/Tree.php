@@ -24,6 +24,9 @@ namespace Nino\Modules\Builder {
 		private const string TYPE = '/^\/[a-z][a-z0-9_-]{0,63}$/D';
 		private const string SHAPE = '/^[^\s\[\]\x00-\x1F\x7F]+$/D';
 
+		// The word of a look: lower case letters, digits and hyphens, and it may begin with a digit (2col) - the rule of the register for the look of a component, which is no name of a component
+		private const string LOOK = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D';
+
 		// What a block that is not a block says it is: free markup, or a call that has no schema
 		public const string FREE = 'free';
 		public const string CALL = 'call';
@@ -1051,8 +1054,8 @@ namespace Nino\Modules\Builder {
 				if( $link === true && self::linkTarget( $appData, $value ) === false )
 					return 'link';
 
-				// A look is a word of the register: as long as a name may be and written as one
-				if( $look === true && ( strlen( $value ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $value ) !== 1 ) )
+				// A look is a word of the register: as long as a name may be and written as the register writes a look
+				if( $look === true && ( strlen( $value ) > \Nino\Components::NAME_LENGTH || preg_match( self::LOOK, $value ) !== 1 ) )
 					return 'look';
 
 				// A picture is a place for a picture: the page draws none from an address, so a new one is no picture the page would show

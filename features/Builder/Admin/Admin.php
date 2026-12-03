@@ -90,7 +90,7 @@ namespace Nino\Modules\Builder {
 
 		/**
 		 *	The permissions of the three steps for the roles tab: the area of each, and the one action that stands for it - and the right to develop, which is no step of the scope: it is one
-		 *	segment below it, so an account that holds the door and it is not described in detail (see Builder::_scoped())
+		 *	segment below it, so an account that holds the door and it is not described in detail and has no step of the design by it (see Builder::_scoped())
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *

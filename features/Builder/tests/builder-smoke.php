@@ -1834,12 +1834,12 @@ foreach( $firsts as $who => $got )
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nI. The extended view\n";
 
-// the steps: what the account holds is the step it works in - the door alone works at the content and the right to develop, which describes nothing, designs, and what is described in detail holds only that
+// the steps: what the account holds is the step it works in - the door alone works at the content, and so does the door with the right to develop, which describes nothing and is on top of the design, and what is described in detail holds only that
 $steps = [];
 
 foreach( [ 'door' => [ [ '/_admin/builder/manage' ], 1 ], 'content' => [ [ '/_admin/builder/manage', '/_admin/builder/content/*' ], 1 ], 'build' => [ [ '/_admin/builder/manage', '/_admin/builder/build/*' ], 2 ],
 	'build edit' => [ [ '/_admin/builder/manage', '/_admin/builder/build/edit' ], 2 ], 'design' => [ [ '/_admin/builder/manage', '/_admin/builder/design/*' ], 3 ],
-	'develop' => [ [ '/_admin/builder/manage', '/_admin/builder/develop' ], 3 ], 'panel blanket' => [ [ '/_admin/builder/*' ], 3 ], 'blanket' => [ [ '/*' ], 3 ],
+	'develop' => [ [ '/_admin/builder/manage', '/_admin/builder/develop' ], 1 ], 'panel blanket' => [ [ '/_admin/builder/*' ], 3 ], 'blanket' => [ [ '/*' ], 3 ],
 	'other' => [ [ '/_admin/builder/manage', '/_admin/builder/content/edit', '/_admin/builder/zzz/edit' ], 1 ], 'none' => [ [ '/_admin/builder/manage', '/_admin/builder/zzz/edit' ], 0 ] ] as $name => [ $perms, $step ] ) {
 
 	builderAccount( $site, str_replace( ' ', '', $name ). '-steps@example.com', $perms );
@@ -1848,7 +1848,7 @@ foreach( [ 'door' => [ [ '/_admin/builder/manage' ], 1 ], 'content' => [ [ '/_ad
 
 $scopes = \Nino\Modules\Builder\Admin::scopes( $site )[0];
 
-check( 'the three steps are told from what an account holds: the permission of the design and the whole panel or site may design, the permission of the build may build, the door alone is the content and the right to develop - which describes nothing - the design; a described account that holds none of them does nothing, and the roles tab offers the three and, beside them, the right to develop as a permission of its own',
+check( 'the three steps are told from what an account holds: the permission of the design and the whole panel or site may design, the permission of the build may build, the door alone is the content, and so is the door with the right to develop - which describes nothing and is on top of the design; a described account that holds none of them does nothing, and the roles tab offers the three and, beside them, the right to develop as a permission of its own',
 	array_filter( $steps, static fn( bool $ok ): bool => $ok === false ) === [] && array_column( $scopes['areas'], 'perm' ) === [ '/_admin/builder/content/*', '/_admin/builder/build/*', '/_admin/builder/design/*' ] && array_column( $scopes['areas'], 'id' ) === [ 'content', 'build', 'design', 'develop' ] && array_column( $scopes['areas'][3]['actions'], 'perm' ) === [ \Nino\Modules\Builder::DEVELOP ] && $scopes['door'] === \Nino\Modules\Builder::PERM );
 
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', (string) file_get_contents( __DIR__. '/fixtures/pages/page-home.tpl' ) );
@@ -1950,6 +1950,36 @@ foreach( [ 'Band', 'a b', str_repeat( 'a', 41 ), '[[/x]]' ] as $word )
 
 check( 'a look that is no word of the register - capitals, a blank, more than a name may have - is refused with a sentence of its own and one that stood in the template stays',
 	array_column( $shaped, 0 ) === [ 403, 403, 403, 403 ] && $shaped[0][1]['code'] === 'builder_refused_look' && $shaped[2][1]['code'] === 'builder_refused_look' && $kept === 200 && str_contains( (string) file_get_contents( builderFile( $site, 'page-home' ) ), 'look="Odd Word"' ) === true );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
+
+// a look is a word of lower case letters, digits and hyphens as the register reads it, so one that begins with a digit is a look: a theme names a look 2col and the register draws it
+$offerDigit = true;
+\Nino\Callbacks::registerCallback( $site, '/nino/components/looks', static function( array &$appData, array $answer ) use ( &$offerDigit ): array {
+
+	if( $offerDigit === true && $answer['name'] === 'section-col' )
+		$answer['looks'][] = '2col';
+
+	return $answer;
+} );
+[ , $page ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+$digits = [];
+
+foreach( [ '2col', '2', '2-3', 'col2', 'Two', '-x', '2-', '2col'. str_repeat( 'a', 40 ) ] as $word ) {
+
+	\Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
+	[ $digitStatus, $digitBody ] = builderCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => builderEdit( $page['tree'], $column, static function( array $node ) use ( $word ): array {
+		$node['a']['look'] = $word;
+		return $node;
+	} ), 'texts' => [], 'base' => $page['stamp'] ] );
+	$digits[$word] = [ $digitStatus, $digitBody['code'] ?? '', str_contains( (string) file_get_contents( builderFile( $site, 'page-home' ) ), 'look="'. $word. '"' ) ];
+}
+
+$offerDigit = false;
+
+check( 'a look that begins with a digit and that the schema has is saved and the file holds it; a word that is no look - capitals, a leading or trailing hyphen, more than a name may have - stays refused',
+	$digits['2col'] === [ 200, '', true ] && $digits['2'] === [ 200, '', true ] && $digits['2-3'] === [ 200, '', true ] && $digits['col2'] === [ 200, '', true ]
+	&& $digits['Two'] === [ 403, 'builder_refused_look', false ] && $digits['-x'] === [ 403, 'builder_refused_look', false ] && $digits['2-'] === [ 403, 'builder_refused_look', false ]
+	&& $digits['2col'. str_repeat( 'a', 40 )] === [ 403, 'builder_refused_look', false ] );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
 
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', str_replace( 'id="start-3" size="100 m:33"', 'id="start-3" size="777"', $after ) );

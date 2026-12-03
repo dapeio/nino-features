@@ -50,9 +50,9 @@ namespace Nino\Modules {
 		public const int LEVEL_DESIGN = 3;
 		public const int LEVEL_DEVELOP = 4;
 
-		// The right to develop: it has no part in the description of an account in detail (what lies one segment below the scope does not describe it, see _scoped()), so the
-		// door alone is the step of the content and the door with this right is the step of the design. What holds it - the permission itself, a blanket of the panel, of the admin or of the site - gives
-		// the call of html in a frame
+		// The right to develop: it has no part in the description of an account in detail (what lies one segment below the scope does not describe it, see _scoped()), and it is the step on top
+		// of the design, not a step of its own: the door with this right and no step of the design is the step of the content, as the door alone is. What holds it together with the design - the
+		// permission itself, a blanket of the panel, of the admin or of the site - gives the call of html in a frame
 		public const string DEVELOP = '/_admin/builder/develop';
 
 		// The hook of the blocks that are kept: whoever answers it makes a block of the project of a page or of a frame. Asked with check set, it is the question whether the account that
@@ -115,8 +115,8 @@ namespace Nino\Modules {
 		/**
 		 *	Whether the signed-in account may do what a permission of the scope of this panel names. One that is described - it holds a permission below the scope that is neither the blanket nor the
 		 *	right to develop - may do what it holds. One that is not described holds the door alone, a blanket or the right to develop: the door alone may do the content and nothing above it, a
-		 *	blanket what it covers, and the right to develop - the step above the design - every step below it. It is the reading of \Nino\Admin\Admin::scoped() for this scope but for the door alone,
-		 *	which that gives every step and this gives the content; it is kept here because the class of the workbench is not there in a request of the site, which asks for the step of an account
+		 *	blanket what it covers, and the right to develop - on top of the design - no step but the content, which the door gives it too. It is the reading of \Nino\Admin\Admin::scoped() for this scope but for the door alone
+		 *	and the right to develop, which that gives every step and this gives the content; it is kept here because the class of the workbench is not there in a request of the site, which asks for the step of an account
 		 *	when it is shown the draft of a frame (see request())
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -142,15 +142,15 @@ namespace Nino\Modules {
 					return \Nino\Auth::checkPermission( $appData, $perm );
 			}
 
-			// Not described: what a blanket covers, every step for the right to develop, and the content for the door - no step above it comes with the door alone
-			return $perm === self::CONTENT || \Nino\Auth::checkPermission( $appData, $perm ) === true || \Nino\Auth::checkPermission( $appData, self::DEVELOP ) === true;
+			// Not described: what a blanket covers and the content for the door - no step above it comes with the door alone or with the right to develop, which is on top of the design and gives no step by itself
+			return $perm === self::CONTENT || \Nino\Auth::checkPermission( $appData, $perm ) === true;
 		}
 
 		/**
 		 *	The step of work the signed-in account has for a frame of the site - the header and the footer: the design, or the development where it also holds the right to develop,
 		 *	0 for an account that may not design. It is read from what the account holds and from nothing a request brings: no parameter, no name of a template and no mark raises it.
-		 *	The right to develop describes nothing (see DEVELOP) and is the step above the design: held with the door alone it gives the development, held with the content or the build, or as an
-		 *	area of its own (develop/*), it gives none
+		 *	The right to develop describes nothing (see DEVELOP) and is on top of the design: held with the step of the design it gives the development, held with the door alone, with the content or
+		 *	the build, or as an area of its own (develop/*), it gives none
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
