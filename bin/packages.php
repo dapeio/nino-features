@@ -4,7 +4,7 @@ declare(strict_types=1);
  *	Nino features
  *	packages.php	What the catalogue publishes, read through the kernel of a
  *								Nino checkout: the features below features/, the themes below
- *								themes/<key>/.
+ *								theme/<key>/.
  *								Required by bin/build.php, which builds the archives and the
  *								signed catalogue.json (format 2) from it, and by
  *								bin/catalogue.php, which prints the entries without them.
@@ -17,7 +17,7 @@ declare(strict_types=1);
  *								the files and never written down by hand:
  *
  *								requires.features		a feature: what its manifest requires. A theme:
- *																		themes, the feature of every group of its parts
+ *																		theme, the feature of every group of its parts
  *																		and the features whose components its blocks call
  *								requires.fonts			the fonts the brand of theme.json suggests, the
  *																		stacks of the system left out
@@ -64,7 +64,7 @@ function kernelBasisProblem( string $root ): string {
 const PACKAGES_EXCLUDED			= [ '.git*', '.DS_Store', 'Thumbs.db', '.idea', '.vscode', '*~', '*.swp', '*.swo', '*.swx', '.#*', '#*#', '*.orig', '*.rej', '*.bak' ];
 
 // Where the sources of the other kinds live, below the root of this repository
-const PACKAGES_FOLDERS			= [ \Nino\Packages::THEME => 'themes' ];
+const PACKAGES_FOLDERS			= [ \Nino\Packages::THEME => 'theme' ];
 
 // The file a theme says what it is in, and the picture of its tile
 const PACKAGES_IDENTITY			= [ \Nino\Packages::THEME => 'theme.json' ];
@@ -99,7 +99,7 @@ function packageExcluded( string $relative, string $kind ): bool {
  *
  *	@param		string		$source				The folder
  *	@param		string		$kind					One of \Nino\Packages::KINDS
- *	@param		string		$label				What the folder is called in a sentence, 'themes/craft'
+ *	@param		string		$label				What the folder is called in a sentence, 'theme/craft'
  *
  *	@return 	array										[ relative path => whether it is a directory, relative path of a file => its bytes, problems ]
  */
@@ -318,7 +318,7 @@ function featureEntry( array $manifest ): array {
 }
 
 /**
- *	The folders of one kind of package below this repository: themes/<key>/. What stands beside them - a .gitkeep - is no package
+ *	The folders of one kind of package below this repository: theme/<key>/. What stands beside them - a .gitkeep - is no package
  *
  *	@param		string		$root					The root of this repository
  *	@param		string		$kind					THEME
@@ -474,7 +474,7 @@ function packageEntry( array &$appData, string $kind, string $key, array $files,
 			$problems[] = $label. '/'. $path. ': '. $loss;
 
 	$json			= (array) json_decode( $files[$identity], true );
-	$required	= $theme === true ? [ 'themes' ] : [];
+	$required	= $theme === true ? [ 'theme' ] : [];
 	$blocks		= [];
 
 	foreach( packageBlocks( $files ) as $block => $parts ) {

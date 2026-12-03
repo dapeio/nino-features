@@ -1,0 +1,20 @@
+{
+    "key": "nino",
+    "version": "1.0.0",
+    "name": {
+        "de_DE": "Nino",
+        "en_US": "Nino"
+    },
+    "description": {
+        "de_DE": "Neutral und ruhig: Die Seite sieht aus wie ohne Theme. Es bringt einen Balken in Markenfarbe für den Kopfbereich, eine dunkle Fläche für den Fußbereich und ein Band für Sektionen.",
+        "en_US": "Neutral and calm: the page looks as it does without a theme. It brings a brand-colour bar for the header, a dark surface for the footer and a band for sections."
+    },
+    "license": "MIT",
+    "brand": {
+        "tone": "neutral",
+        "mode": "auto",
+        "font-title": "system-sans",
+        "font-text": "system-sans",
+        "font-button": "system-sans"
+    }
+}

@@ -1,0 +1,12 @@
+/*	probe - the standard part of the test feature	*/
+:root {
+	--probe-box-gap: var(--page-space-3);
+	--probe-box-size: var(--page-text-2);
+	--probe-box-radius: var(--page-radius);
+	--probe-box-weight: 400;
+	--probe-box-fade: .2s;
+	--probe-box-case: none;
+	--probe-box-ink: var(--brand-ink);
+	--probe-box-face: var(--brand-font-text);
+}
+.probe-box { display: block; gap: var(--probe-box-gap); font-size: var(--probe-box-size); border-radius: var(--probe-box-radius); font-weight: var(--probe-box-weight); transition-duration: var(--probe-box-fade); text-transform: var(--probe-box-case); color: var(--probe-box-ink); font-family: var(--probe-box-face); }

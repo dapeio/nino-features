@@ -432,12 +432,12 @@ check( 'a theme with a block that has a variant is read with the template of the
 	&& count( $aboutBlock( $lacking ) ) === 1 && str_contains( $aboutBlock( $lacking )[0], 'blocks/probe/variants/short.tpl: calls components of the features copy, which this repository does not have' ) === true );
 
 // Which fonts a theme names are fonts of a repository is the feature Design's to say: a stack of the system is none, and without the feature the repository cannot tell.
-// The process of its own has the features of this repository and a stand-in for the feature a theme requires, so that the entry is built and its fonts can be read
+// The process of its own has the features of this repository, among them the feature Theme that a theme requires, so that the entry is built and its fonts can be read
 $branded = $theme( $named, $wrap( ' height="60"', '' ) );
 $branded['theme.json'] = json_encode( [ 'key' => 'probe', 'version' => '1.0.0', 'name' => $words( 'Probe' ), 'description' => $words( 'Probe' ), 'brand' => [ 'font-title' => 'system-serif', 'font-text' => 'Inter', 'font-button' => 'system-mono' ] ] );
 file_put_contents( $work. '/branded.ser', serialize( $branded ) );
 file_put_contents( $work. '/branded.php', "<?php\ndefine( 'NINO_FEATURES_DIR', ". var_export( dirname( __DIR__ ). '/features', true ). " );\nrequire ". var_export( $root. '/tests/harness.php', true ). ";\nrequire ". var_export( dirname( __DIR__ ). '/bin/packages.php', true ). ";\n"
-	. "[ \$all ] = readFeatures( NINO_FEATURES_DIR );\n[ \$register ] = packageRegister( \$all );\n\$all['themes'] = \$all['copy'];\n"
+	. "[ \$all ] = readFeatures( NINO_FEATURES_DIR );\n[ \$register ] = packageRegister( \$all );\n"
 	. "[ \$entry, \$problems ] = packageEntry( \$register, 'theme', 'probe', unserialize( (string) file_get_contents( ". var_export( $work. '/branded.ser', true ). " ), [ 'allowed_classes' => false ] ), \$all );\necho json_encode( [ \$entry['requires']['fonts'] ?? null, \$problems ] );\n" );
 $withDesign = (array) json_decode( (string) shell_exec( 'env -u TMPDIR '. escapeshellarg( PHP_BINARY ). ' '. escapeshellarg( $work. '/branded.php' ). ' 2>/dev/null' ), true );
 [ , $withoutDesign ] = packageEntry( $register, 'theme', 'probe', $branded, $repoFeatures );

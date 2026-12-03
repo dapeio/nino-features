@@ -7,7 +7,8 @@
 		'GET://404' => [ 'uri' => '/404', 'body' => '[template /templates/page-404]', 'statusCode' => 404 ],
 	],
 	'templates' => [ 'frame-header.tpl', 'frame-footer.tpl', 'page-home.tpl', 'page-contact.tpl', 'page-404.tpl' ],
-	'files' => [ 'images/template/page-home/hero/background.svg' ],
+	// The picture of the title area, and the delivery of the theme Nino: a folder that Theme takes as the working theme of the new website where the project has none, and removes where it has one
+	'files' => [ 'images/template/page-home/hero/background.svg', 'data/theme/start' ],
 	// The picture of the title area is a place like any other: replace it in the Images panel
 	'imageSlots' => [
 		'/template/page-home/hero/background' => [

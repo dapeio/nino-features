@@ -1,0 +1,1206 @@
+<?php
+declare(strict_types=1);
+
+/**
+ *	Nino features
+ *	theme-smoke.php		Contract test for the engine of the feature Theme: the store of the working theme, the compiler, the sources, the activation, the file of a theme
+ *										and the picture of it - and the hooks of the website and the panel
+ *
+ *										A. the feature: the manifest, the project it runs in, the paths and the forms of a theme
+ *										B. every file form of a theme through read, write, build, pack, unpack and activate from each kind of source: none is lost, a pack is the same bytes
+ *										C. what is not a theme file: a .git folder, a note and a foreign file in a part stay through write, build and activate; more than 1 000 files are refused with a sentence
+ *										D. the store: the one form of the json, a result that is no theme is refused whole, a write that changes nothing writes nothing, a stale stamp is refused
+ *										E. the compiler: each kind of token in theme.css, a part without a group, a contract that is not met, an unknown token and a value the kind refuses, a theme that
+ *										   sets nothing, the order of the file, the report, a draft that writes nothing
+ *										F. a folder that is no theme: the last output stays and the report names the file; a stylesheet changed by hand is said
+ *										G. the swap: a reader of the live files, in a process of its own, never meets half an output nor a looks.php that is newer than the stylesheet
+ *										H. the lock: two writers - one is refused; reading under a held lock frees nothing
+ *										I. the brand: what activating changes of the suggestion, own values of Design that stay, brand.css built anew; a brand that is refused
+ *										J. a package is a source only: removing an installed theme leaves the working theme alone
+ *										K. the picture of a theme
+ *										L. the hooks of the website: a request of a visitor writes nothing where the stamp is stale, the request of the workbench builds and does not wait for a writer, the looks are
+ *										   answered from looks.php alone, the stylesheet is under the stylesheets of the project in the cascade, a draft is drawn for the account that holds it, the panel
+ *
+ *	Usage: php features/Theme/tests/theme-smoke.php
+ *				 NINO_ROOT=../nino php features/Theme/tests/theme-smoke.php
+ */
+
+// The two helper processes of this test: one that holds the lock of the writers until it is told to let go, one that reads the live files in a loop
+if( ( $argv[1] ?? '' ) === '--hold' ) {
+
+	[ , , $lock, $ready, $release ] = $argv;
+	$handle = fopen( $lock, 'c' );
+	flock( $handle, LOCK_EX );
+	touch( $ready );
+
+	while( is_file( $release ) === false )
+		usleep( 1000 );
+
+	exit( 0 );
+}
+
+if( ( $argv[1] ?? '' ) === '--read' ) {
+
+	[ , , $sheet, $looks, $ready, $stop, $result ] = $argv;
+	$seen = 0;
+	$bad = [];
+	touch( $ready );
+
+	while( is_file( $stop ) === false ) {
+
+		// The order of a reader that is safe: looks.php first, the stylesheet after it
+		$phpText = @file_get_contents( $looks );
+		$cssText = @file_get_contents( $sheet );
+		$seen++;
+
+		$whole = is_string( $cssText ) === true && preg_match( '/^\/\* nino-theme ([0-9a-f]{64}) [^\n]*\*\/\n/D', $cssText, $head ) === 1 && hash( 'sha256', substr( $cssText, strlen( $head[0] ) ) ) === $head[1];
+		$array = null;
+
+		if( is_string( $phpText ) === true )
+			try {
+				$array = eval( '?>'. $phpText );
+			}
+			catch( \Throwable ) {
+			}
+
+		if( $whole === false || is_array( $array ) === false ) {
+			$bad[] = 'a file that is not whole';
+			continue;
+		}
+
+		$inLooks = preg_match( '/v(\d+)/', (string) ( $array['probe-box']['looks']['calm'] ?? '' ), $one ) === 1 ? (int) $one[1] : -1;
+		$inSheet = preg_match( '/\/\* v(\d+) \*\//', $cssText, $two ) === 1 ? (int) $two[1] : -1;
+
+		if( $inLooks > $inSheet )
+			$bad[] = 'looks v'. $inLooks. ' with the stylesheet of v'. $inSheet;
+	}
+
+	file_put_contents( $result, json_encode( [ 'seen' => $seen, 'bad' => array_slice( $bad, 0, 5 ), 'count' => count( $bad ) ] ) );
+	exit( 0 );
+}
+
+$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+
+/**
+ *	Copy a folder with everything in it
+ *
+ *	@param		string		$from
+ *	@param		string		$to
+ *
+ *	@return 	void
+ */
+function themeCopy( string $from, string $to ): void {
+
+	mkdir( $to, 0755, true );
+
+	foreach( (array) scandir( $from ) as $name )
+		if( $name !== '.' && $name !== '..' )
+			is_dir( $from. '/'. $name ) === true ? themeCopy( $from. '/'. $name, $to. '/'. $name ) : copy( $from. '/'. $name, $to. '/'. $name );
+}
+
+/** Remove a folder this test made */
+function themeRemove( string $dir ): void {
+
+	foreach( is_dir( $dir ) === true ? (array) scandir( $dir ) : [] as $name )
+		if( $name !== '.' && $name !== '..' )
+			is_dir( $dir. '/'. $name ) === true && is_link( $dir. '/'. $name ) === false ? themeRemove( $dir. '/'. $name ) : unlink( $dir. '/'. $name );
+
+	@rmdir( $dir );
+}
+
+// The features directory of this run: Basis and Design as they are here, the feature under test, the feature of the fixtures with a token of every kind, and the theme
+// the feature delivers - made by this test, since the copy of the feature has none
+$features = sys_get_temp_dir(). '/nino-theme-features-'. bin2hex( random_bytes( 6 ) );
+mkdir( $features, 0755, true );
+register_shutdown_function( static fn() => themeRemove( $features ) );
+
+foreach( [ 'Basis', 'Design', 'Theme' ] as $name )
+	themeCopy( dirname( __DIR__, 2 ). '/'. $name, $features. '/'. $name );
+
+themeCopy( __DIR__. '/fixtures/probe/Probe', $features. '/Probe' );
+themeRemove( $features. '/Theme/tests' );
+// The install unit places the theme Nino as the working theme of a project with no page: this test makes its own themes, and the unit has its own suite
+themeRemove( $features. '/Theme/install' );
+
+defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', $features );
+require $root. '/tests/harness.php';
+
+use Nino\Modules\Theme;
+use Nino\Modules\Theme\Compiler;
+use Nino\Modules\Theme\Package;
+use Nino\Modules\Theme\Sources;
+use Nino\Modules\Theme\Store;
+
+$words = static fn( string $de, string $en ): array => [ 'de_DE' => $de, 'en_US' => $en ];
+$json = static fn( array $data ): string => json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n";
+$svg = \Nino\Images::cleanSvg( '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#9a4b1d"/></svg>' );
+
+/**
+ *	A theme with every file form of a theme
+ *
+ *	@param		string		$key
+ *	@param		string		$version
+ *	@param		string		$mark					What the theme.css and the label of a look say, to tell one build from another
+ *
+ *	@return 	array											path => bytes
+ */
+function themeFiles( string $key, string $version = '1.0.0', string $mark = 'v1' ): array {
+
+	global $json, $words, $svg, $features;
+
+	$block = static fn( string $name ): string => (string) file_get_contents( $features. '/Basis/blocks/hero-full/'. $name );
+	$blockJson = (array) json_decode( $block( 'block.json' ), true );
+	$blockJson['source'] = [ 'theme' => 'nino', 'name' => 'Nino', 'version' => '1.0.0' ];
+
+	return themeForm( [
+		'theme.json'	=> $json( [ 'key' => $key, 'version' => $version, 'name' => $words( 'Probe '. $key, 'Probe '. $key ), 'description' => $words( 'Ein Theme zum Prüfen.', 'A theme to test.' ), 'license' => 'MIT', 'brand' => [ 'color-1' => '#9a4b1d', 'mode' => 'dark', 'font-title' => 'system-serif' ] ] ),
+		'theme.css'		=> ".theme-note { color: var(--brand-ink); }\n/* ". $mark. " */\n",
+		'preview.webp'	=> (string) base64_decode( 'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==' ),
+		'LICENSE.txt'	=> "MIT\n",
+		'README.md'		=> "# Probe\n",
+		'parts/page/part.json'	=> $json( [ 'contract' => 'kernel@^2.0', 'tokens' => [ 'motion' => '0.3s', 'radius' => '120%', 'weight-title' => '600' ] ] ),
+		'parts/section/part.json'	=> $json( [ 'contract' => 'basis@^1.0', 'tokens' => [ 'section-col.radius' => '150%', 'section-title.transform' => 'uppercase', 'section-wrap.space' => '3rem' ], 'looks' => [ 'section-wrap' => [ 'band' => [ 'label' => $words( 'Band', 'Band' ) ] ] ], 'standard' => [ 'section-wrap' => 'band' ] ] ),
+		'parts/section/part.css'	=> ".section-wrap { border-top: var(--page-line) solid var(--brand-line); }\n",
+		'parts/section/looks/section-wrap.band.css'	=> ".section-wrap--look-band { background-color: var(--brand-ground-alt); }\n",
+		'parts/probe/part.json'	=> $json( [ 'contract' => 'probe@^1.0', 'tokens' => [
+			'probe-box.case' => 'uppercase', 'probe-box.face' => 'title', 'probe-box.fade' => '0.3s', 'probe-box.gap' => '120%', 'probe-box.ink' => 'accent', 'probe-box.radius' => '999px', 'probe-box.size' => '1.5rem', 'probe-box.weight' => '600',
+		], 'looks' => [ 'probe-box' => [ 'calm' => [ 'label' => $mark, 'source' => [ 'theme' => 'nino', 'name' => $words( 'Nino', 'Nino' ), 'version' => '1.0.0' ] ] ] ], 'standard' => [ 'probe-box' => 'soft' ], 'source' => [ 'theme' => 'nino', 'name' => $words( 'Nino', 'Nino' ), 'version' => '1.0.0' ] ] ),
+		'parts/probe/part.css'	=> ".probe-box { padding: var(--probe-box-gap); }\n",
+		'parts/probe/looks/probe-box.calm.css'	=> ".probe-box--look-calm { color: var(--brand-ink-quiet); }\n",
+		'blocks/hero-probe/block.json'	=> $json( $blockJson ),
+		'blocks/hero-probe/block.tpl'	=> $block( 'block.tpl' ),
+		'blocks/hero-probe/variants/plain.tpl'	=> $block( 'variants/plain.tpl' ),
+		'blocks/hero-probe/variants/image-compact.tpl'	=> $block( 'variants/image-compact.tpl' ),
+		'blocks/hero-probe/text/de_DE.json'	=> $block( 'text/de_DE.json' ),
+		'blocks/hero-probe/text/en_US.json'	=> $block( 'text/en_US.json' ),
+		'blocks/hero-probe/images/background.svg'	=> $svg,
+	] );
+}
+
+/** The json files of a set in the one form they are written in */
+function themeForm( array $files ): array {
+
+	foreach( $files as $path => $bytes )
+		if( is_string( $bytes ) === true && str_ends_with( $path, '.json' ) === true )
+			$files[$path] = \Nino\Modules\Theme\Store::form( $path, $bytes );
+
+	ksort( $files, SORT_STRING );
+
+	return $files;
+}
+
+/** The files below a folder, path => bytes, all of them */
+function themeTree( string $dir, string $below = '' ): array {
+
+	$found = [];
+
+	foreach( is_dir( $dir. $below ) === true ? (array) scandir( $dir. $below ) : [] as $name ) {
+
+		if( $name === '.' || $name === '..' )
+			continue;
+
+		$path = ltrim( $below. '/'. $name, '/' );
+
+		if( is_dir( $dir. '/'. $path ) === true )
+			$found += themeTree( $dir, '/'. $path );
+		else
+			$found[$path] = (string) file_get_contents( $dir. '/'. $path );
+	}
+
+	ksort( $found, SORT_STRING );
+
+	return $found;
+}
+
+/** The next request: the register is read anew and the modules start */
+function themeRestart( array &$appData ): void {
+
+	\Nino\Html::init( $appData );
+	\Nino\Features::registerAssets( $appData );
+	\Nino\Features::registerComponents( $appData );
+	\Nino\Features::registerParts( $appData );
+	\Nino\Modules::callModules( $appData, 'init' );
+}
+
+/** Put the working theme in place the way a first write does, and build */
+function themePut( array &$appData, array $files ): array {
+
+	return Theme::write( $appData, $files, Theme::stamp( $appData ) );
+}
+
+$sandboxApp = ninoSandbox( 'theme' );
+$appData = &$sandboxApp;
+$sandbox = ninoSandboxDir( $appData );
+$private = $sandbox. '/private';
+$current = $private. '/data/theme/current';
+$sheet = $private. '/assets/theme.css';
+$looksFile = $private. '/data/theme/live/looks.php';
+$reportFile = $private. '/data/theme/live/report.php';
+
+echo "\nA. The feature, the project and the forms of a theme\n";
+
+$manifest = \Nino\Features::manifest( dirname( __DIR__ ) );
+check( 'the manifest validates and is written for this kernel: the key theme, Basis and Design required, the folder of its data, no setting', is_array( $manifest ) === true && $manifest['key'] === 'theme' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
+	&& $manifest['requires'] === [ 'basis', 'design' ] && $manifest['data'] === [ '/data/theme' ] && $manifest['settings'] === [] );
+
+foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+	check( 'the feature '. $key. ' is switched on', \Nino\Features::activate( $appData, $key ) === true );
+
+$appData['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] );
+themeRestart( $appData );
+check( 'the project has the groups of Basis and the group of the fixture with a token of every kind, and starts without a warning', array_keys( \Nino\Components::groups( $appData ) ) === [ 'button', 'footer', 'header', 'text', 'image', 'section', 'probe' ] && ninoWarnings() === [] );
+check( 'the paths: the working theme, the themes of the project, the output and the lock, below the data of the project', Theme::CURRENT === '/data/theme/current' && Theme::OWN === '/data/theme/own' && Theme::LOOKS === '/data/theme/live/looks.php'
+	&& Theme::REPORT === '/data/theme/live/report.php' && Theme::SHEET === '/assets/theme.css' && Theme::LOCK === '/data/theme/state.lock' && Store::dir( $appData ) === $current );
+check( 'there is no working theme before the first write: no theme website, nothing built, no source of the shipped kind', Theme::isTheme( $appData ) === false && Theme::build( $appData ) === [ 'problem' => null, 'built' => false, 'report' => null ]
+	&& is_file( $sheet ) === false && Theme::report( $appData ) === [] && Theme::sources( $appData ) === [] );
+
+$base = themeFiles( 'probe-one' );
+check( 'the theme of these tests has a file of every form of a theme and the kernel takes it', \Nino\Packages::check( $appData, 'theme', $base ) === null
+	&& ( $shapes = array_unique( array_map( static fn( string $path ): string => (string) \Nino\Packages::shape( 'theme', $path ), array_keys( $base ) ) ) ) !== [] && count( $shapes ) === 13 && in_array( '', $shapes, true ) === false );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nB. Every form through read, write, build, pack, unpack and activate\n";
+
+$stamp = Theme::stamp( $appData );
+$put = Theme::write( $appData, $base, $stamp );
+check( 'the first write makes the working theme: every file is written - none is lost', $put['problem'] === null && $put['removed'] === [] && count( $put['written'] ) === count( $base ) && Theme::isTheme( $appData ) === true && themeTree( $current ) === $base );
+check( 'it built: the stylesheet with its head, the looks and the report are there, and the stamp it answers is the stamp of the folder', is_file( $sheet ) === true && Compiler::isOwn( (string) file_get_contents( $sheet ) ) === true && is_file( $looksFile ) === true
+	&& is_file( $reportFile ) === true && $put['stamp'] === Theme::stamp( $appData ) && $put['stamp'] !== $stamp && Theme::report( $appData )['stamp'] === $put['stamp'] && $put['report'] === Theme::report( $appData ) );
+
+$read = Theme::current( $appData );
+check( 'the working theme is read through the list of the kernel: all the files, nothing skipped, no fault, its theme.json, the stamp', $read['files'] === $base && $read['skipped'] === [] && $read['problem'] === null && $read['theme']['key'] === 'probe-one' && $read['stamp'] === $put['stamp'] && $read['dir'] === $current );
+
+$packed = Theme::pack( $appData, $current );
+$again = Theme::pack( $appData, $current );
+check( 'it is packed - every file of it - and packed twice is the same bytes', $packed['problem'] === null && $packed['files'] === count( $base ) && $packed['file'] === 'probe-one-1.0.0.tar.gz' && $packed['bytes'] === $again['bytes'] && strlen( $packed['bytes'] ) > 0
+	&& \Nino\Archive::read( $packed['bytes'], 'probe-one', 3000, \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS['theme']['bytes'] ) === $base );
+
+$unpacked = Theme::unpack( $appData, $packed['bytes'] );
+check( 'it is unpacked into the own themes of the project, every file of it, and where a folder is there it is refused, and nothing changes', $unpacked['problem'] === null && $unpacked['key'] === 'probe-one' && $unpacked['dir'] === $private. '/data/theme/own/probe-one' && $unpacked['files'] === count( $base )
+	&& themeTree( $unpacked['dir'] ) === $base && ( $twice = Theme::unpack( $appData, $packed['bytes'] ) )['problem']['code'] === 'exists' && themeTree( $unpacked['dir'] ) === $base && Theme::why( $twice['problem'] ) === 'there is a folder for the theme "probe-one" already' );
+
+foreach( [ 'a file that is no archive' => 'no archive', 'an archive of a folder that is no theme' => (string) \Nino\Archive::write( 'nothing', [ 'notes.md' => 'x' ], 10, 100, 1000, 0 ) ] as $label => $bytes ) {
+
+	$refused = Theme::unpack( $appData, $bytes, $private. '/data/theme/own/refused' );
+	check( $label. ' is refused with a sentence, and nothing is written', $refused['problem'] !== null && Theme::why( $refused['problem'] ) !== '' && file_exists( $private. '/data/theme/own/refused' ) === false );
+}
+
+// The three kinds of source: the shipped theme (a folder of the feature), an installed theme, an own one
+$shipped = themeFiles( 'probe-ship', '2.0.0', 'v2' );
+$shipped['theme.json'] = $json( [ 'key' => 'probe-ship', 'version' => '2.0.0', 'name' => $words( 'Mitgeliefert', 'Shipped' ), 'description' => $words( 'Das gelieferte Theme.', 'The delivered theme.' ), 'license' => 'MIT', 'brand' => [ 'mode' => 'light' ] ] );
+$shipped = themeForm( $shipped );
+unset( $shipped['parts/probe/part.json'], $shipped['parts/probe/part.css'], $shipped['parts/probe/looks/probe-box.calm.css'], $shipped['blocks/hero-probe/variants/plain.tpl'], $shipped['LICENSE.txt'] );
+$shipped['blocks/hero-probe/block.json'] = $json( array_diff_key( (array) json_decode( $shipped['blocks/hero-probe/block.json'], true ), [ 'variants' => 1 ] ) + [ 'variants' => [ 'image-compact' => [ 'label' => $words( 'Kompakt', 'Compact' ) ] ] ] );
+$shipped = themeForm( $shipped );
+check( 'a second theme, with fewer files, is a theme', \Nino\Packages::check( $appData, 'theme', $shipped ) === null );
+
+foreach( $shipped as $path => $bytes ) {
+	mkdir( dirname( $features. '/Theme'. Theme::SHIPPED. '/'. $path ), 0755, true );
+	file_put_contents( $features. '/Theme'. Theme::SHIPPED. '/'. $path, $bytes );
+}
+
+$installed = themeFiles( 'probe-pack', '3.0.0', 'v3' );
+check( 'a theme is installed the way an installed package is placed', \Nino\Packages::place( $appData, 'theme', 'probe-pack', $installed ) === true && \Nino\Packages::installed( $appData, 'theme' ) === [ 'probe-pack' => '3.0.0' ] );
+
+$list = Theme::sources( $appData );
+check( 'the sources: the shipped theme first, the installed ones and the own ones, each with its key, version, name and folder', array_map( static fn( array $source ): string => $source['kind']. ':'. $source['key']. '@'. $source['version'], $list ) === [ 'shipped:probe-ship@2.0.0', 'installed:probe-pack@3.0.0', 'own:probe-one@1.0.0' ]
+	&& $list[0]['name'] === $words( 'Mitgeliefert', 'Shipped' ) && $list[0]['dir'] === $features. '/Theme/install/data/theme/start' && $list[1]['dir'] === $private. '/packages/themes/probe-pack' && $list[2]['dir'] === $private. '/data/theme/own/probe-one'
+	&& Sources::get( $appData, 'own', 'nothing' ) === null && Sources::get( $appData, 'theme', 'probe-one' ) === null );
+
+// What a source gives is its files with its own theme.json and the source it was taken from; what the old theme had and the source has not is gone
+$expected = static function( array $source, string $kind, string $key ): array {
+
+	global $json;
+
+	$theme = (array) json_decode( $source['theme.json'], true );
+	$theme['source'] = [ 'theme' => $key, 'name' => $theme['name'], 'version' => $theme['version'] ];
+	$source['theme.json'] = \Nino\Modules\Theme\Store::form( 'theme.json', (string) json_encode( $theme ) );
+
+	foreach( $source as $path => $bytes )
+		if( str_ends_with( $path, '.json' ) === true )
+			$source[$path] = \Nino\Modules\Theme\Store::form( $path, $bytes );
+
+	return $source;
+};
+
+$was = themeTree( $current );
+$activated = Theme::activate( $appData, 'shipped', 'probe-ship', Theme::stamp( $appData ) );
+check( 'the shipped theme is taken: the working theme is its files, the files the old theme had and it has not are gone (a part, a look, a variant, the licence), and it has the key, name and version of the source and says where it came from',
+	$activated['problem'] === null && themeTree( $current ) === $expected( $shipped, 'shipped', 'probe-ship' ) && count( $activated['removed'] ) === 5 && $activated['source'] === [ 'kind' => 'shipped', 'key' => 'probe-ship', 'version' => '2.0.0', 'name' => $words( 'Mitgeliefert', 'Shipped' ) ]
+	&& Theme::current( $appData )['theme']['source'] === [ 'theme' => 'probe-ship', 'name' => $words( 'Mitgeliefert', 'Shipped' ), 'version' => '2.0.0' ] && is_dir( $current. '/parts/probe' ) === false );
+check( 'and built: the report is of the stamp the activation answers and of the new theme', $activated['stamp'] === Theme::stamp( $appData ) && $activated['report']['stamp'] === $activated['stamp'] && $activated['report']['theme']['key'] === 'probe-ship' && Theme::report( $appData ) === $activated['report'] );
+
+$installedSource = Store::readDir( $appData, $private. '/packages/themes/probe-pack' );
+$activated = Theme::activate( $appData, 'installed', 'probe-pack', Theme::stamp( $appData ) );
+check( 'an installed theme is taken: every file of it, and what the last theme had that it has not is gone', $activated['problem'] === null && themeTree( $current ) === $expected( $installedSource['files'], 'installed', 'probe-pack' ) && $installedSource['files'] === $installed && $activated['removed'] === [] && count( $activated['written'] ) > 0 );
+$activated = Theme::activate( $appData, 'own', 'probe-one', Theme::stamp( $appData ) );
+check( 'an own theme is taken: every file of it', $activated['problem'] === null && themeTree( $current ) === $expected( $base, 'own', 'probe-one' ) );
+
+$packed2 = Theme::pack( $appData, $current );
+check( 'the theme that was taken is packed and unpacked as the one it came from, with its source in the theme.json - every file, the same bytes twice', $packed2['problem'] === null && $packed2['bytes'] === Theme::pack( $appData, $current )['bytes'] && $packed2['files'] === count( $base )
+	&& \Nino\Archive::read( $packed2['bytes'], 'probe-one', 3000, \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS['theme']['bytes'] ) === themeTree( $current ) );
+
+foreach( [ [ 'shipped', 'nothing' ], [ 'own', 'probe-ship' ], [ 'installed', 'probe-one' ], [ 'catalogue', 'probe-one' ] ] as [ $kind, $key ] ) {
+
+	$now = themeTree( $current );
+	$refused = Theme::activate( $appData, $kind, $key, Theme::stamp( $appData ) );
+	check( 'there is no source '. $kind. ':'. $key. ': refused with a sentence, and the working theme is as it was', $refused['problem']['code'] === 'source' && Theme::why( $refused['problem'] ) !== '' && themeTree( $current ) === $now );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nC. What is no file of a theme stays, and the limits\n";
+
+$unknown = [ '.git/HEAD' => "ref: refs/heads/main\n", '.gitignore' => "x\n", 'notes.md' => "my notes\n", 'parts/section/extra.css' => ".x { color: red; }\n", 'node_modules/a/b.txt' => "x\n", 'blocks/hero-probe/notes.md' => "block notes\n" ];
+ksort( $unknown, SORT_STRING );
+
+foreach( $unknown as $path => $bytes ) {
+	is_dir( dirname( $current. '/'. $path ) ) === true || mkdir( dirname( $current. '/'. $path ), 0755, true );
+	file_put_contents( $current. '/'. $path, $bytes );
+}
+
+$read = Theme::current( $appData );
+check( 'a folder with a .git, a note, a node_modules and a foreign file in a part and a block is a theme, and what is not a file of a theme is named and left', $read['problem'] === null && $read['skipped'] === [ '.git', '.gitignore', 'blocks/hero-probe/notes.md', 'node_modules/', 'notes.md', 'parts/section/extra.css' ] && array_keys( $read['files'] ) === array_keys( $expected( $base, 'own', 'probe-one' ) ) );
+
+$files = themeFiles( 'probe-one', '1.0.1', 'v4' );
+$wrote = Theme::write( $appData, [ 'theme.css' => $files['theme.css'], 'parts/section/part.css' => ".section-wrap { border-bottom: var(--page-line) solid var(--brand-line); }\n" ], Theme::stamp( $appData ) );
+check( 'a write leaves them where they are, and builds', $wrote['problem'] === null && $wrote['written'] === [ 'theme.css', 'parts/section/part.css' ] && array_diff_key( themeTree( $current ), $expected( $base, 'own', 'probe-one' ) ) === $unknown && str_contains( (string) file_get_contents( $sheet ), '/* v4 */' ) === true );
+$built = Theme::build( $appData, true );
+check( 'a build leaves them where they are, and does not name them as a fault', $built['problem'] === null && $built['built'] === true && array_diff_key( themeTree( $current ), $expected( $base, 'own', 'probe-one' ) ) === $unknown && $built['report']['skipped'] === Theme::current( $appData )['skipped'] && $built['report']['problem'] === null );
+$activated = Theme::activate( $appData, 'shipped', 'probe-ship', Theme::stamp( $appData ) );
+check( 'an activation, which takes the files of another theme and removes those of the last one, leaves them where they are - the folder of a block that had a note in it too', $activated['problem'] === null && array_diff_key( themeTree( $current ), $expected( $shipped, 'shipped', 'probe-ship' ) ) === $unknown
+	&& is_file( $current. '/blocks/hero-probe/block.json' ) === true );
+
+// A name on the disk that is no UTF-8 is named in the report, which has to be a file json can carry
+file_put_contents( $current. "/bad\xFFname.txt", 'x' );
+$built = Theme::build( $appData, true );
+check( 'a file whose name is no UTF-8 is named in the skipped paths with ? for the bytes that are none, so that the report and the answer are json', $built['problem'] === null && in_array( 'bad?name.txt', $built['report']['skipped'], true ) === true && json_encode( $built['report'] ) !== false
+	&& json_encode( Theme::current( $appData )['skipped'] ) !== false && in_array( 'bad?name.txt', Theme::report( $appData )['skipped'], true ) === true );
+unlink( $current. "/bad\xFFname.txt" );
+
+$removed = Theme::write( $appData, [ 'blocks/hero-probe/images/background.svg' => null ], Theme::stamp( $appData ) );
+check( 'a file is removed: the folders it leaves empty go, a folder that holds a note stays', $removed['problem'] === null && $removed['removed'] === [ 'blocks/hero-probe/images/background.svg' ] && is_dir( $current. '/blocks/hero-probe/images' ) === false && is_file( $current. '/blocks/hero-probe/notes.md' ) === true );
+
+// More files than a theme may have
+$many = [];
+
+for( $number = 1; $number <= 1001; $number++ )
+	$many[sprintf( 'blocks/b%04d/block.tpl', $number )] = 'x';
+
+$before = themeTree( $current );
+$refused = Theme::write( $appData, $many, Theme::stamp( $appData ) );
+check( 'more than 1 000 files in a write are refused with a sentence, and nothing is written', $refused['problem']['code'] === 'files-many' && Theme::why( $refused['problem'] ) === 'the package holds more than 1000 files' && themeTree( $current ) === $before );
+
+$huge = $sandbox. '/huge';
+mkdir( $huge );
+file_put_contents( $huge. '/theme.json', $files['theme.json'] );
+
+for( $number = 1; $number <= 1000; $number++ ) {
+	mkdir( $huge. '/blocks/b'. $number, 0755, true );
+	file_put_contents( $huge. '/blocks/b'. $number. '/block.tpl', 'x' );
+}
+
+$packedHuge = Theme::pack( $appData, $huge );
+check( 'a folder of more than 1 000 files is refused by the pack with a sentence, and by the reading of it: no file of it is read', $packedHuge['problem']['code'] === 'files-many' && $packedHuge['bytes'] === '' && Theme::why( $packedHuge['problem'] ) !== '' && Store::readDir( $appData, $huge )['files'] === [] && Store::readDir( $appData, $huge )['problem']['code'] === 'files-many' );
+themeRemove( $huge );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nD. The store\n";
+
+themeRemove( $current );
+themeRemove( $private. '/data/theme/live' );
+@unlink( $sheet );
+$put = Theme::write( $appData, themeFiles( 'probe-one' ), Theme::stamp( $appData ) );
+check( 'the working theme is made anew, with no folder before it', $put['problem'] === null && themeTree( $current ) === themeFiles( 'probe-one' ) );
+
+$unsorted = $json( [ 'source' => [ 'version' => '1.0.0', 'name' => $words( 'Nino', 'Nino' ), 'theme' => 'nino' ], 'brand' => [ 'font-title' => 'system-serif', 'color-1' => '#9a4b1d' ], 'license' => 'MIT', 'description' => [ 'en_US' => 'A theme to test.', 'de_DE' => 'Ein Theme zum Prüfen.' ], 'name' => [ 'en_US' => 'Probe', 'de_DE' => 'Probe' ], 'version' => '1.0.0', 'key' => 'probe-one' ] );
+$part = (string) json_encode( [ 'standard' => [ 'section-wrap' => 'band' ], 'looks' => [ 'section-wrap' => [ 'band' => [ 'source' => [ 'version' => '1.0.0', 'theme' => 'nino', 'name' => 'Nino' ], 'label' => [ 'en_US' => 'Band', 'de_DE' => 'Band' ] ] ] ], 'tokens' => [ 'section-wrap.space' => '3rem', 'section-col.radius' => '150%' ], 'contract' => 'basis@^1.0' ], JSON_UNESCAPED_SLASHES );
+$wrote = Theme::write( $appData, [ 'theme.json' => $unsorted, 'parts/section/part.json' => $part ], Theme::stamp( $appData ) );
+$text = (string) file_get_contents( $current. '/theme.json' );
+check( 'a json file is written in one form: the keys of its kind in their order, the maps of words and tokens sorted, the indentation of php, slashes and umlauts as they are, a line feed at the end', $wrote['problem'] === null
+	&& array_keys( (array) json_decode( $text, true ) ) === [ 'key', 'version', 'name', 'description', 'license', 'brand', 'source' ] && array_keys( (array) json_decode( $text, true )['brand'] ) === [ 'color-1', 'font-title' ] && array_keys( (array) json_decode( $text, true )['source'] ) === [ 'theme', 'name', 'version' ]
+	&& str_contains( $text, "\n    \"key\": \"probe-one\",\n" ) === true && str_contains( $text, 'Prüfen' ) === true && str_ends_with( $text, "}\n" ) === true && array_keys( (array) json_decode( $text, true )['name'] ) === [ 'de_DE', 'en_US' ]
+	&& array_keys( (array) json_decode( (string) file_get_contents( $current. '/parts/section/part.json' ), true ) ) === [ 'contract', 'tokens', 'looks', 'standard' ]
+	&& array_keys( (array) json_decode( (string) file_get_contents( $current. '/parts/section/part.json' ), true )['tokens'] ) === [ 'section-col.radius', 'section-wrap.space' ]
+	&& array_keys( (array) json_decode( (string) file_get_contents( $current. '/parts/section/part.json' ), true )['looks']['section-wrap']['band'] ) === [ 'label', 'source' ] );
+check( 'and the form is the one it is read in: written again it is the same bytes', Store::form( 'theme.json', $text ) === $text && Store::form( 'parts/section/part.json', (string) file_get_contents( $current. '/parts/section/part.json' ) ) === (string) file_get_contents( $current. '/parts/section/part.json' ) && Store::form( 'notes.json', '{ "b": 1, "a": 2 }' ) === "{\n    \"b\": 1,\n    \"a\": 2\n}\n" );
+
+$time = filemtime( $current. '/theme.css' );
+touch( $current. '/theme.css', $time - 100 );
+clearstatcache();
+$same = Theme::write( $appData, [ 'theme.css' => (string) file_get_contents( $current. '/theme.css' ), 'LICENSE.txt' => "MIT\n" ], Theme::stamp( $appData ) );
+clearstatcache();
+check( 'a file whose bytes are the ones it holds is not written: its time is the time it had', $same['problem'] === null && $same['written'] === [] && filemtime( $current. '/theme.css' ) === $time - 100 );
+
+$before = themeTree( $current );
+foreach( [
+	'a file the list of the forms does not name'	=> [ [ 'notes.md' => 'x' ], 'not-allowed', 'notes.md' ],
+	'a file in a part with a name no form has'		=> [ [ 'parts/section/extra.css' => '.x {}' ], 'not-allowed', 'parts/section/extra.css' ],
+	'a part.json that is no json'							=> [ [ 'parts/section/part.json' => '{ nope' ], 'json', 'parts/section/part.json' ],
+	'a part that names a look no file has css of'	=> [ [ 'parts/section/looks/section-wrap.nothing.css' => '.section-wrap--look-nothing { color: red; }' ], 'look-file', 'parts/section/looks/section-wrap.nothing.css' ],
+	'a token form that is none'								=> [ [ 'parts/section/part.json' => $json( [ 'contract' => 'basis@^1.0', 'tokens' => [ 'section-wrap.space' => '3rem; } body { x' ] ] ) ], 'part-token', 'parts/section/part.json' ],
+	'the theme.json removed'									=> [ [ 'theme.json' => null ], 'missing', '' ],
+	'a stylesheet that breaks the rule of a theme'	=> [ [ 'theme.css' => '.a { background: url(x.png); } </style>' ], 'theme-css', 'theme.css' ],
+	'a value that is no text'									=> [ [ 'theme.css' => 5 ], 'text', 'theme.css' ],
+] as $label => [ $changes, $code, $path ] ) {
+
+	$refused = Theme::write( $appData, $changes, Theme::stamp( $appData ) );
+	check( $label. ' is refused as '. $code. ' with the file, and nothing is written', ( $refused['problem']['code'] ?? '' ) === $code && ( $refused['problem']['path'] ?? '' ) === $path && Theme::why( $refused['problem'] ) !== '' && themeTree( $current ) === $before );
+}
+
+$stale = Theme::stamp( $appData );
+file_put_contents( $current. '/README.md', "# Changed by hand\n" );
+touch( $current. '/README.md', time() + 5 );
+$late = Theme::write( $appData, [ 'theme.css' => ".a-note { color: red; }\n" ], $stale );
+check( 'a writer that holds a stamp from before a change on the disk is refused: changed meanwhile, and nothing is written', $late['problem']['code'] === 'changed' && Theme::why( $late['problem'] ) === 'the working theme was changed meanwhile' && (string) file_get_contents( $current. '/theme.css' ) !== ".a-note { color: red; }\n" && $late['written'] === [] );
+check( 'with the stamp of now it is done', Theme::write( $appData, [ 'theme.css' => ".a-note { color: red; }\n" ], Theme::stamp( $appData ) )['problem'] === null );
+
+$stamp = Theme::stamp( $appData );
+check( 'the stamp is the same where nothing changed, and reads no file: it is sha1 of a few hundred bytes of names, sizes and times', $stamp === Theme::stamp( $appData ) && preg_match( '/^[0-9a-f]{40}$/D', $stamp ) === 1 );
+file_put_contents( $current. '/notes.md', "a note\n" );
+check( 'a file the list does not know changes no stamp', $stamp === Theme::stamp( $appData ) );
+file_put_contents( $current. '/parts/section/part.css', ".section-wrap { color: red; }\n" );
+check( 'a file that it knows, changed on the disk, does', $stamp !== Theme::stamp( $appData ) );
+
+$stamp = Theme::stamp( $appData );
+$groups = $appData[\Nino\Components::GROUPS];
+unset( $appData[\Nino\Components::GROUPS]['probe'] );
+$without = Theme::stamp( $appData );
+$appData[\Nino\Components::GROUPS] = $groups;
+$version = $appData[\Nino\Components::VERSION];
+$appData[\Nino\Components::VERSION] = 'another';
+$other = Theme::stamp( $appData );
+$appData[\Nino\Components::VERSION] = $version;
+check( 'the stamp holds the groups of the register and the version of it: one less, or another version, is another stamp', $stamp === Theme::stamp( $appData ) && $without !== $stamp && $other !== $stamp && $other !== $without );
+unlink( $current. '/notes.md' );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nE. The compiler\n";
+
+themeRemove( $current );
+$put = Theme::write( $appData, $base, Theme::stamp( $appData ) );
+$css = (string) file_get_contents( $sheet );
+$report = Theme::report( $appData );
+$root = static function( string $css, int $at ): array {
+
+	preg_match_all( '/:root \{\n(.*?)\}/s', $css, $found );
+	preg_match_all( '/^\t(--[a-z0-9-]+): ([^;\n]+);$/m', $found[1][$at] ?? '', $lines, PREG_SET_ORDER );
+
+	return array_column( $lines, 2, 1 );
+};
+
+check( 'the stylesheet is whole: a head with the checksum of the rest', Compiler::isOwn( $css ) === true && Compiler::isOwn( $css. ' ' ) === false && Compiler::isOwn( str_replace( 'v1', 'v2', $css ) ) === false );
+check( 'the tokens of the page are written by the list of the kernel, the ones the theme sets and no other: a duration as it is, a share of the default, a number', $root( $css, 0 ) === [
+	'--page-weight-title' => '600', '--page-radius' => 'calc( ( .375rem ) * 1.2 )', '--page-motion' => '0.3s' ] );
+check( 'the tokens of the components are written by their kinds, in the order of the groups and of the names: a length as a share of the default, a fixed length with the factor of the space, a word of a choice',
+	$root( $css, 1 ) === [
+		'--probe-box-case' => 'uppercase', '--probe-box-face' => 'var(--brand-font-title)', '--probe-box-fade' => '0.3s', '--probe-box-gap' => 'calc( ( var(--page-space-3) ) * 1.2 )', '--probe-box-ink' => 'var(--brand-accent)',
+		'--probe-box-radius' => '999px', '--probe-box-size' => 'calc( 1.5rem * var(--brand-scale-text) )', '--probe-box-weight' => '600',
+		'--section-col-radius' => 'calc( ( var(--page-radius) ) * 1.5 )', '--section-title-transform' => 'uppercase', '--section-wrap-space' => 'calc( 3rem * var(--brand-scale-space) )',
+	] );
+check( 'each kind of token of the kernel is among them: space, text, length, number, time, choice, colour and font - the kinds Basis has no token of among them (time, colour)',
+	array_values( array_unique( array_column( array_map( static fn( string $key ): array => \Nino\Components::groups( $appData )['probe']['tokens'][$key], array_keys( \Nino\Components::groups( $appData )['probe']['tokens'] ) ), 'kind' ) ) ) === [ 'space', 'text', 'length', 'number', 'time', 'choice', 'colour', 'font' ] );
+
+$order = [ strpos( $css, '/* nino-theme ' ), strpos( $css, ':root {' ), strrpos( $css, ':root {' ), strpos( $css, '/* part probe */' ), strpos( $css, '/* part section */' ), strpos( $css, '/* look probe-box.calm */' ), strpos( $css, '/* look section-wrap.band */' ), strpos( $css, '/* theme.css */' ) ];
+check( 'the order of the file: the head, the tokens of the page, the tokens of the components, the css of each part, the css of each look, the theme.css of the theme - and no word of the brand',
+	$order === [ 0, strpos( $css, ':root {' ), strrpos( $css, ':root {' ), $order[3], $order[4], $order[5], $order[6], $order[7] ] && $order === array_values( $order ) && $order[0] === 0 && $order[1] < $order[2] && $order[2] < $order[3] && $order[3] < $order[4] && $order[4] < $order[5] && $order[5] < $order[6] && $order[6] < $order[7]
+	&& substr_count( $css, ':root {' ) === 2 && str_contains( $css, '--brand-color' ) === false && str_contains( $css, '.theme-note { color: var(--brand-ink); }' ) === true && str_contains( $css, '.probe-box { padding: var(--probe-box-gap); }' ) === true
+	&& str_contains( $css, '.section-wrap--look-band { background-color: var(--brand-ground-alt); }' ) === true );
+check( 'the report: when and for which stamp, the theme, no fault, nothing skipped, passed over, resting or left out, no foreign stylesheet, no fault of the brand', $report['stamp'] === $put['stamp'] && $report['built']['stamp'] === $put['stamp'] && $report['built']['at'] > 0 && $report['theme'] === [ 'key' => 'probe-one', 'name' => $words( 'Probe probe-one', 'Probe probe-one' ), 'version' => '1.0.0', 'source' => null ]
+	&& $report['problem'] === null && $report['skipped'] === [] && $report['absent'] === [] && $report['resting'] === [] && $report['dropped'] === [] && $report['foreign'] === false && $report['brand'] === null );
+
+$looks = include $looksFile;
+check( 'looks.php holds, for each component that has a look added or a standard other than regular, the looks with their labels and the standard - the shape the hook of the looks is answered from',
+	$looks === [ 'probe-box' => [ 'looks' => [ 'calm' => 'v1' ], 'standard' => 'soft' ], 'section-wrap' => [ 'looks' => [ 'band' => $words( 'Band', 'Band' ) ], 'standard' => 'band' ] ] );
+
+$files = $base;
+$files['parts/cards/part.json'] = $json( [ 'contract' => 'cards@^1.0', 'tokens' => [ 'card.space' => '120%' ] ] );
+$files['parts/cards/part.css'] = ".card { color: red; }\n";
+$files['parts/header/part.json'] = $json( [ 'contract' => 'basis@^9.0', 'tokens' => [ 'header-wrap.space' => '120%' ] ] );
+$files['parts/header/part.css'] = ".header-wrap { color: red; }\n";
+$files['parts/page/part.json'] = $json( [ 'contract' => 'kernel@^9.0', 'tokens' => [ 'radius' => '120%' ] ] );
+$files['parts/section/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'tokens' => [ 'section-col.radius' => 'huge', 'section-nothing.space' => '120%', 'section-wrap.space' => '3rem', 'section-title.weight' => '650', 'section-title.transform' => 'sideways' ],
+	'looks' => [ 'section-wrap' => [ 'band' => [ 'label' => 'Band' ] ] ], 'standard' => [ 'section-wrap' => 'nothing', 'section-col' => 'card' ] ] );
+check( 'the theme with a part of a group the project has not, a part whose contract is not met, a token the group has not and values the kind refuses is a theme', \Nino\Packages::check( $appData, 'theme', $files ) === null );
+
+$put = Theme::write( $appData, $files, Theme::stamp( $appData ) );
+$css = (string) file_get_contents( $sheet );
+$report = Theme::report( $appData );
+$lines = $root( $css, 0 );
+check( 'a part whose group the project has not is passed over and named, and stays in the folder', $put['problem'] === null && $report['absent'] === [ 'cards' ] && is_file( $current. '/parts/cards/part.json' ) === true && str_contains( $css, '.card {' ) === false );
+check( 'a part whose contract is not met - of a feature, and of the kernel - rests: nothing of it is written, the report names it with the version there is',
+	$report['resting'] === [ [ 'part' => 'header', 'contract' => 'basis@^9.0', 'why' => 'version', 'have' => '1.0.0' ], [ 'part' => 'page', 'contract' => 'kernel@^9.0', 'why' => 'version', 'have' => \Nino\VERSION ] ]
+	&& str_contains( $css, '.header-wrap { color: red; }' ) === false && str_contains( $css, '--header-wrap-space' ) === false && str_contains( $css, '--page-radius' ) === false );
+check( 'a token the group has not, a value its kind refuses and a standard that is no look are left out and named - the part stands: its value that is good, its css and its look are in',
+	$report['dropped'] === [
+		[ 'part' => 'section', 'token' => 'section-col.radius', 'value' => 'huge', 'why' => 'value' ], [ 'part' => 'section', 'token' => 'section-nothing.space', 'value' => '120%', 'why' => 'token' ],
+		[ 'part' => 'section', 'token' => 'section-title.transform', 'value' => 'sideways', 'why' => 'value' ], [ 'part' => 'section', 'token' => 'section-title.weight', 'value' => '650', 'why' => 'value' ],
+		[ 'part' => 'section', 'token' => 'section-wrap', 'value' => 'nothing', 'why' => 'standard' ],
+	] && $root( $css, 0 )['--probe-box-case'] === 'uppercase' && array_filter( $root( $css, 0 ), static fn( string $token ): bool => str_starts_with( $token, '--section' ), ARRAY_FILTER_USE_KEY ) === [ '--section-wrap-space' => 'calc( 3rem * var(--brand-scale-space) )' ]
+	&& str_contains( $css, '.section-wrap--look-band' ) === true && ( include $looksFile )['section-wrap'] === [ 'looks' => [ 'band' => 'Band' ] ] && ( include $looksFile )['section-col'] ?? null === null );
+check( 'the standard look of a component is a look the schema has or the theme adds: card is one of the schema', ( include $looksFile )['probe-box']['standard'] === 'soft' );
+
+$empty = [ 'theme.json' => $base['theme.json'] ];
+$put = Theme::write( $appData, array_fill_keys( array_diff( array_keys( themeTree( $current ) ), [ 'theme.json' ] ), null ), Theme::stamp( $appData ) );
+$css = (string) file_get_contents( $sheet );
+check( 'a theme that sets nothing has no line of a token: the stylesheet is its head and nothing else, and it is there', $put['problem'] === null && themeTree( $current ) === $empty && Compiler::isOwn( $css ) === true && substr_count( $css, "\n" ) === 2 && str_contains( $css, ':root' ) === false && ( include $looksFile ) === [] );
+
+$files = themeFiles( 'probe-one' );
+$files['theme.css'] = ".theme-note { color: red; }\n";
+$before = themeTree( $current );
+$draft = Theme::draft( $appData, $files );
+$time = filemtime( $sheet );
+check( 'a draft is the stylesheet a set of files would give, in memory: the head, the tokens, the parts - and nothing is written: not the folder, not the stylesheet, not the looks nor the report',
+	Compiler::isOwn( $draft ) === true && str_contains( $draft, '.theme-note { color: red; }' ) === true && str_contains( $draft, '--probe-box-case: uppercase;' ) === true && themeTree( $current ) === $before && filemtime( $sheet ) === $time && (string) file_get_contents( $sheet ) !== $draft );
+$built = Theme::write( $appData, $files, Theme::stamp( $appData ) );
+check( 'and it is what the build writes for those files, to the byte', $built['problem'] === null && (string) file_get_contents( $sheet ) === $draft );
+check( 'a set that is no theme gives no stylesheet', Theme::draft( $appData, [ 'notes.md' => 'x' ] ) === '' && Theme::draft( $appData, [] ) === '' );
+
+$fresh = Theme::build( $appData );
+$time = filemtime( $sheet );
+check( 'where the report holds the stamp of the folder there is nothing to build: nothing is written, and always builds it', $fresh === [ 'problem' => null, 'built' => false, 'report' => Theme::report( $appData ) ] && filemtime( $sheet ) === $time && Theme::build( $appData, true )['built'] === true );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nF. A folder that is no theme\n";
+
+$sheetBefore = (string) file_get_contents( $sheet );
+$looksBefore = (string) file_get_contents( $looksFile );
+$reportBefore = Theme::report( $appData );
+$good = (string) file_get_contents( $current. '/theme.json' );
+file_put_contents( $current. '/theme.json', '{ "key": "probe-one", broken' );
+touch( $current. '/theme.json', time() + 7 );
+$built = Theme::build( $appData );
+$report = Theme::report( $appData );
+check( 'a theme.json broken by hand: the build leaves the stylesheet and the looks as they were and writes no half of an output', $built['problem'] === null && $built['built'] === false && (string) file_get_contents( $sheet ) === $sheetBefore && (string) file_get_contents( $looksFile ) === $looksBefore );
+check( 'the report names the file, the code and the sentence, is the report of the stamp of the broken folder, and holds the build of the output that stays', $report['problem']['code'] === 'json' && $report['problem']['path'] === 'theme.json' && $report['problem']['message'] === 'theme.json: the file is no json map of at most 8 levels'
+	&& $report['stamp'] === Theme::stamp( $appData ) && $report['built'] === $reportBefore['built'] && $report['theme'] === $reportBefore['theme'] );
+check( 'the folder is read again where its stamp is the same: the next build does nothing and the report is not written again', ( $time = filemtime( $reportFile ) ) > 0 && Theme::build( $appData )['built'] === false && filemtime( $reportFile ) === $time && Theme::current( $appData )['problem']['path'] === 'theme.json' && Theme::current( $appData )['theme'] === null );
+
+file_put_contents( $current. '/theme.json', $good );
+touch( $current. '/theme.json', time() + 9 );
+$built = Theme::build( $appData );
+check( 'mended, it is built again and the fault is gone from the report', $built['built'] === true && $built['report']['problem'] === null && $built['report']['stamp'] === Theme::stamp( $appData ) );
+
+$sheetBefore = (string) file_get_contents( $sheet );
+unlink( $current. '/theme.json' );
+$built = Theme::build( $appData );
+check( 'a theme.json that is gone is a fault of the folder too: the output stays and the report says what is missing', $built['built'] === false && $built['report']['problem']['code'] === 'missing' && (string) file_get_contents( $sheet ) === $sheetBefore && Theme::isTheme( $appData ) === false );
+file_put_contents( $current. '/theme.json', $good );
+touch( $current. '/theme.json', time() + 11 );
+check( 'and the folder with its theme.json again is built', Theme::build( $appData )['report']['problem'] === null );
+
+$own = ".mine { color: red; }\n";
+file_put_contents( $sheet, $own );
+$built = Theme::build( $appData, true );
+check( 'a stylesheet that was changed by hand is replaced - and the report says it was not what the compiler wrote, once', $built['report']['foreign'] === true && Compiler::isOwn( (string) file_get_contents( $sheet ) ) === true && Theme::build( $appData, true )['report']['foreign'] === false );
+file_put_contents( $sheet, str_replace( 'uppercase', 'lowercase', (string) file_get_contents( $sheet ) ) );
+check( 'a stylesheet of the compiler with a letter changed is foreign as well', Theme::build( $appData, true )['report']['foreign'] === true );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nG. The swap: a reader in a process of its own\n";
+
+$signals = $sandbox. '/signals';
+mkdir( $signals );
+$put = Theme::write( $appData, themeFiles( 'probe-one', '1.0.0', 'v0' ), Theme::stamp( $appData ) );
+$reader = proc_open( [ PHP_BINARY, __FILE__, '--read', $sheet, $looksFile, $signals. '/ready', $signals. '/stop', $signals. '/result' ], [ [ 'file', '/dev/null', 'r' ], [ 'file', '/dev/null', 'w' ], [ 'file', '/dev/null', 'w' ] ], $pipes );
+
+for( $wait = 0; $wait < 200000 && is_file( $signals. '/ready' ) === false; $wait++ )
+	usleep( 100 );
+
+$failed = 0;
+
+for( $round = 1; $round <= 250; $round++ )
+	$failed += Theme::write( $appData, [ 'theme.css' => ".theme-note { color: var(--brand-ink); }\n/* v". $round. " */\n", 'parts/probe/part.json' => str_replace( '"label": "v0"', '"label": "v'. $round. '"', preg_replace( '/"label": "v\d+"/', '"label": "v0"', (string) file_get_contents( $current. '/parts/probe/part.json' ) ) ) ], Theme::stamp( $appData ) )['problem'] === null ? 0 : 1;
+
+touch( $signals. '/stop' );
+proc_close( $reader );
+$seen = (array) json_decode( (string) @file_get_contents( $signals. '/result' ), true );
+check( 'the swap of 250 builds: all of them were done and built', $failed === 0 && Theme::report( $appData )['theme']['key'] === 'probe-one' && ( include $looksFile )['probe-box']['looks']['calm'] === 'v250' && str_contains( (string) file_get_contents( $sheet ), '/* v250 */' ) === true );
+check( 'a reader that read the files all the while ('. (int) ( $seen['seen'] ?? 0 ). ' times) met each of them whole, and never a looks.php that was newer than the stylesheet it read after it', ( $seen['seen'] ?? 0 ) > 1000 && ( $seen['count'] ?? -1 ) === 0 && ( $seen['bad'] ?? [ 'no result' ] ) === [] );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nH. The lock\n";
+
+$lockFile = \Nino\Filesystem::path( $appData, '/data' ). '/.locks/'. sha1( \Nino\Filesystem::lockKey( $appData, Theme::LOCK ) ). '.lock';
+$holder = proc_open( [ PHP_BINARY, __FILE__, '--hold', $lockFile, $signals. '/held', $signals. '/let-go' ], [ [ 'file', '/dev/null', 'r' ], [ 'file', '/dev/null', 'w' ], [ 'file', '/dev/null', 'w' ] ], $pipes );
+
+for( $wait = 0; $wait < 200000 && is_file( $signals. '/held' ) === false; $wait++ )
+	usleep( 100 );
+
+$before = themeTree( $current );
+$stamp = Theme::stamp( $appData );
+$refused = Theme::write( $appData, [ 'theme.css' => ".a-note { color: blue; }\n" ], $stamp );
+check( 'a second writer, with the first holding the lock, is refused as busy after a short wait: nothing is written', $refused['problem']['code'] === 'busy' && Theme::why( $refused['problem'] ) === 'another change of the working theme is running' && themeTree( $current ) === $before );
+check( 'an activation is refused the same way, and a build that does not wait at once', Theme::activate( $appData, 'shipped', 'probe-ship', $stamp )['problem']['code'] === 'busy' && Theme::build( $appData, true, false )['problem']['code'] === 'busy' && Theme::build( $appData, true )['problem']['code'] === 'busy' && themeTree( $current ) === $before );
+
+$handle = fopen( $lockFile, 'c' );
+$read = [ Theme::current( $appData ), Theme::stamp( $appData ), Theme::report( $appData ), Theme::sources( $appData ), Theme::brand( $appData ), Theme::draft( $appData, $before ), Theme::isTheme( $appData ), Theme::pack( $appData, $current )['problem'] ];
+check( 'reading with the lock held by another takes it nowhere, frees nothing and heals nothing: the holder still has it', flock( $handle, LOCK_EX | LOCK_NB ) === false && $read[1] === $stamp && $read[0]['problem'] === null && $read[7] === null && \Nino\Filesystem::isLocked( $appData, Theme::LOCK ) === false && themeTree( $current ) === $before );
+
+touch( $signals. '/let-go' );
+proc_close( $holder );
+check( 'where the other has let go, the writer is not refused, and it releases its own lock when it is done', flock( $handle, LOCK_EX | LOCK_NB ) === true && flock( $handle, LOCK_UN ) === true && Theme::write( $appData, [ 'theme.css' => ".a-note { color: blue; }\n" ], $stamp )['problem'] === null
+	&& \Nino\Filesystem::isLocked( $appData, Theme::LOCK ) === false && flock( $handle, LOCK_EX | LOCK_NB ) === true );
+fclose( $handle );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nI. The brand\n";
+
+themeRemove( $current );
+// No build of a working theme is on record: its brand is none
+themeRemove( $private. '/data/theme/live' );
+@unlink( $sheet );
+$design = '\\Nino\\Modules\\Design';
+\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Design::SUGGESTION, static function( array &$appData, array &$args ): array {
+	return \Nino\Modules\Theme::brand( $appData );
+} );
+$brandCss = static fn(): string => is_file( $private. '/assets/brand.css' ) === true ? (string) file_get_contents( $private. '/assets/brand.css' ) : '';
+
+\Nino\Modules\Design::restore( $appData, [ 'color-1' => '#112233' ] );
+check( 'a project that sets one colour of its own has it in brand.css, and the working theme suggests nothing yet', Theme::brand( $appData ) === [] && str_contains( $brandCss(), '--brand-color-1: #112233;' ) === true && str_contains( $brandCss(), '--brand-scheme' ) === false );
+
+Theme::write( $appData, themeFiles( 'probe-one' ), Theme::stamp( $appData ) );
+check( 'the brand of the working theme is its suggestion, held to what Design takes', Theme::brand( $appData ) === [ 'color-1' => '#9a4b1d', 'mode' => 'dark', 'font-title' => 'system-serif' ] );
+$values = \Nino\Filesystem::getFileContent( $appData, \Nino\Modules\Design::VALUES, [] );
+
+$activated = Theme::activate( $appData, 'shipped', 'probe-ship', Theme::stamp( $appData ) );
+check( 'activating a theme changes the suggestion: the mode the theme suggests is in brand.css, which Design built anew - the colour the project set is still the project\'s, and so are the values of Design as they are stored',
+	$activated['problem'] === null && Theme::brand( $appData ) === [ 'mode' => 'light' ] && str_contains( $brandCss(), '--brand-scheme: light;' ) === true && str_contains( $brandCss(), '--brand-color-1: #112233;' ) === true && str_contains( $brandCss(), '#9a4b1d' ) === false
+	&& \Nino\Filesystem::getFileContent( $appData, \Nino\Modules\Design::VALUES, [] ) === $values && \Nino\Modules\Design::values( $appData ) === [ 'color-1' => '#112233' ] );
+Theme::activate( $appData, 'own', 'probe-one', Theme::stamp( $appData ) );
+check( 'and the next theme changes it again; values of the project stay', str_contains( $brandCss(), '--brand-scheme: dark;' ) === true && str_contains( $brandCss(), '--brand-font-title: Georgia' ) === true && \Nino\Modules\Design::values( $appData ) === [ 'color-1' => '#112233' ] );
+
+$bad = themeFiles( 'probe-one' );
+$bad['theme.json'] = $json( [ 'key' => 'probe-one', 'version' => '1.0.0', 'name' => $words( 'Probe', 'Probe' ), 'description' => $words( 'Ein Theme.', 'A theme.' ), 'brand' => [ 'mode' => 'blue', 'color-1' => '#9a4b1d' ] ] );
+$put = Theme::write( $appData, $bad, Theme::stamp( $appData ) );
+check( 'a brand that Design refuses is no suggestion, and the report names the key that is wrong; the theme is built', $put['problem'] === null && Theme::brand( $appData ) === [] && $put['report']['brand'] === [ 'key' => 'mode' ] && $put['report']['problem'] === null );
+$put = Theme::write( $appData, [ 'theme.json' => $base['theme.json'] ], Theme::stamp( $appData ) );
+check( 'a good brand clears it from the report', $put['report']['brand'] === null && Theme::brand( $appData ) !== [] );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nJ. A package is a source only\n";
+
+$now = themeTree( $current );
+$report = Theme::report( $appData );
+Theme::activate( $appData, 'installed', 'probe-pack', Theme::stamp( $appData ) );
+$now = themeTree( $current );
+check( 'the working theme is a copy of the installed one', Theme::current( $appData )['theme']['key'] === 'probe-pack' && Theme::current( $appData )['theme']['source']['theme'] === 'probe-pack' );
+check( 'the installed theme is removed the way the kernel removes one: it is gone from the sources, and the working theme is as it was - every file, built', \Nino\Packages::remove( $appData, 'theme', 'probe-pack' ) === true && Theme::sources( $appData ) !== [] && array_filter( Theme::sources( $appData ), static fn( array $source ): bool => $source['kind'] === 'installed' ) === []
+	&& themeTree( $current ) === $now && Theme::build( $appData )['built'] === false && Theme::isTheme( $appData ) === true && Theme::report( $appData )['theme']['key'] === 'probe-pack' );
+check( 'and it is no source to take: refused', Theme::activate( $appData, 'installed', 'probe-pack', Theme::stamp( $appData ) )['problem']['code'] === 'source' && themeTree( $current ) === $now );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nK. The picture of a theme\n";
+
+$webp = (string) base64_decode( 'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==' );
+check( 'a still WebP within the limits is the picture as it is', Theme::picture( $appData, $webp ) === [ 'webp' => $webp ] && \Nino\Modules\Theme\Picture::fits( $webp ) === true && \Nino\Modules\Theme\Picture::moves( $webp ) === false );
+check( 'an empty file, a file that is no picture and a file of the wrong type are refused with the codes of the theme', Theme::picture( $appData, '' )['failure'][2] === 'theme_picture_empty' && Theme::picture( $appData, 'no picture at all' )['failure'][2] === 'theme_picture_type' && isset( Theme::picture( $appData, '<svg xmlns="http://www.w3.org/2000/svg"/>' )['failure'] ) === true );
+
+if( function_exists( 'imagepng' ) === true && \Nino\Modules\Theme\Picture::writes( $appData ) === true ) {
+
+	$image = imagecreatetruecolor( 2400, 1500 );
+	imagefill( $image, 0, 0, (int) imagecolorallocate( $image, 154, 75, 29 ) );
+	ob_start();
+	imagepng( $image );
+	$png = (string) ob_get_clean();
+	$made = Theme::picture( $appData, $png );
+	$size = isset( $made['webp'] ) === true ? \Nino\Images::size( $made['webp'] ) : false;
+	check( 'a screenshot of 2400 x 1500 is made a WebP of at most 1600 pixels wide that the check of the kernel takes as the picture of a theme', $size !== false && $size['type'] === IMAGETYPE_WEBP && $size['width'] === 1600 && \Nino\Packages::check( $appData, 'theme', [ 'theme.json' => $base['theme.json'], 'preview.webp' => $made['webp'] ] ) === null );
+}
+else
+	check( 'this server writes no WebP: the one thing to say of it is that a screenshot is refused with the code of the theme', Theme::picture( $appData, "\x89PNG\r\n\x1a\n" )['failure'][2] !== '' );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nL. The hooks of the website and the panel\n";
+
+/** The three files the website reads, and what a person who looks at the disk can tell of each: size, time, bytes */
+$outputs = static function( string $private ): array {
+
+	clearstatcache();
+
+	return array_map( static fn( string $file ): array => is_file( $file ) === true ? [ filesize( $file ), filemtime( $file ), md5_file( $file ) ] : [], [ $private. '/assets/theme.css', $private. '/data/theme/live/looks.php', $private. '/data/theme/live/report.php' ] );
+};
+
+$site = ninoSandbox( 'theme-hooks' );
+$siteDir = ninoSandboxDir( $site );
+$sitePrivate = $siteDir. '/private';
+$siteCurrent = $sitePrivate. '/data/theme/current';
+
+foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+	\Nino\Features::activate( $site, $key );
+
+\Nino\Filesystem::putFileContent( $site, '/assets/style.css', ".site-rule { margin: 0; }\n" );
+$site['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $site, '/config.php', [] )['/nino/modules'] ?? [] );
+themeRestart( $site );
+$site['/nino/html/assets']['/.cache/style.css'] = [ '/_nino/Nino.css', '/assets/style.css' ];
+ninoWarnings();
+$hooked = themePut( $site, themeFiles( 'probe-one' ) );
+themeRestart( $site );
+check( 'a project that has a working theme answers the hooks of the website: the sheet is in the bundle, and the working theme is built from the stamp of its folder', $hooked['problem'] === null && in_array( Theme::SHEET, \Nino\Html::getAssets( $site, '/.cache/style.css' ), true ) === true
+	&& \Nino\Callbacks::registered( $site, \Nino\Components::LOOKS ) !== [] && \Nino\Callbacks::registered( $site, '/nino/http/request' ) !== [] );
+
+// The folder is changed by hand - the stylesheet of the theme, in the way a git pull changes it - and the stamp is not the one of the output
+$stale = static function() use ( &$site, $siteCurrent ): void {
+
+	static $round = 0;
+
+	$round++;
+	file_put_contents( $siteCurrent. '/theme.css', ".hand-note { margin: ". $round. "px; }\n" );
+	touch( $siteCurrent. '/theme.css', time() + 10 + $round );
+	clearstatcache();
+};
+$stale();
+$seen = $outputs( $sitePrivate );
+$tree = themeTree( $siteCurrent );
+check( 'the folder was changed by hand: its stamp is not the one of the report, and the output is the one built before', Theme::report( $site )['stamp'] !== Theme::stamp( $site ) && ! str_contains( (string) file_get_contents( $sitePrivate. '/assets/theme.css' ), 'hand-note' ) );
+
+ninoVisit( $site, '/' );
+ninoVisit( $site, '/legal' );
+check( 'a request of a visitor writes nothing where the stamp is stale: the stylesheet, the looks and the report are what they were, to the byte and the time, and so is the folder', $outputs( $sitePrivate ) === $seen && themeTree( $siteCurrent ) === $tree );
+ninoVisit( $site, '/_admin' );
+ninoVisit( $site, '/_admin/theme/open' );
+check( 'so does a request of the workbench by nobody who is signed in', $outputs( $sitePrivate ) === $seen );
+
+ninoUser( $site, 'maker@example.com', [ Theme::PERM ] );
+ninoVisit( $site, '/' );
+check( 'and a signed-in account on a page of the website: the workbench is where the build is', $outputs( $sitePrivate ) === $seen );
+
+ninoVisit( $site, '/_admin' );
+check( 'a request of the workbench by a signed-in account builds: the report holds the stamp of the folder and the stylesheet has the file the person changed', Theme::report( $site )['stamp'] === Theme::stamp( $site ) && str_contains( (string) file_get_contents( $sitePrivate. '/assets/theme.css' ), '.hand-note' )
+	&& $outputs( $sitePrivate ) !== $seen );
+
+$seen = $outputs( $sitePrivate );
+ninoVisit( $site, '/_admin' );
+ninoVisit( $site, '/_admin/theme' );
+check( 'and the next one finds the output built from the folder, and writes nothing', $outputs( $sitePrivate ) === $seen );
+check( 'none of it was a warning', ninoWarnings() === [] );
+
+// A request of the workbench does not wait for a writer: it goes on with the output there is
+$stale();
+$lockFile = \Nino\Filesystem::path( $site, '/data' ). '/.locks/'. sha1( \Nino\Filesystem::lockKey( $site, Theme::LOCK ) ). '.lock';
+$holder = proc_open( [ PHP_BINARY, __FILE__, '--hold', $lockFile, $signals. '/held-hooks', $signals. '/let-go-hooks' ], [ [ 'file', '/dev/null', 'r' ], [ 'file', '/dev/null', 'w' ], [ 'file', '/dev/null', 'w' ] ], $pipes );
+
+for( $wait = 0; $wait < 200000 && is_file( $signals. '/held-hooks' ) === false; $wait++ )
+	usleep( 100 );
+
+$seen = $outputs( $sitePrivate );
+$began = microtime( true );
+$request = ninoVisit( $site, '/_admin' );
+$took = microtime( true ) - $began;
+check( 'a writer holds the lock: the request of the workbench is answered without a fault, builds nothing, and does not wait the length of a writer that waits for the lock (a whole second and more)', $took < ( \Nino\Modules\Theme\Store::WAIT_TRIES * \Nino\Modules\Theme\Store::WAIT_PAUSE ) / 2000000 && $request['/nino/http/response']['statusCode'] === 200
+	&& $outputs( $sitePrivate ) === $seen && Theme::report( $site )['stamp'] !== Theme::stamp( $site ) && ninoWarnings() === [] );
+touch( $signals. '/let-go-hooks' );
+proc_close( $holder );
+ninoVisit( $site, '/_admin' );
+check( 'the next request of the workbench, with the lock free, builds', Theme::report( $site )['stamp'] === Theme::stamp( $site ) && $outputs( $sitePrivate ) !== $seen );
+
+// The looks are those of looks.php: the folder is not read
+unset( $site['./nino/theme/looks'] );
+$expected = \Nino\Components::looks( $site, 'section-wrap' );
+check( 'the looks of a component are the schema\'s and those of the theme, the standard is the one the theme chose', isset( $expected['looks']['band'] ) === true && $expected['standard'] === 'band' && isset( \Nino\Components::looks( $site, 'probe-box' )['looks']['calm'] ) === true );
+
+$moved = $sitePrivate. '/data/theme/current-moved';
+rename( $siteCurrent, $moved );
+file_put_contents( $siteCurrent, 'no folder: a file' );
+unset( $site['./nino/theme/looks'] );
+check( 'the folder of the working theme is gone, a file is in its place: the looks are still those of looks.php, and the standard too', \Nino\Components::looks( $site, 'section-wrap' ) === $expected && Theme::isTheme( $site ) === false );
+unlink( $siteCurrent );
+mkdir( $siteCurrent );
+file_put_contents( $siteCurrent. '/theme.json', 'this is no json' );
+unset( $site['./nino/theme/looks'] );
+check( 'a folder with a theme.json that is no json: the same answer', \Nino\Components::looks( $site, 'section-wrap' ) === $expected && Theme::isTheme( $site ) === true );
+
+$looksText = (string) file_get_contents( $sitePrivate. '/data/theme/live/looks.php' );
+file_put_contents( $sitePrivate. '/data/theme/live/looks.php', 'this is no php, and it is not a map' );
+unset( $site['./nino/theme/looks'] );
+ob_start();
+$schemaOnly = \Nino\Components::looks( $site, 'section-wrap' );
+$said = ob_get_clean();
+check( 'a looks.php that is no php says nothing to the page and leaves the looks of the schema', $said === '' && isset( $schemaOnly['looks']['band'] ) === false && $schemaOnly['standard'] === 'regular' );
+file_put_contents( $sitePrivate. '/data/theme/live/looks.php', $looksText );
+unlink( $siteCurrent. '/theme.json' );
+rmdir( $siteCurrent );
+rename( $moved, $siteCurrent );
+unset( $site['./nino/theme/looks'] );
+
+// The cascade: the stylesheet of the theme is the last file of the bundle and stands in the layer under the project's
+\Nino\Modules\Design::restore( $site, [ 'color-1' => '#9a4b1d' ] );
+$site['/nino/html/assets']['/.cache/style.css'] = [ '/_nino/Nino.css', '/assets/style.css' ];
+themeRestart( $site );
+$list = \Nino\Html::getAssets( $site, '/.cache/style.css' );
+\Nino\Modules\Assets::doShortcode( $site, [ '/.cache/style.css' ] );
+$bundle = (string) file_get_contents( \Nino\Filesystem::path( $site, '/.cache/style.css' ) );
+$layerOf = static function( string $marker ) use ( $bundle ): string {
+
+	$at = strpos( $bundle, $marker );
+
+	return $at === false || preg_match_all( '/@layer ([a-z.]+)\s*\{/', substr( $bundle, 0, $at ), $found ) < 1 ? '' : end( $found[1] );
+};
+check( 'the bundle lists the stylesheet of the project, the stylesheet of the brand and the stylesheet of the theme, in this order, and the stylesheet of the theme is the last', array_slice( $list, -3 ) === [ '/assets/style.css', '/assets/brand.css', Theme::SHEET ] );
+check( 'in the cascade the theme is under both: its rule is in the layer of the theme, the rule of the project and the colour of the brand are in the layer of the project, and the layer of the theme is named before it',
+	$layerOf( '.hand-note' ) === 'nino.theme' && $layerOf( '.site-rule' ) === 'project' && $layerOf( '--brand-color-1' ) === 'project' && preg_match( '/@layer [^;{]*nino\.theme[^;{]*,\s*project/', $bundle ) === 1 );
+
+// A draft: the page that asks with the token has it in place of the sheet, for the account that holds it and nobody else
+$files = array_replace( array_filter( Theme::current( $site )['files'], static fn( string $bytes ): bool => mb_check_encoding( $bytes, 'UTF-8' ) === true ), [ 'parts/probe/part.css' => ".probe-box { padding: 77px; }\n" ] );
+$token = \Nino\Preview::issue( $site, Theme::KIND, Theme::PERM, [ 'files' => $files ], '', 5 );
+$deliveredBefore = (string) file_get_contents( \Nino\Filesystem::path( $site, '/.cache/style.css' ) );
+ninoVisit( $site, '/?'. \Nino\Preview::QUERY. '='. $token );
+$drawn = (string) \Nino\Modules\Assets::doShortcode( $site, [ '/.cache/style.css' ] );
+check( 'a request that asks for the draft with its token has it in a style element of its own in place of the stylesheet of the theme: the draft, the stylesheet of the project, and not the theme that is built',
+	str_contains( $drawn, '<style data-nino-theme-preview>' ) === true && str_contains( $drawn, 'padding: 77px' ) === true && str_contains( $drawn, '.site-rule' ) === true && str_contains( $drawn, '.probe-box { padding: var(--probe-box-gap); }' ) === false );
+check( 'the bundle the visitors have is not touched by it', (string) file_get_contents( \Nino\Filesystem::path( $site, '/.cache/style.css' ) ) === $deliveredBefore );
+ninoVisit( $site, '/' );
+check( 'the next request that asks for none has the link', str_contains( (string) \Nino\Modules\Assets::doShortcode( $site, [ '/.cache/style.css' ] ), '<link rel="stylesheet"' ) === true );
+
+ninoUser( $site, 'other@example.com', [] );
+ninoVisit( $site, '/?'. \Nino\Preview::QUERY. '='. $token );
+check( 'an account that is not the one the draft was made for - and has not the right - has the link', str_contains( (string) \Nino\Modules\Assets::doShortcode( $site, [ '/.cache/style.css' ] ), '<link rel="stylesheet"' ) === true );
+ninoUser( $site, 'maker@example.com', [ Theme::PERM ] );
+ninoVisit( $site, '/' );
+
+$bad = \Nino\Preview::issue( $site, Theme::KIND, Theme::PERM, [ 'files' => [ 'notes.md' => 'a note' ] ], '', 5 );
+ninoVisit( $site, '/?'. \Nino\Preview::QUERY. '='. $bad );
+check( 'a draft that is no theme draws the page as it is', str_contains( (string) \Nino\Modules\Assets::doShortcode( $site, [ '/.cache/style.css' ] ), '<link rel="stylesheet"' ) === true );
+ninoVisit( $site, '/' );
+
+// The looks of a draft: the looks hook answers from the draft - what the compiler would write as looks.php from its files, in memory - and not from live/looks.php
+$wildPart = (array) json_decode( $files['parts/section/part.json'], true );
+$wildPart['looks']['section-wrap']['wild'] = [ 'label' => $words( 'Wild', 'Wild' ) ];
+$wildPart['standard']['section-wrap'] = 'wild';
+$wildFiles = array_replace( $files, [ 'parts/section/part.json' => \Nino\Modules\Theme\Store::form( 'parts/section/part.json', (string) json_encode( $wildPart ) ), 'parts/section/looks/section-wrap.wild.css' => ".section-wrap--look-wild { outline: 1px solid; }\n" ] );
+$liveLooks = (string) file_get_contents( $sitePrivate. '/data/theme/live/looks.php' );
+$token = \Nino\Preview::issue( $site, Theme::KIND, Theme::PERM, [ 'files' => $wildFiles ], '', 5 );
+ninoVisit( $site, '/?'. \Nino\Preview::QUERY. '='. $token );
+$drawnLooks = \Nino\Components::looks( $site, 'section-wrap' );
+check( 'a request that holds a draft has the looks of the draft: the look it adds is there with its label, and it is the standard look of the component', ( $drawnLooks['looks']['wild'] ?? null ) === $words( 'Wild', 'Wild' ) && $drawnLooks['standard'] === 'wild' && array_key_exists( 'band', $drawnLooks['looks'] ) === true );
+check( 'and the draft wrote nothing: live/looks.php is as it was, to the byte', (string) file_get_contents( $sitePrivate. '/data/theme/live/looks.php' ) === $liveLooks );
+ninoVisit( $site, '/' );
+$plainLooks = \Nino\Components::looks( $site, 'section-wrap' );
+check( 'the next request that holds none has the looks of live/looks.php: the draft\'s look is not among them and the standard look is the one of the theme', array_key_exists( 'wild', $plainLooks['looks'] ) === false && $plainLooks['standard'] === 'band' );
+
+// A draft that is the theme Nino with its blocks: the check of its blocks asks the register of the components for looks, and that asks the hook of the looks while the draft is held
+$nino = \Nino\Modules\Theme\Store::readDir( $site, dirname( __DIR__ ). '/install/data/theme/start' );
+$ninoToken = \Nino\Preview::issue( $site, Theme::KIND, Theme::PERM, [ 'files' => $nino['files'] ], '', 5 );
+ninoVisit( $site, '/?'. \Nino\Preview::QUERY. '='. $ninoToken );
+$ninoLooks = \Nino\Components::looks( $site, 'section-wrap' );
+check( 'a draft with blocks answers a question of looks without a loop: the looks of the draft, those of the theme Nino, and not those of the theme that is built', $nino['problem'] === null && isset( $nino['files']['blocks/hero-band/block.json'] ) === true && array_key_exists( 'band', $ninoLooks['looks'] ) === true && array_key_exists( 'wild', $ninoLooks['looks'] ) === false
+	&& array_key_exists( 'bar', \Nino\Components::looks( $site, 'header-wrap' )['looks'] ) === true );
+ninoVisit( $site, '/' );
+
+$badToken = \Nino\Preview::issue( $site, Theme::KIND, Theme::PERM, [ 'files' => [ 'notes.md' => 'a note' ] ], '', 5 );
+ninoVisit( $site, '/?'. \Nino\Preview::QUERY. '='. $badToken );
+check( 'a draft that is no theme has the looks of live/looks.php', \Nino\Components::looks( $site, 'section-wrap' ) === $plainLooks );
+ninoVisit( $site, '/' );
+
+// A draft of a caller with its own kind and right: the caller says them once, and a request that holds its token has the draft - the stylesheet and the looks - as for the panel of this feature
+check( 'a kind that is no kind and a right that is none are not taken, a kind and a right are', Theme::draftFor( $site, 'Not A Kind', '/_admin/probe/lab' ) === false && Theme::draftFor( $site, 'probe-lab', '' ) === false && Theme::draftFor( $site, 'probe-lab', '/_admin/probe/lab' ) === true && Theme::draftFor( $site, 'probe-lab', '/_admin/probe/lab' ) === true );
+ninoUser( $site, 'lab@example.com', [ '/_admin/probe/lab' ] );
+$labToken = \Nino\Preview::issue( $site, 'probe-lab', '/_admin/probe/lab', [ 'files' => $wildFiles ], '', 5 );
+ninoVisit( $site, '/?'. \Nino\Preview::QUERY. '='. $labToken );
+$labLooks = \Nino\Components::looks( $site, 'section-wrap' );
+$labDrawn = (string) \Nino\Modules\Assets::doShortcode( $site, [ '/.cache/style.css' ] );
+check( 'the account that holds the right of the caller has the draft of the caller: the style element with the draft in it and the looks of the draft', str_contains( $labDrawn, '<style data-nino-theme-preview>' ) === true && str_contains( $labDrawn, 'section-wrap--look-wild' ) === true && $labLooks['standard'] === 'wild' && array_key_exists( 'wild', $labLooks['looks'] ) === true );
+ninoVisit( $site, '/' );
+check( 'the next request that asks for none has the link and the looks of the theme', str_contains( (string) \Nino\Modules\Assets::doShortcode( $site, [ '/.cache/style.css' ] ), '<link rel="stylesheet"' ) === true && \Nino\Components::looks( $site, 'section-wrap' ) === $plainLooks );
+ninoUser( $site, 'maker@example.com', [ Theme::PERM ] );
+ninoVisit( $site, '/?'. \Nino\Preview::QUERY. '='. $labToken );
+check( 'an account with the right of the panel and not the right of the caller has not the draft of the caller', str_contains( (string) \Nino\Modules\Assets::doShortcode( $site, [ '/.cache/style.css' ] ), '<link rel="stylesheet"' ) === true && array_key_exists( 'wild', \Nino\Components::looks( $site, 'section-wrap' )['looks'] ) === false );
+ninoVisit( $site, '/' );
+
+// The panel: its own action builds where the stamp is stale, and says the folder as it is
+$stale();
+$seen = $outputs( $sitePrivate );
+[ $status, $open ] = ninoCall( $site, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+$open = json_decode( (string) json_encode( $open ), true );
+check( 'the panel opens the theme and the report of its build: the action built what the stamp asked for first, and the report is of the folder as it is', $status === 200 && $open['theme']['key'] === 'probe-one' && $open['theme']['name'] === 'Probe probe-one' && $open['theme']['version'] === '1.0.0'
+	&& $open['theme']['source'] === null && $open['report']['problem'] === null && Theme::report( $site )['stamp'] === Theme::stamp( $site ) && $outputs( $sitePrivate ) !== $seen && $open['report']['built'] > 0 );
+
+// Resting parts, values left out, a part without a group, a path no part of a theme names - the name of which is no text - and a stylesheet changed by hand
+$changed = themeFiles( 'probe-one' );
+$changed['parts/section/part.json'] = $json( [ 'contract' => 'basis@^9.0', 'tokens' => [] ] );
+$changed['parts/probe/part.json'] = $json( [ 'contract' => 'probe@^1.0', 'tokens' => [ 'probe-box.gap' => '120%', 'probe-box.nothing' => '1px' ] ] );
+$changed['parts/cards/part.json'] = $json( [ 'contract' => 'cards@^1.0', 'tokens' => [] ] );
+$changed['theme.json'] = $json( [ 'key' => 'probe-one', 'version' => '1.0.0', 'name' => $words( 'Probe eins', 'Probe one' ), 'description' => $words( 'Ein Theme zum Prüfen.', 'A theme to test.' ), 'brand' => [ 'mode' => 'sideways' ], 'source' => [ 'theme' => 'nino', 'name' => $words( 'Nino', 'Nino' ), 'version' => '1.0.0' ] ] );
+$changed = themeForm( $changed );
+unset( $changed['parts/probe/part.css'], $changed['parts/probe/looks/probe-box.calm.css'], $changed['parts/section/looks/section-wrap.band.css'] );
+$changed['parts/probe/part.json'] = themeForm( [ 'parts/probe/part.json' => $json( [ 'contract' => 'probe@^1.0', 'tokens' => [ 'probe-box.gap' => '120%', 'probe-box.nothing' => '1px' ] ] ) ] )['parts/probe/part.json'];
+$set = Theme::write( $site, array_diff_key( $changed, [ 'parts/section/looks/section-wrap.band.css' => 1 ] ) + [ 'parts/section/looks/section-wrap.band.css' => null, 'parts/probe/part.css' => null, 'parts/probe/looks/probe-box.calm.css' => null ], Theme::stamp( $site ) );
+file_put_contents( $siteCurrent. "/\xff\xfe.txt", 'a name that is no text' );
+file_put_contents( $sitePrivate. '/assets/theme.css', "/* changed by hand */\n" );
+$stale();
+[ $status, $open ] = ninoCall( $site, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+$encoded = json_encode( $open );
+$open = (array) json_decode( (string) $encoded, true );
+check( 'what the build left out is in the answer of the panel, as text it can set: the part that rests with what it asks for and what there is, the value the token does not take and the token there is none of, the part without a group, the path that is no text, the brand and the stylesheet changed by hand',
+	$status === 200 && $encoded !== false && ( $open['report']['resting'][0]['part'] ?? '' ) === 'section' && $open['report']['resting'][0]['why'] === 'version' && $open['report']['resting'][0]['contract'] === 'basis@^9.0' && $open['report']['resting'][0]['have'] === '1.0.0'
+	&& array_column( $open['report']['dropped'], 'why', 'token' ) === [ 'probe-box.nothing' => 'token' ] && $open['report']['absent'] === [ 'cards' ] && $open['report']['brand'] === 'mode' && $open['report']['foreign'] === true && count( $open['report']['skipped'] ) === 1 && $open['report']['more']['skipped'] === 1
+	&& mb_check_encoding( (string) $open['report']['skipped'][0], 'UTF-8' ) === true && $open['theme']['name'] === 'Probe eins' && $open['theme']['source']['key'] === 'nino' && $open['report']['problem'] === null );
+
+// The folder is no theme: the panel names the file, and the theme it shows is the one that is built
+file_put_contents( $siteCurrent. '/theme.json', '{ "key": "probe-one", "version": "one" }' );
+$stale();
+$sheetBefore = md5_file( $sitePrivate. '/assets/theme.css' );
+[ $status, $open ] = ninoCall( $site, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+$open = json_decode( (string) json_encode( $open ), true );
+check( 'a folder that is no theme: the panel names theme.json and says why, the website keeps the output of the last good build', $status === 200 && $open['report']['problem']['path'] === 'theme.json' && $open['report']['problem']['code'] === 'file-version' && $open['report']['problem']['own'] === false && $open['report']['built'] > 0
+	&& $open['theme']['key'] === 'probe-one' && md5_file( $sitePrivate. '/assets/theme.css' ) === $sheetBefore );
+
+check( 'the theme the panel names is the one the website shows: the name and the version of the last good build - not the version the refused theme.json says - and the problem is the one it shows', $open['theme']['name'] === 'Probe eins' && $open['theme']['version'] === '1.0.0' && $open['theme']['source']['key'] === 'nino' && $open['report']['problem']['path'] === 'theme.json' );
+
+// A theme.json changed by hand in its name and a part that makes the folder no theme: the build is refused, and the panel still names the theme of the build
+$handJson = (array) json_decode( (string) file_get_contents( $siteCurrent. '/theme.json' ), true );
+file_put_contents( $siteCurrent. '/theme.json', \Nino\Modules\Theme\Store::form( 'theme.json', (string) json_encode( [ 'key' => 'probe-one', 'version' => '1.0.0', 'name' => 'Renamed by hand', 'description' => 'By hand.' ] ) ) );
+file_put_contents( $siteCurrent. '/parts/section/part.css', ".section-wrap { --brand-line: red; }\n" );
+touch( $siteCurrent. '/parts/section/part.css', time() + 60 );
+clearstatcache();
+[ $status, $open ] = ninoCall( $site, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+$open = json_decode( (string) json_encode( $open ), true );
+check( 'a name changed by hand and a part that is refused: the panel names the theme of the build and not the disk, with no description of the disk, and shows the problem of the refusal', $status === 200 && $open['theme']['name'] === 'Probe eins' && $open['theme']['description'] === '' && $open['report']['problem'] !== null && $open['report']['problem']['path'] !== '' );
+file_put_contents( $siteCurrent. '/theme.json', "{ \"key\": \"probe-one\", \"version\": \"one\" }" );
+file_put_contents( $siteCurrent. '/parts/section/part.css', ".section-wrap { border-top: var(--page-line) solid var(--brand-line); }\n" );
+touch( $siteCurrent. '/parts/section/part.css', time() + 61 );
+clearstatcache();
+$stale();
+ninoCall( $site, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+
+$looksKept = \Nino\Components::looks( $site, 'section-wrap' );
+// The theme.json is taken away by hand: the website keeps what the last build gave it - the sheet in the bundle, the looks - and the panel names the file
+unlink( $siteCurrent. '/theme.json' );
+$stale();
+$sheetBefore = md5_file( $sitePrivate. '/assets/theme.css' );
+themeRestart( $site );
+[ $status, $open ] = ninoCall( $site, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+$open = json_decode( (string) json_encode( $open ), true );
+check( 'the theme.json is gone: the project is still a theme website for the website - the sheet is in the bundle, the looks are the theme\'s, the output is the one of the last build - and the panel names theme.json and shows the theme of that build',
+	Theme::isTheme( $site ) === false && Theme::working( $site ) === true && in_array( Theme::SHEET, \Nino\Html::getAssets( $site, '/.cache/style.css' ), true ) === true && \Nino\Components::looks( $site, 'section-wrap' ) === $looksKept
+	&& md5_file( $sitePrivate. '/assets/theme.css' ) === $sheetBefore && $status === 200 && $open['report']['problem']['path'] === 'theme.json' && $open['theme']['key'] === 'probe-one' && ninoWarnings() === [] );
+
+// No build yet: the panel reads theme.json from the disk
+$first = ninoSandbox( 'theme-first' );
+$firstCurrent = ninoSandboxDir( $first ). '/private/data/theme/current';
+mkdir( $firstCurrent, 0777, true );
+file_put_contents( $firstCurrent. '/theme.json', '{ "key": "first-one", "version": "one", "name": "First" }' );
+
+foreach( [ 'basis', 'design', 'theme' ] as $key )
+	\Nino\Features::activate( $first, $key );
+
+themeRestart( $first );
+ninoUser( $first, 'maker@example.com', [ Theme::PERM ] );
+[ $status, $open ] = ninoCall( $first, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+$open = json_decode( (string) json_encode( $open ), true );
+check( 'where there is no build yet the panel names the theme.json of the disk, and the problem that refused it', $status === 200 && $open['theme']['key'] === 'first-one' && $open['theme']['name'] === 'First' && $open['theme']['version'] === 'one' && $open['report']['built'] === null && $open['report']['problem']['path'] === 'theme.json' );
+
+// A project that is no theme website: the panel says so and has nothing else
+$none = ninoSandbox( 'theme-none' );
+\Nino\Features::activate( $none, 'theme' );
+ninoUser( $none, 'maker@example.com', [ Theme::PERM ] );
+[ $status, $open ] = ninoCall( $none, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+check( 'where there is no working theme the answer has none and no report', $status === 200 && $open === [ 'theme' => null, 'report' => null ] && is_dir( ninoSandboxDir( $none ). '/private/data/theme/live' ) === false );
+ninoUser( $none, 'nobody@example.com', [] );
+[ $status ] = ninoCall( $none, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+check( 'an account without the right is refused', $status === 403 );
+check( 'none of it was a warning', ninoWarnings() === [] );
+
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nM. The output of the working theme: the brand reaches the stylesheet of Design, a missing file is made, a folder that was taken away is said, the words of the panel\n";
+
+$brandFiles = static function( array $files, array $brand ) use ( $json ): array {
+
+	$theme = (array) json_decode( $files['theme.json'], true );
+	$theme['brand'] = $brand;
+	$files['theme.json'] = \Nino\Modules\Theme\Store::form( 'theme.json', (string) json_encode( $theme ) );
+
+	return $files;
+};
+
+$site = ninoSandbox( 'theme-output' );
+$siteDir = ninoSandboxDir( $site );
+$sitePrivate = $siteDir. '/private';
+$siteCurrent = $sitePrivate. '/data/theme/current';
+$brandFile = $sitePrivate. '/assets/brand.css';
+
+foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+	\Nino\Features::activate( $site, $key );
+
+themeRestart( $site );
+ninoWarnings();
+$set = themePut( $site, $brandFiles( themeFiles( 'probe-one' ), [ 'color-1' => '#9a4b1d', 'mode' => 'dark' ] ) );
+check( 'a theme is put into a project that was no theme website: the first build has Design build its stylesheet of the brand, with the suggestion of the theme although the hook of the website was not there when the build began', $set['problem'] === null
+	&& is_file( $brandFile ) === true && str_contains( (string) file_get_contents( $brandFile ), '#9a4b1d' ) === true );
+
+themeRestart( $site );
+ninoUser( $site, 'maker@example.com', [ Theme::PERM ] );
+$brandMtime = filemtime( $brandFile );
+ninoVisit( $site, '/_admin' );
+check( 'a request of the workbench that has nothing to build leaves the stylesheet of the brand alone', filemtime( $brandFile ) === $brandMtime && md5_file( $brandFile ) === md5( (string) file_get_contents( $brandFile ) ) );
+
+$set = Theme::write( $site, $brandFiles( themeFiles( 'probe-one' ), [ 'color-1' => '#112233', 'mode' => 'dark' ] ), Theme::stamp( $site ) );
+$css = (string) file_get_contents( $brandFile );
+check( 'the brand of theme.json is written: the stylesheet of the brand has the new colour at once, and not the old one', $set['problem'] === null && str_contains( $css, '#112233' ) === true && str_contains( $css, '#9a4b1d' ) === false );
+
+$theme = (array) json_decode( (string) file_get_contents( $siteCurrent. '/theme.json' ), true );
+$theme['brand']['color-1'] = '#223344';
+file_put_contents( $siteCurrent. '/theme.json', \Nino\Modules\Theme\Store::form( 'theme.json', (string) json_encode( $theme ) ) );
+touch( $siteCurrent. '/theme.json', time() + 20 );
+clearstatcache();
+ninoVisit( $site, '/' );
+check( 'the brand of theme.json was changed by hand: a visitor\'s request does not have Design build', str_contains( (string) file_get_contents( $brandFile ), '#223344' ) === false );
+ninoVisit( $site, '/_admin' );
+check( 'and the next request of the workbench does', str_contains( (string) file_get_contents( $brandFile ), '#223344' ) === true && ninoWarnings() === [] );
+
+// The output is three files; a visitor builds only where the stylesheet is not there, and the next request of the workbench makes the others
+$looksFile = $sitePrivate. '/data/theme/live/looks.php';
+$reportFile = $sitePrivate. '/data/theme/live/report.php';
+$sheetFile = $sitePrivate. '/assets/theme.css';
+$partCss = $siteCurrent. '/parts/probe/part.css';
+unlink( $looksFile );
+file_put_contents( $partCss, (string) file_get_contents( $partCss ). ".probe-box { margin: 3px; }\n" );
+touch( $partCss, time() + 30 );
+clearstatcache();
+$sheetBytes = (string) file_get_contents( $sheetFile );
+$reportStamp = Theme::report( $site )['stamp'];
+ninoVisit( $site, '/legal' );
+clearstatcache();
+check( 'the looks are gone and a part was changed by hand: the request of a visitor writes nothing - no looks.php, the stylesheet as it was, the report of the stamp it had', is_file( $looksFile ) === false && (string) file_get_contents( $sheetFile ) === $sheetBytes
+	&& Theme::report( $site )['stamp'] === $reportStamp && Theme::stamp( $site ) !== $reportStamp );
+unlink( $reportFile );
+ninoVisit( $site, '/legal' );
+check( 'the report is gone as well: the request of a visitor makes neither', is_file( $reportFile ) === false && is_file( $looksFile ) === false && (string) file_get_contents( $sheetFile ) === $sheetBytes );
+ninoVisit( $site, '/_admin' );
+clearstatcache();
+check( 'the request of the workbench by an account builds: looks.php and the report are there, the report is of the folder as it is, and the change by hand is in the stylesheet', is_file( $looksFile ) === true && is_file( $reportFile ) === true && Theme::report( $site )['stamp'] === Theme::stamp( $site )
+	&& str_contains( (string) file_get_contents( $sheetFile ), 'margin: 3px' ) === true && Theme::report( $site )['problem'] === null );
+$seen = [ md5_file( $looksFile ), md5_file( $reportFile ), md5_file( $sheetFile ) ];
+ninoVisit( $site, '/legal' );
+check( 'the next request of a visitor finds all three and writes nothing', $seen === [ md5_file( $looksFile ), md5_file( $reportFile ), md5_file( $sheetFile ) ] );
+unlink( $looksFile );
+ninoVisit( $site, '/_admin' );
+check( 'a request of the workbench makes a missing looks.php', is_file( $looksFile ) === true );
+unlink( $looksFile );
+[ $status, $open ] = ninoCall( $site, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+check( 'and so does the panel when it opens', $status === 200 && is_file( $looksFile ) === true && isset( \Nino\Components::looks( $site, 'section-wrap' )['looks'] ) === true );
+check( 'none of it was a warning', ninoWarnings() === [] );
+
+// The stylesheet is later than it was, whatever the clock of the disk says
+$changed = themeFiles( 'probe-one' );
+$changed = $brandFiles( $changed, [ 'color-1' => '#223344', 'mode' => 'dark' ] );
+$changed['parts/probe/part.css'] = ".probe-box { padding: 5px; }\n";
+touch( $sheetFile, time() + 500 );
+clearstatcache();
+$pushed = filemtime( $sheetFile );
+$set = Theme::write( $site, $changed, Theme::stamp( $site ) );
+clearstatcache();
+check( 'a stylesheet whose time is ahead of the clock is given a later time by the build that replaces it, so that the bundle of the site is rebuilt', $set['problem'] === null && str_contains( (string) file_get_contents( $sheetFile ), 'padding: 5px' ) === true && filemtime( $sheetFile ) > $pushed );
+
+// A write does not go through a link
+$outside = sys_get_temp_dir(). '/nino-theme-outside-'. bin2hex( random_bytes( 4 ) );
+mkdir( $outside );
+symlink( $outside, $siteCurrent. '/parts/cards' );
+$withCards = Theme::current( $site )['files'];
+$set = Theme::write( $site, [ 'parts/cards/part.json' => $json( [ 'contract' => 'cards@^1.0', 'tokens' => [] ] ) ], Theme::stamp( $site ) );
+check( 'a file below a folder that is a link is refused as a path, and nothing is written through the link', ( $set['problem']['code'] ?? '' ) === 'path' && scandir( $outside ) === [ '.', '..' ] );
+unlink( $siteCurrent. '/parts/cards' );
+rmdir( $outside );
+
+// A map with nothing in it is a map
+$form = \Nino\Modules\Theme\Store::form( 'parts/section/part.json', '{"contract":"basis@^1.0","tokens":{},"standard":{},"looks":{"section-wrap":{}}}' );
+$theme = \Nino\Modules\Theme\Store::form( 'theme.json', '{"key":"probe","version":"1.0.0","name":"P","description":"D","brand":{}}' );
+check( 'the form of a file keeps an empty map a map: tokens, standard, looks and brand are objects, not lists', str_contains( $form, '"tokens": {}' ) === true && str_contains( $form, '"standard": {}' ) === true && str_contains( $form, '"section-wrap": {}' ) === true && str_contains( $theme, '"brand": {}' ) === true );
+
+// The standard look is the one a theme names, and none where it names none
+$asked = [ 'name' => 'section-wrap', 'looks' => [ 'regular' ], 'standard' => 'card', 'labels' => [] ];
+$partFile = (array) json_decode( (string) file_get_contents( $siteCurrent. '/parts/section/part.json' ), true );
+$withStandard = Theme::looks( $site, $asked )['standard'];
+unset( $partFile['standard'] );
+$set = Theme::write( $site, [ 'parts/section/part.json' => $json( $partFile ) ], Theme::stamp( $site ) );
+check( 'a theme that adds a look and names no standard leaves the standard that was chosen before it; one that names a standard sets it', $withStandard === 'band' && $set['problem'] === null && Theme::looks( $site, $asked )['standard'] === 'card'
+	&& array_key_exists( 'band', Theme::looks( $site, $asked )['labels'] ) === true && Theme::looks( $site, [ 'name' => 'probe-box' ] + $asked )['standard'] === 'soft' && array_key_exists( 'standard', ( include $looksFile )['section-wrap'] ) === false );
+
+// A report that prints says nothing to the page
+file_put_contents( $reportFile, '<?php echo "noise"; return '. var_export( Theme::report( $site ), true ). ';' );
+ob_start();
+$read = Theme::report( $site );
+$said = ob_get_clean();
+check( 'a report.php that prints is read and prints nothing', $said === '' && ( $read['stamp'] ?? '' ) !== '' );
+ninoVisit( $site, '/_admin' );
+ninoWarnings();
+
+// The folder is taken away after a good build: the output stays, and the report and the panel say so
+$away = $sitePrivate. '/data/theme/current-away';
+$sheetBytes = (string) file_get_contents( $sheetFile );
+rename( $siteCurrent, $away );
+ninoVisit( $site, '/_admin' );
+$report = Theme::report( $site );
+check( 'the folder of the working theme is taken away: the report says so with the build that is live, and the output is as it was', in_array( $report['problem']['code'] ?? '', [ 'empty', 'unreadable' ], true ) === true && ( $report['built']['at'] ?? 0 ) > 0
+	&& (string) file_get_contents( $sheetFile ) === $sheetBytes && is_file( $looksFile ) === true && Theme::working( $site ) === true );
+$locale = static function( string $name ) use ( &$site ): void {
+	\Nino\Runtime::setSessionValue( $site, './admin/locale', $name );
+};
+$locale( 'de_DE' );
+[ $status, $open ] = ninoCall( $site, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+$open = json_decode( (string) json_encode( $open ), true );
+check( 'the panel names the problem, with the words of the panel for it, and shows the theme of the build that is live', $status === 200 && $open['theme']['key'] === 'probe-one' && $open['report']['problem']['own'] === true && $open['report']['problem']['message'] === '' && in_array( $open['report']['problem']['code'], [ 'empty', 'unreadable' ], true ) === true );
+$asked = (string) file_get_contents( __DIR__. '/../text/de_DE.php' );
+check( 'the panel has a sentence of its own for it in German and in English', str_contains( $asked, '[[/_admin/theme/why/'. $open['report']['problem']['code']. ']]' ) === true && str_contains( (string) file_get_contents( __DIR__. '/../text/en_US.php' ), '[[/_admin/theme/why/'. $open['report']['problem']['code']. ']]' ) === true );
+rename( $away, $siteCurrent );
+touch( $siteCurrent. '/theme.json', time() + 30 );
+clearstatcache();
+ninoVisit( $site, '/_admin' );
+check( 'the folder is back: the next request of the workbench builds, and the report holds no problem', Theme::report( $site )['problem'] === null && Theme::report( $site )['stamp'] === Theme::stamp( $site ) );
+check( 'none of it was a warning', ninoWarnings() === [] );
+
+
+// The brand is the one of the output the visitors see, whatever the folder holds at the moment
+$goodBrand = (string) file_get_contents( $brandFile );
+$theme223 = '#223344';
+$away = $sitePrivate. '/data/theme/current-away';
+rename( $siteCurrent, $away );
+\Nino\Modules\Design::build( $site );
+check( 'a build of Design while the folder of the theme is gone - a save of the Design panel - keeps the brand of the theme in brand.css: the suggestion is the one of the last good build', Theme::brand( $site )['color-1'] === $theme223 && (string) file_get_contents( $brandFile ) === $goodBrand );
+rename( $away, $siteCurrent );
+file_put_contents( $siteCurrent. '/theme.json', '{ "key": "probe-one", "version": "one" }' );
+\Nino\Modules\Design::build( $site );
+check( 'and while its theme.json is broken', (string) file_get_contents( $brandFile ) === $goodBrand );
+$changedFiles = $brandFiles( themeFiles( 'probe-one' ), [ 'color-1' => '#223344', 'mode' => 'dark' ] );
+\Nino\Filesystem::putFileContent( $site, \Nino\Modules\Design::VALUES, [ 'text' => 'large' ] );
+\Nino\Modules\Design::build( $site );
+file_put_contents( $siteCurrent. '/theme.json', $changedFiles['theme.json'] );
+touch( $siteCurrent. '/theme.json', time() + 60 );
+clearstatcache();
+ninoVisit( $site, '/_admin' );
+check( 'the folder is as it was: the build that follows leaves brand.css with the theme\'s colour, and the values of the project stay', str_contains( (string) file_get_contents( $brandFile ), $theme223 ) === true && str_contains( (string) file_get_contents( $brandFile ), '--brand-scale-text' ) === true && Theme::report( $site )['problem'] === null );
+\Nino\Filesystem::putFileContent( $site, \Nino\Modules\Design::VALUES, [] );
+\Nino\Modules\Design::build( $site );
+
+// Design that cannot build is asked afresh by the next check of the workbench
+unlink( $brandFile );
+mkdir( $brandFile );
+$set = Theme::write( $site, $brandFiles( themeFiles( 'probe-one' ), [ 'color-1' => '#445566', 'mode' => 'dark' ] ), Theme::stamp( $site ) );
+check( 'a brand that Design could not build is said in the report: handed is false, and the theme is built', $set['problem'] === null && ( Theme::report( $site )['handed'] ?? null ) === false && Theme::report( $site )['stamp'] === Theme::stamp( $site ) );
+ninoVisit( $site, '/legal' );
+check( 'a request of a visitor does not ask Design', is_dir( $brandFile ) === true && ( Theme::report( $site )['handed'] ?? null ) === false );
+rmdir( $brandFile );
+ninoVisit( $site, '/_admin' );
+check( 'the next request of the workbench asks Design, which builds the brand of the theme, and the report says it was handed', is_file( $brandFile ) === true && str_contains( (string) file_get_contents( $brandFile ), '#445566' ) === true && ( Theme::report( $site )['handed'] ?? null ) === true );
+$seen = md5_file( $brandFile );
+$mtime = filemtime( $brandFile );
+ninoVisit( $site, '/_admin' );
+check( 'and the one after it asks nothing', filemtime( $brandFile ) === $mtime && md5_file( $brandFile ) === $seen );
+check( 'none of it was a warning', ninoWarnings() === [] );
+
+// The words of the panel: the sentence of the kernel is English, and is said in an English panel only
+file_put_contents( $siteCurrent. '/theme.json', '{ "key": "probe-one", "version": "one" }' );
+touch( $siteCurrent. '/theme.json', time() + 40 );
+clearstatcache();
+$locale( 'de_DE' );
+[ , $open ] = ninoCall( $site, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+$german = json_decode( (string) json_encode( $open ), true )['report']['problem'];
+$locale( 'en_US' );
+[ , $open ] = ninoCall( $site, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+$english = json_decode( (string) json_encode( $open ), true )['report']['problem'];
+check( 'a problem the kernel names is said with its file and its code in a German panel, and with the English sentence of the log in an English one', $german['path'] === 'theme.json' && $german['code'] === 'file-version' && $german['own'] === false && $german['message'] === ''
+	&& $english['message'] !== '' && $english['code'] === 'file-version' );
+check( 'none of it was a warning', ninoWarnings() === [] );
+
+
+ninoDone( $appData );

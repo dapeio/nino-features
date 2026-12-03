@@ -6,7 +6,7 @@ declare(strict_types=1);
  *								the catalogue.json that lists them in format 2 - what
  *								\Nino\Catalogue in Nino fetches, verifies and installs from.
  *								A package is a feature (features/<Name>/, exactly the directory
- *								that lands below a project's features/) or a theme (themes/<key>/);
+ *								that lands below a project's features/) or a theme (theme/<key>/);
  *								the archive of a theme holds the folder of its key. Every package is read
  *								through the kernel of a Nino checkout first, with the function
  *								that installs it - \Nino\Packages::check() over the files, in
@@ -226,7 +226,7 @@ function tarOf( string $directory, array $entries, array $files ): string {
  *	files it was built from. Nothing is written
  *
  *	@param		string		$kind					One of \Nino\Packages::KINDS
- *	@param		string		$label				What the package is called in a sentence, 'themes/craft'
+ *	@param		string		$label				What the package is called in a sentence, 'theme/craft'
  *	@param		array			$entries			path => whether it is a directory, as packageCollect() answers
  *	@param		array			$files				path => bytes of the files among them
  *	@param		string		$directory		The one top-level directory of the archive
@@ -242,10 +242,12 @@ function buildArchive( string $kind, string $label, array $entries, array $files
 	if( strlen( $packed ) > \Nino\Catalogue::ARCHIVE_BYTES[$kind] )
 		fail( $label. ' is '. strlen( $packed ). ' bytes packed, the kernel accepts at most '. \Nino\Catalogue::ARCHIVE_BYTES[$kind] );
 
-	// The limits the kernel reads it by, as \Nino\Catalogue::_place() gives them
+	// The limits the kernel reads it by, as \Nino\Catalogue::_place() gives them: the entries of an archive are the folders and the files, so the bound is
+	// \Nino\Packages::entries(), not the number of files
 	$limits	= \Nino\Packages::LIMITS[$kind];
+	$bound = \Nino\Packages::entries( $kind );
 	$each		= $kind === \Nino\Packages::FEATURE ? $limits['bytes'] : \Nino\Blocks::MAX_PICTURE;
-	$back		= \Nino\Archive::read( $packed, $directory, $limits['files'], $each, $limits['bytes'] );
+	$back		= \Nino\Archive::read( $packed, $directory, $bound, $each, $limits['bytes'] );
 
 	if( is_string( $back ) === true ) {
 
@@ -253,7 +255,7 @@ function buildArchive( string $kind, string $label, array $entries, array $files
 		$named = '';
 
 		foreach( $files as $path => $bytes )
-			if( \Nino\Archive::read( (string) gzencode( tarOf( $directory, [ $path => false ], $files ) ), $directory, $limits['files'], $each, $limits['bytes'] ) === $back ) {
+			if( \Nino\Archive::read( (string) gzencode( tarOf( $directory, [ $path => false ], $files ) ), $directory, $bound, $each, $limits['bytes'] ) === $back ) {
 				$named = '/'. $path;
 				break;
 			}

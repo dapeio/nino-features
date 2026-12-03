@@ -3,12 +3,12 @@ declare(strict_types=1);
 
 /**
  *	Nino features
- *	websitestart-smoke.php	Test of the feature Website start with real requests: a project is set up by the steps of the setup wizard - Setup::apiApply,
+ *	theme-pages-smoke.php	Test of the start pages of the feature Theme with real requests: a project is set up by the steps of the setup wizard - Setup::apiApply,
  *													the account, the application's features one after the other through the Applications step (\Nino\Applications::place(), against an
- *													index of this run's own, signed and served by the stub of the client, made of the folders of Basis and of this feature), and
+ *													index of this run's own, signed and served by the stub of the client, made of the folders of Basis, Design and this feature), and
  *													Finish::apiComplete - and the pages are drawn by requests.
  *
- *														A. an application that provides the start page (Basis and Website start): the pages of the unit are the project's, the wizard writes
+ *														A. an application that provides the start page (Basis, Design and Theme): the pages of the unit are the project's, the wizard writes
  *														   no page of its own beside them, and the pages are drawn byte for byte as the Basis fixtures (fixtures/basis/starter/drawn/) hold
  *														   them - the only differences those of the way the project was set up, named in the test: the version of the bundles, and the list of
  *														   languages in the footer where the project has one language
@@ -17,8 +17,8 @@ declare(strict_types=1);
  *														   is rebuilt, the pages draw as they did - and where the project lacks a page, that page and no other is added
  *														D. switched off and removed: templates, words, routes and menus stay, and the pages draw as they did
  *
- *	Usage: php features/WebsiteStart/tests/websitestart-smoke.php
- *	       NINO_ROOT=../nino php features/WebsiteStart/tests/websitestart-smoke.php
+ *	Usage: php features/Theme/tests/theme-pages-smoke.php
+ *	       NINO_ROOT=../nino php features/Theme/tests/theme-pages-smoke.php
  */
 
 $root		= realpath( getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 ) ) ?: ( getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 ) );
@@ -36,7 +36,7 @@ if( is_file( $source. '/Basis/feature.php' ) === false || is_file( $source. '/Ba
 }
 
 // The features directory of this run: what the wizard places lands here and nowhere in the repository
-$work = sys_get_temp_dir(). '/nino-websitestart-smoke-'. bin2hex( random_bytes( 6 ) );
+$work = sys_get_temp_dir(). '/nino-theme-pages-smoke-'. bin2hex( random_bytes( 6 ) );
 mkdir( $work. '/project-features', 0700, true );
 define( 'NINO_FEATURES_DIR', $work. '/project-features' );
 
@@ -109,7 +109,7 @@ function wsArchive( string $base ): string {
 $remote = [];
 $entries = [];
 
-foreach( [ 'Basis', basename( $here ) ] as $folder ) {
+foreach( [ 'Basis', 'Design', basename( $here ) ] as $folder ) {
 
 	$manifest = (array) ( static fn( string $path ): mixed => include $path )( $source. '/'. $folder. '/feature.php' );
 	$bytes = wsArchive( $source. '/'. $folder );
@@ -120,7 +120,7 @@ foreach( [ 'Basis', basename( $here ) ] as $folder ) {
 }
 
 // The application of the run: what the application Website says of the start page and of these two features
-$application = [ 'key' => 'start', 'name' => [ 'en_US' => 'Start', 'de_DE' => 'Start' ], 'description' => [ 'en_US' => 'A start', 'de_DE' => 'Ein Start' ], 'features' => [ 'basis', 'websitestart' ], 'next' => null, 'start' => 'own' ];
+$application = [ 'key' => 'start', 'name' => [ 'en_US' => 'Start', 'de_DE' => 'Start' ], 'description' => [ 'en_US' => 'A start', 'de_DE' => 'Ein Start' ], 'features' => [ 'basis', 'design', 'theme' ], 'next' => null, 'start' => 'own' ];
 $json = ninoCatalogue( $entries, [ $application ] );
 openssl_sign( $json, $signature, $privateKey, OPENSSL_ALGO_SHA256 );
 $remote[\Nino\Catalogue::DEFAULT_URL] = $json;
@@ -140,7 +140,7 @@ $project = static function( array $locales ) use ( &$remote, $publicKey ): array
 	foreach( glob( NINO_FEATURES_DIR. '/*', GLOB_ONLYDIR ) ?: [] as $featureDir )
 		\Nino\Filesystem::removeDir( $featureDir );
 
-	$app = ninoSandbox( 'websitestart' );
+	$app = ninoSandbox( 'theme-pages' );
 	$dir = ninoSandboxDir( $app );
 	$app['/nino/dir']								= '';
 	$app['/nino/locales/available']	= $locales;
@@ -397,7 +397,28 @@ function wsTree( string $base ): array {
 	return $tree;
 }
 
+/**
+ *	The files of a folder, relative path => md5, none where there is no folder
+ *
+ *	@param		string		$base
+ *
+ *	@return 	array
+ */
+function wsFolder( string $base ): array {
+
+	$tree = [];
+
+	foreach( is_dir( $base ) === true ? new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $base, \FilesystemIterator::SKIP_DOTS ) ) : [] as $file )
+		if( $file->isFile() === true )
+			$tree[substr( $file->getPathname(), strlen( $base ) )] = md5_file( $file->getPathname() );
+
+	ksort( $tree );
+
+	return $tree;
+}
+
 $locales = [ 'de_DE', 'en_US' ];
+$unitTheme = wsFolder( $unitDir. '/data/theme/start' );
 
 // --- A. The application provides the start page ------------------------------------------------------------------
 
@@ -407,7 +428,7 @@ $app = $project( $locales );
 $dir = ninoSandboxDir( $app );
 [ $status, , $placed ] = wsWizard( $app, [ 'start' ] );
 
-check( 'Basis and Website start are placed and switched on, one after the other, and the end of the wizard answers 200', $status === 200 && array_keys( $placed ) === [ 'basis', 'websitestart' ]
+check( 'Basis, Design and Theme are placed and switched on, one after the other, and the end of the wizard answers 200', $status === 200 && array_keys( $placed ) === [ 'basis', 'design', 'theme' ]
 	&& array_filter( $placed, static fn( array $result ): bool => $result[0] !== 200 || ( $result[1]['placed'] ?? false ) !== true || ( $result[1]['activated'] ?? false ) !== true ) === [] );
 
 $routes = wsRoutes( $app );
@@ -418,6 +439,10 @@ check( 'the pages are the unit\'s: its three routes and no other page route, its
 	wsPageRoutes( $routes ) === [ 'GET://', 'GET://contact', 'GET://404' ] && array_map( static fn( string $key ): array => array_diff_key( $routes[$key], [ 'navs' => 1 ] ), [ 'GET://', 'GET://contact', 'GET://404' ] ) === array_map( static fn( string $key ): array => array_diff_key( $unit['routes'][$key], [ 'navs' => 1 ] ), [ 'GET://', 'GET://contact', 'GET://404' ] )
 	&& $projectTemplates === array_map( static fn( string $name ): string => (string) file_get_contents( $unitDir. '/templates/'. $name ), $unit['templates'] )
 	&& str_contains( (string) file_get_contents( $dir. '/private/templates/frame-header.tpl' ), '[header-wrap' ) === true );
+
+check( 'the end of the wizard leaves the theme Nino as a delivery, the folder of the unit byte for byte, and no working theme', $unitTheme !== [] && wsFolder( $dir. '/private/data/theme/start' ) === $unitTheme && file_exists( $dir. '/private/data/theme/current' ) === false );
+wsVisit( $dir, 'en', '/' );
+check( 'the first request of a visitor makes it the working theme of the project: the folder of the unit, every file byte for byte, not a file of it missing, the delivery is gone and the request built the stylesheet of the theme', wsFolder( $dir. '/private/data/theme/current' ) === $unitTheme && file_exists( $dir. '/private/data/theme/start' ) === false && is_file( $dir. '/private/assets/theme.css' ) === true );
 
 check( 'the unit ran before the end of the wizard and in the languages the project has: the 404 page it brings is the one that answers, and the words of its pages are in both languages\' files',
 	( $routes['GET://404']['statusCode'] ?? 0 ) === 404 && isset( \Nino\Filesystem::getFileContent( $app, '/text/de_DE.php', [] )['[[/_nino/webpage/home/name]]'], \Nino\Filesystem::getFileContent( $app, '/text/en_US.php', [] )['[[/_nino/webpage/home/name]]'] ) === true );
@@ -480,7 +505,6 @@ $built['./nino/filesystem/path'] = $root;
 $bundle = (string) @file_get_contents( \Nino\Filesystem::path( $built, '/.cache/style.css' ) );
 check( 'the style bundle of a site whose start page the application provides holds the standard parts of Basis and no rule of the starter site of the kernel: no .site-header, .site-nav, .site-footer, .footer-cols, .hero or .brand',
 	str_contains( $bundle, '.header-wrap' ) === true && array_filter( [ '.site-header', '.site-nav', '.site-footer', '.footer-cols', '.hero', '.brand' ], static fn( string $selector ): bool => str_contains( $bundle, $selector ) === true ) === [] );
-check( 'the category is content, the first the rules of the catalogue give it: the feature brings content and touches no personal data of its own', ( \Nino\Features::manifest( $here ) ?? [] )['category'] === 'content' );
 
 // --- B. One language ----------------------------------------------------------------------------------------------
 
@@ -539,7 +563,7 @@ function wsProject( array &$app ): array {
 }
 
 /**
- *	Basis switched on as the Features panel does it, then a snapshot of the project, then Website start installed and switched on - so that what is compared is what the feature did and what Basis brings is not
+ *	Basis switched on as the Features panel does it, then a snapshot of the project, then the feature Theme installed and switched on - so that what is compared is what the feature did and what Basis brings is not
  *
  *	@param		array 		&$app
  *	@param		string		$dir
@@ -550,6 +574,7 @@ function wsProject( array &$app ): array {
 function wsSwitchOn( array &$app, string $dir, array $uris ): array {
 
 	\Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'basis' );
+	\Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'design' );
 	unset( $app['./nino/features/all'] );
 	$before = wsProject( $app );
 	$visitsBefore = [];
@@ -557,9 +582,9 @@ function wsSwitchOn( array &$app, string $dir, array $uris ): array {
 	foreach( $uris as $uri )
 		$visitsBefore[$uri] = wsVisit( $dir, 'de_DE', $uri );
 
-	\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'websitestart', '1.0.0' );
+	\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'theme', '1.0.0' );
 	$report = null;
-	$result = \Nino\Features::activate( $app, 'websitestart', [], $report );
+	$result = \Nino\Features::activate( $app, 'theme', [], $report );
 	unset( $app['./nino/features/all'] );
 	$visitsAfter = [];
 
@@ -579,9 +604,11 @@ $htmlHome = (string) file_get_contents( $dir. '/private/templates/page-home.tpl'
 $ignored = ninoWarnings();
 
 check( 'the project has the starter pages of the kernel: html, no component of Basis in them', str_contains( $htmlHome, 'section-wrap' ) === false && wsPageRoutes( wsRoutes( $app ) ) === [ 'GET://', 'GET://contact', 'GET://404' ] );
-check( 'Website start is switched on in a project that has pages, and the unit places nothing: no route, template, word, picture place or file - the project and the pages it draws are what they were, and the report says it was left out',
+check( 'the feature Theme is switched on in a project that has pages, and the unit places nothing: no route, template, word, picture place or file - the project and the pages it draws are what they were, and the report says it was left out',
 	$result === true && $projectBefore === $projectAfter && $pagesBefore === $pagesAfter && $sameStatus === true && ( $report['skipped'] ?? '' ) === 'pages' && array_sum( array_column( array_filter( (array) $report, 'is_array' ), 'added' ) ) === 0
-	&& in_array( '\\Nino\\Modules\\WebsiteStart', (array) ( \Nino\Filesystem::getFileContent( $app, '/config.php', [] )['/nino/modules'] ?? [] ), true ) === true );
+	&& in_array( '\\Nino\\Modules\\Theme', (array) ( \Nino\Filesystem::getFileContent( $app, '/config.php', [] )['/nino/modules'] ?? [] ), true ) === true );
+
+check( 'a project that has pages gets no working theme from the unit: there is no folder of a theme', is_dir( $dir. '/private/data/theme' ) === false );
 
 // A project with pages of its own under other keys, a menu of its own and no header and no footer
 $app = $project( [ 'de_DE' ] );
@@ -617,11 +644,11 @@ wsWizard( $app, [ 'start' ] );
 	return $content;
 } );
 $app['/nino/http/routes'] = wsRoutes( $app );
-\Nino\Features::activate( $app, 'websitestart', [], $report, true );
-\Nino\Features::deactivate( $app, 'websitestart' );
-\Nino\Features::activate( $app, 'websitestart' );
+\Nino\Features::activate( $app, 'theme', [], $report, true );
+\Nino\Features::deactivate( $app, 'theme' );
+\Nino\Features::activate( $app, 'theme' );
 unset( $app['./nino/features/all'] );
-[ $statusPanel, $bodyPanel ] = array_slice( ninoCall( $app, [ \Nino\Modules\Features\Admin::class, 'apiReapply' ], [ 'key' => 'websitestart' ] ), 0, 2 );
+[ $statusPanel, $bodyPanel ] = array_slice( ninoCall( $app, [ \Nino\Modules\Features\Admin::class, 'apiReapply' ], [ 'key' => 'theme' ] ), 0, 2 );
 
 check( 'a project that has deleted its contact page keeps it deleted - switched on a second time, off and on, and applied from the panel - and the panel says that nothing was placed because the project has pages',
 	isset( wsRoutes( $app )['GET://contact'] ) === false && isset( wsRoutes( $app )['GET://'] ) === true && ( $report['skipped'] ?? '' ) === 'pages' && ( $bodyPanel['applied']['skipped'] ?? '' ) === 'pages' && $statusPanel === 200 );
@@ -632,16 +659,19 @@ $dir = ninoSandboxDir( $app );
 $none = wsRoutes( $app );
 ninoCall( $app, [ \Nino\Install\Install::class, 'handlePost' ], [], 'applications/list' );
 \Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'basis' );
+\Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'design' );
 unset( $app['./nino/features/all'] );
-\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'websitestart', '1.0.0' );
+\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'theme', '1.0.0' );
 $report = null;
-$result = \Nino\Features::activate( $app, 'websitestart', [], $report );
+$result = \Nino\Features::activate( $app, 'theme', [], $report );
 unset( $app['./nino/features/all'] );
 [ $statusHome, $home ] = wsVisit( $dir, 'de_DE', '/' );
 
 check( 'a project without a page, which has switched the feature on in the Features panel, has the whole start of a site: its three routes, its five templates, the picture place, and the start page is drawn from components under one header',
 	$result === true && wsPageRoutes( wsRoutes( $app ) ) === [ 'GET://', 'GET://contact', 'GET://404' ] && wsPageRoutes( $none ) === [] && ( $report['skipped'] ?? '' ) === '' && $report['routes']['added'] === 3 && $report['templates']['added'] === 5
 	&& isset( \Nino\Filesystem::getFileContent( $app, '/config.php', [] )['/nino/html/images']['/template/page-home/hero/background'] ) === true && $statusHome === 200 && substr_count( $home, '<header' ) === 1 && substr_count( $home, 'class="header-nav-list"' ) === 1 );
+
+check( 'a project without a page gets the working theme with the pages: the folder of the unit, byte for byte', wsFolder( $dir. '/private/data/theme/current' ) === $unitTheme );
 
 // A project that has only a 404 page - what an application that provides a start page and brings none leaves behind - has not begun a site: the whole start is placed, the 404 page it has stays the project's
 $app = $project( $locales );
@@ -654,10 +684,11 @@ file_put_contents( $dir. '/private/templates/page-404.tpl', '<main><h1>Mein 404<
 $app['/nino/http/routes'] = wsRoutes( $app );
 ninoCall( $app, [ \Nino\Install\Install::class, 'handlePost' ], [], 'applications/list' );
 \Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'basis' );
+\Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'design' );
 unset( $app['./nino/features/all'] );
-\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'websitestart', '1.0.0' );
+\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'theme', '1.0.0' );
 $report = null;
-$result = \Nino\Features::activate( $app, 'websitestart', [], $report );
+$result = \Nino\Features::activate( $app, 'theme', [], $report );
 unset( $app['./nino/features/all'] );
 $routesOnly404 = wsRoutes( $app );
 [ $statusStart, $start ] = wsVisit( $dir, 'de_DE', '/' );
@@ -682,7 +713,7 @@ foreach( $locales as $locale )
 
 $treeOn = wsTree( $dir );
 $refused = \Nino\Features::deactivate( $app, 'basis' );
-$off = \Nino\Features::deactivate( $app, 'websitestart' );
+$off = \Nino\Features::deactivate( $app, 'theme' );
 $modules = (array) ( \Nino\Filesystem::getFileContent( $app, '/config.php', [] )['/nino/modules'] ?? [] );
 $redrawn = [];
 
@@ -696,12 +727,12 @@ foreach( $visitsOn as $label => [ $statusOn, $bodyOn ] ) {
 }
 
 $treeOff = wsTree( $dir );
-check( 'Basis is not switched off while Website start is on, and Website start is: its class leaves the list of modules and nothing else changes - not a template, not a word, not a route, not a picture', is_string( $refused ) === true
-	&& $off === true && in_array( '\\Nino\\Modules\\WebsiteStart', $modules, true ) === false && in_array( '\\Nino\\Modules\\Basis', $modules, true ) === true
+check( 'Basis is not switched off while the feature Theme is on, and the feature Theme is: its class leaves the list of modules and nothing else changes - not a template, not a word, not a route, not a picture', is_string( $refused ) === true
+	&& $off === true && in_array( '\\Nino\\Modules\\Theme', $modules, true ) === false && in_array( '\\Nino\\Modules\\Basis', $modules, true ) === true
 	&& array_diff_key( $treeOn, $treeOff, [ '/private/config.php' => 1 ] ) === [] && array_diff_key( $treeOff, $treeOn ) === [] && array_diff( $treeOn, $treeOff ) === [ '/private/config.php' => $treeOn['/private/config.php'] ] );
 check( 'the pages are drawn as they were, in both languages, with the feature off'. ( $redrawn === [] ? '' : ' - '. implode( ', ', $redrawn ) ), $redrawn === [] );
 
-$removed = \Nino\Features::remove( $app, 'websitestart' );
+$removed = \Nino\Features::remove( $app, 'theme' );
 $routesRemoved = wsRoutes( $app );
 $redrawn = [];
 
@@ -715,8 +746,10 @@ foreach( $visitsOn as $label => [ $statusOn, $bodyOn ] ) {
 }
 
 check( 'removed, its folder is gone and the pages stay the project\'s: templates, words, routes with their menus and the picture place are still there, and the pages are drawn as they were',
-	$removed === true && is_dir( NINO_FEATURES_DIR. '/WebsiteStart' ) === false && wsPageRoutes( $routesRemoved ) === [ 'GET://', 'GET://contact', 'GET://404' ] && ( $routesRemoved['GET://contact']['navs'] ?? [] ) === [ 'main' => 2, 'footer' => 2 ]
+	$removed === true && is_dir( NINO_FEATURES_DIR. '/Theme' ) === false && wsPageRoutes( $routesRemoved ) === [ 'GET://', 'GET://contact', 'GET://404' ] && ( $routesRemoved['GET://contact']['navs'] ?? [] ) === [ 'main' => 2, 'footer' => 2 ]
 	&& wsTree( $dir ) === $treeOff && $redrawn === [] );
+
+check( 'the working theme stays with the pages when the feature is off and when it is removed: the folder of the unit, byte for byte', wsFolder( $dir. '/private/data/theme/current' ) === $unitTheme );
 
 $empty = [];
 ninoDone( $empty );

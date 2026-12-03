@@ -1,0 +1,49 @@
+@layer nino.system, nino.tool, nino.local;
+
+/**
+ *	Nino features
+ *	admin.css		What the panel of the Theme feature needs beyond the design system in
+ *							_admin/assets/style.css: the list of the facts of the theme, each name
+ *							beside its value. Joins the workbench's style bundle while the feature is
+ *							on (see the panel's assets()), so the same layer rules apply, scoped to
+ *							the panel's own root, and it names space and type through the tokens
+ *							of the workbench.
+ */
+
+@layer nino.tool {
+
+/* The facts: a name in the quiet colour at the left, its value in the strong weight beside it, one line each; under 30 rem the value stands under the name */
+#theme-list .theme-facts {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	margin: 0 0 var(--nino-admin-space-4);
+}
+#theme-list .theme-fact {
+	display: grid;
+	grid-template-columns: var(--nino-admin-label-column) minmax( 0, 1fr );
+	gap: var(--nino-admin-space-3);
+}
+#theme-list .theme-fact-label {
+	margin: 0;
+	color: var(--editor-text-secondary);
+}
+#theme-list .theme-fact-value {
+	margin: 0;
+	font-weight: var(--nino-admin-weight-strong);
+	overflow-wrap: anywhere;
+}
+#theme-list .theme-group {
+	margin-top: var(--nino-admin-space-6);
+}
+#theme-list .nino-admin-notice {
+	margin-top: var(--nino-admin-space-4);
+}
+
+@media (max-width: 30rem) {
+	#theme-list .theme-fact {
+		grid-template-columns: minmax( 0, 1fr );
+		gap: var(--nino-admin-space-1);
+	}
+}
+
+}

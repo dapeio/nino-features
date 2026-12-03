@@ -1,0 +1,2 @@
+/*	Nino - the band look of a section: a line above and below in the accent	*/
+.section-wrap--look-band { border-block: calc( var(--page-line) * 2 ) solid var(--brand-accent); }

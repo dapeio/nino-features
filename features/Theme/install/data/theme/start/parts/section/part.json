@@ -1,0 +1,13 @@
+{
+    "contract": "basis@^1.0",
+    "looks": {
+        "section-wrap": {
+            "band": {
+                "label": {
+                    "de_DE": "Band",
+                    "en_US": "Band"
+                }
+            }
+        }
+    }
+}

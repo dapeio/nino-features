@@ -413,7 +413,7 @@ foreach( glob( dirname( __DIR__, 2 ). '/*', GLOB_ONLYDIR ) ?: [] as $folder ) {
 
 /*	The applications of the run: the order of the features of applications/website.php and applications/blog.php, written here because a test of a feature is run from a copy below the
 	kernel's features/, which has no applications/ beside it (bin/check.sh). The start page is the application's own, as it is there	*/
-$website = [ 'basis', 'websitestart', 'builder', 'forms', 'consent', 'modeswitch', 'seo' ];
+$website = [ 'basis', 'design', 'theme', 'builder', 'forms', 'consent', 'modeswitch', 'seo' ];
 $applications = [];
 foreach( [ 'website' => $website, 'blog' => array_merge( array_slice( $website, 0, 8 ), [ 'collections', 'posts', 'search', 'toc', 'progress' ] ) ] as $applicationKey => $applicationFeatures )
 	$applications[] = [ 'key' => $applicationKey, 'name' => [ 'en_US' => ucfirst( $applicationKey ), 'de_DE' => ucfirst( $applicationKey ) ], 'description' => [ 'en_US' => 'An application of this run', 'de_DE' => 'Eine Anwendung dieses Laufs' ],
@@ -538,7 +538,7 @@ $listed = static function( array &$project ) use ( $request ): array {
 $blog = $wizard( 'blog' );
 $config = $stored( $blog );
 
-check( 'a site that the wizard makes with the application Blog has the main menu Start, Contact, Blog: the list is offered after the pages of Website start, as a membership of its Element-URI, and its link answers',
+check( 'a site that the wizard makes with the application Blog has the main menu Start, Contact, Blog: the list is offered after the pages of the feature Theme, as a membership of its Element-URI, and its link answers',
 	$mainMenu( $blog ) === [ '/', '/contact', '/blog' ] && ( $config['/nino/html/navroutes']['/blog'] ?? [] ) === [ 'main' => 3 ] && $request( $blog, '/blog' )[0] === 200
 	&& ( $config['/nino/features']['posts']['menus'] ?? null ) === [ 'offered' => [ '/blog' ], 'parked' => [] ] );
 check( 'the unit offers the list and nothing else: one page, to the main menu - the pages of the project are never in it', method_exists( \Nino\Features::class, 'unitMenus' ) === true && \Nino\Features::unitMenus( (array) \Nino\Features::readUnitManifest( $dir. '/install' ), 'posts' ) === [ 'main' => [ '/blog' ] ] );

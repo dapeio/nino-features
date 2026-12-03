@@ -14,7 +14,7 @@ declare(strict_types=1);
  *														   switched on, the application is applied and the Features panel has Basis once
  *														C. a second round places and switches on nothing
  *														D. the application Website, which provides the start page: the wizard's steps run to their end - Setup, the account, each feature of
- *														   it placed and switched on through the Applications step, Finish -, and the project has the pages of Website start in components, drawn
+ *														   it placed and switched on through the Applications step, Finish -, and the project has the pages of the feature Theme in components, drawn
  *														   by requests, and no page of the starter of the kernel beside them
  *
  *	Usage: php tests/applications-smoke.php
@@ -228,9 +228,9 @@ echo "\nThe application ". $appKey. ", to the end of the wizard\n";
 $website = array_values( array_filter( $applications, static fn( array $entry ): bool => $entry['key'] === $appKey ) )[0] ?? [];
 $order = $website['features'] ?? [];
 
-check( 'The application provides its own start page and lists Website start right behind Basis, the feature whose components its pages are made of', ( $website['start'] ?? '' ) === 'own' && array_search( 'websitestart', $order, true ) === array_search( 'basis', $order, true ) + 1 );
+check( 'The application provides its own start page and lists Design right behind Basis and Theme right behind Design: the start pages are made of the components of Basis and carry the look that Design sets', ( $website['start'] ?? '' ) === 'own' && array_search( 'design', $order, true ) === array_search( 'basis', $order, true ) + 1 && array_search( 'theme', $order, true ) === array_search( 'design', $order, true ) + 1 );
 
-check( 'The application switches on Design, behind Builder and Websitestart: the look of the project is set in a feature of its own', in_array( 'design', $order, true ) === true && array_search( 'design', $order, true ) > array_search( 'builder', $order, true ) && array_search( 'design', $order, true ) > array_search( 'websitestart', $order, true ) );
+check( 'The application switches on Theme behind Design and Design behind Basis, and Builder behind them: the look of the project is set in features of their own, before the builder that composes with them', in_array( 'theme', $order, true ) === true && array_search( 'theme', $order, true ) > array_search( 'design', $order, true ) && array_search( 'design', $order, true ) > array_search( 'basis', $order, true ) && array_search( 'builder', $order, true ) > array_search( 'theme', $order, true ) );
 
 $app = $project( 'applications-'. $appKey. '-wizard' );
 $dir = ninoSandboxDir( $app );
@@ -260,7 +260,7 @@ check( 'Setup, the account, every feature of it in its order and the end of the 
 $config = \Nino\Filesystem::getFileContent( $app, '/config.php', [] );
 $pageRoutes = array_keys( array_filter( (array) $config['/nino/http/routes'], static fn( mixed $route, string $key ): bool => str_starts_with( $key, 'GET://' ) === true && preg_match( '~^\[template /templates/page-(?!legal)~', (string) ( $route['body'] ?? '' ) ) === 1, ARRAY_FILTER_USE_BOTH ) );
 
-check( 'the project has the three pages of Website start and no other, in components: the header and the footer are the unit\'s, no template of the starter site of the kernel is there',
+check( 'the project has the three pages of the feature Theme and no other, in components: the header and the footer are the unit\'s, no template of the starter site of the kernel is there',
 	$pageRoutes === [ 'GET://', 'GET://contact', 'GET://404' ] && str_contains( (string) file_get_contents( $dir. '/private/templates/frame-header.tpl' ), '[header-wrap' ) === true && str_contains( (string) file_get_contents( $dir. '/private/templates/page-home.tpl' ), '[section-wrap' ) === true
 	&& array_filter( glob( $dir. '/private/templates/*.tpl' ) ?: [], static fn( string $file ): bool => str_contains( (string) file_get_contents( $file ), 'site-header' ) === true || str_contains( (string) file_get_contents( $file ), 'class="hero' ) === true ) === [] );
 
@@ -300,9 +300,9 @@ check( 'the pages are drawn from components, one header, one footer and one h1 e
 	array_column( $drawn, 0 ) === [ 200, 200, 404, 200 ] && array_filter( $drawn, static fn( array $page ): bool => substr_count( $page[1], '<header' ) !== 1 || substr_count( $page[1], '<footer' ) !== 1 || substr_count( $page[1], '<h1' ) !== 1
 		|| str_contains( $page[1], 'class="header-wrap' ) === false || str_contains( $page[1], 'class="header-nav' ) === false ) === [] && ninoWarnings() === [] );
 check( '...the page of the posts, where the application has them, is drawn in the same header and footer, and the legal check finds nothing to tell', $posts[0] === 200 && substr_count( $posts[1], '<header' ) === 1 && substr_count( $posts[1], '<footer' ) === 1 && $legal === [] && ninoWarnings() === [] );
-check( 'the start page, the header and the footer are those of Website start, byte for byte, whatever the features that stand before it in the list brought: no feature of the application places a page ahead of the feature that is the start of the site',
-	(string) file_get_contents( $dir. '/private/templates/page-home.tpl' ) === (string) file_get_contents( $repo. '/features/WebsiteStart/install/templates/page-home.tpl' )
-	&& (string) file_get_contents( $dir. '/private/templates/page-contact.tpl' ) === (string) file_get_contents( $repo. '/features/WebsiteStart/install/templates/page-contact.tpl' )
+check( 'the start page, the header and the footer are those of the feature Theme, byte for byte, whatever the features that stand before it in the list brought: no feature of the application places a page ahead of the feature that is the start of the site',
+	(string) file_get_contents( $dir. '/private/templates/page-home.tpl' ) === (string) file_get_contents( $repo. '/features/Theme/install/templates/page-home.tpl' )
+	&& (string) file_get_contents( $dir. '/private/templates/page-contact.tpl' ) === (string) file_get_contents( $repo. '/features/Theme/install/templates/page-contact.tpl' )
 	&& ( $config['/nino/http/routes']['GET://']['body'] ?? '' ) === '[template /templates/page-home]' && ( $config['/nino/http/routes']['GET://404']['statusCode'] ?? 0 ) === 404 );
 check( 'the application is applied: every feature of it is on at the version of its directory', \Nino\Applications::isApplied( $app, $website ) === true );
 

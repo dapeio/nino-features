@@ -1,0 +1,547 @@
+<?php
+declare(strict_types=1);
+/**
+ *	Nino										A compact filesystembased php framework
+ *	Modules\Theme\Compiler	see _nino/Nino/Modules/Modules.php for the
+ *													package-level docblock
+ *
+ *	@package								Dape/Nino
+ *	@author									David Perchermeier <mail@dape.io>
+ *	@link										https://github.com/dapeio/nino
+ */
+namespace Nino\Modules\Theme {
+
+	/**
+	 *	Nino							A compact filesystembased php framework
+	 *	Modules\Theme			The compiler: the working theme becomes the stylesheet private/assets/theme.css, the looks the components are drawn with
+	 *										(private/data/theme/live/looks.php) and the report of what was done (private/data/theme/live/report.php)
+	 *
+	 *										The stylesheet is written in this order, and nothing of the brand is in it:
+	 *
+	 *											1. a head with the sha256 of everything after it - the compiler knows what it wrote by it
+	 *											2. :root with the tokens of the page that the theme sets
+	 *											3. :root with the tokens of the components that the theme sets
+	 *											4. the css of each part, by the name of the group
+	 *											5. the css of each look, by the file
+	 *											6. the theme.css of the theme
+	 *
+	 *										A token is written only where the theme sets it: a theme that sets nothing has no line of a token. A value is written as
+	 *										\Nino\Components::written() says it, after \Nino\Components::validValue() has taken it; a token the group of the part does not have, and a
+	 *										value its kind refuses, are left out and named in the report - the rest of the part stands. A part of a group the project has not (the
+	 *										feature is off) is passed over and stays in the folder; a part whose contract is not met rests: nothing of it is written, and the report
+	 *										names it. The folder is checked as a theme (\Nino\Packages::check()) before anything is made of it: a folder that is no theme leaves
+	 *										the output as it is, and the report says which file is wrong and why.
+	 *
+	 *										The three files are made beside their places and swapped by rename, the stylesheet first, then looks.php, then report.php. Each file is
+	 *										whole at every moment. A reader that reads looks.php and then the stylesheet never meets a looks.php that is newer than the stylesheet;
+	 *										the other order meets the stylesheet of the next build and the looks of the last for the length of one rename. The report is the last
+	 *										to change, so that a request that finds the stamp of the folder in the report finds the output built from it.
+	 *
+	 *										live/looks.php returns, for each component the theme adds a look to or sets the standard look of, and only for those:
+	 *
+	 *											[ '<component>' => [ 'looks' => [ '<look>' => '<label>' | [ 'de_DE' => ..., 'en_US' => ... ], ... ], 'standard' => '<look>' (only where the theme sets one) ], ... ]
+	 *
+	 *										'looks' are the looks the theme adds, with the label of each; 'standard' is the look that is drawn where a page names none,
+	 *										and is not there where the theme sets none: the standard chosen before it stays. It is what the answer to \Nino\Components::LOOKS is made of: the looks of the schema stay, these are
+	 *										added, and the standard is chosen where the theme sets one.
+	 *
+	 *										live/report.php returns:
+	 *
+	 *											'stamp'		the stamp of the folder (Store::stamp()) the report was made at - a build or a refused build
+	 *											'built'		[ 'at' => time of the build, 'stamp' => its stamp ] of the output that is live; null where nothing was built
+	 *											'theme'		[ 'key', 'name', 'version', 'source' ] of the theme.json of that output; 'source' is its source or null
+	 *											'problem'	null, or what is wrong with the folder: [ 'code', 'path', 'params', 'message' ] - the output stays as it was built
+	 *											'skipped'	the paths of the folder that have no form in a theme (\Nino\Packages::read()): they stay and are never touched
+	 *											'absent'	the groups of the parts that were passed over because the project has no feature that brings them
+	 *											'resting'	[ [ 'part' => group or page, 'contract' => as the part says, 'why' => feature or version, 'have' => the version there is, '' for none ], ... ]
+	 *											'dropped'	[ [ 'part', 'token', 'value', 'why' => token (the group has none), value (its kind refuses it) or standard (no such look) ], ... ]
+	 *											'foreign'	true where private/assets/theme.css was not what the compiler wrote when this build replaced it
+	 *											'brand'		null, or [ 'key' => the key of the brand of theme.json that \Nino\Modules\Design\Brand::suggestion() refuses ]
+	 *											'suggestion'	the brand the theme.json of that output suggests to Design, [] for none; Theme::brand() answers it, so that the brand is always the one of the output
+	 *																		the visitors see, whatever the folder holds at the moment
+	 *											'handed'	whether Design built its stylesheet of the brand with that suggestion. A build whose suggestion is not the one of the last report has Design build it, and so
+	 *																		has the first build of a site; where that did not succeed, this is false and the next check of the workbench builds and asks Design afresh
+	 *
+	 *	@package					Dape/Nino
+	 *	@author						David Perchermeier <mail@dape.io>
+	 *	@link							https://github.com/dapeio/nino
+	 */
+	class Compiler {
+
+		// The first line of what the compiler wrote: its mark and the sha256 of the text after that line
+		private const string HEAD = '/* nino-theme %s - written by the feature Theme at every build; a rule of your own belongs in the theme.css of the theme */';
+		private const string HEAD_PATTERN = '/^\/\* nino-theme ([0-9a-f]{64}) [^\n]*\*\/\n/D';
+
+		// The time each stylesheet was last given, by path, as this process wrote it
+		private static array $_stamped = [];
+
+		/**
+		 *	What a set of files of a theme comes to, before anything is written. The files are what \Nino\Packages::check() takes and found good
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$files				path => bytes
+		 *
+		 *	@return 	array											'css' => the stylesheet, with its head; 'looks' => as the docblock says; 'theme' => [ 'key', 'name', 'version', 'source' ];
+		 *																'absent', 'resting', 'dropped', 'brand' => as the report has them
+		 */
+		public static function compile( array &$appData, array $files ): array {
+
+			$json = static fn( string $path ): array => (array) json_decode( (string) ( $files[$path] ?? '' ), true );
+			$theme = $json( 'theme.json' );
+			$parts = [];
+
+			foreach( $files as $path => $bytes ) {
+
+				$path = (string) $path;
+				$role = \Nino\Packages::shape( \Nino\Packages::THEME, $path );
+
+				if( $role === 'part-json' )
+					$parts[explode( '/', $path )[1]]['json'] = (array) json_decode( (string) $bytes, true );
+				else if( $role === 'part-css' )
+					$parts[explode( '/', $path )[1]]['css'] = trim( (string) $bytes );
+				else if( $role === 'part-look' ) {
+
+					$segments = explode( '/', $path );
+					[ $component, $look ] = explode( '.', substr( $segments[3], 0, -4 ) );
+					$parts[$segments[1]]['looks'][$component][$look] = trim( (string) $bytes );
+				}
+			}
+
+			ksort( $parts );
+
+			$groups = \Nino\Components::groups( $appData );
+			$schemas = \Nino\Components::components( $appData );
+			$answer = [ 'absent' => [], 'resting' => [], 'dropped' => [], 'brand' => null, 'suggestion' => [] ];
+			$page = [];
+			$tokens = [];
+			$sheets = [];
+			$lookSheets = [];
+			$added = [];
+			$standard = [];
+
+			foreach( $parts as $group => $part ) {
+
+				$part += [ 'json' => [], 'css' => '', 'looks' => [] ];
+				$declared = $groups[$group] ?? null;
+
+				if( $group !== 'page' && $declared === null ) {
+					$answer['absent'][] = (string) $group;
+
+					continue;
+				}
+
+				$unmet = self::_unmet( $appData, (string) ( $part['json']['contract'] ?? '' ) );
+
+				if( $unmet !== null ) {
+					$answer['resting'][] = [ 'part' => (string) $group, 'contract' => (string) $part['json']['contract'] ] + $unmet;
+
+					continue;
+				}
+
+				foreach( (array) ( $part['json']['tokens'] ?? [] ) as $key => $value ) {
+
+					$key = (string) $key;
+					$spec = $group === 'page' ? ( isset( \Nino\Components::PAGE['--page-'. $key] ) === true ? \Nino\Components::PAGE['--page-'. $key] + [ 'token' => '--page-'. $key ] : null ) : ( $declared['tokens'][$key] ?? null );
+
+					if( is_array( $spec ) === false )
+						$answer['dropped'][] = [ 'part' => (string) $group, 'token' => $key, 'value' => (string) $value, 'why' => 'token' ];
+					else if( \Nino\Components::validValue( $spec, $value ) === false )
+						$answer['dropped'][] = [ 'part' => (string) $group, 'token' => $key, 'value' => (string) $value, 'why' => 'value' ];
+					else if( $group === 'page' )
+						$page[$spec['token']] = \Nino\Components::written( $spec, $value );
+					else
+						$tokens[$group][$key] = [ $spec['token'], \Nino\Components::written( $spec, $value ) ];
+				}
+
+				if( $part['css'] !== '' )
+					$sheets[] = '/* part '. $group. ' */'. "\n". $part['css'];
+
+				ksort( $part['looks'] );
+
+				foreach( $part['looks'] as $component => $looks ) {
+
+					ksort( $looks );
+
+					foreach( $looks as $look => $css )
+						if( $css !== '' )
+							$lookSheets[] = '/* look '. $component. '.'. $look. ' */'. "\n". $css;
+				}
+
+				foreach( (array) ( $part['json']['looks'] ?? [] ) as $component => $looks )
+					foreach( (array) $looks as $look => $entry )
+						$added[(string) $component][(string) $look] = $entry['label'];
+
+				foreach( (array) ( $part['json']['standard'] ?? [] ) as $component => $look )
+					$standard[(string) $component] = [ (string) $group, (string) $look ];
+			}
+
+			// The standard look is one the component has: of the schema or added by the theme. Anything else is named and the component keeps its own standard
+			$looks = [];
+
+			foreach( $added + array_fill_keys( array_keys( $standard ), [] ) as $component => $words ) {
+
+				$word = null;
+
+				if( isset( $standard[$component] ) === true ) {
+
+					[ $group, $wanted ] = $standard[$component];
+
+					if( in_array( $wanted, (array) ( $schemas[$component]['looks'] ?? [] ), true ) === true || isset( $words[$wanted] ) === true )
+						$word = $wanted;
+					else
+						$answer['dropped'][] = [ 'part' => $group, 'token' => $component, 'value' => $wanted, 'why' => 'standard' ];
+				}
+
+				// A theme that names no standard leaves the standard as it was chosen before it
+				if( $words !== [] || $word !== null )
+					$looks[$component] = [ 'looks' => $words ] + ( $word === null ? [] : [ 'standard' => $word ] );
+			}
+
+			ksort( $looks );
+
+			$blocks = [];
+
+			// The tokens of the page in the order of the list of the kernel
+			$lines = [];
+
+			foreach( array_keys( \Nino\Components::PAGE ) as $token )
+				if( isset( $page[$token] ) === true )
+					$lines[$token] = $page[$token];
+
+			if( $lines !== [] )
+				$blocks[] = self::_root( $lines );
+
+			$lines = [];
+
+			foreach( $tokens as $group => $set ) {
+
+				ksort( $set );
+
+				foreach( $set as [ $token, $value ] )
+					$lines[$token] = $value;
+			}
+
+			if( $lines !== [] )
+				$blocks[] = self::_root( $lines );
+
+			$blocks = array_merge( $blocks, $sheets, $lookSheets );
+
+			if( isset( $files['theme.css'] ) === true && trim( $files['theme.css'] ) !== '' )
+				$blocks[] = '/* theme.css */'. "\n". trim( $files['theme.css'] );
+
+			$body = implode( "\n\n", $blocks ). "\n";
+
+			if( is_array( $theme['brand'] ?? null ) === true ) {
+
+				$suggestion = \Nino\Modules\Design\Brand::suggestion( $theme['brand'] );
+
+				if( is_string( $suggestion ) === true )
+					$answer['brand'] = [ 'key' => $suggestion ];
+				else
+					$answer['suggestion'] = $suggestion;
+			}
+
+			return [
+				'css'		=> sprintf( self::HEAD, hash( 'sha256', $body ) ). "\n". $body,
+				'looks'	=> $looks,
+				'theme'	=> [ 'key' => (string) ( $theme['key'] ?? '' ), 'name' => $theme['name'] ?? '', 'version' => (string) ( $theme['version'] ?? '' ), 'source' => $theme['source'] ?? null ],
+			] + $answer;
+		}
+
+		/**
+		 *	The stylesheet a set of files would give, in memory: the same compile() that the build uses, and nothing is written. A set of files that is no theme gives ''
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$files				path => bytes, all the files of a theme
+		 *
+		 *	@return 	string
+		 */
+		public static function draft( array &$appData, array $files ): string {
+
+			if( \Nino\Packages::check( $appData, \Nino\Packages::THEME, $files ) !== null )
+				return '';
+
+			return self::compile( $appData, $files )['css'];
+		}
+
+		/**
+		 *	Build the output from the working theme, under the lock of the writers: compile it, and swap the stylesheet, the looks and the report in that order. A
+		 *	folder with no file of a theme in it is no theme of the project, and nothing is done; one that is no theme leaves the output where it was and has the
+		 *	report say why
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		bool			$always				Whether to build where the report already holds the stamp of the folder
+		 *	@param		bool			$wait					Whether to wait a short time for the lock of the writers; a build that does not wait is refused as busy at once
+		 *
+		 *	@return 	array											'problem' => null, or [ 'code', 'path', 'params' ] of what stopped the build (busy, unlockable, swap); 'built' => whether the output was
+		 *																written; 'report' => the report as it stands after, null where the folder holds no theme
+		 */
+		public static function build( array &$appData, bool $always = false, bool $wait = true ): array {
+
+			$answer = static fn( ?array $problem, bool $built, ?array $report ): array => [ 'problem' => $problem, 'built' => $built, 'report' => $report ];
+			$result = Store::under( $appData, function() use ( &$appData, $always, $answer ): array {
+
+				$stamp = Store::stamp( $appData );
+				$last = self::report( $appData );
+				$sheet = \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::SHEET );
+
+				if( $always === false && ( $last['stamp'] ?? '' ) === $stamp && ( $last['handed'] ?? true ) !== false && self::complete( $appData ) === true )
+					return $answer( null, false, $last );
+
+				$read = Store::read( $appData );
+
+				// Nothing that is a file of a theme: this project has no working theme, and nothing is made of what else there is - unless an output of one is there: its
+				// folder was taken away, and the report says so, the output stays
+				if( $read['files'] === [] && $read['problem'] !== null && in_array( $read['problem']['code'], [ 'empty', 'unreadable' ], true ) === true && (int) ( $last['built']['at'] ?? 0 ) === 0 )
+					return $answer( null, false, null );
+
+				if( $read['problem'] !== null ) {
+
+					$report = [ 'stamp' => $stamp, 'problem' => $read['problem'] + [ 'message' => \Nino\Modules\Theme::why( $read['problem'] ) ], 'skipped' => $read['skipped'] ] + $last + self::_empty();
+
+					return $answer( self::_put( $appData, [], $report ), false, $report );
+				}
+
+				$made = self::compile( $appData, $read['files'] );
+				$existing = is_file( $sheet ) === true ? (string) file_get_contents( $sheet ) : null;
+				$looks = '<?php return '. var_export( $made['looks'], true ). ';';
+				$report = [
+					'stamp'		=> $stamp,
+					'built'		=> [ 'at' => time(), 'stamp' => $stamp ],
+					'theme'		=> $made['theme'],
+					'problem'	=> null,
+					'skipped'	=> $read['skipped'],
+					'absent'	=> $made['absent'],
+					'resting'	=> $made['resting'],
+					'dropped'	=> $made['dropped'],
+					'foreign'	=> $existing !== null && self::isOwn( $existing ) === false,
+					'brand'		=> $made['brand'],
+					'suggestion'	=> $made['suggestion'],
+					'handed'	=> ( $last['suggestion'] ?? null ) === $made['suggestion'] && ( $last['handed'] ?? true ) !== false,
+				];
+
+				$problem = self::_put( $appData, [ $sheet => $made['css'], \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::LOOKS ) => $looks ], $report );
+
+				return $answer( $problem, $problem === null, $report );
+			}, $problem, $wait );
+
+			if( $result === null )
+				return $answer( $problem, false, null );
+
+			// What this request has read of the looks is the output that was
+			unset( $appData['./nino/theme/looks'] );
+
+			// The brand the theme suggests is another than the one of the last build, this is the first build, or the last attempt failed: Design builds the stylesheet of the brand
+			if( $result['built'] === true && ( $result['report']['handed'] ?? true ) === false ) {
+
+				// A project that was no theme website when the request began has not the hook that answers the suggestion
+				if( in_array( [ \Nino\Modules\Theme::class, 'suggestion' ], \Nino\Callbacks::registered( $appData, \Nino\Modules\Design::SUGGESTION ), true ) === false )
+					\Nino\Modules\Theme::init( $appData );
+
+				if( \Nino\Modules\Design::build( $appData ) === true ) {
+
+					// Said in the report; where this cannot be had, the next check of the workbench asks Design afresh
+					Store::under( $appData, function() use ( &$appData ): null {
+
+						$report = self::report( $appData );
+
+						if( $report !== [] && ( $report['handed'] ?? true ) === false )
+							self::_put( $appData, [], array_replace( $report, [ 'handed' => true ] ) );
+
+						return null;
+					}, $busy, false );
+
+					$result['report']['handed'] = true;
+				}
+			}
+
+			return $result;
+		}
+
+		/**
+		 *	Whether the three files of the output are there: the stylesheet, the looks and the report. One that is missing is made by the next build, whatever the report says of the stamp
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	bool
+		 */
+		public static function complete( array &$appData ): bool {
+
+			foreach( [ \Nino\Modules\Theme::SHEET, \Nino\Modules\Theme::LOOKS, \Nino\Modules\Theme::REPORT ] as $path )
+				if( is_file( \Nino\Filesystem::path( $appData, $path ) ) === false )
+					return false;
+
+			return true;
+		}
+
+		/**
+		 *	The report of the last build or refused build, as it is on the disk: read afresh, never from a cache of this request
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											As the docblock says; [] where there is none or it is no report
+		 */
+		public static function report( array &$appData ): array {
+
+			$file = \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::REPORT );
+
+			if( is_file( $file ) === false )
+				return [];
+
+			// A file that prints - the project's hand was in it - says its text to nobody
+			ob_start();
+
+			try {
+				$report = ( static fn( string $path ): mixed => include $path )( $file );
+			}
+			catch( \Throwable ) {
+				$report = [];
+			}
+
+			ob_end_clean();
+
+			return is_array( $report ) === true ? $report : [];
+		}
+
+		/**
+		 *	Whether a stylesheet is what the compiler wrote and nobody changed: the head names the sha256 of the text after it
+		 *
+		 *	@param		string		$css
+		 *
+		 *	@return 	bool
+		 */
+		public static function isOwn( string $css ): bool {
+
+			return preg_match( self::HEAD_PATTERN, $css, $found ) === 1 && hash( 'sha256', substr( $css, strlen( $found[0] ) ) ) === $found[1];
+		}
+
+		/**
+		 *	The parts of a report that a refused build does not change are those of the last one; where there is none, these
+		 *
+		 *	@return 	array
+		 */
+		private static function _empty(): array {
+			return [ 'built' => null, 'theme' => null, 'absent' => [], 'resting' => [], 'dropped' => [], 'foreign' => false, 'brand' => null, 'suggestion' => null, 'handed' => true ];
+		}
+
+		/**
+		 *	Why a contract is not met, null where it is. The contract is <feature>@<constraint>; the feature kernel is the version of the kernel
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$contract
+		 *
+		 *	@return 	array|null								[ 'why' => feature (not there) or version (not one the constraint takes), 'have' => the version there is ]
+		 */
+		private static function _unmet( array &$appData, string $contract ): ?array {
+
+			[ $feature, $constraint ] = array_pad( explode( '@', $contract, 2 ), 2, '' );
+
+			$have = $feature === 'kernel' ? \Nino\VERSION : \Nino\Features::get( $appData, $feature )['version'] ?? null;
+
+			if( $have === null )
+				return [ 'why' => 'feature', 'have' => '' ];
+
+			return \Nino\Features::satisfies( $constraint, (string) $have ) === true ? null : [ 'why' => 'version', 'have' => (string) $have ];
+		}
+
+		/**
+		 *	One :root rule
+		 *
+		 *	@param		array			$lines				token => value
+		 *
+		 *	@return 	string
+		 */
+		private static function _root( array $lines ): string {
+
+			$text = '';
+
+			foreach( $lines as $token => $value )
+				$text .= "\t". $token. ': '. $value. ";\n";
+
+			return ":root {\n". $text. '}';
+		}
+
+		/**
+		 *	Swap files, and the report after them. Each is written beside its place first, all before the first is renamed; a file whose bytes are those in its place is
+		 *	left, so that the stylesheet keeps its time and the bundle of the site is not built again for nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$outputs			path => bytes, in the order they are renamed
+		 *	@param		array			$report				The report, written after them
+		 *
+		 *	@return 	array|null								null where all was swapped; else [ 'code' => 'swap', 'path' => the file, 'params' => [] ]
+		 */
+		private static function _put( array &$appData, array $outputs, array $report ): ?array {
+
+			$outputs[\Nino\Filesystem::path( $appData, \Nino\Modules\Theme::REPORT )] = '<?php return '. var_export( $report, true ). ';';
+			$staged = [];
+			$sheet = \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::SHEET );
+
+			foreach( [ '/assets', \Nino\Modules\Theme::LIVE ] as $folder )
+				\Nino\Filesystem::forceDir( $appData, $folder );
+
+			foreach( $outputs as $path => $bytes ) {
+
+				if( is_file( $path ) === true && (string) file_get_contents( $path ) === $bytes )
+					continue;
+
+				$temp = $path. '.'. bin2hex( random_bytes( 6 ) ). '.tmp';
+
+				if( @file_put_contents( $temp, $bytes ) !== strlen( $bytes ) ) {
+
+					foreach( $staged + [ $temp => $path ] as $left => $name )
+						@unlink( $left );
+
+					return [ 'code' => 'swap', 'path' => basename( $path ), 'params' => [] ];
+				}
+
+				$mode = @fileperms( $path );
+
+				if( $mode !== false )
+					@chmod( $temp, $mode & 0777 );
+
+				$staged[$temp] = $path;
+			}
+
+			$before = is_file( $sheet ) === true ? (int) filemtime( $sheet ) : 0;
+			$swapped = in_array( $sheet, $staged, true );
+
+			foreach( $staged as $temp => $path ) {
+
+				if( @rename( $temp, $path ) === false ) {
+
+					foreach( $staged as $left => $name )
+						@unlink( $left );
+
+					return [ 'code' => 'swap', 'path' => basename( $path ), 'params' => [] ];
+				}
+
+				unset( $staged[$temp] );
+
+				if( function_exists( 'opcache_invalidate' ) === true && str_ends_with( $path, '.php' ) === true )
+					opcache_invalidate( $path, true );
+			}
+
+			/*	The stamp of the bundle of the site is the size and the modification time in whole seconds of each file (\Nino\Modules\Assets,
+				_getFileHashes()): a stylesheet that is built twice in a second to the same size - a value changed for another of the same length - keeps the stamp, and the
+				bundle keeps the old one. The file is given a time later than the floor, which is the highest of the time the file had before, the last time this process
+				gave it and, for a file that was not there, the current second; one that is not later is set to the floor plus a second. Design builds its stylesheet the
+				same way	*/
+			if( $swapped === true ) {
+
+				clearstatcache( true, $sheet );
+				$last = max( $before, self::$_stamped[$sheet] ?? 0, $before === 0 ? time() : 0 );
+
+				if( (int) filemtime( $sheet ) <= $last )
+					touch( $sheet, $last + 1 );
+
+				clearstatcache( true, $sheet );
+				self::$_stamped[$sheet] = (int) filemtime( $sheet );
+			}
+
+			unset( $appData['./nino/html/cache'] );
+
+			return null;
+		}
+	}
+}
