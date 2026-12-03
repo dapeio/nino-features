@@ -689,7 +689,8 @@ namespace Nino\Modules\Builder {
 				return;
 
 			[ $template, , , $locale ] = $opened;
-			$tile = Library::tile( $appData, $template, \Nino\Admin\Admin::postString( $data, 'key' ), \Nino\Admin\Admin::postString( $data, 'variant' ), $locale, $level >= \Nino\Modules\Builder::LEVEL_BUILD, Library::sideOf( $template ) );
+			$host = self::_tileHost( $appData, $template, $locale );
+			$tile = Library::tile( $appData, $host, \Nino\Admin\Admin::postString( $data, 'key' ), \Nino\Admin\Admin::postString( $data, 'variant' ), $locale, $level >= \Nino\Modules\Builder::LEVEL_BUILD, Library::sideOf( $template ) );
 
 			if( $tile === null ) {
 				self::_fail( $request, [ 404, 'there is no such block', 'builder_block', [], 'key' ] );
@@ -704,7 +705,31 @@ namespace Nino\Modules\Builder {
 				return;
 			}
 
-			\Nino\Http::ok( $request, [ 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL, 'address' => self::_address( $appData, $template, $locale, \Nino\Admin\Admin::postString( $data, 'page' ) ) ] );
+			\Nino\Http::ok( $request, [ 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL, 'address' => self::_address( $appData, $host, $locale, \Nino\Admin\Admin::postString( $data, 'page' ) ) ] );
+		}
+
+		/**
+		 *	The template a tile is drawn under: the one of the page the dialog is on - and for the page of the status 404 the one of the first page that is answered, whose address the tile is
+		 *	asked at. The kernel answers 404 for that page whatever it draws, and a browser reports every tile in it as a failed request (measured: one console error per tile); the draft
+		 *	swaps the template, so the address and the template go together
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$template
+		 *	@param		string		$locale
+		 *
+		 *	@return 	string
+		 */
+		private static function _tileHost( array &$appData, string $template, string $locale ): string {
+
+			$pages = Pages::all( $appData, $locale );
+
+			foreach( $pages as $entry )
+				if( $entry['template'] === $template && $entry['locked'] === 'not-found' )
+					foreach( $pages as $other )
+						if( $other['locked'] !== 'not-found' )
+							return $other['template'];
+
+			return $template;
 		}
 
 		// Where a component stands in the dialog that offers them - the one place that says it, for the blocks, the frames and every other place a component is put in. It is the
@@ -1926,7 +1951,8 @@ namespace Nino\Modules\Builder {
 
 			$call = static fn( string $of, string $name ): string => '[frame /templates/'. $name. ']';
 			$source = $call( 'header', $side === 'header' ? $template : 'frame-header-none' ). "\n". $call( 'footer', $side === 'footer' ? $template : 'frame-footer-none' ). "\n";
-			$tile = [ 'template' => $opened[0], 'source' => $source, 'fills' => [], 'slots' => [], 'locale' => $opened[3] ];
+			$host = self::_tileHost( $appData, $opened[0], $opened[3] );
+			$tile = [ 'template' => $host, 'source' => $source, 'fills' => [], 'slots' => [], 'locale' => $opened[3] ];
 			$token = \Nino\Preview::issue( $appData, Library::KIND, self::perm(), $tile, \Nino\Admin\Admin::postString( $data, 'token' ), Library::TILES );
 
 			if( $token === '' ) {
@@ -1934,7 +1960,7 @@ namespace Nino\Modules\Builder {
 				return;
 			}
 
-			\Nino\Http::ok( $request, [ 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL, 'address' => self::_address( $appData, $opened[0], $opened[3] ) ] );
+			\Nino\Http::ok( $request, [ 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL, 'address' => self::_address( $appData, $host, $opened[3] ) ] );
 		}
 
 		/**

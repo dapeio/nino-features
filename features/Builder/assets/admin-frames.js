@@ -43,7 +43,7 @@
 		return Nino.admin.builder.editor;
 	};
 
-	// What the tab holds: the answer of the list, the choice of the side beside the search and what was typed in it, the control that is the main button, and the frame that is open
+	// What the tab holds: the answer of the list, the choice of the side beside the search and what was typed in it, the control that is the main button, the table the list draws, the key of a frame that was just made until its editor has shown it, and the frame that is open
 	const F = {
 		data		: null,
 		ready		: false,
@@ -51,6 +51,8 @@
 		side		: 'all',
 		query		: '',
 		button	: null,
+		table		: null,
+		made		: null,
 		open		: null,
 		keys		: false,
 		startup	: false,
@@ -195,11 +197,11 @@
 	// --- the list ------------------------------------------------------------------------------------------------------------
 
 	// A frame that was changed since the list was drawn - in the editor - is not written over: the list is drawn again and says so
-	const frameFailed = function( status, response, frame ) {
+	const frameFailed = function( status, response, frame, button ) {
 
 		if( status === 409 && ( response ?? {} ).code === 'builder_frame_changed' ) {
 			Nino.adminUi.say( word( 'frame/changed-'+ sideOf( frame ) ) );
-			reload();
+			reload( function() { refocus( frame.key, button ) } );
 			return;
 		}
 
@@ -223,19 +225,19 @@
 			load : function( done ) { call( 'framechoices', { template : frame.template }, done ) },
 			tile : function( key, done ) { call( 'frametile', { template : frame.template, key : key }, done ) },
 			side : sideOf( frame ),
-			fail : function( status, response ) { frameFailed( status, response, frame ) },
+			fail : function( status, response ) { frameFailed( status, response, frame, nameOf( 'choose', frame, name ) ) },
 			none : function() { Nino.adminUi.say( word( 'frame/none-'+ sideOf( frame ) ) ) },
 			apply : function( key, entry ) {
 
 				call( 'framechoose', { template : frame.template, key : key, base : frame.stamp }, function( status, response ) {
 
 					if( status !== 200 ) {
-						frameFailed( status, response, frame );
+						frameFailed( status, response, frame, nameOf( 'choose', frame, name ) );
 						return;
 					}
 
-					Nino.adminUi.say( word( 'frame/chosen-'+ sideOf( frame ), name, localized( entry.name ) ) );
-					reload();
+					Nino.adminUi.say( frame.default === true ? word( 'frame/chosen-'+ sideOf( frame )+ '-standard', localized( entry.name ) ) : word( 'frame/chosen-'+ sideOf( frame ), name, localized( entry.name ) ) );
+					reload( function() { refocus( frame.key, nameOf( 'choose', frame, name ) ) } );
 				} );
 			},
 		} );
@@ -248,12 +250,12 @@
 		call( 'framerestore', { template : frame.template, base : frame.stamp }, function( status, response ) {
 
 			if( status !== 200 ) {
-				frameFailed( status, response, frame );
+				frameFailed( status, response, frame, nameOf( 'undo', frame, frameName( frame ) ) );
 				return;
 			}
 
-			Nino.adminUi.say( word( 'frame/undone-'+ sideOf( frame ), frameName( frame ) ) );
-			reload();
+			Nino.adminUi.say( frame.default === true ? word( 'frame/undone-'+ sideOf( frame )+ '-standard' ) : word( 'frame/undone-'+ sideOf( frame ), frameName( frame ) ) );
+			reload( function() { refocus( frame.key, nameOf( 'undo', frame, frameName( frame ) ) ) } );
 		} );
 	};
 
@@ -311,6 +313,7 @@
 
 				ctl.close();
 				Nino.adminUi.say( word( 'frame/created-'+ side, nameIn( values.name, work ) ) );
+				F.made = response.key;
 				go( partsOf( response.key ) );
 			} );
 		};
@@ -408,7 +411,7 @@
 
 					ctl.close();
 					Nino.adminUi.say( word( 'frame/renamed-'+ side, nameIn( values.name, work ) ) );
-					reload();
+					reload( function() { refocus( frame.key, '' ) } );
 				} );
 			},
 		} );
@@ -452,6 +455,11 @@
 				if( ok !== true )
 					return;
 
+				// The row that takes the place of the one that goes: the next one the table shows, else the one before it
+				const order = F.table === null ? [] : F.table.rows().map( function( row ) { return row.key } );
+				const at = order.indexOf( frame.key );
+				const next = order[ at + 1 ] ?? order[ at - 1 ] ?? null;
+
 				call( 'frame-remove', { template : frame.template }, function( status, response ) {
 
 					if( status !== 200 ) {
@@ -460,7 +468,7 @@
 					}
 
 					Nino.adminUi.say( word( 'frame/removed-'+ side, title ) );
-					reload();
+					reload( function() { refocus( next, '' ) } );
 				} );
 			},
 		} );
@@ -628,18 +636,18 @@
 		if( frame.editor === true )
 			actions.push( Nino.adminUi.iconButton( 'pencil', nameOf( 'edit', frame, title ), function() { go( partsOf( frame.key ) ) }, { small : true } ) );
 
-		actions.push( Nino.adminUi.button( word('frame/choose'), function( event ) { askChoose( frame, event.currentTarget ) }, { small : true, name : nameOf( 'choose', frame, title ) } ) );
+		actions.push( Nino.adminUi.button( word('frame/choose'), function( event ) { askChoose( frame, openerOf( frame, event.currentTarget ) ) }, { small : true, name : nameOf( 'choose', frame, title ) } ) );
 
 		if( frame.undo === true )
 			actions.push( Nino.adminUi.button( word('frame/undo'), function() { askUndo( frame ) }, { small : true, name : nameOf( 'undo', frame, title ) } ) );
 
 		// Kept as a block where the frame is made of one - the server applies the same rule to a request
 		if( frame.block === true && F.data.keep === true )
-			actions.push( Nino.adminUi.button( word('frame/adopt'), function( event ) { askAdopt( frame, event.currentTarget ) }, { small : true, name : nameOf( 'adopt', frame, title ) } ) );
+			actions.push( Nino.adminUi.button( word('frame/adopt'), function( event ) { askAdopt( frame, openerOf( frame, event.currentTarget ) ) }, { small : true, name : nameOf( 'adopt', frame, title ) } ) );
 
 		if( frame.default === false ) {
-			actions.push( Nino.adminUi.button( word('frame/rename'), function( event ) { askRename( frame, event.currentTarget ) }, { small : true, name : word( 'frame/rename-of-'+ side, title ) } ) );
-			actions.push( Nino.adminUi.button( word('frame/remove'), function( event ) { askRemove( frame, event.currentTarget ) }, { small : true, danger : true, name : word( 'frame/remove-of-'+ side, title ) } ) );
+			actions.push( Nino.adminUi.button( word('frame/rename'), function( event ) { askRename( frame, openerOf( frame, event.currentTarget ) ) }, { small : true, name : word( 'frame/rename-of-'+ side, title ) } ) );
+			actions.push( Nino.adminUi.button( word('frame/remove'), function( event ) { askRemove( frame, openerOf( frame, event.currentTarget ) ) }, { small : true, danger : true, name : word( 'frame/remove-of-'+ side, title ) } ) );
 		}
 
 		return actions;
@@ -694,6 +702,7 @@
 
 		mount.innerHTML = '';
 		F.button = null;
+		F.table = null;
 		mount.appendChild( holder );
 
 		const columns = [
@@ -703,7 +712,7 @@
 		];
 		const searchText = function( row ) { return row.key+ ' '+ row.frame.template+ '.tpl' };
 
-		Nino.adminUi.table( {
+		F.table = Nino.adminUi.table( {
 			mount			: holder,
 			filter		: choice(),
 			rowKey		: 'key',
@@ -757,11 +766,62 @@
 		load( then );
 	};
 
+	const rowOf = function( key ) {
+		return Array.from( dc.getElementById('builder-frames-list').querySelectorAll('tr') ).find( function( one ) { return one.dataset.row === key } );
+	};
+
+	// What gets the focus back when the dialog of an action of a row closes: the button that was pressed, where it is in the page - the menu of "more" runs a button that is not, so the
+	// button that opens the menu in the row of the frame, else the row. Asked when the dialog closes, so that a list drawn anew in the meantime is the one that is looked at
+	const openerOf = function( frame, button ) {
+
+		return function() {
+
+			if( button !== undefined && button !== null && button.isConnected !== false )
+				return button;
+
+			const row = rowOf( frame.key );
+
+			if( row === undefined )
+				return null;
+
+			const menu = Array.from( row.querySelectorAll('button') ).find( function( one ) { return one.getAttribute('aria-haspopup') === 'menu' } );
+
+			if( menu !== undefined )
+				return menu;
+
+			// A row that holds controls is no stop of the Tab key; it takes the focus all the same
+			if( row.hasAttribute('tabindex') === false )
+				row.tabIndex = -1;
+
+			return row;
+		};
+	};
+
+	// The list is drawn anew after an action of a row, and the button that had the focus is gone with the old one: the focus goes to the button of the same name in the row of the frame,
+	// else to the row, and where the row is gone - or is none - to the main button (docs/admin-ui.md of Nino, Keyboard and focus)
+	const refocus = function( key, name ) {
+
+		const row = key === null ? undefined : rowOf( key );
+		const same = row === undefined || name === '' ? undefined : Array.from( row.querySelectorAll('button') ).find( function( button ) { return button.getAttribute('aria-label') === name } );
+
+		if( same !== undefined ) {
+			same.focus();
+			return;
+		}
+
+		if( key !== null && F.table !== null && F.table.reveal( key ) === true && F.table.focusRow( key ) === true )
+			return;
+
+		if( F.button !== null )
+			F.button.focus();
+	};
+
 	// The list is left for the editor: its previews are taken out of the page, and the list is drawn again where it is come back to
 	const unloadList = function() {
 
 		dc.getElementById('builder-frames-list').innerHTML = '';
 		F.button = null;
+		F.table = null;
 	};
 
 	// --- the editor: the sheet of a frame ------------------------------------------------------------------------------------
@@ -847,6 +907,7 @@
 		call( 'frame-open', { template : 'frame-'+ key }, function( status, response ) {
 
 			if( status !== 200 ) {
+				F.made = null;
 				panel().fail( level, status, response );
 				Nino.adminUi.showLevel( 'builder-frames-sheet', { focus : false } );
 				return;
@@ -861,6 +922,11 @@
 			// Whether the account may keep the frame as a block is the list's to say
 			const open = function() {
 
+				// A frame that was just made is opened with the focus on the heading of its sheet
+				const fresh = F.made === key;
+
+				F.made = null;
+
 				if( editor().open( adapterOf( key, Object.assign( { keep : F.data !== null && F.data.keep === true }, response ) ), response ) === false ) {
 
 					// A frame of the HTML template has no block for the editor to open: the list is shown, and it says what to do
@@ -871,6 +937,9 @@
 
 				F.open = { key : key };
 				unloadList();
+
+				if( fresh === true )
+					Nino.adminUi.showLevel( 'builder-frames-sheet' );
 			};
 
 			// The names and the side of the frames are the list's: a frame the list does not know yet - one that was just made, an address that was typed - is asked for first
@@ -913,7 +982,7 @@
 			Nino.admin.router.set( TAB, [] );
 
 			// The list that is asked for is drawn into its mount, which the sheet had given up
-			load( function() { Nino.adminUi.showLevel( 'builder-frames-list', { focus : F.button !== null && F.button.isConnected === true ? F.button : Nino.adminUi.panelName( dc.getElementById('builder-frames-list') ) } ) } );
+			load( function() { Nino.adminUi.showLevel( 'builder-frames-list', F.button !== null && F.button.isConnected === true ? { focus : F.button } : {} ) } );
 
 			return;
 		}

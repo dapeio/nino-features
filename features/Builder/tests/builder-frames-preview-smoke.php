@@ -116,4 +116,32 @@ check( 'the picture of a block for a frame is drawn on the page the editor was o
 check( 'the preview of a frame is not drawn on the page of the status 404 either: the standard header is shown on the first page that has it, though the page of the status 404 comes first in the files and has it too',
 	$sAddress === '/home' && ( previewCall( $site, 'builder/frame-open', [ 'template' => 'frame-header', 'page' => '404' ] )[1]['address'] ?? '' ) === '/home' );
 
+// The tile of a block opened on the page of the status 404, and the tile of a frame for that page, are drawn at an address that is answered: under the template of the first page that is not the
+// page of the status 404, where the draft is drawn and shows its block - the kernel answers 404 at the address of that page whatever the draft holds
+$tileDrawn = static function( array &$site, string $action, array $data ): array {
+
+	[ $status, $tile ] = previewCall( $site, $action, $data );
+	$request = [ '/nino/http/request' => [ 'query' => [ \Nino\Preview::QUERY => (string) ( $tile['token'] ?? '' ) ] ] ];
+	\Nino\Modules\Builder::request( $site, $request );
+	$body = '';
+
+	foreach( $site['/nino/http/routes'] as $route )
+		if( $route['uri'] === ( $tile['address'] ?? '' ) )
+			$body = \Nino\Html::renderSource( $site, $route['body'] );
+
+	unset( $site['./nino/preview/held'], $site['./nino/template/swapped'] );
+
+	return [ $status, (string) ( $tile['address'] ?? '' ), $body ];
+};
+
+[ $nStatus, $nAddress, $nBody ] = $tileDrawn( $site, 'builder/tile', [ 'template' => 'page-404', 'key' => 'hero-full' ] );
+[ $mStatus, $mAddress, $mBody ] = $tileDrawn( $site, 'builder/tile', [ 'template' => 'page-home', 'key' => 'hero-full' ] );
+[ $fStatus, $fAddress, $fBody ] = $tileDrawn( $site, 'builder/pageframetile', [ 'template' => 'page-404', 'side' => 'header', 'word' => 'landing' ] );
+[ $gStatus, $gAddress, $gBody ] = $tileDrawn( $site, 'builder/pageframetile', [ 'template' => 'page-contact', 'side' => 'header', 'word' => 'landing' ] );
+
+check( 'the tile of a block on the page of the status 404 is asked at the address of the first page that is answered and shows the block there, as the tile on that page does - not at the address of the page of the status 404',
+	$nStatus === 200 && $nAddress === '/home' && $nAddress !== '/404' && $nBody !== '' && $nBody === $mBody && $mAddress === '/home' );
+check( 'the tile of a frame for the page of the status 404 is asked at the address of the first page that is answered and shows the frame there, as the tile for another page does',
+	$fStatus === 200 && $fAddress === '/home' && str_contains( $fBody, 'landing-head' ) === true && $gStatus === 200 && $gAddress === '/contact' && str_contains( $gBody, 'landing-head' ) === true );
+
 ninoDone( $site );

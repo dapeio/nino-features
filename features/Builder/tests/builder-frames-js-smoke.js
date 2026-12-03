@@ -44,6 +44,9 @@ const foreign = { '/_admin/error/probe_taken': 'The short name “%s” is taken
 /** The words of the panel by their keys: a test asks for the fill and never writes the sentence */
 const W = function( key, ...params ) { return String( words.en['/_admin/builder/'+ key] ).replace( /%[sdn]/g, function() { return String( params.shift() ) } ) };
 
+/** Whether an element has the focus: the stand-in of an element knows it, and an element that is gone from the page and a missing one have none */
+const isFocused = function( node ) { return node !== undefined && node !== null && node.focused === true && node.isConnected !== false };
+
 /** What an element and everything in it says */
 const textOf = function( node ) { return node === undefined || node === null ? '' : String( node.textContent ?? '' )+ ( node.children ?? [] ).map( textOf ).join('') };
 
@@ -528,7 +531,7 @@ function world( options ) {
 	check( 'B. the question of a named frame names it: its name and the block',
 		named.questions[named.questions.length - 1].options.message === W( 'frame/confirm-message-header', 'Landing', 'mine' ) );
 
-	// a frame that holds parts the account may not write says so in the question: they go with the frame and "Undo" brings them back - one sentence, and only there
+	// a frame that holds parts the account may not write says so in the question: they go with the frame - one sentence, and only there - and the question names "Undo" once
 	const lockedList = answer( { frames : FRAMES.map( function( frame ) { return Object.assign( {}, frame, { locked : frame.key === 'header-shop' } ) } ) } );
 	const shut = world( { list : lockedList } );
 
@@ -545,8 +548,19 @@ function world( options ) {
 	const shopQuestion = askedFor( shut, 'header-shop', 'shop' );
 	const plainQuestion = askedFor( shut, 'header-landing', 'Landing' );
 
-	check( 'B. the question of a frame that holds parts the account may not write says in one sentence that they go and that "Undo" brings them back; the question of a frame without them does not',
+	check( 'B. the question of a frame that holds parts the account may not write says in one sentence that they go; the question of a frame without them does not',
 		shopQuestion === W( 'frame/confirm-free-header', 'mine' ) + ' '+ W('frame/confirm-locked') && plainQuestion === W( 'frame/confirm-message-header', 'Landing', 'mine' ) && W('frame/confirm-locked').indexOf('. ') === -1 );
+
+	// the way back is named once in a question, whether the frame holds a block or free HTML - the sentence about the parts the account may not write does not name it a second time
+	const holdsList = answer( { frames : FRAMES.map( function( frame ) { return Object.assign( {}, frame, { locked : frame.key === 'header-landing' } ) } ) } );
+	const holds = world( { list : holdsList } );
+
+	holds.show('#builder/frames');
+
+	const holdsQuestion = askedFor( holds, 'header-landing', 'Landing' );
+
+	check( 'B. the question of a frame that holds a block and parts the account may not write names "Undo" once; so does the question of a frame of free HTML that holds such parts',
+		holdsQuestion === W( 'frame/confirm-message-header', 'Landing', 'mine' ) + ' '+ W('frame/confirm-locked') && holdsQuestion.split( W('frame/undo') ).length === 2 && shopQuestion.split( W('frame/undo') ).length === 2 );
 
 	// a frame of free HTML has a question of its own - what goes, once, and that "Undo" brings it back, once - and the footer carries the sentence about the legal pages, whatever block is chosen; the header does not
 	const freeList = function( side ) { return answer( { frames : FRAMES.map( function( frame ) { return frame.key === side ? Object.assign( {}, frame, { block : false, editor : false, free : true, undo : false } ) : frame } ) } ) };
@@ -578,6 +592,10 @@ function world( options ) {
 	check( 'B. a frame that was changed since the list was drawn is not forced: the answer 409 with the code of the frame says so in words, the list is asked for again, and no request is made with force',
 		w.said.indexOf( W('frame/changed-header') ) !== -1 && w.asked('builder/frame-list').length === 1 && w.requests.every( function( request ) { return request.payload.force === undefined } ) );
 
+	w.serve();
+
+	check( 'B. the list that is drawn anew after a frame changed meanwhile has the focus on the button of the choice in the row of that frame', isFocused( w.named( w.row('header'), W('frame/choose-header') ) ) );
+
 	// a frame that is made of a block is no replacement: the same dialog applies the choice at once, with no question
 	{
 		const chosen = [];
@@ -606,7 +624,37 @@ function world( options ) {
 
 	undo.serve();
 
-	check( 'B. the frame is taken back: the toast says it in the word of the side and the list is asked for again', undo.said.indexOf( W( 'frame/undone-footer', W('frame/footer') ) ) !== -1 );
+	check( 'B. the frame is taken back: the toast says it for the standard footer without its name, which is the word of its side', undo.said.indexOf( W('frame/undone-footer-standard') ) !== -1 );
+
+	// the list is drawn anew after an action of a row and the button that had the focus is gone with the old one: the way back is behind "more" in the row of the standard footer, so the focus is
+	// on the row
+	check( 'B. after the way back the focus is on the row of the frame, which is drawn anew', isFocused( undo.row('footer') ) );
+
+	// the choice of a block: the standard frame is told by the word of its side, and the focus is on its button in the row that is drawn anew; a named frame is told by its name
+	const choose = function( x, key, label ) {
+
+		fire( x.named( x.row( key ), label ), 'click' );
+		x.asked('builder/framechoices')[0].callback( { status : 200, responseJSON : { blocks : [ entry( 'mine', 'project', 'project', 'Project' ) ], categories : [] }, getAllResponseHeaders : function() { return 'x' } } );
+		fire( findAll( x.dialog(), function( el ) { return el.tagName === 'BUTTON' && el.className.indexOf('nino-admin-pick-item') !== -1 } )[0], 'click' );
+		x.questions[x.questions.length - 1].options.onChoose( true );
+		x.serve();
+	};
+	const standard = world();
+
+	standard.show('#builder/frames');
+	choose( standard, 'header', W('frame/choose-header') );
+
+	check( 'B. the toast after the choice for the standard header says that the header shows the block, without a name of the frame that is the word of its side',
+		standard.said.indexOf( W( 'frame/chosen-header-standard', 'mine' ) ) !== -1 && standard.said.indexOf( W( 'frame/chosen-header', W('frame/header'), 'mine' ) ) === -1 );
+	check( 'B. after a choice the focus is on the button of the same name in the row that is drawn anew', isFocused( standard.named( standard.row('header'), W('frame/choose-header') ) ) );
+
+	const landing = world();
+
+	landing.show('#builder/frames');
+	choose( landing, 'header-landing', W( 'frame/choose-of-header', 'Landing' ) );
+
+	check( 'B. the toast after the choice for a named header names the header and the block', landing.said.indexOf( W( 'frame/chosen-header', 'Landing', 'mine' ) ) !== -1 );
+	check( 'B. after a choice for a named frame the focus is on the button of the same name in its row', isFocused( landing.named( landing.row('header-landing'), W( 'frame/choose-of-header', 'Landing' ) ) ) );
 }
 
 // --- C. a new frame ---------------------------------------------------------------------------------------------
@@ -640,6 +688,27 @@ function world( options ) {
 		made.length === 1 && made[0].payload.side === 'footer' && made[0].payload.word === 'fuss-der-landung' && made[0].payload.from === 'frame-footer' && made[0].payload.block === undefined && made[0].payload.name.de_DE === 'Fuß der Landung' && made[0].payload.locale === 'de_DE' );
 
 	w.reply( 200, { key : 'footer-fuss-der-landung', template : 'frame-footer-fuss-der-landung', side : 'footer' } );
+	w.serve();
+
+	check( 'C. the editor of the new frame has the focus on the heading of its sheet', w.state.opened.join() === 'frame-footer-fuss-der-landung' && isFocused( w.title ) );
+
+	// a frame that was made and could not be opened is not remembered: when it is opened later, no focus goes to its heading
+	const failed = world();
+
+	failed.show('#builder/frames');
+	fire( failed.named( failed.list, W('frame/new') ), 'click' );
+
+	const failedForm = failed.dialog();
+	const failedName = findAll( failedForm, function( el ) { return el.tagName === 'INPUT' && el.dataset.key === 'name' && el.dataset.locale === 'de_DE' } )[0];
+
+	failedName.value = 'Fuß zwei';
+	fire( failedName, 'input' );
+	fire( failedForm.querySelector('form'), 'submit' );
+	failed.reply( 200, { key : 'header-fuss-zwei', template : 'frame-header-fuss-zwei', side : 'header' } );
+	failed.serve( { 'builder/frame-open' : { status : 500, body : { error : 'x' } } } );
+	failed.show('#builder/frames/header-fuss-zwei');
+
+	check( 'C. a new frame whose editor could not be opened leaves nothing behind: opened later, the focus is not taken to its heading', failed.state.opened.join() === 'frame-header-fuss-zwei' && isFocused( failed.title ) === false );
 
 	check( 'C. the frame that was made is told in the word of its side - with the word that no page shows it yet and the place where a page chooses it - and is open in the editor by its address',
 		w.said.indexOf( W( 'frame/created-footer', 'Fuß der Landung' ) ) !== -1 && w.state.hash === '#builder/frames/footer-fuss-der-landung'
@@ -784,6 +853,10 @@ function world( options ) {
 
 	check( 'D. the toast says the new name in the word of the side and the list is asked for again', w.said.indexOf( W( 'frame/renamed-header', 'Start' ) ) !== -1 && w.asked('builder/frame-list').length === 1 );
 
+	w.serve();
+
+	check( 'D. after the rename the focus is on the row of the frame, which is drawn anew', isFocused( w.row('header-landing') ) );
+
 	// the standard frames have neither
 	check( 'D. the standard frames have no rename and no delete: nothing to press, nothing to ask the server to take away', w.named( w.row('header'), W( 'frame/rename-of-header', W('frame/header') ) ) === undefined && w.named( w.row('footer'), W( 'frame/remove-of-footer', W('frame/footer') ) ) === undefined );
 
@@ -820,6 +893,76 @@ function world( options ) {
 	const taken = removing.asked('builder/frame-remove');
 
 	check( 'D. the answer yes asks the server to take the frame away by its template, and the toast says it', taken.length === 1 && taken[0].payload.template === 'frame-header-shop' && ( removing.serve(), removing.said.indexOf( W( 'frame/removed-header', 'shop' ) ) !== -1 ) );
+
+	check( 'D. after a delete the focus is on the row that took its place: the next one', isFocused( removing.row('footer') ) );
+
+	// the last row of the side that is shown is taken away: the row before it has the focus
+	const last = world();
+
+	last.show('#builder/frames');
+	last.side('header');
+	press( last, 'header-shop', W( 'frame/remove-of-header', 'shop' ) );
+	last.questions[last.questions.length - 1].options.onChoose( true );
+	last.serve();
+
+	check( 'D. where the row that is taken away is the last one the focus is on the one before it', isFocused( last.row('header-landing') ) );
+
+	// the only row is taken away: the main button has the focus
+	const only = world( { list : answer( { frames : [ FRAMES[2] ] } ) } );
+
+	only.show('#builder/frames');
+	press( only, 'header-shop', W( 'frame/remove-of-header', 'shop' ) );
+	only.questions[only.questions.length - 1].options.onChoose( true );
+	only.serve();
+
+	check( 'D. where no row is left to take the focus it is on the button for a new frame', isFocused( findAll( only.list, function( el ) { return el.id === 'builder-frame-new' } )[0] ) );
+
+	// the actions behind "more" are run by the menu with a button that is not in the page: a dialog that is left without an answer gives the focus to the button of the menu in the row
+	const menuOf = function( x, key ) { return findAll( x.row( key ), function( el ) { return el.tagName === 'BUTTON' && el.attributes['aria-haspopup'] === 'menu' } )[0] };
+	const leave = function( x ) { fire( findAll( x.dialog(), function( el ) { return el.tagName === 'BUTTON' && textOf( el ) === workbench['/_admin/common/label/cancel'] } )[0], 'click' ) };
+	const cancelled = world();
+
+	cancelled.show('#builder/frames');
+	press( cancelled, 'header-landing', W( 'frame/rename-of-header', 'Landing' ) );
+	leave( cancelled );
+
+	check( 'D. a rename that is cancelled gives the focus to the button of the menu in the row of the frame, which the action was run from', menuOf( cancelled, 'header-landing' ) !== undefined && isFocused( menuOf( cancelled, 'header-landing' ) ) );
+
+	const kept = world();
+
+	kept.show('#builder/frames');
+	press( kept, 'header-shop', W( 'frame/remove-of-header', 'shop' ) );
+
+	const asked = kept.questions[kept.questions.length - 1].options;
+
+	// the focus is elsewhere when the question is left, as it is where the dialog has taken it
+	findAll( kept.list, function( el ) { return el.id === 'builder-frame-new' } )[0].focus();
+	kept.ui._focusBack( asked.opener, null );
+
+	check( 'D. a delete that is turned down gives the focus to the button of the menu in the row of the frame', typeof asked.opener === 'function' && isFocused( menuOf( kept, 'header-shop' ) ) );
+
+	const notice = world();
+
+	notice.show('#builder/frames');
+	press( notice, 'header-landing', W( 'frame/remove-of-header', 'Landing' ) );
+	fire( findAll( notice.dialog(), function( el ) { return el.tagName === 'BUTTON' && textOf( el ) === W('frame/remove-ok') } )[0], 'click' );
+
+	check( 'D. the notice that pages choose the frame gives the focus to the button of the menu in the row of the frame when it is closed', isFocused( menuOf( notice, 'header-landing' ) ) );
+
+	// more rows than a page holds: the row that takes the place of the one that was taken away is on the next page, which is shown for it
+	const many = [];
+
+	for( let at = 1; at <= 51; at++ )
+		many.push( Object.assign( {}, FRAMES[1], { key : 'header-n'+ String( at ).padStart( 2, '0' ), template : 'frame-header-n'+ String( at ).padStart( 2, '0' ), names : {}, name : 'n'+ at, uses : 0, pages : [], block : false, editor : false, free : true } ) );
+
+	const paged = world( { list : answer( { frames : many } ) } );
+
+	paged.show('#builder/frames');
+	press( paged, 'header-n50', W( 'frame/remove-of-header', 'n50' ) );
+	paged.questions[paged.questions.length - 1].options.onChoose( true );
+	paged.serve();
+
+	check( 'D. where the row that takes the place of one that was taken away is on another page of the table, that page is shown and the row has the focus', paged.row('header-n51') !== undefined && isFocused( paged.row('header-n51') ) );
 
 	// the server refuses a frame that a page chose meanwhile: said above the table, in the words of the server
 	const refused = world();
