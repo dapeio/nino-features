@@ -2399,7 +2399,7 @@ $sentences = [
 	'a locale that is none' => [ 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'zz', 'locale' => 'xx_XX', 'isNew' => true, 'fields' => [ 'title' => 'x' ] ], '400 crm_elements_locale' ],
 	'a uri that is a path' => [ 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'a/b', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'order' => 1 ] ], '400 crm_elements_uri' ],
 	'a uri to delete that is a path' => [ 'elements/delete', [ 'type' => 'crm-phases', 'uri' => 'a/b', 'locale' => 'de_DE' ], '400 crm_elements_uri' ],
-	'an element that is not there, changed' => [ 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'nowhere', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'order' => 1 ] ], '400 crm_elements_unknown' ],
+	'an element that is not there, changed' => [ 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'nowhere', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'order' => 1 ] ], '404 crm_elements_unknown' ],
 	'an element that is not there, read' => [ 'elements/get', [ 'type' => 'crm-phases', 'uri' => 'nowhere', 'locale' => 'de_DE' ], '404 crm_elements_unknown' ],
 	'an element that exists, made again' => [ 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'mix', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Mix', 'order' => 1 ] ], '400 crm_elements_exists' ],
 	'a value of the wrong type' => [ 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'mix', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'order' => 'x' ] ], '400 crm_phase_order' ],
@@ -2580,7 +2580,7 @@ check( 'an element that is gone when it is changed is crm_elements_unknown at th
 	[ $status, $body ] = domPost( $a, 'elements/save', $probe( 'gone', false, [ 'title' => 'x' ] ) );
 	[ $stamped ] = domPost( $a, 'elements/save', $probe( 'gone', false, [ 'title' => 'x' ], [ 'was' => [ 'title' => 'y' ] ] ) );
 
-	return $status === 400 && $stamped === 400 && $body['code'] === 'crm_elements_unknown' && $body['field'] === 'uri' && array_column( \Nino\Elements::queryElements( $a, '/crm-probe-values', [], '*', [] ), '.uri' ) === $files && domLog( $a, 1 ) === $last;
+	return $status === 404 && $stamped === 404 && $body['code'] === 'crm_elements_unknown' && $body['field'] === 'uri' && array_column( \Nino\Elements::queryElements( $a, '/crm-probe-values', [], '*', [] ), '.uri' ) === $files && domLog( $a, 1 ) === $last;
 } )() );
 
 check( 'a delete that deleted is the 200 and its line, whatever a hook of the kernel said on the way - a warning of php is not the sentence of the answer, a save is the same - and a veto that said its word under an @ is the sentence of the kernel, not that word', ( static function() use ( &$a, $probe ): bool {
