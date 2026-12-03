@@ -765,16 +765,19 @@ namespace Nino\Modules\Builder {
 		 *
 		 *	The content of the blocks that stand there is theirs - the words, the pictures - and the build of the page is not: the top level of the new tree is the old one
 		 *	but for the fixed texts of the calls. Every piece that is not a block - free markup, a call that has no schema - and every block, in number and order, to the byte
-		 *	but for the fixed texts of its calls and the blanks round it (the layout), stands where it stood: no block is put in, copied, moved or left out, and what is
-		 *	between two of them stays between them. The ids of the blocks are the old ones
+		 *	but for the fixed texts of its calls and the blanks round it (the layout) and for where a link goes (the value of an attribute that is a link, written as an address; see linked()),
+		 *	stands where it stood: no block is put in, copied, moved or left out, and what is between two of them stays between them. The ids of the blocks are the old ones
 		 *
 		 *	@param		array			$old
 		 *	@param		array			$new
 		 *	@param		array			$registry			The schemas
+		 *	@param		array|null	&$moved				Gets the new address of every link of a block that stands whose address is another (see linked())
 		 *
 		 *	@return 	string|null								What is refused: 'ids', 'free', 'block' or 'copy'; null where it is the old page made new
 		 */
-		public static function refused( array $old, array $new, array $registry ): ?string {
+		public static function refused( array $old, array $new, array $registry, ?array &$moved = null ): ?string {
+
+			$moved ??= [];
 
 			if( self::twice( $new, $registry ) !== null )
 				return 'ids';
@@ -818,7 +821,7 @@ namespace Nino\Modules\Builder {
 
 					$ids = [ self::_id( $original, $registry ), self::_id( $runs[1][$run][$at], $registry ) ];
 
-					if( $ids[0] !== $ids[1] || self::_alike( $original, $runs[1][$run][$at], $registry, $ids ) === false )
+					if( $ids[0] !== $ids[1] || self::_alike( $original, $runs[1][$run][$at], $registry, $ids, $moved ) === false )
 						return 'block';
 				}
 			}
@@ -835,17 +838,20 @@ namespace Nino\Modules\Builder {
 		 *	among the blocks of its place, any of them left out -; a block that is new - the id is none of the page's and none of its words or slots - which is the template the library offers for the
 		 *	block and the variant its root claims, or a copy of a block the old page has and keeps; or a block of the old page whose root carries the marks of another variant of the same block, which is
 		 *	the template of that variant under the id it has. Nothing else is taken: no attribute, no source, no look, no call and no markup changes by any other way than the template of a
-		 *	block says
+		 *	block says, but where a link of a block that stands goes (see linked())
 		 *
 		 *	@param		array			$old					The tree the page has
 		 *	@param		array			$new					The tree that is asked for
 		 *	@param		array			$registry			The schemas
 		 *	@param		array			$taken				What the old page uses as an id, see taken()
 		 *	@param		array			$claims				id of a root => the block as Library::block() answers it for the key and the variant the root claims: the blocks that were put in and the roots that were switched
+		 *	@param		array|null	&$moved				Gets the new address of every link of a block that stands whose address is another (see linked())
 		 *
 		 *	@return 	string|null								What is refused: 'ids', 'free', 'frame', 'id' or 'built'; null where the page is the old one built anew
 		 */
-		public static function built( array $old, array $new, array $registry, array $taken, array $claims ): ?string {
+		public static function built( array $old, array $new, array $registry, array $taken, array $claims, ?array &$moved = null ): ?string {
+
+			$moved ??= [];
 
 			if( self::twice( $new, $registry ) !== null )
 				return 'ids';
@@ -901,12 +907,16 @@ namespace Nino\Modules\Builder {
 					$original = null;
 
 					// The block the old page has under this id in this place, or without an id the first of those that is the same
-					foreach( $was[$id] ?? [] as $at => $candidate )
-						if( $id !== '' || self::_alike( $candidate, $node, $registry, [ '', '' ] ) === true ) {
+					foreach( $was[$id] ?? [] as $at => $candidate ) {
+
+						$seen = [];
+
+						if( $id !== '' || self::_alike( $candidate, $node, $registry, [ '', '' ], $seen ) === true ) {
 							$original = $candidate;
 							unset( $was[$id][$at] );
 							break;
 						}
+					}
 
 					if( $original !== null ) {
 
@@ -917,7 +927,7 @@ namespace Nino\Modules\Builder {
 						if( $template !== null && $marksOld !== null && $marksNew !== null && $marksOld['block'] === $marksNew['block'] && $marksOld['variant'] !== $marksNew['variant'] )
 							$like = self::likeBlock( $node, $template, $registry );
 						else
-							$like = self::_alike( $original, $node, $registry, [ $id, $id ] );
+							$like = self::_alike( $original, $node, $registry, [ $id, $id ], $moved );
 
 						if( $like === false )
 							return 'built';
@@ -1035,18 +1045,7 @@ namespace Nino\Modules\Builder {
 			if( self::_sourced( $appData, $old, $new, $registry ) === false )
 				return 'source';
 
-			$known = [];
-			$given = [];
-			self::_values( $old, $registry, $known );
-			self::_values( $new, $registry, $given );
-			$known = array_count_values( array_column( $known, 0 ) );
-
-			foreach( $given as [ $key, $value, $link, $picture, $look ] ) {
-
-				if( ( $known[$key] ?? 0 ) > 0 ) {
-					$known[$key]--;
-					continue;
-				}
+			foreach( self::_fresh( $old, $new, $registry ) as [ , $value, $link, $picture, $look ] ) {
 
 				if( str_contains( $value, '[[' ) === true )
 					return 'value';
@@ -1070,6 +1069,55 @@ namespace Nino\Modules\Builder {
 					return 'id';
 
 			return null;
+		}
+
+		/**
+		 *	Whether the addresses that a person wrote in place of those of the links of the blocks that stand - the ones refused() and built() collect as $moved - go where the rule for a target
+		 *	says: a page of the site written page:/path is one the site has. An address that stands, that a copy of a block brings or that a block put in brings is none of them
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$moved				The new addresses, as refused() and built() give them
+		 *
+		 *	@return 	string|null								'link' for the first address that is no target; null where every address is taken
+		 */
+		public static function linked( array &$appData, array $moved ): ?string {
+
+			foreach( $moved as $value ) {
+
+				if( self::linkTarget( $appData, $value ) === false )
+					return 'link';
+			}
+
+			return null;
+		}
+
+		/**
+		 *	The values of the attributes of the calls of a new tree that the old tree did not hold - each value as often as the old tree held it is left out, whatever else changed
+		 *
+		 *	@param		array			$old
+		 *	@param		array			$new
+		 *	@param		array			$registry
+		 *
+		 *	@return 	array											The entries of _values()
+		 */
+		private static function _fresh( array $old, array $new, array $registry ): array {
+
+			$known = [];
+			$given = [];
+			self::_values( $old, $registry, $known );
+			self::_values( $new, $registry, $given );
+			$known = array_count_values( array_column( $known, 0 ) );
+			$fresh = [];
+
+			foreach( $given as $entry ) {
+
+				if( ( $known[$entry[0]] ?? 0 ) > 0 )
+					$known[$entry[0]]--;
+				else
+					$fresh[] = $entry;
+			}
+
+			return $fresh;
 		}
 
 		// The calls a page has for the head and the foot of the site, by the template they name
@@ -1826,17 +1874,29 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
+		 *	Whether the value of an attribute that is a link is an address as it is written: no source (~name, .field) and no start of a textfill
+		 *
+		 *	@param		mixed			$value
+		 *
+		 *	@return 	bool
+		 */
+		private static function _address( mixed $value ): bool {
+			return is_string( $value ) === true && str_contains( $value, '[[' ) === false && ( $value === '' || $value[0] !== '~' ) && preg_match( self::FIELD, $value ) !== 1;
+		}
+
+		/**
 		 *	Whether a block is an old one: the same calls with the same sources and attributes in the same order - but for the ids, which are the old ones or the
-		 *	copy's, and the fixed texts - and the same text between them to the byte
+		 *	copy's, the fixed texts and, where $moved is given, the address of an attribute that is a link - and the same text between them to the byte
 		 *
 		 *	@param		array			$old
 		 *	@param		array			$new
 		 *	@param		array			$registry
 		 *	@param		array			$ids					[ the id of the old root, that of the new ]
+		 *	@param		array|null	&$moved				Null: every value is compared. An array: the value of an attribute that is a link may be another address for an address - where a link goes and no other change -, and each such new address is added to it
 		 *
 		 *	@return 	bool
 		 */
-		private static function _alike( array $old, array $new, array $registry, array $ids ): bool {
+		private static function _alike( array $old, array $new, array $registry, array $ids, ?array &$moved = null ): bool {
 
 			if( ( $old['n'] ?? null ) !== ( $new['n'] ?? null ) || ( $old['s'] ?? '' ) !== ( $new['s'] ?? '' ) )
 				return false;
@@ -1865,6 +1925,16 @@ namespace Nino\Modules\Builder {
 					continue;
 				}
 
+				// Where a link goes is one value of the attribute, written as an address on both sides: the link that reads a key of the page (~name) or a field is a source, which stays the design's,
+				// and what the key says is no part of the tree. The window of a link is another attribute, and is compared like every other
+				if( $moved !== null && ( $registry[$old['n']]['attributes'][$name]['type'] ?? '' ) === 'link' && self::_address( $value ) === true && self::_address( $now[$name] ) === true ) {
+
+					if( $now[$name] !== $value )
+						$moved[] = $now[$name];
+
+					continue;
+				}
+
 				if( $now[$name] !== $value )
 					return false;
 			}
@@ -1884,7 +1954,7 @@ namespace Nino\Modules\Builder {
 
 				if( isset( $node['n'] ) === true ) {
 
-					if( isset( $other['n'] ) === false || self::_alike( $node, $other, $registry, $ids ) === false )
+					if( isset( $other['n'] ) === false || self::_alike( $node, $other, $registry, $ids, $moved ) === false )
 						return false;
 				}
 				else if( json_encode( $node ) !== json_encode( $other ) )

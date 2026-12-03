@@ -48,8 +48,8 @@ return [
 				'de_DE' => 'Der Stift an einer Komponente und eine Zeile des Baums öffnen ihre Eigenschaften in einer Lightbox: Quelle, Inhalt, Aussehen und Erweitert (die Kennung), die letzten beiden für alle, die gestalten.',
 			],
 			'/_admin/builder/*' => [
-				'en_US' => 'The door /_admin/builder/manage allows texts and pictures; build/* also pages and blocks with variants, design/* also designing, header and footer; html needs the right /_admin/builder/develop.',
-				'de_DE' => 'Die Tür /_admin/builder/manage erlaubt Texte und Bilder; build/* auch Seiten und Blocks mit Varianten, design/* auch Gestalten, Kopf- und Fußbereich; html braucht das Recht /_admin/builder/develop.',
+				'en_US' => 'The door /_admin/builder/manage allows texts, pictures and link targets; build/* also pages and blocks, design/* also designing, header and footer; html needs design/* and the right develop.',
+				'de_DE' => 'Die Tür /_admin/builder/manage erlaubt Texte, Bilder und Linkziele; build/* auch Seiten und Blocks, design/* auch Gestalten, Kopf- und Fußbereich; html braucht design/* und das Recht develop.',
 			],
 			'Header/footer' => [
 				'en_US' => 'The tab for the header and the footer: a table with search, New, Choose, Rename and Delete for whoever designs, Edit for one with a block, Save as block for one made of a block, and a note below.',

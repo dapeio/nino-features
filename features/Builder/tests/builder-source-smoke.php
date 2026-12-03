@@ -755,14 +755,18 @@ ninoUser( $site, 'content@example.com', [ '/_admin/builder/manage', '/_admin/bui
 $before = sourceSnapshot( $site );
 $step = static fn( array $texts ): int => sourceCall( $site, 'builder/save', [ 'template' => 'page-loop', 'tree' => $loop['tree'], 'texts' => $texts, 'base' => $loop['stamp'] ] )[0];
 $refused = [ $step( [ '/template/page-loop/list/cap' => [ 'de_DE' => 'Neu' ] ] ), $step( [ '/template/page-loop/list/cap' => [ 'de_DE' => 'Neu' ], '/template/page-loop/list/alt' => [ 'de_DE' => 'Neue Karte' ] ] ) ];
-[ , $home ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
-$target = ( sourceCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $home['tree'], 'texts' => [ '/template/page-home/start-3/title' => [ 'de_DE' => 'page:/home' ] ], 'base' => $home['stamp'] ] )[0] );
 $same = sourceSnapshot( $site ) === $before;
 $allowed = $step( [ '/template/page-loop/list/alt' => [ 'de_DE' => 'Neue Karte' ] ] );
 $words = \Nino\Text::values( $site, '/template/page-loop' );
 
-check( 'the content step writes the alt of a picture of the page and no other attribute: the caption is 403 - alone or beside an alt - and so is the text a link reads, even where it is a good target - and nothing is written, the alt alone is 200 and is the one that changed',
-	$designed === 200 && $refused === [ 403, 403 ] && $target === 403 && $same === true && $allowed === 200 && $words['/template/page-loop/list/alt']['de_DE'] === 'Neue Karte' && $words['/template/page-loop/list/cap']['de_DE'] === 'Unterschrift' );
+check( 'the content step writes the alt of a picture of the page and no other attribute that is no link: the caption is 403 - alone or beside an alt - and nothing is written, the alt alone is 200 and is the one that changed',
+	$designed === 200 && $refused === [ 403, 403 ] && $same === true && $allowed === 200 && $words['/template/page-loop/list/alt']['de_DE'] === 'Neue Karte' && $words['/template/page-loop/list/cap']['de_DE'] === 'Unterschrift' );
+
+// the text a link reads is where the link goes: the content step writes it, a good target being the only one it takes
+[ , $home ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+$target = ( sourceCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $home['tree'], 'texts' => [ '/template/page-home/start-3/title' => [ 'de_DE' => 'page:/home' ] ], 'base' => $home['stamp'] ] )[0] );
+
+check( 'the text a link reads is written by the content step where it is a good target: 200 and the words are the target', $target === 200 && ( \Nino\Text::values( $site, '/template/page-home' )['/template/page-home/start-3/title']['de_DE'] ?? '' ) === 'page:/home' );
 ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
 
 

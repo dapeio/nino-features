@@ -1663,8 +1663,15 @@ namespace Nino\Modules\Builder {
 			$registry = \Nino\Components::components( $appData );
 			$out = [];
 
+			$links = [];
+
 			foreach( Tree::sources( $nodes, $registry, $template ) as $source )
-				if( $source['kind'] === 'text' && $source['editable'] === true && $source['key'] !== '' && isset( $out[$source['key']] ) === false )
+				if( $source['kind'] === 'link' && $source['key'] !== '' )
+					$links[$source['key']] = true;
+
+			// What a link of the frame reads is where it goes, which the design writes
+			foreach( Tree::sources( $nodes, $registry, $template ) as $source )
+				if( $source['kind'] === 'text' && $source['editable'] === true && $source['key'] !== '' && isset( $out[$source['key']] ) === false && isset( $links[$source['key']] ) === false )
 					$out[$source['key']] = [ 'key' => $source['key'], 'label' => $source['name'], 'values' => (object) ( $state['texts'][$source['key']] ?? [] ) ];
 
 			return array_values( $out );
@@ -2702,8 +2709,8 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	What the screen needs of a page that is opened beyond the page itself: the schemas of its components - for every step - and, for the one that designs, what the
-		 *	register has against the page and the pages of the site a link can name
+		 *	What the screen needs of a page that is opened beyond the page itself: the schemas of its components and the pages of the site a link can name - for every step - and, for the
+		 *	one that designs, what the register has against the page
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array			$nodes
@@ -2716,16 +2723,16 @@ namespace Nino\Modules\Builder {
 		private static function _more( array &$appData, array $nodes, array $registry, int $level, string $locale, string $template ): array {
 
 			// What the lightbox of a component is drawn from - its kind, what it reads and what it offers - is the register's and is told to every step: it shows the account that may write the
-			// content the source to read and the content to write. The findings and the pages a link may go to are for the design
+			// content the source to read and the content to write, and the pages a link may go to: every step may change where a link goes. The findings are for the design
 			// The variants a block of the page has are for the account that builds: it chooses them
-			if( $level < \Nino\Modules\Builder::LEVEL_DESIGN )
-				return [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ), 'titles' => self::_titles( $appData, $nodes ) ] + ( $level >= \Nino\Modules\Builder::LEVEL_BUILD ? [ 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ) ) ] : [] );
-
 			$links = [];
 
 			foreach( \Nino\Pages::all( $appData ) as $page )
 				if( preg_match( '#^/(?:[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~-]+)*)?$#D', (string) $page['uri'] ) === 1 )
 					$links[] = [ 'uri' => (string) $page['uri'], 'name' => (string) ( $page['names'][$locale] ?? '' ) !== '' ? (string) $page['names'][$locale] : (string) $page['uri'] ];
+
+			if( $level < \Nino\Modules\Builder::LEVEL_DESIGN )
+				return [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ), 'links' => $links, 'titles' => self::_titles( $appData, $nodes ) ] + ( $level >= \Nino\Modules\Builder::LEVEL_BUILD ? [ 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ) ) ] : [] );
 
 			return [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ), 'findings' => Tree::findings( $appData, $nodes ), 'links' => $links, 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ) ), 'titles' => self::_titles( $appData, $nodes ) ];
 		}

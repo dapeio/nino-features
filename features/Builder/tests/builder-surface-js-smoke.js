@@ -1312,12 +1312,13 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 			tip : { type : 'text', label : 'Tip', hint : '', default : '' },
 			href : { type : 'link', label : 'Target', hint : '', default : '' },
 			alt : { type : 'text', label : 'Alt', hint : '', default : '' },
+			target : { type : 'choice', label : 'Open in', hint : '', default : 'self', options : [ 'self', 'blank' ], optionLabels : { self : 'This window', blank : 'A new window' }, responsive : false },
 		} } ),
 		html : schema( 'HTML', 'code', 'none', { markup : true, container : false } ),
 	};
 	const tree = [
 		{ n : 'template', s : '/templates/html-header', a : {}, c : null }, { t : '\n' },
-		{ n : 'section-wrap', s : '', a : { id : 'x' }, c : [ { t : '\n' }, { n : 'section-title', s : '~title', a : { tip : '~tip', href : '~target', alt : '~alt' }, c : null }, { t : '\n' }, { n : 'section-title', s : '~fixed', a : { text : 'Fixed' }, c : null }, { t : '\n' }, html, { t : '\n' } ] }, { t : '\n' },
+		{ n : 'section-wrap', s : '', a : { id : 'x' }, c : [ { t : '\n' }, { n : 'section-title', s : '~title', a : { tip : '~tip', href : '~target', alt : '~alt', target : 'self' }, c : null }, { t : '\n' }, { n : 'section-title', s : '~fixed', a : { text : 'Fixed' }, c : null }, { t : '\n' }, html, { t : '\n' } ] }, { t : '\n' },
 		{ n : 'template', s : '/templates/html-footer', a : {}, c : null }, { t : '\n' },
 	];
 	const texts = { '/template/page-home/x/title' : { de_DE : 'T' }, '/template/page-home/x/tip' : { de_DE : 'Tip' }, '/template/page-home/x/target' : { de_DE : '/a' }, '/template/page-home/x/alt' : { de_DE : 'Alt' } };
@@ -1391,17 +1392,17 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return asked.length === 1 && asked[0].payload.at === String( at ) && asked[0].payload.at !== '-1' && asked[0].payload.template === 'page-home' && asked[0].payload.key === 'probe';
 	} )() );
 
-	check( 'H. the account that may only write the content is given the words of the page and the alt of a picture as fields, and no other: no button that changes a source, no field for a fixed text, for the text of a tip or of a target, and no markup', ( function() {
+	check( 'H. the account that may only write the content is given the words of the page and the alt of a picture as fields, and no other: no button that changes a source but the one that changes where its link goes, no field for a fixed text, for the text of a tip or of a target, and no markup', ( function() {
 		const x = ofLevel( 1 );
 		const title = show( x, '1' );
 		title.close();
 		const fixed = x.model.penOf( '2.3', x.S.top[2].c[3] );
 		const markup = x.model.penOf( '2.5', x.S.top[2].c[5] );
 
-		return title.keys.some( function( key ) { return /:source:/.test( key ) } ) === false && title.keys.indexOf('1:content') !== -1 && title.keys.indexOf('1:alt') !== -1 && title.keys.indexOf('1:tip') === -1 && title.keys.indexOf('1:href') === -1
+		return title.keys.filter( function( key ) { return /:source:/.test( key ) } ).join() === '1:source:href' && title.keys.indexOf('1:content') !== -1 && title.keys.indexOf('1:alt') !== -1 && title.keys.indexOf('1:tip') === -1 && title.keys.indexOf('1:href') === -1
 			&& title.controls === 2 && fixed === null && markup === null;
 	} )() );
-	check( 'H. the account that builds is given what the one that writes the content is - the words of the page and the alt of a picture as fields, and no other: no button that changes a source, no field for a fixed text, for the text of a tip or of a target, and no markup', ( function() {
+	check( 'H. the account that builds is given what the one that writes the content is - the words of the page and the alt of a picture as fields, and no other: no button that changes a source but the one that changes where its link goes, no field for a fixed text, for the text of a tip or of a target, and no markup', ( function() {
 		const x = ofLevel( 2 );
 		const title = show( x, '1' );
 		title.close();
@@ -1418,9 +1419,67 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 			return who.w.requests.filter( function( request ) { return request.action === 'builder/pageframes' } ).length;
 		};
-		return title.keys.some( function( key ) { return /:source:/.test( key ) } ) === false && title.keys.indexOf('1:content') !== -1 && title.keys.indexOf('1:alt') !== -1 && title.keys.indexOf('1:tip') === -1 && title.keys.indexOf('1:href') === -1
+		return title.keys.filter( function( key ) { return /:source:/.test( key ) } ).join() === '1:source:href' && title.keys.indexOf('1:content') !== -1 && title.keys.indexOf('1:alt') !== -1 && title.keys.indexOf('1:tip') === -1 && title.keys.indexOf('1:href') === -1
 			&& title.controls === 2 && fixed === null && markup === null
 			&& x.model.setFrames( { header : 'landing' } ) === false && framesOf( x ) === 0 && framesOf( designs ) === 1;
+	} )() );
+	check( 'H. the window a link opens in is the design\'s: the lightbox of a link has the choice of it for the account that designs, and none for the one that writes the content or the one that builds', ( function() {
+
+		const has = function( level ) {
+
+			const x = ofLevel( level );
+			const title = show( x, '1' );
+			title.close();
+
+			return title.keys.indexOf('1:target') !== -1;
+		};
+
+		return has( 1 ) === false && has( 2 ) === false && has( 3 ) === true;
+	} )() );
+	// where a link goes is the one value of a link that the steps below the design change: the text of the key it reads, or the address it holds, in a dialog that has the page and the address and no other source
+	const retargeted = function( level, written ) {
+
+		const linked = JSON.parse( JSON.stringify( tree ) );
+		const held = JSON.parse( JSON.stringify( pageAnswer().schemas ) );
+
+		linked[2].c[1].a.href = written;
+
+		const w = opened( { page : pageAnswer( { tree : linked, level : level, texts : JSON.parse( JSON.stringify( texts ) ), links : [ { uri : '/contact', name : 'Contact' }, { uri : '/home', name : 'Home' } ], schemas : Object.assign( held, schemas ) } ) } );
+		const S = w.panel.model.state;
+
+		S.box = null;
+		w.panel.model.openProperties( 2, '1', element('button'), function() {} );
+		w.panel.editor.source( '1', { kind : 'link', attr : 'href', label : 'Target' }, element('button') );
+
+		const dialog = w.dialogs[w.dialogs.length - 1];
+		const strip = findAll( dialog, function( el ) { return el.tagName === 'BUTTON' && el.attributes.role === 'tab' } );
+		const tabs = strip.map( function( button ) { return textOf( button ).trim() } ).join('|');
+
+		fire( strip[0], 'click' );
+
+		const select = findAll( dialog, function( el ) { return el.tagName === 'SELECT' && el.dataset.key === 'source-page' } )[0];
+
+		select.value = 'page:/contact';
+		fire( select, 'change' );
+		fire( findAll( dialog, function( el ) { return el.tagName === 'BUTTON' && String( el.className ).indexOf('nino-admin-btn-primary') !== -1 } )[0], 'click' );
+		fire( dialog, 'close' );
+
+		return { tabs : tabs, href : S.top[2].c[1].a.href, key : ( S.texts['/template/page-home/x/target'] ?? {} ).de_DE };
+	};
+
+	check( 'H. the account that writes the content and the one that builds change where a link goes in the dialog of its source, which has the page and the address and no other source: a page that is chosen is the text of the key the link reads, in the language of the view, and the call keeps the key; a link that holds an address holds the page that is chosen',
+		[ 1, 2 ].every( function( level ) {
+
+			const key = retargeted( level, '~target' );
+			const literal = retargeted( level, '/a' );
+
+			return key.tabs === 'Internal page|Address' && key.href === '~target' && key.key === 'page:/contact' && literal.tabs === 'Internal page|Address' && literal.href === 'page:/contact' && literal.key === '/a';
+		} ) );
+	check( 'H. the account that designs has the four tabs for the source of a link, the address that is chosen is written into the call, and the text of the key it read stays', ( function() {
+
+		const design = retargeted( 3, '~target' );
+
+		return design.tabs === 'Internal page|Address|Choose a value|New' && design.href === 'page:/contact' && design.key === '/a';
 	} )() );
 	check( 'H. the account that may design gets the tip, the target and the fixed text as fields and the buttons that change a source, and the markup of a call of html only from the step of the development', ( function() {
 		const two = ofLevel( 3 );

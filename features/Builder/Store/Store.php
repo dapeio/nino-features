@@ -552,12 +552,23 @@ namespace Nino\Modules\Builder {
 
 			// Each step has the rule of its own: the content's (the old page with its words and pictures new), the build's (the old blocks, and the blocks of the library put in, copied or
 			// switched to another variant) and the design's (the register's); the build is never held to the design's rule
+			$moved = [];
+
 			if( $level >= \Nino\Modules\Builder::LEVEL_DESIGN )
 				$why = \Nino\Modules\Builder\Tree::designed( $appData, $old, $nodes, $registry, $taken, $level >= \Nino\Modules\Builder::LEVEL_DEVELOP );
 			else if( $level >= \Nino\Modules\Builder::LEVEL_BUILD )
-				$why = \Nino\Modules\Builder\Tree::built( $old, $nodes, $registry, $taken, $blocks );
+				$why = \Nino\Modules\Builder\Tree::built( $old, $nodes, $registry, $taken, $blocks, $moved );
 			else
-				$why = \Nino\Modules\Builder\Tree::refused( $old, $nodes, $registry );
+				$why = \Nino\Modules\Builder\Tree::refused( $old, $nodes, $registry, $moved );
+
+			// The steps below the design may take another address for a link of a block that stands, and nothing else of it: an address a person wrote is as short as a text must be and is held
+			// to the rule for a target as the design's is
+			foreach( $moved as $address )
+				if( strlen( $address ) > self::MAX_LENGTH )
+					return [ 'failure' => [ 400, 'the text is too long or has a character it may not have', 'builder_text', [ self::MAX_LENGTH ], 'tree' ] ];
+
+			if( $why === null )
+				$why = \Nino\Modules\Builder\Tree::linked( $appData, $moved );
 
 			if( $why !== null )
 				return [ 'failure' => [ 403, 'the page may not be changed like that: '. $why, 'builder_refused_'. $why, [], 'tree' ] ];
@@ -578,8 +589,8 @@ namespace Nino\Modules\Builder {
 
 			$sources = \Nino\Modules\Builder\Tree::sources( $nodes, $registry, $template );
 
-			// Where a link goes may be written in a text: the text of every key of the page that a link reads - the words in the request, and the words that stand in the file where
-			// the link is new - is held to the one rule for a target, whoever writes it, in whatever step, and whatever else the key is read as
+			// Where a link goes may be written in a text, in every step: the text of every key of the page that a link reads - the words in the request, and the words that stand in the file where
+			// the link is new - is held to the one rule for a target, whoever writes it, and whatever else the key is read as (below, once the words a block brings are known)
 			$before = [];
 
 			foreach( \Nino\Modules\Builder\Tree::sources( $old, $registry, $template ) as $entry )
@@ -602,24 +613,6 @@ namespace Nino\Modules\Builder {
 						return [ 'failure' => [ 403, 'the source is none the site has', 'builder_refused_source', [], 'tree' ] ];
 				}
 
-			foreach( $sources as $entry ) {
-
-				if( $entry['kind'] !== 'link' || $entry['key'] === '' || \Nino\Modules\Builder\Tree::own( $entry['key'], $template ) === false )
-					continue;
-
-				$words = is_array( $texts[$entry['key']] ?? null ) === true ? $texts[$entry['key']] : [];
-
-				// What a link reads is the target of the link: the step that changes the content writes the alt of a picture and no word a link reads
-				if( $level < \Nino\Modules\Builder::LEVEL_DESIGN && isset( $state['texts'][$entry['key']] ) === true && array_diff_assoc( $words, (array) ( $state['texts'][$entry['key']] ?? [] ) ) !== [] )
-					return [ 'failure' => [ 403, 'the key is not one of a text', 'builder_key', [], 'texts' ] ];
-
-				if( isset( $before[$entry['key']] ) === false )
-					$words += (array) ( $state['texts'][$entry['key']] ?? [] );
-
-				foreach( $words as $word )
-					if( is_string( $word ) === true && \Nino\Modules\Builder\Tree::linkTarget( $appData, $word, false ) === false )
-						return [ 'failure' => [ 403, 'a text that a link reads is no target', 'builder_refused_link', [], 'texts' ] ];
-			}
 			$formats = [];
 
 			// The blocks that were put in and are on the top level with an id the page did not have, and the roots that were put in place - the id of the page's root, another variant of
@@ -657,6 +650,35 @@ namespace Nino\Modules\Builder {
 							break;
 						}
 
+			// The target of a link that is written in a text is held to the rule for a target. A word that is neither what stands nor what a block brings nor what the original of a copy has is a word
+			// a person wrote, and the page it names must be there; what stands and what a block brings may name a page the site has not (the contact page of the blocks of Basis)
+			foreach( $sources as $entry ) {
+
+				if( $entry['kind'] !== 'link' || $entry['key'] === '' || \Nino\Modules\Builder\Tree::own( $entry['key'], $template ) === false )
+					continue;
+
+				$words = is_array( $texts[$entry['key']] ?? null ) === true ? $texts[$entry['key']] : [];
+				$stands = (array) ( $state['texts'][$entry['key']] ?? [] );
+				$parts = explode( '/', $entry['key'] );
+				$origin = count( $parts ) === 5 && isset( $copyOf[$parts[3]] ) === true ? '/template/'. $template. '/'. $copyOf[$parts[3]]. '/'. $parts[4] : '';
+
+				foreach( $words as $locale => $word ) {
+
+					if( is_string( $word ) === false )
+						continue;
+
+					$known = $word === ( $stands[$locale] ?? null ) || $word === ( $brought[$entry['key']][$locale] ?? null ) || $word === ( $brought[$entry['key']][\Nino\Blocks::FALLBACK] ?? null ) || $word === ( $state['texts'][$origin][$locale] ?? null );
+
+					if( \Nino\Modules\Builder\Tree::linkTarget( $appData, $word, $known === false ) === false )
+						return [ 'failure' => [ 403, 'a text that a link reads is no target', 'builder_refused_link', [], 'texts' ] ];
+				}
+
+				if( isset( $before[$entry['key']] ) === false )
+					foreach( array_diff_key( $stands, $words ) as $word )
+						if( is_string( $word ) === true && \Nino\Modules\Builder\Tree::linkTarget( $appData, $word, false ) === false )
+							return [ 'failure' => [ 403, 'a text that a link reads is no target', 'builder_refused_link', [], 'texts' ] ];
+			}
+
 			foreach( $sources as $entry )
 				if( $entry['editable'] === true && $entry['key'] !== '' )
 					$formats[$entry['key']] ??= $entry['format'];
@@ -674,7 +696,7 @@ namespace Nino\Modules\Builder {
 				// The words a call reads in an attribute - an alt, the text of a link - and which of them an address is
 				if( $entry['attribute'] !== '' && $entry['key'] !== '' && in_array( $entry['kind'], [ 'text', 'link' ], true ) === true && \Nino\Modules\Builder\Tree::own( $entry['key'], $template ) === true ) {
 
-					$attributes[$entry['key']] = ( $attributes[$entry['key']] ?? '' ) === 'link' ? 'link' : $entry['kind'];
+					$attributes[$entry['key']] = ( $attributes[$entry['key']] ?? 'link' ) === 'link' && $entry['kind'] === 'link' ? 'link' : 'text';
 					$named[$entry['key']][$entry['attribute']] = true;
 				}
 			}
@@ -707,9 +729,9 @@ namespace Nino\Modules\Builder {
 						$may = $may && is_string( $text ) === true && preg_match( '#^\s*(?:(?:javascript|data|vbscript):|//)#i', $text ) !== 1
 							&& ( $text === ( $brought[$key][$locale] ?? null ) || $text === ( $brought[$key][\Nino\Blocks::FALLBACK] ?? null ) || $text === ( $state['texts'][$origin][$locale] ?? null ) );
 
-					// A person who designs writes the word of an attribute of a call of the page as a text of its own - the alt of a picture, the text of a link - and a person who may
-					// change the content writes the alt of a picture: it is a plain text; what a link reads was held to the rule for a target before
-					if( $may === false && isset( $attributes[$key] ) === true && ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN || ( $attributes[$key] === 'text' && array_keys( $named[$key] ) === [ 'alt' ] ) ) )
+					// The word of an attribute of a call of the page is a text of its own - the alt of a picture, the text of a link - and it is a plain text: a person who designs writes any of them,
+					// a person who may change the content or build writes where a link goes and the alt of a picture; what a link reads is held to the rule for a target above
+					if( $may === false && isset( $attributes[$key] ) === true && ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN || $attributes[$key] === 'link' || array_keys( $named[$key] ) === [ 'alt' ] ) )
 						$may = array_filter( $values, static fn( mixed $text ): bool => is_string( $text ) === false ) === [];
 
 					if( $may === false )

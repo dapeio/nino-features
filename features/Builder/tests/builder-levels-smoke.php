@@ -249,8 +249,8 @@ foreach( [ 'content', 'build', 'design' ] as $who ) {
 	$told[$who] = [ $seen['level'] ?? 0, isset( $seen['variants'] ), isset( $seen['findings'] ), isset( $seen['links'] ), $listed['create'] ?? null, $listed['frames'] ?? null ];
 }
 
-check( 'a page is opened for each level as that level is: the content is told no variants and cannot make a page, the build is told the variants of its blocks and may make a page but is told no findings, no pages for a link and no frames, and the design is told them all',
-	$openStatus === 200 && $told['content'] === [ 1, false, false, false, false, [] ] && $told['build'] === [ 2, true, false, false, true, [] ] && $told['design'][0] === 3 && $told['design'][1] === true && $told['design'][2] === true && $told['design'][3] === true && $told['design'][4] === true && $told['design'][5] !== [] );
+check( 'a page is opened for each level as that level is: the content is told no variants and cannot make a page, the build is told the variants of its blocks and may make a page but is told no findings and no frames, the content and the build are told the pages for a link, and the design is told them all',
+	$openStatus === 200 && $told['content'] === [ 1, false, false, true, false, [] ] && $told['build'] === [ 2, true, false, true, true, [] ] && $told['design'][0] === 3 && $told['design'][1] === true && $told['design'][2] === true && $told['design'][3] === true && $told['design'][4] === true && $told['design'][5] !== [] );
 
 ninoUser( $site, 'builds@example.com', $accounts['build'] );
 $save = static function( array $with, array $inserted = [], array $more = [] ) use ( &$site, &$open ): array {

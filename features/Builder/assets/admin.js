@@ -7074,6 +7074,28 @@
 		return word( key.indexOf( '/template/'+ S.template+ '/' ) === 0 ?																																																																				ownWord( 'source/is-key', 'source/is-key-block' ) : 'source/is-key-other', key.slice( key.lastIndexOf('/') + 1 ), shortened( textOf( key ) || ( S.shared[key] ?? '' ), 60 ) || '–' );
 	};
 
+	// Where a link goes, for the account that may not design: the text of the key the call reads, in the language of the view, or the address the call holds - the call keeps what it reads
+	const retarget = function( rel, spec, choice ) {
+
+		const node = relNode( rel );
+		const given = ( node.a ?? {} )[spec.attr];
+
+		change( function() {
+
+			if( typeof given === 'string' && given.charAt(0) === '~' ) {
+
+				const key = keyOf( rel, given );
+
+				S.texts[key] = Object.assign( {}, S.texts[key] ?? {}, { [S.locale] : choice.written } );
+			}
+			else
+				ensureAttrs( node )[spec.attr] = choice.written;
+		} );
+
+		told( word('msg/source-set') );
+		redrawBox();
+	};
+
 	// Put a source into a call: the first word of it or one of its attributes. A new text is a key of the scope of the call with the words of the view, a new picture a slot of
 	// it, a fixed text the text of the call - and a source that is written takes the place of the fixed text
 	const applySource = function( rel, spec, choice ) {
@@ -7136,8 +7158,10 @@
 		const node = relNode( rel );
 		const scope = scopeOf( rel );
 		const loop = loopOf( rel );
-		const tabs = ( spec.kind === 'link' ? [ 'page', 'address', 'pick', 'new' ] : ( spec.kind === 'image' ? [ 'pick', 'new' ] : [ 'pick', 'new', 'fixed' ] ) ).filter( function( tab ) { return S.adapter.sources !== 'block' || [ 'pick', 'new' ].indexOf( tab ) !== -1 } );
-		const given = spec.attr === '' ? ( typeof node.s === 'string' ? node.s : '' ) : ( typeof ( node.a ?? {} )[spec.attr] === 'string' ? node.a[spec.attr] : '' );
+		// Below the design only where a link goes is changed: a page of the site or an address, never another source
+		const tabs = ( spec.kind === 'link' ? ( S.level < DESIGN ? [ 'page', 'address' ] : [ 'page', 'address', 'pick', 'new' ] ) : ( spec.kind === 'image' ? [ 'pick', 'new' ] : [ 'pick', 'new', 'fixed' ] ) ).filter( function( tab ) { return S.adapter.sources !== 'block' || [ 'pick', 'new' ].indexOf( tab ) !== -1 } );
+		const written = spec.attr === '' ? ( typeof node.s === 'string' ? node.s : '' ) : ( typeof ( node.a ?? {} )[spec.attr] === 'string' ? node.a[spec.attr] : '' );
+		const given = S.level < DESIGN && spec.kind === 'link' ? linkTargetOf( rel, { written : written } ) : written;
 		const fixed = spec.attr === '' && spec.kind === 'text' && typeof ( node.a ?? {} ).text === 'string' ? node.a.text : ( spec.attr !== '' && spec.kind === 'text' && given !== '' && given.match( /^[~./]\S*$/ ) === null ? given : '' );
 		const body = el( 'div', 'builder-source-body' );
 		const strip = el( 'div', 'nino-admin-tabs nino-admin-tabs--bar builder-source-tabs' );
@@ -7494,7 +7518,12 @@
 			choices		: [ { value : 'cancel', label : Nino.adminUi.text('/_admin/common/label/cancel'), kind : 'secondary' } ],
 			onChoose	: function() {
 
-				if( choice !== null )
+				if( choice === null )
+					return;
+
+				if( S.level < DESIGN )
+					retarget( rel, spec, choice );
+				else
 					applySource( rel, spec, choice );
 			},
 		} );
@@ -8890,9 +8919,14 @@
 		return out;
 	};
 
+	// Where a link goes as the page has it: the address in the call, or the text of the key the call reads
+	const linkTargetOf = function( rel, read ) {
+		return read.written.charAt(0) === '~' ? textOf( keyOf( rel, read.written ) ) : read.written;
+	};
+
 	// What the content of a component is made of, for the account: a text that is written here, a picture that is exchanged here, and - for the one that may design - the sentence
 	// of every other value with the button that changes its source. An account that may write the content only is given the texts of the page and its pictures, the alt of a
-	// picture among them - what the server lets it write
+	// picture among them, and where a link goes - the text of the key it reads or the address it holds - what the server lets it write
 	const contentPlan = function( rel, reads ) {
 
 		const own = '/template/'+ S.template+ '/';
@@ -8912,6 +8946,8 @@
 				plan.push( { how : 'text', read : read, key : key } );
 			else if( read.kind === 'image' && mine === true && S.frame === false && ( S.images[key] !== undefined || S.pictures[key] !== undefined ) )
 				plan.push( { how : 'picture', read : read, key : key } );
+			else if( S.level < DESIGN && read.kind === 'link' && read.form === 'attribute' && read.written !== '' && ( read.written.charAt(0) === '~' ? mine === true : read.written.charAt(0) !== '.' ) )
+				plan.push( { how : 'link', read : Object.assign( {}, read, { written : linkTargetOf( rel, read ) } ), key : key } );
 			else if( S.level >= DESIGN )
 				plan.push( { how : 'sentence', read : read, key : key } );
 		} );
@@ -8960,8 +8996,8 @@
 		return button;
 	};
 
-	// A value that is told and not written: its name at the left, what it is in a sentence and - for the one that may design - the button that changes it
-	const sentenceRow = function( rel, read ) {
+	// A value that is told and not written: its name at the left, what it is in a sentence and - for the one that may design, and for a link whose target the account may change - the button that changes it
+	const sentenceRow = function( rel, read, mayChange ) {
 
 		const row = el( 'div', 'nino-admin-field builder-box-row' );
 		const value = el( 'div', 'builder-box-value' );
@@ -8982,7 +9018,7 @@
 				value.appendChild( el( 'p', 'builder-box-sentence', word( 'source/used', S.uses[key] ) ) );
 		}
 
-		if( S.level >= DESIGN )
+		if( S.level >= DESIGN || mayChange === true )
 			value.appendChild( changeButton( rel, read ) );
 
 		row.appendChild( value );
@@ -9556,7 +9592,9 @@
 
 		plan.forEach( function( step ) {
 
-			if( step.how === 'sentence' ) {
+			if( step.how === 'link' )
+				rows.push( sentenceRow( rel, step.read, true ) );
+			else if( step.how === 'sentence' ) {
 				rows.push( sentenceRow( rel, step.read ) );
 				linkRows( rel, step.read ).forEach( function( row ) { rows.push( row ) } );
 			}
@@ -10303,7 +10341,7 @@
 				// A block of the library has no source and no content of its own to write: it has places, with an id and a sample - the page chooses the rest
 				const isLoop = reads.some( function( read ) { return read.form === 'type' } );
 				const placed = isLoop === true ? loopPlaceRows( rel ) : placeRows( rel, reads );
-				const rest = plan.filter( function( step ) { return step.read.written.charAt( 0 ) !== '~' && step.how !== 'sentence' } );
+				const rest = plan.filter( function( step ) { return step.read.written.charAt( 0 ) !== '~' && step.how !== 'sentence' && step.how !== 'link' } );
 				const elsewhere = isLoop === true ? [] : reads.filter( function( read ) { return read.where !== 'own' && read.form !== 'type' && read.kind !== 'link' } ).map( function( read ) { return sentenceRow( rel, read ) } );
 
 				if( placed.length > 0 || rest.length > 0 || elsewhere.length > 0 )
