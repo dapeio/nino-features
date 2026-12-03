@@ -1,0 +1,1 @@
+<div class="crm-gate__lang">[[call:lang]]</div>

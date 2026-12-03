@@ -781,6 +781,7 @@ namespace Nino\Modules\CrmPortal {
 		public static function callbackSession( array &$appData, array &$account ): void {
 
 			self::forgetCurrent( $appData );
+			Fresh::forget( $appData );
 		}
 
 		/**
@@ -792,6 +793,7 @@ namespace Nino\Modules\CrmPortal {
 		public static function callbackVisit( array &$appData, array &$account ): void {
 
 			self::forgetCurrent( $appData );
+			Fresh::forget( $appData );
 
 			if( is_string( $account['id'] ?? null ) === false || \Nino\Modules\Crm::featureOn( $appData, 'members' ) === false )
 				return;

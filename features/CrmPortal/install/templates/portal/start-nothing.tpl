@@ -1,0 +1,1 @@
+<div class="crm-start__nothing crm-empty crm-empty--inline">[[icon:circle-check]]<p class="crm-empty__text">[[/feature/crm-portal/start/nothing]]</p></div>

@@ -6,7 +6,9 @@ declare(strict_types=1);
  *	crm-portal-pages-smoke.php		The test of the pages of the portal that the first part of the surface draws - the frame, the door, the gate, the data of the client and the privacy policy - over real requests: the route, the guard of
  *													the token, the session of Members, the gate and the body of the page, drawn from the parts the unit copied into the project. Every page as a visitor and as a member, in both languages, the forms of
  *													Meine Daten through to the database, what a visitor typed - in the fields of the client, of the account, of the owner's texts - shown as text and never read, the portal without the package that
- *													docks to it and without Members, the host of the portal, and the places of the package (Slots). One pin for each behaviour, over the structure and never the words.
+ *													docks to it and without Members, the host of the portal, and the places of the package (Slots). The second part of the surface - the start page with its greeting, key figures and cards, the projects and the page of
+ *													a project with its tabs, the lightbox of the first visit, the app (manifest, icons, the lines of the head), the foot and the places a package docks to there - is drawn over real requests the same way. One pin for each
+ *													behaviour, over the structure and never the words.
  *
  *	Usage: php features/CrmPortal/tests/crm-portal-pages-smoke.php
  *	       NINO_ROOT=../nino php features/CrmPortal/tests/crm-portal-pages-smoke.php
@@ -99,7 +101,7 @@ function ptRequest( string $sandbox, ?array $session = null, array $set = [] ): 
 			$appData['/nino/modules'][] = $module;
 
 	\Nino\Html::init( $appData );
-	\Nino\Html::addFills( $appData, [ '[[/project/website/general/url]]' => 'example.org', '[[/project/company/contact/email]]' => 'owner@example.org', '[[/project/company/general/name]]' => 'Example Studio' ], '*' );
+	\Nino\Html::addFills( $appData, [ '[[/project/website/general/url]]' => 'example.org', '[[/project/company/contact/email]]' => 'owner@example.org', '[[/project/company/general/name]]' => 'Example Studio', '[[/module/localepicker/menu/title]]' => 'Language' ], '*' );
 	\Nino\Csrf::init( $appData );
 	\Nino\Auth::init( $appData );
 	\Nino\Callbacks::registerCallback( $appData, \Nino\Mail::TRANSPORT, static function( array &$appData, array &$mail ): void {
@@ -418,7 +420,7 @@ register_shutdown_function( static function() use ( $features ): void {
 	ptRemove( $features );
 } );
 
-foreach( [ 'Basis', 'Crm', 'Members', 'CrmPortal' ] as $name )
+foreach( [ 'Basis', 'Crm', 'Members', 'CrmPortal', 'Modeswitch' ] as $name )
 	ptCopy( $catalogue. '/'. $name, $features. '/'. $name );
 
 // Packages of the suite that dock to what the portal offers
@@ -556,7 +558,7 @@ $home = $get( $adaSes, '/portal' );
 check( 'a member of a client reads the start page: the frame with the bar, the navigation and an empty area',
 	$home[0] === 200 && $has( $home, 'class="crm-bar"' ) && $has( $home, 'class="crm-nav"' ) && $has( $home, 'class="crm-area"' ) && $has( $home, 'noindex' ) && $has( $home, '[crm-portal' ) === false && $has( $home, '[[/feature' ) === false && $has( $home, '[[icon:' ) === false && $has( $home, '[[call:' ) === false );
 check( '...the navigation names the pages of the portal in the language of the request, the current one marked, and an entry that a package entered through the point area',
-	preg_match_all( '~class="crm-nav__link" href="([^"]+)"~', (string) $home[2], $links ) === 3 && $links[1] === [ '/portal', '/portal/meine-daten', '/portal/datenschutz' ] && $has( $home, 'aria-current="page"' ) );
+	preg_match_all( '~class="crm-nav__link" href="([^"]+)"~', (string) $home[2], $links ) === 4 && $links[1] === [ '/portal', '/portal/projekte', '/portal/meine-daten', '/portal/datenschutz' ] && $has( $home, 'aria-current="page"' ) );
 check( '...the bar has the sign-out (a form with its token), the language picker and the account', $has( $home, 'action="/.members/logout"' ) && $has( $home, 'crm-account__avatar' ) && $tokens( $home ) >= 1 && $has( $home, 'crm-problem' ) );
 
 $dump( 'home', $home );
@@ -587,7 +589,7 @@ $script = static fn( array $answer ): bool => str_contains( (string) $answer[2],
 $masked = static fn( array $answer ): bool => str_contains( (string) $answer[2], '&lt;script&gt;alert(' ) && str_contains( (string) $answer[2], '&#91;csrf]' ) && str_contains( (string) $answer[2], '&#91;template /templates/page-members-login]' );
 check( 'what was typed in the fields of the client - a script, a text, the token, a template - stands in the form as text and is read by nobody', $script( $data ) === false && $masked( $data ) === true && $has( $data, '[csrf]' ) === false && $has( $data, '[template ' ) === false && $has( $data, 'Ada Example Studio' ) === false );
 check( '...the name of the account in the bar and in the sign-in card is text as well', $script( $home ) === false && $has( $home, '&lt;script&gt;alert(&quot;account&quot;)' ) && $has( $data, '&lt;script&gt;alert(&quot;account&quot;)' ) );
-check( '...every form of the page carries the token of the session, and the forms the page has are the ones the package posts', $tokens( $data ) === $forms( $data ) && preg_match_all( '~<form[^>]*action="(/[^"]+)"~', (string) $data[2], $actions ) >= 6 && array_diff( $actions[1], [ '/.members/logout', '/.crm/portal/problem', '/.crm/portal/data', '/.crm/portal/address', '/.crm/portal/devices', '/.crm/portal/language' ] ) === [] );
+check( '...every form of the page carries the token of the session, and the forms the page has are the ones the package posts', $tokens( $data ) === $forms( $data ) && preg_match_all( '~<form[^>]*action="(/[^"]+)"~', (string) $data[2], $actions ) >= 6 && array_diff( $actions[1], [ '/.members/logout', '/.crm/portal/problem', '/.crm/portal/data', '/.crm/portal/address', '/.crm/portal/devices', '/.crm/portal/language', '/.crm/portal/welcome' ] ) === [] );
 
 // The message of the owner
 $set( 'portal_message', 'Holiday '. $INJECT( 'message' ) );
@@ -766,6 +768,9 @@ try {
 		[ 'data', 'POST', '/.crm/portal/data', [ 'company' => 'Busy Ltd', 'name' => 'Busy', 'street' => 'Busy 1', 'zip' => '10115', 'city' => 'Berlin', 'country' => 'DE' ] ],
 		[ 'page-data', 'GET', '/portal/my-data', [] ],
 		[ 'page-start', 'GET', '/portal', [] ],
+		[ 'page-projects', 'GET', '/portal/projects', [] ],
+		[ 'welcome', 'POST', '/.crm/portal/welcome', [ 'page' => '/portal' ] ],
+		[ 'fragment', 'GET', '/.crm/portal/fragment?key=probe', [] ],
 	] as [ $name, $method, $uri, $fields ] ) {
 
 		$session = $adaSes;
@@ -838,7 +843,7 @@ $surface = ptServe( $w3, $s3, '/portal/my-data', 'GET', [], [ 'draw' => true, 'h
 } ] );
 $warned = ninoWarnings();
 $dump( 'surface', $surface );
-check( 'an entry of the point area is in the navigation at its rank, between the start page and the data, with the dot its callable asks for', $surface[0] === 200 && preg_match_all( '~class="crm-nav__link" href="([^"]+)"~', (string) $surface[2], $found ) === 5 && $found[1] === [ '/portal', '/portal/probe', '/portal/dotfail', '/portal/my-data', '/portal/privacy' ] && $has( $surface, 'Probe' ) );
+check( 'an entry of the point area is in the navigation at its rank, between the start page and the data, with the dot its callable asks for', $surface[0] === 200 && preg_match_all( '~class="crm-nav__link" href="([^"]+)"~', (string) $surface[2], $found ) === 6 && $found[1] === [ '/portal', '/portal/projects', '/portal/probe', '/portal/dotfail', '/portal/my-data', '/portal/privacy' ] && $has( $surface, 'Probe' ) );
 check( 'a block of the point block is on the page of the data after the cards of the portal, drawn by the package, and the block that fails is left out: a warning says which, the page is drawn', $has( $surface, 'class="probe-block">Surface Ltd</p>' ) && strpos( (string) $surface[2], 'probe-block' ) > strpos( (string) $surface[2], 'crm-language' )
 	&& count( array_filter( $warned, static fn( string $warning ): bool => str_contains( $warning, 'probe-broken' ) ) ) === 1 );
 check( 'the style and the script of a package are in the bundles of the portal and in no other bundle, and the root of words is one of the portal\'s', ptAsk( $w3, static function( array &$a ): bool {
@@ -854,6 +859,13 @@ check( 'an entry whose question whether it is shown says no is not in the naviga
 	&& preg_match( '~href="/portal/dotfail">(?:(?!</a>).)*crm-nav__dot~s', (string) $surface[2] ) === 0 );
 $surfaceOther = ptServe( $w3, $s3, '/portal/privacy', 'GET', [], [ 'draw' => true ] );
 check( 'a button of the point headAction stands in the head of the page it names and on no other page', preg_match( '~<div class="crm-head"><h1[^>]*>[^<]*</h1><div class="crm-head__actions"><a class="probe-action"~', (string) $surface[2] ) === 1 && str_contains( (string) $surfaceOther[2], 'probe-action' ) === false );
+$surfaceDe = ptServe( $w3, $s3, '/portal/meine-daten', 'GET', [], [ 'draw' => true, 'hook' => static function( array &$a ): void {
+
+	\Nino\Html::addFills( $a, [ '[[/_nino/webpage/portal/probe/name]]' => 'Probe' ], '*' );
+} ] );
+check( 'the page is told by its Element-URI and not by the path of the address, so on the German route of the page of the data the button of the point headAction stands in the head, the entry of the navigation and the chip of the account are the current ones, and the other pages are not',
+	preg_match( '~<div class="crm-head"><h1[^>]*>[^<]*</h1><div class="crm-head__actions"><a class="probe-action"~', (string) $surfaceDe[2] ) === 1 && preg_match( '~class="crm-nav__link" href="/portal/meine-daten" aria-current="page"~', (string) $surfaceDe[2] ) === 1
+	&& preg_match( '~class="crm-account" href="/portal/meine-daten" aria-label="[^"]*" aria-current="page"~', (string) $surfaceDe[2] ) === 1 && substr_count( (string) $surfaceDe[2], 'class="crm-nav__link"' ) === 6 && substr_count( (string) $surfaceDe[2], ' aria-current="page"' ) === 2 );
 $surfaceBundle = (string) @file_get_contents( $w3. '/public/.cache/crm-portal.css' );
 check( 'the files of the packages stand in the bundle after the sheet of the portal in the order of their rank, though the package entered the late one first: the sheet, then the style of rank 100, then the one of rank 500',
 	( $earlyAt = strpos( $surfaceBundle, '.probe-early' ) ) !== false && ( $lateAt = strpos( $surfaceBundle, '.probe-block' ) ) !== false && ( $ownAt = strpos( $surfaceBundle, '.crm-bar' ) ) !== false && $ownAt < $earlyAt && $earlyAt < $lateAt );
@@ -882,6 +894,591 @@ $tomData = ptServe( $w3, $tomSes, '/portal/my-data', 'GET', [], [ 'draw' => true
 $tomOther = ptServe( $w3, $tomSes, '/portal/probe', 'GET', [], [ 'draw' => true ] );
 check( 'a client that has to give data a package needs finds the sentence on the page of the data, where the form is, and is led there from every other page',
 	$tomData[0] === 200 && str_contains( (string) $tomData[2], 'crm-data__gate' ) && preg_match( '~(Anschrift für Angebot und Rechnung|your address for quotes and invoices)~', (string) $tomData[2] ) === 1 && $tomOther[0] === 303 && str_ends_with( (string) ( $tomOther[1]['Location'] ?? '' ), '/portal/meine-daten?next=%2Fportal%2Fprobe' ) );
+
+// =====================================================================================================================================================================================================================
+// The start page, the projects, the greeting, the lightbox of the first visit, the app and the foot
+// =====================================================================================================================================================================================================================
+echo "\nThe start page, the projects, the greeting, the lightbox, the app and the foot\n";
+
+$GLOBALS['ptSet'] = [ './crm-portal-probe/start' => true, './crm-portal-probe/rows' => 8, './crm-portal-probe/fresh' => 2, './crm/portal/greeting/clock' => gmmktime( 9, 30, 0, 3, 4, 2026 ) ];
+ninoWarnings();
+[ $w4 ] = ptWorld( 'pages-start', [ 'basis', 'crm', 'members', 'crm-portal', 'crm-portal-probe', 'modeswitch' ] );
+ptAsk( $w4, static fn( array &$a ): mixed => \Nino\Features::saveSettings( $a, 'members', [ 'paths' => [ '/portal' ], 'start' => '/portal' ] ) );
+ptAsk( $w4, static function( array &$a ): void {
+
+	\Nino\Filesystem::mutate( $a, '/config.php', static function( mixed $content ): array {
+
+		$content = is_array( $content ) === true ? $content : [];
+		$content['/nino/http/routes']['GET://imprint'] = [ 'uri' => '/imprint', 'body' => '<p>imprint</p>', 'navs' => [ 'legal' => 1 ] ];
+
+		return $content;
+	}, [] );
+} );
+$g4 = static function( array $session, string $uri, array $o = [] ) use ( $w4 ): array {
+
+	$s = $session;
+
+	return ptServe( $w4, $s, $uri, 'GET', [], $o + [ 'draw' => true, 'hook' => static function( array &$a ): void {
+
+		\Nino\Html::addFills( $a, [ '[[/_nino/webpage/imprint/name]]' => 'Imprint' ], '*' );
+	} ] );
+};
+$bad = static fn( string $tag ): string => '<script>alert("'. $tag. '")</script> [[/project/company/general/name]] [csrf] [template /templates/page-members-login] [crm-portal-bar]';
+$none4 = [];
+$masked = static fn( array $answer, string $tag ): bool => str_contains( (string) $answer[2], '<script>alert("'. $tag. '")' ) === false && str_contains( (string) $answer[2], '&lt;script&gt;alert(&quot;'. $tag. '&quot;)' ) && str_contains( (string) $answer[2], 'Ann Ltd Example Studio' ) === false;
+$ann = ptClient( $w4, [ 'company' => 'Ann Ltd', 'name' => 'Ann', 'street' => 'Main 1', 'zip' => '10115', 'city' => 'Berlin', 'country' => 'DE', 'email' => 'billing-ann@client.example' ] );
+$ben = ptClient( $w4, [ 'company' => 'Ben Ltd', 'name' => 'Ben', 'street' => 'Main 2', 'zip' => '10115', 'city' => 'Berlin', 'country' => 'DE', 'email' => 'billing-ben@client.example' ] );
+[ $annAcc, $annSes ] = ptMember( $w4, $ann, 'ann@client.example', 'Ann <script>alert("name")</script>[csrf]' );
+[ , $benSes ] = ptMember( $w4, $ben, 'ben@client.example', 'Ben' );
+$mk = static function( int $client, string $title, string $description = '', string $started = '', bool $done = false ) use ( $w4 ): string {
+
+	return ptAsk( $w4, static function( array &$a ) use ( $client, $title, $description, $started, $done ): string {
+
+		$made = \Nino\Modules\Crm\Projects::add( $a, $client, [ 'title' => $title ] + ( $description === '' ? [] : [ 'description' => $description ] ) + ( $started === '' ? [] : [ 'started' => $started ] ), [ 'source' => 'crm-portal', 'text' => 'The suite made a project' ] );
+
+		if( is_array( $made ) === false )
+			return '';
+
+		if( $done === true )
+			\Nino\Elements::updateElement( $a, '/crm-projects/'. $made['project']['id'], [ 'done' => true ], '*' );
+
+		return (string) $made['project']['id'];
+	} );
+};
+$p1 = $mk( (int) $ann['id'], 'Album '. $bad( 'project' ), "Line one [csrf]\nLine two <b>bold</b>", '2026-01-10' );
+$p2 = $mk( (int) $ann['id'], 'Old job', '', '2025-05-01', true );
+$p3 = $mk( (int) $ann['id'], 'Newest job', '', '2026-03-01' );
+$pBen = $mk( (int) $ben['id'], 'Ben secret job', 'Only for Ben', '2026-02-01' );
+$pShared = $mk( (int) $ben['id'], 'Shared with Ann', '', '2026-02-02' );
+ptAsk( $w4, static fn( array &$a ): mixed => \Nino\Modules\Crm\Projects::share( $a, $pShared, (int) $ann['id'], [ 'source' => 'crm-portal' ] ) );
+$set4 = static fn( array $extra ) => $GLOBALS['ptSet'] = $extra + $GLOBALS['ptSet'];
+ninoWarnings();
+
+// The start page of a client
+$start = $g4( $annSes, '/portal' );
+$startWarned = ninoWarnings();
+$dump( 'start', $start );
+check( 'the start page of a client is the greeting, the hint for the home screen, the section with the key figures and the grid of the cards - and no call, no text key and no mark is left in it',
+	$start[0] === 200 && $has( $start, 'class="crm-greeting crm-card"' ) && $has( $start, 'data-crm-home' ) && $has( $start, 'class="crm-start"' ) && $has( $start, 'class="crm-kpis"' ) && $has( $start, 'class="crm-start__grid"' )
+	&& $has( $start, '[crm-portal' ) === false && $has( $start, '[[/feature' ) === false && $has( $start, '[[icon:' ) === false && $has( $start, '[[call:' ) === false );
+check( 'what was typed in the name of the account, of the client and of a project is text on the start page and read by nobody', $masked( $start, 'name' ) && $masked( $start, 'project' ) && $has( $start, '[csrf]' ) === false && $has( $start, '[template ' ) === false );
+check( 'the card of the projects lists the newest projects of the client with the way to each, in the address of the language of the request, and none of another client',
+	preg_match_all( '~<article class="crm-start__card[^"]*" data-card="projects">.*?</article>~s', (string) $start[2], $card ) === 1 && substr_count( $card[0][0], 'class="crm-start__row"' ) >= 3 && str_contains( $card[0][0], 'href="/portal/projekte?project='. $p3. '"' ) && str_contains( $card[0][0], 'Ben secret job' ) === false );
+
+// The points a package enters: a card, a key figure, rows, what is new
+check( 'a card of the point card stands in the grid at its rank, with its icon - a picture the package entered at the point icon - and its title, in the tone of an action where it says so, and it finds what the package gathered for the page in the context',
+	preg_match( '~data-card="probe">\s*<h4 class="crm-start__title"><svg class="lucide lucide-probe-star[^"]*"[^>]*><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg><span>Probe-Karte</span></h4>\s*<p class="probe-card">Ann Ltd\|start\|1</p>~', (string) $start[2] ) === 1 && $has( $start, 'crm-card--action" data-card="probe"' ) );
+check( '...a card that has nothing in it, one that throws and a reading that throws are left out, each with a warning that names it, and the page is drawn',
+	$has( $start, 'data-card="probe-empty"' ) === false && $has( $start, 'data-card="probe-broken"' ) === false && count( array_filter( $startWarned, static fn( string $w ): bool => str_contains( $w, 'probe-broken' ) ) ) >= 3 );
+check( 'a key figure of the point tile is a link in the row over the cards, its figure and the line under it as text - a tile that has nothing, one with an address that leaves the portal and one that throws are left out',
+	preg_match( '~<li class="crm-kpis__item"><a class="crm-kpi crm-card crm-card--link crm-kpi--warn" href="/portal/probe" data-kpi="probe"><span class="crm-kpi__label">Probe-Zahl</span><span class="crm-kpi__value">7 &lt;b&gt;</span><span class="crm-kpi__sub">things &#91;csrf\]</span></a></li>~', (string) $start[2] ) === 1
+	&& substr_count( (string) $start[2], 'class="crm-kpis__item"' ) === 1 );
+check( 'the rows of the point action stand in the first card, five of them and the line "and three more" that leads to the sixth, each as text with its pill in the tone it says - a row with no title, one that leaves the portal and a pill that is no text are left out with a warning',
+	substr_count( (string) $start[2], 'href="/portal/probe?row=' ) === 6 && $has( $start, 'href="/portal/probe?row=6">… und 3 weitere</a>' ) && $has( $start, 'crm-pill--danger">Important' ) && $has( $start, 'crm-pill--success">neu' )
+	&& $has( $start, 'Do &lt;script&gt;alert(1)&lt;/script&gt; 1 &#91;csrf]' ) && $has( $start, 'meta &#91;&#91;/project/company/general/name]]' ) && $has( $start, 'evil.example' ) === false
+	&& count( array_filter( $startWarned, static fn( string $w ): bool => str_contains( $w, 'a row of the start page (probe-bad)' ) ) ) === 4 );
+check( 'what is new is no news at the first visit: the account has no mark, so there is no card of it and no number in the greeting, though a package says two things are new', $has( $start, 'data-card="fresh"' ) === false && $has( $start, 'Probe-Sache' ) === false && $has( $start, 'crm-greeting__facts' ) );
+
+// Since the visit before: the mark
+ptAsk( $w4, static fn( array &$a ): mixed => \Nino\Modules\Crm\Db::exec( $a, 'UPDATE client_accounts SET visited_before = :b, visited = :v WHERE member_id = :m', [ 'b' => '2026-03-03T08:00:00Z', 'v' => '2026-03-03T09:00:00Z', 'm' => $annAcc['id'] ] ) );
+$marked = $g4( $annSes, '/portal' );
+check( 'with a visit before, the card of what is new says what the package says - two things, in the words of its number, with the way the package gave - and so does the greeting, after the day of the last visit',
+	preg_match( '~data-card="fresh">.*?<a class="crm-start__link" href="/portal/probe\?new=1">.*?<span class="crm-start__text">2 neue Probe-Sachen</span>~s', (string) $marked[2] ) === 1 && $has( $marked, 'Zuletzt warst Du gestern hier · Für Dich gibt es 2 neue Probe-Sachen' )
+	&& $has( $marked, 'data-card="fresh"' ) && strpos( (string) $marked[2], 'data-card="action"' ) < strpos( (string) $marked[2], 'data-card="fresh"' ) && strpos( (string) $marked[2], 'data-card="fresh"' ) < strpos( (string) $marked[2], 'data-card="probe"' ) );
+$set4( [ './crm-portal-probe/solo' => false ] );
+$notAlone = $g4( $annSes, '/portal' );
+$set4( [ './crm-portal-probe/solo' => true ] );
+check( 'a key figure that does not stand alone makes no row of its own: with the only tile saying so there is no row of key figures, and the cards are there', $has( $notAlone, 'class="crm-kpis"' ) === false && $has( $notAlone, 'class="crm-start__grid"' ) && $has( $start, 'class="crm-kpis"' ) );
+$set4( [ './crm-portal-probe/fresh' => 1 ] );
+$one = $g4( $annSes, '/portal' );
+check( '...one thing is said in the singular, nothing is no card and no number', $has( $one, '1 neue Probe-Sache</span>' ) && $has( $one, 'Für Dich gibt es 1 neue Probe-Sache' ) );
+$set4( [ './crm-portal-probe/fresh' => 0 ] );
+$none = $g4( $annSes, '/portal' );
+check( '...and where nothing is new there is neither', $has( $none, 'data-card="fresh"' ) === false && $has( $none, 'Probe-Sache' ) === false );
+$set4( [ './crm-portal-probe/fresh' => 2 ] );
+ptAsk( $w4, static fn( array &$a ): mixed => \Nino\Modules\Crm\Db::exec( $a, 'UPDATE client_accounts SET visited_before = :b WHERE member_id = :m', [ 'b' => '1999-01-01T00:00:00Z', 'm' => $annAcc['id'] ] ) );
+$old = $g4( $annSes, '/portal' );
+check( 'a mark before the year 2000 is no sign-in of the portal: nothing is new, as at the first visit', $has( $old, 'data-card="fresh"' ) === false && $has( $old, 'Probe-Sache' ) === false );
+ptAsk( $w4, static fn( array &$a ): mixed => \Nino\Modules\Crm\Db::exec( $a, 'UPDATE client_accounts SET visited_before = :b WHERE member_id = :m', [ 'b' => '2026-03-03T08:00:00Z', 'm' => $annAcc['id'] ] ) );
+
+// The greeting: the hour, the day, the sentence, the lines the owner switches
+$hello = static function( array $answer ): string { return preg_match( '~<p class="crm-greeting__hello">([^<]*)</p>~', (string) $answer[2], $m ) === 1 ? html_entity_decode( $m[1] ) : ''; };
+$sentence = static function( array $answer ): string { return preg_match( '~<p class="crm-greeting__sentence"[^>]*>(.*?)</p>~', (string) $answer[2], $m ) === 1 ? html_entity_decode( $m[1] ) : ''; };
+$seed = include dirname( __DIR__ ). '/install/elements/crm-greetings.php';
+$pool = static function( string $field, string $value, string $locale ) use ( $seed ): array {
+
+	$out = [];
+
+	foreach( $seed['*'] as $name => $fields )
+		if( ( $fields[$field] ?? '' ) === $value )
+			$out[] = $seed[$locale][$name]['text'];
+
+	return $out;
+};
+$any = static function( array $texts, string $name ): array { return array_map( static fn( string $text ): string => str_replace( '%s', $name, $text ), $texts ); };
+$hours = [ 5 => 'Guten Morgen', 9 => 'Guten Morgen', 12 => 'Hallo', 15 => 'Guten Tag', 19 => 'Guten Abend', 23 => 'Hallo', 3 => 'Hallo' ];
+$phases = [];
+
+foreach( $hours as $hour => $word ) {
+
+	$set4( [ './crm/portal/greeting/clock' => gmmktime( $hour, 0, 0, 3, 4, 2026 ) ] );
+	$phases[$hour] = $g4( $annSes, '/portal' );
+}
+
+$parts = [ 5 => 'early', 9 => 'morning', 12 => 'noon', 15 => 'afternoon', 19 => 'evening', 23 => 'night', 3 => 'night' ];
+check( 'the greeting is the one of the hour - early, morning, noon, afternoon, evening, night, in whole hours of the zone of the site - with the name of the account after it as text', ( static function() use ( $phases, $hello, $parts ): bool {
+
+	foreach( $phases as $hour => $answer )
+		if( str_contains( (string) $answer[2], 'data-part="'. $parts[$hour]. '"' ) === false || str_starts_with( $hello( $answer ), 'Hallo' ) === false && str_starts_with( $hello( $answer ), 'Guten' ) === false || str_contains( $hello( $answer ), '<script>alert("name")' ) === false )
+			return false;
+
+	return true;
+} )() );
+$set4( [ './crm/portal/greeting/clock' => gmmktime( 10, 0, 0, 12, 24, 2026 ) ] );
+$xmas = $g4( $annSes, '/portal' );
+$set4( [ './crm/portal/greeting/clock' => gmmktime( 10, 0, 0, 3, 4, 2026 ) ] );
+$wed = $g4( $annSes, '/portal' );
+$name = 'Ann <script>alert("name")</script>[csrf]';
+check( 'the sentence of a day with an occasion is one of the occasion and of no other pool; any other day it is one of the hour and the weekday that fits - the name put in as text, and a sentence the owner took out is not drawn',
+	in_array( $sentence( $xmas ), $any( $pool( 'occasion', 'christmas', 'de_DE' ), $name ), true ) && in_array( $sentence( $wed ), array_merge( $any( $pool( 'daytime', 'morning', 'de_DE' ), $name ) ), true ) && str_contains( (string) $xmas[2], '<script>alert("name")' ) === false );
+// The one that was drawn last is not drawn twice in a row, where another fits
+$seen = [];
+$tabSes = $annSes;
+
+for( $at = 0; $at < 16; $at++ ) {
+
+	$seen[] = $sentence( ptServe( $w4, $tabSes, '/portal', 'GET', [], [ 'draw' => true ] ) );
+}
+
+$repeat = 0;
+
+for( $at = 1; $at < count( $seen ); $at++ )
+	$repeat += $seen[$at] === $seen[$at - 1] ? 1 : 0;
+
+check( 'the sentence that was drawn last is not drawn twice in a row where another fits: sixteen pages in a row hold no two the same one after the other, and more than one sentence of the pool', $repeat === 0 && count( array_unique( $seen ) ) > 1 );
+// An account with no name is greeted with the formula alone and is given no sentence that needs a name
+[ $noName, $noNameSes ] = ptMember( $w4, $ben, 'ben2@client.example', '' );
+$withoutName = [];
+
+for( $at = 0; $at < 24; $at++ )
+	$withoutName[] = $sentence( ptServe( $w4, $noNameSes, '/portal', 'GET', [], [ 'draw' => true ] ) );
+
+$noNameAnswer = $g4( $noNameSes, '/portal' );
+check( 'an account with no name is greeted with the formula alone, with no comma, and none of the sentences it gets says a name (a sentence with %s is not drawn for it)', $hello( $noNameAnswer ) === 'Guten Morgen' && array_filter( $withoutName, static fn( string $text ): bool => in_array( $text, array_filter( $pool( 'daytime', 'morning', 'de_DE' ), static fn( string $t ): bool => str_contains( $t, '%s' ) === false ), true ) === false ) === [] && count( array_filter( $pool( 'daytime', 'morning', 'de_DE' ), static fn( string $t ): bool => str_contains( $t, '%s' ) ) ) > 0 );
+// The three lines are the owner's: each is drawn until it is switched off, and with all three off there is no card
+$line = static function( string $key, string $value ) use ( $w4 ): void {
+
+	ptAsk( $w4, static fn( array &$a ): mixed => \Nino\Modules\Crm\Settings::set( $a, $key, $value ) );
+};
+$line( 'greet_hello', '0' );
+$noHello = $g4( $annSes, '/portal' );
+$line( 'greet_hello', '1' );
+$line( 'greet_sentence', '0' );
+$noSentence = $g4( $annSes, '/portal' );
+$line( 'greet_sentence', '1' );
+$line( 'greet_facts', '0' );
+$noFacts = $g4( $annSes, '/portal' );
+foreach( [ 'greet_hello', 'greet_sentence', 'greet_facts' ] as $key )
+	$line( $key, '0' );
+$noCard = $g4( $annSes, '/portal' );
+foreach( [ 'greet_hello', 'greet_sentence', 'greet_facts' ] as $key )
+	$line( $key, '1' );
+check( 'each line of the greeting is switched off alone by its setting, and with all three off there is no card at all',
+	$has( $noHello, 'crm-greeting__hello' ) === false && $has( $noHello, 'crm-greeting__sentence' ) && $has( $noSentence, 'crm-greeting__sentence' ) === false && $has( $noSentence, 'crm-greeting__hello' ) && $has( $noFacts, 'crm-greeting__facts' ) === false && $has( $noFacts, 'crm-greeting__hello' )
+	&& $has( $noCard, 'crm-greeting' ) === false && $has( $noCard, 'crm-start__grid' ) );
+ptAsk( $w4, static function( array &$a ): void {
+
+	// One sentence of the owner, with what a person could write in the field: markup, a token, the place of the name
+	\Nino\Filesystem::putFileContent( $a, '/elements/crm-greetings.php', [ 'title' => 'CRM greetings', 'model' => [ 'text' => [ 'type' => 'string', 'locale' => true ], 'daytime' => [ 'type' => 'string' ] ], '*' => [ 'x-01' => [ 'daytime' => 'morning' ] ], 'de_DE' => [ 'x-01' => [ 'text' => '<b>Hi</b> [csrf] %s' ] ] ] );
+} );
+$mine = $g4( $annSes, '/portal' );
+check( 'the sentence of the owner is text: markup and a token in it stand as the characters they are, with the name put in as text', $sentence( $mine ) === '<b>Hi</b> [csrf] Ann <script>alert("name")</script>[csrf]' && $has( $mine, '&lt;b&gt;Hi&lt;/b&gt; &#91;csrf] Ann &lt;script&gt;' ) );
+ninoWarnings();
+$noElements = ptAsk( $w4, static function( array &$a ): bool {
+
+	// The type of the sentences taken away: the card draws the formula and the particulars and no sentence
+	@unlink( \Nino\Filesystem::path( $a, '/elements/crm-greetings.php' ) );
+
+	return true;
+} );
+$flat = $g4( $annSes, '/portal' );
+check( 'where the project has no type of sentences the card is drawn without a sentence and nothing is a warning or a fatal', $flat[0] === 200 && $has( $flat, 'crm-greeting__hello' ) && $has( $flat, 'crm-greeting__sentence' ) === false && array_filter( ninoWarnings(), static fn( string $w ): bool => str_contains( $w, 'reeting' ) || str_contains( $w, 'rray' ) ) === [] );
+
+// A client that has nothing at all: one sentence
+[ $cleo, $cleoSes ] = ptMember( $w4, ptClient( $w4, [ 'company' => 'Cleo Ltd', 'name' => 'Cleo', 'street' => 'C 1', 'zip' => '10115', 'city' => 'Berlin', 'country' => 'DE' ] ), 'cleo@client.example', 'Cleo' );
+$set4( [ './crm-portal-probe/start' => false ] );
+$empty = $g4( $cleoSes, '/portal' );
+$set4( [ './crm-portal-probe/start' => true ] );
+check( 'a client with nothing up and no project - and no package that says anything - reads one sentence in the place of the grid and no key figure', $empty[0] === 200 && $has( $empty, 'crm-start__nothing' ) && $has( $empty, 'class="crm-kpis"' ) === false && $has( $empty, 'crm-start__card' ) === false );
+
+// The projects
+$list = $g4( $annSes, '/portal/projekte' );
+$dump( 'projects', $list );
+check( 'the list of the projects: the open ones first, the one that began last at the top, the done ones under their own heading, and a project of another client is nowhere; the one released to the client stands with its pill',
+	$list[0] === 200 && preg_match_all( '~<li class="crm-projects__row" data-project="([^"]+)" data-state="(open|done)">~', (string) $list[2], $rows ) === 4 && $rows[1] === [ $p3, $pShared, $p1, $p2 ] && $rows[2] === [ 'open', 'open', 'open', 'done' ]
+	&& $has( $list, 'Ben secret job' ) === false && $has( $list, 'crm-projects__guest' ) && substr_count( (string) $list[2], 'crm-projects__guest' ) === 1 );
+check( 'the page of the projects is in the navigation - the list and the page of one project mark it as the current one, in the German and the English route - and the start page does not',
+	preg_match( '~class="crm-nav__link" href="/portal/projekte" aria-current="page"~', (string) $list[2] ) === 1 && preg_match( '~class="crm-nav__link" href="/portal/projekte" aria-current="page"~', (string) $g4( $annSes, '/portal/projekte?project='. $p1 )[2] ) === 1
+	&& preg_match( '~class="crm-nav__link" href="/portal/projects" aria-current="page"~', (string) $g4( $annSes, '/portal/projects' )[2] ) === 1 && preg_match( '~class="crm-nav__link" href="/portal/projekte" aria-current="page"~', (string) $start[2] ) === 0 );
+check( '...the title of a project is text, its row links the page of the project, the name P-0001 leads the line under it and the state is a word', $masked( $list, 'project' ) && $has( $list, 'href="/portal/projekte?project='. $p1. '"' ) && $has( $list, '<span class="crm-projects__no">P-' ) && $has( $list, 'crm-pill--success">läuft' ) );
+check( '...where there are open and done projects the pills over the list are in the markup, hidden, with the group of each, and the count says how many there are; ?status=done shows the done ones alone and says so',
+	$has( $list, 'class="crm-filter crm-filter--projects" role="group"' ) && preg_match( '~<div class="crm-filter crm-filter--projects"[^>]*hidden>~', (string) $list[2] ) === 1 && $has( $list, '<p class="crm-projects__total"' ) && $has( $list, 'data-group="done"' ) );
+$done = $g4( $annSes, '/portal/projekte?status=done' );
+$active = $g4( $annSes, '/portal/projekte?status=active' );
+check( '...?status=done hides the group of the running projects in the markup and presses the pill of the completed ones, ?status=active the other way round, and a value that is none is all of them',
+	$has( $done, 'data-group="open" hidden' ) && $has( $done, 'data-group="done" hidden' ) === false && $has( $done, 'data-state="done" aria-pressed="true"' ) && $has( $active, 'data-group="done" hidden' ) && $has( $active, 'data-group="open" hidden' ) === false
+	&& $has( $g4( $annSes, '/portal/projekte?status[]=x' ), 'hidden>' ) );
+$set4( [ './crm-portal-probe/counts' => [ $p2 => [ 'count' => 1, 'last' => '2027-01-01' ], $pShared => [ 'count' => 5, 'last' => '2026-02-02' ] ] ] );
+$ranked = $g4( $annSes, '/portal/projekte' );
+preg_match_all( '~<li class="crm-projects__row" data-project="([^"]+)"~', (string) $ranked[2], $order );
+check( 'a count a package says for a project is a pill in its row in the words of its number, and the day it says is the day the project was last active: a project with a day in the future of the others stands first of its state',
+	$has( $ranked, '<span class="crm-projects__number">1</span> Probe-Sache' ) && $has( $ranked, '<span class="crm-projects__number">5</span> Gast-Sachen' ) && $order[1] === [ $p3, $pShared, $p1, $p2 ] );
+$set4( [ './crm-portal-probe/counts' => [ $p1 => [ 'count' => 2, 'last' => '2027-01-01' ], $pShared => [ 'count' => 4, 'last' => '2026-02-02' ] ] ] );
+$moved = $g4( $annSes, '/portal/projekte' );
+preg_match_all( '~<li class="crm-projects__row" data-project="([^"]+)"~', (string) $moved[2], $order2 );
+check( '...and the pill of a package that is not entered for guests is not in the row of the project that is released to the client', $order2[1][0] === $p1 && preg_match( '~data-project="'. $pShared. '".*?</li>~s', (string) $moved[2], $guestRow ) === 1 && str_contains( $guestRow[0], 'Probe-Sache' ) === false && str_contains( $guestRow[0], 'Gast-Sachen' ) );
+$set4( [ './crm-portal-probe/counts' => [] ] );
+$unknown = $g4( $annSes, '/portal/projekte?project='. $pBen );
+$nonsense = $g4( $annSes, '/portal/projekte?project=../../x' );
+check( 'a project of another client and an id that is none are the list with a sentence that the project is unknown, and nothing of the project of the other client', $unknown[0] === 200 && $has( $unknown, 'crm-projects__unknown' ) && $has( $unknown, 'Ben secret job' ) === false && $has( $unknown, 'Only for Ben' ) === false && $has( $nonsense, 'crm-projects__unknown' ) && $has( $nonsense, 'class="crm-head crm-head--path"' ) === false );
+
+// The page of a project
+$page = $g4( $annSes, '/portal/projekte?project='. $p1 );
+$dump( 'project', $page );
+check( 'the page of a project is headed with the path (the list, then the project) and a title for a screen reader, and holds the overview: title, state, description with its breaks, the details',
+	$page[0] === 200 && $has( $page, 'class="crm-head crm-head--path"' ) && preg_match( '~<a class="crm-crumbs__link" href="/portal/projekte">Projekte</a>~', (string) $page[2] ) === 1 && $has( $page, 'class="crm-overview"' ) && $has( $page, 'Line one &#91;csrf]<br />' ) === false
+	&& preg_match( '~<p class="crm-project__description">Line one &#91;csrf\]<br>\s*Line two &lt;b&gt;bold&lt;/b&gt;</p>~', (string) $page[2] ) === 1 && $masked( $page, 'project' ) );
+check( '...the facts are the number, the client and the start, and the lines the packages entered; what a package says of a project is drawn after the portal\'s own lines, and what throws is left out with a warning',
+	preg_match_all( '~crm-overview__fact--([a-z-]+)~', (string) $page[2], $facts ) >= 3 && array_slice( $facts[1], 0, 4 ) === [ 'number', 'client', 'started', 'probe' ] && $has( $page, '<span class="probe-fact">fact</span>' ) && $has( $page, 'probe-need">Album' ) && $has( $page, 'class="probe-button"' ) );
+$noHold = $page;
+$set4( [ './crm-portal-probe/hold' => true ] );
+$held = $g4( $annSes, '/portal/projekte?project='. $p1 );
+check( 'where the core says something holds the files of the project back, the sentence of the package that holds them is drawn - its words, its link - as text, and without such a package the portal says what the core says',
+	$has( $noHold, 'crm-project__hold' ) === false && $has( $held, 'Held by the probe: Probe &lt;b&gt;hold&lt;/b&gt;' ) && $has( $held, '<a class="crm-project__hold-link" href="/portal/probe">To the probe</a>' ) && $has( $held, 'Probe &lt;b&gt;hold&lt;/b&gt;' ) );
+$set4( [ './crm-portal-probe/hold-key' => 'nobody' ] );
+$heldCore = $g4( $annSes, '/portal/projekte?project='. $p1, [ 'hook' => static function( array &$a ): void {
+
+	\Nino\Html::addFills( $a, [ '[[/feature/crm-portal/project/held]]' => 'Back & held:' ], '*' );
+} ] );
+$set4( [ './crm-portal-probe/hold-key' => 'probe' ] );
+check( '...and where no package answers for what holds them back the sentence of the portal says it, with the label as text that is masked once: no entity masked twice',
+	$has( $heldCore, 'crm-project__hold' ) && $has( $heldCore, 'Probe &lt;b&gt;hold&lt;/b&gt;' ) && $has( $heldCore, 'Back &amp; held: Probe' ) && $has( $heldCore, '&amp;amp;' ) === false && $has( $heldCore, 'crm-project__hold-link' ) === false );
+check( 'the places of a text are filled in one pass: the value of a place that is a place of its own is no place any more - the text with {count} and the value {owner} says {owner}, and the name of the site is not in it',
+	ptAsk( $w4, static fn( array &$a ): string => \Nino\Modules\CrmPortal\View::plain( $a, '/feature/crm-portal-probe/fresh/thing-many', [ '{count}' => '{owner}' ] ) ) === '{owner} neue Probe-Sachen'
+	&& ptAsk( $w4, static function( array &$a ): string {
+
+		\Nino\Html::addFills( $a, [ '[[/project/company/general/name]]' => 'Acme {count}' ], '*' );
+
+		return \Nino\Modules\CrmPortal\View::plain( $a, '/feature/crm-portal-probe/fresh/both', [ '{count}' => '5' ] );
+	} ) === 'Acme {count}: 5' );
+$set4( [ './crm-portal-probe/hold' => false ] );
+$noHeld = $g4( $annSes, '/portal/projekte?project='. $p1 );
+check( '...and where nothing holds the files back the page says nothing of it', $has( $noHeld, 'crm-project__hold' ) === false );
+check( 'with a tab of a package the page has a row of tabs - the overview and the tab - each a link to the page with ?tab=, the open one marked, with a count and a pill for what is new in it, and every panel is in the markup, the ones that are not open hidden; a tab that says it is not shown, one that cannot say and one whose content throws are not drawn as tabs or are empty',
+	$has( $page, 'class="crm-project__nav"' ) && preg_match( '~<a class="crm-project__tab crm-is-active" id="crm-tab-overview" href="/portal/projekte\?project='. $p1. '&amp;tab=overview"[^>]*aria-current="true"~', (string) $page[2] ) === 1
+	&& preg_match( '~id="crm-tab-probe" href="/portal/projekte\?project='. $p1. '&amp;tab=probe"[^>]*>.*?<span class="crm-project__count">3</span>~s', (string) $page[2] ) === 1 && $has( $page, 'id="crm-project-probe" hidden' ) && $has( $page, 'id="crm-project-overview" hidden' ) === false
+	&& $has( $page, 'crm-tab-probe-hidden' ) === false && $has( $page, 'crm-tab-probe-shy' ) === false && $has( $page, '<p class="probe-tab">Album' ) );
+$set4( [ './crm-portal-probe/tab-fresh' => 2 ] );
+$tab = $g4( $annSes, '/portal/projekte?project='. $p1. '&tab=probe' );
+$claimed = $g4( $annSes, '/portal/projekte?project='. $p1. '&file=7' );
+$wrong = $g4( $annSes, '/portal/projekte?project='. $p1. '&tab=nope' );
+check( 'the tab the query names stands open, so does the first tab that claims the query (a file, say), and a name that is none is the overview; what is new in a tab is the pill on it and a word for a screen reader',
+	$has( $tab, 'id="crm-project-probe">' ) && $has( $tab, 'id="crm-project-overview" hidden' ) && $has( $claimed, 'id="crm-project-probe">' ) && $has( $wrong, 'id="crm-project-overview">' ) && $has( $tab, '<span class="crm-project__new crm-pill crm-pill--success">2</span>' ) && $has( $tab, ', 2 neu"' ) );
+$set4( [ './crm-portal-probe/tab-fresh' => 0 ] );
+$bareProject = $g4( $annSes, '/portal/projekte?project='. $p2 );
+check( 'a project without a tab of a package has no row of tabs and one panel, the overview', $has( $bareProject, 'crm-project__nav' ) === false || $has( $bareProject, 'crm-tab-probe' ) );
+$shared = $g4( $annSes, '/portal/projekte?project='. $pShared );
+check( 'a project that is released to the client is read as a guest: its page is there, with the pill that says so and without the client of the project among the facts', $shared[0] === 200 && $has( $shared, 'crm-projects__guest' ) && $has( $shared, 'crm-overview__fact--client' ) === false && $has( $shared, 'Ben Ltd' ) === false );
+$other = $g4( $benSes, '/portal/projekte?project='. $p1 );
+check( 'the page of a project of another client is the list with the sentence that the project is unknown, whoever asks', $has( $other, 'crm-projects__unknown' ) && $has( $other, 'Album' ) === false );
+$visitProject = ptServe( $w4, $none4, '/portal/projekte?project='. $p1, 'GET', [], [ 'draw' => true ] );
+check( 'a visitor who asks for a project is answered with the door and nothing of the project', $visitProject[0] === 401 && $has( $visitProject, 'crm-door__card' ) && $has( $visitProject, 'Album' ) === false );
+
+// The start page and the pages of the projects of a client the gate holds
+[ , $dinaSes ] = ptMember( $w4, ptClient( $w4, [ 'company' => 'Dina Ltd', 'name' => 'Dina' ] ), 'dina@client.example', 'Dina' );
+$dinaStart = $g4( $dinaSes, '/portal' );
+$dinaProjects = $g4( $dinaSes, '/portal/projekte' );
+check( 'a client that has to give data a package needs is led to the page of the data from the start page and from the projects, and gets none of the cards', $dinaStart[0] === 303 && str_contains( (string) $location( $dinaStart ), '/portal/meine-daten' ) && $dinaProjects[0] === 303 );
+
+// The lightbox of the first visit
+$first = $g4( $cleoSes, '/portal' );
+$dump( 'welcome', $first );
+check( 'at its first visit an account is greeted with the lightbox: a dialog with the title and the slides of the template of the project in the language of the account, the sections the slides, the lead on the first - with the form that keeps that it was closed',
+	$first[0] === 200 && $has( $first, '<dialog class="crm-welcome" id="crm-welcome"' ) && $has( $first, 'data-crm-welcome="first"' ) && $has( $first, 'data-welcome-count="5"' ) && substr_count( (string) $first[2], 'data-welcome-slide="' ) === 5 && $has( $first, 'Hallo Cleo,' )
+	&& $has( $first, 'action="/.crm/portal/welcome"' ) && preg_match( '~id="crm-welcome-form"[^>]*>(?:(?!</form>).)*name="page" value="/portal"~s', (string) $first[2] ) === 1 && $has( $first, 'nino:template-name' ) === false && $has( $first, 'Dieses' ) === false );
+check( '...the comments of the template are not drawn, {owner} is the name of the site, and the dots and the form are there', $has( $first, '<!--' ) === false && $has( $first, 'Example Studio' ) && $has( $first, 'data-welcome-dot="5"' ) && $has( $first, 'id="crm-welcome-form"' ) );
+$cleoAcc = ptRows( $w4, 'SELECT member_id, welcomed FROM client_accounts WHERE welcomed = \'\' ORDER BY member_id' );
+$closed = $cleoSes;
+$closeIt = ptServe( $w4, $closed, '/.crm/portal/welcome', 'POST', [ 'page' => '/portal' ] );
+$after = $g4( $closed, '/portal' );
+check( 'the form of the lightbox keeps the time it was closed for the account that posted it - and the page is without the lightbox after it, and with the next sign-in as well', $closeIt[0] === 303 && count( ptRows( $w4, 'SELECT member_id FROM client_accounts WHERE welcomed != \'\'' ) ) === 1 && $has( $after, '<dialog class="crm-welcome"' ) === false );
+$repeatPage = $g4( $closed, '/portal?welcome=1' );
+check( 'the address ?welcome=1 draws the lightbox a second time for an account that has closed it - with links back to the page where the first visit has the form, and nothing is kept', $has( $repeatPage, 'data-crm-welcome="repeat"' ) && $has( $repeatPage, 'crm-welcome__form' ) === false && $has( $repeatPage, 'class="crm-welcome__skip crm-btn crm-btn--ghost crm-btn--small" href="/portal"' ) && count( ptRows( $w4, 'SELECT member_id FROM client_accounts WHERE welcomed != \'\'' ) ) === 1 );
+$dataPage = $g4( $closed, '/portal/my-data' );
+check( 'the page of the data has the way to the introduction, with the address that draws it a second time, and an account that was welcomed before the sign-in before this one is given no lightbox', $has( $dataPage, 'crm-data__welcome' ) && $has( $dataPage, 'href="/portal?welcome=1"' ) && $has( $g4( $annSes, '/portal' ), '<dialog class="crm-welcome"' ) === false );
+// A client that has a step of the gate to take is not greeted over it: the lightbox comes with the first page it may read
+$line( 'privacy_text', "Privacy\n\nWe keep what you tell us." );
+$hanna = ptMember( $w4, ptClient( $w4, [ 'company' => 'Hanna Ltd', 'name' => 'Hanna', 'street' => 'H 1', 'zip' => '10115', 'city' => 'Berlin', 'country' => 'DE' ] ), 'hanna@client.example', 'Hanna' );
+$hannaSes = $hanna[1];
+$onPrivacy = $g4( $hannaSes, '/portal/datenschutz' );
+$formFirst = ptServe( $w4, $hannaSes, '/.crm/portal/welcome', 'POST', [ 'page' => '/portal' ] );
+$agreeIt = $g4( $hannaSes, '/portal/datenschutz' );
+$agreed = ptServe( $w4, $hannaSes, '/.crm/portal/privacy', 'POST', $fill( $agreeIt, '/.crm/portal/privacy', [ 'agree' => true ] ) );
+$afterPrivacy = $g4( $hannaSes, '/portal' );
+check( 'a client that has the privacy text to confirm is not greeted with the lightbox over it - the page of the text has none - and the form of the lightbox is turned away to the text, keeping nothing; with the text confirmed the first page it reads has the lightbox',
+	$onPrivacy[0] === 200 && $has( $onPrivacy, '<dialog class="crm-welcome"' ) === false && $formFirst[0] === 303 && str_contains( $location( $formFirst ), '/portal/datenschutz' ) && ptRows( $w4, 'SELECT welcomed FROM client_accounts WHERE member_id = :m', [ 'm' => $hanna[0]['id'] ] )[0]['welcomed'] === ''
+	&& $agreed[0] === 303 && $afterPrivacy[0] === 200 && $has( $afterPrivacy, 'data-crm-welcome="first"' ) );
+$line( 'privacy_text', '' );
+
+// The owner's switch
+$line( 'welcome', '0' );
+$cleo2 = ptMember( $w4, ptClient( $w4, [ 'company' => 'Eve Ltd', 'name' => 'Eve', 'street' => 'E 1', 'zip' => '10115', 'city' => 'Berlin', 'country' => 'DE' ] ), 'eve@client.example', 'Eve' );
+$off4 = $g4( $cleo2[1], '/portal' );
+$off4repeat = $g4( $closed, '/portal?welcome=1' );
+$off4data = $g4( $closed, '/portal/my-data' );
+check( 'the setting welcome switches the lightbox off - for a first visit and for the address that asks for it a second time - and takes the way to it off the page of the data; the template stays where it is', $off4[0] === 200 && $has( $off4, '<dialog class="crm-welcome"' ) === false && $has( $off4repeat, '<dialog class="crm-welcome"' ) === false && $has( $off4data, 'crm-data__welcome' ) === false
+	&& ptAsk( $w4, static fn( array &$a ): bool => \Nino\Filesystem::fileExists( $a, '/templates/portal-welcome.tpl' ) ) === true );
+$line( 'welcome', '1' );
+// The template of the owner: what it holds is drawn once, and what an account typed is no part of it
+ptAsk( $w4, static function( array &$a ): void {
+
+	\Nino\Filesystem::putFileContent( $a, '/templates/portal-welcome-en.tpl', "<!-- unclosed comment at the end is dropped\n<h2>Hi [[name]]</h2><p>Lead for [[/project/company/general/name]] {owner} [[contact]].</p><section><h3>One</h3><p>First [[name]] slide</p></section><section><h3>Two</h3><p>Second</p></section>" );
+	\Nino\Filesystem::putFileContent( $a, '/templates/portal-welcome.tpl', "<h2>Hallo [[name]],</h2><p>Vorspann</p><!-- Notiz --><section><h3>Eins</h3><p>Seite</p></section><p>Außerhalb</p><section><h3>Zwei</h3></section>" );
+} );
+$frank = ptMember( $w4, ptClient( $w4, [ 'company' => 'Frank Ltd', 'name' => 'Frank', 'street' => 'F 1', 'zip' => '10115', 'city' => 'Berlin', 'country' => 'DE' ] ), 'frank@client.example', 'Frank [[/project/company/general/name]] <script>alert("f")</script> [crm-portal-bar]' );
+$frankEn = $frank[1];
+$enPage = ptServe( $w4, $frankEn, '/portal/my-data', 'GET', [], [ 'draw' => true, 'set' => [ './nino/locales/current' => 'en_US' ], 'hook' => static function( array &$a ): void { $a['./nino/locales/current'] = 'en_US'; } ] );
+check( 'the lightbox of a template the owner wrote is drawn once: its fills and {owner} are the page\'s, the name of the account is text put in afterwards and read by nobody - a name that is a fill, a script or a shortcode stands as it is -, the comment that is not closed is dropped and what stands outside the sections is not drawn',
+	$has( $enPage, 'data-crm-welcome="first"' ) === false || ( $has( $enPage, 'Hi Frank &#91;[/project/company/general/name]] &lt;script&gt;alert(&quot;f&quot;)&lt;/script&gt; &#91;crm-portal-bar]' ) && $has( $enPage, 'Example Studio' ) && $has( $enPage, 'unclosed' ) === false ) );
+$deDialog = ptServe( $w4, $none4, '/', 'GET' );
+$line( 'welcome', '1' );
+// The template taken away: no lightbox, no way to it
+ptAsk( $w4, static function( array &$a ): void {
+
+	\Nino\Filesystem::putFileContent( $a, '/templates/portal-welcome.tpl', '<!-- nothing but a note -->' );
+	\Nino\Filesystem::putFileContent( $a, '/templates/portal-welcome-en.tpl', '' );
+} );
+$gina = ptMember( $w4, ptClient( $w4, [ 'company' => 'Gina Ltd', 'name' => 'Gina', 'street' => 'G 1', 'zip' => '10115', 'city' => 'Berlin', 'country' => 'DE' ] ), 'gina@client.example', 'Gina' );
+$ginaPage = $g4( $gina[1], '/portal/my-data' );
+check( 'a template that holds nothing but a note makes no lightbox and no way to it, and nothing fails', $ginaPage[0] === 200 && $has( $ginaPage, '<dialog class="crm-welcome"' ) === false && $has( $ginaPage, 'crm-data__welcome' ) === false );
+
+
+// The app: the manifest, the icons and the lines of the head
+$visitorApp = [];
+$manifest = ptServe( $w4, $visitorApp, '/portal/manifest.webmanifest', 'GET' );
+$doc = json_decode( (string) $manifest[2], true );
+$iconSvg = ptServe( $w4, $visitorApp, '/portal/icon.svg', 'GET' );
+$iconPng = ptServe( $w4, $visitorApp, '/portal/icon.png', 'GET' );
+$icon512 = ptServe( $w4, $visitorApp, '/portal/icon-512.png', 'GET' );
+$gd = ptAsk( $w4, static fn( array &$a ): bool => \Nino\Modules\Crm\Surface\Icons::gd( $a ) );
+check( 'the manifest is answered to a visitor, for the path of the portal is a protected one and a browser asks for a manifest without a session: 200, the type of a manifest, the name of the site, where the app opens and what it covers, standalone, the colours and the icons',
+	$manifest[0] === 200 && str_contains( (string) ( $manifest[1]['Content-Type'] ?? '' ), 'application/manifest+json' ) && is_array( $doc ) && $doc['name'] === 'Example Studio' && $doc['short_name'] === 'Example Studio' && $doc['start_url'] === '/portal' && $doc['scope'] === '/portal' && $doc['display'] === 'standalone'
+	&& preg_match( '/^#[0-9a-f]{6}$/D', (string) $doc['theme_color'] ) === 1 && preg_match( '/^#[0-9a-f]{6}$/D', (string) $doc['background_color'] ) === 1 && $doc['lang'] === 'de-DE' && in_array( '/portal/icon.svg', array_column( $doc['icons'], 'src' ), true ) );
+check( 'the icons are answered to a visitor too: the SVG with the initials of the name of the site on the surface of the brand, the PNG of the touch icon where the server can draw one and none where it cannot, and the PNG of the size of the picture of the slot only where there is a picture',
+	$iconSvg[0] === 200 && str_contains( (string) ( $iconSvg[1]['Content-Type'] ?? '' ), 'image/svg+xml' ) && str_contains( (string) $iconSvg[2], '>ES<' ) && ( $gd === true ? $iconPng[0] === 200 && ( $iconPng[1]['Content-Type'] ?? '' ) === 'image/png' : $iconPng[0] === 200 || $iconPng[0] === 404 ) && $icon512[0] === 404 );
+$set4( [ './crm-portal-probe/rows' => 1 ] );
+$line( 'app_name', 'Studio [[/a/b/c]] <b>x</b> longer words' );
+$named = ptServe( $w4, $visitorApp, '/portal/manifest.webmanifest', 'GET' );
+$nameDoc = json_decode( (string) $named[2], true );
+$namedPage = $g4( $annSes, '/portal' );
+check( 'the name the owner gave the app is text: in the manifest its brackets are \u005b and \u005d and nothing is read of them, the short name is cut to thirty characters at a word, and in the head of a page it is escaped with its brackets as entities',
+	is_array( $nameDoc ) && $nameDoc['name'] === 'Studio [[/a/b/c]] <b>x</b> longer words' && str_contains( (string) $named[2], '[[' ) === false && str_contains( (string) $named[2], '\\u005b' ) && $nameDoc['short_name'] === 'Studio [[/a/b/c]] <b>x</b>'
+	&& $has( $namedPage, '<meta name="apple-mobile-web-app-title" content="Studio &#91;&#91;/a/b/c]] &lt;b&gt;x&lt;/b&gt; longer words">' ) );
+$line( 'app_name', '' );
+check( 'the page of the portal has the lines of the app in its head - the manifest, the colour of the bar, the touch icon, the title - the door as well, and the manifest is named with the address of the host where the portal has one',
+	$has( $start, '<link rel="manifest" href="/portal/manifest.webmanifest">' ) && preg_match( '~<meta name="theme-color" content="#[0-9a-f]{6}"~', (string) $start[2] ) === 1 && $has( $start, '<link rel="apple-touch-icon" href="/portal/icon.png' ) && $has( $start, '<meta name="apple-mobile-web-app-title" content="Example Studio">' )
+	&& $has( $g4( [], '/portal' ), '<link rel="manifest" href="/portal/manifest.webmanifest">' ) );
+check( 'the place of the picture of the icon is a place of the project, a square of 512 pixels, and the app is entered in the icons of the core under its own key with the initials of the name for letters',
+	ptAsk( $w4, static fn( array &$a ): array => [ ( \Nino\Filesystem::getFileContent( $a, '/config.php', [] )['/nino/html/images']['/icon/crm-portal'] ?? [] ), \Nino\Modules\CrmPortal\App::letters( $a ), \Nino\Modules\Crm\Surface\Icons::svg( $a, 'portal' ) !== \Nino\Modules\Crm\Surface\Icons::svg( $a, 'crm' ) ] ) === [ [ 'label' => 'App-Icon Kundenportal', 'width' => 512, 'height' => 512, 'filename' => null ], 'ES', true ] );
+
+// The foot, the links of the law, the switch between light and dark
+$door4 = $g4( [], '/portal' );
+$dump( 'door4', $door4 );
+check( 'the foot of the door has the links of the law of the site - each in a tab of its own, with a word for a screen reader that says so - the picker of the language and the switch between light and dark; the bar of a client has the switch and no foot',
+	$has( $door4, 'class="crm-gate__foot"' ) && $has( $door4, '<a target="_blank" rel="noopener noreferrer" href="/imprint">Imprint <span class="nino-sr-only">öffnet in neuem Tab</span></a>' ) && $has( $door4, 'class="crm-gate__lang"' ) && $has( $door4, 'class="mode-switch' )
+	&& $has( $start, 'class="crm-gate__foot"' ) === false && preg_match( '~class="crm-bar__tools">.*?class="mode-switch~s', (string) $start[2] ) === 1 );
+$line( 'portal_legal', '1' );
+$legalOn = $g4( $annSes, '/portal' );
+$line( 'portal_legal', '0' );
+$legalOff = $g4( $annSes, '/portal' );
+$legalData = $g4( $annSes, '/portal/my-data' );
+check( 'the setting portal_legal puts the links of the law at the foot of the navigation and takes them away, and the page of the data has them in a card of its own whatever the setting says',
+	$has( $legalOn, 'class="crm-nav__legal"' ) && $has( $legalOn, 'href="/imprint"' ) && $has( $legalOff, 'crm-nav__legal' ) === false && $has( $legalData, 'class="crm-data__legal crm-card"' ) && $has( $legalData, 'target="_blank" rel="noopener noreferrer" href="/imprint"' ) );
+$line( 'portal_host', 'portal.example.org' );
+$hostDoor = $g4( [], '/', [ 'host' => 'portal.example.org', 'output' => true ] );
+$hostStart = $g4( $annSes, '/', [ 'host' => 'portal.example.org', 'output' => true ] );
+$hostProjects = $g4( $annSes, '/projekte', [ 'host' => 'portal.example.org', 'output' => true ] );
+check( 'on the host of the portal the links of the law are the addresses of the pages on the site, the manifest and the links of the pages are the paths of the host, and nothing leads to a path of the site below the base',
+	preg_match( '~<a target="_blank" rel="noopener noreferrer" href="https?://[^"/]+/imprint">~', (string) $hostDoor[2] ) === 1 && $has( $hostDoor, '<link rel="manifest" href="/manifest.webmanifest">' ) && $hostStart[0] === 200 && $has( $hostStart, 'href="/projekte?project=' ) && $has( $hostStart, 'href="/portal/' ) === false && $hostProjects[0] === 200 && $has( $hostProjects, 'href="/projekte?project='. $p1. '"' ) );
+$line( 'portal_host', '' );
+
+// The fragments
+$fragment = static function( ?array $session, string $query ) use ( $w4 ): array {
+
+	$s = $session ?? [];
+
+	return ptServe( $w4, $s, '/.crm/portal/fragment'. $query, 'GET' );
+};
+ninoWarnings();
+$f1 = $fragment( $annSes, '?key=probe&x=[csrf]<b>&y=2' );
+$sf = $annSes;
+$f1d = ptServe( $w4, $sf, '/.crm/portal/fragment?key=probe&x=[csrf]', 'GET', [], [ 'draw' => true ] );
+$f2 = $fragment( null, '?key=probe' );
+$f3 = $fragment( $annSes, '?key=probe-none' );
+$f4 = $fragment( $annSes, '?key=probe-broken' );
+$f4w = ninoWarnings();
+$f5 = $fragment( $annSes, '?key=nope' );
+$f6 = $fragment( $annSes, '?key=../probe' );
+$f7 = $fragment( $dinaSes, '?key=probe' );
+$f8 = $fragment( $annSes, '' );
+check( 'a piece of a page that a package answers is the markup alone, final - what the request said is not read - in no cache and with nosniff, for a client that has passed the gate: its company, and the other texts of the query without the key',
+	$f1[0] === 200 && $f1[2] === '<p class="probe-fragment">Ann Ltd|&#91;csrf]&lt;b&gt;|2</p>' || $f1[2] === '<p class="probe-fragment">Ann Ltd|[csrf]&lt;b&gt;|2</p>' ? $f1[0] === 200 && str_contains( (string) ( $f1[1]['Content-Type'] ?? '' ), 'text/html' ) && ( $f1[1]['Cache-Control'] ?? '' ) === 'no-store' && ( $f1[1]['X-Content-Type-Options'] ?? '' ) === 'nosniff' : false );
+check( 'a piece nobody answers is the 404 with a plain body, whoever asks: a visitor, a key no package entered, a key that is no name, a piece that says nothing, one that throws (with a warning that names it), a client the gate holds, and no key at all',
+	$f1d[0] === 200 && str_contains( (string) $f1d[2], '|[csrf]|' ) && $f2[0] === 404 && $f3[0] === 404 && $f4[0] === 404 && $f5[0] === 404 && $f6[0] === 404 && $f7[0] === 404 && $f8[0] === 404 && $f2[2] === 'Not Found' && str_contains( (string) ( $f2[1]['Content-Type'] ?? '' ), 'text/plain' ) && count( array_filter( $f4w, static fn( string $w ): bool => str_contains( $w, 'probe-broken' ) ) ) === 1 );
+
+// The points: what is refused
+ninoWarnings();
+$refused = ptAsk( $w4, static function( array &$a ): array {
+
+	$p = [ 'package' => 'crm-portal-probe' ];
+	$slots = '\Nino\Modules\CrmPortal\Slots';
+	$probe = \Nino\Modules\CrmPortalProbe::class;
+	$ok = static fn( string $key ): array => [ 'key' => $key ];
+
+	return [
+		$slots::card( $a, $p + $ok( 'r1' ) + [ 'icon' => 'folder', 'title' => 'no text key', 'content' => [ $probe, 'card' ] ] ),
+		$slots::card( $a, $p + $ok( 'r2' ) + [ 'icon' => 'no-such-icon', 'title' => '/feature/crm-portal-probe/card/title', 'content' => [ $probe, 'card' ] ] ),
+		$slots::card( $a, $p + $ok( 'r3' ) + [ 'icon' => 'folder', 'title' => '/feature/crm-portal-probe/card/title', 'content' => [ $probe, 'card' ], 'accent' => 'yes' ] ),
+		$slots::tile( $a, $p + $ok( 'r4' ) + [ 'label' => '/feature/crm-portal-probe/tile/label', 'tile' => [ $probe, 'tile' ], 'solo' => 1 ] ),
+		$slots::tab( $a, $p + $ok( 'overview' ) + [ 'word' => '/feature/crm-portal-probe/tab/word', 'content' => [ $probe, 'tab' ] ] ),
+		$slots::gather( $a, $p + $ok( 'r5' ) + [ 'page' => 'my-data', 'load' => [ $probe, 'load' ] ] ),
+		$slots::fresh( $a, $p + $ok( 'r6' ) + [ 'words' => [ 'one' => '/feature/crm-portal-probe/fresh/thing-one' ], 'count' => [ $probe, 'fresh' ], 'href' => [ $probe, 'freshHref' ] ] ),
+		$slots::pill( $a, $p + $ok( 'r7' ) + [ 'word' => 'thing', 'counts' => [ $probe, 'counts' ] ] ),
+		$slots::fragment( $a, $p + $ok( 'r8' ) + [ 'answer' => [ \Nino\Modules\CrmPortal\Fresh::class, 'since' ] ] ),
+		$slots::fragment( $a, $p + $ok( 'r9' ) + [ 'answer' => static fn( array &$a, array $c, array $q ): ?string => null ] ),
+		$slots::button( $a, $p + $ok( 'r10' ) + [ 'button' => [ $probe, 'button' ], 'rank' => 5000 ] ),
+		$slots::icon( $a, $p + $ok( 'r11' ) + [ 'name' => 'folder', 'parts' => [ [ 'path', [ 'd' => 'M0 0' ] ] ] ] ),
+		$slots::icon( $a, $p + $ok( 'r12' ) + [ 'name' => 'probe-bad', 'parts' => [ [ 'script', [ 'd' => 'M0 0' ] ] ] ] ),
+		$slots::icon( $a, $p + $ok( 'r13' ) + [ 'name' => 'probe-bad', 'parts' => [ [ 'path', [ 'd' => 'M0 0" onload="x' ] ] ] ] ),
+		$slots::icon( $a, $p + $ok( 'r14' ) + [ 'name' => 'probe-bad', 'parts' => [ [ 'path', [ 'onload' => 'x' ] ] ] ] ),
+		$slots::icon( $a, $p + $ok( 'r15' ) + [ 'name' => 'probe-star', 'parts' => [ [ 'path', [ 'd' => 'M1 1' ] ] ] ] ),
+		$slots::card( $a, $p + $ok( 'probe' ) + [ 'icon' => 'probe-star', 'title' => '/feature/crm-portal-probe/card/title', 'content' => [ $probe, 'card' ], 'rank' => 400, 'accent' => true ] ),
+	];
+} );
+check( 'the new points of the surface take a description of the shape the point asks and refuse the rest, each with a warning and nothing entered: a title that is no text, a picture that is none, a flag that is no flag, a tab that takes the name of the overview, a page of a gather that is none, words with one number only, a stem that is no text, a callable of another class or a closure, a rank out of range, an icon that takes the name of one of the portal, a shape that is none, an attribute that is none, a value with a quote in it - and the same description a second time is as good as the first',
+	array_slice( $refused, 0, 16 ) === array_fill( 0, 16, false ) && $refused[16] === true && count( ninoWarnings() ) === 16 && ptAsk( $w4, static fn( array &$a ): array => array_keys( (array) ( $a['./crm/portal/slots']['card'] ?? [] ) ) ) === [ 'probe', 'probe-empty', 'probe-broken' ] );
+check( 'a picture a package entered is drawn where an icon is asked for, with the frame of the portal, and a name the portal has stays the portal\'s',
+	ptAsk( $w4, static fn( array &$a ): array => [ str_contains( \Nino\Modules\CrmPortal\View::icon( $a, 'probe-star' ), 'lucide-probe-star' ), \Nino\Modules\CrmPortal\View::icon( $a, 'probe-star', 'A star' ), \Nino\Modules\CrmPortal\View::icon( $a, 'no-such' ), str_contains( \Nino\Modules\CrmPortal\View::icon( $a, 'folder' ), 'M20 20a2 2 0 0 0 2-2V8' ) ] ) === [ true, '<svg class="lucide lucide-probe-star crm-icon crm-icon--probe-star" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="A star"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg>', '', true ] );
+check( 'a package that draws a note asks whether another one is showing: the note it names does not count, and a note nobody named is none',
+	ptAsk( $w4, static function( array &$a ): array {
+
+		$view = '\Nino\Modules\CrmPortal\View';
+		$before = $view::noted( $a );
+		$view::note( $a, 'info', 'info', 'plain' );
+		$unnamed = $view::noted( $a );
+		$view::note( $a, 'info', 'info', 'one', '', 'files' );
+
+		return [ $before, $unnamed, $view::noted( $a ), $view::noted( $a, 'files' ), $view::noted( $a, 'other' ) ];
+	} ) === [ false, false, true, false, true ] );
+
+
+
+// A database that another process takes in the middle of the request, after the gate has let the client in: every page of the portal that reads it answers busy - 503, Retry-After, the sentence in the frame - as it does where the database is held from the beginning
+$dbFile4 = ptAsk( $w4, static fn( array &$a ): string => \Nino\Filesystem::path( $a, '/data/crm.sqlite' ) );
+$holdDir = sys_get_temp_dir(). '/nino-pages-mid-'. bin2hex( random_bytes( 4 ) );
+mkdir( $holdDir, 0755, true );
+$set4( [ './crm-portal-probe/hold-db' => [ $dbFile4, $holdDir ] ] );
+$midSentences = array_map( static fn( string $l ): string => (string) ( ( include dirname( __DIR__ ). '/install/text/'. $l. '.php' )['[[/feature/crm-portal/form/busy]]'] ?? '' ), [ 'en_US', 'de_DE' ] );
+$midShape = [];
+$midInfo = [];
+
+foreach( [ 'start' => '/portal', 'list' => '/portal/projekte', 'list-en' => '/portal/projects', 'data' => '/portal/meine-daten', 'data-en' => '/portal/my-data' ] as $name => $uri ) {
+
+	$GLOBALS['ptHolders'] = [];
+	$began = microtime( true );
+	$mid = $g4( $annSes, $uri, [ 'output' => true ] );
+	$took = microtime( true ) - $began;
+
+	foreach( $GLOBALS['ptHolders'] as [ $process, $release, $pipes ] ) {
+		touch( $release );
+		stream_get_contents( $pipes[1] );
+		proc_close( $process );
+	}
+
+	$held = count( $GLOBALS['ptHolders'] );
+	$midInfo[$name] = [ round( $took, 1 ), $held, $mid[0], $mid[1]['Retry-After'] ?? null, strlen( (string) $mid[2] ), str_contains( (string) $mid[2], 'crm-head__title' ), str_contains( (string) $mid[2], 'crm-busy' ) ];
+	$midShape[$name] = $held === 1 && $took < 8 && $mid[0] === 503 && ( $mid[1]['Retry-After'] ?? '' ) === '5' && str_contains( (string) ( $mid[1]['Content-Type'] ?? '' ), 'text/html' ) && str_contains( (string) $mid[2], 'class="crm-head__title"' ) && str_contains( (string) $mid[2], 'crm-busy' )
+		&& array_filter( $midSentences, static fn( string $t ): bool => $t !== '' && str_contains( (string) $mid[2], $t ) ) !== [] && str_contains( (string) $mid[2], 'PDOException' ) === false;
+}
+
+$set4( [ './crm-portal-probe/hold-db' => null ] );
+$GLOBALS['ptHolders'] = [];
+foreach( glob( $holdDir. '/*' ) ?: [] as $file )
+	@unlink( $file );
+@rmdir( $holdDir );
+check( 'a database that another process takes after the gate has let the client in is answered busy on every page that reads it - start, list (German and English route), data (German and English route) - 503 with Retry-After, the frame and the sentence, never 500 and never a half page: ' . json_encode( array_intersect_key( $midInfo, array_filter( $midShape, static fn( bool $ok ): bool => $ok === false ) ) ), count( array_filter( $midShape ) ) === count( $midShape ) );
+// The page of the privacy policy with the text of the owner reads the database after the gate: the client that has not taken note of the text is on that page
+ptAsk( $w4, static fn( array &$a ): mixed => \Nino\Modules\Crm\Settings::set( $a, 'privacy_text', 'Privacy of the probe' ) );
+$set4( [ './crm-portal-probe/hold-db' => [ $dbFile4, $holdDir ] ] );
+@mkdir( $holdDir, 0755, true );
+$GLOBALS['ptHolders'] = [];
+$began = microtime( true );
+$midPrivacy = $g4( $annSes, '/portal/datenschutz', [ 'output' => true ] );
+$tookPrivacy = microtime( true ) - $began;
+foreach( $GLOBALS['ptHolders'] as [ $process, $release, $pipes ] ) {
+	touch( $release );
+	stream_get_contents( $pipes[1] );
+	proc_close( $process );
+}
+$heldPrivacy = count( $GLOBALS['ptHolders'] );
+$set4( [ './crm-portal-probe/hold-db' => null ] );
+$GLOBALS['ptHolders'] = [];
+foreach( glob( $holdDir. '/*' ) ?: [] as $file )
+	@unlink( $file );
+@rmdir( $holdDir );
+ptAsk( $w4, static fn( array &$a ): mixed => \Nino\Modules\Crm\Settings::set( $a, 'privacy_text', '' ) );
+check( 'the page of the privacy policy with the text of the owner, asked while another process takes the database after the gate, is the busy answer too - 503, Retry-After, the sentence in the frame - and in less than 8 seconds: ' . json_encode( [ $heldPrivacy, $midPrivacy[0], round( $tookPrivacy, 1 ) ] ),
+	$heldPrivacy === 1 && $midPrivacy[0] === 503 && ( $midPrivacy[1]['Retry-After'] ?? '' ) === '5' && str_contains( (string) $midPrivacy[2], 'crm-busy' ) && $tookPrivacy < 8 );
+check( '...and the pages go through when the other process has let go', $g4( $annSes, '/portal' )[0] === 200 && $g4( $annSes, '/portal/meine-daten' )[0] === 200 );
+
+// What the greeting does not draw: a sentence the owner hid
+ptAsk( $w4, static function( array &$a ): void {
+
+	\Nino\Filesystem::putFileContent( $a, '/elements/crm-greetings.php', [ 'title' => 'CRM greetings', 'model' => [ 'text' => [ 'type' => 'string', 'locale' => true ], 'daytime' => [ 'type' => 'string' ], 'hidden' => [ 'type' => 'boolean' ] ], '*' => [ 'x-01' => [ 'daytime' => 'morning', 'hidden' => false ], 'x-02' => [ 'daytime' => 'morning', 'hidden' => true ] ], 'de_DE' => [ 'x-01' => [ 'text' => 'Shown' ], 'x-02' => [ 'text' => 'Hidden' ] ] ] );
+} );
+$sentences = [];
+
+for( $at = 0; $at < 8; $at++ )
+	$sentences[] = $sentence( $g4( $annSes, '/portal' ) );
+
+check( 'a sentence the owner hid is never drawn: eight pages draw the one that is shown and never the other', array_unique( $sentences ) === [ 'Shown' ] );
+// What the packages say as an address: one that leaves the portal is no address, however the browser reads it
+$set4( [ './crm-portal-probe/fresh-href' => 'https://evil.example/' ] );
+$away = $g4( $annSes, '/portal' );
+$set4( [ './crm-portal-probe/fresh-href' => '/portal/probe?new=1' ] );
+check( 'an address of the point fresh that leaves the portal is left out with its row, and a path with a tab, a line break or a blank in it - which a browser reads as another host - is none: the check is the one of the host class',
+	$has( $away, 'evil.example' ) === false && $has( $away, 'data-card="fresh"' ) === false && array_filter( [ "/\t/evil.example", "/\n/evil.example", "/ /evil.example", "/\r/x", "//evil.example", "/\\evil.example", 'https://x.example', '' ], static fn( string $path ): bool => \Nino\Modules\CrmPortal\Host::local( $path ) === true ) === [] && \Nino\Modules\CrmPortal\Host::local( '/portal/probe?x=1#a' ) === true );
+check( 'a piece of a page asked with a query that is no list of texts is the 404 and not a piece with the rest of the query', $fragment( $annSes, '?key=probe&x[]=1' )[0] === 404 );
+$set4( [ './crm-portal-probe/sql' => true ] );
+ninoWarnings();
+$sqlStart = $g4( $annSes, '/portal' );
+$sqlWarned = ninoWarnings();
+$set4( [ './crm-portal-probe/sql' => false ] );
+check( 'a database error of a package that is no held database takes only that package out of the page, with a warning that names it, like a callback that throws: the start page is drawn and the other cards stay',
+	$sqlStart[0] === 200 && $has( $sqlStart, 'data-card="probe"' ) && $has( $sqlStart, 'data-card="probe-broken"' ) === false && count( array_filter( $sqlWarned, static fn( string $w ): bool => str_contains( $w, 'probe-broken' ) ) ) >= 1 );
+
+// Without the package that docks to the portal, and with Members off, the new pages are drawn as well
+/*BARE*/
+$bareId = ptProject( $w2, (int) $bare['id'], 'Bare job' );
+$bareStart = ptServe( $w2, $bareSes, '/portal', 'GET', [], [ 'draw' => true ] );
+$bareList = ptServe( $w2, $bareSes, '/portal/projekte', 'GET', [], [ 'draw' => true ] );
+$barePage = ptServe( $w2, $bareSes, '/portal/projekte?project='. $bareId, 'GET', [], [ 'draw' => true ] );
+$bareFragment = ptServe( $w2, $bareSes, '/.crm/portal/fragment?key=probe', 'GET' );
+check( 'without the package that docks to the portal the start page, the list and the page of a project are drawn - the projects in a card, no row of tabs, no figure, and the lightbox for a first visit - and a piece nobody entered is 404; nothing is a warning or a fatal',
+	$bareStart[0] === 200 && $has( $bareStart, 'data-card="projects"' ) && $has( $bareStart, 'class="crm-kpis"' ) === false && $bareList[0] === 200 && $has( $bareList, 'Bare job' ) && $barePage[0] === 200 && $has( $barePage, 'class="crm-overview"' ) && $has( $barePage, 'crm-project__nav' ) === false && $bareFragment[0] === 404 && ninoWarnings() === [] );
+$offProjects = ptServe( $off, $offSes, '/portal/projects', 'GET', [], [ 'draw' => true ] );
+$offFragment = ptServe( $off, $offSes, '/.crm/portal/fragment?key=probe', 'GET' );
+check( 'with Members off the page of the projects is drawn for a visitor as the door and the piece of a page is 404, with no tag of the package left over and no warning', $offProjects[0] === 200 && $has( $offProjects, 'class="crm-door"' ) && $has( $offProjects, '[crm-portal' ) === false && $offFragment[0] === 404 && ninoWarnings() === [] );
 $GLOBALS['ptSet'] = [];
 
 echo "\n";

@@ -1,0 +1,1 @@
+<button type="button" class="crm-filter__pill" data-filter="[[name]]" data-state="[[state]]" aria-pressed="[[pressed]]">[[label]]</button>

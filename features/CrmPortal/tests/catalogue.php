@@ -9,5 +9,5 @@ return [
 	// The range of its section of the privacy policy, the same as the other features of 800-899 (the shared range is the rule of tests/legal-smoke.php); the section stands at 890
 	'legal' => [ 800, 899 ],
 	// The pages of the portal, the words of their names, titles and descriptions come with the text files of the project
-	'pages' => [ '/portal' => 'install/manifest.php', '/portal/my-data' => 'install/manifest.php', '/portal/privacy' => 'install/manifest.php' ],
+	'pages' => [ '/portal' => 'install/manifest.php', '/portal/projects' => 'install/manifest.php', '/portal/my-data' => 'install/manifest.php', '/portal/privacy' => 'install/manifest.php' ],
 ];

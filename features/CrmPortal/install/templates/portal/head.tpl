@@ -1,0 +1,1 @@
+<div class="crm-head"><h1 class="crm-head__title">[[title]]</h1>[[actions]]</div>

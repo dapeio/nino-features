@@ -6,7 +6,7 @@ namespace Nino\Modules\CrmPortal {
 	/**
 	 *	Icons		The icons of the portal: the geometry of the Lucide icons it draws, as inline SVG. A template asks for one with [[icon:<name>]] (View::draw() puts the markup in). An icon is decorative unless it is
 	 *							given a label: then it is an image with that name for a screen reader, else it is hidden from it. The icons are Lucide's (ISC); the parts of each are data, and the one line of markup that frames
-	 *							them is the constant FRAME. A package that enters an icon of its own at the point icon does so in P2; the table here is closed.
+	 *							them is the constant FRAME. A package enters an icon of its own at the point icon (Slots); the table here is the portal's, and an icon of a package never takes the name of one of it.
 	 *
 	 *	@package						Dape/Nino
 	 */
@@ -72,6 +72,67 @@ namespace Nino\Modules\CrmPortal {
 			'x'              => [ [ 'path', [ 'd' => 'M18 6 6 18' ] ], [ 'path', [ 'd' => 'm6 6 12 12' ] ] ],
 		];
 
+		/**	The shapes an icon of a package is made of, each with the attributes it may have	*/
+		public const array SHAPES = [
+			'path' => [ 'd' ], 'circle' => [ 'cx', 'cy', 'r', 'fill' ], 'rect' => [ 'x', 'y', 'width', 'height', 'rx', 'ry' ], 'line' => [ 'x1', 'x2', 'y1', 'y2' ],
+			'polyline' => [ 'points' ], 'polygon' => [ 'points' ], 'ellipse' => [ 'cx', 'cy', 'rx', 'ry' ],
+		];
+
+		/**
+		 *	Whether a name is an icon: one of the table or one a package entered at the point icon
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$name
+		 *
+		 *	@return 	bool
+		 */
+		public static function known( array &$appData, string $name ): bool {
+
+			return isset( self::ICONS[$name] ) === true || self::entered( $appData, $name ) !== null;
+		}
+
+		/**
+		 *	The shapes of an icon a package entered, by its name
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$name
+		 *
+		 *	@return 	array|null								The parts as the table has them; null for a name no package entered
+		 */
+		public static function entered( array &$appData, string $name ): ?array {
+
+			foreach( Slots::list( $appData, 'icon' ) as $entry )
+				if( $entry['name'] === $name )
+					return $entry['parts'];
+
+			return null;
+		}
+
+		/**
+		 *	Whether the parts of an icon of a package are shapes the portal draws: a list of at most twelve of [ tag, attributes ], the tag one of SHAPES, an attribute one that tag has, its value made of numbers and the signs of a path
+		 *
+		 *	@param		mixed			$parts
+		 *
+		 *	@return 	bool
+		 */
+		public static function partsOk( mixed $parts ): bool {
+
+			if( is_array( $parts ) === false || array_is_list( $parts ) === false || $parts === [] || count( $parts ) > 12 )
+				return false;
+
+			foreach( $parts as $part ) {
+
+				if( is_array( $part ) === false || count( $part ) !== 2 || is_string( $part[0] ?? null ) === false || isset( self::SHAPES[$part[0]] ) === false || is_array( $part[1] ?? null ) === false || $part[1] === [] )
+					return false;
+
+				foreach( $part[1] as $attribute => $value )
+					if( in_array( $attribute, self::SHAPES[$part[0]], true ) === false || is_string( $value ) === false || strlen( $value ) > 600 || preg_match( $attribute === 'fill' ? '/^(?:none|currentColor)$/D' : '/^[A-Za-z0-9 .,+\-]*$/D', $value ) !== 1 )
+						return false;
+			}
+
+			return true;
+		}
+
 		/**
 		 *	One icon as inline SVG
 		 *
@@ -82,26 +143,52 @@ namespace Nino\Modules\CrmPortal {
 		 */
 		public static function svg( string $name, string $label = '' ): string {
 
-			if( isset( self::ICONS[$name] ) === false )
-				return '';
+			return isset( self::ICONS[$name] ) === false ? '' : self::draw( $name, self::ICONS[$name], $label );
+		}
 
-			$parts = '';
+		/**
+		 *	The icon of a package as inline SVG, or one of the table
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$name
+		 *	@param		string		$label
+		 *
+		 *	@return 	string										'' for a name that is no icon
+		 */
+		public static function of( array &$appData, string $name, string $label = '' ): string {
 
-			foreach( self::ICONS[$name] as [ $tag, $attributes ] ) {
+			$parts = self::ICONS[$name] ?? self::entered( $appData, $name );
 
-				$parts .= '<'. $tag;
+			return $parts === null ? '' : self::draw( $name, $parts, $label );
+		}
+
+		/**
+		 *	The frame around the parts of an icon
+		 *
+		 *	@param		string		$name
+		 *	@param		array 		$parts				A list of [ tag, attributes ]
+		 *	@param		string		$label
+		 *
+		 *	@return 	string
+		 */
+		private static function draw( string $name, array $parts, string $label ): string {
+
+			$shapes = '';
+
+			foreach( $parts as [ $tag, $attributes ] ) {
+				$shapes .= '<'. $tag;
 
 				foreach( $attributes as $attribute => $value )
-					$parts .= ' '. $attribute. '="'. $value. '"';
+					$shapes .= ' '. $attribute. '="'. $value. '"';
 
-				$parts .= '/>';
+				$shapes .= '/>';
 			}
 
 			// One pass, so that what a label says is never read as a place of the frame
 			return strtr( self::FRAME, [
 				'[[name]]'				=> $name,
 				'[[attributes]]'	=> $label === '' ? ' aria-hidden="true" focusable="false"' : ' role="img" aria-label="'. htmlspecialchars( $label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ). '"',
-				'[[parts]]'				=> $parts,
+				'[[parts]]'				=> $shapes,
 			] );
 		}
 	}

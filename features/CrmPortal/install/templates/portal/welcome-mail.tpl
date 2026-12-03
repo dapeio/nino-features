@@ -1,0 +1,1 @@
+<a class="crm-welcome__link" href="mailto:[[address]]">[[address]]</a>

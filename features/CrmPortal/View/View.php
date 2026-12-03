@@ -16,12 +16,18 @@ namespace Nino\Modules\CrmPortal {
 	 *																								later takes a value of a visitor for a call)
 	 *							A template that is not in the project is no part: it is drawn as nothing.
 	 *
+	 *							What a package that draws a part itself may ask of the class: draw(), text(), esc(), note(), icon() (an icon of the portal or of a package), address() (the address of a page of the portal) and noted() (whether
+	 *							another note than the one it names is on the page, so that two notes do not stand one over the other).
+	 *
 	 *	@package						Dape/Nino
 	 */
 	class View {
 
 		/**	Where the parts of the portal are, as files of the project	*/
 		public const string DIRECTORY = '/templates/portal';
+
+		/**	What the notes of the request that told their key are: the key of each	*/
+		private const string NOTED = './crm/portal/noted';
 
 		/**
 		 *	A value of a visitor or of the owner, made safe for a place in html: the characters of html are written as entities, and so is the bracket that opens a shortcode or a text
@@ -36,18 +42,34 @@ namespace Nino\Modules\CrmPortal {
 		}
 
 		/**
-		 *	A text of the package, as the page shows it: resolved in the language of the request, escaped, {owner} the name of the site
+		 *	A text of the package as the characters it is: resolved in the language of the request, with its places filled in ONE pass - {owner} the name of the site and what $places says ('{count}' => '3') - not escaped, for a
+		 *	place that escapes it itself (a row of a card, an attribute). What is put in is read by nobody
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$key					/feature/<key>/<part>/<name>
+		 *	@param		array 		$places				'{count}' => the text it takes
 		 *
-		 *	@return 	string										Escaped; '' for a text the project does not have
+		 *	@return 	string										'' for a text the project does not have
 		 */
-		public static function text( array &$appData, string $key ): string {
+		public static function plain( array &$appData, string $key, array $places = [] ): string {
 
 			$text = (string) \Nino\Html::resolveTextfill( $appData, $key );
 
-			return self::esc( str_contains( $text, '{owner}' ) === true ? str_replace( '{owner}', \Nino\Modules\Crm::siteName( $appData ), $text ) : $text );
+			return str_contains( $text, '{' ) === true ? strtr( $text, [ '{owner}' => \Nino\Modules\Crm::siteName( $appData ) ] + $places ) : $text;
+		}
+
+		/**
+		 *	A text of the package, as the page shows it: resolved in the language of the request, its places filled in one pass, escaped
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$key					/feature/<key>/<part>/<name>
+		 *	@param		array 		$places				As plain() has it
+		 *
+		 *	@return 	string										Escaped; '' for a text the project does not have
+		 */
+		public static function text( array &$appData, string $key, array $places = [] ): string {
+
+			return self::esc( self::plain( $appData, $key, $places ) );
 		}
 
 		/**
@@ -80,7 +102,7 @@ namespace Nino\Modules\CrmPortal {
 			preg_match_all( '~\[\[icon:([a-z0-9-]+)\]\]~', $source, $found );
 
 			foreach( array_unique( $found[1] ) as $icon )
-				$map['[[icon:'. $icon. ']]'] = Icons::svg( $icon );
+				$map['[[icon:'. $icon. ']]'] = Icons::of( $appData, $icon );
 
 			if( str_contains( $source, '[[csrf]]' ) === true )
 				$map['[[csrf]]'] = self::draw( $appData, 'csrf', [ '[[token]]' => self::esc( \Nino\Csrf::getToken( $appData ) ) ] );
@@ -95,6 +117,49 @@ namespace Nino\Modules\CrmPortal {
 		}
 
 		/**
+		 *	An icon of the portal or of a package as inline SVG
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$name
+		 *	@param		string		$label				What the icon says; '' for a decoration
+		 *
+		 *	@return 	string										'' for a name that is no icon
+		 */
+		public static function icon( array &$appData, string $name, string $label = '' ): string {
+
+			return Icons::of( $appData, $name, $label );
+		}
+
+		/**
+		 *	The address of a page of the portal, as a link on this request writes it: below the directory of the project, or the path of the host of the portal
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$uri					The Element-URI of the page, /portal or below
+		 *	@param		string		$query				The query and the place, with their ? and #
+		 *
+		 *	@return 	string										Not escaped; '' where the project has no route for the page
+		 */
+		public static function address( array &$appData, string $uri, string $query = '' ): string {
+
+			$path = Pages::address( $appData, $uri );
+
+			return $path === '' ? '' : Host::href( $appData, $path. $query );
+		}
+
+		/**
+		 *	Whether a note other than the one the key names is on the page: a package asks before it draws one of its own, so that two notes do not stand one over the other
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$except				The key of the note that asks; '' for any
+		 *
+		 *	@return 	bool
+		 */
+		public static function noted( array &$appData, string $except = '' ): bool {
+
+			return array_diff( array_keys( (array) ( $appData[self::NOTED] ?? [] ) ), [ $except ] ) !== [];
+		}
+
+		/**
 		 *	A note: a line of words with an icon in a tone
 		 *
 		 *	@param		array 		&$appData
@@ -102,16 +167,20 @@ namespace Nino\Modules\CrmPortal {
 		 *	@param		string		$icon					A name of Icons
 		 *	@param		string		$text					Escaped
 		 *	@param		string		$classes			Classes of the place the note stands in
+		 *	@param		string		$key					The name the note is told by to noted(); '' for a note nobody asks about
 		 *
 		 *	@return 	string
 		 */
-		public static function note( array &$appData, string $tone, string $icon, string $text, string $classes = '' ): string {
+		public static function note( array &$appData, string $tone, string $icon, string $text, string $classes = '', string $key = '' ): string {
+
+			if( $key !== '' )
+				$appData[self::NOTED][$key] = true;
 
 			return self::draw( $appData, 'note', [
 				'[[classes]]'	=> self::esc( $classes ),
 				'[[tone]]'		=> self::esc( $tone ),
 				'[[role]]'		=> $tone === 'error' ? 'alert' : 'status',
-				'[[icon]]'		=> Icons::svg( $icon ),
+				'[[icon]]'		=> Icons::of( $appData, $icon ),
 				'[[text]]'		=> $text,
 			] );
 		}

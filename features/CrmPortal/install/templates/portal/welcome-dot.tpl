@@ -1,0 +1,1 @@
+<button type="button" class="crm-welcome__dot" data-welcome-dot="[[n]]" aria-label="[[label]]" aria-current="[[current]]"><span class="crm-welcome__pip"></span></button>

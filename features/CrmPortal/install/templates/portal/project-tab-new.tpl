@@ -1,0 +1,1 @@
+<span class="crm-project__new crm-pill crm-pill--success">[[number]]</span>

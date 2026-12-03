@@ -1,0 +1,1 @@
+<p class="crm-empty__contact">[[/feature/crm-portal/empty/contact]][[mail]][[phone]]</p>

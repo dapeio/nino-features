@@ -1,0 +1,1 @@
+<div class="crm-nav__legal">[[links]]</div>

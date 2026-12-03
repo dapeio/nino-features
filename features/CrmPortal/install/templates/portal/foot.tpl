@@ -1,0 +1,1 @@
+<div class="crm-gate__foot[[classes]]"><div class="crm-gate__legal">[[legal]][[lang]][[switch]]</div></div>

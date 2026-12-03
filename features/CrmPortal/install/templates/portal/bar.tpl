@@ -4,6 +4,7 @@
 		<div class="crm-bar__tools">
 			[[problem]]
 			<span class="crm-bar__lang">[[call:localepicker]]</span>
+			[[switch]]
 			<a class="crm-account" href="[[account-href]]" aria-label="[[/feature/crm-portal/bar/account]]"[[account-current]]><span class="crm-account__avatar" aria-hidden="true">[[initials]]</span><span class="crm-account__name">[[name]]</span></a>
 			<form class="crm-account__out" method="post" action="[[logout]]">
 				[[csrf]]
@@ -16,4 +17,5 @@
 	<ul class="crm-nav__list">
 		[[items]]
 	</ul>
+	[[legal]]
 </nav>

@@ -1,0 +1,1 @@
+<span class="crm-projects__guest crm-pill crm-pill--muted">[[/feature/crm-portal/projects/guest]]</span>

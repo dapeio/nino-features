@@ -1,0 +1,1 @@
+<button type="submit" form="crm-welcome-form" class="crm-welcome__skip crm-btn crm-btn--ghost crm-btn--small" data-welcome-skip>[[/feature/crm-portal/welcome/skip]]</button>

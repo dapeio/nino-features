@@ -1,0 +1,1 @@
+<span class="crm-start__pill crm-pill crm-pill--[[tone]]">[[word]]</span>

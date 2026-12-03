@@ -1,0 +1,1 @@
+<a class="crm-btn crm-btn--primary crm-welcome__done" href="[[back]]" data-welcome-done>[[icon:check]]<span>[[/feature/crm-portal/welcome/done]]</span></a>

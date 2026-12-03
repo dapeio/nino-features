@@ -18,6 +18,22 @@ return [
 					'en_US' => 'A container for a page of the portal: it draws its content for a signed-in member of a client, the step of the gate that is pending instead where there is one, and the door for a visitor.',
 					'de_DE' => 'Ein Container für eine Seite des Portals: er zeichnet seinen Inhalt für ein angemeldetes Mitglied eines Kunden, wo ein Schritt der Schranke ansteht stattdessen diesen, und für einen Besucher die Tür.',
 				],
+				'crm-portal-start' => [
+					'en_US' => 'The start page of a client: the greeting, the hint for the home screen, the key figures and the cards of the portal and of the packages.',
+					'de_DE' => 'Die Startseite eines Kunden: die Begrüßung, der Hinweis für den Home-Screen, die Kennzahlen und die Karten des Portals und der Pakete.',
+				],
+				'crm-portal-projects' => [
+					'en_US' => 'The projects of a client: the list, the open ones first, and with ?project= the page of one project with its overview and the tabs the packages entered.',
+					'de_DE' => 'Die Projekte eines Kunden: die Liste, die offenen zuerst, und mit ?project= die Seite eines Projekts mit ihrer Übersicht und den Reitern, die die Pakete eintrugen.',
+				],
+				'crm-portal-foot' => [
+					'en_US' => 'The foot of the door for a visitor: the links of the law of the site, the picker of the language and the switch between light and dark.',
+					'de_DE' => 'Der Fuß der Tür für einen Besucher: die Rechtslinks der Website, die Sprachwahl und der Schalter zwischen hell und dunkel.',
+				],
+				'crm-portal-app' => [
+					'en_US' => 'The lines of the head of the app: the manifest, the colour of the bar of the browser, the touch icon and the title of the app.',
+					'de_DE' => 'Die Zeilen im Kopf der App: das Manifest, die Farbe der Leiste des Browsers, das Touch-Icon und der Titel der App.',
+				],
 				'crm-portal-door' => [
 					'en_US' => 'The door of the portal: the sign-in of Members for a visitor, the button to enter for a member.',
 					'de_DE' => 'Die Tür des Portals: die Anmeldung von Members für einen Besucher, der Knopf zum Eintreten für ein Mitglied.',
@@ -58,6 +74,18 @@ return [
 				'en_US' => 'Answers the 301 of a page of the portal on the website to the host of the portal.',
 				'de_DE' => 'Beantwortet mit der 301 einer Seite des Portals auf der Website den Host des Portals.',
 			],
+			'/portal/manifest.webmanifest' => [
+				'en_US' => 'The web app manifest of the portal: the name, the page the app opens, the colours and the icons; open to a visitor, a browser asks for it without a session.',
+				'de_DE' => 'Das Web-App-Manifest des Portals: der Name, die Seite, die die App öffnet, die Farben und die Icons; offen für einen Besucher, ein Browser fragt es ohne Sitzung ab.',
+			],
+			'/portal/icon.svg' => [
+				'en_US' => 'The icon of the app of the portal (also icon.png, icon-192.png and icon-512.png): the picture of the image slot, else the initials of the name on the surface of the brand.',
+				'de_DE' => 'Das Icon der App des Portals (auch icon.png, icon-192.png und icon-512.png): das Bild des Bildplatzes, sonst die Initialen des Namens auf der Fläche der Marke.',
+			],
+			'/.crm/portal/fragment' => [
+				'en_US' => 'A piece of a page that a package answers (the point fragment) for a signed-in member of a client that has passed the gate; anything else is 404.',
+				'de_DE' => 'Ein Stück einer Seite, das ein Paket beantwortet (der Punkt fragment), für ein angemeldetes Mitglied eines Kunden, das die Schranke passiert hat; alles andere ist 404.',
+			],
 			'/portal/robots.txt' => [
 				'en_US' => 'The robots file of the host of the portal, which disallows everything; 404 on every other host.',
 				'de_DE' => 'Die Robots-Datei des Hosts des Portals, die alles untersagt; auf jedem anderen Host 404.',
@@ -97,6 +125,10 @@ return [
 				'en_US' => 'Asks the packages for rows of what clients did, for the card of the first screen; a row that is not the shape of the others is left out.',
 				'de_DE' => 'Fragt die Pakete nach Zeilen dessen, was Kunden taten, für die Karte des ersten Bildschirms; eine Zeile, die nicht die Form der anderen hat, bleibt weg.',
 			],
+			'/crm/portal/legal' => [
+				'en_US' => 'Opens the links of the navigation of the law in a tab of their own and, on the host of the portal, names the pages of the site by their address on the site.',
+				'de_DE' => 'Öffnet die Links der Rechts-Navigation in einem eigenen Tab und nennt auf dem Host des Portals die Seiten der Website mit ihrer Adresse auf der Website.',
+			],
 			'/members/login' => [
 				'en_US' => 'Keeps a sign-in of an account as a visit, so that the portal knows the first one.',
 				'de_DE' => 'Hält eine Anmeldung eines Kontos als Besuch fest, damit das Portal die erste kennt.',
@@ -116,8 +148,8 @@ return [
 		],
 		'install' => [
 			'crm-portal' => [
-				'en_US' => 'The section of the privacy policy of the website for what the portal keeps, add-only; the words of the three mails to the owner come with the text files.',
-				'de_DE' => 'Der Abschnitt der Datenschutzerklärung der Website für das, was das Portal hält, nur ergänzend; die Worte der drei Mails an den Inhaber kommen mit den Textdateien.',
+				'en_US' => 'The privacy section, the pages with their parts, the welcome in both languages, the type of the greetings with their sentences and the place of the app icon; add-only.',
+				'de_DE' => 'Der Datenschutzabschnitt, die Seiten mit ihren Teilen, das Willkommen in beiden Sprachen, der Typ der Begrüßungen mit Sätzen und der Platz des App-Icons; nur ergänzend.',
 			],
 		],
 	],

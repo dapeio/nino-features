@@ -1,0 +1,1 @@
+<a class="crm-project__tab[[active]]" id="crm-tab-[[name]]" href="[[href]]" data-tab="[[name]]"[[current]] aria-label="[[label]][[announce]]" title="[[label]][[announce]]">[[icon]]<span class="crm-project__tab-text">[[label]]</span>[[count]]</a>

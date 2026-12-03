@@ -1,0 +1,1 @@
+<a class="crm-welcome__skip crm-btn crm-btn--ghost crm-btn--small" href="[[back]]" data-welcome-skip>[[/feature/crm-portal/welcome/skip]]</a>

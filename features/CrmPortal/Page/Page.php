@@ -160,7 +160,7 @@ namespace Nino\Modules\CrmPortal {
 			$email = (string) ( $client['email'] ?? '' );
 			$also = $email !== '' && mb_strtolower( $email, 'UTF-8' ) !== mb_strtolower( (string) ( $member['email'] ?? '' ), 'UTF-8' ) ? View::draw( $appData, 'data-also', [ '[[address]]' => View::esc( $email ) ] ) : '';
 
-			$blocks = self::login( $appData, $member, $state, $field, $login, ( ( $state === 'invalid' && $field === 'login' ) || ( $state === 'expired' && $login === 'change' ) ) ? (string) ( $kept['email'] ?? '' ) : '', $next ). self::standing( $appData, $client ). self::consents( $appData, $client ). self::language( $appData, $member, $next );
+			$blocks = self::login( $appData, $member, $state, $field, $login, ( ( $state === 'invalid' && $field === 'login' ) || ( $state === 'expired' && $login === 'change' ) ) ? (string) ( $kept['email'] ?? '' ) : '', $next ). self::standing( $appData, $client ). self::consents( $appData, $client ). self::language( $appData, $member, $next ). self::legal( $appData ). Welcome::link( $appData );
 
 			// Where the owner wants the report of a problem on the page of the data (the mode data) the page has the button and the form; the mode nav has them in the bar
 			if( Problem::mode( $appData ) === 'data' )
@@ -315,6 +315,18 @@ namespace Nino\Modules\CrmPortal {
 				$note = View::note( $appData, in_array( $state, [ 'revoked', 'nomail' ], true ) === true ? 'success' : 'warning', in_array( $state, [ 'revoked', 'nomail' ], true ) === true ? 'circle-check' : 'triangle-alert', View::text( $appData, '/feature/crm-portal/consent/state-'. $state ), 'crm-consent__state' );
 
 			return self::card( $appData, Consent::ANCHOR, 'shield-check', '/feature/crm-portal/consent/title', View::draw( $appData, 'consents', [ '[[state]]' => $note, '[[rows]]' => $rows ] ) );
+		}
+
+		/**
+		 *	The card of the links of the law of the site: the navigation 'legal' of the kernel, in tabs of their own
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	string										'' where the kernel has no navigation
+		 */
+		private static function legal( array &$appData ): string {
+
+			return Chrome::drawn( $appData, 'navigation' ) === true ? View::draw( $appData, 'data-legal', [], [ 'legal' => '[navigation nav="legal" id="crm-data-legal" callback="/crm/portal/legal"][/navigation]' ] ) : '';
 		}
 
 		/**

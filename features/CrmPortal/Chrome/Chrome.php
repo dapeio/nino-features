@@ -11,6 +11,8 @@ namespace Nino\Modules\CrmPortal {
 	 *																				then the message of the owner. Nothing for a visitor
 	 *							[crm-portal-gate]...[/]		what stands in it is drawn once the client has passed the gate, in the area of the page; a step that is pending is told instead
 	 *							[crm-portal-data]					the page of the data of the client, [crm-portal-privacy] the page of the privacy policy, [crm-portal-door] the way in for a visitor
+	 *							[crm-portal-start]				the start page, [crm-portal-projects] the list of the projects and the page of one of them (both for a client that has passed the gate)
+	 *							[crm-portal-foot]					the foot: the links of the law, the language and the switch between light and dark - [crm-portal-app] the lines of the head of the app
 	 *
 	 *							The bundles /.cache/crm-portal.css and /.cache/crm-portal.js are linked by the frame and so only the pages of the portal load them.
 	 *
@@ -21,6 +23,10 @@ namespace Nino\Modules\CrmPortal {
 		/**	The files of the bundles, as paths of the project	*/
 		public const string STYLE = '/features/CrmPortal/assets/portal.css';
 		public const string SCRIPT = '/features/CrmPortal/assets/portal.js';
+
+		/**	What the request keeps: the Element-URI of the page that is answered, and that the database was held while the page was drawn	*/
+		private const string URI = './crm/portal/uri';
+		private const string BUSY = './crm/portal/busy';
 
 		/**
 		 *	Register the shortcodes, the bundles and the door
@@ -34,18 +40,27 @@ namespace Nino\Modules\CrmPortal {
 			\Nino\Html::addAsset( $appData, '/.cache/crm-portal.css', self::STYLE );
 			\Nino\Html::addAsset( $appData, '/.cache/crm-portal.js', self::SCRIPT );
 
-			\Nino\Feature::shortcode( $appData, 'crm-portal-bar', [ self::class, 'doBar' ], false );
+			\Nino\Feature::shortcode( $appData, 'crm-portal-bar', [ self::class, 'doBarGuarded' ], false );
 			\Nino\Feature::shortcode( $appData, 'crm-portal-gate', [ self::class, 'doGate' ], true );
-			\Nino\Feature::shortcode( $appData, 'crm-portal-data', [ Page::class, 'doData' ], false );
-			\Nino\Feature::shortcode( $appData, 'crm-portal-privacy', [ Page::class, 'doPrivacy' ], false );
+			\Nino\Feature::shortcode( $appData, 'crm-portal-data', [ self::class, 'doDataGuarded' ], false );
+			\Nino\Feature::shortcode( $appData, 'crm-portal-privacy', [ self::class, 'doPrivacyGuarded' ], false );
 			\Nino\Feature::shortcode( $appData, 'crm-portal-style', [ self::class, 'doStyle' ], false );
 			\Nino\Feature::shortcode( $appData, 'crm-portal-script', [ self::class, 'doScript' ], false );
 			\Nino\Feature::shortcode( $appData, 'crm-portal-door', [ self::class, 'doDoor' ], false );
+			\Nino\Feature::shortcode( $appData, 'crm-portal-start', [ Start::class, 'doStart' ], false );
+			\Nino\Feature::shortcode( $appData, 'crm-portal-projects', [ self::class, 'doProjectsGuarded' ], false );
+			\Nino\Feature::shortcode( $appData, 'crm-portal-foot', [ self::class, 'doFoot' ], false );
+			\Nino\Feature::shortcode( $appData, 'crm-portal-app', [ App::class, 'doHead' ], false );
+			\Nino\Callbacks::registerCallback( $appData, '/crm/portal/legal', [ self::class, 'callbackLegal' ] );
+			\Nino\Callbacks::registerCallback( $appData, '/nino/http/output', [ self::class, 'callbackBusy' ], 0 );
 
 			// The sign-in page of Members is the door of the portal where the sign-in is for a page of the portal
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response', [ self::class, 'callbackDoor' ], 9 );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response', [ self::class, 'callbackBundle' ], 9 );
 			\Nino\Feature::shortcode( $appData, 'crm-portal-actions', [ self::class, 'doActions' ], false );
+
+			App::init( $appData );
+			Fragments::init( $appData );
 		}
 
 		/**
@@ -84,6 +99,9 @@ namespace Nino\Modules\CrmPortal {
 		 *	@return 	void
 		 */
 		public static function callbackBundle( array &$appData, array &$request ): void {
+
+			// The Element-URI of the page: the uri of the response is it here, while the copy of the request that Http::getRequest() answers later holds the path of the request - which differs on every route the project gave another address
+			$appData[self::URI] = (string) ( $request['/nino/http/response']['uri'] ?? '' );
 
 			foreach( [ [ 'style', '/.cache/crm-portal.css', self::STYLE ], [ 'script', '/.cache/crm-portal.js', self::SCRIPT ] ] as [ $point, $library, $own ] ) {
 
@@ -173,6 +191,7 @@ namespace Nino\Modules\CrmPortal {
 			$privacy = Gate::privacyOpen( $appData, $client );
 			$list = [
 				[ 'uri' => Pages::HOME, 'icon' => 'house', 'rank' => 100, 'also' => [], 'dot' => false ],
+				[ 'uri' => Pages::PROJECTS, 'icon' => 'folder', 'rank' => 200, 'also' => [], 'dot' => false ],
 				[ 'uri' => Pages::DATA, 'icon' => 'user', 'rank' => 900, 'also' => [], 'dot' => false ],
 				[ 'uri' => Pages::PRIVACY, 'icon' => 'shield-check', 'rank' => 950, 'also' => [], 'dot' => $privacy ],
 			];
@@ -241,9 +260,7 @@ namespace Nino\Modules\CrmPortal {
 		 */
 		public static function here( array &$appData ): string {
 
-			$request = \Nino\Http::getRequest( $appData );
-
-			return $request === false ? '' : (string) ( $request['/nino/http/response']['uri'] ?? '' );
+			return (string) ( $appData[self::URI] ?? '' );
 		}
 
 		/**
@@ -279,6 +296,7 @@ namespace Nino\Modules\CrmPortal {
 			$problem = Problem::mode( $appData ) === 'nav';
 
 			$items = '';
+			$legal = \Nino\Modules\Crm\Settings::get( $appData, 'portal_legal' ) === '1' ? self::legal( $appData ) : '';
 
 			foreach( self::entries( $appData, $client, $here ) as $entry )
 				$items .= View::draw( $appData, 'nav-item', [
@@ -299,9 +317,11 @@ namespace Nino\Modules\CrmPortal {
 				'[[name]]'					=> View::esc( $name ),
 				'[[logout]]'				=> View::esc( rtrim( \Nino\Filesystem::getDir( $appData ), '/' ). '/.members/logout' ),
 				'[[items]]'					=> $items,
+				'[[legal]]'					=> $legal === '' ? '' : View::draw( $appData, 'nav-legal', [ '[[links]]' => $legal ] ),
+				'[[switch]]'				=> self::modeSwitch( $appData ),
 			], [ 'localepicker' => '[localepicker]' ] );
 
-			return $bar. self::band( $appData, $client, $member ). ( $problem === true ? self::dialog( $appData ) : '' ). self::states( $appData );
+			return $bar. self::band( $appData, $client, $member ). ( $problem === true ? self::dialog( $appData ) : '' ). self::states( $appData ). Welcome::dialog( $appData );
 		}
 
 		/**
@@ -328,7 +348,7 @@ namespace Nino\Modules\CrmPortal {
 		 *
 		 *	@return 	string
 		 */
-		private static function currentPath( array &$appData ): string {
+		public static function currentPath( array &$appData ): string {
 
 			$request = \Nino\Http::getRequest( $appData );
 
@@ -405,6 +425,110 @@ namespace Nino\Modules\CrmPortal {
 		}
 
 		/**
+		 *	The html of a page of the portal that reads the database while it is drawn, and what a database that another process holds does to it: the page is not drawn and the answer is the page of the busy answer - 503, Retry-After, the
+		 *	sentence in the frame, as it is where the database is held from the beginning of the request (callbackBusy() sets it when the page is done; a shortcode cannot change the status of the answer)
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		callable	$draw					( ): string
+		 *
+		 *	@return 	string
+		 */
+		public static function guarded( array &$appData, callable $draw ): string {
+
+			try {
+				return $draw();
+			}
+			catch( \PDOException $e ) {
+
+				if( Write::busy( $e ) === false )
+					throw $e;
+
+				$appData[self::BUSY] = true;
+
+				return '';
+			}
+		}
+
+		/**
+		 *	'/nino/http/output': a page that was drawn while the database was held is the answer "busy" (see guarded())
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackBusy( array &$appData, array &$request ): void {
+
+			if( ( $appData[self::BUSY] ?? false ) !== true )
+				return;
+
+			Gate::busy( $appData, $request );
+
+			if( str_starts_with( (string) ( $request['/nino/http/response']['body'] ?? '' ), '[template' ) === true )
+				$request['/nino/http/response']['body'] = \Nino\Html::renderSource( $appData, (string) $request['/nino/http/response']['body'], \Nino\Html::context( $appData ) );
+		}
+
+		/**
+		 *	@param		array 		&$appData
+		 *	@param		array 		$args
+		 *
+		 *	@return 	string
+		 */
+		public static function doBarGuarded( array &$appData, array $args ): string {
+
+			// The page of the busy answer is drawn in the frame after the database was found held: the bar is not asked for, which would wait for the database a second time
+			if( ( $appData[self::BUSY] ?? false ) === true )
+				return '';
+
+			return self::guarded( $appData, static function() use ( &$appData, $args ): string {
+
+				return self::doBar( $appData, $args );
+			} );
+		}
+
+		/**
+		 *	@param		array 		&$appData
+		 *	@param		array 		$args
+		 *
+		 *	@return 	string
+		 */
+		public static function doProjectsGuarded( array &$appData, array $args ): string {
+
+			return self::guarded( $appData, static function() use ( &$appData, $args ): string {
+
+				return Projects::doProjects( $appData, $args );
+			} );
+		}
+
+		/**
+		 *	@param		array 		&$appData
+		 *	@param		array 		$args
+		 *
+		 *	@return 	string
+		 */
+		public static function doDataGuarded( array &$appData, array $args ): string {
+
+			return self::guarded( $appData, static function() use ( &$appData, $args ): string {
+
+				return Page::doData( $appData, $args );
+			} );
+		}
+
+		/**
+		 *	@param		array 		&$appData
+		 *	@param		array 		$args
+		 *
+		 *	@return 	string
+		 */
+		public static function doPrivacyGuarded( array &$appData, array $args ): string {
+
+			return self::guarded( $appData, static function() use ( &$appData, $args ): string {
+
+				return Page::doPrivacy( $appData, $args );
+			} );
+		}
+
+		/**
 		 *	[crm-portal-gate]...[/crm-portal-gate]
 		 *
 		 *	@param		array 		&$appData
@@ -414,17 +538,191 @@ namespace Nino\Modules\CrmPortal {
 		 */
 		public static function doGate( array &$appData, array $args ): string {
 
+			return self::guarded( $appData, static function() use ( &$appData, $args ): string {
+
+				return self::gated( $appData, static function( array $client ) use ( &$appData, $args ): string {
+
+					return \Nino\Html::renderSource( $appData, (string) ( $args['content'] ?? '' ), \Nino\Html::context( $appData ) );
+				} );
+			} );
+		}
+
+		/**
+		 *	Where the request stands before a page of the portal is drawn
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	array											[ the client, the step of the gate that is pending ('' for none) ]; the client is null for a visitor and for a member of no client
+		 */
+		public static function standing( array &$appData ): array {
+
 			$client = Accounts::current( $appData );
+
+			return [ $client, $client === null ? '' : Gate::pending( $appData, $client ) ];
+		}
+
+		/**
+		 *	The area of a page for what the gate says: the door for a visitor, the sentence of the step that is pending for a client that has one, and what the callable draws for a client that may read the page
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		callable	$draw					( array $client ): string, the html of the page
+		 *
+		 *	@return 	string
+		 */
+		public static function gated( array &$appData, callable $draw ): string {
+
+			[ $client, $pending ] = self::standing( $appData );
 
 			if( $client === null )
 				return self::doDoor( $appData, [] );
 
-			$pending = Gate::pending( $appData, $client );
-
 			if( $pending !== '' )
 				return View::draw( $appData, 'area', [ '[[heading]]' => '', '[[content]]' => View::note( $appData, 'warning', 'info', View::text( $appData, '/feature/crm-portal/gate/'. $pending ) ) ] );
 
-			return View::draw( $appData, 'area', [ '[[heading]]' => '', '[[content]]' => \Nino\Html::renderSource( $appData, (string) ( $args['content'] ?? '' ), \Nino\Html::context( $appData ) ) ] );
+			return View::draw( $appData, 'area', [ '[[heading]]' => '', '[[content]]' => $draw( $client ) ] );
+		}
+
+		/**
+		 *	An empty state: an icon, the sentence that says what happens next, and the way to the owner - its e-mail address and its phone as links, from the words of the site
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$icon					A name of Icons
+		 *	@param		string		$message			Escaped
+		 *	@param		string		$classes			Classes of the box beside crm-empty, '' for none
+		 *
+		 *	@return 	string
+		 */
+		public static function emptyState( array &$appData, string $icon, string $message, string $classes = '' ): string {
+
+			$mail = self::contactMail( $appData );
+			$phone = trim( html_entity_decode( (string) \Nino\Html::resolveTextfill( $appData, '/project/company/contact/phone' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			$number = (string) preg_replace( '/[^0-9+]/', '', $phone );
+			$mailLink = $mail !== '' ? View::draw( $appData, 'empty-mail', [ '[[address]]' => View::esc( $mail ) ] ) : '';
+			$phoneLink = $number !== '' && $number !== '+' ? View::draw( $appData, 'empty-phone', [ '[[number]]' => View::esc( $number ), '[[phone]]' => View::esc( $phone ) ] ) : '';
+
+			return View::draw( $appData, 'empty', [
+				'[[classes]]'	=> $classes === '' ? '' : ' '. View::esc( $classes ),
+				'[[icon]]'		=> View::icon( $appData, $icon ),
+				'[[message]]'	=> $message,
+				'[[contact]]'	=> $mailLink === '' && $phoneLink === '' ? '' : View::draw( $appData, 'empty-contact', [ '[[mail]]' => $mailLink, '[[phone]]' => $phoneLink ] ),
+			] );
+		}
+
+		/**
+		 *	The e-mail address of the owner, from the words of the site
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	string										'' where the site has none or what it has is no address
+		 */
+		public static function contactMail( array &$appData ): string {
+
+			$mail = trim( html_entity_decode( (string) \Nino\Html::resolveTextfill( $appData, '/project/company/contact/email' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+
+			return filter_var( $mail, FILTER_VALIDATE_EMAIL ) !== false ? $mail : '';
+		}
+
+		/**
+		 *	Whether a shortcode of the kernel is there to be drawn: a call of a module that the project may not have on (the links of the law, the picker of the language, the switch of light and dark)
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$name
+		 *
+		 *	@return 	bool
+		 */
+		public static function drawn( array &$appData, string $name ): bool {
+
+			return in_array( $name, \Nino\Html::shortcodes( $appData ), true ) === true || isset( \Nino\Components::components( $appData )[$name] ) === true;
+		}
+
+		/**
+		 *	The links of the law of the site, the navigation 'legal' of the kernel, as the portal draws them
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	string										'' where the kernel has no navigation or the navigation has no link of the law
+		 */
+		public static function legal( array &$appData ): string {
+
+			if( self::drawn( $appData, 'navigation' ) === false )
+				return '';
+
+			$links = trim( \Nino\Html::renderSource( $appData, '[navigation nav="legal" id="crm-legal" callback="/crm/portal/legal"][/navigation]', \Nino\Html::context( $appData ) ) );
+
+			return $links === '' ? '' : View::draw( $appData, 'foot-legal', [ '[[links]]' => $links ] );
+		}
+
+		/**
+		 *	The switch between light and dark of the feature Modeswitch, where it is there
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	string
+		 */
+		public static function modeSwitch( array &$appData ): string {
+
+			return self::drawn( $appData, 'mode-switch' ) === true ? View::draw( $appData, 'foot-switch', [], [ 'switch' => '[mode-switch icons class="crm-mode"]' ] ) : '';
+		}
+
+		/**
+		 *	[crm-portal-foot]: the foot of the door, for a visitor, who has no bar: the links of the law of the site, the picker of the language and the switch between light and dark, small, at the foot of the page. A client has them
+		 *	in its bar and on the page of its data (and in the navigation where the owner wants them there). Nothing where there is none of them
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$args
+		 *
+		 *	@return 	string
+		 */
+		public static function doFoot( array &$appData, array $args ): string {
+
+			if( ( $appData[self::BUSY] ?? false ) === true )
+				return '';
+
+			// A database that another process holds: the page of the busy answer has no foot - whether somebody is signed in cannot be told without it
+			try {
+				$member = Accounts::current( $appData ) !== null;
+			}
+			catch( \PDOException $e ) {
+
+				if( Write::busy( $e ) === false )
+					throw $e;
+
+				return '';
+			}
+
+			if( $member === true )
+				return '';
+
+			$legal = self::legal( $appData );
+			$lang = self::drawn( $appData, 'localepicker' ) === true ? View::draw( $appData, 'foot-lang', [], [ 'lang' => '[localepicker]' ] ) : '';
+			$switch = self::modeSwitch( $appData );
+
+			return $legal. $lang. $switch === '' ? '' : View::draw( $appData, 'foot', [ '[[classes]]' => '', '[[legal]]' => $legal, '[[lang]]' => $lang, '[[switch]]' => $switch ] );
+		}
+
+		/**
+		 *	'/crm/portal/legal': the links of the navigation 'legal' where the portal draws them - the foot of the pages, the menu and the page of the data, which name this callback in their call - open in a tab of their own: every link
+		 *	the navigation drew gets target="_blank" and rel="noopener noreferrer", and after its words a note for a screen reader that it opens in a new tab. On the portal host, where the pages of the site are not, a link to a page of
+		 *	the site is the absolute address of the page on the site. The list the navigation drew is all this touches; the module Navigation is not told anything
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		mixed 		&$html				The markup of the navigation
+		 *
+		 *	@return 	string|null								The markup with the links changed; null for anything that is no markup
+		 */
+		public static function callbackLegal( array &$appData, mixed &$html ): ?string {
+
+			if( is_string( $html ) === false )
+				return null;
+
+			$site = Host::active( $appData ) === true ? \Nino\Html::absoluteUrl( $appData ) : '';
+			$note = View::draw( $appData, 'legal-note', [ '[[text]]' => View::text( $appData, '/feature/crm-portal/legal/new-tab' ) ] );
+
+			// Every link opens in a tab of its own, and says so after its words; on the portal host a link to a page of the site is the address of the page on the site
+			$html = (string) preg_replace( '~<a\s~i', '${0}target="_blank" rel="noopener noreferrer" ', $html );
+			$html = (string) preg_replace_callback( '~</a>~i', static fn( array $end ): string => ' '. $note. $end[0], $html );
+
+			return $site === '' ? $html : (string) preg_replace_callback( '~\bhref=(["\'])(/(?!/)[^"\']*)\1~', static fn( array $href ): string => 'href='. $href[1]. $site. $href[2]. $href[1], $html );
 		}
 
 		/**

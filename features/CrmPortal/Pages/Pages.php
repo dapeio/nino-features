@@ -20,7 +20,7 @@ namespace Nino\Modules\CrmPortal {
 		public const string PROJECTS = '/portal/projects';
 
 		/**	The pages the gate knows by name, with the order of the status: the uri of the page is what a route renders	*/
-		public const array NEEDED = [ self::HOME, self::PRIVACY, self::DATA ];
+		public const array NEEDED = [ self::HOME, self::PRIVACY, self::DATA, self::PROJECTS ];
 
 		/**
 		 *	The address of a page, as a visitor types it: the path of the route that renders the Element-URI in a language, without the directory of the project

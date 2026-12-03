@@ -251,7 +251,7 @@ namespace Nino\Modules\CrmPortal {
 		 */
 		public static function local( string $path ): bool {
 
-			return preg_match( '~^/(?![/\\\\])~', $path ) === 1;
+			return preg_match( '~^/(?![/\\\\])~', $path ) === 1 && preg_match( '~[\\x00-\\x20\\x7F]~', $path ) === 0;
 		}
 
 		/**

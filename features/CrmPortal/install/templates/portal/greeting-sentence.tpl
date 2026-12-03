@@ -1,0 +1,1 @@
+<p class="crm-greeting__sentence"[[lang]]>[[text]]</p>

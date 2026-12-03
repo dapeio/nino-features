@@ -1,0 +1,1 @@
+<div class="crm-project__message crm-empty">[[icon:folder]]<p class="crm-empty__text">[[message]]</p></div>

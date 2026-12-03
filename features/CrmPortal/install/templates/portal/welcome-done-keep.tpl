@@ -1,0 +1,1 @@
+<button type="submit" form="crm-welcome-form" class="crm-btn crm-btn--primary crm-welcome__done" data-welcome-done>[[icon:check]]<span>[[/feature/crm-portal/welcome/done]]</span></button>

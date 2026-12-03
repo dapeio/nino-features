@@ -1,0 +1,1 @@
+<p class="crm-projects__total" aria-live="polite" data-all="[[all]]" data-shown="[[/feature/crm-portal/projects/shown]]">[[count]]</p>

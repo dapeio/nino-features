@@ -1,0 +1,14 @@
+<div class="crm-overview">
+		<p class="crm-overview__title">[[title]]</p>
+		[[badge]]
+		[[description]]
+		[[hold]]
+		[[needs]]
+		[[actions]]
+		<section class="crm-overview__data crm-card" aria-labelledby="crm-overview-data">
+			<h3 class="crm-section__title" id="crm-overview-data">[[/feature/crm-portal/project/details]]</h3>
+			<dl class="crm-overview__facts">
+				[[rows]]
+			</dl>
+		</section>
+	</div>
