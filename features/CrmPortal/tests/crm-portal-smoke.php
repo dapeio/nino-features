@@ -215,8 +215,8 @@ function ptWorld( string $name, array $only = [ 'basis', 'crm', 'members', 'crm-
 
 	$where = ninoSandboxDir( $project );
 
-	if( $pages === true )
-		ptRoutes( $where );
+	// The unit of the package brings the pages of the portal; this suite draws its own pages, so the world has theirs or none
+	ptRoutes( $where, $pages === true ? [] : [ '/portal' => '', '/portal/privacy' => '', '/portal/my-data' => '', '/portal/projects' => '' ] );
 
 	$a = ptRequest( $where );
 	$sessions = [];
@@ -1149,7 +1149,7 @@ $dismissed = static fn( string $member ): array => array_column( ptRows( $gate, 
 $agree( $adaSes );
 $agree( $bobSes );
 check( 'a member puts a message away for itself: a visitor and a member of no client get the 404, the token the state expired, a sum that is no message of the member now - one of a message of another client among them - keeps no row, and the page it stood on is the answer',
-	$dismiss( $visitor, [ 'sha256' => $current[0]['sha256'] ] )[0] === 404 && $dismiss( $looseSes, [ 'sha256' => $current[0]['sha256'] ] )[0] === 404 && $location( $dismiss( $adaSes, [ 'sha256' => $current[0]['sha256'], 'next' => '/portal/projects' ], [ 'token' => false ] ) ) === '/portal/projects?state=expired'
+	$dismiss( $visitor, [ 'sha256' => $current[0]['sha256'] ] )[0] === 404 && $dismiss( $looseSes, [ 'sha256' => $current[0]['sha256'] ] )[0] === 404 && $location( $dismiss( $adaSes, [ 'sha256' => $current[0]['sha256'], 'next' => '/portal/projects' ], [ 'token' => false ] ) ) === '/portal/projects?state=message-expired'
 	&& $location( $dismiss( $adaSes, [ 'sha256' => str_repeat( 'f', 64 ) ] ) ) === '/portal' && $location( $dismiss( $bobSes, [ 'sha256' => $current[1]['sha256'] ] ) ) === '/portal' && $dismissed( $adaAcc['id'] ) === [] && $dismissed( $bobAcc['id'] ) === [] );
 $dismiss( $adaSes, [ 'sha256' => $current[0]['sha256'], 'next' => '/portal/projects?x=1#top' ] );
 $dismiss( $adaSes, [ 'sha256' => $current[0]['sha256'] ] );
@@ -2933,6 +2933,8 @@ $ownerState = static fn(): array => ptAsk( $race, static fn( array &$a ): array 
 ] );
 $ownerBefore = $ownerState();
 ptAsk( $race, static fn( array &$a ): bool => \Nino\Modules\CrmPortal\Language::of( $a, $ba['id'] ) === '' && \Nino\Modules\Crm\Db::exec( $a, 'UPDATE client_accounts SET locale = :l WHERE member_id = :m', [ 'l' => 'en_US', 'm' => $ba['id'] ] ) === 1 );
+// The page that answers says the sentence: the template of the page holds the word, so that a page without it is red here
+$busyPageSays = str_contains( (string) file_get_contents( dirname( __DIR__ ). '/install/templates/page-portal-busy.tpl' ), '[[/feature/crm-portal/form/busy]]' );
 $busyWords = [ 'en_US' => (string) ( ( include dirname( __DIR__ ). '/install/text/en_US.php' )['[[/feature/crm-portal/form/busy]]'] ?? '' ), 'de_DE' => (string) ( ( include dirname( __DIR__ ). '/install/text/de_DE.php' )['[[/feature/crm-portal/form/busy]]'] ?? '' ) ];
 ptBody( $race, $raceSessions['crm@example.org'], 'crm-portal/message', [ 'id' => (string) $bc['id'], 'text' => 'A message to put away while busy' ] );
 $bSum = hash( 'sha256', 'A message to put away while busy' );
@@ -2974,12 +2976,13 @@ foreach( [
 
 	$session = $bs;
 	$answer = ptServe( $race, $session, $uri, 'POST', $post );
-	$busyForms[$name] = [ $answer[0], $answer[1]['Retry-After'] ?? '', $answer[2] === $busyWords['en_US'] ];
+	// The answer is the page of the portal that says the words: its body is the template of the page, and the words it shows are the project's, in the language of the request - the account's
+	$busyForms[$name] = [ $answer[0], $answer[1]['Retry-After'] ?? '', $answer[2] === '[template /templates/page-portal-busy]' && $busyPageSays && (string) \Nino\Html::resolveTextfill( $answer[3], '/feature/crm-portal/form/busy' ) === $busyWords['en_US'] ];
 }
 
 $germanSession = $bsGerman;
 $german = ptServe( $race, $germanSession, '/.crm/portal/language', 'POST', [ 'locale' => 'de_DE' ] );
-$busyGerman = [ $german[0], $german[2] === $busyWords['de_DE'] ];
+$busyGerman = [ $german[0], $german[2] === '[template /templates/page-portal-busy]' && $busyPageSays && (string) \Nino\Html::resolveTextfill( $german[3], '/feature/crm-portal/form/busy' ) === $busyWords['de_DE'] ];
 
 $busyAfter = $bState();
 unlink( $signals. '/hold-in-invite' );

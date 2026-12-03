@@ -88,7 +88,17 @@ namespace Nino\Modules\CrmPortal {
 			if( $member === null )
 				return;
 
-			$locale = self::of( $appData, (string) $member['id'] );
+			// A database that another process holds leaves the language as the request has it: the page itself says it is busy (Gate::callbackPending(), the routes)
+			try {
+				$locale = self::of( $appData, (string) $member['id'] );
+			}
+			catch( \PDOException $e ) {
+
+				if( Write::busy( $e ) === false )
+					throw $e;
+
+				return;
+			}
 
 			if( $locale === '' )
 				return;

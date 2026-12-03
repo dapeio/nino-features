@@ -207,8 +207,11 @@ namespace Nino\Modules\CrmPortal {
 			}
 			catch( \PDOException $e ) {
 
-				// A client whose books cannot be read is not let through for it: the page is not answered
-				self::notFound( $request );
+				// A client whose books cannot be read is not let through for it: the page is not answered. A database that another process holds is no client that is not there: the page is asked for again
+				if( Write::busy( $e ) === true )
+					self::busy( $appData, $request );
+				else
+					self::notFound( $request );
 
 				return;
 			}
@@ -326,6 +329,13 @@ namespace Nino\Modules\CrmPortal {
 
 			self::answer( $request, 503, $text !== null && trim( $text ) !== '' ? $text : 'The portal is busy at the moment and has kept nothing of this - please send it once more.' );
 			$request['/nino/http/response']['header']['Retry-After'] = '5';
+
+			// In the frame of the portal where the project has the page: the sentence is what a person reads, with the way back to what was typed (the page it came from keeps it in the browser). The title of the page is the one of the start page
+			if( $text !== null && trim( $text ) !== '' && \Nino\Feature::template( $appData, '/templates', 'page-portal-busy' ) !== '' ) {
+				$request['/nino/http/response']['body'] = '[template /templates/page-portal-busy]';
+				$request['/nino/http/response']['uri'] = Pages::HOME;
+				$request['/nino/http/response']['header']['Content-Type'] = 'text/html; charset=utf-8';
+			}
 		}
 
 		/**

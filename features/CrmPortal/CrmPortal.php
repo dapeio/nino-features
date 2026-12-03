@@ -14,6 +14,7 @@ namespace Nino\Modules {
 	use Nino\Modules\Crm\Clients;
 	use Nino\Modules\Crm\Db;
 	use Nino\Modules\CrmPortal\Accounts;
+	use Nino\Modules\CrmPortal\Chrome;
 	use Nino\Modules\CrmPortal\Activity;
 	use Nino\Modules\CrmPortal\Consent;
 	use Nino\Modules\CrmPortal\Erasure;
@@ -26,6 +27,7 @@ namespace Nino\Modules {
 	use Nino\Modules\CrmPortal\Profile;
 	use Nino\Modules\CrmPortal\Setup;
 	use Nino\Modules\CrmPortal\Welcome;
+	use Nino\Modules\CrmPortal\Write;
 
 	/**
 	 *	Nino							A compact filesystembased php framework
@@ -100,7 +102,21 @@ namespace Nino\Modules {
 				Welcome::ROUTE => [ Welcome::class, 'callbackWelcomed' ],
 			] as $route => $callback ) {
 				$appData['/nino/http/routes']['POST:/'. $route] = [ 'uri' => $route ];
-				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/POST:/'. $route, $callback );
+
+				// A route that cannot even look at the account because another process holds the database answers that it is busy - never 500, never 404 - and nothing was written: the look is the first thing each route does
+				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/POST:/'. $route, static function( array &$appData, array &$request ) use ( $callback ): void {
+
+					try {
+						$callback( $appData, $request );
+					}
+					catch( \PDOException $e ) {
+
+						if( Write::busy( $e ) === false )
+							throw $e;
+
+						Gate::busy( $appData, $request );
+					}
+				} );
 			}
 
 			// Members tells what happens to an account: a sign-in is a visit, a sign-out and a sign-in change who is here, an account that is gone takes its row with it, an address the member changed is told to the owner; the sign-in goes on to the gate's step first
@@ -124,6 +140,9 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/view', [ Setup::class, 'callbackView' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/save', [ Setup::class, 'callbackSave' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/changed', [ Setup::class, 'callbackChanged' ] );
+
+			// The frame, the pages and the door of the portal
+			Chrome::init( $appData );
 
 			// The portal under a host of its own
 			Host::init( $appData );

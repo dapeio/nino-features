@@ -208,7 +208,7 @@ namespace Nino\Modules\CrmPortal {
 
 			// The token comes first, whether the project has a start page or not: with none the answer is the 404 of a page that is not there, and nothing is written
 			if( \Nino\Csrf::blocked( $request ) === true ) {
-				Gate::redirect( $appData, $request, $page === '' ? '' : Gate::withState( $page, 'expired' ) );
+				Gate::redirect( $appData, $request, $page === '' ? '' : Gate::withState( $page, 'message-expired' ) );
 
 				return;
 			}

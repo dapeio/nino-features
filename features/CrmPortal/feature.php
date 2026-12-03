@@ -9,7 +9,40 @@ return [
 	],
 	// What the Description tab shows: all six sections, the empty ones too
 	'manual'			=> [
-		'shortcodes' => [],
+		'shortcodes' => [
+				'crm-portal-bar' => [
+					'en_US' => 'The bar of the portal: the name, the navigation, the language picker, the account with the sign-out, the message of the owner and the button to report a problem.',
+					'de_DE' => 'Die Leiste des Portals: der Name, die Navigation, die Sprachwahl, das Konto mit der Abmeldung, die Nachricht des Inhabers und der Knopf zum Melden eines Problems.',
+				],
+				'crm-portal-gate' => [
+					'en_US' => 'A container for a page of the portal: it draws its content for a signed-in member of a client, the step of the gate that is pending instead where there is one, and the door for a visitor.',
+					'de_DE' => 'Ein Container für eine Seite des Portals: er zeichnet seinen Inhalt für ein angemeldetes Mitglied eines Kunden, wo ein Schritt der Schranke ansteht stattdessen diesen, und für einen Besucher die Tür.',
+				],
+				'crm-portal-door' => [
+					'en_US' => 'The door of the portal: the sign-in of Members for a visitor, the button to enter for a member.',
+					'de_DE' => 'Die Tür des Portals: die Anmeldung von Members für einen Besucher, der Knopf zum Eintreten für ein Mitglied.',
+				],
+				'crm-portal-style' => [
+					'en_US' => 'The link of the sheet bundle of the portal; where the package is off nothing is drawn, so that a page of the unit that stays links no bundle that is not built.',
+					'de_DE' => 'Der Link des Blattbündels des Portals; wo das Paket aus ist, wird nichts gezeichnet, damit eine Seite der Einheit, die bleibt, kein Bündel verlinkt, das nicht gebaut wird.',
+				],
+				'crm-portal-script' => [
+					'en_US' => 'The link of the script bundle of the portal, with the same rule as the sheet.',
+					'de_DE' => 'Der Link des Skriptbündels des Portals, mit derselben Regel wie das Blatt.',
+				],
+				'crm-portal-actions' => [
+					'en_US' => 'The buttons that packages put in the head of a page of the portal: those entered for the page being answered, by rank.',
+					'de_DE' => 'Die Knöpfe, die Pakete in den Kopf einer Seite des Portals setzen: die für die gerade beantwortete Seite eingetragenen, nach Rang.',
+				],
+				'crm-portal-data' => [
+					'en_US' => 'The page of the data of a client: the address, the sign-in with its devices, the language, the standing with the privacy text and the consents with their revocation.',
+					'de_DE' => 'Die Seite der Daten eines Kunden: die Adresse, die Anmeldung mit ihren Geräten, die Sprache, der Stand beim Datenschutztext und die Einwilligungen mit ihrem Widerruf.',
+				],
+				'crm-portal-privacy' => [
+					'en_US' => 'The page of the privacy text of the owner with the standing of the client and the form to agree.',
+					'de_DE' => 'Die Seite des Datenschutztextes des Inhabers mit dem Stand des Kunden und dem Formular zum Zustimmen.',
+				],
+			],
 		'markup' => [
 			'[[heading]], [[intro]], [[account]], [[link]], [[cta]], [[notice]], [[report]]' => [
 				'en_US' => 'The places of the three mails to the owner in the templates mail-*.tpl of the feature, which it fills in one pass, escaped; the words around them are texts of the project.',

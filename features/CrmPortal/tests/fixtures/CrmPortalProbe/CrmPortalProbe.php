@@ -21,8 +21,103 @@ namespace Nino\Modules {
 			if( ( $appData['./crm-portal-probe/ready'] ?? true ) === true )
 				\Nino\Modules\CrmPortal\Slots::ready( $appData, $package + [ 'key' => 'invoice', 'ready' => [ self::class, 'ready' ] ] );
 
+			// What the surface of the portal takes: a page in the navigation, a block on the page of the data, a style and a script for the bundles, and a root of words - only where the suite asks for it
+			if( ( $appData['./crm-portal-probe/surface'] ?? false ) === true ) {
+
+				\Nino\Modules\CrmPortal\Slots::area( $appData, $package + [ 'key' => 'probe', 'icon' => 'folder', 'uri' => '/portal/probe', 'rank' => 300, 'dot' => [ self::class, 'dot' ] ] );
+				\Nino\Modules\CrmPortal\Slots::area( $appData, $package + [ 'key' => 'probe-hidden', 'icon' => 'folder', 'uri' => '/portal/hidden', 'rank' => 310, 'when' => [ self::class, 'never' ] ] );
+				\Nino\Modules\CrmPortal\Slots::area( $appData, $package + [ 'key' => 'probe-dotfail', 'icon' => 'folder', 'uri' => '/portal/dotfail', 'rank' => 320, 'dot' => [ self::class, 'dotFail' ] ] );
+				\Nino\Modules\CrmPortal\Slots::headAction( $appData, $package + [ 'key' => 'probe', 'area' => '/portal/my-data', 'button' => [ self::class, 'action' ] ] );
+				\Nino\Modules\CrmPortal\Slots::block( $appData, $package + [ 'key' => 'probe', 'page' => 'my-data', 'content' => [ self::class, 'block' ], 'rank' => 700 ] );
+				\Nino\Modules\CrmPortal\Slots::block( $appData, $package + [ 'key' => 'probe-broken', 'page' => 'my-data', 'content' => [ self::class, 'broken' ], 'rank' => 100 ] );
+				\Nino\Modules\CrmPortal\Slots::style( $appData, $package + [ 'key' => 'probe', 'file' => '/features/CrmPortalProbe/assets/probe.css' ] );
+				\Nino\Modules\CrmPortal\Slots::script( $appData, $package + [ 'key' => 'probe', 'file' => '/features/CrmPortalProbe/assets/probe.js' ] );
+				\Nino\Modules\CrmPortal\Slots::style( $appData, $package + [ 'key' => 'probe-early', 'file' => '/features/CrmPortalProbe/assets/probe-early.css', 'rank' => 100 ] );
+				\Nino\Modules\CrmPortal\Slots::words( $appData, $package + [ 'key' => 'probe', 'root' => '/feature/crm-portal-probe/' ] );
+			}
+
 			\Nino\Modules\CrmPortal\Slots::owned( $appData, $package + [ 'key' => 'files', 'prefixes' => [ '/.files', '/.review' ] ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\CrmPortal\Activity::HOOK, [ self::class, 'callbackActivity' ] );
+		}
+
+		/**
+		 *	The entry of the navigation has the dot
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$client
+		 *
+		 *	@return 	bool
+		 */
+		public static function dot( array &$appData, array $client ): bool {
+
+			return true;
+		}
+
+		/**
+		 *	A dot that cannot be told
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$client
+		 *
+		 *	@return 	bool
+		 */
+		public static function dotFail( array &$appData, array $client ): bool {
+
+			throw new \RuntimeException( 'the dot of the probe fails' );
+		}
+
+		/**
+		 *	An entry that is never shown
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$client
+		 *
+		 *	@return 	bool
+		 */
+		public static function never( array &$appData, array $client ): bool {
+
+			return false;
+		}
+
+		/**
+		 *	A button in the head of the page of the data
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$client
+		 *
+		 *	@return 	string
+		 */
+		public static function action( array &$appData, array $client ): string {
+
+			return '<a class="probe-action" href="#probe">Probe action</a>';
+		}
+
+		/**
+		 *	A block of the page of the data: the company of the client, as the package writes it
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$client
+		 *	@param		array 		$member
+		 *
+		 *	@return 	string
+		 */
+		public static function block( array &$appData, array $client, array $member ): string {
+
+			return '<p class="probe-block">'. htmlspecialchars( (string) $client['company'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ). '</p>';
+		}
+
+		/**
+		 *	A block that fails: the page is drawn without it
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$client
+		 *	@param		array 		$member
+		 *
+		 *	@return 	string
+		 */
+		public static function broken( array &$appData, array $client, array $member ): string {
+
+			throw new \RuntimeException( 'the block of the probe fails' );
 		}
 
 		/**

@@ -22,7 +22,26 @@ namespace Nino\Modules\CrmPortal {
 		public const array POINTS = [
 			'ready' => [ 'ready' => [ 2, [ 0 ] ] ],
 			'owned' => [ 'prefixes' => null ],
+			'area' => [ 'icon' => null, 'uri' => null ],
+			'style' => [ 'file' => null ],
+			'script' => [ 'file' => null ],
+			'words' => [ 'root' => null ],
+			'headAction' => [ 'area' => null, 'button' => [ 2, [ 0 ] ] ],
+			'block' => [ 'page' => null, 'content' => [ 3, [ 0 ] ] ],
 		];
+
+		/**	The fields a point may have besides the ones it needs: rank (the order, 500 where none is given) for the points the surface draws, and for an area what is asked of the entry besides - also (more pages it is the current one for), when and dot (callables of ( &$appData, array $client ): bool)	*/
+		public const array OPTIONAL = [
+			'area' => [ 'rank' => null, 'also' => null, 'when' => [ 2, [ 0 ] ], 'dot' => [ 2, [ 0 ] ] ],
+			'style' => [ 'rank' => null ],
+			'script' => [ 'rank' => null ],
+			'words' => [ 'rank' => null ],
+			'headAction' => [ 'rank' => null ],
+			'block' => [ 'rank' => null ],
+		];
+
+		/**	The rank of an entry that gives none	*/
+		public const int RANK = 500;
 
 		private const string REGISTER = './crm/portal/slots';
 
@@ -46,12 +65,13 @@ namespace Nino\Modules\CrmPortal {
 				$fields === null => 'point',
 				$known === null || is_string( $package ) === false => 'package',
 				is_string( $key ) === false || \Nino\Modules\Crm\Register::word( $key ) === false => 'key',
-				array_diff( array_keys( $spec ), array_merge( [ 'package', 'key' ], array_keys( $fields ) ) ) !== [] || array_diff( array_keys( $fields ), array_keys( $spec ) ) !== [] => 'fields',
+				array_diff( array_keys( $spec ), array_merge( [ 'package', 'key' ], array_keys( $fields ), array_keys( self::OPTIONAL[$point] ?? [] ) ) ) !== [] || array_diff( array_keys( $fields ), array_keys( $spec ) ) !== [] => 'fields',
 				default => '',
 			};
 
-			foreach( $bad === '' ? $fields : [] as $name => $callable )
-				if( $callable === null ? self::plain( $point, $name, $spec[$name] ) === false : \Nino\Modules\Crm\Register::owned( $appData, (string) $package, $spec[$name], $callable[0], $callable[1] ) === false )
+			// What is checked of a field is what the point says of it: a callable is a method of the package, a plain field is the shape the point asks
+			foreach( $bad === '' ? $fields + ( self::OPTIONAL[$point] ?? [] ) : [] as $name => $callable )
+				if( array_key_exists( $name, $spec ) === true && ( $callable === null ? self::plain( $point, $name, $spec[$name] ) === false : \Nino\Modules\Crm\Register::owned( $appData, (string) $package, $spec[$name], $callable[0], $callable[1] ) === false ) )
 					$bad = $name;
 
 			if( $bad === '' ) {
@@ -92,6 +112,33 @@ namespace Nino\Modules\CrmPortal {
 		 */
 		private static function plain( string $point, string $field, mixed $value ): bool {
 
+			if( $field === 'rank' )
+				return is_int( $value ) === true && $value >= 0 && $value <= 1000;
+
+			if( $field === 'icon' )
+				return is_string( $value ) === true && isset( Icons::ICONS[$value] ) === true;
+
+			if( $point === 'area' && $field === 'uri' )
+				return is_string( $value ) === true && Pages::inside( $value ) === true;
+
+			if( $point === 'area' && $field === 'also' )
+				return is_array( $value ) === true && array_is_list( $value ) === true && count( $value ) <= 10 && array_filter( $value, static fn( mixed $uri ): bool => is_string( $uri ) === false || Pages::inside( $uri ) === false ) === [];
+
+			if( $point === 'headAction' && $field === 'area' )
+				return is_string( $value ) === true && Pages::inside( $value ) === true;
+
+			if( $point === 'block' && $field === 'page' )
+				return in_array( $value, [ 'my-data' ], true );
+
+			// The root of words and the file of a style or a script are the shape of a path and not tied to the package that enters them: a package may name /feature/crm-portal/ or a file of another package. That is allowed on purpose - the packages of one project are the owner's
+			// own, a package that enters a root of words is how another one gets its texts drawn, and a file must be in /features/<Name>/ and there (style() and script() look); what a package must not do is write outside these two folders
+			if( $point === 'words' && $field === 'root' )
+				return is_string( $value ) === true && preg_match( '#^/feature/[a-z0-9]+(?:-[a-z0-9]+)*/$#D', $value ) === 1;
+
+			// A file of a package, as a path of the project: /features/<Name>/... a style or a script, no dot segment
+			if( in_array( $point, [ 'style', 'script' ], true ) === true && $field === 'file' )
+				return is_string( $value ) === true && preg_match( '#^/features/[A-Za-z0-9-]+/[A-Za-z0-9._/-]+\.'. ( $point === 'style' ? 'css' : 'js' ). '$#D', $value ) === 1 && str_contains( $value, '..' ) === false;
+
 			if( $point === 'owned' && $field === 'prefixes' )
 				return is_array( $value ) === true && array_is_list( $value ) === true && $value !== [] && count( $value ) <= 20
 					&& array_filter( $value, static fn( mixed $path ): bool => is_string( $path ) === false || preg_match( '#^/\.?[a-z0-9]+(?:[.-][a-z0-9]+)*(?:/[a-z0-9]+(?:[.-][a-z0-9]+)*)*$#D', $path ) !== 1 ) === [];
@@ -109,7 +156,29 @@ namespace Nino\Modules\CrmPortal {
 		 */
 		public static function list( array &$appData, string $point ): array {
 
-			return array_values( (array) ( $appData[self::REGISTER][$point] ?? [] ) );
+			$entries = array_values( (array) ( $appData[self::REGISTER][$point] ?? [] ) );
+
+			// The rank orders them, and the order they were entered in does for the same rank: usort() is stable
+			usort( $entries, static fn( array $a, array $b ): int => ( $a['rank'] ?? self::RANK ) <=> ( $b['rank'] ?? self::RANK ) );
+
+			return $entries;
+		}
+
+		/**
+		 *	Whether a text of the portal's surface is one whose root a package entered for its words: the key is below /feature/<key>/ of an entry of the point words
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$key					A text key
+		 *
+		 *	@return 	bool
+		 */
+		public static function rooted( array &$appData, string $key ): bool {
+
+			foreach( self::list( $appData, 'words' ) as $entry )
+				if( str_starts_with( $key, (string) $entry['root'] ) === true )
+					return true;
+
+			return false;
 		}
 
 		/**
@@ -152,6 +221,110 @@ namespace Nino\Modules\CrmPortal {
 		public static function owned( array &$appData, array $spec ): bool {
 
 			return self::add( $appData, 'owned', $spec );
+		}
+
+		/**
+		 *	Enter an entry of the navigation: key, icon, uri (the page it leads to) and, where it matters, rank, also, when and dot
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$spec					package, key and the fields of the point
+		 *
+		 *	@return 	bool
+		 */
+		public static function area( array &$appData, array $spec ): bool {
+
+			return self::add( $appData, 'area', $spec );
+		}
+
+		/**
+		 *	Enter a style sheet the portal bundles into its own: key, file (a path of the project, /features/<Name>/...) and rank
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$spec					package, key and the fields of the point
+		 *
+		 *	@return 	bool
+		 */
+		public static function style( array &$appData, array $spec ): bool {
+
+			if( self::add( $appData, 'style', $spec ) === false )
+				return false;
+
+			// The file joins the bundle of the portal, which only the pages of the portal link; a file that is not there is no entry
+			if( is_file( \Nino\Filesystem::path( $appData, (string) $spec['file'] ) ) === false ) {
+				unset( $appData[self::REGISTER]['style'][(string) $spec['key']] );
+				trigger_error( 'CrmPortal: an entry of the portal (style) was refused (file)', E_USER_WARNING );
+
+				return false;
+			}
+
+			\Nino\Html::addAsset( $appData, '/.cache/crm-portal.css', (string) $spec['file'] );
+
+			return true;
+		}
+
+		/**
+		 *	Enter a script the portal bundles into its own: key, file (a path of the project, /features/<Name>/...) and rank
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$spec					package, key and the fields of the point
+		 *
+		 *	@return 	bool
+		 */
+		public static function script( array &$appData, array $spec ): bool {
+
+			if( self::add( $appData, 'script', $spec ) === false )
+				return false;
+
+			// The file joins the bundle of the portal, which only the pages of the portal link; a file that is not there is no entry
+			if( is_file( \Nino\Filesystem::path( $appData, (string) $spec['file'] ) ) === false ) {
+				unset( $appData[self::REGISTER]['script'][(string) $spec['key']] );
+				trigger_error( 'CrmPortal: an entry of the portal (script) was refused (file)', E_USER_WARNING );
+
+				return false;
+			}
+
+			\Nino\Html::addAsset( $appData, '/.cache/crm-portal.js', (string) $spec['file'] );
+
+			return true;
+		}
+
+		/**
+		 *	Enter the root of the texts of a package, in which {owner} is the name of the site: key, root (/feature/<key>/)
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$spec					package, key and the fields of the point
+		 *
+		 *	@return 	bool
+		 */
+		public static function words( array &$appData, array $spec ): bool {
+
+			return self::add( $appData, 'words', $spec );
+		}
+
+		/**
+		 *	Enter a button at the head of a page of an area: key, area (the Element-URI of the page), button( &$appData, array $client ): string
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$spec					package, key and the fields of the point
+		 *
+		 *	@return 	bool
+		 */
+		public static function headAction( array &$appData, array $spec ): bool {
+
+			return self::add( $appData, 'headAction', $spec );
+		}
+
+		/**
+		 *	Enter a block on a page of the portal: key, page (my-data), content( &$appData, array $client, array $member ): string
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$spec					package, key and the fields of the point
+		 *
+		 *	@return 	bool
+		 */
+		public static function block( array &$appData, array $spec ): bool {
+
+			return self::add( $appData, 'block', $spec );
 		}
 
 		/**

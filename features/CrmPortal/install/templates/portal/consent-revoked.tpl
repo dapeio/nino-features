@@ -1,0 +1,1 @@
+<p class="crm-consent__revoked"><span class="crm-pill crm-pill--muted">[[/feature/crm-portal/consent/revoked]]</span> <span class="crm-consent__revoked-line">[[/feature/crm-portal/consent/revoked-on]] <time datetime="[[iso]]">[[date]]</time> [[/feature/crm-portal/consent/by]] <span class="crm-consent__who">[[name]]</span>.</span></p>

@@ -1,0 +1,2521 @@
+/**
+ *	Crm - Portal
+ *	portal.css		The design of the customer portal, built from the roles of the kernel's brand and page tokens and nothing else, so that the site's theme - light and dark - still paints it. It is the
+ *								bundle /.cache/crm-portal.css, which only the frame of the portal links (portal-header.tpl), and the kernel puts its files in the layer nino.components. Nothing in it is read
+ *								by the fill engine. The markup it dresses is the parts of /templates/portal/ and the page templates of the install unit.
+ *
+ *	1 Tokens		Every value is a property of :where(:root) (no specificity: a rule of the project that moves one wins by order) and is made of a role of the brand (--brand-ground, -ground-alt, -ink,
+ *							-ink-quiet, -line, -accent, -on-accent, -second, -on-second, -font-title|text|button) or of the page (--page-radius, -line, -motion, -space-N, -text-N). The values that are the portal's own
+ *							are said here: the three tones of a state (success, warning, danger), which no role of the brand holds, with their light and their dark value, each measured against the
+ *							surfaces of the portal (text 4.5:1 as the ink of a pill or a note on its tint, 3:1 as a line or an icon); the type and spacing steps; the heights of the bar and of the touch target.
+ *							Three components set a role of the brand again for what is inside them, so that a field, the door card and the menu keep their ground (--brand-ground, -ink and -accent, local to the rule).
+ *	2 Page			.crm-portal, .crm-page, .crm-head: the ground, the column, the title.
+ *	3 Surfaces, pills, notes, buttons, forms, empty states: the parts every page is made of.
+ *	4 Parts			The data, the sign-in address, the consents, the language, the Datenschutz, the door, the report of a problem.
+ *	5 Shell			The bar, the navigation in three shapes (a bar of tabs under 768px, a row of pills from 768px, a side bar from 1024px) and the message of the owner.
+ *	6 Print			A page on paper.
+ *
+ *	Widths: 640, 768, 1024 and 1280px, from a width up (min-width), the rule outside a query is the phone's.
+ */
+
+/*	1 Tokens	*/
+
+:where(:root) {
+	--crm-text-xxs: .6875rem;
+	--crm-text-xs: .8125rem;
+	--crm-text-s: .875rem;
+	--crm-text-m: 1rem;
+	--crm-text-l: 1.125rem;
+	--crm-text-xl: 1.25rem;
+	--crm-text-xxl: 1.5rem;
+
+	--crm-1: .25rem;
+	--crm-2: .5rem;
+	--crm-3: .75rem;
+	--crm-4: 1rem;
+	--crm-5: 1.5rem;
+	--crm-6: 2rem;
+	--crm-7: 3rem;
+
+	--crm-brand: var(--brand-accent);
+	--crm-brand-on: var(--brand-on-accent);
+	--crm-brand-ink: var(--brand-accent);
+	--crm-font-head: var(--brand-font-title);
+
+	--crm-menu: var(--brand-second);
+	--crm-menu-ink: var(--brand-on-second);
+	--crm-menu-ink-2: color-mix(in srgb, var(--brand-on-second) 78%, var(--brand-second));
+	--crm-menu-line: color-mix(in srgb, var(--brand-on-second) 18%, var(--brand-second));
+	--crm-menu-hover: color-mix(in srgb, var(--brand-on-second) 12%, var(--brand-second));
+
+	--crm-page: light-dark( var(--brand-ground-alt), var(--brand-ground) );
+	--crm-surface: light-dark( var(--brand-ground), var(--brand-ground-alt) );
+	--crm-surface-2: light-dark( var(--brand-ground-alt), color-mix(in srgb, var(--brand-ground-alt) 84%, var(--brand-ink)) );
+	--crm-line: light-dark( color-mix(in srgb, var(--brand-ink) 16%, var(--brand-ground)), color-mix(in srgb, var(--brand-ink) 20%, var(--brand-ground)) );
+	--crm-line-strong: light-dark( color-mix(in srgb, var(--brand-ink) 22%, var(--brand-ground)), color-mix(in srgb, var(--brand-ink) 24%, var(--brand-ground)) );
+	--crm-edge: var(--crm-line-strong);
+	--crm-hover: light-dark( color-mix(in srgb, var(--crm-ink) 6%, transparent), color-mix(in srgb, var(--crm-ink) 9%, transparent) );
+	--crm-brand-hover: color-mix(in srgb, var(--crm-brand) 84%, var(--crm-menu));
+	--crm-tint: light-dark( color-mix(in srgb, var(--crm-brand) 8%, var(--crm-surface)), color-mix(in srgb, var(--crm-brand) 14%, var(--crm-surface)) );
+	--crm-tint-hover: light-dark( color-mix(in srgb, var(--crm-brand) 10%, var(--crm-surface)), color-mix(in srgb, var(--crm-brand) 18%, var(--crm-surface)) );
+	--crm-shadow-ink: light-dark( color-mix(in srgb, var(--brand-ink) 12%, transparent), color-mix(in srgb, var(--brand-second) 70%, transparent) );
+	--crm-backdrop: color-mix(in srgb, var(--brand-second) 60%, transparent);
+	--crm-door-veil: light-dark( color-mix(in srgb, var(--crm-page) 45%, transparent), color-mix(in srgb, var(--crm-page) 55%, transparent) );
+	--crm-shadow-soft: light-dark( color-mix(in srgb, var(--brand-ink) 7%, transparent), color-mix(in srgb, var(--brand-second) 45%, transparent) );
+	--crm-shadow-1: 0 1px 2px light-dark( var(--crm-shadow-soft), transparent ), inset 0 1px 0 light-dark( transparent, color-mix(in srgb, var(--brand-ink) 6%, transparent) );
+	--crm-shadow-2: 0 2px 4px light-dark( var(--crm-shadow-soft), transparent ), 0 12px 32px -8px var(--crm-shadow-ink), inset 0 1px 0 light-dark( transparent, color-mix(in srgb, var(--brand-ink) 9%, transparent) );
+
+	--crm-ink: var(--brand-ink);
+	--crm-ink-2: color-mix(in srgb, var(--crm-ink) 80%, var(--brand-ground));
+	--crm-ink-3: var(--brand-ink-quiet);
+	--crm-link: light-dark( color-mix(in srgb, var(--crm-brand-ink) 82%, var(--crm-ink)), var(--crm-brand-ink) );
+	--crm-current: light-dark( color-mix(in srgb, var(--crm-brand) 26%, var(--crm-surface)), color-mix(in srgb, var(--crm-brand) 24%, var(--crm-surface)) );
+	--crm-current-ink: color-mix(in srgb, var(--crm-link) 65%, var(--crm-ink));
+
+	/*	The tones of a state: the portal's own values (the brand has no role for them). Measured (WCAG) text contrast of the tone as ink on its own 16% tint over a white surface / a #161616 surface: success 5.2:1 / 7.0:1,
+		warning 4.9:1 / 7.2:1, danger 5.0:1 / 6.2:1 (light / dark); as an icon or a line on the plain surface 6.7:1 / 9.6:1, 6.2:1 / 10.0:1, 6.5:1 / 8.2:1	*/
+	--crm-success-base: light-dark( #166a33, #5fd38a );
+	--crm-warning-base: light-dark( #8a5600, #f0b84a );
+	--crm-danger-base: light-dark( #b3261e, #ff8f86 );
+	--crm-info: var(--crm-brand-ink);
+	--crm-success: var(--crm-success-base);
+	--crm-warning: var(--crm-warning-base);
+	--crm-danger: var(--crm-danger-base);
+	--crm-muted: var(--crm-ink-3);
+	--crm-danger-ink: var(--crm-danger-base);
+	--crm-focus: var(--crm-brand-ink);
+
+	--crm-radius-base: calc( var(--page-radius) * 2 );
+	--crm-radius: var(--crm-radius-base);
+	--crm-radius-s: var(--page-radius);
+	--crm-pill: 999px;
+	--crm-pill-room: 6.5rem;
+	--crm-pill-height: 1.375rem;
+	--crm-touch: 44px;
+	--crm-bar: 64px;
+	--crm-page-max: 80rem;
+}
+
+/*	A forced mode says its scheme, so that light-dark() picks the right mix (what the Modeswitch feature's stylesheet says too)	*/
+:root[data-nino-mode="light"] { color-scheme: light; }
+:root[data-nino-mode="dark"] { color-scheme: dark; }
+
+/*	2 Page	*/
+
+.crm-portal {
+	background-color: var(--crm-page);
+	color: var(--crm-ink);
+	font-family: var(--brand-font-text);
+}
+
+.crm-main {
+	display: block;
+	min-height: 60vh;
+	padding-bottom: calc( 56px + var(--crm-5) );
+}
+
+.crm-page {
+	padding: var(--crm-5) 0 var(--crm-7);
+	background-color: var(--crm-page);
+	color: var(--crm-ink);
+}
+
+.crm-page__inner {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: calc( var(--crm-page-max) + 2 * var(--page-gutter) );
+	margin-inline: auto;
+	padding-inline: var(--page-gutter);
+}
+
+.crm-page__inner:has(> .crm-area:empty),
+.crm-area:empty {
+	min-height: 8rem;
+}
+
+.crm-area {
+	display: grid;
+	gap: var(--crm-4);
+}
+
+.crm-privacy__text {
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+
+.crm-privacy,
+.crm-data {
+	display: grid;
+	gap: var(--crm-4);
+}
+
+@media (min-width: 768px) {
+
+	.crm-main {
+		padding-bottom: 0;
+	}
+
+	.crm-page__inner {
+		padding-inline: var(--page-space-4);
+	}
+}
+
+@media (min-width: 1024px) {
+
+	.crm-main {
+		margin-left: 11rem;
+	}
+}
+
+
+/*	3 Surfaces and parts, 4 Parts	*/
+
+
+
+.crm-page__inner {
+	min-width: 0;
+}
+
+
+.crm-portal,
+.crm-portal * {
+	box-sizing: border-box;
+}
+
+
+.crm-portal a:where(:not(.crm-btn, .crm-nav__link, .crm-card--link, .crm-project__tab, .crm-account, .crm-bar__brand, .crm-preview__link, .crm-start__link)) {
+	color: var(--crm-link);
+}
+
+
+/*	A link in the text is underlined in the brand when the pointer or the keyboard is on it. A link that is a surface - the entries of the menu, a card, a tile, a row of a list, the tabs, the account, the
+	name in the bar - is never underlined: it shows the pointer with a tint, a line or a step of its own (where its rule is)	*/
+.crm-portal a:where(:not(.crm-btn, .crm-nav__link, .crm-card--link, .crm-project__tab, .crm-account, .crm-bar__brand, .crm-preview__link, .crm-start__link)):focus-visible {
+	text-decoration: underline;
+	text-decoration-color: var(--crm-brand-ink);
+	text-decoration-thickness: 2px;
+	text-underline-offset: .2em;
+}
+
+
+@media (hover: hover) {
+
+	.crm-portal a:where(:not(.crm-btn, .crm-nav__link, .crm-card--link, .crm-project__tab, .crm-account, .crm-bar__brand, .crm-preview__link, .crm-start__link)):hover {
+		text-decoration: underline;
+		text-decoration-color: var(--crm-brand-ink);
+		text-decoration-thickness: 2px;
+		text-underline-offset: .2em;
+	}
+}
+
+
+.crm-icon {
+	width: 1.25em;
+	height: 1.25em;
+	flex: 0 0 auto;
+	vertical-align: -.25em;
+}
+
+
+.crm-portal :focus-visible {
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 2px;
+}
+
+
+/*	What an anchor names is focused by the script so that a screen reader starts there; it is no control, so it draws no ring	*/
+.crm-portal [tabindex="-1"]:focus {
+	outline: none;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+	.crm-portal *,
+	.crm-portal *::before,
+	.crm-portal *::after {
+		transition: none !important;
+		animation: none !important;
+	}
+}
+
+
+/*	3 Head	*/
+
+.crm-head {
+	margin: 0 0 var(--crm-5);
+}
+
+
+.crm-crumbs {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-1);
+	margin: 0 0 var(--crm-1);
+	font-size: var(--crm-text-xs);
+	color: var(--crm-ink-3);
+}
+
+
+a.crm-crumbs__link {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--crm-touch);
+	color: var(--crm-ink-3);
+	text-decoration: none;
+	font-weight: 500;
+}
+
+
+@media (hover: hover) {
+
+	a.crm-crumbs__link:hover {
+		color: var(--crm-ink);
+		text-decoration: underline;
+	}
+}
+
+
+.crm-crumbs__here {
+	color: var(--crm-ink-2);
+}
+
+
+.crm-head--path {
+	margin: 0;
+}
+
+
+/*	The head of a page that is no project is read by a screen reader alone (the navigation says where the client is); a head with an action keeps the action, a head without one takes no room	*/
+.crm-head:not(.crm-head--path):not(:has(.crm-head__actions)) {
+	margin: 0;
+}
+
+
+.crm-head--path .crm-crumbs {
+	margin: 0;
+}
+
+
+.crm-head__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--crm-4) var(--crm-5);
+}
+
+
+.crm-head__main {
+	flex: 1 1 12rem;
+	min-width: 0;
+}
+
+
+.crm-head__title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-2) var(--crm-3);
+	margin: 0;
+	color: var(--crm-ink);
+	font-size: var(--crm-text-xxl);
+	font-weight: 700;
+	letter-spacing: -.02em;
+	line-height: 1.2;
+	overflow-wrap: anywhere;
+}
+
+
+.crm-head__badge {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-3);
+	font-size: var(--crm-text-s);
+	font-weight: 400;
+	letter-spacing: 0;
+	color: var(--crm-ink-3);
+}
+
+
+.crm-head__lead {
+	max-width: 60ch;
+	margin: var(--crm-1) 0 0;
+	color: var(--crm-ink-3);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+
+.crm-head__actions {
+	display: flex;
+	margin-left: auto;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-2);
+}
+
+
+.crm-head__meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-2);
+	margin: var(--crm-3) 0 0;
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-xs);
+}
+
+
+.crm-section__title {
+	margin: 0 0 var(--crm-3);
+	color: var(--crm-ink);
+	font-size: var(--crm-text-l);
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+
+.crm-section__title--sub {
+	display: flex;
+	align-items: center;
+	gap: var(--crm-2);
+	font-size: var(--crm-text-l);
+}
+
+
+.crm-section__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--crm-2) var(--crm-4);
+	margin: 0 0 var(--crm-3);
+}
+
+
+.crm-section__head .crm-section__title {
+	margin: 0;
+}
+
+
+/*	4 Surfaces	*/
+
+.crm-card {
+	position: relative;
+	--brand-ground: var(--crm-surface);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	border: 1px solid var(--crm-line);
+	border-radius: var(--crm-radius);
+	box-shadow: var(--crm-shadow-1);
+}
+
+
+.crm-card--link {
+	transition: box-shadow 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+
+.crm-card--link:focus-visible {
+	border-color: var(--crm-brand-ink);
+	box-shadow: var(--crm-shadow-2);
+	transform: translateY(-1px);
+}
+
+
+@media (hover: hover) {
+
+	.crm-card--link:hover {
+		border-color: var(--crm-brand-ink);
+		box-shadow: var(--crm-shadow-2);
+		transform: translateY(-1px);
+	}
+}
+
+
+.crm-card--nested {
+	--brand-ground: var(--crm-surface-2);
+	border-color: transparent;
+	background-color: var(--crm-surface-2);
+	box-shadow: none;
+}
+
+
+.crm-card--warning {
+	box-shadow: inset 3px 0 0 var(--crm-warning), var(--crm-shadow-1);
+}
+
+
+/*	The card that asks for something has its edge and no shadow: it is a list to work through, not a surface that lifts	*/
+.crm-card--action {
+	box-shadow: inset 3px 0 0 var(--crm-success);
+}
+
+
+.crm-fold__summary {
+	list-style: none;
+}
+
+
+.crm-fold__summary::-webkit-details-marker {
+	display: none;
+}
+
+
+.crm-fold__summary .crm-icon--chevron-down {
+	transition: transform .2s ease;
+}
+
+
+.crm-fold[open] > .crm-fold__summary .crm-icon--chevron-down {
+	transform: rotate(180deg);
+}
+
+
+.crm-fold__body {
+	padding: var(--crm-3) 0 var(--crm-2);
+}
+
+
+/*	5 Pills	*/
+
+.crm-pill {
+	--crm-tone: var(--crm-info);
+	display: inline-flex;
+	align-items: center;
+	gap: .3em;
+	min-height: var(--crm-pill-height);
+	padding: .125rem .5rem;
+	border-radius: var(--crm-pill);
+	background-color: light-dark( color-mix(in srgb, var(--crm-tone) 16%, var(--crm-surface)), color-mix(in srgb, var(--crm-tone) 22%, var(--crm-surface)) );
+	color: light-dark( color-mix(in srgb, var(--crm-tone) 68%, var(--crm-ink)), color-mix(in srgb, var(--crm-tone) 55%, var(--crm-ink)) );
+	font-size: var(--crm-text-xs);
+	font-weight: 600;
+	line-height: 1.2;
+	white-space: nowrap;
+	vertical-align: middle;
+}
+
+
+.crm-pill--info { --crm-tone: var(--crm-info); }
+
+.crm-pill--success { --crm-tone: var(--crm-success); }
+
+.crm-pill--warning { --crm-tone: var(--crm-warning); }
+
+.crm-pill--danger { --crm-tone: var(--crm-danger); }
+
+/*	The quiet pill: its tone is the third ink, a grey too light for words of this size on its own tint in the light scheme (4.1:1) - the words are the ink, 82% of it over the surface, which reads 4.5:1	*/
+.crm-pill--muted {
+	--crm-tone: var(--crm-muted);
+	color: light-dark( color-mix(in srgb, var(--crm-ink) 82%, var(--crm-surface)), color-mix(in srgb, var(--crm-tone) 55%, var(--crm-ink)) );
+}
+
+
+/*	6 Notes	*/
+
+.crm-note {
+	--crm-tone: var(--crm-info);
+	display: flex;
+	align-items: flex-start;
+	gap: var(--crm-3);
+	margin: 0 0 var(--crm-5);
+	padding: var(--crm-3) var(--crm-4);
+	border: 1px solid transparent;
+	border-left: 3px solid var(--crm-tone);
+	border-radius: var(--crm-radius);
+	background-color: color-mix(in srgb, var(--crm-tone) 10%, var(--crm-surface));
+	color: var(--crm-ink);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+
+.crm-note > .crm-icon {
+	margin-top: .1em;
+	color: color-mix(in srgb, var(--crm-tone) 85%, var(--crm-ink));
+}
+
+
+.crm-note--success { --crm-tone: var(--crm-success); }
+
+.crm-note--error { --crm-tone: var(--crm-danger); }
+
+.crm-note--warning { --crm-tone: var(--crm-warning); }
+
+.crm-note--info { --crm-tone: var(--crm-info); }
+
+.crm-note--muted { --crm-tone: var(--crm-muted); }
+
+
+.crm-note a:where(:not(.crm-btn)) {
+	color: var(--crm-link);
+	font-weight: 600;
+}
+
+
+/*	The message of the owner to the client: a note over the head of every page of the portal, on the accent at 10% with a line of it at 40% (the tone of --crm-info, as the
+	notes have it, but a card of its own: a message is read, not passed). Who wrote it and the day are a line over the text; the text keeps its line breaks	*/
+
+.crm-message {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--crm-3);
+	margin: 0 0 var(--crm-5);
+	padding: var(--crm-4);
+	border: 1px solid color-mix(in srgb, var(--crm-info) 40%, var(--crm-surface));
+	border-radius: var(--crm-radius);
+	background-color: color-mix(in srgb, var(--crm-info) 10%, var(--crm-surface));
+	color: var(--crm-ink);
+	overflow-wrap: anywhere;
+}
+
+
+.crm-message > .crm-icon {
+	flex: none;
+	margin-top: .1em;
+	color: var(--crm-link);
+}
+
+
+.crm-message__body {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+
+.crm-message__from {
+	margin: 0 0 var(--crm-1);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-xs);
+	font-weight: 500;
+	line-height: 1.4;
+}
+
+
+.crm-message__from strong {
+	color: var(--crm-ink);
+	font-weight: 600;
+}
+
+
+.crm-message__text {
+	margin: 0;
+	white-space: pre-line;
+	font-size: var(--crm-text-m);
+	line-height: 1.5;
+}
+
+
+/*	The button that puts the message away: a quiet 44px square at the top right of the card, the corner of the card pulled in so that it does not make the card taller	*/
+.crm-message__dismiss {
+	flex: none;
+	margin: calc( -1 * var(--crm-3) ) calc( -1 * var(--crm-3) ) calc( -1 * var(--crm-3) ) 0;
+}
+
+
+.crm-message__close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--crm-touch);
+	height: var(--crm-touch);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--crm-radius-s);
+	background-color: transparent;
+	color: var(--crm-ink-2);
+	cursor: pointer;
+	transition: background-color 120ms ease, color 120ms ease;
+}
+
+
+@media (hover: hover) {
+
+	.crm-message__close:hover {
+		background-color: color-mix(in srgb, var(--crm-info) 14%, var(--crm-surface));
+		color: var(--crm-ink);
+	}
+}
+
+
+/*	The hint to put the portal on the home screen: a note under the message of the owner on the start page and the list of the projects. The server draws it hidden and the script shows it
+	(a window under 1024px that is no app yet); [hidden] has to win against the display of the note. The two systems are two lines, the buttons stand under them, each 44px high	*/
+
+.crm-home[hidden] {
+	display: none;
+}
+
+
+.crm-home__body {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+
+.crm-home__title {
+	margin: 0 0 var(--crm-1);
+	font-size: var(--crm-text-m);
+	font-weight: 600;
+}
+
+
+.crm-home__system {
+	margin: 0 0 var(--crm-1);
+}
+
+
+.crm-home__system[hidden] {
+	display: none;
+}
+
+
+.crm-home__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--crm-2);
+	margin: var(--crm-3) 0 0;
+}
+
+
+.crm-home__actions [hidden] {
+	display: none;
+}
+
+
+/*	The note over the page of a step of the gate: the sentence that says what is asked, and under it where it goes on to after it	*/
+
+.crm-gate__next {
+	display: block;
+	margin-top: var(--crm-1);
+	color: var(--crm-ink-2);
+}
+
+
+/*	7 Buttons	*/
+
+.crm-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--crm-2);
+	min-height: var(--crm-touch);
+	margin: 0;
+	padding: 0 var(--crm-4);
+	border: 1px solid transparent;
+	border-radius: var(--crm-radius-s);
+	background-color: transparent;
+	color: var(--crm-ink);
+	font-family: inherit;
+	font-size: var(--crm-text-s);
+	font-weight: 600;
+	line-height: 1.2;
+	text-align: center;
+	text-decoration: none;
+	text-transform: none;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, color 120ms ease;
+}
+
+
+.crm-btn .crm-icon {
+	width: 1.125rem;
+	height: 1.125rem;
+}
+
+
+.crm-btn--primary {
+	background-color: var(--crm-brand);
+	border-color: var(--crm-brand);
+	color: var(--crm-brand-on);
+}
+
+
+/*	Every button answers the pointer and the keyboard: the primary one goes a step darker (white stays 4.5:1 on it), the secondary one takes a tint and a firmer line, the quiet one a tint. A button that is
+	disabled answers neither. The pointer is asked about with (hover: hover), so that a touch does not leave a button in its hover state; the keyboard has the same fill and the ring	*/
+.crm-btn--primary:focus-visible {
+	background-color: var(--crm-brand-hover);
+	border-color: var(--crm-brand-hover);
+	color: var(--crm-brand-on);
+}
+
+
+@media (hover: hover) {
+
+	.crm-btn--primary:where(:not(:disabled, [aria-disabled="true"])):hover {
+		background-color: var(--crm-brand-hover);
+		border-color: var(--crm-brand-hover);
+		box-shadow: 0 2px 8px -2px var(--crm-shadow-ink);
+		color: var(--crm-brand-on);
+	}
+}
+
+
+.crm-btn--secondary {
+	background-color: var(--crm-surface);
+	border-color: var(--crm-line-strong);
+	color: var(--crm-ink);
+	box-shadow: none;
+}
+
+
+.crm-btn--secondary:focus-visible {
+	border-color: color-mix(in srgb, var(--brand-ink) 35%, var(--brand-ground));
+	background-color: color-mix(in srgb, var(--crm-ink) 6%, var(--crm-surface));
+	color: var(--crm-ink);
+}
+
+
+@media (hover: hover) {
+
+	.crm-btn--secondary:where(:not(:disabled, [aria-disabled="true"])):hover {
+		border-color: color-mix(in srgb, var(--brand-ink) 35%, var(--brand-ground));
+		background-color: color-mix(in srgb, var(--crm-ink) 6%, var(--crm-surface));
+		color: var(--crm-ink);
+	}
+}
+
+
+.crm-btn--ghost {
+	color: var(--crm-ink-2);
+}
+
+
+.crm-btn--ghost:focus-visible {
+	background-color: var(--crm-hover);
+	color: var(--crm-ink);
+}
+
+
+@media (hover: hover) {
+
+	.crm-btn--ghost:where(:not(:disabled, [aria-disabled="true"])):hover {
+		background-color: var(--crm-hover);
+		color: var(--crm-ink);
+	}
+}
+
+
+.crm-btn--small {
+	padding: 0 var(--crm-3);
+	font-size: var(--crm-text-xs);
+}
+
+
+/*	The button of the login and the link for a new code on the door take the same 120ms as the buttons above (they are drawn by the feature Members); the buttons of the other pages have it in their own rules, further down	*/
+
+.crm-door .members-login-again {
+	transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+
+.crm-btn--holds {
+	position: relative;
+	min-height: calc( var(--crm-touch) + 2px );
+}
+
+
+.crm-btn--holds a {
+	display: inline-flex;
+	align-items: center;
+	align-self: stretch;
+	color: inherit;
+	text-decoration: none;
+}
+
+
+.crm-btn--holds a::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+
+
+.crm-btn--holds:focus-within {
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 2px;
+}
+
+
+.crm-btn--holds a:focus-visible {
+	outline: none;
+}
+
+
+/*	9 Forms	*/
+
+.crm-fields {
+	display: grid;
+	gap: var(--crm-4) var(--crm-5);
+}
+
+
+.crm-field {
+	display: grid;
+	gap: var(--crm-1);
+	margin: 0;
+	min-width: 0;
+}
+
+
+.crm-field__label {
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	font-weight: 600;
+}
+
+
+.crm-field .crm-field__input {
+	width: 100%;
+	max-width: 100%;
+	min-height: var(--crm-touch);
+	margin: 0;
+	padding: 0 var(--crm-3);
+	border: 1px solid var(--brand-line);
+	border-radius: var(--crm-radius-s);
+	background-color: light-dark( var(--crm-surface), var(--crm-surface-2) );
+	color: var(--crm-ink);
+	font-family: inherit;
+	font-size: var(--crm-text-m);
+	line-height: 1.4;
+	transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+
+.crm-field .crm-field__input:focus {
+	border-color: var(--crm-link);
+	box-shadow: 0 0 0 1px var(--crm-link);
+}
+
+
+.crm-field .crm-field__input[readonly] {
+	background-color: var(--crm-surface-2);
+	color: var(--crm-ink-2);
+	cursor: default;
+}
+
+
+.crm-field--invalid .crm-field__input {
+	border-color: var(--crm-danger);
+	box-shadow: 0 0 0 1px var(--crm-danger);
+}
+
+
+.crm-field__hint {
+	color: var(--crm-ink-3);
+	font-size: var(--crm-text-xs);
+	line-height: 1.4;
+}
+
+
+.crm-field__star {
+	color: var(--crm-ink-3);
+	font-weight: 400;
+}
+
+
+.crm-field__error {
+	display: flex;
+	align-items: center;
+	gap: var(--crm-1);
+	color: var(--crm-danger-ink);
+	font-size: var(--crm-text-xs);
+	font-weight: 600;
+}
+
+
+.crm-check {
+	display: flex;
+	align-items: center;
+	gap: var(--crm-3);
+	min-height: var(--crm-touch);
+	padding: var(--crm-2) 0;
+	cursor: pointer;
+	font-size: var(--crm-text-s);
+	letter-spacing: normal;
+	text-transform: none;
+	line-height: 1.5;
+}
+
+
+.crm-check input {
+	flex: 0 0 auto;
+	width: 1.5rem;
+	height: 1.5rem;
+	margin: 0;
+	accent-color: var(--crm-brand-ink);
+}
+
+
+/*	Two fields to a line from 640px, one below - but the postal code and the city share their line at every width	*/
+.crm-fields {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+
+.crm-field {
+	grid-column: 1 / -1;
+}
+
+
+.crm-field--zip {
+	grid-column: 1;
+}
+
+
+.crm-field--city {
+	grid-column: 2;
+}
+
+
+@media (min-width: 640px) {
+
+	.crm-field:not(.crm-field--wide) {
+		grid-column: auto;
+	}
+}
+
+
+/*	11 Parts - the data	*/
+
+.crm-data {
+	margin: 0 0 var(--crm-7);
+}
+
+
+.crm-data__card {
+	max-width: 48rem;
+	padding: var(--crm-5);
+}
+
+
+.crm-data > .crm-gate,
+.crm-data__state {
+	max-width: 48rem;
+}
+
+
+.crm-data__actions {
+	margin: var(--crm-5) 0 0;
+}
+
+
+.crm-data__required {
+	margin: 0 0 var(--crm-4);
+	color: var(--crm-ink-3);
+	font-size: var(--crm-text-xs);
+	line-height: 1.4;
+}
+
+
+.crm-data__privacy,
+.crm-data__login,
+.crm-data__block,
+.crm-data__problem {
+	max-width: 48rem;
+	margin: var(--crm-5) 0 0;
+	padding: var(--crm-5);
+}
+
+
+.crm-data__privacy-title {
+	margin: 0 0 var(--crm-2);
+	padding-top: calc( var(--crm-pill-height) + var(--crm-2) );
+}
+
+
+.crm-data__privacy-title > .crm-pill {
+	position: absolute;
+	top: var(--crm-5);
+	right: var(--crm-5);
+}
+
+
+/*	On a phone the title and the pill do not stand in one line (the word is as wide as the card has room for): the title stands below the band of the pill	*/
+@media (min-width: 640px) {
+
+	.crm-data__privacy-title {
+		padding-top: 0;
+		padding-right: var(--crm-pill-room);
+	}
+}
+
+
+.crm-data__privacy-title .crm-icon {
+	color: var(--crm-link);
+}
+
+
+.crm-data__privacy-text {
+	margin: 0 0 var(--crm-3);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+}
+
+
+.crm-data__privacy-action {
+	margin: 0;
+}
+
+
+/*	11 Parts - the data: Meine Sprache and Rechtliches, the last two cards of the page. The select is a field of the form's size (44px); the legal links are the links of the navigation of the site,
+	in a row, and the card is not drawn while the navigation has none	*/
+
+.crm-data__language,
+.crm-data__legal {
+	max-width: 48rem;
+	margin: var(--crm-5) 0 0;
+	padding: var(--crm-5);
+}
+
+
+.crm-data__language-title,
+.crm-data__legal-title {
+	margin: 0 0 var(--crm-2);
+}
+
+
+.crm-data__language-title .crm-icon,
+.crm-data__legal-title .crm-icon {
+	color: var(--crm-link);
+}
+
+
+.crm-data__language-text {
+	margin: 0 0 var(--crm-4);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+}
+
+
+.crm-language__form {
+	display: grid;
+	gap: var(--crm-4);
+	max-width: 28rem;
+}
+
+
+.crm-language__form .crm-data__actions {
+	margin: 0;
+}
+
+
+.crm-language__state {
+	margin: 0 0 var(--crm-4);
+}
+
+
+.crm-data__legal:not(:has(a)) {
+	display: none;
+}
+
+
+.crm-data__legal ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 var(--crm-5);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+
+.crm-data__legal li {
+	margin: 0;
+	padding: 0;
+}
+
+
+.crm-data__legal a {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--crm-touch);
+	color: var(--crm-link);
+	font-size: var(--crm-text-s);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+
+@media (hover: hover) {
+
+	.crm-data__legal a:hover {
+		text-decoration: underline;
+	}
+}
+
+
+/*	11 Parts - the data: the consents, a card of its own under the Datenschutz (a row for each: purpose and project, who gave it and when, the sentence it was given
+	with folded, and the button that takes it back)	*/
+
+.crm-data__consents {
+	max-width: 48rem;
+	margin: var(--crm-5) 0 0;
+	padding: var(--crm-5);
+}
+
+
+.crm-data__consents-title {
+	margin: 0 0 var(--crm-2);
+}
+
+
+.crm-data__consents-title .crm-icon {
+	color: var(--crm-link);
+}
+
+
+.crm-data__consents-hint {
+	margin: 0 0 var(--crm-4);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+}
+
+
+.crm-consents {
+	display: grid;
+	gap: var(--crm-4);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+
+.crm-consent {
+	padding: var(--crm-4) 0 0;
+	border-top: 1px solid var(--crm-line);
+}
+
+
+.crm-consent:first-child {
+	padding-top: 0;
+	border-top: 0;
+}
+
+
+.crm-consent__head,
+.crm-consent__given,
+.crm-consent__revoked {
+	margin: 0 0 var(--crm-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+}
+
+
+.crm-consent__where::before {
+	content: " · ";
+}
+
+
+.crm-consent__given {
+	color: var(--crm-ink-2);
+}
+
+
+.crm-consent__text {
+	margin: 0 0 var(--crm-3);
+	font-size: var(--crm-text-s);
+}
+
+
+.crm-consent__text > summary {
+	display: flex;
+	align-items: center;
+	min-height: var(--crm-touch);
+	cursor: pointer;
+	color: var(--crm-link);
+	font-weight: 600;
+}
+
+
+.crm-consent__sentence {
+	margin: 0;
+	padding: var(--crm-3) var(--crm-4);
+	border-left: 3px solid var(--crm-line);
+	color: var(--crm-ink-2);
+	overflow-wrap: anywhere;
+}
+
+
+.crm-consent__form {
+	margin: 0;
+}
+
+
+.crm-consent__state {
+	margin: 0 0 var(--crm-4);
+}
+
+
+/*	11 Parts - the data: the sign-in address, a card of its own under the form (the address as text, a fold that opens the form for a new one, the
+	second step that asks for the code) and the box of the form that offers the address of the client as the sign-in address	*/
+
+.crm-login {
+	max-width: 48rem;
+	margin: var(--crm-5) 0 0;
+	padding: var(--crm-5);
+}
+
+
+.crm-login__title {
+	margin: 0 0 var(--crm-2);
+}
+
+
+.crm-login__title .crm-icon {
+	color: var(--crm-link);
+}
+
+
+.crm-login__text {
+	margin: 0 0 var(--crm-4);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+
+.crm-login__address {
+	color: var(--crm-ink);
+	overflow-wrap: anywhere;
+}
+
+
+.crm-login__fold {
+	margin: 0;
+}
+
+
+.crm-login__form {
+	display: grid;
+	gap: var(--crm-4);
+	max-width: 28rem;
+}
+
+
+.crm-login__form .crm-data__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--crm-3);
+	margin: 0;
+}
+
+
+/*	The button that signs the account out of every device, under the one that changes the address: its sentence first, the button after it, a space over the pair	*/
+.crm-login__devices {
+	margin: var(--crm-5) 0 0;
+}
+
+
+.crm-login__devices .crm-data__actions {
+	margin: 0;
+}
+
+
+.crm-login__devices .crm-login__hint {
+	margin: 0 0 var(--crm-3);
+}
+
+
+.crm-login__sent {
+	margin: 0;
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+}
+
+
+.crm-login .crm-note {
+	margin: 0 0 var(--crm-4);
+}
+
+
+.crm-login .crm-login__code {
+	font-size: var(--crm-text-l);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: .2em;
+}
+
+
+.crm-data__also {
+	margin: var(--crm-4) 0 0;
+}
+
+
+.crm-data__also-address {
+	font-weight: 600;
+}
+
+
+/*	11 Parts - the Datenschutz	*/
+
+.crm-privacy {
+	max-width: 48rem;
+	margin: 0 0 var(--crm-7);
+}
+
+
+.crm-privacy__text {
+	margin: 0 0 var(--crm-4);
+	padding: var(--crm-5);
+	font-size: var(--crm-text-m);
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+
+
+.crm-privacy__standing-box {
+	padding: var(--crm-4) var(--crm-5);
+}
+
+
+.crm-privacy__standing {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--crm-2);
+	margin: 0;
+	color: var(--crm-ink);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+}
+
+
+.crm-privacy__standing--agreed .crm-icon {
+	color: color-mix(in srgb, var(--crm-success) 85%, var(--crm-ink));
+}
+
+
+.crm-privacy__standing--open .crm-icon {
+	color: color-mix(in srgb, var(--crm-warning) 85%, var(--crm-ink));
+}
+
+
+.crm-privacy__standing .crm-icon {
+	margin-top: .1em;
+}
+
+
+.crm-privacy__form {
+	margin: var(--crm-3) 0 0;
+	padding-top: var(--crm-3);
+	border-top: 1px solid var(--crm-line);
+}
+
+
+.crm-privacy__field {
+	margin: 0 0 var(--crm-2);
+}
+
+
+.crm-privacy__actions {
+	margin: 0;
+}
+
+
+/*	11 Parts - the data: the way to the welcome, a card of its own under the Datenschutz	*/
+
+.crm-data__welcome {
+	max-width: 48rem;
+	margin: var(--crm-5) 0 0;
+	padding: var(--crm-5);
+}
+
+
+.crm-data__welcome-title {
+	margin: 0 0 var(--crm-2);
+}
+
+
+.crm-data__welcome-title .crm-icon {
+	color: var(--crm-link);
+}
+
+
+.crm-data__welcome-text {
+	margin: 0 0 var(--crm-3);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+}
+
+
+.crm-data__welcome-action {
+	margin: 0;
+}
+
+
+.crm-door__card {
+	display: grid;
+	gap: var(--crm-4);
+	width: 100%;
+	padding: var(--crm-5);
+	box-shadow: var(--crm-shadow-2);
+	text-align: center;
+}
+
+
+/*	The logo of the site, centred over the title: the picture of the slot /logo, or the one of /logo/dark in the dark scheme (11 Parts - the logo), 48px high and no wider than the card; a site with no logo shows its name	*/
+.crm-gate__mark {
+	display: flex;
+	justify-content: center;
+	min-width: 0;
+	margin: 0 0 var(--crm-1);
+}
+
+
+.crm-gate__mark .crm-logo {
+	display: flex;
+	justify-content: center;
+	min-width: 0;
+	max-width: 100%;
+}
+
+
+.crm-gate__mark img {
+	width: auto;
+	max-width: 100%;
+	height: calc( 3rem / var(--crm-step, 1) );
+	object-fit: contain;
+}
+
+
+.crm-gate__name {
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	color: var(--crm-ink);
+	font-size: var(--crm-text-xl);
+	line-height: 1.2;
+}
+
+
+.crm-door__enter {
+	margin: 0;
+}
+
+
+.crm-door__enter .crm-btn {
+	width: 100%;
+}
+
+
+/*	The forms of Members in the card: no card of their own, a column of the field, its words and the button; the markup is the feature's	*/
+.crm-door .members-login,
+.crm-door .members-confirm {
+	--brand-ground: var(--crm-surface);
+	--brand-ink: var(--crm-ink);
+	--brand-accent: var(--crm-link);
+	display: grid;
+	gap: var(--crm-2);
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	text-align: left;
+}
+
+
+.crm-door .members-login-label {
+	margin: 0;
+	color: var(--crm-ink);
+	font-size: var(--crm-text-s);
+	font-weight: 600;
+}
+
+
+/*	The field and the buttons of the forms of Members in the door are the field and the button of the portal; Members draws them with classes of its own and no look	*/
+.crm-door .members-login-input {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+	min-height: var(--crm-touch);
+	margin: 0;
+	padding: 0 var(--crm-3);
+	border: 1px solid var(--brand-line);
+	border-radius: var(--crm-radius-s);
+	background-color: light-dark( var(--crm-surface), var(--crm-surface-2) );
+	color: var(--crm-ink);
+	font-family: inherit;
+	font-size: var(--crm-text-m);
+	line-height: 1.4;
+}
+
+
+.crm-door .members-login-input:focus {
+	border-color: var(--crm-link);
+	box-shadow: 0 0 0 1px var(--crm-link);
+}
+
+
+.crm-door .members-login-button,
+.crm-door .members-confirm-button {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	min-height: var(--crm-touch);
+	margin: 0;
+	padding: 0 var(--crm-4);
+	border: 1px solid var(--crm-brand);
+	border-radius: var(--crm-radius-s);
+	background-color: var(--crm-brand);
+	color: var(--crm-brand-on);
+	font-family: inherit;
+	font-size: var(--crm-text-s);
+	font-weight: 600;
+	cursor: pointer;
+	transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+
+.crm-door .members-login-button:focus-visible,
+.crm-door .members-confirm-button:focus-visible {
+	border-color: var(--crm-brand-hover);
+	background-color: var(--crm-brand-hover);
+}
+
+
+@media (hover: hover) {
+
+	.crm-door .members-login-button:hover,
+	.crm-door .members-confirm-button:hover {
+		border-color: var(--crm-brand-hover);
+		background-color: var(--crm-brand-hover);
+	}
+}
+
+
+/*	What the form says over its button - the code is out, the code is wrong, too many tries, signed out, the link is dead - is a box in a tone: an edge of 3px, the tone at 12% behind, a mark
+	of the tone before the words. Told apart by the mark and the edge as well as by the colour: the code and the sign-out are information, a session or a code that is gone and too many tries
+	are a warning, a link or a code that is wrong an error	*/
+.crm-door .members-login-state {
+	--crm-tone: var(--crm-info);
+	display: flex;
+	align-items: flex-start;
+	gap: var(--crm-2);
+	margin: 0;
+	padding: var(--crm-3);
+	border-left: 3px solid var(--crm-tone);
+	border-radius: var(--crm-radius-s);
+	background-color: color-mix(in srgb, var(--crm-tone) 12%, var(--crm-surface));
+	color: var(--crm-ink);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+	text-align: left;
+}
+
+
+.crm-door .members-login-state::before {
+	content: "i" / "";
+	display: grid;
+	flex: 0 0 auto;
+	place-items: center;
+	width: 1.25rem;
+	height: 1.25rem;
+	margin-top: .0625rem;
+	border-radius: var(--crm-pill);
+	background-color: var(--crm-tone);
+	color: var(--crm-surface);
+	font-size: var(--crm-text-xs);
+	font-weight: 700;
+	line-height: 1;
+}
+
+
+.crm-door .members-login-state--expired,
+.crm-door .members-login-state--limit,
+.crm-door .members-login-state--gone {
+	--crm-tone: color-mix(in srgb, var(--crm-warning) 70%, var(--crm-ink));
+}
+
+
+.crm-door .members-login-state--invalid,
+.crm-door .members-login-state--wrong {
+	--crm-tone: var(--crm-danger-ink);
+}
+
+
+.crm-door .members-login-state--expired::before,
+.crm-door .members-login-state--limit::before,
+.crm-door .members-login-state--gone::before,
+.crm-door .members-login-state--invalid::before,
+.crm-door .members-login-state--wrong::before {
+	content: "!" / "";
+}
+
+
+/*	The second step: the address the code went to, the six digits large and centred with digits of one width, the box to stay signed in, and the way back to ask for a new code	*/
+.crm-door .members-login-intro {
+	margin: 0 0 var(--crm-1);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+
+.crm-door .members-login-email {
+	display: block;
+	color: var(--crm-ink);
+	font-size: var(--crm-text-m);
+}
+
+
+.crm-door .members-login-code {
+	font-size: var(--crm-text-xl);
+	font-weight: 600;
+	letter-spacing: .15em;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+
+
+.crm-door .members-login-remember {
+	display: flex;
+	align-items: center;
+	gap: var(--crm-2);
+	min-height: var(--crm-touch);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	cursor: pointer;
+}
+
+
+.crm-door .members-login-check {
+	flex: 0 0 auto;
+	width: 1.25rem;
+	height: 1.25rem;
+	margin: 0;
+	accent-color: var(--crm-brand-ink);
+}
+
+
+.crm-door .members-login-again {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: var(--crm-touch);
+	border-radius: var(--crm-radius-s);
+	color: var(--crm-link);
+	font-size: var(--crm-text-s);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+
+.crm-door .members-login-again:focus-visible {
+	background-color: color-mix(in srgb, var(--crm-link) 14%, transparent);
+	color: var(--crm-current-ink);
+}
+
+
+@media (hover: hover) {
+
+	.crm-door .members-login-again:hover {
+		background-color: color-mix(in srgb, var(--crm-link) 14%, transparent);
+		color: var(--crm-current-ink);
+	}
+}
+
+
+/*	The page of a link: who signs in, in a block of its own over the button	*/
+.crm-door .members-confirm-intro {
+	margin: 0;
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	text-align: center;
+}
+
+
+.crm-door .members-confirm-name {
+	margin: 0 0 var(--crm-1);
+	padding: var(--crm-3);
+	border-radius: var(--crm-radius-s);
+	background-color: var(--crm-surface-2);
+	color: var(--crm-ink);
+	font-size: var(--crm-text-m);
+	font-weight: 600;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+
+/*	The foot: the links of the law and the picker of the language, centred and small, at the foot of the window across its whole width, on the surface of the cards with a line above	*/
+.crm-gate__foot {
+	display: flex;
+	justify-content: center;
+	width: 100%;
+	padding: var(--crm-1) var(--crm-4) calc( var(--crm-1) + env(safe-area-inset-bottom, 0px) );
+	border-top: 1px solid var(--crm-edge);
+	background-color: var(--crm-surface);
+}
+
+
+.crm-gate__legal {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0 var(--crm-3);
+}
+
+
+.crm-gate__legal .crm-nav__links ul {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0 var(--crm-3);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+
+.crm-gate__legal .crm-nav__links li {
+	margin: 0;
+	padding: 0;
+}
+
+
+.crm-gate__legal a,
+.crm-gate__legal .crm-gate__lang label {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--crm-touch);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-xs);
+	font-weight: 500;
+	text-decoration: none;
+}
+
+
+@media (hover: hover) {
+
+	.crm-gate__legal a:hover,
+	.crm-gate__legal .crm-gate__lang label:hover {
+		color: var(--crm-ink);
+		text-decoration: underline;
+	}
+}
+
+
+@media (min-width: 640px) {
+
+	.crm-door__card {
+		padding: var(--crm-6);
+	}
+}
+
+
+/*	12 Empty states	*/
+
+.crm-empty {
+	display: grid;
+	justify-items: center;
+	gap: var(--crm-2);
+	margin: 0 0 var(--crm-5);
+	padding: var(--crm-6) var(--crm-4);
+	border: 1px dashed var(--crm-line-strong);
+	border-radius: var(--crm-radius);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink-2);
+	text-align: center;
+}
+
+
+.crm-empty > .crm-icon {
+	width: 2.25rem;
+	height: 2.25rem;
+	color: var(--crm-ink-3);
+}
+
+
+.crm-empty__text {
+	max-width: 48ch;
+	margin: 0;
+	color: var(--crm-ink);
+	font-size: var(--crm-text-m);
+	line-height: 1.5;
+}
+
+
+.crm-empty__contact {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-items: center;
+	gap: var(--crm-1) var(--crm-3);
+	margin: var(--crm-2) 0 0;
+	font-size: var(--crm-text-s);
+}
+
+
+.crm-empty__link {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--crm-1);
+	min-height: var(--crm-touch);
+	color: var(--crm-link);
+	font-weight: 600;
+	text-decoration: none;
+	overflow-wrap: anywhere;
+}
+
+
+@media (hover: hover) {
+
+	.crm-empty__link:hover {
+		text-decoration: underline;
+	}
+}
+
+
+.crm-empty--inline {
+	grid-template-columns: auto minmax(0, 1fr);
+	justify-items: start;
+	align-items: center;
+	padding: var(--crm-4) var(--crm-5);
+	text-align: left;
+}
+
+
+.crm-empty--inline > .crm-icon {
+	width: 1.5rem;
+	height: 1.5rem;
+	color: color-mix(in srgb, var(--crm-success) 85%, var(--crm-ink));
+}
+
+
+.crm-project__message {
+	margin: 0;
+}
+
+
+/*	14 Print - a page of the portal on paper: what is for the screen is left out, the head of the site is no longer fixed over the text, the
+	cards and rows are not cut across a page, the colours of the tones are printed. A fold is opened where the engine draws a details by its
+	content box (::details-content), so that the bank details and the lines of an offer are on the paper; the list itself may break across pages.	*/
+
+@media print {
+
+	body:has(.crm-portal) header,
+	body:has(.crm-portal) footer,
+	.crm-bar,
+	.crm-nav,
+	.crm-head__actions,
+	.crm-table__toggle,
+	.crm-documents__links,
+	.crm-files__links,
+	.crm-home,
+	.crm-login__fold,
+	.crm-login__form,
+	.crm-login__devices,
+	.crm-language__form,
+	.crm-data__also,
+	.crm-order--form,
+	.crm-order__ways,
+	.crm-pay-notice:not(.crm-note),
+	.crm-order--privacy,
+	.crm-approval__form,
+	.crm-consent__form,
+	.files-upload.crm-upload,
+	.crm-project__nav,
+	.crm-greeting,
+	.crm-kpis {
+		display: none;
+	}
+
+
+	/*	What is folded is opened for the paper, where the engine draws a details by its content box	*/
+	.crm-portal details::details-content {
+		content-visibility: visible;
+	}
+
+
+	.crm-page__inner:has(> .crm-nav) {
+		display: block;
+	}
+
+
+	.crm-card:not(.crm-table),
+	.crm-table__row,
+	.crm-start__row,
+	.crm-offer {
+		break-inside: avoid;
+		box-shadow: none;
+	}
+
+
+	.crm-table {
+		overflow: visible;
+	}
+
+
+	.crm-portal {
+		print-color-adjust: exact;
+	}
+}
+
+
+/*	11 Parts - the problem: the report of a problem of the portal (Portal\Problem). The red button in the bar is a link to the block of the page Meine Daten, 44px square to touch with a red circle of 32px in it - the circle is the danger of
+	the portal, the "!" is the white of the brand (--crm-brand-on), 20px and bold - large text, which needs 3:1 and has 4.3:1 or more on the circle in both schemes - and, from 768px, the words beside the circle. The window is a dialog, closed in the markup: 32rem wide at most and the width of the screen less a 16px edge,
+	as high as its text and the screen allows, the body scrolling between the title and the buttons. It takes the surface, line, radius and shadow of the welcome and its ground. The block on the page Meine Daten is a card of the page	*/
+
+.crm-bar a.crm-bar__problem {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	gap: var(--crm-2);
+	min-width: var(--crm-touch);
+	min-height: var(--crm-touch);
+	border-radius: var(--crm-radius-s);
+	color: var(--crm-ink);
+	font-size: var(--crm-text-s);
+	font-weight: 600;
+	line-height: 1.25;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+
+.crm-bar a.crm-bar__problem:focus-visible {
+	text-decoration: none;
+}
+
+
+@media (hover: hover) {
+
+	.crm-bar a.crm-bar__problem:hover {
+		background-color: var(--crm-hover);
+		text-decoration: none;
+	}
+}
+
+
+.crm-bar__alert {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: var(--crm-pill);
+	background-color: var(--crm-danger);
+	color: var(--crm-brand-on);
+	font-size: var(--crm-text-xl);
+	font-weight: 700;
+	line-height: 1;
+}
+
+
+/*	Under 768px only the circle; its name is the aria-label of the link	*/
+.crm-bar__problem-text {
+	display: none;
+}
+
+
+@media screen and (min-width: 768px) {
+
+	.crm-bar a.crm-bar__problem {
+		padding: 0 var(--crm-3) 0 var(--crm-2);
+	}
+
+
+	.crm-bar__problem-text {
+		display: inline;
+	}
+}
+
+
+.crm-problem {
+	box-sizing: border-box;
+	width: min(32rem, calc( 100vw - 2 * var(--crm-4) ));
+	max-width: none;
+	max-height: calc( 100dvh - 2 * var(--crm-4) );
+	margin: auto;
+	padding: 0;
+	border: 1px solid var(--crm-line-strong);
+	border-radius: var(--crm-radius);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	box-shadow: var(--crm-shadow-2);
+	overflow: hidden;
+}
+
+
+.crm-problem[open] {
+	display: flex;
+	flex-direction: column;
+}
+
+
+.crm-problem::backdrop {
+	background-color: var(--crm-backdrop);
+}
+
+
+/*	The page behind the window does not scroll with it	*/
+:root:has(.crm-problem:modal) {
+	overflow: hidden;
+}
+
+
+.crm-problem__form {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+	margin: 0;
+}
+
+
+.crm-problem__head {
+	flex: none;
+	padding: var(--crm-5) var(--crm-5) var(--crm-2);
+}
+
+
+.crm-problem__title {
+	margin: 0;
+	color: var(--crm-ink);
+	font-size: var(--crm-text-xl);
+	font-weight: 600;
+	letter-spacing: -.01em;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+}
+
+
+.crm-problem__body {
+	flex: 1 1 auto;
+	min-height: 0;
+	padding: 0 var(--crm-5) var(--crm-4);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+
+.crm-problem__sentence,
+.crm-data__problem-text {
+	margin: 0 0 var(--crm-3);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+}
+
+
+.crm-problem__field {
+	margin: 0;
+}
+
+
+.crm-problem .crm-problem__input,
+.crm-data__problem .crm-problem__input {
+	display: block;
+	min-height: 8rem;
+	padding: var(--crm-2) var(--crm-3);
+	resize: vertical;
+}
+
+
+.crm-problem__foot {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--crm-3);
+	margin: 0;
+	padding: var(--crm-3) var(--crm-5) var(--crm-5);
+	border-top: 1px solid var(--crm-line);
+}
+
+
+@media (prefers-reduced-motion: no-preference) {
+
+	.crm-problem:modal {
+		animation: crm-problem-open 200ms ease-out;
+	}
+
+
+	@keyframes crm-problem-open {
+
+		from {
+			opacity: 0;
+			transform: translateY(var(--crm-3));
+		}
+	}}
+
+
+/*	The answer over the head of the page: the note keeps its place under the messages	*/
+.crm-problem-state {
+	margin: 0 0 var(--crm-4);
+}
+
+
+.crm-data__problem {
+	max-width: 48rem;
+	margin: var(--crm-5) 0 0;
+	padding: var(--crm-5);
+	scroll-margin-top: calc( var(--crm-bar) + var(--crm-4) );
+}
+
+
+.crm-data__problem-title {
+	margin: 0 0 var(--crm-2);
+}
+
+
+.crm-data__problem-title .crm-icon {
+	color: var(--crm-danger-ink);
+}
+
+
+.crm-data__problem-form {
+	margin: 0;
+}
+
+
+.crm-data__problem-action {
+	margin: var(--crm-3) 0 0;
+}
+
+
+/*	5 Shell - the bar of the application, the navigation and the message of the owner. The navigation is one markup in three shapes: a bar of tabs at the foot of the window under 768px, a row of pills under the bar from 768px,
+	a side bar at the left from 1024px	*/
+
+.crm-bar {
+	position: sticky;
+	top: 0;
+	z-index: 20;
+	border-bottom: 1px solid var(--crm-edge);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+}
+
+.crm-bar__inner {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: var(--crm-3);
+	min-height: var(--crm-bar);
+	width: 100%;
+	max-width: calc( var(--crm-page-max) + 2 * var(--page-gutter) );
+	margin-inline: auto;
+	padding: 0 var(--page-gutter);
+}
+
+.crm-bar__brand {
+	min-width: 0;
+	color: var(--crm-ink);
+	font-family: var(--crm-font-head);
+	font-size: var(--crm-text-l);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.crm-bar__name {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.crm-bar__tools {
+	display: flex;
+	align-items: center;
+	gap: var(--crm-2);
+	margin-left: auto;
+}
+
+.crm-bar__lang {
+	display: none;
+}
+
+.crm-account {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--crm-2);
+	min-height: var(--crm-touch);
+	padding: 0 var(--crm-1);
+	border-radius: var(--crm-pill);
+	color: var(--crm-ink);
+	text-decoration: none;
+}
+
+.crm-account__avatar {
+	display: inline-grid;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 50%;
+	background-color: var(--crm-brand);
+	color: var(--crm-brand-on);
+	font-size: var(--crm-text-s);
+	font-weight: 600;
+}
+
+.crm-account__name {
+	display: none;
+	max-width: 12rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--crm-text-s);
+}
+
+.crm-account__out {
+	margin: 0;
+}
+
+.crm-account__logout {
+	display: inline-grid;
+	place-items: center;
+	min-width: var(--crm-touch);
+	min-height: var(--crm-touch);
+	padding: 0;
+	border: 0;
+	border-radius: var(--crm-pill);
+	background: transparent;
+	color: var(--crm-ink-2);
+	cursor: pointer;
+}
+
+.crm-account__logout .crm-icon {
+	width: 1.25rem;
+	height: 1.25rem;
+}
+
+.crm-account[aria-current="page"] .crm-account__avatar {
+	box-shadow: 0 0 0 2px var(--crm-surface), 0 0 0 4px var(--crm-brand);
+}
+
+.crm-account:focus-visible,
+.crm-account__logout:focus-visible,
+.crm-bar__brand:focus-visible,
+.crm-nav__link:focus-visible {
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 2px;
+}
+
+/*	The tabs of the foot of the window	*/
+.crm-nav {
+	position: fixed;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 20;
+	height: 56px;
+	border-top: 1px solid var(--crm-menu-line);
+	background-color: var(--crm-menu);
+}
+
+.crm-nav__list {
+	display: flex;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.crm-nav__item {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.crm-nav__link {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	box-sizing: border-box;
+	height: 100%;
+	padding: 0 var(--crm-1);
+	color: var(--crm-menu-ink-2);
+	font-size: var(--crm-text-xxs);
+	text-decoration: none;
+}
+
+.crm-nav__link .crm-icon {
+	width: 1.25rem;
+	height: 1.25rem;
+}
+
+.crm-nav__text {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.crm-nav__link[aria-current="page"] {
+	background-color: var(--crm-brand);
+	color: var(--crm-brand-on);
+}
+
+.crm-nav__dot {
+	position: absolute;
+	top: 8px;
+	right: calc( 50% - 18px );
+	width: .5rem;
+	height: .5rem;
+	border-radius: 50%;
+	background-color: var(--crm-warning-base);
+}
+
+@media (hover: hover) {
+
+	.crm-nav__link:hover {
+		background-color: var(--crm-menu-hover);
+		color: var(--crm-menu-ink);
+	}
+
+	.crm-nav__link[aria-current="page"]:hover {
+		background-color: var(--crm-brand-hover);
+	}
+}
+
+/*	The message of the owner, one band each, over the page	*/
+.crm-messages {
+	box-sizing: border-box;
+	display: grid;
+	gap: var(--crm-2);
+	width: 100%;
+	max-width: calc( var(--crm-page-max) + 2 * var(--page-gutter) );
+	margin: var(--crm-4) auto 0;
+	padding-inline: var(--page-gutter);
+}
+
+.crm-notes {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: calc( var(--crm-page-max) + 2 * var(--page-gutter) );
+	margin: var(--crm-4) auto 0;
+	padding-inline: var(--page-gutter);
+}
+
+@media (min-width: 640px) {
+
+	.crm-bar__lang {
+		display: block;
+	}
+}
+
+@media (min-width: 768px) {
+
+	.crm-account__name {
+		display: inline;
+	}
+
+	.crm-bar__inner {
+		padding-inline: var(--page-space-4);
+	}
+
+	.crm-nav {
+		position: static;
+		height: auto;
+		border-top: 0;
+		border-bottom: 1px solid var(--crm-menu-line);
+		padding: var(--crm-2) var(--page-space-4);
+	}
+
+	.crm-nav__list {
+		gap: var(--crm-2);
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.crm-nav__item {
+		flex: 0 0 auto;
+	}
+
+	.crm-nav__link {
+		flex-direction: row;
+		gap: var(--crm-2);
+		min-height: var(--crm-touch);
+		padding-inline: var(--crm-4);
+		border-radius: var(--crm-pill);
+		box-shadow: inset 0 0 0 1px var(--crm-menu-line);
+		font-size: var(--crm-text-s);
+		white-space: nowrap;
+	}
+
+	.crm-nav__dot {
+		position: static;
+	}
+}
+
+@media (min-width: 1024px) {
+
+	.crm-nav {
+		position: fixed;
+		top: var(--crm-bar);
+		bottom: 0;
+		right: auto;
+		left: 0;
+		z-index: 10;
+		width: 11rem;
+		padding: var(--crm-4) var(--crm-2);
+		border-right: 1px solid var(--crm-edge);
+		border-bottom: 0;
+	}
+
+	.crm-nav__list {
+		flex-direction: column;
+		overflow: visible;
+	}
+
+	.crm-nav__link {
+		justify-content: flex-start;
+		border-radius: var(--crm-radius-s);
+		box-shadow: none;
+	}
+
+	.crm-bar__inner,
+	.crm-messages,
+	.crm-notes {
+		padding-inline: var(--crm-5);
+	}
+}
+
+/*	The band and the notes of the bar stand beside the menu, not under it (the menu is fixed from 1024px; this comes after the rules of the two above, which it must win)	*/
+@media (min-width: 1024px) {
+
+	.crm-messages,
+	.crm-notes {
+		width: auto;
+		max-width: none;
+		margin-left: 11rem;
+		margin-right: 0;
+	}
+}
+
+/*	Without a script the link #crm-problem leads to the dialog: it is drawn as a box over the page while it is the target of the address; with the script it opens as a modal and this rule is not met (the dialog is open or closed) */
+.crm-problem:target:not([open]) {
+	position: fixed;
+	inset: var(--crm-5) var(--crm-4) auto;
+	z-index: 40;
+	display: block;
+	max-width: 32rem;
+	margin-inline: auto;
+	padding: 0;
+	border: 1px solid var(--crm-line-strong);
+	border-radius: var(--crm-radius);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	box-shadow: var(--crm-shadow-2);
+}

@@ -1,0 +1,1 @@
+<a class="crm-bar__problem" href="#crm-problem" aria-label="[[/feature/crm-portal/problem/button]]" data-crm-problem><span class="crm-bar__alert" aria-hidden="true">!</span><span class="crm-bar__problem-text">[[/feature/crm-portal/problem/button]]</span></a>
