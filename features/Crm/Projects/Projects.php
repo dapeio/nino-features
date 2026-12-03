@@ -42,6 +42,9 @@ namespace Nino\Modules\Crm {
 		/**	The id of the project the endpoint is deleting, in app data: the rows go in its transaction	*/
 		public const string DELETING = './crm/projects/deleting';
 
+		/**	Set in app data once sweep() has cleared the rows of a project: an answer 'busy' that comes later in the request does not say that nothing was changed	*/
+		public const string CLEARED = './crm/projects/cleared';
+
 		public const string REMOVED = '/crm/project/removed';
 
 		// What the name of a figure of a package looks like, and the fields of a row that a figure never overwrites
@@ -681,6 +684,11 @@ namespace Nino\Modules\Crm {
 					UNION SELECT project FROM logbook WHERE project <> \'\' AND ( client_id IS NULL OR ( source = :source AND kind IN ( '. Logbook::shareKinds(). ' ) ) )', [ 'source' => Logbook::SOURCE ] );
 			}
 			catch( \PDOException $e ) {
+
+				// Only a lock that was not let go in time is busy; a file that fails for another reason - damaged, not the core's - is not helped by waiting and is the failure of the database, which the action answers
+				if( Db::occupied( $e ) === false )
+					throw $e;
+
 				return 'busy';
 			}
 
@@ -693,11 +701,11 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	Clear the rows of the projects that are gone: each with dropRows(), and the packages are told as at any deletion of a project
+		 *	Clear the rows of the projects that are gone: each with dropRows() in a transaction of its own, and the packages are told as at any deletion of a project
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array|string							The ids that were cleared; unreadable where it is not known which projects there are and rows of projects are there, busy where the database could not be read or written - and nothing was cleared then
+		 *	@return 	array|string							The ids that were cleared; unreadable where it is not known which projects there are and rows of projects are there, busy where another process holds the database for longer than the connection waits - the projects cleared before the lock stopped it stay cleared
 		 */
 		public static function sweep( array &$appData ): array|string {
 
@@ -708,11 +716,20 @@ namespace Nino\Modules\Crm {
 
 			try {
 				foreach( $found as $id ) {
-					self::dropRows( $appData, $id );
+					// The rows of one project go in one transaction: a lock that stops it takes back all of them, so a 'busy' before the first COMMIT has changed nothing
+					Db::transaction( $appData, static function() use( &$appData, $id ): void {
+						self::dropRows( $appData, $id );
+					} );
+					$appData[self::CLEARED] = true;
 					self::forgotten( $appData, $id );
 				}
 			}
 			catch( \PDOException $e ) {
+
+				// A lock that was not let go in time stops the run: the projects cleared before it stay cleared, the others are found by the next one. Any other failure of the database is the action's
+				if( Db::occupied( $e ) === false )
+					throw $e;
+
 				return 'busy';
 			}
 
@@ -1633,7 +1650,13 @@ namespace Nino\Modules\Crm {
 					$pdo->exec( 'ROLLBACK' );
 				}
 				catch( \PDOException $e ) {
-					trigger_error( self::veto( $appData, 'busy' ) );
+
+					// A lock that was not let go in time is busy; a file that fails for another reason is the failure of the database, which waiting does not heal
+					if( Db::occupied( $e ) === true )
+						trigger_error( self::veto( $appData, 'busy' ) );
+					else
+						trigger_error( self::veto( $appData, 'database' ) );
+
 					return false;
 				}
 			}

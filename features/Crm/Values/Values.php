@@ -710,7 +710,7 @@ namespace Nino\Modules\Crm {
 
 		/**
 		 *	Delete a project: the rows of the core and the element go together or not at all. The transaction is opened first - where it cannot be (the file is held), the element is not touched and the answer
-		 *	is 503 crm_busy -, the rows are deleted, then the element; where the kernel deletes it the transaction is committed and the packages are told, else it is rolled back and the rows are as they were: a refusal of the kernel - a stamp that is out of date (409 elements_delete_changed), a veto -
+		 *	is 503 crm_busy, and 500 crm_database where the file fails for another reason -, the rows are deleted, then the element; where the kernel deletes it the transaction is committed and the packages are told, else it is rolled back and the rows are as they were: a refusal of the kernel - a stamp that is out of date (409 elements_delete_changed), a veto -
 		 *						changes nothing, tells no package and writes no line of the log, and a veto that is a hold or a record that came into being since the question at the head of the action is answered as the hold or the record (holding())
 		 *
 		 *	@param		array 		&$appData
@@ -733,8 +733,13 @@ namespace Nino\Modules\Crm {
 				$pdo->exec( 'BEGIN IMMEDIATE' );
 			}
 			catch( \PDOException $e ) {
-				\Nino\Http::fail( $request, 503, 'the database is held by another process', 'crm_busy' );
-				$request['/nino/http/response']['header']['Retry-After'] = '5';
+
+				// Nothing is touched yet: a lock that is not let go in time is busy, any other failure - a file that is not the core's or cannot be read, a schema that fails - is the failure of the database as everywhere in the core
+				if( Db::occupied( $e ) === true )
+					Api::busy( $request, true );
+				else
+					\Nino\Http::fail( $request, 500, 'the database failed', 'crm_database' );
+
 				return;
 			}
 

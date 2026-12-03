@@ -168,7 +168,7 @@ namespace Nino\Modules\CrmFiles {
 					return 'write';
 
 				// A lock that was not got - the file is held by another process longer than the core waits (SQLITE_BUSY, SQLITE_LOCKED) - is no row that was written
-				if( in_array( (int) ( $e->errorInfo[1] ?? 0 ) & 0xFF, [ 5, 6 ], true ) === true )
+				if( Db::occupied( $e ) === true )
 					return 'busy';
 
 				throw $e;

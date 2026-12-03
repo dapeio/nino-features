@@ -699,6 +699,7 @@ return [
 
 	// wipe
 	'veto.busy' => 'The CRM is busy right now, try again in a moment.',
+	'veto.database' => 'The database of the CRM reported a failure, so the project stays as it is.',
 	'veto.client' => 'The client %s of the project %s is none.',
 	'veto.client-hold-unanswered' => 'A package did not say whether it holds the client %s, so the client is not deleted.',
 	'veto.hold' => '%s name the project %s.',

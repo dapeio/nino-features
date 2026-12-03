@@ -206,7 +206,7 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@param		array 		&$request
 		 *	@param		callable	$run
-		 *	@param		bool			$reads					That the action writes nothing: a held database is then the 503 crm_busy, "nothing was changed"
+		 *	@param		bool			$reads					That the action writes nothing - it only reads: a held database is then the 503 crm_busy, "nothing was changed"
 		 *
 		 *	@return 	void
 		 */
@@ -232,7 +232,7 @@ namespace Nino\Modules\Crm {
 		 *	is for every other, which may have changed something before the lock stopped it
 		 *
 		 *	@param		array 		&$request
-		 *	@param		bool			$reads					That the action writes nothing
+		 *	@param		bool			$reads					That nothing was changed where the lock stopped the action: it only reads, or the lock is the first thing it asks for and nothing was written before it
 		 *
 		 *	@return 	void
 		 */

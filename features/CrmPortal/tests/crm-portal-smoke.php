@@ -100,7 +100,7 @@ if( $worker === false ) {
 		[ 'CrmPortal/Profile/Profile.php', "\t\t\t\$status = Write::asAccount( \$appData, \$request, (int) \$who[0]['id'], (string) \$who[1]['id'], static function() use ( &\$appData, \$who ): string {\n\n\t\t\t\treturn \\Nino\\Modules\\Members::askChange(", 'before-address', true ],
 		[ 'CrmPortal/Profile/Profile.php', "\t\t\t\$status = Write::asAccount( \$appData, \$request, (int) \$who[0]['id'], (string) \$who[1]['id'], static function() use ( &\$appData, \$who ): string {\n\n\t\t\t\treturn \\Nino\\Modules\\Members::confirmChange(", 'before-code', true ],
 		[ 'CrmPortal/Profile/Profile.php', "\t\t\t\$forgot = Write::asAccount( ", 'before-devices', true ],
-		[ 'CrmPortal/Profile/Profile.php', "\t\t\t\ttry {\n\t\t\t\t\t\$asked = Write::inAccount( ", 'before-box', true ],
+		[ 'CrmPortal/Profile/Profile.php', "\t\t\t\t\ttry {\n\t\t\t\t\t\t\$asked = Write::inAccount( ", 'before-box', true ],
 		[ 'CrmPortal/Accounts/Accounts.php', "\t\t\t\t\treturn \$made;\n\t\t\t\t}, static function( mixed \$made )", 'in-invite', true ],
 		[ 'CrmPortal/Mail/Mail.php', "\t\t\t\$kept = [];\n\n\t\t\ttry {\n\t\t\t\tDb::transaction(", 'before-catch-up', true ],
 		[ 'CrmPortal/Erasure/Erasure.php', "\t\t\t\$gone = \\Nino\\Modules\\Members::removeGroups( \$appData, static fn( string \$each ): bool => \$each === \$group );\n", 'after-remove-groups' ],
@@ -345,7 +345,7 @@ function ptServe( string $where, ?array &$session, string $uri, string $method =
  *	@param		mixed			$data
  *	@param		array 		$o						token (null: the token of the session; '' none), set, hook
  *
- *	@return 	array											[ status, body, the app data of the request ]
+ *	@return 	array											[ status, body, the app data of the request, the request ]
  */
 function ptPost( string $where, ?array $session, string $action, mixed $data = [], array $o = [] ): array {
 
@@ -392,7 +392,7 @@ function ptPost( string $where, ?array $session, string $action, mixed $data = [
 	$body = $request['/nino/http/response']['body'] ?? null;
 	$body = is_array( $body ) === true ? json_decode( (string) json_encode( $body ), true ) : $body;
 
-	return [ (int) $request['/nino/http/response']['statusCode'], $body, $a ];
+	return [ (int) $request['/nino/http/response']['statusCode'], $body, $a, $request ];
 }
 
 /**
@@ -2987,10 +2987,10 @@ touch( $signals. '/release-in-invite' );
 $busyDone = $finish( $busyWorker );
 check( 'a deletion of another client that waits for a write transaction of the portal for longer than the connection waits is the 503 crm_busy and deletes nothing, and the transaction that was held is done once it is let go',
 	[ $busyAnswer, $otherStays, $busyDone['result'] ?? '', (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM client_accounts WHERE client_id = :c', [ 'c' => $hc['id'] ] )[0]['n'] ] === [ '503 crm_busy', 1, 'ok', 2 ] );
-check( 'the message of the owner to a client and an invitation, that wait for such a transaction, are the 503 crm_busy as the core answers it - not "the client is not there" and not a failure of the database - and the client has none of them',
-	$busyApi === [ '503 crm_busy', '503 crm_busy' ] && ptRows( $race, 'SELECT COUNT(*) AS n FROM portal_messages WHERE client_id = :c AND text = :t', [ 'c' => $bc['id'], 't' => 'Another text, while busy' ] )[0]['n'] === 0 );
-check( 'the two actions of the owner that write in Members and in the database - the sign-in address with the address of the client, and the removal of an account - that wait for such a transaction are the 503 crm_busy and have done nothing, in Members as well: the address of the account and of the client are as they were, the account is there and its row',
-	$busyOwner === [ '503 crm_busy', '503 crm_busy' ] && $ownerAfter === $ownerBefore && $ownerBefore['row'] === 1 && $ownerBefore['removable'] !== null );
+check( 'the message of the owner to a client and an invitation, that wait for such a transaction, are the 503 crm_busy_unsure as the core answers an action that writes - not "the client is not there" and not a failure of the database - and the client has none of them',
+	$busyApi === [ '503 crm_busy_unsure', '503 crm_busy_unsure' ] && ptRows( $race, 'SELECT COUNT(*) AS n FROM portal_messages WHERE client_id = :c AND text = :t', [ 'c' => $bc['id'], 't' => 'Another text, while busy' ] )[0]['n'] === 0 );
+check( 'the two actions of the owner that write in Members and in the database - the sign-in address with the address of the client, and the removal of an account - that wait for such a transaction are the 503 crm_busy_unsure and have done nothing, in Members as well: the address of the account and of the client are as they were, the account is there and its row',
+	$busyOwner === [ '503 crm_busy_unsure', '503 crm_busy_unsure' ] && $ownerAfter === $ownerBefore && $ownerBefore['row'] === 1 && $ownerBefore['removable'] !== null );
 check( 'every form of the portal - the report of a problem, the message put away, the language, the welcome, the devices, the sign-in address, its code and the data - that waits for such a transaction is the 503 with Retry-After and the words that the post is to be sent once more, not the 404 of a page that is not there, not an exception',
 	array_values( array_unique( array_map( static fn( array $one ): string => json_encode( $one ) ?: '', $busyForms ) ) ) === [ json_encode( [ 503, '5', true ] ) ] && count( $busyForms ) === 8 );
 check( '...in the language of the account that posts - the words of the project in English for an account that chose English, in German for the one that chose none - and the two words are said in two languages',
@@ -3057,8 +3057,185 @@ $spoken = $withReader( static function() use ( $race, &$sessionOf ): array {
 check( 'a form that writes in the database - the language - while a reader holds the file: the COMMIT is refused, nothing is kept and the answer says so - 503 with Retry-After',
 	$spoken === [ 503, '5' ] && $readerLocale() === $languageBefore && ninoWarnings() === [] );
 
+// A lock that stops the read that follows the COMMIT of an action is no "nothing was changed": the invitation and the change of the sign-in address have written the account when the mail asks Members for its language, and another
+// process that holds the file from then on makes that read throw. A hook of the language of the mail, heard before the package's own, starts a real second process that takes the whole file and holds it; the answer is the 503 crm_busy_unsure
+// with Retry-After and what was written stays written. The same file for an action that only reads is the 503 crm_busy
+[ $lw, $ls ] = ptWorld( 'portal-aftercommit' );
+$lAdmin = $ls['admin@example.org'];
+$lFile = ptAsk( $lw, static fn( array &$a ): string => \Nino\Filesystem::path( $a, '/data/crm.sqlite' ) );
+is_dir( $signals ) === true || mkdir( $signals, 0755, true );
+$lHold = static function( string $name, string $action, array $data, string $hook = '/members/language' ) use ( $lw, $lAdmin, $lFile, $signals ): array {
+
+	$ready = $signals. '/after-'. $name. '-ready';
+	$release = $signals. '/after-'. $name. '-release';
+	$state = [ 'proc' => null, 'pipes' => [] ];
+	$code = '[ , $file, $ready, $release ] = $argv; $p = new PDO( "sqlite:". $file ); $p->exec( "PRAGMA busy_timeout = 20000" ); $p->exec( "BEGIN EXCLUSIVE" ); touch( $ready ); while( is_file( $release ) === false ) usleep( 500 ); $p->exec( "ROLLBACK" );';
+	$o = [ 'hook' => static function( array &$a ) use ( $code, $ready, $release, $lFile, $hook, &$state ): void {
+		\Nino\Callbacks::registerCallback( $a, $hook, static function( array &$appData, mixed &$ask ) use ( $code, $ready, $release, $lFile, &$state ): void {
+
+			if( $state['proc'] !== null )
+				return;
+
+			$state['proc'] = proc_open( [ PHP_BINARY, '-r', $code, $lFile, $ready, $release ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $state['pipes'] );
+
+			for( $until = microtime( true ) + 60; microtime( true ) < $until && is_file( $ready ) === false; )
+				usleep( 1000 );
+		}, 0 );
+	} ];
+
+	try {
+		[ $status, $body, , $request ] = ptPost( $lw, $lAdmin, $action, $data, $o );
+	}
+	finally {
+		touch( $release );
+
+		if( $state['proc'] !== null ) {
+			stream_get_contents( $state['pipes'][1] );
+			proc_close( $state['proc'] );
+		}
+	}
+
+	return [ $status. ' '. ( is_array( $body ) === true ? (string) ( $body['code'] ?? '-' ) : '-' ), (string) ( $request['/nino/http/response']['header']['Retry-After'] ?? '' ), $state['proc'] !== null ];
+};
+$lClient = ptClient( $lw, [ 'company' => 'After Co', 'email' => 'after@client.example' ] );
+$lInvite = $lHold( 'invite', 'crm-portal/invite', [ 'id' => (string) $lClient['id'], 'email' => 'after.invited@client.example', 'name' => 'After', 'notify' => true ] );
+$lInvited = [ count( ptRows( $lw, 'SELECT member_id FROM client_accounts WHERE client_id = :c', [ 'c' => $lClient['id'] ] ) ), count( array_filter( (array) ptAsk( $lw, static fn( array &$a ): array => \Nino\Modules\CrmPortal\Accounts::members( $a ) ), static fn( array $one ): bool => $one['email'] === 'after.invited@client.example' ) ) ];
+$lClient2 = ptClient( $lw, [ 'company' => 'After Two', 'email' => 'old.two@client.example' ] );
+[ $lAccount2 ] = ptMember( $lw, $lClient2, 'old.two@client.example', 'Two', false );
+$lMaster = $lHold( 'master', 'crm-portal/account-email', [ 'id' => (string) $lClient2['id'], 'member' => $lAccount2['id'], 'email' => 'new.two@client.example', 'master' => true ] );
+$lKept = [ (string) ptAsk( $lw, static fn( array &$a ): string => (string) ( \Nino\Modules\Crm\Clients::get( $a, (int) $lClient2['id'] )['email'] ?? '' ) ), (string) ptAsk( $lw, static fn( array &$a ): string => (string) ( \Nino\Modules\Members::account( $a, $lAccount2['id'] )['email'] ?? '' ) ) ];
+$lClient3 = ptClient( $lw, [ 'company' => 'After Three', 'email' => 'three@client.example' ] );
+[ $lAccount3 ] = ptMember( $lw, $lClient3, 'old.three@client.example', 'Three', false );
+$lPlain = $lHold( 'plain', 'crm-portal/account-email', [ 'id' => (string) $lClient3['id'], 'member' => $lAccount3['id'], 'email' => 'new.three@client.example' ] );
+$lPlainKept = (string) ptAsk( $lw, static fn( array &$a ): string => (string) ( \Nino\Modules\Members::account( $a, $lAccount3['id'] )['email'] ?? '' ) );
+
+
+// The actions that only read are crm_busy, "nothing was changed". The file is taken at the response hook of the endpoint, before the action runs: a file that is held before the request is answered by the host guard (a plain 503), which never reaches the action
+$lRead = [];
+
+foreach( [ 'crm-portal/accounts' => [ 'id' => (string) $lClient['id'] ], 'crm-portal/unlinked' => [], 'crm-portal/records' => [ 'id' => (string) $lClient['id'] ] ] as $action => $data )
+	$lRead[$action] = $lHold( 'read-'. basename( $action ), $action, $data, '/nino/http/response/POST://crm/api' );
+
+$lWarned = ninoWarnings();
+check( 'the accounts, the unlinked accounts and the records of a client, which only read, are the 503 crm_busy with Retry-After while another process holds the file', array_values( $lRead ) === array_fill( 0, 3, [ '503 crm_busy', '5', true ] ) );
+check( 'a held database that stops the read after the COMMIT of an invitation is the 503 crm_busy_unsure with Retry-After - the account and its row are written, and the answer does not say that nothing was changed',
+	$lInvite === [ '503 crm_busy_unsure', '5', true ] && $lInvited === [ 1, 1 ] );
+check( 'the change of the sign-in address of an account, with and without the address of the client, is the 503 crm_busy_unsure in the same case: the account has the new address, and so has the client where it was asked for',
+	$lMaster === [ '503 crm_busy_unsure', '5', true ] && $lKept === [ 'new.two@client.example', 'new.two@client.example' ] && $lPlain === [ '503 crm_busy_unsure', '5', true ] && $lPlainKept === 'new.three@client.example' && $lWarned === [] );
+
+// The form of the data of the portal: a lock that stops the read after the COMMIT of the change finds the data written, so the answer is the one of a form that was saved - not "the portal has kept nothing of this". The core tells the place
+// ('./crm/clients/at'), and a real second process takes the whole file there; what follows the write (the mail to the owner) is not done, and the package says so in a warning
+$lClient4 = ptClient( $lw, [ 'company' => 'Form Co', 'email' => 'form@client.example' ] );
+[ , $lMemberSession ] = ptMember( $lw, $lClient4, 'form.member@client.example', 'Form', true );
+$lReady = $signals. '/form-ready';
+$lRelease = $signals. '/form-release';
+$lFormProc = [ 'proc' => null, 'pipes' => [] ];
+$lFormCode = '[ , $file, $ready, $release ] = $argv; $p = new PDO( "sqlite:". $file ); $p->exec( "PRAGMA busy_timeout = 20000" ); $p->exec( "BEGIN EXCLUSIVE" ); touch( $ready ); while( is_file( $release ) === false ) usleep( 500 ); $p->exec( "ROLLBACK" );';
+$lFormAt = static function( string $place ) use ( $lFormCode, $lFile, $lReady, $lRelease, &$lFormProc ): void {
+
+	if( $place !== 'written' || $lFormProc['proc'] !== null )
+		return;
+
+	$lFormProc['proc'] = proc_open( [ PHP_BINARY, '-r', $lFormCode, $lFile, $lReady, $lRelease ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $lFormProc['pipes'] );
+
+	for( $until = microtime( true ) + 60; microtime( true ) < $until && is_file( $lReady ) === false; )
+		usleep( 1000 );
+};
+ninoWarnings();
+
+try {
+	$lForm = ptServe( $lw, $lMemberSession, '/.crm/portal/data', 'POST', [ 'company' => 'Form Held Co', 'street' => 'Held Street 1', 'zip' => '80331', 'city' => 'Heldcity', 'country' => 'DE' ], [ 'set' => [ './crm/clients/at' => $lFormAt ] ] );
+}
+finally {
+	touch( $lRelease );
+
+	if( $lFormProc['proc'] !== null ) {
+		stream_get_contents( $lFormProc['pipes'][1] );
+		proc_close( $lFormProc['proc'] );
+	}
+}
+
+$lFormWarned = ninoWarnings();
+$lFormRow = ptRows( $lw, 'SELECT company, city FROM clients WHERE id = :c', [ 'c' => $lClient4['id'] ] )[0] ?? [];
+check( 'the form of the data, whose change is committed when a held database stops the read after it, is answered as saved - the redirect with state=saved, not the 503 that says nothing was kept - and the data are what was posted',
+	$lFormProc['proc'] !== null && $lForm[0] === 303 && str_contains( (string) ( $lForm[1]['Location'] ?? '' ), 'state=saved' ) === true && $lFormRow === [ 'company' => 'Form Held Co', 'city' => 'Heldcity' ] );
+check( '...and the package says in one warning that what follows the write, the mail to the owner, is not made',
+	count( $lFormWarned ) === 1 && str_contains( (string) $lFormWarned[0], 'the mail to the owner is not made' ) === true );
+
+// The boundary of the form of the data the other way: a reader of another process that holds the file at the COMMIT of the change makes the COMMIT fail, nothing is written, and the answer is the 503 that says so - not saved. The reader
+// is taken at the place before the COMMIT that the core tells ('./crm/clients/at', 'commit')
+$lClient5 = ptClient( $lw, [ 'company' => 'Refused Co', 'email' => 'refused@client.example' ] );
+[ , $lRefusedSession ] = ptMember( $lw, $lClient5, 'refused.member@client.example', 'Refused', true );
+$lRefused = [ 'proc' => null, 'pipes' => [] ];
+$lRefusedCode = '[ , $file, $ready, $release ] = $argv; $p = new PDO( "sqlite:". $file ); $p->exec( "BEGIN" ); $p->query( "SELECT COUNT(*) FROM clients" )->fetchAll(); touch( $ready ); while( is_file( $release ) === false ) usleep( 500 ); $p->exec( "ROLLBACK" );';
+$lRefusedAt = static function( string $place ) use ( $lRefusedCode, $lFile, $signals, &$lRefused ): void {
+
+	if( $place !== 'commit' || $lRefused['proc'] !== null )
+		return;
+
+	$lRefused['proc'] = proc_open( [ PHP_BINARY, '-r', $lRefusedCode, $lFile, $signals. '/refused-ready', $signals. '/refused-release' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $lRefused['pipes'] );
+
+	for( $until = microtime( true ) + 60; microtime( true ) < $until && is_file( $signals. '/refused-ready' ) === false; )
+		usleep( 1000 );
+};
+ninoWarnings();
+
+try {
+	$lRefusedForm = ptServe( $lw, $lRefusedSession, '/.crm/portal/data', 'POST', [ 'company' => 'Refused Changed Co', 'street' => 'Refused Street 1', 'zip' => '80331', 'city' => 'Refusedcity', 'country' => 'DE' ], [ 'set' => [ './crm/clients/at' => $lRefusedAt ] ] );
+}
+finally {
+	touch( $signals. '/refused-release' );
+
+	if( $lRefused['proc'] !== null ) {
+		stream_get_contents( $lRefused['pipes'][1] );
+		proc_close( $lRefused['proc'] );
+	}
+}
+
+ninoWarnings();
+$lRefusedRow = ptRows( $lw, 'SELECT company FROM clients WHERE id = :c', [ 'c' => $lClient5['id'] ] )[0] ?? [];
+check( 'the form of the data whose COMMIT a reader of another process refuses is the 503 with Retry-After - not the redirect with state=saved - and the data are as they were',
+	$lRefused['proc'] !== null && $lRefusedForm[0] === 503 && ( $lRefusedForm[1]['Retry-After'] ?? '' ) === '5' && $lRefusedRow === [ 'company' => 'Refused Co' ] );
+
+// A lock that comes after the change is done - while the packages are told of it, before the steps that follow it (the mail to the owner, the next step of the gate) read the database - is answered as saved as well, with a warning,
+// and not as a failure. The whole file is taken by a real second process from a listener of the change
+$lClient6 = ptClient( $lw, [ 'company' => 'Late Co', 'email' => 'late@client.example' ] );
+[ , $lLateSession ] = ptMember( $lw, $lClient6, 'late.member@client.example', 'Late', true );
+$lLate = [ 'proc' => null, 'pipes' => [] ];
+$lLateHook = static function( array &$a ) use ( $lFormCode, $lFile, $signals, &$lLate ): void {
+	\Nino\Callbacks::registerCallback( $a, \Nino\Modules\Crm\Clients::CHANGED, static function( array &$appData, mixed &$told ) use ( $lFormCode, $lFile, $signals, &$lLate ): void {
+
+		if( $lLate['proc'] !== null )
+			return;
+
+		$lLate['proc'] = proc_open( [ PHP_BINARY, '-r', $lFormCode, $lFile, $signals. '/late-ready', $signals. '/late-release' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $lLate['pipes'] );
+
+		for( $until = microtime( true ) + 60; microtime( true ) < $until && is_file( $signals. '/late-ready' ) === false; )
+			usleep( 1000 );
+	}, 0 );
+};
+ninoWarnings();
+
+try {
+	$lLateForm = ptServe( $lw, $lLateSession, '/.crm/portal/data', 'POST', [ 'company' => 'Late Changed Co', 'street' => 'Late Street 1', 'zip' => '80331', 'city' => 'Latecity', 'country' => 'DE' ], [ 'hook' => $lLateHook ] );
+}
+finally {
+	touch( $signals. '/late-release' );
+
+	if( $lLate['proc'] !== null ) {
+		stream_get_contents( $lLate['pipes'][1] );
+		proc_close( $lLate['proc'] );
+	}
+}
+
+$lLateWarned = ninoWarnings();
+$lLateRow = ptRows( $lw, 'SELECT company FROM clients WHERE id = :c', [ 'c' => $lClient6['id'] ] )[0] ?? [];
+check( 'the form of the data whose change is done when another process takes the file, before the steps that follow it read the database, is answered as saved with one warning - not a failure - and the data are what was posted',
+	$lLate['proc'] !== null && $lLateForm[0] === 303 && str_contains( (string) ( $lLateForm[1]['Location'] ?? '' ), 'state=saved' ) === true && $lLateRow === [ 'company' => 'Late Changed Co' ]
+	&& count( $lLateWarned ) === 1 && str_contains( (string) $lLateWarned[0], 'held for what follows' ) === true );
+
 // A failure of the database that is no lock is no busy database: the lock of another process is the one that is answered 503 - a table that is gone, a key that is refused, a text that is no failure are not
-check( 'only the lock of another process is a busy database: the codes busy and locked of SQLite are, a failure of the database with another code, a failure that is no failure of the database and one that has no code are not', ( static function(): bool {
+check( 'only the lock of another process is a busy database: the codes busy and locked of SQLite are, and the extended codes of them (busy recovery, busy snapshot, locked in a shared cache) are the code they extend, a failure of the database with another code - an extended code of another primary code among them -, a failure that is no failure of the database and one that has no code are not', ( static function(): bool {
 
 	$of = static function( int $code ): \PDOException {
 
@@ -3069,6 +3246,7 @@ check( 'only the lock of another process is a busy database: the codes busy and 
 	};
 
 	return \Nino\Modules\CrmPortal\Write::busy( $of( 5 ) ) === true && \Nino\Modules\CrmPortal\Write::busy( $of( 6 ) ) === true && \Nino\Modules\CrmPortal\Write::busy( $of( 1 ) ) === false && \Nino\Modules\CrmPortal\Write::busy( $of( 19 ) ) === false
+		&& \Nino\Modules\CrmPortal\Write::busy( $of( 261 ) ) === true && \Nino\Modules\CrmPortal\Write::busy( $of( 517 ) ) === true && \Nino\Modules\CrmPortal\Write::busy( $of( 262 ) ) === true && \Nino\Modules\CrmPortal\Write::busy( $of( 266 ) ) === false && \Nino\Modules\CrmPortal\Write::busy( $of( 1299 ) ) === false
 		&& \Nino\Modules\CrmPortal\Write::busy( new \PDOException( 'no code' ) ) === false && \Nino\Modules\CrmPortal\Write::busy( new \LogicException( 'no failure of the database' ) ) === false;
 } )() );
 

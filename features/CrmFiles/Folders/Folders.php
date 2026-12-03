@@ -250,7 +250,7 @@ namespace Nino\Modules\CrmFiles {
 
 				// A lock that was not got - another process holds the file longer than the core waits (SQLITE_BUSY, SQLITE_LOCKED) - is no row that was written: nothing names the folder, and it is deleted where it is empty. Any other failure of the database is
 				// the caller's, and the folder stays: whether the row was kept is not known
-				if( in_array( (int) ( $e->errorInfo[1] ?? 0 ) & 0xFF, [ 5, 6 ], true ) === true ) {
+				if( Db::occupied( $e ) === true ) {
 					self::drop( $appData, $folder );
 
 					return 'busy';

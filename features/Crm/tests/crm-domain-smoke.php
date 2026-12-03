@@ -6396,6 +6396,169 @@ check( 'a project that is deleted while the file is held by another process - a 
 
 	return $status === 503 && ( $body['code'] ?? '' ) === 'crm_busy' && ( $request['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && \Nino\Modules\Crm\Projects::get( $a, $m['p3'] ) !== null && $rowsOf( $a, $m['p3'] ) === $was && $was[0] > 0 && $was[1] > 0 && $was[2] > 0;
 } )() );
+// The same file on the other ways to the same question: a file that is no database is the failure of the database - not a busy one, which asks for another try that will not help - for the veto of the kernel that the Elements panel meets,
+// for the clearing of the rows of projects that are gone, and for the test phase, which asks the register of the packages of a file that no connection of the process is open on. The file is overwritten in place and put back after each
+[ $fouled2, $fouled2Where, $fouled2App, $fouled2Made ] = domFilled( 'dropfoulpanel' );
+$fouled2File = \Nino\Filesystem::path( $fouled2App, \Nino\Modules\Crm\Db::FILE );
+$fouled2Bytes = (string) file_get_contents( $fouled2File );
+$fouled2Rows = [ domCount( $fouled2App, 'tasks', 'project = \''. $fouled2Made['p3']. '\'' ), domCount( $fouled2App, 'logbook', 'project = \''. $fouled2Made['p3']. '\'' ) ];
+$fouled2Words = [ 'busy' => \Nino\Modules\Crm\Surface\Texts::word( $fouled2App, 'veto.busy' ), 'database' => \Nino\Modules\Crm\Surface\Texts::word( $fouled2App, 'veto.database' ) ];
+
+try {
+	file_put_contents( $fouled2File, str_repeat( 'not a database. ', 1024 ) );
+	$_POST = [ 'action' => 'elements/delete', 'data' => json_encode( [ 'type' => 'crm-projects', 'uri' => $fouled2Made['p3'], 'locale' => '*' ] ) ];
+	$fouled2Panel = [ '/nino/http/response' => [ 'statusCode' => 200 ] ];
+	$fouled2Said = ninoErrors( static function() use ( &$fouled2App, &$fouled2Panel ): void { \Nino\Modules\Elements\Admin::apiDelete( $fouled2App, $fouled2Panel ); } );
+	$_POST = [];
+	$fouled2Sweep = null;
+
+	try {
+		\Nino\Modules\Crm\Projects::sweep( $fouled2App );
+	}
+	catch( \PDOException $e ) {
+		$fouled2Sweep = \Nino\Modules\Crm\Db::occupied( $e );
+	}
+}
+finally {
+	$_POST = [];
+	file_put_contents( $fouled2File, $fouled2Bytes );
+}
+
+$fouled2Said = implode( ' ', array_column( $fouled2Said, 1 ) ). ' '. (string) ( $fouled2Panel['/nino/http/response']['body']['error'] ?? '' );
+check( 'a project that the Elements panel deletes while the file is not a database is vetoed with the sentence of the failure of the database, not the one of a busy CRM, and the project and its rows stay', (int) $fouled2Panel['/nino/http/response']['statusCode'] !== 200
+	&& str_contains( $fouled2Said, $fouled2Words['database'] ) === true && str_contains( $fouled2Said, $fouled2Words['busy'] ) === false && $fouled2Words['database'] !== $fouled2Words['busy'] && $fouled2Words['database'] !== 'veto.database'
+	&& \Nino\Modules\Crm\Projects::get( $fouled2App, $fouled2Made['p3'] ) !== null && [ domCount( $fouled2App, 'tasks', 'project = \''. $fouled2Made['p3']. '\'' ), domCount( $fouled2App, 'logbook', 'project = \''. $fouled2Made['p3']. '\'' ) ] === $fouled2Rows );
+check( 'the clearing of the rows of projects that are gone meets a file that is not a database as the failure of the database - it throws what the action answers 500 - and not as the lock of another process, which is the answer busy', $fouled2Sweep === false );
+
+check( 'the test phase over a file that is not a database, and no connection of the process on it, is the 500 crm_database - not the 503 crm_busy, which asks for another try - with no Retry-After, and no client is deleted', ( static function() use ( &$fouled2App, $fouled2File, $fouled2Bytes ): bool {
+	$clients = domCount( $fouled2App, 'clients' );
+	\Nino\Modules\Crm\Db::close( $fouled2App );
+
+	try {
+		file_put_contents( $fouled2File, str_repeat( 'not a database. ', 1024 ) );
+		[ $status, $body, $request ] = domPost( $fouled2App, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	}
+	finally {
+		file_put_contents( $fouled2File, $fouled2Bytes );
+		\Nino\Modules\Crm\Db::close( $fouled2App );
+	}
+
+	ninoWarnings();
+
+	return $status === 500 && ( $body['code'] ?? '' ) === 'crm_database' && isset( $request['/nino/http/response']['header']['Retry-After'] ) === false && domCount( $fouled2App, 'clients' ) === $clients && $clients === 3;
+} )() );
+
+// The clearing of the rows of projects that are gone is one transaction for each project. A lock that stops it after the first project is cleared is no "nothing was changed": the test phase answers 503 crm_busy_unsure there, and the
+// rows of the first project are gone, the second one's stay. A file that fails for another reason at that place is thrown, which the action answers 500 crm_database. The place is the hook REMOVED, heard after the rows of a project are gone
+$strays = static function( string $name ): array {
+
+	[ $project, $where, $a, $m ] = domFilled( $name );
+
+	foreach( [ '99991', '99992' ] as $id )
+		\Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO tasks ( project, text, position, created_at, updated_at ) VALUES ( :id, \'orphan\', 1, \'2026-01-01T00:00:00Z\', \'2026-01-01T00:00:00Z\' )', [ 'id' => $id ] );
+
+	ninoWarnings();
+
+	return [ $a, \Nino\Filesystem::path( $a, \Nino\Modules\Crm\Db::FILE ) ];
+};
+$strayRows = static fn( array &$request ): array => [ domCount( $request, 'tasks', 'project = \'99991\'' ), domCount( $request, 'tasks', 'project = \'99992\'' ), domCount( $request, 'clients' ) ];
+[ $stopApp, $stopFile ] = $strays( 'sweepstop' );
+$stopHolder = [ 'held' => null ];
+\Nino\Callbacks::registerCallback( $stopApp, \Nino\Modules\Crm\Projects::REMOVED, static function( array &$appData, mixed &$told ) use ( $stopFile, &$stopHolder ): void {
+
+	if( $stopHolder['held'] === null )
+		$stopHolder['held'] = domHold( $stopFile, '$db->exec( "BEGIN EXCLUSIVE" );' );
+}, 0 );
+
+try {
+	[ $stopStatus, $stopBody, $stopRequest ] = domPost( $stopApp, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+}
+finally {
+	if( $stopHolder['held'] !== null )
+		domRelease( $stopHolder['held'] );
+}
+
+ninoWarnings();
+check( 'the test phase whose lock stops the clearing of the rows of projects that are gone after the first one is cleared is the 503 crm_busy_unsure with Retry-After - not crm_busy, which says that nothing was changed -, and no client is deleted',
+	$stopHolder['held'] !== null && $stopStatus === 503 && ( $stopBody['code'] ?? '' ) === 'crm_busy_unsure' && ( $stopRequest['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && $strayRows( $stopApp ) === [ 0, 1, 3 ] );
+
+[ $stopApp3, $stopFile3 ] = $strays( 'sweepdelete' );
+$stopHolder3 = [ 'held' => null ];
+\Nino\Callbacks::registerCallback( $stopApp3, \Nino\Modules\Crm\Projects::REMOVED, static function( array &$appData, mixed &$told ) use ( $stopFile3, &$stopHolder3 ): void {
+
+	if( $stopHolder3['held'] === null )
+		$stopHolder3['held'] = domHold( $stopFile3, '$db->exec( "BEGIN EXCLUSIVE" );' );
+}, 0 );
+
+try {
+	[ $stopStatus3, $stopBody3, $stopRequest3 ] = domPost( $stopApp3, 'crm-clients/delete', [ 'id' => 3, 'confirm' => (string) \Nino\Modules\Crm\Clients::get( $stopApp3, 3 )['number'] ] );
+}
+finally {
+	if( $stopHolder3['held'] !== null )
+		domRelease( $stopHolder3['held'] );
+}
+
+ninoWarnings();
+check( 'the deletion of a client whose lock stops the clearing of the rows of projects that are gone after the first one is cleared is the 503 crm_busy_unsure with Retry-After, and the client is not deleted',
+	$stopHolder3['held'] !== null && $stopStatus3 === 503 && ( $stopBody3['code'] ?? '' ) === 'crm_busy_unsure' && ( $stopRequest3['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && $strayRows( $stopApp3 ) === [ 0, 1, 3 ] );
+
+[ $stopApp2, $stopFile2 ] = $strays( 'sweepfoul' );
+$stopBytes = (string) file_get_contents( $stopFile2 );
+\Nino\Callbacks::registerCallback( $stopApp2, \Nino\Modules\Crm\Projects::REMOVED, static function( array &$appData, mixed &$told ) use ( $stopFile2 ): void {
+	file_put_contents( $stopFile2, str_repeat( 'not a database. ', 1024 ) );
+}, 0 );
+
+try {
+	$stopThrown = null;
+
+	try {
+		\Nino\Modules\Crm\Projects::sweep( $stopApp2 );
+	}
+	catch( \PDOException $e ) {
+		$stopThrown = \Nino\Modules\Crm\Db::occupied( $e );
+	}
+}
+finally {
+	file_put_contents( $stopFile2, $stopBytes );
+}
+
+ninoWarnings();
+check( 'a file that is no database where the clearing of the next project is asked for is thrown by sweep() as the failure of the database - not answered busy, which is the lock of another process -', $stopThrown === false );
+
+// The rows of one project go in one transaction: a statement that fails after the first rows of the project are deleted takes those back. The failure is a trigger that refuses the deletion of the tasks of the first project,
+// which dropRows() deletes after its state
+[ $atomApp, $atomFile ] = $strays( 'sweepatom' );
+\Nino\Modules\Crm\Db::exec( $atomApp, 'INSERT INTO project_states ( project, phase ) VALUES ( \'99991\', \'\' )' );
+\Nino\Modules\Crm\Db::exec( $atomApp, 'CREATE TRIGGER sweep_atom BEFORE DELETE ON tasks WHEN old.project = \'99991\' BEGIN SELECT RAISE( ABORT, \'refused\' ); END' );
+[ $atomStatus, $atomBody ] = domPost( $atomApp, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+ninoWarnings();
+check( 'a clearing of the rows of a project that is gone whose deletion of the tasks fails keeps the state of the project as well - the rows of one project go or stay together -, and the test phase is the 500 crm_database',
+	$atomStatus === 500 && ( $atomBody['code'] ?? '' ) === 'crm_database' && domCount( $atomApp, 'project_states', 'project = \'99991\'' ) === 1 && $strayRows( $atomApp ) === [ 1, 1, 3 ] );
+
+// A file that fails for another reason than a lock is the failure of the database, not a busy one: the file is overwritten in place - the inode and the open connection stay - at the place where the core is about to ask for its write lock (the
+// header of the file is read when the lock is taken, and what stands there is no database any more). Measured: SQLite answers the BEGIN IMMEDIATE with code 26 (SQLITE_NOTADB), not 5 or 6
+[ $fouled, $fouledWhere, $fouledApp, $fouledMade ] = domFilled( 'dropfoul' );
+$fouledRows = [ domCount( $fouledApp, 'tasks', 'project = \''. $fouledMade['p3']. '\'' ), domCount( $fouledApp, 'logbook', 'project = \''. $fouledMade['p3']. '\'' ) ];
+check( 'a project that is deleted while the file is not a database is the 500 crm_database of the core - not the 503 crm_busy, which says that a later try may go through - with no Retry-After, and the element is not touched', ( static function() use ( &$fouledApp, $fouledMade, $fouledRows ): bool {
+	$file = \Nino\Filesystem::path( $fouledApp, \Nino\Modules\Crm\Db::FILE );
+	$bytes = (string) file_get_contents( $file );
+	$fouledApp['./crm/values/at'] = static function( string $place ) use ( $file ): void {
+		file_put_contents( $file, str_repeat( 'not a database. ', 1024 ) );
+	};
+
+	try {
+		[ $status, $body, $request ] = domPost( $fouledApp, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $fouledMade['p3'], 'locale' => '*' ] );
+	}
+	finally {
+		// The file as it was, in place
+		file_put_contents( $file, $bytes );
+		unset( $fouledApp['./crm/values/at'] );
+	}
+
+	$warned = ninoWarnings();
+
+	return $status === 500 && ( $body['code'] ?? '' ) === 'crm_database' && isset( $request['/nino/http/response']['header']['Retry-After'] ) === false && $warned === [] && \Nino\Modules\Crm\Projects::get( $fouledApp, $fouledMade['p3'] ) !== null && [ domCount( $fouledApp, 'tasks', 'project = \''. $fouledMade['p3']. '\'' ), domCount( $fouledApp, 'logbook', 'project = \''. $fouledMade['p3']. '\'' ) ] === $fouledRows && $fouledRows[0] > 0 && $fouledRows[1] > 0;
+} )() );
 check( 'the workbench\'s own panel of the elements is no other way round: it deletes the element where the file is held by another process - a process of its own - and the listener of the kernel refuses with the sentence of the core in the language of the request: the element is there, and so are its rows', ( static function() use ( &$a, $m, $rowsOf, $was, $where ): bool {
 	$ready = $where. '/panel-ready';
 	$release = $where. '/panel-release';
@@ -7204,6 +7367,41 @@ check( 'a row of the run that cannot be read gives the owner a way out: the pres
 
 	return domSaw( $plain === 409 && ( $plainBody['code'] ?? '' ) === 'crm_wipe_journal' && $still[1] === $all && $status === 500 && $gone[0] === 0 && $gone[1] === 1 && $left !== [] && array_unique( $left ) === [ 'K-0001' ] && str_contains( $warned, 'thrown away' ) === true
 		&& str_contains( $log, 'Threw away the row of the run' ) === true && $final === 200 && domCount( $b, 'clients' ) === 0, [ $plain, $still, $status, $left, $gone, $warned ] );
+} )() );
+
+// The owner's press that throws away a row of the run that cannot be read has written the new row when a lock stops it: the answer is crm_busy_unsure, not crm_busy, which says that nothing was changed. The lock is taken where the
+// warning of the throw-away is raised, after the new row is written and before it is read back
+check( 'a press with discard whose lock comes after the row of the run that cannot be read is replaced is the 503 crm_busy_unsure with Retry-After, the new row stays and no client is deleted', ( static function(): bool {
+
+	[ , , $d ] = domFilled( 'wipe-discard-held' );
+	\Nino\Modules\Crm\Db::exec( $d, 'INSERT INTO settings ( key, value ) VALUES ( \'wiping.run\', \'{half\' ) ON CONFLICT( key ) DO UPDATE SET value = excluded.value' );
+	$clients = domCount( $d, 'clients' );
+	$file = \Nino\Filesystem::path( $d, \Nino\Modules\Crm\Db::FILE );
+	$holder = [ 'held' => null ];
+	$before = null;
+	$before = set_error_handler( static function( int $level, string $message ) use ( $file, &$holder, &$before ): bool {
+
+		if( $holder['held'] === null && str_contains( $message, 'thrown away by the owner' ) === true )
+			$holder['held'] = domHold( $file, '$db->exec( "BEGIN EXCLUSIVE" );' );
+
+		return $before === null ? false : (bool) $before( $level, $message );
+	} );
+
+	try {
+		[ $status, $body, $request ] = domPost( $d, 'crm/wipe', [ 'confirm' => 'LÖSCHEN', 'discard' => true ] );
+	}
+	finally {
+		restore_error_handler();
+
+		if( $holder['held'] !== null )
+			domRelease( $holder['held'] );
+	}
+
+	ninoWarnings();
+	$row = \Nino\Modules\Crm\Db::row( $d, 'SELECT value FROM settings WHERE key = \'wiping.run\'' );
+
+	return domSaw( $holder['held'] !== null && $status === 503 && ( $body['code'] ?? '' ) === 'crm_busy_unsure' && ( $request['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
+		&& is_array( json_decode( (string) ( $row['value'] ?? '' ), true ) ) === true && domCount( $d, 'clients' ) === $clients && $clients > 0, [ $status, $body, $row ] );
 } )() );
 
 // The gather of the deletion of a client runs in the transaction of the deletion: a save that another process makes for the client meanwhile waits for the lock and finds the client gone

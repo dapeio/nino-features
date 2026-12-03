@@ -52,6 +52,9 @@ namespace Nino\Modules\Crm {
 		// The key of the packages that were entered, in the app data of the request
 		private const string REGISTER = './crm/wipe/tables';
 
+		/**	Set in app data once the owner's press has replaced a row of the run that could not be read: an answer 'busy' that comes later in the request does not say that nothing was changed	*/
+		public const string REPLACED = './crm/wipe/replaced';
+
 		/**
 		 *	Enter what a package holds of the clients: the core deletes its own tables only, and a package that keeps rows of the clients in a table of its own says how they go. The description: package (the key of the feature that enters it, see Register::package()), key (the name of its step, and of its
 		 *	count where it has one: lower case letters, at most twenty, none of COUNTS), rows (a callable [ class, method ] ( array &$appData, callable $run ): int|void that deletes them - inside the transaction of the database step:
@@ -217,7 +220,7 @@ namespace Nino\Modules\Crm {
 		 *	@param		array 		&$appData
 		 *	@param		array|null	&$done					The counts so far, also where a step failed
 		 *
-		 *	@return 	array|string							The counts (keys() => how many went); or why not: busy (the database is held by another process and did not let go within Erasure::WAIT; nothing is deleted), stopped (the database step is done, or an earlier press did it, and another process holds the file for longer than the connection waits: the next press finishes the run), denied (the account may not), orphans (the data of a package that is gone is in the database), lock (another run holds it and did not let go), projects, or the key of a package whose leftover failed (step:<key>) - the database step is atomic, and a \PDOException is the database refusing, with nothing deleted
+		 *	@return 	array|string							The counts (keys() => how many went); or why not: busy (the database is held by another process and did not let go within Erasure::WAIT; no client is deleted, and the rows of projects that are gone may be cleared - Projects::CLEARED - or a row of the run that could not be read replaced - REPLACED), stopped (the database step is done, or an earlier press did it, and another process holds the file for longer than the connection waits: the next press finishes the run), denied (the account may not), orphans (the data of a package that is gone is in the database), lock (another run holds it and did not let go), projects, or the key of a package whose leftover failed (step:<key>) - the database step is atomic, and a \PDOException is the database refusing, with nothing deleted
 		 */
 		public static function run( array &$appData, ?array &$done = null, array $forget = [], bool $discard = false ): array|string {
 
@@ -310,6 +313,7 @@ namespace Nino\Modules\Crm {
 				if( self::keep( $appData, gmdate( 'Y-m-d\TH:i:s\Z' ), [ self::CORE => [ 'package' => 'crm', 'folder' => 'Crm', 'list' => [], 'dead' => true ] ] ) === false )
 					return 'journal';
 
+				$appData[self::REPLACED] = true;
 				trigger_error( 'Crm: the row of the run of the test phase could not be read and was thrown away by the owner', E_USER_WARNING );
 				self::said( $appData, 'Threw away the row of the run of the test phase that could not be read' );
 				$run = self::open( $appData );

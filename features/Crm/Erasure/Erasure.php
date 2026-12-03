@@ -158,7 +158,9 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											A list of package keys
+		 *	@return 	array|null								A list of package keys; null where another process holds the file and the register cannot be read
+		 *
+		 *	@throws		\PDOException							The file is damaged, not the core's or cannot be opened (Db::orphansKnown())
 		 */
 		public static function orphanKeys( array &$appData ): ?array {
 

@@ -1316,7 +1316,15 @@ cfAwait( $n7sig. '-held' );
 $n7download = cfPost( $n7w, 'crm-files/download', [ 'id' => $n7id, 'on' => true ] );
 $n7make = cfPost( $n7w, 'crm-files/folder-make', [ 'id' => $n7id ] );
 $n7told = [ 'project' => $n7id, 'posted' => [ 'crm-files' => [ 'folder' => true ] ], 'refusal' => null ];
-\Nino\Modules\CrmFiles\Folders::callbackAdded( $n7w, $n7told );
+
+// A lock that is not told as busy reaches here as the exception of the database: the pin below fails on it, and the holder is let go all the same
+try {
+	\Nino\Modules\CrmFiles\Folders::callbackAdded( $n7w, $n7told );
+}
+catch( \PDOException $e ) {
+	$n7told['refusal'] = [ 'status' => 0, 'code' => 'thrown' ];
+}
+
 touch( $n7sig. '-go' );
 fclose( $n7pipes[1] );
 fclose( $n7pipes[2] );

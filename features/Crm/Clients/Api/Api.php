@@ -187,7 +187,7 @@ namespace Nino\Modules\Crm\Clients {
 		 *	changed), or finish the deletion of one that stopped (number and confirm, the same number). The permission of the CRM is asked for by the endpoint and, before the number is read, the permission of every
 		 *	panel whose data goes (403 crm_clients_delete_perm). A client a package refuses is 409 with the code the package entered, one with a project another client names 409 crm_clients_delete_shared and one a package
 		 *	holds back 409 crm_clients_delete_held (a listener of the holds of the client that does not answer holds it back as well), one with a project that goes with it and that a package holds 409 crm_clients_delete_projects_held (found in the transaction of the deletion, nothing is changed); a step that stopped after the database is 500 crm_clients_delete_projects (the core's) or crm_clients_delete_step (a package's) and the same press finishes it, and a file that another process
-		 *	holds for longer than the connection waits is 503 crm_busy with Retry-After where nothing is deleted, and 503 crm_clients_delete_stopped where the client is deleted and the next press finishes the rest. The log names the
+		 *	holds for longer than the connection waits is 503 crm_busy with Retry-After where nothing is deleted (crm_busy_unsure where rows of projects that are gone were cleared before the lock stopped the run), and 503 crm_clients_delete_stopped where the client is deleted and the next press finishes the rest. The log names the
 		 *	number of the client, never a name or an address
 		 */
 		public static function apiDelete( array &$appData, array &$request ): void {
@@ -207,8 +207,7 @@ namespace Nino\Modules\Crm\Clients {
 					if( Erasure::held( $e ) === false )
 						throw $e;
 
-					\Nino\Http::fail( $request, 503, 'the database is held by another process', 'crm_busy' );
-					$request['/nino/http/response']['header']['Retry-After'] = '5';
+					Endpoint::busy( $request, isset( $appData[\Nino\Modules\Crm\Projects::CLEARED] ) === false );
 				}
 			} );
 		}
@@ -285,8 +284,7 @@ namespace Nino\Modules\Crm\Clients {
 				}
 
 				if( $done === 'busy' ) {
-					\Nino\Http::fail( $request, 503, 'the database is held by another process', 'crm_busy' );
-					$request['/nino/http/response']['header']['Retry-After'] = '5';
+					Endpoint::busy( $request, isset( $appData[\Nino\Modules\Crm\Projects::CLEARED] ) === false );
 					return;
 				}
 

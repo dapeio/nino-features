@@ -9,14 +9,13 @@ namespace Nino\Modules\CrmPortal\Accounts {
 	use Nino\Modules\CrmPortal\Accounts;
 	use Nino\Modules\CrmPortal\Gate;
 	use Nino\Modules\CrmPortal\Message;
-	use Nino\Modules\CrmPortal\Write;
 
 	/**
 	 *	Api		The actions of the portal behind the endpoint of the CRM, under the permission of the CRM: the accounts of the logins of a client in Members - made, invited, linked, sent a link again, switched off or on, renamed, given another
 	 *						sign-in address, signed out of every device and deleted from the card, so that the panel of Members need not be opened -, the message of the owner to a client, what the portal records of a client (the evidence), and the card of what
 	 *						the clients did in the portal. It calls the PHP interface of Members, never its files. A link that is shown and not mailed, and the sign-in address of an account, are the permission of Members as well (403 crm_portal_link_perm): the
 	 *						new address is where the next sign-in of the account goes, and a link that is shown signs in whoever has it. It validates what it is posted and answers the failures a person can cause with codes; the rules of the data are
-	 *						Accounts', the storage Db's. A database that another process holds longer than the connection waits is answered 503 crm_busy with Retry-After, as the core answers it, and any other failure of the database 500 with the code crm_database. Where Members is not on every action of an account is 409 crm_portal_members.
+	 *						Accounts', the storage Db's. A database that another process holds longer than the connection waits is answered 503 with Retry-After, as the core answers it - crm_busy for an action that only reads, crm_busy_unsure for one that writes -, and any other failure of the database 500 with the code crm_database. Where Members is not on every action of an account is 409 crm_portal_members.
 	 *
 	 *						What the portal adds to a client for the card and the list is no action: the hooks of the core ask it (Accounts::callbackView(), callbackViews()). A new client with the address of a first account is the form's of the package
 	 *						(packages.crm-portal of the save of the client, Accounts::callbackAdded()).
@@ -71,30 +70,19 @@ namespace Nino\Modules\CrmPortal\Accounts {
 		}
 
 		/**
-		 *	One action over the database, as the core runs one (Api::run()) with one thing said by this class: a database that another process holds longer than the connection waits is 503 crm_busy with Retry-After - "nothing was changed",
-		 *	which holds here because the writes of these actions run through Write::run(), whose transaction keeps all of a write or none of it (read, not pinned for each action) - and never "there is none" or a failure of the database. Another failure of the database is the core's: 500 crm_database
+		 *	One action over the database, as the core runs one (Api::run()): a database that another process holds longer than the connection waits is 503 with Retry-After, and never "there is none". An action that says $reads only reads: its answer
+		 *	is crm_busy, "nothing was changed". Every other is crm_busy_unsure, which does not say that: the write of these actions is one transaction that keeps all of it or none (Write::run()), but what comes after its COMMIT - the mail, which asks
+		 *	Members for the language of the account, the message to the old address - reads the database once more, and a lock that stops that read has found the account or the address written. Another failure of the database is the core's: 500 crm_database
 		 *
 		 *	@param		array 		&$request
 		 *	@param		callable	$run
+		 *	@param		bool			$reads					That the action writes nothing
 		 *
 		 *	@return 	void
 		 */
-		private static function run( array &$request, callable $run ): void {
+		private static function run( array &$request, callable $run, bool $reads = false ): void {
 
-			Endpoint::run( $request, static function() use ( &$request, $run ): void {
-
-				try {
-					$run();
-				}
-				catch( \PDOException $e ) {
-
-					if( Write::busy( $e ) === false )
-						throw $e;
-
-					\Nino\Http::fail( $request, 503, 'the database is held by another process', 'crm_busy' );
-					$request['/nino/http/response']['header']['Retry-After'] = '5';
-				}
-			} );
+			Endpoint::run( $request, $run, $reads );
 		}
 
 		/**
@@ -163,7 +151,7 @@ namespace Nino\Modules\CrmPortal\Accounts {
 
 				if( $client !== null )
 					\Nino\Http::ok( $request, [ 'accounts' => Accounts::accountsDetailed( $appData, (int) $client['id'] ) ] );
-			} );
+			}, true );
 		}
 
 		/**
@@ -184,7 +172,7 @@ namespace Nino\Modules\CrmPortal\Accounts {
 					return;
 
 				\Nino\Http::ok( $request, [ 'accounts' => array_map( static fn( array $account ): array => [ 'id' => $account['id'], 'email' => $account['email'], 'name' => $account['name'], 'group' => $account['group'] ], Accounts::unlinked( $appData ) ) ] );
-			} );
+			}, true );
 		}
 
 		/**
@@ -405,9 +393,9 @@ namespace Nino\Modules\CrmPortal\Accounts {
 				$email = trim( Values::string( $data, 'email' ) );
 				$master = ( $data['master'] ?? false ) === true;
 
-				// With the master the address of the client is written first, and the account of Members after it: the database is the one that waits for another process, so a lock that is not let go in time is a 503 crm_busy at a time when nothing is
-				// changed, in Members as well, and what the client's own address refuses (it is too long, it is none) is a refusal before the account is touched. An account whose address is taken by another is refused before the client is. What fails
-				// in Members after that - it is the write of the file - takes the address of the client back where it can, and the answer is the failure of the account
+				// With the master the address of the client is written first, in a transaction of its own, and the account of Members after it: a lock that stops the second step, or the read of the mail after it, finds the address of the client
+				// written, so the answer of a held database is crm_busy_unsure (run()), which does not say that nothing was changed. What the client's own address refuses (it is too long, it is none) is a refusal before the account is touched. An account
+				// whose address is taken by another is refused before the client is. What fails in Members after that - it is the write of the file - takes the address of the client back where it can, and the answer is the failure of the account
 				$old = (string) $client['email'];
 				$saved = [];
 				$new = mb_strtolower( $email, 'UTF-8' );
@@ -494,7 +482,7 @@ namespace Nino\Modules\CrmPortal\Accounts {
 		}
 
 		/**
-		 *	Delete an account in Members; its row goes with it (Members tells the portal), in the write transaction of the portal that is taken first: a database that is held is a 503 crm_busy with nothing deleted. The documents of the client and the requests of Sign are not touched
+		 *	Delete an account in Members; its row goes with it (Members tells the portal), in the write transaction of the portal that is taken first: a database that is held is a 503 crm_busy_unsure, as for every action of the owner that writes, and nothing is deleted. The documents of the client and the requests of Sign are not touched
 		 */
 		public static function apiAccountRemove( array &$appData, array &$request ): void {
 
@@ -587,7 +575,7 @@ namespace Nino\Modules\CrmPortal\Accounts {
 				usort( $records, static fn( array $a, array $b ): int => $b['id'] <=> $a['id'] );
 
 				\Nino\Http::ok( $request, [ 'records' => $records ] );
-			} );
+			}, true );
 		}
 
 		/**

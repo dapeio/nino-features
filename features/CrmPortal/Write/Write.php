@@ -29,7 +29,7 @@ namespace Nino\Modules\CrmPortal {
 	 *								and what was begun for it writes nothing. The id of a client is given once (Clients::add() takes it from the sequences), so a client that is made after the deletion is never the one this request began for.
 	 *
 	 *								The cost: while the transaction is open every other writer of the CRM waits for it, up to the time the connection waits for a lock (five seconds, Db::BUSY). What the one that waited answers is the answer of a busy
-	 *								database and never "there is none": a deletion of a client 503 crm_busy with Retry-After, an action of the owner of the portal (Accounts\Api) the same, a form of the portal (asAccount()) 503 with Retry-After and the
+	 *								database and never "there is none": a deletion of a client 503 crm_busy with Retry-After, an action of the owner of the portal (Accounts\Api) 503 crm_busy_unsure with Retry-After where it writes, a form of the portal (asAccount()) 503 with Retry-After and the
 	 *								words that the portal is busy and the post is to be sent once more (the word form/busy of the project, in the language of the request) - nothing is written, and the form keeps nothing of what was typed, as it keeps nothing of a refused post. The steps that make or move an account of
 	 *								Members run in it, so a lock of the file of Members that somebody holds for long holds the whole CRM's writers; the locks are taken in the one order - the database first, then the file of Members - and no code of
 	 *								the package or of Members takes them the other way round, so the two do not wait for each other.
@@ -155,7 +155,7 @@ namespace Nino\Modules\CrmPortal {
 		 */
 		public static function busy( \Throwable $e ): bool {
 
-			return $e instanceof \PDOException && in_array( (int) ( is_array( $e->errorInfo ) === true ? ( $e->errorInfo[1] ?? 0 ) : 0 ), [ 5, 6 ], true ) === true;
+			return $e instanceof \PDOException && Db::occupied( $e ) === true;
 		}
 
 		/**

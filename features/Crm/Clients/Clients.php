@@ -59,6 +59,9 @@ namespace Nino\Modules\Crm {
 		/**	The category of the number sequence of the clients: one row, year 0, whose counter is the least the next client may get	*/
 		public const string CATEGORY = 'client';
 
+		/**	The key in app data that change() sets to the id of the client once its COMMIT went through: a caller that is stopped by a lock after it knows that the change is written	*/
+		public const string WRITTEN = './crm/clients/written';
+
 		/**	The year of the row of the counter of the ids of the clients in the sequences, beside the counter of the numbers, which is the year 0 of the category client: the counter is the least id the next client gets. An id is given once - the table has no AUTOINCREMENT, which would give the id of a client that was deleted last to the next one. A year below 0 is none that Sequences takes, so no package counts with the row	*/
 		public const int ID_YEAR = -1;
 
@@ -599,6 +602,8 @@ namespace Nino\Modules\Crm {
 		 *	@param		array 		$posted				What the forms of the packages posted, see add()
 		 *
 		 *	@return 	array|string
+		 *
+		 *	@throws		\PDOException							The lock was not got - nothing is written - or the read after the COMMIT met a lock: $appData[Clients::WRITTEN] is then the id of the client, and the change is written
 		 */
 		public static function change( array &$appData, int $id, array $input, array $posted = [] ): array|string {
 
@@ -632,12 +637,27 @@ namespace Nino\Modules\Crm {
 
 				Db::exec( $appData, 'UPDATE clients SET '. implode( ', ', array_map( static fn( string $column ): string => $column. ' = :'. $column, $columns ) ). ( $columns === [] ? '' : ', ' ). 'updated = :now WHERE id = :id', $params );
 
+				// For the suites: the place before the COMMIT, where a reader of another process makes the COMMIT wait and fail
+				$at = $appData['./crm/clients/at'] ?? null;
+
+				if( $at instanceof \Closure )
+					$at( 'commit' );
+
 				$pdo->exec( 'COMMIT' );
 			}
 			catch( \Throwable $e ) {
 				$pdo->exec( 'ROLLBACK' );
 				throw $e;
 			}
+
+			// What follows reads the database once more, and a lock that stops that read finds the change written: the caller can tell it by this
+			$appData[self::WRITTEN] = $id;
+
+			// For the suites: a closure in the app data is told the place before the read after the COMMIT, and a process of its own can take the file there
+			$at = $appData['./crm/clients/at'] ?? null;
+
+			if( $at instanceof \Closure )
+				$at( 'written' );
 
 			$client = (array) self::get( $appData, $id );
 			$told = [ 'client' => $client, 'posted' => $posted, 'answers' => [] ];

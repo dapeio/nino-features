@@ -130,8 +130,10 @@ namespace Nino\Modules\CrmPortal {
 			// Clients::change() opens a transaction of its own and is refused inside one, so the look at the row of this account at this client cannot be in the transaction of the write: it is made as late as it can be, before it. A deletion of the
 			// client that comes between the look and the write is the order deletion first - the id is given once, so the core finds no client with it, answers 'unknown' and nothing is written - and the answer is 404 as it is for a client that is not there. What the
 			// look cannot shut is the removal of the account itself (the owner took the account out of the client) in that time: the one change of the data of a client that the account began is still made
-			// A database that another process holds is no client that is not there: the answer says it is busy, and nothing was written - the change of the core is a transaction that is begun before it writes
+			// A database that another process holds is no client that is not there: the answer says it is busy, and nothing of the data of the client was written - the change of the core is a transaction that is begun before it writes (the key
+			// of the mail that Mail::keepIn() keeps before it may be written)
 			$dataKey = '';
+			unset( $appData[Clients::WRITTEN] );
 
 			try {
 				if( Accounts::holds( Db::pdo( $appData ), (int) $client['id'], (string) $member['id'] ) === false ) {
@@ -156,6 +158,15 @@ namespace Nino\Modules\CrmPortal {
 				if( Write::busy( $e ) === false )
 					throw $e;
 
+				// A lock that stops the read after the COMMIT of the change finds the data written: the answer is not "nothing was kept". What follows the write - the name of the account, the mail to the owner, the code of the address - is not
+				// done; the key of the mail stays kept and no mail is made
+				if( ( $appData[Clients::WRITTEN] ?? null ) === (int) $client['id'] ) {
+					trigger_error( 'CrmPortal: the data of a client are saved, the database was held for what follows: the mail to the owner is not made', E_USER_WARNING );
+					self::redirect( $appData, $request, 'saved', $onward );
+
+					return;
+				}
+
 				Gate::busy( $appData, $request );
 
 				return;
@@ -178,62 +189,73 @@ namespace Nino\Modules\CrmPortal {
 				return;
 			}
 
-			Accounts::forgetCurrent( $appData );
+			// The data are saved: a lock that stops a read of what follows - the name of the account, the mail to the owner, the code of the address, the next step of the gate - is answered as saved, as the lock after the COMMIT above is
+			try {
+				Accounts::forgetCurrent( $appData );
 
-			// The name of the client is the name of the account that has none: the chip of the bar, the comments and the mail to the owner read it from there
-			if( trim( (string) $changed['name'] ) !== '' && trim( (string) $member['name'] ) === '' ) {
+				// The name of the client is the name of the account that has none: the chip of the bar, the comments and the mail to the owner read it from there
+				if( trim( (string) $changed['name'] ) !== '' && trim( (string) $member['name'] ) === '' ) {
 
-				$named = \Nino\Modules\Members::change( $appData, (string) $member['id'], [ 'name' => mb_substr( trim( (string) $changed['name'] ), 0, self::ACCOUNT_NAME, 'UTF-8' ) ] );
-				$member = is_array( $named ) === true ? $named : $member;
+					$named = \Nino\Modules\Members::change( $appData, (string) $member['id'], [ 'name' => mb_substr( trim( (string) $changed['name'] ), 0, self::ACCOUNT_NAME, 'UTF-8' ) ] );
+					$member = is_array( $named ) === true ? $named : $member;
+				}
+
+				$differences = [];
+
+				foreach( array_keys( self::FIELDS ) as $name )
+					if( (string) $client[$name] !== (string) $changed[$name] )
+						$differences[$name] = [ (string) $client[$name], (string) $changed[$name] ];
+
+				if( $differences !== [] )
+					Mail::dataChanged( $appData, $changed, $differences, $member, 'crm-portal-data-mail', $dataKey );
+
+				// The box of the form: the address the client has is the sign-in address as well - saved first, then a code to it, and the page shows the second step under the note that it was saved. An address the account has already, or none, asks for nothing
+				if( ( $_POST['login'] ?? null ) === '1' && (string) $changed['email'] !== '' && mb_strtolower( (string) $changed['email'], 'UTF-8' ) !== $member['email'] ) {
+
+					// The data are saved already: whatever stops the question for the code - the account that is not the client's at the write, a database that is held - the answer is that they are saved, with no second step, and says nothing else
+					try {
+						$asked = Write::inAccount( $appData, (int) $client['id'], (string) $member['id'], static function() use ( &$appData, $member, $changed ): string {
+
+							return \Nino\Modules\Members::askChange( $appData, $member, (string) $changed['email'] );
+						}, null, false );
+					}
+					catch( \PDOException $e ) {
+
+						if( Write::busy( $e ) === false )
+							throw $e;
+
+						$asked = null;
+					}
+
+					if( $asked === 'sent' ) {
+						self::redirect( $appData, $request, 'saved', $onward, '', '', '', 'code' );
+
+						return;
+					}
+
+					if( $asked === 'limit' ) {
+						self::redirect( $appData, $request, 'limit', $onward );
+
+						return;
+					}
+				}
+
+				$next = Gate::proceed( $appData, $changed, $onward );
+
+				// The last step of the gate, with no page asked for: on to the start page
+				if( $next === '' && $wasPending === true )
+					$next = Gate::saved( $appData, '' );
+
+				self::redirect( $appData, $request, 'saved', $onward, '', $next );
 			}
+			catch( \PDOException $e ) {
 
-			$differences = [];
+				if( Write::busy( $e ) === false )
+					throw $e;
 
-			foreach( array_keys( self::FIELDS ) as $name )
-				if( (string) $client[$name] !== (string) $changed[$name] )
-					$differences[$name] = [ (string) $client[$name], (string) $changed[$name] ];
-
-			if( $differences !== [] )
-				Mail::dataChanged( $appData, $changed, $differences, $member, 'crm-portal-data-mail', $dataKey );
-
-			// The box of the form: the address the client has is the sign-in address as well - saved first, then a code to it, and the page shows the second step under the note that it was saved. An address the account has already, or none, asks for nothing
-			if( ( $_POST['login'] ?? null ) === '1' && (string) $changed['email'] !== '' && mb_strtolower( (string) $changed['email'], 'UTF-8' ) !== $member['email'] ) {
-
-				// The data are saved already: whatever stops the question for the code - the account that is not the client's at the write, a database that is held - the answer is that they are saved, with no second step, and says nothing else
-				try {
-					$asked = Write::inAccount( $appData, (int) $client['id'], (string) $member['id'], static function() use ( &$appData, $member, $changed ): string {
-
-						return \Nino\Modules\Members::askChange( $appData, $member, (string) $changed['email'] );
-					}, null, false );
-				}
-				catch( \PDOException $e ) {
-
-					if( Write::busy( $e ) === false )
-						throw $e;
-
-					$asked = null;
-				}
-
-				if( $asked === 'sent' ) {
-					self::redirect( $appData, $request, 'saved', $onward, '', '', '', 'code' );
-
-					return;
-				}
-
-				if( $asked === 'limit' ) {
-					self::redirect( $appData, $request, 'limit', $onward );
-
-					return;
-				}
+				trigger_error( 'CrmPortal: the data of a client are saved, the database was held for what follows', E_USER_WARNING );
+				self::redirect( $appData, $request, 'saved', $onward );
 			}
-
-			$next = Gate::proceed( $appData, $changed, $onward );
-
-			// The last step of the gate, with no page asked for: on to the start page
-			if( $next === '' && $wasPending === true )
-				$next = Gate::saved( $appData, '' );
-
-			self::redirect( $appData, $request, 'saved', $onward, '', $next );
 		}
 
 		/**

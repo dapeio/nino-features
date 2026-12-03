@@ -1403,7 +1403,9 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array|null								As orphans() has it; null for a file that is held, damaged or foreign
+		 *	@return 	array|null								As orphans() has it; null for a file that another process holds
+		 *
+		 *	@throws		\PDOException							The file is damaged, not the core's or cannot be opened (pdo())
 		 */
 		public static function orphansKnown( array &$appData ): ?array {
 
@@ -1413,7 +1415,15 @@ namespace Nino\Modules\Crm {
 			if( in_array( $file, [ 'absent', 'empty' ], true ) === true )
 				return [];
 
-			return $file === 'ours' ? self::orphans( $appData ) : null;
+			if( $file === 'ours' )
+				return self::orphans( $appData );
+
+			// A lock that another process holds is the one thing that waiting heals: it is null, which the callers answer as busy. A file that is damaged, not the core's or cannot be opened is asked of the connection, which throws the
+			// failure of the database for it (pdo()) - the action answers that and not a busy one; where it does not throw, nothing is known and nothing is deleted
+			if( $file !== 'busy' )
+				self::pdo( $appData );
+
+			return null;
 		}
 
 		/**
