@@ -674,7 +674,7 @@
 		if( builds() === false )
 			return;
 
-		if( free( S.top[at] ) === false || S.frame === true )
+		if( free( S.top[at] ) === false || S.frame === true || joins( at ) === true )
 			return false;
 
 		S.refocus = { at : at, action : 'remove', from : from ?? 'frame' };
@@ -1215,11 +1215,58 @@
 	// The four things done to a block: the key and whether its word is written out beside its icon where there is room for it
 	const ACTIONS = [ [ 'up', false ], [ 'down', false ], [ 'copy', false ], [ 'remove', true ] ];
 
+	/**
+	 *	Whether taking the block out puts two pieces that are no blocks side by side, which the server refuses: two texts become one text, which is no piece the page had
+	 *	(Tree::built(), the count of the pieces, builder_refused_free), and for the design two units of pieces become one (Tree::designed(), builder_refused_unit) - but for
+	 *	two calls of a frame, which stay a unit each (Tree::_pieces(), the template call that Tree::unframed() makes of a choice - a [frame] call is one only where Tree::frameChoice()
+	 *	takes it: a path /templates/frame-header|footer[-word] with a word of at most 40 characters that is not default, no attributes, no content).
+	 *	Measured: <p>A</p> [block] <p>B</p> is refused on the build and the design, [mystery] [block] <p>B</p>
+	 *	on the design
+	 *
+	 *	@return		{boolean}
+	 */
+	const joins = function( at ) {
+
+		const next = function( direction ) {
+
+			for( let index = at + direction; index >= 0 && index < S.top.length; index += direction )
+				if( kindOf( S.top[index] ) !== 'gap' )
+					return S.top[index];
+
+			return undefined;
+		};
+		const call = function( node ) {
+
+			if( node.n === 'template' )
+				return true;
+
+			const found = node.n === 'frame' ? /^\/templates\/frame-(?:header|footer)(?:-([a-z0-9]+(?:-[a-z0-9]+)*))?$/.exec( String( node.s ?? '' ) ) : null;
+
+			// 40 is Store::FRAME_WORD_MAX of the server: the two change together
+			return found !== null && Object.keys( node.a ?? {} ).length === 0 && ( node.c ?? null ) === null && found[1] !== 'default' && ( found[1] ?? '' ).length <= 40;
+		};
+		const text = function( node ) { return node.t !== undefined && node.n === undefined && node.f === undefined };
+		const piece = function( node ) { return kindOf( node ) !== 'block' || ( isMarkup( node ) === true && S.level < DEVELOP ) };
+		const before = next( -1 );
+		const after = next( 1 );
+
+		if( before === undefined || after === undefined )
+			return false;
+
+		if( text( before ) === true && text( after ) === true )
+			return true;
+
+		return S.level >= DESIGN && piece( before ) === true && piece( after ) === true && ( call( before ) === false || call( after ) === false );
+	};
+
 	// Whether an action can be done to the block at an index now
 	const possible = function( at, action ) {
 
 		if( S.frame === true || free( S.top[at] ) === false )
 			return false;
+
+		if( action === 'remove' )
+			return joins( at ) === false;
 
 		return action === 'up' ? neighbour( at, -1 ) !== -1 : ( action === 'down' ? neighbour( at, 1 ) !== -1 : true );
 	};

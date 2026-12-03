@@ -99,6 +99,7 @@ ninoUser( $site, 'lab@example.com', $develop );
 $headerBefore = wholeFile( $site, 'frame-header' );
 $footerBefore = wholeFile( $site, 'frame-footer' );
 $wordsBefore = wholeWords( $site );
+$filesBefore = array_map( static fn( string $locale ): string => (string) file_get_contents( $sandbox. '/private/text/'. $locale. '.php' ), [ 'de_DE' => 'de_DE', 'en_US' => 'en_US', 'fr_FR' => 'fr_FR' ] );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nA. The standard header is given a block\n";
@@ -136,6 +137,8 @@ $restored = wholeRow( $site, 'header' );
 
 check( 'the way back of the list brings the free HTML back: the file is the one of the wizard to the byte, the words - in all three languages - are the same words as before - the files of the words hold them in the order the writer gives them - and the list says free HTML once more',
 	$back === 200 && wholeFile( $site, 'frame-header' ) === $headerBefore && wholeWords( $site ) === $wordsBefore && ( $restored['free'] ?? null ) === true && ( $restored['editor'] ?? null ) === false && str_contains( $page( 'page-home' ), 'site-header' ) === true );
+check( 'the way back puts the words that went with the free HTML back where they stood: the file of every language - the third too - is the one before the choice, to the byte',
+	$back === 200 && array_map( static fn( string $locale ): string => (string) file_get_contents( $sandbox. '/private/text/'. $locale. '.php' ), [ 'de_DE' => 'de_DE', 'en_US' => 'en_US', 'fr_FR' => 'fr_FR' ] ) === $filesBefore );
 
 $footRow = wholeRow( $site, 'footer' );
 [ $footChose ] = wholeCall( $site, 'builder/framechoose', [ 'template' => 'frame-footer', 'key' => 'footer-columns', 'base' => $footRow['stamp'] ?? '' ] );

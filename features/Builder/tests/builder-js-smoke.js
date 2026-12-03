@@ -280,6 +280,34 @@ check( 'B. a locked piece is moved, copied and removed by nobody', ( function() 
 	const before = JSON.stringify( S.top );
 	return builder.remove( 1 ) === false && builder.duplicate( 1 ) === false && builder.move( 1, 1 ) === false && JSON.stringify( S.top ) === before;
 } )() );
+check( 'B. a block between two pieces that are no blocks is not offered for taking out where the server refuses what is left: between two texts on the build and the design, between a fill and a text on the design only, between the calls of the head and the foot on neither', ( function() {
+	const layouts = { texts : [ { t : '<p>A</p>\n' }, 'x', { t : '\n<p>B</p>' } ], fill : [ { f : '/_nino/webpage/contact/uri' }, { t : '\n' }, 'x', { t : '\n<p>B</p>' } ], frames : [ { n : 'template', s : '/templates/html-header', a : {}, c : null }, { t : '\n' }, 'x', { t : '\n' }, { n : 'template', s : '/templates/html-footer', a : {}, c : null } ] };
+	const said = [];
+	Object.keys( layouts ).forEach( function( name ) {
+		[ 2, 3 ].forEach( function( level ) {
+			fresh();
+			S.level = level;
+			S.top = layouts[name].map( function( node ) { return node === 'x' ? section( 'x' ) : node } );
+			const before = JSON.stringify( S.top );
+			const offered = builder.possible( 2, 'remove' );
+			said.push( name+ level+ '='+ offered+ '/'+ ( offered === true ? builder.remove( 2 ) === true : builder.remove( 2 ) === false && JSON.stringify( S.top ) === before ) );
+		} );
+	} );
+	return said.join() === 'texts2=false/true,texts3=false/true,fill2=true/true,fill3=false/true,frames2=true/true,frames3=true/true';
+} )() );
+check( 'B. a call of a frame beside a block is a unit of its own where the server takes it for a frame choice - and a [frame] call that is none joins what stands beside it, so the removal is not offered', ( function() {
+	const call = function( path, extra ) { return Object.assign( { n : 'frame', s : path, a : {}, c : null }, extra ?? {} ) };
+	const foot = { n : 'template', s : '/templates/html-footer', a : {}, c : null };
+	const layouts = { choice : call( '/templates/frame-header-landing' ), other : call( '/templates/other' ), attribute : call( '/templates/frame-header-landing', { a : { x : '1' } } ), standard : call( '/templates/frame-header-default' ) };
+	const said = [];
+	Object.keys( layouts ).forEach( function( name ) {
+		fresh();
+		S.level = 3;
+		S.top = [ layouts[name], { t : '\n' }, section( 'x' ), { t : '\n' }, foot ];
+		said.push( name+ '='+ builder.possible( 2, 'remove' ) );
+	} );
+	return said.join() === 'choice=true,other=false,attribute=false,standard=false';
+} )() );
 check( 'B. twenty mixed steps are undone to the tree they began with, to the byte, and done again to the tree they ended with', ( function() {
 	fresh();
 	const begin = JSON.stringify( [ S.top, S.texts ] );

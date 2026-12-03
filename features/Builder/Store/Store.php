@@ -1006,8 +1006,14 @@ namespace Nino\Modules\Builder {
 		 */
 		public static function apply( array &$appData, string $template, array $target, array $now, ?array $changes, string $seen, array $formats = [], array &$wrote = [], array &$before = [] ): ?string {
 
+			$order = [];
+
+			// The way back gives put() the keys of the state it brings back as the order a key that is gone goes back in, so that the words stand among the keys of the page the
+			// way they stood. The order that comes back is the sorted one of the last state (state() sorts the words of a page), so a file that held the keys of a page in another
+			// order gets them back beside the others, sorted. A kernel whose put() has no such parameter ignores the argument and puts a key a file lacks at its end
 			if( $changes === null ) {
 
+				$order = array_keys( $target['texts'] );
 				$set = [];
 
 				foreach( $target['texts'] as $key => $values )
@@ -1036,7 +1042,8 @@ namespace Nino\Modules\Builder {
 					return 'gone';
 
 				$was = self::_files( $appData, $template, $paths );
-				$put = \Nino\Text::put( $appData, $changes['set'], $changes['drop'], $formats );
+				$missing = [];
+				$put = \Nino\Text::put( $appData, $changes['set'], $changes['drop'], $formats, $missing, $order );
 				self::_note( $appData, $template, $was, [], $wrote, $before );
 
 				if( $put === null )
