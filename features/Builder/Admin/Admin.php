@@ -552,7 +552,8 @@ namespace Nino\Modules\Builder {
 
 			// What the last state brings back is held to the rule of the step of the account, as a save of it would be: for the content the page as it is must be the
 			// last state with its blocks moved, copied or left out - that is how it came to be -; for the design and the development the last state is the tree that
-			// is written, and pieces the account may not put in are not brought back. Only the words and the slots of the namespace of the page are written, whatever
+			// is written, and pieces the account may not put in are not brought back, while a target it brings back is held to its form only, as the steps below hold it.
+			// Only the words and the slots of the namespace of the page are written, whatever
 			// the file of the last state says
 			$registry = \Nino\Components::components( $appData );
 			$back = Tree::read( $appData, $previous['source'] );
@@ -564,7 +565,7 @@ namespace Nino\Modules\Builder {
 			if( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ) {
 
 				$taken = Tree::taken( $nodes, $registry, array_merge( array_keys( $state['texts'] ), array_keys( $state['slots'] ) ) );
-				$why = $level >= $wrote || ( self::$undo['whole'] ?? false ) === true ? null : Tree::designed( $appData, $nodes, $back, $registry, $taken, $level >= \Nino\Modules\Builder::LEVEL_DEVELOP );
+				$why = $level >= $wrote || ( self::$undo['whole'] ?? false ) === true ? null : Tree::designed( $appData, $nodes, $back, $registry, $taken, $level >= \Nino\Modules\Builder::LEVEL_DEVELOP, [], true );
 			}
 			else {
 

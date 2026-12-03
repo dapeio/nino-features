@@ -421,6 +421,28 @@ ninoUser( $site, 'content-back@example.com', $accounts['content'] );
 check( 'the content step puts back the last state of a page, and with it the target of a link that a designer changed - 200 and the words are the ones before the change',
 	$designed === 200 && $back === 200 && ( $restored['restored'] ?? false ) === true && linksText( $site, $key ) === 'page:/home' );
 
+// a last state that an earlier version kept - no step - brings back the address of a page the site has not got: the design puts it back as the content and the build do; one that
+// brings back the start of a fill is refused by the design's rule of its own
+$stale = str_replace( '~second href="page:/home"', '~second href="page:/gone"', $page );
+$lastBack = [];
+
+foreach( [ 'stale' => $stale, 'fill' => str_replace( '~second href="page:/home"', '~second href="[[/_nino/webpage/contact/uri]]"', $page ), 'script' => str_replace( '~second href="page:/home"', '~second href="javascript:alert(1)"', $page ) ] as $label => $source )
+	foreach( [ 'content', 'build', 'design' ] as $who ) {
+
+		$put();
+		$kept = \Nino\Modules\Builder\Store::state( $site, 'page-home' );
+		\Nino\Filesystem::putFileContent( $site, \Nino\Modules\Builder\Store::PREVIOUS. '/page-home.php', [ 'saved' => 1, 'source' => $source ] + $kept );
+		ninoUser( $site, $who. '-'. $label. '-back@example.com', $accounts[$who] );
+		[ , $open ] = linksCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+		[ $status, $body ] = linksCall( $site, 'builder/restore', [ 'template' => 'page-home', 'base' => $open['stamp'] ?? '' ] );
+		$lastBack[$label][$who] = $status. ' '. ( $body['code'] ?? '' ). ( (string) file_get_contents( $file ) === ( $status === 200 ? $source : $page ) ? '' : ' file' );
+	}
+
+$lastWant = [ 'stale' => [ 'content' => '200 ', 'build' => '200 ', 'design' => '200 ' ], 'fill' => [ 'content' => '403 builder_refused_block', 'build' => '403 builder_refused_block', 'design' => '403 builder_refused_value' ], 'script' => [ 'content' => '403 builder_refused_link', 'build' => '403 builder_refused_link', 'design' => '403 builder_refused_link' ] ];
+
+check( 'the last state of an earlier version brings back the address of a page the site has not got, and every step puts it back - 200 and the template holds it; one that brings back the start of a fill or an address that runs a script is 403 of every step (the fill is builder_refused_value on the design), and the page is as it was'. ( $lastBack === $lastWant ? '' : ' - '. json_encode( $lastBack ) ),
+	$lastBack === $lastWant );
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nD. The links of a frame\n";
 

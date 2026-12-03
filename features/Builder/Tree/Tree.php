@@ -980,7 +980,8 @@ namespace Nino\Modules\Builder {
 		 *	or taken out as a whole, never split, never put in another container, never made twice. No id stands twice, a new id is no id of the page and has no
 		 *	words or slots. An address that runs a script or leaves the site and a textfill in a value are the old ones or none, where old means the same attribute of
 		 *	a call of the same name. A target a person changes names a page that exists; one that the old tree holds at a call of the same name and the same attribute, or that the
-		 *	template of a block put in holds there and that stands inside the root of that block, is held to the form of a target only. The size, the number of calls and the depth are the canonical reading's
+		 *	template of a block put in holds there and that stands inside the root of that block, is held to the form of a target only, and so is every target of a last state brought back.
+		 *	The size, the number of calls and the depth are the canonical reading's
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$old					The tree the page has
@@ -989,10 +990,11 @@ namespace Nino\Modules\Builder {
 		 *	@param		array			$taken				What the old page uses as an id, see taken()
 		 *	@param		bool			$develop			Whether the call of html may be new
 		 *	@param		array			$claims				The blocks of the library the page claims to put in, by id, each with its template as 'tree'
+		 *	@param		bool			$back					Whether the new tree is a last state brought back: every target it holds is held to the form of a target only
 		 *
 		 *	@return 	string|null								What is refused: 'ids', 'html', 'free', 'unit', 'check', 'link', 'value', 'look', 'image' or 'id'; null where the tree is taken
 		 */
-		public static function designed( array &$appData, array $old, array $new, array $registry, array $taken, bool $develop, array $claims = [] ): ?string {
+		public static function designed( array &$appData, array $old, array $new, array $registry, array $taken, bool $develop, array $claims = [], bool $back = false ): ?string {
 
 			if( self::twice( $new, $registry ) !== null )
 				return 'ids';
@@ -1082,7 +1084,7 @@ namespace Nino\Modules\Builder {
 					return 'value';
 
 				// What a block brings is used up as it is met: a target typed beside it is one more than the block has
-				$there = isset( $stood[$held] ) === false;
+				$there = $back === false && isset( $stood[$held] ) === false;
 
 				if( $there === true && ( $brought[$held] ?? 0 ) > 0 ) {
 

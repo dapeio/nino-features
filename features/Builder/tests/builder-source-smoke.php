@@ -744,6 +744,13 @@ $before = sourceSnapshot( $site );
 
 check( 'the last state is held to the rule for a link like a save of its step: it brings back no address that runs a script - 403, and the page is as it was', $status === 403 && ( $told['code'] ?? '' ) === 'builder_refused_link' && sourceSnapshot( $site ) === $before );
 
+// a last state that says no step - as every state of an earlier version does - is held to the rule of the account: an address that runs a script is not put back by the design either
+\Nino\Filesystem::putFileContent( $site, \Nino\Modules\Builder\Store::PREVIOUS. '/page-home.php', [ 'saved' => 1, 'source' => str_replace( 'page:/contact', 'javascript:alert(1)', $kept ), 'texts' => [], 'slots' => [] ] );
+$before = sourceSnapshot( $site );
+[ $status, $told ] = sourceCall( $site, 'builder/restore', [ 'template' => 'page-home', 'base' => $open['stamp'] ] );
+
+check( 'the last state of an earlier version brings back no address that runs a script - 403 builder_refused_link of the design, and the page is as it was', $status === 403 && ( $told['code'] ?? '' ) === 'builder_refused_link' && sourceSnapshot( $site ) === $before );
+
 // the content step writes the alt of a picture and no other word of an attribute
 [ , $loop ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-loop' ] );
 $image = sourceAt( $loop['tree'], 'image' );
