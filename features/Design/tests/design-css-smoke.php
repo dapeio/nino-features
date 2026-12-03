@@ -398,8 +398,8 @@ $later = $link();
 
 check( 'a save moves the stamp of the bundle - the address of the stylesheet is another', $was !== $later && preg_match( '/style\.css\?v=([0-9a-f]+)/', $was ) === 1 );
 
-// The stamp of the bundle is the size and the whole second of the time of each file. A text saved over one of the same size in the second of the one before it is the case:
-// the file is given a time later than the old one - here a time ahead of the clock, so that the case does not depend on it
+// A text saved over one of the same size in the second of the one before it: size and time in whole seconds do not tell the two apart, the hash of the content
+// the bundle takes for a file that is not older than the bundle does - here the old file has a time ahead of the clock, so that the case does not depend on it
 $same = (string) file_get_contents( $sheet );
 $future = time() + 1000;
 touch( $sheet, $future );
@@ -410,8 +410,8 @@ $GLOBALS['site'] = $site;
 clearstatcache( true, $sheet );
 $site = cssReboot( $site );
 
-check( 'a text saved over one of the same size in the same second is a new stamp as well: the file has a time one second after the old one and the address of the stylesheet is another',
-	$twice === 200 && strlen( (string) file_get_contents( $sheet ) ) === strlen( $same ) && filemtime( $sheet ) === $future + 1 && $link() !== $one );
+check( 'a text saved over one of the same size in the same second is a new stamp as well: the address of the stylesheet is another',
+	$twice === 200 && strlen( (string) file_get_contents( $sheet ) ) === strlen( $same ) && $link() !== $one );
 
 // The html cache is dropped by a save, and the drafts whose time is out go
 $site['./nino/html/cache'] = [ 'page' => 'cached' ];

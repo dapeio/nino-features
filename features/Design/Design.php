@@ -86,9 +86,6 @@ namespace Nino\Modules {
 			'--brand-ink-quiet-base' => 'quiet', '--brand-line-base' => 'line', '--brand-accent-base' => 'accent', '--brand-on-accent-base' => 'on',
 		];
 
-		// The time each stylesheet of the brand was last given, by path, as this process wrote it
-		private static array $_stamped = [];
-
 		// The values of the mode as the token --brand-scheme says them
 		private const array SCHEMES = [ 'auto' => 'light dark', 'light' => 'light', 'dark' => 'dark' ];
 
@@ -481,31 +478,12 @@ namespace Nino\Modules {
 				return $done;
 			}
 
-			$before = is_file( $path ) === true ? (int) filemtime( $path ) : 0;
-
 			// The write releases the lock
 			if( \Nino\Filesystem::putFileContent( $appData, self::SHEET, $css, true ) === false ) {
 				\Nino\Filesystem::unlockFile( $appData, self::SHEET );
 
 				return false;
 			}
-
-			/*	The stamp of the bundle is the size and the modification time in whole seconds of each file (\Nino\Modules\Assets,
-				_getFileHashes()). A colour changes the bytes and not their number, so a text saved in the second of the one before it
-				has the stamp of the one before, and the bundle keeps the old colour - measured: #0000aa saved over #00aa00 in one second,
-				the page kept #00aa00 in two rounds of two. The file is given a time later than the floor, which is the highest of: the time
-				the file had before the write, the last time this process gave it, and - for a file that was not there, which has no time
-				before it, while a copy of the file in a cache or a bundle may carry the second of an earlier one - the current second.
-				A file that does not have a later time than the floor is touched to the floor plus one second	*/
-			clearstatcache( true, $path );
-
-			$last = max( $before, self::$_stamped[$path] ?? 0, $before === 0 ? time() : 0 );
-
-			if( (int) filemtime( $path ) <= $last )
-				touch( $path, $last + 1 );
-
-			clearstatcache( true, $path );
-			self::$_stamped[$path] = (int) filemtime( $path );
 
 			unset( $appData['./nino/html/cache'] );
 

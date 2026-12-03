@@ -363,22 +363,12 @@ namespace Nino\Modules\Design {
 				return;
 			}
 
-			$before = $was === null ? null : (int) filemtime( $path );
-
 			// The write releases the lock
 			if( \Nino\Filesystem::putFileContent( $appData, Feature::PROJECT_SHEET, $css, true ) === false || self::_sheet( $path ) !== $css ) {
 				\Nino\Filesystem::unlockFile( $appData, Feature::PROJECT_SHEET );
 				\Nino\Http::fail( $request, 500, 'the css could not be written', 'design_css_write', [], '' );
 				return;
 			}
-
-			/*	The stamp of the bundle is the size and the modification time in whole seconds of each file (\Nino\Modules\Assets, _getFileHashes()): a text
-				saved in the second of the one before it, in the same size, has the stamp of the one before, and the bundle keeps the old text. The file is
-				given a time at least one second after the old one	*/
-			clearstatcache( true, $path );
-
-			if( $before !== null && (int) filemtime( $path ) <= $before )
-				touch( $path, $before + 1 );
 
 			unset( $appData['./nino/html/cache'] );
 			\Nino\Preview::tidy( $appData );

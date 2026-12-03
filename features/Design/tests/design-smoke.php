@@ -490,8 +490,8 @@ check( 'a style.css that sets the first colour is followed by the accent, what i
 Design::restore( $own, [] );
 check( 'with nothing set the bundle holds no rule of the brand but those of the kernel and of style.css', str_contains( designBundle( $own ), '--brand-scale-size: 1.125' ) === false && designLast( designBundle( $own ), '--brand-color-1' ) === '#ff0000' );
 
-// A colour of the same length, saved in the second of the one before it: the stamp of the bundle is the size and the time in whole seconds of each file.
-// The file before is given a time ahead, so that the write that follows is always the one the stamp would not tell from it
+// A colour of the same length, saved in the second of the one before it: size and time in whole seconds do not tell the two apart, the hash of the
+// content the bundle takes for a file that is not older than the bundle does. The file before is given a time ahead, so that the case does not hang on the clock
 $site = designSite( 'design-stamp' );
 $one = ninoSandboxDir( $site ). '/private/assets/brand.css';
 Design::restore( $site, [ 'color-1' => '#00aa00' ] );
@@ -500,12 +500,11 @@ $site['/nino/html/assets']['/.cache/style.css'] = [ '/_nino/Nino.css', '/assets/
 \Nino\Modules::callModules( $site, 'init' );
 touch( $one, time() + 100 );
 clearstatcache();
-$ahead = (int) filemtime( $one );
 $first = designBundle( $site );
 Design::restore( $site, [ 'color-1' => '#0000aa' ] );
 clearstatcache();
 $next = designBundle( $site );
-check( 'a colour of the same length written over a file that is not older is given a later time, and the bundle follows', (int) filemtime( $one ) > $ahead && designLast( $first, '--brand-color-1' ) === '#00aa00' && designLast( $next, '--brand-color-1' ) === '#0000aa' );
+check( 'a colour of the same length written over a file that is not older than the bundle is one the bundle follows', designLast( $first, '--brand-color-1' ) === '#00aa00' && designLast( $next, '--brand-color-1' ) === '#0000aa' );
 
 // The file taken away and written anew in the second it was written in, with a text of the same length
 $site = designSite( 'design-stamp-gone' );
@@ -515,11 +514,10 @@ $site['/nino/html/assets']['/.cache/style.css'] = [ '/_nino/Nino.css', '/assets/
 Design::restore( $site, [ 'color-1' => '#00aa00' ] );
 \Nino\Modules::callModules( $site, 'init' );
 $first = designBundle( $site );
-$written = (int) filemtime( $one );
 Design::restore( $site, [] );
 Design::restore( $site, [ 'color-1' => '#0000aa' ] );
 clearstatcache();
-check( 'a file that was taken away and is written anew has a time after the one it had, and the bundle follows', (int) filemtime( $one ) > $written && designLast( $first, '--brand-color-1' ) === '#00aa00' && designLast( designBundle( $site ), '--brand-color-1' ) === '#0000aa' );
+check( 'a file that was taken away and is written anew in the same second, in the same length, is one the bundle follows', designLast( $first, '--brand-color-1' ) === '#00aa00' && designLast( designBundle( $site ), '--brand-color-1' ) === '#0000aa' );
 
 check( 'building drops the cache of the finished pages', ( static function(): bool {
 	$site = designSite( 'design-cache' );
