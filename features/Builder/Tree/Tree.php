@@ -979,7 +979,8 @@ namespace Nino\Modules\Builder {
 		 *	own, so that the first block of an empty page goes between the header and the footer - : it stays in its container, whole and in its order, and is moved
 		 *	or taken out as a whole, never split, never put in another container, never made twice. No id stands twice, a new id is no id of the page and has no
 		 *	words or slots. An address that runs a script or leaves the site and a textfill in a value are the old ones or none, where old means the same attribute of
-		 *	a call of the same name. The size, the number of calls and the depth are the canonical reading's
+		 *	a call of the same name. A target a person changes names a page that exists; one that the old tree holds at a call of the same name and the same attribute, or that the
+		 *	template of a block put in holds there and that stands inside the root of that block, is held to the form of a target only. The size, the number of calls and the depth are the canonical reading's
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$old					The tree the page has
@@ -987,10 +988,11 @@ namespace Nino\Modules\Builder {
 		 *	@param		array			$registry
 		 *	@param		array			$taken				What the old page uses as an id, see taken()
 		 *	@param		bool			$develop			Whether the call of html may be new
+		 *	@param		array			$claims				The blocks of the library the page claims to put in, by id, each with its template as 'tree'
 		 *
 		 *	@return 	string|null								What is refused: 'ids', 'html', 'free', 'unit', 'check', 'link', 'value', 'look', 'image' or 'id'; null where the tree is taken
 		 */
-		public static function designed( array &$appData, array $old, array $new, array $registry, array $taken, bool $develop ): ?string {
+		public static function designed( array &$appData, array $old, array $new, array $registry, array $taken, bool $develop, array $claims = [] ): ?string {
 
 			if( self::twice( $new, $registry ) !== null )
 				return 'ids';
@@ -1045,12 +1047,50 @@ namespace Nino\Modules\Builder {
 			if( self::_sourced( $appData, $old, $new, $registry ) === false )
 				return 'source';
 
-			foreach( self::_fresh( $old, $new, $registry ) as [ , $value, $link, $picture, $look ] ) {
+			// What stands and what a block brings may name a page the site has not: a target that the old tree holds at a call of the same name and the same attribute - a copy of a block keeps
+			// it - is held to the form of a target only, and so is a target of the template of a block that is put in where the new tree holds it inside the root that came of that claim; a claim
+			// with no root in the tree exempts nothing, and a target a person types is a page that exists. Inside the root only the calls the template has count - the same name and the same first word
+			// -, whatever else a person gave the root: a block put in whose button reads another key than the template's is a typed change, and its target is a page that exists. A person who types a
+			// target equal to a stale one that the page already holds at the same call and attribute is taken here (200) where the steps below refuse it (403); measured with a save that types
+			// page:/gone into one button of a page whose other button holds page:/gone
+			$stood = [];
+			self::_values( $old, $registry, $stood );
+			$stood = array_flip( array_column( array_filter( $stood, static fn( array $entry ): bool => $entry[2] === true ), 0 ) );
+			$brought = [];
+
+			foreach( $claims as $id => $block ) {
+
+				if( ( $root = self::_root( $new, $registry, (string) $id ) ) === null )
+					continue;
+
+				$template = [];
+				$held = [];
+				self::_values( (array) ( $block['tree'] ?? [] ), $registry, $template );
+				$calls = [];
+				self::_calls( (array) ( $block['tree'] ?? [] ), $calls );
+				self::_valuesOf( [ $root ], $calls, $registry, $held );
+				$template = array_flip( array_column( array_filter( $template, static fn( array $entry ): bool => $entry[2] === true ), 0 ) );
+
+				foreach( $held as $entry )
+					if( $entry[2] === true && isset( $template[$entry[0]] ) === true )
+						$brought[$entry[0]] = ( $brought[$entry[0]] ?? 0 ) + 1;
+			}
+
+			foreach( self::_fresh( $old, $new, $registry ) as [ $held, $value, $link, $picture, $look ] ) {
 
 				if( str_contains( $value, '[[' ) === true )
 					return 'value';
 
-				if( $link === true && self::linkTarget( $appData, $value ) === false )
+				// What a block brings is used up as it is met: a target typed beside it is one more than the block has
+				$there = isset( $stood[$held] ) === false;
+
+				if( $there === true && ( $brought[$held] ?? 0 ) > 0 ) {
+
+					$brought[$held]--;
+					$there = false;
+				}
+
+				if( $link === true && self::linkTarget( $appData, $value, $there ) === false )
 					return 'link';
 
 				// A look is a word of the register: as long as a name may be and written as the register writes a look
@@ -1118,6 +1158,77 @@ namespace Nino\Modules\Builder {
 			}
 
 			return $fresh;
+		}
+
+		/**
+		 *	The call of a tree that carries an id, wherever it stands: the tree is searched whole. That is safe because what the root frees is only the values of the calls the template of the
+		 *	claim has - _valuesOf() - so naming an element of the page the root of a claim frees no target of it
+		 *
+		 *	@param		array			$nodes
+		 *	@param		array			$registry
+		 *	@param		string		$id
+		 *
+		 *	@return 	array|null									The node, or null where no call of the tree has that id
+		 */
+		private static function _root( array $nodes, array $registry, string $id ): ?array {
+
+			foreach( $nodes as $node ) {
+
+				if( isset( $node['n'] ) === true && isset( $registry[$node['n']] ) === true && ( $name = self::idAttribute( $registry[$node['n']] ) ) !== '' && ( $node['a'][$name] ?? null ) === $id )
+					return $node;
+
+				if( is_array( $node['c'] ?? null ) === true && ( $found = self::_root( $node['c'], $registry, $id ) ) !== null )
+					return $found;
+			}
+
+			return null;
+		}
+
+		/**
+		 *	The calls of a tree, each by its name and its first word
+		 *
+		 *	@param		array			$nodes
+		 *	@param		array			&$out					(reference) [ name, "\0" and first word => true, ... ]
+		 *
+		 *	@return 	void
+		 */
+		private static function _calls( array $nodes, array &$out ): void {
+
+			foreach( $nodes as $node ) {
+
+				if( isset( $node['n'] ) === false )
+					continue;
+
+				$out[$node['n']. "\0". ( is_string( $node['s'] ?? null ) === true ? $node['s'] : '' )] = true;
+
+				if( is_array( $node['c'] ?? null ) === true )
+					self::_calls( $node['c'], $out );
+			}
+		}
+
+		/**
+		 *	The values of the attributes of the calls of a tree that are among the calls given, as _values() reads them
+		 *
+		 *	@param		array			$nodes
+		 *	@param		array			$calls				As _calls() reads them
+		 *	@param		array			$registry
+		 *	@param		array			&$out					(reference) The entries of _values()
+		 *
+		 *	@return 	void
+		 */
+		private static function _valuesOf( array $nodes, array $calls, array $registry, array &$out ): void {
+
+			foreach( $nodes as $node ) {
+
+				if( isset( $node['n'] ) === false )
+					continue;
+
+				if( isset( $calls[$node['n']. "\0". ( is_string( $node['s'] ?? null ) === true ? $node['s'] : '' )] ) === true )
+					self::_values( [ array_merge( $node, [ 'c' => null ] ) ], $registry, $out );
+
+				if( is_array( $node['c'] ?? null ) === true )
+					self::_valuesOf( $node['c'], $calls, $registry, $out );
+			}
 		}
 
 		// The calls a page has for the head and the foot of the site, by the template they name

@@ -555,21 +555,13 @@ namespace Nino\Modules\Builder {
 			$moved = [];
 
 			if( $level >= \Nino\Modules\Builder::LEVEL_DESIGN )
-				$why = \Nino\Modules\Builder\Tree::designed( $appData, $old, $nodes, $registry, $taken, $level >= \Nino\Modules\Builder::LEVEL_DEVELOP );
+				$why = \Nino\Modules\Builder\Tree::designed( $appData, $old, $nodes, $registry, $taken, $level >= \Nino\Modules\Builder::LEVEL_DEVELOP, $blocks );
 			else if( $level >= \Nino\Modules\Builder::LEVEL_BUILD )
 				$why = \Nino\Modules\Builder\Tree::built( $old, $nodes, $registry, $taken, $blocks, $moved );
 			else
 				$why = \Nino\Modules\Builder\Tree::refused( $old, $nodes, $registry, $moved );
 
-			// The steps below the design may take another address for a link of a block that stands, and nothing else of it: an address a person wrote is as short as a text must be and is held
-			// to the rule for a target as the design's is
-			foreach( $moved as $address )
-				if( strlen( $address ) > self::MAX_LENGTH )
-					return [ 'failure' => [ 400, 'the text is too long or has a character it may not have', 'builder_text', [ self::MAX_LENGTH ], 'tree' ] ];
-
-			if( $why === null )
-				$why = \Nino\Modules\Builder\Tree::linked( $appData, $moved );
-
+			// The refusal of the step comes first, and the one of a fixed text: $moved holds what was collected before the tree was refused
 			if( $why !== null )
 				return [ 'failure' => [ 403, 'the page may not be changed like that: '. $why, 'builder_refused_'. $why, [], 'tree' ] ];
 
@@ -581,6 +573,15 @@ namespace Nino\Modules\Builder {
 
 			if( $nodes === null )
 				return [ 'failure' => [ 400, 'a fixed text is not one', 'builder_fixed', [ \Nino\Modules\Builder\Tree::MAX_TEXT ], 'tree' ] ];
+
+			// The steps below the design may take another address for a link of a block that stands, and nothing else of it: an address a person wrote is as short as a text must be and is held
+			// to the rule for a target as the design's is
+			foreach( $moved as $address )
+				if( strlen( $address ) > self::MAX_LENGTH )
+					return [ 'failure' => [ 400, 'the text is too long or has a character it may not have', 'builder_text', [ self::MAX_LENGTH ], 'tree' ] ];
+
+			if( ( $why = \Nino\Modules\Builder\Tree::linked( $appData, $moved ) ) !== null )
+				return [ 'failure' => [ 403, 'the page may not be changed like that: '. $why, 'builder_refused_'. $why, [], 'tree' ] ];
 
 			$source = self::eol( \Nino\Markup::write( $nodes, \Nino\Components::containers( $appData ) ), $state['source'] );
 
