@@ -3,9 +3,8 @@ declare(strict_types=1);
 
 /**
  *	Nino features
- *	crm-mediareview-closed-smoke.php		The route of the customers for a file that takes no comment: Comments::closed() is the place where a later feature - the approval of a version - says so, and it says no for every file. This suite puts
- *																			the answer yes in a copy of the package and asks the route: the answer is a 409 with the code crm_mediareview_closed, nothing is written and nothing is mailed. The actions of the owner are not
- *																			affected: the owner answers on a closed file.
+ *	crm-mediareview-closed-smoke.php		The route of the customers for a file that takes no comment: a version that a customer approved. The comment of the customer is a 409 with the code crm_mediareview_closed, nothing is written, nothing is made a task and nothing is mailed;
+ *																			a comment that was written before the approval stays; the actions of the owner are not affected: the owner answers on a closed file.
  *
  *	Usage: php features/CrmMediareview/tests/crm-mediareview-closed-smoke.php
  *	       NINO_ROOT=../nino php features/CrmMediareview/tests/crm-mediareview-closed-smoke.php
@@ -24,12 +23,6 @@ foreach( [ 'Basis', 'Members', 'Files', 'Crm', 'Pdf', 'CrmDocuments', 'CrmFiles'
 
 cfCopy( __DIR__. '/fixtures/CrmPortal', $features. '/CrmPortal' );
 
-// The copy of the package answers yes where the original answers no
-$patched = (string) file_get_contents( $features. '/CrmMediareview/Comments/Comments.php' );
-$closed = preg_replace( '/(public static function closed\( array &\$appData, string \$file \): bool \{\s*)return false;/', '$1return true;', $patched, 1, $count );
-$count === 1 || exit( "the suite cannot close the copy of the package\n" );
-file_put_contents( $features. '/CrmMediareview/Comments/Comments.php', $closed );
-
 defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-mediareview-closed-smoke.php names its own features directory\n" );
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
@@ -43,29 +36,35 @@ register_shutdown_function( static function() use ( $features ): void {
 } );
 
 require __DIR__. '/world.php';
+require __DIR__. '/functions-approval.php';
 
-[ $project, $where ] = cfWorld( 'mr-closed', [ 'crm-portal', 'crm-mediareview' ] );
-$web = cfRequest( $where );
-cfSignIn( $web, 'admin@example.org' );
 $mails = [];
-cfTransport( $web, $mails );
-$client = cfClient( $web );
-$made = cfProject( $web, (int) $client['id'], 'Closed' );
-$folder = \Nino\Modules\CrmFiles\Folders::of( $web, (string) $made['project']['id'] );
-$track = cfFile( $web, $folder, 'Closed.mp3', 'CLOSED' );
-$member = cfMember( $web, $mails, 'ann', cfGroup( $client ) );
+[ $web, $where, $ada, $bea, $mix, $folder, $files, $ann, $bob ] = mrApprovalWorld( 'mr-closed', $mails );
+cfBody( $web, 'crm-files/download', [ 'id' => $mix, 'on' => true ] );
 \Nino\Modules\Crm\Settings::set( $web, 'mediareview_notify_owner', '1' );
+$track = $files['one'];
+$other = $files['free'];
+$before = \Nino\Modules\CrmMediareview\Comments::add( $web, $track['id'], [ 'kind' => 'member', 'id' => $ann['id'], 'group' => cfGroup( $ada ) ], null, 'Written before it closed', '', '' );
 cfAs( $web, 'ann' );
 
-$request = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $track['id'], 'text' => 'Too late' ] );
-$mails = [];
+$request = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $track['id'], 'text' => 'Before the approval' ] );
+check( 'a file that was not approved takes the comment', (int) $request['/nino/http/response']['statusCode'] === 303 );
+
+[ $status ] = mrApprove( $web, mrForm( $web, $mix, $track['id'] ) );
 \Nino\Mail::deliverQueued( $web, 100 );
-check( 'a file that takes no comment is a 409 crm_mediareview_closed for the customer: nothing is written, no task is made and no mail is queued', (int) $request['/nino/http/response']['statusCode'] === 409 && ( $request['/nino/http/response']['body']['code'] ?? '' ) === 'crm_mediareview_closed'
-	&& cfRows( $web, 'SELECT * FROM media_comments' ) === [] && cfRows( $web, 'SELECT * FROM tasks' ) === [] && $mails === [] );
+$mails = [];
+$rows = count( cfRows( $web, 'SELECT * FROM media_comments' ) );
+$tasks = count( cfRows( $web, 'SELECT * FROM tasks' ) );
+$request = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $track['id'], 'text' => 'Too late' ] );
+\Nino\Mail::deliverQueued( $web, 100 );
+check( 'a version that was approved is a 409 crm_mediareview_closed for the customer: nothing is written, no task is made and no mail is queued', $status === 303 && (int) $request['/nino/http/response']['statusCode'] === 409 && ( $request['/nino/http/response']['body']['code'] ?? '' ) === 'crm_mediareview_closed'
+	&& count( cfRows( $web, 'SELECT * FROM media_comments' ) ) === $rows && count( cfRows( $web, 'SELECT * FROM tasks' ) ) === $tasks && $mails === [] );
+$request = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $other['id'], 'text' => 'Another title' ] );
+check( 'another file of the project takes its comment as before', (int) $request['/nino/http/response']['statusCode'] === 303 );
 
 cfSignIn( $web, 'admin@example.org' );
-$answer = \Nino\Modules\CrmMediareview\Comments::add( $web, $track['id'], [ 'kind' => 'member', 'id' => $member['id'], 'group' => cfGroup( $client ) ], null, 'Written before it closed', '', '' );
-check( 'the owner goes on: the comments of the file are read and answered', cfAnswer( $web, 'crm-mediareview/comments', [ 'file' => $track['id'] ] ) === '200 -' && cfAnswer( $web, 'crm-mediareview/answer', [ 'file' => $track['id'], 'parent' => $answer['id'], 'text' => 'Noted' ] ) === '200 -' );
+check( 'the comments that were written before the approval stay, and the owner goes on: the file is read and answered', count( cfRows( $web, 'SELECT * FROM media_comments WHERE file = :f', [ 'f' => $track['id'] ] ) ) === 2 && is_array( $before ) === true
+	&& cfAnswer( $web, 'crm-mediareview/comments', [ 'file' => $track['id'] ] ) === '200 -' && cfAnswer( $web, 'crm-mediareview/answer', [ 'file' => $track['id'], 'parent' => $before['id'], 'text' => 'Noted' ] ) === '200 -' );
 check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] );
 
 echo "\n". $GLOBALS['ninoChecks']. " checks, ". $GLOBALS['ninoFailures']. " failed\n";

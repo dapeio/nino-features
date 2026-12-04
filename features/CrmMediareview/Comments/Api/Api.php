@@ -8,6 +8,7 @@ namespace Nino\Modules\CrmMediareview\Comments {
 	use Nino\Modules\CrmFiles\Access;
 	use Nino\Modules\CrmFiles\Guard;
 	use Nino\Modules\CrmFiles\Scope;
+	use Nino\Modules\CrmMediareview\Approval;
 	use Nino\Modules\CrmMediareview\Comments;
 	use Nino\Modules\CrmMediareview\Notify;
 	use Nino\Modules\Files;
@@ -21,6 +22,8 @@ namespace Nino\Modules\CrmMediareview\Comments {
 	 *						WHAT THE OWNER WRITES: an answer to a comment - parent is required, the answer has no second of its own (a posted at is not read) and the member whose comment it answers is mailed only where notify is the boolean true
 	 *						(a string, a number or none is no switch: nothing is sent). The owner writes no comment of its own on a file at a second: that stays the customers' to write, and the answer is the owner's word. Every text is
 	 *						plain text: the answers carry it as it is, and the script that draws it sets it as text, never as markup.
+	 *
+	 *						The comments of a file carry the approval of that version (approval: the record as Approval::shape() has it, or null).
 	 *
 	 *						Codes: 400 crm_mediareview_empty, crm_mediareview_long (with the length), crm_mediareview_format (a field that is no text, notify that is no boolean); 404 crm_mediareview_unknown. An answer to a comment on a file whose bytes
 	 *						were taken from the server is written all the same: the conversation of the project goes on.
@@ -101,6 +104,8 @@ namespace Nino\Modules\CrmMediareview\Comments {
 						'gone'     => (string) ( $entry['gone'] ?? '' ),
 					],
 					'comments' => $comments,
+					// The approval of this version, if the customer gave one: the thread of a closed file says so
+					'approval' => Approval::ofFiles( $appData, [ (string) $entry['id'] ] )[(string) $entry['id']] ?? null,
 					'length'   => Comments::length( $appData ),
 					'notify'   => \Nino\Modules\CrmMediareview::flag( $appData, \Nino\Modules\CrmMediareview::NOTIFY_MEMBERS ),
 				] );

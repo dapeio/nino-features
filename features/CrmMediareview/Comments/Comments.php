@@ -14,7 +14,7 @@ namespace Nino\Modules\CrmMediareview {
 	 *
 	 *								THE ORDERS that can meet. A comment is written inside ONE transaction (Db::transaction(), the write lock of the database) that asks, under the lock, whether the file is a file of a client at all - it lies in a folder whose
 	 *								group is a group of a client that is there (Scope::fileOf(), Clients::ofGroup()) -, whether it is a medium with bytes where a member writes, whether the member still has the group of the folder (a folder that was moved
-	 *								to another client's group between the question of the route and the insert), and whether the parent is a comment of the same file. The deletion of a client and the test phase delete their rows in a transaction of their own
+	 *								to another client's group between the question of the route and the insert), whether the version was approved meanwhile, and whether the parent is a comment of the same file. The deletion of a client and the test phase delete their rows in a transaction of their own
 	 *								(Erase), so that of a comment and a deletion one comes first: either the comment is in the database when the deletion looks, and the deletion takes it, or the client is gone when the comment looks, and nothing is
 	 *								written. A file that is deleted afterwards takes its comments with it (Hooks::callbackDeleted()); a comment whose parent is deleted at the same moment is refused ('parent') or goes with the parent, never left without it.
 	 *								The row with the foreign key - the answer - is written after the row it names, in the same transaction that has read it.
@@ -109,17 +109,20 @@ namespace Nino\Modules\CrmMediareview {
 		}
 
 		/**
-		 *	Whether a file takes no comment. It is false: the place is named so that the approval of a version, which closes the comments of the file it approved (the answer of a customer's post is then 409 with the code
-		 *	crm_mediareview_closed), has one method to answer in, and the route of the customer asks it before anything is written. Nothing of that approval is here.
+		 *	Whether a file takes no comment: a version that was approved (Approval) takes none, and the answer of a customer's post is then 409 with the code crm_mediareview_closed. The route of the customer asks it before anything is written, and
+		 *	add() asks it a second time for a member inside the write lock, so that an approval and a comment meet in one of two orders: the comment is in the database when the approval is written, or the file is closed when the comment looks.
+		 *	The owner answers on a closed file all the same: the conversation of the project goes on
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$file					The id of the file
 		 *
 		 *	@return 	bool
+		 *
+		 *	@throws		\PDOException							The approvals cannot be read: nobody knows, and the caller writes nothing
 		 */
 		public static function closed( array &$appData, string $file ): bool {
 
-			return false;
+			return Approval::approved( $appData, $file );
 		}
 
 		/**
@@ -149,7 +152,7 @@ namespace Nino\Modules\CrmMediareview {
 		 *	@param		string		$parent				The comment this one answers; '' for none
 		 *	@param		string		$page					The path of the page that showed the player; '' for none
 		 *
-		 *	@return 	array|string							The comment as of() has it, without the answers; or why not: 'file', 'by', 'empty', 'long', 'time', 'parent'
+		 *	@return 	array|string							The comment as of() has it, without the answers; or why not: 'file', 'by', 'empty', 'long', 'time', 'parent', 'closed' (a version that was approved takes no comment of a customer)
 		 *
 		 *	@throws		\PDOException							The database cannot be written
 		 */
@@ -188,6 +191,10 @@ namespace Nino\Modules\CrmMediareview {
 
 				if( $found === null || Access::medium( (string) $found[0]['mime'] ) === false )
 					return 'file';
+
+				// A version that was approved takes no comment of a customer: asked under the write lock that the approval is written under
+				if( $kind === 'member' && self::closed( $appData, $file ) === true )
+					return 'closed';
 
 				// The member of the question is the member of the folder's group at this write: the folder may have been moved to another group between the question of the route and this write, and a file that lost its bytes takes no comment of a member
 				if( $kind === 'member' && ( isset( $found[0]['gone'] ) === true || (string) $found[1]['group'] !== $group ) )

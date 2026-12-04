@@ -181,6 +181,13 @@ namespace Nino\Modules\CrmMediareview {
 					return;
 				}
 
+				// The version was approved between the question above and the write: the answer of a file that takes no comment
+				if( $comment === 'closed' ) {
+					\Nino\Http::fail( $request, 409, 'the file takes no comment', 'crm_mediareview_closed', [], 'file' );
+
+					return;
+				}
+
 				self::redirect( $appData, $request, $page, $file, $comment === 'long' ? 'long' : 'invalid' );
 
 				return;
@@ -221,7 +228,7 @@ namespace Nino\Modules\CrmMediareview {
 		 *
 		 *	@return 	string										A path, never ''
 		 */
-		private static function page( array &$appData, ?array $of ): string {
+		public static function page( array &$appData, ?array $of ): string {
 
 			$listeners = \Nino\Callbacks::registered( $appData, \Nino\Modules\CrmFiles\Browser::PAGE );
 			$target = '';
@@ -242,15 +249,16 @@ namespace Nino\Modules\CrmMediareview {
 		 *	@param		string		$page					A path of the site, as page() has it
 		 *	@param		string		$file					The id that was posted: named only where it has the shape of an id
 		 *	@param		string		$state				One of STATES
+		 *	@param		string		$name					The name of the query field that carries the state: review-state for a comment, approval-state for an approval
 		 *
 		 *	@return 	void
 		 */
-		private static function redirect( array &$appData, array &$request, string $page, string $file, string $state ): void {
+		public static function redirect( array &$appData, array &$request, string $page, string $file, string $state, string $name = 'review-state' ): void {
 
 			$anchor = strpos( $page, '#' );
 			$path = $anchor === false ? $page : substr( $page, 0, $anchor );
 			$rest = $anchor === false ? '' : substr( $page, $anchor );
-			$query = ( preg_match( Comments::ID, $file ) === 1 ? 'review='. $file. '&' : '' ). 'review-state='. $state;
+			$query = ( preg_match( Comments::ID, $file ) === 1 ? 'review='. $file. '&' : '' ). $name. '='. $state;
 
 			\Nino\Http::redirect( $appData, $request, $path. ( str_contains( $path, '?' ) === true ? '&' : '?' ). $query. $rest, 303 );
 		}

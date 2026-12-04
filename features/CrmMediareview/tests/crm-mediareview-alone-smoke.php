@@ -36,6 +36,7 @@ register_shutdown_function( static function() use ( $features ): void {
 } );
 
 require __DIR__. '/world.php';
+require __DIR__. '/functions-approval.php';
 
 /**
  *	A world with a client, a project with a folder and a track in it, a member of the client, and a comment of the member
@@ -69,9 +70,11 @@ echo "The portal off and on\n";
 $post = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $track['id'], 'text' => 'No portal' ] );
 check( 'without the portal there is no route of the customers: the post to it is a 404 of the site, and no comment is written', $post['/nino/http/response']['statusCode'] === 404 && cfRows( $web, 'SELECT * FROM media_comments' ) === [] && isset( $web['/nino/http/routes']['POST://.crm/mediareview/comment'] ) === false && \Nino\Modules\Crm\Hosts::shared( $web, '/.crm/mediareview/comment' ) === false );
 $made = \Nino\Modules\CrmMediareview\Comments::add( $web, $track['id'], [ 'kind' => 'member', 'id' => $member['id'], 'group' => cfGroup( $client ) ], 3.0, 'Written by hand', '', '' );
-check( 'the four actions of the owner work all the same, with the comments there are: the owner reads, answers, marks and deletes them', count( $mineOf( $web ) ) === 4 && cfAnswer( $web, 'crm-mediareview/comments', [ 'file' => $track['id'] ] ) === '200 -'
+check( 'the five actions of the owner work all the same, with the comments there are: the owner reads, answers, marks and deletes them and lists the approvals', count( $mineOf( $web ) ) === 5 && cfAnswer( $web, 'crm-mediareview/comments', [ 'file' => $track['id'] ] ) === '200 -'
 	&& cfAnswer( $web, 'crm-mediareview/answer', [ 'file' => $track['id'], 'parent' => $made['id'], 'text' => 'Fine' ] ) === '200 -' && cfAnswer( $web, 'crm-mediareview/done', [ 'file' => $track['id'], 'id' => $made['id'] ] ) === '200 -'
-	&& cfAnswer( $web, 'crm-mediareview/delete', [ 'file' => $track['id'], 'id' => $made['id'] ] ) === '200 -' );
+	&& cfAnswer( $web, 'crm-mediareview/delete', [ 'file' => $track['id'], 'id' => $made['id'] ] ) === '200 -' && cfAnswer( $web, 'crm-mediareview/approvals', [ 'project' => $project ] ) === '200 -' );
+$approve = cfServe( $web, '/.crm/mediareview/approve', 'POST', [ 'file' => $track['id'], 'project' => $project ] );
+check( 'without the portal the route of the approval is not there either: 404 of the site, no approval is kept', $approve['/nino/http/response']['statusCode'] === 404 && count( \Nino\Modules\CrmMediareview\Approval::all( $web ) ) === 0 && isset( $web['/nino/http/routes']['POST://.crm/mediareview/approve'] ) === false );
 check( 'the data block part says the portal is not on', \Nino\Modules\CrmMediareview\Surface::data( $web )['portal'] === false );
 check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] );
 
@@ -82,12 +85,12 @@ $off = cfRequest( $where );
 cfSignIn( $off, 'admin@example.org' );
 $off['./cf/members'] = $web['./cf/members'] ?? [];
 $post = cfServe( $off, '/.crm/mediareview/comment', 'POST', [ 'file' => $track['id'], 'text' => 'Gone' ] );
-check( 'a portal that is switched off takes the route with it: 404, nothing is written', $post['/nino/http/response']['statusCode'] === 404 && cfRows( $off, 'SELECT * FROM media_comments' ) === [] && count( $mineOf( $off ) ) === 4 );
+check( 'a portal that is switched off takes the route with it: 404, nothing is written', $post['/nino/http/response']['statusCode'] === 404 && cfRows( $off, 'SELECT * FROM media_comments' ) === [] && count( $mineOf( $off ) ) === 5 );
 cfRemove( $features. '/CrmPortal' );
 $removed = cfRequest( $where );
 cfSignIn( $removed, 'admin@example.org' );
 $post = cfServe( $removed, '/.crm/mediareview/comment', 'POST', [ 'file' => $track['id'], 'text' => 'Gone' ] );
-check( 'a portal that is removed is the same: the route is not there, the actions work, and nothing said a thing', $post['/nino/http/response']['statusCode'] === 404 && count( $mineOf( $removed ) ) === 4 && cfAnswer( $removed, 'crm-mediareview/comments', [ 'file' => $track['id'] ] ) === '200 -' );
+check( 'a portal that is removed is the same: the route is not there, the actions work, and nothing said a thing', $post['/nino/http/response']['statusCode'] === 404 && count( $mineOf( $removed ) ) === 5 && cfAnswer( $removed, 'crm-mediareview/comments', [ 'file' => $track['id'] ] ) === '200 -' );
 check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] );
 
 // --- The package off and on --------------------------------------------------------------------------------------------------------
@@ -107,7 +110,30 @@ check( 'the test phase refuses in the same way', cfPost( $self, 'crm/wipe', [ 'c
 check( 'switched on, it has the comment it kept and works', \Nino\Features::activate( $self, 'crm-mediareview' ) === true && count( cfRows( $self, 'SELECT * FROM media_comments' ) ) === 1 );
 $on = cfRequest( $where );
 cfSignIn( $on, 'admin@example.org' );
-check( '...and the deletion of the client deletes the comment with it', count( $mineOf( $on ) ) === 4 && cfPost( $on, 'crm-clients/delete', [ 'id' => (string) $client['id'], 'confirm' => $client['number'] ] )[0] === 200 && cfRows( $on, 'SELECT * FROM media_comments' ) === [] );
+check( '...and the deletion of the client deletes the comment with it', count( $mineOf( $on ) ) === 5 && cfPost( $on, 'crm-clients/delete', [ 'id' => (string) $client['id'], 'confirm' => $client['number'] ] )[0] === 200 && cfRows( $on, 'SELECT * FROM media_comments' ) === [] );
+check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] );
+
+// --- An approved version and the package off ---------------------------------------------------------------------------------------
+
+echo "An approved version and the package off\n";
+
+[ $web, $where, $client, $project, $folder, $track, $member ] = mrAloneWorld( 'mr-alone-approved', [ 'crm-portal', 'crm-mediareview' ] );
+$web['./cf/portal/page'] = '/portal/files';
+cfBody( $web, 'crm-files/download', [ 'id' => $project, 'on' => true ] );
+cfAs( $web, 'ann' );
+$mailsOff = [];
+cfTransport( $web, $mailsOff );
+[ , $location ] = mrApprove( $web, mrForm( $web, $project, $track['id'] ) );
+cfSignIn( $web, 'admin@example.org' );
+check( 'a version is approved, and the file is held', mrApprovalState( $location ) === 'approved' && cfAnswer( $web, 'crm-files/delete', [ 'id' => $track['id'] ] ) === '409 crm_mediareview_approved' );
+\Nino\Features::deactivate( $web, 'crm-mediareview' );
+$off = cfRequest( $where );
+cfSignIn( $off, 'admin@example.org' );
+$list = json_decode( (string) json_encode( cfBody( $off, 'crm-files/list', [ 'folder' => $folder ] ) ), true )['list'] ?? [];
+check( 'with the package off CRM files shows the file as any other: no part of the package in its row, and nobody holds it back - the change that was refused is made: the decision is that nobody protects an approved version where the package is off',
+	count( $list ) === 1 && ( $list[0]['packages'] ?? null ) === [] && cfAnswer( $off, 'crm-files/rename', [ 'id' => $track['id'], 'name' => 'Alone2.mp3' ] ) === '200 -' && cfAnswer( $off, 'crm-files/delete', [ 'id' => $track['id'] ] ) === '200 -' );
+check( 'the record of the approval is still in the database, and the core still knows that a record names the project - the core refuses to delete it, with its own sentence, as it has no hold of the package to ask',
+	count( cfRows( $off, 'SELECT * FROM records WHERE kind = :k', [ 'k' => 'approval' ] ) ) === 1 && \Nino\Modules\Crm\Records::namesProject( $off, $project ) === true && \Nino\Modules\Crm\Projects::held( $off, $project, 'delete' ) === null );
 check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] );
 
 // --- CRM files off and removed -------------------------------------------------------------------------------------------------------

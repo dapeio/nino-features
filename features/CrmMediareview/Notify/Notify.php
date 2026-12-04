@@ -7,7 +7,7 @@ namespace Nino\Modules\CrmMediareview {
 	use Nino\Modules\CrmFiles\Scope;
 
 	/**
-	 *	Notify		The two mails of the package. A customer's comment is mailed to the owner (the contact address of the company) where the setting mediareview_notify_owner is on: it is set off by a visitor, so it is a mail of the kind CLIENT, which
+	 *	Notify		The three mails of the package. A customer's comment is mailed to the owner (the contact address of the company) where the setting mediareview_notify_owner is on: it is set off by a visitor, so it is a mail of the kind CLIENT, which
 	 *						counts one try of the cap of mails an hour of the address that wrote - a visitor cannot make the site mail without end - and its key is crm-mediareview/comment-<id of the comment>, so that the same post twice is one mail. Its
 	 *						markup is the package's own template (templates/mail-comment.tpl), in the native language of the website: the owner reads it in that, whatever language the customer wrote in. The owner's answer is mailed to the member
 	 *						whose comment it answers where the owner says so (the switch of the answer): it is set off by an account of the workbench in a POST, so it is a mail of the kind OWNER, which counts against no cap, and its key is
@@ -16,6 +16,8 @@ namespace Nino\Modules\CrmMediareview {
 	 *
 	 *						Nothing a person wrote is ever read as markup, a fill or a shortcode: the template is rendered first, with the words of the language, and the values go in afterwards in ONE pass (strtr), escaped, the text of a comment
 	 *						with its line breaks made breaks. A mail whose template or word the project lacks is not sent - a warning names the mail, never a person - and the answer is 0; the comment or the answer is written all the same.
+	 *
+	 *						The owner is told of every approval of a version (the template templates/mail-approval.tpl, the same kind and language as the mail about a comment, the key crm-mediareview/approval-<id of the record>): it is the customer's act, and there is no switch.
 	 *
 	 *						No mail is needed inside the request that writes: no page waits for one, and a mail that is not taken by the outbox is a warning and no fault of the comment. What the package cannot take back: a mail that waits in the
 	 *						outbox when its client is deleted (the outbox of the kernel is no part of the database of the CRM) goes out after the deletion; it holds the text of a comment and the name of the file.
@@ -157,6 +159,79 @@ namespace Nino\Modules\CrmMediareview {
 
 				return Mail::deliver( $appData, [ [ 'to' => (string) $account['email'], 'subject' => $subject, 'body' => $body, 'replyTo' => $contact ] ], 'the mail about '. $about, false,
 					\Nino\Modules\CrmMediareview::KEY. '/answer-'. $answer['id'], \Nino\Mail::OWNER );
+			} );
+		}
+
+		/**
+		 *	Tell the owner of an approval: one mail of the kind CLIENT - a visitor's request sets it off, so it counts one try of the cap of mails an hour of the address that wrote - with the key crm-mediareview/approval-<id of the record>, so that the same record is
+		 *	one mail. Markup and language are those of the mail about a comment (the package's own template, the native language of the website); the reply goes to the address of the account. The note the customer wrote is a text of a person: it goes in as
+		 *	escaped lines. Nothing is asked of a setting: the owner is told of every approval
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$file					The entry of the file, as Files has it
+		 *	@param		array 		$record				As Approval::shape() has it
+		 *	@param		string		$project			The id of the project the version was approved in
+		 *	@param		array 		$client				As Clients::get() has it
+		 *
+		 *	@return 	int|string								How many mails the outbox took (0 where the mail could not be made); 'limit' where the cap of mails an hour refused it
+		 */
+		public static function approval( array &$appData, array $file, array $record, string $project, array $client ): int|string {
+
+			$to = self::contact( $appData );
+			$link = \Nino\Html::absoluteUrl( $appData, '/crm#project-'. $project. '-files' );
+			$about = 'the approval '. $record['id']. ' of the file '. $file['id'];
+
+			if( $to === '' || $link === '' ) {
+				trigger_error( 'CrmMediareview: the mail to the owner about the approval '. $record['id']. ' was not sent: '. ( $to === '' ? 'the company has no contact address' : 'the site has no address to link to' ), E_USER_WARNING );
+
+				return 0;
+			}
+
+			return Mail::attempt( $appData, $about, 0, static function() use ( &$appData, $record, $project, $client, $link, $to, $about ): int|string {
+
+				$before = Mail::speak( $appData, \Nino\Locales::getNativeLocale( $appData ) );
+
+				try {
+					$version = Scope::line( (string) $record['title'] ). ( (string) $record['version'] === '' ? '' : ' v'. Scope::line( (string) $record['version'] ) );
+					$title = (string) ( \Nino\Modules\Crm\Projects::get( $appData, $project )['title'] ?? '' );
+					$named = Scope::line( \Nino\Modules\Crm\Projects::label( $project ). ( $title === '' ? '' : ' '. $title ) );
+					$customer = Scope::line( (string) $client['number']. ' '. \Nino\Modules\Crm\Clients::title( $client ) );
+					$member = $record['member'];
+					$who = Scope::line( (string) $member['name'] !== '' ? $member['name']. ' <'. $member['email']. '>' : (string) $member['email'] );
+					// A function that holds $appData by reference: an arrow function takes a copy of it at the moment it is made, and what Mail::text() keeps in the app data would be lost with the copy
+					$words = static function( string $key, string ...$params ) use ( &$appData ): string { return Mail::text( $appData, self::WORDS. 'mail-approval/'. $key, ...$params ); };
+					$values = [
+						'[[heading]]'       => $words( 'title' ),
+						'[[intro]]'         => $words( 'intro' ),
+						'[[label-file]]'    => $words( 'label-file' ),
+						'[[file]]'          => $version,
+						'[[label-project]]' => $words( 'label-project' ),
+						'[[project]]'       => $named,
+						'[[label-client]]'  => $words( 'label-client' ),
+						'[[client]]'        => $customer,
+						'[[label-who]]'     => $words( 'label-who' ),
+						'[[who]]'           => $who,
+						'[[label-note]]'    => $words( 'label-note' ),
+						'[[link]]'          => $link,
+						'[[cta]]'           => $words( 'button' ),
+						'[[notice]]'        => $words( 'notice' ),
+					];
+
+					// An empty note says so in a word of the project, and a note is the text of the customer
+					if( (string) $record['note'] === '' )
+						$values['[[note]]'] = $words( 'note-none' );
+
+					$body = self::fill( self::render( $appData, self::template( $appData, 'mail-approval' ) ), $values, (string) $record['note'] === '' ? [] : [ '[[note]]' => (string) $record['note'] ], self::template( $appData, 'mail-line' ) );
+					$subject = $words( 'subject', $version, $named );
+				}
+				finally {
+					Mail::resume( $appData, $before );
+				}
+
+				$email = (string) $record['member']['email'];
+
+				return Mail::deliver( $appData, [ [ 'to' => $to, 'subject' => $subject, 'body' => $body, 'replyTo' => filter_var( $email, FILTER_VALIDATE_EMAIL ) === false ? '' : $email ] ], 'the mail about '. $about, false,
+					\Nino\Modules\CrmMediareview::KEY. '/approval-'. $record['id'], \Nino\Mail::CLIENT );
 			} );
 		}
 

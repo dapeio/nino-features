@@ -10,8 +10,9 @@ namespace Nino\Modules\CrmMediareview {
 	use Nino\Modules\Files\Store;
 
 	/**
-	 *	Overview		What the comments show on the first screen of the CRM, in the rows of the projects and in the lists of files: how many comments of members are open - not marked as done by the owner - and on how many files, the files with the most
-	 *									of them (at most LIST_MAX, each with its project), the open ones of each project for the project list, and the comments each file has for the list of the files of a folder. An open comment is one of a member:
+	 *	Overview		What the comments and the approvals show on the first screen of the CRM, in the rows of the projects and in the lists of files: how many comments of members are open - not marked as done by the owner - and on how many files, the files with the most
+	 *									of them (at most LIST_MAX, each with its project), the open ones of each project for the project list, and the comments each file has for the list of the files of a folder - with who approved the version and when, where one was - and the
+	 *									approvals of the last days as a need of the owner (kind approved), how many approvals each project has. An open comment is one of a member:
 	 *									a comment of the owner is no work of its own. Only the files that are audio or video in the folders of clients count - a file of the site's own folders, a file Files has no entry of and a comment on a folder that is no
 	 *									client's are none of it. Where the index of Files cannot be read the part says so (index false) and carries no number: nothing is taken for nothing.
 	 *
@@ -34,6 +35,12 @@ namespace Nino\Modules\CrmMediareview {
 
 			if( is_array( $args ) === false )
 				return;
+
+			// The approvals of the last days are a need of the owner whether the index of Files can be read or not: they are records of the core
+			$need = self::approved( $appData );
+
+			if( $need !== null )
+				$args['needs'][] = $need;
 
 			if( Status::judged( $appData ) === false ) {
 				$args['packages'][\Nino\Modules\CrmMediareview::KEY] = [ 'index' => false ];
@@ -74,6 +81,7 @@ namespace Nino\Modules\CrmMediareview {
 				return;
 
 			$readable = Status::judged( $appData );
+			$approvals = Approval::all( $appData );
 			$open = [];
 
 			if( $readable === true )
@@ -84,14 +92,14 @@ namespace Nino\Modules\CrmMediareview {
 
 				// An index that cannot be read says no number: nothing is no comment open
 				if( $readable === false ) {
-					$args['figures'][(string) $id] = $args['figures'][(string) $id] ?? [];
+					$args['figures'][(string) $id] = ( $args['figures'][(string) $id] ?? [] ) + [ 'approvals' => count( $approvals[(string) $id] ?? [] ) ];
 
 					continue;
 				}
 
 				$folder = Folders::of( $appData, (string) $id );
 
-				$args['figures'][(string) $id] = ( $args['figures'][(string) $id] ?? [] ) + [ 'comments_open' => $folder === '' ? 0 : (int) ( $open[$folder] ?? 0 ) ];
+				$args['figures'][(string) $id] = ( $args['figures'][(string) $id] ?? [] ) + [ 'comments_open' => $folder === '' ? 0 : (int) ( $open[$folder] ?? 0 ), 'approvals' => count( $approvals[(string) $id] ?? [] ) ];
 			}
 		}
 
@@ -109,12 +117,49 @@ namespace Nino\Modules\CrmMediareview {
 				return;
 
 			$part = [];
+			$ids = array_map( 'strval', $args['files'] );
+			$approved = Approval::ofFiles( $appData, $ids );
 
-			foreach( Comments::counts( $appData, array_map( 'strval', $args['files'] ) ) as $id => $count )
-				if( $count['total'] > 0 )
-					$part[(string) $id] = $count;
+			// A file that has comments or was approved has an entry; the approval is who gave it and when, and nothing else of the record
+			foreach( Comments::counts( $appData, $ids ) as $id => $count )
+				if( $count['total'] > 0 || isset( $approved[(string) $id] ) === true )
+					$part[(string) $id] = $count + ( isset( $approved[(string) $id] ) === false ? [] : [ 'approved' => [ 'at' => $approved[(string) $id]['at'], 'by' => (string) ( $approved[(string) $id]['member']['name'] !== '' ? $approved[(string) $id]['member']['name'] : $approved[(string) $id]['member']['email'] ) ] ] );
 
 			$args['packages'][\Nino\Modules\CrmMediareview::KEY] = $part;
+		}
+
+		/**
+		 *	The need of the owner that the customers approved versions: the approvals of the last Approval::DAYS days - how many, and the newest LIST_MAX of them, each with the file (the id of the version and its name), the project and the client
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	array|null								The need (kind approved, package, count, days and items); null where there is none
+		 */
+		private static function approved( array &$appData ): ?array {
+
+			$since = gmdate( Comments::TIME, time() - Approval::DAYS * 86400 );
+			$recent = [];
+
+			foreach( Approval::all( $appData ) as $list )
+				foreach( $list as $approval )
+					if( $approval['at'] >= $since )
+						$recent[] = $approval;
+
+			if( $recent === [] )
+				return null;
+
+			usort( $recent, static fn( array $a, array $b ): int => [ $b['at'], $b['id'] ] <=> [ $a['at'], $a['id'] ] );
+			$items = [];
+
+			foreach( array_slice( $recent, 0, self::LIST_MAX ) as $approval ) {
+
+				$project = Scope::get( $appData, $approval['project'] );
+				$client = Clients::get( $appData, $approval['client_id'] );
+				$items[] = [ 'file' => $approval['file'], 'name' => $approval['title']. ( $approval['version'] === '' ? '' : ' v'. $approval['version'] ), 'project' => $approval['project'], 'project_title' => (string) ( $project['title'] ?? '' ),
+					'client_id' => $approval['client_id'], 'client_title' => $client === null ? '' : Clients::title( $client ), 'at' => $approval['at'] ];
+			}
+
+			return [ 'kind' => 'approved', 'package' => \Nino\Modules\CrmMediareview::KEY, 'count' => count( $recent ), 'days' => Approval::DAYS, 'items' => $items ];
 		}
 
 		/**

@@ -13,28 +13,35 @@ namespace Nino\Modules {
 
 	use Nino\Modules\Crm\Db;
 	use Nino\Modules\Crm\Hosts;
+	use Nino\Modules\CrmMediareview\Approval;
+	use Nino\Modules\CrmMediareview\Approve;
 	use Nino\Modules\CrmMediareview\Comments;
 	use Nino\Modules\CrmMediareview\Erase;
 	use Nino\Modules\CrmMediareview\Hooks;
 	use Nino\Modules\CrmMediareview\Overview;
 	use Nino\Modules\CrmMediareview\Post;
+	use Nino\Modules\CrmMediareview\Protect;
 	use Nino\Modules\CrmMediareview\Status;
 
 	/**
 	 *	Nino							A compact filesystembased php framework
-	 *	CrmMediareview		The comments on the audio and video files of the clients in the CRM. A customer who is signed in to the portal writes a comment at a second of a track; the owner answers it, marks it done, deletes it and
+	 *	CrmMediareview		The comments on the audio and video files of the clients in the CRM, and the approval of a version. A customer who is signed in to the portal writes a comment at a second of a track; the owner answers it, marks it done, deletes it and
 	 *											hears the place it names, and a comment can become a task of its project. The comments are one table in the database of the CRM (media_comments) and nothing below /data: the files they speak of are the
 	 *											ones of CRM files, which keeps the folders of the clients in Files, and a comment names a file by its id and no client - a file can be moved to the folder of another client, so the client is read from
-	 *											the file, its folder and the group of the folder when the question is asked.
+	 *											the file, its folder and the group of the folder when the question is asked. The customer approves a version of a title: that is evidence of the core (a record of the kind approval, see Approval), no table of this package.
 	 *
 	 *											The package docks to the core the way every package does (see Crm) and to CRM files through what that package offers (Scope, Access, Folders and the hooks of the list of files). It begins every init() with the
 	 *											question whether the core, CRM files and Files are on, and does nothing where one is not: a package is initialised whether or not the core is on. Where the portal is not on, nothing of the customers' side exists:
 	 *											no route for the form, no shared path; the owner works as ever through the endpoint of the CRM, and the comments that were written stay where they are.
 	 *
 	 *											WHAT THE CUSTOMER'S SIDE IS: POST /.crm/mediareview/comment (see Post), answered with a redirect that says what became of the post - sent, long, limit, expired or invalid - and, for a visitor, a member of another
-	 *											client and a file nobody has, with one identical 404. WHAT THE OWNER'S SIDE IS: four actions of the endpoint, crm-mediareview/comments, answer, done and delete, for the permission of the CRM and for files in the
-	 *											folders of clients only. The player, the pages of the portal and the script of the surface are other parts: this package is the server. The approval of a version - which closes the comments of a file - is
-	 *											prepared by one place, Comments::closed(), and nothing else.
+	 *											client and a file nobody has, with one identical 404. WHAT THE OWNER'S SIDE IS: five actions of the endpoint, crm-mediareview/comments, answer, done, delete and approvals (which only reads), for the permission of the CRM and for files in the
+	 *											folders of clients only. The player, the pages of the portal and the script of the surface are other parts: this package is the server.
+	 *
+	 *											THE APPROVAL of a version: POST /.crm/mediareview/approve (see Approve), entered with the comments' route while the portal is on, and the action crm-mediareview/approvals for the surface. An approved version takes no comment
+	 *											(Comments::closed()), is kept from being deleted, moved, renamed and written over through the hook of CRM files '/crm-files/held', and keeps its project from being deleted (the hold crm_project_approved of
+	 *											'/crm/project/holds'); see Protect. The owner is mailed of an approval, and the logbook of the client says it. The records of the approvals go with their client and with the test phase: the core deletes every record of a client,
+	 *											so that this package has no step of its own for them. WITHOUT this package - switched off or gone - nobody keeps an approved file as it is.
 	 *
 	 *											init() registers behaviour and writes nothing: the database is opened on first use, never in an init().
 	 *
@@ -69,6 +76,10 @@ namespace Nino\Modules {
 
 			$package = [ 'package' => self::KEY ];
 
+			// The kind of record and of the logbook entry are entered whether Files is on or not: the records of the approvals stay in the database, and a project they name is held as long as they do
+			Approval::register( $appData );
+			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::HOLDS, [ Protect::class, 'callbackProject' ] );
+
 			\Nino\Modules\Crm\Erasure::add( $appData, $package + [ 'key' => Erase::KEY, 'count' => [ Erase::class, 'count' ], 'rows' => [ Erase::class, 'rows' ] ] );
 			\Nino\Modules\Crm\Wipe::add( $appData, $package + [ 'key' => Erase::KEY, 'count' => true, 'rows' => [ Erase::class, 'rowsAll' ] ] );
 			\Nino\Modules\Crm\Surface\Texts::add( $appData, __DIR__. '/Surface/text', $package );
@@ -90,12 +101,13 @@ namespace Nino\Modules {
 			\Nino\Modules\Crm\Notifications::add( $appData, $package + [ 'key' => 'mediareview_owner', 'rank' => 720, 'read' => [ self::class, 'readOwner' ], 'write' => [ self::class, 'writeOwner' ] ] );
 			\Nino\Modules\Crm\Notifications::add( $appData, $package + [ 'key' => 'mediareview_members', 'rank' => 730, 'read' => [ self::class, 'readMembers' ], 'write' => [ self::class, 'writeMembers' ] ] );
 
-			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmMediareview\Comments\Api::actions(), $package );
+			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmMediareview\Comments\Api::actions() + \Nino\Modules\CrmMediareview\Approval\Api::actions(), $package );
 
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Overview::HOOK, [ Overview::class, 'callbackOverview' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::FIGURES, [ Overview::class, 'callbackFigures' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\CrmFiles\Rows::HOOK, [ Overview::class, 'callbackRows' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Erasure::HOLDS, [ Erase::class, 'callbackHolds' ] );
+			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\CrmFiles\Held::HOOK, [ Protect::class, 'callbackHeld' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/members/removed', [ Hooks::class, 'callbackRemoved' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/files/delete', [ Hooks::class, 'callbackDeleted' ] );
 
@@ -103,6 +115,8 @@ namespace Nino\Modules {
 			if( Crm::featureOn( $appData, 'crm-portal' ) === true ) {
 				$appData['/nino/http/routes']['POST:/'. Post::ROUTE] = [ 'uri' => Post::ROUTE ];
 				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/POST:/'. Post::ROUTE, [ Post::class, 'callback' ] );
+				$appData['/nino/http/routes']['POST:/'. Approve::ROUTE] = [ 'uri' => Approve::ROUTE ];
+				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/POST:/'. Approve::ROUTE, [ Approve::class, 'callback' ] );
 				Hosts::share( $appData, [ Post::SHARE ], [], $package );
 			}
 		}

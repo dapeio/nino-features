@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// The words of the comments on the surface at /crm (see Surface\Texts): flat keys. A %s is a place for a value
+// The words of the comments and the approvals on the surface at /crm (see Surface\Texts): flat keys. A %s is a place for a value
 return [
 	'error.crm_mediareview_empty' => 'The comment is empty.',
 	'error.crm_mediareview_long' => 'The comment may have up to %s characters.',
@@ -23,4 +23,15 @@ return [
 	'mailnotes.hint-mediareview_owner' => 'The mail goes to the contact address of the company and names the file and the comment.',
 	'mailnotes.sw-mediareview_members' => 'Mail the customer when I answer a comment',
 	'mailnotes.hint-mediareview_members' => 'The switch is the preset of the answer; the mail leads to the page where the customer wrote the comment.',
+	'error.crm_mediareview_approved' => 'The customer approved this version, so the file stays as it is.',
+	'error.crm_mediareview_guest' => 'A guest of a project does not approve versions.',
+	'error.crm_mediareview_project' => 'There is no such project.',
+	'error.crm_project_approved' => 'Not deletable: the customer approved a version in this project, and the evidence names it.',
+	'error.crm_mediareview_project_client' => 'The client of this project stays: the customer approved a version in it, and the evidence names the client.',
+	'mediareview.held-approved' => 'The customer approved this version, so the file stays as it is. The bytes can still be removed from the server.',
+	'mediareview.project-hold-names' => 'Approvals',
+	'mediareview.project-hold-why' => 'The customer approved a version in this project, and the evidence names it.',
+	'mediareview.log-approved' => 'A customer approved %s.',
+	'mediareview.need-approved-one' => '%s version approved',
+	'mediareview.need-approved-many' => '%s versions approved',
 ];

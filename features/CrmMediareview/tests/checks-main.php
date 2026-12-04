@@ -54,7 +54,8 @@ check( 'the package is on with the core, Files, CRM files and the portal, and ac
 
 $actions = array_keys( array_filter( \Nino\Modules\Crm\Api::actions( $web ), static fn( array $one ): bool => $one['package'] === 'crm-mediareview' ) );
 sort( $actions );
-check( 'it enters four actions, all named crm-mediareview/...', $actions === [ 'crm-mediareview/answer', 'crm-mediareview/comments', 'crm-mediareview/delete', 'crm-mediareview/done' ] );
+check( 'it enters five actions, all named crm-mediareview/...', $actions === [ 'crm-mediareview/answer', 'crm-mediareview/approvals', 'crm-mediareview/comments', 'crm-mediareview/delete', 'crm-mediareview/done' ] );
+
 $de = (array) require $source. '/CrmMediareview/Surface/text/de_DE.php';
 $en = (array) require $source. '/CrmMediareview/Surface/text/en_US.php';
 $switches = [];

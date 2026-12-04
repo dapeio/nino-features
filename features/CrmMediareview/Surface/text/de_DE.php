@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Die Worte der Kommentare auf der Oberfläche unter /crm (siehe Surface\Texts): flache Schlüssel. Ein %s ist ein Platz für einen Wert
+// Die Worte der Kommentare und Abnahmen auf der Oberfläche unter /crm (siehe Surface\Texts): flache Schlüssel. Ein %s ist ein Platz für einen Wert
 return [
 	'error.crm_mediareview_empty' => 'Der Kommentar ist leer.',
 	'error.crm_mediareview_long' => 'Ein Kommentar darf bis zu %s Zeichen haben.',
@@ -23,4 +23,15 @@ return [
 	'mailnotes.hint-mediareview_owner' => 'Die Mail geht an die Kontaktadresse der Firma und nennt die Datei und den Kommentar.',
 	'mailnotes.sw-mediareview_members' => 'Mail an den Kunden, wenn ich auf seinen Kommentar antworte',
 	'mailnotes.hint-mediareview_members' => 'Beim Antworten ist der Schalter vorbelegt; die Mail führt zur Seite, auf der der Kunde den Kommentar geschrieben hat.',
+	'error.crm_mediareview_approved' => 'Der Kunde hat diese Version abgenommen, deshalb bleibt die Datei, wie sie ist.',
+	'error.crm_mediareview_guest' => 'Ein Gast eines Projekts nimmt keine Versionen ab.',
+	'error.crm_mediareview_project' => 'Es gibt dieses Projekt nicht.',
+	'error.crm_project_approved' => 'Nicht löschbar: Der Kunde hat in diesem Projekt eine Version abgenommen, und der Nachweis nennt es.',
+	'error.crm_mediareview_project_client' => 'Der Kunde dieses Projekts bleibt: Der Kunde hat darin eine Version abgenommen, und der Nachweis nennt den Kunden.',
+	'mediareview.held-approved' => 'Der Kunde hat diese Version abgenommen, deshalb bleibt die Datei, wie sie ist. Die Bytes lassen sich vom Server entfernen.',
+	'mediareview.project-hold-names' => 'Abnahmen',
+	'mediareview.project-hold-why' => 'Der Kunde hat in diesem Projekt eine Version abgenommen, und der Nachweis nennt es.',
+	'mediareview.log-approved' => 'Ein Kunde hat %s abgenommen.',
+	'mediareview.need-approved-one' => '%s Version abgenommen',
+	'mediareview.need-approved-many' => '%s Versionen abgenommen',
 ];

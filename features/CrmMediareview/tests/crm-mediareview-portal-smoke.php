@@ -34,6 +34,7 @@ register_shutdown_function( static function() use ( $features ): void {
 } );
 
 require __DIR__. '/world.php';
+require __DIR__. '/functions-approval.php';
 
 /**
  *	One request to the route of the portal: the status, the Location and the state it names
@@ -83,6 +84,26 @@ $shared = cfPost( $web, 'crm-projects/share', [ 'id' => (string) $made['project'
 cfAs( $web, 'bob' );
 $guest = mrPortalPost( $web, [ 'file' => $song['id'], 'text' => 'As a guest' ] );
 check( 'a member of the client the project was released to is a guest and writes nothing: the project was shared, and the post is the 409 of a guest or the 404 of a file that is none', $shared[0] === 200 && in_array( $guest[0], [ 404, 409 ], true ) === true && count( cfRows( $web, 'SELECT * FROM media_comments' ) ) === 1 );
+
+// The gate of the portal: a client that has not taken note of the privacy text approves nothing - the post is sent to the page of the step, and nothing is written or mailed
+cfSignIn( $web, 'admin@example.org' );
+cfBody( $web, 'crm-files/download', [ 'id' => (string) $made['project']['id'], 'on' => true ] );
+$mine = cfFile( $web, $folder, 'Gate.mp3', 'GATE' );
+\Nino\Modules\Crm\Settings::set( $web, 'privacy_text', "Privacy\n\nWe keep what you tell us." );
+cfAs( $web, 'ann' );
+$mails = [];
+$gated = mrApprove( $web, mrForm( $web, (string) $made['project']['id'], $mine['id'] ) );
+check( 'where the portal has no page for the step the post is the 404 of a form that has no place to go: nothing is written',
+	$gated[0] === 404 && cfRows( $web, 'SELECT * FROM records WHERE kind = :k', [ 'k' => 'approval' ] ) === [] );
+$web['/nino/http/routes']['GET://portal/privacy'] = [ 'uri' => '/portal/privacy' ];
+$gated = mrApprove( $web, mrForm( $web, (string) $made['project']['id'], $mine['id'] ) );
+check( 'a client that has not taken note of the privacy text is sent to its page by the post of an approval: a 303 to the step of the gate, no record, no entry of the logbook',
+	$gated[0] === 303 && $gated[1] === '/portal/privacy' && cfRows( $web, 'SELECT * FROM records WHERE kind = :k', [ 'k' => 'approval' ] ) === [] && cfRows( $web, 'SELECT * FROM logbook WHERE kind = :k', [ 'k' => 'approved' ] ) === [] );
+cfSignIn( $web, 'admin@example.org' );
+\Nino\Modules\Crm\Settings::set( $web, 'privacy_text', '' );
+cfAs( $web, 'ann' );
+$free = mrApprove( $web, mrForm( $web, (string) $made['project']['id'], $mine['id'] ) );
+check( 'with no text to take note of the same post is an approval', $free[0] === 303 && mrApprovalState( $free[1] ) === 'approved' && \Nino\Modules\CrmMediareview\Approval::approved( $web, $mine['id'] ) === true );
 
 check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] );
 
