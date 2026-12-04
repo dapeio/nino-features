@@ -1,0 +1,32 @@
+/* The portal on the surface of the CRM: the accounts of a client, the message to a client, the marks and the blocks of the settings. Colours and radii are the tokens of the page and of the brand, none is written here */
+.accounts .acc { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; padding: 8px 0; border-top: 1px solid var(--line) }
+.accounts .acc:first-child { border-top: 0 }
+.accounts .acc .who { min-width: 0; overflow-wrap: anywhere }
+.accounts .acc .who > div { color: var(--fg-2); font-size: 12.5px }
+.accounts .acc .failed { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; border-radius: var(--radius); background: var(--bad-soft); color: var(--bad); font-size: 12.5px }
+#invite { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line) }
+#invite .msg-field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 }
+#invite .msg-field[hidden] { display: none }
+#invite .msg-field textarea, #newclient-portal textarea { width: 100%; border: 1px solid var(--control); border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; padding: 6px 8px; resize: vertical }
+#invite .actions.top { margin-top: 10px }
+.link-btn { gap: 6px }
+.link-icon { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-radius: 6px; position: relative; transform: rotate(-35deg) }
+.link-icon::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 2px; margin: -1px 0 0 -3px; background: currentColor }
+.message-card .message-text { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere }
+.portal-privacy { display: flex; align-items: center; gap: 4px; margin: 6px 0 }
+.mark-message { display: inline-flex; align-items: center; margin-left: 6px; vertical-align: middle }
+.mark-consent { display: inline-flex; align-items: center; margin-left: 6px; vertical-align: middle }
+.mark-consent .mark-icon { display: inline-block; width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-left: 12px solid var(--accent) }
+.mark-message .mark-icon { display: inline-block; width: 12px; height: 9px; border: 1.5px solid var(--accent); border-radius: 2px; position: relative }
+#portal-activity .kind { font-weight: 600 }
+#client-records .record-purpose { color: var(--fg-2) }
+#portal-pages code, #portal-card code { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere }
+#portal-pages li > span:first-child { min-width: 0; overflow-wrap: anywhere }
+#portal-legal .kv input[type="checkbox"], #portal-greeting .kv input[type="checkbox"], #f-portal-notify, #f-invite-notify { width: 24px; height: 24px; margin: 2px 0 }
+#portal-consents .kv dt, #portal-greeting .kv dt, #portal-legal .kv dt { overflow-wrap: anywhere; hyphens: auto }
+#portal-bug-report .kv select { max-width: 100%; height: 28px }
+#portal-privacy textarea, #portal-message textarea, #portal-consents textarea { min-height: 96px }
+@media (max-width: 759px) {
+	.accounts .acc .menu .btn, .accounts .acc .btn.sm, #invite .btn, #client-message .btn { min-height: 44px }
+}
+.part-wait { display: none }

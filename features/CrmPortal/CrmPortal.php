@@ -22,10 +22,12 @@ namespace Nino\Modules {
 	use Nino\Modules\CrmPortal\Host;
 	use Nino\Modules\CrmPortal\Language;
 	use Nino\Modules\CrmPortal\Message;
+	use Nino\Modules\CrmPortal\Overview;
 	use Nino\Modules\CrmPortal\Privacy;
 	use Nino\Modules\CrmPortal\Problem;
 	use Nino\Modules\CrmPortal\Profile;
 	use Nino\Modules\CrmPortal\Setup;
+	use Nino\Modules\CrmPortal\Surface;
 	use Nino\Modules\CrmPortal\Welcome;
 	use Nino\Modules\CrmPortal\Write;
 
@@ -93,6 +95,9 @@ namespace Nino\Modules {
 			\Nino\Modules\Crm\Wipe::add( $appData, $package + [ 'key' => Erasure::KEY, 'count' => true, 'rows_before' => 'clients', 'rows' => [ Erasure::class, 'rowsAll' ], 'gather' => [ Erasure::class, 'gatherAll' ], 'leftover' => [ Erasure::class, 'leftover' ], 'perm' => Accounts::LINK_PERM ] );
 
 			\Nino\Modules\Crm\Surface::addTexts( $appData, __DIR__. '/Surface/text', $package );
+			\Nino\Modules\Crm\Surface\Scripts::addStyle( $appData, 'crm-portal.css', __DIR__. '/Surface/assets/crm-portal.css', $package );
+			\Nino\Modules\Crm\Surface\Scripts::add( $appData, 'crm-portal.js', __DIR__. '/Surface/assets/crm-portal.js', $package );
+			\Nino\Modules\Crm\Surface\Data::add( $appData, [ Surface::class, 'data' ], $package );
 
 			// The forms of the portal post to the routes below /.crm/portal/: each answers a signed-in member of a client, and a token that is not the session's with a redirect
 			foreach( [
@@ -137,6 +142,8 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Erasure::HOLDS, [ Accounts::class, 'callbackHolds' ] );
 			\Nino\Callbacks::registerCallback( $appData, Clients::VIEW, [ Accounts::class, 'callbackView' ] );
 			\Nino\Callbacks::registerCallback( $appData, Clients::VIEWS, [ Accounts::class, 'callbackViews' ] );
+			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::FIGURES, [ Consent::class, 'callbackFigures' ] );
+			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Overview::HOOK, [ Overview::class, 'callbackOverview' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/view', [ Setup::class, 'callbackView' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/save', [ Setup::class, 'callbackSave' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/changed', [ Setup::class, 'callbackChanged' ] );

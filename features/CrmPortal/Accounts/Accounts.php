@@ -967,7 +967,7 @@ namespace Nino\Modules\CrmPortal {
 
 			$argument['packages'][\Nino\Modules\CrmPortal::KEY] = $counts + [
 				'members'  => \Nino\Modules\Crm::featureOn( $appData, 'members' ),
-				'privacy'  => [ 'asked' => $privacy['asked'], 'agreed' => $privacy['agreed'], 'at' => $privacy['at'], 'changed' => Message::state( $appData, 'privacy_changed' ) ],
+				'privacy'  => [ 'asked' => $privacy['asked'], 'agreed' => $privacy['agreed'], 'at' => $privacy['at'], 'member_name' => $privacy['member_name'], 'changed' => Message::state( $appData, 'privacy_changed' ) ],
 				'message'  => [ 'text' => $message['text'], 'at' => $message['written'] ],
 				'ready'    => Slots::dataReady( $appData, $client ),
 				'consents' => count( \Nino\Modules\Crm\Records::of( $appData, $id, 'consent' ) ),

@@ -1104,6 +1104,12 @@ check( 'the consents of a client are listed with what became of them, and the on
 	count( $consents ) === 1 && $consents[0]['revoked'] === null && ptAsk( $gate, static fn( array &$a ): ?array => \Nino\Modules\CrmPortal\Consent::holding( $a, (int) $ga['id'], 'social', $project ) )['id'] === $given['id']
 	&& ptAsk( $gate, static fn( array &$a ): ?array => \Nino\Modules\CrmPortal\Consent::holding( $a, (int) $ga['id'], 'social', 'P-0002' ) ) === null && ptAsk( $gate, static fn( array &$a ): ?array => \Nino\Modules\CrmPortal\Consent::holding( $a, (int) $ga['id'], 'archive', $project ) ) === null );
 
+$figure = static fn( string $id ): mixed => ( array_column( ptAsk( $gate, static fn( array &$a ): array => \Nino\Modules\Crm\Projects::list( $a ) ), null, 'id' )[$id] ?? [] )['consent_social'] ?? 'missing';
+$otherProject = ptProject( $gate, (int) $ga['id'], 'Without consent' );
+ninoWarnings();
+check( 'the rows of the project list carry the figure consent_social: true for the project the client agreed to, false for another project of the same client, and false for the project of a client who agreed to nothing',
+	$figure( $project ) === true && $figure( $otherProject ) === false && $figure( ptProject( $gate, (int) $gb['id'] ) ) === false && ninoWarnings() === [] );
+
 $revoke = static fn( array &$session, array $post, array $o = [] ): array => ptServe( $gate, $session, '/.crm/portal/consent/revoke', 'POST', $post, $o );
 ptFresh( $gate );
 $GLOBALS['ptMails'] = [];
@@ -1124,6 +1130,7 @@ check( '...a second press takes nothing back again, the consent no longer holds,
 	$location( $revoke( $adaSes, [ 'id' => (string) $given['id'] ] ) ) === '/portal/my-data?state=invalid&consent=1#crm-consents' && count( $records( 'revocation' ) ) === 1 && count( $records( 'consent' ) ) === 1
 	&& ptAsk( $gate, static fn( array &$a ): ?array => \Nino\Modules\CrmPortal\Consent::holding( $a, (int) $ga['id'], 'social', $project ) ) === null
 	&& ptAsk( $gate, static fn( array &$a ): array => \Nino\Modules\CrmPortal\Consent::of( $a, (int) $ga['id'] ) )[0]['revoked']['id'] === $revocation[0]['id'] );
+check( 'a consent that was taken back does not mark its project: the figure is false', $figure( $project ) === false );
 check( 'the evidence of the portal is read by the owner, newest first, with the text, the address and the browser - and by nobody without the permission of the CRM',
 	array_column( ptBody( $gate, $gateOwner, 'crm-portal/records', [ 'id' => (string) $ga['id'] ] )['records'] ?? [], 'kind' ) === array_column( ptRows( $gate, 'SELECT kind FROM records WHERE client_id = :c ORDER BY id DESC', [ 'c' => $ga['id'] ] ), 'kind' ) && count( ptBody( $gate, $gateOwner, 'crm-portal/records', [ 'id' => (string) $ga['id'] ] )['records'] ) === 5 && ptBody( $gate, $gateOwner, 'crm-portal/records', [ 'id' => (string) $ga['id'] ] )['records'][0]['agent'] === 'Smoke/1.0 (Test)'
 	&& ptAnswer( $gate, $gateSessions['plain@example.org'], 'crm-portal/records', [ 'id' => (string) $ga['id'] ] ) === '403 not_allowed' && ptAnswer( $gate, $gateOwner, 'crm-portal/records', [ 'id' => '99' ] ) === '404 crm_clients_unknown' );
@@ -1508,7 +1515,7 @@ echo "\nWhat the portal adds to the card and to the list of the clients\n";
 ninoWarnings();
 $card = ptBody( $gate, $gateOwner, 'crm-clients/get', [ 'id' => (string) $ga['id'] ] )['client']['packages']['crm-portal'] ?? [];
 check( 'the card of a client carries what the portal adds to it under the key of the package: how many accounts it has, how many are on and have signed in, whether Members is on, where it stands with the privacy text, the message of the owner with its time, whether its data are given, and how many consents and reports it holds',
-	array_keys( $card ) === [ 'accounts', 'active', 'signed', 'members', 'privacy', 'message', 'ready', 'consents', 'problems' ] && $card['accounts'] === 1 && $card['active'] === 1 && $card['signed'] === 1 && $card['members'] === true && array_keys( $card['privacy'] ) === [ 'asked', 'agreed', 'at', 'changed' ] && preg_match( '/^\d{4}-\d{2}-\d{2}$/D', (string) $card['privacy']['changed'] ) === 1
+	array_keys( $card ) === [ 'accounts', 'active', 'signed', 'members', 'privacy', 'message', 'ready', 'consents', 'problems' ] && $card['accounts'] === 1 && $card['active'] === 1 && $card['signed'] === 1 && $card['members'] === true && array_keys( $card['privacy'] ) === [ 'asked', 'agreed', 'at', 'member_name', 'changed' ] && preg_match( '/^\d{4}-\d{2}-\d{2}$/D', (string) $card['privacy']['changed'] ) === 1
 	&& $card['privacy']['asked'] === true && $card['message']['text'] === "Hello Ada\nsecond line" && preg_match( '/^\d{4}-/', (string) $card['message']['at'] ) === 1 && $card['ready'] === true && $card['consents'] === 1 && $card['problems'] >= 1 && ninoWarnings() === [] );
 $list = ptBody( $gate, $gateOwner, 'crm-clients/list' )['clients'] ?? [];
 $byId = array_column( $list, null, 'id' );
@@ -1539,6 +1546,31 @@ check( 'a client with a first account: the form of the client posts the address 
 			&& ( $bad['packages']['crm-portal']['refused'] ?? '' ) === 'format' && ptAsk( $gate, static fn( array &$a ): int => count( \Nino\Modules\Members::accounts( $a ) ) ) >= 7;
 	} )() );
 check( 'no warning of PHP or of the package was raised by what the portal answers for the clients', ninoWarnings() === [] );
+
+echo "\nWhat the portal gives the page /crm: its data, its need on the overview and its part of the settings\n";
+
+ninoWarnings();
+$pageData = ptAsk( $gate, static fn( array &$a ): array => \Nino\Modules\Crm\Surface\Data::all( $a )['crm-portal'] ?? [], $gateOwner );
+check( 'the page data of the portal say whether the signed-in user may show a link, that Members is on, the address of each page of the portal and how many accounts there are',
+	array_keys( $pageData ) === [ 'perm', 'members', 'pages', 'accounts' ] && $pageData['perm'] === true && $pageData['members'] === true && array_keys( $pageData['pages'] ) === [ 'start', 'projects', 'data', 'privacy' ]
+	&& $pageData['pages']['start'] === '/portal' && is_int( $pageData['accounts'] ) === true && $pageData['accounts'] >= 1 && ninoWarnings() === [] );
+$pageNone = ptAsk( $gate, static fn( array &$a ): array => \Nino\Modules\Crm\Surface\Data::all( $a )['crm-portal'] ?? [], $gateSessions['crm@example.org'] );
+check( 'a user who lacks the permission of Members is told so in the page data: no link may be shown to them', ( $pageNone['perm'] ?? null ) === false && ninoWarnings() === [] );
+$overview = ptBody( $gate, $gateOwner, 'crm/overview' );
+$withoutAccount = array_values( array_filter( $overview['needs'] ?? [], static fn( array $need ): bool => ( $need['kind'] ?? '' ) === 'account' ) );
+check( 'the overview names a client that is on and has no account as a need of the kind account, with its number and its title, and counts them under the key of the package',
+	count( $withoutAccount ) >= 1 && $withoutAccount[0]['package'] === 'crm-portal' && is_int( $withoutAccount[0]['client_id'] ) === true && $withoutAccount[0]['client_title'] !== '' && $withoutAccount[0]['number'] !== ''
+	&& ( $overview['packages']['crm-portal']['without'] ?? -1 ) >= count( $withoutAccount ) && ninoWarnings() === [] );
+$fromAccounts = ptAsk( $gate, static fn( array &$a ): array => array_column( \Nino\Modules\Crm\Db::rows( $a, 'SELECT client_id FROM client_accounts' ), 'client_id' ), $gateOwner );
+check( 'no client that has an account is named as one without',
+	array_intersect( array_column( $withoutAccount, 'client_id' ), array_map( 'intval', $fromAccounts ) ) === [] );
+$settingsView = ptBody( $gate, $gateOwner, 'crm/settings-get' )['packages']['crm-portal'] ?? [];
+check( 'the settings of the CRM carry the day the privacy text and the message last changed (empty where it never did), next to the pages and the state of Members',
+	array_key_exists( 'privacy_changed', $settingsView ) === true && array_key_exists( 'message_at', $settingsView ) === true && array_key_exists( 'pages', $settingsView ) === true && array_key_exists( 'members', $settingsView ) === true && ninoWarnings() === [] );
+$words = [ 'de_DE', 'en_US' ];
+$keysOf = static fn( string $name ): array => array_keys( ( require __DIR__. '/../Surface/text/'. $name. '.php' ) );
+check( 'the two word files of the surface have the same keys, in the same order, and none of them is empty', $keysOf( 'de_DE' ) === $keysOf( 'en_US' ) && $keysOf( 'de_DE' ) !== []
+	&& array_filter( array_merge( ...array_map( static fn( string $name ): array => array_values( require __DIR__. '/../Surface/text/'. $name. '.php' ), $words ) ), static fn( mixed $word ): bool => is_string( $word ) === false || $word === '' ) === [] );
 
 echo "\nMembers off, Members gone and the portal itself off or gone\n";
 

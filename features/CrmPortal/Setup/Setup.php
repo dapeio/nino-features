@@ -276,6 +276,8 @@ namespace Nino\Modules\CrmPortal {
 				'pages'    => $pages,
 				'members'  => $members,
 				'mail_cap' => isset( $appData['/nino/mail/cap'] ) === true ? (int) $appData['/nino/mail/cap'] : null,
+				'privacy_changed' => Message::state( $appData, 'privacy_changed' ),
+				'message_at' => Message::state( $appData, 'message_at' ),
 			];
 		}
 	}

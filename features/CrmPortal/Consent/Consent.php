@@ -70,6 +70,30 @@ namespace Nino\Modules\CrmPortal {
 		}
 
 		/**
+		 *	'/crm/project/figures': whether the client of each project of a list consented to the use of the work for the references of the owner, for that project or for all of them - the mark of the project list
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$args				projects (the ids) and figures
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackFigures( array &$appData, array &$args ): void {
+
+			$clients = [];
+
+			foreach( is_array( $args['projects'] ?? null ) === true ? $args['projects'] : [] as $id ) {
+
+				$project = \Nino\Modules\Crm\Projects::get( $appData, (string) $id );
+				$number = is_array( $project ) === true ? (string) $project['client'] : '';
+
+				if( $number !== '' && isset( $clients[$number] ) === false )
+					$clients[$number] = \Nino\Modules\Crm\Clients::byNumber( $appData, $number )['id'] ?? 0;
+
+				$args['figures'][(string) $id] = ( $args['figures'][(string) $id] ?? [] ) + [ 'consent_social' => $number !== '' && (int) $clients[$number] > 0 && self::holding( $appData, (int) $clients[$number], 'social', (string) $id ) !== null ];
+			}
+		}
+
+		/**
 		 *	The consent that holds for a purpose and a project of a client
 		 *
 		 *	@param		array 		&$appData
