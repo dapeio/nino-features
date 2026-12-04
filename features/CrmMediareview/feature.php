@@ -1,0 +1,71 @@
+<?php
+// The class is not declared here: features/CrmMediareview/ can only serve \Nino\Modules\CrmMediareview
+return [
+	'key'					=> 'crm-mediareview',
+	'name'				=> [ 'en_US' => 'CRM media review', 'de_DE' => 'CRM-Medienabnahme' ],
+	'description'	=> [
+		'en_US' => 'The comments on the audio and video files of the clients in the CRM: a customer writes a comment at a second of a track, the owner answers it, marks it done and deletes it, and a comment can become a task of the project. The feature keeps one table in the database of the CRM and nothing below the data folder; the files are the ones of CRM files. The deletion of a client and the test phase delete the comments with it, and the owner is mailed of a comment where the setting says so.',
+		'de_DE' => 'Die Kommentare zu den Audio- und Videodateien der Kunden im CRM: Ein Kunde schreibt einen Kommentar zu einer Sekunde eines Titels, der Inhaber antwortet darauf, setzt ihn auf erledigt und löscht ihn, und ein Kommentar kann eine Aufgabe des Projekts werden. Das Feature führt eine Tabelle in der Datenbank des CRM und nichts unter dem Datenordner; die Dateien sind die von CRM-Dateien. Das Löschen eines Kunden und die Testphase löschen die Kommentare mit, und der Inhaber bekommt eine Mail zu einem Kommentar, wo die Einstellung es sagt.',
+	],
+	// What the Description tab shows: all six sections, the empty ones too
+	'manual'			=> [
+		'shortcodes' => [],
+		'markup' => [],
+		'routes' => [
+			'POST /.crm/mediareview/comment' => [
+				'en_US' => 'The form a signed-in customer writes a comment with, entered only while the portal is on; it answers with a redirect that carries the state.',
+				'de_DE' => 'Das Formular, mit dem ein angemeldeter Kunde einen Kommentar schreibt, nur eingetragen, solange das Portal an ist; es antwortet mit einer Weiterleitung, die den Zustand trägt.',
+			],
+		],
+		'panel' => [
+			'crm-mediareview/{comments,answer,done,delete}' => [
+				'en_US' => 'The actions of the CRM endpoint that list the comments on a file of a client, answer one, mark one done or open and delete one with its answers.',
+				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die die Kommentare zu einer Datei eines Kunden listen, einen beantworten, einen auf erledigt setzen oder öffnen und einen mit Antworten löschen.',
+			],
+			'media_comments (table)' => [
+				'en_US' => 'The comments with their answers, one row each; the database of the CRM and its backup carry them.',
+				'de_DE' => 'Die Kommentare mit ihren Antworten, eine Zeile je Kommentar; die Datenbank des CRM und ihre Sicherung tragen sie.',
+			],
+		],
+		'callbacks' => [
+			'/crm/overview, /crm/project/figures, /crm/files/rows' => [
+				'en_US' => 'Adds the open comments to the first screen, to the rows of the projects and, for each file, to the list of the files of a folder.',
+				'de_DE' => 'Fügt die offenen Kommentare der ersten Seite, den Projektzeilen und, je Datei, der Liste der Dateien eines Ordners hinzu.',
+			],
+			'/members/removed' => [
+				'en_US' => 'Takes the account from the comments of a member that was deleted; the comments stay, as part of the conversation of the project.',
+				'de_DE' => 'Nimmt den Zugang von den Kommentaren eines gelöschten Mitglieds; die Kommentare bleiben, als Teil des Gesprächs des Projekts.',
+			],
+			'/crm/client/holds' => [
+				'en_US' => 'Holds the deletion of a client while the accounts of the members cannot be read: which comments the members wrote is not known then.',
+				'de_DE' => 'Hält die Löschung eines Kunden an, solange die Konten der Mitglieder nicht lesbar sind: welche Kommentare die Mitglieder schrieben, ist dann nicht bekannt.',
+			],
+			'/files/delete' => [
+				'en_US' => 'Deletes the comments on a file that Files deleted.',
+				'de_DE' => 'Löscht die Kommentare zu einer Datei, die Dateien gelöscht hat.',
+			],
+		],
+		'install' => [
+			'install/elements/privacy.php' => [
+				'en_US' => 'The section of the privacy policy that says what a comment keeps and who reads it, add-only; a starting point and no legal advice.',
+				'de_DE' => 'Der Abschnitt der Datenschutzerklärung, der sagt, was ein Kommentar festhält und wer ihn liest, nur ergänzend; ein Ausgangspunkt und keine Rechtsberatung.',
+			],
+			'install/templates/mail/crm-mediareview-answer.tpl' => [
+				'en_US' => 'The markup of the mail to a customer whose comment the owner answered, a file of the project that can look like the project.',
+				'de_DE' => 'Das Markup der Mail an einen Kunden, auf dessen Kommentar der Inhaber geantwortet hat, eine Datei des Projekts, die wie das Projekt aussehen kann.',
+			],
+			'install/text/de_DE.php, install/text/en_US.php' => [
+				'en_US' => 'The words of the mail to the owner and of the mail to the customer, merged add-only into the text files of the project.',
+				'de_DE' => 'Die Worte der Mail an den Inhaber und der Mail an den Kunden, ergänzend in die Textdateien des Projekts eingefügt.',
+			],
+		],
+	],
+	'category'		=> 'business',
+	'version'			=> '2.0.0',
+	'nino'				=> '^2.0',
+	'php'					=> [ 'ext' => [ 'pdo_sqlite' ] ],
+	'requires'		=> [ 'crm-files' ],
+	// The table is in the database of the CRM, which its backup carries whole
+	'data'				=> [],
+	'settings'		=> [],
+];

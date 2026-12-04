@@ -1,0 +1,258 @@
+<?php
+declare(strict_types=1);
+
+namespace Nino\Modules\CrmMediareview {
+
+	use Nino\Modules\Crm\Api as Endpoint;
+	use Nino\Modules\Crm\Clients;
+	use Nino\Modules\Crm\Settings;
+	use Nino\Modules\Crm\Surface as Page;
+	use Nino\Modules\CrmFiles\Access;
+	use Nino\Modules\CrmFiles\Held;
+	use Nino\Modules\CrmFiles\Scope;
+	use Nino\Modules\Files;
+
+	/**
+	 *	Post		POST /.crm/mediareview/comment, the form of the portal a signed-in customer writes a comment on a track with: the fields file, text, at (a second, m:ss or h:mm:ss; empty for none) and parent (the comment answered; empty for none) and the
+	 *							token of the form. The route is entered only while the portal is on, and so is the path that every host answers (Hosts::share()); the page that draws the form is the portal's, and nothing of it is here.
+	 *
+	 *							THE ORDER OF THE QUESTIONS is the security of the route, and each answer is the same for every visitor who asks it:
+	 *							1. The token of the form (\Nino\Form::blocked()): a post the guard refused - a session that ran out under a form that stayed open - is a 303 with the state expired and is not counted.
+	 *							2. The address of the visitor is counted, whoever it is (\Nino\Feature::count() with a counter of its own, the bare address as the key, the setting mediareview_attempts an hour): over the number the state is limit. Nothing was looked at before:
+	 *							   the answer says nothing of the file, the account or the session.
+	 *							3. The account: a visitor, an account that cannot see the file (Files::allowed(), which holds the group of the folder, the upload of the member itself and the narrowing of the packages), an id that is none and a file that lies in no folder
+	 *							   of a client are ONE answer, a 404 in plain text that is not kept by a cache - nothing tells that a file exists. A member who asks while the index of Files cannot be read is told 503 with Retry-After and the file is not looked up: an index that cannot be read is no list of nothing.
+	 *							4. A guest - an account whose group is not the group of the folder, which the portal gave a project that was released to it - may read and may not write: 409 crm_mediareview_hidden. A file that takes no comment (Comments::closed()):
+	 *							   409 crm_mediareview_closed, and nothing is stored.
+	 *							5. What is no medium - a file that is no audio or video file, one whose bytes were taken from the server - and a time that is typed and is none are invalid; a text over the setting is long; the comment is written in one transaction
+	 *							   that asks once more whether the client is still there (Comments::add(), the race with the deletion of a client: the answer is then the 404 of 3).
+	 *
+	 *							The answer is a redirect, 303, to the page of the portal the file belongs to - which the portal says through the hook '/crm-files/page' of CRM files, for the project whose folder the file is in - with ?review=<file>&review-state=<state>;
+	 *							a field that names the page is none, so no address a visitor wrote is ever a target. A state that is said before the file is known (expired, limit) goes to the page the hook says for no file at all, and to the site where it says none: it
+	 *							must not tell a file that is there from one that is not.
+	 *
+	 *							A comment that is written is made a task of its project (Tasks) and mailed to the owner where the setting says so (Notify), each in a try that only warns: the customer is told sent.
+	 *
+	 *	@package						Dape/Nino
+	 */
+	class Post {
+
+		/**	The route of the form, and the path that every host answers	*/
+		public const string ROUTE = '/.crm/mediareview/comment';
+		public const string SHARE = '/.crm/mediareview/';
+
+		/**	The counter of the tries of an address, and how long a window of it lasts in seconds	*/
+		public const string COUNTER = 'crm-mediareview-comments';
+		public const int WINDOW = 3600;
+
+		/**	The comments one address may send in a window: the default and the most the setting takes	*/
+		public const int DEFAULT_ATTEMPTS = 60;
+		public const int MAX_ATTEMPTS = 300;
+
+		/**	The states the redirect carries	*/
+		public const array STATES = [ 'sent', 'long', 'limit', 'expired', 'invalid' ];
+
+		/**
+		 *	The comments an address may send in a window, as the setting says it
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	int
+		 */
+		public static function attempts( array &$appData ): int {
+
+			$value = Settings::get( $appData, \Nino\Modules\CrmMediareview::ATTEMPTS );
+
+			return preg_match( '/^[1-9][0-9]{0,4}$/D', $value ) === 1 && (int) $value <= self::MAX_ATTEMPTS ? (int) $value : self::DEFAULT_ATTEMPTS;
+		}
+
+		/**
+		 *	The route
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function callback( array &$appData, array &$request ): void {
+
+			$file = self::posted( 'file' );
+
+			// 1. A post whose token the guard refused: said, and not counted
+			if( \Nino\Form::blocked( $request ) === true ) {
+				self::redirect( $appData, $request, self::page( $appData, null ), $file, 'expired' );
+
+				return;
+			}
+
+			// 2. Counted before anything is looked at: a visitor who is no member is counted as well. The bare address is the key, so that the kernel counts a network as one
+			if( \Nino\Feature::count( $appData, self::COUNTER, \Nino\Http::getClientIp( $appData ), self::attempts( $appData ), self::WINDOW ) === false ) {
+				self::redirect( $appData, $request, self::page( $appData, null ), $file, 'limit' );
+
+				return;
+			}
+
+			try {
+				self::comment( $appData, $request, $file );
+			}
+			catch( \PDOException $e ) {
+
+				// A database another process holds is a wait; any other is a fault, and nothing is said of it but that - the comment is not written
+				if( \Nino\Modules\Crm\Db::occupied( $e ) === true ) {
+					Page::plain( $request, 503, 'Service Unavailable' );
+					$request['/nino/http/response']['header']['Retry-After'] = '5';
+
+					return;
+				}
+
+				Page::plain( $request, 500, 'Internal Server Error' );
+			}
+		}
+
+		/**
+		 *	What the route does for a post that passed the token and the count
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *	@param		string		$file					The id the visitor posted
+		 *
+		 *	@return 	void
+		 *
+		 *	@throws		\PDOException							The database is held or cannot be read
+		 */
+		private static function comment( array &$appData, array &$request, string $file ): void {
+
+			// 3. Who and what: one answer for a visitor, a file nobody has, a file the account may not see and a file of no client's folder
+			$member = \Nino\Modules\Members::current( $appData );
+
+			// The index that cannot be read is no list of nothing: the member is known, it is told to try later, and the file is not looked up - a visitor is asked nothing of it (the 404 below)
+			if( $member !== null && in_array( Scope::state( $appData ), [ 'unreadable', 'off' ], true ) === true ) {
+				Page::plain( $request, 503, 'Service Unavailable' );
+				$request['/nino/http/response']['header']['Retry-After'] = '5';
+
+				return;
+			}
+
+			$entry = $member === null || preg_match( Comments::ID, $file ) !== 1 ? null : Files::file( $appData, $file );
+
+			if( $member === null || $entry === null || Files::allowed( $appData, $entry ) === false || ( $found = Scope::fileOf( $appData, $file ) ) === null ) {
+				Page::plain( $request, 404, 'Not Found' );
+
+				return;
+			}
+
+			[ , $folder, $client ] = $found;
+
+			// 4. A guest reads and does not write; the group of the member is the group of the folder or the member writes nothing
+			$own = Clients::ofGroup( $appData, (string) $member['group'] );
+
+			if( $own === null || Access::reach( $appData, $own, (string) $folder['id'] )['as'] !== 'own' ) {
+				\Nino\Http::fail( $request, 409, 'a guest of a project does not write comments', 'crm_mediareview_hidden', [], 'file' );
+
+				return;
+			}
+
+			if( Comments::closed( $appData, $file ) === true ) {
+				\Nino\Http::fail( $request, 409, 'the file takes no comment', 'crm_mediareview_closed', [], 'file' );
+
+				return;
+			}
+
+			$project = Tasks::projectOf( $appData, (string) $folder['id'], $client );
+			$page = self::page( $appData, [ $entry, $folder, $project ] );
+			$typed = trim( self::posted( 'at' ) );
+			$at = $typed === '' ? null : Comments::seconds( $typed );
+
+			// 5. What is no medium with bytes and a time that is none
+			if( Access::medium( (string) $entry['mime'] ) === false || isset( $entry['gone'] ) === true || ( $typed !== '' && $at === null ) ) {
+				self::redirect( $appData, $request, $page, $file, 'invalid' );
+
+				return;
+			}
+
+			$comment = Comments::add( $appData, $file, [ 'kind' => 'member', 'id' => (string) $member['id'], 'group' => (string) $member['group'] ], $at, self::posted( 'text' ), self::posted( 'parent' ), $page );
+
+			if( is_string( $comment ) === true ) {
+
+				// The client went or the folder was moved while the post was on its way: the answer of a file that is none
+				if( $comment === 'file' || $comment === 'by' ) {
+					Page::plain( $request, 404, 'Not Found' );
+
+					return;
+				}
+
+				self::redirect( $appData, $request, $page, $file, $comment === 'long' ? 'long' : 'invalid' );
+
+				return;
+			}
+
+			// The task and the mail follow the comment and never fail it
+			Tasks::fromComment( $appData, $entry, $comment, $project, $member );
+
+			try {
+				Notify::comment( $appData, $entry, $comment, $member, $project );
+			}
+			catch( \Throwable $e ) {
+
+				trigger_error( 'CrmMediareview: the mail about the comment '. $comment['id']. ' was not sent', E_USER_WARNING );
+			}
+
+			self::redirect( $appData, $request, $page, $file, 'sent' );
+		}
+
+		/**
+		 *	A field of the post as a text: what is no text is ''
+		 *
+		 *	@param		string		$key
+		 *
+		 *	@return 	string
+		 */
+		private static function posted( string $key ): string {
+
+			return is_string( $_POST[$key] ?? null ) === true ? $_POST[$key] : '';
+		}
+
+		/**
+		 *	The page of the portal a file belongs to, as the portal says it: the answer of the hook '/crm-files/page' of CRM files - a path of the project's own, one slash at the front and none behind it, no backslash, no blank; the last answer of that
+		 *	shape counts, and a listener that is no code of a package that is on is not read. For no file the hook is asked for none, and where nobody answers the page is the site's
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array|null	$of						[ the entry of the file, its folder, the id of the project ]; null for no file
+		 *
+		 *	@return 	string										A path, never ''
+		 */
+		private static function page( array &$appData, ?array $of ): string {
+
+			$listeners = \Nino\Callbacks::registered( $appData, \Nino\Modules\CrmFiles\Browser::PAGE );
+			$target = '';
+			$asked = $of === null ? [ 'project' => '', 'file' => [], 'upload' => false, 'page' => '' ] : [ 'project' => $of[2], 'file' => $of[0], 'upload' => $of[1]['upload'] === true, 'page' => '' ];
+
+			foreach( Endpoint::asked( $appData, \Nino\Modules\CrmFiles\Browser::PAGE, $asked ) as $at => $answer )
+				if( is_array( $answer ) === true && Held::owner( $appData, $listeners[$at] ?? null ) !== '' && is_string( $answer['page'] ?? null ) === true && preg_match( '~^/(?![/\\\\])[^\s\\\\]*$~D', $answer['page'] ) === 1 )
+					$target = $answer['page'];
+
+			return $target === '' ? '/' : $target;
+		}
+
+		/**
+		 *	Answer with the redirect to the page, with the file and the state in its query
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *	@param		string		$page					A path of the site, as page() has it
+		 *	@param		string		$file					The id that was posted: named only where it has the shape of an id
+		 *	@param		string		$state				One of STATES
+		 *
+		 *	@return 	void
+		 */
+		private static function redirect( array &$appData, array &$request, string $page, string $file, string $state ): void {
+
+			$anchor = strpos( $page, '#' );
+			$path = $anchor === false ? $page : substr( $page, 0, $anchor );
+			$rest = $anchor === false ? '' : substr( $page, $anchor );
+			$query = ( preg_match( Comments::ID, $file ) === 1 ? 'review='. $file. '&' : '' ). 'review-state='. $state;
+
+			\Nino\Http::redirect( $appData, $request, $path. ( str_contains( $path, '?' ) === true ? '&' : '?' ). $query. $rest, 303 );
+		}
+	}
+}

@@ -1,0 +1,11 @@
+<?php
+declare(strict_types=1);
+
+/**
+ *	Nino features
+ *	catalogue.php	What the tests of the catalogue need to know about this feature (tests/declarations.php says the keys)
+ */
+return [
+	// The section of the privacy policy stands at 894: the range of the features of 800-899 that the other features share
+	'legal' => [ 800, 899 ],
+];
