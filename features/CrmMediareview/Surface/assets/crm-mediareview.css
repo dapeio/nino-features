@@ -1,0 +1,40 @@
+/* The comments on the audio and video files on the surface of the CRM: the counter of a file and of a project, the line under a file with its approval and the thread of its comments, the player and the answers. Colours and sizes are the surface's tokens */
+.tbl .cm-count { color: var(--fg-2) }
+.tbl .cm-count.open, .cm-count.open { color: var(--warn); font-weight: 600 }
+.tbl .cm-count.muted { color: var(--fg-3) }
+.cm-mark { margin-left: 6px }
+.cm-mark[hidden] { display: none }
+.tbl tr.file-line > td > .cm-line { position: sticky; left: 0; max-width: min(100%, calc(100vw - 80px)) }
+.cm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px }
+.cm-approved { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px }
+.cm-thread { margin: 8px 0 4px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); display: grid; gap: 10px }
+.cm-thread[hidden] { display: none }
+.cm-approval { padding: 8px 10px; background: var(--good-soft); border-radius: var(--radius) }
+.cm-approval p { margin: 0 }
+.cm-approval .muted { color: var(--fg-2) }
+.cm-approval p + p { margin-top: 4px }
+.cm-note { white-space: normal }
+.cm-media { width: 100%; max-width: 560px; max-height: 320px }
+audio.cm-media { height: 40px }
+.cm-box { min-width: 0 }
+.cm-list, .cm-answers { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
+.cm-answers { margin: 8px 0 0 12px; padding-left: 12px; border-left: 2px solid var(--line) }
+.cm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px }
+.cm-head .check { margin: 0 0 0 auto; min-height: 24px }
+.cm-head .btn.danger { margin-left: 0 }
+.cm-at { color: var(--accent); font-family: var(--mono); font-size: 12.5px }
+button.cm-at { min-width: 44px; min-height: 24px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); cursor: pointer }
+button.cm-at:hover { background: var(--accent-soft) }
+.cm-text { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere }
+.cm-reply { margin: 8px 0 0 12px; display: grid; gap: 6px }
+.cm-reply .area { min-height: 56px }
+.cm-reply-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px }
+.cm-reply-bar .check { margin: 0; min-height: 24px }
+.cm-thread input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--accent) }
+@media (max-width: 759px) {
+	.tbl.cards[data-cards="files"] tbody tr.file-line .cm-line { max-width: 100% }
+	.cm-head .check, .cm-reply-bar .check { min-height: 44px }
+	.cm-head .btn.sm, .cm-reply-bar .btn.sm, button.cm-at { min-height: 36px }
+	.cm-answers { margin-left: 4px }
+	.cm-reply { margin-left: 4px }
+}

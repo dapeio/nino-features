@@ -36,7 +36,8 @@ namespace Nino\Modules {
 	 *
 	 *											WHAT THE CUSTOMER'S SIDE IS: POST /.crm/mediareview/comment (see Post), answered with a redirect that says what became of the post - sent, long, limit, expired or invalid - and, for a visitor, a member of another
 	 *											client and a file nobody has, with one identical 404. WHAT THE OWNER'S SIDE IS: five actions of the endpoint, crm-mediareview/comments, answer, done, delete and approvals (which only reads), for the permission of the CRM and for files in the
-	 *											folders of clients only. The player, the pages of the portal and the script of the surface are other parts: this package is the server.
+	 *											folders of clients only. THE SURFACE: the script and the style sheet of /crm (Surface/assets) dock to the places of CRM files - a counter for each file, the line under it with the thread of its comments, the player that plays the place a comment names and the mark of the approval, a mark beside
+	 *											the title - and to the overview, the list of the projects and what needs the owner. The player of the customers' side and the pages of the portal are another part.
 	 *
 	 *											THE APPROVAL of a version: POST /.crm/mediareview/approve (see Approve), entered with the comments' route while the portal is on, and the action crm-mediareview/approvals for the surface. An approved version takes no comment
 	 *											(Comments::closed()), is kept from being deleted, moved, renamed and written over through the hook of CRM files '/crm-files/held', and keeps its project from being deleted (the hold crm_project_approved of
@@ -96,6 +97,10 @@ namespace Nino\Modules {
 			] );
 			\Nino\Modules\Crm\Mail::addWords( $appData, '/feature/'. self::KEY. '/', $package );
 			\Nino\Modules\Crm\Surface\Data::add( $appData, [ \Nino\Modules\CrmMediareview\Surface::class, 'data' ], $package );
+
+			// The script docks to Nino.crm.files, which the script of CRM files publishes: it is added where that package's script is, after it
+			\Nino\Modules\Crm\Surface\Scripts::addStyle( $appData, 'crm-mediareview.css', __DIR__. '/Surface/assets/crm-mediareview.css', $package );
+			\Nino\Modules\Crm\Surface\Scripts::add( $appData, 'crm-mediareview.js', __DIR__. '/Surface/assets/crm-mediareview.js', $package );
 
 			// What the owner switches with the other notifications of the surface
 			\Nino\Modules\Crm\Notifications::add( $appData, $package + [ 'key' => 'mediareview_owner', 'rank' => 720, 'read' => [ self::class, 'readOwner' ], 'write' => [ self::class, 'writeOwner' ] ] );
