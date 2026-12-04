@@ -1,0 +1,45 @@
+/* The files on the surface of the CRM: the rows of their lists as cards on the phone, in the places the core names the cells of a card, the bar over a list, the box of an upload and the lines of its progress */
+.tbl.files tbody tr { cursor: default }
+.tbl.files tbody tr.file-title td { background: var(--surface-2); height: 30px; color: var(--fg-2) }
+.tbl.files tbody tr.file-line td { white-space: normal; padding-top: 6px; padding-bottom: 6px }
+.tbl.files .file-name { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; white-space: normal; overflow-wrap: anywhere }
+.tbl.files .file-label { min-width: 0 }
+.tbl.files td { vertical-align: middle }
+.tbl.files td small.block { display: block }
+.tbl.files td input[type="checkbox"]:not([role="switch"]) { width: 24px; height: 24px; accent-color: var(--accent) }
+.file-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 8px }
+.file-bar .check { margin: 0 }
+#project-notify, #browse-notify { width: 24px; height: 24px; accent-color: var(--accent) }
+.file-bar .check input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--accent) }
+.upload-box { margin: 12px 0; border-style: dashed }
+.upload-box.over { background: var(--accent-soft); border-color: var(--accent) }
+.upload-box .actions { flex-wrap: wrap; align-items: center }
+.up-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px }
+.up-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center }
+.up-row strong { overflow-wrap: anywhere; font-weight: 500 }
+.up-row small { color: var(--fg-2); text-align: right }
+.up-row progress { grid-column: 1 / -1; width: 100%; height: 6px; accent-color: var(--accent) }
+.up-row[data-state="failed"] small { color: var(--bad) }
+.up-row[data-state="done"] small { color: var(--good) }
+.browse-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px }
+.browse-list li { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 12px }
+.browse-list li.muted { border-style: dashed; padding: 12px }
+.browse-row { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 12px 0; color: inherit; text-decoration: none; overflow-wrap: anywhere }
+a.browse-row:hover .browse-name { color: var(--accent) }
+.browse-name { font-weight: 500 }
+.browse-row .badge { justify-self: start }
+.crumb { margin: 0 0 8px; color: var(--fg-2); overflow-wrap: anywhere }
+.editor { width: 100%; min-height: 50vh; font-family: var(--mono); font-size: 13.5px; line-height: 1.5; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--fg); resize: vertical; box-sizing: border-box }
+.btn.star { min-width: 36px }
+@media (max-width: 759px) {
+	.tbl.cards[data-cards="files"] tbody tr { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "pick id menu" ". sub date" ". vis fin" }
+	.tbl.cards[data-cards="files"] td[data-col="pick"] { grid-area: pick }
+	.tbl.cards[data-cards="files"] td[data-col="menu"] { grid-area: menu }
+	.tbl.cards[data-cards="files"] td[data-col="vis"] { grid-area: vis; display: flex; align-items: center; gap: 8px }
+	.tbl.cards[data-cards="files"] td[data-col="fin"] { grid-area: fin; display: flex; align-items: center; gap: 8px; justify-self: end }
+	.tbl.cards[data-cards="files"] td[data-col="sub"] { color: var(--fg-2); font-size: 12.5px }
+	.tbl.cards[data-cards="files"] tbody tr.file-title, .tbl.cards[data-cards="files"] tbody tr.file-line { display: block; padding: 6px 12px }
+	.tbl.cards[data-cards="uploads"] tbody tr { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "pick id" ". who" ". sub" ". date" }
+	.tbl.cards[data-cards="uploads"] td[data-col="pick"] { grid-area: pick }
+	.tbl.cards[data-cards="uploads"] td[data-col="size"] { grid-column: 2 }
+}

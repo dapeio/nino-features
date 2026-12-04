@@ -120,6 +120,8 @@ $slash = cfAnswer( $web, 'crm-files/share', [ 'id' => $visible['id'] ] );
 check( 'with the portal on the package enters the action that makes a link for a customer: 25 actions; it asks the portal for the page, refuses where nobody answers or the answer is no path of the site (a second slash, a backslash), and says the page, the client and the file name where it does',
 	count( $actionsOf( $web ) ) === 25 && $noPage === '409 crm_files_page' && $page[0] === 200 && $page[1]['target'] === '/portal/projects' && $page[1]['client'] === (int) $client['id'] && $page[1]['object'] === 'Visible.01.mp3' && $evil === '409 crm_files_page' && $slash === '409 crm_files_page'
 	&& count( $web['./cf/portal/asked'] ) === 4 && $web['./cf/portal/asked'][0]['project'] === $project );
+check( 'with the portal on the part of the package in the data block says so', \Nino\Modules\CrmFiles\Surface::data( $web ) === [ 'portal' => true ] );
+check( '...and the script of the settings is on the page - the default of the mail to the customers has its box - where it is not on a page without the portal', array_column( array_filter( \Nino\Modules\Crm\Surface\Scripts::entries( $web ), static fn( array $one ): bool => $one['package'] === 'crm-files' ), 'name' ) === [ 'crm-files.css', 'crm-files.js', 'crm-files-settings.js' ] );
 $web['./cf/portal/page'] = '';
 final class CfStrayPage {
 
@@ -136,6 +138,43 @@ $strayWeb = $web;
 check( 'a listener of the hook for the page of a link that belongs to no package that is on is not read: where the portal says no page and it says one, there is none', cfAnswer( $strayWeb, 'crm-files/share', [ 'id' => $visible['id'] ] ) === '409 crm_files_page' );
 $web['./cf/portal/page'] = '/portal/projects';
 check( 'a file that is hidden, one whose bytes were removed and one that is no client\'s get no link', cfAnswer( $web, 'crm-files/share', [ 'id' => $hidden['id'] ] ) === '409 crm_files_hidden' && cfAnswer( $web, 'crm-files/share', [ 'id' => $gone['id'] ] ) === '409 crm_files_gone' && cfAnswer( $web, 'crm-files/share', [ 'id' => 'ffffffffffff' ] ) === '404 crm_files_unknown' );
+check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] );
+
+// --- The page of the surface with the script, with no portal and no review of media ---------------------------------------------------
+
+echo "The page of the surface\n";
+
+[ $web, $where, $client, $project, $folder, $file ] = cfAloneWorld( 'cf-alone-page' );
+$page = cfGet( $web, '/crm' );
+$linked = [];
+preg_match_all( '~/crm/assets/([0-9a-f]{12}-crm-files\.(?:js|css))~', (string) $page[1]['body'], $linked );
+$script = \Nino\Modules\Crm\Surface\Scripts::assetName( $web, 'crm-files.js' );
+$sheet = \Nino\Modules\Crm\Surface\Scripts::assetName( $web, 'crm-files.css' );
+$served = cfGet( $web, '/crm/assets/'. $script );
+$styled = cfGet( $web, '/crm/assets/'. $sheet );
+$block = [];
+preg_match( '~<script[^>]*id="crm-data"[^>]*>(.*?)</script>~s', (string) $page[1]['body'], $block );
+$data = (array) json_decode( (string) ( $block[1] ?? '' ), true );
+check( 'the page /crm of an installation with no portal and no review of media loads the style sheet and the script of the package from its own folder, each once, and serves them as they are', $page[0] === 200 && array_unique( $linked[1] ) === [ $sheet, $script ] && count( $linked[1] ) === 2 && $script !== '' && $sheet !== ''
+	&& $served[0] === 200 && file_get_contents( (string) ( $served[1]['file'] ?? '' ) ) === file_get_contents( dirname( __DIR__ ). '/Surface/assets/crm-files.js' ) && $styled[0] === 200 && file_get_contents( (string) ( $styled[1]['file'] ?? '' ) ) === file_get_contents( dirname( __DIR__ ). '/Surface/assets/crm-files.css' ) );
+check( '...the data block of the page says what the script needs of the package - that the portal is not on - and nothing of a client or a file', ( $data['packages']['crm-files'] ?? null ) === [ 'portal' => false ] && str_contains( (string) $page[1]['body'], $client['number'] ) === false );
+$app = cfGet( $web, '/crm/files' );
+$appBlock = [];
+preg_match( '~<script[^>]*id="crm-data"[^>]*>(.*?)</script>~s', (string) $app[1]['body'], $appBlock );
+$appData = (array) json_decode( (string) ( $appBlock[1] ?? '' ), true );
+check( '...the app Files at /crm/files loads in the same installation with the same script, names itself as the app in the data block and says the portal is not on', $app[0] === 200 && ( $appData['app'] ?? '' ) === 'files' && ( $appData['packages']['crm-files'] ?? null ) === [ 'portal' => false ] && str_contains( (string) $app[1]['body'], $script ) === true && cfGet( $web, '/crm/files/manifest.webmanifest' )[0] === 200 );
+check( '...the suite of the script passes: the real files of the surface and of the package over the stand-in of the browser, with the tab drawn with no portal and no package that adds to the lists of files too', ( static function() use ( $source ): bool {
+
+	$node = trim( (string) shell_exec( 'command -v node 2>/dev/null' ) );
+
+	if( $node === '' )
+		return true;
+
+	$output = [];
+	exec( escapeshellarg( $node ). ' '. escapeshellarg( __DIR__. '/crm-files-js-smoke.js' ). ' 2>&1', $output, $code );
+
+	return $code === 0 && preg_match( '~^\d+ checks, 0 failed~m', implode( "\n", $output ) ) === 1;
+} )( $source ) );
 check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] );
 
 // --- crm-documents off, removed and on -----------------------------------------------------------------------------------------
@@ -198,7 +237,7 @@ foreach( [ 'crm-files/tree' => [], 'crm-files/list' => [ 'folder' => $folder ], 
 	$answers[$action] = cfAnswer( $off, $action, $data );
 
 check( 'with Files switched off the package does nothing of its own: its actions are not there, its ZIP routes are not there, no hook of it narrows what a member has, and what Files kept stays where it is',
-	\Nino\Modules\Crm::featureOn( $off, 'files' ) === false && array_values( array_unique( $answers ) ) === [ '404 action' ] && cfGet( $off, '/crm/files.zip?ids='. $file['id'] )[0] === 404 && is_file( $where. '/private/data/files/'. $file['id']. '.mp3' ) === true && count( $actionsOf( $off ) ) === 0
+	\Nino\Modules\Crm::featureOn( $off, 'files' ) === false && array_values( array_unique( $answers ) ) === [ '404 action' ] && cfGet( $off, '/crm/files.zip?ids='. $file['id'] )[0] === 404 && cfGet( $off, '/crm/files' )[0] === 404 && is_file( $where. '/private/data/files/'. $file['id']. '.mp3' ) === true && count( $actionsOf( $off ) ) === 0
 	&& array_filter( \Nino\Callbacks::registered( $off, '/files/allowed' ), static fn( mixed $callback ): bool => is_array( $callback ) === true && str_contains( (string) $callback[0], 'CrmFiles' ) ) === [] );
 $offDelete = cfPost( $off, 'crm-clients/delete', [ 'id' => (string) $client['id'], 'confirm' => $client['number'] ] );
 $offPreview = cfBody( $off, 'crm-clients/delete-preview', [ 'id' => (string) $client['id'] ] )['preview'] ?? [];
@@ -230,6 +269,7 @@ foreach( [ 'crm-files/tree' => [], 'crm-files/list' => [ 'folder' => $folder ], 
 check( 'with Files removed the package is not on and enters nothing: every action of it is an action that is not there (404 action), and the core goes on', \Nino\Modules\Crm::featureOn( $gone, 'crm-files' ) === false && array_values( array_unique( $answers ) ) === [ '404 action' ] && count( $actionsOf( $gone ) ) === 0 && \Nino\Modules\Crm::featureOn( $gone, 'crm' ) === true
 	&& cfAnswer( $gone, 'crm/overview' ) === '200 -' && cfAnswer( $gone, 'crm-clients/list' ) === '200 -' );
 check( 'its routes are not there: no ZIP of files and none of uploads', cfGet( $gone, '/crm/files.zip?ids='. $file['id'] )[0] === 404 && cfGet( $gone, '/crm/uploads.zip?ids='. $file['id'] )[0] === 404 );
+check( '...nor is the app: no page at /crm/files, no manifest of it', cfGet( $gone, '/crm/files' )[0] === 404 && cfGet( $gone, '/crm/files/manifest.webmanifest' )[0] === 404 );
 $overview = cfBody( $gone, 'crm/overview' );
 check( 'the first screen of the CRM has no part of the package, no figures of it in the projects and no need of it', array_key_exists( 'crm-files', (array) $overview['packages'] ) === false && array_filter( $overview['needs'] ?? [], static fn( array $need ): bool => ( $need['package'] ?? '' ) === 'crm-files' ) === []
 	&& array_key_exists( 'folder', cfBody( $gone, 'crm-projects/list' )['projects'][0] ?? [] ) === false );

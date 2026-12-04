@@ -59,5 +59,6 @@ require __DIR__. '/workers.php';
 // --- The world of the suite -----------------------------------------------------------------------------------------------
 
 require __DIR__. '/checks-main.php';
+require __DIR__. '/checks-surface.php';
 
 ninoDone( $GLOBALS['cfMain'] );

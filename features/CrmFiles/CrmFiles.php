@@ -13,7 +13,6 @@ namespace Nino\Modules {
 
 	use Nino\Modules\Crm\Db;
 	use Nino\Modules\Crm\Hosts;
-	use Nino\Modules\Crm\Surface;
 	use Nino\Modules\CrmFiles\Access;
 	use Nino\Modules\CrmFiles\Browser;
 	use Nino\Modules\CrmFiles\Project;
@@ -86,12 +85,23 @@ namespace Nino\Modules {
 			\Nino\Modules\Crm\Wipe::add( $appData, $package + [ 'key' => Erase::KEY, 'count' => true, 'rows' => [ Erase::class, 'rowsAll' ], 'rows_before' => 'clients', 'gather' => [ Erase::class, 'gatherAll' ], 'leftover' => [ Erase::class, 'leftover' ], 'perm' => Files::MANAGE_PERM ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Erasure::HOLDS, [ Erase::class, 'callbackHolds' ] );
 			Status::register( $appData );
-			Surface::addTexts( $appData, __DIR__. '/Surface/text', $package );
+			\Nino\Modules\Crm\Surface\Texts::add( $appData, __DIR__. '/Surface/text', $package );
 
 			if( Crm::featureOn( $appData, 'files' ) === false )
 				return;
 
 			$portal = Crm::featureOn( $appData, 'crm-portal' );
+
+			// The script draws nothing of the files where Files is not on: its actions are not there either
+			\Nino\Modules\Crm\Surface\Scripts::addStyle( $appData, 'crm-files.css', __DIR__. '/Surface/assets/crm-files.css', $package );
+			\Nino\Modules\Crm\Surface\Scripts::add( $appData, 'crm-files.js', __DIR__. '/Surface/assets/crm-files.js', $package );
+
+			// The default of the mail to the customers is a box that only a page with the portal has: the script that adds it is no script of a page without one
+			if( $portal === true )
+				\Nino\Modules\Crm\Surface\Scripts::add( $appData, 'crm-files-settings.js', __DIR__. '/Surface/assets/crm-files-settings.js', $package );
+
+			\Nino\Modules\Crm\Surface\Data::add( $appData, [ \Nino\Modules\CrmFiles\Surface::class, 'data' ], $package );
+			\Nino\Modules\CrmFiles\Surface::init( $appData );
 
 			\Nino\Modules\Crm\Settings::add( $appData, [ $package + [ 'key' => 'notify_files', 'default' => '0', 'clean' => [ self::class, 'cleanFlag' ] ] ] );
 			\Nino\Modules\Crm\Logbook::addKinds( $appData, self::KINDS, $package );
