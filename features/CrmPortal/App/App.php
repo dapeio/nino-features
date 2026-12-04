@@ -17,7 +17,7 @@ namespace Nino\Modules\CrmPortal {
 	 *
 	 *						The manifest and the icons name nobody but the website: its name, the colours of its theme and the initials of its name. A visitor may read them - a browser asks for a manifest without a session, so Members
 	 *						is told to leave the routes open ('/members/open') - and nothing in them is a client's. The name is text: it is put into the JSON escaped, its brackets as [ and ] (the response is rendered once more,
-	 *						and a fill or a shortcode of the name would be read), and a null byte is left out. The colours are the ones the core reads from the theme of the project (Surface\Icons::colours()).
+	 *						and a fill or a shortcode of the name would be read), and a null byte is left out. The colours are the ones the core reads from the brand of the site (Surface\Icons::colours()).
 	 *
 	 *	@package						Dape/Nino
 	 */
@@ -52,8 +52,8 @@ namespace Nino\Modules\CrmPortal {
 
 			// The route of the entry is a name the surface asks for (a page below /crm that no other app has); no route of it is registered - the icons are answered below the base of the pages, which the host of the portal answers and /crm it
 			// does not. Measured: /crm/portal-app(.svg|.png) are 404, no list of the core names the route, and it only keeps the name in the register of the icons - harmless; the core should let an app that answers its routes itself leave
-			// the route out. The colours come from Icons::colours(), which reads assets/theme.css (--nino-brand-safe, --nino-default): with the brand in design/brand.css (M5a) they must be read from there, or the app is painted in the
-			// colours of the theme and not of the brand, and followMode() has no line for the dark scheme to follow
+			// the route out. The colours come from Icons::colours(): the brand of the site (the stylesheet of the kernel and, where the feature Design is on, brand.css), with the
+			// ground of the dark scheme for the line of the bar that followMode() of portal.js follows
 			AppIcons::add( $appData, [ 'package' => \Nino\Modules\CrmPortal::KEY, 'key' => self::KEY, 'prefix' => 'portal-', 'slot' => '/icon/crm-portal', 'route' => '/crm/portal-app', 'letters' => [ self::class, 'letters' ] ] );
 
 			$appData['/nino/http/routes']['GET:/'. self::MANIFEST] = [ 'uri' => self::MANIFEST, 'header' => [ 'Content-Type' => 'application/manifest+json; charset=utf-8', 'Cache-Control' => 'public, max-age=3600' ] ];

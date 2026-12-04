@@ -80,6 +80,9 @@ else {
 	srfCopy( $source. '/tests/fixtures/CrmSurfaceProbe', $features. '/CrmSurfaceProbe' );
 	srfCopy( $source. '/tests/fixtures/CrmSurfaceProbeTwo', $features. '/CrmSurfaceProbeTwo' );
 
+	// The brand the icons are painted in is the one of the feature Design, which the core does not require: a copy of it is in the folder of the suite, switched on where a pin needs it
+	srfCopy( dirname( $source ). '/Design', $features. '/Design' );
+
 	foreach( [ 'crm-format.js', 'crm-kit.js', 'crm-points.js', 'crm-screens.js', 'crm-boot.js', 'crm.css', 'login.js' ] as $file )
 		if( is_file( $features. '/Crm/Surface/assets/'. $file ) === false ) {
 			is_dir( $features. '/Crm/Surface/assets' ) === true || mkdir( $features. '/Crm/Surface/assets', 0755, true );
@@ -1159,10 +1162,10 @@ try {
 
 	check( 'the manifest of the app is asked for with no session: the name of the app, its address and scope, standalone, the colours of the surface, the language and the icons - an SVG and a PNG', $status === 200 && str_starts_with( $header['Content-Type'], 'application/manifest+json' ) && array_keys( $manifest ) === [ 'name', 'short_name', 'start_url', 'scope', 'display', 'background_color', 'theme_color', 'lang', 'icons' ]
 		&& $manifest['start_url'] === '/crm#overview' && $manifest['scope'] === '/crm' && $manifest['display'] === 'standalone' && $manifest['background_color'] === \Nino\Modules\Crm\Surface\App::COLOURS['page'] && $manifest['theme_color'] === \Nino\Modules\Crm\Surface\App::COLOURS['bar']
-		&& $manifest['lang'] === 'de-DE' && array_column( $manifest['icons'], 'type' ) === [ 'image/svg+xml', 'image/png' ] && $manifest['icons'][0]['src'] === '/crm/icon.svg' );
+		&& $manifest['lang'] === 'de-DE' && array_column( $manifest['icons'], 'type' ) === [ 'image/svg+xml', 'image/png' ] && preg_match( '~^/crm/icon\.svg\?v=[0-9a-f]{8}$~D', $manifest['icons'][0]['src'] ) === 1 );
 	[ $status, $body ] = srfGet( $where, '/crm/todo/manifest.webmanifest' );
 	$todo = (array) json_decode( (string) $body, true );
-	check( 'the manifest of the second app has an id, a start address and a scope of its own', $status === 200 && $todo['id'] === '/crm/todo' && $todo['start_url'] === '/crm/todo' && $todo['scope'] === '/crm/todo' && $todo['icons'][0]['src'] === '/crm/todo/icon.svg' );
+	check( 'the manifest of the second app has an id, a start address and a scope of its own', $status === 200 && $todo['id'] === '/crm/todo' && $todo['start_url'] === '/crm/todo' && $todo['scope'] === '/crm/todo' && preg_match( '~^/crm/todo/icon\.svg\?v=[0-9a-f]{8}$~D', $todo['icons'][0]['src'] ) === 1 );
 
 	$GLOBALS['srfName'] = "Firma\0 &amp; [csrf] [[x]] <b>\"Co\"</b>";
 	[ $status, $body, $header ] = srfGet( $where, '/crm/manifest.webmanifest' );
@@ -1187,6 +1190,106 @@ try {
 }
 catch( \Throwable $e ) {
 	srfCrashed( 'the manifest and the icon', $e );
+}
+
+/*	The colours of the icons are the brand of the site: the standard of the kernel where there is none (Design never switched on, switched off, a stylesheet that is garbage or not readable), the accent of the palette where the project set one - in
+	the SVG, in the PNG that is drawn, and in the address the manifest names the SVG by, so that a brand that is set anew is fetched and not read from the cache of a day	*/
+try {
+
+	/**
+	 *	What an icon of the surface is painted in: the fill of its SVG, the colour of a corner of its PNG and the address of the SVG in the manifest
+	 *
+	 *	@param		string		$where
+	 *
+	 *	@return 	array											[ the SVG as text, the colour of the PNG '#rrggbb', the address of the SVG in the manifest ]
+	 */
+	$painted = static function( string $where ): array {
+
+		[ , $svg ] = srfGet( $where, '/crm/icon.svg' );
+		[ , , , , $request ] = srfGet( $where, '/crm/icon.png' );
+		$image = @imagecreatefrompng( (string) ( $request['/nino/http/response']['file'] ?? '' ) );
+		$pixel = $image === false ? 0 : imagecolorat( $image, 2, 2 );
+		[ , $body ] = srfGet( $where, '/crm/manifest.webmanifest' );
+
+		return [ (string) $svg, sprintf( '#%06x', $pixel ), (string) ( json_decode( (string) $body, true )['icons'][0]['src'] ?? '' ) ];
+	};
+
+	$accent = static fn( string $colour ): string => \Nino\Modules\Design\Palette::make( $colour, '#17233a', 'neutral' )['light']['accent'];
+	$standard = '#1c5db8';
+	[ $where ] = srfWorld( 'icon-brand' );
+	ninoWarnings();
+
+	[ $svg, $png, $src ] = $painted( $where );
+	check( 'where Design was never switched on the icon is painted in the standard of the kernel: the accent of Nino.css, in the SVG and in the PNG', str_contains( $svg, 'fill="'. $standard. '"' ) === true && $png === $standard && preg_match( '~^/crm/icon\.svg\?v=[0-9a-f]{8}$~D', $src ) === 1 );
+	$standardSrc = $src;
+
+	$a = srfRequest( $where );
+	\Nino\Features::activate( $a, 'design' );
+	check( 'a Design that is on and has set nothing paints the standard too', $painted( $where ) === [ $svg, $png, $src ] );
+
+	$a = srfRequest( $where );
+	\Nino\Modules\Design::restore( $a, [ 'color-1' => '#9a4b1d' ] );
+	[ $svg, $png, $src ] = $painted( $where );
+	check( 'a first colour the project set is the colour of the icon: the SVG, the PNG that is drawn for it and a new address of the SVG in the manifest', str_contains( $svg, 'fill="'. $accent( '#9a4b1d' ). '"' ) === true && $png === $accent( '#9a4b1d' ) && $png !== $standard && $src !== $standardSrc && preg_match( '~^/crm/icon\.svg\?v=[0-9a-f]{8}$~D', $src ) === 1 );
+	$brandSrc = $src;
+
+	[ , , , , $request ] = srfGet( $where, '/crm/icon.png' );
+	check( 'the PNG of the new brand is a file of its own: the one of the standard is taken away, none of the other brand is left', count( glob( dirname( (string) $request['/nino/http/response']['file'] ). '/surface-*.png' ) ?: [] ) === 1 );
+
+	$a = srfRequest( $where );
+	\Nino\Modules\Design::restore( $a, [ 'color-1' => '#9a4b1d', 'mode' => 'dark', 'tone' => 'cool' ] );
+	[ $svg, $png, $src ] = $painted( $where );
+	check( 'the mode of the brand does not change the surface of the icon, which is the accent of the light palette in every mode: white reads on it', str_contains( $svg, 'fill="'. \Nino\Modules\Design\Palette::make( '#9a4b1d', '#17233a', 'cool' )['light']['accent']. '"' ) === true && $src !== '' );
+
+	$a = srfRequest( $where );
+	\Nino\Modules\Design::restore( $a, [ 'color-1' => '#2a7a4b', 'mode' => 'light' ] );
+	[ $svg ] = $painted( $where );
+	check( 'a second brand is another colour in the SVG and another address in the manifest', str_contains( $svg, 'fill="'. $accent( '#2a7a4b' ). '"' ) === true && $painted( $where )[2] !== $brandSrc );
+
+	$a = srfRequest( $where );
+	\Nino\Features::deactivate( $a, 'design' );
+	$a = srfRequest( $where );
+	\Nino\Filesystem::putFileContent( $a, \Nino\Modules\Design::SHEET, ":root {\n\t--brand-accent-base: light-dark( #2a7a4b, #86b6f6 );\n}\n", true );
+	[ $svg, $png ] = $painted( $where );
+	check( 'where Design is switched off the stylesheet it left is not the brand of the page, and the icon is the standard', str_contains( $svg, 'fill="'. $standard. '"' ) === true && $png === $standard );
+
+	$a = srfRequest( $where );
+	\Nino\Features::activate( $a, 'design' );
+	ninoWarnings();
+	$garbage = [
+		'no colour as the accent' => ":root {\n\t--brand-accent-base: light-dark( red, #86b6f6 );\n}\n",
+		'an accent that is a variable nobody declares' => ":root {\n\t--brand-accent-base: var(--brand-nothing);\n}\n",
+		'a variable that follows itself' => ":root {\n\t--brand-accent-base: var(--brand-accent-base);\n}\n",
+		'no css' => "\0\0\xff\xfe not a stylesheet",
+		'an empty file' => '',
+	];
+	$bad = [];
+
+	foreach( $garbage as $what => $text ) {
+
+		$a = srfRequest( $where );
+		\Nino\Filesystem::putFileContent( $a, \Nino\Modules\Design::SHEET, $text, true );
+		[ $svg, $png ] = $painted( $where );
+		str_contains( $svg, 'fill="'. $standard. '"' ) === true && $png === $standard || $bad[] = $what;
+	}
+
+	$sheet = \Nino\Filesystem::path( $a, \Nino\Modules\Design::SHEET );
+	unlink( $sheet );
+	mkdir( $sheet );
+	[ $svg, $png ] = $painted( $where );
+	rmdir( $sheet );
+	str_contains( $svg, 'fill="'. $standard. '"' ) === true && $png === $standard || $bad[] = 'a folder in place of the file';
+	check( 'a stylesheet of the brand that is garbage, holds no colour for the accent, follows a variable that is not there or in a circle, is empty or is not a file is no brand: the icon is the standard, and nothing is said about it', $bad === [] && ninoWarnings() === [] );
+
+	$a = srfRequest( $where );
+	\Nino\Filesystem::putFileContent( $a, \Nino\Modules\Design::SHEET, ":root {\n\t--brand-color-1: #0a6b5c;\n\t--brand-accent-base: light-dark( var(--brand-color-1), #86b6f6 );\n}\n", true );
+	check( 'an accent that is a variable of the stylesheet is followed to its colour', str_contains( $painted( $where )[0], 'fill="#0a6b5c"' ) === true );
+
+	[ $status ] = srfGet( $where, '/crm/icon.svg' );
+	check( 'and the icon is still answered, for a day', $status === 200 && srfGet( $where, '/crm/icon.svg' )[2]['Cache-Control'] === 'public, max-age=86400' );
+}
+catch( \Throwable $e ) {
+	srfCrashed( 'the colours of the icons', $e );
 }
 
 /*	The places a package docks to: its words, script and style sheet, an entry of the rail, the data of the page, a page the devices come back to, an app and its icon - on	*/

@@ -420,7 +420,7 @@ register_shutdown_function( static function() use ( $features ): void {
 	ptRemove( $features );
 } );
 
-foreach( [ 'Basis', 'Crm', 'Members', 'CrmPortal', 'Modeswitch' ] as $name )
+foreach( [ 'Basis', 'Crm', 'Members', 'CrmPortal', 'Modeswitch', 'Design' ] as $name )
 	ptCopy( $catalogue. '/'. $name, $features. '/'. $name );
 
 // Packages of the suite that dock to what the portal offers
@@ -1273,7 +1273,7 @@ $icon512 = ptServe( $w4, $visitorApp, '/portal/icon-512.png', 'GET' );
 $gd = ptAsk( $w4, static fn( array &$a ): bool => \Nino\Modules\Crm\Surface\Icons::gd( $a ) );
 check( 'the manifest is answered to a visitor, for the path of the portal is a protected one and a browser asks for a manifest without a session: 200, the type of a manifest, the name of the site, where the app opens and what it covers, standalone, the colours and the icons',
 	$manifest[0] === 200 && str_contains( (string) ( $manifest[1]['Content-Type'] ?? '' ), 'application/manifest+json' ) && is_array( $doc ) && $doc['name'] === 'Example Studio' && $doc['short_name'] === 'Example Studio' && $doc['start_url'] === '/portal' && $doc['scope'] === '/portal' && $doc['display'] === 'standalone'
-	&& preg_match( '/^#[0-9a-f]{6}$/D', (string) $doc['theme_color'] ) === 1 && preg_match( '/^#[0-9a-f]{6}$/D', (string) $doc['background_color'] ) === 1 && $doc['lang'] === 'de-DE' && in_array( '/portal/icon.svg', array_column( $doc['icons'], 'src' ), true ) );
+	&& preg_match( '/^#[0-9a-f]{6}$/D', (string) $doc['theme_color'] ) === 1 && preg_match( '/^#[0-9a-f]{6}$/D', (string) $doc['background_color'] ) === 1 && $doc['lang'] === 'de-DE' && preg_match( '~^/portal/icon\.svg\?v=[0-9a-f]{8}$~D', (string) ( $doc['icons'][0]['src'] ?? '' ) ) === 1 );
 check( 'the icons are answered to a visitor too: the SVG with the initials of the name of the site on the surface of the brand, the PNG of the touch icon where the server can draw one and none where it cannot, and the PNG of the size of the picture of the slot only where there is a picture',
 	$iconSvg[0] === 200 && str_contains( (string) ( $iconSvg[1]['Content-Type'] ?? '' ), 'image/svg+xml' ) && str_contains( (string) $iconSvg[2], '>ES<' ) && ( $gd === true ? $iconPng[0] === 200 && ( $iconPng[1]['Content-Type'] ?? '' ) === 'image/png' : $iconPng[0] === 200 || $iconPng[0] === 404 ) && $icon512[0] === 404 );
 $set4( [ './crm-portal-probe/rows' => 1 ] );
@@ -1480,6 +1480,49 @@ $offProjects = ptServe( $off, $offSes, '/portal/projects', 'GET', [], [ 'draw' =
 $offFragment = ptServe( $off, $offSes, '/.crm/portal/fragment?key=probe', 'GET' );
 check( 'with Members off the page of the projects is drawn for a visitor as the door and the piece of a page is 404, with no tag of the package left over and no warning', $offProjects[0] === 200 && $has( $offProjects, 'class="crm-door"' ) && $has( $offProjects, '[crm-portal' ) === false && $offFragment[0] === 404 && ninoWarnings() === [] );
 $GLOBALS['ptSet'] = [];
+
+// The colours of the app are the brand of the site: the standard of the kernel without Design, the palette of the project with it - the surface of the icon, the colour of the bar of the browser for the scheme of the page, the ground of the app
+ninoWarnings();
+[ $wb ] = ptWorld( 'pages-brand', [ 'basis', 'crm', 'members', 'crm-portal', 'design' ] );
+$brandApp = static function() use ( $wb ): array {
+
+	$none = [];
+	$doc = (array) json_decode( (string) ptServe( $wb, $none, '/portal/manifest.webmanifest', 'GET' )[2], true );
+	$svg = (string) ptServe( $wb, $none, '/portal/icon.svg', 'GET' )[2];
+	$head = (string) ptAsk( $wb, static fn( array &$a ): string => \Nino\Modules\CrmPortal\App::headTags( $a ) );
+	preg_match_all( '~<meta name="theme-color" content="(#[0-9a-f]{6})"(?: media="\(prefers-color-scheme: (light|dark)\)")?~', $head, $bars, PREG_SET_ORDER );
+
+	return [ $doc, $svg, array_map( static fn( array $bar ): array => [ $bar[1], $bar[2] ?? '' ], $bars ) ];
+};
+$palette = \Nino\Modules\Design\Palette::make( '#9a4b1d', '#17233a', 'neutral' );
+$settle = static fn( array $values ) => ptAsk( $wb, static fn( array &$a ): bool => \Nino\Modules\Design::restore( $a, $values ) );
+
+[ $doc, $svg, $bars ] = $brandApp();
+check( 'a project with Design on that set no brand has the standard of the kernel in its app: the surface of the icon, the colour of the manifest and the bars of the browser for the light and the dark scheme',
+	$doc['theme_color'] === '#1c5db8' && $doc['background_color'] === '#f6f6f6' && str_contains( $svg, 'fill="#1c5db8"' ) === true && $bars === [ [ '#ffffff', 'light' ], [ '#15171b', 'dark' ] ] );
+
+$settle( [ 'color-1' => '#9a4b1d' ] );
+[ $doc, $svg, $bars ] = $brandApp();
+check( 'a first colour of the project is the surface of the icon and the colour of the bar of the manifest, and the grounds of the two schemes are the ones of its palette',
+	$doc['theme_color'] === $palette['light']['accent'] && str_contains( $svg, 'fill="'. $palette['light']['accent']. '"' ) === true && $bars === [ [ $palette['light']['base'], 'light' ], [ $palette['dark']['base'], 'dark' ] ]
+	&& preg_match( '~^/portal/icon\.svg\?v=[0-9a-f]{8}$~D', (string) $doc['icons'][0]['src'] ) === 1 );
+
+$settle( [ 'color-1' => '#9a4b1d', 'mode' => 'dark' ] );
+[ $doc, $svg, $bars ] = $brandApp();
+check( 'a page that is dark only has one bar, the dark ground, and the app opens on it; the surface of the icon is the accent that a white mark reads on',
+	$bars === [ [ $palette['dark']['base'], '' ] ] && $doc['theme_color'] === $palette['light']['accent'] && $doc['background_color'] !== '#f6f6f6' && str_contains( $svg, 'fill="'. $palette['light']['accent']. '"' ) === true );
+$darkBackground = $doc['background_color'];
+
+$settle( [ 'color-1' => '#9a4b1d', 'mode' => 'light' ] );
+[ $doc, $svg, $bars ] = $brandApp();
+check( 'a page that is light only has one bar, the light ground, and the app opens on a ground of the light scheme', $bars === [ [ $palette['light']['base'], '' ] ] && $doc['background_color'] !== $darkBackground && $doc['background_color'] !== '' );
+
+ptAsk( $wb, static function( array &$a ): void {
+	\Nino\Features::deactivate( $a, 'design' );
+	\Nino\Filesystem::putFileContent( $a, \Nino\Modules\Design::SHEET, ":root {\n\t--brand-accent-base: light-dark( #9a4b1d, #86b6f6 );\n\t--brand-scheme: dark;\n}\n", true );
+} );
+[ $doc, $svg, $bars ] = $brandApp();
+check( 'with Design switched off the app is the standard whatever stylesheet it left: the colours, the surface and the two bars', $doc['theme_color'] === '#1c5db8' && str_contains( $svg, 'fill="#1c5db8"' ) === true && $bars === [ [ '#ffffff', 'light' ], [ '#15171b', 'dark' ] ] );
 
 echo "\n";
 

@@ -9,7 +9,7 @@ namespace Nino\Modules\Crm\Surface {
 	 *										name of the prefix of the app and the hash of the file; a PNG goes out as it is where the server has no GD - else the icon set of the website where it is its own, else the motif of the app drawn on
 	 *										the surface of the brand (letters, or a shape: a check mark; as SVG and, with GD, as PNG), else the touch icon of the set. svg(), png(), touch(), touchSource(), touchQuery(), pngIcons() and
 	 *										manifestIcons() take the key of the app. The routes of an app (<route>.svg and the PNGs) are registered by registerIcons(); the answer is the SVG of the motif with the type and the cache of a day, or
-	 *										the PNG the chain names - never a path of the request. The colours are the ones the theme the project is painted by declares (--nino-brand-safe, --nino-default, --nino-on-default of assets/theme.css), as numbers.
+	 *										the PNG the chain names - never a path of the request. The colours are the ones of the brand of the site (colours(): the stylesheet of the kernel and, where the feature Design is on, brand.css), as numbers.
 	 *
 	 *										An app is a description (add()): key, prefix of its files in data/crm-icon/, image slot, start of its routes, and its motif - letters (a text, or a static method of the package that says them from the app data) or a shape (a
 	 *										polygon in a square of 512 units). This class knows nothing of who adds one.
@@ -45,8 +45,8 @@ namespace Nino\Modules\Crm\Surface {
 		private const string UNSAID = './crm/icons/unsaid';
 		private const string FALLBACK = 'CRM';
 
-		// What the theme has not said: the colours the kernel's own theme.css starts from
-		private const array DEFAULTS = [ 'brand' => '#147bb7', 'ground' => '#ffffff', 'ink' => '#0b0e10' ];
+		// What the brand does not say, where Nino.css cannot be read either: the colours the stylesheet of the kernel starts from (the accent, the ground and the ink of the light scheme and of the dark one)
+		private const array DEFAULTS = [ 'brand' => '#1c5db8', 'ground' => '#ffffff', 'ground-dark' => '#15171b', 'ink' => '#1b1d21', 'ink-dark' => '#eceef1' ];
 
 		/**
 		 *	The apps of the core, registered: called by the first thing that asks for an app, and by the apps themselves
@@ -205,29 +205,83 @@ namespace Nino\Modules\Crm\Surface {
 		}
 
 		/**
-		 *	The colours of the app as numbers: brand (the surface the initials stand on, white on it reads), page (the ground of a page, light), bar (the ground of the bar, light) and dark (the ground
-		 *	of the dark scheme). Read from the first 64 KB of assets/theme.css - the tokens it declares are at the top of the file, the light ones first; the ground of the dark scheme is the one in the block of @media (prefers-color-scheme: dark)
+		 *	The colours of the app as numbers: brand (the surface the initials stand on, white on it reads), page (the ground of a page, a hair toward the ink), light (the ground of the page in the scheme it opens in) and dark (the ground of
+		 *	the dark scheme). They come from the brand of the site: the tokens of the stylesheet of the kernel (Nino.css) and, over them where the feature Design is on, the ones of the stylesheet it builds (brand.css, Design::SHEET), the first
+		 *	64 KB of each. Design has no call that says the palette in force: its values() are the ones the project set, and the palette is worked out of them in css() and written into that file - so the file is what is read, and only where Design
+		 *	is on, since only then is it the stylesheet the pages are painted by. The mode (--brand-scheme) says which grounds count: 'light dark' both, light and dark; 'light' one, dark is null; 'dark' one, and light is the dark ground, since
+		 *	the page has no other, dark is null. The brand is the accent of the light palette in every mode: it is the one a white mark reads on, which the accent of the dark palette does not carry. A token that is missing or is no colour is
+		 *	the one of the kernel, and a file that cannot be read is none: there is no error and the answer is the standard of the kernel.
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											brand, page, light and dark - each '#rrggbb', dark null where the theme has no block for the dark scheme
+		 *	@return 	array											brand, page, light and dark - each '#rrggbb', dark null where the page has one scheme
 		 */
 		public static function colours( array &$appData ): array {
 
-			$file = \Nino\Filesystem::path( $appData, '/assets/theme.css' );
-			$css = $file !== '' && is_file( $file ) === true ? (string) file_get_contents( $file, false, null, 0, 65536 ) : '';
-			$find = static function( string $token, int $nth, string $default ) use ( $css ): string {
+			$tokens = self::tokens( $appData, '/_nino/Nino.css' );
 
-				return preg_match_all( '/--'. $token. ':\s*(#[0-9a-fA-F]{6})\b/', $css, $found ) > $nth ? strtolower( $found[1][$nth] ) : $default;
-			};
-			$ground = $find( 'nino-default', 0, self::DEFAULTS['ground'] );
+			if( \Nino\Modules\Crm::featureOn( $appData, 'design' ) === true )
+				$tokens = self::tokens( $appData, \Nino\Modules\Design::SHEET ) + $tokens;
+
+			$ground = [ self::colour( $tokens, '--brand-ground-base', 0 ) ?? self::DEFAULTS['ground'], self::colour( $tokens, '--brand-ground-base', 1 ) ?? self::DEFAULTS['ground-dark'] ];
+			$ink = [ self::colour( $tokens, '--brand-ink-base', 0 ) ?? self::DEFAULTS['ink'], self::colour( $tokens, '--brand-ink-base', 1 ) ?? self::DEFAULTS['ink-dark'] ];
+			$scheme = trim( (string) preg_replace( '/\s+/', ' ', $tokens['--brand-scheme'] ?? '' ) );
+			$shown = $scheme === 'dark' ? 1 : 0;
 
 			return [
-				'brand' => $find( 'nino-brand-safe', 0, self::DEFAULTS['brand'] ),
-				'page'  => self::mix( $ground, $find( 'nino-on-default', 0, self::DEFAULTS['ink'] ), .04 ),
-				'light' => $ground,
-				'dark'  => preg_match( '/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{[^{}]*\{[^{}]*?--nino-default:\s*(#[0-9a-fA-F]{6})\b/', $css, $dark ) === 1 ? strtolower( $dark[1] ) : null,
+				'brand' => self::colour( $tokens, '--brand-accent-base', 0 ) ?? self::DEFAULTS['brand'],
+				'page'  => self::mix( $ground[$shown], $ink[$shown], .04 ),
+				'light' => $ground[$shown],
+				'dark'  => $scheme === 'light' || $scheme === 'dark' ? null : $ground[1],
 			];
+		}
+
+		/**
+		 *	The tokens a stylesheet declares: --brand-* name => value as written, the first declaration of a name. A file that is not there, cannot be read or holds none gives none
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$sheet					A virtual path
+		 *
+		 *	@return 	array
+		 */
+		private static function tokens( array &$appData, string $sheet ): array {
+
+			$file = \Nino\Filesystem::path( $appData, $sheet );
+			$css = $file !== '' && is_file( $file ) === true ? (string) @file_get_contents( $file, false, null, 0, 65536 ) : '';
+			$tokens = [];
+
+			if( preg_match_all( '/^\s*(--brand-[a-z0-9-]+):\s*([^;]+);/m', $css, $found, PREG_SET_ORDER ) > 0 )
+				foreach( $found as $line )
+					$tokens[$line[1]] ??= trim( $line[2] );
+
+			return $tokens;
+		}
+
+		/**
+		 *	The colour a token has on one side: its value is light-dark( a, b ) or one colour for both sides, and a colour is three or six hexadecimal digits or the var() of another token
+		 *
+		 *	@param		array 		$tokens				As tokens() answers it
+		 *	@param		string		$name
+		 *	@param		int				$side					0 for the light side, 1 for the dark one
+		 *	@param		int				$depth				How many tokens deep a var() has been followed
+		 *
+		 *	@return 	string|null						'#rrggbb'; null where the token is not there or is no colour (a var() is followed four tokens deep at most)
+		 */
+		private static function colour( array $tokens, string $name, int $side, int $depth = 0 ): ?string {
+
+			if( isset( $tokens[$name] ) === false || $depth > 4 )
+				return null;
+
+			$value = $tokens[$name];
+			$part = preg_match( '/^light-dark\(\s*(.+?)\s*,\s*(.+?)\s*\)$/s', $value, $found ) === 1 ? $found[$side + 1] : $value;
+
+			if( preg_match( '/^var\(\s*(--[a-z0-9-]+)\s*\)$/', $part, $var ) === 1 )
+				return self::colour( $tokens, $var[1], $side, $depth + 1 );
+
+			if( preg_match( '/^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/', $part, $short ) === 1 )
+				$part = '#'. $short[1]. $short[1]. $short[2]. $short[2]. $short[3]. $short[3];
+
+			return preg_match( '/^#[0-9a-fA-F]{6}$/', $part ) === 1 ? strtolower( $part ) : null;
 		}
 
 		/**
@@ -442,7 +496,7 @@ namespace Nino\Modules\Crm\Surface {
 		}
 
 		/**
-		 *	The icons of a manifest: the SVG of the motif of the app (not where the picture of the slot is the icon: the motif would be the wrong one) and the PNGs of pngIcons()
+		 *	The icons of a manifest: the SVG of the motif of the app, its address carrying the hash of the motif and the brand (not where the picture of the slot is the icon: the motif would be the wrong one) and the PNGs of pngIcons()
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$app					A key of an app
@@ -454,7 +508,8 @@ namespace Nino\Modules\Crm\Surface {
 		 */
 		public static function manifestIcons( array &$appData, string $app, string $dir, string $svg, string $png ): array {
 
-			$icons = self::touchSource( $appData, $app ) === 'slot' ? [] : [ [ 'src' => $dir. $svg, 'sizes' => 'any', 'type' => 'image/svg+xml', 'purpose' => 'any maskable' ] ];
+			// The SVG is answered for a day: what it is made of - the motif and the brand - is in its address, so that a brand that is set anew is a new address in the manifest
+			$icons = self::touchSource( $appData, $app ) === 'slot' ? [] : [ [ 'src' => $dir. $svg. '?v='. substr( self::drawnHash( self::motif( $appData, $app ), self::colours( $appData )['brand'] ), 0, 8 ), 'sizes' => 'any', 'type' => 'image/svg+xml', 'purpose' => 'any maskable' ] ];
 
 			return array_merge( $icons, self::pngIcons( $appData, $dir, $png, $app ) );
 		}
