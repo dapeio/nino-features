@@ -164,7 +164,7 @@ check( 'the words of the pages are there in both languages: the title of the sta
 	&& ( $words['en_US']['[[/_nino/webpage/404/name]]'] ?? '' ) !== '' && ( (array) include $private. '/text/global.php' )['[[/_nino/webpage/home/uri]]'] === '/' );
 check( 'the picture of the title area is a place of the Images panel and its file is there', is_file( $sandbox. '/public/images/template/page-home/hero/background.svg' ) === true );
 
-check( 'the working theme is there: the delivery of the unit as it is, every file byte for byte, the delivery is gone, and the website is a theme website', unitTree( $private. '/data/theme/current' ) === $shipped && count( $shipped ) === 13 && Theme::isTheme( $appData ) === true
+check( 'the working theme is there: the delivery of the unit as it is, every file byte for byte, the delivery is gone, and the website is a theme website', unitTree( $private. '/data/theme/current' ) === $shipped && count( $shipped ) === 14 && Theme::isTheme( $appData ) === true
 	&& file_exists( $private. '/data/theme/start' ) === false );
 
 $current = Theme::current( $appData );
@@ -186,6 +186,13 @@ $css = (string) file_get_contents( $private. '/assets/theme.css' );
 check( 'the stylesheet has the css of the three looks, the part of the header and the rule below the title in the name the section has it, and no token of a value',
 	str_contains( $css, '.header-wrap--look-bar' ) === true && str_contains( $css, '.footer-wrap--look-dark' ) === true && str_contains( $css, '.section-wrap--look-band' ) === true && str_contains( $css, '.header-logo' ) === true
 	&& str_contains( $css, 'var(--section-title-rule)' ) === true && str_contains( $css, 'x-rule' ) === false && str_contains( $css, ':root' ) === false && str_contains( $css, '--variant' ) === false );
+
+// The colour tokens of a title and a subtitle are written on :root and under the grounds; a surface that a look colours without a ground follows what is written on it, so the theme Nino sets both on the bar
+$tokenRules = preg_match_all( '/^([^\/\n][^{\n]*)\{([^}\n]*--section-(?:sub)?title-colour[^}\n]*)\}$/m', $css, $found, PREG_SET_ORDER );
+$tokenSelector = $found[0][1] ?? '';
+check( 'the stylesheet has one rule that sets the colour tokens of the title and the subtitle: on the bar look, both to the colour written on the bar, and not on a header that says a ground or has a picture',
+	$tokenRules === 1 && str_starts_with( $tokenSelector, '.header-wrap--look-bar:not(' ) === true && trim( $found[0][2] ) === '--section-title-colour: currentColor; --section-subtitle-colour: currentColor;'
+	&& array_filter( [ 'base', 'alt', 'tint', 'primary', 'dark' ], static fn( string $word ): bool => str_contains( $tokenSelector, '.header-wrap--ground-'. $word ) === false ) === [] && str_contains( $tokenSelector, ':has( > .header-wrap-image )' ) === true );
 
 // The one visitor's request where there is no request of the workbench before it: it builds the stylesheet once, and a second one finds it
 $other = $project();

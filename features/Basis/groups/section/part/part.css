@@ -17,11 +17,13 @@
 	--section-title-leading: 1.2;
 	--section-title-transform: none;
 	--section-title-tracking: 0em;
+	--section-title-colour: var(--brand-ink);
 	--section-title-rule: 0px;
 	--section-subtitle-size: var(--page-text-3);
 	--section-subtitle-weight: var(--page-weight-text);
 	--section-subtitle-transform: none;
 	--section-subtitle-tracking: 0em;
+	--section-subtitle-colour: var(--brand-ink-quiet);
 }
 .section-wrap { position: relative; padding-block: var(--section-wrap-space); background-color: var(--brand-ground); color: var(--brand-ink); }
 /*	The mode of the page, said where the section stands: the pairs of the palette turn with it. The ground dark has its own (Nino.css) and keeps it */
@@ -107,7 +109,7 @@
 .section-col--link :where( [href] ):not( .section-title * ) { position: relative; z-index: 1; }
 .section-col--link:has( > .section-title a:focus-visible ) { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
 
-.section-title { font-family: var(--brand-font-title); font-size: var(--section-title-size); font-weight: var(--section-title-weight); line-height: var(--section-title-leading); text-transform: var(--section-title-transform); letter-spacing: var(--section-title-tracking); }
+.section-title { font-family: var(--brand-font-title); font-size: var(--section-title-size); font-weight: var(--section-title-weight); line-height: var(--section-title-leading); text-transform: var(--section-title-transform); letter-spacing: var(--section-title-tracking); color: var(--section-title-colour); }
 .section-title--size-s { font-size: var(--section-title-size-s); }
 .section-title--size-l { font-size: var(--section-title-size-l); }
 .section-title--size-xl { font-size: var(--section-title-size-xl); }
@@ -116,7 +118,7 @@
 /*	A linked title is underlined as the links of a text are (Nino.css), thicker at the pointer	*/
 .section-title a { color: inherit; }
 .section-title a:hover { text-decoration-thickness: 2px; }
-.section-subtitle { font-size: var(--section-subtitle-size); font-weight: var(--section-subtitle-weight); text-transform: var(--section-subtitle-transform); letter-spacing: var(--section-subtitle-tracking); color: var(--brand-ink-quiet); }
+.section-subtitle { font-size: var(--section-subtitle-size); font-weight: var(--section-subtitle-weight); text-transform: var(--section-subtitle-transform); letter-spacing: var(--section-subtitle-tracking); color: var(--section-subtitle-colour); }
 
 @media (min-width: 768px) {
 	.section-row--m-reverse-on { flex-direction: row-reverse; flex-wrap: wrap-reverse; }
@@ -172,5 +174,5 @@
 	.section-wrap, .section-wrap:has( > .section-wrap-image ), .section-wrap-image ~ .section-row, .section-col:where( [class*="--ground-"] ) { color-scheme: light; background: none; color: #000; min-height: 0; }
 	.section-wrap-image { display: none; }
 	.section-col--look-card { border-color: #000; }
-	.section-subtitle { color: #000; }
+	.section-title, .section-subtitle { color: #000; }
 }

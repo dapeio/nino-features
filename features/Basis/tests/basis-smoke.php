@@ -975,7 +975,7 @@ $looseAt = array_search( '[data-nino-preview="loose"] .header-wrap--sticky', $he
 check( 'the sticky header is static under the mark the preview of the workbench sets on its page, by a rule that stands after the one that sticks it - and nothing else of the part reads the mark'
 	, $looseAt !== false && $looseAt > array_search( '.header-wrap--sticky', $headerSelectors, true ) && trim( basisBody( basisRules( $partOf( 'header' ) ), '[data-nino-preview="loose"] .header-wrap--sticky' ) ) === 'position: static;'
 	&& substr_count( $partOf( 'header' ), 'data-nino-preview' ) === 1 );
-// the tokens of basis are the ones the group.php files hold, sixty of them: a custom property, a kind and the default the kernel reports from the part, each
+// the tokens of basis are the ones the group.php files hold, sixty-two of them: a custom property, a kind and the default the kernel reports from the part, each
 $rows = [];
 
 foreach( $read['groups'] as $declared )
@@ -983,7 +983,7 @@ foreach( $read['groups'] as $declared )
 		$rows[] = '| `'. $tokenKey. '` | `'. $tokenOf['token']. '` | '. ( $tokenOf['kind'] ?? '' ). ' | `'. ( $tokenOf['default'] ?? '' ). '` |';
 
 check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text, length, number, choice, colour or font and a default',
-	count( $rows ) === 60 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 60 );
+	count( $rows ) === 62 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 62 );
 
 // the tokens that carry the size, the weight, the case, the spacing and the lines of the writing and of the controls: each with its kind and the value the page has without a token set
 $baseTokens = [
@@ -993,9 +993,9 @@ $baseTokens = [
 	'button.transform' => [ 'choice', 'none' ], 'button.tracking' => [ 'length', '0em' ], 'button-group.gap' => [ 'space', 'var(--page-space-2)' ],
 	'section-title.size-s' => [ 'text', 'var(--page-text-4)' ], 'section-title.size' => [ 'text', 'var(--page-text-5)' ], 'section-title.size-l' => [ 'text', 'calc( ( var(--page-text-5) + var(--page-text-6) ) / 2 )' ],
 	'section-title.size-xl' => [ 'text', 'var(--page-text-6)' ], 'section-title.weight' => [ 'number', 'var(--page-weight-title)' ], 'section-title.leading' => [ 'number', '1.2' ],
-	'section-title.transform' => [ 'choice', 'none' ], 'section-title.tracking' => [ 'length', '0em' ], 'section-title.rule' => [ 'length', '0px' ],
+	'section-title.transform' => [ 'choice', 'none' ], 'section-title.tracking' => [ 'length', '0em' ], 'section-title.colour' => [ 'colour', 'var(--brand-ink)' ], 'section-title.rule' => [ 'length', '0px' ],
 	'section-subtitle.size' => [ 'text', 'var(--page-text-3)' ], 'section-subtitle.weight' => [ 'number', 'var(--page-weight-text)' ], 'section-subtitle.transform' => [ 'choice', 'none' ],
-	'section-subtitle.tracking' => [ 'length', '0em' ],
+	'section-subtitle.tracking' => [ 'length', '0em' ], 'section-subtitle.colour' => [ 'colour', 'var(--brand-ink-quiet)' ],
 	'section-row.narrow' => [ 'length', 'calc( var(--page-width) * .62 )' ], 'section-row.wide' => [ 'length', 'calc( var(--page-width) * 1.25 )' ], 'section-col.line' => [ 'length', 'var(--page-line)' ],
 	'text.size-s' => [ 'text', 'calc( var(--text-size) * .875 )' ], 'text.size-l' => [ 'text', 'calc( var(--text-size) * 1.125 )' ], 'text.measure' => [ 'length', '70ch' ],
 	'image.caption-size' => [ 'text', 'var(--page-text-1)' ], 'header-wrap.line' => [ 'length', 'var(--page-line)' ], 'header-logo.size' => [ 'text', 'var(--page-text-2)' ],
@@ -1024,7 +1024,22 @@ foreach( $read['groups'] as $declared )
 		}
 
 check( 'the '. count( $baseTokens ). ' tokens of the size, the weight, the case, the spacing and the lines are declared with their kind and with the value the page had before they were tokens as their default'. ( $baseProblems === [] ? '' : ' - '. implode( ', ', $baseProblems ) ),
-	count( $baseSeen ) === count( $baseTokens ) && $baseProblems === [] && count( $baseTokens ) === 43 );
+	count( $baseSeen ) === count( $baseTokens ) && $baseProblems === [] && count( $baseTokens ) === 45 );
+
+// the four letter spacings may be negative and no other token may; a spacing of -0.02em is a value they take, a share of the default or a rounding with a minus is not
+$signed = [];
+
+foreach( $read['groups'] as $declared )
+	foreach( $declared['tokens'] as $tokenKey => $tokenOf )
+		if( ( $tokenOf['signed'] ?? false ) === true )
+			$signed[] = $tokenKey;
+
+sort( $signed );
+$tracking = $read['groups']['section']['tokens']['section-title.tracking'];
+check( 'the letter spacing of the button, the title, the subtitle and the navigation say signed, no other token does, and -0.02em is a value of them - -5% and a minus on a radius are not',
+	$signed === [ 'button.tracking', 'header-nav.tracking', 'section-subtitle.tracking', 'section-title.tracking' ] && \Nino\Components::validValue( $tracking, '-0.02em' ) === true && \Nino\Components::written( $tracking, '-0.02em' ) === '-0.02em'
+	&& \Nino\Components::validValue( $tracking, '-5%' ) === false && \Nino\Components::validValue( $read['groups']['section']['tokens']['section-col.radius'], '-0.02em' ) === false );
+
 
 // the leading of a title is a number from 0.8 to 2.4 in steps of a twentieth, every weight one from 100 to 900 in steps of a hundred
 $numbers = [];

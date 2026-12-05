@@ -553,7 +553,7 @@ check( 'the tokens of the page are written by the list of the kernel, the ones t
 	'--page-weight-title' => '600', '--page-radius' => 'calc( ( .375rem ) * 1.2 )', '--page-motion' => '0.3s' ] );
 check( 'the tokens of the components are written by their kinds, in the order of the groups and of the names: a length as a share of the default, a fixed length with the factor of the space, a word of a choice',
 	$root( $css, 1 ) === [
-		'--probe-box-case' => 'uppercase', '--probe-box-face' => 'var(--brand-font-title)', '--probe-box-fade' => '0.3s', '--probe-box-gap' => 'calc( ( var(--page-space-3) ) * 1.2 )', '--probe-box-ink' => 'var(--brand-accent)',
+		'--probe-box-case' => 'uppercase', '--probe-box-face' => 'var(--brand-font-title)', '--probe-box-fade' => '0.3s', '--probe-box-gap' => 'calc( ( var(--page-space-3) ) * 1.2 )',
 		'--probe-box-radius' => '999px', '--probe-box-size' => 'calc( 1.5rem * var(--brand-scale-text) )', '--probe-box-weight' => '600',
 		'--section-col-radius' => 'calc( ( var(--page-radius) ) * 1.5 )', '--section-title-transform' => 'uppercase', '--section-wrap-space' => 'calc( 3rem * var(--brand-scale-space) )',
 	] );
@@ -598,6 +598,31 @@ check( 'a token the group has not, a value its kind refuses and a standard that 
 	] && $root( $css, 0 )['--probe-box-case'] === 'uppercase' && array_filter( $root( $css, 0 ), static fn( string $token ): bool => str_starts_with( $token, '--section' ), ARRAY_FILTER_USE_KEY ) === [ '--section-wrap-space' => 'calc( 3rem * var(--brand-scale-space) )' ]
 	&& str_contains( $css, '.section-wrap--look-band' ) === true && ( include $looksFile )['section-wrap'] === [ 'looks' => [ 'band' => 'Band' ] ] && ( include $looksFile )['section-col'] ?? null === null );
 check( 'the standard look of a component is a look the schema has or the theme adds: card is one of the schema', ( include $looksFile )['probe-box']['standard'] === 'soft' );
+
+// A token of the kind colour is set where the kernel sets it: on :root and under every ground; the other kinds stay on :root
+$grounded = static function( string $css ): array {
+
+	preg_match_all( '/^'. preg_quote( ':root, '. \Nino\Components::GROUNDED, '/' ). ' \{\n(.*?)\}/ms', $css, $found );
+	preg_match_all( '/^\t(--[a-z0-9-]+): ([^;\n]+);$/m', implode( "\n", $found[1] ), $lines, PREG_SET_ORDER );
+
+	return [ count( $found[1] ), array_column( $lines, 2, 1 ) ];
+};
+$files = themeFiles( 'probe-one' );
+$sectionPart = (array) json_decode( $files['parts/section/part.json'], true );
+$sectionPart['tokens'] = [ 'section-title.colour' => 'accent', 'section-title.tracking' => '-0.02em', 'section-title.transform' => 'uppercase', 'section-subtitle.tracking' => '-1px' ];
+$files['parts/section/part.json'] = $json( $sectionPart );
+check( 'a part with a signed letter spacing is a theme', \Nino\Packages::check( $appData, 'theme', $files ) === null );
+$put = Theme::write( $appData, $files, Theme::stamp( $appData ) );
+$css = (string) file_get_contents( $sheet );
+$report = Theme::report( $appData );
+$plain = $root( $css, 1 );
+[ $count, $under ] = $grounded( $css );
+check( 'a theme that sets a token of the kind colour writes it on :root and under every ground, in a rule of its own after the tokens of the components: the kind colour of a component of Basis and of the probe',
+	$put['problem'] === null && $report['dropped'] === [] && $count === 1 && $under === [ '--probe-box-ink' => 'var(--brand-accent)', '--section-title-colour' => 'var(--brand-accent)' ]
+	&& strpos( $css, ':root, '. \Nino\Components::GROUNDED. ' {' ) > strrpos( $css, ':root {' ) && strpos( $css, ':root, '. \Nino\Components::GROUNDED. ' {' ) < strpos( $css, '/* part probe */' ) );
+check( 'no other kind is written there, and a colour is not written on the rule of :root: a share, a number, a choice, a duration, a font, a length with a minus as it is',
+	array_diff_key( $plain, [ '--probe-box-case' => 1, '--probe-box-face' => 1, '--probe-box-fade' => 1, '--probe-box-gap' => 1, '--probe-box-radius' => 1, '--probe-box-size' => 1, '--probe-box-weight' => 1 ] ) === [ '--section-subtitle-tracking' => '-1px', '--section-title-tracking' => '-0.02em', '--section-title-transform' => 'uppercase' ]
+	&& isset( $plain['--probe-box-ink'] ) === false && isset( $plain['--section-title-colour'] ) === false && substr_count( $css, ':root {' ) === 2 );
 
 $empty = [ 'theme.json' => $base['theme.json'] ];
 $put = Theme::write( $appData, array_fill_keys( array_diff( array_keys( themeTree( $current ) ), [ 'theme.json' ] ), null ), Theme::stamp( $appData ) );

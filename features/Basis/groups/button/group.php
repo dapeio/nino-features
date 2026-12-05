@@ -16,7 +16,7 @@ return [
 		'button.line' => [ 'token' => '--button-line', 'kind' => 'length', 'label' => [ 'de_DE' => 'Stärke der Linie', 'en_US' => 'Width of the line' ] ],
 		'button.weight' => [ 'token' => '--button-weight', 'kind' => 'number', 'min' => 100, 'max' => 900, 'step' => 100, 'label' => [ 'de_DE' => 'Schriftstärke', 'en_US' => 'Font weight' ] ],
 		'button.transform' => [ 'token' => '--button-transform', 'kind' => 'choice', 'options' => [ 'none' => [ 'de_DE' => 'Wie geschrieben', 'en_US' => 'As written' ], 'uppercase' => [ 'de_DE' => 'Großbuchstaben', 'en_US' => 'Capital letters' ] ], 'label' => [ 'de_DE' => 'Schreibweise', 'en_US' => 'Letter case' ] ],
-		'button.tracking' => [ 'token' => '--button-tracking', 'kind' => 'length', 'label' => [ 'de_DE' => 'Laufweite', 'en_US' => 'Letter spacing' ] ],
+		'button.tracking' => [ 'token' => '--button-tracking', 'kind' => 'length', 'signed' => true, 'label' => [ 'de_DE' => 'Laufweite', 'en_US' => 'Letter spacing' ] ],
 		'button-group.gap' => [ 'token' => '--button-group-gap', 'kind' => 'space', 'label' => [ 'de_DE' => 'Lücke zwischen den Knöpfen', 'en_US' => 'Gap between the buttons' ] ],
 	],
 ];

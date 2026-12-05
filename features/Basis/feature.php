@@ -122,8 +122,8 @@ return [
 				'de_DE' => 'Die Tokens, die die Standard-Teile lesen, gesetzt in Nino.css; ein Projekt dreht sie in assets/style.css.',
 			],
 			'Tokens: button' => [
-				'en_US' => 'The tokens of button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking.',
-				'de_DE' => 'Die Tokens von button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking.',
+				'en_US' => 'The tokens of button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking (signed: may be negative).',
+				'de_DE' => 'Die Tokens von button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking (signed: darf negativ sein).',
 			],
 			'Tokens: button-group' => [
 				'en_US' => 'The tokens of button-group: gap.',
@@ -150,8 +150,8 @@ return [
 				'de_DE' => 'Die Tokens von header-logo: height, size.',
 			],
 			'Tokens: header-nav' => [
-				'en_US' => 'The tokens of header-nav: gap, size, weight, transform, tracking, font, toggle, radius.',
-				'de_DE' => 'Die Tokens von header-nav: gap, size, weight, transform, tracking, font, toggle, radius.',
+				'en_US' => 'The tokens of header-nav: gap, size, weight, transform, tracking (signed: may be negative), font, toggle, radius.',
+				'de_DE' => 'Die Tokens von header-nav: gap, size, weight, transform, tracking (signed: darf negativ sein), font, toggle, radius.',
 			],
 			'Tokens: header-actions' => [
 				'en_US' => 'The tokens of header-actions: gap.',
@@ -174,12 +174,12 @@ return [
 				'de_DE' => 'Die Tokens von section-col: pad, radius, line.',
 			],
 			'Tokens: section-title' => [
-				'en_US' => 'The tokens of section-title: space, size-s, size, size-l, size-xl, weight, leading, transform, tracking, rule.',
-				'de_DE' => 'Die Tokens von section-title: space, size-s, size, size-l, size-xl, weight, leading, transform, tracking, rule.',
+				'en_US' => 'The tokens of section-title: space, size-s, size, size-l, size-xl, weight, leading, transform, tracking (signed: may be negative), colour, rule.',
+				'de_DE' => 'Die Tokens von section-title: space, size-s, size, size-l, size-xl, weight, leading, transform, tracking (signed: darf negativ sein), colour, rule.',
 			],
 			'Tokens: section-subtitle' => [
-				'en_US' => 'The tokens of section-subtitle: size, weight, transform, tracking.',
-				'de_DE' => 'Die Tokens von section-subtitle: size, weight, transform, tracking.',
+				'en_US' => 'The tokens of section-subtitle: size, weight, transform, tracking (signed: may be negative), colour.',
+				'de_DE' => 'Die Tokens von section-subtitle: size, weight, transform, tracking (signed: darf negativ sein), colour.',
 			],
 			'Tokens: text' => [
 				'en_US' => 'The tokens of text: size, size-s, size-l, gap, measure.',

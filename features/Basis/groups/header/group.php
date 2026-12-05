@@ -12,7 +12,7 @@ return [
 		'header-nav.size' => [ 'token' => '--header-nav-size', 'kind' => 'text', 'label' => [ 'de_DE' => 'Schriftgröße der Einträge', 'en_US' => 'Font size of the entries' ] ],
 		'header-nav.weight' => [ 'token' => '--header-nav-weight', 'kind' => 'number', 'min' => 100, 'max' => 900, 'step' => 100, 'label' => [ 'de_DE' => 'Schriftstärke der Einträge', 'en_US' => 'Font weight of the entries' ] ],
 		'header-nav.transform' => [ 'token' => '--header-nav-transform', 'kind' => 'choice', 'options' => [ 'none' => [ 'de_DE' => 'Wie geschrieben', 'en_US' => 'As written' ], 'uppercase' => [ 'de_DE' => 'Großbuchstaben', 'en_US' => 'Capital letters' ] ], 'label' => [ 'de_DE' => 'Schreibweise der Einträge', 'en_US' => 'Letter case of the entries' ] ],
-		'header-nav.tracking' => [ 'token' => '--header-nav-tracking', 'kind' => 'length', 'label' => [ 'de_DE' => 'Laufweite der Einträge', 'en_US' => 'Letter spacing of the entries' ] ],
+		'header-nav.tracking' => [ 'token' => '--header-nav-tracking', 'kind' => 'length', 'signed' => true, 'label' => [ 'de_DE' => 'Laufweite der Einträge', 'en_US' => 'Letter spacing of the entries' ] ],
 		'header-nav.font' => [ 'token' => '--header-nav-font', 'kind' => 'font', 'label' => [ 'de_DE' => 'Schrift der Einträge', 'en_US' => 'Font of the entries' ] ],
 		'header-nav.toggle' => [ 'token' => '--header-nav-toggle', 'kind' => 'length', 'label' => [ 'de_DE' => 'Größe des Menü-Knopfs', 'en_US' => 'Size of the menu button' ] ],
 		'header-nav.radius' => [ 'token' => '--header-nav-radius', 'kind' => 'length', 'label' => [ 'de_DE' => 'Rundung des Menü-Knopfs', 'en_US' => 'Radius of the menu button' ] ],

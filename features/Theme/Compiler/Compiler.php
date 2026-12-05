@@ -150,7 +150,7 @@ namespace Nino\Modules\Theme {
 					else if( $group === 'page' )
 						$page[$spec['token']] = \Nino\Components::written( $spec, $value );
 					else
-						$tokens[$group][$key] = [ $spec['token'], \Nino\Components::written( $spec, $value ) ];
+						$tokens[$group][$key] = [ $spec['token'], \Nino\Components::written( $spec, $value ), $spec['kind'] === 'colour' ];
 				}
 
 				if( $part['css'] !== '' )
@@ -212,17 +212,26 @@ namespace Nino\Modules\Theme {
 				$blocks[] = self::_root( $lines );
 
 			$lines = [];
+			$colours = [];
 
 			foreach( $tokens as $group => $set ) {
 
 				ksort( $set );
 
-				foreach( $set as [ $token, $value ] )
-					$lines[$token] = $value;
+				foreach( $set as [ $token, $value, $colour ] )
+					if( $colour === true )
+						$colours[$token] = $value;
+					else
+						$lines[$token] = $value;
 			}
 
 			if( $lines !== [] )
 				$blocks[] = self::_root( $lines );
+
+			// A token of the kind colour reads a role of the brand, which a ground sets anew: the kernel sets the token under every ground to its default,
+			// so that a value on :root alone would lose to it there. The value is set on the same selector, in the layer after the parts, and wins
+			if( $colours !== [] )
+				$blocks[] = self::_root( $colours, ':root, '. \Nino\Components::GROUNDED );
 
 			$blocks = array_merge( $blocks, $sheets, $lookSheets );
 
@@ -460,20 +469,21 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	One :root rule
+		 *	One rule of tokens
 		 *
 		 *	@param		array			$lines				token => value
+		 *	@param		string		$selector			Where they are set
 		 *
 		 *	@return 	string
 		 */
-		private static function _root( array $lines ): string {
+		private static function _root( array $lines, string $selector = ':root' ): string {
 
 			$text = '';
 
 			foreach( $lines as $token => $value )
 				$text .= "\t". $token. ': '. $value. ";\n";
 
-			return ":root {\n". $text. '}';
+			return $selector. " {\n". $text. '}';
 		}
 
 		/**
