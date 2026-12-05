@@ -193,7 +193,7 @@ return [
 	'category'		=> 'business',
 	'version'			=> '2.0.0',
 	'nino'				=> '^2.0',
-	'php'					=> [ 'ext' => [ 'pdo_sqlite' ] ],
+	'php'					=> [ 'ext' => [ 'pdo_sqlite', 'sqlite3' ] ],
 	'requires'		=> [],
 	// The one file of the database, which a backup carries as a copy the core makes (callbackBackup() of the core): the journal is DELETE, so that there is no -wal or -shm beside it
 	'data'				=> [ '/data/crm.sqlite' ],

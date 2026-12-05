@@ -75,7 +75,7 @@ return [
 	'category'		=> 'business',
 	'version'			=> '2.0.0',
 	'nino'				=> '^2.0',
-	'php'					=> [ 'ext' => [ 'pdo_sqlite' ] ],
+	'php'					=> [ 'ext' => [ 'pdo_sqlite', 'sqlite3' ] ],
 	'requires'		=> [ 'crm-files' ],
 	// The table is in the database of the CRM, which its backup carries whole
 	'data'				=> [],

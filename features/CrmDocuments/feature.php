@@ -113,7 +113,7 @@ return [
 	'version'			=> '2.0.0',
 	'nino'				=> '^2.0',
 	// xmlwriter writes the electronic invoice; the ZIP of the export needs zip, which the export asks for itself, so that a server without it still runs the feature
-	'php'					=> [ 'ext' => [ 'pdo_sqlite', 'xmlwriter' ] ],
+	'php'					=> [ 'ext' => [ 'pdo_sqlite', 'sqlite3', 'xmlwriter' ] ],
 	'requires'		=> [ 'crm', 'pdf' ],
 	// The PDF files and the electronic invoices of the documents: the database that names them is in the backup of the core, and the files are what its rows point at
 	'data'				=> [ '/data/crm/pdf' ],

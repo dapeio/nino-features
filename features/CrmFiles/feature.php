@@ -100,7 +100,7 @@ return [
 	'version'			=> '2.0.0',
 	'nino'				=> '^2.0',
 	// ZipArchive makes the ZIP of a choice; the package asks for it itself, so that a server without it still runs the feature
-	'php'					=> [ 'ext' => [ 'pdo_sqlite' ] ],
+	'php'					=> [ 'ext' => [ 'pdo_sqlite', 'sqlite3' ] ],
 	'requires'		=> [ 'crm', 'files' ],
 	// The tables are in the database of the CRM, which its backup carries whole; the index of the files and their bytes are Files' own
 	'data'				=> [],

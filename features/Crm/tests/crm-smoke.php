@@ -624,9 +624,9 @@ try {
 $manifest = \Nino\Features::manifest( $dir );
 $sixSections = [ 'shortcodes', 'markup', 'routes', 'panel', 'callbacks', 'install' ];
 
-check( 'the manifest validates, is written for this kernel and is spelled out: category business, requires nothing, the one file of the database, pdo_sqlite, no settings of its own, no component, no stack',
+check( 'the manifest validates, is written for this kernel and is spelled out: category business, requires nothing, the one file of the database, pdo_sqlite and sqlite3 (the backup of the database), no settings of its own, no component, no stack',
 	is_array( $manifest ) === true && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true && $manifest['key'] === 'crm' && $manifest['category'] === 'business' && $manifest['requires'] === []
-	&& $manifest['data'] === [ '/data/crm.sqlite' ] && $manifest['php'] === [ 'ext' => [ 'pdo_sqlite' ] ] && $manifest['settings'] === [] && $manifest['version'] === '2.0.0'
+	&& $manifest['data'] === [ '/data/crm.sqlite' ] && $manifest['php'] === [ 'ext' => [ 'pdo_sqlite', 'sqlite3' ] ] && $manifest['settings'] === [] && $manifest['version'] === '2.0.0'
 	&& isset( $manifest['components'] ) === false && isset( $manifest['stacks'] ) === false && array_keys( $manifest['manual'] ) === $sixSections );
 check( 'every line of the manual is a sentence of at most 200 characters in both languages, and every handle is at most 120', array_filter( $manifest['manual'], static fn( array $section ): bool => array_filter( $section, static fn( array $line, string $handle ): bool => strlen( $handle ) > 120
 	|| array_keys( $line ) !== [ 'en_US', 'de_DE' ] || mb_strlen( $line['en_US'] ) > 200 || mb_strlen( $line['de_DE'] ) > 200 || str_ends_with( $line['en_US'], '.' ) === false || str_ends_with( $line['de_DE'], '.' ) === false, ARRAY_FILTER_USE_BOTH ) !== [] ) === [] );
