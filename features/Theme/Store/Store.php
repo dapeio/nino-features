@@ -292,13 +292,17 @@ namespace Nino\Modules\Theme {
 		 *	its end. The one who restores a state or converts a project is such a change and passes $whole as well. A step that fails before any file of the change was
 		 *	written takes the mark it set away with it
 		 *
+		 *	The files of a state that was saved from a change that did not end are a mix on purpose: $mix says so, the mark is then set before the first file even where the change is
+		 *	one file, and it stands when the change is done - it is never taken away and then set, so that a process that is killed in between leaves no mix without the mark
+		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$changes			path => the new bytes, or null to remove the file
 		 *	@param		bool			$whole				Whether the change is a whole one, which goes on where a change did not end and ends it
+		 *	@param		bool			$mix					Whether the files are a mix of a change that did not end (the state of one): the mark stands when the change is done
 		 *
 		 *	@return 	array											'problem' => null, or [ 'code', 'path', 'params' ] - unfinished where the mark stands and the change is no whole one, mark where the mark is no file; 'written' => the paths written; 'removed' => the paths removed
 		 */
-		public static function write( array &$appData, array $changes, bool $whole = false ): array {
+		public static function write( array &$appData, array $changes, bool $whole = false, bool $mix = false ): array {
 
 			$answer = [ 'problem' => null, 'written' => [], 'removed' => [] ];
 			$dir = self::dir( $appData );
@@ -383,9 +387,9 @@ namespace Nino\Modules\Theme {
 				return [ 'problem' => $problem ] + $answer;
 
 			// The mark is set under the lock the caller holds, before the first file, and taken away after the last
-			$marked = count( $put ) > 1 && $standing === false;
+			$marked = ( count( $put ) > 1 || $mix === true ) && $standing === false;
 
-			if( $marked === true && self::_mark( $appData, true ) === false )
+			if( $marked === true && self::mark( $appData, true ) === false )
 				return [ 'problem' => [ 'code' => 'write', 'path' => self::_markName(), 'params' => [] ] ] + $answer;
 
 			foreach( $put as $path => $bytes ) {
@@ -412,7 +416,7 @@ namespace Nino\Modules\Theme {
 				$answer['written'][] = $path;
 			}
 
-			if( ( $marked === true || $standing === true ) && self::_mark( $appData, false ) === false )
+			if( $mix === false && ( $marked === true || $standing === true ) && self::mark( $appData, false ) === false )
 				return [ 'problem' => [ 'code' => 'remove', 'path' => self::_markName(), 'params' => [] ] ] + $answer;
 
 			return $answer;
@@ -665,14 +669,15 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	Set the mark of a change that did not end, or take it away
+		 *	Set the mark of a change that did not end, or take it away. The caller holds the lock (under()). Whoever puts back a folder that is a mix - the state of a change
+		 *	that did not end - sets it too, so that nothing is built from the folder until a whole change has ended it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		bool			$set
 		 *
 		 *	@return 	bool											Whether it is as asked afterwards
 		 */
-		private static function _mark( array &$appData, bool $set ): bool {
+		public static function mark( array &$appData, bool $set ): bool {
 
 			$file = \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::UNFINISHED );
 
@@ -696,7 +701,7 @@ namespace Nino\Modules\Theme {
 		private static function _stopped( array &$appData, bool $clear, array $problem ): array {
 
 			if( $clear === true )
-				self::_mark( $appData, false );
+				self::mark( $appData, false );
 
 			return [ 'problem' => $problem ];
 		}

@@ -18,8 +18,13 @@ namespace Nino\Modules\Theme {
 	 *
 	 *										theme/open answers the working theme and the report of the build: the parts that rest, the values that were passed over, the file that makes
 	 *										the folder no theme, the paths no part of a theme names, a stylesheet that was changed by hand and a brand that Design refuses. Where the folder
-	 *										holds no theme the answer says so and nothing else. The panel reads and changes nothing but what a request of the workbench changes anyway:
+	 *										holds no theme the answer says so and nothing else. Opening changes nothing but what a request of the workbench changes anyway:
 	 *										where the stamp of the folder is not the one of the report, the answer is made after a build
+	 *
+	 *										The states of the project - what it was before a hard change - are listed by theme/states and are put back (theme/restore), taken into the own
+	 *										themes of the project (theme/state-keep) or deleted (theme/state-delete). A hard change goes through the dialog that offers to put the website
+	 *										into the maintenance mode while it is made, and the mode stays on until theme/maintenance ends it: it is switched by an account that holds the right
+	 *										of the module Maintenance as well, and the screen shows the button only to it. Every action asks for the right of the panel
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -33,12 +38,27 @@ namespace Nino\Modules\Theme {
 		// The codes of a problem of the folder that the texts of the panel have words for, in each language of the panel
 		private const array OWN = [ 'unreadable', 'empty', 'swap', 'busy', 'unlockable', 'unfinished' ];
 
+		// The refusals of a change and the status of each; the texts of the workbench have words for every one (/_admin/error/theme_<code>), and the test of the texts is held to this list.
+		// A fault of a theme as the kernel says it - a file that is no theme, a limit - is the code fault, with the file and the kernel's code in its words
+		private const array REFUSED = [
+			'busy' => 409, 'unlockable' => 500, 'changed' => 409, 'state' => 500, 'nostate' => 404, 'notheme' => 409, 'exists' => 409, 'write' => 500, 'keepwrite' => 500, 'remove' => 500, 'swap' => 500,
+			'mark' => 409, 'unfinished' => 409, 'fault' => 409,
+		];
+
 		public static function perm(): string {
 			return Feature::PERM;
 		}
 
 		public static function actions(): array {
-			return [ 'theme/open' => [ self::class, 'apiOpen' ] ];
+
+			return [
+				'theme/open'					=> [ self::class, 'apiOpen' ],
+				'theme/states'				=> [ self::class, 'apiStates' ],
+				'theme/restore'				=> [ self::class, 'apiRestore' ],
+				'theme/state-keep'		=> [ self::class, 'apiStateKeep' ],
+				'theme/state-delete'	=> [ self::class, 'apiStateDelete' ],
+				'theme/maintenance'		=> [ self::class, 'apiMaintenance' ],
+			];
 		}
 
 		public static function nav(): array {
@@ -132,6 +152,230 @@ namespace Nino\Modules\Theme {
 					'brand'			=> $brand === null ? null : self::_shown( (string) ( $brand['key'] ?? '' ) ),
 				],
 			] );
+		}
+
+		/**
+		 *	The states and what the screen needs to draw them: the stamp of the working theme that a change is sent with, and the maintenance mode - whether it is on, and whether this
+		 *	account may switch it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiStates( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			\Nino\Http::ok( $request, self::_states( $appData ) );
+		}
+
+		/**
+		 *	Put a state back. The request names the state, the stamp of the working theme the screen read, and what the dialog asked: the colours, fonts and sizes of the state too, and the
+		 *	maintenance mode while it is made - which an account without the right of the module Maintenance is refused. The answer tells what was done and the screen draws it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiRestore( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+			$maintenance = ( $data['maintenance'] ?? false ) === true;
+
+			if( $maintenance === true && Feature::maintenanceMay( $appData ) === false ) {
+				\Nino\Http::fail( $request, 403, 'not allowed', 'not_allowed' );
+				return;
+			}
+
+			$done = Feature::restore( $appData, \Nino\Admin\Admin::postString( $data, 'id' ), \Nino\Admin\Admin::postString( $data, 'stamp' ), ( $data['design'] ?? false ) === true, $maintenance );
+
+			// A change that failed after it began has saved a state and may have switched the mode on: the screen is told both, whatever the failure was
+			if( $done['problem'] !== null ) {
+				self::_refuse( $request, $done['problem'], [ 'state' => $done['state'], 'mode' => self::_mode( $appData ) ] );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [
+				'restored'		=> $done['restored'],
+				'state'				=> $done['state'],
+				'maintenance'	=> $done['maintenance'],
+				'design'			=> $done['design'],
+				'unfinished'	=> $done['unfinished'],
+				'built'				=> $done['report'] !== null && ( $done['report']['problem'] ?? null ) === null,
+			] + self::_states( $appData ) );
+		}
+
+		/**
+		 *	Take the theme of a state into the own themes of the project
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiStateKeep( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+			$how = \Nino\Admin\Admin::postString( $data, 'how' );
+			$done = Feature::keepState( $appData, \Nino\Admin\Admin::postString( $data, 'id' ), in_array( $how, [ 'replace', 'both' ], true ) === true ? $how : '' );
+
+			if( $done['problem'] !== null ) {
+				self::_refuse( $request, $done['problem'] );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'key' => self::_shown( $done['key'] ), 'version' => self::_shown( $done['version'] ), 'replaced' => $done['replaced'] ] + self::_states( $appData ) );
+		}
+
+		/**
+		 *	Delete a state
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiStateDelete( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$done = Feature::removeState( $appData, \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'id' ) );
+
+			if( $done['problem'] !== null ) {
+				self::_refuse( $request, $done['problem'] );
+				return;
+			}
+
+			\Nino\Http::ok( $request, self::_states( $appData ) );
+		}
+
+		/**
+		 *	Switch the maintenance mode, which a hard change leaves on: for an account that holds the right of the module Maintenance too. The answer says the mode as it is, for the screen
+		 *	and for the bar of the workbench, which the module's own panel is the only one to tell
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiMaintenance( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			if( Feature::maintenanceMay( $appData ) === false ) {
+				\Nino\Http::fail( $request, 403, 'not allowed', 'not_allowed' );
+				return;
+			}
+
+			if( Feature::maintenance( $appData, ( \Nino\Admin\Admin::postData()['on'] ?? false ) === true ) === false ) {
+				\Nino\Http::fail( $request, 500, 'the maintenance mode could not be switched', 'theme_maintenance' );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'mode' => self::_mode( $appData ) ] );
+		}
+
+		/**
+		 *	What the screen of the states is drawn from
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											'states' => [ [ 'id', 'time', 'occasion', 'detail', 'key', 'name', 'version', 'account', 'unfinished', 'whole', 'target' ], ... ], the youngest first; 'keep' => how many stay; 'stamp'; 'mode'
+		 */
+		private static function _states( array &$appData ): array {
+
+			$locale = \Nino\Admin\Admin::sessionLocale( $appData );
+
+			return [
+				'states'	=> array_map( static fn( array $state ): array => [
+					'id'					=> $state['id'],
+					'time'				=> $state['time'],
+					'occasion'		=> self::_shown( $state['occasion'], 40 ),
+					'detail'			=> self::_shown( $state['detail'], 120 ),
+					'key'					=> self::_shown( (string) ( $state['theme']['key'] ?? '' ) ),
+					'name'				=> self::_words( $state['theme']['name'] ?? '', $locale ),
+					'version'			=> self::_shown( (string) ( $state['theme']['version'] ?? '' ) ),
+					'account'			=> self::_shown( $state['account'] ),
+					'unfinished'	=> $state['unfinished'],
+					'whole'				=> $state['whole'],
+					'target'			=> $state['whole'] === true ? self::_target( $appData, (string) ( $state['theme']['key'] ?? '' ) ) : null,
+				], Feature::states( $appData ) ),
+				'keep'		=> States::KEEP,
+				'stamp'		=> Feature::stamp( $appData ),
+				'mode'		=> self::_mode( $appData ),
+			];
+		}
+
+		/**
+		 *	What keeping a state under its key would meet, for the question of the screen: the own theme of that key - its version and the time of its folder -, and the key that is free beside it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key					The key of the theme of the state
+		 *
+		 *	@return 	array|null								null where the key is free; else [ 'own' => null or [ 'version', 'time' ], 'other' => whether a shipped or an installed theme has the key, 'as' => the free key beside it ]
+		 */
+		private static function _target( array &$appData, string $key ): ?array {
+
+			$target = Feature::keepTarget( $appData, $key );
+
+			if( $target['own'] === null && $target['other'] === false )
+				return null;
+
+			return [
+				'own'		=> $target['own'] === null ? null : [ 'version' => self::_shown( $target['own']['version'] ), 'time' => $target['own']['time'] ],
+				'other'	=> $target['other'],
+				'as'		=> self::_shown( Feature::keepFree( $appData, $key ) ),
+			];
+		}
+
+		/**
+		 *	The maintenance mode as the screen needs it: whether the website shows the maintenance page, and whether this account may switch it from here
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											[ 'on' => bool, 'may' => bool ]
+		 */
+		private static function _mode( array &$appData ): array {
+			return [ 'on' => Feature::maintenanceOn( $appData ), 'may' => Feature::maintenanceMay( $appData ) ];
+		}
+
+		/**
+		 *	The answer of a change that was refused: with the words of the workbench where this feature has them, else the English sentence of the log
+		 *
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		array			$problem			[ 'code', 'path', 'params' ]
+		 *
+		 *	@return 	void
+		 */
+		private static function _refuse( array &$request, array $problem, array $more = [] ): void {
+
+			$kernel = (string) ( $problem['code'] ?? '' );
+			$code = isset( self::REFUSED[$kernel] ) === true ? $kernel : 'fault';
+			$path = self::_shown( (string) ( $problem['path'] ?? '' ) ) !== '' ? self::_shown( (string) ( $problem['path'] ?? '' ) ) : '-';
+
+			$params = match( $code ) {
+				'state', 'write', 'keepwrite', 'remove', 'mark'	=> [ $path ],
+				'nostate', 'notheme', 'exists'	=> [ self::_shown( (string) ( $problem['params'][0] ?? '' ) ) ],
+				'fault'	=> [ $path, self::_shown( $kernel !== '' ? $kernel : '-', 40 ) ],
+				default	=> [],
+			};
+
+			\Nino\Http::fail( $request, self::REFUSED[$code], Feature::why( $problem ), 'theme_'. $code, $params );
+
+			// What the screen is to know besides the refusal: the body is the one fail() made
+			if( $more !== [] && is_array( $request['/nino/http/response']['body'] ?? null ) === true )
+				$request['/nino/http/response']['body'] += $more;
 		}
 
 		/**

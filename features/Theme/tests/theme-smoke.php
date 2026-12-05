@@ -24,6 +24,10 @@ declare(strict_types=1);
  *										N. a change of several files that stops midway: a place that cannot take a file is found before the first file is written and nothing changes; one that stops after some files
  *										   (a write that fails, a process that is killed) is marked: the build refuses, the panel says it, every change but a whole activation is refused, and the stamp it answers is the folder's
  *
+ *										O. the states: every hard change saves one first - every file form of the theme, the values of Design, the state.json - and changes nothing where it cannot; the ten youngest stay;
+ *										   a state is put back with or without the values of Design, kept in the own themes and deleted; the maintenance mode goes with a change by the dialog's tick, for the account that may,
+ *										   the website answers 503 to a visitor until the panel's button ends it; every action asks for the right of the panel
+
  *	Usage: php features/Theme/tests/theme-smoke.php
  *				 NINO_ROOT=../nino php features/Theme/tests/theme-smoke.php
  */
@@ -1458,6 +1462,16 @@ if( function_exists( 'pcntl_fork' ) === true && function_exists( 'posix_setrlimi
 	themePlace( $halfCurrent, $bigB );
 	file_put_contents( $halfMark, "<?php return [];\n" );
 	check( 'a whole activation of one of them goes on, replaces it, and ends the mark', Theme::activate( $half, 'own', 'many-a', Theme::stamp( $half ) )['problem'] === null && Store::unfinished( $half ) === false && Store::read( $half )['problem'] === null );
+	$stateOfMany = \Nino\Modules\Theme\States::get( $half, \Nino\Modules\Theme\States::ids( $half )[0] );
+	check( 'the state that activation saved first, over a folder too large to be a theme, holds the values of Design alone and says it was not finished', $stateOfMany !== null && $stateOfMany['unfinished'] === true && $stateOfMany['theme'] === null && $stateOfMany['occasion'] === 'activate'
+		&& is_dir( \Nino\Modules\Theme\States::dir( $half ). '/'. $stateOfMany['id']. '/theme' ) === false && is_file( \Nino\Modules\Theme\States::dir( $half ). '/'. $stateOfMany['id']. '/design.json' ) === true );
+	// The way back to a state is a whole change too: over the folder of two such themes with the mark it replaces the folder and ends the mark, and removes what the state does not have
+	$ofMany = array_values( array_filter( \Nino\Modules\Theme\States::all( $half ), static fn( array $one ): bool => ( $one['theme']['key'] ?? '' ) === 'many-a' && $one['whole'] === true ) );
+	themePlace( $halfCurrent, $bigB );
+	themePlace( $halfCurrent, $bigA );
+	file_put_contents( $halfMark, "<?php return [];\n" );
+	$backToMany = $ofMany === [] ? [ 'problem' => [ 'code' => 'none' ] ] : Theme::restore( $half, $ofMany[0]['id'], Theme::stamp( $half ) );
+	check( 'a state put back over the folder of two themes too large to be one, with the mark, replaces it by the theme of the state and ends the mark', $backToMany['problem'] === null && Store::unfinished( $half ) === false && Store::read( $half )['problem'] === null && Store::read( $half )['files'] === themeTree( \Nino\Modules\Theme\States::dir( $half ). '/'. $ofMany[0]['id']. '/theme' ) );
 	Theme::activate( $half, 'own', 'half-b', Theme::stamp( $half ) );
 
 	// The mark is a file a person can set and take away: the next request of the workbench says what the folder holds
@@ -1475,6 +1489,554 @@ else
 	check( 'the processes of this section need pcntl and posix', false );
 
 check( 'none of it was a warning', ninoWarnings() === [] );
+
+// O-BEGIN
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nO. The states\n";
+
+use Nino\Modules\Theme\States;
+
+$sts = ninoSandbox( 'theme-states' );
+$stsDir = ninoSandboxDir( $sts );
+$stsPrivate = $stsDir. '/private';
+$stsCurrent = $stsPrivate. '/data/theme/current';
+$stsStates = $stsPrivate. '/data/theme/states';
+$stsSheet = $stsPrivate. '/assets/theme.css';
+$stsBrand = $stsPrivate. '/assets/brand.css';
+$stsDesign = $stsPrivate. '/data/design/design.json';
+
+foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+	\Nino\Features::activate( $sts, $key );
+
+themeRestart( $sts );
+ninoWarnings();
+ninoUser( $sts, 'states@example.com', [ Theme::PERM ] );
+$sts['/nino/modules'][] = '\\Nino\\Modules\\Maintenance';
+
+$call = static function( string $action, array $data = [] ) use ( &$sts ): array {
+
+	[ $status, $body ] = ninoCall( $sts, [ \Nino\Admin\Admin::class, 'handlePost' ], $data, $action );
+
+	return [ $status, json_decode( (string) json_encode( $body ), true ) ];
+};
+$stateTree = static fn( string $id ): array => themeTree( $stsStates. '/'. $id. '/theme' );
+$stateJson = static fn( string $id ): array => (array) json_decode( (string) file_get_contents( $stsStates. '/'. $id. '/state.json' ), true );
+$bytes = static fn( string $file ): string => is_file( $file ) === true ? (string) file_get_contents( $file ) : '';
+
+// Three themes that differ in what the stylesheet says and in the brand they suggest
+$treeOf = static function( string $key, string $mark, array $brand ) use ( $json ): array {
+
+	$files = themeFiles( $key, '1.0.0', $mark );
+	$theme = (array) json_decode( $files['theme.json'], true );
+	$theme['brand'] = $brand;
+	$files['theme.json'] = Store::form( 'theme.json', (string) json_encode( $theme ) );
+
+	return $files;
+};
+$themes = [ 'st-a' => $treeOf( 'st-a', 'A', [ 'mode' => 'dark' ] ), 'st-b' => $treeOf( 'st-b', 'B', [ 'mode' => 'light' ] ), 'st-c' => $treeOf( 'st-c', 'C', [ 'mode' => 'dark' ] ) ];
+
+foreach( $themes as $key => $files )
+	themeOwn( $stsPrivate, $key, $files );
+
+// A project that has no theme: the state holds the values of Design alone, and says there is no theme
+\Nino\Modules\Design::restore( $sts, [ 'color-1' => '#112233' ] );
+$bare = Store::under( $sts, static fn(): array => States::save( $sts, 'probe', 'none' ), $problem );
+$bareState = $stateJson( (string) $bare['id'] );
+check( 'a project with no theme: a state is saved with design.json and state.json and no theme/, the state says it holds no theme', $bare['problem'] === null && is_dir( $stsStates. '/'. $bare['id'] ) === true && is_dir( $stsStates. '/'. $bare['id']. '/theme' ) === false
+	&& $bytes( $stsStates. '/'. $bare['id']. '/design.json' ) === Store::form( 'design.json', (string) json_encode( [ 'color-1' => '#112233' ] ) ) && $bareState['theme'] === null && $bareState['occasion'] === 'probe' && $bareState['detail'] === 'none'
+	&& States::get( $sts, (string) $bare['id'] )['whole'] === false );
+check( '...and putting it back is refused with the code notheme, the answer of the panel has words, and nothing is changed', ( $refused = Theme::restore( $sts, (string) $bare['id'], Theme::stamp( $sts ) ) )['problem']['code'] === 'notheme' && Theme::why( $refused['problem'] ) !== ''
+	&& $call( 'theme/restore', [ 'id' => $bare['id'], 'stamp' => Theme::stamp( $sts ) ] )[0] === 409 && is_dir( $stsCurrent ) === false && Theme::keepState( $sts, (string) $bare['id'] )['problem']['code'] === 'notheme' );
+check( '...and it is deleted', Theme::removeState( $sts, (string) $bare['id'] )['problem'] === null && States::ids( $sts ) === [] );
+
+// The first theme, and the values of Design of the project
+check( 'theme A is the working theme', themePut( $sts, $themes['st-a'] )['problem'] === null && Theme::report( $sts )['theme']['key'] === 'st-a' );
+themeRestart( $sts );
+$valuesOne = [ 'color-1' => '#112233', 'font-title' => 'system-serif' ];
+\Nino\Modules\Design::restore( $sts, $valuesOne );
+$wasFiles = Store::read( $sts )['files'];
+$wasDesign = $bytes( $stsDesign );
+$t0 = time();
+$one = Theme::activate( $sts, 'own', 'st-b', Theme::stamp( $sts ) );
+$t1 = time();
+$oneId = $one['state'];
+$meta = $stateJson( $oneId );
+check( 'an activation saves a state first, in the same request: the answer names it', $one['problem'] === null && preg_match( States::ID, $oneId ) === 1 && is_dir( $stsStates. '/'. $oneId ) === true && States::ids( $sts ) === [ $oneId ] && $one['maintenance'] === null );
+check( 'the state holds every file form of the working theme as it was - the same bytes, all of them - and no more', $stateTree( $oneId ) === $wasFiles && count( $wasFiles ) === count( $themes['st-a'] ) && Theme::current( $sts )['theme']['key'] === 'st-b' );
+check( 'it holds the values of Design as they were, as Design::values() gives them', json_decode( $bytes( $stsStates. '/'. $oneId. '/design.json' ), true ) === $valuesOne && States::design( $sts, $oneId ) === $valuesOne && \Nino\Modules\Design::values( $sts ) === $valuesOne );
+check( 'and a state.json that says when, by what, which theme and which account', $meta['time'] >= $t0 && $meta['time'] <= $t1 && $meta['occasion'] === 'activate' && $meta['detail'] === 'st-b' && $meta['theme'] === [ 'key' => 'st-a', 'name' => $words( 'Probe st-a', 'Probe st-a' ), 'version' => '1.0.0' ]
+	&& $meta['account'] === 'states@example.com' && $meta['unfinished'] === false && array_keys( $meta ) === [ 'time', 'occasion', 'detail', 'theme', 'account', 'unfinished' ] );
+check( 'nothing else is in the folder of the state, and no stage is left beside it', array_values( array_diff( (array) scandir( $stsStates. '/'. $oneId ), [ '.', '..' ] ) ) === [ 'design.json', 'state.json', 'theme' ] && array_values( array_diff( (array) scandir( $stsStates ), [ '.', '..' ] ) ) === [ $oneId ] );
+
+// A change that is refused before it wrote a file leaves no state and no mode: the project is as it was. A link in the place of a file of the theme is refused by the store
+$readme = $stsCurrent. '/README.md';
+$readmeBytes = $bytes( $readme );
+unlink( $readme );
+file_put_contents( $stsDir. '/linked-note', "a note that is somewhere else\n" );
+symlink( $stsDir. '/linked-note', $readme );
+$treeNow = themeTree( $stsCurrent );
+$refusedAt = Theme::activate( $sts, 'own', 'st-a', Theme::stamp( $sts ) );
+check( 'an activation that is refused before its first file leaves no state of its own', $refusedAt['problem']['code'] === 'path' && $refusedAt['problem']['path'] === 'README.md' && $refusedAt['state'] === '' && States::ids( $sts ) === [ $oneId ] && themeTree( $stsCurrent ) === $treeNow );
+check( 'and one that is refused for the stamp saves none either', ( $stale = Theme::activate( $sts, 'own', 'st-a', 'a stamp that is not the stamp' ) )['problem']['code'] === 'changed' && $stale['state'] === '' && States::ids( $sts ) === [ $oneId ] );
+unlink( $readme );
+file_put_contents( $readme, $readmeBytes );
+
+// Three activations in a row: three states, each of them puts its theme back
+Theme::activate( $sts, 'own', 'st-c', Theme::stamp( $sts ) );
+$last = Theme::activate( $sts, 'own', 'st-a', Theme::stamp( $sts ) );
+$ids = States::ids( $sts );
+check( 'three activations in a row leave three states, the youngest first, each of the theme that was the working theme before it', count( $ids ) === 3 && $ids[2] === $oneId && $ids[0] === $last['state'] && array_map( static fn( string $id ): string => $stateJson( $id )['theme']['key'], $ids ) === [ 'st-c', 'st-b', 'st-a' ] );
+
+$sheetOf = static fn( string $mark ): bool => str_contains( $bytes( $stsSheet ), '/* '. $mark. ' */' );
+
+foreach( [ 'st-a' => $ids[2], 'st-b' => $ids[1], 'st-c' => $ids[0] ] as $key => $id ) {
+
+	$wasState = $stateTree( $id );
+	$back = Theme::restore( $sts, $id, Theme::stamp( $sts ) );
+	check( 'the state of '. $key. ' puts that theme back: the folder is the state, byte for byte, and it is built', $back['problem'] === null && $back['restored'] === $id && Store::read( $sts )['files'] === $wasState && Theme::report( $sts )['theme']['key'] === $key && $sheetOf( strtoupper( substr( $key, -1 ) ) ) === true
+		&& Theme::report( $sts )['problem'] === null );
+	check( '...and it saved a state of the project as it was first, which is the next in the list', States::ids( $sts )[0] === $back['state'] && $stateJson( $back['state'] )['occasion'] === 'restore' && count( States::ids( $sts ) ) <= States::KEEP );
+}
+
+
+// Restoring: the values of Design stay as they are, unless the tick brings the ones of the state. The project sets one colour of its own; the mode comes from the suggestion of the theme
+$stateOfC = $ids[0];
+$stateOfB = $ids[1];
+\Nino\Modules\Design::restore( $sts, [ 'color-1' => '#445566' ] );
+$designBefore = $bytes( $stsDesign );
+$brandBefore = $bytes( $stsBrand );
+$toA = Theme::activate( $sts, 'own', 'st-a', Theme::stamp( $sts ) );
+check( 'a theme with the same suggestion of the brand leaves design.json and brand.css byte for byte as they were: the colour of the project is in it, and the mode is the one the themes suggest', $toA['problem'] === null && $bytes( $stsDesign ) === $designBefore && $bytes( $stsBrand ) === $brandBefore
+	&& str_contains( $brandBefore, '--brand-color-1: #445566;' ) === true && str_contains( $brandBefore, '--brand-scheme: dark;' ) === true );
+$back = Theme::restore( $sts, $stateOfC, Theme::stamp( $sts ) );
+check( 'putting a state back without the tick keeps the values of Design: design.json is byte for byte what it was, and brand.css too where the suggestion of the theme is the same', $back['problem'] === null && $back['design'] === null && $bytes( $stsDesign ) === $designBefore && $bytes( $stsBrand ) === $brandBefore );
+$toLight = Theme::restore( $sts, $stateOfB, Theme::stamp( $sts ) );
+check( 'a theme with another suggestion changes brand.css by that suggestion only: the colour of the project is in it still, design.json is byte for byte what it was', $toLight['problem'] === null && Theme::report( $sts )['theme']['key'] === 'st-b' && $bytes( $stsDesign ) === $designBefore
+	&& str_contains( $bytes( $stsBrand ), '--brand-scheme: light;' ) === true && str_contains( $bytes( $stsBrand ), '--brand-color-1: #445566;' ) === true && \Nino\Modules\Design::values( $sts ) === [ 'color-1' => '#445566' ] );
+$withValues = Theme::restore( $sts, $oneId, Theme::stamp( $sts ), true );
+check( 'with the tick the colours, fonts and sizes of the state come back too: Design holds the values of the state and builds brand.css from them', $withValues['problem'] === null && $withValues['design'] === true && \Nino\Modules\Design::values( $sts ) === $valuesOne
+	&& str_contains( $bytes( $stsBrand ), '--brand-color-1: #112233;' ) === true && str_contains( $bytes( $stsBrand ), '#445566' ) === false && Theme::report( $sts )['theme']['key'] === 'st-a' );
+
+$stateWithout = Theme::activate( $sts, 'own', 'st-b', Theme::stamp( $sts ) )['state'];
+$lost = $toLight['state'];
+unlink( $stsStates. '/'. $lost. '/design.json' );
+$noDesign = Theme::restore( $sts, $lost, Theme::stamp( $sts ), true );
+check( 'a state that has lost its design.json is put back as far as it goes, and the answer says the values did not come back', $noDesign['problem'] === null && $noDesign['design'] === false && Theme::report( $sts )['theme']['key'] === $stateJson( $lost )['theme']['key'] && \Nino\Modules\Design::values( $sts ) === $valuesOne );
+
+// A stale stamp: two people at once
+$stampBefore = Theme::stamp( $sts );
+Theme::write( $sts, [ 'theme.css' => ".a-note { color: green; }\n" ], $stampBefore );
+$treeStale = themeTree( $stsCurrent );
+$idsStale = States::ids( $sts );
+$late = Theme::restore( $sts, $stateWithout, $stampBefore );
+check( 'a restore with the stamp of a folder that was changed meanwhile is refused with the code changed: no state is saved, nothing is changed', $late['problem']['code'] === 'changed' && $late['state'] === '' && themeTree( $stsCurrent ) === $treeStale && States::ids( $sts ) === $idsStale );
+[ $status, $answer ] = $call( 'theme/restore', [ 'id' => $stateWithout, 'stamp' => $stampBefore ] );
+check( 'and the panel is told with the words of the workbench, status and code', $status === 409 && $answer['code'] === 'theme_changed' );
+[ $status, $answer ] = $call( 'theme/restore', [ 'id' => '20200101000000-1', 'stamp' => Theme::stamp( $sts ) ] );
+check( 'a state that is not there is refused with its code, and so is a name that is no name of a state', $status === 404 && $answer['code'] === 'theme_nostate' && $call( 'theme/restore', [ 'id' => '../data', 'stamp' => Theme::stamp( $sts ) ] )[0] === 404 );
+
+// A state is kept in the own themes, by the rule of every own theme, and deleted
+$keepId = $stateWithout;
+$keptKey = (string) $stateJson( $keepId )['theme']['key'];
+$wasOwn = themeTree( $stsPrivate. '/data/theme/own/st-c' );
+check( 'the own themes hold a theme of the key of the state: the state is refused with the code exists, the folder is as it was', ( $refused = Theme::keepState( $sts, $keepId ) )['problem'] === [ 'code' => 'exists', 'path' => '', 'params' => [ $keptKey ] ] && Theme::why( $refused['problem'] ) !== ''
+	&& themeTree( $stsPrivate. '/data/theme/own/'. $keptKey ) === $themes[$keptKey] );
+themeRemove( $stsPrivate. '/data/theme/own/'. $keptKey );
+$kept = Theme::keepState( $sts, $keepId );
+check( 'keeping a state copies its theme to own/<key>/ - every file of it, the folder is a source of the own kind - and the state stays; no other own theme is touched', $kept['problem'] === null && $kept['key'] === $keptKey && $kept['dir'] === $stsPrivate. '/data/theme/own/'. $keptKey
+	&& themeTree( $kept['dir'] ) === $stateTree( $keepId ) && Sources::get( $sts, 'own', $keptKey ) !== null && is_dir( $stsStates. '/'. $keepId ) === true && themeTree( $stsPrivate. '/data/theme/own/st-c' ) === $wasOwn && glob( $stsPrivate. '/data/theme/own/*.tmp' ) === [] );
+[ $status, $answer ] = $call( 'theme/state-keep', [ 'id' => $keepId ] );
+check( 'through the panel the refusal has its status and its code and the key in its words', $status === 409 && $answer['code'] === 'theme_exists' && $answer['params'] === [ $keptKey ] );
+$before = States::ids( $sts );
+$gone = Theme::removeState( $sts, $keepId );
+check( 'a state is deleted: the folder is gone, the others stay, and it cannot be deleted twice', $gone['problem'] === null && is_dir( $stsStates. '/'. $keepId ) === false && States::ids( $sts ) === array_values( array_diff( $before, [ $keepId ] ) ) && Theme::removeState( $sts, $keepId )['problem']['code'] === 'nostate' );
+$victim = States::ids( $sts )[1];
+[ $status, $answer ] = $call( 'theme/state-delete', [ 'id' => $victim ] );
+check( 'through the panel a deletion answers the list that is left, with the stamp of the working theme and how many stay', $status === 200 && in_array( $victim, array_column( $answer['states'], 'id' ), true ) === false && $answer['keep'] === 10 && $answer['stamp'] === Theme::stamp( $sts ) );
+
+// Eleven states: the oldest goes, and only it
+$cycle = [ 'st-b', 'st-a', 'st-c' ];
+
+for( $n = 0; count( States::ids( $sts ) ) < States::KEEP && $n < 30; $n++ )
+	Theme::activate( $sts, 'own', $cycle[$n % 3], Theme::stamp( $sts ) );
+
+$ten = States::ids( $sts );
+$treesOfTen = array_map( $stateTree, $ten );
+$eleventh = Theme::activate( $sts, 'own', $cycle[$n % 3], Theme::stamp( $sts ) );
+$after = States::ids( $sts );
+check( 'ten states are there and an eleventh is written: the ten youngest stay - the new one and the nine youngest of the ten - and the oldest is gone from the disk and from the list', count( $ten ) === 10 && $after === array_merge( [ $eleventh['state'] ], array_slice( $ten, 0, 9 ) ) && is_dir( $stsStates. '/'. $ten[9] ) === false && count( glob( $stsStates. '/*' ) ) === 10 );
+check( '...the nine that stay are as they were, byte for byte', array_map( $stateTree, array_slice( $ten, 0, 9 ) ) === array_slice( $treesOfTen, 0, 9 ) );
+check( 'a state that is refused before its first file does not push the oldest out', ( function() use ( &$sts, $stsCurrent, $stsDir, $after ): bool {
+
+	$readme = $stsCurrent. '/README.md';
+	$kept = (string) file_get_contents( $readme );
+	unlink( $readme );
+	file_put_contents( $stsDir. '/linked-note', 'x' );
+	symlink( $stsDir. '/linked-note', $readme );
+	$refused = Theme::activate( $sts, 'own', 'st-a', Theme::stamp( $sts ) );
+	unlink( $readme );
+	file_put_contents( $readme, $kept );
+
+	return $refused['problem'] !== null && States::ids( $sts ) === $after;
+} )() );
+
+// A state that cannot be written: a regular file where the folder of the states goes. Nothing is changed, and the answer says why
+$idsKept = States::ids( $sts );
+$statesAside = $stsDir. '/states-aside';
+rename( $stsStates, $statesAside );
+file_put_contents( $stsStates, 'not a folder' );
+$stillTree = themeTree( $stsCurrent );
+$stillDesign = $bytes( $stsDesign );
+$stillSheet = $bytes( $stsSheet );
+$stillBrand = $bytes( $stsBrand );
+$stillStamp = Theme::stamp( $sts );
+$failed = Theme::activate( $sts, 'own', 'st-b', $stillStamp, true );
+check( 'an activation that cannot save its state changes nothing - current/, design.json, theme.css and brand.css are byte for byte as they were - and answers with the code state and words', $failed['problem']['code'] === 'state' && Theme::why( $failed['problem'] ) !== '' && $failed['state'] === '' && $failed['written'] === []
+	&& themeTree( $stsCurrent ) === $stillTree && $bytes( $stsDesign ) === $stillDesign && $bytes( $stsSheet ) === $stillSheet && $bytes( $stsBrand ) === $stillBrand && Theme::stamp( $sts ) === $stillStamp );
+check( '...the file is as it was and no state folder was made, and no mode was switched on', is_file( $stsStates ) === true && file_get_contents( $stsStates ) === 'not a folder' && Theme::maintenanceOn( $sts ) === false );
+unlink( $stsStates );
+rename( $statesAside, $stsStates );
+
+check( 'every code the panel can send has its words in both languages: the list is the one the panel sends them from, so a code cannot be added without them', ( static function() use ( $call ): bool {
+
+	$codes = array_merge( array_keys( ( new \ReflectionClassConstant( \Nino\Modules\Theme\Admin::class, 'REFUSED' ) )->getValue() ), [ 'maintenance' ] );
+
+	foreach( $codes as $code )
+		foreach( [ 'de_DE', 'en_US' ] as $language )
+			if( is_string( ( require __DIR__. '/../text/'. $language. '.php' )['[[/_admin/error/theme_'. $code. ']]'] ?? null ) === false )
+				return false;
+
+	return count( $codes ) >= 14;
+} )() );
+
+// The marker of an unfinished change: a state saves what is there and says so, and putting it back sets the marker; a whole state clears it
+$wholeId = States::ids( $sts )[0];
+$wholeKey = (string) $stateJson( $wholeId )['theme']['key'];
+Store::mark( $sts, true );
+$half = Store::under( $sts, static fn(): array => States::save( $sts, 'probe', 'half' ), $problem );
+$halfMeta = $stateJson( (string) $half['id'] );
+check( 'a working theme with the marker is saved as far as it is there, and the state says unfinished', $half['problem'] === null && $halfMeta['unfinished'] === true && $stateTree( (string) $half['id'] ) === Store::readDir( $sts, $stsCurrent )['files'] && States::get( $sts, (string) $half['id'] )['unfinished'] === true );
+Store::mark( $sts, false );
+check( 'a state saved while the marker was not there says it did not', $stateJson( $wholeId )['unfinished'] === false && Store::unfinished( $sts ) === false );
+$setBack = Theme::restore( $sts, (string) $half['id'], Theme::stamp( $sts ) );
+check( 'putting the unfinished state back sets the marker: the folder is the state, the answer says unfinished, and the build is not run', $setBack['problem'] === null && $setBack['unfinished'] === true && Store::unfinished( $sts ) === true && Store::read( $sts )['files'] === $stateTree( (string) $half['id'] ) );
+check( 'and the marker is the marker: a restore of a whole state clears it', Theme::restore( $sts, $wholeId, Theme::stamp( $sts ) )['unfinished'] === false && Store::unfinished( $sts ) === false && Theme::report( $sts )['theme']['key'] === $wholeKey );
+$setAgain = Theme::restore( $sts, (string) $half['id'], Theme::stamp( $sts ) );
+$cleared = Theme::activate( $sts, 'own', 'st-a', Theme::stamp( $sts ) );
+check( 'and so does an activation: whole', $setAgain['unfinished'] === true && $cleared['problem'] === null && Store::unfinished( $sts ) === false && Theme::report( $sts )['theme']['key'] === 'st-a' );
+
+// The rights
+ninoUser( $sts, 'nobody@example.com', [] );
+$actions = [ 'theme/states' => [], 'theme/restore' => [ 'id' => States::ids( $sts )[0], 'stamp' => Theme::stamp( $sts ) ], 'theme/state-keep' => [ 'id' => States::ids( $sts )[0] ], 'theme/state-delete' => [ 'id' => States::ids( $sts )[0] ], 'theme/maintenance' => [ 'on' => true ] ];
+$treeNobody = themeTree( $stsCurrent );
+$idsNobody = States::ids( $sts );
+
+foreach( $actions as $action => $data ) {
+
+	[ $status, $answer ] = $call( $action, $data );
+	check( $action. ' without the right of the panel is refused with 403, and nothing is changed', $status === 403 && States::ids( $sts ) === $idsNobody && themeTree( $stsCurrent ) === $treeNobody && Theme::maintenanceOn( $sts ) === false && glob( $stsPrivate. '/data/theme/own/*' ) !== [] );
+}
+
+ninoUser( $sts, 'themer@example.com', [ Theme::PERM ] );
+[ $status, $answer ] = $call( 'theme/states' );
+check( 'with the right of the panel and not the one of the maintenance, the panel is told the account may not switch the mode', $status === 200 && $answer['mode'] === [ 'on' => false, 'may' => false ] );
+[ $status, $answer ] = $call( 'theme/restore', [ 'id' => States::ids( $sts )[0], 'stamp' => Theme::stamp( $sts ), 'maintenance' => true ] );
+check( '...a restore with the tick of the maintenance is refused with 403 before anything is done', $status === 403 && $answer['code'] === 'not_allowed' && States::ids( $sts ) === $idsNobody && themeTree( $stsCurrent ) === $treeNobody && Theme::maintenanceOn( $sts ) === false );
+[ $status, $answer ] = $call( 'theme/maintenance', [ 'on' => true ] );
+check( '...and so is the button of the mode', $status === 403 && Theme::maintenanceOn( $sts ) === false );
+[ $status, $answer ] = $call( 'theme/restore', [ 'id' => States::ids( $sts )[0], 'stamp' => Theme::stamp( $sts ) ] );
+check( '...a restore without the tick runs and does not touch the mode', $status === 200 && $answer['maintenance'] === null && Theme::maintenanceOn( $sts ) === false );
+
+// The maintenance mode, through real requests
+ninoUser( $sts, 'operator@example.com', [ Theme::PERM, \Nino\Modules\Maintenance\Admin::MANAGE_PERM ] );
+[ $status, $answer ] = $call( 'theme/states' );
+check( 'with both rights and the module active, the panel is told the account may', $status === 200 && $answer['mode'] === [ 'on' => false, 'may' => true ] );
+$idsBefore = States::ids( $sts );
+[ $status, $answer ] = $call( 'theme/restore', [ 'id' => $idsBefore[1], 'stamp' => Theme::stamp( $sts ), 'maintenance' => true ] );
+check( 'a restore with the tick saves the state first, switches the mode on and puts the theme back; the answer says the mode is on', $status === 200 && $answer['maintenance'] === true && $answer['mode']['on'] === true && $answer['state'] === States::ids( $sts )[0] && count( States::ids( $sts ) ) === 10 && Theme::maintenanceOn( $sts ) === true
+	&& ( \Nino\Filesystem::getFileContent( $sts, '/config.php', [] )['/nino/maintenance/status'] ?? null ) === true );
+
+$visitor = $sts;
+unset( $visitor['./nino/auth/current'] );
+$home = ninoVisit( $visitor, '/' );
+$seen = ninoVisit( $sts, '/' );
+check( 'a visitor is answered 503, an account that is signed in sees the website', \Nino\Modules\Maintenance::_prepare( $visitor, $home ) === true && $home['/nino/http/response']['statusCode'] === 503 && \Nino\Modules\Maintenance::_prepare( $sts, $seen ) === false && $seen['/nino/http/response']['statusCode'] === 200 );
+
+$told = $answer['state'];
+$restoreAgain = Theme::restore( $sts, $told, Theme::stamp( $sts ), false, true );
+check( 'the mode stays on until somebody ends it: a change that asks for it while it is on leaves it on and says it is', $restoreAgain['problem'] === null && $restoreAgain['maintenance'] === true && Theme::maintenanceOn( $sts ) === true );
+[ $status, $answer ] = $call( 'theme/maintenance', [ 'on' => false ] );
+$visitor = $sts;
+unset( $visitor['./nino/auth/current'] );
+$home = ninoVisit( $visitor, '/' );
+check( 'the button of the panel ends it: the mode is off, config.php says so, and a visitor sees the website', $status === 200 && $answer['mode']['on'] === false && Theme::maintenanceOn( $sts ) === false && ( \Nino\Filesystem::getFileContent( $sts, '/config.php', [] )['/nino/maintenance/status'] ?? null ) === false
+	&& \Nino\Modules\Maintenance::_prepare( $visitor, $home ) === false && $home['/nino/http/response']['statusCode'] === 200 );
+
+// The mode cannot be switched: the change still runs, and the answer says the mode was not switched
+$config = \Nino\Filesystem::path( $sts, '/config.php' );
+$configBytes = (string) file_get_contents( $config );
+unlink( $config );
+mkdir( $config );
+$noSwitch = Theme::activate( $sts, 'own', 'st-c', Theme::stamp( $sts ), true );
+check( 'when the mode cannot be switched the change still runs, and the answer says the mode was not switched', $noSwitch['problem'] === null && $noSwitch['maintenance'] === false && Theme::report( $sts )['theme']['key'] === 'st-c' && Theme::maintenanceOn( $sts ) === false && $noSwitch['state'] !== '' );
+rmdir( $config );
+file_put_contents( $config, $configBytes );
+$noModule = $sts;
+$noModule['/nino/modules'] = [];
+check( 'where the module is not active the mode is not offered and not switched', Theme::maintenanceMay( $noModule ) === false && Theme::maintenance( $noModule, true ) === false && Theme::activate( $noModule, 'own', 'st-a', Theme::stamp( $noModule ), true )['maintenance'] === false );
+
+
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// What a change leaves where it stops, and what a state is held to
+$mode = static fn(): mixed => \Nino\Filesystem::getFileContent( $sts, '/config.php', [] )['/nino/maintenance/status'] ?? null;
+$stageNames = static fn(): array => array_values( array_filter( (array) scandir( $stsStates ), static fn( string $name ): bool => str_ends_with( $name, '.tmp' ) ) );
+
+// A change that is refused before its first file, with the tick: no state, no mode that it switched on - and a mode that was on before stays on
+$readme = $stsCurrent. '/README.md';
+$readmeBytes = $bytes( $readme );
+unlink( $readme );
+symlink( $stsDir. '/linked-note', $readme );
+$idsRefused = States::ids( $sts );
+$refusedTick = Theme::activate( $sts, 'own', 'st-a', Theme::stamp( $sts ), true );
+check( 'a change that is refused before its first file, with the tick of the maintenance, saves no state and leaves the website out of the maintenance mode: config.php says it was never on', $refusedTick['problem']['code'] === 'path' && $refusedTick['state'] === '' && $refusedTick['maintenance'] === null
+	&& States::ids( $sts ) === $idsRefused && Theme::maintenanceOn( $sts ) === false && $mode() !== true );
+Theme::maintenance( $sts, true );
+$refusedOn = Theme::activate( $sts, 'own', 'st-a', Theme::stamp( $sts ), true );
+check( '...and where the mode was on before, the refused change leaves it on: it did not switch it', $refusedOn['problem']['code'] === 'path' && Theme::maintenanceOn( $sts ) === true && $mode() === true );
+Theme::maintenance( $sts, false );
+unlink( $readme );
+file_put_contents( $readme, $readmeBytes );
+
+// The stages of a write that was killed are swept by the next state, and only they; a state that fails leaves no stage
+$handStage = $stsStates. '/20200101000000-1.0123456789ab.tmp';
+mkdir( $handStage. '/theme', 0755, true );
+file_put_contents( $handStage. '/state.json', '{}' );
+mkdir( $stsStates. '/notes.tmp' );
+Theme::activate( $sts, 'own', 'st-c', Theme::stamp( $sts ) );
+check( 'a stage that a killed write left is gone with the next state, a folder that is no stage of a state stays', is_dir( $handStage ) === false && is_dir( $stsStates. '/notes.tmp' ) === true );
+rmdir( $stsStates. '/notes.tmp' );
+
+if( function_exists( 'pcntl_fork' ) === true && function_exists( 'posix_setrlimit' ) === true ) {
+
+	// A process of its own that has its limit for the size of a file: what is larger than the limit cannot be written, and the signal that says so is ignored
+	$limited = static function( \Closure $change ) use ( $sts ): array {
+
+		[ $parent, $child ] = (array) stream_socket_pair( STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP );
+		$pid = pcntl_fork();
+
+		if( $pid === 0 ) {
+
+			fclose( $parent );
+			pcntl_signal( SIGXFSZ, SIG_IGN );
+			posix_setrlimit( POSIX_RLIMIT_FSIZE, 20000, 20000 );
+
+			$app = $sts;
+			$answer = $change( $app );
+			posix_setrlimit( POSIX_RLIMIT_FSIZE, POSIX_RLIMIT_INFINITY, POSIX_RLIMIT_INFINITY );
+			fwrite( $child, json_encode( $answer ). "\n" );
+			posix_kill( getmypid(), SIGKILL );
+		}
+
+		fclose( $child );
+		$said = (string) fgets( $parent );
+		pcntl_waitpid( $pid, $status );
+		fclose( $parent );
+
+		return (array) json_decode( $said, true );
+	};
+
+	$big = themeFiles( 'st-big', '1.0.0', 'Z' );
+	$big['theme.css'] = "/* Z ". str_repeat( 'z', 30000 ). " */\n";
+	themeOwn( $stsPrivate, 'st-big', $big );
+
+	// The working theme is too large for a state to be written in that process: the state fails, no stage is left, nothing is changed
+	Theme::activate( $sts, 'own', 'st-big', Theme::stamp( $sts ) );
+	$tooLarge = $limited( static fn( array &$app ): array => Theme::activate( $app, 'own', 'st-a', Theme::stamp( $app ), true ) );
+	check( 'a state that fails while it is written leaves no stage of it behind, the answer is the code state, and nothing is changed - not the folder, not the mode', ( $tooLarge['problem']['code'] ?? '' ) === 'state' && $stageNames() === [] && Theme::report( $sts )['theme']['key'] === 'st-big' && Theme::maintenanceOn( $sts ) === false && $mode() !== true );
+
+	// The same for the way back to a state, through the panel: nothing is changed, the answer is the code state with the words of the workbench
+	$treeBig = themeTree( $stsCurrent );
+	$sheetBig = $bytes( $stsSheet );
+	$designBig = $bytes( $stsDesign );
+	$idsBig = States::ids( $sts );
+	$cannot = $limited( static function( array &$app ) use ( $idsBig ): array {
+
+		[ $status, $body ] = ninoCall( $app, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'id' => $idsBig[1], 'stamp' => Theme::stamp( $app ), 'design' => true, 'maintenance' => true ], 'theme/restore' );
+
+		return [ 'status' => $status, 'body' => json_decode( (string) json_encode( $body ), true ) ];
+	} );
+	check( 'a restore that cannot save the state of the present changes nothing either: 500 and the code theme_state, the folder, design.json and the stylesheet are as they were, no state is added and no mode is on', ( $cannot['status'] ?? 0 ) === 500 && ( $cannot['body']['code'] ?? '' ) === 'theme_state'
+		&& themeTree( $stsCurrent ) === $treeBig && $bytes( $stsSheet ) === $sheetBig && $bytes( $stsDesign ) === $designBig && States::ids( $sts ) === $idsBig && $stageNames() === [] && $mode() !== true );
+
+	// A restore that stops after it began: the state is saved, the mode is on, the mark stands - and the answer says it
+	Theme::activate( $sts, 'own', 'st-a', Theme::stamp( $sts ) );
+	$bigState = States::ids( $sts )[0];
+	$countBefore = count( States::ids( $sts ) );
+	$stopped = $limited( static function( array &$app ) use ( $bigState ): array {
+
+		[ $status, $body ] = ninoCall( $app, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'id' => $bigState, 'stamp' => Theme::stamp( $app ), 'maintenance' => true ], 'theme/restore' );
+
+		return [ 'status' => $status, 'body' => json_decode( (string) json_encode( $body ), true ) ];
+	} );
+	clearstatcache();
+	check( 'a restore that fails after it began answers with the code of the failure, the state it saved and the mode the website is in', ( $stopped['status'] ?? 0 ) === 500 && ( $stopped['body']['code'] ?? '' ) === 'theme_write' && ( $stopped['body']['params'] ?? [] ) === [ 'theme.css' ]
+		&& ( $stopped['body']['state'] ?? '' ) === States::ids( $sts )[0] && ( $stopped['body']['mode'] ?? [] ) === [ 'on' => true, 'may' => true ] );
+	check( '...and it is true on the disk: the state it says is the youngest, the website is in the maintenance mode, the folder is marked as one that did not end', $countBefore > 0 && in_array( $stopped['body']['state'] ?? '', States::ids( $sts ), true ) === true && $mode() === true && Store::unfinished( $sts ) === true && is_dir( $stsStates. '/'. ( $stopped['body']['state'] ?? 'none' ) ) === true );
+	$sts['/nino/maintenance/status'] = true;
+	Theme::restore( $sts, States::ids( $sts )[0], Theme::stamp( $sts ) );
+	Theme::maintenance( $sts, false );
+}
+else
+	check( 'a process that has a limit for the size of a file needs pcntl and posix', false );
+
+// A state is a name below states/ and nothing else: a way out of the folder with a valid name at its end is no state
+$elsewhere = $stsPrivate. '/data/elsewhere/20990101000000-1';
+mkdir( $elsewhere, 0755, true );
+file_put_contents( $elsewhere. '/state.json', '{"time":1,"occasion":"probe","detail":"","theme":null,"account":"","unfinished":false}' );
+[ $status, $answer ] = $call( 'theme/state-delete', [ 'id' => '../../elsewhere/20990101000000-1' ] );
+check( 'a name that leaves the folder of the states and ends in a name of a state is refused as no state, and the folder it points to is where it was', $status === 404 && $answer['code'] === 'theme_nostate' && is_dir( $elsewhere ) === true && is_file( $elsewhere. '/state.json' ) === true );
+
+// A link in the place of the folder of the states, and a link in the place of the theme of a state, are read and deleted through by nobody
+$linkedStates = $stsPrivate. '/data/elsewhere/states';
+rename( $stsStates, $linkedStates );
+symlink( $linkedStates, $stsStates );
+$inLink = (string) basename( (string) glob( $linkedStates. '/*' )[0] );
+[ $status, $answer ] = $call( 'theme/state-delete', [ 'id' => $inLink ] );
+check( 'a folder of the states that is a link is no folder of states: a state in it is no state, and is not deleted through the link', $status === 404 && is_dir( $linkedStates. '/'. $inLink ) === true && States::get( $sts, $inLink ) === null && States::ids( $sts ) === [] );
+unlink( $stsStates );
+rename( $linkedStates, $stsStates );
+
+$linkId = States::ids( $sts )[0];
+$linkTheme = $stsStates. '/'. $linkId. '/theme';
+rename( $linkTheme, $stsDir. '/theme-aside' );
+symlink( $stsPrivate. '/data/theme/own/st-a', $linkTheme );
+[ $status, $answer ] = $call( 'theme/restore', [ 'id' => $linkId, 'stamp' => Theme::stamp( $sts ) ] );
+check( 'a state whose theme/ is a link holds no theme: it is not read through the link, and is refused', States::get( $sts, $linkId )['whole'] === false && $status === 409 && $answer['code'] === 'theme_notheme' && Theme::keepState( $sts, $linkId )['problem']['code'] === 'notheme' );
+unlink( $linkTheme );
+rename( $stsDir. '/theme-aside', $linkTheme );
+
+// The way back to a state of a change that did not end sets the mark and leaves it standing: it is not taken away and then set
+Store::mark( $sts, true );
+$markFile = \Nino\Filesystem::path( $sts, \Nino\Modules\Theme::UNFINISHED );
+$sentinel = "<?php return [ 'sentinel' ];\n";
+file_put_contents( $markFile, $sentinel );
+$markInode = fileinode( $markFile );
+Store::mark( $sts, true );
+$mixMade = Store::under( $sts, static fn(): array => States::save( $sts, 'probe', 'mix' ), $problem );
+Store::mark( $sts, false );
+$mixId = (string) $mixMade['id'];
+Store::mark( $sts, true );
+file_put_contents( $markFile, $sentinel );
+$markInode = fileinode( $markFile );
+$overMark = Theme::restore( $sts, $mixId, Theme::stamp( $sts ) );
+clearstatcache();
+check( 'the way back to the state of an unfinished change goes over a folder that is marked, and the mark that stands is the one that stood: the same file, not rewritten', $overMark['problem'] === null && $overMark['unfinished'] === true && file_get_contents( $markFile ) === $sentinel && fileinode( $markFile ) === $markInode );
+Theme::restore( $sts, $wholeId, Theme::stamp( $sts ) );
+
+// A change that is refused for what the kernel says of a file, or because of the mark, has words and a code
+$goodTheme = $stsStates. '/'. States::ids( $sts )[0]. '/theme/theme.json';
+$goodJson = $bytes( $goodTheme );
+file_put_contents( $goodTheme, '[1, 2' );
+[ $status, $answer ] = $call( 'theme/restore', [ 'id' => States::ids( $sts )[0], 'stamp' => Theme::stamp( $sts ) ] );
+check( 'a state whose theme was changed by hand into no theme is refused with the code fault, the file and the kernel\'s code in its words', $status === 409 && $answer['code'] === 'theme_fault' && $answer['params'][0] === 'theme.json' && is_string( $answer['params'][1] ) === true && $answer['params'][1] !== '' );
+file_put_contents( $goodTheme, $goodJson );
+unlink( $markFile );
+Store::mark( $sts, true );
+unlink( $markFile );
+mkdir( $markFile );
+[ $status, $answer ] = $call( 'theme/restore', [ 'id' => States::ids( $sts )[0], 'stamp' => Theme::stamp( $sts ) ] );
+check( 'a mark that is no file is refused with the code mark and its name', $status === 409 && $answer['code'] === 'theme_mark' && $answer['params'] === [ 'unfinished.php' ] );
+rmdir( $markFile );
+
+// Keeping a state: a key that is taken is a question - Replace or Keep both - and a key of a shipped or an installed theme is never taken over
+$keepable = static fn( string $key ): string => (string) ( array_values( array_filter( States::all( $sts ), static fn( array $one ): bool => ( $one['theme']['key'] ?? '' ) === $key && $one['whole'] === true ) )[0]['id'] ?? '' );
+$aId = $keepable( 'st-a' );
+$ownA = themeTree( $stsPrivate. '/data/theme/own/st-a' );
+check( 'the own themes hold the key of the state: keeping it asks - the answer is the problem exists - and changes nothing', $aId !== '' && Theme::keepState( $sts, $aId )['problem']['code'] === 'exists' && themeTree( $stsPrivate. '/data/theme/own/st-a' ) === $ownA && glob( $stsPrivate. '/data/theme/own/st-a-*' ) === [] );
+[ $status, $answer ] = $call( 'theme/states' );
+$target = array_values( array_filter( $answer['states'], static fn( array $one ): bool => $one['id'] === $aId ) )[0]['target'] ?? null;
+check( 'the list of the panel tells the question what it needs: the own theme with its version and the time of its folder, that no other theme has the key, and the key that is free beside it', $target !== null && $target['own']['version'] === '1.0.0' && $target['own']['time'] > 0 && $target['other'] === false && $target['as'] === 'st-a-2' );
+$both = Theme::keepState( $sts, $aId, 'both' );
+check( 'Keep both puts the theme of the state beside the other under the next free key, and says that key in its theme.json: the own theme of the old key is as it was', $both['problem'] === null && $both['key'] === 'st-a-2' && $both['replaced'] === false && Sources::get( $sts, 'own', 'st-a-2' ) !== null
+	&& ( json_decode( $bytes( $stsPrivate. '/data/theme/own/st-a-2/theme.json' ), true )['key'] ?? '' ) === 'st-a-2' && themeTree( $stsPrivate. '/data/theme/own/st-a' ) === $ownA );
+[ $status, $answer ] = $call( 'theme/state-keep', [ 'id' => $aId, 'how' => 'both' ] );
+check( '...and a second time under the next one, through the panel', $status === 200 && $answer['key'] === 'st-a-3' && $answer['replaced'] === false && is_dir( $stsPrivate. '/data/theme/own/st-a-3' ) === true );
+$replaced = Theme::keepState( $sts, $aId, 'replace' );
+check( 'Replace puts the theme of the state in the place of the one there: the folder is the state, the theme of that key is the one of the state, and no stage is left', $replaced['problem'] === null && $replaced['key'] === 'st-a' && $replaced['replaced'] === true && themeTree( $stsPrivate. '/data/theme/own/st-a' ) === $stateTree( $aId )
+	&& glob( $stsPrivate. '/data/theme/own/*.tmp' ) === [] );
+
+$ship = Theme::activate( $sts, 'shipped', 'probe-ship', Theme::stamp( $sts ) );
+Theme::activate( $sts, 'own', 'st-b', Theme::stamp( $sts ) );
+$shippedId = $keepable( 'probe-ship' );
+$first = Theme::keepState( $sts, $shippedId );
+$second = Theme::keepState( $sts, $shippedId );
+check( 'the key of the shipped theme is never taken over: the state of it is kept as the key with -2 without a question, and with -3 the next time; no folder probe-ship is made', $shippedId !== '' && $first['problem'] === null && $first['key'] === 'probe-ship-2' && $second['key'] === 'probe-ship-3'
+	&& is_dir( $stsPrivate. '/data/theme/own/probe-ship' ) === false && ( json_decode( $bytes( $stsPrivate. '/data/theme/own/probe-ship-2/theme.json' ), true )['key'] ?? '' ) === 'probe-ship-2' && Sources::get( $sts, 'own', 'probe-ship-3' ) !== null );
+
+// An own folder that cannot take a theme says so with its own words: it is not the working theme that could not be written
+$ownDir = $stsPrivate. '/data/theme/own';
+rename( $ownDir, $stsDir. '/own-aside' );
+file_put_contents( $ownDir, 'a file' );
+[ $status, $answer ] = $call( 'theme/state-keep', [ 'id' => $aId ] );
+check( 'a keep that cannot write the own themes answers the code keepwrite - 500 and its words, not those of the working theme', $status === 500 && $answer['code'] === 'theme_keepwrite' );
+unlink( $ownDir );
+rename( $stsDir. '/own-aside', $ownDir );
+
+// The stages of a replace that a killed process left: they are not own themes, the next keep clears them, and a theme that was set aside is given back to its place
+$ownParent = $stsPrivate. '/data/theme/own';
+$dotted = static fn(): array => array_values( array_filter( (array) scandir( $ownParent ), static fn( string $name ): bool => $name[0] === '.' && $name !== '.' && $name !== '..' ) );
+themeOwn( $stsPrivate, 'st-rec', themeFiles( 'st-rec', '1.0.0', 'R' ) );
+$recTree = themeTree( $ownParent. '/st-rec' );
+rename( $ownParent. '/st-rec', $ownParent. '/.st-rec.0123456789ab.old' );
+themePlace( $ownParent. '/.st-gone.ba9876543210.tmp', themeFiles( 'st-gone', '1.0.0', 'G' ) );
+themePlace( $ownParent. '/.st-a.0123456789ab.old', themeFiles( 'st-a', '9.9.9', 'X' ) );
+check( 'what a killed replace left - a stage, a theme set aside - is not an own theme', in_array( 'st-rec', array_column( Sources::all( $sts ), 'key' ), true ) === false && array_filter( array_column( Sources::all( $sts ), 'key' ), static fn( string $key ): bool => $key === '' || $key[0] === '.' || $key === 'st-gone' ) === [] );
+$ownA = themeTree( $ownParent. '/st-a' );
+Theme::keepState( $sts, $aId, 'both' );
+check( 'the next keep clears them: the stage is gone, the theme that was set aside is back in its place where the place was empty, and removed where the place is taken - the theme there is as it was', $dotted() === [] && themeTree( $ownParent. '/st-rec' ) === $recTree && Sources::get( $sts, 'own', 'st-rec' ) !== null && themeTree( $ownParent. '/st-a' ) === $ownA );
+
+// A replace that fails at its second step gives the old theme back: the stage is removed and nothing is left beside it
+$replaceOwn = new \ReflectionMethod( Theme::class, '_replaceOwn' );
+$ownABefore = themeTree( $ownParent. '/st-a' );
+$seen = [];
+$failedSwap = Store::under( $sts, static function() use ( &$sts, $replaceOwn, $themes, &$seen, $dotted ): array {
+
+	return $replaceOwn->invokeArgs( null, [ &$sts, $themes['st-a'], 'st-a', static function( string $new ) use ( &$seen, &$sts, $dotted ): void {
+
+		$seen = [ 'listed' => array_column( Sources::all( $sts ), 'key' ), 'dotted' => $dotted() ];
+		\Nino\Filesystem::removeDir( $new );
+	} ] );
+}, $problem );
+check( 'a replace whose second step fails answers the code write and gives the old theme back: the own theme is as it was, and no stage and no theme set aside is left', ( $failedSwap['problem']['code'] ?? '' ) === 'write' && themeTree( $ownParent. '/st-a' ) === $ownABefore && $dotted() === [] );
+check( '...and while it runs the stages stand beside it under names the listing passes over: no stage is an own theme', count( $seen['dotted'] ?? [] ) === 2 && array_filter( $seen['listed'] ?? [], static fn( string $key ): bool => $key === '' || $key[0] === '.' ) === [] );
+
+// A state folder that is a link is no state: a request is answered as for no state, and nothing is put back through the link
+$linkedId = States::ids( $sts )[1];
+rename( $stsStates. '/'. $linkedId, $stsDir. '/state-aside' );
+symlink( $stsDir. '/state-aside', $stsStates. '/'. $linkedId );
+$treeLinked = themeTree( $stsCurrent );
+[ $status, $answer ] = $call( 'theme/restore', [ 'id' => $linkedId, 'stamp' => Theme::stamp( $sts ) ] );
+check( 'a state whose folder is a link is answered 404 as no state, and the theme is not put back through the link', $status === 404 && $answer['code'] === 'theme_nostate' && themeTree( $stsCurrent ) === $treeLinked && States::get( $sts, $linkedId ) === null );
+unlink( $stsStates. '/'. $linkedId );
+rename( $stsDir. '/state-aside', $stsStates. '/'. $linkedId );
+
+// The script of the panel, over the real blocks of the workbench, where node is on the path
+$node = trim( (string) shell_exec( 'command -v node 2>/dev/null' ) );
+
+if( $node === '' )
+	echo "  --  - node is not available here: theme-panel-js-smoke.js was NOT run\n";
+else {
+	$exit = 1;
+	$output = [];
+
+	exec( 'NINO_ROOT='. escapeshellarg( getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 ) ). ' '. escapeshellarg( $node ). ' '. escapeshellarg( __DIR__. '/theme-panel-js-smoke.js' ). ' 2>&1', $output, $exit );
+	check( 'theme-panel-js-smoke.js passes - '. ( $output === [] ? 'no output' : end( $output ) ), $exit === 0 );
+}
+
+check( 'none of it was a warning', ninoWarnings() === [] );
+// O-END
 
 
 ninoDone( $appData );

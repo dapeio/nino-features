@@ -92,6 +92,22 @@ namespace Nino\Modules\Theme {
 			if( is_string( $files ) === true )
 				return [ 'problem' => [ 'code' => 'archive', 'path' => (string) $path, 'params' => [ $files ] ] ] + $answer;
 
+			return self::place( $appData, $files, $dir );
+		}
+
+		/**
+		 *	The files of a theme, checked and written into a folder that is not there. The files are written beside the folder and the folder is renamed into its place, so that a folder is
+		 *	there whole or not at all. It is the rule of the own themes of the project, whoever the files come from: an archive that is unpacked, a state that is kept
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$files				path => bytes
+		 *	@param		string|null								$dir					Where to put the folder, absolute; null for the folder of the own themes of the project that the key of the theme names
+		 *
+		 *	@return 	array											'problem' => null, or [ 'code', 'path', 'params' ]; 'key', 'version' => what the theme says; 'dir' => the folder it is in; 'files' => how many files
+		 */
+		public static function place( array &$appData, array $files, ?string $dir = null ): array {
+
+			$answer = [ 'problem' => null, 'key' => '', 'version' => '', 'dir' => '', 'files' => 0 ];
 			$problem = \Nino\Packages::check( $appData, \Nino\Packages::THEME, $files );
 
 			if( $problem !== null )
@@ -112,7 +128,7 @@ namespace Nino\Modules\Theme {
 			if( is_dir( dirname( $dir ) ) === false && @mkdir( dirname( $dir ), 0755, true ) === false && is_dir( dirname( $dir ) ) === false )
 				return [ 'problem' => [ 'code' => 'write', 'path' => '', 'params' => [] ] ] + $answer;
 
-			$problem = self::_write( $stage, $files );
+			$problem = self::write( $stage, $files );
 
 			if( $problem === null && @rename( $stage, $dir ) === false )
 				$problem = [ 'code' => 'write', 'path' => '', 'params' => [] ];
@@ -135,7 +151,7 @@ namespace Nino\Modules\Theme {
 		 *
 		 *	@return 	array|null								null where all is written; else [ 'code' => 'write', 'path' => the file ]
 		 */
-		private static function _write( string $folder, array $files ): ?array {
+		public static function write( string $folder, array $files ): ?array {
 
 			foreach( $files as $path => $bytes ) {
 

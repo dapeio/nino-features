@@ -15,6 +15,7 @@ namespace Nino\Modules {
 	use Nino\Modules\Theme\Package;
 	use Nino\Modules\Theme\Picture;
 	use Nino\Modules\Theme\Sources;
+	use Nino\Modules\Theme\States;
 	use Nino\Modules\Theme\Store;
 
 	/**
@@ -57,6 +58,7 @@ namespace Nino\Modules {
 		public const string DIR = '/data/theme';
 		public const string CURRENT = '/data/theme/current';
 		public const string OWN = '/data/theme/own';
+		public const string STATES = '/data/theme/states';
 		public const string LIVE = '/data/theme/live';
 		public const string LOOKS = '/data/theme/live/looks.php';
 		public const string REPORT = '/data/theme/live/report.php';
@@ -99,9 +101,13 @@ namespace Nino\Modules {
 			'mark'						=> 'the mark of a change that did not end is no file; it has to be taken away by hand',
 			'unfinished'			=> 'a change of several files of the working theme did not end; an activation of a theme that is whole ends it',
 			'unlockable'			=> 'the working theme cannot be locked for a change',
+			'state'						=> 'a state of the project cannot be saved before the change; nothing was changed',
+			'nostate'					=> 'there is no state "%s"',
+			'notheme'					=> 'the state "%s" holds no theme, only the values of Design',
 			'changed'					=> 'the working theme was changed meanwhile',
 			'source'					=> 'there is no theme "%s" among the %s sources',
 			'write'						=> 'the file cannot be written',
+			'keepwrite'				=> 'the file cannot be written into the own themes',
 			'remove'					=> 'the file cannot be removed',
 			'swap'						=> 'the file of the output cannot be swapped',
 			'exists'					=> 'there is a folder for the theme "%s" already',
@@ -513,20 +519,23 @@ namespace Nino\Modules {
 		 *	('source'). Then the output is built and Design builds the stylesheet of the brand anew, since the suggestion of the theme is another. A source is only read:
 		 *	what is done to it afterwards does not touch the working theme.
 		 *
-		 *	It does not ask for a state before, and does not look for pages that name looks or blocks the new theme lacks: those draw the standard look and the block as it
-		 *	is. Parts that rest are in the report
+		 *	It is a hard change: a state of the project as it is - the working theme and the values of Design - is saved first, in the same request, and where it cannot be
+		 *	saved nothing is changed (the code state). It does not look for pages that name looks or blocks the new theme lacks: those draw the standard look and the block
+		 *	as it is. Parts that rest are in the report
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$kind					shipped, installed or own
 		 *	@param		string		$key					The key of the theme
 		 *	@param		string		$stamp				As current() or stamp() answered it
+		 *	@param		bool			$maintenance	Whether the website is put into the maintenance mode, after the state is saved and before the change; it stays there until somebody ends it
 		 *
-		 *	@return 	array											'problem' => null, or source (there is no such theme), a fault of the source as a theme, busy, unlockable, changed, mark (the mark of a change that did not end is no file), or what write() says;
-		 *																'source' => [ 'kind', 'key', 'version', 'name' ]; 'written', 'removed' => the paths; 'stamp' => after; 'report' => the report of the build
+		 *	@return 	array											'problem' => null, or source (there is no such theme), a fault of the source as a theme, busy, unlockable, changed, state, mark (the mark of a change that did not end is no file), or what write() says;
+		 *																'source' => [ 'kind', 'key', 'version', 'name' ]; 'written', 'removed' => the paths; 'stamp' => after; 'report' => the report of the build;
+		 *																'state' => the name of the state that was saved, '' for none; 'maintenance' => null where it was not asked for, else whether the mode is on
 		 */
-		public static function activate( array &$appData, string $kind, string $key, string $stamp ): array {
+		public static function activate( array &$appData, string $kind, string $key, string $stamp, bool $maintenance = false ): array {
 
-			$answer = [ 'problem' => null, 'source' => null, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null ];
+			$answer = [ 'problem' => null, 'source' => null, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null ];
 			$source = Sources::get( $appData, $kind, $key );
 
 			if( $source === null )
@@ -542,16 +551,19 @@ namespace Nino\Modules {
 			$files = [ 'theme.json' => (string) json_encode( $json ) ] + $read['files'];
 			$answer['source'] = [ 'kind' => $kind, 'key' => $key, 'version' => $source['version'], 'name' => $source['name'] ];
 
-			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer ): array {
+			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer, $key, $maintenance ): array {
 
 				if( Store::stamp( $appData ) !== $stamp )
 					return [ 'problem' => [ 'code' => 'changed', 'path' => '', 'params' => [] ] ] + $answer;
 
-				// The files of the old theme that the list knows and the source has none of go; the others of it are replaced
-				$old = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) );
+				return self::_hard( $appData, 'activate', $key, $maintenance, static function() use ( &$appData, $files ): array {
 
-				// A whole activation is the one change that goes on where a change of several files did not end, and ends it
-				return self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ), true ) + $answer;
+					// The files of the old theme that the list knows and the source has none of go; the others of it are replaced
+					$old = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) );
+
+					// A whole activation is the one change that goes on where a change of several files did not end, and ends it
+					return self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ), true );
+				} ) + $answer;
 			}, $problem );
 
 			if( $result === null )
@@ -562,6 +574,343 @@ namespace Nino\Modules {
 				Design::build( $appData );
 
 			return $result;
+		}
+
+		/**
+		 *	The states there are - what the website was before a hard change -, the youngest first. See States
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											As States::all() lists them
+		 */
+		public static function states( array &$appData ): array {
+			return States::all( $appData );
+		}
+
+		/**
+		 *	Put a state back: the working theme is replaced by the theme of the state, as an activation replaces it, and built. Before that a state of the project as it is at that moment is
+		 *	saved, in the same request, and where it cannot be saved nothing is changed. The values of Design stay as they are, unless $design says that the values of the state come
+		 *	back with the theme (Design::restore()). A state that was saved from a change that did not end puts back the folder as it was and sets the mark: nothing is built
+		 *	from it until a whole change has ended it. A state with no theme - the project had none - is refused: it holds only the values of Design
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id						The name of the state
+		 *	@param		string		$stamp				As current() or stamp() answered it
+		 *	@param		bool			$design				Whether the colours, fonts and sizes of the state come back too
+		 *	@param		bool			$maintenance	As activate() takes it
+		 *
+		 *	@return 	array											As activate() answers it, without 'source', and 'restored' => the name of the state put back; 'unfinished' => whether the state is one of a change that did not end,
+		 *																the folder is that mix and the build refused it; 'design' => null where the values of Design were not asked for, else whether they were put back.
+		 *																'problem' is also nostate (there is no such state) and notheme (it holds none)
+		 */
+		public static function restore( array &$appData, string $id, string $stamp, bool $design = false, bool $maintenance = false ): array {
+
+			$answer = [ 'problem' => null, 'restored' => $id, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'unfinished' => false, 'design' => null ];
+			$state = States::get( $appData, $id );
+
+			if( $state === null )
+				return [ 'problem' => [ 'code' => 'nostate', 'path' => '', 'params' => [ $id ] ] ] + $answer;
+
+			if( $state['whole'] === false )
+				return [ 'problem' => [ 'code' => 'notheme', 'path' => '', 'params' => [ $id ] ] ] + $answer;
+
+			$values = $design === true ? States::design( $appData, $id ) : null;
+			$read = Store::readDir( $appData, $state['dir']. '/'. States::THEME );
+
+			// What the state holds is held to the check of a theme as it is put back: a folder that was changed by hand since is no theme any more, and is refused before anything is saved
+			if( $read['problem'] !== null )
+				return [ 'problem' => $read['problem'] ] + $answer;
+
+			$files = $read['files'];
+			$unfinished = $state['unfinished'];
+
+			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer, $id, $maintenance, $unfinished ): array {
+
+				if( Store::stamp( $appData ) !== $stamp )
+					return [ 'problem' => [ 'code' => 'changed', 'path' => '', 'params' => [] ] ] + $answer;
+
+				return self::_hard( $appData, 'restore', $id, $maintenance, static function() use ( &$appData, $files, $unfinished ): array {
+
+					$old = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) );
+
+					$made = self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ), true, $unfinished );
+
+					// The mark that the state sets is no refusal of the way back: the folder is what the state held, and the build says that it is not built
+					if( $unfinished === true && ( $made['problem']['code'] ?? '' ) === 'unfinished' )
+						return [ 'problem' => null, 'unfinished' => true ] + $made;
+
+					return $made;
+				} ) + $answer;
+			}, $problem );
+
+			if( $result === null )
+				return [ 'problem' => $problem ] + $answer;
+
+			if( $result['problem'] !== null )
+				return $result;
+
+			// The suggestion of the theme is another: Design builds the stylesheet of the brand from the values of the project, or from the ones of the state where they come back too
+			if( $design === true )
+				$result['design'] = $values !== null && Design::restore( $appData, $values ) === true;
+			else if( $result['unfinished'] === false )
+				Design::build( $appData );
+
+			return $result;
+		}
+
+		/**
+		 *	Take the theme of a state into the own themes of the project: the folder theme/ of the state becomes private/data/theme/own/<key>/, by the rule of every own theme - checked as a
+		 *	theme, a folder that is not there yet, written beside its place and renamed. The state stays
+		 *
+		 *	A taken key is dealt with as a theme that is put beside another is (the concept's rule for a key that is taken): where the own themes hold the key, $how says what is done - ''
+		 *	asks (the answer is the problem exists), 'replace' puts the theme in the place of the one there, 'both' keeps both, the new one under the next free <key>-<n>. A key that a shipped
+		 *	or an installed theme carries is never taken over: the theme is kept under the next free <key>-<n> without a question, as the key of a theme of the project that is put beside them is
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id						The name of the state
+		 *	@param		string		$how					'', 'replace' or 'both'
+		 *
+		 *	@return 	array											'problem' => null, or nostate, notheme, busy, unlockable, a fault of the theme, exists (the own themes have a folder of that key and $how did not say), keepwrite (own/ cannot be written; 'path' the file);
+		 *																'key' => the key it is kept under, 'version', 'dir', 'files' as Package::place() says; 'replaced' => whether a theme of the own themes was replaced
+		 */
+		public static function keepState( array &$appData, string $id, string $how = '' ): array {
+
+			$answer = [ 'problem' => null, 'key' => '', 'version' => '', 'dir' => '', 'files' => 0, 'replaced' => false ];
+
+			$result = Store::under( $appData, static function() use ( &$appData, $id, $how, $answer ): array {
+
+				self::_sweepOwn( $appData );
+
+				$state = States::get( $appData, $id );
+
+				if( $state === null )
+					return [ 'problem' => [ 'code' => 'nostate', 'path' => '', 'params' => [ $id ] ] ] + $answer;
+
+				if( $state['whole'] === false )
+					return [ 'problem' => [ 'code' => 'notheme', 'path' => '', 'params' => [ $id ] ] ] + $answer;
+
+				$read = Store::readDir( $appData, $state['dir']. '/'. States::THEME );
+
+				if( $read['problem'] !== null )
+					return [ 'problem' => $read['problem'] ] + $answer;
+
+				$files = $read['files'];
+				$problem = \Nino\Packages::check( $appData, \Nino\Packages::THEME, $files );
+				$says = $problem === null ? \Nino\Packages::identity( \Nino\Packages::THEME, $files ) : null;
+
+				if( $says === null )
+					return [ 'problem' => $problem ?? [ 'code' => 'json', 'path' => 'theme.json', 'params' => [ \Nino\Packages::DEPTH ] ] ] + $answer;
+
+				$key = $says['key'];
+				$target = self::keepTarget( $appData, $key );
+				$as = $key;
+
+				if( $target['own'] !== null && $how === '' )
+					return [ 'problem' => [ 'code' => 'exists', 'path' => '', 'params' => [ $key ] ] ] + $answer;
+
+				if( ( $target['own'] !== null && $how === 'both' ) || ( $target['own'] === null && $target['other'] === true ) )
+					$as = self::keepFree( $appData, $key );
+
+				if( $as !== $key ) {
+
+					$json = (array) json_decode( $files['theme.json'], true );
+					$json['key'] = $as;
+					$files['theme.json'] = Store::form( 'theme.json', (string) json_encode( $json ) );
+				}
+
+				$replace = $target['own'] !== null && $how === 'replace';
+				$placed = $replace === true ? self::_replaceOwn( $appData, $files, $key ) : Package::place( $appData, $files );
+
+				// What cannot be written here is the own themes, not the working theme: its own code, with the file
+				if( ( $placed['problem']['code'] ?? '' ) === 'write' )
+					$placed['problem'] = [ 'code' => 'keepwrite', 'path' => (string) ( $placed['problem']['path'] ?? '' ), 'params' => [] ];
+
+				return $placed + [ 'replaced' => $replace === true && $placed['problem'] === null ];
+			}, $problem );
+
+			return $result ?? [ 'problem' => $problem ] + $answer;
+		}
+
+		/**
+		 *	What a key is in the way of, for the question that keeping a state asks: the own theme of that key, and whether a shipped or an installed theme carries it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key
+		 *
+		 *	@return 	array											'own' => null, or [ 'version', 'time' ] of the folder in the own themes; 'other' => whether a shipped or an installed theme carries the key
+		 */
+		public static function keepTarget( array &$appData, string $key ): array {
+
+			$dir = \Nino\Filesystem::path( $appData, self::OWN. '/'. $key );
+			$own = null;
+
+			if( file_exists( $dir ) === true || is_link( $dir ) === true ) {
+
+				$source = Sources::get( $appData, Sources::OWN, $key );
+				$time = is_file( $dir. '/theme.json' ) === true ? (int) @filemtime( $dir. '/theme.json' ) : (int) @filemtime( $dir );
+				$own = [ 'version' => $source === null ? '' : (string) $source['version'], 'time' => $time ];
+			}
+
+			return [ 'own' => $own, 'other' => Sources::get( $appData, Sources::SHIPPED, $key ) !== null || Sources::get( $appData, Sources::INSTALLED, $key ) !== null ];
+		}
+
+		/**
+		 *	The next free key beside a key: <key>-2, <key>-3 ... that no own, shipped or installed theme has
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key
+		 *
+		 *	@return 	string
+		 */
+		public static function keepFree( array &$appData, string $key ): string {
+
+			for( $number = 2; ; $number++ ) {
+
+				$free = substr( $key, 0, max( 1, \Nino\Components::NAME_LENGTH - strlen( '-'. $number ) ) ). '-'. $number;
+				$target = self::keepTarget( $appData, $free );
+
+				if( $target['own'] === null && $target['other'] === false )
+					return $free;
+			}
+		}
+
+		/**
+		 *	Put the files of a theme in the place of the own theme of that key: written beside, the one there set aside, the new one renamed into its place, the old one removed. Where a step
+		 *	fails the one that was there is as it was. The stages carry a dot at the front of their names, which the listing of the own themes passes over, so that a stage a killed process
+		 *	left is never taken for an own theme (_sweepOwn() removes it, or gives the old theme back)
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$files
+		 *	@param		string		$key
+		 *	@param		\Closure|null								$between			Called between the two renames, for a test that makes the second one fail
+		 *
+		 *	@return 	array											As Package::place() answers
+		 */
+		private static function _replaceOwn( array &$appData, array $files, string $key, ?\Closure $between = null ): array {
+
+			$dir = \Nino\Filesystem::path( $appData, self::OWN. '/'. $key );
+			$new = dirname( $dir ). '/.'. $key. '.'. bin2hex( random_bytes( 6 ) ). '.tmp';
+			$aside = dirname( $dir ). '/.'. $key. '.'. bin2hex( random_bytes( 6 ) ). '.old';
+			$placed = Package::place( $appData, $files, $new );
+
+			if( $placed['problem'] !== null )
+				return $placed;
+
+			$moved = @rename( $dir, $aside );
+
+			if( $moved === true && $between !== null )
+				$between( $new );
+
+			if( $moved === false || @rename( $new, $dir ) === false ) {
+
+				// The one that was there goes back where the first step took it from
+				if( is_dir( $aside ) === true && file_exists( $dir ) === false )
+					@rename( $aside, $dir );
+
+				\Nino\Filesystem::removeDir( $new );
+
+				return [ 'problem' => [ 'code' => 'write', 'path' => '', 'params' => [] ] ] + $placed;
+			}
+
+			\Nino\Filesystem::removeDir( $aside );
+
+			return [ 'dir' => $dir ] + $placed;
+		}
+
+		/**
+		 *	Clear the stages of a replace that was killed: the caller holds the lock. A new stage is removed. A theme that was set aside is given back to its place where the place is empty -
+		 *	the process was killed between the two renames, and the own theme is that one - and removed where the place is taken
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	void
+		 */
+		private static function _sweepOwn( array &$appData ): void {
+
+			$parent = \Nino\Filesystem::path( $appData, self::OWN );
+
+			foreach( is_dir( $parent ) === true ? (array) scandir( $parent ) : [] as $name ) {
+
+				if( is_string( $name ) === false || preg_match( '/^\.([a-z0-9-]+)\.[0-9a-f]{12}\.(tmp|old)(\.[0-9a-f]{12}\.tmp)?$/D', $name, $part ) !== 1 )
+					continue;
+
+				$stage = $parent. '/'. $name;
+				$place = $parent. '/'. $part[1];
+
+				if( $part[2] === 'old' && isset( $part[3] ) === false && file_exists( $place ) === false && is_link( $place ) === false && is_dir( $stage ) === true && is_link( $stage ) === false )
+					@rename( $stage, $place );
+				else
+					\Nino\Filesystem::removeDir( $stage );
+			}
+		}
+
+		/**
+		 *	Delete a state
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id						The name of the state
+		 *
+		 *	@return 	array											'problem' => null, or nostate, busy, unlockable, remove (the state is still there)
+		 */
+		public static function removeState( array &$appData, string $id ): array {
+
+			$result = Store::under( $appData, static function() use ( &$appData, $id ): array {
+
+				if( States::get( $appData, $id ) === null )
+					return [ 'problem' => [ 'code' => 'nostate', 'path' => '', 'params' => [ $id ] ] ];
+
+				return [ 'problem' => States::remove( $appData, $id ) === true ? null : [ 'code' => 'remove', 'path' => $id, 'params' => [] ] ];
+			}, $problem );
+
+			return $result ?? [ 'problem' => $problem ];
+		}
+
+		/**
+		 *	Whether the website can be put into the maintenance mode from here: the module Maintenance is delivered and listed in the modules of the project
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	bool
+		 */
+		public static function maintenanceAvailable( array &$appData ): bool {
+
+			return class_exists( '\\Nino\\Modules\\Maintenance' ) === true
+				&& in_array( '\\Nino\\Modules\\Maintenance', array_map( static fn( mixed $class ): string => '\\'. ltrim( (string) $class, '\\' ), (array) ( $appData['/nino/modules'] ?? [] ) ), true );
+		}
+
+		/**
+		 *	Whether the signed-in account may put the website into the maintenance mode from here: the module is there, and the account holds the right of its panel too - which no
+		 *	right of this feature includes
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	bool
+		 */
+		public static function maintenanceMay( array &$appData ): bool {
+			return self::maintenanceAvailable( $appData ) === true && \Nino\Admin\Admin::permitted( $appData, \Nino\Modules\Maintenance\Admin::MANAGE_PERM ) === true;
+		}
+
+		/**
+		 *	Whether the website shows the maintenance page to its visitors
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	bool
+		 */
+		public static function maintenanceOn( array &$appData ): bool {
+			return ( $appData['/nino/maintenance/status'] ?? false ) === true;
+		}
+
+		/**
+		 *	Switch the maintenance mode, as a hard change does and as the panel's button does
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		bool			$on
+		 *
+		 *	@return 	bool											Whether the mode is as asked afterwards; false where the module is not there or config.php could not be written
+		 */
+		public static function maintenance( array &$appData, bool $on ): bool {
+			return self::maintenanceAvailable( $appData ) === true && \Nino\Modules\Maintenance::set( $appData, $on ) === true;
 		}
 
 		/**
@@ -692,12 +1041,13 @@ namespace Nino\Modules {
 		 *	@param		array			$files				As write() takes them
 		 *	@param		bool			$whole				Whether the change is a whole one - the files of a theme that is whole, so that the folder is that theme when it is done - and goes on where a change did
 		 *																not end: an activation is one; the way back to a state and the conversion are to be (see Store::write())
+		 *	@param		bool			$unfinished		Whether the files are the ones of a state that was saved from a change that did not end: the mark is set before the first file and stands through the build, which then refuses
 		 *
 		 *	@return 	array											'problem', 'written', 'removed', 'stamp', 'report'
 		 */
-		private static function _changed( array &$appData, array $files, bool $whole = false ): array {
+		private static function _changed( array &$appData, array $files, bool $whole = false, bool $unfinished = false ): array {
 
-			$made = Store::write( $appData, $files, $whole );
+			$made = Store::write( $appData, $files, $whole, $unfinished );
 
 			// The stamp of the folder as it is at this moment: a change that stopped midway has changed it, and the one that was passed in is not it
 			if( $made['problem'] !== null )
@@ -706,6 +1056,54 @@ namespace Nino\Modules {
 			$built = Compiler::build( $appData, true );
 
 			return [ 'problem' => $built['problem'], 'written' => $made['written'], 'removed' => $made['removed'], 'stamp' => Store::stamp( $appData ), 'report' => $built['report'] ];
+		}
+
+		/**
+		 *	A hard change: save a state of the project as it is, then run the change. The one way every hard change goes - the activation of a theme, the way back to a state, the
+		 *	conversion of a website - so that none of them is made without a state, in the request that makes it. The caller holds the lock (Store::under()) and has compared the stamp
+		 *
+		 *	The state is saved first and the change does not begin where it cannot be (the answer is the problem state). Then, where $maintenance says so, the website is put into the
+		 *	maintenance mode: after the state, so that the state is not the thing that waits for it, and before the change, so that no visitor sees the change. Where the mode cannot be
+		 *	switched the change is made nevertheless and the answer says the mode is not on. The mode stays on until somebody ends it - the panel has a button for it - except where the
+		 *	change was refused before it wrote anything: that change was none, the state of it is taken away (it holds what is there) and the mode this change switched on goes off
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$occasion			What the state is for: activate, restore, convert
+		 *	@param		string		$detail				What belongs to it: the key of the theme taken, the name of the state put back
+		 *	@param		bool			$maintenance	Whether the website goes into the maintenance mode for the change
+		 *	@param		\Closure	$change				function(): array - the change, answering as _changed() does
+		 *
+		 *	@return 	array											What the change answers, and 'state' => the name of the state saved, '' for none; 'maintenance' => null where it was not asked for, else whether the mode is on
+		 */
+		private static function _hard( array &$appData, string $occasion, string $detail, bool $maintenance, \Closure $change ): array {
+
+			$saved = States::save( $appData, $occasion, $detail );
+
+			if( $saved['problem'] !== null )
+				return [ 'problem' => $saved['problem'], 'written' => [], 'removed' => [], 'state' => '', 'maintenance' => null ];
+
+			$switched = null;
+			$was = self::maintenanceOn( $appData );
+
+			if( $maintenance === true )
+				$switched = self::maintenance( $appData, true );
+
+			$result = $change();
+
+			// A change that was refused before its first file is no change: it leaves no state of its own, and no mode that it switched on
+			if( $result['problem'] !== null && ( $result['written'] ?? [] ) === [] && ( $result['removed'] ?? [] ) === [] ) {
+
+				States::remove( $appData, $saved['id'] );
+
+				if( $switched === true && $was === false )
+					self::maintenance( $appData, false );
+
+				return [ 'state' => '', 'maintenance' => null ] + $result;
+			}
+
+			States::prune( $appData );
+
+			return [ 'state' => $saved['id'], 'maintenance' => $switched ] + $result;
 		}
 	}
 }

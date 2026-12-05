@@ -8,5 +8,4 @@ declare(strict_types=1);
 return [
 	// Its pages are the routes of its unit, not of its code
 	'pages'   => [ '/home' => 'install/manifest.php', '/contact' => 'install/manifest.php', '/404' => 'install/manifest.php' ],
-	'reading' => 'the screen of the working theme and the report of its build: it shows and changes nothing',
 ];

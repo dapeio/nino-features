@@ -5,8 +5,16 @@
  *							build did not take: the parts that rest, the values that were passed over,
  *							the file that makes the folder no theme, the paths of the folder that no
  *							part of a theme names, a stylesheet changed by hand and a brand that
- *							Design refuses (see \Nino\Modules\Theme\Admin beside this file).
- *							Read-only, and drawn with every showing, so that it is current.
+ *							Design refuses (see \Nino\Modules\Theme\Admin beside this file). Drawn with
+ *							every showing, so that it is current.
+ *
+ *							Under them the states of the project - what the website was before a hard
+ *							change - each with Restore, Keep in own themes and Delete, and, while the
+ *							website shows the maintenance page, the button that ends it. A hard change
+ *							is asked in a dialog that offers the colours, fonts and sizes of the state
+ *							(not ticked) and the maintenance mode for the time of the change (ticked, and
+ *							only for an account that may switch it). The bar of the workbench is told the
+ *							mode after every answer that has it, as the panel Maintenance does.
  *							Everything the server sends of the files of the project is set as text.
  */
 
@@ -96,6 +104,336 @@
 		return names.map( function( name ) { return { key : name, title : name } } );
 	};
 
+	// The time of a state as the workbench writes a date
+	const when = function( time ) {
+		return Nino.adminUi.dateText( new Date( time * 1000 ) );
+	};
+
+	// The workbench learns the mode from the panel that switched it: its notice and the weight of its questions. The panel Maintenance has the call that does both, and it is there for
+	// an account that has that panel - which the tick and the button require; where it is not, the weight of the questions is all there is to tell
+	const tellMode = function( mode ) {
+
+		if( mode === null || typeof mode !== 'object' )
+			return;
+
+		if( typeof Nino.admin.maintenance === 'object' && Nino.admin.maintenance !== null && typeof Nino.admin.maintenance.said === 'function' )
+			Nino.admin.maintenance.said( mode.on === true );
+		else if( typeof Nino.admin.mode === 'object' && Nino.admin.mode !== null && typeof Nino.admin.mode.maintenance === 'function' )
+			Nino.admin.mode.maintenance( mode.on === true );
+	};
+
+	// The time a state's name holds - 14 digits of the date in UTC, a dash and a number - as a date; the name alone is no word for a person
+	const ofName = function( name ) {
+
+		const parts = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)-\d+$/.exec( name );
+
+		return parts === null ? '' : when( Date.UTC( Number( parts[1] ), Number( parts[2] ) - 1, Number( parts[3] ), Number( parts[4] ), Number( parts[5] ), Number( parts[6] ) ) / 1000 );
+	};
+
+	// What a state is for, in words: the occasion and what belongs to it. An occasion this script has no words for is said as it is
+	const occasion = function( state ) {
+
+		const key = '/_admin/theme/occasion/'+ state.occasion;
+
+		// A hard change that has no words says its name: no text is no word
+		if( Nino.content.getText( key ) === '' )
+			return state.occasion+ ( state.detail !== '' ? ' '+ state.detail : '' );
+
+		return Nino.adminUi.format( t( key ), state.occasion === 'restore' && ofName( state.detail ) !== '' ? ofName( state.detail ) : state.detail );
+	};
+
+	// What stands over the list until it is read: a sentence of what happened that the person has to know, as a notice at the top of the panel
+	const announce = function( panel, sentences ) {
+
+		const body = panel.mount() === null ? null : panel.mount().querySelector('.theme-body');
+
+		if( body === null || body === undefined )
+			return;
+
+		sentences.slice().reverse().forEach( function( sentence ) {
+			body.insertBefore( Nino.adminUi.notice( sentence ), body.firstChild );
+		} );
+	};
+
+	// A change that was refused or failed: the panel is drawn anew whatever the failure was - a change that began has saved a state and may have switched the mode on, and the folder may
+	// have changed - and the sentence the server has words for is at the top of it; the bar is told the mode where the answer has it
+	const failed = function( panel, status, response, key ) {
+
+		const sentence = Nino.adminUi.api.errorText( status, response, key );
+
+		if( response !== null && typeof response === 'object' )
+			tellMode( response.mode );
+
+		panel.reload( function() { announce( panel, [ sentence ] ) } );
+	};
+
+	// What the shell asks of a weight: whether it is asked and the note it adds; a page without a shell asks every question
+	const weigh = function( level ) {
+		return typeof Nino.admin.mode === 'object' && Nino.admin.mode !== null && typeof Nino.admin.mode.policy === 'function' ? Nino.admin.mode.policy( level ) : { ask : true, note : '' };
+	};
+
+	// The question before a hard change: what it does, and the two offers - the colours, fonts and sizes of the state, not ticked, and the maintenance mode for the time of the change,
+	// ticked, for an account that may switch it. The answer is the two ticks. Putting a state back is asked in every mode, as a restore is (weight destructive, the danger button, the
+	// focus on Cancel). A live website that is not in maintenance is told that visitors see the change at once, with the words the shell has for it: not while the tick says the
+	// website goes into maintenance, which says the opposite
+	const hardDialog = function( options ) {
+
+		const body = el( 'div', 'theme-dialog' );
+		const live = weigh( 'big' ).note;
+
+		const weight = weigh( 'destructive' );
+
+		body.appendChild( el( 'p', '', options.message ) );
+
+		const design = Nino.adminUi.checkField( { key : 'design', label : t('/_admin/theme/restore/design'), checked : false, help : t('/_admin/theme/restore/design-help') } );
+		const wait = options.mode.may === true ? Nino.adminUi.checkField( { key : 'maintenance', label : t('/_admin/theme/maintenance/label'), checked : true, help : t('/_admin/theme/maintenance/help') } ) : null;
+
+		body.appendChild( design );
+
+		if( wait !== null )
+			body.appendChild( wait );
+
+		if( live !== '' ) {
+
+			const note = Nino.adminUi.hint( live );
+			const follow = function() { note.hidden = wait !== null && wait.fieldControl.checked === true };
+
+			follow();
+
+			if( wait !== null )
+				wait.fieldControl.addEventListener( 'change', follow );
+
+			body.appendChild( note );
+		}
+
+		Nino.adminUi.choiceDialog( {
+			title		: options.title,
+			message	: options.message,
+			content	: body,
+			note		: weight.note,
+			size		: 'form',
+			choices	: [
+				{ value : 'no', label : t('/_admin/common/label/cancel'), kind : 'secondary' },
+				{ value : 'yes', label : options.title, kind : 'danger' },
+			],
+			onChoose : function( answer ) {
+
+				if( answer === 'yes' )
+					options.onYes( { design : design.fieldControl.checked === true, maintenance : wait !== null && wait.fieldControl.checked === true } );
+			},
+		} );
+	};
+
+	// Put a state back, after the question
+	const restore = function( state, data, panel ) {
+
+		hardDialog( {
+			title		: t('/_admin/theme/restore/title'),
+			message	: Nino.adminUi.format( t('/_admin/theme/restore/message'), when( state.time ) ),
+			mode		: data.mode,
+			onYes		: function( ticks ) {
+
+				panel.call( 'restore', { id : state.id, stamp : data.stamp, design : ticks.design, maintenance : ticks.maintenance }, function( status, response ) {
+
+					if( status !== 200 ) {
+						failed( panel, status, response, '/_admin/theme/error/restore' );
+						return;
+					}
+
+					tellMode( response.mode );
+
+					// What the person has to know about what was done: what did not happen as asked
+					const said = [];
+
+					if( response.maintenance === false )
+						said.push( t('/_admin/theme/restored/maintenance') );
+
+					if( response.design === false )
+						said.push( t('/_admin/theme/restored/design') );
+
+					if( response.unfinished === true )
+						said.push( t('/_admin/theme/restored/unfinished') );
+
+					panel.reload( function() {
+						announce( panel, said );
+						Nino.adminUi.say( t('/_admin/theme/restored') );
+					} );
+				} );
+			},
+		} );
+	};
+
+	// Take the theme of a state into the own themes. Where the own themes hold the key, the question is Replace or Keep both - with the version and the date of both; a key that a shipped or
+	// an installed theme has is kept under the free key beside it without a question, and the toast says so
+	const keep = function( state, panel, holder ) {
+
+		const send = function( how ) {
+
+			panel.call( 'state-keep', { id : state.id, how : how }, function( status, response ) {
+
+				if( status !== 200 ) {
+					announce( panel, [ Nino.adminUi.api.errorText( status, response, '/_admin/theme/error/keep' ) ] );
+					return;
+				}
+
+				draw( holder, response, panel );
+
+				if( response.replaced === true )
+					Nino.adminUi.say( Nino.adminUi.format( t('/_admin/theme/kept/replaced'), response.key ) );
+				else if( response.key !== state.key )
+					Nino.adminUi.say( Nino.adminUi.format( t('/_admin/theme/kept/as'), state.key, response.key ) );
+				else
+					Nino.adminUi.say( Nino.adminUi.format( t('/_admin/theme/kept'), response.key ) );
+			} );
+		};
+
+		const target = state.target;
+
+		if( target === null || target === undefined || target.own === null ) {
+			send( '' );
+			return;
+		}
+
+		const version = function( text ) { return text !== '' ? text : t('/_admin/theme/version/none') };
+
+		Nino.adminUi.choiceDialog( {
+			title		: t('/_admin/theme/keep/title'),
+			message	: Nino.adminUi.format( t('/_admin/theme/keep/taken'), state.key, version( target.own.version ), when( target.own.time ), version( state.version ), when( state.time ) ),
+			note		: Nino.adminUi.format( t('/_admin/theme/keep/both-help'), target.as )+ ' '+ t('/_admin/theme/keep/replace-help'),
+			// The order of the workbench: the further answer, Cancel, the main answer at the far right - and one button only that is the main one; Escape is Cancel
+			choices	: [
+				{ value : 'replace', label : t('/_admin/theme/keep/replace'), kind : 'secondary' },
+				{ value : 'no', label : t('/_admin/common/label/cancel'), kind : 'secondary' },
+				{ value : 'both', label : t('/_admin/theme/keep/both'), kind : 'primary' },
+			],
+			escape	: 'no',
+			onChoose : function( answer ) {
+
+				if( answer === 'replace' || answer === 'both' )
+					send( answer );
+			},
+		} );
+	};
+
+	// Delete a state: it cannot be taken back
+	const remove = function( state, data, panel, holder ) {
+
+		Nino.adminUi.confirm( 'destructive', {
+			title		: t('/_admin/theme/delete/title'),
+			message	: Nino.adminUi.format( t('/_admin/theme/delete/message'), when( state.time ) ),
+			yes			: t('/_admin/theme/delete/title'),
+			no			: t('/_admin/common/label/cancel'),
+			visitors	: false,
+			onChoose : function( ok ) {
+
+				if( ok !== true )
+					return;
+
+				panel.call( 'state-delete', { id : state.id }, function( status, response ) {
+
+					if( status !== 200 ) {
+						announce( panel, [ Nino.adminUi.api.errorText( status, response, '/_admin/theme/error/delete' ) ] );
+						return;
+					}
+
+					draw( holder, response, panel );
+					Nino.adminUi.say( t('/_admin/theme/deleted') );
+				} );
+			},
+		} );
+	};
+
+	// The rows of the states: the time, what the state was for and which theme it holds; the buttons of a row
+	const stateRows = function( data, panel, holder ) {
+
+		return data.states.map( function( state ) {
+
+			const detail = [ occasion( state ) ];
+
+			if( state.whole === true )
+				detail.push( ( state.name !== '' ? state.name : state.key )+ ( state.version !== '' ? ' '+ state.version : '' ) );
+			else
+				detail.push( t('/_admin/theme/state/design-only') );
+
+			const actions = [];
+
+			if( state.whole === true ) {
+				actions.push( Nino.adminUi.button( t('/_admin/common/label/restore'), function() { restore( state, data, panel ) }, { kind : 'secondary', small : true } ) );
+				actions.push( Nino.adminUi.button( t('/_admin/theme/state/keep'), function() { keep( state, panel, holder ) }, { kind : 'secondary', small : true } ) );
+			}
+
+			actions.push( Nino.adminUi.button( t('/_admin/common/label/delete'), function() { remove( state, data, panel, holder ) }, { kind : 'danger', small : true } ) );
+
+			return {
+				key			: state.id,
+				title		: when( state.time ),
+				detail	: detail.join(' \u00b7 '),
+				badge		: state.unfinished === true ? { text : t('/_admin/theme/state/unfinished'), state : 'warn' } : '',
+				actions	: actions,
+			};
+		} );
+	};
+
+	// The maintenance mode that a hard change left on: what it is and the button that ends it, for an account that may
+	const maintenance = function( data, panel, holder ) {
+
+		const wrap = el( 'div', 'theme-maintenance' );
+
+		wrap.appendChild( Nino.adminUi.notice( t('/_admin/theme/maintenance/on') ) );
+
+		if( data.mode.may === true )
+			wrap.appendChild( Nino.adminUi.button( t('/_admin/theme/maintenance/off'), function() {
+
+				panel.call( 'maintenance', { on : false }, function( status, response ) {
+
+					if( status !== 200 ) {
+						announce( panel, [ Nino.adminUi.api.errorText( status, response, '/_admin/theme/error/maintenance' ) ] );
+						return;
+					}
+
+					tellMode( response.mode );
+					Nino.adminUi.say( t('/_admin/theme/maintenance/ended') );
+					load( holder, panel );
+				} );
+			}, { kind : 'secondary' } ) );
+
+		return wrap;
+	};
+
+	// The states and the maintenance mode, drawn from the answer of theme/states
+	const draw = function( holder, data, panel ) {
+
+		holder.innerHTML = '';
+		tellMode( data.mode );
+
+		if( data.mode.on === true )
+			holder.appendChild( maintenance( data, panel, holder ) );
+
+		const section = el( 'section', 'theme-group' );
+
+		section.appendChild( Nino.adminUi.sectionTitle( t('/_admin/theme/states/title') ) );
+		section.appendChild( Nino.adminUi.hint( Nino.adminUi.format( t('/_admin/theme/states/hint'), data.keep ) ) );
+
+		if( data.states.length === 0 )
+			section.appendChild( Nino.adminUi.emptyState( t('/_admin/theme/states/empty') ) );
+		else
+			section.appendChild( Nino.adminUi.list( stateRows( data, panel, holder ) ) );
+
+		holder.appendChild( section );
+	};
+
+	// Ask for the states and draw them in their place
+	const load = function( holder, panel ) {
+
+		panel.call( 'states', {}, function( status, response ) {
+
+			if( status === 200 )
+				draw( holder, response, panel );
+			else
+				Nino.adminUi.showError( holder, status, response, '/_admin/theme/error/states' );
+		} );
+	};
+
 	Nino.admin.theme = Nino.adminUi.panel( {
 		uri		: 'theme',
 		mount	: 'theme-list',
@@ -107,8 +445,16 @@
 
 			mount.innerHTML = '';
 
+			// A project with no theme still has its states: one of them may bring a theme back
 			if( data.theme === null ) {
-				mount.appendChild( Nino.adminUi.emptyState( t('/_admin/theme/empty') ) );
+
+				const bare = el( 'div', 'theme-body' );
+				const place = el( 'div', 'theme-states' );
+
+				mount.appendChild( bare );
+				bare.appendChild( Nino.adminUi.emptyState( t('/_admin/theme/empty') ) );
+				bare.appendChild( place );
+				load( place, panel );
 				return;
 			}
 
@@ -162,6 +508,11 @@
 
 			if( told === false )
 				body.appendChild( Nino.adminUi.hint( t('/_admin/theme/nothing') ) );
+
+			const holder = el( 'div', 'theme-states' );
+
+			body.appendChild( holder );
+			load( holder, panel );
 		},
 	} );
 

@@ -31,6 +31,10 @@ return [
 				'en_US' => 'A theme of the project that is kept beside the working theme, in the same form; it is a source a theme can be taken from.',
 				'de_DE' => 'Ein Theme des Projekts, das neben dem Arbeits-Theme aufbewahrt wird, in derselben Form; es ist eine Quelle, aus der ein Theme übernommen werden kann.',
 			],
+			'private/data/theme/states/<time>-<n>/' => [
+				'en_US' => 'A state saved before every hard change: the working theme as it was, the values of Design and a note of when, for what and by whom; the ten youngest stay.',
+				'de_DE' => 'Ein Stand, der vor jeder harten Änderung gespeichert wird: das Arbeits-Theme, wie es war, die Werte von Design und ein Vermerk, wann, wofür und von wem; die zehn jüngsten bleiben.',
+			],
 		],
 		'routes' => [
 			'/' => [
@@ -48,8 +52,8 @@ return [
 		],
 		'panel' => [
 			'Theme' => [
-				'en_US' => 'Shows the working theme - its name, version and source - and what the last build left out, behind /_admin/theme/manage, which no role gets by itself.',
-				'de_DE' => 'Zeigt das Arbeits-Theme - Name, Version und Quelle - und was der letzte Bau ausgelassen hat, hinter /_admin/theme/manage, das keine Rolle von sich aus bekommt.',
+				'en_US' => 'Shows the working theme and the states of the project to put back, keep or delete, and ends the maintenance mode, behind /_admin/theme/manage, which no role gets by itself.',
+				'de_DE' => 'Zeigt das Arbeits-Theme und die Stände des Projekts zum Wiederherstellen, Übernehmen oder Löschen und beendet den Wartungsmodus, hinter /_admin/theme/manage, das keine Rolle von sich aus bekommt.',
 			],
 		],
 		'callbacks' => [
