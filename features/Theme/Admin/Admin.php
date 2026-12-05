@@ -45,11 +45,72 @@ namespace Nino\Modules\Theme {
 		private const array REFUSED = [
 			'busy' => 409, 'unlockable' => 500, 'changed' => 409, 'state' => 500, 'nostate' => 404, 'notheme' => 409, 'exists' => 409, 'write' => 500, 'keepwrite' => 500, 'remove' => 500, 'swap' => 500,
 			'mark' => 409, 'unfinished' => 409, 'state_unfinished' => 409, 'fault' => 409,
+			'source' => 409,
 			'converted' => 409, 'convert_mode' => 409, 'convert_open' => 409, 'unit' => 500, 'backup' => 409, 'backup_busy' => 409, 'backup_disk' => 507, 'laid' => 500,
 		];
 
 		public static function perm(): string {
 			return Feature::PERM;
+		}
+
+		/**
+		 *	Answer the refusal of a change with the words of this panel: for a feature that makes a change of the working theme with its own door and wants no second table of the codes
+		 *	and no second set of words. The status, the sentence of the log and the code of the words are the ones a refusal of this panel has
+		 *
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		array			$problem			[ 'code', 'path', 'params' ] as a method of Theme answers it
+		 *	@param		array			$more					What the screen is to know besides the refusal
+		 *
+		 *	@return 	void
+		 */
+		public static function refuse( array &$request, array $problem, array $more = [] ): void {
+			self::_refuse( $request, $problem, $more );
+		}
+
+		/**
+		 *	The maintenance mode as the screen needs it, for the answer of a feature that makes a hard change with its own door
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											[ 'on' => bool, 'may' => bool ]
+		 */
+		public static function mode( array &$appData ): array {
+			return self::_mode( $appData );
+		}
+
+		/**
+		 *	What the screen is told of an activation that was made: the state that was saved, the maintenance mode, whether the theme was built, the parts that rest and what the pages
+		 *	and the frames name that the new theme lacks. The lists are cut to what the screen shows and the number there are is in 'more'
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$done					What Theme::activate() answered where it made the change
+		 *
+		 *	@return 	array											'activated' => [ 'key', 'name', 'version' ], 'state', 'maintenance', 'built', 'resting' (as theme/open lists them), 'rejected' (as theme/open lists them: the blocks of the theme the kernel does not list, after the build), 'unmet' => [ 'blocks', 'looks' ], 'more' => [ 'resting', 'rejected', 'blocks', 'looks' ], 'mode' => as mode() answers
+		 */
+		public static function activated( array &$appData, array $done ): array {
+
+			$locale = \Nino\Admin\Admin::sessionLocale( $appData );
+			$source = is_array( $done['source'] ?? null ) === true ? $done['source'] : [];
+			$report = is_array( $done['report'] ?? null ) === true ? $done['report'] : [];
+			$resting = array_values( array_filter( (array) ( $report['resting'] ?? [] ), 'is_array' ) );
+			$blocks = (array) ( $done['unmet']['blocks'] ?? [] );
+			$looks = (array) ( $done['unmet']['looks'] ?? [] );
+			$rejected = array_values( array_filter( (array) ( $report['rejected'] ?? [] ), static fn( mixed $block ): bool => is_array( $block ) === true && is_string( $block['block'] ?? null ) === true && is_string( $block['why'] ?? null ) === true ) );
+
+			return [
+				'activated'		=> [ 'key' => self::_shown( (string) ( $source['key'] ?? '' ) ), 'name' => self::_words( $source['name'] ?? '', $locale ), 'version' => self::_shown( (string) ( $source['version'] ?? '' ) ) ],
+				'state'				=> (string) $done['state'],
+				'maintenance'	=> $done['maintenance'],
+				'built'				=> $done['report'] !== null && ( $report['problem'] ?? null ) === null,
+				'resting'			=> self::_resting( $resting ),
+				'rejected'		=> array_map( static fn( array $block ): array => [ 'block' => self::_shown( $block['block'] ), 'why' => self::_shown( $block['why'], 300 ) ], array_slice( $rejected, 0, self::MOST ) ),
+				'unmet'				=> [
+					'blocks'	=> array_map( static fn( array $block ): array => [ 'block' => self::_shown( (string) $block['block'] ), 'variant' => self::_shown( (string) $block['variant'] ), 'pages' => (int) $block['pages'], 'frames' => (int) $block['frames'] ], array_slice( $blocks, 0, self::MOST ) ),
+					'looks'		=> array_map( static fn( array $look ): array => [ 'component' => self::_shown( (string) $look['component'] ), 'look' => self::_shown( (string) $look['look'] ), 'pages' => (int) $look['pages'], 'frames' => (int) $look['frames'] ], array_slice( $looks, 0, self::MOST ) ),
+				],
+				'more'				=> [ 'resting' => count( $resting ), 'rejected' => count( $rejected ), 'blocks' => count( $blocks ), 'looks' => count( $looks ) ],
+				'mode'				=> self::_mode( $appData ),
+			];
 		}
 
 		public static function actions(): array {
@@ -148,7 +209,7 @@ namespace Nino\Modules\Theme {
 				'report'	=> [
 					'built'			=> is_array( $report['built'] ?? null ) === true ? (int) ( $report['built']['at'] ?? 0 ) : null,
 					'problem'		=> $problem === null ? null : self::_problem( $problem, $locale ),
-					'resting'		=> array_map( static fn( array $part ): array => [ 'part' => self::_shown( (string) ( $part['part'] ?? '' ) ), 'contract' => self::_shown( (string) ( $part['contract'] ?? '' ) ), 'why' => (string) ( $part['why'] ?? '' ) === 'version' ? 'version' : 'feature', 'have' => self::_shown( (string) ( $part['have'] ?? '' ) ) ], array_slice( $resting, 0, self::MOST ) ),
+					'resting'		=> self::_resting( $resting ),
 					'dropped'		=> array_map( static fn( array $value ): array => [ 'part' => self::_shown( (string) ( $value['part'] ?? '' ) ), 'token' => self::_shown( (string) ( $value['token'] ?? '' ) ), 'value' => self::_shown( (string) ( $value['value'] ?? '' ) ), 'why' => in_array( $value['why'] ?? '', [ 'token', 'value', 'standard' ], true ) === true ? $value['why'] : 'value' ], array_slice( $dropped, 0, self::MOST ) ),
 					'absent'		=> array_map( static fn( string $name ): string => self::_shown( $name ), array_slice( $absent, 0, self::MOST ) ),
 					'skipped'		=> array_map( static fn( string $path ): string => self::_shown( $path ), array_slice( $skipped, 0, self::MOST ) ),
@@ -424,6 +485,17 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
+		 *	The parts that rest as the screen lists them, the first MOST of them
+		 *
+		 *	@param		array			$resting			The entries of the report
+		 *
+		 *	@return 	array											[ [ 'part', 'contract', 'why' => version or feature, 'have' ], ... ]
+		 */
+		private static function _resting( array $resting ): array {
+			return array_map( static fn( array $part ): array => [ 'part' => self::_shown( (string) ( $part['part'] ?? '' ) ), 'contract' => self::_shown( (string) ( $part['contract'] ?? '' ) ), 'why' => (string) ( $part['why'] ?? '' ) === 'version' ? 'version' : 'feature', 'have' => self::_shown( (string) ( $part['have'] ?? '' ) ) ], array_slice( $resting, 0, self::MOST ) );
+		}
+
+		/**
 		 *	The code of a problem as the workbench has words for it, and what goes into the words
 		 *
 		 *	@param		array			$problem			[ 'code', 'path', 'params' ]
@@ -438,7 +510,7 @@ namespace Nino\Modules\Theme {
 
 			return [ $code, match( $code ) {
 				'state', 'write', 'keepwrite', 'remove', 'mark', 'laid'	=> [ $path ],
-				'nostate', 'notheme', 'exists', 'backup'	=> [ self::_shown( (string) ( $problem['params'][0] ?? '' ) ) ],
+				'nostate', 'notheme', 'exists', 'backup', 'source'	=> [ self::_shown( (string) ( $problem['params'][0] ?? '' ) ) ],
 				'backup_disk'	=> [ (string) (int) ( $problem['params'][0] ?? 0 ), (string) (int) ( $problem['params'][1] ?? 0 ) ],
 				'fault'	=> [ $path, self::_shown( $kernel !== '' ? $kernel : '-', 40 ) ],
 				default	=> [],

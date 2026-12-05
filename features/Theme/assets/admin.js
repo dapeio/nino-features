@@ -150,7 +150,8 @@
 	// What stands over the list until it is read: a sentence of what happened that the person has to know, as a notice at the top of the panel
 	const announce = function( panel, sentences ) {
 
-		const body = panel.mount() === null ? null : panel.mount().querySelector('.theme-body');
+		// The body of this panel, or the place another panel marks for the notices of a change it asks the dialog and the answers of this one for
+		const body = panel.mount() === null ? null : panel.mount().querySelector('.theme-body, [data-notices]');
 
 		if( body === null || body === undefined )
 			return;
@@ -289,6 +290,42 @@
 				} );
 			},
 		} );
+	};
+
+	// A list of names as one text, and the number of those that were cut off where the answer holds more than it lists
+	const listed = function( names, total ) {
+		return names.join( ', ' )+ ( total > names.length ? ' '+ Nino.adminUi.format( t('/_admin/theme/more'), total - names.length ) : '' );
+	};
+
+	// What an activation did, in sentences: the state that was saved, what did not happen as asked, the parts that rest, and what pages name that the theme does not have. The server names the
+	// state, the parts, the blocks and the looks; the words are the panel's
+	const activatedSaid = function( response ) {
+
+		const said = [];
+		const entry = function( name, named ) { return name+ ' ('+ ( named.pages + named.frames )+ ')' };
+
+		if( response.state !== '' )
+			said.push( Nino.adminUi.format( t('/_admin/theme/activated/state'), ofName( response.state ) !== '' ? ofName( response.state ) : response.state ) );
+
+		if( response.maintenance === false )
+			said.push( t('/_admin/theme/activated/maintenance') );
+
+		if( response.built === false )
+			said.push( t('/_admin/theme/activated/built') );
+
+		if( response.resting.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/activated/resting'), listed( response.resting.map( function( part ) { return part.part+ ' ('+ part.contract+ ')' } ), response.more.resting ) ) );
+
+		if( response.rejected.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/activated/rejected'), listed( response.rejected.map( function( block ) { return block.block+ ' ('+ block.why+ ')' } ), response.more.rejected ) ) );
+
+		if( response.unmet.blocks.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/activated/blocks'), listed( response.unmet.blocks.map( function( block ) { return entry( block.variant !== '' ? block.block+ ' / '+ block.variant : block.block, block ) } ), response.more.blocks ) ) );
+
+		if( response.unmet.looks.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/activated/looks'), listed( response.unmet.looks.map( function( look ) { return entry( look.component+ ' / '+ look.look, look ) } ), response.more.looks ) ) );
+
+		return said;
 	};
 
 	// What the conversion did, in sentences: the backup, what was replaced and laid, what stayed where it was and what to look at. The server names the files and the keys; the words are the panel's
@@ -566,6 +603,21 @@
 		} );
 	};
 
+	// The words of the question and of the failure of an activation, for the one who asks it: its title, its message with the name and the number of the states that stay, the sentence of what it did, and the key of the sentence of its failure
+	const activateWords = function( name, keep ) {
+		return {
+			title		: t('/_admin/theme/activate/title'),
+			message	: Nino.adminUi.format( t('/_admin/theme/activate/message'), name, keep ),
+			done		: Nino.adminUi.format( t('/_admin/theme/activated'), name ),
+			error		: '/_admin/theme/error/activate',
+		};
+	};
+
+	// What a feature that makes a hard change of its own - a theme taken from a list - uses of this script: the question with its ticks and the weight of the shell, the workbench told the mode,
+	// a refusal or failure drawn anew with its sentence, the notices at the top of a screen (the first element of the mount that is marked data-notices, where it has no .theme-body)
+	// and the sentences of an activation, and the words of its question
+	const hard = { dialog : hardDialog, tell : tellMode, failed : failed, announce : announce, activated : activatedSaid, words : activateWords };
+
 	Nino.admin.theme = Nino.adminUi.panel( {
 		uri		: 'theme',
 		mount	: 'theme-list',
@@ -672,5 +724,7 @@
 			load( holder, panel );
 		},
 	} );
+
+	Nino.admin.theme.hard = hard;
 
 } )( window, document );

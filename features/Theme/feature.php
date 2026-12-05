@@ -73,6 +73,10 @@ return [
 				'en_US' => 'Answers with the brand of the theme.json of the working theme, as a suggestion for the values of the brand that the project has not set.',
 				'de_DE' => 'Antwortet mit der Marke aus der theme.json des Arbeits-Themes, als Vorschlag für die Werte der Marke, die das Projekt nicht gesetzt hat.',
 			],
+			'/theme/uses' => [
+				'en_US' => 'Asked after an activation: an answerer gives the blocks, variants and looks that pages and the head and foot of the website name, each with how many; the report names those the new theme lacks.',
+				'de_DE' => 'Wird nach einer Aktivierung gefragt: ein Antwortender gibt die Blocks, Varianten und Stile, die Seiten und Bereiche nennen, je mit der Zahl; der Bericht nennt, was dem neuen Theme fehlt.',
+			],
 			'/nino/http/request' => [
 				'en_US' => 'Builds the output for a signed-in account in the workbench where the folder changed, and once for a visitor where the output is missing; draws a page with the draft of a preview.',
 				'de_DE' => 'Baut die Ausgabe für ein angemeldetes Konto in der Werkstatt, wo der Ordner sich änderte, und einmal für einen Besucher, wo die Ausgabe fehlt; zeichnet eine Seite mit dem Entwurf einer Vorschau.',

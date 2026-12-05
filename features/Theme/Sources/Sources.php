@@ -40,7 +40,7 @@ namespace Nino\Modules\Theme {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											[ [ 'kind', 'key', 'version', 'name' (text or locale => text), 'description', 'dir' (absolute) ], ... ]
+		 *	@return 	array											[ [ 'kind', 'key', 'version', 'name' (text or locale => text), 'description', 'license', 'preview', 'dir' (absolute) ], ... ]
 		 */
 		public static function all( array &$appData ): array {
 
@@ -61,7 +61,8 @@ namespace Nino\Modules\Theme {
 		 *	@param		string		$kind					One of KINDS
 		 *	@param		string		$key					The key of the theme
 		 *
-		 *	@return 	array|null								As all() lists it; null where the kind is none or there is no such theme in it
+		 *	@return 	array|null								As all() lists it; null where the kind is none or there is no such theme in it. 'license' is the word theme.json says, '' for none; 'preview' says
+		 *																whether the folder has a picture: a preview.webp that is a file, no link, no larger than \Nino\Packages::MAX_PREVIEW and a WebP of the size a picture of a theme has - preview() gives it
 		 */
 		public static function get( array &$appData, string $kind, string $key ): ?array {
 
@@ -80,7 +81,67 @@ namespace Nino\Modules\Theme {
 
 			$json = (array) json_decode( (string) $bytes, true );
 
-			return [ 'kind' => $kind, 'key' => $key, 'version' => $says['version'], 'name' => $json['name'] ?? $key, 'description' => $json['description'] ?? '', 'dir' => $dir ];
+			return [
+				'kind'				=> $kind,
+				'key'					=> $key,
+				'version'			=> $says['version'],
+				'name'				=> $json['name'] ?? $key,
+				'description'	=> $json['description'] ?? '',
+				'license'			=> is_string( $json['license'] ?? null ) === true ? $json['license'] : '',
+				'preview'			=> self::_picture( $dir ) !== null,
+				'dir'					=> $dir,
+			];
+		}
+
+		/**
+		 *	The picture of a source: the bytes of its preview.webp, as a package may hold one - a WebP of at most \Nino\Packages::MAX_PREVIEW bytes and \Nino\Blocks::MAX_SIDE
+		 *	pixels on a side. A file that is no such picture, as a folder of the own themes may hold one that was put there by hand, is none; the file is a link or larger than the
+		 *	limit and is not read at all
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$kind					One of KINDS
+		 *	@param		string		$key					The key of the theme
+		 *
+		 *	@return 	string|null								The bytes; null where there is no such theme, it has no picture or the picture is none
+		 */
+		public static function preview( array &$appData, string $kind, string $key ): ?string {
+
+			$source = self::get( $appData, $kind, $key );
+
+			return $source === null ? null : self::_picture( $source['dir'] );
+		}
+
+		/**
+		 *	The bytes of the picture of a folder: the one rule that says a source has a picture and that gives it
+		 *
+		 *	@param		string		$dir					The folder of a source
+		 *
+		 *	@return 	string|null								null for a folder with no picture, or one that is no picture
+		 */
+		private static function _picture( string $dir ): ?string {
+
+			$file = self::_previewFile( $dir );
+
+			if( $file === '' )
+				return null;
+
+			$bytes = @file_get_contents( $file, false, null, 0, \Nino\Packages::MAX_PREVIEW );
+
+			return is_string( $bytes ) === true && Picture::fits( $bytes ) === true ? $bytes : null;
+		}
+
+		/**
+		 *	The file of the picture of a folder, where it is there to be read
+		 *
+		 *	@param		string		$dir					The folder of a source
+		 *
+		 *	@return 	string										The path; '' for a folder with no preview.webp that is a file, no link, not empty and within the limit
+		 */
+		private static function _previewFile( string $dir ): string {
+
+			$file = $dir. '/preview.webp';
+
+			return is_file( $file ) === true && is_link( $file ) === false && (int) filesize( $file ) > 0 && (int) filesize( $file ) <= \Nino\Packages::MAX_PREVIEW ? $file : '';
 		}
 
 		/**

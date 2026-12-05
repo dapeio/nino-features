@@ -626,6 +626,34 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 
 check( 'the words of an unfinished folder name the ways out: an activation and putting a state back, in both languages', /state back/.test( words.en['/_admin/theme/why/unfinished'] ) === true && /Wiederherstellen/.test( words.de['/_admin/theme/why/unfinished'] ) === true );
 
+// --- H. what the panel offers the catalogue of themes -------------------------------------------------------------------------
+
+{
+	const w = world();
+	const hard = w.h.admin.theme.hard;
+
+	check( 'the helpers of the hard change are exported as Nino.admin.theme.hard: the question, the word of the mode, the failure, the notices and what an activation said', typeof hard === 'object' && hard !== null
+		&& [ 'dialog', 'tell', 'failed', 'announce', 'activated', 'words' ].every( function( name ) { return typeof hard[name] === 'function' } ) );
+
+	const said = hard.activated( {
+		state : '20231114221500-3', maintenance : false, built : false, resting : [ { part : 'header', contract : 'basis@^2.0', why : 'version', have : '1.0.0' } ], rejected : [ { block : 'hero-odd', why : 'a file' } ],
+		unmet : { blocks : [ { block : 'hero-band', variant : '', pages : 1, frames : 1 }, { block : 'hero-probe', variant : 'plain', pages : 2, frames : 0 } ], looks : [ { component : 'section-wrap', look : 'band', pages : 2, frames : 1 } ] },
+		more : { resting : 1, rejected : 1, blocks : 5, looks : 1 },
+	} ).join('\n');
+
+	check( 'what an activation said is a sentence for each: the state, the maintenance mode that did not start, the build that did not end, the parts that rest, the blocks the kernel does not list, and the blocks and looks the pages name that the theme lacks',
+		said.indexOf( T('activated/maintenance') ) !== -1 && said.indexOf( T('activated/built') ) !== -1 && said.indexOf( 'header (basis@^2.0)' ) !== -1 && said.indexOf( 'hero-odd (a file)' ) !== -1
+		&& said.indexOf( 'hero-band (2), hero-probe / plain (2)' ) !== -1 && said.indexOf( 'section-wrap / band (3)' ) !== -1 );
+	check( '...the number of the entries that were cut off is said where the answer holds more than it lists', said.indexOf( w.h.ui.format( T('more'), 3 ) ) !== -1 );
+	check( 'an activation that did nothing to say says nothing', hard.activated( { state : '', maintenance : true, built : true, resting : [], rejected : [], unmet : { blocks : [], looks : [] }, more : { resting : 0, rejected : 0, blocks : 0, looks : 0 } } ).length === 0 );
+
+	// The dialog of an activation: no tick of the design, the maintenance tick where the account may
+	let yes = null;
+
+	hard.dialog( { title : T('activate/title'), message : 'm', design : false, mode : { on : false, may : true }, onYes : function( ticks ) { yes = ticks } } );
+	check( 'the question of an activation has one tick - the maintenance mode, ticked - and hands it to the one who asked', ticks( w.dialog() ).length === 1 && ( w.press( T('activate/title') ), yes !== null && yes.maintenance === true && yes.design === false ) );
+}
+
 // --- F. the words -----------------------------------------------------------------------------------------------------------------
 
 {

@@ -1,0 +1,55 @@
+@layer nino.system, nino.tool, nino.local;
+
+/**
+ *	Nino features
+ *	admin.css		What the panel of the ThemeCatalogue feature needs beyond the design system in
+ *							_admin/assets/style.css: the picture of a card - the preview of a theme filling
+ *							its frame, or the name of the theme on a neutral surface where there is none.
+ *							Joins the workbench's style bundle while the feature is on (see the panel's
+ *							assets()), so the same layer rules apply, scoped to the panel's own root, and
+ *							it names space and type through the tokens of the workbench.
+ */
+
+@layer nino.tool {
+
+#theme-catalogue-list .theme-catalogue-picture {
+	width: 100%;
+	height: 100%;
+}
+#theme-catalogue-list .theme-catalogue-picture img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+#theme-catalogue-list .theme-catalogue-neutral {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	padding: var(--nino-admin-space-4);
+	box-sizing: border-box;
+	color: var(--editor-text-secondary);
+	font-size: var(--nino-admin-text-md);
+	font-weight: var(--nino-admin-weight-strong);
+	text-align: center;
+	overflow-wrap: anywhere;
+	overflow: hidden;
+}
+/* The badges say the working theme and the origin: they keep their width, the title of the card is what gets cut - measured at
+   1280 and 390 px with a name of 24 characters, where the badges shrank to "A…" */
+#theme-catalogue-list .nino-admin-badge {
+	flex-shrink: 0;
+}
+#theme-catalogue-list .theme-catalogue-meta {
+	margin: 0;
+	color: var(--editor-text-secondary);
+	font-size: var(--nino-admin-text-xs);
+	overflow-wrap: anywhere;
+}
+#theme-catalogue-list .nino-admin-notice {
+	margin-bottom: var(--nino-admin-space-4);
+}
+
+}

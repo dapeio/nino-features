@@ -1583,6 +1583,26 @@ check( 'the finder counts for each block and variant the page templates and the 
 	&& $in( 'varied', '', 'page-varied' ) === $live && ( $uses['varied'][''] ?? [] )['pages'] === 1 && $in( 'varied', 'bare', 'page-varied' ) === [ 'live' => false, 'last' => true ] && ( $uses['varied']['bare'] ?? [] )['pages'] === 0 && ( $uses['varied']['bare'] ?? [] )['last'] === 1
 	&& $on( 'vanished', 'wide', 'page-variants' ) && $on( 'hero-full', 'nonsense', 'page-variants' ) && isset( $uses['Bad Key'] ) === false && array_filter( $uses, static fn( array $variants ): bool => isset( $variants['x y'] ) === true ) === [] && $usesStatus === 200 && ( $usesBody['uses'] ?? null ) === $uses );
 
+// the looks the pages and the frames name: a call of a component with a look, at any depth, counted once for a template; a look that is no word of a look is counted nowhere
+\Nino\Filesystem::putFileContent( $site, '/templates/page-looked.tpl', "[template /templates/html-header]\n[section-wrap id=\"looked\" look=\"band\"]\n\t[section-row look=\"band\"]\n\t[/section-row]\n[/section-wrap]\n[section-wrap id=\"looked-two\" look=\"band\"]\n[/section-wrap]\n[section-wrap id=\"looked-bad\" look=\"Bad Look\"]\n[/section-wrap]\n[template /templates/html-footer]\n" );
+\Nino\Filesystem::putFileContent( $site, '/templates/frame-header-looked.tpl', "[header-wrap id=\"looked-head\" look=\"bar\"]\n[/header-wrap]\n" );
+$looks = \Nino\Modules\Builder\Library::looks( $site );
+check( 'the finder counts for each component and look the page templates and the templates of a header or a footer that write it: once for a template, however often it is written, at any depth, and not a look that is no word',
+	( $looks['section-wrap']['band'] ?? [] ) === [ 'pages' => 1, 'frames' => 0 ] && ( $looks['section-row']['band'] ?? [] ) === [ 'pages' => 1, 'frames' => 0 ] && ( $looks['header-wrap']['bar'] ?? [] ) === [ 'pages' => 0, 'frames' => 1 ]
+	&& isset( $looks['section-wrap']['Bad Look'] ) === false && array_keys( $looks ) === array_keys( array_filter( $looks, 'is_array' ) ) && ( $looks['section-wrap'] ?? [] ) === array_intersect_key( $looks['section-wrap'] ?? [], [ 'band' => 1, 'regular' => 1 ] ) );
+
+// the answer to the hook of what the pages use, which a feature asks that must say what a change would leave without: the finder's own maps under 'blocks' and 'looks', and what an asker before it said is kept
+$asking = [];
+$usesAnswer = \Nino\Callbacks::doCallbacks( $site, '/theme/uses', $asking );
+check( 'the Builder answers the hook \'/theme/uses\' with what the finders count, under \'blocks\' and \'looks\' and nothing else', is_array( $usesAnswer ) === true && ( $usesAnswer['blocks'] ?? null ) === $uses && ( $usesAnswer['looks'] ?? null ) === $looks && array_keys( $usesAnswer ) === [ 'blocks', 'looks' ] );
+$earlier = [ 'blocks' => [ 'ghost' => [ '' => [ 'pages' => 4, 'frames' => 0 ] ], 'hero-full' => [ '' => [ 'pages' => 99, 'frames' => 99 ] ] ], 'looks' => [ 'section-wrap' => [ 'fancy' => [ 'pages' => 1, 'frames' => 0 ], 'band' => [ 'pages' => 77, 'frames' => 0 ] ] ], 'other' => [ 'x' => 1 ] ];
+$merged = \Nino\Modules\Builder::uses( $site, $earlier );
+check( '...and keeps what an asker before it answered: its blocks and looks stay beside the finder\'s, its entry stands where both name the same one, and what it answered under another key stays', ( $merged['blocks']['ghost'][''] ?? [] ) === [ 'pages' => 4, 'frames' => 0 ] && ( $merged['blocks']['hero-full'][''] ?? [] )['pages'] === 99
+	&& isset( $merged['blocks']['split-image-text'][''] ) === true && ( $merged['looks']['section-wrap']['fancy'] ?? [] ) === [ 'pages' => 1, 'frames' => 0 ] && ( $merged['looks']['section-wrap']['band'] ?? [] )['pages'] === 77 && ( $merged['looks']['header-wrap']['bar'] ?? [] ) === [ 'pages' => 0, 'frames' => 1 ]
+	&& ( $merged['other'] ?? [] ) === [ 'x' => 1 ] );
+
+@unlink( $sandbox. '/private/templates/page-looked.tpl' );
+@unlink( $sandbox. '/private/templates/frame-header-looked.tpl' );
 @unlink( $sandbox. '/private/templates/frame-header-marked.tpl' );
 $droppedVaried = \Nino\Modules\Builder\Custom::drop( $site, 'varied' );
 check( 'a block of the project that has variants is taken away whole: the answer is no failure and its folder, variants/ with it, is gone', $droppedVaried === null && file_exists( $vFolder ) === false );

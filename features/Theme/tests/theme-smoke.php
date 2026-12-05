@@ -317,6 +317,31 @@ check( 'the sources: the shipped theme first, the installed ones and the own one
 	&& $list[0]['name'] === $words( 'Mitgeliefert', 'Shipped' ) && $list[0]['dir'] === $features. '/Theme/install/data/theme/start' && $list[1]['dir'] === $private. '/packages/themes/probe-pack' && $list[2]['dir'] === $private. '/data/theme/own/probe-one'
 	&& Sources::get( $appData, 'own', 'nothing' ) === null && Sources::get( $appData, 'theme', 'probe-one' ) === null );
 
+// The licence a source says and whether it has a picture; the reader of the picture, which is held to the limit of a package and to what the kernel takes for a picture. The themes of the fixtures
+// have a preview.webp; the file of the own theme is changed for the checks and put back as it was
+$ownPreview = $private. '/data/theme/own/probe-one/preview.webp';
+$webp = (string) file_get_contents( $ownPreview );
+check( 'a source says its licence - the word of its theme.json - and that it has a picture, and the reader answers the bytes of the file of each kind of source', $list[0]['license'] === 'MIT' && $list[1]['license'] === 'MIT' && $list[2]['license'] === 'MIT'
+	&& $list[0]['preview'] === true && $list[1]['preview'] === true && $list[2]['preview'] === true && Theme::preview( $appData, 'own', 'probe-one' ) === $webp && Sources::preview( $appData, 'own', 'probe-one' ) === $webp
+	&& Theme::preview( $appData, 'installed', 'probe-pack' ) === (string) file_get_contents( $private. '/packages/themes/probe-pack/preview.webp' ) && Theme::preview( $appData, 'shipped', 'probe-ship' ) === (string) file_get_contents( $features. '/Theme'. Theme::SHIPPED. '/preview.webp' ) );
+
+unlink( $ownPreview );
+check( 'a folder with no preview.webp says it has none, and the reader answers none', Sources::get( $appData, 'own', 'probe-one' )['preview'] === false && Theme::preview( $appData, 'own', 'probe-one' ) === null );
+
+foreach( [ 'an empty file' => '', 'a file that is no WebP' => 'not a picture', 'a file over the limit of a package' => $webp. str_repeat( "\0", \Nino\Packages::MAX_PREVIEW ) ] as $what => $bytes ) {
+	file_put_contents( $ownPreview, $bytes );
+	check( $what. ' is no picture: the reader answers none and the source says it has none', Theme::preview( $appData, 'own', 'probe-one' ) === null && Sources::get( $appData, 'own', 'probe-one' )['preview'] === false );
+}
+
+unlink( $ownPreview );
+file_put_contents( $private. '/data/theme/own/probe-one/target.webp', $webp );
+symlink( $private. '/data/theme/own/probe-one/target.webp', $ownPreview );
+check( 'a link is no picture, and a theme that is not there, a kind that is none and a key that is no folder name answer none', Theme::preview( $appData, 'own', 'probe-one' ) === null && Sources::get( $appData, 'own', 'probe-one' )['preview'] === false
+	&& Theme::preview( $appData, 'own', 'nothing' ) === null && Theme::preview( $appData, 'theme', 'probe-one' ) === null && Theme::preview( $appData, 'own', '../probe-one' ) === null );
+unlink( $ownPreview );
+unlink( $private. '/data/theme/own/probe-one/target.webp' );
+file_put_contents( $ownPreview, $webp );
+
 // What a source gives is its files with its own theme.json and the source it was taken from; what the old theme had and the source has not is gone
 $expected = static function( array $source, string $kind, string $key ): array {
 
@@ -345,6 +370,31 @@ $activated = Theme::activate( $appData, 'installed', 'probe-pack', Theme::stamp(
 check( 'an installed theme is taken: every file of it, and what the last theme had that it has not is gone', $activated['problem'] === null && themeTree( $current ) === $expected( $installedSource['files'], 'installed', 'probe-pack' ) && $installedSource['files'] === $installed && $activated['removed'] === [] && count( $activated['written'] ) > 0 );
 $activated = Theme::activate( $appData, 'own', 'probe-one', Theme::stamp( $appData ) );
 check( 'an own theme is taken: every file of it', $activated['problem'] === null && themeTree( $current ) === $expected( $base, 'own', 'probe-one' ) );
+
+// The hook of what the pages use: what an answerer says that pages and the head and foot of the website name, and the new theme lacks, is in the answer of the activation - a block that is not there, a variant the block has not, a look the component
+// has not - and nothing that the theme has, no entry of no page and no frame, nothing where nobody answers
+$usesOn = false;
+$usesAsked = 0;
+\Nino\Callbacks::registerCallback( $appData, Theme::USES, static function( array &$appData, mixed &$answer = null ) use ( &$usesOn, &$usesAsked ): array {
+
+	$usesAsked++;
+
+	return $usesOn === false ? ( is_array( $answer ) === true ? $answer : [] ) : [
+		'blocks' => [ 'hero-probe' => [ '' => [ 'pages' => 2, 'frames' => 0 ], 'plain' => [ 'pages' => 3, 'frames' => 1 ], 'image-compact' => [ 'pages' => 1, 'frames' => 0 ] ], 'ghost' => [ '' => [ 'pages' => 1, 'frames' => 1 ] ], 'empty-ghost' => [ '' => [ 'pages' => 0, 'frames' => 0 ] ] ],
+		'looks' => [ 'probe-box' => [ 'calm' => [ 'pages' => 4, 'frames' => 0 ], 'regular' => [ 'pages' => 9, 'frames' => 9 ] ], 'no-such-component' => [ 'x' => [ 'pages' => 1, 'frames' => 0 ] ] ],
+	];
+} );
+$activated = Theme::activate( $appData, 'own', 'probe-one', Theme::stamp( $appData ) );
+check( 'where nobody names anything the report names nothing missing', $activated['problem'] === null && $activated['unmet'] === [ 'blocks' => [], 'looks' => [] ] && $usesAsked === 1 );
+$usesOn = true;
+$activated = Theme::activate( $appData, 'shipped', 'probe-ship', Theme::stamp( $appData ) );
+check( 'the activation of the theme that has fewer parts says what the pages name that it lacks: the block that is not there, and the variant the block has not - the block and the variant it has are not named, nor an entry of no page',
+	$activated['problem'] === null && $activated['unmet']['blocks'] === [ [ 'block' => 'ghost', 'variant' => '', 'pages' => 1, 'frames' => 1 ], [ 'block' => 'hero-probe', 'variant' => 'plain', 'pages' => 3, 'frames' => 1 ] ] );
+check( '...and the look the component has not - the standard look is there for every component, and a component that is none is not named', $activated['unmet']['looks'] === [ [ 'component' => 'probe-box', 'look' => 'calm', 'pages' => 4, 'frames' => 0 ] ] && $usesAsked === 2 );
+$refusedActivate = Theme::activate( $appData, 'shipped', 'probe-ship', 'a stamp that is not the working theme\'s' );
+check( 'an activation that is refused names nothing, and the hook is not asked', $refusedActivate['problem'] !== null && $refusedActivate['unmet'] === [ 'blocks' => [], 'looks' => [] ] && $usesAsked === 2 );
+$usesOn = false;
+$activated = Theme::activate( $appData, 'own', 'probe-one', Theme::stamp( $appData ) );
 
 $packed2 = Theme::pack( $appData, $current );
 check( 'the theme that was taken is packed and unpacked as the one it came from, with its source in the theme.json - every file, the same bytes twice', $packed2['problem'] === null && $packed2['bytes'] === Theme::pack( $appData, $current )['bytes'] && $packed2['files'] === count( $base )

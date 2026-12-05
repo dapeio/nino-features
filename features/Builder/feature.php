@@ -89,6 +89,10 @@ return [
 				'en_US' => 'A feature that keeps blocks answers it: with check set it says whether the account may keep one, without it it writes the block of the request with Builder\\Admin::adopt() and answers the request.',
 				'de_DE' => 'Ein Feature, das Blocks sichert, beantwortet ihn: mit check sagt es, ob das Konto einen sichern darf, ohne check schreibt es den Block der Anfrage mit Builder\\Admin::adopt() und beantwortet sie.',
 			],
+			'/theme/uses' => [
+				'en_US' => 'Answers what the pages name: the blocks and variants whose marks pages, headers and footers carry, each with how many; the activated theme says which it lacks.',
+				'de_DE' => 'Beantwortet, was die Seiten nennen: die Blocks und Varianten, deren Marken Seiten, Kopf- und Fußbereiche tragen, je mit der Zahl; das aktivierte Theme sagt, welche ihm fehlen.',
+			],
 			'/nino/pages/removed' => [
 				'en_US' => 'When the kernel has removed a page, the Builder takes away what it kept of it: the last state and the drafts of its previews.',
 				'de_DE' => 'Hat der Kernel eine Seite entfernt, nimmt der Builder weg, was er von ihr hielt: den letzten Stand und die Entwürfe ihrer Vorschauen.',

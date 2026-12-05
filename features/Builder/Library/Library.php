@@ -481,6 +481,79 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
+		 *	The looks the pages and the frames of the site name: for each component and each look the templates, as they stand, that have a call of the component with that look - at any depth of the
+		 *	tree, counted once for a template. The look a call does not write is none; nothing is told from the form of a tree. It reads what is on disk and writes nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											component => look => [ 'pages' => how many page templates, 'frames' => how many templates of a header or a footer ]
+		 */
+		public static function looks( array &$appData ): array {
+
+			$dir = \Nino\Filesystem::path( $appData, '/templates' );
+			$found = [];
+
+			foreach( $dir === '' ? [] : (array) glob( $dir. '/*.tpl' ) as $file ) {
+
+				$name = basename( (string) $file, '.tpl' );
+				$source = is_link( (string) $file ) === false && Store::named( $name ) !== null ? \Nino\Filesystem::getFileContent( $appData, '/templates/'. $name. '.tpl', null ) : null;
+
+				if( is_string( $source ) === false )
+					continue;
+
+				$named = [];
+				self::_looksOf( Tree::read( $appData, $source ), $named );
+
+				foreach( array_keys( $named ) as $key ) {
+
+					[ $component, $look ] = explode( "\0", (string) $key );
+					$found[$component][$look][$name] = true;
+				}
+			}
+
+			$out = [];
+
+			foreach( $found as $component => $looks )
+				foreach( $looks as $look => $templates ) {
+
+					$frames = count( array_filter( array_keys( $templates ), static fn( string|int $name ): bool => Store::side( (string) $name ) !== null ) );
+					$out[$component][$look] = [ 'pages' => count( $templates ) - $frames, 'frames' => $frames ];
+				}
+
+			foreach( $out as $component => $looks )
+				ksort( $out[$component], SORT_STRING );
+
+			ksort( $out, SORT_STRING );
+
+			return $out;
+		}
+
+		/**
+		 *	The looks the calls of a tree write, with the calls below them
+		 *
+		 *	@param		array			$nodes
+		 *	@param		array			&$named				(reference) component, a null byte and the look => true
+		 *
+		 *	@return 	void
+		 */
+		private static function _looksOf( array $nodes, array &$named ): void {
+
+			foreach( $nodes as $node ) {
+
+				if( isset( $node['n'] ) === false )
+					continue;
+
+				$look = $node['a']['look'] ?? null;
+
+				if( is_string( $look ) === true && is_string( $node['n'] ) === true && strlen( $look ) <= \Nino\Components::NAME_LENGTH && preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $look ) === 1 )
+					$named[$node['n']. "\0". $look] = true;
+
+				if( is_array( $node['c'] ?? null ) === true )
+					self::_looksOf( $node['c'], $named );
+			}
+		}
+
+		/**
 		 *	The keys and the pictures a block has when its root has an id: below the namespace of the template, each in the scope of the id that holds it
 		 *
 		 *	@param		array			$block				As block() answers it

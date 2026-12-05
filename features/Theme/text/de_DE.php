@@ -144,6 +144,7 @@ return [
 	'[[/_admin/error/theme_unfinished]]'	=> 'Eine Änderung mehrerer Dateien wurde nicht beendet. Nur eine ganze Aktivierung oder das Wiederherstellen eines Standes macht weiter.',
 	'[[/_admin/error/theme_state_unfinished]]'	=> 'Dieser Stand wurde aus einer Änderung gesichert, die nicht beendet wurde. Er lässt sich wiederherstellen, aber nicht als eigenes Theme behalten.',
 	'[[/_admin/error/theme_fault]]'	=> 'Die Dateien sind kein Theme in der vorgesehenen Form (Datei: %s, Code: %s).',
+	'[[/_admin/error/theme_source]]'	=> 'Unter den Themes dieses Projekts gibt es kein Theme %s. Es wurde entfernt, nachdem die Liste gezeichnet war; die Liste wird neu gezeichnet.',
 	'[[/_admin/theme/keep/title]]'	=> 'In den Bestand übernehmen',
 	'[[/_admin/theme/keep/taken]]'	=> 'Im eigenen Bestand liegt schon ein Theme mit dem Schlüssel %s: Version %s, vom %s. Der Stand enthält Version %s, vom %s. Was soll damit geschehen?',
 	'[[/_admin/theme/keep/replace]]'	=> 'Ersetzen',
@@ -163,4 +164,17 @@ return [
 	'[[/_admin/error/theme_backup_disk]]'	=> 'Die Platte hat zu wenig Platz für das Backup vor dem Umstieg: Etwa %s MB sind nötig, %s MB sind frei. Nichts wurde geändert.',
 	'[[/_admin/error/theme_laid]]'	=> 'Die Datei %s ließ sich nicht schreiben. Nichts wurde geändert.',
 	'[[/_admin/error/theme_convert_stopped]]'	=> 'Der Umstieg ist vor seinem Ende stehen geblieben. %s Die Website ist so weit umgestellt, wie die Dateien es sagen - die Vorlagen können schon die von Theme sein, und das Panel zeigt das Arbeits-Theme, wie es ist. Das Backup %s hält das Projekt, wie es war.',
+
+	// Ein Theme aus einer Liste von Themes aktivieren: die Rückfrage, was die Antwort sagt und was eine Ablehnung sagt
+	'[[/_admin/theme/activate/title]]'	=> 'Theme aktivieren',
+	'[[/_admin/theme/activate/message]]'	=> 'Das Theme %s wird das Arbeits-Theme der Website: Seine Dateien ersetzen die des Arbeits-Themes, die Farben, Schriften und Größen des Projekts bleiben. Zuerst wird ein Stand der Website gespeichert, damit sich das zurücknehmen lässt; die %s jüngsten Stände bleiben.',
+	'[[/_admin/theme/activated]]'	=> 'Das Theme %s ist das Arbeits-Theme.',
+	'[[/_admin/theme/activated/state]]'	=> 'Zuerst wurde ein Stand der Website vom %s gespeichert; er steht bei den Ständen im Panel Theme, wo er sich wiederherstellen lässt.',
+	'[[/_admin/theme/activated/maintenance]]'	=> 'Der Wartungsmodus konnte nicht eingeschaltet werden. Das Theme ist trotzdem aktiviert.',
+	'[[/_admin/theme/activated/built]]'	=> 'Das Theme konnte nicht gebaut werden. Die Website zeigt den letzten guten Bau; das Panel Theme nennt den Grund.',
+	'[[/_admin/theme/activated/resting]]'	=> 'Diese Teile des Themes ruhen, das Projekt erfüllt nicht, was sie verlangen: %s.',
+	'[[/_admin/theme/activated/rejected]]'	=> 'Der Kern listet diese Blocks des Themes nicht: %s. Sie werden für Seiten nicht angeboten.',
+	'[[/_admin/theme/activated/blocks]]'	=> 'Seiten, Kopf- und Fußbereiche nutzen Blocks, die dieses Theme nicht hat: %s. Sie bleiben, wie sie sind. In Klammern steht, wie viele Seiten, Kopf- und Fußbereiche den Block nutzen.',
+	'[[/_admin/theme/activated/looks]]'	=> 'Seiten nutzen Stile, die dieses Theme nicht hat: %s. Diese Teile werden im Standard-Stil gezeichnet. In Klammern steht, wie viele Seiten, Kopf- und Fußbereiche den Stil nutzen.',
+	'[[/_admin/theme/error/activate]]'	=> 'Das Theme konnte nicht aktiviert werden.',
 ];

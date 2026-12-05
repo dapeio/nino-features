@@ -144,6 +144,7 @@ return [
 	'[[/_admin/error/theme_unfinished]]'	=> 'A change of several files did not end. Only a whole activation or putting back a state goes on.',
 	'[[/_admin/error/theme_state_unfinished]]'	=> 'This state was saved from a change that did not end. It can be put back, but not kept as an own theme.',
 	'[[/_admin/error/theme_fault]]'	=> 'The files are no theme as the form wants it (file: %s, code: %s).',
+	'[[/_admin/error/theme_source]]'	=> 'There is no theme %s among the themes of this project. It was taken away after the list was drawn; the list is drawn anew.',
 	'[[/_admin/theme/keep/title]]'	=> 'Keep in own themes',
 	'[[/_admin/theme/keep/taken]]'	=> 'The own themes hold a theme with the key %s already: version %s, from %s. The state holds version %s, from %s. What is to be done with it?',
 	'[[/_admin/theme/keep/replace]]'	=> 'Replace',
@@ -163,4 +164,17 @@ return [
 	'[[/_admin/error/theme_backup_disk]]'	=> 'The disk has too little room for the backup before the conversion: about %s MB are needed, %s MB are free. Nothing was changed.',
 	'[[/_admin/error/theme_laid]]'	=> 'The file %s could not be written. Nothing was changed.',
 	'[[/_admin/error/theme_convert_stopped]]'	=> 'The conversion stopped before its end. %s The website is converted as far as the files say - the templates may be those of Theme already, and the panel shows the working theme as it is. The backup %s holds the project as it was.',
+
+	// Activating a theme from a list of themes: the question, what the answer tells and what a refusal says
+	'[[/_admin/theme/activate/title]]'	=> 'Activate theme',
+	'[[/_admin/theme/activate/message]]'	=> 'The theme %s becomes the working theme of the website: its files replace those of the working theme, and the colours, fonts and sizes of the project stay. A state of the website is saved first, so that this can be taken back; the %s youngest states stay.',
+	'[[/_admin/theme/activated]]'	=> 'The theme %s is the working theme.',
+	'[[/_admin/theme/activated/state]]'	=> 'A state of the website as it was on %s was saved first; it is among the states of the Theme panel, where it can be put back.',
+	'[[/_admin/theme/activated/maintenance]]'	=> 'The maintenance mode could not be switched on. The theme is activated all the same.',
+	'[[/_admin/theme/activated/built]]'	=> 'The theme could not be built. The website shows the last good build; the Theme panel says why.',
+	'[[/_admin/theme/activated/resting]]'	=> 'These parts of the theme rest, the project does not meet what they ask for: %s.',
+	'[[/_admin/theme/activated/rejected]]'	=> 'The kernel does not list these blocks of the theme: %s. They are not offered for pages.',
+	'[[/_admin/theme/activated/blocks]]'	=> 'Pages, headers and footers use blocks that this theme does not have: %s. They stay as they are. The number in brackets is how many pages, headers and footers use the block.',
+	'[[/_admin/theme/activated/looks]]'	=> 'Pages use looks that this theme does not have: %s. Those parts are drawn in their standard look. The number in brackets is how many pages, headers and footers use the look.',
+	'[[/_admin/theme/error/activate]]'	=> 'The theme could not be activated.',
 ];

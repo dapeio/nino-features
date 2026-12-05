@@ -78,6 +78,11 @@ namespace Nino\Modules {
 		// The stylesheet the website reads: the file the kernel gives the layer of the theme (\Nino\Modules\Assets)
 		public const string SHEET = '/assets/theme.css';
 
+		// The hook that asks what the pages and the frames of the project name: the blocks with their variants and the looks of the components, each with the number of pages and
+		// of frames that name it. An answer is a map [ 'blocks' => block => variant ('' for block.tpl) => [ 'pages' => n, 'frames' => n ], 'looks' => component => look => [ 'pages' => n, 'frames' => n ] ];
+		// a callback is handed what the ones before it answered and answers the whole map. Nobody answering is no naming. An activation puts what the new theme lacks of it into its answer
+		public const string USES = '/theme/uses';
+
 		// The right to work in the panel and through its actions, which no role gets by itself, and the kind of the drafts of a preview: { files: path => bytes, all
 		// the files of a theme } as Theme::draft() takes them
 		public const string PERM = '/_admin/theme/manage';
@@ -556,10 +561,24 @@ namespace Nino\Modules {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											[ [ 'kind' => shipped, installed or own, 'key', 'version', 'name', 'description', 'dir' ], ... ]
+		 *	@return 	array											[ [ 'kind' => shipped, installed or own, 'key', 'version', 'name', 'description', 'license', 'preview' (whether it has a picture), 'dir' ], ... ]
 		 */
 		public static function sources( array &$appData ): array {
 			return Sources::all( $appData );
+		}
+
+		/**
+		 *	The picture of a source: the bytes of its preview.webp - a WebP of at most \Nino\Packages::MAX_PREVIEW bytes and \Nino\Blocks::MAX_SIDE pixels on a side - and nothing
+		 *	of the website is touched. See Sources::preview()
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$kind					shipped, installed or own
+		 *	@param		string		$key					The key of the theme
+		 *
+		 *	@return 	string|null								The bytes; null where there is no such theme, it has no picture or the file is no picture of a theme
+		 */
+		public static function preview( array &$appData, string $kind, string $key ): ?string {
+			return Sources::preview( $appData, $kind, $key );
 		}
 
 		/**
@@ -569,8 +588,8 @@ namespace Nino\Modules {
 		 *	what is done to it afterwards does not touch the working theme.
 		 *
 		 *	It is a hard change: a state of the project as it is - the working theme and the values of Design - is saved first, in the same request, and where it cannot be
-		 *	saved nothing is changed (the code state). It does not look for pages that name looks or blocks the new theme lacks: those draw the standard look and the block
-		 *	as it is. Parts that rest are in the report
+		 *	saved nothing is changed (the code state). Pages that name looks or blocks the new theme lacks draw the standard look and the block as it is; what they name is
+		 *	asked of the hook USES after the change, and what the new theme lacks of it is in 'unmet'. Parts that rest are in the report
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$kind					shipped, installed or own
@@ -580,11 +599,13 @@ namespace Nino\Modules {
 		 *
 		 *	@return 	array											'problem' => null, or source (there is no such theme), a fault of the source as a theme, busy, unlockable, changed, state, mark (the mark of a change that did not end is no file), or what write() says;
 		 *																'source' => [ 'kind', 'key', 'version', 'name' ]; 'written', 'removed' => the paths; 'stamp' => after; 'report' => the report of the build;
-		 *																'state' => the name of the state that was saved, '' for none; 'maintenance' => null where it was not asked for, else whether the mode is on
+		 *																'state' => the name of the state that was saved, '' for none; 'maintenance' => null where it was not asked for, else whether the mode is on;
+		 *																'unmet' => [ 'blocks' => [ [ 'block', 'variant' ('' for the block itself), 'pages', 'frames' ], ... ], 'looks' => [ [ 'component', 'look', 'pages', 'frames' ], ... ] ] - what pages and
+		 *																frames name and the working theme, built, does not have; both empty where nobody answers USES or the change did not end
 		 */
 		public static function activate( array &$appData, string $kind, string $key, string $stamp, bool $maintenance = false ): array {
 
-			$answer = [ 'problem' => null, 'source' => null, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null ];
+			$answer = [ 'problem' => null, 'source' => null, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'unmet' => [ 'blocks' => [], 'looks' => [] ] ];
 			$taken = self::_source( $appData, $kind, $key );
 
 			if( $taken['problem'] !== null )
@@ -612,8 +633,10 @@ namespace Nino\Modules {
 				return [ 'problem' => $problem ] + $answer;
 
 			// The suggestion of the theme is another: Design asks for it when it builds
-			if( $result['problem'] === null )
+			if( $result['problem'] === null ) {
 				Design::build( $appData );
+				$result['unmet'] = self::_unmet( $appData );
+			}
 
 			return $result;
 		}
@@ -1193,6 +1216,70 @@ namespace Nino\Modules {
 		 */
 		public static function picture( array &$appData, string $bytes ): array {
 			return Picture::make( $appData, $bytes );
+		}
+
+		/**
+		 *	What the pages and the frames name and the working theme, as it is built, does not have: the answer of the hook USES held to the blocks and the looks of this moment. A block is
+		 *	lacking where no block of the key is listed - of any origin, the blocks of the features count - and a variant where the block lists none of the name; a look is lacking where the
+		 *	component has looks and none of the word. A naming of no page and no frame - what only the last state of a page names - is no naming
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											[ 'blocks' => [ [ 'block', 'variant', 'pages', 'frames' ], ... ], 'looks' => [ [ 'component', 'look', 'pages', 'frames' ], ... ] ], each sorted by what it names
+		 */
+		private static function _unmet( array &$appData ): array {
+
+			$args = [];
+			$asked = \Nino\Callbacks::doCallbacks( $appData, self::USES, $args );
+			$unmet = [ 'blocks' => [], 'looks' => [] ];
+
+			if( is_array( $asked ) === false )
+				return $unmet;
+
+			// The register of the blocks was read before the change in this request
+			\Nino\Blocks::forget( $appData );
+			$blocks = \Nino\Blocks::all( $appData );
+
+			// The count of an entry of the answer: null for one that is no count or names no page and no frame
+			$count = static function( mixed $entry ): ?array {
+
+				$pages = is_array( $entry ) === true && is_int( $entry['pages'] ?? null ) === true ? max( 0, $entry['pages'] ) : 0;
+				$frames = is_array( $entry ) === true && is_int( $entry['frames'] ?? null ) === true ? max( 0, $entry['frames'] ) : 0;
+
+				return $pages + $frames > 0 ? [ 'pages' => $pages, 'frames' => $frames ] : null;
+			};
+
+			foreach( is_array( $asked['blocks'] ?? null ) === true ? $asked['blocks'] : [] as $block => $variants )
+				foreach( is_array( $variants ) === true ? $variants : [] as $variant => $entry ) {
+
+					$block = (string) $block;
+					$variant = (string) $variant;
+					$named = $count( $entry );
+
+					if( $named === null || ( isset( $blocks[$block] ) === true && ( $variant === '' || isset( $blocks[$block]['variants'][$variant] ) === true ) ) )
+						continue;
+
+					$unmet['blocks'][] = [ 'block' => $block, 'variant' => $variant ] + $named;
+				}
+
+			foreach( is_array( $asked['looks'] ?? null ) === true ? $asked['looks'] : [] as $component => $looks )
+				foreach( is_array( $looks ) === true ? $looks : [] as $look => $entry ) {
+
+					$component = (string) $component;
+					$look = (string) $look;
+					$named = $count( $entry );
+					$have = \Nino\Components::looks( $appData, $component )['looks'];
+
+					if( $named === null || $have === [] || array_key_exists( $look, $have ) === true )
+						continue;
+
+					$unmet['looks'][] = [ 'component' => $component, 'look' => $look ] + $named;
+				}
+
+			usort( $unmet['blocks'], static fn( array $one, array $other ): int => [ $one['block'], $one['variant'] ] <=> [ $other['block'], $other['variant'] ] );
+			usort( $unmet['looks'], static fn( array $one, array $other ): int => [ $one['component'], $one['look'] ] <=> [ $other['component'], $other['look'] ] );
+
+			return $unmet;
 		}
 
 		/**

@@ -61,6 +61,9 @@ namespace Nino\Modules {
 		// answers, the Builder offers no way to keep a block
 		public const string KEEP = '/builder/keep';
 
+		// The hook that asks what the pages and the frames name, which Theme asks after a theme is activated; the Builder answers it with the blocks and variants its pages carry the marks of
+		public const string USES = '/theme/uses';
+
 		// What the drafts of the previews are called in \Nino\Preview - and the ones of a frame, which are drawn only for an account that still designs
 		public const string KIND = 'builder';
 		public const string KIND_FRAME = 'builder-frame';
@@ -72,6 +75,27 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/request', [ self::class, 'request' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response', [ self::class, 'refuse' ], 9 );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/pages/removed', [ self::class, 'removed' ] );
+			\Nino\Callbacks::registerCallback( $appData, self::USES, [ self::class, 'uses' ] );
+		}
+
+		/**
+		 *	What the pages and the frames of the site use, for whoever asks the hook USES - a feature that has to say what a change of the blocks would leave without a block: for each block
+		 *	and each of its variants how many pages and how many headers and footers carry its marks, as Library::uses() counts them, and for each component and look how many pages and frames write it, as Library::looks() counts them. What an asker before this one answered is kept
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		mixed			&$answer			(reference) What the callbacks before this one answered: the map, [] where there is none
+		 *
+		 *	@return 	array											The map with 'blocks' => block => variant ('' for block.tpl) => [ 'pages', 'frames', ... ] and 'looks' => component => look => [ 'pages', 'frames' ], and what the others put in it
+		 */
+		public static function uses( array &$appData, mixed &$answer = null ): array {
+
+			$map = is_array( $answer ) === true ? $answer : [];
+
+			// What an asker before this one said stays: where both name the same block and variant, or the same component and look, the earlier entry is kept
+			$map['blocks'] = array_replace_recursive( \Nino\Modules\Builder\Library::uses( $appData ), is_array( $map['blocks'] ?? null ) === true ? $map['blocks'] : [] );
+			$map['looks'] = array_replace_recursive( \Nino\Modules\Builder\Library::looks( $appData ), is_array( $map['looks'] ?? null ) === true ? $map['looks'] : [] );
+
+			return $map;
 		}
 
 		/**
