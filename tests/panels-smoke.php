@@ -379,7 +379,7 @@ $locales = [ 'de_DE', 'en_US' ];
 	released here, where it can be seen, and not by the feature that wants it. 'surface' is a work surface (docs/admin-ui.md, "Work surface"): a draft with a
 	preview that is saved as a whole; 'reading' is a panel that saves nothing, so that there is no success to say	*/
 const PANELS_RELEASED = [
-	'surface' => [ 'Builder' ],
+	'surface' => [ 'Builder', 'ThemeLab' ],
 	'reading' => [ 'Greeting', 'Stats' ],
 ];
 

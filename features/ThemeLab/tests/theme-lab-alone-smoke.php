@@ -1,0 +1,264 @@
+<?php
+declare(strict_types=1);
+
+/**
+ *	Nino features
+ *	theme-lab-alone-smoke.php		Contract test for the feature ThemeLab with what it requires and nothing beside it: a project with Basis, Design, Theme and Builder and the lab on and no
+ *															other feature, and what the feature does there - lists the working theme, takes a draft, draws the page and the demo of a group with it - and what it does not
+ *															do once it is switched off
+ *
+ *															A. the feature with what it requires: Theme and Builder, and through them Basis and Design; nothing else is listed or loaded
+ *															B. the list, the draft and the demo where no other feature is: a token draws the changed file over the working theme and a visitor is not given it
+ *															C. off without effect (E8): the pages of the website - the home page, the contact page and the page that is not found, in both languages, with the nonce of
+ *															   the script and the token of a form fixed - are the same bytes with the feature on and off, and the
+ *															   tree of the project is the same but for private/config.php
+ *
+ *	Usage: php features/ThemeLab/tests/theme-lab-alone-smoke.php
+ *				 NINO_ROOT=../nino php features/ThemeLab/tests/theme-lab-alone-smoke.php
+ */
+
+$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+
+/** Copy a folder with everything in it */
+function aloneCopy( string $from, string $to ): void {
+
+	mkdir( $to, 0755, true );
+
+	foreach( (array) scandir( $from ) as $name )
+		if( $name !== '.' && $name !== '..' )
+			is_dir( $from. '/'. $name ) === true ? aloneCopy( $from. '/'. $name, $to. '/'. $name ) : copy( $from. '/'. $name, $to. '/'. $name );
+}
+
+/** Remove a folder this test made */
+function aloneRemove( string $dir ): void {
+
+	foreach( is_dir( $dir ) === true ? (array) scandir( $dir ) : [] as $name )
+		if( $name !== '.' && $name !== '..' )
+			is_dir( $dir. '/'. $name ) === true && is_link( $dir. '/'. $name ) === false ? aloneRemove( $dir. '/'. $name ) : unlink( $dir. '/'. $name );
+
+	@rmdir( $dir );
+}
+
+// The features directory of this run: the five features and no other, as they are here
+$features = sys_get_temp_dir(). '/nino-theme-lab-alone-'. bin2hex( random_bytes( 6 ) );
+mkdir( $features, 0755, true );
+register_shutdown_function( static fn() => aloneRemove( $features ) );
+
+foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab' ] as $name ) {
+	aloneCopy( dirname( __DIR__, 2 ). '/'. $name, $features. '/'. $name );
+	aloneRemove( $features. '/'. $name. '/tests' );
+}
+
+defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', $features );
+require $root. '/tests/harness.php';
+require $root. '/_admin/install/Install.php';
+
+use Nino\Modules\Theme;
+use Nino\Modules\ThemeLab;
+use Nino\Preview;
+
+/** The next request: the register is read anew and the modules start */
+function aloneRestart( array &$appData ): void {
+
+	$appData['/nino/modules'] = array_values( array_unique( array_merge( [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Jstext', '\\Nino\\Modules\\Csrf', '\\Nino\\Modules\\Elements' ], (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] ) ) ) );
+	unset( $appData['/nino/html/assets']['/.cache/style.css'] );
+	\Nino\Html::init( $appData );
+	\Nino\Features::registerAssets( $appData );
+	\Nino\Features::registerComponents( $appData );
+	\Nino\Modules::callModules( $appData, 'init' );
+	\Nino\Features::registerParts( $appData );
+}
+
+/** The project booted the way a request boots it, the token of the form and the nonce of the script block fixed at their source and the year of the footer the clock's of the test */
+function aloneBoot( string $sandbox, string $locale ): array {
+
+	$_SESSION = [];
+
+	$appData = [ './nino/uid' => $sandbox ];
+	\Nino\AppData::prepare( $appData );
+
+	$appData['./nino/filesystem/path']				= $sandbox;
+	$appData['./nino/filesystem/configpath']	= $sandbox. '/private';
+	$appData['./nino/filesystem/contentpath']	= $sandbox. '/private';
+	$appData['./nino/filesystem/publicpath']	= $sandbox. '/public';
+	$appData['./nino/test/sandbox']						= $sandbox;
+
+	\Nino\Filesystem::init( $appData );
+	\Nino\AppData::init( $appData );
+	$appData['/nino/dir'] = '';
+	\Nino\Locales::init( $appData );
+	\Nino\Csrf::init( $appData );
+	\Nino\Html::init( $appData );
+	\Nino\Auth::init( $appData );
+
+	\Nino\Features::registerAssets( $appData );
+	\Nino\Features::registerComponents( $appData );
+	\Nino\Modules::callModules( $appData, 'init' );
+	\Nino\Features::registerParts( $appData );
+
+	$appData['./nino/locales/current'] = $locale;
+
+	\Nino\Callbacks::registerCallback( $appData, '/nino/http/response', static function( array &$appData, array &$request ): void {
+		\Nino\Html::addFills( $appData, [ '/nino/date/year' => '2026' ], '*' );
+	} );
+
+	\Nino\Runtime::setSessionValue( $appData, './nino/csrf/token', str_repeat( 'c', 64 ) );
+	$appData['./nino/jstext/nonce'] = str_repeat( 'a', 32 );
+
+	return $appData;
+}
+
+/** A visitor's request of the project: [ status, body ] */
+function aloneVisit( string $sandbox, string $locale, string $uri ): array {
+
+	$appData = aloneBoot( $sandbox, $locale );
+	$request = \Nino\request( $appData, [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri, 'REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'example.com', 'HTTPS' => 'on' ] );
+
+	return [ (int) ( $request['/nino/http/response']['statusCode'] ?? 0 ), (string) ( $request['/nino/http/response']['body'] ?? '' ) ];
+}
+
+/** The files of the project, relative path => md5, but for private/config.php */
+function aloneTree( string $base ): array {
+
+	$tree = [];
+
+	foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $base, \FilesystemIterator::SKIP_DOTS ) ) as $file )
+		if( $file->isFile() === true && substr( $file->getPathname(), strlen( $base ) ) !== '/private/config.php' )
+			$tree[substr( $file->getPathname(), strlen( $base ) )] = md5_file( $file->getPathname() );
+
+	ksort( $tree );
+
+	return $tree;
+}
+
+/** One call of an action of the panel */
+function aloneCall( array &$appData, string $action, array $data = [] ): array {
+
+	[ $status, $body ] = ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], $data, 'theme-lab/'. $action );
+
+	return [ $status, json_decode( (string) json_encode( $body ), true ) ];
+}
+
+
+/** The whole answer to a request of the website, with the draft the session holds: the request, the response of the route and the drawing of the page */
+function aloneAnswer( array &$appData, string $uri ): array {
+
+	$request = [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri, 'REMOTE_ADDR' => '127.0.0.1' ];
+	\Nino\Http::request( $appData, $request );
+	\Nino\Http::response( $appData, $request );
+	\Nino\Html::response( $appData, $request );
+
+	return $request['/nino/http/response'];
+}
+
+echo "\nA. The feature with what it requires\n";
+
+check( 'the features directory of the run holds Basis, Design, Theme, Builder and the lab and nothing else', array_values( array_diff( (array) scandir( $features ), [ '.', '..' ] ) ) === [ 'Basis', 'Builder', 'Design', 'Theme', 'ThemeLab' ] );
+
+$manifest = \Nino\Features::manifest( $features. '/ThemeLab' );
+check( 'the lab requires Theme and Builder and nothing more: no catalogue, no Design beside what Theme names', is_array( $manifest ) === true && $manifest['requires'] === [ 'theme', 'builder' ] );
+
+$appData = ninoSandbox( 'theme-lab-alone' );
+$sandbox = ninoSandboxDir( $appData );
+
+foreach( [ '/private/templates', '/private/text', '/private/assets' ] as $sub )
+	is_dir( $sandbox. $sub ) === true || mkdir( $sandbox. $sub, 0777, true );
+
+foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab' ] as $key )
+	if( \Nino\Features::activate( $appData, $key ) !== true )
+		throw new \RuntimeException( 'cannot switch on '. $key );
+
+aloneRestart( $appData );
+$on = array_keys( array_filter( \Nino\Features::all( $appData ), static fn( array $feature ): bool => $feature['active'] === true ) );
+sort( $on );
+check( 'the five features are the ones that are on, and no other', $on === [ 'basis', 'builder', 'design', 'theme', 'theme-lab' ] );
+
+echo "\nB. The list, the draft and the demo\n";
+
+ninoUser( $appData, 'maker@example.com', [ ThemeLab::PERM ] );
+[ $status, $list ] = aloneCall( $appData, 'list' );
+check( 'the list names the working theme, the delivered one, on a website that is a theme website', $status === 200 && $list['website'] === true && $list['theme']['key'] === 'nino' && $list['stamp'] === Theme::stamp( $appData ) );
+
+$css = ".alone-probe { margin: 41px; }\n";
+[ $status, $made ] = aloneCall( $appData, 'preview', [ 'stamp' => $list['stamp'], 'files' => [ 'theme.css' => $css ] ] );
+check( 'a draft is taken: the token and the query that asks for it', $status === 200 && preg_match( Preview::TOKEN, (string) ( $made['token'] ?? '' ) ) === 1 && $made['query'] === Preview::QUERY. '='. $made['token'] );
+
+$plain = aloneAnswer( $appData, '/' );
+ninoVisit( $appData, '/?'. Preview::QUERY. '='. $made['token'] );
+$drawn = (string) \Nino\Modules\Assets::doShortcode( $appData, [ '/.cache/style.css' ] );
+ninoVisit( $appData, '/' );
+$live = (string) \Nino\Modules\Assets::doShortcode( $appData, [ '/.cache/style.css' ] );
+check( 'the bundle of a request with the token has the draft in a style element of its own, and the bundle of one without it has not', str_contains( $drawn, '<style data-nino-theme-preview>' ) === true && str_contains( $drawn, 'alone-probe' ) === true && str_contains( $live, 'alone-probe' ) === false );
+
+$demoKey = array_column( $list['demos'], 'key' )[0] ?? '';
+$demo = aloneAnswer( $appData, '/?'. ThemeLab::DEMO. '='. $demoKey. '&'. Preview::QUERY. '='. $made['token'] );
+check( 'the demo of a group is a page of its own with the draft in it, and with no token it is the start page', $demoKey !== '' && $demo['statusCode'] === 200 && str_contains( (string) $demo['body'], '<title>Preview</title>' ) === true && str_contains( (string) $demo['body'], 'alone-probe' ) === true
+	&& (string) aloneAnswer( $appData, '/?'. ThemeLab::DEMO. '='. $demoKey )['body'] === (string) $plain['body'] );
+
+\Nino\Auth::logoutUser( $appData );
+check( 'a visitor with the token has neither the draft nor the demo', str_contains( (string) aloneAnswer( $appData, '/?'. Preview::QUERY. '='. $made['token'] )['body'], 'alone-probe' ) === false && (string) aloneAnswer( $appData, '/?'. ThemeLab::DEMO. '='. $demoKey. '&'. Preview::QUERY. '='. $made['token'] )['body'] === (string) aloneAnswer( $appData, '/' )['body'] );
+check( 'it ended without a warning', ninoWarnings() === [] );
+
+echo "\nC. Off without effect\n";
+
+$app = ninoSandbox( 'theme-lab-alone-e8' );
+$dir = ninoSandboxDir( $app );
+$locales = [ 'de_DE', 'en_US' ];
+$app['/nino/dir']								= '';
+$app['/nino/locales/available']	= $locales;
+$app['/nino/html/navs']					= \Nino\AppData::DEFAULTS['/nino/html/navs'];
+$app['/nino/modules']						= [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Elements', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Jstext', '\\Nino\\Modules\\Csrf' ];
+
+foreach( [ '/private/templates', '/public/images', '/private/text', '/private/assets' ] as $sub )
+	mkdir( $dir. $sub, 0777, true );
+
+\Nino\Filesystem::putFileContent( $app, '/config.php', [ '/nino/locales/native' => $locales[0], '/nino/locales/available' => $locales ] );
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+[ $status ] = ninoCall( $app, [ \Nino\Install\Setup::class, 'apiApply' ], [ 'locales' => $locales, 'native' => $locales[0], 'modules' => [] ] );
+
+foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab' ] as $key )
+	if( \Nino\Features::activate( $app, $key ) !== true )
+		throw new \RuntimeException( 'cannot switch on '. $key );
+
+aloneRestart( $app );
+ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM, Theme::PERM ] );
+
+// The first visits settle what a first visit settles (the bundle, the stylesheet of the theme); the measure is the one after
+$cases = [];
+
+foreach( [ 'de_DE', 'en_US' ] as $locale )
+	foreach( [ '/', '/contact', '/404' ] as $uri ) {
+		aloneVisit( $dir, $locale, $uri );
+		$cases[$locale. ' '. $uri] = aloneVisit( $dir, $locale, $uri );
+	}
+
+$before = aloneTree( $dir );
+check( 'the website is a theme website and its pages are there: the home page and the contact page answer 200 and the other 404', Theme::isTheme( $app ) === true && ( function() use ( $cases ): bool {
+	foreach( [ 'de_DE', 'en_US' ] as $locale )
+		if( $cases[$locale. ' /'][0] !== 200 || $cases[$locale. ' /contact'][0] !== 200 || $cases[$locale. ' /404'][0] !== 404 || strlen( $cases[$locale. ' /'][1] ) < 1000 )
+			return false;
+
+	return true;
+} )() );
+check( 'the pages of a visit are the same bytes on a second visit: the measure is settled', ( function() use ( $dir, $cases ): bool {
+	foreach( $cases as $label => $case )
+		if( aloneVisit( $dir, explode( ' ', $label )[0], explode( ' ', $label )[1] ) !== $case )
+			return false;
+
+	return true;
+} )() && aloneTree( $dir ) === $before );
+
+check( 'the feature is switched off', \Nino\Features::deactivate( $app, 'theme-lab' ) === true );
+aloneRestart( $app );
+
+$same = [];
+
+foreach( $cases as $label => $case )
+	$same[$label] = aloneVisit( $dir, explode( ' ', $label )[0], explode( ' ', $label )[1] ) === $case;
+
+check( 'every page of the website is byte for byte the same with the feature off: '. implode( ', ', array_keys( $same ) ), array_filter( $same ) === $same && count( $same ) === 6 );
+check( 'and the tree of the project is the same but for private/config.php: nothing was written, nothing was removed', aloneTree( $dir ) === $before );
+check( 'the panel is gone with the feature: its actions are not in the registry', isset( \Nino\Admin\Admin::panels( $app )['theme-lab'] ) === false );
+check( 'it ended without a warning', ninoWarnings() === [] );
+
+ninoDone( $appData );

@@ -1,0 +1,34 @@
+@layer nino.system, nino.tool, nino.local;
+
+/**
+ *	Nino features
+ *	Theme lab					What the panel of the theme lab needs beyond the design system in _admin/assets/style.css: the room of an area in the column beside the
+ *										preview. The context bar, the surface, the tools of the preview, the tabs and the bar are the design system's. Scoped to the ids of the panel.
+ *
+ *	@package					Dape/Nino
+ *	@author						David Perchermeier <mail@dape.io>
+ *	@link							https://github.com/dapeio/nino
+ */
+
+@layer nino.tool {
+
+/* The column of the areas: the strip of the tabs, and an area under it with the room of a form */
+#theme-lab-list .theme-lab-settings {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	padding: var(--nino-admin-space-3);
+	align-content: start;
+}
+
+#theme-lab-list .theme-lab-area {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	min-width: 0;
+}
+
+/* display above overrides hidden: the areas that are not open stay out of the layout */
+#theme-lab-list .theme-lab-area[hidden] {
+	display: none;
+}
+
+}

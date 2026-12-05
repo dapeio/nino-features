@@ -2526,6 +2526,61 @@ $rkAgain = Theme::restore( $rk, $rkOldest, Theme::stamp( $rk ) );
 check( 'the same restore is made when the cause is gone: it finds its state, and that change prunes down to the states that stay', $rkAgain['problem'] === null && $rkAgain['restored'] === $rkOldest && count( States::ids( $rk ) ) === States::KEEP && States::get( $rk, $rkOldest ) === null );
 ninoWarnings();
 
+echo "\nR. A draft that holds the changed files only, as a caller asks for it\n";
+
+$mg = ninoSandbox( 'theme-merged' );
+
+foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+	\Nino\Features::activate( $mg, $key );
+
+\Nino\Filesystem::putFileContent( $mg, '/assets/style.css', ".site-rule { margin: 0; }\n" );
+$mg['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $mg, '/config.php', [] )['/nino/modules'] ?? [] );
+themeRestart( $mg );
+$mg['/nino/html/assets']['/.cache/style.css'] = [ '/_nino/Nino.css', '/assets/style.css' ];
+ninoWarnings();
+$mgPut = themePut( $mg, themeFiles( 'probe-merged' ) );
+themeRestart( $mg );
+
+// Two callers: one whose draft is the whole theme, one whose draft is the files that differ from the working theme and the stamp it was made on
+check( 'a caller says whether its draft holds the changed files only: the two are taken, and the working theme is built', $mgPut['problem'] === null && Theme::draftFor( $mg, 'probe-whole', '/_admin/probe/whole' ) === true && Theme::draftFor( $mg, 'probe-merged', '/_admin/probe/merged', true ) === true );
+ninoUser( $mg, 'merge@example.com', [ '/_admin/probe/whole', '/_admin/probe/merged' ] );
+
+$mgWorking = Theme::current( $mg )['files'];
+$mgPart = array_values( array_filter( array_keys( $mgWorking ), static fn( string $path ): bool => preg_match( '~^parts/[^/]+/part\\.css$~', $path ) === 1 ) )[0] ?? '';
+$mgLine = trim( strtok( (string) ( $mgWorking[$mgPart] ?? '' ), "\n" ) );
+$mgChange = [ 'theme.css' => ".merged-probe { padding: 33px; }\n" ];
+$mgDrawn = static function( string $kind, string $perm, array $draft ) use ( &$mg ): string {
+	$token = \Nino\Preview::issue( $mg, $kind, $perm, $draft, '', 5 );
+	ninoVisit( $mg, '/?'. \Nino\Preview::QUERY. '='. $token );
+	$bundle = (string) \Nino\Modules\Assets::doShortcode( $mg, [ '/.cache/style.css' ] );
+	ninoVisit( $mg, '/' );
+
+	return $bundle;
+};
+
+$merged = $mgDrawn( 'probe-merged', '/_admin/probe/merged', [ 'files' => $mgChange, 'stamp' => Theme::stamp( $mg ) ] );
+check( 'a draft of the changed files and the stamp is laid over the working theme: the changed file is drawn and the css of a part that it does not change is the working theme\'s', $mgPart !== '' && $mgLine !== '' && str_contains( $merged, '<style data-nino-theme-preview>' ) === true && str_contains( $merged, 'merged-probe' ) === true && str_contains( $merged, $mgLine ) === true );
+
+$whole = $mgDrawn( 'probe-whole', '/_admin/probe/whole', [ 'files' => $mgChange ] );
+check( 'the draft of a caller that does not say so is the whole theme as it is: the same changed file alone is no theme, and the page is drawn as it is, with the link', str_contains( $whole, 'merged-probe' ) === false && str_contains( $whole, '<link rel="stylesheet"' ) === true );
+
+check( 'a draft of the changed files with no stamp is not drawn: the link and the working theme', str_contains( $mgDrawn( 'probe-merged', '/_admin/probe/merged', [ 'files' => $mgChange ] ), '<style data-nino-theme-preview>' ) === false );
+check( 'nor is one that was made on another stamp', str_contains( $mgDrawn( 'probe-merged', '/_admin/probe/merged', [ 'files' => $mgChange, 'stamp' => 'not-the-stamp' ] ), 'merged-probe' ) === false );
+check( 'a changed file that is no text is left out and the text beside it is laid over the working theme: the text is drawn, the working theme\'s css of its parts is there, and the one that is no text is nowhere', ( static function() use ( $mgDrawn, $mg, $mgLine ): bool {
+	$bundle = $mgDrawn( 'probe-merged', '/_admin/probe/merged', [ 'files' => [ 'theme.css' => ".merged-text { padding: 5px; }\n", 'notes.txt' => [ 'x' ], 7 => 'seven' ], 'stamp' => Theme::stamp( $mg ) ] );
+
+	return str_contains( $bundle, 'merged-text' ) === true && str_contains( $bundle, $mgLine ) === true && str_contains( $bundle, 'seven' ) === false;
+} )() );
+
+$mgStamp = Theme::stamp( $mg );
+$mgToken = \Nino\Preview::issue( $mg, 'probe-merged', '/_admin/probe/merged', [ 'files' => $mgChange, 'stamp' => $mgStamp ], '', 5 );
+$mgMoved = Theme::write( $mg, [ 'theme.css' => ".moved { color: inherit; }\n" ], $mgStamp );
+themeRestart( $mg );
+ninoVisit( $mg, '/?'. \Nino\Preview::QUERY. '='. $mgToken );
+check( 'a draft whose stamp the working theme has left since is not drawn over the new theme', $mgMoved['problem'] === null && Theme::stamp( $mg ) !== $mgStamp && str_contains( (string) \Nino\Modules\Assets::doShortcode( $mg, [ '/.cache/style.css' ] ), 'merged-probe' ) === false );
+ninoVisit( $mg, '/' );
+check( 'the lab\'s draft wrote nothing to the working theme: its theme.css is the one that was written', str_contains( (string) ( Theme::current( $mg )['files']['theme.css'] ?? '' ), 'merged-probe' ) === false && ninoWarnings() === [] );
+
 // Nothing the theme says of itself is a fault of the kernel's reading: not a single warning of the whole suite
 check( 'the kernel read the blocks of the long name without a word, and no section of this suite raised a warning', ninoWarnings() === [] );
 

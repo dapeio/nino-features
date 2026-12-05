@@ -111,7 +111,7 @@ namespace Nino\Modules {
 		private static ?array $_draftLooks = null;
 		private static ?string $_link = null;
 
-		// Where the callers that hold a draft of their own say it, in the data of the request: [ [ kind, right ], ... ]
+		// Where the callers that hold a draft of their own say it, in the data of the request: [ [ kind, right, whether the draft holds the changed files only ], ... ]
 		private const string DRAFTS = './nino/theme/drafts';
 
 		// The theme the feature delivers, below the folder of the feature, and the folder the install unit puts it into in a project: a delivery, never a theme the site reads
@@ -305,14 +305,19 @@ namespace Nino\Modules {
 			// The draft of the panel of this feature first, then the drafts of the callers that named a kind and a right of their own
 			$held = null;
 
-			foreach( array_merge( [ [ self::KIND, self::PERM ] ], (array) ( $appData[self::DRAFTS] ?? [] ) ) as [ $kind, $perm ] )
+			$changes = false;
+
+			foreach( array_merge( [ [ self::KIND, self::PERM, false ] ], (array) ( $appData[self::DRAFTS] ?? [] ) ) as [ $kind, $perm, $changes ] )
 				if( ( $held = \Nino\Preview::held( $appData, $request, $kind, $perm ) ) !== null )
 					break;
 
 			if( $held === null || is_array( $held['data']['files'] ?? null ) === false )
 				return;
 
-			self::$_draft = $held['data']['files'];
+			self::$_draft = $changes === true ? self::_merged( $appData, $held['data'] ) : $held['data']['files'];
+
+			if( self::$_draft === null )
+				return;
 
 			if( in_array( [ self::class, 'previewCss' ], \Nino\Callbacks::registered( $appData, '/nino/shortcodes/assets/output/css' ), true ) === false )
 				\Nino\Callbacks::registerCallback( $appData, '/nino/shortcodes/assets/output/css', [ self::class, 'previewCss' ] );
@@ -321,25 +326,52 @@ namespace Nino\Modules {
 		/**
 		 *	A kind of draft of a caller: a request that carries a token of this kind, of the signed-in account that holds the right, is drawn with the draft in place of the working
 		 *	theme - the stylesheet and the looks, as for the draft of the panel of this feature. The caller issues the token with \Nino\Preview::issue() and a draft of the form
-		 *	{ files: path => bytes, all the files of a theme }. The panel of this feature keeps its own kind and right. Call it when the request begins (the init() of the caller)
+		 *	{ files: path => bytes, all the files of a theme }. A caller that holds the changes only says so with $changes: its draft is { files: path => bytes, the text files that
+		 *	differ from the working theme, stamp: the stamp of the working theme they were made on }, which the request lays over the files of the working theme. Where the
+		 *	working theme has another stamp by then the draft was made on a folder that is not there any more, and the request is drawn with the working theme. The panel of this
+		 *	feature keeps its own kind and right. Call it when the request begins (the init() of the caller)
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$kind					The kind of the draft, as \Nino\Preview takes it
 		 *	@param		string		$perm					The right the account must hold to have it
+		 *	@param		bool			$changes			Whether the draft holds the changed files only, with the stamp they were made on
 		 *
 		 *	@return 	bool											Whether the kind and the right are taken: a kind of the form of \Nino\Preview::KIND, a right that is no empty text
 		 */
-		public static function draftFor( array &$appData, string $kind, string $perm ): bool {
+		public static function draftFor( array &$appData, string $kind, string $perm, bool $changes = false ): bool {
 
 			if( preg_match( \Nino\Preview::KIND, $kind ) !== 1 || $perm === '' )
 				return false;
 
 			$list = (array) ( $appData[self::DRAFTS] ?? [] );
 
-			if( in_array( [ $kind, $perm ], $list, true ) === false )
-				$appData[self::DRAFTS] = array_merge( $list, [ [ $kind, $perm ] ] );
+			if( in_array( [ $kind, $perm, $changes ], $list, true ) === false )
+				$appData[self::DRAFTS] = array_merge( $list, [ [ $kind, $perm, $changes ] ] );
 
 			return true;
+		}
+
+		/**
+		 *	The files of a draft that holds the changes only, laid over the files of the working theme: the text files of the draft, each at its path. A draft that was made on
+		 *	another stamp than the one of the working theme draws nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$draft				The data of the draft: 'files' => path => bytes, 'stamp'
+		 *
+		 *	@return 	array|null								path => bytes, all the files of a theme; null where the draft is no draft of this working theme
+		 */
+		private static function _merged( array &$appData, array $draft ): ?array {
+
+			if( is_string( $draft['stamp'] ?? null ) === false || $draft['stamp'] !== Store::stamp( $appData ) )
+				return null;
+
+			$changed = [];
+
+			foreach( (array) $draft['files'] as $path => $bytes )
+				if( is_string( $path ) === true && is_string( $bytes ) === true )
+					$changed[$path] = $bytes;
+
+			return array_replace( self::current( $appData )['files'], $changed );
 		}
 
 		/**
