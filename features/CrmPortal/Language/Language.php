@@ -168,6 +168,19 @@ namespace Nino\Modules\CrmPortal {
 		}
 
 		/**
+		 *	The answer of the form where a lock stops what follows the write of the language: the redirect to the block with ?language=saved, as callbackSave() answers it, and the language is written
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function kept( array &$appData, array &$request ): void {
+
+			self::redirect( $appData, $request, 'saved' );
+		}
+
+		/**
 		 *	The redirect to the block with a state
 		 *
 		 *	@param		array 		&$appData

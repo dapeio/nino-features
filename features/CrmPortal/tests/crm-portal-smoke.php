@@ -3158,6 +3158,13 @@ check( 'a held database that stops the read after the COMMIT of an invitation is
 check( 'the change of the sign-in address of an account, with and without the address of the client, is the 503 crm_busy_unsure in the same case: the account has the new address, and so has the client where it was asked for',
 	$lMaster === [ '503 crm_busy_unsure', '5', true ] && $lKept === [ 'new.two@client.example', 'new.two@client.example' ] && $lPlain === [ '503 crm_busy_unsure', '5', true ] && $lPlainKept === 'new.three@client.example' && $lWarned === [] );
 
+// The link of an account that no client holds writes - the row and the group of the account - so the lock that stops it is the 503 crm_busy_unsure, which does not say that nothing was changed; the file is taken at the response hook of the endpoint, before the action runs
+$lLoose = ptAsk( $lw, static fn( array &$a ): string => (string) \Nino\Modules\Members::add( $a, 'link.loose@client.example', 'Link Loose', 'club' )['id'] );
+$lLink = $lHold( 'link', 'crm-portal/account-link', [ 'id' => (string) $lClient['id'], 'account' => $lLoose ], '/nino/http/response/POST://crm/api' );
+$lLinkRows = count( ptRows( $lw, 'SELECT member_id FROM client_accounts WHERE member_id = :m', [ 'm' => $lLoose ] ) );
+check( 'the link of an account to a client while another process holds the file is the 503 crm_busy_unsure with Retry-After - not crm_busy, which is the answer of an action that only reads - and the account is not linked',
+	$lLink === [ '503 crm_busy_unsure', '5', true ] && $lLinkRows === 0 );
+
 // The form of the data of the portal: a lock that stops the read after the COMMIT of the change finds the data written, so the answer is the one of a form that was saved - not "the portal has kept nothing of this". The core tells the place
 // ('./crm/clients/at'), and a real second process takes the whole file there; what follows the write (the mail to the owner) is not done, and the package says so in a warning
 $lClient4 = ptClient( $lw, [ 'company' => 'Form Co', 'email' => 'form@client.example' ] );
@@ -3268,6 +3275,174 @@ $lLateRow = ptRows( $lw, 'SELECT company FROM clients WHERE id = :c', [ 'c' => $
 check( 'the form of the data whose change is done when another process takes the file, before the steps that follow it read the database, is answered as saved with one warning - not a failure - and the data are what was posted',
 	$lLate['proc'] !== null && $lLateForm[0] === 303 && str_contains( (string) ( $lLateForm[1]['Location'] ?? '' ), 'state=saved' ) === true && $lLateRow === [ 'company' => 'Late Changed Co' ]
 	&& count( $lLateWarned ) === 1 && str_contains( (string) $lLateWarned[0], 'held for what follows' ) === true );
+
+// A form whose write transaction is committed when another process takes the file is answered as the form is answered where it was saved - for every route of the portal, not for the data alone: the language is read back after it is written, the next step
+// of the gate is looked up after the agreement is kept. Write::run() tells the place after the COMMIT ('./crm-portal/write/at'), and a real second process takes the whole file there; the lock before the first write is still the 503 that says nothing was kept
+/**
+ *	A second process that takes the whole file of the database and holds it until it is let go: the first closure starts it and waits until it has the file, the second lets it go and tells whether it was started
+ *
+ *	@param		string		$file
+ *	@param		string		$signals
+ *	@param		string		$name
+ *
+ *	@return 	array											[ the closure that takes the file, the closure that lets it go ]
+ */
+function ptTakeFile( string $file, string $signals, string $name ): array {
+
+	$state = [ 'proc' => null, 'pipes' => [] ];
+	$code = '[ , $file, $ready, $release ] = $argv; $p = new PDO( "sqlite:". $file ); $p->exec( "PRAGMA busy_timeout = 20000" ); $p->exec( "BEGIN EXCLUSIVE" ); touch( $ready ); while( is_file( $release ) === false ) usleep( 500 ); $p->exec( "ROLLBACK" );';
+	@unlink( $signals. '/'. $name. '-ready' );
+	@unlink( $signals. '/'. $name. '-release' );
+
+	$take = static function() use ( $code, $file, $signals, $name, &$state ): void {
+
+		if( $state['proc'] !== null )
+			return;
+
+		$state['proc'] = proc_open( [ PHP_BINARY, '-r', $code, $file, $signals. '/'. $name. '-ready', $signals. '/'. $name. '-release' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $state['pipes'] );
+
+		for( $until = microtime( true ) + 60; microtime( true ) < $until && is_file( $signals. '/'. $name. '-ready' ) === false; )
+			usleep( 1000 );
+	};
+
+	$let = static function() use ( $signals, $name, &$state ): bool {
+
+		touch( $signals. '/'. $name. '-release' );
+
+		if( $state['proc'] === null )
+			return false;
+
+		stream_get_contents( $state['pipes'][1] );
+		proc_close( $state['proc'] );
+
+		return true;
+	};
+
+	return [ $take, $let ];
+}
+
+// Which: a language, the agreement to the privacy text
+$kText = 'The text of the held agreement';
+ptBody( $lw, $ls['crm@example.org'], 'crm/settings-save', [ 'privacy_text' => $kText ] );
+$kClient = ptClient( $lw, [ 'company' => 'Kept Co', 'street' => 'Kept Street 1', 'zip' => '80331', 'city' => 'Keptcity', 'country' => 'DE', 'email' => 'kept@client.example' ] );
+[ $kAccount, $kSession ] = ptMember( $lw, $kClient, 'kept.member@client.example', 'Kept', true );
+$kPost = static function( string $uri, array $post, string $when ) use ( $lw, &$kSession, $lFile, $signals ): array {
+
+	[ $take, $let ] = ptTakeFile( $lFile, $signals, 'kept-'. $when );
+	$o = $when === 'after' ? [ 'set' => [ './crm-portal/write/at' => static function( string $place ) use ( $take ): void {
+
+		if( $place === 'kept' )
+			$take();
+	} ] ] : [ 'hook' => static function( array &$a ) use ( $take, $uri ): void {
+		\Nino\Callbacks::registerCallback( $a, '/nino/http/response/POST:/'. $uri, static function() use ( $take ): void {
+			$take();
+		}, 0 );
+	} ];
+	ninoWarnings();
+
+	try {
+		$answer = ptServe( $lw, $kSession, $uri, 'POST', $post, $o );
+	}
+	finally {
+		$started = $let();
+	}
+
+	return [ $answer, ninoWarnings(), $started ];
+};
+$kLocale = static fn(): string => (string) ( ptRows( $lw, 'SELECT locale FROM client_accounts WHERE member_id = :m', [ 'm' => $kAccount['id'] ] )[0]['locale'] ?? '' );
+
+// The language: a lock after the COMMIT finds the language written, and the answer is the redirect with language=saved, with one warning
+[ $kLang, $kLangWarned, $kLangStarted ] = $kPost( '/.crm/portal/language', [ 'locale' => 'en_US' ], 'after' );
+check( 'the form of the language, whose write is committed when a held database stops the read after it, is answered as saved - the redirect with language=saved, not the 503 that says nothing was kept - one warning says that what follows was not done, and the language is in the row',
+	$kLangStarted === true && $kLang[0] === 303 && str_contains( (string) ( $kLang[1]['Location'] ?? '' ), 'language=saved' ) === true && count( $kLangWarned ) === 1 && str_contains( (string) $kLangWarned[0], 'the post was kept' ) === true && $kLocale() === 'en_US' );
+
+// The lock before the first write is the other answer: nothing is written - the language of the row stays - and the answer says it is busy
+[ $kLangFirst, $kLangFirstWarned, $kLangFirstStarted ] = $kPost( '/.crm/portal/language', [ 'locale' => 'de_DE' ], 'before' );
+check( 'the form of the language that meets the held database before it writes is the 503 with Retry-After - the answer that says nothing was kept - and the language is as it was',
+	$kLangFirstStarted === true && $kLangFirst[0] === 503 && ( $kLangFirst[1]['Retry-After'] ?? '' ) === '5' && $kLangFirstWarned === [] && $kLocale() === 'en_US' );
+
+// The agreement to the privacy text: the record is written in the transaction, the step of the gate that follows reads the standing and the settings
+[ $kPrivacy, $kPrivacyWarned, $kPrivacyStarted ] = $kPost( '/.crm/portal/privacy', [ 'shown' => \Nino\Modules\CrmPortal\Privacy::hash( $kText ), 'agree' => '1' ], 'after' );
+$kRecords = static fn(): int => (int) ( ptRows( $lw, 'SELECT COUNT(*) AS n FROM records WHERE client_id = :c AND kind = :k', [ 'c' => $kClient['id'], 'k' => 'privacy' ] )[0]['n'] ?? -1 );
+check( 'the form of the privacy text, whose record is committed when a held database stops the read of the next step after it, is answered as agreed - the redirect with state=agreed, not the 503 that says nothing was kept - one warning says that what follows was not done, and the record of the agreement is in the table',
+	$kPrivacyStarted === true && $kPrivacy[0] === 303 && str_contains( (string) ( $kPrivacy[1]['Location'] ?? '' ), 'state=agreed' ) === true && count( $kPrivacyWarned ) === 1 && str_contains( (string) $kPrivacyWarned[0], 'the post was kept' ) === true && $kRecords() === 1 );
+
+$kClient2 = ptClient( $lw, [ 'company' => 'Kept Two', 'street' => 'Kept Street 2', 'zip' => '80331', 'city' => 'Keptcity', 'country' => 'DE', 'email' => 'kept2@client.example' ] );
+[ , $kSession ] = ptMember( $lw, $kClient2, 'kept2.member@client.example', 'Kept Two', true );
+[ $kPrivacyFirst, $kPrivacyFirstWarned, $kPrivacyFirstStarted ] = $kPost( '/.crm/portal/privacy', [ 'shown' => \Nino\Modules\CrmPortal\Privacy::hash( $kText ), 'agree' => '1' ], 'before' );
+check( 'the form of the privacy text that meets the held database before it writes is the 503 with Retry-After and no record of the client is written',
+	$kPrivacyFirstStarted === true && $kPrivacyFirst[0] === 503 && ( $kPrivacyFirst[1]['Retry-After'] ?? '' ) === '5' && $kPrivacyFirstWarned === [] && (int) ptRows( $lw, 'SELECT COUNT(*) AS n FROM records WHERE client_id = :c', [ 'c' => $kClient2['id'] ] )[0]['n'] === 0 );
+
+// The other routes that write in a transaction of Write::run(): a file that a second process takes after their COMMIT stops no read of theirs that was found (tried at the place with the report and the revocation: the mail they make does not read it there),
+// so the place after the COMMIT throws the failure that a held file gives, and the route is answered as the page of its form is where the write is kept. Each answer is the one the route gives with no lock, one warning says that what follows was not done, and the write stands
+$kBusy = static function(): \PDOException {
+
+	$e = new \PDOException( 'database is locked' );
+	$e->errorInfo = [ 'HY000', 5, 'database is locked' ];
+
+	return $e;
+};
+$kThrow = [ './crm-portal/write/at' => static function( string $place ) use ( $kBusy ): void {
+
+	if( $place === 'kept' )
+		throw $kBusy();
+} ];
+ptBody( $lw, $ls['crm@example.org'], 'crm/settings-save', [ 'portal_message' => 'A message that is put away', 'consent_social' => 'I allow the use of the work for references.' ] );
+$kCases = [];
+
+foreach( [ 'welcome', 'dismiss', 'problem', 'revoke', 'login', 'code', 'devices' ] as $kCase ) {
+
+	$kOwn = ptClient( $lw, [ 'company' => 'Kept '. $kCase, 'street' => 'Kept Street 9', 'zip' => '80331', 'city' => 'Keptcity', 'country' => 'DE', 'email' => $kCase. '.kept@client.example' ] );
+	[ $kOwnAccount, $kOwnSession ] = ptMember( $lw, $kOwn, $kCase. '.kept.member@client.example', 'Kept '. $kCase, true );
+	ptServe( $lw, $kOwnSession, '/.crm/portal/privacy', 'POST', [ 'shown' => \Nino\Modules\CrmPortal\Privacy::hash( $kText ), 'agree' => '1' ] );
+	ptFresh( $lw );
+	$kPostData = [ 'welcome' => [], 'problem' => [ 'text' => 'A report that is kept when the file is held' ], 'login' => [ 'email' => 'kept.new@client.example' ], 'devices' => [] ][$kCase] ?? [];
+
+	if( $kCase === 'dismiss' )
+		$kPostData = [ 'sha256' => (string) ptAsk( $lw, static fn( array &$a ): string => (string) ( \Nino\Modules\CrmPortal\Message::current( $a, $kOwn )[0]['sha256'] ?? '' ) ) ];
+
+	// The second step of the sign-in address: the code goes to the new address, the one mail the transport takes
+	if( $kCase === 'code' ) {
+		$GLOBALS['ptLet'] = [ 'kept.code@client.example' ];
+		$GLOBALS['ptMails'] = [];
+		$GLOBALS['ptHold'] = true;
+		ptServe( $lw, $kOwnSession, '/.crm/portal/address', 'POST', [ 'email' => 'kept.code@client.example' ] );
+		$kSent = array_values( array_filter( $GLOBALS['ptMails'], static fn( array $mail ): bool => $mail['to'] === 'kept.code@client.example' ) )[0] ?? [];
+		$kPostData = [ 'code' => preg_match( '~>\s*([0-9]{3} [0-9]{3})\s*</p>~', (string) ( $kSent['body'] ?? '' ), $kFound ) === 1 ? str_replace( ' ', '', $kFound[1] ) : '' ];
+		$GLOBALS['ptHold'] = false;
+		$GLOBALS['ptLet'] = [];
+		ptFresh( $lw );
+	}
+
+	if( $kCase === 'revoke' ) {
+		$kGiven = ptAsk( $lw, static function( array &$a ) use ( $kOwn, $kOwnAccount, $kCase ): array|string {
+
+			$pdo = \Nino\Modules\Crm\Db::pdo( $a );
+			$pdo->exec( 'BEGIN IMMEDIATE' );
+			$made = \Nino\Modules\CrmPortal\Consent::give( $a, $pdo, $kOwn, [ 'id' => $kOwnAccount['id'], 'email' => $kCase. '.kept.member@client.example', 'name' => 'Kept' ], 'social', '', [ 'ip' => '127.0.0.1', 'agent' => 'Smoke/1.0 (Test)' ] );
+			$pdo->exec( is_array( $made ) === true ? 'COMMIT' : 'ROLLBACK' );
+
+			return $made;
+		} );
+		$kPostData = [ 'id' => (string) ( is_array( $kGiven ) === true ? $kGiven['id'] : 0 ) ];
+		ptFresh( $lw );
+	}
+
+	ninoWarnings();
+	$kUri = [ 'welcome' => '/.crm/portal/welcome', 'dismiss' => '/.crm/portal/message/dismiss', 'problem' => '/.crm/portal/problem', 'revoke' => '/.crm/portal/consent/revoke', 'login' => '/.crm/portal/address', 'code' => '/.crm/portal/address/code', 'devices' => '/.crm/portal/devices' ][$kCase];
+	$kAnswer = ptServe( $lw, $kOwnSession, $kUri, 'POST', $kPostData, [ 'set' => $kThrow ] );
+	$kCases[$kCase] = [ $kAnswer[0], (string) ( $kAnswer[1]['Location'] ?? '' ), count( ninoWarnings() ), $kOwn, $kOwnAccount ];
+}
+
+$kWritten = static fn( string $table, string $by, mixed $value ): int => (int) ptRows( $lw, 'SELECT COUNT(*) AS n FROM '. $table. ' WHERE '. $by. ' = :v', [ 'v' => $value ] )[0]['n'];
+$kRevocations = (int) ptRows( $lw, 'SELECT COUNT(*) AS n FROM records WHERE client_id = :c AND kind = :k', [ 'c' => $kCases['revoke'][3]['id'], 'k' => 'revocation' ] )[0]['n'];
+check( 'the welcome and the message put away, whose write is committed when a held database stops what follows, are answered as the page they came from - the redirect to the start page, not the 503 that says nothing was kept - with one warning each, and the message is put away',
+	$kCases['welcome'][0] === 303 && $kCases['welcome'][1] === '/portal' && $kCases['welcome'][2] === 1 && $kCases['dismiss'][0] === 303 && $kCases['dismiss'][1] === '/portal' && $kCases['dismiss'][2] === 1 && $kWritten( 'portal_dismissals', 'member_id', $kCases['dismiss'][4]['id'] ) === 1 );
+check( 'the report of a problem and the revocation of a consent, whose write is committed when a held database stops what follows, are answered as sent and as kept with no mail - the redirects with state=problem-sent and state=nomail - with one warning each, and the report and the revocation are in their tables',
+	$kCases['problem'][0] === 303 && $kCases['problem'][1] === '/portal?state=problem-sent' && $kCases['problem'][2] === 1 && $kWritten( 'portal_problems', 'client_id', $kCases['problem'][3]['id'] ) === 1
+	&& $kCases['revoke'][0] === 303 && str_contains( $kCases['revoke'][1], 'state=nomail' ) === true && $kCases['revoke'][2] === 1 && $kRevocations === 1 );
+check( 'the two steps of the sign-in address and the sign-out of the devices, whose step is done when a held database stops what follows, are answered with their own pages - login=code, state=login-changed, state=devices - with one warning each',
+	$kCases['login'][0] === 303 && str_contains( $kCases['login'][1], 'login=code' ) === true && $kCases['login'][2] === 1 && $kCases['code'][0] === 303 && str_contains( $kCases['code'][1], 'state=login-changed' ) === true && $kCases['code'][2] === 1 && $kCases['devices'][0] === 303 && str_contains( $kCases['devices'][1], 'state=devices' ) === true && $kCases['devices'][2] === 1 );
 
 // A failure of the database that is no lock is no busy database: the lock of another process is the one that is answered 503 - a table that is gone, a key that is refused, a text that is no failure are not
 check( 'only the lock of another process is a busy database: the codes busy and locked of SQLite are, and the extended codes of them (busy recovery, busy snapshot, locked in a shared cache) are the code they extend, a failure of the database with another code - an extended code of another primary code among them -, a failure that is no failure of the database and one that has no code are not', ( static function(): bool {

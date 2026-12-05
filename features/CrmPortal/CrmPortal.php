@@ -99,17 +99,23 @@ namespace Nino\Modules {
 			\Nino\Modules\Crm\Surface\Scripts::add( $appData, 'crm-portal.js', __DIR__. '/Surface/assets/crm-portal.js', $package );
 			\Nino\Modules\Crm\Surface\Data::add( $appData, [ Surface::class, 'data' ], $package );
 
-			// The forms of the portal post to the routes below /.crm/portal/: each answers a signed-in member of a client, and a token that is not the session's with a redirect
+			// The forms of the portal post to the routes below /.crm/portal/: each answers a signed-in member of a client, and a token that is not the session's with a redirect. Each route names the answer it gives where a lock stops it after its write: the answer
+			// it gives with no lock, for the state of a form that was saved
 			foreach( [
-				Privacy::ROUTE => [ Privacy::class, 'callbackAgree' ], Profile::ROUTE => [ Profile::class, 'callbackSave' ], Profile::ROUTE_LOGIN => [ Profile::class, 'callbackLogin' ],
-				Profile::ROUTE_CODE => [ Profile::class, 'callbackCode' ], Profile::ROUTE_DEVICES => [ Profile::class, 'callbackDevices' ], Language::ROUTE => [ Language::class, 'callbackSave' ],
-				Consent::ROUTE => [ Consent::class, 'callbackRevoke' ], Message::ROUTE => [ Message::class, 'callbackDismiss' ], Problem::ROUTE => [ Problem::class, 'callbackProblem' ],
-				Welcome::ROUTE => [ Welcome::class, 'callbackWelcomed' ],
-			] as $route => $callback ) {
+				Privacy::ROUTE => [ [ Privacy::class, 'callbackAgree' ], [ Privacy::class, 'kept' ] ], Profile::ROUTE => [ [ Profile::class, 'callbackSave' ], [ Profile::class, 'keptData' ] ],
+				Profile::ROUTE_LOGIN => [ [ Profile::class, 'callbackLogin' ], [ Profile::class, 'keptLogin' ] ], Profile::ROUTE_CODE => [ [ Profile::class, 'callbackCode' ], [ Profile::class, 'keptCode' ] ],
+				Profile::ROUTE_DEVICES => [ [ Profile::class, 'callbackDevices' ], [ Profile::class, 'keptDevices' ] ], Language::ROUTE => [ [ Language::class, 'callbackSave' ], [ Language::class, 'kept' ] ],
+				Consent::ROUTE => [ [ Consent::class, 'callbackRevoke' ], [ Consent::class, 'kept' ] ], Message::ROUTE => [ [ Message::class, 'callbackDismiss' ], [ Message::class, 'kept' ] ],
+				Problem::ROUTE => [ [ Problem::class, 'callbackProblem' ], [ Problem::class, 'kept' ] ], Welcome::ROUTE => [ [ Welcome::class, 'callbackWelcomed' ], [ Welcome::class, 'kept' ] ],
+			] as $route => [ $callback, $kept ] ) {
 				$appData['/nino/http/routes']['POST:/'. $route] = [ 'uri' => $route ];
 
-				// A route that cannot even look at the account because another process holds the database answers that it is busy - never 500, never 404 - and nothing was written: the look is the first thing each route does
-				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/POST:/'. $route, static function( array &$appData, array &$request ) use ( $callback ): void {
+				// A route that cannot even look at the account because another process holds the database answers that it is busy - never 500, never 404 - and nothing was written: the look is the first thing each route does, and the lock is
+				// thrown before the write begins. A lock that comes after the COMMIT of a write transaction (Write::run() says so in Write::KEPT: the language is read back after it is written, the next step of the gate is looked up after the agreement
+				// is kept) finds the form kept, and is answered as the form answers where it was saved, with a warning that what follows was not done - never "has kept nothing of this"
+				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/POST:/'. $route, static function( array &$appData, array &$request ) use ( $callback, $kept ): void {
+
+					unset( $appData[Write::KEPT] );
 
 					try {
 						$callback( $appData, $request );
@@ -118,6 +124,13 @@ namespace Nino\Modules {
 
 						if( Write::busy( $e ) === false )
 							throw $e;
+
+						if( ( $appData[Write::KEPT] ?? false ) === true ) {
+							trigger_error( 'CrmPortal: the post was kept, the database was held for what follows', E_USER_WARNING );
+							$kept( $appData, $request );
+
+							return;
+						}
 
 						Gate::busy( $appData, $request );
 					}

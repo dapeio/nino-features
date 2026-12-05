@@ -299,5 +299,20 @@ namespace Nino\Modules\CrmPortal {
 
 			Gate::redirect( $appData, $request, $page );
 		}
+
+		/**
+		 *	The answer of the form where a lock stops what follows the write of the time: the redirect to the page the member came from, as callbackWelcomed() answers it, and the time is written
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function kept( array &$appData, array &$request ): void {
+
+			$onward = Gate::onward( $appData, $_POST['page'] ?? null );
+
+			Gate::redirect( $appData, $request, $onward === '' ? Pages::base( $appData ) : $onward );
+		}
 	}
 }

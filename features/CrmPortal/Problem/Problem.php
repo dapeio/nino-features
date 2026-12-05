@@ -136,9 +136,7 @@ namespace Nino\Modules\CrmPortal {
 			$page = self::without( Gate::onward( $appData, $_POST['page'] ?? null ) );
 			$to = static function( string $state ) use ( &$appData, $page ): string {
 
-				$back = $page === '' ? Pages::base( $appData ) : $page;
-
-				return $back === '' ? '' : Gate::withState( $back, $state );
+				return self::to( $appData, $page, $state );
 			};
 
 			if( \Nino\Csrf::blocked( $request ) === true ) {
@@ -216,6 +214,35 @@ namespace Nino\Modules\CrmPortal {
 			Mail::problem( $appData, $client, [ 'member_name' => (string) $member['name'], 'member_email' => (string) $member['email'] ], $text, $where, $agent, $at, $row, true );
 
 			Gate::redirect( $appData, $request, $to( 'problem-sent' ) );
+		}
+
+		/**
+		 *	The page a state of the form is told on: the page the report was written on, or the start page of the portal
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$page					As without() has it; '' for none
+		 *	@param		string		$state				The value of ?state=
+		 *
+		 *	@return 	string										A path of the portal with the state; '' where the portal has no start page
+		 */
+		private static function to( array &$appData, string $page, string $state ): string {
+
+			$back = $page === '' ? Pages::base( $appData ) : $page;
+
+			return $back === '' ? '' : Gate::withState( $back, $state );
+		}
+
+		/**
+		 *	The answer of the form where a lock stops what follows the write of the report - the mail to the owner: the report is kept and the client is told so, as callbackProblem() answers it where the mail does not go out
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function kept( array &$appData, array &$request ): void {
+
+			Gate::redirect( $appData, $request, self::to( $appData, self::without( Gate::onward( $appData, $_POST['page'] ?? null ) ), 'problem-sent' ) );
 		}
 
 		/**

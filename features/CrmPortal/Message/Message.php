@@ -238,6 +238,21 @@ namespace Nino\Modules\CrmPortal {
 		}
 
 		/**
+		 *	The answer of the form where a lock stops what follows the write of the sum: the redirect to the page the member came from, as callbackDismiss() answers it, and the message is put away
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function kept( array &$appData, array &$request ): void {
+
+			$onward = Gate::onward( $appData, $_POST['next'] ?? null );
+
+			Gate::redirect( $appData, $request, $onward === '' ? Pages::base( $appData ) : $onward );
+		}
+
+		/**
 		 *	The messages the accounts of a client put away, in the transaction of the deletion of a client
 		 *
 		 *	@param		callable	$run					( string $sql, array $params = [] ): int, a statement of the transaction

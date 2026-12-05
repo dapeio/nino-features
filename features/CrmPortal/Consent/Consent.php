@@ -184,6 +184,11 @@ namespace Nino\Modules\CrmPortal {
 				} );
 			}
 			catch( \PDOException $e ) {
+
+				// A failure after the COMMIT - what Write::run() reads once the revocation is kept - is no failed write: the route answers it as the revocation that is kept (CrmPortal::init())
+				if( ( $appData[Write::KEPT] ?? false ) === true )
+					throw $e;
+
 				return 'write';
 			}
 
@@ -238,6 +243,19 @@ namespace Nino\Modules\CrmPortal {
 			// The page promises nothing about the mail to the owner except that the revocation is kept; it says so where the mail did not go out
 			$mailed = Mail::revoked( $appData, $record, $client, true );
 			self::redirect( $appData, $request, is_int( $mailed ) === true && $mailed > 0 ? 'revoked' : 'nomail' );
+		}
+
+		/**
+		 *	The answer of the form where a lock stops what follows the revocation - the mail to the owner: the revocation is kept and the mail is not made, which is ?state=nomail, as callbackRevoke() answers it where the mail did not go out
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function kept( array &$appData, array &$request ): void {
+
+			self::redirect( $appData, $request, 'nomail' );
 		}
 
 		/**

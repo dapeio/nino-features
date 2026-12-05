@@ -167,6 +167,8 @@ namespace Nino\Modules\CrmPortal {
 					return;
 				}
 
+				// "Nothing of this was kept" is the sentence of the data of the client: a lock that stops Clients::change() - or the look before it - leaves them as they were. What may stand is the row of the key of the mail to the owner that Mail::keepIn()
+				// wrote before (a mark of the mail in portal_state, which runs out, and no datum of the client): the sentence does not speak of it
 				Gate::busy( $appData, $request );
 
 				return;
@@ -454,6 +456,58 @@ namespace Nino\Modules\CrmPortal {
 			$kept = (array) \Nino\Runtime::getSessionValue( $appData, self::KEPT, [] );
 			$kept['email'] = mb_substr( (string) preg_replace( '/[\x00-\x1F\x7F]+/', ' ', $_POST['email'] ), 0, 254, 'UTF-8' );
 			\Nino\Runtime::setSessionValue( $appData, self::KEPT, $kept );
+		}
+
+		/**
+		 *	The answer of the form of the data where a lock stops what follows the write of the data: the redirect with ?state=saved and the page the member wanted, as callbackSave() answers it, and the data are written
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function keptData( array &$appData, array &$request ): void {
+
+			self::redirect( $appData, $request, 'saved', Gate::onward( $appData, $_POST['next'] ?? null ) );
+		}
+
+		/**
+		 *	The answer of the first step of the sign-in address where a lock stops what follows the question for the code: the second step, which is what callbackLogin() answers for a code that is on its way
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function keptLogin( array &$appData, array &$request ): void {
+
+			self::redirect( $appData, $request, '', '', '', '', '', 'code' );
+		}
+
+		/**
+		 *	The answer of the second step of the sign-in address where a lock stops what follows the change of the address: ?state=login-changed, as callbackCode() answers it for the code that was right, and the address is changed
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function keptCode( array &$appData, array &$request ): void {
+
+			self::redirect( $appData, $request, 'login-changed' );
+		}
+
+		/**
+		 *	The answer of the button of the devices where a lock stops what follows the sign-out of the other devices: ?state=devices, as callbackDevices() answers it, and the devices are signed out
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function keptDevices( array &$appData, array &$request ): void {
+
+			self::redirect( $appData, $request, 'devices' );
 		}
 
 		/**

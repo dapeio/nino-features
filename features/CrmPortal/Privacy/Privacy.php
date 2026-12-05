@@ -265,6 +265,19 @@ namespace Nino\Modules\CrmPortal {
 		}
 
 		/**
+		 *	The answer of the form where a lock stops what follows the record of the agreement - the look at the next step of the gate: the page of the form with ?state=agreed and the page the member wanted, as callbackAgree() answers it where no step is pending, and the agreement is kept
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function kept( array &$appData, array &$request ): void {
+
+			self::redirect( $appData, $request, 'agreed', Gate::onward( $appData, $_POST['next'] ?? null ) );
+		}
+
+		/**
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
 		 *	@param		string		$state				One of STATES

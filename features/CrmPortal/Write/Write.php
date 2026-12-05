@@ -30,7 +30,7 @@ namespace Nino\Modules\CrmPortal {
 	 *
 	 *								The cost: while the transaction is open every other writer of the CRM waits for it, up to the time the connection waits for a lock (five seconds, Db::BUSY). What the one that waited answers is the answer of a busy
 	 *								database and never "there is none": a deletion of a client 503 crm_busy with Retry-After, an action of the owner of the portal (Accounts\Api) 503 crm_busy_unsure with Retry-After where it writes, a form of the portal (asAccount()) 503 with Retry-After and the
-	 *								words that the portal is busy and the post is to be sent once more (the word form/busy of the project, in the language of the request) - nothing is written, and the form keeps nothing of what was typed, as it keeps nothing of a refused post. The steps that make or move an account of
+	 *								words that the portal is busy and the post is to be sent once more (the word form/busy of the project, in the language of the request) - nothing is written, and the form keeps nothing of what was typed, as it keeps nothing of a refused post. A lock that comes after the COMMIT of the step stops what the route reads next, and the route answers as for a form that was saved (KEPT, CrmPortal::init()). The steps that make or move an account of
 	 *								Members run in it, so a lock of the file of Members that somebody holds for long holds the whole CRM's writers; the locks are taken in the one order - the database first, then the file of Members - and no code of
 	 *								the package or of Members takes them the other way round, so the two do not wait for each other.
 	 *
@@ -43,6 +43,9 @@ namespace Nino\Modules\CrmPortal {
 
 		/**	The key in the app data of whether the transaction of run() that is open at the moment is one of a step that only looks ($writes false): a mail that is made in it does not lose its answer to a row that cannot be written	*/
 		public const string LOOKS = './crm-portal/write/looks';
+
+		/**	The key in the app data of whether a transaction of run() has kept its step in this request - the COMMIT went through, or the step is one that only looks and its answer stands -: a lock that stops a read after that finds the form kept, and the answer of the route is the one of a form that was saved (CrmPortal::init()). It is cleared before each form is run and set by run() once no transaction of it is open	*/
+		public const string KEPT = './crm-portal/write/kept';
 
 		/**
 		 *	Run a step in a write transaction
@@ -76,6 +79,17 @@ namespace Nino\Modules\CrmPortal {
 				// A transaction that did not commit takes the mails that waited for it with it - but not one whose answer stands (attempt()): what it did in Members is done, and its mails go on
 				if( $committed === false && $stood === false )
 					Mail::discard( $appData );
+			}
+
+			// What the request reads from here on - the mails that wait, the account, the next step of the gate - finds the step kept, and a lock that stops one of those reads is answered as that: the route asks for this
+			if( ( $committed === true || $stood === true ) && (int) $appData[self::OPEN] === 0 ) {
+				$appData[self::KEPT] = true;
+
+				// For the suites: a closure in the app data is told the place before the reads that follow the COMMIT, and a process of its own can take the file there
+				$at = $appData['./crm-portal/write/at'] ?? null;
+
+				if( $at instanceof \Closure )
+					$at( 'kept' );
 			}
 
 			// The rows of the keys that went back with a COMMIT that was refused for a step that only looks, and the rows that such a step could not write, are written in a transaction of their own
@@ -193,7 +207,7 @@ namespace Nino\Modules\CrmPortal {
 		/**
 		 *	The write of a form of the portal for the account of a client, with the answer of the two things that can stop it said here and nowhere else: where the account is not the account of this client the answer is the 404 of a client that
 		 *	is not there, and where the database is held by another process longer than the connection waits it is the 503 with Retry-After - the one true answer for a form, which asks for another try. Nothing is written for either: the lock is
-		 *	not got before the step begins, so nothing of the step is done, in Members as well - and a step that only looks and does its work in Members ($writes false) is answered with its own answer where its transaction ends in a failure after the step. Another failure of the database goes on to the caller
+		 *	not got before the step begins, so nothing of the step is done, in Members as well. A lock that stops a read after the COMMIT of the step is neither: it is thrown to the route, which answers as for a form that was saved (KEPT) - and a step that only looks and does its work in Members ($writes false) is answered with its own answer where its transaction ends in a failure after the step. Another failure of the database goes on to the caller
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -212,7 +226,8 @@ namespace Nino\Modules\CrmPortal {
 			}
 			catch( \PDOException $e ) {
 
-				if( self::busy( $e ) === false )
+				// A lock that stops a read after the COMMIT finds the step kept: it is the route's to answer (CrmPortal::init()), and "nothing was written" is not true of it
+				if( self::busy( $e ) === false || ( $appData[self::KEPT] ?? false ) === true )
 					throw $e;
 
 				Gate::busy( $appData, $request );
