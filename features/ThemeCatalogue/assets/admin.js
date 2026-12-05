@@ -28,6 +28,15 @@
  *							the held file. Download takes a theme of the own themes through a hidden frame
  *							that is read back, so that a refusal is said in words; Delete is a destructive
  *							question. The working theme has no button of these.
+ *
+ *							For an account that holds the right of the Features panel as well - the list says
+ *							so - there is the button "From the catalogue" beside the file field: the
+ *							catalogue on the net is read when it is pressed, and its themes are shown in a
+ *							dialog as cards, each with its picture, its state and what it comes with. Install
+ *							and Update are a question of the weight of a change that places features (the
+ *							features it asks for are listed in it); a catalogue that cannot be read is said
+ *							as a sentence over the list and no dialog opens. An installed theme has Delete
+ *							beside Activate, a destructive question, and never the working theme.
  */
 
 ( function(wn,dc) {
@@ -297,6 +306,23 @@
 		return field.el;
 	};
 
+	// What stands above the list: the choice of a theme file and, for an account that may place packages, the button of the catalogue on the net
+	const tools = function( data, panel ) {
+
+		const row = el( 'div', 'theme-catalogue-tools' );
+
+		row.appendChild( chooser( data, panel ) );
+
+		if( data.catalogue === true ) {
+
+			const button = Nino.adminUi.button( t('/_admin/theme-catalogue/net/button'), function() { offers( panel, button ) }, { kind : 'secondary' } );
+
+			row.appendChild( button );
+		}
+
+		return row;
+	};
+
 	// Download: a form post into a hidden frame, so that the browser saves the file the server answers with; a refusal is a json body that loads into the frame and is read back and said
 	const download = function( theme, panel ) {
 
@@ -408,6 +434,218 @@
 		} );
 	};
 
+	// Lines of text under the name of a card, before its buttons: the version and the licence, or what a theme of the catalogue comes with
+	const describe = function( list, lines ) {
+
+		lines.forEach( function( set, at ) {
+
+			const card = list.children[at].children[0];
+			const actions = card.children[card.children.length - 1];
+
+			set.forEach( function( line ) { card.insertBefore( el( 'p', 'theme-catalogue-meta', line ), actions.className === 'nino-admin-cards-actions' ? actions : null ) } );
+		} );
+	};
+
+	// Delete an installed theme: its folder below the packages of the project, and it cannot be taken back - but it can be installed from the catalogue once more
+	const removeInstalled = function( theme, panel ) {
+
+		const name = theme.name !== '' ? theme.name : theme.key;
+
+		Nino.adminUi.confirm( 'destructive', {
+			title		: t('/_admin/theme-catalogue/delete/title'),
+			message	: Nino.adminUi.format( t('/_admin/theme-catalogue/net/remove/message'), name ),
+			yes			: t('/_admin/common/label/delete'),
+			no			: t('/_admin/common/label/cancel'),
+			kind		: 'danger',
+			visitors	: false,
+			onChoose : function( ok ) {
+
+				if( ok !== true )
+					return;
+
+				panel.call( 'remove', { key : theme.key }, function( status, response ) {
+
+					// A theme that is gone already is gone from the list too: it is drawn anew whatever the answer was
+					if( status !== 200 ) {
+						panel.reload( function() { refused( panel, status, response, '/_admin/theme-catalogue/net/error/remove' ) } );
+						return;
+					}
+
+					panel.reload( function() { Nino.adminUi.say( Nino.adminUi.format( t('/_admin/theme-catalogue/net/remove/done'), name ) ) } );
+				} );
+			},
+		} );
+	};
+
+	// Install a theme of the catalogue, or update the one that is installed: the question lists the features that come with it. The dialog of the offers is closed when it is
+	// answered, the list is drawn anew whatever the answer was - a theme may be placed where a feature it asks for could not be switched on -, and what was done is said
+	const install = function( offer, panel, held, opener ) {
+
+		const update = offer.state === 'upgrade';
+		const name = offer.name !== '' ? offer.name : offer.key;
+		const kind = update === true ? 'update' : 'install';
+
+		Nino.adminUi.confirm( 'big', {
+			title		: t('/_admin/theme-catalogue/net/'+ kind+ '/title'),
+			message	: Nino.adminUi.format( t('/_admin/theme-catalogue/net/'+ kind+ '/message'), name, offer.version ),
+			details	: offer.names.length > 0 ? [ { title : t('/_admin/theme-catalogue/net/install/features'), lines : offer.names } ] : [],
+			yes			: t('/_admin/theme-catalogue/net/'+ kind),
+			no			: t('/_admin/common/label/cancel'),
+			opener	: opener,
+			nested	: true,
+			onChoose : function( ok ) {
+
+				if( ok !== true )
+					return;
+
+				if( held.handle !== null )
+					held.handle.close( 'close' );
+
+				panel.call( 'install', { key : offer.key, version : offer.version, features : offer.features }, function( status, response ) {
+
+					if( status !== 200 ) {
+						panel.reload( function() { refused( panel, status, response, '/_admin/theme-catalogue/net/error/install' ) } );
+						return;
+					}
+
+					panel.reload( function() {
+
+						const done = response.updated === true
+							? Nino.adminUi.format( t('/_admin/theme-catalogue/net/update/done'), response.name, response.version )
+							: Nino.adminUi.format( t('/_admin/theme-catalogue/net/install/done'), response.name, response.version );
+						const others = response.switchedOn.filter( function( feature ) { return feature.key !== offer.key } ).map( function( feature ) { return feature.name } );
+
+						Nino.adminUi.say( others.length > 0 ? done+ ' '+ Nino.adminUi.format( t('/_admin/theme-catalogue/net/install/switched'), others.join(', ') ) : done );
+					} );
+				} );
+			},
+		} );
+	};
+
+	// The lines under the name of an offer: its version, what is installed, what it comes with and what stands in the way
+	const offerLines = function( offer ) {
+
+		const lines = [ Nino.adminUi.format( t('/_admin/theme-catalogue/version'), offer.version ) ];
+
+		if( offer.local !== '' )
+			lines.push( Nino.adminUi.format( t('/_admin/theme-catalogue/net/local'), offer.local ) );
+
+		if( offer.description !== '' )
+			lines.push( offer.description );
+
+		if( offer.features.length > 0 )
+			lines.push( Nino.adminUi.format( t('/_admin/theme-catalogue/net/features'), offer.names.join(', ') ) );
+
+		if( offer.fonts.length > 0 )
+			lines.push( Nino.adminUi.format( t('/_admin/theme-catalogue/net/fonts'), offer.fonts.join(', ') ) );
+
+		if( offer.blocked.length > 0 )
+			lines.push( Nino.adminUi.format( t('/_admin/theme-catalogue/net/blocked'), offer.blocked.join(', ') ) );
+
+		if( offer.fits === false )
+			lines.push( Nino.adminUi.format( t('/_admin/theme-catalogue/net/nino'), offer.nino ) );
+
+		return lines;
+	};
+
+	// The pictures of the offers that have one, asked for one after the other while the dialog is open: a request goes out when the one before has come back
+	const askOffers = function( panel, queue, held ) {
+
+		if( held.closed === true || queue.length === 0 )
+			return;
+
+		const next = queue.shift();
+
+		panel.call( 'offer-picture', { key : next.offer.key }, function( status, response ) {
+
+			if( held.closed === true )
+				return;
+
+			if( status === 200 && response !== null && typeof response === 'object' && typeof response.picture === 'string' && PICTURE.test( response.picture ) === true )
+				place( next.holder, response.picture );
+
+			askOffers( panel, queue, held );
+		} );
+	};
+
+	// The dialog of what the catalogue offers: a card for each theme with its picture or the name on a neutral surface; Install or Update where the theme can be had
+	const offersDialog = function( offers, panel, opener ) {
+
+		const held = { handle : null, closed : false };
+		const queue = [];
+		const body = el( 'div', 'theme-catalogue-offers' );
+
+		if( offers.length === 0 )
+			body.appendChild( Nino.adminUi.emptyState( t('/_admin/theme-catalogue/net/empty') ) );
+		else {
+
+			const items = offers.map( function( offer ) {
+
+				const holder = el( 'div', 'theme-catalogue-picture' );
+				const actions = [];
+
+				holder.appendChild( surface( offer ) );
+
+				// The picture comes after the dialog is drawn, one request for each theme that has one
+				if( offer.picture === true )
+					queue.push( { offer : offer, holder : holder } );
+
+				// A theme that is there in this version, or that cannot be had here, has no button
+				if( offer.state === 'available' || offer.state === 'upgrade' ) {
+
+					const button = Nino.adminUi.button( t( '/_admin/theme-catalogue/net/'+ ( offer.state === 'upgrade' ? 'update' : 'install' ) ), function() { install( offer, panel, held, button ) }, { kind : 'secondary', small : true } );
+
+					actions.push( button );
+				}
+
+				return {
+					key			: offer.key,
+					title		: offer.name !== '' ? offer.name+ ' · '+ offer.key : offer.key,
+					picture	: holder,
+					badges	: [ { text : t( '/_admin/theme-catalogue/net/state/'+ offer.state ), state : offer.state === 'current' ? 'ok' : undefined } ],
+					actions	: actions,
+				};
+			} );
+
+			const list = Nino.adminUi.cards( items, { label : t('/_admin/theme-catalogue/net/title') } );
+
+			describe( list, offers.map( offerLines ) );
+			body.appendChild( list );
+		}
+
+		Nino.adminUi.choiceDialog( {
+			title		: t('/_admin/theme-catalogue/net/title'),
+			message	: t('/_admin/theme-catalogue/net/title'),
+			content	: body,
+			size		: 'wide',
+			opener	: opener,
+			choices	: [ { value : 'close', label : t('/_admin/common/label/close'), kind : 'secondary' } ],
+			onOpen	: function( handle ) { held.handle = handle },
+			onChoose : function() { held.closed = true },
+		} );
+
+		askOffers( panel, queue, held );
+	};
+
+	// The catalogue on the net is read when the button is pressed - two requests of the server, which believes what is signed - and what it offers is shown; a catalogue that is off or cannot be read is a sentence over the list
+	const offers = function( panel, button ) {
+
+		button.disabled = true;
+		Nino.adminUi.say( t('/_admin/theme-catalogue/net/reading') );
+
+		panel.call( 'offers', {}, function( status, response ) {
+
+			button.disabled = false;
+
+			if( status !== 200 || response === null || typeof response !== 'object' || Array.isArray( response.offers ) === false ) {
+				refused( panel, status, response, '/_admin/theme-catalogue/net/error/offers' );
+				return;
+			}
+
+			offersDialog( response.offers, panel, button );
+		} );
+	};
+
 	// The cards: each with its picture or the neutral surface, the name with the key beside it as the title, and the working mark and the origin as badges, the version and the licence as the text under them - the working theme has no Activate and no Delete; a theme of the own themes has Download and Delete beside Activate.
 	// The queue is what is left to ask for: the cards that have a picture and have not got it
 	const cards = function( data, panel, queue ) {
@@ -435,6 +673,10 @@
 			if( theme.kind === 'own' && theme.working === false )
 				actions.push( Nino.adminUi.button( t('/_admin/common/label/delete'), function() { remove( theme, panel ) }, { kind : 'danger', small : true } ) );
 
+			// An installed theme is taken away by the right that places packages, which the list says the account has; the working theme has no Delete
+			if( theme.kind === 'installed' && theme.working === false && data.catalogue === true )
+				actions.push( Nino.adminUi.button( t('/_admin/common/label/delete'), function() { removeInstalled( theme, panel ) }, { kind : 'danger', small : true } ) );
+
 			if( known !== undefined )
 				place( holder, known );
 			else {
@@ -450,14 +692,9 @@
 		const list = Nino.adminUi.cards( items, { label : t('/_admin/theme-catalogue/list') } );
 
 		// The version and the licence are the text of the card, between its name and its button: the line of the name has room for the two badges only
-		data.stock.forEach( function( theme, at ) {
-
-			const card = list.children[at].children[0];
-			const meta = el( 'p', 'theme-catalogue-meta', Nino.adminUi.format( t('/_admin/theme-catalogue/version'), theme.version )+ ( theme.license !== '' ? ' \u00b7 '+ Nino.adminUi.format( t('/_admin/theme-catalogue/license'), theme.license ) : '' ) );
-			const actions = card.children[card.children.length - 1];
-
-			card.insertBefore( meta, actions.className === 'nino-admin-cards-actions' ? actions : null );
-		} );
+		describe( list, data.stock.map( function( theme ) {
+			return [ Nino.adminUi.format( t('/_admin/theme-catalogue/version'), theme.version )+ ( theme.license !== '' ? ' \u00b7 '+ Nino.adminUi.format( t('/_admin/theme-catalogue/license'), theme.license ) : '' ) ];
+		} ) );
 
 		return list;
 	};
@@ -483,7 +720,7 @@
 			// Where the notices of Theme's hard change go: its helpers look for this mark where the screen has no body of the Theme panel
 			body.dataset.notices = '';
 			mount.appendChild( body );
-			body.appendChild( chooser( data, panel ) );
+			body.appendChild( tools( data, panel ) );
 
 			// The mode is told to the bar of the workbench after every answer that has it, as the Theme panel does
 			hard().tell( data.mode );

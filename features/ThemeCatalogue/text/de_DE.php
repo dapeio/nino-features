@@ -57,4 +57,42 @@ return [
 	'[[/_admin/theme-catalogue/no-theme]]'	=> 'Diese Website ist noch keine Theme-Website. Ein Theme lässt sich aktivieren, sobald die Website umgestiegen ist.',
 	'[[/_admin/theme-catalogue/no-theme/link]]'	=> 'Zum Umstieg im Panel Theme',
 	'[[/_admin/error/theme-catalogue_no_theme]]'	=> 'Diese Website ist noch keine Theme-Website. Steige zuerst im Panel Theme um. Nichts wurde geändert.',
+
+	// The catalogue on the net: the button above the list, the dialog with what it offers, and what is said of an offer
+	'[[/_admin/theme-catalogue/net/button]]'	=> 'Aus dem Katalog',
+	'[[/_admin/theme-catalogue/net/reading]]'	=> 'Der Katalog wird gelesen.',
+	'[[/_admin/theme-catalogue/net/title]]'	=> 'Themes des Katalogs',
+	'[[/_admin/theme-catalogue/net/empty]]'	=> 'Der Katalog bietet keine Themes an.',
+	'[[/_admin/theme-catalogue/net/state/available]]'	=> 'Nicht installiert',
+	'[[/_admin/theme-catalogue/net/state/current]]'	=> 'Installiert',
+	'[[/_admin/theme-catalogue/net/state/upgrade]]'	=> 'Aktualisierung verfügbar',
+	'[[/_admin/theme-catalogue/net/state/incompatible]]'	=> 'Hier nicht installierbar',
+	'[[/_admin/theme-catalogue/net/local]]'	=> 'Installiert: Version %s',
+	'[[/_admin/theme-catalogue/net/features]]'	=> 'Kommt mit den Features: %s',
+	'[[/_admin/theme-catalogue/net/fonts]]'	=> 'Nutzt Schriften, die dieses Projekt nicht hat: %s. Sie werden nicht mit installiert.',
+	'[[/_admin/theme-catalogue/net/blocked]]'	=> 'Braucht Features, die der Katalog nicht liefern kann: %s',
+	'[[/_admin/theme-catalogue/net/nino]]'	=> 'Geschrieben für Nino %s, das dieses Projekt nicht ist.',
+	'[[/_admin/theme-catalogue/net/install]]'	=> 'Installieren',
+	'[[/_admin/theme-catalogue/net/update]]'	=> 'Aktualisieren',
+	'[[/_admin/theme-catalogue/net/install/title]]'	=> 'Theme installieren',
+	'[[/_admin/theme-catalogue/net/update/title]]'	=> 'Theme aktualisieren',
+	'[[/_admin/theme-catalogue/net/install/message]]'	=> 'Das Theme %s, Version %s, wird aus dem Katalog installiert. Die Website bleibt, wie sie ist, bis das Theme aktiviert wird.',
+	'[[/_admin/theme-catalogue/net/update/message]]'	=> 'Das installierte Theme %s wird auf Version %s aktualisiert. Die Website bleibt, wie sie ist, auch wo dieses Theme das Arbeits-Theme ist.',
+	'[[/_admin/theme-catalogue/net/install/features]]'	=> 'Diese Features werden mit installiert und eingeschaltet:',
+	'[[/_admin/theme-catalogue/net/install/done]]'	=> 'Das Theme %s, Version %s, ist installiert.',
+	'[[/_admin/theme-catalogue/net/update/done]]'	=> 'Das Theme %s ist auf Version %s aktualisiert.',
+	'[[/_admin/theme-catalogue/net/install/switched]]'	=> 'Mit eingeschaltet: %s.',
+	'[[/_admin/theme-catalogue/net/error/offers]]'	=> 'Der Katalog konnte nicht gelesen werden.',
+	'[[/_admin/theme-catalogue/net/error/install]]'	=> 'Das Theme konnte nicht installiert werden.',
+	'[[/_admin/theme-catalogue/net/error/remove]]'	=> 'Das Theme konnte nicht gelöscht werden.',
+
+	// An installed theme is deleted from its card
+	'[[/_admin/theme-catalogue/net/remove/message]]'	=> 'Das installierte Theme %s wird samt allen Dateien gelöscht. Das Arbeits-Theme und die Website bleiben, wie sie sind. Es lässt sich aus dem Katalog wieder installieren.',
+	'[[/_admin/theme-catalogue/net/remove/done]]'	=> 'Das installierte Theme %s ist gelöscht.',
+
+	// What the refusals of the catalogue on the net say that the panel of the features has no words for
+	'[[/_admin/error/theme-catalogue_catalogue]]'	=> 'Der Katalog konnte nicht gelesen werden: %s',
+	'[[/_admin/error/theme-catalogue_catalogue_off]]'	=> 'Der Katalog ist ausgeschaltet: /nino/catalogue/url in config.php ist leer.',
+	'[[/_admin/error/theme-catalogue_offer]]'	=> 'Das Theme %s ist im Katalog nicht zu installieren: es ist in dieser oder einer neueren Version da, oder es passt nicht zu diesem Nino.',
+	'[[/_admin/error/theme-catalogue_changed]]'	=> 'Das Angebot von %s hat sich geändert, seit es gezeigt wurde (jetzt Version %s). Lies den Katalog neu und frage noch einmal.',
 ];

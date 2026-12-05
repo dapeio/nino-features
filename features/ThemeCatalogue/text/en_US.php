@@ -57,4 +57,42 @@ return [
 	'[[/_admin/theme-catalogue/no-theme]]'	=> 'This website is not a theme website yet. A theme can be activated once the website is converted.',
 	'[[/_admin/theme-catalogue/no-theme/link]]'	=> 'To the conversion in the Theme panel',
 	'[[/_admin/error/theme-catalogue_no_theme]]'	=> 'This website is not a theme website yet. Convert it in the Theme panel first. Nothing was changed.',
+
+	// The catalogue on the net: the button above the list, the dialog with what it offers, and what is said of an offer
+	'[[/_admin/theme-catalogue/net/button]]'	=> 'From the catalogue',
+	'[[/_admin/theme-catalogue/net/reading]]'	=> 'The catalogue is being read.',
+	'[[/_admin/theme-catalogue/net/title]]'	=> 'Themes of the catalogue',
+	'[[/_admin/theme-catalogue/net/empty]]'	=> 'The catalogue offers no themes.',
+	'[[/_admin/theme-catalogue/net/state/available]]'	=> 'Not installed',
+	'[[/_admin/theme-catalogue/net/state/current]]'	=> 'Installed',
+	'[[/_admin/theme-catalogue/net/state/upgrade]]'	=> 'Update available',
+	'[[/_admin/theme-catalogue/net/state/incompatible]]'	=> 'Cannot be installed here',
+	'[[/_admin/theme-catalogue/net/local]]'	=> 'Installed: version %s',
+	'[[/_admin/theme-catalogue/net/features]]'	=> 'Comes with the features: %s',
+	'[[/_admin/theme-catalogue/net/fonts]]'	=> 'Uses fonts this project does not have: %s. They are not installed with it.',
+	'[[/_admin/theme-catalogue/net/blocked]]'	=> 'Needs features the catalogue cannot give: %s',
+	'[[/_admin/theme-catalogue/net/nino]]'	=> 'Written for Nino %s, which this project is not.',
+	'[[/_admin/theme-catalogue/net/install]]'	=> 'Install',
+	'[[/_admin/theme-catalogue/net/update]]'	=> 'Update',
+	'[[/_admin/theme-catalogue/net/install/title]]'	=> 'Install theme',
+	'[[/_admin/theme-catalogue/net/update/title]]'	=> 'Update theme',
+	'[[/_admin/theme-catalogue/net/install/message]]'	=> 'The theme %s, version %s, is installed from the catalogue. The website stays as it is until the theme is activated.',
+	'[[/_admin/theme-catalogue/net/update/message]]'	=> 'The installed theme %s is updated to version %s. The website stays as it is, also where this theme is the working theme.',
+	'[[/_admin/theme-catalogue/net/install/features]]'	=> 'These features are installed and switched on with it:',
+	'[[/_admin/theme-catalogue/net/install/done]]'	=> 'The theme %s, version %s, is installed.',
+	'[[/_admin/theme-catalogue/net/update/done]]'	=> 'The theme %s is updated to version %s.',
+	'[[/_admin/theme-catalogue/net/install/switched]]'	=> 'Switched on with it: %s.',
+	'[[/_admin/theme-catalogue/net/error/offers]]'	=> 'The catalogue could not be read.',
+	'[[/_admin/theme-catalogue/net/error/install]]'	=> 'The theme could not be installed.',
+	'[[/_admin/theme-catalogue/net/error/remove]]'	=> 'The theme could not be deleted.',
+
+	// An installed theme is deleted from its card
+	'[[/_admin/theme-catalogue/net/remove/message]]'	=> 'The installed theme %s is deleted with all its files. The working theme and the website stay as they are. It can be installed from the catalogue once more.',
+	'[[/_admin/theme-catalogue/net/remove/done]]'	=> 'The installed theme %s is deleted.',
+
+	// What the refusals of the catalogue on the net say that the panel of the features has no words for
+	'[[/_admin/error/theme-catalogue_catalogue]]'	=> 'The catalogue could not be read: %s',
+	'[[/_admin/error/theme-catalogue_catalogue_off]]'	=> 'The catalogue is switched off: /nino/catalogue/url in config.php is empty.',
+	'[[/_admin/error/theme-catalogue_offer]]'	=> 'The theme %s cannot be installed from the catalogue: it is there in this version or a newer one, or it does not fit this Nino.',
+	'[[/_admin/error/theme-catalogue_changed]]'	=> 'The offer of %s is not the one that was shown (the catalogue lists version %s). Read the catalogue anew and ask a second time.',
 ];

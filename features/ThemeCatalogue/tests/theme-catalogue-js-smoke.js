@@ -17,6 +17,10 @@
  *																N. the working theme of the own themes has Download and no other button
  *																H. Delete: a destructive question with the weight of one, what it sends, the list drawn anew; a theme that is gone or the working theme says why
  *																I. Download: a post into a hidden frame with the token, and a refusal that the frame shows is said in the words of its code
+ *																J. the catalogue on the net: the button "From the catalogue" only for an account the list says may place packages, the dialog of the offers - picture or surface,
+ *																   state, what a theme comes with and what stands in its way, Install or Update only where the theme can be had -, the question of an install with the weight of
+ *																   a change and the features in it, what is sent and said, a catalogue that cannot be read said as a sentence with no dialog, and Delete on an installed theme
+ *																   with the weight of a destructive question, never on the working one
  *
  *																The helpers - check(), done(), findAll(), fire(), element() and load() - are those of tests/harness.js of the checkout, three
  *																levels up or the one NINO_ROOT names. theme-catalogue-smoke.php runs this where node is on the path.
@@ -44,7 +48,7 @@ const words = {
 	de : Object.assign( fills( path.relative( root, path.join( themeDir, 'text/de_DE.php' ) ) ), fills( path.relative( root, path.join( featureDir, 'text/de_DE.php' ) ) ) ),
 };
 const own = { en : fills( path.relative( root, path.join( featureDir, 'text/en_US.php' ) ) ), de : fills( path.relative( root, path.join( featureDir, 'text/de_DE.php' ) ) ) };
-const workbench = Object.assign( fills('_admin/text/en_US.php'), fills('_admin/Nino/Modules/Backups/text/en_US.php') );
+const workbench = Object.assign( fills('_admin/text/en_US.php'), fills('_admin/Nino/Modules/Backups/text/en_US.php'), fills('_admin/Nino/Modules/Features/text/en_US.php') );
 const copy = function( value ) { return JSON.parse( JSON.stringify( value ) ) };
 
 // The keys the script asked for while the suites ran
@@ -58,7 +62,7 @@ const theme = function( kind, key, extra ) {
 
 const LIST = function( extra ) {
 	return Object.assign( {
-		website : true, stamp : 'stamp-1', keep : 10, limit : 16 * 1024 * 1024, mode : { on : false, may : true },
+		website : true, stamp : 'stamp-1', keep : 10, limit : 16 * 1024 * 1024, mode : { on : false, may : true }, catalogue : false,
 		stock : [
 			theme( 'shipped', 'nino', { name : 'Nino', working : true } ),
 			theme( 'installed', 'from-catalogue', { license : 'CC-BY-4.0', version : '3.1.0' } ),
@@ -691,6 +695,216 @@ const when = function( w, time ) { return w.h.ui.dateText( new Date( time * 1000
 	frame2.contentDocument = { body : { textContent : JSON.stringify( { error : 'x', code : 'theme_source', params : [ 'other' ] } ) } };
 	fire( frame2, 'load' );
 	check( 'a frame that loads when nothing was asked for says nothing', text( odd.mount ) === said );
+}
+
+// --- J. the catalogue on the net ---------------------------------------------------------------------------------------------
+
+const N = function( key ) { return words.en['/_admin/theme-catalogue/net/'+ key] };
+
+const offer = function( key, extra ) {
+	return Object.assign( { key : key, name : 'Offer '+ key, description : '', version : '1.0.0', state : 'available', local : '', features : [], names : [], fonts : [], blocked : [], nino : '^2.0', fits : true, picture : false }, extra ?? {} );
+};
+
+// The cards of the dialog: the list items whose card is written with the key of the offer
+const offerCard = function( root, key ) {
+	return findAll( root, function( node ) { return node.tagName === 'LI' } ).find( function( node ) { return findAll( node, function( inner ) { return inner.tagName === 'ARTICLE' && inner.dataset.key === key } ).length === 1 } );
+};
+const linesOf = function( node ) { return findAll( node, function( inner ) { return /theme-catalogue-meta/.test( inner.className ?? '' ) } ).map( function( one ) { return one.textContent } ) };
+
+{
+	// The button is there for an account that may place packages, and only for it
+	const without = world();
+
+	without.open( LIST( { catalogue : false, stock : [ theme( 'shipped', 'nino', { working : true } ), theme( 'installed', 'cat' ), theme( 'own', 'mine' ) ] } ) );
+	check( 'without the right of the Features panel there is no button "From the catalogue", and an installed theme has Activate and nothing else', named( without.mount, N('button') ).length === 0 && buttons( card( without, 'cat' ) ).length === 1 && named( card( without, 'cat' ), 'Delete' ).length === 0 );
+
+	const w = world();
+
+	w.open( LIST( { catalogue : true, stock : [ theme( 'shipped', 'nino', { working : true } ), theme( 'installed', 'cat' ), theme( 'installed', 'busy', { working : true } ), theme( 'own', 'mine' ) ] } ) );
+	check( 'with it the button is above the list, beside the choice of a file', named( w.mount, N('button') ).length === 1 && N('button') === 'From the catalogue' && own.de['/_admin/theme-catalogue/net/button'] === 'Aus dem Katalog' );
+	check( 'an installed theme has Delete beside Activate, the working one of them has neither, a theme of the own themes has its three and the delivered one none', buttons( card( w, 'cat' ) ).length === 2 && named( card( w, 'cat' ), 'Delete' ).length === 1 && named( card( w, 'cat' ), T('activate') ).length === 1
+		&& buttons( card( w, 'busy' ) ).length === 0 && buttons( card( w, 'mine' ) ).length === 3 && buttons( card( w, 'nino' ) ).length === 0 );
+}
+
+{
+	const w = world();
+
+	w.open( LIST( { catalogue : true, stock : [ theme( 'shipped', 'nino', { working : true } ) ] } ) );
+
+	const button = named( w.mount, N('button') )[0];
+
+	fire( button, 'click' );
+	check( 'the button asks the server for the offers - nothing else is sent - and says that the catalogue is being read; it is not pressed twice', w.requests.length === 1 && w.requests[0].action === 'theme-catalogue/offers' && JSON.stringify( w.requests[0].payload ) === '{}'
+		&& w.toasts[w.toasts.length - 1] === N('reading') && button.disabled === true && w.dialog() === null );
+
+	const offers = [
+		offer( 'fresh', { name : 'Fresh', description : 'A new look.', version : '2.1.0', features : [ 'looks', 'bands' ], names : [ 'Looks', 'Bands' ], fonts : [ 'lora' ], picture : true } ),
+		offer( 'older', { name : 'Older', version : '1.2.0', state : 'upgrade', local : '1.0.0' } ),
+		offer( 'same', { name : '', state : 'current', version : '3.0.0', local : '3.0.0' } ),
+		offer( 'stuck', { name : 'Stuck', state : 'incompatible', blocked : [ 'unlisted' ], version : '1.0.0' } ),
+		offer( 'ancient', { name : 'Ancient', state : 'incompatible', fits : false, nino : '^0.9', picture : true } ),
+	];
+
+	w.answer( 200, { offers : copy( offers ) } );
+
+	const open = w.dialog();
+
+	check( 'the answer opens a dialog with the title of the catalogue, a card for each theme, and a button to close it; the button of the page can be pressed a second time', open !== null && text( open ).indexOf( N('title') ) !== -1 && button.disabled === false && named( open, 'Close' ).length === 1
+		&& findAll( open, function( node ) { return node.tagName === 'ARTICLE' } ).length === 5 );
+
+	const fresh = offerCard( open, 'fresh' );
+
+	// The pictures come after the dialog is drawn: one request for each theme that has one, the next when the one before has come
+	check( 'until the pictures have come every card is the name on a neutral surface, and the first picture is asked for by the key of its theme and nothing else', images( open ).length === 0 && neutrals( open ).length === 5 && w.requests.length === 1
+		&& w.requests[0].action === 'theme-catalogue/offer-picture' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { key : 'fresh' } ) );
+	w.answer( 200, { picture : PICTURE } );
+	check( '...the next goes out when the first is answered, and only the themes that say they have a picture are asked for', w.requests.length === 1 && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { key : 'ancient' } ) );
+	w.answer( 200, { picture : 'javascript:alert(1)' } );
+	check( '...nothing else is asked for', w.requests.length === 0 );
+
+	check( 'a card has the picture that came for it, the name with the key as its title, the state as its badge, the version, the description, and what it comes with and what it does not', images( fresh ).length === 1 && images( fresh )[0].src === PICTURE
+		&& titleOf( fresh ) === 'Fresh · fresh' && badgesOf( fresh ).join() === N('state/available') && JSON.stringify( linesOf( fresh ) ) === JSON.stringify( [ w.h.ui.format( T('version'), '2.1.0' ), 'A new look.', w.h.ui.format( N('features'), 'Looks, Bands' ), w.h.ui.format( N('fonts'), 'lora' ) ] ) );
+	check( 'a theme with no picture, with no name, and one whose answer is no WebP data address is the name or the key on a neutral surface', neutrals( offerCard( open, 'older' ) ).length === 1 && images( offerCard( open, 'older' ) ).length === 0 && titleOf( offerCard( open, 'same' ) ) === 'same'
+		&& neutrals( offerCard( open, 'same' ) )[0].textContent === 'same' && images( offerCard( open, 'ancient' ) ).length === 0 && neutrals( offerCard( open, 'ancient' ) ).length === 1 );
+	check( 'an update says the version that is installed, a current theme says it is installed, a blocked one says which features cannot be had, one for another Nino says which', linesOf( offerCard( open, 'older' ) ).indexOf( w.h.ui.format( N('local'), '1.0.0' ) ) !== -1 && badgesOf( offerCard( open, 'older' ) ).join() === N('state/upgrade')
+		&& badgesOf( offerCard( open, 'same' ) ).join() === N('state/current') && linesOf( offerCard( open, 'stuck' ) ).indexOf( w.h.ui.format( N('blocked'), 'unlisted' ) ) !== -1 && linesOf( offerCard( open, 'ancient' ) ).indexOf( w.h.ui.format( N('nino'), '^0.9' ) ) !== -1
+		&& badgesOf( offerCard( open, 'stuck' ) ).join() === N('state/incompatible') );
+	check( 'Install is on the card of a theme that is not installed and Update on the one that has a newer version; a theme that is current, and ones that cannot be had, have no button',
+		named( fresh, N('install') ).length === 1 && buttons( fresh ).length === 1 && named( offerCard( open, 'older' ), N('update') ).length === 1 && buttons( offerCard( open, 'older' ) ).length === 1
+		&& buttons( offerCard( open, 'same' ) ).length === 0 && buttons( offerCard( open, 'stuck' ) ).length === 0 && buttons( offerCard( open, 'ancient' ) ).length === 0 );
+
+	// A dialog that is closed before the pictures are all there asks for no more
+	const early = world();
+
+	early.open( LIST( { catalogue : true, stock : [ theme( 'shipped', 'nino', { working : true } ) ] } ) );
+	fire( named( early.mount, N('button') )[0], 'click' );
+	early.answer( 200, { offers : [ offer( 'p1', { picture : true } ), offer( 'p2', { picture : true } ) ] } );
+	early.press( 'Close' );
+	early.answer( 200, { picture : PICTURE } );
+	check( 'a dialog that is closed before the pictures are all there asks for no more, and puts nothing anywhere', early.requests.length === 0 && early.dialog() === null );
+
+	// Install: the question has the weight of a change, lists the features that come with the theme, and stands on the dialog of the offers
+	const weights = [];
+	const confirm = w.h.ui.confirm;
+
+	w.h.ui.confirm = function( level, options ) { weights.push( level ); return confirm( level, options ) };
+	fire( named( fresh, N('install') )[0], 'click' );
+
+	const asking = w.dialog();
+
+	check( 'Install asks with the weight of a big change, names the theme and its version, and lists the names of the features that are installed and switched on with it, not their keys', weights.length === 1 && weights[0] === 'big' && asking !== null && asking !== open && text( asking ).indexOf( N('install/title') ) !== -1
+		&& text( asking ).indexOf( w.h.ui.format( N('install/message'), 'Fresh', '2.1.0' ) ) !== -1 && text( asking ).indexOf( N('install/features') ) !== -1 && text( asking ).indexOf( 'Looks' ) !== -1 && text( asking ).indexOf( 'Bands' ) !== -1 && text( asking ).indexOf( 'looks' ) === -1 && text( asking ).indexOf( 'bands' ) === -1 );
+	w.press( 'Cancel' );
+	check( 'Cancel sends nothing and leaves the dialog of the offers open', w.requests.length === 0 && w.dialog() === open );
+
+	fire( named( fresh, N('install') )[0], 'click' );
+	w.press( N('install') );
+	check( 'the answer that goes on closes the offers, and sends the key, the version that was shown and the features that were shown, and nothing else', w.requests.length === 1 && w.requests[0].action === 'theme-catalogue/install' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { key : 'fresh', version : '2.1.0', features : [ 'looks', 'bands' ] } ) && w.dialog() === null );
+	w.answer( 200, { key : 'fresh', name : 'Fresh', version : '2.1.0', updated : false, switchedOn : [ { key : 'looks', name : 'Looks' }, { key : 'bands', name : 'Bands' } ] } );
+	check( 'the list is drawn anew', w.requests.length === 1 && w.requests[0].action === 'theme-catalogue/list' );
+	w.answer( 200, copy( LIST( { catalogue : true, stock : [ theme( 'shipped', 'nino', { working : true } ), theme( 'installed', 'fresh', { name : 'Fresh', version : '2.1.0' } ) ] } ) ) );
+	check( '...with the theme on a card, and the toast says it is installed and which features were switched on with it', card( w, 'fresh' ) !== undefined
+		&& w.toasts[w.toasts.length - 1] === w.h.ui.format( N('install/done'), 'Fresh', '2.1.0' )+ ' '+ w.h.ui.format( N('install/switched'), 'Looks, Bands' ) );
+
+	// Update: the same question in the words of an update
+	const second = world();
+
+	second.open( LIST( { catalogue : true, stock : [ theme( 'installed', 'older', { name : 'Older' } ) ] } ) );
+	fire( named( second.mount, N('button') )[0], 'click' );
+	second.answer( 200, { offers : copy( offers ).map( function( one ) { return Object.assign( one, { picture : false } ) } ) } );
+	fire( named( offerCard( second.dialog(), 'older' ), N('update') )[0], 'click' );
+	check( 'Update asks in the words of an update: the title, the theme and the version it is updated to, and no list of features where it brings none', text( second.dialog() ).indexOf( N('update/title') ) !== -1 && text( second.dialog() ).indexOf( second.h.ui.format( N('update/message'), 'Older', '1.2.0' ) ) !== -1
+		&& text( second.dialog() ).indexOf( N('install/features') ) === -1 );
+	second.press( N('update') );
+	second.answer( 200, { key : 'older', name : 'Older', version : '1.2.0', updated : true, switchedOn : [] } );
+	second.answer( 200, copy( LIST( { catalogue : true, stock : [ theme( 'installed', 'older', { name : 'Older', version : '1.2.0' } ) ] } ) ) );
+	check( 'an update is said in the words of an update, with nothing about features where none was switched on', second.toasts[second.toasts.length - 1] === second.h.ui.format( N('update/done'), 'Older', '1.2.0' ) );
+
+	// A failure of the install: the list is drawn anew whatever it was - a theme may have been placed - and the sentence is the one of the code
+	const failed = world();
+
+	failed.open( LIST( { catalogue : true, stock : [ theme( 'shipped', 'nino', { working : true } ) ] } ) );
+	fire( named( failed.mount, N('button') )[0], 'click' );
+	failed.answer( 200, { offers : copy( offers ).map( function( one ) { return Object.assign( one, { picture : false } ) } ) } );
+	fire( named( offerCard( failed.dialog(), 'fresh' ), N('install') )[0], 'click' );
+	failed.press( N('install') );
+	failed.answer( 400, { error : 'x', code : 'features_install_inactive', params : [ 'feature "bands" cannot be activated' ] } );
+	check( 'a refusal after the theme was placed draws the list anew', failed.requests.length === 1 && failed.requests[0].action === 'theme-catalogue/list' );
+	failed.answer( 200, copy( LIST( { catalogue : true, stock : [ theme( 'shipped', 'nino', { working : true } ), theme( 'installed', 'fresh' ) ] } ) ) );
+	check( '...the sentence of the code stays over the list, with the reason of the kernel, and the card is there', text( failed.mount ).indexOf( failed.h.ui.format( words.en['/_admin/error/features_install_inactive'], 'feature "bands" cannot be activated' ) ) !== -1 && card( failed, 'fresh' ) !== undefined );
+
+	// What is set as text
+	const odd = world();
+
+	odd.open( LIST( { catalogue : true, stock : [ theme( 'shipped', 'nino', { working : true } ) ] } ) );
+	fire( named( odd.mount, N('button') )[0], 'click' );
+	odd.answer( 200, { offers : [ offer( 'x', { name : '<img src=x onerror=alert(1)>', description : '<b>bold</b>', features : [ '<i>f</i>' ], names : [ '<i>f</i>' ] } ) ] } );
+	check( 'what the catalogue says of a theme is set as text: no element comes of it', images( odd.dialog() ).length === 0 && text( odd.dialog() ).indexOf( '<img src=x onerror=alert(1)>' ) !== -1 && text( odd.dialog() ).indexOf( '<b>bold</b>' ) !== -1 && findAll( odd.dialog(), function( node ) { return node.tagName === 'B' || node.tagName === 'I' } ).length === 0 );
+}
+
+{
+	// A catalogue that cannot be read is a sentence over the list, and no dialog
+	const w = world();
+
+	w.open( LIST( { catalogue : true, stock : [ theme( 'shipped', 'nino', { working : true } ) ] } ) );
+
+	const button = named( w.mount, N('button') )[0];
+
+	fire( button, 'click' );
+	w.answer( 400, { error : 'x', code : 'theme-catalogue_catalogue', params : [ 'the catalogue signature does not verify' ] } );
+	check( 'a catalogue that cannot be read is said over the list with the reason of the kernel in the words of its code, no dialog opens, and the button can be pressed a second time', w.dialog() === null
+		&& text( w.mount ).indexOf( w.h.ui.format( own.en['/_admin/error/theme-catalogue_catalogue'], 'the catalogue signature does not verify' ) ) !== -1 && button.disabled === false && card( w, 'nino' ) !== undefined );
+
+	fire( button, 'click' );
+	w.answer( 400, { error : 'x', code : 'theme-catalogue_catalogue_off' } );
+	check( 'a catalogue that is switched off is said in its words', text( w.mount ).indexOf( own.en['/_admin/error/theme-catalogue_catalogue_off'] ) !== -1 && w.dialog() === null );
+
+	fire( button, 'click' );
+	w.answer( 500, null );
+	check( 'an answer that is none is the sentence of the screen for it', text( w.mount ).indexOf( N('error/offers') ) !== -1 && w.dialog() === null );
+
+	fire( button, 'click' );
+	w.answer( 200, { offers : [] } );
+	check( 'a catalogue with no theme says so in the dialog', w.dialog() !== null && text( w.dialog() ).indexOf( N('empty') ) !== -1 && findAll( w.dialog(), function( node ) { return node.tagName === 'ARTICLE' } ).length === 0 );
+}
+
+{
+	// Delete on an installed theme
+	const w = world();
+
+	w.open( LIST( { catalogue : true, stock : [ theme( 'shipped', 'nino', { working : true } ), theme( 'installed', 'cat', { name : 'Cat' } ) ] } ) );
+
+	const weights = [];
+	const confirm = w.h.ui.confirm;
+
+	w.h.ui.confirm = function( level, options ) { weights.push( level ); return confirm( level, options ) };
+	fire( named( card( w, 'cat' ), 'Delete' )[0], 'click' );
+
+	const open = w.dialog();
+
+	check( 'Delete on an installed theme asks with the weight of a destructive question, and says what is deleted and that it can be installed from the catalogue once more', weights.length === 1 && weights[0] === 'destructive' && open !== null && text( open ).indexOf( T('delete/title') ) !== -1
+		&& text( open ).indexOf( w.h.ui.format( N('remove/message'), 'Cat' ) ) !== -1 && named( open, 'Delete' ).length === 1 && named( open, 'Cancel' ).length === 1 );
+	w.press( 'Cancel' );
+	check( 'Cancel sends nothing', w.requests.length === 0 && w.dialog() === null );
+
+	fire( named( card( w, 'cat' ), 'Delete' )[0], 'click' );
+	w.press( 'Delete' );
+
+	check( 'Delete sends the key to the action that takes an installed theme away, not the one of the own themes', w.requests.length === 1 && w.requests[0].action === 'theme-catalogue/remove' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { key : 'cat' } ) );
+	w.answer( 200, { key : 'cat' } );
+	w.answer( 200, copy( LIST( { catalogue : true, stock : [ theme( 'shipped', 'nino', { working : true } ) ] } ) ) );
+	check( 'the list is drawn anew without the card, and the toast says the installed theme is deleted', card( w, 'cat' ) === undefined && w.toasts[w.toasts.length - 1] === w.h.ui.format( N('remove/done'), 'Cat' ) );
+
+	// The working theme moved to the card after the list was drawn: the server refuses, and the list is drawn anew
+	const busy = world();
+
+	busy.open( LIST( { catalogue : true, stock : [ theme( 'shipped', 'nino', { working : true } ), theme( 'installed', 'cat' ) ] } ) );
+	fire( named( card( busy, 'cat' ), 'Delete' )[0], 'click' );
+	busy.press( 'Delete' );
+	busy.answer( 409, { error : 'x', code : 'theme_working', params : [ 'cat' ] } );
+	check( 'a theme that became the working theme is refused in the words of its code, and the list is drawn anew', busy.requests.length === 1 && busy.requests[0].action === 'theme-catalogue/list' );
+	busy.answer( 200, copy( LIST( { catalogue : true, stock : [ theme( 'shipped', 'nino' ), theme( 'installed', 'cat', { working : true } ) ] } ) ) );
+	check( '...and the sentence stays over the list, the card has no button', text( busy.mount ).indexOf( busy.h.ui.format( words.en['/_admin/error/theme_working'], 'cat' ) ) !== -1 && buttons( card( busy, 'cat' ) ).length === 0 );
 }
 
 // --- F. the words ----------------------------------------------------------------------------------------------------------------

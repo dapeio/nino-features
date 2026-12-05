@@ -275,8 +275,8 @@ echo "\nA. The check\n";
 $appData = $project();
 $sandbox = ninoSandboxDir( $appData );
 $panel = \Nino\Admin\Admin::panels( $appData )['theme-catalogue'] ?? [];
-check( 'the panel has the actions of the upload, the download and the delete beside the three of the list', array_keys( \Nino\Modules\ThemeCatalogue\Admin::actions() ) === [ 'theme-catalogue/list', 'theme-catalogue/picture', 'theme-catalogue/activate',
-	'theme-catalogue/upload-check', 'theme-catalogue/upload-drop', 'theme-catalogue/upload', 'theme-catalogue/download', 'theme-catalogue/delete' ] && ( $panel['perm'] ?? '' ) === ThemeCatalogue::PERM );
+check( 'the panel has the actions of the upload, the download and the delete beside the three of the list, and the four of the catalogue on the net', array_keys( \Nino\Modules\ThemeCatalogue\Admin::actions() ) === [ 'theme-catalogue/list', 'theme-catalogue/picture', 'theme-catalogue/activate',
+	'theme-catalogue/upload-check', 'theme-catalogue/upload-drop', 'theme-catalogue/upload', 'theme-catalogue/download', 'theme-catalogue/delete', 'theme-catalogue/offers', 'theme-catalogue/install', 'theme-catalogue/remove', 'theme-catalogue/offer-picture' ] && ( $panel['perm'] ?? '' ) === ThemeCatalogue::PERM );
 check( 'the list says how large a theme file may be', ( upCall( $appData, 'list' )[1]['limit'] ?? 0 ) === 16 * 1024 * 1024 );
 
 $rich = upTheme( 'probe-rich', '2.1.0', 'Reich', true );

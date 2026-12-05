@@ -18,7 +18,8 @@ namespace Nino\Modules\ThemeCatalogue {
 	 *	Nino							A compact filesystembased php framework
 	 *	ThemeCatalogue\Admin	The panel "Theme catalogue": the themes of the project as cards with a picture each, and the activation of one of them
 	 *
-	 *										theme-catalogue/list answers the themes - delivered, installed and of the project -, whether the website is a theme website, the stamp of the working theme
+	 *										theme-catalogue/list answers the themes - delivered, installed and of the project -, whether the website is a theme website, whether the account holds the
+	 *										second right of the catalogue on the net, the stamp of the working theme
 	 *										that an activation is sent with, and the maintenance mode; theme-catalogue/picture answers the picture of one theme as a data address, which the screen asks
 	 *										for once for each card after it has drawn the list. Looking changes nothing on the website. theme-catalogue/activate takes a theme as the working theme
 	 *										(Theme::activate()): the request says the theme, the stamp and whether the dialog's tick puts the website into the maintenance mode, which an account
@@ -29,7 +30,14 @@ namespace Nino\Modules\ThemeCatalogue {
 	 *										name of the held file and the choice for a key that is taken ('replace' or 'both'), and nothing of the file: Theme reads and checks the held bytes once more and
 	 *										keeps them (Theme::keep()); theme-catalogue/upload-drop lets go of a file that was not wanted. theme-catalogue/download answers a theme of the own themes as the file
 	 *										Theme packs (Theme::pack()), a POST that the screen sends into a frame it reads back, so that a refusal is said; theme-catalogue/delete takes a theme out of the own themes
-	 *										(Theme::removeOwn()), never the working theme. Every action asks for the right of the panel
+	 *										(Theme::removeOwn()), never the working theme. Every action asks for the right of the panel.
+	 *										The catalogue on the net is read, installed from and taken away from with a second right beside the one of the panel: the right of the Features panel, which is
+	 *										the one that places features and packages - an install places the features the theme needs and switches them on. theme-catalogue/offers answers the themes
+	 *										\Nino\Catalogue::offers() lists, each with whether it has a picture (the picture itself is asked for per theme by theme-catalogue/offer-picture); the catalogue that cannot be read - switched off, unreachable, not signed with the
+	 *										key of the project - is a refusal with a sentence, never a half list. theme-catalogue/install places a theme into private/packages/themes/<key> (\Nino\Catalogue::install(), which
+	 *										installs a newer version over an older one) and switches on the features it placed as the Features panel does after an install of a package, all under the lock of the
+	 *										features. theme-catalogue/remove takes an installed theme away (\Nino\Catalogue::remove()), never the working theme: the website holds a copy of it, but a theme that is in use is
+	 *										not taken away. The codes of the kernel's own panel are used for what the kernel's panel refuses with, so that a refusal has the same words in both
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -56,6 +64,10 @@ namespace Nino\Modules\ThemeCatalogue {
 				'theme-catalogue/upload'		=> [ self::class, 'apiUpload' ],
 				'theme-catalogue/download'	=> [ self::class, 'apiDownload' ],
 				'theme-catalogue/delete'		=> [ self::class, 'apiDelete' ],
+				'theme-catalogue/offers'		=> [ self::class, 'apiOffers' ],
+				'theme-catalogue/install'		=> [ self::class, 'apiInstall' ],
+				'theme-catalogue/remove'		=> [ self::class, 'apiRemove' ],
+				'theme-catalogue/offer-picture'	=> [ self::class, 'apiOfferPicture' ],
 			];
 		}
 
@@ -97,6 +109,7 @@ namespace Nino\Modules\ThemeCatalogue {
 				'keep'		=> Theme\States::KEEP,
 				'mode'		=> Theme\Admin::mode( $appData ),
 				'limit'		=> \Nino\Catalogue::ARCHIVE_BYTES[\Nino\Packages::THEME],
+				'catalogue'	=> self::_mayPlace( $appData ),
 				'stock'	=> array_map( static fn( array $theme ): array => [
 					'kind'			=> $theme['kind'],
 					'key'				=> self::_shown( $theme['key'] ),
@@ -342,6 +355,372 @@ namespace Nino\Modules\ThemeCatalogue {
 			}
 
 			\Nino\Http::ok( $request, [ 'key' => self::_shown( $done['key'] ) ] );
+		}
+
+		/**
+		 *	The themes the catalogue on the net offers, for the dialog "From the catalogue": the catalogue is fetched when the dialog is asked for - two requests, believed with the signature - and what it offers of
+		 *	the kind theme is listed as \Nino\Catalogue::offers() works it out against what is installed and which features are there. Nothing is changed. The answer is
+		 *	'offers' => [ { key, name, description, version, state (available, current, upgrade or incompatible), local (the installed version or ''), features (the features it asks for
+		 *	that the project has not: they are installed with it), fonts (the fonts it asks for that the project has not: they are not), blocked (the features it asks for that cannot be had),
+		 *	nino (the Nino it is written for), fits (whether this Nino is one of them), picture (whether it has a picture to ask for) } ]. A
+		 *	catalogue that is switched off or cannot be read is refused with its code and the reason the kernel gives
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiOffers( array &$appData, array &$request ): void {
+
+			if( self::_guardPlace( $appData, $request ) === false )
+				return;
+
+			if( \Nino\Catalogue::url( $appData ) === '' ) {
+				\Nino\Http::fail( $request, 400, 'the catalogue is switched off', 'theme-catalogue_catalogue_off' );
+				return;
+			}
+
+			$catalogue = \Nino\Catalogue::fetch( $appData );
+
+			if( is_string( $catalogue ) === true ) {
+				\Nino\Http::fail( $request, 400, $catalogue, 'theme-catalogue_catalogue', [ self::_shown( $catalogue, 300 ) ] );
+				return;
+			}
+
+			$locale = \Nino\Admin\Admin::sessionLocale( $appData );
+			$offers = [];
+
+			foreach( \Nino\Catalogue::offers( $appData, $catalogue, \Nino\Packages::THEME ) as $offer ) {
+
+				$plan = $offer['state'] === 'incompatible' ? [] : self::_needed( $appData, $catalogue, (array) $offer['requires'], [] );
+
+				$offers[] = [
+					'key'					=> self::_shown( $offer['key'] ),
+					'name'				=> self::_shown( \Nino\Features::localized( $offer['name'], $locale ) ),
+					'description'	=> self::_shown( \Nino\Features::localized( $offer['description'], $locale ), 400 ),
+					'version'			=> self::_shown( $offer['version'], 32 ),
+					'state'				=> $offer['state'],
+					'local'				=> self::_shown( (string) ( $offer['local'] ?? '' ), 32 ),
+					'features'		=> $offer['state'] === 'incompatible'
+						? array_map( static fn( string $key ): string => self::_shown( $key ), array_values( (array) $offer['needs']['features'] ) )
+						: array_map( static fn( array $entry ): string => self::_shown( $entry['key'] ), $plan ),
+					'names'				=> $offer['state'] === 'incompatible'
+						? array_map( static fn( string $key ): string => self::_shown( $key ), array_values( (array) $offer['needs']['features'] ) )
+						: array_map( static fn( array $entry ): string => self::_shown( \Nino\Features::localized( $entry['name'], $locale ) ?: $entry['key'] ), $plan ),
+					'fonts'				=> array_map( static fn( string $font ): string => self::_shown( $font ), array_values( (array) $offer['needs']['fonts'] ) ),
+					'blocked'			=> array_map( static fn( string $key ): string => self::_shown( $key ), array_values( (array) $offer['blocked'] ) ),
+					'nino'				=> self::_shown( (string) $offer['nino'], 64 ),
+					'fits'				=> $offer['fits'] === true,
+					'picture'			=> is_array( $offer['preview'] ?? null ),
+				];
+			}
+
+			\Nino\Http::ok( $request, [ 'offers' => $offers ] );
+		}
+
+		/**
+		 *	The picture of one offer, for its card: a data address of the picture the signed catalogue promised, null for a theme with none, one the catalogue does not offer or a picture that cannot be had at
+		 *	the moment. The kernel keeps a picture it fetched, and reads the catalogue that the offers fetched last (\Nino\Catalogue::preview()), so this is asked for after theme-catalogue/offers
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiOfferPicture( array &$appData, array &$request ): void {
+
+			if( self::_guardPlace( $appData, $request ) === false )
+				return;
+
+			$key = self::_key( \Nino\Admin\Admin::postData() );
+			$picture = $key === null ? null : \Nino\Catalogue::preview( $appData, \Nino\Packages::THEME, $key );
+
+			\Nino\Http::ok( $request, [ 'picture' => is_array( $picture ) === true ? self::PICTURE. base64_encode( $picture['bytes'] ) : null ] );
+		}
+
+		/**
+		 *	Install a theme of the catalogue, or update the one that is installed to the newest version that fits this Nino: the kernel downloads, verifies and places it into
+		 *	private/packages/themes/<key> with the features the project has not that it asks for (\Nino\Catalogue::install()), and this switches the features that were placed on, the way the
+		 *	Features panel does after the install of a package. The whole is one change under the lock of the features. A theme that is installed changes nothing of the website: it is a
+		 *	theme to activate. The request names the key and the version that was shown, and the features that come with it: what the catalogue offers at the time of the request has to be that, else 409 and nothing is placed; a theme that is there in that version or a newer one, or does not fit, is refused with 409 too. The answer the theme, its version, whether it was an update and the features that are on after it and were not
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiInstall( array &$appData, array &$request ): void {
+
+			if( self::_guardPlace( $appData, $request ) === false )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+			$key = self::_key( $data );
+
+			if( $key === null ) {
+				\Nino\Http::fail( $request, 400, 'no key of a theme posted', 'features_package_invalid' );
+				return;
+			}
+
+			$version = $data['version'] ?? '';
+			$shown = $data['features'] ?? null;
+
+			if( is_string( $version ) === false || strlen( $version ) > 32 || ( $shown !== null && ( is_array( $shown ) === false || count( $shown ) > 64 || count( array_filter( $shown, 'is_string' ) ) !== count( $shown ) ) ) ) {
+				\Nino\Http::fail( $request, 400, 'the version or the features posted are no text', 'features_package_invalid' );
+				return;
+			}
+
+			self::_changing( $appData, $request, static function( array &$appData, array &$request ) use ( $key, $version, $shown ): void {
+
+				// What the question showed is what is installed: the offer of the catalogue as it is read for this request has to be the one that was shown - the version, and the features that come with it
+				$catalogue = \Nino\Catalogue::fetch( $appData );
+				$offer = is_array( $catalogue ) === true ? ( \Nino\Catalogue::offers( $appData, $catalogue, \Nino\Packages::THEME )[$key] ?? null ) : null;
+
+				if( $offer !== null ) {
+
+					if( in_array( $offer['state'], [ 'available', 'upgrade' ], true ) === false ) {
+						\Nino\Http::fail( $request, 409, 'the offer is '. $offer['state'], 'theme-catalogue_offer', [ self::_shown( $key, 64 ) ] );
+						return;
+					}
+
+					$plan = array_map( static fn( array $entry ): string => $entry['key'], self::_needed( $appData, $catalogue, (array) $offer['requires'], [] ) );
+
+					if( ( $version !== '' && $version !== $offer['version'] ) || ( $shown !== null && $shown !== $plan ) ) {
+						\Nino\Http::fail( $request, 409, 'the offer is not the one shown', 'theme-catalogue_changed', [ self::_shown( $key, 64 ), self::_shown( $offer['version'], 32 ) ] );
+						return;
+					}
+				}
+
+				$updated = ( \Nino\Packages::installed( $appData, \Nino\Packages::THEME )[$key] ?? null ) !== null;
+				$had = array_keys( \Nino\Features::all( $appData ) );
+				$wasOn = self::_active( $appData );
+
+				$result = \Nino\Catalogue::install( $appData, \Nino\Packages::THEME, $key, $version );
+
+				if( $result !== true ) {
+					\Nino\Http::fail( $request, 400, $result, 'features_package_failed', [ self::_shown( $result, 300 ) ] );
+					return;
+				}
+
+				// What was placed and was not there is switched on, the features the theme asks for first: a feature that is there is left as it is, whatever version it has
+				foreach( (array) ( $appData['./nino/catalogue/placed'] ?? [] ) as $placed ) {
+
+					if( $placed['kind'] !== \Nino\Packages::FEATURE || in_array( $placed['key'], $had, true ) === true )
+						continue;
+
+					$activated = \Nino\Features::activate( $appData, $placed['key'] );
+
+					if( $activated !== true ) {
+
+						$actor = \Nino\Auth::getCurrentUser( $appData );
+
+						if( $actor !== false )
+							\Nino\Admin\Admin::record( $appData, $actor['mail'], 'Theme "'. $key. '" installed, feature "'. $placed['key']. '" not activated: '. $activated );
+
+						\Nino\Http::fail( $request, 400, $activated, 'features_install_inactive', [ self::_shown( $activated, 300 ) ] );
+						return;
+					}
+				}
+
+				$locale = \Nino\Admin\Admin::sessionLocale( $appData );
+				$source = Sources::get( $appData, Sources::INSTALLED, $key );
+				$on = [];
+
+				foreach( \Nino\Features::all( $appData ) as $feature )
+					if( $feature['active'] === true && in_array( $feature['key'], $wasOn, true ) === false )
+						$on[] = [ 'key' => self::_shown( $feature['key'] ), 'name' => self::_shown( \Nino\Features::localized( $feature['name'], $locale ) ) ];
+
+				\Nino\Http::ok( $request, [
+					'key'				=> self::_shown( $key ),
+					'name'			=> self::_shown( \Nino\Features::localized( $source['name'] ?? $key, $locale ) ),
+					'version'		=> self::_shown( (string) ( $source['version'] ?? '' ), 32 ),
+					'updated'		=> $updated,
+					'switchedOn'	=> $on,
+				] );
+			} );
+		}
+
+		/**
+		 *	Take an installed theme away (\Nino\Catalogue::remove()): the folder below private/packages/themes. The working theme is never taken away - the website holds a copy of its files, but
+		 *	a theme that is in use stays, as it does among the own themes - and one that is not there any more, taken away by the Features panel after the list was drawn, is refused with the code
+		 *	of an activation that finds none. Under the lock of the features
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiRemove( array &$appData, array &$request ): void {
+
+			if( self::_guardPlace( $appData, $request ) === false )
+				return;
+
+			$key = self::_key( \Nino\Admin\Admin::postData() );
+
+			if( $key === null ) {
+				\Nino\Http::fail( $request, 400, 'no key of a theme posted', 'features_package_invalid' );
+				return;
+			}
+
+			self::_changing( $appData, $request, static function( array &$appData, array &$request ) use ( $key ): void {
+
+				if( ( \Nino\Packages::installed( $appData, \Nino\Packages::THEME )[$key] ?? null ) === null ) {
+					Theme\Admin::refuse( $request, [ 'code' => 'source', 'path' => '', 'params' => [ $key, Sources::INSTALLED ] ] );
+					return;
+				}
+
+				// The flag of the list: the working theme is the first of the own themes, the installed ones and the delivered one that has its key and its version
+				foreach( Feature::themes( $appData ) as $theme )
+					if( $theme['kind'] === Sources::INSTALLED && $theme['key'] === $key && $theme['working'] === true ) {
+						Theme\Admin::refuse( $request, [ 'code' => 'working', 'path' => '', 'params' => [ $key ] ] );
+						return;
+					}
+
+				$result = \Nino\Catalogue::remove( $appData, \Nino\Packages::THEME, $key );
+
+				if( $result !== true ) {
+					\Nino\Http::fail( $request, 400, $result, 'features_package_remove_failed', [ self::_shown( $result, 300 ) ] );
+					return;
+				}
+
+				\Nino\Http::ok( $request, [ 'key' => self::_shown( $key ) ] );
+			} );
+		}
+
+		/**
+		 *	Whether the account holds the right to place packages and features, which the catalogue on the net asks beside the right of the panel
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	bool
+		 */
+		private static function _mayPlace( array &$appData ): bool {
+			return \Nino\Admin\Admin::permitted( $appData, self::perm() ) === true && \Nino\Admin\Admin::permitted( $appData, \Nino\Modules\Features\Admin::MANAGE_PERM ) === true;
+		}
+
+		/**
+		 *	The guard of the actions of the catalogue on the net: the right of the panel and the right of the Features panel, each of them alone is refused with 403
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	bool											Whether the request may go on
+		 */
+		private static function _guardPlace( array &$appData, array &$request ): bool {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return false;
+
+			if( \Nino\Admin\Admin::permitted( $appData, \Nino\Modules\Features\Admin::MANAGE_PERM ) === false ) {
+				\Nino\Http::fail( $request, 403, 'not allowed', 'not_allowed' );
+				return false;
+			}
+
+			return true;
+		}
+
+		/**
+		 *	Run one change of the packages under the lock of the features (\Nino\Features::lock()), as the Features panel does: what is looked at and what is written after are one step.
+		 *	One that finds the lock taken is refused with 409 and does nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		callable	$change				function( array &$appData, array &$request ): void
+		 *
+		 *	@return 	void
+		 */
+		private static function _changing( array &$appData, array &$request, callable $change ): void {
+
+			$locked = \Nino\Features::lock( $appData );
+
+			if( $locked !== true ) {
+
+				if( $locked === \Nino\Features::BUSY )
+					\Nino\Http::fail( $request, 409, $locked, 'features_busy' );
+				else
+					\Nino\Http::fail( $request, 500, $locked, 'features_lock_failed' );
+
+				return;
+			}
+
+			try {
+				$change( $appData, $request );
+			}
+			finally {
+				\Nino\Features::unlock( $appData );
+			}
+		}
+
+		/**
+		 *	The features an install of a theme places: those of its requirements the project has not, and what they ask for, deepest first - the order and the choice of the version are the
+		 *	ones of the kernel's plan (\Nino\Catalogue::install()), which is what is placed and switched on. A requirement the catalogue cannot serve is left out: the install refuses it with words
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$catalogue		A parsed catalogue
+		 *	@param		array 		$requires			Feature keys
+		 *	@param		array 		$chain				What the plan has so far, 'feature:key'
+		 *
+		 *	@return 	array											Entries of features of the catalogue
+		 */
+		private static function _needed( array &$appData, array $catalogue, array $requires, array $chain ): array {
+
+			$plan = [];
+
+			foreach( $requires as $required ) {
+
+				if( in_array( 'feature:'. $required, $chain, true ) === true || \Nino\Features::get( $appData, $required ) !== null )
+					continue;
+
+				$entry = null;
+
+				foreach( $catalogue['packages'] as $candidate )
+					if( $candidate['kind'] === \Nino\Packages::FEATURE && $candidate['key'] === $required && \Nino\Features::satisfies( $candidate['nino'] ) === true
+						&& array_filter( (array) $candidate['php']['ext'], static fn( string $ext ): bool => extension_loaded( $ext ) === false ) === [] )
+						if( $entry === null || version_compare( preg_replace( '/-.*$/', '', $candidate['version'] ) ?? '', preg_replace( '/-.*$/', '', $entry['version'] ) ?? '' ) > 0 )
+							$entry = $candidate;
+
+				if( $entry === null )
+					continue;
+
+				foreach( [ ...self::_needed( $appData, $catalogue, (array) $entry['requires'], [ ...$chain, 'feature:'. $required ] ), $entry ] as $sub ) {
+					$chain[] = 'feature:'. $sub['key'];
+					$plan[] = $sub;
+				}
+			}
+
+			return $plan;
+		}
+
+		/**
+		 *	The keys of the features that are switched on
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											Feature keys
+		 */
+		private static function _active( array &$appData ): array {
+
+			$keys = [];
+
+			foreach( \Nino\Features::all( $appData ) as $feature )
+				if( $feature['active'] === true )
+					$keys[] = $feature['key'];
+
+			return $keys;
+		}
+
+		/**
+		 *	The posted key of a theme, or null where it is none
+		 *
+		 *	@param		array 		$data					The posted payload
+		 *
+		 *	@return 	string|null
+		 */
+		private static function _key( array $data ): ?string {
+
+			$key = $data['key'] ?? null;
+
+			return is_string( $key ) === true && strlen( $key ) <= \Nino\Components::NAME_LENGTH && preg_match( \Nino\Components::NAME, $key ) === 1 ? $key : null;
 		}
 
 		/**

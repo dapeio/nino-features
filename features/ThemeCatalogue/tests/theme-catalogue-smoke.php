@@ -6,7 +6,7 @@ declare(strict_types=1);
  *	theme-catalogue-smoke.php		Contract test for the feature ThemeCatalogue over the features of this catalogue: the list of the themes, the picture of one, and the activation of
  *															one through the real actions of the panel
  *
- *															A. the feature: the manifest, the right, the panel in the registry with its eight actions
+ *															A. the feature: the manifest, the right, the panel in the registry with its twelve actions
  *															B. the list: the three origins - the delivered theme, an installed package, two themes of the project, one with a picture -, each with its
  *															   name in the language of the session, key, version, licence and whether it has a picture; the working theme by key and version, the first of own,
  *															   installed and delivered; the list changes nothing on the disk
@@ -157,8 +157,9 @@ check( 'the right of the panel is /_admin/theme-catalogue/manage', ThemeCatalogu
 $appData = $project( false );
 $sandbox = ninoSandboxDir( $appData );
 $panel = \Nino\Admin\Admin::panels( $appData )['theme-catalogue'] ?? [];
-check( 'the panel is in the registry with the right of its own, and it has the eight actions and no other', ( $panel['perm'] ?? '' ) === ThemeCatalogue::PERM
-	&& array_keys( \Nino\Modules\ThemeCatalogue\Admin::actions() ) === [ 'theme-catalogue/list', 'theme-catalogue/picture', 'theme-catalogue/activate', 'theme-catalogue/upload-check', 'theme-catalogue/upload-drop', 'theme-catalogue/upload', 'theme-catalogue/download', 'theme-catalogue/delete' ] );
+check( 'the panel is in the registry with the right of its own, and it has the twelve actions and no other', ( $panel['perm'] ?? '' ) === ThemeCatalogue::PERM
+	&& array_keys( \Nino\Modules\ThemeCatalogue\Admin::actions() ) === [ 'theme-catalogue/list', 'theme-catalogue/picture', 'theme-catalogue/activate', 'theme-catalogue/upload-check', 'theme-catalogue/upload-drop', 'theme-catalogue/upload', 'theme-catalogue/download', 'theme-catalogue/delete',
+		'theme-catalogue/offers', 'theme-catalogue/install', 'theme-catalogue/remove', 'theme-catalogue/offer-picture' ] );
 check( 'the project is a theme website with the delivered theme as its working theme, and the features started without a warning', Theme::isTheme( $appData ) === true && ( Theme::current( $appData )['theme']['key'] ?? '' ) === 'nino' && ninoWarnings() === [] );
 
 echo "\nB. The list\n";
