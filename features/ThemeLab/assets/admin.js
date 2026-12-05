@@ -4,8 +4,7 @@
  *										the theme and the tools of the preview, the areas of the lab at the left and the website at the right, the bar of a work surface under them.
  *
  *										The address is #theme-lab/theme-lab/<area>/<part>...: the area is the first part, and no theme is named - there is one working theme. The areas are
- *										the registry AREAS; an area that has nothing built yet says so with a sentence, and the one that has something has its render( body, lab ), which
- *										draws into the element it is given and changes the draft through lab.change( path, text ).
+ *										the registry AREAS; each has its render( body, lab ), which draws into the element it is given and changes the draft through lab.change( path, text ).
  *
  *										The draft is what the screen holds until it is saved: the text files that differ from the working theme, each by its path, and the stamp of the
  *										working theme they were made on. It is sent to the preview once the hand has rested (Nino.adminUi.previewFrame()), and the page of the website in the
@@ -18,6 +17,14 @@
  *										or a number field. What a press does is arithmetic on the text of the value (STEPPER); what the preview measures stands beside the field, from the frame's own
  *										document (:root, in pixels, at the width shown). A value goes into the draft as the part.json of its group - the one text file the part is - and Save writes
  *										the files of the draft through the action save, which the server checks against the kernel's rule for a value.
+ *
+ *										The area Theme CSS is a field for the theme.css of the working theme. What is typed is held to the rule of the kernel for the css of a theme by the action css once
+ *										the hand has rested: a css that keeps it goes into the draft, one that does not stays in the field with the findings - each with its line - and out of the draft, and
+ *										Save is blocked while it stands. The area Details holds the name and the description in each language of the site, the version, the licence, the picture and the proposal
+ *										for the brand: they go into the draft as the theme.json of the working theme with the details changed. The picture is a file that is sent at once (the action picture), on
+ *										the stamp, and not a part of the draft. The brand is written into the draft by one button only, with the values the project holds in Design, and taken out by another.
+ *										Above the areas stand "Save as theme" (a name, which Theme makes a key of; a key that is taken asks whether to replace it or to give another name) and "Download as file";
+ *										both are made of the saved theme and wait while a draft stands.
  *
  *	@package					Dape/Nino
  *	@author						David Perchermeier <mail@dape.io>
@@ -36,11 +43,14 @@
 	// The areas of the lab, in the order of their tabs. An area that is built has its render( body, lab ): it draws into the element it is given and says what it
 	// changes of the draft through lab.change( path, text ), with null for a file that is back to what the working theme has; one that has none shows the sentence
 	// of /_admin/theme-lab/area/<key>/empty. What else an area is given: lab.parts (the parts of the address behind the area), lab.onFrame( fn ) (called with the document
-	// of the frame each time the frame has loaded), lab.onReset( fn ) (called where the draft is thrown away), lab.onSaved( fn ) (called where the draft was saved), lab.onAdopted( fn ) (called where the draft was laid over a working theme that had moved)
+	// of the frame each time the frame has loaded), lab.onReset( fn ) (called where the draft is thrown away), lab.onSaved( fn ) (called where the draft was saved, with the parts and the
+	// answer), lab.onAdopted( fn ) (called where the draft was laid over a working theme that had moved), lab.onBeforeSave( fn ) (called before the draft is sent, as fn( next ), and answers next( true ) to go on and next( false ) to stop), lab.pending( key, on ) (the area has
+	// input that is not in the draft yet or is kept out of it: the draft counts as changed), lab.block( key, text ) (the sentence that says why Save waits, '' for none) and
+	// lab.call( action, payload, done, extra ) (a request of the panel)
 	const AREAS = [
 		{ key : 'tokens', render : function( body, lab ) { renderTokens( body, lab ) } },
-		{ key : 'css', render : null },
-		{ key : 'details', render : null },
+		{ key : 'css', render : function( body, lab ) { renderCss( body, lab ) } },
+		{ key : 'details', render : function( body, lab ) { renderDetails( body, lab ) } },
 	];
 
 	// What the screen holds: the answer it was drawn from, the stamp of the working theme the draft was made on, the draft (the changed text files by their paths), the page
@@ -58,7 +68,14 @@
 		// Whether the lab is the screen: set while it is shown, and taken back by a move to another panel (see the end of this file)
 		on			: false,
 		typing	: null,
-		hooks		: { frame : [], reset : [], saved : [], adopted : [] },
+		// The areas that hold input which is not in the draft (key => true), and what keeps Save from going on (key => sentence)
+		pending	: Object.create( null ),
+		blocks	: Object.create( null ),
+		// The number of the screen as it is drawn: a question that was asked on an earlier one is no question about this one
+		gen			: 0,
+		// The writing requests that are out on this screen (save, keep, picture): their answer decides, a question of a conflict is not asked meanwhile
+		writes	: 0,
+		hooks		: { frame : [], reset : [], saved : [], before : [], adopted : [] },
 	};
 
 	// The element the lab is watched on to tell that it left the screen, and the function that watches it (set at the end of this file)
@@ -112,7 +129,41 @@
 
 	// Unsaved input of the screen: the files of the draft, and a value that was typed and that no field takes - it is not in the draft, and it is lost with the screen
 	const isDirty = function() {
-		return Object.keys( S.files ).length > 0 || Object.keys( T.invalid ).length > 0;
+		return Object.keys( S.files ).length > 0 || Object.keys( S.pending ).length > 0 || Object.keys( T.invalid ).length > 0;
+	};
+
+	// What the bar and the two buttons above the areas say of the draft: the copy and the file are made of the saved theme, so they wait while a draft stands
+	const sync = function() {
+
+		if( S.view === null )
+			return;
+
+		S.view.bar.set( { dirty : isDirty() } );
+
+		[ S.view.keep, S.view.file ].forEach( function( button ) {
+			button.disabled = isDirty();
+			button.title = isDirty() === true ? word('draft/wait') : '';
+		} );
+	};
+
+	// An area has input that is not in the draft yet, or that is kept out of it, or has taken it back
+	const pending = function( key, on ) {
+
+		if( on === true )
+			S.pending[key] = true;
+		else
+			delete S.pending[key];
+
+		sync();
+	};
+
+	// The sentence that says why Save waits - one per area; the bar says the first
+	const block = function( key, text ) {
+
+		S.blocks[key] = text;
+
+		if( S.view !== null )
+			S.view.bar.set( { blocked : Object.keys( S.blocks ).map( function( one ) { return S.blocks[one] } ).find( function( one ) { return one !== '' } ) ?? '' } );
 	};
 
 	/**
@@ -133,7 +184,7 @@
 		if( S.view === null )
 			return;
 
-		S.view.bar.set( { dirty : isDirty() } );
+		sync();
 		S.loop.schedule();
 	};
 
@@ -641,10 +692,8 @@
 	// What a field is blocked by: a typed value that is none the token takes, which the draft does not hold - Save says so in the bar
 	const blockNote = function() {
 
-		const wrong = Object.keys( T.invalid ).length;
-
-		if( S.view !== null )
-			S.view.bar.set( { blocked : wrong === 0 ? '' : word('token/blocked'), dirty : isDirty() } );
+		block( 'tokens', Object.keys( T.invalid ).length === 0 ? '' : word('token/blocked') );
+		sync();
 	};
 
 	/**
@@ -974,6 +1023,849 @@
 		} );
 	};
 
+	// --- the area Theme CSS -----------------------------------------------------------------------------------------
+
+	// The largest theme.css the kernel holds a theme to, in bytes (the server says it too), and how long the hand rests before the rule is asked
+	const CSS_BYTES = 65536;
+	const CSS_WAIT = 400;
+
+	// The bytes of a text as UTF-8 has them
+	const bytesOf = function( text ) {
+
+		let count = 0;
+
+		for( const letter of text ) {
+
+			const point = letter.codePointAt( 0 );
+
+			count += point < 0x80 ? 1 : ( point < 0x800 ? 2 : ( point < 0x10000 ? 3 : 4 ) );
+		}
+
+		return count;
+	};
+
+	// What the area holds: the field, the css the working theme has, the number of the last question (an answer of an earlier one is dropped), the timer of the rest of the hand
+	const C = { lab : null, field : null, area : null, box : null, working : '', seq : 0, timer : null };
+
+	// A finding of the rule in the words of the panel by its code; for a code the words do not have, the sentence of the kernel
+	const findingText = function( found ) {
+
+		const said = word( 'css/why/'+ found.code, ...found.params );
+		const sentence = said !== '' ? said : found.text;
+
+		return found.line === null ? sentence : word( 'css/line', found.line )+ ' '+ sentence;
+	};
+
+	// What stands under the field: the findings, each with its line, or nothing
+	const showFindings = function( findings, sentence ) {
+
+		Nino.adminUi.clearFieldErrors( C.field );
+		C.box.innerHTML = '';
+
+		if( sentence === '' )
+			return;
+
+		Nino.adminUi.fieldError( C.field, C.area, 'theme-lab-css-error', sentence );
+
+		if( findings.length === 0 )
+			return;
+
+		const list = el( 'ul', 'theme-lab-findings' );
+
+		findings.forEach( function( found ) { list.appendChild( el( 'li', '', findingText( found ) ) ) } );
+		C.box.appendChild( list );
+	};
+
+	// The css is held to the rule: it goes into the draft and Save may go on
+	const cssAccepted = function( text ) {
+
+		showFindings( [], '' );
+		C.lab.change( 'theme.css', text === C.working ? null : text );
+		C.lab.pending( 'css', false );
+		C.lab.block( 'css', '' );
+	};
+
+	// The css breaks the rule: it stays in the field, out of the draft, and Save waits
+	const cssRefused = function( findings, sentence ) {
+
+		showFindings( findings, sentence );
+		C.lab.change( 'theme.css', null );
+		C.lab.pending( 'css', true );
+		C.lab.block( 'css', word('css/blocked') );
+	};
+
+	/**
+	 *	Ask the rule about what the field holds, and put it in the draft or keep it out
+	 *
+	 *	@param		{Function}	done						done( ok ) - ok where the css is in the draft, or the working theme's
+	 *
+	 *	@return		{void}
+	 */
+	const cssCheck = function( done ) {
+
+		wn.clearTimeout( C.timer );
+		C.timer = null;
+
+		const text = C.area.value;
+		const seq = ++C.seq;
+
+		if( text === C.working ) {
+			cssAccepted( text );
+			done( true );
+			return;
+		}
+
+		if( bytesOf( text ) > CSS_BYTES ) {
+			cssRefused( [], word( 'css/large', CSS_BYTES / 1024 ) );
+			done( false );
+			return;
+		}
+
+		C.lab.call( 'css', { css : text }, function( status, response ) {
+
+			// Typing went on: that answer is about a css that is gone
+			if( seq !== C.seq ) {
+				done( false );
+				return;
+			}
+
+			if( status !== 200 || response === null || typeof response !== 'object' || Array.isArray( response.findings ) === false ) {
+				cssRefused( [], Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/css' ) );
+				done( false );
+				return;
+			}
+
+			if( response.findings.length > 0 ) {
+				cssRefused( response.findings, word( 'css/found', response.findings.length ) );
+				done( false );
+				return;
+			}
+
+			cssAccepted( text );
+			done( true );
+		} );
+	};
+
+	/**
+	 *	The area: a field for the theme.css of the working theme, and under it what the rule of the kernel finds
+	 *
+	 *	@param		{Element}		body
+	 *	@param		{Object}		lab						What the screen gives an area
+	 *
+	 *	@return		{void}
+	 */
+	const renderCss = function( body, lab ) {
+
+		C.lab = lab;
+		C.working = lab.data.css;
+		C.seq = 0;
+		C.timer = null;
+		C.field = Nino.adminUi.codeField( { key : 'theme-css', label : word('css/label'), help : word('css/help'), value : C.working, rows : 24 } );
+		C.area = C.field.querySelector('textarea');
+		C.box = el( 'div', 'theme-lab-findings-box' );
+
+		C.area.addEventListener( 'input', function() {
+
+			C.seq++;
+			wn.clearTimeout( C.timer );
+			C.timer = null;
+			showFindings( [], '' );
+
+			if( C.area.value === C.working ) {
+				cssAccepted( C.working );
+				return;
+			}
+
+			lab.pending( 'css', true );
+			lab.block( 'css', '' );
+			C.timer = wn.setTimeout( function() { cssCheck( function() {} ) }, CSS_WAIT );
+		} );
+
+		body.appendChild( C.field );
+		body.appendChild( C.box );
+
+		// Before Save goes out the css that was typed last is asked once more: what the hand has not rested on is not left behind
+		lab.onBeforeSave( function( next ) {
+
+			if( C.timer === null && S.pending.css !== true ) {
+				next( true );
+				return;
+			}
+
+			cssCheck( next );
+		} );
+
+		lab.onReset( function() {
+
+			C.seq++;
+			wn.clearTimeout( C.timer );
+			C.timer = null;
+			C.area.value = C.working;
+			showFindings( [], '' );
+			lab.pending( 'css', false );
+			lab.block( 'css', '' );
+		} );
+
+		lab.onSaved( function( parts, answer ) {
+
+			C.working = typeof answer.css === 'string' ? answer.css : C.working;
+		} );
+
+		// The draft was laid over a working theme that had moved: the css the theme holds is the other hand's, and what was typed stays the draft unless it says the same
+		lab.onAdopted( function( tokens, answer ) {
+
+			C.working = typeof answer.css === 'string' ? answer.css : C.working;
+
+			if( C.area.value === C.working )
+				cssAccepted( C.working );
+			else if( S.files['theme.css'] === C.working )
+				lab.change( 'theme.css', null );
+		} );
+	};
+
+	// --- the area Details -------------------------------------------------------------------------------------------
+
+	// What a version and a licence are, and what a name or a description may not hold: as the kernel reads them, held coarsely - the server decides
+	const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[A-Za-z0-9.]{1,20})?$/;
+	const LICENCE = /^[A-Za-z0-9.+-]{1,32}$/;
+	const MARKUP = /[<>]|\[\[/;
+
+	// The pictures the screen draws: a WebP as a data address, and nothing else is put into an img
+	const PICTURE = /^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/;
+
+	// What the area holds: the answer it was drawn from, the theme.json of the working theme as a map, the values of the fields, and the parts of the screen
+	const D = { lab : null, working : {}, locales : [], name : null, description : null, version : '', licence : '', brand : null, controls : {}, picture : null, show : null };
+
+	// A text or a map of language => text as one row for each language of the site, and what is said in a language the site has not
+	const rowsOf = function( value ) {
+
+		const rows = {};
+		const extra = {};
+
+		D.locales.forEach( function( locale ) {
+			rows[locale] = typeof value === 'string' ? value : ( value !== null && typeof value === 'object' && typeof value[locale] === 'string' ? value[locale] : '' );
+		} );
+
+		if( value !== null && typeof value === 'object' )
+			Object.keys( value ).forEach( function( locale ) {
+
+				if( D.locales.indexOf( locale ) === -1 && typeof value[locale] === 'string' )
+					extra[locale] = value[locale];
+			} );
+
+		return { rows : rows, extra : extra };
+	};
+
+	// The rows as the theme stores them: a text where every language says the same and none is said besides, else a map of the languages that say something; null for nothing
+	const storedOf = function( held ) {
+
+		const said = D.locales.filter( function( locale ) { return held.rows[locale].trim() !== '' } );
+
+		if( said.length === 0 && Object.keys( held.extra ).length === 0 )
+			return null;
+
+		if( Object.keys( held.extra ).length === 0 && said.length === D.locales.length && said.every( function( locale ) { return held.rows[locale].trim() === held.rows[said[0]].trim() } ) )
+			return held.rows[said[0]].trim();
+
+		const map = {};
+
+		said.forEach( function( locale ) { map[locale] = held.rows[locale].trim() } );
+
+		return Object.assign( map, held.extra );
+	};
+
+	const sameRows = function( one, other ) {
+
+		return D.locales.every( function( locale ) { return one.rows[locale].trim() === other.rows[locale].trim() } ) && JSON.stringify( one.extra ) === JSON.stringify( other.extra );
+	};
+
+	// A map as a text with its keys in one order, so that two maps compare by what they say
+	const canon = function( map ) {
+
+		return JSON.stringify( map === null || typeof map !== 'object' ? {} : Object.keys( map ).sort().reduce( function( made, key ) { made[key] = map[key]; return made }, {} ) );
+	};
+
+	// What is wrong with the values of the fields: key => the sentence
+	const problemsOf = function() {
+
+		const wrong = {};
+		const marked = function( held ) { return D.locales.some( function( locale ) { return MARKUP.test( held.rows[locale] ) } ) };
+
+		if( storedOf( D.name ) === null )
+			wrong.name = word('details/error/name');
+		else if( marked( D.name ) === true )
+			wrong.name = word('details/error/markup');
+
+		if( storedOf( D.description ) === null )
+			wrong.description = word('details/error/description');
+		else if( marked( D.description ) === true )
+			wrong.description = word('details/error/markup');
+
+		if( VERSION.test( D.version.trim() ) === false )
+			wrong.version = word('details/error/version');
+
+		if( D.licence.trim() !== '' && LICENCE.test( D.licence.trim() ) === false )
+			wrong.licence = word('details/error/licence');
+
+		return wrong;
+	};
+
+	// The theme.json of the draft: the working theme's, with the details of the fields
+	const infoText = function() {
+
+		const next = Object.assign( {}, D.working );
+		const set = function( key, value ) {
+
+			if( value === null || value === '' )
+				delete next[key];
+			else
+				next[key] = value;
+		};
+
+		set( 'name', storedOf( D.name ) );
+		set( 'description', storedOf( D.description ) );
+		set( 'version', D.version.trim() );
+		set( 'license', D.licence.trim() );
+		set( 'brand', D.brand === null || Object.keys( D.brand ).length === 0 ? null : D.brand );
+
+		return JSON.stringify( next, null, '\t' )+ '\n';
+	};
+
+	// Whether the fields say what the working theme says
+	const infoSame = function() {
+
+		const was = D.working;
+
+		return sameRows( D.name, rowsOf( was.name ) ) && sameRows( D.description, rowsOf( was.description ) ) && D.version.trim() === String( was.version ?? '' ) && D.licence.trim() === String( was.license ?? '' )
+			&& canon( D.brand ) === canon( was.brand ?? null );
+	};
+
+	// The draft follows the fields: the theme.json with the details, or none where they are the working theme's or where one is wrong - which Save waits for
+	const infoDraft = function() {
+
+		const wrong = problemsOf();
+
+		D.problems = wrong;
+
+		if( Object.keys( wrong ).length > 0 ) {
+			D.lab.change( 'theme.json', null );
+			D.lab.pending( 'details', true );
+			D.lab.block( 'details', word('details/blocked') );
+			return;
+		}
+
+		D.lab.block( 'details', '' );
+		D.lab.pending( 'details', false );
+		D.lab.change( 'theme.json', infoSame() === true ? null : infoText() );
+	};
+
+	// What a field that is wrong says, where the hand leaves it
+	const infoSay = function() {
+
+		Object.keys( D.controls ).forEach( function( key ) {
+
+			const entry = D.controls[key];
+
+			Nino.adminUi.clearFieldErrors( entry.field );
+
+			if( D.problems !== undefined && D.problems[key] !== undefined )
+				Nino.adminUi.fieldError( entry.field, entry.input, 'theme-lab-details-error-'+ key, D.problems[key] );
+		} );
+	};
+
+	// The brand as a list of its values, one line each
+	const brandLines = function( map, none ) {
+
+		const keys = map === null ? [] : Object.keys( map ).sort();
+
+		if( keys.length === 0 )
+			return el( 'p', 'theme-lab-brand-none', none );
+
+		const list = el( 'ul', 'theme-lab-brand-list' );
+
+		keys.forEach( function( key ) { list.appendChild( el( 'li', '', key+ ': '+ map[key] ) ) } );
+
+		return list;
+	};
+
+	// The part of the area that says the proposal of the theme and the values of the project, with the two buttons: the values go into the draft by "take" and by nothing else
+	const brandSection = function() {
+
+		const box = el( 'div', 'theme-lab-brand' );
+		const own = D.lab.data.project !== null && typeof D.lab.data.project === 'object' && Array.isArray( D.lab.data.project ) === false ? D.lab.data.project : {};
+		const none = Object.keys( own ).length === 0;
+
+		const draw = function() {
+
+			box.innerHTML = '';
+			box.appendChild( el( 'h5', 'theme-lab-component-title', word('details/brand/theme') ) );
+			box.appendChild( brandLines( D.brand, word('details/brand/theme/none') ) );
+			box.appendChild( el( 'h5', 'theme-lab-component-title', word('details/brand/project') ) );
+			box.appendChild( brandLines( none === true ? null : own, word('details/brand/project/none') ) );
+
+			const row = el( 'div', 'theme-lab-brand-buttons' );
+			const take = Nino.adminUi.button( word('details/brand/take'), function() {
+
+				// The suggestion the theme has with the values of the project laid over it: a key the project sets wins, any other keeps the theme's value
+				const keys = Array.isArray( D.lab.data.brandKeys ) ? D.lab.data.brandKeys : null;
+				const theme = D.working.brand !== null && typeof D.working.brand === 'object' && Array.isArray( D.working.brand ) === false ? D.working.brand : {};
+				const merged = {};
+
+				Object.keys( theme ).filter( function( key ) { return keys === null || keys.indexOf( key ) !== -1 } ).forEach( function( key ) { merged[key] = theme[key] } );
+				Object.keys( own ).filter( function( key ) { return keys === null || keys.indexOf( key ) !== -1 } ).forEach( function( key ) { merged[key] = own[key] } );
+				D.brand = merged;
+				draw();
+				infoDraft();
+			}, { kind : 'secondary', id : 'theme-lab-brand-take' } );
+			const clear = Nino.adminUi.button( word('details/brand/clear'), function() {
+
+				D.brand = null;
+				draw();
+				infoDraft();
+			}, { kind : 'secondary', id : 'theme-lab-brand-clear' } );
+
+			take.disabled = none;
+			clear.disabled = D.brand === null || Object.keys( D.brand ).length === 0;
+			row.appendChild( take );
+			row.appendChild( clear );
+			box.appendChild( row );
+		};
+
+		draw();
+		box.redraw = draw;
+
+		return box;
+	};
+
+	// The picture of the theme: what is there and the choice of a screenshot, which is sent at once
+	const pictureSection = function() {
+
+		const box = el( 'div', 'theme-lab-picture' );
+		const holder = el( 'div', 'theme-lab-picture-holder' );
+
+		const show = function( address ) {
+
+			holder.innerHTML = '';
+
+			if( typeof address === 'string' && PICTURE.test( address ) === true ) {
+
+				const image = dc.createElement('img');
+
+				image.src = address;
+				image.alt = '';
+				holder.appendChild( image );
+			} else
+				holder.appendChild( el( 'p', 'theme-lab-picture-none', word('details/picture/none') ) );
+		};
+
+		const limits = Nino.adminUi.limits();
+		const field = Nino.adminUi.fileField( {
+			key			: 'theme-picture',
+			label		: word('details/picture'),
+			help		: word('details/picture/help'),
+			note		: limits.bytes > 0 ? word( 'details/picture/note', Nino.adminUi.megabytes( limits.bytes ) ) : '',
+			accept	: '.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp',
+			maxBytes: limits.bytes,
+			button	: word('details/picture/button'),
+			onChange : function( file ) {
+
+				if( file === null )
+					return;
+
+				Nino.adminUi.checkImage( file, function( problem ) {
+
+					if( problem !== null ) {
+						field.error( Nino.adminUi.api.errorText( 0, problem, '/_admin/theme-lab/error/picture' ) );
+						return;
+					}
+
+					D.lab.call( 'picture', { stamp : S.stamp }, function( status, response ) {
+
+						field.clear();
+
+						if( status === 200 && response !== null && typeof response === 'object' && typeof response.stamp === 'string' ) {
+
+							// The theme has the picture and a new stamp: the draft goes on with it
+							S.stamp = response.stamp;
+							show( response.picture );
+							Nino.adminUi.say( word('details/picture/saved') );
+
+							if( isDirty() === true )
+								S.loop.schedule();
+
+							return;
+						}
+
+						if( response !== null && typeof response === 'object' && response.code === 'theme-lab_changed' ) {
+							moved();
+							return;
+						}
+
+						field.error( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/picture' ) );
+					}, { file : file } );
+				} );
+			},
+		} );
+
+		show( D.lab.data.picture );
+		D.show = show;
+		box.appendChild( holder );
+		box.appendChild( field.el );
+
+		return box;
+	};
+
+	/**
+	 *	The area: the name and the description in each language of the site, the version, the licence, the picture and the proposal for the brand
+	 *
+	 *	@param		{Element}		body
+	 *	@param		{Object}		lab						What the screen gives an area
+	 *
+	 *	@return		{void}
+	 */
+	const renderDetails = function( body, lab ) {
+
+		D.lab = lab;
+		D.working = partOf( lab.data.info ) ?? {};
+		D.locales = Array.isArray( lab.data.locales ) === true && lab.data.locales.length > 0 ? lab.data.locales.map( String ) : [ '' ];
+		D.problems = {};
+		D.controls = {};
+
+		const load = function() {
+
+			D.name = rowsOf( D.working.name );
+			D.description = rowsOf( D.working.description );
+			D.version = String( D.working.version ?? '' );
+			D.licence = String( D.working.license ?? '' );
+			D.brand = D.working.brand !== null && typeof D.working.brand === 'object' && Array.isArray( D.working.brand ) === false ? Object.assign( {}, D.working.brand ) : null;
+		};
+
+		load();
+
+		const words = function( key, held, multiline ) {
+
+			const field = Nino.adminUi.localeRows( { key : 'theme-'+ key, label : word( 'details/'+ key ), help : word( 'details/'+ key+ '/help' ), required : true, locales : D.locales, values : held.rows, multiline : multiline, rows : 3,
+				onChange : function( locale, text ) { held.rows[locale] = text; infoDraft() } } );
+
+			D.controls[key] = { field : field.el, input : field.controls[field.locales[0]], rows : field };
+			Object.keys( field.controls ).forEach( function( locale ) { field.controls[locale].addEventListener( 'change', infoSay ) } );
+
+			return field.el;
+		};
+
+		const text = function( key, label, value, set, example ) {
+
+			const field = Nino.adminUi.textField( { key : 'theme-'+ key, label : label, help : word( 'details/'+ key+ '/help' ), value : value, placeholder : example, maxLength : 40,
+				onInput : function( typed ) { set( typed ); infoDraft() } } );
+
+			// The sentence of an error stands after the label: the field has a wrapper of its own, so that the sentences are put and taken where they stand
+			const wrap = el( 'div', 'theme-lab-details-field' );
+
+			wrap.appendChild( field );
+			D.controls[key] = { field : wrap, input : field.querySelector('input') };
+			D.controls[key].input.addEventListener( 'change', infoSay );
+
+			return wrap;
+		};
+
+		const brand = brandSection();
+
+		body.appendChild( words( 'name', D.name, false ) );
+		body.appendChild( words( 'description', D.description, true ) );
+		body.appendChild( text( 'version', word('details/version'), D.version, function( typed ) { D.version = typed }, '1.0.0' ) );
+		body.appendChild( text( 'licence', word('details/licence'), D.licence, function( typed ) { D.licence = typed }, 'MIT' ) );
+		body.appendChild( pictureSection() );
+		body.appendChild( brand );
+
+		lab.onReset( function() {
+
+			load();
+			D.problems = {};
+			Object.keys( D.name.rows ).forEach( function( locale ) {
+				D.controls.name.rows.set( locale, D.name.rows[locale] );
+				D.controls.description.rows.set( locale, D.description.rows[locale] );
+			} );
+			D.controls.version.input.value = D.version;
+			D.controls.licence.input.value = D.licence;
+			brand.redraw();
+			infoSay();
+			lab.block( 'details', '' );
+			lab.pending( 'details', false );
+		} );
+
+		// The draft was laid over a working theme that had moved: a field the hand did not change takes what the other hand wrote, one it changed keeps its text
+		lab.onAdopted( function( tokens, answer ) {
+
+			if( typeof answer.info !== 'string' )
+				return;
+
+			const had = { name : sameRows( D.name, rowsOf( D.working.name ) ), description : sameRows( D.description, rowsOf( D.working.description ) ), version : D.version.trim() === String( D.working.version ?? '' ),
+				licence : D.licence.trim() === String( D.working.license ?? '' ), brand : canon( D.brand ) === canon( D.working.brand ?? null ) };
+
+			if( typeof answer.picture === 'string' && D.show !== null )
+				D.show( answer.picture );
+
+			D.working = partOf( answer.info ) ?? D.working;
+			D.locales = Array.isArray( answer.locales ) === true && answer.locales.length > 0 ? answer.locales.map( String ) : D.locales;
+
+			if( had.name === true ) {
+				D.name = rowsOf( D.working.name );
+				Object.keys( D.name.rows ).forEach( function( locale ) { D.controls.name.rows.set( locale, D.name.rows[locale] ) } );
+			}
+
+			if( had.description === true ) {
+				D.description = rowsOf( D.working.description );
+				Object.keys( D.description.rows ).forEach( function( locale ) { D.controls.description.rows.set( locale, D.description.rows[locale] ) } );
+			}
+
+			if( had.version === true ) {
+				D.version = String( D.working.version ?? '' );
+				D.controls.version.input.value = D.version;
+			}
+
+			if( had.licence === true ) {
+				D.licence = String( D.working.license ?? '' );
+				D.controls.licence.input.value = D.licence;
+			}
+
+			if( had.brand === true )
+				D.brand = D.working.brand !== null && typeof D.working.brand === 'object' && Array.isArray( D.working.brand ) === false ? Object.assign( {}, D.working.brand ) : null;
+
+			brand.redraw();
+			infoDraft();
+		} );
+
+		lab.onSaved( function( parts, answer ) {
+
+			if( typeof answer.info === 'string' )
+				D.working = partOf( answer.info ) ?? D.working;
+
+			lab.pending( 'details', false );
+			brand.redraw();
+		} );
+	};
+
+	// --- save as theme and download as file ---------------------------------------------------------------------------
+
+	// The working theme was changed meanwhile: the screen says so and reads it anew - the answer of every writing request that carries the stamp
+	const moved = function() {
+
+		S.gen++;
+		Nino.adminUi.say( word('changed'), { kind : 'info' } );
+		S.panel.reload();
+	};
+
+	// A moment as the workbench writes a date
+	const when = function( time ) {
+		return Nino.adminUi.dateText( new Date( time * 1000 ) );
+	};
+
+	// The title of the context bar says the name the theme was saved with last
+	const retitle = function() {
+
+		const title = S.view === null || S.view.context === null || typeof S.view.context.querySelector !== 'function' ? null : S.view.context.querySelector('.nino-admin-contextbar-title');
+
+		if( title !== null ) {
+			title.textContent = heldName();
+			title.title = heldName();
+		}
+	};
+
+	// The name the working theme holds in its theme.json as it was saved last: the one of the first language of the site that has a text, else the one the list gave
+	const heldName = function() {
+
+		const info = partOf( S.data.info ?? '' );
+		const name = info === null ? undefined : info.name;
+
+		if( typeof name === 'string' && name !== '' )
+			return name;
+
+		if( name !== null && typeof name === 'object' ) {
+
+			const locales = Array.isArray( S.data.locales ) === true ? S.data.locales : [];
+			const found = locales.map( function( locale ) { return name[locale] } ).concat( Object.values( name ) ).find( function( text ) { return typeof text === 'string' && text !== '' } );
+
+			if( found !== undefined )
+				return found;
+		}
+
+		return S.data.theme.name !== '' ? S.data.theme.name : S.data.theme.key;
+	};
+
+	/**
+	 *	Keep the working theme as a theme of its own: the name is asked for, Theme makes the key of it. A key that is taken is a question - replace it, or give another name
+	 *
+	 *	@return		{void}
+	 */
+	const keep = function() {
+
+		const taken = function( response ) {
+
+			const theme = response.taken !== null && typeof response.taken === 'object' ? response.taken : {};
+			const version = typeof theme.version === 'string' && theme.version !== '' ? theme.version : word('keep/unknown');
+
+			return word( 'keep/exists', theme.key ?? '', version, theme.time > 0 ? when( theme.time ) : word('keep/unknown') );
+		};
+
+		Nino.adminUi.formDialog( {
+			title		: word('keep/title'),
+			message	: word('keep/message'),
+			submit	: word('keep/submit'),
+			cancel	: Nino.content.getText('/_admin/common/label/cancel'),
+			fields	: [ { key : 'name', type : 'text', label : word('keep/name'), required : true, maxLength : 120, value : heldName() } ],
+			onSubmit	: function( values, ctl ) {
+
+				const send = function( how ) {
+
+					writing( S.panel, 'keep', { stamp : S.stamp, name : values.name, how : how }, function( status, response ) {
+
+						if( status === 200 ) {
+							ctl.close();
+							Nino.adminUi.say( response.key !== response.asked && response.replaced !== true ? word( 'keep/kept-as', response.asked, response.key ) : word( response.replaced === true ? 'keep/replaced' : 'keep/kept', response.key ) );
+							return;
+						}
+
+						if( response !== null && typeof response === 'object' && response.code === 'theme-lab_changed' ) {
+							ctl.close();
+							moved();
+							return;
+						}
+
+						if( response !== null && typeof response === 'object' && response.code === 'theme-lab_exists' ) {
+
+							ctl.idle();
+
+							// The question is about a theme that is lost: replace it, or give another name
+							Nino.adminUi.confirm( 'destructive', {
+								title		: word('keep/replace/title'),
+								message	: taken( response ),
+								yes			: word('keep/replace'),
+								no			: word('keep/other'),
+								nested	: true,
+								onChoose	: function( yes ) {
+
+									if( yes === true )
+										send( 'replace' );
+									else
+										ctl.fail( 'name', word( 'keep/taken', response.taken.key ) );
+								},
+							} );
+							return;
+						}
+
+						ctl.fail( response !== null && typeof response === 'object' && response.field === 'name' ? 'name' : null, Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/keep' ) );
+					} );
+				};
+
+				send( '' );
+			},
+		} );
+	};
+
+	// A request that writes into the working theme and carries its stamp: it is counted while it is out, and not counted when the screen was drawn anew meanwhile
+	const writing = function( panel, action, payload, done, extra ) {
+
+		const drawn = S.gen;
+
+		S.writes++;
+
+		panel.call( action, payload, function() {
+
+			if( drawn === S.gen && S.writes > 0 )
+				S.writes--;
+
+			done.apply( null, arguments );
+		}, extra );
+	};
+
+	// The frame a download is posted into, and whether one is on its way
+	const F = { downloading : false };
+
+	/**
+	 *	Download the working theme as a file: a form post into a hidden frame, so that the browser saves the file the server answers with; a refusal is a json body that loads into the
+	 *	frame and is read back and said
+	 *
+	 *	@return		{void}
+	 */
+	const download = function() {
+
+		let frame = dc.getElementById('theme-lab-download');
+
+		if( frame === null ) {
+			frame = dc.createElement('iframe');
+			frame.id = 'theme-lab-download';
+			frame.name = 'theme-lab-download';
+			frame.hidden = true;
+			frame.setAttribute( 'title', word('file') );
+			frame.setAttribute( 'tabindex', '-1' );
+			frame.addEventListener( 'load', function() { downloaded( frame ) } );
+			dc.body.appendChild( frame );
+		}
+
+		const fields = { action : 'theme-lab/download', data : JSON.stringify( { stamp : S.stamp } ) };
+		const csrf = dc.querySelector( 'input[name="_csrf"]' );
+
+		if( csrf !== null )
+			fields._csrf = csrf.value;
+
+		const form = dc.createElement('form');
+
+		form.method = 'post';
+		form.action = ( typeof Nino.dir === 'string' ? Nino.dir : '' )+ [ '', '_admin', '' ].join('/');
+		form.target = 'theme-lab-download';
+		form.hidden = true;
+
+		Object.keys( fields ).forEach( function( name ) {
+
+			const input = dc.createElement('input');
+
+			input.type = 'hidden';
+			input.name = name;
+			input.value = fields[name];
+			form.appendChild( input );
+		} );
+
+		dc.body.appendChild( form );
+		F.downloading = true;
+		form.submit();
+		dc.body.removeChild( form );
+	};
+
+	// The frame has loaded something: a file that is saved does not load, so it is the refusal of the server, a json body
+	const downloaded = function( frame ) {
+
+		if( F.downloading === false || S.view === null )
+			return;
+
+		let body = null;
+
+		// The empty page a frame starts with loads too, in some browsers after the post was sent
+		try {
+			if( frame.contentWindow.location.href === 'about:blank' )
+				return;
+		} catch( error ) {
+			return;
+		}
+
+		F.downloading = false;
+
+		try {
+			body = JSON.parse( frame.contentDocument.body.textContent );
+		} catch( error ) {
+			return;
+		}
+
+		if( body === null || typeof body !== 'object' )
+			return;
+
+		if( body.code === 'theme-lab_changed' ) {
+			moved();
+			return;
+		}
+
+		S.view.bar.line.error( 0, { code : body.code, params : body.params }, '/_admin/theme-lab/error/download' );
+	};
+
 	// --- the screen -------------------------------------------------------------------------------------------------
 
 	// --- saving and throwing away -------------------------------------------------------------------------------------
@@ -987,9 +1879,10 @@
 
 		S.files = Object.create( null );
 		S.hooks.reset.forEach( function( fn ) { fn() } );
+		S.pending = Object.create( null );
 
 		if( S.view !== null ) {
-			S.view.bar.set( { dirty : false } );
+			sync();
 			S.loop.schedule();
 		}
 	};
@@ -1008,28 +1901,52 @@
 
 		bar.line.saving();
 
-		S.panel.call( 'save', { stamp : S.stamp, files : S.files }, function( status, response ) {
+		const send = function() {
 
-			if( status === 200 ) {
+			writing( S.panel, 'save', { stamp : S.stamp, files : S.files }, function( status, response ) {
 
-				S.stamp = response.stamp;
-				S.files = Object.create( null );
-				S.hooks.saved.forEach( function( fn ) { fn( response.parts ) } );
-				S.loop.flush();
-				done( true );
-				return;
-			}
+				if( status === 200 ) {
 
-			if( response !== null && typeof response === 'object' && response.code === 'theme-lab_changed' ) {
-				Nino.adminUi.say( word('changed'), { kind : 'info' } );
-				S.panel.reload();
+					S.stamp = response.stamp;
+					S.data.info = typeof response.info === 'string' ? response.info : S.data.info;
+					retitle();
+					S.files = Object.create( null );
+					S.hooks.saved.forEach( function( fn ) { fn( response.parts, response ) } );
+					sync();
+					S.loop.flush();
+					done( true );
+					return;
+				}
+
+				if( response !== null && typeof response === 'object' && response.code === 'theme-lab_changed' ) {
+					moved();
+					done( false );
+					return;
+				}
+
+				bar.line.error( status, response, '/_admin/theme-lab/error/save' );
 				done( false );
+			} );
+		};
+
+		// What the areas have not put in the draft yet is asked for first, one after the other; where one says no the draft is not sent
+		const before = function( at ) {
+
+			if( at >= S.hooks.before.length ) {
+				send();
 				return;
 			}
 
-			bar.line.error( status, response, '/_admin/theme-lab/error/save' );
-			done( false );
-		} );
+			S.hooks.before[at]( function( ok ) {
+
+				if( ok === true )
+					before( at + 1 );
+				else
+					done( false );
+			} );
+		};
+
+		before( 0 );
 	};
 
 	/**
@@ -1066,7 +1983,9 @@
 			S.stamp = response.stamp;
 			S.data.tokens = response.tokens ?? S.data.tokens;
 			S.data.cssSet = response.cssSet ?? [];
-			S.hooks.adopted.forEach( function( fn ) { fn( response.tokens ?? [] ) } );
+			S.data.info = typeof response.info === 'string' ? response.info : S.data.info;
+			retitle();
+			S.hooks.adopted.forEach( function( fn ) { fn( response.tokens ?? [], response ) } );
 			Nino.adminUi.say( word('adopted'), { kind : 'info' } );
 			S.loop.flush();
 		} );
@@ -1092,10 +2011,14 @@
 		S.on = true;
 		S.panel = panel;
 		S.data = data;
+		S.gen++;
+		S.writes = 0;
 		S.stamp = data.stamp;
 		S.files = Object.create( null );
 		S.typing = null;
-		S.hooks = { frame : [], reset : [], saved : [], adopted : [] };
+		S.pending = Object.create( null );
+		S.blocks = Object.create( null );
+		S.hooks = { frame : [], reset : [], saved : [], before : [], adopted : [] };
 		mount.innerHTML = '';
 
 		if( data.website !== true ) {
@@ -1127,6 +2050,10 @@
 			onFrame		: function( fn ) { S.hooks.frame.push( fn ) },
 			onReset		: function( fn ) { S.hooks.reset.push( fn ) },
 			onSaved		: function( fn ) { S.hooks.saved.push( fn ) },
+			onBeforeSave	: function( fn ) { S.hooks.before.push( fn ) },
+			pending		: pending,
+			block			: block,
+			call			: function( action, payload, done, extra ) { if( action === 'picture' ) writing( S.panel, action, payload, done, extra ); else S.panel.call( action, payload, done, extra ) },
 			onAdopted	: function( fn ) { S.hooks.adopted.push( fn ) },
 		};
 
@@ -1180,11 +2107,15 @@
 			onReload	: function() { S.loop.flush() },
 		} );
 
+		// Save as theme and Download as file: the copy and the file are made of the saved theme, so they wait while a draft stands
+		const keepButton = Nino.adminUi.button( word('keep'), keep, { kind : 'secondary', id : 'theme-lab-keep' } );
+		const fileButton = Nino.adminUi.button( word('file'), download, { kind : 'secondary', id : 'theme-lab-file' } );
+
 		const context = Nino.adminUi.contextBar( {
 			panel		: Nino.adminUi.panelName( mount ),
 			title		: data.theme.name !== '' ? data.theme.name : data.theme.key,
 			code		: data.theme.name !== '' ? data.theme.key : '',
-			tools		: tools.el,
+			tools		: [ keepButton, fileButton, tools.el ],
 			within	: mount,
 		} );
 
@@ -1225,11 +2156,22 @@
 				// Overwrite lays the draft over the theme as it is, Cancel leaves everything as it is
 				if( response !== null && typeof response === 'object' && response.code === 'theme-lab_changed' ) {
 
+					// A write on the same stamp is out: its answer decides - a refusal of it is the toast and the read of the panel, and the question would be about a draft that is gone
+					if( S.writes > 0 || F.downloading === true )
+						return;
+
+					// A question that stands while the screen is drawn anew - a save was refused meanwhile and the panel was read a second time - is about a draft that is gone: it does nothing
+					const asked = S.gen;
+
 					Nino.adminUi.conflict( {
 						message		: word('changed'),
 						text			: { reloadMessage : word('changed/reload') },
 						onReload	: function() { panel.reload() },
-						onOverwrite	: function() { adopt( panel, bar ) },
+						onOverwrite	: function() {
+
+							if( asked === S.gen )
+								adopt( panel, bar );
+						},
 					} );
 					return;
 				}
@@ -1242,7 +2184,7 @@
 		if( typeof Nino.admin.dirty === 'object' && Nino.admin.dirty !== null )
 			Nino.admin.dirty.register( 'theme-lab', bar.entry( { discard : discard } ) );
 
-		S.view = { level : level, bar : bar, split : split, tools : tools, strip : strip, context : context };
+		S.view = { level : level, bar : bar, split : split, tools : tools, strip : strip, context : context, keep : keepButton, file : fileButton };
 
 		// The areas measure the page the frame has loaded: the draft was sent, the frame loads it, and the values beside the fields are those of that page
 		split.frame.addEventListener( 'load', function() {

@@ -22,6 +22,11 @@ declare(strict_types=1);
  *												   number with no unit for a space, -0.02em for a tracking and for a radius, 4vw for a space with the factor in theme.css); "Default" takes a value away from part.json
  *												   and from theme.css; a stamp that is not the working theme's; a file or a part that is not the screen's to change; nothing of Design is written; a draft saved twice is
  *												   the same bytes the second time
+ *												L. the area Theme CSS (what the rule of the kernel refuses is not written and its findings are in the answer; what it takes is written and theme.css is built), the area
+ *												   Details (theme.json in the fixed form, saved twice the same bytes; the refusals of a version, a licence, a name; the brand only as the values of Design and only by the
+ *												   button - no other action writes it, design.json is never changed), the picture (a screenshot made preview.webp; a file that is no image, an empty one, one too large,
+ *												   one that moves and one that cannot be decoded are refused); save as theme (the key of the name, a taken key is exists, replace and another name, a shipped
+ *												   key is never taken over) and the file (a gzip Theme takes back as the same theme); a stale stamp is 409 and the right is 403 for every writing action
  *												J. the words of the refusals: a sentence in both languages for each code the actions said, and for no other
  *												K. the script: theme-lab-js-smoke.js and theme-lab-stepper-js-smoke.js
  *
@@ -121,15 +126,15 @@ $project = static function( bool $withPage ): array {
 echo "\nA. The feature\n";
 
 $manifest = \Nino\Features::manifest( dirname( __DIR__ ) );
-check( 'the manifest validates and is written for this kernel: the key theme-lab, Theme and Builder required and nothing else, no data of its own, no setting', is_array( $manifest ) === true && $manifest['key'] === 'theme-lab'
-	&& \Nino\Features::satisfies( (string) $manifest['nino'] ) === true && $manifest['requires'] === [ 'theme', 'builder' ] && $manifest['data'] === [] && $manifest['settings'] === [] );
+check( 'the manifest validates and is written for this kernel: the key theme-lab, Theme, Builder and Design required and nothing else, no data of its own, no setting', is_array( $manifest ) === true && $manifest['key'] === 'theme-lab'
+	&& \Nino\Features::satisfies( (string) $manifest['nino'] ) === true && $manifest['requires'] === [ 'basis', 'theme', 'builder', 'design' ] && $manifest['data'] === [] && $manifest['settings'] === [] );
 check( 'the right of the panel is /_admin/theme-lab/manage, the address of the panel theme-lab', ThemeLab::PERM === '/_admin/theme-lab/manage' && \Nino\Modules\ThemeLab\Admin::perm() === ThemeLab::PERM && \Nino\Modules\ThemeLab\Admin::nav()[0] === 'theme-lab' );
 
 $appData = $project( false );
 $sandbox = ninoSandboxDir( $appData );
 $panel = \Nino\Admin\Admin::panels( $appData )['theme-lab'] ?? [];
-check( 'the panel is in the registry with the right of its own, and it has the three actions and no other', ( $panel['perm'] ?? '' ) === ThemeLab::PERM
-	&& array_keys( \Nino\Modules\ThemeLab\Admin::actions() ) === [ 'theme-lab/list', 'theme-lab/preview', 'theme-lab/save' ] );
+check( 'the panel is in the registry with the right of its own, and it has the seven actions and no other', ( $panel['perm'] ?? '' ) === ThemeLab::PERM
+	&& array_keys( \Nino\Modules\ThemeLab\Admin::actions() ) === [ 'theme-lab/list', 'theme-lab/preview', 'theme-lab/save', 'theme-lab/css', 'theme-lab/picture', 'theme-lab/keep', 'theme-lab/download' ] );
 check( 'the project is a theme website with the delivered theme as its working theme, and the features started without a warning', Theme::isTheme( $appData ) === true && ( Theme::current( $appData )['theme']['key'] ?? '' ) === 'nino' && ninoWarnings() === [] );
 
 // The words of a refusal: every code the panel says is a sentence of both languages, and no sentence is left without a code. The codes are the ones the sections below got from the real actions
@@ -213,8 +218,8 @@ foreach( [ 'a file that is a number' => [ 'theme.css' => 5 ], 'a list of files' 
 
 [ $status, $notheme ] = labCall( $appData, 'preview', [ 'stamp' => $list['stamp'], 'files' => [ 'notes.md' => 'a note' ] ] );
 $said['theme-lab_refused'] = $notheme['code'] ?? '';
-check( 'a file that no theme has makes no theme laid over the working theme: 400 with the code theme-lab_refused, the fault of the kernel\'s check in its params, at the field files', $status === 400 && ( $notheme['code'] ?? '' ) === 'theme-lab_refused'
-	&& is_string( $notheme['params'][0] ?? null ) === true && str_contains( (string) $notheme['params'][0], 'notes.md' ) === true && ( $notheme['field'] ?? '' ) === 'files' );
+check( 'a file that no theme has makes no theme laid over the working theme: 400 with the code theme-lab_refused, the file and the code of the kernel\'s check in its params, and no English sentence, at the field files', $status === 400 && ( $notheme['code'] ?? '' ) === 'theme-lab_refused'
+	&& count( $notheme['params'] ?? [] ) === 2 && $notheme['params'][0] === 'notes.md' && is_string( $notheme['params'][1] ) === true && $notheme['params'][1] !== '' && str_contains( $notheme['params'][1], ' ' ) === false && ( $notheme['field'] ?? '' ) === 'files' );
 
 $big = str_repeat( "/* a line of a css that is large */\n", (int) ( Preview::MAX_BYTES / 30 ) );
 [ $status, $large ] = labCall( $appData, 'preview', [ 'stamp' => $list['stamp'], 'files' => [ 'theme.css' => $big ] ] );
@@ -536,7 +541,7 @@ check( 'so is a save that names none', $status === 409 && ( $none['code'] ?? '' 
 
 $treeNow = labTree( $dir );
 
-foreach( [ 'a file that is no part' => [ 'theme.css', "body { color: red; }\n", 'theme-lab_path' ], 'a part of a group the project does not have' => [ 'parts/nothing/part.json', '{"contract":"nothing@^1.0"}', 'theme-lab_path' ],
+foreach( [ 'a file that is no part' => [ 'README.md', "# a note\n", 'theme-lab_path' ], 'a part of a group the project does not have' => [ 'parts/nothing/part.json', '{"contract":"nothing@^1.0"}', 'theme-lab_path' ],
 	'the css of a part' => [ 'parts/section/part.css', ".x { color: red; }\n", 'theme-lab_path' ], 'a part with a name that is none' => [ 'parts/../part.json', '{}', 'theme-lab_path' ] ] as $label => [ $path, $bytes, $code ] ) {
 	[ $status, $body ] = labCall( $app, 'save', [ 'stamp' => Theme::stamp( $app ), 'files' => [ $path => $bytes ] ] );
 	$said[$code] = $body['code'] ?? '';
@@ -598,12 +603,342 @@ check( 'a draft of a token is drawn with the value: the bundle of the request ha
 ninoVisit( $app, '/' );
 $save( 'section', [] );
 
+
+echo "\nL. Theme CSS, details, picture, save as theme and file\n";
+
+$app = $project( false );
+$dir = ninoSandboxDir( $app );
+$working = static fn(): array => Theme::current( $app )['files'];
+$sheet = static fn(): string => (string) file_get_contents( \Nino\Filesystem::path( $app, Theme::SHEET ) );
+$design = $dir. '/private/data/design/design.json';
+$designBytes = (string) file_get_contents( $design );
+
+/** One save of files on the stamp of the working theme */
+$put = static function( array $files, ?string $stamp = null ) use ( &$app ): array {
+	return labCall( $app, 'save', [ 'stamp' => $stamp ?? Theme::stamp( $app ), 'files' => $files ] );
+};
+
+echo "\n- the area Theme CSS\n";
+
+$treeCss = labTree( $dir );
+$bad = ".section-wrap { color: red !important; }\n\n.section-title { background: url(x.png); }\n";
+[ $status, $body ] = $put( [ 'theme.css' => $bad ] );
+$said['theme-lab_css'] = $body['code'] ?? '';
+check( 'a theme.css that the rule of the kernel refuses is not written: 400 with the code theme-lab_css at the field files, and the findings in the answer, each with its code and its line', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_css' && ( $body['field'] ?? '' ) === 'files'
+	&& array_column( $body['findings'] ?? [], 'line', 'code' ) === [ 'important' => 1, 'url' => 3 ] && ( $body['params'] ?? [] ) === [ '2' ] && labTree( $dir ) === $treeCss );
+check( 'a finding carries its words as the kernel says them, as the fallback of a screen that has none for its code', ( $body['findings'][0]['text'] ?? '' ) === \Nino\Components::CSS_WHY['important'] && ( $body['findings'][0]['params'] ?? null ) === [] );
+
+[ $status, $body ] = labCall( $app, 'css', [ 'css' => $bad ] );
+check( 'the action css says the same findings and writes nothing', $status === 200 && array_column( $body['findings'], 'code' ) === [ 'important', 'url' ] && labTree( $dir ) === $treeCss );
+[ $status, $body ] = labCall( $app, 'css', [ 'css' => ".section-wrap { margin: 0; }\n" ] );
+check( 'a css that keeps the rule has no finding', $status === 200 && $body['findings'] === [] );
+
+$large = str_repeat( "/* x */\n", intdiv( \Nino\Packages::MAX_CSS, 8 ) + 1 );
+[ $status, $body ] = $put( [ 'theme.css' => $large ] );
+$said['theme-lab_css_large'] = $body['code'] ?? '';
+[ $status2, $body2 ] = labCall( $app, 'css', [ 'css' => $large ] );
+check( 'a css larger than a theme holds is refused with 400 and the code theme-lab_css_large, by the save and by the action css, and nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_css_large' && ( $body['params'] ?? [] ) === [ '64' ]
+	&& $status2 === 400 && ( $body2['code'] ?? '' ) === 'theme-lab_css_large' && labTree( $dir ) === $treeCss );
+
+$good = ".section-wrap { margin: 0; }\n";
+[ $status, $body ] = $put( [ 'theme.css' => $good ] );
+check( 'a theme.css that keeps the rule is written, and the stylesheet of the website is built from it', $status === 200 && $body['written'] === [ 'theme.css' ] && $working()['theme.css'] === $good && str_contains( $sheet(), '.section-wrap { margin: 0; }' ) === true && $body['css'] === $good );
+$bytes = $working()['theme.css'];
+[ $status, $body ] = $put( [ 'theme.css' => $good ] );
+check( 'the same css saved twice writes no file and changes no byte', $status === 200 && $body['written'] === [] && $working()['theme.css'] === $bytes );
+[ , $list ] = labCall( $app, 'list' );
+check( 'the list answers the css of the working theme', $list['css'] === $good );
+
+echo "\n- the area Details\n";
+
+$info = static fn(): array => json_decode( $working()['theme.json'], true );
+$drafted = $info();
+$drafted['name'] = [ 'de_DE' => 'Mein Look', 'en_US' => 'My look' ];
+$drafted['description'] = 'A theme for tests';
+$drafted['version'] = '1.2.0';
+$drafted['license'] = 'MIT';
+$text = (string) json_encode( $drafted, JSON_PRETTY_PRINT );
+[ $status, $body ] = $put( [ 'theme.json' => $text ] );
+check( 'the details are written to theme.json: name and description, version and licence', $status === 200 && $body['written'] === [ 'theme.json' ] && $info()['name'] === [ 'de_DE' => 'Mein Look', 'en_US' => 'My look' ] && $info()['description'] === 'A theme for tests' && $info()['version'] === '1.2.0' && $info()['license'] === 'MIT' );
+$form = $working()['theme.json'];
+check( 'in the one form of the store: its keys in the order of a theme.json, the languages sorted, a line feed at the end', $form === \Nino\Modules\Theme\Store::form( 'theme.json', $form ) && array_keys( $info() ) === array_values( array_intersect( [ 'key', 'version', 'name', 'description', 'license', 'brand', 'source' ], array_keys( $info() ) ) ) && str_ends_with( $form, "}\n" ) === true );
+$mtime = filemtime( Theme::current( $app )['dir']. '/theme.json' );
+[ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( array_reverse( $drafted, true ) ) ] );
+check( 'saved twice - by a draft that says the same in another order - it is the same bytes and no file is written', $status === 200 && $body['written'] === [] && $working()['theme.json'] === $form && filemtime( Theme::current( $app )['dir']. '/theme.json' ) === $mtime );
+[ , $list ] = labCall( $app, 'list' );
+check( 'the list answers the theme.json as it is, the languages of the site and what the project holds in Design', $list['info'] === $form && is_array( $list['locales'] ) === true && $list['locales'] !== [] && $list['project'] === \Nino\Modules\Design::values( $app ) && $list['picture'] === '' );
+
+$treeInfo = labTree( $dir );
+
+foreach( [ 'the key changed' => [ 'key', 'other' ], 'the source changed' => [ 'source', [ 'theme' => 'x', 'name' => 'X', 'version' => '1.0.0' ] ], 'a key a theme.json has not' => [ 'colour', 'red' ], 'a name that is a number' => [ 'name', 5 ], 'a version that is a list' => [ 'version', [ '1.0.0' ] ] ] as $label => [ $key, $value ] ) {
+	$changed = $info();
+	$changed[$key] = $value;
+	[ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( $changed ) ] );
+	$said['theme-lab_detail'] = $body['code'] ?? '';
+	check( $label. ' is refused with 400 and the code theme-lab_detail, the name of the detail in its words, and nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_detail' && ( $body['params'] ?? [] ) === [ $key ] && labTree( $dir ) === $treeInfo );
+}
+
+[ $status, $body ] = $put( [ 'theme.json' => 'not json' ] );
+check( 'a theme.json that is no map is refused with theme-lab_detail', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_detail' && ( $body['params'] ?? [] ) === [ 'theme.json' ] );
+
+foreach( [ 'a version that is none' => [ 'version', '1.0' ], 'a licence that is none' => [ 'license', 'not a word' ], 'a name with markup' => [ 'name', '<b>x</b>' ], 'no name' => [ 'name', '' ] ] as $label => [ $key, $value ] ) {
+	$changed = $info();
+	$changed[$key] = $value;
+	[ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( $changed ) ] );
+	check( $label. ' is refused whole by the check of the kernel, and nothing is written', $status >= 400 && $status < 500 && labTree( $dir ) === $treeInfo );
+}
+
+echo "\n- the brand proposal\n";
+
+$brandBefore = $info()['brand'] ?? null;
+check( 'the working theme carries the brand of the shipped theme it was made from, and the project holds no value in Design', is_array( $brandBefore ) === true && $brandBefore !== [] && \Nino\Modules\Design::values( $app ) === [] );
+
+// No other action writes the brand: a save of tokens, of css, of details and a copy leave it as it is
+$withBrand = $info();
+$withBrand['brand'] = [ 'color-1' => '#9a4b1d' ];
+[ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( $withBrand ) ] );
+$said['theme-lab_brand'] = $body['code'] ?? '';
+check( 'a brand the project does not hold in Design is refused with 400 and the code theme-lab_brand; nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_brand' && labTree( $dir ) === $treeInfo );
+
+\Nino\Filesystem::writeAtomic( $design, (string) json_encode( [ 'color-1' => '#9a4b1d', 'font-title' => 'system-serif', 'text' => 'large', 'space' => 'small' ] ) );
+$designSet = (string) file_get_contents( $design );
+[ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( $withBrand ) ] );
+check( 'a brand that is only a part of the values of the project is refused as well', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_brand' && ( $info()['brand'] ?? null ) === $brandBefore );
+[ , $list ] = labCall( $app, 'list' );
+check( 'the project holds the controls of size too, and the list answers the colours and fonts of the brand and none of the controls', array_key_exists( 'text', \Nino\Modules\Design::values( $app ) ) === true && array_key_exists( 'space', \Nino\Modules\Design::values( $app ) ) === true
+	&& array_keys( $list['project'] ) === [ 'color-1', 'font-title' ] );
+$withAll = $withBrand;
+$withAll['brand'] = \Nino\Modules\Design::values( $app );
+[ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( $withAll ) ] );
+check( 'a brand that holds the controls of size is refused: the brand is never the controls', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_brand' && ( $info()['brand'] ?? null ) === $brandBefore );
+// The theme has keys the project does not set: the project's values alone are no suggestion that keeps them
+$projectAlone = [ 'font-title' => 'system-serif', 'color-1' => '#9a4b1d' ];
+$withBrand['brand'] = $projectAlone;
+[ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( $withBrand ) ] );
+check( 'a brand that is the values of the project alone, where the theme has other keys, is refused with theme-lab_brand and nothing is written', array_diff_key( $brandBefore, $projectAlone ) !== [] && $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_brand' && ( $info()['brand'] ?? null ) === $brandBefore );
+// The suggestion of the theme with the project's values laid over it, key by key
+$sorted = static function( array $map ): array { ksort( $map ); return $map; };
+$merged = ThemeLab::taken( $brandBefore, $projectAlone );
+check( 'taken() is the theme\'s brand with the values of the project laid over it: the project wins a key it sets, the theme keeps any other', $merged['color-1'] === '#9a4b1d' && $merged['font-title'] === 'system-serif' && array_diff_key( $brandBefore, $projectAlone, $merged ) === [] && count( $merged ) > count( $projectAlone ) );
+check( 'taken() holds both sides to the keys of the brand: a key of the theme that is none and a control of size of the project are left out', ThemeLab::taken( $brandBefore + [ 'size' => 'big' ], $projectAlone + [ 'text' => 'large' ] ) === $merged );
+$withBrand['brand'] = $merged;
+[ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( $withBrand ) ] );
+check( 'the colours and fonts the project holds in Design, laid over the theme\'s own suggestion, are written as the brand of the theme and Theme takes it as the brand: it is not none', $status === 200 && $sorted( Theme::brand( $app ) ) === $sorted( $merged ) && $sorted( $info()['brand'] ) === $sorted( $merged ) && array_key_exists( 'brand', $info() ) === true );
+check( 'and design.json is the bytes it was', (string) file_get_contents( $design ) === $designSet );
+
+$brandNow = $info()['brand'];
+$otherBrand = $info();
+$otherBrand['brand'] = [ 'color-1' => '#000000' ];
+[ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( $otherBrand ) ] );
+check( 'any other brand is refused while the theme has one: the values of the theme are not a way in', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_brand' && $info()['brand'] === $brandNow );
+$put( [ 'parts/section/part.json' => json_encode( json_decode( $working()['parts/section/part.json'], true ) + [ 'tokens' => [ 'section-title.size' => '120%' ] ] ) ] );
+$put( [ 'theme.css' => ".section-wrap { margin: 1px; }\n" ] );
+$moreDetails = $info();
+$moreDetails['version'] = '1.3.0';
+$put( [ 'theme.json' => (string) json_encode( $moreDetails ) ] );
+check( 'a save of tokens, of css and of other details leaves the brand as it is', $info()['brand'] === $brandNow && $info()['version'] === '1.3.0' );
+$put( [ 'parts/section/part.json' => json_encode( array_diff_key( json_decode( $working()['parts/section/part.json'], true ), [ 'tokens' => 1 ] ) ) ] );
+
+$noBrand = $info();
+unset( $noBrand['brand'] );
+[ $status, ] = $put( [ 'theme.json' => (string) json_encode( $noBrand ) ] );
+check( 'the proposal is taken out of the theme by a draft with none, and design.json is the bytes it was', $status === 200 && array_key_exists( 'brand', $info() ) === false && (string) file_get_contents( $design ) === $designSet );
+\Nino\Filesystem::writeAtomic( $design, $designBytes );
+
+echo "\n- the picture\n";
+
+/** A PNG of a size, flat or of noise */
+$png = static function( int $width, int $height, bool $noise = false ): string {
+
+	$image = imagecreatetruecolor( $width, $height );
+
+	if( $noise === true )
+		for( $y = 0; $y < $height; $y++ )
+			for( $x = 0; $x < $width; $x++ )
+				imagesetpixel( $image, $x, $y, random_int( 0, 0xFFFFFF ) );
+
+	ob_start();
+	imagepng( $image );
+
+	return (string) ob_get_clean();
+};
+
+/** One upload of bytes, as php hands a chosen file over */
+$upload = static function( string $bytes, ?string $stamp = null, ?int $size = null ) use ( &$app, $dir ): array {
+
+	$tmp = $dir. '/upload.tmp';
+	file_put_contents( $tmp, $bytes );
+
+	if( $size !== null ) {
+		$handle = fopen( $tmp, 'ab' );
+		ftruncate( $handle, $size );
+		fclose( $handle );
+	}
+
+	$_FILES['file'] = [ 'name' => 'shot.png', 'type' => 'image/png', 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => (int) filesize( $tmp ) ];
+	$answer = labCall( $app, 'picture', [ 'stamp' => $stamp ?? Theme::stamp( $app ) ] );
+	@unlink( $tmp );
+	$_FILES = [];
+
+	return $answer;
+};
+
+$treePicture = labTree( $dir );
+check( 'the working theme has no picture to begin with', isset( $working()['preview.webp'] ) === false );
+[ $status, $body ] = $upload( 'not a picture at all' );
+$said['theme-lab_picture_type'] = $body['code'] ?? '';
+check( 'a file that is no picture is refused with 400 and the code theme-lab_picture_type; nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_picture_type' && labTree( $dir ) === $treePicture );
+[ $status, $body ] = $upload( '' );
+$said['theme-lab_picture_empty'] = $body['code'] ?? '';
+check( 'an empty file is refused with theme-lab_picture_empty', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_picture_empty' && labTree( $dir ) === $treePicture );
+// The size is looked at before the file is read: what the request took of memory is far below the size of the file (reading it whole would take its size at once)
+$bytes8 = $png( 8, 8 );
+memory_reset_peak_usage();
+$usedBefore = memory_get_usage();
+[ $status, $body ] = $upload( $bytes8, null, \Nino\Images::MAX_UPLOAD_BYTES + 1 );
+$grown = memory_get_peak_usage() - $usedBefore;
+check( 'a file larger than the kernel takes is refused with the code image_too_large, whose words are the kernel\'s, and without being read: the request took less than half of the file\'s size of memory', $status === 400 && ( $body['code'] ?? '' ) === 'image_too_large' && labTree( $dir ) === $treePicture && $grown < \Nino\Images::MAX_UPLOAD_BYTES / 2 );
+[ $status, $body ] = $upload( 'RIFF'. pack( 'V', 22 ). 'WEBPVP8X'. pack( 'V', 10 ). "\x02\0\0\0\x07\0\0\x07\0\0" );
+$moving = $status;
+$webp = Theme::picture( $app, $png( 8, 8 ) );
+check( 'a picture that moves is refused with theme-lab_picture_moving', $moving === 400 && ( $body['code'] ?? '' ) === 'theme-lab_picture_moving' && isset( $webp['webp'] ) === true );
+$said['theme-lab_picture_moving'] = $body['code'] ?? '';
+[ $status, $body ] = $upload( substr( $png( 64, 64, true ), 0, 700 ) );
+$said['theme-lab_picture_decode'] = $body['code'] ?? '';
+check( 'a PNG that cannot be decoded is refused with theme-lab_picture_decode', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_picture_decode' && labTree( $dir ) === $treePicture );
+// theme_picture_fit of Picture cannot be reached by an upload: it shrinks the picture three times, and a PNG of noise at the 8 MiB of the upload (1650 x 1650 pixels, measured) still fits in a WebP
+// of 256 KiB. The code is passed on by the same line as the others; its sentences are kept, and the list of the codes names it though no request of this suite gets it.
+$said['theme-lab_picture_fit'] = 'theme-lab_picture_fit';
+$app['/nino/images/webp'] = false;
+[ $status, $body ] = $upload( $png( 32, 32 ) );
+$said['theme-lab_picture_webp'] = $body['code'] ?? '';
+check( 'where this server writes no WebP a PNG is refused with theme-lab_picture_webp', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_picture_webp' && labTree( $dir ) === $treePicture );
+unset( $app['/nino/images/webp'] );
+
+[ $status, $body ] = $upload( $png( 32, 32 ), 'not-the-stamp' );
+check( 'a stamp that is not the working theme\'s is 409 theme-lab_changed, and the file is not written', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_changed' && labTree( $dir ) === $treePicture );
+
+[ $status, $body ] = $upload( $png( 640, 400 ) );
+check( 'a screenshot is made the preview.webp of the working theme by Theme, on the stamp, and the answer says the stamp after it and the picture as a data address', $status === 200 && \Nino\Modules\Theme\Picture::fits( $working()['preview.webp'] ?? '' ) === true && $body['stamp'] === Theme::stamp( $app )
+	&& $body['picture'] === 'data:image/webp;base64,'. base64_encode( $working()['preview.webp'] ) );
+[ , $list ] = labCall( $app, 'list' );
+check( 'the list answers the picture', $list['picture'] === $body['picture'] );
+
+echo "\n- save as theme\n";
+
+$workingTree = labTree( $dir. '/private/data/theme/current' );
+[ $status, $body ] = labCall( $app, 'keep', [ 'stamp' => Theme::stamp( $app ), 'name' => 'My Look' ] );
+$own = $dir. '/private/data/theme/own/my-look';
+check( 'a name makes the key (slug) and the working theme is kept below the own themes under it: the answer says the key, the version and that nothing was replaced', $status === 200 && $body === [ 'key' => 'my-look', 'asked' => 'my-look', 'version' => '1.3.0', 'replaced' => false ] && is_dir( $own ) === true );
+$kept = json_decode( (string) file_get_contents( $own. '/theme.json' ), true );
+$expect = $working();
+unset( $expect['theme.json'] );
+$got = Theme::read( $app, Theme::pack( $app, $own )['bytes'] )['files'];
+unset( $got['theme.json'] );
+check( 'the copy is the working theme with all its files - parts, picture, css - and its theme.json says the key and the name given', $kept['key'] === 'my-look' && $kept['name'] === 'My Look' && $kept['version'] === '1.3.0' && $got === $expect );
+check( 'the working theme stays what it was: key, name and every file', labTree( $dir. '/private/data/theme/current' ) === $workingTree && $info()['key'] === 'nino' );
+
+// The working theme differs from the copy that is taken, so that a replace is seen in the tree
+$moved = $info(); $moved['version'] = '1.4.0'; $put( [ 'theme.json' => (string) json_encode( $moved ) ] );
+$treeBeforeTaken = labTree( $dir. '/private/data/theme' );
+[ $status, $body ] = labCall( $app, 'keep', [ 'stamp' => Theme::stamp( $app ), 'name' => 'My Look' ] );
+$said['theme-lab_exists'] = $body['code'] ?? '';
+check( 'a name whose key is taken is 409 with the code theme-lab_exists, the key in its words and what is there; nothing is written', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_exists' && ( $body['params'] ?? [] ) === [ 'my-look' ] && $body['taken']['version'] === '1.3.0' && $body['taken']['time'] > 0 && labTree( $dir. '/private/data/theme' ) === $treeBeforeTaken );
+
+// Only 'replace' puts a theme in the place of the one that is there: a crafted value that names another way - the second copy the upload offers - is asked the question of the taken name
+foreach( [ 'both', 'Replace', 'replace ', 'yes', '1' ] as $how ) {
+	[ $status, $body ] = labCall( $app, 'keep', [ 'stamp' => Theme::stamp( $app ), 'name' => 'My Look', 'how' => $how ] );
+	check( 'a how of "'. $how. '" on a taken key is 409 theme-lab_exists, and nothing is written', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_exists' && labTree( $dir. '/private/data/theme' ) === $treeBeforeTaken );
+}
+
+$edited = $info();
+$edited['version'] = '2.0.0';
+$put( [ 'theme.json' => (string) json_encode( $edited ) ] );
+[ $status, $body ] = labCall( $app, 'keep', [ 'stamp' => Theme::stamp( $app ), 'name' => 'My Look', 'how' => 'replace' ] );
+check( 'replace puts the working theme in the place of the theme that is there, and says so', $status === 200 && $body['replaced'] === true && $body['version'] === '2.0.0' && json_decode( (string) file_get_contents( $own. '/theme.json' ), true )['version'] === '2.0.0' );
+[ $status, $body ] = labCall( $app, 'keep', [ 'stamp' => Theme::stamp( $app ), 'name' => 'My Look 2' ] );
+check( 'another name is another theme, and the first is as it was', $status === 200 && $body['key'] === 'my-look-2' && is_dir( $dir. '/private/data/theme/own/my-look-2' ) === true && $body['replaced'] === false );
+
+$shipped = labTree( dirname( __DIR__, 2 ). '/Theme/install' );
+[ $status, $body ] = labCall( $app, 'keep', [ 'stamp' => Theme::stamp( $app ), 'name' => 'Nino' ] );
+check( 'a key a shipped theme has is never taken over: the theme is kept under the next free one, which the answer says, and the shipped theme is as it was', $status === 200 && $body['asked'] === 'nino' && $body['key'] === 'nino-2' && is_dir( $dir. '/private/data/theme/own/nino-2' ) === true && is_dir( $dir. '/private/data/theme/own/nino' ) === false && labTree( dirname( __DIR__, 2 ). '/Theme/install' ) === $shipped );
+
+[ $status, $body ] = labCall( $app, 'keep', [ 'stamp' => Theme::stamp( $app ), 'name' => '!!!' ] );
+$said['theme-lab_name'] = $body['code'] ?? '';
+check( 'a name that makes no key is 400 with the code theme-lab_name at the field name', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_name' && ( $body['field'] ?? '' ) === 'name' );
+$ownTree = labTree( $dir. '/private/data/theme/own' );
+[ $status, $body ] = labCall( $app, 'keep', [ 'stamp' => 'not-the-stamp', 'name' => 'Third' ] );
+check( 'a stamp that is not the working theme\'s is 409 theme-lab_changed and nothing is kept', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_changed' && labTree( $dir. '/private/data/theme/own' ) === $ownTree );
+check( 'no save of a theme changed the brand of the working theme or design.json', array_key_exists( 'brand', $info() ) === false && (string) file_get_contents( $design ) === $designBytes );
+
+echo "\n- the file\n";
+
+[ $status, $body, $request ] = ( static function() use ( &$app ): array {
+	$_POST['data'] = json_encode( [ 'stamp' => Theme::stamp( $app ) ] );
+	$_POST['action'] = 'theme-lab/download';
+	$request = [ '/nino/http/response' => [ 'statusCode' => 200 ] ];
+	\Nino\Modules\ThemeLab\Admin::apiDownload( $app, $request );
+
+	return [ $request['/nino/http/response']['statusCode'], $request['/nino/http/response']['body'] ?? '', $request ];
+} )();
+$header = $request['/nino/http/response']['header'] ?? [];
+check( 'the working theme is the answer as a file: gzip, an attachment named <key>-<version>.tar.gz', $status === 200 && is_string( $body ) === true && ( $header['Content-Type'] ?? '' ) === 'application/gzip' && str_contains( (string) ( $header['Content-Disposition'] ?? '' ), 'nino-2.0.0.tar.gz' ) === true );
+$read = Theme::read( $app, (string) $body );
+check( 'Theme takes it back as a theme of the same files: what the file holds is what the working theme holds', $read['problem'] === null && $read['files'] === $working() );
+$kept = Theme::keep( $app, $read['files'] );
+check( 'and keeps it as an equal theme of its own - under the next free key, the working theme\'s own being a shipped one - in every file but its key and name', $kept['problem'] === null && $kept['key'] === 'nino-3'
+	&& array_diff_key( Theme::read( $app, Theme::pack( $app, $kept['dir'] )['bytes'] )['files'], [ 'theme.json' => 1 ] ) === array_diff_key( $working(), [ 'theme.json' => 1 ] ) );
+$_POST['data'] = json_encode( [ 'stamp' => Theme::stamp( $app ) ] );
+$second = [ '/nino/http/response' => [ 'statusCode' => 200 ] ];
+\Nino\Modules\ThemeLab\Admin::apiDownload( $app, $second );
+check( 'the same files are the same bytes', ( $second['/nino/http/response']['body'] ?? null ) === $body );
+[ $status, $refused ] = labCall( $app, 'download', [ 'stamp' => 'not-the-stamp' ] );
+check( 'a stamp that is not the working theme\'s is 409 theme-lab_changed, as a json body that the frame of the screen reads', $status === 409 && ( $refused['code'] ?? '' ) === 'theme-lab_changed' );
+
+// A working theme that is no theme: the file is not packed, the refusal is the one a keep says; nothing is kept
+$infoFile = $dir. '/private/data/theme/current/theme.json';
+$infoBytes = (string) file_get_contents( $infoFile );
+file_put_contents( $infoFile, '{ not json' );
+$brokenCurrent = Theme::current( $app )['problem'];
+$treeBroken = labTree( $dir. '/private/data/theme' );
+[ $status, $refused ] = labCall( $app, 'download', [ 'stamp' => Theme::stamp( $app ) ] );
+[ $keepStatus, $keepRefused ] = labCall( $app, 'keep', [ 'stamp' => Theme::stamp( $app ), 'name' => 'Broken' ] );
+check( 'a working theme that is no theme is not given as a file: the answer is a refusal that is a json body, the one of keep, and nothing is written', $brokenCurrent !== null && $status >= 400 && is_array( $refused ) === true && ( $refused['code'] ?? '' ) !== '' && $status === $keepStatus && ( $refused['code'] ?? '' ) === ( $keepRefused['code'] ?? 'x' ) && labTree( $dir. '/private/data/theme' ) === $treeBroken );
+[ $staleStatus, $staleRefused ] = labCall( $app, 'download', [ 'stamp' => 'not-the-stamp' ] );
+[ $staleKeepStatus, $staleKeepRefused ] = labCall( $app, 'keep', [ 'stamp' => 'not-the-stamp', 'name' => 'Broken' ] );
+check( 'and the stamp is looked at first, as keep does: a stale stamp gets the answer of keep', $staleStatus === $staleKeepStatus && ( $staleRefused['code'] ?? '' ) === ( $staleKeepRefused['code'] ?? 'x' ) );
+file_put_contents( $infoFile, $infoBytes );
+
+echo "\n- the right\n";
+
+$treeNew = labTree( $dir );
+
+foreach( [ 'the right of Theme alone' => [ Theme::PERM ], 'no right' => [] ] as $label => $perms ) {
+
+	ninoUser( $app, 'new-'. md5( $label ). '@example.com', $perms );
+	$denied = [];
+
+	foreach( [ 'css' => [ 'css' => $good ], 'picture' => [ 'stamp' => Theme::stamp( $app ) ], 'keep' => [ 'stamp' => Theme::stamp( $app ), 'name' => 'Denied' ], 'download' => [ 'stamp' => Theme::stamp( $app ) ] ] as $action => $data ) {
+		[ $status, $body ] = labCall( $app, $action, $data );
+		$denied[$action] = $status === 403 && ( $body['code'] ?? '' ) === 'not_allowed';
+	}
+
+	check( 'with '. $label. ' css, picture, keep and download are refused with 403 and write nothing', array_filter( $denied ) === $denied && count( $denied ) === 4 && labTree( $dir ) === $treeNew );
+	file_put_contents( $infoFile, '{ not json' );
+	[ $status, $body ] = labCall( $app, 'download', [ 'stamp' => Theme::stamp( $app ) ] );
+	file_put_contents( $infoFile, $infoBytes );
+	check( 'with '. $label. ' a working theme that is no theme is not told either: download is refused with 403, with no file and no code of the theme', $status === 403 && ( $body['code'] ?? '' ) === 'not_allowed' );
+}
+
+check( 'design.json is the bytes it was after every action of this section', (string) file_get_contents( $design ) === $designBytes && ninoWarnings() === [] );
+
 echo "\nJ. The words\n";
 
 // Every code the actions said in this run has its sentence in both languages, and no sentence of an error is left that no action said
 $codes = array_values( array_unique( array_filter( $said ) ) );
 sort( $codes );
-check( 'the refusals the sections above got are the nine of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_changed', 'theme-lab_files', 'theme-lab_large', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_path', 'theme-lab_refused', 'theme-lab_token', 'theme-lab_value' ] );
+check( 'the refusals the sections above got are the twenty-one of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_large', 'theme-lab_name', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_path',
+	'theme-lab_picture_decode', 'theme-lab_picture_empty', 'theme-lab_picture_fit', 'theme-lab_picture_moving', 'theme-lab_picture_type', 'theme-lab_picture_webp', 'theme-lab_refused', 'theme-lab_token', 'theme-lab_value' ] );
 
 foreach( [ 'en_US', 'de_DE' ] as $locale ) {
 	$errors = array_values( array_filter( $sentences[$locale], static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/error/' ) === true ) );

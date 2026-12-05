@@ -4,8 +4,8 @@ return [
 	'key'					=> 'theme-lab',
 	'name'				=> [ 'en_US' => 'Theme lab', 'de_DE' => 'Theme-Lab' ],
 	'description'	=> [
-		'en_US' => 'The theme lab is the workshop at the working theme of the project: a work surface with the website beside it, drawn with the changes that are not saved yet, for the account that holds the right of the lab and for nobody else. The website shows a page of the project or the demo of a group of components, at the width of a phone, a tablet or a desktop. The area Tokens lists the tokens of the page and of the components with a field, a step down, a step up and Default for each, with the value the preview measures beside it, and Save writes them to the parts of the working theme. The lab works on the working theme only; a project that is no theme website is shown the way to the conversion in the Theme panel. The feature changes nothing on the website by itself, and the website stays as it is where the feature is switched off.',
-		'de_DE' => 'Das Theme-Lab ist die Werkstatt am Arbeits-Theme des Projekts: eine Arbeitsfläche mit der Website daneben, gezeichnet mit den Änderungen, die noch nicht gespeichert sind, für das Konto, das das Recht des Labs hat, und für niemanden sonst. Die Website zeigt eine Seite des Projekts oder das Schaustück einer Gruppe von Komponenten, in der Breite eines Telefons, eines Tablets oder eines Desktops. Der Bereich Tokens listet die Tokens der Seite und der Komponenten mit je einem Feld, einem Schritt nach unten, einem nach oben und Standard, daneben den Wert, den die Vorschau misst; Speichern schreibt sie in die Teile des Arbeits-Themes. Das Lab arbeitet nur am Arbeits-Theme; ein Projekt, das keine Theme-Website ist, bekommt den Weg zum Umstieg im Panel Theme gezeigt. Das Feature ändert von sich aus nichts an der Website, und die Website bleibt, wie sie ist, wo das Feature ausgeschaltet wird.',
+		'en_US' => 'The theme lab is the workshop at the working theme of the project: a work surface with the website beside it, drawn with the changes that are not saved yet. It is for the account that holds the right of the lab and for nobody else. Its areas set the tokens, the CSS and the details of the theme, and it saves the result as a theme of its own or hands it out as one file.',
+		'de_DE' => 'Das Theme-Lab ist die Werkstatt am Arbeits-Theme des Projekts: eine Arbeitsfläche mit der Website daneben, gezeichnet mit den Änderungen, die noch nicht gespeichert sind. Es ist für das Konto, das das Recht des Labs hat, und für niemanden sonst. Seine Bereiche setzen die Tokens, das CSS und die Angaben des Themes, und das Ergebnis wird als eigenes Theme behalten oder als eine Datei herausgegeben.',
 	],
 	// All six sections, the empty ones too
 	'manual'			=> [
@@ -42,7 +42,7 @@ return [
 	'category'		=> 'ui',
 	'version'			=> '1.0.0',
 	'nino'				=> '^2.0',					// the kernel with the draft of a preview and the demo of a group of components
-	'requires'		=> [ 'theme', 'builder' ],
+	'requires'		=> [ 'basis', 'theme', 'builder', 'design' ],
 	// The feature keeps nothing of its own: the working theme is Theme's, and the draft is the kernel's preview
 	'data'				=> [],
 	'settings'		=> [],

@@ -26,7 +26,12 @@ namespace Nino\Modules\ThemeLab {
 	 *										theme-lab_large. theme-lab/list also answers the tokens of the page and of every group that has components with tokens, with the part.json of the working theme, and cssSet, the custom properties that the stylesheets of the working theme declare (a token among them is set by the CSS of the theme). theme-lab/save writes the changed
 	 *										part.json files of the draft (parts/<group>/part.json and parts/page/part.json, and in them only the tokens) through Theme::write(), soft and on the stamp the screen read - a part that holds only its contract is removed and a part with no tokens has no key tokens (Feature::emptied()); a value that
 	 *										\Nino\Components::validValue() refuses is 400 at the field files, and a stamp that is not the working theme's is 409 theme-lab_changed. The preview writes nothing to the working
-	 *										theme. Every action asks for the right of the panel
+	 *										theme. The save writes the theme.css of the draft whole or not at all: the rule of the kernel for the css of a theme says its findings, with their lines, in the answer
+	 *										(theme-lab_css), and theme-lab/css asks the same rule without writing; and the theme.json of the draft, whose key and source are the working theme's and whose brand is the working
+	 *										theme's, none, or the values the project holds in Design - the one way they come into a theme. theme-lab/list answers the bytes of both files, the picture as a data address, the
+	 *										values of Design and the languages of the site. theme-lab/picture makes the preview.webp of a screenshot (Theme::picture()) and writes it, soft. theme-lab/keep keeps the working
+	 *										theme under the key its new name makes (Theme::keep()): a key that is taken is theme-lab_exists with what is there, and how = replace puts the new one in its place. theme-lab/download answers
+	 *										the working theme as the file Theme packs (Theme::pack()). Every writing action carries the stamp the screen read, and every action asks for the right of the panel
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -47,6 +52,10 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/list'		=> [ self::class, 'apiList' ],
 				'theme-lab/preview'	=> [ self::class, 'apiPreview' ],
 				'theme-lab/save'		=> [ self::class, 'apiSave' ],
+				'theme-lab/css'			=> [ self::class, 'apiCss' ],
+				'theme-lab/picture'	=> [ self::class, 'apiPicture' ],
+				'theme-lab/keep'		=> [ self::class, 'apiKeep' ],
+				'theme-lab/download'	=> [ self::class, 'apiDownload' ],
 			];
 		}
 
@@ -97,7 +106,7 @@ namespace Nino\Modules\ThemeLab {
 				'demos'		=> array_map( static fn( array $demo ): array => [ 'key' => $demo['key'], 'label' => self::_shown( $demo['label'] ) ], $website === true ? Feature::demos( $appData, $locale ) : [] ),
 				'tokens'	=> $website === true ? Feature::tokens( $appData, $locale ) : [],
 				'cssSet'	=> $website === true ? Feature::cssSet( $appData ) : [],
-			] );
+			] + ( $website === true ? Feature::details( $appData ) : [] ) );
 		}
 
 		/**
@@ -143,7 +152,7 @@ namespace Nino\Modules\ThemeLab {
 
 			// What is laid over the working theme has to be a theme: the check is the one of the kernel, over the files as the preview will have them
 			if( $files !== [] && ( $problem = \Nino\Packages::check( $appData, \Nino\Packages::THEME, array_replace( Theme::current( $appData )['files'], $files ) ) ) !== null ) {
-				\Nino\Http::fail( $request, 400, 'the files of the draft make no theme: '. Theme::why( $problem ), 'theme-lab_refused', [ self::_shown( Theme::why( $problem ), 240 ) ], 'files' );
+				\Nino\Http::fail( $request, 400, 'the files of the draft make no theme: '. Theme::why( $problem ), 'theme-lab_refused', [ self::_shown( (string) ( $problem['path'] ?? '' ), 120 ), self::_shown( (string) ( $problem['code'] ?? '' ), 40 ) ], 'files' );
 				return;
 			}
 
@@ -197,7 +206,7 @@ namespace Nino\Modules\ThemeLab {
 			}
 
 			if( ( $problem = Feature::problem( $appData, $files ) ) !== null ) {
-				\Nino\Http::fail( $request, 400, 'the draft cannot be saved: '. $problem['code'], $problem['code'], array_map( 'strval', $problem['params'] ), 'files' );
+				self::_refused( $request, $problem );
 				return;
 			}
 
@@ -205,16 +214,242 @@ namespace Nino\Modules\ThemeLab {
 			$done = $files === [] ? [ 'problem' => null, 'written' => [] ] : Theme::write( $appData, $files, $stamp );
 
 			if( $done['problem'] !== null ) {
-
-				if( ( $done['problem']['code'] ?? '' ) === 'changed' )
-					\Nino\Http::fail( $request, 409, 'the working theme was changed meanwhile', 'theme-lab_changed' );
-				else
-					Theme\Admin::refuse( $request, $done['problem'] );
-
+				self::_failed( $request, $done['problem'] );
 				return;
 			}
 
-			\Nino\Http::ok( $request, [ 'stamp' => Theme::stamp( $appData ), 'written' => array_values( array_map( 'strval', $done['written'] ) ), 'parts' => Feature::parts( $appData ) ] );
+			$details = Feature::details( $appData );
+
+			\Nino\Http::ok( $request, [ 'stamp' => Theme::stamp( $appData ), 'written' => array_values( array_map( 'strval', $done['written'] ) ), 'parts' => Feature::parts( $appData ), 'info' => $details['info'], 'css' => $details['css'] ] );
+		}
+
+		/**
+		 *	What the rule of the kernel finds in a css: nothing is changed, nothing is drawn. The screen asks it once the hand has rested, so that a css the rule refuses is said at the
+		 *	field, with the lines, and is kept out of the draft. A css larger than a theme holds is refused with its own code
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiCss( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$problem = Feature::cssProblem( \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'css' ) );
+
+			if( $problem !== null && $problem['code'] === 'theme-lab_css_large' ) {
+				self::_refused( $request, $problem );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'findings' => $problem['findings'] ?? [] ] );
+		}
+
+		/**
+		 *	The picture of the theme: a screenshot is made a preview.webp by Theme (Theme::picture()) and written to the working theme, soft, on the stamp the screen read. A file that
+		 *	did not arrive, one above what the kernel takes for an upload and one Theme cannot make a picture of are refused with their words, and nothing is written. The picture is
+		 *	no part of the draft - a text file is - it is a file that is sent, and the answer carries the stamp after the write, which the draft the screen holds goes on with
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiPicture( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$stamp = self::_stamp( $appData, $request );
+
+			if( $stamp === null )
+				return;
+
+			$failure = \Nino\Admin\Admin::uploadError( $_FILES['file'] ?? null );
+
+			if( $failure !== null ) {
+				\Nino\Http::fail( $request, $failure['status'], $failure['error'], $failure['code'], $failure['params'] );
+				return;
+			}
+
+			$tmp = $_FILES['file']['tmp_name'] ?? null;
+			$size = is_string( $tmp ) === true ? (int) @filesize( $tmp ) : 0;
+
+			// The size is looked at before the file is read: a file above what the kernel takes is never in memory
+			if( $size > \Nino\Images::MAX_UPLOAD_BYTES ) {
+				\Nino\Http::fail( $request, 400, 'the picture is refused: image_too_large', 'image_too_large', [ \Nino\Images::MAX_UPLOAD_BYTES / 1048576 ] );
+				return;
+			}
+
+			$made = $size < 1 ? [ 'failure' => [ 400, 'the file is empty', 'theme_picture_empty', [] ] ] : Theme::picture( $appData, (string) @file_get_contents( (string) $tmp ) );
+
+			if( isset( $made['webp'] ) === false ) {
+
+				[ $status, $message, $code, $params ] = $made['failure'];
+
+				\Nino\Http::fail( $request, (int) $status, (string) $message, str_starts_with( (string) $code, 'theme_picture_' ) === true ? 'theme-lab_'. substr( (string) $code, 6 ) : (string) $code, array_map( 'strval', (array) $params ) );
+				return;
+			}
+
+			$done = Theme::write( $appData, [ Feature::PICTURE => $made['webp'] ], $stamp );
+
+			if( $done['problem'] !== null ) {
+				self::_failed( $request, $done['problem'] );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'stamp' => Theme::stamp( $appData ), 'picture' => Feature::address( $made['webp'] ) ] );
+		}
+
+		/**
+		 *	Keep the working theme as a theme of its own: its name, as a person gave it, makes the key (\Nino\Feature::slug()), and Theme keeps the files of the working theme - as they
+		 *	are on the disk, with every part, style and block, and not the draft of the screen - below the own themes (Theme::keep()). The lab names no catalogue: where the key is taken the
+		 *	answer is theme-lab_exists with what is there, and the screen asks whether to replace it or to give another name (how = replace). A key a shipped or an installed theme has is
+		 *	never taken over: Theme keeps the theme under the next free one, which the answer says. The working theme stays what it was. On the stamp the screen read
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiKeep( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+			$stamp = self::_stamp( $appData, $request );
+
+			if( $stamp === null )
+				return;
+
+			$name = trim( self::_shown( \Nino\Admin\Admin::postString( $data, 'name' ) ) );
+			$key = \Nino\Feature::slug( $name, \Nino\Components::NAME_LENGTH );
+
+			if( $key === '' ) {
+				\Nino\Http::fail( $request, 400, 'the name makes no key: it has no letter or digit', 'theme-lab_name', [], 'name' );
+				return;
+			}
+
+			$how = \Nino\Admin\Admin::postString( $data, 'how' ) === 'replace' ? 'replace' : '';
+			$working = Theme::current( $appData );
+
+			if( $working['problem'] !== null ) {
+				Theme\Admin::refuse( $request, $working['problem'] );
+				return;
+			}
+
+			$done = Theme::keep( $appData, Feature::named( $working['files'], $key, $name ), $how );
+
+			if( ( $done['problem']['code'] ?? '' ) === 'exists' ) {
+
+				\Nino\Http::fail( $request, 409, 'a theme of the own themes has the key '. $key, 'theme-lab_exists', [ $key ], 'name' );
+				$request['/nino/http/response']['body'] += [ 'taken' => [ 'key' => $key, 'version' => self::_shown( (string) ( $done['taken']['version'] ?? '' ), 32 ), 'time' => (int) ( $done['taken']['time'] ?? 0 ) ] ];
+				return;
+			}
+
+			if( $done['problem'] !== null ) {
+				self::_failed( $request, $done['problem'] );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'key' => self::_shown( $done['key'] ), 'asked' => $key, 'version' => self::_shown( $done['version'], 32 ), 'replaced' => $done['replaced'] ] );
+		}
+
+		/**
+		 *	The working theme as a file: the files of the folder as Theme packs them (Theme::pack()), the same bytes for the same files, under the name <key>-<version>.tar.gz. A POST that
+		 *	the screen sends into a frame it reads back, so that a refusal - a stamp that is not the working theme's among them - is said. On the stamp the screen read: what is
+		 *	downloaded is the theme the screen shows. Nothing is written
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiDownload( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$stamp = self::_stamp( $appData, $request );
+
+			if( $stamp === null )
+				return;
+
+			$working = Theme::current( $appData );
+
+			if( $working['problem'] !== null ) {
+				Theme\Admin::refuse( $request, $working['problem'] );
+				return;
+			}
+
+			$packed = Theme::pack( $appData, $working['dir'] );
+
+			if( $packed['problem'] !== null ) {
+				self::_failed( $request, $packed['problem'] );
+				return;
+			}
+
+			\Nino\Http::download( $request, $packed['bytes'], $packed['file'], 'application/gzip' );
+		}
+
+		/**
+		 *	The stamp a writing request carries, held to the working theme: the answer where the project is no theme website or the stamp is not the working theme's is the refusal
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	string|null								The stamp; null where the request was answered with a refusal
+		 */
+		private static function _stamp( array &$appData, array &$request ): ?string {
+
+			if( Theme::working( $appData ) === false ) {
+				\Nino\Http::fail( $request, 409, 'the project is no theme website', 'theme-lab_no_theme' );
+				return null;
+			}
+
+			$stamp = \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'stamp' );
+
+			if( $stamp !== Theme::stamp( $appData ) ) {
+				\Nino\Http::fail( $request, 409, 'the working theme was changed meanwhile', 'theme-lab_changed' );
+				return null;
+			}
+
+			return $stamp;
+		}
+
+		/**
+		 *	A refusal of Theme answered as the panel Theme says it, a stamp that was not the working theme's by the code of the lab
+		 *
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		array			$problem			What a method of Theme answered under 'problem'
+		 *
+		 *	@return 	void
+		 */
+		private static function _failed( array &$request, array $problem ): void {
+
+			if( ( $problem['code'] ?? '' ) === 'changed' )
+				\Nino\Http::fail( $request, 409, 'the working theme was changed meanwhile', 'theme-lab_changed' );
+			else
+				Theme\Admin::refuse( $request, $problem );
+		}
+
+		/**
+		 *	The refusal of a draft that cannot be saved: its code and words at the field files, and the findings of the rule for a css that holds them
+		 *
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		array			$problem			As ThemeLab::problem() answers it
+		 *
+		 *	@return 	void
+		 */
+		private static function _refused( array &$request, array $problem ): void {
+
+			\Nino\Http::fail( $request, 400, 'the draft cannot be saved: '. $problem['code'], $problem['code'], array_map( 'strval', $problem['params'] ), 'files' );
+
+			if( isset( $problem['findings'] ) === true )
+				$request['/nino/http/response']['body'] += [ 'findings' => $problem['findings'] ];
 		}
 
 		/**

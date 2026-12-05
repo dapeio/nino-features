@@ -7,9 +7,9 @@ declare(strict_types=1);
  *															other feature, and what the feature does there - lists the working theme, takes a draft, draws the page and the demo of a group with it - and what it does not
  *															do once it is switched off
  *
- *															A. the feature with what it requires: Theme and Builder, and through them Basis and Design; nothing else is listed or loaded
+ *															A. the feature with what it requires: Basis, Theme, Builder and Design; nothing else is listed or loaded
  *															B. the list, the draft and the demo where no other feature is: a token draws the changed file over the working theme and a visitor is not given it
- *															C. off without effect (E8): the pages of the website - the home page, the contact page and the page that is not found, in both languages, with the nonce of
+ *															C. off without effect: the pages of the website - the home page, the contact page and the page that is not found, in both languages, with the nonce of
  *															   the script and the token of a form fixed - are the same bytes with the feature on and off, and the
  *															   tree of the project is the same but for private/config.php
  *
@@ -156,7 +156,7 @@ echo "\nA. The feature with what it requires\n";
 check( 'the features directory of the run holds Basis, Design, Theme, Builder and the lab and nothing else', array_values( array_diff( (array) scandir( $features ), [ '.', '..' ] ) ) === [ 'Basis', 'Builder', 'Design', 'Theme', 'ThemeLab' ] );
 
 $manifest = \Nino\Features::manifest( $features. '/ThemeLab' );
-check( 'the lab requires Theme and Builder and nothing more: no catalogue, no Design beside what Theme names', is_array( $manifest ) === true && $manifest['requires'] === [ 'theme', 'builder' ] );
+check( 'the lab requires Basis, Theme, Builder and Design and nothing more: no catalogue', is_array( $manifest ) === true && $manifest['requires'] === [ 'basis', 'theme', 'builder', 'design' ] );
 
 $appData = ninoSandbox( 'theme-lab-alone' );
 $sandbox = ninoSandboxDir( $appData );

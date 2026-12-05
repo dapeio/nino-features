@@ -102,3 +102,47 @@
 #theme-lab-list .theme-lab-measure[data-state="css"] {
 	color: var(--editor-orange-ink);
 }
+
+/* The area Theme CSS: what the rule of the kernel finds stands under the field, one line each, with its line number first */
+#theme-lab-list .theme-lab-findings {
+	display: grid;
+	gap: var(--nino-admin-space-1);
+	margin: 0;
+	padding-left: var(--nino-admin-space-4);
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-orange-ink);
+}
+
+/* The area Details: the picture of the theme above its field, and the brand of the theme beside what the project holds */
+#theme-lab-list .theme-lab-picture,
+#theme-lab-list .theme-lab-brand {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+}
+
+#theme-lab-list .theme-lab-picture-holder img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+#theme-lab-list .theme-lab-picture-none,
+#theme-lab-list .theme-lab-brand-none {
+	margin: 0;
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
+#theme-lab-list .theme-lab-brand-list {
+	display: grid;
+	gap: var(--nino-admin-space-1);
+	margin: 0;
+	padding-left: var(--nino-admin-space-4);
+	font-size: var(--nino-admin-text-sm);
+}
+
+#theme-lab-list .theme-lab-brand-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--nino-admin-space-3);
+}

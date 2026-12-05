@@ -17,6 +17,9 @@
  *												   value and Default do to the draft - the part.json of the group, the working theme's with the tokens of the draft in it, or a part that is new with its contract -; a typed
  *												   value that is none is kept out of the draft and blocks Save; Save sends the draft on the stamp and takes what was stored; a theme that moved is read anew; a refusal is
  *												   said in the bar; the values the frame measures stand beside the fields, the word of the CSS where it sets the token
+ *												I. the area Theme CSS: the rule is asked once the hand has rested and before Save, what it refuses stays out of the draft with its findings and blocks Save; the area
+ *												   Details: the fields are the theme.json of the draft, the brand is in it by the button alone, the picture is sent at once on the stamp; Save as theme asks for a
+ *												   name and puts the question of a taken key with the weight destructive; Download as file posts into a frame, whose refusal is read; a stale stamp reads the panel anew
  *
  *												The helpers are those of tests/harness.js of the checkout, three levels up or the one NINO_ROOT names. theme-lab-smoke.php runs this where node is
  *												on the path.
@@ -113,6 +116,13 @@ function world() {
 			request.callback( { status : status, responseJSON : body } );
 			return request;
 		},
+		// The answer to the request of an action, whichever place it has in the queue
+		reply : function( action, status, body ) {
+			const at = requests.findIndex( function( request ) { return request.action === action } );
+			const request = requests.splice( at, 1 )[0];
+			request.callback( { status : status, responseJSON : body } );
+			return request;
+		},
 		open : function( data, parts ) {
 			h.show( 'theme-lab' );
 			h.router.set( 'theme-lab', parts ?? [] );
@@ -151,7 +161,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 
 	check( 'the panel is drawn from the answer of the API: the screen holds it with its stamp', model.state.data !== null && model.state.stamp === 'stamp-1' && model.state.view !== null );
 	check( 'the context bar has the name of the working theme and its key', text( w.mount ).indexOf( 'Nino' ) !== -1 && text( w.mount ).indexOf( 'nino' ) !== -1 );
-	check( 'the areas are tabs: tokens, CSS and details; the area that is built has its fields and the two that are not say so with a sentence', findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 3 && text( w.mount ).indexOf( T('area/tokens/empty') ) === -1 && text( w.mount ).indexOf( T('area/css/empty') ) !== -1 && text( w.mount ).indexOf( T('area/details/empty') ) !== -1 && w.h.admin['theme-lab'].areas[0].render !== null );
+	check( 'the areas are tabs: tokens, CSS and details, each with its renderer', findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 3 && text( w.mount ).indexOf( T('area/tokens/empty') ) === -1 && w.h.admin['theme-lab'].areas.length === 3 && w.h.admin['theme-lab'].areas.every( function( area ) { return typeof area.render === 'function' } ) );
 	check( 'the bar of the surface is there with Save, and there is nothing to save', model.state.view.bar.save.hidden === false && model.isDirty() === false );
 	check( 'the preview is a frame in the split', model.state.view.split.frame !== null && model.state.view.split.frame !== undefined );
 	check( 'the first page is the start page', model.state.page === 'page:/' );
@@ -269,7 +279,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	x.rest();
 	const model_x = x.h.admin['theme-lab'].model;
 
-	x.answer( 400, { code : 'theme-lab_refused', params : [ 'because' ] } );
+	x.answer( 400, { code : 'theme-lab_refused', params : [ 'a.md', 'because' ] } );
 	check( 'any other refusal is said in the bar and the screen stays', x.requests.length === 0 && model_x.state.view !== null && text( x.mount ).indexOf( 'because' ) !== -1 );
 }
 
@@ -689,6 +699,481 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	weight.value = '';
 	fire( weight, 'input' );
 	check( 'a field that is really empty is the default: the value is taken away', draftOf('page') === null );
+}
+
+// --- I. the areas Theme CSS and Details, save as theme, download as file ---------------------------------------------------------
+
+const INFO = JSON.stringify( { key : 'nino', source : 'shipped', name : 'Nino', version : '1.0.0', description : 'A theme', license : 'MIT', brand : { tone : 'neutral' } }, null, '\t' )+ '\n';
+const FULL = function( extra ) {
+	return ANSWER( Object.assign( { css : '.a { color: red }\n', info : INFO, locales : [ 'en_US', 'de_DE' ], project : { 'color-1' : '#9a4b1d' }, brandKeys : [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button' ], picture : '' }, extra ?? {} ) );
+};
+const typeInto = function( node, value ) { node.value = value; fire( node, 'input' ) };
+const buttonOf = function( root, label ) { return findAll( root, function( n ) { return n.tagName === 'BUTTON' && ( n.textContent.trim() === label || n.getAttribute('aria-label') === label ) } )[0] };
+
+{
+	// The area Theme CSS: what is typed is asked of the rule once the hand has rested; a css the rule refuses stays in the field, out of the draft, with its findings
+	const w = world();
+
+	w.open( FULL(), [ 'css' ] );
+
+	const lab = w.h.admin['theme-lab'];
+	const model = lab.model;
+	const area = findAll( w.mount, function( n ) { return n.tagName === 'TEXTAREA' } )[0];
+
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+	check( 'the area shows the theme.css of the working theme in a code field, and there is nothing to save', area !== undefined && area.value === '.a { color: red }\n' && model.isDirty() === false );
+
+	typeInto( area, '.a { color: blue }\n' );
+	check( 'a css that is typed is not in the draft before the rule has been asked, and the draft is pending: Save does not go out with it', model.isDirty() === true && model.state.files['theme.css'] === undefined && w.requests.length === 0 );
+	w.rest();
+	check( 'when the hand has rested the rule is asked - one request, the css in it', w.requests.length === 1 && w.requests[0].action === 'theme-lab/css' && w.requests[0].payload.css === '.a { color: blue }\n' );
+	w.reply( 'theme-lab/css', 200, { findings : [ { code : 'url', params : [], text : 'a url', line : 1 } ] } );
+	check( 'a css the rule refuses is shown with its findings, each with its line, and stays out of the draft; Save is blocked', model.state.files['theme.css'] === undefined && text( w.mount ).indexOf( w.h.ui.format( T('css/found'), 1 ) ) !== -1 && text( w.mount ).indexOf( w.h.ui.format( T('css/line'), 1 ) ) !== -1 && model.state.view.bar.save.disabled === true );
+
+	// An answer about a css that is gone is dropped: the hand went on typing before it came
+	typeInto( area, '.a { color: gray }\n' );
+	w.rest();
+	typeInto( area, '.a { color: black }\n' );
+	w.reply( 'theme-lab/css', 200, { findings : [ { code : 'url', params : [], text : 'a url', line : 1 } ] } );
+	check( 'the answer to a css that was typed over is dropped: no findings stand for the css in the field, and it is not in the draft', model.state.files['theme.css'] === undefined && text( w.mount ).indexOf( w.h.ui.format( T('css/line'), 1 ) ) === -1 );
+	w.rest();
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	check( '...and the css that is in the field is the one that is asked and taken', model.state.files['theme.css'] === '.a { color: black }\n' );
+
+	typeInto( area, '.a { color: green }\n' );
+	w.rest();
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+		check( 'a css the rule takes is in the draft, with the findings gone, and Save is free', model.state.files['theme.css'] === '.a { color: green }\n' && text( w.mount ).indexOf( w.h.ui.format( T('css/line'), 1 ) ) === -1 && model.state.view.bar.save.disabled !== true );
+
+	typeInto( area, '.a { color: red }\n' );
+	check( 'a css that is typed back to the working theme\'s leaves the draft with no question', model.state.files['theme.css'] === undefined && model.isDirty() === false && model.state.view.bar.save.disabled === true );
+	w.requests.length = 0;
+
+	typeInto( area, 'x'.repeat( 70000 ) );
+	w.rest();
+	check( 'a css above the limit of the kernel is refused where it is typed, with no request for it', w.requests.every( function( r ) { return r.action !== 'theme-lab/css' } ) && model.state.files['theme.css'] === undefined && model.state.view.bar.save.disabled === true );
+}
+
+{
+	// Save asks for the css that was typed last, before it goes out
+	const w = world();
+
+	w.open( FULL(), [ 'css' ] );
+	w.rest();
+	w.requests.length = 0;
+
+	const model = w.h.admin['theme-lab'].model;
+	const area = findAll( w.mount, function( n ) { return n.tagName === 'TEXTAREA' } )[0];
+
+	typeInto( area, '.b {}\n' );
+	model.state.view.bar.save.click();
+	check( 'Save with a css the rule has not been asked about asks it first, and sends nothing before the answer', w.requests.length === 1 && w.requests[0].action === 'theme-lab/css' );
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	check( '...and then the draft goes out with the css in it, on the stamp', w.requests.length === 1 && w.requests[0].action === 'theme-lab/save' && w.requests[0].payload.files['theme.css'] === '.b {}\n' && w.requests[0].payload.stamp === 'stamp-1' );
+	w.answer( 200, { stamp : 'stamp-2', written : [ 'theme.css' ], parts : [], info : INFO, css : '.b {}\n' } );
+	check( '...the answer is the new stamp and the css the theme holds; nothing is left to save', model.state.stamp === 'stamp-2' && model.isDirty() === false );
+
+	// A working theme that was changed meanwhile: the screen says so and reads the panel anew
+	const told = [];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	typeInto( area, '.d {}\n' );
+	model.state.view.bar.save.click();
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	w.reply( 'theme-lab/save', 409, { code : 'theme-lab_changed' } );
+	check( 'a save on a stale stamp says so and reads the panel anew', told.length === 1 && told[0] === T('changed') && w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+	w.requests.length = 0;
+
+	typeInto( area, '.c {}\n' );
+	model.state.view.bar.save.click();
+	w.reply( 'theme-lab/css', 200, { findings : [ { code : 'url', params : [], text : 'a url', line : 1 } ] } );
+	check( 'Save with a css the rule refuses sends nothing', w.requests.length === 0 && model.state.view.bar.save.disabled === true );
+}
+
+{
+	// The area Details: the fields are the theme.json of the working theme; a change is a theme.json in the draft in the fixed form, a wrong one blocks Save
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.requests.length = 0;
+
+	const model = w.h.admin['theme-lab'].model;
+	const inputs = findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.type !== 'file' } );
+	const version = inputs.find( function( n ) { return n.value === '1.0.0' } );
+
+	check( 'the fields hold the details of the working theme, and there is nothing to save', version !== undefined && version.value === '1.0.0' && inputs.some( function( n ) { return n.value === 'MIT' } ) && model.isDirty() === false );
+
+	typeInto( version, '1.1.0' );
+	const draft = JSON.parse( model.state.files['theme.json'] );
+
+	check( 'a changed version is a theme.json in the draft that has the other details as they were', draft.version === '1.1.0' && draft.license === 'MIT' && draft.key === 'nino' && draft.source === 'shipped' && JSON.stringify( draft.brand ) === JSON.stringify( { tone : 'neutral' } ) && model.state.files['theme.json'].endsWith('\n') === true );
+
+	typeInto( version, 'one' );
+	check( 'a version that is none is kept out of the draft and Save is blocked', model.state.files['theme.json'] === undefined && model.state.view.bar.save.disabled === true );
+
+	typeInto( version, '1.0.0' );
+	check( 'a version that is back to the working theme\'s leaves the draft and takes the block away', model.state.files['theme.json'] === undefined && model.isDirty() === false && text( model.state.view.bar.el ).indexOf( T('details/blocked') ) === -1 );
+
+	check( 'the proposal of the brand: the project has colours, the button takes them, and nothing is in the draft before it is pressed', model.state.files['theme.json'] === undefined && buttonOf( w.mount, T('details/brand/take') ) !== undefined );
+	fire( buttonOf( w.mount, T('details/brand/take') ), 'click' );
+
+	const drafted = function() { return model.state.files['theme.json'] === undefined ? null : JSON.parse( model.state.files['theme.json'] ) };
+
+	check( 'the button puts the values of the project over the suggestion of the theme: the theme keeps the key the project does not set', drafted() !== null && drafted().brand['color-1'] === '#9a4b1d' && drafted().brand.tone === 'neutral' && Object.keys( drafted().brand ).length === 2 );
+	fire( buttonOf( w.mount, T('details/brand/clear') ), 'click' );
+	check( 'the other button takes the brand out of the draft', drafted() !== null && 'brand' in drafted() === false );
+	model.discard();
+	check( 'a draft that is thrown away leaves the fields as the working theme has them', model.isDirty() === false && version.value === '1.0.0' );
+}
+
+{
+	// The button merges key by key: a key the project sets wins, a key it does not set keeps the theme's value, a key that is no key of the brand goes
+	const info = JSON.stringify( { key : 'nino', source : 'shipped', name : 'Nino', version : '1.0.0', description : 'A theme', license : 'MIT', brand : { tone : 'neutral', mode : 'dark', 'font-title' : 'system-serif', 'color-1' : '#000000', size : 'big' } }, null, '\t' )+ '\n';
+	const w = world();
+
+	w.open( FULL( { info : info, project : { 'color-1' : '#9a4b1d' } } ), [ 'details' ] );
+	w.rest();
+	w.requests.length = 0;
+
+	const model = w.h.admin['theme-lab'].model;
+
+	fire( buttonOf( w.mount, T('details/brand/take') ), 'click' );
+
+	const brand = JSON.parse( model.state.files['theme.json'] ).brand;
+
+	check( 'the brand of the draft is the theme\'s own with the project\'s colour over it: the colour of the project, and the mode, the tone and the font of the theme', JSON.stringify( brand, Object.keys( brand ).sort() ) === JSON.stringify( { 'color-1' : '#9a4b1d', 'font-title' : 'system-serif', mode : 'dark', tone : 'neutral' } ) );
+}
+
+{
+	// A sentence at a field is taken away where it stands, when the field is right: the version and the licence have the sentence after their label
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+
+	const version = findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.value === '1.0.0' } )[0];
+	const licence = findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.value === 'MIT' } )[0];
+	const said = function() { return findAll( w.mount, function( n ) { return String( n.className ).indexOf( 'nino-admin-field-error' ) !== -1 } ).length };
+
+	typeInto( version, 'one' );
+	fire( version, 'change' );
+	typeInto( licence, 'a b c' );
+	fire( licence, 'change' );
+	check( 'a version and a licence that are wrong have a sentence each', said() === 2 );
+	typeInto( version, '1.2.0' );
+	fire( version, 'change' );
+	check( 'a version that is right has no sentence beside it, the licence keeps its own', said() === 1 );
+	typeInto( licence, 'MIT' );
+	fire( licence, 'change' );
+	check( 'a licence that is right has none either', said() === 0 );
+}
+
+{
+	// The description is required as the name is: emptied in every language it is wrong at its field and Save waits
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.requests.length = 0;
+
+	const model = w.h.admin['theme-lab'].model;
+	const rows = findAll( w.mount, function( n ) { return n.tagName === 'TEXTAREA' && n.value === 'A theme' } );
+
+	check( 'the description is in a row for each language of the site', rows.length === 2 );
+	check( 'the group of the description is marked required, as the group of the name is', findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('aria-required') === 'true' && findAll( n, function( m ) { return m === rows[0] } ).length === 1 } ).length >= 1 );
+	rows.forEach( function( row ) { typeInto( row, '' ) } );
+	check( 'a description that is emptied is kept out of the draft, and Save is blocked', model.state.files['theme.json'] === undefined && model.state.view.bar.save.disabled === true && text( model.state.view.bar.el ).indexOf( T('details/blocked') ) !== -1 );
+	fire( rows[0], 'change' );
+	check( 'and the field says that the description is missing', text( w.mount ).indexOf( T('details/error/description') ) !== -1 );
+	typeInto( rows[0], 'Another' );
+	check( 'a text in one language counts as a description', JSON.parse( model.state.files['theme.json'] ).description !== undefined );
+}
+
+{
+	// A preview that is refused while a save on the same stamp is out asks nothing: the answer of the save decides - a refusal of it is the toast and the read of the panel
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+
+	const told = [];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	typeInto( findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.value === 'MIT' } )[0], 'X1' );
+	w.rest();
+	w.h.admin['theme-lab'].model.state.view.bar.save.click();
+	w.reply( 'theme-lab/preview', 409, { code : 'theme-lab_changed' } );
+	check( 'the preview that is refused while the save is out asks no question', w.dialog() === null );
+	w.reply( 'theme-lab/save', 409, { code : 'theme-lab_changed' } );
+	check( 'the refusal of the save says so and reads the panel once', told.indexOf( T('changed') ) !== -1 && w.requests.length === 1 && w.requests[0].action === 'theme-lab/list' );
+	w.reply( 'theme-lab/list', 200, FULL( { stamp : 'stamp-7' } ) );
+	check( 'the screen has the theme as it is, and no question was asked', w.dialog() === null && told.indexOf( T('adopted') ) === -1 && w.h.admin['theme-lab'].model.state.stamp === 'stamp-7' );
+}
+
+{
+	// A write that has been answered is not out: a conflict of a preview after it is asked
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+	typeInto( findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.value === 'MIT' } )[0], 'X5' );
+	w.rest();
+	w.h.admin['theme-lab'].model.state.view.bar.save.click();
+	w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', written : [ 'theme.json' ], parts : [], info : INFO, css : '' } );
+	typeInto( findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.value === 'X5' } )[0], 'X6' );
+	w.rest();
+	w.reply( 'theme-lab/preview', 409, { code : 'theme-lab_changed' } );
+	check( 'after the answer of the save a refused preview asks the question of a conflict', w.dialog() !== null );
+}
+
+{
+	// The count of writes that are out belongs to the screen it was made on: a save that is out when the panel is read anew does not keep a conflict from being asked on the new screen
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+	typeInto( findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.value === 'MIT' } )[0], 'X3' );
+	w.rest();
+	w.h.admin['theme-lab'].model.state.view.bar.save.click();
+	w.h.admin['theme-lab'].model.state.panel.reload();
+	w.reply( 'theme-lab/list', 200, FULL( { stamp : 'stamp-9' } ) );
+	w.rest();
+	w.answer( 200, { token : 'tok2', query : 'nino-preview=tok2', ttl : 900 } );
+	typeInto( findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.value === 'MIT' } )[0], 'X4' );
+	w.rest();
+	w.reply( 'theme-lab/preview', 409, { code : 'theme-lab_changed' } );
+	check( 'on a screen drawn anew a refused preview asks the question, whatever write of the old screen is still out', w.dialog() !== null );
+}
+
+{
+	// Overwrite: the picture and the title of the context bar are the other hand's
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+	typeInto( findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.value === 'MIT' } )[0], 'X2' );
+	w.rest();
+	w.reply( 'theme-lab/preview', 409, { code : 'theme-lab_changed' } );
+	w.press( 'Overwrite' );
+
+	const address = 'data:image/webp;base64,BBBB';
+
+	w.reply( 'theme-lab/list', 200, FULL( { stamp : 'stamp-8', picture : address, info : INFO.replace( '"name": "Nino"', '"name": "Morgen"' ) } ) );
+	check( 'the picture of the other hand is drawn after Overwrite', findAll( w.mount, function( n ) { return n.tagName === 'IMG' && n.src === address } ).length === 1 );
+	check( 'the title of the context bar is the name of the other hand after Overwrite', findAll( w.mount, function( n ) { return String( n.className ).indexOf( 'nino-admin-contextbar-title' ) !== -1 } ).some( function( n ) { return n.textContent === 'Morgen' } ) );
+}
+
+{
+	// The title of the context bar follows the name the theme was saved with
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.requests.length = 0;
+	typeInto( findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.value === 'Nino' } )[0], 'Sunset' );
+	w.h.admin['theme-lab'].model.state.view.bar.save.click();
+	w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', written : [ 'theme.json' ], parts : [], info : JSON.stringify( { key : 'nino', source : 'shipped', name : { de_DE : 'Abendrot', en_US : 'Sunset' }, version : '1.0.0', description : 'A theme' } ), css : '' } );
+	check( 'the context bar says the name that was saved: the one of the first language of the site that has a text', findAll( w.mount, function( n ) { return String( n.className ).indexOf( 'nino-admin-contextbar-title' ) !== -1 } ).some( function( n ) { return n.textContent === 'Sunset' } ) );
+}
+
+{
+	// The picture: the file is sent at once with the stamp, and the answer's stamp is the one the screen goes on with
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.requests.length = 0;
+
+	const model = w.h.admin['theme-lab'].model;
+	const field = findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.type === 'file' } )[0];
+
+	check( 'the area has a field for a screenshot', field !== undefined );
+
+	// A chosen file is checked in the browser first, then sent at once on the stamp, and the stamp of the answer is the one the screen goes on with
+	const checked = [];
+	const file = { name : 'shot.png', size : 10, type : 'image/png' };
+
+	w.h.Nino.adminUi.checkImage = function( chosen, then ) { checked.push( chosen ); then( null ) };
+	field.files = [ file ];
+	( field.listeners.change || [] ).forEach( function( listener ) { listener( { target : field } ) } );
+	check( 'a chosen screenshot is checked by the browser and sent at once with the stamp', checked.length === 1 && w.requests.length === 1 && w.requests[0].action === 'theme-lab/picture' && w.requests[0].payload.stamp === 'stamp-1' );
+
+	const address = 'data:image/webp;base64,AAAA';
+
+	w.answer( 200, { stamp : 'stamp-9', picture : address } );
+	check( 'the answer\'s stamp is the screen\'s, the picture is drawn from its data address, and nothing is in the draft', model.state.stamp === 'stamp-9' && model.isDirty() === false && findAll( w.mount, function( n ) { return n.tagName === 'IMG' && n.src === address } ).length === 1 );
+
+	field.files = [ file ];
+	( field.listeners.change || [] ).forEach( function( listener ) { listener( { target : field } ) } );
+	w.answer( 400, { code : 'theme-lab_picture_type', params : [] } );
+	check( 'a picture the server refuses is said at the field, in the words of the code, and the screen keeps its stamp', model.state.stamp === 'stamp-9' && text( w.mount ).indexOf( own.en['/_admin/error/theme-lab_picture_type'] ) !== -1 );
+
+	field.files = [ file ];
+	( field.listeners.change || [] ).forEach( function( listener ) { listener( { target : field } ) } );
+	w.answer( 409, { code : 'theme-lab_changed' } );
+	check( 'a picture sent on a stale stamp: the panel is read anew', w.requests.length === 1 && w.requests[0].action === 'theme-lab/list' );
+
+	w.h.Nino.adminUi.checkImage = function( chosen, then ) { then( { code : 'image_too_large', params : [ 8 ] } ) };
+	field.files = [ file ];
+	( field.listeners.change || [] ).forEach( function( listener ) { listener( { target : field } ) } );
+	check( 'a picture the browser can tell is too large is not sent', w.requests.length === 1 );
+}
+
+{
+	// Overwrite after a conflict: what the other hand wrote is the working theme, a field the hand did not change takes it, one it changed keeps its text, and the css likewise
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+	const inputs = findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.type !== 'file' } );
+	const version = inputs.find( function( n ) { return n.value === '1.0.0' } );
+	const licence = inputs.find( function( n ) { return n.value === 'MIT' } );
+
+	typeInto( version, '2.0.0' );
+	w.rest();
+	w.reply( 'theme-lab/preview', 409, { code : 'theme-lab_changed' } );
+	w.press( 'Overwrite' );
+
+	const other = JSON.stringify( Object.assign( JSON.parse( INFO ), { version : '9.9.9', license : 'GPL-3.0-only' } ), null, '\t' )+ '\n';
+
+	w.reply( 'theme-lab/list', 200, FULL( { stamp : 'stamp-5', info : other, css : '.other {}\n' } ) );
+	check( 'Overwrite: a field the hand changed keeps its text, one it did not change takes what the other hand wrote', version.value === '2.0.0' && licence.value === 'GPL-3.0-only' && model.state.stamp === 'stamp-5' );
+	check( '...and the draft is the theme.json of the other hand\'s theme with the version of this hand', JSON.parse( model.state.files['theme.json'] ).version === '2.0.0' && JSON.parse( model.state.files['theme.json'] ).license === 'GPL-3.0-only' );
+}
+
+{
+	// The name that was saved last is the one the dialog offers, not the one the screen was drawn with
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.requests.length = 0;
+
+	const model = w.h.admin['theme-lab'].model;
+	const named = findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.value === 'Nino' } )[0];
+
+	typeInto( named, 'Saved Name' );
+	model.state.view.bar.save.click();
+	w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', written : [ 'theme.json' ], parts : [], info : JSON.stringify( { key : 'nino', source : 'shipped', name : 'Saved Name', version : '1.0.0' } ), css : '' } );
+	fire( buttonOf( w.mount, T('keep') ), 'click' );
+	check( 'the dialog offers the name the theme was saved with last', findAll( w.dialog(), function( n ) { return n.tagName === 'INPUT' && n.value === 'Saved Name' } ).length === 1 );
+}
+
+{
+	// Save as theme: the name is asked for; a key that is taken is a question of weight destructive - replace, or another name
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.requests.length = 0;
+
+	const keep = buttonOf( w.mount, T('keep') );
+
+	check( 'the context bar has Save as theme and Download as file, and both can be used while there is no draft', keep !== undefined && buttonOf( w.mount, T('file') ) !== undefined && keep.disabled !== true );
+	fire( keep, 'click' );
+	check( 'the dialog asks for a name, and has the name of the working theme in it', w.dialog() !== null && text( w.dialog() ).indexOf( T('keep/message') ) !== -1 );
+	check( '...it names no catalogue', text( w.dialog() ).toLowerCase().indexOf( 'catalogue' ) === -1 );
+	w.press( T('keep/submit') );
+	check( 'the name goes out with the stamp, with no way to replace', w.requests.length === 1 && w.requests[0].action === 'theme-lab/keep' && w.requests[0].payload.stamp === 'stamp-1' && w.requests[0].payload.name === 'Nino' && w.requests[0].payload.how === '' );
+	w.answer( 409, { code : 'theme-lab_exists', taken : { key : 'nino', version : '1.0.0', time : 1700000000 }, field : 'name' } );
+
+	const question = w.h.dialogs.filter( function( one ) { return one.open } );
+
+	check( 'a key that is taken is asked, with the key and its version in the question; the weight is destructive and the answers are Replace and Another name', question.length === 2 && text( question[1] ).indexOf( 'nino' ) !== -1 && text( question[1] ).indexOf( '1.0.0' ) !== -1 && buttonOf( question[1], T('keep/replace') ).className === 'nino-admin-btn-danger' && buttonOf( question[1], T('keep/other') ).className === 'nino-admin-btn-secondary'
+		&& buttonOf( question[1], T('keep/replace') ) !== undefined && buttonOf( question[1], T('keep/other') ) !== undefined );
+	fire( buttonOf( question[1], T('keep/other') ), 'click' );
+	check( '"Another name" leaves the first dialog open with the sentence at the name field, and sends nothing', w.requests.length === 0 && w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('keep/taken'), 'nino' ) ) !== -1 );
+	w.press( T('keep/submit') );
+	w.answer( 409, { code : 'theme-lab_exists', taken : { key : 'nino', version : '1.0.0', time : 1700000000 }, field : 'name' } );
+	fire( buttonOf( w.h.dialogs.filter( function( one ) { return one.open } )[1], T('keep/replace') ), 'click' );
+	check( '"Replace" asks once more with how = replace and the same stamp', w.requests.length === 1 && w.requests[0].payload.how === 'replace' && w.requests[0].payload.stamp === 'stamp-1' );
+
+	const said = [];
+
+	w.h.ui.say = function( words ) { said.push( words ) };
+	w.answer( 200, { key : 'nino', asked : 'nino', version : '1.0.0', replaced : true } );
+	check( 'the answer closes the dialogs and says what was done', w.dialog() === null && said.length === 1 && said[0] === w.h.ui.format( T('keep/replaced'), 'nino' ) );
+}
+
+{
+	// A name that is kept under another key says both; a stale stamp is the conflict: the panel is read anew and says so
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.requests.length = 0;
+
+	const said = [];
+
+	w.h.ui.say = function( words ) { said.push( words ) };
+	fire( buttonOf( w.mount, T('keep') ), 'click' );
+	w.press( T('keep/submit') );
+	w.answer( 200, { key : 'mine-2', asked : 'mine', version : '1.0.0', replaced : false } );
+	check( 'a name kept under another key says the key it got', said.length === 1 && said[0] === w.h.ui.format( T('keep/kept-as'), 'mine', 'mine-2' ) );
+
+	fire( buttonOf( w.mount, T('keep') ), 'click' );
+	w.press( T('keep/submit') );
+	w.answer( 409, { code : 'theme-lab_changed' } );
+	check( 'a working theme that was changed meanwhile: the dialog is closed, the panel is read anew, and it says so', w.dialog() === null && said[1] === T('changed') && w.requests.length === 1 && w.requests[0].action === 'theme-lab/list' );
+}
+
+{
+	// While there is a draft the two buttons wait: they keep the working theme, not the draft
+	const w = world();
+
+	w.open( FULL(), [ 'css' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+
+	typeInto( findAll( w.mount, function( n ) { return n.tagName === 'TEXTAREA' } )[0], '.z {}\n' );
+	check( 'with a draft Save as theme and Download as file are not to be pressed', buttonOf( w.mount, T('keep') ).disabled === true && buttonOf( w.mount, T('file') ).disabled === true && model.isDirty() === true );
+}
+
+{
+	// Download: a form post into a frame with the stamp; a refusal that loads into the frame is read and said
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.requests.length = 0;
+
+	const model = w.h.admin['theme-lab'].model;
+	const posted = [];
+	const made = w.h.doc.createElement;
+
+	w.h.doc.createElement = function( tag ) {
+		const node = made.call( w.h.doc, tag );
+		if( tag === 'form' ) node.submit = function() { posted.push( node ) };
+		return node;
+	};
+	fire( buttonOf( w.mount, T('file') ), 'click' );
+	const form = posted[0];
+	const field = function( name ) { return form === undefined ? undefined : findAll( form, function( n ) { return n.name === name } )[0] };
+
+	check( 'Download as file posts a form to the admin with the action theme-lab/download and the stamp, into a hidden frame', form !== undefined && field('action').value === 'theme-lab/download' && JSON.parse( field('data').value ).stamp === 'stamp-1' && form.target === 'theme-lab-download' && form.method === 'post' );
+
+	// What loads into the frame is the refusal of the server, a json body: a stale stamp reads the panel anew, any other refusal is said in the bar
+	const frame = findAll( w.h.doc.body, function( n ) { return n.id === 'theme-lab-download' } )[0];
+	const loaded = function( body ) {
+		frame.contentWindow = { location : { href : '/site/_admin/' } };
+		frame.contentDocument = { body : { textContent : JSON.stringify( body ) } };
+		fire( frame, 'load' );
+	};
+
+	check( 'the hidden frame is there', frame !== undefined );
+	loaded( { error : 'x', code : 'theme-lab_download_none', params : [] } );
+	check( 'a refusal is said in the bar, in the words of the download, and nothing is read', text( model.state.view.bar.el ).indexOf( T('error/download') ) !== -1 && w.requests.length === 0 );
+
+	fire( buttonOf( w.mount, T('file') ), 'click' );
+	loaded( { error : 'x', code : 'theme-lab_changed' } );
+	check( 'a stale stamp loads into the frame: the panel is read anew', w.requests.length === 1 && w.requests[0].action === 'theme-lab/list' );
 }
 
 // --- F. the words --------------------------------------------------------------------------------------------------------------

@@ -46,6 +46,18 @@ namespace Nino\Modules {
 		// The name of the part of the page: its tokens are the kernel's, and it is no group of the register
 		public const string PAGE = 'page';
 
+		// The two files of the working theme besides its parts that the screen writes: the free css and the details; the picture is no draft, it is a file that is sent
+		public const string CSS = 'theme.css';
+		public const string INFO = 'theme.json';
+		public const string PICTURE = 'preview.webp';
+
+		// What the details of a theme are - the keys of theme.json the screen changes; the key and the source are the working theme's and the screen never changes them
+		private const array DETAILS = [ 'name', 'description', 'version', 'license', 'brand' ];
+		private const array KEPT = [ 'key', 'source' ];
+
+		// The most findings of the rule for a css that an answer names
+		public const int FINDINGS = 100;
+
 		// The group whose demo the request names, '' for none
 		private static string $_demo = '';
 
@@ -430,14 +442,16 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	What is wrong with the part files of a draft that is to be saved, the first fault: each file is the part.json of the page or of a group that has tokens, holds
+		 *	What is wrong with the files of a draft that is to be saved, the first fault: each file is the part.json of the page or of a group that has tokens, holds
 		 *	what the working theme's part holds and only its tokens differ, and each token that differs from the working theme's is one of the project with a value its kind takes -
-		 *	\Nino\Components::validValue(), which is the check; the browser checks coarsely
+		 *	\Nino\Components::validValue(), which is the check; the browser checks coarsely - or it is the theme.css, which the rule of the kernel for the css of a theme takes whole or
+		 *	refuses with its findings, or the theme.json, whose key and source are the working theme's and whose brand is the working theme's, none, or what the project holds in Design
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$files				path => bytes, the files of the draft
 		 *
-		 *	@return 	array|null								null where all is as it should be; else [ 'code' => the code of the refusal, 'params' => its words ]
+		 *	@return 	array|null								null where all is as it should be; else [ 'code' => the code of the refusal, 'params' => its words ], and 'findings' with the code of a css
+		 *																	that breaks the rule of the kernel
 		 */
 		public static function problem( array &$appData, array $files ): ?array {
 
@@ -446,13 +460,24 @@ namespace Nino\Modules {
 			foreach( $files as $path => $bytes ) {
 
 				$path = (string) $path;
+
+				if( $path === self::CSS || $path === self::INFO ) {
+
+					$problem = $path === self::CSS ? self::cssProblem( (string) $bytes ) : self::_infoProblem( $appData, (string) $bytes, (string) ( $working[self::INFO] ?? '' ) );
+
+					if( $problem !== null )
+						return $problem;
+
+					continue;
+				}
+
 				$group = preg_match( '#^parts/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)/part\.json$#D', $path, $found ) === 1 ? $found[1] : '';
 
 				if( $group === '' || ( $group !== self::PAGE && (array) ( \Nino\Components::groups( $appData )[$group]['tokens'] ?? [] ) === [] ) )
 					return [ 'code' => 'theme-lab_path', 'params' => [ $path ] ];
 
-				$now = json_decode( (string) ( $working[$path] ?? '' ), true );
-				$now = is_array( $now ) === true ? $now : [ 'contract' => self::contract( $appData, $group ) ];
+				$held = json_decode( (string) ( $working[$path] ?? '' ), true );
+				$held = is_array( $held ) === true ? $held : [ 'contract' => self::contract( $appData, $group ) ];
 				$json = json_decode( (string) $bytes, true );
 
 				if( is_array( $json ) === false || ( array_is_list( $json ) === true && $json !== [] ) || is_array( $json['tokens'] ?? [] ) === false )
@@ -461,10 +486,10 @@ namespace Nino\Modules {
 				// What the screen changes of a part is its tokens: the rest of the file is the working theme's
 				$rest = array_diff_key( $json, [ 'tokens' => 1 ] );
 
-				if( self::_sorted( $rest ) !== self::_sorted( array_diff_key( $now, [ 'tokens' => 1 ] ) ) )
+				if( self::_sorted( $rest ) !== self::_sorted( array_diff_key( $held, [ 'tokens' => 1 ] ) ) )
 					return [ 'code' => 'theme-lab_part', 'params' => [ $path ] ];
 
-				$had = (array) ( $now['tokens'] ?? [] );
+				$had = (array) ( $held['tokens'] ?? [] );
 
 				foreach( (array) ( $json['tokens'] ?? [] ) as $key => $value ) {
 
@@ -483,6 +508,186 @@ namespace Nino\Modules {
 			}
 
 			return null;
+		}
+
+		/**
+		 *	What the rule of the kernel finds in the css of a theme, for a screen to say in its own words: each finding with its code, the words it puts in and the line it
+		 *	stands on. The first FINDINGS only, a sentence of the kernel as the fallback for a code the screen has no words for
+		 *
+		 *	@param		string		$css					The text of theme.css
+		 *
+		 *	@return 	array											[ [ 'code', 'params' => [ string, ... ], 'line' => int|null, 'text' ], ... ]; [] where the css keeps the rule
+		 */
+		public static function findings( string $css ): array {
+
+			return array_map( static fn( array $found ): array => [
+				'code'		=> (string) $found['code'],
+				'params'	=> array_map( static fn( mixed $param ): string => self::_clean( (string) $param, 120 ), (array) $found['params'] ),
+				'line'		=> is_int( $found['line'] ) === true ? $found['line'] : null,
+				'text'		=> self::_clean( (string) $found['text'], 300 ),
+			], array_slice( \Nino\Components::themeFindings( $css ), 0, self::FINDINGS ) );
+		}
+
+		/**
+		 *	What is wrong with a theme.css that is to be saved: more than a theme holds, or what the rule of the kernel for the css of a theme finds. The css is not saved, nor drawn
+		 *	by a preview that is made of it; the findings are the answer
+		 *
+		 *	@param		string		$css					The text of theme.css
+		 *
+		 *	@return 	array|null								null where the css is as a theme takes it; else [ 'code', 'params', 'findings' ]
+		 */
+		public static function cssProblem( string $css ): ?array {
+
+			if( strlen( $css ) > \Nino\Packages::MAX_CSS )
+				return [ 'code' => 'theme-lab_css_large', 'params' => [ intdiv( \Nino\Packages::MAX_CSS, 1024 ) ], 'findings' => [] ];
+
+			$findings = self::findings( $css );
+
+			return $findings === [] ? null : [ 'code' => 'theme-lab_css', 'params' => [ count( $findings ) ], 'findings' => $findings ];
+		}
+
+		/**
+		 *	What is wrong with a theme.json that is to be saved: it is the working theme's with its details changed. Its key and its source are the working theme's; what it
+		 *	says of the brand is the working theme's own, nothing, or what the project holds in Design - the one way the values of Design get into a theme, and only as the person
+		 *	asked for it; the words, the version and the licence are of the kind a theme takes and the check of the kernel decides the rest, where they are written
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$bytes				The draft
+		 *	@param		string		$working			The theme.json of the working theme
+		 *
+		 *	@return 	array|null								null where all is as it should be; else [ 'code', 'params' ]
+		 */
+		private static function _infoProblem( array &$appData, string $bytes, string $working ): ?array {
+
+			$json = json_decode( $bytes, true );
+			$held = json_decode( $working, true );
+			$held = is_array( $held ) === true ? $held : [];
+
+			if( is_array( $json ) === false )
+				return [ 'code' => 'theme-lab_detail', 'params' => [ self::INFO ] ];
+
+			foreach( array_keys( $json ) as $key )
+				if( in_array( $key, array_merge( self::DETAILS, self::KEPT ), true ) === false )
+					return [ 'code' => 'theme-lab_detail', 'params' => [ self::_clean( (string) $key, 40 ) ] ];
+
+			foreach( self::KEPT as $key )
+				if( self::_sorted( [ $key => $json[$key] ?? null ] ) !== self::_sorted( [ $key => $held[$key] ?? null ] ) )
+					return [ 'code' => 'theme-lab_detail', 'params' => [ $key ] ];
+
+			foreach( [ 'name', 'description' ] as $key )
+				if( array_key_exists( $key, $json ) === true && is_string( $json[$key] ) === false && ( is_array( $json[$key] ) === false || array_filter( $json[$key], static fn( mixed $text, mixed $locale ): bool => is_string( $text ) === false || is_string( $locale ) === false, ARRAY_FILTER_USE_BOTH ) !== [] ) )
+					return [ 'code' => 'theme-lab_detail', 'params' => [ $key ] ];
+
+			foreach( [ 'version', 'license' ] as $key )
+				if( array_key_exists( $key, $json ) === true && is_string( $json[$key] ) === false )
+					return [ 'code' => 'theme-lab_detail', 'params' => [ $key ] ];
+
+			$brand = $json['brand'] ?? [];
+
+			if( is_array( $brand ) === false )
+				return [ 'code' => 'theme-lab_detail', 'params' => [ 'brand' ] ];
+
+			$brand = self::_sorted( $brand );
+
+			if( $brand !== [] && $brand !== self::_sorted( (array) ( $held['brand'] ?? [] ) ) && $brand !== self::_sorted( self::taken( (array) ( $held['brand'] ?? [] ), self::project( $appData ) ) ) )
+				return [ 'code' => 'theme-lab_brand', 'params' => [] ];
+
+			return null;
+		}
+
+		/**
+		 *	What the screen of the area Details is given: the bytes of the theme.json and of the theme.css of the working theme, its picture as a data address, what the project holds
+		 *	for the brand - the values it set in Design, read and not changed - and the languages of the site that a text is written in
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											[ 'info' => theme.json, 'css' => theme.css, 'picture' => the data address, '' for none, 'project' => key => value, 'locales' => [ code, ... ] ]
+		 */
+		public static function details( array &$appData ): array {
+
+			$files = \Nino\Modules\Theme::current( $appData )['files'];
+			$picture = (string) ( $files[self::PICTURE] ?? '' );
+			$locales = array_values( array_map( 'strval', \Nino\Locales::getTextLocales( $appData ) ) );
+
+			return [
+				'info'			=> (string) ( $files[self::INFO] ?? '' ),
+				'css'				=> (string) ( $files[self::CSS] ?? '' ),
+				'picture'		=> $picture === '' ? '' : self::address( $picture ),
+				'project'		=> self::project( $appData ),
+				'brandKeys'	=> \Nino\Modules\Design\Brand::KEYS,
+				'locales'		=> $locales === [] ? [ \Nino\Locales::getNativeLocale( $appData ) ] : $locales,
+			];
+		}
+
+		/**
+		 *	The data address of a picture of a theme
+		 *
+		 *	@param		string		$webp					The bytes of preview.webp
+		 *
+		 *	@return 	string
+		 */
+		public static function address( string $webp ): string {
+			return 'data:image/webp;base64,'. base64_encode( $webp );
+		}
+
+		/**
+		 *	The files of the working theme as a theme of its own: its theme.json says the key and the name a person gave. The one place the key and the name of a theme are written
+		 *	by this feature; every other file is the working theme's as it is on the disk, the draft of the screen is not in it
+		 *
+		 *	@param		array			$files				As Theme::current() answers them
+		 *	@param		string		$key					The key, \Nino\Feature::slug() of the name
+		 *	@param		string		$name					The name
+		 *
+		 *	@return 	array											path => bytes
+		 */
+		public static function named( array $files, string $key, string $name ): array {
+
+			$json = json_decode( (string) ( $files[self::INFO] ?? '' ) );
+			$json = $json instanceof \stdClass ? $json : new \stdClass();
+			$json->key = $key;
+			$json->name = $name;
+			$files[self::INFO] = (string) json_encode( $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n";
+
+			return $files;
+		}
+
+		/**
+		 *	The brand that the button takes the project's values into: the suggestion the theme has, key by key, with the values the project set laid over it - a key the project sets
+		 *	wins, a key it does not set keeps the theme's value. Both sides are held to Design\Brand::KEYS
+		 *
+		 *	@param		array 		$theme				The brand of the working theme's theme.json
+		 *	@param		array 		$project			What the project holds (self::project())
+		 *
+		 *	@return 	array
+		 */
+		public static function taken( array $theme, array $project ): array {
+
+			$keys = array_flip( \Nino\Modules\Design\Brand::KEYS );
+
+			return array_merge( array_intersect_key( $theme, $keys ), array_intersect_key( $project, $keys ) );
+		}
+
+		/**
+		 *	What the project holds of the brand in Design: the seven values of the brand, never the controls of size, text and space, which a brand is not (Design\Brand::KEYS)
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array
+		 */
+		public static function project( array &$appData ): array {
+			return array_intersect_key( \Nino\Modules\Design::values( $appData ), array_flip( \Nino\Modules\Design\Brand::KEYS ) );
+		}
+
+		/**
+		 *	A text with no control character and cut, for a sentence of an answer
+		 *
+		 *	@param		string		$text
+		 *	@param		int				$most					The characters it is cut to
+		 *
+		 *	@return 	string
+		 */
+		private static function _clean( string $text, int $most ): string {
+			return mb_substr( (string) preg_replace( '/[\x00-\x1F\x7F]/u', '', mb_scrub( $text ) ), 0, $most );
 		}
 
 		/**
