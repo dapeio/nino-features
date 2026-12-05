@@ -45,6 +45,7 @@ return [
 	'[[/_admin/theme/dropped/value]]'	=> 'Das Token nimmt diesen Wert nicht.',
 	'[[/_admin/theme/dropped/standard]]'	=> 'Die Komponente hat diesen Stil nicht; ihr eigener Standard-Stil bleibt.',
 	'[[/_admin/theme/more]]'	=> '%s weitere sind nicht aufgeführt.',
+	'[[/_admin/theme/rejected]]'	=> 'Der Block %s wird nicht gezeigt: %s',
 	'[[/_admin/theme/nothing]]'	=> 'Der letzte Bau hat nichts ausgelassen.',
 
 	// The states: what the website was before a hard change
@@ -141,6 +142,7 @@ return [
 	'[[/_admin/error/theme_keepwrite]]'	=> 'Der eigene Bestand konnte nicht geschrieben werden (Datei: %s).',
 	'[[/_admin/error/theme_mark]]'	=> 'Die Markierung einer nicht beendeten Änderung ist keine Datei (%s). Sie muss von Hand entfernt werden.',
 	'[[/_admin/error/theme_unfinished]]'	=> 'Eine Änderung mehrerer Dateien wurde nicht beendet. Nur eine ganze Aktivierung oder das Wiederherstellen eines Standes macht weiter.',
+	'[[/_admin/error/theme_state_unfinished]]'	=> 'Dieser Stand wurde aus einer Änderung gesichert, die nicht beendet wurde. Er lässt sich wiederherstellen, aber nicht als eigenes Theme behalten.',
 	'[[/_admin/error/theme_fault]]'	=> 'Die Dateien sind kein Theme in der vorgesehenen Form (Datei: %s, Code: %s).',
 	'[[/_admin/theme/keep/title]]'	=> 'In den Bestand übernehmen',
 	'[[/_admin/theme/keep/taken]]'	=> 'Im eigenen Bestand liegt schon ein Theme mit dem Schlüssel %s: Version %s, vom %s. Der Stand enthält Version %s, vom %s. Was soll damit geschehen?',

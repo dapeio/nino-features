@@ -123,7 +123,10 @@ namespace Nino\Modules\Theme {
 			if( file_exists( $dir ) === true || is_link( $dir ) === true )
 				return [ 'problem' => [ 'code' => 'exists', 'path' => '', 'params' => [ $says['key'] ] ] ] + $answer;
 
-			$stage = $dir. '.'. bin2hex( random_bytes( 6 ) ). '.tmp';
+			// The stage carries a dot at the front of its name, as the stages of a replace do: the sweep of the own themes (Theme::_sweepOwn()) takes a stage that begins with a dot, and one a
+			// stopped request left - measured: a stage named <key>.<hex>.tmp stayed in own/ after the sweep - would never be removed. A folder that is a stage already keeps its one dot
+			$base = basename( $dir );
+			$stage = dirname( $dir ). '/'. ( $base[0] === '.' ? '' : '.' ). $base. '.'. bin2hex( random_bytes( 6 ) ). '.tmp';
 
 			if( is_dir( dirname( $dir ) ) === false && @mkdir( dirname( $dir ), 0755, true ) === false && is_dir( dirname( $dir ) ) === false )
 				return [ 'problem' => [ 'code' => 'write', 'path' => '', 'params' => [] ] ] + $answer;

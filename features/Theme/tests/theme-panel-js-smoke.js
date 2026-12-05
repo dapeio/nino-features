@@ -43,7 +43,7 @@ const copy = function( value ) { return JSON.parse( JSON.stringify( value ) ) };
 // The keys the script asked for while the suites ran
 const asked = new Set();
 
-const REPORT = { built : 1700000000, problem : null, brand : null, foreign : false, resting : [], dropped : [], absent : [], skipped : [], more : { resting : 0, dropped : 0, absent : 0, skipped : 0 } };
+const REPORT = { built : 1700000000, problem : null, brand : null, foreign : false, resting : [], dropped : [], absent : [], skipped : [], rejected : [], more : { resting : 0, dropped : 0, absent : 0, skipped : 0, rejected : 0 } };
 const THEME = { key : 'probe', name : 'Probe', version : '1.0.0', license : '', description : '', source : null };
 
 const state = function( id, extra ) {
@@ -108,11 +108,11 @@ function world( shellMode ) {
 			return request;
 		},
 		// The screen is asked for and drawn, and the list of the states with it
-		open : function( states, theme ) {
+		open : function( states, theme, report ) {
 			h.show( 'theme' );
 			h.router.set( 'theme', [] );
 			h.admin.theme.showCurrent();
-			w.answer( 200, { theme : theme === undefined ? THEME : theme, report : copy( REPORT ) } );
+			w.answer( 200, { theme : theme === undefined ? THEME : theme, report : copy( report ?? REPORT ) } );
 
 			if( requests.length > 0 )
 				w.answer( 200, copy( states ?? STATES() ) );
@@ -153,9 +153,22 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	check( 'a state of a theme says what it was for, and which theme it holds, with its version', text( rows[0] ).indexOf( 'Older 2.1.0' ) !== -1 && text( rows[0] ).indexOf( 'other' ) !== -1 );
 	check( 'and has the three buttons: Restore, Keep in own themes and Delete', named( rows[0], 'Restore' ).length === 1 && named( rows[0], T('state/keep') ).length === 1 && named( rows[0], 'Delete' ).length === 1 );
 	check( 'a state that was not finished says so', text( rows[1] ).indexOf( T('state/unfinished') ) !== -1 && text( rows[0] ).indexOf( T('state/unfinished') ) === -1 );
+	check( 'a state that was not finished can be put back and has no button to keep it as an own theme', named( rows[1], 'Restore' ).length === 1 && named( rows[1], T('state/keep') ).length === 0 && named( rows[1], 'Delete' ).length === 1 );
 	check( 'a state of the values alone says so, and can only be deleted', text( rows[2] ).indexOf( T('state/design-only') ) !== -1 && named( rows[2], 'Restore' ).length === 0 && named( rows[2], T('state/keep') ).length === 0 && named( rows[2], 'Delete' ).length === 1 );
 	check( 'the hint says how many states stay', text( w.mount ).indexOf( w.h.ui.format( T('states/hint'), 10 ) ) !== -1 && T('states/hint') !== '' );
 	check( 'the website is not in the maintenance mode, so there is no button to end it', named( w.mount, T('maintenance/off') ).length === 0 );
+
+	const none = world();
+
+	none.open();
+	check( 'a theme whose blocks are all listed has no line about a block that is not shown', text( none.mount ).indexOf( T('rejected').split('%s')[0] ) === -1 );
+
+	const told = world();
+
+	told.open( undefined, undefined, Object.assign( copy( REPORT ), { rejected : [ { block : 'hero-band', why : 'the folder holds "notes.md": there are block.json, block.tpl, text/, images/ and variants/' }, { block : 'footer', why : 'the folder has no text' } ], more : { resting : 0, dropped : 0, absent : 0, skipped : 0, rejected : 3 } } ) );
+	check( 'a block of the theme that the kernel rejects is a line with the block and the kernel\'s reason, one line for each', text( told.mount ).indexOf( told.h.ui.format( T('rejected'), 'hero-band', 'the folder holds "notes.md": there are block.json, block.tpl, text/, images/ and variants/' ) ) !== -1
+		&& text( told.mount ).indexOf( told.h.ui.format( T('rejected'), 'footer', 'the folder has no text' ) ) !== -1 && text( told.mount ).indexOf( told.h.ui.format( T('more'), 1 ) ) !== -1 );
+	check( 'a theme with a block that is not shown does not say that the last build left out nothing', text( told.mount ).indexOf( T('nothing') ) === -1 );
 
 	const empty = world();
 

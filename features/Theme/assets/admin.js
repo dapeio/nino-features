@@ -486,8 +486,12 @@
 			const actions = [];
 
 			if( state.whole === true ) {
+
 				actions.push( Nino.adminUi.button( t('/_admin/common/label/restore'), function() { restore( state, data, panel ) }, { kind : 'secondary', small : true } ) );
-				actions.push( Nino.adminUi.button( t('/_admin/theme/state/keep'), function() { keep( state, panel, holder ) }, { kind : 'secondary', small : true } ) );
+
+				// A state of a change that did not end can be put back and is no theme to keep
+				if( state.unfinished !== true )
+					actions.push( Nino.adminUi.button( t('/_admin/theme/state/keep'), function() { keep( state, panel, holder ) }, { kind : 'secondary', small : true } ) );
 			}
 
 			actions.push( Nino.adminUi.button( t('/_admin/common/label/delete'), function() { remove( state, data, panel, holder ) }, { kind : 'danger', small : true } ) );
@@ -639,6 +643,15 @@
 				told = true;
 				body.appendChild( group( t('/_admin/theme/section/dropped'), dropped( report ), report.more.dropped ) );
 			}
+
+			// A block of the theme that the kernel does not list: one line for each, with the kernel's reason
+			report.rejected.forEach( function( block ) {
+				told = true;
+				body.appendChild( Nino.adminUi.notice( Nino.adminUi.format( t('/_admin/theme/rejected'), block.block, block.why ) ) );
+			} );
+
+			if( report.more.rejected > report.rejected.length )
+				body.appendChild( Nino.adminUi.hint( Nino.adminUi.format( t('/_admin/theme/more'), report.more.rejected - report.rejected.length ) ) );
 
 			if( report.absent.length > 0 ) {
 				told = true;

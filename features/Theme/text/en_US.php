@@ -45,6 +45,7 @@ return [
 	'[[/_admin/theme/dropped/value]]'	=> 'The token does not take this value.',
 	'[[/_admin/theme/dropped/standard]]'	=> 'The component has no such look; its own standard look stays.',
 	'[[/_admin/theme/more]]'	=> '%s more are not listed.',
+	'[[/_admin/theme/rejected]]'	=> 'The block %s is not shown: %s',
 	'[[/_admin/theme/nothing]]'	=> 'The last build left out nothing.',
 
 	// The states: what the website was before a hard change
@@ -141,6 +142,7 @@ return [
 	'[[/_admin/error/theme_keepwrite]]'	=> 'The own themes could not be written (file: %s).',
 	'[[/_admin/error/theme_mark]]'	=> 'The mark of a change that did not end is no file (%s). It has to be taken away by hand.',
 	'[[/_admin/error/theme_unfinished]]'	=> 'A change of several files did not end. Only a whole activation or putting back a state goes on.',
+	'[[/_admin/error/theme_state_unfinished]]'	=> 'This state was saved from a change that did not end. It can be put back, but not kept as an own theme.',
 	'[[/_admin/error/theme_fault]]'	=> 'The files are no theme as the form wants it (file: %s, code: %s).',
 	'[[/_admin/theme/keep/title]]'	=> 'Keep in own themes',
 	'[[/_admin/theme/keep/taken]]'	=> 'The own themes hold a theme with the key %s already: version %s, from %s. The state holds version %s, from %s. What is to be done with it?',

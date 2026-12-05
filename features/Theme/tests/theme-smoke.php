@@ -1491,7 +1491,8 @@ if( function_exists( 'pcntl_fork' ) === true && function_exists( 'posix_setrlimi
 else
 	check( 'the processes of this section need pcntl and posix', false );
 
-check( 'none of it was a warning', ninoWarnings() === [] );
+// The fifo is a block the kernel rejects, and the report names it: the kernel says so once in its log, and that is the only thing it says
+check( 'none of it was a warning but the kernel saying that it does not list the block with the fifo in it', array_values( array_filter( ninoWarnings(), static fn( string $said ): bool => preg_match( '/^Blocks: block "aa-1" of "theme": images\/pipe\.svg is a link, no file, too long or cannot be read - not listed$/D', $said ) !== 1 ) ) === [] );
 
 // O-BEGIN
 
@@ -1954,7 +1955,7 @@ check( 'a mark that is no file is refused with the code mark and its name', $sta
 rmdir( $markFile );
 
 // Keeping a state: a key that is taken is a question - Replace or Keep both - and a key of a shipped or an installed theme is never taken over
-$keepable = static fn( string $key ): string => (string) ( array_values( array_filter( States::all( $sts ), static fn( array $one ): bool => ( $one['theme']['key'] ?? '' ) === $key && $one['whole'] === true ) )[0]['id'] ?? '' );
+$keepable = static fn( string $key ): string => (string) ( array_values( array_filter( States::all( $sts ), static fn( array $one ): bool => ( $one['theme']['key'] ?? '' ) === $key && $one['whole'] === true && $one['unfinished'] === false ) )[0]['id'] ?? '' );
 $aId = $keepable( 'st-a' );
 $ownA = themeTree( $stsPrivate. '/data/theme/own/st-a' );
 check( 'the own themes hold the key of the state: keeping it asks - the answer is the problem exists - and changes nothing', $aId !== '' && Theme::keepState( $sts, $aId )['problem']['code'] === 'exists' && themeTree( $stsPrivate. '/data/theme/own/st-a' ) === $ownA && glob( $stsPrivate. '/data/theme/own/st-a-*' ) === [] );
@@ -2227,5 +2228,181 @@ check( 'an archive that does not hold the marker takes it away: the file is gone
 	&& $statusOpen === 200 && $open['report']['problem'] === null && $open['theme']['key'] === 'ck-a' );
 check( 'none of it was a warning', ninoWarnings() === [] );
 
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nQ. A block the kernel rejects is named, a state that did not end is not kept, a copy has a name of its own, a stage is swept\n";
+
+$rej = ninoSandbox( 'theme-rejected' );
+$rejPrivate = ninoSandboxDir( $rej ). '/private';
+$rejBlock = $rejPrivate. '/data/theme/current/blocks/hero-probe';
+
+foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+	\Nino\Features::activate( $rej, $key );
+
+themeRestart( $rej );
+ninoWarnings();
+ninoUser( $rej, 'rejected@example.com', [ Theme::PERM ] );
+$rejPut = themePut( $rej, themeFiles( 'rej-a', '1.0.0', 'R' ) );
+$rejOpen = static function() use ( &$rej ): array {
+
+	[ $status, $open ] = ninoCall( $rej, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+
+	return [ $status, (array) json_decode( (string) json_encode( $open ), true ) ];
+};
+[ $status, $open ] = $rejOpen();
+check( 'a theme whose blocks the kernel lists has no rejected block: the report and the answer of the panel say none', $rejPut['problem'] === null && Theme::report( $rej )['rejected'] === [] && $status === 200 && $open['report']['rejected'] === [] && $open['report']['more']['rejected'] === 0
+	&& Theme::build( $rej, true )['report']['rejected'] === [] );
+
+// Each of these is no entry of a block: the kernel rejects the whole block, and the build leaves the entry where it is
+$foreign = [
+	'a note'										=> [ 'notes.md', 'file' ],
+	'a folder of drafts'				=> [ 'drafts', 'dir' ],
+	'a text in the pictures'		=> [ 'images/extra.txt', 'file' ],
+	'a temporary file'					=> [ 'block.json.tmp', 'file' ],
+];
+
+foreach( $foreign as $what => [ $path, $type ] ) {
+
+	$type === 'dir' ? mkdir( $rejBlock. '/'. $path, 0755, true ) : file_put_contents( $rejBlock. '/'. $path, 'x' );
+	$built = Theme::build( $rej, true );
+	[ $status, $open ] = $rejOpen();
+	$line = $open['report']['rejected'][0] ?? [];
+	check( $what. ' in a block of the working theme: the report names the block with the reason of the kernel, in the answer of the build, in the report and in the panel', $built['problem'] === null && $built['built'] === true
+		&& array_column( $built['report']['rejected'], 'block' ) === [ 'hero-probe' ] && is_string( $built['report']['rejected'][0]['why'] ) === true && $built['report']['rejected'][0]['why'] !== ''
+		&& Theme::report( $rej )['rejected'] === $built['report']['rejected'] && $status === 200 && ( $line['block'] ?? '' ) === 'hero-probe' && ( $line['why'] ?? '' ) === $built['report']['rejected'][0]['why'] && $open['report']['more']['rejected'] === 1
+		&& $built['report']['rejected'][0]['why'] === \Nino\Blocks::rejected( $rej )['theme/hero-probe'] );
+	$type === 'dir' ? rmdir( $rejBlock. '/'. $path ) : unlink( $rejBlock. '/'. $path );
+	check( '...and when the entry is taken away the block is listed and the report names none', Theme::build( $rej, true )['report']['rejected'] === [] && Theme::report( $rej )['rejected'] === [] );
+}
+
+file_put_contents( $rejBlock. '/.hidden', 'x' );
+Theme::build( $rej, true );
+check( 'an entry with a dot at the front is no fault of a block: nothing is named', Theme::report( $rej )['rejected'] === [] && isset( \Nino\Blocks::rejected( $rej )['theme/hero-probe'] ) === false && $rejOpen()[1]['report']['rejected'] === [] );
+unlink( $rejBlock. '/.hidden' );
+
+// A block of the project that the kernel rejects is its owner's to name, not the theme's
+mkdir( $rejPrivate. '/blocks/probe-foreign', 0755, true );
+file_put_contents( $rejPrivate. '/blocks/probe-foreign/notes.md', 'x' );
+\Nino\Blocks::forget( $rej );
+check( 'a block of the project that the kernel rejects is no line of the theme', isset( \Nino\Blocks::rejected( $rej )['project/probe-foreign'] ) === true && Theme::build( $rej, true )['report']['rejected'] === [] );
+themeRemove( $rejPrivate. '/blocks/probe-foreign' );
+check( 'none of it was a warning but the kernel saying which blocks it does not list', array_values( array_filter( ninoWarnings(), static fn( string $said ): bool => preg_match( '/^Blocks: block "(hero-probe|probe-foreign)" of "(theme|project)": .* - not listed$/D', $said ) !== 1 ) ) === [] );
+
+// The states, the keeps and the stage
+$kp = ninoSandbox( 'theme-keep-names' );
+$kpPrivate = ninoSandboxDir( $kp ). '/private';
+$kpOwn = $kpPrivate. '/data/theme/own';
+
+foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+	\Nino\Features::activate( $kp, $key );
+
+themeRestart( $kp );
+ninoWarnings();
+ninoUser( $kp, 'keeps@example.com', [ Theme::PERM ] );
+$kpCall = static function( string $action, array $data = [] ) use ( &$kp ): array {
+
+	[ $status, $body ] = ninoCall( $kp, [ \Nino\Admin\Admin::class, 'handlePost' ], $data, $action );
+
+	return [ $status, json_decode( (string) json_encode( $body ), true ) ];
+};
+$kpName = static fn( string $key ): array => (array) ( json_decode( (string) @file_get_contents( $kpOwn. '/'. $key. '/theme.json' ), true )['name'] ?? [] );
+$kpState = static fn( string $key ): string => (string) ( array_values( array_filter( States::all( $kp ), static fn( array $one ): bool => ( $one['theme']['key'] ?? '' ) === $key && $one['whole'] === true && $one['unfinished'] === false ) )[0]['id'] ?? '' );
+
+$long = themeFiles( 'kp-long', '1.0.0', 'L' );
+$longJson = (array) json_decode( $long['theme.json'], true );
+$longJson['name'] = [ 'de_DE' => str_repeat( 'Lang', 30 ), 'en_US' => str_repeat( 'Long', 30 ) ];
+$long['theme.json'] = Store::form( 'theme.json', (string) json_encode( $longJson ) );
+
+foreach( [ 'kp-a' => themeFiles( 'kp-a', '1.0.0', 'A' ), 'kp-b' => themeFiles( 'kp-b', '1.0.0', 'B' ), 'kp-long' => $long ] as $key => $files )
+	themeOwn( $kpPrivate, $key, $files );
+
+Theme::activate( $kp, 'own', 'kp-a', Theme::stamp( $kp ) );
+Theme::activate( $kp, 'own', 'kp-long', Theme::stamp( $kp ) );
+Theme::activate( $kp, 'own', 'kp-b', Theme::stamp( $kp ) );
+$aId = $kpState( 'kp-a' );
+$longId = $kpState( 'kp-long' );
+themeRemove( $kpOwn. '/kp-a' );
+$one = Theme::keepState( $kp, $aId );
+$two = Theme::keepState( $kp, $aId, 'both' );
+$three = Theme::keepState( $kp, $aId, 'both' );
+check( 'three keeps of one state - the key is free, then Keep both twice - are kept under kp-a, kp-a-2 and kp-a-3', $aId !== '' && [ $one['key'], $two['key'], $three['key'] ] === [ 'kp-a', 'kp-a-2', 'kp-a-3' ] && $one['problem'] === null && $two['problem'] === null && $three['problem'] === null );
+check( '...each with a name of its own: the name, then the name and the number of its key in brackets, in every language', $kpName( 'kp-a' ) === [ 'de_DE' => 'Probe kp-a', 'en_US' => 'Probe kp-a' ] && $kpName( 'kp-a-2' ) === [ 'de_DE' => 'Probe kp-a (2)', 'en_US' => 'Probe kp-a (2)' ]
+	&& $kpName( 'kp-a-3' ) === [ 'de_DE' => 'Probe kp-a (3)', 'en_US' => 'Probe kp-a (3)' ] && Sources::get( $kp, 'own', 'kp-a-3' )['name'] === $kpName( 'kp-a-3' ) );
+check( 'the key and the name are all that change: every other file of the copy and every other key of its theme.json is the one of the state', ( static function() use ( $kpOwn, $aId, $kpPrivate ): bool {
+
+	$copy = themeTree( $kpOwn. '/kp-a-3' );
+	$state = themeTree( $kpPrivate. '/data/theme/states/'. $aId. '/theme' );
+	$ofCopy = (array) json_decode( $copy['theme.json'], true );
+	$ofState = (array) json_decode( $state['theme.json'], true );
+
+	return array_diff_key( $copy, [ 'theme.json' => 1 ] ) === array_diff_key( $state, [ 'theme.json' => 1 ] ) && array_diff_key( $ofCopy, [ 'key' => 1, 'name' => 1 ] ) === array_diff_key( $ofState, [ 'key' => 1, 'name' => 1 ] );
+} )() );
+
+$cut = Theme::keepState( $kp, $longId, 'both' );
+$cutName = $kpName( 'kp-long-2' );
+check( 'a name that is long is cut so that the number fits in the length the kernel allows a name, and the copy is a theme the kernel takes', $cut['problem'] === null && $cut['key'] === 'kp-long-2' && $kpName( 'kp-long' ) !== $cutName
+	&& array_map( 'mb_strlen', $cutName ) === [ 'de_DE' => \Nino\Blocks::MAX_NAME, 'en_US' => \Nino\Blocks::MAX_NAME ] && str_ends_with( $cutName['en_US'], 'Long (2)' ) === true && str_starts_with( $cutName['de_DE'], 'LangLang' ) === true
+	&& \Nino\Packages::check( $kp, \Nino\Packages::THEME, themeTree( $kpOwn. '/kp-long-2' ) ) === null && Sources::get( $kp, 'own', 'kp-long-2' ) !== null );
+
+// A state saved from a change that did not end is not kept: it is no theme to put among the own ones
+Store::mark( $kp, true );
+$unfinished = Store::under( $kp, static fn(): array => States::save( $kp, 'probe', 'half' ), $problem );
+Store::mark( $kp, false );
+$halfId = (string) $unfinished['id'];
+$ownBefore = (array) scandir( $kpOwn );
+$refused = Theme::keepState( $kp, $halfId, 'both' );
+check( 'a state saved from a change that did not end is whole and says so', States::get( $kp, $halfId )['unfinished'] === true && States::get( $kp, $halfId )['whole'] === true );
+check( 'it is refused with the code state_unfinished, whatever is asked, and nothing is written under the own themes', $refused['problem'] === [ 'code' => 'state_unfinished', 'path' => '', 'params' => [ $halfId ] ] && Theme::keepState( $kp, $halfId )['problem']['code'] === 'state_unfinished'
+	&& (array) scandir( $kpOwn ) === $ownBefore );
+[ $status, $answer ] = $kpCall( 'theme/state-keep', [ 'id' => $halfId, 'how' => 'both' ] );
+[ $listed, $list ] = $kpCall( 'theme/states' );
+check( 'the panel answers 409 with its code and writes nothing, and its list says the state is whole and not finished', $status === 409 && $answer['code'] === 'theme_state_unfinished' && (array) scandir( $kpOwn ) === $ownBefore
+	&& array_column( array_filter( $list['states'], static fn( array $one ): bool => $one['id'] === $halfId ), 'unfinished' ) === [ true ] );
+check( 'it can be put back: a restore takes it', ( $back = Theme::restore( $kp, $halfId, Theme::stamp( $kp ) ) )['problem'] === null && $back['unfinished'] === true );
+Theme::activate( $kp, 'own', 'kp-b', Theme::stamp( $kp ) );
+
+// The stage of a theme that is unpacked carries a dot at the front of its name: a request that was stopped while it wrote leaves one, and the sweep of the own themes takes it
+if( function_exists( 'pcntl_fork' ) === true && function_exists( 'posix_setrlimit' ) === true ) {
+
+	$stage = themeFiles( 'kp-stage', '1.0.0', 'S' );
+	$stage['theme.css'] = ".theme-note { color: var(--brand-ink); }\n/* ". str_repeat( 'x', 30000 ). " */\n";
+	[ $parent, $child ] = (array) stream_socket_pair( STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP );
+	$pid = pcntl_fork();
+
+	if( $pid === 0 ) {
+
+		fclose( $parent );
+		pcntl_async_signals( true );
+
+		// The css is larger than the process may write: the signal says where the process is, and the process waits to be killed
+		pcntl_signal( SIGXFSZ, static function() use ( $child ): void {
+			fwrite( $child, "stopped\n" );
+			fgets( $child );
+		} );
+		posix_setrlimit( POSIX_RLIMIT_FSIZE, 20000, 20000 );
+		Package::place( $kp, $stage );
+		fwrite( $child, "ended\n" );
+		posix_kill( getmypid(), SIGKILL );
+	}
+
+	fclose( $child );
+	$said = (string) fgets( $parent );
+	posix_kill( $pid, SIGKILL );
+	pcntl_waitpid( $pid, $status );
+	fclose( $parent );
+	$left = array_values( array_filter( (array) scandir( $kpOwn ), static fn( string $name ): bool => str_contains( $name, 'kp-stage' ) ) );
+	check( 'a process stopped while it writes the files of a theme leaves the stage of it with a dot at the front of its name, and no theme', $said === "stopped\n" && count( $left ) === 1 && preg_match( '/^\.kp-stage\.[0-9a-f]{12}\.tmp$/D', $left[0] ) === 1 && is_dir( $kpOwn. '/'. $left[0] ) === true
+		&& Sources::get( $kp, 'own', 'kp-stage' ) === null && in_array( 'kp-stage', array_column( Sources::all( $kp ), 'key' ), true ) === false );
+
+	// A folder of the form without the dot is not looked for
+	mkdir( $kpOwn. '/kp-stage.0123456789ab.tmp' );
+	Theme::keepState( $kp, '20200101000000-1' );
+	check( 'the next change of the own themes sweeps the stage with the dot, and leaves a folder of the form without it as it is', array_values( array_filter( (array) scandir( $kpOwn ), static fn( string $name ): bool => str_contains( $name, 'kp-stage' ) ) ) === [ 'kp-stage.0123456789ab.tmp' ] );
+	rmdir( $kpOwn. '/kp-stage.0123456789ab.tmp' );
+}
+else
+	check( 'the process of this section needs pcntl and posix', false );
+
+// The theme kp-long, whose name is longer than a label of the blocks may be, was the working theme while the report asked the kernel for its blocks: the kernel says that it reads the origin instead
+check( 'none of it was a warning but the kernel saying that the name of the long theme is no label for its blocks', array_values( array_filter( ninoWarnings(), static fn( string $said ): bool => preg_match( '/^Blocks: the "label" of an entry of the hook "\/nino\/blocks" is no text or map of language => text of at most 80 characters, without control character, < and > - the origin is read instead$/D', $said ) !== 1 ) ) === [] );
 
 ninoDone( $appData );

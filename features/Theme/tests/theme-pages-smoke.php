@@ -1253,7 +1253,7 @@ check( 'the conversion run a second time ends where the first stopped: the worki
 	&& array_intersect_key( wsTemplates( $dir ), $unitTemplates ) === $unitTemplates && wsBytes( $dir. '/private/data/theme/before/templates' ) === array_intersect_key( $wasTemplates, $unitTemplates )
 	&& (string) file_get_contents( $dir. '/private/data/theme/before/style.css' ) === $wasStyle && wsCurrent( $dir )[0] === array_diff_key( $unitTheme, [ '/theme.json' => 1 ] ) );
 
-check( 'none of it was a warning, but the notes of the restore: the files the conversion made are not in the archive and stay', $beforeRestore === [] && $restoreWarnings !== [] && array_filter( $restoreWarnings, static fn( string $warning ): bool => str_starts_with( $warning, 'Restore: ' ) === false ) === [] && ninoWarnings() === [] );
+check( 'none of it was a warning, but the notes of the restore - the files the conversion made are not in the archive and stay - and the notes of the kernel on the blocks it does not list, which the report of the conversion asks for', array_filter( $beforeRestore, static fn( string $warning ): bool => preg_match( '/^Blocks: block ".*" of "(project|theme)": .* - not listed$/D', $warning ) !== 1 ) === [] && $restoreWarnings !== [] && array_filter( $restoreWarnings, static fn( string $warning ): bool => str_starts_with( $warning, 'Restore: ' ) === false ) === [] && ninoWarnings() === [] );
 
 // --- E9. A conversion that stopped and is ended; what is refused, and what is not read
 

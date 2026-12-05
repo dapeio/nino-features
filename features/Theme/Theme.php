@@ -506,7 +506,11 @@ namespace Nino\Modules {
 		 *																A folder that is no theme is no 'problem' here: the output stays, and the report names the file
 		 */
 		public static function build( array &$appData, bool $always = false, bool $wait = true ): array {
-			return Compiler::build( $appData, $always, $wait );
+
+			$built = Compiler::build( $appData, $always, $wait );
+			$built['report'] = self::_told( $appData, $built['report'] );
+
+			return $built;
 		}
 
 		/**
@@ -514,10 +518,37 @@ namespace Nino\Modules {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											As Compiler documents it; [] where nothing was built
+		 *	@return 	array											As Compiler documents it, and 'rejected' => [ [ 'block' => the folder, 'why' => the kernel's reason ], ... ] of the blocks of the working theme that the kernel does not list
+		 *																(a foreign file or folder in it, a picture that is none, a key another block has); [] where nothing was built
 		 */
 		public static function report( array &$appData ): array {
-			return Compiler::report( $appData );
+			return self::_told( $appData, Compiler::report( $appData ) ) ?? [];
+		}
+
+		/**
+		 *	A report with the blocks of the working theme that the kernel rejects: the build leaves them where they are and does not know them, the kernel reads the folder of the blocks on its own
+		 *	(\Nino\Blocks::rejected()), so the answer is asked of it each time and never stored in the report. A block of a feature or of the project is the business of its owner
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array|null		$report				A report as Compiler makes it; null or [] for none
+		 *
+		 *	@return 	array|null								The report and 'rejected'; null or [] as they were passed where there is no report
+		 */
+		private static function _told( array &$appData, ?array $report ): ?array {
+
+			if( $report === null || $report === [] )
+				return $report;
+
+			$rejected = [];
+
+			// What this request read of the blocks may be older than the folder: the files of the theme were written in it
+			\Nino\Blocks::forget( $appData );
+
+			foreach( \Nino\Blocks::rejected( $appData ) as $where => $why )
+				if( str_starts_with( $where, 'theme/' ) === true )
+					$rejected[] = [ 'block' => substr( $where, 6 ), 'why' => $why ];
+
+			return $report + [ 'rejected' => $rejected ];
 		}
 
 		/**
@@ -813,13 +844,14 @@ namespace Nino\Modules {
 		 *
 		 *	A taken key is dealt with as a theme that is put beside another is (the concept's rule for a key that is taken): where the own themes hold the key, $how says what is done - ''
 		 *	asks (the answer is the problem exists), 'replace' puts the theme in the place of the one there, 'both' keeps both, the new one under the next free <key>-<n>. A key that a shipped
-		 *	or an installed theme carries is never taken over: the theme is kept under the next free <key>-<n> without a question, as the key of a theme of the project that is put beside them is
+		 *	or an installed theme carries is never taken over: the theme is kept under the next free <key>-<n> without a question, as the key of a theme of the project that is put beside them is.
+		 *	The theme under a new key has the name <name> (<n>) in every language, the n of the key. A state that was saved from a change that did not end is never kept
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id						The name of the state
 		 *	@param		string		$how					'', 'replace' or 'both'
 		 *
-		 *	@return 	array											'problem' => null, or nostate, notheme, busy, unlockable, a fault of the theme, exists (the own themes have a folder of that key and $how did not say), keepwrite (own/ cannot be written; 'path' the file);
+		 *	@return 	array											'problem' => null, or nostate, notheme, state_unfinished (the state was saved from a change that did not end), busy, unlockable, a fault of the theme, exists (the own themes have a folder of that key and $how did not say), keepwrite (own/ cannot be written; 'path' the file);
 		 *																'key' => the key it is kept under, 'version', 'dir', 'files' as Package::place() says; 'replaced' => whether a theme of the own themes was replaced
 		 */
 		public static function keepState( array &$appData, string $id, string $how = '' ): array {
@@ -837,6 +869,10 @@ namespace Nino\Modules {
 
 				if( $state['whole'] === false )
 					return [ 'problem' => [ 'code' => 'notheme', 'path' => '', 'params' => [ $id ] ] ] + $answer;
+
+				// A state saved from a change that did not end holds files of two themes: it can be put back, and it is no theme to keep among the own ones
+				if( $state['unfinished'] === true )
+					return [ 'problem' => [ 'code' => 'state_unfinished', 'path' => '', 'params' => [ $id ] ] ] + $answer;
 
 				$read = Store::readDir( $appData, $state['dir']. '/'. States::THEME );
 
@@ -860,12 +896,8 @@ namespace Nino\Modules {
 				if( ( $target['own'] !== null && $how === 'both' ) || ( $target['own'] === null && $target['other'] === true ) )
 					$as = self::keepFree( $appData, $key );
 
-				if( $as !== $key ) {
-
-					$json = (array) json_decode( $files['theme.json'], true );
-					$json['key'] = $as;
-					$files['theme.json'] = Store::form( 'theme.json', (string) json_encode( $json ) );
-				}
+				if( $as !== $key )
+					$files = self::_rekey( $files, $as );
 
 				$replace = $target['own'] !== null && $how === 'replace';
 				$placed = $replace === true ? self::_replaceOwn( $appData, $files, $key ) : Package::place( $appData, $files );
@@ -878,6 +910,35 @@ namespace Nino\Modules {
 			}, $problem );
 
 			return $result ?? [ 'problem' => $problem ] + $answer;
+		}
+
+		/**
+		 *	The files of a theme under another key: theme.json says the new key, and the name of the theme gets the number the key ends in - the copy <key>-3 of "Nino" is "Nino (3)", in every
+		 *	language of the name, so that two copies of one theme are told apart in a list. The name is cut to the length a name may have where the website uses it as the label of its blocks
+		 *	(\Nino\Blocks::MAX_NAME), the number kept
+		 *
+		 *	@param		array			$files				path => bytes of a theme that is checked, with a theme.json
+		 *	@param		string		$as						The new key, <key>-<n> as keepFree() makes it
+		 *
+		 *	@return 	array											The same files, with the theme.json written in the form of the store
+		 */
+		private static function _rekey( array $files, string $as ): array {
+
+			$json = (array) json_decode( (string) $files['theme.json'], true );
+			$suffix = ' ('. (int) substr( $as, (int) strrpos( $as, '-' ) + 1 ). ')';
+			$room = max( 1, \Nino\Blocks::MAX_NAME - mb_strlen( $suffix ) );
+			$name = $json['name'] ?? $as;
+
+			$told = [];
+
+			foreach( is_array( $name ) === true ? $name : [ '' => $name ] as $locale => $text )
+				$told[$locale] = rtrim( mb_substr( (string) $text, 0, $room ) ). $suffix;
+
+			$json['key'] = $as;
+			$json['name'] = is_array( $name ) === true ? $told : $told[''];
+			$files['theme.json'] = Store::form( 'theme.json', (string) json_encode( $json ) );
+
+			return $files;
 		}
 
 		/**
@@ -1238,7 +1299,7 @@ namespace Nino\Modules {
 
 			$built = Compiler::build( $appData, true );
 
-			return [ 'problem' => $built['problem'], 'written' => $made['written'], 'removed' => $made['removed'], 'stamp' => Store::stamp( $appData ), 'report' => $built['report'] ];
+			return [ 'problem' => $built['problem'], 'written' => $made['written'], 'removed' => $made['removed'], 'stamp' => Store::stamp( $appData ), 'report' => self::_told( $appData, $built['report'] ) ];
 		}
 
 		/**

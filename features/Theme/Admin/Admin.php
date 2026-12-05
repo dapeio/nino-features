@@ -44,7 +44,7 @@ namespace Nino\Modules\Theme {
 		// A fault of a theme as the kernel says it - a file that is no theme, a limit - is the code fault, with the file and the kernel's code in its words
 		private const array REFUSED = [
 			'busy' => 409, 'unlockable' => 500, 'changed' => 409, 'state' => 500, 'nostate' => 404, 'notheme' => 409, 'exists' => 409, 'write' => 500, 'keepwrite' => 500, 'remove' => 500, 'swap' => 500,
-			'mark' => 409, 'unfinished' => 409, 'fault' => 409,
+			'mark' => 409, 'unfinished' => 409, 'state_unfinished' => 409, 'fault' => 409,
 			'converted' => 409, 'convert_mode' => 409, 'convert_open' => 409, 'unit' => 500, 'backup' => 409, 'backup_busy' => 409, 'backup_disk' => 507, 'laid' => 500,
 		];
 
@@ -133,6 +133,7 @@ namespace Nino\Modules\Theme {
 			$dropped = array_values( array_filter( (array) ( $report['dropped'] ?? [] ), 'is_array' ) );
 			$absent = array_values( array_filter( (array) ( $report['absent'] ?? [] ), 'is_string' ) );
 			$skipped = array_values( array_filter( (array) ( $report['skipped'] ?? [] ), 'is_string' ) );
+			$rejected = array_values( array_filter( (array) ( $report['rejected'] ?? [] ), static fn( mixed $block ): bool => is_array( $block ) === true && is_string( $block['block'] ?? null ) === true && is_string( $block['why'] ?? null ) === true ) );
 			$brand = is_array( $report['brand'] ?? null ) === true ? $report['brand'] : null;
 
 			\Nino\Http::ok( $request, [
@@ -151,7 +152,8 @@ namespace Nino\Modules\Theme {
 					'dropped'		=> array_map( static fn( array $value ): array => [ 'part' => self::_shown( (string) ( $value['part'] ?? '' ) ), 'token' => self::_shown( (string) ( $value['token'] ?? '' ) ), 'value' => self::_shown( (string) ( $value['value'] ?? '' ) ), 'why' => in_array( $value['why'] ?? '', [ 'token', 'value', 'standard' ], true ) === true ? $value['why'] : 'value' ], array_slice( $dropped, 0, self::MOST ) ),
 					'absent'		=> array_map( static fn( string $name ): string => self::_shown( $name ), array_slice( $absent, 0, self::MOST ) ),
 					'skipped'		=> array_map( static fn( string $path ): string => self::_shown( $path ), array_slice( $skipped, 0, self::MOST ) ),
-					'more'			=> [ 'resting' => count( $resting ), 'dropped' => count( $dropped ), 'absent' => count( $absent ), 'skipped' => count( $skipped ) ],
+					'rejected'	=> array_map( static fn( array $block ): array => [ 'block' => self::_shown( $block['block'] ), 'why' => self::_shown( $block['why'], 300 ) ], array_slice( $rejected, 0, self::MOST ) ),
+					'more'			=> [ 'resting' => count( $resting ), 'dropped' => count( $dropped ), 'absent' => count( $absent ), 'skipped' => count( $skipped ), 'rejected' => count( $rejected ) ],
 					'foreign'		=> ( $report['foreign'] ?? false ) === true,
 					'brand'			=> $brand === null ? null : self::_shown( (string) ( $brand['key'] ?? '' ) ),
 				],
