@@ -75,6 +75,30 @@ namespace Nino\Modules\ThemeCatalogue {
 			return [ 'theme-catalogue', '/_admin/theme-catalogue/nav', 57 ];
 		}
 
+		/**
+		 *	The line of the activity log for an action that was made: the shell asks for it after an answer with status 200 and writes it. The line is English, and names what the request names;
+		 *	the reads - the list, the pictures, the offers, the check of a file, the download - and the release of a held file write none
+		 *
+		 *	@param		string		$action				The action of the request
+		 *	@param		array 		$data					What the request posted
+		 *
+		 *	@return 	string										The line, '' for an action that changes nothing
+		 */
+		public static function log( string $action, array $data ): string {
+
+			$key = \Nino\Admin\Admin::postString( $data, 'key' );
+			$version = \Nino\Admin\Admin::postString( $data, 'version' );
+
+			return match( $action ) {
+				'theme-catalogue/activate'	=> 'Activate theme "'. $key. '"'. ( \Nino\Admin\Admin::postString( $data, 'kind' ) !== '' ? ' ('. \Nino\Admin\Admin::postString( $data, 'kind' ). ')' : '' ),
+				'theme-catalogue/upload'		=> 'Keep an uploaded theme as an own theme'. ( in_array( $data['how'] ?? null, [ 'replace', 'both' ], true ) === true ? ' ('. $data['how']. ')' : '' ),
+				'theme-catalogue/delete'		=> 'Delete own theme "'. $key. '"',
+				'theme-catalogue/install'		=> 'Install theme "'. $key. '"'. ( $version !== '' ? ' '. $version : '' ),
+				'theme-catalogue/remove'		=> 'Remove theme "'. $key. '"',
+				default											=> '',
+			};
+		}
+
 		// The sign of the rail entry: Lucide layout-grid, geometry and no view
 		public static function icon(): string {
 			return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>';
@@ -508,7 +532,9 @@ namespace Nino\Modules\ThemeCatalogue {
 					if( $placed['kind'] !== \Nino\Packages::FEATURE || in_array( $placed['key'], $had, true ) === true )
 						continue;
 
-					$activated = \Nino\Features::activate( $appData, $placed['key'] );
+					$unitReport = [];
+					$activated = \Nino\Features::activate( $appData, $placed['key'], [], $unitReport );
+					self::_recordUnit( $appData, $placed['key'], $unitReport );
 
 					if( $activated !== true ) {
 
@@ -595,7 +621,46 @@ namespace Nino\Modules\ThemeCatalogue {
 		 *	@return 	bool
 		 */
 		private static function _mayPlace( array &$appData ): bool {
-			return \Nino\Admin\Admin::permitted( $appData, self::perm() ) === true && \Nino\Admin\Admin::permitted( $appData, \Nino\Modules\Features\Admin::MANAGE_PERM ) === true;
+
+			// A delivery may drop the Features panel, and with it the right: nobody places then
+			return \Nino\Admin\Admin::permitted( $appData, self::perm() ) === true && class_exists( '\\Nino\\Modules\\Features\\Admin' ) === true && \Nino\Admin\Admin::permitted( $appData, \Nino\Modules\Features\Admin::MANAGE_PERM ) === true;
+		}
+
+		/**
+		 *	What the unit of a feature that was switched on did, in the activity log: the unit that was left out because the project has pages, and the pages it put into a menu or was not allowed to.
+		 *	The lines are the ones the Features panel writes for the same; nothing is said on the screen
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key					The feature
+		 *	@param		array|null	$report				The report of the application of the unit, see \Nino\Features::activate()
+		 *
+		 *	@return 	void
+		 */
+		private static function _recordUnit( array &$appData, string $key, ?array $report ): void {
+
+			$actor = \Nino\Auth::getCurrentUser( $appData );
+
+			if( $actor === false )
+				return;
+
+			if( ( $report['skipped'] ?? '' ) === 'pages' )
+				\Nino\Admin\Admin::record( $appData, $actor['mail'], 'The unit of feature "'. $key. '" was left out: the project has pages' );
+
+			// The feature and the ones it switched on with it, which its report carries
+			foreach( array_merge( is_array( $report['menus'] ?? null ) === true ? [ $key => $report['menus'] ] : [], (array) ( $report['required'] ?? [] ) ) as $featureKey => $menus ) {
+
+				if( is_array( $menus ) === false )
+					continue;
+
+				if( ( $menus['denied'] ?? false ) === true ) {
+					\Nino\Admin\Admin::record( $appData, $actor['mail'], 'The unit of feature "'. $featureKey. '" offered pages to menus and was not allowed to: the account may not change menus' );
+					continue;
+				}
+
+				foreach( (array) ( $menus['in'] ?? [] ) as $nav => $uris )
+					foreach( (array) $uris as $uri )
+						\Nino\Admin\Admin::record( $appData, $actor['mail'], 'The unit of feature "'. $featureKey. '" put "'. $uri. '" into the menu "'. $nav. '"' );
+			}
 		}
 
 		/**
@@ -611,7 +676,8 @@ namespace Nino\Modules\ThemeCatalogue {
 			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
 				return false;
 
-			if( \Nino\Admin\Admin::permitted( $appData, \Nino\Modules\Features\Admin::MANAGE_PERM ) === false ) {
+			// Without the Features panel nobody holds its right: the actions on the net are refused, the panel itself opens
+			if( class_exists( '\\Nino\\Modules\\Features\\Admin' ) === false || \Nino\Admin\Admin::permitted( $appData, \Nino\Modules\Features\Admin::MANAGE_PERM ) === false ) {
 				\Nino\Http::fail( $request, 403, 'not allowed', 'not_allowed' );
 				return false;
 			}

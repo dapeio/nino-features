@@ -599,6 +599,19 @@ check( 'a token the group has not, a value its kind refuses and a standard that 
 	&& str_contains( $css, '.section-wrap--look-band' ) === true && ( include $looksFile )['section-wrap'] === [ 'looks' => [ 'band' => 'Band' ] ] && ( include $looksFile )['section-col'] ?? null === null );
 check( 'the standard look of a component is a look the schema has or the theme adds: card is one of the schema', ( include $looksFile )['probe-box']['standard'] === 'soft' );
 
+// A token of the page that the kernel does not list and a value its kind refuses are passed over and named, as the tokens of a group are: the folder is a theme and the tokens that are good stand
+$files = $base;
+$files['parts/page/part.json'] = $json( [ 'contract' => 'kernel@^2.0', 'tokens' => [ 'nope' => '1rem', 'radius' => '120%', 'weight-title' => '1000' ] ] );
+check( 'a theme whose part of the page has a token the kernel does not list and a value of the wrong kind is a theme', \Nino\Packages::check( $appData, 'theme', $files ) === null );
+$put = Theme::write( $appData, $files, Theme::stamp( $appData ) );
+$css = (string) file_get_contents( $sheet );
+$report = Theme::report( $appData );
+check( '...it is built, the token that is no token of the page and the value of the wrong kind are dropped and named with their part, and the token that is good is written',
+	$put['problem'] === null && $report['problem'] === null && $report['dropped'] === [ [ 'part' => 'page', 'token' => 'nope', 'value' => '1rem', 'why' => 'token' ], [ 'part' => 'page', 'token' => 'weight-title', 'value' => '1000', 'why' => 'value' ] ]
+	&& array_key_exists( '--page-radius', $root( $css, 0 ) ) === true && array_key_exists( '--page-nope', $root( $css, 0 ) ) === false && array_key_exists( '--page-weight-title', $root( $css, 0 ) ) === false );
+$files['parts/page/part.json'] = $json( [ 'contract' => 'kernel@^2.0', 'tokens' => [ '--page-radius' => '120%' ] ] );
+check( 'a token of the page that has no form of a token is still no theme: the folder is refused with the code page-token', ( \Nino\Packages::check( $appData, 'theme', $files )['code'] ?? '' ) === 'page-token' );
+
 // A token of the kind colour is set where the kernel sets it: on :root and under every ground; the other kinds stay on :root
 $grounded = static function( string $css ): array {
 
@@ -1606,6 +1619,9 @@ $call = static function( string $action, array $data = [] ) use ( &$sts ): array
 
 	return [ $status, json_decode( (string) json_encode( $body ), true ) ];
 };
+
+// How many lines of the activity log of the workbench hold a text
+$logged = static fn( string $text ): int => count( array_filter( array_map( static fn( mixed $line ): string => is_array( $line ) === true ? implode( ' ', array_map( 'strval', $line ) ) : (string) $line, \Nino\Modules\Logs\Admin::recentLines( $sts, 500 ) ), static fn( string $line ): bool => str_contains( $line, $text ) === true ) );
 $stateTree = static fn( string $id ): array => themeTree( $stsStates. '/'. $id. '/theme' );
 $stateJson = static fn( string $id ): array => (array) json_decode( (string) file_get_contents( $stsStates. '/'. $id. '/state.json' ), true );
 $bytes = static fn( string $file ): string => is_file( $file ) === true ? (string) file_get_contents( $file ) : '';
@@ -1734,12 +1750,14 @@ check( 'keeping a state copies its theme to own/<key>/ - every file of it, the f
 	&& themeTree( $kept['dir'] ) === $stateTree( $keepId ) && Sources::get( $sts, 'own', $keptKey ) !== null && is_dir( $stsStates. '/'. $keepId ) === true && themeTree( $stsPrivate. '/data/theme/own/st-c' ) === $wasOwn && glob( $stsPrivate. '/data/theme/own/*.tmp' ) === [] );
 [ $status, $answer ] = $call( 'theme/state-keep', [ 'id' => $keepId ] );
 check( 'through the panel the refusal has its status and its code and the key in its words', $status === 409 && $answer['code'] === 'theme_exists' && $answer['params'] === [ $keptKey ] );
+check( '...and a refusal writes no line into the activity log', $logged( 'Keep theme state "'. $keepId. '"' ) === 0 );
 $before = States::ids( $sts );
 $gone = Theme::removeState( $sts, $keepId );
 check( 'a state is deleted: the folder is gone, the others stay, and it cannot be deleted twice', $gone['problem'] === null && is_dir( $stsStates. '/'. $keepId ) === false && States::ids( $sts ) === array_values( array_diff( $before, [ $keepId ] ) ) && Theme::removeState( $sts, $keepId )['problem']['code'] === 'nostate' );
 $victim = States::ids( $sts )[1];
 [ $status, $answer ] = $call( 'theme/state-delete', [ 'id' => $victim ] );
 check( 'through the panel a deletion answers the list that is left, with the stamp of the working theme and how many stay', $status === 200 && in_array( $victim, array_column( $answer['states'], 'id' ), true ) === false && $answer['keep'] === 10 && $answer['stamp'] === Theme::stamp( $sts ) );
+check( '...and writes one line into the activity log that names the state', $logged( 'Delete theme state "'. $victim. '"' ) === 1 );
 
 // Eleven states: the oldest goes, and only it
 $cycle = [ 'st-b', 'st-a', 'st-c' ];
@@ -1834,8 +1852,11 @@ $designNobody = $bytes( $stsDesign );
 check( '...and so is a restore with the tick of Design, for an account without the right of Design: 403 before anything is done, design.json is byte for byte as it was', $status === 403 && $answer['code'] === 'not_allowed' && States::ids( $sts ) === $idsNobody && themeTree( $stsCurrent ) === $treeNobody && $bytes( $stsDesign ) === $designNobody );
 [ $status, $answer ] = $call( 'theme/maintenance', [ 'on' => true ] );
 check( '...and so is the button of the mode', $status === 403 && Theme::maintenanceOn( $sts ) === false );
-[ $status, $answer ] = $call( 'theme/restore', [ 'id' => States::ids( $sts )[0], 'stamp' => Theme::stamp( $sts ) ] );
+$plainId = States::ids( $sts )[0];
+$linesBefore = $logged( 'Restore theme state "'. $plainId. '"' );
+[ $status, $answer ] = $call( 'theme/restore', [ 'id' => $plainId, 'stamp' => Theme::stamp( $sts ) ] );
 check( '...a restore without the tick runs and does not touch the mode', $status === 200 && $answer['maintenance'] === null && Theme::maintenanceOn( $sts ) === false );
+check( '...and writes one line into the activity log, which the refusals before it did not', $linesBefore === 0 && $logged( 'Restore theme state "'. $plainId. '"' ) === 1 );
 
 // The maintenance mode, through real requests
 ninoUser( $sts, 'operator@example.com', [ Theme::PERM, \Nino\Modules\Maintenance\Admin::MANAGE_PERM, \Nino\Modules\Design::PERM ] );
@@ -1972,6 +1993,7 @@ if( function_exists( 'pcntl_fork' ) === true && function_exists( 'posix_setrlimi
 	clearstatcache();
 	check( 'a restore that fails after it began answers with the code of the failure, the state it saved and the mode the website is in', ( $stopped['status'] ?? 0 ) === 500 && ( $stopped['body']['code'] ?? '' ) === 'theme_write' && ( $stopped['body']['params'] ?? [] ) === [ 'theme.css' ]
 		&& ( $stopped['body']['state'] ?? '' ) === States::ids( $sts )[0] && ( $stopped['body']['mode'] ?? [] ) === [ 'on' => true, 'may' => true, 'design' => true ] );
+	check( '...the activity log holds one line for it, which says the restore failed, and none for the restore that could not save the state first', $logged( 'Restore theme state "'. $bigState. '" failed: ' ) === 1 && $logged( 'Restore theme state "'. $idsBig[1]. '" failed' ) === 0 );
 	check( '...and it is true on the disk: the state it says is the youngest, the website is in the maintenance mode, the folder is marked as one that did not end', $countBefore > 0 && in_array( $stopped['body']['state'] ?? '', States::ids( $sts ), true ) === true && $mode() === true && Store::unfinished( $sts ) === true && is_dir( $stsStates. '/'. ( $stopped['body']['state'] ?? 'none' ) ) === true );
 	$sts['/nino/maintenance/status'] = true;
 	Theme::restore( $sts, States::ids( $sts )[0], Theme::stamp( $sts ) );
@@ -2052,6 +2074,7 @@ check( 'Keep both puts the theme of the state beside the other under the next fr
 	&& ( json_decode( $bytes( $stsPrivate. '/data/theme/own/st-a-2/theme.json' ), true )['key'] ?? '' ) === 'st-a-2' && themeTree( $stsPrivate. '/data/theme/own/st-a' ) === $ownA );
 [ $status, $answer ] = $call( 'theme/state-keep', [ 'id' => $aId, 'how' => 'both' ] );
 check( '...and a second time under the next one, through the panel', $status === 200 && $answer['key'] === 'st-a-3' && $answer['replaced'] === false && is_dir( $stsPrivate. '/data/theme/own/st-a-3' ) === true );
+check( '...and a keep through the panel that was made writes one line into the activity log, with how the key was taken', $logged( 'Keep theme state "'. $aId. '" as an own theme (both)' ) === 1 );
 $replaced = Theme::keepState( $sts, $aId, 'replace' );
 check( 'Replace puts the theme of the state in the place of the one there: the folder is the state, the theme of that key is the one of the state, and no stage is left', $replaced['problem'] === null && $replaced['key'] === 'st-a' && $replaced['replaced'] === true && themeTree( $stsPrivate. '/data/theme/own/st-a' ) === $stateTree( $aId )
 	&& glob( $stsPrivate. '/data/theme/own/*.tmp' ) === [] );

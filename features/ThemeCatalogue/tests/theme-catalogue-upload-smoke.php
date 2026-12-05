@@ -201,6 +201,11 @@ function upCall( array &$appData, string $action, array $data = [] ): array {
 	return [ $status, is_string( $body ) === true ? $body : json_decode( (string) json_encode( $body ), true ), $request ];
 }
 
+/** How many lines of the activity log of the workbench hold a text */
+function upLogged( array &$appData, string $text ): int {
+	return count( array_filter( array_map( static fn( mixed $line ): string => is_array( $line ) === true ? implode( ' ', array_map( 'strval', $line ) ) : (string) $line, \Nino\Modules\Logs\Admin::recentLines( $appData, 1000 ) ), static fn( string $line ): bool => str_contains( $line, $text ) === true ) );
+}
+
 /**
  *	Choose a file the way php hands it over - a file of its own in the sandbox, and the entry of $_FILES - and send it to the check
  *
@@ -397,6 +402,7 @@ $first['README.md'] = "# The first version\n";
 ksort( $first, SORT_STRING );
 
 [ $status, $kept, $check ] = upKeep( $appData, $first );
+check( 'the check of the file wrote no line into the activity log and the keeping wrote one', upLogged( $appData, 'Keep an uploaded theme as an own theme' ) === 1 && upLogged( $appData, 'Keep an uploaded theme' ) === 1 );
 check( 'a theme file whose key is free is kept in the own themes: the answer names the key, the version and that nothing was replaced', $status === 200 && $kept === [ 'key' => 'probe-new', 'asked' => 'probe-new', 'version' => '1.0.0', 'replaced' => false ] );
 check( '...its folder holds the files of the file, byte for byte, and no stage of the file or of the keeping is left anywhere', upFolder( $sandbox, 'probe-new' ) === $first && upStages( $sandbox ) === [] && isset( $_SESSION[Staging::SESSION] ) === false );
 [ , $list ] = upCall( $appData, 'list' );
@@ -675,8 +681,9 @@ $stay = upFolder( $sandbox, 'probe-stay' );
 [ $status, $body ] = upCall( $appData, 'delete', [ 'key' => 'probe-gone' ] );
 check( 'a theme of the own themes is taken away: 200 with its key, the folder is gone and no stage of the delete is left', $status === 200 && ( $body['key'] ?? '' ) === 'probe-gone' && file_exists( $sandbox. '/private/data/theme/own/probe-gone' ) === false && upStages( $sandbox ) === [] );
 check( '...every other theme is as it was, and the list does not have it', upFolder( $sandbox, 'probe-stay' ) === $stay && array_column( upCall( $appData, 'list' )[1]['stock'], 'key' ) !== [] && in_array( 'probe-gone', array_column( upCall( $appData, 'list' )[1]['stock'], 'key' ), true ) === false );
+check( '...and it is one line of the activity log that names the theme', upLogged( $appData, 'Delete own theme "probe-gone"' ) === 1 );
 [ $status, $body ] = upCall( $appData, 'delete', [ 'key' => 'probe-gone' ] );
-check( 'one that is gone is refused with 409 and theme_source', $status === 409 && $body['code'] === 'theme_source' && $body['params'] === [ 'probe-gone' ] );
+check( 'one that is gone is refused with 409 and theme_source, and the refusal wrote no second line', $status === 409 && $body['code'] === 'theme_source' && $body['params'] === [ 'probe-gone' ] && upLogged( $appData, 'Delete own theme "probe-gone"' ) === 1 );
 [ $status, $body ] = upCall( $appData, 'delete', [ 'key' => 'nino' ] );
 check( 'the delivered theme is no theme of the own themes: theme_source, and it is still there', $status === 409 && $body['code'] === 'theme_source' && Sources::get( $appData, 'shipped', 'nino' ) !== null );
 

@@ -815,6 +815,18 @@ function wsAction( array &$app, string $action, array $data = [] ): array {
 }
 
 /**
+ *	How many lines of the activity log of the workbench hold a text
+ *
+ *	@param		array 		&$app
+ *	@param		string		$text
+ *
+ *	@return 	int
+ */
+function wsLogged( array &$app, string $text ): int {
+	return count( array_filter( array_map( static fn( mixed $line ): string => is_array( $line ) === true ? implode( ' ', array_map( 'strval', $line ) ) : (string) $line, \Nino\Modules\Logs\Admin::recentLines( $app, 500 ) ), static fn( string $line ): bool => str_contains( $line, $text ) === true ) );
+}
+
+/**
  *	The words of a project: the file of each language and global.php, as arrays
  *
  *	@param		array 		&$app
@@ -938,6 +950,7 @@ sort( $expected );
 
 check( 'the conversion answers 200: a backup of the kernel, the five templates replaced, style.css set aside, no block, a state saved, built', $status === 200 && $done['converted'] === true && preg_match( '/^\d{4}-\d\d-\d\d-\d{6}-manual$/', $done['backup'] ) === 1 && $done['replaced'] === $five && $done['absent'] === []
 	&& $done['style'] === true && $done['blocks'] === [ 'moved' => [], 'kept' => [], 'left' => [] ] && $done['built'] === true && $done['maintenance'] === null && $done['lacking'] === [] );
+check( 'the conversion that was made writes one line into the activity log', wsLogged( $app, 'Convert the website to a theme website' ) === 1 && wsLogged( $app, 'The conversion to a theme website stopped' ) === 0 );
 check( 'the files of the project that changed are the five templates, style.css and config.php (the menus) - and brand.css and theme.css, which the builds write; no file is gone, no other is new, no image, no other template', $changed === $expected
 	&& array_diff_key( $wasTree, $tree ) === [] );
 check( 'the words are what they were, byte for byte: every key in both languages and in global.php', wsWords( $app ) === $wasWords && (string) file_get_contents( $dir. '/private/text/de_DE.php' ) !== '' );
@@ -1271,8 +1284,10 @@ $dir = ninoSandboxDir( $app );
 $wasTemplates = wsTemplates( $dir );
 mkdir( $dir. '/private/data/theme/current/theme.json', 0755, true );
 [ $status, $stopped ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+$stoppedLines = [ wsLogged( $app, 'The conversion to a theme website stopped: ' ), wsLogged( $app, 'Convert the website to a theme website' ) ];
 rmdir( $dir. '/private/data/theme/current/theme.json' );
 [ $status, $ended ] = wsAction( $app, 'theme/convert', [] );
+check( 'a conversion that stopped after it changed a file writes a line into the activity log that says so and names the backup, and no line that says it was made', $stoppedLines === [ 1, 0 ] && wsLogged( $app, '(backup '. $stopped['params'][1]. ')' ) === 1 );
 $beforeRestore = ninoWarnings();
 [ $statusRestore ] = ninoCall( $app, [ \Nino\Modules\Backups\Admin::class, 'apiRestore' ], [ 'date' => $ended['backup'] ] );
 $restoreWarnings = ninoWarnings();

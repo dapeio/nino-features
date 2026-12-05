@@ -13,10 +13,55 @@ declare(strict_types=1);
  *																	C. off without effect (E8): the pages of the website - the home page, the contact page and the page that is not found, in both languages, with
  *																	   the nonce of the script and the token of a form fixed - are the same bytes with the feature on and off, and the tree of the project is
  *																	   the same but for private/config.php
+ *																	D. a project whose kernel has no Features panel (a second process on a copy of the kernel without _admin/Nino/Modules/Features): the panel opens and lists the themes,
+ *																	   says that nobody may place, and refuses the actions on the net with 403 - the right of that panel is one nobody holds there, whatever the account's rights say
  *
  *	Usage: php features/ThemeCatalogue/tests/theme-catalogue-alone-smoke.php
  *				 NINO_ROOT=../nino php features/ThemeCatalogue/tests/theme-catalogue-alone-smoke.php
  */
+
+// The second process of D: the panel in a project whose kernel has no Features panel. It prints one line of JSON, what each action answered
+if( ( $argv[1] ?? '' ) === '--without-features' ) {
+
+	$root = (string) getenv( 'NINO_ROOT' );
+	define( 'NINO_FEATURES_DIR', $root. '/features' );
+	require $root. '/tests/harness.php';
+
+	$appData = ninoSandbox( 'theme-catalogue-no-features-panel' );
+	$sandbox = ninoSandboxDir( $appData );
+
+	foreach( [ '/private/templates', '/private/text', '/private/assets' ] as $sub )
+		is_dir( $sandbox. $sub ) === true || mkdir( $sandbox. $sub, 0777, true );
+
+	foreach( [ 'basis', 'design', 'theme', 'theme-catalogue' ] as $key )
+		if( \Nino\Features::activate( $appData, $key ) !== true )
+			throw new \RuntimeException( 'cannot switch on '. $key );
+
+	$appData['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] );
+	\Nino\Html::init( $appData );
+	\Nino\Features::registerAssets( $appData );
+	\Nino\Features::registerComponents( $appData );
+	\Nino\Modules::callModules( $appData, 'init' );
+	\Nino\Features::registerParts( $appData );
+
+	// The right of the Features panel is held by name: where that panel is not, it is no right to place anything
+	ninoUser( $appData, 'maker@example.com', [ \Nino\Modules\ThemeCatalogue::PERM, '/_admin/features/manage' ] );
+	$answers = [ 'panel' => class_exists( '\\Nino\\Modules\\Features\\Admin' ) ];
+
+	foreach( [ 'list', 'offers', 'offer-picture', 'install', 'remove' ] as $action ) {
+
+		try {
+			[ $status, $body ] = ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'key' => 'x' ], 'theme-catalogue/'. $action );
+			$answers[$action] = [ 'status' => $status, 'code' => $body['code'] ?? null, 'catalogue' => $body['catalogue'] ?? null, 'stock' => array_column( (array) ( $body['stock'] ?? [] ), 'key' ) ];
+		}
+		catch( \Throwable $e ) {
+			$answers[$action] = [ 'thrown' => get_class( $e ). ': '. $e->getMessage() ];
+		}
+	}
+
+	echo json_encode( $answers + [ 'warnings' => ninoWarnings() ] ), "\n";
+	exit( 0 );
+}
 
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 
@@ -261,5 +306,34 @@ check( 'every page of the website is byte for byte the same with the feature off
 check( 'and the tree of the project is the same but for private/config.php: nothing was written, nothing was removed', aloneTree( $dir ) === $before );
 check( 'the panel is gone with the feature: its actions are not in the registry', isset( \Nino\Admin\Admin::panels( $app )['theme-catalogue'] ) === false );
 check( 'it ended without a warning', ninoWarnings() === [] );
+
+echo "\nD. A kernel without the Features panel\n";
+
+// A copy of the kernel with what the harness needs of it, without the panel of the features, and the four features beside it
+$kernel = sys_get_temp_dir(). '/nino-theme-catalogue-no-features-panel-'. bin2hex( random_bytes( 6 ) );
+mkdir( $kernel. '/tests', 0755, true );
+register_shutdown_function( static fn() => aloneRemove( $kernel ) );
+
+foreach( [ '_nino', '_admin' ] as $folder )
+	aloneCopy( $root. '/'. $folder, $kernel. '/'. $folder );
+
+copy( $root. '/tests/harness.php', $kernel. '/tests/harness.php' );
+aloneRemove( $kernel. '/_admin/Nino/Modules/Features' );
+aloneCopy( $features, $kernel. '/features' );
+
+// The process gets the environment of this one but for TMPDIR, and the root of the copy
+$env = array_diff_key( (array) getenv(), [ 'TMPDIR' => true, 'NINO_ROOT' => true ] ) + [ 'NINO_ROOT' => $kernel ];
+$child = proc_open( [ PHP_BINARY, __FILE__, '--without-features' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, $env );
+$said = is_resource( $child ) === true ? (string) stream_get_contents( $pipes[1] ) : '';
+$failed = is_resource( $child ) === true ? (string) stream_get_contents( $pipes[2] ) : '';
+
+if( is_resource( $child ) === true )
+	proc_close( $child );
+
+$answers = (array) json_decode( trim( $said ), true );
+check( 'the copy of the kernel has no Features panel, and the process that ran there said what each action answered', is_dir( $kernel. '/_admin/Nino/Modules/Features' ) === false && ( $answers['panel'] ?? null ) === false && $failed === '' );
+check( 'the panel opens: the list answers 200 with the delivered theme, and says that nobody may place', ( $answers['list']['status'] ?? 0 ) === 200 && ( $answers['list']['stock'] ?? [] ) === [ 'nino' ] && ( $answers['list']['catalogue'] ?? null ) === false );
+check( 'the actions on the net are refused with 403 and the code not_allowed, an install and a removal included', array_map( static fn( string $action ): array => [ $answers[$action]['status'] ?? 0, $answers[$action]['code'] ?? '' ], [ 'offers', 'offer-picture', 'install', 'remove' ] ) === array_fill( 0, 4, [ 403, 'not_allowed' ] ) );
+check( 'and nothing in the process was thrown or warned', array_filter( $answers, static fn( mixed $answer ): bool => is_array( $answer ) === true && isset( $answer['thrown'] ) === true ) === [] && ( $answers['warnings'] ?? null ) === [] );
 
 ninoDone( $appData );

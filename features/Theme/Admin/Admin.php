@@ -131,6 +131,28 @@ namespace Nino\Modules\Theme {
 			return [ 'theme', '/_admin/theme/nav', 56 ];
 		}
 
+		/**
+		 *	The line of the activity log for an action that was made: the shell asks for it after an answer with status 200 and writes it. The line is English, and names what the request names.
+		 *	A change that failed after it began is written where it fails (see apiRestore() and apiConvert()), the maintenance mode by the module that switches it
+		 *
+		 *	@param		string		$action				The action of the request
+		 *	@param		array 		$data					What the request posted
+		 *
+		 *	@return 	string										The line, '' for an action that changes nothing
+		 */
+		public static function log( string $action, array $data ): string {
+
+			$id = \Nino\Admin\Admin::postString( $data, 'id' );
+
+			return match( $action ) {
+				'theme/convert'				=> 'Convert the website to a theme website',
+				'theme/restore'				=> 'Restore theme state "'. $id. '"',
+				'theme/state-keep'		=> 'Keep theme state "'. $id. '" as an own theme'. ( in_array( $data['how'] ?? null, [ 'replace', 'both' ], true ) === true ? ' ('. $data['how']. ')' : '' ),
+				'theme/state-delete'	=> 'Delete theme state "'. $id. '"',
+				default								=> '',
+			};
+		}
+
 		// The sign of the rail entry: Lucide swatch-book, geometry and no view
 		public static function icon(): string {
 			return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17a4 4 0 0 1-8 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2Z"/><path d="M16.7 13H19a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7"/><path d="M 7 17h.01"/><path d="m11 8 2.3-2.3a2 2 0 0 1 2.8 0l2.4 2.4a2 2 0 0 1 0 2.8L15 16"/></svg>';
@@ -267,6 +289,13 @@ namespace Nino\Modules\Theme {
 
 			// A change that failed after it began has saved a state and may have switched the mode on: the screen is told both, whatever the failure was
 			if( $done['problem'] !== null ) {
+
+				// A state that was saved says that the change began: the shell writes no line for a refusal, so this one is written here
+				$actor = \Nino\Auth::getCurrentUser( $appData );
+
+				if( $done['state'] !== '' && $actor !== false )
+					\Nino\Admin\Admin::record( $appData, $actor['mail'], 'Restore theme state "'. $done['restored']. '" failed: '. Feature::why( $done['problem'] ) );
+
 				self::_refuse( $request, $done['problem'], [ 'state' => $done['state'], 'mode' => self::_mode( $appData, true ) ] );
 				return;
 			}
@@ -385,6 +414,10 @@ namespace Nino\Modules\Theme {
 
 				// The cause is told by its code, as a refusal is, and the panel words it in its language: the params are the code, the backup that holds the website as it was, and what goes into the words of the code
 				[ $inner, $words ] = self::_worded( $done['problem'] );
+				$actor = \Nino\Auth::getCurrentUser( $appData );
+
+				if( $actor !== false )
+					\Nino\Admin\Admin::record( $appData, $actor['mail'], 'The conversion to a theme website stopped: '. Feature::why( $done['problem'] ). ' (backup '. self::_shown( $done['backup'] ). ')' );
 
 				\Nino\Http::fail( $request, 500, 'the conversion stopped: '. Feature::why( $done['problem'] ), 'theme_convert_stopped', array_merge( [ $inner, self::_shown( $done['backup'] ) ], $words ) );
 				return;

@@ -245,6 +245,11 @@ function netCall( array &$appData, string $action, array $data = [], string $pan
 	return [ $status, json_decode( (string) json_encode( $body ), true ) ];
 }
 
+/** How many lines of the activity log of the workbench hold a text */
+function netLogged( array &$appData, string $text ): int {
+	return count( array_filter( array_map( static fn( mixed $line ): string => is_array( $line ) === true ? implode( ' ', array_map( 'strval', $line ) ) : (string) $line, \Nino\Modules\Logs\Admin::recentLines( $appData, 1000 ) ), static fn( string $line ): bool => str_contains( $line, $text ) === true ) );
+}
+
 /** The features of the project by key => whether it is switched on */
 function netFeatures( array &$appData ): array {
 
@@ -343,6 +348,7 @@ check( 'the install answers the theme, its version, that it was no update, and t
 check( 'the theme is placed below private/packages/themes/craft, with its picture', is_file( $sandbox. '/private/packages/themes/craft/theme.json' ) === true && is_file( $sandbox. '/private/packages/themes/craft/preview.webp' ) === true && \Nino\Packages::installed( $appData, 'theme' ) === [ 'craft' => '1.0.0' ] );
 check( 'the feature it asks for is placed in the features of the project and is switched on, and the kernel says so', is_file( NINO_FEATURES_DIR. '/Looks/feature.php' ) === true && ( netFeatures( $appData )['looks'] ?? false ) === true );
 check( 'the website is as it was: the working theme is the delivered theme, with the same files', ( Theme::current( $appData )['theme'] ?? [] ) === $workingBefore && count( Theme::states( $appData ) ) === 0 && ninoWarnings() === [] );
+check( 'the install wrote one line into the activity log, and the offers and the list that were asked for before it wrote none', netLogged( $appData, 'Install theme' ) === 1 && netLogged( $appData, 'Install theme "craft"' ) === 1 && netLogged( $appData, 'Activate theme' ) === 0 );
 
 [ , $list ] = netCall( $appData, 'list' );
 $mine = array_values( array_filter( $list['stock'], static fn( array $theme ): bool => $theme['key'] === 'craft' ) );
@@ -352,6 +358,7 @@ check( 'the list has the theme with the origin installed, its name, version and 
 $current = array_values( array_filter( $second['offers'], static fn( array $offer ): bool => $offer['key'] === 'craft' ) )[0] ?? [];
 check( 'the offer of it is current with the version that is installed and nothing it still has to bring but the font', ( $current['state'] ?? '' ) === 'current' && ( $current['local'] ?? '' ) === '1.0.0' && ( $current['features'] ?? null ) === [] && ( $current['fonts'] ?? [] ) === [ 'lora' ] );
 check( 'a theme of the catalogue is activated from its card like any other: the working theme is the installed one', netCall( $appData, 'activate', [ 'kind' => 'installed', 'key' => 'craft', 'stamp' => $list['stamp'] ] )[0] === 200 && ( Theme::current( $appData )['theme']['key'] ?? '' ) === 'craft' );
+check( '...and the activation wrote its line into the activity log', netLogged( $appData, 'Activate theme "craft" (installed)' ) === 1 );
 
 echo "\nD. The update\n";
 
@@ -460,11 +467,13 @@ $treeWorking = netTree( $sandbox );
 [ $status, $body ] = netCall( $appData, 'remove', [ 'key' => 'craft' ] );
 check( 'the working theme is not taken away: 409, the code theme_working and its key, the folder is there', $status === 409 && ( $body['code'] ?? '' ) === 'theme_working' && ( $body['params'] ?? [] ) === [ 'craft' ] && is_file( $sandbox. '/private/packages/themes/craft/theme.json' ) === true
 	&& netTree( $sandbox ) === $treeWorking );
+check( '...and the refusal wrote no line into the activity log', netLogged( $appData, 'Remove theme' ) === 0 );
 
 [ $status, ] = netCall( $appData, 'activate', [ 'kind' => 'shipped', 'key' => 'nino', 'stamp' => $craftWorking['stamp'] ] );
 [ $status, $body ] = netCall( $appData, 'remove', [ 'key' => 'craft' ] );
 check( 'a theme that is not the working theme any more is taken away: its folder is gone and nothing else is, the features it came with stay switched on', $status === 200 && ( $body['key'] ?? '' ) === 'craft' && is_dir( $sandbox. '/private/packages/themes/craft' ) === false
 	&& \Nino\Packages::installed( $appData, 'theme' ) === [] && ( netFeatures( $appData )['looks'] ?? false ) === true );
+check( '...and says so in one line of the activity log', netLogged( $appData, 'Remove theme "craft"' ) === 1 );
 check( 'the list does not have it, and the offer of it is available once more', in_array( 'installed:craft', array_map( static fn( array $theme ): string => $theme['kind']. ':'. $theme['key'], netCall( $appData, 'list' )[1]['stock'] ), true ) === false
 	&& ( array_values( array_filter( netCall( $appData, 'offers' )[1]['offers'], static fn( array $offer ): bool => $offer['key'] === 'craft' ) )[0]['state'] ?? '' ) === 'available' );
 [ $status, $body ] = netCall( $appData, 'remove', [ 'key' => 'craft' ] );
@@ -506,6 +515,7 @@ netPublish( $appData, $remote, [ $looks, $shaky ], [ $craft, $shakyTheme ] );
 [ $status, $body ] = netCall( $appData, 'install', [ 'key' => 'shaky-theme' ] );
 check( 'a feature that is placed and cannot be switched on is refused with 400 and the code of the Features panel for it, with the sentence of the kernel', $status === 400 && ( $body['code'] ?? '' ) === 'features_install_inactive'
 	&& ( $body['params'] ?? [] ) === [ 'feature "shaky" cannot be activated: requires the feature "ghost", which is not installed' ] );
+check( '...and no line of the activity log says the theme was installed', netLogged( $appData, 'Install theme "shaky-theme"' ) === 0 && netLogged( $appData, 'Theme "shaky-theme" installed, feature "shaky" not activated' ) === 1 );
 check( '...the theme is placed all the same, the feature is placed and is off, and the list the screen draws anew has the theme', \Nino\Packages::installed( $appData, 'theme' ) === [ 'shaky-theme' => '1.0.0' ] && ( netFeatures( $appData )['shaky'] ?? null ) === false
 	&& in_array( 'installed:shaky-theme', array_map( static fn( array $theme ): string => $theme['kind']. ':'. $theme['key'], netCall( $appData, 'list' )[1]['stock'] ), true ) === true );
 
@@ -584,5 +594,35 @@ check( 'a catalogue that lists only an older version than the installed one does
 [ $status, $body ] = netCall( $appData, 'install', [ 'key' => 'ancient' ] );
 check( 'an install of a theme that is incompatible is refused with the same code and nothing is placed', $status === 409 && ( $body['code'] ?? '' ) === 'theme-catalogue_offer' && ( $body['params'] ?? [] ) === [ 'ancient' ] && netTree( $sandbox ) === $treeDone
 	&& isset( \Nino\Packages::installed( $appData, 'theme' )['ancient'] ) === false );
+
+echo "\nJ. What the unit of a feature that was switched on with a theme did\n";
+
+// A feature that puts a page into the menu "main" and one that is the start of a site: the project has the menu and a page of its own, so the first is put and the second is left out
+$withMenu = netFeature( $remote, '1.0.0', 'menued', [ 'install/manifest.php' => "<?php return [ 'menus' => [ 'main' => [ '/menued' ] ] ];" ] );
+$starting = netFeature( $remote, '1.0.0', 'starting', [ 'install/manifest.php' => "<?php return [ 'whenNoPages' => true, 'routes' => [ 'GET://starting' => [ 'uri' => '/starting', 'body' => 'starting' ] ] ];" ] );
+$lined = netOffer( $remote, 'lined', '1.0.0', netArchive( 'lined', netTheme( 'lined', '1.0.0' ) ), [ 'requires' => [ 'nino' => '^2.0', 'features' => [ 'menued', 'starting' ] ] ] );
+$content = (array) \Nino\Filesystem::getFileContent( $appData, '/config.php', [] );
+$content['/nino/modules'] = array_merge( (array) ( $content['/nino/modules'] ?? [] ), [ '\\Nino\\Modules\\Navigation' ] );
+$content['/nino/html/navs'] = [ 'main' ];
+// A page the project made itself: the pages that the units of features laid are no start of a site, so the unit of "starting" is left out for this one
+$content['/nino/http/routes']['GET://own'] = [ 'uri' => '/own', 'body' => '[template /templates/page-own.tpl]' ];
+\Nino\Filesystem::putFileContent( $appData, '/config.php', $content );
+$appData['/nino/html/navs'] = [ 'main' ];
+$appData['/nino/http/routes']['GET://own'] = $content['/nino/http/routes']['GET://own'];
+netPublish( $appData, $remote, [ $looks, $withMenu, $starting ], [ $lined ] );
+
+// An account that may not change menus: the page is not put anywhere, and the line says so
+[ $status, $body ] = netCall( $appData, 'install', [ 'key' => 'lined' ] );
+check( 'a theme that brings a feature whose unit offers a page to a menu is installed, and the feature is on', $status === 200 && ( netFeatures( $appData )['menued'] ?? false ) === true && ( netFeatures( $appData )['starting'] ?? false ) === true );
+check( 'for an account that may not change menus the activity log holds a line that the unit was not allowed to, and no line that a page was put', netLogged( $appData, 'The unit of feature "menued" offered pages to menus and was not allowed to: the account may not change menus' ) === 1 && netLogged( $appData, 'put "/menued" into the menu' ) === 0 );
+check( 'the unit that is the start of a site was left out where the project has pages, and the activity log says so in the words of the Features panel', netLogged( $appData, 'The unit of feature "starting" was left out: the project has pages' ) === 1 );
+
+// An account that may: the page is put at the end of the menu, one line for it
+$withMenuTwo = netFeature( $remote, '1.0.0', 'menutwo', [ 'install/manifest.php' => "<?php return [ 'menus' => [ 'main' => [ '/menutwo' ] ] ];" ] );
+$linedTwo = netOffer( $remote, 'lined-two', '1.0.0', netArchive( 'lined-two', netTheme( 'lined-two', '1.0.0' ) ), [ 'requires' => [ 'nino' => '^2.0', 'features' => [ 'menutwo' ] ] ] );
+netPublish( $appData, $remote, [ $looks, $withMenu, $starting, $withMenuTwo ], [ $lined, $linedTwo ] );
+ninoUser( $appData, 'menus@example.com', [ ThemeCatalogue::PERM, \Nino\Modules\Features\Admin::MANAGE_PERM, \Nino\Modules\Navigation\Admin::MANAGE_PERM ] );
+[ $status, $body ] = netCall( $appData, 'install', [ 'key' => 'lined-two' ] );
+check( 'for an account that may change menus the activity log holds one line for the page that the unit put into the menu', $status === 200 && netLogged( $appData, 'The unit of feature "menutwo" put "/menutwo" into the menu "main"' ) === 1 );
 
 ninoDone( $appData );
