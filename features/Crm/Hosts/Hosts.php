@@ -15,6 +15,9 @@ namespace Nino\Modules\Crm {
 	 *								crm.example.com/_admin the workbench), and it may be the website's, but it is never the portal's (Settings::clash()). On the CRM host / is the CRM (it is mapped to /crm, as / is /portal on the portal host); /crm... is the same
 	 *								page, since the apps, the assets and the endpoints are named so, a manifest keeps its scope there and a bookmark, a mail or a cookie of before reaches it. On the CRM host /_admin, where the app has another name, is a
 	 *								bookmark of before: a GET with the plain spelling of the path is sent there (301, query kept), anything else is 404.
+	 *								What the CRM host answers besides its own places is what a preview of the workbench asks for - a GET with the query of a draft (\Nino\Preview::QUERY) and a token of its form, from a session signed in to the workbench
+	 *								(previewing()) - and it is every path but the workbench's and the CRM's own (a page of the website, /robots.txt, /portal), since the workbench is on this host where the app has no name of its own and shows the pages of the
+	 *								website in its frames. Every other request for a page of the website is 404 here, but where the settings cannot be read: the pages of the website are not touched then, as nothing of them is a place of the owner.
 	 *
 	 *								Where the app has a name of its own the setting is saved only after the name has been shown to be this installation: the workbench cannot be put where it is not (Hosts::probe()).
 	 *								Every address the module writes comes from the settings, never from the header: address() is the one function the pages ask, absolute addresses (mails, documents) go through Html::absoluteUrl() and the hook
@@ -490,6 +493,14 @@ namespace Nino\Modules\Crm {
 					return;
 				}
 
+				// The workbench shows pages of the website in its previews and asks for them on its own host: where that is this host (the app has no name of its own, or this one) every path but the workbench's and the CRM's
+				// own is answered to the request that asks for a draft of the workbench (previewing()) - a page of the website, the start page of it (not the CRM), /robots.txt, /portal: the host does not tell them apart. What
+				// answers is the route: a token the session holds is given its draft by the feature that draws the page (\Nino\Preview::held()); one the session does not hold is given the page the visitors have, which an account of
+				// the workbench may see anyway, unless a feature turns it away (the Builder answers 404 for a token nobody holds). Every other request for a page of the website is refused here, and all of them where the workbench
+				// has another host, which answers its previews
+				if( ( $app === '' || $app === $crm ) && self::previewing( $appData, $request ) === true )
+					return;
+
 				if( $root === true ) {
 					$request['/nino/http/request']['uri'] = self::ROOT;
 					$request['/nino/http/response']['uri'] = self::ROOT;
@@ -512,6 +523,24 @@ namespace Nino\Modules\Crm {
 
 			if( ( $work === true && $here === false ) || ( $work === false && $crm !== '' && ( self::page( $uri ) === true || $here === false ) ) )
 				self::refuse( $request );
+		}
+
+		/**
+		 *	Whether a request is the one the workbench makes for the preview of a page of the website: a GET with the query of a draft (\Nino\Preview::QUERY) whose token has the form of one (\Nino\Preview::TOKEN), from a
+		 *	session that is signed in to the workbench. The sign-in is the one of the kernel, which \Nino\Auth::getCurrentUser() reads from the session without starting one: a visitor, a member of the portal and a device
+		 *	that has only its cookie of the CRM - it signs in when the page is answered, not when the request is turned - are none. The query of a request that is no GET, a token of another form, or a value that is no text
+		 *	(nino-preview[]=) is no preview. The question writes nothing: no session is started and no cookie is set for a request that is turned away
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$request
+		 *
+		 *	@return 	bool
+		 */
+		private static function previewing( array &$appData, array $request ): bool {
+
+			$token = $request['/nino/http/request']['query'][\Nino\Preview::QUERY] ?? null;
+
+			return ( $request['/nino/http/request']['method'] ?? '' ) === 'GET' && is_string( $token ) === true && preg_match( \Nino\Preview::TOKEN, $token ) === 1 && \Nino\Auth::getCurrentUser( $appData ) !== false;
 		}
 
 		/**

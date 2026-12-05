@@ -83,6 +83,9 @@ else {
 	// The brand the icons are painted in is the one of the style sheets the site loads: a feature of the suite puts two of them into the bundle, switched on where a pin needs it
 	srfCopy( $source. '/tests/fixtures/CrmSurfaceBrand', $features. '/CrmSurfaceBrand' );
 
+	// Two pages of a website that draw the draft of a preview, for the pins of the host of the CRM
+	srfCopy( $source. '/tests/fixtures/CrmSurfaceSite', $features. '/CrmSurfaceSite' );
+
 	foreach( [ 'crm-format.js', 'crm-kit.js', 'crm-points.js', 'crm-screens.js', 'crm-boot.js', 'crm.css', 'login.js' ] as $file )
 		if( is_file( $features. '/Crm/Surface/assets/'. $file ) === false ) {
 			is_dir( $features. '/Crm/Surface/assets' ) === true || mkdir( $features. '/Crm/Surface/assets', 0755, true );
@@ -165,14 +168,18 @@ function srfSession( string $where, string $mail, string $password = '' ): array
  *
  *	@param		string		$name
  *	@param		string		$probe					'on' (switched on), 'off' (never switched on) or 'removed' (switched on and its folder gone)
+ *	@param		array 		$with						The keys of more features of the suite to switch on, after the core
  *
  *	@return 	array											[ the directory of the project, the sessions of the accounts by their address ]
  */
-function srfWorld( string $name, string $probe = 'off' ): array {
+function srfWorld( string $name, string $probe = 'off', array $with = [] ): array {
 
 	$project = ninoSandbox( $name );
 	$GLOBALS['srfSandboxes'][] = ninoSandboxDir( $project );
 	\Nino\Features::activate( $project, 'crm' );
+
+	foreach( $with as $key )
+		\Nino\Features::activate( $project, $key );
 
 	if( $probe !== 'off' ) {
 		\Nino\Features::activate( $project, 'crm-surface-probe' );
@@ -1107,6 +1114,123 @@ try {
 }
 catch( \Throwable $e ) {
 	srfCrashed( 'the database that cannot be read', $e );
+}
+
+/*	The host of the CRM and the preview of the workbench: where the workbench is on the host of the CRM, the frames of its previews ask that host for pages of the website. The request that asks for a draft - the query of a preview with a token of its form,
+	from a session that is signed in to the workbench - is answered with the page; every other request for a page of the website is 404 there	*/
+try {
+
+	[ $where, $S ] = srfWorld( 'preview', 'off', [ 'crm-surface-site' ] );
+	$crm = $S['crm@example.org'];
+	$on = [ 'HTTP_HOST' => 'crm.example.org' ];
+	$place = \Nino\Modules\Crm\Hosts::ROUTE;
+	$kind = \Nino\Modules\CrmSurfaceSite::KIND;
+	$query = \Nino\Preview::QUERY;
+	$a = srfRequest( $where );
+	\Nino\Modules\Crm\Settings::set( $a, 'crm_host', 'crm.example.org' );
+
+	// A token the session was given for a draft, and the session that holds it
+	$draft = static function( array $session, string $text ) use ( $where, $kind ): array {
+
+		$b = srfRequest( $where, $session );
+		$token = \Nino\Preview::issue( $b, $kind, \Nino\Modules\CrmSurfaceSite::PERM, [ 'text' => $text ] );
+
+		return [ $token, $_SESSION ];
+	};
+	// What the request was turned into, and what it was answered: the status, whether the page of the website is in the body, whether the draft is, and whether the request was refused
+	$ask = static function( string $uri, ?array $session, array $cookies = [], string $method = 'GET', array $server = [] ) use ( $where, $on, $place ): array {
+
+		[ $status, $body, $header, , $request ] = srfGet( $where, $uri, $session, $cookies, $server + $on, $method );
+
+		return [ 'status' => $status, 'page' => str_contains( (string) $body, 'id="site"' ), 'draft' => str_contains( (string) $body, 'the draft: ' ), 'refused' => $request['/nino/http/request']['uri'] === $place, 'header' => $header, 'body' => (string) $body ];
+	};
+	[ $token, $mine ] = $draft( $crm, 'one' );
+
+	check( 'the world of the pins of the preview: the account of the workbench is given a token, and the page of the website shows the draft on the host of the website', preg_match( \Nino\Preview::TOKEN, $token ) === 1
+		&& ( static function() use ( $where, $mine, $token, $query ): bool {
+
+			[ $status, $body ] = srfGet( $where, '/hostpage?'. $query. '='. $token, $mine );
+
+			return $status === 200 && str_contains( (string) $body, 'the draft: one' ) === true;
+		} )() );
+
+	$page = $ask( '/hostpage?'. $query. '='. $token, $mine );
+	check( 'where the workbench is on the host of the CRM, a request that asks for a draft from a session signed in to the workbench is answered with the page of the website: 200, the draft of the session, and not turned away', $page['status'] === 200
+		&& $page['draft'] === true && str_contains( $page['body'], 'the draft: one' ) === true && $page['refused'] === false );
+	check( 'the answer is kept from every cache and from every index: no-store, no referrer, noindex', str_contains( (string) ( $page['header']['Cache-Control'] ?? '' ), 'no-store' ) === true && ( $page['header']['Referrer-Policy'] ?? '' ) === 'no-referrer' && ( $page['header']['X-Robots-Tag'] ?? '' ) === 'noindex' );
+
+	$start = $ask( '/?'. $query. '='. $token, $mine );
+	check( 'the start page of the website is a page of the website for such a request - the CRM is not drawn in its place - while the start page without the query is the CRM', $start['status'] === 200 && $start['draft'] === true && $start['refused'] === false
+		&& $ask( '/', $mine )['page'] === false && srfKind( 200, $ask( '/', $mine )['body'] ) === 'page' );
+	check( 'the places of the owner are what they are with the query too: the CRM is the CRM, and a page below it is no page of the website', srfKind( 200, $ask( '/crm?'. $query. '='. $token, $mine )['body'] ) === 'page' && $ask( '/crm?'. $query. '='. $token, $mine )['page'] === false );
+
+	$visitor = $ask( '/hostpage?'. $query. '='. $token, null );
+	$kept = $_SESSION;
+	$without = $ask( '/hostpage', null );
+	check( 'a request that is turned away starts no session and sets no cookie, with the query as without it: the session stays empty and the answer has no Set-Cookie', $kept === [] && $_SESSION === [] && isset( $visitor['header']['Set-Cookie'] ) === false && isset( $without['header']['Set-Cookie'] ) === false );
+	check( 'a visitor with the query and a token of its form is 404 on the host of the CRM: turned away, nothing of the page, nothing of the draft', $visitor['status'] === 404 && $visitor['refused'] === true && $visitor['page'] === false && $visitor['draft'] === false );
+
+	$plain = $ask( '/hostpage', $mine );
+	check( 'a session signed in to the workbench that asks for the page without the query is 404 on the host of the CRM, as a visitor is', $plain['status'] === 404 && $plain['refused'] === true && $plain['page'] === false );
+
+	// The device of the CRM signs in when the page is answered, not when the request is turned: a cookie of a device is no session of the workbench
+	[ , , $c ] = srfPost( $where, $crm, [], 'crm/device-remember', [ 'server' => $on ] );
+	$line = (string) ( ( (array) ( $c['./crm/cookies'] ?? [] ) )[0] ?? '' );
+	$value = substr( explode( ';', $line )[0], strlen( 'crm_remember=' ) );
+	$device = $ask( '/hostpage?'. $query. '='. $token, null, [ 'crm_remember' => $value ] );
+	$deviceKept = $_SESSION;
+	$deviceWithout = $ask( '/hostpage', null, [ 'crm_remember' => $value ] );
+	check( 'a device that is turned away is given no session and no cookie, with the query as without it', $deviceKept === [] && $_SESSION === [] && isset( $device['header']['Set-Cookie'] ) === false && isset( $deviceWithout['header']['Set-Cookie'] ) === false );
+	check( 'a device of the CRM that has only its cookie is 404 for the page of the website with the query, though the cookie is good: it signs in the CRM on the host (the start page is the CRM for it)', $value !== '' && srfKind( 200, $ask( '/', null, [ 'crm_remember' => $value ] )['body'] ) === 'page'
+		&& $device['status'] === 404 && $device['refused'] === true && $device['page'] === false && $device['draft'] === false );
+
+	// A session that holds anything else than the sign-in of the workbench - the session of a member of the website keeps its sign-in in the same session of the browser, under keys of its own - is no session of it
+	$other = $mine;
+	$other[array_key_first( $other )] = array_diff_key( (array) $other[array_key_first( $other )], [ './nino/auth/current' => 1, './nino/auth/token' => 1 ] ) + [ '/members/current' => 'someone' ];
+	$member = $ask( '/hostpage?'. $query. '='. $token, $other );
+	check( 'a session without the sign-in of the workbench - one that holds other things, as the session of a member of the website does - is 404 for the page with the query', $member['status'] === 404 && $member['refused'] === true && $member['draft'] === false );
+
+	$forms = [ 'one digit short' => substr( $token, 0, 31 ), 'one digit too many' => $token. '0', 'capital letters' => strtoupper( $token ), 'not hexadecimal' => str_repeat( 'g', 32 ), 'empty' => '', 'a line break at its end' => $token. '%0A', 'a null byte' => $token. '%00',
+		'a token and more' => $token. '&x=1&'. $query. '[]=1' ];
+	$refused = [];
+
+	foreach( $forms as $label => $form ) {
+		$answer = $ask( '/hostpage?'. $query. '='. $form, $mine );
+
+		if( $answer['status'] !== 404 || $answer['refused'] !== true || $answer['draft'] === true )
+			$refused[] = $label;
+	}
+
+	$list = $ask( '/hostpage?'. $query. '[]='. $token, $mine );
+	$word = $ask( '/hostpage?'. $query, $mine );
+	check( 'a token of another form, no token, and a list of tokens are 404 on the host of the CRM, as the query that is not there: '. count( $forms ). ' forms', $refused === [] && $list['status'] === 404 && $list['refused'] === true && $word['status'] === 404 && $word['refused'] === true );
+
+	$posted = $ask( '/hostpage?'. $query. '='. $token, $mine, [], 'POST' );
+	check( 'only a GET is a preview: a post with the query is turned away', $posted['refused'] === true );
+
+	[ , $mineToo ] = $draft( $S['other@example.org'], 'theirs' );
+	$theirs = $ask( '/hostpage?'. $query. '='. $token, $mineToo );
+	check( 'a token the session does not hold is answered with the page the visitors have: the request passes the host, the kernel does not give it the draft of another session', $theirs['status'] === 200 && $theirs['page'] === true && $theirs['draft'] === false );
+	$noRight = $ask( '/hostpage?'. $query. '='. $token, $S['plain@example.org'] );
+	check( 'an account of the workbench without the right of the draft has the page of the visitors, not the draft', $noRight['status'] === 200 && $noRight['page'] === true && $noRight['draft'] === false );
+
+	// A name of its own for the workbench: its previews are asked there, and the host of the CRM answers no page of the website - for no request
+	$a = srfRequest( $where );
+	\Nino\Modules\Crm\Settings::set( $a, 'app_host', 'app.example.org' );
+	$byName = $ask( '/hostpage?'. $query. '='. $token, $mine );
+	check( 'where the workbench has a name of its own, the host of the CRM is 404 for the page of the website with the query as it is without it', $byName['status'] === 404 && $byName['refused'] === true && $byName['draft'] === false && $ask( '/hostpage', $mine )['refused'] === true );
+	$app = $ask( '/hostpage?'. $query. '='. $token, $mine, [], 'GET', [ 'HTTP_HOST' => 'app.example.org' ] );
+	$appPlain = $ask( '/hostpage', null, [], 'GET', [ 'HTTP_HOST' => 'app.example.org' ] );
+	check( 'and the host of the workbench answers the pages of the website, the preview with the draft and the page of the visitors without', $app['status'] === 200 && $app['draft'] === true && $appPlain['status'] === 200 && $appPlain['page'] === true && $appPlain['draft'] === false );
+
+	// The workbench on the host of the CRM by the setting of its name: the same name for both
+	$a = srfRequest( $where );
+	\Nino\Modules\Crm\Settings::set( $a, 'app_host', 'crm.example.org' );
+	$same = $ask( '/hostpage?'. $query. '='. $token, $mine );
+	check( 'where the app has the name of the CRM, the page is answered to the preview as where it has none; a visitor and a request without the query are 404', $same['status'] === 200 && $same['draft'] === true && $ask( '/hostpage?'. $query. '='. $token, null )['status'] === 404 && $ask( '/hostpage', $mine )['status'] === 404 );
+}
+catch( \Throwable $e ) {
+	srfCrashed( 'the preview of the workbench on the host of the CRM', $e );
 }
 
 /*	The language of the page	*/
