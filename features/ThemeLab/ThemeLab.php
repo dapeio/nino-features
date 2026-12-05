@@ -43,6 +43,9 @@ namespace Nino\Modules {
 		// The most pages the preview offers
 		public const int PAGES = 60;
 
+		// The name of the part of the page: its tokens are the kernel's, and it is no group of the register
+		public const string PAGE = 'page';
+
 		// The group whose demo the request names, '' for none
 		private static string $_demo = '';
 
@@ -146,6 +149,340 @@ namespace Nino\Modules {
 					$pages[$page['path']] = [ 'path' => $page['path'], 'title' => trim( \Nino\Html::renderTextfill( $appData, '/_nino/webpage'. $page['uri']. '/title' ) ) ];
 
 			return array_slice( array_values( $pages ), 0, self::PAGES );
+		}
+
+		/**
+		 *	The tokens the screen offers, in the order of the lists the kernel keeps: first the page, then each group of the project that has tokens - each with its components and
+		 *	their tokens - and for each of them the part the working theme has (the bytes of its part.json, '' where it has none) and the contract a part of it that is new is made with.
+		 *	Only what the project has: a group of a feature that is off is not in the register
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$locale				The language of the labels
+		 *
+		 *	@return 	array											[ [ 'group' => 'page' or a group, 'label' => its name, 'contract', 'part', 'components' => [ [ 'component', 'label', 'tokens' => [ token, ... ] ], ... ] ], ... ];
+		 *																	a token is [ 'key' => as part.json names it, 'token' => the custom property, 'label', 'kind', 'default' => what it is without a theme, and 'min', 'max', 'step',
+		 *																	'options' => [ [ word, label ], ... ], 'signed' where its kind has them ]
+		 */
+		public static function tokens( array &$appData, string $locale ): array {
+
+			$files = \Nino\Modules\Theme::current( $appData )['files'];
+			$labels = [];
+
+			foreach( \Nino\Components::components( $appData ) as $name => $schema )
+				$labels[(string) $name] = \Nino\Features::localized( $schema['label'] ?? '', $locale );
+
+			$page = [];
+
+			foreach( \Nino\Components::PAGE as $token => $declared )
+				$page[] = self::_token( substr( $token, 7 ), $token, $declared + [ 'default' => $declared['value'] ], $locale );
+
+			$answer = [ [ 'group' => self::PAGE, 'label' => '', 'contract' => self::contract( $appData, self::PAGE ), 'part' => (string) ( $files[self::partPath( self::PAGE )] ?? '' ), 'components' => [ [ 'component' => '', 'label' => '', 'tokens' => $page ] ] ] ];
+
+			foreach( \Nino\Components::groups( $appData ) as $group => $declared ) {
+
+				if( (array) ( $declared['tokens'] ?? [] ) === [] )
+					continue;
+
+				$components = [];
+
+				foreach( (array) $declared['tokens'] as $key => $token ) {
+
+					$component = explode( '.', (string) $key )[0];
+					$components[$component] ??= [ 'component' => $component, 'label' => $labels[$component] ?? '', 'tokens' => [] ];
+					$components[$component]['tokens'][] = self::_token( (string) $key, (string) $token['token'], $token, $locale );
+				}
+
+				$answer[] = [ 'group' => (string) $group, 'label' => \Nino\Features::localized( $declared['label'] ?? '', $locale ), 'contract' => self::contract( $appData, (string) $group ),
+					'part' => (string) ( $files[self::partPath( (string) $group )] ?? '' ), 'components' => array_values( $components ) ];
+			}
+
+			return $answer;
+		}
+
+		/**
+		 *	The parts of the working theme that hold tokens, as they are on the disk: for the screen that has saved, to read them anew
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											group => the bytes of its part.json, '' where it has none; the page and each group that has tokens
+		 */
+		public static function parts( array &$appData ): array {
+
+			$files = \Nino\Modules\Theme::current( $appData )['files'];
+			$parts = [ self::PAGE => (string) ( $files[self::partPath( self::PAGE )] ?? '' ) ];
+
+			foreach( \Nino\Components::groups( $appData ) as $group => $declared )
+				if( (array) ( $declared['tokens'] ?? [] ) !== [] )
+					$parts[(string) $group] = (string) ( $files[self::partPath( (string) $group )] ?? '' );
+
+			return $parts;
+		}
+
+		/**
+		 *	The form of the draft as it is written: a part whose tokens are empty has no key tokens, and a part that holds nothing else - no key but its contract, no looks, no
+		 *	stylesheet and no file of its own in its folder - is no part: it is removed where this save has emptied it (the working theme has it with tokens, or it is new), so that a value that was set
+		 *	and taken away is back at the start in the files as well; a part with its contract alone that the theme came with stays.
+		 *	The files are the draft's, checked by problem()
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$files				[ path => bytes ]
+		 *
+		 *	@return 	array											[ path => bytes or null where the file is removed ]
+		 */
+		public static function emptied( array &$appData, array $files ): array {
+
+			$working = \Nino\Modules\Theme::current( $appData )['files'];
+			$out = [];
+
+			foreach( $files as $path => $bytes ) {
+
+				$json = json_decode( (string) $bytes, true );
+
+				if( is_array( $json ) === true && array_key_exists( 'tokens', $json ) === true && (array) $json['tokens'] === [] ) {
+
+					unset( $json['tokens'] );
+					$bytes = (string) json_encode( $json === [] ? new \stdClass() : $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+				}
+
+				$alone = is_array( $json ) === true && array_keys( $json ) === [ 'contract' ];
+
+				// Only a part that this save empties is removed: one the working theme has with tokens, or one that is new - not a part with its contract alone that the theme came with
+				$was = json_decode( (string) ( $working[(string) $path] ?? '' ), true );
+
+				if( isset( $working[(string) $path] ) === true && ( is_array( $was ) === false || (array) ( $was['tokens'] ?? [] ) === [] ) )
+					$alone = false;
+
+				foreach( $alone === true ? array_keys( $working ) : [] as $other )
+					if( (string) $other !== (string) $path && str_starts_with( (string) $other, dirname( (string) $path ). '/' ) === true )
+						$alone = false;
+
+				$out[(string) $path] = $alone === true ? null : $bytes;
+			}
+
+			return $out;
+		}
+
+		/**
+		 *	The custom properties that the CSS of the working theme sets on :root: the declarations in the rules of its stylesheets - the theme's, its parts' and its looks' - whose
+		 *	selector is :root or html, alone or as one of a list. A token that is among them is set by the CSS of the theme for every element, and a value of the lab does not move
+		 *	what the preview measures. A setting at an element (a look, a class) is not among them: the frame's element check tells it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											[ '--section-title-size', ... ], sorted, each once
+		 */
+		public static function cssSet( array &$appData ): array {
+
+			$names = [];
+
+			foreach( \Nino\Modules\Theme::current( $appData )['files'] as $path => $bytes )
+				if( str_ends_with( (string) $path, '.css' ) === true )
+					foreach( self::declared( (string) $bytes ) as $name )
+						$names[$name] = true;
+
+			$names = array_keys( $names );
+			sort( $names );
+
+			return array_slice( $names, 0, 2000 );
+		}
+
+		/**
+		 *	The custom properties a text of CSS declares in a rule of :root or html, comments cut away: the names that stand before a colon in the block of such a rule, at any depth of
+		 *	at-rules (a media query, a layer) around it
+		 *
+		 *	@param		string		$css
+		 *
+		 *	@return 	array											[ '--name', ... ], each once
+		 */
+		public static function declared( string $css ): array {
+
+			$css = (string) preg_replace( '#/\*.*?\*/#s', '', $css );
+			$names = [];
+			$open = [];
+			$text = '';
+
+			$take = static function( string $text, array $open ) use ( &$names ): void {
+
+				$rule = $open === [] ? '' : (string) end( $open );
+
+				if( $rule === '' || $rule[0] === '@' || preg_match( '/^\s*(--[A-Za-z0-9_-]+)\s*:/', $text, $found ) !== 1 )
+					return;
+
+				foreach( explode( ',', $rule ) as $selector )
+					if( in_array( strtolower( trim( $selector ) ), [ ':root', 'html' ], true ) === true ) {
+						$names[$found[1]] = true;
+						return;
+					}
+			};
+
+			for( $at = 0, $end = strlen( $css ); $at < $end; $at++ ) {
+
+				$char = $css[$at];
+
+				if( $char === '{' ) {
+					$open[] = trim( $text );
+					$text = '';
+				} elseif( $char === '}' ) {
+					$take( $text, $open );
+					array_pop( $open );
+					$text = '';
+				} elseif( $char === ';' ) {
+					$take( $text, $open );
+					$text = '';
+				} else
+					$text .= $char;
+			}
+
+			$take( $text, $open );
+
+			return array_keys( $names );
+		}
+
+		/**
+		 *	A token as the screen is given it
+		 *
+		 *	@param		string		$key					As part.json names it
+		 *	@param		string		$token				The custom property
+		 *	@param		array			$declared			The token of a group, or of the page with its value as 'default'
+		 *	@param		string		$locale
+		 *
+		 *	@return 	array
+		 */
+		private static function _token( string $key, string $token, array $declared, string $locale ): array {
+
+			$one = [ 'key' => $key, 'token' => $token, 'label' => \Nino\Features::localized( $declared['label'] ?? '', $locale ), 'kind' => (string) $declared['kind'], 'default' => (string) ( $declared['default'] ?? '' ) ];
+
+			foreach( [ 'min', 'max', 'step' ] as $limit )
+				if( isset( $declared[$limit] ) === true )
+					$one[$limit] = $declared[$limit];
+
+			if( $declared['kind'] === 'choice' )
+				$one['options'] = array_map( static fn( string $word, mixed $label ): array => [ $word, \Nino\Features::localized( $label, $locale ) ], array_map( 'strval', array_keys( (array) $declared['options'] ) ), array_values( (array) $declared['options'] ) );
+			else if( $declared['kind'] === 'colour' )
+				$one['options'] = array_map( static fn( string $word ): array => [ $word, '' ], \Nino\Components::COLOURS );
+			else if( $declared['kind'] === 'font' )
+				$one['options'] = array_map( static fn( string $word ): array => [ $word, '' ], \Nino\Components::FONTS );
+
+			if( ( $declared['signed'] ?? false ) === true )
+				$one['signed'] = true;
+
+			return $one;
+		}
+
+		/**
+		 *	The token a part of the working theme names, as the register declares it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$group				PAGE or a group
+		 *	@param		string		$key					As part.json names it: the name of a token of the page, <component>.<name> of a group
+		 *
+		 *	@return 	array|null								The token with 'token' (the custom property) and 'default'; null where the project has none of that name
+		 */
+		public static function spec( array &$appData, string $group, string $key ): ?array {
+
+			if( $group === self::PAGE )
+				return isset( \Nino\Components::PAGE['--page-'. $key] ) === true ? \Nino\Components::PAGE['--page-'. $key] + [ 'token' => '--page-'. $key, 'default' => \Nino\Components::PAGE['--page-'. $key]['value'] ] : null;
+
+			$token = \Nino\Components::groups( $appData )[$group]['tokens'][$key] ?? null;
+
+			return is_array( $token ) === true ? $token : null;
+		}
+
+		/**
+		 *	A map with its keys sorted, at every depth, so that two maps are compared by what they say and not by the order they say it in
+		 *
+		 *	@param		array			$map
+		 *
+		 *	@return 	array
+		 */
+		private static function _sorted( array $map ): array {
+
+			ksort( $map );
+
+			return array_map( static fn( mixed $value ): mixed => is_array( $value ) === true ? self::_sorted( $value ) : $value, $map );
+		}
+
+		/**
+		 *	The path of the part of a group in the working theme
+		 *
+		 *	@param		string		$group				PAGE or a group
+		 *
+		 *	@return 	string
+		 */
+		public static function partPath( string $group ): string {
+			return 'parts/'. $group. '/part.json';
+		}
+
+		/**
+		 *	The contract a part of a group that is new is made with: the feature of the group at its major version, the kernel for the page
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$group				PAGE or a group
+		 *
+		 *	@return 	string
+		 */
+		public static function contract( array &$appData, string $group ): string {
+
+			$feature = $group === self::PAGE ? 'kernel' : (string) ( \Nino\Components::groups( $appData )[$group]['feature'] ?? '' );
+			$version = $feature === 'kernel' ? \Nino\VERSION : (string) ( \Nino\Features::get( $appData, $feature )['version'] ?? '' );
+
+			return $feature. '@^'. ( (int) $version ). '.0';
+		}
+
+		/**
+		 *	What is wrong with the part files of a draft that is to be saved, the first fault: each file is the part.json of the page or of a group that has tokens, holds
+		 *	what the working theme's part holds and only its tokens differ, and each token that differs from the working theme's is one of the project with a value its kind takes -
+		 *	\Nino\Components::validValue(), which is the check; the browser checks coarsely
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$files				path => bytes, the files of the draft
+		 *
+		 *	@return 	array|null								null where all is as it should be; else [ 'code' => the code of the refusal, 'params' => its words ]
+		 */
+		public static function problem( array &$appData, array $files ): ?array {
+
+			$working = \Nino\Modules\Theme::current( $appData )['files'];
+
+			foreach( $files as $path => $bytes ) {
+
+				$path = (string) $path;
+				$group = preg_match( '#^parts/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)/part\.json$#D', $path, $found ) === 1 ? $found[1] : '';
+
+				if( $group === '' || ( $group !== self::PAGE && (array) ( \Nino\Components::groups( $appData )[$group]['tokens'] ?? [] ) === [] ) )
+					return [ 'code' => 'theme-lab_path', 'params' => [ $path ] ];
+
+				$now = json_decode( (string) ( $working[$path] ?? '' ), true );
+				$now = is_array( $now ) === true ? $now : [ 'contract' => self::contract( $appData, $group ) ];
+				$json = json_decode( (string) $bytes, true );
+
+				if( is_array( $json ) === false || ( array_is_list( $json ) === true && $json !== [] ) || is_array( $json['tokens'] ?? [] ) === false )
+					return [ 'code' => 'theme-lab_part', 'params' => [ $path ] ];
+
+				// What the screen changes of a part is its tokens: the rest of the file is the working theme's
+				$rest = array_diff_key( $json, [ 'tokens' => 1 ] );
+
+				if( self::_sorted( $rest ) !== self::_sorted( array_diff_key( $now, [ 'tokens' => 1 ] ) ) )
+					return [ 'code' => 'theme-lab_part', 'params' => [ $path ] ];
+
+				$had = (array) ( $now['tokens'] ?? [] );
+
+				foreach( (array) ( $json['tokens'] ?? [] ) as $key => $value ) {
+
+					// A value the working theme has already is left as it is, whatever the project makes of it: the compiler names what it drops
+					if( array_key_exists( $key, $had ) === true && $had[$key] === $value )
+						continue;
+
+					$spec = is_string( $key ) === true ? self::spec( $appData, $group, $key ) : null;
+
+					if( $spec === null )
+						return [ 'code' => 'theme-lab_token', 'params' => [ (string) $key ] ];
+
+					if( \Nino\Components::validValue( $spec, $value ) === false )
+						return [ 'code' => 'theme-lab_value', 'params' => [ (string) $key, mb_substr( (string) preg_replace( '/[\x00-\x1F\x7F]/', '', is_string( $value ) === true ? $value : (string) json_encode( $value ) ), 0, 60 ) ] ];
+				}
+			}
+
+			return null;
 		}
 
 		/**

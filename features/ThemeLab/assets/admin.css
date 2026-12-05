@@ -3,7 +3,7 @@
 /**
  *	Nino features
  *	Theme lab					What the panel of the theme lab needs beyond the design system in _admin/assets/style.css: the room of an area in the column beside the
- *										preview. The context bar, the surface, the tools of the preview, the tabs and the bar are the design system's. Scoped to the ids of the panel.
+ *										preview, and the rows of the area Tokens - a field, - and + and "Default" in one line, the measured value under it. The context bar, the surface, the tools of the preview, the tabs and the bar are the design system's. Scoped to the ids of the panel.
  *
  *	@package					Dape/Nino
  *	@author						David Perchermeier <mail@dape.io>
@@ -31,4 +31,74 @@
 	display: none;
 }
 
+/* The area Tokens: the components of a group one under the other, the fields of a component one under the other */
+#theme-lab-list .theme-lab-tokens {
+	display: grid;
+	gap: var(--nino-admin-space-6);
+	padding-top: var(--nino-admin-space-3);
+}
+
+#theme-lab-list .theme-lab-component {
+	display: grid;
+	gap: var(--nino-admin-space-4);
+}
+
+#theme-lab-list .theme-lab-component-title {
+	margin: 0;
+	font-size: var(--nino-admin-text-sm);
+	font-weight: var(--nino-admin-weight-strong);
+	color: var(--editor-text-secondary);
+}
+
+/* A token: its field with - and + and "Default" at the foot of the field, and what the preview measures under them */
+#theme-lab-list .theme-lab-token {
+	display: grid;
+	gap: var(--nino-admin-space-1);
+}
+
+#theme-lab-list .theme-lab-token-main {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var(--nino-admin-space-3);
+}
+
+#theme-lab-list .theme-lab-token-main > label {
+	flex: 1 1 8rem;
+	min-width: 0;
+	margin-block-end: 0;
+}
+
+/* Under the field: "Default" at the left and the measured value at the right */
+#theme-lab-list .theme-lab-token-line {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--nino-admin-space-3);
+}
+
+/* The two buttons of a step are as wide as they are high, and a number field has no spin buttons of its own beside them */
+#theme-lab-list .theme-lab-step {
+	min-width: var(--nino-admin-control-small);
+	padding-inline: 0;
+	margin-block-end: calc( ( var(--nino-admin-control-height) - var(--nino-admin-control-small) ) / 2 );
+}
+
+#theme-lab-list .theme-lab-token input[type="number"] {
+	appearance: textfield;
+}
+
+#theme-lab-list .theme-lab-token input[type="number"]::-webkit-inner-spin-button,
+#theme-lab-list .theme-lab-token input[type="number"]::-webkit-outer-spin-button {
+	appearance: none;
+	margin: 0;
+}
+
+#theme-lab-list .theme-lab-measure {
+	font-size: var(--nino-admin-text-xs);
+	color: var(--editor-text-secondary);
+}
+
+#theme-lab-list .theme-lab-measure[data-state="css"] {
+	color: var(--editor-orange-ink);
 }

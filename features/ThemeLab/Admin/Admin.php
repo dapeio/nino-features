@@ -23,7 +23,10 @@ namespace Nino\Modules\ThemeLab {
 	 *										of the website draw the draft; the token the screen holds goes with the next draft, so that it is renewed and not made anew. A website that is no theme website refuses
 	 *										it with the code theme-lab_no_theme; a stamp that is not the one of the working theme with theme-lab_changed, after which the screen reads the theme anew; files that
 	 *										are no text files, or that make no theme laid over the working theme, with theme-lab_files and theme-lab_refused; a draft larger than the preview keeps with
-	 *										theme-lab_large. Nothing of the draft is written to the working theme. Every action asks for the right of the panel
+	 *										theme-lab_large. theme-lab/list also answers the tokens of the page and of every group that has components with tokens, with the part.json of the working theme, and cssSet, the custom properties that the stylesheets of the working theme declare (a token among them is set by the CSS of the theme). theme-lab/save writes the changed
+	 *										part.json files of the draft (parts/<group>/part.json and parts/page/part.json, and in them only the tokens) through Theme::write(), soft and on the stamp the screen read - a part that holds only its contract is removed and a part with no tokens has no key tokens (Feature::emptied()); a value that
+	 *										\Nino\Components::validValue() refuses is 400 at the field files, and a stamp that is not the working theme's is 409 theme-lab_changed. The preview writes nothing to the working
+	 *										theme. Every action asks for the right of the panel
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -43,6 +46,7 @@ namespace Nino\Modules\ThemeLab {
 			return [
 				'theme-lab/list'		=> [ self::class, 'apiList' ],
 				'theme-lab/preview'	=> [ self::class, 'apiPreview' ],
+				'theme-lab/save'		=> [ self::class, 'apiSave' ],
 			];
 		}
 
@@ -91,6 +95,8 @@ namespace Nino\Modules\ThemeLab {
 				],
 				'pages'		=> array_map( static fn( array $page ): array => [ 'path' => $page['path'], 'title' => self::_shown( $page['title'] ) ], $website === true ? Feature::pages( $appData ) : [] ),
 				'demos'		=> array_map( static fn( array $demo ): array => [ 'key' => $demo['key'], 'label' => self::_shown( $demo['label'] ) ], $website === true ? Feature::demos( $appData, $locale ) : [] ),
+				'tokens'	=> $website === true ? Feature::tokens( $appData, $locale ) : [],
+				'cssSet'	=> $website === true ? Feature::cssSet( $appData ) : [],
 			] );
 		}
 
@@ -149,6 +155,66 @@ namespace Nino\Modules\ThemeLab {
 			}
 
 			\Nino\Http::ok( $request, [ 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL ] );
+		}
+
+		/**
+		 *	Save the draft: the files that differ from the working theme are written to it, as they are, and the website is built from the result. No question and no state - the
+		 *	change is soft. The screen says the stamp it read; a working theme that is not as it was then is not written to and the answer is theme-lab_changed. What is written is
+		 *	checked first, and a draft that holds a file this screen does not save, a part that differs in more than its tokens, a token the project does not have or a value its
+		 *	kind does not take is refused whole (theme-lab_path, theme-lab_part, theme-lab_token, theme-lab_value). The files are written by Theme in their one form, so that a draft
+		 *	that changes nothing changes no byte. Only files of the working theme are written: nothing of Design and nothing of the project
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiSave( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+
+			if( Theme::working( $appData ) === false ) {
+				\Nino\Http::fail( $request, 409, 'the project is no theme website', 'theme-lab_no_theme' );
+				return;
+			}
+
+			// The stamp the screen read goes to the write, which is checked under the lock of the writers
+			$stamp = \Nino\Admin\Admin::postString( $data, 'stamp' );
+
+			if( $stamp !== Theme::stamp( $appData ) ) {
+				\Nino\Http::fail( $request, 409, 'the working theme was changed meanwhile', 'theme-lab_changed' );
+				return;
+			}
+
+			$files = $data['files'] ?? [];
+
+			if( is_array( $files ) === false || array_filter( $files, static fn( mixed $bytes, mixed $path ): bool => is_string( $bytes ) === false || is_string( $path ) === false || $path === '', ARRAY_FILTER_USE_BOTH ) !== [] ) {
+				\Nino\Http::fail( $request, 400, 'the files of the draft are no text files', 'theme-lab_files', [], 'files' );
+				return;
+			}
+
+			if( ( $problem = Feature::problem( $appData, $files ) ) !== null ) {
+				\Nino\Http::fail( $request, 400, 'the draft cannot be saved: '. $problem['code'], $problem['code'], array_map( 'strval', $problem['params'] ), 'files' );
+				return;
+			}
+
+			$files = Feature::emptied( $appData, $files );
+			$done = $files === [] ? [ 'problem' => null, 'written' => [] ] : Theme::write( $appData, $files, $stamp );
+
+			if( $done['problem'] !== null ) {
+
+				if( ( $done['problem']['code'] ?? '' ) === 'changed' )
+					\Nino\Http::fail( $request, 409, 'the working theme was changed meanwhile', 'theme-lab_changed' );
+				else
+					Theme\Admin::refuse( $request, $done['problem'] );
+
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'stamp' => Theme::stamp( $appData ), 'written' => array_values( array_map( 'strval', $done['written'] ) ), 'parts' => Feature::parts( $appData ) ] );
 		}
 
 		/**

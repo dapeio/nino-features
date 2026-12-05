@@ -15,11 +15,37 @@ return [
 
 	// The areas, and what an area says that has nothing in it yet
 	'[[/_admin/theme-lab/area/tokens]]'	=> 'Tokens',
-	'[[/_admin/theme-lab/area/tokens/empty]]'	=> 'The values of the tokens of the page and of the components are set here.',
 	'[[/_admin/theme-lab/area/css]]'	=> 'Theme CSS',
 	'[[/_admin/theme-lab/area/css/empty]]'	=> 'The free CSS of the theme is written here.',
 	'[[/_admin/theme-lab/area/details]]'	=> 'Details',
 	'[[/_admin/theme-lab/area/details/empty]]'	=> 'The name, description, version, licence and picture of the theme are kept here.',
+
+	// The area Tokens: the sections, what stands at a field and what it says of a value
+	'[[/_admin/theme-lab/group/page]]'	=> 'Page',
+	'[[/_admin/theme-lab/token/summary]]'	=> '%d set',
+	'[[/_admin/theme-lab/token/default]]'	=> 'Default',
+	'[[/_admin/theme-lab/token/default/name]]'	=> 'Take the value of %s away: the default applies',
+	'[[/_admin/theme-lab/token/less]]'	=> 'Less: %s',
+	'[[/_admin/theme-lab/token/more]]'	=> 'More: %s',
+	'[[/_admin/theme-lab/token/measured]]'	=> 'What the preview measures, in pixels, at the width shown',
+	'[[/_admin/theme-lab/token/css]]'	=> 'set by the CSS',
+	'[[/_admin/theme-lab/token/css/hint]]'	=> 'A style or the CSS of the theme sets this token where it is used: a value here changes nothing there.',
+	'[[/_admin/theme-lab/token/invalid]]'	=> '%s does not take this value. %s',
+	'[[/_admin/theme-lab/token/expects/length]]'	=> 'A percentage of the default, 1% to 1000% as in 120%, or a length with its unit as in 3rem or 12px, or 0.',
+	'[[/_admin/theme-lab/token/expects/signed]]'	=> 'A percentage of the default, 1% to 1000% as in 120%, or a length with its unit as in 0.05em, which may have a minus as in -0.02em.',
+	'[[/_admin/theme-lab/token/expects/number]]'	=> 'A number within the limits of the token, on its steps.',
+	'[[/_admin/theme-lab/token/expects/time]]'	=> 'A time with its unit as in 0.2s or 150ms.',
+	'[[/_admin/theme-lab/token/blocked]]'	=> 'A field holds a value its token does not take. It is not in the draft; mend it or take it away to save.',
+	'[[/_admin/theme-lab/colour/ink]]'	=> 'Ink',
+	'[[/_admin/theme-lab/colour/ink-quiet]]'	=> 'Quiet ink',
+	'[[/_admin/theme-lab/colour/accent]]'	=> 'Accent',
+	'[[/_admin/theme-lab/colour/second]]'	=> 'Second colour',
+	'[[/_admin/theme-lab/colour/line]]'	=> 'Line',
+	'[[/_admin/theme-lab/colour/ground]]'	=> 'Ground',
+	'[[/_admin/theme-lab/font/title]]'	=> 'Font of titles',
+	'[[/_admin/theme-lab/font/text]]'	=> 'Font of text',
+	'[[/_admin/theme-lab/font/button]]'	=> 'Font of buttons',
+	'[[/_admin/theme-lab/error/save]]'	=> 'The changes could not be saved.',
 
 	// The preview: its name, what it shows besides the pages of the project, and the draft that went with it
 	'[[/_admin/theme-lab/preview/title]]'	=> 'Preview of the website',
@@ -39,4 +65,10 @@ return [
 	'[[/_admin/error/theme-lab_files]]'	=> 'The files of the draft are no text files.',
 	'[[/_admin/error/theme-lab_refused]]'	=> 'The files of the draft make no theme: %s',
 	'[[/_admin/error/theme-lab_large]]'	=> 'The draft is larger than the preview keeps (%s MB).',
+
+	// What the refusals of a save say
+	'[[/_admin/error/theme-lab_path]]'	=> 'The theme lab does not save the file %s.',
+	'[[/_admin/error/theme-lab_part]]'	=> 'The part %s differs from the working theme in more than its tokens.',
+	'[[/_admin/error/theme-lab_token]]'	=> '%s is no token of this website.',
+	'[[/_admin/error/theme-lab_value]]'	=> 'The token %s does not take the value %s.',
 ];
