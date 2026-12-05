@@ -232,6 +232,8 @@ check( 'The application provides its own start page and lists Design right behin
 
 check( 'The application switches on Theme behind Design and Design behind Basis, and Builder behind them: the look of the project is set in features of their own, before the builder that composes with them', in_array( 'theme', $order, true ) === true && array_search( 'theme', $order, true ) > array_search( 'design', $order, true ) && array_search( 'design', $order, true ) > array_search( 'basis', $order, true ) && array_search( 'builder', $order, true ) > array_search( 'theme', $order, true ) );
 
+check( 'The application switches on the theme catalogue behind the builder, so that a new website has the stock of themes at hand; the theme lab is not in it', array_search( 'theme-catalogue', $order, true ) === array_search( 'builder', $order, true ) + 1 && in_array( 'theme-lab', $order, true ) === false );
+
 $app = $project( 'applications-'. $appKey. '-wizard' );
 $dir = ninoSandboxDir( $app );
 $app['/nino/html/navs'] = \Nino\AppData::DEFAULTS['/nino/html/navs'];
