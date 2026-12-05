@@ -28,6 +28,9 @@ declare(strict_types=1);
  *										   a state is put back with or without the values of Design, kept in the own themes and deleted; the maintenance mode goes with a change by the dialog's tick, for the account that may,
  *										   the website answers 503 to a visitor until the panel's button ends it; every action asks for the right of the panel
 
+ *										P. a restore of a backup of the kernel: the working theme, the themes of the project and the states are those of the archive, whole, and what is built is what the folder builds; an archive
+ *										   from before the working theme leaves no working theme and the conversion is offered; the entries of git are not touched; the marker of an unfinished change goes with the archive
+
  *	Usage: php features/Theme/tests/theme-smoke.php
  *				 NINO_ROOT=../nino php features/Theme/tests/theme-smoke.php
  */
@@ -2037,6 +2040,192 @@ else {
 
 check( 'none of it was a warning', ninoWarnings() === [] );
 // O-END
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nP. A restore of a backup of the kernel\n";
+
+// Theme registers no callback for a backup or a restore: the kernel copies private/data/theme/ back from the archive and removes what was made after it, which it does for
+// the files of a feature that has no such callback only. Every file is made older than the second the restore counts as its own, so that no check stands on the edge of a second
+$restoreOf = static function( array &$app, string $id ): array {
+
+	foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( ninoSandboxDir( $app ). '/private', \FilesystemIterator::SKIP_DOTS ) ) as $file )
+		@touch( (string) $file, time() - 10 );
+
+	clearstatcache();
+	\Nino\Backup::$second = time() + 100;
+
+	try {
+		[ $status, $body ] = ninoCall( $app, [ \Nino\Modules\Backups\Admin::class, 'apiRestore' ], [ 'date' => $id ] );
+	}
+	finally {
+		\Nino\Backup::$second = null;
+		clearstatcache();
+	}
+
+	// The archive holds the accounts as they were, and the session of the request ends with it: the account signs in as the next request does
+	\Nino\Auth::loginUser( $app, $app['./nino/test/restore-mail'], 'correct horse battery staple' );
+
+	return [ $status, json_decode( (string) json_encode( $body ), true ) ];
+};
+// A project with the four features and an account that may open the panel and restore
+$restoreSite = static function( string $name ): array {
+
+	$app = ninoSandbox( $name );
+
+	foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+		\Nino\Features::activate( $app, $key );
+
+	$app['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $app, '/config.php', [] )['/nino/modules'] ?? [] );
+	themeRestart( $app );
+	ninoWarnings();
+	$app['./nino/test/restore-mail'] = $name. '@example.com';
+	ninoUser( $app, $app['./nino/test/restore-mail'], [ Theme::PERM, \Nino\Modules\Backups\Admin::MANAGE_PERM ] );
+
+	return $app;
+};
+// The files of a folder but those below a dot entry
+$undotted = static fn( array $tree ): array => array_filter( $tree, static fn( string $path ): bool => preg_match( '/(^|\/)\./', $path ) !== 1, ARRAY_FILTER_USE_KEY );
+$bytesOf = static fn( string $file ): ?string => is_file( $file ) === true ? (string) file_get_contents( $file ) : null;
+$panelOf = static function( array &$app ): array {
+
+	[ $status, $open ] = ninoCall( $app, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+
+	return [ $status, json_decode( (string) json_encode( $open ), true ) ];
+};
+
+// 1. Two changes of the working theme, a theme of the project and a deleted state after the backup: the restore puts the folders back whole
+$rs = $restoreSite( 'theme-restore' );
+$rsPrivate = ninoSandboxDir( $rs ). '/private';
+$rsData = $rsPrivate. '/data/theme';
+$rsTrees = static fn(): array => [ 'current' => $undotted( themeTree( $rsData. '/current' ) ), 'own' => $undotted( themeTree( $rsData. '/own' ) ), 'states' => $undotted( themeTree( $rsData. '/states' ) ) ];
+$rsOutput = static fn(): array => [ $bytesOf( $rsPrivate. '/assets/theme.css' ), $bytesOf( $rsPrivate. '/assets/brand.css' ), $bytesOf( $rsData. '/live/looks.php' ) ];
+
+themeOwn( $rsPrivate, 'rs-a', themeFiles( 'rs-a', '1.0.0', 'A' ) );
+themeOwn( $rsPrivate, 'rs-b', themeFiles( 'rs-b', '1.0.0', 'B' ) );
+$first = themePut( $rs, themeFiles( 'rs-a', '1.0.0', 'A' ) );
+$toB = Theme::activate( $rs, 'own', 'rs-b', Theme::stamp( $rs ) );
+$toA = Theme::activate( $rs, 'own', 'rs-a', Theme::stamp( $rs ) );
+// What the folder of the working theme may hold that no form of a theme names: a note, and the entries of git
+file_put_contents( $rsData. '/current/notes.md', "my notes\n" );
+mkdir( $rsData. '/current/.git/objects/ab', 0755, true );
+file_put_contents( $rsData. '/current/.git/HEAD', "ref: refs/heads/main\n" );
+file_put_contents( $rsData. '/current/.git/objects/ab/cdef', 'blob' );
+check( 'a working theme that is built, two themes of the project and two states are there', $first['problem'] === null && $toB['problem'] === null && $toA['problem'] === null && Theme::report( $rs )['theme']['key'] === 'rs-a'
+	&& count( Theme::states( $rs ) ) === 2 && is_dir( $rsData. '/own/rs-a' ) === true && is_dir( $rsData. '/own/rs-b' ) === true && in_array( null, $rsOutput(), true ) === false );
+
+$names = array_values( array_filter( \Nino\Backup::manifest( $rs ), static fn( $name ): bool => str_starts_with( (string) $name, 'data/theme/' ) ) );
+check( 'the manifest of the kernel names the working theme with the note of its folder, a theme of the project, the states and the built files - and no dot entry', in_array( 'data/theme/current/theme.json', $names, true ) === true && in_array( 'data/theme/current/notes.md', $names, true ) === true
+	&& in_array( 'data/theme/own/rs-b/theme.json', $names, true ) === true && array_filter( $names, static fn( $name ): bool => str_starts_with( (string) $name, 'data/theme/states/' ) ) !== [] && in_array( 'data/theme/live/looks.php', $names, true ) === true
+	&& in_array( 'data/theme/live/report.php', $names, true ) === true && array_filter( $names, static fn( $name ): bool => preg_match( '/(^|\/)\./', (string) $name ) === 1 ) === [] );
+
+$rsBefore = $rsTrees();
+$rsLive = themeTree( $rsData. '/live' );
+$rsBuilt = $rsOutput();
+$rsId = \Nino\Modules\Backups::now( $rs );
+$rsStates = array_column( Theme::states( $rs ), 'id' );
+
+// After the backup: a file of the working theme changed, a part added, a theme of the project added and a file of another changed, a state deleted, a file made in the folder, the entries of git changed
+$later = Theme::write( $rs, [ 'theme.css' => ".rs-later { color: red; }\n", 'parts/button/part.json' => json_encode( [ 'contract' => 'basis@^1.0', 'tokens' => [] ] ) ], Theme::stamp( $rs ) );
+themeOwn( $rsPrivate, 'rs-c', themeFiles( 'rs-c', '1.0.0', 'C' ) );
+file_put_contents( $rsData. '/own/rs-b/README.md', "changed after\n" );
+file_put_contents( $rsData. '/current/extra.md', "made after\n" );
+file_put_contents( $rsData. '/current/.git/HEAD', "changed\n" );
+file_put_contents( $rsData. '/current/.git/later', "made after\n" );
+$laterState = Store::under( $rs, static fn(): array => States::save( $rs, 'probe', 'later' ), $problem );
+$gone = Theme::removeState( $rs, $rsStates[0] );
+$rsAfter = $rsTrees();
+check( 'the backup is made, and the folders are not the ones it holds: another stylesheet, a part and a theme of the project more, a file of another theme changed, a state deleted and a state made, another output', is_string( $rsId ) === true && $later['problem'] === null && $gone['problem'] === null && $laterState['problem'] === null
+	&& isset( $rsAfter['current']['parts/button/part.json'] ) === true && $rsAfter['current']['theme.css'] !== $rsBefore['current']['theme.css'] && isset( $rsAfter['own']['rs-c/theme.json'] ) === true && $rsAfter['own']['rs-b/README.md'] === "changed after\n"
+	&& array_column( Theme::states( $rs ), 'id' ) !== $rsStates && in_array( $laterState['id'], array_column( Theme::states( $rs ), 'id' ), true ) === true && in_array( $rsStates[0], array_column( Theme::states( $rs ), 'id' ), true ) === false && $rsOutput() !== $rsBuilt );
+
+[ $status, $answer ] = $restoreOf( $rs, (string) $rsId );
+$rsNow = $rsTrees();
+check( 'the restore answers 200 for the archive', $status === 200 && $answer['ok'] === true && $answer['restoredDate'] === $rsId );
+check( 'the working theme is the one of the archive, file for file: the stylesheet is back, the part and the file made in the folder are gone, the note is there', $rsNow['current'] === $rsBefore['current'] && isset( $rsNow['current']['parts/button/part.json'] ) === false
+	&& isset( $rsNow['current']['extra.md'] ) === false && $rsNow['current']['notes.md'] === "my notes\n" );
+check( 'the themes of the project are those of the archive: the one made after it is gone, and the file changed in the other is as it was', $rsNow['own'] === $rsBefore['own'] && is_dir( $rsData. '/own/rs-c' ) === false );
+check( 'the states are those of the archive: the one that was deleted is back, with every file, and the one made after it is gone', $rsNow['states'] === $rsBefore['states'] && array_column( Theme::states( $rs ), 'id' ) === $rsStates && is_dir( $rsData. '/states/'. $laterState['id'] ) === false );
+check( 'the built files are those of the archive, byte for byte: the stylesheet of the theme, the stylesheet of the brand, the looks and the report', $rsOutput() === $rsBuilt && themeTree( $rsData. '/live' ) === $rsLive );
+$rsKept = [];
+
+foreach( $rsBefore as $folder => $files )
+	foreach( array_keys( $files ) as $path )
+		$rsKept[] = $folder. '/'. $path;
+
+foreach( array_keys( $undotted( $rsLive ) ) as $path )
+	$rsKept[] = 'live/'. $path;
+
+check( 'no file is in the folder of the data but the ones of the archive', array_values( array_diff( array_keys( $undotted( themeTree( $rsData ) ) ), $rsKept ) ) === [] && array_values( array_diff( $rsKept, array_keys( $undotted( themeTree( $rsData ) ) ) ) ) === [] );
+
+[ $status, $open ] = $panelOf( $rs );
+$refreshed = Theme::refresh( $rs, true );
+check( 'the workbench after the restore builds nothing different: its check finds no build to make, a build it is asked for says the bytes of the archive, and the panel names the theme and no problem',
+	$status === 200 && $open['theme']['key'] === 'rs-a' && $open['report']['problem'] === null && Theme::build( $rs, true )['problem'] === null && $rsOutput() === $rsBuilt && Theme::report( $rs )['stamp'] === Theme::stamp( $rs ) && $refreshed === false );
+
+// 3. A dot entry is neither in the archive nor touched by the restore
+check( 'the entries of git are as they were left: what was changed after the backup is changed, what was made after it is there', $bytesOf( $rsData. '/current/.git/HEAD' ) === "changed\n" && $bytesOf( $rsData. '/current/.git/later' ) === "made after\n" && $bytesOf( $rsData. '/current/.git/objects/ab/cdef' ) === 'blob' );
+check( 'none of it was a warning', ninoWarnings() === [] );
+
+// 2. An archive made before the working theme: it holds no folder of Theme
+$rb = $restoreSite( 'theme-restore-before' );
+$rbPrivate = ninoSandboxDir( $rb ). '/private';
+$rbData = $rbPrivate. '/data/theme';
+// A project the wizard made: a page of its own, a template of the unit, a style.css with rules, and the unit of the feature, which the dialog of the conversion is made from
+copy( dirname( __DIR__ ). '/install/manifest.php', $features. '/Theme/install/manifest.php' );
+themeCopy( dirname( __DIR__ ). '/install/templates', $features. '/Theme/install/templates' );
+\Nino\Filesystem::putFileContent( $rb, '/config.php', array_merge( (array) \Nino\Filesystem::getFileContent( $rb, '/config.php', [] ), [ '/nino/http/routes' => [ 'GET://about' => [ 'uri' => '/about', 'body' => '[template /templates/page-home]' ] ] ] ) );
+\Nino\Filesystem::putFileContent( $rb, '/templates/page-home.tpl', "<main>mine</main>\n" );
+\Nino\Filesystem::putFileContent( $rb, '/assets/style.css', "body { color: red; }\n" );
+themeRestart( $rb );
+\Nino\Modules\Design::restore( $rb, [ 'color-1' => '#336699' ] );
+$rbOffer = Theme::offer( $rb );
+$rbBrand = $bytesOf( $rbPrivate. '/assets/brand.css' );
+check( 'a project with a page and no working theme is offered the conversion, has a stylesheet of the brand and no folder of Theme', is_array( $rbOffer ) === true && in_array( 'page-home', $rbOffer['replaces'], true ) === true && $rbBrand !== null && file_exists( $rbData ) === false && Theme::working( $rb ) === false );
+
+$rbId = \Nino\Modules\Backups::now( $rb );
+$rbMade = themePut( $rb, themeFiles( 'rb-a', '1.0.0', 'A' ) );
+$rbWith = $bytesOf( $rbPrivate. '/assets/brand.css' );
+check( 'a working theme made after the backup is a theme website with a stylesheet of its own and a brand that is not the one of the archive', is_string( $rbId ) === true && $rbMade['problem'] === null && Theme::isTheme( $rb ) === true && is_file( $rbPrivate. '/assets/theme.css' ) === true && $rbWith !== $rbBrand && Theme::offer( $rb ) === null );
+
+[ $status, $answer ] = $restoreOf( $rb, (string) $rbId );
+check( 'the restore answers 200 for the archive', $status === 200 && $answer['ok'] === true && $answer['restoredDate'] === $rbId );
+check( 'there is no working theme after it: no theme.json, no folder of the working theme, no built looks and no report', Theme::isTheme( $rb ) === false && is_dir( $rbData. '/current' ) === false && is_file( $rbData. '/live/looks.php' ) === false && is_file( $rbData. '/live/report.php' ) === false );
+check( 'the project is not a theme website: nothing claims a theme, the stylesheet of the theme is gone from assets, and the stylesheet of the brand is the one of the archive', Theme::working( $rb ) === false && Theme::refresh( $rb, true ) === false && Theme::report( $rb ) === [] && is_file( $rbPrivate. '/assets/theme.css' ) === false
+	&& $bytesOf( $rbPrivate. '/assets/brand.css' ) === $rbBrand );
+[ $status, $open ] = $panelOf( $rb );
+check( 'the panel says there is no theme and offers the conversion as it did before the working theme was made, with no stopped conversion in it', $status === 200 && $open['theme'] === null && $open['report'] === null && $open['convert'] === $rbOffer && Theme::offer( $rb ) === $rbOffer && array_key_exists( 'stopped', $open['convert'] ) === true && $open['convert']['stopped'] === null );
+check( 'the template and the style.css of the project are those of the archive', $bytesOf( $rbPrivate. '/templates/page-home.tpl' ) === "<main>mine</main>\n" && $bytesOf( $rbPrivate. '/assets/style.css' ) === "body { color: red; }\n" );
+unlink( $features. '/Theme/install/manifest.php' );
+themeRemove( $features. '/Theme/install/templates' );
+check( 'none of it was a warning', ninoWarnings() === [] );
+
+// 4. The marker of an unfinished change goes with the archive: it comes back with one that holds it and goes with one that does not
+$marked = $restoreSite( 'theme-restore-marked' );
+$markedPrivate = ninoSandboxDir( $marked ). '/private';
+$markedFile = $markedPrivate. '/data/theme/unfinished.php';
+$markedMade = themePut( $marked, themeFiles( 'mk-a', '1.0.0', 'A' ) );
+Store::mark( $marked, true );
+$markedBytes = $bytesOf( $markedFile );
+$markedId = \Nino\Modules\Backups::now( $marked );
+Store::mark( $marked, false );
+check( 'the marker is there when the backup is made and taken away after it', $markedMade['problem'] === null && $markedBytes !== null && is_string( $markedId ) === true && is_file( $markedFile ) === false && Store::unfinished( $marked ) === false );
+[ $status, $answer ] = $restoreOf( $marked, (string) $markedId );
+[ $statusOpen, $open ] = $panelOf( $marked );
+check( 'an archive that holds the marker brings it back: the file is as it was, the build refuses, and the panel names the unfinished change', $status === 200 && Store::unfinished( $marked ) === true && $bytesOf( $markedFile ) === $markedBytes && Theme::build( $marked, true )['problem']['code'] === 'unfinished'
+	&& $statusOpen === 200 && $open['report']['problem']['code'] === 'unfinished' && $open['theme']['key'] === 'mk-a' );
+
+$clear = $restoreSite( 'theme-restore-clear' );
+$clearPrivate = ninoSandboxDir( $clear ). '/private';
+$clearFile = $clearPrivate. '/data/theme/unfinished.php';
+$clearMade = themePut( $clear, themeFiles( 'ck-a', '1.0.0', 'A' ) );
+$clearId = \Nino\Modules\Backups::now( $clear );
+Store::mark( $clear, true );
+check( 'the marker is there after the backup that does not hold it', $clearMade['problem'] === null && is_string( $clearId ) === true && is_file( $clearFile ) === true && Store::unfinished( $clear ) === true );
+[ $status, $answer ] = $restoreOf( $clear, (string) $clearId );
+[ $statusOpen, $open ] = $panelOf( $clear );
+check( 'an archive that does not hold the marker takes it away: the file is gone, the working theme builds, and the panel names no problem', $status === 200 && Store::unfinished( $clear ) === false && is_file( $clearFile ) === false && Theme::build( $clear, true )['problem'] === null
+	&& $statusOpen === 200 && $open['report']['problem'] === null && $open['theme']['key'] === 'ck-a' );
+check( 'none of it was a warning', ninoWarnings() === [] );
 
 
 ninoDone( $appData );

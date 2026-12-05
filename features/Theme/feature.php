@@ -125,7 +125,9 @@ return [
 	'version'			=> '1.0.0',
 	'nino'				=> '^2.0',					// the kernel with the form of a theme in \Nino\Packages and the looks of the components
 	'requires'		=> [ 'basis', 'design' ],
-	// The working theme, the themes of the project and what is built from them; a backup carries the folder whole
+	// The working theme, the themes of the project and what is built from them; a backup carries the folder but its dot entries (.git and the like), and a restore leaves those where they are. Theme registers no callback for a backup or a restore: the
+	// restore of the kernel puts private/data/theme/ back from the archive - every folder whole - and removes what was made after it, and a feature that has such a callback is left out
+	// of that removal, so it would have to do it itself
 	'data'				=> [ '/data/theme' ],
 	'settings'		=> [],
 ];
