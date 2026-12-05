@@ -1564,6 +1564,10 @@ $refused = [
 	'a package that is no slug' => [ [ 'crm-probe/slug' => [ \Nino\Modules\CrmProbe\Domain::class, 'apiRead' ] ], [ 'package' => 'Crm Probe' ] ],
 	'an option nobody knows' => [ [ 'crm-probe/option' => [ \Nino\Modules\CrmProbe\Domain::class, 'apiRead' ] ], [ 'package' => 'crm-probe', 'wide' => true ] ],
 	'a file action that is none of the list' => [ [ 'crm-probe/file' => [ \Nino\Modules\CrmProbe\Domain::class, 'apiRead' ] ], [ 'package' => 'crm-probe', 'files' => [ 'crm-probe/other' ] ] ],
+	'a read that is none of the list' => [ [ 'crm-probe/seen' => [ \Nino\Modules\CrmProbe\Domain::class, 'apiRead' ] ], [ 'package' => 'crm-probe', 'reads' => [ 'crm-probe/other' ] ] ],
+	'reads that are no list' => [ [ 'crm-probe/seen' => [ \Nino\Modules\CrmProbe\Domain::class, 'apiRead' ] ], [ 'package' => 'crm-probe', 'reads' => 'crm-probe/seen' ] ],
+	'a read that is no text' => [ [ 'crm-probe/seen' => [ \Nino\Modules\CrmProbe\Domain::class, 'apiRead' ] ], [ 'package' => 'crm-probe', 'reads' => [ 7 ] ] ],
+	'an action a package of the same name has that writes, as a read' => [ [ 'crm-probe/write' => [ \Nino\Modules\CrmProbe\Domain::class, 'apiWrite' ] ], [ 'package' => 'crm-probe', 'reads' => [ 'crm-probe/write' ] ] ],
 	'a feature that is no slug' => [ [ 'crm-probe/needs' => [ \Nino\Modules\CrmProbe\Domain::class, 'apiRead' ] ], [ 'package' => 'crm-probe', 'needs' => 'Not A Slug' ] ],
 ];
 

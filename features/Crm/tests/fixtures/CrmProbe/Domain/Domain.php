@@ -26,7 +26,7 @@ namespace Nino\Modules\CrmProbe {
 			\Nino\Modules\Crm\Records::addKind( $appData, [ 'package' => 'crm-probe', 'kind' => 'probe-revoke', 'parent' => 'probe-agree', 'logbook' => 'probe-revoked' ] );
 			\Nino\Modules\Crm\Records::addKind( $appData, [ 'package' => 'crm-probe', 'kind' => 'probe-visit', 'foreign' => true ] );
 
-			\Nino\Modules\Crm\Api::add( $appData, [ 'crm-probe/read' => [ self::class, 'apiRead' ], 'crm-probe/write' => [ self::class, 'apiWrite' ], 'crm-probe/open' => [ self::class, 'apiOpen' ] ], [ 'package' => 'crm-probe' ] );
+			\Nino\Modules\Crm\Api::add( $appData, [ 'crm-probe/read' => [ self::class, 'apiRead' ], 'crm-probe/write' => [ self::class, 'apiWrite' ], 'crm-probe/open' => [ self::class, 'apiOpen' ] ], [ 'package' => 'crm-probe', 'reads' => [ 'crm-probe/read' ] ] );
 			\Nino\Modules\Crm\Api::add( $appData, [ 'crm-probe/upload' => [ self::class, 'apiUpload' ] ], [ 'package' => 'crm-probe', 'files' => [ 'crm-probe/upload' ] ] );
 			\Nino\Modules\Crm\Api::add( $appData, [ 'crm-probe/needy' => [ self::class, 'apiRead' ] ], [ 'package' => 'crm-probe', 'needs' => 'crm-probe-absent' ] );
 
@@ -229,7 +229,8 @@ namespace Nino\Modules\CrmProbe {
 		 */
 		public static function apiRead( array &$appData, array &$request ): void {
 
-			if( \Nino\Admin\Admin::guardPerm( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
+			// The question of a package that reads: the guard of the endpoint, which writes nothing. The guard of the workbench (Admin::guardPerm()) merges the base texts into the project after an update and writes a line of the log for a login, so an action that asks it is no read
+			if( \Nino\Modules\Crm\Values::permit( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
 				return;
 
 			\Nino\Http::ok( $request, [ 'data' => \Nino\Admin\Admin::postData(), 'post' => array_keys( $_POST ) ] );
@@ -253,6 +254,25 @@ namespace Nino\Modules\CrmProbe {
 				\Nino\Http::fail( $request, 409, 'the probe refuses', 'crm_probe_refused' );
 				return;
 			}
+
+			// A package that writes and then fails: the answer of the server, or an exception that nothing in the action catches
+			if( ( \Nino\Admin\Admin::postData()['fail'] ?? false ) === 'server' ) {
+				\Nino\Http::fail( $request, 500, 'the probe failed after it wrote', 'crm_probe_failed' );
+				return;
+			}
+
+			if( ( \Nino\Admin\Admin::postData()['fail'] ?? false ) === 'throw' )
+				throw new \RuntimeException( 'the probe fails after it wrote' );
+
+			// A package that writes and then raises a warning of php: the runtime of the kernel ends the process with exit() in the middle of the action, and nothing after the call of the action is run
+			if( ( \Nino\Admin\Admin::postData()['fail'] ?? false ) === 'warn' ) {
+				$none = [];
+				$never = $none['nothing'];
+			}
+
+			// A package that draws a page of the site after it wrote and before it answers: the suite names what draws it in app data
+			if( is_callable( $appData['./crm-probe/between'] ?? null ) === true )
+				$appData['./crm-probe/between']();
 
 			\Nino\Http::ok( $request, [ 'done' => true ] );
 		}

@@ -89,7 +89,7 @@ namespace Nino\Modules {
 			\Nino\Modules\Crm\Records::addKind( $appData, $package + [ 'kind' => Consent::KIND, 'thing' => '', 'purposes' => Consent::PURPOSES, 'logbook' => 'consent-given' ] );
 			\Nino\Modules\Crm\Records::addKind( $appData, $package + [ 'kind' => Consent::REVOCATION, 'thing' => '', 'purposes' => [], 'parent' => Consent::KIND, 'logbook' => 'consent-revoked' ] );
 
-			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmPortal\Accounts\Api::actions(), $package );
+			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmPortal\Accounts\Api::actions(), $package + [ 'reads' => [ 'crm-portal/accounts', 'crm-portal/unlinked', 'crm-portal/records', 'crm-portal/activity' ] ] );
 
 			// What goes with a client that is deleted, and with the test phase
 			\Nino\Modules\Crm\Erasure::add( $appData, $package + [ 'key' => Erasure::KEY, 'count' => [ Erasure::class, 'count' ], 'gather' => [ Erasure::class, 'gather' ], 'rows' => [ Erasure::class, 'rows' ], 'finish' => [ Erasure::class, 'finish' ], 'perm' => Accounts::LINK_PERM ] );

@@ -106,7 +106,7 @@ namespace Nino\Modules {
 			\Nino\Modules\Crm\Notifications::add( $appData, $package + [ 'key' => 'mediareview_owner', 'rank' => 720, 'read' => [ self::class, 'readOwner' ], 'write' => [ self::class, 'writeOwner' ] ] );
 			\Nino\Modules\Crm\Notifications::add( $appData, $package + [ 'key' => 'mediareview_members', 'rank' => 730, 'read' => [ self::class, 'readMembers' ], 'write' => [ self::class, 'writeMembers' ] ] );
 
-			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmMediareview\Comments\Api::actions() + \Nino\Modules\CrmMediareview\Approval\Api::actions(), $package );
+			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmMediareview\Comments\Api::actions() + \Nino\Modules\CrmMediareview\Approval\Api::actions(), $package + [ 'reads' => [ 'crm-mediareview/comments', 'crm-mediareview/approvals' ] ] );
 
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Overview::HOOK, [ Overview::class, 'callbackOverview' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::FIGURES, [ Overview::class, 'callbackFigures' ] );

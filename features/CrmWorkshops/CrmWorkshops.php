@@ -59,7 +59,7 @@ namespace Nino\Modules {
 			$package = [ 'package' => self::KEY ];
 
 			\Nino\Modules\Crm\Db::addSchema( $appData, $package + [ 'version' => 1, 'tables' => self::TABLES, 'file' => __DIR__. '/schema.php' ] );
-			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmWorkshops\Api::actions(), $package + [ 'files' => \Nino\Modules\CrmWorkshops\Api::FILE_ACTIONS ] );
+			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmWorkshops\Api::actions(), $package + [ 'files' => \Nino\Modules\CrmWorkshops\Api::FILE_ACTIONS, 'reads' => [ 'crm-workshops/messages', 'crm-workshops/message', 'crm-workshops/checkin-list', 'crm-workshops/checkin-lookup', 'crm-workshops/cron' ] ] );
 			\Nino\Modules\Crm\Logbook::addKinds( $appData, \Nino\Modules\CrmWorkshops\Journal::kinds(), $package );
 			\Nino\Modules\Crm\Mail::addWords( $appData, '/feature/'. self::KEY. '/', $package );
 

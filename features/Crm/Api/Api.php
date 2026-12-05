@@ -11,9 +11,14 @@ namespace Nino\Modules\Crm {
 	 *				puts back what stood there, and a method reads it with Values::posted(). A method asks Values::permit() first.
 	 *
 	 *				The table of the actions is entered, not written here: the core enters its own in init() and a package enters the actions it owns with add() - a map action => [ class, method ] and
-	 *				the options package (the key of the feature: an action is named by it, <key>/<name>, or by a name that begins with <key>-), files (the actions that take a multipart file) and needs (the key of
-	 *				one feature that has to be on, else the 409 <key>_off; a second feature is the action's own to ask). No other option is there: an option that is none is refused, with a warning, and none of the actions is entered. A line of the activity
-	 *				log is written by the action itself, with made(): the dispatcher puts it into the log after an answer of 200, and a read writes none.
+	 *				the options package (the key of the feature: an action is named by it, <key>/<name>, or by a name that begins with <key>-), files (the actions that take a multipart file), reads (the actions that only read: they
+	 *				write nothing a visitor of the site could see, whatever they answer) and needs (the key of one feature that has to be on, else the 409 <key>_off; a second feature is the action's own to ask). No other option is there: an option that is none is
+	 *				refused, with a warning, and none of the actions is entered. A line of the activity log is written by the action itself, with made(): the dispatcher puts it into the log after an answer of 200, and a read writes none.
+	 *
+	 *				The page cache of the site: the kernel drops it only after a post below /_admin that went through, and the CRM writes what the site shows - the texts of the company, the elements, the dates - through this endpoint. So the
+	 *				dispatcher drops it (\Nino\Modules\Cache::_invalidate()) after every action that is not entered as a read and was run, whatever it answers - one that answers 409 or 500 may have written before it did - and where php ends in
+	 *				the middle of it, from a function of the shutdown. What is turned away before an action is called (the token, the session, the permission of the endpoint, an action that is none, a body that is none, a feature that is off)
+	 *				drops nothing, and neither does a read. An action that is not said to read is a write: a package that does not name its reads is dropped after every action, which is the safe side.
 	 *
 	 *	@package						Dape/Nino
 	 */
@@ -24,6 +29,10 @@ namespace Nino\Modules\Crm {
 
 		/**	The most nested a body may be: the endpoint takes small objects, never a tree	*/
 		public const int DEPTH = 16;
+
+		/**	The actions of the core that only read: the page cache of the site stands after one of them, and is dropped after any other action of the core that goes through	*/
+		private const array READS = [ 'crm-clients/list', 'crm-clients/get', 'crm-clients/delete-preview', 'crm-projects/list', 'crm-projects/get', 'crm-projects/shares', 'crm-tasks/list', 'crm-tasks/open', 'crm-logbook/list',
+			'crm/settings-get', 'crm/overview', 'crm/notifications', 'crm/status', 'elements/types', 'elements/list', 'elements/get', 'text/keys' ];
 
 		// What the module keeps for the request: the actions entered, the line of the log an action wrote
 		private const string REGISTER = './crm/api/actions';
@@ -51,7 +60,7 @@ namespace Nino\Modules\Crm {
 			// The core's own actions, each action on its own: one that is refused does not take the others with it. They are the core's whatever order the features start in: a package cannot enter a name of them
 			foreach( self::core() as $list )
 				foreach( $list as $action => $target )
-					self::enter( $appData, [ $action => $target ], [ 'package' => self::CORE ] );
+					self::enter( $appData, [ $action => $target ], [ 'package' => self::CORE, 'reads' => in_array( $action, self::READS, true ) === true ? [ $action ] : [] ] );
 		}
 
 		/**
@@ -87,7 +96,7 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		$actions			action => [ class, method ], the method ( array &$appData, array &$request ): void
-		 *	@param		array 		$opts					package (required), files (a list of the actions that take a file) and needs (a key of a feature; none)
+		 *	@param		array 		$opts					package (required), files (a list of the actions that take a file), reads (a list of the actions that only read: the page cache of the site stands after them) and needs (a key of a feature; none)
 		 *
 		 *	@return 	bool											false, with a warning, where an action is refused - a name that is none, one that is not the package's, one another package has, a package that is not on or is the core's - and none of the list is entered then
 		 */
@@ -130,9 +139,11 @@ namespace Nino\Modules\Crm {
 
 			$package = $opts['package'] ?? null;
 			$files = $opts['files'] ?? [];
+			$reads = $opts['reads'] ?? [];
 			$needs = $opts['needs'] ?? '';
 
-			if( array_diff( array_keys( $opts ), [ 'package', 'files', 'needs' ] ) !== [] || Register::word( $package ) === false || is_array( $files ) === false || array_filter( $files, static fn( mixed $file ): bool => is_string( $file ) === false ) !== []
+			if( array_diff( array_keys( $opts ), [ 'package', 'files', 'reads', 'needs' ] ) !== [] || Register::word( $package ) === false || is_array( $files ) === false || array_filter( $files, static fn( mixed $file ): bool => is_string( $file ) === false ) !== []
+				|| is_array( $reads ) === false || array_filter( $reads, static fn( mixed $read ): bool => is_string( $read ) === false ) !== [] || array_diff( $reads, array_keys( $actions ) ) !== []
 				|| is_string( $needs ) === false || ( $needs !== '' && Register::word( $needs ) === false ) || array_diff( $files, array_keys( $actions ) ) !== [] ) {
 
 				trigger_error( 'Crm: the actions of a package were refused (options)', E_USER_WARNING );
@@ -143,12 +154,12 @@ namespace Nino\Modules\Crm {
 			$list = [];
 
 			foreach( $actions as $action => $target )
-				$list[] = [ 'action' => (string) $action, 'target' => $target, 'package' => $package, 'files' => in_array( $action, $files, true ), 'needs' => $needs ];
+				$list[] = [ 'action' => (string) $action, 'target' => $target, 'package' => $package, 'files' => in_array( $action, $files, true ), 'reads' => in_array( $action, $reads, true ), 'needs' => $needs ];
 
 			return Register::add( $appData, self::REGISTER, 'actions', $list, [
 				'id' => 'action',
 				'idRule' => self::NAME,
-				'fields' => [ 'target' => Register::REQUIRED, 'package' => Register::REQUIRED, 'files' => false, 'needs' => '' ],
+				'fields' => [ 'target' => Register::REQUIRED, 'package' => Register::REQUIRED, 'files' => false, 'reads' => false, 'needs' => '' ],
 				'rules' => [ 'target' => static function( mixed $target ) use ( &$appData ): bool { return Register::callable( $appData, $target, 2, [ 0, 1 ] ); } ],
 				'refuse' => static function( array $spec ): string {
 
@@ -162,7 +173,7 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											action => target, package, panel, files, needs
+		 *	@return 	array											action => target, package, panel, files, reads, needs
 		 */
 		public static function actions( array &$appData ): array {
 
@@ -381,9 +392,28 @@ namespace Nino\Modules\Crm {
 			$_POST['data'] = json_encode( is_array( $body['data'] ?? null ) === true ? $body['data'] : [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR );
 			unset( $appData[self::MADE] );
 
+			// An action that is not a read is run with a way out that is the last one: where php ends in the middle of it (a warning, a fatal, the limit of the time - Runtime::handleError() and handleShutdown() end the process with exit()), the
+			// line after the call is never reached, and a write that was made stands behind a cache that still holds the old page. A function of the shutdown drops it then, and only then: $keep holds the app data until the drop was made on
+			// the normal way, and is none after it. It holds nothing longer than that: the connection to the database is in the app data, and a process that serves more than one request (the suites do) would keep it open
+			// (measured with a process of its own that wrote and raised a warning: the next visitor was given the page that was stored before the write)
+			$drops = ( $actions[$action]['reads'] ?? false ) !== true;
+			$keep = $drops === true ? [ &$appData ] : null;
+
+			if( $drops === true )
+				register_shutdown_function( static function() use ( &$keep ): void {
+					self::drop( $keep );
+				} );
+
 			try {
 				[ $class, $method ] = $actions[$action]['target'];
 				$class::{$method}( $appData, $request );
+			}
+			catch( \Throwable $e ) {
+
+				// An action that ends in an exception may have written before it did
+				self::drop( $keep );
+
+				throw $e;
 			}
 			finally {
 				$_POST = $posted;
@@ -393,6 +423,31 @@ namespace Nino\Modules\Crm {
 
 			if( self::status( $request ) === 200 && $line !== '' )
 				Values::log( $appData, $line );
+
+			self::drop( $keep );
+		}
+
+		/**
+		 *	Drop the page cache of the site after an action that may have changed what the site shows. The kernel drops it only after a post below /_admin that answered 200 (\Nino\Modules\Cache::callbackOutput()), and what the CRM writes
+		 *	through this endpoint - the texts of the company, the elements, the dates - reaches the site through the same pages: without this the site shows the old state until the pages run out, an hour by default. An action that is
+		 *	entered as a read leaves the cache as it is, since the surface reads all the time and a cache that every read drops stores nothing. Every other action that was run drops it, whatever it answers: one that answers 409 or
+		 *	500 may have written before it did (a date that was saved and could not be read back, a step of a deletion that stopped after the database), and the status says nothing of what stands behind it. Only what is turned away
+		 *	before an action is called leaves it (the token, the session, the permission of the endpoint, an action that is none, a body that is none, a feature that is off). Once for a request: the normal way and the function of the
+		 *	shutdown share $keep, and what has dropped has emptied it
+		 *
+		 *	@param		array|null	&$keep				The app data of the request, as the only element of a list; none where the cache was dropped for the request already, or the action is a read
+		 *	@param-out		null		$keep				Empty after the call: what has dropped is not dropped a second time
+		 *
+		 *	@return 	void
+		 */
+		private static function drop( ?array &$keep ): void {
+
+			if( $keep === null )
+				return;
+
+			$appData = &$keep[0];
+			$keep = null;
+			\Nino\Modules\Cache::_invalidate( $appData );
 		}
 
 		/**

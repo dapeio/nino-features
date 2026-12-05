@@ -35,6 +35,9 @@ namespace Nino\Modules {
 			\Nino\Feature::shortcode( $appData, 'mail-head', [ self::class, 'doShortcodeMailHead' ], false );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/view', [ self::class, 'callbackView' ] );
 
+			// Where the files of the CRM ask for the page of the portal a link to a file leads to, this package is the portal that answers: the page the suite names in app data, none where it names none
+			\Nino\Callbacks::registerCallback( $appData, '/crm-files/page', [ self::class, 'callbackPage' ] );
+
 			// A package that answers a host of its own turns a request away, or moves it, with the two calls of Hosts: the suite names which in app data
 			if( is_string( $appData['./crm-probe/hosts'] ?? null ) === true )
 				\Nino\Callbacks::registerCallback( $appData, '/nino/http/request', [ self::class, 'callbackRequest' ] );
@@ -172,6 +175,19 @@ namespace Nino\Modules {
 			$ask['packages']['crm-probe'] = [ 'next' => 7 ];
 			$ask['packages']['Bad Key'] = [ 'x' => 1 ];
 			$ask['packages']['crm-text'] = 'no list';
+		}
+
+		/**
+		 *	@param		array 		&$appData
+		 *	@param		mixed			&$asked
+		 *
+		 *	@return 	mixed
+		 */
+		public static function callbackPage( array &$appData, mixed &$asked ): mixed {
+
+			$asked['page'] = (string) ( $appData['./crm-probe/page'] ?? '' );
+
+			return $asked;
 		}
 	}
 }

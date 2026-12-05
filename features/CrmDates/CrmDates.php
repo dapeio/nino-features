@@ -51,7 +51,7 @@ namespace Nino\Modules {
 
 			$package = [ 'package' => self::KEY ];
 
-			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmDates\Api::actions(), $package );
+			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmDates\Api::actions(), $package + [ 'reads' => [ 'crm-dates/list', 'crm-dates/get' ] ] );
 
 			\Nino\Modules\Crm\Db::addSchema( $appData, $package + [ 'version' => 1, 'tables' => [ \Nino\Modules\CrmDates\Dates::TABLE ], 'file' => __DIR__. '/schema.php' ] );
 

@@ -117,7 +117,7 @@ namespace Nino\Modules {
 			// The surface opens and plays the files, and a client of the portal downloads and uploads them: while the site is in maintenance the routes of Files answer a request that is one of the CRM (a folder of the group of a client) and no other
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response', [ Open::class, 'callbackResponse' ], 0 );
 
-			\Nino\Modules\Crm\Api::add( $appData, Browser::actions( $portal ) + Project::actions() + Uploads::actions(), $package + [ 'files' => [ 'crm-files/upload' ] ] );
+			\Nino\Modules\Crm\Api::add( $appData, Browser::actions( $portal ) + Project::actions() + Uploads::actions(), $package + [ 'files' => [ 'crm-files/upload' ], 'reads' => array_merge( [ 'crm-files/tree', 'crm-files/list', 'crm-files/read', 'crm-files/zip', 'crm-files/project', 'crm-files/overview', 'crm-files/uploads' ], $portal === true ? [ 'crm-files/share' ] : [] ) ] );
 
 			\Nino\Callbacks::registerCallback( $appData, '/crm/project/added', [ Folders::class, 'callbackAdded' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/project/removed', [ Folders::class, 'callbackRemoved' ] );
