@@ -385,10 +385,14 @@ namespace Nino\Modules {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$template			The link, as the bundle's shortcode has it
+		 *	@param		string		$bundle				The bundle the link is written for, as the kernel names it; the link of any bundle but the site's stylesheet is left as it is
 		 *
 		 *	@return 	string
 		 */
-		public static function previewCss( array &$appData, string $template ): string {
+		public static function previewCss( array &$appData, string $template, string $bundle ): string {
+
+			if( $bundle !== self::BUNDLE )
+				return $template;
 
 			$plain = str_contains( $template, '[[filename]]' ) === true ? $template : ( str_starts_with( $template, (string) strstr( self::PREVIEW_STYLE, '[[css]]', true ) ) === true ? self::$_link : null );
 
@@ -414,11 +418,11 @@ namespace Nino\Modules {
 				if( \Nino\Filesystem::path( $appData, $file ) === $own )
 					$named = $file;
 
-			$bundle = \Nino\Modules\Assets::stylesheet( $appData, self::BUNDLE, [ $named => $css ] );
+			$built = \Nino\Modules\Assets::stylesheet( $appData, self::BUNDLE, [ $named => $css ] );
 			$appData['/nino/html/assets'][self::BUNDLE] = $list;
 
 			// A style element ends at the first closing tag in it, so none may stand in the text
-			return $bundle === '' ? $plain : strtr( self::PREVIEW_STYLE, [ '[[css]]' => str_replace( '</', '<\\/', $bundle ) ] );
+			return $built === '' ? $plain : strtr( self::PREVIEW_STYLE, [ '[[css]]' => str_replace( '</', '<\\/', $built ) ] );
 		}
 
 		/**

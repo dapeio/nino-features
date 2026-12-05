@@ -784,6 +784,15 @@ check( 'the page without the token has the link to the stored bundle and the sto
 	str_contains( $plain, '<link rel="stylesheet"' ) === true && str_contains( $plain, 'data-nino-design-preview' ) === false && (string) file_get_contents( $publicFile ) === $publicBefore && designLast( $publicBefore, '--brand-color-1' ) === '#9a4b1d'
 	&& str_contains( $publicBefore, '#112233' ) === false && str_contains( (string) file_get_contents( $brandFile ), '#112233' ) === false );
 check( 'and the page without the token, asked for after the page with it in the same process, has the link: the draft does not stay in the template of the bundle', str_contains( $visit( '' ), '<link rel="stylesheet"' ) === true && str_contains( $visit( 'x=1' ), 'data-nino-design-preview' ) === false );
+// A page that links the stylesheet of the site and a bundle of its own - the portal of a feature: the draft takes the place of the first link, and the second keeps its link
+\Nino\Filesystem::putFileContent( $site, '/assets/portal.css', '.portal-rule { margin: 3px; }' );
+$site['/nino/html/assets']['/.cache/portal.css'] = [ '/assets/portal.css' ];
+ninoVisit( $site, '/?'. \Nino\Preview::QUERY. '='. $token );
+$twoLinks = (string) \Nino\Modules\Assets::doShortcode( $site, [ '/.cache/style.css' ] ). (string) \Nino\Modules\Assets::doShortcode( $site, [ '/.cache/portal.css' ] );
+check( 'a page with a second bundle has the draft in place of the link to the stylesheet of the site, once, and the link to the second bundle as it is',
+	substr_count( $twoLinks, '<style data-nino-design-preview>' ) === 1 && str_contains( $twoLinks, '#112233' ) === true && substr_count( $twoLinks, '<link rel="stylesheet" href="' ) === 1 && str_contains( $twoLinks, '/.cache/portal.css?v=' ) === true );
+ninoVisit( $site, '/' );
+
 check( 'a request that holds a draft is a preview request of the kernel: not to be kept and not to be indexed', ( ninoVisit( $site, '/?'. \Nino\Preview::QUERY. '='. $token )['/nino/http/response']['header']['X-Robots-Tag'] ?? '' ) === 'noindex' && ( ninoVisit( $site, '/' )['/nino/http/response']['header']['X-Robots-Tag'] ?? '' ) !== 'noindex' );
 
 // Whose the token is: the session's, the account's, and the right is asked of the request

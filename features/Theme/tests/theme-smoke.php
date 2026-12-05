@@ -933,6 +933,13 @@ $drawn = (string) \Nino\Modules\Assets::doShortcode( $site, [ '/.cache/style.css
 check( 'a request that asks for the draft with its token has it in a style element of its own in place of the stylesheet of the theme: the draft, the stylesheet of the project, and not the theme that is built',
 	str_contains( $drawn, '<style data-nino-theme-preview>' ) === true && str_contains( $drawn, 'padding: 77px' ) === true && str_contains( $drawn, '.site-rule' ) === true && str_contains( $drawn, '.probe-box { padding: var(--probe-box-gap); }' ) === false );
 check( 'the bundle the visitors have is not touched by it', (string) file_get_contents( \Nino\Filesystem::path( $site, '/.cache/style.css' ) ) === $deliveredBefore );
+
+// A page that links the stylesheet of the site and a bundle of its own - the portal of a feature: the draft takes the place of the first link, and the second keeps its link
+\Nino\Filesystem::putFileContent( $site, '/assets/portal.css', '.portal-rule { margin: 3px; }' );
+$site['/nino/html/assets']['/.cache/portal.css'] = [ '/assets/portal.css' ];
+$twoLinks = (string) \Nino\Modules\Assets::doShortcode( $site, [ '/.cache/style.css' ] ). (string) \Nino\Modules\Assets::doShortcode( $site, [ '/.cache/portal.css' ] );
+check( 'a page with a second bundle has the draft in place of the link to the stylesheet of the site, once, and the link to the second bundle as it is',
+	substr_count( $twoLinks, '<style data-nino-theme-preview>' ) === 1 && str_contains( $twoLinks, 'padding: 77px' ) === true && substr_count( $twoLinks, '<link rel="stylesheet" href="' ) === 1 && str_contains( $twoLinks, '/.cache/portal.css?v=' ) === true );
 ninoVisit( $site, '/' );
 check( 'the next request that asks for none has the link', str_contains( (string) \Nino\Modules\Assets::doShortcode( $site, [ '/.cache/style.css' ] ), '<link rel="stylesheet"' ) === true );
 

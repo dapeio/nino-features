@@ -82,8 +82,8 @@ return [
 				'de_DE' => 'Baut die Ausgabe für ein angemeldetes Konto in der Werkstatt, wo der Ordner sich änderte, und einmal für einen Besucher, wo die Ausgabe fehlt; zeichnet eine Seite mit dem Entwurf einer Vorschau.',
 			],
 			'/nino/shortcodes/assets/output/css' => [
-				'en_US' => 'Answers the link to the stylesheet bundle of a request that holds a draft with the bundle built in memory, and leaves the template of any other feature\'s draft as it is.',
-				'de_DE' => 'Beantwortet den Verweis auf das Stylesheet-Bündel einer Anfrage mit Entwurf mit dem im Speicher gebauten Bündel und lässt die Vorlage des Entwurfs eines anderen Features, wie sie ist.',
+				'en_US' => 'Answers the link to /.cache/style.css of a request with a draft with the bundle built in memory; a link to another bundle and the draft of another feature stay as they are.',
+				'de_DE' => 'Beantwortet den Verweis auf /.cache/style.css einer Anfrage mit Entwurf mit dem im Speicher gebauten Bündel; ein Verweis auf ein anderes Bündel und der Entwurf eines anderen Features bleiben.',
 			],
 		],
 		'install' => [

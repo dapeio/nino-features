@@ -49,8 +49,8 @@ return [
 				'de_DE' => 'Zeichnet eine Seite mit dem Entwurf des Panels statt des Stylesheets der Marke oder dem Entwurf des eigenen CSS statt des Stylesheets des Projekts, für Sitzung und Konto, die sein Token halten.',
 			],
 			'/nino/shortcodes/assets/output/css' => [
-				'en_US' => 'Answers the link to the stylesheet bundle of a request that holds a draft with the bundle built in memory, and leaves the template of any other feature\'s draft as it is.',
-				'de_DE' => 'Beantwortet den Verweis auf das Stylesheet-Bündel einer Anfrage mit Entwurf mit dem im Speicher gebauten Bündel und lässt die Vorlage des Entwurfs eines anderen Features, wie sie ist.',
+				'en_US' => 'Answers the link to /.cache/style.css of a request with a draft with the bundle built in memory; a link to another bundle and the draft of another feature stay as they are.',
+				'de_DE' => 'Beantwortet den Verweis auf /.cache/style.css einer Anfrage mit Entwurf mit dem im Speicher gebauten Bündel; ein Verweis auf ein anderes Bündel und der Entwurf eines anderen Features bleiben.',
 			],
 			'/nino/admin/restore' => [
 				'en_US' => 'Puts the values of the archive back itself and builds the stylesheet where the archive holds one; its file leaves the folder the kernel copies, and an archive with none leaves none.',
