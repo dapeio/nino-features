@@ -496,6 +496,8 @@ namespace Nino\Modules {
 		 *	<staging>/data/design/design.json. An archive that has none, or one that holds no map, has no value. The staged file is taken out of the staging,
 		 *	so that the kernel puts back nothing of it, and the stylesheet is built here from what the project holds then: of the same moment
 		 *	as the values, and gone where there is no value, in a second in which the kernel leaves files that were written in it where they are.
+		 *	An archive that holds no stylesheet is of a project that had none of the brand, whatever values it holds (values that write no stylesheet are saved without one): the live stylesheet is taken away and none is built, because
+		 *	the suggestion that a build would ask for is the one of the theme that is the working theme, not of the project as the archive holds it
 		 *	Where the values could not be put back it throws and leaves the staged file in place. The lock of the stylesheet is taken at the end and held
 		 *	to the end of the request, so that a save of another session waits for the kernel's copy of the archive
 		 *
@@ -521,8 +523,10 @@ namespace Nino\Modules {
 					$values = self::read( $appData, $read );
 			}
 
+			$sheet = is_file( (string) ( $args['staging'] ?? '' ). self::SHEET ) === true;
+
 			// The staged file is taken out only after the values are written: where they are not, it stays for the kernel to copy, and the kernel names the feature
-			if( self::restore( $appData, $values ) === false )
+			if( ( $sheet === true ? self::restore( $appData, $values ) : self::_put( $appData, $values ) ) === false )
 				throw new \RuntimeException( 'the values of the archive could not be put back' );
 
 			if( is_file( $staged ) === true )
@@ -537,6 +541,12 @@ namespace Nino\Modules {
 				the same request releases it. Not the way out: taking assets/brand.css out of the staging, which leaves a font that only the archive
 				has without its @font-face	*/
 			\Nino\Filesystem::lockFile( $appData, self::SHEET );
+
+			if( $sheet === false ) {
+
+				@unlink( \Nino\Filesystem::path( $appData, self::SHEET ) );
+				unset( $appData['./nino/html/cache'] );
+			}
 		}
 
 		/**
@@ -550,6 +560,18 @@ namespace Nino\Modules {
 		 *	@return 	bool											Whether the values were written and the stylesheet built; false, with a warning that names the key, where a value is not one the brand takes
 		 */
 		public static function restore( array &$appData, array $values ): bool {
+			return self::_put( $appData, $values ) === true && self::build( $appData );
+		}
+
+		/**
+		 *	Write values as restore() does, and build nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$values				The values to keep, as values() answers it; only what is set
+		 *
+		 *	@return 	bool											Whether the values were written; false, with a warning that names the key, where a value is not one the brand takes
+		 */
+		private static function _put( array &$appData, array $values ): bool {
 
 			$clean = self::clean( $appData, $values, $values );
 
@@ -558,10 +580,7 @@ namespace Nino\Modules {
 				return false;
 			}
 
-			if( \Nino\Filesystem::putFileContent( $appData, self::VALUES, self::stored( $clean ) ) === false )
-				return false;
-
-			return self::build( $appData );
+			return \Nino\Filesystem::putFileContent( $appData, self::VALUES, self::stored( $clean ) );
 		}
 	}
 

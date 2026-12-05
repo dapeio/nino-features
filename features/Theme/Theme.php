@@ -135,6 +135,7 @@ namespace Nino\Modules {
 			'laid'						=> 'the file of the project cannot be written',
 			'convert_open'		=> 'the state names the backup of a conversion that is not ended, and is not deleted',
 			'convert_mode'		=> 'a conversion stopped and its first backup is gone, and the website is in the maintenance mode: a backup then would hold the mode; end the mode first',
+			'convert_mode_on'	=> 'the website is in the maintenance mode: the backup before the conversion would hold the mode; end the mode first',
 			'nostate'					=> 'there is no state "%s"',
 			'notheme'					=> 'the state "%s" holds no theme, only the values of Design',
 			'changed'					=> 'the working theme was changed meanwhile',
@@ -785,7 +786,7 @@ namespace Nino\Modules {
 		 *
 		 *	One conversion runs at a time (LOCK_CONVERT): the check that none is done, the backup and the change are under it, so a second request finds the project converted and makes no backup.
 		 *	A conversion that began and stopped (Convert::begun()) is ended by a run that makes no backup while the first archive is there - it is named, 'backupKind' first; where it is gone
-		 *	a backup is made with the mode off ('late'), and the run is refused with convert_mode while the mode is on
+		 *	a backup is made with the mode off ('late'), and the run is refused with convert_mode while the mode is on. A first conversion is refused with convert_mode_on while the mode is on, before any backup
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		bool			$maintenance	As activate() takes it
@@ -843,8 +844,8 @@ namespace Nino\Modules {
 				$backup = [ 'problem' => null, 'id' => $begun['backup'], 'lacking' => [] ];
 				$answer['backupKind'] = 'first';
 			}
-			elseif( $begun !== null && self::maintenanceOn( $appData ) === true )
-				return [ 'problem' => [ 'code' => 'convert_mode', 'path' => '', 'params' => [] ] ] + $answer;
+			elseif( self::maintenanceOn( $appData ) === true )
+				return [ 'problem' => [ 'code' => $begun === null ? 'convert_mode_on' : 'convert_mode', 'path' => '', 'params' => [] ] ] + $answer;
 			else {
 
 				// The backup holds none of the locks of this request that it can do without: the lock of the working theme is taken after it
@@ -1606,7 +1607,9 @@ namespace Nino\Modules {
 				return [ 'state' => '', 'maintenance' => null ] + $result;
 			}
 
-			States::prune( $appData );
+			// A change that failed after its first file keeps every state: the one it was to bring back may be among those a prune would drop
+			if( $result['problem'] === null )
+				States::prune( $appData );
 
 			return [ 'state' => $saved['id'], 'maintenance' => $switched ] + $result;
 		}

@@ -927,7 +927,7 @@ check( 'a project the wizard made, with the three features switched on, is no th
 	&& array_intersect_key( $wasTemplates, $unitTemplates ) !== $unitTemplates && strlen( $wasStyle ) > 1000 );
 
 [ $status, $open ] = wsAction( $app, 'theme/open' );
-check( 'the panel offers the conversion: what is replaced is the five templates of the unit, the rules of style.css are named, and it says what the mode is', $status === 200 && $open['theme'] === null && $open['convert'] === [ 'replaces' => $five, 'absent' => [], 'style' => true, 'stopped' => null ] && $open['mode'] === [ 'on' => false, 'may' => true ] );
+check( 'the panel offers the conversion: what is replaced is the five templates of the unit, the rules of style.css are named, and it says what the mode is', $status === 200 && $open['theme'] === null && $open['convert'] === [ 'replaces' => $five, 'absent' => [], 'style' => true, 'stopped' => null ] && $open['mode'] === [ 'on' => false, 'may' => true, 'design' => false ] );
 
 [ $status, $done ] = wsAction( $app, 'theme/convert', [ 'maintenance' => false ] );
 $tree = wsKept( $dir );
@@ -1300,6 +1300,19 @@ check( 'where the first archive of a stopped conversion is gone, the offer says 
 \Nino\Modules\Theme::maintenance( $app, false );
 [ $status, $done ] = wsAction( $app, 'theme/convert', [] );
 check( '...with the mode off a backup is made and the answer says that it holds what the stop left', $status === 200 && $done['backupKind'] === 'late' && $done['converted'] === true );
+
+// A first conversion with the maintenance mode on: a backup made then would hold the mode, and a restore of it would bring the maintenance page back. It is refused before any backup, nothing is changed
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+\Nino\Modules\Theme::maintenance( $app, true );
+$wasTree = wsKept( $dir );
+$wasBackups = glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [];
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+check( 'a first conversion with the maintenance mode on is refused with 409 and the code theme_convert_mode_on: no backup is made, no file is written, no state is saved, the mode stays on', $status === 409 && $done['code'] === 'theme_convert_mode_on' && wsKept( $dir ) === $wasTree
+	&& ( glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [] ) === $wasBackups && \Nino\Modules\Theme\States::ids( $app ) === [] && \Nino\Modules\Theme::maintenanceOn( $app ) === true && \Nino\Modules\Theme::working( $app ) === false );
+\Nino\Modules\Theme::maintenance( $app, false );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+check( '...with the mode off the same website is converted', $status === 200 && $done['converted'] === true && $done['backupKind'] === 'new' );
 
 // A process that is killed in the middle of the templates leaves what the files say, and the panel says it: no theme website, the conversion that stopped and the backup that holds the old one
 $app = $wizardSite( $locales );

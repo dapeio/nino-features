@@ -12,7 +12,7 @@
  *							change - each with Restore, Keep in own themes and Delete, and, while the
  *							website shows the maintenance page, the button that ends it. A hard change
  *							is asked in a dialog that offers the colours, fonts and sizes of the state
- *							(not ticked) and the maintenance mode for the time of the change (ticked, and
+ *							(not ticked, only for an account that may change Design) and the maintenance mode for the time of the change (ticked, and
  *							only for an account that may switch it). The bar of the workbench is told the
  *							mode after every answer that has it, as the panel Maintenance does.
  *
@@ -179,7 +179,9 @@
 		// like any refusal, and the English sentence of the log is not shown
 		if( response !== null && typeof response === 'object' && response.code === 'theme_convert_stopped' && Array.isArray( response.params ) === true && response.params.length >= 2 ) {
 
-			const cause = Nino.adminUi.api.errorText( status, { code : 'theme_'+ response.params[0], params : response.params.slice( 2 ) }, key );
+			// A file of the project that could not be written was written to after the first ones: its words for a refusal before the first file say that nothing was changed. The server sends the
+			// code laid; the sentence of /_admin/error/theme_laid_stopped is composed here from it, and is no code of the server's
+			const cause = Nino.adminUi.api.errorText( status, { code : response.params[0] === 'laid' ? 'theme_laid_stopped' : 'theme_'+ response.params[0], params : response.params.slice( 2 ) }, key );
 
 			sentence = Nino.adminUi.format( t('/_admin/error/theme_convert_stopped'), cause, response.params[1] );
 		}
@@ -260,6 +262,7 @@
 			title		: t('/_admin/theme/restore/title'),
 			message	: Nino.adminUi.format( t('/_admin/theme/restore/message'), when( state.time ) ),
 			mode		: data.mode,
+			design	: data.mode.design === false ? false : undefined,
 			onYes		: function( ticks ) {
 
 				panel.call( 'restore', { id : state.id, stamp : data.stamp, design : ticks.design, maintenance : ticks.maintenance }, function( status, response ) {
@@ -561,8 +564,9 @@
 					}
 
 					tellMode( response.mode );
-					Nino.adminUi.say( t('/_admin/theme/maintenance/ended') );
-					load( holder, panel );
+
+					// The whole panel is drawn anew: the button of a conversion is locked while the mode is on, and is free when it ends
+					panel.reload( function() { Nino.adminUi.say( t('/_admin/theme/maintenance/ended') ) } );
 				} );
 			}, { kind : 'secondary' } ) );
 
@@ -649,7 +653,18 @@
 						offer.appendChild( Nino.adminUi.notice( stopped.there === true ? Nino.adminUi.format( t('/_admin/theme/convert/stopped'), stopped.backup ) : t('/_admin/theme/convert/stopped-gone') ) );
 					else
 						offer.appendChild( Nino.adminUi.hint( t('/_admin/theme/convert/hint') ) );
-					offer.appendChild( Nino.adminUi.button( t('/_admin/theme/convert/button'), function() { convert( data.convert, data.mode, panel ) }, { kind : 'primary' } ) );
+
+					// A first conversion with the maintenance mode on is refused by the server before any backup: the button is locked, and the reason stands behind the (?) at it. A conversion that began is ended
+					// whatever the mode says, so its button stays
+					const locked = data.mode.on === true && ( stopped === null || stopped === undefined );
+					const start = Nino.adminUi.button( t('/_admin/theme/convert/button'), function() { convert( data.convert, data.mode, panel ) }, { kind : 'primary', disabled : locked } );
+
+					offer.appendChild( start );
+
+					if( locked === true ) {
+						start.title = t('/_admin/theme/convert/mode-on');
+						offer.appendChild( Nino.adminUi.fieldHelp( t('/_admin/theme/convert/mode-on'), { field : start, name : t('/_admin/theme/convert/button') } ) );
+					}
 					bare.appendChild( offer );
 				}
 

@@ -232,6 +232,21 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	check( 'for an account that may not switch the mode the tick is not there at all, and nothing of it is sent', ticks( cannot.dialog() ).length === 1 && text( cannot.dialog() ).indexOf( T('maintenance/label') ) === -1 );
 	cannot.press( T('restore/title') );
 	check( '...maintenance false', cannot.requests[0].payload.maintenance === false && cannot.requests[0].payload.design === false );
+
+	// The tick of the values of Design is offered to an account that may change Design only: the answer of the server says so with mode.design
+	const plain = world();
+
+	plain.open( STATES( { on : false, may : true, design : false } ) );
+	fire( named( rowsOf( plain )[0], 'Restore' )[0], 'click' );
+	check( 'for an account that may not change Design the tick of its values is not there, and the maintenance tick is', ticks( plain.dialog() ).length === 1 && text( plain.dialog() ).indexOf( T('restore/design') ) === -1 && text( plain.dialog() ).indexOf( T('maintenance/label') ) !== -1 );
+	plain.press( T('restore/title') );
+	check( '...design false is sent', plain.requests[0].payload.design === false && plain.requests[0].payload.maintenance === true );
+
+	const designer = world();
+
+	designer.open( STATES( { on : false, may : true, design : true } ) );
+	fire( named( rowsOf( designer )[0], 'Restore' )[0], 'click' );
+	check( 'for an account that may change Design both ticks are there', ticks( designer.dialog() ).length === 2 && text( designer.dialog() ).indexOf( T('restore/design') ) !== -1 );
 }
 
 // --- C. the weight of every question ------------------------------------------------------------------------------------------
@@ -443,9 +458,10 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	fire( named( w.mount, T('maintenance/off') )[0], 'click' );
 	check( 'the button sends the switch off at once: ending a mode is no question', w.requests.length === 1 && w.requests[0].action === 'theme/maintenance' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { on : false } ) && w.dialog() === null );
 	w.answer( 200, { mode : { on : false, may : true } } );
-	check( '...the bar is told the mode is off, the toast says it and the states are asked for anew', w.told.pop() === false && w.toasts.pop() === T('maintenance/ended') && w.requests.length === 1 && w.requests[0].action === 'theme/states' );
+	check( '...the bar is told the mode is off and the whole panel is asked for anew', w.told.pop() === false && w.requests.length === 1 && w.requests[0].action === 'theme/open' );
+	w.answer( 200, { theme : THEME, report : copy( REPORT ) } );
 	w.answer( 200, STATES() );
-	check( '...and the button is gone', named( w.mount, T('maintenance/off') ).length === 0 && text( w.mount ).indexOf( T('maintenance/on') ) === -1 );
+	check( '...the toast says it, and the button is gone',  w.toasts.pop() === T('maintenance/ended') && named( w.mount, T('maintenance/off') ).length === 0 && text( w.mount ).indexOf( T('maintenance/on') ) === -1 );
 
 	const refused = world();
 
@@ -526,6 +542,37 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	quiet.answer( 200, STATES() );
 	check( 'what is not there to say is not said: no words, no menus, no blocks; what the backup lacks is said', [ 'converted/blocks', 'converted/menus', 'converted/words', 'converted/before' ].every( function( key ) { return text( quiet.mount ).indexOf( T(key).split('%s').sort( function( a, b ) { return b.length - a.length } )[0].trim() ) === -1 } ) && text( quiet.mount ).indexOf( '2023-11-01-000000-manual' ) !== -1 );
 
+	// With the maintenance mode on and no conversion begun the button is locked, and the reason stands behind the (?) at it; a conversion that began keeps its button
+	const held = open( OFFER, { on : true, may : true } );
+
+	check( 'a first conversion with the mode on has a locked button, the reason as its title, and the sentence of the reason in the panel', button( held )[0].disabled === true && button( held )[0].title === T('convert/mode-on') && text( held.mount ).indexOf( T('convert/mode-on') ) !== -1 );
+
+	const endsStopped = open( Object.assign( {}, OFFER, { stopped : { backup : '2023-11-14-221500-manual', there : true } } ), { on : true, may : true } );
+
+	check( '...a conversion that began is ended whatever the mode says: its button is not locked', button( endsStopped )[0].disabled === false );
+	check( '...and with the mode off the button is not locked', button( open( OFFER ) )[0].disabled === false );
+
+	// The button that ends the mode redraws the whole panel: the button of the conversion is free when the mode is off, and the reason is gone
+	const lifted = world();
+
+	lifted.h.show( 'theme' );
+	lifted.h.router.set( 'theme', [] );
+	lifted.h.admin.theme.showCurrent();
+	lifted.answer( 200, bare( OFFER, { on : true, may : true } ) );
+	lifted.answer( 200, STATES( { on : true, may : true } ) );
+	const reason = function( w ) { return button( w )[0].getAttribute('aria-describedby') };
+
+	check( 'the locked button of the conversion is described by its reason: aria-describedby names the sentence', typeof reason( held ) === 'string' && reason( held ) !== '' && findAll( held.mount, function( node ) { return node.id === reason( held ) } ).length === 1 && findAll( held.mount, function( node ) { return node.id === reason( held ) } )[0].textContent === T('convert/mode-on') );
+	check( '...and a free button has none', reason( open( OFFER ) ) === null || reason( open( OFFER ) ) === undefined );
+	check( 'with the mode on the panel has the button that ends it, and the button of the conversion is locked', named( lifted.mount, T('maintenance/off') ).length === 1 && button( lifted )[0].disabled === true );
+	fire( named( lifted.mount, T('maintenance/off') )[0], 'click' );
+	lifted.answer( 200, { mode : { on : false, may : true } } );
+
+	while( lifted.requests.length > 0 )
+		lifted.answer( 200, lifted.requests[0].action === 'theme/open' ? bare( OFFER, { on : false, may : true } ) : copy( STATES() ) );
+
+	check( '...after the mode is ended the button is free and its reason is gone', button( lifted )[0].disabled === false && text( lifted.mount ).indexOf( T('convert/mode-on') ) === -1 && named( lifted.mount, T('maintenance/off') ).length === 0 );
+
 	const refused = open( OFFER );
 
 	fire( button( refused )[0], 'click' );
@@ -552,6 +599,27 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	german.answer( 200, copy( STATES() ) );
 	check( 'a conversion that stopped says its cause in German: the words of the code, and no English sentence in them', text( german.mount ).indexOf( 'Das Arbeits-Theme konnte nicht geschrieben werden (Datei: theme.json)' ) !== -1 );
 	check( '...and none of the log', text( german.mount ).indexOf( 'cannot be written' ) === -1 && text( german.mount ).indexOf( 'the conversion stopped' ) === -1 );
+
+	// A file of the project that cannot be written is the cause of a stop after files were written: the sentence does not say that nothing was changed
+	const laid = open( OFFER );
+
+	fire( button( laid )[0], 'click' );
+	laid.press( T('convert/title') );
+	laid.answer( 500, { code : 'theme_convert_stopped', error : 'the conversion stopped: the file of the project cannot be written', params : [ 'laid', '2023-11-14-221500-manual', 'templates/frame-footer.tpl' ] } );
+	laid.answer( 200, bare( OFFER ) );
+	laid.answer( 200, copy( STATES() ) );
+	check( 'a conversion that stopped at a file of the project says which file could not be written, and not that nothing was changed', text( laid.mount ).indexOf( laid.h.ui.format( words.en['/_admin/error/theme_convert_stopped'], laid.h.ui.format( words.en['/_admin/error/theme_laid_stopped'], 'templates/frame-footer.tpl' ), '2023-11-14-221500-manual' ) ) !== -1
+		&& text( laid.mount ).indexOf( 'templates/frame-footer.tpl could not be written' ) !== -1 && text( laid.mount ).indexOf( 'Nothing was changed' ) === -1 );
+
+	const laidDe = open( OFFER );
+
+	laidDe.h.Nino.content.getText = function( key ) { return words.de[key] ?? workbench[key] ?? '' };
+	fire( button( laidDe )[0], 'click' );
+	laidDe.press( words.de['/_admin/theme/convert/title'] );
+	laidDe.answer( 500, { code : 'theme_convert_stopped', error : 'the conversion stopped: the file of the project cannot be written', params : [ 'laid', '2023-11-14-221500-manual', 'templates/frame-footer.tpl' ] } );
+	laidDe.answer( 200, bare( OFFER ) );
+	laidDe.answer( 200, copy( STATES() ) );
+	check( '...in German the same: the file is named and "Nichts wurde geändert" is not said', text( laidDe.mount ).indexOf( 'Die Datei templates/frame-footer.tpl ließ sich nicht schreiben.' ) !== -1 && text( laidDe.mount ).indexOf( 'Nichts wurde geändert' ) === -1 );
 
 	// A refusal after the backup names the backup
 	const busy = open( OFFER );

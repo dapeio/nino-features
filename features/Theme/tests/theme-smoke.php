@@ -1054,7 +1054,7 @@ $none = ninoSandbox( 'theme-none' );
 \Nino\Features::activate( $none, 'theme' );
 ninoUser( $none, 'maker@example.com', [ Theme::PERM ] );
 [ $status, $open ] = ninoCall( $none, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
-check( 'where there is no working theme the answer has none and no report, offers no conversion where the project has no page, and says what the maintenance mode is', $status === 200 && $open === [ 'theme' => null, 'report' => null, 'convert' => null, 'mode' => [ 'on' => false, 'may' => false ] ] && is_dir( ninoSandboxDir( $none ). '/private/data/theme/live' ) === false );
+check( 'where there is no working theme the answer has none and no report, offers no conversion where the project has no page, and says what the maintenance mode is', $status === 200 && $open === [ 'theme' => null, 'report' => null, 'convert' => null, 'mode' => [ 'on' => false, 'may' => false, 'design' => false ] ] && is_dir( ninoSandboxDir( $none ). '/private/data/theme/live' ) === false );
 ninoUser( $none, 'nobody@example.com', [] );
 [ $status ] = ninoCall( $none, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
 check( 'an account without the right is refused', $status === 403 );
@@ -1794,18 +1794,21 @@ foreach( $actions as $action => $data ) {
 
 ninoUser( $sts, 'themer@example.com', [ Theme::PERM ] );
 [ $status, $answer ] = $call( 'theme/states' );
-check( 'with the right of the panel and not the one of the maintenance, the panel is told the account may not switch the mode', $status === 200 && $answer['mode'] === [ 'on' => false, 'may' => false ] );
+check( 'with the right of the panel and not the one of the maintenance, the panel is told the account may not switch the mode', $status === 200 && $answer['mode'] === [ 'on' => false, 'may' => false, 'design' => false ] );
 [ $status, $answer ] = $call( 'theme/restore', [ 'id' => States::ids( $sts )[0], 'stamp' => Theme::stamp( $sts ), 'maintenance' => true ] );
 check( '...a restore with the tick of the maintenance is refused with 403 before anything is done', $status === 403 && $answer['code'] === 'not_allowed' && States::ids( $sts ) === $idsNobody && themeTree( $stsCurrent ) === $treeNobody && Theme::maintenanceOn( $sts ) === false );
+$designNobody = $bytes( $stsDesign );
+[ $status, $answer ] = $call( 'theme/restore', [ 'id' => States::ids( $sts )[0], 'stamp' => Theme::stamp( $sts ), 'design' => true ] );
+check( '...and so is a restore with the tick of Design, for an account without the right of Design: 403 before anything is done, design.json is byte for byte as it was', $status === 403 && $answer['code'] === 'not_allowed' && States::ids( $sts ) === $idsNobody && themeTree( $stsCurrent ) === $treeNobody && $bytes( $stsDesign ) === $designNobody );
 [ $status, $answer ] = $call( 'theme/maintenance', [ 'on' => true ] );
 check( '...and so is the button of the mode', $status === 403 && Theme::maintenanceOn( $sts ) === false );
 [ $status, $answer ] = $call( 'theme/restore', [ 'id' => States::ids( $sts )[0], 'stamp' => Theme::stamp( $sts ) ] );
 check( '...a restore without the tick runs and does not touch the mode', $status === 200 && $answer['maintenance'] === null && Theme::maintenanceOn( $sts ) === false );
 
 // The maintenance mode, through real requests
-ninoUser( $sts, 'operator@example.com', [ Theme::PERM, \Nino\Modules\Maintenance\Admin::MANAGE_PERM ] );
+ninoUser( $sts, 'operator@example.com', [ Theme::PERM, \Nino\Modules\Maintenance\Admin::MANAGE_PERM, \Nino\Modules\Design::PERM ] );
 [ $status, $answer ] = $call( 'theme/states' );
-check( 'with both rights and the module active, the panel is told the account may', $status === 200 && $answer['mode'] === [ 'on' => false, 'may' => true ] );
+check( 'with the rights of the panel, of the maintenance and of Design, and the module active, the panel is told the account may do both', $status === 200 && $answer['mode'] === [ 'on' => false, 'may' => true, 'design' => true ] );
 $idsBefore = States::ids( $sts );
 [ $status, $answer ] = $call( 'theme/restore', [ 'id' => $idsBefore[1], 'stamp' => Theme::stamp( $sts ), 'maintenance' => true ] );
 check( 'a restore with the tick saves the state first, switches the mode on and puts the theme back; the answer says the mode is on', $status === 200 && $answer['maintenance'] === true && $answer['mode']['on'] === true && $answer['state'] === States::ids( $sts )[0] && count( States::ids( $sts ) ) === 10 && Theme::maintenanceOn( $sts ) === true
@@ -1936,7 +1939,7 @@ if( function_exists( 'pcntl_fork' ) === true && function_exists( 'posix_setrlimi
 	} );
 	clearstatcache();
 	check( 'a restore that fails after it began answers with the code of the failure, the state it saved and the mode the website is in', ( $stopped['status'] ?? 0 ) === 500 && ( $stopped['body']['code'] ?? '' ) === 'theme_write' && ( $stopped['body']['params'] ?? [] ) === [ 'theme.css' ]
-		&& ( $stopped['body']['state'] ?? '' ) === States::ids( $sts )[0] && ( $stopped['body']['mode'] ?? [] ) === [ 'on' => true, 'may' => true ] );
+		&& ( $stopped['body']['state'] ?? '' ) === States::ids( $sts )[0] && ( $stopped['body']['mode'] ?? [] ) === [ 'on' => true, 'may' => true, 'design' => true ] );
 	check( '...and it is true on the disk: the state it says is the youngest, the website is in the maintenance mode, the folder is marked as one that did not end', $countBefore > 0 && in_array( $stopped['body']['state'] ?? '', States::ids( $sts ), true ) === true && $mode() === true && Store::unfinished( $sts ) === true && is_dir( $stsStates. '/'. ( $stopped['body']['state'] ?? 'none' ) ) === true );
 	$sts['/nino/maintenance/status'] = true;
 	Theme::restore( $sts, States::ids( $sts )[0], Theme::stamp( $sts ) );
@@ -2462,6 +2465,41 @@ $read = \Nino\Blocks::roots( $kp );
 check( 'the label of the blocks of a working theme with a long name is the name cut to what the kernel takes of a label, in both languages, and the kernel reads the blocks of it',
 	$activated['problem'] === null && ( $entry['label'] ?? null ) === [ 'de_DE' => mb_substr( str_repeat( 'Lang', 30 ), 0, \Nino\Blocks::MAX_NAME ), 'en_US' => mb_substr( str_repeat( 'Long', 30 ), 0, \Nino\Blocks::MAX_NAME ) ] && is_array( $read ) === true );
 check( 'a name that is none, or is of no language, is the word Theme', ( new \ReflectionMethod( Theme::class, '_label' ) )->invoke( null, null ) === 'Theme' && ( new \ReflectionMethod( Theme::class, '_label' ) )->invoke( null, [ 'xx' => 'a', 'de_DE' => '' ] ) === 'Theme' );
+
+// A restore that fails after its first file keeps the states: the one it was to bring back is among the oldest, and a prune that follows a failure would drop it. The sheet of the build is a folder, which no
+// write replaces, so the build is what fails, after the files of the state are in place
+$rk = ninoSandbox( 'theme-restore-fails' );
+$rkPrivate = ninoSandboxDir( $rk ). '/private';
+
+foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+	\Nino\Features::activate( $rk, $key );
+
+themeRestart( $rk );
+ninoWarnings();
+themeOwn( $rkPrivate, 'rk-a', themeFiles( 'rk-a', '1.0.0', 'A' ) );
+themeOwn( $rkPrivate, 'rk-b', themeFiles( 'rk-b', '1.0.0', 'B' ) );
+
+// States::KEEP + 2 activations: the state of the project with no theme and the one after it are pruned, and ten states of a theme stand
+for( $count = 0; $count < States::KEEP + 2; $count++ )
+	Theme::activate( $rk, 'own', $count % 2 === 0 ? 'rk-a' : 'rk-b', Theme::stamp( $rk ) );
+
+$rkIds = States::ids( $rk );
+$rkOldest = $rkIds[count( $rkIds ) - 1];
+$rkWorking = Theme::current( $rk );
+$rkJson = (array) json_decode( (string) $rkWorking['files']['theme.json'], true );
+$rkJson['version'] = '9.9.9';
+$rkMoved = Theme::write( $rk, [ 'theme.json' => Store::form( 'theme.json', (string) json_encode( $rkJson ) ) ], $rkWorking['stamp'] );
+$rkSheet = $rkPrivate. '/assets/theme.css';
+is_file( $rkSheet ) === true && unlink( $rkSheet );
+mkdir( $rkSheet. '/x', 0755, true );
+$rkFailed = Theme::restore( $rk, $rkOldest, Theme::stamp( $rk ) );
+check( 'a restore that fails after the first file is refused with the code of the failure, has written the file of the state and has saved the state of the project before it', $rkMoved['problem'] === null && count( $rkIds ) === States::KEEP && $rkFailed['problem'] !== null && count( $rkFailed['written'] ) > 0 && $rkFailed['state'] !== '' );
+check( '...and no state is pruned: the one to bring back is there, and so are the other ones with the new one', States::get( $rk, $rkOldest ) !== null && count( States::ids( $rk ) ) === States::KEEP + 1 && array_diff( $rkIds, States::ids( $rk ) ) === [] );
+rmdir( $rkSheet. '/x' );
+rmdir( $rkSheet );
+$rkAgain = Theme::restore( $rk, $rkOldest, Theme::stamp( $rk ) );
+check( 'the same restore is made when the cause is gone: it finds its state, and that change prunes down to the states that stay', $rkAgain['problem'] === null && $rkAgain['restored'] === $rkOldest && count( States::ids( $rk ) ) === States::KEEP && States::get( $rk, $rkOldest ) === null );
+ninoWarnings();
 
 // Nothing the theme says of itself is a fault of the kernel's reading: not a single warning of the whole suite
 check( 'the kernel read the blocks of the long name without a word, and no section of this suite raised a warning', ninoWarnings() === [] );

@@ -53,8 +53,8 @@ return [
 				'de_DE' => 'Beantwortet den Verweis auf das Stylesheet-Bündel einer Anfrage mit Entwurf mit dem im Speicher gebauten Bündel und lässt die Vorlage des Entwurfs eines anderen Features, wie sie ist.',
 			],
 			'/nino/admin/restore' => [
-				'en_US' => 'Puts the values of the archive back itself, builds the stylesheet from them and takes its file out of the folder the kernel copies; an archive with no values leaves none.',
-				'de_DE' => 'Legt die Werte des Archivs selbst zurück, baut das Stylesheet daraus und nimmt seine Datei aus dem Ordner, den der Kernel kopiert; ein Archiv ohne Werte lässt keine übrig.',
+				'en_US' => 'Puts the values of the archive back itself and builds the stylesheet where the archive holds one; its file leaves the folder the kernel copies, and an archive with none leaves none.',
+				'de_DE' => 'Legt die Werte des Archivs selbst zurück und baut das Stylesheet, wo das Archiv eines enthält; seine Datei verlässt den Ordner, den der Kernel kopiert, und ein Archiv ohne lässt keines.',
 			],
 			'/design/suggestion' => [
 				'en_US' => 'Asked whenever the stylesheet is built: a feature that answers it gives a map of the seven values of the brand or nothing, and a value stands only where the project set none.',

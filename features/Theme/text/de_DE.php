@@ -86,6 +86,7 @@ return [
 
 	// Der Umstieg einer Website aus dem Assistenten zur Theme-Website: das Angebot, die Frage und was die Antwort sagt
 	'[[/_admin/theme/convert/hint]]'	=> 'Die Seiten dieser Website stammen aus dem Assistenten. Der Umstieg macht sie zur Theme-Website mit dem Theme Nino als Arbeits-Theme; Deine Wörter und Bilder bleiben.',
+	'[[/_admin/theme/convert/mode-on]]'	=> 'Der Wartungsmodus ist an: ein Backup der Website in diesem Zustand würde den Modus enthalten. Zuerst den Modus beenden, dann umsteigen.',
 	'[[/_admin/theme/convert/button]]'	=> 'Diese Website umstellen',
 	'[[/_admin/theme/convert/title]]'	=> 'Website umstellen',
 	'[[/_admin/theme/convert/message]]'	=> 'Diese Website wird eine Theme-Website. Das geschieht einmal, und der einzige Weg zurück ist das Backup, das zuerst gemacht wird.',
@@ -174,6 +175,8 @@ return [
 	'[[/_admin/error/theme_backup_disk]]'	=> 'Die Platte hat zu wenig Platz für das Backup vor dem Umstieg: Etwa %s MB sind nötig, %s MB sind frei. Nichts wurde geändert.',
 	'[[/_admin/error/theme_laid]]'	=> 'Die Datei %s ließ sich nicht schreiben. Nichts wurde geändert.',
 	'[[/_admin/error/theme_convert_stopped]]'	=> 'Der Umstieg ist vor seinem Ende stehen geblieben. %s Die Website ist so weit umgestellt, wie die Dateien es sagen - die Vorlagen können schon die von Theme sein, und das Panel zeigt das Arbeits-Theme, wie es ist. Das Backup %s hält das Projekt, wie es war.',
+	'[[/_admin/error/theme_laid_stopped]]'	=> 'Die Datei %s ließ sich nicht schreiben.',
+	'[[/_admin/error/theme_convert_mode_on]]'	=> 'Der Wartungsmodus ist an: ein Backup der Website in diesem Zustand würde den Modus enthalten. Zuerst den Modus beenden. Es wurde nichts geändert.',
 
 	// Ein Theme aus einer Liste von Themes aktivieren: die Rückfrage, was die Antwort sagt und was eine Ablehnung sagt
 	'[[/_admin/theme/activate/title]]'	=> 'Theme aktivieren',

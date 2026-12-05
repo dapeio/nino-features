@@ -904,7 +904,7 @@ clearstatcache();
 check( 'a restore at once, in the second the values were saved in, takes them and the stylesheet away as well', $restored[0] === 200 && Design::values( $appData ) === [] && is_file( $sandbox. '/private/assets/brand.css' ) === false && trim( (string) file_get_contents( $sandbox. '/private/data/design/design.json' ) ) === '{}' );
 
 // What the restore does with the file of the archive, as the kernel hands it over: a staging folder with the layout of the archive
-$staging = static function( ?string $bytes ) use ( $sandbox ): string {
+$staging = static function( ?string $bytes, bool $sheet = false ) use ( $sandbox ): string {
 
 	static $count = 0;
 	$folder = $sandbox. '/staging-'. ++$count;
@@ -912,6 +912,12 @@ $staging = static function( ?string $bytes ) use ( $sandbox ): string {
 
 	if( $bytes !== null )
 		file_put_contents( $folder. '/data/design/design.json', $bytes );
+
+	// An archive of values that write a stylesheet holds the stylesheet
+	if( $sheet === true ) {
+		mkdir( $folder. '/assets', 0755, true );
+		file_put_contents( $folder. '/assets/brand.css', ":root {\n}\n" );
+	}
 
 	return $folder;
 };
@@ -927,7 +933,7 @@ foreach( [
 
 	Design::restore( $appData, [ 'color-2' => '#112233' ] );
 	ninoWarnings();
-	$args = [ 'dataDir' => $sandbox. '/private/data', 'staging' => $staging( $bytes ) ];
+	$args = [ 'dataDir' => $sandbox. '/private/data', 'staging' => $staging( $bytes, $expected !== [] ) ];
 	Design::callbackRestore( $appData, $args );
 	unset( $appData['./nino/filesystem/cache'] );
 	clearstatcache();
@@ -936,6 +942,33 @@ foreach( [
 }
 
 check( 'the file of the archive is read as a map and nothing else: its values are put back and built, a file that holds no map or none at all is no value, a value that is none is left out - and the staged file is taken away', array_values( array_unique( $said ) ) === [ true ] && count( $said ) === 5 );
+
+// An archive of a project that had no brand: the working theme suggests values, and a stylesheet built from them is no part of that project. Where the archive holds a stylesheet the callback builds as it does
+\Nino\Callbacks::registerCallback( $appData, Design::SUGGESTION, static function( array &$appData, mixed &$args ): mixed { return [ 'color-2' => '#112233', 'mode' => 'dark' ]; } );
+$liveSheet = $sandbox. '/private/assets/brand.css';
+Design::restore( $appData, [ 'color-2' => '#445566' ] );
+$was = is_file( $liveSheet ) === true;
+$bare = $staging( null );
+$args = [ 'dataDir' => $sandbox. '/private/data', 'staging' => $bare ];
+Design::callbackRestore( $appData, $args );
+unset( $appData['./nino/filesystem/cache'] );
+clearstatcache();
+check( 'an archive that holds no design.json and no stylesheet, on a project whose suggestion is not empty: the values are none, brand.css is taken away and none is built from the suggestion', $was === true && Design::suggestion( $appData ) !== [] && Design::values( $appData ) === [] && is_file( $liveSheet ) === false );
+$withSheet = $staging( null, true );
+$args = [ 'dataDir' => $sandbox. '/private/data', 'staging' => $withSheet ];
+Design::callbackRestore( $appData, $args );
+unset( $appData['./nino/filesystem/cache'] );
+clearstatcache();
+check( '...where the archive holds a stylesheet it is built as the suggestion and the values say, the kernel puts the one of the archive over it', is_file( $liveSheet ) === true && str_contains( (string) file_get_contents( $liveSheet ), '#112233' ) === true );
+
+// Values that write no stylesheet are saved with none: an archive of them holds none, and the suggestion of the working theme builds none for it
+Design::restore( $appData, [ 'color-2' => '#445566' ] );
+$quiet = $staging( '{ "tone": "neutral" }' );
+$args = [ 'dataDir' => $sandbox. '/private/data', 'staging' => $quiet ];
+Design::callbackRestore( $appData, $args );
+unset( $appData['./nino/filesystem/cache'] );
+clearstatcache();
+check( 'an archive of values that write no stylesheet, with no brand.css, on a project whose suggestion is not empty: the values are put back and no brand.css is built', Design::values( $appData ) === [ 'tone' => 'neutral' ] && is_file( $liveSheet ) === false );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nL. What a save leaves, the lock of the build, the style element of a draft\n";

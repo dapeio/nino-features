@@ -47,7 +47,7 @@ namespace Nino\Modules\Theme {
 			'mark' => 409, 'unfinished' => 409, 'state_unfinished' => 409, 'fault' => 409,
 			'source' => 409, 'many' => 409, 'working' => 409, 'stage' => 500, 'unstaged' => 409, 'ownremove' => 500,
 			'archive_broken' => 400, 'archive_limit' => 400, 'archive_form' => 400, 'archive_unsupported' => 500, 'archive_large' => 413,
-			'converted' => 409, 'convert_mode' => 409, 'convert_open' => 409, 'unit' => 500, 'backup' => 409, 'backup_busy' => 409, 'backup_disk' => 507, 'laid' => 500,
+			'converted' => 409, 'convert_mode' => 409, 'convert_mode_on' => 409, 'convert_open' => 409, 'unit' => 500, 'backup' => 409, 'backup_busy' => 409, 'backup_disk' => 507, 'laid' => 500,
 		];
 
 		public static function perm(): string {
@@ -160,7 +160,7 @@ namespace Nino\Modules\Theme {
 			Feature::refresh( $appData, true );
 
 			if( Feature::working( $appData ) === false ) {
-				\Nino\Http::ok( $request, [ 'theme' => null, 'report' => null, 'convert' => Feature::offer( $appData ), 'mode' => self::_mode( $appData ) ] );
+				\Nino\Http::ok( $request, [ 'theme' => null, 'report' => null, 'convert' => Feature::offer( $appData ), 'mode' => self::_mode( $appData, true ) ] );
 				return;
 			}
 
@@ -240,7 +240,7 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	Put a state back. The request names the state, the stamp of the working theme the screen read, and what the dialog asked: the colours, fonts and sizes of the state too, and the
+		 *	Put a state back. The request names the state, the stamp of the working theme the screen read, and what the dialog asked: the colours, fonts and sizes of the state too - which an account without the right of Design is refused - and the
 		 *	maintenance mode while it is made - which an account without the right of the module Maintenance is refused. The answer tells what was done and the screen draws it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -255,17 +255,19 @@ namespace Nino\Modules\Theme {
 
 			$data = \Nino\Admin\Admin::postData();
 			$maintenance = ( $data['maintenance'] ?? false ) === true;
+			$design = ( $data['design'] ?? false ) === true;
 
-			if( $maintenance === true && Feature::maintenanceMay( $appData ) === false ) {
+			// Both ticks reach what another right guards: the maintenance mode, and the values of Design
+			if( ( $maintenance === true && Feature::maintenanceMay( $appData ) === false ) || ( $design === true && \Nino\Admin\Admin::permitted( $appData, \Nino\Modules\Design::PERM ) === false ) ) {
 				\Nino\Http::fail( $request, 403, 'not allowed', 'not_allowed' );
 				return;
 			}
 
-			$done = Feature::restore( $appData, \Nino\Admin\Admin::postString( $data, 'id' ), \Nino\Admin\Admin::postString( $data, 'stamp' ), ( $data['design'] ?? false ) === true, $maintenance );
+			$done = Feature::restore( $appData, \Nino\Admin\Admin::postString( $data, 'id' ), \Nino\Admin\Admin::postString( $data, 'stamp' ), $design, $maintenance );
 
 			// A change that failed after it began has saved a state and may have switched the mode on: the screen is told both, whatever the failure was
 			if( $done['problem'] !== null ) {
-				self::_refuse( $request, $done['problem'], [ 'state' => $done['state'], 'mode' => self::_mode( $appData ) ] );
+				self::_refuse( $request, $done['problem'], [ 'state' => $done['state'], 'mode' => self::_mode( $appData, true ) ] );
 				return;
 			}
 
@@ -448,7 +450,7 @@ namespace Nino\Modules\Theme {
 				], Feature::states( $appData ) ),
 				'keep'		=> States::KEEP,
 				'stamp'		=> Feature::stamp( $appData ),
-				'mode'		=> self::_mode( $appData ),
+				'mode'		=> self::_mode( $appData, true ),
 			];
 		}
 
@@ -475,14 +477,22 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	The maintenance mode as the screen needs it: whether the website shows the maintenance page, and whether this account may switch it from here
+		 *	The maintenance mode as the screen needs it: whether the website shows the maintenance page, and whether this account may switch it from here. The screen of this panel is told as well
+		 *	whether the account may put the values of Design back, which the dialog of a restore offers
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		bool			$design				Whether the answer says what the account may of Design
 		 *
-		 *	@return 	array											[ 'on' => bool, 'may' => bool ]
+		 *	@return 	array											[ 'on' => bool, 'may' => bool ], and 'design' => bool where $design asks for it
 		 */
-		private static function _mode( array &$appData ): array {
-			return [ 'on' => Feature::maintenanceOn( $appData ), 'may' => Feature::maintenanceMay( $appData ) ];
+		private static function _mode( array &$appData, bool $design = false ): array {
+
+			$mode = [ 'on' => Feature::maintenanceOn( $appData ), 'may' => Feature::maintenanceMay( $appData ) ];
+
+			if( $design === true )
+				$mode['design'] = \Nino\Admin\Admin::permitted( $appData, \Nino\Modules\Design::PERM );
+
+			return $mode;
 		}
 
 		/**

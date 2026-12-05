@@ -32,8 +32,8 @@ return [
 				'de_DE' => 'Ein Theme des Projekts, das neben dem Arbeits-Theme aufbewahrt wird, in derselben Form; es ist eine Quelle, aus der ein Theme übernommen werden kann.',
 			],
 			'private/data/theme/states/<time>-<n>/' => [
-				'en_US' => 'A state saved before every hard change: the working theme as it was, the values of Design and a note of when, for what and by whom; the ten youngest stay.',
-				'de_DE' => 'Ein Stand, der vor jeder harten Änderung gespeichert wird: das Arbeits-Theme, wie es war, die Werte von Design und ein Vermerk, wann, wofür und von wem; die zehn jüngsten bleiben.',
+				'en_US' => 'A state saved before every hard change: the working theme as it was, the values of Design and a note of when, for what and by whom; the ten youngest stay, more after a change that failed.',
+				'de_DE' => 'Ein Stand vor jeder harten Änderung: das Arbeits-Theme, wie es war, die Werte von Design und ein Vermerk, wann, wofür und von wem; die zehn jüngsten bleiben, nach einer gescheiterten Änderung mehr.',
 			],
 			'private/data/theme/before/' => [
 				'en_US' => 'What the conversion of a website of the setup wizard replaced: its templates and its style.css, as they were.',

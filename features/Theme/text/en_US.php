@@ -86,6 +86,7 @@ return [
 
 	// The conversion of a website of the setup wizard to a theme website: the offer, the question and what the answer tells
 	'[[/_admin/theme/convert/hint]]'	=> 'The pages of this website come from the setup wizard. The conversion makes it a theme website with the theme Nino as its working theme; your words and pictures stay.',
+	'[[/_admin/theme/convert/mode-on]]'	=> 'The maintenance mode is on: a backup of the website in this state would hold the mode. End the mode first, then convert.',
 	'[[/_admin/theme/convert/button]]'	=> 'Convert this website',
 	'[[/_admin/theme/convert/title]]'	=> 'Convert website',
 	'[[/_admin/theme/convert/message]]'	=> 'This website becomes a theme website. It is done once, and the only way back is the backup that is made first.',
@@ -174,6 +175,8 @@ return [
 	'[[/_admin/error/theme_backup_disk]]'	=> 'The disk has too little room for the backup before the conversion: about %s MB are needed, %s MB are free. Nothing was changed.',
 	'[[/_admin/error/theme_laid]]'	=> 'The file %s could not be written. Nothing was changed.',
 	'[[/_admin/error/theme_convert_stopped]]'	=> 'The conversion stopped before its end. %s The website is converted as far as the files say - the templates may be those of Theme already, and the panel shows the working theme as it is. The backup %s holds the project as it was.',
+	'[[/_admin/error/theme_laid_stopped]]'	=> 'The file %s could not be written.',
+	'[[/_admin/error/theme_convert_mode_on]]'	=> 'The maintenance mode is on: a backup of the website in this state would hold the mode. End the mode first. Nothing was changed.',
 
 	// Activating a theme from a list of themes: the question, what the answer tells and what a refusal says
 	'[[/_admin/theme/activate/title]]'	=> 'Activate theme',

@@ -21,7 +21,8 @@ namespace Nino\Modules\Theme {
 	 *
 	 *										A state is written beside its place, as a folder with a name that ends in .tmp, and renamed. Writing, pruning and removing are done under the lock of the working
 	 *										theme (Store::under()), which the caller holds: a state is never half there for a reader that holds the lock, and two writers never take the same name. The ten
-	 *										youngest states stay; the write of an eleventh is followed by prune(), which removes the oldest, and only it.
+	 *										youngest states stay; the write of an eleventh is followed by prune(), which removes the oldest, and only it - after a change that succeeded: a hard change that failed leaves
+	 *										its state and the older ones, so more than ten may stand until the next change that succeeds.
 	 *
 	 *										<time> is the time of the write as 14 digits in UTC, and never earlier than the youngest state there is, so that the order of the names is the order of the states
 	 *										whatever the clock does; <n> counts the states of one <time>.
