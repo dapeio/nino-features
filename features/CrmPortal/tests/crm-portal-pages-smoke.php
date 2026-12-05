@@ -505,6 +505,8 @@ $fill = static function( array $page, string $action, array $typed = [] ): array
 $location = static fn( array $answer ): string => (string) ( $answer[1]['Location'] ?? '' );
 $has = static fn( array $answer, string $needle ): bool => str_contains( (string) $answer[2], $needle );
 $forms = static fn( array $answer ): int => substr_count( (string) $answer[2], '<form' );
+// The sentence that a project is unknown is the one note of the page that is an alert: nothing else on the list or on the page of a project is
+$alerts = static fn( array $answer ): int => substr_count( (string) $answer[2], 'role="alert"' );
 // A token counts when it carries a value of the length of the token of a session, and it is the one value of the page
 $tokens = static fn( array $answer ): int => preg_match_all( '~name="_csrf" value="([A-Za-z0-9+/=_-]{16,})"~', (string) $answer[2], $found ) > 0 && count( array_unique( $found[1] ) ) === 1 ? count( $found[1] ) : 0;
 
@@ -694,7 +696,7 @@ $bare = ptClient( $w2, [ 'company' => 'Bob GmbH', 'name' => 'Bob', 'street' => '
 $bareHome = ptServe( $w2, $bareSes, '/portal', 'GET', [], [ 'draw' => true ] );
 $bareData = ptServe( $w2, $bareSes, '/portal/my-data', 'GET', [], [ 'draw' => true ] );
 $dump( 'bare', $bareData );
-check( 'without the package that docks to the portal every page is drawn: no slot is filled, and nothing is a warning or a fatal', $bareHome[0] === 200 && $bareData[0] === 200 && str_contains( (string) $bareData[2], 'crm-data__form' ) && ninoWarnings() === [] );
+check( 'without the package that docks to the portal every page is drawn: no slot is filled, and nothing is a warning or a fatal', $bareHome[0] === 200 && $bareData[0] === 200 && str_contains( (string) $bareData[2], 'class="crm-data__card crm-card"' ) && ninoWarnings() === [] );
 
 // Members off: the module is taken out of the list of the project, the way the old suite does it (Features::deactivate() is refused while this package requires it, so a pin built on it checks a world with Members on)
 $off = ptWorld( 'pages-off', [ 'basis', 'crm', 'members', 'crm-portal' ] )[0];
@@ -1122,7 +1124,7 @@ check( 'the page of the projects is in the navigation - the list and the page of
 	&& preg_match( '~class="crm-nav__link" href="/portal/projects" aria-current="page"~', (string) $g4( $annSes, '/portal/projects' )[2] ) === 1 && preg_match( '~class="crm-nav__link" href="/portal/projekte" aria-current="page"~', (string) $start[2] ) === 0 );
 check( '...the title of a project is text, its row links the page of the project, the name P-0001 leads the line under it and the state is a word', $masked( $list, 'project' ) && $has( $list, 'href="/portal/projekte?project='. $p1. '"' ) && $has( $list, '<span class="crm-projects__no">P-' ) && $has( $list, 'crm-pill--success">läuft' ) );
 check( '...where there are open and done projects the pills over the list are in the markup, hidden, with the group of each, and the count says how many there are; ?status=done shows the done ones alone and says so',
-	$has( $list, 'class="crm-filter crm-filter--projects" role="group"' ) && preg_match( '~<div class="crm-filter crm-filter--projects"[^>]*hidden>~', (string) $list[2] ) === 1 && $has( $list, '<p class="crm-projects__total"' ) && $has( $list, 'data-group="done"' ) );
+	$has( $list, 'class="crm-filter" role="group"' ) && preg_match( '~<div class="crm-filter"[^>]*hidden>~', (string) $list[2] ) === 1 && $has( $list, '<p class="crm-projects__total"' ) && $has( $list, 'data-group="done"' ) );
 $done = $g4( $annSes, '/portal/projekte?status=done' );
 $active = $g4( $annSes, '/portal/projekte?status=active' );
 check( '...?status=done hides the group of the running projects in the markup and presses the pill of the completed ones, ?status=active the other way round, and a value that is none is all of them',
@@ -1140,7 +1142,7 @@ check( '...and the pill of a package that is not entered for guests is not in th
 $set4( [ './crm-portal-probe/counts' => [] ] );
 $unknown = $g4( $annSes, '/portal/projekte?project='. $pBen );
 $nonsense = $g4( $annSes, '/portal/projekte?project=../../x' );
-check( 'a project of another client and an id that is none are the list with a sentence that the project is unknown, and nothing of the project of the other client', $unknown[0] === 200 && $has( $unknown, 'crm-projects__unknown' ) && $has( $unknown, 'Ben secret job' ) === false && $has( $unknown, 'Only for Ben' ) === false && $has( $nonsense, 'crm-projects__unknown' ) && $has( $nonsense, 'class="crm-head crm-head--path"' ) === false );
+check( 'a project of another client and an id that is none are the list with a sentence that the project is unknown, and nothing of the project of the other client', $unknown[0] === 200 && $alerts( $list ) === 0 && $alerts( $unknown ) === 1 && $has( $unknown, 'Ben secret job' ) === false && $has( $unknown, 'Only for Ben' ) === false && $alerts( $nonsense ) === 1 && $has( $nonsense, 'class="crm-head crm-head--path"' ) === false );
 
 // The page of a project
 $page = $g4( $annSes, '/portal/projekte?project='. $p1 );
@@ -1190,7 +1192,7 @@ check( 'a project without a tab of a package has no row of tabs and one panel, t
 $shared = $g4( $annSes, '/portal/projekte?project='. $pShared );
 check( 'a project that is released to the client is read as a guest: its page is there, with the pill that says so and without the client of the project among the facts', $shared[0] === 200 && $has( $shared, 'crm-projects__guest' ) && $has( $shared, 'crm-overview__fact--client' ) === false && $has( $shared, 'Ben Ltd' ) === false );
 $other = $g4( $benSes, '/portal/projekte?project='. $p1 );
-check( 'the page of a project of another client is the list with the sentence that the project is unknown, whoever asks', $has( $other, 'crm-projects__unknown' ) && $has( $other, 'Album' ) === false );
+check( 'the page of a project of another client is the list with the sentence that the project is unknown, whoever asks', $alerts( $other ) === 1 && $has( $other, 'Album' ) === false );
 $visitProject = ptServe( $w4, $none4, '/portal/projekte?project='. $p1, 'GET', [], [ 'draw' => true ] );
 check( 'a visitor who asks for a project is answered with the door and nothing of the project', $visitProject[0] === 401 && $has( $visitProject, 'crm-door__card' ) && $has( $visitProject, 'Album' ) === false );
 

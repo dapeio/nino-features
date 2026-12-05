@@ -1,1 +1,1 @@
-<div class="crm-project__hold crm-note crm-note--warning" role="note">[[icon]]<span class="crm-note__text">[[text]][[link]]</span></div>
+<div class="crm-project__hold crm-note crm-note--warning" role="note">[[icon]]<span>[[text]][[link]]</span></div>

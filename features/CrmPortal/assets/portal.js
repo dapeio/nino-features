@@ -39,7 +39,8 @@
 
 	// A field the server refused is where the person goes on: the form of Meine Daten marks it, and the focus is put there
 	function focusRefused() {
-		const field = dc.querySelector( '.crm-data__form [aria-invalid="true"]' );
+		const card = dc.querySelector( '.crm-data__card' );
+		const field = card === null ? null : card.querySelector( '[aria-invalid="true"]' );
 		if( field !== null )
 			field.focus();
 	}
@@ -188,7 +189,7 @@
 
 	// The pills over the list of projects (All, Active, Completed): the group of the state is shown and the number over the list says how many are shown. The row is hidden in the markup: the address is the filter where there is no script
 	function watchProjectFilter() {
-		const group = dc.querySelector( '.crm-filter--projects' );
+		const group = dc.querySelector( '.crm-filter' );
 		if( group === null )
 			return;
 		const pills = Array.from( group.querySelectorAll( '.crm-filter__pill' ) );

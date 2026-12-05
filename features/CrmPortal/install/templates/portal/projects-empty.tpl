@@ -1,4 +1,4 @@
-<section class="crm-projects crm-projects--empty">
+<section class="crm-projects">
 	[[unknown]]
 	[[empty]]
 </section>

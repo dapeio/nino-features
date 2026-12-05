@@ -135,6 +135,15 @@
 	gap: var(--crm-4);
 }
 
+/*	The page the portal answers with while its database is held by another process (503): one sentence in a card, which has no padding of its own	*/
+.crm-busy {
+	max-width: 48rem;
+	padding: var(--crm-4) var(--crm-5);
+	color: var(--crm-ink-2);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
 .crm-privacy__text {
 	white-space: pre-line;
 	overflow-wrap: anywhere;
@@ -1462,6 +1471,26 @@ a.crm-crumbs__link {
 }
 
 
+.crm-door__title {
+	margin: 0;
+	color: var(--crm-ink);
+	font-size: var(--crm-text-xl);
+	font-weight: 700;
+	letter-spacing: -.01em;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+}
+
+
+.crm-door__intro {
+	margin: 0;
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+
 /*	The logo of the site, centred over the title: the picture of the slot /logo, or the one of /logo/dark in the dark scheme (11 Parts - the logo), 48px high and no wider than the card; a site with no logo shows its name	*/
 .crm-gate__mark {
 	display: flex;
@@ -1822,6 +1851,12 @@ a.crm-crumbs__link {
 /*	10 Tabs - the page of a project. The tabs are links to the page with ?tab=; the markup draws every panel, the one that is not open hidden, and the script of the portal switches them where it can. The row is a phone's: it stays under the bar of the
 	application while the page scrolls under it (only the content moves), its ground reaches the edges of the window (a shadow and a clip), the tabs are their icons alone - the word is the label and the title of the link - and share one line of the width
 	of the window, each at least 44px wide and high, the count a small figure beside the icon. From 768px the row is a line of words under the content above it	*/
+
+/*	The article of a project is an item of the grid of the area, so its width is the area's and not that of its widest content: the row of tabs scrolls inside it. Measured at 320px: without the rule the page of a project is 13px wider than the window	*/
+.crm-project {
+	min-width: 0;
+}
+
 
 .crm-project__nav {
 	position: sticky;

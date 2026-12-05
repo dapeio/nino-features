@@ -5,7 +5,7 @@
 			<span class="crm-projects__title">[[title]]</span>
 			<span class="crm-projects__meta">[[no]][[started]][[counts]]</span>
 		</span>
-		<span class="crm-projects__pills">[[guest]][[phase]]<span class="crm-projects__state crm-pill crm-pill--[[tone]]">[[word]]</span></span>
+		<span class="crm-projects__pills">[[guest]][[phase]]<span class="crm-pill crm-pill--[[tone]]">[[word]]</span></span>
 		[[icon:chevron-right]]
 	</a>
 </li>

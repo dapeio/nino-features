@@ -1,3 +1,3 @@
-<div class="crm-filter crm-filter--projects" role="group" aria-label="[[/feature/crm-portal/filter/projects-label]]" hidden>
+<div class="crm-filter" role="group" aria-label="[[/feature/crm-portal/filter/projects-label]]" hidden>
 		[[pills]]
 	</div>

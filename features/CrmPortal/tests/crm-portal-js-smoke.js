@@ -3,7 +3,8 @@
  *	crm-portal-js-smoke.js	What portal.js of the feature CrmPortal does over a stand-in of a page: that the pills over the list of projects show the group of their
  *							state and say how many are shown, that the tabs of the page of a project switch the panels, write the open one into the address and go
  *							through the row with the arrow keys, Home and End, that the lightbox of the first visit shows one slide at a time, goes through them with its
- *							buttons and keys and ends with the post of its form, and that the card of the home screen is put away for good. What the stylesheet makes of it
+ *							buttons and keys and ends with the post of its form, that the card of the home screen is put away for good, and that the field of the form of the data
+ *							that the server refused takes the focus. What the stylesheet makes of it
  *							is seen in a browser, not here.
  *
  *							No jsdom, no dependency: the element stand-in of the kernel's harness.
@@ -112,7 +113,7 @@ function projects() {
 	const pill = function( state, pressed ) { return make( 'button', 'crm-filter__pill', { 'data-state' : state, 'aria-pressed' : pressed } ) };
 
 	return [
-		make( 'div', 'crm-filter crm-filter--projects', {}, [ pill( '', 'true' ), pill( 'active', 'false' ), pill( 'done', 'false' ) ] ),
+		make( 'div', 'crm-filter', {}, [ pill( '', 'true' ), pill( 'active', 'false' ), pill( 'done', 'false' ) ] ),
 		make( 'p', 'crm-projects__total', { 'data-all': '3 projects', 'data-shown': '{shown} of {total}' } ),
 		make( 'ul', 'crm-projects__group', { 'data-group' : 'active' }, [ row(), row() ] ),
 		make( 'ul', 'crm-projects__group', { 'data-group' : 'done' }, [ row() ] ),
@@ -120,7 +121,7 @@ function projects() {
 }
 
 const list = page( projects );
-const filter = list.main.querySelector( '.crm-filter--projects' );
+const filter = list.main.querySelector( '.crm-filter' );
 const pills = list.main.querySelectorAll( '.crm-filter__pill' );
 const groups = list.main.querySelectorAll( '.crm-projects__group' );
 const total = list.main.querySelector( '.crm-projects__total' );
@@ -133,6 +134,21 @@ pills[2].listeners.click[0]();
 check( '...another pill shows the other group', groups[0].hidden === true && groups[1].hidden === false && total.textContent === '1 of 3' );
 pills[0].listeners.click[0]();
 check( '...and the first pill shows every group once more', groups[0].hidden === false && groups[1].hidden === false && total.textContent === '3 projects' );
+
+// --- the field the server refused ---------------------------------------------
+
+function refused( invalid ) {
+
+	const field = function( marked ) { return make( 'input', 'crm-field__input', marked ? { 'aria-invalid' : 'true' } : {} ) };
+	const card = make( 'div', 'crm-data__card crm-card', {}, [ field( false ), field( invalid ), field( false ) ] );
+
+	return [ make( 'div', 'crm-login', {}, [ field( true ) ] ), make( 'form', '', {}, [ card ] ) ];
+}
+
+const marked = page( function() { return refused( true ) } );
+check( 'the field of the form of the data that the server refused takes the focus, and a field marked anywhere else on the page does not', marked.document.activeElement !== null && marked.document.activeElement === marked.main.querySelector( '.crm-data__card' ).querySelector( '[aria-invalid="true"]' ) );
+const clean = page( function() { return refused( false ) } );
+check( '...and where the form has no refused field nothing takes the focus', clean.document.activeElement === null );
 
 // --- the tabs of the page of a project --------------------------------------
 

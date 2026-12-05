@@ -1,6 +1,6 @@
 <div class="crm-data">
 	[[gate]]
-	<form class="crm-data__form" method="post" action="[[action]]">
+	<form method="post" action="[[action]]">
 		[[state]]
 		[[csrf]]
 		<input type="hidden" name="next" value="[[next]]">
