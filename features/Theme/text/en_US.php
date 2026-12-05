@@ -25,11 +25,13 @@ return [
 	// What the last build did not take
 	'[[/_admin/theme/problem]]'	=> 'The file %s makes the folder of the theme no theme. The website shows the last good build.',
 	'[[/_admin/theme/problem/folder]]'	=> 'The folder of the theme is no theme. The website shows the last good build.',
+	'[[/_admin/theme/problem/unfinished]]'	=> 'A change of several files of the theme did not end. Nothing is built until it is ended. The stylesheet is the last good build; the blocks are those of the folder as it is.',
 	'[[/_admin/theme/problem/code]]'	=> 'Reason: %s',
 	'[[/_admin/theme/why/unreadable]]'	=> 'The folder of the theme cannot be read.',
 	'[[/_admin/theme/why/empty]]'	=> 'The folder of the theme holds no file.',
 	'[[/_admin/theme/why/swap]]'	=> 'The file of the output could not be swapped.',
 	'[[/_admin/theme/why/busy]]'	=> 'Another change of the working theme is running.',
+	'[[/_admin/theme/why/unfinished]]'	=> 'The folder can hold files of two themes. A whole activation of a theme ends the change.',
 	'[[/_admin/theme/why/unlockable]]'	=> 'The working theme cannot be locked.',
 	'[[/_admin/theme/brand]]'	=> 'Design does not take the brand of the theme: the value of %s is wrong. The theme suggests no brand.',
 	'[[/_admin/theme/foreign]]'	=> 'The stylesheet of the theme was changed by hand and has been replaced by the last build. A rule of your own belongs in the theme.css of the theme.',

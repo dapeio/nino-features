@@ -23,6 +23,12 @@ namespace Nino\Modules\Theme {
 	 *										A json file is written in one form, whoever wrote it before: the keys of the file in a fixed order, a map of tokens, looks or words sorted
 	 *										by its keys, the indentation of php, a line feed at the end - so that a diff shows what changed and nothing else.
 	 *
+	 *										A change of several files is checked whole before its first file is written: every place it writes to must be able to take its file (a folder in the way, a file
+	 *										where a folder is needed), and a refusal that can be foreseen changes nothing. What cannot be foreseen - a full disk, a process that is killed - leaves a folder that
+	 *										holds some of the files of the change and not the others, and that is a theme nobody chose and the check cannot tell from one that was chosen. Such a change
+	 *										is marked (UNFINISHED, a file next to the lock) from before its first file to after its last: while the mark stands every change but a whole one is refused with the
+	 *										code unfinished, and the build refuses - see write().
+	 *
 	 *										One lock holds the writers apart (LOCK, a lock of the kernel's file locks). A writer waits for it a short time and is then refused with
 	 *										the code busy. Reading takes no lock, frees none and mends nothing: a lock another request holds is theirs, and a reader that came upon a
 	 *										folder in the middle of a change reads what the files say at that moment and leaves it.
@@ -40,6 +46,10 @@ namespace Nino\Modules\Theme {
 		// How long a writer waits for the lock: this many tries, this many microseconds apart
 		public const int WAIT_TRIES = 20;
 		public const int WAIT_PAUSE = 100000;
+
+		// The mark of a change of several files that did not end: a file next to the lock, outside the working theme and outside the output, so that no check of a theme and
+		// no build sees it. Its bytes say when it was set and are read by nobody
+		private const string MARK = '<?php return [ \'at\' => %d ];';
 
 		// The order of the keys of the json files of a theme; keys a file has that are not listed follow in the order they came
 		private const array ORDER = [
@@ -253,24 +263,57 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
+		 *	Whether a change of several files did not end: the mark of write() is there. Nothing is locked or changed
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	bool
+		 */
+		public static function unfinished( array &$appData ): bool {
+			return @lstat( \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::UNFINISHED ) ) !== false;
+		}
+
+		/**
 		 *	Change files of the working theme. The caller holds the lock (under()) and has compared the stamp
 		 *
 		 *	The files that result are checked as a theme before a byte is written, and what is refused is refused whole. A file that is not in the list of the
 		 *	forms is refused by its path. A file is written only where its bytes differ from the ones it holds. Nothing the list does not know is read, changed
 		 *	or removed. A folder that is a link, or a link in the way of a file, is not written through
 		 *
+		 *	Every place the change writes to is looked at before the first of them is written: a folder where a file is to be written, a file where a folder is needed on the
+		 *	way, a file to be removed that is none. What is refused so is refused with the code and the path the failing step would have had, and nothing is changed.
+		 *
+		 *	A change of more than one file is marked while it runs: the mark is written before the first file and taken away after the last. A change that stops between -
+		 *	a step that fails for a reason that could not be foreseen, a process that is killed - leaves the mark, and the folder as far as it got. Why: such a folder holds
+		 *	files of two themes, the check takes it as a theme, and the next request of the workbench would build and publish a theme nobody chose. Measured with a file
+		 *	where the new theme needs a folder (that is foreseen and refused whole, the mark is for what is not) and with a process killed by SIGKILL while it wrote the second
+		 *	file of a change (the folder holds the first file of the new theme and the rest of the old one). While the mark stands no change is made unless $whole says it is a
+		 *	whole one - files that make the folder one theme when it is done, as the activation of a theme has them - and the mark is taken away by the whole change that gets to
+		 *	its end. The one who restores a state or converts a project is such a change and passes $whole as well. A step that fails before any file of the change was
+		 *	written takes the mark it set away with it
+		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$changes			path => the new bytes, or null to remove the file
+		 *	@param		bool			$whole				Whether the change is a whole one, which goes on where a change did not end and ends it
 		 *
-		 *	@return 	array											'problem' => null, or [ 'code', 'path', 'params' ]; 'written' => the paths written; 'removed' => the paths removed
+		 *	@return 	array											'problem' => null, or [ 'code', 'path', 'params' ] - unfinished where the mark stands and the change is no whole one, mark where the mark is no file; 'written' => the paths written; 'removed' => the paths removed
 		 */
-		public static function write( array &$appData, array $changes ): array {
+		public static function write( array &$appData, array $changes, bool $whole = false ): array {
 
 			$answer = [ 'problem' => null, 'written' => [], 'removed' => [] ];
 			$dir = self::dir( $appData );
 
 			if( $dir === '' )
 				return [ 'problem' => [ 'code' => 'unreadable', 'path' => '', 'params' => [] ] ] + $answer;
+
+			$standing = self::unfinished( $appData );
+
+			// A mark that is no file - a folder or a link put there by hand - cannot be set or taken away: nothing is written until it is gone
+			if( $standing === true && is_file( \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::UNFINISHED ) ) === false )
+				return [ 'problem' => [ 'code' => 'mark', 'path' => self::_markName(), 'params' => [] ] ] + $answer;
+
+			if( $standing === true && $whole === false )
+				return [ 'problem' => [ 'code' => 'unfinished', 'path' => '', 'params' => [] ] ] + $answer;
 
 			foreach( $changes as $path => $bytes )
 				if( \Nino\Packages::shape( \Nino\Packages::THEME, (string) $path ) === null )
@@ -280,12 +323,24 @@ namespace Nino\Modules\Theme {
 
 			$read = \Nino\Packages::read( \Nino\Packages::THEME, $dir );
 
+			// A whole change replaces the files of the list, so it goes on over a folder that holds more of them than a theme may - the mix that a change which stopped left -
+			// and the files it could not read are the ones it replaces or removes: its result is its own files alone. Any other fault of the folder is the answer
+			$many = $whole === true && $standing === true && in_array( $read['problem']['code'] ?? '', [ 'files-many', 'bytes-many' ], true ) === true;
+
 			// A folder that does not exist is a theme with no file yet: the first write makes it
-			if( $read['problem'] !== null && is_dir( $dir ) === true )
+			if( $read['problem'] !== null && is_dir( $dir ) === true && $many === false )
 				return [ 'problem' => $read['problem'] ] + $answer;
 
 			$files = $read['files'];
-			$result = $files;
+			$result = $many === true ? [] : $files;
+
+			// What the read left out is removed with the rest: the change is one that replaces the folder
+			if( $many === true )
+				foreach( self::_listed( $dir, '', 1 ) as $path )
+					if( array_key_exists( $path, $changes ) === false || $changes[$path] === null ) {
+						$files[$path] = '';
+						$changes[$path] = null;
+					}
 
 			foreach( $changes as $path => $bytes ) {
 
@@ -312,9 +367,26 @@ namespace Nino\Modules\Theme {
 					$put[$path] = $bytes === null ? null : $result[$path];
 			}
 
+			// A whole change takes its removals first: where it stops, the folder holds the files of the new theme that were written and those of the old one it keeps,
+			// and never all of both. All of both can be more files than a theme may have, and the folder is then unreadable to the change that is to end the mark
+			// (measured with two themes of 518 files each, stopped at the last file of the second)
+			if( $whole === true )
+				$put = array_filter( $put, static fn( ?string $bytes ): bool => $bytes === null ) + $put;
+
 			foreach( array_keys( $put ) as $path )
 				if( self::_linked( $dir, $path ) === true )
 					return [ 'problem' => [ 'code' => 'path', 'path' => $path, 'params' => [] ] ] + $answer;
+
+			$problem = self::_foreseen( $dir, $put );
+
+			if( $problem !== null )
+				return [ 'problem' => $problem ] + $answer;
+
+			// The mark is set under the lock the caller holds, before the first file, and taken away after the last
+			$marked = count( $put ) > 1 && $standing === false;
+
+			if( $marked === true && self::_mark( $appData, true ) === false )
+				return [ 'problem' => [ 'code' => 'write', 'path' => self::_markName(), 'params' => [] ] ] + $answer;
 
 			foreach( $put as $path => $bytes ) {
 
@@ -323,7 +395,7 @@ namespace Nino\Modules\Theme {
 				if( $bytes === null ) {
 
 					if( @unlink( $file ) === false && file_exists( $file ) === true )
-						return [ 'problem' => [ 'code' => 'remove', 'path' => $path, 'params' => [] ] ] + $answer;
+						return self::_stopped( $appData, $marked && $answer['written'] === [] && $answer['removed'] === [], [ 'code' => 'remove', 'path' => $path, 'params' => [] ] ) + $answer;
 
 					$answer['removed'][] = $path;
 					self::_tidy( $dir, dirname( $path ) );
@@ -332,13 +404,16 @@ namespace Nino\Modules\Theme {
 				}
 
 				if( is_dir( dirname( $file ) ) === false && @mkdir( dirname( $file ), 0755, true ) === false && is_dir( dirname( $file ) ) === false )
-					return [ 'problem' => [ 'code' => 'write', 'path' => $path, 'params' => [] ] ] + $answer;
+					return self::_stopped( $appData, $marked && $answer['written'] === [] && $answer['removed'] === [], [ 'code' => 'write', 'path' => $path, 'params' => [] ] ) + $answer;
 
 				if( \Nino\Filesystem::writeAtomic( $file, $bytes ) === false )
-					return [ 'problem' => [ 'code' => 'write', 'path' => $path, 'params' => [] ] ] + $answer;
+					return self::_stopped( $appData, $marked && $answer['written'] === [] && $answer['removed'] === [], [ 'code' => 'write', 'path' => $path, 'params' => [] ] ) + $answer;
 
 				$answer['written'][] = $path;
 			}
+
+			if( ( $marked === true || $standing === true ) && self::_mark( $appData, false ) === false )
+				return [ 'problem' => [ 'code' => 'remove', 'path' => self::_markName(), 'params' => [] ] ] + $answer;
 
 			return $answer;
 		}
@@ -477,6 +552,153 @@ namespace Nino\Modules\Theme {
 			}
 
 			return false;
+		}
+
+		/**
+		 *	What would stop a change of files before it began, looked at before its first file is written: the problem the step that fails would answer, null where there is none
+		 *
+		 *	The steps are taken in the order of the change: a folder on the way to a file is there, is made, or is a file that this change has removed before; a file where a
+		 *	folder is needed, a folder where a file is to be written, a file this change writes as the folder of another, and a file to be removed that is none, are refused
+		 *
+		 *	@param		string		$dir					The folder of the theme
+		 *	@param		array			$put					path => the bytes, or null to remove the file; what write() will do
+		 *
+		 *	@return 	array|null								[ 'code' => write or remove, 'path', 'params' ]
+		 */
+		private static function _foreseen( string $dir, array $put ): ?array {
+
+			$gone = [];
+
+			foreach( $put as $path => $bytes ) {
+
+				$path = (string) $path;
+
+				// A removal needs a file; a folder or anything else in its place is not unlinked, and the folder of the file must be one the process may change
+				if( $bytes === null ) {
+
+					if( is_file( $dir. '/'. $path ) === false || is_writable( dirname( $dir. '/'. $path ) ) === false )
+						return [ 'code' => 'remove', 'path' => $path, 'params' => [] ];
+
+					$gone[$path] = true;
+
+					continue;
+				}
+
+				if( is_dir( $dir. '/'. $path ) === true )
+					return [ 'code' => 'write', 'path' => $path, 'params' => [] ];
+
+				// The folder that takes the file - where it is made, the nearest one there is - is one the process may write into (the rights of a checkout of another user; a
+				// process of the user root ignores them)
+				$into = dirname( $dir. '/'. $path );
+
+				while( @lstat( $into ) === false && $into !== dirname( $into ) )
+					$into = dirname( $into );
+
+				if( is_writable( $into ) === false )
+					return [ 'code' => 'write', 'path' => $path, 'params' => [] ];
+
+				$above = '';
+
+				foreach( array_slice( explode( '/', $path ), 0, -1 ) as $segment ) {
+
+					$above = ltrim( $above. '/'. $segment, '/' );
+
+					if( isset( $put[$above] ) === true )
+						return [ 'code' => 'write', 'path' => $path, 'params' => [] ];
+
+					// What is not there is made, with everything below it; a file that this change removes before leaves its place to a folder
+					if( isset( $gone[$above] ) === true || @lstat( $dir. '/'. $above ) === false )
+						break;
+
+					if( is_dir( $dir. '/'. $above ) === false )
+						return [ 'code' => 'write', 'path' => $path, 'params' => [] ];
+				}
+			}
+
+			return null;
+		}
+
+		/**
+		 *	The paths of the regular files below a folder that the list of the forms names, read or not: no file is read
+		 *
+		 *	@param		string		$dir					The folder of the theme
+		 *	@param		string		$below				The folder to look into, below it
+		 *	@param		int				$depth
+		 *
+		 *	@return 	array											[ path, ... ]
+		 */
+		private static function _listed( string $dir, string $below, int $depth ): array {
+
+			$found = [];
+			$names = is_dir( $dir. '/'. $below ) === true && is_link( $dir. '/'. $below ) === false ? @scandir( $dir. '/'. $below ) : false;
+
+			foreach( $names === false ? [] : $names as $name ) {
+
+				$path = ltrim( $below. '/'. $name, '/' );
+
+				if( $name === '.' || $name === '..' || is_link( $dir. '/'. $path ) === true )
+					continue;
+
+				if( is_dir( $dir. '/'. $path ) === true ) {
+
+					if( $depth <= self::DEPTH )
+						$found = array_merge( $found, self::_listed( $dir, $path, $depth + 1 ) );
+
+					continue;
+				}
+
+				// Only a regular file is a file of the list, as the reader has it: a fifo or a socket at a path of the list is none, and is not touched
+				if( is_file( $dir. '/'. $path ) === true && \Nino\Packages::shape( \Nino\Packages::THEME, $path ) !== null )
+					$found[] = $path;
+			}
+
+			return $found;
+		}
+
+		/**
+		 *	The name of the mark as an answer names it: the file below the data of Theme, which is not a file of the theme
+		 *
+		 *	@return 	string
+		 */
+		private static function _markName(): string {
+			return basename( \Nino\Modules\Theme::UNFINISHED );
+		}
+
+		/**
+		 *	Set the mark of a change that did not end, or take it away
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		bool			$set
+		 *
+		 *	@return 	bool											Whether it is as asked afterwards
+		 */
+		private static function _mark( array &$appData, bool $set ): bool {
+
+			$file = \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::UNFINISHED );
+
+			if( $set === false )
+				return @unlink( $file ) === true || @lstat( $file ) === false;
+
+			\Nino\Filesystem::forceDir( $appData, \Nino\Modules\Theme::DIR );
+
+			return \Nino\Filesystem::writeAtomic( $file, sprintf( self::MARK, time() ) );
+		}
+
+		/**
+		 *	The answer of a change that stops at a step: the problem, and the mark taken away where nothing of the change was written
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		bool			$clear				Whether the mark was set by this change and no file of it was written
+		 *	@param		array			$problem
+		 *
+		 *	@return 	array											[ 'problem' => the problem ]
+		 */
+		private static function _stopped( array &$appData, bool $clear, array $problem ): array {
+
+			if( $clear === true )
+				self::_mark( $appData, false );
+
+			return [ 'problem' => $problem ];
 		}
 
 		/**

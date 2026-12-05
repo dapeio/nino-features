@@ -267,13 +267,14 @@ namespace Nino\Modules\Theme {
 		/**
 		 *	Build the output from the working theme, under the lock of the writers: compile it, and swap the stylesheet, the looks and the report in that order. A
 		 *	folder with no file of a theme in it is no theme of the project, and nothing is done; one that is no theme leaves the output where it was and has the
-		 *	report say why
+		 *	report say why. Where a change of several files did not end (Store::unfinished()) nothing is built, whatever $always says: the output stays, the report holds
+		 *	the problem unfinished, and the answer names it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		bool			$always				Whether to build where the report already holds the stamp of the folder
 		 *	@param		bool			$wait					Whether to wait a short time for the lock of the writers; a build that does not wait is refused as busy at once
 		 *
-		 *	@return 	array											'problem' => null, or [ 'code', 'path', 'params' ] of what stopped the build (busy, unlockable, swap); 'built' => whether the output was
+		 *	@return 	array											'problem' => null, or [ 'code', 'path', 'params' ] of what stopped the build (busy, unlockable, unfinished, swap); 'built' => whether the output was
 		 *																written; 'report' => the report as it stands after, null where the folder holds no theme
 		 */
 		public static function build( array &$appData, bool $always = false, bool $wait = true ): array {
@@ -285,7 +286,21 @@ namespace Nino\Modules\Theme {
 				$last = self::report( $appData );
 				$sheet = \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::SHEET );
 
-				if( $always === false && ( $last['stamp'] ?? '' ) === $stamp && ( $last['handed'] ?? true ) !== false && self::complete( $appData ) === true )
+				// A change of several files that did not end (Store::write()) leaves a folder that is a theme nobody chose: nothing is built from it, the output stays, and the
+				// report says so until a whole change has ended it
+				if( Store::unfinished( $appData ) === true ) {
+
+					$unfinished = [ 'code' => 'unfinished', 'path' => '', 'params' => [] ];
+
+					if( ( $last['stamp'] ?? '' ) === $stamp && ( $last['problem']['code'] ?? '' ) === 'unfinished' )
+						return $answer( $unfinished, false, $last );
+
+					$report = [ 'stamp' => $stamp, 'problem' => $unfinished + [ 'message' => \Nino\Modules\Theme::why( $unfinished ) ], 'skipped' => Store::read( $appData )['skipped'] ] + $last + self::_empty();
+
+					return $answer( self::_put( $appData, [], $report ) ?? $unfinished, false, $report );
+				}
+
+				if( $always === false && ( $last['stamp'] ?? '' ) === $stamp && ( $last['handed'] ?? true ) !== false && ( $last['problem']['code'] ?? '' ) !== 'unfinished' && self::complete( $appData ) === true )
 					return $answer( null, false, $last );
 
 				$read = Store::read( $appData );

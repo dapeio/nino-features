@@ -31,7 +31,7 @@ namespace Nino\Modules\Theme {
 		private const int MOST = 50;
 
 		// The codes of a problem of the folder that the texts of the panel have words for, in each language of the panel
-		private const array OWN = [ 'unreadable', 'empty', 'swap', 'busy', 'unlockable' ];
+		private const array OWN = [ 'unreadable', 'empty', 'swap', 'busy', 'unlockable', 'unfinished' ];
 
 		public static function perm(): string {
 			return Feature::PERM;

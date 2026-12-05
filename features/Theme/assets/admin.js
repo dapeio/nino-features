@@ -122,11 +122,11 @@
 			if( data.theme.description !== '' )
 				body.appendChild( Nino.adminUi.hint( data.theme.description ) );
 
-			// A folder that is no theme: the file, and that the website shows the last good build
+			// A folder that is no theme: the file, and that the website shows the last good build; a change of several files that did not end: that nothing is built until it is ended
 			if( report.problem !== null ) {
 
 				told = true;
-				body.appendChild( Nino.adminUi.notice( report.problem.path !== '' ? Nino.adminUi.format( t('/_admin/theme/problem'), report.problem.path ) : t('/_admin/theme/problem/folder') ) );
+				body.appendChild( Nino.adminUi.notice( report.problem.code === 'unfinished' ? t('/_admin/theme/problem/unfinished') : ( report.problem.path !== '' ? Nino.adminUi.format( t('/_admin/theme/problem'), report.problem.path ) : t('/_admin/theme/problem/folder') ) ) );
 				body.appendChild( Nino.adminUi.hint( report.problem.own === true ? t('/_admin/theme/why/'+ report.problem.code) : ( report.problem.message !== '' ? report.problem.message : Nino.adminUi.format( t('/_admin/theme/problem/code'), report.problem.code ) ) ) );
 			}
 

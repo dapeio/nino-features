@@ -25,11 +25,13 @@ return [
 	// What the last build did not take
 	'[[/_admin/theme/problem]]'	=> 'Die Datei %s macht den Ordner des Themes zu keinem Theme. Die Website zeigt den letzten guten Bau.',
 	'[[/_admin/theme/problem/folder]]'	=> 'Der Ordner des Themes ist kein Theme. Die Website zeigt den letzten guten Bau.',
+	'[[/_admin/theme/problem/unfinished]]'	=> 'Eine Änderung mehrerer Dateien des Themes ist nicht zu Ende gegangen. Es wird nichts gebaut, bis sie beendet ist. Das Stylesheet ist der letzte gute Bau; die Blocks sind die des Ordners, wie er liegt.',
 	'[[/_admin/theme/problem/code]]'	=> 'Grund: %s',
 	'[[/_admin/theme/why/unreadable]]'	=> 'Der Ordner des Themes kann nicht gelesen werden.',
 	'[[/_admin/theme/why/empty]]'	=> 'Der Ordner des Themes enthält keine Datei.',
 	'[[/_admin/theme/why/swap]]'	=> 'Die Datei der Ausgabe konnte nicht ersetzt werden.',
 	'[[/_admin/theme/why/busy]]'	=> 'Eine andere Änderung des Arbeits-Themes läuft gerade.',
+	'[[/_admin/theme/why/unfinished]]'	=> 'Der Ordner kann Dateien von zwei Themes enthalten. Eine ganze Aktivierung eines Themes beendet die Änderung.',
 	'[[/_admin/theme/why/unlockable]]'	=> 'Das Arbeits-Theme kann nicht gesperrt werden.',
 	'[[/_admin/theme/brand]]'	=> 'Design nimmt die Marke des Themes nicht: der Wert von %s ist falsch. Das Theme schlägt keine Marke vor.',
 	'[[/_admin/theme/foreign]]'	=> 'Das Stylesheet des Themes wurde von Hand geändert und vom letzten Bau ersetzt. Eine eigene Regel gehört in die theme.css des Themes.',

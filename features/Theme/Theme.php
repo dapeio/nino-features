@@ -29,7 +29,9 @@ namespace Nino\Modules {
 	 *
 	 *										The website reads the two built files and never the folder; a request of a visitor builds nothing. Whoever changes the folder - a
 	 *										write(), an activation, the developer by hand or with git - is seen by the next build: build() builds where the stamp of the folder is
-	 *										not the one of the report. The writers are held apart by one lock; reading takes none.
+	 *										not the one of the report. The writers are held apart by one lock; reading takes none. A change of several files that stops midway - a failing disk,
+	 *										a killed process - leaves a mark (UNFINISHED): the build refuses and the report and the panel name it, every change is refused with the code unfinished, and a whole
+	 *										activation ends it (see Store::write()).
 	 *
 	 *										init() puts the output into the site where the project is a theme website - a working theme with its theme.json: the stylesheet into the bundle,
 	 *										the looks into the register of the components from looks.php alone, the blocks of the working theme into the blocks of the project - and
@@ -59,6 +61,7 @@ namespace Nino\Modules {
 		public const string LOOKS = '/data/theme/live/looks.php';
 		public const string REPORT = '/data/theme/live/report.php';
 		public const string LOCK = '/data/theme/state.lock';
+		public const string UNFINISHED = '/data/theme/unfinished.php';
 
 		// The stylesheet the website reads: the file the kernel gives the layer of the theme (\Nino\Modules\Assets)
 		public const string SHEET = '/assets/theme.css';
@@ -93,6 +96,8 @@ namespace Nino\Modules {
 		public const array WHY = [
 			'unreadable'			=> 'the folder of the working theme cannot be read',
 			'busy'						=> 'another change of the working theme is running',
+			'mark'						=> 'the mark of a change that did not end is no file; it has to be taken away by hand',
+			'unfinished'			=> 'a change of several files of the working theme did not end; an activation of a theme that is whole ends it',
 			'unlockable'			=> 'the working theme cannot be locked for a change',
 			'changed'					=> 'the working theme was changed meanwhile',
 			'source'					=> 'there is no theme "%s" among the %s sources',
@@ -340,7 +345,7 @@ namespace Nino\Modules {
 			$stamp = Store::stamp( $appData );
 
 			// A visitor's request builds for a stylesheet that is not there - it is the only reason - and not for a folder that was refused at this stamp: the build would meet the same refusal
-			$stale = $workbench === true ? ( $report['stamp'] ?? '' ) !== $stamp || ( $report['handed'] ?? true ) === false || Compiler::complete( $appData ) === false : ( $report['stamp'] ?? '' ) !== $stamp || ( $report['problem'] ?? null ) === null;
+			$stale = $workbench === true ? ( $report['stamp'] ?? '' ) !== $stamp || ( $report['handed'] ?? true ) === false || Compiler::complete( $appData ) === false || Store::unfinished( $appData ) !== ( ( $report['problem']['code'] ?? '' ) === 'unfinished' ) : ( $report['stamp'] ?? '' ) !== $stamp || ( $report['problem'] ?? null ) === null;
 
 			if( $stale === false )
 				return false;
@@ -447,8 +452,9 @@ namespace Nino\Modules {
 		 *	@param		array			$files				path => the new bytes of the file, or null to remove it
 		 *	@param		string		$stamp				As current() or stamp() answered it
 		 *
-		 *	@return 	array											'problem' => null, or busy, unlockable, changed, a fault of the result as \Nino\Packages::check() says it, write, remove, swap;
-		 *																'written', 'removed' => the paths; 'stamp' => the stamp of the folder after; 'report' => the report of the build, null where there was no build
+		 *	@return 	array											'problem' => null, or busy, unlockable, changed, unfinished (a change of several files did not end: only a whole activation goes on), mark (the mark is no file), a fault of the result as
+		 *																\Nino\Packages::check() says it, write, remove, swap; 'written', 'removed' => the paths; 'stamp' => the stamp of the folder after, also where the change did not end;
+		 *																'report' => the report of the build, null where there was no build
 		 */
 		public static function write( array &$appData, array $files, string $stamp ): array {
 
@@ -472,7 +478,7 @@ namespace Nino\Modules {
 		 *	@param		bool			$always				Build whatever the report says
 		 *	@param		bool			$wait					Wait a short time for the lock of the writers; a request that must not wait passes false and is refused as busy where it is held
 		 *
-		 *	@return 	array											'problem' => null, or busy, unlockable, swap; 'built' => whether the output was written; 'report' => the report as it stands, null where there is no working theme.
+		 *	@return 	array											'problem' => null, or busy, unlockable, unfinished, swap; 'built' => whether the output was written; 'report' => the report as it stands, null where there is no working theme.
 		 *																A folder that is no theme is no 'problem' here: the output stays, and the report names the file
 		 */
 		public static function build( array &$appData, bool $always = false, bool $wait = true ): array {
@@ -515,7 +521,7 @@ namespace Nino\Modules {
 		 *	@param		string		$key					The key of the theme
 		 *	@param		string		$stamp				As current() or stamp() answered it
 		 *
-		 *	@return 	array											'problem' => null, or source (there is no such theme), a fault of the source as a theme, busy, unlockable, changed, or what write() says;
+		 *	@return 	array											'problem' => null, or source (there is no such theme), a fault of the source as a theme, busy, unlockable, changed, mark (the mark of a change that did not end is no file), or what write() says;
 		 *																'source' => [ 'kind', 'key', 'version', 'name' ]; 'written', 'removed' => the paths; 'stamp' => after; 'report' => the report of the build
 		 */
 		public static function activate( array &$appData, string $kind, string $key, string $stamp ): array {
@@ -544,7 +550,8 @@ namespace Nino\Modules {
 				// The files of the old theme that the list knows and the source has none of go; the others of it are replaced
 				$old = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) );
 
-				return self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ) ) + $answer;
+				// A whole activation is the one change that goes on where a change of several files did not end, and ends it
+				return self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ), true ) + $answer;
 			}, $problem );
 
 			if( $result === null )
@@ -683,15 +690,18 @@ namespace Nino\Modules {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$files				As write() takes them
+		 *	@param		bool			$whole				Whether the change is a whole one - the files of a theme that is whole, so that the folder is that theme when it is done - and goes on where a change did
+		 *																not end: an activation is one; the way back to a state and the conversion are to be (see Store::write())
 		 *
 		 *	@return 	array											'problem', 'written', 'removed', 'stamp', 'report'
 		 */
-		private static function _changed( array &$appData, array $files ): array {
+		private static function _changed( array &$appData, array $files, bool $whole = false ): array {
 
-			$made = Store::write( $appData, $files );
+			$made = Store::write( $appData, $files, $whole );
 
+			// The stamp of the folder as it is at this moment: a change that stopped midway has changed it, and the one that was passed in is not it
 			if( $made['problem'] !== null )
-				return $made;
+				return $made + [ 'stamp' => Store::stamp( $appData ) ];
 
 			$built = Compiler::build( $appData, true );
 

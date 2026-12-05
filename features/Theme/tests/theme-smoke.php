@@ -21,6 +21,9 @@ declare(strict_types=1);
  *										L. the hooks of the website: a request of a visitor writes nothing where the stamp is stale, the request of the workbench builds and does not wait for a writer, the looks are
  *										   answered from looks.php alone, the stylesheet is under the stylesheets of the project in the cascade, a draft is drawn for the account that holds it, the panel
  *
+ *										N. a change of several files that stops midway: a place that cannot take a file is found before the first file is written and nothing changes; one that stops after some files
+ *										   (a write that fails, a process that is killed) is marked: the build refuses, the panel says it, every change but a whole activation is refused, and the stamp it answers is the folder's
+ *
  *	Usage: php features/Theme/tests/theme-smoke.php
  *				 NINO_ROOT=../nino php features/Theme/tests/theme-smoke.php
  */
@@ -1200,6 +1203,277 @@ $locale( 'en_US' );
 $english = json_decode( (string) json_encode( $open ), true )['report']['problem'];
 check( 'a problem the kernel names is said with its file and its code in a German panel, and with the English sentence of the log in an English one', $german['path'] === 'theme.json' && $german['code'] === 'file-version' && $german['own'] === false && $german['message'] === ''
 	&& $english['message'] !== '' && $english['code'] === 'file-version' );
+check( 'none of it was a warning', ninoWarnings() === [] );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nN. A change of several files that stops midway\n";
+
+/** The files of a theme put into a folder */
+function themePlace( string $dir, array $files ): void {
+
+	foreach( $files as $path => $bytes ) {
+		is_dir( dirname( $dir. '/'. $path ) ) === true || mkdir( dirname( $dir. '/'. $path ), 0755, true );
+		file_put_contents( $dir. '/'. $path, $bytes );
+	}
+}
+
+/** The files of a theme as an own theme of the project: the folder of the key below own/ */
+function themeOwn( string $private, string $key, array $files ): void {
+	themePlace( $private. '/data/theme/own/'. $key, $files );
+}
+
+/** The themes of this section: A has no looks for the part of the fixture, so that B needs a folder there; B has a large stylesheet in the part section */
+$halfTheme = static function( string $key, string $mark ): array {
+
+	$files = themeFiles( $key, '1.0.0', $mark );
+
+	if( $key === 'half-a' ) {
+
+		$part = (array) json_decode( $files['parts/probe/part.json'], true );
+		unset( $part['looks'], $files['parts/probe/looks/probe-box.calm.css'] );
+		$files['parts/probe/part.json'] = Store::form( 'parts/probe/part.json', (string) json_encode( $part ) );
+	}
+	else
+		$files['parts/section/part.css'] = ".section-wrap { /* ". str_repeat( 'x', 30000 ). " */ }\n";
+
+	return $files;
+};
+
+$half = ninoSandbox( 'theme-half' );
+$halfDir = ninoSandboxDir( $half );
+$halfPrivate = $halfDir. '/private';
+$halfCurrent = $halfPrivate. '/data/theme/current';
+$halfSheet = $halfPrivate. '/assets/theme.css';
+$halfMark = $halfPrivate. '/data/theme/unfinished.php';
+
+foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+	\Nino\Features::activate( $half, $key );
+
+themeRestart( $half );
+ninoWarnings();
+ninoUser( $half, 'half@example.com', [ Theme::PERM ] );
+$treeA = $halfTheme( 'half-a', 'A' );
+$treeB = $halfTheme( 'half-b', 'B' );
+themeOwn( $halfPrivate, 'half-a', $treeA );
+themeOwn( $halfPrivate, 'half-b', $treeB );
+$opened = static function() use ( &$half ): array {
+
+	[ $status, $open ] = ninoCall( $half, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
+
+	return [ $status, json_decode( (string) json_encode( $open ), true ) ];
+};
+// The files of the folder as the theme they were taken from has them: an activation adds where the theme came from to its theme.json
+$is = static fn( array $theme ): bool => array_diff_key( Store::read( $half )['files'], [ 'theme.json' => 1 ] ) === array_diff_key( $theme, [ 'theme.json' => 1 ] );
+$files = static fn(): array => Store::read( $half )['files'];
+
+check( 'a theme A is the working theme, built, and the mark is not there', themePut( $half, $treeA )['problem'] === null && Theme::report( $half )['theme']['key'] === 'half-a' && is_file( $halfMark ) === false && Store::unfinished( $half ) === false );
+
+// A file where the theme to take needs a folder: found before the first file, nothing is changed
+file_put_contents( $halfCurrent. '/parts/probe/looks', "a note of the project\n" );
+$tree = themeTree( $halfCurrent );
+$sheetBytes = (string) file_get_contents( $halfSheet );
+$reportBytes = (string) file_get_contents( $halfPrivate. '/data/theme/live/report.php' );
+$stamp = Theme::stamp( $half );
+$refused = Theme::activate( $half, 'own', 'half-b', $stamp );
+check( 'a file where the new theme needs a folder: the activation is refused as it was, with the code write and the file that cannot be written', $refused['problem'] === [ 'code' => 'write', 'path' => 'parts/probe/looks/probe-box.calm.css', 'params' => [] ] && $refused['written'] === [] && $refused['removed'] === [] );
+check( 'and nothing is changed: the folder is byte-equal to what it was, the note is there, no mark is set, the output is the one it was, and the stamp is the same', themeTree( $halfCurrent ) === $tree && is_file( $halfMark ) === false && Store::unfinished( $half ) === false
+	&& (string) file_get_contents( $halfSheet ) === $sheetBytes && (string) file_get_contents( $halfPrivate. '/data/theme/live/report.php' ) === $reportBytes && $refused['stamp'] === $stamp && Theme::stamp( $half ) === $stamp );
+[ $status, $open ] = $opened();
+check( 'the panel is quiet: theme A, no problem', $status === 200 && $open['theme']['key'] === 'half-a' && $open['report']['problem'] === null );
+check( 'the same for a write of two files, one of them where a folder is', Theme::write( $half, [ 'theme.css' => ".a-note { color: blue; }\n", 'parts/probe/looks/probe-box.calm.css' => ".x {}\n" ], $stamp )['problem']['path'] === 'parts/probe/looks/probe-box.calm.css' && themeTree( $halfCurrent ) === $tree && Store::unfinished( $half ) === false );
+unlink( $halfCurrent. '/parts/probe/looks' );
+
+// A folder where the theme to take has a file
+unlink( $halfCurrent. '/parts/section/part.css' );
+mkdir( $halfCurrent. '/parts/section/part.css' );
+file_put_contents( $halfCurrent. '/parts/section/part.css/note.txt', "a note\n" );
+$tree = themeTree( $halfCurrent );
+$refused = Theme::activate( $half, 'own', 'half-b', Theme::stamp( $half ) );
+check( 'a folder where the new theme has a file: refused with the code write and the file, nothing is written, no mark is set', ( $refused['problem']['code'] ?? '' ) === 'write' && $refused['problem']['path'] === 'parts/section/part.css' && $refused['written'] === [] && themeTree( $halfCurrent ) === $tree && Store::unfinished( $half ) === false );
+unlink( $halfCurrent. '/parts/section/part.css/note.txt' );
+rmdir( $halfCurrent. '/parts/section/part.css' );
+file_put_contents( $halfCurrent. '/parts/section/part.css', $treeA['parts/section/part.css'] );
+
+// A folder the process may not write into: the process of the user nobody, since root ignores the rights of a folder
+if( function_exists( 'pcntl_fork' ) === true && function_exists( 'posix_setuid' ) === true && is_array( posix_getpwnam( 'nobody' ) ) === true ) {
+
+	$nobody = (array) posix_getpwnam( 'nobody' );
+	$folders = [ $halfPrivate. '/data/theme', $halfPrivate. '/data/theme/current', $halfCurrent. '/parts', $halfCurrent. '/parts/section' ];
+
+	foreach( $folders as $folder )
+		@chown( $folder, (int) $nobody['uid'] );
+
+	chmod( $halfCurrent. '/parts/section', 0555 );
+	$tree = themeTree( $halfCurrent );
+	[ $parent, $child ] = (array) stream_socket_pair( STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP );
+	$pid = pcntl_fork();
+
+	if( $pid === 0 ) {
+
+		fclose( $parent );
+
+		if( posix_getuid() === 0 ) {
+			posix_setgid( (int) $nobody['gid'] );
+			posix_setuid( (int) $nobody['uid'] );
+		}
+
+		$app = $half;
+		fwrite( $child, json_encode( [ Store::write( $app, [ 'theme.css' => ".a-note { color: green; }\n", 'parts/section/part.css' => ".section-wrap { color: green; }\n" ] ), Store::write( $app, [ 'theme.css' => null, 'parts/section/part.css' => null ] ) ] ). "\n" );
+		posix_kill( getmypid(), SIGKILL );
+	}
+
+	fclose( $child );
+	$told = (array) json_decode( (string) fgets( $parent ), true );
+	pcntl_waitpid( $pid, $status );
+	fclose( $parent );
+	chmod( $halfCurrent. '/parts/section', 0755 );
+	check( 'a folder the process may not write into is found before the first file: refused with the code write and the file, nothing is written, no mark is set', ( $told[0]['problem']['code'] ?? '' ) === 'write' && $told[0]['problem']['path'] === 'parts/section/part.css' && ( $told[0]['written'] ?? [ 'none' ] ) === [] && themeTree( $halfCurrent ) === $tree && Store::unfinished( $half ) === false );
+	check( 'and so is a file to be removed from it: refused with the code remove and the file, nothing is removed', ( $told[1]['problem']['code'] ?? '' ) === 'remove' && ( $told[1]['problem']['path'] ?? '' ) === 'parts/section/part.css' && ( $told[1]['removed'] ?? [ 'none' ] ) === [] && themeTree( $halfCurrent ) === $tree );
+}
+else
+	check( 'the process of the user nobody needs pcntl, posix and that user', false );
+
+// A change that stops after some files, in a process of its own that has its limit for the size of a file: the file that is too large is the second it writes
+$limit = static function( bool $kill, \Closure $change ) use ( $half ): array {
+
+	[ $parent, $child ] = (array) stream_socket_pair( STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP );
+	$pid = pcntl_fork();
+
+	if( $pid === 0 ) {
+
+		fclose( $parent );
+		pcntl_async_signals( true );
+
+		// The kill is the parent's: the child says where it is and waits to be killed. Without a kill the signal is ignored and the write that is too large fails
+		pcntl_signal( SIGXFSZ, $kill === true ? static function() use ( $child ): void {
+			fwrite( $child, "stopped\n" );
+			fgets( $child );
+		} : SIG_IGN );
+		posix_setrlimit( POSIX_RLIMIT_FSIZE, 20000, 20000 );
+
+		$app = $half;
+		$answer = $change( $app );
+		posix_setrlimit( POSIX_RLIMIT_FSIZE, POSIX_RLIMIT_INFINITY, POSIX_RLIMIT_INFINITY );
+		fwrite( $child, json_encode( [ 'answer' => $answer, 'folder' => Theme::stamp( $app ) ] ). "\n" );
+		posix_kill( getmypid(), SIGKILL );
+	}
+
+	fclose( $child );
+	$said = (string) fgets( $parent );
+
+	if( $kill === true )
+		posix_kill( $pid, SIGKILL );
+
+	pcntl_waitpid( $pid, $status );
+	fclose( $parent );
+
+	return [ $said, $status ];
+};
+
+if( function_exists( 'pcntl_fork' ) === true && function_exists( 'posix_setrlimit' ) === true ) {
+
+	$stamp = Theme::stamp( $half );
+	[ $said, ] = $limit( false, static fn( array &$app ): array => Theme::activate( $app, 'own', 'half-b', Theme::stamp( $app ) ) );
+	$told = (array) json_decode( $said, true );
+	$answer = (array) ( $told['answer'] ?? [] );
+	check( 'a change that fails after its first file answers the code write, and the files it wrote', ( $answer['problem']['code'] ?? '' ) === 'write' && ( $answer['written'] ?? [] ) !== [] && $answer['problem']['path'] === 'parts/section/part.css' );
+	check( 'the stamp of that answer is the stamp of the folder as it is, not the one the caller passed in', ( $answer['stamp'] ?? '' ) === ( $told['folder'] ?? 'none' ) && $answer['stamp'] === Theme::stamp( $half ) && $answer['stamp'] !== $stamp );
+	check( 'the mark stands, and the folder holds files of both themes', is_file( $halfMark ) === true && Store::unfinished( $half ) === true && Theme::current( $half )['theme']['key'] === 'half-b' && $is( $treeA ) === false && $is( $treeB ) === false );
+	$healed = Theme::activate( $half, 'own', 'half-b', Theme::stamp( $half ) );
+	check( 'a whole activation ends it: the mark is gone, the folder is the theme, built', $healed['problem'] === null && is_file( $halfMark ) === false && $is( $treeB ) === true && Theme::report( $half )['theme']['key'] === 'half-b' && str_contains( (string) file_get_contents( $halfSheet ), '/* B */' ) === true );
+
+	// The same, with the process killed between two files
+	check( 'theme A is the working theme once more, by a whole activation', Theme::activate( $half, 'own', 'half-a', Theme::stamp( $half ) )['problem'] === null && $is( $treeA ) === true && is_file( $halfMark ) === false );
+	$sheetBytes = (string) file_get_contents( $halfSheet );
+	[ $said, $status ] = $limit( true, static fn( array &$app ): array => Theme::activate( $app, 'own', 'half-b', Theme::stamp( $app ) ) );
+	check( 'the process that wrote the second file of the activation was killed by SIGKILL in the middle of it', $said === "stopped\n" && pcntl_wifsignaled( $status ) === true && pcntl_wtermsig( $status ) === SIGKILL );
+	check( 'the mark stands, the folder is a mix: the first file of B and the rest of A', Store::unfinished( $half ) === true && Theme::current( $half )['theme']['key'] === 'half-b' && $is( $treeA ) === false && $is( $treeB ) === false && $files()['theme.css'] === $treeA['theme.css'] );
+	$mixed = themeTree( $halfCurrent );
+	$built = Theme::build( $half, true );
+	check( 'a build refuses with the code unfinished, whatever it is asked, and the output is the one it was', $built['problem']['code'] === 'unfinished' && $built['built'] === false && (string) file_get_contents( $halfSheet ) === $sheetBytes && Theme::build( $half )['problem']['code'] === 'unfinished' );
+	check( 'a request of the workbench does not build it either, and the report names the mark', Theme::refresh( $half, true ) === false && (string) file_get_contents( $halfSheet ) === $sheetBytes && Theme::report( $half )['problem']['code'] === 'unfinished' && Theme::report( $half )['theme']['key'] === 'half-a' );
+	[ $status, $open ] = $opened();
+	check( 'the panel names it, with words of its own, and still shows the theme of the build', $status === 200 && $open['report']['problem']['code'] === 'unfinished' && $open['report']['problem']['own'] === true && $open['theme']['key'] === 'half-a' );
+	check( 'a single write is refused with the code unfinished, and so is one that changes nothing', Theme::write( $half, [ 'theme.css' => ".a-note { color: red; }\n" ], Theme::stamp( $half ) )['problem']['code'] === 'unfinished' && themeTree( $halfCurrent ) === $mixed
+		&& Theme::write( $half, [ 'theme.css' => $files()['theme.css'] ], Theme::stamp( $half ) )['problem']['code'] === 'unfinished' && Theme::why( [ 'code' => 'unfinished', 'path' => '', 'params' => [] ] ) !== '' );
+	$healed = Theme::activate( $half, 'own', 'half-b', Theme::stamp( $half ) );
+	check( 'a whole activation heals it: the mark is gone, the folder is the theme, and it is built', $healed['problem'] === null && is_file( $halfMark ) === false && $is( $treeB ) === true && Theme::report( $half )['theme']['key'] === 'half-b' && Theme::report( $half )['problem'] === null
+		&& str_contains( (string) file_get_contents( $halfSheet ), '/* B */' ) === true && $opened()[1]['report']['problem'] === null );
+	check( 'and a write goes through once the change has ended', Theme::write( $half, [ 'theme.css' => ".a-note { color: red; }\n" ], Theme::stamp( $half ) )['problem'] === null );
+
+	// A step that fails at the first file leaves no mark: nothing of the change was written
+	$tree = themeTree( $halfCurrent );
+	[ $said, ] = $limit( false, static fn( array &$app ): array => Theme::write( $app, [ 'theme.css' => ".a-note { /* ". str_repeat( 'x', 30000 ). " */ }\n", 'README.md' => "# Another\n" ], Theme::stamp( $app ) ) );
+	$told = (array) json_decode( $said, true );
+	check( 'a change whose first file cannot be written leaves nothing and no mark, and answers the stamp of the folder', ( $told['answer']['problem']['path'] ?? '' ) === 'theme.css' && $told['answer']['written'] === [] && themeTree( $halfCurrent ) === $tree && Store::unfinished( $half ) === false && $told['answer']['stamp'] === Theme::stamp( $half ) );
+
+	// The mark is set before the first file: a process killed while it writes the first file of a change leaves it
+	[ $said, $status ] = $limit( true, static fn( array &$app ): array => Theme::write( $app, [ 'theme.css' => ".a-note { /* ". str_repeat( 'x', 30000 ). " */ }\n", 'README.md' => "# Another\n" ], Theme::stamp( $app ) ) );
+	check( 'a process killed while it writes the first file of a change of two files leaves the mark', $said === "stopped\n" && pcntl_wifsignaled( $status ) === true && Store::unfinished( $half ) === true && ( $files()['README.md'] ?? '' ) === $treeB['README.md'] );
+	check( 'and a whole activation ends it', Theme::activate( $half, 'own', 'half-b', Theme::stamp( $half ) )['problem'] === null && Store::unfinished( $half ) === false );
+
+	// A mark that is a folder is no mark that can be set or taken away: refused with a code of its own and the name of the mark, nothing is written
+	mkdir( $halfMark );
+	$tree = themeTree( $halfCurrent );
+	$refused = Theme::activate( $half, 'own', 'half-a', Theme::stamp( $half ) );
+	check( 'a mark that is a folder refuses even a whole activation, with the code mark and its name, and writes nothing', ( $refused['problem'] ?? [] ) === [ 'code' => 'mark', 'path' => 'unfinished.php', 'params' => [] ] && themeTree( $halfCurrent ) === $tree && Theme::why( $refused['problem'] ) !== '' );
+	rmdir( $halfMark );
+
+	// The mark of a folder that holds two themes - more files than a theme may have - is ended by a whole activation, which replaces what it cannot read; and a change that stops
+	// takes its removals first, so that it leaves no such folder
+	$many = static function( array $base, string $prefix ): array {
+
+		$block = array_filter( $base, static fn( string $path ): bool => str_starts_with( $path, 'blocks/hero-probe/' ), ARRAY_FILTER_USE_KEY );
+		$base = array_diff_key( $base, $block );
+
+		for( $number = 1; $number <= 85; $number++ )
+			foreach( $block as $path => $bytes )
+				$base['blocks/'. $prefix. '-'. $number. '/'. substr( $path, strlen( 'blocks/hero-probe/' ) )] = $bytes;
+
+		return $base;
+	};
+	$bigA = $many( themeFiles( 'many-a', '1.0.0', 'A' ), 'aa' );
+	$bigB = $many( themeFiles( 'many-b', '1.0.0', 'B' ), 'bb' );
+	$bigB['theme.css'] = "/* B ". str_repeat( 'y', 30000 ). " */\n";
+	themeOwn( $halfPrivate, 'many-a', $bigA );
+	themeOwn( $halfPrivate, 'many-b', $bigB );
+	check( 'a theme of more than 500 files is the working theme', Theme::activate( $half, 'own', 'many-a', Theme::stamp( $half ) )['problem'] === null && count( $files() ) === count( $bigA ) );
+	[ $said, ] = $limit( false, static fn( array &$app ): array => Theme::activate( $app, 'own', 'many-b', Theme::stamp( $app ) ) );
+	$told = (array) ( ( (array) json_decode( $said, true ) )['answer'] ?? [] );
+	check( 'an activation of another such theme that stops at its last file leaves the mark and a folder that can be read', ( $told['problem']['path'] ?? '' ) === 'theme.css' && ( $told['removed'] ?? [] ) !== [] && Store::unfinished( $half ) === true && Store::read( $half )['problem'] === null );
+	check( 'and a whole activation ends it', Theme::activate( $half, 'own', 'many-b', Theme::stamp( $half ) )['problem'] === null && Store::unfinished( $half ) === false && count( $files() ) === count( $bigB ) );
+	themePlace( $halfCurrent, $bigA );
+	file_put_contents( $halfMark, "<?php return [];\n" );
+	check( 'the folder of two such themes with the mark is more than a theme may be', Store::read( $half )['problem']['code'] === 'files-many' && Theme::write( $half, [ 'README.md' => "# x\n" ], Theme::stamp( $half ) )['problem']['code'] === 'unfinished' );
+	// The change names the removals itself, as the way back to a state and the conversion do: what it names is removed as well
+	$named = $bigB + array_fill_keys( array_diff( array_keys( $bigA ), array_keys( $bigB ) ), null );
+	$made = Store::write( $half, $named, true );
+	check( 'a whole change that names the files of the other theme as removals removes them, and ends the mark', $made['problem'] === null && $made['removed'] !== [] && Store::unfinished( $half ) === false && Store::read( $half )['problem'] === null && ( static fn( array $a, array $b ): bool => array_keys( $a ) === array_keys( $b ) )( $files(), themeForm( $bigB ) ) );
+	themePlace( $halfCurrent, $bigA );
+	file_put_contents( $halfMark, "<?php return [];\n" );
+	is_dir( $halfCurrent. '/blocks/aa-1/images' ) === true || mkdir( $halfCurrent. '/blocks/aa-1/images', 0755, true );
+	$fifo = function_exists( 'posix_mkfifo' ) === true && posix_mkfifo( $halfCurrent. '/blocks/aa-1/images/pipe.svg', 0644 );
+	check( 'a fifo at a path of the list does not stop the activation that replaces the folder, and is left where it is', Theme::activate( $half, 'own', 'many-a', Theme::stamp( $half ) )['problem'] === null && Store::unfinished( $half ) === false && Store::read( $half )['problem'] === null && $fifo === true && ( ( @filetype( $halfCurrent. '/blocks/aa-1/images/pipe.svg' ) ) ?: 'none' ) === 'fifo' );
+	@unlink( $halfCurrent. '/blocks/aa-1/images/pipe.svg' );
+	themePlace( $halfCurrent, $bigB );
+	file_put_contents( $halfMark, "<?php return [];\n" );
+	check( 'a whole activation of one of them goes on, replaces it, and ends the mark', Theme::activate( $half, 'own', 'many-a', Theme::stamp( $half ) )['problem'] === null && Store::unfinished( $half ) === false && Store::read( $half )['problem'] === null );
+	Theme::activate( $half, 'own', 'half-b', Theme::stamp( $half ) );
+
+	// The mark is a file a person can set and take away: the next request of the workbench says what the folder holds
+	$sheetBytes = (string) file_get_contents( $halfSheet );
+	file_put_contents( $halfMark, "<?php return [];\n" );
+	check( 'a mark that is set with the stamp of the folder the same: the next request of the workbench has the report name it and builds nothing', Theme::refresh( $half, true ) === false && Theme::report( $half )['problem']['code'] === 'unfinished' && (string) file_get_contents( $halfSheet ) === $sheetBytes );
+	unlink( $halfMark );
+	check( 'and when it is taken away, the next request builds, and the report holds no problem', Theme::refresh( $half, true ) === true && Theme::report( $half )['problem'] === null && Store::unfinished( $half ) === false );
+	Theme::activate( $half, 'own', 'half-b', Theme::stamp( $half ) );
+	file_put_contents( $halfMark, "<?php return [];\n" );
+	$repeat = Theme::activate( $half, 'own', 'half-b', Theme::stamp( $half ) );
+	check( 'a whole activation of the theme that is the working theme changes no file and ends the change that did not end', $repeat['problem'] === null && $repeat['written'] === [] && $repeat['removed'] === [] && is_file( $halfMark ) === false && Theme::report( $half )['problem'] === null );
+}
+else
+	check( 'the processes of this section need pcntl and posix', false );
+
 check( 'none of it was a warning', ninoWarnings() === [] );
 
 
