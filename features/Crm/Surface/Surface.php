@@ -62,8 +62,9 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function init( array &$appData ): void {
 
-			$appData['/nino/http/routes']['GET://crm'] = [ 'uri' => '/crm' ];
-			$appData['/nino/http/routes']['GET://crm/assets/*'] = [ 'uri' => '/crm/assets/*' ];
+			// Every route of the CRM answers while the site is in maintenance: the owner who is not signed in yet (the login is the page) and the devices that come back reach the surface the same way, and the visitor of the website gets the maintenance page
+			$appData['/nino/http/routes']['GET://crm'] = [ 'uri' => '/crm', 'maintenance' => false ];
+			$appData['/nino/http/routes']['GET://crm/assets/*'] = [ 'uri' => '/crm/assets/*', 'maintenance' => false ];
 
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://crm', [ self::class, 'callbackPage' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://crm/assets/*', [ self::class, 'callbackAsset' ] );
@@ -72,8 +73,9 @@ namespace Nino\Modules\Crm {
 			Surface\App::init( $appData );
 			Surface\Todo::init( $appData );
 
-			// The devices that stay signed in: a visitor of the page with the cookie of one gets a session before the page is made
-			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response', [ Surface\Devices::class, 'callbackResume' ], 1 );
+			// The devices that stay signed in: a visitor of the page with the cookie of one gets a session before the page is made. Priority 0, ahead of the maintenance page (1): a device that comes back is signed in before the switch asks who is there, also
+			// on a page of a package whose route does not say 'maintenance' => false
+			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response', [ Surface\Devices::class, 'callbackResume' ], 0 );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/admin/action', [ Surface\Devices::class, 'callbackAdminAction' ] );
 		}
 

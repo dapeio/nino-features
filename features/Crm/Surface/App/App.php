@@ -41,7 +41,7 @@ namespace Nino\Modules\Crm\Surface {
 		 */
 		public static function init( array &$appData ): void {
 
-			$appData['/nino/http/routes']['GET://crm/manifest.webmanifest'] = [ 'uri' => self::MANIFEST, 'header' => [ 'Content-Type' => 'application/manifest+json; charset=utf-8', 'Cache-Control' => 'public, max-age=3600' ] ];
+			$appData['/nino/http/routes']['GET://crm/manifest.webmanifest'] = [ 'uri' => self::MANIFEST, 'maintenance' => false, 'header' => [ 'Content-Type' => 'application/manifest+json; charset=utf-8', 'Cache-Control' => 'public, max-age=3600' ] ];
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://crm/manifest.webmanifest', [ self::class, 'callbackManifest' ] );
 
 			Icons::registerIcons( $appData, 'crm' );

@@ -118,9 +118,9 @@ namespace Nino\Modules {
 
 			// The customers' side exists while the portal that shows the player is on, and nowhere else: no route, no path that every host answers
 			if( Crm::featureOn( $appData, 'crm-portal' ) === true ) {
-				$appData['/nino/http/routes']['POST:/'. Post::ROUTE] = [ 'uri' => Post::ROUTE ];
+				$appData['/nino/http/routes']['POST:/'. Post::ROUTE] = [ 'uri' => Post::ROUTE, 'maintenance' => false ];
 				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/POST:/'. Post::ROUTE, [ Post::class, 'callback' ] );
-				$appData['/nino/http/routes']['POST:/'. Approve::ROUTE] = [ 'uri' => Approve::ROUTE ];
+				$appData['/nino/http/routes']['POST:/'. Approve::ROUTE] = [ 'uri' => Approve::ROUTE, 'maintenance' => false ];
 				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/POST:/'. Approve::ROUTE, [ Approve::class, 'callback' ] );
 				Hosts::share( $appData, [ Post::SHARE ], [], $package );
 			}

@@ -130,6 +130,10 @@ return [
 				'en_US' => 'Fired when a sign-in is about to lead on, with the account, the target and to, which a callback may set to a path of this site.',
 				'de_DE' => 'Wird ausgelöst, wenn eine Anmeldung weiterleiten will, mit dem Konto, dem Ziel und to, das ein Callback auf einen Pfad dieser Website setzen darf.',
 			],
+			'/members/farewell' => [
+				'en_US' => 'Fired when a member signs out, before the account is signed out, with the account and to, which a callback may set to a path of this site.',
+				'de_DE' => 'Wird ausgelöst, wenn sich ein Mitglied abmeldet, bevor das Konto abgemeldet ist, mit dem Konto und to, das ein Callback auf einen Pfad dieser Website setzen darf.',
+			],
 			'/members/login-form' => [
 				'en_US' => 'Fired when the form that asks for a code is drawn, with return and note, which a callback sets to finished markup: it stands as it is and is read by nobody, so a fill or call in it stays text.',
 				'de_DE' => 'Wird beim Zeichnen des Code-Formulars ausgelöst, mit return und note, das ein Callback auf fertiges Markup setzt: Es steht, wie es ist, und wird nicht gelesen.',

@@ -541,7 +541,7 @@ check( 'its manual says all six sections in both languages, and its section of t
 			if( is_array( $line ) === false || trim( (string) ( $line['en_US'] ?? '' ) ) === '' || trim( (string) ( $line['de_DE'] ?? '' ) ) === '' )
 				return false;
 	return isset( $manifest['manual']['install']['elements/privacy.php'] ) === true && count( $manifest['manual']['shortcodes'] ) >= 4 && count( $manifest['manual']['routes'] ) === 9
-		&& array_diff( [ '/members/login', '/members/logout', '/members/start', '/members/login-form', '/members/open', '/members/changed', '/members/removed', '/members/language' ], array_keys( $manifest['manual']['callbacks'] ) ) === [];
+		&& array_diff( [ '/members/login', '/members/logout', '/members/farewell', '/members/start', '/members/login-form', '/members/open', '/members/changed', '/members/removed', '/members/language' ], array_keys( $manifest['manual']['callbacks'] ) ) === [];
 } )() );
 
 // The catalogue's preview reads every manifest through the kernel, and is a script of the catalogue: it is there when this test runs in the
@@ -2141,6 +2141,41 @@ check( '...and the page it goes to says so: the state out, in the form', count( 
 \Nino\Features::saveSettings( $appData, 'members', [ 'start' => '/club' ] );
 check( '...the start page of the setting is where it goes', membersAnswer( membersServe( $appData, '/.members/logout', 'POST' ) )[1] === '/club?members=out' );
 \Nino\Features::saveSettings( $appData, 'members', [ 'start' => '/' ] );
+
+// '/members/farewell': asked before the member is signed out - the account is still there -, and the page it says is where the sign-out leads
+$farewell = [];
+$farewellSays = [];
+\Nino\Callbacks::registerCallback( $appData, '/members/farewell', static function( array &$appData, array &$args ) use ( &$farewell, &$farewellSays ): void {
+
+	$farewell[] = [ 'id' => $args['account']['id'] ?? null, 'to' => $args['to'] ?? null, 'in' => \Nino\Modules\Members::current( $appData ) !== null ];
+
+	if( $farewellSays !== [] )
+		$args['to'] = $farewellSays['to'];
+} );
+
+membersSignIn( $appData, $ada );
+$left = membersAnswer( membersServe( $appData, '/.members/logout', 'POST' ) );
+check( 'a sign-out asks /members/farewell with the account and the start page while the member is still signed in, and leads to the start page when no callback says another', $farewell === [ [ 'id' => $ada['id'], 'to' => '/', 'in' => true ] ] && $left === [ 303, '/?members=out', 'no-store', '' ] && \Nino\Modules\Members::current( $appData ) === null );
+
+$farewell = [];
+membersServe( $appData, '/.members/logout', 'POST' );
+check( '...nobody is asked where nobody was signed in', $farewell === [] );
+
+$farewellSays = [ 'to' => '/club/bye' ];
+membersSignIn( $appData, $ada );
+$leftTo = membersAnswer( membersServe( $appData, '/.members/logout', 'POST' ) );
+check( '...a callback that sets to to a path of the site leads the member there, the sign-out done', $leftTo === [ 303, '/club/bye?members=out', 'no-store', '' ] && \Nino\Modules\Members::current( $appData ) === null );
+
+$refusedBye = [];
+
+foreach( [ 'another host' => '//evil.example/x', 'a scheme' => 'https://evil.example/', 'a backslash' => '/\\evil.example', 'a query' => '/club/bye?x=1', 'a place on the page' => '/club/bye#top', 'a line break' => "/club/x\nSet-Cookie: a=b", 'nothing' => '', 'more than 2000 characters' => '/club/x?y='. str_repeat( 'a', 2000 ), 'a number' => 5, 'an array' => [ '/club/x' ], 'null' => null ] as $label => $says ) {
+	$farewellSays = [ 'to' => $says ];
+	membersSignIn( $appData, $ada );
+	$refusedBye[$label] = membersAnswer( membersServe( $appData, '/.members/logout', 'POST' ) )[1] === '/?members=out' && \Nino\Modules\Members::current( $appData ) === null;
+}
+
+$farewellSays = [];
+check( '...any other value of to is the start page, and the member is out all the same', array_keys( array_filter( $refusedBye, static fn( bool $same ): bool => $same === false ) ) === [] && count( $refusedBye ) === 11 );
 
 // Everybody out at once: two members in two browsers, a new epoch, and both are out
 membersVisitor();

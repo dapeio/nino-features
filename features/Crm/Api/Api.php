@@ -45,7 +45,7 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function init( array &$appData ): void {
 
-			$appData['/nino/http/routes']['POST:/'. self::ROUTE] = [ 'uri' => self::ROUTE, 'csrf' => true ];
+			$appData['/nino/http/routes']['POST:/'. self::ROUTE] = [ 'uri' => self::ROUTE, 'csrf' => true, 'maintenance' => false ];
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/POST:/'. self::ROUTE, [ self::class, 'callbackApi' ] );
 
 			// The core's own actions, each action on its own: one that is refused does not take the others with it. They are the core's whatever order the features start in: a package cannot enter a name of them

@@ -25,7 +25,7 @@ namespace Nino\Modules\CrmPortal {
 		 */
 		public static function init( array &$appData ): void {
 
-			$appData['/nino/http/routes']['GET:/'. self::ROUTE] = [ 'uri' => self::ROUTE ];
+			$appData['/nino/http/routes']['GET:/'. self::ROUTE] = [ 'uri' => self::ROUTE, 'maintenance' => false ];
 
 			// A database that another process holds is the answer "busy" - never a 500 and never a 404 that says the piece is not there - and nothing was asked of a package
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET:/'. self::ROUTE, static function( array &$appData, array &$request ): void {

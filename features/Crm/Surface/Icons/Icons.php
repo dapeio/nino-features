@@ -174,7 +174,7 @@ namespace Nino\Modules\Crm\Surface {
 			$icons = [ '.svg' => [ 'callbackIcon', 'image/svg+xml; charset=utf-8', 0 ], '.png' => [ 'callbackIconPng', 'image/png', 180 ], '-192.png' => [ 'callbackIconPng192', 'image/png', 192 ], '-512.png' => [ 'callbackIconPng512', 'image/png', 512 ] ];
 
 			foreach( $icons as $end => [ $method, $type, $size ] ) {
-				$appData['/nino/http/routes']['GET:/'. $base. $end] = [ 'uri' => $base. $end, 'header' => [ 'Content-Type' => $type, 'Cache-Control' => 'public, max-age=86400' ] ];
+				$appData['/nino/http/routes']['GET:/'. $base. $end] = [ 'uri' => $base. $end, 'maintenance' => false, 'header' => [ 'Content-Type' => $type, 'Cache-Control' => 'public, max-age=86400' ] ];
 				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET:/'. $base. $end, $class !== null ? [ $class, $method ] : static function( array &$appData, array &$request ) use ( $app, $size ): void {
 					$size === 0 ? self::answerSvg( $appData, $request, $app ) : self::answerPng( $appData, $request, $app, $size );
 				} );

@@ -72,7 +72,7 @@ namespace Nino\Modules\Crm {
 		public static function init( array &$appData ): void {
 
 			$appData['/nino/http/routes']['GET://.crm/place'] = [ 'uri' => self::ROUTE ];
-			$appData['/nino/http/routes']['GET://.crm/probe'] = [ 'uri' => self::PROBE ];
+			$appData['/nino/http/routes']['GET://.crm/probe'] = [ 'uri' => self::PROBE, 'maintenance' => false ];
 
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/request', [ self::class, 'callbackRequest' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://.crm/place', [ self::class, 'callbackRedirect' ] );
@@ -558,6 +558,9 @@ namespace Nino\Modules\Crm {
 
 			unset( $request[self::REDIRECT], $request[self::CLOSED] );
 
+			// A request that is refused is never one that stays open while the site is in maintenance, whatever an earlier listener said of it (towards())
+			unset( $request['/nino/http/response']['maintenance'] );
+
 			if( $closed === true )
 				$request[self::CLOSED] = true;
 
@@ -598,6 +601,9 @@ namespace Nino\Modules\Crm {
 
 			$query = self::query( $request );
 			$request[self::REDIRECT] = [ 'to' => 'https://'. $app. $uri. ( $query === '' ? '' : '?'. $query ), 'status' => 301 ];
+
+			// The request is the route of the answer from here on, and the switch of the maintenance page reads the path of the request: it does not see the path of the workbench, which it always leaves open, so this answer says that it stays reachable. Every other refusal is for a page of the website, and the switch answers it as it answers the page
+			$request['/nino/http/response']['maintenance'] = false;
 			$request['/nino/http/request']['uri'] = self::ROUTE;
 			$request['/nino/http/response']['uri'] = self::ROUTE;
 		}

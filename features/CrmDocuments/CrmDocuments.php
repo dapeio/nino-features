@@ -87,10 +87,10 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, '/pdf/vocabulary', [ Templates::class, 'callbackVocabulary' ] );
 
 			// The files of the books: the PDF and the electronic invoice of a finalised document, the draft as it would be made now, and what goes to the accountant
-			$appData['/nino/http/routes']['GET://.crm/pdf/*'] = [ 'uri' => '/.crm/pdf/*' ];
-			$appData['/nino/http/routes']['GET://.crm/xml/*'] = [ 'uri' => '/.crm/xml/*' ];
-			$appData['/nino/http/routes']['GET://crm/preview/*'] = [ 'uri' => '/crm/preview/*' ];
-			$appData['/nino/http/routes']['GET://crm/export/*'] = [ 'uri' => '/crm/export/*' ];
+			$appData['/nino/http/routes']['GET://.crm/pdf/*'] = [ 'uri' => '/.crm/pdf/*', 'maintenance' => false ];
+			$appData['/nino/http/routes']['GET://.crm/xml/*'] = [ 'uri' => '/.crm/xml/*', 'maintenance' => false ];
+			$appData['/nino/http/routes']['GET://crm/preview/*'] = [ 'uri' => '/crm/preview/*', 'maintenance' => false ];
+			$appData['/nino/http/routes']['GET://crm/export/*'] = [ 'uri' => '/crm/export/*', 'maintenance' => false ];
 
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://.crm/pdf/*', [ Render::class, 'callbackDownload' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://.crm/xml/*', [ XRechnung::class, 'callbackDownload' ] );

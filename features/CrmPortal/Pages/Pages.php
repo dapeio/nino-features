@@ -19,6 +19,9 @@ namespace Nino\Modules\CrmPortal {
 		public const string DATA = '/portal/my-data';
 		public const string PROJECTS = '/portal/projects';
 
+		/**	The routes of Members that sign a client in and out	*/
+		private const array SIGN_IN = [ 'GET://.members/login', 'POST://.members/login', 'POST://.members/code', 'POST://.members/confirm', 'GET://.members/logout', 'POST://.members/logout' ];
+
 		/**	The pages the gate knows by name, with the order of the status: the uri of the page is what a route renders	*/
 		public const array NEEDED = [ self::HOME, self::PRIVACY, self::DATA, self::PROJECTS ];
 
@@ -57,6 +60,39 @@ namespace Nino\Modules\CrmPortal {
 		public static function base( array &$appData ): string {
 
 			return self::address( $appData, self::HOME, \Nino\Locales::getNativeLocale( $appData ) );
+		}
+
+		/**
+		 *	Keep what the portal needs of the project open while the site is in maintenance: the routes of its pages, which the project holds in config.php - the unit that made them is add-only, so a project that has them already has them
+		 *	without the field - and the sign-in routes of Members, which a client who is not signed in goes through to reach the page. A client is a member and no account of the workbench: the switch takes him for a visitor of the website, and
+		 *	the website's own pages stay as they are. A page is one whose Element-URI is /portal or lies below it - the rule of the host of the portal (Host::internal()), which does not ask for the shape of a name: a route with a star or a capital is the portal's too
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	void
+		 */
+		public static function open( array &$appData ): void {
+
+			foreach( (array) ( $appData['/nino/http/routes'] ?? [] ) as $key => $route )
+				if( is_string( $key ) === true && str_starts_with( $key, 'GET:/' ) === true && is_array( $route ) === true && is_string( $route['uri'] ?? null ) === true && ( $route['uri'] === self::HOME || str_starts_with( $route['uri'], self::HOME. '/' ) === true ) )
+					$appData['/nino/http/routes'][$key]['maintenance'] = false;
+
+			foreach( self::SIGN_IN as $key )
+				if( is_array( $appData['/nino/http/routes'][$key] ?? null ) === true )
+					$appData['/nino/http/routes'][$key]['maintenance'] = false;
+		}
+
+		/**
+		 *	'/nino/http/request': open() for the request, whichever order the modules of Members and of the portal are listed in - the routes of Members are there whenever the request is routed
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackRequest( array &$appData, array &$request ): void {
+
+			self::open( $appData );
 		}
 
 		/**

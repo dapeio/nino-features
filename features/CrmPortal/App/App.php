@@ -56,11 +56,11 @@ namespace Nino\Modules\CrmPortal {
 			// ground of the dark scheme for the line of the bar that followMode() of portal.js follows
 			AppIcons::add( $appData, [ 'package' => \Nino\Modules\CrmPortal::KEY, 'key' => self::KEY, 'prefix' => 'portal-', 'slot' => '/icon/crm-portal', 'route' => '/crm/portal-app', 'letters' => [ self::class, 'letters' ] ] );
 
-			$appData['/nino/http/routes']['GET:/'. self::MANIFEST] = [ 'uri' => self::MANIFEST, 'header' => [ 'Content-Type' => 'application/manifest+json; charset=utf-8', 'Cache-Control' => 'public, max-age=3600' ] ];
+			$appData['/nino/http/routes']['GET:/'. self::MANIFEST] = [ 'uri' => self::MANIFEST, 'maintenance' => false, 'header' => [ 'Content-Type' => 'application/manifest+json; charset=utf-8', 'Cache-Control' => 'public, max-age=3600' ] ];
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET:/'. self::MANIFEST, [ self::class, 'callbackManifest' ] );
 
 			foreach( [ self::ICON => [ 'callbackIcon', 'image/svg+xml; charset=utf-8' ], self::ICON_PNG => [ 'callbackIconPng', 'image/png' ], self::ICON_192 => [ 'callbackIconPng192', 'image/png' ], self::ICON_512 => [ 'callbackIconPng512', 'image/png' ] ] as $route => [ $method, $type ] ) {
-				$appData['/nino/http/routes']['GET:/'. $route] = [ 'uri' => $route, 'header' => [ 'Content-Type' => $type, 'Cache-Control' => 'public, max-age=86400' ] ];
+				$appData['/nino/http/routes']['GET:/'. $route] = [ 'uri' => $route, 'maintenance' => false, 'header' => [ 'Content-Type' => $type, 'Cache-Control' => 'public, max-age=86400' ] ];
 				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET:/'. $route, [ self::class, $method ] );
 			}
 

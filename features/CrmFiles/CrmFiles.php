@@ -19,6 +19,7 @@ namespace Nino\Modules {
 	use Nino\Modules\CrmFiles\Erase;
 	use Nino\Modules\CrmFiles\Folders;
 	use Nino\Modules\CrmFiles\Held;
+	use Nino\Modules\CrmFiles\Open;
 	use Nino\Modules\CrmFiles\Overview;
 	use Nino\Modules\CrmFiles\Release;
 	use Nino\Modules\CrmFiles\Scope;
@@ -113,6 +114,9 @@ namespace Nino\Modules {
 			// The files are the owner's on every host - the route of Files decides by the session
 			Hosts::share( $appData, [ '/.files/' ], [], $package );
 
+			// The surface opens and plays the files, and a client of the portal downloads and uploads them: while the site is in maintenance the routes of Files answer a request that is one of the CRM (a folder of the group of a client) and no other
+			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response', [ Open::class, 'callbackResponse' ], 0 );
+
 			\Nino\Modules\Crm\Api::add( $appData, Browser::actions( $portal ) + Project::actions() + Uploads::actions(), $package + [ 'files' => [ 'crm-files/upload' ] ] );
 
 			\Nino\Callbacks::registerCallback( $appData, '/crm/project/added', [ Folders::class, 'callbackAdded' ] );
@@ -132,7 +136,7 @@ namespace Nino\Modules {
 
 			// The ZIPs of a choice of files: the owner's, with the permissions of the CRM and of Files
 			foreach( [ 'files.zip', 'uploads.zip' ] as $name ) {
-				$appData['/nino/http/routes']['GET://crm/'. $name] = [ 'uri' => '/crm/'. $name ];
+				$appData['/nino/http/routes']['GET://crm/'. $name] = [ 'uri' => '/crm/'. $name, 'maintenance' => false ];
 				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://crm/'. $name, [ Zip::class, 'callback' ] );
 			}
 		}

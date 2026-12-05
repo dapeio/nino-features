@@ -62,8 +62,8 @@ namespace Nino\Modules\CrmPortal {
 		 */
 		public static function init( array &$appData ): void {
 
-			$appData['/nino/http/routes']['GET:/'. self::ROUTE] = [ 'uri' => self::ROUTE ];
-			$appData['/nino/http/routes']['GET:/'. self::ROBOTS] = [ 'uri' => self::ROBOTS, 'header' => [ 'Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'no-cache' ] ];
+			$appData['/nino/http/routes']['GET:/'. self::ROUTE] = [ 'uri' => self::ROUTE, 'maintenance' => false ];
+			$appData['/nino/http/routes']['GET:/'. self::ROBOTS] = [ 'uri' => self::ROBOTS, 'maintenance' => false, 'header' => [ 'Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'no-cache' ] ];
 
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/request', [ self::class, 'callbackRequest' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET:/'. self::ROUTE, [ self::class, 'callbackRedirect' ] );

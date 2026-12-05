@@ -23,6 +23,7 @@ namespace Nino\Modules {
 	use Nino\Modules\CrmPortal\Language;
 	use Nino\Modules\CrmPortal\Message;
 	use Nino\Modules\CrmPortal\Overview;
+	use Nino\Modules\CrmPortal\Pages;
 	use Nino\Modules\CrmPortal\Privacy;
 	use Nino\Modules\CrmPortal\Problem;
 	use Nino\Modules\CrmPortal\Profile;
@@ -108,7 +109,7 @@ namespace Nino\Modules {
 				Consent::ROUTE => [ [ Consent::class, 'callbackRevoke' ], [ Consent::class, 'kept' ] ], Message::ROUTE => [ [ Message::class, 'callbackDismiss' ], [ Message::class, 'kept' ] ],
 				Problem::ROUTE => [ [ Problem::class, 'callbackProblem' ], [ Problem::class, 'kept' ] ], Welcome::ROUTE => [ [ Welcome::class, 'callbackWelcomed' ], [ Welcome::class, 'kept' ] ],
 			] as $route => [ $callback, $kept ] ) {
-				$appData['/nino/http/routes']['POST:/'. $route] = [ 'uri' => $route ];
+				$appData['/nino/http/routes']['POST:/'. $route] = [ 'uri' => $route, 'maintenance' => false ];
 
 				// A route that cannot even look at the account because another process holds the database answers that it is busy - never 500, never 404 - and nothing was written: the look is the first thing each route does, and the lock is
 				// thrown before the write begins. A lock that comes after the COMMIT of a write transaction (Write::run() says so in Write::KEPT: the language is read back after it is written, the next step of the gate is looked up after the agreement
@@ -143,6 +144,7 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, '/members/removed', [ Accounts::class, 'callbackRemoved' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/members/changed', [ Profile::class, 'callbackChanged' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/members/start', [ Gate::class, 'callbackStart' ] );
+			\Nino\Callbacks::registerCallback( $appData, '/members/farewell', [ Gate::class, 'callbackFarewell' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/members/language', [ Language::class, 'callbackMail' ] );
 
 			// The gate of the client, and the language of the account for every page of the portal and every answer of its routes
@@ -160,6 +162,9 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/view', [ Setup::class, 'callbackView' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/save', [ Setup::class, 'callbackSave' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/changed', [ Setup::class, 'callbackChanged' ] );
+
+			// The pages of the portal and the sign-in of its clients answer while the site is in maintenance: said for each request, so that the order of the modules decides nothing
+			\Nino\Callbacks::registerCallback( $appData, '/nino/http/request', [ Pages::class, 'callbackRequest' ] );
 
 			// The frame, the pages and the door of the portal
 			Chrome::init( $appData );

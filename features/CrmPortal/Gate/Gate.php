@@ -143,7 +143,7 @@ namespace Nino\Modules\CrmPortal {
 
 		/**
 		 *	'/members/start': a sign-in that names a page - a link with a target, or the page the gate kept for a visitor - goes there, unless the gate has a step pending for the client: then the step comes first, with
-		 *	that page as its next. A sign-in that names none, or only the start page of the portal itself (a bookmark, which the gate of Members keeps as the target), is led to the start page by Members and by nothing here.
+		 *	that page as its next. A sign-in that names none - an invitation, a code asked for at the door - leads a client to the start page of the portal, where the start page of the website is no page of his; one that names only the start page of the portal itself (a bookmark, which the gate of Members keeps as the target) is led there by Members.
 		 *	A member of no client, a sign-in that comes when Members is off and a client whose books cannot be read are left as they are: the sign-in does not fail for want of a place to go on to
 		 *
 		 *	@param		array 		&$appData
@@ -155,11 +155,21 @@ namespace Nino\Modules\CrmPortal {
 
 			$target = (string) ( $args['target'] ?? '' );
 
-			if( $target === '' || is_string( $args['account']['id'] ?? null ) === false || \Nino\Modules\Crm::featureOn( $appData, 'members' ) === false || $target === Pages::base( $appData ) )
+			if( is_string( $args['account']['id'] ?? null ) === false || \Nino\Modules\Crm::featureOn( $appData, 'members' ) === false || $target === Pages::base( $appData ) )
 				return;
 
 			try {
 				$client = Accounts::ofMember( $appData, $args['account']['id'] );
+
+				// A sign-in that names no page - an invitation, a code asked for at the door - leads a client to the portal, where the start page of the website is no page of his
+				if( $target === '' ) {
+
+					if( $client !== null && Pages::base( $appData ) !== '' )
+						$args['to'] = Pages::base( $appData );
+
+					return;
+				}
+
 				$pending = $client === null ? '' : self::pending( $appData, $client );
 				$onward = self::onward( $appData, $target );
 				$step = $pending === '' ? '' : self::stepAddress( $appData, $pending, $onward );
@@ -167,6 +177,28 @@ namespace Nino\Modules\CrmPortal {
 				// While the gate has a step pending for the client the step comes first, with the page - and the place on it - as its next, where the gate would lead the request there in a second answer and lose the place
 				if( $step !== '' && $onward !== '' && preg_split( '/[?#]/', $target, 2 )[0] !== self::stepAddress( $appData, $pending ) )
 					$args['to'] = $step;
+			}
+			catch( \PDOException $e ) {
+				return;
+			}
+		}
+
+		/**
+		 *	'/members/farewell': a client who signs out ends on the portal, with the door of its sign-in, where the start page of the website is no page of his. A member of no client, a portal with no start page and a client whose books cannot be read are left as Members has them
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$args				account and to, as Members fires them
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackFarewell( array &$appData, array &$args ): void {
+
+			if( is_string( $args['account']['id'] ?? null ) === false || \Nino\Modules\Crm::featureOn( $appData, 'members' ) === false || Pages::base( $appData ) === '' )
+				return;
+
+			try {
+				if( Accounts::ofMember( $appData, $args['account']['id'] ) !== null )
+					$args['to'] = Pages::base( $appData );
 			}
 			catch( \PDOException $e ) {
 				return;

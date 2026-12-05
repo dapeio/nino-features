@@ -34,8 +34,8 @@ namespace Nino\Modules\CrmFiles {
 
 			$package = [ 'package' => \Nino\Modules\CrmFiles::KEY ];
 
-			$appData['/nino/http/routes']['GET://crm/files'] = [ 'uri' => self::ROUTE ];
-			$appData['/nino/http/routes']['GET://crm/files/manifest.webmanifest'] = [ 'uri' => self::MANIFEST, 'header' => [ 'Content-Type' => 'application/manifest+json; charset=utf-8', 'Cache-Control' => 'public, max-age=3600' ] ];
+			$appData['/nino/http/routes']['GET://crm/files'] = [ 'uri' => self::ROUTE, 'maintenance' => false ];
+			$appData['/nino/http/routes']['GET://crm/files/manifest.webmanifest'] = [ 'uri' => self::MANIFEST, 'maintenance' => false, 'header' => [ 'Content-Type' => 'application/manifest+json; charset=utf-8', 'Cache-Control' => 'public, max-age=3600' ] ];
 
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://crm/files', [ self::class, 'callbackPage' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://crm/files/manifest.webmanifest', [ self::class, 'callbackManifest' ] );

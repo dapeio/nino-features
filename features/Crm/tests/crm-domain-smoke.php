@@ -1396,7 +1396,7 @@ try {
 
 [ $project, $where, $a ] = domWorld( 'endpoint' );
 
-check( 'the route is entered: POST /crm/api, with the guard of the token', ( $a['/nino/http/routes']['POST://crm/api'] ?? null ) === [ 'uri' => '/crm/api', 'csrf' => true ] );
+check( 'the route is entered: POST /crm/api, with the guard of the token', ( $a['/nino/http/routes']['POST://crm/api'] ?? null ) === [ 'uri' => '/crm/api', 'csrf' => true, 'maintenance' => false ] );
 check( 'the actions of the core are entered under their names, each a [ class, method ] that is there', array_diff( [ 'crm-clients/list', 'crm-clients/save', 'crm-projects/list', 'crm-tasks/add', 'crm-logbook/add', 'crm/status', 'crm/setup', 'crm/overview', 'crm/settings-get', 'crm/settings-save', 'crm/brand-test', 'crm/notifications', 'crm/notifications-save', 'crm/wipe', 'elements/save', 'text/savebatch' ], array_keys( \Nino\Modules\Crm\Api::actions( $a ) ) ) === []
 	&& array_filter( \Nino\Modules\Crm\Api::actions( $a ), static fn( array $action ): bool => is_callable( $action['target'] ) === false ) === [] );
 check( 'the core enters 42 actions (the 39 of the clients, projects, tasks, logbook, settings, overview, notifications, test phase and panels, and the three of the devices) and the package of the suite five of its own', count( array_filter( \Nino\Modules\Crm\Api::actions( $a ), static fn( array $action ): bool => $action['package'] === 'crm' ) ) === 42 && count( array_filter( \Nino\Modules\Crm\Api::actions( $a ), static fn( array $action ): bool => $action['package'] === 'crm-probe' ) ) === 5 );

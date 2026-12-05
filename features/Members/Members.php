@@ -83,8 +83,8 @@ namespace Nino\Modules {
 	 *											'/members/logout', '/members/changed' and '/members/removed', which
 	 *											are fired with the account as their argument (the third with who changed
 	 *											the address, too, the last with the id, the address and the group of an
-	 *											account that is gone), and '/members/start', which a sign-in fires before
-	 *											it leads on: a feature may say where to. A mail to an account is written in
+	 *											account that is gone), and '/members/start' and '/members/farewell', which a sign-in and a sign-out fire before
+	 *											they lead on: a feature may say where to. A mail to an account is written in
 	 *											the language a callback of '/members/language' names for it (mailLocale()),
 	 *											which the mails of the other features ask as well.
 	 *
@@ -1152,6 +1152,27 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	Where a sign-out leads: the start page, and the features that build on the sign-in may say another, through the callback '/members/farewell', fired with the account and to (the start page) BEFORE the account is signed out. A callback that sets
+		 *	to to a path _isPath() accepts, with no query and no place on the page - the state of the sign-out is the query of the answer -, moves the member there; any other value of to is the start page
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$account			As account() has it
+		 *
+		 *	@return 	string										A path of this site
+		 */
+		private static function _farewell( array &$appData, array $account ): string {
+
+			$start = self::_start( $appData );
+			$args = [ 'account' => $account, 'to' => $start ];
+
+			\Nino\Callbacks::doCallbacks( $appData, '/members/farewell', $args );
+
+			$to = is_array( $args ) === true ? ( $args['to'] ?? null ) : null;
+
+			return is_string( $to ) === true && strlen( $to ) <= self::TARGET_MAX && self::_isPath( $to ) === true && strpbrk( $to, '?#' ) === false ? $to : $start;
+		}
+
+		/**
 		 *	POST /.members/login: ask for a code. The sender is counted (the setting attempts, ten at most, per hour), so is the address (3 per hour) and, inside _issueCode(), the outbox as it stands (see _braked()), by the kernel's
 		 *	counter and before anything else, whoever the address belongs to; over
 		 *	either the answer is a redirect with ?members=limit and nothing else
@@ -1437,6 +1458,9 @@ namespace Nino\Modules {
 
 			$account = self::current( $appData );
 
+			// Asked while the account is still signed in: a feature that says where a member of its own goes needs the account to know whose it is
+			$to = $account === null ? self::_start( $appData ) : self::_farewell( $appData, $account );
+
 			self::_dropDevice( $appData );
 
 			\Nino\Runtime::unsetSessionValue( $appData, self::SESSION_ACCOUNT );
@@ -1445,7 +1469,7 @@ namespace Nino\Modules {
 			if( $account !== null )
 				\Nino\Callbacks::doCallbacks( $appData, '/members/logout', $account );
 
-			self::_redirect( $appData, $request, self::_start( $appData ), 'out' );
+			self::_redirect( $appData, $request, $to, 'out' );
 		}
 
 		/**
