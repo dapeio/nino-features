@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Nino\Modules\ThemeCatalogue {
 
 	use Nino\Modules\Theme;
+	use Nino\Modules\Theme\Sources;
 	use Nino\Modules\ThemeCatalogue as Feature;
 
 	/**
@@ -23,7 +24,12 @@ namespace Nino\Modules\ThemeCatalogue {
 	 *										(Theme::activate()): the request says the theme, the stamp and whether the dialog's tick puts the website into the maintenance mode, which an account
 	 *										without the right of the module Maintenance is refused. A refusal is worded by the panel of Theme - the code theme_<code> - and the answer to
 	 *										an activation is what Theme\Admin::activated() tells of it. A website that is no theme website refuses an activation with the code theme-catalogue_no_theme.
-	 *										Every action asks for the right of the panel
+	 *										A theme file is taken in two steps. theme-catalogue/upload-check reads the file that was chosen in memory, holds it to the rule of a theme (Theme::read()), has Theme
+	 *										hold the bytes (Theme::stage()) and answers what the file holds and what stands in the way of its key - nothing is kept. theme-catalogue/upload takes the
+	 *										name of the held file and the choice for a key that is taken ('replace' or 'both'), and nothing of the file: Theme reads and checks the held bytes once more and
+	 *										keeps them (Theme::keep()); theme-catalogue/upload-drop lets go of a file that was not wanted. theme-catalogue/download answers a theme of the own themes as the file
+	 *										Theme packs (Theme::pack()), a POST that the screen sends into a frame it reads back, so that a refusal is said; theme-catalogue/delete takes a theme out of the own themes
+	 *										(Theme::removeOwn()), never the working theme. Every action asks for the right of the panel
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -45,6 +51,11 @@ namespace Nino\Modules\ThemeCatalogue {
 				'theme-catalogue/list'			=> [ self::class, 'apiList' ],
 				'theme-catalogue/picture'		=> [ self::class, 'apiPicture' ],
 				'theme-catalogue/activate'	=> [ self::class, 'apiActivate' ],
+				'theme-catalogue/upload-check'	=> [ self::class, 'apiUploadCheck' ],
+				'theme-catalogue/upload-drop'	=> [ self::class, 'apiUploadDrop' ],
+				'theme-catalogue/upload'		=> [ self::class, 'apiUpload' ],
+				'theme-catalogue/download'	=> [ self::class, 'apiDownload' ],
+				'theme-catalogue/delete'		=> [ self::class, 'apiDelete' ],
 			];
 		}
 
@@ -85,6 +96,7 @@ namespace Nino\Modules\ThemeCatalogue {
 				'stamp'		=> Theme::stamp( $appData ),
 				'keep'		=> Theme\States::KEEP,
 				'mode'		=> Theme\Admin::mode( $appData ),
+				'limit'		=> \Nino\Catalogue::ARCHIVE_BYTES[\Nino\Packages::THEME],
 				'stock'	=> array_map( static fn( array $theme ): array => [
 					'kind'			=> $theme['kind'],
 					'key'				=> self::_shown( $theme['key'] ),
@@ -153,6 +165,238 @@ namespace Nino\Modules\ThemeCatalogue {
 			}
 
 			\Nino\Http::ok( $request, Theme\Admin::activated( $appData, $done ) );
+		}
+
+		/**
+		 *	A theme file that was chosen: read in memory and held to the rule of a theme, held for the session (Theme::stage()) and shown. Nothing is kept. The answer names the held file, how
+		 *	long it is held, and what the file holds: the name, the version, the licence, the picture as a data address, how many files, parts, styles and blocks, the groups of its parts that
+		 *	this project has not, and what stands in the way of its key - the own theme of that key with its version and its date, whether a delivered or an installed theme has the key, and the
+		 *	key the file is kept under where it is not kept under its own
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiUploadCheck( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			Theme::sweepStages( $appData );
+
+			$failure = \Nino\Admin\Admin::uploadError( $_FILES['file'] ?? null );
+
+			if( $failure !== null ) {
+				\Nino\Http::fail( $request, $failure['status'], $failure['error'], $failure['code'], $failure['params'] );
+				return;
+			}
+
+			$tmp = $_FILES['file']['tmp_name'] ?? null;
+			$size = is_string( $tmp ) === true ? (int) @filesize( $tmp ) : 0;
+
+			if( $size < 1 ) {
+				\Nino\Http::fail( $request, 400, 'no file uploaded', 'upload_missing' );
+				return;
+			}
+
+			// A file over the size of an archive of a theme is not read at all
+			if( $size > \Nino\Catalogue::ARCHIVE_BYTES[\Nino\Packages::THEME] ) {
+				Theme\Admin::refuse( $request, [ 'code' => 'archive-large', 'path' => '', 'params' => [ \Nino\Catalogue::ARCHIVE_BYTES[\Nino\Packages::THEME] ] ] );
+				return;
+			}
+
+			// Read from where php put it and never written by this request: Theme holds the bytes, and no name of the request is a path
+			$bytes = (string) @file_get_contents( $tmp );
+			$read = Theme::read( $appData, $bytes );
+
+			if( $read['problem'] !== null ) {
+				Theme\Admin::refuse( $request, $read['problem'] );
+				return;
+			}
+
+			$staged = Theme::stage( $appData, $bytes );
+
+			if( $staged['problem'] !== null ) {
+				Theme\Admin::refuse( $request, $staged['problem'] );
+				return;
+			}
+
+			$asked = \Nino\Admin\Admin::postData()['modified'] ?? 0;
+
+			\Nino\Http::ok( $request, [ 'id' => $staged['id'], 'seconds' => $staged['seconds'], 'theme' => self::_preview( $appData, $read, is_int( $asked ) === true && $asked > 0 && $asked <= time() + 86400 ? $asked : 0 ) ] );
+		}
+
+		/**
+		 *	A file that was shown and is not wanted: what is held for it is let go of
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiUploadDrop( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			Theme::sweepStages( $appData );
+			Theme::unstage( $appData, \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'id' ) );
+
+			\Nino\Http::ok( $request );
+		}
+
+		/**
+		 *	The file that was shown, kept in the own themes: the request names the held file and what to do where the key of the theme is taken - 'replace' or 'both', none asks - and nothing of the
+		 *	file. The bytes are read from the hold and read and checked a second time, whatever the preview said. What is held is let go of once the theme is kept or the file is refused; it is held on where another change holds the lock or the key was taken since the preview, and then the answer to a taken key carries the preview once more
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiUpload( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+			$id = \Nino\Admin\Admin::postString( $data, 'id' );
+			$how = \Nino\Admin\Admin::postString( $data, 'how' );
+			$bytes = Theme::staged( $appData, $id );
+
+			if( $bytes === null ) {
+				Theme\Admin::refuse( $request, [ 'code' => 'unstaged', 'path' => '', 'params' => [] ] );
+				return;
+			}
+
+			$read = Theme::read( $appData, $bytes );
+			$done = $read['problem'] === null ? Theme::keep( $appData, $read['files'], in_array( $how, [ 'replace', 'both' ], true ) === true ? $how : '' ) : $read;
+
+			$code = $done['problem']['code'] ?? '';
+
+			// The file is held on while the theme may still be kept: another change holds the lock, or the key was taken since it was shown - the screen asks once more with what the
+			// preview says then. Everything else - kept, or a file that is refused - lets go of it
+			if( in_array( $code, [ 'busy', 'unlockable', 'exists' ], true ) === false )
+				Theme::unstage( $appData, $id );
+
+			if( $done['problem'] !== null ) {
+				Theme\Admin::refuse( $request, $done['problem'], $code === 'exists' ? [ 'theme' => self::_preview( $appData, $read, 0 ) ] : [] );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'key' => self::_shown( $done['key'] ), 'asked' => self::_shown( $read['key'] ), 'version' => self::_shown( $done['version'] ), 'replaced' => $done['replaced'] ] );
+		}
+
+		/**
+		 *	A theme of the own themes as the file Theme packs: the answer is the file, with the name <key>-<version>.tar.gz, and the same bytes for the same files. A theme that is not there
+		 *	- taken away after the list was drawn - is refused with the code of an activation that finds none, in the words of the Theme panel: the screen reads what the frame shows
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiDownload( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$key = \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'key' );
+			$source = Sources::get( $appData, Sources::OWN, $key );
+
+			if( $source === null ) {
+				Theme\Admin::refuse( $request, [ 'code' => 'source', 'path' => '', 'params' => [ $key, Sources::OWN ] ] );
+				return;
+			}
+
+			$packed = Theme::pack( $appData, $source['dir'] );
+
+			if( $packed['problem'] !== null ) {
+				Theme\Admin::refuse( $request, $packed['problem'] );
+				return;
+			}
+
+			\Nino\Http::download( $request, $packed['bytes'], $packed['file'], 'application/gzip' );
+		}
+
+		/**
+		 *	Take a theme out of the own themes. The working theme is never taken out (Theme::removeOwn() asks under its lock); one that is not there any more is refused with the words of
+		 *	an activation that finds none
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiDelete( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$done = Theme::removeOwn( $appData, \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'key' ) );
+
+			if( $done['problem'] !== null ) {
+				Theme\Admin::refuse( $request, $done['problem'] );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'key' => self::_shown( $done['key'] ) ] );
+		}
+
+		/**
+		 *	What a theme file holds and what stands in the way of its key, for the question before it is kept
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$read					What Theme::read() answered
+		 *	@param		int				$modified			The time the file was last changed on the machine it was chosen on, in seconds, as the browser says it; 0 where it says none. It is only shown
+		 *
+		 *	@return 	array											'key', 'name', 'description', 'version', 'license', 'picture' (a data address or null), 'files', 'parts', 'styles', 'blocks', 'groups' => the groups of its parts
+		 *																this project has not, 'taken' => null or [ 'version', 'time' ] of the own theme of the key, 'other' => whether a delivered or an installed theme has the key, 'as' => the key the
+		 *																file is kept under where the key is not free for it - '' where it is, 'modified'
+		 */
+		private static function _preview( array &$appData, array $read, int $modified ): array {
+
+			$files = $read['files'];
+			$theme = (array) json_decode( (string) $files['theme.json'], true );
+			$locale = \Nino\Admin\Admin::sessionLocale( $appData );
+			$target = Theme::keepTarget( $appData, $read['key'] );
+			$groups = [];
+			$parts = $styles = $blocks = 0;
+
+			foreach( array_keys( $files ) as $path )
+				if( preg_match( '~^parts/([a-z0-9-]+)/part\.json$~D', (string) $path, $found ) === 1 ) {
+
+					$parts++;
+
+					// The page is no group of a feature
+					if( $found[1] !== 'page' && isset( \Nino\Components::groups( $appData )[$found[1]] ) === false )
+						$groups[] = $found[1];
+				}
+				elseif( preg_match( '~^parts/[a-z0-9-]+/looks/[^/]+\.css$~D', (string) $path ) === 1 )
+					$styles++;
+				elseif( preg_match( '~^blocks/[a-z0-9-]+/block\.json$~D', (string) $path ) === 1 )
+					$blocks++;
+
+			sort( $groups, SORT_STRING );
+
+			return [
+				'key'					=> self::_shown( $read['key'] ),
+				'name'				=> self::_shown( \Nino\Features::localized( $theme['name'] ?? '', $locale ) ),
+				'description'	=> self::_shown( \Nino\Features::localized( $theme['description'] ?? '', $locale ), 400 ),
+				'version'			=> self::_shown( $read['version'] ),
+				'license'			=> self::_shown( is_string( $theme['license'] ?? null ) === true ? $theme['license'] : '', 32 ),
+				'picture'			=> isset( $files['preview.webp'] ) === true ? self::PICTURE. base64_encode( $files['preview.webp'] ) : null,
+				'files'				=> count( $files ),
+				'parts'				=> $parts,
+				'styles'			=> $styles,
+				'blocks'			=> $blocks,
+				'groups'			=> array_map( static fn( string $group ): string => self::_shown( $group ), array_slice( $groups, 0, 20 ) ),
+				'taken'				=> $target['own'] === null ? null : [ 'version' => self::_shown( $target['own']['version'] ), 'time' => $target['own']['time'] ],
+				'other'				=> $target['other'],
+				'as'					=> $target['own'] !== null || $target['other'] === true ? Theme::keepFree( $appData, $read['key'] ) : '',
+				'modified'		=> $modified,
+			];
 		}
 
 		/**

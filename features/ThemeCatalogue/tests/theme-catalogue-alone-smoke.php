@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  *	Nino features
  *	theme-catalogue-alone-smoke.php	Contract test for the feature ThemeCatalogue with what it requires and nothing beside it: a project with Basis, Design, Theme and the catalogue
- *																	on and no Builder, no lab and no other feature, and what the feature does there - lists the themes and activates one - and
+ *																	on and no Builder, no lab and no other feature, and what the feature does there - lists the themes, activates one, shows a theme file and keeps it, downloads and deletes one - and
  *																	what it does not do once it is switched off
  *
  *																	A. the feature with what it requires: Theme, and through Theme Basis and Design; nothing else is listed or loaded
@@ -176,6 +176,24 @@ check( 'a theme of the project is listed after it', array_column( $list['stock']
 [ $status, $done ] = aloneCall( $appData, 'activate', [ 'kind' => 'own', 'key' => 'bare', 'stamp' => $list['stamp'] ] );
 check( 'the activation is made, and where nothing answers the hook the report names no block and no look - the finder is the one of a feature that is not here', $status === 200 && $done['activated']['key'] === 'bare' && $done['unmet'] === [ 'blocks' => [], 'looks' => [] ] && $done['built'] === true );
 check( 'it ended without a warning', ninoWarnings() === [] );
+
+// A theme file is shown and kept, downloaded and deleted where no other feature is: the actions need Theme and the kernel and nothing beside them
+$files = [ 'theme.json' => \Nino\Modules\Theme\Store::form( 'theme.json', json_encode( [ 'key' => 'filed', 'version' => '1.0.0', 'name' => [ 'de_DE' => 'Abgelegt', 'en_US' => 'Filed' ], 'description' => [ 'de_DE' => 'x', 'en_US' => 'x' ], 'license' => 'MIT' ], JSON_PRETTY_PRINT ). "\n" ) ];
+$bytes = \Nino\Archive::write( 'filed', $files, \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'], 0 );
+$tmp = $sandbox. '/upload.tmp';
+file_put_contents( $tmp, $bytes );
+$_FILES['file'] = [ 'name' => 'filed.tar.gz', 'type' => 'application/gzip', 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => strlen( (string) $bytes ) ];
+[ $status, $check ] = aloneCall( $appData, 'upload-check' );
+unset( $_FILES['file'] );
+check( 'a theme file is shown: its key, its name in the language of the session, a free key', $status === 200 && $check['theme']['key'] === 'filed' && $check['theme']['name'] === 'Abgelegt' && $check['theme']['taken'] === null );
+[ $status, $kept ] = aloneCall( $appData, 'upload', [ 'id' => $check['id'] ] );
+check( '...and kept in the own themes, with no stage left', $status === 200 && $kept['key'] === 'filed' && is_file( $sandbox. '/private/data/theme/own/filed/theme.json' ) === true && glob( $sandbox. '/private/data/theme/.upload-*' ) === [] );
+[ $status, , $request ] = ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'key' => 'filed' ], 'theme-catalogue/download' );
+check( 'it is downloaded as the file of the theme', $status === 200 && ( $request['/nino/http/response']['body'] ?? '' ) === $bytes && ( $request['/nino/http/response']['header']['Content-Disposition'] ?? '' ) === 'attachment; filename="filed-1.0.0.tar.gz"' );
+[ $status, $done ] = aloneCall( $appData, 'delete', [ 'key' => 'bare' ] );
+check( 'the working theme is not deleted', $status === 409 && $done['code'] === 'theme_working' && is_dir( $own ) === true );
+[ $status, ] = aloneCall( $appData, 'delete', [ 'key' => 'filed' ] );
+check( 'the theme that was kept is deleted', $status === 200 && file_exists( $sandbox. '/private/data/theme/own/filed' ) === false && ninoWarnings() === [] );
 
 echo "\nC. Off without effect\n";
 

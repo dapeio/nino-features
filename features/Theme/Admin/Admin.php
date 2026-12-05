@@ -45,7 +45,8 @@ namespace Nino\Modules\Theme {
 		private const array REFUSED = [
 			'busy' => 409, 'unlockable' => 500, 'changed' => 409, 'state' => 500, 'nostate' => 404, 'notheme' => 409, 'exists' => 409, 'write' => 500, 'keepwrite' => 500, 'remove' => 500, 'swap' => 500,
 			'mark' => 409, 'unfinished' => 409, 'state_unfinished' => 409, 'fault' => 409,
-			'source' => 409,
+			'source' => 409, 'many' => 409, 'working' => 409, 'stage' => 500, 'unstaged' => 409, 'ownremove' => 500,
+			'archive_broken' => 400, 'archive_limit' => 400, 'archive_form' => 400, 'archive_unsupported' => 500, 'archive_large' => 413,
 			'converted' => 409, 'convert_mode' => 409, 'convert_open' => 409, 'unit' => 500, 'backup' => 409, 'backup_busy' => 409, 'backup_disk' => 507, 'laid' => 500,
 		];
 
@@ -505,12 +506,25 @@ namespace Nino\Modules\Theme {
 		private static function _worded( array $problem ): array {
 
 			$kernel = (string) ( $problem['code'] ?? '' );
+
+			// A file that is no archive of a theme is told by what is wrong with it, in four sentences and the one of a file that is too large: the reasons of \Nino\Archive are grouped
+			if( $kernel === 'archive' || $kernel === 'archive-large' )
+				$kernel = $kernel === 'archive-large' ? 'archive_large' : match( (string) ( $problem['params'][0] ?? '' ) ) {
+					\Nino\Archive::UNSUPPORTED => 'archive_unsupported',
+					\Nino\Archive::BOMB, \Nino\Archive::COUNT, \Nino\Archive::FILE_SIZE, \Nino\Archive::TOTAL_SIZE, \Nino\Archive::DEPTH => 'archive_limit',
+					\Nino\Archive::PATH, \Nino\Archive::FOLDER, \Nino\Archive::DUPLICATE, \Nino\Archive::NAME => 'archive_form',
+					default => 'archive_broken',
+				};
+
 			$code = isset( self::REFUSED[$kernel] ) === true ? $kernel : 'fault';
 			$path = self::_shown( (string) ( $problem['path'] ?? '' ) ) !== '' ? self::_shown( (string) ( $problem['path'] ?? '' ) ) : '-';
 
 			return [ $code, match( $code ) {
 				'state', 'write', 'keepwrite', 'remove', 'mark', 'laid'	=> [ $path ],
-				'nostate', 'notheme', 'exists', 'backup', 'source'	=> [ self::_shown( (string) ( $problem['params'][0] ?? '' ) ) ],
+				'nostate', 'notheme', 'exists', 'backup', 'source', 'working', 'ownremove'	=> [ self::_shown( (string) ( $problem['params'][0] ?? '' ) ) ],
+				'many'	=> [ (string) (int) ( $problem['params'][0] ?? 0 ) ],
+				'archive_large'	=> [ (string) intdiv( (int) ( $problem['params'][0] ?? 0 ), 1048576 ) ],
+				'archive_form'	=> [ $path ],
 				'backup_disk'	=> [ (string) (int) ( $problem['params'][0] ?? 0 ), (string) (int) ( $problem['params'][1] ?? 0 ) ],
 				'fault'	=> [ $path, self::_shown( $kernel !== '' ? $kernel : '-', 40 ) ],
 				default	=> [],

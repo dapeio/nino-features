@@ -16,6 +16,7 @@ namespace Nino\Modules {
 	use Nino\Modules\Theme\Package;
 	use Nino\Modules\Theme\Picture;
 	use Nino\Modules\Theme\Sources;
+	use Nino\Modules\Theme\Staging;
 	use Nino\Modules\Theme\States;
 	use Nino\Modules\Theme\Store;
 
@@ -48,6 +49,12 @@ namespace Nino\Modules {
 	 *										has no theme.json in the working theme, the first writer, build or check of a request (Store::under(), working()) makes the delivery the working
 	 *										theme whole; where it has one, the delivery is removed and the working theme is not touched. The folder is gone either way.
 	 *
+	 *										A theme file becomes an own theme through keep(): in the lock of the writers it holds the key to the rule of the own themes - a free key is kept, a key of the own
+	 *										themes asks for Replace or Keep both, a key of a delivered or an installed theme is kept under the next free key - and writes the folder aside with a name that
+	 *										begins with a dot, then puts it in place; no more than OWN_MOST own themes are kept. A file that was chosen is held, for the session and the account that sent it,
+	 *										until it is shown and answered (stage(), staged(), unstage(), sweepStages(); see Staging), and read() checks it without writing anything. removeOwn() takes an own theme
+	 *										away, never the working one.
+	 *
 	 *										The answers of the methods that change something are maps with 'problem' in them: null where it was done, else
 	 *										[ 'code' => a key of WHY or of \Nino\Packages::WHY, 'path' => the file it is about, '' for none, 'params' => [ ... ] ] - why() makes the English
 	 *										sentence of it for the log, a panel says it in its words by the code.
@@ -67,6 +74,9 @@ namespace Nino\Modules {
 		public const string LOOKS = '/data/theme/live/looks.php';
 		public const string REPORT = '/data/theme/live/report.php';
 		public const string LOCK = '/data/theme/state.lock';
+
+		// The most themes the own themes of the project hold
+		public const int OWN_MOST = 200;
 
 		// The lock of a conversion: it is outside the folder of the theme, which may be a link
 		public const string LOCK_CONVERT = '/_admin/theme-convert';
@@ -131,11 +141,16 @@ namespace Nino\Modules {
 			'source'					=> 'there is no theme "%s" among the %s sources',
 			'write'						=> 'the file cannot be written',
 			'keepwrite'				=> 'the file cannot be written into the own themes',
+			'ownremove'				=> 'the own theme "%s" cannot be removed',
 			'remove'					=> 'the file cannot be removed',
 			'swap'						=> 'the file of the output cannot be swapped',
 			'exists'					=> 'there is a folder for the theme "%s" already',
 			'archive'					=> 'the archive is refused: %s',
 			'archive-large'		=> 'the archive is larger than %s bytes',
+			'many'						=> 'the own themes hold %s themes, the most they may hold',
+			'working'					=> 'the theme "%s" is the working theme and is not taken away',
+			'stage'						=> 'the file of the theme cannot be held for the preview',
+			'unstaged'				=> 'no file of a theme is held for this session and this account',
 		];
 
 		/**
@@ -224,10 +239,33 @@ namespace Nino\Modules {
 			if( is_dir( $dir ) === false || is_link( $dir ) === true )
 				return $roots;
 
-			$name = Compiler::report( $appData )['theme']['name'] ?? null;
-			$roots[] = [ 'dir' => $dir, 'origin' => 'theme', 'label' => is_string( $name ) === true || is_array( $name ) === true ? $name : 'Theme', 'first' => true ];
+			$roots[] = [ 'dir' => $dir, 'origin' => 'theme', 'label' => self::_label( Compiler::report( $appData )['theme']['name'] ?? null ), 'first' => true ];
 
 			return $roots;
+		}
+
+		/**
+		 *	The name of a theme as the label of its blocks: a text or a map of language => text of at most \Nino\Blocks::MAX_NAME characters with no control character, in a locale of the form xx_XX, which is what the kernel
+		 *	takes of a label - a name that is longer or holds one is cut or cleaned here, since a theme file may carry one and the kernel says so in its log at every read of the blocks
+		 *
+		 *	@param		mixed			$name					The name as theme.json holds it
+		 *
+		 *	@return 	string|array							A text, or a map of language => text; 'Theme' where nothing of the name is left
+		 */
+		private static function _label( mixed $name ): string|array {
+
+			$clean = static fn( mixed $text ): string => is_string( $text ) === true ? trim( mb_substr( (string) preg_replace( '/[\x00-\x1F\x7F]/', '', $text ), 0, \Nino\Blocks::MAX_NAME ) ) : '';
+
+			if( is_array( $name ) === false )
+				return $clean( $name ) !== '' ? $clean( $name ) : 'Theme';
+
+			$label = [];
+
+			foreach( $name as $locale => $text )
+				if( preg_match( '/^[a-z]{2,3}_[A-Z]{2}$/D', (string) $locale ) === 1 && $clean( $text ) !== '' )
+					$label[$locale] = $clean( $text );
+
+			return $label === [] ? 'Theme' : $label;
 		}
 
 		/**
@@ -862,24 +900,18 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	Take the theme of a state into the own themes of the project: the folder theme/ of the state becomes private/data/theme/own/<key>/, by the rule of every own theme - checked as a
-		 *	theme, a folder that is not there yet, written beside its place and renamed. The state stays
-		 *
-		 *	A taken key is dealt with as a theme that is put beside another is (the concept's rule for a key that is taken): where the own themes hold the key, $how says what is done - ''
-		 *	asks (the answer is the problem exists), 'replace' puts the theme in the place of the one there, 'both' keeps both, the new one under the next free <key>-<n>. A key that a shipped
-		 *	or an installed theme carries is never taken over: the theme is kept under the next free <key>-<n> without a question, as the key of a theme of the project that is put beside them is.
-		 *	The theme under a new key has the name <name> (<n>) in every language, the n of the key. A state that was saved from a change that did not end is never kept
+		 *	Take the theme of a state into the own themes of the project: the folder theme/ of the state becomes private/data/theme/own/<key>/, by the rule of every own theme - see keep(). The state stays.
+		 *	A state that was saved from a change that did not end is never kept
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id						The name of the state
 		 *	@param		string		$how					'', 'replace' or 'both'
 		 *
-		 *	@return 	array											'problem' => null, or nostate, notheme, state_unfinished (the state was saved from a change that did not end), busy, unlockable, a fault of the theme, exists (the own themes have a folder of that key and $how did not say), keepwrite (own/ cannot be written; 'path' the file);
-		 *																'key' => the key it is kept under, 'version', 'dir', 'files' as Package::place() says; 'replaced' => whether a theme of the own themes was replaced
+		 *	@return 	array											As keep() answers it, and the problem nostate, notheme or state_unfinished (the state was saved from a change that did not end) before it
 		 */
 		public static function keepState( array &$appData, string $id, string $how = '' ): array {
 
-			$answer = [ 'problem' => null, 'key' => '', 'version' => '', 'dir' => '', 'files' => 0, 'replaced' => false ];
+			$answer = [ 'problem' => null, 'key' => '', 'version' => '', 'dir' => '', 'files' => 0, 'replaced' => false, 'taken' => null ];
 
 			$result = Store::under( $appData, static function() use ( &$appData, $id, $how, $answer ): array {
 
@@ -902,7 +934,39 @@ namespace Nino\Modules {
 				if( $read['problem'] !== null )
 					return [ 'problem' => $read['problem'] ] + $answer;
 
-				$files = $read['files'];
+				// The lock is held: keep() runs with it
+				return self::keep( $appData, $read['files'], $how );
+			}, $problem );
+
+			return $result ?? [ 'problem' => $problem ] + $answer;
+		}
+
+		/**
+		 *	Take the files of a theme into the own themes of the project: they become private/data/theme/own/<key>/, checked as a theme, written beside the place and renamed into it, under the
+		 *	lock of the writers, so that of two requests with one key one is kept and the other is told the key is taken
+		 *
+		 *	A taken key is dealt with as a theme that is put beside another is (the concept's rule for a key that is taken): where the own themes hold the key, $how says what is done - ''
+		 *	asks (the answer is the problem exists, with what the theme there is), 'replace' puts the theme in the place of the one there, whole, 'both' keeps both, the new one under the next free
+		 *	<key>-<n>. A key that a shipped or an installed theme carries is never taken over: the theme is kept under the next free <key>-<n> without a question, as the key of a theme of the
+		 *	project that is put beside them is. The theme under a new key has the name <name> (<n>) in every language, the n of the key. There is no rule of versions: a theme of an older version
+		 *	replaces one of a newer. The own themes hold OWN_MOST themes at most, a replaced one not counted. A stage a stopped request left in own/ is removed first
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$files				path => bytes of a theme, as an archive or a state gives them
+		 *	@param		string		$how					'', 'replace' or 'both'
+		 *
+		 *	@return 	array											'problem' => null, or busy, unlockable, a fault of the theme, exists (the own themes have a folder of that key and $how did not say), many (the own themes are full), keepwrite (own/ cannot be written; 'path' the file);
+		 *																'key' => the key it is kept under, 'version', 'dir', 'files' as Package::place() says; 'replaced' => whether a theme of the own themes was replaced; 'taken' => with exists, [ 'version', 'time' ] of the theme in the way
+		 */
+		public static function keep( array &$appData, array $files, string $how = '' ): array {
+
+			$answer = [ 'problem' => null, 'key' => '', 'version' => '', 'dir' => '', 'files' => 0, 'replaced' => false, 'taken' => null ];
+			$how = in_array( $how, [ 'replace', 'both' ], true ) === true ? $how : '';
+
+			$result = Store::under( $appData, static function() use ( &$appData, $files, $how, $answer ): array {
+
+				self::_sweepOwn( $appData );
+
 				$problem = \Nino\Packages::check( $appData, \Nino\Packages::THEME, $files );
 				$says = $problem === null ? \Nino\Packages::identity( \Nino\Packages::THEME, $files ) : null;
 
@@ -914,22 +978,69 @@ namespace Nino\Modules {
 				$as = $key;
 
 				if( $target['own'] !== null && $how === '' )
-					return [ 'problem' => [ 'code' => 'exists', 'path' => '', 'params' => [ $key ] ] ] + $answer;
+					return [ 'problem' => [ 'code' => 'exists', 'path' => '', 'params' => [ $key ] ], 'taken' => $target['own'] ] + $answer;
 
 				if( ( $target['own'] !== null && $how === 'both' ) || ( $target['own'] === null && $target['other'] === true ) )
 					$as = self::keepFree( $appData, $key );
 
+				$replace = $target['own'] !== null && $how === 'replace';
+
+				if( $replace === false && Sources::count( $appData, Sources::OWN ) >= self::OWN_MOST )
+					return [ 'problem' => [ 'code' => 'many', 'path' => '', 'params' => [ self::OWN_MOST ] ] ] + $answer;
+
 				if( $as !== $key )
 					$files = self::_rekey( $files, $as );
 
-				$replace = $target['own'] !== null && $how === 'replace';
 				$placed = $replace === true ? self::_replaceOwn( $appData, $files, $key ) : Package::place( $appData, $files );
 
 				// What cannot be written here is the own themes, not the working theme: its own code, with the file
 				if( ( $placed['problem']['code'] ?? '' ) === 'write' )
 					$placed['problem'] = [ 'code' => 'keepwrite', 'path' => (string) ( $placed['problem']['path'] ?? '' ), 'params' => [] ];
 
-				return $placed + [ 'replaced' => $replace === true && $placed['problem'] === null ];
+				return $placed + [ 'replaced' => $replace === true && $placed['problem'] === null, 'taken' => null ];
+			}, $problem );
+
+			return $result ?? [ 'problem' => $problem ] + $answer;
+		}
+
+		/**
+		 *	Take a theme out of the own themes of the project: its folder is set aside under a name that begins with a dot - which no listing shows and the sweep of the own themes removes, as it
+		 *	removes a stage - and removed, under the lock of the writers. Never the working theme: the own theme that has the key and the version of the working theme is the one the list marks as
+		 *	working (it is the first of the sources the mark looks at), so it is refused
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key					The key of the own theme
+		 *
+		 *	@return 	array											'problem' => null, or source (there is no such own theme), working (it is the working theme), busy, unlockable, ownremove (the folder is not taken away; 'params' the key); 'key' => the key
+		 */
+		public static function removeOwn( array &$appData, string $key ): array {
+
+			$answer = [ 'problem' => null, 'key' => $key ];
+
+			$result = Store::under( $appData, static function() use ( &$appData, $key, $answer ): array {
+
+				self::_sweepOwn( $appData );
+
+				$source = Sources::get( $appData, Sources::OWN, $key );
+
+				if( $source === null )
+					return [ 'problem' => [ 'code' => 'source', 'path' => '', 'params' => [ $key, Sources::OWN ] ] ] + $answer;
+
+				$file = Store::dir( $appData ). '/theme.json';
+				$working = self::isTheme( $appData ) === true ? (array) json_decode( (string) @file_get_contents( $file ), true ) : [];
+
+				if( ( $working['key'] ?? null ) === $source['key'] && ( $working['version'] ?? null ) === $source['version'] )
+					return [ 'problem' => [ 'code' => 'working', 'path' => '', 'params' => [ $key ] ] ] + $answer;
+
+				// The name of a stage that the sweep removes, as a stage of a keep is: a stopped request leaves no theme that is half taken away
+				$aside = dirname( $source['dir'] ). '/.'. $key. '.'. bin2hex( random_bytes( 6 ) ). '.tmp';
+
+				if( @rename( $source['dir'], $aside ) === false )
+					return [ 'problem' => [ 'code' => 'ownremove', 'path' => '', 'params' => [ $key ] ] ] + $answer;
+
+				\Nino\Filesystem::removeDir( $aside );
+
+				return [ 'problem' => file_exists( $aside ) === true ? [ 'code' => 'ownremove', 'path' => '', 'params' => [ $key ] ] : null ] + $answer;
 			}, $problem );
 
 			return $result ?? [ 'problem' => $problem ] + $answer;
@@ -1204,6 +1315,69 @@ namespace Nino\Modules {
 		 */
 		public static function unpack( array &$appData, string $bytes, ?string $dir = null ): array {
 			return Package::unpack( $appData, $bytes, $dir );
+		}
+
+		/**
+		 *	The files of a theme out of a file, read and checked and written nowhere. See Package::read()
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$bytes				The .tar.gz
+		 *
+		 *	@return 	array											'problem', 'files', 'key', 'version' as Package::read() says
+		 */
+		public static function read( array &$appData, string $bytes ): array {
+			return Package::read( $appData, $bytes );
+		}
+
+		/**
+		 *	Hold the file of a theme that was sent, for the session and the account that sent it, to be shown before it is kept: a file below the data of the theme with a name that begins with
+		 *	a dot, held for Staging::HOLD seconds, one at a time for a session. See Staging
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$bytes				The .tar.gz
+		 *
+		 *	@return 	array											'problem' => null, or stage; 'id' => the name it is held under; 'seconds' => how long
+		 */
+		public static function stage( array &$appData, string $bytes ): array {
+			return Staging::hold( $appData, $bytes );
+		}
+
+		/**
+		 *	The bytes of a file that stage() holds, for the session and the account that hold it and while it is held; read from the file and held to their hash
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id						The name stage() answered
+		 *
+		 *	@return 	string|null								null where nothing is held under the name for this session and account
+		 */
+		public static function staged( array &$appData, string $id ): ?string {
+
+			Staging::sweep( $appData );
+
+			return Staging::held( $appData, $id );
+		}
+
+		/**
+		 *	Let go of a file that stage() holds: it was kept, or it is not wanted. Only for the session and the account that hold it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id						The name stage() answered
+		 *
+		 *	@return 	void
+		 */
+		public static function unstage( array &$appData, string $id ): void {
+			Staging::release( $appData, $id );
+		}
+
+		/**
+		 *	Remove the staged files that are out of time - those of a session that was left, a request that was killed
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	void
+		 */
+		public static function sweepStages( array &$appData ): void {
+			Staging::sweep( $appData );
 		}
 
 		/**

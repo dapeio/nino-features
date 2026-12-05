@@ -2452,7 +2452,18 @@ if( function_exists( 'pcntl_fork' ) === true && function_exists( 'posix_setrlimi
 else
 	check( 'the process of this section needs pcntl and posix', false );
 
-// The theme kp-long, whose name is longer than a label of the blocks may be, was the working theme while the report asked the kernel for its blocks: the kernel says that it reads the origin instead
-check( 'none of it was a warning but the kernel saying that the name of the long theme is no label for its blocks', array_values( array_filter( ninoWarnings(), static fn( string $said ): bool => preg_match( '/^Blocks: the "label" of an entry of the hook "\/nino\/blocks" is no text or map of language => text of at most 80 characters, without control character, < and > - the origin is read instead$/D', $said ) !== 1 ) ) === [] );
+// The label of the blocks of the working theme is a name the kernel takes: a theme file may carry a name that is longer than a label may be, and the kernel says so in its log at every read of the blocks, so the
+// label is cut here and nothing is said
+$activated = Theme::activate( $kp, 'own', 'kp-long', Theme::stamp( $kp ) );
+\Nino\Blocks::forget( $kp );
+$entry = Theme::blocks( $kp, [] )[0] ?? [];
+$read = \Nino\Blocks::roots( $kp );
+
+check( 'the label of the blocks of a working theme with a long name is the name cut to what the kernel takes of a label, in both languages, and the kernel reads the blocks of it',
+	$activated['problem'] === null && ( $entry['label'] ?? null ) === [ 'de_DE' => mb_substr( str_repeat( 'Lang', 30 ), 0, \Nino\Blocks::MAX_NAME ), 'en_US' => mb_substr( str_repeat( 'Long', 30 ), 0, \Nino\Blocks::MAX_NAME ) ] && is_array( $read ) === true );
+check( 'a name that is none, or is of no language, is the word Theme', ( new \ReflectionMethod( Theme::class, '_label' ) )->invoke( null, null ) === 'Theme' && ( new \ReflectionMethod( Theme::class, '_label' ) )->invoke( null, [ 'xx' => 'a', 'de_DE' => '' ] ) === 'Theme' );
+
+// Nothing the theme says of itself is a fault of the kernel's reading: not a single warning of the whole suite
+check( 'the kernel read the blocks of the long name without a word, and no section of this suite raised a warning', ninoWarnings() === [] );
 
 ninoDone( $appData );

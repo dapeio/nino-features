@@ -48,6 +48,28 @@
 	font-size: var(--nino-admin-text-xs);
 	overflow-wrap: anywhere;
 }
+#theme-catalogue-list .nino-admin-filefield {
+	margin-bottom: var(--nino-admin-space-4);
+}
+.theme-catalogue-preview {
+	display: flex;
+	flex-direction: column;
+	gap: var(--nino-admin-space-2);
+}
+.theme-catalogue-preview .theme-catalogue-picture {
+	aspect-ratio: 16 / 10;
+	overflow: hidden;
+}
+.theme-catalogue-preview p {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+.theme-catalogue-preview .theme-catalogue-preview-name {
+	font-weight: var(--nino-admin-weight-strong);
+}
+.theme-catalogue-preview .theme-catalogue-preview-key {
+	color: var(--editor-text-secondary);
+}
 #theme-catalogue-list .nino-admin-notice {
 	margin-bottom: var(--nino-admin-space-4);
 }

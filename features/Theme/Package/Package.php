@@ -74,6 +74,41 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
+		 *	The files of a theme out of a file, read and checked and written nowhere: the archive is held to the size of an archive of a theme and read within the limits of a theme, the files
+		 *	to the check of the kernel, and they have to say a key and a version
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$bytes				The .tar.gz
+		 *
+		 *	@return 	array											'problem' => null, or [ 'code', 'path', 'params' ] - archive-large, archive (the reason of \Nino\Archive in 'params'), json or what \Nino\Packages::check() says; 'files' => path => bytes; 'key', 'version' => what the theme says
+		 */
+		public static function read( array &$appData, string $bytes ): array {
+
+			$answer = [ 'problem' => null, 'files' => [], 'key' => '', 'version' => '' ];
+			$limits = \Nino\Packages::LIMITS[\Nino\Packages::THEME];
+
+			if( strlen( $bytes ) > \Nino\Catalogue::ARCHIVE_BYTES[\Nino\Packages::THEME] )
+				return [ 'problem' => [ 'code' => 'archive-large', 'path' => '', 'params' => [ \Nino\Catalogue::ARCHIVE_BYTES[\Nino\Packages::THEME] ] ] ] + $answer;
+
+			$files = \Nino\Archive::read( $bytes, null, \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, $limits['bytes'], null, $path );
+
+			if( is_string( $files ) === true )
+				return [ 'problem' => [ 'code' => 'archive', 'path' => (string) $path, 'params' => [ $files ] ] ] + $answer;
+
+			$problem = \Nino\Packages::check( $appData, \Nino\Packages::THEME, $files );
+
+			if( $problem !== null )
+				return [ 'problem' => $problem ] + $answer;
+
+			$says = \Nino\Packages::identity( \Nino\Packages::THEME, $files );
+
+			if( $says === null )
+				return [ 'problem' => [ 'code' => 'json', 'path' => 'theme.json', 'params' => [ \Nino\Packages::DEPTH ] ] ] + $answer;
+
+			return [ 'files' => $files, 'key' => $says['key'], 'version' => $says['version'] ] + $answer;
+		}
+
+		/**
 		 *	A file of a theme, taken: read within the limits of a theme, held to the check of the kernel and written into a folder that is not there. The files are
 		 *	written beside the folder and the folder is renamed into its place, so that a folder is there whole or not at all
 		 *

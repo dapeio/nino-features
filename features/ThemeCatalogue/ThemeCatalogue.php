@@ -18,7 +18,8 @@ namespace Nino\Modules {
 	 *	ThemeCatalogue		The themes a project can take, as a list with a picture each: the one delivered with Theme, the installed ones and the themes of the project
 	 *
 	 *										The feature reads what Theme lists (Theme::sources()) and writes nothing of its own: a theme is taken as the working theme by Theme::activate(), which
-	 *										saves a state first and answers what the change left out. It registers nothing for the website - no hook, no stylesheet, no script - so that a
+	 *										saves a state first and answers what the change left out; a theme file that is chosen is held and shown (Theme::stage()) and then kept in the own themes
+	 *										(Theme::keep()), a theme of the own themes is packed as a file (Theme::pack()) and taken away (Theme::removeOwn()) - all of it Theme's, behind the right of the panel. It registers nothing for the website - no hook, no stylesheet, no script - so that a
 	 *										project that switches it off shows its pages as it did, and it writes nothing but the config.php that lists the features. Everything else is the
 	 *										panel (ThemeCatalogue\Admin)
 	 *

@@ -55,6 +55,18 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
+		 *	How many themes of a kind there are: the folders that are listed by their names, whatever is in them
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$kind					One of KINDS
+		 *
+		 *	@return 	int
+		 */
+		public static function count( array &$appData, string $kind ): int {
+			return count( self::_keys( $appData, $kind ) );
+		}
+
+		/**
 		 *	One source
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data

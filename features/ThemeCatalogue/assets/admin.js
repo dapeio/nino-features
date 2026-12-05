@@ -18,6 +18,16 @@
  *							blocks and looks that pages name and the theme lacks - in the notices at the top
  *							of the list. Everything the server sends of the files of the project is set
  *							as text.
+ *
+ *							Above the list a theme file is chosen: it is sent to the check, which holds it
+ *							and answers what is in it, and the preview dialog says it - the picture, the
+ *							name, what the file holds, what stands in the way of its key - before anything is
+ *							kept. Where the key is a key of the own themes the question is Replace or Keep
+ *							both, with the version and the date of both; where a delivered or an installed
+ *							theme has it the dialog says under which key the file is kept. Cancel lets go of
+ *							the held file. Download takes a theme of the own themes through a hidden frame
+ *							that is read back, so that a refusal is said in words; Delete is a destructive
+ *							question. The working theme has no button of these.
  */
 
 ( function(wn,dc) {
@@ -36,6 +46,13 @@
 
 	// What Theme offers of its hard change: the question, the notices, the failure, what an activation said
 	const hard = function() { return Nino.admin.theme.hard };
+
+	const when = function( time ) {
+		return Nino.adminUi.dateText( new Date( time * 1000 ) );
+	};
+
+	// The panel the screen was drawn for, so that the answer of the hidden frame of a download has a place to say what the server refused
+	const F = { panel : null, downloading : false };
 
 	const pictureKey = function( theme ) { return theme.kind+ '/'+ theme.key+ '/'+ theme.version };
 
@@ -125,7 +142,273 @@
 		} );
 	};
 
-	// The cards: each with its picture or the neutral surface, the name with the key beside it as the title, and the working mark and the origin as badges, the version and the licence as the text under them - the working theme has no button.
+	// What a refusal of the upload, the download or the delete says, at the top of the list, in the words of the server
+	const refused = function( panel, status, response, fallback ) {
+		hard().announce( panel, [ Nino.adminUi.api.errorText( status, response, fallback ) ] );
+	};
+
+	// The lines of a theme file that was checked, as text
+	const preview = function( theme ) {
+
+		const body = el( 'div', 'theme-catalogue-preview' );
+		const lines = [];
+
+		if( typeof theme.picture === 'string' && PICTURE.test( theme.picture ) === true ) {
+
+			const holder = el( 'div', 'theme-catalogue-picture theme-catalogue-preview-picture' );
+
+			place( holder, theme.picture );
+			body.appendChild( holder );
+		}
+
+		body.appendChild( el( 'p', 'theme-catalogue-preview-name', ( theme.name !== '' ? theme.name+ ' \u00b7 ' : '' )+ theme.key ) );
+		lines.push( Nino.adminUi.format( t('/_admin/theme-catalogue/version'), theme.version )+ ( theme.license !== '' ? ' \u00b7 '+ Nino.adminUi.format( t('/_admin/theme-catalogue/license'), theme.license ) : '' ) );
+
+		if( theme.description !== '' )
+			lines.push( theme.description );
+
+		lines.push( Nino.adminUi.format( t('/_admin/theme-catalogue/upload/counts'), theme.files, theme.parts, theme.styles, theme.blocks ) );
+
+		if( theme.groups.length > 0 )
+			lines.push( Nino.adminUi.format( t('/_admin/theme-catalogue/upload/groups'), theme.groups.join(', ') ) );
+
+		lines.forEach( function( line ) { body.appendChild( el( 'p', 'theme-catalogue-preview-line', line ) ) } );
+
+		return body;
+	};
+
+	// What was shown is kept - or not, and the held file is let go of. The question of the key is asked in the same dialog: a key of the own themes is Replace or Keep both, a key of a delivered
+	// or an installed theme is said and kept under the free key beside it, a free key is kept as it is
+	const decide = function( check, panel ) {
+
+		const theme = check.theme;
+		const sentence = [];
+		const choices = [];
+		const body = preview( theme );
+		const version = function( text ) { return text !== '' ? text : t('/_admin/theme-catalogue/upload/none') };
+		const modified = theme.modified > 0 ? when( theme.modified ) : t('/_admin/theme-catalogue/upload/none');
+
+		const send = function( how ) {
+
+			panel.call( 'upload', { id : check.id, how : how }, function( status, response ) {
+
+				if( status !== 200 ) {
+
+					// The file is held on: where the key was taken since the preview the question is asked once more with what the preview says then, where another change holds the lock the same question
+					// is asked once more for the retry
+					if( response !== null && typeof response === 'object' && response.code === 'theme_exists' && response.theme !== null && typeof response.theme === 'object' )
+						decide( { id : check.id, theme : Object.assign( response.theme, { modified : theme.modified } ) }, panel );
+					else {
+						refused( panel, status, response, '/_admin/theme-catalogue/error/upload' );
+
+						if( response !== null && typeof response === 'object' && ( response.code === 'theme_busy' || response.code === 'theme_unlockable' ) )
+							decide( check, panel );
+					}
+
+					return;
+				}
+
+				panel.reload( function() {
+
+					if( response.replaced === true )
+						Nino.adminUi.say( Nino.adminUi.format( t('/_admin/theme-catalogue/upload/replaced'), response.key ) );
+					else if( response.key !== response.asked )
+						Nino.adminUi.say( Nino.adminUi.format( t('/_admin/theme-catalogue/upload/kept-as'), response.asked, response.key ) );
+					else
+						Nino.adminUi.say( Nino.adminUi.format( t('/_admin/theme-catalogue/upload/kept'), response.key ) );
+				} );
+			} );
+		};
+
+		if( theme.taken !== null ) {
+
+			sentence.push( Nino.adminUi.format( t('/_admin/theme-catalogue/upload/taken'), theme.key, version( theme.taken.version ), when( theme.taken.time ), version( theme.version ), modified ) );
+			sentence.push( Nino.adminUi.format( t('/_admin/theme-catalogue/upload/both-help'), theme.as )+ ' '+ t('/_admin/theme-catalogue/upload/replace-help') );
+
+			// The order of the workbench: the further answer, Cancel, the main answer at the far right; Escape is Cancel
+			choices.push( { value : 'replace', label : t('/_admin/theme-catalogue/upload/replace'), kind : 'secondary' }, { value : 'no', label : t('/_admin/common/label/cancel'), kind : 'secondary' }, { value : 'both', label : t('/_admin/theme-catalogue/upload/both'), kind : 'primary' } );
+		}
+		else {
+
+			if( theme.other === true )
+				sentence.push( Nino.adminUi.format( t('/_admin/theme-catalogue/upload/other'), theme.key, theme.as ) );
+
+			choices.push( { value : 'no', label : t('/_admin/common/label/cancel'), kind : 'secondary' }, { value : 'keep', label : t('/_admin/theme-catalogue/upload/keep'), kind : 'primary' } );
+		}
+
+		sentence.forEach( function( line ) { body.appendChild( el( 'p', 'theme-catalogue-preview-key', line ) ) } );
+
+		const opened = Nino.adminUi.choiceDialog( {
+			title		: t('/_admin/theme-catalogue/upload/title'),
+			message	: ( theme.name !== '' ? theme.name : theme.key )+ ( sentence.length > 0 ? '\n\n'+ sentence.join('\n') : '' ),
+			content	: body,
+			size		: 'form',
+			choices	: choices,
+			escape	: 'no',
+			onChoose : function( answer ) {
+
+				if( answer === 'no' ) {
+					panel.call( 'upload-drop', { id : check.id }, function() {} );
+					return;
+				}
+
+				send( answer === 'keep' ? '' : answer );
+			},
+		} );
+
+		// Another question is open: the held file is not wanted
+		if( opened === false )
+			panel.call( 'upload-drop', { id : check.id }, function() {} );
+	};
+
+	// The file that was chosen goes to the check, which holds it; nothing is kept before the dialog is answered
+	const choose = function( file, panel, field ) {
+
+		panel.call( 'upload-check', { modified : Math.floor( file.lastModified / 1000 ) }, function( status, response ) {
+
+			field.clear();
+
+			if( status !== 200 || response === null || typeof response !== 'object' || typeof response.id !== 'string' || typeof response.theme !== 'object' ) {
+				refused( panel, status, response, '/_admin/theme-catalogue/error/upload' );
+				return;
+			}
+
+			decide( response, panel );
+		}, { file : file } );
+	};
+
+	// The choice of the file above the list. The limit is the one the server answers
+	const chooser = function( data, panel ) {
+
+		const field = Nino.adminUi.fileField( {
+			key			: 'theme-file',
+			label		: t('/_admin/theme-catalogue/upload/label'),
+			note		: Nino.adminUi.format( t('/_admin/theme-catalogue/upload/note'), Nino.adminUi.megabytes( data.limit ) ),
+			accept	: '.tar.gz,.tgz,application/gzip',
+			maxBytes: data.limit,
+			button	: t('/_admin/theme-catalogue/upload/button'),
+			onChange : function( file ) {
+
+				if( file !== null )
+					choose( file, panel, field );
+			},
+		} );
+
+		return field.el;
+	};
+
+	// Download: a form post into a hidden frame, so that the browser saves the file the server answers with; a refusal is a json body that loads into the frame and is read back and said
+	const download = function( theme, panel ) {
+
+		F.panel = panel;
+
+		let frame = dc.getElementById('theme-catalogue-download');
+
+		if( frame === null ) {
+			frame = dc.createElement('iframe');
+			frame.id = 'theme-catalogue-download';
+			frame.name = 'theme-catalogue-download';
+			frame.hidden = true;
+			frame.setAttribute( 'title', t('/_admin/theme-catalogue/download') );
+			frame.setAttribute( 'tabindex', '-1' );
+			frame.addEventListener( 'load', function() { downloaded( frame ) } );
+			dc.body.appendChild( frame );
+		}
+
+		const fields = { action : 'theme-catalogue/download', data : JSON.stringify( { key : theme.key } ) };
+		const csrf = dc.querySelector( 'input[name="_csrf"]' );
+
+		if( csrf !== null )
+			fields._csrf = csrf.value;
+
+		const form = dc.createElement('form');
+
+		form.method = 'post';
+		form.action = ( typeof Nino.dir === 'string' ? Nino.dir : '' )+ [ '', '_admin', '' ].join('/');
+		form.target = 'theme-catalogue-download';
+		form.hidden = true;
+
+		Object.keys( fields ).forEach( function( name ) {
+
+			const input = dc.createElement('input');
+
+			input.type = 'hidden';
+			input.name = name;
+			input.value = fields[name];
+			form.appendChild( input );
+		} );
+
+		dc.body.appendChild( form );
+		F.downloading = true;
+		form.submit();
+		dc.body.removeChild( form );
+	};
+
+	// The frame has loaded something: a file that is saved does not load, so it is the refusal of the server, a json body, that is said at the top of the list
+	const downloaded = function( frame ) {
+
+		if( F.downloading === false || F.panel === null )
+			return;
+
+		let body = null;
+
+		// The empty page a frame starts with loads too, in some browsers after the post was sent
+		try {
+			if( frame.contentWindow.location.href === 'about:blank' )
+				return;
+		} catch( error ) {
+			return;
+		}
+
+		F.downloading = false;
+
+		try {
+			body = JSON.parse( frame.contentDocument.body.textContent );
+		} catch( error ) {
+			return;
+		}
+
+		if( body === null || typeof body !== 'object' )
+			return;
+
+		// A code the words know is said in them; for one they do not know the answer is the sentence of the panel and never the text of the server (the number in front is what errorText() puts before a sentence of its own)
+		const said = Nino.adminUi.api.errorText( 0, { code : body.code, params : body.params } );
+
+		hard().announce( F.panel, [ said.indexOf('(0) ') === 0 ? t('/_admin/theme-catalogue/error/download') : said ] );
+	};
+
+	// Delete a theme of the own themes: with all its files, and it cannot be taken back
+	const remove = function( theme, panel ) {
+
+		const name = theme.name !== '' ? theme.name : theme.key;
+
+		Nino.adminUi.confirm( 'destructive', {
+			title		: t('/_admin/theme-catalogue/delete/title'),
+			message	: Nino.adminUi.format( t('/_admin/theme-catalogue/delete/message'), name ),
+			yes			: t('/_admin/common/label/delete'),
+			no			: t('/_admin/common/label/cancel'),
+			kind		: 'danger',
+			visitors	: false,
+			onChoose : function( ok ) {
+
+				if( ok !== true )
+					return;
+
+				panel.call( 'delete', { key : theme.key }, function( status, response ) {
+
+					// A theme that is gone already is gone from the list too: it is drawn anew whatever the answer was
+					if( status !== 200 ) {
+						panel.reload( function() { refused( panel, status, response, '/_admin/theme-catalogue/error/delete' ) } );
+						return;
+					}
+
+					panel.reload( function() { Nino.adminUi.say( Nino.adminUi.format( t('/_admin/theme-catalogue/delete/done'), name ) ) } );
+				} );
+			},
+		} );
+	};
+
+	// The cards: each with its picture or the neutral surface, the name with the key beside it as the title, and the working mark and the origin as badges, the version and the licence as the text under them - the working theme has no Activate and no Delete; a theme of the own themes has Download and Delete beside Activate.
 	// The queue is what is left to ask for: the cards that have a picture and have not got it
 	const cards = function( data, panel, queue ) {
 
@@ -141,8 +424,16 @@
 
 			badges.push( t( '/_admin/theme-catalogue/origin/'+ theme.kind ) );
 
+			// At most three buttons: Activate, and Download and Delete for a theme of the own themes. The working theme has no Activate and no Delete; where it is a theme of the own themes
+			// it has Download, which takes the folder of the own themes and not the working copy
 			if( theme.working === false )
 				actions.push( Nino.adminUi.button( t('/_admin/theme-catalogue/activate'), function() { activate( theme, panel ) }, { kind : 'secondary', small : true } ) );
+
+			if( theme.kind === 'own' )
+				actions.push( Nino.adminUi.button( t('/_admin/theme-catalogue/download'), function() { download( theme, panel ) }, { kind : 'secondary', small : true } ) );
+
+			if( theme.kind === 'own' && theme.working === false )
+				actions.push( Nino.adminUi.button( t('/_admin/common/label/delete'), function() { remove( theme, panel ) }, { kind : 'danger', small : true } ) );
 
 			if( known !== undefined )
 				place( holder, known );
@@ -192,6 +483,7 @@
 			// Where the notices of Theme's hard change go: its helpers look for this mark where the screen has no body of the Theme panel
 			body.dataset.notices = '';
 			mount.appendChild( body );
+			body.appendChild( chooser( data, panel ) );
 
 			// The mode is told to the bar of the workbench after every answer that has it, as the Theme panel does
 			hard().tell( data.mode );
