@@ -19,6 +19,9 @@ declare(strict_types=1);
  *										   whose file is untouched; whose token it is; a draft before anything was saved; a bundle of a foreign draft is left alone
  *										J. the script of the panel (design-panel-js-smoke.js), where node is on the path
  *										K. a backup made before any value was set: a restore of it takes the values set later away
+ *										L. what a save leaves, the lock of the build, the style element of a draft
+ *										M. a save that lands while a restore is under way, with a second process; a restore that cannot put the values back
+ *										N. the palette of the panel where only the second colour or a tone is set
  *
  *	Usage: php features/Design/tests/design-smoke.php
  *				 NINO_ROOT=../nino php features/Design/tests/design-smoke.php
@@ -1034,6 +1037,113 @@ $second = designSite( 'design-hand-back-b' );
 ninoVisit( $second, '/' );
 $next = (string) \Nino\Modules\Assets::doShortcode( $second, [ '/.cache/style.css' ] );
 check( 'a draft request is followed by a plain request of a fresh project in the same process: the link, and none of the draft', str_contains( $drawn, 'data-nino-design-preview' ) === true && str_contains( $next, '<link rel="stylesheet"' ) === true && str_contains( $next, 'data-nino-design-preview' ) === false && str_contains( $next, '#112233' ) === false );
+check( 'nothing of it was a warning', ninoWarnings() === [] );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nM. A save while a restore is under way, a restore that fails\n";
+
+// Two processes of their own on one project (fixtures/restore-save.php): a restore that stops between the callback of the feature and the kernel's copy of the files,
+// and a save that lands there. Signal files, no waiting of a set length
+$site = designSite( 'design-restore-save' );
+$sandbox = ninoSandboxDir( $site );
+mkdir( $sandbox. '/private', 0755, true );
+mkdir( $sandbox. '/public', 0755, true );
+Design::restore( $site, [ 'color-1' => '#0000a1' ] );
+$id = \Nino\Modules\Backups::now( $site );
+$rounds = [];
+
+foreach( [ 1, 2, 3 ] as $round ) {
+
+	Design::restore( $site, [ 'color-1' => '#000000' ] );
+	$signals = $sandbox. '/signals-'. $round;
+	mkdir( $signals );
+	$procs = [];
+
+	foreach( [ 'restore', 'save' ] as $role )
+		$procs[$role] = proc_open( [ PHP_BINARY, '-d', 'sys_temp_dir='. sys_get_temp_dir(), __DIR__. '/fixtures/restore-save.php', $sandbox, $role, $signals, (string) $id ], [ 1 => [ 'file', $signals. '/'. $role. '.out', 'w' ], 2 => [ 'file', $signals. '/'. $role. '.err', 'w' ] ], $pipes, null, [ 'NINO_ROOT' => $root, 'PATH' => (string) getenv( 'PATH' ) ] );
+
+	$codes = array_map( static fn( mixed $proc ): int => proc_close( $proc ), $procs );
+	clearstatcache();
+	$json = json_decode( (string) @file_get_contents( $sandbox. '/private/data/design/design.json' ), true );
+	preg_match( '/--brand-color-1: (#[0-9a-f]{6})/', (string) @file_get_contents( $sandbox. '/private/assets/brand.css' ), $sheet );
+	$rounds[] = [ $codes, trim( (string) @file_get_contents( $signals. '/restore-held' ) ), (string) @file_get_contents( $signals. '/restore-answer' ), (string) @file_get_contents( $signals. '/save-answer' ), $json['color-1'] ?? 'none', $sheet[1] ?? 'none' ];
+}
+
+check( 'a save that lands while a restore has done the part of this feature and not yet the kernel\'s copy waits for the copy and builds from its own values: in each of 3 rounds both processes end well, the restore holds the lock of the stylesheet, the save is built, and design.json and brand.css both say the colour that was saved',
+	$rounds === array_fill( 0, 3, [ [ 'restore' => 0, 'save' => 0 ], '1', 'true', 'true', '#00aa00', '#00aa00' ] ) );
+
+// A restore that cannot put the values back: the kernel is told by the callback, and names the feature in its answer; the staged file stays for the kernel to copy
+$site = designSite( 'design-restore-fails' );
+$sandbox = ninoSandboxDir( $site );
+mkdir( $sandbox. '/private', 0755, true );
+mkdir( $sandbox. '/public', 0755, true );
+\Nino\Filesystem::putFileContent( $site, '/config.php', [
+	'/nino/error/display'			=> true,
+	'/nino/auth/maxtries'			=> 5,
+	'/nino/auth/cooldown'			=> 3600,
+	'/nino/locales/native'		=> $site['/nino/locales/native'],
+	'/nino/locales/available'	=> $site['/nino/locales/available'],
+	'/nino/modules'						=> $site['/nino/modules'],
+] );
+$site['/nino/auth/roles'] = \Nino\Modules\Users\Roles::defaults( $site );
+ninoUser( $site, 'dev@example.com' );
+Design::restore( $site, [ 'color-1' => '#9a4b1d' ] );
+$id = \Nino\Modules\Backups::now( $site );
+Design::restore( $site, [ 'color-1' => '#112233' ] );
+$valuesPath = $sandbox. '/private/data/design/design.json';
+
+// The fault: a folder stands where design.json goes, so that the values cannot be written
+unlink( $valuesPath );
+mkdir( $valuesPath );
+$restored = ninoCall( $site, [ \Nino\Modules\Backups\Admin::class, 'apiRestore' ], [ 'date' => (string) $id ] );
+rmdir( $valuesPath );
+ninoWarnings();
+
+$staging = $sandbox. '/staging-failed';
+mkdir( $staging. '/data/design', 0755, true );
+file_put_contents( $staging. '/data/design/design.json', '{ "color-1": "#0000a1" }' );
+mkdir( $valuesPath );
+$args = [ 'dataDir' => $sandbox. '/private/data', 'staging' => $staging ];
+$thrown = null;
+
+try {
+	Design::callbackRestore( $site, $args );
+}
+catch( \Throwable $caught ) {
+	$thrown = get_class( $caught );
+}
+
+rmdir( $valuesPath );
+ninoWarnings();
+check( 'a restore whose values cannot be written is one the kernel names: the answer is a restore done in part, and the feature is in the list of those whose callback failed',
+	$restored[0] === 500 && ( $restored[1]['code'] ?? '' ) === 'backups_restore_partial' && ( $restored[1]['features'] ?? [] ) === [ 'design' ] );
+check( 'and the callback throws and leaves the staged file where it is, for the kernel to copy: it is taken out only after the values are written', $thrown === \RuntimeException::class && is_file( $staging. '/data/design/design.json' ) === true );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nN. The palette of the panel is the page's\n";
+
+// The tint, the accent and the colour written on it are the reset's where the first colour is not named: the stylesheet writes none of them, and the panel shows what the page has
+$site = designSite( 'design-palette-page' );
+ninoUser( $site, 'maker@example.com', [ Design::PERM ] );
+$reset = Brand::reset( $site );
+$page = [];
+
+foreach( [ 'colour 2 alone' => [ 'color-2' => '#112233' ], 'a tone alone' => [ 'tone' => 'warm' ], 'colour 2 and a tone' => [ 'color-2' => '#112233', 'tone' => 'cool' ] ] as $what => $values ) {
+
+	Design::restore( $site, $values );
+	[ $status, $open ] = designCall( $site, 'design/open' );
+	$colors = (array) ( $open['palette']['colors'] ?? [] );
+	$page[$what] = $status === 200 && $open['palette']['source'] === 'brand'
+		&& array_map( static fn( string $mode ): array => array_map( static fn( string $role ): string => $colors[$mode][$role], [ 'tint', 'accent', 'on' ] ), [ 'light', 'dark' ] ) === array_map( static fn( string $mode ): array => array_map( static fn( string $role ): string => $reset[$mode][$role], [ 'tint', 'accent', 'on' ] ), [ 'light', 'dark' ] )
+		&& $open['palette']['contrast']['light button'] === floor( Palette::contrast( $reset['light']['on'], $reset['light']['accent'] ) * 100 + 1e-9 ) / 100
+		&& str_contains( (string) file_get_contents( ninoSandboxDir( $site ). '/private/assets/brand.css' ), '--brand-accent' ) === false;
+}
+
+check( 'the panel shows the reset\'s tint, accent and on-accent, and the contrast of the reset\'s button, where only colour 2 or a tone is set: '. implode( ', ', array_keys( $page ) ), array_values( array_unique( $page ) ) === [ true ] && $reset !== [] );
+
+Design::restore( $site, [ 'color-1' => '#9a4b1d' ] );
+[ , $named ] = designCall( $site, 'design/open' );
+check( 'and the worked-out ones where colour 1 is named: its accent is not the reset\'s', $named['palette']['colors']['light']['accent'] !== $reset['light']['accent'] && $named['palette']['colors']['dark']['accent'] !== $reset['dark']['accent'] );
 check( 'nothing of it was a warning', ninoWarnings() === [] );
 
 ninoDone( $appData );

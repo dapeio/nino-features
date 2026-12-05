@@ -871,6 +871,38 @@ $linked = $installOf( $plain, [], static function( array &$appData ) use ( $font
 check( 'E. a link of that name to a folder elsewhere is not followed and not replaced: 409, the link and what it points at as they were', [ $linked['status'], $linked['code'], $linked['clean'] ] === [ 409, 'design_fonts_foreign', true ] && is_link( $fontsOf( $site ). '/inter' ) === true && file_get_contents( ninoSandboxDir( $site ). '/elsewhere/keep.txt' ) === 'kept' );
 unlink( $fontsOf( $site ). '/inter' );
 
+// the cap of the brand: it reads 50 families, counted among the folders that are fonts
+$have = count( array_filter( Brand::fonts( $site ), static fn( array $font ): bool => $font['system'] === false ) );
+$made = [];
+
+foreach( range( 1, 10 ) as $number ) {
+	$made[] = sprintf( 'a%02d', $number );
+	mkdir( $fontsOf( $site ). '/'. end( $made ) );
+}
+
+$byHandFont = static function( string $slug, string $name ) use ( &$site, $fontsOf ): void {
+	\Nino\Filesystem::putFileContent( $site, '/fonts/'. $slug. '/font.json', [ 'name' => $name, 'fallback' => 'serif', 'faces' => [ [ 'weight' => 400, 'style' => 'normal', 'file' => $slug. '-400.woff2' ] ] ] );
+	file_put_contents( $fontsOf( $site ). '/'. $slug. '/'. $slug. '-400.woff2', 'wOF2' );
+};
+
+foreach( range( 1, Brand::MAX_FONTS - 1 - $have ) as $number )
+	$byHandFont( $made[] = sprintf( 'g%02d', $number ), 'G'. $number );
+
+$byHandFont( $made[] = 'zilla', 'Zilla' );
+$counted = array_keys( array_filter( Brand::fonts( $site ), static fn( array $font ): bool => $font['system'] === false ) );
+$sheet = Design::css( $site, [ 'font-title' => 'zilla' ], [] );
+$full = $installOf( $plain );
+$state = fontsCall( $site, 'design/fonts' )[1];
+check( 'E. ten folders that are no font, sorted before the fonts, take no place from them: with 50 fonts the one that sorts last is there - in the choice of the brand, and its face in the stylesheet',
+	count( $counted ) === Brand::MAX_FONTS && in_array( 'zilla', $counted, true ) === true && str_contains( $sheet, '@font-face { font-family: "Zilla";' ) === true && in_array( 'zilla', array_column( $state['fonts'], 'key' ), true ) === true );
+check( 'E. an install of a 51st family is refused: 409 with its own sentence that names the number, nothing left behind, and public/fonts/ as it was',
+	[ $full['status'], $full['code'], $full['clean'] ] === [ 409, 'design_fonts_full', true ] && is_dir( $fontsOf( $site ). '/inter' ) === false && count( array_filter( Brand::fonts( $site ), static fn( array $font ): bool => $font['system'] === false ) ) === Brand::MAX_FONTS );
+
+foreach( $made as $name )
+	\Nino\Filesystem::removeDir( $fontsOf( $site ). '/'. $name );
+
+check( 'E. with a place free the same install goes through', $installOf( $plain )['status'] === 200 );
+
 // two at a time
 $asked = fontsServe( $site, fontsRepository( [ $plain, $serif, $newer ] ) );
 fontsCall( $site, 'design/fonts-load' );

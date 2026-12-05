@@ -228,7 +228,7 @@ namespace Nino\Modules\Design {
 
 		/**
 		 *	What a set of values says: each value as it stands, which keys are named, the fonts that are named and no folder has, and the palette -
-		 *	worked out of the colours where one is named, the reset's otherwise - with the contrast of every pair a part reads
+		 *	worked out of the colours where one is named, the reset's otherwise - and the reset's tint, accent and on-accent where the first colour is not named - with the contrast of every pair a part reads
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$values				As Design::values() answers it
@@ -247,6 +247,13 @@ namespace Nino\Modules\Design {
 				$palette = Palette::make( $effective['color-1'], $effective['color-2'], $effective['tone'] );
 				$palette['color-1'] = $effective['color-1'];
 				$palette['color-2'] = $effective['color-2'];
+
+				// Where the first colour is not named the stylesheet writes no tint, accent and on-accent (see Design::css()): the page has the reset's,
+				// and so the palette shows the reset's, and the contrast figures are theirs
+				if( in_array( 'color-1', $named, true ) === false && ( $reset = Brand::reset( $appData ) ) !== [] )
+					foreach( [ 'light', 'dark' ] as $mode )
+						foreach( [ 'tint', 'accent', 'on' ] as $role )
+							$palette[$mode][$role] = $reset[$mode][$role];
 			}
 			else {
 				$source = 'reset';

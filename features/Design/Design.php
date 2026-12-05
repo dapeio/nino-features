@@ -495,12 +495,16 @@ namespace Nino\Modules {
 		 *	copies the files of the archive over the project's, with the folder of the archive: the values of the archive stand in
 		 *	<staging>/data/design/design.json. An archive that has none, or one that holds no map, has no value. The staged file is taken out of the staging,
 		 *	so that the kernel puts back nothing of it, and the stylesheet is built here from what the project holds then: of the same moment
-		 *	as the values, and gone where there is no value, in a second in which the kernel leaves files that were written in it where they are
+		 *	as the values, and gone where there is no value, in a second in which the kernel leaves files that were written in it where they are.
+		 *	Where the values could not be put back it throws and leaves the staged file in place. The lock of the stylesheet is taken at the end and held
+		 *	to the end of the request, so that a save of another session waits for the kernel's copy of the archive
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$args				(reference) { dataDir, staging }
 		 *
 		 *	@return 	void
+		 *
+		 *	@throws 	\RuntimeException				Where the values of the archive were not written
 		 */
 		public static function callbackRestore( array &$appData, array &$args ): void {
 
@@ -515,11 +519,24 @@ namespace Nino\Modules {
 					trigger_error( 'Design: the design.json of the archive holds no map of values, and counts as none', E_USER_WARNING );
 				else
 					$values = self::read( $appData, $read );
-
-				@unlink( $staged );
 			}
 
-			self::restore( $appData, $values );
+			// The staged file is taken out only after the values are written: where they are not, it stays for the kernel to copy, and the kernel names the feature
+			if( self::restore( $appData, $values ) === false )
+				throw new \RuntimeException( 'the values of the archive could not be put back' );
+
+			if( is_file( $staged ) === true )
+				@unlink( $staged );
+
+			/*	The lock of the stylesheet is held to the end of the request, which is after the kernel has copied the stylesheet of the archive over
+				the live one (text, elements, templates and data first, assets last). A save of another session that lands in between writes its values
+				and builds, and the kernel would then put the archive's stylesheet over it: design.json and brand.css in two states, the panel showing the
+				saved colour and the site the archive's. Held, that save's build() waits here and builds from its own values once the copy is done.
+				Measured with a second process that saves while the restore pauses between this callback and the kernel's copy: 3 of 3 rounds apart
+				without this line, 0 of 3 with it. The handle stays in the locks of the request and PHP closes it with the request; a build() later in
+				the same request releases it. Not the way out: taking assets/brand.css out of the staging, which leaves a font that only the archive
+				has without its @font-face	*/
+			\Nino\Filesystem::lockFile( $appData, self::SHEET );
 		}
 
 		/**

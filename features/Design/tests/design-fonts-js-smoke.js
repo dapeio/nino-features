@@ -630,7 +630,7 @@ function world( options ) {
 
 	check( 'G. every word the script asks for - '+ wanted.size+ ' of them - is a fill of the tab in both interface languages'+ ( missing.length === 0 ? '' : ': '+ missing.join() ), missing.length === 0 && wanted.size > 60 );
 	check( 'G. no fill of the tab is left without a reader'+ ( unread.length === 0 ? '' : ': '+ unread.join() ), unread.length === 0 );
-	check( 'G. the sentences of the failures of the fonts - '+ codes.length+ ' of them - are in both languages, with the same keys in both', codes.length === 20 && codes.every( function( key ) { return words.de[key] !== undefined } )
+	check( 'G. the sentences of the failures of the fonts - '+ codes.length+ ' of them - are in both languages, with the same keys in both', codes.length === 21 && codes.every( function( key ) { return words.de[key] !== undefined } )
 		&& Object.keys( words.en ).filter( function( key ) { return key.indexOf('design/fonts') !== -1 || key.indexOf('design_fonts_') !== -1 } ).join() === Object.keys( words.de ).filter( function( key ) { return key.indexOf('design/fonts') !== -1 || key.indexOf('design_fonts_') !== -1 } ).join() );
 }
 

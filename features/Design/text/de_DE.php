@@ -171,6 +171,7 @@ return [
 	'[[/_admin/error/design_fonts_archive]]' => 'Der Download ist keine Schriftart, die sich installieren lässt: Das Archiv enthält nicht genau die Familie, die die Liste nennt.',
 	'[[/_admin/error/design_fonts_foreign]]' => 'Ein Ordner „%s“ liegt in public/fonts/ und wurde nicht von hier installiert, darum wird er nicht ersetzt.',
 	'[[/_admin/error/design_fonts_handmade]]' => 'Der Ordner „%s“ wurde von Hand in public/fonts/ gelegt und wird von hier nicht gelöscht.',
+	'[[/_admin/error/design_fonts_full]]' => 'Die Marke liest höchstens %s Schriftfamilien aus public/fonts/, und so viele sind da. Lösche eine und installiere dann.',
 	'[[/_admin/error/design_fonts_busy]]' => 'Die Schriftarten werden gerade von einer anderen Anfrage geändert. Versuche es gleich noch einmal.',
 	'[[/_admin/error/design_fonts_write]]' => 'Die Schriftart konnte nicht geschrieben werden: public/fonts/ oder der Ordner des Features unter data/ ist nicht beschreibbar.',
 	'[[/_admin/error/design_fonts_used]]' => 'Die Marke verwendet diese Schriftart, darum wird sie nicht gelöscht. Wähle zuerst in der Marke eine andere Schriftart.',

@@ -171,6 +171,7 @@ return [
 	'[[/_admin/error/design_fonts_archive]]' => 'The download is no font that can be installed: the archive does not hold exactly the family the list names.',
 	'[[/_admin/error/design_fonts_foreign]]' => 'A folder "%s" is in public/fonts/ and was not installed from here, so it is not replaced.',
 	'[[/_admin/error/design_fonts_handmade]]' => 'The folder "%s" was put in public/fonts/ by hand and is not deleted from here.',
+	'[[/_admin/error/design_fonts_full]]' => 'The brand reads %s families of public/fonts/ and no more, and that many are there. Delete one, then install.',
 	'[[/_admin/error/design_fonts_busy]]' => 'The fonts are being changed by another request. Try once more in a moment.',
 	'[[/_admin/error/design_fonts_write]]' => 'The font could not be written: public/fonts/ or the folder of the feature below data/ cannot be written.',
 	'[[/_admin/error/design_fonts_used]]' => 'The brand uses this font, so it is not deleted. Choose another font in the brand first.',

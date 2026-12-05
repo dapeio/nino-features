@@ -410,6 +410,13 @@ namespace Nino\Modules\Design {
 
 			try {
 
+				// The brand reads MAX_FONTS families of public/fonts/ and no more, the ones that sort first: a family installed beyond the cap is one the brand
+				// cannot take, and one that is there already is updated in place. Counted under the lock, so that two installs do not both take the last place
+				$fonts = Brand::fonts( $appData );
+
+				if( isset( $fonts[$slug] ) === false && count( array_filter( $fonts, static fn( array $font ): bool => $font['system'] === false ) ) >= Brand::MAX_FONTS )
+					return [ 409, 'public/fonts/ holds '. Brand::MAX_FONTS. ' families, the most the brand reads - delete one first', 'design_fonts_full', [ Brand::MAX_FONTS ], '' ];
+
 				$archive = \Nino\Fetch::get( $appData, $entry['archive'], [ 'maxBytes' => $entry['size'] + 1, 'timeout' => Repository::TIMEOUT_ARCHIVE, 'addresses' => $addresses ] );
 
 				if( $archive['ok'] === false )

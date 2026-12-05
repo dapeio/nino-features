@@ -60,7 +60,7 @@ namespace Nino\Modules\Design {
 		private const string FAMILY = '/^[A-Za-z0-9][A-Za-z0-9 _-]{0,59}$/D';
 		private const string FILE = '/^[a-z0-9][a-z0-9._-]{0,80}\.woff2$/D';
 		private const int FACES = 12;
-		private const int MAX_FONTS = 50;
+		public const int MAX_FONTS = 50;
 
 		/**
 		 *	Whether a text is the name of a folder of public/fonts/ as a file that is written by hand may spell it: a slug, and not longer than a name of a family
@@ -74,7 +74,7 @@ namespace Nino\Modules\Design {
 		}
 
 		/**
-		 *	The fonts there are: the system stacks and every folder of public/fonts/ whose font.json is what it should be
+		 *	The fonts there are: the system stacks and every folder of public/fonts/ whose font.json is what it should be, the first MAX_FONTS of them
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -90,12 +90,20 @@ namespace Nino\Modules\Design {
 			$dir = \Nino\Filesystem::path( $appData, '/fonts' );
 			$found = is_dir( $dir ) === true ? glob( $dir. '/*', GLOB_ONLYDIR ) : [];
 
-			foreach( array_slice( $found === false ? [] : $found, 0, self::MAX_FONTS ) as $folder ) {
+			$count = 0;
+
+			// The cap counts the folders that are fonts, not the folders there are: a folder that is none takes no place from a font that sorts after it
+			foreach( $found === false ? [] : $found as $folder ) {
 
 				$slug = basename( $folder );
 
-				if( self::_slug( $slug ) === true && isset( $fonts[$slug] ) === false && is_link( $folder ) === false && is_array( $font = self::_font( $appData, $slug ) ) === true )
+				if( self::_slug( $slug ) === true && isset( $fonts[$slug] ) === false && is_link( $folder ) === false && is_array( $font = self::_font( $appData, $slug ) ) === true ) {
+
 					$fonts[$slug] = $font;
+
+					if( ++$count === self::MAX_FONTS )
+						break;
+				}
 			}
 
 			return $fonts;
