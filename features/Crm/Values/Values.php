@@ -709,8 +709,8 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	Delete a project: the rows of the core and the element go together or not at all. The transaction is opened first - where it cannot be (the file is held), the element is not touched and the answer
-		 *	is 503 crm_busy, and 500 crm_database where the file fails for another reason -, the rows are deleted, then the element; where the kernel deletes it the transaction is committed and the packages are told, else it is rolled back and the rows are as they were: a refusal of the kernel - a stamp that is out of date (409 elements_delete_changed), a veto -
+		 *	Delete a project: the rows of the core and the element go in one transaction, or - where the commit is held off by a reader - the element goes and the rows stay until they are cleared. The transaction is opened first - where it cannot be (the file is held), the element is not touched and the answer
+		 *	is 503 crm_busy, and 500 crm_database where the file fails for another reason -, the rows are deleted, then the element; where the kernel deletes it the transaction is committed and the packages are told (a commit that does not go through twice is 200 with leftover: true and a warning, the project is deleted and sweep() clears its rows), else it is rolled back and the rows are as they were: a refusal of the kernel - a stamp that is out of date (409 elements_delete_changed), a veto -
 		 *						changes nothing, tells no package and writes no line of the log, and a veto that is a hold or a record that came into being since the question at the head of the action is answered as the hold or the record (holding())
 		 *
 		 *	@param		array 		&$appData

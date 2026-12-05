@@ -220,7 +220,7 @@ namespace Nino\Modules\Crm {
 		 *	@param		array 		&$appData
 		 *	@param		array|null	&$done					The counts so far, also where a step failed
 		 *
-		 *	@return 	array|string							The counts (keys() => how many went); or why not: busy (the database is held by another process and did not let go within Erasure::WAIT; no client is deleted, and the rows of projects that are gone may be cleared - Projects::CLEARED - or a row of the run that could not be read replaced - REPLACED), stopped (the database step is done, or an earlier press did it, and another process holds the file for longer than the connection waits: the next press finishes the run), denied (the account may not), orphans (the data of a package that is gone is in the database), lock (another run holds it and did not let go), projects, or the key of a package whose leftover failed (step:<key>) - the database step is atomic, and a \PDOException is the database refusing, with nothing deleted
+		 *	@return 	array|string							The counts (keys() => how many went); or why not: busy (the database is held by another process and did not let go within Erasure::WAIT; no client is deleted, and the rows of projects that are gone may be cleared - Projects::CLEARED - or a row of the run that could not be read replaced - REPLACED), stopped (the database step is done, or an earlier press did it, and another process holds the file for longer than the connection waits - at a step, or at the veto that probes the write lock before a project is deleted: the next press finishes the run), denied (the account may not), orphans (the data of a package that is gone is in the database), lock (another run holds it and did not let go), projects (a project stays because a package or a record holds it), or the key of a package whose leftover failed (step:<key>) - the database step is atomic, and a \PDOException is the database refusing, with nothing deleted
 		 */
 		public static function run( array &$appData, ?array &$done = null, array $forget = [], bool $discard = false ): array|string {
 
@@ -346,8 +346,10 @@ namespace Nino\Modules\Crm {
 
 					self::told( $appData );
 
-					if( self::projects( $appData, $counts, $run['began'], ( $run['steps'][self::CORE]['dead'] ?? false ) === true ) === false )
-						return 'projects';
+					$removed = self::projects( $appData, $counts, $run['began'], ( $run['steps'][self::CORE]['dead'] ?? false ) === true );
+
+					if( $removed !== true )
+						return $removed;
 
 					if( self::stands( $appData, $run['began'] ) === false )
 						return $counts;
@@ -483,8 +485,10 @@ namespace Nino\Modules\Crm {
 			// The clients are gone from the database and their numbers begin again: a package that kept a number is told now, before any step that can fail
 			self::told( $appData );
 
-			if( self::projects( $appData, $counts, $began ) === false )
-				return 'projects';
+			$removed = self::projects( $appData, $counts, $began );
+
+			if( $removed !== true )
+				return $removed;
 
 			if( self::stands( $appData, $began ) === false )
 				return $counts;
@@ -800,9 +804,9 @@ namespace Nino\Modules\Crm {
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$counts
 		 *
-		 *	@return 	bool											False where an element could not be deleted
+		 *	@return 	true|string								True where the run goes on; where an element could not be deleted, or the counter of the projects could not be set, the word of the run: stopped (the file is held at the veto of a project) or projects
 		 */
-		private static function projects( array &$appData, array &$counts, string $began, bool $dead = false ): bool {
+		private static function projects( array &$appData, array &$counts, string $began, bool $dead = false ): true|string {
 
 			Projects::forget( $appData );
 
@@ -819,8 +823,10 @@ namespace Nino\Modules\Crm {
 				if( $dead === true && Clients::byNumber( $appData, (string) $project['client'] ) !== null )
 					continue;
 
-				if( \Nino\Elements::deleteElement( $appData, Projects::TYPE. '/'. $project['id'], '*' ) !== true )
-					return false;
+				$removed = Projects::remove( $appData, (string) $project['id'] );
+
+				if( $removed !== true )
+					return $removed;
 
 				$counts['projects']++;
 			}
@@ -848,11 +854,11 @@ namespace Nino\Modules\Crm {
 				unset( $appData['./nino/elements/cache'] );
 
 				if( $seeded === false && \Nino\Elements::getAutoincrement( $appData, Projects::TYPE ) !== 1 && \Nino\Elements::getAutoincrement( $appData, Projects::TYPE ) !== null )
-					return false;
+					return 'projects';
 
 				// ...or from the start number of the projects, where the owner set one
 				if( Projects::lift( $appData ) === false )
-					return false;
+					return 'projects';
 			}
 
 			return true;

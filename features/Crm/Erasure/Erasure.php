@@ -268,7 +268,7 @@ namespace Nino\Modules\Crm {
 		 *	@param		int				$id
 		 *	@param		array|null	&$done				The counts so far, also where a step failed
 		 *
-		 *	@return 	array|string							number, counts (keys() => how many went) and features (key => how many); or why not: denied (the account may not), unknown (no such client), orphans (the data of a package that is gone is in the database), the reason a package entered, shared, held (a package refuses; the plan says which, and $done['why'] has the sentence of the first hold), projects-held (a package holds a project that goes with the client, found in the transaction of the database step: nothing is changed, and $done['kept'] lists the projects - project, label, key, names, why), lock (another deletion holds the lock and did not let go), busy (another process holds the database and did not let go within WAIT milliseconds, asked once more every tenth of a second until then) - nothing is changed for any of these - or the step that stopped, with the database step done: projects, or step:<key> of a package, or stopped (the database step is done and another process holds the file for longer than the connection waits: the next press finishes the rest). A \PDOException is the database refusing, with nothing deleted
+		 *	@return 	array|string							number, counts (keys() => how many went) and features (key => how many); or why not: denied (the account may not), unknown (no such client), orphans (the data of a package that is gone is in the database), the reason a package entered, shared, held (a package refuses; the plan says which, and $done['why'] has the sentence of the first hold), projects-held (a package holds a project that goes with the client, found in the transaction of the database step: nothing is changed, and $done['kept'] lists the projects - project, label, key, names, why), lock (another deletion holds the lock and did not let go), busy (another process holds the database and did not let go within WAIT milliseconds, asked once more every tenth of a second until then) - nothing is changed for any of these - or the step that stopped, with the database step done: projects (a project stays because a package or a record holds it), or step:<key> of a package, or stopped (the database step is done and another process holds the file for longer than the connection waits - at a step, or at the veto that probes the write lock before a project is deleted: the next press finishes the rest). A \PDOException is the database refusing, with nothing deleted
 		 */
 		public static function run( array &$appData, int $id, ?array &$done = null ): array|string {
 
@@ -742,6 +742,7 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function answerOf( array &$appData, string $reason ): ?array {
 
+			// The one caller, the action that deletes a client, answers 'busy' itself - with Retry-After (Api::busy()) - before it asks here, so the endpoint never gets this answer; an answer of this shape carries no header, and a caller that used it would have to set Retry-After
 			if( $reason === 'busy' )
 				return [ 503, 'the database is held by another process', 'crm_busy' ];
 
@@ -807,8 +808,11 @@ namespace Nino\Modules\Crm {
 					return [ 'number' => $journal['number'], 'counts' => array_diff_key( $done, [ 'features' => 0 ] ), 'features' => $done['features'] ?? [] ];
 				}
 
-				if( \Nino\Elements::deleteElement( $appData, Projects::TYPE. '/'. $project['id'], '*' ) !== true )
-					return 'projects';
+				// A veto that found the file held is stopped, as at any step after the database: the next press finishes the rest. A project that stays for another reason is projects
+				$removed = Projects::remove( $appData, (string) $project['id'] );
+
+				if( $removed !== true )
+					return $removed;
 
 				$done['projects']++;
 			}

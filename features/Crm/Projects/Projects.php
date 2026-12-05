@@ -45,6 +45,9 @@ namespace Nino\Modules\Crm {
 		/**	Set in app data once sweep() has cleared the rows of a project: an answer 'busy' that comes later in the request does not say that nothing was changed	*/
 		public const string CLEARED = './crm/projects/cleared';
 
+		/**	Set in app data by the veto of a delete (callbackDelete()) that found the database held by another process: remove() reads it, to tell a project that stays because the file is held from one that stays for another reason	*/
+		public const string HELD = './crm/projects/held';
+
 		public const string REMOVED = '/crm/project/removed';
 
 		// What the name of a figure of a package looks like, and the fields of a row that a figure never overwrites
@@ -1623,6 +1626,24 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
+		 *	Delete the element of a project for a run that deletes the projects of clients that are gone (the deletion of a client, the test phase): the answer is the word of the run
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$id						The id of a project
+		 *
+		 *	@return 	true|string								True where the element is gone; stopped where the veto found the database held by another process for longer than the connection waits - the database step of the run is done, and the next press finishes the rest -; projects where the element stays for any other reason
+		 */
+		public static function remove( array &$appData, string $id ): true|string {
+
+			unset( $appData[self::HELD] );
+
+			if( \Nino\Elements::deleteElement( $appData, self::TYPE. '/'. $id, '*' ) === true )
+				return true;
+
+			return isset( $appData[self::HELD] ) === true ? 'stopped' : 'projects';
+		}
+
+		/**
 		 *	The veto of the kernel for a delete in the type /projekte ('/nino/elements/delete/crm-projects'): a project that a package holds (holds()), or that any record of the evidence names (a consent, a
 		 *	revocation, whatever the record is), is not deleted - in the
 		 *	Elements panel of the workbench as in the surface, and anywhere else. The kernel hands over the type file as it will be written; what is gone from it is
@@ -1652,8 +1673,10 @@ namespace Nino\Modules\Crm {
 				catch( \PDOException $e ) {
 
 					// A lock that was not let go in time is busy; a file that fails for another reason is the failure of the database, which waiting does not heal
-					if( Db::occupied( $e ) === true )
+					if( Db::occupied( $e ) === true ) {
+						$appData[self::HELD] = true;
 						trigger_error( self::veto( $appData, 'busy' ) );
+					}
 					else
 						trigger_error( self::veto( $appData, 'database' ) );
 

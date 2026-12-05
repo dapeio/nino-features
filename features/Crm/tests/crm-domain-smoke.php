@@ -3982,6 +3982,60 @@ $stopped = domPressedAt( $at, 'after', 'crm-clients/delete', [ 'number' => 'K-00
 check( 'the press that finishes the deletion of a client, with the file held by another process for longer than the connection waits after the press has done a step of a package, is 503 crm_clients_delete_stopped: the deletion was begun by the press before and this one has begun to finish it; the press after it finishes it', $stopped[0] === [ 503, 'crm_clients_delete_stopped', '5' ] && $stopped[1] > 4
 	&& $keyRows( $s, 'erasing.K-0001' ) === 1 && domAnswer( $s, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ) === '200 -' && $keyRows( $s, 'erasing.K-0001' ) === 0 );
 
+// A project that goes with the client or the test phase and that the veto of the kernel finds the file held for: the veto probes the write lock, and nothing else is asked of the file between the database step and it. The file is
+// taken by a process of its own when the kernel asks the first veto, ahead of the one of the core. The database step is done by then, so the answer is the one of a press that stopped after it: 503 with the time to wait, the
+// clients gone, the projects where they were, and the press after it finishes the run
+$vetoHeld = static function( array &$appData, array &$holder ) use ( $dbFile ): void {
+
+	$holder = [ 'held' => null ];
+	\Nino\Callbacks::registerCallback( $appData, '/nino/elements/delete/crm-projects', static function( array &$appData, mixed &$typeData ) use ( &$holder, $dbFile ): void {
+
+		if( $holder['held'] === null )
+			$holder['held'] = domHold( $dbFile( $appData ), '$db->exec( "BEGIN EXCLUSIVE" );' );
+	}, 0 );
+};
+$vetoPress = static function( array &$appData, array &$holder, string $action, array $data ): array {
+
+	$holder['held'] = null;
+
+	try {
+		$answer = domPost( $appData, $action, $data );
+	}
+	finally {
+		if( $holder['held'] !== null )
+			domRelease( $holder['held'] );
+	}
+
+	ninoWarnings();
+
+	return [ $holder['held'] !== null, $answer[0], (string) ( $answer[1]['code'] ?? '-' ), (string) ( $answer[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) ];
+};
+
+$vetoHolder = [ 'held' => null ];
+[ , $at, $s, $made ] = domFilled( 'veto-delete' );
+$vetoHeld( $s, $vetoHolder );
+$pressed = $vetoPress( $s, $vetoHolder, 'crm-clients/delete', [ 'id' => $made['a'], 'confirm' => 'K-0001' ] );
+check( 'the deletion of a client whose project the veto of the kernel finds the file held for, after the database step, is 503 crm_clients_delete_stopped with the time to wait - not the 500 of a project that a package holds -: the client is gone, the journal stands, the projects stay, and the log says it',
+	domSaw( $pressed === [ true, 503, 'crm_clients_delete_stopped', '5' ] && \Nino\Modules\Crm\Clients::get( $s, $made['a'] ) === null && $keyRows( $s, 'erasing.K-0001' ) === 1
+	&& \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) !== null && \Nino\Modules\Crm\Projects::get( $s, $made['p2'] ) !== null && str_contains( implode( ' ', domLog( $s, 3 ) ), 'Stopped deleting client K-0001' ) === true, $pressed ) );
+$pressed = $vetoPress( $s, $vetoHolder, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] );
+check( 'the press that finishes that deletion by its number, and meets the file held at the veto of a project as well, is 503 crm_clients_delete_stopped too, and the press after it finishes the deletion: the journal and the projects of the client are gone',
+	domSaw( $pressed === [ true, 503, 'crm_clients_delete_stopped', '5' ] && $keyRows( $s, 'erasing.K-0001' ) === 1 && \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) !== null
+	&& domAnswer( $s, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ) === '200 -' && $keyRows( $s, 'erasing.K-0001' ) === 0
+	&& \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) === null && \Nino\Modules\Crm\Projects::get( $s, $made['p2'] ) === null && \Nino\Modules\Crm\Projects::get( $s, $made['p3'] ) !== null, $pressed ) );
+
+[ , $at, $s, $made ] = domFilled( 'veto-wipe' );
+$vetoHeld( $s, $vetoHolder );
+$pressed = $vetoPress( $s, $vetoHolder, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+check( 'the test phase whose project the veto of the kernel finds the file held for, after the database step, is 503 crm_wipe_stopped with the time to wait - not the 500 of a project that stays -: the clients are gone, the row of the run stands, the projects stay, and the log says it',
+	domSaw( $pressed === [ true, 503, 'crm_wipe_stopped', '5' ] && domCount( $s, 'clients' ) === 0 && $keyRows( $s, 'wiping.run' ) === 1
+	&& \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) !== null && str_contains( implode( ' ', domLog( $s, 3 ) ), 'Stopped wiping' ) === true, $pressed ) );
+$pressed = $vetoPress( $s, $vetoHolder, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+check( 'the press that finishes that run, and meets the file held at the veto of a project as well, is 503 crm_wipe_stopped too, and the press after it finishes the run: the row of the run and the projects are gone',
+	domSaw( $pressed === [ true, 503, 'crm_wipe_stopped', '5' ] && $keyRows( $s, 'wiping.run' ) === 1 && \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) !== null
+	&& domAnswer( $s, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ) === '200 -' && $keyRows( $s, 'wiping.run' ) === 0
+	&& \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) === null && \Nino\Modules\Crm\Projects::get( $s, $made['p3'] ) === null, $pressed ) );
+
 // The test phase repeats its question where its write lock is held for longer than the connection waits: the press, in a process of its own, stops before the lock, and another process takes the file
 $before = domCount( $a, 'clients' );
 $stopped = domPressedAt( $where, 'wipe', 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ], $dbFile( $a ) );
@@ -6501,6 +6555,81 @@ finally {
 ninoWarnings();
 check( 'the deletion of a client whose lock stops the clearing of the rows of projects that are gone after the first one is cleared is the 503 crm_busy_unsure with Retry-After, and the client is not deleted',
 	$stopHolder3['held'] !== null && $stopStatus3 === 503 && ( $stopBody3['code'] ?? '' ) === 'crm_busy_unsure' && ( $stopRequest3['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && $strayRows( $stopApp3 ) === [ 0, 1, 3 ] );
+
+// The button of the status that clears them, crm/setup with the line strays, meets the same lock: 503 with the time to wait - crm_busy where nothing was cleared, crm_busy_unsure where the first project was - and no 500 crm_setup_step
+[ $stopApp4, $stopFile4 ] = $strays( 'setupbefore' );
+$stopHolder4 = domHold( $stopFile4, '$db->exec( "BEGIN EXCLUSIVE" );' );
+
+try {
+	[ $stopStatus4, $stopBody4, $stopRequest4 ] = domPost( $stopApp4, 'crm/setup', [ 'key' => 'strays' ] );
+}
+finally {
+	domRelease( $stopHolder4 );
+}
+
+ninoWarnings();
+check( 'the button that clears the rows of projects that are gone, with the file held by another process from before, is the 503 crm_busy with Retry-After - nothing was cleared - and not the 500 crm_setup_step',
+	domSaw( $stopStatus4 === 503 && ( $stopBody4['code'] ?? '' ) === 'crm_busy' && ( $stopRequest4['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && $strayRows( $stopApp4 ) === [ 1, 1, 3 ], [ $stopStatus4, $stopBody4['code'] ?? null, $strayRows( $stopApp4 ) ] ) );
+
+[ $stopApp5, $stopFile5 ] = $strays( 'setupafter' );
+$stopHolder5 = [ 'held' => null ];
+\Nino\Callbacks::registerCallback( $stopApp5, \Nino\Modules\Crm\Projects::REMOVED, static function( array &$appData, mixed &$told ) use ( $stopFile5, &$stopHolder5 ): void {
+
+	if( $stopHolder5['held'] === null )
+		$stopHolder5['held'] = domHold( $stopFile5, '$db->exec( "BEGIN EXCLUSIVE" );' );
+}, 0 );
+
+try {
+	[ $stopStatus5, $stopBody5, $stopRequest5 ] = domPost( $stopApp5, 'crm/setup', [ 'key' => 'strays' ] );
+}
+finally {
+	if( $stopHolder5['held'] !== null )
+		domRelease( $stopHolder5['held'] );
+}
+
+ninoWarnings();
+check( 'the button that clears the rows of projects that are gone, with the file held after the first project is cleared, is the 503 crm_busy_unsure with Retry-After - the answer does not say that nothing was changed - and the second project stays',
+	domSaw( $stopHolder5['held'] !== null && $stopStatus5 === 503 && ( $stopBody5['code'] ?? '' ) === 'crm_busy_unsure' && ( $stopRequest5['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && $strayRows( $stopApp5 ) === [ 0, 1, 3 ], [ $stopStatus5, $stopBody5['code'] ?? null, $strayRows( $stopApp5 ) ] ) );
+check( 'the press after it clears the second project and is 200', domAnswer( $stopApp5, 'crm/setup', [ 'key' => 'strays' ] ) === '200 -' && $strayRows( $stopApp5 ) === [ 0, 0, 3 ] );
+
+// The deletion of a client that is finished by its number meets the file held after the rows of a project that is gone were cleared, and where the open deletion holds a step of a package that is removed the answer reads the journal once more
+// - outside the run, where nothing repeats the question for a moment: a file that is held there is busy, and crm_busy would say that nothing was changed, which the cleared rows deny. One project is cleared, so that the lock comes after the last
+// of the clearing and the run itself asks nothing more of the file
+[ $project6, $where6, $a6, $m6 ] = domFilled( 'sweepgone' );
+$a6['./crm-probe/fail-once'] = true;
+domAnswer( $a6, 'crm-clients/delete', [ 'id' => $m6['a'], 'confirm' => 'K-0001' ] );
+\Nino\Features::deactivate( $project6, 'crm-probe' );
+\Nino\Features::remove( $project6, 'crm-probe' );
+$gone6 = domRequest( $where6 );
+domSignIn( $gone6, 'admin@example.org' );
+$_POST = [ 'action' => 'crm/drop-data', 'data' => json_encode( [ 'key' => 'crm-probe', 'typed' => 'crm-probe' ] ) ];
+$drop6 = domPanelRequest( $gone6 );
+\Nino\Modules\Crm\Admin::apiDropData( $gone6, $drop6 );
+$_POST = [];
+\Nino\Modules\Crm\Db::exec( $gone6, 'INSERT INTO tasks ( project, text, position, created_at, updated_at ) VALUES ( \'99991\', \'orphan\', 1, \'2026-01-01T00:00:00Z\', \'2026-01-01T00:00:00Z\' )' );
+ninoWarnings();
+$stopFile6 = \Nino\Filesystem::path( $gone6, \Nino\Modules\Crm\Db::FILE );
+$stopHolder6 = [ 'held' => null ];
+\Nino\Callbacks::registerCallback( $gone6, \Nino\Modules\Crm\Projects::REMOVED, static function( array &$appData, mixed &$told ) use ( $stopFile6, &$stopHolder6 ): void {
+
+	if( $stopHolder6['held'] === null )
+		$stopHolder6['held'] = domHold( $stopFile6, '$db->exec( "BEGIN EXCLUSIVE" );' );
+}, 0 );
+
+try {
+	[ $stopStatus6, $stopBody6, $stopRequest6 ] = domPost( $gone6, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] );
+}
+finally {
+	if( $stopHolder6['held'] !== null )
+		domRelease( $stopHolder6['held'] );
+}
+
+ninoWarnings();
+check( 'the press that finishes an open deletion by its number, whose step of a removed package stops it after the rows of a project that is gone were cleared, and whose answer then meets the file held, is the 503 crm_busy_unsure with Retry-After - not crm_busy, which says that nothing was changed - and the deletion stays open',
+	domSaw( $stopHolder6['held'] !== null && $stopStatus6 === 503 && ( $stopBody6['code'] ?? '' ) === 'crm_busy_unsure' && ( $stopRequest6['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
+	&& domCount( $gone6, 'tasks', 'project = \'99991\'' ) === 0 && \Nino\Modules\Crm\Erasure::pending( $gone6 ) === [ 'K-0001' ], [ $stopStatus6, $stopBody6['code'] ?? null, domCount( $gone6, 'tasks', 'project = \'99991\'' ) ] ) );
+// The removal took the folder of the package of the suite with it: the next world finds it there
+domCopy( $source. '/tests/fixtures/CrmProbe', $features. '/CrmProbe' );
 
 [ $stopApp2, $stopFile2 ] = $strays( 'sweepfoul' );
 $stopBytes = (string) file_get_contents( $stopFile2 );
