@@ -16,10 +16,27 @@ declare(strict_types=1);
  *														C. switched on later, in a project that has the starter pages of the kernel: nothing is replaced, nothing is added twice, no menu
  *														   is rebuilt, the pages draw as they did - and where the project lacks a page, that page and no other is added
  *														D. switched off and removed: templates, words, routes and menus stay, and the pages draw as they did
+ *														E. the conversion of a project the wizard made: a site nobody touched, words of the project in two languages, a project without a contact page,
+ *														   pages and templates of others - Builder, Members, names that only begin like the five -, blocks of the project, the backup (refused,
+ *														   busy, tried once more, made before the maintenance mode), a second conversion, the rights, a stop in the middle and the run that ends it
  *
  *	Usage: php features/Theme/tests/theme-pages-smoke.php
  *	       NINO_ROOT=../nino php features/Theme/tests/theme-pages-smoke.php
  */
+
+// The helper process of the test of the backup that is busy: it holds a lock of the project until it is told to let go
+if( ( $argv[1] ?? '' ) === '--hold' ) {
+
+	[ , , $lock, $ready, $release ] = $argv;
+	$handle = fopen( $lock, 'c' );
+	flock( $handle, LOCK_EX );
+	touch( $ready );
+
+	while( is_file( $release ) === false )
+		usleep( 1000 );
+
+	exit( 0 );
+}
 
 $root		= realpath( getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 ) ) ?: ( getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 ) );
 $here		= dirname( __DIR__ );
@@ -750,6 +767,772 @@ check( 'removed, its folder is gone and the pages stay the project\'s: templates
 	&& wsTree( $dir ) === $treeOff && $redrawn === [] );
 
 check( 'the working theme stays with the pages when the feature is off and when it is removed: the folder of the unit, byte for byte', wsFolder( $dir. '/private/data/theme/current' ) === $unitTheme );
+
+// --- E. The conversion --------------------------------------------------------------------------------------------------
+
+echo "\nThe conversion of a website the wizard made\n";
+
+/**
+ *	A project the wizard made without an application - the starter pages, the header and the footer of the kernel - with Basis, Design and Theme switched on in the Features panel,
+ *	started as the next request starts, with a signed-in account that holds the right of the panel and the right of the maintenance mode
+ *
+ *	@param		array 		$locales			The languages of the project, the first one native
+ *
+ *	@return 	array										$appData
+ */
+$wizardSite = static function( array $locales ) use ( $project ): array {
+
+	$app = $project( $locales );
+	wsWizard( $app, [] );
+	\Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'basis' );
+	\Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'design' );
+	unset( $app['./nino/features/all'] );
+	\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'theme', '1.0.0' );
+	\Nino\Features::activate( $app, 'theme' );
+	unset( $app['./nino/features/all'] );
+
+	$app = wsBoot( ninoSandboxDir( $app ), $locales[0] );
+	ninoUser( $app, 'themer@example.com', [ \Nino\Modules\Theme::PERM, \Nino\Modules\Maintenance\Admin::MANAGE_PERM, \Nino\Modules\Backups\Admin::MANAGE_PERM ] );
+	wsAction( $app, 'theme/open' );
+
+	return $app;
+};
+
+/**
+ *	An action of the panel as the workbench posts it
+ *
+ *	@param		array 		&$app
+ *	@param		string		$action
+ *	@param		array 		$data
+ *
+ *	@return 	array										[ status, the answer as an array ]
+ */
+function wsAction( array &$app, string $action, array $data = [] ): array {
+
+	[ $status, $body ] = ninoCall( $app, [ \Nino\Admin\Admin::class, 'handlePost' ], $data, $action );
+
+	return [ $status, is_array( $body ) === true ? json_decode( (string) json_encode( $body ), true ) : $body ];
+}
+
+/**
+ *	The words of a project: the file of each language and global.php, as arrays
+ *
+ *	@param		array 		&$app
+ *
+ *	@return 	array
+ */
+function wsWords( array &$app ): array {
+
+	$words = [];
+
+	foreach( [ 'de_DE', 'en_US', 'global' ] as $file )
+		$words[$file] = (array) \Nino\Filesystem::getFileContent( $app, '/text/'. $file. '.php', [] );
+
+	return $words;
+}
+
+/**
+ *	The templates of a project, name => bytes
+ *
+ *	@param		string		$dir					The folder of the project
+ *
+ *	@return 	array
+ */
+function wsTemplates( string $dir ): array {
+
+	$found = [];
+
+	foreach( glob( $dir. '/private/templates/*.tpl' ) ?: [] as $file )
+		$found[basename( $file )] = (string) file_get_contents( $file );
+
+	ksort( $found );
+
+	return $found;
+}
+
+/**
+ *	The files of a folder, relative path => bytes
+ *
+ *	@param		string		$base
+ *
+ *	@return 	array
+ */
+function wsBytes( string $base ): array {
+
+	$found = [];
+
+	foreach( is_dir( $base ) === true ? new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $base, \FilesystemIterator::SKIP_DOTS ) ) : [] as $file )
+		if( $file->isFile() === true )
+			$found[substr( $file->getPathname(), strlen( $base ) + 1 )] = (string) file_get_contents( $file->getPathname() );
+
+	ksort( $found );
+
+	return $found;
+}
+
+$unitFiles = (array) include $unitDir. '/manifest.php';
+$five = array_map( static fn( string $file ): string => basename( $file, '.tpl' ), $unitFiles['templates'] );
+$unitTemplates = [];
+
+foreach( $unitFiles['templates'] as $file )
+	$unitTemplates[$file] = (string) file_get_contents( $unitDir. '/templates/'. $file );
+
+ksort( $unitTemplates );
+
+/**
+ *	The files of a project a request can change - without the backups and the logs, which every action writes
+ *
+ *	@param		string		$dir
+ *
+ *	@return 	array
+ */
+function wsKept( string $dir ): array {
+	return array_filter( wsTree( $dir ), static fn( string $path ): bool => str_starts_with( $path, '/private/.backups/' ) === false && str_starts_with( $path, '/private/.logs/' ) === false, ARRAY_FILTER_USE_KEY );
+}
+
+/**
+ *	The files of the working theme, with the theme.json told apart: the conversion adds the source to it, as the switch of the theme does
+ *
+ *	@param		string		$dir
+ *
+ *	@return 	array										[ the files without theme.json, the theme.json as an array ]
+ */
+function wsCurrent( string $dir ): array {
+
+	$files = wsFolder( $dir. '/private/data/theme/current' );
+	unset( $files['/theme.json'] );
+
+	return [ $files, (array) json_decode( (string) @file_get_contents( $dir. '/private/data/theme/current/theme.json' ), true ) ];
+}
+
+// --- E1. A site the wizard made and nobody touched
+
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$wasTree = wsKept( $dir );
+$wasRoutes = wsRoutes( $app );
+$wasWords = wsWords( $app );
+$wasTemplates = wsTemplates( $dir );
+$wasStyle = (string) file_get_contents( $dir. '/private/assets/style.css' );
+$wasConfig = (string) file_get_contents( $dir. '/private/config.php' );
+$wasHome = wsVisit( $dir, 'de_DE', '/' );
+$wasBefore = [ 'style.css' => $wasStyle ];
+
+foreach( $five as $name )
+	$wasBefore['templates/'. $name. '.tpl'] = $wasTemplates[$name. '.tpl'];
+
+ksort( $wasBefore );
+
+check( 'a project the wizard made, with the three features switched on, is no theme website: no working theme, five templates of the wizard, a style.css with rules', is_dir( $dir. '/private/data/theme/current' ) === false && count( array_intersect_key( $wasTemplates, $unitTemplates ) ) === 5
+	&& array_intersect_key( $wasTemplates, $unitTemplates ) !== $unitTemplates && strlen( $wasStyle ) > 1000 );
+
+[ $status, $open ] = wsAction( $app, 'theme/open' );
+check( 'the panel offers the conversion: what is replaced is the five templates of the unit, the rules of style.css are named, and it says what the mode is', $status === 200 && $open['theme'] === null && $open['convert'] === [ 'replaces' => $five, 'absent' => [], 'style' => true, 'stopped' => null ] && $open['mode'] === [ 'on' => false, 'may' => true ] );
+
+[ $status, $done ] = wsAction( $app, 'theme/convert', [ 'maintenance' => false ] );
+$tree = wsKept( $dir );
+$changed = array_keys( array_filter( $tree, static fn( string $md5, string $path ): bool => ( $wasTree[$path] ?? null ) !== $md5, ARRAY_FILTER_USE_BOTH ) );
+sort( $changed );
+$expected = array_merge( [ '/private/assets/brand.css', '/private/assets/style.css', '/private/assets/theme.css', '/private/config.php' ], array_map( static fn( string $name ): string => '/private/templates/'. $name. '.tpl', $five ) );
+sort( $expected );
+
+check( 'the conversion answers 200: a backup of the kernel, the five templates replaced, style.css set aside, no block, a state saved, built', $status === 200 && $done['converted'] === true && preg_match( '/^\d{4}-\d\d-\d\d-\d{6}-manual$/', $done['backup'] ) === 1 && $done['replaced'] === $five && $done['absent'] === []
+	&& $done['style'] === true && $done['blocks'] === [ 'moved' => [], 'kept' => [], 'left' => [] ] && $done['built'] === true && $done['maintenance'] === null && $done['lacking'] === [] );
+check( 'the files of the project that changed are the five templates, style.css and config.php (the menus) - and brand.css and theme.css, which the builds write; no file is gone, no other is new, no image, no other template', $changed === $expected
+	&& array_diff_key( $wasTree, $tree ) === [] );
+check( 'the words are what they were, byte for byte: every key in both languages and in global.php', wsWords( $app ) === $wasWords && (string) file_get_contents( $dir. '/private/text/de_DE.php' ) !== '' );
+check( 'the five templates are the unit\'s, byte for byte; every other template is what it was', array_intersect_key( wsTemplates( $dir ), $unitTemplates ) === $unitTemplates && array_diff_key( wsTemplates( $dir ), $unitTemplates ) === array_diff_key( $wasTemplates, $unitTemplates ) );
+check( 'style.css is empty, and what was replaced is in before/ byte for byte: the five templates of the wizard and the style.css with its rules', (string) file_get_contents( $dir. '/private/assets/style.css' ) === '' && wsBytes( $dir. '/private/data/theme/before' ) === $wasBefore );
+
+ksort( $wasRoutes );
+$routes = wsRoutes( $app );
+ksort( $routes );
+check( 'the routes are what they were, but for the menus of the start page and the contact page: both are in the main menu and the footer menu when it is done, after the ones the menus had (none), and the 404 page is in none',
+	array_diff_key( $routes, [ 'GET://' => 1, 'GET://contact' => 1 ] ) === array_diff_key( $wasRoutes, [ 'GET://' => 1, 'GET://contact' => 1 ] ) && ( $routes['GET://']['navs'] ?? [] ) === [ 'main' => 1, 'footer' => 1 ] && ( $routes['GET://contact']['navs'] ?? [] ) === [ 'main' => 2, 'footer' => 2 ]
+	&& array_diff_key( $routes['GET://'], [ 'navs' => 1 ] ) === $wasRoutes['GET://'] && array_diff_key( $routes['GET://contact'], [ 'navs' => 1 ] ) === $wasRoutes['GET://contact'] );
+check( 'the working theme is the theme Nino, the folder of the unit byte for byte, and no delivery is left; the picture place and its picture are the project\'s', wsCurrent( $dir )[0] === array_diff_key( $unitTheme, [ '/theme.json' => 1 ] ) && ( wsCurrent( $dir )[1]['key'] ?? '' ) === 'nino' && ( wsCurrent( $dir )[1]['source']['theme'] ?? '' ) === 'nino' && file_exists( $dir. '/private/data/theme/start' ) === false
+	&& ( \Nino\Filesystem::getFileContent( $app, '/config.php', [] )['/nino/html/images']['/template/page-home/hero/background']['filename'] ?? '' ) === 'template/page-home/hero/background.svg' );
+
+$states = \Nino\Modules\Theme::states( $app );
+check( 'a state of the project is saved first - it is the one entry of every hard change - and says what it is for and which backup it follows; the backup is there', count( $states ) === 1 && $states[0]['occasion'] === 'convert' && $states[0]['detail'] === $done['backup'] && $states[0]['theme'] === null && is_file( \Nino\Modules\Backups::dir( $app ). '/'. $done['backup']. '.php' ) === true );
+
+$home = wsVisit( $dir, 'de_DE', '/' );
+check( 'the start page is drawn from the components of Basis under one header, and the old rules are not in the bundle', $home[0] === 200 && substr_count( $home[1], '<header' ) === 1 && str_contains( $home[1], 'header-wrap' ) === true && str_contains( $wasHome[1], 'header-wrap' ) === false && str_contains( $home[1], 'site-header' ) === false );
+
+// A second conversion is not offered and is refused
+$idsBefore = array_column( \Nino\Modules\Theme::states( $app ), 'id' );
+$backupsBefore = glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [];
+$treeBefore = wsKept( $dir );
+$configBefore = (string) file_get_contents( $dir. '/private/config.php' );
+[ $status, $open ] = wsAction( $app, 'theme/open' );
+[ $statusSecond, $second ] = wsAction( $app, 'theme/convert', [ 'maintenance' => false ] );
+check( 'a second conversion is not offered by the panel and is refused with 409 and its code: no backup is made, no state saved, nothing is touched', $status === 200 && $open['theme'] !== null && isset( $open['convert'] ) === false && $statusSecond === 409 && $second['code'] === 'theme_converted'
+	&& array_column( \Nino\Modules\Theme::states( $app ), 'id' ) === $idsBefore && ( glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [] ) === $backupsBefore && wsKept( $dir ) === $treeBefore && (string) file_get_contents( $dir. '/private/config.php' ) === $configBefore );
+
+// --- E2. The words of the project, in two languages
+
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$own = [];
+
+foreach( $locales as $locale )
+	foreach( \Nino\Filesystem::getFileContent( $app, '/text/'. $locale. '.php', [] ) as $key => $text )
+		if( str_starts_with( $key, '[[/template/page-' ) === true || str_starts_with( $key, '[[/template/frame-' ) === true || str_starts_with( $key, '[[/_nino/webpage/home/' ) === true || str_starts_with( $key, '[[/_nino/webpage/contact/' ) === true || str_starts_with( $key, '[[/_nino/webpage/404/' ) === true )
+			$own[$locale][$key] = 'Mein Wort "'. $locale. '" für '. $key. ' – größer & Maß „fix“ ’s';
+
+\Nino\Features::mergeText( $app, '/text/de_DE.php', $own['de_DE'], true );
+\Nino\Features::mergeText( $app, '/text/en_US.php', $own['en_US'], true );
+$wasWords = wsWords( $app );
+
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+$words = wsWords( $app );
+$page = wsVisit( $dir, 'de_DE', '/' )[1];
+check( 'a project with words of its own in every key of the five templates and of its pages, in two languages: the conversion keeps every one, byte for byte - both files and global.php are what they were', $status === 200 && count( $own['de_DE'] ) >= 16 && $words === $wasWords && $done['texts'] === 0
+	&& str_contains( $page, 'Mein Wort &quot;de_DE&quot; für [[/template/page-home/hero/title]]' ) === false );
+check( '...and the page says them: the title of the start page the project wrote is the title of the page', str_contains( html_entity_decode( $page ), 'Mein Wort "de_DE" für [[/_nino/webpage/home/title]] – größer & Maß „fix“ ’s' ) === true );
+
+// A key that is missing is laid, in the words of the unit - and only that key, in the language the project has
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$key = '[[/template/page-404/hero/button]]';
+$ownKey = '[[/template/page-404/hero/title]]';
+\Nino\Filesystem::mutate( $app, '/text/en_US.php', static function( array $content ) use ( $key, $ownKey ): array {
+	unset( $content[$key] );
+	$content[$ownKey] = 'A word of the project, not the one of the unit';
+	return $content;
+} );
+$wasWords = wsWords( $app );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+$words = wsWords( $app );
+$unitEnglish = (array) include $unitDir. '/text/en_US.php';
+check( 'a word the templates need and the project lacks is laid in the language it lacks it, with the words of the unit - and no other word is written, not the one of the project that stands next to it: the answer counts it', $status === 200 && $done['texts'] === 1 && ( $words['en_US'][$key] ?? null ) === $unitEnglish[$key] && $words['en_US'][$ownKey] === 'A word of the project, not the one of the unit' && array_diff_key( $words['en_US'], [ $key => 1 ] ) === $wasWords['en_US'] && $words['de_DE'] === $wasWords['de_DE'] && $words['global'] === $wasWords['global'] );
+
+// --- E3. A project without a contact page
+
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+\Nino\Filesystem::mutate( $app, '/config.php', static function( array $content ): array {
+	unset( $content['/nino/http/routes']['GET://contact'] );
+	return $content;
+} );
+unlink( $dir. '/private/templates/page-contact.tpl' );
+
+foreach( [ 'de_DE', 'en_US', 'global' ] as $file )
+	\Nino\Filesystem::mutate( $app, '/text/'. $file. '.php', static function( array $content ): array {
+		return array_filter( $content, static fn( string $key ): bool => str_contains( $key, '/page-contact/' ) === false && str_contains( $key, '/webpage/contact/' ) === false, ARRAY_FILTER_USE_KEY );
+	} );
+
+$app['/nino/http/routes'] = wsRoutes( $app );
+$wasWords = wsWords( $app );
+[ $status, $done ] = wsAction( $app, 'theme/open' );
+$offered = $done['convert'];
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+$routes = wsRoutes( $app );
+$words = wsWords( $app );
+check( 'a project without its contact page: the dialog names four templates and the one that is not there, the conversion replaces four and lays no fifth', $offered['replaces'] === array_values( array_diff( $five, [ 'page-contact' ] ) ) && $offered['absent'] === [ 'page-contact' ] && $status === 200 && $done['replaced'] === $offered['replaces'] && $done['absent'] === [ 'page-contact' ]
+	&& is_file( $dir. '/private/templates/page-contact.tpl' ) === false && is_file( $dir. '/private/data/theme/before/templates/page-contact.tpl' ) === false );
+check( 'it makes no route, no menu entry and no word for it, and the start page is put into the menus', isset( $routes['GET://contact'] ) === false && ( $routes['GET://']['navs'] ?? [] ) === [ 'main' => 1, 'footer' => 1 ] && $words === $wasWords && $done['menus'] === [ [ 'uri' => '/home', 'menus' => [ 'main', 'footer' ] ] ] && wsVisit( $dir, 'de_DE', '/' )[0] === 200 );
+
+// --- E4. What others made stays: pages of the project, templates of other features, names that only begin like the five
+
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$others = [
+	'page-members-login.tpl'	=> (string) file_get_contents( $source. '/Members/install/templates/page-members-login.tpl' ),
+	'page-members-confirm.tpl'	=> (string) file_get_contents( $source. '/Members/install/templates/page-members-confirm.tpl' ),
+	'page-ueber.tpl'				=> '[template /templates/html-header]<main><h1>Über uns</h1><p>Von Hand.</p></main>[template /templates/html-footer]',
+	'page-home-extra.tpl'		=> '<main>Eine Seite, deren Vorlage wie die Startseite beginnt.</main>',
+	'frame-header-slim.tpl'		=> '<header>Ein schlanker Kopf</header>',
+	'page-contact-old.tpl'		=> '<main>Der alte Kontakt</main>',
+];
+ksort( $others );
+
+foreach( $others as $name => $bytes )
+	file_put_contents( $dir. '/private/templates/'. $name, $bytes );
+
+\Nino\Filesystem::mutate( $app, '/config.php', static function( array $content ): array {
+	$content['/nino/http/routes']['GET://ueber'] = [ 'uri' => '/ueber', 'body' => '[template /templates/page-ueber]', 'navs' => [ 'main' => 3 ] ];
+	$content['/nino/http/routes']['GET://extra'] = [ 'uri' => '/extra', 'body' => '[template /templates/page-home-extra]', 'navs' => [ 'footer' => 4 ] ];
+	return $content;
+} );
+$app['/nino/http/routes'] = wsRoutes( $app );
+$wasRoutes = wsRoutes( $app );
+\Nino\Features::mergeText( $app, '/text/de_DE.php', [ '[[/_nino/webpage/ueber/name]]' => 'Über uns', '[[/_nino/webpage/ueber/title]]' => 'Über uns', '[[/_nino/webpage/extra/name]]' => 'Extra', '[[/_nino/webpage/extra/title]]' => 'Extra' ] );
+\Nino\Features::mergeText( $app, '/text/en_US.php', [ '[[/_nino/webpage/ueber/name]]' => 'About us', '[[/_nino/webpage/ueber/title]]' => 'About us', '[[/_nino/webpage/extra/name]]' => 'Extra', '[[/_nino/webpage/extra/title]]' => 'Extra' ] );
+$wasWords = wsWords( $app );
+
+[ $status, $done ] = wsAction( $app, 'theme/open' );
+$offered = $done['convert'];
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+$routes = wsRoutes( $app );
+$left = array_intersect_key( wsTemplates( $dir ), $others );
+check( 'pages and templates that are not the five stay as they were, byte for byte: the templates of Members, a page of the project, and the names that only begin like the five - the list is the unit\'s, never a prefix', $status === 200 && $offered['replaces'] === $five && $done['replaced'] === $five && $left === $others
+	&& array_keys( wsBytes( $dir. '/private/data/theme/before/templates' ) ) === array_keys( $unitTemplates ) );
+check( '...their routes and their menus are what they were, and so are the words of every page - the page of the project keeps its place in the main menu, the start page and the contact page come after it', $routes['GET://ueber'] === $wasRoutes['GET://ueber'] && $routes['GET://extra'] === $wasRoutes['GET://extra']
+	&& ( $routes['GET://']['navs'] ?? [] ) === [ 'main' => 4, 'footer' => 5 ] && ( $routes['GET://contact']['navs'] ?? [] ) === [ 'main' => 5, 'footer' => 6 ] && wsWords( $app ) === $wasWords );
+
+// A page that is in one of the menus already stays where it is in it and is put into the other
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+\Nino\Filesystem::mutate( $app, '/config.php', static function( array $content ): array {
+	$content['/nino/http/routes']['GET://']['navs'] = [ 'main' => 9 ];
+	$content['/nino/http/routes']['GET://contact']['navs'] = [ 'main' => 7, 'footer' => 8 ];
+	return $content;
+} );
+$app['/nino/http/routes'] = wsRoutes( $app );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+$routes = wsRoutes( $app );
+check( 'a page that is in the main menu is put into the footer menu only, at the end of it, and keeps its place in the main menu; a page that is in both is not touched', $status === 200 && ( $routes['GET://']['navs'] ?? [] ) === [ 'main' => 9, 'footer' => 9 ] && ( $routes['GET://contact']['navs'] ?? [] ) === [ 'main' => 7, 'footer' => 8 ]
+	&& $done['menus'] === [ [ 'uri' => '/home', 'menus' => [ 'footer' ] ] ] );
+
+// --- E5. The blocks of the project
+
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$textBlock = static fn( string $name ): string => (string) file_get_contents( $source. '/Basis/blocks/text-narrow/'. $name );
+$blocks = [
+	'my-text/block.json'		=> $textBlock( 'block.json' ),
+	'my-text/block.tpl'			=> $textBlock( 'block.tpl' ),
+	'my-text/text/de_DE.json'	=> $textBlock( 'text/de_DE.json' ),
+	'my-text/text/en_US.json'	=> $textBlock( 'text/en_US.json' ),
+	'hero-band/block.json'	=> $textBlock( 'block.json' ),
+	'hero-band/block.tpl'		=> $textBlock( 'block.tpl' ),
+	'broken/block.json'			=> '{"category": "nowhere"}',
+	'broken/block.tpl'			=> '<p>kaputt</p>',
+	'noted/block.json'			=> $textBlock( 'block.json' ),
+	'noted/block.tpl'				=> $textBlock( 'block.tpl' ),
+	'noted/notes.txt'				=> "Eine Notiz im Ordner\n",
+];
+
+ksort( $blocks );
+
+foreach( $blocks as $path => $bytes ) {
+	is_dir( dirname( $dir. '/private/blocks/'. $path ) ) === true || mkdir( dirname( $dir. '/private/blocks/'. $path ), 0755, true );
+	file_put_contents( $dir. '/private/blocks/'. $path, $bytes );
+}
+
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+$kept = array_column( $done['blocks']['kept'], null, 'key' );
+$movedFiles = wsBytes( $dir. '/private/data/theme/current/blocks/my-text' );
+$sameFiles = array_keys( $movedFiles ) === [ 'block.json', 'block.tpl', 'text/de_DE.json', 'text/en_US.json' ] && $movedFiles['block.tpl'] === $blocks['my-text/block.tpl'];
+
+// The working theme writes its json files in one form (the store of the theme does), so a moved json file is the same content, not the same bytes
+foreach( [ 'block.json', 'text/de_DE.json', 'text/en_US.json' ] as $name )
+	$sameFiles = $sameFiles && json_decode( $movedFiles[$name] ?? '', true ) === json_decode( $blocks['my-text/'. $name], true );
+
+check( 'a block of the project that is a block of a theme moves into the working theme: every file of it, with the same content, and it is gone from private/blocks - it is in the answer', $status === 200 && $done['blocks']['moved'] === [ 'my-text' ] && $done['blocks']['left'] === []
+	&& $sameFiles === true && file_exists( $dir. '/private/blocks/my-text' ) === false );
+check( 'a block whose key the theme Nino ships stays in private/blocks, as it was, and the answer names it; so does one the check of a theme does not take, with its reason, and one with a file that no form of a theme names',
+	array_keys( $kept ) === [ 'broken', 'hero-band', 'noted' ] && $kept['hero-band']['why'] === 'shipped' && $kept['noted']['why'] === 'files' && $kept['broken']['why'] !== '' && $kept['broken']['why'] !== 'shipped' && $kept['broken']['why'] !== 'files'
+	&& wsBytes( $dir. '/private/blocks' ) === array_filter( $blocks, static fn( string $path ): bool => str_starts_with( $path, 'my-text/' ) === false, ARRAY_FILTER_USE_KEY )
+	&& wsBytes( $dir. '/private/data/theme/current/blocks/hero-band' ) !== [] && wsBytes( $dir. '/private/data/theme/current/blocks/hero-band' )['block.tpl'] !== $blocks['hero-band/block.tpl'] );
+
+// --- E6. The backup
+
+// Refused: nothing is changed, whatever was asked for - the backups are switched off here, one of the codes the backup answers with
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$wasTree = wsKept( $dir );
+$wasConfig = (string) file_get_contents( $dir. '/private/config.php' );
+$wasBackups = glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [];
+$app['/nino/admin/backups'] = false;
+[ $status, $done ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+check( 'a backup that is refused stops the conversion with its code and one sentence, and nothing is changed: no template, no word, no menu, no theme, no state, no copy, no maintenance mode - not where the dialog asked for it',
+	$status === 409 && $done['code'] === 'theme_backup' && $done['params'] === [ 'backups_off' ] && wsKept( $dir ) === $wasTree && (string) file_get_contents( $dir. '/private/config.php' ) === $wasConfig && file_exists( $dir. '/private/data/theme' ) === false
+	&& \Nino\Modules\Theme::maintenanceOn( $app ) === false && ( glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [] ) === $wasBackups );
+$app['/nino/admin/backups'] = true;
+
+// Busy: the lock of the backups is held by a process of its own. The backup is tried once more, then the conversion is refused in the words of that, and nothing is changed
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$wasTree = wsKept( $dir );
+$wasConfig = (string) file_get_contents( $dir. '/private/config.php' );
+$lockFile = \Nino\Filesystem::path( $app, '/data' ). '/.locks/'. sha1( \Nino\Filesystem::lockKey( $app, '/_admin/backup-daily' ) ). '.lock';
+$signals = $work. '/signals';
+is_dir( $signals ) === true || mkdir( $signals, 0700, true );
+$holder = proc_open( [ PHP_BINARY, __FILE__, '--hold', $lockFile, $signals. '/held-backup', $signals. '/let-go-backup' ], [ [ 'file', '/dev/null', 'r' ], [ 'file', '/dev/null', 'w' ], [ 'file', '/dev/null', 'w' ] ], $pipes );
+
+for( $wait = 0; $wait < 200000 && is_file( $signals. '/held-backup' ) === false; $wait++ )
+	usleep( 100 );
+
+$tries = 0;
+$app['./nino/theme/convert/pause'] = static function() use ( &$tries ): void {
+	$tries++;
+};
+[ $status, $done ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+check( 'a backup that finds the lock of the backups taken is tried once more after a pause, and then the conversion is refused with its own words: nothing is changed', $tries === 1 && $status === 409 && $done['code'] === 'theme_backup_busy' && wsKept( $dir ) === $wasTree && (string) file_get_contents( $dir. '/private/config.php' ) === $wasConfig
+	&& file_exists( $dir. '/private/data/theme' ) === false && \Nino\Modules\Theme::maintenanceOn( $app ) === false );
+
+// The process lets go in the pause: the second try makes the backup, and the conversion goes on
+$app['./nino/theme/convert/pause'] = static function() use ( &$tries, $holder, $signals ): void {
+
+	$tries++;
+	touch( $signals. '/let-go-backup' );
+	proc_close( $holder );
+};
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+check( 'a backup that is busy for the first try only does not stop the conversion', $tries === 2 && $status === 200 && $done['converted'] === true && preg_match( '/-manual$/', $done['backup'] ) === 1 );
+
+// The mode is switched on after the backup and not before: the backup holds the project with the mode off, so no restore of it puts the mode in. The conversion is restored from that backup
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$wasTemplates = wsTemplates( $dir );
+$wasStyle = (string) file_get_contents( $dir. '/private/assets/style.css' );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+$config = \Nino\Filesystem::getFileContent( $app, '/config.php', [] );
+check( 'with the tick of the dialog the website is in the maintenance mode when the conversion is done, and the answer says so', $status === 200 && $done['maintenance'] === true && $done['mode']['on'] === true && ( $config['/nino/maintenance/status'] ?? null ) === true );
+$beforeRestore = ninoWarnings();
+[ $status ] = ninoCall( $app, [ \Nino\Modules\Backups\Admin::class, 'apiRestore' ], [ 'date' => $done['backup'] ] );
+$restoreWarnings = ninoWarnings();
+\Nino\Auth::loginUser( $app, 'themer@example.com', 'correct horse battery staple' );
+unset( $app['./nino/filesystem/cache'] );
+clearstatcache();
+$config = \Nino\Filesystem::getFileContent( $app, '/config.php', [] );
+check( 'the backup the conversion made holds the website as it was: restored, the maintenance mode is off, and the templates and style.css are the wizard\'s', $status === 200 && ( $config['/nino/maintenance/status'] ?? false ) !== true && wsTemplates( $dir ) === $wasTemplates && (string) file_get_contents( $dir. '/private/assets/style.css' ) === $wasStyle );
+
+// --- E7. The rights
+
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$wasTree = wsKept( $dir );
+$wasConfig = (string) file_get_contents( $dir. '/private/config.php' );
+ninoUser( $app, 'nobody@example.com', [] );
+wsAction( $app, 'theme/open' );
+$wasTree = wsKept( $dir );
+$wasConfig = (string) file_get_contents( $dir. '/private/config.php' );
+$wasBackups = glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [];
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+check( 'an account without the right of the panel is refused with 403, and nothing is changed: no backup, no state, no template', $status === 403 && wsKept( $dir ) === $wasTree && (string) file_get_contents( $dir. '/private/config.php' ) === $wasConfig && ( glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [] ) === $wasBackups && file_exists( $dir. '/private/data/theme' ) === false );
+ninoUser( $app, 'panel@example.com', [ \Nino\Modules\Theme::PERM ] );
+wsAction( $app, 'theme/open' );
+$wasTree = wsKept( $dir );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+check( 'with the right of the panel and not the one of the maintenance mode, the tick of the dialog is refused with 403 before anything is done', $status === 403 && $done['code'] === 'not_allowed' && wsKept( $dir ) === $wasTree && ( glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [] ) === $wasBackups && file_exists( $dir. '/private/data/theme' ) === false );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+check( '...and without the tick the conversion runs', $status === 200 && $done['maintenance'] === null && $done['mode']['may'] === false );
+
+// --- E8. A stop in the middle, and the run that ends it
+
+// A file of the project that cannot be written before anything of the project was changed: the copy in before/ - a folder is where the file is to be made
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$wasTree = wsKept( $dir );
+$wasSettings = \Nino\Filesystem::getFileContent( $app, '/config.php', [] );
+unset( $wasSettings['/nino/maintenance/status'] );
+mkdir( $dir. '/private/data/theme/before/templates/frame-header.tpl', 0755, true );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+$config = \Nino\Filesystem::getFileContent( $app, '/config.php', [] );
+unset( $config['/nino/maintenance/status'] );
+check( 'a file that cannot be written before a file of the project was changed is refused with its path: nothing of the project is changed, the state that was saved for it is taken away, and the maintenance mode is not on', $status === 500 && $done['code'] === 'theme_laid' && $done['params'] === [ 'data/theme/before/templates/frame-header.tpl' ]
+	&& array_diff_key( wsKept( $dir ), [ '/private/config.php' => 1 ] ) === array_diff_key( $wasTree, [ '/private/config.php' => 1 ] ) && $config === $wasSettings && \Nino\Modules\Theme::states( $app ) === [] && \Nino\Modules\Theme::maintenanceOn( $app ) === false && is_file( $dir. '/private/data/theme/current/theme.json' ) === false );
+rmdir( $dir. '/private/data/theme/before/templates/frame-header.tpl' );
+
+// A stop after the first file of the project was changed: a folder is where the working theme is to write its theme.json
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$wasTemplates = wsTemplates( $dir );
+$wasStyle = (string) file_get_contents( $dir. '/private/assets/style.css' );
+mkdir( $dir. '/private/data/theme/current/theme.json', 0755, true );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+[ $statusOpen, $open ] = wsAction( $app, 'theme/open' );
+check( 'a stop after the files of the project were changed is told as one: the code of what stopped it and the file with it - the panel words them, no English sentence of the log goes into its words - and the backup that holds the project as it was', $status === 500 && $done['code'] === 'theme_convert_stopped' && $done['params'][0] === 'write' && preg_match( '/-manual$/', $done['params'][1] ) === 1 && str_contains( $done['params'][2], 'theme.json' ) === true && str_contains( implode( ' ', $done['params'] ), 'cannot be written' ) === false
+	&& is_file( \Nino\Modules\Backups::dir( $app ). '/'. $done['params'][1]. '.php' ) === true );
+check( 'what it leaves is what the files say: the templates of the unit are laid and style.css is empty, the originals are in before/, a state of the project was saved and the maintenance mode is on - and the panel says that the website is no theme website and offers the conversion',
+	array_intersect_key( wsTemplates( $dir ), $unitTemplates ) === $unitTemplates && (string) file_get_contents( $dir. '/private/assets/style.css' ) === '' && (string) file_get_contents( $dir. '/private/data/theme/before/style.css' ) === $wasStyle
+	&& count( \Nino\Modules\Theme::states( $app ) ) === 1 && \Nino\Modules\Theme::maintenanceOn( $app ) === true && $statusOpen === 200 && $open['theme'] === null && $open['convert']['replaces'] === $five );
+$first = $done['params'][1];
+check( 'the panel does not say that nothing began: the offer names the conversion that stopped and the first backup, which is in the folder of the backups, and its style is the one of before/', $open['convert']['stopped'] === [ 'backup' => $first, 'there' => true ] && $open['convert']['style'] === true );
+$backups = glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [];
+
+// The run that ends it: the first copy in before/ is the project's own and is not written over by the templates that were laid
+rmdir( $dir. '/private/data/theme/current/theme.json' );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+$ended = $done;
+check( 'a run that ends a stopped conversion makes no backup: the archive it names is the first one, the folder of the backups is what it was, and the answer says that it is the first', $status === 200 && $ended['backup'] === $first && $ended['backupKind'] === 'first' && ( glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [] ) === $backups && count( \Nino\Modules\Theme::states( $app ) ) === 2 );
+check( 'the conversion run a second time ends where the first stopped: the working theme is the theme Nino, and before/ still holds the templates and the style.css of the wizard, not the ones the first run laid', $status === 200 && $done['converted'] === true && $done['before'] === [] && $done['replaced'] === $five
+	&& array_intersect_key( wsTemplates( $dir ), $unitTemplates ) === $unitTemplates && wsBytes( $dir. '/private/data/theme/before/templates' ) === array_intersect_key( $wasTemplates, $unitTemplates )
+	&& (string) file_get_contents( $dir. '/private/data/theme/before/style.css' ) === $wasStyle && wsCurrent( $dir )[0] === array_diff_key( $unitTheme, [ '/theme.json' => 1 ] ) );
+
+check( 'none of it was a warning, but the notes of the restore: the files the conversion made are not in the archive and stay', $beforeRestore === [] && $restoreWarnings !== [] && array_filter( $restoreWarnings, static fn( string $warning ): bool => str_starts_with( $warning, 'Restore: ' ) === false ) === [] && ninoWarnings() === [] );
+
+// --- E9. A conversion that stopped and is ended; what is refused, and what is not read
+
+$relogin = static function( string $dir ): array {
+
+	$app = wsBoot( $dir, 'de_DE' );
+	\Nino\Auth::loginUser( $app, 'themer@example.com', 'correct horse battery staple' );
+
+	return $app;
+};
+
+// The run that ends a conversion takes no backup, so the archive it names is the one that holds the website as it was: restored, the mode is off and the templates are the wizard's
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$wasTemplates = wsTemplates( $dir );
+mkdir( $dir. '/private/data/theme/current/theme.json', 0755, true );
+[ $status, $stopped ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+rmdir( $dir. '/private/data/theme/current/theme.json' );
+[ $status, $ended ] = wsAction( $app, 'theme/convert', [] );
+$beforeRestore = ninoWarnings();
+[ $statusRestore ] = ninoCall( $app, [ \Nino\Modules\Backups\Admin::class, 'apiRestore' ], [ 'date' => $ended['backup'] ] );
+$restoreWarnings = ninoWarnings();
+$app = $relogin( $dir );
+unset( $app['./nino/filesystem/cache'] );
+clearstatcache();
+$config = \Nino\Filesystem::getFileContent( $app, '/config.php', [] );
+check( 'the backup a run that ends a stopped conversion names is the first one: restored, the maintenance mode is off, the templates are the wizard\'s', $ended['backup'] === $stopped['params'][1] && $ended['backupKind'] === 'first' && $statusRestore === 200
+	&& ( $config['/nino/maintenance/status'] ?? false ) !== true && wsTemplates( $dir ) === $wasTemplates );
+check( '...the notes of that restore are the ones of files the conversion made', $beforeRestore === [] && array_filter( $restoreWarnings, static fn( string $warning ): bool => str_starts_with( $warning, 'Restore: ' ) === false ) === [] );
+
+// A conversion that stopped and whose first archive is gone: with the maintenance mode on no backup is made - it would hold the mode - and nothing is changed; the offer says the archive is gone
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+mkdir( $dir. '/private/data/theme/current/theme.json', 0755, true );
+[ $status, $stopped ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+rmdir( $dir. '/private/data/theme/current/theme.json' );
+unlink( \Nino\Modules\Backups::dir( $app ). '/'. $stopped['params'][1]. '.php' );
+$wasTree = wsKept( $dir );
+$wasBackups = glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [];
+[ , $open ] = wsAction( $app, 'theme/open' );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+check( 'where the first archive of a stopped conversion is gone, the offer says so, and the mode that is on keeps the run from making a backup: refused with 409, nothing changed, no archive made', $open['convert']['stopped'] === [ 'backup' => $stopped['params'][1], 'there' => false ]
+	&& $status === 409 && $done['code'] === 'theme_convert_mode' && wsKept( $dir ) === $wasTree && ( glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [] ) === $wasBackups );
+\Nino\Modules\Theme::maintenance( $app, false );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+check( '...with the mode off a backup is made and the answer says that it holds what the stop left', $status === 200 && $done['backupKind'] === 'late' && $done['converted'] === true );
+
+// A process that is killed in the middle of the templates leaves what the files say, and the panel says it: no theme website, the conversion that stopped and the backup that holds the old one
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$wasTemplates = wsTemplates( $dir );
+$wasStyle = (string) file_get_contents( $dir. '/private/assets/style.css' );
+$pid = pcntl_fork();
+
+if( $pid === 0 ) {
+
+	$laid = 0;
+	$app['./nino/theme/convert/after'] = static function() use ( &$laid ): void {
+
+		if( ++$laid === 3 )
+			posix_kill( getmypid(), SIGKILL );
+	};
+
+	wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+	posix_kill( getmypid(), SIGKILL );
+}
+
+pcntl_waitpid( $pid, $status );
+clearstatcache();
+$app = $relogin( $dir );
+[ , $open ] = wsAction( $app, 'theme/open' );
+$laidNow = array_keys( array_filter( $unitTemplates, static fn( string $bytes, string $file ): bool => ( wsTemplates( $dir )[$file] ?? '' ) === $bytes, ARRAY_FILTER_USE_BOTH ) );
+$archives = glob( \Nino\Modules\Backups::dir( $app ). '/*-manual.php' ) ?: [];
+check( 'a conversion killed after the third template leaves three templates of the unit, the rest the wizard\'s, style.css empty, the originals in before/ and the mode on', pcntl_wifsignaled( $status ) === true && count( $laidNow ) === 3 && (string) file_get_contents( $dir. '/private/assets/style.css' ) === ''
+	&& (string) file_get_contents( $dir. '/private/data/theme/before/style.css' ) === $wasStyle && is_file( $dir. '/private/data/theme/current/theme.json' ) === false && \Nino\Modules\Theme::maintenanceOn( $app ) === true );
+check( '...and the panel says what is true: no theme website, a conversion that stopped, the first backup - there - and the rules of the old style.css that wait in before/', $open['theme'] === null && count( $archives ) === 1 && $open['convert']['stopped'] === [ 'backup' => basename( $archives[0], '.php' ), 'there' => true ] && $open['convert']['style'] === true );
+$firstArchive = basename( $archives[0], '.php' );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+check( 'the run that ends it takes no backup and names the first: the other templates are laid, before/ is still the wizard\'s', $status === 200 && $done['backup'] === $firstArchive && $done['backupKind'] === 'first' && ( glob( \Nino\Modules\Backups::dir( $app ). '/*-manual.php' ) ?: [] ) === $archives
+	&& array_intersect_key( wsTemplates( $dir ), $unitTemplates ) === $unitTemplates && wsBytes( $dir. '/private/data/theme/before/templates' ) === array_intersect_key( $wasTemplates, $unitTemplates ) );
+
+// The copies in before/ never follow a link out of the project
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$outside = $work. '/outside-before';
+is_dir( $outside ) === true || mkdir( $outside, 0755, true );
+mkdir( $dir. '/private/data/theme', 0755, true );
+symlink( $outside, $dir. '/private/data/theme/before' );
+$wasTree = wsKept( $dir );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+check( 'before/ that is a link is refused with the code laid and its path: nothing is written outside the project, no file of the project is changed, no state is left and the mode is off', ( $status === 409 || $status === 500 ) && $done['code'] === 'theme_laid' && $done['params'] === [ 'data/theme/before' ]
+	&& wsBytes( $outside ) === [] && array_diff_key( wsKept( $dir ), [ '/private/config.php' => 1 ] ) === array_diff_key( $wasTree, [ '/private/config.php' => 1 ] ) && \Nino\Modules\Theme::states( $app ) === [] && \Nino\Modules\Theme::maintenanceOn( $app ) === false );
+check( '...the answer names the backup that was made before', is_string( $done['backup'] ?? null ) === true && preg_match( '/-manual$/', $done['backup'] ) === 1 );
+
+// The blocks that stay are named: a folder that is a link, a key that is no key of a block
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$block = static fn( string $name ): string => (string) file_get_contents( $source. '/Basis/blocks/text-narrow/'. $name );
+$target = $work. '/outside-block';
+is_dir( $target ) === true || mkdir( $target, 0755, true );
+file_put_contents( $target. '/block.json', $block( 'block.json' ) );
+file_put_contents( $target. '/block.tpl', $block( 'block.tpl' ) );
+is_dir( $dir. '/private/blocks' ) === true || mkdir( $dir. '/private/blocks', 0755, true );
+symlink( $target, $dir. '/private/blocks/linkdir' );
+
+foreach( [ 'blöck', 'with space', 'Upper' ] as $key ) {
+
+	mkdir( $dir. '/private/blocks/'. $key, 0755, true );
+	file_put_contents( $dir. '/private/blocks/'. $key. '/block.json', $block( 'block.json' ) );
+	file_put_contents( $dir. '/private/blocks/'. $key. '/block.tpl', $block( 'block.tpl' ) );
+}
+
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+$kept = array_column( $done['blocks']['kept'] ?? [], 'why', 'key' );
+check( 'a block folder that is a link is named with its own reason and not read; keys that are no keys of a block are named with the reason key and not files', $status === 200 && ( $kept['linkdir'] ?? '' ) === 'link' && ( $kept['blöck'] ?? '' ) === 'key' && ( $kept['with space'] ?? '' ) === 'key' && ( $kept['Upper'] ?? '' ) === 'key'
+	&& $done['blocks']['moved'] === [] && is_link( $dir. '/private/blocks/linkdir' ) === true && array_keys( wsBytes( $target ) ) === [ 'block.json', 'block.tpl' ] && file_exists( $dir. '/private/data/theme/current/blocks/linkdir' ) === false );
+
+// A conversion that is refused after its backup says which backup was made
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$lockFile = \Nino\Filesystem::path( $app, '/data' ). '/.locks/'. sha1( \Nino\Filesystem::lockKey( $app, \Nino\Modules\Theme::LOCK ) ). '.lock';
+$holder = proc_open( [ PHP_BINARY, __FILE__, '--hold', $lockFile, $signals. '/held-theme', $signals. '/let-go-theme' ], [ [ 'file', '/dev/null', 'r' ], [ 'file', '/dev/null', 'w' ], [ 'file', '/dev/null', 'w' ] ], $pipes );
+
+for( $wait = 0; $wait < 200000 && is_file( $signals. '/held-theme' ) === false; $wait++ )
+	usleep( 100 );
+
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+touch( $signals. '/let-go-theme' );
+proc_close( $holder );
+check( 'a conversion that finds the working theme locked by another process is refused after its backup, and the answer names the backup that was made', $status === 409 && $done['code'] === 'theme_busy' && preg_match( '/-manual$/', (string) ( $done['backup'] ?? '' ) ) === 1
+	&& is_file( \Nino\Modules\Backups::dir( $app ). '/'. $done['backup']. '.php' ) === true && \Nino\Modules\Theme::isTheme( $app ) === false );
+
+// Two conversions at once, two processes: one converts, the other is refused with 409 and makes no backup of its own
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+$wasBackups = glob( \Nino\Modules\Backups::dir( $app ). '/*-manual.php' ) ?: [];
+[ $near, $far ] = (array) stream_socket_pair( STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP );
+$go = $signals. '/go-both';
+@unlink( $go );
+$pid = pcntl_fork();
+
+if( $pid === 0 ) {
+
+	fclose( $near );
+
+	while( is_file( $go ) === false )
+		usleep( 100 );
+
+	[ $childStatus, $childBody ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+	fwrite( $far, json_encode( [ $childStatus, $childBody['code'] ?? 'ok' ] ). "\n" );
+	posix_kill( getmypid(), SIGKILL );
+}
+
+fclose( $far );
+touch( $go );
+
+[ $status, $done ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+$theirs = (array) json_decode( (string) fgets( $near ), true );
+pcntl_waitpid( $pid, $exit );
+unlink( $go );
+clearstatcache();
+$app = $relogin( $dir );
+$answers = [ [ $status, $done['code'] ?? 'ok' ], $theirs ];
+sort( $answers );
+check( 'two conversions at once: one is done (200) and the other is refused with 409 theme_converted, and the project holds one state and one new backup only', $answers === [ [ 200, 'ok' ], [ 409, 'theme_converted' ] ] && \Nino\Modules\Theme::isTheme( $app ) === true && count( \Nino\Modules\Theme::states( $app ) ) === 1
+	&& count( array_diff( glob( \Nino\Modules\Backups::dir( $app ). '/*-manual.php' ) ?: [], $wasBackups ) ) === 1 );
+
+// A refusal at the copy step is no change: the copies this run made are taken away, so the panel does not say that a conversion began, and the run that follows is a normal first one
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+mkdir( $dir. '/private/data/theme/before/templates/frame-footer.tpl', 0755, true );
+$wasBefore = wsBytes( $dir. '/private/data/theme/before' );
+[ $status, $refused ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+[ , $open ] = wsAction( $app, 'theme/open' );
+check( 'a refusal at the copy step, after the first copy was made, leaves before/ as it was and says it is no conversion that stopped: the offer has no stopped, no state is left, the mode is off', $status === 500 && $refused['code'] === 'theme_laid' && $refused['params'] === [ 'data/theme/before/templates/frame-footer.tpl' ]
+	&& wsBytes( $dir. '/private/data/theme/before' ) === $wasBefore && is_file( $dir. '/private/data/theme/before/templates/frame-header.tpl' ) === false && $open['convert']['stopped'] === null && \Nino\Modules\Theme::states( $app ) === [] && \Nino\Modules\Theme::maintenanceOn( $app ) === false );
+rmdir( $dir. '/private/data/theme/before/templates/frame-footer.tpl' );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+check( '...and the run that follows makes its first backup as any run does, with the words of one', $status === 200 && $done['backupKind'] === 'new' && $done['converted'] === true );
+
+// A state of another occasion that follows the state of a conversion ends the question: the youngest state says what is begun
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+mkdir( $dir. '/private/data/theme/current/theme.json', 0755, true );
+wsAction( $app, 'theme/convert', [] );
+rmdir( $dir. '/private/data/theme/current/theme.json' );
+[ , $open ] = wsAction( $app, 'theme/open' );
+$stoppedOffer = $open['convert']['stopped'];
+\Nino\Modules\Theme\Store::under( $app, static fn(): array => \Nino\Modules\Theme\States::save( $app, 'activate', 'other' ) );
+[ , $open ] = wsAction( $app, 'theme/open' );
+check( 'a conversion that stopped is named by its state, and where the youngest state is of another occasion - as the pruning of the states leaves it - by the copies in before/, with no backup to name', $stoppedOffer !== null && $stoppedOffer['backup'] !== '' && $open['convert']['stopped'] === [ 'backup' => '', 'there' => false ] );
+
+// A website that shows a theme is converted, even where the theme.json was taken away by hand
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+wsAction( $app, 'theme/convert', [] );
+unlink( $dir. '/private/data/theme/current/theme.json' );
+$wasBackups = glob( \Nino\Modules\Backups::dir( $app ). '/*-manual.php' ) ?: [];
+$wasStates = count( \Nino\Modules\Theme::states( $app ) );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+check( 'a conversion where the theme.json was taken away by hand and the website still shows its theme is refused with 409 theme_converted: no backup, no state', $status === 409 && $done['code'] === 'theme_converted' && ( glob( \Nino\Modules\Backups::dir( $app ). '/*-manual.php' ) ?: [] ) === $wasBackups
+	&& count( \Nino\Modules\Theme::states( $app ) ) === $wasStates );
+
+// The folders the copies go to are not links: data/theme, and before/templates, as before/ is
+foreach( [ 'data/theme' => null, 'data/theme/before/templates' => 'before' ] as $name => $parent ) {
+
+	$app = $wizardSite( $locales );
+	$dir = ninoSandboxDir( $app );
+	$outside = $work. '/outside-'. str_replace( '/', '-', $name );
+	is_dir( $outside ) === true || mkdir( $outside, 0755, true );
+
+	if( $parent === null ) {
+		is_dir( $dir. '/private/data' ) === true || mkdir( $dir. '/private/data', 0755, true );
+		symlink( $outside, $dir. '/private/'. $name );
+	}
+	else {
+		mkdir( $dir. '/private/data/theme/before', 0755, true );
+		symlink( $outside, $dir. '/private/'. $name );
+	}
+
+	$wasTemplates = wsTemplates( $dir );
+	[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+	check( 'where '. $name. ' is a link the conversion is refused with the code laid and its path, and no copy and no file of the project is written: nothing outside, the templates are the wizard\'s', ( $status === 409 || $status === 500 ) && $done['code'] === 'theme_laid' && $done['params'] === [ $name ]
+		&& array_keys( wsBytes( $outside ) ) === [] && wsTemplates( $dir ) === $wasTemplates && (string) file_get_contents( $dir. '/private/assets/style.css' ) !== '' );
+}
+
+// A late backup that is refused afterwards says what it holds
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+mkdir( $dir. '/private/data/theme/current/theme.json', 0755, true );
+[ $status, $stopped ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+rmdir( $dir. '/private/data/theme/current/theme.json' );
+unlink( \Nino\Modules\Backups::dir( $app ). '/'. $stopped['params'][1]. '.php' );
+\Nino\Modules\Theme::maintenance( $app, false );
+$lockFile = \Nino\Filesystem::path( $app, '/data' ). '/.locks/'. sha1( \Nino\Filesystem::lockKey( $app, \Nino\Modules\Theme::LOCK ) ). '.lock';
+@unlink( $signals. '/held-late' );
+@unlink( $signals. '/let-go-late' );
+$holder = proc_open( [ PHP_BINARY, __FILE__, '--hold', $lockFile, $signals. '/held-late', $signals. '/let-go-late' ], [ [ 'file', '/dev/null', 'r' ], [ 'file', '/dev/null', 'w' ], [ 'file', '/dev/null', 'w' ] ], $pipes );
+
+for( $wait = 0; $wait < 200000 && is_file( $signals. '/held-late' ) === false; $wait++ )
+	usleep( 100 );
+
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+touch( $signals. '/let-go-late' );
+proc_close( $holder );
+check( 'a conversion refused after a late backup names the backup and says that it is a late one', $status === 409 && $done['code'] === 'theme_busy' && preg_match( '/-manual$/', (string) ( $done['backup'] ?? '' ) ) === 1 && ( $done['backupKind'] ?? '' ) === 'late' );
+
+// The state of a conversion that is not ended is not deleted, and where it is gone anyway the copies in before/ keep the conversion known
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+mkdir( $dir. '/private/data/theme/current/theme.json', 0755, true );
+[ $status, $stopped ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+rmdir( $dir. '/private/data/theme/current/theme.json' );
+$stateId = \Nino\Modules\Theme::states( $app )[0]['id'];
+[ $status, $done ] = wsAction( $app, 'theme/state-delete', [ 'id' => $stateId ] );
+check( 'the state of a conversion that stopped is refused when it is to be deleted: 409 theme_convert_open, and it is still there', $status === 409 && $done['code'] === 'theme_convert_open' && \Nino\Modules\Theme::states( $app )[0]['id'] === $stateId );
+\Nino\Modules\Theme\Store::under( $app, static fn(): array => [ \Nino\Modules\Theme\States::remove( $app, $stateId ) ] );
+$wasBackups = glob( \Nino\Modules\Backups::dir( $app ). '/*-manual.php' ) ?: [];
+$wasTree = wsKept( $dir );
+[ , $open ] = wsAction( $app, 'theme/open' );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+check( 'where the state is gone, the copies in before/ keep the conversion known - with no backup to name - and with the mode on the run is refused with convert_mode: no backup is made, nothing is changed', $open['convert']['stopped'] === [ 'backup' => '', 'there' => false ] && $status === 409 && $done['code'] === 'theme_convert_mode'
+	&& ( glob( \Nino\Modules\Backups::dir( $app ). '/*-manual.php' ) ?: [] ) === $wasBackups && wsKept( $dir ) === $wasTree );
+\Nino\Modules\Theme::maintenance( $app, false );
+[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
+check( '...with the mode off the backup is made and worded as the one that holds what the stop left', $status === 200 && $done['backupKind'] === 'late' );
+
+// A conversion that stopped before the copy: the rules are in style.css still, and the dialog says so
+$app = $wizardSite( $locales );
+$dir = ninoSandboxDir( $app );
+mkdir( $dir. '/private/data/theme/current/theme.json', 0755, true );
+wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
+rmdir( $dir. '/private/data/theme/current/theme.json' );
+unlink( $dir. '/private/data/theme/before/style.css' );
+file_put_contents( $dir. '/private/assets/style.css', '.rule { color: red; }' );
+[ , $open ] = wsAction( $app, 'theme/open' );
+check( 'where a run stopped before the copy of style.css, the offer says the rules are in the style.css of the project', $open['convert']['stopped'] !== null && $open['convert']['style'] === true );
+
+$ignored = ninoWarnings();
 
 $empty = [];
 ninoDone( $empty );

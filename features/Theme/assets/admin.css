@@ -35,6 +35,9 @@
 #theme-list .theme-group {
 	margin-top: var(--nino-admin-space-6);
 }
+#theme-list .theme-convert {
+	margin-top: var(--nino-admin-space-4);
+}
 #theme-list .nino-admin-notice {
 	margin-top: var(--nino-admin-space-4);
 }

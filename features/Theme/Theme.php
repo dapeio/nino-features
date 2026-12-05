@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Nino\Modules {
 
 	use Nino\Modules\Theme\Compiler;
+	use Nino\Modules\Theme\Convert;
 	use Nino\Modules\Theme\Package;
 	use Nino\Modules\Theme\Picture;
 	use Nino\Modules\Theme\Sources;
@@ -40,6 +41,9 @@ namespace Nino\Modules {
 	 *										stamp of the folder is not the one of the report; a request of a visitor builds nothing, except once where the stylesheet is not there at all
 	 *										(a looks.php or a report that is missing is made by the next request of the workbench).
 	 *
+	 *										A website of the setup wizard becomes a theme website by convert(), once: after a backup of the kernel it replaces the five templates of the unit, empties
+	 *										the stylesheet of the project and takes the theme Nino as the working theme (see Convert).
+	 *
 	 *										The install unit puts the theme Nino into private/data/theme/start/, which is a delivery and no theme the site reads. Where the project
 	 *										has no theme.json in the working theme, the first writer, build or check of a request (Store::under(), working()) makes the delivery the working
 	 *										theme whole; where it has one, the delivery is removed and the working theme is not touched. The folder is gone either way.
@@ -63,7 +67,13 @@ namespace Nino\Modules {
 		public const string LOOKS = '/data/theme/live/looks.php';
 		public const string REPORT = '/data/theme/live/report.php';
 		public const string LOCK = '/data/theme/state.lock';
+
+		// The lock of a conversion: it is outside the folder of the theme, which may be a link
+		public const string LOCK_CONVERT = '/_admin/theme-convert';
 		public const string UNFINISHED = '/data/theme/unfinished.php';
+
+		// What the conversion of a website of the setup wizard sets aside: the templates it replaces and its stylesheet, as they were
+		public const string BEFORE = '/data/theme/before';
 
 		// The stylesheet the website reads: the file the kernel gives the layer of the theme (\Nino\Modules\Assets)
 		public const string SHEET = '/assets/theme.css';
@@ -102,6 +112,14 @@ namespace Nino\Modules {
 			'unfinished'			=> 'a change of several files of the working theme did not end; an activation of a theme that is whole ends it',
 			'unlockable'			=> 'the working theme cannot be locked for a change',
 			'state'						=> 'a state of the project cannot be saved before the change; nothing was changed',
+			'converted'				=> 'the project is a theme website already',
+			'unit'						=> 'the templates of the feature are not there',
+			'backup'					=> 'the backup of the project was refused (%s): %s; nothing was changed',
+			'backup_busy'			=> 'a backup or a restore is running, so no backup could be made; nothing was changed',
+			'backup_disk'			=> 'the disk has too little room for the backup of the project (about %s MB needed, %s MB free); nothing was changed',
+			'laid'						=> 'the file of the project cannot be written',
+			'convert_open'		=> 'the state names the backup of a conversion that is not ended, and is not deleted',
+			'convert_mode'		=> 'a conversion stopped and its first backup is gone, and the website is in the maintenance mode: a backup then would hold the mode; end the mode first',
 			'nostate'					=> 'there is no state "%s"',
 			'notheme'					=> 'the state "%s" holds no theme, only the values of Design',
 			'changed'					=> 'the working theme was changed meanwhile',
@@ -536,20 +554,13 @@ namespace Nino\Modules {
 		public static function activate( array &$appData, string $kind, string $key, string $stamp, bool $maintenance = false ): array {
 
 			$answer = [ 'problem' => null, 'source' => null, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null ];
-			$source = Sources::get( $appData, $kind, $key );
+			$taken = self::_source( $appData, $kind, $key );
 
-			if( $source === null )
-				return [ 'problem' => [ 'code' => 'source', 'path' => '', 'params' => [ $key, $kind ] ] ] + $answer;
+			if( $taken['problem'] !== null )
+				return [ 'problem' => $taken['problem'] ] + $answer;
 
-			$read = Store::readDir( $appData, $source['dir'] );
-
-			if( $read['problem'] !== null )
-				return [ 'problem' => $read['problem'] ] + $answer;
-
-			$json = (array) json_decode( $read['files']['theme.json'], true );
-			$json['source'] = [ 'theme' => $key, 'name' => $source['name'], 'version' => $source['version'] ];
-			$files = [ 'theme.json' => (string) json_encode( $json ) ] + $read['files'];
-			$answer['source'] = [ 'kind' => $kind, 'key' => $key, 'version' => $source['version'], 'name' => $source['name'] ];
+			$files = $taken['files'];
+			$answer['source'] = $taken['source'];
 
 			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer, $key, $maintenance ): array {
 
@@ -653,6 +664,144 @@ namespace Nino\Modules {
 			if( $design === true )
 				$result['design'] = $values !== null && Design::restore( $appData, $values ) === true;
 			else if( $result['unfinished'] === false )
+				Design::build( $appData );
+
+			return $result;
+		}
+
+		/**
+		 *	What the conversion of this project would do, for the dialog of the panel: the templates it replaces and those it has none of, whether style.css holds rules. Null where it is
+		 *	not offered - the project has no page of its own, or it is a theme website
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array|null								As Convert::offer() answers it
+		 */
+		public static function offer( array &$appData ): ?array {
+			return Convert::offer( $appData );
+		}
+
+		/**
+		 *	Make a website of the setup wizard a theme website, once. The steps are, in this order: the backup of the kernel (without it nothing is changed: the answer is the problem
+		 *	backup, backup_busy or backup_disk, one of them after a try more where the backups are busy) - a state of the project, the one entry of every hard change - the maintenance mode
+		 *	where $maintenance asks for it, which is after the backup only, because a backup that is made in the mode would put the mode into every restore of it - the templates that are replaced and
+		 *	style.css into before/, style.css empty, the templates of the feature laid over the ones the project has, the words they lack, the menus, and the theme Nino as the working theme
+		 *	together with the blocks of the project that it can hold - then the build, and Design builds the stylesheet of the brand anew. Words, pictures, the other pages and templates
+		 *	of other features are not touched; see Convert for what is laid and what a stop leaves
+		 *
+		 *	A project that has a theme.json in the working theme is refused with the code converted: one conversion, and an unfinished change of the theme is ended by an activation
+		 *
+		 *	One conversion runs at a time (LOCK_CONVERT): the check that none is done, the backup and the change are under it, so a second request finds the project converted and makes no backup.
+		 *	A conversion that began and stopped (Convert::begun()) is ended by a run that makes no backup while the first archive is there - it is named, 'backupKind' first; where it is gone
+		 *	a backup is made with the mode off ('late'), and the run is refused with convert_mode while the mode is on
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		bool			$maintenance	As activate() takes it
+		 *
+		 *	@return 	array											'problem' => null, or converted, unit (the templates of the feature are not there), backup, backup_busy, backup_disk, laid (a file of the project that could not be written, with its path), busy, unlockable,
+		 *																state, or what a change of the working theme says; 'backup' => the name of the archive, '' where there is none; 'lacking' => the files the archive lacks; 'state', 'maintenance' as activate() answers them;
+		 *																'written', 'removed' => the files the conversion changed (of the project and of the theme); 'report' => the report of the build;
+		 *																'laid' => what Convert::lay() answers, null where the conversion did not get there; 'blocks' => what Convert::blocks() answers, with 'left' => the keys that could not be taken out of private/blocks
+		 */
+		public static function convert( array &$appData, bool $maintenance = false ): array {
+
+			// One conversion at a time, from the check that none is done to its end: a second request waits here, and finds the project converted, with no backup of its own
+			$mine = \Nino\Filesystem::isLocked( $appData, self::LOCK_CONVERT ) === false;
+
+			if( $mine === true && \Nino\Filesystem::lockFile( $appData, self::LOCK_CONVERT, true ) === false )
+				return [ 'problem' => [ 'code' => 'busy', 'path' => '', 'params' => [] ], 'backup' => '', 'backupKind' => '', 'lacking' => [], 'state' => '', 'maintenance' => null, 'written' => [], 'removed' => [], 'stamp' => '', 'report' => null, 'laid' => null, 'blocks' => null ];
+
+			try {
+				return self::_convert( $appData, $maintenance );
+			}
+			finally {
+
+				if( $mine === true )
+					\Nino\Filesystem::unlockFile( $appData, self::LOCK_CONVERT );
+			}
+		}
+
+		/**
+		 *	The steps of convert(), the lock of the conversion held
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		bool			$maintenance
+		 *
+		 *	@return 	array											As convert() answers it
+		 */
+		private static function _convert( array &$appData, bool $maintenance ): array {
+
+			$answer = [ 'problem' => null, 'backup' => '', 'backupKind' => '', 'lacking' => [], 'state' => '', 'maintenance' => null, 'written' => [], 'removed' => [], 'stamp' => '', 'report' => null, 'laid' => null, 'blocks' => null ];
+
+			// A website that shows a theme is converted, whether the theme.json is there or was taken away by hand: working() says it
+			if( self::working( $appData ) === true )
+				return [ 'problem' => [ 'code' => 'converted', 'path' => '', 'params' => [] ] ] + $answer;
+
+			$unit = Convert::unit();
+			$shipped = array_values( array_filter( Sources::all( $appData ), static fn( array $source ): bool => $source['kind'] === Sources::SHIPPED ) );
+
+			if( $unit === null || $shipped === [] )
+				return [ 'problem' => [ 'code' => 'unit', 'path' => '', 'params' => [] ] ] + $answer;
+
+			// A conversion that stopped has its backup, the first one: it holds the website as it was, and a backup made at that point would hold what the stop left - in the maintenance mode, where the
+			// stop left it on. So a run that ends the conversion makes none while that archive is there. Where it is gone, a backup is made with the mode off only, and is named for what it holds
+			$begun = Convert::begun( $appData );
+
+			if( $begun !== null && $begun['there'] === true ) {
+				$backup = [ 'problem' => null, 'id' => $begun['backup'], 'lacking' => [] ];
+				$answer['backupKind'] = 'first';
+			}
+			elseif( $begun !== null && self::maintenanceOn( $appData ) === true )
+				return [ 'problem' => [ 'code' => 'convert_mode', 'path' => '', 'params' => [] ] ] + $answer;
+			else {
+
+				// The backup holds none of the locks of this request that it can do without: the lock of the working theme is taken after it
+				$backup = Convert::backup( $appData );
+				$answer['backupKind'] = $begun === null ? 'new' : 'late';
+			}
+
+			if( $backup['problem'] !== null )
+				return [ 'problem' => $backup['problem'] ] + $answer;
+
+			$answer['backup'] = $backup['id'];
+			$answer['lacking'] = $backup['lacking'];
+			$key = (string) $shipped[0]['key'];
+
+			$result = Store::under( $appData, static function() use ( &$appData, $unit, $key, $maintenance, $answer ): array {
+
+				// Another request converted the project while the backup was made
+				if( self::working( $appData ) === true )
+					return [ 'problem' => [ 'code' => 'converted', 'path' => '', 'params' => [] ] ] + $answer;
+
+				return self::_hard( $appData, 'convert', $answer['backup'], $maintenance, static function() use ( &$appData, $unit, $key ): array {
+
+					$laid = Convert::lay( $appData, $unit );
+
+					if( $laid['problem'] !== null )
+						return [ 'problem' => $laid['problem'], 'written' => $laid['written'], 'removed' => [], 'stamp' => Store::stamp( $appData ), 'report' => null, 'laid' => $laid ];
+
+					$taken = self::_source( $appData, Sources::SHIPPED, $key );
+
+					if( $taken['problem'] !== null )
+						return [ 'problem' => $taken['problem'], 'written' => $laid['written'], 'removed' => [], 'stamp' => Store::stamp( $appData ), 'report' => null, 'laid' => $laid ];
+
+					$blocks = Convert::blocks( $appData, $taken['files'] );
+					$files = $taken['files'] + $blocks['files'];
+					$old = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) );
+
+					// The working theme is the files of the theme Nino and the blocks that move, as a whole change: it goes on over a change that did not end, and ends it
+					$made = self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ), true );
+					$blocks['left'] = $made['problem'] === null ? Convert::release( $appData, $blocks['moved'] ) : $blocks['moved'];
+
+					return [ 'written' => array_merge( $laid['written'], $made['written'] ), 'laid' => $laid, 'blocks' => $blocks ] + $made;
+				} ) + $answer;
+			}, $problem );
+
+			if( $result === null )
+				return [ 'problem' => $problem ] + $answer;
+
+			// The suggestion of the theme is another: Design asks for it when it builds
+			if( $result['problem'] === null )
 				Design::build( $appData );
 
 			return $result;
@@ -850,7 +999,7 @@ namespace Nino\Modules {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$id						The name of the state
 		 *
-		 *	@return 	array											'problem' => null, or nostate, busy, unlockable, remove (the state is still there)
+		 *	@return 	array											'problem' => null, or nostate, convert_open (the state of a conversion that is not ended), busy, unlockable, remove (the state is still there)
 		 */
 		public static function removeState( array &$appData, string $id ): array {
 
@@ -858,6 +1007,12 @@ namespace Nino\Modules {
 
 				if( States::get( $appData, $id ) === null )
 					return [ 'problem' => [ 'code' => 'nostate', 'path' => '', 'params' => [ $id ] ] ];
+
+				// The state of a conversion that is not ended is the name of its backup: the panel would forget the conversion with it
+				$begun = Convert::begun( $appData );
+
+				if( self::isTheme( $appData ) === false && $begun !== null && $begun['state'] === $id )
+					return [ 'problem' => [ 'code' => 'convert_open', 'path' => '', 'params' => [] ] ];
 
 				return [ 'problem' => States::remove( $appData, $id ) === true ? null : [ 'code' => 'remove', 'path' => $id, 'params' => [] ] ];
 			}, $problem );
@@ -977,6 +1132,34 @@ namespace Nino\Modules {
 		 */
 		public static function picture( array &$appData, string $bytes ): array {
 			return Picture::make( $appData, $bytes );
+		}
+
+		/**
+		 *	The files of a source as the working theme takes them: its theme.json says where it came from
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$kind					shipped, installed or own
+		 *	@param		string		$key					The key of the theme
+		 *
+		 *	@return 	array											'problem' => null, or source (there is no such theme) or a fault of the source as a theme; 'files' => path => bytes; 'source' => [ 'kind', 'key', 'version', 'name' ]
+		 */
+		private static function _source( array &$appData, string $kind, string $key ): array {
+
+			$answer = [ 'problem' => null, 'files' => [], 'source' => null ];
+			$source = Sources::get( $appData, $kind, $key );
+
+			if( $source === null )
+				return [ 'problem' => [ 'code' => 'source', 'path' => '', 'params' => [ $key, $kind ] ] ] + $answer;
+
+			$read = Store::readDir( $appData, $source['dir'] );
+
+			if( $read['problem'] !== null )
+				return [ 'problem' => $read['problem'] ] + $answer;
+
+			$json = (array) json_decode( $read['files']['theme.json'], true );
+			$json['source'] = [ 'theme' => $key, 'name' => $source['name'], 'version' => $source['version'] ];
+
+			return [ 'files' => [ 'theme.json' => (string) json_encode( $json ) ] + $read['files'], 'source' => [ 'kind' => $kind, 'key' => $key, 'version' => $source['version'], 'name' => $source['name'] ] ] + $answer;
 		}
 
 		/**

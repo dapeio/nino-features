@@ -35,6 +35,10 @@ return [
 				'en_US' => 'A state saved before every hard change: the working theme as it was, the values of Design and a note of when, for what and by whom; the ten youngest stay.',
 				'de_DE' => 'Ein Stand, der vor jeder harten Änderung gespeichert wird: das Arbeits-Theme, wie es war, die Werte von Design und ein Vermerk, wann, wofür und von wem; die zehn jüngsten bleiben.',
 			],
+			'private/data/theme/before/' => [
+				'en_US' => 'What the conversion of a website of the setup wizard replaced: its templates and its style.css, as they were.',
+				'de_DE' => 'Was der Umstieg einer Website aus dem Assistenten ersetzt hat: ihre Vorlagen und ihre style.css, wie sie waren.',
+			],
 		],
 		'routes' => [
 			'/' => [
@@ -52,8 +56,8 @@ return [
 		],
 		'panel' => [
 			'Theme' => [
-				'en_US' => 'Shows the working theme and the states of the project to put back, keep or delete, and ends the maintenance mode, behind /_admin/theme/manage, which no role gets by itself.',
-				'de_DE' => 'Zeigt das Arbeits-Theme und die Stände des Projekts zum Wiederherstellen, Übernehmen oder Löschen und beendet den Wartungsmodus, hinter /_admin/theme/manage, das keine Rolle von sich aus bekommt.',
+				'en_US' => 'The working theme and its states (put back, keep, delete), the conversion of a wizard website after a backup, the end of the maintenance mode; behind /_admin/theme/manage, which no role has by itself.',
+				'de_DE' => 'Arbeits-Theme und Stände (wiederherstellen, übernehmen, löschen), Umstieg einer Assistenten-Website nach Backup, Ende des Wartungsmodus; hinter /_admin/theme/manage, das keine Rolle von sich aus hat.',
 			],
 		],
 		'callbacks' => [

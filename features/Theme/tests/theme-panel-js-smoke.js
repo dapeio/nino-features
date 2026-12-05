@@ -13,6 +13,8 @@
  *														D. what the answers do: the sentences of what did not happen as asked, the workbench told the mode (by the call of the panel Maintenance where
  *														   it is there, else by the mode), a failure drawn anew whatever it was, with the mode and the state it carries, the words of a refusal
  *														E. the button that ends the maintenance mode, shown while it is on, and only to an account that may
+ *														G. the bare panel: it offers the conversion where the answer says it is there; its question names what is replaced, what stays and what to
+ *														   look at, has the maintenance tick and no tick of the design; what it sends; what its answer and its refusals say
  *														F. every key the script asked for is a fill of both languages and the languages have the same keys under the panel
  *
  *														The helpers - check(), done(), findAll(), fire(), element() and load() - are those of tests/harness.js of the checkout, three
@@ -35,7 +37,7 @@ const { check, done, fills, load, element, findAll, fire, adminPage } = require(
 const featureDir = path.join( __dirname, '..' );
 const relative = path.relative( root, path.join( featureDir, 'assets/admin.js' ) );
 const words = { en : fills( path.relative( root, path.join( featureDir, 'text/en_US.php' ) ) ), de : fills( path.relative( root, path.join( featureDir, 'text/de_DE.php' ) ) ) };
-const workbench = fills('_admin/text/en_US.php');
+const workbench = Object.assign( fills('_admin/text/en_US.php'), fills('_admin/Nino/Modules/Backups/text/en_US.php') );
 const copy = function( value ) { return JSON.parse( JSON.stringify( value ) ) };
 
 // The keys the script asked for while the suites ran
@@ -444,6 +446,172 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	may.open( STATES( { on : true, may : false } ) );
 	check( 'an account that may not switch the mode is told it is on, and has no button', text( may.mount ).indexOf( T('maintenance/on') ) !== -1 && named( may.mount, T('maintenance/off') ).length === 0 );
 }
+
+// --- G. the conversion ----------------------------------------------------------------------------------------------------------
+
+{
+	const OFFER = { replaces : [ 'frame-header', 'frame-footer', 'page-home', 'page-404' ], absent : [ 'page-contact' ], style : true };
+	const bare = function( offer, mode ) { return { theme : null, report : null, convert : offer, mode : mode ?? { on : false, may : true } } };
+	const DONE = function( extra ) {
+		return Object.assign( { converted : true, backup : '2023-11-14-221500-manual', lacking : [], state : '20231114221500-3', maintenance : true, built : true, replaced : OFFER.replaces, absent : OFFER.absent, before : [ 'style.css' ], style : true,
+			texts : 2, menus : [ { uri : '/home', menus : [ 'main', 'footer' ] } ], menusFailed : [], blocks : { moved : [ 'my-text' ], kept : [ { key : 'hero-band', why : 'shipped', detail : '' }, { key : 'broken', why : 'block', detail : 'no text' } ], left : [] },
+			mode : { on : true, may : true } }, extra ?? {} );
+	};
+
+	const open = function( offer, mode ) {
+		const w = world();
+
+		w.h.show( 'theme' );
+		w.h.router.set( 'theme', [] );
+		w.h.admin.theme.showCurrent();
+		w.answer( 200, bare( offer, mode ) );
+		w.answer( 200, copy( STATES() ) );
+
+		return w;
+	};
+	const button = function( w ) { return named( w.mount, T('convert/button') ) };
+
+	const w = open( OFFER );
+
+	check( 'a project with no working theme and pages says what it is and offers the conversion', text( w.mount ).indexOf( T('empty') ) !== -1 && text( w.mount ).indexOf( T('convert/hint') ) !== -1 && button( w ).length === 1 );
+	check( '...one with nothing to offer has no button', button( open( null ) ).length === 0 );
+
+	fire( button( w )[0], 'click' );
+
+	const dialog = w.dialog();
+	const shown = text( dialog );
+
+	check( 'the question names the files that are replaced, says what stays, that the rules of style.css go to before/, and that the backup can push out the oldest manual one', dialog !== null && shown.indexOf( 'frame-header, frame-footer, page-home, page-404' ) !== -1 && shown.indexOf( T('convert/stays') ) !== -1
+		&& shown.indexOf( T('convert/look-style') ) !== -1 && shown.indexOf( T('convert/backup') ) !== -1 && shown.indexOf( T('convert/message') ) !== -1 );
+	check( '...it has one tick, the maintenance mode, ticked - none of the colours and fonts of a state - and is asked of the shell as big', ticks( dialog ).length === 1 && ticks( dialog )[0].checked === true && shown.indexOf( T('restore/design') ) === -1 && w.levels.includes( 'big' ) === true );
+	check( 'Cancel sends nothing', w.press( 'Cancel' ) === true && w.requests.length === 0 && w.dialog() === null );
+
+	fire( button( w )[0], 'click' );
+	w.press( T('convert/title') );
+	check( 'the question answered as it stands sends the conversion with the maintenance tick', w.requests.length === 1 && w.requests[0].action === 'theme/convert' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { maintenance : true } ) );
+
+	w.answer( 200, DONE() );
+	check( 'a conversion that was done tells the bar the mode and draws the panel anew', w.told.includes( true ) === true && w.requests.length === 1 && w.requests[0].action === 'theme/open' );
+	w.answer( 200, { theme : THEME, report : copy( REPORT ) } );
+	w.answer( 200, STATES( { on : true, may : true } ) );
+
+	const said = text( w.mount );
+
+	check( '...it says the backup, what was replaced, what is not there, what went to before/, the words and menus that were laid, the blocks that moved and the ones that stayed with their reasons, and what to look at',
+		said.indexOf( '2023-11-14-221500-manual' ) !== -1 && said.indexOf( 'frame-header, frame-footer, page-home, page-404' ) !== -1 && said.indexOf( 'page-contact' ) !== -1 && said.indexOf( 'style.css' ) !== -1 && said.indexOf( '/home (main, footer)' ) !== -1
+		&& said.indexOf( 'my-text' ) !== -1 && said.indexOf( 'hero-band (' + T('converted/why/shipped') + ')' ) !== -1 && said.indexOf( 'broken (' ) !== -1 && said.indexOf( 'no text' ) !== -1 && said.indexOf( T('converted/look') ) !== -1 );
+	check( '...and the toast says it was done', w.toasts.pop() === T('converted') );
+
+	const quiet = open( OFFER, { on : false, may : false } );
+
+	fire( button( quiet )[0], 'click' );
+	check( 'for an account that may not switch the mode the tick is not there', ticks( quiet.dialog() ).length === 0 );
+	quiet.press( T('convert/title') );
+	check( '...maintenance false is sent', JSON.stringify( quiet.requests[0].payload ) === JSON.stringify( { maintenance : false } ) );
+	quiet.answer( 200, DONE( { maintenance : null, blocks : { moved : [], kept : [], left : [] }, menus : [], texts : 0, before : [], lacking : [ '2023-11-01-000000-manual' ] } ) );
+	quiet.answer( 200, { theme : THEME, report : copy( REPORT ) } );
+	quiet.answer( 200, STATES() );
+	check( 'what is not there to say is not said: no words, no menus, no blocks; what the backup lacks is said', [ 'converted/blocks', 'converted/menus', 'converted/words', 'converted/before' ].every( function( key ) { return text( quiet.mount ).indexOf( T(key).split('%s').sort( function( a, b ) { return b.length - a.length } )[0].trim() ) === -1 } ) && text( quiet.mount ).indexOf( '2023-11-01-000000-manual' ) !== -1 );
+
+	const refused = open( OFFER );
+
+	fire( button( refused )[0], 'click' );
+	refused.press( T('convert/title') );
+	refused.answer( 409, { code : 'theme_backup', params : [ 'backups_odd', 'Backups are odd' ] } );
+	check( 'a backup that was refused draws the panel anew, as every refusal does, and says so at the top of it with the words of the workbench, with its code where the kernel has no words for it', refused.requests.length === 1 && refused.requests[0].action === 'theme/open' && ( refused.answer( 200, bare( OFFER ) ), refused.answer( 200, copy( STATES() ) ), true ) && text( refused.mount ).indexOf( refused.h.ui.format( words.en['/_admin/error/theme_backup'], 'backups_odd', 'Backups are odd' ) ) !== -1 );
+
+	const stopped = open( OFFER );
+
+	fire( button( stopped )[0], 'click' );
+	stopped.press( T('convert/title') );
+	stopped.answer( 500, { code : 'theme_convert_stopped', error : 'the conversion stopped: the working theme cannot be written', params : [ 'write', '2023-11-14-221500-manual', 'theme.json' ] } );
+	check( 'a conversion that stopped midway draws the panel anew and says, in the words of the code that stopped it and not in the English sentence of the log, what stopped it and which backup holds the project as it was', stopped.requests.length === 1 && stopped.requests[0].action === 'theme/open' && ( stopped.answer( 200, bare( OFFER ) ), stopped.answer( 200, copy( STATES() ) ), true )
+		&& text( stopped.mount ).indexOf( stopped.h.ui.format( words.en['/_admin/error/theme_convert_stopped'], stopped.h.ui.format( words.en['/_admin/error/theme_write'], 'theme.json' ), '2023-11-14-221500-manual' ) ) !== -1 && text( stopped.mount ).indexOf( 'cannot be written' ) === -1 );
+
+	// ...in German the cause is German too: the words of the code are the ones of the language
+	const german = open( OFFER );
+
+	german.h.Nino.content.getText = function( key ) { return words.de[key] ?? workbench[key] ?? '' };
+	fire( button( german )[0], 'click' );
+	german.press( words.de['/_admin/theme/convert/title'] );
+	german.answer( 500, { code : 'theme_convert_stopped', error : 'the conversion stopped: the working theme cannot be written', params : [ 'write', '2023-11-14-221500-manual', 'theme.json' ] } );
+	german.answer( 200, bare( OFFER ) );
+	german.answer( 200, copy( STATES() ) );
+	check( 'a conversion that stopped says its cause in German: the words of the code, and no English sentence in them', text( german.mount ).indexOf( 'Das Arbeits-Theme konnte nicht geschrieben werden (Datei: theme.json)' ) !== -1 );
+	check( '...and none of the log', text( german.mount ).indexOf( 'cannot be written' ) === -1 && text( german.mount ).indexOf( 'the conversion stopped' ) === -1 );
+
+	// A refusal after the backup names the backup
+	const busy = open( OFFER );
+
+	fire( button( busy )[0], 'click' );
+	busy.press( T('convert/title') );
+	busy.answer( 409, { code : 'theme_busy', params : [], backup : '2023-11-14-221500-manual' } );
+	busy.answer( 200, bare( OFFER ) );
+	busy.answer( 200, copy( STATES() ) );
+	check( 'a conversion refused after its backup says which backup was made', text( busy.mount ).indexOf( busy.h.ui.format( T('converted/refused-backup'), '2023-11-14-221500-manual' ) ) !== -1 );
+
+	const late = open( OFFER );
+
+	fire( button( late )[0], 'click' );
+	late.press( T('convert/title') );
+	late.answer( 409, { code : 'theme_busy', params : [], backup : '2023-11-14-221500-manual', backupKind : 'late' } );
+	late.answer( 200, bare( OFFER ) );
+	late.answer( 200, copy( STATES() ) );
+	check( 'a late backup that was refused afterwards is said to hold what the stop left, not the website as it was', text( late.mount ).indexOf( late.h.ui.format( T('converted/refused-backup-late'), '2023-11-14-221500-manual' ) ) !== -1 && text( late.mount ).indexOf( busy.h.ui.format( T('converted/refused-backup'), '2023-11-14-221500-manual' ) ) === -1 );
+
+	// A backup the kernel refused is worded with the text of the kernel's code, not with the raw code
+	const off = open( OFFER );
+
+	fire( button( off )[0], 'click' );
+	off.press( T('convert/title') );
+	off.answer( 409, { code : 'theme_backup', params : [ 'backups_off', 'backups are switched off' ] } );
+	off.answer( 200, bare( OFFER ) );
+	off.answer( 200, copy( STATES() ) );
+	check( 'a backup that the kernel refused is said with the words of its code and not with the raw code', text( off.mount ).indexOf( workbench['/_admin/error/backups_off'] ) !== -1 && text( off.mount ).indexOf( 'backups_off' ) === -1 );
+
+	// Where the project has no contact page the dialog says what the header does
+	const bareOffer = open( Object.assign( {}, OFFER ) );
+
+	fire( button( bareOffer )[0], 'click' );
+	check( 'the dialog of a project without a contact page says that the contact button leads nowhere; one with the page does not', text( bareOffer.dialog() ).indexOf( T('convert/no-contact') ) !== -1
+		&& ( function() { const w2 = open( Object.assign( {}, OFFER, { absent : [] } ) ); fire( button( w2 )[0], 'click' ); return text( w2.dialog() ).indexOf( T('convert/no-contact') ) === -1 }() ) );
+
+	// A conversion that stopped is told by the offer: the notice names the first backup, the dialog says no new backup is made, and the rules are the ones of before/
+	const begun = open( Object.assign( {}, OFFER, { stopped : { backup : '2023-11-14-221500-manual', there : true } } ) );
+
+	check( 'the panel says that a conversion stopped and which backup holds the website as it was, and not the hint of a project that never began', text( begun.mount ).indexOf( begun.h.ui.format( T('convert/stopped'), '2023-11-14-221500-manual' ) ) !== -1 && text( begun.mount ).indexOf( T('convert/hint') ) === -1 );
+	fire( button( begun )[0], 'click' );
+	check( '...its dialog says that no new backup is made, names the first and keeps the sentence of the old style rules', text( begun.dialog() ).indexOf( begun.h.ui.format( T('convert/backup-first'), '2023-11-14-221500-manual' ) ) !== -1 && text( begun.dialog() ).indexOf( T('convert/look-style') ) !== -1 && text( begun.dialog() ).indexOf( T('convert/backup') ) === -1 );
+	begun.press( T('convert/title') );
+	begun.answer( 200, DONE( { backupKind : 'first', backup : '2023-11-14-221500-manual' } ) );
+	begun.answer( 200, { theme : THEME, report : copy( REPORT ) } );
+	begun.answer( 200, STATES() );
+	check( '...and its answer says that the backup is the one made before the conversion began', text( begun.mount ).indexOf( begun.h.ui.format( T('converted/backup-first'), '2023-11-14-221500-manual' ) ) !== -1 );
+
+	const gone = open( Object.assign( {}, OFFER, { stopped : { backup : '2023-11-14-221500-manual', there : false } } ) );
+
+	check( 'where the first backup is gone the panel says so, and the dialog says a new one is made with the mode off', text( gone.mount ).indexOf( T('convert/stopped-gone') ) !== -1 && ( fire( button( gone )[0], 'click' ), text( gone.dialog() ).indexOf( T('convert/backup-late') ) !== -1 ) );
+
+	const kinds = open( OFFER );
+
+	fire( button( kinds )[0], 'click' );
+	kinds.press( T('convert/title') );
+	kinds.answer( 200, DONE( { backupKind : 'late' } ) );
+	kinds.answer( 200, { theme : THEME, report : copy( REPORT ) } );
+	kinds.answer( 200, STATES() );
+	check( 'a backup that holds what the stop left says so, and a block that is a link or has no key is named with its reason', text( kinds.mount ).indexOf( kinds.h.ui.format( T('converted/backup-late'), '2023-11-14-221500-manual' ) ) !== -1 );
+
+	const reasons = open( OFFER );
+
+	fire( button( reasons )[0], 'click' );
+	reasons.press( T('convert/title') );
+	reasons.answer( 200, DONE( { blocks : { moved : [], kept : [ { key : 'linkdir', why : 'link', detail : '' }, { key : 'Upper', why : 'key', detail : '' } ], left : [] } } ) );
+	reasons.answer( 200, { theme : THEME, report : copy( REPORT ) } );
+	reasons.answer( 200, STATES() );
+	check( '...each with its own words', text( reasons.mount ).indexOf( 'linkdir (' + T('converted/why/link') + ')' ) !== -1 && text( reasons.mount ).indexOf( 'Upper (' + T('converted/why/key') + ')' ) !== -1 );
+}
+
+check( 'the words of an unfinished folder name the ways out: an activation and putting a state back, in both languages', /state back/.test( words.en['/_admin/theme/why/unfinished'] ) === true && /Wiederherstellen/.test( words.de['/_admin/theme/why/unfinished'] ) === true );
 
 // --- F. the words -----------------------------------------------------------------------------------------------------------------
 

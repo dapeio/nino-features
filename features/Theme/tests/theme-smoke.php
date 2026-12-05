@@ -1001,7 +1001,7 @@ $none = ninoSandbox( 'theme-none' );
 \Nino\Features::activate( $none, 'theme' );
 ninoUser( $none, 'maker@example.com', [ Theme::PERM ] );
 [ $status, $open ] = ninoCall( $none, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
-check( 'where there is no working theme the answer has none and no report', $status === 200 && $open === [ 'theme' => null, 'report' => null ] && is_dir( ninoSandboxDir( $none ). '/private/data/theme/live' ) === false );
+check( 'where there is no working theme the answer has none and no report, offers no conversion where the project has no page, and says what the maintenance mode is', $status === 200 && $open === [ 'theme' => null, 'report' => null, 'convert' => null, 'mode' => [ 'on' => false, 'may' => false ] ] && is_dir( ninoSandboxDir( $none ). '/private/data/theme/live' ) === false );
 ninoUser( $none, 'nobody@example.com', [] );
 [ $status ] = ninoCall( $none, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
 check( 'an account without the right is refused', $status === 403 );

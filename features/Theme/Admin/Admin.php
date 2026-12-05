@@ -18,13 +18,15 @@ namespace Nino\Modules\Theme {
 	 *
 	 *										theme/open answers the working theme and the report of the build: the parts that rest, the values that were passed over, the file that makes
 	 *										the folder no theme, the paths no part of a theme names, a stylesheet that was changed by hand and a brand that Design refuses. Where the folder
-	 *										holds no theme the answer says so and nothing else. Opening changes nothing but what a request of the workbench changes anyway:
+	 *										holds no theme the answer says so, and what the conversion of the website to a theme website would do (theme/convert), where it is offered, and the maintenance mode.
+	 *										Opening changes nothing but what a request of the workbench changes anyway:
 	 *										where the stamp of the folder is not the one of the report, the answer is made after a build
 	 *
 	 *										The states of the project - what it was before a hard change - are listed by theme/states and are put back (theme/restore), taken into the own
 	 *										themes of the project (theme/state-keep) or deleted (theme/state-delete). A hard change goes through the dialog that offers to put the website
 	 *										into the maintenance mode while it is made, and the mode stays on until theme/maintenance ends it: it is switched by an account that holds the right
-	 *										of the module Maintenance as well, and the screen shows the button only to it. Every action asks for the right of the panel
+	 *										of the module Maintenance as well, and the screen shows the button only to it. The conversion of a website of the setup wizard to a theme website,
+	 *										theme/convert, is one of the hard changes and is made once, after a backup of the kernel. Every action asks for the right of the panel
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -43,6 +45,7 @@ namespace Nino\Modules\Theme {
 		private const array REFUSED = [
 			'busy' => 409, 'unlockable' => 500, 'changed' => 409, 'state' => 500, 'nostate' => 404, 'notheme' => 409, 'exists' => 409, 'write' => 500, 'keepwrite' => 500, 'remove' => 500, 'swap' => 500,
 			'mark' => 409, 'unfinished' => 409, 'fault' => 409,
+			'converted' => 409, 'convert_mode' => 409, 'convert_open' => 409, 'unit' => 500, 'backup' => 409, 'backup_busy' => 409, 'backup_disk' => 507, 'laid' => 500,
 		];
 
 		public static function perm(): string {
@@ -58,6 +61,7 @@ namespace Nino\Modules\Theme {
 				'theme/state-keep'		=> [ self::class, 'apiStateKeep' ],
 				'theme/state-delete'	=> [ self::class, 'apiStateDelete' ],
 				'theme/maintenance'		=> [ self::class, 'apiMaintenance' ],
+				'theme/convert'				=> [ self::class, 'apiConvert' ],
 			];
 		}
 
@@ -94,7 +98,7 @@ namespace Nino\Modules\Theme {
 			Feature::refresh( $appData, true );
 
 			if( Feature::working( $appData ) === false ) {
-				\Nino\Http::ok( $request, [ 'theme' => null, 'report' => null ] );
+				\Nino\Http::ok( $request, [ 'theme' => null, 'report' => null, 'convert' => Feature::offer( $appData ), 'mode' => self::_mode( $appData ) ] );
 				return;
 			}
 
@@ -287,6 +291,73 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
+		 *	Make the website a theme website: the backup of the kernel, a state, the templates, the words, the menus and the blocks, the theme Nino as the working theme, built. The request
+		 *	says whether the dialog's tick put the website into the maintenance mode for the time, which an account without the right of the module Maintenance is refused. The answer tells
+		 *	what was done and what stayed, and the screen says it in its words. A conversion that stopped after it had changed a file is answered with theme_convert_stopped, which names the
+		 *	backup: the project is as far converted as the files say, and the panel shows the working theme as it is
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiConvert( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$maintenance = ( \Nino\Admin\Admin::postData()['maintenance'] ?? false ) === true;
+
+			if( $maintenance === true && Feature::maintenanceMay( $appData ) === false ) {
+				\Nino\Http::fail( $request, 403, 'not allowed', 'not_allowed' );
+				return;
+			}
+
+			$done = Feature::convert( $appData, $maintenance );
+
+			if( $done['problem'] !== null && $done['written'] !== [] ) {
+
+				// The cause is told by its code, as a refusal is, and the panel words it in its language: the params are the code, the backup that holds the website as it was, and what goes into the words of the code
+				[ $inner, $words ] = self::_worded( $done['problem'] );
+
+				\Nino\Http::fail( $request, 500, 'the conversion stopped: '. Feature::why( $done['problem'] ), 'theme_convert_stopped', array_merge( [ $inner, self::_shown( $done['backup'] ) ], $words ) );
+				return;
+			}
+
+			// A refusal after the backup was made names it
+			if( $done['problem'] !== null ) {
+				self::_refuse( $request, $done['problem'], $done['backup'] !== '' ? [ 'backup' => self::_shown( $done['backup'] ), 'backupKind' => $done['backupKind'] ] : [] );
+				return;
+			}
+
+			$laid = (array) $done['laid'];
+			$blocks = (array) $done['blocks'];
+			$shown = static fn( mixed $list ): array => array_map( static fn( mixed $name ): string => self::_shown( (string) $name ), array_values( (array) $list ) );
+
+			\Nino\Http::ok( $request, [
+				'converted'		=> true,
+				'backup'			=> self::_shown( $done['backup'] ),
+				'backupKind'	=> $done['backupKind'],
+				'lacking'			=> $shown( $done['lacking'] ),
+				'state'				=> $done['state'],
+				'maintenance'	=> $done['maintenance'],
+				'built'				=> $done['report'] !== null && ( $done['report']['problem'] ?? null ) === null,
+				'replaced'		=> $shown( $laid['replaced'] ?? [] ),
+				'absent'			=> $shown( $laid['absent'] ?? [] ),
+				'before'			=> $shown( $laid['before'] ?? [] ),
+				'style'				=> ( $laid['style'] ?? false ) === true,
+				'texts'				=> (int) ( $laid['texts'] ?? 0 ),
+				'menus'				=> array_map( static fn( array $put ): array => [ 'uri' => self::_shown( (string) $put['uri'] ), 'menus' => $shown( $put['menus'] ) ], (array) ( $laid['menus'] ?? [] ) ),
+				'menusFailed'	=> $shown( $laid['menusFailed'] ?? [] ),
+				'blocks'			=> [
+					'moved'		=> $shown( $blocks['moved'] ?? [] ),
+					'kept'		=> array_map( static fn( array $kept ): array => [ 'key' => self::_shown( (string) $kept['key'] ), 'why' => self::_shown( (string) $kept['why'], 40 ), 'detail' => self::_shown( (string) $kept['detail'], 200 ) ], (array) ( $blocks['kept'] ?? [] ) ),
+					'left'		=> $shown( $blocks['left'] ?? [] ),
+				],
+			] + self::_states( $appData ) );
+		}
+
+		/**
 		 *	What the screen of the states is drawn from
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -351,25 +422,39 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	The answer of a change that was refused: with the words of the workbench where this feature has them, else the English sentence of the log
+		 *	The code of a problem as the workbench has words for it, and what goes into the words
 		 *
-		 *	@param		array 		&$request			(reference) Current server request
 		 *	@param		array			$problem			[ 'code', 'path', 'params' ]
 		 *
-		 *	@return 	void
+		 *	@return 	array											[ the code of REFUSED, the strings of the words ]
 		 */
-		private static function _refuse( array &$request, array $problem, array $more = [] ): void {
+		private static function _worded( array $problem ): array {
 
 			$kernel = (string) ( $problem['code'] ?? '' );
 			$code = isset( self::REFUSED[$kernel] ) === true ? $kernel : 'fault';
 			$path = self::_shown( (string) ( $problem['path'] ?? '' ) ) !== '' ? self::_shown( (string) ( $problem['path'] ?? '' ) ) : '-';
 
-			$params = match( $code ) {
-				'state', 'write', 'keepwrite', 'remove', 'mark'	=> [ $path ],
-				'nostate', 'notheme', 'exists'	=> [ self::_shown( (string) ( $problem['params'][0] ?? '' ) ) ],
+			return [ $code, match( $code ) {
+				'state', 'write', 'keepwrite', 'remove', 'mark', 'laid'	=> [ $path ],
+				'nostate', 'notheme', 'exists', 'backup'	=> [ self::_shown( (string) ( $problem['params'][0] ?? '' ) ) ],
+				'backup_disk'	=> [ (string) (int) ( $problem['params'][0] ?? 0 ), (string) (int) ( $problem['params'][1] ?? 0 ) ],
 				'fault'	=> [ $path, self::_shown( $kernel !== '' ? $kernel : '-', 40 ) ],
 				default	=> [],
-			};
+			} ];
+		}
+
+		/**
+		 *	Answer the refusal of a change: its status, its English sentence for the log and its code and words for the panel
+		 *
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		array			$problem			[ 'code', 'path', 'params' ]
+		 *	@param		array			$more					What the screen is to know besides the refusal
+		 *
+		 *	@return 	void
+		 */
+		private static function _refuse( array &$request, array $problem, array $more = [] ): void {
+
+			[ $code, $params ] = self::_worded( $problem );
 
 			\Nino\Http::fail( $request, self::REFUSED[$code], Feature::why( $problem ), 'theme_'. $code, $params );
 

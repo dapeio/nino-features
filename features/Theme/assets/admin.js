@@ -15,6 +15,11 @@
  *							(not ticked) and the maintenance mode for the time of the change (ticked, and
  *							only for an account that may switch it). The bar of the workbench is told the
  *							mode after every answer that has it, as the panel Maintenance does.
+ *
+ *							A website of the setup wizard has no theme, and the panel offers to make it a
+ *							theme website: the question says what is replaced, what stays and what to look
+ *							at, and offers the maintenance mode as the other hard changes do. What was done
+ *							and what stayed is said in the notices at the top of the panel afterwards.
  *							Everything the server sends of the files of the project is set as text.
  */
 
@@ -159,12 +164,32 @@
 	// have changed - and the sentence the server has words for is at the top of it; the bar is told the mode where the answer has it
 	const failed = function( panel, status, response, key ) {
 
-		const sentence = Nino.adminUi.api.errorText( status, response, key );
+		let sentence = Nino.adminUi.api.errorText( status, response, key );
+		const said = [];
+
+		// A backup the kernel refused is worded with the kernel's own text of its code where there is one, never with the raw code
+		if( response !== null && typeof response === 'object' && response.code === 'theme_backup' && Array.isArray( response.params ) === true && typeof response.params[0] === 'string' && t( '/_admin/error/'+ response.params[0] ) !== '' )
+			sentence = Nino.adminUi.api.errorText( status, { code : response.params[0], params : [] }, key );
 
 		if( response !== null && typeof response === 'object' )
 			tellMode( response.mode );
 
-		panel.reload( function() { announce( panel, [ sentence ] ) } );
+		// A conversion that stopped: the params are the code of what stopped it, the backup, and what goes into the words of that code - the cause is worded in the language of the panel
+		// like any refusal, and the English sentence of the log is not shown
+		if( response !== null && typeof response === 'object' && response.code === 'theme_convert_stopped' && Array.isArray( response.params ) === true && response.params.length >= 2 ) {
+
+			const cause = Nino.adminUi.api.errorText( status, { code : 'theme_'+ response.params[0], params : response.params.slice( 2 ) }, key );
+
+			sentence = Nino.adminUi.format( t('/_admin/error/theme_convert_stopped'), cause, response.params[1] );
+		}
+
+		said.push( sentence );
+
+		// A refusal after the backup was made names it
+		if( response !== null && typeof response === 'object' && typeof response.backup === 'string' && response.backup !== '' && response.code !== 'theme_convert_stopped' )
+			said.push( Nino.adminUi.format( t( response.backupKind === 'late' ? '/_admin/theme/converted/refused-backup-late' : '/_admin/theme/converted/refused-backup' ), response.backup ) );
+
+		panel.reload( function() { announce( panel, said ) } );
 	};
 
 	// What the shell asks of a weight: whether it is asked and the note it adds; a page without a shell asks every question
@@ -185,10 +210,13 @@
 
 		body.appendChild( el( 'p', '', options.message ) );
 
-		const design = Nino.adminUi.checkField( { key : 'design', label : t('/_admin/theme/restore/design'), checked : false, help : t('/_admin/theme/restore/design-help') } );
+		( options.notes ?? [] ).forEach( function( note ) { body.appendChild( el( 'p', '', note ) ) } );
+
+		const design = options.design === false ? null : Nino.adminUi.checkField( { key : 'design', label : t('/_admin/theme/restore/design'), checked : false, help : t('/_admin/theme/restore/design-help') } );
 		const wait = options.mode.may === true ? Nino.adminUi.checkField( { key : 'maintenance', label : t('/_admin/theme/maintenance/label'), checked : true, help : t('/_admin/theme/maintenance/help') } ) : null;
 
-		body.appendChild( design );
+		if( design !== null )
+			body.appendChild( design );
 
 		if( wait !== null )
 			body.appendChild( wait );
@@ -219,7 +247,7 @@
 			onChoose : function( answer ) {
 
 				if( answer === 'yes' )
-					options.onYes( { design : design.fieldControl.checked === true, maintenance : wait !== null && wait.fieldControl.checked === true } );
+					options.onYes( { design : design !== null && design.fieldControl.checked === true, maintenance : wait !== null && wait.fieldControl.checked === true } );
 			},
 		} );
 	};
@@ -257,6 +285,106 @@
 					panel.reload( function() {
 						announce( panel, said );
 						Nino.adminUi.say( t('/_admin/theme/restored') );
+					} );
+				} );
+			},
+		} );
+	};
+
+	// What the conversion did, in sentences: the backup, what was replaced and laid, what stayed where it was and what to look at. The server names the files and the keys; the words are the panel's
+	const convertSaid = function( response ) {
+
+		const said = [ Nino.adminUi.format( t( response.backupKind === 'first' ? '/_admin/theme/converted/backup-first' : response.backupKind === 'late' ? '/_admin/theme/converted/backup-late' : '/_admin/theme/converted/backup' ), response.backup ) ];
+		const why = function( kept ) {
+
+			if( kept.why === 'shipped' || kept.why === 'files' || kept.why === 'unreadable' || kept.why === 'link' || kept.why === 'key' )
+				return t( '/_admin/theme/converted/why/'+ kept.why );
+
+			return Nino.adminUi.format( t('/_admin/theme/converted/why/check'), kept.detail !== '' ? kept.detail : kept.why );
+		};
+
+		if( response.lacking.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/converted/lacking'), response.lacking.join( ', ' ) ) );
+
+		if( response.replaced.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/converted/replaced'), response.replaced.join( ', ' ) ) );
+
+		if( response.absent.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/converted/absent'), response.absent.join( ', ' ) ) );
+
+		if( response.before.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/converted/before'), response.before.join( ', ' ) ) );
+
+		if( response.style === true )
+			said.push( t('/_admin/theme/converted/style') );
+
+		if( response.texts > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/converted/words'), response.texts ) );
+
+		if( response.menus.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/converted/menus'), response.menus.map( function( put ) { return put.uri+ ' ('+ put.menus.join( ', ' )+ ')' } ).join( ', ' ) ) );
+
+		if( response.menusFailed.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/converted/menus-failed'), response.menusFailed.join( ', ' ) ) );
+
+		if( response.blocks.moved.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/converted/blocks'), response.blocks.moved.join( ', ' ) ) );
+
+		if( response.blocks.kept.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/converted/blocks-kept'), response.blocks.kept.map( function( kept ) { return kept.key+ ' ('+ why( kept )+ ')' } ).join( '; ' ) ) );
+
+		if( response.blocks.left.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/converted/blocks-left'), response.blocks.left.join( ', ' ) ) );
+
+		if( response.maintenance === false )
+			said.push( t('/_admin/theme/converted/maintenance') );
+
+		if( response.built === false )
+			said.push( t('/_admin/theme/converted/built') );
+
+		said.push( t('/_admin/theme/converted/look') );
+
+		return said;
+	};
+
+	// Make the website a theme website, after the question: what is replaced, what stays, what to look at, and that a backup is made first
+	const convert = function( offer, mode, panel ) {
+
+		const notes = [];
+
+		if( offer.replaces.length > 0 )
+			notes.push( Nino.adminUi.format( t('/_admin/theme/convert/replaced'), offer.replaces.join( ', ' ) ) );
+
+		notes.push( t('/_admin/theme/convert/stays') );
+
+		if( offer.absent.indexOf( 'page-contact' ) !== -1 )
+			notes.push( t('/_admin/theme/convert/no-contact') );
+		notes.push( t( offer.style === true ? '/_admin/theme/convert/look-style' : '/_admin/theme/convert/look' ) );
+		if( offer.stopped !== null && offer.stopped !== undefined )
+			notes.push( offer.stopped.there === true ? Nino.adminUi.format( t('/_admin/theme/convert/backup-first'), offer.stopped.backup ) : t('/_admin/theme/convert/backup-late') );
+		else
+			notes.push( t('/_admin/theme/convert/backup') );
+
+		hardDialog( {
+			title		: t('/_admin/theme/convert/title'),
+			message	: t('/_admin/theme/convert/message'),
+			notes		: notes,
+			design	: false,
+			mode		: mode,
+			onYes		: function( ticks ) {
+
+				panel.call( 'convert', { maintenance : ticks.maintenance }, function( status, response ) {
+
+					if( status !== 200 ) {
+						failed( panel, status, response, '/_admin/theme/error/convert' );
+						return;
+					}
+
+					tellMode( response.mode );
+
+					panel.reload( function() {
+						announce( panel, convertSaid( response ) );
+						Nino.adminUi.say( t('/_admin/theme/converted') );
 					} );
 				} );
 			},
@@ -453,6 +581,22 @@
 
 				mount.appendChild( bare );
 				bare.appendChild( Nino.adminUi.emptyState( t('/_admin/theme/empty') ) );
+
+				// The conversion is offered where the project has pages of its own
+				if( data.convert !== null && data.convert !== undefined ) {
+
+					const offer = el( 'div', 'theme-convert' );
+
+					const stopped = data.convert.stopped;
+
+					if( stopped !== null && stopped !== undefined )
+						offer.appendChild( Nino.adminUi.notice( stopped.there === true ? Nino.adminUi.format( t('/_admin/theme/convert/stopped'), stopped.backup ) : t('/_admin/theme/convert/stopped-gone') ) );
+					else
+						offer.appendChild( Nino.adminUi.hint( t('/_admin/theme/convert/hint') ) );
+					offer.appendChild( Nino.adminUi.button( t('/_admin/theme/convert/button'), function() { convert( data.convert, data.mode, panel ) }, { kind : 'primary' } ) );
+					bare.appendChild( offer );
+				}
+
 				bare.appendChild( place );
 				load( place, panel );
 				return;
