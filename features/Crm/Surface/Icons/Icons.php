@@ -9,7 +9,7 @@ namespace Nino\Modules\Crm\Surface {
 	 *										name of the prefix of the app and the hash of the file; a PNG goes out as it is where the server has no GD - else the icon set of the website where it is its own, else the motif of the app drawn on
 	 *										the surface of the brand (letters, or a shape: a check mark; as SVG and, with GD, as PNG), else the touch icon of the set. svg(), png(), touch(), touchSource(), touchQuery(), pngIcons() and
 	 *										manifestIcons() take the key of the app. The routes of an app (<route>.svg and the PNGs) are registered by registerIcons(); the answer is the SVG of the motif with the type and the cache of a day, or
-	 *										the PNG the chain names - never a path of the request. The colours are the ones of the brand of the site (colours(): the stylesheet of the kernel and, where the feature Design is on, brand.css), as numbers.
+	 *										the PNG the chain names - never a path of the request. The colours are the ones of the brand of the site (colours(): the style sheets the pages of the site load), as numbers.
 	 *
 	 *										An app is a description (add()): key, prefix of its files in data/crm-icon/, image slot, start of its routes, and its motif - letters (a text, or a static method of the package that says them from the app data) or a shape (a
 	 *										polygon in a square of 512 units). This class knows nothing of who adds one.
@@ -33,6 +33,10 @@ namespace Nino\Modules\Crm\Surface {
 			'crm'   => [ 'prefix' => 'surface-', 'slot' => '/icon/crm', 'route' => '/crm/icon', 'letters' => 'CRM', 'shape' => null ],
 			'todo'  => [ 'prefix' => 'todo-', 'slot' => '/icon/crm-tasks', 'route' => '/crm/todo/icon', 'letters' => '', 'shape' => [ [ 110, 269 ], [ 216, 375 ], [ 402, 178 ], [ 358, 137 ], [ 215, 289 ], [ 153, 227 ] ] ],
 		];
+
+		// The stylesheet of the kernel, which the brand starts from, and the bundle of the site that holds the sheets the pages load
+		private const string KERNEL_SHEET = '/_nino/Nino.css';
+		private const string BUNDLE = '/.cache/style.css';
 
 		// The sizes of the PNGs made from the picture of a slot: the apple-touch-icon, and the two of the manifest
 		private const array SIZES = [ 180, 192, 512 ];
@@ -206,11 +210,12 @@ namespace Nino\Modules\Crm\Surface {
 
 		/**
 		 *	The colours of the app as numbers: brand (the surface the initials stand on, white on it reads), page (the ground of a page, a hair toward the ink), light (the ground of the page in the scheme it opens in) and dark (the ground of
-		 *	the dark scheme). They come from the brand of the site: the tokens of the stylesheet of the kernel (Nino.css) and, over them where the feature Design is on, the ones of the stylesheet it builds (brand.css, Design::SHEET), the first
-		 *	64 KB of each. Design has no call that says the palette in force: its values() are the ones the project set, and the palette is worked out of them in css() and written into that file - so the file is what is read, and only where Design
-		 *	is on, since only then is it the stylesheet the pages are painted by. The mode (--brand-scheme) says which grounds count: 'light dark' both, light and dark; 'light' one, dark is null; 'dark' one, and light is the dark ground, since
-		 *	the page has no other, dark is null. The brand is the accent of the light palette in every mode: it is the one a white mark reads on, which the accent of the dark palette does not carry. A token that is missing or is no colour is
-		 *	the one of the kernel, and a file that cannot be read is none: there is no error and the answer is the standard of the kernel.
+		 *	the dark scheme). They come from the brand of the site: the tokens (--brand-*) of the style sheets the pages load, which is the bundle of the site as the kernel keeps it (\Nino\Html::getAssets(), '/.cache/style.css'), the first
+		 *	64 KB of each. The stylesheet of the kernel (Nino.css) is read first, once, wherever the list holds it, and the sheets of the bundle after it in the order the cascade puts them (sheets()), so that a token of a later sheet wins over the same token
+		 *	of an earlier one: whoever puts a style sheet into the bundle - a feature in its manifest, the project in its list - sets the brand, and a sheet that is not in the bundle is none of it. What a sheet says is read as a browser reads it where that is
+		 *	simple (tokens()): the --brand-* declarations of its :root rules, the last one of a name winning. The mode (--brand-scheme) says which grounds count: 'light dark'
+		 *	both, light and dark; 'light' one, dark is null; 'dark' one, and light is the dark ground, since the page has no other, dark is null. The brand is the accent of the light palette in every mode: it is the one a white mark reads on,
+		 *	which the accent of the dark palette does not carry. A token that is missing or is no colour is the one of the kernel, and a file that cannot be read is none: there is no error and the answer is the standard of the kernel.
 		 *
 		 *	@param		array 		&$appData
 		 *
@@ -218,10 +223,10 @@ namespace Nino\Modules\Crm\Surface {
 		 */
 		public static function colours( array &$appData ): array {
 
-			$tokens = self::tokens( $appData, '/_nino/Nino.css' );
+			$tokens = [];
 
-			if( \Nino\Modules\Crm::featureOn( $appData, 'design' ) === true )
-				$tokens = self::tokens( $appData, \Nino\Modules\Design::SHEET ) + $tokens;
+			foreach( self::sheets( $appData ) as $sheet )
+				$tokens = self::tokens( $appData, $sheet ) + $tokens;
 
 			$ground = [ self::colour( $tokens, '--brand-ground-base', 0 ) ?? self::DEFAULTS['ground'], self::colour( $tokens, '--brand-ground-base', 1 ) ?? self::DEFAULTS['ground-dark'] ];
 			$ink = [ self::colour( $tokens, '--brand-ink-base', 0 ) ?? self::DEFAULTS['ink'], self::colour( $tokens, '--brand-ink-base', 1 ) ?? self::DEFAULTS['ink-dark'] ];
@@ -237,7 +242,41 @@ namespace Nino\Modules\Crm\Surface {
 		}
 
 		/**
-		 *	The tokens a stylesheet declares: --brand-* name => value as written, the first declaration of a name. A file that is not there, cannot be read or holds none gives none
+		 *	The style sheets the brand is read from, in the order the cascade gives them: Nino.css first, once, wherever the list holds it, then the files of the bundle sorted by layer - what a feature or a module adds, then assets/theme.css, then
+		 *	the other files of the project's assets/ - and in the order of the list within a layer. The bundle puts each file in a layer, and a layer that comes later wins whatever the place of its file in the list, so theme.css loses against style.css even
+		 *	where it is listed behind it. The rule is the one of \Nino\Modules\Assets::_layerOf(), which is private to the kernel and mirrored here.
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	array											Virtual paths
+		 */
+		private static function sheets( array &$appData ): array {
+
+			$kernel = \Nino\Filesystem::path( $appData, self::KERNEL_SHEET );
+			$theme = \Nino\Filesystem::path( $appData, '/assets/theme.css' );
+			$project = \Nino\Filesystem::path( $appData, '/assets' ). '/';
+			$ranked = [];
+
+			foreach( array_values( array_filter( \Nino\Html::getAssets( $appData, self::BUNDLE ), 'is_string' ) ) as $at => $file ) {
+
+				$path = \Nino\Filesystem::path( $appData, $file );
+
+				if( $path === $kernel )
+					continue;
+
+				$ranked[] = [ $path === $theme ? 1 : ( str_starts_with( $path, $project ) === true ? 2 : 0 ), $at, $file ];
+			}
+
+			usort( $ranked, static fn( array $one, array $other ): int => [ $one[0], $one[1] ] <=> [ $other[0], $other[1] ] );
+
+			return array_merge( [ self::KERNEL_SHEET ], array_column( $ranked, 2 ) );
+		}
+
+		/**
+		 *	The tokens a stylesheet declares: --brand-* name => value, as the declarations of its :root rules say them. Read as a browser reads it where that is simple: comments are gone (not where they stand in a string), only a :root rule of the
+		 *	top level counts (also one in a @layer block, which the stylesheet of the kernel is in - not one in another rule or behind another selector), the last declaration of a name wins, and a sheet on one line is read as well. A value is what
+		 *	stands after the colon, without !important. A string and a parenthesis (url(), light-dark(), var()) hold their ; { } and /* as text. The walk jumps from one character that matters to the next (strcspn(), as Assets::_layer() does): a sheet of
+		 *	64 KB is read in a fraction of a millisecond, and a sheet that has no declaration of a --brand-* token is not walked at all. A file that is not there, cannot be read or holds none gives none
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$sheet					A virtual path
@@ -250,9 +289,81 @@ namespace Nino\Modules\Crm\Surface {
 			$css = $file !== '' && is_file( $file ) === true ? (string) @file_get_contents( $file, false, null, 0, 65536 ) : '';
 			$tokens = [];
 
-			if( preg_match_all( '/^\s*(--brand-[a-z0-9-]+):\s*([^;]+);/m', $css, $found, PREG_SET_ORDER ) > 0 )
-				foreach( $found as $line )
-					$tokens[$line[1]] ??= trim( $line[2] );
+			// A sheet that declares no --brand-* token (most of them only use one, in var()) is not walked
+			if( preg_match( '~--brand-[a-z0-9-]+\s*(?::|/\*)~', $css ) !== 1 )
+				return $tokens;
+
+			$stack = [];
+			$length = strlen( $css );
+			$at = 0;
+			$from = 0;
+			$text = '';
+
+			// Each open block is 'layer' (the top level or a @layer block: what is declared in it counts), 'root' (a :root rule there: its declarations are read) or 'other'. $text is what stands since the last ; { or }, without comments
+			while( $at < $length && ( $at += strcspn( $css, '"\'(;{}/', $at ) ) < $length ) {
+
+				$char = $css[$at];
+
+				if( $char === '/' ) {
+
+					if( ( $css[$at + 1] ?? '' ) !== '*' ) {
+						$at++;
+						continue;
+					}
+
+					$text .= substr( $css, $from, $at - $from );
+					$end = strpos( $css, '*/', $at + 2 );
+					$at = $from = $end === false ? $length : $end + 2;
+				}
+				elseif( $char === '"' || $char === "'" ) {
+					$end = strpos( $css, $char, $at + 1 );
+					$at = $end === false ? $length : $end + 1;
+				}
+				elseif( $char === '(' ) {
+
+					// To the parenthesis that closes it: a string inside holds its ) as text, and a ( inside opens one more
+					$depth = 1;
+					$at++;
+
+					while( $depth > 0 && ( $at += strcspn( $css, '"\'()', $at ) ) < $length ) {
+
+						if( $css[$at] === '(' || $css[$at] === ')' ) {
+							$depth += $css[$at] === '(' ? 1 : -1;
+							$at++;
+						}
+						else {
+							$end = strpos( $css, $css[$at], $at + 1 );
+							$at = $end === false ? $length : $end + 1;
+						}
+					}
+				}
+				else {
+
+					$text .= substr( $css, $from, $at - $from );
+
+					if( $char === '{' ) {
+
+						$prelude = trim( $text );
+						$kind = 'other';
+
+						if( ( $stack === [] ? 'layer' : end( $stack ) ) === 'layer' )
+							$kind = $prelude === ':root' ? 'root' : ( preg_match( '/^@layer\b[^{};]*$/i', $prelude ) === 1 ? 'layer' : 'other' );
+
+						$stack[] = $kind;
+					}
+					else {
+
+						if( $stack !== [] && end( $stack ) === 'root' && preg_match( '/^\s*(--brand-[a-z0-9-]+)\s*:\s*(.*?)\s*(?:!important)?\s*$/s', $text, $line ) === 1 && $line[2] !== '' )
+							$tokens[$line[1]] = $line[2];
+
+						$char === '}' && array_pop( $stack );
+					}
+
+					$text = '';
+					$at++;
+					$from = $at;
+				}
+			}
 
 			return $tokens;
 		}

@@ -52,7 +52,7 @@ namespace Nino\Modules\CrmPortal {
 
 			// The route of the entry is a name the surface asks for (a page below /crm that no other app has); no route of it is registered - the icons are answered below the base of the pages, which the host of the portal answers and /crm it
 			// does not. Measured: /crm/portal-app(.svg|.png) are 404, no list of the core names the route, and it only keeps the name in the register of the icons - harmless; the core should let an app that answers its routes itself leave
-			// the route out. The colours come from Icons::colours(): the brand of the site (the stylesheet of the kernel and, where the feature Design is on, brand.css), with the
+			// the route out. The colours come from Icons::colours(): the brand of the site (the style sheets the pages load), with the
 			// ground of the dark scheme for the line of the bar that followMode() of portal.js follows
 			AppIcons::add( $appData, [ 'package' => \Nino\Modules\CrmPortal::KEY, 'key' => self::KEY, 'prefix' => 'portal-', 'slot' => '/icon/crm-portal', 'route' => '/crm/portal-app', 'letters' => [ self::class, 'letters' ] ] );
 
