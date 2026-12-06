@@ -1,0 +1,1 @@
+<p class="crm-order__state crm-order__state--[[state]] crm-note crm-note--[[tone]]" role="[[role]]" id="crm-documents-state-[[id]]">[[icon]]<span class="crm-note__text">[[text]]</span></p>

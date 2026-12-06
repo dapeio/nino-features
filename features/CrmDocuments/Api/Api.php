@@ -57,6 +57,12 @@ namespace Nino\Modules\CrmDocuments {
 			'foreign'  => [ 409, 'crm_documents_restore_foreign', '' ],
 			'offer'    => [ 400, 'crm_documents_offer', 'parent_id' ],
 			'portal'   => [ 409, 'crm_documents_portal_off', '' ],
+			'released' => [ 409, 'crm_documents_not_released', '' ],
+			'address'  => [ 409, 'crm_documents_address', '' ],
+			'limit'    => [ 429, 'crm_documents_limit', '' ],
+			'download' => [ 409, 'crm_documents_download', 'download' ],
+			'note'     => [ 400, 'crm_documents_note', 'note' ],
+			'note_mail' => [ 409, 'crm_documents_note_mail', 'note' ],
 			'project'  => [ 400, 'crm_documents_project', 'project' ],
 			'project_client' => [ 409, 'crm_documents_project_foreign', 'project' ],
 		];
@@ -88,6 +94,8 @@ namespace Nino\Modules\CrmDocuments {
 				'crm-documents/templates'  => [ self::class, 'apiTemplates' ],
 				'crm-documents/items'      => [ self::class, 'apiItems' ],
 				'crm-documents/remind'     => [ self::class, 'apiRemind' ],
+				'crm-documents/release'    => [ self::class, 'apiRelease' ],
+				'crm-documents/unrelease'  => [ self::class, 'apiUnrelease' ],
 				'crm-documents/restore-file' => [ self::class, 'apiRestoreFile' ],
 			], [ 'package' => 'crm-documents', 'reads' => [ 'crm-documents/list', 'crm-documents/get', 'crm-documents/figures', 'crm-documents/templates', 'crm-documents/items' ] ] );
 		}
@@ -192,6 +200,79 @@ namespace Nino\Modules\CrmDocuments {
 				Endpoint::made( $appData, 'Noted a payment reminder for document '. Render::name( $document ) );
 
 				\Nino\Http::ok( $request, [ 'document' => self::_shown( $appData, $reminded['document'] ), 'mailed' => $reminded['mailed'], 'notify' => $notify ] );
+			} );
+		}
+
+		/**
+		 *	Release a finalised document to the portal: its client sees it in the portal; with mail true the accounts of the client are mailed as well (and an offer, an invoice or a credit note that was still open is sent by it, where a mail was taken). With
+		 *	download true the release of an invoice of a project also opens the download of the files of the project, in the same step. note is a sentence of the owner to the customer (at most Release::MAX_NOTE characters) that the mail carries and the document keeps;
+		 *	it needs the mail. Without the portal the answer is the 409 crm_documents_portal_off and nothing changes. Answers the document, how many mails the outbox took and whether the download was opened
+		 */
+		public static function apiRelease( array &$appData, array &$request ): void {
+
+			if( Values::permit( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
+				return;
+
+			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
+
+				$data = Values::posted();
+				$document = self::_document( $appData, $request, $data );
+
+				if( $document === null )
+					return;
+
+				if( array_key_exists( 'note', $data ) === true && is_string( $data['note'] ) === false ) {
+					self::_refused( $appData, $request, 'note' );
+					return;
+				}
+
+				$mail = ( $data['mail'] ?? false ) === true;
+				$released = Release::release( $appData, $document['id'], $mail, ( $data['download'] ?? false ) === true, \Nino\Modules\Crm\Logbook::who( $appData ), (string) ( $data['note'] ?? '' ) );
+
+				if( is_string( $released ) === true ) {
+
+					// The hook of the release refused: its own answer, as the package that listens words it
+					if( $released === 'refused' && is_array( $appData[Release::REFUSAL] ?? null ) === true ) {
+						$refusal = $appData[Release::REFUSAL];
+						\Nino\Http::fail( $request, (int) $refusal['status'], (string) $refusal['message'], (string) $refusal['code'], (array) $refusal['params'], (string) $refusal['field'] );
+						return;
+					}
+
+					self::_refused( $appData, $request, $released === 'refused' ? 'download' : $released );
+					return;
+				}
+
+				Endpoint::made( $appData, 'Released document '. Render::name( $document ). ( $released['download'] === true ? ', with the download of project '. $document['project'] : '' ) );
+
+				\Nino\Http::ok( $request, [ 'document' => self::_shown( $appData, $released['document'] ), 'mailed' => $released['mailed'], 'mail' => $mail, 'download' => $released['download'] ] );
+			} );
+		}
+
+		/**
+		 *	Take a document back from the portal: the file stays, as the books want it. Without the portal the 409 crm_documents_portal_off
+		 */
+		public static function apiUnrelease( array &$appData, array &$request ): void {
+
+			if( Values::permit( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
+				return;
+
+			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
+
+				$document = self::_document( $appData, $request, Values::posted() );
+
+				if( $document === null )
+					return;
+
+				$taken = Release::unrelease( $appData, $document['id'] );
+
+				if( is_string( $taken ) === true ) {
+					self::_refused( $appData, $request, $taken );
+					return;
+				}
+
+				Endpoint::made( $appData, 'Took back document '. Render::name( $document ) );
+
+				\Nino\Http::ok( $request, [ 'document' => self::_shown( $appData, $taken ) ] );
 			} );
 		}
 
@@ -654,6 +735,7 @@ namespace Nino\Modules\CrmDocuments {
 				'document'  => self::_shown( $appData, $document ),
 				'files'     => self::_files( $appData, $document ),
 				'credit_before' => self::_creditBefore( $appData, $document ),
+				'answers'   => Release::portal( $appData ) === true ? Orders::answers( $appData, (int) $document['id'] ) : [],
 				'templates' => Templates::of( $appData, $document['category'] ),
 				'clients'   => self::_clients( $appData ),
 				'settings'  => self::_settings( $appData ),

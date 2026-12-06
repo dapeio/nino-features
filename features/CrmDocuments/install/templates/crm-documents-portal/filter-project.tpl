@@ -1,0 +1,1 @@
+<label class="crm-filter__project"><span class="nino-sr-only">[[/feature/crm-documents/portal-filter/project]]</span><select class="crm-filter__select" name="project" data-filter-project><option value="">[[/feature/crm-documents/portal-filter/project-all]]</option>[[options]]</select></label>

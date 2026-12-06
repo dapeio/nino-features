@@ -363,6 +363,7 @@ const MNT_OPEN = [
 	'GET://crm/workshops', 'GET://crm/workshops/manifest.webmanifest', 'GET://crm/workshops/icon.svg', 'GET://crm/workshops/icon.png', 'GET://crm/workshops/icon-192.png', 'GET://crm/workshops/icon-512.png',
 	'GET://.crm/pdf/*', 'GET://.crm/xml/*', 'GET://crm/preview/*', 'GET://crm/export/*',
 	'POST://.crm/mediareview/comment', 'POST://.crm/mediareview/approve',
+	'GET://portal/documents', 'GET://.crm/documents/pdf/*', 'GET://.crm/documents/xml/*', 'POST://.crm/documents/order', 'POST://.crm/documents/decline', 'POST://.crm/documents/payment',
 	// The sign-in and the sign-out of Members, which the portal sends its clients through
 	'POST://.members/login', 'POST://.members/code', 'GET://.members/login', 'GET://.members/logout', 'POST://.members/logout', 'POST://.members/confirm',
 	// The portal: the pages the project holds in config.php, the forms, the fragments, the host, the robots file, the manifest and the icons of its app

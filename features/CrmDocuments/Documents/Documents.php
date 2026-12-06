@@ -37,6 +37,7 @@ namespace Nino\Modules\CrmDocuments {
 	 *								  number                  the number format is none or the number is taken
 	 *								  render, exists:<path>, write   the PDF could not be made, is there already (at that path), could not be written; exists:<path> and write are also what the electronic invoice (XRechnung) is refused with, its path ending in .xml
 	 *								  portal                  at remind() with a mail: the mail goes to the accounts of the client, which the portal brings
+	 *								  released                at remind() with a mail: the invoice is not released, so that the client could not find it in the portal
 	 *								A database failure is a \PDOException the caller answers. Beside the steps there are the readings of Figures (summary, figures, ledger, needs, recent), the finalising of Finalise and the hooks of Hooks.
 	 *
 	 *	@package						Dape/Nino
@@ -617,7 +618,8 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	One step of setState() on a connection that is in a transaction already
+		 *	One step of setState() on a connection that is in a transaction already. It opens none and closes none: the package's own steps that write more than the state - the order and the decline of an offer (Orders) - call it inside the transaction they hold, with the write lock taken, so that the record and the step are one. A caller that holds none
+		 *	takes the lock first (BEGIN IMMEDIATE) and ends the transaction itself
 		 *
 		 *	@param		\PDO			$pdo
 		 *	@param		int				$id
@@ -626,7 +628,7 @@ namespace Nino\Modules\CrmDocuments {
 		 *
 		 *	@return 	string										'' once the document is moved; or why not: unknown, state, date:date, daterange (the day of sending or of payment is before the day of the document and of the finalising, or the payment before the sending, or the day is to come)
 		 */
-		private static function moveIn( \PDO $pdo, int $id, string $state, ?string $date ): string {
+		public static function moveIn( \PDO $pdo, int $id, string $state, ?string $date ): string {
 
 			$statement = $pdo->prepare( 'SELECT category, state, date, finalised, sent_at FROM documents WHERE id = :id' );
 			$statement->execute( [ 'id' => $id ] );
@@ -669,7 +671,7 @@ namespace Nino\Modules\CrmDocuments {
 
 		/**
 		 *	A reminder to pay, noted on an invoice that is open or sent - overdue or not, the owner decides when: reminded_at (the time) and whether it went by mail. Without the mail nothing is sent and the note is all there is, so that the
-		 *	owner who phoned notes it as well; the mail to the accounts of the client is the portal's, and a reminder with a mail is refused where the portal is not there. The invoice is noted in a transaction of its own, only while it is
+		 *	owner who phoned notes it as well; the mail to the accounts of the client is the portal part's (Release::remind(): the note first, then the mail, and a mail that is refused takes its note back), and a reminder with a mail is refused where the portal is not there. The invoice is noted in a transaction of its own, only while it is
 		 *	still open or sent. Nothing else changes. The activity log names the number
 		 *
 		 *	@param		array 		&$appData
@@ -688,8 +690,9 @@ namespace Nino\Modules\CrmDocuments {
 			if( self::remindable( $document ) === false )
 				return 'state';
 
+			// The mail to the accounts of the client is the portal part's: where the portal is on the reminder is made and mailed there, else it is refused
 			if( $mail === true )
-				return 'portal';
+				return Release::portal( $appData ) === false ? 'portal' : ( $document['released'] === false ? 'released' : Release::remind( $appData, $document ) );
 
 			$now = Clock::time();
 			$changed = Db::exec( $appData, 'UPDATE documents SET reminded_at = :now, reminded_mail = 0 WHERE id = :id AND category = \'invoice\' AND state IN ( \'open\', \'sent\' )', [ 'now' => $now, 'id' => $id ] );

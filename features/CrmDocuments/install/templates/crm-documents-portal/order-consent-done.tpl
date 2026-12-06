@@ -1,0 +1,1 @@
+<p class="crm-order crm-order--consent crm-note crm-note--[[tone]]" data-purpose="[[purpose]]" data-state="[[state]]">[[icon]]<span class="crm-note__text">[[/feature/crm-documents/portal-consent/word]] <strong class="crm-order__purpose">[[purposeword]]</strong> [[when]]</span></p>

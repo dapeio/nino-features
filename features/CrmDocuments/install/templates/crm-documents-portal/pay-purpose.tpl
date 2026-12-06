@@ -1,0 +1,1 @@
+<strong class="crm-pay__number">[[number]]</strong>

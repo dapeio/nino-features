@@ -1,0 +1,1 @@
+<div class="crm-pay__fact crm-pay__fact--[[name]]"><dt>[[label]]</dt><dd>[[value]]</dd></div>

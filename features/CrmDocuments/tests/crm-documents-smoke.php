@@ -608,7 +608,7 @@ $own = array_values( array_filter( $actions, static fn( string $action ): bool =
 sort( $own );
 
 check( 'the actions of the package are entered under its key, and only these', $own === [ 'crm-documents/copy', 'crm-documents/credit', 'crm-documents/figures', 'crm-documents/finalise', 'crm-documents/from-offer', 'crm-documents/get', 'crm-documents/items',
-	'crm-documents/list', 'crm-documents/project', 'crm-documents/remind', 'crm-documents/remove', 'crm-documents/restore-file', 'crm-documents/save', 'crm-documents/state', 'crm-documents/templates' ] );
+	'crm-documents/list', 'crm-documents/project', 'crm-documents/release', 'crm-documents/remind', 'crm-documents/remove', 'crm-documents/restore-file', 'crm-documents/save', 'crm-documents/state', 'crm-documents/templates', 'crm-documents/unrelease' ] );
 check( 'the package owns three number sequences and the core the one of the clients', \Nino\Modules\Crm\Sequences::categories( $web ) === [ 'client' => 'crm', 'offer' => 'crm-documents', 'invoice' => 'crm-documents', 'credit' => 'crm-documents' ] );
 check( 'the element type of the items is entered for the screen of the values', in_array( 'crm-items', \Nino\Modules\Crm\Values::types( $web, 'values' ), true ) === true );
 check( 'the step of the deletion of a client that refuses a fixed document and the step that deletes the drafts are entered, and the test phase has its step', array_keys( \Nino\Modules\Crm\Erasure::entered( $web ) ) === [ 'fixed', 'drafts' ] && array_keys( \Nino\Modules\Crm\Wipe::entered( $web ) ) === [ 'documents' ] );
@@ -631,7 +631,10 @@ foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $sourc
 
 $all = implode( "\n", $source );
 
-check( 'no file of the package names the portal, Sign or Members, or asks whether a class is there', preg_match( '/CrmPortal|Modules\\\\Sign|Modules\\\\Members|class_exists|function_exists|method_exists/', $all ) !== 1 );
+// The portal and Members are known to the part for the portal and to nobody else: the classes that bring it are the ones that name them; Sign is known to none, and no file asks whether a class is there
+$outside = implode( "\n", array_filter( $source, static fn( string $name ): bool => preg_match( '~^(?:Release|Orders|Notify|Customer|Page|Post|Download|Start|Dock)/~', $name ) !== 1, ARRAY_FILTER_USE_KEY ) );
+
+check( 'no file of the package but the part for the portal names the portal or Members, none names Sign, and none asks whether a class is there', preg_match( '/CrmPortal|Modules\\\\Members/', $outside ) !== 1 && preg_match( '/Modules\\\\Sign|class_exists|function_exists|method_exists/', $all ) !== 1 );
 check( 'no class of the package has a static field', preg_match( '/^\s*(?:public|private|protected)\s+(?:readonly\s+)?static\s+(?!function)(?!const)[^(]*\$/m', $all ) !== 1 );
 
 /**
@@ -2606,19 +2609,27 @@ foreach( [ 'de_DE', 'en_US' ] as $locale ) {
 	$placed[$locale] = array_keys( $words );
 }
 
-check( 'the 21 words of the PDF are in both languages under the key the package reads them by, and nothing else is in the install text', $placed['de_DE'] === $placed['en_US'] && count( $placed['de_DE'] ) === 21 && array_filter( $placed['de_DE'], static fn( string $key ): bool => preg_match( '~^\[\[/feature/crm-documents/pdf-(title|due|valid|period|vatnote|head|totals)/[a-z-]+\]\]$~D', $key ) !== 1 ) === [] );
+$pdfWords = array_values( array_filter( $placed['de_DE'], static fn( string $key ): bool => str_starts_with( $key, '[[/feature/crm-documents/pdf-' ) ) );
+$mailWords = array_values( array_filter( $placed['de_DE'], static fn( string $key ): bool => str_starts_with( $key, '[[/feature/crm-documents/mail-' ) ) );
+$portalWords = array_values( array_filter( $placed['de_DE'], static fn( string $key ): bool => preg_match( '~^\[\[(/feature/crm-documents/(portal-(list|filter|category|state|offer|order|consent|pay)|card|tile|fresh|pill|tab)/[a-z-]+|/_nino/webpage/portal/documents/(name|title|description))\]\]$~D', $key ) === 1 ) );
+
+check( 'the 21 words of the PDF are in both languages under the key the package reads them by, and the words of the mails are the only others in the install text', $placed['de_DE'] === $placed['en_US'] && count( $pdfWords ) === 21 && array_filter( $pdfWords, static fn( string $key ): bool => preg_match( '~^\[\[/feature/crm-documents/pdf-(title|due|valid|period|vatnote|head|totals)/[a-z-]+\]\]$~D', $key ) !== 1 ) === []
+	&& count( $mailWords ) + count( $pdfWords ) + count( $portalWords ) === count( $placed['de_DE'] ) && array_filter( $mailWords, static fn( string $key ): bool => preg_match( '~^\[\[/feature/crm-documents/mail-(release|remind|order|decline|payment)/[a-z-]+\]\]$~D', $key ) !== 1 ) === [] );
 
 $read = [];
 
 foreach( [ 'title.offer', 'title.invoice', 'title.credit', 'due.sentence', 'due.sentence-none', 'valid.sentence', 'valid.sentence-none', 'period.line', 'period.none', 'period.none-offer', 'vatnote.small-business', 'vatnote.reverse', 'head.pos', 'head.title', 'head.qty', 'head.price', 'head.rate', 'head.amount', 'totals.net', 'totals.vat', 'totals.gross' ] as $key )
 	$read[] = '[[/feature/crm-documents/pdf-'. str_replace( '.', '/', $key ). ']]';
 
-check( 'those are the words the package asks for: each is there, and no other', array_diff( $read, $placed['de_DE'] ) === [] && array_diff( $placed['de_DE'], $read ) === [] );
+check( 'those are the words the package asks for: each is there, and no other', array_diff( $read, $pdfWords ) === [] && array_diff( $pdfWords, $read ) === [] );
 
 $manifest = (array) require dirname( __DIR__ ). '/install/manifest.php';
 $fragments = array_map( static fn( string $file ): string => basename( $file, '.tpl' ), (array) glob( dirname( __DIR__ ). '/install/templates/pdf/*.tpl' ) );
 
-check( 'the unit brings the ten fragments of the PDF and the type of the items, and every fragment the package reads is one of them', count( $manifest['templates'] ) === 10 && array_diff( array_map( static fn( string $name ): string => 'pdf/'. $name. '.tpl', $fragments ), $manifest['templates'] ) === [] && count( $fragments ) === 10 && $manifest['elementTypes'] === [ 'crm-items.php' ] && is_file( dirname( __DIR__ ). '/install/crm-items.php' ) === true
+$mails = array_map( static fn( string $file ): string => basename( $file, '.tpl' ), (array) glob( dirname( __DIR__ ). '/install/templates/mail/*.tpl' ) );
+
+check( 'the unit brings the ten fragments of the PDF, the nine markups of the mails of the portal part and the type of the items, and every fragment the package reads is one of them', count( $manifest['templates'] ) === 19 + 1 + count( (array) glob( dirname( __DIR__ ). '/install/templates/crm-documents-portal/*.tpl' ) ) && is_file( dirname( __DIR__ ). '/install/templates/page-portal-documents.tpl' ) === true && array_diff( array_map( static fn( string $name ): string => 'pdf/'. $name. '.tpl', $fragments ), $manifest['templates'] ) === []
+	&& array_diff( array_map( static fn( string $name ): string => 'mail/'. $name. '.tpl', $mails ), $manifest['templates'] ) === [] && count( $mails ) === 9 && count( $fragments ) === 10 && $manifest['elementTypes'] === [ 'crm-items.php' ] && is_file( dirname( __DIR__ ). '/install/crm-items.php' ) === true
 	&& array_filter( [ 'address', 'address-line', 'line', 'line-description', 'line-break', 'line-rate', 'lines', 'lines-rate-head', 'totals', 'totals-rate' ], static fn( string $name ): bool => in_array( 'crm-documents-'. $name, $fragments, true ) === false ) === [] );
 
 // The seed of each language installs add-only into a site of its own, and each refuses nothing
@@ -2673,7 +2684,7 @@ $unguarded = array_keys( array_filter( $targets, static function( array $target,
 	return $denied[0] !== 403 || $rows !== Db::row( $plain, 'SELECT COUNT(*) AS n FROM documents' )['n'];
 }, ARRAY_FILTER_USE_BOTH ) );
 
-check( 'each of the fifteen methods of the actions refuses an account without the permission of the CRM by itself: the 403', count( $targets ) === 15 && $unguarded === [] );
+check( 'each of the seventeen methods of the actions refuses an account without the permission of the CRM by itself: the 403', count( $targets ) === 17 && $unguarded === [] );
 
 // --- The bytes of a document are what they were -------------------------------------------------------------------------------------------------
 

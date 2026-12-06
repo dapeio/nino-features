@@ -7,7 +7,10 @@
  *
  *						What is not here, because the core names no place for it: the lines of what needs the owner and the block of the figures of the overview, the sentences of the logbook, the columns of the list of the clients,
  *						the tabs of the settings and the search over the documents. The figures are a view of the page Documents, the settings of the documents a page of it, and what needs the owner the chip Overdue of the list.
- *						The release of a document to a client, the payment reminder by mail, the order and the signature are the packages that bring the portal and the signature: this script knows no portal and no signature.
+ *						Where the portal is on (the page data say so: portal) a finalised document is released to the accounts of its client, with the mail that tells them, a sentence of the owner and - for an invoice of a project -
+ *						the download of the files of the project, and the release is taken back (crm-documents/release and unrelease); the payment reminder goes out by mail (crm-documents/remind with notify), and the card of a
+ *						document says what the customers did with it - the order, the decline with its reason, the report of a payment - and when it was released. Without the portal none of it is drawn and the script is
+ *						as it was. The order, the decline and the report of a payment are made in the portal, never here. The signature is not here: this script knows no signature.
  *
  *						The sums of a draft are made here with the rules of the server (Money.php): cents, thousandths and hundredths of a percent, every rounding half away from zero, in integers (BigInt, since a product can pass
  *						2^53). tests/money-cases.json and the answers of the server in tests/fixtures/server-sums.json are run against both. What is typed is read with the rules of the server as well - 1.234,56, 1234,56 and 1234.56
@@ -1502,8 +1505,36 @@
 		} );
 	};
 
+	// What the customers did, in the words of the card of the document and of its history, by the kind of the record
+	const ANSWERS = { order : 'doc.answer-order', decline : 'doc.answer-decline', payment : 'doc.answer-payment' };
+	const HISTORY = { order : 'doc.history-order', decline : 'doc.history-decline', payment : 'doc.history-payment' };
+
 	/**
-	 *	The payment reminder, noted: without the portal there is no mail, so the owner notes the call or the letter
+	 *	Whether the portal is on: the release, the mail of a reminder and what the customers did are there only then
+	 *
+	 *	@return		{boolean}
+	 */
+	const portalOn = function() {
+
+		const data = kit.data( KEY );
+
+		return data !== null && data.portal === true;
+	};
+
+	/**
+	 *	Whether a document can be released or taken back: it is finalised and has its PDF
+	 *
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{boolean}
+	 */
+	const releasable = function( doc ) {
+
+		return portalOn() === true && doc.state !== 'draft' && typeof doc.pdf_path === 'string' && doc.pdf_path !== '';
+	};
+
+	/**
+	 *	The payment reminder: where the portal is on the owner chooses whether the accounts of the client get it by mail, and it is noted either way; without the portal it is only noted, and a mail does not exist
 	 *
 	 *	@param		{Object}	inner
 	 *	@param		{Object}	view
@@ -1512,11 +1543,100 @@
 	 */
 	const remind = function( inner, view ) {
 
-		kit.ask( { title : kit.t( 'doc.remind-title' ), text : kit.t( 'doc.remind-text' ), yes : kit.t( 'doc.remind-yes' ) } ).then( function( yes ) {
+		const mailed = portalOn() === true && view.document.released === true;
+		const ask = mailed === true
+			? kit.dialog( { title : kit.t( 'doc.remind-title-mail' ), text : kit.t( 'doc.remind-text-mail' ), yes : kit.t( 'doc.remind-yes-mail' ), fields : [ { name : 'notify', label : kit.t( 'doc.remind-mail' ), type : 'checkbox', value : true } ] } )
+			: kit.ask( { title : kit.t( 'doc.remind-title' ), text : kit.t( 'doc.remind-text' ), yes : kit.t( 'doc.remind-yes' ) } ).then( function( yes ) { return yes === true ? { notify : false } : null } );
+
+		ask.then( function( values ) {
+
+			if( values === null || inner.alive() !== true )
+				return;
+
+			move( inner, view, 'crm-documents/remind', { notify : values.notify === true }, 'doc.error-remind', function( body ) { return kit.t( values.notify === true ? ( body.mailed > 0 ? 'doc.remind-mailed' : 'doc.remind-nomail' ) : 'doc.remind-noted' ) } );
+		} );
+	};
+
+	/**
+	 *	Release a document to the accounts of its client: with the mail that tells them, a sentence of the owner and, for an invoice of a project, the download of the files of the project
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{void}
+	 */
+	const release = function( inner, view ) {
+
+		const doc = view.document;
+		const fields = [ { name : 'mail', label : kit.t( 'doc.release-mail' ), type : 'checkbox', value : true } ];
+
+		if( doc.category === 'invoice' && doc.project !== '' )
+			fields.push( { name : 'download', label : kit.t( 'doc.release-download' ), type : 'checkbox', value : false } );
+
+		fields.push( { name : 'note', label : kit.t( 'doc.release-note' ), type : 'textarea', rows : 3, maxlength : 500, value : '' } );
+
+		kit.dialog( { title : kit.t( 'doc.release-title' ), text : kit.t( 'doc.release-text' ), yes : kit.t( 'doc.release-yes' ), fields : fields } ).then( function( values ) {
+
+			if( values === null || inner.alive() !== true )
+				return;
+
+			const note = String( values.note ?? '' ).trim();
+
+			// A sentence goes with the mail: without the mail it is not kept, and the server refuses it
+			move( inner, view, 'crm-documents/release', { mail : values.mail === true, download : values.download === true, note : values.mail === true ? note : '' }, 'doc.error-release', function( body ) {
+				return kit.t( body.mail !== true ? 'doc.release-done' : ( body.mailed > 0 ? 'doc.release-done-mail' : 'doc.release-done-nomail' ) );
+			} );
+		} );
+	};
+
+	/**
+	 *	Take the release of a document back: the file stays, the customers' records and the sentence of the owner stay with the document
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{void}
+	 */
+	const unrelease = function( inner, view ) {
+
+		kit.ask( { title : kit.t( 'doc.unrelease-title' ), text : kit.t( 'doc.unrelease-text' ), yes : kit.t( 'doc.unrelease-yes' ) } ).then( function( yes ) {
 
 			if( yes === true && inner.alive() === true )
-				move( inner, view, 'crm-documents/remind', { notify : false }, 'doc.error-remind', function() { return kit.t( 'doc.remind-noted' ) } );
+				move( inner, view, 'crm-documents/unrelease', {}, 'doc.error-unrelease', function() { return kit.t( 'doc.unrelease-done' ) } );
 		} );
+	};
+
+	/**
+	 *	What the customers did with a document, and the release: a note on the card of the document
+	 *
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{Object|null}
+	 */
+	const portalNote = function( view ) {
+
+		const doc = view.document;
+
+		if( releasable( doc ) !== true )
+			return null;
+
+		const lines = [ kit.el( 'p', { id : 'portal-state', text : doc.released === true ? kit.t( 'doc.portal-released', kit.dmy( String( doc.released_at ).slice( 0, 10 ) ) ) : kit.t( 'doc.portal-not-released' ) } ) ];
+
+		if( doc.released === true && typeof doc.release_note === 'string' && doc.release_note !== '' )
+			lines.push( kit.el( 'p', { class : 'pre', id : 'portal-note', text : kit.t( 'doc.portal-note', doc.release_note ) } ) );
+
+		( Array.isArray( view.answers ) === true ? view.answers : [] ).forEach( function( answer ) {
+
+			const who = answer.name !== '' ? answer.name+ ' <'+ answer.email+ '>' : answer.email;
+			const when = kit.dmy( answer.at.slice( 0, 10 ) );
+
+			lines.push( kit.el( 'p', { class : 'portal-answer portal-answer-'+ answer.kind, text : kit.t( ANSWERS[answer.kind], when, who ) } ) );
+
+			if( answer.kind === 'decline' && answer.reason !== '' )
+				lines.push( kit.el( 'p', { class : 'pre portal-reason', text : kit.t( 'doc.answer-reason', answer.reason ) } ) );
+		} );
+
+		return kit.el( 'div', { class : 'state-note', id : 'portal-block' }, lines );
 	};
 
 	/**
@@ -1626,8 +1746,11 @@
 		if( doc.category !== 'credit' )
 			items.push( { label : kit.t( 'doc.menu-copy' ), run : function() { derive( view, 'crm-documents/copy', 'doc.error-copy', 'doc.copy-done' ) } } );
 
+		if( releasable( doc ) === true )
+			items.push( doc.released === true ? { label : kit.t( 'doc.menu-unrelease' ), run : function() { unrelease( inner, view ) } } : { label : kit.t( 'doc.menu-release' ), run : function() { release( inner, view ) } } );
+
 		if( openInvoice( doc ) === true )
-			items.push( { label : kit.t( 'doc.menu-remind' ), run : function() { remind( inner, view ) } } );
+			items.push( { label : kit.t( doc.released === true && portalOn() === true ? 'doc.menu-remind-mail' : 'doc.menu-remind' ), run : function() { remind( inner, view ) } } );
 
 		items.push( 'sep', { label : kit.t( 'doc.menu-project' ), run : function() { changeProject( inner, view ) } }, { label : kit.t( 'doc.menu-notes' ), run : function() { view.tab = 'notes'; reload( inner, view ) } } );
 
@@ -1866,10 +1989,13 @@
 			[ doc.created, kit.t( 'doc.history-created' ) ],
 			[ doc.finalised, doc.number !== '' ? kit.t( 'doc.history-finalised', doc.number ) : kit.t( 'doc.history-finalised-plain' ) ],
 			[ doc.sent_at, kit.t( 'doc.history-sent' ) ],
+			[ portalOn() === true && doc.released === true ? doc.released_at : '', kit.t( 'doc.history-released' ) ],
 			[ doc.reminded_at, kit.t( 'doc.history-reminded' ) ],
 			[ doc.paid_at, kit.t( 'doc.history-paid' ) ],
 			[ doc.signed_at, kit.t( 'doc.history-signed' ) ],
-		].filter( function( entry ) { return typeof entry[0] === 'string' && entry[0] !== '' } );
+		].concat( ( portalOn() === true && Array.isArray( view.answers ) === true ? view.answers : [] ).map( function( answer ) {
+			return [ answer.at, kit.t( HISTORY[answer.kind], answer.name !== '' ? answer.name : answer.email ) ];
+		} ) ).filter( function( entry ) { return typeof entry[0] === 'string' && entry[0] !== '' } );
 
 		entries.sort( function( a, b ) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0 } );
 
@@ -1958,6 +2084,11 @@
 
 		if( files !== null )
 			inner.main.appendChild( files );
+
+		const portal = portalNote( view );
+
+		if( portal !== null )
+			inner.main.appendChild( portal );
 
 		// The reminder that went out stays said: the owner looks here before the next call
 		if( remindedDay( doc ) !== '' )

@@ -1,0 +1,1 @@
+<p class="crm-offer__note crm-offer__note--valid">[[icon:info]]<span>[[/feature/crm-documents/portal-offer/valid]] <time datetime="[[iso]]">[[date]]</time></span></p>

@@ -1,0 +1,1 @@
+<a class="crm-documents__download crm-btn crm-btn--secondary crm-btn--small" href="[[href]]" title="[[/feature/crm-documents/portal-list/download]]">[[icon:download]]<span>[[/feature/crm-documents/portal-list/download]]</span><span class="nino-sr-only"> [[number]]</span></a>

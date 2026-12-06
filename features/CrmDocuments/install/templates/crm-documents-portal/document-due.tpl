@@ -1,0 +1,1 @@
+<span class="crm-documents__due-word">[[/feature/crm-documents/portal-list/due]] </span><time datetime="[[iso]]">[[date]]</time>

@@ -16,8 +16,11 @@ namespace Nino\Modules {
 	use Nino\Modules\Crm\Sequences;
 	use Nino\Modules\Crm\Surface;
 	use Nino\Modules\CrmDocuments\Api;
+	use Nino\Modules\CrmDocuments\Dock;
 	use Nino\Modules\CrmDocuments\Export;
 	use Nino\Modules\CrmDocuments\Hooks;
+	use Nino\Modules\CrmDocuments\Notify;
+	use Nino\Modules\CrmDocuments\Orders;
 	use Nino\Modules\CrmDocuments\Preview;
 	use Nino\Modules\CrmDocuments\Render;
 	use Nino\Modules\CrmDocuments\Rules;
@@ -34,8 +37,9 @@ namespace Nino\Modules {
 	 *											The package docks to the core the way every package does (see Crm): its tables are a schema of its own in the database of the core, its numbers are three sequences of the core, its
 	 *											settings are keys of the settings of the core, its actions are entered at the endpoint, what it holds of a client enters the deletion of the client and the test phase, and the lines of its
 	 *											status are lines of the status of the core. What it needs of the feature Pdf is the one it asks - the templates, the inputs, the render - and what it answers when Pdf asks it - which
-	 *											templates a document names, and which tokens a template may use. The package knows no portal and no Sign: the release of a document to a client, the mails of it, the order of an offer and the
-	 *											request for a signature are the packages that bring them, which enter themselves here and are asked by nobody in this one.
+	 *											templates a document names, and which tokens a template may use. The package knows no Sign: the request for a signature is the package that brings it, which enters itself here and is asked by nobody in this one. The portal it knows where crm-portal is on
+	 *											(see Release, Orders, Notify, and for the customer Dock, Page, Post, Download and Customer: the page /portal/documents with its script and style): the release of a document to the accounts of its client with the mail that tells them, the reminder to pay by mail, and what a customer does with a released document - orders an offer, declines it, reports a payment. Without the
+	 *											portal the three actions of the owner answer 409 crm_documents_portal_off and everything else is as it is: the draft, the PDF, the export.
 	 *
 	 *											On the page /crm the package has its script and its style sheet (Surface/assets): the page Documents - the list, the figures, the settings of the documents, one document and the editor of a draft -, the tab Documents of the card of a client and of
 	 *											a project, what a client owes and what a project holds as facts of those cards, five tiles of the first screen and the line of the test phase. It docks to the places the core declares for a script of a package and to no other.
@@ -81,6 +85,17 @@ namespace Nino\Modules {
 			\Nino\Modules\Crm\Surface\Scripts::addStyle( $appData, 'crm-documents.css', __DIR__. '/Surface/assets/crm-documents.css', [ 'package' => self::KEY ] );
 			\Nino\Modules\Crm\Surface\Scripts::add( $appData, 'crm-documents.js', __DIR__. '/Surface/assets/crm-documents.js', [ 'package' => self::KEY ] );
 			\Nino\Modules\Crm\Surface\Data::add( $appData, [ self::class, 'pageData' ], [ 'package' => self::KEY ] );
+
+			// The part for the portal: the kinds of the records and of the logbook that a customer's act writes, and the words of the mails - only where crm-portal is on
+			if( Crm::featureOn( $appData, 'crm-portal' ) === true ) {
+				Orders::register( $appData );
+				\Nino\Modules\Crm\Mail::addWords( $appData, Notify::WORDS, [ 'package' => self::KEY ] );
+				Dock::enter( $appData );
+				Dock::routes( $appData );
+			}
+
+			// The page of the customers' documents is drawn by a shortcode of the package, whether the portal is on or not (its route is the project's, which keeps it when the portal is switched off or removed): where the portal is not on the route answers as a page that is not there
+			Dock::shortcode( $appData );
 
 			// What Pdf asks of the documents: which templates they name, which tokens a template may use
 			\Nino\Callbacks::registerCallback( $appData, '/pdf/template/uses', [ Templates::class, 'callbackUses' ] );

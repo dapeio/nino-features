@@ -1,0 +1,1 @@
+<p class="crm-order crm-order--done crm-note crm-note--success" data-document="[[id]]">[[icon:circle-check]]<span class="crm-note__text">[[/feature/crm-documents/portal-order/done]] <time datetime="[[iso]]">[[date]]</time> [[/feature/crm-documents/portal-order/by]] <span class="crm-order__who">[[name]]</span>.</span></p>

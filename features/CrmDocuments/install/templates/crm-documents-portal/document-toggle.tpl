@@ -1,0 +1,1 @@
+<span class="crm-table__toggle crm-btn crm-btn--secondary crm-btn--small" title="[[word]]"><span>[[word]]</span><span class="nino-sr-only"> [[number]]</span>[[icon:chevron-down]]</span>

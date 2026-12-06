@@ -1,0 +1,1 @@
+ <span class="crm-documents__new crm-pill crm-pill--success">[[/feature/crm-documents/portal-list/new]]</span>

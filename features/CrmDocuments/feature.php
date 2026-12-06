@@ -25,6 +25,30 @@ return [
 				'en_US' => 'The electronic invoice of a finalised invoice or credit note by its id, for the owner only, as an attachment, checked against its stored hash.',
 				'de_DE' => 'Die E-Rechnung einer festgeschriebenen Rechnung oder Stornorechnung nach ihrer Kennung, nur für den Inhaber, als Anhang, geprüft gegen den gespeicherten Hash.',
 			],
+			'/portal/documents' => [
+				'en_US' => 'The page of the portal where a client reads the documents released to it, downloads them, answers an offer and reports a payment; with the portal off it is a 404.',
+				'de_DE' => 'Die Seite des Portals, auf der ein Kunde seine freigegebenen Belege liest, lädt, ein Angebot beantwortet und eine Zahlung meldet; ohne Portal ein 404.',
+			],
+			'/.crm/documents/pdf/*' => [
+				'en_US' => 'The PDF file of a released document by its id, for the client it belongs to on the host of the portal; every other request is a 404.',
+				'de_DE' => 'Die PDF-Datei eines freigegebenen Belegs nach seiner Kennung, für den Kunden, zu dem er gehört, auf dem Host des Portals; jede andere Anfrage ist ein 404.',
+			],
+			'/.crm/documents/xml/*' => [
+				'en_US' => 'The electronic invoice of a released invoice or credit note by its id, for the client it belongs to on the host of the portal; every other request is a 404.',
+				'de_DE' => 'Die E-Rechnung einer freigegebenen Rechnung oder Gutschrift nach ihrer Kennung, für den Kunden, zu dem sie gehört, auf dem Host des Portals; jede andere Anfrage ist ein 404.',
+			],
+			'/.crm/documents/order' => [
+				'en_US' => 'The order of an offer by a client of the portal, with its optional consents; asks the token, the account, the gate of the portal and the document, in that order.',
+				'de_DE' => 'Die Beauftragung eines Angebots durch einen Kunden des Portals, mit den freiwilligen Einwilligungen; fragt Token, Konto, Gate des Portals und Beleg, in dieser Reihenfolge.',
+			],
+			'/.crm/documents/decline' => [
+				'en_US' => 'The decline of an offer by a client of the portal, with a reason it may give; asks the token, the account, the gate of the portal and the document, in that order.',
+				'de_DE' => 'Die Ablehnung eines Angebots durch einen Kunden des Portals, mit einem Grund, den er nennen kann; fragt Token, Konto, Gate des Portals und Beleg, in dieser Reihenfolge.',
+			],
+			'/.crm/documents/payment' => [
+				'en_US' => 'The report of a payment of an open invoice by a client of the portal; asks the token, the account, the gate of the portal and the document, in that order.',
+				'de_DE' => 'Die Meldung einer Zahlung für eine offene Rechnung durch einen Kunden des Portals; fragt Token, Konto, Gate des Portals und Beleg, in dieser Reihenfolge.',
+			],
 			'/crm/preview/*' => [
 				'en_US' => 'The PDF of a draft as its template would make it now, for the account of the CRM; nothing is stored and no number is taken.',
 				'de_DE' => 'Das PDF eines Entwurfs, wie seine Vorlage es jetzt machte, für das Konto des CRM; nichts wird gespeichert und keine Nummer vergeben.',

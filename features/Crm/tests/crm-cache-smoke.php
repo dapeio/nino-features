@@ -642,7 +642,7 @@ try {
 	/*	The packages of the catalogue: which of their actions read is a list that is fixed here, and a read of each leaves the cache while a write drops it	*/
 	$reads = [
 		'crm-dates' => [ 6, [ 'crm-dates/get', 'crm-dates/list' ] ],
-		'crm-documents' => [ 15, [ 'crm-documents/figures', 'crm-documents/get', 'crm-documents/items', 'crm-documents/list', 'crm-documents/templates' ] ],
+		'crm-documents' => [ 17, [ 'crm-documents/figures', 'crm-documents/get', 'crm-documents/items', 'crm-documents/list', 'crm-documents/templates' ] ],
 		'crm-pdf' => [ 15, [] ],
 		'crm-portal' => [ 13, [ 'crm-portal/accounts', 'crm-portal/activity', 'crm-portal/records', 'crm-portal/unlinked' ] ],
 		'crm-files' => [ 25, [ 'crm-files/list', 'crm-files/overview', 'crm-files/project', 'crm-files/read', 'crm-files/share', 'crm-files/tree', 'crm-files/uploads', 'crm-files/zip' ] ],

@@ -613,6 +613,8 @@ const answers = function( over ) {
 		'crm-documents/credit' : function() { return ok( { document : full( 9, { category : 'credit' } ) } ) },
 		'crm-documents/copy' : function() { return ok( { document : full( 9 ) } ) },
 		'crm-documents/project' : function( data ) { return ok( { document : full( Number( data.id ), { project : data.project } ) } ) },
+		'crm-documents/release' : function( data ) { return ok( { document : full( Number( data.id ), { released : true } ), mailed : data.mail === '1' || data.mail === 'true' ? 1 : 0, download : false } ) },
+		'crm-documents/unrelease' : function( data ) { return ok( { document : full( Number( data.id ), { released : false } ) } ) },
 		'crm-documents/remind' : function( data ) { return ok( { document : full( Number( data.id ) ), mailed : 0, notify : false } ) },
 		'crm-documents/restore-file' : function( data ) { return ok( { document : full( Number( data.id ) ), restored : [ 'R-2026-0003.pdf' ], differs : [] } ) },
 		'crm-documents/figures' : function() { return ok( FIGURES ) },
@@ -677,7 +679,7 @@ const yes = function( w ) {
 	check( 'every member of the kit the script uses is declared by the core: '+ [ ...usedKit ].filter( function( one ) { return kitMembers.has( one ) === false } ).join( ', ' ), [ ...usedKit ].every( function( one ) { return kitMembers.has( one ) } ) );
 	check( 'every member of the object of a page the script uses is declared by the core: '+ [ ...usedPage ].filter( function( one ) { return pageMembers.has( one ) === false } ).join( ', ' ), [ ...usedPage ].every( function( one ) { return pageMembers.has( one ) } ) );
 	check( 'it posts to the actions of the package, to the settings of the core and to three reads of the core, and to no other: '+ ( script.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).filter( function( name, at, list ) { return list.indexOf( name ) === at } ).join( ' ' ),
-		( script.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).filter( function( name, at, list ) { return list.indexOf( name ) === at } ).every( function( name ) { return /^'(crm-documents\/(list|get|save|remove|finalise|state|from-offer|credit|copy|project|figures|templates|remind|restore-file)|crm\/settings-(get|save)|crm-clients\/get|crm-projects\/list)'$/.test( name ) } ) );
+		( script.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).filter( function( name, at, list ) { return list.indexOf( name ) === at } ).every( function( name ) { return /^'(crm-documents\/(list|get|save|remove|finalise|state|from-offer|credit|copy|project|figures|templates|remind|restore-file|release|unrelease)|crm\/settings-(get|save)|crm-clients\/get|crm-projects\/list)'$/.test( name ) } ) );
 	// The cards of the lines of a document: the grid names areas, and a cell with no area of its own is placed after the one before it, which put a price into the first column (measured at 320 and 390 px); the phone is the width
 	// of the core (759 px), not the next pixel
 	check( 'the cells of the card of the lines are each placed in the area of their name, and no rule of the sheet makes the phone one pixel wider than the core does', [ 'num', 'title', 'qty', 'unit', 'price', 'rate', 'amount' ].every( function( name ) {
@@ -832,6 +834,34 @@ const yes = function( w ) {
 	const withPortal = open( { hash : '#documents', packages : { 'crm-documents' : Object.assign( {}, PDF_DATA, { portal : true } ) } } );
 	await settle();
 	check( '...with the portal there is no sentence about what is missing without it', inMain( withPortal, '#documents-portal-note' ).length === 0 );
+
+	// === H. the portal on the card of the owner: release, taking back, what the customers did
+	const PORTAL = { 'crm-documents' : Object.assign( {}, PDF_DATA, { portal : true } ) };
+	const menuOf = function( w ) { return texts_of( inMain( w, '.head [role="menuitem"]' ) ) };
+	const answered = [ { kind : 'order', at : '2026-11-20T10:00:00Z', name : 'Anna', email : 'a@example.com', reason : '' }, { kind : 'decline', at : '2026-11-21T10:00:00Z', name : 'Anna', email : 'a@example.com', reason : '<b>too dear</b>' } ];
+	const offPortal = open( { hash : '#document-3' } );
+	await settle();
+	check( 'without the portal the card has no release, no taking back, no mail reminder and no note of the portal', menuOf( offPortal ).indexOf( texts['doc.menu-release'] ) === -1 && menuOf( offPortal ).indexOf( texts['doc.menu-unrelease'] ) === -1 && menuOf( offPortal ).indexOf( texts['doc.menu-remind-mail'] ) === -1 && inMain( offPortal, '#portal-block' ).length === 0 );
+	const onPortal = open( { hash : '#document-3', packages : PORTAL } );
+	await settle();
+	check( '...with the portal a finalised document that is not released has the release in its menu, and none of the taking back', menuOf( onPortal ).indexOf( texts['doc.menu-release'] ) > -1 && menuOf( onPortal ).indexOf( texts['doc.menu-unrelease'] ) === -1 );
+	const releaser = inMain( onPortal, '.head [role="menuitem"]' ).filter( function( one ) { return textOf( one ) === texts['doc.menu-release'] } )[0];
+	click( onPortal, releaser );
+	await settle();
+
+	check( '...the release asks first, with the mail ticked, and posts mail, download and note', onPortal.dialogs.length === 1 && all( onPortal.dialogs[0], 'input' ).length === 2 && all( onPortal.dialogs[0], 'textarea' ).length === 1 );
+	yes( onPortal );
+	await settle();
+	check( '...the post names the document and what was asked', onPortal.all( 'crm-documents/release' ).length === 1 && onPortal.last( 'crm-documents/release' ).data.id === '3' && [ '1', 'true', true ].includes( onPortal.last( 'crm-documents/release' ).data.mail ) );
+	const released = open( { hash : '#document-3', packages : PORTAL, answers : answers( { 'crm-documents/get' : function() { return [ 200, getBody( 3, { document : { released : true, released_at : '2026-11-19T09:00:00Z', release_note : '<i>Thanks</i>' }, answers : answered } ) ] } } ) } );
+	await settle();
+	check( 'a released document has the taking back and the mail reminder in its menu, and the note says what the customers did, as text', menuOf( released ).indexOf( texts['doc.menu-unrelease'] ) > -1 && menuOf( released ).indexOf( texts['doc.menu-release'] ) === -1 && menuOf( released ).indexOf( texts['doc.menu-remind-mail'] ) > -1
+		&& inMain( released, '#portal-block' ).length === 1 && hasText( inMain( released, '#portal-block' )[0], '<b>too dear</b>' ) && inMain( released, '#portal-block b' ).length === 0 && hasText( inMain( released, '#portal-block' )[0], '<i>Thanks</i>' ) && inMain( released, '#portal-block i' ).length === 0 );
+	click( released, inMain( released, '.head [role="menuitem"]' ).filter( function( one ) { return textOf( one ) === texts['doc.menu-unrelease'] } )[0] );
+	await settle();
+	yes( released );
+	await settle();
+	check( '...taking back asks first and posts the id of the document', released.all( 'crm-documents/unrelease' ).length === 1 && released.last( 'crm-documents/unrelease' ).data.id === '3' );
 
 	// the choice and the steps it runs
 	const picks = inMain( w, 'input[data-pick]' );

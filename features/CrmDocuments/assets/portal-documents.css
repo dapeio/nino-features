@@ -1,0 +1,625 @@
+/**
+ *	Crm - Documents in the portal
+ *	portal-documents.css		The style sheet of the documents for the portal, in the bundle /.cache/crm-portal.css: the list of the documents (a table from 64rem, a stack of cards below it), the offer with its lines and sums, the order and the decline, the way to pay and the report of a payment.
+ *														It names the tokens of the portal (--crm-*, and --brand-* through the cards) and no colour of its own; it holds from 320px, and at 200% zoom - where the width is 640px or less - it is the stack of cards.
+ */
+
+/*	The page	*/
+
+.crm-documents {
+	min-width: 0;
+	margin: 0 0 var(--crm-7);
+}
+
+.crm-documents__count {
+	margin: 0 0 var(--crm-2);
+	color: var(--crm-ink-3);
+	font-size: var(--crm-text-xs);
+	font-weight: 600;
+}
+
+.crm-documents .crm-filter__project {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+}
+
+.crm-filter__select {
+	min-height: var(--crm-touch);
+	max-width: 100%;
+	padding: 0 var(--crm-3);
+	border: 1px solid var(--crm-line-strong);
+	border-radius: var(--crm-radius-s);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	font-family: inherit;
+	font-size: var(--crm-text-s);
+}
+
+.crm-filter__select:focus-visible,
+.crm-decline__input:focus-visible {
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 2px;
+}
+
+/*	The list: a card with a row to a document; below 64rem the head is gone and a row is a stack	*/
+
+.crm-table {
+	overflow: hidden;
+	padding: 0;
+	min-width: 0;
+}
+
+.crm-table__body {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.crm-table__head {
+	display: none;
+}
+
+.crm-table__row {
+	min-width: 0;
+	padding: var(--crm-3) var(--crm-4);
+	border-top: 1px solid var(--crm-line);
+}
+
+.crm-table__row:first-child,
+.crm-table__head + .crm-table__row {
+	border-top: 0;
+}
+
+.crm-table__row[hidden] {
+	display: none;
+}
+
+.crm-table__line {
+	display: grid;
+	gap: var(--crm-2) var(--crm-4);
+	min-width: 0;
+}
+
+.crm-documents__fold > .crm-fold__summary {
+	cursor: pointer;
+}
+
+.crm-documents__fold > .crm-fold__summary:focus-visible {
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 2px;
+}
+
+.crm-documents__doc {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--crm-3);
+	min-width: 0;
+}
+
+.crm-documents__icon {
+	flex: none;
+	color: var(--crm-ink-3);
+}
+
+.crm-documents__text {
+	display: grid;
+	gap: .125rem;
+	min-width: 0;
+}
+
+.crm-documents__heading {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-2);
+	min-width: 0;
+}
+
+.crm-documents__title {
+	min-width: 0;
+	color: var(--crm-ink);
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+.crm-documents__kind,
+.crm-documents__date,
+.crm-documents__due,
+.crm-documents__project {
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+}
+
+.crm-documents__category {
+	margin-right: var(--crm-2);
+}
+
+.crm-documents__due-none {
+	color: var(--crm-ink-3);
+}
+
+.crm-documents__project {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.crm-documents__amount {
+	color: var(--crm-ink);
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+}
+
+.crm-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--crm-1) var(--crm-4);
+	min-width: 0;
+}
+
+.crm-documents__links,
+.crm-table__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-2);
+}
+
+.crm-table__toggle {
+	pointer-events: none;
+}
+
+.crm-fold[open] > .crm-fold__summary .crm-table__toggle .crm-icon--chevron-down {
+	transform: rotate(180deg);
+}
+
+.crm-fold__body {
+	display: grid;
+	gap: var(--crm-3);
+	min-width: 0;
+}
+
+@media (min-width: 64rem) {
+
+	.crm-table {
+		--crm-columns: minmax( 0, 3fr ) minmax( 0, 1.4fr ) 6.5rem 6.5rem minmax( 0, 1.2fr ) 7.5rem 16rem;
+	}
+
+	.crm-table--project {
+		--crm-columns: minmax( 0, 3fr ) 6.5rem 6.5rem minmax( 0, 1.2fr ) 7.5rem 16rem;
+	}
+
+	.crm-table__head,
+	.crm-table__line {
+		grid-template-columns: var(--crm-columns);
+		align-items: center;
+	}
+
+	.crm-table__head {
+		display: grid;
+		gap: var(--crm-4);
+		margin: 0;
+		padding: var(--crm-2) var(--crm-4);
+		border-bottom: 1px solid var(--crm-line);
+		background-color: var(--crm-surface-2);
+		color: var(--crm-ink-3);
+		font-size: var(--crm-text-xs);
+		font-weight: 600;
+	}
+
+	.crm-table__head::after {
+		content: "";
+	}
+
+	.crm-table__num {
+		text-align: right;
+	}
+
+	.crm-facts {
+		display: contents;
+	}
+
+	.crm-table__actions {
+		justify-content: flex-end;
+	}
+}
+
+/*	The offer: the lines, the sums, the note, the order	*/
+
+.crm-offer {
+	min-width: 0;
+	padding: var(--crm-4);
+}
+
+.crm-offer__body {
+	display: grid;
+	gap: var(--crm-4);
+	min-width: 0;
+}
+
+.crm-offer__lines {
+	display: grid;
+	gap: var(--crm-3);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.crm-offer__line {
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr ) auto;
+	gap: var(--crm-1) var(--crm-3);
+	padding-bottom: var(--crm-3);
+	border-bottom: 1px solid var(--crm-line);
+}
+
+.crm-offer__line:last-child {
+	padding-bottom: 0;
+	border-bottom: 0;
+}
+
+.crm-offer__line-title {
+	color: var(--crm-ink);
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.crm-offer__line-amount {
+	color: var(--crm-ink);
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	text-align: right;
+}
+
+.crm-offer__line-description,
+.crm-offer__line-meta {
+	grid-column: 1 / -1;
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+}
+
+.crm-offer__line-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 var(--crm-3);
+	white-space: normal;
+}
+
+.crm-offer__sums {
+	display: grid;
+	gap: var(--crm-1);
+	margin: 0;
+	padding: 0;
+}
+
+.crm-offer__sum {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--crm-3);
+	color: var(--crm-ink-2);
+	font-variant-numeric: tabular-nums;
+}
+
+.crm-offer__sum dt,
+.crm-offer__sum dd {
+	margin: 0;
+}
+
+.crm-offer__sum--gross {
+	padding-top: var(--crm-2);
+	border-top: 1px solid var(--crm-line-strong);
+	color: var(--crm-ink);
+	font-weight: 700;
+}
+
+.crm-offer__note {
+	margin: 0;
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+}
+
+/*	The order and the decline	*/
+
+.crm-order {
+	min-width: 0;
+}
+
+.crm-order--form {
+	display: grid;
+	gap: var(--crm-2);
+	padding: var(--crm-4);
+}
+
+.crm-order__field {
+	margin: 0;
+}
+
+.crm-order__check {
+	align-items: flex-start;
+}
+
+.crm-order__sentence {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.crm-order__optional {
+	margin-right: var(--crm-1);
+}
+
+.crm-order__purpose,
+.crm-order__who {
+	font-weight: 600;
+}
+
+.crm-order__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--crm-2);
+	margin: var(--crm-2) 0 0;
+}
+
+.crm-order__ways {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: var(--crm-2);
+}
+
+.crm-decline {
+	min-width: 0;
+}
+
+.crm-decline__summary {
+	display: inline-flex;
+	cursor: pointer;
+}
+
+.crm-decline__form {
+	display: grid;
+	gap: var(--crm-2);
+	margin-top: var(--crm-2);
+	padding: var(--crm-4);
+}
+
+.crm-decline__field {
+	display: grid;
+	gap: var(--crm-1);
+	margin: 0;
+}
+
+.crm-decline__input {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+	padding: var(--crm-2) var(--crm-3);
+	border: 1px solid var(--crm-line-strong);
+	border-radius: var(--crm-radius-s);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	font-family: inherit;
+	font-size: var(--crm-text-s);
+	resize: vertical;
+}
+
+.crm-note__text {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/*	The way to pay and the report of a payment	*/
+
+.crm-pay {
+	display: grid;
+	gap: var(--crm-3);
+	margin: 0;
+	padding: var(--crm-4);
+}
+
+.crm-pay__fact {
+	display: grid;
+	gap: var(--crm-1);
+	min-width: 0;
+}
+
+.crm-pay__fact dt {
+	color: var(--crm-ink-3);
+	font-size: var(--crm-text-xs);
+	font-weight: 600;
+}
+
+.crm-pay__fact dd {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-2);
+	min-width: 0;
+	margin: 0;
+	color: var(--crm-ink);
+}
+
+.crm-pay__value,
+.crm-pay__number {
+	min-width: 0;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.crm-pay__fact--amount dd {
+	font-size: var(--crm-text-l);
+	font-weight: 700;
+}
+
+.crm-pay__hint,
+.crm-pay__copied,
+.crm-pay-notice__hint {
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+}
+
+.crm-pay__copy[hidden] {
+	display: none;
+}
+
+.crm-pay-notice {
+	display: grid;
+	gap: var(--crm-2);
+	margin-top: var(--crm-3);
+	padding: var(--crm-4);
+}
+
+.crm-pay-notice__hint {
+	margin: 0;
+}
+
+/*	The start page of the portal: a row of the documents that wait	*/
+
+.crm-documents__start-row a {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: var(--crm-1) var(--crm-3);
+	min-height: var(--crm-touch);
+	align-items: center;
+	color: var(--crm-ink);
+	text-decoration: none;
+}
+
+.crm-documents__start-title {
+	min-width: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.crm-documents__start-meta {
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+}
+
+/*	The tab of a project	*/
+
+.crm-documents--tab .crm-table {
+	margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.crm-documents .crm-fold__summary .crm-icon--chevron-down {
+		transition: none;
+	}
+}
+
+/*	What the templates name and the rules above do not: the own names of the page with the little they need, and the classes of the portal's own sheet, which the page uses as the portal draws them
+	(a button, a card, a pill, a note, a field, a tick box, the pills of the filter, a cell of the table) and which are only set into their place here: a box that may shrink, and no more	*/
+
+.crm-documents__list {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.crm-documents__row,
+.crm-documents__line,
+.crm-documents__state,
+.crm-documents__start,
+.crm-table__cell,
+.crm-table__fold {
+	min-width: 0;
+}
+
+.crm-documents__state {
+	display: flex;
+	align-items: center;
+}
+
+.crm-documents__number {
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	font-variant-numeric: tabular-nums;
+}
+
+.crm-documents__new {
+	flex: none;
+}
+
+.crm-documents__due-word,
+.crm-documents__project--none {
+	color: var(--crm-ink-3);
+}
+
+.crm-documents__download,
+.crm-documents__xml {
+	flex: none;
+	max-width: 100%;
+}
+
+.crm-btn,
+.crm-btn--primary,
+.crm-btn--secondary,
+.crm-btn--ghost,
+.crm-btn--small {
+	box-sizing: border-box;
+}
+
+.crm-card,
+.crm-card--nested,
+.crm-note,
+.crm-note--muted,
+.crm-note--success,
+.crm-pill,
+.crm-pill--muted,
+.crm-pill--success,
+.crm-check,
+.crm-field,
+.crm-field__input,
+.crm-field__label,
+.crm-filter,
+.crm-filter__pill {
+	box-sizing: border-box;
+	min-width: 0;
+}
+
+.crm-offer--bare,
+.crm-order--consent,
+.crm-order--declined,
+.crm-order--done,
+.crm-order__group,
+.crm-order__state,
+.crm-order__text,
+.crm-order__field--consent,
+.crm-pay-notice--done {
+	min-width: 0;
+}
+
+.crm-order__question {
+	max-width: 100%;
+}
+
+.crm-offer__note--valid {
+	color: var(--crm-ink-2);
+}
+
+.crm-offer__line-qty,
+.crm-offer__line-price,
+.crm-offer__line-rate {
+	font-variant-numeric: tabular-nums;
+}
+
+.crm-pay__fact--iban,
+.crm-pay__fact--paypal,
+.crm-pay__fact--purpose {
+	min-width: 0;
+}
+
+.crm-pay__paypal {
+	max-width: 100%;
+	white-space: normal;
+}
+
+.crm-documents--empty {
+	margin-bottom: 0;
+}
