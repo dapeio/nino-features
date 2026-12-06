@@ -1,0 +1,1 @@
+<span data-ws="[[role]]">[[text]]</span>

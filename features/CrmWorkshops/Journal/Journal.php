@@ -115,5 +115,60 @@ namespace Nino\Modules\CrmWorkshops {
 
 			return $made === false ? '' : $made->format( 'Y-m-d' );
 		}
+
+		/**
+		 *	Keep the proof of the privacy policy a person agreed to in the sign-up with the client, as a record of the portal's kind (the key of this package as its origin, the uid of the sign-up as its reference):
+		 *	the text that was shown, the name and the address, the time, the address and the browser. Written after the sign-up is finished - the client is known only then - and not where the client has
+		 *	taken note of that very text already, or where the text of the portal is not the one the person saw
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$registration	The finished registration: client_id, privacy_hash and privacy_at, ip, agent
+		 *	@param		bool			$report				Whether a failure is said in the log and the activity log
+		 *
+		 *	@return 	string										'' when nothing was to do or the proof is kept; else why not
+		 */
+		public static function privacy( array &$appData, array $registration, bool $report = true ): string {
+
+			$hash = (string) ( $registration['privacy_hash'] ?? '' );
+			$client = $registration['client_id'] ?? null;
+
+			if( $hash === '' || is_int( $client ) === false || \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === false )
+				return '';
+
+			$text = \Nino\Modules\CrmPortal\Privacy::text( $appData );
+			$why = '';
+
+			if( $text === '' || hash_equals( \Nino\Modules\CrmPortal\Privacy::hash( $text ), $hash ) === false )
+				$why = 'the text is not the one that was shown';
+			else if( \Nino\Modules\CrmPortal\Privacy::agreed( $appData, $client ) === true )
+				return '';
+
+			if( $why === '' ) {
+
+				try {
+					$made = \Nino\Modules\Crm\Records::add( $appData, [
+						'kind' => \Nino\Modules\CrmPortal\Privacy::KIND, 'client_id' => $client, 'origin' => \Nino\Modules\CrmWorkshops::KEY, 'source' => 'crm-portal', 'ref' => (string) $registration['uid'], 'shown' => $text,
+						'at' => gmdate( 'Y-m-d\\TH:i:s\\Z', (int) $registration['privacy_at'] ), 'member' => [ 'email' => (string) $registration['email'], 'name' => Persons::line( (string) $registration['name'] !== '' ? (string) $registration['name'] : (string) ( Persons::byId( $appData, $client )['label'] ?? '' ) ) ],
+						'ip' => (string) $registration['ip'], 'agent' => (string) $registration['agent'],
+					] );
+					$why = is_string( $made ) === true ? 'the CRM refused it ('. $made. ')' : '';
+				}
+				catch( \PDOException $e ) {
+					$why = 'the CRM could not be written ('. $e->getMessage(). ')';
+				}
+
+				if( $why === '' )
+					return '';
+			}
+
+			if( $report === true ) {
+
+				$said = 'The proof of the privacy policy of the sign-up '. (string) $registration['uid']. ' could not be kept in the CRM: '. $why;
+				trigger_error( 'Workshops: '. $said, E_USER_WARNING );
+				\Nino\Modules\Crm\Api::record( $appData, $said );
+			}
+
+			return $why;
+		}
 	}
 }

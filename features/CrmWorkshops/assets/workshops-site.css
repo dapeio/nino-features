@@ -1,0 +1,423 @@
+/**
+ *	Nino - Workshops
+ *	workshops-site.css	What the public page of an event needs: the banner and the title, the list of the facts, the text of the event, and the forms of the sign-up (the address, the second step, the state
+ *											with its cancellation). Entered into the style sheet of the portal (Slots::style()), which the head of the portal links - never rendered through the fill/shortcode engine, so nothing in here is a textfill.
+ *
+ *											The page is a page of the portal without its door: the template page-workshops-card puts the head and the foot of the portal around the parts of the event. This file draws what lies in the page:
+ *											the head, the facts, the text and the forms, all in one column - the width of the column is one property, --workshops-column. The roles are the portal's (--crm-surface, --crm-ink, --crm-line ...), each
+ *											with the roles of the brand (--brand-*) and of the page (--page-*) behind it, never a colour of its own but the three tones of a state the portal has no role for in the form needed here. The defaults
+ *											of the feature's own properties stand in :where(), which has no specificity: the bundle may list this file after the style sheet of the project, and a default in a bare :root would win over a line of it that moves a
+ *											property by order. A project moves them in its own stylesheet.
+ *
+ *											The targets of the forms are 44 pixels high (the phone), the text is never smaller than the text of the page, a line of text never runs past the screen, and the honeypot is out of sight and out of
+ *											reach, which is all it is for.
+ */
+
+:where(:root) {
+	--workshops-column: 34rem;
+	--workshops-space: calc( var(--page-space-2) * 1.5 );
+	--workshops-corners: var(--crm-radius-s, var(--page-radius));
+	--workshops-target: 2.75rem;
+	--workshops-surface: var(--crm-surface, light-dark( var(--brand-ground), var(--brand-ground-alt) ));
+	--workshops-raised: light-dark( var(--crm-surface, var(--brand-ground)), var(--crm-surface-2, var(--brand-ground-alt)) );
+	--workshops-ink: var(--crm-ink, var(--brand-ink));
+	--workshops-ink-soft: var(--crm-ink-2, color-mix( in srgb, var(--brand-ink) 80%, var(--brand-ground) ));
+	--workshops-line: var(--crm-line, color-mix( in srgb, var(--brand-ink) 18%, var(--brand-ground) ));
+	--workshops-field-line: color-mix( in srgb, var(--workshops-ink) 52%, var(--workshops-surface) );
+	--workshops-brand: var(--crm-brand, var(--brand-accent));
+	--workshops-brand-hover: var(--crm-brand-hover, var(--brand-accent));
+	--workshops-brand-on: var(--crm-brand-on, var(--brand-on-accent));
+	--workshops-link: var(--crm-link, var(--brand-accent));
+	--workshops-focus: var(--crm-focus, var(--brand-accent));
+	--workshops-tone-info: var(--crm-info, var(--brand-accent));
+	--workshops-tone-success: var(--crm-success, light-dark( #166a33, #5fd38a ));
+	--workshops-tone-warning: var(--crm-warning, light-dark( #8a5600, #f0b84a ));
+	--workshops-tone-error: var(--crm-danger-ink, light-dark( #b3261e, #ff8f86 ));
+}
+
+/*	One column: the head, the facts, the text and the forms are as wide as one another and no wider than the column; the gutter of the page keeps the text from the edge of the screen. What lies in the column of an event is read from the start,
+	the title of the head stays at the middle	*/
+[data-ws~="head"],
+[data-ws~="facts"],
+[data-ws~="text"],
+[data-ws~="form"] {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: var(--workshops-column);
+	min-width: 0;
+	margin-inline: auto;
+	padding-inline: var(--page-gutter);
+	padding-block: var(--page-space-2);
+	text-align: start;
+	overflow-wrap: anywhere;
+}
+
+/*	The sentence of an event that takes no sign-up (cancelled, closed, over) is the only part that lies in the page by itself: it keeps the column too	*/
+[data-ws~="page"] > [data-ws~="note"] {
+	box-sizing: border-box;
+	max-width: min( calc( var(--workshops-column) - 2 * var(--page-gutter) ), calc( 100% - 2 * var(--page-gutter) ) );
+	margin-inline: auto;
+}
+
+/*	The head: the banner is 21:9, as the images are cut, and keeps its room while it loads	*/
+[data-ws~="head"] {
+	display: grid;
+	gap: var(--page-space-2);
+}
+
+[data-ws~="banner"] {
+	margin: 0 0 var(--page-space-1);
+	border-radius: var(--workshops-corners);
+	overflow: hidden;
+	aspect-ratio: 21 / 9;
+	background-color: var(--workshops-line);
+}
+
+[data-ws~="banner__img"] {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+[data-ws~="head__title"] {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+[data-ws~="badge"] {
+	justify-self: center;
+	margin: 0;
+	padding: calc( var(--page-space-1) / 2 ) var(--page-space-2);
+	border: 1px solid var(--workshops-line);
+	border-radius: 999px;
+	background-color: color-mix( in srgb, var(--workshops-tone-warning) 20%, var(--workshops-surface) );
+	color: var(--workshops-ink);
+	font-weight: 600;
+}
+
+[data-ws~="badge--cancelled"] {
+	background-color: color-mix( in srgb, var(--workshops-tone-error) 20%, var(--workshops-surface) );
+}
+
+[data-ws~="badge--closed"] {
+	background-color: color-mix( in srgb, var(--workshops-line) 40%, var(--workshops-surface) );
+}
+
+/*	The facts: a label and its value, side by side where there is room and one above the other where there is not	*/
+[data-ws~="facts__list"] {
+	margin: 0;
+	padding: var(--workshops-space);
+	display: grid;
+	gap: var(--page-space-2);
+	border: 1px solid var(--workshops-line);
+	border-radius: var(--workshops-corners);
+}
+
+[data-ws~="facts__row"] {
+	display: grid;
+	gap: calc( var(--page-space-1) / 2 );
+	min-width: 0;
+}
+
+[data-ws~="facts__label"] {
+	font-weight: 600;
+}
+
+[data-ws~="facts__value"] {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+[data-ws~="facts__zone"],
+[data-ws~="facts__note"] {
+	font-size: 0.875em;
+	opacity: 0.85;
+}
+
+@media ( max-width: 30rem ) {
+
+	[data-ws~="facts__list"] {
+		padding: var(--page-space-2);
+	}
+}
+
+@media ( min-width: 40rem ) {
+
+	[data-ws~="facts__row"] {
+		grid-template-columns: 10rem 1fr;
+		gap: var(--page-space-2);
+	}
+}
+
+/*	The text of the event: plain paragraphs the owner wrote	*/
+[data-ws~="text"] {
+	display: grid;
+	gap: var(--page-space-3);
+}
+
+[data-ws~="text__heading"] {
+	margin: 0 0 var(--page-space-1);
+}
+
+[data-ws~="text__body"] p {
+	margin: 0 0 var(--page-space-2);
+	overflow-wrap: anywhere;
+}
+
+[data-ws~="text__body"] p:last-child {
+	margin-bottom: 0;
+}
+
+/*	The forms: a form is a part of the page with a line above, no box of its own	*/
+[data-ws~="form"] {
+	padding-top: var(--workshops-space);
+	border-top: 1px solid var(--workshops-line);
+	color: var(--workshops-ink);
+	display: grid;
+	gap: var(--page-space-2);
+}
+
+[data-ws~="form__title"],
+[data-ws~="form__subtitle"],
+[data-ws~="agree__heading"] {
+	margin: 0;
+}
+
+[data-ws~="form__lead"],
+[data-ws~="form__other"] {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+[data-ws~="form__form"] {
+	display: grid;
+	gap: var(--page-space-2);
+}
+
+[data-ws~="form__fields"] {
+	display: grid;
+	gap: var(--page-space-2);
+}
+
+[data-ws~="field"] {
+	display: grid;
+	gap: calc( var(--page-space-1) / 2 );
+	min-width: 0;
+}
+
+[data-ws~="field__label"] {
+	display: block;
+	font-weight: 600;
+}
+
+[data-ws~="field__input"] {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: var(--workshops-target);
+	margin: 0;
+	padding: 0 var(--page-space-2);
+	border: 1px solid var(--workshops-field-line);
+	border-radius: var(--workshops-corners);
+	background-color: var(--workshops-raised);
+	color: var(--workshops-ink);
+	font: inherit;
+}
+
+[data-ws~="field__error"] {
+	margin: 0;
+	color: color-mix( in srgb, var(--workshops-tone-error) 55%, var(--workshops-ink) );
+	font-weight: 600;
+}
+
+[data-ws~="field__input"][aria-invalid="true"] {
+	border-color: var(--workshops-tone-error);
+}
+
+[data-ws~="form__submit"] {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	min-height: var(--workshops-target);
+	justify-self: start;
+	padding: 0 var(--page-space-3);
+	border: 1px solid var(--workshops-brand);
+	border-radius: var(--workshops-corners);
+	background-color: var(--workshops-brand);
+	color: var(--workshops-brand-on);
+	font: inherit;
+	font-weight: 600;
+	text-transform: none;
+	cursor: pointer;
+}
+
+[data-ws~="form__submit"]:focus-visible {
+	border-color: var(--workshops-brand-hover);
+	background-color: var(--workshops-brand-hover);
+}
+
+@media ( hover: hover ) {
+
+	[data-ws~="form__submit"]:hover {
+		border-color: var(--workshops-brand-hover);
+		background-color: var(--workshops-brand-hover);
+	}
+}
+
+@media ( max-width: 40rem ) {
+
+	[data-ws~="form__submit"] {
+		justify-self: stretch;
+	}
+}
+
+/*	A sentence that tells something: the left edge says what kind, the words do as well, so the kind is never only a colour	*/
+[data-ws~="note"] {
+	margin: 0;
+	padding: var(--page-space-2);
+	border-inline-start: 4px solid var(--workshops-tone-info);
+	border-radius: 0 var(--workshops-corners) var(--workshops-corners) 0;
+	background-color: color-mix( in srgb, var(--workshops-tone-info) 12%, var(--workshops-surface) );
+	color: var(--workshops-ink);
+	overflow-wrap: anywhere;
+}
+
+[data-ws~="note--success"] {
+	border-inline-start-color: var(--workshops-tone-success);
+	background-color: color-mix( in srgb, var(--workshops-tone-success) 14%, var(--workshops-surface) );
+}
+
+[data-ws~="note--warning"] {
+	border-inline-start-color: var(--workshops-tone-warning);
+	background-color: color-mix( in srgb, var(--workshops-tone-warning) 18%, var(--workshops-surface) );
+}
+
+[data-ws~="note--error"] {
+	border-inline-start-color: var(--workshops-tone-error);
+	background-color: color-mix( in srgb, var(--workshops-tone-error) 14%, var(--workshops-surface) );
+}
+
+/*	The box that agrees to a text: the text opens under its summary, the box is as large as a target	*/
+[data-ws~="agree"] {
+	display: grid;
+	gap: var(--page-space-1);
+}
+
+[data-ws~="agree__details"] summary {
+	display: flex;
+	align-items: center;
+	min-height: var(--workshops-target);
+	cursor: pointer;
+}
+
+[data-ws~="agree__text"] {
+	padding: var(--page-space-2);
+	border: 1px solid var(--workshops-line);
+	border-radius: var(--workshops-corners);
+	max-height: 16rem;
+	overflow: auto;
+}
+
+[data-ws~="agree__text"] p {
+	margin: 0 0 var(--page-space-2);
+	overflow-wrap: anywhere;
+}
+
+[data-ws~="agree__text"] p:last-child {
+	margin-bottom: 0;
+}
+
+[data-ws~="check"] {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--page-space-2);
+	min-height: var(--workshops-target);
+	padding-block: calc( var(--page-space-1) / 2 );
+	cursor: pointer;
+}
+
+[data-ws~="check"] input {
+	flex: none;
+	width: 1.5rem;
+	height: 1.5rem;
+	margin: calc( ( var(--workshops-target) - 1.5rem ) / 2 - 0.25rem ) 0 0;
+}
+
+/*	The state of a sign-up and the cancellation under it	*/
+[data-ws~="form--status"] [data-ws~="form__form--cancel"] {
+	padding-top: var(--page-space-2);
+	border-top: 1px solid var(--workshops-line);
+}
+
+[data-ws~="form__submit--cancel"],
+[data-ws~="form__submit--cancel"]:focus-visible,
+[data-ws~="form__submit--cancel"]:hover {
+	background-color: transparent;
+	border-color: var(--workshops-tone-error);
+	color: var(--workshops-ink);
+}
+
+[data-ws~="form"] a {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--workshops-target);
+	padding-block: calc( var(--page-space-1) / 2 );
+	color: var(--workshops-link);
+}
+
+/*	The honeypot: out of sight and out of the order of the tab key, not display:none, which a robot reads	*/
+[data-ws~="trap"] {
+	position: absolute;
+	left: -10000px;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+
+[data-ws~="page"] :focus-visible {
+	outline: 2px solid var(--workshops-focus);
+	outline-offset: 2px;
+}
+
+/*	The summary of a text that opens says so: a chevron that turns, the target as high as the controls	*/
+[data-ws~="agree__details"] summary {
+	list-style: none;
+	gap: var(--page-space-1);
+}
+
+[data-ws~="agree__details"] summary::-webkit-details-marker {
+	display: none;
+}
+
+[data-ws~="agree__details"] summary::before {
+	content: "";
+	flex: none;
+	width: 0.5em;
+	height: 0.5em;
+	border-inline-end: 2px solid currentColor;
+	border-block-end: 2px solid currentColor;
+	transform: rotate( -45deg );
+	transition: transform 0.15s;
+}
+
+[data-ws~="agree__details"][open] summary::before {
+	transform: rotate( 45deg );
+}
+
+[data-ws~="agree__details"] summary {
+	text-decoration: underline;
+}
+
+/*	The words only a screen reader reads	*/
+[data-ws~="sr"] {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset( 50% );
+	white-space: nowrap;
+	border: 0;
+}

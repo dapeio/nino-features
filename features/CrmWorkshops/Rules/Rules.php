@@ -339,6 +339,18 @@ namespace Nino\Modules\CrmWorkshops {
 		}
 
 		/**
+		 *	The hash of a text that a person was shown: what a sign-up keeps beside it and what the form carries to be compared by, so that a text that changed meanwhile is not agreed to
+		 *
+		 *	@param		string		$text
+		 *
+		 *	@return 	string										64 hexadecimal characters
+		 */
+		public static function hash( string $text ): string {
+
+			return hash( 'sha256', $text );
+		}
+
+		/**
 		 *	An address as a person types it into the first step: trimmed, ASCII, one @ and a domain, nothing a header line, a fill or a shortcode could be made of. The domain of an
 		 *	address in a script other than ASCII is written as punycode, as a mail server reads it; a local part that is not ASCII is refused. Two spellings that differ in case alone
 		 *	are one address (key), a "+" tag is a part of the address

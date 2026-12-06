@@ -23,8 +23,10 @@ namespace Nino\Modules\CrmWorkshops {
 	 *										The key of a mail is crm-workshops/<kind>-<uid of the registration>-<its updated_at>: the same press twice is the same mail, and the next thing that happens to the person - another seat, another
 	 *										state - is a mail of its own. The message of the owner has its own key (Messages::key()).
 	 *
-	 *										This part of the package has no public page, and so no link to put in a mail: the mails are the ones without the button and the address of a page. The mails that lead a person to a page of the
-	 *										portal - the link that finishes a sign-up, the state, the button of the others - are the ones of the public side of the feature, and are the kind of the visitor (CLIENT) when it comes.
+	 *										The mails of the owner have no link: they are the ones without the button and the address of a page. The mails that lead a person to the public page of an event - the link that finishes
+	 *										a sign-up (link), the state of a sign-up the address of which was typed in a second time (status), and the confirmed, waiting, promoted and cancelled of what the person does on that page - are
+	 *										set off by the visitor and are of the kind CLIENT: the option token says the mail has the link (the address of the page of the link, or of the event where the token is '' - cancelled), and
+	 *										the template of that mail is crm-workshops-<kind>-button. The mail of the first step carries an expiry as long as the link (Registrations::PENDING_TTL).
 	 *
 	 *										The language of a mail is the language of the page the person signed up on, kept with the registration: a person that moves up and an owner that cancels write in it, whatever language the request
 	 *										that triggers the mail is in. A language the site does not have is the native language.
@@ -45,7 +47,10 @@ namespace Nino\Modules\CrmWorkshops {
 		public const string PREFIX = 'crm-workshops-';
 
 		// The mails, and the key of the words their templates and subjects hold
-		public const array KINDS = [ 'confirmed', 'waiting', 'promoted', 'cancelled', 'message' ];
+		public const array KINDS = [ 'link', 'status', 'confirmed', 'waiting', 'promoted', 'cancelled', 'message' ];
+		// The kinds that have a mail with the link to the page of the event as well (the kinds link and status are nothing without it, and have no other mail)
+		private const array WITH_LINK = [ 'confirmed', 'waiting', 'promoted', 'cancelled' ];
+		private const string BUTTON = '-button';
 		public const string WORDS = '/feature/crm-workshops/mail/';
 
 		// The facts of an event a mail lists, each a row of crm-workshops-facts.tpl with the word label-<fact>
@@ -55,36 +60,30 @@ namespace Nino\Modules\CrmWorkshops {
 		private const string BREAK = '[[line]]<br>';
 
 		/**
-		 *	The mail of a kind to a registration, built and handed to the outbox as a mail of the owner
+		 *	The mail of a kind to a registration, built and handed to the outbox: a mail of the owner (the default) or, with $class, one a visitor set off
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$kind					One of KINDS
 		 *	@param		array 		$event				A row of workshop_events
 		 *	@param		array 		$registration	A row of workshop_registrations
-		 *	@param		array 		$options			by: who gave the seat back (cancelled: participant or owner); subject and text: what the owner wrote (message)
+		 *	@param		array 		$options			by: who gave the seat back (cancelled: participant or owner); subject and text: what the owner wrote (message); token: the token of the link the mail carries, '' for the page of the event
 		 *	@param		string		$key					The key of the mail in the outbox; '' for the key of the kind and the registration
+		 *	@param		string		$class				The kind of the mail of the kernel: \Nino\Mail::OWNER for what the owner does in the CRM, \Nino\Mail::CLIENT for what a visitor does
 		 *
 		 *	@return 	array											[ 'queued' => bool, 'id' => the id of the outbox, 'reason' => '' or why not, 'code' => '' or the word for the page: session, method, full, invalid, conflict, unwritable, kind, address, template, word ]
 		 */
-		public static function queue( array &$appData, string $kind, array $event, array $registration, array $options = [], string $key = '' ): array {
-
+		public static function queue( array &$appData, string $kind, array $event, array $registration, array $options = [], string $key = '', string $class = \Nino\Mail::OWNER ): array {
 			$built = self::build( $appData, $kind, $event, $registration, $options );
-
 			if( is_string( $built ) === true )
 				return [ 'queued' => false, 'id' => '', 'reason' => $built, 'code' => self::codeOf( $built ) ];
-
 			$key = $key !== '' ? $key : \Nino\Modules\CrmWorkshops::KEY. '/'. $kind. '-'. $registration['uid']. '-'. $registration['updated_at'];
 			$ids = [];
-			$taken = \Nino\Modules\Crm\Mail::deliver( $appData, [ $built ], 'a workshop', false, $key, \Nino\Mail::OWNER, $ids );
-
+			$taken = \Nino\Modules\Crm\Mail::deliver( $appData, [ $built ], 'a workshop', false, $key, $class, $ids );
 			if( $taken === 1 && is_string( $ids[0] ?? null ) === true && $ids[0] !== '' )
 				return [ 'queued' => true, 'id' => $ids[0], 'reason' => '', 'code' => '' ];
-
 			$why = \Nino\Mail::queueRefused( $appData );
-
 			return [ 'queued' => false, 'id' => '', 'reason' => 'the outbox did not take the mail ('. ( $why === '' ? 'refused' : $why ). ')', 'code' => $why === '' ? 'invalid' : $why ];
 		}
-
 		// An empty tag that offers a place for a line break and draws nothing: the break is put in where the token stands
 		private const string BARRIER = '<span[[break]]></span>';
 
@@ -180,30 +179,46 @@ namespace Nino\Modules\CrmWorkshops {
 			if( trim( (string) $registration['name'] ) === '' && is_int( $registration['client_id'] ?? null ) === true )
 				$registration['name'] = (string) ( Persons::byId( $appData, $registration['client_id'] )['label'] ?? '' );
 
+			// The token of the link the mail carries: '' is the page of the event, null is no link at all
+			$token = is_string( $options['token'] ?? null ) === true ? $options['token'] : null;
+
 			$native = \Nino\Locales::getNativeLocale( $appData );
 			$wanted = (string) $registration['locale'];
 			$locale = $wanted !== '' && \Nino\Locales::verifyLocale( $appData, $wanted ) === true ? $wanted : $native;
 
-			$name = self::PREFIX. $kind;
+			$name = self::PREFIX. $kind. ( $token !== null && in_array( $kind, self::WITH_LINK, true ) === true ? self::BUTTON : '' );
 			$template = \Nino\Feature::template( $appData, self::TEMPLATES, $name );
+			$note = $token === null ? '' : \Nino\Feature::template( $appData, self::TEMPLATES, self::PREFIX. 'note' );
 			$facts = \Nino\Feature::template( $appData, self::TEMPLATES, self::PREFIX. 'facts' );
 
 			if( $template === '' )
 				return 'the template '. self::TEMPLATES. '/'. $name. '.tpl is missing or empty';
 
-			if( $facts === '' )
-				return 'the template '. self::TEMPLATES. '/'. self::PREFIX. 'facts.tpl is missing or empty';
+			if( $facts === '' || ( $token !== null && $note === '' ) )
+				return 'the template '. self::TEMPLATES. '/'. self::PREFIX. ( $facts === '' ? 'facts' : 'note' ). '.tpl is missing or empty';
 
 			// Every word of the template and the subject must have a text in the language of the mail: a mail with a key in it, or an empty line, is no better than none
 			// A person that gave no name is greeted without one
 			$greeting = trim( (string) $registration['name'] ) === '' ? 'greeting' : 'greeting-name';
-			$detail = $kind === 'cancelled' ? 'cancelled-'. ( ( $options['by'] ?? '' ) === 'owner' ? 'owner' : 'participant' ) : '';
+			$detail = match( $kind ) {
+				'status'		=> 'status-'. $registration['state'],
+				'cancelled'	=> 'cancelled-'. ( ( $options['by'] ?? '' ) === 'owner' ? 'owner' : 'participant' ),
+				default			=> '',
+			};
+			// The line that asks to cancel in time is told only where the owner set a last day to cancel
+			$cancel = $token !== null && in_array( $kind, [ 'confirmed', 'promoted' ], true ) === true && Rules::cancelBy( $event ) !== null;
 			$keys = [ self::WORDS. $kind. '-subject' => true, self::WORDS. $greeting => true ];
+			if( $cancel === true )
+				$keys[self::WORDS. $kind. '-cancel'] = true;
+			if( $token !== null )
+				$keys[self::WORDS. 'fallback'] = true;
 
 			if( $detail !== '' )
 				$keys[self::WORDS. $detail] = true;
 
-			foreach( self::FACTS as $fact )
+			$shown = $token === null || $kind === 'cancelled' ? self::FACTS : array_merge( self::FACTS, [ 'deadline' ] );
+
+			foreach( $shown as $fact )
 				$keys[self::WORDS. 'label-'. $fact] = true;
 
 			if( preg_match_all( '~\[\[(/feature/crm-workshops/[a-z0-9-]+/[a-z0-9-]+)\]\]~', $template. $facts, $found ) > 0 )
@@ -229,7 +244,7 @@ namespace Nino\Modules\CrmWorkshops {
 				$more = $detail === '' ? '' : \Nino\Html::renderHtml( $appData, '[['. self::WORDS. $detail. ']]' );
 				$labels = [];
 
-				foreach( self::FACTS as $fact )
+				foreach( $shown as $fact )
 					$labels[$fact] = \Nino\Html::renderHtml( $appData, '[['. self::WORDS. 'label-'. $fact. ']]' );
 			}
 			finally {
@@ -239,12 +254,22 @@ namespace Nino\Modules\CrmWorkshops {
 			// What the words say with {...} is filled with the values; the text of a person goes in escaped, and nothing is rendered after it
 			$escape = static fn( string $value ): string => \Nino\Components::escape( $value );
 			$when = Display::range( $event, $locale );
+			$by = Rules::cancelBy( $event );
+			$deadline = $by === null ? '' : Display::moment( (string) ( $event['cancel_until'] ?? $event['starts_at'] ), (string) $event['timezone'], $locale );
 			$price = (int) $event['price_cents'] === 0 ? '' : Display::price( (int) $event['price_cents'], $locale );
 
+			// The address of the link: the page of the link of the registration, the page of the event for ''. A mail with a button has no use without one
+			$link = $token === null ? '' : Signup::address( $appData, $event, $token );
+
+			if( $token !== null && $link === '' )
+				return 'the site has no address to build the link of the page from';
+
 			$words = static fn( bool $plain ): array => [
+				'{link}'     => $plain === true ? $link : $escape( $link ),
 				'{title}'    => $plain === true ? (string) $event['title'] : $escape( (string) $event['title'] ),
 				'{name}'     => $plain === true ? (string) $registration['name'] : $escape( (string) $registration['name'] ),
 				'{owner}'    => $plain === true ? $owner : $escape( $owner ),
+				'{deadline}' => $plain === true ? $deadline : $escape( $deadline ),
 				'{date}'     => $plain === true ? $when : $escape( $when ),
 				'{subject}'  => $plain === true ? (string) ( $options['subject'] ?? '' ) : $escape( (string) ( $options['subject'] ?? '' ) ),
 			];
@@ -255,13 +280,15 @@ namespace Nino\Modules\CrmWorkshops {
 			// A fact with no value is no row
 			$rows = '';
 
-			foreach( [ 'date' => $when, 'place' => (string) $event['location'], 'price' => $price ] as $fact => $value )
+			// A fact with no value is no row, and the last day to cancel is none of a mail that does not send the person to the page where she cancels
+			foreach( [ 'date' => $when, 'place' => (string) $event['location'], 'price' => $price ] + ( $token === null || $kind === 'cancelled' ? [] : [ 'deadline' => $deadline ] ) as $fact => $value )
 				if( $value !== '' )
 					$rows .= strtr( $row, [ '{label}' => $escape( $labels[$fact] ), '{value}' => $escape( $value ) ] );
 
 			$body = strtr( $body, $words( false ) + $own + [ '{facts}' => $rows, '{greeting}' => strtr( $hello, $words( false ) ), '{detail}' => strtr( $more, $words( false ) ) ] );
 
-			return [ 'to' => (string) $registration['email'], 'subject' => trim( strtr( $subject, $words( true ) ) ), 'body' => $body, 'replyTo' => trim( $replyTo ) ];
+			// A link mail is worth nothing once the link has run out: the outbox drops it, and its text with the address of the link is nowhere
+			return [ 'to' => (string) $registration['email'], 'subject' => trim( strtr( $subject, $words( true ) ) ), 'body' => $body, 'replyTo' => trim( $replyTo ) ] + ( $kind === 'link' ? [ 'expires' => Registrations::PENDING_TTL ] : [] );
 		}
 
 		/**

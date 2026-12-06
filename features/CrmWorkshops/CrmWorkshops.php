@@ -59,7 +59,7 @@ namespace Nino\Modules {
 			$package = [ 'package' => self::KEY ];
 
 			\Nino\Modules\Crm\Db::addSchema( $appData, $package + [ 'version' => 1, 'tables' => self::TABLES, 'file' => __DIR__. '/schema.php' ] );
-			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmWorkshops\Api::actions(), $package + [ 'files' => \Nino\Modules\CrmWorkshops\Api::FILE_ACTIONS, 'reads' => [ 'crm-workshops/messages', 'crm-workshops/message', 'crm-workshops/checkin-list', 'crm-workshops/checkin-lookup', 'crm-workshops/cron' ] ] );
+			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmWorkshops\Api::actions( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) ), $package + [ 'files' => \Nino\Modules\CrmWorkshops\Api::FILE_ACTIONS, 'reads' => [ 'crm-workshops/messages', 'crm-workshops/message', 'crm-workshops/checkin-list', 'crm-workshops/checkin-lookup', 'crm-workshops/cron' ] ] );
 			\Nino\Modules\Crm\Logbook::addKinds( $appData, \Nino\Modules\CrmWorkshops\Journal::kinds(), $package );
 			\Nino\Modules\Crm\Mail::addWords( $appData, '/feature/'. self::KEY. '/', $package );
 
@@ -75,6 +75,9 @@ namespace Nino\Modules {
 			\Nino\Modules\Crm\Surface\Scripts::add( $appData, 'crm-workshops-settings.js', __DIR__. '/Surface/assets/crm-workshops-settings.js', $package );
 			\Nino\Modules\Crm\Surface\Data::add( $appData, [ \Nino\Modules\CrmWorkshops\Surface::class, 'data' ], $package );
 			\Nino\Modules\CrmWorkshops\Surface::init( $appData );
+			// The public page of an event and the sign-up are the portal's: without it there is no route of them, no mail of the first step and no proof of a privacy policy
+			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === true )
+				\Nino\Modules\CrmWorkshops\Signup::init( $appData );
 
 			// A restore of the daily backup copies the images over the ones there are and deletes none: the callback takes away what the restored events do not name
 			\Nino\Callbacks::registerCallback( $appData, '/nino/admin/restore', [ self::class, 'callbackRestore' ] );

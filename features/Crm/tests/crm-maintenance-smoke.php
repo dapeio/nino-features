@@ -363,7 +363,7 @@ const MNT_OPEN = [
 	'GET://crm/workshops', 'GET://crm/workshops/manifest.webmanifest', 'GET://crm/workshops/icon.svg', 'GET://crm/workshops/icon.png', 'GET://crm/workshops/icon-192.png', 'GET://crm/workshops/icon-512.png',
 	'GET://.crm/pdf/*', 'GET://.crm/xml/*', 'GET://crm/preview/*', 'GET://crm/export/*',
 	'POST://.crm/mediareview/comment', 'POST://.crm/mediareview/approve',
-	'GET://portal/documents', 'GET://.crm/documents/pdf/*', 'GET://.crm/documents/xml/*', 'POST://.crm/documents/order', 'POST://.crm/documents/decline', 'POST://.crm/documents/payment',
+	'GET://portal/documents', 'GET://portal/events/*', 'GET://.crm/documents/pdf/*', 'GET://.crm/documents/xml/*', 'POST://.crm/documents/order', 'POST://.crm/documents/decline', 'POST://.crm/documents/payment',
 	// The sign-in and the sign-out of Members, which the portal sends its clients through
 	'POST://.members/login', 'POST://.members/code', 'GET://.members/login', 'GET://.members/logout', 'POST://.members/logout', 'POST://.members/confirm',
 	// The portal: the pages the project holds in config.php, the forms, the fragments, the host, the robots file, the manifest and the icons of its app
@@ -377,7 +377,7 @@ const MNT_OPEN = [
 const MNT_PROBE_OPEN = [ 'GET://portal/news/*', 'GET://portal/Info_Seite', 'GET://crm/probeapp/icon.svg', 'GET://crm/probeapp/icon.png', 'GET://crm/probeapp/icon-192.png', 'GET://crm/probeapp/icon-512.png' ];
 
 /**	What the website keeps in maintenance: the routes of Events and Sign, which no part of the CRM or of the portal calls, the sign-out of the kernel, the answer that refuses a request for another host, and the page of the package of the suite	*/
-const MNT_SITE = [ 'GET://.files/*', 'POST://.files/upload', 'POST://.nino/auth/logout', 'GET://.events.ics', 'GET://.events/*', 'GET://.sign', 'POST://.sign', 'GET://.sign/pdf', 'GET://.crm/place', 'GET://crm/probe', 'GET://crm/probeapp' ];
+const MNT_SITE = [ 'GET://.files/*', 'POST://.files/upload', 'POST://.nino/auth/logout', 'GET://.events.ics', 'GET://.events/*', 'GET://events/*', 'POST://events/*', 'POST://portal/events/*', 'GET://.sign', 'POST://.sign', 'GET://.sign/pdf', 'GET://.crm/place', 'GET://crm/probe', 'GET://crm/probeapp' ];
 
 /**
  *	The routes of a request of the project that carry 'maintenance' => false, and those that do not (the routes of the project's own pages left out)

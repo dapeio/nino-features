@@ -21,6 +21,7 @@ namespace Nino\Modules\CrmWorkshops {
 	 *						crm-workshops/participant-add		uid, email, name, company, street, zip, city, country, mail -> the participants: the owner gives a seat; a client is found by the address, a person that is none is made a client of the CRM from the fields (the name is asked for), the seat is confirmed or - the event being full - waiting; mail says whether the person is told
 	 *						crm-workshops/participant-cancel	uid, id, mail -> the participants: the seat is given back and goes to the first of the waiting at once; mail says whether the person is told
 	 *						crm-workshops/participant-promote	uid, id, mail -> the participants: a person on the waiting list is confirmed whether a seat is free or not (the owner decides; the event may then have more confirmed than seats)
+	 *						crm-workshops/participant-resend	uid, id, mail -> the participants: a new link is mailed - the link that finishes the sign-up to a person that has not finished, the state and the cancellation to the others (only where the project has the portal)
 	 *						crm-workshops/messages					uid -> the people each group has at the moment (audiences) and the messages of the event with the numbers of what became of the mails (a draft is a 409)
 	 *						crm-workshops/message						uid, id -> one message with its text and its people, each with what the outbox says of the mail
 	 *						crm-workshops/message-send			uid, key, subject, text, audience (confirmed, with-waiting or attended) -> the message is kept with the list of its people and handed to the outbox as far as the request comes; the answer has the numbers of the message and why it stopped
@@ -50,15 +51,22 @@ namespace Nino\Modules\CrmWorkshops {
 		private const string REASON = './crm-workshops/api/reason';
 
 		/**
+		 *	@param		bool			$portal				Whether the project has the portal: a new link and the state of a sign-up are mails that lead to a public page, and without the portal there is none, so no action asks for one
+		 *
 		 *	@return 	array											action => [ class, method ]
 		 */
-		public static function actions(): array {
+		public static function actions( bool $portal = true ): array {
 
 			$actions = [];
 
-			foreach( [ 'list', 'get', 'save', 'state', 'duplicate', 'delete', 'image', 'image-remove', 'participants', 'participant-add', 'participant-cancel', 'participant-promote', 'messages', 'message', 'message-send',
-				'message-continue', 'checkin-list', 'checkin-set', 'checkin-lookup', 'checkin-add', 'cron' ] as $name )
+			foreach( [ 'list', 'get', 'save', 'state', 'duplicate', 'delete', 'image', 'image-remove', 'participants', 'participant-add', 'participant-cancel', 'participant-promote', 'participant-resend', 'messages', 'message', 'message-send',
+				'message-continue', 'checkin-list', 'checkin-set', 'checkin-lookup', 'checkin-add', 'cron' ] as $name ) {
+
+				if( $name === 'participant-resend' && $portal === false )
+					continue;
+
 				$actions[self::KEY. '/'. $name] = [ self::class, 'api'. str_replace( ' ', '', ucwords( str_replace( '-', ' ', $name ) ) ) ];
+			}
 
 			return $actions;
 		}
@@ -660,6 +668,44 @@ namespace Nino\Modules\CrmWorkshops {
 				$told = self::tell( $appData, $data, 'promoted', $event, $fresh );
 				\Nino\Http::ok( $request, self::people( $appData, (array) Store::get( $appData, $event['uid'] ) ) + [ 'mailed' => $told ] + self::said( $appData ) );
 				\Nino\Modules\Crm\Api::made( $appData, 'Moved the participant '. $registration['uid']. ' of the event '. $event['uid']. ' up from the waiting list' );
+			} );
+		}
+
+		/**
+		 *	Mail a new link: uid, id, mail. The link that finishes the sign-up of a person that has not finished it, the state and the cancellation for the others; a mail of the owner, queued in this request
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiParticipantResend( array &$appData, array &$request ): void {
+
+			$data = self::start( $appData, $request );
+
+			if( $data === null )
+				return;
+
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $data ): void {
+
+				[ $event, $registration ] = self::registration( $appData, $request, $data );
+
+				if( $registration === null )
+					return;
+
+				if( $registration['state'] === 'cancelled' || in_array( $event['state'], [ 'open', 'full' ], true ) === false ) {
+					\Nino\Http::fail( $request, 409, 'there is nothing to send for this sign-up', 'crm_workshops_state_stale' );
+					return;
+				}
+
+				$now = \Nino\Modules\CrmWorkshops::clock( $appData );
+				$token = \Nino\Modules\Crm\Db::transaction( $appData, static fn( \PDO $pdo ): string => Registrations::issue( $pdo, (int) $registration['id'], $event, (string) $registration['state'], $now ) );
+				$kind = $registration['state'] === 'pending' ? 'link' : 'status';
+				$sent = Mails::queue( $appData, $kind, $event, $registration, [ 'token' => $token ], \Nino\Modules\CrmWorkshops::KEY. '/'. $kind. '-'. $registration['uid']. '-'. $now. '-'. substr( hash( 'sha256', $token ), 0, 8 ) );
+				$appData[self::REASON] = [ $sent['reason'], $sent['code'] ];
+
+				\Nino\Http::ok( $request, self::people( $appData, $event ) + [ 'mailed' => $sent['queued'] === true ? 1 : 0 ] + self::said( $appData ) );
+				\Nino\Modules\Crm\Api::made( $appData, ( $sent['queued'] === true ? 'Sent a new link to the participant ' : 'Made a new link that no mail carries for the participant ' ). $registration['uid']. ' of the event '. $event['uid'] );
 			} );
 		}
 
@@ -1516,6 +1562,7 @@ namespace Nino\Modules\CrmWorkshops {
 				'terms'          => $row['terms'],
 				'state'          => $row['state'],
 				'next'           => Rules::next( $row['state'] ),
+				'public_url'     => $row['state'] === 'draft' || \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === false ? '' : Signup::address( $appData, $row ),
 				'confirmed'      => $counted['confirmed'],
 				'waiting'        => $counted['waiting'],
 				'images'         => $images,

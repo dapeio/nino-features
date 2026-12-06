@@ -442,7 +442,7 @@ check( 'a post without the token is the 403 with the code csrf, whatever the ses
 check( 'an action the table does not hold is the 404 with the code action: a name of the old endpoint is none', wsAnswer( $where, $crm, 'workshops/list' ) === '404 action' && wsAnswer( $where, $crm, 'crm-workshops/invoices' ) === '404 action' && wsAnswer( $where, $crm, 'crm-workshops/project-make' ) === '404 action' );
 $refused = [];
 
-foreach( array_keys( \Nino\Modules\CrmWorkshops\Api::actions() ) as $action )
+foreach( array_keys( \Nino\Modules\CrmWorkshops\Api::actions( false ) ) as $action )
 	$refused[$action] = wsAnswer( $where, $plain, $action, [ 'uid' => 'aaaaaaaaaaaaaaaa' ] );
 check( 'every action of the package holds the permission itself: a session without it gets the 403 from each of the twenty-one, and nothing is written', array_values( array_unique( $refused ) ) === [ '403 not_allowed' ] && count( $refused ) === 21 && (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_events' )[0]['n'] === 0 );
 check( 'the list of an empty project is empty, with the clock and the zone of the site', ( static function() use ( $where, $crm, $now ): bool { $list = wsBody( $where, $crm, 'crm-workshops/list', [], [ 'set' => $now ] ); return $list['events'] === [] && $list['now'] === '2026-11-25T12:00' && $list['timezone'] === 'UTC'; } )() );
@@ -1978,7 +1978,7 @@ echo "The permission held by each action itself\n";
 $direct = [];
 $rowsBefore = (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_events' )[0]['n'] + (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_registrations' )[0]['n'];
 
-foreach( \Nino\Modules\CrmWorkshops\Api::actions() as $name => $callback ) {
+foreach( \Nino\Modules\CrmWorkshops\Api::actions( true ) as $name => $callback ) {
 
 	$a = wsRequest( $where, $plain );
 	$_SERVER['REQUEST_METHOD'] = 'POST';
@@ -1989,7 +1989,7 @@ foreach( \Nino\Modules\CrmWorkshops\Api::actions() as $name => $callback ) {
 	$direct[$name] = (int) $request['/nino/http/response']['statusCode'];
 }
 
-check( 'each of the twenty-one actions holds the permission of the CRM itself, called without the endpoint in front of it: a session without it gets the 403 from every one, and nothing is written', array_values( array_unique( $direct ) ) === [ 403 ] && count( $direct ) === 21 && $rowsBefore === (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_events' )[0]['n'] + (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_registrations' )[0]['n'] );
+check( 'each of the twenty-two actions holds the permission of the CRM itself, called without the endpoint in front of it: a session without it gets the 403 from every one, and nothing is written', array_values( array_unique( $direct ) ) === [ 403 ] && count( $direct ) === 22 && $rowsBefore === (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_events' )[0]['n'] + (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_registrations' )[0]['n'] );
 
 echo "The client of a person\n";
 
@@ -2283,8 +2283,8 @@ ninoWarnings();
 
 echo "Every word of the owner, the folder of the locks and the copy of a banner\n";
 
-// A word of the owner is a yes or a no for EVERY action: the same helper holds mail, retry, resume and discard to true or false - a list of the actions that is the list of the package, not one that was written by hand
-$allActions = array_keys( \Nino\Modules\CrmWorkshops\Api::actions() );
+// A word of the owner is a yes or a no for EVERY action: the same helper holds mail, retry, resume and discard to true or false - a list of the actions that is the list of the package, not one that was written by hand - the world has no portal, so the list is the one of a world without it
+$allActions = array_keys( \Nino\Modules\CrmWorkshops\Api::actions( false ) );
 $wordsBroken = [];
 
 foreach( $allActions as $action ) {

@@ -23,6 +23,10 @@ namespace Nino\Modules\CrmWorkshops {
 	 */
 	class Display {
 
+		/**	The paragraph of a text of the owner, and the break inside it: the piece of markup of a text that has no template of its own	*/
+		private const string PARAGRAPH = '<p>[[text]]</p>';
+		private const string LINE = '[[line]]<br>';
+
 		/**
 		 *	A moment of an event in its zone and the language of the reader: a day with its weekday and a time (2026-12-10T18:30 is "Donnerstag, 10. Dezember 2026, 18:30" in German)
 		 *
@@ -174,6 +178,43 @@ namespace Nino\Modules\CrmWorkshops {
 			}
 
 			return $code;
+		}
+
+		/**
+		 *	A text of a person with paragraphs as html: a blank line starts a paragraph, a line break stays one; every character of html and every bracket is written as an entity, so that nothing the
+		 *	page is drawn with afterwards reads it
+		 *
+		 *	@param		string		$text
+		 *
+		 *	@return 	string
+		 */
+		public static function paragraphs( string $text ): string {
+
+			$html = '';
+
+			foreach( preg_split( '/\n{2,}/', trim( $text ) ) ?: [] as $paragraph )
+				if( trim( $paragraph ) !== '' )
+					$html .= strtr( self::PARAGRAPH, [ '[[text]]' => implode( strtr( self::LINE, [ '[[line]]' => '' ] ), explode( "\n", \Nino\Modules\CrmPortal\View::esc( $paragraph ) ) ) ] );
+
+			return $html;
+		}
+
+		/**
+		 *	The start of a text as one line, cut at a number of characters with a sign of the cut: the description of a page
+		 *
+		 *	@param		string		$text
+		 *	@param		int				$max
+		 *
+		 *	@return 	string
+		 */
+		public static function excerpt( string $text, int $max = 160 ): string {
+
+			$line = trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+
+			if( mb_strlen( $line ) <= $max )
+				return $line;
+
+			return rtrim( mb_substr( $line, 0, $max - 1 ), " ,.;:-" ). '…';
 		}
 	}
 }

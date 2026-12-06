@@ -646,7 +646,7 @@ try {
 		'crm-pdf' => [ 15, [] ],
 		'crm-portal' => [ 13, [ 'crm-portal/accounts', 'crm-portal/activity', 'crm-portal/records', 'crm-portal/unlinked' ] ],
 		'crm-files' => [ 25, [ 'crm-files/list', 'crm-files/overview', 'crm-files/project', 'crm-files/read', 'crm-files/share', 'crm-files/tree', 'crm-files/uploads', 'crm-files/zip' ] ],
-		'crm-workshops' => [ 21, [ 'crm-workshops/checkin-list', 'crm-workshops/checkin-lookup', 'crm-workshops/cron', 'crm-workshops/message', 'crm-workshops/messages' ] ],
+		'crm-workshops' => [ 22, [ 'crm-workshops/checkin-list', 'crm-workshops/checkin-lookup', 'crm-workshops/cron', 'crm-workshops/message', 'crm-workshops/messages' ] ],
 		'crm-mediareview' => [ 5, [ 'crm-mediareview/approvals', 'crm-mediareview/comments' ] ],
 	];
 
