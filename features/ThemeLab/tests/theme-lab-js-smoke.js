@@ -165,7 +165,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 
 	check( 'the panel is drawn from the answer of the API: the screen holds it with its stamp', model.state.data !== null && model.state.stamp === 'stamp-1' && model.state.view !== null );
 	check( 'the context bar has the name of the working theme and its key', text( w.mount ).indexOf( 'Nino' ) !== -1 && text( w.mount ).indexOf( 'nino' ) !== -1 );
-	check( 'the areas are tabs: tokens, looks, CSS and details, each with its renderer', findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 4 && text( w.mount ).indexOf( T('area/tokens/empty') ) === -1 && w.h.admin['theme-lab'].areas.length === 4 && w.h.admin['theme-lab'].areas.every( function( area ) { return typeof area.render === 'function' } ) );
+	check( 'the areas are tabs: tokens, looks, parts, CSS and details, each with its renderer', findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 5 && text( w.mount ).indexOf( T('area/tokens/empty') ) === -1 && w.h.admin['theme-lab'].areas.length === 5 && w.h.admin['theme-lab'].areas.every( function( area ) { return typeof area.render === 'function' } ) );
 	check( 'the bar of the surface is there with Save, and there is nothing to save', model.state.view.bar.save.hidden === false && model.isDirty() === false );
 	check( 'the preview is a frame in the split', model.state.view.split.frame !== null && model.state.view.split.frame !== undefined );
 	check( 'the first page is the start page', model.state.page === 'page:/' );
@@ -311,7 +311,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const panes = function( x ) { return findAll( x.mount, function( n ) { return /(^|\s)theme-lab-area(\s|$)/.test( n.className ?? '' ) } ) };
 	const shown = function( x ) { return panes( x ).filter( function( n ) { return n.hidden !== true } ).map( function( n ) { return n.dataset.area } ).join() };
 
-	check( 'only the open area is shown: the others are hidden, and the one the address names is open', panes( w ).length === 4 && shown( w ) === 'tokens' );
+	check( 'only the open area is shown: the others are hidden, and the one the address names is open', panes( w ).length === 5 && shown( w ) === 'tokens' );
 
 	check( 'a lab with no draft is clean for the shell', w.h.dirty.isDirty( [ 'theme-lab' ] ) === false );
 	lab.model.change( 'theme.css', '.a {}' );
@@ -1496,6 +1496,339 @@ const fieldsOf = function( dialog ) {
 		check( count === 101 ? 'a label of 101 times ä - 202 bytes - is refused at the label and nothing is asked' : 'a label of 100 times ä - 200 bytes - is not refused at the label',
 			count === 101 ? refused === true && none( w, 'theme-lab/css' ) : refused === false );
 	}
+}
+
+// --- K. the area Parts ----------------------------------------------------------------------------------------------------------
+
+const PART_LIST = function() {
+	return [
+		{ group : 'button', exists : false, label : 'Buttons', contract : 'basis@^1.0', source : null, css : '', applies : true, why : '', have : '', dropped : [], looks : [], editable : true },
+		{ group : 'countdown', exists : true, label : '', contract : 'countdown@^1.0', source : null, css : '.countdown { gap: 0; }\n', applies : false, why : 'absent', have : '', dropped : [], looks : [], editable : false },
+		{ group : 'footer', exists : true, label : 'Footer', contract : 'basis@^1.0', source : { theme : 'cosy', name : 'Cosy', version : '1.2.0' }, css : '', applies : true, why : '', have : '', dropped : [ { token : 'footer-col.gap', value : 'wide', why : 'value' }, { token : 'footer-wrap', value : 'ghost', why : 'standard' } ], looks : [ { component : 'footer-wrap', look : 'dark', named : 2 } ], editable : true },
+		{ group : 'header', exists : true, label : 'Header', contract : 'basis@^9.0', source : null, css : '.header-logo { min-height: 24px; }\n', applies : false, why : 'version', have : '1.0.3', dropped : [], looks : [ { component : 'header-wrap', look : 'bar', named : null } ], editable : true },
+		{ group : 'section', exists : true, label : 'Section', contract : 'nothing@^1.0', source : null, css : '', applies : false, why : 'feature', have : '', dropped : [], looks : [], editable : true },
+	];
+};
+const PARTS = function( extra ) {
+	return STYLES( Object.assign( { partList : PART_LIST() }, extra ?? {} ) );
+};
+const areaOfPart = function( w, group ) {
+	const box = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.group === group } )[0];
+	return box === undefined ? undefined : findAll( box, function( n ) { return n.tagName === 'TEXTAREA' } )[0];
+};
+
+{
+	// The area lists the parts of the working theme: where each came from, its contract, whether it applies or rests and why, the values the build leaves out, the looks it brings and its css
+	const w = world();
+
+	w.open( PARTS(), [ 'parts', 'button,countdown,footer,header,section' ] );
+
+	const said = text( w.mount );
+
+	check( 'the area Parts has a section for each part of the answer, with the label of its group or its name', said.indexOf( 'Footer' ) !== -1 && said.indexOf( 'Header' ) !== -1 && said.indexOf( 'countdown' ) !== -1 );
+	check( 'a part with a source says it: the name, the theme and the version, and that it is a copy; a part with none says it is the theme\'s own', said.indexOf( w.h.ui.format( T('parts/source/from'), 'Cosy', 'cosy', '1.2.0' ) ) !== -1 && said.indexOf( T('parts/source/own') ) !== -1 );
+	check( '...each says its contract', said.indexOf( 'basis@^1.0' ) !== -1 && said.indexOf( 'countdown@^1.0' ) !== -1 );
+	check( 'a part that applies says it; one that rests says why - the feature is off, the project has the contract\'s feature in another version, the contract names a feature the project has not', said.indexOf( T('parts/applies') ) !== -1 && said.indexOf( T('parts/rests/absent') ) !== -1
+		&& said.indexOf( w.h.ui.format( T('parts/rests/version'), 'basis@^9.0', '1.0.3' ) ) !== -1 && said.indexOf( w.h.ui.format( T('parts/rests/feature'), 'nothing@^1.0' ) ) !== -1 );
+	check( '...a part that rests says so on the head of its section, one that applies says nothing there', said.split( T('parts/summary/rests') ).length - 1 === 3 );
+	check( 'the settings the build leaves out are named for a part that applies - a value as the token and its value, a standard look as a look, not as a value - and the looks the part brings with how many templates name each', said.indexOf( w.h.ui.format( T('parts/dropped'), 2, 'footer-col.gap = wide, '+ w.h.ui.format( T('parts/dropped/look'), 'footer-wrap', 'ghost' ) ) ) !== -1 && said.indexOf( 'footer-wrap.dark' ) !== -1 && said.indexOf( w.h.ui.format( T('parts/looks/named'), 2 ) ) !== -1 && said.indexOf( 'header-wrap.bar' ) !== -1 );
+	check( 'the css of each part is in a field of its own with the working theme\'s text; the part of a group whose feature is off is read only, the others are not', areaOfPart( w, 'header' ).value === '.header-logo { min-height: 24px; }\n' && areaOfPart( w, 'footer' ).value === '' && areaOfPart( w, 'countdown' ).readOnly === true && areaOfPart( w, 'footer' ).readOnly !== true && said.indexOf( T('parts/css/off') ) !== -1 );
+	check( 'each part has Remove part, and a group that has no part has none to take away', findAll( w.mount, function( n ) { return /^theme-lab-part-remove-/.test( n.id ) } ).length === 4 && findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-remove-button' } ).length === 0 && w.h.admin['theme-lab'].model.isDirty() === false );
+	check( 'a group that has no part is in the list as drawing the standard part: no source, the contract a part would be made with, the sentence of the standard, and its css is a field that can be typed in', said.indexOf( T('parts/source/none') ) !== -1 && said.indexOf( w.h.ui.format( T('parts/standard'), 'basis@^1.0' ) ) !== -1 && areaOfPart( w, 'button' ).value === '' && areaOfPart( w, 'button' ).readOnly !== true
+		&& findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'parts' } )[0], function( n ) { return n.className === 'nino-admin-accordion-summary' } ).map( function( n ) { return n.textContent } ).indexOf( T('parts/summary/standard') ) === 0 );
+}
+
+{
+	// A count of one is said in the singular
+	const list = PART_LIST();
+
+	list[2].dropped = [ { token : 'footer-col.gap', value : 'wide', why : 'value' } ];
+	list[2].looks = [ { component : 'footer-wrap', look : 'dark', named : 1 } ];
+
+	const w = world();
+
+	w.open( PARTS( { partList : list } ), [ 'parts', 'footer' ] );
+
+	const said = text( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'parts' } )[0] );
+
+	check( 'one setting that is left out, and one template that names a look, are said in the singular', said.indexOf( w.h.ui.format( T('parts/dropped/one'), 'footer-col.gap = wide' ) ) !== -1 && said.indexOf( T('parts/looks/named/one') ) !== -1 && said.indexOf( w.h.ui.format( T('parts/looks/named'), 1 ) ) === -1 );
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-remove-footer' } )[0], 'click' );
+	check( 'the dialog of a part says that one template names the looks that go with it', text( w.dialog() ).indexOf( T('parts/remove/named/one') ) !== -1 );
+}
+
+{
+	// A part that rests names no value the build leaves out: nothing of it is drawn
+	const list = PART_LIST();
+
+	list[3].dropped = [ { token : 'header-logo.size', value : 'huge', why : 'value' } ];
+
+	const w = world();
+
+	w.open( PARTS( { partList : list } ), [ 'parts', 'header' ] );
+	check( 'a part that rests says nothing of the settings the build leaves out', text( w.mount ).indexOf( 'header-logo.size' ) === -1 && text( w.mount ).indexOf( w.h.ui.format( T('parts/rests/version'), 'basis@^9.0', '1.0.3' ) ) !== -1 );
+}
+
+{
+	// What is typed in the css of a part is asked of the rule with the group once the hand has rested: a css it refuses stays at the field with the kernel's sentences, out of the draft
+	const w = world();
+
+	w.open( PARTS(), [ 'parts', 'footer' ] );
+	w.rest();
+	w.requests.length = 0;
+
+	const model = w.h.admin['theme-lab'].model;
+	const area = areaOfPart( w, 'footer' );
+
+	// A section the hand opened after the screen was drawn: the address the screen began with does not name it
+	check( 'the section of the header is closed until it is opened', areaOfPart( w, 'header' ) === undefined );
+	findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'parts' } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } )[3].click();
+	check( '...and its field is there when it is', areaOfPart( w, 'header' ) !== undefined );
+
+	typeInto( area, '.footer-wrap { gap: 0; }\n' );
+	check( 'a css that is typed is not in the draft before the rule has been asked, and the draft is pending', model.isDirty() === true && model.state.files['parts/footer/part.css'] === undefined && w.requests.length === 0 );
+	w.rest();
+	check( 'when the hand has rested the rule is asked once, with the css and the group of the part', w.requests.length === 1 && w.requests[0].action === 'theme-lab/css' && w.requests[0].payload.group === 'footer' && w.requests[0].payload.css === '.footer-wrap { gap: 0; }\n' );
+	w.reply( 'theme-lab/css', 200, { findings : [ { code : '', params : [], line : null, text : 'The css uses url(), which a part has no use for.' } ] } );
+	check( 'a css the rule refuses is said at the field with the sentence of the kernel and stays out of the draft; Save is blocked with the sentence of the area', model.state.files['parts/footer/part.css'] === undefined && text( w.mount ).indexOf( 'The css uses url(), which a part has no use for.' ) !== -1 && text( w.mount ).indexOf( w.h.ui.format( T('css/found'), 1 ) ) !== -1 && model.state.view.bar.save.disabled === true );
+
+	typeInto( area, '.footer-wrap { gap: 1rem; }\n' );
+	w.rest();
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	check( 'a css the rule takes is in the draft as the part.css of its group, the findings are gone and Save is free', model.state.files['parts/footer/part.css'] === '.footer-wrap { gap: 1rem; }\n' && text( w.mount ).indexOf( 'The css uses url()' ) === -1 && model.state.view.bar.save.disabled !== true );
+
+	typeInto( area, '' );
+	check( 'a css typed back to the working theme\'s leaves the draft with no question', model.state.files['parts/footer/part.css'] === undefined && model.isDirty() === false );
+
+	// Save asks for the css that was typed last, sends the file on the stamp and takes the parts of the answer
+	typeInto( area, '.footer-wrap { gap: 2rem; }\n' );
+	model.state.view.bar.save.click();
+	check( 'Save with a css the rule has not been asked about asks it first', w.requests.length === 1 && w.requests[0].action === 'theme-lab/css' );
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	check( '...and then the draft goes out with the file of the part, on the stamp', w.requests.length === 1 && w.requests[0].action === 'theme-lab/save' && JSON.stringify( Object.keys( w.requests[0].payload.files ) ) === JSON.stringify( [ 'parts/footer/part.css' ] ) && w.requests[0].payload.stamp === 'stamp-1' );
+	const after = PART_LIST();
+
+	after[2].css = '.footer-wrap { gap: 2rem; }\n';
+	w.answer( 200, { stamp : 'stamp-2', written : [ 'parts/footer/part.css' ], parts : { section : '{}' }, partList : after } );
+	check( '...the answer is the new stamp and the parts anew: the css is the working theme\'s, nothing is left to save, and the sections that were open are open', model.state.stamp === 'stamp-2' && model.isDirty() === false && areaOfPart( w, 'footer' ) !== undefined && areaOfPart( w, 'footer' ).value === '.footer-wrap { gap: 2rem; }\n' && areaOfPart( w, 'header' ) !== undefined );
+
+	// The draft is thrown away: the field says what the working theme says
+	typeInto( areaOfPart( w, 'header' ), '.header-logo { min-height: 99px; }\n' );
+	model.discard();
+	check( 'a draft that is given up puts the working theme\'s css back in the field', areaOfPart( w, 'header' ).value === '.header-logo { min-height: 24px; }\n' && model.isDirty() === false );
+}
+
+{
+	// Css typed for a group that has no part brings the part.json with the contract into the same draft, so that the preview and the save see a part
+	const w = world();
+
+	w.open( PARTS(), [ 'parts', 'button' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+	const area = areaOfPart( w, 'button' );
+
+	typeInto( area, '.button-wrap { gap: 0; }\n' );
+	w.rest();
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	check( 'a css the rule takes for a group that has no part is in the draft with a part.json that holds the contract of the group and nothing else', model.state.files['parts/button/part.css'] === '.button-wrap { gap: 0; }\n' && model.state.files['parts/button/part.json'] !== undefined && JSON.stringify( JSON.parse( model.state.files['parts/button/part.json'] ) ) === JSON.stringify( { contract : 'basis@^1.0' } ) );
+	typeInto( area, '.button-wrap { background: url(x.png); }\n' );
+	w.rest();
+	w.reply( 'theme-lab/css', 200, { findings : [ { code : '', params : [], line : null, text : 'No url().' } ] } );
+	check( 'a css the rule refuses takes both files out of the draft', model.state.files['parts/button/part.css'] === undefined && model.state.files['parts/button/part.json'] === undefined );
+	typeInto( area, '.button-wrap { gap: 0; }\n' );
+	w.rest();
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	typeInto( area, '' );
+	check( 'a css typed back to nothing leaves no part.json in the draft either', model.state.files['parts/button/part.css'] === undefined && model.state.files['parts/button/part.json'] === undefined && model.isDirty() === false );
+}
+
+{
+	// The part.json of a group is one file for three areas: css typed in Parts for a group that has no part does not take away what Tokens put in it, whichever came first
+	const withButton = function() {
+
+		const tokens = TOKENS();
+
+		tokens.push( { group : 'button', label : 'Buttons', contract : 'basis@^1.0', part : '', components : [ { component : 'button-wrap', label : 'Button', tokens : [
+			{ key : 'button.space', token : '--button-space', label : 'Space', kind : 'text', default : '100%' },
+		] } ] } );
+
+		return PARTS( { tokens : tokens } );
+	};
+	const start = function() {
+
+		const w = world();
+
+		w.open( withButton(), [ 'tokens', 'button' ] );
+		w.rest();
+		w.requests.length = 0;
+
+		const inTokens = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'tokens' } )[0];
+		const space = findAll( inTokens, function( n ) { return n.dataset !== undefined && n.dataset.key === 'button/button.space' } )[0];
+
+		return { w : w, model : w.h.admin['theme-lab'].model, space : space };
+	};
+	const part = function( model ) { return model.state.files['parts/button/part.json'] === undefined ? null : JSON.parse( model.state.files['parts/button/part.json'] ) };
+	const css = '.button-wrap { gap: 0; }\n';
+
+	// A value in Tokens first, the css after it
+	let one = start();
+
+	check( 'the field of a token of a group that has no part is there', one.space !== undefined );
+	typeInto( one.space, '105%' );
+	check( 'a value set in Tokens makes the part.json of the group, with its contract', part( one.model ) !== null && ( part( one.model ).tokens ?? {} )['button.space'] === '105%' && part( one.model ).contract === 'basis@^1.0' );
+
+	// The area Parts is drawn from the same answer: its field for the group
+	const typeCss = function( state, text ) {
+		state.w.h.router.set( 'theme-lab', [ 'parts', 'button' ] );
+		state.w.h.admin['theme-lab'].showCurrent();
+		typeInto( areaOfPart( state.w, 'button' ), text );
+		state.w.rest();
+		state.w.requests.filter( function( r ) { return r.action === 'theme-lab/css' } ).forEach( function( r ) { r.callback( { status : 200, responseJSON : { findings : [] } } ) } );
+	};
+
+	typeCss( one, css );
+	check( 'css typed for the group after the value keeps the value: the draft has the part.css, and the part.json with the token and the contract', one.model.state.files['parts/button/part.css'] === css && part( one.model ) !== null && ( part( one.model ).tokens ?? {} )['button.space'] === '105%' && part( one.model ).contract === 'basis@^1.0' );
+	one.model.state.view.bar.save.click();
+
+	const saving = one.w.requests.find( function( r ) { return r.action === 'theme-lab/save' } );
+
+	check( 'Save sends the part.json with the token and the contract, and the part.css', saving !== undefined && saving.payload.files['parts/button/part.json'] !== undefined && ( JSON.parse( saving.payload.files['parts/button/part.json'] ).tokens ?? {} )['button.space'] === '105%' && JSON.parse( saving.payload.files['parts/button/part.json'] ).contract === 'basis@^1.0' && saving.payload.files['parts/button/part.css'] === css );
+	typeCss( one, '' );
+	check( 'the css taken back keeps the value in the draft: the part.json stays with the token', one.model.state.files['parts/button/part.css'] === undefined && part( one.model ) !== null && ( part( one.model ).tokens ?? {} )['button.space'] === '105%' );
+
+	// The css first, the value after it
+	one = start();
+	typeCss( one, css );
+	check( 'css first: the draft has the part.css and a part.json that holds the contract', one.model.state.files['parts/button/part.css'] === css && part( one.model ) !== null && part( one.model ).contract === 'basis@^1.0' );
+	one.w.h.router.set( 'theme-lab', [ 'tokens', 'button' ] );
+	one.w.h.admin['theme-lab'].showCurrent();
+
+	const second = findAll( findAll( one.w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'tokens' } )[0], function( n ) { return n.dataset !== undefined && n.dataset.key === 'button/button.space' } )[0];
+
+	typeInto( second, '110%' );
+	check( 'a value set in Tokens after the css is in the part.json beside the contract, and the css stays', part( one.model ) !== null && ( part( one.model ).tokens ?? {} )['button.space'] === '110%' && part( one.model ).contract === 'basis@^1.0' && one.model.state.files['parts/button/part.css'] === css );
+	typeInto( second, '' );
+	check( 'the value taken away while css is in the draft leaves the part.json with the contract for the css', one.model.state.files['parts/button/part.css'] === css && part( one.model ) !== null && part( one.model ).contract === 'basis@^1.0' && part( one.model ).tokens === undefined );
+	typeCss( one, '' );
+	check( 'and when the css is taken back as well, the draft is the working theme\'s', one.model.isDirty() === false && part( one.model ) === null );
+}
+
+{
+	// Two questions to the rule that are answered in the wrong order: the answer about the css that was typed first is about a css that is gone
+	const w = world();
+
+	w.open( PARTS(), [ 'parts', 'footer' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+	const area = areaOfPart( w, 'footer' );
+
+	typeInto( area, '.footer-wrap { background: url(x.png); }\n' );
+	w.rest();
+	typeInto( area, '.footer-wrap { gap: 1rem; }\n' );
+	w.rest();
+
+	const asked = w.requests.filter( function( r ) { return r.action === 'theme-lab/css' } );
+
+	check( 'two questions are out, one for each css that was typed', asked.length === 2 && asked[0].payload.css.indexOf('url') !== -1 && asked[1].payload.css.indexOf('1rem') !== -1 );
+	asked[1].callback( { status : 200, responseJSON : { findings : [] } } );
+	asked[0].callback( { status : 200, responseJSON : { findings : [ { code : '', params : [], line : null, text : 'No url().' } ] } } );
+	check( 'the answer to the first one that comes last does not take the css out of the draft or say its findings at the field', model.state.files['parts/footer/part.css'] === '.footer-wrap { gap: 1rem; }\n' && text( w.mount ).indexOf( 'No url().' ) === -1 );
+}
+
+{
+	// A working theme that moved while css was typed: the draft is laid over it, the css that was typed stays in its field and in the draft, the parts are the theme's
+	const w = world();
+
+	w.open( PARTS(), [ 'parts', 'footer,header' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+
+	typeInto( areaOfPart( w, 'footer' ), '.footer-wrap { gap: 3rem; }\n' );
+	w.rest();
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	w.reply( 'theme-lab/preview', 409, { code : 'theme-lab_changed' } );
+	w.press( 'Overwrite' );
+
+	const moved = PART_LIST();
+
+	moved[3].css = '.header-logo { min-height: 48px; }\n';
+	w.answer( 200, PARTS( { stamp : 'stamp-3', partList : moved } ) );
+	check( 'the draft lies over the theme as it is: the css typed in the field of the footer stays there and in the draft, the field of the header says the theme\'s new css', model.state.stamp === 'stamp-3' && areaOfPart( w, 'footer' ).value === '.footer-wrap { gap: 3rem; }\n' && model.state.files['parts/footer/part.css'] === '.footer-wrap { gap: 3rem; }\n' && areaOfPart( w, 'header' ).value === '.header-logo { min-height: 48px; }\n' && model.state.files['parts/header/part.css'] === undefined );
+}
+
+{
+	// A part is taken away: always hard, in the dialog of the panel Theme with the looks that go with it and the tick of the maintenance mode
+	const w = world();
+
+	w.open( PARTS(), [ 'parts', 'footer' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+	const remove = findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-remove-footer' } )[0];
+
+	model.change( 'theme.css', '.x { color: red }\n' );
+	fire( remove, 'click' );
+	check( 'a draft that stands is not asked about: the removal waits for it, and no dialog is opened', w.dialog() === null && none( w, 'theme-lab/remove-part' ) );
+	model.change( 'theme.css', null );
+
+	const levels = [];
+	const policy = w.h.admin.mode.policy;
+
+	w.h.admin.mode.policy = function( level ) { levels.push( level ); return policy( level ) };
+	fire( remove, 'click' );
+
+	const asked = w.dialog();
+
+	check( 'Remove part opens the dialog of the hard change: it says the part by the label of its group, the standard part the group draws afterwards, the looks that go with it and how many templates name them; nothing is sent', asked !== null && text( asked ).indexOf( w.h.ui.format( T('parts/remove/message'), 'Footer' ) ) !== -1 && text( asked ).indexOf( T('parts/remove/standard') ) !== -1
+		&& text( asked ).indexOf( w.h.ui.format( T('parts/remove/looks'), 'footer-wrap.dark' ) ) !== -1 && text( asked ).indexOf( w.h.ui.format( T('parts/remove/named'), 2 ) ) !== -1 && none( w, 'theme-lab/remove-part' ) );
+	check( '...it offers the tick of the maintenance mode, ticked, and not the colours of the state; its weight is destructive', fieldsOf( asked ).ticks.length === 1 && fieldsOf( asked ).ticks[0].checked === true && levels.indexOf( 'destructive' ) !== -1 );
+	w.press( T('parts/remove/title') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/remove-part' } );
+
+	check( 'Remove sends the group with the hard flag and the tick, on the stamp the screen read', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', group : 'footer', hard : true, maintenance : true } ) );
+
+	const told = [];
+	const kept = PART_LIST().map( function( one ) { return one.group === 'footer' ? Object.assign( one, { exists : false, css : '', source : null, dropped : [], looks : [] } ) : one } );
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	w.reply( 'theme-lab/remove-part', 200, { stamp : 'stamp-2', hard : true, state : '20260101000000-1', maintenance : true, removed : { group : 'footer', files : 2, standard : true }, parts : { section : '{}' }, looks : LOOKS(), uses : USES(), partList : kept, mode : { on : true, may : true } } );
+	check( 'the answer takes the part off the screen - the group stays in the list as drawing the standard part, with no Remove -, the stamp is the new one and nothing is in the draft; the sentence says the group draws the standard part and where the state is', findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-remove-footer' } ).length === 0 && model.state.stamp === 'stamp-2' && model.isDirty() === false
+		&& told.length === 1 && told[0] === w.h.ui.format( T('parts/removed'), 'Footer' ) );
+}
+
+{
+	// The part of a group whose feature is off: the sentence says nothing draws the group afterwards; a refusal of the server is said and the panel is read anew after a change that began
+	const w = world();
+
+	w.open( PARTS(), [ 'parts', 'countdown' ] );
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-remove-countdown' } )[0], 'click' );
+	check( 'the dialog of a part that rests says that its feature is off and nothing draws the group afterwards; there are no looks to name', text( w.dialog() ).indexOf( T('parts/remove/off') ) !== -1 && text( w.dialog() ).indexOf( T('parts/remove/standard') ) === -1 && text( w.dialog() ).indexOf( w.h.ui.format( T('parts/remove/looks'), '' ) ) === -1 );
+	w.press( T('parts/remove/title') );
+
+	const told = [];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	w.reply( 'theme-lab/remove-part', 200, { stamp : 'stamp-2', hard : true, state : '20260101000000-2', maintenance : null, removed : { group : 'countdown', files : 2, standard : false }, parts : {}, looks : LOOKS(), uses : USES(), partList : PART_LIST().filter( function( one ) { return one.group !== 'countdown' } ), mode : { on : false, may : true } } );
+	check( 'and the answer says it', told.length === 1 && told[0] === w.h.ui.format( T('parts/removed/off'), 'countdown' ) );
+
+	const failed = world();
+
+	failed.open( PARTS(), [ 'parts', 'footer' ] );
+	fire( findAll( failed.mount, function( n ) { return n.id === 'theme-lab-part-remove-footer' } )[0], 'click' );
+	failed.press( T('parts/remove/title') );
+	failed.reply( 'theme-lab/remove-part', 409, { error : 'x', code : 'theme-lab_no_part', params : [ 'footer' ] } );
+	check( 'a refusal of the server is said with its words and the panel is not read anew for a change that did not begin', failed.requests.every( function( r ) { return r.action !== 'theme-lab/list' } ) );
+	fire( findAll( failed.mount, function( n ) { return n.id === 'theme-lab-part-remove-footer' } )[0], 'click' );
+	failed.press( T('parts/remove/title') );
+	failed.reply( 'theme-lab/remove-part', 500, { error : 'x', code : 'theme-lab_x', state : '20260101000000-3' } );
+	check( '...and a change that failed after it began, with a state saved, reads the panel anew', failed.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+}
+
+{
+	// A website with no part in its working theme says so
+	const w = world();
+
+	w.open( PARTS( { partList : [] } ), [ 'parts' ] );
+	check( 'a working theme with no part says so, and has nothing to take away', text( w.mount ).indexOf( T('parts/none') ) !== -1 && findAll( w.mount, function( n ) { return /^theme-lab-part-remove-/.test( n.id ) } ).length === 0 );
 }
 
 // --- F. the words --------------------------------------------------------------------------------------------------------------

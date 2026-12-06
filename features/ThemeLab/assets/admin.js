@@ -24,6 +24,11 @@
  *										look away is the action remove, on the stamp: a look no page names is soft, one that is named - or that nobody could be asked about - is the hard change of the panel Theme, in its dialog
  *										(Nino.admin.theme.hard), with the pages named and the tick of the maintenance mode, and the server saves a state first. A draft that stands makes the removal wait.
  *
+ *										The area Parts lists the part of each group of components the working theme has: where it came from (the source its part.json names, or the theme's own), its contract, whether it applies or
+ *										rests and why, the values the build leaves out and the looks it brings, and a field for its css (part.css), which the action css asks of the kernel's rule for a part with the group's
+ *										components once the hand has rested; what it refuses stays in the field with the sentences and out of the draft. Taking a part away is the action remove-part, on the stamp, always the
+ *										hard change of the panel Theme in its dialog (Nino.admin.theme.hard) with the tick of the maintenance mode; the server saves a state first. A draft that stands makes the removal wait.
+ *
  *										The area Theme CSS is a field for the theme.css of the working theme. What is typed is held to the rule of the kernel for the css of a theme by the action css once
  *										the hand has rested: a css that keeps it goes into the draft, one that does not stays in the field with the findings - each with its line - and out of the draft, and
  *										Save is blocked while it stands. The area Details holds the name and the description in each language of the site, the version, the licence, the picture and the proposal
@@ -56,6 +61,7 @@
 	const AREAS = [
 		{ key : 'tokens', render : function( body, lab ) { renderTokens( body, lab ) } },
 		{ key : 'looks', render : function( body, lab ) { renderLooks( body, lab ) } },
+		{ key : 'parts', render : function( body, lab ) { renderParts( body, lab ) } },
 		{ key : 'css', render : function( body, lab ) { renderCss( body, lab ) } },
 		{ key : 'details', render : function( body, lab ) { renderDetails( body, lab ) } },
 	];
@@ -530,7 +536,7 @@
 		const tokens = T.groups.find( function( one ) { return one.group === group } );
 		const looks = L.groups.find( function( one ) { return one.group === group } );
 
-		return tokens !== undefined ? { text : tokens.part, contract : tokens.contract } : ( looks !== undefined ? { text : looks.part, contract : looks.contract } : { text : '', contract : '' } );
+		return tokens !== undefined ? { text : tokens.part, contract : tokens.contract } : ( looks !== undefined ? { text : looks.part, contract : looks.contract } : { text : '', contract : P.groups.find( function( one ) { return one.group === group } )?.contract ?? '' } );
 	};
 
 	// The text of the part of a group with the tokens and the looks of the draft in it: the part the working theme has, or the part a group begins with - its contract and its tokens
@@ -556,7 +562,10 @@
 
 		const tokens = T.values[group] !== undefined && sameTokens( T.values[group], T.working[group] ) === false;
 
-		change( 'parts/'+ group+ '/part.json', tokens === true || looksSame( group ) === false ? draftedPart( group ) : null );
+		// A css that is in the draft for a group the working theme has no part of needs the part.json beside it, whatever the tokens and the looks say
+		const bare = workingPart( group ).text === '' && S.files['parts/'+ group+ '/part.css'] !== undefined;
+
+		change( 'parts/'+ group+ '/part.json', tokens === true || bare === true || looksSame( group ) === false ? draftedPart( group ) : null );
 		draftLookFiles( group );
 	};
 
@@ -1973,6 +1982,468 @@
 				cssAccepted( C.working );
 			else if( S.files['theme.css'] === C.working )
 				lab.change( 'theme.css', null );
+		} );
+	};
+
+	// --- the area Parts ---------------------------------------------------------------------------------------------
+
+	// What the area holds while it is on screen: the parts of the answer, the css the working theme has of each, the field of each with what stands under it, the mode of the website
+	// and the element the accordion is drawn into
+	const P = { groups : [], working : Object.create( null ), rows : Object.create( null ), mode : null, accordion : null, lab : null, body : null };
+
+	// What a group is called on the screen: its label where it has one, else its key
+	const partName = function( entry ) {
+
+		return entry.label !== '' ? entry.label : entry.group;
+	};
+
+	// A sentence with a count: the key with /one where the count is one
+	const counted = function( key, count, ...params ) {
+
+		return count === 1 ? word( key+ '/one', ...params ) : word( key, count, ...params );
+	};
+
+	// How a part came about, as a sentence: a copy names its theme, a part of the theme's own names nothing, a group that has no part has no source
+	const sourceText = function( entry ) {
+
+		if( entry.exists === false )
+			return word('parts/source/none');
+
+		if( entry.source === null )
+			return word('parts/source/own');
+
+		return word( 'parts/source/from', entry.source.name !== '' ? entry.source.name : entry.source.theme, entry.source.theme, entry.source.version );
+	};
+
+	// Whether a part applies, and where it rests the reason: the report of the last build, and the register of the website for a group whose feature is off
+	const appliesText = function( entry ) {
+
+		if( entry.exists === false )
+			return word( 'parts/standard', entry.contract );
+
+		if( entry.applies === true )
+			return word('parts/applies');
+
+		if( entry.why === 'version' )
+			return word( 'parts/rests/version', entry.contract, entry.have );
+
+		return entry.why === 'feature' ? word( 'parts/rests/feature', entry.contract ) : word('parts/rests/absent');
+	};
+
+	const partLine = function( title, text ) {
+
+		const line = el( 'p', 'theme-lab-part-line' );
+
+		line.appendChild( el( 'strong', 'theme-lab-part-key', title+ ': ' ) );
+		line.appendChild( el( 'span', 'theme-lab-part-text', text ) );
+
+		return line;
+	};
+
+	// The names of the values a build leaves out of a part, as a list for a sentence
+	const droppedText = function( entry ) {
+
+		return entry.dropped.map( function( one ) { return one.why === 'standard' ? word( 'parts/dropped/look', one.token, one.value ) : one.token+ ' = '+ one.value } ).join(', ');
+	};
+
+	// The key a field of the part of a group is known by to the draft: pending input and the sentence that says why Save waits
+	const partKey = function( group ) {
+
+		return 'parts-css-'+ group;
+	};
+
+	// What stands under the field of a part: the findings of the rule, each with the sentence of the kernel, or nothing
+	const partFindings = function( row, findings, sentence ) {
+
+		Nino.adminUi.clearFieldErrors( row.field );
+		row.box.innerHTML = '';
+
+		if( sentence === '' )
+			return;
+
+		Nino.adminUi.fieldError( row.field, row.area, 'theme-lab-part-css-error-'+ row.group, sentence );
+
+		if( findings.length === 0 )
+			return;
+
+		const list = el( 'ul', 'theme-lab-findings' );
+
+		findings.forEach( function( found ) { list.appendChild( el( 'li', '', findingText( found ) ) ) } );
+		row.box.appendChild( list );
+	};
+
+	// The css of a part goes into the draft, or leaves it; a group that has no part brings the part.json in the same draft, so that the preview and the save see a part. The file is the one
+	// of the area Tokens and the area Styles - draftPart() makes it, with the contract, the tokens and the looks that the draft holds - so that none of them is lost whichever came first
+	const partDraft = function( group, text ) {
+
+		P.lab.change( 'parts/'+ group+ '/part.css', text );
+
+		const entry = P.groups.find( function( one ) { return one.group === group } );
+
+		if( entry !== undefined && entry.exists === false )
+			draftPart( group );
+	};
+
+	// The css of a part is held to the rule: it goes into the draft, or is the working theme's and leaves it
+	const partAccepted = function( group, text ) {
+
+		const row = P.rows[group];
+
+		partFindings( row, [], '' );
+		partDraft( group, text === P.working[group] ? null : text );
+		P.lab.pending( partKey( group ), false );
+		P.lab.block( partKey( group ), '' );
+	};
+
+	// The css of a part breaks the rule: it stays in the field, out of the draft, and Save waits
+	const partRefused = function( group, findings, sentence ) {
+
+		partFindings( P.rows[group], findings, sentence );
+		partDraft( group, null );
+		P.lab.pending( partKey( group ), true );
+		P.lab.block( partKey( group ), word('parts/css/blocked') );
+	};
+
+	/**
+	 *	Ask the rule about what the field of a part holds, and put it in the draft or keep it out
+	 *
+	 *	@param		{string}		group
+	 *	@param		{Function}	done						done( ok ) - ok where the css is in the draft, or the working theme's
+	 *
+	 *	@return		{void}
+	 */
+	const partCheck = function( group, done ) {
+
+		const row = P.rows[group];
+
+		wn.clearTimeout( row.timer );
+		row.timer = null;
+
+		const text = row.area.value;
+		const seq = ++row.seq;
+
+		if( text === P.working[group] ) {
+			partAccepted( group, text );
+			done( true );
+			return;
+		}
+
+		if( bytesOf( text ) > CSS_BYTES ) {
+			partRefused( group, [], word( 'css/large', CSS_BYTES / 1024 ) );
+			done( false );
+			return;
+		}
+
+		P.lab.call( 'css', { group : group, css : text }, function( status, response ) {
+
+			// Typing went on: that answer is about a css that is gone
+			if( seq !== row.seq ) {
+				done( false );
+				return;
+			}
+
+			if( status !== 200 || response === null || typeof response !== 'object' || Array.isArray( response.findings ) === false ) {
+				partRefused( group, [], Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/css' ) );
+				done( false );
+				return;
+			}
+
+			if( response.findings.length > 0 ) {
+				partRefused( group, response.findings, word( 'css/found', response.findings.length ) );
+				done( false );
+				return;
+			}
+
+			partAccepted( group, text );
+			done( true );
+		} );
+	};
+
+	// The field of the css of a part, with the hand's rest before the rule is asked; a group whose feature is off has no components to hold the css to, and its field is read only
+	const partField = function( entry ) {
+
+		const row = { group : entry.group, field : null, area : null, box : el( 'div', 'theme-lab-findings-box' ), seq : 0, timer : null };
+
+		row.field = Nino.adminUi.codeField( { key : 'part-css-'+ entry.group, label : word('parts/css'), help : entry.editable === true ? word('parts/css/help') : word('parts/css/off'), value : P.working[entry.group], rows : 12 } );
+		row.area = row.field.querySelector('textarea');
+		P.rows[entry.group] = row;
+
+		if( entry.editable !== true ) {
+			row.area.readOnly = true;
+			return row;
+		}
+
+		row.area.addEventListener( 'input', function() {
+
+			row.seq++;
+			wn.clearTimeout( row.timer );
+			row.timer = null;
+			partFindings( row, [], '' );
+
+			if( row.area.value === P.working[entry.group] ) {
+				partAccepted( entry.group, P.working[entry.group] );
+				return;
+			}
+
+			P.lab.pending( partKey( entry.group ), true );
+			P.lab.block( partKey( entry.group ), '' );
+			row.timer = wn.setTimeout( function() { partCheck( entry.group, function() {} ) }, CSS_WAIT );
+		} );
+
+		return row;
+	};
+
+	// The question before a part is taken away: always hard - the state is saved first - with the looks that go with it, and the tick of the maintenance mode of the panel Theme
+	const removePart = function( entry ) {
+
+		if( isDirty() === true ) {
+			Nino.adminUi.say( word('parts/remove/wait'), { kind : 'info' } );
+			return;
+		}
+
+		const hardTools = typeof Nino.admin.theme === 'object' && Nino.admin.theme !== null && typeof Nino.admin.theme.hard === 'object' ? Nino.admin.theme.hard : null;
+		const notes = [ entry.editable === true ? word('parts/remove/standard') : word('parts/remove/off') ];
+
+		if( entry.looks.length > 0 ) {
+
+			notes.push( word( 'parts/remove/looks', entry.looks.map( function( one ) { return one.component+ '.'+ one.look } ).join(', ') ) );
+
+			// How many templates name them is what the finder counts; where nobody can say, nothing is said
+			const named = entry.looks.reduce( function( sum, one ) { return sum + ( one.named ?? 0 ) }, 0 );
+
+			if( named > 0 )
+				notes.push( counted( 'parts/remove/named', named ) );
+		}
+
+		const send = function( ticks ) {
+
+			writing( S.panel, 'remove-part', { stamp : S.stamp, group : entry.group, hard : true, maintenance : ticks.maintenance === true }, function( status, response ) {
+
+				if( status === 200 ) {
+
+					stored( response );
+
+					if( hardTools !== null )
+						hardTools.tell( response.mode );
+
+					Nino.adminUi.say( response.removed.standard === true ? word( 'parts/removed', partName( entry ) ) : word( 'parts/removed/off', partName( entry ) ) );
+					return;
+				}
+
+				if( response !== null && typeof response === 'object' ) {
+
+					if( hardTools !== null )
+						hardTools.tell( response.mode );
+
+					if( response.code === 'theme-lab_changed' ) {
+						moved();
+						return;
+					}
+				}
+
+				Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/remove-part' ), { kind : 'error' } );
+
+				// A change that was refused after it began has saved a state: the screen is read anew
+				if( response !== null && typeof response === 'object' && response.state !== undefined )
+					S.panel.reload();
+			} );
+		};
+
+		const message = word( 'parts/remove/message', partName( entry ) );
+
+		if( hardTools !== null ) {
+
+			hardTools.dialog( { title : word('parts/remove/title'), message : message, notes : notes, design : false, mode : P.mode ?? { may : false }, onYes : send } );
+			return;
+		}
+
+		Nino.adminUi.confirm( 'destructive', { title : word('parts/remove/title'), message : message+ ' '+ notes.join(' '), yes : word('parts/remove/title'), no : Nino.content.getText('/_admin/common/label/cancel'), onChoose : function( yes ) { if( yes === true ) send( {} ) } } );
+	};
+
+	// The body of a part: where it came from, its contract, whether it applies, what the build leaves out, the looks it brings, the field of its css and the button that takes it away
+	const partBody = function( entry ) {
+
+		const box = el( 'div', 'theme-lab-part' );
+
+		box.dataset.group = entry.group;
+		box.appendChild( partLine( word('parts/source'), sourceText( entry ) ) );
+		box.appendChild( partLine( word('parts/contract'), entry.contract ) );
+		box.appendChild( partLine( word('parts/status'), appliesText( entry ) ) );
+
+		if( entry.applies === true && entry.dropped.length > 0 )
+			box.appendChild( el( 'p', 'theme-lab-part-dropped', counted( 'parts/dropped', entry.dropped.length, droppedText( entry ) ) ) );
+
+		const looks = el( 'ul', 'theme-lab-looks-list theme-lab-part-looks' );
+
+		entry.looks.forEach( function( one ) {
+
+			const row = lookRow( one.component+ '.'+ one.look, '', one.named !== null && one.named > 0 ? counted( 'parts/looks/named', one.named ) : '' );
+
+			looks.appendChild( row );
+		} );
+
+		if( entry.looks.length === 0 )
+			looks.appendChild( el( 'li', 'theme-lab-look-none', word('parts/looks/none') ) );
+
+		box.appendChild( el( 'h6', 'theme-lab-looks-title', word('parts/looks') ) );
+		box.appendChild( looks );
+
+		const row = partField( entry );
+
+		box.appendChild( row.field );
+		box.appendChild( row.box );
+
+		// A group that has no part has none to take away
+		if( entry.exists !== false )
+			box.appendChild( Nino.adminUi.button( word('parts/remove'), function() { removePart( entry ) }, { kind : 'secondary', id : 'theme-lab-part-remove-'+ entry.group } ) );
+
+		return box;
+	};
+
+	// The accordion of the parts, drawn into the body of the area; the sections that were open stay open where the group is still there
+	const drawParts = function() {
+
+		const open = P.accordion === null ? [] : P.accordion.get().filter( function( key ) { return P.groups.some( function( entry ) { return entry.group === key } ) } );
+		const named = ( P.lab.parts[0] ?? '' ).split(',').filter( function( key ) { return P.groups.some( function( entry ) { return entry.group === key } ) } );
+
+		P.body.innerHTML = '';
+		P.accordion = null;
+		P.rows = Object.create( null );
+
+		if( P.groups.length === 0 ) {
+			P.body.appendChild( Nino.adminUi.emptyState( word('parts/none') ) );
+			return;
+		}
+
+		const first = open.length > 0 ? open : ( named.length > 0 ? named : [ P.groups[0].group ] );
+
+		P.accordion = Nino.adminUi.accordion( {
+			id				: 'theme-lab-parts',
+			level			: 4,
+			multiple	: true,
+			open			: first,
+			address		: { panel : 'theme-lab', parts : [ 'parts' ] },
+			sections	: P.groups.map( function( entry ) {
+				return { key : entry.group, label : partName( entry ), summary : entry.exists === false ? word('parts/summary/standard') : ( entry.applies === true ? '' : word('parts/summary/rests') ), content : function() { return partBody( entry ) } };
+			} ),
+		} );
+
+		P.body.appendChild( P.accordion.el );
+	};
+
+	// The parts of an answer are the screen's: what the working theme says of each css, and the sections drawn anew
+	const partsAnswer = function( list ) {
+
+		P.groups = list;
+		P.working = Object.create( null );
+
+		list.forEach( function( entry ) { P.working[entry.group] = entry.css } );
+
+		// What was pending of a group that is gone, or that the save has put in the working theme, is not pending any more
+		Object.keys( S.pending ).concat( Object.keys( S.blocks ) ).filter( function( key ) { return key.indexOf('parts-css-') === 0 } ).forEach( function( key ) {
+			P.lab.pending( key, false );
+			P.lab.block( key, '' );
+		} );
+
+		drawParts();
+	};
+
+	/**
+	 *	The area: a section for each part the working theme has, with where it came from, its contract, whether it applies, its css and the way to take it away
+	 *
+	 *	@param		{Element}		body
+	 *	@param		{Object}		lab						What the screen gives an area
+	 *
+	 *	@return		{void}
+	 */
+	const renderParts = function( body, lab ) {
+
+		P.lab = lab;
+		P.body = body;
+		P.accordion = null;
+		P.mode = lab.data.mode ?? null;
+		P.groups = Array.isArray( lab.data.partList ) === true ? lab.data.partList : [];
+		P.working = Object.create( null );
+
+		P.groups.forEach( function( entry ) { P.working[entry.group] = entry.css } );
+		drawParts();
+
+		// Before Save goes out the css that was typed last is asked once more: what the hand has not rested on is not left behind
+		lab.onBeforeSave( function( next ) {
+
+			const waiting = Object.keys( P.rows ).filter( function( group ) { return P.rows[group].timer !== null || S.pending[partKey( group )] === true } );
+
+			const go = function( at ) {
+
+				if( at >= waiting.length ) {
+					next( true );
+					return;
+				}
+
+				partCheck( waiting[at], function( ok ) {
+
+					if( ok === true )
+						go( at + 1 );
+					else
+						next( false );
+				} );
+			};
+
+			go( 0 );
+		} );
+
+		// The draft is thrown away: every field says what the working theme says
+		lab.onReset( function() {
+
+			Object.keys( P.rows ).forEach( function( group ) {
+
+				const row = P.rows[group];
+
+				row.seq++;
+				wn.clearTimeout( row.timer );
+				row.timer = null;
+				row.area.value = P.working[group];
+				partFindings( row, [], '' );
+				lab.pending( partKey( group ), false );
+				lab.block( partKey( group ), '' );
+			} );
+		} );
+
+		// The draft is saved, or a part was taken away, or a look: the parts are those the answer has
+		lab.onSaved( function( parts, answer ) {
+
+			if( answer.mode !== undefined )
+				P.mode = answer.mode;
+
+			if( Array.isArray( answer.partList ) === true )
+				partsAnswer( answer.partList );
+		} );
+
+		// The draft is laid over a working theme that moved: the css that was typed stays the draft unless it says the same as the theme's css at that moment, and the parts are the ones of the theme
+		lab.onAdopted( function( tokens, answer ) {
+
+			if( Array.isArray( answer.partList ) === false )
+				return;
+
+			const typed = Object.create( null );
+
+			// A field that says what the working theme said is not typed in: it takes what the theme says at that moment
+			Object.keys( P.rows ).forEach( function( group ) {
+
+				if( P.rows[group].area.value !== P.working[group] )
+					typed[group] = P.rows[group].area.value;
+			} );
+			P.mode = answer.mode ?? P.mode;
+			partsAnswer( answer.partList );
+
+			Object.keys( typed ).forEach( function( group ) {
+
+				if( P.rows[group] === undefined || P.groups.some( function( entry ) { return entry.group === group && entry.editable === true } ) === false )
+					return;
+
+				P.rows[group].area.value = typed[group];
+				partAccepted( group, typed[group] );
+			} );
 		} );
 	};
 

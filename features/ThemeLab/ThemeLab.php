@@ -25,6 +25,12 @@ namespace Nino\Modules {
 	 *										them to the screen, problem() holds what the screen writes of them - an entry of looks, a standard, the css of a look - to what the lab takes, and remove() makes the
 	 *										files of a look that is taken away. What the pages name of a look is Theme::uses() (the answer of the Builder), and a look that a page names is taken away by a hard change.
 	 *
+	 *										The area Parts is the part of each group of the register: where it came from (the source of its part.json, none for a part of the theme's own), its contract,
+	 *										whether it applies or rests - the report of the compiler, with the register of the project for a group whose feature is off - and its css (part.css), which the rule of the kernel for a
+	 *										part holds with the components of the group. partList() gives them to the screen, partCssProblem() holds the css of a part to what the lab takes, and partRemoval() makes the
+	 *										files that take the whole part away: the group draws the standard part of its feature then, and the part of the page is no part to take away. A group the working theme has no part of is listed as drawing
+	 *										the standard part; css saved for it makes the part, with its contract (emptied()).
+	 *
 	 *										The demo of a group of components - the piece of a page its groups/<group>/demo.tpl brings - is a page of the lab's own: a request for the start page that holds the
 	 *										draft of the lab and says nino-demo=<group> is answered with a page that holds the demo, drawn with the bundle of the draft. A request that is not the lab's has
 	 *										the start page as it is. The feature registers no stylesheet and no script for the website and writes no file of the project: where it is switched off the website
@@ -74,6 +80,12 @@ namespace Nino\Modules {
 
 		// The path of the css of a look in the working theme: group, component, look
 		private const string LOOK_FILE = '#^parts/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)/looks/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.css$#D';
+
+		// The path of the css of a part in the working theme: its group
+		private const string PART_FILE = '#^parts/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)/part\.css$#D';
+
+		// The most tokens of a part that an answer says the compiler left out
+		public const int DROPPED = 20;
 
 		// What the screen changes of a part: the keys of its part.json that are not the contract and the source
 		private const array PART_EDITS = [ 'tokens', 'looks', 'standard' ];
@@ -285,7 +297,19 @@ namespace Nino\Modules {
 			$working = \Nino\Modules\Theme::current( $appData )['files'];
 			$out = [];
 
+			// A group of the register that has no part in the working theme gets one with its contract where css is saved for it: a part.css is no file without its part.json
+			foreach( $files as $path => $bytes )
+				if( preg_match( self::PART_FILE, (string) $path, $found ) === 1 && trim( (string) $bytes ) !== '' && isset( $files[self::partPath( $found[1] )] ) === false && isset( $working[self::partPath( $found[1] )] ) === false
+					&& isset( \Nino\Components::groups( $appData )[$found[1]] ) === true )
+					$files[self::partPath( $found[1] )] = (string) json_encode( [ 'contract' => self::contract( $appData, $found[1] ) ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+
 			foreach( $files as $path => $bytes ) {
+
+				// A part.css of no text is no file: the part draws the standard of its group, and a file with nothing in it is a file for the theme to carry
+				if( preg_match( self::PART_FILE, (string) $path ) === 1 ) {
+					$out[(string) $path] = trim( (string) $bytes ) === '' ? null : (string) $bytes;
+					continue;
+				}
 
 				$json = json_decode( (string) $bytes, true );
 
@@ -324,6 +348,11 @@ namespace Nino\Modules {
 
 				foreach( $alone === true ? array_keys( $working ) : [] as $other )
 					if( (string) $other !== (string) $path && str_starts_with( (string) $other, dirname( (string) $path ). '/' ) === true )
+						$alone = false;
+
+				// A file this save brings into the folder of the part is the part's
+				foreach( $alone === true ? $files : [] as $other => $text )
+					if( (string) $other !== (string) $path && str_starts_with( (string) $other, dirname( (string) $path ). '/' ) === true && trim( (string) $text ) !== '' )
 						$alone = false;
 
 				$out[(string) $path] = $alone === true ? null : $bytes;
@@ -530,6 +559,16 @@ namespace Nino\Modules {
 					continue;
 				}
 
+				if( preg_match( self::PART_FILE, $path, $found ) === 1 ) {
+
+					$problem = self::partCssProblem( $appData, $found[1], (string) $bytes );
+
+					if( $problem !== null )
+						return $problem;
+
+					continue;
+				}
+
 				if( preg_match( self::LOOK_FILE, $path, $found ) === 1 ) {
 
 					$problem = self::lookCssProblem( $appData, $found[1], $found[2], $found[3], (string) $bytes );
@@ -706,15 +745,16 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	What the rule of the kernel finds in the css of a look of a group: the sentences of \Nino\Components::partProblems() as they come - they have no code and no line - at most FINDINGS
+		 *	What the rule of the kernel finds in the css of a look or of a part of a group: the sentences of \Nino\Components::partProblems() as they come - they have no code and no line - at most FINDINGS
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$group				A group of the register
 		 *	@param		string		$css					The text of the file
+		 *	@param		string		$code					The code of the refusal where the css breaks the rule: the one of a look, or the one of a part
 		 *
 		 *	@return 	array|null								null where the css keeps the rule; else [ 'code', 'params', 'findings' ] with a finding as findings() makes it, its code ''
 		 */
-		public static function lookCss( array &$appData, string $group, string $css ): ?array {
+		public static function lookCss( array &$appData, string $group, string $css, string $code = 'theme-lab_look_css' ): ?array {
 
 			if( strlen( $css ) > \Nino\Packages::MAX_CSS )
 				return [ 'code' => 'theme-lab_css_large', 'params' => [ intdiv( \Nino\Packages::MAX_CSS, 1024 ) ], 'findings' => [] ];
@@ -724,7 +764,129 @@ namespace Nino\Modules {
 			if( $found === [] )
 				return null;
 
-			return [ 'code' => 'theme-lab_look_css', 'params' => [ count( $found ) ], 'findings' => array_map( static fn( string $text ): array => [ 'code' => '', 'params' => [], 'line' => null, 'text' => self::_clean( $text, 300 ) ], array_slice( $found, 0, self::FINDINGS ) ) ];
+			return [ 'code' => $code, 'params' => [ count( $found ) ], 'findings' => array_map( static fn( string $text ): array => [ 'code' => '', 'params' => [], 'line' => null, 'text' => self::_clean( $text, 300 ) ], array_slice( $found, 0, self::FINDINGS ) ) ];
+		}
+
+		/**
+		 *	What is wrong with the css of a part that is to be saved or to be put in a field: the part is one of a group of the register, with a part.json in the working theme or not (the save
+		 *	then brings one with its contract) - a group whose feature is off has no components to hold the css to, and the part of the page has no css - and the css is no larger than a theme holds and keeps the rule of the kernel for the css of a
+		 *	part (\Nino\Components::partProblems(), with the components of the group)
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$group				The group the part is of
+		 *	@param		string		$css					The text of the file
+		 *
+		 *	@return 	array|null								null where the css is as a part takes it; else [ 'code', 'params', 'findings' ]
+		 */
+		public static function partCssProblem( array &$appData, string $group, string $css ): ?array {
+
+			if( $group === self::PAGE || isset( \Nino\Components::groups( $appData )[$group] ) === false )
+				return [ 'code' => 'theme-lab_path', 'params' => [ 'parts/'. $group. '/part.css' ] ];
+
+			return self::lookCss( $appData, $group, $css, 'theme-lab_part_css' );
+		}
+
+		/**
+		 *	The parts for the screen of the area Parts: each group of the register and each group the part.json of the working theme names - the part of the page is the area Tokens' and has no css -
+		 *	a group without a part in the working theme draws the standard part of its feature ('exists' is false, its contract is the one a part would be made with, 'applies' is true and the screen goes by 'exists'); of a part it says where the part came from (its source, none for a part of the theme's own), its contract, its css, whether it applies or rests and why, the tokens the compiler left out, and the looks it
+		 *	brings with how many places name each. Whether it applies is what the report of the last build says, and the register of the project as it is for a group whose feature is off
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$locale				The language of the labels and of the name of a source
+		 *
+		 *	@return 	array											[ [ 'group', 'exists' => whether the working theme has a part of the group, 'label', 'contract', 'source' => null or [ 'theme', 'name', 'version' ], 'css', 'applies' => bool, 'why' => '' where it applies, else absent (the feature of the group
+		 *																	is off), feature (the contract names a feature the project has not) or version, 'have' => the version the project has where why is version, 'dropped' => [ [ 'token', 'value', 'why' ] ... ],
+		 *																	'looks' => [ [ 'component', 'look', 'named' => places, null where nobody can say ] ... ], 'editable' => whether its css is held to a group of the register ], ... ], by group
+		 */
+		public static function partList( array &$appData, string $locale ): array {
+
+			$files = \Nino\Modules\Theme::current( $appData )['files'];
+			$report = \Nino\Modules\Theme::report( $appData );
+			$groups = \Nino\Components::groups( $appData );
+			$uses = self::uses( $appData );
+			$resting = [];
+			$dropped = [];
+
+			foreach( (array) ( $report['resting'] ?? [] ) as $one )
+				if( is_array( $one ) === true && is_string( $one['part'] ?? null ) === true )
+					$resting[$one['part']] = $one;
+
+			foreach( (array) ( $report['dropped'] ?? [] ) as $one )
+				if( is_array( $one ) === true && is_string( $one['part'] ?? null ) === true )
+					$dropped[$one['part']][] = [ 'token' => self::_clean( (string) ( $one['token'] ?? '' ), 80 ), 'value' => self::_clean( (string) ( $one['value'] ?? '' ), 60 ), 'why' => self::_clean( (string) ( $one['why'] ?? '' ), 20 ) ];
+
+			$answer = [];
+
+			// Each group of the register has its place in the list: with the part the working theme has of it, or with none - it draws the standard part of its feature
+			foreach( array_keys( $groups ) as $group )
+				if( (string) $group !== self::PAGE )
+					$answer[(string) $group] = null;
+
+			foreach( $files as $path => $bytes )
+				if( preg_match( '#^parts/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)/part\.json$#D', (string) $path, $found ) === 1 && $found[1] !== self::PAGE )
+					$answer[$found[1]] = (string) $bytes;
+
+			ksort( $answer );
+
+			$list = [];
+
+			foreach( $answer as $group => $bytes ) {
+
+				$part = $bytes === null ? [ 'contract' => self::contract( $appData, (string) $group ) ] : json_decode( $bytes, true );
+				$part = is_array( $part ) === true ? $part : [];
+				$source = is_array( $part['source'] ?? null ) === true ? $part['source'] : null;
+				$why = isset( $groups[$group] ) === false ? 'absent' : ( $resting[$group]['why'] ?? '' );
+				$looks = [];
+
+				foreach( is_array( $part['looks'] ?? null ) === true ? $part['looks'] : [] as $component => $words )
+					foreach( is_array( $words ) === true ? array_keys( $words ) : [] as $look ) {
+
+						$used = $uses['known'] === true ? ( $uses['looks'][(string) $component][(string) $look] ?? null ) : null;
+						$looks[] = [ 'component' => self::_clean( (string) $component, \Nino\Components::NAME_LENGTH ), 'look' => self::_clean( (string) $look, \Nino\Components::NAME_LENGTH ),
+							'named' => $uses['known'] === false ? null : ( $used === null ? 0 : $used['pages'] + $used['frames'] + $used['last'] ) ];
+					}
+
+				$list[] = [
+					'group'			=> (string) $group,
+					'exists'		=> $bytes !== null,
+					'label'			=> isset( $groups[$group] ) === true ? self::_clean( \Nino\Features::localized( $groups[$group]['label'] ?? '', $locale ), 120 ) : '',
+					'contract'	=> self::_clean( (string) ( $part['contract'] ?? '' ), 80 ),
+					'source'		=> $source === null ? null : [ 'theme' => self::_clean( (string) ( $source['theme'] ?? '' ), \Nino\Components::NAME_LENGTH ), 'name' => self::_clean( \Nino\Features::localized( $source['name'] ?? '', $locale ), 120 ), 'version' => self::_clean( (string) ( $source['version'] ?? '' ), 32 ) ],
+					'css'				=> (string) ( $files['parts/'. $group. '/part.css'] ?? '' ),
+					'applies'		=> $why === '',
+					'why'				=> self::_clean( (string) $why, 20 ),
+					'have'			=> self::_clean( (string) ( $resting[$group]['have'] ?? '' ), 32 ),
+					'dropped'		=> array_slice( $dropped[$group] ?? [], 0, self::DROPPED ),
+					'looks'			=> $looks,
+					'editable'	=> isset( $groups[$group] ),
+				];
+			}
+
+			return $list;
+		}
+
+		/**
+		 *	The files that take a whole part away from the working theme: everything below parts/<group>/ - the part.json, the part.css and the looks. Nothing is written
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$group
+		 *
+		 *	@return 	array|null								path => null for each file of the part; null where the working theme has no such part, and for the part of the page
+		 */
+		public static function partRemoval( array &$appData, string $group ): ?array {
+
+			$files = \Nino\Modules\Theme::current( $appData )['files'];
+
+			if( $group === self::PAGE || preg_match( '#^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$#D', $group ) !== 1 || isset( $files[self::partPath( $group )] ) === false )
+				return null;
+
+			$out = [];
+
+			foreach( array_keys( $files ) as $path )
+				if( str_starts_with( (string) $path, 'parts/'. $group. '/' ) === true )
+					$out[(string) $path] = null;
+
+			return $out;
 		}
 
 		/**

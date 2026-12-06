@@ -133,8 +133,8 @@ check( 'the right of the panel is /_admin/theme-lab/manage, the address of the p
 $appData = $project( false );
 $sandbox = ninoSandboxDir( $appData );
 $panel = \Nino\Admin\Admin::panels( $appData )['theme-lab'] ?? [];
-check( 'the panel is in the registry with the right of its own, and it has the eight actions and no other', ( $panel['perm'] ?? '' ) === ThemeLab::PERM
-	&& array_keys( \Nino\Modules\ThemeLab\Admin::actions() ) === [ 'theme-lab/list', 'theme-lab/preview', 'theme-lab/save', 'theme-lab/css', 'theme-lab/picture', 'theme-lab/keep', 'theme-lab/download', 'theme-lab/remove' ] );
+check( 'the panel is in the registry with the right of its own, and it has the nine actions and no other', ( $panel['perm'] ?? '' ) === ThemeLab::PERM
+	&& array_keys( \Nino\Modules\ThemeLab\Admin::actions() ) === [ 'theme-lab/list', 'theme-lab/preview', 'theme-lab/save', 'theme-lab/css', 'theme-lab/picture', 'theme-lab/keep', 'theme-lab/download', 'theme-lab/remove', 'theme-lab/remove-part' ] );
 check( 'the project is a theme website with the delivered theme as its working theme, and the features started without a warning', Theme::isTheme( $appData ) === true && ( Theme::current( $appData )['theme']['key'] ?? '' ) === 'nino' && ninoWarnings() === [] );
 
 // The words of a refusal: every code the panel says is a sentence of both languages, and no sentence is left without a code. The codes are the ones the sections below got from the real actions
@@ -571,7 +571,7 @@ check( 'so is a save that names none', $status === 409 && ( $none['code'] ?? '' 
 $treeNow = labTree( $dir );
 
 foreach( [ 'a file that is no part' => [ 'README.md', "# a note\n", 'theme-lab_path' ], 'a part of a group the project does not have' => [ 'parts/nothing/part.json', '{"contract":"nothing@^1.0"}', 'theme-lab_path' ],
-	'the css of a part' => [ 'parts/section/part.css', ".x { color: red; }\n", 'theme-lab_path' ], 'a part with a name that is none' => [ 'parts/../part.json', '{}', 'theme-lab_path' ] ] as $label => [ $path, $bytes, $code ] ) {
+	'a file in the folder of a part that no area of the screen writes' => [ 'parts/section/notes.txt', "a note\n", 'theme-lab_path' ], 'a part with a name that is none' => [ 'parts/../part.json', '{}', 'theme-lab_path' ] ] as $label => [ $path, $bytes, $code ] ) {
 	[ $status, $body ] = labCall( $app, 'save', [ 'stamp' => Theme::stamp( $app ), 'files' => [ $path => $bytes ] ] );
 	$said[$code] = $body['code'] ?? '';
 	check( $label. ' is refused with 400 and the code '. $code. ', the path in its words, at the field files; nothing is written', $status === 400 && ( $body['code'] ?? '' ) === $code && ( $body['params'] ?? [] ) === [ $path ] && ( $body['field'] ?? '' ) === 'files' && labTree( $dir ) === $treeNow );
@@ -1220,13 +1220,208 @@ check( 'a hard removal with the tick of the maintenance mode is refused with 403
 check( '...and the same removal without the tick is taken: the right the tick needs is the only thing that stopped it', $status === 200 && count( $states() ) === count( $idsTick ) + 1 );
 @unlink( $dir. '/private/templates/page-ticked.tpl' );
 
+echo "\nN. Parts\n";
+
+$app = $project( false );
+$dir = ninoSandboxDir( $app );
+$working = static fn(): array => Theme::current( $app )['files'];
+$states = static fn(): array => \Nino\Modules\Theme\States::ids( $app );
+$sheetNow = static fn(): string => (string) file_get_contents( \Nino\Filesystem::path( $app, Theme::SHEET ) );
+$parts = static function() use ( &$app ): array {
+	[ , $body ] = labCall( $app, 'list' );
+	return array_column( $body['partList'] ?? [], null, 'group' );
+};
+// By reference: the account that is signed in is the one of the request, and a later ninoUser() changes it
+$put = static function( array $files, ?string $stamp = null ) use ( &$app ): array {
+	return labCall( $app, 'save', [ 'stamp' => $stamp ?? Theme::stamp( $app ), 'files' => $files ] );
+};
+$theThemeDir = static fn(): string => Theme::current( $app )['dir'];
+
+// A part with a source (the footer, a copy that names where it came from), a part of a group whose feature is off (countdown: nothing draws it, so it rests) and a part with nothing
+// said of its origin (the header, the delivered one)
+$source = [ 'theme' => 'cosy', 'name' => [ 'de_DE' => 'Gemütlich', 'en_US' => 'Cosy' ], 'version' => '1.2.0' ];
+$footerPart = json_decode( $working()['parts/footer/part.json'], true );
+$footerPart['source'] = $source;
+$made = Theme::write( $app, [
+	'parts/footer/part.json'			=> (string) json_encode( $footerPart, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
+	'parts/page/part.json'				=> (string) json_encode( [ 'contract' => ThemeLab::contract( $app, 'page' ), 'tokens' => [ 'radius' => '.5rem' ] ], JSON_PRETTY_PRINT ),
+	'parts/countdown/part.json'		=> (string) json_encode( [ 'contract' => 'countdown@^1.0', 'tokens' => [ 'countdown.size' => '120%' ] ], JSON_PRETTY_PRINT ),
+	'parts/countdown/part.css'		=> ".countdown { gap: 0; }\n",
+], Theme::stamp( $app ) );
+check( 'the parts of the fixture are written: a footer that names its source, a part of a feature that is off, a part of the page', $made['problem'] === null && isset( $working()['parts/countdown/part.json'] ) === true );
+
+echo "\n- what the list says\n";
+
+$before = labTree( $dir );
+$listed = $parts();
+check( 'the list carries each group of the register and each group the working theme has a part of, by group, and the part of the page is not among them - it is the area Tokens\'', array_keys( $listed ) === [ 'button', 'countdown', 'footer', 'header', 'image', 'section', 'text' ] && array_keys( array_filter( $listed, static fn( array $one ): bool => $one['exists'] === true ) ) === [ 'countdown', 'footer', 'header', 'section' ] && labTree( $dir ) === $before );
+check( 'a group of the register that the working theme has no part of is listed as drawing the standard part: no part, no source, the contract a part would be made with, no css, no looks, applies, and its css can be edited', ( $listed['button'] ?? [] ) === [ 'group' => 'button', 'exists' => false, 'label' => $listed['button']['label'], 'contract' => ThemeLab::contract( $app, 'button' ), 'source' => null, 'css' => '', 'applies' => true, 'why' => '', 'have' => '', 'dropped' => [], 'looks' => [], 'editable' => true ] && $listed['button']['label'] !== '' );
+check( 'a part with a source says it: the theme, its name in the language of the session and its version; a part with none says null', ( $listed['footer']['source'] ?? null ) === [ 'theme' => 'cosy', 'name' => 'Gemütlich', 'version' => '1.2.0' ] && $listed['header']['source'] === null && $listed['section']['source'] === null );
+check( '...with its contract and its css as the working theme has them, and the label of its group', $listed['footer']['contract'] === 'basis@^1.0' && $listed['header']['css'] === $working()['parts/header/part.css'] && $listed['footer']['css'] === '' && ( $listed['header']['label'] ?? '' ) !== '' );
+check( 'a part that applies says so: the report of the build has nothing against it, and its css can be edited', $listed['footer']['applies'] === true && $listed['footer']['why'] === '' && $listed['header']['applies'] === true && $listed['header']['editable'] === true );
+check( 'a part of a group whose feature is off rests: it says applies false and why absent, and it holds the contract it names; its css cannot be held to a rule, so it is not editable', $listed['countdown']['applies'] === false && $listed['countdown']['why'] === 'absent' && $listed['countdown']['contract'] === 'countdown@^1.0' && $listed['countdown']['editable'] === false && $listed['countdown']['css'] === ".countdown { gap: 0; }\n" );
+check( '...and it brings the looks it names, each with how many places name it: the footer brings dark, which no page names', $listed['footer']['looks'] === [ [ 'component' => 'footer-wrap', 'look' => 'dark', 'named' => 0 ] ] && $listed['countdown']['looks'] === [] );
+
+// A page that names the look of a part is counted in the part: the finder of the theme, as the area Styles has it
+\Nino\Filesystem::putFileContent( $app, '/templates/page-footed.tpl', "[footer-wrap look=\"dark\"]\n[/footer-wrap]\n" );
+check( 'a look of a part that a page names says how many places name it: the page that writes the look of the footer counts one', ( $parts()['footer']['looks'][0]['named'] ?? -1 ) === 1 );
+@unlink( $dir. '/private/templates/page-footed.tpl' );
+check( '...and none once the page does not', ( $parts()['footer']['looks'][0]['named'] ?? -1 ) === 0 );
+
+// The frames and the last state of the builder name a look as well: the count is the sum of the three. The asker is put in front of the builder's for the length of the check
+\Nino\Callbacks::registerCallback( $app, Theme::USES, static function( array &$appData, mixed &$answer = null ): array {
+	$map = is_array( $answer ) === true ? $answer : [];
+	$map['looks']['footer-wrap']['dark'] = [ 'pages' => 1, 'frames' => 2, 'last' => 3, 'calls' => 0, 'templates' => [ 'page-x' => 1 ] ];
+	return $map;
+}, 1 );
+check( 'a look of a part that pages, frames and the last state of the builder name is counted by all three: 1 + 2 + 3', ( $parts()['footer']['looks'][0]['named'] ?? -1 ) === 6 );
+\Nino\Callbacks::removeCallbacks( $app, Theme::USES );
+\Nino\Callbacks::registerCallback( $app, Theme::USES, [ \Nino\Modules\Builder::class, 'uses' ] );
+check( '...and what the builder says alone is what counts once the check is done', ( $parts()['footer']['looks'][0]['named'] ?? -1 ) === 0 );
+
+// A part whose contract the project does not meet rests with the version it has, and a value the build leaves out is named
+$headerPart = json_decode( $working()['parts/header/part.json'], true );
+$headerPart['contract'] = 'basis@^9.0';
+Theme::write( $app, [ 'parts/header/part.json' => (string) json_encode( $headerPart, JSON_PRETTY_PRINT ) ], Theme::stamp( $app ) );
+$rests = $parts()['header'];
+check( 'a part whose contract is a version the project has not rests: why version, and the version the project has', $rests['applies'] === false && $rests['why'] === 'version' && $rests['have'] === ( \Nino\Features::get( $app, 'basis' )['version'] ?? 'x' ) && $rests['editable'] === true );
+$headerPart['contract'] = 'basis@^1.0';
+Theme::write( $app, [ 'parts/header/part.json' => (string) json_encode( $headerPart, JSON_PRETTY_PRINT ) ], Theme::stamp( $app ) );
+$sectionPart = json_decode( $working()['parts/section/part.json'], true );
+$sectionPart['tokens'] = [ 'section-title.transform' => 'sideways' ];
+Theme::write( $app, [ 'parts/section/part.json' => (string) json_encode( $sectionPart, JSON_PRETTY_PRINT ) ], Theme::stamp( $app ) );
+check( 'a value the build leaves out is named in its part: the token, the value and why', $parts()['section']['applies'] === true && $parts()['section']['dropped'] === [ [ 'token' => 'section-title.transform', 'value' => 'sideways', 'why' => 'value' ] ] );
+unset( $sectionPart['tokens'] );
+Theme::write( $app, [ 'parts/section/part.json' => (string) json_encode( $sectionPart, JSON_PRETTY_PRINT ) ], Theme::stamp( $app ) );
+
+echo "\n- the css of a part\n";
+
+$headerCss = ".header-logo { min-height: 32px; }\n";
+[ $status, $draft ] = labCall( $app, 'preview', [ 'stamp' => Theme::stamp( $app ), 'files' => [ 'parts/header/part.css' => $headerCss ] ] );
+$treeDraft = labTree( $dir );
+ninoVisit( $app, '/?'. Preview::QUERY. '='. ( $draft['token'] ?? 'x' ) );
+check( 'the draft comes first: the css of a part goes to the preview, which draws it, and nothing of it is in the working theme or in the bundle the visitors have', $status === 200 && str_contains( labBundle( $app ), 'min-height: 32px' ) === true && ( $working()['parts/header/part.css'] ?? '' ) !== $headerCss && str_contains( $sheetNow(), 'min-height: 32px' ) === false );
+ninoVisit( $app, '/' );
+
+$stampWas = Theme::stamp( $app );
+$idsWas = $states();
+[ $status, $saved ] = $put( [ 'parts/header/part.css' => $headerCss ] );
+check( 'a css of a part is saved soft: 200, the file is the working theme\'s, the stamp is a new one and no state is saved', $status === 200 && ( $working()['parts/header/part.css'] ?? '' ) === $headerCss && Theme::stamp( $app ) !== $stampWas && $states() === $idsWas && $saved['written'] === [ 'parts/header/part.css' ] );
+check( '...the build has it, and the answer carries the parts anew with the css in the part', str_contains( $sheetNow(), 'min-height: 32px' ) === true && ( array_column( $saved['partList'] ?? [], null, 'group' )['header']['css'] ?? '' ) === $headerCss );
+$treeOnce = labTree( $dir );
+$stampOnce = Theme::stamp( $app );
+$timeOnce = filemtime( $theThemeDir(). '/parts/header/part.css' );
+[ $status, $twice ] = $put( [ 'parts/header/part.css' => $headerCss ] );
+check( 'saved twice it is the same bytes: the second save writes no file, the stamp is the one of the first, and the file keeps its time', $status === 200 && $twice['written'] === [] && labTree( $dir ) === $treeOnce && Theme::stamp( $app ) === $stampOnce && filemtime( $theThemeDir(). '/parts/header/part.css' ) === $timeOnce );
+
+$badCss = ".header-logo { background: url(x.png); }\n";
+[ $status, $body ] = $put( [ 'parts/header/part.css' => $badCss ] );
+$said['theme-lab_part_css'] = $body['code'] ?? '';
+$kernelSaid = \Nino\Components::partProblems( $badCss, \Nino\Components::groups( $app )['header']['components'] );
+check( 'a css the rule of the kernel refuses is not written: 400, the code theme-lab_part_css with the number of places, and the sentences of the kernel as they are, none with a code or a line', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_part_css' && ( $body['params'] ?? [] ) === [ (string) count( $kernelSaid ) ] && $kernelSaid !== [] && array_column( $body['findings'] ?? [], 'text' ) === $kernelSaid && ( $working()['parts/header/part.css'] ?? '' ) === $headerCss );
+[ $status, $found ] = labCall( $app, 'css', [ 'group' => 'header', 'css' => $badCss ] );
+check( 'and the action css says them at the field for the group of the part, without writing', $status === 200 && array_column( $found['findings'], 'text' ) === $kernelSaid && labTree( $dir ) === $treeOnce );
+[ $status, $body ] = $put( [ 'parts/header/part.css' => ".header-logo { color: var(--brand-ink); }\n/* ". str_repeat( 'x', \Nino\Packages::MAX_CSS ). " */\n" ] );
+check( 'a css larger than a theme holds is refused with its own code, theme-lab_css_large', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_css_large' );
+
+foreach( [ 'a group whose feature is off' => 'parts/countdown/part.css', 'the part of the page' => 'parts/page/part.css', 'a group nobody has' => 'parts/nothing/part.css' ] as $why => $path ) {
+	[ $status, $body ] = $put( [ $path => ".x { gap: 0; }\n" ] );
+	check( 'the css of '. $why. ' is no css of a part the lab saves: 400 and the code theme-lab_path, and nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_path' && labTree( $dir ) === $treeOnce );
+}
+
+[ $status, $body ] = $put( [ 'parts/header/part.css' => ".header-logo { min-height: 40px; }\n" ], 'not the stamp' );
+check( 'a stamp that is not the working theme\'s is refused with 409 and the code theme-lab_changed, and the css stays', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_changed' && ( $working()['parts/header/part.css'] ?? '' ) === $headerCss );
+
+ninoUser( $app, 'theme-only@example.com', [ Theme::PERM ] );
+[ $status, $body ] = $put( [ 'parts/header/part.css' => ".header-logo { min-height: 40px; }\n" ] );
+[ $removeStatus, $removeBody ] = labCall( $app, 'remove-part', [ 'stamp' => Theme::stamp( $app ), 'group' => 'footer', 'hard' => true ] );
+check( 'with the right of Theme alone the css of a part and the removal of a part are refused with 403 and write nothing', $status === 403 && $removeStatus === 403 && ( $removeBody['code'] ?? '' ) === 'not_allowed' && labTree( $dir ) === $treeOnce && $states() === $idsWas );
+ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM ] );
+
+[ $status ] = $put( [ 'parts/header/part.css' => "  \n" ] );
+check( 'a css of no text takes the file away: the part stays and draws the standard of its group', $status === 200 && isset( $working()['parts/header/part.css'] ) === false && isset( $working()['parts/header/part.json'] ) === true && str_contains( $sheetNow(), 'min-height: 32px' ) === false );
+$put( [ 'parts/header/part.css' => $headerCss ] );
+
+echo "\n- a group that has no part\n";
+
+$buttonCss = ".button-wrap { letter-spacing: .02em; }\n";
+$buttonJson = (string) json_encode( [ 'contract' => ThemeLab::contract( $app, 'button' ) ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+$treeBare = labTree( $dir );
+$idsBare = $states();
+[ $status, $body ] = $put( [ 'parts/button/part.css' => ".button-wrap { background: url(x.png); }\n" ] );
+check( 'css that breaks the rule is refused for a group that has no part, with the sentences of the kernel, and no part is made', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_part_css' && labTree( $dir ) === $treeBare );
+[ $status, $body ] = $put( [ 'parts/image/part.css' => "  \n" ] );
+check( 'css of no text for a group that has no part writes nothing and makes no part', $status === 200 && ( $body['written'] ?? [ 'x' ] ) === [] && labTree( $dir ) === $treeBare );
+[ $status, $body ] = $put( [ 'parts/button/part.css' => $buttonCss ] );
+check( 'css saved for a group that has no part makes the part: soft, 200, the part.css and a part.json that holds the contract of the group and nothing else are written, and no state is saved', $status === 200 && ( $working()['parts/button/part.css'] ?? '' ) === $buttonCss && json_decode( $working()['parts/button/part.json'] ?? '', true ) === [ 'contract' => ThemeLab::contract( $app, 'button' ) ] && $states() === $idsBare && $body['written'] === [ 'parts/button/part.css', 'parts/button/part.json' ] );
+check( '...the build has the css, and the list says the group has a part, with the css and without a source', str_contains( $sheetNow(), 'letter-spacing: .02em' ) === true && ( array_column( $body['partList'] ?? [], null, 'group' )['button'] ?? [] )['exists'] === true && ( array_column( $body['partList'] ?? [], null, 'group' )['button'] ?? [] )['css'] === $buttonCss && ( array_column( $body['partList'] ?? [], null, 'group' )['button'] ?? [] )['source'] === null );
+$treeMade = labTree( $dir );
+[ , $twice ] = $put( [ 'parts/button/part.css' => $buttonCss ] );
+check( '...saved twice it is the same bytes: nothing is written', $twice['written'] === [] && labTree( $dir ) === $treeMade );
+[ $status, $body ] = $put( [ 'parts/text/part.css' => ".text-wrap { gap: 0; }\n", 'parts/text/part.json' => $buttonJson ] );
+check( 'a draft that brings the part.json with the contract beside the css is saved as it is', $status === 200 && ( $working()['parts/text/part.json'] ?? '' ) !== '' && ( $working()['parts/text/part.css'] ?? '' ) === ".text-wrap { gap: 0; }\n" );
+[ $status ] = $put( [ 'parts/text/part.css' => '' ] );
+check( 'the css taken away leaves the part with its contract: it is a part of the theme, and is taken away the hard way', $status === 200 && isset( $working()['parts/text/part.css'] ) === false && isset( $working()['parts/text/part.json'] ) === true );
+$put( [ 'parts/text/part.css' => ".text-wrap { gap: 0; }\n" ] );
+
+echo "\n- a part is taken away hard\n";
+
+$treeRemove = labTree( $dir );
+$idsRemove = $states();
+$gone = [ 'stamp' => Theme::stamp( $app ), 'group' => 'footer' ];
+[ $status, $body ] = labCall( $app, 'remove-part', [ 'stamp' => 'not the stamp', 'group' => 'footer', 'hard' => true ] );
+check( 'a stamp that is not the working theme\'s is refused with 409 and the code theme-lab_changed, the part stays and no state is saved', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_changed' && labTree( $dir ) === $treeRemove && $states() === $idsRemove );
+[ $status, $body ] = labCall( $app, 'remove-part', [ 'stamp' => Theme::stamp( $app ), 'group' => 'page', 'hard' => true ] );
+$said['theme-lab_part_page'] = $body['code'] ?? '';
+check( 'the part of the page is no part to take away: 409 and the code theme-lab_part_page, even with the hard flag', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_part_page' && labTree( $dir ) === $treeRemove && $states() === $idsRemove );
+foreach( [ 'a group the working theme has no part of' => 'image', 'a name that is no group' => '../parts', 'no name' => '' ] as $why => $group ) {
+	[ $status, $body ] = labCall( $app, 'remove-part', [ 'stamp' => Theme::stamp( $app ), 'group' => $group, 'hard' => true ] );
+	$said['theme-lab_no_part'] = $body['code'] ?? '';
+	check( $why. ' is refused with 409 and the code theme-lab_no_part, and nothing is changed', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_no_part' && labTree( $dir ) === $treeRemove && $states() === $idsRemove );
+}
+[ $status, $body ] = labCall( $app, 'remove-part', $gone );
+$said['theme-lab_hard'] = $body['code'] ?? '';
+check( 'a removal that has not said it is a hard change is refused with 409 and the code theme-lab_hard, the group in its words: the part stays and no state is saved', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_hard' && ( $body['params'] ?? [] ) === [ 'footer' ] && labTree( $dir ) === $treeRemove && $states() === $idsRemove );
+check( '...a flag that is not true is none', labCall( $app, 'remove-part', $gone + [ 'hard' => 'yes' ] )[0] === 409 && labTree( $dir ) === $treeRemove );
+[ $status, $body ] = labCall( $app, 'remove-part', $gone + [ 'hard' => true, 'maintenance' => true ] );
+check( 'the tick of the maintenance mode is a right of its own: the right of the lab alone gets 403 not_allowed for it, the mode stays off, no state is saved and the part stays', $status === 403 && ( $body['code'] ?? '' ) === 'not_allowed' && Theme\Admin::mode( $app )['on'] === false && labTree( $dir ) === $treeRemove && $states() === $idsRemove );
+
+// A defect the working theme came with is found by the kernel before the first file is changed: the answer tells the screen the state (none) and the mode all the same
+file_put_contents( $theThemeDir(). '/parts/section/part.css', ".section-wrap { background: url(x.png); }\n" );
+[ $status, $body ] = labCall( $app, 'remove-part', [ 'stamp' => Theme::stamp( $app ), 'group' => 'header', 'hard' => true ] );
+@unlink( $theThemeDir(). '/parts/section/part.css' );
+check( 'a change that is refused is answered with the state that was saved - none here - and the mode, whatever the refusal: the part stays', $status >= 400 && array_key_exists( 'state', $body ) === true && $body['state'] === '' && is_array( $body['mode'] ?? null ) === true && isset( $working()['parts/header/part.json'] ) === true && $states() === $idsRemove );
+
+$footerFiles = array_values( array_filter( array_keys( $working() ), static fn( string $path ): bool => str_starts_with( $path, 'parts/footer/' ) ) );
+check( 'the footer brings a part.json and the css of its look, and the bundle draws the look', $footerFiles === [ 'parts/footer/looks/footer-wrap.dark.css', 'parts/footer/part.json' ] && str_contains( $sheetNow(), 'footer-wrap--look-dark' ) === true && str_contains( (string) file_get_contents( \Nino\Filesystem::path( $app, Theme::LOOKS ) ), 'dark' ) === true );
+[ $status, $removed ] = labCall( $app, 'remove-part', [ 'stamp' => Theme::stamp( $app ) ] + $gone + [ 'hard' => true ] );
+$stateId = $removed['state'] ?? '';
+check( 'with the hard flag the part is taken away: a state is saved first - one more, and the answer names it - and nothing of parts/footer is left in the working theme or on the disk', $status === 200 && ( $removed['hard'] ?? null ) === true && count( $states() ) === count( $idsRemove ) + 1 && $stateId === ( $states()[0] ?? 'x' )
+	&& array_filter( array_keys( $working() ), static fn( string $path ): bool => str_starts_with( $path, 'parts/footer/' ) ) === [] && is_dir( $theThemeDir(). '/parts/footer' ) === false );
+check( '...the state holds the part as it was, with its look, and says the occasion remove-part and the group', ( \Nino\Modules\Theme\States::get( $app, $stateId )['occasion'] ?? '' ) === 'remove-part' && ( \Nino\Modules\Theme\States::get( $app, $stateId )['detail'] ?? '' ) === 'footer'
+	&& is_file( \Nino\Modules\Theme\States::dir( $app ). '/'. $stateId. '/theme/parts/footer/looks/footer-wrap.dark.css' ) === true && str_contains( (string) file_get_contents( \Nino\Modules\Theme\States::dir( $app ). '/'. $stateId. '/theme/parts/footer/part.json' ), '"cosy"' ) === true );
+check( '...the answer says the group draws the standard part of its feature, and carries the parts, the looks and the finder anew - the footer stays in the list as a group that draws the standard part, with no look of its own', ( $removed['removed'] ?? [] ) === [ 'group' => 'footer', 'files' => 2, 'standard' => true ] && ( array_column( $removed['partList'] ?? [], null, 'group' )['footer'] ?? [] )['exists'] === false && ( array_column( $removed['partList'] ?? [], null, 'group' )['footer'] ?? [] )['looks'] === [] && ( array_column( $removed['partList'] ?? [], null, 'group' )['footer'] ?? [] )['css'] === ''
+	&& array_column( array_column( array_column( $removed['looks'], null, 'group' )['footer']['components'], null, 'component' )['footer-wrap']['own'], 'look' ) === [] );
+ninoVisit( $app, '/' );
+check( '...and the build draws the standard: the look of the part is out of the bundle and of looks.php, and the standard part of the footer is in the bundle the visitors have', str_contains( $sheetNow(), 'footer-wrap--look-dark' ) === false && str_contains( (string) file_get_contents( \Nino\Filesystem::path( $app, Theme::LOOKS ) ), 'dark' ) === false && str_contains( (string) file_get_contents( \Nino\Filesystem::path( $app, '/.cache/style.css' ) ), '.footer-wrap {' ) === true );
+[ $status, $body ] = labCall( $app, 'remove-part', [ 'stamp' => Theme::stamp( $app ), 'group' => 'footer', 'hard' => true ] );
+check( 'the part is gone: a second removal is refused as a group the working theme has no part of', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_no_part' );
+
+$idsAbsent = $states();
+[ $status, $absent ] = labCall( $app, 'remove-part', [ 'stamp' => Theme::stamp( $app ), 'group' => 'countdown', 'hard' => true ] );
+check( 'a part that rests is taken away as any is - hard, with a state - and the answer says no group draws it afterwards: its feature is off', $status === 200 && ( $absent['removed']['standard'] ?? null ) === false && count( $states() ) === count( $idsAbsent ) + 1 && array_filter( array_keys( $working() ), static fn( string $path ): bool => str_starts_with( $path, 'parts/countdown/' ) ) === [] );
+
+$log = \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/remove-part', [ 'group' => 'header' ] );
+check( 'the activity log has a line for the removal of a part, and none for what only looks', str_contains( $log, 'header' ) === true && \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/save', [] ) === '' );
+$themeWords = [ 'en_US' => (array) include dirname( __DIR__, 2 ). '/Theme/text/en_US.php', 'de_DE' => (array) include dirname( __DIR__, 2 ). '/Theme/text/de_DE.php' ];
+check( 'the panel Theme has words for the occasion remove-part, in both languages, with the group in them', ( $themeWords['en_US']['[[/_admin/theme/occasion/remove-part]]'] ?? '' ) !== '' && ( $themeWords['de_DE']['[[/_admin/theme/occasion/remove-part]]'] ?? '' ) !== '' && substr_count( $themeWords['en_US']['[[/_admin/theme/occasion/remove-part]]'], '%s' ) === 1 && substr_count( $themeWords['de_DE']['[[/_admin/theme/occasion/remove-part]]'], '%s' ) === 1 );
 
 echo "\nJ. The words\n";
 
 // Every code the actions said in this run has its sentence in both languages, and no sentence of an error is left that no action said
 $codes = array_values( array_unique( array_filter( $said ) ) );
 sort( $codes );
-check( 'the refusals the sections above got are the twenty-eight of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_path',
+check( 'the refusals the sections above got are the thirty-two of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_hard', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_part', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_part_css', 'theme-lab_part_page', 'theme-lab_path',
 	'theme-lab_picture_decode', 'theme-lab_picture_empty', 'theme-lab_picture_fit', 'theme-lab_picture_moving', 'theme-lab_picture_type', 'theme-lab_picture_webp', 'theme-lab_refused', 'theme-lab_standard', 'theme-lab_token', 'theme-lab_used', 'theme-lab_value' ] );
 
 foreach( [ 'en_US', 'de_DE' ] as $locale ) {

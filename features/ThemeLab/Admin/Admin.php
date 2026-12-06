@@ -40,6 +40,13 @@ namespace Nino\Modules\ThemeLab {
 	 *										first (Theme::change(), the occasion remove-look) - where a template does or nobody can say, which the request has to say it knows (hard), with the maintenance mode as
 	 *										the panel Theme offers it; a look that is named and was not said to be is refused with theme-lab_used and what names it
 	 *
+	 *										The area Parts: theme-lab/list also answers the parts of the working theme (Feature::partList(): the source of each, its contract, its css, whether it applies or rests and why).
+	 *										The save takes the part.css of a group of the register that the working theme has a part for, soft and on the stamp, held to the rule of the kernel for a part with the
+	 *										components of the group (theme-lab_part_css, its findings in the answer; theme-lab/css asks it where it is told the group). theme-lab/remove-part takes the whole part away - its
+	 *										part.json, its part.css and its looks - as a hard change that the request has to say it knows (hard, else theme-lab_hard), the state first (Theme::change(), the occasion
+	 *										remove-part) and the maintenance mode as the panel Theme offers it; the group draws the standard part of its feature afterwards. The part of the page is none to take away
+	 *										(theme-lab_part_page), a group the working theme has no part of is theme-lab_no_part
+	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
 	 *	@link							https://github.com/dapeio/nino
@@ -64,6 +71,7 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/keep'		=> [ self::class, 'apiKeep' ],
 				'theme-lab/download'	=> [ self::class, 'apiDownload' ],
 				'theme-lab/remove'	=> [ self::class, 'apiRemove' ],
+				'theme-lab/remove-part'	=> [ self::class, 'apiRemovePart' ],
 			];
 		}
 
@@ -77,6 +85,9 @@ namespace Nino\Modules\ThemeLab {
 		 *	@return 	string										The line, '' for an action that has none
 		 */
 		public static function log( string $action, array $data ): string {
+
+			if( $action === 'theme-lab/remove-part' )
+				return 'Remove part "'. \Nino\Admin\Admin::postString( $data, 'group' ). '" from the working theme';
 
 			return $action === 'theme-lab/remove'
 				? 'Remove look "'. \Nino\Admin\Admin::postString( $data, 'look' ). '" of "'. \Nino\Admin\Admin::postString( $data, 'component' ). '" from the working theme'
@@ -132,6 +143,7 @@ namespace Nino\Modules\ThemeLab {
 				'cssSet'	=> $website === true ? Feature::cssSet( $appData ) : [],
 				'looks'		=> $website === true ? Feature::looks( $appData, $locale ) : [],
 				'uses'		=> $website === true ? Feature::uses( $appData ) : [ 'known' => false, 'looks' => [], 'bare' => [] ],
+				'partList'	=> $website === true ? Feature::partList( $appData, $locale ) : [],
 				'mode'		=> Theme\Admin::mode( $appData ),
 				'limits'	=> [ 'looks' => Feature::LOOKS, 'label' => Feature::LABEL ],
 			] + ( $website === true ? Feature::details( $appData ) : [] ) );
@@ -249,7 +261,7 @@ namespace Nino\Modules\ThemeLab {
 			$details = Feature::details( $appData );
 
 			\Nino\Http::ok( $request, [ 'stamp' => Theme::stamp( $appData ), 'written' => array_values( array_map( 'strval', $done['written'] ) ), 'parts' => Feature::parts( $appData ), 'info' => $details['info'], 'css' => $details['css'],
-				'looks' => Feature::looks( $appData, \Nino\Admin\Admin::sessionLocale( $appData ) ), 'uses' => Feature::uses( $appData ) ] );
+				'looks' => Feature::looks( $appData, \Nino\Admin\Admin::sessionLocale( $appData ) ), 'uses' => Feature::uses( $appData ), 'partList' => Feature::partList( $appData, \Nino\Admin\Admin::sessionLocale( $appData ) ) ] );
 		}
 
 		/**
@@ -513,6 +525,86 @@ namespace Nino\Modules\ThemeLab {
 				'parts'				=> Feature::parts( $appData ),
 				'looks'				=> Feature::looks( $appData, \Nino\Admin\Admin::sessionLocale( $appData ) ),
 				'uses'				=> Feature::uses( $appData ),
+				'partList'		=> Feature::partList( $appData, \Nino\Admin\Admin::sessionLocale( $appData ) ),
+				'mode'				=> Theme\Admin::mode( $appData ),
+			] );
+		}
+
+		/**
+		 *	Take a part away from the working theme: the whole of parts/<group>/ - its part.json with the tokens, the looks and the source, its part.css and the css of its looks. It is a hard change
+		 *	whatever the part holds: the request has to say it knows (hard), else the answer is theme-lab_hard and nothing is changed; a state is saved first (Theme::change(), the occasion remove-part)
+		 *	and the website goes into the maintenance mode for the change where the request asks and the account may. The group draws the standard part of its feature afterwards - where its
+		 *	feature is on - and a page that names a look of the part draws the standard look of the component. The part of the page is none to take away. On the stamp the screen read
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiRemovePart( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+			$stamp = self::_stamp( $appData, $request );
+
+			if( $stamp === null )
+				return;
+
+			$group = \Nino\Admin\Admin::postString( $data, 'group' );
+
+			if( $group === Feature::PAGE ) {
+				\Nino\Http::fail( $request, 409, 'the part of the page cannot be removed', 'theme-lab_part_page' );
+				return;
+			}
+
+			$files = Feature::partRemoval( $appData, $group );
+
+			if( $files === null ) {
+				\Nino\Http::fail( $request, 409, 'the working theme has no such part', 'theme-lab_no_part', [ self::_shown( $group, 90 ) ] );
+				return;
+			}
+
+			if( ( $data['hard'] ?? false ) !== true ) {
+				\Nino\Http::fail( $request, 409, 'taking a part away is a hard change', 'theme-lab_hard', [ self::_shown( $group, 90 ) ] );
+				return;
+			}
+
+			$maintenance = ( $data['maintenance'] ?? false ) === true;
+
+			// The tick reaches what another right guards: the maintenance mode
+			if( $maintenance === true && Theme::maintenanceMay( $appData ) === false ) {
+				\Nino\Http::fail( $request, 403, 'not allowed', 'not_allowed' );
+				return;
+			}
+
+			$done = Theme::change( $appData, $files, $stamp, 'remove-part', $group, $maintenance );
+
+			// A change that failed after it began has saved a state and may have switched the mode on: the screen is told both, whatever the failure was
+			if( $done['problem'] !== null ) {
+
+				$actor = \Nino\Auth::getCurrentUser( $appData );
+
+				if( $done['state'] !== '' && $actor !== false )
+					\Nino\Admin\Admin::record( $appData, $actor['mail'], 'Remove part "'. $group. '" failed: '. Theme::why( $done['problem'] ) );
+
+				self::_failed( $request, $done['problem'], [ 'state' => $done['state'], 'mode' => Theme\Admin::mode( $appData ) ] );
+				return;
+			}
+
+			$locale = \Nino\Admin\Admin::sessionLocale( $appData );
+
+			\Nino\Http::ok( $request, [
+				'stamp'				=> Theme::stamp( $appData ),
+				'hard'				=> true,
+				'state'				=> $done['state'],
+				'maintenance'	=> $done['maintenance'],
+				'removed'			=> [ 'group' => self::_shown( $group, 40 ), 'files' => count( $files ), 'standard' => isset( \Nino\Components::groups( $appData )[$group] ) ],
+				'parts'				=> Feature::parts( $appData ),
+				'looks'				=> Feature::looks( $appData, $locale ),
+				'uses'				=> Feature::uses( $appData ),
+				'partList'		=> Feature::partList( $appData, $locale ),
 				'mode'				=> Theme\Admin::mode( $appData ),
 			] );
 		}
