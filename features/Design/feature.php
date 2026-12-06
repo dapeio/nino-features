@@ -82,6 +82,7 @@ return [
 	'requires'		=> [],
 	// The values of the project; a backup carries the folder whole, and the stylesheet and the fonts come with the trees of the project
 	'data'				=> [ '/data/design' ],
+	'answers'		=> [ '/nino/admin/restore' ],
 	// Where the Fonts tab reads the signed list of fonts from, and the key that list has to be signed with. The two are the repository of Nino by
 	// default; a project that publishes fonts of its own changes both
 	'settings'		=> [

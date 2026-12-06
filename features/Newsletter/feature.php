@@ -122,4 +122,5 @@ return [
 	// The files under data/ this feature owns - what a backup carries and
 	// callbackRestore() merges
 	'data'				=> [ '/data/newsletter.php', '/data/newsletter-removed.php' ],
+	'answers'		=> [ '/nino/admin/restore' ],
 ];
