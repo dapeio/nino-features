@@ -89,8 +89,9 @@ namespace Nino\Modules {
 		public const string SHEET = '/assets/theme.css';
 
 		// The hook that asks what the pages and the frames of the project name: the blocks with their variants and the looks of the components, each with the number of pages and
-		// of frames that name it. An answer is a map [ 'blocks' => block => variant ('' for block.tpl) => [ 'pages' => n, 'frames' => n ], 'looks' => component => look => [ 'pages' => n, 'frames' => n ] ];
-		// a callback is handed what the ones before it answered and answers the whole map. Nobody answering is no naming. An activation puts what the new theme lacks of it into its answer
+		// of frames that name it. An answer is a map [ 'blocks' => block => variant ('' for block.tpl) => [ 'pages' => n, 'frames' => n ], 'looks' => component => look => [ 'pages' => n, 'frames' => n ],
+		// 'bare' => component => [ 'pages' => n, 'frames' => n ] for the calls of the component that name no look and so draw its standard ]; an entry may say more (the names of the templates, how many
+		// only a last state of the Builder holds). A callback is handed what the ones before it answered and answers the whole map. Nobody answering is no naming (uses()). An activation puts what the new theme lacks of it into its answer
 		public const string USES = '/theme/uses';
 
 		// The right to work in the panel and through its actions, which no role gets by itself, and the kind of the drafts of a preview: { files: path => bytes, all
@@ -725,6 +726,54 @@ namespace Nino\Modules {
 		 */
 		public static function states( array &$appData ): array {
 			return States::all( $appData );
+		}
+
+		/**
+		 *	What the pages and the frames of the project name, as the answerers of the hook USES say it: the answer as it is - 'blocks', 'looks' and what else the answerers put in it, among
+		 *	them 'bare', component => the calls of it that name no look and so draw the standard -, or null where nobody answers. "Nobody answers" is no naming: it is not the same as
+		 *	an answer that names nothing, and a caller that decides by it says which of the two it has
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array|null								The answer; null where no callback is registered for USES or what they answered is no map
+		 */
+		public static function uses( array &$appData ): ?array {
+
+			if( \Nino\Callbacks::registered( $appData, self::USES ) === [] )
+				return null;
+
+			$args = [];
+			$asked = \Nino\Callbacks::doCallbacks( $appData, self::USES, $args );
+
+			return is_array( $asked ) === true ? $asked : null;
+		}
+
+		/**
+		 *	Change files of the working theme as a hard change: a state of the project as it is is saved first, in the same request, and where it cannot be saved nothing is changed. The
+		 *	door for a feature that makes a hard change of its own - taking a look away that pages name - and no second way: the state, the maintenance mode and the pruning are the ones of
+		 *	an activation (_hard()). A change that is refused before its first file leaves no state behind
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$files				As write() takes them: path => the new bytes of the file, or null to remove it
+		 *	@param		string		$stamp				As current() or stamp() answered it
+		 *	@param		string		$occasion			What the state is for, a word the panel Theme has words for: remove-look
+		 *	@param		string		$detail				What belongs to it: component.look
+		 *	@param		bool			$maintenance	As activate() takes it
+		 *
+		 *	@return 	array											As write() answers it, and 'state' => the name of the state that was saved, '' for none; 'maintenance' => null where it was not asked for, else whether the mode is on
+		 */
+		public static function change( array &$appData, array $files, string $stamp, string $occasion, string $detail = '', bool $maintenance = false ): array {
+
+			$answer = [ 'problem' => null, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null ];
+			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $occasion, $detail, $maintenance, $answer ): array {
+
+				if( Store::stamp( $appData ) !== $stamp )
+					return [ 'problem' => [ 'code' => 'changed', 'path' => '', 'params' => [] ] ] + $answer;
+
+				return self::_hard( $appData, $occasion, $detail, $maintenance, static fn(): array => self::_changed( $appData, $files ) ) + $answer;
+			}, $problem );
+
+			return $result ?? [ 'problem' => $problem ] + $answer;
 		}
 
 		/**
@@ -1440,11 +1489,10 @@ namespace Nino\Modules {
 		 */
 		private static function _unmet( array &$appData ): array {
 
-			$args = [];
-			$asked = \Nino\Callbacks::doCallbacks( $appData, self::USES, $args );
+			$asked = self::uses( $appData );
 			$unmet = [ 'blocks' => [], 'looks' => [] ];
 
-			if( is_array( $asked ) === false )
+			if( $asked === null )
 				return $unmet;
 
 			// The register of the blocks was read before the change in this request

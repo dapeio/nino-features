@@ -31,7 +31,14 @@ namespace Nino\Modules\ThemeLab {
 	 *										theme's, none, or the values the project holds in Design - the one way they come into a theme. theme-lab/list answers the bytes of both files, the picture as a data address, the
 	 *										values of Design and the languages of the site. theme-lab/picture makes the preview.webp of a screenshot (Theme::picture()) and writes it, soft. theme-lab/keep keeps the working
 	 *										theme under the key its new name makes (Theme::keep()): a key that is taken is theme-lab_exists with what is there, and how = replace puts the new one in its place. theme-lab/download answers
-	 *										the working theme as the file Theme packs (Theme::pack()). Every writing action carries the stamp the screen read, and every action asks for the right of the panel
+	 *										the working theme as the file Theme packs (Theme::pack()). Every writing action carries the stamp the screen read, and every action asks for the right of the panel.
+	 *
+	 *										The area Styles: theme-lab/list also answers the looks of the components (Feature::looks(): the looks of the schema, the looks of the working theme with their css and the standard
+	 *										of each component), what the pages and the frames name of them (Feature::uses(), the answer of the Builder through Theme::uses()) and the maintenance mode, as the panel Theme
+	 *										says it. The save takes the part.json of a group with its looks and its standard and the css of a look, soft and on the stamp, and answers the looks anew; theme-lab/css asks
+	 *										the rule of the kernel for the css of a look where it is told the group. theme-lab/remove takes a look away: soft where no page names it, and a hard change - the state
+	 *										first (Theme::change(), the occasion remove-look) - where a template does or nobody can say, which the request has to say it knows (hard), with the maintenance mode as
+	 *										the panel Theme offers it; a look that is named and was not said to be is refused with theme-lab_used and what names it
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -56,7 +63,24 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/picture'	=> [ self::class, 'apiPicture' ],
 				'theme-lab/keep'		=> [ self::class, 'apiKeep' ],
 				'theme-lab/download'	=> [ self::class, 'apiDownload' ],
+				'theme-lab/remove'	=> [ self::class, 'apiRemove' ],
 			];
+		}
+
+		/**
+		 *	The line of the activity log for an action that was made: the shell asks for it after an answer with status 200 and writes it. The line is English, and names what the request
+		 *	names; a change that failed after its state was saved is written where it fails (see apiRemove()). The other actions write none
+		 *
+		 *	@param		string		$action				The action of the request
+		 *	@param		array 		$data					What the request posted
+		 *
+		 *	@return 	string										The line, '' for an action that has none
+		 */
+		public static function log( string $action, array $data ): string {
+
+			return $action === 'theme-lab/remove'
+				? 'Remove look "'. \Nino\Admin\Admin::postString( $data, 'look' ). '" of "'. \Nino\Admin\Admin::postString( $data, 'component' ). '" from the working theme'
+				: '';
 		}
 
 		public static function nav(): array {
@@ -106,6 +130,10 @@ namespace Nino\Modules\ThemeLab {
 				'demos'		=> array_map( static fn( array $demo ): array => [ 'key' => $demo['key'], 'label' => self::_shown( $demo['label'] ) ], $website === true ? Feature::demos( $appData, $locale ) : [] ),
 				'tokens'	=> $website === true ? Feature::tokens( $appData, $locale ) : [],
 				'cssSet'	=> $website === true ? Feature::cssSet( $appData ) : [],
+				'looks'		=> $website === true ? Feature::looks( $appData, $locale ) : [],
+				'uses'		=> $website === true ? Feature::uses( $appData ) : [ 'known' => false, 'looks' => [], 'bare' => [] ],
+				'mode'		=> Theme\Admin::mode( $appData ),
+				'limits'	=> [ 'looks' => Feature::LOOKS, 'label' => Feature::LABEL ],
 			] + ( $website === true ? Feature::details( $appData ) : [] ) );
 		}
 
@@ -220,7 +248,8 @@ namespace Nino\Modules\ThemeLab {
 
 			$details = Feature::details( $appData );
 
-			\Nino\Http::ok( $request, [ 'stamp' => Theme::stamp( $appData ), 'written' => array_values( array_map( 'strval', $done['written'] ) ), 'parts' => Feature::parts( $appData ), 'info' => $details['info'], 'css' => $details['css'] ] );
+			\Nino\Http::ok( $request, [ 'stamp' => Theme::stamp( $appData ), 'written' => array_values( array_map( 'strval', $done['written'] ) ), 'parts' => Feature::parts( $appData ), 'info' => $details['info'], 'css' => $details['css'],
+				'looks' => Feature::looks( $appData, \Nino\Admin\Admin::sessionLocale( $appData ) ), 'uses' => Feature::uses( $appData ) ] );
 		}
 
 		/**
@@ -237,7 +266,16 @@ namespace Nino\Modules\ThemeLab {
 			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
 				return;
 
-			$problem = Feature::cssProblem( \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'css' ) );
+			$data = \Nino\Admin\Admin::postData();
+			$group = \Nino\Admin\Admin::postString( $data, 'group' );
+
+			// The css of a look is held to the rule for a part, with the components of its group; the css of the theme to the rule for a theme
+			$problem = $group === '' ? Feature::cssProblem( \Nino\Admin\Admin::postString( $data, 'css' ) ) : self::_lookCss( $appData, $group, \Nino\Admin\Admin::postString( $data, 'css' ) );
+
+			if( $problem !== null && $problem['code'] === 'theme-lab_path' ) {
+				self::_refused( $request, $problem );
+				return;
+			}
 
 			if( $problem !== null && $problem['code'] === 'theme-lab_css_large' ) {
 				self::_refused( $request, $problem );
@@ -396,6 +434,107 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
+		 *	Take a look away from the working theme: its entry in the part.json of the group and its css. A look that no template names is taken away as a save writes - soft, no state. A look that
+		 *	a page, a header or a footer names, or one that the Builder holds only in the last state of a template, or one that nobody can say anything of (nobody answers the hook of what the pages
+		 *	use), is taken away by a hard change: the request has to say it knows (hard), else the answer is theme-lab_used with the templates that name it and nothing is changed; a state is saved
+		 *	first (Theme::change(), the occasion remove-look) and the website goes into the maintenance mode for the change where the request asks and the account may. A page that names the look
+		 *	afterwards draws the standard of the component. On the stamp the screen read
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiRemove( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+			$stamp = self::_stamp( $appData, $request );
+
+			if( $stamp === null )
+				return;
+
+			$group = \Nino\Admin\Admin::postString( $data, 'group' );
+			$component = \Nino\Admin\Admin::postString( $data, 'component' );
+			$look = \Nino\Admin\Admin::postString( $data, 'look' );
+			$files = Feature::removal( $appData, $group, $component, $look );
+
+			if( $files === null ) {
+				\Nino\Http::fail( $request, 409, 'the working theme has no such look', 'theme-lab_no_look', [ self::_shown( $component. '.'. $look, 90 ) ] );
+				return;
+			}
+
+			// What names the look is read here, outside the lock of Theme that the write below takes and outside the lock of the Builder that a page is saved under: the two do not know one another. A
+			// page that is saved between this reading and the write - and that names the look - is not seen by a soft removal; the look is then taken away from a template that has just named it, which
+			// draws the standard look from then on and is no breakage (a look that a template names and the theme lacks is drawn as the standard). The hard path is no safer in this, it only has the
+			// state saved first, and a hard change made on a page that was named a moment ago is told by the pages the list names after it
+			$used = Feature::used( $appData, $component, $look );
+			$hard = $used === null || $used['pages'] + $used['frames'] + $used['last'] > 0;
+			$maintenance = ( $data['maintenance'] ?? false ) === true;
+
+			if( $hard === true && ( $data['hard'] ?? false ) !== true ) {
+
+				\Nino\Http::fail( $request, 409, 'the look is named by templates', 'theme-lab_used', [ self::_shown( $component. '.'. $look, 90 ), $used === null ? 0 : $used['pages'] + $used['frames'] + $used['last'] ] );
+
+				if( is_array( $request['/nino/http/response']['body'] ?? null ) === true )
+					$request['/nino/http/response']['body'] += [ 'used' => $used ];
+
+				return;
+			}
+
+			// The tick reaches what another right guards: the maintenance mode
+			if( $hard === true && $maintenance === true && Theme::maintenanceMay( $appData ) === false ) {
+				\Nino\Http::fail( $request, 403, 'not allowed', 'not_allowed' );
+				return;
+			}
+
+			$done = $hard === true ? Theme::change( $appData, $files, $stamp, 'remove-look', $component. '.'. $look, $maintenance ) : Theme::write( $appData, $files, $stamp ) + [ 'state' => '', 'maintenance' => null ];
+
+			// A change that failed after it began has saved a state and may have switched the mode on: the screen is told both, whatever the failure was
+			if( $done['problem'] !== null ) {
+
+				$actor = \Nino\Auth::getCurrentUser( $appData );
+
+				if( $done['state'] !== '' && $actor !== false )
+					\Nino\Admin\Admin::record( $appData, $actor['mail'], 'Remove look "'. $look. '" of "'. $component. '" failed: '. Theme::why( $done['problem'] ) );
+
+				self::_failed( $request, $done['problem'], [ 'state' => $done['state'], 'mode' => Theme\Admin::mode( $appData ) ] );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [
+				'stamp'				=> Theme::stamp( $appData ),
+				'hard'				=> $hard,
+				'state'				=> $done['state'],
+				'maintenance'	=> $done['maintenance'],
+				'removed'			=> [ 'component' => self::_shown( $component, 40 ), 'look' => self::_shown( $look, 40 ) ],
+				'parts'				=> Feature::parts( $appData ),
+				'looks'				=> Feature::looks( $appData, \Nino\Admin\Admin::sessionLocale( $appData ) ),
+				'uses'				=> Feature::uses( $appData ),
+				'mode'				=> Theme\Admin::mode( $appData ),
+			] );
+		}
+
+		/**
+		 *	What the rule of the kernel finds in the css of a look of a group, for the field of the look: the css of a group that the register does not have is refused
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$group
+		 *	@param		string		$css
+		 *
+		 *	@return 	array|null								As ThemeLab::lookCss() answers it; a refusal with the code theme-lab_path for a group that is none
+		 */
+		private static function _lookCss( array &$appData, string $group, string $css ): ?array {
+
+			if( $group === Feature::PAGE || isset( \Nino\Components::groups( $appData )[$group] ) === false )
+				return [ 'code' => 'theme-lab_path', 'params' => [ self::_shown( 'parts/'. $group, 120 ) ] ];
+
+			return Feature::lookCss( $appData, $group, $css );
+		}
+
+		/**
 		 *	The stamp a writing request carries, held to the working theme: the answer where the project is no theme website or the stamp is not the working theme's is the refusal
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -425,15 +564,16 @@ namespace Nino\Modules\ThemeLab {
 		 *
 		 *	@param		array 		&$request			(reference) Current server request
 		 *	@param		array			$problem			What a method of Theme answered under 'problem'
+		 *	@param		array			$more					What the screen is to know besides the refusal
 		 *
 		 *	@return 	void
 		 */
-		private static function _failed( array &$request, array $problem ): void {
+		private static function _failed( array &$request, array $problem, array $more = [] ): void {
 
 			if( ( $problem['code'] ?? '' ) === 'changed' )
 				\Nino\Http::fail( $request, 409, 'the working theme was changed meanwhile', 'theme-lab_changed' );
 			else
-				Theme\Admin::refuse( $request, $problem );
+				Theme\Admin::refuse( $request, $problem, $more );
 		}
 
 		/**

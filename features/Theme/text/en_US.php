@@ -55,6 +55,7 @@ return [
 	'[[/_admin/theme/error/states]]'	=> 'The states could not be loaded.',
 	'[[/_admin/theme/occasion/activate]]'	=> 'Before activating %s',
 	'[[/_admin/theme/occasion/restore]]'	=> 'Before restoring the state of %s',
+	'[[/_admin/theme/occasion/remove-look]]'	=> 'Before removing the look %s',
 	'[[/_admin/theme/state/design-only]]'	=> 'Colours, fonts and sizes only, no theme',
 	'[[/_admin/theme/state/unfinished]]'	=> 'Unfinished',
 	'[[/_admin/theme/state/keep]]'	=> 'Keep in own themes',

@@ -80,12 +80,14 @@ namespace Nino\Modules {
 
 		/**
 		 *	What the pages and the frames of the site use, for whoever asks the hook USES - a feature that has to say what a change of the blocks would leave without a block: for each block
-		 *	and each of its variants how many pages and how many headers and footers carry its marks, as Library::uses() counts them, and for each component and look how many pages and frames write it, as Library::looks() counts them. What an asker before this one answered is kept
+		 *	and each of its variants how many pages and how many headers and footers carry its marks, as Library::uses() counts them, and for each component and look how many pages and frames write it,
+		 *	and for each component how many write no look at all ('bare': they draw its standard), as Library::looks() counts them. What an asker before this one answered is kept
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		mixed			&$answer			(reference) What the callbacks before this one answered: the map, [] where there is none
 		 *
-		 *	@return 	array											The map with 'blocks' => block => variant ('' for block.tpl) => [ 'pages', 'frames', ... ] and 'looks' => component => look => [ 'pages', 'frames' ], and what the others put in it
+		 *	@return 	array											The map with 'blocks' => block => variant ('' for block.tpl) => [ 'pages', 'frames', ... ], 'looks' => component => look => [ 'pages', 'frames', 'last', 'templates' ] and
+		 *																	'bare' => component => [ 'pages', 'frames', 'last', 'templates', 'calls' ], and what the others put in it
 		 */
 		public static function uses( array &$appData, mixed &$answer = null ): array {
 
@@ -93,7 +95,10 @@ namespace Nino\Modules {
 
 			// What an asker before this one said stays: where both name the same block and variant, or the same component and look, the earlier entry is kept
 			$map['blocks'] = array_replace_recursive( \Nino\Modules\Builder\Library::uses( $appData ), is_array( $map['blocks'] ?? null ) === true ? $map['blocks'] : [] );
-			$map['looks'] = array_replace_recursive( \Nino\Modules\Builder\Library::looks( $appData ), is_array( $map['looks'] ?? null ) === true ? $map['looks'] : [] );
+
+			$found = \Nino\Modules\Builder\Library::looks( $appData );
+			$map['looks'] = array_replace_recursive( $found['looks'], is_array( $map['looks'] ?? null ) === true ? $map['looks'] : [] );
+			$map['bare'] = array_replace_recursive( $found['bare'], is_array( $map['bare'] ?? null ) === true ? $map['bare'] : [] );
 
 			return $map;
 		}

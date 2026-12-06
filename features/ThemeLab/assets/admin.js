@@ -18,6 +18,12 @@
  *										document (:root, in pixels, at the width shown). A value goes into the draft as the part.json of its group - the one text file the part is - and Save writes
  *										the files of the draft through the action save, which the server checks against the kernel's rule for a value.
  *
+ *										The area Styles lists, for each group of components and each component in it, the looks of the schema (read only), the looks the working theme made and the standard look - the look a
+ *										component is drawn in where a page names none - as a choice. A look is made and edited in a dialog (the word, the label in each language, the css, which the action css asks of the
+ *										kernel's rule for a part with the group's components) and goes into the draft as the part.json of its group and the css file of the look; so does a choice of the standard look. Taking a
+ *										look away is the action remove, on the stamp: a look no page names is soft, one that is named - or that nobody could be asked about - is the hard change of the panel Theme, in its dialog
+ *										(Nino.admin.theme.hard), with the pages named and the tick of the maintenance mode, and the server saves a state first. A draft that stands makes the removal wait.
+ *
  *										The area Theme CSS is a field for the theme.css of the working theme. What is typed is held to the rule of the kernel for the css of a theme by the action css once
  *										the hand has rested: a css that keeps it goes into the draft, one that does not stays in the field with the findings - each with its line - and out of the draft, and
  *										Save is blocked while it stands. The area Details holds the name and the description in each language of the site, the version, the licence, the picture and the proposal
@@ -49,6 +55,7 @@
 	// lab.call( action, payload, done, extra ) (a request of the panel)
 	const AREAS = [
 		{ key : 'tokens', render : function( body, lab ) { renderTokens( body, lab ) } },
+		{ key : 'looks', render : function( body, lab ) { renderLooks( body, lab ) } },
 		{ key : 'css', render : function( body, lab ) { renderCss( body, lab ) } },
 		{ key : 'details', render : function( body, lab ) { renderDetails( body, lab ) } },
 	];
@@ -92,6 +99,11 @@
 	 */
 	const word = function( key, ...params ) {
 		return Nino.adminUi.format( Nino.content.getText( '/_admin/theme-lab/'+ key ), ...params );
+	};
+
+	// A sentence with a count: the key with '/one' where the count is one
+	const many = function( key, count, ...params ) {
+		return word( count === 1 ? key+ '/one' : key, count, ...params );
 	};
 
 	const el = function( tag, className, text ) {
@@ -511,29 +523,48 @@
 		return JSON.stringify( keys ) === JSON.stringify( Object.keys( other ).sort() ) && keys.every( function( key ) { return one[key] === other[key] } );
 	};
 
-	// The text of the part of a group with the tokens of the draft in it: the part the working theme has, or the part a group begins with - its contract and its tokens
+	// The part.json of a group is one file that two areas write: the tokens are the area Tokens', the looks and the standard of the components the area Looks'. Each draws the
+	// file from the part the working theme has - as the screen last read it - with what both areas hold laid over it
+	const workingPart = function( group ) {
+
+		const tokens = T.groups.find( function( one ) { return one.group === group } );
+		const looks = L.groups.find( function( one ) { return one.group === group } );
+
+		return tokens !== undefined ? { text : tokens.part, contract : tokens.contract } : ( looks !== undefined ? { text : looks.part, contract : looks.contract } : { text : '', contract : '' } );
+	};
+
+	// The text of the part of a group with the tokens and the looks of the draft in it: the part the working theme has, or the part a group begins with - its contract and its tokens
 	const draftedPart = function( group ) {
 
-		const entry = T.groups.find( function( one ) { return one.group === group } );
-		const json = partOf( entry.part ) ?? { contract : entry.contract };
+		const working = workingPart( group );
+		const json = partOf( working.text ) ?? { contract : working.contract };
 		const tokens = T.values[group];
 
 		// Tokens that are all taken away leave no key: the form of a part with none is the form it began with
-		if( Object.keys( tokens ).length > 0 )
+		if( tokens !== undefined && Object.keys( tokens ).length > 0 )
 			json.tokens = Object.assign( {}, tokens );
-		else
+		else if( tokens !== undefined )
 			delete json.tokens;
+
+		layLooks( json, group );
 
 		return JSON.stringify( json, null, '\t' )+ '\n';
 	};
 
-	// The draft of one group: its part.json, or nothing where its tokens are the working theme's
+	// The draft of one group: its part.json, or nothing where its tokens, its looks and its standard are the working theme's, and the css files of its looks that differ
+	const draftPart = function( group ) {
+
+		const tokens = T.values[group] !== undefined && sameTokens( T.values[group], T.working[group] ) === false;
+
+		change( 'parts/'+ group+ '/part.json', tokens === true || looksSame( group ) === false ? draftedPart( group ) : null );
+		draftLookFiles( group );
+	};
+
 	const draftGroup = function( group ) {
 
 		const entry = T.groups.find( function( one ) { return one.group === group } );
-		const same = sameTokens( T.values[group], T.working[group] );
 
-		T.lab.change( 'parts/'+ group+ '/part.json', same === true ? null : draftedPart( group ) );
+		draftPart( group );
 
 		if( T.accordion !== null )
 			T.accordion.update( group, { summary : summaryOf( group ) } );
@@ -1026,6 +1057,725 @@
 		} );
 	};
 
+	// --- the area Styles --------------------------------------------------------------------------------------------
+
+	// What the area holds while it is on screen: the groups of the answer, what the working theme says of each (its own looks with their label and css, its standard looks), what the screen
+	// holds of it (the draft), what the pages name (the finder), the mode of the website and the limits the server says, and the element each group is drawn into
+	const L = { groups : [], draft : Object.create( null ), working : Object.create( null ), uses : { known : false, looks : {}, bare : {} }, mode : null, limits : { looks : 8, label : 200 }, bodies : Object.create( null ), accordion : null, lab : null };
+
+	// The pattern of a word of a look, as the kernel has it (\Nino\Components::NAME) and its length
+	const LOOK_WORD = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+	const LOOK_LENGTH = 40;
+
+	// A value as text with its keys in order, so that two values compare by what they say
+	const stable = function( value ) {
+
+		return JSON.stringify( value ?? null, function( key, held ) {
+
+			return held !== null && typeof held === 'object' && Array.isArray( held ) === false ? Object.keys( held ).sort().reduce( function( made, name ) { made[name] = held[name]; return made }, {} ) : held;
+		} );
+	};
+
+	// What the working theme says of the looks of a group: component => look => { label, css, source }, and component => the word of its standard look
+	const stateOf = function( entry ) {
+
+		const state = { looks : {}, standard : {} };
+
+		entry.components.forEach( function( component ) {
+
+			if( component.own.length > 0 )
+				state.looks[component.component] = {};
+
+			component.own.forEach( function( own ) {
+				state.looks[component.component][own.look] = { label : own.label, css : own.css, source : own.source === true };
+			} );
+
+			if( component.standard !== 'regular' )
+				state.standard[component.component] = component.standard;
+		} );
+
+		return state;
+	};
+
+	const copyOf = function( state ) {
+
+		return JSON.parse( JSON.stringify( state ) );
+	};
+
+	// The label of a look as a text for a list: a text, or the one of a language the page has
+	const textOf = function( label ) {
+
+		if( typeof label === 'string' )
+			return label;
+
+		const locales = Array.isArray( L.lab.data.locales ) === true ? L.lab.data.locales : [];
+		const found = locales.find( function( locale ) { return label !== null && typeof label === 'object' && typeof label[locale] === 'string' && label[locale] !== '' } );
+
+		return found !== undefined ? label[found] : Object.keys( label ?? {} ).map( function( key ) { return label[key] } ).find( function( text ) { return typeof text === 'string' && text !== '' } ) ?? '';
+	};
+
+	// Where the draft has the part.json of a group at the looks and the standard of the screen: the entries that differ from the working theme's, laid over what the file says
+	const layLooks = function( json, group ) {
+
+		const draft = L.draft[group];
+		const working = L.working[group];
+
+		if( draft === undefined || working === undefined )
+			return;
+
+		const looks = typeof json.looks === 'object' && json.looks !== null && Array.isArray( json.looks ) === false ? json.looks : {};
+
+		Object.keys( draft.looks ).forEach( function( component ) {
+
+			Object.keys( draft.looks[component] ).forEach( function( look ) {
+
+				const was = working.looks[component]?.[look];
+
+				if( was !== undefined && stable( was.label ) === stable( draft.looks[component][look].label ) )
+					return;
+
+				const held = typeof looks[component] === 'object' && looks[component] !== null ? looks[component] : {};
+				const entry = typeof held[look] === 'object' && held[look] !== null ? held[look] : {};
+
+				entry.label = draft.looks[component][look].label;
+				held[look] = entry;
+				looks[component] = held;
+			} );
+		} );
+
+		if( Object.keys( looks ).length > 0 )
+			json.looks = looks;
+		else
+			delete json.looks;
+
+		if( stable( draft.standard ) !== stable( working.standard ) ) {
+
+			if( Object.keys( draft.standard ).length > 0 )
+				json.standard = Object.assign( {}, draft.standard );
+			else
+				delete json.standard;
+		}
+	};
+
+	// Whether the looks and the standard of a group are the working theme's: the labels and the words, which the part.json holds - the css is a file of its own
+	const looksSame = function( group ) {
+
+		const draft = L.draft[group];
+		const working = L.working[group];
+
+		if( draft === undefined || working === undefined )
+			return true;
+
+		const plain = function( state ) {
+
+			const made = {};
+
+			Object.keys( state.looks ).forEach( function( component ) {
+				made[component] = {};
+				Object.keys( state.looks[component] ).forEach( function( look ) { made[component][look] = state.looks[component][look].label } );
+			} );
+
+			return { looks : made, standard : state.standard };
+		};
+
+		return stable( plain( draft ) ) === stable( plain( working ) );
+	};
+
+	// The css files of the looks of a group: one that says something other than the working theme's is in the draft, one that is back is not
+	const draftLookFiles = function( group ) {
+
+		const draft = L.draft[group];
+		const working = L.working[group];
+
+		if( draft === undefined || working === undefined )
+			return;
+
+		Object.keys( draft.looks ).forEach( function( component ) {
+
+			Object.keys( draft.looks[component] ).forEach( function( look ) {
+
+				const path = 'parts/'+ group+ '/looks/'+ component+ '.'+ look+ '.css';
+				const css = draft.looks[component][look].css;
+
+				change( path, css === ( working.looks[component]?.[look]?.css ?? '' ) ? null : css );
+			} );
+		} );
+	};
+
+	// The number of own looks a group has in the draft
+	const ownCount = function( group ) {
+
+		return Object.keys( L.draft[group].looks ).reduce( function( count, component ) { return count + Object.keys( L.draft[group].looks[component] ).length }, 0 );
+	};
+
+	const summaryOfLooks = function( group ) {
+
+		const count = ownCount( group );
+
+		return count === 0 ? '' : many( 'looks/summary', count );
+	};
+
+	// The draft of a group went into the files; the head and the body of its section follow
+	const lookDrafted = function( group ) {
+
+		draftPart( group );
+		L.accordion.update( group, { summary : summaryOfLooks( group ) } );
+		fillGroup( group );
+	};
+
+	// What the pages name of a look: the names of the templates, as a sentence
+	const namesOf = function( entry ) {
+
+		return entry.templates.join(', ')+ ( entry.more > 0 ? word( 'looks/more', entry.more ) : '' );
+	};
+
+	// How many places name a look, as the finder counts them: the templates in the working state and in the last state of the builder
+	const namedBy = function( entry ) {
+
+		return entry.pages + entry.frames + entry.last;
+	};
+
+	// A look and what is said of it at the head of its row
+	const lookRow = function( word_, text, extra ) {
+
+		const row = el( 'li', 'theme-lab-look' );
+		const name = el( 'span', 'theme-lab-look-word' );
+
+		name.appendChild( el( 'code', '', word_ ) );
+		row.appendChild( name );
+		row.appendChild( el( 'span', 'theme-lab-look-label', text ) );
+
+		if( extra !== '' )
+			row.appendChild( el( 'span', 'theme-lab-look-note', extra ) );
+
+		return row;
+	};
+
+	// The looks the templates name that neither the component nor the theme has: such a call is drawn in the standard look as well
+	const missingOf = function( component ) {
+
+		if( L.uses.known !== true )
+			return [];
+
+		const held = component.schema.map( function( one ) { return one.look } ).concat( component.own.map( function( one ) { return one.look } ), [ 'regular' ] );
+		const named = L.uses.looks[component.component] ?? {};
+
+		return Object.keys( named ).filter( function( look ) { return held.indexOf( look ) === -1 && namedBy( named[look] ) > 0 } ).sort().map( function( look ) { return { look : look, entry : named[look] } } );
+	};
+
+	// How the places a standard look reaches are said: the calls that name no look, in the pages and the heads and foots that are known, and the templates that name a look that is none
+	const hitsOf = function( component ) {
+
+		if( L.uses.known !== true )
+			return word('looks/hits/unknown');
+
+		const bare = L.uses.bare[component.component] ?? { calls : 0, pages : 0, frames : 0 };
+		const lacking = missingOf( component ).reduce( function( count, one ) { return count + namedBy( one.entry ) }, 0 );
+
+		if( bare.calls === 0 && lacking === 0 )
+			return word('looks/hits/none');
+
+		return ( bare.calls === 0 ? '' : word( 'looks/hits', many( 'looks/calls', bare.calls ), many( 'looks/places', bare.pages + bare.frames ) ) )
+			+ ( bare.calls === 0 || lacking === 0 ? '' : ' ' )
+			+ ( lacking === 0 ? '' : many( 'looks/hits/missing', lacking ) );
+	};
+
+	// The choice of the standard look of a component: regular, the looks of the schema and its own
+	const standardField = function( group, entry, component ) {
+
+		const state = L.draft[group];
+		const options = [ { value : 'regular', label : word('looks/regular') } ];
+
+		component.schema.forEach( function( schema ) {
+
+			if( schema.look !== 'regular' )
+				options.push( { value : schema.look, label : schema.label !== '' ? schema.label+ ' ('+ schema.look+ ')' : schema.look } );
+		} );
+
+		Object.keys( state.looks[component.component] ?? {} ).forEach( function( look ) {
+
+			if( options.some( function( option ) { return option.value === look } ) === false )
+				options.push( { value : look, label : textOf( state.looks[component.component][look].label )+ ' ('+ look+ ')' } );
+		} );
+
+		const held = state.standard[component.component] ?? 'regular';
+
+		// A standard that no look is left for stands as a choice of its own, so that the field says what the file says
+		if( options.some( function( option ) { return option.value === held } ) === false )
+			options.push( { value : held, label : held } );
+
+		const note = el( 'p', 'theme-lab-look-hits', hitsOf( component ) );
+		const field = Nino.adminUi.selectField( {
+			key			: 'theme-lab-standard-'+ group+ '-'+ component.component,
+			label		: word('looks/standard'),
+			help		: word('looks/standard/help'),
+			options	: options,
+			value		: held,
+			onChange	: function( value ) {
+
+				if( value === 'regular' )
+					delete state.standard[component.component];
+				else
+					state.standard[component.component] = value;
+
+				draftPart( group );
+				note.textContent = hitsOf( component );
+			},
+		} );
+
+		const holder = el( 'div', 'theme-lab-look-standard' );
+
+		holder.appendChild( field );
+		holder.appendChild( note );
+
+		return holder;
+	};
+
+	// The fields of the dialog of a look: the word, the label in each language, the css
+	const lookFields = function( group, component, look, held ) {
+
+		const locales = Array.isArray( L.lab.data.locales ) === true && L.lab.data.locales.length > 0 ? L.lab.data.locales.map( String ) : [ '' ];
+		const labelled = rowsOf( held === null ? '' : held.label, locales );
+		const fields = [];
+		if( look === null )
+			fields.push( {
+				key				: 'look',
+				type			: 'text',
+				label			: word('looks/word'),
+				help			: word('looks/word/help'),
+				required	: true,
+				maxLength	: LOOK_LENGTH,
+				placeholder	: 'band',
+				validate	: function( value ) {
+
+					const typed = value.trim();
+
+					if( typed === 'regular' )
+						return word('looks/error/regular');
+
+					if( LOOK_WORD.test( typed ) === false || typed.length > LOOK_LENGTH )
+						return word( 'looks/error/word', LOOK_LENGTH );
+
+					if( ( L.draft[group].looks[component.component] ?? {} )[typed] !== undefined )
+						return word( 'looks/error/exists', typed );
+
+					return '';
+				},
+			} );
+
+		fields.push( {
+			key				: 'label',
+			type			: 'locales',
+			label			: word('looks/label'),
+			help			: word( 'looks/label/help', L.limits.label ),
+			required	: true,
+			locales		: locales,
+			values		: labelled.rows,
+			maxLength	: L.limits.label,
+			validate	: function( value ) {
+
+				const tooLong = Object.keys( value ).some( function( locale ) { return bytesOf( String( value[locale] ) ) > L.limits.label } );
+
+				return tooLong === true ? word( 'looks/error/label', L.limits.label ) : '';
+			},
+		} );
+
+		fields.push( {
+			key				: 'css',
+			type			: 'code',
+			label			: word('looks/css'),
+			help			: word('looks/css/help'),
+			rows			: 10,
+			value			: held === null ? '' : held.css,
+		} );
+
+		return { fields : fields, locales : locales, labelled : labelled };
+	};
+
+	// The one dialog of a look, made new or edited: what is typed is asked of the rule of the kernel for the css of a part, the sentences at the field, and goes into the draft where it keeps it
+	const lookDialog = function( group, component, look ) {
+
+		const held = look === null ? null : L.draft[group].looks[component.component][look];
+		const made = lookFields( group, component, look, held );
+		const title = look === null ? word( 'looks/create/title', component.label !== '' ? component.label : component.component ) : word( 'looks/edit/title', look );
+
+		const schemaNote = function( typed ) {
+
+			const schema = component.schema.find( function( one ) { return one.look === typed } );
+
+			return schema === undefined ? '' : word( 'looks/colours', typed );
+		};
+
+		Nino.adminUi.formDialog( {
+			title		: title,
+			message	: look === null ? word( 'looks/create/message', component.component ) : word( 'looks/edit/message', component.component ),
+			submit	: look === null ? word('looks/create/submit') : word('looks/edit/submit'),
+			cancel	: Nino.content.getText('/_admin/common/label/cancel'),
+			size		: 'wide',
+			fields	: made.fields,
+			onSubmit	: function( values, ctl ) {
+
+				const typed = look === null ? values.look.trim() : look;
+				const stored = storedOf( { rows : values.label, extra : made.labelled.extra }, made.locales );
+
+				const take = function() {
+
+					const state = L.draft[group];
+
+					state.looks[component.component] = state.looks[component.component] ?? {};
+					state.looks[component.component][typed] = { label : stored, css : values.css, source : held !== null && held.source === true };
+					ctl.close();
+					lookDrafted( group );
+
+					const said = schemaNote( typed );
+
+					if( said !== '' )
+						Nino.adminUi.say( said, { kind : 'info' } );
+				};
+
+				if( values.css.trim() === '' ) {
+					take();
+					return;
+				}
+
+				L.lab.call( 'css', { group : group, css : values.css }, function( status, response ) {
+
+					if( status !== 200 ) {
+						ctl.idle();
+						ctl.fail( 'css', Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/css' ) );
+						return;
+					}
+
+					if( response.findings.length > 0 ) {
+						ctl.fail( 'css', word( 'css/found', response.findings.length )+ ' '+ response.findings.map( findingText ).join(' ') );
+						return;
+					}
+
+					take();
+				} );
+			},
+		} );
+	};
+
+	// The answer of a request of this area that has the looks of the working theme in it: the screen takes them
+	const lookAnswer = function( answer ) {
+
+		if( Array.isArray( answer.looks ) === true ) {
+			L.groups = answer.looks;
+			L.groups.forEach( function( entry ) {
+				L.working[entry.group] = stateOf( entry );
+				L.draft[entry.group] = copyOf( L.working[entry.group] );
+			} );
+		}
+
+		if( answer.uses !== undefined && answer.uses !== null )
+			L.uses = answer.uses;
+
+		if( answer.mode !== undefined )
+			L.mode = answer.mode;
+
+		L.groups.forEach( function( entry ) {
+
+			if( L.accordion !== null )
+				L.accordion.update( entry.group, { summary : summaryOfLooks( entry.group ) } );
+
+			fillGroup( entry.group );
+		} );
+	};
+
+	// The question before a look is taken away: one that no page names is soft and asked as a removal is; one that is named - or that nobody could be asked about - is hard, with the pages
+	// named, the state saved first and the maintenance tick of the panel Theme
+	const removeLook = function( group, component, look ) {
+
+		if( isDirty() === true ) {
+			Nino.adminUi.say( word('looks/remove/wait'), { kind : 'info' } );
+			return;
+		}
+
+		const name = component.component+ '.'+ look;
+		const used = L.uses.known === true ? ( L.uses.looks[component.component]?.[look] ?? { pages : 0, frames : 0, last : 0, calls : 0, templates : [], more : 0 } ) : null;
+		const hard = used === null || namedBy( used ) > 0;
+		const hardTools = typeof Nino.admin.theme === 'object' && Nino.admin.theme !== null && typeof Nino.admin.theme.hard === 'object' ? Nino.admin.theme.hard : null;
+
+		// The look the component is drawn in where a call names none: taking it away - unless its word is also a look of the schema, which stays - changes what those calls draw
+		const standard = ( L.working[group].standard[component.component] ?? 'regular' ) === look && component.schema.some( function( one ) { return one.look === look } ) === false;
+
+		const send = function( ticks ) {
+
+			const asked = { stamp : S.stamp, group : group, component : component.component, look : look, hard : hard === true, maintenance : ticks.maintenance === true };
+
+			writing( S.panel, 'remove', asked, function( status, response ) {
+
+				if( status === 200 ) {
+
+					stored( response );
+
+					if( hardTools !== null )
+						hardTools.tell( response.mode );
+
+					Nino.adminUi.say( response.hard === true ? word( 'looks/removed/hard', name ) : word( 'looks/removed', name ) );
+					return;
+				}
+
+				if( response !== null && typeof response === 'object' ) {
+
+					if( hardTools !== null )
+						hardTools.tell( response.mode );
+
+					if( response.code === 'theme-lab_changed' ) {
+						moved();
+						return;
+					}
+				}
+
+				Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/remove' ), { kind : 'error' } );
+
+				// A look that is named after all, or a change that was refused after it began: the screen is read anew
+				if( response !== null && typeof response === 'object' && ( response.code === 'theme-lab_used' || response.state !== undefined ) )
+					S.panel.reload();
+			} );
+		};
+
+		if( hard === false ) {
+
+			Nino.adminUi.confirm( 'destructive', {
+				title		: word('looks/remove/title'),
+				message	: standard === true ? word( 'looks/remove/message/standard', name, hitsOf( component ) ) : word( 'looks/remove/message', name ),
+				yes			: word('looks/remove/yes'),
+				no			: Nino.content.getText('/_admin/common/label/cancel'),
+				onChoose	: function( yes ) { if( yes === true ) send( {} ) },
+			} );
+
+			return;
+		}
+
+		const message = used === null ? word( 'looks/remove/unknown', name ) : word( namedBy( used ) === 1 ? 'looks/remove/used/one' : 'looks/remove/used', name, namedBy( used ), namesOf( used ) );
+		const notes = standard === true ? [ word( 'looks/remove/standard', hitsOf( component ) ) ] : [];
+
+		if( hardTools !== null ) {
+
+			hardTools.dialog( { title : word('looks/remove/title'), message : message, notes : notes, design : false, mode : L.mode ?? { may : false }, onYes : send } );
+			return;
+		}
+
+		Nino.adminUi.confirm( 'destructive', { title : word('looks/remove/title'), message : message, yes : word('looks/remove/yes'), no : Nino.content.getText('/_admin/common/label/cancel'), onChoose : function( yes ) { if( yes === true ) send( {} ) } } );
+	};
+
+	// The body of a group: for each component its standard look, the looks of the schema, its own looks and the button that makes one
+	const fillGroup = function( group ) {
+
+		const holder = L.bodies[group];
+		const entry = L.groups.find( function( one ) { return one.group === group } );
+
+		if( holder === undefined || entry === undefined )
+			return;
+
+		holder.innerHTML = '';
+
+		entry.components.forEach( function( component ) {
+
+			const box = el( 'div', 'theme-lab-component theme-lab-looks-component' );
+			const state = L.draft[group];
+			const own = Object.keys( state.looks[component.component] ?? {} );
+
+			box.dataset.component = component.component;
+			box.appendChild( el( 'h5', 'theme-lab-component-title', component.label !== '' ? component.label : component.component ) );
+			box.appendChild( standardField( group, entry, component ) );
+
+			box.appendChild( el( 'h6', 'theme-lab-looks-title', word('looks/schema') ) );
+
+			const schema = el( 'ul', 'theme-lab-looks-list theme-lab-looks-schema' );
+
+			component.schema.forEach( function( one ) { schema.appendChild( lookRow( one.look, one.label, '' ) ) } );
+
+			if( component.schema.length === 0 )
+				schema.appendChild( el( 'li', 'theme-lab-look-none', word('looks/schema/none') ) );
+
+			box.appendChild( schema );
+			box.appendChild( el( 'h6', 'theme-lab-looks-title', word('looks/own') ) );
+
+			const list = el( 'ul', 'theme-lab-looks-list theme-lab-looks-own' );
+
+			own.forEach( function( look ) {
+
+				const held = state.looks[component.component][look];
+				const row = lookRow( look, textOf( held.label ), component.schema.some( function( one ) { return one.look === look } ) === true ? word( 'looks/colours', look ) : '' );
+				const buttons = el( 'span', 'theme-lab-look-buttons' );
+				const named = namedBy( L.uses.looks[component.component]?.[look] ?? { pages : 0, frames : 0, last : 0 } );
+
+				if( L.uses.known === true && named > 0 )
+					row.appendChild( el( 'span', 'theme-lab-look-used', many( 'looks/used', named ) ) );
+
+				buttons.appendChild( Nino.adminUi.button( word('looks/edit'), function() { lookDialog( group, component, look ) }, { kind : 'secondary', id : 'theme-lab-look-edit-'+ group+ '-'+ component.component+ '-'+ look } ) );
+				buttons.appendChild( Nino.adminUi.button( word('looks/remove'), function() { removeLook( group, component, look ) }, { kind : 'secondary', id : 'theme-lab-look-remove-'+ group+ '-'+ component.component+ '-'+ look } ) );
+				row.appendChild( buttons );
+				list.appendChild( row );
+			} );
+
+			if( own.length === 0 )
+				list.appendChild( el( 'li', 'theme-lab-look-none', word('looks/own/none') ) );
+
+			box.appendChild( list );
+
+			const lacking = missingOf( component );
+
+			if( lacking.length > 0 ) {
+
+				const missing = el( 'ul', 'theme-lab-looks-list theme-lab-looks-missing' );
+
+				box.appendChild( el( 'h6', 'theme-lab-looks-title', word('looks/missing') ) );
+				box.appendChild( el( 'p', 'theme-lab-look-help', word('looks/missing/help') ) );
+
+				lacking.forEach( function( one ) {
+
+					const row = lookRow( one.look, '', many( 'looks/used', namedBy( one.entry ) )+ ( one.entry.templates.length > 0 ? ': '+ namesOf( one.entry ) : '' ) );
+
+					row.dataset.look = one.look;
+					missing.appendChild( row );
+				} );
+
+				box.appendChild( missing );
+			}
+
+			const create = Nino.adminUi.button( word('looks/create'), function() { lookDialog( group, component, null ) }, { kind : 'secondary', id : 'theme-lab-look-create-'+ group+ '-'+ component.component } );
+
+			// The kernel holds a part to MAX_LOOKS looks of a component; the screen says it before the save does, and the kernel stays the one that decides
+			if( own.length >= L.limits.looks ) {
+				create.disabled = true;
+				create.title = word( 'looks/limit', L.limits.looks );
+			}
+
+			box.appendChild( create );
+			holder.appendChild( box );
+		} );
+
+		if( entry.components.length === 0 )
+			holder.appendChild( el( 'p', 'theme-lab-look-none', word('looks/none') ) );
+	};
+
+	/**
+	 *	The area: a section for each group of components, and in it for each component the standard look, the looks of the schema (read only) and the looks of the theme
+	 *
+	 *	@param		{Element}		body
+	 *	@param		{Object}		lab						What the screen gives an area
+	 *
+	 *	@return		{void}
+	 */
+	const renderLooks = function( body, lab ) {
+
+		L.lab = lab;
+		L.groups = Array.isArray( lab.data.looks ) === true ? lab.data.looks : [];
+		L.draft = Object.create( null );
+		L.working = Object.create( null );
+		L.bodies = Object.create( null );
+		L.uses = lab.data.uses ?? { known : false, looks : {}, bare : {} };
+		L.mode = lab.data.mode ?? null;
+		L.limits = Object.assign( { looks : 8, label : 200 }, lab.data.limits ?? {} );
+
+		L.groups.forEach( function( entry ) {
+			L.working[entry.group] = stateOf( entry );
+			L.draft[entry.group] = copyOf( L.working[entry.group] );
+		} );
+
+		if( L.groups.length === 0 ) {
+			body.appendChild( Nino.adminUi.emptyState( word('looks/none') ) );
+			L.accordion = null;
+			return;
+		}
+
+		const open = ( lab.parts[0] ?? '' ).split(',').filter( function( key ) { return L.groups.some( function( entry ) { return entry.group === key } ) } );
+
+		L.accordion = Nino.adminUi.accordion( {
+			id				: 'theme-lab-looks',
+			level			: 4,
+			multiple	: true,
+			open			: open.length > 0 ? open : [ L.groups[0].group ],
+			address		: { panel : 'theme-lab', parts : [ 'looks' ] },
+			sections	: L.groups.map( function( entry ) {
+				return { key : entry.group, label : entry.label !== '' ? entry.label : entry.group, summary : summaryOfLooks( entry.group ), content : function() {
+
+					const holder = el( 'div', 'theme-lab-tokens theme-lab-looks' );
+
+					L.bodies[entry.group] = holder;
+					fillGroup( entry.group );
+
+					return holder;
+				} };
+			} ),
+		} );
+
+		body.appendChild( L.accordion.el );
+
+		// The draft is thrown away: the looks and the standard are what the working theme says
+		lab.onReset( function() {
+
+			L.groups.forEach( function( entry ) {
+				L.draft[entry.group] = copyOf( L.working[entry.group] );
+				L.accordion.update( entry.group, { summary : summaryOfLooks( entry.group ) } );
+				fillGroup( entry.group );
+			} );
+		} );
+
+		// The draft is laid over a working theme that moved: what the screen changed - a look made or edited, a standard chosen - is laid over the looks as the working theme has them
+		lab.onAdopted( function( tokens, answer ) {
+
+			if( Array.isArray( answer.looks ) === false )
+				return;
+
+			const mine = L.draft;
+			const was = L.working;
+
+			L.groups = answer.looks;
+			L.working = Object.create( null );
+			L.draft = Object.create( null );
+			L.uses = answer.uses ?? L.uses;
+			L.mode = answer.mode ?? L.mode;
+
+			L.groups.forEach( function( entry ) {
+
+				L.working[entry.group] = stateOf( entry );
+				L.draft[entry.group] = copyOf( L.working[entry.group] );
+
+				if( mine[entry.group] === undefined || was[entry.group] === undefined )
+					return;
+
+				Object.keys( mine[entry.group].looks ).forEach( function( component ) {
+
+					Object.keys( mine[entry.group].looks[component] ).forEach( function( look ) {
+
+						if( stable( mine[entry.group].looks[component][look] ) === stable( was[entry.group].looks[component]?.[look] ) )
+							return;
+
+						L.draft[entry.group].looks[component] = L.draft[entry.group].looks[component] ?? {};
+						L.draft[entry.group].looks[component][look] = mine[entry.group].looks[component][look];
+					} );
+				} );
+
+				Object.keys( mine[entry.group].standard ).concat( Object.keys( was[entry.group].standard ) ).forEach( function( component ) {
+
+					if( mine[entry.group].standard[component] === was[entry.group].standard[component] )
+						return;
+
+					if( mine[entry.group].standard[component] === undefined )
+						delete L.draft[entry.group].standard[component];
+					else
+						L.draft[entry.group].standard[component] = mine[entry.group].standard[component];
+				} );
+
+				draftPart( entry.group );
+				L.accordion.update( entry.group, { summary : summaryOfLooks( entry.group ) } );
+				fillGroup( entry.group );
+			} );
+		} );
+
+		// The draft is saved, or a look was taken away: the looks are those the answer has
+		lab.onSaved( function( parts, answer ) {
+
+			if( Array.isArray( answer.looks ) === true )
+				lookAnswer( answer );
+		} );
+	};
+
 	// --- the area Theme CSS -----------------------------------------------------------------------------------------
 
 	// The largest theme.css the kernel holds a theme to, in bytes (the server says it too), and how long the hand rests before the rule is asked
@@ -1053,7 +1803,7 @@
 	// A finding of the rule in the words of the panel by its code; for a code the words do not have, the sentence of the kernel
 	const findingText = function( found ) {
 
-		const said = word( 'css/why/'+ found.code, ...found.params );
+		const said = found.code === '' ? '' : word( 'css/why/'+ found.code, ...found.params );
 		const sentence = said !== '' ? said : found.text;
 
 		return found.line === null ? sentence : word( 'css/line', found.line )+ ' '+ sentence;
@@ -1240,19 +1990,19 @@
 	const D = { lab : null, working : {}, locales : [], name : null, description : null, version : '', licence : '', brand : null, controls : {}, picture : null, show : null };
 
 	// A text or a map of language => text as one row for each language of the site, and what is said in a language the site has not
-	const rowsOf = function( value ) {
+	const rowsOf = function( value, locales = D.locales ) {
 
 		const rows = {};
 		const extra = {};
 
-		D.locales.forEach( function( locale ) {
+		locales.forEach( function( locale ) {
 			rows[locale] = typeof value === 'string' ? value : ( value !== null && typeof value === 'object' && typeof value[locale] === 'string' ? value[locale] : '' );
 		} );
 
 		if( value !== null && typeof value === 'object' )
 			Object.keys( value ).forEach( function( locale ) {
 
-				if( D.locales.indexOf( locale ) === -1 && typeof value[locale] === 'string' )
+				if( locales.indexOf( locale ) === -1 && typeof value[locale] === 'string' )
 					extra[locale] = value[locale];
 			} );
 
@@ -1260,14 +2010,14 @@
 	};
 
 	// The rows as the theme stores them: a text where every language says the same and none is said besides, else a map of the languages that say something; null for nothing
-	const storedOf = function( held ) {
+	const storedOf = function( held, locales = D.locales ) {
 
-		const said = D.locales.filter( function( locale ) { return held.rows[locale].trim() !== '' } );
+		const said = locales.filter( function( locale ) { return held.rows[locale].trim() !== '' } );
 
 		if( said.length === 0 && Object.keys( held.extra ).length === 0 )
 			return null;
 
-		if( Object.keys( held.extra ).length === 0 && said.length === D.locales.length && said.every( function( locale ) { return held.rows[locale].trim() === held.rows[said[0]].trim() } ) )
+		if( Object.keys( held.extra ).length === 0 && said.length === locales.length && said.every( function( locale ) { return held.rows[locale].trim() === held.rows[said[0]].trim() } ) )
 			return held.rows[said[0]].trim();
 
 		const map = {};
@@ -1890,6 +2640,18 @@
 		}
 	};
 
+	// The draft is in the working theme: the stamp is the new one, the files of the draft are gone and the areas are told what was stored
+	const stored = function( response ) {
+
+		S.stamp = response.stamp;
+		S.data.info = typeof response.info === 'string' ? response.info : S.data.info;
+		retitle();
+		S.files = Object.create( null );
+		S.hooks.saved.forEach( function( fn ) { fn( response.parts, response ) } );
+		sync();
+		S.loop.flush();
+	};
+
 	/**
 	 *	Save the draft: the files that differ from the working theme are written to it, on the stamp the screen read. The change is soft - no question - and the website has it
 	 *	when the answer is in. A working theme that was changed meanwhile is read anew and the screen says so; the draft is gone
@@ -1910,13 +2672,7 @@
 
 				if( status === 200 ) {
 
-					S.stamp = response.stamp;
-					S.data.info = typeof response.info === 'string' ? response.info : S.data.info;
-					retitle();
-					S.files = Object.create( null );
-					S.hooks.saved.forEach( function( fn ) { fn( response.parts, response ) } );
-					sync();
-					S.loop.flush();
+					stored( response );
 					done( true );
 					return;
 				}

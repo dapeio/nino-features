@@ -146,3 +146,56 @@
 	flex-wrap: wrap;
 	gap: var(--nino-admin-space-3);
 }
+
+/* The area Styles: the looks of a component one under the other - the schema's, then the theme's - and the standard look above them */
+#theme-lab-list .theme-lab-looks-title {
+	margin: 0;
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
+#theme-lab-list .theme-lab-looks-list {
+	display: grid;
+	gap: var(--nino-admin-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#theme-lab-list .theme-lab-look {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--nino-admin-space-2) var(--nino-admin-space-3);
+}
+
+#theme-lab-list .theme-lab-look-word {
+	font-size: var(--nino-admin-text-sm);
+}
+
+#theme-lab-list .theme-lab-look-label {
+	flex: 1 1 8rem;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+#theme-lab-list .theme-lab-look-note,
+#theme-lab-list .theme-lab-look-used,
+#theme-lab-list .theme-lab-look-none,
+#theme-lab-list .theme-lab-look-help,
+#theme-lab-list .theme-lab-look-hits {
+	margin: 0;
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
+#theme-lab-list .theme-lab-look-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--nino-admin-space-2);
+}
+
+#theme-lab-list .theme-lab-look-standard {
+	display: grid;
+	gap: var(--nino-admin-space-1);
+}

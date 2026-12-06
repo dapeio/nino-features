@@ -90,8 +90,8 @@ return [
 				'de_DE' => 'Ein Feature, das Blocks sichert, beantwortet ihn: mit check sagt es, ob das Konto einen sichern darf, ohne check schreibt es den Block der Anfrage mit Builder\\Admin::adopt() und beantwortet sie.',
 			],
 			'/theme/uses' => [
-				'en_US' => 'Answers what the pages name: the blocks and variants whose marks pages, headers and footers carry, each with how many; the activated theme says which it lacks.',
-				'de_DE' => 'Beantwortet, was die Seiten nennen: die Blocks und Varianten, deren Marken Seiten, Kopf- und Fußbereiche tragen, je mit der Zahl; das aktivierte Theme sagt, welche ihm fehlen.',
+				'en_US' => 'Answers what the pages name: the blocks, variants and looks they write and the calls with no look, each with how many and in which templates; the activated theme says which it lacks.',
+				'de_DE' => 'Beantwortet, was die Seiten nennen: die Blocks, Varianten und Stile, die sie schreiben, und die Aufrufe ohne Stil, je mit der Zahl und den Vorlagen; das aktivierte Theme sagt, welche ihm fehlen.',
 			],
 			'/nino/pages/removed' => [
 				'en_US' => 'When the kernel has removed a page, the Builder takes away what it kept of it: the last state and the drafts of its previews.',

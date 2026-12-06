@@ -133,8 +133,8 @@ check( 'the right of the panel is /_admin/theme-lab/manage, the address of the p
 $appData = $project( false );
 $sandbox = ninoSandboxDir( $appData );
 $panel = \Nino\Admin\Admin::panels( $appData )['theme-lab'] ?? [];
-check( 'the panel is in the registry with the right of its own, and it has the seven actions and no other', ( $panel['perm'] ?? '' ) === ThemeLab::PERM
-	&& array_keys( \Nino\Modules\ThemeLab\Admin::actions() ) === [ 'theme-lab/list', 'theme-lab/preview', 'theme-lab/save', 'theme-lab/css', 'theme-lab/picture', 'theme-lab/keep', 'theme-lab/download' ] );
+check( 'the panel is in the registry with the right of its own, and it has the eight actions and no other', ( $panel['perm'] ?? '' ) === ThemeLab::PERM
+	&& array_keys( \Nino\Modules\ThemeLab\Admin::actions() ) === [ 'theme-lab/list', 'theme-lab/preview', 'theme-lab/save', 'theme-lab/css', 'theme-lab/picture', 'theme-lab/keep', 'theme-lab/download', 'theme-lab/remove' ] );
 check( 'the project is a theme website with the delivered theme as its working theme, and the features started without a warning', Theme::isTheme( $appData ) === true && ( Theme::current( $appData )['theme']['key'] ?? '' ) === 'nino' && ninoWarnings() === [] );
 
 // The words of a refusal: every code the panel says is a sentence of both languages, and no sentence is left without a code. The codes are the ones the sections below got from the real actions
@@ -584,7 +584,9 @@ foreach( [
 	'a part that is a list'									=> '[1,2]',
 	'a part whose tokens are a list of words'		=> json_encode( $workingSection + [ 'tokens' => 'big' ] ),
 	'a part with another contract'					=> json_encode( [ 'contract' => 'basis@^9.0' ] + $workingSection ),
-	'a part that has a look more'						=> json_encode( array_replace_recursive( $workingSection, [ 'looks' => [ 'section-wrap' => [ 'extra' => [ 'label' => [ 'en_US' => 'Extra' ] ] ] ] ] ) ),
+	'a part whose look is no entry'					=> json_encode( array_replace_recursive( $workingSection, [ 'looks' => [ 'section-wrap' => [ 'extra' => 'Extra' ] ] ] ) ),
+	'a part whose look has a key more'			=> json_encode( array_replace_recursive( $workingSection, [ 'looks' => [ 'section-wrap' => [ 'extra' => [ 'label' => 'Extra', 'css' => 'x' ] ] ] ] ) ),
+	'a part with a look of a component that the group has not' => json_encode( array_replace_recursive( $workingSection, [ 'looks' => [ 'button' => [ 'extra' => [ 'label' => 'Extra' ] ] ] ] ) ),
 	'a part that has a key more'						=> json_encode( $workingSection + [ 'source' => [ 'theme' => 'other', 'name' => 'Other', 'version' => '1.0.0' ] ] ),
 ] as $label => $bytes ) {
 	[ $status, $body ] = labCall( $app, 'save', [ 'stamp' => Theme::stamp( $app ), 'files' => [ 'parts/section/part.json' => (string) $bytes ] ] );
@@ -961,13 +963,271 @@ foreach( [ 'the right of Theme alone' => [ Theme::PERM ], 'no right' => [] ] as 
 
 check( 'design.json is the bytes it was after every action of this section', (string) file_get_contents( $design ) === $designBytes && ninoWarnings() === [] );
 
+echo "\nM. Looks\n";
+
+$app = $project( false );
+$dir = ninoSandboxDir( $app );
+$working = static fn(): array => Theme::current( $app )['files'];
+$states = static fn(): array => \Nino\Modules\Theme\States::ids( $app );
+$looksFile = static fn(): string => (string) file_get_contents( \Nino\Filesystem::path( $app, Theme::LOOKS ) );
+$cssPath = static fn( string $word, string $component = 'section-wrap', string $group = 'section' ): string => 'parts/'. $group. '/looks/'. $component. '.'. $word. '.css';
+$put = static function( array $files, ?string $stamp = null ) use ( &$app ): array {
+	return labCall( $app, 'save', [ 'stamp' => $stamp ?? Theme::stamp( $app ), 'files' => $files ] );
+};
+
+/** The part.json of the group section as the working theme has it, with the edit of the screen made in it: the looks of a component, and the standard looks */
+$sectionPart = static function( array $looks = [], ?array $standard = null ) use ( &$app, $working ): string {
+
+	$json = json_decode( $working()[ThemeLab::partPath( 'section' )] ?? '', true ) ?? [ 'contract' => ThemeLab::contract( $app, 'section' ) ];
+
+	foreach( $looks as $component => $words )
+		foreach( $words as $word => $entry )
+			if( $entry === null )
+				unset( $json['looks'][$component][$word] );
+			else
+				$json['looks'][$component][$word] = $entry;
+
+	if( $standard !== null )
+		$json['standard'] = $standard;
+
+	return (string) json_encode( $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+};
+
+$label = static fn( string $en, string $de = '' ): array => [ 'de_DE' => $de === '' ? $en : $de, 'en_US' => $en ];
+$stripCss = ".section-wrap--look-strip { gap: 0; }\n";
+
+echo "\n- what the list says\n";
+
+[ , $list ] = labCall( $app, 'list' );
+$sectionLooks = array_column( $list['looks'], null, 'group' )['section'] ?? [];
+$wrapLooks = array_column( $sectionLooks['components'] ?? [], null, 'component' )['section-wrap'] ?? [];
+check( 'the list carries the looks of each group with components: the looks of the schema with their labels - regular first, read only - the own looks of the working theme, and the standard look of the component',
+	( $wrapLooks['schema'][0]['look'] ?? '' ) === 'regular' && array_column( $wrapLooks['own'] ?? [], 'look' ) === [ 'band' ] && ( $wrapLooks['standard'] ?? '' ) === 'regular' && ( $sectionLooks['part'] ?? null ) === ( $working()['parts/section/part.json'] ?? '' ) && ( $sectionLooks['contract'] ?? '' ) === 'basis@^1.0' );
+check( '...with what the pages name - known, as the builder answers - the mode of the website and the limits the screen mirrors: eight looks, 200 bytes a label',
+	( $list['uses']['known'] ?? null ) === true && is_array( $list['uses']['looks'] ?? null ) === true && is_array( $list['uses']['bare'] ?? null ) === true && is_array( $list['mode'] ?? null ) === true && ( $list['limits'] ?? [] ) === [ 'looks' => 8, 'label' => 200 ] && ThemeLab::LOOKS === ( new \ReflectionClassConstant( \Nino\Packages::class, 'MAX_LOOKS' ) )->getValue() );
+
+echo "\n- a look is made\n";
+
+$stampBefore = Theme::stamp( $app );
+[ $status, $made ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'strip' => [ 'label' => $label( 'Strip', 'Strip-Stil' ) ] ] ] ), $cssPath( 'strip' ) => $stripCss ] );
+$entry = json_decode( $working()[ThemeLab::partPath( 'section' )], true )['looks']['section-wrap']['strip'] ?? null;
+check( 'a new look is saved: the entry is in the part.json with its label in each language, and the css file is the working theme\'s', $status === 200 && $entry === [ 'label' => $label( 'Strip', 'Strip-Stil' ) ] && ( $working()[$cssPath( 'strip' )] ?? '' ) === $stripCss && Theme::stamp( $app ) !== $stampBefore );
+check( '...and the build has it: the look is in looks.php, and the register of the components knows it', str_contains( $looksFile(), 'strip' ) === true && array_key_exists( 'strip', \Nino\Components::looks( $app, 'section-wrap' )['looks'] ) === true );
+check( '...no state is saved by it: it is a soft change', $states() === [] && ( $made['looks'] ?? null ) !== null );
+[ , $list ] = labCall( $app, 'list' );
+$wrapLooks = array_column( array_column( $list['looks'], null, 'group' )['section']['components'], null, 'component' )['section-wrap'];
+$ownWrap = array_column( $wrapLooks['own'], null, 'look' );
+check( 'the list has the look then, with its label in each language, its css and the word of a look it colours - none, strip is no look of the schema', ( $ownWrap['strip']['label'] ?? [] ) === $label( 'Strip', 'Strip-Stil' ) && ( $ownWrap['strip']['css'] ?? '' ) === $stripCss && ( $ownWrap['strip']['colours'] ?? null ) === false && array_keys( $ownWrap ) === [ 'band', 'strip' ] );
+
+echo "\n- a look is edited, the standard look is chosen\n";
+
+$editedCss = ".section-wrap--look-strip { gap: 2rem; }\n";
+[ $status, $edited ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'strip' => [ 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ) ] ] ] ), $cssPath( 'strip' ) => $editedCss ] );
+$entry = json_decode( $working()[ThemeLab::partPath( 'section' )], true )['looks']['section-wrap']['strip'] ?? null;
+check( 'a look is edited: the label and the css are the new ones, and the word is as it was', $status === 200 && $entry === [ 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ) ] && ( $working()[$cssPath( 'strip' )] ?? '' ) === $editedCss );
+[ $status, $chosen ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [], [ 'section-wrap' => 'strip' ] ) ] );
+check( 'the standard look is chosen: standard has it in the part.json, the answer has it, and it is a soft change', $status === 200 && ( json_decode( $working()[ThemeLab::partPath( 'section' )], true )['standard'] ?? [] ) === [ 'section-wrap' => 'strip' ] && array_column( array_column( $chosen['looks'], null, 'group' )['section']['components'], null, 'component' )['section-wrap']['standard'] === 'strip' && $states() === [] );
+[ $status, $body ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [], [ 'section-wrap' => 'nothing' ] ) ] );
+$said['theme-lab_standard'] = $body['code'] ?? '';
+check( 'a standard look that is no look of the component is refused with 400 and the code theme-lab_standard, the component and the word in its words', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_standard' && ( $body['params'] ?? [] ) === [ 'section-wrap', 'nothing' ] );
+[ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [], [] ) ] );
+check( 'and the standard look is taken away by writing none: the standard is regular', $status === 200 && isset( json_decode( $working()[ThemeLab::partPath( 'section' )], true )['standard'] ) === false );
+
+echo "\n- what stops a look\n";
+
+$treeLooks = labTree( $dir );
+$refuse = static function( string $word, array $entry, ?string $css = null ) use ( $put, $sectionPart, $cssPath, $dir ): array {
+	return $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ $word => $entry ] ] ) ] + ( $css === null ? [] : [ $cssPath( $word ) => $css ] ) );
+};
+
+/** A look of section-row with a css file, made through the save of the lab; the label is the word with a capital unless one is given */
+$rowLook = static function( string $word, ?array $text = null ) use ( $put, $sectionPart, $cssPath, $label ): array {
+	return $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-row' => [ $word => [ 'label' => $text ?? $label( ucfirst( $word ) ) ] ] ] ), $cssPath( $word, 'section-row' ) => ".section-row--look-{$word} { gap: 0; }\n" ] );
+};
+
+[ $status, $body ] = $refuse( 'regular', [ 'label' => $label( 'Regular' ) ] );
+$said['theme-lab_look_regular'] = $body['code'] ?? '';
+check( 'regular is refused by the lab: 400 and the code theme-lab_look_regular, and nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_regular' && labTree( $dir ) === $treeLooks );
+[ $status, $body ] = $refuse( 'Bad Word', [ 'label' => $label( 'Bad' ) ] );
+$said['theme-lab_look_word'] = $body['code'] ?? '';
+check( 'a word that is no word of a look is refused with 400, the code theme-lab_look_word and the word', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_word' && ( $body['params'] ?? [] ) === [ 'Bad Word' ] && labTree( $dir ) === $treeLooks );
+[ $status, $body ] = $refuse( str_repeat( 'a', 41 ), [ 'label' => $label( 'Long' ) ] );
+check( 'and so is a word of more than 40 characters', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_word' && labTree( $dir ) === $treeLooks );
+[ $status, $body ] = $refuse( 'wide-label', [ 'label' => $label( str_repeat( 'x', 201 ) ) ] );
+$said['theme-lab_look_label'] = $body['code'] ?? '';
+check( 'a label of more than 200 bytes in a language is refused with 400, the code theme-lab_look_label, the look and the limit in its words', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_label' && ( $body['params'] ?? [] ) === [ 'section-wrap.wide-label', '200' ] && labTree( $dir ) === $treeLooks );
+[ $status, $body ] = $refuse( 'wide-bytes', [ 'label' => $label( str_repeat( 'ä', 101 ) ) ] );
+check( 'a label of 101 times ä - 101 characters, 202 bytes - is refused as well: the limit is bytes, not characters', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_label' && labTree( $dir ) === $treeLooks );
+foreach( [ 'a tab' => "a\tb", 'a line break' => "a\nb", 'a carriage return' => "a\rb", 'the mark that turns the direction of a text' => "a\u{202E}b", 'a control character of the second range' => "a\u{85}b" ] as $why => $text ) {
+	[ $status, $body ] = $refuse( 'control-label', [ 'label' => $label( $text ) ] );
+	check( 'a label with '. $why. ' is refused with 400 and the code theme-lab_look_label', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_label' && labTree( $dir ) === $treeLooks );
+}
+[ $status ] = $rowLook( 'narrow-bytes', $label( str_repeat( 'ä', 100 ) ) );
+check( '...and one of 100 times ä - 200 bytes - is taken, and kept by the kernel as it came', $status === 200 && json_decode( $working()[ThemeLab::partPath( 'section' )], true )['looks']['section-row']['narrow-bytes']['label']['en_US'] === str_repeat( 'ä', 100 ) );
+[ $status ] = $refuse( 'bytes-label', [ 'label' => $label( str_repeat( 'x', 200 ) ) ] );
+check( 'a label of 200 bytes is taken: the limit is bytes, and it is the limit', $status === 200 );
+foreach( [ 'a label that has markup' => $label( 'A <b>look</b>' ), 'a label that is empty' => $label( '' ), 'no label' => null ] as $why => $wrong ) {
+	[ $status, $body ] = $refuse( 'wrong-label', $wrong === null ? [] : [ 'label' => $wrong ] );
+	check( $why. ' is refused with 400 and the code theme-lab_look_label', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_label' );
+}
+[ $status, $body ] = $refuse( 'sourced', [ 'label' => $label( 'Sourced' ), 'source' => [ 'theme' => 'other', 'name' => 'Other', 'version' => '1.0.0' ] ] );
+check( 'where a look came from is not the lab\'s to say: an entry with a source of its own is refused as a part that differs in more than it may', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_part' );
+[ $status, $body ] = $put( [ $cssPath( 'strip', 'section-wrap', 'section' ) => ".section-wrap--look-strip { background: url(x.png); }\n" ] );
+$said['theme-lab_look_css'] = $body['code'] ?? '';
+check( 'the css of a look is held to the rule of the kernel for a part: url() is refused with 400 and the code theme-lab_look_css, nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_css' && ( $working()[$cssPath( 'strip' )] ?? '' ) === $editedCss );
+[ $status, $found ] = labCall( $app, 'css', [ 'group' => 'section', 'css' => ".section-wrap--look-strip { background: url(x.png); }\n" ] );
+$kernelSaid = \Nino\Components::partProblems( ".section-wrap--look-strip { background: url(x.png); }\n", \Nino\Components::groups( $app )['section']['components'] );
+check( 'and the action css says it at the field: the sentences of the kernel, as it has them, each with no code and no line', $status === 200 && array_column( $found['findings'], 'text' ) === array_slice( $kernelSaid, 0, count( $found['findings'] ) ) && $found['findings'] !== [] && array_unique( array_column( $found['findings'], 'code' ) ) === [ '' ] );
+[ $status, $found ] = labCall( $app, 'css', [ 'group' => 'section', 'css' => $stripCss ] );
+check( 'a css that keeps the rule has no findings', $status === 200 && $found['findings'] === [] );
+[ $status, $body ] = labCall( $app, 'css', [ 'group' => 'nothing', 'css' => $stripCss ] );
+check( 'the css of a group the project has not is no css of a look: 400 and the code theme-lab_path', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_path' );
+[ $status, $body ] = $put( [ $cssPath( 'ghost' ) => $stripCss ] );
+check( 'the css file of a look the part.json does not have is refused by the kernel\'s check, nothing is written', $status >= 400 && labTree( $dir ) !== null && ( $working()[$cssPath( 'ghost' )] ?? null ) === null );
+[ $status, $body ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'strip' => null ] ] ) ] );
+check( 'a draft that takes a look away is refused as a part that differs in more than it may: taking one away is remove, which asks the pages', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_part' && isset( json_decode( $working()[ThemeLab::partPath( 'section' )], true )['looks']['section-wrap']['strip'] ) === true );
+
+echo "\n- a look of the schema is coloured\n";
+
+$schemaWord = array_values( array_diff( \Nino\Components::components( $app )['section-col']['looks'] ?? [], [ 'regular' ] ) )[0] ?? '';
+$schemaCss = $cssPath( $schemaWord, 'section-col' );
+[ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-col' => [ $schemaWord => [ 'label' => $label( 'Coloured' ) ] ] ] ), $schemaCss => ".section-col--look-{$schemaWord} { gap: 0; }\n" ] );
+[ , $list ] = labCall( $app, 'list' );
+$colSchema = array_column( array_column( $list['looks'], null, 'group' )['section']['components'], null, 'component' )['section-col'];
+$own = array_column( $colSchema['own'], null, 'look' );
+check( 'a word of the schema is accepted and says it colours that look: the look of the theme with the schema\'s word is there, the list marks it, and the look of the schema stays in the list of the schema', $schemaWord !== '' && $status === 200 && ( $own[$schemaWord]['colours'] ?? null ) === true && in_array( $schemaWord, array_column( $colSchema['schema'], 'look' ), true ) === true );
+
+echo "\n- the ninth look\n";
+
+$sheetAt = $working();
+$more = [];
+
+for( $n = count( json_decode( $working()[ThemeLab::partPath( 'section' )], true )['looks']['section-wrap'] ); $n < 8; $n++ )
+	$more['more-'. $n] = [ 'label' => $label( 'More '. $n ) ];
+
+[ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => $more ] ) ] );
+check( 'a component has eight looks of a theme', $status === 200 && count( json_decode( $working()[ThemeLab::partPath( 'section' )], true )['looks']['section-wrap'] ) === 8 );
+$treeEight = labTree( $dir );
+[ $status, $body ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'ninth' => [ 'label' => $label( 'Ninth' ) ] ] ] ) ] );
+check( 'the ninth is refused with 409 by the kernel\'s check, which says looks, and nothing is written', $status === 409 && in_array( 'looks', $body['params'] ?? [], true ) === true && labTree( $dir ) === $treeEight );
+
+echo "\n- the right and the stamp\n";
+
+$treeRight = labTree( $dir );
+ninoUser( $app, 'theme-only@example.com', [ Theme::PERM ] );
+[ $status, $body ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-wrap', 'look' => 'strip' ] );
+[ $putStatus ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [], [ 'section-wrap' => 'strip' ] ) ] );
+[ $cssStatus ] = labCall( $app, 'css', [ 'group' => 'section', 'css' => $stripCss ] );
+check( 'with the right of Theme alone remove, a save of looks and the css of a look are refused with 403 and write nothing', $status === 403 && $putStatus === 403 && $cssStatus === 403 && ( $body['code'] ?? '' ) === 'not_allowed' && labTree( $dir ) === $treeRight );
+ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM ] );
+[ $status, $body ] = labCall( $app, 'remove', [ 'stamp' => 'not the stamp', 'group' => 'section', 'component' => 'section-wrap', 'look' => 'strip' ] );
+check( 'a stamp that is not the working theme\'s is refused with 409 and the code theme-lab_changed by remove as by save, and the look stays', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_changed' && labTree( $dir ) === $treeRight );
+[ $status, $body ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-wrap', 'look' => 'nothing-here' ] );
+$said['theme-lab_no_look'] = $body['code'] ?? '';
+check( 'a look the working theme has not is refused with 409 and the code theme-lab_no_look', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_no_look' && labTree( $dir ) === $treeRight );
+
+echo "\n- a look that is named is taken away hard, one that is not is taken away soft\n";
+
+\Nino\Filesystem::putFileContent( $app, '/templates/page-looked.tpl', "[section-wrap id=\"looked\" look=\"strip\"]\n[/section-wrap]\n" );
+[ , $list ] = labCall( $app, 'list' );
+check( 'the pages that name a look are in the list: the template and its count', ( $list['uses']['looks']['section-wrap']['strip']['pages'] ?? 0 ) === 1 && ( $list['uses']['looks']['section-wrap']['strip']['templates'] ?? [] ) === [ 'page-looked' ] && ( $list['uses']['looks']['section-wrap']['more-5'] ?? null ) === null );
+$treeUsed = labTree( $dir );
+$idsUsed = $states();
+$gone = [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-wrap', 'look' => 'strip' ];
+[ $status, $body ] = labCall( $app, 'remove', $gone );
+$said['theme-lab_used'] = $body['code'] ?? '';
+check( 'removing a look that is named without the hard flag is refused with 409 and the code theme-lab_used, the look and the count in its words, and the pages in the answer; nothing is changed and no state is saved', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_used' && ( $body['params'] ?? [] ) === [ 'section-wrap.strip', 1 ] && ( $body['used']['templates'] ?? [] ) === [ 'page-looked' ] && labTree( $dir ) === $treeUsed && $states() === $idsUsed );
+[ $status, $removed ] = labCall( $app, 'remove', $gone + [ 'hard' => true ] );
+$part = json_decode( $working()[ThemeLab::partPath( 'section' )], true );
+check( 'with the hard flag it is taken away: a state is saved first - the count of the states is one more and the answer names the newest - the entry and the css file are gone from the working theme, and the answer says it was hard',
+	$status === 200 && ( $removed['hard'] ?? null ) === true && count( $states() ) === count( $idsUsed ) + 1 && ( $removed['state'] ?? '' ) === $states()[0] && isset( $part['looks']['section-wrap']['strip'] ) === false && isset( $working()[$cssPath( 'strip' )] ) === false );
+check( '...the state holds the look as it was, and says the occasion remove-look and the look', ( \Nino\Modules\Theme\States::get( $app, $removed['state'] )['occasion'] ?? '' ) === 'remove-look' && ( \Nino\Modules\Theme\States::get( $app, $removed['state'] )['detail'] ?? '' ) === 'section-wrap.strip' && str_contains( (string) file_get_contents( \Nino\Modules\Theme\States::dir( $app ). '/'. $removed['state']. '/theme/parts/section/part.json' ), '"strip"' ) === true );
+check( '...and the build has not the look any more: looks.php has no strip - a page that names it draws the standard look, a look that is not there is the standard - and the answer says the page still names it', str_contains( $looksFile(), 'strip' ) === false && str_contains( $looksFile(), 'band' ) === true && ( $removed['uses']['looks']['section-wrap']['strip']['pages'] ?? 0 ) === 1 );
+
+$treeSoft = labTree( $dir );
+$idsSoft = $states();
+[ $status, $soft ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-wrap', 'look' => 'more-5' ] );
+$part = json_decode( $working()[ThemeLab::partPath( 'section' )], true );
+check( 'a look that no page names is taken away soft: no flag, no state - the entry is gone', $status === 200 && ( $soft['hard'] ?? null ) === false && ( $soft['state'] ?? 'x' ) === '' && $states() === $idsSoft && isset( $part['looks']['section-wrap']['more-5'] ) === false && labTree( $dir ) !== $treeSoft );
+[ $status, $body ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-col', 'look' => $schemaWord, 'hard' => true ] );
+check( 'a look that colours one of the schema is taken away as any look is - the page of the start theme names card, so it is hard - its file and its entry go, the look of the schema stays', $status === 200 && ( $body['hard'] ?? null ) === true && in_array( $schemaWord, \Nino\Components::components( $app )['section-col']['looks'] ?? [], true ) === true && isset( $working()[$schemaCss] ) === false && isset( json_decode( $working()[ThemeLab::partPath( 'section' )], true )['looks']['section-col'] ) === false );
+[ $status, $body ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'page', 'component' => 'section-wrap', 'look' => 'strip' ] );
+check( 'the page has no looks: a removal in it is refused with 409 and the code theme-lab_no_look', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_no_look' );
+@unlink( $dir. '/private/templates/page-looked.tpl' );
+
+echo "\n- a look that is the standard look is taken away\n";
+
+// The word of a look of the schema that a look of the theme colours: taking the colouring away leaves the standard where it is, the word is still a look of the component
+[ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-col' => [ $schemaWord => [ 'label' => $label( 'Coloured' ) ] ] ], [ 'section-col' => $schemaWord ] ), $schemaCss => ".section-col--look-{$schemaWord} { gap: 0; }\n" ] );
+[ $removeStatus, $body ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-col', 'look' => $schemaWord, 'hard' => true ] );
+$part = json_decode( $working()[ThemeLab::partPath( 'section' )], true );
+check( 'the colouring of a look of the schema is taken away: the standard stays where it is the word of that look, and the component still draws it', $status === 200 && $removeStatus === 200 && ( $part['standard']['section-col'] ?? null ) === $schemaWord && isset( $part['looks']['section-col'] ) === false && \Nino\Components::looks( $app, 'section-col' )['standard'] === $schemaWord );
+$rowLook( 'plain-one' );
+[ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [], [ 'section-col' => $schemaWord, 'section-row' => 'plain-one' ] ) ] );
+[ $removeStatus ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-row', 'look' => 'plain-one', 'hard' => true ] );
+$part = json_decode( $working()[ThemeLab::partPath( 'section' )], true );
+check( 'a look that is no look of the schema and is the standard look is taken away with its standard: the standard is regular, the other standards stay', $status === 200 && $removeStatus === 200 && isset( $part['standard']['section-row'] ) === false && ( $part['standard']['section-col'] ?? null ) === $schemaWord );
+
+echo "\n- what makes a removal hard: a header or footer, the last state of the builder, nobody to ask\n";
+
+$takeAway = static function( string $word, array $more = [] ) use ( &$app ): array {
+	return labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-row', 'look' => $word ] + $more );
+};
+
+$rowLook( 'onlyframe' );
+\Nino\Filesystem::putFileContent( $app, '/templates/frame-header-lookx.tpl', "[section-row id=\"fx\" look=\"onlyframe\"]\n[/section-row]\n" );
+$treeFrame = labTree( $dir );
+$idsFrame = $states();
+[ $status, $body ] = $takeAway( 'onlyframe' );
+check( 'a look that only the template of a header names is hard: refused without the flag with 409 and the code theme-lab_used, the answer counts the frame and no page, and nothing is changed',
+	$status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_used' && ( $body['used']['frames'] ?? 0 ) === 1 && ( $body['used']['pages'] ?? -1 ) === 0 && ( $body['used']['templates'] ?? [] ) === [ 'frame-header-lookx' ] && labTree( $dir ) === $treeFrame && $states() === $idsFrame );
+[ $status, $body ] = $takeAway( 'onlyframe', [ 'hard' => true ] );
+check( '...and with the flag a state is saved first', $status === 200 && ( $body['hard'] ?? null ) === true && count( $states() ) === count( $idsFrame ) + 1 );
+@unlink( $dir. '/private/templates/frame-header-lookx.tpl' );
+
+$rowLook( 'onlylast' );
+\Nino\Modules\Builder\Store::keep( $app, 'page-lastlook', [ 'source' => "[section-row id=\"lx\" look=\"onlylast\"]\n[/section-row]\n", 'texts' => [], 'slots' => [] ] );
+$treeLast = labTree( $dir );
+$idsLast = $states();
+[ $status, $body ] = $takeAway( 'onlylast' );
+check( 'a look that only the last state of the builder names is hard as well: refused without the flag, the answer counts the last state and no page, and nothing is changed',
+	$status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_used' && ( $body['used']['last'] ?? 0 ) === 1 && ( $body['used']['pages'] ?? -1 ) === 0 && ( $body['used']['frames'] ?? -1 ) === 0 && labTree( $dir ) === $treeLast && $states() === $idsLast );
+foreach( (array) glob( $dir. '/private/data/builder/previous/page-lastlook.*' ) as $kept )
+	@unlink( $kept );
+
+$rowLook( 'unasked' );
+$answerers = $app['./nino/callbacks'][Theme::USES];
+unset( $app['./nino/callbacks'][Theme::USES] );
+[ , $list ] = labCall( $app, 'list' );
+$treeNobody = labTree( $dir );
+[ $status, $body ] = $takeAway( 'unasked' );
+check( 'where nobody answers what the pages name, no look is known to be unnamed: the list says it is not known, and the removal is refused without the flag with 409, the code theme-lab_used, the count 0 and no answer of the pages',
+	( $list['uses']['known'] ?? null ) === false && $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_used' && ( $body['params'] ?? [] ) === [ 'section-row.unasked', 0 ] && array_key_exists( 'used', $body ) === true && $body['used'] === null && labTree( $dir ) === $treeNobody );
+$app['./nino/callbacks'][Theme::USES] = $answerers;
+$idsAnswered = $states();
+[ $status, $body ] = $takeAway( 'unasked' );
+check( '...and where they answer that no page names it, it is soft: no state', $status === 200 && ( $body['hard'] ?? null ) === false && $states() === $idsAnswered );
+
+// The tick of the maintenance mode is the right of another panel: the lab's own right does not reach it
+$rowLook( 'ticked' );
+\Nino\Filesystem::putFileContent( $app, '/templates/page-ticked.tpl', "[section-row id=\"tx\" look=\"ticked\"]\n[/section-row]\n" );
+$treeTick = labTree( $dir );
+$idsTick = $states();
+[ $status, $body ] = $takeAway( 'ticked', [ 'hard' => true, 'maintenance' => true ] );
+check( 'a hard removal with the tick of the maintenance mode is refused with 403 and the code not_allowed where the account has the right of the lab and not the right of Maintenance: the mode stays off, no state is saved, nothing is written',
+	$status === 403 && ( $body['code'] ?? '' ) === 'not_allowed' && ( $app['/nino/maintenance/status'] ?? false ) !== true && $states() === $idsTick && labTree( $dir ) === $treeTick );
+[ $status ] = $takeAway( 'ticked', [ 'hard' => true ] );
+check( '...and the same removal without the tick is taken: the right the tick needs is the only thing that stopped it', $status === 200 && count( $states() ) === count( $idsTick ) + 1 );
+@unlink( $dir. '/private/templates/page-ticked.tpl' );
+
+
 echo "\nJ. The words\n";
 
 // Every code the actions said in this run has its sentence in both languages, and no sentence of an error is left that no action said
 $codes = array_values( array_unique( array_filter( $said ) ) );
 sort( $codes );
-check( 'the refusals the sections above got are the twenty-one of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_large', 'theme-lab_name', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_path',
-	'theme-lab_picture_decode', 'theme-lab_picture_empty', 'theme-lab_picture_fit', 'theme-lab_picture_moving', 'theme-lab_picture_type', 'theme-lab_picture_webp', 'theme-lab_refused', 'theme-lab_token', 'theme-lab_value' ] );
+check( 'the refusals the sections above got are the twenty-eight of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_path',
+	'theme-lab_picture_decode', 'theme-lab_picture_empty', 'theme-lab_picture_fit', 'theme-lab_picture_moving', 'theme-lab_picture_type', 'theme-lab_picture_webp', 'theme-lab_refused', 'theme-lab_standard', 'theme-lab_token', 'theme-lab_used', 'theme-lab_value' ] );
 
 foreach( [ 'en_US', 'de_DE' ] as $locale ) {
 	$errors = array_values( array_filter( $sentences[$locale], static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/error/' ) === true ) );

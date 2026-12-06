@@ -373,6 +373,7 @@ check( 'an own theme is taken: every file of it', $activated['problem'] === null
 
 // The hook of what the pages use: what an answerer says that pages and the head and foot of the website name, and the new theme lacks, is in the answer of the activation - a block that is not there, a variant the block has not, a look the component
 // has not - and nothing that the theme has, no entry of no page and no frame, nothing where nobody answers
+check( 'the hook of what the pages use is asked through Theme::uses(): where nobody answers it, the answer is null and not an empty map - what no one says is not zero', Theme::uses( $appData ) === null );
 $usesOn = false;
 $usesAsked = 0;
 \Nino\Callbacks::registerCallback( $appData, Theme::USES, static function( array &$appData, mixed &$answer = null ) use ( &$usesOn, &$usesAsked ): array {
@@ -387,6 +388,9 @@ $usesAsked = 0;
 $activated = Theme::activate( $appData, 'own', 'probe-one', Theme::stamp( $appData ) );
 check( 'where nobody names anything the report names nothing missing', $activated['problem'] === null && $activated['unmet'] === [ 'blocks' => [], 'looks' => [] ] && $usesAsked === 1 );
 $usesOn = true;
+$answered = Theme::uses( $appData );
+check( '...and where one does, the answer is what it said, as it said it: the blocks and the looks', is_array( $answered ) === true && ( $answered['looks']['probe-box']['calm'] ?? [] ) === [ 'pages' => 4, 'frames' => 0 ] && isset( $answered['blocks']['ghost'][''] ) === true && $usesAsked === 2 );
+$usesAsked = 1;
 $activated = Theme::activate( $appData, 'shipped', 'probe-ship', Theme::stamp( $appData ) );
 check( 'the activation of the theme that has fewer parts says what the pages name that it lacks: the block that is not there, and the variant the block has not - the block and the variant it has are not named, nor an entry of no page',
 	$activated['problem'] === null && $activated['unmet']['blocks'] === [ [ 'block' => 'ghost', 'variant' => '', 'pages' => 1, 'frames' => 1 ], [ 'block' => 'hero-probe', 'variant' => 'plain', 'pages' => 3, 'frames' => 1 ] ] );
@@ -1683,6 +1687,26 @@ check( 'an activation that is refused before its first file leaves no state of i
 check( 'and one that is refused for the stamp saves none either', ( $stale = Theme::activate( $sts, 'own', 'st-a', 'a stamp that is not the stamp' ) )['problem']['code'] === 'changed' && $stale['state'] === '' && States::ids( $sts ) === [ $oneId ] );
 unlink( $readme );
 file_put_contents( $readme, $readmeBytes );
+
+// The door of another feature to a hard change: the files it names are written with a state saved first, on the stamp it read
+$idsChange = States::ids( $sts );
+$sheetWas = $bytes( $stsCurrent. '/theme.css' );
+$changed = Theme::change( $sts, [ 'theme.css' => $sheetWas. "/* a hard change */\n" ], Theme::stamp( $sts ), 'remove-look', 'section-wrap.band' );
+$metaChange = $stateJson( $changed['state'] );
+check( 'a change through Theme::change() saves a state first - the answer names it, it is the first of the list, the list is one longer - and writes the files: the answer says what it wrote and the stamp of the folder after it',
+	$changed['problem'] === null && preg_match( States::ID, $changed['state'] ) === 1 && States::ids( $sts )[0] === $changed['state'] && count( States::ids( $sts ) ) === min( States::KEEP, count( $idsChange ) + 1 ) && $changed['written'] === [ 'theme.css' ] && $changed['stamp'] === Theme::stamp( $sts )
+	&& $bytes( $stsCurrent. '/theme.css' ) === $sheetWas. "/* a hard change */\n" && $changed['maintenance'] === null );
+check( '...the state holds the theme as it was before, and says the occasion and what it was about', $stateTree( $changed['state'] )['theme.css'] === $sheetWas && $metaChange['occasion'] === 'remove-look' && $metaChange['detail'] === 'section-wrap.band' );
+$idsAfter = States::ids( $sts );
+$treeChange = themeTree( $stsCurrent );
+$refusedChange = Theme::change( $sts, [ '../outside.txt' => "x\n" ], Theme::stamp( $sts ), 'remove-look', 'section-wrap.band' );
+check( 'a change that is refused before its first file leaves no state of its own, and the folder is as it was', $refusedChange['problem'] !== null && $refusedChange['state'] === '' && States::ids( $sts ) === $idsAfter && themeTree( $stsCurrent ) === $treeChange && $refusedChange['written'] === [] );
+$staleChange = Theme::change( $sts, [ 'theme.css' => "/* x */\n" ], 'a stamp that is not the stamp', 'remove-look', 'section-wrap.band' );
+check( 'and one on a stamp that is not the folder\'s is refused with the code changed, saves no state and writes nothing', $staleChange['problem']['code'] === 'changed' && $staleChange['state'] === '' && States::ids( $sts ) === $idsAfter && themeTree( $stsCurrent ) === $treeChange );
+
+// What the probe changed is put back, so that what follows begins as it did
+file_put_contents( $stsCurrent. '/theme.css', $sheetWas );
+Theme::removeState( $sts, $changed['state'] );
 
 // Three activations in a row: three states, each of them puts its theme back
 Theme::activate( $sts, 'own', 'st-c', Theme::stamp( $sts ) );

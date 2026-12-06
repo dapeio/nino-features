@@ -74,8 +74,8 @@ return [
 				'de_DE' => 'Antwortet mit der Marke aus der theme.json des Arbeits-Themes, als Vorschlag für die Werte der Marke, die das Projekt nicht gesetzt hat.',
 			],
 			'/theme/uses' => [
-				'en_US' => 'Asked after an activation: an answerer gives the blocks, variants and looks that pages and the head and foot of the website name, each with how many; the report names those the new theme lacks.',
-				'de_DE' => 'Wird nach einer Aktivierung gefragt: ein Antwortender gibt die Blocks, Varianten und Stile, die Seiten und Bereiche nennen, je mit der Zahl; der Bericht nennt, was dem neuen Theme fehlt.',
+				'en_US' => 'Asked after an activation and by the lab: an answerer gives the blocks, variants and looks that pages name and the calls with no look, each with how many; the report names what the new theme lacks.',
+				'de_DE' => 'Wird nach einer Aktivierung und vom Lab gefragt: Ein Antwortender gibt Blocks, Varianten und Stile, die Seiten nennen, und Aufrufe ohne Stil, je mit der Zahl; der Bericht nennt, was dem Theme fehlt.',
 			],
 			'/nino/http/request' => [
 				'en_US' => 'Builds the output for a signed-in account in the workbench where the folder changed, and once for a visitor where the output is missing; draws a page with the draft of a preview.',

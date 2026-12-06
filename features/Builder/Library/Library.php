@@ -409,31 +409,9 @@ namespace Nino\Modules\Builder {
 		 */
 		public static function uses( array &$appData ): array {
 
-			$dir = \Nino\Filesystem::path( $appData, '/templates' );
-			$names = [];
-
-			foreach( $dir === '' ? [] : (array) glob( $dir. '/*.tpl' ) as $file ) {
-
-				$name = basename( (string) $file, '.tpl' );
-
-				if( is_link( (string) $file ) === false && Store::named( $name ) !== null )
-					$names[$name] = true;
-			}
-
-			$kept = \Nino\Filesystem::path( $appData, Store::PREVIOUS );
-
-			foreach( $kept === '' ? [] : (array) glob( $kept. '/*.php' ) as $file ) {
-
-				$name = basename( (string) $file, '.php' );
-
-				if( Store::named( $name ) !== null )
-					$names[$name] = true;
-			}
-
-			ksort( $names );
 			$found = [];
 
-			foreach( array_keys( $names ) as $name ) {
+			foreach( self::_names( $appData ) as $name ) {
 
 				$live = \Nino\Filesystem::getFileContent( $appData, '/templates/'. $name. '.tpl', null );
 				$last = Store::previous( $appData, $name )['source'] ?? null;
@@ -481,62 +459,138 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The looks the pages and the frames of the site name: for each component and each look the templates, as they stand, that have a call of the component with that look - at any depth of the
-		 *	tree, counted once for a template. The look a call does not write is none; nothing is told from the form of a tree. It reads what is on disk and writes nothing
+		 *	The names of the templates the finders read: the page templates and the templates of a header or a footer as they stand, and those of which the Builder kept a last state,
+		 *	sorted
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											component => look => [ 'pages' => how many page templates, 'frames' => how many templates of a header or a footer ]
+		 *	@return 	array											[ name, ... ]
 		 */
-		public static function looks( array &$appData ): array {
+		private static function _names( array &$appData ): array {
 
 			$dir = \Nino\Filesystem::path( $appData, '/templates' );
-			$found = [];
+			$names = [];
 
 			foreach( $dir === '' ? [] : (array) glob( $dir. '/*.tpl' ) as $file ) {
 
 				$name = basename( (string) $file, '.tpl' );
-				$source = is_link( (string) $file ) === false && Store::named( $name ) !== null ? \Nino\Filesystem::getFileContent( $appData, '/templates/'. $name. '.tpl', null ) : null;
 
-				if( is_string( $source ) === false )
-					continue;
-
-				$named = [];
-				self::_looksOf( Tree::read( $appData, $source ), $named );
-
-				foreach( array_keys( $named ) as $key ) {
-
-					[ $component, $look ] = explode( "\0", (string) $key );
-					$found[$component][$look][$name] = true;
-				}
+				if( is_link( (string) $file ) === false && Store::named( $name ) !== null )
+					$names[$name] = true;
 			}
 
-			$out = [];
+			$kept = \Nino\Filesystem::path( $appData, Store::PREVIOUS );
 
-			foreach( $found as $component => $looks )
-				foreach( $looks as $look => $templates ) {
+			foreach( $kept === '' ? [] : (array) glob( $kept. '/*.php' ) as $file ) {
 
-					$frames = count( array_filter( array_keys( $templates ), static fn( string|int $name ): bool => Store::side( (string) $name ) !== null ) );
-					$out[$component][$look] = [ 'pages' => count( $templates ) - $frames, 'frames' => $frames ];
-				}
+				$name = basename( (string) $file, '.php' );
 
-			foreach( $out as $component => $looks )
-				ksort( $out[$component], SORT_STRING );
+				if( Store::named( $name ) !== null )
+					$names[$name] = true;
+			}
 
-			ksort( $out, SORT_STRING );
+			ksort( $names );
 
-			return $out;
+			return array_map( 'strval', array_keys( $names ) );
 		}
 
 		/**
-		 *	The looks the calls of a tree write, with the calls below them
+		 *	The looks the pages and the frames of the site name: for each component and each look the templates - the page templates and the templates of a header or a footer as they stand,
+		 *	and the last state the Builder kept of each, so that a look a last state holds is not taken away unseen - that have a call of the component with that look, at any depth of the tree,
+		 *	counted once for a template; and for each component the calls that name no look, which draw its standard, under 'bare'. A look a call does not write is none and is not among
+		 *	the looks; nothing is told from the form of a tree. It reads what is on disk and writes nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											[ 'looks' => component => look => entry, 'bare' => component => entry ]; an entry is [ 'pages' => how many page templates, 'frames' => how many templates of a header or a footer,
+		 *																	'last' => how many of them only in the last state, 'templates' => template => [ 'live' => bool, 'last' => bool ] ], and that of 'bare' has 'calls' as well: how many calls in the templates as they stand
+		 */
+		public static function looks( array &$appData ): array {
+
+			$registry = \Nino\Components::components( $appData );
+			$found = [];
+			$bare = [];
+
+			foreach( self::_names( $appData ) as $name ) {
+
+				$last = Store::previous( $appData, $name )['source'] ?? null;
+
+				foreach( [ 'live' => \Nino\Filesystem::getFileContent( $appData, '/templates/'. $name. '.tpl', null ), 'last' => $last ] as $when => $source ) {
+
+					if( is_string( $source ) === false )
+						continue;
+
+					$named = [];
+					$none = [];
+					self::_looksOf( Tree::read( $appData, $source ), $named, $none, $registry );
+
+					foreach( array_keys( $named ) as $key ) {
+
+						[ $component, $look ] = explode( "\0", (string) $key );
+						$found[$component][$look][$name][$when] = 1;
+					}
+
+					foreach( $none as $component => $calls )
+						$bare[$component][$name][$when] = $calls;
+				}
+			}
+
+			// A template is counted once, as a page or as a frame where its live source has the call, and as 'last' where only the last state of it has
+			$entry = static function( array $templates ): array {
+
+				$out = [ 'pages' => 0, 'frames' => 0, 'last' => 0, 'templates' => [] ];
+
+				foreach( $templates as $name => $when ) {
+
+					$out['templates'][$name] = [ 'live' => isset( $when['live'] ), 'last' => isset( $when['last'] ) ];
+
+					if( isset( $when['live'] ) === false )
+						$out['last']++;
+					else if( Store::side( (string) $name ) === null )
+						$out['pages']++;
+					else
+						$out['frames']++;
+				}
+
+				return $out;
+			};
+
+			$looks = [];
+			$calls = [];
+
+			foreach( $found as $component => $words )
+				foreach( $words as $look => $templates ) {
+
+					ksort( $templates, SORT_STRING );
+					$looks[$component][$look] = $entry( $templates );
+				}
+
+			foreach( $bare as $component => $templates ) {
+
+				ksort( $templates, SORT_STRING );
+				$calls[$component] = $entry( $templates ) + [ 'calls' => array_sum( array_column( $templates, 'live' ) ) ];
+			}
+
+			foreach( array_keys( $looks ) as $component )
+				ksort( $looks[$component], SORT_STRING );
+
+			ksort( $looks, SORT_STRING );
+			ksort( $calls, SORT_STRING );
+
+			return [ 'looks' => $looks, 'bare' => $calls ];
+		}
+
+		/**
+		 *	The looks the calls of a tree write, with the calls below them, and the calls of a component that write none
 		 *
 		 *	@param		array			$nodes
 		 *	@param		array			&$named				(reference) component, a null byte and the look => true
+		 *	@param		array			&$none				(reference) component => how many calls of it write no look at all
+		 *	@param		array			$registry			The components of the register, name => schema: a name that is none is no call of a component
 		 *
 		 *	@return 	void
 		 */
-		private static function _looksOf( array $nodes, array &$named ): void {
+		private static function _looksOf( array $nodes, array &$named, array &$none, array $registry ): void {
 
 			foreach( $nodes as $node ) {
 
@@ -547,9 +601,11 @@ namespace Nino\Modules\Builder {
 
 				if( is_string( $look ) === true && is_string( $node['n'] ) === true && strlen( $look ) <= \Nino\Components::NAME_LENGTH && preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $look ) === 1 )
 					$named[$node['n']. "\0". $look] = true;
+				else if( ( $look === null || $look === '' ) && is_string( $node['n'] ) === true && isset( $registry[$node['n']] ) === true )
+					$none[$node['n']] = ( $none[$node['n']] ?? 0 ) + 1;
 
 				if( is_array( $node['c'] ?? null ) === true )
-					self::_looksOf( $node['c'], $named );
+					self::_looksOf( $node['c'], $named, $none, $registry );
 			}
 		}
 

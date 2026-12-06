@@ -55,6 +55,7 @@ return [
 	'[[/_admin/theme/error/states]]'	=> 'Die Stände konnten nicht geladen werden.',
 	'[[/_admin/theme/occasion/activate]]'	=> 'Vor dem Aktivieren von %s',
 	'[[/_admin/theme/occasion/restore]]'	=> 'Vor dem Wiederherstellen des Standes vom %s',
+	'[[/_admin/theme/occasion/remove-look]]'	=> 'Vor dem Entfernen des Stils %s',
 	'[[/_admin/theme/state/design-only]]'	=> 'Nur Farben, Schriften und Größen, kein Theme',
 	'[[/_admin/theme/state/unfinished]]'	=> 'Unfertig',
 	'[[/_admin/theme/state/keep]]'	=> 'In den Bestand übernehmen',
