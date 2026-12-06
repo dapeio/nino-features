@@ -63,9 +63,9 @@ return [
 				'en_US' => 'Where the text, the address or the picture of a component comes from: a text that is there or a new one, a fixed text, a page, an address, a picture slot or a field of the element of a loop.',
 				'de_DE' => 'Woher Text, Adresse oder Bild einer Komponente kommen: ein Text, der da ist, oder ein neuer, ein fester Text, eine Seite, eine Adresse, ein Bildplatz oder ein Feld des Elements einer Schleife.',
 			],
-			'Take over into Own blocks …' => [
-				'en_US' => 'In the lightbox of the block, where a feature answers /builder/keep for the account: the block is kept as a block of the project and the page stays as it is.',
-				'de_DE' => 'In der Lightbox des Blocks, wo ein Feature /builder/keep für das Konto beantwortet: der Block wird als Block des Projekts abgelegt, die Seite bleibt, wie sie ist.',
+			'Keep as block …' => [
+				'en_US' => 'In the lightbox of the block, where a feature answers /builder/keep for the account: the block is kept as a block of the working theme and the page stays as it is.',
+				'de_DE' => 'In der Lightbox des Blocks, wo ein Feature /builder/keep für das Konto beantwortet: der Block wird als Block des Arbeits-Themes abgelegt, die Seite bleibt, wie sie ist.',
 			],
 			'New page …' => [
 				'en_US' => 'In the view #builder/builder/@new, for whoever builds and may write routes: names, addresses, menus and a first block make the template, routes, menu entry and words in one step.',
@@ -100,8 +100,8 @@ return [
 		],
 		'install' => [
 			'blocks/<key>/' => [
-				'en_US' => 'The blocks of the project, one folder each with block.json, block.tpl and text/<language>.json, made by Take over into Own blocks and read by the kernel like every block.',
-				'de_DE' => 'Die Blocks des Projekts, je ein Ordner mit block.json, block.tpl und text/<Sprache>.json, angelegt von „In Eigene Blocks übernehmen“ und vom Kernel wie jeder Block gelesen.',
+				'en_US' => 'The blocks of the project, one folder each with block.json, block.tpl and text/<language>.json, read by the kernel like every block; Keep as block writes to the working theme, not here.',
+				'de_DE' => 'Die Blocks des Projekts, je ein Ordner mit block.json, block.tpl und text/<Sprache>.json, vom Kernel wie jeder Block gelesen; „Als Block sichern“ schreibt ins Arbeits-Theme, nicht hierher.',
 			],
 			'data/builder/' => [
 				'en_US' => 'The last state of each page that was saved, one step back, which the backup carries, an update does not change and the removal of the page takes away.',

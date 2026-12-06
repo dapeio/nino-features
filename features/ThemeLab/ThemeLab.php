@@ -112,7 +112,7 @@ namespace Nino\Modules {
 		private static string $_demo = '';
 
 		/**
-		 *	Says the kind and the right of the draft to Theme, and watches the first stage of a request for a demo
+		 *	Says the kind and the right of the draft to Theme, watches the first stage of a request for a demo and answers the hook of the Builder for the blocks that are kept
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -127,6 +127,10 @@ namespace Nino\Modules {
 
 			if( in_array( [ self::class, 'request' ], \Nino\Callbacks::registered( $appData, '/nino/http/request' ), true ) === false )
 				\Nino\Callbacks::registerCallback( $appData, '/nino/http/request', [ self::class, 'request' ] );
+
+			// The Builder shows "Save as block" where somebody answers this hook, and the lab keeps the block in the working theme
+			if( in_array( [ \Nino\Modules\ThemeLab\Keep::class, 'listen' ], \Nino\Callbacks::registered( $appData, \Nino\Modules\Builder::KEEP ), true ) === false )
+				\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Builder::KEEP, [ \Nino\Modules\ThemeLab\Keep::class, 'listen' ] );
 		}
 
 		/**

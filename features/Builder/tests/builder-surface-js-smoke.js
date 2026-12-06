@@ -1392,6 +1392,96 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return asked.length === 1 && asked[0].payload.at === String( at ) && asked[0].payload.at !== '-1' && asked[0].payload.template === 'page-home' && asked[0].payload.key === 'probe';
 	} )() );
 
+	// What the page says once the way to keep a block was answered: the root is marked as the block it was kept as - in the draft, behind its id, in place of the mark it had - and a refusal leaves the draft as it was
+	const keepAnswered = function( status, body, second, claim ) {
+
+		const x = ofLevel( 4 );
+		const first = x.S.top.findIndex( function( node ) { return node.n === 'section-wrap' } );
+		const lines = [];
+
+		// A page of two blocks: the second is the one that is kept, and the mark goes to it, not to the first block of the page
+		if( second === true ) {
+
+			const copy = JSON.parse( JSON.stringify( x.S.top[first] ) );
+
+			copy.a.id = copy.a.id+ '-2';
+			x.S.top[first].a = { id : x.S.top[first].a.id, block : 'split-image-text', variant : 'image-right', ground : 'base' };
+			x.S.top.splice( first + 1, 0, copy );
+		}
+
+		const at = second === true ? first + 1 : first;
+
+		const idle = x.S.view.bar.line.idle;
+
+		x.S.view.bar.line.idle = function( text ) { lines.push( text ); return idle.apply( this, arguments ) };
+
+		x.S.keep = true;
+		x.S.box = null;
+		x.S.top[at].a = { id : x.S.top[at].a.id, block : 'split-image-text', variant : 'image-right', ground : 'base' };
+
+		// A block that was put in or switched to a variant and is not saved yet is claimed
+		if( claim !== undefined )
+			x.S.inserted[x.S.top[at].a.id] = claim;
+
+		x.model.openProperties( at, 'root', element('button'), function() {} );
+
+		const lightbox = x.w.dialogs[x.w.dialogs.length - 1];
+
+		fire( findAll( lightbox, function( el ) { return el.dataset !== undefined && el.dataset.key === 'block:own' } )[0], 'click' );
+		fire( lightbox, 'close' );
+
+		const form = x.w.dialogs[x.w.dialogs.length - 1];
+		const name = findAll( form, function( el ) { return el.tagName === 'INPUT' && el.dataset !== undefined && el.dataset.key === 'own-name' } )[0];
+
+		name.value = 'Probe';
+		fire( name, 'input' );
+		x.w.requests.length = 0;
+		fire( form.querySelector('form') ?? form, 'submit' );
+
+		const asked = x.w.requests.filter( function( request ) { return request.action === 'builder/keep' } )[0];
+
+		asked.callback( { status : status, responseJSON : body } );
+		fire( form, 'close' );
+
+		return { S : x.S, at : at, id : x.S.top[at].a.id, first : first, lines : lines, undone : x.S.undo.length };
+	};
+
+	check( 'H. a keeping that was answered with a 200 marks the root of the block with the key of the answer - block behind the id, the mark of the variant it had gone - in the draft, as one change that can be taken back', ( function() {
+		const x = keepAnswered( 200, { key : 'probe-block' } );
+		const root = x.S.top[x.at].a;
+
+		return Object.keys( root ).join() === 'id,block,ground' && root.block === 'probe-block' && x.undone === 1;
+	} )() );
+	check( 'H. the mark goes to the block that was kept - the place the dialog was opened for - and not to the first block of the page', ( function() {
+		const x = keepAnswered( 200, { key : 'probe-block' }, true );
+
+		return x.at === x.first + 1 && x.S.top[x.at].a.block === 'probe-block' && x.S.top[x.first].a.block === 'split-image-text';
+	} )() );
+	check( 'H. what the answerer adds - a picture that stayed a placeholder - reaches the line of the page behind the sentence of the block, with the words of its own code', ( function() {
+		const x = keepAnswered( 200, { key : 'probe-block', note : { code : 'probe_placeholder', params : [ 'picture' ] } } );
+		const plain = keepAnswered( 200, { key : 'probe-block' } );
+
+		return x.lines.length === 1 && plain.lines.length === 1 && x.lines[0].indexOf( plain.lines[0] ) === 0 && x.lines[0].length > plain.lines[0].length;
+	} )() );
+	check( 'H. a block that is put in and not saved, or switched to a variant and not saved, is claimed as the block that was kept when its root is marked: the claim of the key the answer says, no variant - the store refuses a claim that differs from the marks of the root', ( function() {
+		const put = keepAnswered( 200, { key : 'probe-block' }, false, 'split-image-text' );
+		const variant = keepAnswered( 200, { key : 'probe-block' }, false, 'split-image-text/image-right' );
+		const saved = keepAnswered( 200, { key : 'probe-block' } );
+
+		return put.S.inserted[put.id] === 'probe-block' && variant.S.inserted[variant.id] === 'probe-block' && saved.S.inserted[saved.id] === undefined;
+	} )() );
+	check( 'H. a keeping that was refused leaves the claim of the block that was put in as it was', ( function() {
+		const x = keepAnswered( 409, { error : 'x', code : 'probe_taken', params : [], field : 'key' }, false, 'split-image-text/image-right' );
+
+		return x.S.inserted[x.id] === 'split-image-text/image-right';
+	} )() );
+	check( 'H. a keeping that was refused marks nothing: the root has the marks it had and the draft has no change', ( function() {
+		const x = keepAnswered( 409, { error : 'x', code : 'probe_taken', params : [], field : 'key' } );
+		const root = x.S.top[x.at].a;
+
+		return Object.keys( root ).join() === 'id,block,variant,ground' && root.block === 'split-image-text' && x.undone === 0;
+	} )() );
+
 	check( 'H. the account that may only write the content is given the words of the page and the alt of a picture as fields, and no other: no button that changes a source but the one that changes where its link goes, no field for a fixed text, for the text of a tip or of a target, and no markup', ( function() {
 		const x = ofLevel( 1 );
 		const title = show( x, '1' );

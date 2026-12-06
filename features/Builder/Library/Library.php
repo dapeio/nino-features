@@ -261,7 +261,11 @@ namespace Nino\Modules\Builder {
 				$own = (string) ( $root['own'] ?? '' ) === '' ? '' : realpath( (string) $root['own'] );
 				$path = $dir === false ? false : realpath( $dir. '/'. $relative );
 
-				if( $dir === false || $path === false || is_link( $dir. '/'. $relative ) === true || str_starts_with( $path, $dir. '/images/' ) === false || ( $own !== '' && $own !== false && str_starts_with( $dir, $own. '/' ) === false ) || is_file( $path ) === false )
+				// A root that has no folder of the key - the roots of one origin are many, the key lives in one - or no such file is skipped: the next root may hold it
+				if( $dir === false || $path === false || is_file( $path ) === false )
+					continue;
+
+				if( is_link( $dir. '/'. $relative ) === true || str_starts_with( $path, $dir. '/images/' ) === false || ( $own !== '' && $own !== false && str_starts_with( $dir, $own. '/' ) === false ) )
 					return null;
 
 				$size = (int) @filesize( $path );

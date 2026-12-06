@@ -516,7 +516,13 @@
 						}
 
 						ctl.close();
-						Nino.adminUi.say( word( 'frame/adopt-done', nameIn( values.name, work ) ) );
+
+						// The frame that stands in the editor is marked as the block it was kept as: the mark is a change of its draft and is saved with the frame
+						if( F.open !== null && F.open.key === frame.key )
+							editor().mark( String( response.key ) );
+
+						// What the answerer adds - a picture that stayed a placeholder - is said behind the sentence, with the words of its own code
+						Nino.adminUi.say( word( 'frame/adopt-done', nameIn( values.name, work ) )+ ( response.note !== null && typeof response.note === 'object' ? ' '+ Nino.adminUi.api.errorText( status, response.note, '' ) : '' ) );
 					} );
 				};
 

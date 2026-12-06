@@ -97,7 +97,7 @@ function world( options ) {
 	const kinds = [];
 	const answers = [];
 	const questions = [];
-	const state = { hash : options.hash, pushed : [], opened : [], closed : 0, saved : [], sheet : false, held : 0 };
+	const state = { hash : options.hash, pushed : [], opened : [], closed : 0, saved : [], sheet : false, held : 0, marked : [] };
 
 	page.id = 'page';
 	app.id = 'builder-frames-app';
@@ -217,6 +217,7 @@ function world( options ) {
 	editor.close = function() { if( state.sheet === true ) state.closed++; state.sheet = false; open.adapter = null };
 	editor.state = function() { return { sheet : state.sheet === true ? 'block' : 'page', adapter : open.adapter ?? { panel : 'builder' }, ready : state.sheet, locale : 'de_DE', view : { bar : { buttons : { frameblock : null, frameadopt : null }, line : { idle : function() {}, fail : function() {}, error : function() {} } } } } };
 	editor.hold = function() { state.held++ };
+	editor.mark = function( key ) { state.marked.push( key ) };
 	editor.call = function( action, payload, done ) { requests.push( { action : 'editor:'+ action, payload : payload, callback : function( reply ) { done( reply.status, reply.responseJSON ) } } ) };
 	editor.replace = function() { return true };
 
@@ -1031,6 +1032,7 @@ function world( options ) {
 	w.reply( 200, { key : 'eigener-kopf' } );
 
 	check( 'E. the toast says the block that was made', w.said.indexOf( W( 'frame/adopt-done', 'Anderer Kopf' ) ) !== -1 );
+	check( 'E. a frame that is not in the editor is not marked: the mark is a change of the draft of the sheet that is open', w.state.marked.length === 0 );
 
 	// a frame with a name of its own is kept under that name - "of the site" is said of the standard frames only - and the key follows the name
 	const named = world();
@@ -1092,6 +1094,8 @@ function world( options ) {
 	// every request of the sheet is the action of a frame: builder/frame-<action>
 	const log = [];
 
+	const requested = w.Nino.admin.builder.call;
+
 	w.Nino.admin.builder.call = function( action, payload ) { log.push( [ action, payload.template ] ) };
 	[ 'open', 'preview', 'save', 'restore', 'blocks', 'block', 'tile', 'keys', 'variant', 'offer', 'notation', 'upload', 'unstage' ].forEach( function( action ) { adapter.call( action, { template : 'frame-header-landing' }, function() {} ) } );
 
@@ -1103,6 +1107,23 @@ function world( options ) {
 
 	check( 'F. the sheet has the button that replaces the frame by a block in the word of its side, and - where the account holds the right that writes an own block - the button that keeps it as one',
 		adapter.buttons.map( function( button ) { return button.key } ).join() === 'frameblock,frameadopt' && adapter.buttons[0].label === W('frame/insert-header') && adapter.buttons[1].label === W('frame/adopt') && adapter.buttons[0].name === W( 'frame/insert-of-header', 'Landing' ) && adapter.buttons[1].name === W( 'frame/adopt-of-header', 'Landing' ) );
+
+	// the frame that is in the editor is marked as the block it was kept as, once the answer is a 200 - and not for a refusal
+	w.Nino.admin.builder.call = requested;
+	w.dirty.guard = function( names, proceed ) { proceed() };
+	adapter.buttons[1].onPress();
+
+	const keeping = w.dialog();
+
+	fire( keeping.querySelector('form'), 'submit' );
+	w.reply( 200, { gaps : [] } );
+	w.reply( 409, { error : 'x', code : 'probe_taken', params : [ 'header-landing' ], field : 'key' } );
+	check( 'F. a refusal of the keeping as a block does not mark the frame that is open in the editor', w.state.marked.length === 0 );
+
+	fire( keeping.querySelector('form'), 'submit' );
+	w.reply( 200, { gaps : [] } );
+	w.reply( 200, { key : 'mein-landing' } );
+	check( 'F. the keeping as a block that was answered with a 200 marks the frame that is open in the editor with the key the answer names', w.state.marked.join() === 'mein-landing' );
 
 	// the keeping as a block is offered in the sheet of a frame made of a block only
 	const shop = world();

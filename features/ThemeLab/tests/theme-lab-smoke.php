@@ -147,8 +147,8 @@ check( 'the right of the panel is /_admin/theme-lab/manage, the address of the p
 $appData = $project( false );
 $sandbox = ninoSandboxDir( $appData );
 $panel = \Nino\Admin\Admin::panels( $appData )['theme-lab'] ?? [];
-check( 'the panel is in the registry with the right of its own, and it has the twenty-six actions and no other', ( $panel['perm'] ?? '' ) === ThemeLab::PERM
-	&& array_keys( \Nino\Modules\ThemeLab\Admin::actions() ) === [ 'theme-lab/list', 'theme-lab/preview', 'theme-lab/save', 'theme-lab/css', 'theme-lab/picture', 'theme-lab/keep', 'theme-lab/download', 'theme-lab/remove', 'theme-lab/remove-part', 'theme-lab/sources', 'theme-lab/source', 'theme-lab/take', 'theme-lab/block-list', 'theme-lab/block-make', 'theme-lab/block-open', 'theme-lab/block-preview', 'theme-lab/block-save', 'theme-lab/block-offer', 'theme-lab/block-notation', 'theme-lab/block-keys', 'theme-lab/block-rename', 'theme-lab/block-remove', 'theme-lab/variant-make', 'theme-lab/variant-rename', 'theme-lab/variant-order', 'theme-lab/variant-remove' ] );
+check( 'the panel is in the registry with the right of its own, and it has the twenty-eight actions and no other', ( $panel['perm'] ?? '' ) === ThemeLab::PERM
+	&& array_keys( \Nino\Modules\ThemeLab\Admin::actions() ) === [ 'theme-lab/list', 'theme-lab/preview', 'theme-lab/save', 'theme-lab/css', 'theme-lab/picture', 'theme-lab/keep', 'theme-lab/download', 'theme-lab/remove', 'theme-lab/remove-part', 'theme-lab/sources', 'theme-lab/source', 'theme-lab/take', 'theme-lab/block-list', 'theme-lab/block-make', 'theme-lab/block-open', 'theme-lab/block-preview', 'theme-lab/block-save', 'theme-lab/block-offer', 'theme-lab/block-notation', 'theme-lab/block-keys', 'theme-lab/block-rename', 'theme-lab/block-remove', 'theme-lab/variant-make', 'theme-lab/variant-rename', 'theme-lab/variant-order', 'theme-lab/variant-remove', 'theme-lab/take-blocks', 'theme-lab/take-block' ] );
 check( 'the project is a theme website with the delivered theme as its working theme, and the features started without a warning', Theme::isTheme( $appData ) === true && ( Theme::current( $appData )['theme']['key'] ?? '' ) === 'nino' && ninoWarnings() === [] );
 
 // The words of a refusal: every code the panel says is a sentence of both languages, and no sentence is left without a code. The codes are the ones the sections below got from the real actions
@@ -350,6 +350,10 @@ check( 'the list says the website is no theme website: no working theme, no page
 $said['theme-lab_no_theme'] = $refused['code'] ?? '';
 check( 'a draft is refused with 409 and the code theme-lab_no_theme, which the script turns into the hint; nothing is written, no draft, no working theme', $status === 409 && ( $refused['code'] ?? '' ) === 'theme-lab_no_theme'
 	&& labTree( $dir ) === $treeBare && Theme::isTheme( $app ) === false && is_dir( $dir. '/private/data/theme/current' ) === false && is_dir( $dir. '/private/data/.preview' ) === false );
+
+// The Builder asks the lab whether a block may be kept: on a website that is no theme website the answer is no, for an account that holds every right
+ninoUser( $app, 'keeper-bare@example.com', [ '/*' ] );
+check( 'the lab answers the check of the hook of the Builder with no on a website that is no theme website, whoever asks', \Nino\Modules\Builder::keep( $app ) === false && Theme::isTheme( $app ) === false );
 
 echo "\nG. The right\n";
 
@@ -1811,8 +1815,8 @@ sort( $codes );
 check( 'the refusals the sections above got are the thirty-seven of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_drawn', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_hard', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_part', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_part_css', 'theme-lab_part_page', 'theme-lab_path',
 	'theme-lab_picture_decode', 'theme-lab_picture_empty', 'theme-lab_picture_fit', 'theme-lab_picture_moving', 'theme-lab_picture_type', 'theme-lab_picture_webp', 'theme-lab_refused', 'theme-lab_standard', 'theme-lab_take_hard', 'theme-lab_take_missing', 'theme-lab_take_path', 'theme-lab_taken', 'theme-lab_token', 'theme-lab_used', 'theme-lab_value' ] );
 
-// The refusals of the area Blocks are said and held to their words by theme-lab-blocks-smoke.php
-$ofBlocks = static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/error/theme-lab_block_' ) === true || $key === '[[/_admin/error/blocks_changed]]';
+// The refusals of the area Blocks are said and held to their words by theme-lab-blocks-smoke.php, those of taking a block and of keeping one by theme-lab-take-smoke.php
+$ofBlocks = static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/error/theme-lab_block_' ) === true || in_array( $key, [ '[[/_admin/error/blocks_changed]]', '[[/_admin/error/theme-lab_take_block]]', '[[/_admin/error/theme-lab_keep_placeholder]]' ], true ) === true;
 
 foreach( [ 'en_US', 'de_DE' ] as $locale ) {
 	$errors = array_values( array_filter( $sentences[$locale], static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/error/' ) === true && $ofBlocks( $key ) === false ) );

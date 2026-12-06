@@ -2691,7 +2691,7 @@ check( '...the original is read like any source, and a part is taken back from i
 
 $tkBefore = $tkDigest();
 $tkIds = States::ids( $tk );
-foreach( [ 'blocks/hero-probe', 'parts/section/part.css', 'parts/page', 'parts/../x', 'theme.css', '', 'parts/section/looks/section-wrap.band.txt', 'parts/section/looks/band.css' ] as $path ) {
+foreach( [ 'blocks/', 'blocks/Hero', 'blocks/hero-probe/block.json', 'blocks/hero-probe/', 'blocks/a/b', 'blocks/-x', 'parts/section/part.css', 'parts/page', 'parts/../x', 'theme.css', '', 'parts/section/looks/section-wrap.band.txt', 'parts/section/looks/band.css' ] as $path ) {
 	$answer = Theme::take( $tk, 'own', 'tk-src', $path, $tkStamp(), false );
 	check( 'the path "'. $path. '" is a form of nothing to take: the problem is unknown, nothing is written and no state is saved', ( $answer['problem']['code'] ?? '' ) === 'unknown' && $tkDigest() === $tkBefore && States::ids( $tk ) === $tkIds );
 }
@@ -2750,6 +2750,82 @@ Theme::removeOwn( $tk, 'tk-ground' );
 Theme::write( $tk, [ $look => ".section-wrap--look-wide { padding: 0; }\n", 'parts/section/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'section-wrap' => [ 'wide' => $entry ] ] ] ) ], $tkStamp() );
 $replaced = Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false, 'replace' );
 check( 'with how replace the look of the source takes the place of the one there', $replaced['problem'] === null && ( $tkTree()[$look] ?? '' ) === $tkSrc[$look] && $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['wide'] === $entry );
+
+echo "\n- a block of the source is taken as a copy\n";
+
+// A source with the blocks of the fixture: the one the working theme has under the same key, one it has not, one whose key a feature holds, and one with a key as long as a key may be
+$tkBlocks = $tkSrc;
+$tkLong = 'hero-with-a-key-as-long-as-a-key-may-bee';
+
+foreach( [ 'hero-free', 'hero-full', $tkLong ] as $name )
+	foreach( array_filter( $tkSrc, static fn( string $path ): bool => str_starts_with( $path, 'blocks/hero-probe/' ), ARRAY_FILTER_USE_KEY ) as $path => $bytes )
+		$tkBlocks['blocks/'. $name. substr( $path, strlen( 'blocks/hero-probe' ) )] = $bytes;
+
+$tkBlocks['theme.json'] = str_replace( 'tk-src', 'tk-blocks', $tkBlocks['theme.json'] );
+themeOwn( $tkPrivate, 'tk-blocks', $tkBlocks );
+check( 'the key of the long name is as long as a key may be', strlen( $tkLong ) === \Nino\Components::NAME_LENGTH );
+
+$listed = Theme::sourceBlocks( $tk, 'own', 'tk-blocks' );
+$one = array_column( $listed['blocks'], null, 'key' )['hero-free'] ?? [];
+check( 'a source says its blocks by key: the name, the description, the category, the side, the variants with their labels, the looks of every template, the slots that have a picture - words only, no path of the disk and no bytes',
+	$listed['problem'] === null && $listed['more'] === 0 && array_column( $listed['blocks'], 'key' ) === [ 'hero-free', 'hero-full', 'hero-probe', $tkLong ] && ( $one['reason'] ?? 'x' ) === '' && ( $one['side'] ?? '' ) === 'page' && ( $one['category'] ?? '' ) === 'intro'
+	&& array_keys( $one['variants'] ?? [] ) === array_keys( (array) json_decode( $tkSrc['blocks/hero-probe/block.json'], true )['variants'] ) && ( $one['pictures'] ?? [] ) === [ 'background' ] && is_array( $one['looks'] ?? null ) === true && is_array( $one['name'] ?? null ) === true
+	&& str_contains( (string) json_encode( $listed ), $tkPrivate ) === false && str_contains( (string) json_encode( $listed ), '<svg' ) === false );
+check( '...a source that is none is the problem source, and a source with no block lists none', ( Theme::sourceBlocks( $tk, 'own', 'nothing' )['problem']['code'] ?? '' ) === 'source' && Theme::sourceBlocks( $tk, 'shipped', 'probe-ship' )['problem'] === null );
+
+$tkBefore = $tkDigest();
+$tkIds = States::ids( $tk );
+check( 'a block the source has not is missing, a stamp that is not the working theme\'s is changed, a source that is none is source: nothing is written, no state is saved', ( Theme::take( $tk, 'own', 'tk-blocks', 'blocks/nothing', $tkStamp() )['problem']['code'] ?? '' ) === 'missing'
+	&& ( Theme::take( $tk, 'own', 'tk-blocks', 'blocks/hero-free', 'not the stamp' )['problem']['code'] ?? '' ) === 'changed' && ( Theme::take( $tk, 'own', 'nothing', 'blocks/hero-free', $tkStamp() )['problem']['code'] ?? '' ) === 'source'
+	&& $tkDigest() === $tkBefore && States::ids( $tk ) === $tkIds );
+
+$free = Theme::take( $tk, 'own', 'tk-blocks', 'blocks/hero-free', $tkStamp() );
+$copied = array_filter( $tkTree(), static fn( string $path ): bool => str_starts_with( $path, 'blocks/hero-free/' ), ARRAY_FILTER_USE_KEY );
+check( 'a block whose key nothing holds is taken as it is called: every file of its folder - the template, the variants, the texts, the picture - is in the working theme with the bytes the source has, soft: no state, and the answer says the key it was taken as',
+	$free['problem'] === null && $free['as'] === 'hero-free' && $free['hard'] === false && $free['state'] === '' && States::ids( $tk ) === $tkIds && array_keys( $copied ) === array_keys( array_filter( $tkBlocks, static fn( string $path ): bool => str_starts_with( $path, 'blocks/hero-free/' ), ARRAY_FILTER_USE_KEY ) )
+	&& array_diff_key( $copied, [ 'blocks/hero-free/block.json' => 1 ] ) === array_diff_key( array_filter( $tkBlocks, static fn( string $path ): bool => str_starts_with( $path, 'blocks/hero-free/' ), ARRAY_FILTER_USE_KEY ), [ 'blocks/hero-free/block.json' => 1 ] )
+	&& isset( $copied['blocks/hero-free/images/background.svg'], $copied['blocks/hero-free/variants/plain.tpl'] ) === true );
+$freeJson = (array) json_decode( $copied['blocks/hero-free/block.json'] ?? '', true );
+$srcJson = (array) json_decode( $tkBlocks['blocks/hero-free/block.json'], true );
+check( 'the copy says where it comes from - the theme, its name and its version - and the source it was taken from before is not kept; the rest of block.json is the source\'s', ( $freeJson['source']['theme'] ?? '' ) === 'tk-blocks' && ( $freeJson['source']['version'] ?? '' ) === '2.0.0' && ( $srcJson['source']['theme'] ?? '' ) === 'nino'
+	&& array_diff_key( $freeJson, [ 'source' => 1, 'name' => 1 ] ) === array_diff_key( $srcJson, [ 'source' => 1, 'name' => 1 ] ) );
+check( '...the name of the block is held by another block - the block of the feature the key of which the source made it of - so the copy is given a free one, the name and 2 in each language, and the answer says it', $free['named'] !== '' && $free['named'] === $freeJson['name']
+	&& $freeJson['name'] === array_map( static fn( string $text ): string => $text. ' 2', (array) $srcJson['name'] ) );
+check( '...the kernel lists the copy as a block of the working theme with the variants of the source, and the picture of the slot', ( \Nino\Blocks::all( $tk )['hero-free']['origin'] ?? '' ) === 'theme' && array_keys( \Nino\Blocks::all( $tk )['hero-free']['variants'] ) === array_keys( \Nino\Blocks::all( $tk )['hero-probe']['variants'] )
+	&& array_keys( \Nino\Blocks::all( $tk )['hero-free']['pictures'] ) === [ 'background' ] );
+
+$twice = Theme::take( $tk, 'own', 'tk-blocks', 'blocks/hero-free', $tkStamp() );
+$thrice = Theme::take( $tk, 'own', 'tk-blocks', 'blocks/hero-free', $tkStamp() );
+check( 'a key that is taken - a block of the working theme - is taken as -2, and the next time as -3: the copy is a block of its own, the first stays as it was', $twice['as'] === 'hero-free-2' && $thrice['as'] === 'hero-free-3' && isset( $tkTree()['blocks/hero-free-2/block.tpl'], $tkTree()['blocks/hero-free-3/images/background.svg'] )
+	&& ( $tkTree()['blocks/hero-free/block.json'] ?? '' ) === $copied['blocks/hero-free/block.json'] );
+$probe = Theme::take( $tk, 'own', 'tk-blocks', 'blocks/hero-probe', $tkStamp() );
+check( 'the block the working theme has under the key is taken as -2 as well', $probe['problem'] === null && $probe['as'] === 'hero-probe-2' && ( \Nino\Blocks::all( $tk )['hero-probe-2']['origin'] ?? '' ) === 'theme' );
+$feature = Theme::take( $tk, 'own', 'tk-blocks', 'blocks/hero-full', $tkStamp() );
+check( 'a key that a block of a feature holds is taken as well: the copy is -2, and the block of the feature is not hidden by it', $feature['problem'] === null && ( \Nino\Blocks::all( $tk )['hero-full']['origin'] ?? '' ) !== 'theme' && $feature['as'] === 'hero-full-2' && isset( \Nino\Blocks::all( $tk )['hero-full-2'] ) === true );
+check( 'a key the working theme has a folder of that the kernel does not list as a block - a block of the project of that key hides it - and a folder of the project hold it as well', ( static function() use ( &$tk, $tkStamp, $tkPrivate ): bool {
+
+	mkdir( $tkPrivate. '/blocks/hero-free-4', 0755, true );
+	$next = Theme::take( $tk, 'own', 'tk-blocks', 'blocks/hero-free', $tkStamp() );
+
+	// The kernel says of a folder that is no block that it does not list it: the one warning this section expects
+	return is_dir( $tkPrivate. '/blocks/hero-free-4' ) === true && $next['as'] === 'hero-free-5' && ninoWarnings() === [ 'Blocks: block "hero-free-4" of "project": the folder has no block.json - not listed' ];
+} )() );
+$longOne = Theme::take( $tk, 'own', 'tk-blocks', 'blocks/'. $tkLong, $tkStamp() );
+$longTwo = Theme::take( $tk, 'own', 'tk-blocks', 'blocks/'. $tkLong, $tkStamp() );
+check( 'a key of the longest length is kept as it is, and its copy is cut so that the whole is a key still: at most 40 characters, ending in -2', $longOne['as'] === $tkLong && strlen( $longTwo['as'] ) <= \Nino\Components::NAME_LENGTH && str_ends_with( $longTwo['as'], '-2' ) === true && isset( \Nino\Blocks::all( $tk )[$longTwo['as']] ) === true );
+
+// A block the check of the kernel refuses is refused whole
+$tkBroken = $tkSrc;
+$tkBroken['theme.json'] = str_replace( 'tk-src', 'tk-broken', $tkBroken['theme.json'] );
+$tkBroken['blocks/hero-broken/block.json'] = $tkSrc['blocks/hero-probe/block.json'];
+$tkBroken['blocks/hero-broken/block.tpl'] = $tkSrc['blocks/hero-probe/block.tpl'];
+themeOwn( $tkPrivate, 'tk-broken', $tkBroken );
+$tkBefore = $tkDigest();
+$broken = Theme::take( $tk, 'own', 'tk-broken', 'blocks/hero-broken', $tkStamp() );
+$reason = array_column( Theme::sourceBlocks( $tk, 'own', 'tk-broken' )['blocks'], 'reason', 'key' )['hero-broken'] ?? '';
+check( 'a block the kernel does not take - it has no texts - is refused whole with the kernel\'s words and nothing is written; the list of the source says why', $broken['problem'] !== null && $broken['as'] === '' && $tkDigest() === $tkBefore && $reason !== '' );
+Theme::removeOwn( $tk, 'tk-broken' );
+Theme::removeOwn( $tk, 'tk-blocks' );
 
 echo "\n- the copy is own goods\n";
 

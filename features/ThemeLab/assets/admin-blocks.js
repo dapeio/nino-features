@@ -32,6 +32,8 @@
 	const SIDES = [ 'page', 'header', 'footer' ];
 	// What a block may have of variants besides block.tpl: the kernel's limit, which the server holds to as well
 	const MOST = 8;
+	// The name of the form that block.tpl is: no variant
+	const PLAIN = '';
 
 	// What the area holds while it is on screen: the answer the lab was drawn from, the lab's interface and the block whose sheet is open
 	const B = { lab : null, body : null, open : '', form : '', sheet : null };
@@ -156,7 +158,7 @@
 		return form === undefined ? variant : ( form.label === '' ? variant : form.label );
 	};
 
-	const adapterOf = function( key, response, variant = '' ) {
+	const adapterOf = function( key, response, variant = PLAIN ) {
 
 		const frameBlock = response.side === 'header' || response.side === 'footer';
 		let taken = Array.isArray( response.taken ) === true ? response.taken : [];
@@ -261,7 +263,7 @@
 		return false;
 	};
 
-	const openSheet = function( key, variant = '' ) {
+	const openSheet = function( key, variant = PLAIN ) {
 
 		const level = dc.getElementById( LEVEL );
 
@@ -309,7 +311,7 @@
 	};
 
 	// The block is edited: the address names it, which opens its sheet. A draft of the lab that stands is saved or given up first - the stamp the sheet saves on is the working theme's
-	const edit = function( key, variant = '' ) {
+	const edit = function( key, variant = PLAIN ) {
 
 		if( B.lab.isDirty() === true ) {
 			Nino.adminUi.say( word('blocks/wait'), { kind : 'info' } );

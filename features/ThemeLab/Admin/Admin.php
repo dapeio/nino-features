@@ -60,6 +60,10 @@ namespace Nino\Modules\ThemeLab {
 	 *										names it, and theme-lab/block-remove takes it away: soft where no template names it, a hard change (the state first, the occasion remove-block) where one does or nobody can say.
 	 *										Every one writes through Theme, on the stamp, and asks for the right of the panel
 	 *
+	 *										Taking a block (Take, theme-lab/take-blocks and theme-lab/take-block): the first lists the blocks a source has - their names, sides, variants and the looks they name - and the second
+	 *										takes one as a copy (Theme::take(), the form blocks/<key>), soft, on the stamp. A key that is taken is taken as -2, -3 ... and the answer says it (as); the answer also lists the
+	 *										looks the copy names that the working theme has not, each with whether the same source has it - to be fetched with theme-lab/take - or not, when the block draws the standard look.
+	 *										The answer of the Builder's hook for keeping a block is the lab's too (Keep): see its class
 	 *										The variants of a block (Block, theme-lab/variant-*): theme-lab/variant-make makes one - empty or as a copy of another template of the block, at most as many as the kernel takes -,
 	 *										-rename gives it another label and, where no template names it, another key, -order puts them in the order block.json has them in, and -remove takes one away: soft where no
 	 *										template names it, a hard change (the state first, the occasion remove-variant) where one does or nobody can say. Each template is a sheet of its own: theme-lab/block-open,
@@ -93,7 +97,7 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/sources'	=> [ self::class, 'apiSources' ],
 				'theme-lab/source'	=> [ self::class, 'apiSource' ],
 				'theme-lab/take'		=> [ self::class, 'apiTake' ],
-			] + Block::actions();
+			] + Block::actions() + Take::actions();
 		}
 
 		/**
@@ -118,6 +122,9 @@ namespace Nino\Modules\ThemeLab {
 			if( str_starts_with( $action, 'theme-lab/block-' ) === true || str_starts_with( $action, 'theme-lab/variant-' ) === true )
 				return Block::log( $action, $data );
 
+			if( str_starts_with( $action, 'theme-lab/take-block' ) === true )
+				return Take::log( $action, $data );
+
 			if( $action === 'theme-lab/remove-part' )
 				return 'Remove part "'. \Nino\Admin\Admin::postString( $data, 'group' ). '" from the working theme';
 
@@ -141,7 +148,7 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		public static function assets(): array {
-			return [ \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin.js' ), \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin-blocks.js' ), \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin.css' ) ];
+			return [ \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin.js' ), \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin-blocks.js' ), \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin-take.js' ), \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin.css' ) ];
 		}
 
 		public static function text(): string {

@@ -36,6 +36,9 @@ namespace Nino\Modules\ThemeLab {
 		// What the key of a variant is begun with where its name does not begin with a letter
 		public const string VARIANT = 'variant-';
 
+		// The name of the form that block.tpl is: no variant
+		public const string PLAIN = '';
+
 		// The size of a picture slot that is made without one: width and height of a picture of a page
 		public const array PICTURE = [ 1200, 800 ];
 
@@ -827,7 +830,7 @@ namespace Nino\Modules\ThemeLab {
 		 *
 		 *	@return 	array|null								Library::block() of the block, its root unmarked; null where the kernel offers no such block or the template needs a feature that is off
 		 */
-		public static function block( array &$appData, string $key, string $side, string $variant = '' ): ?array {
+		public static function block( array &$appData, string $key, string $side, string $variant = self::PLAIN ): ?array {
 
 			$block = Library::block( $appData, $key, $variant, $side );
 
@@ -854,7 +857,7 @@ namespace Nino\Modules\ThemeLab {
 		 *
 		 *	@return 	array
 		 */
-		public static function draft( array &$appData, array $block, array $shell, string $locale, string $key, string $side, string $variant = '' ): array {
+		public static function draft( array &$appData, array $block, array $shell, string $locale, string $key, string $side, string $variant = self::PLAIN ): array {
 
 			$registry = \Nino\Components::components( $appData );
 			$template = $shell['template'];

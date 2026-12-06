@@ -46,6 +46,7 @@ const relative = path.relative( root, path.join( featureDir, 'assets/admin.js' )
 const own = { en : fills( path.relative( root, path.join( featureDir, 'text/en_US.php' ) ) ), de : fills( path.relative( root, path.join( featureDir, 'text/de_DE.php' ) ) ) };
 const workbench = Object.assign( fills('_admin/text/en_US.php') );
 const blocksRelative = path.relative( root, path.join( featureDir, 'assets/admin-blocks.js' ) );
+const takeRelative = path.relative( root, path.join( featureDir, 'assets/admin-take.js' ) );
 const themeDir = path.join( featureDir, '../Theme' );
 const themeRelative = path.relative( root, path.join( themeDir, 'assets/admin.js' ) );
 const themeWords = fills( path.relative( root, path.join( themeDir, 'text/en_US.php' ) ) );
@@ -116,6 +117,7 @@ function world() {
 	h.router.start();
 	load( relative, h.context );
 	load( blocksRelative, h.context );
+	load( takeRelative, h.context );
 	load( themeRelative, h.context );
 
 	const w = {
@@ -2584,6 +2586,180 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	w.h.admin['theme-lab'].model.state.files['theme.css'] = 'x { }';
 	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-remove-top-bar' } )[0], 'click' );
 	check( 'where a draft stands the area says to wait and opens no dialog', w.dialog() === null && none( w, 'theme-lab/block-remove' ) );
+}
+
+// --- N. Taking a block from another theme --------------------------------------------------------------------------------------
+
+const TAKEN_BLOCKS = function() {
+	return { source : { kind : 'own', key : 'stock', version : '1.1.0', name : 'Stock' }, more : 0, blocks : [
+		{ key : 'hero-a', name : 'Hero A', description : '', category : 'intro', side : 'page', variants : [ { name : 'plain', label : 'Plain' }, { name : 'wide', label : 'Wide' } ], looks : [ { component : 'section-wrap', look : 'band' } ], pictures : 1, reason : '' },
+		{ key : 'top-bar', name : '', description : '', category : 'header', side : 'header', variants : [], looks : [], pictures : 0, reason : '' },
+		{ key : 'solo', name : 'Solo', description : '', category : 'content', side : 'page', variants : [ { name : 'plain', label : 'Plain' } ], looks : [], pictures : 0, reason : '' },
+		{ key : 'broken', name : 'Broken', description : '', category : 'content', side : 'page', variants : [], looks : [], pictures : 0, reason : 'the root has no id' },
+	] };
+};
+const TAKE_ANSWER = function( extra ) {
+	return Object.assign( { stamp : 'stamp-2', as : 'hero-a', taken : { block : 'hero-a', as : 'hero-a', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, looks : [] }, extra ?? {} );
+};
+const BAND_OFFER = [ { component : 'section-wrap', look : 'band', group : 'section', label : 'Band', fetch : true }, { component : 'section-wrap', look : 'ghost', group : '', label : '', fetch : false } ];
+
+{
+	// The area Blocks has the button; a draft that stands makes it wait; the themes are asked, then what the one that is chosen has - and the late answer of an earlier choice is dropped
+	const w = world();
+	const told = [];
+
+	w.open( BLOCKS(), [ 'blocks' ] );
+	w.requests.length = 0;
+	w.h.ui.say = function( words ) { told.push( words ) };
+
+	const button = findAll( w.mount, function( n ) { return n.id === 'theme-lab-take-blocks' } )[0];
+
+	check( 'the area Blocks has the button Take from a theme beside Make, and it asks nothing until it is pressed', button !== undefined && button.textContent.trim() === T('take') && w.requests.length === 0 );
+
+	w.h.admin['theme-lab'].model.state.files['theme.css'] = 'x { }';
+	button.click();
+	check( 'where a draft stands the button says to wait and asks nothing', told.join() === T('take/wait') && w.requests.length === 0 && w.dialog() === null );
+	delete w.h.admin['theme-lab'].model.state.files['theme.css'];
+	told.length = 0;
+
+	button.click();
+	check( 'pressed, it asks the sources with nothing else in the request', w.requests.length === 1 && w.requests[0].action === 'theme-lab/sources' && JSON.stringify( w.requests[0].payload ) === '{}' );
+	w.answer( 200, { sources : SOURCES() } );
+
+	const dialog = w.dialog();
+
+	check( 'the dialog says that a block is taken as a copy and has the two choices, the block waiting for the theme', dialog !== null && text( dialog ).indexOf( T('take/block/message') ) !== -1 && findAll( dialog, function( n ) { return n.tagName === 'SELECT' } ).length === 2
+		&& findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' } ).length === 1 );
+
+	choose( selectOf( w, 'source' ), 'own:stock' );
+	choose( selectOf( w, 'source' ), 'shipped:nino' );
+	check( 'each choice of a theme asks what it has - the kind and the key and nothing else', w.requests.length === 2 && w.requests.every( function( r ) { return r.action === 'theme-lab/take-blocks' } ) && JSON.stringify( w.requests[1].payload ) === JSON.stringify( { kind : 'shipped', key : 'nino' } ) );
+	w.answer( 200, TAKEN_BLOCKS() );
+	check( 'the answer of the earlier choice is dropped: the list of blocks waits for the answer of the theme that is the one chosen', findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' } ).length === 1 );
+	w.answer( 200, TAKEN_BLOCKS() );
+
+	const options = Array.from( findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' } ) ).map( function( n ) { return [ n.value, n.textContent, n.disabled === true ] } );
+
+	check( 'the blocks of the theme are listed with name, key, side and the number of variants - one is told in the form of one -; a block with no name has its key; a block the kernel does not read stays in the list, greyed out with its reason', JSON.stringify( options ) === JSON.stringify( [
+		[ 'hero-a', w.h.ui.format( T('take/block/option'), 'Hero A', 'hero-a', T('blocks/side/page')+ ', '+ w.h.ui.format( T('take/block/variants'), 2 ) ), false ],
+		[ 'top-bar', w.h.ui.format( T('take/block/option'), 'top-bar', 'top-bar', T('blocks/side/header') ), false ],
+		[ 'solo', w.h.ui.format( T('take/block/option'), 'Solo', 'solo', T('blocks/side/page')+ ', '+ T('take/block/variants/one') ), false ],
+		[ 'broken', w.h.ui.format( T('take/block/option'), 'Broken', 'broken', T('blocks/side/page') )+ ' - the root has no id', true ],
+	] ) );
+}
+
+{
+	// Taking: the request names the theme and the block and carries the stamp; the answer is said with the key the copy has, and the looks the block names are offered
+	const w = world();
+	const told = [];
+
+	w.open( BLOCKS(), [ 'blocks' ] );
+	w.requests.length = 0;
+	w.h.ui.say = function( words ) { told.push( words ) };
+
+	const start = function( w ) {
+		findAll( w.mount, function( n ) { return n.id === 'theme-lab-take-blocks' } )[0].click();
+		w.answer( 200, { sources : SOURCES() } );
+		choose( selectOf( w, 'source' ), 'own:stock' );
+		w.answer( 200, TAKEN_BLOCKS() );
+	};
+
+	start( w );
+	w.press( T('take/submit') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/take-block' } );
+
+	check( 'the block that is chosen is sent with the theme and the stamp the screen read, and nothing else - no path', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', kind : 'own', key : 'stock', block : 'hero-a' } ) );
+
+	w.reply( 'theme-lab/take-block', 404, { error : 'x', code : 'theme-lab_take_block', params : [ 'hero-a' ], field : 'block' } );
+	check( 'a refusal is said in the dialog, which stays open', w.dialog() !== null && text( w.dialog() ).indexOf( 'hero-a' ) !== -1 && told.length === 0 );
+	w.press( T('take/submit') );
+	w.reply( 'theme-lab/take-block', 200, TAKE_ANSWER( { as : 'hero-a-2', named : 'Hero A 2', taken : { block : 'hero-a', as : 'hero-a-2', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, looks : BAND_OFFER } ) );
+	check( 'a copy that has another key than the block has says so: the block, the theme and the key of the copy - and the name it was given where its own was taken', told[0] === w.h.ui.format( T('take/block/taken/as'), 'hero-a', 'Stock', 'hero-a-2' )+ ' '+ w.h.ui.format( T('take/block/named'), 'Hero A 2' ) );
+
+	const offer = w.dialog();
+
+	check( 'the looks the block names are offered in a dialog of their own: the one the theme has can be taken, the one it has not is said to be drawn in the standard look - and nothing is asked yet',
+		offer !== null && text( offer ).indexOf( T('take/looks/title') ) !== -1 && text( offer ).indexOf( w.h.ui.format( T('take/looks/message'), 'hero-a-2' ) ) !== -1 && text( offer ).indexOf( w.h.ui.format( T('take/looks/fetch'), 'section-wrap.band', 'Stock' ) ) !== -1
+		&& text( offer ).indexOf( w.h.ui.format( T('take/looks/standard'), 'section-wrap.ghost' ) ) !== -1 && none( w, 'theme-lab/take' ) );
+
+	w.press( T('take/looks/submit') );
+
+	const fetch = w.requests.find( function( r ) { return r.action === 'theme-lab/take' } );
+
+	check( 'taking the looks sends the path of a look - the group, the component and the word, soft - on the stamp the answer of the block gave', fetch !== undefined
+		&& JSON.stringify( fetch.payload ) === JSON.stringify( { stamp : 'stamp-2', kind : 'own', key : 'stock', group : 'section', component : 'section-wrap', look : 'band', hard : false, maintenance : false, how : '' } ) );
+	w.reply( 'theme-lab/take', 200, { stamp : 'stamp-3', hard : false, taken : { group : 'section', component : 'section-wrap', look : 'band', source : { key : 'stock', name : 'Stock', version : '1.1.0' } } } );
+	check( 'the answer is said with the number of looks that were taken and the dialog is gone; the lab is read anew', told[1] === w.h.ui.format( T('take/looks/taken/one'), 'Stock' ) && w.dialog() === null && w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+}
+
+{
+	// A look that is in the working theme meanwhile is no reason to stop; a stamp that moved closes the offer and reads the lab anew; leaving the offer reads the lab anew too
+	const w = world();
+	const told = [];
+
+	w.open( BLOCKS(), [ 'blocks' ] );
+	w.requests.length = 0;
+	w.h.ui.say = function( words ) { told.push( words ) };
+
+	const offerOf = function( w, looks ) {
+		findAll( w.mount, function( n ) { return n.id === 'theme-lab-take-blocks' } )[0].click();
+		w.answer( 200, { sources : SOURCES() } );
+		choose( selectOf( w, 'source' ), 'own:stock' );
+		w.answer( 200, TAKEN_BLOCKS() );
+		w.press( T('take/submit') );
+		w.reply( 'theme-lab/take-block', 200, TAKE_ANSWER( { looks : looks } ) );
+	};
+
+	offerOf( w, [ BAND_OFFER[0], { component : 'footer-wrap', look : 'dark', group : 'footer', label : 'Dark', fetch : true }, { component : 'header-wrap', look : 'bar', group : 'header', label : 'Bar', fetch : true } ] );
+	w.requests.length = 0;
+	w.press( T('take/looks/submit') );
+	w.reply( 'theme-lab/take', 200, { stamp : 'stamp-3', hard : false, taken : { group : 'section', component : 'section-wrap', look : 'band', source : { key : 'stock', name : 'Stock', version : '1.1.0' } } } );
+	check( 'the looks are taken one after the other, each on the stamp the answer before it gave', w.requests.length === 1 && w.requests[0].payload.look === 'dark' && w.requests[0].payload.stamp === 'stamp-3' );
+	w.reply( 'theme-lab/take', 409, { error : 'x', code : 'theme-lab_taken', params : [ 'footer-wrap.dark' ] } );
+	check( 'a look that the working theme has already is not taken a second time and the next one goes on, on the stamp it had', w.requests.length === 1 && w.requests[0].payload.look === 'bar' && w.requests[0].payload.stamp === 'stamp-3' );
+	w.reply( 'theme-lab/take', 409, { error : 'x', code : 'theme-lab_changed' } );
+	check( 'a working theme that moved ends the offer and reads the lab anew', w.dialog() === null && w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+
+	const x = world();
+
+	x.open( BLOCKS(), [ 'blocks' ] );
+	x.requests.length = 0;
+	x.h.ui.say = function( words ) { told.push( words ) };
+	offerOf( x, BAND_OFFER );
+	x.requests.length = 0;
+	x.press( T('take/looks/submit') );
+	x.reply( 'theme-lab/take', 500, { error : 'the look could not be taken' } );
+	check( 'a refusal of a look is said in the dialog, which stays; nothing else is sent', x.dialog() !== null && text( x.dialog() ).indexOf('the look could not be taken') !== -1 && x.requests.length === 0 );
+	x.requests.length = 0;
+	x.press( T('take/looks/leave') );
+	check( 'leaving the offer leaves the looks as they are, and the lab is read anew', x.dialog() === null && none( x, 'theme-lab/take' ) && x.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+}
+
+{
+	// A block that names no look the theme lacks, and one whose looks no theme has: no question to ask
+	const w = world();
+	const told = [];
+
+	w.open( BLOCKS(), [ 'blocks' ] );
+	w.requests.length = 0;
+	w.h.ui.say = function( words ) { told.push( words ) };
+
+	const taken = function( looks ) {
+		told.length = 0;
+		w.requests.length = 0;
+		findAll( w.mount, function( n ) { return n.id === 'theme-lab-take-blocks' } )[0].click();
+		w.answer( 200, { sources : SOURCES() } );
+		choose( selectOf( w, 'source' ), 'own:stock' );
+		w.answer( 200, TAKEN_BLOCKS() );
+		w.press( T('take/submit') );
+		w.reply( 'theme-lab/take-block', 200, TAKE_ANSWER( { looks : looks } ) );
+	};
+
+	taken( [] );
+	check( 'a block that leaves no look to fetch says that it is taken and asks nothing; the lab is read anew', told.join() === w.h.ui.format( T('take/block/taken'), 'hero-a', 'Stock' ) && w.dialog() === null && w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+	taken( [ BAND_OFFER[1] ] );
+	check( 'a block whose look no theme has says that it is drawn in the standard look - and there is nothing to take, so no dialog', told[1] === w.h.ui.format( T('take/looks/standard'), 'section-wrap.ghost' ) && w.dialog() === null && none( w, 'theme-lab/take' ) );
 }
 
 // --- F. the words --------------------------------------------------------------------------------------------------------------

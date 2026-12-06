@@ -7764,6 +7764,51 @@
 	};
 
 	/**
+	 *	Mark the root of the block that was kept as the block it was kept as: block="<key>" behind its id, and no variant, as the root of block.tpl of that block has it. The mark is a change of
+	 *	the draft like any other and is saved with the next save of the page or the frame
+	 *
+	 *	@param		{string}		key						The key the block was kept under
+	 *	@param		{number}		[at]					The place of the root in the top level; the first block of the sheet where it is left out (the sheet of a frame)
+	 *
+	 *	@return		{void}
+	 */
+	const markBlock = function( key, at ) {
+
+		const place = at === undefined ? S.top.findIndex( function( node ) { return kindOf( node ) === 'block' } ) : at;
+
+		if( place < 0 || S.top[place] === undefined || kindOf( S.top[place] ) !== 'block' )
+			return;
+
+		change( function() {
+
+			const root = S.top[place];
+			const id = S.known[root.n].id;
+			const marked = {};
+			let put = false;
+
+			Object.keys( root.a ?? {} ).forEach( function( name ) {
+
+				if( name === 'block' || name === 'variant' )
+					return;
+
+				marked[name] = root.a[name];
+
+				if( name === id ) {
+					marked.block = key;
+					put = true;
+				}
+			} );
+
+			root.a = put === true ? marked : Object.assign( { block : key }, marked );
+
+			// A block that was put in or switched to a variant and is not saved yet is claimed as it was made of: the claim goes with the mark - the block that was kept, no variant - or the store
+			// refuses the root, whose marks differ from the ones that were claimed
+			if( typeof id === 'string' && id !== '' && typeof root.a[id] === 'string' && S.inserted[root.a[id]] !== undefined )
+				S.inserted[root.a[id]] = key;
+		} );
+	};
+
+	/**
 	 *	The dialog that makes a block of the project of the block of the page that is open: a name, a category and the folder it is kept in. It is made only where the
 	 *	kernel takes it as a block; where it does not, the dialog says what is in the way and stays
 	 *
@@ -7820,8 +7865,13 @@
 					}
 
 					S.catalog = null;
+					markBlock( String( response.key ), at );
 					made = name.querySelector('input').value.trim();
-					body.closest('dialog').addEventListener( 'close', function() { told( word( 'own/saved', made ) ) } );
+
+					// What the answerer adds - a picture that stayed a placeholder - is said behind the sentence of the block, with the words of its own code
+					const note = response.note !== null && typeof response.note === 'object' ? ' '+ Nino.adminUi.api.errorText( status, response.note, '' ) : '';
+
+					body.closest('dialog').addEventListener( 'close', function() { told( word( 'own/saved', made )+ note ) } );
 					ctl.close();
 				} );
 			},
@@ -11291,6 +11341,7 @@
 		 *		change( make, reload )				a step of the draft that Undo takes back; make() changes it
 		 *		undo(), redo()								one step back, one step forward
 		 *		save( done )									the draft is sent as the adapter's 'save' and the answer is taken
+		 *		mark( key, [at] )							the root of the block that was kept as key is marked block="key" in the draft - the root at, or the first block of the sheet of a frame
 		 *		call( action, payload, done, extra )	a request of the sheet, through the adapter, with the base of its payload
 		 *		tile( box, [adapter] )				the picture of a block - a tile - asked for and drawn into box (box.dataset.block is its key); with an adapter, outside of any sheet: its call() asks, its dir is where the picture is drawn
 		 *		tileFrame( box, held, [dir] )	the frame of a tile that is asked for already ({ address, query })
@@ -11299,7 +11350,7 @@
 		 */
 		editor : {
 			open : openSheet, close : closeSheet, view : build, properties : openProperties, pick : pickComponent, hold : holdProperties, paintOwn : paintOwn, source : openSource, change : change, undo : undo, redo : redo, save : save,
-			call : api, tile : tileAsk, tileFrame : tileFrame, state : function() { return S }, replace : replaceFrame, reshape : reshape, select : function( rel ) { if( S.sheet === 'block' && S.tree !== null && relNode( rel ) !== null ) chooseRow( rel, false ) },
+			call : api, mark : markBlock, tile : tileAsk, tileFrame : tileFrame, state : function() { return S }, replace : replaceFrame, reshape : reshape, select : function( rel ) { if( S.sheet === 'block' && S.tree !== null && relNode( rel ) !== null ) chooseRow( rel, false ) },
 		},
 
 		// The dialog that gives a frame its block, for the tab of the frames - its list and its editor: see chooseFrameBlock()

@@ -1404,7 +1404,7 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	Give a variant another label, another key, or both; block.tpl (variant '') has a label and no key. The key is the mark a page carries (variant="<name>"): a variant that a template
+		 *	Give a variant another label, another key, or both; block.tpl (no variant) has a label and no key. The key is the mark a page carries at the root of the block, beside block="<key>": a variant that a template
 		 *	names, or that nobody can say is not named, keeps its key (theme-lab_block_variant_used); its label can always be changed. Soft, on the stamp the screen read
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data

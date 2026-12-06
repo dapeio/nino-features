@@ -128,6 +128,12 @@ namespace Nino\Modules {
 		private const string TAKE_LOOK = '#^parts/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)/looks/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.css$#D';
 		private const string TAKE_JSON = '#^parts/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)/part\.json$#D';
 
+		// What take() takes of a block: the folder of a block of the source, by its key
+		private const string TAKE_BLOCK = '#^blocks/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)$#D';
+
+		// The most blocks sourceBlocks() lists of a source
+		public const int SOURCE_BLOCKS = 200;
+
 		// Why a change is not made, beside what \Nino\Packages::WHY says of a file of a theme: one sentence each, %s where a name goes. Where the answer has a path, the
 		// sentence is the rest of one that begins with it
 		public const array WHY = [
@@ -136,7 +142,7 @@ namespace Nino\Modules {
 			'mark'						=> 'the mark of a change that did not end is no file; it has to be taken away by hand',
 			'unfinished'			=> 'a change of several files of the working theme did not end; an activation of a theme that is whole ends it',
 			'unlockable'			=> 'the working theme cannot be locked for a change',
-			'unknown'					=> 'there is no part or look of this form to take from another theme',
+			'unknown'					=> 'there is no part, look or block of this form to take from another theme',
 			'missing'					=> 'the theme "%s" has nothing of this name to take',
 			'state'						=> 'a state of the project cannot be saved before the change; nothing was changed',
 			'converted'				=> 'the project is a theme website already',
@@ -855,6 +861,89 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	What a source has of blocks to take: for each folder blocks/<key>/ of it that holds a block.json - its key, name and description as the source writes them, its category and the side of the
+		 *	page the block is of, the names and labels of its variants, the looks its templates name (block.tpl and every variant) and the slots that have a picture of their own. The kernel reads the
+		 *	parts as it reads the folder of a block (\Nino\Blocks::validate()); a block it refuses is listed with its reason and no looks. Only words: no path and no bytes are in the answer, and nothing
+		 *	of the source or of the working theme is changed
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$kind					shipped, installed or own
+		 *	@param		string		$key					The key of the theme
+		 *
+		 *	@return 	array											'problem' => null, or source (there is no such theme) or a fault of the folder; 'source' => [ 'kind', 'key', 'version', 'name' ]; 'more' => how many blocks are left out of the
+		 *																list (it has at most SOURCE_BLOCKS); 'blocks' => [ [ 'key', 'name', 'description' => text or locale => text, 'category', 'side' => page, header or footer, 'variants' => name => the label as the
+		 *																source writes it, 'looks' => component => [ look, ... ], 'pictures' => [ slot, ... ], 'reason' => '' or what the kernel refuses of the block ], ... ] by key
+		 */
+		public static function sourceBlocks( array &$appData, string $kind, string $key ): array {
+
+			$taken = self::_taken( $appData, $kind, $key );
+			$answer = [ 'problem' => $taken['problem'], 'source' => $taken['source'], 'more' => 0, 'blocks' => [] ];
+
+			if( $taken['problem'] !== null )
+				return $answer;
+
+			$keys = [];
+
+			foreach( array_keys( $taken['files'] ) as $path )
+				if( preg_match( '#^blocks/([^/]+)/block\.json$#D', (string) $path, $found ) === 1 )
+					$keys[] = $found[1];
+
+			sort( $keys );
+			$answer['more'] = max( 0, count( $keys ) - self::SOURCE_BLOCKS );
+
+			foreach( array_slice( $keys, 0, self::SOURCE_BLOCKS ) as $block ) {
+
+				$folder = self::_folder( $taken['files'], $block );
+				$json = json_decode( $folder['block.json'], true );
+				$parts = [ 'json' => $folder['block.json'], 'tpl' => $folder['block.tpl'] ?? '', 'texts' => [], 'pictures' => [], 'variants' => [] ];
+
+				foreach( $folder as $name => $bytes ) {
+
+					if( preg_match( '#^text/([^/]+)\.json$#D', (string) $name, $found ) === 1 )
+						$parts['texts'][$found[1]] = $bytes;
+					else if( preg_match( '#^images/([^/]+)$#D', (string) $name, $found ) === 1 )
+						$parts['pictures'][$found[1]] = $bytes;
+					else if( preg_match( '#^variants/([^/]+)\.tpl$#D', (string) $name, $found ) === 1 )
+						$parts['variants'][$found[1]] = $bytes;
+				}
+
+				$json = is_array( $json ) === true ? $json : [];
+				$read = \Nino\Blocks::validate( $appData, $block, $parts );
+				$category = is_string( $json['category'] ?? null ) === true ? $json['category'] : '';
+				$looks = [];
+
+				if( is_array( $read ) === true )
+					foreach( array_merge( [ $read['looks'] ?? [] ], array_column( (array) ( $read['variants'] ?? [] ), 'looks' ) ) as $named )
+						foreach( is_array( $named ) === true ? $named : [] as $component => $words )
+							$looks[(string) $component] = array_values( array_unique( array_merge( $looks[(string) $component] ?? [], array_map( 'strval', (array) $words ) ) ) );
+
+				ksort( $looks );
+
+				$variants = [];
+
+				foreach( is_array( $json['variants'] ?? null ) === true ? $json['variants'] : [] as $name => $entry )
+					$variants[(string) $name] = is_array( $entry ) === true ? ( $entry['label'] ?? '' ) : '';
+
+				$pictures = array_map( static fn( string $file ): string => (string) preg_replace( '#\.[a-z]+$#D', '', $file ), array_keys( $parts['pictures'] ) );
+				sort( $pictures );
+
+				$answer['blocks'][] = [
+					'key'					=> $block,
+					'name'				=> $json['name'] ?? $block,
+					'description'	=> $json['description'] ?? '',
+					'category'		=> $category,
+					'side'				=> is_array( $read ) === true && in_array( $read['side'] ?? '', [ 'page', 'header', 'footer' ], true ) === true ? (string) $read['side'] : ( in_array( $category, [ 'header', 'footer' ], true ) === true ? $category : 'page' ),
+					'variants'		=> $variants,
+					'looks'				=> $looks,
+					'pictures'		=> $pictures,
+					'reason'			=> is_string( $read ) === true ? $read : '',
+				];
+			}
+
+			return $answer;
+		}
+
+		/**
 		 *	Take a part or a look of another theme as a copy: nothing of the source is referred to afterwards, and what is done to the source - a theme that is updated, removed or changed -
 		 *	does not touch the working theme (a source is only read). What is taken goes through the check of the kernel with the rest of the working theme, as every change does (Store::write()), and a
 		 *	source whose part the check refuses is refused whole, with the kernel's words. Where the state is told, the answer carries the compiler's word for the group that was touched: it applies,
@@ -865,7 +954,10 @@ namespace Nino\Modules {
 		 *	takes one look - soft. The part of a group replaces the one of the working theme: its part.json with the values, the looks and the standard, its part.css and the css of its looks,
 		 *	each as the source has them, with 'source' => [ 'theme', 'name', 'version' ] of the source in the part.json; no file of the old part stays. A look is put beside the looks of the
 		 *	part of the working theme - made, with the contract of the source's part, where it has none - as its css file and its entry, the entry with the label of the source and its
-		 *	'source'; a word the part has already is the problem exists unless $how is 'replace'. The paths of blocks are none that is known yet: unknown
+		 *	'source'; a word the part has already is the problem exists unless $how is 'replace'. blocks/<key> takes the folder of a block of the source - its templates, its variants, its texts and its pictures,
+		 *	every file the one list of a theme holds below blocks/<key>/ - as blocks/<as>/ of the working theme, with 'source' in its block.json: soft, with no state. The key of the copy is the key of the block
+		 *	where nothing holds it - no block the kernel lists, no folder of the working theme, no block of the project and none a feature brings that a block of that key would hide - else the key with -2, -3 ...
+		 *	behind it, cut so that it is at most as long as a key may be; the answer says it ('as'). The root of the copy keeps the id it has. Anything else is unknown
 		 *
 		 *	The part is a hard change: a state of the project as it is is saved first, in the same request, and where it cannot be saved nothing is changed (the code state); the occasion is
 		 *	take-part and the detail the group
@@ -878,16 +970,19 @@ namespace Nino\Modules {
 		 *	@param		bool			$maintenance	Whether the website is put into the maintenance mode, after the state is saved and before the change, for a part; it stays there until somebody ends it
 		 *	@param		string		$how					'' or 'replace': what is done with a look whose word the working theme has
 		 *
-		 *	@return 	array											'problem' => null, or unknown (the path is no form that is taken), source (there is no such theme), missing (the source has no such part or look), exists (the
+		 *	@return 	array											'problem' => null, or unknown (the path is no form that is taken), source (there is no such theme), missing (the source has no such part, look or block), exists (the
 		 *																working theme has the look: say replace), busy, unlockable, changed, state, mark, a fault of the result as the kernel says it, write, remove, swap; 'source' => [ 'kind', 'key', 'version', 'name' ];
-		 *																'path'; 'hard' => whether the change was hard; 'written', 'removed' => the paths; 'stamp' => after; 'report' => the report of the build; 'state' => the name of the state that was saved,
+		 *																'path'; 'as' => the key a block was taken as, '' for anything else; 'named' => the name map the copy of a block was given where its own was held by another block, '' where it keeps its name; 'hard' => whether the change was hard; 'written', 'removed' => the paths; 'stamp' => after; 'report' => the report of the build; 'state' => the name of the state that was saved,
 		 *																'' for none; 'maintenance' => null where it was not asked for, else whether the mode is on; 'part' => null, or [ 'group', 'word' => applies, rests, absent or dropped, 'why' => feature or version
 		 *																where it rests, 'have' => the version of the project where why is version, 'dropped' => [ [ 'token', 'value', 'why' ], ... ] ]
 		 */
 		public static function take( array &$appData, string $kind, string $key, string $path, string $stamp, bool $maintenance = false, string $how = '' ): array {
 
-			$answer = [ 'problem' => null, 'source' => null, 'path' => $path, 'hard' => false, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'part' => null ];
+			$answer = [ 'problem' => null, 'source' => null, 'path' => $path, 'as' => '', 'named' => '', 'hard' => false, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'part' => null ];
 			$how = $how === 'replace' ? 'replace' : '';
+
+			if( strlen( $path ) <= 7 + \Nino\Components::NAME_LENGTH && preg_match( self::TAKE_BLOCK, $path, $found ) === 1 )
+				return self::_takeBlock( $appData, $kind, $key, $found[1], $stamp, $answer );
 
 			$part = preg_match( self::TAKE_PART, $path, $found ) === 1 ? $found : null;
 			$look = $part === null && preg_match( self::TAKE_LOOK, $path, $found ) === 1 ? $found : null;
@@ -956,6 +1051,185 @@ namespace Nino\Modules {
 				$done = self::_changed( $appData, [ $held => (string) json_encode( $mine ), $path => $files[$path] ?? null ] );
 
 				return [ 'part' => $done['problem'] === null ? self::_word( $done['report'], $group ) : null ] + $done + $answer;
+			}, $problem );
+
+			return $result ?? [ 'problem' => $problem ] + $answer;
+		}
+
+		/**
+		 *	The files of a block in a list of the files of a theme: the path below blocks/<key>/ => the bytes
+		 *
+		 *	@param		array			$files				path => bytes, as \Nino\Packages::read() answers them
+		 *	@param		string		$key
+		 *
+		 *	@return 	array
+		 */
+		private static function _folder( array $files, string $key ): array {
+
+			$out = [];
+			$below = 'blocks/'. $key. '/';
+
+			foreach( $files as $path => $bytes )
+				if( str_starts_with( (string) $path, $below ) === true )
+					$out[substr( (string) $path, strlen( $below ) )] = (string) $bytes;
+
+			return $out;
+		}
+
+		/**
+		 *	The key a block taken from another theme is kept under: its own where nothing holds it, else the first of -2, -3 ... that is free. Held is a key the kernel lists - of the working theme, of the
+		 *	project or of a feature, whose block a block of the working theme would hide -, one it refuses a block of (the kernel names the key of a block it does not read as well), a folder the working theme
+		 *	has and a folder of the project
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key					The key of the block in the source
+		 *	@param		array			$working			The files of the working theme, as \Nino\Packages::read() answers them
+		 *
+		 *	@return 	string										'' where no key of at most as many characters as a key may have is free
+		 */
+		private static function _blockKey( array &$appData, string $key, array $working ): string {
+
+			$listed = \Nino\Blocks::all( $appData );
+			$refused = [];
+
+			foreach( array_keys( \Nino\Blocks::rejected( $appData ) ) as $where )
+				$refused[(string) substr( (string) $where, (int) strrpos( (string) $where, '/' ) + 1 )] = true;
+
+			$content = (string) ( $appData['./nino/filesystem/contentpath'] ?? '' );
+
+			$held = static function( string $name ) use ( $listed, $refused, $working, $content ): bool {
+
+				if( isset( $listed[$name] ) === true || isset( $refused[$name] ) === true || file_exists( $content. \Nino\Blocks::OWN. '/'. $name ) === true || is_link( $content. \Nino\Blocks::OWN. '/'. $name ) === true )
+					return true;
+
+				foreach( array_keys( $working ) as $path )
+					if( str_starts_with( (string) $path, 'blocks/'. $name. '/' ) === true )
+						return true;
+
+				return false;
+			};
+
+			if( $held( $key ) === false )
+				return $key;
+
+			for( $number = 2; $number < 1000; $number++ ) {
+
+				$tail = '-'. $number;
+				$as = rtrim( substr( $key, 0, \Nino\Components::NAME_LENGTH - strlen( $tail ) ), '-' ). $tail;
+
+				if( $held( $as ) === false )
+					return $as;
+			}
+
+			return '';
+		}
+
+		/**
+		 *	The name a taken block is given where the name it has is held by another block of the library: the name and a number - the one the key has, where the key was counted, else 2 -, the
+		 *	first number that is free in every language the name has. A name nothing holds is left as it is
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		mixed			$name					The name of block.json: a text, or a map of language => text
+		 *	@param		int				$from					The first number to try
+		 *
+		 *	@return 	string|array							'' where the name is free, else the name in the form it was given in, with the number
+		 */
+		private static function _blockName( array &$appData, mixed $name, int $from ): string|array {
+
+			$names = is_array( $name ) === true ? $name : [ \Nino\Blocks::FALLBACK => $name ];
+			$names = array_filter( $names, static fn( mixed $text ): bool => is_string( $text ) === true && trim( $text ) !== '' );
+			$held = [];
+
+			foreach( \Nino\Blocks::all( $appData ) as $block ) {
+
+				$has = is_array( $block['name'] ?? null ) === true ? $block['name'] : [ \Nino\Blocks::FALLBACK => (string) ( $block['name'] ?? '' ) ];
+
+				foreach( $has as $locale => $text )
+					if( is_string( $text ) === true )
+						$held[(string) $locale][mb_strtolower( trim( $text ), 'UTF-8' )] = true;
+			}
+
+			$taken = static function( array $candidates ) use ( $held ): bool {
+
+				foreach( $candidates as $locale => $text )
+					if( isset( $held[(string) $locale][mb_strtolower( trim( $text ), 'UTF-8' )] ) === true )
+						return true;
+
+				return false;
+			};
+
+			if( $names === [] || $taken( $names ) === false )
+				return '';
+
+			for( $number = $from; $number < $from + 10000; $number++ ) {
+
+				$room = \Nino\Blocks::MAX_NAME - strlen( ' '. $number );
+				$tried = array_map( static fn( string $text ): string => rtrim( mb_substr( trim( $text ), 0, $room ) ). ' '. $number, $names );
+
+				if( $taken( $tried ) === false )
+					return is_array( $name ) === true ? $tried + array_diff_key( $name, $tried ) : (string) reset( $tried );
+			}
+
+			return '';
+		}
+
+		/**
+		 *	Take the folder of a block of another theme as a copy: the one path of the take of a block. Every file the one list of the source holds below blocks/<key>/ goes to blocks/<as>/ of the working
+		 *	theme with its bytes, and block.json says where it comes from. The key of the copy is chosen under the lock, from the folder as it is there: two takes of one block are two copies
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$kind					shipped, installed or own
+		 *	@param		string		$key					The key of the source
+		 *	@param		string		$block				The key of the block in the source
+		 *	@param		string		$stamp				As current() or stamp() answered it
+		 *	@param		array			$answer				What take() answers where nothing was done
+		 *
+		 *	@return 	array											As take() answers it
+		 */
+		private static function _takeBlock( array &$appData, string $kind, string $key, string $block, string $stamp, array $answer ): array {
+
+			$taken = self::_taken( $appData, $kind, $key );
+			$answer['source'] = $taken['source'];
+
+			if( $taken['problem'] !== null )
+				return [ 'problem' => $taken['problem'] ] + $answer;
+
+			$folder = self::_folder( $taken['files'], $block );
+			$json = json_decode( $folder['block.json'] ?? '', true );
+
+			// What is not there to take is told before the lock is asked for: a source is only read
+			if( is_array( $json ) === false || isset( $folder['block.tpl'] ) === false )
+				return [ 'problem' => [ 'code' => 'missing', 'path' => $answer['path'], 'params' => [ $key ] ] ] + $answer;
+
+			$says = $taken['says'];
+			$result = Store::under( $appData, static function() use ( &$appData, $folder, $json, $says, $block, $stamp, $answer ): array {
+
+				if( Store::stamp( $appData ) !== $stamp )
+					return [ 'problem' => [ 'code' => 'changed', 'path' => '', 'params' => [] ] ] + $answer;
+
+				$as = self::_blockKey( $appData, $block, \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) )['files'] );
+
+				if( $as === '' )
+					return [ 'problem' => [ 'code' => 'write', 'path' => 'blocks/'. $block, 'params' => [] ] ] + $answer;
+
+				$put = [];
+
+				foreach( $folder as $name => $bytes )
+					$put['blocks/'. $as. '/'. $name] = $bytes;
+
+				// The name a block has is its own among the tiles of the dialog "Insert block": a copy whose name another block holds is given a free one
+				$named = self::_blockName( $appData, $json['name'] ?? '', $as === $block ? 2 : max( 2, (int) substr( $as, (int) strrpos( $as, '-' ) + 1 ) ) );
+				$changes = [ 'source' => $says ];
+
+				if( $named !== '' )
+					$changes['name'] = $named;
+
+				// The theme the block was taken from: the copy refers to nothing there
+				$put['blocks/'. $as. '/block.json'] = (string) json_encode( array_replace( $json, $changes ) );
+
+				$done = self::_changed( $appData, $put );
+
+				return [ 'as' => $done['problem'] === null ? $as : '', 'named' => $done['problem'] === null ? $named : '' ] + $done + $answer;
 			}, $problem );
 
 			return $result ?? [ 'problem' => $problem ] + $answer;

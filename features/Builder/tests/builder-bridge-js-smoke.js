@@ -61,8 +61,8 @@ check( 'B3. the rows of the header and the footer in the outline are a display -
 	has( /item\.kind === 'frame' && S\.level >= DESIGN && \( row\.key === '@header' \|\| row\.key === '@footer' \)/ ) === true && has( /key : 'frame-edit'/ ) === true && has( /'builder-frames', \[ choice === 'default' \|\| choice === 'none' \? side : side\+ '-'\+ choice \]/ ) === true );
 check( 'B3b. the way from the row of a frame in the outline of a page to the editor of that frame is the address of the tab of the frames: #builder-frames/header, #builder-frames/footer and #builder-frames/header-landing for the frame the page chooses - and the page has no other way to a frame',
 	has( /router\.go\( 'builder-frames', \[/ ) === true && has( /\[ '@frames'/ ) === false && has( /sideOfCall\( node \) === side/ ) === true );
-check( 'B4. the word of the way is in both languages and says what it does: "take over into own blocks"',
-	word( de, 'own/open' ).indexOf( 'Eigene Blocks' ) !== -1 && word( en, 'own/open' ).indexOf( 'Own blocks' ) !== -1 );
+check( 'B4. the word of the way is in both languages and says what it does: "keep as block"',
+	word( de, 'own/open' ).indexOf( 'Als Block sichern' ) !== -1 && word( en, 'own/open' ).indexOf( 'Keep as block' ) !== -1 );
 
 check( 'B4b. the question before a frame is replaced says what goes with it - its texts and links are replaced by those of the block - and what the way back does, in both languages and with the capital Du',
 	/Texte und Links/.test( word( de, 'frame/confirm-message-footer' ) ) === true && /Rückgängig/.test( word( de, 'frame/confirm-message-footer' ) ) === true && /\bDu\b/.test( word( de, 'frame/confirm-message-footer' ) ) === true && /texts and links/.test( word( en, 'frame/confirm-message-footer' ) ) === true && /Undo/.test( word( en, 'frame/confirm-message-footer' ) ) === true );
