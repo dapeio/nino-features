@@ -8,7 +8,8 @@ declare(strict_types=1);
  *															do once it is switched off
  *
  *															A. the feature with what it requires: Basis, Theme, Builder and Design; nothing else is listed or loaded
- *															B. the list, the draft and the demo where no other feature is: a token draws the changed file over the working theme and a visitor is not given it
+ *															B. the list, the draft and the demo where no other feature is: a token draws the changed file over the working theme and a visitor is not given it; the
+ *															   area Blocks: a block is made, opened and drawn alone on a page of its own for the account that has the token
  *															C. off without effect: the pages of the website - the home page, the contact page and the page that is not found, in both languages, with the nonce of
  *															   the script and the token of a form fixed - are the same bytes with the feature on and off, and the
  *															   tree of the project is the same but for private/config.php
@@ -209,8 +210,20 @@ $demo = aloneAnswer( $appData, '/?'. ThemeLab::DEMO. '='. $demoKey. '&'. Preview
 check( 'the demo of a group is a page of its own with the draft in it, and with no token it is the start page', $demoKey !== '' && $demo['statusCode'] === 200 && str_contains( (string) $demo['body'], '<title>Preview</title>' ) === true && str_contains( (string) $demo['body'], 'alone-probe' ) === true
 	&& (string) aloneAnswer( $appData, '/?'. ThemeLab::DEMO. '='. $demoKey )['body'] === (string) $plain['body'] );
 
+// The area Blocks with the features this lab requires and no catalogue: a block is made, opened and drawn alone on a page of its own, for the account that holds the token only
+[ $status, $blockMade ] = aloneCall( $appData, 'block-make', [ 'name' => 'Alone block', 'category' => 'content', 'locale' => 'de_DE', 'stamp' => $list['stamp'] ] );
+check( 'a block is made with Basis, Design, Theme, Builder and the lab alone: 200 and the key, the folder is in the working theme', $status === 200 && ( $blockMade['key'] ?? '' ) === 'alone-block' && isset( Theme::current( $appData )['files']['blocks/alone-block/block.tpl'] ) === true );
+[ , $open ] = aloneCall( $appData, 'block-open', [ 'key' => 'alone-block', 'locale' => 'de_DE' ] );
+[ $status, $blockDraft ] = aloneCall( $appData, 'block-preview', [ 'key' => 'alone-block', 'locale' => 'de_DE', 'tree' => $open['tree'], 'stamp' => $open['stamp'] ] );
+$alone = $status === 200 ? aloneAnswer( $appData, (string) $blockDraft['address']. '?'. $blockDraft['query'] ) : [ 'statusCode' => 0, 'body' => '' ];
+check( 'the block is drawn alone on a page of its own for the account that has the token: the root of the block is in it and no other section of the page', $status === 200 && $alone['statusCode'] === 200 && str_contains( (string) $alone['body'], 'id="alone-block"' ) === true
+	&& substr_count( (string) $alone['body'], 'class="section-wrap"' ) === 1 );
+check( 'the draft of a block is no write: the block has the files it was made with', array_keys( array_filter( Theme::current( $appData )['files'], static fn( string $path ): bool => str_starts_with( $path, 'blocks/alone-block/' ) === true, ARRAY_FILTER_USE_KEY ) ) === [ 'blocks/alone-block/block.json', 'blocks/alone-block/block.tpl', 'blocks/alone-block/text/de_DE.json', 'blocks/alone-block/text/en_US.json' ] );
+
+// The next request: the halves of the page that the drawing of the block alone put in place of the frame are the request's own
+unset( $appData['./nino/template/swapped'] );
 \Nino\Auth::logoutUser( $appData );
-check( 'a visitor with the token has neither the draft nor the demo', str_contains( (string) aloneAnswer( $appData, '/?'. Preview::QUERY. '='. $made['token'] )['body'], 'alone-probe' ) === false && (string) aloneAnswer( $appData, '/?'. ThemeLab::DEMO. '='. $demoKey. '&'. Preview::QUERY. '='. $made['token'] )['body'] === (string) aloneAnswer( $appData, '/' )['body'] );
+check( 'a visitor with the token has neither the draft, nor the demo, nor the block alone', str_contains( (string) aloneAnswer( $appData, (string) $blockDraft['address']. '?'. $blockDraft['query'] )['body'], 'id="alone-block"' ) === false && str_contains( (string) aloneAnswer( $appData, '/?'. Preview::QUERY. '='. $made['token'] )['body'], 'alone-probe' ) === false && (string) aloneAnswer( $appData, '/?'. ThemeLab::DEMO. '='. $demoKey. '&'. Preview::QUERY. '='. $made['token'] )['body'] === (string) aloneAnswer( $appData, '/' )['body'] );
 check( 'it ended without a warning', ninoWarnings() === [] );
 
 echo "\nC. Off without effect\n";

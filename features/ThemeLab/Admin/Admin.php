@@ -54,6 +54,12 @@ namespace Nino\Modules\ThemeLab {
 	 *										is theme-lab_taken, and how = replace puts the look of the source in its place. The answer says whether the part applies, rests, is absent or has values left out. A theme that has
 	 *										nothing at the name is theme-lab_take_missing and what is no part or look is theme-lab_take_path
 	 *
+	 *										The area Blocks (Block, theme-lab/block-*): theme-lab/list also answers the blocks of the working theme (Sheet::listed(): the folder blocks/<key>/ of each, its side, category and state, the
+	 *										blocks of features it hides) and what the finder says of them (uses.blocks). theme-lab/block-make makes a block from a name, a category and a side, theme-lab/block-open, -preview,
+	 *										-save, -offer, -notation and -keys are the requests of the editor of the Builder that works on the sheet of a block, theme-lab/block-rename gives it another key where no template
+	 *										names it, and theme-lab/block-remove takes it away: soft where no template names it, a hard change (the state first, the occasion remove-block) where one does or nobody can say.
+	 *										Every one writes through Theme, on the stamp, and asks for the right of the panel
+	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
 	 *	@link							https://github.com/dapeio/nino
@@ -82,7 +88,7 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/sources'	=> [ self::class, 'apiSources' ],
 				'theme-lab/source'	=> [ self::class, 'apiSource' ],
 				'theme-lab/take'		=> [ self::class, 'apiTake' ],
-			];
+			] + Block::actions();
 		}
 
 		/**
@@ -104,12 +110,20 @@ namespace Nino\Modules\ThemeLab {
 					. ' from the theme "'. \Nino\Admin\Admin::postString( $data, 'key' ). '"';
 			}
 
+			if( str_starts_with( $action, 'theme-lab/block-' ) === true )
+				return Block::log( $action, $data );
+
 			if( $action === 'theme-lab/remove-part' )
 				return 'Remove part "'. \Nino\Admin\Admin::postString( $data, 'group' ). '" from the working theme';
 
 			return $action === 'theme-lab/remove'
 				? 'Remove look "'. \Nino\Admin\Admin::postString( $data, 'look' ). '" of "'. \Nino\Admin\Admin::postString( $data, 'component' ). '" from the working theme'
 				: '';
+		}
+
+		// The surface of the lab and the level the editor of the Builder is hosted in for the sheet of a block (see Block)
+		public static function panes(): array {
+			return [ 'theme-lab-list', 'theme-lab-sheet' ];
 		}
 
 		public static function nav(): array {
@@ -122,7 +136,7 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		public static function assets(): array {
-			return [ \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin.js' ), \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin.css' ) ];
+			return [ \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin.js' ), \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin-blocks.js' ), \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin.css' ) ];
 		}
 
 		public static function text(): string {
@@ -160,7 +174,9 @@ namespace Nino\Modules\ThemeLab {
 				'tokens'	=> $website === true ? Feature::tokens( $appData, $locale ) : [],
 				'cssSet'	=> $website === true ? Feature::cssSet( $appData ) : [],
 				'looks'		=> $website === true ? Feature::looks( $appData, $locale ) : [],
-				'uses'		=> $website === true ? Feature::uses( $appData ) : [ 'known' => false, 'looks' => [], 'bare' => [] ],
+				'uses'		=> $website === true ? Feature::uses( $appData ) : [ 'known' => false, 'looks' => [], 'bare' => [], 'blocks' => [] ],
+				'blocks'	=> $website === true ? Sheet::listed( $appData, $locale ) : [],
+				'blockMeta'	=> $website === true ? Block::meta( $appData, $locale ) : [ 'categories' => [], 'limits' => [], 'shell' => false ],
 				'partList'	=> $website === true ? Feature::partList( $appData, $locale ) : [],
 				'mode'		=> Theme\Admin::mode( $appData ),
 				'limits'	=> [ 'looks' => Feature::LOOKS, 'label' => Feature::LABEL ],

@@ -3593,6 +3593,8 @@
 			block			: block,
 			call			: function( action, payload, done, extra ) { if( action === 'picture' ) writing( S.panel, action, payload, done, extra ); else S.panel.call( action, payload, done, extra ) },
 			onAdopted	: function( fn ) { S.hooks.adopted.push( fn ) },
+			stamp			: function() { return S.stamp },
+			moved			: moved,
 		};
 
 		// The areas, each in a pane of its own: one that is not built says so in a sentence

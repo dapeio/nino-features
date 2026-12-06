@@ -1457,8 +1457,9 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The key of a block of the project, as a request names it: a key of the form of a key - no path, no capital, no null byte - that the kernel lists with the origin 'project'.
-		 *	Anything else is refused with its answer
+		 *	The key of a block that a request puts pictures aside for: a key of the form of a key - no path, no capital, no null byte - that the kernel lists with the origin 'project' or
+		 *	'theme' (the working theme's block, which the lab of the theme works on), or that it does not list at all - a block that is in the making. A block a feature brings is never
+		 *	one of them. Anything else is refused with its answer
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			&$request			(reference) The request
@@ -1468,8 +1469,11 @@ namespace Nino\Modules\Builder {
 		private static function _project( array &$appData, array &$request ): ?string {
 
 			$key = \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'key' );
+			$known = strlen( $key ) <= \Nino\Components::NAME_LENGTH && preg_match( \Nino\Components::NAME, $key ) === 1;
+			$listed = $known === true ? ( \Nino\Blocks::all( $appData )[$key] ?? null ) : null;
 
-			if( strlen( $key ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $key ) !== 1 || ( \Nino\Blocks::all( $appData )[$key]['origin'] ?? '' ) !== 'project' ) {
+			// A key the kernel does not list is a block in the making; a listed one has to be the project's or the working theme's
+			if( $known === false || ( $listed !== null && in_array( $listed['origin'] ?? '', [ 'project', 'theme' ], true ) === false ) ) {
 				self::_fail( $request, [ 404, 'there is no such block of the project', 'builder_stage_unknown', [], 'key' ] );
 				return null;
 			}

@@ -37,6 +37,11 @@ namespace Nino\Modules {
 	 *										touched. What is taken is Theme::take()'s: a copy with its source, a part hard and a look soft. The lab saves no source: a part.json that a save brings keeps the
 	 *										source of the working theme's part and of each of its looks, and says no other (problem())
 	 *
+	 *										The area Blocks is the blocks of the working theme: the folders of blocks/ of it, by side, each with its category, how many templates name it (uses(), the answer of the Builder's finder
+	 *										- nobody answering is unknown, not none) and the hint where it hides the block of a feature that has its key (Sheet::listed()). A block is made, changed in the editor of the
+	 *										Builder, renamed and taken away through Theme alone; the sheet of the editor is Sheet's, and the page that draws a block alone is the lab's own (alone()), a draft of the kind
+	 *										BLOCK. The looks that the blocks of the working theme name count for the finder of the looks: a look that such a block names is named, and taking it away is a hard change.
+	 *
 	 *										The demo of a group of components - the piece of a page its groups/<group>/demo.tpl brings - is a page of the lab's own: a request for the start page that holds the
 	 *										draft of the lab and says nino-demo=<group> is answered with a page that holds the demo, drawn with the bundle of the draft. A request that is not the lab's has
 	 *										the start page as it is. The feature registers no stylesheet and no script for the website and writes no file of the project: where it is switched off the website
@@ -53,9 +58,13 @@ namespace Nino\Modules {
 		public const string PERM = '/_admin/theme-lab/manage';
 		public const string KIND = 'theme-lab';
 
+		// The kind of the draft of a block that is worked on in the editor of the Builder: the page that draws it alone is alone(). Theme draws the stylesheet of the working theme with it
+		// (Theme::draftFor()), the draft holds no changed file of the theme
+		public const string BLOCK = 'theme-lab-block';
+
 		// The word of the query that asks for the demo of a group, and the folder of the page that draws it
 		public const string DEMO = 'nino-demo';
-		private const string TEMPLATES = '/features/ThemeLab/templates';
+		public const string TEMPLATES = '/features/ThemeLab/templates';
 
 		// The most pages the preview offers, and the feature whose pages come last in the list
 		public const int PAGES = 60;
@@ -114,6 +123,7 @@ namespace Nino\Modules {
 			self::$_demo = '';
 
 			\Nino\Modules\Theme::draftFor( $appData, self::KIND, self::PERM, true );
+			\Nino\Modules\Theme::draftFor( $appData, self::BLOCK, self::PERM, true );
 
 			if( in_array( [ self::class, 'request' ], \Nino\Callbacks::registered( $appData, '/nino/http/request' ), true ) === false )
 				\Nino\Callbacks::registerCallback( $appData, '/nino/http/request', [ self::class, 'request' ] );
@@ -143,6 +153,12 @@ namespace Nino\Modules {
 		public static function request( array &$appData, array &$request ): void {
 
 			self::$_demo = '';
+
+			// The draft of a block that is worked on: drawn alone, where the session holds it and the account still has the right
+			if( isset( $request['/nino/http/request']['query'][\Nino\Preview::QUERY] ) === true && ( $held = \Nino\Preview::held( $appData, $request, self::BLOCK, self::PERM ) ) !== null ) {
+				self::alone( $appData, $request, $held['data'] );
+				return;
+			}
 
 			$demo = $request['/nino/http/request']['query'][self::DEMO] ?? null;
 
@@ -184,6 +200,67 @@ namespace Nino\Modules {
 			$request['/nino/http/response']['body'] = strtr( $page, [ '[[before]]' => $at === '[[before]]' ? $source : '', '[[main]]' => $at === '[[main]]' ? $source : '', '[[after]]' => $at === '[[after]]' ? $source : '', '[[hidden]]' => $at === '[[main]]' ? '' : ' hidden' ] );
 			$request['/nino/http/response']['statusCode'] = 200;
 			$request['/nino/http/response']['header'] = [ 'Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex' ] + (array) ( $request['/nino/http/response']['header'] ?? [] );
+		}
+
+		/**
+		 *	The two halves of the page a sheet is drawn on: what comes before the block and what comes after it. For the block of a page the bare page of the tile; for the block of a header or a
+		 *	footer a header stands over the page and a footer under it, as on the site, the page being a quiet place with the sentence of the sheet. The sentence is cleaned of tags, markup characters
+		 *	and control characters, and what is left is written as text
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$draft				template, source, hint, side as the server wrote them
+		 *
+		 *	@return 	array|null								[ head, foot ]; null for a source that is no sheet of that root
+		 */
+		public static function sheetPage( array &$appData, array $draft ): ?array {
+
+			if( is_string( $draft['source'] ?? null ) === false )
+				return null;
+
+			$side = in_array( $draft['side'] ?? '', [ 'header', 'footer' ], true ) === true ? (string) $draft['side'] : \Nino\Modules\Builder\Library::PAGE;
+
+			if( \Nino\Modules\ThemeLab\Sheet::rootAt( $appData, \Nino\Modules\Builder\Tree::read( $appData, $draft['source'] ), $side ) === null )
+				return null;
+
+			[ $head, $foot ] = array_pad( explode( '[[block]]', \Nino\Feature::template( $appData, '/features/Builder/templates', 'tile' ), 2 ), 2, '' );
+
+			if( $side === \Nino\Modules\Builder\Library::PAGE )
+				return [ $head, $foot ];
+
+			$hint = trim( mb_substr( (string) preg_replace( '/[\x00-\x1F\x7F<>&"\[\]]+/u', ' ', strip_tags( (string) ( $draft['hint'] ?? '' ) ) ), 0, 80, 'UTF-8' ) );
+			$place = str_replace( '[[hint]]', htmlspecialchars( $hint, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ), rtrim( \Nino\Feature::template( $appData, self::TEMPLATES, 'frame-place' ) ) );
+			// The page of the sheet has its own main: the one the tile draws round the block is taken away - the head ends with it and the foot begins with its end
+			$open = '<'. 'main>';
+			$close = '</'. 'main>';
+			$top = str_ends_with( rtrim( $head ), $open ) === true ? substr( rtrim( $head ), 0, -strlen( $open ) ) : $head;
+			$bottom = str_starts_with( ltrim( $foot ), $close ) === true ? substr( ltrim( $foot ), strlen( $close ) ) : $foot;
+
+			return $side === 'header' ? [ $top, $place. $bottom ] : [ $top. $place, $bottom ];
+		}
+
+		/**
+		 *	Draw the draft of a block alone: on the page of the Builder's tiles - the stylesheet of the site and a main - without the head and the foot of the site. The draft is the sheet - the
+		 *	two calls of the frame and the block - and a draft that is anything else is not drawn. The sheet is drawn as it is - so that the marks the drawing leaves in the page have the places
+		 *	of the tree of the sheet, which the editor finds its components by - and the two templates that the calls of the frame are, for this request, the two halves of the page: what comes
+		 *	before the block and what comes after it. The right was checked where the draft was held
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			&$request			(reference) The request
+		 *	@param		array			$draft				template, source, fills, slots, locale, hint, side as the server wrote them
+		 *
+		 *	@return 	bool											Whether it was drawn
+		 */
+		public static function alone( array &$appData, array &$request, array $draft ): bool {
+
+			$page = self::sheetPage( $appData, $draft );
+
+			if( $page === null )
+				return false;
+
+			\Nino\Modules\Template::swap( $appData, \Nino\Modules\ThemeLab\Sheet::FRAMES[0], $page[0] );
+			\Nino\Modules\Template::swap( $appData, \Nino\Modules\ThemeLab\Sheet::FRAMES[1], $page[1] );
+
+			return \Nino\Modules\Builder::draw( $appData, $request, $draft, true, true );
 		}
 
 		/**
@@ -967,17 +1044,18 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	What the pages and the frames name of the looks, for the screen: the answer of the hook of Theme (Theme::uses()) cut to what the screen draws - for each component and look, and for each
-		 *	component the calls that name no look - with the names of the templates, at most NAMED of them. Nobody answering is said as it is: 'known' is false, and the lists are empty
+		 *	What the pages and the frames name of the looks and of the blocks, for the screen: the answer of the hook of Theme (Theme::uses()) cut to what the screen draws - for each component and look, for
+		 *	each component the calls that name no look, and for each block - with the names of the templates, at most NAMED of them. A look that a block of the working theme names is named by that
+		 *	block, as one more place ('other', the name blocks/<key>): the pages that carry the block draw it. Nobody answering is said as it is: 'known' is false, and the lists are empty
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											[ 'known' => bool, 'looks' => component => look => entry, 'bare' => component => entry ]; an entry is [ 'pages', 'frames', 'last', 'calls', 'templates' => [ name, ... ], 'more' => how many names are left out ]
+		 *	@return 	array											[ 'known' => bool, 'looks' => component => look => entry, 'bare' => component => entry, 'blocks' => key => entry ]; an entry is [ 'pages', 'frames', 'last', 'other', 'calls', 'templates' => [ name, ... ], 'more' => how many names are left out ]; a block's entry counts the templates that name it in any of its forms (block.tpl and every variant)
 		 */
 		public static function uses( array &$appData ): array {
 
 			$asked = \Nino\Modules\Theme::uses( $appData );
-			$out = [ 'known' => $asked !== null, 'looks' => [], 'bare' => [] ];
+			$out = [ 'known' => $asked !== null, 'looks' => [], 'bare' => [], 'blocks' => [] ];
 
 			if( $asked === null )
 				return $out;
@@ -989,7 +1067,87 @@ namespace Nino\Modules {
 			foreach( is_array( $asked['bare'] ?? null ) === true ? $asked['bare'] : [] as $component => $entry )
 				$out['bare'][self::_clean( (string) $component, \Nino\Components::NAME_LENGTH )] = self::_named( $entry );
 
+			foreach( is_array( $asked['blocks'] ?? null ) === true ? $asked['blocks'] : [] as $key => $forms )
+				$out['blocks'][self::_clean( (string) $key, \Nino\Components::NAME_LENGTH )] = self::_joined( is_array( $forms ) === true ? $forms : [] );
+
+			foreach( \Nino\Blocks::all( $appData ) as $key => $block )
+				if( (string) $block['origin'] === 'theme' )
+					foreach( self::_looksOf( $block ) as $component => $looks )
+						foreach( $looks as $look )
+							$out['looks'][$component][$look] = self::_with( $out['looks'][$component][$look] ?? self::_named( null ), 'blocks/'. $key );
+
 			return $out;
+		}
+
+		/**
+		 *	The looks a block names, in block.tpl and in each of its variants: component => [ look, ... ]
+		 *
+		 *	@param		array			$block				As \Nino\Blocks::all() lists it
+		 *
+		 *	@return 	array
+		 */
+		private static function _looksOf( array $block ): array {
+
+			$out = [];
+			$lists = array_merge( [ (array) ( $block['looks'] ?? [] ) ], array_map( static fn( mixed $variant ): array => is_array( $variant ) === true ? (array) ( $variant['looks'] ?? [] ) : [], array_values( (array) ( $block['variants'] ?? [] ) ) ) );
+
+			foreach( $lists as $list )
+				foreach( $list as $component => $looks )
+					foreach( is_array( $looks ) === true ? $looks : [] as $look )
+						if( is_string( $look ) === true && in_array( $look, $out[(string) $component] ?? [], true ) === false )
+							$out[(string) $component][] = $look;
+
+			return $out;
+		}
+
+		/**
+		 *	An entry of the finder with one more place: a block of the working theme that names the look
+		 *
+		 *	@param		array			$entry				As _named() makes it
+		 *	@param		string		$name					What names it
+		 *
+		 *	@return 	array
+		 */
+		private static function _with( array $entry, string $name ): array {
+
+			$entry['other']++;
+
+			if( count( $entry['templates'] ) < self::NAMED )
+				$entry['templates'][] = $name;
+			else
+				$entry['more']++;
+
+			return $entry;
+		}
+
+		/**
+		 *	The entries of the forms of a block - block.tpl under '' and each variant under its name - as one: the counts added, the names of the templates once each
+		 *
+		 *	@param		array			$forms				form => the entry the hook answers
+		 *
+		 *	@return 	array											As _named() makes it
+		 */
+		private static function _joined( array $forms ): array {
+
+			$sum = self::_named( null );
+			$names = [];
+
+			foreach( $forms as $entry ) {
+
+				$entry = is_array( $entry ) === true ? $entry : [];
+
+				foreach( [ 'pages', 'frames', 'last', 'other' ] as $count )
+					$sum[$count] += is_int( $entry[$count] ?? null ) === true ? max( 0, $entry[$count] ) : 0;
+
+				foreach( array_keys( is_array( $entry['templates'] ?? null ) === true ? $entry['templates'] : [] ) as $name )
+					$names[(string) $name] = true;
+			}
+
+			$names = array_keys( $names );
+			$sum['templates'] = array_map( static fn( string|int $name ): string => self::_clean( (string) $name, 80 ), array_slice( $names, 0, self::NAMED ) );
+			$sum['more'] = max( 0, count( $names ) - self::NAMED );
+
+			return $sum;
 		}
 
 		/**
@@ -1031,6 +1189,21 @@ namespace Nino\Modules {
 			$uses = self::uses( $appData );
 
 			return $uses['known'] === false ? null : ( $uses['looks'][$component][$look] ?? self::_named( null ) );
+		}
+
+		/**
+		 *	Who names a block: the templates of the pages and the frames that carry its marks, as they stand and in the last state of the Builder, in any form of it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key
+		 *
+		 *	@return 	array|null								null where nobody answers - what no one says is not zero -; else [ 'pages', 'frames', 'last', 'other', 'calls', 'templates', 'more' ], all of them 0 or empty for a block nothing names
+		 */
+		public static function blockUsed( array &$appData, string $key ): ?array {
+
+			$uses = self::uses( $appData );
+
+			return $uses['known'] === false ? null : ( $uses['blocks'][$key] ?? self::_named( null ) );
 		}
 
 		/**

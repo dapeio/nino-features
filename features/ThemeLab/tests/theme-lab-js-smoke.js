@@ -45,6 +45,7 @@ const featureDir = path.join( __dirname, '..' );
 const relative = path.relative( root, path.join( featureDir, 'assets/admin.js' ) );
 const own = { en : fills( path.relative( root, path.join( featureDir, 'text/en_US.php' ) ) ), de : fills( path.relative( root, path.join( featureDir, 'text/de_DE.php' ) ) ) };
 const workbench = Object.assign( fills('_admin/text/en_US.php') );
+const blocksRelative = path.relative( root, path.join( featureDir, 'assets/admin-blocks.js' ) );
 const themeDir = path.join( featureDir, '../Theme' );
 const themeRelative = path.relative( root, path.join( themeDir, 'assets/admin.js' ) );
 const themeWords = fills( path.relative( root, path.join( themeDir, 'text/en_US.php' ) ) );
@@ -114,6 +115,7 @@ function world() {
 	Object.defineProperty( h.dirty, 'entries', { get : function() { return h.dirty._entries }, configurable : true } );
 	h.router.start();
 	load( relative, h.context );
+	load( blocksRelative, h.context );
 	load( themeRelative, h.context );
 
 	const w = {
@@ -168,7 +170,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 
 	check( 'the panel is drawn from the answer of the API: the screen holds it with its stamp', model.state.data !== null && model.state.stamp === 'stamp-1' && model.state.view !== null );
 	check( 'the context bar has the name of the working theme and its key', text( w.mount ).indexOf( 'Nino' ) !== -1 && text( w.mount ).indexOf( 'nino' ) !== -1 );
-	check( 'the areas are tabs: tokens, looks, parts, CSS and details, each with its renderer', findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 5 && text( w.mount ).indexOf( T('area/tokens/empty') ) === -1 && w.h.admin['theme-lab'].areas.length === 5 && w.h.admin['theme-lab'].areas.every( function( area ) { return typeof area.render === 'function' } ) );
+	check( 'the areas are tabs: tokens, looks, parts, blocks, CSS and details, each with its renderer, the blocks between the parts and the CSS', findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 6 && text( w.mount ).indexOf( T('area/tokens/empty') ) === -1 && w.h.admin['theme-lab'].areas.length === 6 && w.h.admin['theme-lab'].areas.map( function( area ) { return area.key } ).join() === 'tokens,looks,parts,blocks,css,details' && w.h.admin['theme-lab'].areas.every( function( area ) { return typeof area.render === 'function' } ) );
 	check( 'the bar of the surface is there with Save, and there is nothing to save', model.state.view.bar.save.hidden === false && model.isDirty() === false );
 	check( 'the preview is a frame in the split', model.state.view.split.frame !== null && model.state.view.split.frame !== undefined );
 	check( 'the first page is the start page', model.state.page === 'page:/' );
@@ -314,7 +316,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const panes = function( x ) { return findAll( x.mount, function( n ) { return /(^|\s)theme-lab-area(\s|$)/.test( n.className ?? '' ) } ) };
 	const shown = function( x ) { return panes( x ).filter( function( n ) { return n.hidden !== true } ).map( function( n ) { return n.dataset.area } ).join() };
 
-	check( 'only the open area is shown: the others are hidden, and the one the address names is open', panes( w ).length === 5 && shown( w ) === 'tokens' );
+	check( 'only the open area is shown: the others are hidden, and the one the address names is open', panes( w ).length === 6 && shown( w ) === 'tokens' );
 
 	check( 'a lab with no draft is clean for the shell', w.h.dirty.isDirty( [ 'theme-lab' ] ) === false );
 	lab.model.change( 'theme.css', '.a {}' );
@@ -2081,6 +2083,203 @@ const takeOf = function( w, area ) { return findAll( w.mount, function( n ) { re
 	w.press( T('take/submit') );
 	w.reply( 'theme-lab/take', 409, { error : 'x', code : 'theme-lab_changed' } );
 	check( 'a stamp that moved closes the dialog and reads the panel anew, as any change does', w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+}
+
+// --- M. the area Blocks ------------------------------------------------------------------------------------------------------
+
+const ENTRY = function( key, side, extra ) {
+	return Object.assign( { key : key, name : 'Name of '+ key, names : { en_US : 'Name of '+ key }, description : '', descriptions : { en_US : '' }, category : side === 'page' ? 'content' : side, side : side, variants : 0, rank : 900, state : 'ok', why : '', hides : [], looks : [] }, extra ?? {} );
+};
+const NAMEDBY = function( pages, templates ) { return { pages : pages, frames : 0, last : 0, other : 0, calls : 0, templates : templates, more : 0 } };
+const BLOCKS = function( extra ) {
+	return ANSWER( Object.assign( {
+		locales : [ 'en_US', 'de_DE' ], native : 'en_US', mode : { on : false, may : true },
+		blockMeta : { categories : [ 'intro', 'content', 'trust' ], limits : { name : 80, description : 300, key : 40, id : 32 }, shell : true },
+		blocks : [ ENTRY( 'big-hero', 'page', { category : 'intro', hides : [ { origin : 'basis', label : 'Basic components' } ] } ), ENTRY( 'used-one', 'page' ), ENTRY( 'top-bar', 'header' ), ENTRY( 'bottom-bar', 'footer' ) ],
+		uses : { known : true, looks : {}, bare : {}, blocks : { 'used-one' : NAMEDBY( 2, [ 'page-home', 'page-contact' ] ) } },
+	}, extra ?? {} ) );
+};
+
+{
+	// The area is drawn from the list: the blocks by their side, each with its name, key, category and what names it - none, the pages, or unknown where nobody answers - and the hint of a hidden block
+	const w = world();
+
+	w.open( BLOCKS(), [ 'blocks' ] );
+
+	const said = text( w.mount );
+	const sides = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.side !== undefined } ).map( function( n ) { return n.dataset.side } );
+
+	check( 'the area Blocks lists the blocks by their side: page, header and footer, each group with its heading', sides.join() === 'page,header,footer' && said.indexOf( T('blocks/side/page') ) !== -1 && said.indexOf( T('blocks/side/header') ) !== -1 && said.indexOf( T('blocks/side/footer') ) !== -1 );
+	check( '...each block with its name and its key, a block with its category', said.indexOf( 'Name of big-hero' ) !== -1 && said.indexOf( 'big-hero' ) !== -1 && said.indexOf( 'Name of top-bar' ) !== -1 );
+	check( '...what names it: no page for a block nothing names, the number and the names of the pages for one that is named', said.indexOf( T('blocks/used/none') ) !== -1 && said.indexOf( w.h.ui.format( T('blocks/used'), 2, 'page-home, page-contact' ) ) !== -1 );
+	check( '...and the hint that a block of the theme hides the block of a feature, with the feature\'s name', said.indexOf( w.h.ui.format( T('blocks/hides'), 'Basic components' ) ) !== -1 );
+	check( '...each block has Edit, Details, Rename and Remove, and the area has Make', [ 'edit', 'details', 'rename', 'remove' ].every( function( one ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-'+ one +'-big-hero' } ).length === 1 } ) && findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-make' } ).length === 1 );
+
+	// A block that is hidden is no block of the site: it says why and has no Edit
+	const hidden = BLOCKS();
+	hidden.blocks.push( ENTRY( 'dead-one', 'page', { state : 'refused', why : 'the root has no id' } ) );
+
+	const x = world();
+
+	x.open( hidden, [ 'blocks' ] );
+	check( 'a block the kernel refuses says why and has no Edit and no Details, but it can be renamed and taken away', text( x.mount ).indexOf( w.h.ui.format( T('blocks/state/refused'), 'the root has no id' ) ) !== -1 && findAll( x.mount, function( n ) { return n.id === 'theme-lab-block-edit-dead-one' } ).length === 0 && findAll( x.mount, function( n ) { return n.id === 'theme-lab-block-remove-dead-one' } ).length === 1 );
+}
+
+{
+	// Where nobody answers the finder a block is not said to be unused
+	const w = world();
+
+	w.open( BLOCKS( { uses : { known : false, looks : {}, bare : {}, blocks : {} } } ), [ 'blocks' ] );
+	check( 'where nobody answers what the pages name the block says it is not known - and not that no page names it', text( w.mount ).indexOf( T('blocks/used/unknown') ) !== -1 && text( w.mount ).indexOf( T('blocks/used/none') ) === -1 );
+
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-remove-top-bar' } )[0], 'click' );
+	check( '...and Remove is the hard change that says it does not know the pages', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/remove/unknown'), 'top-bar' ) ) !== -1 );
+}
+
+{
+	// Make: a name and a kind; the answer is the block, and its sheet opens
+	const w = world();
+
+	w.h.Nino.admin.workLocale.current = 'de_DE';
+	w.open( BLOCKS(), [ 'blocks' ] );
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-make' } )[0], 'click' );
+
+	const dialog = w.dialog();
+	const inputs = findAll( dialog, function( n ) { return n.tagName === 'INPUT' } );
+	const kinds = findAll( dialog, function( n ) { return n.tagName === 'OPTION' } ).map( function( n ) { return n.value } );
+
+	check( 'Make opens the dialog with the name and the kind: the categories of a page and the header and the footer', dialog !== null && inputs.length === 1 && kinds.join() === 'intro,content,trust,header,footer' );
+	typeInto( inputs[0], 'Studio banner' );
+	w.press( T('blocks/make/submit') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/block-make' } );
+
+	check( 'the answer sends the name, the side and the category on the stamp the screen read, in the language of the work', sent !== undefined && sent.payload.stamp === 'stamp-1' && sent.payload.name === 'Studio banner' && sent.payload.side === 'page' && sent.payload.category === 'content' && sent.payload.over === false && sent.payload.locale === 'de_DE' );
+
+	// A refusal is said at the field
+	w.reply( 'theme-lab/block-make', 409, { error : 'x', code : 'theme-lab_block_name_taken', params : [ 'Studio banner' ], field : 'name' } );
+	check( 'a refusal of the server is said in the dialog, which stays open', w.dialog() !== null && text( w.dialog() ).indexOf( 'Studio banner' ) !== -1 );
+}
+
+{
+	// A block of the header or the footer: the kind says the side, and the category is the side itself
+	const w = world();
+
+	w.open( BLOCKS(), [ 'blocks' ] );
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-make' } )[0], 'click' );
+	typeInto( findAll( w.dialog(), function( n ) { return n.tagName === 'INPUT' } )[0], 'Top strip' );
+	choose( findAll( w.dialog(), function( n ) { return n.tagName === 'SELECT' } )[0], 'header' );
+	w.press( T('blocks/make/submit') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/block-make' } );
+
+	check( 'a block of the header is made with the side header and the category header', sent !== undefined && sent.payload.side === 'header' && sent.payload.category === 'header' && sent.payload.name === 'Top strip' );
+}
+
+{
+	// A key a block of a feature holds: the dialog asks, and only a yes sends the word over
+	const w = world();
+
+	w.open( BLOCKS(), [ 'blocks' ] );
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-make' } )[0], 'click' );
+	typeInto( findAll( w.dialog(), function( n ) { return n.tagName === 'INPUT' } )[0], 'Hero full' );
+	w.press( T('blocks/make/submit') );
+	w.reply( 'theme-lab/block-make', 409, { error : 'x', code : 'theme-lab_block_hides', params : [ 'hero-full', 'Basic components' ], field : 'name', hides : [ { origin : 'basis', label : 'Basic components' } ], key : 'hero-full' } );
+	check( 'the dialog says that the block of the feature is hidden by the new one, by the label of the feature and the key, and no second request of making is sent', text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/hides/message'), 'Basic components', 'hero-full' ) ) !== -1 && w.requests.filter( function( r ) { return r.action === 'theme-lab/block-make' } ).length === 0 );
+	w.press( T('blocks/hides/yes') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/block-make' } );
+
+	check( 'with the yes the request is sent once more, with over', sent !== undefined && sent.payload.over === true && sent.payload.name === 'Hero full' );
+}
+
+{
+	// Remove: a block no page names is a question of a removal, sent soft
+	const w = world();
+
+	w.open( BLOCKS(), [ 'blocks' ] );
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-remove-top-bar' } )[0], 'click' );
+	check( 'Remove on a block no page names asks the question of a removal and sends nothing', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/remove/message'), 'top-bar' ) ) !== -1 && none( w, 'theme-lab/block-remove' ) );
+	w.press( T('blocks/remove/yes') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/block-remove' } );
+
+	check( '...and sends it soft: no hard flag, no tick', sent !== undefined && sent.payload.hard === false && sent.payload.maintenance === false && sent.payload.key === 'top-bar' && sent.payload.stamp === 'stamp-1' );
+}
+
+{
+	// A block the pages name is a hard change: the dialog of the panel Theme names the pages, offers the tick, and the request carries the hard flag
+	const w = world();
+
+	w.open( BLOCKS(), [ 'blocks' ] );
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-remove-used-one' } )[0], 'click' );
+
+	const asked = w.dialog();
+
+	check( 'Remove on a block that is named opens the dialog of the hard change: it says the block, the number of pages and their names, and that the pages stay as they are; nothing is sent', asked !== null && text( asked ).indexOf( w.h.ui.format( T('blocks/remove/used'), 'used-one', 2, 'page-home, page-contact' ) ) !== -1 && text( asked ).indexOf( T('blocks/remove/pages') ) !== -1 && none( w, 'theme-lab/block-remove' ) );
+	check( '...and the tick of the maintenance mode, ticked, as the account may switch it', fieldsOf( asked ).ticks.length === 1 && fieldsOf( asked ).ticks[0].checked === true );
+	w.press( T('blocks/remove/yes') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/block-remove' } );
+
+	check( 'the answer sends the block with the hard flag and the tick, on the stamp the screen read', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', key : 'used-one', hard : true, maintenance : true } ) );
+}
+
+{
+	// Edit opens the sheet of the block in the editor of the Builder: the address names the block, the host is the level of the lab with the class of a hosted editor, and the adapter
+	// makes the requests of the editor the actions of the area
+	const w = world();
+	const sheet = element('div');
+	const known = w.h.doc.getElementById;
+	const opened = [];
+	const state = { locale : 'en_US', extra : {} };
+
+	sheet.id = 'theme-lab-sheet';
+	w.h.doc.getElementById = function( id ) { return id === 'theme-lab-sheet' ? sheet : known( id ) };
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.h.Nino.admin.builder = { editor : { open : function( adapter, response ) { opened.push( { adapter : adapter, response : response } ); return true }, close : function() {}, state : function() { return state } } };
+	w.open( BLOCKS(), [ 'blocks' ] );
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-edit-used-one' } )[0], 'click' );
+
+	const asked = w.requests.find( function( r ) { return r.action === 'theme-lab/block-open' } );
+
+	check( 'Edit asks the server for the sheet of the block, in the language of the work, and the address of the panel names the block', asked !== undefined && JSON.stringify( asked.payload ) === JSON.stringify( { key : 'used-one', locale : 'en_US' } ) && w.h.router.current().parts.join('/') === 'blocks/used-one' );
+	check( '...the host is the level of the lab and carries the class of a hosted editor', sheet.classList.contains('builder-hosted') === true );
+	w.reply( 'theme-lab/block-open', 200, { key : 'used-one', side : 'page', stamp : 'stamp-1', name : { en_US : 'Name of used-one' }, template : 'page-home', contentLocale : 'en_US', tree : [] } );
+
+	const adapter = opened[0]?.adapter;
+
+	check( 'the editor is opened with an adapter of the lab: the panel theme-lab, the level theme-lab-sheet, the sources of a block, the key as its code, the name of the block, and no uploads of its own',
+		adapter !== undefined && adapter.panel === 'theme-lab' && adapter.level === 'theme-lab-sheet' && adapter.sources === 'block' && adapter.code === 'used-one' && adapter.name === 'Name of used-one' && adapter.template === 'page-home' && adapter.uploads === false && adapter.frameBlock === false );
+	check( '...its requests are the actions of the area: save is block-save, with the key and the language of the sheet', ( function() {
+
+		adapter.call( 'save', Object.assign( adapter.base(), { base : 'stamp-1' } ), function() {} );
+
+		const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/block-save' } );
+
+		return sent !== undefined && sent.payload.key === 'used-one' && sent.payload.locale === 'en_US' && sent.payload.base === 'stamp-1';
+	} )() );
+	check( '...the address of a step of the sheet is the lab\'s: #theme-lab/blocks, and the way back is the list of the blocks', adapter.href( [ 'blocks', 'x' ] ).indexOf( 'theme-lab' ) !== -1 && JSON.stringify( adapter.back().parts ) === JSON.stringify( [ 'blocks' ] ) );
+	check( '...what the editor keeps beside its tree goes with a save: the details of the block and the pictures chosen for its places', ( function() {
+
+		state.extra = { details : { names : { en_US : 'X' } }, ownChosen : { picture : 'abc.png' } };
+
+		const body = { key : 'used-one' };
+
+		adapter.out( 'save', body );
+
+		return JSON.stringify( body.details ) === JSON.stringify( { names : { en_US : 'X' } } ) && JSON.stringify( body.own ) === JSON.stringify( { picture : 'abc.png' } );
+	} )() );
+}
+
+{
+	// A draft that stands waits first: no dialog of the area is opened over unsaved input
+	const w = world();
+
+	w.open( BLOCKS(), [ 'blocks' ] );
+	w.h.admin['theme-lab'].model.state.files['theme.css'] = 'x { }';
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-remove-top-bar' } )[0], 'click' );
+	check( 'where a draft stands the area says to wait and opens no dialog', w.dialog() === null && none( w, 'theme-lab/block-remove' ) );
 }
 
 // --- F. the words --------------------------------------------------------------------------------------------------------------

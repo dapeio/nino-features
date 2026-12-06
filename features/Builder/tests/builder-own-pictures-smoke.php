@@ -8,6 +8,7 @@ declare(strict_types=1);
  *															A. the tile of a block draws its own picture, for the one who may put the block in
  *															B. a block that is put in has the picture in the draft, owns it after the save, and the block of the library may go
  *															C. what may not come of it: bytes of a request, a picture of a kind the kernel does not take, a step that does not design, a file left behind
+ *															D. a block of the working theme and a block in the making have pictures put aside as a block of the project has; a block of a feature has none
  *
  *	Usage: php features/Builder/tests/builder-own-pictures-smoke.php
  *				 NINO_ROOT=../nino php features/Builder/tests/builder-own-pictures-smoke.php
@@ -18,6 +19,7 @@ defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname(
 require $root. '/tests/harness.php';
 
 use Nino\Modules\Builder\Library;
+use Nino\Modules\Builder\Staged;
 use Nino\Modules\Builder\Store;
 
 function ownCall( array &$appData, string $action, array $data = [] ): array {
@@ -341,5 +343,41 @@ $staged = $thrown['staged'];
 
 check( 'a draft that is thrown away leaves no file of its own pictures: the files of the draft are gone after it, and the picture that the page has been given is not',
 	$unstaged === 200 && $staged !== [] && array_filter( $staged, static fn( string $file ): bool => \Nino\Images::read( $site, $file ) !== false ) === [] && \Nino\Images::read( $site, $got ) !== false );
+
+echo "\nD. A block of the working theme\n";
+
+// The working theme's blocks are listed by the kernel with the origin theme: the folder is given by the hook the feature Theme answers, here by one of the test
+$themeFolder = $sandbox. '/theme-blocks';
+@mkdir( $themeFolder. '/theme-pic/text', 0755, true );
+file_put_contents( $themeFolder. '/theme-pic/block.json', (string) file_get_contents( $sandbox. '/private/blocks/'. $keys['plain']. '/block.json' ) );
+file_put_contents( $themeFolder. '/theme-pic/block.tpl', str_replace( 'id="'. $keys['plain']. '"', 'id="theme-pic"', (string) file_get_contents( $sandbox. '/private/blocks/'. $keys['plain']. '/block.tpl' ) ) );
+
+foreach( [ 'de_DE', 'en_US' ] as $locale )
+	copy( $sandbox. '/private/blocks/'. $keys['plain']. '/text/'. $locale. '.json', $themeFolder. '/theme-pic/text/'. $locale. '.json' );
+
+\Nino\Callbacks::registerCallback( $site, \Nino\Blocks::HOOK, static function( array &$appData, array $roots ) use ( $themeFolder ): array {
+	return array_merge( $roots, [ [ 'dir' => $themeFolder, 'origin' => 'theme', 'label' => 'Theme', 'first' => true ] ] );
+} );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+ninoUser( $site, 'designer-theme@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+
+$upload = static function() use ( $png ): void {
+
+	$path = (string) tempnam( sys_get_temp_dir(), 'nino-up-' );
+	file_put_contents( $path, $png );
+	$_FILES['file'] = [ 'name' => 'a.png', 'type' => 'image/png', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => strlen( $png ) ];
+};
+$upload();
+[ $themeStatus, $themePut ] = ownCall( $site, 'builder/picture', [ 'key' => 'theme-pic', 'name' => 'picture' ] );
+$upload();
+[ $makingStatus, $makingPut ] = ownCall( $site, 'builder/picture', [ 'key' => 'in-the-making', 'name' => 'picture' ] );
+$upload();
+[ $featureStatus, $featurePut ] = ownCall( $site, 'builder/picture', [ 'key' => 'hero-full', 'name' => 'picture' ] );
+
+check( 'the kernel lists the block of the hook with the origin theme', ( \Nino\Blocks::all( $site )['theme-pic']['origin'] ?? '' ) === 'theme' );
+check( 'a picture for the place of a block of the working theme is put aside: 200, the name of the file, which the block holds', $themeStatus === 200 && preg_match( Staged::TOKEN, (string) ( $themePut['file'] ?? '' ) ) === 1 && Staged::holds( 'theme-pic', (string) $themePut['file'] ) === true );
+check( 'a block in the making - no block of the kernel has the key - has its pictures put aside as well: 200', $makingStatus === 200 && Staged::holds( 'in-the-making', (string) ( $makingPut['file'] ?? '' ) ) === true );
+check( 'a block of a feature is none of them: 404 with the code builder_stage_unknown, and no file is put aside', $featureStatus === 404 && ( $featurePut['code'] ?? '' ) === 'builder_stage_unknown' && isset( $featurePut['file'] ) === false );
 
 ninoDone( $site );

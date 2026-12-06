@@ -767,8 +767,8 @@ namespace Nino\Modules {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$files				As write() takes them: path => the new bytes of the file, or null to remove it
 		 *	@param		string		$stamp				As current() or stamp() answered it
-		 *	@param		string		$occasion			What the state is for, a word the panel Theme has words for: remove-look, remove-part, take-part
-		 *	@param		string		$detail				What belongs to it: component.look for a look, the group for a part
+		 *	@param		string		$occasion			What the state is for, a word the panel Theme has words for: remove-look, remove-block, remove-part, take-part
+		 *	@param		string		$detail				What belongs to it: component.look for a look, the key for a block, the group for a part
 		 *	@param		bool			$maintenance	As activate() takes it
 		 *
 		 *	@return 	array											As write() answers it, and 'state' => the name of the state that was saved, '' for none; 'maintenance' => null where it was not asked for, else whether the mode is on

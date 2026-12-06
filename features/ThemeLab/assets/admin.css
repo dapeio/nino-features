@@ -199,3 +199,47 @@
 	display: grid;
 	gap: var(--nino-admin-space-1);
 }
+
+/* The area Blocks: the blocks of the working theme by their side, each with its name, key, category, the places that name it and the buttons that work on it */
+#theme-lab-list .theme-lab-blocks-area {
+	display: grid;
+	gap: var(--nino-admin-space-4);
+}
+
+#theme-lab-list .theme-lab-blocks-side {
+	display: grid;
+	gap: var(--nino-admin-space-2);
+}
+
+#theme-lab-list .theme-lab-block {
+	display: grid;
+	gap: var(--nino-admin-space-2);
+	padding-bottom: var(--nino-admin-space-3);
+	border-bottom: 1px solid var(--editor-border);
+}
+
+#theme-lab-list .theme-lab-block-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--nino-admin-space-2) var(--nino-admin-space-3);
+}
+
+#theme-lab-list .theme-lab-block-key,
+#theme-lab-list .theme-lab-block-category {
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
+#theme-lab-list .theme-lab-block-used,
+#theme-lab-list .theme-lab-block-hides,
+#theme-lab-list .theme-lab-block-state {
+	margin: 0;
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
+/* The level of the editor of the Builder beside the lab: it is the screen while a block is edited */
+#theme-lab-sheet {
+	min-height: 0;
+}

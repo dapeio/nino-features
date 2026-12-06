@@ -147,8 +147,8 @@ check( 'the right of the panel is /_admin/theme-lab/manage, the address of the p
 $appData = $project( false );
 $sandbox = ninoSandboxDir( $appData );
 $panel = \Nino\Admin\Admin::panels( $appData )['theme-lab'] ?? [];
-check( 'the panel is in the registry with the right of its own, and it has the twelve actions and no other', ( $panel['perm'] ?? '' ) === ThemeLab::PERM
-	&& array_keys( \Nino\Modules\ThemeLab\Admin::actions() ) === [ 'theme-lab/list', 'theme-lab/preview', 'theme-lab/save', 'theme-lab/css', 'theme-lab/picture', 'theme-lab/keep', 'theme-lab/download', 'theme-lab/remove', 'theme-lab/remove-part', 'theme-lab/sources', 'theme-lab/source', 'theme-lab/take' ] );
+check( 'the panel is in the registry with the right of its own, and it has the twenty-two actions and no other', ( $panel['perm'] ?? '' ) === ThemeLab::PERM
+	&& array_keys( \Nino\Modules\ThemeLab\Admin::actions() ) === [ 'theme-lab/list', 'theme-lab/preview', 'theme-lab/save', 'theme-lab/css', 'theme-lab/picture', 'theme-lab/keep', 'theme-lab/download', 'theme-lab/remove', 'theme-lab/remove-part', 'theme-lab/sources', 'theme-lab/source', 'theme-lab/take', 'theme-lab/block-list', 'theme-lab/block-make', 'theme-lab/block-open', 'theme-lab/block-preview', 'theme-lab/block-save', 'theme-lab/block-offer', 'theme-lab/block-notation', 'theme-lab/block-keys', 'theme-lab/block-rename', 'theme-lab/block-remove' ] );
 check( 'the project is a theme website with the delivered theme as its working theme, and the features started without a warning', Theme::isTheme( $appData ) === true && ( Theme::current( $appData )['theme']['key'] ?? '' ) === 'nino' && ninoWarnings() === [] );
 
 // The words of a refusal: every code the panel says is a sentence of both languages, and no sentence is left without a code. The codes are the ones the sections below got from the real actions
@@ -157,6 +157,8 @@ $said = [];
 
 echo "\nB. The list\n";
 
+// The kernel keeps the register of the blocks as a cache file the first time it is asked for: a site that is in use has it, and looking is no write
+\Nino\Blocks::all( $appData );
 $before = labTree( $sandbox );
 [ $status, $list ] = labCall( $appData, 'list' );
 check( 'the list says the website is a theme website and names the working theme: key, name in the language of the session (the native one, German), version', $status === 200 && $list['website'] === true && $list['theme'] === [ 'key' => 'nino', 'name' => 'Nino', 'version' => '1.0.0' ] );
@@ -1809,13 +1811,16 @@ sort( $codes );
 check( 'the refusals the sections above got are the thirty-seven of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_drawn', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_hard', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_part', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_part_css', 'theme-lab_part_page', 'theme-lab_path',
 	'theme-lab_picture_decode', 'theme-lab_picture_empty', 'theme-lab_picture_fit', 'theme-lab_picture_moving', 'theme-lab_picture_type', 'theme-lab_picture_webp', 'theme-lab_refused', 'theme-lab_standard', 'theme-lab_take_hard', 'theme-lab_take_missing', 'theme-lab_take_path', 'theme-lab_taken', 'theme-lab_token', 'theme-lab_used', 'theme-lab_value' ] );
 
+// The refusals of the area Blocks are said and held to their words by theme-lab-blocks-smoke.php
+$ofBlocks = static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/error/theme-lab_block_' ) === true || $key === '[[/_admin/error/blocks_changed]]';
+
 foreach( [ 'en_US', 'de_DE' ] as $locale ) {
-	$errors = array_values( array_filter( $sentences[$locale], static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/error/' ) === true ) );
+	$errors = array_values( array_filter( $sentences[$locale], static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/error/' ) === true && $ofBlocks( $key ) === false ) );
 	sort( $errors );
 	check( 'the words of '. $locale. ' have a sentence for each code and for no other', $errors === array_map( static fn( string $code ): string => '[[/_admin/error/'. $code. ']]', $codes ) );
 }
 
-check( 'both languages have the same keys, and every key is of the panel or an error of it', $sentences['en_US'] === $sentences['de_DE'] && array_filter( $sentences['en_US'], static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/theme-lab/' ) === false && str_starts_with( $key, '[[/_admin/error/theme-lab_' ) === false ) === [] );
+check( 'both languages have the same keys, and every key is of the panel or an error of it', $sentences['en_US'] === $sentences['de_DE'] && array_filter( $sentences['en_US'], static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/theme-lab/' ) === false && str_starts_with( $key, '[[/_admin/error/theme-lab_' ) === false && $key !== '[[/_admin/error/blocks_changed]]' ) === [] );
 
 echo "\nK. The script\n";
 
