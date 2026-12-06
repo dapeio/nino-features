@@ -48,6 +48,7 @@ return [
 	// The preview: its name, what it shows besides the pages of the project, and the draft that went with it
 	'[[/_admin/theme-lab/preview/title]]'	=> 'Preview of the website',
 	'[[/_admin/theme-lab/preview/demo]]'	=> 'Demo: %s',
+	'[[/_admin/theme-lab/preview/portal]]'	=> 'Client portal: %s',
 	'[[/_admin/theme-lab/changed]]'	=> 'The working theme was changed meanwhile.',
 	'[[/_admin/theme-lab/changed/reload]]'	=> 'Your draft was made on the theme before. Overwrite lays it over the theme as it is; Reload reads the theme and gives the draft up.',
 	'[[/_admin/theme-lab/adopted]]'	=> 'The draft is laid over the working theme as it is.',

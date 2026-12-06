@@ -78,7 +78,7 @@ return [
 
 	// The maintenance mode, which a hard change can switch on and which stays on until somebody ends it
 	'[[/_admin/theme/maintenance/label]]'	=> 'Website solange in den Wartungsmodus',
-	'[[/_admin/theme/maintenance/help]]'	=> 'Besucher sehen die Wartungsseite, bis Du den Wartungsmodus ausschaltest, hier oder im Panel Wartung. Ein angemeldetes Konto sieht die Website wie sonst.',
+	'[[/_admin/theme/maintenance/help]]'	=> 'Besucher sehen die Wartungsseite, bis Du den Wartungsmodus ausschaltest, hier oder im Panel Wartung. Ein angemeldetes Konto sieht die Website wie sonst. Die Rechtstexte und die Anmeldung bleiben erreichbar, ebenso das Portal der Kunden und das CRM, wo sie installiert sind.',
 	'[[/_admin/theme/maintenance/on]]'	=> 'Die Website zeigt Besuchern die Wartungsseite.',
 	'[[/_admin/theme/maintenance/off]]'	=> 'Wartungsmodus ausschalten',
 	'[[/_admin/theme/maintenance/ended]]'	=> 'Der Wartungsmodus ist aus.',

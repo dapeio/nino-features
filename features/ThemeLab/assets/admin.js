@@ -206,11 +206,14 @@
 		return dir+ ( kind === 'page:' && /^\/(?![\/\\])/.test( value ) === true ? value : '/' )+ '?'+ query;
 	};
 
-	// What the preview may show: the pages of the project, then the demo of each group that has one
+	// What the preview may show: the pages of the project - the pages of the client portal last and marked - then the demo of each group that has one
 	const shows = function( data ) {
 
 		const pages = data.pages.map( function( page ) {
-			return { value : 'page:'+ page.path, label : page.title === '' ? page.path : page.title+ ' ('+ page.path+ ')' };
+
+			const label = page.title === '' ? page.path : page.title+ ' ('+ page.path+ ')';
+
+			return { value : 'page:'+ page.path, label : page.portal === true ? word( 'preview/portal', label ) : label };
 		} );
 
 		return pages.concat( data.demos.map( function( demo ) {
@@ -2159,6 +2162,12 @@
 					// A write on the same stamp is out: its answer decides - a refusal of it is the toast and the read of the panel, and the question would be about a draft that is gone
 					if( S.writes > 0 || F.downloading === true )
 						return;
+
+					// No draft, nothing to overwrite or to give up: the screen reads the theme anew and says so, and asks nothing
+					if( isDirty() === false ) {
+						moved();
+						return;
+					}
 
 					// A question that stands while the screen is drawn anew - a save was refused meanwhile and the panel was read a second time - is about a draft that is gone: it does nothing
 					const asked = S.gen;

@@ -48,6 +48,7 @@ return [
 	// The preview: its name, what it shows besides the pages of the project, and the draft that went with it
 	'[[/_admin/theme-lab/preview/title]]'	=> 'Vorschau der Website',
 	'[[/_admin/theme-lab/preview/demo]]'	=> 'Schaustück: %s',
+	'[[/_admin/theme-lab/preview/portal]]'	=> 'Kundenportal: %s',
 	'[[/_admin/theme-lab/changed]]'	=> 'Das Arbeits-Theme wurde inzwischen geändert.',
 	'[[/_admin/theme-lab/changed/reload]]'	=> 'Der Entwurf wurde am Theme davor gemacht. Überschreiben legt ihn über das Theme, wie es ist; Neu laden liest das Theme und gibt den Entwurf auf.',
 	'[[/_admin/theme-lab/adopted]]'	=> 'Der Entwurf liegt jetzt über dem Arbeits-Theme, wie es ist.',

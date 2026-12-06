@@ -155,6 +155,35 @@ check( 'the groups with a demo are listed with their name, in the order they wer
 	&& array_filter( $list['demos'], static fn( array $demo ): bool => array_keys( $demo ) !== [ 'key', 'label' ] || $demo['label'] === '' ) === [] && str_contains( (string) json_encode( $list ), substr( (string) json_encode( $groups[$withDemo[0]]['demo'] ), 1, -1 ) ) === false );
 check( 'looking changed nothing on the disk of the project, and made no draft', labTree( $sandbox ) === $before && is_dir( $sandbox. '/private/data/.preview' ) === false && ninoWarnings() === [] );
 
+// The pages of the client portal - the routes of the install unit of crm-portal, read from its manifest - come last and marked; at the limit of the list they go first. The routes
+// are the ones of the unit: one stands where the project has it, among the others, and the others are written after it
+$portalUnit = \Nino\Features::get( $appData, 'crm-portal' );
+$portalRoutes = array_keys( (array) ( \Nino\Features::readUnitManifest( (string) ( $portalUnit['dir'] ?? '' ). '/install' )['routes'] ?? [] ) );
+$routesBefore = $appData['/nino/http/routes'];
+$themePages = array_column( ThemeLab::pages( $appData ), 'path' );
+$appData['/nino/http/routes'] = [ 'GET://portal' => [ 'uri' => '/portal', 'body' => '[template /templates/page-portal]' ], 'GET://portal/projects' => [ 'uri' => '/portal/projects', 'locale' => 'en_US', 'body' => '[template /templates/page-portal-projects]' ] ]
+	+ $routesBefore + [ 'GET://zz-late' => [ 'uri' => '/zz-late', 'body' => 'late' ] ];
+$withPortal = ThemeLab::pages( $appData );
+check( 'the unit of the portal names its pages: the fixture routes below are two of them, so they are the portal\'s', in_array( 'GET://portal', $portalRoutes, true ) === true && in_array( 'GET://portal/projects', $portalRoutes, true ) === true );
+check( 'the pages of the portal come last, in the order of the routes, each marked portal; every other page is as it is without them, in its place and with no mark', array_column( $withPortal, 'path' ) === array_merge( $themePages, [ '/zz-late', '/portal', '/portal/projects' ] )
+	&& array_column( array_slice( $withPortal, -2 ), 'portal' ) === [ true, true ] && array_filter( array_slice( $withPortal, 0, -2 ), static fn( array $page ): bool => array_keys( $page ) !== [ 'path', 'title' ] ) === [] );
+[ $status, $listed ] = labCall( $appData, 'list' );
+check( 'the list of the panel says portal => true for them and nothing for the others', $status === 200 && array_column( array_filter( $listed['pages'], static fn( array $page ): bool => isset( $page['portal'] ) ), 'path' ) === [ '/portal', '/portal/projects' ]
+	&& array_filter( $listed['pages'], static fn( array $page ): bool => isset( $page['portal'] ) === false && array_keys( $page ) !== [ 'path', 'title' ] ) === [] );
+
+$others = [];
+for( $number = count( $themePages ) + 1; $number < ThemeLab::PAGES; $number++ )
+	$others['GET://zz-fill-'. $number] = [ 'uri' => '/zz-fill-'. $number, 'body' => 'fill' ];
+$appData['/nino/http/routes'] = [ 'GET://portal' => [ 'uri' => '/portal', 'body' => '[template /templates/page-portal]' ], 'GET://portal/projects' => [ 'uri' => '/portal/projects', 'locale' => 'en_US', 'body' => '[template /templates/page-portal-projects]' ] ]
+	+ $routesBefore + $others;
+$atLimit = array_column( ThemeLab::pages( $appData ), 'path' );
+check( 'one place left at the limit: the first page of the portal takes it, the second is dropped', count( $atLimit ) === ThemeLab::PAGES && array_slice( $atLimit, -1 ) === [ '/portal' ] && in_array( '/portal/projects', $atLimit, true ) === false );
+$appData['/nino/http/routes'] = [ 'GET://portal' => [ 'uri' => '/portal', 'body' => '[template /templates/page-portal]' ] ] + $routesBefore + $others + [ 'GET://zz-last' => [ 'uri' => '/zz-last', 'body' => 'last' ] ];
+$full = array_column( ThemeLab::pages( $appData ), 'path' );
+check( 'a list that the pages of the theme fill takes none of the portal and keeps every page of the theme, in the order of the routes', count( $full ) === ThemeLab::PAGES && in_array( '/portal', $full, true ) === false
+	&& $full === array_slice( array_merge( $themePages, array_map( static fn( string $key ): string => substr( $key, 5 ), array_keys( $others ) ), [ '/zz-last' ] ), 0, ThemeLab::PAGES ) );
+$appData['/nino/http/routes'] = $routesBefore;
+
 echo "\nC. The draft\n";
 
 $demoKey = $withDemo[0];

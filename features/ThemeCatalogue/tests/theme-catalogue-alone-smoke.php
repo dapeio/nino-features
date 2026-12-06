@@ -153,6 +153,20 @@ function aloneBoot( string $sandbox, string $locale ): array {
 	return $appData;
 }
 
+/**
+ *	Every file below the folders put into the past: the visits that settle a project write theme.css a second ahead (the compiler) and brand.css in the current second, so that
+ *	the bundle holds files that are too young to be trusted and is built once more when that second has passed (\Nino\Modules\Assets) - the stylesheet's ?v= changes once, with
+ *	the same content. What is old stays as it is, and the next visit builds the bundle that stays
+ */
+function aloneBackdate( array $folders ): void {
+
+	foreach( $folders as $folder )
+		if( is_dir( $folder ) === true )
+			foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $folder, \FilesystemIterator::SKIP_DOTS ) ) as $file )
+				if( $file->isFile() === true )
+					touch( $file->getPathname(), time() - 10 );
+}
+
 /** A visitor's request of the project: [ status, body ] */
 function aloneVisit( string $sandbox, string $locale, string $uri ): array {
 
@@ -265,14 +279,22 @@ foreach( [ 'basis', 'design', 'theme', 'theme-catalogue' ] as $key )
 aloneRestart( $app );
 ninoUser( $app, 'maker@example.com', [ ThemeCatalogue::PERM, Theme::PERM ] );
 
-// The first visits settle what a first visit settles (the bundle, the stylesheet of the theme); the measure is the one after
+// The first visits settle what a first visit settles (the bundle, the stylesheet of the theme); then the files they wrote and the features copy are put into the past, so that the
+// bundle is built once more where it has to be, and the measure is the visit after the second one
 $cases = [];
 
 foreach( [ 'de_DE', 'en_US' ] as $locale )
 	foreach( [ '/', '/contact', '/404' ] as $uri ) {
 		aloneVisit( $dir, $locale, $uri );
-		$cases[$locale. ' '. $uri] = aloneVisit( $dir, $locale, $uri );
+		$cases[$locale. ' '. $uri] = null;
 	}
+
+aloneBackdate( [ $dir. '/private/assets', $dir. '/public/.cache', $features ] );
+
+foreach( array_keys( $cases ) as $label ) {
+	aloneVisit( $dir, explode( ' ', $label )[0], explode( ' ', $label )[1] );
+	$cases[$label] = aloneVisit( $dir, explode( ' ', $label )[0], explode( ' ', $label )[1] );
+}
 
 $before = aloneTree( $dir );
 check( 'the website is a theme website and its pages are there: the home page and the contact page answer 200 and the other 404', Theme::isTheme( $app ) === true && ( function() use ( $cases ): bool {

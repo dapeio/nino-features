@@ -78,7 +78,7 @@ return [
 
 	// The maintenance mode, which a hard change can switch on and which stays on until somebody ends it
 	'[[/_admin/theme/maintenance/label]]'	=> 'Maintenance mode for the website meanwhile',
-	'[[/_admin/theme/maintenance/help]]'	=> 'Visitors see the maintenance page until you switch the maintenance mode off, here or in the Maintenance panel. A signed-in account sees the website as usual.',
+	'[[/_admin/theme/maintenance/help]]'	=> 'Visitors see the maintenance page until you switch the maintenance mode off, here or in the Maintenance panel. A signed-in account sees the website as usual. The legal pages and the sign-in stay open, and so do the client portal and the CRM where they are installed.',
 	'[[/_admin/theme/maintenance/on]]'	=> 'The website shows its visitors the maintenance page.',
 	'[[/_admin/theme/maintenance/off]]'	=> 'Switch maintenance mode off',
 	'[[/_admin/theme/maintenance/ended]]'	=> 'The maintenance mode is off.',

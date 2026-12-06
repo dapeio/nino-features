@@ -40,8 +40,9 @@ namespace Nino\Modules {
 		public const string DEMO = 'nino-demo';
 		private const string TEMPLATES = '/features/ThemeLab/templates';
 
-		// The most pages the preview offers
+		// The most pages the preview offers, and the feature whose pages come last in the list
 		public const int PAGES = 60;
+		private const string PORTAL = 'crm-portal';
 
 		// The name of the part of the page: its tokens are the kernel's, and it is no group of the register
 		public const string PAGE = 'page';
@@ -146,21 +147,40 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	The pages of the site the preview may show: the paths of the routes that answer html, as the kernel lists them
+		 *	The pages of the site the preview may show: the paths of the routes that answer html, as the kernel lists them - the legal pages and the sign-in among them, whatever the
+		 *	maintenance mode says of them. The pages of the client portal (the routes of the install unit of the feature crm-portal, where it is installed) come last, each marked
+		 *	'portal' => true: they are drawn with the portal's own header and footer and use the parts of the theme only in part; where the list reaches PAGES, they are the ones that go
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											[ [ 'path' => ..., 'title' => ... ], ... ], at most PAGES
+		 *	@return 	array											[ [ 'path' => ..., 'title' => ... ], ... ] at most PAGES, a page of the portal with 'portal' => true as well
 		 */
 		public static function pages( array &$appData ): array {
 
+			$portal = [];
+			$unit = \Nino\Features::get( $appData, self::PORTAL );
+
+			if( $unit !== null )
+				foreach( \Nino\Http::pages( (array) ( \Nino\Features::readUnitManifest( $unit['dir']. '/install' )['routes'] ?? [] ) ) as $page )
+					$portal[$page['path']] = true;
+
 			$pages = [];
+			$last = [];
 
 			foreach( \Nino\Http::pages( (array) ( $appData['/nino/http/routes'] ?? [] ) ) as $page )
-				if( $page['html'] === true && $page['wildcard'] === false && $page['status'] < 400 && isset( $pages[$page['path']] ) === false )
-					$pages[$page['path']] = [ 'path' => $page['path'], 'title' => trim( \Nino\Html::renderTextfill( $appData, '/_nino/webpage'. $page['uri']. '/title' ) ) ];
+				if( $page['html'] === true && $page['wildcard'] === false && $page['status'] < 400 && isset( $pages[$page['path']] ) === false && isset( $last[$page['path']] ) === false ) {
 
-			return array_slice( array_values( $pages ), 0, self::PAGES );
+					$row = [ 'path' => $page['path'], 'title' => trim( \Nino\Html::renderTextfill( $appData, '/_nino/webpage'. $page['uri']. '/title' ) ) ];
+
+					if( isset( $portal[$page['path']] ) === true )
+						$last[$page['path']] = $row + [ 'portal' => true ];
+					else
+						$pages[$page['path']] = $row;
+				}
+
+			$pages = array_slice( array_values( $pages ), 0, self::PAGES );
+
+			return array_merge( $pages, array_slice( array_values( $last ), 0, self::PAGES - count( $pages ) ) );
 		}
 
 		/**

@@ -102,7 +102,7 @@ namespace Nino\Modules\ThemeLab {
 					'name'		=> self::_shown( is_array( $theme ) === true ? \Nino\Features::localized( $theme['name'] ?? '', $locale ) : '' ),
 					'version'	=> self::_shown( is_array( $theme ) === true ? $theme['version'] ?? '' : '', 32 ),
 				],
-				'pages'		=> array_map( static fn( array $page ): array => [ 'path' => $page['path'], 'title' => self::_shown( $page['title'] ) ], $website === true ? Feature::pages( $appData ) : [] ),
+				'pages'		=> array_map( static fn( array $page ): array => [ 'path' => $page['path'], 'title' => self::_shown( $page['title'] ) ] + ( isset( $page['portal'] ) === true ? [ 'portal' => true ] : [] ), $website === true ? Feature::pages( $appData ) : [] ),
 				'demos'		=> array_map( static fn( array $demo ): array => [ 'key' => $demo['key'], 'label' => self::_shown( $demo['label'] ) ], $website === true ? Feature::demos( $appData, $locale ) : [] ),
 				'tokens'	=> $website === true ? Feature::tokens( $appData, $locale ) : [],
 				'cssSet'	=> $website === true ? Feature::cssSet( $appData ) : [],

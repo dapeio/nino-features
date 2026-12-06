@@ -970,6 +970,25 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 }
 
 {
+	// A conflict with no draft: there is nothing to overwrite or to give up, so the question is not asked and the panel reads the theme anew
+	const w = world();
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+	w.requests.length = 0;
+
+	const told = [];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	w.h.admin['theme-lab'].model.state.loop.flush();
+	w.reply( 'theme-lab/preview', 409, { code : 'theme-lab_changed' } );
+	check( 'a theme that moved while there is no draft asks no question: the panel says so and reads the theme anew', w.dialog() === null && told.indexOf( T('changed') ) !== -1 && w.requests.length === 1 && w.requests[0].action === 'theme-lab/list' );
+	w.reply( 'theme-lab/list', 200, FULL( { stamp : 'stamp-6' } ) );
+	check( 'the screen has the theme as it is, and the draft stands for nothing', w.dialog() === null && w.h.admin['theme-lab'].model.state.stamp === 'stamp-6' && told.indexOf( T('adopted') ) === -1 );
+}
+
+{
 	// The title of the context bar follows the name the theme was saved with
 	const w = world();
 

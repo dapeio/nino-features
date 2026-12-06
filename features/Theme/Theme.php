@@ -379,7 +379,7 @@ namespace Nino\Modules {
 		 *	of the theme - which is added to the bundle first where the project has none yet, so that a draft shows before the first build. The public bundle is not touched.
 		 *	A draft that is no theme draws the site as it is
 		 *
-		 *	The bundle's shortcode hands this callback its template and what the callback answers stays the template for the rest of the process. So the plain link is kept, and
+		 *	The bundle's shortcode hands this callback its template and the name of the bundle, and what the callback answers stays the template for the rest of the process. So the plain link is kept, and
 		 *	given back to a request that holds no draft. A template that is neither the plain link nor this feature's own style element was made by another feature for a draft
 		 *	of its own: it is left as it is
 		 *

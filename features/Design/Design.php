@@ -170,7 +170,7 @@ namespace Nino\Modules {
 		 *	place of the stylesheet of the brand - which is added to the bundle first where the project has none yet, so that a draft shows before the
 		 *	first save - or, for a draft of the own css, in the place of the stylesheet of the project. The public bundle is not touched
 		 *
-		 *	The bundle's shortcode hands this callback its template and what the callback answers stays the template for the rest of the process.
+		 *	The bundle's shortcode hands this callback its template and the name of the bundle, and what the callback answers stays the template for the rest of the process.
 		 *	So the plain link is kept, and given back to a request that holds no draft. A template that is neither the plain link nor this feature's own
 		 *	style element was made by another feature for a draft of its own: it is left as it is
 		 *
