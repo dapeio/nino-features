@@ -9,9 +9,23 @@ return [
 	],
 	// What the Description tab shows: all six sections, the empty ones too
 	'manual'			=> [
-		'shortcodes' => [],
-		'markup' => [],
+		'shortcodes' => [
+			'crm-files-upload' => [
+				'en_US' => 'The page where a customer sends files: the form of Files for the upload folder of the client, and under it the files the member may list; entered only while the portal is on.',
+				'de_DE' => 'Die Seite, auf der ein Kunde Dateien sendet: das Formular von Dateien für den Upload-Ordner und darunter die Dateien, die das Mitglied listen darf; nur eingetragen, solange das Portal an ist.',
+			],
+		],
+		'markup' => [
+			'[[form]], [[list]], [[rows]], [[name]], [[size]], [[date]], [[view]], [[download]], [[new]]' => [
+				'en_US' => 'The places in the templates crm-files-portal/*.tpl of the project that draw the page of the uploads, filled in one pass and escaped; the words in them are texts of the project.',
+				'de_DE' => 'Die Plätze in den Vorlagen crm-files-portal/*.tpl des Projekts, die die Seite der Uploads zeichnen, in einem Durchgang und maskiert gefüllt; die Worte darin sind Texte des Projekts.',
+			],
+		],
 		'routes' => [
+			'/portal/upload' => [
+				'en_US' => 'The page of the portal where a customer sends files and sees what is in the folder; a link for a customer to a file of that folder leads here with ?file=.',
+				'de_DE' => 'Die Seite des Portals, auf der ein Kunde Dateien sendet und sieht, was im Ordner liegt; ein Link für einen Kunden zu einer Datei dieses Ordners führt hierher mit ?file=.',
+			],
 			'/crm/files.zip' => [
 				'en_US' => 'The files that ?ids= names, as one ZIP of the folders of the clients, for the owner with the permissions of the CRM and of Files; the ZIP lives for the length of the request.',
 				'de_DE' => 'Die Dateien, die ?ids= nennt, als ein ZIP der Ordner der Kunden, für den Inhaber mit den Rechten des CRM und der Dateien; das ZIP lebt so lange wie die Anfrage.',
@@ -61,8 +75,8 @@ return [
 				'de_DE' => 'Antwortet für Dateien unter der Sperre seines Index, ob eine Datei oder ein Ordner eines Kunden gehalten wird, und fragt dazu die Hörer des Hakens der Pakete oben.',
 			],
 			'/files/folder-allowed' => [
-				'en_US' => 'Answers for Files whether a member may know of a folder: a folder that no project of the client opens, or that is being closed, is not listed, not read, not uploaded into and not mailed about.',
-				'de_DE' => 'Antwortet für Dateien, ob ein Mitglied von einem Ordner wissen darf: Ein Ordner, den kein Projekt des Kunden öffnet oder der geschlossen wird, wird nicht gelistet, gelesen, beschickt oder erwähnt.',
+				'en_US' => 'Answers for Files whether a member may know of a folder: one that no project of the client opens or that is being closed is not listed, read or uploaded into, nor is any with a gate step pending.',
+				'de_DE' => 'Antwortet für Dateien, ob ein Mitglied einen Ordner kennen darf: Einer, den kein Projekt öffnet oder der geschlossen wird, wird nicht gelistet, gelesen oder beschickt, so auch bei offenem Schritt.',
 			],
 			'/crm/files/rows' => [
 				'en_US' => 'Asked once for the whole list of files a screen draws; a package answers with a small value for each file it adds something to.',
@@ -72,9 +86,13 @@ return [
 				'en_US' => 'Asked for the page of the portal a link for a customer to a file leads to.',
 				'de_DE' => 'Wird nach der Seite des Portals gefragt, zu der ein Link für einen Kunden zu einer Datei führt.',
 			],
+			'/files/granted' => [
+				'en_US' => 'Gives a guest of a project that is released to the client of the account read access to the visible final files of the project\'s folder; entered only while the portal is on.',
+				'de_DE' => 'Gibt einem Gast eines Projekts, das dem Kunden des Kontos freigegeben ist, Lesezugriff auf die sichtbaren Final-Dateien im Ordner des Projekts; nur eingetragen, solange das Portal an ist.',
+			],
 			'/files/allowed' => [
-				'en_US' => 'Narrows what a member of a client has: without the download of the project the files are played and shown but not saved, and a project whose offer waits for the order gives no file.',
-				'de_DE' => 'Engt ein, was ein Mitglied eines Kunden hat: ohne Download des Projekts werden Dateien nur abgespielt und gezeigt, und ein Projekt, dessen Angebot auf die Bestellung wartet, gibt keine Datei.',
+				'en_US' => 'Narrows what a member of a client has: files are only played without the download of the project, and with the portal on nothing is given to a group whose client has a step of the gate pending.',
+				'de_DE' => 'Engt ein, was ein Mitglied eines Kunden hat: ohne Download des Projekts nur Abspielen, und bei laufendem Portal gibt es nichts, solange ein Schritt der Schranke des Kunden offen ist.',
 			],
 			'/crm/project/added, /crm/project/removed, /crm/client/added' => [
 				'en_US' => 'Makes the folder of a project or the upload folder of a client where the form asks for it, and takes the rows of a project that is gone, with its folder where that is empty.',
@@ -90,6 +108,10 @@ return [
 			],
 		],
 		'install' => [
+			'install/manifest.php' => [
+				'en_US' => 'The route and the page of the uploads with their parts and the texts of the package in both languages, add-only; they are used only while the portal is on.',
+				'de_DE' => 'Die Route und die Seite der Uploads mit ihren Teilen und die Texte des Pakets in beiden Sprachen, nur ergänzend; sie werden nur gebraucht, solange das Portal an ist.',
+			],
 			'install/elements/privacy.php' => [
 				'en_US' => 'The section of the privacy policy that says what the package keeps and who sees it, add-only; a starting point and no legal advice.',
 				'de_DE' => 'Der Abschnitt der Datenschutzerklärung, der sagt, was das Paket hält und wer es sieht, nur ergänzend; ein Ausgangspunkt und keine Rechtsberatung.',

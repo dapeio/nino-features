@@ -36,6 +36,9 @@ namespace Nino\Modules\CrmFiles {
 		/**	The hook the portal answers: the page a link for the customer to a file leads to (project, file, upload and page)	*/
 		public const string PAGE = '/crm-files/page';
 
+		/**	The Element-URI of the page of the portal where a customer uploads	*/
+		public const string UPLOAD_PAGE = '/portal/upload';
+
 		/**	The highest version number a name takes	*/
 		private const int VERSION_MAX = 999;
 
@@ -649,6 +652,37 @@ namespace Nino\Modules\CrmFiles {
 
 				\Nino\Http::ok( $request, [ 'client' => $client['id'], 'target' => $target, 'object' => $file['name'] ] );
 			} );
+		}
+
+		/**
+		 *	PAGE, answered where the portal is on: the page of the project's files with the file named in its query - the address the portal writes for it (Projects::address()) - or, for a file of the upload folder of a client, the page of the uploads. Nothing
+		 *	is said for a file of no project and no upload folder, and nothing where the portal has no route for the page: the link then has no page (409 crm_files_page). The listener is a method of this package, which is on
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		mixed			&$asked				project, file, upload and page
+		 *
+		 *	@return 	mixed
+		 */
+		public static function callbackPage( array &$appData, mixed &$asked ): mixed {
+
+			if( is_array( $asked ) === false || is_array( $asked['file'] ?? null ) === false || is_string( $asked['file']['id'] ?? null ) === false )
+				return $asked;
+
+			$id = rawurlencode( $asked['file']['id'] );
+			$page = '';
+
+			if( ( $asked['upload'] ?? false ) === true ) {
+				$base = \Nino\Modules\CrmPortal\View::address( $appData, self::UPLOAD_PAGE );
+				$page = $base === '' ? '' : $base. '?file='. $id;
+			}
+			elseif( is_string( $asked['project'] ?? null ) === true && $asked['project'] !== '' ) {
+				$base = \Nino\Modules\CrmPortal\Projects::address( $appData, $asked['project'], 'files' );
+				$page = $base === '' ? '' : $base. '&file='. $id;
+			}
+
+			$asked['page'] = $page;
+
+			return $asked;
 		}
 
 		/**

@@ -1,0 +1,1 @@
+ <span class="crm-up__new crm-pill crm-pill--success">[[/feature/crm-files/upload/new]]</span>

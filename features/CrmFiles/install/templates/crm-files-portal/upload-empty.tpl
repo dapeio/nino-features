@@ -1,0 +1,1 @@
+<div class="crm-up__none crm-empty">[[icon]]<p class="crm-empty__text">[[/feature/crm-files/upload/empty]]</p></div>

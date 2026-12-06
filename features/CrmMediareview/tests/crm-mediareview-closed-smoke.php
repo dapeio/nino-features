@@ -18,10 +18,8 @@ require __DIR__. '/helpers.php';
 $features = sys_get_temp_dir(). '/nino-crm-mediareview-closed-'. bin2hex( random_bytes( 6 ) );
 mkdir( $features, 0755, true );
 
-foreach( [ 'Basis', 'Members', 'Files', 'Crm', 'Pdf', 'CrmDocuments', 'CrmFiles', 'CrmMediareview' ] as $name )
+foreach( [ 'Basis', 'Members', 'Files', 'Crm', 'Pdf', 'CrmDocuments', 'CrmFiles', 'CrmPortal', 'CrmMediareview' ] as $name )
 	cfCopy( $source. '/'. $name, $features. '/'. $name, [ 'tests' ] );
-
-cfCopy( __DIR__. '/fixtures/CrmPortal', $features. '/CrmPortal' );
 
 defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-mediareview-closed-smoke.php names its own features directory\n" );
 define( 'NINO_FEATURES_DIR', $features );

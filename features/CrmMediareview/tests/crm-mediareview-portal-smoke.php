@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  *	Nino features
- *	crm-mediareview-portal-smoke.php		The route of the customers with the portal of the catalogue (CrmPortal) and not the stand-in of the other suites: the package is switched on beside it without a word, a member writes, a visitor and a member of
+ *	crm-mediareview-portal-smoke.php		The route of the customers with the portal of the catalogue (CrmPortal) - the one every suite of the package runs with: the package is switched on beside it without a word, a member writes, a visitor and a member of
  *																			another client are told the 404 of a file that is none, and the guest of a project that was released to another client writes nothing.
  *
  *	Usage: php features/CrmMediareview/tests/crm-mediareview-portal-smoke.php

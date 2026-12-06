@@ -99,7 +99,9 @@ $clip = cfFile( $web, $mixFolder, 'Clip.mp4', 'VIDEO-BYTES', [ 'kind' => 'owner'
 $text = cfFile( $web, $mixFolder, 'Notes.txt', 'NOTES', [ 'kind' => 'owner', 'id' => '' ], true, 'text/plain' );
 $beaSong = cfFile( $web, $beaFolder, 'Bea.mp3', 'BEA-AUDIO' );
 $staffSong = cfFile( $web, $staffFolder['id'], 'Staff.mp3', 'STAFF-AUDIO' );
-$web['./cf/portal/page'] = '/portal/files';
+// The page the real portal gives for a file of a project: the page of its files, with the file in the query
+$web['/nino/http/routes']['GET://portal/projects'] = [ 'uri' => '/portal/projects', 'body' => '<p>page</p>' ];
+$page = '/portal/projects?project='. $mixId. '&tab=files&file=';
 
 $ann = cfMember( $web, $mails, 'ann', $adaGroup );
 $bob = cfMember( $web, $mails, 'bob', cfGroup( $bea ) );
@@ -114,8 +116,8 @@ cfAs( $web, 'ann' );
 [ $status, $location ] = mrPost( $web, [ 'file' => $song['id'], 'text' => 'Nice  bass', 'at' => '1:02' ] );
 $rows = mrRows( $web );
 check( 'a member of the client comments on a track at a second: a 303 to the page of the portal with the file and the state sent, and one row that holds the file, the member, the second, the text and the page',
-	$status === 303 && $location === '/portal/files?review='. $song['id']. '&review-state=sent' && count( $rows ) === 1 && $rows[0]['file'] === $song['id'] && $rows[0]['member_id'] === $ann['id'] && $rows[0]['author'] === 'member' && (float) $rows[0]['at'] === 62.0
-	&& $rows[0]['text'] === 'Nice  bass' && $rows[0]['page'] === '/portal/files' && $rows[0]['parent'] === null && (int) $rows[0]['done'] === 0 );
+	$status === 303 && $location === $page. $song['id']. '&review='. $song['id']. '&review-state=sent' && count( $rows ) === 1 && $rows[0]['file'] === $song['id'] && $rows[0]['member_id'] === $ann['id'] && $rows[0]['author'] === 'member' && (float) $rows[0]['at'] === 62.0
+	&& $rows[0]['text'] === 'Nice  bass' && $rows[0]['page'] === '/portal/projects' && $rows[0]['parent'] === null && (int) $rows[0]['done'] === 0 );
 $first = $rows[0]['id'];
 
 [ $status, $location ] = mrPost( $web, [ 'file' => $clip['id'], 'text' => 'Whole clip' ] );
@@ -204,13 +206,27 @@ check( 'the counter has a file of its own, hashed: neither the address of the vi
 ninoCountersReset( $web );
 
 // The page of the redirect
-$web['./cf/portal/page'] = '//evil.example/x';
+// The real portal never writes a page that is no path of the site: the answers the package must not trust are the probe's, which answers the hook alone for this one request
+\Nino\Features::activate( $web, 'crm-page-probe' );
+\Nino\Callbacks::removeCallbacks( $web, \Nino\Modules\CrmFiles\Browser::PAGE );
+\Nino\Modules\CrmPageProbe::init( $web );
+$web['./cf/probe/page'] = '//evil.example/x';
 [ , $location ] = mrPost( $web, [ 'file' => $song['id'], 'text' => 'Page', 'return' => 'https://evil.example/', 'page' => 'https://evil.example/' ] );
 check( 'a page that is no path of the site is none, a field return or page of the post is read by nobody: the redirect goes to the site and the row keeps the own path of the site', str_starts_with( $location, '/?review=' ) === true && mrRows( $web )[count( mrRows( $web ) ) - 1]['page'] === '/' && str_contains( $location, 'evil' ) === false );
-$web['./cf/portal/page'] = '/portal/files?tab=a#top';
+unset( $web['./cf/probe/page'] );
+\Nino\Callbacks::removeCallbacks( $web, \Nino\Modules\CrmFiles\Browser::PAGE );
+\Nino\Callbacks::registerCallback( $web, \Nino\Modules\CrmFiles\Browser::PAGE, [ \Nino\Modules\CrmFiles\Browser::class, 'callbackPage' ] );
+// A page with a query and an anchor, through a real post: the probe answers the hook for this one request
+$web['./cf/probe/page'] = '/portal/files?tab=a#top';
+\Nino\Callbacks::removeCallbacks( $web, \Nino\Modules\CrmFiles\Browser::PAGE );
+\Nino\Modules\CrmPageProbe::init( $web );
+[ , $anchored ] = mrPost( $web, [ 'file' => $song['id'], 'text' => 'Page with an anchor' ] );
+check( 'a page with a query and an anchor gets the file and the state in its own query, before the anchor, and the row keeps the path of the page', $anchored === '/portal/files?tab=a&review='. $song['id']. '&review-state=sent#top' && mrRows( $web )[count( mrRows( $web ) ) - 1]['page'] === '/portal/files' );
+unset( $web['./cf/probe/page'] );
+\Nino\Callbacks::removeCallbacks( $web, \Nino\Modules\CrmFiles\Browser::PAGE );
+\Nino\Callbacks::registerCallback( $web, \Nino\Modules\CrmFiles\Browser::PAGE, [ \Nino\Modules\CrmFiles\Browser::class, 'callbackPage' ] );
 [ , $location ] = mrPost( $web, [ 'file' => $song['id'], 'text' => 'Page with query' ] );
-check( 'a page with a query and an anchor gets the file and the state in its own query, before the anchor, and what is stored of it is the path', $location === '/portal/files?tab=a&review='. $song['id']. '&review-state=sent#top' && mrRows( $web )[count( mrRows( $web ) ) - 1]['page'] === '/portal/files' );
-$web['./cf/portal/page'] = '/portal/files';
+check( 'the page of the real portal has a query of its own - the project and the tab - and the file and the state come after it, and what is stored of it is the path', $location === $page. $song['id']. '&review='. $song['id']. '&review-state=sent' && mrRows( $web )[count( mrRows( $web ) ) - 1]['page'] === '/portal/projects' );
 
 // --- Who gets the same answer -------------------------------------------------------------------------------------------------
 

@@ -18,10 +18,8 @@ require __DIR__. '/helpers.php';
 $features = sys_get_temp_dir(). '/nino-crm-mediareview-alone-'. bin2hex( random_bytes( 6 ) );
 mkdir( $features, 0755, true );
 
-foreach( [ 'Basis', 'Members', 'Files', 'Crm', 'Pdf', 'CrmDocuments', 'CrmFiles', 'CrmMediareview' ] as $name )
+foreach( [ 'Basis', 'Members', 'Files', 'Crm', 'Pdf', 'CrmDocuments', 'CrmFiles', 'CrmPortal', 'CrmMediareview' ] as $name )
 	cfCopy( $source. '/'. $name, $features. '/'. $name, [ 'tests' ] );
-
-cfCopy( __DIR__. '/fixtures/CrmPortal', $features. '/CrmPortal' );
 
 defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-mediareview-alone-smoke.php names its own features directory\n" );
 define( 'NINO_FEATURES_DIR', $features );
@@ -97,7 +95,7 @@ check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] )
 
 echo "The package off and on\n";
 
-cfCopy( __DIR__. '/fixtures/CrmPortal', $features. '/CrmPortal' );
+cfCopy( $source. '/CrmPortal', $features. '/CrmPortal', [ 'tests' ] );
 [ $web, $where, $client, $project, $folder, $track, $member ] = mrAloneWorld( 'mr-alone-self', [ 'crm-portal', 'crm-mediareview' ] );
 \Nino\Modules\CrmMediareview\Comments::add( $web, $track['id'], [ 'kind' => 'member', 'id' => $member['id'], 'group' => cfGroup( $client ) ], null, 'Kept', '', '' );
 check( 'the package is switched off', \Nino\Features::deactivate( $web, 'crm-mediareview' ) === true );
@@ -118,7 +116,7 @@ check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] )
 echo "An approved version and the package off\n";
 
 [ $web, $where, $client, $project, $folder, $track, $member ] = mrAloneWorld( 'mr-alone-approved', [ 'crm-portal', 'crm-mediareview' ] );
-$web['./cf/portal/page'] = '/portal/files';
+$web['/nino/http/routes']['GET://portal/projects'] = [ 'uri' => '/portal/projects', 'body' => '<p>page</p>' ];
 cfBody( $web, 'crm-files/download', [ 'id' => $project, 'on' => true ] );
 cfAs( $web, 'ann' );
 $mailsOff = [];

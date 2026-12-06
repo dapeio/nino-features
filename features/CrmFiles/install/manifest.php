@@ -1,8 +1,18 @@
 <?php
 declare(strict_types=1);
 
-// The unit \Nino\Features::activate() applies, add-only (see docs/features.md, "The install unit"): the section of the privacy policy and nothing else. No page, no route and no template: the places of the package
-// are registered by CrmFiles::init(), and the words it says are those of the surface
+// The unit \Nino\Features::activate() applies, add-only (see docs/features.md, "The install unit"): the section of the privacy policy, and for the portal the page where a customer sends files - its route, the page template, the parts it is drawn from (files of the project,
+// which the feature never reads from its own folder) and the words of the page and of the parts. The route and the words are of use where the portal is on; a project without it has a page nothing links. The places of the package in the portal are entered by CrmFiles::init()
 return [
 	'elements' => [ 'privacy' => 'elements/privacy.php' ],
+	'routes' => [
+		'GET://portal/upload' => [ 'uri' => '/portal/upload', 'body' => '[template /templates/page-portal-upload]' ],
+	],
+	'templates' => [
+		'page-portal-upload.tpl',
+		'crm-files-portal/call-upload.tpl', 'crm-files-portal/upload.tpl', 'crm-files-portal/upload-download.tpl', 'crm-files-portal/upload-empty.tpl', 'crm-files-portal/upload-list.tpl', 'crm-files-portal/upload-message.tpl',
+		'crm-files-portal/upload-new.tpl', 'crm-files-portal/upload-row-gone.tpl', 'crm-files-portal/upload-row.tpl', 'crm-files-portal/upload-view.tpl',
+	],
+	// The name of the page is a word; its address is the route's and no text
+	'blacklist' => [ '/_nino/webpage/portal/upload/uri' ],
 ];

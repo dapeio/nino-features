@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  *	Nino features
- *	crm-files-alone-smoke.php		The package in the states of the packages around it, over real requests: Files switched off and Files removed, the package itself switched off, the portal off and on (a package of the suite that stands for it),
+ *	crm-files-alone-smoke.php		The package in the states of the packages around it, over real requests: Files switched off and Files removed, the package itself switched off, the portal off and on,
  *															crm-documents off, removed and on, and the package that holds files (the one a review of media would be) off and on. In each state what is on works and answers as it did, what is off answers as
  *															something that is not there - the actions 404, the routes 404 - and nothing of the client is deleted behind its back: the deletion of a client and the test phase refuse (409 crm_package_off)
  *															while the tables of a package that is off are in the database.
@@ -20,10 +20,10 @@ require __DIR__. '/helpers.php';
 $features = sys_get_temp_dir(). '/nino-crm-files-alone-'. bin2hex( random_bytes( 6 ) );
 mkdir( $features, 0755, true );
 
-foreach( [ 'Basis', 'Members', 'Files', 'Crm', 'Pdf', 'CrmDocuments', 'CrmFiles' ] as $name )
+foreach( [ 'Basis', 'Members', 'Files', 'Crm', 'Pdf', 'CrmDocuments', 'CrmFiles', 'CrmPortal' ] as $name )
 	cfCopy( $source. '/'. $name, $features. '/'. $name, [ 'tests' ] );
 
-foreach( [ 'CrmFilesHold', 'CrmPortal' ] as $name )
+foreach( [ 'CrmFilesHold' ] as $name )
 	cfCopy( __DIR__. '/fixtures/'. $name, $features. '/'. $name );
 
 defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-files-alone-smoke.php names its own features directory\n" );
@@ -103,40 +103,41 @@ echo "The portal off and on\n";
 $visible = cfFile( $web, $folder, 'Visible.01.mp3', 'V' );
 $shareOff = cfAnswer( $web, 'crm-files/share', [ 'id' => $visible['id'] ] );
 check( 'without the portal there is no action that makes a link for a customer, and no route of the customers\' side: no /.crm/files route answers, and no upload of a customer is entered', $shareOff === '404 action' && cfGet( $web, '/.crm/files/final.zip?project='. $project )[0] === 404 && cfGet( $web, '/portal/upload' )[0] === 404 && count( $actionsOf( $web ) ) === 24 );
+check( 'without the portal the package enters nothing in its places: no hook of the grants of a guest and none of the places of the portal (the shortcode of the page is registered, and the page answers a 404 - see the requests above)',
+	in_array( [ \Nino\Modules\CrmFiles\Access::class, 'callbackGranted' ], \Nino\Callbacks::registered( $web, '/files/granted' ), true ) === false && isset( $web['./nino/html/shortcodes']['crm-files-upload'] ) === true && ( $web['./crm/portal/slots'] ?? [] ) === [] );
+
+// The route of the page of the uploads is the project's once the install unit is applied: with the portal off, or removed after the unit was applied, a request for the page is drawn for real and is answered like a page that is not there, with nothing said to the log
+foreach( [ 'off' => [ 'cf-alone-page-off', [] ], 'removed' => [ 'cf-alone-page-removed', [ 'crm-portal' ] ] ] as $state => [ $name, $more ] ) {
+
+	[ $pageWeb, $pageWhere ] = cfAloneWorld( $name, $more );
+	$removed = $more === [] ? true : \Nino\Features::deactivate( $pageWeb, 'crm-portal' );
+	ninoWarnings();
+	$visitor = [];
+	$drawn = cpServe( $pageWhere, $visitor, '/portal/upload' );
+	check( 'with the portal '. $state. ' a request for the page of the uploads is answered as a page that is not there: a 404 with no page in it, and nothing said to the log by the shortcode that is not registered (status '. $drawn[0]. ', '. strlen( (string) $drawn[2] ). ' bytes)',
+		$removed === true && $drawn[0] === 404 && trim( (string) $drawn[2] ) === '' && ninoWarnings() === [] );
+}
 
 [ $web, $where, $client, $project, $folder, $file ] = cfAloneWorld( 'cf-alone-portal-on', [ 'crm-portal' ] );
 $visible = cfFile( $web, $folder, 'Visible.01.mp3', 'V' );
 $hidden = cfFile( $web, $folder, 'Hidden.01.mp3', 'H', [ 'kind' => 'owner', 'id' => '' ], false );
 $gone = cfFile( $web, $folder, 'Gone.01.mp3', 'G' );
 cfBody( $web, 'crm-files/remove', [ 'id' => $gone['id'] ] );
-$web['./cf/portal/page'] = '';
 $noPage = cfAnswer( $web, 'crm-files/share', [ 'id' => $visible['id'] ] );
-$web['./cf/portal/page'] = '/portal/projects';
+$web['/nino/http/routes']['GET://portal/projects'] = [ 'uri' => '/portal/projects', 'body' => '<p>page</p>' ];
 $page = cfPost( $web, 'crm-files/share', [ 'id' => $visible['id'] ] );
-$web['./cf/portal/page'] = '//evil.example/x';
+
+// The portal writes the address below the directory of the project: a directory that makes a second slash or holds a backslash is an answer of no path of the site
+$web['/nino/dir'] = '//evil.example';
 $evil = cfAnswer( $web, 'crm-files/share', [ 'id' => $visible['id'] ] );
-$web['./cf/portal/page'] = "/ok\\bad";
+$web['/nino/dir'] = "/ok\\bad";
 $slash = cfAnswer( $web, 'crm-files/share', [ 'id' => $visible['id'] ] );
-check( 'with the portal on the package enters the action that makes a link for a customer: 25 actions; it asks the portal for the page, refuses where nobody answers or the answer is no path of the site (a second slash, a backslash), and says the page, the client and the file name where it does',
-	count( $actionsOf( $web ) ) === 25 && $noPage === '409 crm_files_page' && $page[0] === 200 && $page[1]['target'] === '/portal/projects' && $page[1]['client'] === (int) $client['id'] && $page[1]['object'] === 'Visible.01.mp3' && $evil === '409 crm_files_page' && $slash === '409 crm_files_page'
-	&& count( $web['./cf/portal/asked'] ) === 4 && $web['./cf/portal/asked'][0]['project'] === $project );
+$web['/nino/dir'] = '';
+check( 'with the portal on the package enters the action that makes a link for a customer: 25 actions; it asks the portal for the page, refuses where the portal has no page or the answer is no path of the site (a second slash, a backslash), and says the page, the client and the file name where it does',
+	count( $actionsOf( $web ) ) === 25 && $noPage === '409 crm_files_page' && $page[0] === 200 && $page[1]['target'] === '/portal/projects?project='. $project. '&tab=files&file='. $visible['id'] && $page[1]['client'] === (int) $client['id'] && $page[1]['object'] === 'Visible.01.mp3'
+	&& $evil === '409 crm_files_page' && $slash === '409 crm_files_page' );
 check( 'with the portal on the part of the package in the data block says so', \Nino\Modules\CrmFiles\Surface::data( $web ) === [ 'portal' => true ] );
 check( '...and the script of the settings is on the page - the default of the mail to the customers has its box - where it is not on a page without the portal', array_column( array_filter( \Nino\Modules\Crm\Surface\Scripts::entries( $web ), static fn( array $one ): bool => $one['package'] === 'crm-files' ), 'name' ) === [ 'crm-files.css', 'crm-files.js', 'crm-files-settings.js' ] );
-$web['./cf/portal/page'] = '';
-final class CfStrayPage {
-
-	public static function listen( array &$appData, mixed &$asked ): mixed {
-
-		$asked['page'] = '/stray/page';
-
-		return $asked;
-	}
-}
-
-$strayWeb = $web;
-\Nino\Callbacks::registerCallback( $strayWeb, '/crm-files/page', [ 'CfStrayPage', 'listen' ] );
-check( 'a listener of the hook for the page of a link that belongs to no package that is on is not read: where the portal says no page and it says one, there is none', cfAnswer( $strayWeb, 'crm-files/share', [ 'id' => $visible['id'] ] ) === '409 crm_files_page' );
-$web['./cf/portal/page'] = '/portal/projects';
 check( 'a file that is hidden, one whose bytes were removed and one that is no client\'s get no link', cfAnswer( $web, 'crm-files/share', [ 'id' => $hidden['id'] ] ) === '409 crm_files_hidden' && cfAnswer( $web, 'crm-files/share', [ 'id' => $gone['id'] ] ) === '409 crm_files_gone' && cfAnswer( $web, 'crm-files/share', [ 'id' => 'ffffffffffff' ] ) === '404 crm_files_unknown' );
 check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] );
 

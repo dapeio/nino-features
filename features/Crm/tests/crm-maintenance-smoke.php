@@ -366,7 +366,7 @@ const MNT_OPEN = [
 	// The sign-in and the sign-out of Members, which the portal sends its clients through
 	'POST://.members/login', 'POST://.members/code', 'GET://.members/login', 'GET://.members/logout', 'POST://.members/logout', 'POST://.members/confirm',
 	// The portal: the pages the project holds in config.php, the forms, the fragments, the host, the robots file, the manifest and the icons of its app
-	'GET://portal', 'GET://portal/projects', 'GET://portal/projekte', 'GET://portal/my-data', 'GET://portal/meine-daten', 'GET://portal/privacy', 'GET://portal/datenschutz',
+	'GET://portal', 'GET://portal/projects', 'GET://portal/projekte', 'GET://portal/upload', 'GET://portal/my-data', 'GET://portal/meine-daten', 'GET://portal/privacy', 'GET://portal/datenschutz',
 	'POST://.crm/portal/privacy', 'POST://.crm/portal/data', 'POST://.crm/portal/address', 'POST://.crm/portal/address/code', 'POST://.crm/portal/devices', 'POST://.crm/portal/language', 'POST://.crm/portal/consent/revoke',
 	'POST://.crm/portal/message/dismiss', 'POST://.crm/portal/problem', 'POST://.crm/portal/welcome', 'GET://.crm/portal/fragment', 'GET://.crm/portal/host', 'GET://portal/robots.txt',
 	'GET://portal/manifest.webmanifest', 'GET://portal/icon.svg', 'GET://portal/icon.png', 'GET://portal/icon-192.png', 'GET://portal/icon-512.png',

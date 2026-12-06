@@ -8,4 +8,6 @@ declare(strict_types=1);
 return [
 	// The section of the privacy policy stands at 892: the range of the features of 800-899 that the other features share
 	'legal' => [ 800, 899 ],
+	// The page of the portal where a customer sends files, the words of its name, title and description come with the text files of the project
+	'pages' => [ '/portal/upload' => 'install/manifest.php' ],
 ];

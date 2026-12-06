@@ -110,11 +110,14 @@ check( 'a customer comment that is written while the approval of the version is 
 
 // 5b. Two customers of the client approve the same version at once: the first writes the record under the lock, the second waits for the lock of the index and finds the version approved
 $w7 = $fresh( 'mr-arace-7' );
+// Both processes are up - the member of each has signed in, which the portal writes down as a visit - before the first holds the write lock: a sign-in that waited for that lock would say so to the log
 $A = $run( 'A', 'approve-hold', [ 'where' => $w7[1], 'data' => $plan( $w7 ) ] );
-$start( $A );
-cfAwait( $A['go']. '-held' );
+cfAwait( $A['go']. '-up' );
 $B = $run( 'B', 'approve', [ 'where' => $w7[1], 'data' => [ 'who' => 'second' ] + $plan( $w7 ) ] );
-$start( $B );
+cfAwait( $B['go']. '-up' );
+touch( $A['go']. '-go' );
+cfAwait( $A['go']. '-held' );
+touch( $B['go']. '-go' );
 cfAwaitIdle( $B['pid'] );
 touch( $A['go']. '-release' );
 $first = $answerOf( $A );

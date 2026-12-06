@@ -1,0 +1,267 @@
+/**
+ *	Crm - Files in the portal
+ *	portal.css		The style sheet of the files for the portal, the bundle /.cache/crm-portal.css: the page where a customer sends files - the form of Files in the look of the portal and the list of what was sent - and the count beside a project.
+ *								It names the tokens of the portal's own style sheet and no colour of its own.
+ */
+
+/*	The page of the uploads	*/
+
+.crm-up {
+	min-width: 0;
+	margin: 0 0 var(--crm-7);
+}
+
+.crm-up .files-upload,
+.crm-up .files-upload > * {
+	min-width: 0;
+	max-width: 100%;
+}
+
+.crm-up__note {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--crm-2);
+	margin: 0 0 var(--crm-4);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+}
+
+.crm-up__note .crm-icon {
+	flex: none;
+	margin-top: .15em;
+	color: var(--crm-ink-3);
+}
+
+/*	The form of Files, in the portal's look: a card with the label, the field, the hints, the button and the rows the script fills	*/
+
+.files-upload.crm-upload {
+	display: grid;
+	gap: var(--crm-3);
+	max-width: none;
+	margin: 0 0 var(--crm-6);
+	padding: var(--crm-5);
+	border: 1px solid var(--crm-line);
+	border-radius: var(--crm-radius);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	box-shadow: var(--crm-shadow-1);
+}
+
+.files-upload.crm-upload > * {
+	margin: 0;
+}
+
+.files-upload.crm-upload .files-upload-label {
+	margin: 0;
+	font-size: var(--crm-text-l);
+	font-weight: 600;
+}
+
+.files-upload.crm-upload .files-upload-input {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: var(--crm-touch);
+	margin: 0;
+	padding: var(--crm-2);
+	border: 2px dashed var(--crm-line-strong);
+	border-radius: var(--crm-radius);
+	background-color: var(--crm-surface-2);
+	color: var(--crm-ink);
+	font-size: var(--crm-text-s);
+	cursor: pointer;
+	transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.files-upload.crm-upload .files-upload-input:focus-visible {
+	border-color: var(--crm-link);
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) {
+
+	.files-upload.crm-upload .files-upload-input:hover {
+		border-color: var(--crm-link);
+		background-color: color-mix(in srgb, var(--crm-info) 10%, var(--crm-surface));
+	}
+}
+
+.crm-upload--over .files-upload-input {
+	border-color: var(--crm-link);
+	background-color: color-mix(in srgb, var(--crm-info) 10%, var(--crm-surface));
+}
+
+.files-upload.crm-upload .files-upload-hint,
+.files-upload.crm-upload .files-upload-chosen-hint {
+	margin: 0;
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+}
+
+.files-upload.crm-upload .files-upload-state {
+	padding: var(--crm-3) var(--crm-4);
+	border: 0;
+	border-radius: var(--crm-radius);
+	background-color: color-mix(in srgb, var(--crm-info) 10%, var(--crm-surface));
+	color: var(--crm-ink);
+	font-size: var(--crm-text-s);
+	font-weight: 400;
+}
+
+.files-upload.crm-upload .files-upload-button {
+	justify-self: start;
+	min-height: var(--crm-touch);
+	margin: 0;
+	padding: 0 var(--crm-5);
+	border: 1px solid var(--crm-brand);
+	border-radius: var(--crm-radius-s);
+	background-color: var(--crm-brand);
+	color: var(--crm-brand-on);
+	font-size: var(--crm-text-s);
+	font-weight: 600;
+	transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.files-upload.crm-upload .files-upload-button:focus-visible {
+	border-color: var(--crm-brand-hover);
+	background-color: var(--crm-brand-hover);
+	color: var(--crm-brand-on);
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) {
+
+	.files-upload.crm-upload .files-upload-button:hover {
+		border-color: var(--crm-brand-hover);
+		background-color: var(--crm-brand-hover);
+		color: var(--crm-brand-on);
+	}
+}
+
+.files-upload.crm-upload .files-upload-list,
+.files-upload.crm-upload .files-upload-chosen {
+	margin: 0;
+}
+
+.files-upload.crm-upload .files-upload-item,
+.files-upload.crm-upload .files-upload-pick {
+	padding: var(--crm-1) 0;
+	border-top: 1px solid var(--crm-line);
+	font-size: var(--crm-text-s);
+}
+
+.files-upload.crm-upload .files-upload-size {
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.files-upload.crm-upload .files-upload-remove {
+	min-width: var(--crm-touch);
+	min-height: var(--crm-touch);
+	border-radius: var(--crm-radius-s);
+	color: var(--crm-ink-2);
+	transition: background-color 120ms ease, color 120ms ease;
+}
+
+@media (hover: hover) {
+
+	.files-upload.crm-upload .files-upload-remove:hover {
+		background-color: var(--crm-hover);
+		color: var(--crm-ink);
+	}
+}
+
+.files-upload.crm-upload .files-upload-remove:focus-visible {
+	background-color: var(--crm-hover);
+	color: var(--crm-ink);
+	outline: 2px solid var(--crm-focus);
+	outline-offset: -2px;
+}
+
+/*	The list of what was sent: a card of rows, the name and the kind first, the size and the day, the ways to open it	*/
+
+.crm-up__list {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.crm-up__row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--crm-2) var(--crm-4);
+	align-items: center;
+	padding: var(--crm-3) var(--crm-4);
+}
+
+.crm-up__row + .crm-up__row {
+	border-top: 1px solid var(--crm-line);
+}
+
+.crm-up__row[aria-current] {
+	background-color: var(--crm-tint);
+}
+
+.crm-up__file {
+	display: flex;
+	align-items: center;
+	gap: var(--crm-3);
+	min-width: 0;
+}
+
+.crm-up__file > .crm-icon {
+	flex: none;
+	color: var(--crm-ink-3);
+}
+
+.crm-up__text {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-weight: 600;
+}
+
+.crm-up__new {
+	margin-left: var(--crm-2);
+	vertical-align: middle;
+}
+
+.crm-up__facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--crm-1) var(--crm-4);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	font-variant-numeric: tabular-nums;
+}
+
+.crm-up__links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--crm-2);
+}
+
+.crm-up__gone {
+	grid-column: 1 / -1;
+	margin: 0;
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+}
+
+.crm-up__row--gone .crm-up__text {
+	color: var(--crm-ink-2);
+	font-weight: 400;
+	text-decoration: line-through;
+}
+
+@media (min-width: 640px) {
+
+	.crm-up__row {
+		grid-template-columns: minmax(0, 1fr) auto auto;
+	}
+}

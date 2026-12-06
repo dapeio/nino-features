@@ -15,6 +15,7 @@ namespace Nino\Modules {
 	use Nino\Modules\Crm\Hosts;
 	use Nino\Modules\CrmFiles\Access;
 	use Nino\Modules\CrmFiles\Browser;
+	use Nino\Modules\CrmFiles\Dock;
 	use Nino\Modules\CrmFiles\Project;
 	use Nino\Modules\CrmFiles\Erase;
 	use Nino\Modules\CrmFiles\Folders;
@@ -39,15 +40,17 @@ namespace Nino\Modules {
 	 *											deletion of the client and the test phase, and the lines of its status are lines of the status of the core. What it needs of Files is its declared interface - the folders, the files, the owner's operations and the store.
 	 *											It begins every init() with the question whether the core and Files are on, and does nothing where one is not: a package is initialised whether or not the core is on. Where Files is switched off or removed
 	 *											the package is not on (the kernel refuses to switch off a feature another requires; where it is gone all the same, nothing answers, and the tables stay in the database until the owner removes the data of the package).
-	 *											Where the portal is not on, nothing of the customers' side exists: no route for them, no upload by a customer, no link for a customer to a file; the owner works as ever, and a member of a client's group reaches
-	 *											the files of the group by Files' own route, held to the rules of Access.
+	 *											Where the portal is not on, nothing of the customers' side exists: no route for them, no upload by a customer, no link for a customer to a file, no place in the portal; the owner works as ever, and a member of a client's
+	 *											group reaches the files of the group by Files' own route, held to the rules of Access. Where it is on (Crm::featureOn( 'crm-portal' )) the package enters the places of the portal (see Dock): the card, the key figure and what is new
+	 *											on the start page and the count beside each project (Start), the page where a customer sends files (Upload, the shortcode crm-files-upload on /portal/upload), its style and its script. The list of the files
+	 *											of a project in its page is another part.
 	 *
 	 *											WHAT THE PACKAGE OFFERS to those that dock to it (the portal, the review of media, workshops): Folders::of() and ::projectsOf() (the folder of a project and the projects of a folder), Folders::make() (the folder
 	 *											of a project, made in the order that keeps it whole), Release::on() and ::set() (the download), Access::reach(), ::medium() and ::guestFile(), Scope::folderOf() and ::fileOf() (what is a client's), Uploads::read(),
 	 *											Zip::packable() and ::pack(); the hook '/crm-files/held' (see Held: a package keeps a file or a folder from being deleted, removed from the server, moved, written over or renamed), the hook '/crm/files/rows' (see Rows: what a package adds to the rows of
 	 *											the list of files, asked once for the whole list) and the hook '/crm-files/page' (the page of the portal a link for a customer to a file leads to).
 	 *											WHAT IT HEARS: '/crm/project/added' (a folder is made where the form of the project says folder), '/crm/project/removed' (the rows of the project go, and its folder where it is empty), '/crm/client/added' (the upload folder where the form
-	 *											of the client says upload), '/crm/project/figures', '/crm/overview', '/crm/client/holds', '/files/allowed' and '/files/folder-allowed' (see Access), '/files/held' (see Held) and - where crm-documents is on - '/crm-documents/released'. That last one is PREPARED, not used: crm-documents of this catalogue
+	 *											of the client says upload), '/crm/project/figures', '/crm/overview', '/crm/client/holds', '/files/allowed' and '/files/folder-allowed' (see Access) and - where the portal is on - '/files/granted' (what a guest of a released project reads, see Access) and its own answer to '/crm-files/page' (Browser::callbackPage()), '/files/held' (see Held) and - where crm-documents is on - '/crm-documents/released'. That last one is PREPARED, not used: crm-documents of this catalogue
 	 *											fires it nowhere yet and will with its part for the portal; the listener opens the download of the project of a released document in the transaction of the release, and what is held of it is the suite's own call of the hook. It listens
 	 *											to the documents only; the PDF files of a document are no business of this package.
 	 *
@@ -88,6 +91,11 @@ namespace Nino\Modules {
 			Status::register( $appData );
 			\Nino\Modules\Crm\Surface\Texts::add( $appData, __DIR__. '/Surface/text', $package );
 
+			// The page of the customers' upload is drawn by a shortcode of the package, whether Files is on or not and whether the portal is on or not (its route is the project's, which keeps it when the portal is switched off or removed, and a page whose shortcode is not there
+			// would show it as text and say so in the log on each visit): where Files is off the page says that the upload is not reachable, and where the portal is not on the route answers as a page that is not there
+			Dock::shortcode( $appData );
+			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://portal/upload', [ \Nino\Modules\CrmFiles\Upload::class, 'callbackResponse' ] );
+
 			if( Crm::featureOn( $appData, 'files' ) === false )
 				return;
 
@@ -125,6 +133,13 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::FIGURES, [ Overview::class, 'callbackFigures' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Overview::HOOK, [ Overview::class, 'callbackOverview' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/files/allowed', [ Access::class, 'callbackAllowed' ] );
+
+			// The portal answers for its own: what a guest of a released project reads, and the page a link for a customer to a file leads to; and the package enters its places in the portal
+			if( $portal === true ) {
+				Dock::enter( $appData );
+				\Nino\Callbacks::registerCallback( $appData, '/files/granted', [ Access::class, 'callbackGranted' ] );
+				\Nino\Callbacks::registerCallback( $appData, Browser::PAGE, [ Browser::class, 'callbackPage' ] );
+			}
 
 			// What Files asks of the packages: whether a member may know of a folder, and - under the lock of its index, right before a file or folder is changed - whether a package holds it. The second is passed on to the hook of the packages of this package
 			\Nino\Callbacks::registerCallback( $appData, '/files/folder-allowed', [ Access::class, 'callbackFolder' ] );

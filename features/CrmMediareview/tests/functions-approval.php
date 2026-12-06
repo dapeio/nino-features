@@ -53,7 +53,7 @@ function mrApprovalWorld( string $name, array &$mails ): array {
 	$beaProject = cfProject( $web, (int) $bea['id'], 'Beas' );
 	$beaFolder = \Nino\Modules\CrmFiles\Folders::of( $web, (string) $beaProject['project']['id'] );
 	$staff = \Nino\Modules\Files\Store::addFolder( $web, 'staff', 'Staff' );
-	$web['./cf/portal/page'] = '/portal/files';
+	$web['/nino/http/routes']['GET://portal/projects'] = [ 'uri' => '/portal/projects', 'body' => '<p>page</p>' ];
 
 	$files = [
 		'one'    => cfFile( $web, $folder, 'Song.01.mp3', 'SONG-ONE' ),

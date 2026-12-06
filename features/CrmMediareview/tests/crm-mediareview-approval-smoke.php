@@ -21,10 +21,8 @@ else {
 	$features = sys_get_temp_dir(). '/nino-crm-mediareview-approval-'. bin2hex( random_bytes( 6 ) );
 	mkdir( $features, 0755, true );
 
-	foreach( [ 'Basis', 'Members', 'Files', 'Crm', 'Pdf', 'CrmDocuments', 'CrmFiles', 'CrmMediareview' ] as $name )
+	foreach( [ 'Basis', 'Members', 'Files', 'Crm', 'Pdf', 'CrmDocuments', 'CrmFiles', 'CrmPortal', 'CrmMediareview' ] as $name )
 		cfCopy( $source. '/'. $name, $features. '/'. $name, [ 'tests' ] );
-
-	cfCopy( __DIR__. '/fixtures/CrmPortal', $features. '/CrmPortal' );
 }
 
 defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-mediareview-approval-smoke.php names its own features directory\n" );

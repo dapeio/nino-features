@@ -4,12 +4,16 @@ declare(strict_types=1);
 namespace Nino\Modules\CrmFiles {
 
 	use Nino\Modules\Crm\Clients;
+	use Nino\Modules\Crm\Projects as Core;
+	use Nino\Modules\CrmPortal\Accounts;
+	use Nino\Modules\CrmPortal\Gate;
 	use Nino\Modules\Files\Store;
 
 	/**
 	 *	Access		What Files lets a member of a client have, narrowed by what the owner holds back: the two hooks of Files that only take away, '/files/folder-allowed' (whether a member may know of a folder at all: callbackFolder()) and '/files/allowed' (what of
 	 *							a file the member may have: callbackAllowed()). The package answers them with the portal or without; the portal that comes with its own rules - a step of its gate that is pending, a guest of a released project - answers the same hooks
 	 *							of Files and the hook '/files/granted' itself, and asks reach() here for what the folder is.
+	 *							With the portal on a step of its gate that is pending for the client holds back every account of the group of the client, the one without an account of the portal too: it reads and uploads nothing.
 	 *
 	 *							A member of a client is a member of its group (Clients::ofGroup()). A FOLDER IS SHUT (shut()) to the members of its group where its group is being closed (a client that is deleted, the test phase: Scope::closing(), Erase), where it is a folder of a client that is
 	 *							no upload folder and no valid row opens it - the folder of a living project of that client (Folders::projectsOf(), see Folders::valid()) is the one a row opens; a folder with no valid mapping - the project went to another client, was removed, the
@@ -29,13 +33,14 @@ namespace Nino\Modules\CrmFiles {
 		public const string WITHHELD = '/crm/project/withheld';
 
 		/**
-		 *	What reaches a member of a client to a file by its folder: own where the folder is one of the group of the client, with the projects whose rules hold (those that name the folder); none for the rest
+		 *	What reaches a member of a client to a file by its folder: own where the folder is one of the group of the client, with the projects whose rules hold (those that name the folder); guest where the portal is on and the folder is the folder of
+		 *	a project that is released to the client (the projects are the released ones that name it); none for the rest
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		$client				The client of the member
 		 *	@param		string		$folder
 		 *
-		 *	@return 	array											as (own or none) and projects
+		 *	@return 	array											as (own, guest or none) and projects
 		 *
 		 *	@throws		\PDOException							The database is held by another process for longer than the core waits: it is not known whether the group is being closed, and nothing is given (Scope::closing())
 		 */
@@ -43,10 +48,35 @@ namespace Nino\Modules\CrmFiles {
 
 			$held = $folder === '' ? null : Store::folder( $appData, $folder );
 
-			if( $held === null || $held['group'] !== Clients::group( (string) $client['number'] ) || Scope::closing( $appData, (string) $held['group'] ) === true )
+			if( $held === null || Scope::closing( $appData, (string) $held['group'] ) === true )
 				return [ 'as' => 'none', 'projects' => [] ];
 
-			return [ 'as' => 'own', 'projects' => Folders::projectsOf( $appData, $folder ) ];
+			if( $held['group'] === Clients::group( (string) $client['number'] ) )
+				return [ 'as' => 'own', 'projects' => Folders::projectsOf( $appData, $folder ) ];
+
+			$released = self::released( $appData, $client, $held );
+
+			return $released === [] ? [ 'as' => 'none', 'projects' => [] ] : [ 'as' => 'guest', 'projects' => $released ];
+		}
+
+		/**
+		 *	The projects named by a folder that are released to a client: none where the portal is not on, for an upload folder and for a folder that no valid mapping names
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$client				As Clients::get() has it
+		 *	@param		array 		$folder				As Files has it
+		 *
+		 *	@return 	array											Each as Folders::projectsOf() has it
+		 *
+		 *	@throws		\PDOException							The database is held by another process for longer than the core waits
+		 */
+		private static function released( array &$appData, array $client, array $folder ): array {
+
+			// The upload folder is no folder of a project and no row names it, so the projects of it are none all the same: the test stays for the day a row names one, because a guest never reaches the upload folder of the client it is a guest of
+			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === false || $folder['upload'] === true )
+				return [];
+
+			return array_values( array_filter( Folders::projectsOf( $appData, (string) $folder['id'] ), static fn( array $project ): bool => Core::shared( $appData, (int) $client['id'], (string) $project['id'] ) !== null ) );
 		}
 
 		/**
@@ -143,7 +173,7 @@ namespace Nino\Modules\CrmFiles {
 		}
 
 		/**
-		 *	'/files/folder-allowed': a member may not know of a folder that is shut (shut()), whatever it asks for - to list it, to read a file of it, to upload into it, to be mailed about it. Runs under the lock of the index where Files asks it inside the write of an
+		 *	'/files/folder-allowed': a member may not know of a folder that is shut (shut()), whatever it asks for - to list it, to read a file of it, to upload into it, to be mailed about it; and a client with a step of the gate to take uploads nothing, with the portal on. Runs under the lock of the index where Files asks it inside the write of an
 		 *	upload: it reads (the table of the package, the elements, the hooks of the withheld projects) and writes nothing. A question that cannot be answered - a table that cannot be read, a listener that breaks - is a no, and the folder is not there for the member
 		 *
 		 *	@param		array 		&$appData
@@ -157,7 +187,12 @@ namespace Nino\Modules\CrmFiles {
 				return;
 
 			try {
-				$shut = is_array( $asked['folder'] ?? null ) === false || self::shut( $appData, $asked['folder'] ) === true;
+				// An upload is asked afresh, each time: the write that follows it must not go on what an earlier question of the request found while the group was not yet being closed. The other questions are asked many times for the same folder
+				// (once for each file of a list) and are kept for the request (see kept())
+				$upload = ( $asked['purpose'] ?? '' ) === 'upload';
+				$shut = is_array( $asked['folder'] ?? null ) === false || ( $upload === true ? self::shut( $appData, $asked['folder'] ) : self::shutKept( $appData, $asked['folder'] ) ) === true
+					// A client with a step of the gate to take sends nothing either: the page of the uploads is the portal's and the portal leads it to the step, but the route of Files is open to whoever posts to it
+					|| ( $upload === true && self::gateOpen( $appData, $asked['member'] ?? null, true ) === true );
 			}
 			catch( \Throwable $e ) {
 
@@ -173,6 +208,94 @@ namespace Nino\Modules\CrmFiles {
 		}
 
 		/**
+		 *	'/files/granted': the read access of a guest of a released project - to a visible final file of the folder of a project that is released to the client of the account, of any kind. The hook of Files asks it where its own rule says no, and the folder
+		 *	(callbackFolder()) and the rules of the project (callbackAllowed(): the download of the project, the gate) are asked after it, so that a project that is withheld or whose download is closed gives the guest nothing it does not give its client. Entered only
+		 *	where the portal is on. A question that cannot be answered is no grant
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		mixed			&$asked				file, member, download, listing and granted
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackGranted( array &$appData, mixed &$asked ): void {
+
+			if( is_array( $asked ) === false || ( $asked['granted'] ?? false ) === true )
+				return;
+
+			try {
+				$given = self::guest( $appData, $asked );
+			}
+			catch( \Throwable $e ) {
+
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
+				// Whatever cannot be read cannot be judged, and what cannot be judged is not given
+				$given = false;
+			}
+
+			if( $given === true )
+				$asked['granted'] = true;
+		}
+
+		/**
+		 *	Whether the account of the question is a guest of a project whose folder holds the file, and the file is one it reads
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$asked
+		 *
+		 *	@return 	bool
+		 */
+		private static function guest( array &$appData, array $asked ): bool {
+
+			if( is_array( $asked['file'] ?? null ) === false || is_array( $asked['member'] ?? null ) === false || self::guestFile( $asked['file'] ) === false )
+				return false;
+
+			$client = is_string( $asked['member']['id'] ?? null ) === true ? Accounts::ofMember( $appData, $asked['member']['id'] ) : null;
+			$folder = Store::folder( $appData, (string) ( $asked['file']['folder'] ?? '' ) );
+
+			// A client that has a step of the gate to take is no guest yet: callbackAllowed() would say no all the same, and what is not asked is not given
+			if( $client === null || $folder === null || Gate::pending( $appData, $client ) !== '' )
+				return false;
+
+			return self::released( $appData, $client, $folder ) !== [];
+		}
+
+		/**
+		 *	Whether the account of a question has a step of the portal's gate to take: the client of the account - the account of a client that is off as well - or the client of the group of the member has the privacy text or its data pending. A member of no client's group whose account is linked to no client has no gate. Where the portal is
+		 *	not on there is none. A question with no account is one that cannot be told: the gate is taken for open (fail closed)
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		mixed			$member				As Files hands it to the hook
+		 *	@param		bool			$fresh				Ask the database even where the request holds an answer (the question of an upload)
+		 *
+		 *	@return 	bool
+		 */
+		private static function gateOpen( array &$appData, mixed $member, bool $fresh = false ): bool {
+
+			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === false )
+				return false;
+
+			if( is_array( $member ) === false || is_string( $member['id'] ?? null ) === false )
+				return true;
+
+			$id = $member['id'];
+			$group = is_string( $member['group'] ?? null ) === true ? $member['group'] : '';
+
+			// The step is the client's: it stands for every account of the group of the client, the one that is linked to the client and one that is not (a member of the group with no account of the portal) alike
+			$read = static function() use ( &$appData, $id, $group ): bool {
+
+				foreach( [ Accounts::clientOf( $appData, $id ), Clients::ofGroup( $appData, $group ) ] as $client )
+					if( $client !== null && Gate::pending( $appData, $client ) !== '' )
+						return true;
+
+				return false;
+			};
+
+			return $fresh === true ? $read() : self::kept( $appData, 'gate|'. $id. '|'. $group, $read );
+		}
+
+		/**
 		 *	Whether the file of the question is held back from the member by the rules of its project. A folder that is shut has been answered before: Files asks '/files/folder-allowed' for the folder of the file ahead of this hook, and a no ends it
 		 *
 		 *	@param		array 		&$appData
@@ -182,25 +305,84 @@ namespace Nino\Modules\CrmFiles {
 		 */
 		private static function denied( array &$appData, array $args ): bool {
 
+			// A client that has a step of the gate to take is given no file, whatever the file is
+			if( self::gateOpen( $appData, $args['member'] ?? null ) === true )
+				return true;
+
 			$file = is_array( $args['file'] ?? null ) === true ? $args['file'] : [];
 			$folder = Store::folder( $appData, (string) ( $file['folder'] ?? '' ) );
 
 			// A folder that is no client's - the group is none of a client - is Files' to judge
-			if( $folder === null || Clients::ofGroup( $appData, (string) $folder['group'] ) === null )
+			if( $folder === null )
 				return false;
 
-			// The upload folder of a client is the group's own: Files' rule stands there
-			if( $folder['upload'] === true )
+			$closed = self::closedDownload( $appData, $folder );
+
+			// A folder of no client, and the upload folder of a client (the group's own: Files' rule stands there), have no project whose rules hold
+			if( $closed === null )
 				return false;
 
-			$projects = Folders::projectsOf( $appData, (string) $folder['id'] );
 			$own = ( $file['by']['kind'] ?? '' ) === 'member' && ( $file['by']['id'] ?? '' ) === ( $args['member']['id'] ?? null );
 
-			foreach( $projects as $project )
-				if( Release::on( $appData, (string) $project['id'] ) === false && $own === false )
-					return ( $args['listing'] ?? false ) === false && ( ( $args['download'] ?? false ) === true || ( $file['final'] ?? false ) === true || Store::inline( (string) ( $file['mime'] ?? '' ) ) === false );
+			if( $closed === true && $own === false )
+				return ( $args['listing'] ?? false ) === false && ( ( $args['download'] ?? false ) === true || ( $file['final'] ?? false ) === true || Store::inline( (string) ( $file['mime'] ?? '' ) ) === false );
 
 			return false;
+		}
+
+		/**
+		 *	Whether a project that names the folder has the download closed - what the rule of a project says of every file of the folder, asked once for the request and not for each file. null for a folder of no client and for an upload folder
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$folder				As Files has it
+		 *
+		 *	@return 	bool|null
+		 *
+		 *	@throws		\PDOException							The database is held by another process for longer than the core waits
+		 */
+		private static function closedDownload( array &$appData, array $folder ): ?bool {
+
+			return self::kept( $appData, 'closed|'. (string) $folder['id'], static function() use ( &$appData, $folder ): ?bool {
+
+				if( Clients::ofGroup( $appData, (string) $folder['group'] ) === null || $folder['upload'] === true )
+					return null;
+
+				foreach( Folders::projectsOf( $appData, (string) $folder['id'] ) as $project )
+					if( Release::on( $appData, (string) $project['id'] ) === false )
+						return true;
+
+				return false;
+			} );
+		}
+
+		/**
+		 *	shut(), kept for the rest of the request: the answer for a folder is the same for each of its files, and a write of the core (the database, the projects) drops it
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$folder				As Files has it
+		 *
+		 *	@return 	bool
+		 *
+		 *	@throws		\PDOException							As shut() has it
+		 */
+		private static function shutKept( array &$appData, array $folder ): bool {
+
+			return (bool) self::kept( $appData, 'shut|'. (string) ( $folder['id'] ?? '' ). '|'. (string) ( $folder['group'] ?? '' ). '|'. ( ( $folder['upload'] ?? false ) === true ? '1' : '0' ), static fn(): bool => self::shut( $appData, $folder ) );
+		}
+
+		/**
+		 *	What the request keeps of the answers the rules ask over and over (the same folder, the same account, for each file of a list): it lives with the answers of the database that the core keeps for the request - a write through the core and a change of the
+		 *	projects drop it (the group of the projects) - and an answer that fails is not kept. The questions of a write that follows (an upload) are not asked through here
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$question			What is asked, with every value the answer depends on
+		 *	@param		callable	$read
+		 *
+		 *	@return 	mixed
+		 */
+		private static function kept( array &$appData, string $question, callable $read ): mixed {
+
+			return \Nino\Modules\Crm\Db::kept( $appData, 'projects', 'crm-files|'. $question, $read );
 		}
 
 		/**

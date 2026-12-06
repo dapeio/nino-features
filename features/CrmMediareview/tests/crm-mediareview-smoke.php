@@ -20,10 +20,11 @@ else {
 	$features = sys_get_temp_dir(). '/nino-crm-mediareview-features-'. bin2hex( random_bytes( 6 ) );
 	mkdir( $features, 0755, true );
 
-	foreach( [ 'Basis', 'Members', 'Files', 'Crm', 'Pdf', 'CrmDocuments', 'CrmFiles', 'CrmMediareview' ] as $name )
+	foreach( [ 'Basis', 'Members', 'Files', 'Crm', 'Pdf', 'CrmDocuments', 'CrmFiles', 'CrmPortal', 'CrmMediareview' ] as $name )
 		cfCopy( $source. '/'. $name, $features. '/'. $name, [ 'tests' ] );
 
-	cfCopy( __DIR__. '/fixtures/CrmPortal', $features. '/CrmPortal' );
+	// The package that answers the hook of the page with a text the suite sets: for the answers the package must not trust
+	cfCopy( __DIR__. '/fixtures/CrmPageProbe', $features. '/CrmPageProbe' );
 }
 
 defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-mediareview-smoke.php names its own features directory\n" );
