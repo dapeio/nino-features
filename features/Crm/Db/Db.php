@@ -370,8 +370,10 @@ namespace Nino\Modules\Crm {
 		 *	@return 	\SQLite3
 		 *
 		 *	@throws		\Exception								The file cannot be opened
+		 *
+		 *	@internal											Settings::readOrNull() opens its reader with it
 		 */
-		private static function readOnly( string $file ): \SQLite3 {
+		public static function readOnly( string $file ): \SQLite3 {
 
 			$db = new \SQLite3( $file, SQLITE3_OPEN_READONLY );
 			$db->enableExceptions( true );

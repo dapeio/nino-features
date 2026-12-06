@@ -330,7 +330,7 @@ namespace Nino\Modules\Crm {
 			$held = [];
 
 			foreach( $appData[self::READERS] ?? [] as $file => $reader )
-				if( $reader instanceof \PDO && ( $appData[self::READER_AT][$file] ?? [] ) !== [] )
+				if( $reader instanceof \SQLite3 && ( $appData[self::READER_AT][$file] ?? [] ) !== [] )
 					$held[] = $appData[self::READER_AT][$file];
 
 			return $held;
@@ -361,19 +361,23 @@ namespace Nino\Modules\Crm {
 			if( ( $appData[self::TRIED][$file] ?? 0 ) >= $wait )
 				return null;
 
+			// The reader is opened as Db::readOnly() opens a file: a file: address with mode=ro in a DSN of PDO is taken for a path by open_basedir, which turns it away - every place of the owner then answered 503
+			// on a host with open_basedir on the project (measured with PHP 8.3, open_basedir on the project and /tmp)
 			try {
 				if( isset( $appData[self::READERS][$file] ) === false ) {
-					$appData[self::READERS][$file] = new \PDO( 'sqlite:file:'. $file. '?mode=ro', null, null, [ \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC, \PDO::ATTR_TIMEOUT => 0 ] );
+					$appData[self::READERS][$file] = Db::readOnly( $file );
 					$appData[self::READER_AT][$file] = Db::identity( $file );
 				}
 
-				$appData[self::READERS][$file]->exec( 'PRAGMA busy_timeout = '. $wait );
-				$statement = $appData[self::READERS][$file]->prepare( 'SELECT value FROM settings WHERE key = :key' );
-				$statement->execute( [ 'key' => $key ] );
+				$appData[self::READERS][$file]->busyTimeout( $wait );
+				// As a blob: SQLite3 gives a text up to its first null byte, and a stored value that holds one would be read as the name before it - the value is read whole, as the connection of the core reads it, and its rule turns it away
+				$statement = $appData[self::READERS][$file]->prepare( 'SELECT CAST( value AS BLOB ) FROM settings WHERE key = :key' );
+				$statement->bindValue( ':key', $key, SQLITE3_TEXT );
+				$row = $statement->execute()->fetchArray( SQLITE3_NUM );
 
-				return (string) ( $statement->fetchColumn() ?: '' );
+				return (string) ( is_array( $row ) === true ? ( $row[0] ?? '' ) : '' );
 			}
-			catch( \PDOException $e ) {
+			catch( \Exception $e ) {
 				$appData[self::TRIED][$file] = $wait;
 
 				return null;

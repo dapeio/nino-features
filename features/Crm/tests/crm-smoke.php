@@ -513,7 +513,17 @@ function crmNames( string $folder ): ?array {
 
 /*	Worker modes: this same file re-entered as a process of its own, pointed at a sandbox somebody else built. A race on an empty disk, numbers taken by several processes and a
 	process that is not the owner of the files are only seen from other processes: flock() is per open file description, and root may write what nobody may	*/
-if( in_array( $argv[1] ?? '', [ 'connect-worker', 'numbers-worker', 'nobody-worker', 'unreadable-worker' ], true ) === true ) {
+if( in_array( $argv[1] ?? '', [ 'connect-worker', 'numbers-worker', 'nobody-worker', 'unreadable-worker', 'basedir-worker' ], true ) === true ) {
+
+	// A host with open_basedir on the project and the folder of the temporary files: the connection that only reads opens the file and reads the setting, and the workbench answers - a failed read is a broken host, and the places of the owner are 503
+	if( $argv[1] === 'basedir-worker' ) {
+
+		$worker = crmRequest( (string) $argv[3] );
+		$read = \Nino\Modules\Crm\Settings::readOrNull( $worker, 'seller_name' );
+		$answer = crmVisit( $worker, 'www.example.org', '/_admin' );
+		echo json_encode( [ 'basedir' => (string) ini_get( 'open_basedir' ), 'read' => $read, 'status' => $answer['/nino/http/response']['statusCode'] ?? 200 ] );
+		exit( 0 );
+	}
 
 	// The backup of a database the process may not read: a process that is nobody, and the file is the core's and another's - what the callback of the backup says of a file it cannot read
 	if( $argv[1] === 'unreadable-worker' ) {
@@ -723,6 +733,15 @@ $other = crmSandbox( 'crm6-other' );
 $otherRequest = crmRequest( ninoSandboxDir( $other ) );
 \Nino\Modules\Crm\Db::exec( $otherRequest, 'INSERT INTO settings ( key, value ) VALUES ( \'seller_name\', \'Other\' )' );
 check( 'the database of one project is not the database of another in the same process: each reads its own value', \Nino\Modules\Crm\Settings::get( $otherRequest, 'seller_name' ) === 'Other' && \Nino\Modules\Crm\Settings::get( $again, 'seller_name' ) === 'x' && \Nino\Modules\Crm\Settings::readOnly( $otherRequest, 'seller_name' ) === 'Other' && \Nino\Modules\Crm\Settings::readOnly( $again, 'seller_name' ) === 'x' );
+
+// Under open_basedir, in a process of its own: the limit is set when PHP starts. A file: address with mode=ro in a DSN is a path open_basedir turns away
+$limited = proc_open( [ PHP_BINARY, '-d', 'open_basedir='. implode( PATH_SEPARATOR, [ $GLOBALS['root'], dirname( __DIR__, 2 ), realpath( sys_get_temp_dir() ) ?: sys_get_temp_dir(), $sandbox ] ), __FILE__, 'basedir-worker', $features, $sandbox ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $limitedPipes, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
+$limitedSaid = json_decode( (string) stream_get_contents( $limitedPipes[1] ), true );
+$limitedErr = (string) stream_get_contents( $limitedPipes[2] );
+fclose( $limitedPipes[1] );
+fclose( $limitedPipes[2] );
+check( 'on a host with open_basedir on the project the connection that only reads opens the database: the setting is read, and the workbench is no 503',
+	proc_close( $limited ) === 0 && is_array( $limitedSaid ) === true && $limitedSaid['basedir'] !== '' && $limitedSaid['read'] === 'x' && $limitedSaid['status'] !== 503 && $limitedErr === '' );
 crmRemove( ninoSandboxDir( $other ) );
 
 // Two processes that connect to an empty disk at the same moment: the file is made once, and both are told it is there
@@ -2993,9 +3012,10 @@ foreach( [ 'an index has entries that are none of its table' => static function(
 	// The pin of an index means nothing where the file shows its damage to the quick check the callback makes of the file: it is the copy that has to be looked at
 	if( str_contains( $label, 'index' ) === true ) {
 
-		$seen = new \PDO( 'sqlite:file:'. $bkFile. '?mode=ro' );
-		check( 'a database of the core where '. $label. ': the damage is none that PRAGMA quick_check finds, and PRAGMA integrity_check does', $seen->query( 'PRAGMA quick_check' )->fetchColumn() === 'ok' && $seen->query( 'PRAGMA integrity_check' )->fetchColumn() !== 'ok' );
-		$seen = null;
+		// Opened as the core opens a file it only reads: a file: address in a DSN is turned away under open_basedir
+		$seen = new \SQLite3( $bkFile, SQLITE3_OPEN_READONLY );
+		check( 'a database of the core where '. $label. ': the damage is none that PRAGMA quick_check finds, and PRAGMA integrity_check does', $seen->querySingle( 'PRAGMA quick_check' ) === 'ok' && $seen->querySingle( 'PRAGMA integrity_check' ) !== 'ok' );
+		$seen->close();
 		$kept = array_slice( crmFingerprint( $bkFile ), 0, 3 );
 	}
 
