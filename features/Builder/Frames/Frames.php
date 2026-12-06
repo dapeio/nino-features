@@ -196,6 +196,7 @@ namespace Nino\Modules\Builder {
 				}
 
 				$set = [];
+				$global = [];
 				$formats = [];
 
 				if( $block === null ) {
@@ -213,6 +214,13 @@ namespace Nino\Modules\Builder {
 					foreach( \Nino\Text::values( $appData, '/template/'. $from ) as $key => $values ) {
 
 						$now = '/template/'. $template. substr( (string) $key, strlen( '/template/'. $from ) );
+
+						// A text of global.php is one text for all languages: values() gives it as the locale '*', which Text::put() does not take - the copy keeps it global
+						if( array_keys( $values ) === [ '*' ] ) {
+							$global['[['. $now. ']]'] = $values['*'];
+							continue;
+						}
+
 						$set[$now] = $values;
 
 						if( isset( $meta[$key]['format'] ) === true )
@@ -248,7 +256,19 @@ namespace Nino\Modules\Builder {
 				$was = [];
 				$made = [];
 
-				if( Pictures::put( $appData, $pictures, $was, $made ) === false || \Nino\Filesystem::putFileContent( $appData, '/templates/'. $template. '.tpl', $source ) !== true || ( $set !== [] && \Nino\Text::put( $appData, $set, [], $formats ) === null ) ) {
+				$templated = Pictures::put( $appData, $pictures, $was, $made ) !== false && \Nino\Filesystem::putFileContent( $appData, '/templates/'. $template. '.tpl', $source ) === true;
+				$merged = $templated === true && ( $global === [] || \Nino\Features::mergeText( $appData, '/text/global.php', $global, false ) === true );
+
+				// The frame is whole when its template, its global texts and its texts of the languages are all written: Text::put() answers null where it wrote nothing
+				if( $merged === false || ( $set !== [] && \Nino\Text::put( $appData, $set, [], $formats ) === null ) ) {
+
+					// What a failed write leaves is no frame: the template is taken away (it did not exist, checked above under the lock of the Builder), and the global texts made for it - taken out of global.php alone, as the lock of a language that failed the write may fail a removal that locks every text file
+					if( $templated === true )
+						@unlink( \Nino\Filesystem::path( $appData, '/templates/'. $template. '.tpl' ) );
+
+					if( $merged === true && $global !== [] )
+						\Nino\Filesystem::mutate( $appData, '/text/global.php', static fn( array $content ): array => array_diff_key( $content, $global ) );
+
 					Pictures::undo( $appData, $was, array_values( array_unique( array_merge( $made, $pictures['staged'] ) ) ) );
 					\Nino\Http::fail( $request, 500, 'the frame could not be written', 'builder_frames_write' );
 					return;

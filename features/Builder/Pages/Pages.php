@@ -409,8 +409,9 @@ namespace Nino\Modules\Builder {
 			$was = [];
 			$made = [];
 
+			// Text::put() answers null where it wrote nothing and gave back what it had written: the keys of $set are not this call's to drop - a key that another request wrote between the check of the names and this put() is that request's. Only the staged pictures go
 			if( $before === null ) {
-				self::_undo( $appData, $set, [], [], $pictures['staged'] );
+				Pictures::undo( $appData, [], $pictures['staged'] );
 				return [ 'failure' => [ 500, 'the page could not be written, and is as it was', 'builder_write', [], '' ] ];
 			}
 

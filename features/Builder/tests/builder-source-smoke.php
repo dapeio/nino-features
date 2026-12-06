@@ -667,6 +667,38 @@ check( 'what the kernel refuses is said at the field it is about - an address th
 	&& sourceSnapshot( $site ) === $before && $folders === [] && $start === 403 && $stays === true && \Nino\Text::values( $site, '/template/page-team' ) === $wordsBefore && ( \Nino\Filesystem::getFileContent( $site, '/config.php', [] )['/nino/html/images']['/template/page-team/hero/background'] ?? null ) === null );
 
 
+// A page whose words cannot be written is no page: the lock file of a language cannot be opened - a folder is in its place - and the answer is 500 with no word, no file and no picture left
+$lock = $sandbox. '/private/data/.locks/'. sha1( \Nino\Filesystem::lockKey( $site, '/text/en_US.php' ) ). '.lock';
+@mkdir( dirname( $lock ), 0755, true );
+@unlink( $lock );
+mkdir( $lock );
+
+// A block of the project with a picture of its own: the picture is made as a file before the words are written, and goes with the page that is not made
+$folder = $sandbox. '/private/blocks/mit-bild';
+$meta = json_decode( (string) file_get_contents( NINO_FEATURES_DIR. '/Basis/blocks/split-image-text/block.json' ), true );
+$meta['name'] = [ 'de_DE' => 'Mit Bild', 'en_US' => 'With picture' ];
+unset( $meta['variants'] );
+@mkdir( $folder. '/text', 0755, true );
+@mkdir( $folder. '/images', 0755, true );
+file_put_contents( $folder. '/block.json', json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n" );
+file_put_contents( $folder. '/block.tpl', str_replace( 'id="split"', 'id="mit-bild"', (string) file_get_contents( NINO_FEATURES_DIR. '/Basis/blocks/split-image-text/block.tpl' ) ) );
+
+foreach( [ 'text/de_DE.json', 'text/en_US.json' ] as $part )
+	copy( NINO_FEATURES_DIR. '/Basis/blocks/split-image-text/'. $part, $folder. '/'. $part );
+
+$picture = imagecreatetruecolor( 120, 90 );
+imagefill( $picture, 0, 0, (int) imagecolorallocate( $picture, 200, 30, 30 ) );
+imagepng( $picture, $folder. '/images/picture.png' );
+unset( $site['./nino/blocks/state'] );
+\Nino\Blocks::forget( $site );
+
+$before = sourceSnapshot( $site );
+[ $failStatus, $failBody ] = sourceCall( $site, 'builder/create', [ 'names' => [ 'de_DE' => 'Neu', 'en_US' => 'New' ], 'addresses' => [ 'de_DE' => '/neu', 'en_US' => '/new' ], 'navs' => [ 'main' ], 'block' => 'mit-bild' ] );
+rmdir( $lock );
+
+check( 'a page whose words could not be written is answered 500 builder_write and leaves no key, no template and no picture: what the files held is what they hold',
+	$failStatus === 500 && ( $failBody['code'] ?? '' ) === 'builder_write' && sourceSnapshot( $site ) === $before && \Nino\Text::values( $site, '/template/page-neu' ) === [] && ( glob( $sandbox. '/public/images/template/page-neu*' ) ?: [] ) === [] );
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nE. A link that reads a text\n";
 

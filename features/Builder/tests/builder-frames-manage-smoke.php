@@ -340,4 +340,46 @@ $unchanged = $templates() === $before;
 check( 'a frame is made of a block of its side whatever the name of the root: the block of a footer makes no header - 404 and nothing is written - and the block of a header does',
 	$crossedSide === 404 && $unchanged === true && $rightSide === 200 && str_starts_with( $file( 'frame-header-sonde' ), '[probe-head' ) === true );
 
+// A frame whose text is one text for all languages (global.php) is copied with it as the global text of the copy: the copy is made, listed, and draws the text in every language
+$put( $site, 'frame-header-g', $header. "[text /template/frame-header-g/g/title]\n" );
+\Nino\Filesystem::putFileContent( $site, '/text/global.php', [ '[[/template/frame-header-g/g/title]]' => 'Firma' ] );
+[ $globalStatus ] = fmCall( $site, 'builder/frame-create', [ 'side' => 'header', 'word' => 'global', 'name' => 'Global', 'from' => 'frame-header-g' ] );
+[ , $globalList ] = fmCall( $site, 'builder/frame-list' );
+$globalKey = '[[/template/frame-header-global/g/title]]';
+$drawn = [ 'de_DE' => \Nino\Html::getFills( $site, 'de_DE' )[$globalKey] ?? null, 'en_US' => \Nino\Html::getFills( $site, 'en_US' )[$globalKey] ?? null ];
+
+check( 'a frame copied from one with a text of global.php is made, 200: it is in the list, its text is the global text of the copy - one text for all languages - and the frame draws it in each language',
+	$globalStatus === 200 && in_array( 'header-global', array_column( (array) ( $globalList['frames'] ?? [] ), 'key' ), true ) === true && is_file( $sandbox. '/private/templates/frame-header-global.tpl' ) === true
+	&& ( \Nino\Text::values( $site, '/template/frame-header-global' )[trim( $globalKey, '[]' )] ?? null ) === [ '*' => 'Firma' ] && $drawn === [ 'de_DE' => 'Firma', 'en_US' => 'Firma' ] );
+
+// A frame whose texts cannot be written is no frame: the lock file of a language cannot be opened - a folder is in its place - and the copy is answered 500 with no template, no word and no entry in the list
+$lock = $sandbox. '/private/data/.locks/'. sha1( \Nino\Filesystem::lockKey( $site, '/text/en_US.php' ) ). '.lock';
+@mkdir( dirname( $lock ), 0755, true );
+@unlink( $lock );
+mkdir( $lock );
+[ $failStatus ] = fmCall( $site, 'builder/frame-create', [ 'side' => 'header', 'word' => 'ohne', 'name' => 'Ohne', 'from' => 'frame-header' ] );
+rmdir( $lock );
+[ , $failList ] = fmCall( $site, 'builder/frame-list' );
+
+check( 'a frame whose words could not be written is answered 500 and left no frame: no template, no word in any language, no name, and the list of the frames does not have it',
+	$failStatus === 500 && is_file( $sandbox. '/private/templates/frame-header-ohne.tpl' ) === false && \Nino\Text::values( $site, '/template/frame-header-ohne' ) === [] && isset( Store::frameNames( $site )['frame-header-ohne'] ) === false
+	&& in_array( 'header-ohne', array_column( (array) ( $failList['frames'] ?? [] ), 'key' ), true ) === false );
+
+// The same where the frame has a global text as well as a text of a language: the global text the copy got is taken away with the frame
+$put( $site, 'frame-header-h', $header. "[text /template/frame-header-h/h/title]\n[text /template/frame-header-h/h/extra]\n" );
+$texts = [ 'de_DE' => 'Zusatz', 'en_US' => 'Extra' ];
+
+foreach( $texts as $code => $text )
+	\Nino\Filesystem::putFileContent( $site, '/text/'. $code. '.php', [ '[[/template/frame-header-h/h/extra]]' => $text ] + \Nino\Filesystem::getFileContent( $site, '/text/'. $code. '.php', [] ) );
+
+\Nino\Filesystem::putFileContent( $site, '/text/global.php', [ '[[/template/frame-header-h/h/title]]' => 'Firma' ] + \Nino\Filesystem::getFileContent( $site, '/text/global.php', [] ) );
+$globalBefore = \Nino\Filesystem::getFileContent( $site, '/text/global.php', [] );
+@unlink( $lock );
+mkdir( $lock );
+[ $mixedStatus ] = fmCall( $site, 'builder/frame-create', [ 'side' => 'header', 'word' => 'misch', 'name' => 'Misch', 'from' => 'frame-header-h' ] );
+rmdir( $lock );
+
+check( 'a frame with a global text and a text of a language whose words could not be written is answered 500 and leaves no frame and no key of the copy in global.php or in a language',
+	$mixedStatus === 500 && is_file( $sandbox. '/private/templates/frame-header-misch.tpl' ) === false && \Nino\Filesystem::getFileContent( $site, '/text/global.php', [] ) === $globalBefore && \Nino\Text::values( $site, '/template/frame-header-misch' ) === [] );
+
 ninoDone( $site );
