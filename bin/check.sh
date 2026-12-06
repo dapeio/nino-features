@@ -30,9 +30,6 @@
 # away by hand if that is no run of check.sh, and ends with 2; a lock whose process
 # is gone is taken over, and a lock that is no readable file ends the run with a sentence.
 #
-# features-1x/, applications-1x/ and tests-1x/ are not read: they hold what was
-# written for Nino 1 and waits for its move to Nino 2 (see README.md).
-#
 # Usage: bin/check.sh            (../nino)
 #        NINO_ROOT=/path/to/nino bin/check.sh
 set -e

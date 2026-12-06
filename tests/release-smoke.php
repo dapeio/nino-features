@@ -94,8 +94,8 @@ $written	= array_map( static fn( string $file ): string => basename( $file, '.ph
 sort( $listed );
 sort( $written );
 check( 'it lists the applications of the repository', $listed === $written && $listed !== [] );
-check( 'the kernel parses it, one entry per feature', is_array( $parsed ) === true && count( $parsed['features'] ) === count( $directories ) );
-check( 'and every entry names an archive that is there, with its digest', is_array( $parsed ) === true && array_filter( $parsed['features'], fn( array $entry ): bool => is_file( $target. '/'. basename( $entry['archive'] ) ) === false || hash_file( 'sha256', $target. '/'. basename( $entry['archive'] ) ) !== $entry['sha256'] ) === [] );
+check( 'the kernel parses it, one entry per feature', is_array( $parsed ) === true && count( $parsed['packages'] ) === count( $directories ) );
+check( 'and every entry names an archive that is there, with its digest', is_array( $parsed ) === true && array_filter( $parsed['packages'], fn( array $entry ): bool => is_file( $target. '/'. basename( $entry['archive'] ) ) === false || hash_file( 'sha256', $target. '/'. basename( $entry['archive'] ) ) !== $entry['sha256'] ) === [] );
 
 $first = listing( $target );
 
@@ -122,11 +122,11 @@ file_put_contents( $manifest, str_replace( "'". $old. "'", "'". $new. "'", $sour
 [ $status ] = runRelease( $copy, $env, [ '--quick' ] );
 $second = listing( $target );
 check( 'the release succeeds', $status === 0 );
-check( 'hello-'. $old. ' is replaced by hello-'. $new, isset( $first['hello-'. $old. '.tar.gz'] ) === true && isset( $second['hello-'. $old. '.tar.gz'] ) === false && isset( $second['hello-'. $new. '.tar.gz'] ) === true );
-check( 'every other archive is byte for byte what it was', array_diff_key( array_filter( $second, static fn( string $file ): bool => str_ends_with( $file, '.tar.gz' ) === true, ARRAY_FILTER_USE_KEY ), [ 'hello-'. $new. '.tar.gz' => 1 ] ) === array_diff_key( array_filter( $first, static fn( string $file ): bool => str_ends_with( $file, '.tar.gz' ) === true, ARRAY_FILTER_USE_KEY ), [ 'hello-'. $old. '.tar.gz' => 1 ] ) );
+check( 'feature-hello-'. $old. ' is replaced by feature-hello-'. $new, isset( $first['feature-hello-'. $old. '.tar.gz'] ) === true && isset( $second['feature-hello-'. $old. '.tar.gz'] ) === false && isset( $second['feature-hello-'. $new. '.tar.gz'] ) === true );
+check( 'every other archive is byte for byte what it was', array_diff_key( array_filter( $second, static fn( string $file ): bool => str_ends_with( $file, '.tar.gz' ) === true, ARRAY_FILTER_USE_KEY ), [ 'feature-hello-'. $new. '.tar.gz' => 1 ] ) === array_diff_key( array_filter( $first, static fn( string $file ): bool => str_ends_with( $file, '.tar.gz' ) === true, ARRAY_FILTER_USE_KEY ), [ 'feature-hello-'. $old. '.tar.gz' => 1 ] ) );
 
 $json = (string) @file_get_contents( $target. '/catalogue.json' );
-check( 'the catalogue names the new version and still verifies', str_contains( $json, 'hello-'. $new. '.tar.gz' ) === true && str_contains( $json, 'hello-'. $old. '.tar.gz' ) === false && \Nino\Catalogue::verify( $json, (string) @file_get_contents( $target. '/catalogue.json.sig' ), $publicKey ) === true );
+check( 'the catalogue names the new version and still verifies', str_contains( $json, 'feature-hello-'. $new. '.tar.gz' ) === true && str_contains( $json, 'feature-hello-'. $old. '.tar.gz' ) === false && \Nino\Catalogue::verify( $json, (string) @file_get_contents( $target. '/catalogue.json.sig' ), $publicKey ) === true );
 
 echo "\n";
 

@@ -4,10 +4,6 @@
 
 The feature catalogue of [Nino](https://github.com/dapeio/nino): the features a Nino project can install, one per directory below `features/`, each with its own version. The catalogue itself is the list - [catalogue.getnino.dev](https://catalogue.getnino.dev) serves it, and the Features panel of a project reads it.
 
-## Nino 2 in the making
-
-`main` is being rebuilt for Nino 2, which reads components, blocks and themes in a new way. Every application written for Nino 1 waits in `applications-1x/`, the tests that read it in `tests-1x/`, until each is moved; `features/`, `applications/` and `tests/` hold what already is Nino 2. No script and no test reads the waiting folders, and `bin/release.sh` refuses to run while `features-1x/` exists: [catalogue.getnino.dev](https://catalogue.getnino.dev) keeps serving the last Nino 1 catalogue, which is the tag `v1-final`. The rest of this document describes the catalogue as it works once the move is done.
-
 ## What this catalogue is
 
 A Nino checkout ships no feature. Whatever a project needs beyond the kernel - a newsletter, a search - arrives as a **feature**: a directory with a runtime class, a workbench panel when it has one, an install unit with templates and texts, and a manifest `feature.php` that says what it is, which Nino version it was written for and which settings it offers. What a feature has to deliver is the [Features](https://github.com/dapeio/nino/blob/main/docs/features.md) contract in Nino; every feature here follows it.

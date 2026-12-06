@@ -14,9 +14,6 @@ concurrency:
 # A red step ends no later one: every step after the first lint runs unless the
 # run is cancelled, and every loop over suites runs each suite, names it in the
 # log, names the red ones at the end and only then fails the step
-#
-# features-1x/, applications-1x/ and tests-1x/ are read by no step: they hold
-# what was written for Nino 1 and waits for its move to Nino 2 (README.md)
 jobs:
   # Every feature against a Nino checkout: its manifest has to validate, its
   # own tests have to pass, and static analysis has to stay clean. Against main
