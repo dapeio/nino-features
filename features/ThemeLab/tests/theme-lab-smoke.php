@@ -161,7 +161,7 @@ echo "\nB. The list\n";
 \Nino\Blocks::all( $appData );
 $before = labTree( $sandbox );
 [ $status, $list ] = labCall( $appData, 'list' );
-check( 'the list says the website is a theme website and names the working theme: key, name in the language of the session (the native one, German), version', $status === 200 && $list['website'] === true && $list['theme'] === [ 'key' => 'nino', 'name' => 'Nino', 'version' => '1.0.0' ] );
+check( 'the list says the website is a theme website and names the working theme: key, name in the language of the session (the native one, German), version', $status === 200 && $list['website'] === true && $list['theme'] === [ 'key' => 'nino', 'name' => 'Nino', 'version' => '1.1.0' ] );
 check( 'it carries the stamp of the working theme', $list['stamp'] === Theme::stamp( $appData ) && $list['stamp'] !== '' );
 check( 'the pages the preview may show are the pages of the website that answer html, each with its path and title: the start page is among them', array_column( $list['pages'], 'path' ) === array_values( array_unique( array_column( $list['pages'], 'path' ) ) )
 	&& in_array( '/', array_column( $list['pages'], 'path' ), true ) === true && array_filter( $list['pages'], static fn( array $page ): bool => array_keys( $page ) !== [ 'path', 'title' ] || is_string( $page['title'] ) === false ) === [] );
@@ -717,7 +717,7 @@ $mtime = filemtime( Theme::current( $app )['dir']. '/theme.json' );
 [ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( array_reverse( $drafted, true ) ) ] );
 check( 'saved twice - by a draft that says the same in another order - it is the same bytes and no file is written', $status === 200 && $body['written'] === [] && $working()['theme.json'] === $form && filemtime( Theme::current( $app )['dir']. '/theme.json' ) === $mtime );
 [ , $list ] = labCall( $app, 'list' );
-check( 'the list answers the theme.json as it is, the languages of the site and what the project holds in Design', $list['info'] === $form && is_array( $list['locales'] ) === true && $list['locales'] !== [] && $list['project'] === \Nino\Modules\Design::values( $app ) && $list['picture'] === '' );
+check( 'the list answers the theme.json as it is, the languages of the site and what the project holds in Design', $list['info'] === $form && is_array( $list['locales'] ) === true && $list['locales'] !== [] && $list['project'] === \Nino\Modules\Design::values( $app ) && $list['picture'] === \Nino\Modules\ThemeLab::address( (string) file_get_contents( dirname( __DIR__, 2 ). '/Theme/install/data/theme/start/preview.webp' ) ) );
 
 $treeInfo = labTree( $dir );
 
@@ -835,7 +835,7 @@ $upload = static function( string $bytes, ?string $stamp = null, ?int $size = nu
 };
 
 $treePicture = labTree( $dir );
-check( 'the working theme has no picture to begin with', isset( $working()['preview.webp'] ) === false );
+check( 'the working theme begins with the picture of the theme Nino, the file of the delivery, which is a picture as Theme takes it', ( $working()['preview.webp'] ?? '' ) === (string) file_get_contents( dirname( __DIR__, 2 ). '/Theme/install/data/theme/start/preview.webp' ) && \Nino\Modules\Theme\Picture::fits( $working()['preview.webp'] ) === true );
 [ $status, $body ] = $upload( 'not a picture at all' );
 $said['theme-lab_picture_type'] = $body['code'] ?? '';
 check( 'a file that is no picture is refused with 400 and the code theme-lab_picture_type; nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_picture_type' && labTree( $dir ) === $treePicture );
@@ -943,6 +943,27 @@ $_POST['data'] = json_encode( [ 'stamp' => Theme::stamp( $app ) ] );
 $second = [ '/nino/http/response' => [ 'statusCode' => 200 ] ];
 \Nino\Modules\ThemeLab\Admin::apiDownload( $app, $second );
 check( 'the same files are the same bytes', ( $second['/nino/http/response']['body'] ?? null ) === $body );
+$downloaded = static function() use ( &$app ): string {
+	$_POST['data'] = json_encode( [ 'stamp' => Theme::stamp( $app ) ] );
+	$_POST['action'] = 'theme-lab/download';
+	$request = [ '/nino/http/response' => [ 'statusCode' => 200 ] ];
+	\Nino\Modules\ThemeLab\Admin::apiDownload( $app, $request );
+
+	return (string) ( $request['/nino/http/response']['body'] ?? '' );
+};
+$themeFile = $dir. '/private/data/theme/current/theme.json';
+$themeHeld = (string) file_get_contents( $themeFile );
+$themeJson = json_decode( $themeHeld, true );
+$themeJson['source'] = [ 'theme' => $themeJson['key'], 'name' => 'Itself', 'version' => '1.0.0' ];
+file_put_contents( $themeFile, \Nino\Modules\Theme\Store::form( 'theme.json', (string) json_encode( $themeJson ) ) );
+$gone = Theme::read( $app, $downloaded() );
+check( 'a working theme that names itself as its source is given without the source: its theme.json says all else as it does, every other file is as it is', $gone['problem'] === null && array_key_exists( 'source', json_decode( $gone['files']['theme.json'], true ) ) === false
+	&& array_diff_key( json_decode( $gone['files']['theme.json'], true ), [ 'source' => 1 ] ) === array_diff_key( $info(), [ 'source' => 1 ] ) && array_diff_key( $gone['files'], [ 'theme.json' => 1 ] ) === array_diff_key( $working(), [ 'theme.json' => 1 ] ) && $info()['source']['name'] === 'Itself' );
+$themeJson['source']['theme'] = 'elsewhere';
+file_put_contents( $themeFile, \Nino\Modules\Theme\Store::form( 'theme.json', (string) json_encode( $themeJson ) ) );
+$kept = Theme::read( $app, $downloaded() );
+check( 'a working theme that has the source of another theme is given with it', $kept['problem'] === null && $kept['files'] === $working() && json_decode( $kept['files']['theme.json'], true )['source']['theme'] === 'elsewhere' );
+file_put_contents( $themeFile, $themeHeld );
 [ $status, $refused ] = labCall( $app, 'download', [ 'stamp' => 'not-the-stamp' ] );
 check( 'a stamp that is not the working theme\'s is 409 theme-lab_changed, as a json body that the frame of the screen reads', $status === 409 && ( $refused['code'] ?? '' ) === 'theme-lab_changed' );
 
@@ -1561,7 +1582,7 @@ check( 'while the working theme has the key and version of the shipped theme the
 check( '...and its parts are read: a part can be taken back from the theme the work began with', $status === 200 && array_column( $body['parts'] ?? [], 'group' ) === [ 'footer', 'header', 'section' ] );
 $setVersion( '2.0.0' );
 [ $status, $body ] = labCall( $app, 'sources' );
-check( 'once the working theme has a version of its own the shipped theme is a source: kind, key, version, name in the language of the session and licence, and no path of the disk', $status === 200 && count( $body['sources'] ) === 1 && $body['sources'][0] === [ 'kind' => 'shipped', 'key' => 'nino', 'version' => '1.0.0', 'name' => 'Nino', 'license' => 'MIT', 'original' => false ] && str_contains( (string) json_encode( $body ), '/' ) === false );
+check( 'once the working theme has a version of its own the shipped theme is a source: kind, key, version, name in the language of the session and licence, and no path of the disk', $status === 200 && count( $body['sources'] ) === 1 && $body['sources'][0] === [ 'kind' => 'shipped', 'key' => 'nino', 'version' => '1.1.0', 'name' => 'Nino', 'license' => 'MIT', 'original' => false ] && str_contains( (string) json_encode( $body ), '/' ) === false );
 [ $status, $body ] = labCall( $app, 'source', [ 'kind' => 'shipped', 'key' => 'nino' ] );
 $groups = array_column( $body['parts'] ?? [], null, 'group' );
 check( 'the parts of a source are named by group - the part of the page and the blocks are not among them - each with its contract, its looks as component and word, and whether it has css; the answer carries the mode for the dialog', $status === 200 && array_keys( $groups ) === [ 'footer', 'header', 'section' ] && $groups['footer']['contract'] === 'basis@^1.0' && array_map( static fn( array $look ): string => $look['component']. '.'. $look['look'], $groups['footer']['looks'] ) === [ 'footer-wrap.dark' ]
@@ -1649,7 +1670,7 @@ $gotJson = json_decode( $gotPart['parts/footer/part.json'], true );
 $gotSource = $gotJson['source'] ?? null;
 unset( $gotJson['source'] );
 check( 'a part of the shipped theme is taken the same way: byte-equal to the shipped files, the source says the shipped theme and its version, a state more, the occasion take-part, and no look of the stock is left', $status === 200 && array_diff_key( $gotPart, [ 'parts/footer/part.json' => 1 ] ) === $want && $gotJson === json_decode( (string) file_get_contents( $shippedDir. '/parts/footer/part.json' ), true )
-	&& $gotSource === [ 'theme' => 'nino', 'name' => [ 'de_DE' => 'Nino', 'en_US' => 'Nino' ], 'version' => '1.0.0' ] && count( $states() ) === count( $idsShipped ) + 1 && ( \Nino\Modules\Theme\States::get( $app, $taken['state'] )['occasion'] ?? '' ) === 'take-part' && isset( $working()['parts/footer/looks/footer-wrap.mine.css'] ) === false );
+	&& $gotSource === [ 'theme' => 'nino', 'name' => 'Nino', 'version' => '1.1.0' ] && count( $states() ) === count( $idsShipped ) + 1 && ( \Nino\Modules\Theme\States::get( $app, $taken['state'] )['occasion'] ?? '' ) === 'take-part' && isset( $working()['parts/footer/looks/footer-wrap.mine.css'] ) === false );
 
 // A part whose feature is off: the working theme gets a countdown part, which is kept, taken away, and taken back from the stock - it comes along and rests
 $write( [ 'parts/countdown/part.json' => (string) json_encode( [ 'contract' => 'countdown@^1.0', 'tokens' => [ 'countdown.size' => '120%' ] ], JSON_PRETTY_PRINT ), 'parts/countdown/part.css' => ".countdown { gap: 0; }\n" ] );
@@ -1672,7 +1693,7 @@ $stampLook = Theme::stamp( $app );
 $entry = json_decode( $working()['parts/section/part.json'], true )['looks']['section-wrap']['band'] ?? null;
 check( 'a look is taken soft: 200, hard false, no state is saved, the css file is the source\'s byte for byte, and the entry of part.json carries the label of the source and its source', $status === 200 && ( $taken['hard'] ?? null ) === false && $states() === $idsLook && Theme::stamp( $app ) !== $stampLook
 	&& ( $working()['parts/section/looks/section-wrap.band.css'] ?? '' ) === (string) file_get_contents( $shippedDir. '/parts/section/looks/section-wrap.band.css' )
-	&& $entry === [ 'label' => [ 'de_DE' => 'Band', 'en_US' => 'Band' ], 'source' => [ 'theme' => 'nino', 'name' => [ 'de_DE' => 'Nino', 'en_US' => 'Nino' ], 'version' => '1.0.0' ] ] );
+	&& $entry === [ 'label' => [ 'de_DE' => 'Band', 'en_US' => 'Band' ], 'source' => [ 'theme' => 'nino', 'name' => 'Nino', 'version' => '1.1.0' ] ] );
 check( '...the part holds the css of the part as it was, the part itself says no source (a look taken makes no part taken), and the answer says what the build makes of it and names what was taken', ( $taken['part']['word'] ?? '' ) === 'applies' && $sourceOf( 'section' ) === null && ( $taken['taken']['component'] ?? '' ) === 'section-wrap' && ( $taken['taken']['look'] ?? '' ) === 'band' && ( $taken['taken']['source']['key'] ?? '' ) === 'nino' );
 
 $treeLook = labTree( $dir );
@@ -1709,7 +1730,7 @@ check( 'a part the source does not have is refused: 409 and the code theme-lab_t
 check( 'a look the source does not have is refused the same way', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_take_missing' && labTree( $dir ) === $treeNot );
 [ $status, $body ] = $take( [ 'kind' => 'own', 'key' => 'gone', 'group' => 'footer', 'hard' => true ] );
 check( 'a theme that is none is refused: 409 and the code theme_source of the panel Theme', $status === 409 && ( $body['code'] ?? '' ) === 'theme_source' && labTree( $dir ) === $treeNot );
-$setVersion( '1.0.0' );
+$setVersion( '1.1.0' );
 [ $status, $body ] = $take( [ 'kind' => 'shipped', 'key' => 'nino', 'group' => 'footer', 'hard' => true ] );
 check( 'a part is taken back from the original of the working theme - the same key and version: 200, a state more, the footer is the original\'s', $status === 200 && count( $states() ) === count( $idsNot ) + 1 && ( $working()['parts/footer/looks/footer-wrap.dark.css'] ?? '' ) === (string) file_get_contents( $shippedDir. '/parts/footer/looks/footer-wrap.dark.css' ) );
 $setVersion( '3.0.0' );

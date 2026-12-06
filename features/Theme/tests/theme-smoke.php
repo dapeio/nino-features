@@ -407,6 +407,24 @@ $packed2 = Theme::pack( $appData, $current );
 check( 'the theme that was taken is packed and unpacked as the one it came from, with its source in the theme.json - every file, the same bytes twice', $packed2['problem'] === null && $packed2['bytes'] === Theme::pack( $appData, $current )['bytes'] && $packed2['files'] === count( $base )
 	&& \Nino\Archive::read( $packed2['bytes'], 'probe-one', 3000, \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS['theme']['bytes'] ) === themeTree( $current ) );
 
+// A theme that took itself as its source says nothing by it: where the caller asks, the file goes without it - the source of another theme stays, and every other file is as it is
+$ownSource = (array) json_decode( themeTree( $current )['theme.json'], true )['source'];
+$bare = Theme::pack( $appData, $current, true );
+$bareFiles = \Nino\Archive::read( $bare['bytes'], 'probe-one', 3000, \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS['theme']['bytes'] );
+check( 'a packing that drops the own source leaves the source out of a theme.json that names the theme itself, in the one form of the store, and no other file is changed - and a packing that does not ask keeps it',
+	$ownSource['theme'] === 'probe-one' && $bare['problem'] === null && is_array( $bareFiles ) === true && array_key_exists( 'source', (array) json_decode( $bareFiles['theme.json'], true ) ) === false && $bareFiles['theme.json'] === Store::form( 'theme.json', $bareFiles['theme.json'] )
+	&& array_diff_key( $bareFiles, [ 'theme.json' => 1 ] ) === array_diff_key( themeTree( $current ), [ 'theme.json' => 1 ] ) && $bare['files'] === $packed2['files'] && $bare['file'] === $packed2['file'] && $bare['bytes'] !== $packed2['bytes'] && $bare['bytes'] === Theme::pack( $appData, $current, true )['bytes'] );
+$strangerDir = $sandbox. '/probe-stranger';
+$stranger = themeTree( $current );
+$strangerInfo = (array) json_decode( $stranger['theme.json'], true );
+$strangerInfo['source']['theme'] = 'probe-other';
+$stranger['theme.json'] = Store::form( 'theme.json', (string) json_encode( $strangerInfo ) );
+$strangerMade = \Nino\Modules\Theme\Package::write( $strangerDir, $stranger );
+$strangerPacked = Theme::pack( $appData, $strangerDir, true );
+check( 'and a source of another theme stays in the file, the packing being the same bytes as one that does not drop anything', $strangerMade === null && $strangerPacked['problem'] === null && $strangerPacked['bytes'] === Theme::pack( $appData, $strangerDir )['bytes']
+	&& ( \Nino\Archive::read( $strangerPacked['bytes'], 'probe-one', 3000, \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS['theme']['bytes'] ) ?: [] ) === $stranger );
+\Nino\Filesystem::removeDir( $strangerDir );
+
 foreach( [ [ 'shipped', 'nothing' ], [ 'own', 'probe-ship' ], [ 'installed', 'probe-one' ], [ 'catalogue', 'probe-one' ] ] as [ $kind, $key ] ) {
 
 	$now = themeTree( $current );
@@ -993,7 +1011,12 @@ check( 'the next request that holds none has the looks of live/looks.php: the dr
 
 // A draft that is the theme Nino with its blocks: the check of its blocks asks the register of the components for looks, and that asks the hook of the looks while the draft is held
 $nino = \Nino\Modules\Theme\Store::readDir( $site, dirname( __DIR__ ). '/install/data/theme/start' );
+// A draft is json, which carries text: the picture of the theme (a binary file) is no part of it - the screen of the Theme-Lab sends the text files that differ from the working theme and never a picture - and a draft that held it is not issued
+$picture = array_filter( $nino['files'], static fn( string $bytes ): bool => json_encode( $bytes ) === false );
+check( 'the theme Nino has one file that is no text, its picture, and a draft that holds it is not issued', array_keys( $picture ) === [ 'preview.webp' ] && \Nino\Preview::issue( $site, Theme::KIND, Theme::PERM, [ 'files' => $nino['files'] ], '', 5 ) === '' );
+$nino['files'] = array_diff_key( $nino['files'], $picture );
 $ninoToken = \Nino\Preview::issue( $site, Theme::KIND, Theme::PERM, [ 'files' => $nino['files'] ], '', 5 );
+check( 'and the draft of its text files is issued', preg_match( \Nino\Preview::TOKEN, $ninoToken ) === 1 );
 ninoVisit( $site, '/?'. \Nino\Preview::QUERY. '='. $ninoToken );
 $ninoLooks = \Nino\Components::looks( $site, 'section-wrap' );
 check( 'a draft with blocks answers a question of looks without a loop: the looks of the draft, those of the theme Nino, and not those of the theme that is built', $nino['problem'] === null && isset( $nino['files']['blocks/hero-band/block.json'] ) === true && array_key_exists( 'band', $ninoLooks['looks'] ) === true && array_key_exists( 'wild', $ninoLooks['looks'] ) === false

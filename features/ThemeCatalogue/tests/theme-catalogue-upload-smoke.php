@@ -448,7 +448,7 @@ check( 'the preview of a file with the key of the delivered theme says that a de
 [ $status, $answer ] = upCall( $appData, 'upload', [ 'id' => $check['id'] ] );
 $copy = (array) json_decode( (string) file_get_contents( $sandbox. '/private/data/theme/own/nino-2/theme.json' ), true );
 check( 'it is kept as nino-2 without a question, the delivered theme is as it was, and the copy is told from it by its name', $status === 200 && $answer['key'] === 'nino-2' && $answer['asked'] === 'nino' && $copy['key'] === 'nino-2' && $copy['name']['en_US'] === 'Nino (en) (2)'
-	&& is_dir( $sandbox. '/private/data/theme/own/nino' ) === false && ( Sources::get( $appData, 'shipped', 'nino' )['name']['en_US'] ?? '' ) === 'Nino' );
+	&& is_dir( $sandbox. '/private/data/theme/own/nino' ) === false && ( Sources::get( $appData, 'shipped', 'nino' )['name'] ?? '' ) === 'Nino' && ( Sources::get( $appData, 'shipped', 'nino' )['version'] ?? '' ) === '1.1.0' );
 check( 'a second file with that key is nino-3', upKeep( $appData, upTheme( 'nino', '9.1.0', 'Nino' ) )[1]['key'] === 'nino-3' );
 
 check( 'a theme is installed the way a package of the catalogue is placed', \Nino\Packages::place( $appData, 'theme', 'probe-pack', upTheme( 'probe-pack', '3.0.0' ) ) === true );

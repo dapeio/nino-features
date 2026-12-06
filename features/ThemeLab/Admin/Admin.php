@@ -455,7 +455,7 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	The working theme as a file: the files of the folder as Theme packs them (Theme::pack()), the same bytes for the same files, under the name <key>-<version>.tar.gz. A POST that
+		 *	The working theme as a file: the files of the folder as Theme packs them (Theme::pack()), the same bytes for the same files, under the name <key>-<version>.tar.gz, a source in the theme.json that names the theme itself left out. A POST that
 		 *	the screen sends into a frame it reads back, so that a refusal - a stamp that is not the working theme's among them - is said. On the stamp the screen read: what is
 		 *	downloaded is the theme the screen shows. Nothing is written
 		 *
@@ -481,7 +481,7 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			$packed = Theme::pack( $appData, $working['dir'] );
+			$packed = Theme::pack( $appData, $working['dir'], true );
 
 			if( $packed['problem'] !== null ) {
 				self::_failed( $request, $packed['problem'] );

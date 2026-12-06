@@ -164,12 +164,12 @@ check( 'the words of the pages are there in both languages: the title of the sta
 	&& ( $words['en_US']['[[/_nino/webpage/404/name]]'] ?? '' ) !== '' && ( (array) include $private. '/text/global.php' )['[[/_nino/webpage/home/uri]]'] === '/' );
 check( 'the picture of the title area is a place of the Images panel and its file is there', is_file( $sandbox. '/public/images/template/page-home/hero/background.svg' ) === true );
 
-check( 'the working theme is there: the delivery of the unit as it is, every file byte for byte, the delivery is gone, and the website is a theme website', unitTree( $private. '/data/theme/current' ) === $shipped && count( $shipped ) === 13 && Theme::isTheme( $appData ) === true
+check( 'the working theme is there: the delivery of the unit as it is, every file byte for byte, the delivery is gone, and the website is a theme website', unitTree( $private. '/data/theme/current' ) === $shipped && count( $shipped ) === 14 && isset( $shipped['preview.webp'] ) === true && Theme::isTheme( $appData ) === true
 	&& file_exists( $private. '/data/theme/start' ) === false );
 
 $current = Theme::current( $appData );
-check( 'the kernel takes the folder as a theme, with no path left out and no fault, and its theme.json is the theme Nino with its brand', $current['problem'] === null && $current['skipped'] === [] && $current['theme']['key'] === 'nino'
-	&& $current['theme']['license'] === 'MIT' && \Nino\Packages::check( $appData, \Nino\Packages::THEME, $current['files'] ) === null && \Nino\Modules\Design\Brand::suggestion( $current['theme']['brand'] )['font-title'] === 'system-sans' );
+check( 'the kernel takes the folder as a theme, with no path left out and no fault, and its theme.json is the theme Nino, version 1.1.0, with its brand and no source', $current['problem'] === null && $current['skipped'] === [] && $current['theme']['key'] === 'nino'
+	&& $current['theme']['license'] === 'MIT' && $current['theme']['version'] === '1.1.0' && $current['theme']['name'] === 'Nino' && array_key_exists( 'source', $current['theme'] ) === false && \Nino\Packages::check( $appData, \Nino\Packages::THEME, $current['files'] ) === null && \Nino\Modules\Design\Brand::suggestion( $current['theme']['brand'] )['font-title'] === 'system-sans' );
 
 check( 'nothing is built by the activation, and nothing of the folder is in the bundle before a build', is_file( $private. '/assets/theme.css' ) === false && is_file( $private. '/data/theme/live/looks.php' ) === false && is_file( $private. '/data/theme/live/report.php' ) === false
 	&& in_array( Theme::SHEET, \Nino\Html::getAssets( $appData, '/.cache/style.css' ), true ) === false );

@@ -161,7 +161,7 @@ check( 'the looks of the theme are the looks of the component, with their labels
 
 $blocks = \Nino\Blocks::all( $appData );
 check( 'the blocks of the working theme are blocks of the project: hero-band stands in the list with the origin theme and is not rejected', isset( $blocks['hero-band'] ) === true && $blocks['hero-band']['origin'] === 'theme' && $blocks['hero-band']['looks'] === [ 'section-wrap' => [ 'band' ] ]
-	&& \Nino\Blocks::rejected( $appData ) === [] && \Nino\Blocks::get( $appData, 'hero-band' )['label'] === [ 'de_DE' => 'Nino', 'en_US' => 'Nino' ] );
+	&& \Nino\Blocks::rejected( $appData ) === [] && \Nino\Blocks::get( $appData, 'hero-band' )['label'] === 'Nino' );
 
 check( 'the brand of the theme is the suggestion of Design, and Design does not warn of it', \Nino\Modules\Design::suggestion( $appData ) === [ 'tone' => 'neutral', 'mode' => 'auto', 'font-title' => 'system-sans', 'font-text' => 'system-sans', 'font-button' => 'system-sans' ] && ninoWarnings() === [] );
 
@@ -172,7 +172,7 @@ check( 'the panel is in the registry of a project with the three features, with 
 
 [ $status, $open ] = ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'theme/open' );
 $open = json_decode( (string) json_encode( $open ), true );
-check( 'it opens with the theme Nino and the report of the build, which left nothing out', $status === 200 && $open['theme']['key'] === 'nino' && $open['theme']['version'] === '1.0.0' && $open['theme']['source'] === null && $open['report']['problem'] === null
+check( 'it opens with the theme Nino and the report of the build, which left nothing out', $status === 200 && $open['theme']['key'] === 'nino' && $open['theme']['version'] === '1.1.0' && $open['theme']['source'] === null && $open['report']['problem'] === null
 	&& $open['report']['resting'] === [] && $open['report']['dropped'] === [] && $open['report']['skipped'] === [] && $open['report']['foreign'] === false && $open['report']['brand'] === null && $open['report']['built'] > 0 );
 
 ninoDone( $appData );

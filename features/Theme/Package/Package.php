@@ -17,7 +17,8 @@ namespace Nino\Modules\Theme {
 	 *
 	 *										Which files are in a theme is the list of the kernel's \Nino\Packages, here as everywhere: a folder is read by \Nino\Packages::read(),
 	 *										held to \Nino\Packages::check() and packed with \Nino\Archive::write() with the time 0, so that the same files are the same bytes. What the
-	 *										list does not know (.git, a note) is not packed. What is packed is read back and has to be the files that went in. A file is unpacked by
+	 *										list does not know (.git, a note) is not packed. What is packed is read back and has to be the files that went in; where the caller asks, a theme.json whose source
+	 *										names the theme itself (the same key) goes without it, the source of another theme stays. A file is unpacked by
 	 *										\Nino\Archive::read() within the limits of a theme (\Nino\Packages::LIMITS), checked, and written into a folder that is not there yet.
 	 *
 	 *	@package					Dape/Nino
@@ -31,11 +32,12 @@ namespace Nino\Modules\Theme {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$dir					The folder, absolute
+		 *	@param		bool			$dropOwnSource	Whether a source of the theme.json that names the theme itself is left out of the file: a theme that says it was taken from itself says nothing
 		 *
 		 *	@return 	array											'problem' => null, or [ 'code', 'path', 'params' ]; 'bytes' => the .tar.gz; 'file' => its name, <key>-<version>.tar.gz; 'files' => how many files it holds;
 		 *																'unpacked' => their bytes together; 'skipped' => what the folder holds that is no file of a theme and is not packed
 		 */
-		public static function pack( array &$appData, string $dir ): array {
+		public static function pack( array &$appData, string $dir, bool $dropOwnSource = false ): array {
 
 			$answer = [ 'problem' => null, 'bytes' => '', 'file' => '', 'files' => 0, 'unpacked' => 0, 'skipped' => [] ];
 			$read = Store::readDir( $appData, $dir );
@@ -48,8 +50,17 @@ namespace Nino\Modules\Theme {
 			if( $says === null )
 				return [ 'problem' => [ 'code' => 'json', 'path' => 'theme.json', 'params' => [ \Nino\Packages::DEPTH ] ] ] + $answer;
 
+			$files = $read['files'];
+			$info = json_decode( (string) ( $files['theme.json'] ?? '' ), true );
+
+			if( $dropOwnSource === true && is_array( $info ) === true && is_array( $info['source'] ?? null ) === true && ( $info['source']['theme'] ?? null ) === $says['key'] ) {
+
+				unset( $info['source'] );
+				$files['theme.json'] = Store::form( 'theme.json', (string) json_encode( $info ) );
+			}
+
 			$limits = \Nino\Packages::LIMITS[\Nino\Packages::THEME];
-			$bytes = \Nino\Archive::write( $says['key'], $read['files'], \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, $limits['bytes'], 0 );
+			$bytes = \Nino\Archive::write( $says['key'], $files, \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, $limits['bytes'], 0 );
 
 			if( is_array( $bytes ) === true )
 				return [ 'problem' => [ 'code' => 'archive', 'path' => (string) $bytes['path'], 'params' => [ (string) $bytes['code'] ] ] ] + $answer;
@@ -60,15 +71,15 @@ namespace Nino\Modules\Theme {
 			// What leaves is what a reader takes back as the same files
 			$back = \Nino\Archive::read( $bytes, $says['key'], \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, $limits['bytes'] );
 
-			if( is_array( $back ) === false || $back != $read['files'] )
+			if( is_array( $back ) === false || $back != $files )
 				return [ 'problem' => [ 'code' => 'archive', 'path' => '', 'params' => [ 'different' ] ] ] + $answer;
 
 			return [
 				'problem'		=> null,
 				'bytes'			=> $bytes,
 				'file'			=> $says['key']. '-'. $says['version']. '.tar.gz',
-				'files'			=> count( $read['files'] ),
-				'unpacked'	=> array_sum( array_map( 'strlen', $read['files'] ) ),
+				'files'			=> count( $files ),
+				'unpacked'	=> array_sum( array_map( 'strlen', $files ) ),
 				'skipped'		=> $read['skipped'],
 			];
 		}

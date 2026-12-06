@@ -1920,11 +1920,12 @@ namespace Nino\Modules {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$dir					The folder, absolute - Store::dir() of the working theme, 'dir' of a source
+		 *	@param		bool			$dropOwnSource	Whether a source of the theme.json that names the theme itself is left out of the file
 		 *
 		 *	@return 	array											'problem', 'bytes', 'file', 'files', 'unpacked', 'skipped' as Package::pack() says
 		 */
-		public static function pack( array &$appData, string $dir ): array {
-			return Package::pack( $appData, $dir );
+		public static function pack( array &$appData, string $dir, bool $dropOwnSource = false ): array {
+			return Package::pack( $appData, $dir, $dropOwnSource );
 		}
 
 		/**

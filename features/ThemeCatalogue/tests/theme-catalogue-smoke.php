@@ -176,18 +176,18 @@ $by = static fn( string $name ): array => array_values( array_filter( (array) ( 
 
 check( 'the list answers the delivered theme first, then the installed one, then the themes of the project by key', $status === 200 && $keys === [ 'shipped:nino', 'installed:probe-pack', 'own:probe-a', 'own:probe-b' ] );
 check( 'each theme has its name in the language of the session (the native one, German), key, version and licence', ( $by( 'shipped:nino' )['name'] ?? '' ) === 'Nino' && ( $by( 'installed:probe-pack' )['name'] ?? '' ) === 'Probe probe-pack (de)'
-	&& ( $by( 'own:probe-a' )['version'] ?? '' ) === '1.2.0' && ( $by( 'own:probe-a' )['license'] ?? '' ) === 'MIT' && ( $by( 'installed:probe-pack' )['license'] ?? '' ) === 'CC-BY-4.0' && ( $by( 'shipped:nino' )['version'] ?? '' ) === '1.0.0' );
+	&& ( $by( 'own:probe-a' )['version'] ?? '' ) === '1.2.0' && ( $by( 'own:probe-a' )['license'] ?? '' ) === 'MIT' && ( $by( 'installed:probe-pack' )['license'] ?? '' ) === 'CC-BY-4.0' && ( $by( 'shipped:nino' )['version'] ?? '' ) === '1.1.0' );
 check( 'the origin is the kind of the source: shipped, installed (the screen says Catalogue) and own', ( $by( 'shipped:nino' )['kind'] ?? '' ) === 'shipped' && ( $by( 'installed:probe-pack' )['kind'] ?? '' ) === 'installed' && ( $by( 'own:probe-b' )['kind'] ?? '' ) === 'own' );
-check( 'whether a theme has a picture: the one of the project with a preview.webp has, the others have none', ( $by( 'own:probe-a' )['picture'] ?? null ) === true && ( $by( 'own:probe-b' )['picture'] ?? null ) === false
-	&& ( $by( 'shipped:nino' )['picture'] ?? null ) === false && ( $by( 'installed:probe-pack' )['picture'] ?? null ) === false );
+check( 'whether a theme has a picture: the delivered one has its preview.webp and so has the one of the project with a preview.webp, the others have none', ( $by( 'own:probe-a' )['picture'] ?? null ) === true && ( $by( 'own:probe-b' )['picture'] ?? null ) === false
+	&& ( $by( 'shipped:nino' )['picture'] ?? null ) === true && ( $by( 'installed:probe-pack' )['picture'] ?? null ) === false );
 check( 'the answer says it is a theme website, carries the stamp of the working theme, how many states stay and the maintenance mode', ( $list['website'] ?? null ) === true && ( $list['stamp'] ?? '' ) === Theme::stamp( $appData )
 	&& ( $list['keep'] ?? 0 ) === \Nino\Modules\Theme\States::KEEP && ( $list['mode'] ?? [] ) === [ 'on' => false, 'may' => false ] );
 check( 'the working theme is the delivered one: it has the key and the version of the working theme, and no other card is marked', array_keys( array_filter( array_column( (array) ( $list['stock'] ?? [] ), 'working', null ) ) ) === [ 0 ] );
 check( 'looking changed nothing on the disk of the project', catTree( $sandbox ) === $before && ninoWarnings() === [] );
 
 // The working flag, by key and version: of two themes with the key and the version of the working theme the one of the project wins, then an installed one, then the delivered one
-catOwn( $sandbox, 'nino', catTheme( 'nino', '1.0.0', 'MIT' ) );
-\Nino\Packages::place( $appData, 'theme', 'nino', catTheme( 'nino', '1.0.0', 'MIT' ) );
+catOwn( $sandbox, 'nino', catTheme( 'nino', '1.1.0', 'MIT' ) );
+\Nino\Packages::place( $appData, 'theme', 'nino', catTheme( 'nino', '1.1.0', 'MIT' ) );
 [ , $list ] = catCall( $appData, 'list' );
 check( 'a theme of the project that has the key and the version of the working theme is the working one and the delivered and the installed one are not', array_map( static fn( array $theme ): string => $theme['kind']. ':'. $theme['key']. ( $theme['working'] === true ? '*' : '' ), $list['stock'] )
 	=== [ 'shipped:nino', 'installed:nino', 'installed:probe-pack', 'own:nino*', 'own:probe-a', 'own:probe-b' ] );
@@ -208,7 +208,8 @@ echo "\nC. The picture\n";
 [ $status, $picture ] = catCall( $appData, 'picture', [ 'kind' => 'own', 'key' => 'probe-a' ] );
 check( 'the picture of a theme is the data address of its preview.webp: the bytes are the file', $status === 200 && ( $picture['picture'] ?? '' ) === 'data:image/webp;base64,'. base64_encode( $webp )
 	&& base64_decode( substr( (string) $picture['picture'], strlen( 'data:image/webp;base64,' ) ), true ) === (string) file_get_contents( $sandbox. '/private/data/theme/own/probe-a/preview.webp' ) );
-check( 'a theme without a picture answers none', catCall( $appData, 'picture', [ 'kind' => 'own', 'key' => 'probe-b' ] ) === [ 200, [ 'picture' => null ] ] && catCall( $appData, 'picture', [ 'kind' => 'shipped', 'key' => 'nino' ] ) === [ 200, [ 'picture' => null ] ] );
+check( 'a theme without a picture answers none', catCall( $appData, 'picture', [ 'kind' => 'own', 'key' => 'probe-b' ] ) === [ 200, [ 'picture' => null ] ] && catCall( $appData, 'picture', [ 'kind' => 'installed', 'key' => 'probe-pack' ] ) === [ 200, [ 'picture' => null ] ] );
+check( 'the delivered theme answers its picture: the data address of the preview.webp of the delivery', catCall( $appData, 'picture', [ 'kind' => 'shipped', 'key' => 'nino' ] ) === [ 200, [ 'picture' => 'data:image/webp;base64,'. base64_encode( (string) file_get_contents( dirname( __DIR__, 2 ). '/Theme/install/data/theme/start/preview.webp' ) ) ] ] );
 check( 'so does a theme that is not there, a kind that is none and a key that is no name of a folder', catCall( $appData, 'picture', [ 'kind' => 'own', 'key' => 'gone' ] ) === [ 200, [ 'picture' => null ] ]
 	&& catCall( $appData, 'picture', [ 'kind' => 'theme', 'key' => 'probe-a' ] ) === [ 200, [ 'picture' => null ] ] && catCall( $appData, 'picture', [ 'kind' => 'own', 'key' => '../probe-a' ] ) === [ 200, [ 'picture' => null ] ]
 	&& catCall( $appData, 'picture', [] ) === [ 200, [ 'picture' => null ] ] );
