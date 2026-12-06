@@ -1,7 +1,2 @@
-/*	Nino - the bar look of the header: the bar stands on the first colour of the brand, and what is written, drawn and focused on it takes the colour written on it, in a header of one line and in one of rows alike; the open list of the menu, which stands on the ground of the page, stands on the bar. A header that says a ground stands on that, a person chose it; a header with a picture is the page's dark one, the picture lies under its veil with light writing whatever the brand is	*/
-.header-wrap--look-bar:not( [class*="--ground-"] ) { background-color: var(--brand-color-1); color: var(--brand-on-color-1); border-bottom-color: transparent; }
-.header-wrap--look-bar:not( [class*="--ground-"] ) .header-nav-details[open] > .header-nav-list { background-color: var(--brand-color-1); }
-.header-wrap--look-bar:not( [class*="--ground-"] ) .header-nav-toggle { border-color: currentColor; }
-.header-wrap--look-bar:not( [class*="--ground-"] ) :focus-visible { outline-color: currentColor; }
-.header-wrap--look-bar:has( > .header-wrap-image ) { background-color: var(--brand-ground); color: var(--brand-ink); border-bottom-color: var(--brand-line); }
-.header-wrap--look-bar:has( > .header-wrap-image ) .header-nav-details[open] > .header-nav-list { background-color: var(--brand-ground); }
+/*	Nino - the bar look of the header: the bar stands on the ground primary, which sets its surface, the writing on it, the open list of the menu, the toggle and the focus. What the ground does not set is the line under the bar: it is the colour of the bar, where a header with a picture keeps the line of its ground	*/
+.header-wrap--look-bar.header-wrap--ground-primary:not( :has( > .header-wrap-image ) ) { border-bottom-color: transparent; }

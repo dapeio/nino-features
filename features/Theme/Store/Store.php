@@ -483,7 +483,7 @@ namespace Nino\Modules\Theme {
 							foreach( $looks as $look => $entry )
 								if( is_array( $entry ) === true ) {
 
-									$entry = self::_sorted( $entry, [ 'label', 'source' ] );
+									$entry = self::_sorted( $entry, [ 'label', 'ground', 'source' ] );
 
 									if( is_array( $entry['label'] ?? null ) === true )
 										ksort( $entry['label'] );

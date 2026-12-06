@@ -6,7 +6,8 @@
                 "label": {
                     "de_DE": "Balken in der Markenfarbe",
                     "en_US": "Bar in the brand colour"
-                }
+                },
+                "ground": "primary"
             }
         }
     }

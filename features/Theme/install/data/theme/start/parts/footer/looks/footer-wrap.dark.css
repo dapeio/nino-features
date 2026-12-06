@@ -1,2 +1,1 @@
-/*	Nino - the dark look of the footer: the dark surface is the dark page's palette, whatever mode the page is in, in a footer of columns and in one of rows alike; a footer that says a ground stands on that and not on the surface	*/
-.footer-wrap--look-dark:not( [class*="--ground-"] ) { color-scheme: dark; }
+/*	Nino - the dark look of the footer: the footer stands on the ground dark, which sets its surface, its writing and the dark palette whatever mode the page is in, in a footer of columns and in one of rows alike; a footer that says a ground stands on that. The ground sets all of it, so the look has no rule of its own	*/

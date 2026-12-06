@@ -977,6 +977,7 @@ ninoVisit( $site, '/' );
 // The looks of a draft: the looks hook answers from the draft - what the compiler would write as looks.php from its files, in memory - and not from live/looks.php
 $wildPart = (array) json_decode( $files['parts/section/part.json'], true );
 $wildPart['looks']['section-wrap']['wild'] = [ 'label' => $words( 'Wild', 'Wild' ) ];
+$wildPart['looks']['section-wrap']['wild']['ground'] = 'alt';
 $wildPart['standard']['section-wrap'] = 'wild';
 $wildFiles = array_replace( $files, [ 'parts/section/part.json' => \Nino\Modules\Theme\Store::form( 'parts/section/part.json', (string) json_encode( $wildPart ) ), 'parts/section/looks/section-wrap.wild.css' => ".section-wrap--look-wild { outline: 1px solid; }\n" ] );
 $liveLooks = (string) file_get_contents( $sitePrivate. '/data/theme/live/looks.php' );
@@ -984,6 +985,7 @@ $token = \Nino\Preview::issue( $site, Theme::KIND, Theme::PERM, [ 'files' => $wi
 ninoVisit( $site, '/?'. \Nino\Preview::QUERY. '='. $token );
 $drawnLooks = \Nino\Components::looks( $site, 'section-wrap' );
 check( 'a request that holds a draft has the looks of the draft: the look it adds is there with its label, and it is the standard look of the component', ( $drawnLooks['looks']['wild'] ?? null ) === $words( 'Wild', 'Wild' ) && $drawnLooks['standard'] === 'wild' && array_key_exists( 'band', $drawnLooks['looks'] ) === true );
+check( 'a request that holds a draft has the grounds of the draft: the ground the look names, and none for the look of the theme that names none', ( $drawnLooks['grounds'] ?? null ) === [ 'wild' => 'alt' ] );
 check( 'and the draft wrote nothing: live/looks.php is as it was, to the byte', (string) file_get_contents( $sitePrivate. '/data/theme/live/looks.php' ) === $liveLooks );
 ninoVisit( $site, '/' );
 $plainLooks = \Nino\Components::looks( $site, 'section-wrap' );
@@ -1227,6 +1229,21 @@ unset( $partFile['standard'] );
 $set = Theme::write( $site, [ 'parts/section/part.json' => $json( $partFile ) ], Theme::stamp( $site ) );
 check( 'a theme that adds a look and names no standard leaves the standard that was chosen before it; one that names a standard sets it', $withStandard === 'band' && $set['problem'] === null && Theme::looks( $site, $asked )['standard'] === 'card'
 	&& array_key_exists( 'band', Theme::looks( $site, $asked )['labels'] ) === true && Theme::looks( $site, [ 'name' => 'probe-box' ] + $asked )['standard'] === 'soft' && array_key_exists( 'standard', ( include $looksFile )['section-wrap'] ) === false );
+
+// A look that names a ground: the compiler writes it to looks.php, the hook answers it before what an earlier callback gave, and a look that names none has none
+$bandPart = $partFile;
+$bandPart['looks']['section-wrap']['band']['ground'] = 'alt';
+$bandPart['looks']['section-wrap']['plain'] = [ 'label' => $words( 'Plain', 'Plain' ) ];
+$set = Theme::write( $site, [ 'parts/section/part.json' => $json( $bandPart ) ], Theme::stamp( $site ) );
+$groundLooks = ( include $looksFile )['section-wrap'] ?? [];
+$groundAsked = Theme::looks( $site, [ 'grounds' => [ 'band' => 'dark', 'other' => 'tint' ] ] + $asked );
+check( 'a look that names a ground has it in looks.php beside its label, and a look that names none has no word there', $set['problem'] === null && ( $groundLooks['grounds'] ?? null ) === [ 'band' => 'alt' ] && array_key_exists( 'plain', $groundLooks['looks'] ) === true );
+check( 'the answer of the hook has the grounds of the theme before those an earlier callback gave, and keeps the others; the kernel gets the ground of the look in the end', ( $groundAsked['grounds'] ?? null ) === [ 'band' => 'alt', 'other' => 'tint' ] && Theme::looks( $site, $asked )['grounds'] === [ 'band' => 'alt' ]
+	&& \Nino\Components::looks( $site, 'section-wrap' )['grounds'] === [ 'band' => 'alt' ] && Theme::looks( $site, [ 'name' => 'probe-box' ] + $asked )['grounds'] === [] );
+check( 'the form of the file puts the ground of a look between its label and its source, and the file the build wrote has it', array_keys( (array) json_decode( \Nino\Modules\Theme\Store::form( 'parts/section/part.json', $json( [ 'contract' => 'basis@^1.0', 'looks' => [ 'section-wrap' => [ 'x' => [ 'source' => [ 'theme' => 'a' ], 'ground' => 'alt', 'label' => 'X' ] ] ] ] ) ), true )['looks']['section-wrap']['x'] ) === [ 'label', 'ground', 'source' ]
+	&& array_keys( (array) json_decode( (string) file_get_contents( $siteCurrent. '/parts/section/part.json' ), true )['looks']['section-wrap']['band'] ) === [ 'label', 'ground' ] );
+$set = Theme::write( $site, [ 'parts/section/part.json' => $json( $partFile ) ], Theme::stamp( $site ) );
+check( 'a part that names no ground leaves no grounds in looks.php and in the answer', $set['problem'] === null && array_key_exists( 'grounds', ( include $looksFile )['section-wrap'] ) === false && Theme::looks( $site, $asked )['grounds'] === [] );
 
 // A report that prints says nothing to the page
 file_put_contents( $reportFile, '<?php echo "noise"; return '. var_export( Theme::report( $site ), true ). ';' );
@@ -2734,18 +2751,28 @@ check( 'a look is taken soft: no state is saved, the file is the source\'s, the 
 $tkOnce = $tkDigest();
 $again = Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false );
 check( 'a word that is taken is exists, with the look in its words, and nothing is written; any how but replace is the same', ( $again['problem']['code'] ?? '' ) === 'exists' && ( $again['problem']['params'] ?? [] ) === [ 'section-wrap.wide' ] && ( Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false, 'Replace' )['problem']['code'] ?? '' ) === 'exists' && $tkDigest() === $tkOnce );
-// A look whose entry says more than a label is taken whole, with where it came from: the kernel takes no other key yet, so the copy is refused by its check and writes nothing - the entry is never thinned to its label
+// A look whose entry says more than a label is taken whole, with where it came from: the copy is the whole entry, so the check of the kernel decides. A key it takes - the ground - is kept; one it takes none of refuses the copy, nothing is written
 $groundSrc = $tkSrc;
 $groundPart = (array) json_decode( $groundSrc['parts/section/part.json'], true );
 $groundPart['looks']['section-wrap']['wide']['ground'] = 'alt';
 $groundSrc['parts/section/part.json'] = Store::form( 'parts/section/part.json', (string) json_encode( $groundPart ) );
 $groundSrc['theme.json'] = str_replace( 'tk-src', 'tk-ground', $groundSrc['theme.json'] );
 themeOwn( $tkPrivate, 'tk-ground', $groundSrc );
+$oddSrc = $tkSrc;
+$oddPart = (array) json_decode( $oddSrc['parts/section/part.json'], true );
+$oddPart['looks']['section-wrap']['wide']['weight'] = 'heavy';
+$oddSrc['parts/section/part.json'] = Store::form( 'parts/section/part.json', (string) json_encode( $oddPart ) );
+$oddSrc['theme.json'] = str_replace( 'tk-src', 'tk-odd', $oddSrc['theme.json'] );
+themeOwn( $tkPrivate, 'tk-odd', $oddSrc );
 Theme::write( $tk, [ $look => null, 'parts/section/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0' ] ) ], $tkStamp() );
 $tkOnce = $tkDigest();
 $tkIds = States::ids( $tk );
+$odd = Theme::take( $tk, 'own', 'tk-odd', $look, $tkStamp(), false );
+check( 'a look whose entry has a key beside the label that the kernel takes none of is not thinned to its label: the copy is the whole entry, so the check of the kernel decides, and refuses it, nothing is written and no state is saved', $odd['problem'] !== null && $tkDigest() === $tkOnce && States::ids( $tk ) === $tkIds && isset( $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['wide'] ) === false );
 $grounded = Theme::take( $tk, 'own', 'tk-ground', $look, $tkStamp(), false );
-check( 'a look whose entry has a key beside the label is not thinned to its label: the copy is the whole entry, so the check of the kernel decides - it takes no such key - and refuses it, nothing is written and no state is saved', $grounded['problem'] !== null && $tkDigest() === $tkOnce && States::ids( $tk ) === $tkIds && isset( $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['wide'] ) === false );
+check( 'a look whose entry has a ground is taken with it: the entry is the source\'s label and ground and where it came from, in this order, and no state is saved', $grounded['problem'] === null && States::ids( $tk ) === $tkIds
+	&& array_keys( $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['wide'] ?? [] ) === [ 'label', 'ground', 'source' ] && $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['wide']['ground'] === 'alt' );
+Theme::removeOwn( $tk, 'tk-odd' );
 Theme::removeOwn( $tk, 'tk-ground' );
 Theme::write( $tk, [ $look => ".section-wrap--look-wide { padding: 0; }\n", 'parts/section/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'section-wrap' => [ 'wide' => $entry ] ] ] ) ], $tkStamp() );
 $replaced = Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false, 'replace' );

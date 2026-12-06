@@ -39,9 +39,10 @@ namespace Nino\Modules\Theme {
 	 *
 	 *										live/looks.php returns, for each component the theme adds a look to or sets the standard look of, and only for those:
 	 *
-	 *											[ '<component>' => [ 'looks' => [ '<look>' => '<label>' | [ 'de_DE' => ..., 'en_US' => ... ], ... ], 'standard' => '<look>' (only where the theme sets one) ], ... ]
+	 *											[ '<component>' => [ 'looks' => [ '<look>' => '<label>' | [ 'de_DE' => ..., 'en_US' => ... ], ... ], 'grounds' => [ '<look>' => '<word>', ... ] (only where a look names one), 'standard' => '<look>' (only where the theme sets one) ], ... ]
 	 *
-	 *										'looks' are the looks the theme adds, with the label of each; 'standard' is the look that is drawn where a page names none,
+	 *										'looks' are the looks the theme adds, with the label of each; 'grounds' holds the word of the ground of those that name one in their part.json;
+	 *										'standard' is the look that is drawn where a page names none,
 	 *										and is not there where the theme sets none: the standard chosen before it stays. It is what the answer to \Nino\Components::LOOKS is made of: the looks of the schema stay, these are
 	 *										added, and the standard is chosen where the theme sets one.
 	 *
@@ -117,6 +118,7 @@ namespace Nino\Modules\Theme {
 			$sheets = [];
 			$lookSheets = [];
 			$added = [];
+			$grounds = [];
 			$standard = [];
 
 			foreach( $parts as $group => $part ) {
@@ -168,8 +170,13 @@ namespace Nino\Modules\Theme {
 				}
 
 				foreach( (array) ( $part['json']['looks'] ?? [] ) as $component => $looks )
-					foreach( (array) $looks as $look => $entry )
+					foreach( (array) $looks as $look => $entry ) {
+
 						$added[(string) $component][(string) $look] = $entry['label'];
+
+						if( is_string( $entry['ground'] ?? null ) === true )
+							$grounds[(string) $component][(string) $look] = $entry['ground'];
+					}
 
 				foreach( (array) ( $part['json']['standard'] ?? [] ) as $component => $look )
 					$standard[(string) $component] = [ (string) $group, (string) $look ];
@@ -194,7 +201,7 @@ namespace Nino\Modules\Theme {
 
 				// A theme that names no standard leaves the standard as it was chosen before it
 				if( $words !== [] || $word !== null )
-					$looks[$component] = [ 'looks' => $words ] + ( $word === null ? [] : [ 'standard' => $word ] );
+					$looks[$component] = [ 'looks' => $words ] + ( ( $grounds[$component] ?? [] ) === [] ? [] : [ 'grounds' => $grounds[$component] ] ) + ( $word === null ? [] : [ 'standard' => $word ] );
 			}
 
 			ksort( $looks );

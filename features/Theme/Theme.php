@@ -218,9 +218,9 @@ namespace Nino\Modules {
 		 *	is not there, is no php or holds no entry for the component leaves what was asked as it is; so does one whose entry is none
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		array			$asked				[ 'name' => the component, 'looks' => the list of words, 'standard' => the word ], and 'labels' where an earlier callback gave some
+		 *	@param		array			$asked				[ 'name' => the component, 'looks' => the list of words, 'standard' => the word ], and 'labels' and 'grounds' where an earlier callback gave some
 		 *
-		 *	@return 	array											The same, with the looks added, the standard chosen and 'labels' => look => text or locale => text map
+		 *	@return 	array											The same, with the looks added, the standard chosen, 'labels' => look => text or locale => text map and 'grounds' => look => the word of the ground it stands on
 		 */
 		public static function looks( array &$appData, array $asked ): array {
 
@@ -235,10 +235,17 @@ namespace Nino\Modules {
 				if( is_string( $look ) === true && ( is_string( $label ) === true || is_array( $label ) === true ) )
 					$labels[$look] = $label;
 
+			$grounds = [];
+
+			foreach( (array) ( $mine['grounds'] ?? [] ) as $look => $word )
+				if( is_string( $look ) === true && isset( $labels[$look] ) === true && is_string( $word ) === true )
+					$grounds[$look] = $word;
+
 			return [
 				'looks'			=> array_values( array_unique( array_merge( (array) ( $asked['looks'] ?? [] ), array_keys( $labels ) ) ) ),
 				'standard'	=> $mine['standard'] ?? $asked['standard'] ?? 'regular',
 				'labels'		=> $labels + (array) ( $asked['labels'] ?? [] ),
+				'grounds'		=> $grounds + (array) ( $asked['grounds'] ?? [] ),
 			] + $asked;
 		}
 

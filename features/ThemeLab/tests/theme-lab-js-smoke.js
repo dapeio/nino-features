@@ -1210,10 +1210,11 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 
 const none = function( w, action ) { return w.requests.every( function( r ) { return r.action !== action } ) };
 const SCHEMA_WRAP = [ { look : 'regular', label : '' } ];
+const GROUNDS = [ { word : 'base', label : 'Default' }, { word : 'alt', label : 'Offset' }, { word : 'primary', label : 'Brand color' }, { word : 'dark', label : 'Dark' } ];
 const LOOKS = function() {
 	return [ { group : 'section', label : 'Section', contract : 'basis@^1.0', part : JSON.stringify( WORKING ), components : [
-		{ component : 'section-wrap', label : 'Wrap', standard : 'regular', schema : SCHEMA_WRAP, own : [ { look : 'band', label : { en_US : 'Band', de_DE : 'Band' }, text : 'Band', css : '.section-wrap--look-band { gap: 0; }\n', source : false, colours : false } ] },
-		{ component : 'section-col', label : 'Column', standard : 'regular', schema : [ { look : 'regular', label : '' }, { look : 'card', label : 'Card' } ], own : [] },
+		{ component : 'section-wrap', label : 'Wrap', standard : 'regular', grounds : GROUNDS, schema : SCHEMA_WRAP, own : [ { look : 'band', label : { en_US : 'Band', de_DE : 'Band' }, text : 'Band', ground : '', css : '.section-wrap--look-band { gap: 0; }\n', source : false, colours : false } ] },
+		{ component : 'section-col', label : 'Column', standard : 'regular', grounds : [], schema : [ { look : 'regular', label : '' }, { look : 'card', label : 'Card' } ], own : [] },
 	] } ];
 };
 const NAMED = function( pages, templates ) { return { pages : pages, frames : 0, last : 0, calls : pages, templates : templates, more : 0 } };
@@ -1267,6 +1268,13 @@ const fieldsOf = function( dialog ) {
 
 	check( 'New look opens a dialog with the word, the label in each language of the site, and the css', w.dialog() !== null && fields.inputs.length === 3 && fields.css !== undefined && text( w.dialog() ).indexOf( T('looks/word') ) !== -1 );
 
+	const grounds = function( dialog ) { return findAll( dialog, function( n ) { return n.tagName === 'SELECT' } )[0]; };
+	const field = grounds( w.dialog() );
+
+	check( 'the dialog has the field Ground of a component that has grounds: a choice, empty at first - no ground - and then the words of the component, each with its label', field !== undefined && text( w.dialog() ).indexOf( T('looks/ground') ) !== -1 && field.value === ''
+		&& findAll( field, function( n ) { return n.tagName === 'OPTION' } ).map( function( o ) { return o.value } ).join() === ',base,alt,primary,dark' && findAll( field, function( n ) { return n.tagName === 'OPTION' } )[0].textContent === T('looks/ground/none')
+		&& findAll( field, function( n ) { return n.tagName === 'OPTION' } ).map( function( o ) { return o.textContent } ).join() === T('looks/ground/none')+ ',Default (base),Offset (alt),Brand color (primary),Dark (dark)' );
+
 	const send = function( word, en, de, css ) {
 
 		fields = fieldsOf( w.dialog() );
@@ -1297,6 +1305,7 @@ const fieldsOf = function( dialog ) {
 
 	const part = JSON.parse( model.state.files['parts/section/part.json'] ?? 'null' );
 
+	check( 'a look made with no ground has no ground in its entry', part !== null && Object.keys( part.looks['section-wrap'].ridge ).join() === 'label' );
 	check( 'a css the rule takes closes the dialog, and the look is in the draft: its entry in the part.json with the label of each language, and its css as the file of the look', w.dialog() === null && part !== null && JSON.stringify( part.looks['section-wrap'].ridge ) === JSON.stringify( { label : { en_US : 'Ridge', de_DE : 'Grat' } } ) && model.state.files['parts/section/looks/section-wrap.ridge.css'] === '.section-wrap--look-ridge { gap: 1rem; }\n' && model.isDirty() === true );
 	check( '...the list shows it at once, as an own look of the component', text( w.mount ).indexOf( 'ridge' ) !== -1 && text( w.mount ).indexOf( 'Ridge' ) !== -1 );
 
@@ -1321,6 +1330,87 @@ const fieldsOf = function( dialog ) {
 	const saved = w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', parts : { section : '{}' }, looks : LOOKS(), uses : USES() } );
 
 	check( 'the save sends the part and the css file of the look, on the stamp the screen read; the answer\'s stamp is the screen\'s and the draft is gone', Object.keys( saved.payload.files ).sort().join() === 'parts/section/looks/section-wrap.ridge.css,parts/section/part.json' && saved.payload.stamp === 'stamp-1' && model.state.stamp === 'stamp-2' && model.isDirty() === false );
+}
+
+{
+	// The ground of a look: chosen in the dialog it is the entry's; where it is the working theme's the draft has nothing of it; a component without grounds has no field
+	const w = world();
+	const spoken = LOOKS();
+
+	// A label that says another word in each language is kept as it is by the dialog
+	spoken[0].components[0].own[0].label = { en_US : 'Band', de_DE : 'Streifen' };
+	spoken[0].components[0].own.push( { look : 'rim', label : { en_US : 'Rim', de_DE : 'Rand' }, text : 'Rim', ground : 'primary', css : '.section-wrap--look-rim { gap: 0; }\n', source : false, colours : false } );
+	w.open( STYLES( { looks : spoken } ), [ 'looks' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+	const choice = function( dialog ) { return findAll( dialog, function( n ) { return n.tagName === 'SELECT' } )[0]; };
+	const edit = function() { fire( findAll( w.mount, function( n ) { return /^theme-lab-look-edit-/.test( n.id ) } )[0], 'click' ); };
+	const choose = function( word ) {
+
+		edit();
+		choice( w.dialog() ).value = word;
+		fire( choice( w.dialog() ), 'change' );
+		w.press( T('looks/edit/submit') );
+		w.reply( 'theme-lab/css', 200, { findings : [] } );
+	};
+
+	edit();
+	check( 'Edit shows the ground of the look in the field Ground: none for a look of the working theme that names none', choice( w.dialog() ).value === '' );
+	w.press( 'Cancel' );
+
+	fire( findAll( w.mount, function( n ) { return /^theme-lab-look-edit-/.test( n.id ) } )[1], 'click' );
+	check( 'the dialog of a look that the working theme has on a ground has it in the field, and the working theme is not a draft', choice( w.dialog() ).value === 'primary' && model.isDirty() === false );
+	w.press( T('looks/edit/submit') );
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	// The working theme holds the look rim on the ground primary: emptying the field is a draft whose entry has no ground
+	const held = JSON.parse( spoken[0].part );
+	const v = world();
+
+	held.looks['section-wrap'].rim = { label : { en_US : 'Rim', de_DE : 'Rand' }, ground : 'primary' };
+	spoken[0].part = JSON.stringify( held );
+
+	// The part of the group is the one the area Tokens holds: it has the look with its ground as well
+	const tokened = TOKENS();
+
+	tokened.find( function( one ) { return one.group === 'section' } ).part = spoken[0].part;
+	v.open( STYLES( { looks : spoken, tokens : tokened } ), [ 'looks' ] );
+	fire( findAll( v.mount, function( n ) { return /^theme-lab-look-edit-/.test( n.id ) } )[1], 'click' );
+	choice( v.dialog() ).value = '';
+	fire( choice( v.dialog() ), 'change' );
+	v.press( T('looks/edit/submit') );
+	v.reply( 'theme-lab/css', 200, { findings : [] } );
+
+	const emptied = JSON.parse( v.h.admin['theme-lab'].model.state.files['parts/section/part.json'] ?? 'null' );
+
+	check( 'a ground the working theme holds is emptied by the field: the draft is the part.json whose entry of the look has no ground key', emptied !== null && v.h.admin['theme-lab'].model.isDirty() === true && Object.keys( emptied.looks['section-wrap'].rim ).join() === 'label' );
+	check( 'a look that is applied as it is, ground and all, is not a draft', model.state.files['parts/section/part.json'] === undefined && model.isDirty() === false );
+
+	choose( 'alt' );
+
+	const part = JSON.parse( model.state.files['parts/section/part.json'] ?? 'null' );
+
+	check( 'a ground chosen is in the draft: the entry of the look has it beside its label - and the label is the working theme\'s, so the ground alone made the draft', part !== null && JSON.stringify( part.looks['section-wrap'].band ) === JSON.stringify( { label : { en_US : 'Band', de_DE : 'Streifen' }, ground : 'alt' } ) && model.isDirty() === true && w.dialog() === null );
+
+	edit();
+	check( 'and the dialog of that look has the ground in its field', choice( w.dialog() ).value === 'alt' );
+	w.press( 'Cancel' );
+
+	choose( 'primary' );
+	check( 'a ground is changed: the entry has the new word', JSON.parse( model.state.files['parts/section/part.json'] ).looks['section-wrap'].band.ground === 'primary' );
+
+	choose( '' );
+	check( 'a ground that is emptied to what the working theme has leaves the draft: nothing of the part is in it', model.state.files['parts/section/part.json'] === undefined && model.isDirty() === false );
+
+	choose( 'dark' );
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+	model.save( function() {} );
+	const saved = w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', parts : { section : '{}' }, looks : LOOKS(), uses : USES() } );
+
+	check( 'the save sends the part.json with the ground of the look, and no css file: the css of the look is the working theme\'s', Object.keys( saved.payload.files ).join() === 'parts/section/part.json' && JSON.parse( saved.payload.files['parts/section/part.json'] ).looks['section-wrap'].band.ground === 'dark' );
+
+	fire( findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } )[1], 'click' );
+	check( 'the dialog of a new look of a component without grounds has no field Ground', w.dialog() !== null && choice( w.dialog() ) === undefined && text( w.dialog() ).indexOf( T('looks/ground') ) === -1 && text( w.dialog() ).indexOf( T('looks/word') ) !== -1 );
 }
 
 {

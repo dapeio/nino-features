@@ -1091,7 +1091,7 @@
 		} );
 	};
 
-	// What the working theme says of the looks of a group: component => look => { label, css, source }, and component => the word of its standard look
+	// What the working theme says of the looks of a group: component => look => { label, ground, css, source }, and component => the word of its standard look
 	const stateOf = function( entry ) {
 
 		const state = { looks : {}, standard : {} };
@@ -1102,7 +1102,7 @@
 				state.looks[component.component] = {};
 
 			component.own.forEach( function( own ) {
-				state.looks[component.component][own.look] = { label : own.label, css : own.css, source : own.source === true };
+				state.looks[component.component][own.look] = { label : own.label, ground : own.ground, css : own.css, source : own.source === true };
 			} );
 
 			if( component.standard !== 'regular' )
@@ -1146,13 +1146,20 @@
 
 				const was = working.looks[component]?.[look];
 
-				if( was !== undefined && stable( was.label ) === stable( draft.looks[component][look].label ) )
+				if( was !== undefined && stable( was.label ) === stable( draft.looks[component][look].label ) && was.ground === draft.looks[component][look].ground )
 					return;
 
 				const held = typeof looks[component] === 'object' && looks[component] !== null ? looks[component] : {};
 				const entry = typeof held[look] === 'object' && held[look] !== null ? held[look] : {};
 
 				entry.label = draft.looks[component][look].label;
+
+				// A look with no ground says none by leaving the key out
+				if( draft.looks[component][look].ground !== '' )
+					entry.ground = draft.looks[component][look].ground;
+				else
+					delete entry.ground;
+
 				held[look] = entry;
 				looks[component] = held;
 			} );
@@ -1172,7 +1179,7 @@
 		}
 	};
 
-	// Whether the looks and the standard of a group are the working theme's: the labels and the words, which the part.json holds - the css is a file of its own
+	// Whether the looks and the standard of a group are the working theme's: the labels, the grounds and the words, which the part.json holds - the css is a file of its own
 	const looksSame = function( group ) {
 
 		const draft = L.draft[group];
@@ -1187,7 +1194,7 @@
 
 			Object.keys( state.looks ).forEach( function( component ) {
 				made[component] = {};
-				Object.keys( state.looks[component] ).forEach( function( look ) { made[component][look] = state.looks[component][look].label } );
+				Object.keys( state.looks[component] ).forEach( function( look ) { made[component][look] = [ state.looks[component][look].label, state.looks[component][look].ground ] } );
 			} );
 
 			return { looks : made, standard : state.standard };
@@ -1346,7 +1353,7 @@
 		return holder;
 	};
 
-	// The fields of the dialog of a look: the word, the label in each language, the css
+	// The fields of the dialog of a look: the word, the label in each language, the ground where the component has some, the css
 	const lookFields = function( group, component, look, held ) {
 
 		const locales = Array.isArray( L.lab.data.locales ) === true && L.lab.data.locales.length > 0 ? L.lab.data.locales.map( String ) : [ '' ];
@@ -1395,6 +1402,25 @@
 			},
 		} );
 
+		if( component.grounds.length > 0 ) {
+
+			const stands = held === null ? '' : held.ground;
+			const options = [ { value : '', label : word('looks/ground/none') } ].concat( component.grounds.map( function( one ) { return { value : one.word, label : one.label !== '' ? one.label+ ' ('+ one.word+ ')' : one.word } } ) );
+
+			// A ground the component does not offer stays a choice of its own, so that the field says what the file says
+			if( options.some( function( option ) { return option.value === stands } ) === false )
+				options.push( { value : stands, label : stands } );
+
+			fields.push( {
+				key				: 'ground',
+				type			: 'select',
+				label			: word('looks/ground'),
+				help			: word('looks/ground/help'),
+				options		: options,
+				value			: stands,
+			} );
+		}
+
 		fields.push( {
 			key				: 'css',
 			type			: 'code',
@@ -1438,7 +1464,7 @@
 					const state = L.draft[group];
 
 					state.looks[component.component] = state.looks[component.component] ?? {};
-					state.looks[component.component][typed] = { label : stored, css : values.css, source : held !== null && held.source === true };
+					state.looks[component.component][typed] = { label : stored, ground : values.ground ?? '', css : values.css, source : held !== null && held.source === true };
 					ctl.close();
 					lookDrafted( group );
 

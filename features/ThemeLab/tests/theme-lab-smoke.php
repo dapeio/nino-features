@@ -1053,6 +1053,39 @@ check( 'a standard look that is no look of the component is refused with 400 and
 [ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [], [] ) ] );
 check( 'and the standard look is taken away by writing none: the standard is regular', $status === 200 && isset( json_decode( $working()[ThemeLab::partPath( 'section' )], true )['standard'] ) === false );
 
+echo "\n- a look stands on a ground\n";
+
+[ , $list ] = labCall( $app, 'list' );
+$sectionComponents = array_column( array_column( $list['looks'], null, 'group' )['section']['components'], null, 'component' );
+$wrapLooks = $sectionComponents['section-wrap'];
+$rowLooks = $sectionComponents['section-row'];
+check( 'the list names the grounds a component offers - its attribute ground but none, each with its label in the language of the request - and none for a component without that attribute; an own look that names no ground has none',
+	array_column( $wrapLooks['grounds'], 'word' ) === [ 'base', 'alt', 'tint', 'primary', 'dark' ] && ( $wrapLooks['grounds'][3] ?? [] ) === [ 'word' => 'primary', 'label' => \Nino\Features::localized( \Nino\Components::components( $app )['section-wrap']['attributes']['ground']['labels']['primary'], 'de_DE' ) ] && $wrapLooks['grounds'][3]['label'] === 'Markenfarbe' && $rowLooks['grounds'] === []
+	&& array_column( $wrapLooks['own'], 'ground', 'look' ) === [ 'band' => '', 'strip' => '' ] );
+$colLooks = $sectionComponents['section-col'];
+check( 'the word none of the attribute ground is no ground of a look: the list leaves it out', array_column( $colLooks['grounds'], 'word' ) === [ 'base', 'alt', 'tint', 'primary', 'dark' ] );
+[ $status, $grounded ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'strip' => [ 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ), 'ground' => 'primary' ] ] ] ) ] );
+$entry = json_decode( $working()[ThemeLab::partPath( 'section' )], true )['looks']['section-wrap']['strip'] ?? null;
+check( 'a look that names a ground is saved with it: the entry has the label and the ground, in this order, and it is a soft change', $status === 200 && $entry === [ 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ), 'ground' => 'primary' ] && array_keys( $entry ) === [ 'label', 'ground' ] && $states() === [] );
+check( '...and the build has it: looks.php names the ground, the register of the components gives it to the kernel, and the list answers it for the look', ( ( include \Nino\Filesystem::path( $app, Theme::LOOKS ) )['section-wrap']['grounds'] ?? null ) === [ 'strip' => 'primary' ] && \Nino\Components::looks( $app, 'section-wrap' )['grounds'] === [ 'strip' => 'primary' ]
+	&& array_column( array_column( array_column( $grounded['looks'], null, 'group' )['section']['components'], null, 'component' )['section-wrap']['own'], 'ground', 'look' ) === [ 'band' => '', 'strip' => 'primary' ] );
+[ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'strip' => [ 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ), 'ground' => 'dark' ] ] ] ) ] );
+check( 'the ground of a look is changed: the entry has the new word', $status === 200 && ( json_decode( $working()[ThemeLab::partPath( 'section' )], true )['looks']['section-wrap']['strip']['ground'] ?? '' ) === 'dark' );
+[ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'strip' => [ 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ) ] ] ] ) ] );
+check( 'and it is emptied by leaving the key out: the entry is the label alone, and looks.php names no ground', $status === 200 && json_decode( $working()[ThemeLab::partPath( 'section' )], true )['looks']['section-wrap']['strip'] === [ 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ) ] && array_key_exists( 'grounds', ( include \Nino\Filesystem::path( $app, Theme::LOOKS ) )['section-wrap'] ) === false );
+$treeGround = labTree( $dir );
+[ $status, $body ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'strip' => [ 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ), 'ground' => 'purple' ] ] ] ) ] );
+$said['theme-lab_look_ground'] = $body['code'] ?? '';
+check( 'a ground that is no word of the component is refused with 400, the code theme-lab_look_ground, the look and the word in its words, and nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_ground' && ( $body['params'] ?? [] ) === [ 'section-wrap.strip', 'purple' ] && labTree( $dir ) === $treeGround );
+foreach( [ 'none, which says no ground by being left out' => 'none', 'an empty word' => '', 'a word that is no text' => [ 'primary' ] ] as $why => $word ) {
+	[ $status, $body ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'strip' => [ 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ), 'ground' => $word ] ] ] ) ] );
+	check( 'the ground '. $why. ' is refused with 400 and the code theme-lab_look_ground', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_ground' && labTree( $dir ) === $treeGround );
+}
+[ $status, $body ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-col' => [ 'strip' => [ 'label' => $label( 'Strip' ), 'ground' => 'none' ] ] ] ) ] );
+check( 'a component that has none among its grounds takes it for no ground of a look: none is refused with 400 and the code theme-lab_look_ground', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_ground' && ( $body['params'] ?? [] ) === [ 'section-col.strip', 'none' ] && labTree( $dir ) === $treeGround );
+[ $status, $body ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-row' => [ 'strip' => [ 'label' => $label( 'Strip' ), 'ground' => 'alt' ] ] ] ) ] );
+check( 'a component without the attribute ground takes no ground: it is refused with 400 and the code theme-lab_look_ground', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_ground' && ( $body['params'] ?? [] ) === [ 'section-row.strip', 'alt' ] && labTree( $dir ) === $treeGround );
+
 echo "\n- what stops a look\n";
 
 $treeLooks = labTree( $dir );
@@ -1463,7 +1496,7 @@ file_put_contents( $theThemeDir(). '/parts/section/part.css', ".section-wrap { b
 check( 'a change that is refused is answered with the state that was saved - none here - and the mode, whatever the refusal: the part stays', $status >= 400 && array_key_exists( 'state', $body ) === true && $body['state'] === '' && is_array( $body['mode'] ?? null ) === true && isset( $working()['parts/header/part.json'] ) === true && $states() === $idsRemove );
 
 $footerFiles = array_values( array_filter( array_keys( $working() ), static fn( string $path ): bool => str_starts_with( $path, 'parts/footer/' ) ) );
-check( 'the footer brings a part.json and the css of its look, and the bundle draws the look', $footerFiles === [ 'parts/footer/looks/footer-wrap.dark.css', 'parts/footer/part.json' ] && str_contains( $sheetNow(), 'footer-wrap--look-dark' ) === true && str_contains( (string) file_get_contents( \Nino\Filesystem::path( $app, Theme::LOOKS ) ), 'dark' ) === true );
+check( 'the footer brings a part.json and the css of its look, and the bundle draws the look', $footerFiles === [ 'parts/footer/looks/footer-wrap.dark.css', 'parts/footer/part.json' ] && str_contains( $sheetNow(), '/* look footer-wrap.dark */' ) === true && str_contains( (string) file_get_contents( \Nino\Filesystem::path( $app, Theme::LOOKS ) ), 'dark' ) === true );
 [ $status, $removed ] = labCall( $app, 'remove-part', [ 'stamp' => Theme::stamp( $app ) ] + $gone + [ 'hard' => true ] );
 $stateId = $removed['state'] ?? '';
 check( 'with the hard flag the part is taken away: a state is saved first - one more, and the answer names it - and nothing of parts/footer is left in the working theme or on the disk', $status === 200 && ( $removed['hard'] ?? null ) === true && count( $states() ) === count( $idsRemove ) + 1 && $stateId === ( $states()[0] ?? 'x' )
@@ -1812,7 +1845,7 @@ echo "\nJ. The words\n";
 // Every code the actions said in this run has its sentence in both languages, and no sentence of an error is left that no action said
 $codes = array_values( array_unique( array_filter( $said ) ) );
 sort( $codes );
-check( 'the refusals the sections above got are the thirty-seven of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_drawn', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_hard', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_part', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_part_css', 'theme-lab_part_page', 'theme-lab_path',
+check( 'the refusals the sections above got are the thirty-eight of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_drawn', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_hard', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_ground', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_part', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_part_css', 'theme-lab_part_page', 'theme-lab_path',
 	'theme-lab_picture_decode', 'theme-lab_picture_empty', 'theme-lab_picture_fit', 'theme-lab_picture_moving', 'theme-lab_picture_type', 'theme-lab_picture_webp', 'theme-lab_refused', 'theme-lab_standard', 'theme-lab_take_hard', 'theme-lab_take_missing', 'theme-lab_take_path', 'theme-lab_taken', 'theme-lab_token', 'theme-lab_used', 'theme-lab_value' ] );
 
 // The refusals of the area Blocks are said and held to their words by theme-lab-blocks-smoke.php, those of taking a block and of keeping one by theme-lab-take-smoke.php

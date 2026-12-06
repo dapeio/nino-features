@@ -714,8 +714,8 @@ namespace Nino\Modules {
 
 		/**
 		 *	What is wrong with the looks and the standard of the part of a group that is to be saved: a look the working theme has stays - taking one away is remove(), which asks the pages
-		 *	first - and a look that is new or changed is an entry with a label and nothing else (the source of an entry is the working theme's), in a component of the group, with a word that
-		 *	\Nino\Components::NAME takes and that is not regular, and a label of at most LABEL bytes in each language; a standard that is new or changed is regular or a look the component has
+		 *	first - and a look that is new or changed is an entry with a label and a ground and nothing else (the source of an entry is the working theme's), in a component of the group, with a word that
+		 *	\Nino\Components::NAME takes and that is not regular, a label of at most LABEL bytes in each language and, where it has a ground, a word of the attribute ground of the component but none; a standard that is new or changed is regular or a look the component has
 		 *	- of its schema or of the part. How many looks a component may have is the kernel's rule, which every write is held to: it is not asked here
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -754,7 +754,7 @@ namespace Nino\Modules {
 					if( is_array( $was[$component] ?? null ) === true && array_key_exists( $word, $was[$component] ) === true && self::_sorted( (array) $was[$component][$word] ) === self::_sorted( is_array( $entry ) === true ? $entry : [ $entry ] ) )
 						continue;
 
-					if( in_array( $component, $components, true ) === false || is_array( $entry ) === false || array_diff_key( $entry, [ 'label' => 1, 'source' => 1 ] ) !== [] )
+					if( in_array( $component, $components, true ) === false || is_array( $entry ) === false || array_diff_key( $entry, [ 'label' => 1, 'ground' => 1, 'source' => 1 ] ) !== [] )
 						return $part;
 
 					if( $word === 'regular' )
@@ -769,6 +769,10 @@ namespace Nino\Modules {
 
 					if( self::_labelProblem( $entry['label'] ?? null ) === true )
 						return [ 'code' => 'theme-lab_look_label', 'params' => [ $component. '.'. $word, self::LABEL ] ];
+
+					// The ground is a word the attribute ground of the component takes but none: a component without that attribute has no word, and none is said by leaving the key out
+					if( array_key_exists( 'ground', $entry ) === true && ( is_string( $entry['ground'] ) === false || in_array( $entry['ground'], self::_grounds( $schemas[$component] ?? [] ), true ) === false ) )
+						return [ 'code' => 'theme-lab_look_ground', 'params' => [ $component. '.'. $word, self::_clean( is_string( $entry['ground'] ) === true ? $entry['ground'] : '', 40 ) ] ];
 				}
 			}
 
@@ -784,6 +788,20 @@ namespace Nino\Modules {
 			}
 
 			return null;
+		}
+
+		/**
+		 *	The words a look of a component may stand on: the options of its attribute ground but none, as the kernel checks the ground of a look (\Nino\Packages)
+		 *
+		 *	@param		array			$schema				The component of \Nino\Components::components()
+		 *
+		 *	@return 	array											The words in the order of the options; [] for a component without that attribute
+		 */
+		private static function _grounds( array $schema ): array {
+
+			$declared = $schema['attributes']['ground'] ?? null;
+
+			return is_array( $declared ) === true && is_array( $declared['options'] ?? null ) === true ? array_values( array_map( 'strval', array_diff( $declared['options'], [ 'none' ] ) ) ) : [];
 		}
 
 		/**
@@ -982,13 +1000,14 @@ namespace Nino\Modules {
 		/**
 		 *	The looks the screen of the area Styles draws, by group: for each group of the register that has components, each component with the looks of its schema (read only: a word and its
 		 *	label), the looks the working theme gives it (the word, the label as the part.json says it and in the language of the screen, the css of the file, where the look came from, and whether
-		 *	the word is one the schema has - the look then colours the built-in look) and the look it draws where a call names none. A group of a feature that is off is not in the register
+		 *	the word is one the schema has - the look then colours the built-in look, and the word of the ground the look stands on, '' for none) and the look it draws where a call names none and the words of the grounds a look of it may stand on. A group of a feature that is off is not in the register
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$locale				The language of the labels
 		 *
 		 *	@return 	array											[ [ 'group', 'label', 'contract', 'part' => the bytes of its part.json, '' where it has none, 'components' => [ [ 'component', 'label', 'standard',
-		 *																	'schema' => [ [ 'look', 'label' ], ... ], 'own' => [ [ 'look', 'label', 'text', 'css', 'source', 'colours' ], ... ] ], ... ] ], ... ]
+		 *																	'grounds' => [ [ 'word', 'label' ], ... ] the grounds of its attribute ground but none, [] for a component without it, 'schema' => [ [ 'look', 'label' ], ... ],
+		 *																	'own' => [ [ 'look', 'label', 'text', 'css', 'ground', 'source', 'colours' ], ... ] ], ... ] ], ... ]
 		 */
 		public static function looks( array &$appData, string $locale ): array {
 
@@ -1031,6 +1050,7 @@ namespace Nino\Modules {
 							'label'			=> is_array( $label ) === true ? array_map( static fn( mixed $text ): string => self::_clean( (string) $text, self::LABEL ), $label ) : self::_clean( (string) $label, self::LABEL ),
 							'text'			=> self::_clean( \Nino\Features::localized( $label, $locale ), 120 ),
 							'css'				=> (string) ( $files['parts/'. $group. '/looks/'. $name. '.'. $word. '.css'] ?? '' ),
+							'ground'		=> is_array( $entry ) === true && is_string( $entry['ground'] ?? null ) === true ? $entry['ground'] : '',
 							'source'		=> is_array( $entry ) === true && is_array( $entry['source'] ?? null ) === true,
 							'colours'		=> in_array( $word, $words, true ),
 						];
@@ -1038,7 +1058,7 @@ namespace Nino\Modules {
 
 					$standard = $part['standard'][$name] ?? 'regular';
 
-					$components[] = [ 'component' => $name, 'label' => self::_clean( \Nino\Features::localized( $schema['label'] ?? '', $locale ), 120 ), 'standard' => is_string( $standard ) === true ? $standard : 'regular', 'schema' => $built, 'own' => $own ];
+					$components[] = [ 'component' => $name, 'label' => self::_clean( \Nino\Features::localized( $schema['label'] ?? '', $locale ), 120 ), 'standard' => is_string( $standard ) === true ? $standard : 'regular', 'grounds' => array_map( static fn( string $word ): array => [ 'word' => $word, 'label' => self::_clean( \Nino\Features::localized( $schema['attributes']['ground']['labels'][$word] ?? '', $locale ), 120 ) ], self::_grounds( $schema ) ), 'schema' => $built, 'own' => $own ];
 				}
 
 				$answer[] = [ 'group' => $group, 'label' => self::_clean( \Nino\Features::localized( $declared['label'] ?? '', $locale ), 120 ), 'contract' => self::contract( $appData, $group ), 'part' => $bytes, 'components' => $components ];
