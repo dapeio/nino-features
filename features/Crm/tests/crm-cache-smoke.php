@@ -642,7 +642,7 @@ try {
 	/*	The packages of the catalogue: which of their actions read is a list that is fixed here, and a read of each leaves the cache while a write drops it	*/
 	$reads = [
 		'crm-dates' => [ 6, [ 'crm-dates/get', 'crm-dates/list' ] ],
-		'crm-documents' => [ 15, [ 'crm-documents/figures', 'crm-documents/items', 'crm-documents/list' ] ],
+		'crm-documents' => [ 15, [ 'crm-documents/figures', 'crm-documents/get', 'crm-documents/items', 'crm-documents/list', 'crm-documents/templates' ] ],
 		'crm-pdf' => [ 15, [] ],
 		'crm-portal' => [ 13, [ 'crm-portal/accounts', 'crm-portal/activity', 'crm-portal/records', 'crm-portal/unlinked' ] ],
 		'crm-files' => [ 25, [ 'crm-files/list', 'crm-files/overview', 'crm-files/project', 'crm-files/read', 'crm-files/share', 'crm-files/tree', 'crm-files/uploads', 'crm-files/zip' ] ],
@@ -717,9 +717,11 @@ try {
 		$row = \Nino\Modules\Crm\Db::row( $b, 'SELECT * FROM workshop_events WHERE uid = :uid', [ 'uid' => $uid ] );
 		$message = is_array( $row ) === true ? \Nino\Modules\CrmWorkshops\Messages::create( $b, $row, [ 'subject' => 'Hello', 'text' => 'See you', 'audience' => 'confirmed', 'key' => 'cache-suite' ], 'admin@example.org', time() ) : [];
 
+		[ , $offer ] = ccPost( $home, $owner, 'crm-documents/save', [ 'category' => 'offer', 'client_id' => (int) $id, 'template_key' => 'offer', 'lines' => [ [ 'title' => 'Mix', 'qty' => '1', 'price' => '100,00' ] ] ] );
+
 		$data = [
 			'crm-dates/list' => [], 'crm-dates/get' => [ 'id' => (string) ( $date['date']['id'] ?? '' ) ],
-			'crm-documents/list' => [], 'crm-documents/figures' => [], 'crm-documents/items' => [],
+			'crm-documents/list' => [], 'crm-documents/figures' => [], 'crm-documents/items' => [], 'crm-documents/get' => [ 'id' => (int) ( $offer['document']['id'] ?? 0 ) ], 'crm-documents/templates' => [ 'category' => 'offer' ],
 			'crm-portal/accounts' => [ 'id' => $id ], 'crm-portal/unlinked' => [], 'crm-portal/records' => [ 'id' => $id ], 'crm-portal/activity' => [],
 			'crm-files/tree' => [ 'client' => $id ], 'crm-files/list' => [ 'folder' => $projectFolder ], 'crm-files/read' => [ 'id' => $text ], 'crm-files/zip' => [ 'ids' => [ $text ] ], 'crm-files/project' => [ 'id' => $projectId ],
 			'crm-files/overview' => [ 'client' => $id ], 'crm-files/uploads' => [], 'crm-files/share' => [ 'id' => $text ],

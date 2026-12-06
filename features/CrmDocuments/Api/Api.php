@@ -89,7 +89,7 @@ namespace Nino\Modules\CrmDocuments {
 				'crm-documents/items'      => [ self::class, 'apiItems' ],
 				'crm-documents/remind'     => [ self::class, 'apiRemind' ],
 				'crm-documents/restore-file' => [ self::class, 'apiRestoreFile' ],
-			], [ 'package' => 'crm-documents', 'reads' => [ 'crm-documents/list', 'crm-documents/figures', 'crm-documents/items' ] ] );
+			], [ 'package' => 'crm-documents', 'reads' => [ 'crm-documents/list', 'crm-documents/get', 'crm-documents/figures', 'crm-documents/templates', 'crm-documents/items' ] ] );
 		}
 
 		/**
