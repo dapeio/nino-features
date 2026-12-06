@@ -55,6 +55,10 @@ namespace Nino\Modules {
 	 *										until it is shown and answered (stage(), staged(), unstage(), sweepStages(); see Staging), and read() checks it without writing anything. removeOwn() takes an own theme
 	 *										away, never the working one.
 	 *
+	 *										A part or a look of another theme - a source: the delivered one, an installed one, an own one, never the working theme - is taken as a copy (take()): the part of a group
+	 *										replaces the part of the working theme whole, as a hard change, and a look is put beside the looks of the part, soft; both say where they came from ('source') and nothing
+	 *										follows the source afterwards. What a source has to take is read by sourceParts(); the sources there are to take from are takeSources().
+	 *
 	 *										The answers of the methods that change something are maps with 'problem' in them: null where it was done, else
 	 *										[ 'code' => a key of WHY or of \Nino\Packages::WHY, 'path' => the file it is about, '' for none, 'params' => [ ... ] ] - why() makes the English
 	 *										sentence of it for the log, a panel says it in its words by the code.
@@ -119,6 +123,11 @@ namespace Nino\Modules {
 		public const string SHIPPED = '/install/data/theme/start';
 		public const string START = '/data/theme/start';
 
+		// What take() takes, by the path it is asked for: the part of a group, a look of a group (its group, component and word), and the part.json of a group in a theme
+		private const string TAKE_PART = '#^parts/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)$#D';
+		private const string TAKE_LOOK = '#^parts/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)/looks/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.css$#D';
+		private const string TAKE_JSON = '#^parts/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)/part\.json$#D';
+
 		// Why a change is not made, beside what \Nino\Packages::WHY says of a file of a theme: one sentence each, %s where a name goes. Where the answer has a path, the
 		// sentence is the rest of one that begins with it
 		public const array WHY = [
@@ -127,6 +136,8 @@ namespace Nino\Modules {
 			'mark'						=> 'the mark of a change that did not end is no file; it has to be taken away by hand',
 			'unfinished'			=> 'a change of several files of the working theme did not end; an activation of a theme that is whole ends it',
 			'unlockable'			=> 'the working theme cannot be locked for a change',
+			'unknown'					=> 'there is no part or look of this form to take from another theme',
+			'missing'					=> 'the theme "%s" has nothing of this name to take',
 			'state'						=> 'a state of the project cannot be saved before the change; nothing was changed',
 			'converted'				=> 'the project is a theme website already',
 			'unit'						=> 'the templates of the feature are not there',
@@ -756,7 +767,7 @@ namespace Nino\Modules {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$files				As write() takes them: path => the new bytes of the file, or null to remove it
 		 *	@param		string		$stamp				As current() or stamp() answered it
-		 *	@param		string		$occasion			What the state is for, a word the panel Theme has words for: remove-look, remove-part
+		 *	@param		string		$occasion			What the state is for, a word the panel Theme has words for: remove-look, remove-part, take-part
 		 *	@param		string		$detail				What belongs to it: component.look for a look, the group for a part
 		 *	@param		bool			$maintenance	As activate() takes it
 		 *
@@ -774,6 +785,250 @@ namespace Nino\Modules {
 			}, $problem );
 
 			return $result ?? [ 'problem' => $problem ] + $answer;
+		}
+
+		/**
+		 *	The themes a part or a look can be taken from: every source there is. The original of the working theme - the source with the key and version the working theme says of itself - is among them
+		 *	and marked, so that a part can be taken back from the theme the work began with; the working theme's own folder is no source, and no kind names it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											As sources() lists them, each with 'original' => whether it is the original of the working theme
+		 */
+		public static function takeSources( array &$appData ): array {
+
+			$working = self::_identity( $appData );
+
+			return array_map( static fn( array $source ): array => $source + [ 'original' => $working === [ $source['key'], $source['version'] ] ], Sources::all( $appData ) );
+		}
+
+		/**
+		 *	What a source has to take: for each group of components it has a part of - the part of the page is no group - its contract, how many values it sets, whether it has a part.css,
+		 *	the standard looks it names and the looks it brings with their labels as the source writes them. Only words: no path and no file is in the answer, and nothing of the source or of the
+		 *	working theme is changed
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$kind					shipped, installed or own
+		 *	@param		string		$key					The key of the theme
+		 *
+		 *	@return 	array											'problem' => null, or source (there is no such theme) or a fault of the folder; 'source' => [ 'kind', 'key', 'version', 'name' ];
+		 *																'parts' => [ [ 'group', 'contract', 'tokens' => how many, 'css' => bool, 'standard' => component => look, 'looks' => [ [ 'component', 'look', 'label' ], ... ] ], ... ] by group
+		 */
+		public static function sourceParts( array &$appData, string $kind, string $key ): array {
+
+			$taken = self::_taken( $appData, $kind, $key );
+			$answer = [ 'problem' => $taken['problem'], 'source' => $taken['source'], 'parts' => [] ];
+
+			if( $taken['problem'] !== null )
+				return $answer;
+
+			foreach( $taken['files'] as $path => $bytes ) {
+
+				if( preg_match( self::TAKE_JSON, (string) $path, $found ) !== 1 || $found[1] === 'page' )
+					continue;
+
+				$json = json_decode( (string) $bytes, true );
+
+				if( is_array( $json ) === false )
+					continue;
+
+				$looks = [];
+
+				foreach( is_array( $json['looks'] ?? null ) === true ? $json['looks'] : [] as $component => $words )
+					foreach( is_array( $words ) === true ? $words : [] as $look => $entry )
+						if( is_array( $entry ) === true && isset( $taken['files']['parts/'. $found[1]. '/looks/'. $component. '.'. $look. '.css'] ) === true )
+							$looks[] = [ 'component' => (string) $component, 'look' => (string) $look, 'label' => $entry['label'] ?? '' ];
+
+				$answer['parts'][] = [
+					'group'			=> $found[1],
+					'contract'	=> (string) ( $json['contract'] ?? '' ),
+					'tokens'		=> is_array( $json['tokens'] ?? null ) === true ? count( $json['tokens'] ) : 0,
+					'css'				=> isset( $taken['files']['parts/'. $found[1]. '/part.css'] ),
+					'standard'	=> is_array( $json['standard'] ?? null ) === true ? array_map( 'strval', $json['standard'] ) : [],
+					'looks'			=> $looks,
+				];
+			}
+
+			usort( $answer['parts'], static fn( array $one, array $other ): int => strcmp( $one['group'], $other['group'] ) );
+
+			return $answer;
+		}
+
+		/**
+		 *	Take a part or a look of another theme as a copy: nothing of the source is referred to afterwards, and what is done to the source - a theme that is updated, removed or changed -
+		 *	does not touch the working theme (a source is only read). What is taken goes through the check of the kernel with the rest of the working theme, as every change does (Store::write()), and a
+		 *	source whose part the check refuses is refused whole, with the kernel's words. Where the state is told, the answer carries the compiler's word for the group that was touched: it applies,
+		 *	it rests (its contract is not met), it is absent (the feature of the group is off or not installed: the part comes along and stays in the theme, which draws nothing of it), or it
+		 *	applies and the build leaves values out
+		 *
+		 *	$path says what is taken, and no more than these two forms are known: parts/<group> takes the part of the group whole - a hard change - and parts/<group>/looks/<component>.<look>.css
+		 *	takes one look - soft. The part of a group replaces the one of the working theme: its part.json with the values, the looks and the standard, its part.css and the css of its looks,
+		 *	each as the source has them, with 'source' => [ 'theme', 'name', 'version' ] of the source in the part.json; no file of the old part stays. A look is put beside the looks of the
+		 *	part of the working theme - made, with the contract of the source's part, where it has none - as its css file and its entry, the entry with the label of the source and its
+		 *	'source'; a word the part has already is the problem exists unless $how is 'replace'. The paths of blocks are none that is known yet: unknown
+		 *
+		 *	The part is a hard change: a state of the project as it is is saved first, in the same request, and where it cannot be saved nothing is changed (the code state); the occasion is
+		 *	take-part and the detail the group
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$kind					shipped, installed or own
+		 *	@param		string		$key					The key of the source
+		 *	@param		string		$path					parts/<group> or parts/<group>/looks/<component>.<look>.css
+		 *	@param		string		$stamp				As current() or stamp() answered it
+		 *	@param		bool			$maintenance	Whether the website is put into the maintenance mode, after the state is saved and before the change, for a part; it stays there until somebody ends it
+		 *	@param		string		$how					'' or 'replace': what is done with a look whose word the working theme has
+		 *
+		 *	@return 	array											'problem' => null, or unknown (the path is no form that is taken), source (there is no such theme), missing (the source has no such part or look), exists (the
+		 *																working theme has the look: say replace), busy, unlockable, changed, state, mark, a fault of the result as the kernel says it, write, remove, swap; 'source' => [ 'kind', 'key', 'version', 'name' ];
+		 *																'path'; 'hard' => whether the change was hard; 'written', 'removed' => the paths; 'stamp' => after; 'report' => the report of the build; 'state' => the name of the state that was saved,
+		 *																'' for none; 'maintenance' => null where it was not asked for, else whether the mode is on; 'part' => null, or [ 'group', 'word' => applies, rests, absent or dropped, 'why' => feature or version
+		 *																where it rests, 'have' => the version of the project where why is version, 'dropped' => [ [ 'token', 'value', 'why' ], ... ] ]
+		 */
+		public static function take( array &$appData, string $kind, string $key, string $path, string $stamp, bool $maintenance = false, string $how = '' ): array {
+
+			$answer = [ 'problem' => null, 'source' => null, 'path' => $path, 'hard' => false, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'part' => null ];
+			$how = $how === 'replace' ? 'replace' : '';
+
+			$part = preg_match( self::TAKE_PART, $path, $found ) === 1 ? $found : null;
+			$look = $part === null && preg_match( self::TAKE_LOOK, $path, $found ) === 1 ? $found : null;
+			$group = $part[1] ?? $look[1] ?? 'page';
+
+			// The part of the page holds the tokens of the page and is no group of components: the lab works at it in the area of the tokens
+			if( $group === 'page' || ( $part === null && $look === null ) )
+				return [ 'problem' => [ 'code' => 'unknown', 'path' => $path, 'params' => [] ] ] + $answer;
+
+			$taken = self::_taken( $appData, $kind, $key );
+			$answer['source'] = $taken['source'];
+
+			if( $taken['problem'] !== null )
+				return [ 'problem' => $taken['problem'] ] + $answer;
+
+			$files = $taken['files'];
+			$says = $taken['says'];
+			$json = json_decode( (string) ( $files['parts/'. $group. '/part.json'] ?? '' ), true );
+			$entry = $look === null ? null : ( is_array( $json ) === true ? $json['looks'][$look[2]][$look[3]] ?? null : null );
+
+			// What is not there to take is told before the lock is asked for: a source is only read
+			if( is_array( $json ) === false || ( $look !== null && ( is_array( $entry ) === false || isset( $entry['label'] ) === false ) ) )
+				return [ 'problem' => [ 'code' => 'missing', 'path' => $path, 'params' => [ $key ] ] ] + $answer;
+
+			$result = Store::under( $appData, static function() use ( &$appData, $files, $says, $json, $entry, $group, $look, $path, $stamp, $maintenance, $how, $answer ): array {
+
+				if( Store::stamp( $appData ) !== $stamp )
+					return [ 'problem' => [ 'code' => 'changed', 'path' => '', 'params' => [] ] ] + $answer;
+
+				$working = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) )['files'];
+				$put = [];
+
+				if( $look === null ) {
+
+					$below = 'parts/'. $group. '/';
+
+					foreach( $files as $name => $bytes )
+						if( str_starts_with( (string) $name, $below ) === true )
+							$put[(string) $name] = $bytes;
+
+					$put[$below. 'part.json'] = (string) json_encode( [ 'source' => $says ] + $json );
+
+					// No file of the old part stays: what the source's part does not have goes
+					foreach( array_keys( $working ) as $name )
+						if( str_starts_with( (string) $name, $below ) === true && isset( $put[(string) $name] ) === false )
+							$put[(string) $name] = null;
+
+					$done = self::_hard( $appData, 'take-part', $group, $maintenance, static fn(): array => self::_changed( $appData, $put ) );
+
+					return [ 'hard' => true, 'part' => $done['problem'] === null ? self::_word( $done['report'], $group ) : null ] + $done + $answer;
+				}
+
+				$held = 'parts/'. $group. '/part.json';
+				$mine = json_decode( (string) ( $working[$held] ?? '' ), true );
+				$has = ( is_array( $mine ) === true && is_array( $mine['looks'][$look[2]][$look[3]] ?? null ) === true ) || isset( $working[$path] ) === true;
+
+				if( $has === true && $how !== 'replace' )
+					return [ 'problem' => [ 'code' => 'exists', 'path' => $path, 'params' => [ $look[2]. '.'. $look[3] ] ] ] + $answer;
+
+				// A part the working theme has none of is made with the contract of the part the look comes from
+				$mine = is_array( $mine ) === true ? $mine : [ 'contract' => (string) ( $json['contract'] ?? '' ) ];
+				$mine['looks'][$look[2]][$look[3]] = [ 'label' => $entry['label'], 'source' => $says ];
+
+				// A look of the source that has an entry and no css is taken so: the css of the look that is replaced does not stay
+				$done = self::_changed( $appData, [ $held => (string) json_encode( $mine ), $path => $files[$path] ?? null ] );
+
+				return [ 'part' => $done['problem'] === null ? self::_word( $done['report'], $group ) : null ] + $done + $answer;
+			}, $problem );
+
+			return $result ?? [ 'problem' => $problem ] + $answer;
+		}
+
+		/**
+		 *	What the build says of a group after a part or a look of it was taken: the compiler's word - it applies, it rests, it is absent, or it applies and values are left out
+		 *
+		 *	@param		array|null	$report				The report of the build, as _changed() answers it
+		 *	@param		string		$group
+		 *
+		 *	@return 	array											[ 'group', 'word', 'why', 'have', 'contract', 'dropped' ]
+		 */
+		private static function _word( ?array $report, string $group ): array {
+
+			$word = [ 'group' => $group, 'word' => 'applies', 'why' => '', 'have' => '', 'contract' => '', 'dropped' => [] ];
+
+			if( in_array( $group, array_map( 'strval', (array) ( $report['absent'] ?? [] ) ), true ) === true )
+				return [ 'word' => 'absent' ] + $word;
+
+			foreach( (array) ( $report['resting'] ?? [] ) as $one )
+				if( is_array( $one ) === true && ( $one['part'] ?? null ) === $group )
+					return [ 'word' => 'rests', 'why' => (string) ( $one['why'] ?? '' ), 'have' => (string) ( $one['have'] ?? '' ), 'contract' => (string) ( $one['contract'] ?? '' ) ] + $word;
+
+			foreach( (array) ( $report['dropped'] ?? [] ) as $one )
+				if( is_array( $one ) === true && ( $one['part'] ?? null ) === $group )
+					$word['dropped'][] = [ 'token' => (string) ( $one['token'] ?? '' ), 'value' => (string) ( $one['value'] ?? '' ), 'why' => (string) ( $one['why'] ?? '' ) ];
+
+			return $word['dropped'] === [] ? $word : [ 'word' => 'dropped' ] + $word;
+		}
+
+		/**
+		 *	The key and the version the working theme says of itself, the identity a source is told from it by
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											[ key, version ]; [] where the project has no working theme
+		 */
+		private static function _identity( array &$appData ): array {
+
+			if( self::isTheme( $appData ) === false )
+				return [];
+
+			$json = (array) json_decode( (string) @file_get_contents( Store::dir( $appData ). '/theme.json' ), true );
+
+			return isset( $json['key'], $json['version'] ) === true ? [ $json['key'], $json['version'] ] : [];
+		}
+
+		/**
+		 *	The files of a source that something is taken from, and where it came from as a part or a look says it: the key, the name and the version of its theme.json
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$kind					shipped, installed or own
+		 *	@param		string		$key					The key of the theme
+		 *
+		 *	@return 	array											'problem' => null, or source (there is no such theme) or the fault of reading the folder; 'files' => path => bytes; 'says' => [ 'theme', 'name', 'version' ];
+		 *																'source' => [ 'kind', 'key', 'version', 'name' ]
+		 */
+		private static function _taken( array &$appData, string $kind, string $key ): array {
+
+			$answer = [ 'problem' => null, 'files' => [], 'says' => [], 'source' => null ];
+			$source = Sources::get( $appData, $kind, $key );
+
+			if( $source === null )
+				return [ 'problem' => [ 'code' => 'source', 'path' => '', 'params' => [ $key, $kind ] ] ] + $answer;
+
+			$answer['source'] = [ 'kind' => $kind, 'key' => $key, 'version' => $source['version'], 'name' => $source['name'] ];
+
+			$read = \Nino\Packages::read( \Nino\Packages::THEME, $source['dir'] );
+
+			if( $read['problem'] !== null )
+				return [ 'problem' => $read['problem'] ] + $answer;
+
+			return [ 'files' => $read['files'], 'says' => [ 'theme' => $key, 'name' => $source['name'], 'version' => $source['version'] ] ] + $answer;
 		}
 
 		/**

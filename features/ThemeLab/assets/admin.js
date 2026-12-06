@@ -29,6 +29,12 @@
  *										components once the hand has rested; what it refuses stays in the field with the sentences and out of the draft. Taking a part away is the action remove-part, on the stamp, always the
  *										hard change of the panel Theme in its dialog (Nino.admin.theme.hard) with the tick of the maintenance mode; the server saves a state first. A draft that stands makes the removal wait.
  *
+ *										"Take from a theme" stands in the areas Styles and Parts: a dialog asks for the theme to take from - the delivered one, the installed ones, the own ones, not the working theme -
+ *										and, once it is chosen, for a part of it or a look of it; the screen sends the kind and key of the theme and the words of what is taken (the group, the component and the word
+ *										of a look), never a path. A part replaces the working theme's whole and is the hard change of the panel Theme in its dialog (Nino.admin.theme.hard) with the tick of the
+ *										maintenance mode; a look is soft, and a word the theme has already is a question whether to replace it. The answer says whether the part applies, rests or is left out. A draft
+ *										that stands makes taking wait.
+ *
  *										The area Theme CSS is a field for the theme.css of the working theme. What is typed is held to the rule of the kernel for the css of a theme by the action css once
  *										the hand has rested: a css that keeps it goes into the draft, one that does not stays in the field with the findings - each with its line - and out of the draft, and
  *										Save is blocked while it stands. The area Details holds the name and the description in each language of the site, the version, the licence, the picture and the proposal
@@ -1686,6 +1692,8 @@
 			L.draft[entry.group] = copyOf( L.working[entry.group] );
 		} );
 
+		body.appendChild( takeButton('looks') );
+
 		if( L.groups.length === 0 ) {
 			body.appendChild( Nino.adminUi.emptyState( word('looks/none') ) );
 			L.accordion = null;
@@ -2359,13 +2367,15 @@
 	const renderParts = function( body, lab ) {
 
 		P.lab = lab;
-		P.body = body;
+		P.body = el( 'div', 'theme-lab-parts' );
 		P.accordion = null;
 		P.mode = lab.data.mode ?? null;
 		P.groups = Array.isArray( lab.data.partList ) === true ? lab.data.partList : [];
 		P.working = Object.create( null );
 
 		P.groups.forEach( function( entry ) { P.working[entry.group] = entry.css } );
+		body.appendChild( takeButton('parts') );
+		body.appendChild( P.body );
 		drawParts();
 
 		// Before Save goes out the css that was typed last is asked once more: what the hand has not rested on is not left behind
@@ -2444,6 +2454,300 @@
 				P.rows[group].area.value = typed[group];
 				partAccepted( group, typed[group] );
 			} );
+		} );
+	};
+
+	// --- taking from a theme ----------------------------------------------------------------------------------------
+
+	// The button of the dialog, in the areas Looks and Parts: the dialog is the same, and the area says what it offers first
+	const takeButton = function( area ) {
+		return Nino.adminUi.button( word('take'), function() { takeDialog( area ) }, { kind : 'secondary', id : 'theme-lab-take-'+ area } );
+	};
+
+	// What the build says of the part that was taken, as a sentence that goes behind the one that says it is taken: it rests (its feature is off, or its contract is not met), or values are left out
+	const partRest = function( part ) {
+
+		if( part === null || typeof part !== 'object' || part.word === 'applies' )
+			return '';
+
+		if( part.word === 'absent' )
+			return word('take/rests/absent');
+
+		if( part.word === 'rests' )
+			return part.why === 'version' ? word( 'take/rests/version', part.contract, part.have ) : word('take/rests/feature');
+
+		return counted( 'take/dropped', part.dropped.length, part.dropped.map( function( one ) { return one.token+ ' = '+ one.value } ).join(', ') );
+	};
+
+	// The sentence of a part or a look that is taken
+	const takenText = function( response, chosen ) {
+
+		const taken = response.taken;
+		const from = taken.source.name !== '' ? taken.source.name : taken.source.key;
+		const said = taken.component === '' ? word( 'take/taken/part', chosen.groupLabel, from ) : word( 'take/taken/look', taken.component+ '.'+ taken.look, from );
+
+		return [ said, response.hard === true ? word('take/taken/state') : '', partRest( response.part ?? null ) ].filter( function( text ) { return text !== '' } ).join(' ');
+	};
+
+	// The request that takes: the screen names the source by its kind and key and what is taken by its words - the group and, for a look, its component and word - and never a path
+	const takeSend = function( chosen, how, ticks, on ) {
+
+		const hard = chosen.component === '';
+		const hardTools = typeof Nino.admin.theme === 'object' && Nino.admin.theme !== null && typeof Nino.admin.theme.hard === 'object' ? Nino.admin.theme.hard : null;
+		const asked = { stamp : S.stamp, kind : chosen.kind, key : chosen.key, group : chosen.group, component : chosen.component, look : chosen.look, hard : hard, maintenance : ticks.maintenance === true, how : how };
+
+		writing( S.panel, 'take', asked, function( status, response ) {
+
+			if( status === 200 ) {
+
+				stored( response );
+
+				if( hard === true && hardTools !== null )
+					hardTools.tell( response.mode );
+
+				Nino.adminUi.say( takenText( response, chosen ) );
+				on.ok();
+				return;
+			}
+
+			const told = response !== null && typeof response === 'object';
+
+			if( told === true && hardTools !== null && response.mode !== undefined )
+				hardTools.tell( response.mode );
+
+			if( told === true && response.code === 'theme-lab_changed' ) {
+				on.moved();
+				moved();
+				return;
+			}
+
+			if( told === true && response.code === 'theme-lab_taken' ) {
+				on.taken( response );
+				return;
+			}
+
+			on.fail( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/take' ) );
+
+			// A change that was refused after it began has saved a state: the screen is read anew
+			if( told === true && response.state !== undefined )
+				S.panel.reload();
+		} );
+	};
+
+	// The question before a part is taken: always hard - the state is saved first - with what goes with the part that is replaced, and the tick of the maintenance mode of the panel Theme
+	const takePart = function( chosen, mode ) {
+
+		const hardTools = typeof Nino.admin.theme === 'object' && Nino.admin.theme !== null && typeof Nino.admin.theme.hard === 'object' ? Nino.admin.theme.hard : null;
+		const notes = [ word('take/part/replaces') ];
+
+		if( chosen.known !== true )
+			notes.push( word('take/part/off') );
+
+		if( chosen.mine.length > 0 ) {
+
+			notes.push( word( 'take/part/looks', chosen.mine.join(', ') ) );
+
+			// How many places name the looks that go: what the finder counts, as the removal of a part says it
+			if( chosen.named > 0 )
+				notes.push( counted( 'take/part/named', chosen.named ) );
+		}
+
+		const said = function( text ) { Nino.adminUi.say( text, { kind : 'error' } ) };
+
+		const send = function( ticks ) {
+			takeSend( chosen, '', ticks, { ok : function() {}, moved : function() {}, taken : function() { said( word('take/error') ) }, fail : said } );
+		};
+
+		const message = word( 'take/part/message', chosen.groupLabel, chosen.from );
+
+		if( hardTools !== null ) {
+
+			hardTools.dialog( { title : word('take/part/title'), message : message, notes : notes, design : false, mode : mode ?? { may : false }, onYes : send } );
+			return;
+		}
+
+		Nino.adminUi.confirm( 'destructive', { title : word('take/part/title'), message : message+ ' '+ notes.join(' '), yes : word('take/part/title'), no : Nino.content.getText('/_admin/common/label/cancel'), onChoose : function( yes ) { if( yes === true ) send( {} ) } } );
+	};
+
+	// The dialog: the theme to take from, then a part of it or a look of it. What the theme has is asked of the server once it is chosen, and an answer of an earlier choice is dropped
+	const takeForm = function( area, sources ) {
+
+		const kinds = function( kind ) { return word( 'take/kind/'+ kind ) };
+		const form = { seq : 0, what : Object.create( null ), mode : null, source : null };
+		const holder = el( 'div', 'theme-lab-take-form' );
+
+		const sourceField = Nino.adminUi.selectField( {
+			key			: 'source',
+			label		: word('take/source'),
+			required	: true,
+			value		: '',
+			options	: [ { value : '', label : word('take/source/choose') } ].concat( sources.map( function( one ) {
+				return { value : one.kind+ ':'+ one.key, label : word( 'take/source/option', one.name !== '' ? one.name : one.key, kinds( one.kind ), one.version )+ ( one.original === true ? ' '+ word('take/source/original') : '' ) };
+			} ) ),
+			onChange	: function( value ) { choose( value ) },
+		} );
+
+		const whatField = Nino.adminUi.selectField( { key : 'what', label : word('take/what'), required : true, value : '', options : [ { value : '', label : word('take/what/wait') } ] } );
+		const sourceSelect = sourceField.querySelector('select');
+		const whatSelect = whatField.querySelector('select');
+
+		// The choice of what is taken: the parts of the theme and its looks, the ones the area is for first
+		const offer = function( options ) {
+
+			whatSelect.innerHTML = '';
+
+			options.forEach( function( option ) {
+
+				const node = dc.createElement('option');
+
+				node.value = option.value;
+				node.textContent = option.label;
+
+				// A look the check of the kernel would refuse stays in the list, greyed out with its reason
+				node.disabled = option.disabled === true;
+				whatSelect.appendChild( node );
+			} );
+
+			whatSelect.value = ( options.find( function( option ) { return option.disabled !== true } ) ?? options[0] ).value;
+		};
+
+		const choose = function( value ) {
+
+			const seq = ++form.seq;
+			const at = value.indexOf(':');
+
+			form.what = Object.create( null );
+			form.source = null;
+			Nino.adminUi.clearFieldErrors( sourceField );
+			offer( [ { value : '', label : word('take/what/wait') } ] );
+
+			if( at === -1 )
+				return;
+
+			const kind = value.slice( 0, at );
+			const key = value.slice( at + 1 );
+
+			S.panel.call( 'source', { kind : kind, key : key }, function( status, response ) {
+
+				// The choice went on: that answer is about a theme that is not the one chosen
+				if( seq !== form.seq )
+					return;
+
+				if( status !== 200 || response === null || typeof response !== 'object' || Array.isArray( response.parts ) === false ) {
+					Nino.adminUi.fieldError( sourceField, sourceSelect, 'theme-lab-take-error', Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/source' ) );
+					return;
+				}
+
+				const from = response.source.name !== '' ? response.source.name : response.source.key;
+				const parts = [];
+				const looks = [];
+
+				form.mode = response.mode ?? null;
+				form.source = { kind : kind, key : key };
+
+				response.parts.forEach( function( part ) {
+
+					const group = part.label !== '' ? part.label : part.group;
+					const base = { kind : kind, key : key, from : from, group : part.group, groupLabel : group, known : part.known === true, mine : part.mine, named : part.named ?? 0 };
+
+					form.what['part:'+ part.group] = Object.assign( { component : '', look : '' }, base );
+					parts.push( { value : 'part:'+ part.group, label : word( 'take/what/part', group )+ ( part.known === true ? '' : ' '+ word('take/what/off') ) } );
+
+					part.looks.forEach( function( look ) {
+
+						const name = look.component+ '.'+ look.look;
+
+						form.what['look:'+ name] = Object.assign( {}, base, { component : look.component, look : look.look } );
+						looks.push( { value : 'look:'+ name, label : word( 'take/what/look', name )+ ( look.label !== '' ? ' ('+ look.label+ ')' : '' )+ ( look.taken === true ? ' '+ word('take/what/taken') : '' )+ ( look.refused !== undefined && look.refused !== '' ? ' - '+ word( 'take/what/refused/'+ look.refused ) : '' ), disabled : look.refused !== undefined && look.refused !== '' } );
+					} );
+				} );
+
+				const options = area === 'looks' ? looks.concat( parts ) : parts.concat( looks );
+
+				offer( options.length > 0 ? options : [ { value : '', label : word('take/what/none') } ] );
+			} );
+		};
+
+		holder.appendChild( sourceField );
+		holder.appendChild( whatField );
+
+		Nino.adminUi.formDialog( {
+			title		: word('take'),
+			message	: word('take/message'),
+			submit	: word('take/submit'),
+			cancel	: Nino.content.getText('/_admin/common/label/cancel'),
+			size		: 'form',
+			body		: holder,
+			onSubmit	: function( values, ctl ) {
+
+				const chosen = form.what[whatSelect.value];
+
+				if( sourceSelect.value === '' || form.source === null || chosen === undefined ) {
+					ctl.fail( null, sourceSelect.value === '' ? word('take/source/missing') : word('take/what/missing') );
+					return;
+				}
+
+				if( chosen.component === '' ) {
+					ctl.close();
+					takePart( chosen, form.mode );
+					return;
+				}
+
+				const send = function( how ) {
+
+					takeSend( chosen, how, {}, {
+						ok			: function() { ctl.close() },
+						moved		: function() { ctl.close() },
+						fail		: function( text ) { ctl.fail( null, text ) },
+						taken		: function() {
+
+							ctl.idle();
+
+							// The question is about a look of the theme that is lost: replace it, or leave it
+							Nino.adminUi.confirm( 'destructive', {
+								title		: word('take/look/replace/title'),
+								message	: word( 'take/look/replace', chosen.component+ '.'+ chosen.look, chosen.from ),
+								yes			: word('take/look/replace/yes'),
+								no			: Nino.content.getText('/_admin/common/label/cancel'),
+								nested	: true,
+								onChoose	: function( yes ) { if( yes === true ) send( 'replace' ) },
+							} );
+						},
+					} );
+				};
+
+				send( '' );
+			},
+		} );
+	};
+
+	/**
+	 *	Take a part or a look from another theme: the themes there are to take from are asked first, then the dialog is drawn. A draft that stands makes it wait: what is taken is taken into the saved theme
+	 *
+	 *	@param		{string}		area						looks or parts: what the dialog offers first
+	 *
+	 *	@return		{void}
+	 */
+	const takeDialog = function( area ) {
+
+		if( isDirty() === true ) {
+			Nino.adminUi.say( word('take/wait'), { kind : 'info' } );
+			return;
+		}
+
+		S.panel.call( 'sources', {}, function( status, response ) {
+
+			if( status !== 200 || response === null || typeof response !== 'object' || Array.isArray( response.sources ) === false ) {
+				Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/sources' ), { kind : 'error' } );
+				return;
+			}
+
+			if( response.sources.length === 0 ) {
+				Nino.adminUi.say( word('take/none'), { kind : 'info' } );
+				return;
+			}
+
+			takeForm( area, response.sources );
 		} );
 	};
 

@@ -47,6 +47,13 @@ namespace Nino\Modules\ThemeLab {
 	 *										remove-part) and the maintenance mode as the panel Theme offers it; the group draws the standard part of its feature afterwards. The part of the page is none to take away
 	 *										(theme-lab_part_page), a group the working theme has no part of is theme-lab_no_part
 	 *
+	 *										Taking from a theme: theme-lab/sources lists the themes there are to take from - the delivered one, the installed ones, the own ones, not the working theme - and theme-lab/source what one of
+	 *										them has to take, in words. theme-lab/take takes a part or a look of it as a copy with its source (Theme::take()): the request names the kind and the key of the source and what is taken by
+	 *										its group, and for a look its component and word - the path is made here (Feature::takePath()) and is never the screen's. A part replaces the working theme's whole and is a hard change that the request
+	 *										has to say it knows (hard, else theme-lab_take_hard), the state first (the occasion take-part) and the maintenance mode as the panel Theme offers it. A look is soft: a word the part has
+	 *										is theme-lab_taken, and how = replace puts the look of the source in its place. The answer says whether the part applies, rests, is absent or has values left out. A theme that has
+	 *										nothing at the name is theme-lab_take_missing and what is no part or look is theme-lab_take_path
+	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
 	 *	@link							https://github.com/dapeio/nino
@@ -72,6 +79,9 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/download'	=> [ self::class, 'apiDownload' ],
 				'theme-lab/remove'	=> [ self::class, 'apiRemove' ],
 				'theme-lab/remove-part'	=> [ self::class, 'apiRemovePart' ],
+				'theme-lab/sources'	=> [ self::class, 'apiSources' ],
+				'theme-lab/source'	=> [ self::class, 'apiSource' ],
+				'theme-lab/take'		=> [ self::class, 'apiTake' ],
 			];
 		}
 
@@ -85,6 +95,14 @@ namespace Nino\Modules\ThemeLab {
 		 *	@return 	string										The line, '' for an action that has none
 		 */
 		public static function log( string $action, array $data ): string {
+
+			if( $action === 'theme-lab/take' ) {
+
+				$component = \Nino\Admin\Admin::postString( $data, 'component' );
+
+				return ( $component === '' ? 'Take part "'. \Nino\Admin\Admin::postString( $data, 'group' ). '"' : 'Take look "'. $component. '.'. \Nino\Admin\Admin::postString( $data, 'look' ). '" of "'. \Nino\Admin\Admin::postString( $data, 'group' ). '"' )
+					. ' from the theme "'. \Nino\Admin\Admin::postString( $data, 'key' ). '"';
+			}
 
 			if( $action === 'theme-lab/remove-part' )
 				return 'Remove part "'. \Nino\Admin\Admin::postString( $data, 'group' ). '" from the working theme';
@@ -504,7 +522,7 @@ namespace Nino\Modules\ThemeLab {
 
 			$done = $hard === true ? Theme::change( $appData, $files, $stamp, 'remove-look', $component. '.'. $look, $maintenance ) : Theme::write( $appData, $files, $stamp ) + [ 'state' => '', 'maintenance' => null ];
 
-			// A change that failed after it began has saved a state and may have switched the mode on: the screen is told both, whatever the failure was
+			// A removal of a look, hard or soft: whatever the failure was - before the state was saved or after - the screen is told the state ('' where none) and the mode, as the removal of a part tells it, and reads the theme anew
 			if( $done['problem'] !== null ) {
 
 				$actor = \Nino\Auth::getCurrentUser( $appData );
@@ -581,7 +599,7 @@ namespace Nino\Modules\ThemeLab {
 
 			$done = Theme::change( $appData, $files, $stamp, 'remove-part', $group, $maintenance );
 
-			// A change that failed after it began has saved a state and may have switched the mode on: the screen is told both, whatever the failure was
+			// A part is a hard change: whatever the failure was - before the state was saved or after - the screen is told the state ('' where none) and the mode, as the removal of a part tells it, and reads the theme anew
 			if( $done['problem'] !== null ) {
 
 				$actor = \Nino\Auth::getCurrentUser( $appData );
@@ -601,6 +619,140 @@ namespace Nino\Modules\ThemeLab {
 				'state'				=> $done['state'],
 				'maintenance'	=> $done['maintenance'],
 				'removed'			=> [ 'group' => self::_shown( $group, 40 ), 'files' => count( $files ), 'standard' => isset( \Nino\Components::groups( $appData )[$group] ) ],
+				'parts'				=> Feature::parts( $appData ),
+				'looks'				=> Feature::looks( $appData, $locale ),
+				'uses'				=> Feature::uses( $appData ),
+				'partList'		=> Feature::partList( $appData, $locale ),
+				'mode'				=> Theme\Admin::mode( $appData ),
+			] );
+		}
+
+		/**
+		 *	The themes a part or a look can be taken from: the delivered one, the installed ones and the own ones, never the working theme. Looking changes nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiSources( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			if( Theme::working( $appData ) === false ) {
+				\Nino\Http::fail( $request, 409, 'the project is no theme website', 'theme-lab_no_theme' );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'sources' => Feature::sources( $appData, \Nino\Admin\Admin::sessionLocale( $appData ) ) ] );
+		}
+
+		/**
+		 *	What one source has to take: its parts, each with its contract, its values, its css and its looks, and what the working theme has of it. The request names the kind and the key of the
+		 *	source and nothing else; the answer has words only. A theme that is none, and the working theme, are refused with their codes. Looking changes nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiSource( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+
+			if( Theme::working( $appData ) === false ) {
+				\Nino\Http::fail( $request, 409, 'the project is no theme website', 'theme-lab_no_theme' );
+				return;
+			}
+
+			$kind = \Nino\Admin\Admin::postString( $data, 'kind' );
+			$key = \Nino\Admin\Admin::postString( $data, 'key' );
+			$read = Feature::sourceParts( $appData, \Nino\Admin\Admin::sessionLocale( $appData ), $kind, $key );
+
+			if( $read['problem'] !== null ) {
+				self::_takeRefused( $request, $read['problem'] );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'source' => $read['source'], 'parts' => $read['parts'], 'mode' => Theme\Admin::mode( $appData ) ] );
+		}
+
+		/**
+		 *	Take a part or a look of another theme as a copy (Theme::take()): the request names the source by its kind and key and what is taken by words - the group, and for a look its component and
+		 *	word -, and the path is made here, never read. A part replaces the part of the working theme whole and is a hard change: the request has to say it knows (hard), else the answer is
+		 *	theme-lab_take_hard and nothing is changed; a state is saved first (the occasion take-part) and the website goes into the maintenance mode for the change where the request asks and the account
+		 *	may. A look is soft: a word the part has is theme-lab_taken, and how = replace puts the look of the source in its place. The answer says what the build makes of the part: it applies,
+		 *	it rests, it is absent, or values are left out. On the stamp the screen read
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiTake( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+			$stamp = self::_stamp( $appData, $request );
+
+			if( $stamp === null )
+				return;
+
+			$group = \Nino\Admin\Admin::postString( $data, 'group' );
+			$component = \Nino\Admin\Admin::postString( $data, 'component' );
+			$look = \Nino\Admin\Admin::postString( $data, 'look' );
+			$path = Feature::takePath( $group, $component, $look );
+
+			if( $path === null || $group === Feature::PAGE ) {
+				\Nino\Http::fail( $request, 409, 'this cannot be taken from another theme', 'theme-lab_take_path', [ self::_shown( $path ?? $group, 120 ) ] );
+				return;
+			}
+
+			$kind = \Nino\Admin\Admin::postString( $data, 'kind' );
+			$key = \Nino\Admin\Admin::postString( $data, 'key' );
+			$hard = $component === '';
+			$maintenance = $hard === true && ( $data['maintenance'] ?? false ) === true;
+
+			if( $hard === true && ( $data['hard'] ?? false ) !== true ) {
+				\Nino\Http::fail( $request, 409, 'taking a part from another theme is a hard change', 'theme-lab_take_hard', [ self::_shown( $group, 90 ) ] );
+				return;
+			}
+
+			// The tick reaches what another right guards: the maintenance mode
+			if( $maintenance === true && Theme::maintenanceMay( $appData ) === false ) {
+				\Nino\Http::fail( $request, 403, 'not allowed', 'not_allowed' );
+				return;
+			}
+
+			$done = Theme::take( $appData, $kind, $key, $path, $stamp, $maintenance, \Nino\Admin\Admin::postString( $data, 'how' ) );
+
+			// A part is a hard change: whatever the failure was - before the state was saved or after - the screen is told the state ('' where none) and the mode, as the removal of a part tells it, and reads the theme anew
+			if( $done['problem'] !== null ) {
+
+				$actor = \Nino\Auth::getCurrentUser( $appData );
+
+				if( $done['state'] !== '' && $actor !== false )
+					\Nino\Admin\Admin::record( $appData, $actor['mail'], 'Take part "'. $group. '" from the theme "'. $key. '" failed: '. Theme::why( $done['problem'] ) );
+
+				self::_takeRefused( $request, $done['problem'], $hard === true || $done['state'] !== '' || $done['maintenance'] !== null ? [ 'state' => $done['state'], 'mode' => Theme\Admin::mode( $appData ) ] : [] );
+				return;
+			}
+
+			$locale = \Nino\Admin\Admin::sessionLocale( $appData );
+
+			\Nino\Http::ok( $request, [
+				'stamp'				=> Theme::stamp( $appData ),
+				'hard'				=> $done['hard'],
+				'state'				=> $done['state'],
+				'maintenance'	=> $done['maintenance'],
+				'taken'				=> [ 'group' => self::_shown( $group, 40 ), 'component' => self::_shown( $component, 40 ), 'look' => self::_shown( $look, 40 ), 'source' => [ 'key' => self::_shown( $key, 40 ), 'name' => self::_shown( \Nino\Features::localized( $done['source']['name'] ?? '', $locale ) ), 'version' => self::_shown( (string) ( $done['source']['version'] ?? '' ), 32 ) ] ],
+				'part'				=> Feature::partWord( $done['part'] ),
 				'parts'				=> Feature::parts( $appData ),
 				'looks'				=> Feature::looks( $appData, $locale ),
 				'uses'				=> Feature::uses( $appData ),
@@ -666,6 +818,33 @@ namespace Nino\Modules\ThemeLab {
 				\Nino\Http::fail( $request, 409, 'the working theme was changed meanwhile', 'theme-lab_changed' );
 			else
 				Theme\Admin::refuse( $request, $problem, $more );
+		}
+
+		/**
+		 *	The refusal of taking from a theme: a path that is none, what the source does not have, the working theme as a source and a look the part has already are the codes of the lab; the rest is the
+		 *	panel Theme's - a theme that is gone, a stamp that is not the working theme's, a fault of the result as the kernel says it
+		 *
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		array			$problem			What a method of Theme answered under 'problem'
+		 *	@param		array			$more					What the screen is to know besides the refusal
+		 *
+		 *	@return 	void
+		 */
+		private static function _takeRefused( array &$request, array $problem, array $more = [] ): void {
+
+			$words = [ 'unknown' => [ 'theme-lab_take_path', 'this cannot be taken from another theme' ], 'missing' => [ 'theme-lab_take_missing', 'the theme has nothing of this name to take' ],
+				'exists' => [ 'theme-lab_taken', 'the working theme has the look' ] ];
+			$code = (string) ( $problem['code'] ?? '' );
+
+			if( isset( $words[$code] ) === false ) {
+				self::_failed( $request, $problem, $more );
+				return;
+			}
+
+			\Nino\Http::fail( $request, 409, $words[$code][1], $words[$code][0], $code === 'exists' ? [ self::_shown( (string) ( $problem['params'][0] ?? '' ), 90 ) ] : [ self::_shown( $code === 'unknown' ? (string) ( $problem['path'] ?? '' ) : (string) ( $problem['params'][0] ?? '' ), 120 ) ] );
+
+			if( $more !== [] && is_array( $request['/nino/http/response']['body'] ?? null ) === true )
+				$request['/nino/http/response']['body'] += $more;
 		}
 
 		/**

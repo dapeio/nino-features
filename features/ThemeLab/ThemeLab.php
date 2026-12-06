@@ -31,6 +31,12 @@ namespace Nino\Modules {
 	 *										files that take the whole part away: the group draws the standard part of its feature then, and the part of the page is no part to take away. A group the working theme has no part of is listed as drawing
 	 *										the standard part; css saved for it makes the part, with its contract (emptied()).
 	 *
+	 *										Taking from a theme is offered in both areas: sources() names the themes there are to take from - the delivered one, the installed ones and the own ones, never the working
+	 *										theme - and sourceParts() what one of them has to take, in words: for each group its contract, its values, its css and its looks. takePath() makes the path of what is
+	 *										asked for - a part by its group, a look by its group, component and word, never a path the screen wrote - and partWord() cuts the compiler's word for the part that was
+	 *										touched. What is taken is Theme::take()'s: a copy with its source, a part hard and a look soft. The lab saves no source: a part.json that a save brings keeps the
+	 *										source of the working theme's part and of each of its looks, and says no other (problem())
+	 *
 	 *										The demo of a group of components - the piece of a page its groups/<group>/demo.tpl brings - is a page of the lab's own: a request for the start page that holds the
 	 *										draft of the lab and says nino-demo=<group> is answered with a page that holds the demo, drawn with the bundle of the draft. A request that is not the lab's has
 	 *										the start page as it is. The feature registers no stylesheet and no script for the website and writes no file of the project: where it is switched off the website
@@ -77,6 +83,9 @@ namespace Nino\Modules {
 
 		// The most templates an answer names for a look, and the most it says of the ones that name a look
 		public const int NAMED = 20;
+
+		// The most sources and the most looks of a source that the dialog of taking offers
+		public const int SOURCES = 500;
 
 		// The path of the css of a look in the working theme: group, component, look
 		private const string LOOK_FILE = '#^parts/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)/looks/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.css$#D';
@@ -1021,6 +1030,159 @@ namespace Nino\Modules {
 			$uses = self::uses( $appData );
 
 			return $uses['known'] === false ? null : ( $uses['looks'][$component][$look] ?? self::_named( null ) );
+		}
+
+		/**
+		 *	The themes the screen offers to take a part or a look from: the delivered one, the installed ones and the own ones - never the working theme - as words only; no folder is in the answer
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$locale				The language of the names
+		 *
+		 *	@return 	array											[ [ 'kind' => shipped, installed or own, 'key', 'version', 'name', 'license' ], ... ], at most SOURCES
+		 */
+		public static function sources( array &$appData, string $locale ): array {
+
+			$list = [];
+
+			foreach( array_slice( \Nino\Modules\Theme::takeSources( $appData ), 0, self::SOURCES ) as $source )
+				$list[] = [
+					'kind'			=> (string) $source['kind'],
+					'key'				=> self::_clean( (string) $source['key'], \Nino\Components::NAME_LENGTH ),
+					'version'		=> self::_clean( (string) $source['version'], 32 ),
+					'name'			=> self::_clean( \Nino\Features::localized( $source['name'], $locale ), 120 ),
+					'license'		=> self::_clean( (string) $source['license'], 32 ),
+					'original'	=> $source['original'] === true,
+				];
+
+			return $list;
+		}
+
+		/**
+		 *	What one source has to take, for the screen of the dialog: for each group it has a part of, what the part holds - and what the working theme has of it, so that the dialog can say what is
+		 *	replaced and what rests where the feature of the group is off. Words only
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$locale				The language of the labels
+		 *	@param		string		$kind					shipped, installed or own
+		 *	@param		string		$key					The key of the source
+		 *
+		 *	@return 	array											'problem' => as Theme::sourceParts() says it; 'source' => [ 'kind', 'key', 'version', 'name' ]; 'parts' => [ [ 'group', 'label', 'known' => whether the project has the group,
+		 *																	'has' => whether the working theme has a part of it, 'mine' => the looks of that part as component.look, 'named' => how many places name them, 'contract', 'tokens', 'css', 'standard', 'looks' => [ [ 'component', 'look', 'label', 'taken' => whether the working theme has the word, 'refused' => '' or component (the group has no such component) or limit (the component has the most looks a part may) ], ... ] ], ... ]
+		 */
+		public static function sourceParts( array &$appData, string $locale, string $kind, string $key ): array {
+
+			$read = \Nino\Modules\Theme::sourceParts( $appData, $kind, $key );
+			$answer = [ 'problem' => $read['problem'], 'source' => null, 'parts' => [] ];
+
+			if( is_array( $read['source'] ) === true )
+				$answer['source'] = [
+					'kind'			=> (string) $read['source']['kind'],
+					'key'				=> self::_clean( (string) $read['source']['key'], \Nino\Components::NAME_LENGTH ),
+					'version'		=> self::_clean( (string) $read['source']['version'], 32 ),
+					'name'			=> self::_clean( \Nino\Features::localized( $read['source']['name'], $locale ), 120 ),
+				];
+
+			if( $read['problem'] !== null )
+				return $answer;
+
+			$files = \Nino\Modules\Theme::current( $appData )['files'];
+			$groups = \Nino\Components::groups( $appData );
+			$counts = [];
+
+			// How many places name each look of the working theme's part, as the area Parts counts them: the hard dialog says it for the looks that go
+			foreach( self::partList( $appData, $locale ) as $entry )
+				foreach( $entry['looks'] as $own )
+					$counts[$entry['group']] = ( $counts[$entry['group']] ?? 0 ) + (int) $own['named'];
+
+			foreach( $read['parts'] as $part ) {
+
+				$group = $part['group'];
+				$mine = json_decode( (string) ( $files[self::partPath( $group )] ?? '' ), true );
+				$components = isset( $groups[$group] ) === true ? array_map( 'strval', (array) $groups[$group]['components'] ) : null;
+				$looks = [];
+
+				foreach( array_slice( $part['looks'], 0, self::SOURCES ) as $look ) {
+
+					$taken = is_array( $mine ) === true && is_array( $mine['looks'][$look['component']][$look['look']] ?? null ) === true;
+
+					// What the check of the kernel refuses and the lab can tell beforehand, by what it mirrors itself: a component the group has none of, and a ninth look - no second rule, the kernel's stays the one
+					// that decides (a group that is not in the register, whose feature is off, is not judged)
+					$refused = $components !== null && in_array( $look['component'], $components, true ) === false ? 'component'
+						: ( $taken === false && is_array( $mine ) === true && count( (array) ( $mine['looks'][$look['component']] ?? [] ) ) >= self::LOOKS ? 'limit' : '' );
+
+					$looks[] = [
+						'component'	=> self::_clean( $look['component'], \Nino\Components::NAME_LENGTH ),
+						'look'			=> self::_clean( $look['look'], \Nino\Components::NAME_LENGTH ),
+						'label'			=> self::_clean( \Nino\Features::localized( $look['label'], $locale ), 120 ),
+						'taken'			=> $taken,
+						'refused'		=> $refused,
+					];
+				}
+
+				$kept = [];
+
+				foreach( is_array( $mine['looks'] ?? null ) === true ? $mine['looks'] : [] as $component => $words )
+					foreach( is_array( $words ) === true ? array_keys( $words ) : [] as $word )
+						$kept[] = self::_clean( $component. '.'. $word, 2 * \Nino\Components::NAME_LENGTH + 1 );
+
+				$answer['parts'][] = [
+					'group'			=> self::_clean( $group, \Nino\Components::NAME_LENGTH ),
+					'label'			=> isset( $groups[$group] ) === true ? self::_clean( \Nino\Features::localized( $groups[$group]['label'] ?? '', $locale ), 120 ) : '',
+					'known'			=> isset( $groups[$group] ),
+					'has'				=> isset( $files[self::partPath( $group )] ),
+					'mine'			=> array_slice( $kept, 0, self::SOURCES ),
+					'named'			=> $counts[$group] ?? 0,
+					'contract'	=> self::_clean( $part['contract'], 80 ),
+					'tokens'		=> $part['tokens'],
+					'css'				=> $part['css'],
+					'standard'	=> array_map( static fn( string $look ): string => self::_clean( $look, \Nino\Components::NAME_LENGTH ), $part['standard'] ),
+					'looks'			=> $looks,
+				];
+			}
+
+			return $answer;
+		}
+
+		/**
+		 *	The compiler's word for the part that was taken or touched, as the screen is given it: cut, with no control character
+		 *
+		 *	@param		array|null	$word					As Theme::take() answers 'part'
+		 *
+		 *	@return 	array|null								[ 'group', 'word' => applies, rests, absent or dropped, 'why', 'have', 'dropped' => [ [ 'token', 'value', 'why' ], ... ] ]; null for none
+		 */
+		public static function partWord( ?array $word ): ?array {
+
+			if( $word === null )
+				return null;
+
+			return [
+				'group'		=> self::_clean( (string) $word['group'], \Nino\Components::NAME_LENGTH ),
+				'word'		=> self::_clean( (string) $word['word'], 20 ),
+				'why'			=> self::_clean( (string) $word['why'], 20 ),
+				'have'		=> self::_clean( (string) $word['have'], 32 ),
+				'contract'	=> self::_clean( (string) $word['contract'], 80 ),
+				'dropped'	=> array_map( static fn( array $one ): array => [ 'token' => self::_clean( $one['token'], 80 ), 'value' => self::_clean( $one['value'], 60 ), 'why' => self::_clean( $one['why'], 20 ) ], array_slice( $word['dropped'], 0, self::DROPPED ) ),
+			];
+		}
+
+		/**
+		 *	The path of what a request asks to take, made of words: a part by its group, a look by its group, component and word. A word that is no word of a group, a component or a look is none, and no
+		 *	path the screen wrote is ever taken
+		 *
+		 *	@param		string		$group
+		 *	@param		string		$component		'' for a part
+		 *	@param		string		$look					'' for a part
+		 *
+		 *	@return 	string|null								parts/<group> or parts/<group>/looks/<component>.<look>.css; null where a word is none, or only one of component and look is told
+		 */
+		public static function takePath( string $group, string $component, string $look ): ?string {
+
+			$word = static fn( string $text ): bool => strlen( $text ) <= \Nino\Components::NAME_LENGTH && preg_match( \Nino\Components::NAME, $text ) === 1;
+
+			if( $word( $group ) === false || ( $component === '' ) !== ( $look === '' ) || ( $component !== '' && ( $word( $component ) === false || $word( $look ) === false ) ) )
+				return null;
+
+			return $component === '' ? 'parts/'. $group : 'parts/'. $group. '/looks/'. $component. '.'. $look. '.css';
 		}
 
 		/**

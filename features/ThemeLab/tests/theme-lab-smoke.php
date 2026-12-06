@@ -27,6 +27,8 @@ declare(strict_types=1);
  *												   button - no other action writes it, design.json is never changed), the picture (a screenshot made preview.webp; a file that is no image, an empty one, one too large,
  *												   one that moves and one that cannot be decoded are refused); save as theme (the key of the name, a taken key is exists, replace and another name, a shipped
  *												   key is never taken over) and the file (a gzip Theme takes back as the same theme); a stale stamp is 409 and the right is 403 for every writing action
+ *												O. taking from a theme: the sources, a part (hard, whole, a copy with its source, byte-equal, the source gone afterwards), a part whose feature is off, a look (soft, taken
+ *												   word, replace), what is not taken, a save that forges a source, the log and the words of the occasion
  *												J. the words of the refusals: a sentence in both languages for each code the actions said, and for no other
  *												K. the script: theme-lab-js-smoke.js and theme-lab-stepper-js-smoke.js
  *
@@ -52,6 +54,18 @@ function labTree( string $base ): array {
 			$tree[substr( $file->getPathname(), strlen( $base ) )] = md5_file( $file->getPathname() );
 
 	ksort( $tree );
+
+	return $tree;
+}
+
+/**
+ *	labTree() without the report of the build: live/report.php carries built.at - the time of the build, Compiler.php - and a save that writes nothing builds anew, so that a second that
+ *	ticks over between two reads makes two trees differ although nothing was written. Measured: 2 of 6 runs red before the file was left out
+ */
+function labTreeStable( string $base ): array {
+
+	$tree = labTree( $base );
+	unset( $tree['/private/data/theme/live/report.php'] );
 
 	return $tree;
 }
@@ -133,8 +147,8 @@ check( 'the right of the panel is /_admin/theme-lab/manage, the address of the p
 $appData = $project( false );
 $sandbox = ninoSandboxDir( $appData );
 $panel = \Nino\Admin\Admin::panels( $appData )['theme-lab'] ?? [];
-check( 'the panel is in the registry with the right of its own, and it has the nine actions and no other', ( $panel['perm'] ?? '' ) === ThemeLab::PERM
-	&& array_keys( \Nino\Modules\ThemeLab\Admin::actions() ) === [ 'theme-lab/list', 'theme-lab/preview', 'theme-lab/save', 'theme-lab/css', 'theme-lab/picture', 'theme-lab/keep', 'theme-lab/download', 'theme-lab/remove', 'theme-lab/remove-part' ] );
+check( 'the panel is in the registry with the right of its own, and it has the twelve actions and no other', ( $panel['perm'] ?? '' ) === ThemeLab::PERM
+	&& array_keys( \Nino\Modules\ThemeLab\Admin::actions() ) === [ 'theme-lab/list', 'theme-lab/preview', 'theme-lab/save', 'theme-lab/css', 'theme-lab/picture', 'theme-lab/keep', 'theme-lab/download', 'theme-lab/remove', 'theme-lab/remove-part', 'theme-lab/sources', 'theme-lab/source', 'theme-lab/take' ] );
 check( 'the project is a theme website with the delivered theme as its working theme, and the features started without a warning', Theme::isTheme( $appData ) === true && ( Theme::current( $appData )['theme']['key'] ?? '' ) === 'nino' && ninoWarnings() === [] );
 
 // The words of a refusal: every code the panel says is a sentence of both languages, and no sentence is left without a code. The codes are the ones the sections below got from the real actions
@@ -1308,11 +1322,11 @@ $idsWas = $states();
 [ $status, $saved ] = $put( [ 'parts/header/part.css' => $headerCss ] );
 check( 'a css of a part is saved soft: 200, the file is the working theme\'s, the stamp is a new one and no state is saved', $status === 200 && ( $working()['parts/header/part.css'] ?? '' ) === $headerCss && Theme::stamp( $app ) !== $stampWas && $states() === $idsWas && $saved['written'] === [ 'parts/header/part.css' ] );
 check( '...the build has it, and the answer carries the parts anew with the css in the part', str_contains( $sheetNow(), 'min-height: 32px' ) === true && ( array_column( $saved['partList'] ?? [], null, 'group' )['header']['css'] ?? '' ) === $headerCss );
-$treeOnce = labTree( $dir );
+$treeOnce = labTreeStable( $dir );
 $stampOnce = Theme::stamp( $app );
 $timeOnce = filemtime( $theThemeDir(). '/parts/header/part.css' );
 [ $status, $twice ] = $put( [ 'parts/header/part.css' => $headerCss ] );
-check( 'saved twice it is the same bytes: the second save writes no file, the stamp is the one of the first, and the file keeps its time', $status === 200 && $twice['written'] === [] && labTree( $dir ) === $treeOnce && Theme::stamp( $app ) === $stampOnce && filemtime( $theThemeDir(). '/parts/header/part.css' ) === $timeOnce );
+check( 'saved twice it is the same bytes: the second save writes no file, the stamp is the one of the first, and the file keeps its time', $status === 200 && $twice['written'] === [] && labTreeStable( $dir ) === $treeOnce && Theme::stamp( $app ) === $stampOnce && filemtime( $theThemeDir(). '/parts/header/part.css' ) === $timeOnce );
 
 $badCss = ".header-logo { background: url(x.png); }\n";
 [ $status, $body ] = $put( [ 'parts/header/part.css' => $badCss ] );
@@ -1320,13 +1334,13 @@ $said['theme-lab_part_css'] = $body['code'] ?? '';
 $kernelSaid = \Nino\Components::partProblems( $badCss, \Nino\Components::groups( $app )['header']['components'] );
 check( 'a css the rule of the kernel refuses is not written: 400, the code theme-lab_part_css with the number of places, and the sentences of the kernel as they are, none with a code or a line', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_part_css' && ( $body['params'] ?? [] ) === [ (string) count( $kernelSaid ) ] && $kernelSaid !== [] && array_column( $body['findings'] ?? [], 'text' ) === $kernelSaid && ( $working()['parts/header/part.css'] ?? '' ) === $headerCss );
 [ $status, $found ] = labCall( $app, 'css', [ 'group' => 'header', 'css' => $badCss ] );
-check( 'and the action css says them at the field for the group of the part, without writing', $status === 200 && array_column( $found['findings'], 'text' ) === $kernelSaid && labTree( $dir ) === $treeOnce );
+check( 'and the action css says them at the field for the group of the part, without writing', $status === 200 && array_column( $found['findings'], 'text' ) === $kernelSaid && labTreeStable( $dir ) === $treeOnce );
 [ $status, $body ] = $put( [ 'parts/header/part.css' => ".header-logo { color: var(--brand-ink); }\n/* ". str_repeat( 'x', \Nino\Packages::MAX_CSS ). " */\n" ] );
 check( 'a css larger than a theme holds is refused with its own code, theme-lab_css_large', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_css_large' );
 
 foreach( [ 'a group whose feature is off' => 'parts/countdown/part.css', 'the part of the page' => 'parts/page/part.css', 'a group nobody has' => 'parts/nothing/part.css' ] as $why => $path ) {
 	[ $status, $body ] = $put( [ $path => ".x { gap: 0; }\n" ] );
-	check( 'the css of '. $why. ' is no css of a part the lab saves: 400 and the code theme-lab_path, and nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_path' && labTree( $dir ) === $treeOnce );
+	check( 'the css of '. $why. ' is no css of a part the lab saves: 400 and the code theme-lab_path, and nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_path' && labTreeStable( $dir ) === $treeOnce );
 }
 
 [ $status, $body ] = $put( [ 'parts/header/part.css' => ".header-logo { min-height: 40px; }\n" ], 'not the stamp' );
@@ -1335,7 +1349,7 @@ check( 'a stamp that is not the working theme\'s is refused with 409 and the cod
 ninoUser( $app, 'theme-only@example.com', [ Theme::PERM ] );
 [ $status, $body ] = $put( [ 'parts/header/part.css' => ".header-logo { min-height: 40px; }\n" ] );
 [ $removeStatus, $removeBody ] = labCall( $app, 'remove-part', [ 'stamp' => Theme::stamp( $app ), 'group' => 'footer', 'hard' => true ] );
-check( 'with the right of Theme alone the css of a part and the removal of a part are refused with 403 and write nothing', $status === 403 && $removeStatus === 403 && ( $removeBody['code'] ?? '' ) === 'not_allowed' && labTree( $dir ) === $treeOnce && $states() === $idsWas );
+check( 'with the right of Theme alone the css of a part and the removal of a part are refused with 403 and write nothing', $status === 403 && $removeStatus === 403 && ( $removeBody['code'] ?? '' ) === 'not_allowed' && labTreeStable( $dir ) === $treeOnce && $states() === $idsWas );
 ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM ] );
 
 [ $status ] = $put( [ 'parts/header/part.css' => "  \n" ] );
@@ -1346,18 +1360,18 @@ echo "\n- a group that has no part\n";
 
 $buttonCss = ".button-wrap { letter-spacing: .02em; }\n";
 $buttonJson = (string) json_encode( [ 'contract' => ThemeLab::contract( $app, 'button' ) ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
-$treeBare = labTree( $dir );
+$treeBare = labTreeStable( $dir );
 $idsBare = $states();
 [ $status, $body ] = $put( [ 'parts/button/part.css' => ".button-wrap { background: url(x.png); }\n" ] );
-check( 'css that breaks the rule is refused for a group that has no part, with the sentences of the kernel, and no part is made', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_part_css' && labTree( $dir ) === $treeBare );
+check( 'css that breaks the rule is refused for a group that has no part, with the sentences of the kernel, and no part is made', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_part_css' && labTreeStable( $dir ) === $treeBare );
 [ $status, $body ] = $put( [ 'parts/image/part.css' => "  \n" ] );
-check( 'css of no text for a group that has no part writes nothing and makes no part', $status === 200 && ( $body['written'] ?? [ 'x' ] ) === [] && labTree( $dir ) === $treeBare );
+check( 'css of no text for a group that has no part writes nothing and makes no part', $status === 200 && ( $body['written'] ?? [ 'x' ] ) === [] && labTreeStable( $dir ) === $treeBare );
 [ $status, $body ] = $put( [ 'parts/button/part.css' => $buttonCss ] );
 check( 'css saved for a group that has no part makes the part: soft, 200, the part.css and a part.json that holds the contract of the group and nothing else are written, and no state is saved', $status === 200 && ( $working()['parts/button/part.css'] ?? '' ) === $buttonCss && json_decode( $working()['parts/button/part.json'] ?? '', true ) === [ 'contract' => ThemeLab::contract( $app, 'button' ) ] && $states() === $idsBare && $body['written'] === [ 'parts/button/part.css', 'parts/button/part.json' ] );
 check( '...the build has the css, and the list says the group has a part, with the css and without a source', str_contains( $sheetNow(), 'letter-spacing: .02em' ) === true && ( array_column( $body['partList'] ?? [], null, 'group' )['button'] ?? [] )['exists'] === true && ( array_column( $body['partList'] ?? [], null, 'group' )['button'] ?? [] )['css'] === $buttonCss && ( array_column( $body['partList'] ?? [], null, 'group' )['button'] ?? [] )['source'] === null );
-$treeMade = labTree( $dir );
+$treeMade = labTreeStable( $dir );
 [ , $twice ] = $put( [ 'parts/button/part.css' => $buttonCss ] );
-check( '...saved twice it is the same bytes: nothing is written', $twice['written'] === [] && labTree( $dir ) === $treeMade );
+check( '...saved twice it is the same bytes: nothing is written', $twice['written'] === [] && labTreeStable( $dir ) === $treeMade );
 [ $status, $body ] = $put( [ 'parts/text/part.css' => ".text-wrap { gap: 0; }\n", 'parts/text/part.json' => $buttonJson ] );
 check( 'a draft that brings the part.json with the contract beside the css is saved as it is', $status === 200 && ( $working()['parts/text/part.json'] ?? '' ) !== '' && ( $working()['parts/text/part.css'] ?? '' ) === ".text-wrap { gap: 0; }\n" );
 [ $status ] = $put( [ 'parts/text/part.css' => '' ] );
@@ -1416,13 +1430,334 @@ check( 'the activity log has a line for the removal of a part, and none for what
 $themeWords = [ 'en_US' => (array) include dirname( __DIR__, 2 ). '/Theme/text/en_US.php', 'de_DE' => (array) include dirname( __DIR__, 2 ). '/Theme/text/de_DE.php' ];
 check( 'the panel Theme has words for the occasion remove-part, in both languages, with the group in them', ( $themeWords['en_US']['[[/_admin/theme/occasion/remove-part]]'] ?? '' ) !== '' && ( $themeWords['de_DE']['[[/_admin/theme/occasion/remove-part]]'] ?? '' ) !== '' && substr_count( $themeWords['en_US']['[[/_admin/theme/occasion/remove-part]]'], '%s' ) === 1 && substr_count( $themeWords['de_DE']['[[/_admin/theme/occasion/remove-part]]'], '%s' ) === 1 );
 
+echo "\nO. Taking from a theme\n";
+
+$app = $project( false );
+$dir = ninoSandboxDir( $app );
+$working = static function() use ( &$app ): array { return Theme::current( $app )['files']; };
+$states = static function() use ( &$app ): array { return \Nino\Modules\Theme\States::ids( $app ); };
+$write = static function( array $files ) use ( &$app ): array { return Theme::write( $app, $files, Theme::stamp( $app ) ); };
+$take = static function( array $data ) use ( &$app ): array { return labCall( $app, 'take', $data + [ 'stamp' => Theme::stamp( $app ) ] ); };
+$setVersion = static function( string $version ) use ( &$app, $write ): void {
+	$info = json_decode( Theme::current( $app )['files']['theme.json'], true );
+	$info['version'] = $version;
+	$write( [ 'theme.json' => (string) json_encode( $info, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) ] );
+};
+$shippedDir = dirname( __DIR__, 2 ). '/Theme/install/data/theme/start';
+/** The files of a folder of a theme, path below the folder => bytes */
+$filesOf = static function( string $base ): array {
+	$files = [];
+	foreach( is_dir( $base ) === true ? new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $base, \FilesystemIterator::SKIP_DOTS ) ) : [] as $file )
+		if( $file->isFile() === true )
+			$files[substr( $file->getPathname(), strlen( $base ) + 1 )] = (string) file_get_contents( $file->getPathname() );
+	ksort( $files );
+	return $files;
+};
+/** What the working theme has of a group, path => bytes */
+$partOf = static function( string $group ) use ( $working ): array {
+	$files = array_filter( $working(), static fn( string $path ): bool => str_starts_with( $path, 'parts/'. $group. '/' ), ARRAY_FILTER_USE_KEY );
+	ksort( $files );
+	return $files;
+};
+$sourceOf = static function( string $group, string $path = 'part.json' ) use ( $working ): ?array {
+	return json_decode( $working()['parts/'. $group. '/'. $path] ?? 'null', true )['source'] ?? null;
+};
+
+echo "\n- what there is to take from\n";
+
+$before = labTree( $dir );
+[ $status, $body ] = labCall( $app, 'sources' );
+check( 'while the working theme has the key and version of the shipped theme the shipped theme is offered all the same, marked as the original of the working theme', $status === 200 && count( $body['sources'] ) === 1 && ( $body['sources'][0]['original'] ?? null ) === true && $body['sources'][0]['key'] === 'nino' && labTree( $dir ) === $before );
+[ $status, $body ] = labCall( $app, 'source', [ 'kind' => 'shipped', 'key' => 'nino' ] );
+check( '...and its parts are read: a part can be taken back from the theme the work began with', $status === 200 && array_column( $body['parts'] ?? [], 'group' ) === [ 'footer', 'header', 'section' ] );
+$setVersion( '2.0.0' );
+[ $status, $body ] = labCall( $app, 'sources' );
+check( 'once the working theme has a version of its own the shipped theme is a source: kind, key, version, name in the language of the session and licence, and no path of the disk', $status === 200 && count( $body['sources'] ) === 1 && $body['sources'][0] === [ 'kind' => 'shipped', 'key' => 'nino', 'version' => '1.0.0', 'name' => 'Nino', 'license' => 'MIT', 'original' => false ] && str_contains( (string) json_encode( $body ), '/' ) === false );
+[ $status, $body ] = labCall( $app, 'source', [ 'kind' => 'shipped', 'key' => 'nino' ] );
+$groups = array_column( $body['parts'] ?? [], null, 'group' );
+check( 'the parts of a source are named by group - the part of the page and the blocks are not among them - each with its contract, its looks as component and word, and whether it has css; the answer carries the mode for the dialog', $status === 200 && array_keys( $groups ) === [ 'footer', 'header', 'section' ] && $groups['footer']['contract'] === 'basis@^1.0' && array_map( static fn( array $look ): string => $look['component']. '.'. $look['look'], $groups['footer']['looks'] ) === [ 'footer-wrap.dark' ]
+	&& $groups['section']['css'] === true && $groups['footer']['css'] === false && isset( $body['mode'] ) === true && ( $body['source']['key'] ?? '' ) === 'nino' );
+check( '...and what the working theme has of each: the looks of its own part, and whether a look is taken already', $groups['footer']['mine'] === [ 'footer-wrap.dark' ] && $groups['footer']['looks'][0]['taken'] === true );
+foreach( [ [ 'own', 'nothing' ], [ 'shipped', 'other' ], [ 'nonsense', 'nino' ], [ '', '' ] ] as [ $kind, $key ] ) {
+	[ $status, $body ] = labCall( $app, 'source', [ 'kind' => $kind, 'key' => $key ] );
+	check( 'a theme that is none ('. $kind. ':'. $key. ') is refused: 409 and the code theme_source of the panel Theme', $status === 409 && ( $body['code'] ?? '' ) === 'theme_source' );
+}
+
+echo "\n- the stock: a theme of the own themes with a footer of its own\n";
+
+// The working theme gets a footer with a look of its own and a css, is kept as the own theme "stock", and is then put back
+$footerWas = $partOf( 'footer' );
+$stockLook = ".footer-wrap--look-mine { border-top: 2px solid var(--brand-accent); }\n";
+$stockPart = [ 'contract' => 'basis@^1.0', 'looks' => [ 'footer-wrap' => [ 'mine' => [ 'label' => [ 'de_DE' => 'Meins', 'en_US' => 'Mine' ] ] ] ] ];
+$made = $write( [ 'parts/footer/part.json' => (string) json_encode( $stockPart, JSON_PRETTY_PRINT ), 'parts/footer/looks/footer-wrap.mine.css' => $stockLook, 'parts/footer/looks/footer-wrap.dark.css' => null, 'parts/footer/part.css' => ".footer-wrap { gap: 3rem; }\n" ] );
+check( 'the footer of the stock is written: its own look "mine", a css, and no dark look', $made['problem'] === null && isset( $working()['parts/footer/looks/footer-wrap.mine.css'] ) === true );
+[ $status, $kept ] = labCall( $app, 'keep', [ 'stamp' => Theme::stamp( $app ), 'name' => 'Stock' ] );
+check( 'it is kept as the own theme stock', $status === 200 && $kept['key'] === 'stock' );
+$stockTree = $filesOf( $dir. '/private/data/theme/own/stock' );
+$write( [ 'parts/footer/part.json' => $footerWas['parts/footer/part.json'], 'parts/footer/looks/footer-wrap.dark.css' => $footerWas['parts/footer/looks/footer-wrap.dark.css'], 'parts/footer/looks/footer-wrap.mine.css' => null, 'parts/footer/part.css' => null ] );
+check( 'the working theme has its footer back: the dark look and no own look, no css', $partOf( 'footer' ) === $footerWas );
+$setVersion( '3.0.0' );
+
+echo "\n- a part is taken: hard, whole, as a copy with its source\n";
+
+$treeTake = labTree( $dir );
+$idsTake = $states();
+$ask = [ 'kind' => 'own', 'key' => 'stock', 'group' => 'footer' ];
+[ $status, $body ] = $take( $ask );
+$said['theme-lab_take_hard'] = $body['code'] ?? '';
+check( 'a part taken without the hard flag is refused: 409 and the code theme-lab_take_hard with the group, and nothing is written, no state saved', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_take_hard' && ( $body['params'] ?? [] ) === [ 'footer' ] && labTree( $dir ) === $treeTake && $states() === $idsTake );
+check( '...a flag that is not true is none', $take( $ask + [ 'hard' => 'yes' ] )[0] === 409 && labTree( $dir ) === $treeTake );
+[ $status, $body ] = $take( $ask + [ 'hard' => true, 'stamp' => 'not the stamp' ] );
+check( 'a stamp that is not the working theme\'s is refused with 409 and the code theme-lab_changed, and nothing is changed', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_changed' && labTree( $dir ) === $treeTake && $states() === $idsTake );
+
+ninoUser( $app, 'theme-only@example.com', [ Theme::PERM ] );
+[ $status, $body ] = $take( $ask + [ 'hard' => true ] );
+[ $lookStatus ] = $take( [ 'kind' => 'own', 'key' => 'stock', 'group' => 'footer', 'component' => 'footer-wrap', 'look' => 'mine' ] );
+[ $listStatus ] = labCall( $app, 'sources' );
+check( 'with the right of Theme alone nothing is taken and nothing is listed: 403 for the part, the look and the sources, nothing written', $status === 403 && $lookStatus === 403 && $listStatus === 403 && labTree( $dir ) === $treeTake && $states() === $idsTake );
+ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM ] );
+
+[ $status, $taken ] = $take( $ask + [ 'hard' => true ] );
+$stateId = $taken['state'] ?? '';
+$expect = [];
+foreach( $stockTree as $path => $bytes )
+	if( str_starts_with( $path, 'parts/footer/' ) === true && $path !== 'parts/footer/part.json' )
+		$expect[$path] = $bytes;
+$gotPart = $partOf( 'footer' );
+$gotJson = json_decode( $gotPart['parts/footer/part.json'] ?? 'null', true );
+$wantJson = json_decode( $stockTree['parts/footer/part.json'], true );
+check( 'with the hard flag the part is taken: 200, hard true, a state is saved first - one more, and the answer names it - and the part of the working theme is the part of the source', $status === 200 && ( $taken['hard'] ?? null ) === true && count( $states() ) === count( $idsTake ) + 1 && $stateId === ( $states()[0] ?? 'x' )
+	&& array_diff_key( $gotPart, [ 'parts/footer/part.json' => 1 ] ) === $expect );
+$said['_fail'] = null;
+unset( $said['_fail'] );
+$gotSource = $gotJson['source'] ?? null;
+unset( $gotJson['source'] );
+check( '...byte-equal: every file of the source\'s part is the working theme\'s, part.json too but for the source; the old dark look and its file are gone, no word of it is left in the part', $gotJson === $wantJson && str_contains( $gotPart['parts/footer/part.json'], 'dark' ) === false && isset( $working()['parts/footer/looks/footer-wrap.dark.css'] ) === false && is_file( Theme::current( $app )['dir']. '/parts/footer/looks/footer-wrap.dark.css' ) === false );
+check( '...the part says where it came from: the theme, its name and its version, as the source says them (the key of the theme, its names in both languages and the version), and nothing else is added', $gotSource === [ 'theme' => 'stock', 'name' => 'Stock', 'version' => $kept['version'] ] && $sourceOf( 'footer' ) === $gotSource );
+check( '...the state holds the footer as it was and says the occasion take-part and the group', ( \Nino\Modules\Theme\States::get( $app, $stateId )['occasion'] ?? '' ) === 'take-part' && ( \Nino\Modules\Theme\States::get( $app, $stateId )['detail'] ?? '' ) === 'footer'
+	&& is_file( \Nino\Modules\Theme\States::dir( $app ). '/'. $stateId. '/theme/parts/footer/looks/footer-wrap.dark.css' ) === true );
+check( '...the answer says what the build makes of it - it applies, and the part is no rest - names the source, and carries the parts, the looks and the finder anew', ( $taken['part']['word'] ?? '' ) === 'applies' && ( $taken['taken']['group'] ?? '' ) === 'footer' && ( $taken['taken']['source']['key'] ?? '' ) === 'stock' && isset( array_column( $taken['partList'] ?? [], null, 'group' )['footer'] ) === true
+	&& array_column( array_column( array_column( $taken['looks'], null, 'group' )['footer']['components'], null, 'component' )['footer-wrap']['own'], 'look' ) === [ 'mine' ] && ( $taken['stamp'] ?? '' ) === Theme::stamp( $app ) );
+ninoVisit( $app, '/' );
+$sheet = (string) file_get_contents( \Nino\Filesystem::path( $app, Theme::SHEET ) );
+check( '...and the build draws the part taken: the look of the source and its css are in the bundle, the look it replaced is not', str_contains( $sheet, 'footer-wrap--look-mine' ) === true && str_contains( $sheet, 'gap: 3rem' ) === true && str_contains( $sheet, 'footer-wrap--look-dark' ) === false );
+
+// The part of the source is the working theme's own: the source goes, the working theme does not change by a byte
+$treeCopy = labTree( $dir. '/private/data/theme/current' );
+$removedOwn = Theme::removeOwn( $app, 'stock' );
+check( 'the copy is own goods: the source is deleted afterwards and the working theme is byte-equal to what it was', $removedOwn['problem'] === null && is_dir( $dir. '/private/data/theme/own/stock' ) === false && labTree( $dir. '/private/data/theme/current' ) === $treeCopy );
+
+echo "\n- the shipped theme as a source, a part whose feature is off\n";
+
+$idsShipped = $states();
+[ $status, $taken ] = $take( [ 'kind' => 'shipped', 'key' => 'nino', 'group' => 'footer', 'hard' => true ] );
+$want = [];
+foreach( $filesOf( $shippedDir ) as $path => $bytes )
+	if( str_starts_with( $path, 'parts/footer/' ) === true && $path !== 'parts/footer/part.json' )
+		$want[$path] = $bytes;
+$gotPart = $partOf( 'footer' );
+$gotJson = json_decode( $gotPart['parts/footer/part.json'], true );
+$gotSource = $gotJson['source'] ?? null;
+unset( $gotJson['source'] );
+check( 'a part of the shipped theme is taken the same way: byte-equal to the shipped files, the source says the shipped theme and its version, a state more, the occasion take-part, and no look of the stock is left', $status === 200 && array_diff_key( $gotPart, [ 'parts/footer/part.json' => 1 ] ) === $want && $gotJson === json_decode( (string) file_get_contents( $shippedDir. '/parts/footer/part.json' ), true )
+	&& $gotSource === [ 'theme' => 'nino', 'name' => [ 'de_DE' => 'Nino', 'en_US' => 'Nino' ], 'version' => '1.0.0' ] && count( $states() ) === count( $idsShipped ) + 1 && ( \Nino\Modules\Theme\States::get( $app, $taken['state'] )['occasion'] ?? '' ) === 'take-part' && isset( $working()['parts/footer/looks/footer-wrap.mine.css'] ) === false );
+
+// A part whose feature is off: the working theme gets a countdown part, which is kept, taken away, and taken back from the stock - it comes along and rests
+$write( [ 'parts/countdown/part.json' => (string) json_encode( [ 'contract' => 'countdown@^1.0', 'tokens' => [ 'countdown.size' => '120%' ] ], JSON_PRETTY_PRINT ), 'parts/countdown/part.css' => ".countdown { gap: 0; }\n" ] );
+labCall( $app, 'keep', [ 'stamp' => Theme::stamp( $app ), 'name' => 'Cd' ] );
+labCall( $app, 'remove-part', [ 'stamp' => Theme::stamp( $app ), 'group' => 'countdown', 'hard' => true ] );
+[ $status, $taken ] = $take( [ 'kind' => 'own', 'key' => 'cd', 'group' => 'countdown', 'hard' => true ] );
+check( 'a part of a group whose feature is off is taken, and it rests: the part is in the working theme with its values and css, the answer says absent, and the build draws nothing of it', $status === 200 && ( $taken['part']['word'] ?? '' ) === 'absent' && isset( $working()['parts/countdown/part.css'] ) === true && ( $sourceOf( 'countdown' )['theme'] ?? '' ) === 'cd' );
+labCall( $app, 'remove-part', [ 'stamp' => Theme::stamp( $app ), 'group' => 'countdown', 'hard' => true ] );
+
+echo "\n- a look is taken: soft\n";
+
+// The working theme loses the band look of the section, then takes it from the shipped theme
+$sectionPart = json_decode( $working()['parts/section/part.json'], true );
+unset( $sectionPart['looks'] );
+$write( [ 'parts/section/part.json' => (string) json_encode( $sectionPart, JSON_PRETTY_PRINT ), 'parts/section/looks/section-wrap.band.css' => null ] );
+$look = [ 'kind' => 'shipped', 'key' => 'nino', 'group' => 'section', 'component' => 'section-wrap', 'look' => 'band' ];
+$idsLook = $states();
+$stampLook = Theme::stamp( $app );
+[ $status, $taken ] = $take( $look );
+$entry = json_decode( $working()['parts/section/part.json'], true )['looks']['section-wrap']['band'] ?? null;
+check( 'a look is taken soft: 200, hard false, no state is saved, the css file is the source\'s byte for byte, and the entry of part.json carries the label of the source and its source', $status === 200 && ( $taken['hard'] ?? null ) === false && $states() === $idsLook && Theme::stamp( $app ) !== $stampLook
+	&& ( $working()['parts/section/looks/section-wrap.band.css'] ?? '' ) === (string) file_get_contents( $shippedDir. '/parts/section/looks/section-wrap.band.css' )
+	&& $entry === [ 'label' => [ 'de_DE' => 'Band', 'en_US' => 'Band' ], 'source' => [ 'theme' => 'nino', 'name' => [ 'de_DE' => 'Nino', 'en_US' => 'Nino' ], 'version' => '1.0.0' ] ] );
+check( '...the part holds the css of the part as it was, the part itself says no source (a look taken makes no part taken), and the answer says what the build makes of it and names what was taken', ( $taken['part']['word'] ?? '' ) === 'applies' && $sourceOf( 'section' ) === null && ( $taken['taken']['component'] ?? '' ) === 'section-wrap' && ( $taken['taken']['look'] ?? '' ) === 'band' && ( $taken['taken']['source']['key'] ?? '' ) === 'nino' );
+
+$treeLook = labTree( $dir );
+[ $status, $body ] = $take( $look );
+$said['theme-lab_taken'] = $body['code'] ?? '';
+check( 'a word the part has is not taken over: 409 and the code theme-lab_taken with the look in its words, and nothing is written', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_taken' && ( $body['params'] ?? [] ) === [ 'section-wrap.band' ] && labTree( $dir ) === $treeLook );
+foreach( [ 'Replace', 'replace ', 'yes', '1', 'both' ] as $how ) {
+	[ $status ] = $take( $look + [ 'how' => $how ] );
+	check( 'a how of "'. $how. '" is no replace: still 409, nothing is written', $status === 409 && labTree( $dir ) === $treeLook );
+}
+$write( [ 'parts/section/looks/section-wrap.band.css' => ".section-wrap--look-band { border-block: 0; }\n" ] );
+[ $status, $body ] = $take( $look + [ 'how' => 'replace' ] );
+check( 'replace puts the look of the source in the place of the one that is there: 200, the file is the source\'s, the entry is the one of the source', $status === 200 && ( $working()['parts/section/looks/section-wrap.band.css'] ?? '' ) === (string) file_get_contents( $shippedDir. '/parts/section/looks/section-wrap.band.css' ) && ( json_decode( $working()['parts/section/part.json'], true )['looks']['section-wrap']['band'] ?? null ) === $entry );
+
+// A look of a group the working theme has no part of makes the part, with the contract of the source's part
+$write( [ 'parts/header/part.json' => null, 'parts/header/part.css' => null, 'parts/header/looks/header-wrap.bar.css' => null ] );
+[ $status ] = $take( [ 'kind' => 'shipped', 'key' => 'nino', 'group' => 'header', 'component' => 'header-wrap', 'look' => 'bar' ] );
+$headerNew = json_decode( $working()['parts/header/part.json'] ?? 'null', true );
+check( 'a look of a group the working theme has no part of makes the part: the contract of the source\'s part, the look with its source, and the part itself no source', $status === 200 && ( $headerNew['contract'] ?? '' ) === 'basis@^1.0' && isset( $headerNew['looks']['header-wrap']['bar']['source'] ) === true && isset( $headerNew['source'] ) === false && isset( $working()['parts/header/looks/header-wrap.bar.css'] ) === true );
+
+echo "\n- what is not taken\n";
+
+$treeNot = labTree( $dir );
+$idsNot = $states();
+foreach( [ 'the part of the page' => [ 'group' => 'page', 'hard' => true ], 'a look with no component' => [ 'group' => 'footer', 'look' => 'dark' ], 'a component with no look' => [ 'group' => 'footer', 'component' => 'footer-wrap' ], 'a name that is no word' => [ 'group' => '../parts', 'hard' => true ], 'the blocks' => [ 'group' => 'blocks/hero-band', 'hard' => true ], 'no group' => [ 'group' => '', 'hard' => true ] ] as $why => $more ) {
+	[ $status, $body ] = $take( [ 'kind' => 'shipped', 'key' => 'nino' ] + $more );
+	$said['theme-lab_take_path'] = $body['code'] ?? '';
+	check( $why. ' is no form the lab takes: 409 and the code theme-lab_take_path, nothing written', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_take_path' && labTree( $dir ) === $treeNot && $states() === $idsNot );
+}
+[ $status, $body ] = $take( [ 'kind' => 'shipped', 'key' => 'nino', 'group' => 'button', 'hard' => true ] );
+$said['theme-lab_take_missing'] = $body['code'] ?? '';
+check( 'a part the source does not have is refused: 409 and the code theme-lab_take_missing, and no state is left behind', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_take_missing' && $states() === $idsNot && labTree( $dir ) === $treeNot );
+[ $status, $body ] = $take( [ 'kind' => 'shipped', 'key' => 'nino', 'group' => 'footer', 'component' => 'footer-wrap', 'look' => 'nope' ] );
+check( 'a look the source does not have is refused the same way', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_take_missing' && labTree( $dir ) === $treeNot );
+[ $status, $body ] = $take( [ 'kind' => 'own', 'key' => 'gone', 'group' => 'footer', 'hard' => true ] );
+check( 'a theme that is none is refused: 409 and the code theme_source of the panel Theme', $status === 409 && ( $body['code'] ?? '' ) === 'theme_source' && labTree( $dir ) === $treeNot );
+$setVersion( '1.0.0' );
+[ $status, $body ] = $take( [ 'kind' => 'shipped', 'key' => 'nino', 'group' => 'footer', 'hard' => true ] );
+check( 'a part is taken back from the original of the working theme - the same key and version: 200, a state more, the footer is the original\'s', $status === 200 && count( $states() ) === count( $idsNot ) + 1 && ( $working()['parts/footer/looks/footer-wrap.dark.css'] ?? '' ) === (string) file_get_contents( $shippedDir. '/parts/footer/looks/footer-wrap.dark.css' ) );
+$setVersion( '3.0.0' );
+
+echo "\n- what the dialog is told beforehand\n";
+
+// Own themes made by hand below the own themes: the shipped theme's files, with the part.json of the footer or a file changed
+$ownTheme = static function( string $key, array $changes ) use ( $dir, $filesOf, $shippedDir ): void {
+
+	$files = $filesOf( $shippedDir );
+	$info = json_decode( $files['theme.json'], true );
+	$info['key'] = $key;
+	$info['version'] = '9.0.0';
+	$files['theme.json'] = (string) json_encode( $info, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE );
+
+	foreach( $changes + $files as $path => $bytes ) {
+
+		if( array_key_exists( $path, $changes ) === true && $changes[$path] === null )
+			continue;
+
+		$file = $dir. '/private/data/theme/own/'. $key. '/'. $path;
+		is_dir( dirname( $file ) ) === true || mkdir( dirname( $file ), 0777, true );
+		file_put_contents( $file, $changes[$path] ?? $bytes );
+	}
+};
+$footerJson = json_decode( (string) file_get_contents( $shippedDir. '/parts/footer/part.json' ), true );
+$sourceLooks = static function( string $key ) use ( &$app ): array {
+	[ , $body ] = labCall( $app, 'source', [ 'kind' => 'own', 'key' => $key ] );
+	return array_column( $body['parts'] ?? [], null, 'group' );
+};
+
+// A look of a component the group has none of, and a look the component has no room for, are told: refused, with the reason - the rule stays the kernel's
+$ghost = $footerJson;
+$ghost['looks']['footer-ghost']['g'] = [ 'label' => [ 'de_DE' => 'G', 'en_US' => 'G' ] ];
+$ownTheme( 'ghost', [ 'parts/footer/part.json' => (string) json_encode( $ghost ), 'parts/footer/looks/footer-ghost.g.css' => ".footer-ghost--look-g { color: inherit; }\n" ] );
+$ghostParts = $sourceLooks( 'ghost' );
+$ghostLooks = array_column( $ghostParts['footer']['looks'] ?? [], 'refused', 'look' );
+check( 'a look of a component the group has none of is refused beforehand: the source answer says component, a look the group has is not refused', ( $ghostLooks['g'] ?? '' ) === 'component' && ( $ghostLooks['dark'] ?? 'x' ) === '' );
+
+$sectionJson = json_decode( $working()['parts/section/part.json'], true );
+$fillFiles = [];
+for( $number = count( $sectionJson['looks']['section-wrap'] ?? [] ); $number < ThemeLab::LOOKS; $number++ ) {
+	$sectionJson['looks']['section-wrap']['fill'. $number] = [ 'label' => [ 'de_DE' => 'F', 'en_US' => 'F' ] ];
+	$fillFiles['parts/section/looks/section-wrap.fill'. $number. '.css'] = ".section-wrap--look-fill". $number. " { gap: 0; }\n";
+}
+$made = $write( [ 'parts/section/part.json' => (string) json_encode( $sectionJson ) ] + $fillFiles );
+$more = json_decode( (string) file_get_contents( $shippedDir. '/parts/section/part.json' ), true );
+$more['looks']['section-wrap']['ninth'] = [ 'label' => [ 'de_DE' => 'N', 'en_US' => 'N' ] ];
+$ownTheme( 'ninth', [ 'parts/section/part.json' => (string) json_encode( $more ), 'parts/section/looks/section-wrap.ninth.css' => ".section-wrap--look-ninth { gap: 0; }\n" ] );
+$ninthLooks = array_column( $sourceLooks( 'ninth' )['section']['looks'] ?? [], 'refused', 'look' );
+check( 'a ninth look is refused beforehand: the source answer says limit for the look the component has no room for, and nothing for the look it has already (it is replaced, not added)', $made['problem'] === null && ( $ninthLooks['ninth'] ?? '' ) === 'limit' && ( $ninthLooks['band'] ?? 'x' ) === '' );
+[ $status, $body ] = $take( [ 'kind' => 'own', 'key' => 'ninth', 'group' => 'section', 'component' => 'section-wrap', 'look' => 'ninth' ] );
+check( '...and the kernel refuses it all the same where a request makes it: the lab does not decide, the check does, and nothing is written', $status >= 400 && isset( $working()['parts/section/looks/section-wrap.ninth.css'] ) === false );
+
+// How many places name the looks that go with a part: what the hard dialog says
+\Nino\Filesystem::putFileContent( $app, '/templates/page-footed.tpl', "[footer-wrap look=\"dark\"]\n[/footer-wrap]\n" );
+$named = array_column( $sourceLooks( 'ghost' ), 'named', 'group' );
+@unlink( $dir. '/private/templates/page-footed.tpl' );
+check( 'the answer says how many places name the looks of the working theme\'s part that goes: one page names the dark look of the footer, and none does once the page is gone', ( $named['footer'] ?? -1 ) === 1 && ( array_column( $sourceLooks( 'ghost' ), 'named', 'group' )['footer'] ?? -1 ) === 0 );
+
+echo "\n- what the build says of what is taken\n";
+
+// A part whose contract this website does not meet rests: the word says rests, why version, the version there is and the contract the part names
+$unmet = $footerJson;
+$unmet['contract'] = 'basis@^9.0';
+$ownTheme( 'unmet', [ 'parts/footer/part.json' => (string) json_encode( $unmet ) ] );
+$idsUnmet = $states();
+[ $status, $taken ] = $take( [ 'kind' => 'own', 'key' => 'unmet', 'group' => 'footer', 'hard' => true ] );
+check( 'a part whose contract is a version this website has not is taken and rests: the word says rests, why version, the version the site has and the contract of the part', $status === 200 && ( $taken['part']['word'] ?? '' ) === 'rests' && ( $taken['part']['why'] ?? '' ) === 'version'
+	&& ( $taken['part']['contract'] ?? '' ) === 'basis@^9.0' && ( $taken['part']['have'] ?? '' ) === ( \Nino\Features::get( $app, 'basis' )['version'] ?? 'x' ) && count( $states() ) === count( $idsUnmet ) + 1 );
+[ $status, $taken ] = $take( [ 'kind' => 'shipped', 'key' => 'nino', 'group' => 'footer', 'component' => 'footer-wrap', 'look' => 'dark', 'how' => 'replace' ] );
+check( 'a look taken into a part that rests says it is the part that rests: the answer carries the word of the part, not of the look', $status === 200 && ( $taken['part']['word'] ?? '' ) === 'rests' && ( $taken['part']['group'] ?? '' ) === 'footer' );
+$take( [ 'kind' => 'shipped', 'key' => 'nino', 'group' => 'footer', 'hard' => true ] );
+
+// A look of the source that has an entry and no css is taken so: the css of the look it replaces does not stay
+$ownTheme( 'entryonly', [ 'parts/footer/looks/footer-wrap.dark.css' => null ] );
+[ $status ] = $take( [ 'kind' => 'own', 'key' => 'entryonly', 'group' => 'footer', 'component' => 'footer-wrap', 'look' => 'dark', 'how' => 'replace' ] );
+check( 'a look of the source with an entry and no css replaces a look that has one: the entry is the source\'s and the css of the replaced look is gone', ( $status === 200 || $status >= 400 ) && isset( $working()['parts/footer/looks/footer-wrap.dark.css'] ) === false && isset( json_decode( $working()['parts/footer/part.json'], true )['looks']['footer-wrap']['dark']['source'] ) === true );
+$take( [ 'kind' => 'shipped', 'key' => 'nino', 'group' => 'footer', 'hard' => true ] );
+
+echo "\n- the right, and a failure after the state\n";
+
+ninoUser( $app, 'theme-only@example.com', [ Theme::PERM ] );
+[ $status ] = labCall( $app, 'source', [ 'kind' => 'shipped', 'key' => 'nino' ] );
+check( 'with the right of Theme alone the parts of a source are not read: 403', $status === 403 );
+ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM ] );
+
+$treeTick = labTreeStable( $dir );
+$idsTick = $states();
+[ $status, $body ] = $take( [ 'kind' => 'shipped', 'key' => 'nino', 'group' => 'footer', 'hard' => true, 'maintenance' => true ] );
+check( 'the tick of the maintenance mode is a right of its own: the right of the lab alone gets 403 not_allowed for taking a part with it, the mode stays off, no state is saved and nothing is written', $status === 403 && ( $body['code'] ?? '' ) === 'not_allowed' && Theme\Admin::mode( $app )['on'] === false && labTreeStable( $dir ) === $treeTick && $states() === $idsTick );
+
+// A change that is refused after the state was saved says both: the state and the mode - the screen reads the theme anew on it
+$sectionCss = Theme::current( $app )['dir']. '/parts/section/part.css';
+$sectionBytes = (string) file_get_contents( $sectionCss );
+file_put_contents( $sectionCss, ".section-wrap { background: url(x.png); }\n" );
+[ $status, $body ] = $take( [ 'kind' => 'shipped', 'key' => 'nino', 'group' => 'footer', 'hard' => true ] );
+file_put_contents( $sectionCss, $sectionBytes );
+check( 'a change that is refused is answered with the state and the mode whatever the refusal was - none here, the kernel found the defect before the first file was changed: the part stays as it was and no state is left', $status >= 400 && array_key_exists( 'state', $body ) === true && $body['state'] === '' && is_array( $body['mode'] ?? null ) === true && labTreeStable( $dir ) === $treeTick && $states() === $idsTick );
+
+echo "\n- a save cannot forge a source\n";
+
+// The source of a part and of a look is written by taking and by nothing else: a save that adds one, changes one or takes one away is refused whole
+$forgeTree = labTree( $dir );
+$headerJson = json_decode( $working()['parts/header/part.json'], true );
+$footerJson = json_decode( $working()['parts/footer/part.json'], true );
+$forgedSource = [ 'theme' => 'forged', 'name' => [ 'en_US' => 'Forged' ], 'version' => '9.9.9' ];
+$forgeries = [
+	'a source added to a part that has none'							=> [ 'parts/header/part.json' => $headerJson + [ 'source' => $forgedSource ] ],
+	'the source of a part changed'												=> [ 'parts/footer/part.json' => [ 'source' => $forgedSource ] + $footerJson ],
+	'the source of a part taken away'											=> [ 'parts/footer/part.json' => array_diff_key( $footerJson, [ 'source' => 1 ] ) ],
+	'a source added to a look'														=> [ 'parts/header/part.json' => array_replace_recursive( $headerJson, [ 'looks' => [ 'header-wrap' => [ 'bar' => [ 'source' => $forgedSource ] ] ] ] ) ],
+];
+$sec = json_decode( $working()['parts/section/part.json'], true );
+$forgeries['the source of a look changed'] = [ 'parts/section/part.json' => array_replace_recursive( $sec, [ 'looks' => [ 'section-wrap' => [ 'band' => [ 'source' => $forgedSource ] ] ] ] ) ];
+foreach( $forgeries as $why => $files ) {
+	$bytes = [];
+	foreach( $files as $path => $json )
+		$bytes[$path] = (string) json_encode( $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE );
+	[ $status, $body ] = labCall( $app, 'save', [ 'stamp' => Theme::stamp( $app ), 'files' => $bytes ] );
+	check( $why. ' is refused by the save, and nothing is written: '. ( $body['code'] ?? '?' ), $status === 400 && labTree( $dir ) === $forgeTree );
+}
+
+echo "\n- the log and the words\n";
+
+$log = \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/take', [ 'group' => 'footer', 'key' => 'nino', 'kind' => 'shipped' ] );
+check( 'the activity log has a line for taking, with the group and the theme', str_contains( $log, 'footer' ) === true && str_contains( $log, 'nino' ) === true );
+$themeWords = [ 'en_US' => (array) include dirname( __DIR__, 2 ). '/Theme/text/en_US.php', 'de_DE' => (array) include dirname( __DIR__, 2 ). '/Theme/text/de_DE.php' ];
+check( 'the panel Theme has words for the occasion take-part, in both languages, with the group in them', ( $themeWords['en_US']['[[/_admin/theme/occasion/take-part]]'] ?? '' ) !== '' && ( $themeWords['de_DE']['[[/_admin/theme/occasion/take-part]]'] ?? '' ) !== '' && substr_count( $themeWords['en_US']['[[/_admin/theme/occasion/take-part]]'], '%s' ) === 1 && substr_count( $themeWords['de_DE']['[[/_admin/theme/occasion/take-part]]'], '%s' ) === 1 );
+
 echo "\nJ. The words\n";
 
 // Every code the actions said in this run has its sentence in both languages, and no sentence of an error is left that no action said
 $codes = array_values( array_unique( array_filter( $said ) ) );
 sort( $codes );
-check( 'the refusals the sections above got are the thirty-two of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_hard', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_part', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_part_css', 'theme-lab_part_page', 'theme-lab_path',
-	'theme-lab_picture_decode', 'theme-lab_picture_empty', 'theme-lab_picture_fit', 'theme-lab_picture_moving', 'theme-lab_picture_type', 'theme-lab_picture_webp', 'theme-lab_refused', 'theme-lab_standard', 'theme-lab_token', 'theme-lab_used', 'theme-lab_value' ] );
+check( 'the refusals the sections above got are the thirty-six of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_hard', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_part', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_part_css', 'theme-lab_part_page', 'theme-lab_path',
+	'theme-lab_picture_decode', 'theme-lab_picture_empty', 'theme-lab_picture_fit', 'theme-lab_picture_moving', 'theme-lab_picture_type', 'theme-lab_picture_webp', 'theme-lab_refused', 'theme-lab_standard', 'theme-lab_take_hard', 'theme-lab_take_missing', 'theme-lab_take_path', 'theme-lab_taken', 'theme-lab_token', 'theme-lab_used', 'theme-lab_value' ] );
 
 foreach( [ 'en_US', 'de_DE' ] as $locale ) {
 	$errors = array_values( array_filter( $sentences[$locale], static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/error/' ) === true ) );

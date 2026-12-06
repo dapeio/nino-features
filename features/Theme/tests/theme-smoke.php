@@ -28,6 +28,9 @@ declare(strict_types=1);
  *										   a state is put back with or without the values of Design, kept in the own themes and deleted; the maintenance mode goes with a change by the dialog's tick, for the account that may,
  *										   the website answers 503 to a visitor until the panel's button ends it; every action asks for the right of the panel
 
+ *										S. taking a part or a look from another theme: what a source has, the forms that are nothing to take (unknown), a part taken hard with its state, occasion, maintenance tick and its source,
+ *										   a look taken soft, a taken word, replace, a copy that stays whatever happens to its source, a source the kernel refuses
+ *
  *										P. a restore of a backup of the kernel: the working theme, the themes of the project and the states are those of the archive, whole, and what is built is what the folder builds; an archive
  *										   from before the working theme leaves no working theme and the conversion is offered; the entries of git are not touched; the marker of an unfinished change goes with the archive
 
@@ -2634,6 +2637,121 @@ ninoVisit( $mg, '/?'. \Nino\Preview::QUERY. '='. $mgToken );
 check( 'a draft whose stamp the working theme has left since is not drawn over the new theme', $mgMoved['problem'] === null && Theme::stamp( $mg ) !== $mgStamp && str_contains( (string) \Nino\Modules\Assets::doShortcode( $mg, [ '/.cache/style.css' ] ), 'merged-probe' ) === false );
 ninoVisit( $mg, '/' );
 check( 'the lab\'s draft wrote nothing to the working theme: its theme.css is the one that was written', str_contains( (string) ( Theme::current( $mg )['files']['theme.css'] ?? '' ), 'merged-probe' ) === false && ninoWarnings() === [] );
+
+echo "\nS. Taking a part or a look from another theme\n";
+
+$tk = ninoSandbox( 'theme-take' );
+$tkDir = ninoSandboxDir( $tk );
+$tkPrivate = $tkDir. '/private';
+
+foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+	\Nino\Features::activate( $tk, $key );
+
+$tk['/nino/modules'][] = '\\Nino\\Modules\\Maintenance';
+themeRestart( $tk );
+ninoWarnings();
+ninoUser( $tk, 'take@example.com', [ Theme::PERM, \Nino\Modules\Maintenance\Admin::MANAGE_PERM ] );
+
+$tkStamp = static function() use ( &$tk ): string { return Theme::stamp( $tk ); };
+$tkTree = static function() use ( &$tk ): array { return Theme::current( $tk )['files']; };
+$tkDigest = static fn(): array => themeTree( $tkPrivate. '/data/theme/current' );
+$tkPart = static function( string $group ) use ( $tkTree ): array {
+	$files = array_filter( $tkTree(), static fn( string $path ): bool => str_starts_with( $path, 'parts/'. $group. '/' ), ARRAY_FILTER_USE_KEY );
+	ksort( $files );
+	return $files;
+};
+$tkJson = static fn( string $path ): array => (array) json_decode( $tkTree()[$path] ?? 'null', true );
+
+// The working theme, its copy among the own themes (the same key and version: it is the working theme, no source), and a source with a section of its own
+$tkWork = themeFiles( 'tk-work', '1.0.0', 'W' );
+$tkPut = themePut( $tk, $tkWork );
+themeOwn( $tkPrivate, 'tk-work', $tkWork );
+$tkSrc = themeFiles( 'tk-src', '2.0.0', 'S' );
+$sectionSrc = (array) json_decode( $tkSrc['parts/section/part.json'], true );
+$sectionSrc['looks']['section-wrap']['wide'] = [ 'label' => [ 'de_DE' => 'Breit', 'en_US' => 'Wide' ] ];
+$tkSrc['parts/section/part.json'] = Store::form( 'parts/section/part.json', (string) json_encode( $sectionSrc ) );
+$tkSrc['parts/section/looks/section-wrap.wide.css'] = ".section-wrap--look-wide { padding-inline: 4rem; }\n";
+$tkSrc['parts/section/part.css'] = ".section-wrap { border-bottom: var(--page-line) solid var(--brand-line); }\n";
+themeOwn( $tkPrivate, 'tk-src', $tkSrc );
+// The working theme has a look of its own in the section, which a part taken takes away
+$sectionWork = $tkJson( 'parts/section/part.json' );
+$sectionWork['looks']['section-wrap']['old'] = [ 'label' => [ 'de_DE' => 'Alt', 'en_US' => 'Old' ] ];
+$tkOld = Theme::write( $tk, [ 'parts/section/part.json' => (string) json_encode( $sectionWork ), 'parts/section/looks/section-wrap.old.css' => ".section-wrap--look-old { margin: 0; }\n" ], $tkStamp() );
+check( 'the fixtures are in place: a working theme with a section that has a look of its own, and a source with another section', $tkPut['problem'] === null && $tkOld['problem'] === null && isset( $tkTree()['parts/section/looks/section-wrap.old.css'] ) === true );
+
+echo "\n- what there is to take from\n";
+
+$tkSources = Theme::takeSources( $tk );
+check( 'the sources are every theme there is, the original of the working theme - the copy of it among the own themes, with the same key and version - among them and marked, the others not: the shipped theme first, then the own ones', array_column( $tkSources, 'key' ) === [ 'probe-ship', 'tk-src', 'tk-work' ] && array_column( $tkSources, 'kind' ) === [ 'shipped', 'own', 'own' ] && array_column( $tkSources, 'original' ) === [ false, false, true ] && $tkSources[1]['version'] === '2.0.0' );
+$read = Theme::sourceParts( $tk, 'own', 'tk-src' );
+check( 'the reader lists the parts of a source by group - the part of the page and the blocks are not among them - each with its contract, its tokens counted, whether it has css, and its looks as words; no path of the disk', $read['problem'] === null && array_column( $read['parts'], 'group' ) === [ 'probe', 'section' ]
+	&& array_column( $read['parts'], 'contract', 'group' ) === [ 'probe' => 'probe@^1.0', 'section' => 'basis@^1.0' ] && array_map( static fn( array $look ): string => $look['component']. '.'. $look['look'], array_column( $read['parts'], 'looks', 'group' )['section'] ) === [ 'section-wrap.band', 'section-wrap.wide' ] && str_contains( (string) json_encode( $read ), $tkPrivate ) === false );
+$tkBefore = $tkDigest();
+check( '...the original is read like any source, and a part is taken back from it: the part is the original\'s, with its source saying the original', Theme::sourceParts( $tk, 'own', 'tk-work' )['problem'] === null && ( $back = Theme::take( $tk, 'own', 'tk-work', 'parts/probe', $tkStamp() ) )['problem'] === null && ( json_decode( $tkTree()['parts/probe/part.json'], true )['source']['theme'] ?? '' ) === 'tk-work' && $tkDigest() !== $tkBefore );
+
+$tkBefore = $tkDigest();
+$tkIds = States::ids( $tk );
+foreach( [ 'blocks/hero-probe', 'parts/section/part.css', 'parts/page', 'parts/../x', 'theme.css', '', 'parts/section/looks/section-wrap.band.txt', 'parts/section/looks/band.css' ] as $path ) {
+	$answer = Theme::take( $tk, 'own', 'tk-src', $path, $tkStamp(), false );
+	check( 'the path "'. $path. '" is a form of nothing to take: the problem is unknown, nothing is written and no state is saved', ( $answer['problem']['code'] ?? '' ) === 'unknown' && $tkDigest() === $tkBefore && States::ids( $tk ) === $tkIds );
+}
+check( 'a theme that is none is the problem source, a part the source has not is missing, a look it has not is missing, a stamp that is not the working theme\'s is changed - nothing is written, no state is saved', ( Theme::take( $tk, 'own', 'nothing', 'parts/section', $tkStamp() )['problem']['code'] ?? '' ) === 'source'
+	&& ( Theme::take( $tk, 'own', 'tk-src', 'parts/footer', $tkStamp() )['problem']['code'] ?? '' ) === 'missing' && ( Theme::take( $tk, 'own', 'tk-src', 'parts/section/looks/section-wrap.nope.css', $tkStamp() )['problem']['code'] ?? '' ) === 'missing'
+	&& ( Theme::take( $tk, 'own', 'tk-src', 'parts/section', 'not the stamp' )['problem']['code'] ?? '' ) === 'changed' && $tkDigest() === $tkBefore && States::ids( $tk ) === $tkIds );
+
+echo "\n- a part is hard: a state first, the source's part whole, the source written\n";
+
+$taken = Theme::take( $tk, 'own', 'tk-src', 'parts/section', $tkStamp(), true );
+$tkNow = $tkPart( 'section' );
+$tkJsonNow = $tkJson( 'parts/section/part.json' );
+$tkSays = $tkJsonNow['source'] ?? null;
+unset( $tkJsonNow['source'] );
+$tkWant = [];
+foreach( $tkSrc as $path => $bytes )
+	if( str_starts_with( $path, 'parts/section/' ) === true )
+		$tkWant[$path] = $bytes;
+ksort( $tkWant );
+check( 'a part is taken hard: a state is saved first and named - it is the first of the list, one more - with the occasion take-part and the group, and the maintenance mode goes on with the tick', $taken['problem'] === null && $taken['hard'] === true && $taken['state'] === ( States::ids( $tk )[0] ?? 'x' ) && count( States::ids( $tk ) ) === count( $tkIds ) + 1
+	&& ( States::get( $tk, $taken['state'] )['occasion'] ?? '' ) === 'take-part' && ( States::get( $tk, $taken['state'] )['detail'] ?? '' ) === 'section' && $taken['maintenance'] === true && Theme::maintenanceOn( $tk ) === true && ( $taken['part']['word'] ?? '' ) === 'applies' );
+check( 'the part is the source\'s whole: every file of the part is the source\'s byte for byte, part.json too but for the source, and nothing of the old part is left - not the look of its own, not its file', array_keys( $tkNow ) === array_keys( $tkWant ) && array_diff_key( $tkNow, [ 'parts/section/part.json' => 1 ] ) === array_diff_key( $tkWant, [ 'parts/section/part.json' => 1 ] )
+	&& $tkJsonNow === (array) json_decode( $tkWant['parts/section/part.json'], true ) && isset( $tkNow['parts/section/looks/section-wrap.old.css'] ) === false && str_contains( $tkNow['parts/section/part.json'], '"old"' ) === false && is_file( $tkPrivate. '/data/theme/current/parts/section/looks/section-wrap.old.css' ) === false );
+check( 'the part says where it came from: the theme, its name in both languages and its version - and nothing else', $tkSays === [ 'theme' => 'tk-src', 'name' => [ 'de_DE' => 'Probe tk-src', 'en_US' => 'Probe tk-src' ], 'version' => '2.0.0' ] );
+Theme::maintenance( $tk, false );
+$tkOnce = $tkDigest();
+$tkIds = States::ids( $tk );
+Theme::take( $tk, 'own', 'tk-src', 'parts/section', $tkStamp(), false );
+check( 'the part taken twice is the same bytes the second time (the second change saves a state of its own)', $tkDigest() === $tkOnce && count( States::ids( $tk ) ) === min( 10, count( $tkIds ) + 1 ) );
+
+echo "\n- a look is soft: no state, the source on the entry, a taken word is exists\n";
+
+Theme::write( $tk, [ 'parts/section/looks/section-wrap.wide.css' => null, 'parts/section/looks/section-wrap.band.css' => null, 'parts/section/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0' ] ) ], $tkStamp() );
+$tkIds = States::ids( $tk );
+$look = 'parts/section/looks/section-wrap.wide.css';
+$one = Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false );
+$entry = $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['wide'] ?? null;
+check( 'a look is taken soft: no state is saved, the file is the source\'s, the entry carries the label of the source and its source, and the part itself no source', $one['problem'] === null && $one['hard'] === false && $one['state'] === '' && States::ids( $tk ) === $tkIds && ( $tkTree()[$look] ?? '' ) === $tkSrc[$look]
+	&& $entry === [ 'label' => [ 'de_DE' => 'Breit', 'en_US' => 'Wide' ], 'source' => [ 'theme' => 'tk-src', 'name' => [ 'de_DE' => 'Probe tk-src', 'en_US' => 'Probe tk-src' ], 'version' => '2.0.0' ] ] && isset( $tkJson( 'parts/section/part.json' )['source'] ) === false );
+$tkOnce = $tkDigest();
+$again = Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false );
+check( 'a word that is taken is exists, with the look in its words, and nothing is written; any how but replace is the same', ( $again['problem']['code'] ?? '' ) === 'exists' && ( $again['problem']['params'] ?? [] ) === [ 'section-wrap.wide' ] && ( Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false, 'Replace' )['problem']['code'] ?? '' ) === 'exists' && $tkDigest() === $tkOnce );
+Theme::write( $tk, [ $look => ".section-wrap--look-wide { padding: 0; }\n" ], $tkStamp() );
+$replaced = Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false, 'replace' );
+check( 'with how replace the look of the source takes the place of the one there', $replaced['problem'] === null && ( $tkTree()[$look] ?? '' ) === $tkSrc[$look] && $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['wide'] === $entry );
+
+echo "\n- the copy is own goods\n";
+
+$tkAfter = $tkDigest();
+check( 'the source is deleted afterwards and the working theme is the same bytes: nothing of it follows the source', Theme::removeOwn( $tk, 'tk-src' )['problem'] === null && is_dir( $tkPrivate. '/data/theme/own/tk-src' ) === false && $tkDigest() === $tkAfter );
+
+// A source the check of the kernel refuses is refused whole: a part with a css the rule of the kernel does not take
+$tkBad = $tkSrc;
+$tkBad['theme.json'] = Store::form( 'theme.json', (string) json_encode( [ 'key' => 'tk-bad' ] + (array) json_decode( $tkSrc['theme.json'], true ) ) );
+$tkBad['parts/section/part.css'] = ".section-wrap { background: url(x.png); }\n";
+themeOwn( $tkPrivate, 'tk-bad', $tkBad );
+$tkBefore = $tkDigest();
+$refused = Theme::take( $tk, 'own', 'tk-bad', 'parts/section', $tkStamp(), false );
+check( 'a part whose css the check of the kernel refuses is refused whole, with a problem and the working theme in the same bytes', ( $refused['problem'] ?? null ) !== null && $tkDigest() === $tkBefore );
+check( 'no section of this suite raised a warning', ninoWarnings() === [] );
 
 // Nothing the theme says of itself is a fault of the kernel's reading: not a single warning of the whole suite
 check( 'the kernel read the blocks of the long name without a word, and no section of this suite raised a warning', ninoWarnings() === [] );

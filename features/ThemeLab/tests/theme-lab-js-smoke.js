@@ -21,6 +21,9 @@
  *												   Details: the fields are the theme.json of the draft, the brand is in it by the button alone, the picture is sent at once on the stamp; Save as theme asks for a
  *												   name and puts the question of a taken key with the weight destructive; Download as file posts into a frame, whose refusal is read; a stale stamp reads the panel anew
  *
+ *												L. Take from a theme: the button in the areas Styles and Parts, the sources, the choice of a part or a look of the theme chosen (the late answer of an earlier choice dropped), the
+ *												   hard dialog of a part with its notes and tick, the soft look, the question of a taken word and how = replace, a draft that stands, no source, a stamp that moved
+ *
  *												The helpers are those of tests/harness.js of the checkout, three levels up or the one NINO_ROOT names. theme-lab-smoke.php runs this where node is
  *												on the path.
  *
@@ -1829,6 +1832,221 @@ const areaOfPart = function( w, group ) {
 
 	w.open( PARTS( { partList : [] } ), [ 'parts' ] );
 	check( 'a working theme with no part says so, and has nothing to take away', text( w.mount ).indexOf( T('parts/none') ) !== -1 && findAll( w.mount, function( n ) { return /^theme-lab-part-remove-/.test( n.id ) } ).length === 0 );
+}
+
+// --- L. Take from a theme --------------------------------------------------------------------------------------------------
+
+const SOURCES = function() {
+	return [
+		{ kind : 'shipped', key : 'nino', version : '1.0.0', name : 'Nino', license : 'MIT', original : true },
+		{ kind : 'own', key : 'stock', version : '1.1.0', name : '', license : '' },
+	];
+};
+const SOURCE_PARTS = function() {
+	return { source : { kind : 'own', key : 'stock', version : '1.1.0', name : 'Stock', license : '' }, mode : { on : false, may : true, design : false }, parts : [
+		{ group : 'footer', label : 'Footer', known : true, has : true, mine : [ 'footer-wrap.dark' ], named : 3, contract : 'basis@^1.0', tokens : 0, css : false, standard : {}, looks : [ { component : 'footer-wrap', look : 'mine', label : 'Mine', taken : false, refused : '' }, { component : 'footer-ghost', look : 'g', label : '', taken : false, refused : 'component' } ] },
+		{ group : 'countdown', label : '', known : false, has : false, mine : [], contract : 'countdown@^1.0', tokens : 1, css : true, standard : {}, looks : [] },
+		{ group : 'section', label : 'Section', known : true, has : true, mine : [ 'section-wrap.band' ], contract : 'basis@^1.0', tokens : 0, css : true, standard : {}, looks : [ { component : 'section-wrap', look : 'band', label : '', taken : true, refused : '' } ] },
+	] };
+};
+const selectOf = function( w, key ) { return findAll( w.dialog(), function( n ) { return n.tagName === 'SELECT' } )[key === 'source' ? 0 : 1] };
+const choose = function( select, value ) { select.value = value; fire( select, 'change' ) };
+const takeOf = function( w, area ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-take-'+ area } )[0] };
+
+{
+	// The dialog is in both areas, asks the themes there are to take from, and offers a part or a look of the one that is chosen
+	const w = world();
+
+	w.open( PARTS(), [ 'parts', 'footer' ] );
+	w.requests.length = 0;
+	check( 'the areas Parts and Styles have the button Take from a theme', takeOf( w, 'parts' ) !== undefined && takeOf( w, 'parts' ).textContent.trim() === T('take') );
+	check( '...and it asks nothing until it is pressed', none( w, 'theme-lab/sources' ) && w.h.admin['theme-lab'].model.isDirty() === false );
+
+	const told = [];
+
+	w.h.ui.say = function( words, options ) { told.push( words ) };
+	takeOf( w, 'parts' ).click();
+	check( 'pressed, it asks the sources, with nothing else in the request', w.requests.length === 1 && w.requests[0].action === 'theme-lab/sources' && JSON.stringify( w.requests[0].payload ) === '{}' && w.dialog() === null );
+	w.answer( 200, { sources : SOURCES() } );
+
+	const dialog = w.dialog();
+	const options = Array.from( findAll( selectOf( w, 'source' ), function( n ) { return n.tagName === 'OPTION' } ) ).map( function( n ) { return n.textContent } );
+
+	check( 'the dialog says what it does and has two choices; the sources are every theme the answer lists, with the name - or the key - its kind and its version', dialog !== null && text( dialog ).indexOf( T('take/message') ) !== -1 && JSON.stringify( options ) === JSON.stringify( [ T('take/source/choose'), w.h.ui.format( T('take/source/option'), 'Nino', T('take/kind/shipped'), '1.0.0' )+ ' '+ T('take/source/original'), w.h.ui.format( T('take/source/option'), 'stock', T('take/kind/own'), '1.1.0' ) ] ) );
+	check( '...what to take waits for the choice of the theme', findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' } ).length === 1 );
+
+	choose( selectOf( w, 'source' ), 'own:stock' );
+	check( 'a theme that is chosen is asked what it has: its kind and key and nothing else', w.requests.length === 1 && w.requests[0].action === 'theme-lab/source' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { kind : 'own', key : 'stock' } ) );
+	w.answer( 200, SOURCE_PARTS() );
+
+	const what = Array.from( findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' } ) ).map( function( n ) { return [ n.value, n.textContent ] } );
+
+	check( 'the parts come first in the area Parts, then the looks; a part whose feature is off says so, a look that is taken already says so; the look says its label', JSON.stringify( what ) === JSON.stringify( [
+		[ 'part:footer', w.h.ui.format( T('take/what/part'), 'Footer' ) ], [ 'part:countdown', w.h.ui.format( T('take/what/part'), 'countdown' )+ ' '+ T('take/what/off') ], [ 'part:section', w.h.ui.format( T('take/what/part'), 'Section' ) ],
+		[ 'look:footer-wrap.mine', w.h.ui.format( T('take/what/look'), 'footer-wrap.mine' )+ ' (Mine)' ], [ 'look:footer-ghost.g', w.h.ui.format( T('take/what/look'), 'footer-ghost.g' )+ ' - '+ T('take/what/refused/component') ], [ 'look:section-wrap.band', w.h.ui.format( T('take/what/look'), 'section-wrap.band' )+ ' '+ T('take/what/taken') ],
+	] ) );
+	check( '...and no path of the disk is in the dialog: the words are the group, the component and the look', text( w.dialog() ).indexOf( 'parts/' ) === -1 && text( w.dialog() ).indexOf( '.css' ) === -1 );
+
+	// A part: the hard dialog of the panel Theme, with what goes with the part that is replaced; nothing is sent before it is said yes
+	choose( selectOf( w, 'what' ), 'part:footer' );
+	w.press( T('take/submit') );
+
+	const hard = w.dialog();
+
+	check( 'a part is taken in the dialog of the hard change: the group and the theme, that a state is saved first, and the looks of the own part that go - nothing is sent', hard !== null && text( hard ).indexOf( w.h.ui.format( T('take/part/message'), 'Footer', 'Stock' ) ) !== -1 && text( hard ).indexOf( T('take/part/replaces') ) !== -1
+		&& text( hard ).indexOf( w.h.ui.format( T('take/part/looks'), 'footer-wrap.dark' ) ) !== -1 && text( hard ).indexOf( w.h.ui.format( T('take/part/named'), 3 ) ) !== -1 && text( hard ).indexOf( T('take/part/off') ) === -1 && none( w, 'theme-lab/take' ) && fieldsOf( hard ).ticks.length === 1 );
+	w.press( T('take/part/title') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/take' } );
+
+	check( 'yes sends the words and the hard flag with the tick, on the stamp the screen read: no path', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', kind : 'own', key : 'stock', group : 'footer', component : '', look : '', hard : true, maintenance : true, how : '' } ) );
+
+	const after = PART_LIST();
+
+	w.reply( 'theme-lab/take', 200, { stamp : 'stamp-2', hard : true, state : '20260101000000-1', maintenance : true, taken : { group : 'footer', component : '', look : '', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, part : { group : 'footer', word : 'applies', why : '', have : '', dropped : [] }, parts : { section : '{}' }, looks : LOOKS(), uses : USES(), partList : after, mode : { on : true, may : true } } );
+	check( 'the answer is the new stamp and the parts anew, the sentence says the part and the theme and that the state is kept; nothing is left to save', w.h.admin['theme-lab'].model.state.stamp === 'stamp-2' && w.h.admin['theme-lab'].model.isDirty() === false && told.length === 1
+		&& told[0] === w.h.ui.format( T('take/taken/part'), 'Footer', 'Stock' )+ ' '+ T('take/taken/state') );
+}
+
+{
+	// A part whose feature is off: the dialog says it comes along and rests; the answer says what the build makes of it
+	const w = world();
+	const told = [];
+
+	w.open( PARTS(), [ 'parts', 'footer' ] );
+	w.requests.length = 0;
+	w.h.ui.say = function( words ) { told.push( words ) };
+	takeOf( w, 'parts' ).click();
+	w.answer( 200, { sources : SOURCES() } );
+	choose( selectOf( w, 'source' ), 'own:stock' );
+	w.answer( 200, SOURCE_PARTS() );
+	choose( selectOf( w, 'what' ), 'part:countdown' );
+	w.press( T('take/submit') );
+	check( 'the dialog of a part whose feature is off says that it comes along and rests', text( w.dialog() ).indexOf( T('take/part/off') ) !== -1 && text( w.dialog() ).indexOf( T('take/part/looks').slice( 0, 6 ) ) === -1 );
+	w.press( T('take/part/title') );
+	w.reply( 'theme-lab/take', 200, { stamp : 'stamp-2', hard : true, state : '20260101000000-2', maintenance : null, taken : { group : 'countdown', component : '', look : '', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, part : { group : 'countdown', word : 'absent', why : '', have : '', dropped : [] }, parts : {}, looks : LOOKS(), uses : USES(), partList : PART_LIST(), mode : { on : false, may : true } } );
+	check( 'and the answer says the part rests: its feature is off', told.length === 1 && told[0].indexOf( T('take/rests/absent') ) !== -1 && told[0].indexOf( w.h.ui.format( T('take/taken/part'), 'countdown', 'Stock' ) ) === 0 );
+}
+
+{
+	// What the dialog tells beforehand: a look the kernel would refuse is greyed out with its reason and is not the one that is chosen first; the word of a part that rests by its version has the contract
+	// and the version; a refusal after a change began tells the mode and reads the theme anew
+	const w = world();
+	const told = [];
+	const modes = [];
+
+	w.open( PARTS(), [ 'parts', 'footer' ] );
+	w.requests.length = 0;
+	w.h.admin.mode.maintenance = function( on ) { modes.push( on ) };
+	w.h.ui.say = function( words ) { told.push( words ) };
+	takeOf( w, 'parts' ).click();
+	w.answer( 200, { sources : SOURCES() } );
+	choose( selectOf( w, 'source' ), 'own:stock' );
+	w.answer( 200, SOURCE_PARTS() );
+
+	const ghost = findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' && n.value === 'look:footer-ghost.g' } )[0];
+	const mine = findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' && n.value === 'look:footer-wrap.mine' } )[0];
+
+	check( 'a look of a component the group has none of is greyed out, with its reason in the label; a look the kernel takes is not', ghost.disabled === true && ghost.textContent.indexOf( T('take/what/refused/component') ) !== -1 && mine.disabled !== true );
+
+	choose( selectOf( w, 'what' ), 'part:footer' );
+	w.press( T('take/submit') );
+	w.press( T('take/part/title') );
+	w.reply( 'theme-lab/take', 200, { stamp : 'stamp-2', hard : true, state : '20260101000000-4', maintenance : null, taken : { group : 'footer', component : '', look : '', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, part : { group : 'footer', word : 'rests', why : 'version', have : '1.0.3', contract : 'basis@^9.0', dropped : [] }, parts : {}, looks : LOOKS(), uses : USES(), partList : PART_LIST(), mode : { on : false, may : true } } );
+	check( 'a part that rests by its version says the contract it names and the version the website has', told.length === 1 && told[0].indexOf( w.h.ui.format( T('take/rests/version'), 'basis@^9.0', '1.0.3' ) ) !== -1 && told[0].indexOf( '%s' ) === -1 );
+
+	// A look taken into a part that rests: the sentence says the part rests
+	takeOf( w, 'parts' ).click();
+	w.answer( 200, { sources : SOURCES() } );
+	choose( selectOf( w, 'source' ), 'own:stock' );
+	w.answer( 200, SOURCE_PARTS() );
+	choose( selectOf( w, 'what' ), 'look:footer-wrap.mine' );
+	w.press( T('take/submit') );
+	w.reply( 'theme-lab/take', 200, { stamp : 'stamp-3', hard : false, state : '', maintenance : null, taken : { group : 'footer', component : 'footer-wrap', look : 'mine', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, part : { group : 'footer', word : 'rests', why : 'feature', have : '', contract : 'nothing@^1.0', dropped : [] }, parts : {}, looks : LOOKS(), uses : USES(), partList : PART_LIST(), mode : { on : false, may : true } } );
+	check( 'the sentence of a look taken into a part that rests says that the part rests', told.length === 2 && told[1] === w.h.ui.format( T('take/taken/look'), 'footer-wrap.mine', 'Stock' )+ ' '+ T('take/rests/feature') && T('take/rests/feature').indexOf( 'The part rests' ) === 0 );
+
+	// A refusal after the change began: the mode is told - the screen learns it from the answer - and the theme is read anew
+	takeOf( w, 'parts' ).click();
+	w.answer( 200, { sources : SOURCES() } );
+	choose( selectOf( w, 'source' ), 'own:stock' );
+	w.answer( 200, SOURCE_PARTS() );
+	choose( selectOf( w, 'what' ), 'part:footer' );
+	w.press( T('take/submit') );
+	w.press( T('take/part/title') );
+	w.reply( 'theme-lab/take', 409, { error : 'x', code : 'theme_fault', params : [ 'parts/footer/part.json', 'looks' ], state : '20260101000000-5', mode : { on : true, may : true } } );
+	check( 'a refusal after the state was saved tells the mode the answer carries and reads the panel anew', modes.indexOf( true ) !== -1 && w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+}
+
+{
+	// A look: soft, no hard dialog; a word the part has asks the question, replace sends how
+	const w = world();
+	const told = [];
+
+	w.open( STYLES(), [ 'looks' ] );
+	w.requests.length = 0;
+	w.h.ui.say = function( words ) { told.push( words ) };
+	takeOf( w, 'looks' ).click();
+	w.answer( 200, { sources : SOURCES() } );
+	choose( selectOf( w, 'source' ), 'own:stock' );
+	w.answer( 200, SOURCE_PARTS() );
+	check( 'the looks come first in the area Styles', findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' } )[0].value === 'look:footer-wrap.mine' );
+	choose( selectOf( w, 'what' ), 'look:section-wrap.band' );
+	w.press( T('take/submit') );
+
+	const first = w.requests.find( function( r ) { return r.action === 'theme-lab/take' } );
+
+	check( 'a look is sent at once, soft - no hard flag, no tick - with its group, component and word', first !== undefined && JSON.stringify( first.payload ) === JSON.stringify( { stamp : 'stamp-1', kind : 'own', key : 'stock', group : 'section', component : 'section-wrap', look : 'band', hard : false, maintenance : false, how : '' } ) );
+	w.reply( 'theme-lab/take', 409, { error : 'x', code : 'theme-lab_taken', params : [ 'section-wrap.band' ] } );
+
+	const asked = w.dialog();
+
+	check( 'a look the part has asks the question with the weight destructive: replace it, or leave it; nothing else is sent', asked !== null && text( asked ).indexOf( w.h.ui.format( T('take/look/replace'), 'section-wrap.band', 'Stock' ) ) !== -1 && none( w, 'theme-lab/take' ) );
+	w.press( T('take/look/replace/yes') );
+
+	const second = w.requests.find( function( r ) { return r.action === 'theme-lab/take' } );
+
+	check( 'yes sends the same words with how replace', second !== undefined && second.payload.how === 'replace' && second.payload.look === 'band' && second.payload.hard === false );
+	w.reply( 'theme-lab/take', 200, { stamp : 'stamp-2', hard : false, state : '', maintenance : null, taken : { group : 'section', component : 'section-wrap', look : 'band', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, part : { group : 'section', word : 'applies', why : '', have : '', dropped : [] }, parts : { section : '{}' }, looks : LOOKS(), uses : USES(), partList : PART_LIST(), mode : { on : false, may : true } } );
+	check( 'the answer is the new stamp, the sentence says the look and the theme and no state - there is none', w.h.admin['theme-lab'].model.state.stamp === 'stamp-2' && told.length === 1 && told[0] === w.h.ui.format( T('take/taken/look'), 'section-wrap.band', 'Stock' ) && w.dialog() === null );
+}
+
+{
+	// What stops it: a draft that stands, no theme to take from, a theme that is gone, a stamp that moved, a refusal of the check
+	const w = world();
+	const told = [];
+
+	w.open( PARTS(), [ 'parts', 'footer' ] );
+	w.requests.length = 0;
+	w.h.ui.say = function( words ) { told.push( words ) };
+	w.h.admin['theme-lab'].model.change( 'theme.css', '.x { color: red }\n' );
+	takeOf( w, 'parts' ).click();
+	check( 'a draft that stands makes the dialog wait: the sentence says so and nothing is asked', told[0] === T('take/wait') && none( w, 'theme-lab/sources' ) );
+	w.h.admin['theme-lab'].model.change( 'theme.css', null );
+	told.length = 0;
+	takeOf( w, 'parts' ).click();
+	w.answer( 200, { sources : [] } );
+	check( 'with no other theme the sentence says there is none, and no dialog is drawn', told.length === 1 && told[0] === T('take/none') && w.dialog() === null );
+	takeOf( w, 'parts' ).click();
+	w.answer( 500, { error : 'x' } );
+	check( 'a list that cannot be read is said with the sentence of the panel', told.length === 2 && told[1] !== T('take/none') && w.dialog() === null );
+
+	takeOf( w, 'parts' ).click();
+	w.answer( 200, { sources : SOURCES() } );
+	choose( selectOf( w, 'source' ), 'own:stock' );
+	w.answer( 409, { error : 'x', code : 'theme_source', params : [ 'stock' ] } );
+	check( 'a theme that is gone is said at the field, and what to take stays with nothing to take', findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' } ).length === 1 && w.dialog() !== null );
+	choose( selectOf( w, 'source' ), 'own:stock' );
+	choose( selectOf( w, 'source' ), 'shipped:nino' );
+	check( 'a choice that goes on drops the answer of the one before: only the theme chosen last is asked for its parts and shown', w.requests.length === 2 );
+	w.reply( 'theme-lab/source', 200, SOURCE_PARTS() );
+	check( '...the late answer of the first choice is not shown', findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' } ).length === 1 );
+	w.reply( 'theme-lab/source', 200, SOURCE_PARTS() );
+	check( '...the answer to the last one is', findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' } ).length === 6 );
+
+	choose( selectOf( w, 'what' ), 'look:footer-wrap.mine' );
+	w.press( T('take/submit') );
+	w.reply( 'theme-lab/take', 409, { error : 'x', code : 'theme-lab_changed' } );
+	check( 'a stamp that moved closes the dialog and reads the panel anew, as any change does', w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
 }
 
 // --- F. the words --------------------------------------------------------------------------------------------------------------

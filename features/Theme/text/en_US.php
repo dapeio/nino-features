@@ -57,6 +57,7 @@ return [
 	'[[/_admin/theme/occasion/restore]]'	=> 'Before restoring the state of %s',
 	'[[/_admin/theme/occasion/remove-look]]'	=> 'Before removing the look %s',
 	'[[/_admin/theme/occasion/remove-part]]'	=> 'Before removing the part %s',
+	'[[/_admin/theme/occasion/take-part]]'	=> 'Before taking the part %s from another theme',
 	'[[/_admin/theme/state/design-only]]'	=> 'Colours, fonts and sizes only, no theme',
 	'[[/_admin/theme/state/unfinished]]'	=> 'Unfinished',
 	'[[/_admin/theme/state/keep]]'	=> 'Keep in own themes',
