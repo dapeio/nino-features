@@ -141,6 +141,7 @@ return [
 	'requires'		=> [ 'basis', 'pdf', 'members' ],
 	// The index and one directory for each request with its PDFs and the picture of the signature. The counter of the posts is the kernel's (the folder .counters/sign-tries) and stays out of a backup: it is an hour long
 	'data'				=> [ '/data/sign' ],
+	'answers'		=> [ '/nino/admin/restore' ],
 	// The script of the pad: the look is the standard part of the group
 	'assets'			=> [ '/features/Sign/assets/sign.js' ],
 	'settings'		=> [

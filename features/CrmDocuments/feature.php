@@ -117,5 +117,6 @@ return [
 	'requires'		=> [ 'crm', 'pdf' ],
 	// The PDF files and the electronic invoices of the documents: the database that names them is in the backup of the core, and the files are what its rows point at
 	'data'				=> [ '/data/crm/pdf' ],
+	'answers'		=> [ '/nino/admin/restore' ],
 	'settings'		=> [],
 ];

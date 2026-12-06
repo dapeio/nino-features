@@ -59,6 +59,7 @@ return [
 	'requires'		=> [ 'crm' ],
 	// The tables are in the database of the CRM, which carries its own backup; the pictures lie below images/, which the backup of the images carries
 	'data'				=> [],
+	'answers'		=> [ '/nino/admin/restore' ],
 	'assets'			=> [],
 	'settings'		=> [],
 ];

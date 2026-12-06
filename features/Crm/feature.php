@@ -197,5 +197,6 @@ return [
 	'requires'		=> [],
 	// The one file of the database, which a backup carries as a copy the core makes (callbackBackup() of the core): the journal is DELETE, so that there is no -wal or -shm beside it
 	'data'				=> [ '/data/crm.sqlite' ],
+	'answers'		=> [ '/nino/admin/backup', '/nino/admin/restore' ],
 	'settings'		=> [],
 ];
