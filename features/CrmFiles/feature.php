@@ -106,6 +106,10 @@ return [
 				'en_US' => 'Narrows what a member of a client has: files are only played without the download of the project, and with the portal on nothing is given to a group whose client has a step of the gate pending.',
 				'de_DE' => 'Engt ein, was ein Mitglied eines Kunden hat: ohne Download des Projekts nur Abspielen, und bei laufendem Portal gibt es nichts, solange ein Schritt der Schranke des Kunden offen ist.',
 			],
+			'/files/opened' => [
+				'en_US' => 'Gives an account at the workbench with the permission of the CRM and not that of Files the bytes of the files of the clients, as the owner has them: what the CRM shows it, and no other file.',
+				'de_DE' => 'Gibt einem Konto der Workbench mit dem Recht des CRM und ohne das von Dateien die Bytes der Dateien der Kunden, wie der Inhaber sie hat: was das CRM ihm zeigt, und keine andere Datei.',
+			],
 			'/crm/project/added, /crm/project/removed, /crm/client/added' => [
 				'en_US' => 'Makes the folder of a project or the upload folder of a client where the form asks for it, and takes the rows of a project that is gone, with its folder where that is empty.',
 				'de_DE' => 'Legt den Ordner eines Projekts oder den Upload-Ordner eines Kunden an, wo das Formular es verlangt, und nimmt die Zeilen eines gelöschten Projekts, mit seinem Ordner, wenn der leer ist.',

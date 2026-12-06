@@ -11,9 +11,12 @@ namespace Nino\Modules\CrmFiles {
 
 	/**
 	 *	Access		What Files lets a member of a client have, narrowed by what the owner holds back: the two hooks of Files that only take away, '/files/folder-allowed' (whether a member may know of a folder at all: callbackFolder()) and '/files/allowed' (what of
-	 *							a file the member may have: callbackAllowed()). The package answers them with the portal or without; the portal that comes with its own rules - a step of its gate that is pending, a guest of a released project - answers the same hooks
+	 *							a file the member may have: callbackAllowed()) - and the hook of the route of Files that opens a file for an account of the workbench ('/files/opened': callbackOpened()). The package answers them with the portal or without; the portal that comes with its own rules - a step of its gate that is pending, a guest of a released project - answers the same hooks
 	 *							of Files and the hook '/files/granted' itself, and asks reach() here for what the folder is.
 	 *							With the portal on a step of its gate that is pending for the client holds back every account of the group of the client, the one without an account of the portal too: it reads and uploads nothing.
+	 *
+	 *							AN ACCOUNT AT THE WORKBENCH with the permission of the CRM and not that of the panel of Files is shown the files of the clients by the CRM - its lists, the threads of its media, its links - and is given the bytes of exactly those: a file in a folder of a client, whatever its
+	 *							kind, hidden or visible (callbackOpened()). The rules of a member - the gate, the download of a project - are no rules of the owner's side and are not asked there.
 	 *
 	 *							A member of a client is a member of its group (Clients::ofGroup()). A FOLDER IS SHUT (shut()) to the members of its group where its group is being closed (a client that is deleted, the test phase: Scope::closing(), Erase), where it is a folder of a client that is
 	 *							no upload folder and no valid row opens it - the folder of a living project of that client (Folders::projectsOf(), see Folders::valid()) is the one a row opens; a folder with no valid mapping - the project went to another client, was removed, the
@@ -190,6 +193,7 @@ namespace Nino\Modules\CrmFiles {
 				// An upload is asked afresh, each time: the write that follows it must not go on what an earlier question of the request found while the group was not yet being closed. The other questions are asked many times for the same folder
 				// (once for each file of a list) and are kept for the request (see kept())
 				$upload = ( $asked['purpose'] ?? '' ) === 'upload';
+
 				$shut = is_array( $asked['folder'] ?? null ) === false || ( $upload === true ? self::shut( $appData, $asked['folder'] ) : self::shutKept( $appData, $asked['folder'] ) ) === true
 					// A client with a step of the gate to take sends nothing either: the page of the uploads is the portal's and the portal leads it to the step, but the route of Files is open to whoever posts to it
 					|| ( $upload === true && self::gateOpen( $appData, $asked['member'] ?? null, true ) === true );
@@ -205,6 +209,37 @@ namespace Nino\Modules\CrmFiles {
 
 			if( $shut === true )
 				$asked['allowed'] = false;
+		}
+
+		/**
+		 *	'/files/opened': the bytes of a file for an account at the workbench that holds the permission of the CRM and not that of the panel of Files, as Files asks it on its route after its own rules said no - and only for what the CRM shows that account: a file in a folder
+		 *	of a client (Scope::fileOf(): the lists, the threads and the links of the CRM name no other), of any kind, visible or hidden, in a folder that is shut to the members of the client or not. An account without the permission of the CRM, a visitor, a member and a file of a
+		 *	folder that is no client's are not answered yes; a question that cannot be answered - the index of Files that cannot be read, a table that cannot be read, a listener that breaks - is not either
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		mixed			&$asked				file, download and opened
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackOpened( array &$appData, mixed &$asked ): void {
+
+			if( is_array( $asked ) === false || ( $asked['opened'] ?? false ) === true || is_array( $asked['file'] ?? null ) === false || is_string( $asked['file']['id'] ?? null ) === false )
+				return;
+
+			try {
+				$given = \Nino\Auth::checkPermission( $appData, \Nino\Modules\Crm::MANAGE_PERM ) === true && Scope::state( $appData ) !== 'unreadable' && Scope::fileOf( $appData, $asked['file']['id'] ) !== null;
+			}
+			catch( \Throwable $e ) {
+
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
+				// Whatever cannot be read cannot be judged, and what cannot be judged is not given
+				$given = false;
+			}
+
+			if( $given === true )
+				$asked['opened'] = true;
 		}
 
 		/**

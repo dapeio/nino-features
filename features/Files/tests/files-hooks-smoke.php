@@ -550,6 +550,69 @@ check( 'a member from whom every folder is withheld is shown what a group with n
 	array_unique( array_values( $withheldAll ) ) === [ $without['eve'] ] && hooksListed( $withheldAll['ada'] ) === [] );
 hooksSilence( $appData, $FOLDER );
 
+// --- The route asks '/files/opened' for the account at the workbench that holds no permission of the panel, and for nobody else
+$OPENED = \Nino\Modules\Files::OPENED_HOOK;
+$openedFor = [ $inShut['id'] ];
+$log = [];
+hooksListen( $appData, $OPENED, static function( array &$asked ) use ( &$openedFor, &$appData ): void {
+
+	// What a package does: it knows who is at the workbench and which files it shows that account
+	if( isset( $appData['./nino/auth/current'] ) === true && in_array( $asked['file']['id'], $openedFor, true ) === true )
+		$asked['opened'] = true;
+}, $log );
+
+$opened = [];
+
+foreach( [ '', '?download=1' ] as $query ) {
+
+	filesWorkbench( 'admin' );
+	$opened['owner'.$query] = filesServe( $appData, '/.files/'. $inShut['id']. $query )['/nino/http/response'];
+	filesWorkbench( 'plain' );
+	$opened['plain'.$query] = filesServe( $appData, '/.files/'. $inShut['id']. $query )['/nino/http/response'];
+}
+
+filesWorkbench( 'plain' );
+$notOpened = filesServe( $appData, '/.files/'. $byAda['id'] )['/nino/http/response'];
+filesVisitor();
+$visitorOn = filesServe( $appData, '/.files/'. $inShut['id'] )['/nino/http/response'];
+$visitorNone = filesServe( $appData, '/.files/ffffffffffff' )['/nino/http/response'];
+check( 'a listener of /files/opened gives the account at the workbench without the permission of the panel the bytes of the file it opens - the same status, file, type, disposition and headers as the owner has, shown and saved - and not the file it does not open, which is the 404 of a file nobody has',
+	$opened['plain']['statusCode'] === 200 && ( $opened['plain']['file'] ?? '' ) === \Nino\Modules\Files::path( $appData, $inShut['id'] ) && $opened['plain'] === $opened['owner'] && $opened['plain?download=1'] === $opened['owner?download=1']
+	&& str_starts_with( (string) $opened['plain?download=1']['header']['Content-Disposition'], 'attachment' ) === true && str_starts_with( (string) $opened['plain']['header']['Content-Disposition'], 'inline' ) === true
+	&& $notOpened === $visitorNone && $notOpened['statusCode'] === 404 && array_key_exists( 'file', $notOpened ) === false );
+check( '...the listener is asked after the rule and the permission said no, for a file that is there, and with nothing but the file, whether it is saved, and opened false: the owner and a member who has the file are not asked, nor is an id nobody has',
+	count( $log ) === 4 && array_keys( $log[0] ) === [ 'file', 'download', 'opened' ] && $log[0]['opened'] === false && array_column( $log, 'download' ) === [ false, true, false, false ] && array_values( array_unique( array_column( array_column( $log, 'file' ), 'id' ) ) ) === [ $inShut['id'], $byAda['id'] ]
+	&& ( static function() use ( &$appData, &$log, $inShut ): bool {
+		$log = [];
+		filesWorkbench( 'admin' );
+		filesServe( $appData, '/.files/'. $inShut['id'] );
+		filesServe( $appData, '/.files/ffffffffffff' );
+		filesAs( 'cyd' );
+		filesServe( $appData, '/.files/'. $inShut['id'] );
+
+		return $log === [];
+	} )() );
+check( '...a visitor, where the listener says no for the account that is nobody, has the 404 as well', $visitorOn['statusCode'] === 404 && $visitorOn === $visitorNone );
+
+// A listener that throws, or answers anything but true, opens nothing - and the throw is a warning that names no account
+hooksSilence( $appData, $OPENED );
+$log = [];
+$broken = [];
+foreach( [ 'throws' => static function( array &$asked ): void { throw new \RuntimeException( 'secret@example.org' ); }, 'answers a text' => static function( array &$asked ): void { $asked['opened'] = 'true'; }, 'answers one' => static function( array &$asked ): void { $asked['opened'] = 1; } ] as $kind => $answer ) {
+
+	hooksSilence( $appData, $OPENED );
+	hooksListen( $appData, $OPENED, $answer, $log );
+	ninoWarnings();
+	filesWorkbench( 'plain' );
+	$broken[$kind] = [ filesServe( $appData, '/.files/'. $inShut['id'] )['/nino/http/response'], ninoWarnings() ];
+}
+
+check( 'a listener of /files/opened that throws or answers a value that is not true gives nothing: the 404, and for the throw one warning that names the hook and no address',
+	array_values( array_unique( array_map( static fn( array $one ): int => $one[0]['statusCode'], $broken ) ) ) === [ 404 ] && count( $broken['throws'][1] ) === 1 && str_contains( (string) json_encode( $broken['throws'][1], JSON_UNESCAPED_SLASHES ), '/files/opened' ) === true && str_contains( (string) json_encode( $broken['throws'][1] ), 'secret@example.org' ) === false
+	&& $broken['answers a text'][1] === [] && $broken['answers one'][1] === [] );
+hooksSilence( $appData, $OPENED );
+filesVisitor();
+
 // --- The upload: the form, and the route
 filesFresh( $appData );
 filesAs( 'cyd' );

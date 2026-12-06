@@ -51,7 +51,7 @@ namespace Nino\Modules {
 	 *											Zip::packable() and ::pack(); the hook '/crm-files/held' (see Held: a package keeps a file or a folder from being deleted, removed from the server, moved, written over or renamed), the hook '/crm/files/rows' (see Rows: what a package adds to the rows of
 	 *											the list of files, asked once for the whole list) and the hook '/crm-files/page' (the page of the portal a link for a customer to a file leads to).
 	 *											WHAT IT HEARS: '/crm/project/added' (a folder is made where the form of the project says folder), '/crm/project/removed' (the rows of the project go, and its folder where it is empty), '/crm/client/added' (the upload folder where the form
-	 *											of the client says upload), '/crm/project/figures', '/crm/overview', '/crm/client/holds', '/files/allowed' and '/files/folder-allowed' (see Access) and - where the portal is on - '/files/granted' (what a guest of a released project reads, see Access) and its own answer to '/crm-files/page' (Browser::callbackPage()), '/files/held' (see Held) and - where crm-documents is on - '/crm-documents/released'. That last one is PREPARED, not used: crm-documents of this catalogue
+	 *											of the client says upload), '/crm/project/figures', '/crm/overview', '/crm/client/holds', '/files/allowed', '/files/folder-allowed' and '/files/opened' (see Access) and - where the portal is on - '/files/granted' (what a guest of a released project reads, see Access) and its own answer to '/crm-files/page' (Browser::callbackPage()), '/files/held' (see Held) and - where crm-documents is on - '/crm-documents/released'. That last one is PREPARED, not used: crm-documents of this catalogue
 	 *											fires it nowhere yet and will with its part for the portal; the listener opens the download of the project of a released document in the transaction of the release, and what is held of it is the suite's own call of the hook. It listens
 	 *											to the documents only; the PDF files of a document are no business of this package.
 	 *
@@ -134,6 +134,7 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::FIGURES, [ Overview::class, 'callbackFigures' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Overview::HOOK, [ Overview::class, 'callbackOverview' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/files/allowed', [ Access::class, 'callbackAllowed' ] );
+			\Nino\Callbacks::registerCallback( $appData, '/files/opened', [ Access::class, 'callbackOpened' ] );
 
 			// The portal answers for its own: what a guest of a released project reads, and the page a link for a customer to a file leads to; and the package enters its places in the portal
 			if( $portal === true ) {

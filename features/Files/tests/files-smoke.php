@@ -3608,8 +3608,8 @@ function filesSpecChecks( array &$appData, array $room, callable $panel ): void 
 	$listed = array_values( array_filter( array_keys( $feature['manual']['callbacks'] ), static fn( string $key ): bool => str_starts_with( $key, '/' ) ) );
 	sort( $listed );
 
-	check( 'the hooks of the manual are the ones the code fires, hears or asks - /files/upload, /files/add, /files/delete, /files/granted, /files/allowed, /files/folder-allowed, /files/held, /members/removed, and /nino/admin/restore - and none besides',
-		$used === $listed && $listed === [ '/files/add', '/files/allowed', '/files/delete', '/files/folder-allowed', '/files/granted', '/files/held', '/files/upload', '/members/removed', '/nino/admin/restore' ] );
+	check( 'the hooks of the manual are the ones the code fires, hears or asks - /files/upload, /files/add, /files/delete, /files/granted, /files/allowed, /files/folder-allowed, /files/held, /files/opened, /members/removed, and /nino/admin/restore - and none besides',
+		$used === $listed && $listed === [ '/files/add', '/files/allowed', '/files/delete', '/files/folder-allowed', '/files/granted', '/files/held', '/files/opened', '/files/upload', '/members/removed', '/nino/admin/restore' ] );
 
 	// --- a deleted account: the uploads stay and the sender has no name
 	$dora = \Nino\Modules\Members::add( $appData, 'dora@example.org', 'Dora', 'staff' );

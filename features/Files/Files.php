@@ -54,7 +54,8 @@ namespace Nino\Modules {
 	 *										owner's) and '/files/delete', each with the entry, '/files/granted',
 	 *										which allowed() fires when its own rule says no for a visible file and which
 	 *										lets a module give a member read access to that file, and '/files/allowed',
-	 *										which allowed() fires when it would say yes and which can withhold the file. Two more are
+	 *										which allowed() fires when it would say yes and which can withhold the file, and '/files/opened'
+	 *										(the route asks it for an account at the workbench that has no permission of the panel). Two more are
 	 *										questions: '/files/folder-allowed' (folderAllowed(): whether a member may know of a folder - the
 	 *										browser, the files of the folder, the upload into it and the mails about it ask it, and a folder that
 	 *										is withheld is a folder that is not there) and '/files/held' (whether a file or a folder is held: asked
@@ -101,6 +102,9 @@ namespace Nino\Modules {
 		// The hooks of the two questions other features answer: whether a member may know of a folder, and whether a file or a folder is held
 		public const string FOLDER_HOOK = '/files/folder-allowed';
 		public const string HELD_HOOK = '/files/held';
+
+		// The hook of the route that lets a module open a file for an account of the workbench that has not the permission of the panel
+		public const string OPENED_HOOK = '/files/opened';
 
 		// What the question about a folder is asked for: the folder is listed (browse), a file in it is read (read), a member uploads into it (upload), a mail about it is sent (notify)
 		public const array PURPOSES = [ 'browse', 'read', 'upload', 'notify' ];
@@ -570,6 +574,45 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	Whether a module opens a file for the account at the workbench that is signed in, though that account has not the permission of the panel: the callback '/files/opened' is asked in turn, each with the file,
+		 *	whether it is asked for to be saved (download) and opened (false), and one yes is enough. The route asks it, after the rule of allowed() and the permission of the panel have said no for a file that is in the index.
+		 *	The listener decides for itself who is asking - the account at the workbench, with a permission of its own - and which files it shows that account; a file it opens is answered with the bytes and the headers of the owner.
+		 *	A value other than true, no listener, and a listener that throws (a warning names its class) is no yes
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$file					An entry, as file() answers it
+		 *	@param		bool			$download			Whether the file is asked for to be saved
+		 *
+		 *	@return 	bool
+		 */
+		private static function _opened( array &$appData, array $file, bool $download ): bool {
+
+			foreach( \Nino\Callbacks::registered( $appData, self::OPENED_HOOK ) as $callback ) {
+
+				$asked = [ 'file' => $file, 'download' => $download, 'opened' => false ];
+
+				try {
+					$replaced = call_user_func_array( $callback, [ &$appData, &$asked ] );
+				}
+				catch( \Throwable $e ) {
+
+					if( $e instanceof \Nino\Failure )
+						throw $e;
+
+					trigger_error( 'Files: a listener of '. self::OPENED_HOOK. ' broke ('. get_debug_type( $e ). '), the file is not opened', E_USER_WARNING );
+					continue;
+				}
+
+				$asked = is_array( $replaced ) === true ? $replaced : $asked;
+
+				if( ( $asked['opened'] ?? false ) === true )
+					return true;
+			}
+
+			return false;
+		}
+
+		/**
 		 *	The address a file is downloaded at, from the directory the project is served from: a page links it and an
 		 *	audio element plays it
 		 *
@@ -681,7 +724,7 @@ namespace Nino\Modules {
 		 *	every cache but the browser's own, and with a Content-Security-Policy that lets the bytes run nothing (a pdf that is shown: sandbox; the rest: no script, and the own picture, sound or film of the address - which a media page loads from the origin of the site, hence allow-same-origin without allow-scripts). It is answered to a member by the rule of allowed() and to the workbench
 		 *	session of the owner by the permission of the panel (\Nino\Auth::checkPermission(), which a parent of it
 		 *	such as '/_admin/*' or '/*' holds as well): any file that has bytes, a hidden one and one of any group
-		 *	included. A file that was removed from the server is answered 410 with a plain sentence to whoever may have it
+		 *	included - and to the account at the workbench that a listener of '/files/opened' opens the file for, with the same bytes, type and headers as the owner has. A file that was removed from the server is answered 410 with a plain sentence to whoever may have it
 		 *	(allowed(), or the permission) - nobody else is told that it ever was. All the rest is the same 404 with a plain
 		 *	body - a visitor, a member of another group, an account at the workbench without the permission, an id nobody has
 		 *	and a file whose bytes are gone
@@ -698,7 +741,7 @@ namespace Nino\Modules {
 			$file = $id !== '' ? \Nino\Modules\Files\Store::file( $appData, $id ) : null;
 			$query = $request['/nino/http/request']['query'] ?? [];
 			$saved = is_array( $query ) === true && ( $query['download'] ?? null ) === '1';
-			$may = $file !== null && ( self::allowed( $appData, $file, $saved ) === true || self::_may( $appData ) === true );
+			$may = $file !== null && ( self::allowed( $appData, $file, $saved ) === true || self::_may( $appData ) === true || self::_opened( $appData, $file, $saved ) === true );
 			$path = $may === true ? \Nino\Modules\Files\Store::path( $appData, $id ) : null;
 
 			if( $may === true && isset( $file['gone'] ) === true ) {

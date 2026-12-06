@@ -138,6 +138,10 @@ return [
 				'en_US' => 'Asked by allowed() when the rule would say yes, with file, member, download and allowed; a callback may set allowed to false to withhold the file and can never give one.',
 				'de_DE' => 'Wird von allowed() gefragt, wenn die Regel Ja sagen würde, mit file, member, download und allowed; ein Callback darf allowed auf false setzen und nie eine Datei zusprechen.',
 			],
+			'/files/opened' => [
+				'en_US' => 'Asked by the route when the rule and the permission of the panel say no for a file, with file, download and opened; a callback that sets opened to true gives the account at the workbench the bytes.',
+				'de_DE' => 'Wird von der Route gefragt, wenn Regel und Recht des Panels für eine Datei Nein sagen, mit file, download und opened; ein Callback, der opened auf true setzt, gibt dem Konto der Workbench die Bytes.',
+			],
 			'/files/folder-allowed' => [
 				'en_US' => 'Asked for every folder a member would learn of or write into, with group, folder, member, purpose and allowed; a callback that sets allowed to false makes it a folder that is not there.',
 				'de_DE' => 'Wird für jeden Ordner gefragt, von dem ein Mitglied erfährt oder in den es schreibt, mit group, folder, member, purpose und allowed; allowed false macht ihn zu einem Ordner, den es nicht gibt.',

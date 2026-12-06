@@ -238,6 +238,76 @@ cfSignIn( $web, 'plain@example.org' );
 check( 'an account without the right to the files has no link', cfPost( $web, 'crm-files/share', [ 'id' => $song['id'] ] )[0] !== 200 );
 cfSignIn( $web, 'admin@example.org' );
 
+// --- The files of the clients for the account at the workbench that holds the permission of the CRM alone ------------------------------------------
+
+echo "The workbench with the permission of the CRM alone\n";
+
+cfAs( $web, '' );
+cfSignIn( $web, 'admin@example.org' );
+$clip = cfFile( $web, $folder, 'Clip.01.mp4', 'CLIP-BYTES', [ 'kind' => 'owner', 'id' => '' ], true, 'video/mp4' );
+$picture = cfFile( $web, $folder, 'Cover.01.png', 'PICTURE-BYTES', [ 'kind' => 'owner', 'id' => '' ], false, 'image/png' );
+$goneSong = cfFile( $web, $folder, 'Lost.01.mp3', 'LOST-BYTES' );
+$theirMix = cfProject( $web, (int) $cy['id'], 'Their Mix' );
+$theirFolder = \Nino\Modules\CrmFiles\Folders::of( $web, (string) $theirMix['project']['id'] );
+$theirSong = cfFile( $web, $theirFolder, 'Their.01.mp3', 'THEIR-BYTES' );
+$staffFolder = \Nino\Modules\Files\Store::addFolder( $web, 'staff', 'Staff' );
+$staffSong = cfFile( $web, $staffFolder['id'], 'Staff.01.mp3', 'STAFF-BYTES' );
+cfPost( $web, 'crm-files/remove', [ 'id' => $goneSong['id'] ] );
+$opened = [ 'audio' => $song, 'hidden audio' => $secret, 'video' => $clip, 'hidden image' => $picture, 'removed audio' => $goneSong, 'audio of another client' => $theirSong, 'pdf' => $brief ];
+$answer = static function( array &$who, string $id, string $query = '' ): array {
+
+	$request = cfGet( $who, '/.files/'. $id. $query );
+
+	return [ $request[0], $request[1]['header'] ?? [], $request[1]['file'] ?? null, $request[1]['body'] ?? '' ];
+};
+$ownerWeb = $web;
+cfSignIn( $ownerWeb, 'admin@example.org' );
+$crmWeb = $web;
+cfSignIn( $crmWeb, 'crm@example.org' );
+$plainWeb = $web;
+cfSignIn( $plainWeb, 'plain@example.org' );
+$visitorWeb = $web;
+cfSignIn( $visitorWeb, '' );
+$pairs = [];
+
+foreach( $opened as $kind => $file )
+	foreach( [ '', '?download=1' ] as $query )
+		$pairs[$kind. $query] = [ $answer( $crmWeb, $file['id'], $query ), $answer( $ownerWeb, $file['id'], $query ) ];
+
+check( 'an account with the permission of the CRM alone has the files of the clients the CRM shows it, as the owner has them - audio, hidden audio, video, a hidden image and a pdf, of its client and of another, shown and saved: the same status, the same bytes, the same headers',
+	count( $pairs ) === 14 && array_values( array_unique( array_map( static fn( array $pair ): bool => $pair[0] === $pair[1], $pairs ) ) ) === [ true ] && $pairs['audio'][0][0] === 200 && $pairs['video'][0][0] === 200 && $pairs['hidden image?download=1'][0][0] === 200 && $pairs['audio of another client'][0][0] === 200
+	&& $pairs['audio'][0][2] === \Nino\Modules\Files::path( $web, $song['id'] ) && $pairs['audio'][0][1]['Content-Type'] === 'audio/mpeg' && str_starts_with( (string) $pairs['audio'][0][1]['Content-Disposition'], 'inline' ) === true && str_starts_with( (string) $pairs['audio?download=1'][0][1]['Content-Disposition'], 'attachment' ) === true
+	&& $pairs['video'][0][1]['Content-Type'] === 'video/mp4' && $pairs['hidden image'][0][1]['Content-Type'] === 'image/png' );
+check( '...a file whose bytes were taken from the server is the 410 of the owner for that account, with its sentence', $pairs['removed audio'][0][0] === 410 && $pairs['removed audio'][0][3] !== '' && $pairs['removed audio'][0] === $pairs['removed audio'][1] );
+
+$nothing = $answer( $crmWeb, 'ffffffffffff' );
+$refused = [ 'a file of no client, for the account of the CRM' => $answer( $crmWeb, $staffSong['id'] ), 'a file of no client, saved' => $answer( $crmWeb, $staffSong['id'], '?download=1' ), 'an id nobody has' => $nothing, 'an id that is no id' => $answer( $crmWeb, '..%2f..%2fx' ),
+	'a visitor' => $answer( $visitorWeb, $song['id'] ), 'an account with no permission at the workbench' => $answer( $plainWeb, $song['id'] ), 'the same, a hidden file saved' => $answer( $plainWeb, $secret['id'], '?download=1' ) ];
+check( 'a file of a folder that is no client\'s, an id nobody has, a visitor and an account at the workbench without the permission of the CRM get the 404 of a file nobody has - the same body and the same headers, and no bytes',
+	$nothing[0] === 404 && array_values( array_unique( array_map( static fn( array $one ): bool => $one === $nothing, $refused ) ) ) === [ true ] && $nothing[2] === null );
+
+$members = [];
+
+foreach( [ 'ann', 'carol', 'dan' ] as $who ) {
+
+	cfAs( $web, $who );
+	$request = cfServe( $web, '/.files/'. $theirSong['id'] )['/nino/http/response'];
+	$members[$who] = [ $request['statusCode'], $request['header'] ?? [], $request['file'] ?? null, $request['body'] ?? '' ];
+	$members[$who. ' hidden'] = [ cfDownload( $web, $secret['id'] ), cfDownload( $web, $picture['id'] ) ];
+}
+
+check( 'a member of a client has not the files of another client through this: the file of the other client is the same 404 as before for ann and carol and the hidden files of their own folder stay hidden from them; the files of its own client are as the rules of the project say',
+	$members['ann'] === $nothing && $members['carol'] === $nothing && $members['dan'][0] === 200 && $members['ann hidden'] === [ 404, 404 ] && $members['carol hidden'] === [ 404, 404 ] && $members['dan hidden'] === [ 404, 404 ] );
+cfAs( $web, '' );
+
+// What cannot be judged is not given: the clients cannot be read, so it is not known whether the folder is a client's
+\Nino\Modules\Crm\Db::exec( $web, 'ALTER TABLE clients RENAME TO clients_aside' );
+$blind = $answer( $crmWeb, $song['id'] );
+\Nino\Modules\Crm\Db::exec( $web, 'ALTER TABLE clients_aside RENAME TO clients' );
+$seeing = $answer( $crmWeb, $song['id'] );
+check( 'where the clients cannot be read the account of the CRM is given nothing - the 404 of a file nobody has - and with the table back it has the file', $blind === $nothing && $seeing[0] === 200 );
+ninoWarnings();
+
 // --- The portal off ----------------------------------------------------------------------------------------------------------------------
 
 echo "The portal off\n";
