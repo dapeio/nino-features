@@ -101,7 +101,7 @@ $beaSong = cfFile( $web, $beaFolder, 'Bea.mp3', 'BEA-AUDIO' );
 $staffSong = cfFile( $web, $staffFolder['id'], 'Staff.mp3', 'STAFF-AUDIO' );
 // The page the real portal gives for a file of a project: the page of its files, with the file in the query
 $web['/nino/http/routes']['GET://portal/projects'] = [ 'uri' => '/portal/projects', 'body' => '<p>page</p>' ];
-$page = '/portal/projects?project='. $mixId. '&tab=files&file=';
+$page = '/portal/projects?project='. $mixId. '&tab=preview&file=';
 
 $ann = cfMember( $web, $mails, 'ann', $adaGroup );
 $bob = cfMember( $web, $mails, 'bob', cfGroup( $bea ) );

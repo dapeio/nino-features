@@ -1,1 +1,1 @@
-<a class="crm-up__view crm-btn crm-btn--secondary crm-btn--small" href="[[url]]" target="_blank" rel="noopener">[[icon:eye]]<span>[[/feature/crm-files/upload/view]]</span><span class="nino-sr-only"> [[label]]</span></a>
+<a class="crm-up__view" href="[[url]]" target="_blank" rel="noopener" aria-label="[[/feature/crm-files/upload/view]] [[label]]">[[icon:eye]]<span>[[/feature/crm-files/upload/view]]</span></a>

@@ -25,7 +25,7 @@ $mails = [];
 $list = Approval::ofProject( $web, $mix );
 $record = cfRows( $web, 'SELECT * FROM records WHERE kind = :k', [ 'k' => 'approval' ] );
 check( 'a member of the client approves a version: a 303 to the page of the portal with the file and the state approved, and one approval that holds the file, the title, the version, the SHA-256, the project and the note as it was written down',
-	$status === 303 && $location === '/portal/projects?project='. $mix. '&tab=files&file='. $songOne. '&review='. $songOne. '&approval-state=approved' && count( $list ) === 1 && $list[0]['file'] === $songOne && $list[0]['title'] === 'Song' && $list[0]['version'] === '01' && $list[0]['name'] === 'Song.01.mp3'
+	$status === 303 && $location === '/portal/projects?project='. $mix. '&tab=preview&file='. $songOne. '&review='. $songOne. '&approval-state=approved' && count( $list ) === 1 && $list[0]['file'] === $songOne && $list[0]['title'] === 'Song' && $list[0]['version'] === '01' && $list[0]['name'] === 'Song.01.mp3'
 	&& $list[0]['sha256'] === hash( 'sha256', 'SONG-ONE' ) && $list[0]['project'] === $mix && $list[0]['note'] === "Sounds <b>good</b>\nThank you" && $list[0]['member']['id'] === $ann['id'] && $list[0]['member']['email'] === 'ann@example.org' && $list[0]['client_id'] === (int) $ada['id'] );
 check( 'the record is of the kind approval, about the file, with the purpose title, the address and the browser of the request, and a hash of what the page showed',
 	count( $record ) === 1 && $record[0]['thing'] === 'file' && $record[0]['thing_id'] === $songOne && $record[0]['purpose'] === 'title' && $record[0]['origin'] === 'crm-mediareview' && $record[0]['ip'] === '127.0.0.1' && $record[0]['sha256'] === hash( 'sha256', $record[0]['shown'] )

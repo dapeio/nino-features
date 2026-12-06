@@ -6,7 +6,7 @@ namespace Nino\Modules\CrmFiles {
 	/**
 	 *	Dock		What the package enters in the portal (CrmPortal\Slots) where the portal is on: the card and the key figure of the files on the start page, what is new since the visit before this one, the count beside each project of the
 	 *						list - a guest of a released project is counted too -, what the start page reads once (gather), the page where a customer sends files (the area /portal/upload and its shortcode), the style sheet and the script of those, the
-	 *						root of the words the parts are drawn with, the picture the card has and the path below which the portal host answers for the files (/.files: the download and the upload of Files). The entries are made from init() and write nothing;
+	 *						root of the words the parts are drawn with, the picture the card has and the paths below which the portal host answers for the files (/.files: the download and the upload of Files; /.crm/files: the ZIP of the final files), and the three tabs of the page of a project - preview, files, media - with the piece of the page that plays a file (Tabs). The entries are made from init() and write nothing;
 	 *						a portal that refuses one says so in the log, and the page is drawn without it.
 	 *
 	 *	@package						Dape/Nino
@@ -42,13 +42,20 @@ namespace Nino\Modules\CrmFiles {
 			$slots::words( $appData, $package + [ 'key' => 'files', 'root' => '/feature/crm-files/' ] );
 			$slots::style( $appData, $package + [ 'key' => 'files', 'file' => '/features/CrmFiles/assets/portal.css' ] );
 			$slots::script( $appData, $package + [ 'key' => 'files', 'file' => '/features/CrmFiles/assets/portal.js' ] );
-			$slots::owned( $appData, $package + [ 'key' => 'files', 'prefixes' => [ '/.files' ] ] );
+			$slots::owned( $appData, $package + [ 'key' => 'files', 'prefixes' => [ '/.files', '/.crm/files' ] ] );
 			$slots::gather( $appData, $package + $key + [ 'page' => 'start', 'load' => [ Start::class, 'load' ] ] );
 			$slots::card( $appData, $package + $key + [ 'icon' => 'files', 'title' => '/feature/crm-files/card/title', 'content' => [ Start::class, 'card' ], 'rank' => 300 ] );
 			$slots::tile( $appData, $package + $key + [ 'label' => '/feature/crm-files/tile/label', 'tile' => [ Start::class, 'tile' ], 'rank' => 300 ] );
 			$slots::fresh( $appData, $package + $key + [ 'words' => [ 'one' => '/feature/crm-files/fresh/files-one', 'many' => '/feature/crm-files/fresh/files-many' ], 'count' => [ Start::class, 'fresh' ], 'href' => [ Start::class, 'href' ], 'rank' => 300,
 				'fact' => [ 'one' => '/feature/crm-files/fresh/fact-one', 'many' => '/feature/crm-files/fresh/fact-many' ] ] );
 			$slots::pill( $appData, $package + $key + [ 'word' => '/feature/crm-files/pill/file', 'counts' => [ Start::class, 'counts' ], 'guest' => true, 'rank' => 300 ] );
+			$slots::tab( $appData, $package + [ 'key' => 'preview', 'word' => '/feature/crm-files/tab/preview', 'icon' => 'headphones', 'rank' => 300, 'content' => [ Tabs::class, 'contentPreview' ], 'when' => [ Tabs::class, 'whenPreview' ], 'count' => [ Tabs::class, 'countPreview' ],
+				'fresh' => [ Tabs::class, 'freshPreview' ], 'claims' => [ Tabs::class, 'claimsPreview' ] ] );
+			$slots::tab( $appData, $package + [ 'key' => 'files', 'word' => '/feature/crm-files/tab/files', 'icon' => 'package-check', 'rank' => 310, 'content' => [ Tabs::class, 'contentFiles' ], 'when' => [ Tabs::class, 'whenFiles' ], 'count' => [ Tabs::class, 'countFiles' ],
+				'fresh' => [ Tabs::class, 'freshFiles' ], 'claims' => [ Tabs::class, 'claimsFiles' ] ] );
+			$slots::tab( $appData, $package + [ 'key' => 'media', 'word' => '/feature/crm-files/tab/media', 'icon' => 'images', 'rank' => 320, 'content' => [ Tabs::class, 'contentMedia' ], 'when' => [ Tabs::class, 'whenMedia' ], 'count' => [ Tabs::class, 'countMedia' ],
+				'fresh' => [ Tabs::class, 'freshMedia' ], 'claims' => [ Tabs::class, 'claimsMedia' ] ] );
+			$slots::fragment( $appData, $package + [ 'key' => Tabs::FRAGMENT, 'answer' => [ Tabs::class, 'fragment' ] ] );
 			$slots::area( $appData, $package + [ 'key' => 'upload', 'icon' => 'upload', 'uri' => Browser::UPLOAD_PAGE, 'rank' => 400, 'when' => [ Upload::class, 'shown' ] ] );
 		}
 	}

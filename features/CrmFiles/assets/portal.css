@@ -1,6 +1,6 @@
 /**
  *	Crm - Files in the portal
- *	portal.css		The style sheet of the files for the portal, the bundle /.cache/crm-portal.css: the page where a customer sends files - the form of Files in the look of the portal and the list of what was sent - and the count beside a project.
+ *	portal.css		The style sheet of the files for the portal, the bundle /.cache/crm-portal.css: the page where a customer sends files - the form of Files in the look of the portal and the list of what was sent -, the count beside a project and the tabs of a project (the titles and the player, the lists).
  *								It names the tokens of the portal's own style sheet and no colour of its own.
  */
 
@@ -9,6 +9,27 @@
 .crm-up {
 	min-width: 0;
 	margin: 0 0 var(--crm-7);
+}
+
+.crm-up--empty {
+	margin-bottom: 0;
+}
+
+.crm-up__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--crm-2) var(--crm-4);
+	margin: 0 0 var(--crm-3);
+}
+
+.crm-up__title {
+	margin: 0;
+	color: var(--crm-ink);
+	font-size: var(--crm-text-l);
+	font-weight: 700;
+	line-height: 1.25;
 }
 
 .crm-up .files-upload,
@@ -188,6 +209,11 @@
 	display: grid;
 	margin: 0;
 	padding: 0;
+	border: 1px solid var(--crm-line);
+	border-radius: var(--crm-radius);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	box-shadow: var(--crm-shadow-1);
 	list-style: none;
 }
 
@@ -225,9 +251,100 @@
 	font-weight: 600;
 }
 
+.crm-up__name {
+	min-width: 0;
+}
+
+.crm-up__size,
+.crm-up__date {
+	white-space: nowrap;
+}
+
 .crm-up__new {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--crm-pill-height);
 	margin-left: var(--crm-2);
+	padding: .125rem .5rem;
+	border-radius: var(--crm-pill);
+	background-color: light-dark( color-mix(in srgb, var(--crm-success) 16%, var(--crm-surface)), color-mix(in srgb, var(--crm-success) 22%, var(--crm-surface)) );
+	color: light-dark( color-mix(in srgb, var(--crm-success) 68%, var(--crm-ink)), color-mix(in srgb, var(--crm-success) 55%, var(--crm-ink)) );
+	font-size: var(--crm-text-xs);
+	font-weight: 600;
+	line-height: 1.2;
+	white-space: nowrap;
 	vertical-align: middle;
+}
+
+/*	The two ways to open a file: the quiet button of the portal at its small size	*/
+.crm-up__view,
+.crm-up__download {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--crm-2);
+	min-height: var(--crm-touch);
+	padding: 0 var(--crm-3);
+	border: 1px solid var(--crm-line-strong);
+	border-radius: var(--crm-radius-s);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	font-size: var(--crm-text-xs);
+	font-weight: 600;
+	line-height: 1.2;
+	text-align: center;
+	text-decoration: none;
+	white-space: nowrap;
+	transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.crm-up__view .crm-icon,
+.crm-up__download .crm-icon {
+	width: 1.125rem;
+	height: 1.125rem;
+}
+
+.crm-up__view:focus-visible,
+.crm-up__download:focus-visible {
+	background-color: color-mix(in srgb, var(--crm-ink) 6%, var(--crm-surface));
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) {
+
+	.crm-up__view:hover,
+	.crm-up__download:hover {
+		background-color: color-mix(in srgb, var(--crm-ink) 6%, var(--crm-surface));
+	}
+}
+
+/*	The sentence of an empty folder: a dashed frame with the icon over the text	*/
+.crm-up__none {
+	display: grid;
+	justify-items: center;
+	gap: var(--crm-2);
+	margin: 0 0 var(--crm-5);
+	padding: var(--crm-6) var(--crm-4);
+	border: 1px dashed var(--crm-line-strong);
+	border-radius: var(--crm-radius);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink-2);
+	text-align: center;
+}
+
+.crm-up__none > .crm-icon {
+	width: 2.25rem;
+	height: 2.25rem;
+	color: var(--crm-ink-3);
+}
+
+.crm-up__none-text {
+	max-width: 48ch;
+	margin: 0;
+	color: var(--crm-ink);
+	font-size: var(--crm-text-m);
+	line-height: 1.5;
 }
 
 .crm-up__facts {
@@ -264,4 +381,259 @@
 	.crm-up__row {
 		grid-template-columns: minmax(0, 1fr) auto auto;
 	}
+}
+
+/*	The tabs of a project: the titles with the player beside them (under them on a small screen), the lists of the final files and of the media	*/
+
+.crm-fp {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--crm-5);
+	min-width: 0;
+}
+
+.crm-fp--list {
+	gap: var(--crm-4);
+}
+
+.crm-fp__titles {
+	display: grid;
+	align-self: start;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--crm-line);
+	border-radius: var(--crm-radius);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	box-shadow: var(--crm-shadow-1);
+	list-style: none;
+}
+
+.crm-fp__item + .crm-fp__item {
+	border-top: 1px solid var(--crm-line);
+}
+
+.crm-fp__title {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	gap: var(--crm-3);
+	align-items: center;
+	min-height: var(--crm-touch);
+	padding: var(--crm-3) var(--crm-4);
+	color: var(--crm-ink);
+	text-decoration: none;
+}
+
+.crm-fp__title[aria-current] {
+	background-color: var(--crm-tint);
+	box-shadow: inset 3px 0 0 var(--crm-brand);
+}
+
+.crm-fp__title > .crm-icon {
+	color: var(--crm-ink-3);
+}
+
+.crm-fp__text {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-weight: 600;
+}
+
+.crm-fp__name {
+	min-width: 0;
+}
+
+.crm-fp__meta {
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) {
+
+	.crm-fp__title:hover {
+		background-color: var(--crm-tint-hover);
+	}
+}
+
+.crm-fp__pane {
+	min-width: 0;
+}
+
+.crm-fp__heading {
+	display: flex;
+	align-items: center;
+	gap: var(--crm-2);
+	margin: 0 0 var(--crm-3);
+	color: var(--crm-ink);
+	font-size: var(--crm-text-l);
+	font-weight: 700;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+}
+
+.crm-fp__media {
+	min-width: 0;
+	margin: 0 0 var(--crm-3);
+}
+
+.crm-fp__player {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+}
+
+.crm-fp__file {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-2) var(--crm-4);
+	margin: 0 0 var(--crm-4);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+}
+
+.crm-fp__filename {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.crm-fp__note {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--crm-2);
+	margin: 0 0 var(--crm-4);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	line-height: 1.5;
+}
+
+.crm-fp__note .crm-icon {
+	flex: none;
+	margin-top: .15em;
+	color: var(--crm-ink-3);
+}
+
+.crm-fp__all {
+	margin: 0;
+}
+
+/*	The button to the list of all the files: the primary button of the portal	*/
+.crm-fp__button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--crm-2);
+	min-height: var(--crm-touch);
+	padding: 0 var(--crm-4);
+	border: 1px solid var(--crm-brand);
+	border-radius: var(--crm-radius-s);
+	background-color: var(--crm-brand);
+	color: var(--crm-brand-on);
+	font-size: var(--crm-text-s);
+	font-weight: 600;
+	line-height: 1.2;
+	text-align: center;
+	text-decoration: none;
+	transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.crm-fp__button .crm-icon {
+	width: 1.125rem;
+	height: 1.125rem;
+}
+
+.crm-fp__button:focus-visible {
+	border-color: var(--crm-brand-hover);
+	background-color: var(--crm-brand-hover);
+	color: var(--crm-brand-on);
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) {
+
+	.crm-fp__button:hover {
+		border-color: var(--crm-brand-hover);
+		background-color: var(--crm-brand-hover);
+		color: var(--crm-brand-on);
+	}
+}
+
+.crm-fp__versions {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--crm-line);
+	border-radius: var(--crm-radius);
+	list-style: none;
+}
+
+.crm-fp__version {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-1) var(--crm-3);
+	padding: var(--crm-1) var(--crm-4);
+}
+
+.crm-fp__version + .crm-fp__version {
+	border-top: 1px solid var(--crm-line);
+}
+
+.crm-fp__version-link {
+	display: inline-flex;
+	align-items: center;
+	flex: 1 1 12rem;
+	min-width: 0;
+	min-height: var(--crm-touch);
+	overflow-wrap: anywhere;
+}
+
+.crm-fp__version-link[aria-current] {
+	font-weight: 600;
+}
+
+/*	A version that was taken away: the quiet pill	*/
+.crm-fp__gone {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--crm-pill-height);
+	padding: .125rem .5rem;
+	border-radius: var(--crm-pill);
+	background-color: light-dark( color-mix(in srgb, var(--crm-muted) 16%, var(--crm-surface)), color-mix(in srgb, var(--crm-muted) 22%, var(--crm-surface)) );
+	color: light-dark( color-mix(in srgb, var(--crm-ink) 82%, var(--crm-surface)), color-mix(in srgb, var(--crm-muted) 55%, var(--crm-ink)) );
+	font-size: var(--crm-text-xs);
+	font-weight: 600;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
+.crm-fp__date {
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 900px) {
+
+	.crm-fp:not(.crm-fp--list) {
+		grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+		align-items: start;
+	}
+}
+
+/*	The links of the package are buttons and rows, not words in a text: they keep the colour of their own rule and are not underlined, which the rule for the links of the portal (one class and one element) would take from them	*/
+
+.crm-portal a:is(.crm-fp__button, .crm-fp__title, .crm-up__view, .crm-up__download),
+.crm-portal a:is(.crm-fp__button, .crm-fp__title, .crm-up__view, .crm-up__download):is(:hover, :focus-visible) {
+	text-decoration: none;
+}
+
+.crm-portal a.crm-fp__button {
+	color: var(--crm-brand-on);
+}
+
+.crm-portal a:is(.crm-fp__title, .crm-up__view, .crm-up__download) {
+	color: var(--crm-ink);
 }

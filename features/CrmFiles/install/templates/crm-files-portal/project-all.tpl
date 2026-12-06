@@ -1,0 +1,1 @@
+<p class="crm-fp__all"><a class="crm-fp__button" href="[[href]]">[[icon]]<span>[[/feature/crm-files/project/all]]</span></a></p>

@@ -1,1 +1,1 @@
-<a class="crm-up__download crm-btn crm-btn--secondary crm-btn--small" href="[[url]]?download=1">[[icon:download]]<span>[[/feature/crm-files/upload/download]]</span><span class="nino-sr-only"> [[label]]</span></a>
+<a class="crm-up__download" href="[[url]]?download=1">[[icon:download]]<span>[[/feature/crm-files/upload/download]]</span><span class="nino-sr-only"> [[label]]</span></a>

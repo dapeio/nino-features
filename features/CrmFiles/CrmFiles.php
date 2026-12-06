@@ -18,6 +18,7 @@ namespace Nino\Modules {
 	use Nino\Modules\CrmFiles\Dock;
 	use Nino\Modules\CrmFiles\Project;
 	use Nino\Modules\CrmFiles\Erase;
+	use Nino\Modules\CrmFiles\Finals;
 	use Nino\Modules\CrmFiles\Folders;
 	use Nino\Modules\CrmFiles\Held;
 	use Nino\Modules\CrmFiles\Open;
@@ -139,6 +140,10 @@ namespace Nino\Modules {
 				Dock::enter( $appData );
 				\Nino\Callbacks::registerCallback( $appData, '/files/granted', [ Access::class, 'callbackGranted' ] );
 				\Nino\Callbacks::registerCallback( $appData, Browser::PAGE, [ Browser::class, 'callbackPage' ] );
+
+				// The final files of a project as one ZIP, for its client: a route of the portal host (the prefix is owned in Dock)
+				$appData['/nino/http/routes']['GET:/'. Finals::ROUTE] = [ 'uri' => Finals::ROUTE, 'maintenance' => false ];
+				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET:/'. Finals::ROUTE, [ Finals::class, 'callback' ] );
 			}
 
 			// What Files asks of the packages: whether a member may know of a folder, and - under the lock of its index, right before a file or folder is changed - whether a package holds it. The second is passed on to the hook of the packages of this package

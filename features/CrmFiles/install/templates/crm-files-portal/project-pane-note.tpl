@@ -1,0 +1,1 @@
+<p class="crm-fp__note">[[icon:info]]<span>[[text]]</span></p>

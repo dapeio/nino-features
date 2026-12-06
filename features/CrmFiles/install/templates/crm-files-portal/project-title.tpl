@@ -1,0 +1,1 @@
+<li class="crm-fp__item"><a class="crm-fp__title" href="[[href]]" data-fp-file="[[id]]"[[current]]>[[icon]]<span class="crm-fp__text"><span class="crm-fp__name">[[name]]</span>[[new]]</span><span class="crm-fp__meta">[[meta]]</span></a></li>

@@ -33,9 +33,10 @@ namespace Nino\Modules\CrmFiles {
 		public const string DIRECTORY = '/data/crm-zip';
 		public const int STALE = 3600;
 
-		/**	What a ZIP of the files and one of the uploads are called, and the routes	*/
+		/**	What a ZIP of the files, one of the uploads and the one of the final files of a project are called	*/
 		public const string FILES = 'files';
 		public const string UPLOADS = 'uploads';
+		public const string FINAL = 'final';
 
 		// The most characters of the name of a folder in a ZIP
 		private const int ENTRY = 80;
@@ -203,11 +204,12 @@ namespace Nino\Modules\CrmFiles {
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
 		 *	@param		array 		$files				As packable() has them
-		 *	@param		string		$name					uploads or files
+		 *	@param		string		$name					uploads, files or final
+		 *	@param		bool			$record				Whether the owner's logbook of the API says the download: the ZIP of the owner is told, the one a customer takes of its own project is no act of the owner
 		 *
 		 *	@return 	void
 		 */
-		public static function send( array &$appData, array &$request, array $files, string $name ): void {
+		public static function send( array &$appData, array &$request, array $files, string $name, bool $record = true ): void {
 
 			self::sweep( $appData );
 
@@ -244,7 +246,8 @@ namespace Nino\Modules\CrmFiles {
 			$request['/nino/http/response']['header']['Cache-Control'] = 'private, no-store';
 			$request['/nino/http/response']['header']['X-Content-Type-Options'] = 'nosniff';
 
-			\Nino\Modules\Crm\Api::record( $appData, 'Downloaded '. count( $files ). ' '. ( $name === self::UPLOADS ? 'uploaded ' : '' ). ( count( $files ) === 1 ? 'file' : 'files' ). ' of the clients as a zip' );
+			if( $record === true )
+				\Nino\Modules\Crm\Api::record( $appData, 'Downloaded '. count( $files ). ' '. ( $name === self::UPLOADS ? 'uploaded ' : '' ). ( count( $files ) === 1 ? 'file' : 'files' ). ' of the clients as a zip' );
 		}
 
 		/**
@@ -344,7 +347,7 @@ namespace Nino\Modules\CrmFiles {
 			$gone = 0;
 			$directory = \Nino\Filesystem::path( $appData, self::DIRECTORY );
 
-			foreach( array_merge( glob( $directory. '/{files,uploads}-*.zip', GLOB_BRACE ) ?: [], glob( $directory. '/{files,uploads}-*.zip.*', GLOB_BRACE ) ?: [] ) as $zip )
+			foreach( array_merge( glob( $directory. '/{files,uploads,final}-*.zip', GLOB_BRACE ) ?: [], glob( $directory. '/{files,uploads,final}-*.zip.*', GLOB_BRACE ) ?: [] ) as $zip )
 				if( is_file( $zip ) === true && (int) @filemtime( $zip ) < time() - self::STALE && @unlink( $zip ) === true )
 					$gone++;
 

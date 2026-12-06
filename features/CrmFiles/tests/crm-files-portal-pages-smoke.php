@@ -190,7 +190,7 @@ $a = $page[3];
 foreach( [ 'card' => 'files', 'tile' => 'files', 'fresh' => 'files', 'pill' => 'files', 'gather' => 'files', 'area' => 'upload', 'style' => 'files', 'script' => 'files', 'words' => 'files', 'icon' => 'files', 'owned' => 'files' ] as $point => $key )
 	check( 'the package has its entry '. $key. ' at the point '. $point, \Nino\Modules\CrmPortal\Slots::find( $a, $point, $key ) !== null );
 check( 'the entry of the pill is for a guest of a released project as well, and the area stands after the pages of the portal', ( \Nino\Modules\CrmPortal\Slots::find( $a, 'pill', 'files' )['guest'] ?? false ) === true && ( \Nino\Modules\CrmPortal\Slots::find( $a, 'area', 'upload' )['uri'] ?? '' ) === '/portal/upload' );
-check( 'the files of the portal are the portal\'s own: the prefix /.files is owned by the package, so that the portal draws no frame around a download', ( \Nino\Modules\CrmPortal\Slots::find( $a, 'owned', 'files' )['prefixes'] ?? [] ) === [ '/.files' ] );
+check( 'the files of the portal are the portal\'s own: the prefixes /.files and /.crm/files are owned by the package, so that the portal draws no frame around a download or the ZIP', ( \Nino\Modules\CrmPortal\Slots::find( $a, 'owned', 'files' )['prefixes'] ?? [] ) === [ '/.files', '/.crm/files' ] );
 check( 'the style and the script of the package are linked in the page, and the entry of the navigation is the page itself, marked as the current one', $has( $page, '/public/.cache/crm-portal.css' ) && $has( $page, '/public/.cache/crm-portal.js' ) && str_contains( (string) @file_get_contents( $where. '/public/.cache/crm-portal.css' ), '.crm-up__note' ) && str_contains( (string) @file_get_contents( $where. '/public/.cache/crm-portal.js' ), 'crm-upload--over' ) && preg_match( '~<a[^>]*href="/portal/upload"[^>]*aria-current="page"~', (string) $page[2] ) === 1 );
 
 echo "The page of the uploads\n";
@@ -365,6 +365,37 @@ $bounds = [ 'start' => 70, 'list' => 68, 'upload' => 45 ];
 foreach( $bounds as $page => $bound )
 	check( 'the page '. $page. ' of a client with 20 and with 200 files in a project (and in its folder of uploads) makes the same few statements of the database - '. $costs[20][$page][1]. ' and '. $costs[200][$page][1]. ', no more than '. $bound. ' - whatever the number of files: what the rules ask for a folder is asked once for the request',
 		$costs[20][$page][0] === 200 && $costs[200][$page][0] === 200 && $costs[200][$page][1] <= $bound && $costs[200][$page][1] <= $costs[20][$page][1] + 10 );
+
+echo "What an upload asks afresh\n";
+
+// The questions a list asks for each file are kept for the request; the question of an upload is not. The first question is asked for the same folder and the same account, then a second connection to the database (the app data of the suite) changes
+// what the answer depends on, and the upload that follows is asked in the same request
+$closingFor = static function( string $who ) use ( $where, &$S, $uf ): array {
+
+	$a = cpRequest( $where, $S[$who] );
+	$asked = [ 'a' => $a, 'member' => \Nino\Modules\Members::current( $a ), 'folder' => \Nino\Modules\Files\Store::folder( $a, $uf ) ];
+
+	return $asked;
+};
+$one = $closingFor( 'ann' );
+$a = $one['a'];
+$readFirst = \Nino\Modules\Files::folderAllowed( $a, $one['folder'], $one['member'], 'read' );
+\Nino\Modules\Crm\Db::exec( $web, 'INSERT INTO files_closing ( grp, since ) VALUES ( :g, :s )', [ 'g' => cfGroup( $ada ), 's' => '2026-01-01T00:00:00Z' ] );
+$uploadAfter = \Nino\Modules\Files::folderAllowed( $a, $one['folder'], $one['member'], 'upload' );
+\Nino\Modules\Crm\Db::exec( $web, 'DELETE FROM files_closing WHERE grp = :g', [ 'g' => cfGroup( $ada ) ] );
+check( 'a group that starts to be closed after the folder was asked about for a list is shut to the upload that follows in the same request: the upload asks the database afresh', $readFirst === true && $uploadAfter === false );
+
+\Nino\Modules\Crm\Settings::set( $web, 'privacy_text', 'Privacy text' );
+$agreed = \Nino\Modules\Crm\Records::insert( $web, \Nino\Modules\Crm\Db::pdo( $web ), [ 'kind' => \Nino\Modules\CrmPortal\Privacy::KIND, 'origin' => \Nino\Modules\CrmPortal::KEY, 'source' => \Nino\Modules\CrmPortal::KEY, 'client_id' => (int) $ada['id'],
+	'member' => [ 'id' => (string) $ann['id'], 'email' => (string) $ann['email'], 'name' => (string) $ann['name'] ], 'shown' => 'Privacy text', 'ip' => '127.0.0.1', 'agent' => 'Smoke' ] );
+$two = $closingFor( 'ann' );
+$a = $two['a'];
+$gateFirst = \Nino\Modules\Files::allowed( $a, $files( $uf )[0] ?? [] );
+$kept = \Nino\Modules\Crm\Db::row( $web, 'SELECT id FROM records WHERE client_id = :c AND kind = :k', [ 'c' => (int) $ada['id'], 'k' => \Nino\Modules\CrmPortal\Privacy::KIND ] );
+\Nino\Modules\Crm\Db::exec( $web, 'DELETE FROM records WHERE client_id = :c AND kind = :k', [ 'c' => (int) $ada['id'], 'k' => \Nino\Modules\CrmPortal\Privacy::KIND ] );
+$gateUpload = \Nino\Modules\Files::folderAllowed( $a, $two['folder'], $two['member'], 'upload' );
+\Nino\Modules\Crm\Settings::set( $web, 'privacy_text', '' );
+check( 'a client whose agreement to the privacy text is gone after the account was asked about for a list has a step of the gate pending for the upload that follows in the same request: the upload asks the database afresh', is_array( $agreed ) === true && $kept !== null && $gateFirst === true && $gateUpload === false );
 
 echo "The upload against the deletion of the client, in a second process\n";
 

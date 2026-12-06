@@ -1,3 +1,3 @@
-<ul class="crm-up__list crm-card">
+<ul class="crm-up__list">
 	[[rows]]
 </ul>

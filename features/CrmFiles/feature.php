@@ -20,6 +20,10 @@ return [
 				'en_US' => 'The places in the templates crm-files-portal/*.tpl of the project that draw the page of the uploads, filled in one pass and escaped; the words in them are texts of the project.',
 				'de_DE' => 'Die Plätze in den Vorlagen crm-files-portal/*.tpl des Projekts, die die Seite der Uploads zeichnen, in einem Durchgang und maskiert gefüllt; die Worte darin sind Texte des Projekts.',
 			],
+			'[[titles]], [[pane]], [[player]], [[versions]], [[locked]], [[all]], [[fragment]]' => [
+				'en_US' => 'The places in the templates project-*.tpl of crm-files-portal that draw the tabs of a project, filled in one pass and escaped; the words in them are texts of the project.',
+				'de_DE' => 'Die Plätze in den Vorlagen project-*.tpl von crm-files-portal, die die Tabs eines Projekts zeichnen, in einem Durchgang und maskiert gefüllt; die Worte darin sind Texte des Projekts.',
+			],
 		],
 		'routes' => [
 			'/portal/upload' => [
@@ -33,6 +37,10 @@ return [
 			'/crm/uploads.zip' => [
 				'en_US' => 'The files of the upload folders that ?ids= names, as one ZIP, for the owner with the permissions of the CRM and of Files.',
 				'de_DE' => 'Die Dateien der Upload-Ordner, die ?ids= nennt, als ein ZIP, für den Inhaber mit den Rechten des CRM und der Dateien.',
+			],
+			'/.crm/files/final.zip' => [
+				'en_US' => 'The final files of the project that ?project= names as one ZIP, for its client with the download open; the ZIP lives for the length of the request.',
+				'de_DE' => 'Die Final-Dateien des Projekts, das ?project= nennt, als ein ZIP für seinen Kunden bei offenem Download; das ZIP lebt so lange wie die Anfrage.',
 			],
 			'/.files/*' => [
 				'en_US' => 'The route of Files, shared with the host of the CRM, so that the owner opens and plays the files of the clients there.',
@@ -75,8 +83,8 @@ return [
 				'de_DE' => 'Antwortet für Dateien unter der Sperre seines Index, ob eine Datei oder ein Ordner eines Kunden gehalten wird, und fragt dazu die Hörer des Hakens der Pakete oben.',
 			],
 			'/files/folder-allowed' => [
-				'en_US' => 'Answers for Files whether a member may know of a folder: one that no project of the client opens or that is being closed is not listed, read or uploaded into, nor is any with a gate step pending.',
-				'de_DE' => 'Antwortet für Dateien, ob ein Mitglied einen Ordner kennen darf: Einer, den kein Projekt öffnet oder der geschlossen wird, wird nicht gelistet, gelesen oder beschickt, so auch bei offenem Schritt.',
+				'en_US' => 'Answers for Files whether a member may know of a folder: one that no project opens or that is being closed is not listed, read or uploaded into; a pending gate step only keeps uploads out.',
+				'de_DE' => 'Antwortet für Dateien, ob ein Mitglied einen Ordner kennen darf: Einer ohne Projekt oder in Schließung wird nicht gelistet, gelesen oder beschickt; ein offener Schritt hält nur Uploads zurück.',
 			],
 			'/crm/files/rows' => [
 				'en_US' => 'Asked once for the whole list of files a screen draws; a package answers with a small value for each file it adds something to.',
@@ -85,6 +93,10 @@ return [
 			'/crm-files/page' => [
 				'en_US' => 'Asked for the page of the portal a link for a customer to a file leads to.',
 				'de_DE' => 'Wird nach der Seite des Portals gefragt, zu der ein Link für einen Kunden zu einer Datei führt.',
+			],
+			'/crm-files/player' => [
+				'en_US' => 'Asked for the player of an audio or video file on the page of a project; a package answers with html, which stands in the place of the player of the browser.',
+				'de_DE' => 'Wird nach dem Player einer Audio- oder Videodatei auf der Seite eines Projekts gefragt; ein Paket antwortet mit html, das den Player des Browsers ersetzt.',
 			],
 			'/files/granted' => [
 				'en_US' => 'Gives a guest of a project that is released to the client of the account read access to the visible final files of the project\'s folder; entered only while the portal is on.',

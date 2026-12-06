@@ -359,7 +359,7 @@ const MNT_OPEN = [
 	'GET://crm/todo', 'GET://crm/todo/manifest.webmanifest', 'GET://crm/todo/icon.svg', 'GET://crm/todo/icon.png', 'GET://crm/todo/icon-192.png', 'GET://crm/todo/icon-512.png',
 	'POST://crm/api', 'GET://.crm/probe',
 	// The packages of the CRM
-	'GET://crm/files', 'GET://crm/files/manifest.webmanifest', 'GET://crm/files/icon.svg', 'GET://crm/files/icon.png', 'GET://crm/files/icon-192.png', 'GET://crm/files/icon-512.png', 'GET://crm/files.zip', 'GET://crm/uploads.zip',
+	'GET://crm/files', 'GET://crm/files/manifest.webmanifest', 'GET://crm/files/icon.svg', 'GET://crm/files/icon.png', 'GET://crm/files/icon-192.png', 'GET://crm/files/icon-512.png', 'GET://crm/files.zip', 'GET://crm/uploads.zip', 'GET://.crm/files/final.zip',
 	'GET://crm/workshops', 'GET://crm/workshops/manifest.webmanifest', 'GET://crm/workshops/icon.svg', 'GET://crm/workshops/icon.png', 'GET://crm/workshops/icon-192.png', 'GET://crm/workshops/icon-512.png',
 	'GET://.crm/pdf/*', 'GET://.crm/xml/*', 'GET://crm/preview/*', 'GET://crm/export/*',
 	'POST://.crm/mediareview/comment', 'POST://.crm/mediareview/approve',

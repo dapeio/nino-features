@@ -244,7 +244,7 @@ namespace Nino\Modules\CrmFiles {
 		 *
 		 *	@return 	string										A name of the icons of the portal
 		 */
-		private static function icon( string $mime ): string {
+		public static function icon( string $mime ): string {
 
 			return match( true ) {
 				str_starts_with( $mime, 'audio/' ) => 'file-headphone',

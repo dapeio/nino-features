@@ -188,8 +188,8 @@ echo "The page of a link\n";
 cfAs( $web, '' );
 cfSignIn( $web, 'admin@example.org' );
 $page = cfPost( $web, 'crm-files/share', [ 'id' => $song['id'] ] );
-$expected = \Nino\Modules\CrmPortal\Pages::address( $web, \Nino\Modules\CrmPortal\Pages::PROJECTS ). '?project='. $mixId. '&tab=files&file='. $song['id'];
-check( 'the portal gives the page of a link: the page of the files of the project with the file in its query, a path of the site, for the client the file is the client\'s', $page[0] === 200 && $page[1]['target'] === $expected && str_starts_with( $page[1]['target'], '/' ) === true && $page[1]['client'] === (int) $ada['id'] && $page[1]['object'] === 'Song.01.mp3' );
+$expected = \Nino\Modules\CrmPortal\Pages::address( $web, \Nino\Modules\CrmPortal\Pages::PROJECTS ). '?project='. $mixId. '&tab=preview&file='. $song['id'];
+check( 'the portal gives the page of a link: the tab of the project page that the kind of the file belongs to, with the file in its query, a path of the site, for the client the file is the client\'s', $page[0] === 200 && $page[1]['target'] === $expected && str_starts_with( $page[1]['target'], '/' ) === true && $page[1]['client'] === (int) $ada['id'] && $page[1]['object'] === 'Song.01.mp3' );
 
 $free = \Nino\Modules\CrmFiles\Folders::makeIn( $web, $ada, 'Free Folder' );
 $loose = cfFile( $web, $free['id'], 'Loose.txt', 'LOOSE', [ 'kind' => 'owner', 'id' => '' ], true, 'text/plain' );

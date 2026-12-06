@@ -134,7 +134,7 @@ $web['/nino/dir'] = "/ok\\bad";
 $slash = cfAnswer( $web, 'crm-files/share', [ 'id' => $visible['id'] ] );
 $web['/nino/dir'] = '';
 check( 'with the portal on the package enters the action that makes a link for a customer: 25 actions; it asks the portal for the page, refuses where the portal has no page or the answer is no path of the site (a second slash, a backslash), and says the page, the client and the file name where it does',
-	count( $actionsOf( $web ) ) === 25 && $noPage === '409 crm_files_page' && $page[0] === 200 && $page[1]['target'] === '/portal/projects?project='. $project. '&tab=files&file='. $visible['id'] && $page[1]['client'] === (int) $client['id'] && $page[1]['object'] === 'Visible.01.mp3'
+	count( $actionsOf( $web ) ) === 25 && $noPage === '409 crm_files_page' && $page[0] === 200 && $page[1]['target'] === '/portal/projects?project='. $project. '&tab=preview&file='. $visible['id'] && $page[1]['client'] === (int) $client['id'] && $page[1]['object'] === 'Visible.01.mp3'
 	&& $evil === '409 crm_files_page' && $slash === '409 crm_files_page' );
 check( 'with the portal on the part of the package in the data block says so', \Nino\Modules\CrmFiles\Surface::data( $web ) === [ 'portal' => true ] );
 check( '...and the script of the settings is on the page - the default of the mail to the customers has its box - where it is not on a page without the portal', array_column( array_filter( \Nino\Modules\Crm\Surface\Scripts::entries( $web ), static fn( array $one ): bool => $one['package'] === 'crm-files' ), 'name' ) === [ 'crm-files.css', 'crm-files.js', 'crm-files-settings.js' ] );

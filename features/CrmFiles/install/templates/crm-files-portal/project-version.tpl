@@ -1,0 +1,1 @@
+<li class="crm-fp__version"><a class="crm-fp__version-link" href="[[href]]" data-fp-file="[[id]]"[[current]]>[[label]]</a><time class="crm-fp__date" datetime="[[created]]">[[date]]</time>[[gone]]</li>

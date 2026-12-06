@@ -655,7 +655,7 @@ namespace Nino\Modules\CrmFiles {
 		}
 
 		/**
-		 *	PAGE, answered where the portal is on: the page of the project's files with the file named in its query - the address the portal writes for it (Projects::address()) - or, for a file of the upload folder of a client, the page of the uploads. Nothing
+		 *	PAGE, answered where the portal is on: the tab of the page of the project that the kind of the file belongs to (Tabs::kind()) with the file named in its query - the address the portal writes for it (Projects::address()) - or, for a file of the upload folder of a client, the page of the uploads. Nothing
 		 *	is said for a file of no project and no upload folder, and nothing where the portal has no route for the page: the link then has no page (409 crm_files_page). The listener is a method of this package, which is on
 		 *
 		 *	@param		array 		&$appData
@@ -676,7 +676,7 @@ namespace Nino\Modules\CrmFiles {
 				$page = $base === '' ? '' : $base. '?file='. $id;
 			}
 			elseif( is_string( $asked['project'] ?? null ) === true && $asked['project'] !== '' ) {
-				$base = \Nino\Modules\CrmPortal\Projects::address( $appData, $asked['project'], 'files' );
+				$base = \Nino\Modules\CrmPortal\Projects::address( $appData, $asked['project'], Tabs::kind( $asked['file'] ) );
 				$page = $base === '' ? '' : $base. '&file='. $id;
 			}
 
