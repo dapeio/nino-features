@@ -13,7 +13,7 @@ namespace Nino\Modules\ThemeLab {
 	/**
 	 *	Nino							A compact filesystembased php framework
 	 *	ThemeLab\Block		The actions of the area Blocks of the panel of the lab: the list of the blocks of the working theme, making one, the sheet of the editor of the Builder that one of them is - its
-	 *										preview, its save and the three questions the editor asks of its host - renaming and removing one. Every action asks for the right of the panel and for a website that is a theme
+	 *										preview, its save and the three questions the editor asks of its host - renaming and removing one, and the variants of a block: making, renaming, ordering and removing them. Every action asks for the right of the panel and for a website that is a theme
 	 *										website. A block is written by Theme (Theme::write(), Theme::change()) into blocks/<key>/ of the working theme and nowhere else, on the stamp the screen read; the pictures a person
 	 *										chose for a place come from the Builder's Staged, which keeps them for the session and the block they were for
 	 *
@@ -42,6 +42,10 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/block-keys'			=> [ self::class, 'apiKeys' ],
 				'theme-lab/block-rename'		=> [ self::class, 'apiRename' ],
 				'theme-lab/block-remove'		=> [ self::class, 'apiRemove' ],
+				'theme-lab/variant-make'		=> [ self::class, 'apiVariantMake' ],
+				'theme-lab/variant-rename'	=> [ self::class, 'apiVariantRename' ],
+				'theme-lab/variant-order'		=> [ self::class, 'apiVariantOrder' ],
+				'theme-lab/variant-remove'	=> [ self::class, 'apiVariantRemove' ],
 			];
 		}
 
@@ -62,6 +66,10 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/block-save'		=> 'Save block "'. $key. '" of the working theme',
 				'theme-lab/block-rename'	=> 'Rename block "'. $key. '" of the working theme to "'. \Nino\Admin\Admin::postString( $data, 'to' ). '"',
 				'theme-lab/block-remove'	=> 'Remove block "'. $key. '" from the working theme',
+				'theme-lab/variant-make'	=> 'Make variant "'. Sheet::keyOf( self::_first( $data['label'] ?? '' ), Sheet::VARIANT ). '" of block "'. $key. '"',
+				'theme-lab/variant-rename'	=> 'Rename variant "'. \Nino\Admin\Admin::postString( $data, 'variant' ). '" of block "'. $key. '"',
+				'theme-lab/variant-order'	=> 'Order the variants of block "'. $key. '"',
+				'theme-lab/variant-remove'	=> 'Remove variant "'. \Nino\Admin\Admin::postString( $data, 'variant' ). '" of block "'. $key. '"',
 				default										=> '',
 			};
 		}
@@ -172,6 +180,35 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
+		 *	The form of a block a request is about: '' for block.tpl, else a variant the block has. A variant whose template needs a feature that is off is no sheet: it is greyed in the list
+		 *
+		 *	@param		bool			$sheet				Whether the request works on the template - a feature that is off refuses it
+		 *
+		 *	@return 	string|null								null after the answer
+		 */
+		private static function _form( array &$appData, array &$request, string $key, bool $sheet = true ): ?string {
+
+			$name = \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'variant' );
+
+			if( $name === '' )
+				return '';
+
+			$variant = \Nino\Blocks::all( $appData )[$key]['variants'][$name] ?? null;
+
+			if( is_array( $variant ) === false ) {
+				self::_fail( $request, 404, 'the block has no such variant', 'theme-lab_block_variant_unknown', [ self::_shown( $name, 40 ) ], 'variant' );
+				return null;
+			}
+
+			if( $sheet === true && ( $variant['missing'] ?? [] ) !== [] ) {
+				self::_fail( $request, 409, 'the template needs a feature that is off', 'theme-lab_block_variant_off', [ $name, implode( ', ', array_map( 'strval', (array) $variant['missing'] ) ) ], 'variant' );
+				return null;
+			}
+
+			return $name;
+		}
+
+		/**
 		 *	The side a block of the working theme is of: the kernel's word for it
 		 */
 		private static function _side( array &$appData, string $key ): string {
@@ -186,10 +223,11 @@ namespace Nino\Modules\ThemeLab {
 		 *
 		 *	@param		mixed			$given				language => name, or one name for each language
 		 *	@param		string		$work					The language the form was in
+		 *	@param		string		$code					The code of the refusal
 		 *
 		 *	@return 	array|null								locale => name; null after the answer
 		 */
-		private static function _names( array &$appData, array &$request, mixed $given, string $field, string $work ): ?array {
+		private static function _names( array &$appData, array &$request, mixed $given, string $field, string $work, string $code = 'theme-lab_block_name' ): ?array {
 
 			$locales = array_values( array_unique( array_merge( [ \Nino\Blocks::FALLBACK ], \Nino\Locales::getTextLocales( $appData ) ) ) );
 			$names = [];
@@ -205,7 +243,7 @@ namespace Nino\Modules\ThemeLab {
 				$name = $name === '' ? $main : $name;
 
 				if( $name === '' || mb_strlen( $name ) > \Nino\Blocks::MAX_NAME || preg_match( self::UNSAFE, $name ) === 1 ) {
-					self::_fail( $request, 400, 'the name is none', 'theme-lab_block_name', [ \Nino\Blocks::MAX_NAME ], $field );
+					self::_fail( $request, 400, 'the name is none', $code, [ \Nino\Blocks::MAX_NAME ], $field );
 					return null;
 				}
 
@@ -337,9 +375,16 @@ namespace Nino\Modules\ThemeLab {
 		/**
 		 *	What a screen of the area reads anew after a change: the stamp, the list, the finder
 		 *
+		 *	@param		bool			$written			Whether a block was written in this request: what the kernel kept of the blocks is dropped then. The kernel takes a file for the one it read where its
+		 *																	second and its size are the same, and block.json written twice in a second with as many bytes - two variants that change places - is that (measured: the list
+		 *																	of the answer kept the order of the first write); the next read makes the file of the cache anew
+		 *
 		 *	@return 	array
 		 */
-		private static function _screen( array &$appData ): array {
+		private static function _screen( array &$appData, bool $written = false ): array {
+
+			if( $written === true )
+				@unlink( \Nino\Filesystem::path( $appData, \Nino\Blocks::CACHE ) );
 
 			unset( $appData['./nino/blocks/state'] );
 
@@ -442,7 +487,7 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			\Nino\Http::ok( $request, [ 'key' => $key, 'hides' => array_values( $held['features'] ) ] + self::_screen( $appData ) );
+			\Nino\Http::ok( $request, [ 'key' => $key, 'hides' => array_values( $held['features'] ) ] + self::_screen( $appData, true ) );
 		}
 
 		// --- the editor ---------------------------------------------------------------------------------------------------------
@@ -466,12 +511,13 @@ namespace Nino\Modules\ThemeLab {
 				return;
 
 			$key = self::_own( $appData, $request, \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'key' ) );
-			$shell = $key === null ? null : self::_shell( $appData, $request, $locale );
+			$variant = $key === null ? null : self::_form( $appData, $request, $key );
+			$shell = $variant === null ? null : self::_shell( $appData, $request, $locale );
 
-			if( $key === null || $shell === null )
+			if( $key === null || $variant === null || $shell === null )
 				return;
 
-			self::_answer( $appData, $request, $key, $shell, $locale, [] );
+			self::_answer( $appData, $request, $key, $shell, $locale, $variant, [] );
 		}
 
 		/**
@@ -492,21 +538,22 @@ namespace Nino\Modules\ThemeLab {
 		/**
 		 *	The answer of an open and of a save: the sheet as the files of the block make it
 		 *
+		 *	@param		string		$variant			The template the sheet is: '' for block.tpl
 		 *	@param		array			$more					What the answer says besides the sheet
 		 */
-		private static function _answer( array &$appData, array &$request, string $key, array $shell, string $locale, array $more ): void {
+		private static function _answer( array &$appData, array &$request, string $key, array $shell, string $locale, string $variant, array $more ): void {
 
 			unset( $appData['./nino/blocks/state'] );
 
 			$side = self::_side( $appData, $key );
-			$block = Sheet::block( $appData, $key, $side );
+			$block = Sheet::block( $appData, $key, $side, $variant );
 
 			if( $block === null ) {
 				self::_fail( $request, 404, 'the working theme has no such block', 'theme-lab_block_unknown', [], 'key' );
 				return;
 			}
 
-			$draft = Sheet::draft( $appData, $block, $shell, $locale, $key, $side );
+			$draft = Sheet::draft( $appData, $block, $shell, $locale, $key, $side, $variant );
 
 			\Nino\Http::ok( $request, $more + [ 'key' => $key, 'side' => $side, 'stamp' => Theme::stamp( $appData ), 'name' => $draft['details']['names'] ] + $draft );
 		}
@@ -516,10 +563,11 @@ namespace Nino\Modules\ThemeLab {
 		 *	that a block may not hold and no source that is not the block's
 		 *
 		 *	@param		string		$key					The block the sheet was opened from
+		 *	@param		string		$variant			The template the sheet is: '' for block.tpl
 		 *
 		 *	@return 	array|null								[ 'nodes', 'at', 'registry', 'template', 'shell', 'side' ]; null after the answer
 		 */
-		private static function _sheet( array &$appData, array &$request, string $key, string $locale ): ?array {
+		private static function _sheet( array &$appData, array &$request, string $key, string $locale, string $variant ): ?array {
 
 			$data = \Nino\Admin\Admin::postData();
 			$canonical = Tree::canonical( $appData, $data['tree'] ?? null );
@@ -537,7 +585,7 @@ namespace Nino\Modules\ThemeLab {
 			}
 
 			$registry = \Nino\Components::components( $appData );
-			$block = Library::block( $appData, $key, '', $side );
+			$block = Library::block( $appData, $key, $variant, $side );
 
 			if( $block === null ) {
 				self::_fail( $request, 404, 'the working theme has no such block', 'theme-lab_block_unknown', [], 'key' );
@@ -570,7 +618,8 @@ namespace Nino\Modules\ThemeLab {
 			$locale = self::_locale( $appData, $request );
 			$data = \Nino\Admin\Admin::postData();
 			$key = $locale === null ? null : self::_own( $appData, $request, \Nino\Admin\Admin::postString( $data, 'key' ) );
-			$sheet = $key === null ? null : self::_sheet( $appData, $request, $key, $locale );
+			$variant = $key === null ? null : self::_form( $appData, $request, $key );
+			$sheet = $variant === null ? null : self::_sheet( $appData, $request, $key, $locale, $variant );
 
 			if( $sheet === null )
 				return;
@@ -609,7 +658,7 @@ namespace Nino\Modules\ThemeLab {
 			// A place that the saved block has a picture of its own for shows that picture - made the way the tile makes it - and a place whose own picture the draft takes away, or that has
 			// none, the placeholder of the kernel
 			$away = is_array( $data['taken'] ?? null ) === true ? array_filter( $data['taken'], 'is_string' ) : [];
-			$block = $wanted === [] ? null : Library::block( $appData, $key, '', $sheet['side'] );
+			$block = $wanted === [] ? null : Library::block( $appData, $key, $variant, $sheet['side'] );
 			$slots = [];
 
 			if( $block !== null ) {
@@ -833,8 +882,10 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	Save the sheet of a block into the working theme. The block.json of the file keeps what the sheet does not touch: its source, its label and its variants; the rank and the places
-		 *	of the pictures are the details' where the request brings them. A request with no tree changes the details alone: the names, the descriptions, the category and the rank.
+		 *	Save the sheet of a block into the working theme: the template of one form, block.tpl or the variant the request names (variant). The block.json of the file keeps what the sheet does
+		 *	not touch: its source, its label and its variants; the rank and the places of the pictures are the details' where the request brings them. The words and the places of the pictures
+		 *	belong to the block, and the templates of its forms share them: the sheet's words are the block's for what the template reads, and what only another template reads stays as the
+		 *	block has it (Sheet::united()). A request with no tree changes the details alone: the names, the descriptions, the category and the rank.
 		 *	Where a picture was chosen for a place (own: place => the name of a staged file) it becomes the picture of the place, and '' takes it away. Soft, on the stamp the sheet was opened
 		 *	with, or whatever the stamp is where the request says force; written by Theme and by nothing else
 		 *
@@ -857,6 +908,10 @@ namespace Nino\Modules\ThemeLab {
 
 			$forced = ( $data['force'] ?? false ) === true;
 			$base = is_string( $data['base'] ?? null ) === true ? $data['base'] : ( is_string( $data['stamp'] ?? null ) === true ? $data['stamp'] : '' );
+			$variant = self::_form( $appData, $request, $key );
+
+			if( $variant === null )
+				return;
 
 			// Another session changed the working theme since the sheet was opened: it is not written over unless force says so
 			if( $forced === false && $base !== Theme::stamp( $appData ) ) {
@@ -898,8 +953,8 @@ namespace Nino\Modules\ThemeLab {
 			}
 			else {
 
-				$sheet = self::_sheet( $appData, $request, $key, $locale );
-				$block = Library::block( $appData, $key, '', self::_side( $appData, $key ) );
+				$sheet = self::_sheet( $appData, $request, $key, $locale, $variant );
+				$block = Library::block( $appData, $key, $variant, self::_side( $appData, $key ) );
 
 				if( $sheet === null || $block === null )
 					return;
@@ -909,8 +964,15 @@ namespace Nino\Modules\ThemeLab {
 				if( $made === null )
 					return;
 
+				// The words and the places of the pictures the other templates of the block read stay: a variant that does not read a place does not take it away from the block
+				$united = Sheet::united( $appData, $key, $variant, $old, $made['parts'] );
 				$meta = json_decode( (string) $made['parts']['json'], true );
 				$meta['rank'] = $details['rank'];
+
+				if( $united['images'] === [] )
+					unset( $meta['images'] );
+				else
+					$meta['images'] = $united['images'];
 
 				foreach( $meta['images'] ?? [] as $name => $image )
 					if( isset( $details['images'][$name] ) === true )
@@ -924,10 +986,10 @@ namespace Nino\Modules\ThemeLab {
 				// The pictures the block has of its own stay, for the slots that are still there: a save does not take them away
 				$parts = [
 					'json'				=> json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n",
-					'tpl'					=> $made['parts']['tpl'],
-					'texts'				=> $made['parts']['texts'],
+					'tpl'					=> $variant === '' ? $made['parts']['tpl'] : $old['tpl'],
+					'texts'				=> $united['texts'],
 					'pictures'		=> array_filter( $old['pictures'], static fn( string $file ): bool => isset( $meta['images'][(string) preg_replace( '/\.[a-z]+$/D', '', $file )] ), ARRAY_FILTER_USE_KEY ),
-					'variants'		=> $old['variants'],
+					'variants'		=> $variant === '' ? $old['variants'] : array_replace( $old['variants'], [ $variant => $made['parts']['tpl'] ] ),
 				];
 				$chosen = is_array( $data['own'] ?? null ) === true ? $data['own'] : [];
 			}
@@ -983,7 +1045,7 @@ namespace Nino\Modules\ThemeLab {
 				if( is_string( $token ) === true && preg_match( Staged::TOKEN, $token ) === 1 )
 					Staged::letGo( $appData, $token );
 
-			self::_answer( $appData, $request, $key, $shell, $locale, [ 'saved' => true, 'changed' => $done['written'] !== [] || $done['removed'] !== [], 'filled' => (array) ( $made['filled'] ?? [] ) ] + self::_screen( $appData ) );
+			self::_answer( $appData, $request, $key, $shell, $locale, $variant, [ 'saved' => true, 'changed' => $done['written'] !== [] || $done['removed'] !== [], 'filled' => (array) ( $made['filled'] ?? [] ) ] + self::_screen( $appData, true ) );
 		}
 
 		/**
@@ -1142,7 +1204,7 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			\Nino\Http::ok( $request, [ 'key' => $to, 'from' => $key ] + self::_screen( $appData ) );
+			\Nino\Http::ok( $request, [ 'key' => $to, 'from' => $key ] + self::_screen( $appData, true ) );
 		}
 
 		/**
@@ -1201,7 +1263,330 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			\Nino\Http::ok( $request, [ 'hard' => $hard, 'state' => $done['state'], 'maintenance' => $done['maintenance'], 'removed' => self::_shown( $key, 40 ), 'mode' => Theme\Admin::mode( $appData ) ] + self::_screen( $appData ) );
+			\Nino\Http::ok( $request, [ 'hard' => $hard, 'state' => $done['state'], 'maintenance' => $done['maintenance'], 'removed' => self::_shown( $key, 40 ), 'mode' => Theme\Admin::mode( $appData ) ] + self::_screen( $appData, true ) );
+		}
+
+		// --- the variants -------------------------------------------------------------------------------------------------------
+
+		/**
+		 *	What the four actions of the variants share: the right, the stamp, the language and the block - one of the working theme that the kernel lists - with its files and its block.json
+		 *
+		 *	@return 	array|null								[ 'stamp', 'locale', 'key', 'old' => Sheet::partsOf(), 'meta' => the map of block.json, 'data' ]; null after the answer
+		 */
+		private static function _variants( array &$appData, array &$request ): ?array {
+
+			if( self::_gate( $appData, $request ) === false )
+				return null;
+
+			$stamp = self::_stamp( $appData, $request );
+			$locale = $stamp === null ? null : self::_locale( $appData, $request );
+			$data = \Nino\Admin\Admin::postData();
+			$key = $locale === null ? null : self::_own( $appData, $request, \Nino\Admin\Admin::postString( $data, 'key' ) );
+
+			if( $key === null )
+				return null;
+
+			$old = Sheet::partsOf( $appData, $key );
+			$meta = json_decode( $old['json'], true );
+
+			if( is_array( $meta ) === false ) {
+				self::_fail( $request, 404, 'the working theme has no such block', 'theme-lab_block_unknown', [], 'key' );
+				return null;
+			}
+
+			return [ 'stamp' => (string) $stamp, 'locale' => (string) $locale, 'key' => $key, 'old' => $old, 'meta' => $meta, 'data' => $data ];
+		}
+
+		/**
+		 *	The write of a change of the variants of a block: block.json and the templates as the parts say, held to the rule of the kernel first - each template is a template like block.tpl, of
+		 *	one root of the side of the block - and written soft on the stamp of the request
+		 *
+		 *	@param		array			$parts				As Sheet::partsOf() has them, changed
+		 *	@param		array			$more					What the answer says besides the screen
+		 */
+		private static function _written( array &$appData, array &$request, array $call, array $parts, array $more ): void {
+
+			if( self::_checked( $appData, $request, $call['key'], $parts ) === false )
+				return;
+
+			$done = Theme::write( $appData, Sheet::files( $appData, $call['key'], $parts ), $call['stamp'] );
+
+			if( $done['problem'] !== null ) {
+				self::_refused( $request, $done['problem'] );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'key' => $call['key'] ] + $more + self::_screen( $appData, true ) );
+		}
+
+		/**
+		 *	The labels a request gives a form, in each language the block has texts in: the working language is required, a language that is left empty has the label of the working one
+		 *
+		 *	@param		mixed			$given
+		 *	@param		string		$field				The field the refusal is for
+		 *
+		 *	@return 	array|null								locale => label; null after the answer
+		 */
+		private static function _labels( array &$appData, array &$request, array $call, mixed $given, string $field ): ?array {
+
+			$names = self::_names( $appData, $request, $given, $field, $call['locale'], 'theme-lab_block_variant_label' );
+
+			return $names === null ? null : self::_filled( $names, array_keys( $call['old']['texts'] ) );
+		}
+
+		/**
+		 *	Make a variant of a block: a template of its own with a label, empty - the root of the side of the block with a row and a column - or as a copy of another template of the block
+		 *	(from: '' is block.tpl, a name is a variant). The key is made of the label. A block has at most as many variants as the kernel takes; the first one gives block.tpl the label it is
+		 *	offered under (form). The texts and the pictures are the block's, so a copy reads the ones its source reads. Soft, on the stamp the screen read
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiVariantMake( array &$appData, array &$request ): void {
+
+			$call = self::_variants( $appData, $request );
+
+			if( $call === null )
+				return;
+
+			$data = $call['data'];
+			$meta = $call['meta'];
+			$old = $call['old'];
+			$variants = is_array( $meta['variants'] ?? null ) === true ? $meta['variants'] : [];
+
+			if( count( $variants ) >= \Nino\Blocks::MAX_VARIANTS ) {
+				self::_fail( $request, 409, 'the block has the most variants it may have', 'theme-lab_block_variant_most', [ \Nino\Blocks::MAX_VARIANTS ], 'label' );
+				return;
+			}
+
+			$labels = self::_labels( $appData, $request, $call, $data['label'] ?? '', 'label' );
+			$form = $labels === null || array_key_exists( 'label', $meta ) === true ? [] : self::_labels( $appData, $request, $call, $data['form'] ?? '', 'form' );
+
+			if( $labels === null || $form === null )
+				return;
+
+			$name = Sheet::keyOf( $labels[$call['locale']] ?? (string) reset( $labels ), Sheet::VARIANT );
+
+			if( $name === '' ) {
+				self::_fail( $request, 400, 'the label makes no key', 'theme-lab_block_variant_key', [], 'label' );
+				return;
+			}
+
+			if( isset( $variants[$name] ) === true ) {
+				self::_fail( $request, 409, 'the block has a variant of that key', 'theme-lab_block_variant_taken', [ $name ], 'label' );
+				return;
+			}
+
+			$side = self::_side( $appData, $call['key'] );
+			$source = null;
+
+			if( array_key_exists( 'from', $data ) === true && is_string( $data['from'] ) === true ) {
+
+				$source = $data['from'] === '' ? $old['tpl'] : ( $old['variants'][$data['from']] ?? null );
+
+				if( $source === null ) {
+					self::_fail( $request, 404, 'the block has no such template', 'theme-lab_block_variant_unknown', [ self::_shown( $data['from'], 40 ) ], 'from' );
+					return;
+				}
+			}
+
+			$meta['variants'] = $variants + [ $name => [ 'label' => $labels ] ];
+
+			if( array_key_exists( 'label', $meta ) === false )
+				$meta['label'] = $form;
+
+			$parts = [ 'json' => json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n" ] + $old;
+			$parts['variants'][$name] = $source ?? Sheet::template( $appData, Sheet::idOf( $appData, $old['tpl'] ), $side );
+
+			self::_written( $appData, $request, $call, $parts, [ 'variant' => $name ] );
+		}
+
+		/**
+		 *	Give a variant another label, another key, or both; block.tpl (variant '') has a label and no key. The key is the mark a page carries (variant="<name>"): a variant that a template
+		 *	names, or that nobody can say is not named, keeps its key (theme-lab_block_variant_used); its label can always be changed. Soft, on the stamp the screen read
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiVariantRename( array &$appData, array &$request ): void {
+
+			$call = self::_variants( $appData, $request );
+			$form = $call === null ? null : self::_form( $appData, $request, $call['key'], false );
+
+			if( $call === null || $form === null )
+				return;
+
+			$data = $call['data'];
+			$meta = $call['meta'];
+			$old = $call['old'];
+			$variants = is_array( $meta['variants'] ?? null ) === true ? $meta['variants'] : [];
+
+			if( $form === '' && $variants === [] ) {
+				self::_fail( $request, 404, 'the block has no such variant', 'theme-lab_block_variant_unknown', [ '' ], 'variant' );
+				return;
+			}
+
+			$to = is_string( $data['to'] ?? null ) === true ? $data['to'] : $form;
+			$labels = array_key_exists( 'label', $data ) === true ? self::_labels( $appData, $request, $call, $data['label'], 'label' ) : [];
+
+			if( $labels === null )
+				return;
+
+			if( $to !== $form ) {
+
+				if( $form === '' || $to === '' || strlen( $to ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $to ) !== 1 ) {
+					self::_fail( $request, 400, 'the key is none', 'theme-lab_block_variant_key', [], 'to' );
+					return;
+				}
+
+				if( isset( $variants[$to] ) === true ) {
+					self::_fail( $request, 409, 'the block has a variant of that key', 'theme-lab_block_variant_taken', [ $to ], 'to' );
+					return;
+				}
+
+				// The marks of the pages hold the key; the change of it is not followed by them
+				$used = Feature::formUsed( $appData, $call['key'], $form );
+
+				if( $used === null || Feature::tally( $used ) > 0 ) {
+
+					self::_fail( $request, 409, 'the variant is named by templates', 'theme-lab_block_variant_used', [ $form, $used === null ? 0 : Feature::tally( $used ) ], 'to' );
+					$request['/nino/http/response']['body'] += [ 'used' => $used ];
+
+					return;
+				}
+			}
+
+			$parts = $old;
+
+			if( $form === '' ) {
+
+				if( $labels !== [] )
+					$meta['label'] = $labels;
+			}
+			else {
+
+				$renamed = [];
+
+				foreach( $variants as $name => $variant )
+					$renamed[$name === $form ? $to : $name] = $name === $form && $labels !== [] ? [ 'label' => $labels ] : $variant;
+
+				$meta['variants'] = $renamed;
+
+				if( $to !== $form ) {
+					$parts['variants'] = [];
+
+					foreach( $old['variants'] as $name => $source )
+						$parts['variants'][$name === $form ? $to : $name] = $source;
+				}
+			}
+
+			$parts['json'] = json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n";
+
+			self::_written( $appData, $request, $call, $parts, [ 'variant' => $to, 'from' => $form ] );
+		}
+
+		/**
+		 *	Put the variants of a block in an order: the list names every variant of the block once. The order of block.json is the order a person who puts the block in is offered them in,
+		 *	after block.tpl. Soft, on the stamp the screen read
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiVariantOrder( array &$appData, array &$request ): void {
+
+			$call = self::_variants( $appData, $request );
+
+			if( $call === null )
+				return;
+
+			$meta = $call['meta'];
+			$variants = is_array( $meta['variants'] ?? null ) === true ? $meta['variants'] : [];
+			$order = is_array( $call['data']['order'] ?? null ) === true ? array_values( $call['data']['order'] ) : [];
+			$names = array_keys( $variants );
+
+			if( count( array_filter( $order, 'is_string' ) ) !== count( $order ) || count( $order ) !== count( $names ) || count( array_unique( $order ) ) !== count( $names ) || array_diff( $names, $order ) !== [] ) {
+				self::_fail( $request, 400, 'the order names the variants of the block once each', 'theme-lab_block_variant_order', [], 'order' );
+				return;
+			}
+
+			$meta['variants'] = [];
+
+			foreach( $order as $name )
+				$meta['variants'][$name] = $variants[$name];
+
+			self::_written( $appData, $request, $call, [ 'json' => json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n" ] + $call['old'], [] );
+		}
+
+		/**
+		 *	Take a variant away from a block: its template, and the words and the places of pictures that no other template of the block reads. Soft where no template names the variant; a
+		 *	hard change - the state first (Theme::change(), the occasion remove-variant) - where one does or nobody can say, which the request has to say it knows (hard, else
+		 *	theme-lab_block_variant_used with what names it). The pages that name it stay as they are: the block bar of the Builder says that the variant is not one of the block's. The
+		 *	website goes into the maintenance mode for a hard change where the request asks and the account may
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiVariantRemove( array &$appData, array &$request ): void {
+
+			$call = self::_variants( $appData, $request );
+			$variant = $call === null ? null : self::_form( $appData, $request, $call['key'], false );
+
+			if( $call === null || $variant === null )
+				return;
+
+			if( $variant === '' ) {
+				self::_fail( $request, 404, 'the block has no such variant', 'theme-lab_block_variant_unknown', [ '' ], 'variant' );
+				return;
+			}
+
+			$data = $call['data'];
+			$key = $call['key'];
+			$used = Feature::formUsed( $appData, $key, $variant );
+			$hard = $used === null || Feature::tally( $used ) > 0;
+			$maintenance = ( $data['maintenance'] ?? false ) === true;
+
+			if( $hard === true && ( $data['hard'] ?? false ) !== true ) {
+
+				self::_fail( $request, 409, 'the variant is named by templates', 'theme-lab_block_variant_used', [ $variant, $used === null ? 0 : Feature::tally( $used ) ] );
+				$request['/nino/http/response']['body'] += [ 'used' => $used ];
+
+				return;
+			}
+
+			// The tick reaches what another right guards: the maintenance mode
+			if( $hard === true && $maintenance === true && Theme::maintenanceMay( $appData ) === false ) {
+				self::_fail( $request, 403, 'not allowed', 'not_allowed' );
+				return;
+			}
+
+			$parts = Sheet::without( $appData, $key, $variant, $call['old'] );
+
+			if( self::_checked( $appData, $request, $key, $parts ) === false )
+				return;
+
+			$files = Sheet::files( $appData, $key, $parts );
+			$done = $hard === true ? Theme::change( $appData, $files, $call['stamp'], 'remove-variant', $key. '/'. $variant, $maintenance ) : Theme::write( $appData, $files, $call['stamp'] ) + [ 'state' => '', 'maintenance' => null ];
+
+			if( $done['problem'] !== null ) {
+
+				$actor = \Nino\Auth::getCurrentUser( $appData );
+
+				if( $done['state'] !== '' && $actor !== false )
+					\Nino\Admin\Admin::record( $appData, $actor['mail'], 'Remove variant "'. $variant. '" of block "'. $key. '" failed: '. Theme::why( $done['problem'] ) );
+
+				self::_refused( $request, $done['problem'], [ 'state' => $done['state'], 'mode' => Theme\Admin::mode( $appData ) ] );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'key' => $key, 'hard' => $hard, 'state' => $done['state'], 'maintenance' => $done['maintenance'], 'removed' => self::_shown( $variant, 40 ), 'mode' => Theme\Admin::mode( $appData ) ] + self::_screen( $appData, true ) );
 		}
 	}
 }

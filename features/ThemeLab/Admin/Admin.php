@@ -60,6 +60,11 @@ namespace Nino\Modules\ThemeLab {
 	 *										names it, and theme-lab/block-remove takes it away: soft where no template names it, a hard change (the state first, the occasion remove-block) where one does or nobody can say.
 	 *										Every one writes through Theme, on the stamp, and asks for the right of the panel
 	 *
+	 *										The variants of a block (Block, theme-lab/variant-*): theme-lab/variant-make makes one - empty or as a copy of another template of the block, at most as many as the kernel takes -,
+	 *										-rename gives it another label and, where no template names it, another key, -order puts them in the order block.json has them in, and -remove takes one away: soft where no
+	 *										template names it, a hard change (the state first, the occasion remove-variant) where one does or nobody can say. Each template is a sheet of its own: theme-lab/block-open,
+	 *										-preview and -save take the name of the variant, and the texts and the pictures stay the block's. Every one writes through Theme, on the stamp, and asks for the right of the panel
+	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
 	 *	@link							https://github.com/dapeio/nino
@@ -110,7 +115,7 @@ namespace Nino\Modules\ThemeLab {
 					. ' from the theme "'. \Nino\Admin\Admin::postString( $data, 'key' ). '"';
 			}
 
-			if( str_starts_with( $action, 'theme-lab/block-' ) === true )
+			if( str_starts_with( $action, 'theme-lab/block-' ) === true || str_starts_with( $action, 'theme-lab/variant-' ) === true )
 				return Block::log( $action, $data );
 
 			if( $action === 'theme-lab/remove-part' )

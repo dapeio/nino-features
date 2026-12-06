@@ -239,6 +239,49 @@
 	color: var(--editor-text-secondary);
 }
 
+/* The variants of a block: the forms under its row, block.tpl first, each with its key, what names it and the buttons that work on it */
+#theme-lab-list .theme-lab-block-variants {
+	display: grid;
+	gap: var(--nino-admin-space-2);
+	padding-left: var(--nino-admin-space-3);
+	border-left: 2px solid var(--editor-border);
+}
+
+#theme-lab-list .theme-lab-block-variants-none,
+#theme-lab-list .theme-lab-block-variants-hint,
+#theme-lab-list .theme-lab-block-variants-most,
+#theme-lab-list .theme-lab-block-form-used,
+#theme-lab-list .theme-lab-block-form-state {
+	margin: 0;
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
+#theme-lab-list .theme-lab-block-forms {
+	display: grid;
+	gap: var(--nino-admin-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#theme-lab-list .theme-lab-block-form {
+	display: grid;
+	gap: var(--nino-admin-space-1);
+}
+
+#theme-lab-list .theme-lab-block-form-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--nino-admin-space-2) var(--nino-admin-space-3);
+}
+
+#theme-lab-list .theme-lab-block-form-key {
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
 /* The level of the editor of the Builder beside the lab: it is the screen while a block is edited */
 #theme-lab-sheet {
 	min-height: 0;

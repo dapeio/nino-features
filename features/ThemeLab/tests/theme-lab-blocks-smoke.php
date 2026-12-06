@@ -512,7 +512,7 @@ $inWords = [];
 
 foreach( [ 'en_US', 'de_DE' ] as $locale ) {
 
-	$has = array_values( array_filter( array_keys( $sentences[$locale] ), static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/error/theme-lab_block_' ) === true || $key === '[[/_admin/error/blocks_changed]]' ) );
+	$has = array_values( array_filter( array_keys( $sentences[$locale] ), static fn( string $key ): bool => ( str_starts_with( $key, '[[/_admin/error/theme-lab_block_' ) === true && str_starts_with( $key, '[[/_admin/error/theme-lab_block_variant_' ) === false ) || $key === '[[/_admin/error/blocks_changed]]' ) );
 	$has = array_map( static fn( string $key ): string => substr( $key, strlen( '[[/_admin/error/' ), -2 ), $has );
 	sort( $has );
 	$inWords[$locale] = $has;

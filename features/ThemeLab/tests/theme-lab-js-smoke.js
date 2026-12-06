@@ -2272,6 +2272,310 @@ const BLOCKS = function( extra ) {
 	} )() );
 }
 
+// The variants of a block: the forms under its row, one sheet for each, and the ways to make, rename, order and remove them
+const FORM = function( name, label, missing ) { return { name : name, label : label, labels : label === '' ? {} : { en_US : label, de_DE : label }, missing : missing ?? [] } };
+const PREISE = function( extra, forms, named ) {
+
+	const list = forms ?? [ FORM( '', 'Three' ), FORM( 'vier', 'Four' ), FORM( 'drei-eins', 'Three plus one', [ 'countdown' ] ) ];
+
+	return BLOCKS( Object.assign( {
+		blocks : [ ENTRY( 'preise', 'page', { variants : list.length > 0 ? list.length - 1 : 0, forms : list } ), ENTRY( 'used-one', 'page' ) ],
+		uses : { known : true, looks : {}, bare : {}, blocks : { preise : NAMEDBY( 1, [ 'page-vier' ] ) }, forms : { preise : named ?? { vier : NAMEDBY( 1, [ 'page-vier' ] ) } } },
+	}, extra ?? {} ) );
+};
+const idOf = function( w, id ) { return findAll( w.mount, function( n ) { return n.id === id } )[0] };
+const formRows = function( w ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.form !== undefined } ) };
+
+{
+	// The list: block.tpl first under its label, then each variant with its key and what names it; a form that needs a feature that is off says so and has no Edit
+	const w = world();
+
+	w.open( PREISE(), [ 'blocks' ] );
+
+	const rows = formRows( w );
+	const said = text( w.mount );
+
+	check( 'a block with variants lists its forms in the order of the answer: block.tpl under its label, then the variants', rows.map( function( n ) { return n.dataset.form } ).join() === ',vier,drei-eins' && text( rows[0] ).indexOf( 'Three' ) !== -1 && text( rows[1] ).indexOf( 'Four' ) !== -1 && text( rows[1] ).indexOf( 'vier' ) !== -1 );
+	check( '...what names a variant: the page for the one a page carries, none for the one nothing names', text( rows[1] ).indexOf( w.h.ui.format( T('blocks/used/one'), 'page-vier' ) ) !== -1 && text( rows[2] ).indexOf( T('blocks/used/none') ) !== -1 );
+	check( '...a form that needs a feature that is off says which, and has no Edit; the others have one', text( rows[2] ).indexOf( w.h.ui.format( T('blocks/variants/off'), 'countdown' ) ) !== -1 && idOf( w, 'theme-lab-variant-edit-preise-drei-eins' ) === undefined && idOf( w, 'theme-lab-variant-edit-preise' ) !== undefined && idOf( w, 'theme-lab-variant-edit-preise-vier' ) !== undefined );
+	check( '...block.tpl has Edit and Rename and no Remove and no place to move to; the first variant can go down only, the last one up only, and each variant can be renamed and removed', idOf( w, 'theme-lab-variant-rename-preise' ) !== undefined && idOf( w, 'theme-lab-variant-remove-preise' ) === undefined && idOf( w, 'theme-lab-variant-up-preise' ) === undefined && idOf( w, 'theme-lab-variant-down-preise' ) === undefined
+		&& idOf( w, 'theme-lab-variant-up-preise-vier' ) === undefined && idOf( w, 'theme-lab-variant-down-preise-vier' ) !== undefined && idOf( w, 'theme-lab-variant-up-preise-drei-eins' ) !== undefined && idOf( w, 'theme-lab-variant-down-preise-drei-eins' ) === undefined
+		&& [ 'rename', 'remove' ].every( function( one ) { return idOf( w, 'theme-lab-variant-'+ one +'-preise-vier' ) !== undefined } ) );
+	check( '...each block has Make variant, and a block without variants says so and has it too', idOf( w, 'theme-lab-variant-make-preise' ) !== undefined && idOf( w, 'theme-lab-variant-make-used-one' ) !== undefined && said.indexOf( T('blocks/variants/none') ) !== -1 );
+	check( '...a variant the finder cannot be asked about is not said to be unused', ( function() {
+
+		const x = world();
+
+		x.open( PREISE( { uses : { known : false, looks : {}, bare : {}, blocks : {}, forms : {} } } ), [ 'blocks' ] );
+
+		return text( formRows( x )[1] ).indexOf( T('blocks/used/unknown') ) !== -1 && text( formRows( x )[1] ).indexOf( T('blocks/used/none') ) === -1;
+	} )() );
+
+	const eight = world();
+
+	eight.open( PREISE( {}, [ FORM( '', 'Three' ) ].concat( [ 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h' ].map( function( one ) { return FORM( one, 'Form '+ one ) } ) ) ), [ 'blocks' ] );
+	check( 'a block with eight variants says it has the most and offers no Make variant', text( eight.mount ).indexOf( w.h.ui.format( T('blocks/variants/most'), 8 ) ) !== -1 && idOf( eight, 'theme-lab-variant-make-preise' ) === undefined );
+}
+
+{
+	// Make, the first variant of a block: the label of the variant and the label of block.tpl, and an empty template or a copy of block.tpl to begin with
+	const w = world();
+
+	w.h.Nino.admin.workLocale.current = 'de_DE';
+	w.open( PREISE( {}, [] ), [ 'blocks' ] );
+	fire( idOf( w, 'theme-lab-variant-make-preise' ), 'click' );
+
+	const dialog = w.dialog();
+	const inputs = findAll( dialog, function( n ) { return n.tagName === 'INPUT' } );
+
+	check( 'Make variant on a block without variants asks for the label of the variant and the label block.tpl is offered under, and what to begin with: an empty template or a copy of block.tpl', dialog !== null && inputs.length === 2 && findAll( dialog, function( n ) { return n.tagName === 'OPTION' } ).map( function( n ) { return n.value } ).join() === '-,+' );
+	typeInto( inputs[0], ' Vier Spalten ' );
+	typeInto( inputs[1], 'Drei Spalten' );
+	w.press( T('blocks/variants/make/submit') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/variant-make' } );
+
+	check( 'the answer sends the labels, trimmed, the block, the stamp the screen read and the language of the work - and no template to copy where it is empty', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', locale : 'de_DE', key : 'preise', label : 'Vier Spalten', form : 'Drei Spalten' } ) );
+	w.reply( 'theme-lab/variant-make', 409, { error : 'x', code : 'theme-lab_block_variant_taken', params : [ 'vier-spalten' ], field : 'label' } );
+	check( 'a refusal is said in the dialog, which stays open', w.dialog() !== null && text( w.dialog() ).indexOf( 'vier-spalten' ) !== -1 );
+}
+
+{
+	// The first variant as a copy of block.tpl
+	const w = world();
+
+	w.h.Nino.admin.workLocale.current = 'de_DE';
+	w.open( PREISE( {}, [] ), [ 'blocks' ] );
+	fire( idOf( w, 'theme-lab-variant-make-preise' ), 'click' );
+
+	const inputs = findAll( w.dialog(), function( n ) { return n.tagName === 'INPUT' } );
+
+	typeInto( inputs[0], 'Vier Spalten' );
+	typeInto( inputs[1], 'Drei Spalten' );
+	choose( findAll( w.dialog(), function( n ) { return n.tagName === 'SELECT' } )[0], '+' );
+	w.press( T('blocks/variants/make/submit') );
+	check( 'a copy of block.tpl for the first variant sends the empty from with the label of block.tpl', JSON.stringify( w.requests.find( function( r ) { return r.action === 'theme-lab/variant-make' } )?.payload ) === JSON.stringify( { stamp : 'stamp-1', locale : 'de_DE', key : 'preise', label : 'Vier Spalten', form : 'Drei Spalten', from : '' } ) );
+}
+
+{
+	// Make, where the block has forms: empty or as a copy of block.tpl or of a variant that is not resting; the new variant is made to be worked on - its sheet opens
+	const w = world();
+
+	const sheet = element('div');
+	const known = w.h.doc.getElementById;
+
+	sheet.id = 'theme-lab-sheet';
+	w.h.doc.getElementById = function( id ) { return id === 'theme-lab-sheet' ? sheet : known( id ) };
+	w.h.Nino.admin.builder = { editor : { open : function() { return true }, close : function() {}, state : function() { return { locale : 'en_US', extra : {} } } } };
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.open( PREISE(), [ 'blocks' ] );
+	fire( idOf( w, 'theme-lab-variant-make-preise' ), 'click' );
+
+	const dialog = w.dialog();
+	const options = findAll( dialog, function( n ) { return n.tagName === 'OPTION' } ).map( function( n ) { return n.value } );
+
+	check( 'Make variant on a block with forms asks for the label and what to begin with: an empty template, block.tpl, and each variant that can be read - not the one that rests', findAll( dialog, function( n ) { return n.tagName === 'INPUT' } ).length === 1 && options.join() === '-,+,vier' );
+	typeInto( findAll( dialog, function( n ) { return n.tagName === 'INPUT' } )[0], 'Five' );
+	choose( findAll( dialog, function( n ) { return n.tagName === 'SELECT' } )[0], 'vier' );
+	w.press( T('blocks/variants/make/submit') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/variant-make' } );
+
+	check( 'a copy of a variant sends its name as from', sent !== undefined && sent.payload.from === 'vier' && sent.payload.label === 'Five' && sent.payload.form === undefined );
+	w.reply( 'theme-lab/variant-make', 200, { variant : 'five', key : 'preise' } );
+
+	const asked = w.requests.find( function( r ) { return r.action === 'theme-lab/block-open' } );
+
+	check( 'the answer opens the sheet of the new variant: the address names it and the sheet is asked for with its name', w.h.router.current().parts.join('/') === 'blocks/preise/five' && asked !== undefined && JSON.stringify( asked.payload ) === JSON.stringify( { key : 'preise', locale : 'en_US', variant : 'five' } ) );
+
+	const x = world();
+
+	x.open( PREISE(), [ 'blocks' ] );
+	fire( idOf( x, 'theme-lab-variant-make-preise' ), 'click' );
+	typeInto( findAll( x.dialog(), function( n ) { return n.tagName === 'INPUT' } )[0], 'Six' );
+	choose( findAll( x.dialog(), function( n ) { return n.tagName === 'SELECT' } )[0], '+' );
+	x.press( T('blocks/variants/make/submit') );
+	check( 'a copy of block.tpl sends an empty from, which is block.tpl', x.requests.find( function( r ) { return r.action === 'theme-lab/variant-make' } )?.payload.from === '' );
+
+	const y = world();
+
+	y.open( PREISE(), [ 'blocks' ] );
+	fire( idOf( y, 'theme-lab-variant-make-preise' ), 'click' );
+	typeInto( findAll( y.dialog(), function( n ) { return n.tagName === 'INPUT' } )[0], 'Seven' );
+	y.press( T('blocks/variants/make/submit') );
+	check( 'an empty template sends no from', y.requests.find( function( r ) { return r.action === 'theme-lab/variant-make' } )?.payload.from === undefined );
+}
+
+{
+	// Rename: the label in each language; the key of a variant too, sent only where it is another; block.tpl has a label and no key
+	const w = world();
+
+	w.open( PREISE(), [ 'blocks' ] );
+	fire( idOf( w, 'theme-lab-variant-rename-preise-vier' ), 'click' );
+
+	const keyField = findAll( w.dialog(), function( n ) { return n.tagName === 'INPUT' && n.value === 'vier' } )[0];
+
+	check( 'Rename of a variant has the label in each language and the key', w.dialog() !== null && keyField !== undefined );
+	w.press( T('blocks/variants/rename/submit') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/variant-rename' } );
+
+	check( 'a key that is the same is not sent: the answer has the block, the variant, the labels and the stamp', sent !== undefined && sent.payload.to === undefined && sent.payload.variant === 'vier' && sent.payload.key === 'preise' && sent.payload.stamp === 'stamp-1' && sent.payload.label.en_US === 'Four' );
+	w.reply( 'theme-lab/variant-rename', 409, { error : 'x', code : 'theme-lab_block_variant_used', params : [ 'vier', 1 ], field : 'to' } );
+	check( 'a refusal - a key that a page carries is not changed - is said in the dialog, which stays open', w.dialog() !== null );
+
+	const x = world();
+
+	x.open( PREISE(), [ 'blocks' ] );
+	fire( idOf( x, 'theme-lab-variant-rename-preise-drei-eins' ), 'click' );
+	typeInto( findAll( x.dialog(), function( n ) { return n.tagName === 'INPUT' && n.value === 'drei-eins' } )[0], 'three-one' );
+	x.press( T('blocks/variants/rename/submit') );
+	check( 'a key that is another is sent as to', x.requests.find( function( r ) { return r.action === 'theme-lab/variant-rename' } )?.payload.to === 'three-one' );
+
+	const y = world();
+
+	y.open( PREISE(), [ 'blocks' ] );
+	fire( idOf( y, 'theme-lab-variant-rename-preise' ), 'click' );
+	check( 'block.tpl has no key to change', findAll( y.dialog(), function( n ) { return n.tagName === 'INPUT' && n.value === 'vier' } ).length === 0 );
+	y.press( T('blocks/variants/rename/submit') );
+	check( '...its request names no variant', y.requests.find( function( r ) { return r.action === 'theme-lab/variant-rename' } )?.payload.variant === '' );
+}
+
+{
+	// Order: a step sends the whole list of the variants as it is to be
+	const w = world();
+
+	w.open( PREISE(), [ 'blocks' ] );
+	fire( idOf( w, 'theme-lab-variant-down-preise-vier' ), 'click' );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/variant-order' } );
+
+	check( 'Down on the first variant sends the names with it in the second place, without block.tpl, on the stamp the screen read', sent !== undefined && JSON.stringify( sent.payload.order ) === JSON.stringify( [ 'drei-eins', 'vier' ] ) && sent.payload.key === 'preise' && sent.payload.stamp === 'stamp-1' );
+
+	const x = world();
+
+	x.open( PREISE(), [ 'blocks' ] );
+	fire( idOf( x, 'theme-lab-variant-up-preise-drei-eins' ), 'click' );
+	check( 'Up on the second sends the same list', JSON.stringify( x.requests.find( function( r ) { return r.action === 'theme-lab/variant-order' } )?.payload.order ) === JSON.stringify( [ 'drei-eins', 'vier' ] ) );
+}
+
+{
+	// Remove: a variant no template names is a question of a removal and soft; one a page carries is the hard change, with the pages named, the note that they stay, and the tick
+	const w = world();
+
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.open( PREISE(), [ 'blocks' ] );
+	fire( idOf( w, 'theme-lab-variant-remove-preise-drei-eins' ), 'click' );
+	check( 'Remove on a variant no template names asks the question of a removal and sends nothing', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/variants/remove/message'), 'Three plus one', 'preise' ) ) !== -1 && none( w, 'theme-lab/variant-remove' ) );
+	w.press( T('blocks/variants/remove/yes') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/variant-remove' } );
+
+	check( '...and sends it soft: no hard flag, no tick, the block and the variant', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', locale : 'en_US', key : 'preise', variant : 'drei-eins', hard : false, maintenance : false } ) );
+
+	const x = world();
+
+	x.h.Nino.admin.workLocale.current = 'en_US';
+	x.open( PREISE(), [ 'blocks' ] );
+	fire( idOf( x, 'theme-lab-variant-remove-preise-vier' ), 'click' );
+
+	const asked = x.dialog();
+
+	check( 'Remove on a variant a page carries opens the dialog of the hard change: the variant, the number of templates and their names, that the pages stay; nothing is sent', asked !== null && text( asked ).indexOf( x.h.ui.format( T('blocks/variants/remove/used/one'), 'Four', 1, 'page-vier' ) ) !== -1 && text( asked ).indexOf( T('blocks/variants/remove/pages') ) !== -1 && none( x, 'theme-lab/variant-remove' ) );
+	check( '...and the tick of the maintenance mode, ticked, as the account may switch it', fieldsOf( asked ).ticks.length === 1 && fieldsOf( asked ).ticks[0].checked === true );
+	x.press( T('blocks/variants/remove/yes') );
+	check( 'the answer sends the variant with the hard flag and the tick', JSON.stringify( x.requests.find( function( r ) { return r.action === 'theme-lab/variant-remove' } )?.payload ) === JSON.stringify( { stamp : 'stamp-1', locale : 'en_US', key : 'preise', variant : 'vier', hard : true, maintenance : true } ) );
+
+	const y = world();
+
+	y.open( PREISE( { uses : { known : false, looks : {}, bare : {}, blocks : {}, forms : {} } } ), [ 'blocks' ] );
+	fire( idOf( y, 'theme-lab-variant-remove-preise-vier' ), 'click' );
+	check( 'where nobody answers what the pages name a variant is taken away as a named one: the dialog says it is not known', text( y.dialog() ).indexOf( y.h.ui.format( T('blocks/variants/remove/unknown'), 'Four' ) ) !== -1 );
+	y.press( T('blocks/variants/remove/yes') );
+	check( '...and the request is hard', y.requests.find( function( r ) { return r.action === 'theme-lab/variant-remove' } )?.payload.hard === true );
+}
+
+{
+	// Each form is a sheet of its own: the address names the variant, the request names it, and the adapter of the editor carries it into every request of the sheet
+	const w = world();
+	const sheet = element('div');
+	const known = w.h.doc.getElementById;
+	const opened = [];
+	const state = { locale : 'en_US', extra : {} };
+
+	sheet.id = 'theme-lab-sheet';
+	w.h.doc.getElementById = function( id ) { return id === 'theme-lab-sheet' ? sheet : known( id ) };
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.h.Nino.admin.builder = { editor : { open : function( adapter, response ) { opened.push( { adapter : adapter, response : response } ); return true }, close : function() {}, state : function() { return state } } };
+	w.open( PREISE(), [ 'blocks' ] );
+	fire( idOf( w, 'theme-lab-variant-edit-preise-vier' ), 'click' );
+
+	const asked = w.requests.find( function( r ) { return r.action === 'theme-lab/block-open' } );
+
+	check( 'Edit on a variant asks for the sheet of that form and the address names it', asked !== undefined && JSON.stringify( asked.payload ) === JSON.stringify( { key : 'preise', locale : 'en_US', variant : 'vier' } ) && w.h.router.current().parts.join('/') === 'blocks/preise/vier' );
+	w.reply( 'theme-lab/block-open', 200, { key : 'preise', side : 'page', stamp : 'stamp-1', name : { en_US : 'Prices' }, template : 'page-home', contentLocale : 'en_US', form : 'vier', taken : [ 'five', 'six' ], tree : [] } );
+
+	const adapter = opened[0]?.adapter;
+
+	check( 'the sheet of a variant has its own title and code: the name of the block and the label of the form, the key of the block and the variant', adapter !== undefined && adapter.name === w.h.ui.format( T('blocks/variants/sheet'), 'Prices', 'Four' ) && adapter.code === 'preise/vier' );
+	check( '...every request of the sheet names the form: a save is block-save with the variant', ( function() {
+
+		adapter.call( 'save', Object.assign( adapter.base(), { base : 'stamp-1' } ), function() {} );
+
+		const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/block-save' } );
+
+		return sent !== undefined && sent.payload.key === 'preise' && sent.payload.variant === 'vier' && sent.payload.base === 'stamp-1';
+	} )() );
+	check( '...the address of the sheet is the one of its form: a step of the editor keeps the variant in it', ( function() {
+
+		w.h.router.go( 'theme-lab', [ 'blocks' ] );
+		adapter.set();
+
+		return w.h.router.current().parts.join('/') === 'blocks/preise/vier';
+	} )() );
+	check( '...the editor is told the names the block\'s other templates read, and the answer of a save tells it the names as they are then', ( function() {
+
+		const before = adapter.taken().join();
+
+		adapter.took( { taken : [ 'one', 'two' ] } );
+
+		return before === 'five,six' && adapter.taken().join() === 'one,two';
+	} )() );
+	check( '...and the sheet is the same one when it is asked for anew', ( function() {
+
+		const before = w.requests.length;
+
+		adapter.reload();
+
+		const asked = w.requests.slice( before ).find( function( r ) { return r.action === 'theme-lab/block-open' } );
+
+		return asked !== undefined && asked.payload.variant === 'vier';
+	} )() );
+
+	const x = world();
+	const first = [];
+	const knownX = x.h.doc.getElementById;
+
+	x.h.doc.getElementById = function( id ) { return id === 'theme-lab-sheet' ? sheet : knownX( id ) };
+	x.h.Nino.admin.workLocale.current = 'en_US';
+	x.h.Nino.admin.builder = { editor : { open : function( adapter, response ) { first.push( adapter ); return true }, close : function() {}, state : function() { return state } } };
+	x.open( PREISE(), [ 'blocks' ] );
+	fire( idOf( x, 'theme-lab-variant-edit-preise' ), 'click' );
+	check( 'Edit on block.tpl asks as it always did, with no form in the request', JSON.stringify( x.requests.find( function( r ) { return r.action === 'theme-lab/block-open' } )?.payload ) === JSON.stringify( { key : 'preise', locale : 'en_US' } ) && x.h.router.current().parts.join('/') === 'blocks/preise' );
+	x.reply( 'theme-lab/block-open', 200, { key : 'preise', side : 'page', stamp : 'stamp-1', name : { en_US : 'Prices' }, template : 'page-home', contentLocale : 'en_US', form : '', tree : [] } );
+	check( '...and its adapter names no form: the code is the key, and the requests of the sheet carry none', first[0] !== undefined && first[0].code === 'preise' && first[0].name === 'Prices' && first[0].base().variant === undefined );
+}
+
+{
+	// A draft that stands waits first for the dialogs of the variants too
+	const w = world();
+
+	w.open( PREISE(), [ 'blocks' ] );
+	w.h.admin['theme-lab'].model.state.files['theme.css'] = 'x { }';
+	[ 'theme-lab-variant-make-preise', 'theme-lab-variant-rename-preise-vier', 'theme-lab-variant-remove-preise-vier', 'theme-lab-variant-down-preise-vier', 'theme-lab-variant-edit-preise-vier' ].forEach( function( id ) { fire( idOf( w, id ), 'click' ) } );
+	check( 'where a draft stands the area says to wait: no dialog, no request of the variants', w.dialog() === null && none( w, 'theme-lab/variant-make' ) && none( w, 'theme-lab/variant-order' ) && none( w, 'theme-lab/variant-remove' ) && none( w, 'theme-lab/block-open' ) );
+}
+
 {
 	// A draft that stands waits first: no dialog of the area is opened over unsaved input
 	const w = world();

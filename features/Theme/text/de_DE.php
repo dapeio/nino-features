@@ -57,6 +57,7 @@ return [
 	'[[/_admin/theme/occasion/restore]]'	=> 'Vor dem Wiederherstellen des Standes vom %s',
 	'[[/_admin/theme/occasion/remove-look]]'	=> 'Vor dem Entfernen des Stils %s',
 	'[[/_admin/theme/occasion/remove-block]]'	=> 'Vor dem Entfernen des Blocks %s',
+	'[[/_admin/theme/occasion/remove-variant]]'	=> 'Vor dem Entfernen der Variante %s',
 	'[[/_admin/theme/occasion/remove-part]]'	=> 'Vor dem Entfernen des Teils %s',
 	'[[/_admin/theme/occasion/take-part]]'	=> 'Vor dem Übernehmen des Teils %s aus einem anderen Theme',
 	'[[/_admin/theme/state/design-only]]'	=> 'Nur Farben, Schriften und Größen, kein Theme',

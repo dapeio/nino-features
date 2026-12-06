@@ -737,6 +737,24 @@ check( 'C. a component that is put in stands behind the last piece the container
 		&& list.some( function( node ) { return node.n === 'spacer' && node.s === '' } ) === true && list.filter( function( node ) { return node.n !== undefined } ).length === 4;
 } )() );
 
+check( 'C. a sheet that is one template of a block is told the names its block\'s other templates read: a new source of it is called by none of them, whatever the sheet itself holds', ( function() {
+	extended();
+
+	const before = S.adapter.taken;
+
+	S.adapter.taken = function() { return [ 'title-2', 'title-3' ]; };
+	builder.addComponent( '1', { name : 'section-title', node : { n : 'section-title', s : '', a : {}, c : null } }, '\n\t\t' );
+
+	const names = S.top[3].c[1].c.filter( function( node ) { return node.s !== undefined && node.s.indexOf( '~title' ) === 0 } ).map( function( node ) { return node.s } );
+
+	if( before === undefined )
+		delete S.adapter.taken;
+	else
+		S.adapter.taken = before;
+
+	return names.join() === '~title,~title-4' && S.texts['/template/page-home/hero-1/title-4'] !== undefined && S.texts['/template/page-home/hero-1/title-2'] === undefined;
+} )() );
+
 check( 'C. the locked pieces that follow one another are one entry of the tree, one unit: it is moved past a call and taken out whole, and nothing moves into it', ( function() {
 	extended();
 	S.top[3].c[1].c = [ { t : '\n\t\t' }, { n : 'section-title', s : '~title', a : {}, c : null }, { t : '\n\t\t<b>a</b>' }, { n : 'csrf', s : '', a : {}, c : null }, { t : '\n\t\t<i>b</i>\n\t' } ];

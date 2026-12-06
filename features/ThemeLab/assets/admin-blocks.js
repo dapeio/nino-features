@@ -11,8 +11,13 @@
  *												block of a feature holds is made over it only after the dialog says that the feature's block is hidden. The editor of the Builder (Nino.admin.builder.editor) works on the
  *												sheet of a block: the two calls of the frame of the site round the block, drawn alone on a page of the lab (the draft is held by the kernel's preview), and saves
  *												through the action block-save, soft. The sheet is the level theme-lab-sheet beside the surface of the lab and carries .builder-hosted; its address is
- *												#theme-lab/blocks/<key>. Renaming a block that a template names is refused. Taking a block away is soft where no template names it, and a hard change - the state first, the
+ *												#theme-lab/blocks/<key>, the sheet of a variant #theme-lab/blocks/<key>/<variant>. Renaming a block that a template names is refused. Taking a block away is soft where no template names it, and a hard change - the state first, the
  *												pages named in the dialog, the tick of the maintenance mode (Nino.admin.theme.hard) - where one does or nobody can say. The lab is read anew after each change.
+ *
+ *												A block has up to eight variants besides block.tpl, each a template of its own: the list shows them under the block in the order they are offered, with what names each
+ *												one, and makes, renames, orders and removes them. Each form - block.tpl and every variant - is a sheet of its own in the editor and has its own save; the texts and the pictures
+ *												are the block's. A form that needs a feature that is off rests: it says so and has no sheet. A variant a template names is not renamed by its key and is taken away only by a
+ *												hard change, as a block is.
  *
  *	@package					Dape/Nino
  *	@author						David Perchermeier <mail@dape.io>
@@ -25,9 +30,11 @@
 
 	const LEVEL = 'theme-lab-sheet';
 	const SIDES = [ 'page', 'header', 'footer' ];
+	// What a block may have of variants besides block.tpl: the kernel's limit, which the server holds to as well
+	const MOST = 8;
 
 	// What the area holds while it is on screen: the answer the lab was drawn from, the lab's interface and the block whose sheet is open
-	const B = { lab : null, body : null, open : '', sheet : null };
+	const B = { lab : null, body : null, open : '', form : '', sheet : null };
 
 	const word = function( key, ...params ) {
 		return Nino.adminUi.format( Nino.content.getText( '/_admin/theme-lab/'+ key ), ...params );
@@ -71,6 +78,17 @@
 			return null;
 
 		return uses.blocks?.[key] ?? { pages : 0, frames : 0, last : 0, other : 0, calls : 0, templates : [], more : 0 };
+	};
+
+	// What the finder says of one form of a block - a variant by its name - on the same terms: null where nobody answers
+	const formUsedOf = function( key, name ) {
+
+		const uses = B.lab.data.uses;
+
+		if( uses === undefined || uses === null || uses.known !== true )
+			return null;
+
+		return uses.forms?.[key]?.[name] ?? { pages : 0, frames : 0, last : 0, other : 0, calls : 0, templates : [], more : 0 };
 	};
 
 	const usedText = function( key ) {
@@ -130,15 +148,24 @@
 		return value[current] ?? value.en_US ?? Object.values( value )[0] ?? '';
 	};
 
-	const adapterOf = function( key, response ) {
+	// The label of a form as the answer of its sheet gives it: the list of the forms of the block is read from the lab, the sheet knows its own
+	const formLabel = function( response, variant ) {
+
+		const form = ( response.forms ?? B.lab?.data?.blocks?.find( function( one ) { return one.key === response.key } )?.forms ?? [] ).find( function( one ) { return one.name === variant } );
+
+		return form === undefined ? variant : ( form.label === '' ? variant : form.label );
+	};
+
+	const adapterOf = function( key, response, variant = '' ) {
 
 		const frameBlock = response.side === 'header' || response.side === 'footer';
+		let taken = Array.isArray( response.taken ) === true ? response.taken : [];
 
 		return {
 			panel			: 'theme-lab',
 			level			: LEVEL,
 			template	: response.template,
-			name			: localized( response.name ),
+			name			: variant === '' ? localized( response.name ) : word( 'blocks/variants/sheet', localized( response.name ), formLabel( response, variant ) ),
 			slug			: '',
 			dir				: response.dir,
 			restore		: false,
@@ -149,19 +176,33 @@
 			// The properties of a component open in the column beside the preview, not in a lightbox
 			props			: 'panel',
 			call			: function( action, payload, done, extra ) { panel().call( 'block-'+ action, payload, done, extra ) },
-			code			: key,
-			// The key and the language every request of the sheet names, and the sentence the preview puts in a column that has nothing in it
-			base			: function() { return { key : key, locale : editor().state().locale, hint : word( frameBlock === true ? 'blocks/preview/page' : 'blocks/preview/place' ) } },
+			code			: variant === '' ? key : key+ '/'+ variant,
+			// The names the block's other templates read, which a new text or picture of this sheet does not take
+			taken		: function() { return taken },
+			// The key, the form and the language every request of the sheet names, and the sentence the preview puts in a column that has nothing in it
+			base			: function() {
+
+				const body = { key : key, locale : editor().state().locale, hint : word( frameBlock === true ? 'blocks/preview/page' : 'blocks/preview/place' ) };
+
+				if( variant !== '' )
+					body.variant = variant;
+
+				return body;
+			},
 			go				: function( parts, options ) { go( parts, options ) },
 			href			: function( parts ) { return Nino.admin.router.href( 'theme-lab', parts ) },
-			set				: function() { Nino.admin.router.set( 'theme-lab', [ 'blocks', key ] ) },
+			set				: function() { Nino.admin.router.set( 'theme-lab', variant === '' ? [ 'blocks', key ] : [ 'blocks', key, variant ] ) },
 			show			: function() { Nino.adminUi.showLevel( LEVEL, { focus : false } ) },
 			fail			: function( level, status, answer ) { fail( level, status, answer ) },
 			back			: function() { return { parts : [ 'blocks' ], name : word('area/blocks'), keep : false, block : false } },
-			reload		: function() { openSheet( key ) },
+			reload		: function() { openSheet( key, variant ) },
 			canon			: canonOf,
 			out				: outOf,
-			took			: tookFrom,
+			took			: function( answer ) {
+
+				tookFrom( answer );
+				taken = Array.isArray( answer.taken ) === true ? answer.taken : taken;
+			},
 		};
 	};
 
@@ -180,6 +221,7 @@
 
 		editor().close();
 		B.open = '';
+		B.form = '';
 		Nino.adminUi.showLevel( 'theme-lab-list', { focus : false } );
 		panel().reload();
 	};
@@ -203,8 +245,10 @@
 
 		if( named.panel === 'theme-lab' && named.parts[0] === 'blocks' && typeof named.parts[1] === 'string' && named.parts[1] !== '' ) {
 
-			if( B.open !== named.parts[1] )
-				openSheet( named.parts[1] );
+			const variant = typeof named.parts[2] === 'string' ? named.parts[2] : '';
+
+			if( B.open !== named.parts[1] || B.form !== variant )
+				openSheet( named.parts[1], variant );
 
 			return true;
 		}
@@ -217,7 +261,7 @@
 		return false;
 	};
 
-	const openSheet = function( key ) {
+	const openSheet = function( key, variant = '' ) {
 
 		const level = dc.getElementById( LEVEL );
 
@@ -226,8 +270,15 @@
 
 		level.classList.add('builder-hosted');
 		B.open = '';
+		B.form = '';
 
-		panel().call( 'block-open', { key : key, locale : Nino.admin.workLocale.current }, function( status, response ) {
+		// The form is named only where it is a variant: block.tpl is the sheet a request without a form asks for
+		const asked = { key : key, locale : Nino.admin.workLocale.current };
+
+		if( variant !== '' )
+			asked.variant = variant;
+
+		panel().call( 'block-open', asked, function( status, response ) {
 
 			if( status !== 200 ) {
 
@@ -239,32 +290,33 @@
 
 			// The language moved while the sheet was on its way: it is asked for anew in the language of the workbench
 			if( response.contentLocale !== Nino.admin.workLocale.current ) {
-				openSheet( key );
+				openSheet( key, variant );
 				return;
 			}
 
 			level.innerHTML = '';
 
-			if( editor().open( adapterOf( key, response ), response ) === false ) {
+			if( editor().open( adapterOf( key, response, variant ), response ) === false ) {
 				Nino.admin.router.go( 'theme-lab', [ 'blocks' ] );
 				follow();
 				return;
 			}
 
 			B.open = key;
+			B.form = variant;
 			B.sheet = response;
 		} );
 	};
 
 	// The block is edited: the address names it, which opens its sheet. A draft of the lab that stands is saved or given up first - the stamp the sheet saves on is the working theme's
-	const edit = function( key ) {
+	const edit = function( key, variant = '' ) {
 
 		if( B.lab.isDirty() === true ) {
 			Nino.adminUi.say( word('blocks/wait'), { kind : 'info' } );
 			return;
 		}
 
-		Nino.admin.router.go( 'theme-lab', [ 'blocks', key ] );
+		Nino.admin.router.go( 'theme-lab', variant === '' ? [ 'blocks', key ] : [ 'blocks', key, variant ] );
 		follow();
 	};
 
@@ -309,6 +361,97 @@
 		return one;
 	};
 
+	// The variants of a block under its row: block.tpl first, then each variant in the order it is offered, with what names it, a form that rests says why, and the ways to edit, rename,
+	// order and remove it. A form is a sheet of its own; the order is the order of block.json
+	const formsOf = function( entry ) {
+
+		const forms = Array.isArray( entry.forms ) === true ? entry.forms : [];
+		const box = el( 'div', 'theme-lab-block-variants' );
+		const head = el( 'div', 'theme-lab-block-variants-head' );
+
+		head.appendChild( el( 'strong', 'theme-lab-block-variants-title', word('blocks/variants/title') ) );
+		box.appendChild( head );
+
+		if( forms.length === 0 )
+			box.appendChild( el( 'p', 'theme-lab-block-variants-none', word('blocks/variants/none') ) );
+		else {
+
+			box.appendChild( el( 'p', 'theme-lab-block-variants-hint', word('blocks/variants/hint') ) );
+
+			const list = el( 'ol', 'theme-lab-block-forms' );
+
+			forms.forEach( function( form, index ) { list.appendChild( formRow( entry, form, index, forms.length ) ) } );
+			box.appendChild( list );
+		}
+
+		if( forms.length > MOST )
+			box.appendChild( el( 'p', 'theme-lab-block-variants-most', word( 'blocks/variants/most', MOST ) ) );
+		else
+			box.appendChild( button( word('blocks/variants/make'), function() { makeVariantDialog( entry ) }, 'theme-lab-variant-make-'+ entry.key, word( 'blocks/variants/make/of', entry.name ) ) );
+
+		return box;
+	};
+
+	const formRow = function( entry, form, index, count ) {
+
+		const row = el( 'li', 'theme-lab-block-form' );
+		const head = el( 'div', 'theme-lab-block-form-head' );
+		const name = form.label === '' ? word('blocks/variants/standard') : form.label;
+		const id = entry.key+ ( form.name === '' ? '' : '-'+ form.name );
+
+		row.dataset.form = form.name;
+		head.appendChild( el( 'strong', 'theme-lab-block-form-name', name ) );
+
+		if( form.name !== '' )
+			head.appendChild( el( 'code', 'theme-lab-block-form-key', form.name ) );
+		else
+			head.appendChild( el( 'code', 'theme-lab-block-form-key', word('blocks/variants/standard') ) );
+
+		row.appendChild( head );
+
+		if( form.name !== '' )
+			row.appendChild( el( 'p', 'theme-lab-block-form-used', formUsedText( entry.key, form.name ) ) );
+
+		if( form.missing.length > 0 )
+			row.appendChild( el( 'p', 'theme-lab-block-form-state', word( 'blocks/variants/off', form.missing.join(', ') ) ) );
+
+		const buttons = el( 'div', 'theme-lab-look-buttons' );
+
+		if( form.missing.length === 0 )
+			buttons.appendChild( button( word('blocks/variants/edit'), function() { edit( entry.key, form.name ) }, 'theme-lab-variant-edit-'+ id, word( 'blocks/variants/edit/of', name ) ) );
+
+		buttons.appendChild( button( word('blocks/variants/rename'), function() { renameVariantDialog( entry, form ) }, 'theme-lab-variant-rename-'+ id, word( 'blocks/variants/rename/of', name ) ) );
+
+		// block.tpl is the first form and stays it: the variants are ordered among themselves
+		if( form.name !== '' ) {
+
+			if( index > 1 )
+				buttons.appendChild( button( word('blocks/variants/up'), function() { moveVariant( entry, form.name, -1 ) }, 'theme-lab-variant-up-'+ id, word( 'blocks/variants/up/of', name ) ) );
+
+			if( index < count - 1 )
+				buttons.appendChild( button( word('blocks/variants/down'), function() { moveVariant( entry, form.name, 1 ) }, 'theme-lab-variant-down-'+ id, word( 'blocks/variants/down/of', name ) ) );
+
+			buttons.appendChild( button( word('blocks/variants/remove'), function() { removeVariant( entry, form ) }, 'theme-lab-variant-remove-'+ id, word( 'blocks/variants/remove/of', name ) ) );
+		}
+
+		row.appendChild( buttons );
+
+		return row;
+	};
+
+	// What the finder says of a variant, in the words it has for a block
+	const formUsedText = function( key, name ) {
+
+		const used = formUsedOf( key, name );
+
+		if( used === null )
+			return word('blocks/used/unknown');
+
+		const count = tally( used );
+
+		return count === 0 ? word('blocks/used/none') : ( count === 1 ? word( 'blocks/used/one', namesOf( used ) ) : word( 'blocks/used', count, namesOf( used ) ) );
+	};
+
 	const rowOf = function( entry ) {
 
 		const row = el( 'li', 'theme-lab-block' );
@@ -329,6 +472,9 @@
 
 		if( entry.hides.length > 0 )
 			row.appendChild( el( 'p', 'theme-lab-block-hides', word( 'blocks/hides', hidesText( entry ) ) ) );
+
+		if( readable === true )
+			row.appendChild( formsOf( entry ) );
 
 		if( stateText( entry ) !== '' )
 			row.appendChild( el( 'p', 'theme-lab-block-state', stateText( entry ) ) );
@@ -557,6 +703,205 @@
 		} );
 	};
 
+	// A variant is made from a label, which makes its key: empty, or as a copy of block.tpl or of another variant; the first one of a block also gives block.tpl the label it is offered under.
+	// It is made to be worked on: its sheet opens
+	const makeVariantDialog = function( entry ) {
+
+		if( B.lab.isDirty() === true ) {
+			Nino.adminUi.say( word('blocks/wait'), { kind : 'info' } );
+			return;
+		}
+
+		const forms = Array.isArray( entry.forms ) === true ? entry.forms : [];
+		// Where to begin: '-' is an empty template and '+' is block.tpl; any other value is the name of a variant, whose names are letters, digits and hyphens that begin with a letter
+		const fields = [ { key : 'label', type : 'text', label : word('blocks/variants/make/label'), required : true, maxLength : limits().name } ];
+
+		// The first variant gives block.tpl the label it is offered under; block.tpl is a template to begin with like the others, under the word the list has for it until it has a label
+		if( forms.length === 0 )
+			fields.push( { key : 'form', type : 'text', label : word('blocks/variants/make/form'), hint : word('blocks/variants/make/form/hint'), required : true, maxLength : limits().name } );
+
+		const starts = forms.length === 0 ? [ { value : '+', label : word( 'blocks/variants/make/copy', word('blocks/variants/standard') ) } ] : forms.filter( function( form ) { return form.missing.length === 0 } ).map( function( form ) { return { value : form.name === '' ? '+' : form.name, label : word( 'blocks/variants/make/copy', form.label === '' ? word('blocks/variants/standard') : form.label ) } } );
+
+		fields.push( { key : 'from', type : 'select', label : word('blocks/variants/make/from'), required : true, value : '-', options : [ { value : '-', label : word('blocks/variants/make/empty') } ].concat( starts ) } );
+
+		Nino.adminUi.formDialog( {
+			title		: word('blocks/variants/make/title'),
+			message	: word('blocks/variants/make/message'),
+			submit	: word('blocks/variants/make/submit'),
+			cancel	: Nino.content.getText('/_admin/common/label/cancel'),
+			opener	: dc.getElementById( 'theme-lab-variant-make-'+ entry.key ),
+			fields	: fields,
+			onSubmit	: function( values, ctl ) {
+
+				const body = { stamp : B.lab.stamp(), locale : Nino.admin.workLocale.current, key : entry.key, label : values.label.trim() };
+
+				if( forms.length === 0 )
+					body.form = values.form.trim();
+
+				if( values.from !== '-' )
+					body.from = values.from === '+' ? '' : values.from;
+
+				B.lab.call( 'variant-make', body, function( status, response ) {
+
+					if( status === 200 ) {
+
+						ctl.close();
+						Nino.adminUi.say( word( 'blocks/variants/made', response.variant ) );
+						Nino.admin.router.go( 'theme-lab', [ 'blocks', entry.key, response.variant ] );
+						follow();
+						return;
+					}
+
+					refused( ctl, status, response, response?.field === 'form' ? 'form' : ( response?.field === 'from' ? 'from' : 'label' ) );
+				} );
+			},
+		} );
+	};
+
+	// The label of a form in each language, and the key of a variant no template names; block.tpl has a label and no key
+	const renameVariantDialog = function( entry, form ) {
+
+		if( B.lab.isDirty() === true ) {
+			Nino.adminUi.say( word('blocks/wait'), { kind : 'info' } );
+			return;
+		}
+
+		const locales = Array.isArray( B.lab.data.locales ) === true && B.lab.data.locales.length > 0 ? B.lab.data.locales : [ Nino.admin.workLocale.current ];
+		const name = form.label === '' ? word('blocks/variants/standard') : form.label;
+		const id = entry.key+ ( form.name === '' ? '' : '-'+ form.name );
+		const fields = [ { key : 'label', type : 'locales', label : word('blocks/variants/rename/label'), locales : locales, work : Nino.admin.workLocale.current, values : form.labels, required : true, maxLength : limits().name } ];
+
+		if( form.name !== '' )
+			fields.push( { key : 'to', type : 'text', label : word('blocks/variants/rename/key'), required : true, maxLength : limits().key, value : form.name } );
+
+		Nino.adminUi.formDialog( {
+			title		: word( 'blocks/variants/rename/title', name ),
+			message	: word('blocks/variants/rename/message'),
+			submit	: word('blocks/variants/rename/submit'),
+			cancel	: Nino.content.getText('/_admin/common/label/cancel'),
+			opener	: dc.getElementById( 'theme-lab-variant-rename-'+ id ),
+			fields	: fields,
+			onSubmit	: function( values, ctl ) {
+
+				const body = { stamp : B.lab.stamp(), locale : Nino.admin.workLocale.current, key : entry.key, variant : form.name, label : values.label };
+
+				// The key is sent where it is another: a variant a template names keeps its key, and the server says so
+				if( form.name !== '' && values.to.trim() !== form.name )
+					body.to = values.to.trim();
+
+				B.lab.call( 'variant-rename', body, function( status, response ) {
+
+					if( status === 200 ) {
+						ctl.close();
+						Nino.adminUi.say( word( 'blocks/variants/renamed', response.variant === '' ? name : response.variant ) );
+						panel().reload();
+						return;
+					}
+
+					refused( ctl, status, response, response?.field === 'label' ? 'label' : 'to' );
+				} );
+			},
+		} );
+	};
+
+	// One step in the order the variants are offered in: the list of the names, as block.json has it, with the variant one place on
+	const moveVariant = function( entry, name, step ) {
+
+		if( B.lab.isDirty() === true ) {
+			Nino.adminUi.say( word('blocks/wait'), { kind : 'info' } );
+			return;
+		}
+
+		const order = entry.forms.filter( function( form ) { return form.name !== '' } ).map( function( form ) { return form.name } );
+		const at = order.indexOf( name );
+
+		if( at === -1 || at + step < 0 || at + step >= order.length )
+			return;
+
+		order.splice( at + step, 0, order.splice( at, 1 )[0] );
+
+		B.lab.call( 'variant-order', { stamp : B.lab.stamp(), locale : Nino.admin.workLocale.current, key : entry.key, order : order }, function( status, response ) {
+
+			if( status === 200 ) {
+				Nino.adminUi.say( word('blocks/variants/ordered') );
+				panel().reload();
+				return;
+			}
+
+			if( response !== null && typeof response === 'object' && response.code === 'theme-lab_changed' ) {
+				B.lab.moved();
+				return;
+			}
+
+			Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/block' ), { kind : 'error' } );
+		} );
+	};
+
+	// The question before a variant is taken away: one no template names is soft; one that is named - or that nobody could be asked about - is hard, with the pages named, the state
+	// saved first and the maintenance tick of the panel Theme. The pages stay as they are
+	const removeVariant = function( entry, form ) {
+
+		if( B.lab.isDirty() === true ) {
+			Nino.adminUi.say( word('blocks/wait'), { kind : 'info' } );
+			return;
+		}
+
+		const used = formUsedOf( entry.key, form.name );
+		const count = used === null ? 0 : tally( used );
+		const hard = used === null || count > 0;
+		const tools = hardTools();
+		const name = form.label === '' ? form.name : form.label;
+
+		const send = function( ticks ) {
+
+			B.lab.call( 'variant-remove', { stamp : B.lab.stamp(), locale : Nino.admin.workLocale.current, key : entry.key, variant : form.name, hard : hard === true, maintenance : ticks.maintenance === true }, function( status, response ) {
+
+				if( response !== null && typeof response === 'object' && tools !== null )
+					tools.tell( response.mode );
+
+				if( status === 200 ) {
+					Nino.adminUi.say( response.hard === true ? word( 'blocks/variants/removed/hard', form.name ) : word( 'blocks/variants/removed', form.name ) );
+					panel().reload();
+					return;
+				}
+
+				if( response !== null && typeof response === 'object' && response.code === 'theme-lab_changed' ) {
+					B.lab.moved();
+					return;
+				}
+
+				Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/block' ), { kind : 'error' } );
+
+				// A variant that is named after all, or a change that was refused after it began: the screen is read anew
+				if( response !== null && typeof response === 'object' && ( response.code === 'theme-lab_block_variant_used' || response.state !== undefined ) )
+					panel().reload();
+			} );
+		};
+
+		if( hard === false ) {
+
+			Nino.adminUi.confirm( 'destructive', {
+				title		: word('blocks/variants/remove/title'),
+				message	: word( 'blocks/variants/remove/message', name, entry.key ),
+				yes			: word('blocks/variants/remove/yes'),
+				no			: Nino.content.getText('/_admin/common/label/cancel'),
+				onChoose	: function( yes ) { if( yes === true ) send( {} ) },
+			} );
+
+			return;
+		}
+
+		const message = used === null ? word( 'blocks/variants/remove/unknown', name ) : word( count === 1 ? 'blocks/variants/remove/used/one' : 'blocks/variants/remove/used', name, count, namesOf( used ) );
+
+		if( tools !== null ) {
+
+			tools.dialog( { title : word('blocks/variants/remove/title'), message : message, notes : [ word('blocks/variants/remove/pages') ], design : false, mode : B.lab.data.mode ?? { may : false }, onYes : send } );
+			return;
+		}
+
+		Nino.adminUi.confirm( 'destructive', { title : word('blocks/variants/remove/title'), message : message+ ' '+ word('blocks/variants/remove/pages'), yes : word('blocks/variants/remove/yes'), no : Nino.content.getText('/_admin/common/label/cancel'), onChoose : function( yes ) { if( yes === true ) send( {} ) } } );
+	};
+
 	// The question before a block is taken away: one that no template names is soft and asked as a removal is; one that is named - or that nobody could be asked about - is hard, with
 	// the pages named, the state saved first and the maintenance tick of the panel Theme
 	const removeBlock = function( entry ) {
@@ -656,6 +1001,6 @@
 		asked();
 	};
 
-	Object.assign( lab, { blocks : { state : B, render : render, follow : follow, adapterOf : adapterOf, tally : tally, usedOf : usedOf } } );
+	Object.assign( lab, { blocks : { state : B, render : render, follow : follow, adapterOf : adapterOf, tally : tally, usedOf : usedOf, formUsedOf : formUsedOf } } );
 
 } )(window,document);

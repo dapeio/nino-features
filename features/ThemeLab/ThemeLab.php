@@ -1050,12 +1050,12 @@ namespace Nino\Modules {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											[ 'known' => bool, 'looks' => component => look => entry, 'bare' => component => entry, 'blocks' => key => entry ]; an entry is [ 'pages', 'frames', 'last', 'other', 'calls', 'templates' => [ name, ... ], 'more' => how many names are left out ]; a block's entry counts the templates that name it in any of its forms (block.tpl and every variant)
+		 *	@return 	array											[ 'known' => bool, 'looks' => component => look => entry, 'bare' => component => entry, 'blocks' => key => entry, 'forms' => key => form => entry ]; an entry is [ 'pages', 'frames', 'last', 'other', 'calls', 'templates' => [ name, ... ], 'more' => how many names are left out ]; a block's entry counts the templates that name it in any of its forms (block.tpl and every variant), and 'forms' has the entry of each form by itself - '' for block.tpl, else the name of the variant
 		 */
 		public static function uses( array &$appData ): array {
 
 			$asked = \Nino\Modules\Theme::uses( $appData );
-			$out = [ 'known' => $asked !== null, 'looks' => [], 'bare' => [], 'blocks' => [] ];
+			$out = [ 'known' => $asked !== null, 'looks' => [], 'bare' => [], 'blocks' => [], 'forms' => [] ];
 
 			if( $asked === null )
 				return $out;
@@ -1067,8 +1067,14 @@ namespace Nino\Modules {
 			foreach( is_array( $asked['bare'] ?? null ) === true ? $asked['bare'] : [] as $component => $entry )
 				$out['bare'][self::_clean( (string) $component, \Nino\Components::NAME_LENGTH )] = self::_named( $entry );
 
-			foreach( is_array( $asked['blocks'] ?? null ) === true ? $asked['blocks'] : [] as $key => $forms )
-				$out['blocks'][self::_clean( (string) $key, \Nino\Components::NAME_LENGTH )] = self::_joined( is_array( $forms ) === true ? $forms : [] );
+			foreach( is_array( $asked['blocks'] ?? null ) === true ? $asked['blocks'] : [] as $key => $forms ) {
+
+				$key = self::_clean( (string) $key, \Nino\Components::NAME_LENGTH );
+				$out['blocks'][$key] = self::_joined( is_array( $forms ) === true ? $forms : [] );
+
+				foreach( is_array( $forms ) === true ? $forms : [] as $form => $entry )
+					$out['forms'][$key][self::_clean( (string) $form, \Nino\Components::NAME_LENGTH )] = self::_named( $entry );
+			}
 
 			foreach( \Nino\Blocks::all( $appData ) as $key => $block )
 				if( (string) $block['origin'] === 'theme' )
@@ -1204,6 +1210,22 @@ namespace Nino\Modules {
 			$uses = self::uses( $appData );
 
 			return $uses['known'] === false ? null : ( $uses['blocks'][$key] ?? self::_named( null ) );
+		}
+
+		/**
+		 *	Who names one form of a block: the templates of the pages and the frames whose marks carry the key of the block and the name of the variant, as they stand and in the last state of the Builder
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key
+		 *	@param		string		$variant			The name of the variant, '' for block.tpl
+		 *
+		 *	@return 	array|null								null where nobody answers; else as blockUsed() answers it, all of them 0 or empty for a form nothing names
+		 */
+		public static function formUsed( array &$appData, string $key, string $variant ): ?array {
+
+			$uses = self::uses( $appData );
+
+			return $uses['known'] === false ? null : ( $uses['forms'][$key][$variant] ?? self::_named( null ) );
 		}
 
 		/**

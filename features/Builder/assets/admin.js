@@ -4841,7 +4841,7 @@
 	 *
 	 *	@return		{Object}									{ panel, level, call( action, payload, done, extra ), base(), go( parts, options ), href( parts ), set( parts ), show(), back( advanced ), fail( level, status, response ), restore } - and, for a sheet that is
 	 *														not a page: readOnly (nothing of it is changed), sources: 'block' (the dialog of a source offers what a block can carry), uploads: false (a picture
-	 *														is no file here), props: 'panel' (the properties of a component open in the column beside the preview of the extended view, not in a lightbox),																																			badge ({ text, reason }: a quiet badge beside the state in the bar, for a sheet that is only looked at), buttons ([ { key, label, name, onPress } ] more of the bar), reload() (what the conflict of a save does to load the sheet again), code (what stands quietly behind the name in the title: the key of the block)
+	 *														is no file here), props: 'panel' (the properties of a component open in the column beside the preview of the extended view, not in a lightbox),																																			badge ({ text, reason }: a quiet badge beside the state in the bar, for a sheet that is only looked at), buttons ([ { key, label, name, onPress } ] more of the bar), reload() (what the conflict of a save does to load the sheet anew), code (what stands quietly behind the name in the title: the key of the block), taken() (the names of texts and places that a new source may not take: those the other templates of the block read)
 	 */
 	const pageAdapter = {
 		panel		: 'builder',
@@ -6708,6 +6708,9 @@
 				used.add( key.slice( prefix.length ) );
 		} );
 
+		// A sheet that is one template of a block is told the names its block's other templates read: a name is the block's, so a new source may not be called as one of them
+		( typeof S.adapter.taken === 'function' ? S.adapter.taken() : [] ).forEach( function( name ) { used.add( String( name ) ) } );
+
 		for( let count = 1; count < 10000; count++ ) {
 
 			const candidate = count === 1 ? base : base+ '-'+ count;
@@ -8237,10 +8240,6 @@
 
 		change( function() {
 
-			// A sheet with variants takes the attribute where it belongs - the template, or the set of the variant that is edited
-			if( typeof S.adapter.attribute === 'function' && S.adapter.attribute( relNode( rel ), name, value ) === true )
-				return;
-
 			const attrs = ensureAttrs( relNode( rel ) );
 
 			if( value === null )
@@ -9661,13 +9660,6 @@
 	};
 
 	// How it looks and where it stands: the look and the settings of the schema - not what a call reads, which is its content, and not its id
-	// What a sheet with variants says at a row of the look: that the value is the template's - for every variant - or the set of the variant that is edited, with the way back
-	const decorate = function( row, rel, names ) {
-
-		if( typeof S.adapter.decorate === 'function' )
-			S.adapter.decorate( row, rel, names );
-	};
-
 	const lookRows = function( rel ) {
 
 		const node = relNode( rel );
@@ -9678,10 +9670,8 @@
 		if( rel === 'root' && variantOfBlock( rootAt() ) !== undefined )
 			rows.push( blockVariantField( rootAt() ) );
 
-		if( schema.looks.length > 0 ) {
-			rows.push( lookField( rel, node, schema, rows.length > 0 || typeof S.adapter.note === 'function' ) );
-			decorate( rows[rows.length - 1], rel, [ 'look' ] );
-		}
+		if( schema.looks.length > 0 )
+			rows.push( lookField( rel, node, schema, rows.length > 0 ) );
 
 		const shown = Object.keys( schema.attributes ).filter( function( name ) {
 			return [ 'text', 'link', 'image', 'id' ].indexOf( schema.attributes[name].type ) === -1 && ( schema.loop !== true || LOOP_ATTRIBUTES.indexOf( name ) === -1 ) && isLinkTarget( schema, name ) === false;
@@ -9696,16 +9686,13 @@
 
 			if( widthy.length > 1 && widthy.indexOf( name ) !== -1 ) {
 
-				if( widthy[0] === name ) {
+				if( widthy[0] === name )
 					rows.push( widthGroup( rel, widthy ) );
-					decorate( rows[rows.length - 1], rel, widthy );
-				}
 
 				return;
 			}
 
 			rows.push( attributeField( rel, name, schema.attributes[name] ) );
-			decorate( rows[rows.length - 1], rel, [ name ] );
 		} );
 
 		return rows;
@@ -10196,11 +10183,7 @@
 
 			done[name] = true;
 
-			const row = attributeField( rel, name, declared[name] );
-
-			decorate( row, rel, [ name ] );
-
-			return row;
+			return attributeField( rel, name, declared[name] );
 		};
 		const push = function( row, list ) {
 
@@ -10228,9 +10211,8 @@
 
 		if( schema.looks.length > 0 ) {
 
-			// The title of the dialog says it is the section, so "Look" is enough - unless the block has a variant of its own beside it, or the sheet says what each variant sets
-			rows.push( lookField( rel, node, schema, ofBlock === true || typeof S.adapter.note === 'function' ) );
-			decorate( rows[rows.length - 1], rel, [ 'look' ] );
+			// The title of the dialog says it is the section, so "Look" is enough - unless the block has a variant of its own beside it
+			rows.push( lookField( rel, node, schema, ofBlock === true ) );
 		}
 
 		push( attribute('ground') );
@@ -10341,14 +10323,9 @@
 		}
 
 		const holder = el( 'div', 'builder-box' );
-		const body = function( rows, kind ) {
+		const body = function( rows ) {
 
 			const part = el( 'div', 'nino-admin-dialog-fields builder-box-body' );
-			const note = typeof S.adapter.note === 'function' ? S.adapter.note( kind ) : null;
-
-			// A sheet with variants says of what is not a look that it is the same for every variant
-			if( note !== null && note !== undefined )
-				part.appendChild( note );
 
 			rows.forEach( function( row ) { part.appendChild( row ) } );
 
@@ -10392,26 +10369,26 @@
 				const elsewhere = isLoop === true ? [] : reads.filter( function( read ) { return read.where !== 'own' && read.form !== 'type' && read.kind !== 'link' } ).map( function( read ) { return sentenceRow( rel, read ) } );
 
 				if( placed.length > 0 || rest.length > 0 || elsewhere.length > 0 )
-					sections.push( { key : 'place', label : word('box/place'), content : function() { return body( placed.concat( contentRows( rel, rest ), elsewhere ), 'place' ) } } );
+					sections.push( { key : 'place', label : word('box/place'), content : function() { return body( placed.concat( contentRows( rel, rest ), elsewhere ) ) } } );
 
 				if( box.open === '' && sections.length > 0 )
 					box.open = 'place';
 			}
 			else if( reads.some( function( read ) { return read.where !== 'own' } ) === true )
-				sections.push( { key : 'source', label : word('box/source'), content : function() { return body( sourceRows( rel, reads ), 'source' ) } } );
+				sections.push( { key : 'source', label : word('box/source'), content : function() { return body( sourceRows( rel, reads ) ) } } );
 
 			if( flat === false && placing() === false && plan.length > 0 )
-				sections.push( { key : 'content', label : word('box/content'), summary : ownText( now, rel, 40 ), content : function() { return body( contentRows( rel, plan ), 'content' ) } } );
+				sections.push( { key : 'content', label : word('box/content'), summary : ownText( now, rel, 40 ), content : function() { return body( contentRows( rel, plan ) ) } } );
 
 			const flatRows = flat === true ? sectionRows( rel, plan, box ) : [];
 
 			if( flat === true ) {
 
 				if( flatRows.length > 0 )
-					sections.push( { key : 'look', label : word('box/look'), content : function() { return body( flatRows, 'look' ) } } );
+					sections.push( { key : 'look', label : word('box/look'), content : function() { return body( flatRows ) } } );
 			}
 			else if( S.level >= DESIGN && lookRows( rel ).length > 0 )
-				sections.push( { key : 'look', label : word('box/look'), summary : lookSummary( now ), content : function() { return body( lookRows( rel ), 'look' ) } } );
+				sections.push( { key : 'look', label : word('box/look'), summary : lookSummary( now ), content : function() { return body( lookRows( rel ) ) } } );
 
 			if( flat === false && S.level >= DESIGN && advancedWants( rel ) === true )
 				sections.push( { key : 'advanced', label : word('box/advanced'), content : function() { return body( advancedRows( rel, box ) ) } } );

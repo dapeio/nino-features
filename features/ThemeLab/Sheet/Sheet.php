@@ -33,6 +33,9 @@ namespace Nino\Modules\ThemeLab {
 		// The most blocks the list gives its screen
 		public const int MOST = 200;
 
+		// What the key of a variant is begun with where its name does not begin with a letter
+		public const string VARIANT = 'variant-';
+
 		// The size of a picture slot that is made without one: width and height of a picture of a page
 		public const array PICTURE = [ 1200, 800 ];
 
@@ -65,10 +68,11 @@ namespace Nino\Modules\ThemeLab {
 		 *	The key a name makes: lower case letters, digits and hyphens - the umlauts written out - at most as long as a key may be, starting with a letter
 		 *
 		 *	@param		string		$name
+		 *	@param		string		$prefix				What a name that does not begin with a letter is put behind: block- for a block, variant- for a variant
 		 *
 		 *	@return 	string										'' where the name has no letter and no digit
 		 */
-		public static function keyOf( string $name ): string {
+		public static function keyOf( string $name, string $prefix = 'block-' ): string {
 
 			$key = \Nino\Feature::slug( trim( $name ), \Nino\Components::NAME_LENGTH );
 
@@ -76,7 +80,7 @@ namespace Nino\Modules\ThemeLab {
 				return '';
 
 			if( preg_match( '/^[a-z]/', $key ) !== 1 )
-				$key = rtrim( substr( 'block-'. $key, 0, \Nino\Components::NAME_LENGTH ), '-' );
+				$key = rtrim( substr( $prefix. $key, 0, \Nino\Components::NAME_LENGTH ), '-' );
 
 			return $key;
 		}
@@ -197,7 +201,7 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		array 		&$appData
 		 *	@param		string		$locale
 		 *
-		 *	@return 	array											[ [ key, name, names (locale => name), description, descriptions, category, side, variants, state => ok, hidden or refused, why, hides => [ [ origin, label ], ... ], looks => [ component => [ look, ... ] ] ], ... ] at most MOST, by the rank and the key
+		 *	@return 	array											[ [ key, name, names (locale => name), description, descriptions, category, side, variants (how many), forms (see forms()), state => ok, hidden or refused, why, hides => [ [ origin, label ], ... ], looks => [ component => [ look, ... ] ] ], ... ] at most MOST, by the rank and the key
 		 */
 		public static function listed( array &$appData, string $locale ): array {
 
@@ -212,7 +216,7 @@ namespace Nino\Modules\ThemeLab {
 					continue;
 
 				$block = $all[$key] ?? null;
-				$entry = [ 'key' => $key, 'name' => $key, 'names' => new \stdClass(), 'description' => '', 'descriptions' => new \stdClass(), 'category' => '', 'side' => Library::PAGE, 'variants' => 0, 'rank' => 0, 'state' => 'refused', 'why' => '', 'hides' => [], 'looks' => [] ];
+				$entry = [ 'key' => $key, 'name' => $key, 'names' => new \stdClass(), 'description' => '', 'descriptions' => new \stdClass(), 'category' => '', 'side' => Library::PAGE, 'variants' => 0, 'forms' => [], 'rank' => 0, 'state' => 'refused', 'why' => '', 'hides' => [], 'looks' => [] ];
 
 				if( is_array( $block ) === true && (string) $block['origin'] === 'theme' ) {
 
@@ -223,6 +227,7 @@ namespace Nino\Modules\ThemeLab {
 					$entry['category'] = (string) $block['category'];
 					$entry['side'] = (string) $block['side'];
 					$entry['variants'] = count( (array) ( $block['variants'] ?? [] ) );
+					$entry['forms'] = self::forms( $block, $locale );
 					$entry['rank'] = (int) $block['rank'];
 					$entry['state'] = ( $block['missing'] ?? [] ) === [] ? 'ok' : 'resting';
 					$entry['looks'] = (array) ( $block['looks'] ?? [] );
@@ -249,6 +254,27 @@ namespace Nino\Modules\ThemeLab {
 			usort( $out, static fn( array $one, array $other ): int => [ $one['side'], $one['rank'], $one['key'] ] <=> [ $other['side'], $other['rank'], $other['key'] ] );
 
 			return array_slice( $out, 0, self::MOST );
+		}
+
+		/**
+		 *	The forms a block has for the screen: block.tpl under the name '' and then each variant in the order of block.json, each with its label in each language and the features it lacks
+		 *
+		 *	@param		array			$block				As \Nino\Blocks::all() lists it
+		 *	@param		string		$locale
+		 *
+		 *	@return 	array											[ [ 'name', 'label', 'labels' => locale => label, 'missing' => [ feature, ... ] ], ... ]; [] where the block has no variant
+		 */
+		public static function forms( array $block, string $locale ): array {
+
+			if( (array) ( $block['variants'] ?? [] ) === [] )
+				return [];
+
+			$forms = [ [ 'name' => '', 'label' => self::_localized( $block['form'] ?? null, $locale, '' ), 'labels' => (object) array_map( 'strval', (array) ( $block['form'] ?? [] ) ), 'missing' => array_values( array_map( 'strval', (array) ( $block['missing'] ?? [] ) ) ) ] ];
+
+			foreach( (array) $block['variants'] as $name => $variant )
+				$forms[] = [ 'name' => (string) $name, 'label' => self::_localized( $variant['label'] ?? null, $locale, (string) $name ), 'labels' => (object) array_map( 'strval', (array) ( $variant['label'] ?? [] ) ), 'missing' => array_values( array_map( 'strval', (array) ( $variant['missing'] ?? [] ) ) ) ];
+
+			return $forms;
 		}
 
 		/**
@@ -349,6 +375,36 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
+		 *	The template of a form that has nothing in it yet: the root of the side with a row and a column
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$id						The id of the root
+		 *	@param		string		$side					page, header or footer
+		 *
+		 *	@return 	string
+		 */
+		public static function template( array &$appData, string $id, string $side = Library::PAGE ): string {
+			return rtrim( \Nino\Markup::write( self::blank( $id, $side )['tree'], \Nino\Components::containers( $appData ) ) ). "\n";
+		}
+
+		/**
+		 *	The id of the root of a template, as the file has it
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$source				The template
+		 *
+		 *	@return 	string										'' where the template has no root with an id
+		 */
+		public static function idOf( array &$appData, string $source ): string {
+
+			foreach( \Nino\Markup::parse( $source, \Nino\Components::containers( $appData ) ) as $node )
+				if( is_string( $node['n'] ?? null ) === true )
+					return is_string( $node['a']['id'] ?? null ) === true ? $node['a']['id'] : '';
+
+			return '';
+		}
+
+		/**
 		 *	The parts of a new block that has nothing in it yet: block.json, block.tpl and an empty text file for each language
 		 *
 		 *	@param		array 		&$appData
@@ -363,7 +419,7 @@ namespace Nino\Modules\ThemeLab {
 
 			$flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
 			$meta = [ 'name' => $names, 'description' => $names, 'category' => $category, 'rank' => \Nino\Modules\Builder\Custom::RANK ];
-			$parts = [ 'json' => json_encode( $meta, $flags ). "\n", 'tpl' => rtrim( \Nino\Markup::write( self::blank( $id, $side )['tree'], \Nino\Components::containers( $appData ) ) ). "\n", 'texts' => [] ];
+			$parts = [ 'json' => json_encode( $meta, $flags ). "\n", 'tpl' => self::template( $appData, $id, $side ), 'texts' => [] ];
 
 			foreach( array_keys( $names ) as $locale )
 				$parts['texts'][(string) $locale] = "{}\n";
@@ -403,11 +459,11 @@ namespace Nino\Modules\ThemeLab {
 
 		/**
 		 *	What the files of a block are to be after a write: the paths of blocks/<key>/ that the parts make, and null for each file of the block that the parts take away - a picture of a
-		 *	slot that is gone, a language that has no words any more. The templates of the variants are the parts' to name: where the parts have none they stay as they are
+		 *	slot that is gone, a language that has no words any more, a variant the parts do not name. Parts that have no 'variants' leave the templates of the variants as they are
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$key
-		 *	@param		array			$parts				'json', 'tpl', 'texts', 'pictures'
+		 *	@param		array			$parts				'json', 'tpl', 'texts', 'pictures', and 'variants' (name => template) where the parts say which variants there are
 		 *
 		 *	@return 	array											path => bytes, or null
 		 */
@@ -422,11 +478,227 @@ namespace Nino\Modules\ThemeLab {
 			foreach( (array) ( $parts['pictures'] ?? [] ) as $file => $bytes )
 				$files[$stem. 'images/'. $file] = (string) $bytes;
 
+			foreach( is_array( $parts['variants'] ?? null ) === true ? $parts['variants'] : [] as $name => $source )
+				$files[$stem. 'variants/'. $name. '.tpl'] = (string) $source;
+
+			$named = is_array( $parts['variants'] ?? null ) === true;
+
 			foreach( self::folder( Theme::current( $appData )['files'], $key ) as $path => $bytes )
-				if( ( str_starts_with( $path, 'text/' ) === true || str_starts_with( $path, 'images/' ) === true ) && isset( $files[$stem. $path] ) === false )
+				if( ( str_starts_with( $path, 'text/' ) === true || str_starts_with( $path, 'images/' ) === true || ( $named === true && str_starts_with( $path, 'variants/' ) === true ) ) && isset( $files[$stem. $path] ) === false )
 					$files[$stem. $path] = null;
 
 			return $files;
+		}
+
+		/**
+		 *	The names a template of a block reads, as the kernel reads them: the names of its texts and of its pictures, by the name they have in the files of the block. A template that needs a
+		 *	feature that is off is not read to the end by the kernel; every source it names - a word that begins with ~ - counts for both there, by the id above it as the kernel reads such a template
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$key					The block, as the kernel lists it
+		 *	@param		string		$form					'' for block.tpl, else the name of a variant
+		 *	@param		string		$source				The template as the folder has it
+		 *
+		 *	@return 	array											[ 'texts' => [ name => true ], 'images' => [ name => true ] ]
+		 */
+		public static function reads( array &$appData, string $key, string $form, string $source ): array {
+
+			$listed = \Nino\Blocks::get( $appData, $key );
+			$slots = $form === '' ? ( $listed['slots'] ?? null ) : ( $listed['variants'][$form]['slots'] ?? null );
+			$out = [ 'texts' => [], 'images' => [] ];
+
+			if( is_array( $slots ) === true ) {
+
+				foreach( $slots as $slot )
+					$out[$slot['kind'] === 'image' ? 'images' : 'texts'][(string) $slot['name']] = true;
+
+				return $out;
+			}
+
+			$names = [];
+			self::_sources( \Nino\Markup::parse( $source, \Nino\Components::containers( $appData ) ), self::idOf( $appData, $source ), '', 0, $names );
+
+			foreach( $names as $name )
+				$out['texts'][$name] = $out['images'][$name] = true;
+
+			return $out;
+		}
+
+		/**
+		 *	The names of the sources a template names, below the id of its root, as the kernel reads a template whose components it does not know
+		 *
+		 *	@param		array			$nodes
+		 *	@param		string		$root					The id of the root
+		 *	@param		string		$scope				The id of the call above
+		 *	@param		int				$depth
+		 *	@param		array			$names				(reference) the names, in the order they are found
+		 */
+		private static function _sources( array $nodes, string $root, string $scope, int $depth, array &$names ): void {
+
+			if( $depth > \Nino\Markup::MAX_DEPTH )
+				return;
+
+			foreach( $nodes as $node ) {
+
+				if( is_array( $node ) === false || is_string( $node['n'] ?? null ) === false )
+					continue;
+
+				$here = is_string( $node['a']['id'] ?? null ) === true ? $node['a']['id'] : $scope;
+				$inner = $here === $root || str_starts_with( $here, $root. '-' ) === false ? '' : substr( $here, strlen( $root ) + 1 );
+
+				foreach( array_merge( [ $node['s'] ?? null ], array_values( (array) ( $node['a'] ?? [] ) ) ) as $word )
+					if( is_string( $word ) === true && $word !== '' && $word[0] === '~' )
+						$names[] = ( $inner === '' ? '' : $inner. '-' ). substr( $word, 1 );
+
+				if( is_array( $node['c'] ?? null ) === true )
+					self::_sources( $node['c'], $root, $here, $depth + 1, $names );
+			}
+		}
+
+		/**
+		 *	The texts and the picture slots of a block after the template of one form was saved: texts and pictures belong to the block, and the templates of its forms share them. What the
+		 *	saved template reads is what the sheet says - a text two templates read has one value, the sheet's; what only another template reads stays as the block has it; what only the
+		 *	saved template read in the file that was there and no template reads in the new one goes. The words of a language the sheet has none of are those of English
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$key					The block
+		 *	@param		string		$form					'' for block.tpl, else the name of the variant that was saved
+		 *	@param		array			$old					partsOf() of the block before
+		 *	@param		array			$made					'json' and 'texts' as Custom::parts() made them from the sheet
+		 *
+		 *	@return 	array											[ 'images' => the slots of block.json, 'texts' => locale => the bytes of the file ]
+		 */
+		public static function united( array &$appData, string $key, string $form, array $old, array $made ): array {
+
+			$before = self::reads( $appData, $key, $form, $form === '' ? (string) $old['tpl'] : (string) ( $old['variants'][$form] ?? '' ) );
+			$others = self::others( $appData, $key, $form, $old );
+
+			// A name goes where the saved template read it in the old file, no other template reads it, and the sheet has not got it
+			$goes = static fn( string $name, string $kind ): bool => isset( $before[$kind][$name] ) === true && isset( $others[$kind][$name] ) === false;
+
+			$meta = json_decode( (string) $made['json'], true );
+			$was = json_decode( (string) $old['json'], true );
+			$images = is_array( $meta['images'] ?? null ) === true ? $meta['images'] : [];
+
+			foreach( (array) ( is_array( $was ) === true ? ( $was['images'] ?? [] ) : [] ) as $name => $slot )
+				if( isset( $images[$name] ) === false && $goes( (string) $name, 'images' ) === false )
+					$images[$name] = $slot;
+
+			$had = [];
+
+			foreach( $old['texts'] as $locale => $bytes ) {
+
+				$words = json_decode( (string) $bytes, true );
+				$had[(string) $locale] = is_array( $words ) === true ? $words : [];
+			}
+
+			$texts = [];
+
+			foreach( (array) $made['texts'] as $locale => $bytes ) {
+
+				$words = json_decode( (string) $bytes, true );
+				$words = is_array( $words ) === true ? $words : [];
+
+				foreach( $had[\Nino\Blocks::FALLBACK] ?? [] as $name => $text )
+					if( isset( $words[$name] ) === false && $goes( (string) $name, 'texts' ) === false )
+						$words[$name] = $had[$locale][$name] ?? $text;
+
+				$texts[(string) $locale] = $words === [] ? "{}\n" : json_encode( $words, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n";
+			}
+
+			return [ 'images' => $images, 'texts' => $texts ];
+		}
+
+		/**
+		 *	What the other templates of the block read: the names of the texts and the places of the pictures, each with true
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$key					The block
+		 *	@param		string		$form					The template that is not asked: '' for block.tpl, else the name of a variant
+		 *	@param		array			$old					partsOf() of the block
+		 *
+		 *	@return 	array											[ 'texts' => name => true, 'images' => name => true ]
+		 */
+		private static function others( array &$appData, string $key, string $form, array $old ): array {
+
+			$others = [ 'texts' => [], 'images' => [] ];
+
+			foreach( array_merge( [ '' => (string) $old['tpl'] ], (array) $old['variants'] ) as $name => $source )
+				if( (string) $name !== $form )
+					foreach( self::reads( $appData, $key, (string) $name, (string) $source ) as $kind => $names )
+						$others[$kind] += $names;
+
+			return $others;
+		}
+
+		/**
+		 *	The names a sheet may not give to a text or a picture place of its own: those the other templates of the block read. A name is the block's, whatever template reads it, so a new
+		 *	text of a template that is called as one of another template would be that text; the sheet is told these names and takes others
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$key					The block
+		 *	@param		string		$form					The template the sheet is: '' for block.tpl
+		 *
+		 *	@return 	array											The names, in the order the blocks read them
+		 */
+		public static function taken( array &$appData, string $key, string $form ): array {
+
+			$others = self::others( $appData, $key, $form, self::partsOf( $appData, $key ) );
+
+			return array_map( 'strval', array_keys( $others['texts'] + $others['images'] ) );
+		}
+
+		/**
+		 *	The parts of a block without one of its variants: the template is gone, and so is every text and every picture slot that no other template reads, with the file of its picture
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$key					The block
+		 *	@param		string		$variant			The variant that goes
+		 *	@param		array			$old					partsOf() of the block before
+		 *
+		 *	@return 	array											'json', 'tpl', 'texts', 'pictures', 'variants' as partsOf() has them
+		 */
+		public static function without( array &$appData, string $key, string $variant, array $old ): array {
+
+			$before = self::reads( $appData, $key, $variant, (string) ( $old['variants'][$variant] ?? '' ) );
+			$others = [ 'texts' => [], 'images' => [] ];
+
+			foreach( array_merge( [ '' => (string) $old['tpl'] ], array_diff_key( (array) $old['variants'], [ $variant => 1 ] ) ) as $name => $source )
+				foreach( self::reads( $appData, $key, (string) $name, (string) $source ) as $kind => $names )
+					$others[$kind] += $names;
+
+			$goes = array_diff_key( $before['texts'], $others['texts'] );
+			$slots = array_diff_key( $before['images'], $others['images'] );
+			$meta = json_decode( (string) $old['json'], true );
+			$meta = is_array( $meta ) === true ? $meta : [];
+			$parts = [ 'json' => '', 'tpl' => $old['tpl'], 'texts' => [], 'pictures' => [], 'variants' => array_diff_key( (array) $old['variants'], [ $variant => 1 ] ) ];
+
+			unset( $meta['variants'][$variant] );
+
+			if( ( $meta['variants'] ?? [] ) === [] )
+				unset( $meta['variants'], $meta['label'] );
+
+			if( isset( $meta['images'] ) === true ) {
+
+				$meta['images'] = array_diff_key( (array) $meta['images'], $slots );
+
+				if( $meta['images'] === [] )
+					unset( $meta['images'] );
+			}
+
+			foreach( (array) $old['texts'] as $locale => $bytes ) {
+
+				$words = array_diff_key( (array) json_decode( (string) $bytes, true ), $goes );
+				$parts['texts'][(string) $locale] = $words === [] ? "{}\n" : json_encode( $words, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n";
+			}
+
+			foreach( (array) $old['pictures'] as $file => $bytes )
+				if( isset( $slots[(string) preg_replace( '/\.[a-z]+$/D', '', (string) $file )] ) === false )
+					$parts['pictures'][(string) $file] = $bytes;
+
+			$parts['json'] = json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n";
+
+			return $parts;
 		}
 
 		/**
@@ -551,12 +823,13 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		array 		&$appData
 		 *	@param		string		$key
 		 *	@param		string		$side
+		 *	@param		string		$variant			The variant whose template is the sheet; '' for block.tpl
 		 *
-		 *	@return 	array|null								Library::block() of the block, its root unmarked; null where the kernel offers no such block
+		 *	@return 	array|null								Library::block() of the block, its root unmarked; null where the kernel offers no such block or the template needs a feature that is off
 		 */
-		public static function block( array &$appData, string $key, string $side ): ?array {
+		public static function block( array &$appData, string $key, string $side, string $variant = '' ): ?array {
 
-			$block = Library::block( $appData, $key, '', $side );
+			$block = Library::block( $appData, $key, $variant, $side );
 
 			if( $block === null )
 				return null;
@@ -577,10 +850,11 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		string		$locale
 		 *	@param		string		$key					'' for a draft of a block that is not there yet
 		 *	@param		string		$side
+		 *	@param		string		$variant			The template the sheet is: the name of a variant, '' for block.tpl
 		 *
 		 *	@return 	array
 		 */
-		public static function draft( array &$appData, array $block, array $shell, string $locale, string $key, string $side ): array {
+		public static function draft( array &$appData, array $block, array $shell, string $locale, string $key, string $side, string $variant = '' ): array {
 
 			$registry = \Nino\Components::components( $appData );
 			$template = $shell['template'];
@@ -614,6 +888,8 @@ namespace Nino\Modules\ThemeLab {
 				'findings'		=> Tree::findings( $appData, $nodes ),
 				'links'				=> $links,
 				'variants'		=> [],
+				'form'				=> $variant,
+				'taken'				=> self::taken( $appData, $key, $variant ),
 				'details'			=> self::details( $appData, $key, $block ),
 				'titles'			=> new \stdClass(),
 				'contentLocale'	=> $locale,
