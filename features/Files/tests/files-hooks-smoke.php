@@ -610,6 +610,19 @@ foreach( [ 'throws' => static function( array &$asked ): void { throw new \Runti
 check( 'a listener of /files/opened that throws or answers a value that is not true gives nothing: the 404, and for the throw one warning that names the hook and no address',
 	array_values( array_unique( array_map( static fn( array $one ): int => $one[0]['statusCode'], $broken ) ) ) === [ 404 ] && count( $broken['throws'][1] ) === 1 && str_contains( (string) json_encode( $broken['throws'][1], JSON_UNESCAPED_SLASHES ), '/files/opened' ) === true && str_contains( (string) json_encode( $broken['throws'][1] ), 'secret@example.org' ) === false
 	&& $broken['answers a text'][1] === [] && $broken['answers one'][1] === [] );
+// The answer of a listener is the array it returns where it returns one: a true that is returned opens the file without a reference being set, and a value that is not the boolean true - a number, a text, an object, a list - opens nothing
+$returned = [];
+foreach( [ 'a returned true' => static fn( array $asked ): array => [ 'opened' => true ], 'a returned one' => static fn( array $asked ): array => [ 'opened' => 1 ], 'a returned text' => static fn( array $asked ): array => [ 'opened' => 'yes' ],
+	'a returned object' => static fn( array $asked ): array => [ 'opened' => new \stdClass() ], 'a returned list' => static fn( array $asked ): array => [ 'opened' => [ true ] ], 'a returned flag that is no answer' => static fn( array $asked ): array => [ 'allowed' => true ] ] as $kind => $answer ) {
+
+	hooksSilence( $appData, $OPENED );
+	$log = [];
+	hooksListen( $appData, $OPENED, $answer, $log );
+	filesWorkbench( 'plain' );
+	$returned[$kind] = filesServe( $appData, '/.files/'. $inShut['id'] )['/nino/http/response']['statusCode'];
+}
+
+check( 'a listener of /files/opened that returns the array is heard by what it returns: the boolean true opens the file, and a number, a text, an object, a list or an array with no opened open nothing', $returned === [ 'a returned true' => 200, 'a returned one' => 404, 'a returned text' => 404, 'a returned object' => 404, 'a returned list' => 404, 'a returned flag that is no answer' => 404 ] );
 hooksSilence( $appData, $OPENED );
 filesVisitor();
 

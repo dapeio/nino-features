@@ -90,6 +90,12 @@ $selfBrowserOff = \Nino\Html::renderHtml( $self, '[files-browser]' );
 cfAs( $self, '' );
 cfSignIn( $self, 'admin@example.org' );
 check( 'with the package off the rule of Files is the rule: the member is told of every folder of its group - the name of a folder that no project has, which the package shuts while it is on - and that is what the privacy section says to whoever switches it off', str_contains( $selfBrowserOn, 'Internal Notes' ) === false && str_contains( $selfBrowserOn, 'Alone' ) === true && str_contains( $selfBrowserOff, 'Internal Notes' ) === true && str_contains( $selfBrowserOff, 'Plan.01.txt' ) === true );
+$crmOnly = $self;
+cfSignIn( $crmOnly, 'crm@example.org' );
+$crmGets = cfGet( $crmOnly, '/.files/'. $file['id'] );
+$crmNothing = cfGet( $crmOnly, '/.files/ffffffffffff' );
+check( 'with the package off an account with the permission of the CRM alone is given no file by the route of Files: the 404 of a file nobody has, byte for byte, and the owner has it', $crmGets[0] === 404 && $crmGets === $crmNothing && cfGet( $self, '/.files/'. $file['id'] )[0] === 200
+	&& $ofThePackage( $self, '/files/opened' ) === [] );
 $ownerGets = cfGet( $self, '/.files/'. $file['id'] );
 check( 'Files goes on without it: the owner has the file of a client by the route of Files, and the panel of Files lists and deletes it', $ownerGets[0] === 200 && \Nino\Modules\Files::overview( $self, cfGroup( $client ), $folder )['files'] !== [] && is_array( \Nino\Modules\Files::deleteFile( $self, $file['id'] ) ) );
 check( 'the deletion of a client answers that a package is off while the tables are there', cfPost( $self, 'crm-clients/delete', [ 'id' => (string) $client['id'], 'confirm' => $client['number'] ] )[1]['code'] === 'crm_package_off' );

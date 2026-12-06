@@ -83,8 +83,8 @@ return [
 				'de_DE' => 'Antwortet für Dateien unter der Sperre seines Index, ob eine Datei oder ein Ordner eines Kunden gehalten wird, und fragt dazu die Hörer des Hakens der Pakete oben.',
 			],
 			'/files/folder-allowed' => [
-				'en_US' => 'Answers for Files whether a member may know of a folder: one that no project opens or that is being closed is not listed, read or uploaded into; a pending gate step only keeps uploads out.',
-				'de_DE' => 'Antwortet für Dateien, ob ein Mitglied einen Ordner kennen darf: Einer ohne Projekt oder in Schließung wird nicht gelistet, gelesen oder beschickt; ein offener Schritt hält nur Uploads zurück.',
+				'en_US' => 'Answers for Files whether a member may know of a folder: one that no project opens or that is being closed is not listed, read or uploaded into; a pending gate step keeps uploads and mails out.',
+				'de_DE' => 'Antwortet für Dateien, ob ein Mitglied einen Ordner kennen darf: Einer ohne Projekt oder in Schließung wird nicht gelistet, gelesen oder beschickt; ein offener Schritt hält Uploads und Mails zurück.',
 			],
 			'/crm/files/rows' => [
 				'en_US' => 'Asked once for the whole list of files a screen draws; a package answers with a small value for each file it adds something to.',

@@ -13,7 +13,7 @@ namespace Nino\Modules\CrmFiles {
 	 *	Access		What Files lets a member of a client have, narrowed by what the owner holds back: the two hooks of Files that only take away, '/files/folder-allowed' (whether a member may know of a folder at all: callbackFolder()) and '/files/allowed' (what of
 	 *							a file the member may have: callbackAllowed()) - and the hook of the route of Files that opens a file for an account of the workbench ('/files/opened': callbackOpened()). The package answers them with the portal or without; the portal that comes with its own rules - a step of its gate that is pending, a guest of a released project - answers the same hooks
 	 *							of Files and the hook '/files/granted' itself, and asks reach() here for what the folder is.
-	 *							With the portal on a step of its gate that is pending for the client holds back every account of the group of the client, the one without an account of the portal too: it reads and uploads nothing.
+	 *							With the portal on a step of its gate that is pending for the client holds back every account of the group of the client, the one without an account of the portal too: it reads and uploads nothing, and is mailed nothing about a folder.
 	 *
 	 *							AN ACCOUNT AT THE WORKBENCH with the permission of the CRM and not that of the panel of Files is shown the files of the clients by the CRM - its lists, the threads of its media, its links - and is given the bytes of exactly those: a file in a folder of a client, whatever its
 	 *							kind, hidden or visible (callbackOpened()). The rules of a member - the gate, the download of a project - are no rules of the owner's side and are not asked there.
@@ -176,7 +176,7 @@ namespace Nino\Modules\CrmFiles {
 		}
 
 		/**
-		 *	'/files/folder-allowed': a member may not know of a folder that is shut (shut()), whatever it asks for - to list it, to read a file of it, to upload into it, to be mailed about it; and a client with a step of the gate to take uploads nothing, with the portal on. Runs under the lock of the index where Files asks it inside the write of an
+		 *	'/files/folder-allowed': a member may not know of a folder that is shut (shut()), whatever it asks for - to list it, to read a file of it, to upload into it, to be mailed about it; and a client with a step of the gate to take uploads nothing and is mailed nothing, with the portal on. Runs under the lock of the index where Files asks it inside the write of an
 		 *	upload: it reads (the table of the package, the elements, the hooks of the withheld projects) and writes nothing. A question that cannot be answered - a table that cannot be read, a listener that breaks - is a no, and the folder is not there for the member
 		 *
 		 *	@param		array 		&$appData
@@ -194,9 +194,12 @@ namespace Nino\Modules\CrmFiles {
 				// (once for each file of a list) and are kept for the request (see kept())
 				$upload = ( $asked['purpose'] ?? '' ) === 'upload';
 
+				// A mail cannot be taken back either: the question of the recipients of a mail is asked afresh, as the gate stands at that moment
+				$fresh = $upload === true || ( $asked['purpose'] ?? '' ) === 'notify';
 				$shut = is_array( $asked['folder'] ?? null ) === false || ( $upload === true ? self::shut( $appData, $asked['folder'] ) : self::shutKept( $appData, $asked['folder'] ) ) === true
-					// A client with a step of the gate to take sends nothing either: the page of the uploads is the portal's and the portal leads it to the step, but the route of Files is open to whoever posts to it
-					|| ( $upload === true && self::gateOpen( $appData, $asked['member'] ?? null, true ) === true );
+					// A client with a step of the gate to take sends nothing either: the page of the uploads is the portal's and the portal leads it to the step, but the route of Files is open to whoever posts to it. Nor is it mailed about the files of
+					// its folder: the mail names them, and the gate holds them back from every account of the group (callbackAllowed())
+					|| ( $fresh === true && self::gateOpen( $appData, $asked['member'] ?? null, true ) === true );
 			}
 			catch( \Throwable $e ) {
 

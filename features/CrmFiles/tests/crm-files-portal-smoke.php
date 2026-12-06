@@ -308,6 +308,106 @@ $seeing = $answer( $crmWeb, $song['id'] );
 check( 'where the clients cannot be read the account of the CRM is given nothing - the 404 of a file nobody has - and with the table back it has the file', $blind === $nothing && $seeing[0] === 200 );
 ninoWarnings();
 
+// --- The mail about files, and the gate of the portal --------------------------------------------------------------------------------------------
+
+// A database that another process holds is no answer either: while a second process holds the file locked (BEGIN EXCLUSIVE), the account of the CRM is given the same 404, and has the file when the lock is let go
+$lockSignal = $where. '/lock-'. bin2hex( random_bytes( 4 ) );
+$lockCode = '$p = new PDO( "sqlite:'. $where. '/private/data/crm.sqlite" ); $p->exec( "BEGIN EXCLUSIVE" ); touch( "'. $lockSignal. '-held" ); while( is_file( "'. $lockSignal. '-go" ) === false ) usleep( 1000 ); $p->exec( "ROLLBACK" );';
+$locker = proc_open( [ PHP_BINARY, '-r', $lockCode ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $lockPipes );
+$lockUp = cfAwait( $lockSignal. '-held' );
+$crmLocked = $answer( $crmWeb, $song['id'] );
+$crmLockedSaved = $answer( $crmWeb, $song['id'], '?download=1' );
+touch( $lockSignal. '-go' );
+fclose( $lockPipes[1] );
+fclose( $lockPipes[2] );
+proc_close( $locker );
+$crmFree = $answer( $crmWeb, $song['id'] );
+check( 'while another process holds the database the account of the CRM is given the 404 of a file nobody has - byte for byte, shown and saved - and the file once the lock is let go', $lockUp === true && $crmLocked === $nothing && $crmLockedSaved === $nothing && $crmFree[0] === 200 );
+ninoWarnings();
+
+echo "The mail about files and the gate\n";
+
+cfAs( $web, '' );
+cfSignIn( $web, 'admin@example.org' );
+$mailMix = cfProject( $web, (int) $bea['id'], 'Bea Mix' );
+$mailFolder = \Nino\Modules\CrmFiles\Folders::of( $web, (string) $mailMix['project']['id'] );
+$beaSong = cfFile( $web, $mailFolder, 'Bea.01.mp3', 'BEA' );
+$adaSong = cfFile( $web, $folder, 'Ada.01.mp3', 'ADA', [ 'kind' => 'owner', 'id' => '' ], false );
+$adaMore = cfFile( $web, $folder, 'Ada.02.mp3', 'ADA2' );
+$adaThird = cfFile( $web, $folder, 'Ada.03.mp3', 'ADA3' );
+$privacy( 'The text of the privacy that nobody has taken note of yet.' );
+$noted = \Nino\Modules\Crm\Records::add( $web, [ 'kind' => \Nino\Modules\CrmPortal\Privacy::KIND, 'origin' => \Nino\Modules\CrmPortal::KEY, 'source' => \Nino\Modules\CrmPortal::KEY, 'client_id' => (int) $bea['id'], 'member' => [ 'id' => $bob['id'], 'email' => $bob['email'], 'name' => $bob['name'] ], 'shown' => \Nino\Modules\CrmPortal\Privacy::text( $web ) ] );
+cfSignIn( $web, 'admin@example.org' );
+check( 'the world of the mails: the first client has a step of the gate pending and the second has taken note of the text', is_array( $noted ) === true && \Nino\Modules\CrmPortal\Gate::pending( $web, $ada ) === 'privacy' && \Nino\Modules\CrmPortal\Gate::pending( $web, $bea ) === '' && \Nino\Modules\CrmPortal\Gate::pending( $web, $cy ) === 'privacy' );
+
+$sent = static function( array $from ): array {
+
+	$to = array_map( static fn( array $mail ): string => (string) ( $mail['to'] ?? '' ), $from );
+	sort( $to );
+
+	return $to;
+};
+ninoCounterSet( $web, 'ratelimit', [] );
+$before = count( $mails );
+$heldNotify = cfPost( $web, 'crm-files/notify', [ 'ids' => [ $adaMore['id'], $adaThird['id'] ], 'notify' => true ] );
+$heldCount = count( $mails ) - $before;
+ninoCounterSet( $web, 'ratelimit', [] );
+$beaBefore = count( $mails );
+$beaNotify = cfPost( $web, 'crm-files/notify', [ 'ids' => [ $beaSong['id'] ], 'notify' => true ] );
+$beaMails = array_slice( $mails, $beaBefore );
+check( 'while its gate has a step pending no account of a client is mailed about its files - not the one linked to the client and not the one of its group that is linked to none - and the answer says that nobody was mailed; the mail of another client, whose gate is open, goes out to its account',
+	$heldNotify[0] === 200 && $heldNotify[1]['mailed'] === 0 && $heldCount === 0 && $beaNotify[0] === 200 && $beaNotify[1]['mailed'] === 1 && $sent( $beaMails ) === [ 'bob@example.org' ] && str_contains( (string) $beaMails[0]['body'], 'Bea.01.mp3' ) );
+
+// The mail after a change that makes a file visible is the same mail: the gate holds it back
+ninoCounterSet( $web, 'ratelimit', [] );
+$before = count( $mails );
+$madeVisible = cfPost( $web, 'crm-files/change', [ 'id' => $adaSong['id'], 'visible' => true, 'notify' => true ] );
+check( 'the mail that tells the group of a file made visible is held back by the gate as well, and what the answer counts is what was mailed', $madeVisible[0] === 200 && $madeVisible[1]['mailed'] === 0 && count( $mails ) === $before );
+
+// The mail of the upload of the owner is the same mail: the gate holds it back, and a group that is no client's is mailed as ever
+ninoCounterSet( $web, 'ratelimit', [] );
+$before = count( $mails );
+$heldUp = cfUpload( $web, $folder, 'Held.01.txt', 'HELD-BYTES', [ 'notify' => true ] );
+check( 'the owner\'s upload with the mail to the group is held back by a pending step of the gate as well: the file is in, nobody of the group is mailed', end( $heldUp )[0] === 200 && count( $mails ) === $before && \Nino\Modules\Files\Store::files( $web, $folder ) !== [] && in_array( 'Held.01.txt', array_column( \Nino\Modules\Files\Store::files( $web, $folder ), 'name' ), true ) === true );
+
+// The panel of Files makes the same mail, and the gate holds it back there as well; the group of staff, which is no client's, is mailed
+$panel = [ \Nino\Admin\Admin::class, 'handlePost' ];
+$samAccount = cfMember( $web, $mails, 'sam', 'staff' );
+cfAs( $web, '' );
+cfSignIn( $web, 'admin@example.org' );
+cfOwner( $web );
+$adaPanel = cfFile( $web, $folder, 'Panel.01.mp3', 'PANEL', [ 'kind' => 'owner', 'id' => '' ], false );
+ninoCounterSet( $web, 'ratelimit', [] );
+$before = count( $mails );
+$panelNotify = ninoCall( $web, $panel, [ 'ids' => [ $adaMore['id'], $adaThird['id'] ], 'notify' => true ], 'files/notify' );
+$panelSave = ninoCall( $web, $panel, [ 'id' => $adaPanel['id'], 'visible' => true, 'notify' => true ], 'files/save' );
+$panelHeld = count( $mails ) - $before;
+ninoCounterSet( $web, 'ratelimit', [] );
+$staffNotify = ninoCall( $web, $panel, [ 'ids' => [ $staffSong['id'] ], 'notify' => true ], 'files/notify' );
+$staffMails = array_slice( $mails, $before );
+check( 'the panel of Files, files/notify and files/save with the file made visible, mails nobody of a client whose gate has a step pending and says that it mailed none; the group of staff, which is no client\'s, is mailed by the same panel: one mail',
+	$samAccount['signed'] === true && $panelNotify[0] === 200 && ( $panelNotify[1]['mailed'] ?? -1 ) === 0 && $panelSave[0] === 200 && ( $panelSave[1]['mailed'] ?? -1 ) === 0 && ( $panelSave[1]['file']['visible'] ?? false ) === true && $panelHeld === 0
+	&& $staffNotify[0] === 200 && ( $staffNotify[1]['mailed'] ?? -1 ) === 1 && $sent( $staffMails ) === [ 'sam@example.org' ] );
+cfAs( $web, '' );
+cfSignIn( $web, 'admin@example.org' );
+
+// A step that is taken lets the mail go out: it is not kept for later, and what was held back is not sent when the step is taken
+$before = count( $mails );
+cfSignIn( $web, 'admin@example.org' );
+\Nino\Modules\Crm\Records::add( $web, [ 'kind' => \Nino\Modules\CrmPortal\Privacy::KIND, 'origin' => \Nino\Modules\CrmPortal::KEY, 'source' => \Nino\Modules\CrmPortal::KEY, 'client_id' => (int) $ada['id'], 'member' => [ 'id' => $ann['id'], 'email' => $ann['email'], 'name' => $ann['name'] ], 'shown' => \Nino\Modules\CrmPortal\Privacy::text( $web ) ] );
+cfSignIn( $web, 'admin@example.org' );
+$stillNone = count( $mails ) === $before;
+ninoCounterSet( $web, 'ratelimit', [] );
+$openNotify = cfPost( $web, 'crm-files/notify', [ 'ids' => [ $adaMore['id'], $adaThird['id'] ], 'notify' => true ] );
+$openMails = array_slice( $mails, $before );
+check( 'with the step taken the mail goes out - to each active account of the group, with the files named - and nothing of what was held back came after the step by itself', $stillNone === true && \Nino\Modules\CrmPortal\Gate::pending( $web, $ada ) === '' && $openNotify[0] === 200 && $openNotify[1]['mailed'] === 2 && $sent( $openMails ) === [ 'ann@example.org', 'carol@example.org' ]
+	&& str_contains( (string) $openMails[0]['body'], 'Ada.02.mp3' ) === true && str_contains( (string) $openMails[0]['body'], 'Ada.03.mp3' ) === true );
+ninoCounterSet( $web, 'ratelimit', [] );
+$before = count( $mails );
+$openUp = cfUpload( $web, $folder, 'Open.01.txt', 'OPEN-BYTES', [ 'notify' => true ] );
+check( 'with the step taken the owner\'s upload with the mail to the group mails each active account of the group', end( $openUp )[0] === 200 && $sent( array_slice( $mails, $before ) ) === [ 'ann@example.org', 'carol@example.org' ] );
+$privacy( '' );
+
 // --- The portal off ----------------------------------------------------------------------------------------------------------------------
 
 echo "The portal off\n";
@@ -324,6 +424,16 @@ cfAs( $gone, 'bob' );
 check( 'with the portal off a guest has nothing, and a member of the client has what the rules of the project give it', cfDownload( $gone, $final['id'] ) === 404 );
 cfAs( $gone, 'ann' );
 check( '...and the client has the project', cfDownload( $gone, $final['id'] ) === 200 && cfDownload( $gone, $song['id'] ) === 200 );
+
+// With the portal off the gate is nobody's: the mail about files goes to the group as Files has it, whatever the privacy text says
+$goneMails = [];
+cfTransport( $gone, $goneMails );
+cfSignIn( $gone, 'admin@example.org' );
+\Nino\Modules\Crm\Settings::set( $gone, 'privacy_text', 'The text of the privacy that nobody has taken note of yet.' );
+cfSignIn( $gone, 'admin@example.org' );
+ninoCounterSet( $gone, 'ratelimit', [] );
+$goneNotify = cfPost( $gone, 'crm-files/notify', [ 'ids' => [ $adaMore['id'] ], 'notify' => true ] );
+check( 'with the portal off a client whose text of the privacy is not taken note of is mailed about its files as Files has it: each active account of the group', $goneNotify[0] === 200 && $goneNotify[1]['mailed'] === 2 && count( $goneMails ) === 2 );
 
 check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] );
 
