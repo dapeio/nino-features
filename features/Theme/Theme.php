@@ -949,7 +949,8 @@ namespace Nino\Modules {
 
 				// A part the working theme has none of is made with the contract of the part the look comes from
 				$mine = is_array( $mine ) === true ? $mine : [ 'contract' => (string) ( $json['contract'] ?? '' ) ];
-				$mine['looks'][$look[2]][$look[3]] = [ 'label' => $entry['label'], 'source' => $says ];
+				// The whole entry of the source's look - what it says beyond its label, as a ground will - and the theme it was taken from, as the part path does
+				$mine['looks'][$look[2]][$look[3]] = array_replace( $entry, [ 'source' => $says ] );
 
 				// A look of the source that has an entry and no css is taken so: the css of the look that is replaced does not stay
 				$done = self::_changed( $appData, [ $held => (string) json_encode( $mine ), $path => $files[$path] ?? null ] );
@@ -1759,6 +1760,10 @@ namespace Nino\Modules {
 
 				$pages = is_array( $entry ) === true && is_int( $entry['pages'] ?? null ) === true ? max( 0, $entry['pages'] ) : 0;
 				$frames = is_array( $entry ) === true && is_int( $entry['frames'] ?? null ) === true ? max( 0, $entry['frames'] ) : 0;
+
+				// A template of the folder that is no page and no frame - a part a page includes, what a feature laid - counts with the pages: the website draws it
+				$pages += is_array( $entry ) === true && is_int( $entry['other'] ?? null ) === true ? max( 0, $entry['other'] ) : 0;
+
 
 				return $pages + $frames > 0 ? [ 'pages' => $pages, 'frames' => $frames ] : null;
 			};

@@ -1234,6 +1234,56 @@ check( 'a hard removal with the tick of the maintenance mode is refused with 403
 check( '...and the same removal without the tick is taken: the right the tick needs is the only thing that stopped it', $status === 200 && count( $states() ) === count( $idsTick ) + 1 );
 @unlink( $dir. '/private/templates/page-ticked.tpl' );
 
+echo "\n- a template of the folder that is no page and no frame, and the look that is the standard\n";
+
+// What a feature lays - social-links.tpl, portal-header.tpl - and a part a page includes name looks as a page does: the walk is one over the whole folder
+$rowLook( 'inpart' );
+\Nino\Filesystem::putFileContent( $app, '/templates/social-links.tpl', "[section-row id=\"sl\" look=\"inpart\"]\n[/section-row]\n" );
+$treeOther = labTree( $dir );
+$idsOther = $states();
+[ , $list ] = labCall( $app, 'list' );
+[ $status, $body ] = $takeAway( 'inpart' );
+check( 'a look that only a template of the folder that is no page and no frame names is hard: the list counts it under other with the name, and the removal is refused without the flag with 409 and the code theme-lab_used, the count 1 - nothing is changed',
+	( $list['uses']['looks']['section-row']['inpart']['other'] ?? 0 ) === 1 && ( $list['uses']['looks']['section-row']['inpart']['templates'] ?? [] ) === [ 'social-links' ] && $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_used' && ( $body['params'] ?? [] ) === [ 'section-row.inpart', 1 ] && ( $body['used']['pages'] ?? -1 ) === 0 && ( $body['used']['other'] ?? 0 ) === 1 && labTree( $dir ) === $treeOther && $states() === $idsOther );
+[ $status, $body ] = $takeAway( 'inpart', [ 'hard' => true ] );
+check( '...and with the flag a state is saved first', $status === 200 && ( $body['hard'] ?? null ) === true && count( $states() ) === count( $idsOther ) + 1 );
+@unlink( $dir. '/private/templates/social-links.tpl' );
+
+// The look that is the standard look of its component is drawn by every call that names no look: where a template draws it so, taking it away changes what that template shows, without a word of the template
+$rowLook( 'ground' );
+[ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [], [ 'section-row' => 'ground' ] ) ] );
+\Nino\Filesystem::putFileContent( $app, '/templates/part-drawn.tpl', "[section-row id=\"dr\"]\n[/section-row]\n[section-row id=\"dr2\"]\n[/section-row]\n" );
+[ , $list ] = labCall( $app, 'list' );
+$treeDrawn = labTree( $dir );
+$idsDrawn = $states();
+$drawnBy = array_sum( array_intersect_key( $list['uses']['bare']['section-row'] ?? [], [ 'pages' => 1, 'frames' => 1, 'last' => 1, 'other' => 1 ] ) );
+[ $removeStatus, $body ] = $takeAway( 'ground' );
+check( 'the look that is the standard look is hard where templates draw it - calls that name no look, one of the templates is none of a page and none of a frame: refused without the flag with 409 and the code theme-lab_drawn, the look and the count of the templates, no page names it, nothing is changed',
+	$status === 200 && ( $list['uses']['bare']['section-row']['other'] ?? 0 ) === 1 && $drawnBy >= 2 && $removeStatus === 409 && ( $body['code'] ?? '' ) === 'theme-lab_drawn' && ( $body['params'] ?? [] ) === [ 'section-row.ground', $drawnBy ] && ( $body['used']['pages'] ?? -1 ) === 0 && labTree( $dir ) === $treeDrawn && $states() === $idsDrawn );
+$said['theme-lab_drawn'] = $body['code'] ?? '';
+[ $status, $body ] = $takeAway( 'ground', [ 'hard' => true ] );
+$part = json_decode( $working()[ThemeLab::partPath( 'section' )], true );
+check( '...with the flag a state is saved first and the standard goes with the look', $status === 200 && ( $body['hard'] ?? null ) === true && count( $states() ) === count( $idsDrawn ) + 1 && isset( $part['standard']['section-row'] ) === false && isset( $part['looks']['section-row']['ground'] ) === false );
+@unlink( $dir. '/private/templates/part-drawn.tpl' );
+
+// A look that is no standard look is soft where templates draw the component bare, and one that is the standard look is soft where no template draws it: no state
+$rowLook( 'plain-two' );
+$idsQuiet = $states();
+[ $removeStatus, $body ] = $takeAway( 'plain-two' );
+check( 'a look that is no standard look is soft where templates draw the component bare: no state', $removeStatus === 200 && ( $body['hard'] ?? null ) === false && $states() === $idsQuiet );
+$footerPart = static function( array $standard ) use ( $working ): string {
+	$json = json_decode( $working()[ThemeLab::partPath( 'footer' )], true );
+	$json['looks']['footer-col']['calm'] = [ 'label' => [ 'de_DE' => 'Ruhig', 'en_US' => 'Calm' ] ];
+	$json['standard'] = $standard;
+	return (string) json_encode( $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+};
+[ $status ] = $put( [ ThemeLab::partPath( 'footer' ) => $footerPart( [ 'footer-col' => 'calm' ] ), $cssPath( 'calm', 'footer-col', 'footer' ) => ".footer-col--look-calm { gap: 0; }\n" ] );
+[ , $list ] = labCall( $app, 'list' );
+$idsCalm = $states();
+[ $removeStatus, $body ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'footer', 'component' => 'footer-col', 'look' => 'calm' ] );
+$part = json_decode( $working()[ThemeLab::partPath( 'footer' )], true );
+check( 'the look that is the standard look is soft where nothing draws it - no template calls the component without a look: no flag, no state, the standard goes with it', $status === 200 && isset( $list['uses']['bare']['footer-col'] ) === false && $removeStatus === 200 && ( $body['hard'] ?? null ) === false && $states() === $idsCalm && isset( $part['standard']['footer-col'] ) === false && isset( $part['looks']['footer-col'] ) === false );
+
 echo "\nN. Parts\n";
 
 $app = $project( false );
@@ -1756,7 +1806,7 @@ echo "\nJ. The words\n";
 // Every code the actions said in this run has its sentence in both languages, and no sentence of an error is left that no action said
 $codes = array_values( array_unique( array_filter( $said ) ) );
 sort( $codes );
-check( 'the refusals the sections above got are the thirty-six of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_hard', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_part', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_part_css', 'theme-lab_part_page', 'theme-lab_path',
+check( 'the refusals the sections above got are the thirty-seven of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_drawn', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_hard', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_part', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_part_css', 'theme-lab_part_page', 'theme-lab_path',
 	'theme-lab_picture_decode', 'theme-lab_picture_empty', 'theme-lab_picture_fit', 'theme-lab_picture_moving', 'theme-lab_picture_type', 'theme-lab_picture_webp', 'theme-lab_refused', 'theme-lab_standard', 'theme-lab_take_hard', 'theme-lab_take_missing', 'theme-lab_take_path', 'theme-lab_taken', 'theme-lab_token', 'theme-lab_used', 'theme-lab_value' ] );
 
 foreach( [ 'en_US', 'de_DE' ] as $locale ) {

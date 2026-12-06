@@ -1586,17 +1586,18 @@ check( 'the finder counts for each block and variant the page templates and the 
 // the looks the pages and the frames name: a call of a component with a look, at any depth, counted once for a template; a look that is no word of a look is counted nowhere
 \Nino\Filesystem::putFileContent( $site, '/templates/page-looked.tpl', "[template /templates/html-header]\n[section-wrap id=\"looked\" look=\"band\"]\n\t[section-row look=\"band\"]\n\t[/section-row]\n[/section-wrap]\n[section-wrap id=\"looked-two\" look=\"band\"]\n[/section-wrap]\n[section-wrap id=\"looked-bad\" look=\"Bad Look\"]\n[/section-wrap]\n[template /templates/html-footer]\n" );
 \Nino\Filesystem::putFileContent( $site, '/templates/frame-header-looked.tpl', "[header-wrap id=\"looked-head\" look=\"bar\"]\n[/header-wrap]\n" );
+\Nino\Filesystem::putFileContent( $site, '/templates/part-teaser.tpl', "[section-col id=\"teaser\" look=\"tease\"]\n[button id=\"teaser-go\"]\n[/button]\n[/section-col]\n" );
 $looks = \Nino\Modules\Builder\Library::looks( $site );
 check( 'the finder counts for each component and look the page templates and the templates of a header or a footer that write it: once for a template, however often it is written, at any depth, and not a look that is no word - with the names of the templates, as they stand and in the last state',
-	( $looks['looks']['section-wrap']['band'] ?? [] ) === [ 'pages' => 1, 'frames' => 0, 'last' => 0, 'templates' => [ 'page-looked' => [ 'live' => true, 'last' => false ] ] ]
-	&& ( $looks['looks']['section-row']['band'] ?? [] ) === [ 'pages' => 1, 'frames' => 0, 'last' => 0, 'templates' => [ 'page-looked' => [ 'live' => true, 'last' => false ] ] ]
-	&& ( $looks['looks']['header-wrap']['bar'] ?? [] ) === [ 'pages' => 0, 'frames' => 1, 'last' => 0, 'templates' => [ 'frame-header-looked' => [ 'live' => true, 'last' => false ] ] ]
+	( $looks['looks']['section-wrap']['band'] ?? [] ) === [ 'pages' => 1, 'frames' => 0, 'last' => 0, 'other' => 0, 'templates' => [ 'page-looked' => [ 'live' => true, 'last' => false ] ] ]
+	&& ( $looks['looks']['section-row']['band'] ?? [] ) === [ 'pages' => 1, 'frames' => 0, 'last' => 0, 'other' => 0, 'templates' => [ 'page-looked' => [ 'live' => true, 'last' => false ] ] ]
+	&& ( $looks['looks']['header-wrap']['bar'] ?? [] ) === [ 'pages' => 0, 'frames' => 1, 'last' => 0, 'other' => 0, 'templates' => [ 'frame-header-looked' => [ 'live' => true, 'last' => false ] ] ]
 	&& isset( $looks['looks']['section-wrap']['Bad Look'] ) === false && array_keys( $looks ) === [ 'looks', 'bare' ] && ( $looks['looks']['section-wrap'] ?? [] ) === array_intersect_key( $looks['looks']['section-wrap'] ?? [], [ 'band' => 1, 'regular' => 1 ] ) );
 
 check( 'the finder counts for each component the calls that name no look - the templates that write it bare, the counts of the pages and the frames, the templates that only the last state of the builder has, and the calls themselves - and counts no template that names a look',
 	( $looks['bare']['header-wrap']['templates']['frame-header-marked'] ?? [] ) === [ 'live' => true, 'last' => false ] && isset( $looks['bare']['header-wrap']['templates']['frame-header-looked'] ) === false && ( $looks['bare']['header-wrap']['frames'] ?? -1 ) >= 1
 	&& ( $looks['bare']['section-subtitle']['templates']['page-varied'] ?? [] ) === [ 'live' => false, 'last' => true ] && ( $looks['bare']['section-subtitle']['last'] ?? -1 ) === 1
-	&& ( $looks['bare']['button']['calls'] ?? 0 ) >= ( $looks['bare']['button']['pages'] ?? 99 ) && isset( $looks['bare']['section-wrap']['templates']['page-looked'] ) === false && array_filter( $looks['bare'], static fn( array $entry ): bool => array_keys( $entry ) !== [ 'pages', 'frames', 'last', 'templates', 'calls' ] ) === [] );
+	&& ( $looks['bare']['button']['calls'] ?? 0 ) >= ( $looks['bare']['button']['pages'] ?? 99 ) && isset( $looks['bare']['section-wrap']['templates']['page-looked'] ) === false && array_filter( $looks['bare'], static fn( array $entry ): bool => array_keys( $entry ) !== [ 'pages', 'frames', 'last', 'other', 'templates', 'calls' ] ) === [] );
 
 // the answer to the hook of what the pages use, which a feature asks that must say what a change would leave without: the finder's own maps under 'blocks', 'looks' and 'bare', and what an asker before it said is kept
 $asking = [];
@@ -1605,11 +1606,16 @@ check( 'the Builder answers the hook \'/theme/uses\' with what the finders count
 $earlier = [ 'blocks' => [ 'ghost' => [ '' => [ 'pages' => 4, 'frames' => 0 ] ], 'hero-full' => [ '' => [ 'pages' => 99, 'frames' => 99 ] ] ], 'looks' => [ 'section-wrap' => [ 'fancy' => [ 'pages' => 1, 'frames' => 0 ], 'band' => [ 'pages' => 77, 'frames' => 0 ] ] ], 'bare' => [ 'ghost-box' => [ 'pages' => 5 ] ], 'other' => [ 'x' => 1 ] ];
 $merged = \Nino\Modules\Builder::uses( $site, $earlier );
 check( '...and keeps what an asker before it answered: its blocks, looks and bare calls stay beside the finder\'s, its entry stands where both name the same one, and what it answered under another key stays', ( $merged['blocks']['ghost'][''] ?? [] ) === [ 'pages' => 4, 'frames' => 0 ] && ( $merged['blocks']['hero-full'][''] ?? [] )['pages'] === 99
-	&& isset( $merged['blocks']['split-image-text'][''] ) === true && ( $merged['looks']['section-wrap']['fancy'] ?? [] ) === [ 'pages' => 1, 'frames' => 0 ] && ( $merged['looks']['section-wrap']['band'] ?? [] )['pages'] === 77 && ( $merged['looks']['header-wrap']['bar'] ?? [] ) === [ 'pages' => 0, 'frames' => 1, 'last' => 0, 'templates' => [ 'frame-header-looked' => [ 'live' => true, 'last' => false ] ] ]
+	&& isset( $merged['blocks']['split-image-text'][''] ) === true && ( $merged['looks']['section-wrap']['fancy'] ?? [] ) === [ 'pages' => 1, 'frames' => 0 ] && ( $merged['looks']['section-wrap']['band'] ?? [] )['pages'] === 77 && ( $merged['looks']['header-wrap']['bar'] ?? [] ) === [ 'pages' => 0, 'frames' => 1, 'last' => 0, 'other' => 0, 'templates' => [ 'frame-header-looked' => [ 'live' => true, 'last' => false ] ] ]
 	&& ( $merged['bare']['ghost-box'] ?? [] ) === [ 'pages' => 5 ] && ( $merged['bare']['button']['calls'] ?? 0 ) > 0 && ( $merged['other'] ?? [] ) === [ 'x' => 1 ] );
 
+check( 'the finder reads every template of the folder: one that is no page and no frame - what a feature laid, a part a page includes - counts under \'other\' with its name and has no last state, the finder of the blocks does not read it; the calls it makes without a look are counted under \'bare\' the same way',
+	( $looks['looks']['section-col']['tease'] ?? [] ) === [ 'pages' => 0, 'frames' => 0, 'last' => 0, 'other' => 1, 'templates' => [ 'part-teaser' => [ 'live' => true, 'last' => false ] ] ]
+	&& ( $looks['bare']['button']['templates']['part-teaser'] ?? [] ) === [ 'live' => true, 'last' => false ] && ( $looks['bare']['button']['other'] ?? 0 ) === 1 && ( $looks['bare']['button']['calls'] ?? 0 ) >= 1
+	&& str_contains( (string) json_encode( \Nino\Modules\Builder\Library::uses( $site ) ), 'part-teaser' ) === false );
 @unlink( $sandbox. '/private/templates/page-looked.tpl' );
 @unlink( $sandbox. '/private/templates/frame-header-looked.tpl' );
+@unlink( $sandbox. '/private/templates/part-teaser.tpl' );
 @unlink( $sandbox. '/private/templates/frame-header-marked.tpl' );
 $droppedVaried = \Nino\Modules\Builder\Custom::drop( $site, 'varied' );
 check( 'a block of the project that has variants is taken away whole: the answer is no failure and its folder, variants/ with it, is gone', $droppedVaried === null && file_exists( $vFolder ) === false );

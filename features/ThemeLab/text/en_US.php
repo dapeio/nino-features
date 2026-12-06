@@ -208,6 +208,7 @@ return [
 	'[[/_admin/theme-lab/looks/remove/message]]'	=> 'Remove the look %s and its CSS from the theme? No page names it.',
 	'[[/_admin/theme-lab/looks/remove/used]]'	=> 'The look %s is named by %d templates: %s. Taking it away is a hard change: a state of the theme is saved first, and a page that names the look is drawn in the standard look afterwards.',
 	'[[/_admin/theme-lab/looks/remove/unknown]]'	=> 'Which pages name the look %s is not known: the page builder does not answer. Taking it away is a hard change: a state of the theme is saved first.',
+	'[[/_admin/theme-lab/looks/remove/drawn]]'	=> 'The look %s is the standard look of its component. No template names it, but templates draw it where a call names no look, and they are drawn in the built-in look afterwards. %s Taking it away is a hard change: a state of the theme is saved first.',
 	'[[/_admin/theme-lab/looks/remove/standard]]'	=> 'The look is the standard look of its component, so the component is drawn in the built-in look afterwards. %s',
 	'[[/_admin/theme-lab/looks/remove/wait]]'	=> 'Save or discard the draft first: a look is taken away from the saved theme.',
 	'[[/_admin/theme-lab/looks/removed]]'	=> 'The look %s is removed.',
@@ -233,6 +234,7 @@ return [
 	'[[/_admin/error/theme-lab_look_label]]'	=> 'The label of the look %s is at most %d bytes in each language, and has no markup and no control characters.',
 	'[[/_admin/error/theme-lab_look_css]]'	=> 'The CSS of the look breaks the rule of the kernel in %d places.',
 	'[[/_admin/error/theme-lab_standard]]'	=> 'The standard look of %s is %s, which is no look of the component.',
+	'[[/_admin/error/theme-lab_drawn]]'	=> 'The look %s is the standard look of its component and %d templates draw it: taking it away is a hard change.',
 	'[[/_admin/error/theme-lab_used]]'	=> 'The look %s is named by templates (%d): taking it away is a hard change.',
 	'[[/_admin/error/theme-lab_no_look]]'	=> 'The working theme has no look %s.',
 

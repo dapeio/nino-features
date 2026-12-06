@@ -385,7 +385,7 @@ $usesAsked = 0;
 
 	return $usesOn === false ? ( is_array( $answer ) === true ? $answer : [] ) : [
 		'blocks' => [ 'hero-probe' => [ '' => [ 'pages' => 2, 'frames' => 0 ], 'plain' => [ 'pages' => 3, 'frames' => 1 ], 'image-compact' => [ 'pages' => 1, 'frames' => 0 ] ], 'ghost' => [ '' => [ 'pages' => 1, 'frames' => 1 ] ], 'empty-ghost' => [ '' => [ 'pages' => 0, 'frames' => 0 ] ] ],
-		'looks' => [ 'probe-box' => [ 'calm' => [ 'pages' => 4, 'frames' => 0 ], 'regular' => [ 'pages' => 9, 'frames' => 9 ] ], 'no-such-component' => [ 'x' => [ 'pages' => 1, 'frames' => 0 ] ] ],
+		'looks' => [ 'probe-box' => [ 'calm' => [ 'pages' => 4, 'frames' => 0 ], 'folder' => [ 'pages' => 0, 'frames' => 0, 'last' => 0, 'other' => 2 ], 'regular' => [ 'pages' => 9, 'frames' => 9 ] ], 'no-such-component' => [ 'x' => [ 'pages' => 1, 'frames' => 0 ] ] ],
 	];
 } );
 $activated = Theme::activate( $appData, 'own', 'probe-one', Theme::stamp( $appData ) );
@@ -397,7 +397,7 @@ $usesAsked = 1;
 $activated = Theme::activate( $appData, 'shipped', 'probe-ship', Theme::stamp( $appData ) );
 check( 'the activation of the theme that has fewer parts says what the pages name that it lacks: the block that is not there, and the variant the block has not - the block and the variant it has are not named, nor an entry of no page',
 	$activated['problem'] === null && $activated['unmet']['blocks'] === [ [ 'block' => 'ghost', 'variant' => '', 'pages' => 1, 'frames' => 1 ], [ 'block' => 'hero-probe', 'variant' => 'plain', 'pages' => 3, 'frames' => 1 ] ] );
-check( '...and the look the component has not - the standard look is there for every component, and a component that is none is not named', $activated['unmet']['looks'] === [ [ 'component' => 'probe-box', 'look' => 'calm', 'pages' => 4, 'frames' => 0 ] ] && $usesAsked === 2 );
+check( '...and the look the component has not - a template of the folder that is no page and no frame counts with the pages - the standard look is there for every component, and a component that is none is not named', $activated['unmet']['looks'] === [ [ 'component' => 'probe-box', 'look' => 'calm', 'pages' => 4, 'frames' => 0 ], [ 'component' => 'probe-box', 'look' => 'folder', 'pages' => 2, 'frames' => 0 ] ] && $usesAsked === 2 );
 $refusedActivate = Theme::activate( $appData, 'shipped', 'probe-ship', 'a stamp that is not the working theme\'s' );
 check( 'an activation that is refused names nothing, and the hook is not asked', $refusedActivate['problem'] !== null && $refusedActivate['unmet'] === [ 'blocks' => [], 'looks' => [] ] && $usesAsked === 2 );
 $usesOn = false;
@@ -2734,7 +2734,20 @@ check( 'a look is taken soft: no state is saved, the file is the source\'s, the 
 $tkOnce = $tkDigest();
 $again = Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false );
 check( 'a word that is taken is exists, with the look in its words, and nothing is written; any how but replace is the same', ( $again['problem']['code'] ?? '' ) === 'exists' && ( $again['problem']['params'] ?? [] ) === [ 'section-wrap.wide' ] && ( Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false, 'Replace' )['problem']['code'] ?? '' ) === 'exists' && $tkDigest() === $tkOnce );
-Theme::write( $tk, [ $look => ".section-wrap--look-wide { padding: 0; }\n" ], $tkStamp() );
+// A look whose entry says more than a label is taken whole, with where it came from: the kernel takes no other key yet, so the copy is refused by its check and writes nothing - the entry is never thinned to its label
+$groundSrc = $tkSrc;
+$groundPart = (array) json_decode( $groundSrc['parts/section/part.json'], true );
+$groundPart['looks']['section-wrap']['wide']['ground'] = 'alt';
+$groundSrc['parts/section/part.json'] = Store::form( 'parts/section/part.json', (string) json_encode( $groundPart ) );
+$groundSrc['theme.json'] = str_replace( 'tk-src', 'tk-ground', $groundSrc['theme.json'] );
+themeOwn( $tkPrivate, 'tk-ground', $groundSrc );
+Theme::write( $tk, [ $look => null, 'parts/section/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0' ] ) ], $tkStamp() );
+$tkOnce = $tkDigest();
+$tkIds = States::ids( $tk );
+$grounded = Theme::take( $tk, 'own', 'tk-ground', $look, $tkStamp(), false );
+check( 'a look whose entry has a key beside the label is not thinned to its label: the copy is the whole entry, so the check of the kernel decides - it takes no such key - and refuses it, nothing is written and no state is saved', $grounded['problem'] !== null && $tkDigest() === $tkOnce && States::ids( $tk ) === $tkIds && isset( $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['wide'] ) === false );
+Theme::removeOwn( $tk, 'tk-ground' );
+Theme::write( $tk, [ $look => ".section-wrap--look-wide { padding: 0; }\n", 'parts/section/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'section-wrap' => [ 'wide' => $entry ] ] ] ) ], $tkStamp() );
 $replaced = Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false, 'replace' );
 check( 'with how replace the look of the source takes the place of the one there', $replaced['problem'] === null && ( $tkTree()[$look] ?? '' ) === $tkSrc[$look] && $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['wide'] === $entry );
 

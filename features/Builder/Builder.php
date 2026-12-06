@@ -86,8 +86,8 @@ namespace Nino\Modules {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		mixed			&$answer			(reference) What the callbacks before this one answered: the map, [] where there is none
 		 *
-		 *	@return 	array											The map with 'blocks' => block => variant ('' for block.tpl) => [ 'pages', 'frames', ... ], 'looks' => component => look => [ 'pages', 'frames', 'last', 'templates' ] and
-		 *																	'bare' => component => [ 'pages', 'frames', 'last', 'templates', 'calls' ], and what the others put in it
+		 *	@return 	array											The map with 'blocks' => block => variant ('' for block.tpl) => [ 'pages', 'frames', ... ], 'looks' => component => look => [ 'pages', 'frames', 'last', 'other', 'templates' ] and
+		 *																	'bare' => component => [ 'pages', 'frames', 'last', 'other', 'templates', 'calls' ], and what the others put in it
 		 */
 		public static function uses( array &$appData, mixed &$answer = null ): array {
 

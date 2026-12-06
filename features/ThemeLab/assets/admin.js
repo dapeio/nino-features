@@ -1247,7 +1247,7 @@
 	// How many places name a look, as the finder counts them: the templates in the working state and in the last state of the builder
 	const namedBy = function( entry ) {
 
-		return entry.pages + entry.frames + entry.last;
+		return entry.pages + entry.frames + entry.last + ( entry.other ?? 0 );
 	};
 
 	// A look and what is said of it at the head of its row
@@ -1290,7 +1290,7 @@
 		if( bare.calls === 0 && lacking === 0 )
 			return word('looks/hits/none');
 
-		return ( bare.calls === 0 ? '' : word( 'looks/hits', many( 'looks/calls', bare.calls ), many( 'looks/places', bare.pages + bare.frames ) ) )
+		return ( bare.calls === 0 ? '' : word( 'looks/hits', many( 'looks/calls', bare.calls ), many( 'looks/places', bare.pages + bare.frames + ( bare.other ?? 0 ) ) ) )
 			+ ( bare.calls === 0 || lacking === 0 ? '' : ' ' )
 			+ ( lacking === 0 ? '' : many( 'looks/hits/missing', lacking ) );
 	};
@@ -1509,11 +1509,15 @@
 
 		const name = component.component+ '.'+ look;
 		const used = L.uses.known === true ? ( L.uses.looks[component.component]?.[look] ?? { pages : 0, frames : 0, last : 0, calls : 0, templates : [], more : 0 } ) : null;
-		const hard = used === null || namedBy( used ) > 0;
 		const hardTools = typeof Nino.admin.theme === 'object' && Nino.admin.theme !== null && typeof Nino.admin.theme.hard === 'object' ? Nino.admin.theme.hard : null;
 
 		// The look the component is drawn in where a call names none: taking it away - unless its word is also a look of the schema, which stays - changes what those calls draw
 		const standard = ( L.working[group].standard[component.component] ?? 'regular' ) === look && component.schema.some( function( one ) { return one.look === look } ) === false;
+
+		// The templates that draw it as the standard look: a removal that changes what they draw is hard, as one that a template names is
+		const bareOf = L.uses.known === true ? ( L.uses.bare[component.component] ?? null ) : null;
+		const drawn = standard === true && bareOf !== null ? namedBy( bareOf ) : 0;
+		const hard = used === null || namedBy( used ) > 0 || drawn > 0;
 
 		const send = function( ticks ) {
 
@@ -1546,7 +1550,7 @@
 				Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/remove' ), { kind : 'error' } );
 
 				// A look that is named after all, or a change that was refused after it began: the screen is read anew
-				if( response !== null && typeof response === 'object' && ( response.code === 'theme-lab_used' || response.state !== undefined ) )
+				if( response !== null && typeof response === 'object' && ( response.code === 'theme-lab_used' || response.code === 'theme-lab_drawn' || response.state !== undefined ) )
 					S.panel.reload();
 			} );
 		};
@@ -1564,8 +1568,8 @@
 			return;
 		}
 
-		const message = used === null ? word( 'looks/remove/unknown', name ) : word( namedBy( used ) === 1 ? 'looks/remove/used/one' : 'looks/remove/used', name, namedBy( used ), namesOf( used ) );
-		const notes = standard === true ? [ word( 'looks/remove/standard', hitsOf( component ) ) ] : [];
+		const message = used === null ? word( 'looks/remove/unknown', name ) : namedBy( used ) === 0 ? word( 'looks/remove/drawn', name, hitsOf( component ) ) : word( namedBy( used ) === 1 ? 'looks/remove/used/one' : 'looks/remove/used', name, namedBy( used ), namesOf( used ) );
+		const notes = standard === true && namedBy( used ?? { pages : 0, frames : 0, last : 0 } ) > 0 ? [ word( 'looks/remove/standard', hitsOf( component ) ) ] : [];
 
 		if( hardTools !== null ) {
 

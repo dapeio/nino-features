@@ -405,7 +405,7 @@ namespace Nino\Modules\Builder {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											block => variant ('' for block.tpl) => [ 'pages' => how many page templates, 'frames' => how many templates of a header or a footer, 'last' => how many of them only in the last state, 'templates' => template => [ 'live' => bool, 'last' => bool ] ]
+		 *	@return 	array											block => variant ('' for block.tpl) => [ 'pages' => how many page templates, 'frames' => how many templates of a header or a footer, 'last' => how many of them only in the last state, 'other' => how many of the other templates of the folder, 'templates' => template => [ 'live' => bool, 'last' => bool ] ]
 		 */
 		public static function uses( array &$appData ): array {
 
@@ -460,13 +460,14 @@ namespace Nino\Modules\Builder {
 
 		/**
 		 *	The names of the templates the finders read: the page templates and the templates of a header or a footer as they stand, and those of which the Builder kept a last state,
-		 *	sorted
+		 *	sorted; with $all every template of the folder - what a feature laid and a part a page includes as well - as it stands
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		bool			$all					Whether the templates the Builder cannot open are read too
 		 *
 		 *	@return 	array											[ name, ... ]
 		 */
-		private static function _names( array &$appData ): array {
+		private static function _names( array &$appData, bool $all = false ): array {
 
 			$dir = \Nino\Filesystem::path( $appData, '/templates' );
 			$names = [];
@@ -475,7 +476,7 @@ namespace Nino\Modules\Builder {
 
 				$name = basename( (string) $file, '.tpl' );
 
-				if( is_link( (string) $file ) === false && Store::named( $name ) !== null )
+				if( is_link( (string) $file ) === false && ( $all === true || Store::named( $name ) !== null ) && preg_match( '/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/D', $name ) === 1 )
 					$names[$name] = true;
 			}
 
@@ -495,15 +496,15 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The looks the pages and the frames of the site name: for each component and each look the templates - the page templates and the templates of a header or a footer as they stand,
-		 *	and the last state the Builder kept of each, so that a look a last state holds is not taken away unseen - that have a call of the component with that look, at any depth of the tree,
+		 *	The looks the templates of the site name: for each component and each look the templates - every template below templates/, the page templates and the templates of a header or a
+		 *	footer, those a feature laid and the parts a page includes, as they stand, and the last state the Builder kept of each page and frame, so that a look a last state holds is not taken away unseen - that have a call of the component with that look, at any depth of the tree,
 		 *	counted once for a template; and for each component the calls that name no look, which draw its standard, under 'bare'. A look a call does not write is none and is not among
 		 *	the looks; nothing is told from the form of a tree. It reads what is on disk and writes nothing
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
 		 *	@return 	array											[ 'looks' => component => look => entry, 'bare' => component => entry ]; an entry is [ 'pages' => how many page templates, 'frames' => how many templates of a header or a footer,
-		 *																	'last' => how many of them only in the last state, 'templates' => template => [ 'live' => bool, 'last' => bool ] ], and that of 'bare' has 'calls' as well: how many calls in the templates as they stand
+		 *																	'last' => how many of them only in the last state, 'other' => how many of the other templates of the folder, 'templates' => template => [ 'live' => bool, 'last' => bool ] ], and that of 'bare' has 'calls' as well: how many calls in the templates as they stand
 		 */
 		public static function looks( array &$appData ): array {
 
@@ -511,9 +512,9 @@ namespace Nino\Modules\Builder {
 			$found = [];
 			$bare = [];
 
-			foreach( self::_names( $appData ) as $name ) {
+			foreach( self::_names( $appData, true ) as $name ) {
 
-				$last = Store::previous( $appData, $name )['source'] ?? null;
+				$last = Store::named( $name ) === null ? null : Store::previous( $appData, $name )['source'] ?? null;
 
 				foreach( [ 'live' => \Nino\Filesystem::getFileContent( $appData, '/templates/'. $name. '.tpl', null ), 'last' => $last ] as $when => $source ) {
 
@@ -538,7 +539,7 @@ namespace Nino\Modules\Builder {
 			// A template is counted once, as a page or as a frame where its live source has the call, and as 'last' where only the last state of it has
 			$entry = static function( array $templates ): array {
 
-				$out = [ 'pages' => 0, 'frames' => 0, 'last' => 0, 'templates' => [] ];
+				$out = [ 'pages' => 0, 'frames' => 0, 'last' => 0, 'other' => 0, 'templates' => [] ];
 
 				foreach( $templates as $name => $when ) {
 
@@ -546,6 +547,8 @@ namespace Nino\Modules\Builder {
 
 					if( isset( $when['live'] ) === false )
 						$out['last']++;
+					else if( Store::named( (string) $name ) === null )
+						$out['other']++;
 					else if( Store::side( (string) $name ) === null )
 						$out['pages']++;
 					else

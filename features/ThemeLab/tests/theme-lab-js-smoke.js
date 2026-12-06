@@ -1427,18 +1427,52 @@ const fieldsOf = function( dialog ) {
 
 	looks[0].components[0].standard = 'band';
 
-	for( const named of [ false, true ] ) {
+	const hits = function( w, calls, places ) { return w.h.ui.format( T('looks/hits'), w.h.ui.format( T('looks/calls'), calls ), w.h.ui.format( T('looks/places'), places ) ) };
+	const bare = function( entry ) { return { 'section-wrap' : Object.assign( { pages : 0, frames : 0, last : 0, other : 0, calls : 0, templates : [], more : 0 }, entry ) } };
 
+	{
 		const w = world();
-		const uses = named === true ? USES() : { known : true, looks : {}, bare : USES().bare };
 
-		w.open( STYLES( { looks : looks, uses : uses } ), [ 'looks' ] );
+		w.open( STYLES( { looks : looks, uses : USES() } ), [ 'looks' ] );
 		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
+		check( 'the hard dialog of the look that is the standard and that a page names says what the standard draws: the calls and where they are', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/standard'), hits( w, 3, 3 ) ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 1 );
+	}
 
-		const hits = w.h.ui.format( T('looks/hits'), w.h.ui.format( T('looks/calls'), 3 ), w.h.ui.format( T('looks/places'), 3 ) );
+	{
+		const w = world();
 
-		check( named === true ? 'the hard dialog of the look that is the standard says what the standard draws: the calls and where they are' : 'the question of the look that is the standard and that no page names says what the standard draws - it is not "No page names it" alone',
-			w.dialog() !== null && text( w.dialog() ).indexOf( named === true ? w.h.ui.format( T('looks/remove/standard'), hits ) : w.h.ui.format( T('looks/remove/message/standard'), 'section-wrap.band', hits ) ) !== -1 );
+		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : USES().bare } } ), [ 'looks' ] );
+		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
+		check( 'the look that is the standard and that no page names is a hard change where templates draw it: the dialog says what they draw, offers the tick, and the question of a routine removal is not asked',
+			w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/drawn'), 'section-wrap.band', hits( w, 3, 3 ) ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( T('looks/remove/message/standard').slice( 0, 30 ) ) === -1 );
+		w.press( T('looks/remove/title') );
+		check( '...and it is sent with the hard flag', w.requests.find( function( r ) { return r.action === 'theme-lab/remove' } ).payload.hard === true );
+	}
+
+	{
+		const w = world();
+
+		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : bare( { other : 1, calls : 1, templates : [ 'part-teaser' ] } ) } } ), [ 'looks' ] );
+		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
+		check( 'a template of the folder that is no page and no frame draws the standard look as well: it counts, the removal is hard, and the template is one place', w.dialog() !== null && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/hits'), w.h.ui.format( T('looks/calls/one'), 1 ), w.h.ui.format( T('looks/places/one'), 1 ) ) ) !== -1 );
+	}
+
+	{
+		const w = world();
+
+		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : {} } } ), [ 'looks' ] );
+		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
+		check( 'the question of the look that is the standard and that nothing draws is the routine one, with the count (none): no tick', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/message/standard'), 'section-wrap.band', T('looks/hits/none') ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 0 );
+	}
+
+	{
+		const w = world();
+		const own = Object.assign( NAMED( 0, [] ), { other : 1, templates : [ 'social-links' ] } );
+
+		w.open( STYLES( { uses : { known : true, looks : { 'section-wrap' : { band : own } }, bare : {} } } ), [ 'looks' ] );
+		check( 'a look that only a template of the folder names says it is named by one template', text( w.mount ).indexOf( w.h.ui.format( T('looks/used/one'), 1 ) ) !== -1 );
+		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
+		check( '...and Remove on it is the hard change with the template named', w.dialog() !== null && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/used/one'), 'section-wrap.band', 1, 'social-links' ) ) !== -1 );
 	}
 
 	// A look of the schema that the theme only colours stays the standard when the colouring goes: it is no note

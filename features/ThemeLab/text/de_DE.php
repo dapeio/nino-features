@@ -208,6 +208,7 @@ return [
 	'[[/_admin/theme-lab/looks/remove/message]]'	=> 'Den Stil %s und sein CSS aus dem Theme entfernen? Keine Seite nennt ihn.',
 	'[[/_admin/theme-lab/looks/remove/used]]'	=> 'Den Stil %s nennen %d Vorlagen: %s. Ihn zu entfernen ist eine harte Änderung: zuerst wird ein Stand des Themes gesichert, und eine Seite, die den Stil nennt, wird danach im Standardstil gezeichnet.',
 	'[[/_admin/theme-lab/looks/remove/unknown]]'	=> 'Welche Seiten den Stil %s nennen, ist nicht bekannt: der Seitenbau antwortet nicht. Ihn zu entfernen ist eine harte Änderung: zuerst wird ein Stand des Themes gesichert.',
+	'[[/_admin/theme-lab/looks/remove/drawn]]'	=> 'Der Stil %s ist der Standardstil seiner Komponente. Keine Vorlage nennt ihn, aber Vorlagen zeichnen ihn, wo ein Aufruf keinen Stil nennt, und werden danach im eingebauten Stil gezeichnet. %s Ihn zu entfernen ist eine harte Änderung: zuerst wird ein Stand des Themes gesichert.',
 	'[[/_admin/theme-lab/looks/remove/standard]]'	=> 'Der Stil ist der Standardstil seiner Komponente, sie wird danach im eingebauten Stil gezeichnet. %s',
 	'[[/_admin/theme-lab/looks/remove/wait]]'	=> 'Den Entwurf erst speichern oder verwerfen: ein Stil wird aus dem gespeicherten Theme entfernt.',
 	'[[/_admin/theme-lab/looks/removed]]'	=> 'Der Stil %s ist entfernt.',
@@ -233,6 +234,7 @@ return [
 	'[[/_admin/error/theme-lab_look_label]]'	=> 'Die Bezeichnung des Stils %s hat in jeder Sprache höchstens %d Byte, kein Markup und keine Steuerzeichen.',
 	'[[/_admin/error/theme-lab_look_css]]'	=> 'Das CSS des Stils verletzt die Regel des Kernels an %d Stellen.',
 	'[[/_admin/error/theme-lab_standard]]'	=> 'Der Standardstil von %s ist %s, und das ist kein Stil der Komponente.',
+	'[[/_admin/error/theme-lab_drawn]]'	=> 'Der Stil %s ist der Standardstil seiner Komponente und %d Vorlagen zeichnen ihn: ihn zu entfernen ist eine harte Änderung.',
 	'[[/_admin/error/theme-lab_used]]'	=> 'Den Stil %s nennen Vorlagen (%d): ihn zu entfernen ist eine harte Änderung.',
 	'[[/_admin/error/theme-lab_no_look]]'	=> 'Das Arbeits-Theme hat keinen Stil %s.',
 

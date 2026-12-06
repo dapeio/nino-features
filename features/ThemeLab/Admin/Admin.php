@@ -501,12 +501,16 @@ namespace Nino\Modules\ThemeLab {
 			// draws the standard look from then on and is no breakage (a look that a template names and the theme lacks is drawn as the standard). The hard path is no safer in this, it only has the
 			// state saved first, and a hard change made on a page that was named a moment ago is told by the pages the list names after it
 			$used = Feature::used( $appData, $component, $look );
-			$hard = $used === null || $used['pages'] + $used['frames'] + $used['last'] > 0;
+			$drawn = Feature::drawn( $appData, $group, $component, $look );
+			$hard = $used === null || Feature::tally( $used ) > 0 || $drawn > 0;
 			$maintenance = ( $data['maintenance'] ?? false ) === true;
 
 			if( $hard === true && ( $data['hard'] ?? false ) !== true ) {
 
-				\Nino\Http::fail( $request, 409, 'the look is named by templates', 'theme-lab_used', [ self::_shown( $component. '.'. $look, 90 ), $used === null ? 0 : $used['pages'] + $used['frames'] + $used['last'] ] );
+				if( $used !== null && Feature::tally( $used ) === 0 )
+					\Nino\Http::fail( $request, 409, 'the look is the standard look of calls', 'theme-lab_drawn', [ self::_shown( $component. '.'. $look, 90 ), $drawn ] );
+				else
+					\Nino\Http::fail( $request, 409, 'the look is named by templates', 'theme-lab_used', [ self::_shown( $component. '.'. $look, 90 ), $used === null ? 0 : Feature::tally( $used ) ] );
 
 				if( is_array( $request['/nino/http/response']['body'] ?? null ) === true )
 					$request['/nino/http/response']['body'] += [ 'used' => $used ];

@@ -852,7 +852,7 @@ namespace Nino\Modules {
 
 						$used = $uses['known'] === true ? ( $uses['looks'][(string) $component][(string) $look] ?? null ) : null;
 						$looks[] = [ 'component' => self::_clean( (string) $component, \Nino\Components::NAME_LENGTH ), 'look' => self::_clean( (string) $look, \Nino\Components::NAME_LENGTH ),
-							'named' => $uses['known'] === false ? null : ( $used === null ? 0 : $used['pages'] + $used['frames'] + $used['last'] ) ];
+							'named' => $uses['known'] === false ? null : ( $used === null ? 0 : self::tally( $used ) ) ];
 					}
 
 				$list[] = [
@@ -1009,6 +1009,7 @@ namespace Nino\Modules {
 				'pages'			=> $count( 'pages' ),
 				'frames'		=> $count( 'frames' ),
 				'last'			=> $count( 'last' ),
+				'other'			=> $count( 'other' ),
 				'calls'			=> $count( 'calls' ),
 				'templates'	=> array_map( static fn( string|int $name ): string => self::_clean( (string) $name, 80 ), array_slice( $names, 0, self::NAMED ) ),
 				'more'			=> max( 0, count( $names ) - self::NAMED ),
@@ -1186,6 +1187,59 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	Whether the standard look of a component goes with the look: the look is the standard and its word is no look of the schema - a word of the schema stays a look of the component, the
+		 *	own look was only its colouring
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$part					The part.json of the group, decoded
+		 *	@param		string		$component
+		 *	@param		string		$look
+		 *
+		 *	@return 	bool
+		 */
+		private static function _standardGoes( array &$appData, array $part, string $component, string $look ): bool {
+
+			$schema = array_map( 'strval', (array) ( \Nino\Components::components( $appData )[$component]['looks'] ?? [] ) );
+
+			return is_array( $part['standard'] ?? null ) === true && ( $part['standard'][$component] ?? null ) === $look && in_array( $look, $schema, true ) === false;
+		}
+
+		/**
+		 *	How many templates draw the look as the standard look of their component - calls that name no look - where taking the look away takes the standard with it: the count of what
+		 *	changes silently. 0 where the look is no standard that goes, where nobody draws it, or where nobody answers (the removal is hard then in any case)
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$group
+		 *	@param		string		$component
+		 *	@param		string		$look
+		 *
+		 *	@return 	int
+		 */
+		public static function drawn( array &$appData, string $group, string $component, string $look ): int {
+
+			$part = json_decode( (string) ( \Nino\Modules\Theme::current( $appData )['files'][self::partPath( $group )] ?? '' ), true );
+
+			if( is_array( $part ) === false || self::_standardGoes( $appData, $part, $component, $look ) === false )
+				return 0;
+
+			$uses = self::uses( $appData );
+
+			return $uses['known'] === false ? 0 : self::tally( $uses['bare'][$component] ?? self::_named( null ) );
+		}
+
+		/**
+		 *	How many templates an entry of the finder counts: the pages, the frames, the others and the last states
+		 *
+		 *	@param		array			$entry				As uses() makes it
+		 *
+		 *	@return 	int
+		 */
+		public static function tally( array $entry ): int {
+
+			return $entry['pages'] + $entry['frames'] + $entry['last'] + $entry['other'];
+		}
+
+		/**
 		 *	The files that take a look away from the working theme: its entry in the part.json of the group - the component has no look key left where it was the last one, the part no
 		 *	looks key, and a standard that was this look is no standard where the word is no look of the schema - and its css file. Nothing is written
 		 *
@@ -1213,10 +1267,7 @@ namespace Nino\Modules {
 			if( $part['looks'] === [] )
 				unset( $part['looks'] );
 
-			// A standard that is the word of a look of the schema stays: the word colours the look of the component, the own look was only its colouring
-			$schema = array_map( 'strval', (array) ( \Nino\Components::components( $appData )[$component]['looks'] ?? [] ) );
-
-			if( is_array( $part['standard'] ?? null ) === true && ( $part['standard'][$component] ?? null ) === $look && in_array( $look, $schema, true ) === false ) {
+			if( self::_standardGoes( $appData, $part, $component, $look ) === true ) {
 
 				unset( $part['standard'][$component] );
 
