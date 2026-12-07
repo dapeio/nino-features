@@ -1,0 +1,411 @@
+# Ein Theme schreiben
+
+**Sprache:** [English](themes.md) · Deutsch
+
+Diese Anleitung ist für alle, die ein Theme bauen - die Entwicklerin einer Website, den Designer, der in der Werkbank arbeitet - und für die Autorin eines Features, dessen Komponenten ein Theme gestalten soll. Sie zeigt ein ganzes Theme als Ordner, sagt, was jede Datei darin tut, und geht die Wege durch, auf denen ein Theme gemacht, gespeichert, auf eine andere Website gebracht und in Gebrauch genommen wird. Ein Wort der Werkbank steht fett, so wie das Bedienfeld es auf Deutsch zeigt; die englische Anleitung, [English](themes.md), zitiert die englischen Worte. Die Sätze des Prüfers sind englisch und stehen hier ebenso.
+
+## Was ein Theme ist
+
+Ein Theme ist ein Ordner aus einfachen Dateien und enthält keinen Code. Es sagt einer Website, wie ihre Komponenten aussehen:
+
+- die Werte von *Tokens*, den benannten Einstellungen, die eine Gruppe von Komponenten anbietet (der Abstand über und unter einer Sektion, der Radius einer Ecke);
+- *Stile*, benannte Aussehen einer Komponente, jeder eine Klasse mit dem CSS, das ihn zeichnet, und den *Standardstil*, den eine Komponente nimmt, wo eine Seite keinen nennt;
+- eigenes CSS, in `theme.css` und im CSS eines Teils;
+- *Blocks*, Stücke einer Seite, die man mit dem Seitenbauer einsetzt, jeder mit *Varianten*, den Formen, in denen er vorkommt;
+- einen Vorschlag für die Marke: zwei Farben, eine Tönung, einen Modus und drei Schriften.
+
+Ein Theme enthält weder die Worte noch die Bilder einer Seite, und es besitzt die Marke nicht. Farben, Schriften und Größen einer Website gehören dem Projekt (das Feature `design` setzt sie); ein Theme schlägt Farben und Schriften nur vor, und der Vorschlag gilt dort, wo das Projekt nichts Eigenes gesetzt hat.
+
+Jedes Theme hat dieselbe Form, und so wandert ein Ordner ohne Änderung zwischen diesen Orten:
+
+<!-- table: places -->
+| Ort | Wo | Was es ist |
+| --- | --- | --- |
+| Arbeitstheme | `private/data/theme/current/` | das Theme, das die Website zeigt; das Theme-Lab schreibt es, und Du kannst es von Hand oder mit Git tun |
+| Eigener Bestand | `private/data/theme/own/<key>/` | Themes, die gespeichert oder hochgeladen wurden |
+| Stände | `private/data/theme/states/` | das Arbeitstheme und die Marke des Projekts, wie sie vor einer harten Änderung waren |
+| Katalog | `private/packages/themes/<key>/` | Themes, die aus dem Katalog installiert wurden; niemand ändert sie |
+| Ausgeliefert | `features/Theme/install/data/theme/start/` | das Theme Nino, mit dem Feature `theme` geliefert |
+| Theme-Datei | `<key>-<version>.tar.gz` | der Ordner, gepackt |
+
+Eine Website ist eine *Theme-Website*, wo `private/data/theme/current/theme.json` existiert. Wo sie fehlt, ändert das Feature `theme` an der Website nichts.
+
+### Die Stufen
+
+Ein Projekt wählt, wie weit es vom Editor bis zur Werkbank geht. Ein Theme arbeitet auf Stufe d.
+
+| Stufe | Features | Das Aussehen der Website entsteht |
+| --- | --- | --- |
+| a | keines außer `design` | in Deinem Editor: CSS und Aufbau von Hand; Design setzt Marke und Größen |
+| b | `basis`, `design` | wie a, mit den Komponenten von Basis und ihren Standardteilen |
+| c | `basis`, `builder`, `design` | Aufbau im Seitenbauer, CSS in Deinem Editor; Blocks des Projekts liegen in `private/blocks/` |
+| d | `basis`, `design`, `theme`, mit `theme-catalogue` und `theme-lab` (das `builder` verlangt) | in der Werkbank: Tokens, Stile, Blocks, Markenvorschlag |
+
+Jedes Feature verlangt die Features unter ihm und sonst nichts:
+
+<!-- table: requires -->
+| Feature | Verlangt |
+| --- | --- |
+| `basis` | - |
+| `design` | - |
+| `builder` | `basis` |
+| `theme` | `basis`, `design` |
+| `theme-catalogue` | `theme` |
+| `theme-lab` | `basis`, `builder`, `design`, `theme` |
+
+Theme-Katalog und Theme-Lab lassen sich abschalten, sobald eine Website übergeben ist: Theme und Marke bleiben, und die Website läuft wie zuvor.
+
+## Das Beispiel-Theme
+
+Das Theme Sandstone ist ein ganzes, kleines Theme: ein Vorschlag für die Marke, Werte für die Tokens der Seite und der Gruppe Section, zwei Stile einer Sektion, einer davon auf einem Grund und der Standardstil, eine Regel in `theme.css` und ein Block mit einer Variante. Sein Ordner:
+
+```text
+sandstone/
+  theme.json
+  theme.css
+  preview.webp
+  parts/
+    page/part.json
+    section/
+      part.json
+      looks/section-wrap.band.css
+      looks/section-wrap.frame.css
+  blocks/stone-intro/
+    block.json
+    block.tpl
+    variants/wide.tpl
+    text/de_DE.json
+    text/en_US.json
+```
+
+`preview.webp` ist ein Bild und hier nicht gezeigt; das Theme-Lab macht es aus einem Bildschirmfoto (siehe [Angaben, Bild, Version](#angaben-bild-version)). Jede andere Datei steht unten, und jeder Block nennt die Datei, die er ist: Schreibe jeden an den Pfad in seiner Markierung, und der Ordner ist ein Theme, das der Prüfer des Kernels annimmt.
+
+<!-- file: theme.json -->
+```json
+{
+	"key": "sandstone",
+	"version": "1.0.0",
+	"name": { "de_DE": "Sandstein", "en_US": "Sandstone" },
+	"description": { "de_DE": "Warme Flächen, ein Band für Sektionen und ein Block in zwei Formen.", "en_US": "Warm surfaces, a band for sections and a block in two forms." },
+	"license": "MIT",
+	"brand": { "color-1": "#a8542b", "tone": "warm", "mode": "light", "font-title": "system-serif", "font-text": "system-sans" }
+}
+```
+
+`key` ist der Name des Ordners und überall der Name des Themes; `version` ist `major.minor.patch`, wenn Du magst mit einem Wort nach einem Bindestrich (`1.2.0-beta`); `name` und `description` sind ein Text oder eine Zuordnung von Sprachen zu Texten, ohne `<`, `>` oder `[[`; `license` ist ein kurzes Wort (`MIT`); `brand` ist der Vorschlag für die Marke (siehe [Tokens](#tokens)); `source` (hier nicht benutzt) sagt, woher ein Theme genommen wurde.
+
+<!-- file: parts/page/part.json -->
+```json
+{ "contract": "kernel@^2.0", "tokens": { "radius": "150%", "space-6": "5rem", "motion": "0.3s" } }
+```
+
+Der Teil der Seite enthält den Vertrag `kernel@<Bedingung>` und die Werte der Tokens der Seite, ohne `--page-` benannt. Er hat kein `part.css` und keine Stile.
+
+<!-- file: parts/section/part.json -->
+```json
+{
+	"contract": "basis@^1.0",
+	"tokens": {
+		"section-wrap.space": "120%",
+		"section-title.weight": "600",
+		"section-title.transform": "uppercase",
+		"section-title.colour": "accent"
+	},
+	"looks": {
+		"section-wrap": {
+			"band": { "label": { "de_DE": "Band", "en_US": "Band" }, "ground": "tint" },
+			"frame": { "label": { "de_DE": "Rahmen", "en_US": "Frame" } }
+		}
+	},
+	"standard": { "section-wrap": "band" }
+}
+```
+
+Der Teil einer Gruppe von Komponenten hat einen `contract` (das Feature, dem die Gruppe gehört, und die Versionen davon, für die der Teil geschrieben ist), `tokens` (`<component>.<name>` und ein Wert), `looks` und `standard`. Die Stile `band` und `frame` gehören zur Komponente `section-wrap`; `band` steht auf dem Grund `tint`, `frame` auf keinem. `standard` macht `band` zum Stil jeder Sektion, die keinen Stil nennt.
+
+<!-- file: parts/section/looks/section-wrap.band.css -->
+```css
+.section-wrap--look-band { border-block: calc( var(--page-line) * 2 ) solid var(--brand-accent); }
+```
+
+<!-- file: parts/section/looks/section-wrap.frame.css -->
+```css
+.section-wrap--look-frame { border: var(--page-line) solid var(--brand-line); border-radius: var(--page-radius); }
+```
+
+Das CSS eines Stils ist eine Datei, `parts/<group>/looks/<component>.<look>.css`, damit sich ein Stil für sich kopieren lässt. Der Grund von `band` malt Fläche und Schrift; sein CSS fügt nur den Rand hinzu.
+
+<!-- file: theme.css -->
+```css
+.section-title { text-wrap: balance; }
+```
+
+`theme.css` ist das CSS des Themes als Ganzes. Es setzt kein Token der Seite oder der Marke.
+
+<!-- file: blocks/stone-intro/block.json -->
+```json
+{
+	"name": { "de_DE": "Einleitung", "en_US": "Introduction" },
+	"description": { "de_DE": "Eine Überschrift und ein Absatz in einer Spalte.", "en_US": "A headline and a paragraph in one column." },
+	"category": "intro",
+	"rank": 20,
+	"images": {},
+	"label": { "de_DE": "Schmal", "en_US": "Narrow" },
+	"variants": {
+		"wide": { "label": { "de_DE": "Breit", "en_US": "Wide" } }
+	}
+}
+```
+
+<!-- file: blocks/stone-intro/block.tpl -->
+```text
+[section-wrap id="stone"]
+	[section-row width="narrow"]
+		[section-col]
+			[section-title ~title]
+			[text ~text]
+		[/section-col]
+	[/section-row]
+[/section-wrap]
+```
+
+<!-- file: blocks/stone-intro/variants/wide.tpl -->
+```text
+[section-wrap id="stone"]
+	[section-row width="wide"]
+		[section-col]
+			[section-title ~title]
+			[text ~text]
+		[/section-col]
+	[/section-row]
+[/section-wrap]
+```
+
+<!-- file: blocks/stone-intro/text/en_US.json -->
+```json
+{ "title": "Built to last", "text": "Warm colours, calm surfaces and a band that sets each section apart." }
+```
+
+<!-- file: blocks/stone-intro/text/de_DE.json -->
+```json
+{ "title": "Gebaut für lange", "text": "Warme Farben, ruhige Flächen und ein Band, das jede Sektion absetzt." }
+```
+
+## Dateien und Grenzen
+
+Ein Theme enthält Dateien dieser Formen und keine anderen. Jeder andere Pfad - eine PHP-Datei, eine versteckte Datei, eine Notiz - lässt das ganze Theme mit diesem Pfad ablehnen.
+
+| Pfad | Was er enthält |
+| --- | --- |
+| `theme.json` | key, version, name, description, license, brand, source |
+| `theme.css` | das CSS des Themes als Ganzes |
+| `parts/page/part.json` | Vertrag und die Tokens der Seite |
+| `parts/<group>/part.json` | Vertrag, Tokens, Stile, Standard, source |
+| `parts/<group>/part.css` | das CSS des Teils |
+| `parts/<group>/looks/<component>.<look>.css` | das CSS eines Stils; der Stil ist in `part.json` erklärt |
+| `blocks/<block>/block.json`, `block.tpl` | der Block und seine Vorlage |
+| `blocks/<block>/variants/<name>.tpl` | die Vorlage einer Variante |
+| `blocks/<block>/text/<xx_XX>.json` | die Worte des Blocks in einer Sprache |
+| `blocks/<block>/images/<name>.<type>` | das Bild eines Platzes, Typ `svg`, `webp`, `png` oder `jpg` |
+| `preview.webp` | das Bild des Themes in der Liste der Themes |
+| `LICENSE.txt`, `README.md` | der Text der Lizenz, eine Notiz |
+
+Ein Schlüssel, eine Gruppe, eine Komponente, ein Stil und ein Block sind Slugs aus Kleinbuchstaben, Ziffern und Bindestrichen, die mit einem Buchstaben beginnen. Der Prüfer hält ein Theme an diese Grenzen und lehnt ab, was darüber geht, er kürzt nie:
+
+<!-- table: constants -->
+| Grenze | Konstante | Wert |
+| --- | --- | --- |
+| Dateien eines Themes | `Packages::LIMITS['theme']['files']` | 1000 |
+| Bytes aller seiner Dateien | `Packages::LIMITS['theme']['bytes']` | 16777216 |
+| Bytes von `theme.json` und einer `part.json` | `Packages::MAX_JSON` | 32768 |
+| Bytes von `block.json` und einer Textdatei eines Blocks | `Blocks::MAX_JSON` | 16384 |
+| Ebenen einer JSON-Datei | `Packages::DEPTH` | 8 |
+| Bytes einer CSS-Datei | `Packages::MAX_CSS` | 65536 |
+| Bytes von `LICENSE.txt` und `README.md` | `Packages::MAX_TEXT` | 65536 |
+| Bytes von `preview.webp` | `Packages::MAX_PREVIEW` | 262144 |
+| Pixel an einer Seite eines Bildes | `Blocks::MAX_SIDE` | 4096 |
+| Teile eines Themes | `Packages::MAX_PARTS` | 40 |
+| Stile einer Komponente | `Packages::MAX_LOOKS` | 8 |
+| Zeichen eines Namens | `Components::NAME_LENGTH` | 40 |
+| Bytes einer Vorlage eines Blocks | `Blocks::MAX_TEMPLATE` | 16384 |
+| Texte eines Blocks | `Blocks::MAX_TEXTS` | 60 |
+| Bildplätze eines Blocks | `Blocks::MAX_IMAGES` | 8 |
+| Varianten eines Blocks | `Blocks::MAX_VARIANTS` | 8 |
+| Stände, die bleiben | `States::KEEP` | 10 |
+| Bytes eines Bildes eines Platzes | `Blocks::MAX_PICTURE` | 524288 |
+
+Die Schlüssel, die eine Datei tragen darf:
+
+<!-- table: constants -->
+| Datei | Konstante | Schlüssel |
+| --- | --- | --- |
+| `theme.json` | `Packages::THEME_KEYS` | `key`, `version`, `name`, `description`, `license`, `brand`, `source` |
+| `part.json` | `Packages::PART_KEYS` | `contract`, `tokens`, `looks`, `standard`, `source` |
+| `brand` in `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button` |
+| `category` in `block.json` | `Blocks::CATEGORIES` | `intro`, `content`, `trust`, `offer`, `action`, `contact`, `header`, `footer` |
+
+## Tokens
+
+Eine Gruppe von Komponenten bietet Tokens an: einen Namen `<component>.<name>`, etwa `section-wrap.space`, und eine Art, die sagt, was ein Wert sein darf. Die Gruppe erklärt sie in ihrer `group.php`, mit einem Standardwert in der ersten `:root`-Regel ihres Standardteils; das Theme-Lab listet jedes Token jeder Gruppe, die das Projekt hat. Ein Theme setzt ein Token in `part.json` unter `tokens`. Der Prüfer hält einen Wert nur an seine Form; der Aufbau, der das Stylesheet schreibt, beurteilt den Wert an der Art des Tokens, und ein Wert, den das Token nicht nimmt, wird weggelassen und im Bedienfeld Theme genannt.
+
+<!-- table: constants -->
+| Art | Konstante | Was ein Theme schreibt |
+| --- | --- | --- |
+| alle Arten | `Components::KINDS` | `space`, `text`, `length`, `number`, `time`, `choice`, `colour`, `font` |
+| die Rollen einer Farbe | `Components::COLOURS` | `ink`, `ink-quiet`, `accent`, `second`, `line`, `ground` |
+| die Worte einer Schrift | `Components::FONTS` | `title`, `text`, `button` |
+| die Gründe | `Components::GROUNDS` | `none`, `base`, `alt`, `tint`, `primary`, `dark` |
+
+- `space`, `text`, `length` nehmen einen Anteil des Standards, `120%` (1% bis 1000%), oder eine Länge mit Einheit: `rem`, `px`, `em`, `ch`, `vw`, `vh` oder `0`. Ein Anteil verhält sich wie der Standard: ein fließender Standard bleibt fließend. Bei einem Token `space` oder `text` wächst eine Länge in `rem`, `px`, `ch`, `vw` oder `vh` mit den Größen des Projekts; `em` bleibt, wie geschrieben. Ein Token `length`, das als vorzeichenfähig gekennzeichnet ist, darf ein Minus nehmen, `-0.02em`. Nichts anderes ist ein Wert: kein `calc()`, kein `var()`.
+- `number` nimmt eine Zahl innerhalb der Grenzen des Tokens, auf seinen Schritten; `time` nimmt `0.3s` oder `150ms`; `choice` nimmt eines der Worte, die das Token aufführt.
+- `colour` nimmt eine Rolle der Marke, als Wort allein geschrieben (`accent`), nie eine Farbe; das Stylesheet schreibt `var(--brand-accent)`. Ein Farb-Token wird auch auf jedem Grund gesetzt, damit es mit der Schriftfarbe dieses Grundes ausgerechnet wird.
+- `font` nimmt `title`, `text` oder `button`.
+
+Die Tokens der Seite gehören dem Kernel. Der Teil der Seite nennt sie ohne `--page-`; die dritte Spalte ist der Standard:
+
+<!-- table: page -->
+| Token | Art | Standard |
+| --- | --- | --- |
+| `size` | `length` | `100%` |
+| `width` | `length` | `72rem` |
+| `gutter` | `space` | `var(--page-space-3)` |
+| `space-1` | `space` | `.25rem` |
+| `space-2` | `space` | `.5rem` |
+| `space-3` | `space` | `1rem` |
+| `space-4` | `space` | `1.5rem` |
+| `space-5` | `space` | `2.5rem` |
+| `space-6` | `space` | `4rem` |
+| `text-1` | `text` | `.875rem` |
+| `text-2` | `text` | `1rem` |
+| `text-3` | `text` | `1.125rem` |
+| `text-4` | `text` | `1.375rem` |
+| `text-5` | `text` | `clamp( 1.6rem, 1.25rem + 1.6vw, 2.25rem )` |
+| `text-6` | `text` | `clamp( 2rem, 1.3rem + 3.2vw, 3.5rem )` |
+| `leading` | `number` | `1.6` |
+| `weight-title` | `number` | `700` |
+| `weight-text` | `number` | `400` |
+| `radius` | `length` | `.375rem` |
+| `line` | `length` | `1px` |
+| `motion` | `time` | `.15s` |
+| `scroll-pad` | `space` | `calc( 3rem + 2 * var(--page-space-3) )` |
+
+Das Theme-Lab zeigt sie mit den Bezeichnungen des Kernels, zum Beispiel **Rundung**.
+
+Der Markenvorschlag in `theme.json` nennt `color-1` und `color-2` als sechsstellige Farben (`#a8542b`), `tone` als eine der Tönungen, `mode` als einen der Modi und `font-title`, `font-text` und `font-button` als eine Schrift des Systems oder des Projekts:
+
+<!-- table: constants -->
+| Der Marke | Konstante | Worte |
+| --- | --- | --- |
+| Tönungen | `Palette::TONES` | `warm`, `neutral`, `cool` |
+| Modi | `Brand::MODES` | `auto`, `light`, `dark` |
+| Schriften des Systems | `Brand::SYSTEM` | `system-sans`, `system-serif`, `system-mono` |
+
+Ein Theme trägt nie die drei Größen des Projekts (die Größe der Seite, des Textes, der Abstände) und nie ein Logo.
+
+## Stile, Gründe und der Standardstil
+
+Ein Stil ist ein Wort und eine Datei. `part.json` erklärt ihn unter `looks`, `<component>` und dann `<look>`, mit einem `label` (ein Text oder eine Zuordnung von Sprachen) und, wenn er eine Fläche färbt, einem `ground`; sein CSS ist `parts/<group>/looks/<component>.<look>.css`. Ein Stil, der erklärt ist und keine Datei hat, ist gültig; sein CSS darf in `part.css` stehen. Eine Komponente hat höchstens acht Stile eines Themes. `regular` ist der Stil, den jede Komponente hat und der nie erklärt wird. Ein Stil eines Themes ist eine Klasse und ihr CSS, nie anderes Markup.
+
+*Der Grund.* Ein Stil, der eine Fläche färbt, färbt sie nicht selbst: er nennt einen `ground`, eine der Optionen des Attributs `ground` seiner Komponente, nie `none`, und der Kernel zeichnet die Komponente auf diesem Grund. Eine Komponente ohne das Attribut `ground` kann keinen Stil mit Grund haben: der Prüfer lehnt ihn ab. Wo ein Aufruf keinen Grund nennt (oder den Standard des Attributs nennt, was dasselbe ist), fügt der Kernel die Klasse des Grundes des Stils hinzu, als hätte ein Mensch ihn gewählt; wo er einen nennt, gilt dieser. Das Stylesheet des Kernels setzt Fläche und Farben für jeden Grund und rechnet jedes Farb-Token darunter neu aus, das CSS des Stils braucht davon also nichts: der Stil `band` oben fügt nur seinen Rand hinzu. Ein Stil ohne Grund setzt seine Farben in seinem eigenen CSS.
+
+*Der Standardstil* ist der Stil, den eine Komponente nimmt, wo ein Aufruf keinen nennt; `standard` nennt für jede Komponente einen Stil. Ein Aufruf, der einen Stil nennt, den das Theme nicht hat, wird im Standardstil gezeichnet.
+
+Der Kernel schreibt diese Klassen, gleich welches Theme (die Klasse eines Stils ist die Komponente, `--look-` und das Wort):
+
+<!-- table: classes -->
+| Aufruf | Klassen |
+| --- | --- |
+| `[section-wrap id="a"]` | `section-wrap section-wrap--look-band section-wrap--ground-tint` |
+| `[section-wrap id="a" ground="dark"]` | `section-wrap section-wrap--ground-dark section-wrap--look-band` |
+| `[section-wrap id="a" look="frame"]` | `section-wrap section-wrap--look-frame` |
+| `[section-wrap id="a" look="regular"]` | `section-wrap` |
+| `[section-wrap id="a" look="nothing"]` | `section-wrap section-wrap--look-band section-wrap--ground-tint` |
+| `[section-wrap id="a" height="60"]` | `section-wrap section-wrap--height-60 section-wrap--look-band section-wrap--ground-tint` |
+| `[section-wrap id="a" dim]` | `section-wrap section-wrap--dim section-wrap--look-band section-wrap--ground-tint` |
+| `[section-col size="100 m:50"]` | `section-col section-col--m-size-50` |
+
+Ein Stil, den es gibt, schreibt `<component>--look-<look>`; `regular` schreibt keine. Die Attribute einer Komponente schreiben eigene Klassen: `<component>--<attribute>-<value>` für eine Wahl, die nicht der Standard ist, `<component>--<attribute>` für einen Schalter, der an ist, und ein Präfix `m:` oder `l:` für eine Breite des Bildschirms. Die Tabelle oben ist das Beispiel-Theme, in einem Testprojekt gezeichnet.
+
+## Varianten eines Blocks
+
+Ein Block ist eine Vorlage, `blocks/<block>/block.tpl`, ein Wurzelaufruf einer Komponente mit einer `id`, und `block.json` mit seinem Namen, seiner Beschreibung, `category`, `rank` und den Bildplätzen. Eine *Variante* ist eine andere Form desselben Blocks mit einer eigenen Vorlage: `blocks/<block>/variants/<name>.tpl`, in `block.json` unter `variants` mit einem `label` genannt; das `label` daneben nennt die Form, die `block.tpl` hat. Jeder Name hat seine Datei und jede Datei ihren Namen. Die Texte (`text/<xx_XX>.json`, eine Datei je Sprache, darunter `en_US`) und die Bildplätze gehören dem Block; jede Vorlage liest die, die sie braucht, mit `~name`. Eine Seite, die einen Block enthält, trägt an ihrer Wurzel `block="stone-intro" variant="wide"`; der Seitenbauer liest sie, um zu zeigen, welcher Block und welche Form es ist.
+
+Die `category` eines Blocks ist eines der Worte in der letzten Zeile der Tabelle der Schlüssel oben. Ein Block der Kategorie `header` oder `footer` ist ein Kopf- oder Fußbereich der Website; er darf die Texte und das Logo des Projekts lesen.
+
+Ein Block des Arbeitstheme, dessen Schlüssel der Schlüssel eines Blocks eines Features ist, verdeckt den Block des Features.
+
+## Ein Theme im Theme-Lab machen
+
+Öffne **Theme-Lab** in der Leiste der Werkbank; das Feature `theme-lab` muss an sein, und ebenso die Features, die es verlangt. Das Lab arbeitet am Arbeitstheme: eine Vorschau der Website steht neben den Bereichen **Tokens**, **Stile**, **Teile**, **Blocks**, **Theme-CSS** und **Angaben**. Änderungen werden als Entwurf gehalten, bis Du in der Leiste unten **Speichern** drückst; die Leiste sagt bis dahin **Ungespeicherte Änderungen** und danach **Gespeichert.** Das Speichern schreibt die Dateien des Arbeitstheme und baut das Stylesheet.
+
+1. **Tokens**: zuerst die Seite, dann jede Gruppe von Komponenten mit ihren Tokens. Tippe einen Wert in das Feld eines Tokens (`150%`, `5rem`) oder schalte ihn mit den Knöpfen; **Standard** nimmt den Wert weg. Ein Token, das ein Stil oder das CSS des Themes dort setzt, wo es benutzt wird, zeigt **vom CSS gesetzt**.
+2. **Stile**: wähle die Gruppe und drücke an der Komponente **Neuer Stil**. Der Dialog fragt nach einem **Wort** (`band`), einer **Bezeichnung** in jeder Sprache, einem **Grund** - den Gründen der Komponente oder **kein Grund** - und dem **CSS**; **Stil anlegen** fügt ihn dem Entwurf hinzu. **Standardstil** wählt den Stil, den die Komponente nimmt, wo eine Seite keinen nennt; **regular (der eingebaute Stil)** ist der schlichte.
+3. **Teile** zeigt, woher der Teil jeder Gruppe kommt, und sein CSS, und nimmt einen Teil aus einem anderen Theme. **Theme-CSS** ist `theme.css`.
+4. **Blocks**: **Block anlegen** macht einen; **Varianten** listet seine Formen, und **Variante anlegen** fügt eine mit einer eigenen Vorlage hinzu. Ein Block wird in das gespeicherte Theme geschrieben, speichere oder verwirf den Entwurf also zuerst.
+
+### Angaben, Bild, Version
+
+**Angaben** enthält **Name**, **Beschreibung**, **Version**, **Lizenz** und **Bild**. Name und Version können sich ändern; der Schlüssel des Arbeitstheme bleibt, was er war, und die Datei, die Du herunterlädst, heißt `<key>-<version>.tar.gz`. **Bildschirmfoto wählen** macht aus einem Bildschirmfoto (PNG, JPEG oder WebP) ein WebP-Bild für die Liste der Themes und speichert es sofort. Der Vorschlag für die Marke steht im selben Bereich: **Farben und Schriften des Projekts übernehmen** mischt die Werte hinein, die das Projekt gesetzt hat, und **Vorschlag entfernen** leert ihn. Nichts liest diese Werte von selbst aus dem Projekt.
+
+### Als Theme speichern, herunterladen
+
+**Als Theme speichern** (im Kopf des Labs) hält das Arbeitstheme als eigenes Theme fest: der Dialog hat das Feld **Name des Themes**, macht den Schlüssel daraus und kopiert alle Teile, Stile und Blocks in den eigenen Bestand. Ist der Schlüssel vergeben, ersetzt Du jenes Theme oder gibst einen anderen Namen. Das Arbeitstheme bleibt, wie es ist. **Als Datei herunterladen** packt das Arbeitstheme als `<key>-<version>.tar.gz`; derselbe gepackte Ordner kommt, Byte für Byte, aus denselben Dateien. Speichere zuerst den Entwurf: die Kopie und die Datei werden aus dem gespeicherten Theme gemacht.
+
+## Eine Website mit einem Theme beginnen
+
+*Eine neue Website.* Wähle im Einrichtungsassistenten die Anwendung `website` (der Katalog muss erreichbar sein). Ihre Installationseinheit legt Kopfbereich, Fußbereich, Startseite, Kontaktseite und 404-Seite in die Komponenten von Basis und macht das Theme Nino zum Arbeitstheme, weil das Projekt noch keine Seite hat. Die Anwendung listet `theme-catalogue` und nicht `theme-lab`; schalte das Feature `theme-lab` im Bedienfeld Features an, um am Theme zu arbeiten.
+
+*Eine Website, die es gibt.* Das Bedienfeld **Theme** sagt **Diese Website ist noch keine Theme-Website.** und bietet **Diese Website umstellen** an. Der Dialog **Website umstellen** sagt, was er tut: er macht zuerst eine Sicherung des ganzen Projekts (wo sie sich nicht machen lässt, ändert sich nichts), legt eine Kopie der Vorlagen, die er ersetzt (Kopfbereich, Fußbereich, Startseite, Kontaktseite und 404-Seite, je dort, wo die Website eine hat), und von `style.css` in `private/data/theme/before/` ab, setzt die Vorlagen von Theme an ihre Stelle, beginnt `style.css` leer und macht Nino zum Arbeitstheme. Deine Worte und Bilder und jede andere Seite bleiben. Es geschieht einmal; die Sicherung ist der Weg zurück. **Website solange in den Wartungsmodus** ist standardmäßig angehakt.
+
+## Theme-Katalog: hochladen, aktivieren, herunterladen
+
+Das Bedienfeld **Theme-Katalog** listet die Themes als Karten, jede mit ihrer Herkunft - **Ausgeliefert**, **Katalog** oder **Eigener Bestand** - und **Aktiv** am Arbeitstheme.
+
+- **Theme hochladen** nimmt eine Theme-Datei (`.tar.gz`). Der Dialog **Theme übernehmen** zeigt, was darin ist - Name, Schlüssel, Version, Lizenz, die Zahlen der Dateien, Teile, Stile und Blocks -, bevor etwas behalten wird. Steht der Schlüssel im eigenen Bestand, wähle **Ersetzen** oder **Beide behalten**; gehört der Schlüssel zu einem ausgelieferten oder installierten Theme, wird die Datei unter einem anderen Schlüssel behalten. Eine Datei, die kein Theme ist, wird mit der Datei und dem Code des Prüfers abgelehnt.
+- **Aus dem Katalog** liest die Themes, die der Katalog anbietet, und **Installieren** legt eines in `private/packages/themes/` ab; es fragt nach dem Recht, Features zu verwalten, denn die Features, die das Theme braucht, werden mit ihm angeschaltet.
+- **Aktivieren** öffnet **Theme aktivieren**: die Dateien des Themes ersetzen die des Arbeitstheme, Farben, Schriften und Größen des Projekts bleiben, und zuvor wird ein Stand gespeichert. Die Antwort listet die Blocks und Stile, die Seiten benutzen und die dem neuen Theme fehlen (die Seiten behalten sie und zeichnen den Standardstil), und die Teile, die ruhen, weil ein Feature fehlt.
+- **Herunterladen** packt ein Theme des eigenen Bestands; **Löschen** entfernt es (nie das Arbeitstheme).
+
+## Stände
+
+Vor einer harten Änderung speichert das Feature einen *Stand*: das Arbeitstheme und die Farben, Schriften und Größen des Projekts. Eine Änderung ist hart, wo sie viel ersetzt oder entfernt, was eine Seite nennen kann: ein Theme aktivieren, einen Stand zurückholen, einen Teil aus einem anderen Theme nehmen, einen Teil entfernen und einen Stil, einen Block oder eine Variante entfernen, die eine Seite nennt; die Umstellung ist ebenfalls eine. Ein Token, das CSS oder die Angaben zu ändern, ist keine. Das Bedienfeld **Theme** listet die **Stände**; davon bleiben die jüngsten, so viele, wie die Zeile *Stände, die bleiben* der Grenzen oben sagt. **Wiederherstellen** holt einen Stand zurück, nachdem der gegenwärtige gespeichert ist, im Dialog **Stand wiederherstellen**; das Kästchen **auch Farben, Schriften und Größen von damals** ist nicht angehakt, die Marke des Projekts bleibt also, wie sie ist. **In den Bestand übernehmen** behält das Theme eines Standes für immer.
+
+## Wenn der Prüfer ein Theme ablehnt
+
+Ein Prüfer, `\Nino\Packages::check()`, hält ein Theme jedes Mal, wenn es gelesen wird, an seine Form: beim Bau des Katalogs (`bin/catalogue.php`, `bin/build.php`), beim Hochladen und beim Aktivieren und für einen Ordner des Arbeitstheme von Hand. Er antwortet mit einem Code und dem Pfad der Datei; seine Sätze sind englisch, und ein Pfad steht vor dem Satz. Der Dialog des Hochladens nennt die Datei und den Code, `bin/catalogue.php` druckt `theme/<key>` und den Pfad vor den Satz, und das Bedienfeld Theme zeigt den Satz für einen Ordner, der kein Theme ist. Die häufigsten:
+
+<!-- table: refusals -->
+| Code | Der Prüfer sagt |
+| --- | --- |
+| `missing` | `the theme has no theme.json` |
+| `not-allowed` | `notes.txt: the file is no file of a theme` |
+| `file-version` | `theme.json: "version" is major.minor.patch` |
+| `part-key` | `parts/section/part.json: "ground" is no key of a part - there are contract, tokens, looks, standard, source` |
+| `part-token` | `parts/section/part.json: the token "section-wrap.space" is no token named <component>.<name> with a value that is a share, a length, a number, a time or a word` |
+| `looks` | `parts/section/part.json: looks of "section-wrap": a component of the group, with a map of at most 8 looks, each a slug with { label, ground - a word of the attribute ground of the component, but none -, and where it was taken from a theme, source }` |
+| `look-file` | `parts/section/looks/section-wrap.ghost.css: the file is the css of a look that the part.json of the part does not declare under "looks", or of a look of the part of the page, which has no looks` |
+| `page-css` | `parts/page/part.css: the page has no stylesheet: its part is part.json alone` |
+| `css` | `parts/section/looks/section-wrap.band.css: the css of the part breaks the rules of a part: uses !important` |
+| `theme-css` | `theme.css: the css of the theme breaks the rules of a theme's css: meets more than classes - an element, an id, the universal selector, an attribute selector or a class that is not written like the ones of the components: p (line 2)` |
+| `block` | `blocks/stone-intro: the block is refused: block.json, "name": it has the languages of the texts - en_US - and no other` |
+| `group-feature` | `parts/section/part.json: the contract names "design", the group is the feature "basis"'s` |
+
+Jede Zeile ist das Beispiel-Theme mit einer Änderung: eine `notes.txt` daneben, `"version": "1.0"`, ein Schlüssel `"ground"` oben im Teil, `calc( 1px )` als Wert von `section-wrap.space`, ein Grund `pink`, eine Stildatei für einen Stil, den niemand erklärt hat, ein `parts/page/part.css`, `!important` in einem Stil, eine `p`-Regel in `theme.css`, entferntes `blocks/stone-intro/text/de_DE.json`, der Vertrag `design@^1.0` im Teil Section und kein `theme.json`.
+
+Die CSS-Regeln des Theme-Labs werden in der Sprache der Werkbank beantwortet, im Feld des CSS. Ein Teil und ein Stil halten sich an die Klassen ihrer eigenen Komponenten und die Tokens ihrer eigenen Gruppe; `theme.css` hält sich an Klassen (es darf eine Klasse nennen, die keine Komponente dieser Website hat). Keines darf `!important`, `url()`, `@import` oder `@layer` benutzen oder ein Token der Seite oder der Marke setzen; `theme.css` darf auch `@font-face` nicht benutzen.
+
+## Die Gruppe eines Features themebar machen
+
+Ein Theme kann die Komponenten eines Features gestalten, wenn das Feature eine Gruppe mitbringt. Das Feature `hello` ist das ganze Beispiel:
+
+- eine Komponente nennt ihre Gruppe: [`components/hello/component.php`](../features/Hello/components/hello/component.php) hat `'group' => 'hello'`;
+- [`groups/hello/group.php`](../features/Hello/groups/hello/group.php) gibt die Bezeichnung der Gruppe und ihre Tokens, jedes mit einer Art und einer Bezeichnung in beiden Sprachen;
+- [`groups/hello/part/part.css`](../features/Hello/groups/hello/part/part.css) ist der Standardteil: die Standardwerte der Tokens in der ersten `:root`-Regel, dann Regeln für die Klassen der eigenen Komponenten, die die Tokens der Marke und der Seite lesen;
+- [`blocks/hello-greeting/`](../features/Hello/blocks/hello-greeting/block.json) bringt einen Block aus den Komponenten von Basis und eigenen;
+- [`groups/hello/demo.tpl`](../features/Hello/groups/hello/demo.tpl) ist das Stück einer Seite, das das Theme-Lab zeichnet, um zu zeigen, was die Tokens tun.
+
+Ein Theme fügt dann `parts/hello/part.json` hinzu, mit dem Vertrag `hello@^2.0`, den Werten von `hello.space`, Stilen und einem Standardstil. Ein Teil für eine Gruppe, die das Projekt nicht hat, steht im Bedienfeld Theme unter **Teile ohne Gruppe in diesem Projekt** und tut nichts.
+
+## In den Katalog
+
+Ein Theme kommt als Ordner `theme/<key>/` des Repositorys mit `preview.webp` in den Katalog. `php bin/catalogue.php <Pfad zu einem Nino-Checkout>` liest es mit dem Prüfer oben und druckt den Eintrag, den es listen würde: die Features, die es verlangt (`theme`, das Feature jeder Gruppe seiner Teile, die Features, die seine Blocks aufrufen), und seine Teile und Blocks; `bin/build.php` baut das Archiv. Was der Katalog listet, veröffentlicht sein Besitzer.
