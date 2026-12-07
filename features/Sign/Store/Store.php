@@ -142,6 +142,48 @@ namespace Nino\Modules\Sign {
 		}
 
 		/**
+		 *	The index as read() has it - and whether it could be read at all. read() answers an empty list for a file that cannot be
+		 *	read as it does for a file with no request, which a caller that decides by what is signed cannot tell apart; this answers null
+		 *	for the one and the empty list for the other. Nothing is written and no lock is taken: the file is read as it lies at the call.
+		 *
+		 *	Readable is a file that is not there (nothing was ever asked: an empty list) and a file that returns an array every entry of which
+		 *	parse() keeps. Not readable is anything else: a syntax error, a throw, a file that returns anything but an array, a path that is no
+		 *	file or cannot be read, and an entry parse() would leave out - it may be a request that was signed, and what is left out is not known
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array|null								As read() has it; null where the index cannot be read
+		 */
+		public static function readChecked( array &$appData ): ?array {
+
+			$path = \Nino\Filesystem::path( $appData, self::INDEX );
+			clearstatcache( true, $path );
+
+			if( file_exists( $path ) === false && is_link( $path ) === false )
+				return [];
+
+			// A syntax error is an exception, a file that cannot be opened a warning: neither goes further than the answer
+			set_error_handler( static fn(): bool => true );
+
+			try {
+				$state = is_file( $path ) === true && is_readable( $path ) === true ? include $path : null;
+			}
+			catch( \Throwable $e ) {
+				$state = null;
+			}
+			finally {
+				restore_error_handler();
+			}
+
+			if( is_array( $state ) === false )
+				return null;
+
+			$requests = self::parse( $state );
+
+			return count( $requests ) === count( $state ) ? $requests : null;
+		}
+
+		/**
 		 *	One request as the API gives it: its id first, the status as it is now (see status()) and not
 		 *	the hash of its token
 		 *
@@ -182,9 +224,22 @@ namespace Nino\Modules\Sign {
 		 */
 		public static function all( array &$appData, ?string $account = null ): array {
 
+			return self::listed( self::read( $appData ), $account );
+		}
+
+		/**
+		 *	The requests of an index, the newest first, as all() has them
+		 *
+		 *	@param		array 		$requests			As parse() has them
+		 *	@param		string|null	$account			Only the requests of this account
+		 *
+		 *	@return 	array										A list of requests as view() has them
+		 */
+		public static function listed( array $requests, ?string $account = null ): array {
+
 			$list = [];
 
-			foreach( array_reverse( self::read( $appData ), true ) as $id => $entry )
+			foreach( array_reverse( $requests, true ) as $id => $entry )
 				if( $account === null || $entry['account'] === $account )
 					$list[] = self::view( (string) $id, $entry );
 

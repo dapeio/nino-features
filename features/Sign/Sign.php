@@ -65,9 +65,9 @@ namespace Nino\Modules {
 	 *										The data is Sign\Store's: /data/sign/requests.php and a directory for each request.
 	 *										Two components put the page's form and a member's list on any page,
 	 *										and the panel in Admin/Admin.php asks, reminds, cancels and reads. Other features
-	 *										build on it through request(), requests(), get(), path(), remind(), cancel() and
+	 *										build on it through request(), requests(), requestsRead(), get(), path(), remind(), cancel() and
 	 *										remove(), and the callbacks '/sign/signed' and '/sign/declined', each fired with the
-	 *										request. It listens to '/members/removed': every request of that account that is
+	 *										request, and '/sign/page', which lets a feature frame the signing page with a template of its own. It listens to '/members/removed': every request of that account that is
 	 *										not signed is removed with its files; a signed request is the owner's record and stays.
 	 *
 	 *	@package					Dape/Nino
@@ -83,6 +83,10 @@ namespace Nino\Modules {
 
 		// The page of the route /.sign: the unit gives its words
 		private const string PAGE_URI = '/.sign';
+
+		// The body of that page, and what a listener of '/sign/page' may put in its place: a template of the project
+		private const string PAGE_BODY = '[template /templates/page-sign]';
+		private const string FRAME = '/^\[template (\/templates\/[A-Za-z0-9][A-Za-z0-9_-]*(?:\/[A-Za-z0-9][A-Za-z0-9_-]*)*)\]$/D';
 
 		// The counter of the posts, \Nino\Feature::count() under this name: the folder /data/.counters/sign-tries.
 		// Not in the manifest's 'data': a window of an hour is nothing a backup carries
@@ -270,6 +274,23 @@ namespace Nino\Modules {
 		public static function requests( array &$appData, ?string $account = null ): array {
 
 			return \Nino\Modules\Sign\Store::all( $appData, $account );
+		}
+
+		/**
+		 *	The requests as requests() has them - and whether the index could be read at all. requests() answers an empty list for an index that
+		 *	cannot be read as it does for one with no request; a feature that decides by what is signed - whether a client may be deleted - needs
+		 *	the difference: null for the one, the empty list for the other. Nothing is written and no lock is taken
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string|null	$account			Only those of this account
+		 *
+		 *	@return 	array|null								A list of requests, each as get() has it; null where the index cannot be read or decoded
+		 */
+		public static function requestsRead( array &$appData, ?string $account = null ): ?array {
+
+			$read = \Nino\Modules\Sign\Store::readChecked( $appData );
+
+			return $read === null ? null : \Nino\Modules\Sign\Store::listed( $read, $account );
 		}
 
 		/**
@@ -1050,7 +1071,9 @@ namespace Nino\Modules {
 		 *	Answer with the signing page in place: what the form and the component say is left for them as
 		 *	'./sign/request'. A response of the feature's own, under its own uri - the callbacks the route has, the headers it set and the
 		 *	title of its page stay out of it, but for the policy the callbacks of the response have widened for this request -, kept
-		 *	out of every cache and with no referrer, since the address of the page holds the token
+		 *	out of every cache and with no referrer, since the address of the page holds the token. The body is the page's template; a listener of
+		 *	'/sign/page' may name another, as '[template /templates/<path>]' of a file that is there - anything else it puts in is not taken, and the
+		 *	headers are the page's whatever it does
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -1074,13 +1097,42 @@ namespace Nino\Modules {
 			$header['Cache-Control'] = 'no-store';
 			$header['Referrer-Policy'] = 'no-referrer';
 
+			$framed = [
+				'id'			=> $view['id'],
+				'state'		=> $view['state'],
+				'key'			=> $view['key'],
+				'account'	=> is_array( $view['entry'] ?? null ) === true ? $view['entry']['account'] : '',
+				'return'	=> $return,
+				'body'		=> self::PAGE_BODY,
+			];
+
+			\Nino\Callbacks::doCallbacks( $appData, '/sign/page', $framed );
+
 			$request['/nino/http/response'] = [
 				'uri'					=> self::PAGE_URI,
 				'locale'			=> $request['/nino/http/response']['locale'] ?? \Nino\Locales::getCurrentLocale( $appData ),
 				'header'			=> $header,
-				'body'				=> '[template /templates/page-sign]',
+				'body'				=> self::_body( $appData, $framed['body'] ?? null ),
 				'statusCode'	=> $status,
 			];
+		}
+
+		/**
+		 *	The body of the signing page: the one a listener of '/sign/page' put in, where it is exactly the call of a template - and the
+		 *	file of that template is there - else the page's own. A body that is anything else, from a listener that put in a list, a call
+		 *	with more in it or a template that is not there, is not taken: the member is shown the page, not a blank
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		mixed			$body					What the listeners left
+		 *
+		 *	@return 	string
+		 */
+		private static function _body( array &$appData, mixed $body ): string {
+
+			if( is_string( $body ) === false || preg_match( self::FRAME, $body, $found ) !== 1 )
+				return self::PAGE_BODY;
+
+			return is_file( \Nino\Filesystem::path( $appData, $found[1]. '.tpl' ) ) === true ? $body : self::PAGE_BODY;
 		}
 
 		/**

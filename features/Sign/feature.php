@@ -98,6 +98,10 @@ return [
 				'en_US' => 'Fired when a member declined, with the same request as the argument.',
 				'de_DE' => 'Wird ausgelöst, wenn ein Mitglied abgelehnt hat, mit derselben Anfrage als Argument.',
 			],
+			'/sign/page' => [
+				'en_US' => 'Fired as the signing page is answered, with the request and a body; a listener may name a template of the project in body, as [template /templates/<path>], to draw the page with it.',
+				'de_DE' => 'Wird ausgelöst, wenn die Seite beantwortet wird, mit der Anfrage und einem body; ein Hörer darf dort [template /templates/<pfad>] einer Vorlage des Projekts setzen und die Seite damit zeichnen.',
+			],
 			'/pdf/template/uses' => [
 				'en_US' => 'Heard: every request that still waits for a signature counts as a use of its template, so that a template with an open request is not deleted.',
 				'de_DE' => 'Gehört: Jede Anfrage, die noch auf eine Unterschrift wartet, zählt als Nutzung ihrer Vorlage, damit eine Vorlage mit offener Anfrage nicht gelöscht wird.',

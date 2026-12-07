@@ -529,7 +529,7 @@ check( 'it says all six sections of its manual in both languages, with the backu
 			if( is_array( $line ) === false || trim( (string) ( $line['en_US'] ?? '' ) ) === '' || trim( (string) ( $line['de_DE'] ?? '' ) ) === '' )
 				return false;
 	return isset( $manifest['manual']['install']['elements/privacy.php'], $manifest['manual']['install']['templates/page-sign.tpl'], $manifest['manual']['panel']['Backup'] ) === true && count( $manifest['manual']['shortcodes'] ) >= 3
-		&& count( $manifest['manual']['routes'] ) === 6 && isset( $manifest['manual']['callbacks']['/members/removed'], $manifest['manual']['callbacks']['/sign/signed'], $manifest['manual']['callbacks']['/sign/declined'] );
+		&& count( $manifest['manual']['routes'] ) === 6 && isset( $manifest['manual']['callbacks']['/members/removed'], $manifest['manual']['callbacks']['/sign/signed'], $manifest['manual']['callbacks']['/sign/declined'], $manifest['manual']['callbacks']['/sign/page'] );
 } )() );
 
 // The catalogue's preview reads every manifest through the kernel, and is a script of the catalogue: it is there when this test
@@ -845,10 +845,56 @@ foreach( $flawed as $key => $flaw )
 check( 'the index is plain php anybody can edit: an entry that is not what it has to be - a key that is no id, an account, a status, a token, a time, a hash or a template that is none - is left out of what the API reads, each on its own',
 	array_column( \Nino\Modules\Sign::requests( $appData ), 'id' ) === array_values( array_diff( array_column( $all, 'id' ), [ $second['id'] ] ) )
 	&& array_intersect( array_column( \Nino\Modules\Sign::requests( $appData ), 'id' ), array_keys( $flawed ) ) === [] );
+$flawedRead = \Nino\Modules\Sign::requestsRead( $appData );
+$flawedOne = \Nino\Modules\Sign::requestsRead( $appData, $ada['id'] );
+check( 'requestsRead() does not take an index that has an entry requests() leaves out for the list of what there is: it is null - for all and for one account - where requests() answers the rest', $flawedRead === null && $flawedOne === null
+	&& \Nino\Modules\Sign::requests( $appData, $ada['id'] ) !== [] );
 \Nino\Filesystem::putFileContent( $appData, '/data/sign/requests.php', array_diff_key( $edited, $flawed + [ 'junk' => 1 ] ) + [ $second['id'] => signIndex( $appData )[$second['id']] ] );
 $restored = signIndex( $appData );
 $restored[$second['id']]['status'] = 'requested';
 \Nino\Filesystem::putFileContent( $appData, '/data/sign/requests.php', $restored );
+
+$readAll = \Nino\Modules\Sign::requestsRead( $appData );
+check( 'requestsRead() answers the list of requests() for an index that is whole - the same rows in the same order, those of one account when asked, the empty list for an account nobody has - and no token among them',
+	$readAll === \Nino\Modules\Sign::requests( $appData ) && $readAll !== [] && \Nino\Modules\Sign::requestsRead( $appData, $ada['id'] ) === \Nino\Modules\Sign::requests( $appData, $ada['id'] )
+	&& \Nino\Modules\Sign::requestsRead( $appData, 'ffffffffffff' ) === [] && array_filter( $readAll, static fn( array $request ): bool => array_key_exists( 'token', $request ) ) === [] );
+
+// An index that is not readable is not an index with no request: a file that is not there is the one, the rest are the other
+$indexKept = (string) file_get_contents( $indexPath );
+$unreadable = [];
+
+foreach( [ 'a syntax error' => '<?php return [ ;', 'a throw' => '<?php throw new \\RuntimeException( "no" );', 'a string' => '<?php return "text";', 'nothing' => '<?php return;', 'a number' => '<?php return 7;' ] as $what => $bytes ) {
+	file_put_contents( $indexPath, $bytes );
+	clearstatcache( true, $indexPath );
+	unset( $appData['./nino/filesystem/cache'] );
+	ninoWarnings();
+	$unreadable[$what] = \Nino\Modules\Sign::requestsRead( $appData );
+	$unreadable[$what. ' / account'] = \Nino\Modules\Sign::requestsRead( $appData, $ada['id'] );
+}
+
+$unreadableWarnings = ninoWarnings();
+unlink( $indexPath );
+clearstatcache( true, $indexPath );
+unset( $appData['./nino/filesystem/cache'] );
+$absent = \Nino\Modules\Sign::requestsRead( $appData );
+$absentOne = \Nino\Modules\Sign::requestsRead( $appData, $ada['id'] );
+file_put_contents( $indexPath, '<?php return [];' );
+clearstatcache( true, $indexPath );
+unset( $appData['./nino/filesystem/cache'] );
+$emptied = \Nino\Modules\Sign::requestsRead( $appData );
+mkdir( $indexPath. '.dir' );
+rename( $indexPath, $indexPath. '.kept' );
+rename( $indexPath. '.dir', $indexPath );
+unset( $appData['./nino/filesystem/cache'] );
+$folder = \Nino\Modules\Sign::requestsRead( $appData );
+rmdir( $indexPath );
+rename( $indexPath. '.kept', $indexPath );
+file_put_contents( $indexPath, $indexKept );
+clearstatcache( true, $indexPath );
+unset( $appData['./nino/filesystem/cache'] );
+check( 'requestsRead() is null for an index with a syntax error, one that throws, one that returns a string, nothing or a number - for all and for one account -, and for a path that is a folder; it is the empty list for a file that is not there and for one that holds no request, and it raises nothing',
+	array_filter( $unreadable, static fn( mixed $answer ): bool => $answer !== null ) === [] && count( $unreadable ) === 10 && $folder === null && $absent === [] && $absentOne === [] && $emptied === [] && $unreadableWarnings === []
+	&& file_get_contents( $indexPath ) === $indexKept );
 
 check( 'a request is put in the index once: the same id again is refused, and so is an entry that is not one', \Nino\Modules\Sign\Store::add( $appData, $id, $stored ) === false
 	&& \Nino\Modules\Sign\Store::add( $appData, 'bbbbbbbbbbbb', [ 'template' => 'x' ] ) === false && isset( signIndex( $appData )['bbbbbbbbbbbb'] ) === false );
@@ -917,6 +963,46 @@ check( '...it marks the request as viewed - the one write a GET makes: a time, t
 $firstView = $viewed( $id );
 signServe( $appData, '/.sign?t='. $token );
 check( '...and the first time stays: a second visit writes nothing', $firstView === '2020-01-01T00:00:00Z' && $viewed( $id ) === $firstView );
+
+// The hook of the page: what a listener is told as the page is answered, and what of its answer is taken - the call of a template of the project that is there, and nothing else
+$framing = [ 'told' => [], 'put' => null ];
+\Nino\Callbacks::registerCallback( $appData, '/sign/page', static function( array &$appData, array &$framed ) use ( &$framing ): void {
+
+	$framing['told'][] = $framed;
+
+	if( $framing['put'] !== null )
+		$framed['body'] = $framing['put'];
+} );
+\Nino\Filesystem::putFileContent( $appData, '/templates/page-framed.tpl', '<div class="framed">[sign-form]</div>' );
+$frameOf = static function( mixed $put, string $uri ) use ( &$appData, &$framing ): array {
+
+	$framing = [ 'told' => [], 'put' => $put ];
+	$served = signServe( $appData, $uri );
+
+	return [ $served['/nino/http/response'], $framing['told'] ];
+};
+[ $framed, $told ] = $frameOf( null, '/.sign?t='. $token. '&return=%2Fclub%2Fdocuments' );
+check( 'the page tells a listener of /sign/page the request it is about - id, state, how it was named, the account, the return path - and its own body, once',
+	count( $told ) === 1 && $told[0] === [ 'id' => $id, 'state' => 'live', 'key' => 't', 'account' => $ada['id'], 'return' => '/club/documents', 'body' => '[template /templates/page-sign]' ]
+	&& $framed['body'] === '[template /templates/page-sign]' );
+[ $unknown, $told ] = $frameOf( null, '/.sign?t='. str_repeat( 'a', 43 ) );
+check( '...a token nobody has is told as no request: state invalid, no id, no key and no account - and the page is the 404 as it was',
+	count( $told ) === 1 && array_intersect_key( $told[0], array_flip( [ 'id', 'state', 'key', 'account' ] ) ) === [ 'id' => '', 'state' => 'invalid', 'key' => '', 'account' => '' ] && $unknown['statusCode'] === 404 );
+[ $framed, ] = $frameOf( '[template /templates/page-framed]', '/.sign?t='. $token );
+check( '...a listener that names a template of the project that is there frames the page with it: the body is that call, the status is the page\'s, and the headers are the page\'s - kept out of every cache, no referrer',
+	$framed['body'] === '[template /templates/page-framed]' && $framed['statusCode'] === 200 && $framed['uri'] === '/.sign'
+	&& $framed['header']['Cache-Control'] === 'no-store' && $framed['header']['Referrer-Policy'] === 'no-referrer' && str_contains( signBody( $appData, [ '/nino/http/response' => $framed ] ), '<div class="framed">' ) === true );
+$refused = [];
+
+foreach( [ '[template /templates/not-there]', '[template /templates/page-framed] and more', 'text [template /templates/page-framed]', '[template /templates/page-framed][template /templates/page-framed]',
+	'[template /templates/../data/sign/requests]', '[template /templates//page-framed]', '[template page-framed]', '[sign-form]', '<b>x</b>', '', [ 'body' ], 7 ] as $put ) {
+	[ $answered, ] = $frameOf( $put, '/.sign?t='. $token );
+	$refused[] = $answered['body'];
+}
+
+check( '...whatever else it puts in - a template that is not there, more than the call, a path with a step up or a double slash, a shortcode, a list, a number, nothing - is not taken: the page\'s own body, the member is not shown a blank',
+	array_unique( $refused ) === [ '[template /templates/page-sign]' ] && count( $refused ) === 12 );
+\Nino\Callbacks::removeCallbacks( $appData, '/sign/page' );
 
 $dom = static fn( string $query ): array => signFind( $GLOBALS['form'], $query );
 check( 'the form is the component: the title, the document in a frame that asks for the PDF with the token, a link that opens it, the sentence with a box that has to be ticked, the pad and the field of the typed name',
