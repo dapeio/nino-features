@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Nino\Modules\CrmWorkshops {
 
 	use Nino\Modules\Crm\Records;
+	use Nino\Modules\CrmPortal\Chrome;
 	use Nino\Modules\CrmPortal\Host;
 	use Nino\Modules\CrmPortal\Pages;
 	use Nino\Modules\CrmPortal\Privacy;
@@ -66,11 +67,6 @@ namespace Nino\Modules\CrmWorkshops {
 		/**	The set of the request: the mark a response carries, that it is of this page, for the output callback	*/
 		private const string ANSWER = './crm-workshops/answer';
 		private const string PUBLIC = './crm-workshops/public';
-
-		/**	The tags the head of the portal has no place for: the canonical address, the description and the picture of the sharing, each with its one value	*/
-		private const string TAGS_CANONICAL = '<link rel="canonical" href="[[value]]"><meta property="og:url" content="[[value]]">';
-		private const string TAGS_DESCRIPTION = '<meta name="description" content="[[value]]"><meta property="og:description" content="[[value]]">';
-		private const string TAGS_IMAGE = '<meta property="og:image" content="[[value]]"><meta name="twitter:image" content="[[value]]">';
 
 		/**	The counters of the first step, one for each purpose: the visitor (its address), the address at one event, the mailbox over all events, and the lines of the log of a mail that was lost	*/
 		private const string BY_VISITOR = 'workshops-visitor';
@@ -241,8 +237,8 @@ namespace Nino\Modules\CrmWorkshops {
 
 		/**
 		 *	'/nino/http/output': the answers of this page are told apart from the others by the mark the response carries. None is for a search engine, whichever host answers; a page of the event
-		 *	is never cached and sends nothing on in a Referer; the head of the portal has no canonical link, no og:url and no picture of the sharing, so the page puts them in: the canonical address and og:url
-		 *	are the event's (the token of a link is the credential of one person), the picture is the banner where there is one
+		 *	is never cached and sends nothing on in a Referer. The tags of the head - the canonical address, the description and the picture of the sharing - are asked of the portal
+		 *	by show() (Chrome::head()): the canonical address is the event's (the token of a link is the credential of one person), the picture is the banner where there is one
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -266,33 +262,12 @@ namespace Nino\Modules\CrmWorkshops {
 			if( ( $request[self::ANSWER] ?? false ) === true )
 				$request['/nino/http/response']['header']['X-Robots-Tag'] = 'noindex, nofollow';
 
-			$mark = $request[self::PUBLIC] ?? null;
-
-			if( is_array( $mark ) === false )
+			if( ( $request[self::PUBLIC] ?? false ) !== true )
 				return;
 
 			$response = &$request['/nino/http/response'];
 			$response['header']['Referrer-Policy'] = 'no-referrer';
 			$response['header']['Cache-Control'] = 'private, no-store';
-
-			if( is_string( $response['body'] ?? null ) === false || \Nino\Http::answersHtml( $response ) === false )
-				return;
-
-			$escape = static fn( string $value ): string => View::esc( $value );
-			$tags = '';
-			$canonical = (string) $mark['canonical'];
-
-			if( $canonical !== '' )
-				$tags .= strtr( self::TAGS_CANONICAL, [ '[[value]]' => $escape( $canonical ) ] );
-
-			if( (string) $mark['description'] !== '' )
-				$tags .= strtr( self::TAGS_DESCRIPTION, [ '[[value]]' => $escape( (string) $mark['description'] ) ] );
-
-			if( (string) $mark['image'] !== '' )
-				$tags .= strtr( self::TAGS_IMAGE, [ '[[value]]' => $escape( (string) $mark['image'] ) ] );
-
-			// One replacement, at the first closing tag of the head: the bracket of a value never starts a call, the values are escaped above
-			$response['body'] = $tags === '' ? $response['body'] : (string) preg_replace_callback( '~</head>~i', static fn( array $found ): string => $tags. $found[0], $response['body'], 1 );
 		}
 
 		/**
@@ -798,11 +773,12 @@ namespace Nino\Modules\CrmWorkshops {
 			$request['/nino/http/response']['statusCode'] = $status;
 			$request['/nino/http/response']['body'] = '[template '. self::PAGE. ']';
 			$request['/nino/http/response']['header']['Content-Type'] = 'text/html; charset=utf-8';
-			$request[self::PUBLIC] = [
-				'canonical'   => self::address( $appData, $event ),
-				'description' => $description,
-				'image'       => $images === [] ? '' : self::absoluteImage( $appData, (string) reset( $images ) ),
-			];
+			$request[self::PUBLIC] = true;
+
+			// The head of the portal draws them: the canonical address and og:url, the description and the picture of the sharing (the banner where there is one)
+			Chrome::head( $appData, 'canonical', self::address( $appData, $event ) );
+			Chrome::head( $appData, 'description', $description );
+			Chrome::head( $appData, 'image', $images === [] ? '' : self::absoluteImage( $appData, (string) reset( $images ) ) );
 		}
 
 		/**

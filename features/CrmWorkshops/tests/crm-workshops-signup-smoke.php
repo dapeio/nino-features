@@ -533,6 +533,7 @@ $seen = [];
 check( 'the page of an open event is 200 with its title, its form for the address and the seats', $status === 200 && str_contains( $html, 'Kurs Holz' ) === true && str_contains( $html, 'action="/events/'. $uid. '/signup"' ) === true && str_contains( $html, 'name="email"' ) === true );
 check( 'the page carries noindex, no-referrer and no-store', ( $headers['X-Robots-Tag'] ?? '' ) === 'noindex, nofollow' && ( $headers['Referrer-Policy'] ?? '' ) === 'no-referrer' && str_contains( (string) ( $headers['Cache-Control'] ?? '' ), 'no-store' ) === true );
 check( 'the head has the canonical address of the event, og:url and the description', preg_match( '~<link rel="canonical" href="https://[^"]*/events/'. $uid. '"~', $html ) === 1 && str_contains( $html, 'property="og:url"' ) === true && str_contains( $html, 'name="description"' ) === true );
+check( 'the page has each tag of the head - the canonical address, og:url, the description, og:description - exactly once, inside the head', substr_count( $html, '<link rel="canonical"' ) === 1 && substr_count( $html, 'property="og:url"' ) === 1 && substr_count( $html, 'name="description"' ) === 1 && substr_count( $html, 'property="og:description"' ) === 1 && substr_count( (string) strstr( $html, '</head>', true ), 'og:url' ) === 1 );
 check( 'the page has the token of the form in a hidden field and no gate of the portal', preg_match( '~<input[^>]*name="_csrf"~', $html ) === 1 && str_contains( $html, 'crm-portal-gate' ) === false );
 check( 'no fill, no shortcode and no raw key is left in the page, though the text of the owner holds a fill and a shortcode: they stand as letters', str_contains( $html, '[[' ) === false && str_contains( $html, '[crm-workshops' ) === false && str_contains( $html, 'Your Company' ) === true && substr_count( $html, 'name="email"' ) === 1 );
 
@@ -656,6 +657,7 @@ $staged !== false && \Nino\Modules\Crm\Db::exec( $a, 'UPDATE workshop_events SET
 \Nino\Modules\Crm\Db::close( $a );
 [ $status, $html ] = wsVisit( $where, 'GET', '/events/'. $bannerUid, [], [ 'set' => $NOW ] );
 check( 'the banner of an event is drawn with its sizes and its text for those who cannot see it, as text, and is the picture of the sharing', $status === 200 && preg_match( '~<img[^>]*srcset="[^"]+ \d+w[^"]*"[^>]*alt="Ein &quot;Bild&quot; &lt;b&gt;&#91;x]&lt;/b&gt;"~', $html ) === 1 && preg_match( '~<meta property="og:image" content="https://example.org/[^"]+"~', $html ) === 1 );
+check( 'the banner is the picture of the sharing once, as og:image and twitter:image, and every tag of the head stands once', substr_count( $html, 'property="og:image"' ) === 1 && substr_count( $html, 'name="twitter:image"' ) === 1 && substr_count( $html, '<link rel="canonical"' ) === 1 && substr_count( $html, 'name="description"' ) === 1 );
 
 // --- The probes of the public side ------------------------------------------------------------------------------------------
 

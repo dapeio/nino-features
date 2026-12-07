@@ -57,8 +57,8 @@ return [
 				'de_DE' => 'Öffnet /portal/<path>/* im Tor von Mitglieder, damit die öffentliche Seite keine Anmeldung braucht, nur wo das Portal an ist.',
 			],
 			'/nino/http/output' => [
-				'en_US' => 'Marks every answer under /<path> noindex and puts the canonical address, the description and the banner into the head of the page, which is never cached and sends no Referer on.',
-				'de_DE' => 'Markiert jede Antwort unter /<path> mit noindex und setzt die kanonische Adresse, die Beschreibung und das Banner in den Kopf der Seite, die nie gespeichert wird und keinen Referer weitergibt.',
+				'en_US' => 'Marks every answer under /<path> noindex, sends the page of an event as never cached and with no Referer, and leads the redirect of the language picker back to the address that was asked for.',
+				'de_DE' => 'Markiert jede Antwort unter /<path> mit noindex, sendet die Seite eines Events nie gespeichert und ohne Referer und führt die Weiterleitung der Sprachwahl zur erfragten Adresse zurück.',
 			],
 		],
 		'install' => [
