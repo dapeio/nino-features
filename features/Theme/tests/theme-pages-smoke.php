@@ -828,6 +828,12 @@ $wizardSite = static function( array $locales ) use ( $project ): array {
 
 	$app = $project( $locales );
 	wsWizard( $app, [] );
+
+	// The starter pages of the wizard are in the menus main and footer; a project made before the kernel put them there has none, and the conversion puts them in
+	\Nino\Filesystem::mutate( $app, '/config.php', static function( array $content ): array {
+		unset( $content['/nino/http/routes']['GET://']['navs'], $content['/nino/http/routes']['GET://contact']['navs'] );
+		return $content;
+	} );
 	\Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'basis' );
 	\Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'design' );
 	unset( $app['./nino/features/all'] );
