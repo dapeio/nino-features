@@ -92,8 +92,8 @@ return [
 				'de_DE' => 'Sagt whenNoPages: die Einheit wird ganz angewendet, wo das Projekt keine Seite hat, und gar nicht, wo es eine hat.',
 			],
 			'templates/frame-header.tpl' => [
-				'en_US' => 'The header of every page: the logo or the name, the main menu and a button to the contact page.',
-				'de_DE' => 'Der Kopf jeder Seite: das Logo oder der Name, das Hauptmenü und ein Button zur Kontaktseite.',
+				'en_US' => 'The header of every page: the logo or the name, the main menu and a button in header-actions, which the token display of Basis shows or hides (a header of rows is changed by hand or in the Builder).',
+				'de_DE' => 'Der Kopf jeder Seite: das Logo oder der Name, das Hauptmenü und ein Button in header-actions, das der Token display von Basis zeigt oder verbirgt (ein Kopf aus Zeilen: von Hand oder im Builder).',
 			],
 			'templates/frame-footer.tpl' => [
 				'en_US' => 'The footer of every page: the logo, the description of the company, the footer menu and the legal pages.',

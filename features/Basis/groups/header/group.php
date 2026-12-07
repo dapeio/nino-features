@@ -16,6 +16,7 @@ return [
 		'header-nav.font' => [ 'token' => '--header-nav-font', 'kind' => 'font', 'label' => [ 'de_DE' => 'Schrift der Einträge', 'en_US' => 'Font of the entries' ] ],
 		'header-nav.toggle' => [ 'token' => '--header-nav-toggle', 'kind' => 'length', 'label' => [ 'de_DE' => 'Größe des Menü-Knopfs', 'en_US' => 'Size of the menu button' ] ],
 		'header-nav.radius' => [ 'token' => '--header-nav-radius', 'kind' => 'length', 'label' => [ 'de_DE' => 'Rundung des Menü-Knopfs', 'en_US' => 'Radius of the menu button' ] ],
+		'header-actions.display' => [ 'token' => '--header-actions-display', 'kind' => 'choice', 'options' => [ 'flex' => [ 'de_DE' => 'Sichtbar', 'en_US' => 'Visible' ], 'none' => [ 'de_DE' => 'Verborgen', 'en_US' => 'Hidden' ] ], 'label' => [ 'de_DE' => 'Aktionen im Kopfbereich', 'en_US' => 'Actions in the header' ] ],
 		'header-actions.gap' => [ 'token' => '--header-actions-gap', 'kind' => 'space', 'label' => [ 'de_DE' => 'Lücke zwischen den Aktionen', 'en_US' => 'Gap between the actions' ] ],
 	],
 ];

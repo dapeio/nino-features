@@ -92,7 +92,7 @@ $as( $site, 'designlab' );
 $savedHtml = $save( $site, 'frame-header-c', static function( array $tree ): array {
 	$put = static function( array &$nodes ) use ( &$put ): bool {
 		foreach( $nodes as &$node ) {
-			if( ( $node['n'] ?? '' ) === 'section-col' ) {
+			if( ( $node['n'] ?? '' ) === 'header-actions' ) {
 				$node['c'][] = [ 'n' => 'html', 's' => '', 'a' => [], 'c' => [ [ 't' => "\n\t\t\t<script>SECRET</script>\n\t\t" ] ] ];
 				return true;
 			}

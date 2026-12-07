@@ -154,8 +154,8 @@ return [
 				'de_DE' => 'Die Tokens von header-nav: gap, size, weight, transform, tracking (signed: darf negativ sein), font, toggle, radius.',
 			],
 			'Tokens: header-actions' => [
-				'en_US' => 'The tokens of header-actions: gap.',
-				'de_DE' => 'Die Tokens von header-actions: gap.',
+				'en_US' => 'The tokens of header-actions: display shows or hides the actions of a header that holds them straight in header-wrap (a header of rows is changed by hand or in the Builder), and gap.',
+				'de_DE' => 'Die Tokens von header-actions: display zeigt oder verbirgt die Aktionen eines Kopfs, der sie direkt in header-wrap hat (ein Kopf aus Zeilen wird von Hand oder im Builder geändert), und gap.',
 			],
 			'Tokens: image' => [
 				'en_US' => 'The tokens of image: radius, height, caption-size.',
@@ -226,8 +226,8 @@ return [
 				'de_DE' => 'Drei Spalten aus Karten, jede ein [section-col look="card"] mit Titel und Text.',
 			],
 			'blocks/header-line' => [
-				'en_US' => 'A header in one line: the logo, the menu and a button, built of a row and its columns.',
-				'de_DE' => 'Ein Kopf in einer Zeile: das Logo, das Menü und ein Button, aus einer Zeile und ihren Spalten gebaut.',
+				'en_US' => 'A header in one line: the logo, the menu and a button in header-actions, which the token header-actions.display shows or hides.',
+				'de_DE' => 'Ein Kopf in einer Zeile: das Logo, das Menü und ein Button in header-actions, das der Token header-actions.display zeigt oder verbirgt.',
 			],
 			'blocks/footer-columns' => [
 				'en_US' => 'A footer with columns: a short text, the menu and the legal line, built of a row and its columns.',

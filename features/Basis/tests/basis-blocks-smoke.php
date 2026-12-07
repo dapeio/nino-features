@@ -209,7 +209,11 @@ foreach( [ 'header-line' => 'header-wrap', 'footer-columns' => 'footer-wrap' ] a
 		str_contains( $frame['source'], '[section-row' ), str_contains( $starter, '[section-row' ) ];
 }
 
-check( 'the header and the footer of the blocks and of the starter site are made of section-row and section-col, and the register finds nothing against any of the four', $frames['header-line'] === [ [], [], true, true ] && $frames['footer-columns'] === [ [], [], true, true ] );
+// The header of the block stands in direct form: the logo, the menu and header-actions in header-wrap, so that header-actions hidden leaves no column and no gap behind it; the starter site's header and both footers are made of rows
+check( 'the header of the block is made of header-logo, header-nav and header-actions straight in header-wrap with no row, the footer of the block and the starter site are made of section-row and section-col, and the register finds nothing against any of the four',
+	$frames['header-line'] === [ [], [], false, true ] && $frames['footer-columns'] === [ [], [], true, true ] );
+$headerDrawn = \Nino\Components::render( $appData, \Nino\Blocks::get( $appData, 'header-line' )['tree'], [ 'template' => 'page-x' ] );
+check( 'the header of the block draws .header-actions under header-wrap, and no section-row', preg_match( '#<header\b[^>]*>.*<div class="header-wrap-inner">.*<div class="header-actions">.*</div>.*</header>#s', $headerDrawn ) === 1 && str_contains( $headerDrawn, 'section-row' ) === false );
 
 // A component of the test that says the root of the context it is drawn in: put into every column of a frame it is asked there, in the columns of the header and of the footer alike
 $roots = new \ArrayObject();
@@ -226,7 +230,7 @@ $beside = static function( array $nodes ) use ( &$beside ): array {
 		if( is_array( $node['c'] ?? null ) === true )
 			$nodes[$at]['c'] = $beside( $node['c'] );
 
-		if( ( $node['n'] ?? '' ) === 'section-col' )
+		if( in_array( $node['n'] ?? '', [ 'section-col', 'header-actions' ], true ) === true )
 			$nodes[$at]['c'] = array_merge( (array) ( $nodes[$at]['c'] ?? [] ), [ [ 'n' => 'root-echo', 's' => '', 'a' => [], 'c' => null, 'o' => 0 ] ] );
 	}
 
@@ -241,7 +245,7 @@ foreach( [ 'header-line' => 'header-wrap', 'footer-columns' => 'footer-wrap' ] a
 	$answered[$frameKey] = [ array_unique( array_column( $roots->getArrayCopy(), 0 ) ), array_unique( array_column( $roots->getArrayCopy(), 1 ) ) ];
 }
 
-check( 'a column of the header block is drawn under the root header-wrap and one of the footer block under footer-wrap, the place of both being the column', $answered === [ 'header-line' => [ [ 'header-wrap' ], [ 'section-col' ] ], 'footer-columns' => [ [ 'footer-wrap' ], [ 'section-col' ] ] ] );
+check( 'what is put into the header-actions of the header block is drawn under the root header-wrap and a column of the footer block under footer-wrap, the place being header-actions and the column', $answered === [ 'header-line' => [ [ 'header-wrap' ], [ 'header-actions' ] ], 'footer-columns' => [ [ 'footer-wrap' ], [ 'section-col' ] ] ] );
 
 // --- B. what is told of a block of basis ---------------------------------------------------------------------
 

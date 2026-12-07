@@ -12,6 +12,7 @@
 	--header-nav-font: var(--brand-font-text);
 	--header-nav-toggle: 2.75rem;
 	--header-nav-radius: var(--page-radius);
+	--header-actions-display: flex;
 	--header-actions-gap: var(--page-space-2);
 }
 .header-wrap { position: relative; padding-block: var(--header-wrap-space); background-color: var(--brand-ground); color: var(--brand-ink); border-bottom: var(--header-wrap-line) solid var(--brand-line); }
@@ -81,7 +82,8 @@
 .header-nav a:hover, .header-nav a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; }
 .header-nav--collapse-never .header-nav-toggle { display: none; }
 .header-nav--collapse-never .header-nav-list { flex-direction: row; flex-wrap: wrap; gap: var(--page-space-1) var(--header-nav-gap); margin-top: 0; }
-.header-actions { display: flex; align-items: center; gap: var(--header-actions-gap); }
+/*	The token hides the actions with no gap left behind only where header-actions stands straight in header-wrap; in a column of a row the column and its gap stay (measured at 1280 px)	*/
+.header-actions { display: var(--header-actions-display); align-items: center; gap: var(--header-actions-gap); }
 @supports selector( ::details-content ) {
 	.header-nav, .header-nav-details { display: contents; }
 	.header-wrap-inner .header-nav-details::details-content { flex: 1 0 100%; min-width: 0; }

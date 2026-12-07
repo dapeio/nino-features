@@ -366,6 +366,45 @@ function wsStamps( string $body ): string {
 }
 
 /**
+ *	The header of a page, from its opening tag to its closing tag
+ *
+ *	@param		string		$page
+ *
+ *	@return 	string
+ */
+function wsHeaderOf( string $page ): string {
+	return preg_match( '#<header\b.*?</header>#s', $page, $found ) === 1 ? $found[0] : '';
+}
+
+/**
+ *	A page with its header taken out, so that the rest of it is compared byte for byte
+ *
+ *	@param		string		$page
+ *
+ *	@return 	string
+ */
+function wsWithoutHeader( string $page ): string {
+	return (string) preg_replace( '#<header\b.*?</header>#s', '<header/>', $page, 1 );
+}
+
+/**
+ *	The header the delivered pages hold, made of the header of a fixture page: the Basis fixtures draw the header as a row of three columns, the
+ *	delivered header holds the logo, the menu and header-actions with the button straight in header-wrap, with the same logo, menu and button
+ *
+ *	@param		string		$fixture		A page of the Basis fixtures
+ *
+ *	@return 	string
+ */
+function wsDirectHeader( string $fixture ): string {
+	$header = wsHeaderOf( $fixture );
+
+	if( preg_match( '#^(<header\b[^>]*>).*?(<a class="header-logo".*?</a>).*?(<nav class="header-nav".*?</nav>).*?(<a class="button.*?</a>)#s', $header, $found ) !== 1 )
+		return '';
+
+	return $found[1]. '<div class="header-wrap-inner">'. $found[2]. $found[3]. "<div class=\"header-actions\">\n\t\t". $found[4]. "\n\t</div>\n\t\n\t\n\t\n</div></header>";
+}
+
+/**
  *	The routes of a project as config.php keeps them
  *
  *	@param		array 		&$app
@@ -482,11 +521,16 @@ $ignored = ninoWarnings();
 // The pages of the fixtures are the pages of the project, byte for byte - no stamp of a bundle is compared, and nothing else is left out
 $differing = [];
 
-foreach( $drawn as $name => $body )
-	if( wsStamps( $body ) !== wsStamps( (string) file_get_contents( $fixtures. '/drawn/'. $name ) ) )
-		$differing[] = $name;
+// but for the header, which the project draws in direct form (logo, menu and header-actions straight in header-wrap) where the fixtures draw a row of columns
+foreach( $drawn as $name => $body ) {
 
-check( 'the starter pages in both languages are drawn byte for byte as the fixtures hold them, but for the stamps of the bundles'. ( $differing === [] ? '' : ' - '. implode( ', ', $differing ) ), $differing === [] && count( $drawn ) === 8 );
+	$fixture = (string) file_get_contents( $fixtures. '/drawn/'. $name );
+
+	if( wsWithoutHeader( wsStamps( $body ) ) !== wsWithoutHeader( wsStamps( $fixture ) ) || wsStamps( wsHeaderOf( $body ) ) !== wsStamps( wsDirectHeader( $fixture ) ) || wsDirectHeader( $fixture ) === '' )
+		$differing[] = $name;
+}
+
+check( 'the starter pages in both languages are drawn byte for byte as the fixtures hold them, but for the stamps of the bundles and the header in direct form'. ( $differing === [] ? '' : ' - '. implode( ', ', $differing ) ), $differing === [] && count( $drawn ) === 8 );
 
 [ $statusHome, $home ] = wsVisit( $dir, 'de_DE', '/' );
 [ $statusNone, $none ] = wsVisit( $dir, 'de_DE', '/gibt-es-nicht' );
@@ -545,11 +589,11 @@ foreach( [ 'de_DE', 'en_US' ] as $one ) {
 		$expected = wsStamps( (string) file_get_contents( $fixtures. '/drawn/'. $name ) );
 		$expected = (string) preg_replace( '#<ul class="footer-legal-locales">.*?</ul>#s', '', $expected );
 
-		if( wsStamps( $body ) !== $expected )
+		if( wsWithoutHeader( wsStamps( $body ) ) !== wsWithoutHeader( $expected ) || wsStamps( wsHeaderOf( $body ) ) !== wsStamps( wsDirectHeader( $expected ) ) || wsDirectHeader( $expected ) === '' )
 			$differing[] = $name;
 	}
 
-	check( $one. ': the pages are drawn as the fixtures hold them, but for the stamps of the bundles and the list of languages, which a project with one language does not have'. ( $differing === [] ? '' : ' - '. implode( ', ', $differing ) ),
+	check( $one. ': the pages are drawn as the fixtures hold them, but for the stamps of the bundles, the header in direct form and the list of languages, which a project with one language does not have'. ( $differing === [] ? '' : ' - '. implode( ', ', $differing ) ),
 		$status === 200 && $differing === [] && count( $drawn ) === 4 && str_contains( $drawn['home.'. $one. '.html'], 'footer-legal-locales' ) === false );
 
 	$text = \Nino\Filesystem::getFileContent( $app, '/text/'. $one. '.php', [] );

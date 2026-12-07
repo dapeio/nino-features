@@ -975,7 +975,7 @@ $looseAt = array_search( '[data-nino-preview="loose"] .header-wrap--sticky', $he
 check( 'the sticky header is static under the mark the preview of the workbench sets on its page, by a rule that stands after the one that sticks it - and nothing else of the part reads the mark'
 	, $looseAt !== false && $looseAt > array_search( '.header-wrap--sticky', $headerSelectors, true ) && trim( basisBody( basisRules( $partOf( 'header' ) ), '[data-nino-preview="loose"] .header-wrap--sticky' ) ) === 'position: static;'
 	&& substr_count( $partOf( 'header' ), 'data-nino-preview' ) === 1 );
-// the tokens of basis are the ones the group.php files hold, sixty-two of them: a custom property, a kind and the default the kernel reports from the part, each
+// the tokens of basis are the ones the group.php files hold, sixty-three of them: a custom property, a kind and the default the kernel reports from the part, each
 $rows = [];
 
 foreach( $read['groups'] as $declared )
@@ -983,7 +983,7 @@ foreach( $read['groups'] as $declared )
 		$rows[] = '| `'. $tokenKey. '` | `'. $tokenOf['token']. '` | '. ( $tokenOf['kind'] ?? '' ). ' | `'. ( $tokenOf['default'] ?? '' ). '` |';
 
 check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text, length, number, choice, colour or font and a default',
-	count( $rows ) === 62 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 62 );
+	count( $rows ) === 63 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 63 );
 
 // the tokens that carry the size, the weight, the case, the spacing and the lines of the writing and of the controls: each with its kind and the value the page has without a token set
 $baseTokens = [
@@ -1000,7 +1000,7 @@ $baseTokens = [
 	'text.size-s' => [ 'text', 'calc( var(--text-size) * .875 )' ], 'text.size-l' => [ 'text', 'calc( var(--text-size) * 1.125 )' ], 'text.measure' => [ 'length', '70ch' ],
 	'image.caption-size' => [ 'text', 'var(--page-text-1)' ], 'header-wrap.line' => [ 'length', 'var(--page-line)' ], 'header-logo.size' => [ 'text', 'var(--page-text-2)' ],
 	'header-nav.size' => [ 'text', 'var(--page-text-2)' ], 'header-nav.weight' => [ 'number', 'var(--page-weight-text)' ], 'header-nav.transform' => [ 'choice', 'none' ], 'header-nav.tracking' => [ 'length', '0em' ],
-	'header-nav.font' => [ 'font', 'var(--brand-font-text)' ], 'header-nav.toggle' => [ 'length', '2.75rem' ], 'header-nav.radius' => [ 'length', 'var(--page-radius)' ], 'header-actions.gap' => [ 'space', 'var(--page-space-2)' ],
+	'header-nav.font' => [ 'font', 'var(--brand-font-text)' ], 'header-nav.toggle' => [ 'length', '2.75rem' ], 'header-nav.radius' => [ 'length', 'var(--page-radius)' ], 'header-actions.display' => [ 'choice', 'flex' ], 'header-actions.gap' => [ 'space', 'var(--page-space-2)' ],
 	'footer-wrap.size' => [ 'text', 'var(--page-text-1)' ], 'footer-logo.height' => [ 'length', '2rem' ],
 ];
 $baseSeen = [];
@@ -1019,12 +1019,12 @@ foreach( $read['groups'] as $declared )
 			if( $baseKind === 'number' && ( ( $tokenOf['min'] ?? null ) === null || ( $tokenOf['max'] ?? null ) === null || ( $tokenOf['step'] ?? null ) === null ) )
 				$baseProblems[] = $tokenKey. ' has no min, max and step';
 
-			if( $baseKind === 'choice' && array_keys( $tokenOf['options'] ?? [] ) !== [ 'none', 'uppercase' ] )
-				$baseProblems[] = $tokenKey. ' has not the options none and uppercase';
+			if( $baseKind === 'choice' && array_keys( $tokenOf['options'] ?? [] ) !== ( $tokenKey === 'header-actions.display' ? [ 'flex', 'none' ] : [ 'none', 'uppercase' ] ) )
+				$baseProblems[] = $tokenKey. ' has not its options';
 		}
 
 check( 'the '. count( $baseTokens ). ' tokens of the size, the weight, the case, the spacing and the lines are declared with their kind and with the value the page had before they were tokens as their default'. ( $baseProblems === [] ? '' : ' - '. implode( ', ', $baseProblems ) ),
-	count( $baseSeen ) === count( $baseTokens ) && $baseProblems === [] && count( $baseTokens ) === 45 );
+	count( $baseSeen ) === count( $baseTokens ) && $baseProblems === [] && count( $baseTokens ) === 46 );
 
 // the four letter spacings may be negative and no other token may; a spacing of -0.02em is a value they take, a share of the default or a rounding with a minus is not
 $signed = [];

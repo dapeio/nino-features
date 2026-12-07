@@ -662,6 +662,16 @@ check( 'no other kind is written there, and a colour is not written on the rule 
 	array_diff_key( $plain, [ '--probe-box-case' => 1, '--probe-box-face' => 1, '--probe-box-fade' => 1, '--probe-box-gap' => 1, '--probe-box-radius' => 1, '--probe-box-size' => 1, '--probe-box-weight' => 1 ] ) === [ '--section-subtitle-tracking' => '-1px', '--section-title-tracking' => '-0.02em', '--section-title-transform' => 'uppercase' ]
 	&& isset( $plain['--probe-box-ink'] ) === false && isset( $plain['--section-title-colour'] ) === false && substr_count( $css, ':root {' ) === 2 );
 
+$files['parts/header/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'tokens' => [ 'header-actions.display' => 'none' ] ] );
+$put = Theme::write( $appData, $files, Theme::stamp( $appData ) );
+$css = (string) file_get_contents( $sheet );
+check( 'a theme that sets header-actions.display to none writes --header-actions-display: none on :root',
+	$put['problem'] === null && Theme::report( $appData )['dropped'] === [] && ( $root( $css, 1 )['--header-actions-display'] ?? null ) === 'none' );
+$files['parts/header/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'tokens' => [ 'header-actions.display' => 'block' ] ] );
+Theme::write( $appData, $files, Theme::stamp( $appData ) );
+check( 'the word block is not an option of header-actions.display: it is named as dropped and not written',
+	Theme::report( $appData )['dropped'] === [ [ 'part' => 'header', 'token' => 'header-actions.display', 'value' => 'block', 'why' => 'value' ] ] && isset( $root( (string) file_get_contents( $sheet ), 1 )['--header-actions-display'] ) === false );
+
 $empty = [ 'theme.json' => $base['theme.json'] ];
 $put = Theme::write( $appData, array_fill_keys( array_diff( array_keys( themeTree( $current ) ), [ 'theme.json' ] ), null ), Theme::stamp( $appData ) );
 $css = (string) file_get_contents( $sheet );
