@@ -1,0 +1,116 @@
+/**
+ *	Crm - Dates in the portal
+ *	portal-dates.css		The style sheet of the dates for the portal, in the bundle /.cache/crm-portal.css: the list of the dates of a client, a row each with the day, the title, the time and the place, and the button that puts a date into a calendar.
+ *											It names the tokens of the portal (--crm-*, and --brand-* through the cards) and no colour of its own; it holds from 320px, and at 200% zoom - where the width is 640px or less - a row is a stack.
+ */
+
+/*	The page	*/
+
+.crm-dates {
+	margin: 0 0 var(--crm-7);
+}
+
+.crm-dates__list {
+	display: grid;
+	gap: var(--crm-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.crm-dates__row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--crm-4) var(--crm-5);
+	padding: var(--crm-3) var(--crm-4);
+	scroll-margin-top: calc( var(--crm-bar) + var(--crm-4) );
+}
+
+.crm-dates__row:target {
+	border-color: var(--crm-brand-ink);
+	box-shadow: 0 0 0 1px var(--crm-brand-ink);
+}
+
+.crm-dates__when {
+	display: grid;
+	place-items: center;
+	gap: 2px;
+	width: 3.75rem;
+	padding: var(--crm-2) 0;
+	border-radius: var(--crm-radius-s);
+	background-color: light-dark( color-mix(in srgb, var(--crm-info) 12%, var(--crm-surface)), color-mix(in srgb, var(--crm-info) 24%, var(--crm-surface)) );
+	color: light-dark( var(--crm-link), color-mix(in srgb, var(--crm-link) 60%, var(--crm-ink)) );
+}
+
+.crm-dates__day {
+	font-family: var(--crm-font-head);
+	font-size: var(--crm-text-xl);
+	font-weight: 600;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+}
+
+.crm-dates__month {
+	font-size: var(--crm-text-xs);
+	font-weight: 600;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+}
+
+.crm-dates__body {
+	display: grid;
+	gap: var(--crm-1);
+	min-width: 0;
+}
+
+.crm-dates__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-1) var(--crm-3);
+}
+
+.crm-dates__title {
+	min-width: 0;
+	color: var(--crm-ink);
+	font-family: var(--crm-font-head);
+	font-size: var(--crm-text-l);
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.crm-dates__meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--crm-1) var(--crm-4);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+}
+
+.crm-dates__time,
+.crm-dates__place {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--crm-1);
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.crm-dates__meta .crm-icon {
+	flex: 0 0 auto;
+	color: var(--crm-ink-3);
+}
+
+@media (max-width: 639.98px) {
+
+	.crm-dates__row {
+		grid-template-columns: auto minmax(0, 1fr);
+		padding: var(--crm-4);
+	}
+
+	.crm-dates__ics {
+		grid-column: 1 / -1;
+		justify-self: start;
+	}
+}

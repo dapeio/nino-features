@@ -13,18 +13,20 @@ namespace Nino\Modules {
 
 	/**
 	 *	Nino							A compact filesystembased php framework
-	 *	CrmDates					The dates of the clients in the surface of the CRM. A date is an element of the type /events of the feature Events - the one place that feature keeps its dates, which its feed, its list
+	 *	CrmDates					The dates of the clients in the surface of the CRM and in the portal of the customer. A date is an element of the type /events of the feature Events - the one place that feature keeps its dates, which its feed, its list
 	 *										and its chip read - filed under the group of its client (the client's number as a slug, k-0003), and the package lists, makes, changes and deletes the dates of a client and no other
 	 *										element of the type: the elements of no group and of the groups of Members stay in the Elements panel. What it keeps of its own is one table in the database of the CRM, the name of each
 	 *										element and the id of its client (schema.php): a date is a client's only where the table and the group of the element agree, so that the package being off or removed is a fact the core
 	 *										sees - it keeps the deletion of a client and the test phase from going on while rows are there - and a number that is given to another client inherits nothing.
 	 *
-	 *										The package docks to the core with the places the core offers and names no other package: the actions crm-dates/list, get, save and delete (Api), the line of the status for the type of
+	 *										The package docks to the core with the places the core offers and names no other package but the portal (below): the actions crm-dates/list, get, save and delete (Api), the line of the status for the type of
 	 *										Events (Status), what goes with a client that is deleted and with the test phase (Erasure), the part of the overview (Overview), its script, style sheet and words of the surface, and its
 	 *										part of the data of the page. It listens to /events/organizer, so that a calendar file says whom the dates are with (Organizer). Where the type of Events is missing or broken the package
 	 *										reads, writes and deletes nothing, says so, and holds back the deletion of a client, whose dates it cannot find.
 	 *
-	 *										The page of the dates in the portal of the customer is the half that waits for the feature crm-portal: this feature stands without it and has no page and no route of its own.
+	 *										The page of the dates in the portal of the customer (Portal, Dock) is the half that docks to the feature crm-portal, and only where that is on: the page /portal/dates with its parts, style sheet and words, the card and the key
+	 *										figure of the next date on the start page, the button of the calendar in the head of the page, the paths of the calendar of Events the portal host answers for, and the answer to the zone of the site that the greeting asks. A client
+	 *										sees the dates of its own group that the table of this package names for it, and no other. Where the portal is off or removed the package enters no place there and answers no question of it; the shortcode of the page stays, and the route that the install unit entered - the project's own - answers 404 with no page in it. The actions and the surface of the CRM are as they are: this feature stands without the portal.
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -36,8 +38,8 @@ namespace Nino\Modules {
 		public const string KEY = 'crm-dates';
 
 		/**
-		 *	Dock to the core: the actions, the line of the status, the steps of the deletion of a client and of the test phase, and the words, the script and the data of the surface. A package begins with the
-		 *	question whether the core is on. Nothing is read or written here
+		 *	Dock to the core: the actions, the line of the status, the steps of the deletion of a client and of the test phase, and the words, the script and the data of the surface - and to the portal, where that is on, the page of
+		 *	the dates and its places. A package begins with the question whether the core is on. Nothing is read or written here
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -71,6 +73,13 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, '/crm/overview', [ \Nino\Modules\CrmDates\Overview::class, 'callbackOverview' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/client/holds', [ \Nino\Modules\CrmDates\Erasure::class, 'callbackHolds' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/events/organizer', [ \Nino\Modules\CrmDates\Organizer::class, 'callbackOrganizer' ] );
+
+			// The page of the dates in the portal is drawn by a shortcode of the package whether the portal is on or not (its route is the project's, which keeps it when the portal is switched off or removed): where the portal is not on the route
+			// answers as a page that is not there. The places of the package in the portal are entered only where it is on
+			\Nino\Modules\CrmDates\Dock::shortcode( $appData );
+
+			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === true )
+				\Nino\Modules\CrmDates\Dock::enter( $appData );
 		}
 	}
 }
