@@ -25,7 +25,13 @@ namespace Nino\Modules {
 	 *										mutate per counted view. There is no
 	 *										unique-visitor number: telling one visitor from another
 	 *										would be personal data. Only pages are counted, and only
-	 *										pages are shown: see isPage().
+	 *										pages are shown: see isPage(). A page whose route has a
+	 *										response callback of its own is counted once its answer
+	 *										is finished, and not when that answer carries the
+	 *										directive private in its Cache-Control: such an answer
+	 *										is for one visitor and often has a secret in its address
+	 *										(the token of a signup), so it is not counted (see
+	 *										callbackOutput()).
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -100,6 +106,10 @@ namespace Nino\Modules {
 		 */
 		public static function init( array &$appData ): void {
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response', [ self::class, 'callbackCount' ], 8 );
+
+			// 9 is the last priority there is (a number above it is read as 5, see \Nino\Callbacks::registerCallback()): after the
+			// callbacks that set a header at the default priority 5, which is where a page of a feature sets its Cache-Control
+			\Nino\Callbacks::registerCallback( $appData, '/nino/http/output', [ self::class, 'callbackOutput' ], 9 );
 		}
 
 		/**
@@ -119,7 +129,8 @@ namespace Nino\Modules {
 		 *	under a name of its own. A view is counted before the route's own
 		 *	callback runs, so a path below a wildcard route that the route then
 		 *	answers with a 404 - a post nobody has - is counted as the 200 it
-		 *	still is at priority 8
+		 *	still is at priority 8; a route that has a callback of its own is the
+		 *	one exception, counted by callbackOutput() with the status it ends in
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current request
@@ -130,6 +141,79 @@ namespace Nino\Modules {
 
 			if( self::_countable( $appData, $request ) === false )
 				return;
+
+			// A page whose route has a callback of its own is never answered from the cache (Cache::_cacheable() leaves it out
+			// by this very test), so it is no hit that ends at the response stage, and its answer is finished only on
+			// '/nino/http/output': the kernel gives every answer Cache-Control no-store and a feature sets its own value
+			// there (measured: the signup page of CrmWorkshops sends private, no-store from its output callback). It is decided
+			// here and written there
+			if( isset( $appData['./nino/callbacks'][ '/nino/http/response/'. ( $request['/nino/http/request']['method'] ?? '' ). ':/'. ( $request['/nino/http/response']['uri'] ?? '' ) ] ) === true ) {
+				$request['./stats/pending'] = true;
+				return;
+			}
+
+			self::_write( $appData, $request );
+		}
+
+		/**
+		 *	Count the page whose view callbackCount() decided on and left pending, after its answer is finished: still a
+		 *	200 and with no private directive in its Cache-Control. An answer marked private is for one visitor and often
+		 *	carries a secret in its address - the token of a signup is the credential of one participant - and the panel
+		 *	shows every counted uri to whoever may read the statistics, so such an answer is not counted and its uri is never
+		 *	stored. no-store says nothing here, the kernel sends it with every answer. Registered at the last priority of
+		 *	'/nino/http/output'.
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current request
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackOutput( array &$appData, array &$request ): void {
+
+			if( ( $request['./stats/pending'] ?? false ) !== true )
+				return;
+
+			unset( $request['./stats/pending'] );
+
+			if( (int) ( $request['/nino/http/response']['statusCode'] ?? 0 ) !== 200 || self::_isPrivate( (array) ( $request['/nino/http/response']['header'] ?? [] ) ) === true )
+				return;
+
+			self::_write( $appData, $request );
+		}
+
+		/**
+		 *	Whether a response header carries the directive private in its Cache-Control: the name in any case, the value a list of
+		 *	directives in any case, each compared whole - x-private is another directive, and private="Set-Cookie" is private
+		 *
+		 *	@param		array 		$header
+		 *
+		 *	@return 	bool
+		 */
+		private static function _isPrivate( array $header ): bool {
+
+			foreach( $header as $name => $value ) {
+
+				if( strtolower( (string) $name ) !== 'cache-control' )
+					continue;
+
+				foreach( explode( ',', is_array( $value ) === true ? implode( ',', $value ) : (string) $value ) as $directive )
+					if( strtolower( trim( explode( '=', $directive, 2 )[0] ) ) === 'private' )
+						return true;
+			}
+
+			return false;
+		}
+
+		/**
+		 *	Write one view of this request's uri and referrer host into the month's file - the one way both of the counting
+		 *	paths end in
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$request
+		 *
+		 *	@return 	void
+		 */
+		private static function _write( array &$appData, array $request ): void {
 
 			$uri 			= (string) ( $request['/nino/http/request']['uri'] ?? '' );
 			$referrer	= self::_referrerHost( $request );
@@ -294,7 +378,9 @@ namespace Nino\Modules {
 		 *	file (the response declares a Content-Type other than text/html, or
 		 *	the uri ends in .txt, .xml, ... - see isPage()), not a uri the
 		 *	operator excluded, and not a signed-in visitor unless countSignedIn
-		 *	is on.
+		 *	is on. What it cannot see is the answer a page of its own route
+		 *	finishes later: whether that carries private is decided by
+		 *	callbackOutput().
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		$request

@@ -548,6 +548,108 @@ $appData['/nino/cache/status'] = false;
 echo "\n";
 
 
+// --- A page of a route with a callback of its own -----------------------------
+
+echo "Modules\\Stats::callbackOutput - counted when the answer is finished, and not when it is private\n";
+
+/*	What the answer of each route is made of at '/nino/http/output', priority 5 - where a feature sets the Cache-Control of its page (CrmWorkshops sends
+	"private, no-store" there): the headers it adds and the status it ends in. The kernel's own Cache-Control is no-store for every answer, so the
+	counter cannot tell a private page from another at the response stage (measured through the stages below) */
+$ownAnswers = [];
+
+\Nino\Callbacks::registerCallback( $appData, '/nino/http/output', static function( array &$appData, array &$request ) use ( &$ownAnswers ): void {
+
+	$answer = $ownAnswers[$request['/nino/http/request']['uri']] ?? null;
+
+	if( $answer === null )
+		return;
+
+	foreach( $answer['header'] ?? [] as $name => $value )
+		$request['/nino/http/response']['header'][$name] = $value;
+
+	if( isset( $answer['status'] ) === true )
+		$request['/nino/http/response']['statusCode'] = $answer['status'];
+} );
+
+/*	A request run through the stages the kernel runs for a page: the request, the response with the callbacks of the route, then the output callbacks - what
+	\Nino\output() does before the answer is sent, which a test cannot call because it ends the script */
+function ownVisit( array &$appData, array &$ownAnswers, string $uri, array $answer = [] ): array {
+
+	if( isset( $appData['/nino/http/routes']['GET:/'. $uri] ) === false && \Nino\Http::requestRoute( $appData, $uri, 'GET' ) === null )
+		$appData['/nino/http/routes']['GET:/'. $uri] = [ 'uri' => $uri, 'body' => 'page' ];
+	$ownAnswers[$uri] = $answer;
+
+	$request = ninoVisit( $appData, $uri );
+	\Nino\Http::response( $appData, $request );
+	\Nino\Callbacks::doCallbacks( $appData, '/nino/http/output', $request );
+
+	return $request;
+}
+
+function uriViews( array &$appData, string $month, string $day, string $uri ): int {
+	unset( $appData['./nino/filesystem/cache']['/data/stats/'. $month. '.php'] );
+	return (int) ( monthFile( $appData, $month )['days'][$day]['uris'][$uri] ?? 0 );
+}
+
+foreach( [ '/own-private', '/own-Private', '/own-order', '/own-name', '/own-value', '/own-plain', '/own-x', '/own-cache', '/own-404', '/own-nocallback' ] as $ownUri )
+	if( $ownUri !== '/own-nocallback' )
+		\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET:/'. $ownUri, static function( array &$appData, array &$request ): void {} );
+
+$requestOf = static function( string $uri, array $answer ) use ( &$appData, &$ownAnswers ): array {
+	return ownVisit( $appData, $ownAnswers, $uri, $answer );
+};
+
+$private = $requestOf( '/own-private', [ 'header' => [ 'Cache-Control' => 'private, no-store' ] ] );
+check( 'a page of a route with a callback of its own, answered "private, no-store" on the output stage, is not counted and its uri is in no month file', uriViews( $appData, $month, $today, '/own-private' ) === 0
+	&& str_contains( (string) json_encode( monthFile( $appData, $month ) ), 'own-private' ) === false && isset( $private['./stats/pending'] ) === false );
+
+$beforeOwn = dayTotal( $appData, $month, $today );
+$requestOf( '/own-Private', [ 'header' => [ 'Cache-Control' => 'Private' ] ] );
+$requestOf( '/own-order', [ 'header' => [ 'Cache-Control' => 'no-store, private' ] ] );
+$requestOf( '/own-name', [ 'header' => [ 'cache-control' => 'PRIVATE, max-age=0' ] ] );
+$requestOf( '/own-value', [ 'header' => [ 'Cache-Control' => 'private="Set-Cookie", no-cache' ] ] );
+check( '...nor with the directive in capitals, after another one, under a header name in lower case or with a value', dayTotal( $appData, $month, $today ) === $beforeOwn
+	&& uriViews( $appData, $month, $today, '/own-Private' ) + uriViews( $appData, $month, $today, '/own-order' ) + uriViews( $appData, $month, $today, '/own-name' ) + uriViews( $appData, $month, $today, '/own-value' ) === 0 );
+
+$requestOf( '/own-plain', [] );
+check( 'the same kind of page with the kernel\'s no-store alone is counted - once, not at both stages', uriViews( $appData, $month, $today, '/own-plain' ) === 1 && dayTotal( $appData, $month, $today ) === $beforeOwn + 1 );
+
+$requestOf( '/own-x', [ 'header' => [ 'Cache-Control' => 'x-private, no-store' ] ] );
+$requestOf( '/own-cache', [ 'header' => [ 'Cache-Control' => 'public, max-age=3600' ] ] );
+check( '...so is one with x-private - a directive of another name - and one that may be stored by everyone', uriViews( $appData, $month, $today, '/own-x' ) === 1 && uriViews( $appData, $month, $today, '/own-cache' ) === 1 );
+
+$requestOf( '/own-404', [ 'status' => 404 ] );
+check( 'a page that the output stage ends as a 404 is not counted, although it was a 200 when the response stage decided', uriViews( $appData, $month, $today, '/own-404' ) === 0 );
+
+$appData['/nino/http/routes']['GET://own-nocallback'] = [ 'uri' => '/own-nocallback', 'body' => 'page' ];
+$noCallback = ninoVisit( $appData, '/own-nocallback' );
+\Nino\Http::response( $appData, $noCallback );
+check( 'a page with no callback of its route is counted on the response stage as it always was, before any output callback ran', uriViews( $appData, $month, $today, '/own-nocallback' ) === 1 && isset( $noCallback['./stats/pending'] ) === false );
+
+$ownAnswers['/own-nocallback'] = [ 'header' => [ 'Cache-Control' => 'private, no-store' ] ];
+\Nino\Callbacks::doCallbacks( $appData, '/nino/http/output', $noCallback );
+check( '...and an answer that turns private afterwards does not count it a second time or take the count back', uriViews( $appData, $month, $today, '/own-nocallback' ) === 1 );
+
+// A wildcard route is the path of a signup link: the callback hangs on the route's own uri ('/own/*'), not on the address that was asked for ('/own/x')
+$appData['/nino/http/routes']['GET://own/*'] = [ 'uri' => '/own/*', 'body' => 'page' ];
+\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://own/*', static function( array &$appData, array &$request ): void {} );
+
+$requestOf( '/own/x', [ 'header' => [ 'Cache-Control' => 'private, no-store' ] ] );
+check( 'a path below a wildcard route with a callback of its own, answered private, is not counted and is in no month file', uriViews( $appData, $month, $today, '/own/x' ) === 0
+	&& str_contains( (string) json_encode( monthFile( $appData, $month ) ), '/own/x' ) === false );
+
+$requestOf( '/own/y', [] );
+check( '...and one below it that is not private is counted once', uriViews( $appData, $month, $today, '/own/y' ) === 1 );
+
+$appData['/nino/http/routes']['GET://plain-both'] = [ 'uri' => '/plain-both', 'body' => 'page' ];
+$robots = ninoVisit( $appData, '/plain-both' );
+\Nino\Http::response( $appData, $robots );
+\Nino\Callbacks::doCallbacks( $appData, '/nino/http/output', $robots );
+check( 'a page with no callback of its route, taken through the response stage and the output stage with a plain header, is counted exactly once', uriViews( $appData, $month, $today, '/plain-both' ) === 1 );
+
+echo "\n";
+
+
 // --- The panel ---------------------------------------------------------------
 
 echo "Modules\\Stats\\Admin - months, one month's numbers, and the permission\n";
