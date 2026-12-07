@@ -93,6 +93,10 @@ return [
 				'en_US' => 'Says that documents name a project, so that the project is neither deleted nor given to another client.',
 				'de_DE' => 'Meldet, dass Belege ein Projekt nennen, damit das Projekt weder gelöscht noch einem anderen Kunden gegeben wird.',
 			],
+			'/crm/project/withheld' => [
+				'en_US' => 'Says that the files of a project are held back from its client while an offer of the project that is released to the client can still be ordered; with the portal off nothing is held.',
+				'de_DE' => 'Meldet, dass die Dateien eines Projekts seinem Kunden zurückgehalten werden, solange ein dem Kunden freigegebenes Angebot des Projekts noch bestellt werden kann; ohne Portal wird nichts gehalten.',
+			],
 			'/crm/project/figures' => [
 				'en_US' => 'Adds the number of documents and of open offers to the rows of the list of projects.',
 				'de_DE' => 'Fügt den Zeilen der Projektliste die Zahl der Belege und der offenen Angebote hinzu.',

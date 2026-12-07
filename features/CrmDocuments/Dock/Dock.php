@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Nino\Modules\CrmDocuments {
 
 	/**
-	 *	Dock		Where the package enters the portal: the shortcode of the page /portal/documents, its answer where the portal is not on, the places on the start page, in the list of the projects and on the page of a project, the words, and - where
+	 *	Dock		Where the package enters the portal: the shortcode of the page /portal/documents, its answer where the portal is not on, the places on the start page, in the list of the projects and on the page of a project (among them the button to the documents of a project and the sentence where an offer holds its files back), the words, and - where
 	 *							the portal is on, and nowhere else - the routes of the customer (the posts and the download). The files of the page (style, script) come with the portal's own bundles.
 	 *
 	 *	@package						Dape/Nino
@@ -96,6 +96,8 @@ namespace Nino\Modules\CrmDocuments {
 			$slots::pill( $appData, $package + $key + [ 'word' => $words. 'pill/document', 'counts' => [ Start::class, 'counts' ], 'rank' => 200 ] );
 			$slots::need( $appData, $package + $key + [ 'items' => [ Start::class, 'items' ], 'rank' => 200 ] );
 			$slots::tab( $appData, $package + $key + [ 'word' => $words. 'tab/documents', 'icon' => 'receipt', 'rank' => 200, 'content' => [ Start::class, 'content' ], 'when' => [ Start::class, 'when' ], 'count' => [ Start::class, 'count' ], 'fresh' => [ Start::class, 'freshTab' ] ] );
+			$slots::button( $appData, $package + $key + [ 'button' => [ Start::class, 'button' ], 'rank' => 200 ] );
+			$slots::hold( $appData, $package + [ 'key' => \Nino\Modules\CrmDocuments::KEY, 'note' => [ Start::class, 'note' ] ] );
 			$slots::area( $appData, $package + [ 'key' => 'page', 'icon' => 'receipt', 'uri' => Page::URI, 'rank' => 200 ] );
 		}
 	}

@@ -11,7 +11,7 @@ namespace Nino\Modules\CrmDocuments {
 
 	/**
 	 *	Hooks		What the documents answer where the core asks and what they hold of a client: the deletion of a client (a client with a document that is fixed is not deleted, and its drafts go with it), the test phase,
-	 *							the projects (documents that name a project keep it from being deleted and from changing its client), the first screen of the CRM, what each client still owes and the settings.
+	 *							the projects (documents that name a project keep it from being deleted and from changing its client; an offer that can still be ordered holds the files of its project back), the first screen of the CRM, what each client still owes and the settings.
 	 *
 	 *							A document that is finalised is the books and is never deleted by a step of a package: the deletion of a client refuses while the client has one - the plan names the refusal in front of those of the core -,
 	 *							the drafts are the only rows that go, and nothing is deleted without a step the owner asked for. The refusal is asked again inside the transaction of the deletion, with the write lock held, so that a document
@@ -52,6 +52,7 @@ namespace Nino\Modules\CrmDocuments {
 			$wipe = Wipe::add( $appData, [ 'package' => 'crm-documents', 'key' => 'documents', 'count' => true, 'rows' => [ self::class, 'wipeRows' ], 'rows_before' => 'clients', 'leftover' => [ self::class, 'wipeFiles' ] ] );
 
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::HOLDS, [ self::class, 'callbackProjectHolds' ] );
+			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::WITHHELD, [ self::class, 'callbackProjectWithheld' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::FIGURES, [ self::class, 'callbackProjectFigures' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Overview::HOOK, [ self::class, 'callbackOverview' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Clients::VIEW, [ self::class, 'callbackClientView' ] );
@@ -78,6 +79,26 @@ namespace Nino\Modules\CrmDocuments {
 
 			if( $count > 0 )
 				$args['holds'][] = [ 'key' => 'crm-documents', 'count' => $count, 'delete' => true, 'client' => true, 'why' => Texts::word( $appData, 'project-hold.why' ), 'names' => Texts::word( $appData, 'project-hold.names' ), 'delete_code' => 'crm_documents_project_named', 'client_code' => 'crm_documents_project_client' ];
+		}
+
+		/**
+		 *	'/crm/project/withheld': a released offer of the project that can still be ordered holds the files of the project back from its client until it is ordered, declined or run out. The question is about the project: the offers of the client the
+		 *	project belongs to count, whoever asks - a guest of the project is held back as the client is. Where the portal is not on nothing is released, so nothing holds. Reads only
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$args				project, client and withheld, the list this adds its entry to
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackProjectWithheld( array &$appData, array &$args ): void {
+
+			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === false || is_string( $args['project'] ?? null ) === false || is_array( $args['withheld'] ?? null ) === false )
+				return;
+
+			$offer = Orders::holding( $appData, $args['project'] );
+
+			if( $offer !== null )
+				$args['withheld'][] = [ 'key' => \Nino\Modules\CrmDocuments::KEY, 'id' => $offer['id'], 'label' => $offer['label'], 'detail' => [ 'document' => $offer['id'] ] ];
 		}
 
 		/**

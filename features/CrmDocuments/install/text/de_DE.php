@@ -218,5 +218,10 @@ return [
 	'[[/feature/crm-documents/pill/document-one]]' => 'Beleg',
 	'[[/feature/crm-documents/pill/document-many]]' => 'Belege',
 	'[[/feature/crm-documents/tab/documents]]' => 'Belege',
+	'[[/feature/crm-documents/hold/waiting]]' => 'Bitte bestätige zuerst das Angebot {label}.',
+	'[[/feature/crm-documents/hold/waiting-next]]' => 'Danach geht es mit den Dateien weiter.',
+	'[[/feature/crm-documents/hold/guest]]' => 'Die Dateien dieses Projekts sind erst offen, wenn das Angebot bestätigt ist.',
+	'[[/feature/crm-documents/hold/open]]' => 'Angebot ansehen',
+	'[[/feature/crm-documents/button/documents]]' => 'Alle Belege',
 
 ];

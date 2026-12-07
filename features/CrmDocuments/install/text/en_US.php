@@ -218,5 +218,10 @@ return [
 	'[[/feature/crm-documents/pill/document-one]]' => 'document',
 	'[[/feature/crm-documents/pill/document-many]]' => 'documents',
 	'[[/feature/crm-documents/tab/documents]]' => 'Documents',
+	'[[/feature/crm-documents/hold/waiting]]' => 'First, please confirm the offer {label}.',
+	'[[/feature/crm-documents/hold/waiting-next]]' => 'Then you can go on with the files.',
+	'[[/feature/crm-documents/hold/guest]]' => 'The files of this project are open once the offer is confirmed.',
+	'[[/feature/crm-documents/hold/open]]' => 'View the offer',
+	'[[/feature/crm-documents/button/documents]]' => 'All documents',
 
 ];

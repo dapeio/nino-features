@@ -1,0 +1,1 @@
+<a class="crm-btn crm-btn--secondary" href="[[href]]">[[icon]]<span>[[/feature/crm-documents/button/documents]]</span></a>

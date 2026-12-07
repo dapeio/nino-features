@@ -2611,7 +2611,7 @@ foreach( [ 'de_DE', 'en_US' ] as $locale ) {
 
 $pdfWords = array_values( array_filter( $placed['de_DE'], static fn( string $key ): bool => str_starts_with( $key, '[[/feature/crm-documents/pdf-' ) ) );
 $mailWords = array_values( array_filter( $placed['de_DE'], static fn( string $key ): bool => str_starts_with( $key, '[[/feature/crm-documents/mail-' ) ) );
-$portalWords = array_values( array_filter( $placed['de_DE'], static fn( string $key ): bool => preg_match( '~^\[\[(/feature/crm-documents/(portal-(list|filter|category|state|offer|order|consent|pay)|card|tile|fresh|pill|tab)/[a-z-]+|/_nino/webpage/portal/documents/(name|title|description))\]\]$~D', $key ) === 1 ) );
+$portalWords = array_values( array_filter( $placed['de_DE'], static fn( string $key ): bool => preg_match( '~^\[\[(/feature/crm-documents/(portal-(list|filter|category|state|offer|order|consent|pay)|card|tile|fresh|pill|tab|hold|button)/[a-z-]+|/_nino/webpage/portal/documents/(name|title|description))\]\]$~D', $key ) === 1 ) );
 
 check( 'the 21 words of the PDF are in both languages under the key the package reads them by, and the words of the mails are the only others in the install text', $placed['de_DE'] === $placed['en_US'] && count( $pdfWords ) === 21 && array_filter( $pdfWords, static fn( string $key ): bool => preg_match( '~^\[\[/feature/crm-documents/pdf-(title|due|valid|period|vatnote|head|totals)/[a-z-]+\]\]$~D', $key ) !== 1 ) === []
 	&& count( $mailWords ) + count( $pdfWords ) + count( $portalWords ) === count( $placed['de_DE'] ) && array_filter( $mailWords, static fn( string $key ): bool => preg_match( '~^\[\[/feature/crm-documents/mail-(release|remind|order|decline|payment)/[a-z-]+\]\]$~D', $key ) !== 1 ) === [] );

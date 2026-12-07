@@ -7,7 +7,7 @@ namespace Nino\Modules\CrmDocuments {
 	use Nino\Modules\CrmPortal\View;
 
 	/**
-	 *	Start		What the package says in the places of the portal that are not its own page: the card, the figure and the news of the start page, the count beside each project, what waits in a project, and the tab of the documents of a project. Every
+	 *	Start		What the package says in the places of the portal that are not its own page: the card, the figure and the news of the start page, the count beside each project, what waits in a project, the sentence where an offer holds the files of a project back, the button to the documents of a project, and the tab of the documents of a project. Every
 	 *							answer is made of Customer::visible(), so that what is counted and listed is what the page of the documents shows, and no more.
 	 *
 	 *	@package						Dape/Nino
@@ -192,6 +192,47 @@ namespace Nino\Modules\CrmDocuments {
 			}
 
 			return $rows === [] ? '' : View::draw( $appData, 'start-list', [ '[[rows]]' => implode( "\n\t\t", $rows ) ], [], Page::DIRECTORY );
+		}
+
+		/**
+		 *	'button': the way to the documents of the project, where the customer sees one of them there. A project that is released to the customer (a guest) has none of its own to show
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$client
+		 *	@param		array 		$project
+		 *	@param		array 		&$context
+		 *
+		 *	@return 	string										'' where there is no document of the project to read or the portal has no page for them
+		 */
+		public static function button( array &$appData, array $client, array $project, array &$context ): string {
+
+			if( $project['guest'] !== false || self::count( $appData, $client, $project ) < 1 )
+				return '';
+
+			$href = View::address( $appData, Page::URI, '?project='. rawurlencode( (string) $project['id'] ) );
+
+			return $href === '' ? '' : View::draw( $appData, 'start-button', [ '[[href]]' => View::esc( $href ), '[[icon]]' => View::icon( $appData, 'file-text' ) ], [], Page::DIRECTORY );
+		}
+
+		/**
+		 *	'hold': the sentence where an offer of the project holds its files back, with the way to the offer for the customer the project belongs to. A guest reads a sentence without the number or the title of the offer and gets no link: the offer is not the guest's to see
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$project
+		 *	@param		array 		$held					key, id (of the offer), label (its number, else its title) and detail
+		 *
+		 *	@return 	array											text, and href and link where the customer may open the offer
+		 */
+		public static function note( array &$appData, array $project, array $held ): array {
+
+			if( $project['guest'] !== false )
+				return [ 'text' => View::plain( $appData, '/feature/crm-documents/hold/guest' ) ];
+
+			$note = [ 'text' => View::plain( $appData, '/feature/crm-documents/hold/waiting', [ '{label}' => (string) ( $held['label'] ?? '' ) ] ). ' '. View::plain( $appData, '/feature/crm-documents/hold/waiting-next' ) ];
+			$id = Customer::id( (string) ( $held['id'] ?? '' ) );
+			$href = $id > 0 ? View::address( $appData, Page::URI, '?document='. $id. '#document-'. $id ) : '';
+
+			return $href === '' ? $note : $note + [ 'href' => $href, 'link' => View::plain( $appData, '/feature/crm-documents/hold/open' ) ];
 		}
 
 		/**

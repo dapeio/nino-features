@@ -98,6 +98,30 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
+		 *	The offer that holds the files of a project back from its client: a released offer of the client the project belongs to, in the project, that can still be ordered. Read only; the newest offer is the answer where there are several
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$project			The id of a project
+		 *
+		 *	@return 	array|null								id and label (the number, else the title) of the offer; null where no offer holds the files or the project is none, or has no client
+		 */
+		public static function holding( array &$appData, string $project ): ?array {
+
+			$found = \Nino\Modules\Crm\Projects::get( $appData, $project );
+			$client = $found === null || (string) $found['client'] === '' ? null : \Nino\Modules\Crm\Clients::byNumber( $appData, (string) $found['client'] );
+
+			if( $client === null )
+				return null;
+
+			// The same offers the customer sees (Customer::visible()): released, finalised with a file, in a project of the client itself
+			foreach( Db::rows( $appData, 'SELECT id, category, number, title, state, valid_until FROM documents WHERE client_id = :client AND project = :project AND category = \'offer\' AND released = 1 AND state IN ( \'open\', \'sent\' ) AND pdf_path != \'\' ORDER BY date DESC, id DESC', [ 'client' => (int) $client['id'], 'project' => (string) $found['id'] ] ) as $row )
+				if( self::orderable( $row ) === true )
+					return [ 'id' => (int) $row['id'], 'label' => (string) $row['number'] !== '' ? (string) $row['number'] : (string) $row['title'] ];
+
+			return null;
+		}
+
+		/**
 		 *	Whether an invoice may be reported as paid: it is an invoice, open or sent, finalised and released to the portal
 		 *
 		 *	@param		array 		$row					category, state, released (a bool) and pdf_path
