@@ -12,8 +12,8 @@ return [
 		'page-portal-upload.tpl',
 		'crm-files-portal/call-upload.tpl', 'crm-files-portal/upload.tpl', 'crm-files-portal/upload-download.tpl', 'crm-files-portal/upload-empty.tpl', 'crm-files-portal/upload-list.tpl', 'crm-files-portal/upload-message.tpl',
 		'crm-files-portal/upload-new.tpl', 'crm-files-portal/upload-row-gone.tpl', 'crm-files-portal/upload-row.tpl', 'crm-files-portal/upload-view.tpl',
-		'crm-files-portal/project-all.tpl', 'crm-files-portal/project-audio.tpl', 'crm-files-portal/project-files.tpl', 'crm-files-portal/project-pane-note.tpl', 'crm-files-portal/project-pane.tpl', 'crm-files-portal/project-preview.tpl',
-		'crm-files-portal/project-title.tpl', 'crm-files-portal/project-version-gone.tpl', 'crm-files-portal/project-version.tpl', 'crm-files-portal/project-video.tpl',
+		'crm-files-portal/project-all.tpl', 'crm-files-portal/project-audio.tpl', 'crm-files-portal/project-download.tpl', 'crm-files-portal/project-files.tpl', 'crm-files-portal/project-final.tpl', 'crm-files-portal/project-final-off.tpl', 'crm-files-portal/project-pane-note.tpl', 'crm-files-portal/project-pane.tpl', 'crm-files-portal/project-preview.tpl',
+		'crm-files-portal/project-since.tpl', 'crm-files-portal/project-title.tpl', 'crm-files-portal/project-version-gone.tpl', 'crm-files-portal/project-version.tpl', 'crm-files-portal/project-video.tpl',
 	],
 	// The name of the page is a word; its address is the route's and no text
 	'blacklist' => [ '/_nino/webpage/portal/upload/uri' ],

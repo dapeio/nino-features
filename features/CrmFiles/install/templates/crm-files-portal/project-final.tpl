@@ -1,0 +1,1 @@
+<a class="crm-fp__final crm-btn crm-btn--primary" href="[[href]]">[[icon]]<span>[[/feature/crm-files/button/final]]</span></a>

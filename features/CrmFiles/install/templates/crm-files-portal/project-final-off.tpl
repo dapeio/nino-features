@@ -1,0 +1,1 @@
+<button type="button" class="crm-fp__final crm-btn crm-btn--secondary" aria-disabled="true" aria-describedby="crm-fp-final-why">[[icon]]<span>[[/feature/crm-files/button/final]]</span></button><span class="crm-fp__why" id="crm-fp-final-why">[[why]]</span>

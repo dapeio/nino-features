@@ -20,9 +20,9 @@ return [
 				'en_US' => 'The places in the templates crm-files-portal/*.tpl of the project that draw the page of the uploads, filled in one pass and escaped; the words in them are texts of the project.',
 				'de_DE' => 'Die Plätze in den Vorlagen crm-files-portal/*.tpl des Projekts, die die Seite der Uploads zeichnen, in einem Durchgang und maskiert gefüllt; die Worte darin sind Texte des Projekts.',
 			],
-			'[[titles]], [[pane]], [[player]], [[versions]], [[locked]], [[all]], [[fragment]]' => [
-				'en_US' => 'The places in the templates project-*.tpl of crm-files-portal that draw the tabs of a project, filled in one pass and escaped; the words in them are texts of the project.',
-				'de_DE' => 'Die Plätze in den Vorlagen project-*.tpl von crm-files-portal, die die Tabs eines Projekts zeichnen, in einem Durchgang und maskiert gefüllt; die Worte darin sind Texte des Projekts.',
+			'[[titles]], [[pane]], [[player]], [[versions]], [[locked]], [[all]], [[fragment]], [[text]], [[why]]' => [
+				'en_US' => 'The places in the templates project-*.tpl of crm-files-portal that draw the tabs and the download of a project, filled in one pass and escaped; the words in them are texts of the project.',
+				'de_DE' => 'Die Plätze in den Vorlagen project-*.tpl von crm-files-portal, die die Tabs und den Download eines Projekts zeichnen, in einem Durchgang und maskiert gefüllt; die Worte darin sind Texte des Projekts.',
 			],
 		],
 		'routes' => [

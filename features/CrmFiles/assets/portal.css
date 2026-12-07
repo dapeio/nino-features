@@ -637,3 +637,24 @@
 .crm-portal a:is(.crm-fp__title, .crm-up__view, .crm-up__download) {
 	color: var(--crm-ink);
 }
+
+/*	The buttons of the overview are the buttons of the portal; the line Download and the button of the final files only keep their box	*/
+.crm-btn,
+.crm-btn--primary,
+.crm-btn--secondary {
+	box-sizing: border-box;
+}
+
+.crm-fp__final {
+	max-width: 100%;
+}
+
+.crm-fp__download {
+	min-width: 0;
+}
+
+/*	The reason beside the grey button of the final files on the overview of a project	*/
+.crm-fp__why {
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+}
