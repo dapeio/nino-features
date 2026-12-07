@@ -443,6 +443,22 @@ check( 'a menu is read with its texts in every language and the names its key ha
 check( 'the table lists each menu with its entries and its panels, and the pages and languages the editor needs', array_column( $list['menus'], 'entries', 'key' ) === [ 'main' => 2 ] && array_column( $list['menus'], 'panels', 'key' ) === [ 'main' => 1 ]
 	&& isset( $list['pages'], $list['locales'], $list['slots'] ) === true && $list['limit'] === \Nino\Modules\Menu::MAX_MENUS );
 
+// The list says whether no header frame draws a menu of the panel: the frames are the files the kernel lists, the standard one and the named ones
+$frames = static function( array $files ) use ( &$appData, $panel ): ?bool {
+	foreach( glob( \Nino\Filesystem::path( $appData, '/templates' ). '/frame-header*.tpl' ) ?: [] as $old )
+		unlink( $old );
+	foreach( $files as $name => $source )
+		\Nino\Filesystem::putFileContent( $appData, '/templates/'. $name. '.tpl', $source );
+	return ninoCall( $appData, $panel, [], 'menu/list' )[1]['unshown'] ?? null;
+};
+$bare = '[header-wrap][header-logo][/header-wrap]';
+check( 'the list says a menu is not drawn in a header where no header frame calls menu: none, and one that has other components', $frames( [] ) === true && $frames( [ 'frame-header' => $bare ] ) === true );
+check( 'the list says it is drawn where the standard frame calls menu, or a named one does, or a frame does in a row below other components', $frames( [ 'frame-header' => $header() ] ) === false
+	&& $frames( [ 'frame-header' => $bare, 'frame-header-wide' => $header() ] ) === false && $frames( [ 'frame-header' => '[header-wrap][row][col][menu key="main"][/col][/row][/header-wrap]' ] ) === false );
+check( 'a call written with \\[ is text and no call, and a footer frame that calls menu is no header', $frames( [ 'frame-header' => '[header-wrap]\\[menu key="main"][/header-wrap]' ] ) === true
+	&& $frames( [ 'frame-header' => $bare, 'frame-footer' => $header() ] ) === true );
+$frames( [] );
+
 // A second menu is added to the file and the first stays
 [ $status ] = menuSave( $appData, $panel, [ 'key' => 'foot', 'entries' => [], 'texts' => [] ], 'menu/save' );
 check( 'a save changes its menu and no other, and the menus stand in the order they were made', $status === 200 && array_keys( \Nino\Filesystem::getFileContent( $appData, \Nino\Modules\Menu::STORAGE, [] ) ) === [ 'main', 'foot' ] );

@@ -8,6 +8,7 @@
  *											C. an address the panel does not know - a menu that is not there, a word - is the table
  *											D. saving a menu says "Saved." once
  *											E. an address that moves inside the menu that is open keeps the working copy and asks nothing; one that leaves the menu asks first
+ *											F. the table has the notice above it where the server says no header draws a menu of the panel, and none where it does not
  *
  *											The helpers - check(), done(), findAll(), fire(), element(), documentOf(), load() and shellRouter() - are those of tests/harness.js
  *											of the checkout, three levels up or the one NINO_ROOT names. menu-smoke.php runs this where node is on the path.
@@ -39,7 +40,7 @@ const LIST = { menus : MENUS.map( function( key ) { return { key : key, entries 
 const LOAD = function( key ) { return { key : key, exists : true, version : 'v1', entries : [ entry('about'), entry('#2'), entry('new') ], texts : {}, taken : [], problems : [] } };
 
 /** The script in a page of its own, over the router of the workbench: the address is a hash, the requests are answered by the test */
-function world( hash ) {
+function world( hash, unshown ) {
 
 	const page = element('div');
 	const requests = [];
@@ -48,6 +49,7 @@ function world( hash ) {
 	const asked = [];
 	const hold = { on : false };
 	const state = { hash : hash ?? '#menu' };
+	const list = function() { return JSON.parse( JSON.stringify( Object.assign( {}, LIST, { unshown : unshown === true } ) ) ) };
 
 	[ 'menu-list', 'menu-form', 'menu-entry' ].forEach( function( id ) {
 		const mount = element('div');
@@ -107,7 +109,7 @@ function world( hash ) {
 		at : function( where ) {
 			state.hash = where;
 			w.panel.showCurrent();
-			requests.shift().callback( { status : 200, responseJSON : JSON.parse( JSON.stringify( LIST ) ) } );
+			requests.shift().callback( { status : 200, responseJSON : list() } );
 
 			while( requests.length > 0 ) {
 				const asked = requests.shift();
@@ -119,7 +121,7 @@ function world( hash ) {
 
 			while( requests.length > 0 ) {
 				const asked = requests.shift();
-				const body = asked.action === 'menu/save' ? {} : ( asked.action === 'menu/load' ? LOAD( asked.payload.key ) : JSON.parse( JSON.stringify( LIST ) ) );
+				const body = asked.action === 'menu/save' ? {} : ( asked.action === 'menu/load' ? LOAD( asked.payload.key ) : list() );
 				asked.callback( { status : 200, responseJSON : body } );
 			}
 		},
@@ -225,6 +227,23 @@ const shown = function( w, id ) { return findAll( w.page, function( node ) { ret
 	w.asked[0].proceed();
 
 	check( 'E. and where the answer lets it go the table is shown', shown( w, 'menu-list' ) === true && w.state.hash === '#menu' );
+}
+
+// --- F. the notice above the table ---------------------------------------------------------------------------------------------------
+
+{
+	const notices = function( w ) { return findAll( w.page, function( node ) { return node.className === 'nino-admin-notice' } ) };
+
+	const shownOne = world( '#menu', true );
+	shownOne.at('#menu');
+
+	const quiet = world( '#menu', false );
+	quiet.at('#menu');
+
+	const one = notices( shownOne );
+
+	check( 'F. where no header draws a menu of the panel the table has one notice, in the words of the panel, above it', one.length === 1 && words['/_admin/menu/hint/unshown'] !== undefined && one[0].textContent === words['/_admin/menu/hint/unshown'] && one[0].parentNode.children[0] === one[0] && shown( shownOne, 'menu-list' ) === true );
+	check( 'F. where a header draws one there is no notice', notices( quiet ).length === 0 && shown( quiet, 'menu-list' ) === true );
 }
 
 done();

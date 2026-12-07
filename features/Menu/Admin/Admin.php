@@ -104,7 +104,7 @@ namespace Nino\Modules\Menu {
 
 		/**
 		 *	The menus of the data: the key, how many entries each has and how many of them have a panel, and how
-		 *	many menus the data may hold
+		 *	many menus the data may hold, and whether no header frame draws a menu of them
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -121,7 +121,42 @@ namespace Nino\Modules\Menu {
 			foreach( \Nino\Modules\Menu::menus( $appData ) as $key => $menu )
 				$menus[] = [ 'key' => $key, 'entries' => count( $menu['entries'] ), 'panels' => count( array_filter( $menu['entries'], static fn( array $entry ): bool => $entry['panel'] !== null ) ) ];
 
-			\Nino\Http::ok( $request, [ 'menus' => $menus, 'limit' => \Nino\Modules\Menu::MAX_MENUS ] + self::_registry( $appData ) );
+			\Nino\Http::ok( $request, [ 'menus' => $menus, 'limit' => \Nino\Modules\Menu::MAX_MENUS, 'unshown' => self::_unshown( $appData ) ] + self::_registry( $appData ) );
+		}
+
+		/**
+		 *	Whether no header frame of the project calls the component menu - the standard frame-header.tpl and the named
+		 *	ones, as \Nino\Modules\Template::frames() lists them - so that no menu of the data is drawn in a header. The calls are
+		 *	read from the tree, as a page reads them: one written with \[ is text. A call that a frame builds from a fill, or
+		 *	that stands in a template the frame includes, is not seen - a hint, no guarantee
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	bool											True where no header frame calls menu
+		 */
+		private static function _unshown( array &$appData ): bool {
+
+			foreach( \Nino\Modules\Template::frames( $appData )['header'] as $word ) {
+
+				$source = (string) \Nino\Filesystem::getFileContent( $appData, '/templates/frame-header'. ( $word === 'default' ? '' : '-'. $word ). '.tpl', '' );
+				$stack = \Nino\Html::tree( $appData, $source, false );
+
+				while( $stack !== [] ) {
+
+					$node = array_shift( $stack );
+
+					if( is_array( $node ) === false )
+						continue;
+
+					if( ( $node['n'] ?? null ) === 'menu' )
+						return false;
+
+					if( is_array( $node['c'] ?? null ) === true )
+						array_push( $stack, ...$node['c'] );
+				}
+			}
+
+			return true;
 		}
 
 		/**

@@ -55,6 +55,10 @@ return [
 				'en_US' => 'Lists the menus in a table and makes a new one; a menu opens as a view of its own with its entries in order, and an entry as a view with the columns of its panel.',
 				'de_DE' => 'Listet die Menüs in einer Tabelle und legt ein neues an; ein Menü öffnet sich als eigene Ansicht mit seinen Einträgen in der Reihenfolge, ein Eintrag als Ansicht mit den Spalten seines Panels.',
 			],
+			'Menu: header' => [
+				'en_US' => 'Above the table the panel says when no header calls the component menu: a menu from here is drawn only where one does.',
+				'de_DE' => 'Über der Tabelle sagt das Panel, wenn kein Kopfbereich die Komponente menu aufruft: ein Menü von hier wird nur dort gezeichnet, wo einer es tut.',
+			],
 			'Menu: saving' => [
 				'en_US' => 'A menu is saved as a whole, with the texts of its entries as text keys and its pictures as image slots; a save that makes keys or slots asks for the rights of those panels.',
 				'de_DE' => 'Ein Menü wird als Ganzes gespeichert, mit den Texten seiner Einträge als Textschlüssel und seinen Bildern als Bildplätze; wer dabei Schlüssel oder Plätze anlegt, braucht die Rechte dieser Panels.',

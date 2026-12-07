@@ -32,7 +32,7 @@
 	const el = function( tag, className, text ) { return Nino.adminUi.el( tag, className, text ) };
 
 	// What the last answer of the server holds, and what the screen keeps of its own: the menu that is open (a working copy) and the search of the table
-	const S = { menus : [], limit : 12, pages : [], locales : [], names : {}, native : '', slots : [], view : null, query : '' };
+	const S = { menus : [], limit : 12, pages : [], locales : [], names : {}, native : '', slots : [], unshown : false, view : null, query : '' };
 
 	const KINDS = [ 'title', 'subtitle', 'image', 'page', 'link', 'html' ];
 	const SLUG = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
@@ -369,6 +369,10 @@
 		mount.innerHTML = '';
 
 		const holder = el('div');
+
+		// Where no header draws a menu of this panel, the editor is told before the table
+		if( S.unshown === true )
+			mount.appendChild( Nino.adminUi.notice( w('hint/unshown') ) );
 
 		mount.appendChild( holder );
 
@@ -1404,6 +1408,7 @@
 
 			S.menus = data.menus || [];
 			S.limit = data.limit || 12;
+			S.unshown = data.unshown === true;
 			S.pages = data.pages || [];
 			S.locales = data.locales || [];
 			S.names = data.names || {};

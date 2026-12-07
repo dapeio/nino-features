@@ -79,6 +79,7 @@ return [
 	'[[/_admin/menu/msg/part-limit]]'	=> 'A column has %s parts at the most.',
 	'[[/_admin/menu/hint/key]]'	=> 'Lower-case words joined by hyphens, starting with a letter, at most %s characters; "%s" is the site\'s own word and no menu.',
 	'[[/_admin/menu/hint/entries]]'	=> 'The entries stand in the order of the list. A menu has %s entries at the most; an entry that has a panel opens it with a button beside its link.',
+	'[[/_admin/menu/hint/unshown]]'	=> 'No header shows a menu of this panel. It shows the menu main of the navigations; a menu from here appears when the component header-nav is swapped for "Menu with panels" in the header.',
 	'[[/_admin/menu/hint/problems]]'	=> 'These entries of the file are not valid and are not shown: %s. Saving the menu leaves them out.',
 	'[[/_admin/menu/hint/name]]'	=> 'What the entry says, in every language of the website. It is text: a fill in double square brackets or a call is not read. A page without a name says its own name.',
 	'[[/_admin/menu/hint/kind]]'	=> 'A page of this site, or any address: a path, https, mailto or tel.',

@@ -79,6 +79,7 @@ return [
 	'[[/_admin/menu/msg/part-limit]]'	=> 'Eine Spalte hat höchstens %s Teile.',
 	'[[/_admin/menu/hint/key]]'	=> 'Kleingeschriebene Wörter mit Bindestrichen, mit einem Buchstaben am Anfang, höchstens %s Zeichen; „%s“ ist das eigene Wort der Website und kein Menü.',
 	'[[/_admin/menu/hint/entries]]'	=> 'Die Einträge stehen in der Reihenfolge der Liste. Ein Menü hat höchstens %s Einträge; ein Eintrag mit Panel öffnet es mit einem Knopf neben seinem Link.',
+	'[[/_admin/menu/hint/unshown]]'	=> 'Kein Kopfbereich zeigt ein Menü dieses Panels. Er zeigt das Menü main der Navigationen; ein Menü von hier erscheint, wenn dort im Kopfbereich die Komponente header-nav gegen „Menü mit Panels“ getauscht wird.',
 	'[[/_admin/menu/hint/problems]]'	=> 'Diese Einträge der Datei sind nicht gültig und werden nicht gezeigt: %s. Beim Speichern des Menüs fallen sie weg.',
 	'[[/_admin/menu/hint/name]]'	=> 'Was der Eintrag sagt, in jeder Sprache der Website. Es ist Text: ein Platzhalter in doppelten eckigen Klammern oder ein Aufruf wird nicht gelesen. Eine Seite ohne Namen sagt ihren eigenen Namen.',
 	'[[/_admin/menu/hint/kind]]'	=> 'Eine Seite dieser Website oder eine beliebige Adresse: ein Pfad, https, mailto oder tel.',
