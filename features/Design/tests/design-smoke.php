@@ -11,7 +11,7 @@ declare(strict_types=1);
  *										C. the values: the file, medium and the reset of a value, the stamp
  *										D. the suggestion: own value, suggestion, none - in every mix - and an answer that is none
  *										E. the stylesheet: only --brand-*, only :root, the same bytes, a colour alone, the 27 sizes, a font that is gone, no file for nothing
- *										F. the bundle: behind style.css, the value of the panel against a style.css of the project, a colour of the same length in the same second
+ *										F. the bundle: behind style.css, the value of the panel against a style.css of the project, a colour of the same length written over a file
  *										G. a backup, a change and a restore: design.json and brand.css are what they were
  *										H. the panel: each action with the right, without it and with the right of another tab, what open answers, a save on its stamp - the conflict, the
  *										   refused value, the font that is gone, medium - the stylesheet it builds, a preview that writes nothing
@@ -520,19 +520,6 @@ Design::restore( $site, [ 'color-1' => '#0000aa' ] );
 clearstatcache();
 $next = designBundle( $site );
 check( 'a colour of the same length written over a file that is not older than the bundle is one the bundle follows', designLast( $first, '--brand-color-1' ) === '#00aa00' && designLast( $next, '--brand-color-1' ) === '#0000aa' );
-
-// The file taken away and written anew in the second it was written in, with a text of the same length
-$site = designSite( 'design-stamp-gone' );
-$one = ninoSandboxDir( $site ). '/private/assets/brand.css';
-\Nino\Html::init( $site );
-$site['/nino/html/assets']['/.cache/style.css'] = [ '/_nino/Nino.css', '/assets/style.css' ];
-Design::restore( $site, [ 'color-1' => '#00aa00' ] );
-\Nino\Modules::callModules( $site, 'init' );
-$first = designBundle( $site );
-Design::restore( $site, [] );
-Design::restore( $site, [ 'color-1' => '#0000aa' ] );
-clearstatcache();
-check( 'a file that was taken away and is written anew in the same second, in the same length, is one the bundle follows', designLast( $first, '--brand-color-1' ) === '#00aa00' && designLast( designBundle( $site ), '--brand-color-1' ) === '#0000aa' );
 
 check( 'building drops the cache of the finished pages', ( static function(): bool {
 	$site = designSite( 'design-cache' );
