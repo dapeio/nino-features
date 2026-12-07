@@ -38,7 +38,7 @@ namespace Nino\Modules {
 	 *
 	 *										init() puts the output into the site where the project is a theme website - a working theme with its theme.json: the stylesheet into the bundle,
 	 *										the looks into the register of the components from looks.php alone, the blocks of the working theme into the blocks of the project - and
-	 *										answers the suggestion of the brand with the brand of its theme.json. Only a request of the workbench by a signed-in account builds, when the
+	 *										answers the suggestion of the brand with the brand of its theme.json and the roles of the brand it paints (roles()). Only a request of the workbench by a signed-in account builds, when the
 	 *										stamp of the folder is not the one of the report; a request of a visitor builds nothing, except once where the stylesheet is not there at all
 	 *										(a looks.php or a report that is missing is made by the next request of the workbench).
 	 *
@@ -195,6 +195,7 @@ namespace Nino\Modules {
 				[ \Nino\Components::LOOKS, 'looks' ],
 				[ \Nino\Blocks::HOOK, 'blocks' ],
 				[ Design::SUGGESTION, 'suggestion' ],
+				[ Design::ROLES, 'roles' ],
 				[ '/nino/http/request', 'request' ],
 			] as [ $hook, $method ] )
 				if( in_array( [ self::class, $method ], \Nino\Callbacks::registered( $appData, $hook ), true ) === false )
@@ -304,6 +305,48 @@ namespace Nino\Modules {
 		 */
 		public static function suggestion( array &$appData, mixed $args = null ): array {
 			return self::brand( $appData );
+		}
+
+		/**
+		 *	The roles of the brand the working theme paints, for the hook of Design: 'second' where the stylesheet the website reads (SHEET) has a var() of the second
+		 *	colour - which holds the css of the theme, of its parts and looks and the colour tokens set to a role - or where a block of the working theme draws a
+		 *	component of the tone secondary, which the part of Basis paints with the second colour. Worked out at every answer from the files as they are; nothing is kept
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		mixed			$args					What the callbacks before this one answered: a list of roles
+		 *
+		 *	@return 	array											The list, with 'second' added where the theme paints it
+		 */
+		public static function roles( array &$appData, mixed $args = null ): array {
+
+			$roles = is_array( $args ) === true ? $args : [];
+
+			if( in_array( 'second', $roles, true ) === false && ( Design::usesSecond( (string) \Nino\Filesystem::getFileContent( $appData, self::SHEET, '' ) ) === true || self::_blocksSecond( $appData ) === true ) )
+				$roles[] = 'second';
+
+			return $roles;
+		}
+
+		/**
+		 *	Whether a block of the working theme names the tone secondary: block.tpl or a variant of a folder of blocks/. A block has no css of its own; it paints the second
+		 *	colour through a component of that tone. A folder or a file that is a link is not read, as blocks() does not read it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	bool
+		 */
+		private static function _blocksSecond( array &$appData ): bool {
+
+			$dir = Store::dir( $appData ). '/blocks';
+
+			if( is_dir( $dir ) === false || is_link( $dir ) === true )
+				return false;
+
+			foreach( array_merge( glob( $dir. '/*/block.tpl' ) ?: [], glob( $dir. '/*/variants/*.tpl' ) ?: [] ) as $file )
+				if( is_file( $file ) === true && is_link( $file ) === false && preg_match( '/\btone\s*=\s*(["\']?)secondary\1(?![\w-])/', (string) @file_get_contents( $file ) ) === 1 )
+					return true;
+
+			return false;
 		}
 
 		/**

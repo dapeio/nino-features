@@ -18,7 +18,8 @@ namespace Nino\Modules\Design {
 	 *										image places of the logo and the palette that is worked out of the colours - beside a preview of the site that
 	 *										shows the draft, and one bar that saves it as a whole
 	 *
-	 *										design/open answers the values the project set, the suggestion, the standard and what the draft would be; design/preview takes
+	 *										design/open answers the values the project set, the suggestion, the standard, the roles of the brand that are painted - which say whether
+	 *										the second colour is offered, see Design::roles() - and what the draft would be; design/preview takes
 	 *										a draft - the values as they stand on the screen - and answers the token of its preview, and what the palette of the draft is;
 	 *										design/save writes the values under the lock of their file on the stamp they were read with, and builds the stylesheet.
 	 *										All three are guarded with the right of the panel, which no role gets by itself. A draft is never written to a file of the project
@@ -97,7 +98,8 @@ namespace Nino\Modules\Design {
 		}
 
 		/**
-		 *	The screen: what the project set, the suggestion, the standard, the fonts there are, the pages a preview may show, and what the values say
+		 *	The screen: what the project set, the suggestion, the standard, the fonts there are, the pages a preview may show, the roles that are painted
+		 *	(null where nobody says) and what the values say
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -120,6 +122,7 @@ namespace Nino\Modules\Design {
 				'sizes'			=> array_map( 'array_keys', Feature::FACTORS ),
 				'fonts'			=> self::_fonts( $appData ),
 				'pages'			=> self::pages( $appData ),
+				'roles'			=> Feature::roles( $appData ),
 			] + self::_describe( $appData, $values, $suggestion ) );
 		}
 

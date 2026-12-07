@@ -41,7 +41,7 @@
 	const ENTRY = 'design';
 
 	// What the screen holds: the answer it was drawn from, the values as they are typed and as they are saved, the stamp of the saved ones, what the draft says (the palette),
-	// the colours that are no colour yet, the page the preview shows and the parts of the screen
+	// the colours that are no colour yet, the page the preview shows, whether the second colour is offered and the parts of the screen
 	const S = {
 		data		: null,
 		values	: {},
@@ -52,6 +52,7 @@
 		page		: '/',
 		rows		: {},
 		made		: {},
+		second	: true,
 		view		: null,
 		loop		: null,
 	};
@@ -96,6 +97,17 @@
 		return SIZE_KEYS.indexOf( key ) !== -1;
 	};
 
+	// The second colour where it follows the first: Brand::derived() of the server - 35 % of the first colour and 65 % of the ink #1b1d21 of Nino.css, each channel
+	// rounded - which is what a page shows for a second colour that is not set where the first one is
+	const derived = function( color ) {
+
+		const ink = [ 0x1b, 0x1d, 0x21 ];
+
+		return '#'+ [ 1, 3, 5 ].map( function( at, channel ) {
+			return ( '0'+ Math.floor( ( 35 * parseInt( color.substr( at, 2 ), 16 ) + 65 * ink[channel] + 50 ) / 100 ).toString( 16 ) ).slice( -2 );
+		} ).join('');
+	};
+
 	// What a value is where the project set none: what is suggested for it, else the standard of the page
 	const standardOf = function( key ) {
 
@@ -106,6 +118,11 @@
 
 		if( suggested !== undefined )
 			return suggested;
+
+		// Where the first colour is the project's own or suggested and the second is neither, the page derives the second from the first (see Design::css(), which writes
+		// it as initial), and so the standard of the second is that colour
+		if( key === 'color-2' && ( S.values['color-1'] ?? ( S.data.suggested ?? {} )['color-1'] ) !== undefined )
+			return derived( valueOf('color-1') );
 
 		// The text and the buttons are set in the font of the titles where nothing says otherwise
 		return FOLLOWING.indexOf( key ) !== -1 ? valueOf( 'font-title' ) : S.data.defaults[key];
@@ -123,6 +140,17 @@
 					S.rows[key]();
 			}
 		} );
+	};
+
+	// The second colour is the derived one until it has a value of its own: it shows the colour of the first
+	const followColour = function() {
+
+		if( isOwn('color-2') === false && S.made['color-2'] !== undefined ) {
+			S.made['color-2'].set( standardOf('color-2') );
+
+			if( S.rows['color-2'] !== undefined )
+				S.rows['color-2']();
+		}
 	};
 
 	const valueOf = function( key ) {
@@ -215,6 +243,9 @@
 		if( key === 'font-title' )
 			followTitle();
 
+		if( key === 'color-1' )
+			followColour();
+
 		changed();
 		S.loop.schedule();
 	};
@@ -281,6 +312,9 @@
 
 			if( key === 'font-title' )
 				followTitle();
+
+			if( key === 'color-1' )
+				followColour();
 
 			paint();
 			changed();
@@ -506,7 +540,8 @@
 		if( colors.light === undefined || colors.dark === undefined )
 			return;
 
-		const ratios = Object.keys( palette.contrast ).map( function( pair ) { return palette.contrast[pair] } );
+		// The pair on the second colour is told where the colour is offered; where it is not, no pair, no count and no verdict is made of it
+		const ratios = Object.keys( palette.contrast ).filter( function( pair ) { return pair !== 'second' || S.second === true } ).map( function( pair ) { return palette.contrast[pair] } );
 		const least = Math.min( ...ratios );
 		const short = ratios.filter( function( ratio ) { return ratio < Nino.adminUi.colorModel.ENOUGH } ).length;
 		const list = el( 'details', 'design-allpairs' );
@@ -558,7 +593,7 @@
 
 			primary.appendChild( pairItem( word('role/on-primary'), palette.contrast.primary, colors['on-color-1'], colors['color-1'] ) );
 
-			if( palette.contrast.second !== undefined )
+			if( S.second === true && palette.contrast.second !== undefined )
 				primary.appendChild( pairItem( word('role/on-second'), palette.contrast.second, colors['on-color-2'], colors['color-2'] ) );
 
 			list.appendChild( primary );
@@ -612,6 +647,13 @@
 		return body;
 	};
 
+	// Whether the second colour is offered: nobody says which roles of the brand are painted, a feature or the own css of the project paints it, or the project set a value
+	// for it. Decided when the screen is drawn, from the values that are saved: a value that is taken back with Reset does not take the field from under the hand, and the
+	// next opening of the screen does
+	const offersSecond = function( data ) {
+		return Array.isArray( data.roles ) === false || data.roles.indexOf('second') !== -1 || plain( data.values )['color-2'] !== undefined;
+	};
+
 	// The content of a section
 	const section = function( key ) {
 
@@ -623,13 +665,16 @@
 		if( key === 'colours' ) {
 
 			const one = colourField('color-1');
-			const two = colourField('color-2');
+			const two = S.second === true ? colourField('color-2') : null;
 			const box = el( 'div', 'design-palette' );
 			const said = el( 'p', 'nino-admin-hint design-adjusted' );
 
 			body.appendChild( row( 'color-1', one ) );
 			body.appendChild( said );
-			body.appendChild( row( 'color-2', two ) );
+
+			if( two !== null )
+				body.appendChild( row( 'color-2', two ) );
+
 			body.appendChild( row( 'tone', choiceField( 'tone', TONES ) ) );
 			body.appendChild( box );
 
@@ -638,7 +683,9 @@
 				said.textContent = adjusted().join(' ');
 				said.hidden = said.textContent === '';
 				one.against();
-				two.against();
+
+				if( two !== null )
+					two.against();
 			};
 			S.view.repaint();
 
@@ -819,6 +866,7 @@
 		S.saved = clone( S.values );
 		S.stamp = data.stamp;
 		S.described = describedOf( data );
+		S.second = offersSecond( data );
 		S.invalid = {};
 		S.page = data.pages.some( function( page ) { return page.path === '/' } ) === true ? '/' : ( data.pages[0] !== undefined ? data.pages[0].path : '/' );
 

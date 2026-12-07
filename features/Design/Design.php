@@ -25,7 +25,13 @@ namespace Nino\Modules {
 	 *										is not kept. What a value is where the project set none comes from a suggestion, which this feature asks for
 	 *										by the hook /design/suggestion whenever it builds: an answer is a map of the seven values of the brand or
 	 *										nothing, and a feature that answers it never writes an own value. Per value: the own one, else the suggestion,
-	 *										else nothing - and what is nothing is not written, so the page keeps what its stylesheets say.
+	 *										else nothing - and what is nothing is not written, so the page keeps what its stylesheets say. The one exception is
+	 *										the second colour: where the first is named and the second is not, the stylesheet sets the second to initial in a rule
+	 *										without specificity, and the page derives it from the first (Nino.css) unless the own css of the project sets it.
+	 *
+	 *										Which roles of the brand a feature paints is asked by the hook /design/roles: an answer is a list of the words of
+	 *										\Nino\Components::COLOURS. The panel offers the second colour where nobody answers, where an answer names it, where
+	 *										the own css of the project reads it or where the project set a value for it (see roles()).
 	 *
 	 *										The stylesheet is private/assets/brand.css, built from the values and the suggestion and put at the end of the
 	 *										bundle of the site, behind the stylesheet of the project, so that a value set here is the one that counts.
@@ -52,6 +58,7 @@ namespace Nino\Modules {
 		public const string VALUES = '/data/design/design.json';
 		public const string SHEET = '/assets/brand.css';
 		public const string SUGGESTION = '/design/suggestion';
+		public const string ROLES = '/design/roles';
 
 		// The right to work in the panel and through its actions: the values of the brand and the three sizes. No role gets it by itself
 		public const string PERM = '/_admin/design/manage';
@@ -370,11 +377,56 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	The stylesheet of the brand and the sizes: @font-face for each font of public/fonts/ that is named, then one :root rule - the
+		 *	Which roles of the brand the website paints: the answer of the hook ROLES, a list of the words of \Nino\Components::COLOURS, and 'second' as well where the own
+		 *	css of the project (PROJECT_SHEET) reads the second colour. Null where nobody answers the hook: then nothing is known of what paints the brand, and the panel
+		 *	offers every colour. An answer that is no list of those words is no answer, and is said in a warning - the same as nobody
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array|null								The roles, in the order of the words; null where nobody answers
+		 */
+		public static function roles( array &$appData ): ?array {
+
+			if( \Nino\Callbacks::registered( $appData, self::ROLES ) === [] )
+				return null;
+
+			$args = [];
+			$asked = \Nino\Callbacks::doCallbacks( $appData, self::ROLES, $args );
+
+			if( is_array( $asked ) === false || array_is_list( $asked ) === false || array_filter( $asked, static fn( mixed $role ): bool => is_string( $role ) === false || in_array( $role, \Nino\Components::COLOURS, true ) === false ) !== [] ) {
+				trigger_error( 'Design: the answer to '. self::ROLES. ' is no list of the roles of the brand and counts as no answer', E_USER_WARNING );
+				return null;
+			}
+
+			if( in_array( 'second', $asked, true ) === false && self::usesSecond( (string) \Nino\Filesystem::getFileContent( $appData, self::PROJECT_SHEET, '' ) ) === true )
+				$asked[] = 'second';
+
+			return array_values( array_filter( \Nino\Components::COLOURS, static fn( string $role ): bool => in_array( $role, $asked, true ) ) );
+		}
+
+		/**
+		 *	Whether a stylesheet reads the second colour: a var() of one of the six custom properties that carry it - --brand-second and --brand-on-second, the colours
+		 *	they are made of (--brand-second-base, --brand-on-second-base) and the two values of the brand itself (--brand-color-2, --brand-on-color-2) - outside a
+		 *	comment. A definition of one of them reads nothing, and neither does a longer name (--brand-second-from-1). An unclosed comment runs to the end
+		 *
+		 *	@param		string		$css
+		 *
+		 *	@return 	bool
+		 */
+		public static function usesSecond( string $css ): bool {
+
+			$css = (string) preg_replace( '~/\*.*?(?:\*/|$)~s', '', $css );
+
+			return preg_match( '/var\(\s*--brand-(?:on-)?(?:second(?:-base)?|color-2)\s*[,)]/i', $css ) === 1;
+		}
+
+		/**
+		 *	The stylesheet of the brand and the sizes: @font-face for each font of public/fonts/ that is named, then a :root rule - the
 		 *	mode (--brand-scheme), the colours, the stacks of the fonts and the factors of the sizes that are not medium. Only what is named is
 		 *	written: a colour has its lines only where it is named - the palette, the eight pairs of the grounds, the ink and the accent, is worked out
-		 *	of the colours as they stand, named or not, where a colour or a tone that is not neutral is named - and a font whose folder is gone is
-		 *	the stack of the system, with no face. Only --brand-* tokens, only on :root. Nothing is read but the fonts and nothing written: the same
+		 *	of the colours as they stand, named or not, where a colour or a tone that is not neutral is named; a second colour that is not named, where the
+		 *	first is, is written as initial in a rule of its own without specificity, so that the page derives it from the first unless the own css of the project sets it - and a font whose folder is gone is
+		 *	the stack of the system, with no face. Only --brand-* tokens, only on :root and :where( :root ). Nothing is read but the fonts and nothing written: the same
 		 *	values and the same fonts give the same bytes
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -393,6 +445,7 @@ namespace Nino\Modules {
 			$named = Brand::named( $values, $suggestion );
 			$effective = Brand::effective( $values, $suggestion );
 			$lines = [];
+			$follow = false;
 			$faces = [];
 
 			if( in_array( 'mode', $named, true ) === true )
@@ -407,6 +460,15 @@ namespace Nino\Modules {
 						$lines['--brand-color-'. $number] = $effective['color-'. $number];
 						$lines['--brand-on-color-'. $number] = $palette['on-color-'. $number];
 					}
+
+				// A first colour and no second: the second follows the first. Nino.css says what an unset second is - --brand-color-2 and --brand-on-color-2 set to
+				// initial make var( --brand-color-2, --brand-second-from-1 ) fall back to 35 % of the first colour with the ink (its comment at --brand-second-from-1).
+				// The two lines stand in a rule of their own, :where( :root ), which has no specificity: brand.css comes after style.css in the layer of the project, and
+				// a --brand-color-2 that the project keeps in its own css by hand, on :root, must win against them. Measured in Chromium, colour 1 #9a4b1d: with
+				// :root { --brand-color-2: initial } a style.css that sets --brand-color-2 #663399 loses (the button is the derived colour); with :where( :root ) it wins
+				// and a [button tone="secondary"] is #663399 in the light scheme and 45 % of it mixed with white in the dark one, as for any colour 2 that is set; with no colour 2 in style.css the background is Brand::derived() in the light scheme and
+				// 45 % of it mixed with white in the dark one, and with no line at all the reset's #17233a (rgb(23, 35, 58)) in the light scheme
+				$follow = Brand::follows( $named );
 
 				// What the first colour makes - the tint of the grounds, the accent and what is written on it - stays with the stylesheet of the project
 				// where the project did not set that colour
@@ -449,6 +511,9 @@ namespace Nino\Modules {
 
 				$blocks[] = ":root {\n". $text. '}';
 			}
+
+			if( $follow === true )
+				$blocks[] = ":where( :root ) {\n\t--brand-color-2: initial;\n\t--brand-on-color-2: initial;\n}";
 
 			return $blocks === [] ? '' : implode( "\n", $blocks ). "\n";
 		}

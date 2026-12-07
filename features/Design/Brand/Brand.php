@@ -363,7 +363,8 @@ namespace Nino\Modules\Design {
 
 		/**
 		 *	The value of every key: the project's own, else the suggestion, else the default of
-		 *	Nino.css - which for the font of the text and of the buttons is the font of the titles, as it is there
+		 *	Nino.css - which for the font of the text and of the buttons is the font of the titles, as it is there, and for the second colour,
+		 *	where the first is named and the second is not, the colour that follows the first (derived())
 		 *
 		 *	@param		array			$brand				As read() answers it
 		 *	@param		array			$suggestion		As suggestion() answers it, [] for none
@@ -377,7 +378,39 @@ namespace Nino\Modules\Design {
 			foreach( self::KEYS as $key )
 				$values[$key] = $brand[$key] ?? $suggestion[$key] ?? ( in_array( $key, [ 'font-text', 'font-button' ], true ) === true ? $values['font-title'] : self::DEFAULTS[$key] );
 
+			if( self::follows( self::named( $brand, $suggestion ) ) === true )
+				$values['color-2'] = self::derived( $values['color-1'] );
+
 			return $values;
+		}
+
+		/**
+		 *	Whether the second colour follows the first: the first is named and the second is not. Then the page has no value of its own for the
+		 *	second - Design::css() writes it as initial - and shows the colour the first one gives it (derived())
+		 *
+		 *	@param		array			$named				As named() answers it
+		 *
+		 *	@return 	bool
+		 */
+		public static function follows( array $named ): bool {
+			return in_array( 'color-1', $named, true ) === true && in_array( 'color-2', $named, true ) === false;
+		}
+
+		/**
+		 *	The second colour where it follows the first: what Nino.css makes of --brand-second-from-1 - 35 % of the first colour mixed with the ink
+		 *	#1b1d21 in sRGB, white written on it. Measured in Chromium: a button of the tone secondary with --brand-color-1 #9a4b1d and
+		 *	--brand-color-2 and --brand-on-color-2 set to initial has the background color(srgb 0.2802 0.1769 0.1239) in the light scheme - this colour,
+		 *	#472d20, before it is rounded to eight bits - and 45 % of that mixed with white in the dark scheme (--brand-second-base)
+		 *
+		 *	@param		string		$color1				#rrggbb
+		 *
+		 *	@return 	string										#rrggbb
+		 */
+		public static function derived( string $color1 ): string {
+
+			$mix = static fn( string $first, string $ink ): string => sprintf( '%02x', intdiv( 35 * (int) hexdec( $first ) + 65 * (int) hexdec( $ink ) + 50, 100 ) );
+
+			return '#'. $mix( substr( $color1, 1, 2 ), '1b' ). $mix( substr( $color1, 3, 2 ), '1d' ). $mix( substr( $color1, 5, 2 ), '21' );
 		}
 	}
 }

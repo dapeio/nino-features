@@ -73,6 +73,10 @@ return [
 				'en_US' => 'Answers with the brand of the theme.json of the working theme, as a suggestion for the values of the brand that the project has not set.',
 				'de_DE' => 'Antwortet mit der Marke aus der theme.json des Arbeits-Themes, als Vorschlag für die Werte der Marke, die das Projekt nicht gesetzt hat.',
 			],
+			'/design/roles' => [
+				'en_US' => 'Answers second where the built stylesheet of the working theme reads the second colour or a block of it draws a component of the tone secondary, so that Design offers that colour.',
+				'de_DE' => 'Antwortet second, wo das gebaute Stylesheet des Arbeits-Themes die zweite Farbe liest oder ein Block davon eine Komponente im Ton secondary zeichnet, damit Design diese Farbe anbietet.',
+			],
 			'/theme/uses' => [
 				'en_US' => 'Asked after an activation and by the lab: an answerer gives the blocks, variants and looks that pages name and the calls with no look, each with how many; the report names what the new theme lacks.',
 				'de_DE' => 'Wird nach einer Aktivierung und vom Lab gefragt: Ein Antwortender gibt Blocks, Varianten und Stile, die Seiten nennen, und Aufrufe ohne Stil, je mit der Zahl; der Bericht nennt, was dem Theme fehlt.',

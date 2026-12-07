@@ -302,6 +302,8 @@ Der Markenvorschlag in `theme.json` nennt `color-1` und `color-2` als sechsstell
 
 Ein Theme trägt nie die drei Größen des Projekts (die Größe der Seite, des Textes, der Abstände) und nie ein Logo.
 
+Design bietet das Feld Markenfarbe 2 nur an, wo die zweite Farbe verwendet wird - wo das gebaute Stylesheet des Themes außerhalb eines Kommentars ein `var()` von `--brand-second`, `--brand-on-second`, `--brand-color-2`, `--brand-on-color-2`, `--brand-second-base` oder `--brand-on-second-base` hat (ein Token der Art `colour`, das auf die Rolle `second` gesetzt ist, schreibt eines), wo ein Block des Themes `tone="secondary"` nennt, wo das eigene `style.css` des Projekts eines davon liest oder wo das Projekt einen eigenen Wert dafür hat - und wo Farbe 1 gesetzt ist und Farbe 2 nicht, folgt die zweite Farbe der Farbe 1: ein Knopf im Ton `secondary` wird im hellen Modus in 35 % der Farbe 1, gemischt mit der Tinte, gezeichnet, es sei denn, das eigene `style.css` des Projekts setzt `--brand-color-2`; das gilt dann.
+
 ## Stile, Gründe und der Standardstil
 
 Ein Stil ist ein Wort und eine Datei. `part.json` erklärt ihn unter `looks`, `<component>` und dann `<look>`, mit einem `label` (ein Text oder eine Zuordnung von Sprachen) und, wenn er eine Fläche färbt, einem `ground`; sein CSS ist `parts/<group>/looks/<component>.<look>.css`. Ein Stil, der erklärt ist und keine Datei hat, ist gültig; sein CSS darf in `part.css` stehen. Eine Komponente hat höchstens acht Stile eines Themes. `regular` ist der Stil, den jede Komponente hat und der nie erklärt wird. Ein Stil eines Themes ist eine Klasse und ihr CSS, nie anderes Markup.

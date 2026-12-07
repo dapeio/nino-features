@@ -112,12 +112,12 @@ check( 'the three features are the ones that are on, in the order of what they r
 echo "\nB. A project that is no theme website\n";
 
 $sandbox = ninoSandboxDir( $appData );
-// The four hooks of the feature, by the method that answers each
-$hooks = [ \Nino\Components::LOOKS => 'looks', \Nino\Blocks::HOOK => 'blocks', \Nino\Modules\Design::SUGGESTION => 'suggestion', '/nino/http/request' => 'request' ];
+// The five hooks of the feature, by the method that answers each
+$hooks = [ \Nino\Components::LOOKS => 'looks', \Nino\Blocks::HOOK => 'blocks', \Nino\Modules\Design::SUGGESTION => 'suggestion', \Nino\Modules\Design::ROLES => 'roles', '/nino/http/request' => 'request' ];
 $mine = static fn( array &$appData ): array => array_keys( array_filter( $hooks, static fn( string $method, string $hook ): bool => in_array( [ Theme::class, $method ], \Nino\Callbacks::registered( $appData, $hook ), true ), ARRAY_FILTER_USE_BOTH ) );
 
 check( 'a project with a page has no working theme: the unit placed nothing, and the project is no theme website', Theme::isTheme( $appData ) === false && is_dir( $sandbox. '/private/data/theme/current' ) === false && is_file( $sandbox. '/private/templates/page-home.tpl' ) === false );
-check( 'init registers none of the four hooks there, the stylesheet is not in the bundle, and the looks of the components are the schema\'s', $mine( $appData ) === []
+check( 'init registers none of the five hooks there, the stylesheet is not in the bundle, and the looks of the components are the schema\'s', $mine( $appData ) === []
 	&& in_array( Theme::SHEET, \Nino\Html::getAssets( $appData, '/.cache/style.css' ), true ) === false && array_key_exists( 'bar', \Nino\Components::looks( $appData, 'header-wrap' )['looks'] ) === false && \Nino\Blocks::get( $appData, 'hero-band' ) === null );
 check( 'a request of the workbench there builds nothing and writes nothing', ( function() use ( &$appData, $sandbox ): bool {
 
@@ -126,6 +126,7 @@ check( 'a request of the workbench there builds nothing and writes nothing', ( f
 
 	return is_file( $sandbox. '/private/assets/theme.css' ) === false && is_dir( $sandbox. '/private/data/theme/live' ) === false;
 } )() );
+check( 'nobody answers what roles of the brand are painted there, so Design says null: the own css of the project may paint any', \Nino\Callbacks::registered( $appData, \Nino\Modules\Design::ROLES ) === [] && \Nino\Modules\Design::roles( $appData ) === null );
 check( 'it started without a warning', ninoWarnings() === [] );
 
 echo "\nC. A theme website\n";
@@ -135,7 +136,7 @@ $sandbox = ninoSandboxDir( $appData );
 
 check( 'a project with no page has the working theme: the theme Nino is the one the unit placed, the website is a theme website, and nothing is built before a request', Theme::isTheme( $appData ) === true && is_file( $sandbox. '/private/data/theme/current/theme.json' ) === true
 	&& is_file( $sandbox. '/private/assets/theme.css' ) === false && is_file( $sandbox. '/private/data/theme/live/looks.php' ) === false );
-check( 'init registers the four hooks, and the stylesheet is not in the bundle where it is not there', $mine( $appData ) === array_keys( $hooks ) && in_array( Theme::SHEET, \Nino\Html::getAssets( $appData, '/.cache/style.css' ), true ) === false );
+check( 'init registers the five hooks, and the stylesheet is not in the bundle where it is not there', $mine( $appData ) === array_keys( $hooks ) && in_array( Theme::SHEET, \Nino\Html::getAssets( $appData, '/.cache/style.css' ), true ) === false );
 
 // The first request of the workbench by a signed-in account builds, and the next one finds the stylesheet in the bundle
 ninoUser( $appData, 'maker@example.com', [ Theme::PERM ] );
@@ -143,6 +144,8 @@ ninoVisit( $appData, '/_admin' );
 check( 'the first request of the workbench built the stylesheet, the looks and the report, from the stamp of the folder', is_file( $sandbox. '/private/assets/theme.css' ) === true && is_file( $sandbox. '/private/data/theme/live/looks.php' ) === true
 	&& ( Theme::report( $appData )['stamp'] ?? '' ) === Theme::stamp( $appData ) && Theme::report( $appData )['problem'] === null && Theme::report( $appData )['theme']['key'] === 'nino'
 	&& in_array( Theme::SHEET, \Nino\Html::getAssets( $appData, '/.cache/style.css' ), true ) === true );
+
+check( 'the theme Nino answers the roles of the brand it paints with the empty list: Design says [], and the second colour is not offered for it', \Nino\Modules\Design::roles( $appData ) === [] );
 
 check( 'the same request had Design build the stylesheet of the brand with the suggestion of the theme Nino: the three system fonts and both schemes, which a new website has without anyone saving the Design panel', is_file( $sandbox. '/private/assets/brand.css' ) === true
 	&& str_contains( (string) file_get_contents( $sandbox. '/private/assets/brand.css' ), '--brand-scheme: light dark;' ) === true && str_contains( (string) file_get_contents( $sandbox. '/private/assets/brand.css' ), '--brand-font-title: system-ui' ) === true );

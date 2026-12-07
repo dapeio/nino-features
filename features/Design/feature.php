@@ -4,8 +4,8 @@ return [
 	'key'					=> 'design',
 	'name'				=> [ 'en_US' => 'Design', 'de_DE' => 'Design' ],
 	'description'	=> [
-		'en_US' => 'Design holds the look that belongs to the project: the brand - two colours, the tone of the grounds, the mode of the page and a font each for titles, text and buttons - and three sizes, one for the page, one for the text and one for the space between things. It writes them into a stylesheet of its own, which stands behind the project\'s own stylesheet and names only what was set. Whatever else suggests a value is followed only where the project set none.',
-		'de_DE' => 'Design hält das Aussehen, das dem Projekt gehört: die Marke - zwei Farben, den Ton der Flächen, den Modus der Seite und je eine Schrift für Titel, Text und Knöpfe - und drei Größen, eine für die Seite, eine für den Text und eine für die Abstände. Es schreibt sie in ein eigenes Stylesheet, das hinter dem eigenen Stylesheet des Projekts steht und nur nennt, was gesetzt wurde. Was sonst einen Wert vorschlägt, gilt nur dort, wo das Projekt keinen gesetzt hat.',
+		'en_US' => 'Design holds the look that belongs to the project: the brand - two colours, the tone of the grounds, the mode of the page and a font each for titles, text and buttons - and three sizes, one for the page, one for the text and one for the space between things. It writes them into a stylesheet of its own, which stands behind the project\'s own stylesheet and names only what was set - and, where only the first colour was set, leaves the second to follow it. Whatever else suggests a value is followed only where the project set none.',
+		'de_DE' => 'Design hält das Aussehen, das dem Projekt gehört: die Marke - zwei Farben, den Ton der Flächen, den Modus der Seite und je eine Schrift für Titel, Text und Knöpfe - und drei Größen, eine für die Seite, eine für den Text und eine für die Abstände. Es schreibt sie in ein eigenes Stylesheet, das hinter dem eigenen Stylesheet des Projekts steht und nur nennt, was gesetzt wurde - und, wo nur die erste Farbe gesetzt wurde, die zweite ihr folgen lässt. Was sonst einen Wert vorschlägt, gilt nur dort, wo das Projekt keinen gesetzt hat.',
 	],
 	// All six sections, the empty ones too
 	'manual'			=> [
@@ -59,6 +59,10 @@ return [
 			'/design/suggestion' => [
 				'en_US' => 'Asked whenever the stylesheet is built: a feature that answers it gives a map of the seven values of the brand or nothing, and a value stands only where the project set none.',
 				'de_DE' => 'Wird gefragt, sooft das Stylesheet gebaut wird: ein Feature, das ihn beantwortet, gibt eine Karte der sieben Werte der Marke oder nichts, und ein Wert gilt nur, wo das Projekt keinen gesetzt hat.',
+			],
+			'/design/roles' => [
+				'en_US' => 'Asked whenever the panel opens: an answer lists the roles of the brand a feature paints; the second colour is offered where nobody answers, an answer or the own css names it, or the project set it.',
+				'de_DE' => 'Gefragt beim Öffnen des Panels: eine Antwort listet die gemalten Rollen; die zweite Farbe wird angeboten, wo niemand antwortet, eine Antwort oder das eigene CSS sie nennt oder sie gesetzt ist.',
 			],
 		],
 		'install' => [

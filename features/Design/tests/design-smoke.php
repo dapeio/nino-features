@@ -22,6 +22,7 @@ declare(strict_types=1);
  *										L. what a save leaves, the lock of the build, the style element of a draft
  *										M. a save that lands while a restore is under way, with a second process; a restore that cannot put the values back
  *										N. the palette of the panel where only the second colour or a tone is set
+ *										O. the roles that are painted - nobody, none, second, a bad answer, the own css - and the second colour that follows the first
  *
  *	Usage: php features/Design/tests/design-smoke.php
  *				 NINO_ROOT=../nino php features/Design/tests/design-smoke.php
@@ -97,6 +98,15 @@ function designRestart( array &$appData ): void {
 
 	$appData['/nino/html/assets']['/.cache/style.css'] = [ '/_nino/Nino.css', '/assets/style.css' ];
 	\Nino\Modules::callModules( $appData, 'init' );
+}
+
+/** The lines of the rule :where( :root ) of a stylesheet: token => value */
+function designWhere( string $css ): array {
+
+	preg_match( '/:where\( :root \) \{\n(.*?)\}/s', $css, $block );
+	preg_match_all( '/^\t(--[a-z0-9-]+): ([^;\n]+);$/m', $block[1] ?? '', $lines, PREG_SET_ORDER );
+
+	return array_column( $lines, 2, 1 );
 }
 
 /** The lines of the :root rule of a stylesheet: token => value */
@@ -182,7 +192,7 @@ check( '...and anything else is the key that is wrong: a value, a key there is n
 	&& Brand::suggestion( 'dark' ) === 'brand' && Brand::suggestion( null ) === 'brand' && Brand::suggestion( [ 'mode' => 'blue' ] ) === 'mode' );
 
 check( 'the value of every key: the own one, else the suggestion, else the default of Nino.css - and the keys that are named are those with an own value or a suggestion',
-	Brand::effective( [ 'color-1' => '#111111' ], [ 'color-1' => '#222222', 'tone' => 'warm' ] ) === [ 'color-1' => '#111111', 'color-2' => '#17233a', 'tone' => 'warm', 'mode' => 'auto', 'font-title' => 'system-sans', 'font-text' => 'system-sans', 'font-button' => 'system-sans' ]
+	Brand::effective( [ 'color-1' => '#111111' ], [ 'color-1' => '#222222', 'tone' => 'warm' ] ) === [ 'color-1' => '#111111', 'color-2' => '#18191b', 'tone' => 'warm', 'mode' => 'auto', 'font-title' => 'system-sans', 'font-text' => 'system-sans', 'font-button' => 'system-sans' ]
 	&& Brand::named( [ 'mode' => 'dark' ], [ 'tone' => 'warm', 'mode' => 'light' ] ) === [ 'tone', 'mode' ] && Brand::named( [], [] ) === [] );
 check( 'the font of the text and of the buttons is the font of the titles where nothing else says - as it is in Nino.css - the own or suggested font of the titles included, and their own value or suggestion before that',
 	Brand::effective( [ 'font-title' => 'system-serif' ], [] )['font-text'] === 'system-serif' && Brand::effective( [], [ 'font-title' => 'system-mono' ] )['font-button'] === 'system-mono'
@@ -371,11 +381,13 @@ foreach( $cases as $what => [ $values, $suggestion ] ) {
 
 	$css = Design::css( $appData, $values, $suggestion );
 	$text = (string) preg_replace( '/^@font-face \{[^{}\n]*\}\n/m', '', $css );
-	$shape[$what] = $css === '' ? $what === 'nothing' : preg_match( '/^:root \{\n(\t--brand-[a-z0-9-]+: [^;\n]+;\n)+\}\n$/', $text ) === 1 && substr_count( $css, '{' ) === substr_count( $text, '{' ) + substr_count( $css, '@font-face' ) && substr_count( $text, '{' ) === 1;
+	$follows = preg_match( '/^:where\( :root \) \{\n\t--brand-color-2: initial;\n\t--brand-on-color-2: initial;\n\}\n/m', $text ) === 1;
+	$text = (string) preg_replace( '/^:where\( :root \) \{\n\t--brand-color-2: initial;\n\t--brand-on-color-2: initial;\n\}\n/m', '', $text );
+	$shape[$what] = $css === '' ? $what === 'nothing' : preg_match( '/^:root \{\n(\t--brand-[a-z0-9-]+: [^;\n]+;\n)+\}\n$/', $text ) === 1 && substr_count( $css, '{' ) === substr_count( $text, '{' ) + substr_count( $css, '@font-face' ) + ( $follows === true ? 1 : 0 ) && substr_count( $text, '{' ) === 1;
 	$same[$what] = $css === Design::css( $appData, $values, $suggestion ) && $css === Design::css( $appData, array_reverse( $values, true ), array_reverse( $suggestion, true ) );
 }
 
-check( 'the stylesheet holds font faces and one :root rule of --brand-* tokens - no other selector, no other property - for each of '. count( $cases ). ' sets of values', array_values( array_unique( $shape ) ) === [ true ] );
+check( 'the stylesheet holds font faces and one :root rule of --brand-* tokens, and where the second colour follows the first one rule :where( :root ) of its two initial lines - no other selector, no other property - for each of '. count( $cases ). ' sets of values', array_values( array_unique( $shape ) ) === [ true ] );
 check( 'the same values give the same bytes, whatever the order they are given in', array_values( array_unique( $same ) ) === [ true ] );
 
 $colour1 = designRoot( Design::css( $appData, [ 'color-1' => '#9a4b1d' ], [] ) );
@@ -385,7 +397,7 @@ $pairLines = [ '--brand-ground-base', '--brand-ground-alt', '--brand-ground-tint
 // What the second colour and the tone make without the first colour: not the tint, which is the first colour's, nor the accent and what is written on it
 $otherLines = [ '--brand-ground-base', '--brand-ground-alt', '--brand-ink-base', '--brand-ink-quiet-base', '--brand-line-base' ];
 $palette2 = Palette::make( Brand::DEFAULTS['color-1'], '#112233', 'neutral' );
-check( 'a colour that is named has its line and the colour written on it, and the eight pairs of the palette follow', array_keys( $colour1 ) === array_merge( [ '--brand-color-1', '--brand-on-color-1' ], $pairLines ) && $colour1['--brand-color-1'] === '#9a4b1d' && $colour1['--brand-on-color-1'] === Palette::make( '#9a4b1d', Brand::DEFAULTS['color-2'], 'neutral' )['on-color-1']
+check( 'a colour that is named has its line and the colour written on it, the second colour that is not named follows it, and the eight pairs of the palette follow', array_keys( $colour1 ) === array_merge( [ '--brand-color-1', '--brand-on-color-1' ], $pairLines ) && array_keys( designWhere( Design::css( $appData, [ 'color-1' => '#9a4b1d' ], [] ) ) ) === [ '--brand-color-2', '--brand-on-color-2' ] && $colour1['--brand-color-1'] === '#9a4b1d' && $colour1['--brand-on-color-1'] === Palette::make( '#9a4b1d', Brand::DEFAULTS['color-2'], 'neutral' )['on-color-1']
 	&& $colour1['--brand-accent-base'] === 'light-dark( '. Palette::make( '#9a4b1d', Brand::DEFAULTS['color-2'], 'neutral' )['light']['accent']. ', '. Palette::make( '#9a4b1d', Brand::DEFAULTS['color-2'], 'neutral' )['dark']['accent']. ' )' );
 check( 'the second colour alone writes no line for the first - a style.css that sets the first colour stays what the page shows, the accent and the tint of its grounds with it - and the grounds are worked out from the first colour as it stands', array_keys( $colour2 ) === array_merge( [ '--brand-color-2', '--brand-on-color-2' ], $otherLines )
 	&& isset( $colour2['--brand-color-1'] ) === false && isset( $colour2['--brand-on-color-1'] ) === false && $colour2['--brand-color-2'] === '#112233' && $colour2['--brand-ground-alt'] === 'light-dark( '. $palette2['light']['alt']. ', '. $palette2['dark']['alt']. ' )' );
@@ -1186,6 +1198,204 @@ check( 'the panel shows the reset\'s tint, accent and on-accent, and the contras
 Design::restore( $site, [ 'color-1' => '#9a4b1d' ] );
 [ , $named ] = designCall( $site, 'design/open' );
 check( 'and the worked-out ones where colour 1 is named: its accent is not the reset\'s', $named['palette']['colors']['light']['accent'] !== $reset['light']['accent'] && $named['palette']['colors']['dark']['accent'] !== $reset['dark']['accent'] );
+check( 'nothing of it was a warning', ninoWarnings() === [] );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nO. The roles that are painted, the second colour that follows the first\n";
+
+// What a stylesheet reads of the second colour: a var() of one of the six names that carry it, outside a comment
+$reads = [
+	'--brand-second' => 'a { color: var(--brand-second); }', '--brand-on-second' => 'a { color: var( --brand-on-second ); }', '--brand-color-2' => 'a { color: var(--brand-color-2); }',
+	'--brand-on-color-2' => 'a { color: var(--brand-on-color-2, #fff); }', '--brand-second-base' => 'a { color: var(--brand-second-base); }', '--brand-on-second-base' => 'a { color: var(--brand-on-second-base); }',
+	'a fallback' => 'a { color: var(--brand-second, red); }', 'a rule after a comment' => "/* var(--brand-second) */\na { color: var(--brand-second); }", 'VAR' => 'a { color: VAR(--brand-second); }',
+];
+$silent = [
+	'nothing' => '', 'a rule that reads the first colour' => 'a { color: var(--brand-color-1); background: var(--brand-accent); }', 'a comment' => '/* a { color: var(--brand-second); } */ a { color: red; }',
+	'a comment that is not closed' => "a { color: red; }\n/* var(--brand-second)", 'a definition' => ':root { --brand-second: red; --brand-on-second: blue; --brand-color-2: #fff; }',
+	'a longer name' => 'a { color: var(--brand-second-from-1); }', 'a name of its own' => 'a { color: var(--brand-second-hue); background: var(--my-brand-second); }',
+];
+$seen = [];
+
+foreach( $reads as $what => $css )
+	$seen['reads '. $what] = Design::usesSecond( $css ) === true;
+
+foreach( $silent as $what => $css )
+	$seen['no use: '. $what] = Design::usesSecond( $css ) === false;
+
+check( 'a stylesheet uses the second colour where it has a var() of one of the six names - --brand-second, --brand-on-second, --brand-color-2, --brand-on-color-2, --brand-second-base, --brand-on-second-base - outside a comment, and not for a comment, a definition or another name: '. count( $seen ). ' cases',
+	array_values( array_unique( $seen ) ) === [ true ] && count( $seen ) === 16 );
+
+$site = designSite( 'design-roles' );
+ninoUser( $site, 'maker@example.com', [ Design::PERM ] );
+$ownCss = static function( string $css ) use ( &$site ): void {
+	\Nino\Filesystem::putFileContent( $site, '/assets/style.css', $css );
+};
+
+[ $status, $open ] = designCall( $site, 'design/open' );
+check( 'where nobody answers the hook there are no roles: null, in the answer of open as well - and the own css of the project cannot change that', Design::roles( $site ) === null && $status === 200 && array_key_exists( 'roles', $open ) === true && $open['roles'] === null
+	&& ( $ownCss( 'a { color: var(--brand-second); }' ) ?? true ) && Design::roles( $site ) === null && ninoWarnings() === [] );
+$ownCss( ".own { color: red; }\n" );
+
+$answer = [ 'value' => [] ];
+\Nino\Callbacks::registerCallback( $site, Design::ROLES, static function( array &$appData, mixed &$args ) use ( &$answer ): mixed { return $answer['value']; } );
+
+[ , $open ] = designCall( $site, 'design/open' );
+check( 'an answer of the empty list is the empty list - somebody answers and paints no role - and open carries it', Design::roles( $site ) === [] && $open['roles'] === [] && ninoWarnings() === [] );
+
+$answer['value'] = [ 'second', 'ink' ];
+[ , $open ] = designCall( $site, 'design/open' );
+check( 'an answer is a list of the words of the roles of the brand: it is kept, in the order of the words, and open carries it', Design::roles( $site ) === [ 'ink', 'second' ] && $open['roles'] === [ 'ink', 'second' ] && ninoWarnings() === [] );
+
+// A second answerer is handed what the first one answered, and adds to it
+\Nino\Callbacks::registerCallback( $site, Design::ROLES, static function( array &$appData, mixed &$args ): mixed { return array_merge( (array) $args, [ 'accent' ] ); } );
+$answer['value'] = [ 'line' ];
+check( 'several answerers add to one list: the second one is handed the answer of the first', Design::roles( $site ) === [ 'accent', 'line' ] && ninoWarnings() === [] );
+
+// An answerer that answers nothing leaves the list as it was handed to it
+$answer['value'] = null;
+check( 'an answerer that answers null leaves the answer of the others, and is no bad answer', Design::roles( $site ) === [ 'accent' ] && ninoWarnings() === [] );
+
+$bad = designSite( 'design-roles-bad' );
+$answer = [ 'value' => [] ];
+\Nino\Callbacks::registerCallback( $bad, Design::ROLES, static function( array &$appData, mixed &$args ) use ( &$answer ): mixed { return $answer['value']; } );
+$notRoles = [ 'a string' => 'second', 'a number' => 7, 'a map' => [ 'second' => true ], 'a map of the words' => [ 'x' => 'second' ], 'a word that is no role' => [ 'second', 'primary' ], 'a role that is no word' => [ 'second', 7 ], 'a list in a list' => [ [ 'second' ] ], 'a word of the brand that is no role' => [ 'color-2' ] ];
+$counted = [];
+
+foreach( $notRoles as $what => $wrong ) {
+
+	$answer['value'] = $wrong;
+	$result = Design::roles( $bad );
+	$warnings = ninoWarnings();
+	$counted[$what] = $result === null && count( $warnings ) === 1 && str_contains( $warnings[0], Design::ROLES ) === true;
+}
+
+check( 'an answer that is no list of the words of the roles counts as no answer - null, as where nobody answers - with one warning that names the hook: '. implode( ', ', array_keys( $notRoles ) ), array_values( array_unique( $counted ) ) === [ true ] && count( $counted ) === count( $notRoles ) );
+
+// The own css of the project, with the same rule as a use
+$site = designSite( 'design-roles-css' );
+ninoUser( $site, 'maker@example.com', [ Design::PERM ] );
+$ownCss = static function( string $css ) use ( &$site ): void {
+	\Nino\Filesystem::putFileContent( $site, '/assets/style.css', $css );
+};
+$answer = [ 'value' => [ 'accent' ] ];
+\Nino\Callbacks::registerCallback( $site, Design::ROLES, static function( array &$appData, mixed &$args ) use ( &$answer ): mixed { return $answer['value']; } );
+
+$ownCss( ".own { color: red; }\n/* var(--brand-second) */\n:root { --brand-second: red; }\n" );
+[ , $open ] = designCall( $site, 'design/open' );
+check( 'the own css of the project that has a comment and a definition of the second colour and no use of it adds nothing', $open['roles'] === [ 'accent' ] );
+
+$ownCss( ".own { color: red; }\n.card { background: var(--brand-color-2); }\n" );
+[ , $open ] = designCall( $site, 'design/open' );
+check( 'the own css of the project that reads the second colour adds second to the answer - the stylesheet is read at every opening, so that what the tab Own CSS saved counts at once', $open['roles'] === [ 'accent', 'second' ] );
+
+$answer['value'] = [ 'second' ];
+check( 'an answer that names second names it once', Design::roles( $site ) === [ 'second' ] );
+
+\Nino\Filesystem::putFileContent( $site, '/assets/style.css', '' );
+unset( $answer );
+check( 'nothing of it was a warning', ninoWarnings() === [] );
+
+// The second colour follows the first: the stylesheet sets it to initial, the panel shows what the page shows for it
+$site = designSite( 'design-second-follows' );
+ninoUser( $site, 'maker@example.com', [ Design::PERM ] );
+$suggested = [ 'value' => [] ];
+\Nino\Callbacks::registerCallback( $site, Design::SUGGESTION, static function( array &$appData, mixed &$args ) use ( &$suggested ): mixed { return $suggested['value']; } );
+$cases = [
+	'colour 1 alone'								=> [ [ 'color-1' => '#9a4b1d' ], [], true ],
+	'colour 1 suggested'						=> [ [], [ 'color-1' => '#9a4b1d' ], true ],
+	'colour 1 and a tone'						=> [ [ 'color-1' => '#9a4b1d', 'tone' => 'warm' ], [], true ],
+	'colour 1 own, colour 2 suggested'	=> [ [ 'color-1' => '#9a4b1d' ], [ 'color-2' => '#112233' ], false ],
+	'colour 1 and colour 2'					=> [ [ 'color-1' => '#9a4b1d', 'color-2' => '#112233' ], [], false ],
+	'colour 2 alone'								=> [ [ 'color-2' => '#112233' ], [], false ],
+	'a tone alone'									=> [ [ 'tone' => 'warm' ], [], false ],
+	'a size alone'									=> [ [ 'size' => 'large' ], [], false ],
+];
+$written = [];
+
+foreach( $cases as $what => [ $values, $suggestion, $initial ] ) {
+
+	$css = Design::css( $site, $values, $suggestion );
+	$root = designRoot( $css );
+	$where = designWhere( $css );
+	$written[$what] = $where === ( $initial === true ? [ '--brand-color-2' => 'initial', '--brand-on-color-2' => 'initial' ] : [] ) && isset( $root['--brand-color-2'] ) === ( $initial === false && ( $values['color-2'] ?? $suggestion['color-2'] ?? null ) !== null );
+}
+
+check( 'a first colour that is named and no second colour - own or suggested - writes --brand-color-2 and --brand-on-color-2 as initial, in the rule :where( :root ) and not in :root: '. implode( ', ', array_keys( $cases ) ), array_values( array_unique( $written ) ) === [ true ] );
+
+$root = designRoot( Design::css( $site, [ 'color-1' => '#9a4b1d' ], [] ) );
+$css = Design::css( $site, [ 'color-1' => '#9a4b1d' ], [] );
+check( 'the colour of the first and the colour written on it are in :root, the two lines of the second stand in a rule of their own, :where( :root ), after it - a rule without specificity', array_slice( array_keys( $root ), 0, 2 ) === [ '--brand-color-1', '--brand-on-color-1' ] && isset( $root['--brand-color-2'] ) === false && $root['--brand-color-1'] === '#9a4b1d'
+	&& strpos( $css, ':where( :root ) {' ) > strpos( $css, ':root {' ) && substr_count( $css, ':root' ) === 2 );
+check( 'the second colour that is named is written as it is: its own colour and the colour that is written on it', designRoot( Design::css( $site, [ 'color-1' => '#9a4b1d', 'color-2' => '#112233' ], [] ) )['--brand-color-2'] === '#112233'
+	&& designRoot( Design::css( $site, [ 'color-1' => '#9a4b1d' ], [ 'color-2' => '#112233' ] ) )['--brand-on-color-2'] === Palette::make( '#9a4b1d', '#112233', 'neutral' )['on-color-2'] );
+
+// The saved stylesheet, as a request writes it
+[ $status ] = designCall( $site, 'design/save', [ 'values' => [ 'color-1' => '#9a4b1d' ], 'base' => Design::stamp( [] ) ] );
+$savedCss = (string) file_get_contents( ninoSandboxDir( $site ). '/private/assets/brand.css' );
+$saved = designWhere( $savedCss );
+designRestart( $site );
+check( 'a save of the first colour alone writes the second as initial into brand.css, in :where( :root ), and the bundle of the page has it last', $status === 200 && $saved === [ '--brand-color-2' => 'initial', '--brand-on-color-2' => 'initial' ] && isset( designRoot( $savedCss )['--brand-color-2'] ) === false && designLast( designBundle( $site ), '--brand-color-2' ) === 'initial' );
+// A second colour that the project keeps in its own style.css by hand: the lines of the brand that make the second follow the first must lose against it
+$own = designSite( 'design-second-own' );
+ninoUser( $own, 'maker@example.com', [ Design::PERM, Design::CSS_PERM ] );
+$ownText = ":root { --brand-color-2: #663399; --brand-on-color-2: #ffffff; }\n.own { color: red; }\n";
+[ $status ] = designCall( $own, 'design/css-save', [ 'css' => $ownText, 'base' => hash( 'sha256', (string) \Nino\Filesystem::getFileContent( $own, '/assets/style.css', '' ) ) ] );
+$saved = $status === 200 && (string) \Nino\Filesystem::getFileContent( $own, '/assets/style.css', '' ) === $ownText;
+[ $status ] = designCall( $own, 'design/save', [ 'values' => [ 'color-1' => '#9a4b1d' ], 'base' => Design::stamp( [] ) ] );
+designRestart( $own );
+$bundle = designBundle( $own );
+
+/** What the cascade gives a token among the rules of the layer of the project in a bundle that are on :root or :where( :root ): the one of the highest specificity, the last of them where it is the same */
+$winner = static function( string $css, string $token ): ?string {
+
+	$won = null;
+	$best = [ -1, -1 ];
+
+	// The layer of the project is the last of the layers, and a layer that comes later wins against an earlier one whatever the specificity: only what stands in it competes
+	$css = substr( $css, (int) strpos( $css, '@layer project {' ) );
+
+	preg_match_all( '/(:where\( :root \)|:root)\s*\{([^{}]*)\}/', $css, $rules, PREG_SET_ORDER );
+
+	foreach( $rules as $index => $rule ) {
+
+		if( preg_match( '/'. preg_quote( $token, '/' ). ':\s*([^;}]+)/', $rule[2], $found ) !== 1 )
+			continue;
+
+		$rank = [ $rule[1] === ':root' ? 1 : 0, $index ];
+
+		if( $rank > $best ) {
+			$best = $rank;
+			$won = trim( $found[1] );
+		}
+	}
+
+	return $won;
+};
+check( 'a second colour that the own style.css sets wins against the brand that has the first colour alone: the bundle built from both gives #663399 and #ffffff, and for the second colour of a project that keeps none the lines of the brand follow', $saved === true && $status === 200
+	&& $winner( $bundle, '--brand-color-2' ) === '#663399' && $winner( $bundle, '--brand-on-color-2' ) === '#ffffff' && str_contains( $bundle, ':where( :root )' ) === true
+	&& $winner( designBundle( $site ), '--brand-color-2' ) === 'initial' );
+
+[ $status ] = designCall( $site, 'design/save', [ 'values' => [ 'color-1' => '#9a4b1d', 'color-2' => '#112233' ], 'base' => Design::stamp( [ 'color-1' => '#9a4b1d' ] ) ] );
+$saved = designRoot( (string) file_get_contents( ninoSandboxDir( $site ). '/private/assets/brand.css' ) );
+check( 'a save with the second colour writes it, and no initial', $status === 200 && $saved['--brand-color-2'] === '#112233' && in_array( 'initial', $saved, true ) === false );
+
+// What the panel shows for the second colour: the derived colour, 35 % of the first and 65 % of the ink of Nino.css, and white on it
+Design::restore( $site, [ 'color-1' => '#9a4b1d' ] );
+[ , $open ] = designCall( $site, 'design/open' );
+$derived = Palette::contrast( '#ffffff', '#472d20' );
+check( 'the panel shows for the second colour what the page shows: effective, the palette, the colour written on it and its contrast are those of #472d20, 35 % of #9a4b1d with #1b1d21, and white', Brand::derived( '#9a4b1d' ) === '#472d20' && $open['effective']['color-2'] === '#472d20'
+	&& $open['palette']['colors']['color-2'] === '#472d20' && $open['palette']['colors']['on-color-2'] === '#ffffff' && $open['palette']['contrast']['second'] === floor( $derived * 100 + 1e-9 ) / 100 && $open['palette']['contrast']['second'] > 5.25 && $open['defaults']['color-2'] === '#17233a' );
+check( 'the colours that mix with the ink come out as the page computes them - the ends included, without a tie to round the wrong way: #000000 and #ffffff', Brand::derived( '#000000' ) === '#121315' && Brand::derived( '#ffffff' ) === '#6b6c6f' && Brand::derived( '#111111' ) === '#18191b' );
+
+$suggested['value'] = [ 'color-1' => '#aa0000' ];
+Design::restore( $site, [] );
+[ , $open ] = designCall( $site, 'design/open' );
+check( 'a first colour that is suggested is as good as an own one: the second follows it', $open['effective']['color-2'] === '#4d1315' && $open['palette']['colors']['color-2'] === '#4d1315' );
+
+$suggested['value'] = [];
+Design::restore( $site, [ 'tone' => 'warm' ] );
+[ , $open ] = designCall( $site, 'design/open' );
+check( 'where the first colour is not named the second is the reset\'s: nothing follows nothing', $open['effective']['color-2'] === Brand::DEFAULTS['color-2'] && $open['palette']['colors']['color-2'] === Brand::DEFAULTS['color-2'] );
 check( 'nothing of it was a warning', ninoWarnings() === [] );
 
 ninoDone( $appData );

@@ -302,6 +302,8 @@ The brand proposal in `theme.json` names `color-1` and `color-2` as six-digit co
 
 A theme never carries the three sizes of the project (the size of the page, of the text, of the spaces) and never a logo.
 
+Design offers the field Brand colour 2 only where the second colour is used - where the built stylesheet of the theme has a `var()` of `--brand-second`, `--brand-on-second`, `--brand-color-2`, `--brand-on-color-2`, `--brand-second-base` or `--brand-on-second-base` outside a comment (a token of the kind `colour` set to the role `second` writes one), where a block of the theme names `tone="secondary"`, where the project's own `style.css` reads one of them, or where the project has a value of its own for it - and where colour 1 is set and colour 2 is not, the second colour follows colour 1: a button of the tone `secondary` is drawn in the light scheme in 35 % of colour 1 mixed with the ink, unless the own `style.css` of the project sets `--brand-color-2`, which then wins.
+
 ## Looks, grounds and the standard look
 
 A look is a word and a file. `part.json` declares it under `looks`, `<component>` then `<look>`, with a `label` (a text or a map of languages) and, if it colours a surface, a `ground`; its CSS is `parts/<group>/looks/<component>.<look>.css`. A look that is declared and has no file is valid; its CSS may stand in `part.css`. A component has at most eight looks of a theme. `regular` is the look every component has and is never declared. A look of a theme is a class and its CSS, never other markup.

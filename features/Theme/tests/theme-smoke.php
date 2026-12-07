@@ -31,6 +31,9 @@ declare(strict_types=1);
  *										S. taking a part or a look from another theme: what a source has, the forms that are nothing to take (unknown), a part taken hard with its state, occasion, maintenance tick and its source,
  *										   a look taken soft, a taken word, replace, a copy that stays whatever happens to its source, a source the kernel refuses
  *
+ *										T. the roles of the brand the working theme paints: nobody answers where there is no working theme, the empty list for a theme that reads no second colour, second for a rule,
+ *										   a token or a block that does, and not for a comment or a definition
+ *
  *										P. a restore of a backup of the kernel: the working theme, the themes of the project and the states are those of the archive, whole, and what is built is what the folder builds; an archive
  *										   from before the working theme leaves no working theme and the conversion is offered; the entries of git are not touched; the marker of an unfinished change goes with the archive
 
@@ -2901,6 +2904,90 @@ $tkBefore = $tkDigest();
 $refused = Theme::take( $tk, 'own', 'tk-bad', 'parts/section', $tkStamp(), false );
 check( 'a part whose css the check of the kernel refuses is refused whole, with a problem and the working theme in the same bytes', ( $refused['problem'] ?? null ) !== null && $tkDigest() === $tkBefore );
 check( 'no section of this suite raised a warning', ninoWarnings() === [] );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nT. The roles of the brand that the working theme paints\n";
+
+$ro = ninoSandbox( 'theme-roles' );
+
+foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+	\Nino\Features::activate( $ro, $key );
+
+\Nino\Filesystem::putFileContent( $ro, '/assets/style.css', ".site-rule { margin: 0; }\n" );
+$ro['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $ro, '/config.php', [] )['/nino/modules'] ?? [] );
+themeRestart( $ro );
+ninoWarnings();
+
+$design = \Nino\Modules\Design::class;
+check( 'where there is no working theme nobody answers the hook of the roles - Theme registers it with its other hooks, and a project that is no theme website has none of them - and Design says null', Theme::working( $ro ) === false
+	&& \Nino\Callbacks::registered( $ro, \Nino\Modules\Design::ROLES ) === [] && $design::roles( $ro ) === null );
+
+// Every case is a theme built whole, and the answer is asked for after it: nothing is kept between two answers
+$roles = static function( array $changes ) use ( &$ro, $design ): ?array {
+
+	$files = themeFiles( 'probe-one' );
+
+	foreach( $changes as $path => $bytes )
+		$files[$path] = $bytes;
+
+	$put = themePut( $ro, $files );
+	themeRestart( $ro );
+
+	return $put['problem'] === null ? $design::roles( $ro ) : [ 'problem', (string) json_encode( $put['problem'] ) ];
+};
+$tone = static fn( string $name ): string => str_replace( 'size="l"]', 'size="l" tone="'. $name. '"]', (string) file_get_contents( $features. '/Basis/blocks/hero-full/block.tpl' ) );
+$plain = static fn( string $name ): string => str_replace( 'size="l"]', 'size="l" tone="'. $name. '"]', (string) file_get_contents( $features. '/Basis/blocks/hero-full/variants/plain.tpl' ) );
+
+check( 'a theme with one rule on the ink and a token on the accent, and no second colour anywhere, answers the empty list: somebody answers, and paints no second colour', $roles( [] ) === [] && ninoWarnings() === [] && \Nino\Callbacks::registered( $ro, \Nino\Modules\Design::ROLES ) !== [] );
+check( 'a rule in the css of the theme that has a var() of --brand-second answers second', $roles( [ 'theme.css' => ".theme-note { color: var(--brand-second); }\n" ] ) === [ 'second' ] );
+check( 'so does --brand-on-second, the colours they are made of and the two values of the brand: one of the six names, in a var() with or without a fallback', array_values( array_unique( array_map( static fn( string $name ): array => $roles( [ 'theme.css' => ".theme-note { color: var(--brand-". $name. ", red); }\n" ] ) ?? [], [ 'on-second', 'second-base', 'on-second-base', 'color-2', 'on-color-2' ] ), SORT_REGULAR ) ) === [ [ 'second' ] ] );
+check( 'a token of the kind colour set to second in a part is a use: the compiler writes var(--brand-second) for it', $roles( [ 'parts/probe/part.json' => str_replace( '"probe-box.ink": "accent"', '"probe-box.ink": "second"', themeFiles( 'probe-one' )['parts/probe/part.json'] ) ] ) === [ 'second' ] );
+check( 'a rule in a part and one in a look of a part is a use as well - the built sheet has them all', $roles( [ 'parts/section/part.css' => ".section-wrap { background: var(--brand-second); }\n" ] ) === [ 'second' ] && $roles( [ 'parts/section/looks/section-wrap.band.css' => ".section-wrap--look-band { color: var(--brand-on-second); }\n" ] ) === [ 'second' ] );
+
+$unused = [
+	'a comment'							=> [ 'theme.css' => "/* .theme-note { color: var(--brand-second); } */\n.theme-note { color: var(--brand-ink); }\n" ],
+	'the colour of the first'	=> [ 'theme.css' => ".theme-note { color: var(--brand-color-1); background: var(--brand-accent); }\n" ],
+	'a token on the accent'		=> [ 'parts/probe/part.json' => str_replace( '"probe-box.ink": "accent"', '"probe-box.ink": "ink-quiet"', themeFiles( 'probe-one' )['parts/probe/part.json'] ) ],
+	'a block of the quiet tone'	=> [ 'blocks/hero-probe/block.tpl' => $tone( 'quiet' ), 'blocks/hero-probe/variants/plain.tpl' => $plain( 'primary' ) ],
+];
+$silent = [];
+
+foreach( $unused as $what => $changes )
+	$silent[$what] = $roles( $changes ) === [];
+
+check( 'a comment, the first colour, another role and a block of another tone are no use of the second colour: '. implode( ', ', array_keys( $silent ) ), array_values( array_unique( $silent ) ) === [ true ] && ninoWarnings() === [] );
+
+// The theme that ships with the feature, as it is delivered: it paints no second colour, in its parts, its looks and its blocks
+$shipped = \Nino\Packages::read( \Nino\Packages::THEME, dirname( __DIR__ ). '/install/data/theme/start' );
+$put = themePut( $ro, $shipped['files'] );
+themeRestart( $ro );
+check( 'the theme Nino that the feature delivers answers the empty list: its css, its parts and its looks and its blocks name no second colour', $shipped['problem'] === null && count( $shipped['files'] ) > 5 && $put['problem'] === null && $design::roles( $ro ) === []
+	&& str_contains( (string) file_get_contents( ninoSandboxDir( $ro ). '/private/assets/theme.css' ), '--brand-' ) === true && ninoWarnings() === [] );
+
+// A definition of the second colour is no use of it. The checker of a theme refuses one in its css, so the built sheet is given one by hand - what a sheet that was changed
+// on the disk holds - and the answer is read from it
+$roles( [] );
+$built = (string) file_get_contents( ninoSandboxDir( $ro ). '/private/assets/theme.css' );
+file_put_contents( ninoSandboxDir( $ro ). '/private/assets/theme.css', $built. ":root { --brand-second: #112233; --brand-on-second: #ffffff; --brand-color-2: #112233; --brand-second-base: red; }\n" );
+clearstatcache();
+check( 'a definition of the second colour in the built sheet is no use of it', $design::roles( $ro ) === [] && str_contains( (string) file_get_contents( ninoSandboxDir( $ro ). '/private/assets/theme.css' ), '--brand-second-base: red' ) === true );
+file_put_contents( ninoSandboxDir( $ro ). '/private/assets/theme.css', $built. ".by-hand { color: var(--brand-second-base); }\n" );
+clearstatcache();
+check( 'and a var() of it that stands in a sheet that was changed by hand is one', $design::roles( $ro ) === [ 'second' ] );
+
+check( 'a block of the working theme that names tone="secondary" - in block.tpl - answers second, although a block has no css', $roles( [ 'blocks/hero-probe/block.tpl' => $tone( 'secondary' ) ] ) === [ 'second' ] );
+check( 'so does a variant of a block', $roles( [ 'blocks/hero-probe/variants/plain.tpl' => $plain( 'secondary' ) ] ) === [ 'second' ] );
+
+// The answer is made at each asking: the theme that painted it and the one that does not, one after the other, from the same working theme
+$roles( [ 'theme.css' => ".theme-note { color: var(--brand-second); }\n" ] );
+$was = $design::roles( $ro );
+$after = $roles( [] );
+check( 'the answer is made at each asking, from the files as they are: the theme that reads the second colour, then one that does not', $was === [ 'second' ] && $after === [] );
+
+// The answers of the others stay: Theme adds to the list it is handed
+\Nino\Callbacks::registerCallback( $ro, \Nino\Modules\Design::ROLES, static function( array &$appData, mixed &$args ): array { return [ 'accent' ]; }, 1 );
+check( 'Theme adds to what the answerers before it said, and Design gives the roles in the order of their words', $roles( [] ) === [ 'accent' ] && $roles( [ 'theme.css' => ".theme-note { color: var(--brand-second); }\n" ] ) === [ 'accent', 'second' ] );
+check( 'no answer of this section raised a warning', ninoWarnings() === [] );
 
 // Nothing the theme says of itself is a fault of the kernel's reading: not a single warning of the whole suite
 check( 'the kernel read the blocks of the long name without a word, and no section of this suite raised a warning', ninoWarnings() === [] );

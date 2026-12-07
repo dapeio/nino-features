@@ -15,6 +15,8 @@
  *														   merge of what the other tab saved
  *														F. unsaved values are reported to the registry of the shell and given up where the person says so
  *														G. every key a screen asked for was a fill of both languages, and no screen wrote markup
+ *														H. the second colour: drawn where nobody says which roles are painted, an answer names it or the project has a value, and left out - with
+ *														   its pair, the count and the verdict - where not; it follows the first colour where it is not set
  *
  *														The helpers - check(), done(), findAll(), fire(), element() and load() - are those of tests/harness.js of the checkout, three
  *														levels up or the one NINO_ROOT names. design-smoke.php runs this where node is on the path.
@@ -450,7 +452,7 @@ const wanted = new Set();
 	second.value = '';
 	fire( second, 'input' );
 	fire( second, 'change' );
-	check( 'C. the second colour, emptied, is no own value: the field shows the standard', rowOf( typed, 'color-2' ).chip.textContent === W('chip/standard') && second.value === '#17233a' );
+	check( 'C. the second colour, emptied, is no own value: the field shows the standard - the colour the first one gives it, as the first is the project\'s own', rowOf( typed, 'color-2' ).chip.textContent === W('chip/standard') && second.value === '#232b33' );
 }
 
 // --- D. the preview ------------------------------------------------------------------------------------------------------
@@ -644,6 +646,88 @@ const wanted = new Set();
 	w.h.show('design');
 	w.h.admin.design.showCurrent();
 	check( 'F. shown when it holds nothing unsaved, the panel asks the server for the values once more', w.requests.some( function( request ) { return request.action === 'design/open' } ) );
+}
+
+// --- H. the second colour is offered where it is used, and follows the first where it is not set ------------------------------
+
+{
+	const pairsOf = function( w ) { return findAll( w.mount, function( node ) { return node.className === 'design-pair' } ) };
+	const onSecond = function( w ) { return pairsOf( w ).filter( function( node ) { return text( node ).indexOf( W('role/on-second') ) !== -1 } ).length };
+	const summary = function( w ) { return findAll( w.mount, function( node ) { return node.tagName === 'SUMMARY' } )[0].textContent };
+	const least = function( w ) { return findAll( w.mount, function( node ) { return node.className === 'design-least' } )[0].textContent };
+	const colour2 = function( w ) { return byId( w.mount, 'design-color-2' ) };
+
+	// The text on the second colour falls short (3.1) and every other pair reaches: where the colour is hidden the palette is as good as its other pairs say
+	const short = copy( OPEN.palette );
+
+	short.contrast['dark quiet/picture'] = 4.6;
+	short.contrast.second = 3.1;
+
+	const opened = function( more ) {
+
+		const w = world();
+
+		w.open( Object.assign( copy( OPEN ), { palette : copy( short ) }, more ) );
+
+		return w;
+	};
+
+	const hidden = opened( { roles : [] } );
+
+	check( 'H. where the roles painted are none and the project has no value, the field of the second colour and its row are not drawn - the first colour and the tone are',
+		colour2( hidden ) === null && byId( hidden.mount, 'design-reset-color-2' ) === null && byId( hidden.mount, 'design-color-1' ) !== null && byId( hidden.mount, 'design-reset-tone' ) !== null
+		&& text( hidden.mount ).indexOf( W('label/color-2') ) === -1 );
+	check( 'H. ...the text on the second colour leaves the pairs, the count and the verdict: 8 pairs that all reach, and the pair that falls short is not told',
+		onSecond( hidden ) === 0 && summary( hidden ) === 'All 8 pairs' && pairsOf( hidden ).length === 8 && least( hidden ).indexOf('4.6') !== -1 && pairsOf( hidden ).every( function( node ) { return node.dataset.state === 'ok' } )
+		&& findAll( hidden.mount, function( node ) { return node.className === 'design-allpairs' } )[0].open === false );
+	hidden.preview();
+	type( hidden, 'design-color-1', '#334455' );
+	hidden.rest();
+	check( 'H. ...the draft that goes to the preview names no second colour', JSON.stringify( draft( hidden ).payload.values ) === '{"color-1":"#334455"}' );
+
+	const shown = {};
+
+	[ [ 'nobody answered (null)', { roles : null } ], [ 'an answer names the second colour', { roles : [ 'accent', 'second' ] } ], [ 'the project has a value of its own', { roles : [], values : { 'color-2' : '#663399' }, stamp : 'stamp-2' } ] ].forEach( function( one ) {
+
+		const w = opened( one[1] );
+
+		shown[one[0]] = colour2( w ) !== null && byId( w.mount, 'design-reset-color-2' ) !== null && onSecond( w ) === 1 && summary( w ) === 'All 9 pairs' && least( w ).indexOf('3.1') !== -1
+			&& pairsOf( w ).filter( function( node ) { return node.dataset.state === 'error' } ).length === 1;
+	} );
+
+	check( 'H. the field, its pair, the count of 9 and the verdict that it falls short are there where nobody answered, an answer names the second colour or the project has a value: '+ Object.keys( shown ).join('; '),
+		Object.keys( shown ).length === 3 && Object.values( shown ).every( function( one ) { return one === true } ) );
+	check( 'H. an answer that names other colours only hides it, and an answer that names it with others shows it', colour2( opened( { roles : [ 'ink', 'accent' ] } ) ) === null && colour2( opened( { roles : [ 'ink', 'second' ] } ) ) !== null );
+
+	// Reset of the own value keeps the row until the screen is opened next
+	const own = opened( { roles : [], values : { 'color-2' : '#663399' }, stamp : 'stamp-2' } );
+
+	check( 'H. a value of its own is shown with the chip "own"', rowOf( own, 'color-2' ).chip.textContent === W('chip/own') && colour2( own ).value === '#663399' );
+	fire( rowOf( own, 'color-2' ).reset, 'click' );
+	check( 'H. Reset takes the value back and keeps the row and its pair, with the standard in the field', colour2( own ) !== null && rowOf( own, 'color-2' ).chip.textContent === W('chip/standard') && colour2( own ).value === '#17233a' && onSecond( own ) === 1 );
+
+	const reopened = opened( { roles : [], values : {}, stamp : 'stamp-3' } );
+
+	check( 'H. ...and the screen opened after the value is gone from the project draws none of it', colour2( reopened ) === null && onSecond( reopened ) === 0 && summary( reopened ) === 'All 8 pairs' );
+
+	// The second colour that is not set follows the first - which is what the page shows (the stylesheet writes initial for it), by the number the server works out as well
+	const first = opened( { roles : null, values : { 'color-1' : '#9a4b1d' }, stamp : 'stamp-4' } );
+
+	check( 'H. where the first colour is the project\'s own and the second is not set, the field of the second shows the colour derived from the first, as "standard", and Reset is not offered',
+		colour2( first ).value === '#472d20' && rowOf( first, 'color-2' ).chip.textContent === W('chip/standard') && rowOf( first, 'color-2' ).reset.hidden === true );
+	type( first, 'design-color-1', '#aa0000' );
+	check( 'H. ...it follows the first colour as that is typed', colour2( first ).value === '#4d1315' && rowOf( first, 'color-2' ).chip.textContent === W('chip/standard') );
+	fire( rowOf( first, 'color-1' ).reset, 'click' );
+	check( 'H. ...and goes back to the standard of Nino.css where the first colour is taken back', colour2( first ).value === '#17233a' );
+	type( first, 'design-color-2', '#112233' );
+	type( first, 'design-color-1', '#bb0000' );
+	check( 'H. a second colour of the project\'s own does not follow the first', colour2( first ).value === '#112233' && rowOf( first, 'color-2' ).chip.textContent === W('chip/own') );
+
+	const suggested = opened( { roles : null, suggested : { 'color-1' : '#aa0000' } } );
+	const both = opened( { roles : null, suggested : { 'color-1' : '#aa0000', 'color-2' : '#00aa00' } } );
+
+	check( 'H. a first colour that is suggested counts as set: the second follows it - and a second colour that is suggested is the suggestion', colour2( suggested ).value === '#4d1315' && rowOf( suggested, 'color-2' ).chip.textContent === W('chip/standard')
+		&& colour2( both ).value === '#00aa00' && rowOf( both, 'color-2' ).chip.textContent === W('chip/suggested') );
 }
 
 // --- G. every word the screens asked for ---------------------------------------------------------------------------------------
