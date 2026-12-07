@@ -24,8 +24,8 @@ return [
 				'de_DE' => 'Zählt den Seitenaufruf, ohne Cookie, ohne IP-Adresse und ohne etwas pro Besucher zu speichern, Bots eingeschlossen; gezählt wird ab dem Einschalten.',
 			],
 			'/nino/http/output' => [
-				'en_US' => 'Counts the page view of a route with a callback of its own once its answer is finished, and not when the answer is marked private in its Cache-Control: such an answer is for one visitor and often carries a secret in its address.',
-				'de_DE' => 'Zählt den Seitenaufruf einer Route mit eigenem Rückruf erst, wenn die Antwort fertig ist, und nicht, wenn sie im Cache-Control als private gekennzeichnet ist: eine solche Antwort ist für einen Besucher bestimmt und trägt oft ein Geheimnis in der Adresse.',
+				'en_US' => 'Counts the page view of a route with a callback of its own once its answer is finished, and not where its Cache-Control says private.',
+				'de_DE' => 'Zählt den Seitenaufruf einer Route mit eigenem Rückruf erst, wenn die Antwort fertig ist, und nicht, wo ihr Cache-Control private sagt.',
 			],
 		],
 		'install' => [
