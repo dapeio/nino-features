@@ -1,0 +1,196 @@
+<?php
+declare(strict_types=1);
+
+/**
+ *	Nino features
+ *	crm-mediareview-portal-start-smoke.php		What the package says on the start page and on the overview of a project in the REAL portal, over real requests: the row of each version that is ready for the approval (Ready for approval), the line of the project
+ *																						with new files, and the news of the answers of the owner to the comments of the client's accounts since the visit before this one - for a member of the client, and nothing for a guest of a released project, for a visitor and
+ *																						for what is not ready (an approved version, a version that is not the newest, a file that is no medium, a final file, a file whose bytes are gone). What a person typed is text on the page.
+ *
+ *	Usage: php features/CrmMediareview/tests/crm-mediareview-portal-start-smoke.php
+ *	       NINO_ROOT=../nino php features/CrmMediareview/tests/crm-mediareview-portal-start-smoke.php
+ */
+$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+$source = dirname( __DIR__, 2 );
+
+require __DIR__. '/helpers.php';
+
+$features = sys_get_temp_dir(). '/nino-crm-mediareview-start-'. bin2hex( random_bytes( 6 ) );
+mkdir( $features, 0755, true );
+
+foreach( [ 'Basis', 'Members', 'Files', 'Crm', 'Pdf', 'CrmDocuments', 'CrmFiles', 'CrmPortal', 'CrmMediareview' ] as $name )
+	cfCopy( $source. '/'. $name, $features. '/'. $name, [ 'tests' ] );
+
+cfCopy( $source. '/CrmFiles/tests/fixtures/CrmFilesWithheld', $features. '/CrmFilesWithheld' );
+
+defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-mediareview-portal-start-smoke.php names its own features directory\n" );
+define( 'NINO_FEATURES_DIR', $features );
+require $root. '/tests/harness.php';
+
+register_shutdown_function( static function() use ( $features ): void {
+
+	foreach( (array) ( $GLOBALS['cfSandboxes'] ?? [] ) as $folder )
+		cfRemove( (string) $folder );
+
+	cfRemove( $features );
+} );
+
+require __DIR__. '/world.php';
+require __DIR__. '/functions-approval.php';
+require __DIR__. '/functions-portal.php';
+
+use Nino\Modules\CrmMediareview\Approval;
+use Nino\Modules\CrmMediareview\Comments;
+
+echo "The world\n";
+
+$mails = [];
+[ $web, $where, $ada, $bea, $mix, $folder, $files, $ann, $bob ] = mrApprovalWorld( 'mr-start', $mails, [ 'crm-files-withheld' ] );
+$dan = cfMember( $web, $mails, 'dan', cfGroup( $bea ), '' );
+cfSignIn( $web, 'admin@example.org' );
+\Nino\Modules\Crm\Projects::shareCrm( $web, $mix, (int) $bea['id'] );
+$GLOBALS['mrpWhere'] = $where;
+ninoWarnings();
+
+$S = [ '' => [] ];
+
+foreach( [ 'ann' => $ann, 'bob' => $bob, 'dan' => $dan ] as $who => $member )
+	$S[$who] = (array) ( $web['./cf/members'][$who] ?? [] );
+
+$get = static function( string $who, string $uri, array $o = [] ) use ( $where, &$S ): array {
+
+	$s = $S[$who];
+	$r = mrpServe( $where, $s, $uri, 'GET', [], $o );
+	$S[$who] = $s;
+
+	return $r;
+};
+$post = static function( string $who, string $uri, array $data, array $o = [] ) use ( $where, &$S ): array {
+
+	$s = $S[$who];
+	$r = mrpServe( $where, $s, $uri, 'POST', $data, $o );
+	$S[$who] = $s;
+
+	return $r;
+};
+$id = static fn( array $file ): string => (string) $file['id'];
+$one = $id( $files['one'] );
+$base = static fn( array $o = [] ): string => ( $o['locale'] ?? 'de_DE' ) === 'en_US' ? '/portal/projects' : '/portal/projekte';
+$page = static fn( string $who, string $file, string $query = '', array $o = [] ): array => $get( $who, $base( $o ). '?project='. $mix. '&file='. $file. $query, $o );
+$piece = static fn( string $who, string $file, array $o = [] ): array => $get( $who, '/.crm/portal/fragment?key=files-player&project='. $mix. '&file='. $file, $o );
+$has = static fn( array $r, string $needle ): bool => str_contains( (string) $r[2], $needle );
+$block = static function( array $r, string $file ): string {
+
+	return preg_match( '~<div class="crm-mr" data-mr-file="'. preg_quote( $file, '~' ). '">(.*)~s', (string) $r[2], $found ) === 1 ? $found[1] : '';
+};
+$owner = [ 'kind' => 'owner', 'id' => '' ];
+$member = [ 'kind' => 'member', 'id' => (string) $ann['id'], 'group' => cfGroup( $ada ) ];
+
+
+$start = static fn( string $who, array $o = [] ): array => $get( $who, ( $o['locale'] ?? 'de_DE' ) === 'en_US' ? '/portal' : '/portal', $o );
+$ready = static function( array $r ): array {
+
+	preg_match_all( '~<a [^>]*href="([^"]*)"[^>]*>(?:(?!</a>).)*?Zur Abnahme bereit~s', (string) $r[2], $found );
+
+	return $found[1];
+};
+$two = $id( $files['two'] );
+$clip = $id( $files['clip'] );
+$free = $id( $files['free'] );
+
+echo "The row of a version that is ready\n";
+
+$s = $start( 'ann' );
+$rows = $ready( $s );
+check( 'the start page has a row for the newest version of each title that may be approved - Song, Clip and Free - and none for the older version, the text, the final file and the file whose bytes are gone', $s[0] === 200 && count( $rows ) === 3 && substr_count( (string) $s[2], 'Zur Abnahme bereit' ) === 3 && $has( $s, 'Mix · Song' ) && $has( $s, 'Mix · Clip' ) && $has( $s, 'Mix · Free' ) && $has( $s, 'Mix · Notes' ) === false && $has( $s, 'Mix · Master' ) === false && $has( $s, 'Mix · Bare' ) === false );
+check( 'the row of the title leads to the page of its newest version, which opens it', str_contains( implode( ' ', $rows ), 'file='. $two ) && str_contains( implode( ' ', $rows ), 'file='. $clip ) && str_contains( implode( ' ', $rows ), 'file='. $free ) && str_contains( implode( ' ', $rows ), 'file='. $id( $files['one'] ) ) === false );
+$en = $start( 'ann', [ 'locale' => 'en_US' ] );
+check( 'in English the row says Ready for approval', $en[0] === 200 && substr_count( (string) $en[2], 'Ready for approval' ) === 3 && str_contains( (string) $en[2], '[[/feature/' ) === false );
+
+$p = $page( 'ann', $two );
+check( 'the overview of the project has the line that says there are files to approve, with the way to the preview', $has( $p, 'class="crm-mr-need"' ) && $has( $p, 'Neue Dateien zur Revision' ) && $has( $p, 'tab=preview' ) );
+
+echo "Who is asked of nothing\n";
+
+foreach( [ 'a guest of the released project, whose own project has a row of its own' => 'bob', 'a visitor' => '' ] as $label => $who ) {
+
+	$s = $start( $who );
+	$p = $get( $who, '/portal/projekte?project='. $mix );
+	check( $label. ' has no row and no line of the package for the project of the other client: the rows of a client are the ones of its own projects', str_contains( (string) $s[2], 'Mix · ' ) === false && str_contains( (string) $p[2], 'crm-mr-need' ) === false );
+}
+
+echo "An approved version\n";
+
+$done = $post( 'ann', '/.crm/mediareview/approve', mrForm( $web, $mix, $two ) );
+$s = $start( 'ann' );
+check( 'an approved version is no row any more, and the other titles are', $done[0] === 303 && count( $ready( $s ) ) === 2 && $has( $s, 'Mix · Song' ) === false && $has( $s, 'Mix · Clip' ) );
+$post( 'ann', '/.crm/mediareview/approve', mrForm( $web, $mix, $clip ) );
+$post( 'ann', '/.crm/mediareview/approve', mrForm( $web, $mix, $free ) );
+$p = $page( 'ann', $two );
+$s = $start( 'ann' );
+check( 'where every title is approved there is no row and no line', $ready( $s ) === [] && str_contains( (string) $p[2], 'crm-mr-need' ) === false );
+
+echo "A project that is done\n";
+
+cfSignIn( $web, 'admin@example.org' );
+$freshFile = cfFile( $web, $folder, 'Later.01.mp3', 'LATER' );
+check( 'a project that is open has a row for the new title', count( $ready( $start( 'ann' ) ) ) === 1 );
+\Nino\Elements::updateElement( $web, \Nino\Modules\Crm\Projects::TYPE. '/'. $mix, [ 'done' => true ], '*' );
+$s = $start( 'ann' );
+$p = $page( 'ann', $id( $freshFile ) );
+check( 'a project that is done has no row on the start page, no line on its overview and no button of the approval under its player', $ready( $s ) === [] && str_contains( (string) $p[2], 'crm-mr-need' ) === false && str_contains( (string) $p[2], 'data-mr-open' ) === false );
+\Nino\Elements::updateElement( $web, \Nino\Modules\Crm\Projects::TYPE. '/'. $mix, [ 'done' => false ], '*' );
+
+echo "What a person typed\n";
+
+cfSignIn( $web, 'admin@example.org' );
+$evil = cfFile( $web, $folder, 'Evil[[csrf]]<img src=x onerror=alert(1)>.01.mp3', 'EVIL' );
+$s = $start( 'ann' );
+check( 'the name of a title that is markup is text on the start page', str_contains( (string) $s[2], '<img src=x' ) === false && str_contains( (string) $s[2], 'Evil&#91;&#91;csrf]]&lt;img src=x onerror=alert(1)&gt;' ) && count( $ready( $s ) ) === 2 );
+
+echo "The answers of the owner\n";
+
+$mine = Comments::add( $web, $id( $files['one'] ), [ 'kind' => 'member', 'id' => (string) $ann['id'], 'group' => cfGroup( $ada ) ], 3.0, 'Ann asks', '', '/x' );
+$theirs = [ 'id' => 'abcdef012345' ];
+\Nino\Modules\Crm\Db::exec( $web, 'INSERT INTO media_comments ( id, file, parent, author, member_id, at, text, done, created, page ) VALUES ( :id, :file, NULL, :author, :member, 4.0, :text, 0, :created, :page )', [ 'id' => $theirs['id'], 'file' => $id( $files['one'] ), 'author' => 'member', 'member' => (string) $dan['id'], 'text' => 'Dan asks', 'created' => gmdate( 'Y-m-d\TH:i:s\Z' ), 'page' => '/x' ] );
+$old = Comments::add( $web, $id( $files['one'] ), [ 'kind' => 'member', 'id' => (string) $ann['id'], 'group' => cfGroup( $ada ) ], 5.0, 'Ann asked long ago', '', '/x' );
+$answered = Comments::add( $web, $id( $files['one'] ), $owner, null, 'Owner answers Ann', $mine['id'], '/x' );
+Comments::add( $web, $id( $files['one'] ), $owner, null, 'Owner answers Dan', $theirs['id'], '/x' );
+$long = Comments::add( $web, $id( $files['one'] ), $owner, null, 'Owner answered long ago', $old['id'], '/x' );
+\Nino\Modules\Crm\Db::exec( $web, 'UPDATE media_comments SET created = :c WHERE id = :id', [ 'c' => gmdate( 'Y-m-d\TH:i:s\Z', time() - 7200 ), 'id' => $long['id'] ] );
+$first = $start( 'ann' );
+check( 'without a mark - the first visit - there is no news', str_contains( (string) $first[2], 'Antwort auf Deinen Kommentar' ) === false );
+\Nino\Modules\Crm\Db::exec( $web, 'UPDATE client_accounts SET visited_before = :b WHERE member_id = :m', [ 'b' => gmdate( 'Y-m-d\TH:i:s\Z', time() - 3600 ), 'm' => $ann['id'] ] );
+$s = $start( 'ann' );
+check( 'the answer of the owner to the comment of the account that came in since the visit before is news: one answer, in the singular', $has( $s, '1 Antwort auf Deinen Kommentar' ) && $has( $s, 'Antworten auf Deine Kommentare' ) === false );
+Comments::add( $web, $id( $files['one'] ), $owner, null, 'Owner answers Ann a second time', $mine['id'], '/x' );
+$s = $start( 'ann' );
+check( 'two of them are said in the plural; the answer to the account of another client and the answer that is older than the mark are not counted', $has( $s, '2 Antworten auf Deine Kommentare' ) );
+$en = $start( 'ann', [ 'locale' => 'en_US' ] );
+check( 'in English the news say answers to your comments', $has( $en, '2 answers to your comments' ) );
+$g = $start( 'bob' );
+check( 'the guest and the visitor are told no news', str_contains( (string) $g[2], 'Antworten auf Deine Kommentare' ) === false && str_contains( (string) $start( '' )[2], 'Antworten auf Deine Kommentare' ) === false );
+
+Comments::add( $web, $id( $files['one'] ), [ 'kind' => 'member', 'id' => (string) $ann['id'], 'group' => cfGroup( $ada ) ], null, 'Ann answers herself', $mine['id'], '/x' );
+$s = $start( 'ann' );
+check( 'an answer of a member is no answer of the owner: the news stay at two', $has( $s, '2 Antworten auf Deine Kommentare' ) && $has( $s, '3 Antworten' ) === false );
+
+echo "A project whose files are held back\n";
+
+$held = [ 'set' => [ './cf/withheld' => [ $mix => (int) $ada['id'] ] ] ];
+$s = $start( 'ann', $held );
+check( 'a project whose files are held back from its client has no row on the start page and no news of answers', $s[0] === 200 && $ready( $s ) === [] && str_contains( (string) $s[2], 'Antworten auf Deine Kommentare' ) === false );
+$s = $start( 'ann' );
+check( 'the same page without the hold has the rows and the news', count( $ready( $s ) ) >= 1 && $has( $s, '2 Antworten auf Deine Kommentare' ) );
+
+echo "A project that has no media\n";
+
+cfSignIn( $web, 'admin@example.org' );
+$quiet = cfProject( $web, (int) $ada['id'], 'Quiet' );
+$p = $get( 'ann', $base(). '?project='. $quiet['project']['id'] );
+check( 'the overview of a project that has no file to approve has no line about new files, where the project beside it has one', $p[0] === 200 && str_contains( (string) $p[2], 'crm-mr-need' ) === false && str_contains( (string) $get( 'ann', $base(). '?project='. $mix )[2], 'crm-mr-need' ) );
+
+check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] );
+
+echo "\n". $GLOBALS['ninoChecks']. " checks, ". $GLOBALS['ninoFailures']. " failed\n";
+exit( $GLOBALS['ninoFailures'] === 0 ? 0 : 1 );

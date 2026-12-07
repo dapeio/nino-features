@@ -66,7 +66,7 @@ $playerOf = static function( array &$web ): array {
 	$slots = [];
 
 	if( class_exists( \Nino\Modules\CrmPortal\Slots::class ) === true )
-		foreach( [ 'words', 'style', 'script', 'owned', 'headAction' ] as $point )
+		foreach( [ 'words', 'style', 'script', 'owned', 'headAction', 'action', 'need', 'fresh' ] as $point )
 			foreach( \Nino\Modules\CrmPortal\Slots::list( $web, $point ) as $entry )
 				if( $entry['package'] === 'crm-mediareview' )
 					$slots[] = $point;
@@ -93,7 +93,7 @@ check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] )
 
 [ $web, $where, $client, $project, $folder, $track, $member ] = mrAloneWorld( 'mr-alone-portal-on', [ 'crm-portal', 'crm-mediareview' ] );
 check( 'with the portal on the route is entered and the part of the data block says so', isset( $web['/nino/http/routes']['POST://.crm/mediareview/comment'] ) === true && \Nino\Modules\CrmMediareview\Surface::data( $web )['portal'] === true );
-check( 'with the portal on the package answers at the player of the page of a project and has its words, its style sheet, its script, its path and its sentence on the list of the projects in the portal', $playerOf( $web ) === [ 1, [ 'words', 'style', 'script', 'owned', 'headAction' ] ] );
+check( 'with the portal on the package answers at the player of the page of a project and has its words, its style sheet, its script, its path and its sentence on the list of the projects in the portal', $playerOf( $web ) === [ 1, [ 'words', 'style', 'script', 'owned', 'headAction', 'action', 'need', 'fresh' ] ] );
 \Nino\Features::deactivate( $web, 'crm-portal' );
 $off = cfRequest( $where );
 cfSignIn( $off, 'admin@example.org' );

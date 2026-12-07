@@ -39,9 +39,9 @@ function mrForm( array &$web, string $project, string $file, string $note = '' )
  *
  *	@return 	array
  */
-function mrApprovalWorld( string $name, array &$mails ): array {
+function mrApprovalWorld( string $name, array &$mails, array $more = [] ): array {
 
-	[ $project, $where ] = cfWorld( $name, [ 'crm-portal', 'crm-mediareview' ] );
+	[ $project, $where ] = cfWorld( $name, array_merge( [ 'crm-portal', 'crm-mediareview' ], $more ) );
 	$web = cfRequest( $where );
 	cfSignIn( $web, 'admin@example.org' );
 	cfTransport( $web, $mails );

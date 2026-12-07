@@ -69,4 +69,8 @@ return [
 	'[[/feature/crm-mediareview/approval/state-expired]]'	=> 'The page was open too long. Please approve the version once more.',
 	'[[/feature/crm-mediareview/approval/state-changed]]'	=> 'The file has changed since you opened the page. Please listen to it and approve the version then.',
 	'[[/feature/crm-mediareview/approval/state-note]]'	=> 'The note is too long or no text; up to 500 characters are allowed.',
+	'[[/feature/crm-mediareview/start/ready]]'	=> 'Ready for approval',
+	'[[/feature/crm-mediareview/start/need]]'	=> 'New files for review',
+	'[[/feature/crm-mediareview/fresh/answers-one]]'	=> '{count} answer to your comment',
+	'[[/feature/crm-mediareview/fresh/answers-many]]'	=> '{count} answers to your comments',
 ];

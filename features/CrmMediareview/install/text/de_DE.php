@@ -69,4 +69,8 @@ return [
 	'[[/feature/crm-mediareview/approval/state-expired]]'	=> 'Die Seite war zu lange offen. Bitte nimm die Version noch einmal ab.',
 	'[[/feature/crm-mediareview/approval/state-changed]]'	=> 'Die Datei hat sich geändert, seit Du die Seite geöffnet hast. Bitte höre sie Dir an und nimm die Version dann ab.',
 	'[[/feature/crm-mediareview/approval/state-note]]'	=> 'Die Bemerkung ist zu lang oder kein Text; erlaubt sind bis zu 500 Zeichen.',
+	'[[/feature/crm-mediareview/start/ready]]'	=> 'Zur Abnahme bereit',
+	'[[/feature/crm-mediareview/start/need]]'	=> 'Neue Dateien zur Revision',
+	'[[/feature/crm-mediareview/fresh/answers-one]]'	=> '{count} Antwort auf Deinen Kommentar',
+	'[[/feature/crm-mediareview/fresh/answers-many]]'	=> '{count} Antworten auf Deine Kommentare',
 ];
