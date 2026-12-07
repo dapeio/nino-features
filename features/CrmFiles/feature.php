@@ -20,7 +20,7 @@ return [
 				'en_US' => 'The places in the templates crm-files-portal/*.tpl of the project that draw the page of the uploads, filled in one pass and escaped; the words in them are texts of the project.',
 				'de_DE' => 'Die Plätze in den Vorlagen crm-files-portal/*.tpl des Projekts, die die Seite der Uploads zeichnen, in einem Durchgang und maskiert gefüllt; die Worte darin sind Texte des Projekts.',
 			],
-			'[[titles]], [[pane]], [[player]], [[versions]], [[locked]], [[all]], [[fragment]], [[text]], [[why]]' => [
+			'[[titles]], [[pane]], [[player]], [[after]], [[versions]], [[locked]], [[all]], [[fragment]], [[text]], [[why]]' => [
 				'en_US' => 'The places in the templates project-*.tpl of crm-files-portal that draw the tabs and the download of a project, filled in one pass and escaped; the words in them are texts of the project.',
 				'de_DE' => 'Die Plätze in den Vorlagen project-*.tpl von crm-files-portal, die die Tabs und den Download eines Projekts zeichnen, in einem Durchgang und maskiert gefüllt; die Worte darin sind Texte des Projekts.',
 			],
@@ -95,8 +95,8 @@ return [
 				'de_DE' => 'Wird nach der Seite des Portals gefragt, zu der ein Link für einen Kunden zu einer Datei führt.',
 			],
 			'/crm-files/player' => [
-				'en_US' => 'Asked for the player of an audio or video file on the page of a project; a package answers with html, which stands in the place of the player of the browser.',
-				'de_DE' => 'Wird nach dem Player einer Audio- oder Videodatei auf der Seite eines Projekts gefragt; ein Paket antwortet mit html, das den Player des Browsers ersetzt.',
+				'en_US' => 'Asked for the player of a file: html (at most 64 KiB) replaces the player of the browser, after (at most 2 MiB) stands under it; one over its bound is left out.',
+				'de_DE' => 'Fragt nach dem Player einer Datei: html (höchstens 64 KiB) ersetzt den Player des Browsers, after (höchstens 2 MiB) steht darunter; was die Grenze überschreitet, entfällt.',
 			],
 			'/files/granted' => [
 				'en_US' => 'Gives a guest of a project that is released to the client of the account read access to the visible final files of the project\'s folder; entered only while the portal is on.',

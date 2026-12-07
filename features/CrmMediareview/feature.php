@@ -52,6 +52,10 @@ return [
 				'en_US' => 'Holds the deletion of a client while the accounts of the members cannot be read: which comments the members wrote is not known then.',
 				'de_DE' => 'Hält die Löschung eines Kunden an, solange die Konten der Mitglieder nicht lesbar sind: welche Kommentare die Mitglieder schrieben, ist dann nicht bekannt.',
 			],
+			'/crm-files/player' => [
+				'en_US' => 'Plays a file for a member of the client in the portal, with the form, the thread and the approval under it; others get the player of CRM files.',
+				'de_DE' => 'Spielt eine Datei für ein Mitglied des Kunden im Portal, mit Formular, Kommentaren und Abnahme darunter; andere bekommen den Player von CRM-Dateien.',
+			],
 			'/files/delete' => [
 				'en_US' => 'Deletes the comments on a file that Files deleted.',
 				'de_DE' => 'Löscht die Kommentare zu einer Datei, die Dateien gelöscht hat.',
@@ -66,9 +70,13 @@ return [
 				'en_US' => 'The markup of the mail to a customer whose comment the owner answered, a file of the project that can look like the project.',
 				'de_DE' => 'Das Markup der Mail an einen Kunden, auf dessen Kommentar der Inhaber geantwortet hat, eine Datei des Projekts, die wie das Projekt aussehen kann.',
 			],
+			'install/templates/crm-mediareview-portal/*.tpl' => [
+				'en_US' => 'The parts the player of the portal is drawn from, files of the project that can look like the project.',
+				'de_DE' => 'Die Teile, aus denen der Player des Portals gezeichnet wird, Dateien des Projekts, die wie das Projekt aussehen können.',
+			],
 			'install/text/de_DE.php, install/text/en_US.php' => [
-				'en_US' => 'The words of the mails to the owner and of the mail to the customer, merged add-only into the text files of the project.',
-				'de_DE' => 'Die Worte der Mails an den Inhaber und der Mail an den Kunden, ergänzend in die Textdateien des Projekts eingefügt.',
+				'en_US' => 'The words of the player in the portal and of the mails to the owner and to the customer, merged add-only into the text files of the project.',
+				'de_DE' => 'Die Worte des Players im Portal und der Mails an den Inhaber und an den Kunden, ergänzend in die Textdateien des Projekts eingefügt.',
 			],
 		],
 	],

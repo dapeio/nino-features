@@ -264,6 +264,10 @@ function cfMember( array &$web, array &$mails, string $name, string $group, ?str
 
 	$account = \Nino\Modules\Members::add( $web, $name. '@example.org', $display ?? ucfirst( $name ), $group );
 
+	// The portal knows the client of an account by its row (CrmPortal\Accounts): a member of the group of a client is the client's for the routes of the customers once the row is there. Where the portal is not on there is no row to make
+	if( \Nino\Modules\Crm::featureOn( $web, 'crm-portal' ) === true && ( $owner = \Nino\Modules\Crm\Clients::ofGroup( $web, $group ) ) !== null )
+		\Nino\Modules\CrmPortal\Accounts::link( $web, (int) $owner['id'], (string) $account['id'] );
+
 	ninoCounterSet( $web, 'members-tries', [] );
 	ninoCounterSet( $web, 'ratelimit', [] );
 	$_SESSION = [];

@@ -1,0 +1,1 @@
+<p class="crm-mr-approve__note"><span class="crm-mr-approve__note-label">[[/feature/crm-mediareview/approval/note-label]]</span> [[note]]</p>

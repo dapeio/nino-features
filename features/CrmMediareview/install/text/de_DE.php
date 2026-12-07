@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// The words of the three mails of the package - the one to the owner about a customer's comment, the one to a customer about the owner's answer and the one to the owner about an approval - in this language. Merged into the project's own text/de_DE.php at every activation, add-only: a key the project has stays. A %s is a place for a value.
+// The words of the player in the portal (the thread of the comments, the form and the approval) and of the three mails of the package - the one to the owner about a customer's comment, the one to a customer about the owner's answer and the one to the owner about an approval - in this language. Merged into the project's own text/de_DE.php at every activation, add-only: a key the project has stays. A %s is a place for a value.
 return [
 
 	'[[/feature/crm-mediareview/mail-comment/title]]'	=> 'Neuer Kommentar',
@@ -33,4 +33,40 @@ return [
 	'[[/feature/crm-mediareview/mail-approval/button]]'	=> 'Dateien öffnen',
 	'[[/feature/crm-mediareview/mail-approval/notice]]'	=> 'Du erhältst diese Mail, weil ein Kunde eine Version einer Datei abgenommen hat.',
 	'[[/feature/crm-mediareview/mail-approval/subject]]'	=> 'Version abgenommen: %s - %s',
+	'[[/feature/crm-mediareview/thread/heading]]'	=> 'Kommentare',
+	'[[/feature/crm-mediareview/thread/none]]'	=> 'Zu dieser Datei gibt es noch keine Kommentare.',
+	'[[/feature/crm-mediareview/thread/owner]]'	=> '{owner} (Eigentümer)',
+	'[[/feature/crm-mediareview/thread/member]]'	=> 'Ein Mitglied',
+	'[[/feature/crm-mediareview/thread/gone]]'	=> 'Ein Mitglied, das es nicht mehr gibt',
+	'[[/feature/crm-mediareview/thread/done]]'	=> 'Erledigt',
+	'[[/feature/crm-mediareview/thread/reply]]'	=> 'Antworten',
+	'[[/feature/crm-mediareview/thread/play]]'	=> 'Ab hier abspielen',
+	'[[/feature/crm-mediareview/thread/cut]]'	=> '{count} ältere Kommentare sind hier nicht gezeigt.',
+	'[[/feature/crm-mediareview/thread/closed]]'	=> 'Diese Version ist abgenommen und nimmt keine Kommentare mehr an.',
+	'[[/feature/crm-mediareview/form/text]]'	=> 'Dein Kommentar',
+	'[[/feature/crm-mediareview/form/at]]'	=> 'Zeit im Stück (m:ss, darf leer bleiben)',
+	'[[/feature/crm-mediareview/form/follow]]'	=> 'Zeit vom Player übernehmen',
+	'[[/feature/crm-mediareview/form/button]]'	=> 'Senden',
+	'[[/feature/crm-mediareview/form/cancel]]'	=> 'Abbrechen',
+	'[[/feature/crm-mediareview/form/answering]]'	=> 'Antwort an %s',
+	'[[/feature/crm-mediareview/state/sent]]'	=> 'Dein Kommentar ist gespeichert.',
+	'[[/feature/crm-mediareview/state/long]]'	=> 'Dein Kommentar ist zu lang. Bitte kürze ihn.',
+	'[[/feature/crm-mediareview/state/limit]]'	=> 'Zu viele Kommentare. Dein Kommentar ist nicht gespeichert. Bitte versuche es in einer Stunde noch einmal.',
+	'[[/feature/crm-mediareview/state/expired]]'	=> 'Die Seite war zu lange offen. Dein Kommentar ist nicht gespeichert. Bitte schreibe ihn noch einmal.',
+	'[[/feature/crm-mediareview/state/invalid]]'	=> 'Das hat nicht geklappt: Die Datei ist für Dich nicht da, oder die Zeit oder der Text stimmt nicht.',
+	'[[/feature/crm-mediareview/state/closed]]'	=> 'Diese Version wurde gerade abgenommen und nimmt keine Kommentare mehr an. Dein Kommentar ist nicht gespeichert.',
+	'[[/feature/crm-mediareview/approval/open]]'	=> 'Version final abnehmen',
+	'[[/feature/crm-mediareview/approval/warning]]'	=> 'Wichtig: Die ausgewählte Version wird als finale Abnahme für die Datei ausgewählt.',
+	'[[/feature/crm-mediareview/approval/note]]'	=> 'Bemerkung (freiwillig)',
+	'[[/feature/crm-mediareview/approval/note-label]]'	=> 'Bemerkung:',
+	'[[/feature/crm-mediareview/approval/submit]]'	=> 'Version final abnehmen',
+	'[[/feature/crm-mediareview/approval/cancel]]'	=> 'Abbrechen',
+	'[[/feature/crm-mediareview/approval/done]]'	=> 'Abgenommen am',
+	'[[/feature/crm-mediareview/approval/by]]'	=> 'durch',
+	'[[/feature/crm-mediareview/approval/state-approved]]'	=> 'Danke, Du hast die Version abgenommen. {owner} hat Bescheid bekommen.',
+	'[[/feature/crm-mediareview/approval/state-nomail]]'	=> 'Danke, Du hast die Version abgenommen. Deine Abnahme ist bei {owner} gespeichert; die Nachricht an {owner} ließ sich gerade nicht bestätigen.',
+	'[[/feature/crm-mediareview/approval/state-invalid]]'	=> 'Diese Version lässt sich gerade nicht abnehmen. Das Projekt ist abgeschlossen, wartet noch auf Deine Bestätigung des Angebots, die Datei ist keine Datei zum Anhören, oder Du hast sie oder eine neuere Version schon abgenommen.',
+	'[[/feature/crm-mediareview/approval/state-expired]]'	=> 'Die Seite war zu lange offen. Bitte nimm die Version noch einmal ab.',
+	'[[/feature/crm-mediareview/approval/state-changed]]'	=> 'Die Datei hat sich geändert, seit Du die Seite geöffnet hast. Bitte höre sie Dir an und nimm die Version dann ab.',
+	'[[/feature/crm-mediareview/approval/state-note]]'	=> 'Die Bemerkung ist zu lang oder kein Text; erlaubt sind bis zu 500 Zeichen.',
 ];

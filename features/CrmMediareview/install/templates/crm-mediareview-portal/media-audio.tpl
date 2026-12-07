@@ -1,0 +1,1 @@
+<audio class="crm-fp__player" controls preload="metadata" src="[[url]]" aria-label="[[label]]" data-mr-media></audio>

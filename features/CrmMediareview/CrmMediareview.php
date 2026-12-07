@@ -16,9 +16,11 @@ namespace Nino\Modules {
 	use Nino\Modules\CrmMediareview\Approval;
 	use Nino\Modules\CrmMediareview\Approve;
 	use Nino\Modules\CrmMediareview\Comments;
+	use Nino\Modules\CrmMediareview\Dock;
 	use Nino\Modules\CrmMediareview\Erase;
 	use Nino\Modules\CrmMediareview\Hooks;
 	use Nino\Modules\CrmMediareview\Overview;
+	use Nino\Modules\CrmMediareview\Player;
 	use Nino\Modules\CrmMediareview\Post;
 	use Nino\Modules\CrmMediareview\Protect;
 	use Nino\Modules\CrmMediareview\Status;
@@ -123,6 +125,8 @@ namespace Nino\Modules {
 				$appData['/nino/http/routes']['POST:/'. Approve::ROUTE] = [ 'uri' => Approve::ROUTE, 'maintenance' => false ];
 				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/POST:/'. Approve::ROUTE, [ Approve::class, 'callback' ] );
 				Hosts::share( $appData, [ Post::SHARE ], [], $package );
+				\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\CrmFiles\Tabs::PLAYER, [ Player::class, 'callbackPlayer' ] );
+				Dock::enter( $appData );
 			}
 		}
 

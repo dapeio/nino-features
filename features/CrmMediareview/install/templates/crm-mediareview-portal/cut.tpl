@@ -1,0 +1,1 @@
+<p class="crm-mr__cut">[[text]]</p>

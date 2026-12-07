@@ -1,0 +1,376 @@
+/**
+ *	Crm - Mediareview in the portal
+ *	portal.css	What stands under the player of a project: the approval of the version and its dialog, the sentence a post ended with, the form of a comment and the thread of the comments. In the bundle /.cache/crm-portal.css, drawn with the
+ *							properties of the portal's own sheet (colours, spaces, sizes), so that the light and the dark scheme follow it.
+ */
+
+.crm-mr {
+	display: grid;
+	gap: var(--crm-4);
+	min-width: 0;
+	margin: 0 0 var(--crm-5);
+}
+
+.crm-mr__approve,
+.crm-mr__states,
+.crm-mr__compose,
+.crm-mr__thread {
+	min-width: 0;
+}
+
+.crm-mr__approve:empty,
+.crm-mr__states:empty,
+.crm-mr__compose:empty,
+.crm-mr__thread:empty {
+	display: none;
+}
+
+.crm-mr .crm-note {
+	margin: 0;
+}
+
+/*	Approval	*/
+
+.crm-mr-approve__actions {
+	margin: 0;
+}
+
+.crm-mr-approve__open {
+	max-width: 100%;
+	white-space: normal;
+}
+
+.crm-mr-approve__done {
+	margin: 0;
+}
+
+.crm-mr-approve__note {
+	margin: var(--crm-2) 0 0;
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	overflow-wrap: anywhere;
+}
+
+.crm-mr-approve__note-label {
+	font-weight: 700;
+}
+
+.crm-mr-approve__dialog {
+	box-sizing: border-box;
+	width: min(32rem, calc(100% - var(--crm-4) * 2));
+	max-height: calc(100% - var(--crm-4) * 2);
+	margin: auto;
+	padding: var(--crm-5);
+	overflow: auto;
+	border: 1px solid var(--crm-line-strong);
+	border-radius: var(--crm-radius);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	box-shadow: var(--crm-shadow-1);
+}
+
+.crm-mr-approve__dialog::backdrop {
+	background-color: rgb(0 0 0 / .55);
+}
+
+.crm-mr-approve__dialog:not([open]) {
+	display: none;
+}
+
+.crm-mr-approve__form {
+	display: grid;
+	gap: var(--crm-4);
+}
+
+.crm-mr-approve__warning {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--crm-3);
+	margin: 0;
+	font-weight: 600;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+.crm-mr-approve__warning .crm-icon {
+	flex: none;
+	margin-top: .15em;
+	color: var(--crm-warning);
+}
+
+.crm-mr-approve__buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--crm-3);
+	margin: 0;
+}
+
+.crm-mr-approve__buttons .crm-btn {
+	max-width: 100%;
+	white-space: normal;
+}
+
+/*	Form	*/
+
+.crm-mr__form {
+	display: grid;
+	gap: var(--crm-3);
+}
+
+.crm-mr__field {
+	display: grid;
+	gap: var(--crm-1);
+	margin: 0;
+}
+
+.crm-mr__label {
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	font-weight: 600;
+}
+
+.crm-mr__input {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: var(--crm-touch);
+	padding: var(--crm-2) var(--crm-3);
+	border: 1px solid var(--crm-line-strong);
+	border-radius: var(--crm-radius-s);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	font: inherit;
+}
+
+.crm-mr__input:focus-visible {
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 1px;
+}
+
+.crm-mr__textarea {
+	min-height: 6rem;
+	resize: vertical;
+}
+
+.crm-mr__bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-3);
+}
+
+.crm-mr__timefield {
+	margin: 0;
+}
+
+.crm-mr__at {
+	width: 6.5rem;
+}
+
+.crm-mr__sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.crm-mr__follow {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: var(--crm-touch);
+	min-height: var(--crm-touch);
+	color: var(--crm-ink-2);
+	cursor: pointer;
+}
+
+.crm-mr__follow:has(:checked) {
+	color: var(--crm-brand);
+}
+
+.crm-mr__follow-input {
+	position: absolute;
+	opacity: 0;
+	width: 1px;
+	height: 1px;
+}
+
+.crm-mr__follow:has(:focus-visible) {
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 1px;
+}
+
+.crm-mr__answering {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-2);
+	margin: 0;
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	overflow-wrap: anywhere;
+}
+
+/*	What does nothing without the script is drawn and hidden until the script has marked the page	*/
+[data-mr-script] {
+	display: none;
+}
+
+.crm-mr-js .crm-mr__follow[data-mr-script],
+.crm-mr-js .crm-mr__reply[data-mr-script],
+.crm-mr-js .crm-mr__answering[data-mr-script]:not([hidden]) {
+	display: inline-flex;
+}
+
+.crm-mr-js .crm-mr__answering[data-mr-script]:not([hidden]) {
+	display: flex;
+}
+
+/*	Thread	*/
+
+.crm-mr__box {
+	border: 1px solid var(--crm-line);
+	border-radius: var(--crm-radius);
+	background-color: var(--crm-surface);
+}
+
+.crm-mr__summary {
+	display: flex;
+	align-items: center;
+	gap: var(--crm-2);
+	min-height: var(--crm-touch);
+	padding: var(--crm-2) var(--crm-4);
+	color: var(--crm-ink);
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.crm-mr__count {
+	color: var(--crm-ink-2);
+	font-weight: 400;
+}
+
+.crm-mr__cut,
+.crm-mr__none {
+	margin: 0;
+	padding: 0 var(--crm-4) var(--crm-3);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+}
+
+.crm-mr__none {
+	padding: 0;
+}
+
+.crm-mr__list,
+.crm-mr__answers {
+	display: grid;
+	gap: var(--crm-3);
+	margin: 0;
+	padding: 0 var(--crm-4) var(--crm-4);
+	list-style: none;
+}
+
+.crm-mr__answers {
+	margin: var(--crm-3) 0 0;
+	padding: 0 0 0 var(--crm-4);
+	border-left: 2px solid var(--crm-line);
+}
+
+.crm-mr__item {
+	min-width: 0;
+}
+
+.crm-mr__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--crm-1) var(--crm-3);
+	font-size: var(--crm-text-s);
+}
+
+.crm-mr__who {
+	color: var(--crm-ink);
+	overflow-wrap: anywhere;
+}
+
+.crm-mr__date {
+	color: var(--crm-ink-2);
+}
+
+.crm-mr__time {
+	display: inline-flex;
+	align-items: center;
+	min-height: 1.5rem;
+	padding: 0 var(--crm-2);
+	border-radius: var(--crm-radius-s);
+	background-color: color-mix(in srgb, var(--crm-brand) 12%, var(--crm-surface));
+	color: var(--crm-link);
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.crm-mr__time:focus-visible {
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 1px;
+}
+
+.crm-mr__done {
+	color: var(--crm-success);
+	font-weight: 600;
+}
+
+.crm-mr__item--done > .crm-mr__text {
+	color: var(--crm-ink-2);
+}
+
+.crm-mr__text {
+	margin: var(--crm-1) 0 var(--crm-2);
+	color: var(--crm-ink);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+@media ( max-width: 30rem ) {
+
+	.crm-mr__list,
+	.crm-mr__answers {
+		padding-inline: var(--crm-3);
+	}
+
+	.crm-mr__answers {
+		padding-inline: var(--crm-3) 0;
+	}
+}
+
+/*	The player of the preview is the one of the overview of the files, the buttons and the tones of the notes are the ones of the portal; the package states what it needs of them where the sheet of the portal is not read	*/
+.crm-fp__player {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+}
+
+.crm-btn--primary {
+	background-color: var(--crm-brand);
+	border-color: var(--crm-brand);
+	color: var(--crm-brand-on);
+}
+
+.crm-btn--ghost {
+	color: var(--crm-ink-2);
+}
+
+.crm-btn--small {
+	padding: 0 var(--crm-3);
+	font-size: var(--crm-text-xs);
+}
+
+.crm-note--success {
+	--crm-tone: var(--crm-success);
+}
+
+.crm-note--muted {
+	--crm-tone: var(--crm-muted);
+}

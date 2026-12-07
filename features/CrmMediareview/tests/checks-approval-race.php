@@ -81,10 +81,12 @@ check( 'a client who is deleted while an approval of its file is being written w
 
 // 4. The other order: the deletion of the client is in its transaction when the customer approves: the approval waits and finds nothing
 $w4 = $fresh( 'mr-arace-4' );
+// The member of the approval is up - signed in and linked to its client, which are writes of the database - before the deletion holds the write lock
+$A = $run( 'A', 'approve', [ 'where' => $w4[1], 'data' => $plan( $w4 ) ] );
+cfAwait( $A['go']. '-up' );
 $D = $run( 'D', 'client-hold', [ 'where' => $w4[1], 'data' => [ 'op' => 'client-delete' ] + $plan( $w4 ) ] );
 $start( $D );
 cfAwait( $D['go']. '-held' );
-$A = $run( 'A', 'approve', [ 'where' => $w4[1], 'data' => $plan( $w4 ) ] );
 $start( $A );
 cfAwaitIdle( $A['pid'] );
 touch( $D['go']. '-release' );
@@ -126,10 +128,11 @@ check( 'two approvals of one version at the same time keep one record: the secon
 
 // 5c. The deletion of the project is past the veto of the core when the customer approves: both go through - the window is the one the class says - and the file of the project that is gone is not held for ever
 $w8 = $fresh( 'mr-arace-8' );
+$A = $run( 'A', 'approve', [ 'where' => $w8[1], 'data' => $plan( $w8 ) ] );
+cfAwait( $A['go']. '-up' );
 $P = $run( 'P', 'project-hold', [ 'where' => $w8[1], 'data' => [ 'project' => $w8[3] ] ] );
 $start( $P );
 cfAwait( $P['go']. '-held' );
-$A = $run( 'A', 'approve', [ 'where' => $w8[1], 'data' => $plan( $w8 ) ] );
 $start( $A );
 $approver = $answerOf( $A );
 touch( $P['go']. '-release' );
@@ -141,10 +144,11 @@ check( 'an approval that is written between the veto of the core and the deletio
 
 // 5d. The second question inside the write lock: the project is set done between the question under the lock of the index and the write lock of the database
 $w9 = $fresh( 'mr-arace-9' );
+$A = $run( 'A', 'approve', [ 'where' => $w9[1], 'data' => $plan( $w9 ) ] );
+cfAwait( $A['go']. '-up' );
 $X = $run( 'X', 'db-hold', [ 'where' => $w9[1], 'data' => [] ] );
 $start( $X );
 cfAwait( $X['go']. '-held' );
-$A = $run( 'A', 'approve', [ 'where' => $w9[1], 'data' => $plan( $w9 ) ] );
 $start( $A );
 cfAwaitIdle( $A['pid'] );
 \Nino\Elements::updateElement( $w9[0], \Nino\Modules\Crm\Projects::TYPE. '/'. $w9[3], [ 'done' => true ], '*' );
@@ -195,9 +199,9 @@ for( $round = 1; $round <= $rounds; $round++ ) {
 	$table[$op. ' '. $state. ' '. $changed] = ( $table[$op. ' '. $state. ' '. $changed] ?? 0 ) + 1;
 
 	// What may be: the approval is kept and the change was refused, or the change was done and the approval was not kept - never both, and never a record of a client that is gone
-	$good = $op === 'client-delete' ? ( $changed === '200 -' && $left === 0 && $entry === null && in_array( $state, [ 'approved', '404', '409', 'invalid', 'file' ], true ) === true )
+	$good = $op === 'client-delete' ? ( $changed === '200 -' && $left === 0 && $entry === null && in_array( $state, [ 'approved', '404', '409', 'invalid', 'file', 'guest' ], true ) === true )
 		: ( $state === 'approved' ? ( $changed === '409 crm_mediareview_approved' && $left === 1 && $entry !== null && $entry['folder'] === $folder && $entry['name'] === 'Loop.01.mp3' )
-			: ( $changed === '200 -' && $left === 0 && in_array( $state, [ '404', 'invalid', 'changed' ], true ) === true ) );
+			: ( $changed === '200 -' && $left === 0 && in_array( $state, [ '404', 'invalid', 'changed', 'guest' ], true ) === true ) );
 
 	if( $good === false )
 		$wrong[] = $round. ': '. $op. ' '. $state. ' '. $changed. ' records '. $left;

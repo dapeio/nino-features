@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// The words of the three mails of the package - the one to the owner about a customer's comment, the one to a customer about the owner's answer and the one to the owner about an approval - in this language. Merged into the project's own text/en_US.php at every activation, add-only: a key the project has stays. A %s is a place for a value.
+// The words of the player in the portal (the thread of the comments, the form and the approval) and of the three mails of the package - the one to the owner about a customer's comment, the one to a customer about the owner's answer and the one to the owner about an approval - in this language. Merged into the project's own text/en_US.php at every activation, add-only: a key the project has stays. A %s is a place for a value.
 return [
 
 	'[[/feature/crm-mediareview/mail-comment/title]]'	=> 'New comment',
@@ -33,4 +33,40 @@ return [
 	'[[/feature/crm-mediareview/mail-approval/button]]'	=> 'Open the files',
 	'[[/feature/crm-mediareview/mail-approval/notice]]'	=> 'You are receiving this email because a customer approved a version of a file.',
 	'[[/feature/crm-mediareview/mail-approval/subject]]'	=> 'Version approved: %s - %s',
+	'[[/feature/crm-mediareview/thread/heading]]'	=> 'Comments',
+	'[[/feature/crm-mediareview/thread/none]]'	=> 'There are no comments on this file yet.',
+	'[[/feature/crm-mediareview/thread/owner]]'	=> '{owner} (owner)',
+	'[[/feature/crm-mediareview/thread/member]]'	=> 'A member',
+	'[[/feature/crm-mediareview/thread/gone]]'	=> 'A member who has left',
+	'[[/feature/crm-mediareview/thread/done]]'	=> 'Done',
+	'[[/feature/crm-mediareview/thread/reply]]'	=> 'Reply',
+	'[[/feature/crm-mediareview/thread/play]]'	=> 'Play from here',
+	'[[/feature/crm-mediareview/thread/cut]]'	=> '{count} older comments are not shown here.',
+	'[[/feature/crm-mediareview/thread/closed]]'	=> 'This version is approved and takes no more comments.',
+	'[[/feature/crm-mediareview/form/text]]'	=> 'Your comment',
+	'[[/feature/crm-mediareview/form/at]]'	=> 'Time in the track (m:ss, may stay empty)',
+	'[[/feature/crm-mediareview/form/follow]]'	=> 'Take the time from the player',
+	'[[/feature/crm-mediareview/form/button]]'	=> 'Send',
+	'[[/feature/crm-mediareview/form/cancel]]'	=> 'Cancel',
+	'[[/feature/crm-mediareview/form/answering]]'	=> 'Reply to %s',
+	'[[/feature/crm-mediareview/state/sent]]'	=> 'Your comment is saved.',
+	'[[/feature/crm-mediareview/state/long]]'	=> 'Your comment is too long. Please shorten it.',
+	'[[/feature/crm-mediareview/state/limit]]'	=> 'Too many comments. Your comment is not saved. Please try once more in an hour.',
+	'[[/feature/crm-mediareview/state/expired]]'	=> 'The page was open too long. Your comment is not saved. Please write it once more.',
+	'[[/feature/crm-mediareview/state/invalid]]'	=> 'That did not work: the file is not there for you, or the time or the text is wrong.',
+	'[[/feature/crm-mediareview/state/closed]]'	=> 'This version has just been approved and takes no more comments. Your comment is not saved.',
+	'[[/feature/crm-mediareview/approval/open]]'	=> 'Approve this version as final',
+	'[[/feature/crm-mediareview/approval/warning]]'	=> 'Important: the selected version is taken as the final approval of the file.',
+	'[[/feature/crm-mediareview/approval/note]]'	=> 'Note (optional)',
+	'[[/feature/crm-mediareview/approval/note-label]]'	=> 'Note:',
+	'[[/feature/crm-mediareview/approval/submit]]'	=> 'Approve this version as final',
+	'[[/feature/crm-mediareview/approval/cancel]]'	=> 'Cancel',
+	'[[/feature/crm-mediareview/approval/done]]'	=> 'Approved on',
+	'[[/feature/crm-mediareview/approval/by]]'	=> 'by',
+	'[[/feature/crm-mediareview/approval/state-approved]]'	=> 'Thank you, you approved the version. {owner} has been told.',
+	'[[/feature/crm-mediareview/approval/state-nomail]]'	=> 'Thank you, you approved the version. Your approval is saved with {owner}; the message to {owner} could not be confirmed at the moment.',
+	'[[/feature/crm-mediareview/approval/state-invalid]]'	=> 'This version cannot be approved at the moment. The project is completed, still waits for your confirmation of the offer, the file is not a file to listen to, or you have already approved it or a newer version.',
+	'[[/feature/crm-mediareview/approval/state-expired]]'	=> 'The page was open too long. Please approve the version once more.',
+	'[[/feature/crm-mediareview/approval/state-changed]]'	=> 'The file has changed since you opened the page. Please listen to it and approve the version then.',
+	'[[/feature/crm-mediareview/approval/state-note]]'	=> 'The note is too long or no text; up to 500 characters are allowed.',
 ];

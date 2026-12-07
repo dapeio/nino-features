@@ -295,6 +295,20 @@ $playedFragment = $get( 'ann', '/.crm/portal/fragment?key=files-player&project='
 check( 'the piece for a version has the player of the package as well', $playedFragment[0] === 200 && $has( $playedFragment, '<div class="cf-player" data-file="'. $id( $song1 ). '"' ) && $has( $playedFragment, '<audio' ) === false );
 $big = $page( 'ann', '&file='. $id( $song1 ), $withPlayer( [ 'mode' => 'big' ] ) );
 check( 'an answer of more markup than the player takes is not taken: the audio element of the browser stands', $has( $big, '<audio' ) && $has( $big, 'cf-player-big' ) === false );
+$under = $page( 'ann', '&file='. $id( $song1 ), $withPlayer( [ 'mode' => 'html', 'html' => 'PLAYING', 'after' => 'UNDER <b>&</b>' ] ) );
+$underPane = $section( $under, 'preview' );
+check( 'what a package puts under the player - it is asked for the file and the project - stands in the pane below the element of the player and above the name of the file, as it is given', $underPane !== null
+	&& str_contains( $underPane[1], '<div class="cf-after" data-file="'. $id( $song1 ). '" data-project="'. $mixId. '">UNDER <b>&</b></div>' ) === true && strpos( $underPane[1], 'cf-player' ) < strpos( $underPane[1], 'cf-after' ) && strpos( $underPane[1], 'cf-after' ) < strpos( $underPane[1], 'crm-fp__filename' ) );
+$underFragment = $get( 'ann', '/.crm/portal/fragment?key=files-player&project='. $mixId. '&file='. $id( $song1 ), $withPlayer( [ 'mode' => 'html', 'html' => 'PLAYING', 'after' => 'UNDER' ] ) );
+check( 'the piece for a version has what stands under the player as well', $underFragment[0] === 200 && $has( $underFragment, '<div class="cf-after" data-file="'. $id( $song1 ). '" data-project="'. $mixId. '">UNDER</div>' ) && strpos( (string) $underFragment[2], 'cf-after' ) < strpos( (string) $underFragment[2], 'crm-fp__filename' ) );
+$bigAfter = $page( 'ann', '&file='. $id( $song1 ), $withPlayer( [ 'mode' => 'bigafter' ] ) );
+$bigAfterFragment = $get( 'ann', '/.crm/portal/fragment?key=files-player&project='. $mixId. '&file='. $id( $song1 ), $withPlayer( [ 'mode' => 'bigafter' ] ) );
+check( 'a piece under the player over its own bound (2 MiB) is left out and the html of the same answer stands, on the page and in the piece for a version - the bound of the one does not take the other away', $has( $bigAfter, '<div class="cf-player">SMALL</div>' ) && $has( $bigAfter, 'cf-after-big' ) === false && strlen( (string) $bigAfter[2] ) < 1048576
+	&& $has( $bigAfterFragment, '<div class="cf-player">SMALL</div>' ) && $has( $bigAfterFragment, 'cf-after-big' ) === false );
+$bigHtml = $page( 'ann', '&file='. $id( $song1 ), $withPlayer( [ 'mode' => 'bightml' ] ) );
+check( 'an answer whose html is over its bound is no answer, the piece under the player of that answer with it: the audio element stands', $has( $bigHtml, '<audio' ) && $has( $bigHtml, 'cf-player-big' ) === false && $has( $bigHtml, 'cf-after' ) === false );
+$bare = $page( 'ann', '&file='. $id( $song1 ) );
+check( 'without a package that answers there is nothing under the player: the pane is the audio element, the name of the file and the versions', $has( $bare, 'cf-after' ) === false && str_contains( (string) $bare[2], '[[after]]' ) === false );
 $stray = $page( 'ann', '&file='. $id( $song1 ), $withPlayer( [ 'mode' => 'stray' ] ) );
 check( 'a listener that is a method of no package that is on is asked and not heard: its markup is not on the page and the audio element stands', $has( $stray, '<audio' ) && $has( $stray, 'STRAY' ) === false && $has( $stray, 'cf-stray' ) === false );
 

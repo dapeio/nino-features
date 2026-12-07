@@ -248,9 +248,13 @@ check( 'a visitor, a member of another client, an id that is none, a file of the
 // A file of the member's own upload that lies in the folder of another client: the account sees it and is no member of the group
 $guestSong = cfFile( $web, $mixFolder, 'Guest.mp3', 'GUEST-AUDIO', [ 'kind' => 'member', 'id' => $bob['id'] ] );
 cfAs( $web, 'bob' );
-$request = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $guestSong['id'], 'text' => 'As a guest' ] );
-check( 'an account that reads a file of the folder of another client - its own upload, moved there - and is no member of its group is a guest: 409 crm_mediareview_hidden, and nothing is written',
+$request = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $guestSong['id'], 'text' => 'As a guest', 'script' => '1' ] );
+check( 'an account that reads a file of the folder of another client - its own upload, moved there - and is no member of its group is a guest: for the script of the portal 409 crm_mediareview_hidden, and nothing is written',
 	(int) $request['/nino/http/response']['statusCode'] === 409 && ( $request['/nino/http/response']['body']['code'] ?? '' ) === 'crm_mediareview_hidden' && count( mrRows( $web ) ) === $count );
+
+$form = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $guestSong['id'], 'text' => 'As a guest, by form' ] );
+$to = (string) ( $form['/nino/http/response']['header']['Location'] ?? '' );
+check( 'the same post of a form that was sent without the script is a 303 to the page of the file with the state hidden, and nothing is written', (int) $form['/nino/http/response']['statusCode'] === 303 && str_contains( $to, 'review='. $guestSong['id'] ) === true && str_contains( $to, 'review-state=hidden' ) === true && count( mrRows( $web ) ) === $count );
 
 // --- The token and the cap ------------------------------------------------------------------------------------------------------
 

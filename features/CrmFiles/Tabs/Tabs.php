@@ -19,13 +19,15 @@ namespace Nino\Modules\CrmFiles {
 	 *						drawn and not counted, a file whose bytes were removed is drawn with a sentence that says so and no way to open it, and a file the member may list but not save has no link to save it, and a sentence that the download is not open. A tab is shown
 	 *						where the member has a file of its kind. The file the address names (?file=) opens the tab its kind belongs to (claims()) and, in the preview, the player of its title. The player of a file is asked for by the page on its own where the script
 	 *						is there (fragment(): GET /.crm/portal/fragment?key=files-player&project=&file=) and is the same markup the page draws; a package that plays what a browser does not - or plays it with more - answers the hook PLAYER, a listener of a feature
-	 *						that is on, with the markup (html) that stands in the place of the audio or video element. The member's files are read once for the page (read()); nothing is stored beyond the request.
+	 *						that is on, with two pieces of markup: html stands in the place of the audio or video element, and after stands under it in the pane, before the name of the file (a thread of comments, a form, a button). The two have a bound each
+	 *						(PLAYER_BYTES, AFTER_BYTES), and the bound of one does not take the other away: an html over its bound is no answer of that listener, an after over its bound is left out and the html stands. The listener keeps what it draws
+	 *						below the bounds itself - what it has to cut it cuts, and what the member must always find (a form, a button) it draws last. The member's files are read once for the page (read()); nothing is stored beyond the request.
 	 *
 	 *	@package						Dape/Nino
 	 */
 	class Tabs {
 
-		/**	The hook a package that plays the files answers: file, project (the id) and html, '' for the plain player	*/
+		/**	The hook a package that plays the files answers: file, project (the id), html, '' for the plain player, and after, '' for nothing under the player	*/
 		public const string PLAYER = '/crm-files/player';
 
 		/**	The key of the fragment of the player	*/
@@ -39,6 +41,9 @@ namespace Nino\Modules\CrmFiles {
 
 		/**	The longest piece of markup a listener of the hook of the player may put in the place of the element	*/
 		private const int PLAYER_BYTES = 65536;
+
+		/**	The longest piece of markup a listener of the hook of the player may put under the player: what the pane of a title with a long thread of comments carries	*/
+		public const int AFTER_BYTES = 2097152;
 
 		/**
 		 *	Which tab a file belongs to: the final files, the audio and video that are not final, the rest
@@ -372,6 +377,7 @@ namespace Nino\Modules\CrmFiles {
 			$gone = isset( $file['gone'] ) === true;
 			$play = $gone === false && $url !== '' && Files::allowed( $appData, $file ) === true;
 			$save = $play === true && Files::allowed( $appData, $file, true ) === true;
+			$played = $play === true ? self::player( $appData, $project, $file, $url ) : [ '', '' ];
 			$versions = '';
 
 			foreach( $title['versions'] as $version ) {
@@ -390,7 +396,8 @@ namespace Nino\Modules\CrmFiles {
 			return View::draw( $appData, 'project-pane', [
 				'[[title]]'			=> View::esc( (string) $title['title'] ),
 				'[[name]]'			=> View::esc( (string) $file['name'] ),
-				'[[player]]'		=> $play === true ? self::player( $appData, $project, $file, $url ) : View::draw( $appData, 'project-pane-note', [ '[[text]]' => View::text( $appData, '/feature/crm-files/'. ( $gone === true ? 'upload/gone' : 'project/unplayable' ) ) ], [], Upload::DIRECTORY ),
+				'[[player]]'		=> $play === true ? $played[0] : View::draw( $appData, 'project-pane-note', [ '[[text]]' => View::text( $appData, '/feature/crm-files/'. ( $gone === true ? 'upload/gone' : 'project/unplayable' ) ) ], [], Upload::DIRECTORY ),
+				'[[after]]'			=> $played[1],
 				'[[download]]'	=> $save === true ? View::draw( $appData, 'upload-download', [ '[[url]]' => View::esc( $url ), '[[label]]' => View::esc( (string) $file['name'] ) ], [], Upload::DIRECTORY ) : '',
 				'[[locked]]'		=> $play === true && $save === false ? View::draw( $appData, 'project-pane-note', [ '[[text]]' => View::text( $appData, '/feature/crm-files/project/locked-one' ) ], [], Upload::DIRECTORY ) : '',
 				'[[versions]]'	=> $versions,
@@ -398,28 +405,30 @@ namespace Nino\Modules\CrmFiles {
 		}
 
 		/**
-		 *	The player of a file: what a package that plays it says, else the audio or video element of the browser with the route of Files as its source
+		 *	The player of a file: what a package that plays it says, else the audio or video element of the browser with the route of Files as its source, and what the package puts under it
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		$project
 		 *	@param		array 		$file
 		 *	@param		string		$url
 		 *
-		 *	@return 	string
+		 *	@return 	array											[ the markup of the player, the markup under it ('' for none) ]
 		 */
-		private static function player( array &$appData, array $project, array $file, string $url ): string {
+		private static function player( array &$appData, array $project, array $file, string $url ): array {
 
 			$listeners = \Nino\Callbacks::registered( $appData, self::PLAYER );
 			$html = '';
+			$after = '';
 
-			foreach( \Nino\Modules\Crm\Api::asked( $appData, self::PLAYER, [ 'file' => $file, 'project' => (string) $project['id'], 'html' => '' ] ) as $at => $answer )
-				if( is_array( $answer ) === true && Held::owner( $appData, $listeners[$at] ?? null ) !== '' && is_string( $answer['html'] ?? null ) === true && strlen( $answer['html'] ) <= self::PLAYER_BYTES )
+			foreach( \Nino\Modules\Crm\Api::asked( $appData, self::PLAYER, [ 'file' => $file, 'project' => (string) $project['id'], 'html' => '', 'after' => '' ] ) as $at => $answer )
+				if( is_array( $answer ) === true && Held::owner( $appData, $listeners[$at] ?? null ) !== '' && is_string( $answer['html'] ?? null ) === true && strlen( $answer['html'] ) <= self::PLAYER_BYTES ) {
 					$html = $answer['html'];
 
-			if( $html !== '' )
-				return $html;
+					// The two pieces have a bound each: an after over its bound is none, and the html of the same answer stands
+					$after = is_string( $answer['after'] ?? null ) === true && strlen( $answer['after'] ) <= self::AFTER_BYTES ? $answer['after'] : '';
+				}
 
-			return View::draw( $appData, 'project-'. ( str_starts_with( (string) $file['mime'], 'video/' ) === true ? 'video' : 'audio' ), [ '[[url]]' => View::esc( $url ), '[[label]]' => View::esc( (string) $file['name'] ) ], [], Upload::DIRECTORY );
+			return [ $html !== '' ? $html : View::draw( $appData, 'project-'. ( str_starts_with( (string) $file['mime'], 'video/' ) === true ? 'video' : 'audio' ), [ '[[url]]' => View::esc( $url ), '[[label]]' => View::esc( (string) $file['name'] ) ], [], Upload::DIRECTORY ), $after ];
 		}
 
 		/**

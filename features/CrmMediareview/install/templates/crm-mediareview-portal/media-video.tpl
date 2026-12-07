@@ -1,0 +1,1 @@
+<video class="crm-fp__player" controls playsinline preload="metadata" src="[[url]]" aria-label="[[label]]" data-mr-media></video>

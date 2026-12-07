@@ -1,0 +1,1 @@
+<button type="button" class="crm-mr__reply crm-btn crm-btn--ghost crm-btn--small" data-mr-reply data-mr-script>[[/feature/crm-mediareview/thread/reply]]</button>

@@ -59,6 +59,20 @@ function mrAloneWorld( string $name, array $more = [ 'crm-mediareview' ] ): arra
 }
 
 $mineOf = static fn( array &$web ): array => array_keys( array_filter( \Nino\Modules\Crm\Api::actions( $web ), static fn( array $one ): bool => $one['package'] === 'crm-mediareview' ) );
+/**	What the package has entered at the player of the page of a project and in the portal: the listener of the hook of the player and the places of the portal that are the package's	*/
+$playerOf = static function( array &$web ): array {
+
+	$listener = array_values( array_filter( \Nino\Callbacks::registered( $web, \Nino\Modules\CrmFiles\Tabs::PLAYER ), static fn( mixed $one ): bool => $one === [ \Nino\Modules\CrmMediareview\Player::class, 'callbackPlayer' ] ) );
+	$slots = [];
+
+	if( class_exists( \Nino\Modules\CrmPortal\Slots::class ) === true )
+		foreach( [ 'words', 'style', 'script', 'owned', 'headAction' ] as $point )
+			foreach( \Nino\Modules\CrmPortal\Slots::list( $web, $point ) as $entry )
+				if( $entry['package'] === 'crm-mediareview' )
+					$slots[] = $point;
+
+	return [ count( $listener ), $slots ];
+};
 
 // --- The portal off: the owner works, the customers have no route ---------------------------------------------------------------------
 
@@ -74,10 +88,12 @@ check( 'the five actions of the owner work all the same, with the comments there
 $approve = cfServe( $web, '/.crm/mediareview/approve', 'POST', [ 'file' => $track['id'], 'project' => $project ] );
 check( 'without the portal the route of the approval is not there either: 404 of the site, no approval is kept', $approve['/nino/http/response']['statusCode'] === 404 && count( \Nino\Modules\CrmMediareview\Approval::all( $web ) ) === 0 && isset( $web['/nino/http/routes']['POST://.crm/mediareview/approve'] ) === false );
 check( 'the data block part says the portal is not on', \Nino\Modules\CrmMediareview\Surface::data( $web )['portal'] === false );
+check( 'without the portal the package has no listener at the player of the page of a project and no place in the portal', $playerOf( $web ) === [ 0, [] ] );
 check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] );
 
 [ $web, $where, $client, $project, $folder, $track, $member ] = mrAloneWorld( 'mr-alone-portal-on', [ 'crm-portal', 'crm-mediareview' ] );
 check( 'with the portal on the route is entered and the part of the data block says so', isset( $web['/nino/http/routes']['POST://.crm/mediareview/comment'] ) === true && \Nino\Modules\CrmMediareview\Surface::data( $web )['portal'] === true );
+check( 'with the portal on the package answers at the player of the page of a project and has its words, its style sheet, its script, its path and its sentence on the list of the projects in the portal', $playerOf( $web ) === [ 1, [ 'words', 'style', 'script', 'owned', 'headAction' ] ] );
 \Nino\Features::deactivate( $web, 'crm-portal' );
 $off = cfRequest( $where );
 cfSignIn( $off, 'admin@example.org' );
@@ -102,7 +118,7 @@ check( 'the package is switched off', \Nino\Features::deactivate( $web, 'crm-med
 $self = cfRequest( $where );
 cfSignIn( $self, 'admin@example.org' );
 check( 'switched off, the package enters nothing: no action, no route, no listener of Files and of the members - and Files and CRM files go on', $mineOf( $self ) === [] && cfAnswer( $self, 'crm-mediareview/comments', [ 'file' => $track['id'] ] ) === '404 action'
-	&& isset( $self['/nino/http/routes']['POST://.crm/mediareview/comment'] ) === false && cfAnswer( $self, 'crm-files/list', [ 'folder' => $folder ] ) === '200 -' );
+	&& isset( $self['/nino/http/routes']['POST://.crm/mediareview/comment'] ) === false && cfAnswer( $self, 'crm-files/list', [ 'folder' => $folder ] ) === '200 -' && $playerOf( $self ) === [ 0, [] ] );
 check( 'the deletion of a client answers that a package is off while its table has comments, and nothing is deleted', cfPost( $self, 'crm-clients/delete', [ 'id' => (string) $client['id'], 'confirm' => $client['number'] ] )[1]['code'] === 'crm_package_off' && \Nino\Modules\Crm\Clients::get( $self, (int) $client['id'] ) !== null );
 check( 'the test phase refuses in the same way', cfPost( $self, 'crm/wipe', [ 'confirm' => \Nino\Modules\Crm\Wipe::word( $self ) ] )[1]['code'] === 'crm_package_off' );
 check( 'switched on, it has the comment it kept and works', \Nino\Features::activate( $self, 'crm-mediareview' ) === true && count( cfRows( $self, 'SELECT * FROM media_comments' ) ) === 1 );

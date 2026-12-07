@@ -1,0 +1,1 @@
+<p class="crm-note crm-note--muted">[[icon:info]]<span>[[/feature/crm-mediareview/thread/closed]]</span></p>

@@ -53,9 +53,14 @@ check( 'a file that was not approved takes the comment', (int) $request['/nino/h
 $mails = [];
 $rows = count( cfRows( $web, 'SELECT * FROM media_comments' ) );
 $tasks = count( cfRows( $web, 'SELECT * FROM tasks' ) );
-$request = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $track['id'], 'text' => 'Too late' ] );
+$request = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $track['id'], 'text' => 'Too late', 'script' => '1' ] );
 \Nino\Mail::deliverQueued( $web, 100 );
-check( 'a version that was approved is a 409 crm_mediareview_closed for the customer: nothing is written, no task is made and no mail is queued', $status === 303 && (int) $request['/nino/http/response']['statusCode'] === 409 && ( $request['/nino/http/response']['body']['code'] ?? '' ) === 'crm_mediareview_closed'
+check( 'a version that was approved is a 409 crm_mediareview_closed for the script of the portal: nothing is written, no task is made and no mail is queued', $status === 303 && (int) $request['/nino/http/response']['statusCode'] === 409 && ( $request['/nino/http/response']['body']['code'] ?? '' ) === 'crm_mediareview_closed'
+	&& count( cfRows( $web, 'SELECT * FROM media_comments' ) ) === $rows && count( cfRows( $web, 'SELECT * FROM tasks' ) ) === $tasks && $mails === [] );
+$plain = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $track['id'], 'text' => 'Too late, by form' ] );
+$to = (string) ( $plain['/nino/http/response']['header']['Location'] ?? '' );
+check( 'the same post of a form that was sent without the script is a 303 to the page of the file with the state closed, never the page of the kernel: nothing is written, no task is made and no mail is queued',
+	(int) $plain['/nino/http/response']['statusCode'] === 303 && str_contains( $to, 'review='. $track['id'] ) === true && str_contains( $to, 'review-state=closed' ) === true
 	&& count( cfRows( $web, 'SELECT * FROM media_comments' ) ) === $rows && count( cfRows( $web, 'SELECT * FROM tasks' ) ) === $tasks && $mails === [] );
 $request = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $other['id'], 'text' => 'Another title' ] );
 check( 'another file of the project takes its comment as before', (int) $request['/nino/http/response']['statusCode'] === 303 );

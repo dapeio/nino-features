@@ -6,7 +6,9 @@ namespace Nino\Modules {
 	/**
 	 *	CrmFilesPlayer		A package of the suite of CrmFiles, made in the sandbox of the suite and never a feature of the catalogue: it answers '/crm-files/player' the way a package that plays files does. What it says is what the suite sets in
 	 *												app data under './cf/player': mode none (no answer), html (the markup of './cf/player/html', with the file and the project it was asked for written in it), big (more markup than the player takes), nonsense (an answer that is no
-	 *												array) stray (the listener is a method of a class that belongs to no package: CfStrayPlayer, entered besides the one of this package) and noplay (the id of a file that '/files/allowed' says no to where the file is played and not listed)
+	 *												array) stray (the listener is a method of a class that belongs to no package: CfStrayPlayer, entered besides the one of this package) and noplay (the id of a file that '/files/allowed' says no to where the file is played and not listed).
+	 *												The piece under the player is what './cf/player/after' says, with the file and the project written in it, where the mode is html or after (the plain player and the piece under it); bigafter is a
+	 *												small html and more markup under it than the pane takes, and bightml is more markup in the place of the player than it takes and a piece under it that fits
 	 */
 	class CrmFilesPlayer {
 
@@ -43,6 +45,17 @@ namespace Nino\Modules {
 				$asked['html'] = '<div class="cf-player-big">'. str_repeat( 'X', 70000 ). '</div>';
 			elseif( $mode === 'html' )
 				$asked['html'] = '<div class="cf-player" data-file="'. (string) ( $asked['file']['id'] ?? '' ). '" data-project="'. (string) ( $asked['project'] ?? '' ). '">'. (string) ( $appData['./cf/player']['html'] ?? '' ). '</div>';
+			elseif( $mode === 'bigafter' ) {
+				$asked['html'] = '<div class="cf-player">SMALL</div>';
+				$asked['after'] = '<div class="cf-after-big">'. str_repeat( 'Y', 2097152 ). '</div>';
+			}
+			elseif( $mode === 'bightml' ) {
+				$asked['html'] = '<div class="cf-player-big">'. str_repeat( 'X', 70000 ). '</div>';
+				$asked['after'] = '<div class="cf-after">FITS</div>';
+			}
+
+			if( in_array( $mode, [ 'html', 'after' ], true ) === true )
+				$asked['after'] = '<div class="cf-after" data-file="'. (string) ( $asked['file']['id'] ?? '' ). '" data-project="'. (string) ( $asked['project'] ?? '' ). '">'. (string) ( $appData['./cf/player']['after'] ?? '' ). '</div>';
 
 			return $asked;
 		}

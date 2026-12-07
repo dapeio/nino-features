@@ -1,0 +1,1 @@
+<a class="crm-mr__time" href="[[src]]#t=[[at]]" title="[[/feature/crm-mediareview/thread/play]]" data-mr-seek>[[clock]]</a>

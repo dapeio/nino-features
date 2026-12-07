@@ -62,9 +62,12 @@ check( 'a visitor, a member of another client, an id that is none, an id that is
 // An upload of a member of another client that lies in the folder: the account sees it and is no member of the group
 $guestFile = cfFile( $web, $folder, 'Guest.mp3', 'GUEST', [ 'kind' => 'member', 'id' => $bob['id'] ] );
 cfAs( $web, 'bob' );
-$request = cfServe( $web, '/.crm/mediareview/approve', 'POST', [ 'project' => $mix, 'file' => $guestFile['id'], 'shown' => str_repeat( 'a', 64 ), 'note' => '' ] );
-check( 'an account that reads a file of the folder of another client and is no member of its group is a guest: 409 crm_mediareview_guest, and nothing is written',
+$request = cfServe( $web, '/.crm/mediareview/approve', 'POST', [ 'project' => $mix, 'file' => $guestFile['id'], 'shown' => str_repeat( 'a', 64 ), 'note' => '', 'script' => '1' ] );
+check( 'an account that reads a file of the folder of another client and is no member of its group is a guest: for the script of the portal 409 crm_mediareview_guest, and nothing is written',
 	(int) $request['/nino/http/response']['statusCode'] === 409 && ( $request['/nino/http/response']['body']['code'] ?? '' ) === 'crm_mediareview_guest' && count( Approval::all( $web )[$mix] ?? [] ) === $count );
+$form = cfServe( $web, '/.crm/mediareview/approve', 'POST', [ 'project' => $mix, 'file' => $guestFile['id'], 'shown' => str_repeat( 'a', 64 ), 'note' => '' ] );
+$to = (string) ( $form['/nino/http/response']['header']['Location'] ?? '' );
+check( 'the same post of a form that was sent without the script is a 303 to the page of the file with the approval state guest, and nothing is written', (int) $form['/nino/http/response']['statusCode'] === 303 && str_contains( $to, 'approval-state=guest' ) === true && str_contains( $to, 'review='. $guestFile['id'] ) === true && count( Approval::all( $web )[$mix] ?? [] ) === $count );
 
 cfAs( $web, 'ann' );
 $states = [];
@@ -244,8 +247,8 @@ echo "The comments of an approved version\n";
 
 cfAs( $web, 'ann' );
 $before = count( cfRows( $web, 'SELECT * FROM media_comments' ) );
-$request = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $songOne, 'text' => 'Too late' ] );
-check( 'a version that was approved takes no comment of the customer: 409 crm_mediareview_closed, and nothing is written', (int) $request['/nino/http/response']['statusCode'] === 409 && ( $request['/nino/http/response']['body']['code'] ?? '' ) === 'crm_mediareview_closed' && count( cfRows( $web, 'SELECT * FROM media_comments' ) ) === $before );
+$request = cfServe( $web, '/.crm/mediareview/comment', 'POST', [ 'file' => $songOne, 'text' => 'Too late', 'script' => '1' ] );
+check( 'a version that was approved takes no comment of the customer: for the script of the portal 409 crm_mediareview_closed, and nothing is written', (int) $request['/nino/http/response']['statusCode'] === 409 && ( $request['/nino/http/response']['body']['code'] ?? '' ) === 'crm_mediareview_closed' && count( cfRows( $web, 'SELECT * FROM media_comments' ) ) === $before );
 check( 'the comments of a member are closed in the transaction, too: add() says closed for a member and writes nothing', \Nino\Modules\CrmMediareview\Comments::add( $web, $songOne, [ 'kind' => 'member', 'id' => $ann['id'], 'group' => cfGroup( $ada ) ], null, 'Late', '', '' ) === 'closed' && count( cfRows( $web, 'SELECT * FROM media_comments' ) ) === $before );
 cfSignIn( $web, 'admin@example.org' );
 $open = \Nino\Modules\CrmMediareview\Comments::add( $web, $files['final']['id'], [ 'kind' => 'owner', 'id' => '' ], null, 'Owner says', '', '' );
