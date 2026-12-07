@@ -167,6 +167,11 @@ namespace Nino\Modules {
 	 *											- Logbook::VALUE = 200: the most characters of a value of an entry and of the address of its author
 	 *											- Mail::deliver( array &$appData, array $mails, string $about, bool $many = false, string $key = '', string $kind = 'client', ?array &$ids = null ): string|int: hand mails to the outbox
 	 *											- Mail::addWords( array &$appData, string $root, array $opts = [] ): bool: enter the root of the words of the mails of a package
+	 *											- Mail::attempt( array &$appData, string $about, array|int $failed, Closure $make ): mixed: make a mail, or say why it was not made - a template or a word the project lacks is a warning that names the mail, nothing is sent, and the answer is $failed
+	 *											- Mail::body( array &$appData, string $name, bool $own = false ): string: the markup of the template of a mail; a project without it, or with an empty one, throws \OutOfBoundsException (caught by attempt())
+	 *											- Mail::text( array &$appData, string $key, string ...$params ): string: a word of a mail below a root entered with addWords(), in the language speak() set; a missing word throws \OutOfBoundsException (caught by attempt())
+	 *											- Mail::speak( array &$appData, string $locale ): string: read the words of a mail in another language - the answer is what to put back with resume() in a finally
+	 *											- Mail::resume( array &$appData, string $before ): void: read the words in the language speak() answered
 	 *											- Erasure::HOLDS = '/crm/client/holds': the hook a package listens to to hold a client back from its deletion; every listener is asked on its own and adds entries (key, label, count from 0, blocks, why) to the list holds of its argument - it can add a hold and take none away - and a listener that throws, answers in no form, takes the list away or answers an entry of no form or under the key crm holds the client with the entry of the core (key crm, blocks, a sentence of the surface), after those of the packages
 	 *											- Overview::HOOK = '/crm/overview'
 	 *											- Projects::FIGURES = '/crm/project/figures'
@@ -186,6 +191,8 @@ namespace Nino\Modules {
 	 *											- Records::ofClients( array &$appData, array $ids, string $kind ): array: the records of many clients
 	 *											- Records::names( array &$appData, string $thing, string $id ): bool: whether a record names a thing
 	 *											- Records::AGENT = 300: the most characters of the browser a record keeps
+	 *											- Records::hash( string $text ): string: the hash of a shown text, what a record keeps beside it and what an agreement is compared by (64 hexadecimal characters)
+	 *											- Records::source( array &$appData, array $request ): array: the ip and the agent of the request being answered, as a record keeps them
 	 *											- Records::addKind( array &$appData, array $spec ): bool: enter a kind of record a package writes - package, kind, thing, purposes, logbook, parent, foreign, owner, label; false, with a warning, where the description is refused
 	 *											- Records::add( array &$appData, array $input ): array|string: keep a record in a transaction of its own (or in a savepoint of the transaction that is open), the record as of() has it or why not: kind, origin, client, member, ref, at, thing, project, purpose, parent, logbook, shown
 	 *											- Records::insert( array &$appData, PDO $pdo, array $input ): array|string: keep a record on the connection of the core, in the transaction the caller holds - as add() answers; connection for a connection that is not the core's

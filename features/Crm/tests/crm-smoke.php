@@ -3671,6 +3671,11 @@ Logbook::scrub|( string $value ): string
 Logbook::who|( array &$appData ): string
 Mail::deliver|( array &$appData, array $mails, string $about, bool $many = false, string $key = '', string $kind = 'client', ?array &$ids = null ): string|int
 Mail::addWords|( array &$appData, string $root, array $opts = [] ): bool
+Mail::attempt|( array &$appData, string $about, array|int $failed, Closure $make ): mixed
+Mail::body|( array &$appData, string $name, bool $own = false ): string
+Mail::text|( array &$appData, string $key, string ...$params ): string
+Mail::speak|( array &$appData, string $locale ): string
+Mail::resume|( array &$appData, string $before ): void
 Erasure::HOLDS|const "/crm/client/holds"
 Overview::HOOK|const "/crm/overview"
 Projects::FIGURES|const "/crm/project/figures"
@@ -3726,6 +3731,8 @@ Projects::list|( array &$appData, ?string $clientNumber = null, bool $openOnly =
 Projects::sharedWith|( array &$appData, int $clientId ): array
 Projects::waiting|( array &$appData, string $project, int $clientId ): ?array
 Records::AGENT|const 300
+Records::hash|( string $text ): string
+Records::source|( array &$appData, array $request ): array
 Records::addKind|( array &$appData, array $spec ): bool
 Records::add|( array &$appData, array $input ): array|string
 Records::insert|( array &$appData, PDO $pdo, array $input ): array|string
@@ -3798,7 +3805,7 @@ foreach( explode( "\n", $declared ) as $line ) {
 			$default = ' = '. ( $value === [] ? '[]' : ( $value === null ? 'null' : var_export( $value, true ) ) );
 		}
 
-		$parameters[] = ( $parameter->hasType() === true ? $parameter->getType(). ' ' : '' ). ( $parameter->isPassedByReference() === true ? '&' : '' ). '$'. $parameter->getName(). $default;
+		$parameters[] = ( $parameter->hasType() === true ? $parameter->getType(). ' ' : '' ). ( $parameter->isPassedByReference() === true ? '&' : '' ). ( $parameter->isVariadic() === true ? '...' : '' ). '$'. $parameter->getName(). $default;
 	}
 
 	$said = ( $parameters === [] ? '()' : '( '. implode( ', ', $parameters ). ' )' ). ': '. ( $method->hasReturnType() === true ? $method->getReturnType() : 'mixed' );
@@ -3808,7 +3815,7 @@ foreach( explode( "\n", $declared ) as $line ) {
 }
 
 check( 'the description says of the calls of the database what they are: a package is code with the rights of the kernel, and what Db::exec() and Db::pdo() let it write passes no check of the core', str_contains( $whole, 'with the rights of the kernel' ) === true && str_contains( $whole, 'Db::exec(), Db::pdo() - passes no check of the core' ) === true && str_contains( (string) substr( $described, (int) strpos( $described, '- Db::exec( array' ), 700 ), 'the tables of the core are not the package' ) === true );
-check( 'every call that the packages make of the core is declared in the description of the class with the signature php says - a public static method of that name, its parameters with their types, references and defaults, its type of answer - and every constant with its value: a signature that changes is a failure of this line, and so is a line of the description that is not what the code says ('. $seen. ' places)', $differ === [] && $seen === 126 );
+check( 'every call that the packages make of the core is declared in the description of the class with the signature php says - a public static method of that name, its parameters with their types, references and defaults, its type of answer - and every constant with its value: a signature that changes is a failure of this line, and so is a line of the description that is not what the code says ('. $seen. ' places)', $differ === [] && $seen === 133 );
 
 }
 catch( \Throwable $crash ) {
