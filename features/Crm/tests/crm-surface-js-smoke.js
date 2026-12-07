@@ -130,7 +130,7 @@ function world( options ) {
 
 	const block = element('script');
 	block.id = 'crm-data';
-	block.textContent = JSON.stringify( { base : '', csrf : 'token-1', today : opts.today ?? '2026-11-24', locale : opts.locale ?? 'de_DE', user : { name : 'crm@example.com' }, app : opts.app, perm : '/_admin/crm/manage', perms : opts.perms === undefined ? { crm : true, elements : true, text : true } : opts.perms, device : opts.device, menu : opts.menu, texts : Object.assign( {}, ( opts.locale ?? 'de_DE' ) === 'de_DE' ? texts : textsEn, serverWords[opts.locale ?? 'de_DE'] ), links : { workbench : '/_admin/', site : '/', users : '/_admin/#users' }, packages : opts.packages ?? {} } );
+	block.textContent = JSON.stringify( { base : '', csrf : 'token-1', today : opts.today ?? '2026-11-24', locale : opts.locale ?? 'de_DE', user : { name : 'crm@example.com' }, app : opts.app, perm : '/_admin/crm/manage', perms : opts.perms === undefined ? { crm : true, elements : true, text : true } : opts.perms, device : opts.device, menu : opts.menu, texts : Object.assign( {}, ( opts.locale ?? 'de_DE' ) === 'de_DE' ? texts : textsEn, serverWords[opts.locale ?? 'de_DE'], opts.words ?? {} ), links : { workbench : '/_admin/', site : '/', users : '/_admin/#users' }, packages : opts.packages ?? {} } );
 	mount.appendChild( block );
 
 	const page = documentOf( mount );
@@ -1782,6 +1782,18 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 
 			check( 'a deletion of a client that the server answers with '+ status+ ' '+ code+ ' says the sentence of the server in the dialog, and the next press in the same dialog finishes it by the number of the client, which the server takes', said.includes( serverWords.de_DE['error.'+ code].split( '%s' )[0] ) === true
 				&& posts.length === 2 && posts[0].id !== undefined && posts[0].number === undefined && posts[1].number === 'K-0001' && posts[1].id === undefined && posts[1].confirm === 'K-0001' && w.last( 'crm-clients/delete' ).data.number === 'K-0001' && w.location.hash === '#clients' );
+		}
+
+		{
+			// The word of a reason that a package entered gets the number of its step where the preview carries one; the words without a place for it are as they were
+			const held = server( { 'crm-clients/delete-preview' : function() { return [ 200, { preview : { found : true, number : 'K-0001', deletable : false, reasons : [ 'signed', 'plain', 'counted', 'orphans' ], counts : { signed : 3, plain : 5, counted : 0, projects : 0 }, shared : [], features : [], permitted : true } } ] } } );
+			const w = world( { hash : '#client-1', answers : held, words : { 'client-delete.blocked-signed' : 'Hat %s Anfragen.', 'client-delete.blocked-plain' : 'Ein Satz.', 'client-delete.blocked-counted' : 'Zahl %s.' } } );
+			await settle();
+			click( w, inMain( w, '.menu button' ).find( function( button ) { return button.textContent === texts['client-delete.menu'] } ) );
+			await settle();
+			const lines = all( w.dialogs[0], '[data-reason]' ).map( function( line ) { return line.dataset.reason+ ':'+ line.textContent } );
+
+			check( 'the reasons of a package that holds a client say the number of the step where the word has a place for it: three, the word without a place as it was, nought as a number, and the words of the surface without a number as they were', lines.join( '|' ) === [ 'signed:Hat 3 Anfragen.', 'plain:Ein Satz.', 'counted:Zahl 0.', 'orphans:'+ texts['client-delete.blocked-orphans'] ].join( '|' ) );
 		}
 
 		{

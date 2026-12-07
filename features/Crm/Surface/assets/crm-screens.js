@@ -722,7 +722,8 @@
 					reasons.push( el( 'p', { dataset : { reason : 'held', feature : feature.key }, text : t( 'client-delete.blocked-held', feature.label, feature.why ) } ) );
 				} );
 			else
-				reasons.push( el( 'p', { dataset : { reason : reason }, text : has( 'client-delete.blocked-'+ reason ) === true ? t( 'client-delete.blocked-'+ reason ) : t( 'client-delete.blocked-other', reason ) } ) );
+				// The word of a reason a package entered gets the number of its step, where the preview carries one (%s in the word): the words without it are the same
+				reasons.push( el( 'p', { dataset : { reason : reason }, text : has( 'client-delete.blocked-'+ reason ) === true ? t( 'client-delete.blocked-'+ reason, Number.isInteger( preview.counts?.[reason] ) === true ? preview.counts[reason] : '' ) : t( 'client-delete.blocked-other', reason ) } ) );
 		} );
 
 		if( preview.permitted !== true )

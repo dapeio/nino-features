@@ -5,6 +5,7 @@ namespace Nino\Modules\CrmDocuments {
 
 	use Nino\Modules\Crm\Clients;
 	use Nino\Modules\Crm\Db;
+	use Nino\Modules\Crm;
 	use Nino\Modules\Crm\Projects;
 
 	/**
@@ -191,15 +192,20 @@ namespace Nino\Modules\CrmDocuments {
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											A list in that order; each has kind (overdue, expiring), id (the document), client_id, client_title, number, title, date (the due date, the day the offer runs out), gross, open (what of an invoice is still asked for, the credit notes taken off; the gross of an offer) and reminded_at (the time of the last payment reminder, '' for none)
+		 *	@return 	array											A list in that order; each has kind (overdue, sign, expiring), id (the document), client_id, client_title, number, title, date (the due date, the day the offer runs out), gross, open (what of an invoice is still asked for, the credit notes taken off; the gross of an offer) and reminded_at (the time of the last payment reminder, '' for none)
 		 */
 		public static function needs( array &$appData ): array {
 
 			$today = Clock::today();
 			$until = Documents::addDays( $today, 7 );
-			$rows = Db::rows( $appData, 'SELECT d.id, d.category, d.number, d.title, d.state, d.date, d.due_date, d.valid_until, d.gross, '. Documents::OPEN. ' AS open_gross, d.client_id, d.client_json, d.reminded_at
+			$rows = Db::rows( $appData, 'SELECT d.id, d.category, d.number, d.title, d.state, d.date, d.due_date, d.valid_until, d.gross, '. Documents::OPEN. ' AS open_gross, d.client_id, d.client_json, d.reminded_at, d.sign_id, d.sign_state, d.updated
 				FROM documents d WHERE d.state IN ( \'open\', \'sent\' ) ORDER BY d.date, d.id' );
-			$groups = [ 'overdue' => [], 'expiring' => [] ];
+			$groups = [ 'overdue' => [], 'expiring' => [], 'sign' => [] ];
+			$signing = Crm::featureOn( $appData, 'crm-portal' ) === true && Crm::featureOn( $appData, 'sign' ) === true;
+
+			// What Sign says of a request at the time of the read, over the stored state (display only): a link that was looked at and a link that ran out are what waits for the owner
+			if( $signing === true )
+				$rows = Signing::live( $appData, $rows );
 
 			foreach( $rows as $row ) {
 
@@ -214,13 +220,15 @@ namespace Nino\Modules\CrmDocuments {
 					$groups['overdue'][] = [ 'kind' => 'overdue', 'date' => (string) $row['due_date'] ] + $entry;
 				elseif( $row['category'] === 'offer' && is_string( $row['valid_until'] ) === true && $row['valid_until'] >= $today && $row['valid_until'] <= $until )
 					$groups['expiring'][] = [ 'kind' => 'expiring', 'date' => $row['valid_until'] ] + $entry;
+				elseif( $signing === true && in_array( $row['category'], Signing::SIGNABLE, true ) === true && in_array( $row['sign_state'], [ 'viewed', 'expired' ], true ) === true )
+					$groups['sign'][] = [ 'kind' => 'sign', 'date' => substr( (string) $row['updated'], 0, 10 ), 'sign_state' => (string) $row['sign_state'] ] + $entry;
 			}
 
 			// The oldest due date first: it has waited longest
 			usort( $groups['overdue'], static fn( array $a, array $b ): int => [ $a['date'], $a['id'] ] <=> [ $b['date'], $b['id'] ] );
 			usort( $groups['expiring'], static fn( array $a, array $b ): int => [ $a['date'], $a['id'] ] <=> [ $b['date'], $b['id'] ] );
 
-			return array_merge( $groups['overdue'], $groups['expiring'] );
+			return array_merge( $groups['overdue'], $groups['sign'], $groups['expiring'] );
 		}
 
 		/**

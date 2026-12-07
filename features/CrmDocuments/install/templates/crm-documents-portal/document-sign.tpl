@@ -1,0 +1,1 @@
+<a class="crm-documents__sign crm-btn crm-btn--primary crm-btn--small" href="[[href]]">[[icon:pen-line]]<span>[[/feature/crm-documents/portal-list/sign]]</span><span class="nino-sr-only"> [[number]]</span></a>

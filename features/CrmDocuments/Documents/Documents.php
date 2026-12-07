@@ -148,6 +148,7 @@ namespace Nino\Modules\CrmDocuments {
 					'released'     => (int) $row['released'] === 1,
 					'reminded_at'  => (string) ( $row['reminded_at'] ?? '' ),
 					'reminded_mail' => (int) ( $row['reminded_mail'] ?? 0 ) === 1,
+					'sign_id'      => (string) $row['sign_id'],
 					'sign_state'   => (string) $row['sign_state'],
 					'expired'      => self::expired( $row, $today ),
 					'overdue'      => self::overdue( $row, $today ),

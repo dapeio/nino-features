@@ -65,6 +65,13 @@ namespace Nino\Modules\CrmDocuments {
 			'note_mail' => [ 409, 'crm_documents_note_mail', 'note' ],
 			'project'  => [ 400, 'crm_documents_project', 'project' ],
 			'project_client' => [ 409, 'crm_documents_project_foreign', 'project' ],
+			'pending'  => [ 409, 'crm_documents_pending', '' ],
+			'days'     => [ 400, 'crm_documents_days', 'days' ],
+			'field'    => [ 409, 'crm_documents_field', 'template_key' ],
+			'account'  => [ 400, 'crm_documents_account', 'account' ],
+			'sign'     => [ 409, 'crm_documents_sign', '' ],
+			'mail'     => [ 409, 'crm_documents_sign_mail', '' ],
+			'link_perm' => [ 403, 'crm_documents_link_perm', '' ],
 		];
 
 		// The fields of a draft a post may carry
@@ -141,7 +148,7 @@ namespace Nino\Modules\CrmDocuments {
 			Endpoint::run( $request, static function() use ( &$appData, &$request, $filter ): void {
 
 				\Nino\Http::ok( $request, [
-					'documents' => Documents::list( $appData, $filter ),
+					'documents' => Signing::live( $appData, Documents::list( $appData, $filter ) ),
 					'years'     => Documents::years( $appData ),
 					'clients'   => self::_clients( $appData ),
 					'settings'  => self::_settings( $appData ),
@@ -308,6 +315,125 @@ namespace Nino\Modules\CrmDocuments {
 				Endpoint::made( $appData, 'Made the file of document '. Render::name( $document ). ' again' );
 
 				\Nino\Http::ok( $request, [ 'document' => self::_shown( $appData, (array) Documents::get( $appData, $document['id'] ) ), 'restored' => array_map( 'basename', $made['restored'] ), 'differs' => array_map( 'basename', $made['differs'] ) ] );
+			} );
+		}
+
+		/**
+		 *	Ask an account of the client of a contract or a privacy document for a signature through Sign: account is the id of the account, days how long the link is good for (1 to 90; none is the setting of Sign), notify (true unless it says false): with false the
+		 *	request is made, nobody is mailed and the answer carries the link, once - which only an account that may manage Sign is given. Without the portal there is no such action; with Sign not on it is the 409 sign_off
+		 */
+		public static function apiSign( array &$appData, array &$request ): void {
+
+			if( Values::permit( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
+				return;
+
+			$data = Values::posted();
+			$account = Values::string( $data, 'account' );
+			$days = Values::string( $data, 'days' );
+
+			if( preg_match( Signing::ID, $account ) !== 1 ) {
+				\Nino\Http::fail( $request, 400, 'the account is none', 'crm_documents_account', [], 'account' );
+				return;
+			}
+
+			if( $days !== '' && preg_match( '/^[0-9]{1,3}$/D', $days ) !== 1 ) {
+				\Nino\Http::fail( $request, 400, 'the days are none', 'crm_documents_days', [], 'days' );
+				return;
+			}
+
+			Endpoint::run( $request, static function() use ( &$appData, &$request, $data, $account, $days ): void {
+
+				$document = self::_document( $appData, $request, $data );
+
+				if( $document === null )
+					return;
+
+				$notify = ( $data['notify'] ?? true ) !== false;
+
+				if( $notify === false && \Nino\Auth::checkPermission( $appData, Signing::PERM ) !== true ) {
+					self::_refused( $appData, $request, 'link_perm' );
+					return;
+				}
+
+				$asked = Signing::request( $appData, $document['id'], $account, $days === '' ? null : (int) $days, $notify );
+
+				if( is_string( $asked ) === true ) {
+					self::_refused( $appData, $request, $asked );
+					return;
+				}
+
+				// The link is the answer's and nothing else's: no line of the log holds it
+				Endpoint::made( $appData, 'Asked for a signature of document '. Render::name( $document ). ( $notify === true ? '' : ', without mail' ) );
+
+				\Nino\Http::ok( $request, [ 'document' => self::_shown( $appData, $asked['document'] ), 'mailed' => $asked['mailed'] ] + ( $notify === false ? [ 'link' => (string) $asked['link'] ] : [] ) );
+			} );
+		}
+
+		/**
+		 *	Send the link of a signature request once more - or, with notify false, make the new link and send nothing: the answer carries it, once, to an account that may manage Sign
+		 */
+		public static function apiSignRemind( array &$appData, array &$request ): void {
+
+			if( Values::permit( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
+				return;
+
+			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
+
+				$data = Values::posted();
+				$document = self::_document( $appData, $request, $data );
+
+				if( $document === null )
+					return;
+
+				$notify = ( $data['notify'] ?? true ) !== false;
+
+				if( $notify === false && \Nino\Auth::checkPermission( $appData, Signing::PERM ) !== true ) {
+					self::_refused( $appData, $request, 'link_perm' );
+					return;
+				}
+
+				$reminded = Signing::remind( $appData, $document['id'], $notify );
+
+				if( is_string( $reminded ) === true ) {
+					self::_refused( $appData, $request, $reminded );
+					return;
+				}
+
+				// The link is taken off the document before it is shown: it is the answer's, once
+				$link = (string) ( $reminded['link'] ?? '' );
+				unset( $reminded['link'] );
+
+				Endpoint::made( $appData, 'Sent the signature link of document '. Render::name( $document ). ( $notify === true ? '' : ', without mail' ) );
+
+				\Nino\Http::ok( $request, [ 'document' => self::_shown( $appData, $reminded ) ] + ( $notify === false ? [ 'link' => $link ] : [] ) );
+			} );
+		}
+
+		/**
+		 *	Take a signature request back: the link is dead and the document can ask anew
+		 */
+		public static function apiSignCancel( array &$appData, array &$request ): void {
+
+			if( Values::permit( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
+				return;
+
+			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
+
+				$document = self::_document( $appData, $request, Values::posted() );
+
+				if( $document === null )
+					return;
+
+				$taken = Signing::cancel( $appData, $document['id'] );
+
+				if( is_string( $taken ) === true ) {
+					self::_refused( $appData, $request, $taken );
+					return;
+				}
+
+				Endpoint::made( $appData, 'Took back the signature request of document '. Render::name( $document ) );
+
+				\Nino\Http::ok( $request, [ 'document' => self::_shown( $appData, $taken ) ] );
 			} );
 		}
 
@@ -698,6 +824,11 @@ namespace Nino\Modules\CrmDocuments {
 			$document['xml_url'] = $document['xml_path'] === '' ? '' : $dir. '/.crm/xml/'. $document['id'];
 			$document['erechnung'] = self::_electronic( $appData, $document );
 
+			// The PDFs of a request are Sign's to give out, to the account that may manage it: another account has no link to a page that answers it 404
+			$mayLink = \Nino\Auth::checkPermission( $appData, Signing::PERM ) === true;
+			$document['sign_shown_url'] = $mayLink === true && $document['sign_id'] !== '' ? $dir. '/.sign/pdf?r='. $document['sign_id']. '&kind=shown' : '';
+			$document['sign_signed_url'] = $mayLink === true && $document['sign_state'] === 'signed' && $document['sign_id'] !== '' ? $dir. '/.sign/pdf?r='. $document['sign_id']. '&kind=signed' : '';
+
 			return $document;
 		}
 
@@ -732,7 +863,7 @@ namespace Nino\Modules\CrmDocuments {
 		private static function _view( array &$appData, array $document ): array {
 
 			return [
-				'document'  => self::_shown( $appData, $document ),
+				'document'  => self::_shown( $appData, Signing::live( $appData, [ $document ] )[0] ),
 				'files'     => self::_files( $appData, $document ),
 				'credit_before' => self::_creditBefore( $appData, $document ),
 				'answers'   => Release::portal( $appData ) === true ? Orders::answers( $appData, (int) $document['id'] ) : [],
@@ -742,7 +873,7 @@ namespace Nino\Modules\CrmDocuments {
 				'items'     => self::_catalogue( $appData ),
 				'offers'    => self::_offers( $appData ),
 				'projects'  => self::_projects( $appData, $document['client_id'] ),
-			];
+			] + Signing::asked( $appData, $document );
 		}
 
 		/**
@@ -925,6 +1056,19 @@ namespace Nino\Modules\CrmDocuments {
 		private static function _refused( array &$appData, array &$request, string $why, string $template = '' ): void {
 
 			[ $kind, $rest ] = array_pad( explode( ':', $why, 2 ), 2, '' );
+
+			// What Sign refused the request with; a refusal it does not make is the package's own error
+			if( $kind === 'sign' && $rest !== '' ) {
+
+				if( isset( Signing::REFUSALS[$rest] ) === false ) {
+					\Nino\Http::fail( $request, 500, 'the document package refused with "'. $why. '"' );
+					return;
+				}
+
+				[ $status, $code ] = Signing::REFUSALS[$rest];
+				\Nino\Http::fail( $request, $status, 'Sign refused the request: '. $rest, $code );
+				return;
+			}
 
 			// A document without lines has a title, and it is the title that is missing, too long or wrong
 			if( $kind === 'empty' && $rest === 'title' ) {

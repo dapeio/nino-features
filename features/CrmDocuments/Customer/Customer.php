@@ -40,7 +40,7 @@ namespace Nino\Modules\CrmDocuments {
 		 *	@param		array 		&$appData
 		 *	@param		array 		$client				As Clients::get() has it
 		 *
-		 *	@return 	array											The rows of Documents::list() with xml (whether the electronic invoice is there) and pdf_path
+		 *	@return 	array											The rows of Documents::list() with xml (whether the electronic invoice is there), pdf_path and sign_mine (the request of the document is the signed-in member's) and sign_waiting (the id of that request where it waits for the signature, '' for none)
 		 */
 		public static function visible( array &$appData, array $client ): array {
 
@@ -74,7 +74,10 @@ namespace Nino\Modules\CrmDocuments {
 				$visible[] = $row + $files[$row['id']];
 			}
 
-			return $visible;
+			// What Sign says of the requests at the time of the read, for showing; and which request is the member's and waits for the signature
+			$visible = Signing::live( $appData, $visible );
+
+			return Signing::own( $appData, $visible );
 		}
 
 		/**

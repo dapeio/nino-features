@@ -612,7 +612,7 @@ check( 'the actions of the package are entered under its key, and only these', $
 check( 'the package owns three number sequences and the core the one of the clients', \Nino\Modules\Crm\Sequences::categories( $web ) === [ 'client' => 'crm', 'offer' => 'crm-documents', 'invoice' => 'crm-documents', 'credit' => 'crm-documents' ] );
 check( 'the element type of the items is entered for the screen of the values', in_array( 'crm-items', \Nino\Modules\Crm\Values::types( $web, 'values' ), true ) === true );
 check( 'the step of the deletion of a client that refuses a fixed document and the step that deletes the drafts are entered, and the test phase has its step', array_keys( \Nino\Modules\Crm\Erasure::entered( $web ) ) === [ 'fixed', 'drafts' ] && array_keys( \Nino\Modules\Crm\Wipe::entered( $web ) ) === [ 'documents' ] );
-check( 'the six kinds of the logbook are the package\'s', \Nino\Modules\CrmDocuments\Hooks::KINDS === [ 'document-finalised', 'document-released', 'document-sent', 'document-paid', 'document-reminded', 'document-signed' ] && array_filter( \Nino\Modules\CrmDocuments\Hooks::KINDS, static fn( string $kind ): bool => \Nino\Modules\Crm\Logbook::kindOf( $web, 'crm-documents', $kind ) === false ) === [] );
+check( 'the six kinds of the logbook are the package\'s', \Nino\Modules\CrmDocuments\Hooks::KINDS === [ 'document-finalised', 'document-released', 'document-sent', 'document-paid', 'document-reminded', 'document-signed' ] && \Nino\Modules\CrmDocuments\Hooks::PORTAL_KINDS === [ 'document-unreleased', 'offer-ordered', 'offer-declined', 'payment-reported', 'document-sign-declined' ] && array_filter( \Nino\Modules\CrmDocuments\Hooks::KINDS, static fn( string $kind ): bool => \Nino\Modules\Crm\Logbook::kindOf( $web, 'crm-documents', $kind ) === false ) === [] );
 check( 'the files of the books and the owner\'s links to them are shared on every host', \Nino\Modules\Crm\Hosts::shared( $web, '/.crm/pdf/1' ) === true && \Nino\Modules\Crm\Hosts::shared( $web, '/.crm/xml/1' ) === true );
 
 $keys = array_keys( \Nino\Modules\Crm\Settings::defaults( $web ) );
@@ -631,10 +631,11 @@ foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $sourc
 
 $all = implode( "\n", $source );
 
-// The portal and Members are known to the part for the portal and to nobody else: the classes that bring it are the ones that name them; Sign is known to none, and no file asks whether a class is there
-$outside = implode( "\n", array_filter( $source, static fn( string $name ): bool => preg_match( '~^(?:Release|Orders|Notify|Customer|Page|Post|Download|Start|Dock)/~', $name ) !== 1, ARRAY_FILTER_USE_KEY ) );
+// The portal and Members are known to the part for the portal and to nobody else: the classes that bring it are the ones that name them; Sign is known to Signing alone, and no file asks whether a class is there
+$outside = implode( "\n", array_filter( $source, static fn( string $name ): bool => preg_match( '~^(?:Release|Orders|Notify|Customer|Page|Post|Download|Start|Dock|Signing)/~', $name ) !== 1, ARRAY_FILTER_USE_KEY ) );
+$beside = implode( "\n", array_filter( $source, static fn( string $name ): bool => str_starts_with( $name, 'Signing/' ) === false, ARRAY_FILTER_USE_KEY ) );
 
-check( 'no file of the package but the part for the portal names the portal or Members, none names Sign, and none asks whether a class is there', preg_match( '/CrmPortal|Modules\\\\Members/', $outside ) !== 1 && preg_match( '/Modules\\\\Sign|class_exists|function_exists|method_exists/', $all ) !== 1 );
+check( 'no file of the package but the part for the portal names the portal or Members, no file but Signing names Sign, and none asks whether a class is there', preg_match( '/CrmPortal|Modules\\\\Members/', $outside ) !== 1 && preg_match( '/Modules\\\\Sign\\b/', $beside ) !== 1 && preg_match( '/class_exists|function_exists|method_exists/', $all ) !== 1 );
 check( 'no class of the package has a static field', preg_match( '/^\s*(?:public|private|protected)\s+(?:readonly\s+)?static\s+(?!function)(?!const)[^(]*\$/m', $all ) !== 1 );
 
 /**
@@ -2085,6 +2086,11 @@ $keepRows = [ docRow( $web, (int) $keepFinal['id'] ), docRow( $web, (int) $keepD
 $deletable = docBody( $web, 'crm-clients/delete-preview', [ 'id' => $keep ] );
 
 check( 'the preview names the refusal of the fixed document and says the client is not deletable', ( $deletable['preview']['counts']['fixed'] ?? null ) === 1 && ( $deletable['preview']['deletable'] ?? true ) === false && ( $deletable['preview']['reasons'][0] ?? '' ) === 'fixed' && ( $deletable['preview']['counts']['drafts'] ?? null ) === 1 );
+$blockedWords = [ 'de_DE' => (array) require dirname( __DIR__ ). '/Surface/text/de_DE.php', 'en_US' => (array) require dirname( __DIR__ ). '/Surface/text/en_US.php' ];
+
+check( 'the reason of the fixed document has its sentence in both languages, with a place for the number the preview carries: the number of the finalised documents',
+	in_array( 'fixed', $deletable['preview']['reasons'] ?? [], true ) === true && ( $deletable['preview']['counts']['fixed'] ?? 0 ) === 1
+	&& array_map( static fn( array $words ): int => substr_count( (string) ( $words['client-delete.blocked-fixed'] ?? '' ), '%s' ), $blockedWords ) === [ 'de_DE' => 1, 'en_US' => 1 ] );
 check( 'a client with a finalised document is not deleted: 409 with the code of the package, whatever is typed, and nothing is deleted - not the document, not the draft, not the file', docAnswer( $web, 'crm-clients/delete', [ 'id' => $keep, 'confirm' => $keepNumber ] ) === '409 crm_documents_client_fixed'
 	&& docRow( $web, (int) $keepFinal['id'] ) === $keepRows[0] && docRow( $web, (int) $keepDraft['id'] ) === $keepRows[1] && is_file( \Nino\Filesystem::path( $web, $keepFinal['pdf_path'] ) ) === true && \Nino\Modules\Crm\Clients::get( $web, $keep ) !== null );
 check( 'and the same press again says the same', docAnswer( $web, 'crm-clients/delete', [ 'id' => $keep, 'confirm' => $keepNumber ] ) === '409 crm_documents_client_fixed' && docAnswer( $web, 'crm-clients/delete', [ 'id' => $keep, 'confirm' => 'wrong' ] ) !== '200 -' );
@@ -2611,7 +2617,7 @@ foreach( [ 'de_DE', 'en_US' ] as $locale ) {
 
 $pdfWords = array_values( array_filter( $placed['de_DE'], static fn( string $key ): bool => str_starts_with( $key, '[[/feature/crm-documents/pdf-' ) ) );
 $mailWords = array_values( array_filter( $placed['de_DE'], static fn( string $key ): bool => str_starts_with( $key, '[[/feature/crm-documents/mail-' ) ) );
-$portalWords = array_values( array_filter( $placed['de_DE'], static fn( string $key ): bool => preg_match( '~^\[\[(/feature/crm-documents/(portal-(list|filter|category|state|offer|order|consent|pay)|card|tile|fresh|pill|tab|hold|button)/[a-z-]+|/_nino/webpage/portal/documents/(name|title|description))\]\]$~D', $key ) === 1 ) );
+$portalWords = array_values( array_filter( $placed['de_DE'], static fn( string $key ): bool => preg_match( '~^\[\[(/feature/crm-documents/(portal-(list|filter|category|state|offer|order|consent|pay|sign)|card|tile|fresh|pill|tab|hold|button)/[a-z-]+|/_nino/webpage/portal/documents/(name|title|description))\]\]$~D', $key ) === 1 ) );
 
 check( 'the 21 words of the PDF are in both languages under the key the package reads them by, and the words of the mails are the only others in the install text', $placed['de_DE'] === $placed['en_US'] && count( $pdfWords ) === 21 && array_filter( $pdfWords, static fn( string $key ): bool => preg_match( '~^\[\[/feature/crm-documents/pdf-(title|due|valid|period|vatnote|head|totals)/[a-z-]+\]\]$~D', $key ) !== 1 ) === []
 	&& count( $mailWords ) + count( $pdfWords ) + count( $portalWords ) === count( $placed['de_DE'] ) && array_filter( $mailWords, static fn( string $key ): bool => preg_match( '~^\[\[/feature/crm-documents/mail-(release|remind|order|decline|payment)/[a-z-]+\]\]$~D', $key ) !== 1 ) === [] );
@@ -2628,7 +2634,7 @@ $fragments = array_map( static fn( string $file ): string => basename( $file, '.
 
 $mails = array_map( static fn( string $file ): string => basename( $file, '.tpl' ), (array) glob( dirname( __DIR__ ). '/install/templates/mail/*.tpl' ) );
 
-check( 'the unit brings the ten fragments of the PDF, the nine markups of the mails of the portal part and the type of the items, and every fragment the package reads is one of them', count( $manifest['templates'] ) === 19 + 1 + count( (array) glob( dirname( __DIR__ ). '/install/templates/crm-documents-portal/*.tpl' ) ) && is_file( dirname( __DIR__ ). '/install/templates/page-portal-documents.tpl' ) === true && array_diff( array_map( static fn( string $name ): string => 'pdf/'. $name. '.tpl', $fragments ), $manifest['templates'] ) === []
+check( 'the unit brings the ten fragments of the PDF, the nine markups of the mails of the portal part and the type of the items, and every fragment the package reads is one of them', count( $manifest['templates'] ) === 19 + 2 + count( (array) glob( dirname( __DIR__ ). '/install/templates/crm-documents-portal/*.tpl' ) ) && is_file( dirname( __DIR__ ). '/install/templates/page-portal-documents.tpl' ) === true && is_file( dirname( __DIR__ ). '/install/templates/page-portal-signing.tpl' ) === true && array_diff( array_map( static fn( string $name ): string => 'pdf/'. $name. '.tpl', $fragments ), $manifest['templates'] ) === []
 	&& array_diff( array_map( static fn( string $name ): string => 'mail/'. $name. '.tpl', $mails ), $manifest['templates'] ) === [] && count( $mails ) === 9 && count( $fragments ) === 10 && $manifest['elementTypes'] === [ 'crm-items.php' ] && is_file( dirname( __DIR__ ). '/install/crm-items.php' ) === true
 	&& array_filter( [ 'address', 'address-line', 'line', 'line-description', 'line-break', 'line-rate', 'lines', 'lines-rate-head', 'totals', 'totals-rate' ], static fn( string $name ): bool => in_array( 'crm-documents-'. $name, $fragments, true ) === false ) === [] );
 
@@ -3609,14 +3615,16 @@ check( 'a save whose answer was lost, sent a second time after its client was sw
 
 // A file of the version before has the column and the index when the package opens it: the step of the schema
 Db::exec( $web, 'DROP INDEX documents_draft_mark' );
+Db::exec( $web, 'DROP INDEX documents_sign' );
 Db::exec( $web, 'ALTER TABLE documents DROP COLUMN draft_mark' );
 Db::exec( $web, 'UPDATE schema_versions SET version = 3 WHERE package = \'crm-documents\'' );
 $upgraded = docRequest( $markWhere );
 $columns = array_column( Db::rows( $upgraded, 'PRAGMA table_info( documents )' ), 'name' );
 $index = Db::row( $upgraded, 'SELECT sql FROM sqlite_master WHERE type = \'index\' AND name = \'documents_draft_mark\'' );
 $registered = Db::row( $upgraded, 'SELECT version FROM schema_versions WHERE package = \'crm-documents\'' );
+$signIndex = Db::row( $upgraded, 'SELECT sql FROM sqlite_master WHERE type = \'index\' AND name = \'documents_sign\'' );
 
-check( 'a file that the package made at version 3 gets the column of the mark and its index when the package opens it, and the register says 4', in_array( 'draft_mark', $columns, true ) === true && str_contains( (string) ( $index['sql'] ?? '' ), 'UNIQUE' ) === true && ( $registered['version'] ?? 0 ) === 4 );
+check( 'a file that the package made at version 3 gets the column of the mark and its index and the index of the signatures when the package opens it, and the register says 5', in_array( 'draft_mark', $columns, true ) === true && str_contains( (string) ( $index['sql'] ?? '' ), 'UNIQUE' ) === true && str_contains( (string) ( $signIndex['sql'] ?? '' ), 'sign_id' ) === true && ( $registered['version'] ?? 0 ) === 5 );
 
 $gone = docWorld( 'docs-gone' );
 $goneWeb = docRequest( $gone[1] );
@@ -3651,7 +3659,7 @@ $goneWeb = docRequest( $gone[1] );
 docSignIn( $goneWeb, 'admin@example.org' );
 ninoWarnings();
 
-check( 'the package removed: the folder is gone and the data is listed as that of a package that is not installed, with its two tables', $removed === true && \Nino\Features::get( $goneProject, 'crm-documents' ) === null && \Nino\Modules\Crm\Db::orphans( $goneWeb ) === [ [ 'package' => 'crm-documents', 'version' => 4, 'tables' => [ 'documents', 'document_lines' ], 'installed' => false ] ] );
+check( 'the package removed: the folder is gone and the data is listed as that of a package that is not installed, with its two tables', $removed === true && \Nino\Features::get( $goneProject, 'crm-documents' ) === null && \Nino\Modules\Crm\Db::orphans( $goneWeb ) === [ [ 'package' => 'crm-documents', 'version' => 5, 'tables' => [ 'documents', 'document_lines' ], 'installed' => false ] ] );
 
 $goneDelete = docPost( $goneWeb, 'crm-clients/delete', [ 'id' => $keepClient, 'confirm' => \Nino\Modules\Crm\Clients::get( $goneWeb, $keepClient )['number'] ] );
 $goneWipe = docPost( $goneWeb, 'crm/wipe', [ 'confirm' => \Nino\Modules\Crm\Wipe::word( $goneWeb ) ] );

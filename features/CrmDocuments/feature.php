@@ -63,12 +63,28 @@ return [
 				'en_US' => 'The page Documents of the CRM: list, figures, settings, a document and the editor of a draft, the tab Documents of clients and projects, and five tiles of the overview.',
 				'de_DE' => 'Die Seite Belege des CRM: Liste, Zahlen, Einstellungen, ein Beleg und der Editor eines Entwurfs, der Reiter Belege an Kunden und Projekten und fünf Kacheln der Übersicht.',
 			],
+			'crm-documents/sign' => [
+				'en_US' => 'Asks an account of the client of a contract or a privacy document for a signature through Sign, sends the link once more or takes the request back.',
+				'de_DE' => 'Fordert bei einem Konto des Kunden eines Vertrags oder einer Datenschutzerklärung die Unterschrift über Sign an, sendet den Link erneut oder zieht die Anfrage zurück.',
+			],
 			'crm-documents/restore-file' => [
 				'en_US' => 'Makes the file of a finalised document again where it is gone and writes it only if it has the stored hash; the button stands on the card of the document.',
 				'de_DE' => 'Erzeugt die Datei eines festgeschriebenen Belegs neu, wo sie fehlt, und schreibt sie nur mit dem gespeicherten Hash; der Knopf steht an der Karte des Belegs.',
 			],
 		],
 		'callbacks' => [
+			'/sign/signed' => [
+				'en_US' => 'Writes a signature of Sign on the document that asked for it, and a line of the logbook; with the portal off nothing listens.',
+				'de_DE' => 'Schreibt eine Unterschrift aus Sign auf den Beleg, der sie angefordert hat, und eine Zeile ins Logbuch; ohne Portal hört niemand zu.',
+			],
+			'/sign/declined' => [
+				'en_US' => 'Writes the decline of a signature of Sign on the document that asked for it, and a line of the logbook.',
+				'de_DE' => 'Schreibt die Ablehnung einer Unterschrift aus Sign auf den Beleg, der sie angefordert hat, und eine Zeile ins Logbuch.',
+			],
+			'/sign/page' => [
+				'en_US' => 'Draws the page of Sign as a page of the portal for the signed-in client whose account the request is for, and only when the way back leads to the portal.',
+				'de_DE' => 'Zeichnet die Seite von Sign als Seite des Portals für den angemeldeten Kunden, dessen Konto die Anfrage gilt, und nur, wenn der Rückweg ins Portal führt.',
+			],
 			'/pdf/template/uses' => [
 				'en_US' => 'Answers which templates of Pdf documents name, so that a template that a document names is not deleted.',
 				'de_DE' => 'Antwortet, welche Vorlagen aus PDF Belege nennen, damit eine Vorlage, die ein Beleg nennt, nicht gelöscht wird.',

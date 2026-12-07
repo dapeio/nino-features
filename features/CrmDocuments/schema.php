@@ -1,11 +1,12 @@
 <?php
 declare(strict_types=1);
 
-// The schema of the documents, version 4: the documents and their lines, in the file of the CRM (Db::addSchema()). Money is whole numbers: cents, thousandths of a quantity, hundredths of a percent.
+// The schema of the documents, version 5: the documents and their lines, in the file of the CRM (Db::addSchema()). Money is whole numbers: cents, thousandths of a quantity, hundredths of a percent.
 // Version 2 added pdf_locale: the language a finalised document's numbers and days are written in, kept so that its file is made again as it was. A row of version 1 has none, which is the way every document was written then
 // Version 3 added version: the number of the writes of a row, which a request that changes or deletes a draft names - a request that read an older one is refused, so that two windows do not overwrite each other's draft
 // Version 4 added draft_mark: what a save of the surface names a new draft with, so that the save whose answer was lost and that is sent a second time finds its draft and makes no second one. It is a hash of the account, the kind of document, the
 // client (or offer) and the mark the page made (Api::_key()); '' for every other document
+// Version 5 added the index documents_sign: the callbacks of Sign find the document of a request by its id (sign_id) and nothing else
 // The reference to the clients restricts: a client with a document is not deleted behind the back of the package (the core refuses the deletion while this schema is an orphan, and the package's own
 // step refuses it for a document that is fixed). A record names a document by its id as text (records.thing 'document'), with no key between the tables
 return [
@@ -62,6 +63,7 @@ return [
 		'CREATE INDEX documents_date ON documents ( date )',
 		'CREATE INDEX documents_client_released ON documents ( client_id, released )',
 		'CREATE INDEX documents_project ON documents ( project )',
+		'CREATE INDEX documents_sign ON documents ( sign_id ) WHERE sign_id <> \'\'',
 		'CREATE UNIQUE INDEX documents_draft_mark ON documents ( draft_mark ) WHERE draft_mark <> \'\'',
 		'CREATE TABLE document_lines (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -88,6 +90,9 @@ return [
 		4 => [
 			'ALTER TABLE documents ADD COLUMN draft_mark TEXT NOT NULL DEFAULT \'\'',
 			'CREATE UNIQUE INDEX documents_draft_mark ON documents ( draft_mark ) WHERE draft_mark <> \'\'',
+		],
+		5 => [
+			'CREATE INDEX documents_sign ON documents ( sign_id ) WHERE sign_id <> \'\'',
 		],
 	],
 ];

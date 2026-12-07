@@ -413,6 +413,11 @@ function dpPage( string $where, array &$web, string $who, string $uri, string $m
 			$appData['/nino/modules'][] = $module;
 
 	\Nino\Html::init( $appData );
+
+	// The words of the project that the request of the owner has as well: a document that a page renders is the one the owner made
+	if( is_file( $GLOBALS['root']. '/_admin/install/library/base/text/global.php' ) === true )
+		\Nino\Html::addFills( $appData, (array) include $GLOBALS['root']. '/_admin/install/library/base/text/global.php', '*' );
+
 	\Nino\Html::addFills( $appData, [ '[[/project/website/general/url]]' => 'example.org/club', '[[/project/company/contact/email]]' => 'owner@example.org', '[[/project/company/general/name]]' => 'The Club', '[[/project/mail/address/envelope]]' => 'club@example.org' ], '*' );
 	\Nino\Csrf::init( $appData );
 	\Nino\Auth::init( $appData );

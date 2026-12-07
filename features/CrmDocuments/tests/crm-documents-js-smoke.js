@@ -658,7 +658,7 @@ const yes = function( w ) {
 	// === A. the script
 	check( 'the script compiles and the style sheet is there', ( function() { try { new vm.Script( script, { filename : 'crm-documents.js' } ); return sheet.length > 1000; } catch( error ) { return false; } }() ) );
 	check( 'it builds no markup from data, sets no style and no handler of an attribute, and runs no text as code: no innerHTML, no style, no on-attribute, no eval', /innerHTML|insertAdjacentHTML|outerHTML|document\.write|\beval\(|new Function|\.style\b|setAttribute\( 'on|'style'\s*:/.test( script ) === false );
-	check( 'it names no portal, no signature, no panel and no host: it docks to the places the core declares', /crm-(portal|files|review|workshops|sign|members)\b|\/_admin\//.test( script.replace( /\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '' ).replace( /'[^'\n]*crm-pdf[^'\n]*'/g, '' ) ) === false );
+	check( 'it names no portal package, no panel of Sign and no host: it docks to the places the core declares', /crm-(portal|files|review|workshops|sign|members)\b|\/_admin\//.test( script.replace( /\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '' ).replace( /'[^'\n]*crm-pdf[^'\n]*'/g, '' ) ) === false );
 
 	// what the core declares for a script of a package: the names under Nino.crm, the members of the kit and of the object of a page
 	const declared = fs.readFileSync( path.join( coreDir, 'Crm.php' ), 'utf8' );
@@ -679,7 +679,7 @@ const yes = function( w ) {
 	check( 'every member of the kit the script uses is declared by the core: '+ [ ...usedKit ].filter( function( one ) { return kitMembers.has( one ) === false } ).join( ', ' ), [ ...usedKit ].every( function( one ) { return kitMembers.has( one ) } ) );
 	check( 'every member of the object of a page the script uses is declared by the core: '+ [ ...usedPage ].filter( function( one ) { return pageMembers.has( one ) === false } ).join( ', ' ), [ ...usedPage ].every( function( one ) { return pageMembers.has( one ) } ) );
 	check( 'it posts to the actions of the package, to the settings of the core and to three reads of the core, and to no other: '+ ( script.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).filter( function( name, at, list ) { return list.indexOf( name ) === at } ).join( ' ' ),
-		( script.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).filter( function( name, at, list ) { return list.indexOf( name ) === at } ).every( function( name ) { return /^'(crm-documents\/(list|get|save|remove|finalise|state|from-offer|credit|copy|project|figures|templates|remind|restore-file|release|unrelease)|crm\/settings-(get|save)|crm-clients\/get|crm-projects\/list)'$/.test( name ) } ) );
+		( script.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).filter( function( name, at, list ) { return list.indexOf( name ) === at } ).every( function( name ) { return /^'(crm-documents\/(list|get|save|remove|finalise|state|from-offer|credit|copy|project|figures|templates|remind|restore-file|release|unrelease|sign|sign-remind|sign-cancel)|crm\/settings-(get|save)|crm-clients\/get|crm-projects\/list)'$/.test( name ) } ) );
 	// The cards of the lines of a document: the grid names areas, and a cell with no area of its own is placed after the one before it, which put a price into the first column (measured at 320 and 390 px); the phone is the width
 	// of the core (759 px), not the next pixel
 	check( 'the cells of the card of the lines are each placed in the area of their name, and no rule of the sheet makes the phone one pixel wider than the core does', [ 'num', 'title', 'qty', 'unit', 'price', 'rate', 'amount' ].every( function( name ) {
@@ -862,6 +862,133 @@ const yes = function( w ) {
 	yes( released );
 	await settle();
 	check( '...taking back asks first and posts the id of the document', released.all( 'crm-documents/unrelease' ).length === 1 && released.last( 'crm-documents/unrelease' ).data.id === '3' );
+
+	// === H2. the signature on the card of a contract and of a privacy notice
+	const SIGNING = function( link ) { return { 'crm-documents' : Object.assign( {}, PDF_DATA, { portal : true, sign : { on : true, link : link } } ) } };
+	const ACCOUNTS = [ { id : 'aaaaaaaaaaaa', email : 'ann@example.org', name : 'Ann <b>', active : true }, { id : 'bbbbbbbbbbbb', email : 'bob@example.org', name : '', active : true }, { id : 'cccccccccccc', email : 'off@example.org', name : 'Off', active : false } ];
+	const signAnswers = function( id, doc, more ) {
+		return answers( Object.assign( { 'crm-documents/get' : function() { return [ 200, getBody( id, { document : Object.assign( { released : true }, doc ), accounts : ACCOUNTS, sign_days : 21 } ) ] } } , more || {} ) );
+	};
+	const signTabs = function( w ) { return inMain( w, '[role="tab"]' ).map( function( one ) { return one.dataset.tab } ) };
+	const signPrimary = function( w ) { return inMain( w, '#primary' )[0] };
+	const signMenu = function( w, key ) { return inMain( w, '.head [role="menuitem"]' ).filter( function( one ) { return textOf( one ) === texts[key] } )[0] };
+
+	const noSign = open( { hash : '#document-2', packages : PORTAL, answers : signAnswers( 2, {} ) } );
+	await settle();
+	check( 'where Sign is not on the card of a contract has no tab Signature, no button to ask for one and no entry of the menu - the portal alone does not bring them', signTabs( noSign ).indexOf( 'sign' ) === -1 && signPrimary( noSign ) === undefined && signMenu( noSign, 'doc.menu-sign' ) === undefined );
+
+	const signOff = open( { hash : '#document-2', packages : { 'crm-documents' : Object.assign( {}, PDF_DATA, { portal : true, sign : { on : false, link : true } } ) }, answers : signAnswers( 2, {} ) } );
+	await settle();
+	check( '...nor where the page data say Sign is off, whatever the owner may do with a link', signTabs( signOff ).indexOf( 'sign' ) === -1 && signPrimary( signOff ) === undefined && signMenu( signOff, 'doc.menu-sign' ) === undefined );
+
+	const signAsking = open( { hash : '#document-2', packages : SIGNING( false ), answers : signAnswers( 2, {}, { 'crm-documents/sign' : function() { return [ 200, { document : full( 2, { released : true, sign_state : 'requested' } ), mailed : true } ] } } ) } );
+	await settle();
+	check( 'where Sign is on a released contract has the tab Signature after its text, the button Ask for a signature as its first step and the same in its menu - and an invoice has none of it', signTabs( signAsking ).join() === 'document,sign,notes,history' && signPrimary( signAsking ) !== undefined && signPrimary( signAsking ).dataset.action === 'sign' && textOf( signPrimary( signAsking ) ) === texts['doc.primary-sign'] && signMenu( signAsking, 'doc.menu-sign' ) !== undefined && signMenu( signAsking, 'doc.menu-sign-remind' ) === undefined && signMenu( signAsking, 'doc.menu-sign-cancel' ) === undefined );
+	const signInvoiceCard = open( { hash : '#document-6', packages : SIGNING( true ) } );
+	await settle();
+	check( '...an invoice has no tab Signature, and a contract that is not released has the menu entry and no main button', signTabs( signInvoiceCard ).indexOf( 'sign' ) === -1 && signPrimary( signInvoiceCard ) !== undefined && signPrimary( signInvoiceCard ).dataset.action !== 'sign' && signMenu( signInvoiceCard, 'doc.menu-sign' ) === undefined );
+	const signUnreleased = open( { hash : '#document-2', packages : SIGNING( false ), answers : signAnswers( 2, { released : false } ) } );
+	await settle();
+	check( '...a contract that is not released has the entry of the menu and no main button', signPrimary( signUnreleased ) === undefined && signMenu( signUnreleased, 'doc.menu-sign' ) !== undefined );
+
+	click( signAsking, signPrimary( signAsking ) );
+	await settle();
+	const signAskBox = signAsking.dialogs[signAsking.dialogs.length - 1];
+	check( 'the main button asks which account and for how many days: the accounts that are on, by their names as text and by their addresses, the days of the setting - and the box for a link without a mail is not there for an owner who may not manage signatures, whose dialog says why', signAsking.dialogs.length === 1
+		&& all( signAskBox, 'option' ).map( function( one ) { return one.value } ).join() === 'aaaaaaaaaaaa,bbbbbbbbbbbb' && all( signAskBox, 'option' ).map( textOf ).join() === 'Ann <b> <ann@example.org>,bob@example.org' && all( signAskBox, 'b' ).length === 0
+		&& all( signAskBox, 'input' ).filter( function( one ) { return one.type === 'number' } )[0].value === '21' && all( signAskBox, 'input' ).filter( function( one ) { return one.type === 'checkbox' } ).length === 0 && hasText( signAskBox, texts['doc.sign-noperm'] ) );
+	yes( signAsking );
+	await settle();
+	const signAskPost = signAsking.last( 'crm-documents/sign' );
+	check( '...the post names the document, the first account, the days and the mail - which is the only way for that owner - and the card is read a second time with the toast of the mail', signAskPost !== undefined && signAskPost.data.id === '2' && signAskPost.data.account === 'aaaaaaaaaaaa' && String( signAskPost.data.days ) === '21' && signAskPost.data.notify !== false && signAskPost.data.notify !== 'false' && hasText( signAsking.toast, texts['doc.sign-asked'] ) );
+
+	const signLinking = open( { hash : '#document-2', packages : SIGNING( true ), answers : signAnswers( 2, {}, { 'crm-documents/sign' : function() { return [ 200, { document : full( 2, { released : true, sign_state : 'requested' } ), mailed : false, link : 'https://example.org/.sign?t=SECRET-LINK' } ] } } ) } );
+	await settle();
+	click( signLinking, signPrimary( signLinking ) );
+	await settle();
+	const signLinkBox = signLinking.dialogs[signLinking.dialogs.length - 1];
+	const signMailBox = all( signLinkBox, 'input' ).filter( function( one ) { return one.type === 'checkbox' } )[0];
+	check( 'an owner who may manage signatures has the box of the mail, ticked, and the sentence of the dialog speaks of it', signMailBox !== undefined && signMailBox.checked === true && hasText( signLinkBox, texts['doc.sign-ask-text'] ) );
+	signMailBox.checked = false;
+	yes( signLinking );
+	await settle();
+	check( '...without the tick the post says so, the link is shown once in a dialog of its own - as a value, not as markup - and the toast says that no mail was sent', [ false, 'false', 0, '0' ].includes( signLinking.last( 'crm-documents/sign' ).data.notify ) && signLinking.dialogs.length === 2 && all( signLinking.dialogs[1], 'input' ).some( function( one ) { return one.value === 'https://example.org/.sign?t=SECRET-LINK' } ) && hasText( signLinking.dialogs[1], texts['shown.text-sign'] ) && hasText( signLinking.toast, texts['doc.sign-asked-quiet'] ) );
+
+	const signNoAccount = open( { hash : '#document-2', packages : SIGNING( true ), answers : answers( { 'crm-documents/get' : function() { return [ 200, getBody( 2, { document : { released : true }, accounts : [ ACCOUNTS[2] ], sign_days : 14 } ) ] } } ) } );
+	await settle();
+	click( signNoAccount, signPrimary( signNoAccount ) );
+	await settle();
+	check( 'a client without an account that is on is told so and is asked nothing: no dialog, no post', signNoAccount.dialogs.length === 0 && signNoAccount.all( 'crm-documents/sign' ).length === 0 && hasText( signNoAccount.toast, texts['doc.sign-no-account'] ) );
+
+	const signWaiting = open( { hash : '#document-2', packages : SIGNING( true ), answers : signAnswers( 2, { sign_state : 'viewed' }, { 'crm-documents/sign-remind' : function() { return [ 200, { document : full( 2, { released : true, sign_state : 'requested' } ) } ] }, 'crm-documents/sign-cancel' : function() { return [ 200, { document : full( 2, { released : true, sign_state : 'cancelled' } ) } ] } } ) } );
+	await settle();
+	check( 'a request that was looked at has no button to ask a second time: the main button is gone, the menu has Remind and Take back and not Ask, and the tab says where the request stands', signPrimary( signWaiting ) === undefined && signMenu( signWaiting, 'doc.menu-sign-remind' ) !== undefined && signMenu( signWaiting, 'doc.menu-sign-cancel' ) !== undefined && signMenu( signWaiting, 'doc.menu-sign' ) === undefined );
+	click( signWaiting, inMain( signWaiting, '[role="tab"]' ).filter( function( one ) { return one.dataset.tab === 'sign' } )[0] );
+	await settle();
+	check( '...the tab shows the state in words and the buttons Remind and Take back and no button to ask', hasText( inMain( signWaiting, '#sign-state' )[0], texts['doc.sign-state-viewed'] ) && inMain( signWaiting, '#sign-remind' ).length === 1 && inMain( signWaiting, '#sign-cancel' ).length === 1 && inMain( signWaiting, '#sign-ask' ).length === 0 );
+	click( signWaiting, inMain( signWaiting, '#sign-remind' )[0] );
+	await settle();
+	yes( signWaiting );
+	await settle();
+	check( '...Remind posts the id of the document with the mail ticked, and says it in the toast', signWaiting.all( 'crm-documents/sign-remind' ).length === 1 && signWaiting.last( 'crm-documents/sign-remind' ).data.id === '2' && [ true, 'true', 1, '1' ].includes( signWaiting.last( 'crm-documents/sign-remind' ).data.notify ) && hasText( signWaiting.toast, texts['doc.sign-reminded'] ) );
+	click( signWaiting, inMain( signWaiting, '[role="tab"]' ).filter( function( one ) { return one.dataset.tab === 'sign' } )[0] );
+	await settle();
+	click( signWaiting, inMain( signWaiting, '#sign-cancel' )[0] );
+	await settle();
+	check( '...Take back asks first, as a question that can be refused', signWaiting.dialogs.length === 2 && hasText( signWaiting.dialogs[1], texts['doc.sign-cancel-text'] ) && signWaiting.all( 'crm-documents/sign-cancel' ).length === 0 );
+	yes( signWaiting );
+	await settle();
+	check( '...and posts the id of the document', signWaiting.all( 'crm-documents/sign-cancel' ).length === 1 && signWaiting.last( 'crm-documents/sign-cancel' ).data.id === '2' && hasText( signWaiting.toast, texts['doc.sign-cancelled'] ) );
+
+	click( signWaiting, inMain( signWaiting, '[role="tab"]' ).filter( function( one ) { return one.dataset.tab === 'sign' } )[0] );
+	await settle();
+	click( signWaiting, inMain( signWaiting, '#sign-cancel' )[0] );
+	await settle();
+	const askedBack = signWaiting.dialogs[signWaiting.dialogs.length - 1];
+	const noButton = all( askedBack, 'button' ).filter( function( one ) { return all( askedBack, '.btn.danger' ).includes( one ) === false } )[0];
+	click( signWaiting, noButton );
+	await settle();
+	check( '...and a no to that question posts nothing', signWaiting.all( 'crm-documents/sign-cancel' ).length === 1 );
+
+	const signRenew = open( { hash : '#document-2', packages : SIGNING( true ), answers : signAnswers( 2, { sign_state : 'expired' }, { 'crm-documents/sign-remind' : function() { return [ 200, { document : full( 2, { released : true, sign_state : 'requested' } ), link : 'https://example.org/.sign?t=NEW-LINK' } ] } } ) } );
+	await settle();
+	click( signRenew, signMenu( signRenew, 'doc.menu-sign-remind' ) );
+	await settle();
+	const renewBox = all( signRenew.dialogs[0], 'input' ).filter( function( one ) { return one.type === 'checkbox' } )[0];
+	renewBox.checked = false;
+	yes( signRenew );
+	await settle();
+	check( 'a link that ran out is renewed from the menu: without the tick the post says no mail, and the new link is shown once, with the toast of the renewal', [ false, 'false', 0, '0' ].includes( signRenew.last( 'crm-documents/sign-remind' ).data.notify ) && signRenew.dialogs.length === 2 && all( signRenew.dialogs[1], 'input' ).some( function( one ) { return one.value === 'https://example.org/.sign?t=NEW-LINK' } ) && hasText( signRenew.toast, texts['doc.sign-reminded-quiet'] ) );
+
+	const signRefused = open( { hash : '#document-2', packages : SIGNING( false ), answers : signAnswers( 2, {}, { 'crm-documents/sign' : function() { return [ 409, { error : 'x', code : 'crm_documents_pending' } ] } } ) } );
+	await settle();
+	click( signRefused, signPrimary( signRefused ) );
+	await settle();
+	yes( signRefused );
+	await settle();
+	check( 'a request the server refuses is said with the sentence of its code, and the card stays', hasText( signRefused.toast, texts['error.crm_documents_pending'] ) && signTabs( signRefused ).indexOf( 'sign' ) > -1 );
+
+	const signedCard = open( { hash : '#document-2', packages : SIGNING( true ), answers : signAnswers( 2, { state : 'signed', sign_state : 'signed', signed_at : '2026-11-20T09:00:00Z', sign_signed_url : '/.sign/pdf?r=abc&kind=signed', sign_shown_url : '/.sign/pdf?r=abc&kind=shown' } ) } );
+	await settle();
+	click( signedCard, inMain( signedCard, '[role="tab"]' ).filter( function( one ) { return one.dataset.tab === 'sign' } )[0] );
+	await settle();
+	check( 'a signed document has the day it was signed and the two files of Sign, and no button of the request', hasText( inMain( signedCard, '#sign-state' )[0], texts['doc.sign-state-signed'] ) && hasText( inMain( signedCard, '#sign-state' )[0], '20.11.2026' ) && inMain( signedCard, 'a' ).filter( function( one ) { return one.getAttribute( 'href' ) === '/.sign/pdf?r=abc&kind=signed' && textOf( one ) === texts['doc.sign-signed-pdf'] } ).length === 1 && inMain( signedCard, 'a' ).some( function( one ) { return textOf( one ) === texts['doc.sign-shown-pdf'] } ) && inMain( signedCard, '#sign-ask' ).length === 0 && inMain( signedCard, '#sign-remind' ).length === 0 );
+	const signedBare = open( { hash : '#document-2', packages : SIGNING( false ), answers : signAnswers( 2, { state : 'signed', sign_state : 'signed', signed_at : '2026-11-20T09:00:00Z', sign_signed_url : '', sign_shown_url : '' } ) } );
+	await settle();
+	click( signedBare, inMain( signedBare, '[role="tab"]' ).filter( function( one ) { return one.dataset.tab === 'sign' } )[0] );
+	await settle();
+	check( '...and without the files - the server gives them to an owner who may manage Sign - no link to a file', inMain( signedBare, 'a' ).every( function( one ) { return textOf( one ) !== texts['doc.sign-signed-pdf'] && textOf( one ) !== texts['doc.sign-shown-pdf'] } ) );
+	const signHistory = open( { hash : '#document-2', packages : SIGNING( true ), answers : signAnswers( 2, { state : 'signed', sign_state : 'signed', signed_at : '2026-11-20T09:00:00Z' } ) } );
+	await settle();
+	click( signHistory, inMain( signHistory, '[role="tab"]' ).filter( function( one ) { return one.dataset.tab === 'history' } )[0] );
+	await settle();
+	check( 'the history of a signed document says when it was signed', hasText( signHistory.main, texts['doc.history-signed'] ) && hasText( signHistory.main, '20.11.2026' ) );
+
+	const signNeeded = open( { hash : '#overview', packages : SIGNING( true ), answers : answers( { 'crm/overview' : function() { return [ 200, { summary : { clients : 3 }, needs : [ { kind : 'sign', id : 2, client_id : 1, client_title : 'Nordlicht <i>Records</i>', number : '', title : 'Vertrag zum Angebot', sign_state : 'viewed', date : '2026-11-20' }, { kind : 'sign', id : 4, client_id : 2, client_title : 'Tom Weiss', number : 'D-1', title : 'Datenschutz', sign_state : 'expired', date : '2026-11-21' } ], packages : { 'crm-documents' : { summary : SUMMARY, recent : DOCS.slice( 0, 3 ), currency : '€' } } } ] } } ) } );
+	await settle();
+	const signNeedLines = inMain( signNeeded, 'li' ).filter( function( one ) { return one.dataset.document !== undefined } );
+	check( 'what waits for the owner in a request of a signature is a line of the overview: the document with its client as a link to its card, and what is the matter - the customer looked and did not sign, or the time ran out - the names as text', signNeedLines.length === 2 && signNeedLines[0].dataset.document === '2' && hasText( signNeedLines[0], texts['doc.need-sign-viewed'] ) && hasText( signNeedLines[0], 'Nordlicht <i>Records</i>' ) && inMain( signNeeded, 'li i' ).length === 0 && hasText( signNeedLines[1], texts['doc.need-sign-expired'] ) && hasText( signNeedLines[1], 'D-1' )
+		&& all( signNeedLines[0], 'a' )[0].getAttribute( 'href' ) === '#document-2' );
 
 	// the choice and the steps it runs
 	const picks = inMain( w, 'input[data-pick]' );
@@ -1943,7 +2070,7 @@ const yes = function( w ) {
 
 	// === G. both languages, no raw key, nothing typed is markup
 	const used = new Set( ( script.match( /'(doc\.[a-z0-9_-]+)'/g ) || [] ).map( function( one ) { return one.slice( 1, -1 ) } ) );
-	const prefixes = [ 'doc.chip-', 'doc.new-', 'doc.primary-', 'doc.setting-', 'doc.settings-', 'doc.tab-', 'doc.unitcode-', 'doc.vat-', 'doc.view-' ];
+	const prefixes = [ 'doc.chip-', 'doc.new-', 'doc.primary-', 'doc.sign-state-', 'doc.setting-', 'doc.settings-', 'doc.tab-', 'doc.unitcode-', 'doc.vat-', 'doc.view-' ];
 	const ownDe = Object.keys( own.de_DE ).filter( function( key ) { return key.startsWith( 'doc.' ) } );
 	const ownEn = Object.keys( own.en_US ).filter( function( key ) { return key.startsWith( 'doc.' ) } );
 

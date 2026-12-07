@@ -24,6 +24,7 @@ namespace Nino\Modules {
 	use Nino\Modules\CrmDocuments\Preview;
 	use Nino\Modules\CrmDocuments\Render;
 	use Nino\Modules\CrmDocuments\Rules;
+	use Nino\Modules\CrmDocuments\Signing;
 	use Nino\Modules\CrmDocuments\Status;
 	use Nino\Modules\CrmDocuments\Templates;
 	use Nino\Modules\CrmDocuments\XRechnung;
@@ -37,7 +38,7 @@ namespace Nino\Modules {
 	 *											The package docks to the core the way every package does (see Crm): its tables are a schema of its own in the database of the core, its numbers are three sequences of the core, its
 	 *											settings are keys of the settings of the core, its actions are entered at the endpoint, what it holds of a client enters the deletion of the client and the test phase, and the lines of its
 	 *											status are lines of the status of the core. What it needs of the feature Pdf is the one it asks - the templates, the inputs, the render - and what it answers when Pdf asks it - which
-	 *											templates a document names, and which tokens a template may use. The package knows no Sign: the request for a signature is the package that brings it, which enters itself here and is asked by nobody in this one. The portal it knows where crm-portal is on
+	 *											templates a document names, and which tokens a template may use. Where Sign is on - and the portal - a contract or a privacy document asks an account of its client for a signature (Signing: the three actions, what Sign tells, the hold of the deletion and the step of the test phase). The portal it knows where crm-portal is on
 	 *											(see Release, Orders, Notify, and for the customer Dock, Page, Post, Download and Customer: the page /portal/documents with its script and style): the release of a document to the accounts of its client with the mail that tells them, the reminder to pay by mail, and what a customer does with a released document - orders an offer, declines it, reports a payment. Without the
 	 *											portal the three actions of the owner answer 409 crm_documents_portal_off and everything else is as it is: the draft, the PDF, the export.
 	 *
@@ -92,6 +93,7 @@ namespace Nino\Modules {
 				\Nino\Modules\Crm\Mail::addWords( $appData, Notify::WORDS, [ 'package' => self::KEY ] );
 				Dock::enter( $appData );
 				Dock::routes( $appData );
+				Signing::register( $appData );
 			}
 
 			// The page of the customers' documents is drawn by a shortcode of the package, whether the portal is on or not (its route is the project's, which keeps it when the portal is switched off or removed): where the portal is not on the route answers as a page that is not there
@@ -151,7 +153,7 @@ namespace Nino\Modules {
 		 */
 		public static function pageData( array &$appData ): array {
 
-			return [ 'base' => \Nino\Filesystem::getDir( $appData ), 'portal' => Crm::featureOn( $appData, 'crm-portal' ), 'pdf' => [ 'on' => Crm::featureOn( $appData, 'pdf' ), 'allowed' => \Nino\Auth::checkPermission( $appData, '/_admin/pdf/manage' ) ], 'export' => [ 'zip' => Export::zipAvailable(), 'limit' => Export::MAX_FILES ] ];
+			return [ 'base' => \Nino\Filesystem::getDir( $appData ), 'portal' => Crm::featureOn( $appData, 'crm-portal' ), 'sign' => [ 'on' => Crm::featureOn( $appData, 'sign' ), 'link' => \Nino\Auth::checkPermission( $appData, Signing::PERM ) ], 'pdf' => [ 'on' => Crm::featureOn( $appData, 'pdf' ), 'allowed' => \Nino\Auth::checkPermission( $appData, '/_admin/pdf/manage' ) ], 'export' => [ 'zip' => Export::zipAvailable(), 'limit' => Export::MAX_FILES ] ];
 		}
 
 		/**
@@ -163,7 +165,7 @@ namespace Nino\Modules {
 		 */
 		private static function schema( array &$appData ): bool {
 
-			return Db::addSchema( $appData, [ 'package' => self::KEY, 'version' => 4, 'tables' => [ 'documents', 'document_lines' ], 'file' => __DIR__. '/schema.php' ] );
+			return Db::addSchema( $appData, [ 'package' => self::KEY, 'version' => 5, 'tables' => [ 'documents', 'document_lines' ], 'file' => __DIR__. '/schema.php' ] );
 		}
 	}
 }

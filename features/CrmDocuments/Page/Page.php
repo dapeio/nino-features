@@ -37,6 +37,9 @@ namespace Nino\Modules\CrmDocuments {
 			'reason'    => [ 'error', 'circle-alert', 'alert' ],
 		];
 
+		/**	What Sign told on the way back: state => tone and icon of the note	*/
+		private const array SIGNED = [ 'signed' => [ 'success', 'circle-check' ], 'declined' => [ 'success', 'circle-check' ] ];
+
 		/**	The tone of the pill of a state of the customer's view	*/
 		public const array TONES = [ 'open' => 'warning', 'accepted' => 'success', 'declined' => 'muted', 'paid' => 'success', 'expired' => 'muted', 'overdue' => 'error', 'signed' => 'success' ];
 
@@ -140,6 +143,7 @@ namespace Nino\Modules\CrmDocuments {
 			$named = Customer::id( Chrome::query( $appData, 'document' ) );
 			$state = Chrome::query( $appData, 'state' );
 			$state = isset( self::STATES[$state] ) === true ? $state : '';
+			$back = self::signReturn( $appData, $documents );
 			$asked = $project !== '' ? $project : Chrome::query( $appData, 'project' );
 			$projects = [];
 			$kinds = [];
@@ -153,7 +157,7 @@ namespace Nino\Modules\CrmDocuments {
 			foreach( self::arrange( $documents ) as $document ) {
 
 				$hidden = $asked !== '' && $document['project'] !== $asked;
-				$mine = $named === $document['id'];
+				$mine = $named === $document['id'] || ( $back['id'] !== '' && $back['id'] === $document['sign_id'] );
 				$note = $mine === true && $state !== '' ? self::note( $appData, $state, $document['id'] ) : '';
 				$noted = $noted === true || $note !== '';
 				$rows .= self::row( $appData, $client, $document, $records[(string) $document['id']] ?? [], $hidden, $mine, $note, $english, $project === '' );
@@ -175,7 +179,7 @@ namespace Nino\Modules\CrmDocuments {
 
 			return View::draw( $appData, 'documents', [
 				'[[classes]]' => '',
-				'[[state]]'   => $state !== '' && $noted === false ? self::note( $appData, $state, 0 ) : '',
+				'[[state]]'   => ( $state !== '' && $noted === false ? self::note( $appData, $state, 0 ) : '' ). ( $back['state'] === '' ? '' : View::draw( $appData, 'sign-note', [ '[[state]]' => $back['state'], '[[tone]]' => self::SIGNED[$back['state']][0], '[[icon]]' => View::icon( $appData, self::SIGNED[$back['state']][1] ), '[[text]]' => View::text( $appData, Notify::WORDS. 'portal-sign/state-'. $back['state'] ) ], [], self::DIRECTORY ) ),
 				'[[privacy]]' => '',
 				'[[filter]]'  => $project === '' ? self::filter( $appData, array_keys( $kinds ), $due, $projects, $asked ) : '',
 				'[[count]]'   => $count,
@@ -200,11 +204,11 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	Whether a document asks something of the customer: an offer to answer, an invoice to pay
+		 *	Whether a document asks something of the customer: an offer to answer, an invoice to pay, a document to sign
 		 */
 		public static function needsAction( array $document ): bool {
 
-			return Orders::orderable( $document ) === true || ( $document['category'] === 'invoice' && in_array( self::stateOf( $document ), [ 'open', 'overdue' ], true ) === true );
+			return ( $document['sign_waiting'] ?? '' ) !== '' || Orders::orderable( $document ) === true || ( $document['category'] === 'invoice' && in_array( self::stateOf( $document ), [ 'open', 'overdue' ], true ) === true );
 		}
 
 		/**
@@ -253,6 +257,25 @@ namespace Nino\Modules\CrmDocuments {
 					$found[(string) $record['thing_id']][$record['kind']] ??= $record;
 
 			return $found;
+		}
+
+		/**
+		 *	What Sign said when it sent the member back to the list (?sign=<request>&sign-state=signed|declined): the state, where the request is that of a document of this list that is the request of the signed-in member, and a word the page does not use is no state
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$documents		As Customer::visible() has them
+		 *
+		 *	@return 	array											state ('' for none), id ('' for none)
+		 */
+		public static function signReturn( array &$appData, array $documents ): array {
+
+			$state = Chrome::query( $appData, 'sign-state' );
+			$id = Chrome::query( $appData, 'sign' );
+
+			if( isset( self::SIGNED[$state] ) === false || preg_match( Signing::ID, $id ) !== 1 || array_filter( $documents, static fn( array $document ): bool => $document['sign_id'] === $id && ( $document['sign_mine'] ?? false ) === true ) === [] )
+				return [ 'state' => '', 'id' => '' ];
+
+			return [ 'state' => $state, 'id' => $id ];
 		}
 
 		private static function note( array &$appData, string $state, int $id ): string {
@@ -306,6 +329,14 @@ namespace Nino\Modules\CrmDocuments {
 
 			if( $document['xml'] === true )
 				$links .= View::draw( $appData, 'document-xml', [ '[[href]]' => View::esc( Host::href( $appData, Download::XML. $id ) ), '[[number]]' => $number ], [], self::DIRECTORY );
+
+			// The page of Sign for the request that waits, or the signed file of a document that was signed
+			$request = (string) ( $document['sign_waiting'] ?? '' );
+
+			if( $request !== '' && Signing::href( $appData, $request ) !== '' )
+				$links .= View::draw( $appData, 'document-sign', [ '[[href]]' => View::esc( Signing::href( $appData, $request ) ), '[[number]]' => $number ], [], self::DIRECTORY );
+			elseif( ( $document['sign_mine'] ?? false ) === true && $document['state'] === 'signed' && $document['sign_state'] === 'signed' && \Nino\Modules\Crm::featureOn( $appData, 'sign' ) === true )
+				$links .= View::draw( $appData, 'document-signed', [ '[[href]]' => View::esc( Host::href( $appData, '/.sign/pdf?r='. $document['sign_id']. '&kind=signed' ) ), '[[number]]' => $number ], [], self::DIRECTORY );
 
 			$body = '';
 			$word = '';

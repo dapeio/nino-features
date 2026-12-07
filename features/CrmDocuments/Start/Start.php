@@ -46,11 +46,12 @@ namespace Nino\Modules\CrmDocuments {
 
 		private static function row( array &$appData, array $document, bool $fresh ): array {
 
-			$word = $document['category'] === 'offer' ? 'card/row-offer' : ( Page::stateOf( $document ) === 'overdue' ? 'card/row-overdue' : 'card/row-invoice' );
+			$sign = (string) ( $document['sign_waiting'] ?? '' );
+			$word = $sign !== '' ? 'card/row-sign' : ( $document['category'] === 'offer' ? 'card/row-offer' : ( Page::stateOf( $document ) === 'overdue' ? 'card/row-overdue' : 'card/row-invoice' ) );
 
 			return [
 				'title'     => $document['title'] !== '' ? $document['title'] : ( $document['number'] !== '' ? $document['number'] : View::plain( $appData, Notify::WORDS. 'portal-category/'. $document['category'] ) ),
-				'href'      => View::address( $appData, Page::URI, '?document='. $document['id']. '#document-'. $document['id'] ),
+				'href'      => $sign !== '' ? Signing::href( $appData, $sign ) : View::address( $appData, Page::URI, '?document='. $document['id']. '#document-'. $document['id'] ),
 				'meta'      => '',
 				'extra'     => View::plain( $appData, Notify::WORDS. $word ),
 				'pill'      => '',

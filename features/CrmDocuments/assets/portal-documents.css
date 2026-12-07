@@ -623,3 +623,38 @@
 .crm-documents--empty {
 	margin-bottom: 0;
 }
+
+/*	The request of a signature: its buttons in a row of a document and the note of what Sign said on the way back	*/
+.crm-documents__sign,
+.crm-documents__signed {
+	flex: none;
+	max-width: 100%;
+}
+
+.crm-sign__state {
+	min-width: 0;
+}
+
+/*	The frame of the page of Sign inside the portal: the same title and area as the pages of the portal itself (CrmPortal)	*/
+.crm-head {
+	margin: 0 0 var(--crm-5);
+}
+
+.crm-head__title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-2) var(--crm-3);
+	margin: 0;
+	color: var(--crm-ink);
+	font-size: var(--crm-text-xxl);
+	font-weight: 700;
+	letter-spacing: -.02em;
+	line-height: 1.2;
+	overflow-wrap: anywhere;
+}
+
+.crm-area {
+	display: grid;
+	gap: var(--crm-4);
+}

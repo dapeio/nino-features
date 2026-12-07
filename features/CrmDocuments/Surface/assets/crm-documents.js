@@ -10,7 +10,11 @@
  *						Where the portal is on (the page data say so: portal) a finalised document is released to the accounts of its client, with the mail that tells them, a sentence of the owner and - for an invoice of a project -
  *						the download of the files of the project, and the release is taken back (crm-documents/release and unrelease); the payment reminder goes out by mail (crm-documents/remind with notify), and the card of a
  *						document says what the customers did with it - the order, the decline with its reason, the report of a payment - and when it was released. Without the portal none of it is drawn and the script is
- *						as it was. The order, the decline and the report of a payment are made in the portal, never here. The signature is not here: this script knows no signature.
+ *						as it was. The order, the decline and the report of a payment are made in the portal, never here.
+ *
+ *						Where the page data also say that signatures are on (sign.on), a contract and a privacy notice have the tab Signature: the request of a signature from an account of the client with the days the link is good for, the
+ *						link sent once more, the request taken back, and - for the owner whom the page data allow it (sign.link) - the link shown and not mailed (crm-documents/sign, sign-remind and sign-cancel). What the owner has to look at
+ *						- a request that was seen and not signed, a link that ran out - is a line of the overview. The signing itself is made on the page of the signature, never here.
  *
  *						The sums of a draft are made here with the rules of the server (Money.php): cents, thousandths and hundredths of a percent, every rounding half away from zero, in integers (BigInt, since a product can pass
  *						2^53). tests/money-cases.json and the answers of the server in tests/fixtures/server-sums.json are run against both. What is typed is read with the rules of the server as well - 1.234,56, 1234,56 and 1234.56
@@ -32,6 +36,9 @@
 	// The kinds of document a new one can be of, in the order of the menu: the contract hangs on an offer, so a client's own menu has none
 	const NEW_KINDS = [ 'invoice', 'offer', 'contract', 'privacy', 'information' ];
 	const PLAIN = [ 'contract', 'privacy', 'information' ];
+	// The kinds that are signed, and the states of a request that waits for the signature
+	const SIGNABLE = [ 'contract', 'privacy' ];
+	const WAITING = [ 'requested', 'viewed' ];
 	const REFERENCING = [ 'invoice', 'credit' ];
 	const UNIT_CODES = [ 'H87', 'HUR', 'MIN', 'DAY', 'WEE', 'MON', 'LS', 'C62', 'KMT' ];
 	const AUTOSAVE_MS = 800;
@@ -1348,18 +1355,26 @@
 		if( doc.category === 'offer' && [ 'sent', 'accepted' ].includes( doc.state ) === true )
 			return { action : 'invoice' };
 
+		// A released contract or privacy notice that waits for no signature is asked for one
+		if( signable( doc ) === true && [ 'open', 'sent' ].includes( doc.state ) === true && doc.released === true && WAITING.includes( doc.sign_state ) === false )
+			return { action : 'sign' };
+
 		return null;
 	};
 
 	/**
-	 *	The tabs of the card of a document: the lines of a document that has them, the text of the others, the notes and the history
+	 *	The tabs of the card of a document: the lines of a document that has them, the text of the others, the signature of a contract and of a privacy notice where signatures are on, the notes and the history
 	 *
 	 *	@param		{Object}	doc
 	 *
 	 *	@return		{Array}
 	 */
 	const tabsOf = function( doc ) {
-		return isPlain( doc ) === false ? [ 'lines', 'notes', 'history' ] : [ 'document', 'notes', 'history' ];
+
+		if( isPlain( doc ) === false )
+			return [ 'lines', 'notes', 'history' ];
+
+		return signable( doc ) === true ? [ 'document', 'sign', 'notes', 'history' ] : [ 'document', 'notes', 'history' ];
 	};
 
 	/**
@@ -1607,6 +1622,181 @@
 	};
 
 	/**
+	 *	Whether signatures are on: the portal is on, and so is Sign (the page data say so: sign.on)
+	 *
+	 *	@return		{boolean}
+	 */
+	const signingOn = function() {
+
+		const data = kit.data( KEY );
+
+		return portalOn() === true && data.sign !== undefined && data.sign !== null && data.sign.on === true;
+	};
+
+	/**
+	 *	@param		{Object}	doc
+	 *
+	 *	@return		{boolean}									Whether a signature can be asked for the document: a contract or a privacy notice, where signatures are on
+	 */
+	const signable = function( doc ) {
+		return SIGNABLE.includes( doc.category ) === true && signingOn() === true;
+	};
+
+	/**
+	 *	Whether the owner may have a link shown and not mailed: a link that is shown signs as the account of the customer, so the page data give it to the owners who may manage signatures only (sign.link)
+	 *
+	 *	@return		{boolean}
+	 */
+	const mayLink = function() {
+
+		const data = kit.data( KEY );
+
+		return signingOn() === true && data.sign.link === true;
+	};
+
+	/**
+	 *	The box of a link that may be shown and not mailed
+	 *
+	 *	@return		{Array}										The fields of a dialog: the box, or none
+	 */
+	const quietField = function() {
+		return mayLink() === true ? [ { name : 'notify', label : kit.t( 'doc.sign-notify' ), type : 'checkbox', value : true } ] : [];
+	};
+
+	/**
+	 *	The sentence of a dialog: its own where there is a box, and where there is none the sentence without the word of the box and the one that says why the link goes by mail only
+	 *
+	 *	@param		{string}	key									The key of the sentence
+	 *	@param		{string}	plain								The key of the sentence without the word of the box
+	 *
+	 *	@return		{string}
+	 */
+	const quietText = function( key, plain ) {
+		return mayLink() === true ? kit.t( key ) : kit.t( plain )+ ' '+ kit.t( 'doc.sign-noperm' );
+	};
+
+	/**
+	 *	Ask which account is asked for the signature, and for how long, then ask
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{void}
+	 */
+	const askSignature = function( inner, view ) {
+
+		const accounts = ( Array.isArray( view.accounts ) === true ? view.accounts : [] ).filter( function( account ) { return account.active === true } );
+
+		if( accounts.length === 0 ) {
+			kit.toast( kit.t( 'doc.sign-no-account' ), true );
+			return;
+		}
+
+		kit.dialog( { title : kit.t( 'doc.sign-ask-title' ), text : quietText( 'doc.sign-ask-text', 'doc.sign-ask-text-plain' ), yes : kit.t( 'doc.sign-ask' ), fields : [
+			{ name : 'account', label : kit.t( 'doc.sign-account' ), options : accounts.map( function( account ) { return { value : account.id, label : account.name !== '' ? account.name+ ' <'+ account.email+ '>' : account.email } } ), value : accounts[0].id },
+			{ name : 'days', label : kit.t( 'doc.sign-days' ), type : 'number', value : String( view.sign_days ), min : '1', max : '90' },
+		].concat( quietField() ) } ).then( function( values ) {
+
+			if( values === null || inner.alive() !== true )
+				return;
+
+			move( inner, view, 'crm-documents/sign', { account : values.account, days : values.days, notify : values.notify !== false }, 'doc.error-sign', function( body ) {
+
+				if( typeof body.link === 'string' ) {
+					kit.showLink( 'sign', body.link );
+					return kit.t( 'doc.sign-asked-quiet' );
+				}
+
+				return kit.t( body.mailed === true ? 'doc.sign-asked' : 'doc.sign-asked-unmailed' );
+			} );
+		} );
+	};
+
+	/**
+	 *	The link of a signature request, sent once more with a new token: the old link is dead. The box says whether the account is mailed; without the mail the new link is shown, once
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{void}
+	 */
+	const signRemind = function( inner, view ) {
+
+		kit.dialog( { title : kit.t( 'doc.sign-remind-title' ), text : quietText( 'doc.sign-remind-text', 'doc.sign-remind-text-plain' ), yes : kit.t( 'doc.sign-remind-yes' ), fields : quietField() } ).then( function( values ) {
+
+			if( values === null || inner.alive() !== true )
+				return;
+
+			move( inner, view, 'crm-documents/sign-remind', { notify : values.notify !== false }, 'doc.error-sign-remind', function( body ) {
+
+				if( typeof body.link === 'string' ) {
+					kit.showLink( 'sign', body.link );
+					return kit.t( 'doc.sign-reminded-quiet' );
+				}
+
+				return kit.t( 'doc.sign-reminded' );
+			} );
+		} );
+	};
+
+	/**
+	 *	Take a signature request back, after the question
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{void}
+	 */
+	const signCancel = function( inner, view ) {
+
+		kit.ask( { title : kit.t( 'doc.sign-cancel-title' ), text : kit.t( 'doc.sign-cancel-text' ), yes : kit.t( 'doc.sign-cancel-yes' ), danger : true } ).then( function( yes ) {
+
+			if( yes === true && inner.alive() === true )
+				move( inner, view, 'crm-documents/sign-cancel', {}, 'doc.error-sign-cancel', function() { return kit.t( 'doc.sign-cancelled' ) } );
+		} );
+	};
+
+	/**
+	 *	The tab Signature of a contract and of a privacy notice: where the request stands, the files of Sign where the owner may open them, and the buttons of the request
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{Object}
+	 */
+	const tabSign = function( inner, view ) {
+
+		const doc = view.document;
+		const waiting = WAITING.includes( doc.sign_state );
+		const actions = [];
+
+		if( doc.state === 'signed' ) {
+
+			if( typeof doc.sign_signed_url === 'string' && doc.sign_signed_url !== '' )
+				actions.push( external( doc.sign_signed_url, kit.t( 'doc.sign-signed-pdf' ) ) );
+
+			if( typeof doc.sign_shown_url === 'string' && doc.sign_shown_url !== '' )
+				actions.push( external( doc.sign_shown_url, kit.t( 'doc.sign-shown-pdf' ) ) );
+		}
+		else if( [ 'open', 'sent' ].includes( doc.state ) === true ) {
+
+			if( waiting === true || doc.sign_state === 'expired' )
+				actions.push( kit.el( 'button', { type : 'button', class : 'btn sm', id : 'sign-remind', text : kit.t( 'doc.sign-remind' ), on : { click : function() { signRemind( inner, view ) } } } ) );
+
+			if( waiting === true )
+				actions.push( kit.el( 'button', { type : 'button', class : 'btn sm danger', id : 'sign-cancel', text : kit.t( 'doc.sign-cancel' ), on : { click : function() { signCancel( inner, view ) } } } ) );
+			else
+				actions.push( kit.el( 'button', { type : 'button', class : 'btn sm', id : 'sign-ask', text : kit.t( 'doc.sign-ask' ), on : { click : function() { askSignature( inner, view ) } } } ) );
+		}
+
+		const said = kit.has( 'doc.sign-state-'+ doc.sign_state ) === true ? kit.t( 'doc.sign-state-'+ doc.sign_state ) : doc.sign_state;
+
+		return kit.el( 'div', { class : 'cols-3' }, kit.card( kit.t( 'doc.sign-heading' ),
+			kit.el( 'p', { class : 'state-note', id : 'sign-state', dataset : { state : doc.sign_state } }, doc.sign_state === '' ? kit.t( 'doc.sign-none' ) : [ kit.badge( doc.sign_state === 'signed' ? 'signed' : 'portal', said ), doc.signed_at ? ' '+ kit.t( 'doc.sign-signed-on', kit.dmy( doc.signed_at ) ) : '' ] ),
+			kit.el( 'div', { class : 'actions' }, actions ) ) );
+	};
+
+	/**
 	 *	What the customers did with a document, and the release: a note on the card of the document
 	 *
 	 *	@param		{Object}	view
@@ -1745,6 +1935,19 @@
 		// A credit note takes back an invoice: there is no copy of it
 		if( doc.category !== 'credit' )
 			items.push( { label : kit.t( 'doc.menu-copy' ), run : function() { derive( view, 'crm-documents/copy', 'doc.error-copy', 'doc.copy-done' ) } } );
+
+		if( signable( doc ) === true && [ 'open', 'sent' ].includes( doc.state ) === true ) {
+
+			items.push( 'sep' );
+
+			if( [ 'requested', 'viewed', 'expired' ].includes( doc.sign_state ) === true )
+				items.push( { label : kit.t( 'doc.menu-sign-remind' ), run : function() { signRemind( inner, view ) } } );
+
+			if( WAITING.includes( doc.sign_state ) === true )
+				items.push( { label : kit.t( 'doc.menu-sign-cancel' ), run : function() { signCancel( inner, view ) } } );
+			else
+				items.push( { label : kit.t( 'doc.menu-sign' ), run : function() { askSignature( inner, view ) } } );
+		}
 
 		if( releasable( doc ) === true )
 			items.push( doc.released === true ? { label : kit.t( 'doc.menu-unrelease' ), run : function() { unrelease( inner, view ) } } : { label : kit.t( 'doc.menu-release' ), run : function() { release( inner, view ) } } );
@@ -2071,6 +2274,8 @@
 				markSent( inner, view );
 			else if( primary.action === 'paid' )
 				markPaid( inner, view );
+			else if( primary.action === 'sign' )
+				askSignature( inner, view );
 			else
 				derive( view, 'crm-documents/from-offer', 'doc.error-from-offer', 'doc.invoice-done' );
 		} } } );
@@ -2157,7 +2362,7 @@
 				view.focusNotes();
 			}, function() { return heldNotes( view ) }, function() { return typeof view.notesRunning === 'function' && view.notesRunning() === true }, true );
 
-		body.appendChild( { lines : function() { return kit.el( 'div', { class : 'docline' }, linesTable( inner, doc ), totalsBox( doc ) ) }, document : function() { return tabDocument( view ) }, notes : function() { return tabNotes( inner, view ) }, history : function() { return tabHistory( view ) } }[start]() );
+		body.appendChild( { lines : function() { return kit.el( 'div', { class : 'docline' }, linesTable( inner, doc ), totalsBox( doc ) ) }, document : function() { return tabDocument( view ) }, sign : function() { return tabSign( inner, view ) }, notes : function() { return tabNotes( inner, view ) }, history : function() { return tabHistory( view ) } }[start]() );
 	};
 
 	// --- the editor of a draft ------------------------------------------------------------------------------------
@@ -3605,6 +3810,11 @@
 	tile( 'offers', 'offersopen', 32, function( sum ) { return [ kit.t( 'doc.tile-offers' ), cash( sum.offers_gross ), kit.t( sum.offers_count === 1 ? 'doc.tile-offers-count-one' : 'doc.tile-offers-count', sum.offers_count ), '' ] } );
 	tile( 'paid', 'paid', 33, function( sum ) { return [ kit.t( 'doc.tile-paid', sum.paid_year ), cash( sum.paid_gross ), kit.t( sum.paid_count === 1 ? 'doc.tile-paid-count-one' : 'doc.tile-paid-count', sum.paid_count ), 'good' ] }, function( sum ) { return String( sum.paid_year ) } );
 	tile( 'drafts', 'drafts', 34, function( sum ) { return [ kit.t( 'doc.tile-drafts' ), String( sum.drafts_count ), sum.drafts_last === '' ? kit.t( 'doc.tile-drafts-none' ) : kit.t( 'doc.tile-drafts-last', kit.dmy( sum.drafts_last ) ), '' ] } );
+
+	// What waits for the owner in a request of a signature: the customer looked at the document and did not sign, or the link ran out
+	crm.overview.addNeed( { key : 'sign', draw : function( page, need ) {
+		return page.el( 'li', { dataset : { document : String( need.id ) } }, page.el( 'span', {}, page.el( 'span', { class : 'dot warn' } ), page.link( '#document-'+ need.id, ( need.number !== '' ? need.number : need.title )+ ' · '+ need.client_title ), ' · '+ page.t( need.sign_state === 'expired' ? 'doc.need-sign-expired' : 'doc.need-sign-viewed' ) ) );
+	} } );
 
 	crm.keys.add( { key : function() { return kit.t( 'doc.key' ) }, href : '#documents', word : kit.t( 'doc.key-word' ) } );
 
