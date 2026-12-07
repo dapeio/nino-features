@@ -1,0 +1,1 @@
+<link rel="canonical" href="[[value]]"><meta property="og:url" content="[[value]]">

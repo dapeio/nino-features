@@ -14,7 +14,7 @@
 
 		[assets /.cache/style.css]
 		[template /templates/portal/call-style]
-	</head>
+	[template /templates/portal/call-tags]</head>
 	<body class="crm-portal">
 
 		<a class="nino-sr-only" href="#nino-main">[[/feature/crm-portal/bar/skip]]</a>

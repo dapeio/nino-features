@@ -1,0 +1,1 @@
+<meta property="og:image" content="[[value]]"><meta name="twitter:image" content="[[value]]">

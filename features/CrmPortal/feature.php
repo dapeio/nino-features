@@ -50,6 +50,10 @@ return [
 					'en_US' => 'The buttons that packages put in the head of a page of the portal: those entered for the page being answered, by rank.',
 					'de_DE' => 'Die Knöpfe, die Pakete in den Kopf einer Seite des Portals setzen: die für die gerade beantwortete Seite eingetragenen, nach Rang.',
 				],
+				'crm-portal-tags' => [
+					'en_US' => 'The tags in the head of a page that a package asked for - the canonical address, the description and the picture of the sharing; nothing where none was asked for.',
+					'de_DE' => 'Die Tags im Kopf einer Seite, um die ein Paket bat - die kanonische Adresse, die Beschreibung und das Bild fürs Teilen; nichts, wo keiner verlangt wurde.',
+				],
 				'crm-portal-data' => [
 					'en_US' => 'The page of the data of a client: the address, the sign-in with its devices, the language, the standing with the privacy text and the consents with their revocation.',
 					'de_DE' => 'Die Seite der Daten eines Kunden: die Adresse, die Anmeldung mit ihren Geräten, die Sprache, der Stand beim Datenschutztext und die Einwilligungen mit ihrem Widerruf.',

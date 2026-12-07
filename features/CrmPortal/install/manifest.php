@@ -25,7 +25,7 @@ return [
 		'portal-header.tpl', 'portal-footer.tpl', 'page-portal.tpl', 'page-portal-projects.tpl', 'page-portal-my-data.tpl', 'page-portal-privacy.tpl', 'page-portal-signin.tpl', 'page-portal-confirm.tpl', 'page-portal-busy.tpl', 'portal-welcome.tpl', 'portal-welcome-en.tpl',
 		'portal/actions.tpl', 'portal/fact-day.tpl', 'portal/legal-note.tpl', 'portal/app-touch.tpl', 'portal/app-head.tpl', 'portal/app-colour.tpl', 'portal/area.tpl', 'portal/bar.tpl', 'portal/call-actions.tpl', 'portal/call-app.tpl',
 		'portal/call-bar.tpl', 'portal/call-data.tpl', 'portal/call-foot.tpl', 'portal/call-gate.tpl', 'portal/call-privacy.tpl',
-		'portal/call-projects.tpl', 'portal/call-script.tpl', 'portal/call-start.tpl', 'portal/call-style.tpl', 'portal/card.tpl',
+		'portal/call-projects.tpl', 'portal/call-script.tpl', 'portal/call-start.tpl', 'portal/call-style.tpl', 'portal/call-tags.tpl', 'portal/tags-canonical.tpl', 'portal/tags-description.tpl', 'portal/tags-image.tpl', 'portal/card.tpl',
 		'portal/consent-form.tpl', 'portal/consent-revoked.tpl', 'portal/consent-row.tpl', 'portal/consents.tpl', 'portal/csrf.tpl',
 		'portal/data-also.tpl', 'portal/data-error.tpl', 'portal/data-field.tpl', 'portal/data-input.tpl', 'portal/data-legal.tpl',
 		'portal/data-privacy.tpl', 'portal/data-select.tpl', 'portal/data-welcome.tpl', 'portal/data.tpl', 'portal/door-enter.tpl',

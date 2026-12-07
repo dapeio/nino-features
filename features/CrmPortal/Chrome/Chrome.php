@@ -12,6 +12,7 @@ namespace Nino\Modules\CrmPortal {
 	 *							[crm-portal-gate]...[/]		what stands in it is drawn once the client has passed the gate, in the area of the page; a step that is pending is told instead
 	 *							[crm-portal-data]					the page of the data of the client, [crm-portal-privacy] the page of the privacy policy, [crm-portal-door] the way in for a visitor
 	 *							[crm-portal-start]				the start page, [crm-portal-projects] the list of the projects and the page of one of them (both for a client that has passed the gate)
+	 *							[crm-portal-tags]					the tags in the head that a package asked for with Chrome::head(): the canonical address, the description and the picture of the sharing
 	 *							[crm-portal-foot]					the foot: the links of the law, the language and the switch between light and dark - [crm-portal-app] the lines of the head of the app
 	 *
 	 *							The bundles /.cache/crm-portal.css and /.cache/crm-portal.js are linked by the frame and so only the pages of the portal load them.
@@ -27,6 +28,12 @@ namespace Nino\Modules\CrmPortal {
 		/**	What the request keeps: the Element-URI of the page that is answered, and that the database was held while the page was drawn	*/
 		private const string URI = './crm/portal/uri';
 		private const string BUSY = './crm/portal/busy';
+
+		/**	The tags of the head that were asked for by the request: kind => value; a kind is one of the keys of TAGS	*/
+		private const string HEAD = './crm/portal/head';
+
+		/**	The kinds of tags a package may ask for, each with the part that draws it and whether its value is an address	*/
+		private const array TAGS = [ 'canonical' => [ 'tags-canonical', true ], 'description' => [ 'tags-description', false ], 'image' => [ 'tags-image', true ] ];
 
 		/**
 		 *	Register the shortcodes, the bundles and the door
@@ -58,6 +65,7 @@ namespace Nino\Modules\CrmPortal {
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response', [ self::class, 'callbackDoor' ], 9 );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response', [ self::class, 'callbackBundle' ], 9 );
 			\Nino\Feature::shortcode( $appData, 'crm-portal-actions', [ self::class, 'doActions' ], false );
+			\Nino\Feature::shortcode( $appData, 'crm-portal-tags', [ self::class, 'doTags' ], false );
 
 			App::init( $appData );
 			Fragments::init( $appData );
@@ -163,6 +171,51 @@ namespace Nino\Modules\CrmPortal {
 			}
 
 			return $html === '' ? '' : View::draw( $appData, 'actions', [ '[[items]]' => $html ] );
+		}
+
+		/**
+		 *	Ask for a tag in the head of the page that is being answered: 'canonical' (the link rel=canonical and og:url), 'description' (the meta description and og:description) or 'image' (og:image and twitter:image).
+		 *	A package says a kind and its value, never html. The values are held by the request ($appData); a later value of a kind replaces an earlier one, and '' takes the kind back. An address is drawn only
+		 *	where it is http or https
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$kind
+		 *	@param		string		$value						The text of the description, or the absolute address
+		 *
+		 *	@return 	bool											False for a kind there is none of, and for an address that is no http(s) address (nothing is held then)
+		 */
+		public static function head( array &$appData, string $kind, string $value ): bool {
+
+			$spec = self::TAGS[$kind] ?? null;
+
+			if( $spec === null || ( $value !== '' && $spec[1] === true && preg_match( '~^https?://[^\x00-\x1f\x7f]+$~Di', $value ) !== 1 ) )
+				return false;
+
+			if( $value === '' )
+				unset( $appData[self::HEAD][$kind] );
+			else
+				$appData[self::HEAD][$kind] = $value;
+
+			return true;
+		}
+
+		/**
+		 *	[crm-portal-tags]: the tags that were asked for with head(), in the order of TAGS, every value escaped by View::esc and drawn from its part in one pass; nothing where none was asked for
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$args
+		 *
+		 *	@return 	string
+		 */
+		public static function doTags( array &$appData, array $args ): string {
+
+			$html = '';
+
+			foreach( self::TAGS as $kind => [ $part ] )
+				if( is_string( $appData[self::HEAD][$kind] ?? null ) === true )
+					$html .= View::draw( $appData, $part, [ '[[value]]' => View::esc( $appData[self::HEAD][$kind] ) ] );
+
+			return $html;
 		}
 
 		/**
