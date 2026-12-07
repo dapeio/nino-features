@@ -345,7 +345,7 @@ Open **Theme lab** in the rail of the workbench; the feature `theme-lab` must be
 
 ### Details, picture, version
 
-**Details** holds **Name**, **Description**, **Version**, **Licence** and **Picture**. Name and version can change; the key of the working theme stays what it was, and the file you download is called `<key>-<version>.tar.gz`. **Choose screenshot** makes a WebP picture of a screenshot (PNG, JPEG or WebP) for the list of themes and saves it at once. The proposal for the brand is in the same area: **Take over the colours and fonts of the project** mixes the values the project has set into it, and **Remove the proposal** clears it. Nothing reads these values from the project by itself.
+**Details** holds **Name**, **Description**, **Version**, **Licence** and **Picture**. Name and version can change; the key of the working theme stays what it was, and the file you download is called `<key>-<version>.tar.gz`. **Choose screenshot** makes a WebP picture of a screenshot (PNG, JPEG or WebP) for the list of themes and saves it at once; **Make picture from the preview** makes the picture in the browser from the page the preview shows, 1280 by 800 pixels, and shows it first: it is saved only when you choose **Save picture**, and the button waits while a draft stands. The proposal for the brand is in the same area: **Take over the colours and fonts of the project** mixes the values the project has set into it, and **Remove the proposal** clears it. Nothing reads these values from the project by itself.
 
 ### Save as theme, download
 

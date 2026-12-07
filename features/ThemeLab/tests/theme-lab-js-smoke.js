@@ -33,7 +33,7 @@
 
 'use strict';
 
-/* global require, __dirname, process */
+/* global require, __dirname, process, setImmediate, Buffer */
 
 const fs = require('fs');
 const path = require('path');
@@ -2852,21 +2852,332 @@ const BAND_OFFER = [ { component : 'section-wrap', look : 'band', group : 'secti
 	check( 'a block whose look no theme has says that it is drawn in the standard look - and there is nothing to take, so no dialog', told[1] === w.h.ui.format( T('take/looks/standard'), 'section-wrap.ghost' ) && w.dialog() === null && none( w, 'theme-lab/take' ) );
 }
 
-// --- F. the words --------------------------------------------------------------------------------------------------------------
+// --- I2. the picture made of the preview -----------------------------------------------------------------------------------------
+// The browser draws nothing in the stand-in: what is pinned is the way - the hidden frame, the page handed to the svg, the picture shown before anything is sent, the one request
+// with the file, the answers of the upload for it - and the picture itself is seen in a browser
 
-{
-	const own_ = Object.keys( own.en ).sort();
-	const de = Object.keys( own.de ).sort();
+const tick = function() { return new Promise( function( resolve ) { setImmediate( resolve ) } ) };
+const until = async function( condition ) {
+	for( let i = 0; i < 200 && condition() !== true; i++ )
+		await tick();
+	return condition();
+};
 
-	check( 'the languages have the same keys', JSON.stringify( own_ ) === JSON.stringify( de ) );
+// The page the hidden frame has loaded: one image in view with a srcset, one below the fold, one of another origin, a frame, a canvas and an element with a url() in its style
+const shotPage = function( log ) {
 
-	const missing = [ ...asked ].filter( function( key ) { return /^\/_admin\/theme-lab\//.test( key ) && own.en[key] === undefined } );
+	const attrs = function( node ) {
+		return { getAttribute : function( name ) { return node.attrs[name] ?? null }, setAttribute : function( name, value ) { node.attrs[name] = String( value ) }, removeAttribute : function( name ) { delete node.attrs[name] } };
+	};
+	const place = function( top ) { return function() { return { top : top, bottom : top + 100, left : 0, right : 100, width : 100, height : 100 } } };
+	const original = function( tag, top, extra ) {
+		const node = Object.assign( { tagName : tag.toUpperCase(), attrs : {}, parentNode : null, currentSrc : '', complete : true, getBoundingClientRect : place( top ), addEventListener : function() {} }, extra ?? {} );
+		return Object.assign( node, attrs( node ) );
+	};
+	const copy = function( tag, attributes ) {
+		const node = { tag : tag, attrs : Object.assign( {}, attributes ?? {} ), replacedBy : null, removed : false, replaceWith : function( other ) { node.replacedBy = other }, remove : function() { node.removed = true } };
+		return Object.assign( node, attrs( node ) );
+	};
 
-	check( 'every key of the panel the script asked for is a fill of English'+ ( missing.length > 0 ? ': '+ missing.join(', ') : '' ), missing.length === 0 );
+	const originals = [
+		original( 'img', 0, { currentSrc : 'http://localhost/site/hero-1600.jpg', attrs : { src : '/site/hero-400.jpg', srcset : 'a 400w', loading : 'lazy' } } ),
+		original( 'img', 5000, { currentSrc : 'http://localhost/site/below.jpg', attrs : { src : '/site/below.jpg' } } ),
+		original( 'img', 0, { currentSrc : 'http://elsewhere.test/x.jpg', attrs : { src : 'http://elsewhere.test/x.jpg' } } ),
+		original( 'iframe', 0 ),
+		original( 'canvas', 0, { toDataURL : function() { return 'data:image/png;base64,CANVAS' } } ),
+		original( 'div', 0, { attrs : { style : 'background:url(/site/bg.jpg)' } } ),
+		original( 'script', 0 ),
+	];
+	const copies = [
+		copy( 'img', { src : '/site/hero-400.jpg', srcset : 'a 400w', loading : 'lazy' } ), copy( 'img', { src : '/site/below.jpg' } ), copy( 'img', { src : 'http://elsewhere.test/x.jpg' } ),
+		copy( 'iframe', { class : 'embed' } ), copy( 'canvas', { class : 'chart' } ), copy( 'div', { style : 'background:url(/site/bg.jpg)' } ), copy( 'script' ),
+	];
+	const styles = [];
+	const head = { appendChild : function( node ) { styles.push( node ) } };
+	const clone = Object.assign( copy( 'html' ), { style : {}, firstChild : null, insertBefore : function() {}, querySelectorAll : function() { return copies }, querySelector : function() { return head } } );
+	const html = Object.assign( original( 'html', 0 ), {
+		querySelectorAll : function( selector ) { return selector === 'img' ? originals.filter( function( node ) { return node.tagName === 'IMG' } ) : originals },
+		cloneNode : function() { return clone },
+	} );
+	const made = function( tag ) { const node = copy( tag ); node.textContent = ''; return node };
 
-	const missingDe = [ ...asked ].filter( function( key ) { return /^\/_admin\/theme-lab\//.test( key ) && own.de[key] === undefined } );
+	log.copies = copies;
+	log.originals = originals;
+	log.clone = clone;
+	log.styles = styles;
 
-	check( 'and of German'+ ( missingDe.length > 0 ? ': '+ missingDe.join(', ') : '' ), missingDe.length === 0 );
-}
+	return {
+		documentElement : html,
+		body : {},
+		baseURI : 'http://localhost/site/',
+		defaultView : { getComputedStyle : function( node ) { return { display : node.tagName === 'IFRAME' ? 'inline' : 'block' } } },
+		styleSheets : [ { href : 'http://localhost/site/style.css', cssRules : [ { cssText : ':root { --a: 1 } @font-face { src: url(font.woff2) } .x { background: url(bg.png) }' } ] } ],
+		createElement : made,
+	};
+};
 
-done();
+// The panel at the area Details with the stand-ins of what a browser draws with, and the preview that loaded the draft
+const shotWorld = function( options ) {
+
+	options = options ?? {};
+
+	const w = world();
+	const log = { sent : [], toBlob : [], image : null, serialized : null, fetched : [] };
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+
+	// The draft that the screen sent when it opened is answered, so that the loop is not out: the next send is the one of the press
+	while( w.requests.some( function( request ) { return request.action === 'theme-lab/preview' } ) )
+		w.reply( 'theme-lab/preview', 200, { token : 'abc', query : 'nino-preview=abc', ttl : 900 } );
+
+	w.requests.length = 0;
+
+	const box = w.h.box;
+
+	Object.assign( box.location, { href : 'http://localhost/site/', origin : 'http://localhost' } );
+	box.URL = URL;
+	box.File = File;
+	box.fetch = function( address ) { log.fetched.push( address ); return Promise.resolve( { ok : true, blob : function() { return Promise.resolve( new Blob( [ 'x' ], { type : 'image/jpeg' } ) ) } } ) };
+	box.FileReader = function() {
+		const reader = this;
+		reader.readAsDataURL = function( blob ) { blob.arrayBuffer().then( function( buffer ) { reader.result = 'data:'+ blob.type+ ';base64,'+ Buffer.from( buffer ).toString('base64'); reader.onload() } ) };
+	};
+	box.XMLSerializer = function() { this.serializeToString = function( node ) { log.serialized = JSON.stringify( log.copies.map( function( one ) { return one.replacedBy === null ? { tag : one.tag, attrs : one.attrs, removed : one.removed } : { tag : one.replacedBy.tag, attrs : one.replacedBy.attrs } } ) ); return log.serialized } };
+	box.Image = function() {
+		const image = this;
+		Object.defineProperty( image, 'src', { set : function( value ) { log.image = value; Promise.resolve().then( function() { if( options.svg === false ) image.onerror(); else image.onload() } ) } } );
+	};
+
+	const created = w.h.doc.createElement;
+
+	w.h.doc.createElement = function( tag ) {
+
+		const node = created.call( w.h.doc, tag );
+
+		if( tag === 'canvas' ) {
+			node.getContext = function() { return { fillRect : function() {}, drawImage : function() {} } };
+			node.toBlob = function( done, type, quality ) {
+				log.toBlob.push( [ type, quality ] );
+				done( options.blob === null ? null : new Blob( [ options.blob ?? 'webp' ], { type : options.type ?? type } ) );
+			};
+		}
+
+		return node;
+	};
+
+	const sendRequest = w.h.Nino.http.sendRequest;
+
+	w.h.Nino.http.sendRequest = function( uri, method, callback, data ) { log.sent.push( data ); return sendRequest.apply( this, arguments ) };
+
+	const live = w.h.admin['theme-lab'].model.state.view.split.frame;
+
+	live.contentWindow = { location : { href : 'http://localhost/site/?nino-preview=old', replace : function() {}, reload : function() {} } };
+	fire( live, 'load' );
+
+	return {
+		w : w, log : log, live : live,
+		button : function() { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-picture-make' } )[0] },
+		hidden : function() { return findAll( w.h.doc.body, function( n ) { return n.tagName === 'IFRAME' && n.className === 'theme-lab-shot' } )[0] },
+		// A press: the draft is sent so that the token is a fresh one, the preview loads it, and the capture loads the page of the preview in a frame of its own
+		press : async function() {
+			const button = this.button();
+			button.click();
+			w.reply( 'theme-lab/preview', 200, { token : 'abc', query : 'nino-preview=abc', ttl : 900 } );
+			live.contentWindow.location.href = 'http://localhost/site/?nino-preview=abc';
+			fire( live, 'load' );
+			await until( () => this.hidden() !== undefined );
+			return this.hidden();
+		},
+		// The page is loaded in the hidden frame
+		load : async function( then ) {
+			const hidden = this.hidden();
+			hidden.contentDocument = shotPage( log );
+			fire( hidden, 'load' );
+			await until( then );
+		},
+		pictures : function() { return log.sent.filter( function( data ) { return data.action === 'theme-lab/picture' } ) },
+	};
+};
+
+const picture = ( async function() {
+
+	{
+		// The button stands beside the field; with a draft it waits with the sentence, like Save as theme
+		const s = shotWorld();
+		const button = s.button();
+
+		check( 'the area has the button that makes the picture of the preview, and it is ready where no draft stands', button !== undefined && button.textContent.trim() === T('details/picture/make') && button.disabled === false && button.title === '' );
+
+		const typed = findAll( s.w.mount, function( n ) { return n.tagName === 'INPUT' && n.value === 'MIT' } )[0];
+
+		typeInto( typed, 'X1' );
+		check( 'with a draft the button waits, and says why', button.disabled === true && button.title === T('details/picture/make/wait') && s.w.h.admin['theme-lab'].model.isDirty() === true );
+
+		button.click();
+		check( 'a press that waits starts nothing: no frame, no request', s.hidden() === undefined && s.w.requests.length === 0 && s.log.sent.length === 0 );
+		typeInto( typed, 'MIT' );
+		check( 'the draft that is back to the working theme lets the button go on', button.disabled === false && button.title === '' );
+	}
+
+	{
+		// A press: a frame of its own, hidden, with the address the preview shows; the page is handed to the svg and the picture is shown before anything is sent
+		const s = shotWorld();
+		const hidden = await s.press();
+
+		check( 'a press makes one frame that is hidden from a screen reader and the keyboard, with the address the preview shows - and sends no picture', hidden !== undefined && hidden.getAttribute('aria-hidden') === 'true' && hidden.getAttribute('tabindex') === '-1' && hidden.getAttribute('src') === 'http://localhost/site/?nino-preview=abc' && s.pictures().length === 0 );
+		check( 'the button waits while the picture is made', s.button().disabled === true );
+
+		await s.load( function() { return s.w.dialog() !== null } );
+
+		const dialog = s.w.dialog();
+		const shown = dialog === null ? [] : findAll( dialog, function( n ) { return n.tagName === 'IMG' } );
+
+		check( 'the page is loaded: the picture is shown in the dialog from a data address, in WebP at 0.82', dialog !== null && shown.length === 1 && /^data:image\/webp;base64,/.test( shown[0].src ) && JSON.stringify( s.log.toBlob ) === JSON.stringify( [ [ 'image/webp', 0.82 ] ] ) );
+		check( '...the frame of the capture is gone, the button is ready and nothing was sent', s.hidden() === undefined && s.button().disabled === false && s.pictures().length === 0 );
+
+		const svg = decodeURIComponent( s.log.image );
+		const page = JSON.parse( s.log.serialized );
+
+		check( 'the page that is drawn: the image in view has its data address and no srcset, the one below the fold has no address, the foreign one is an empty box, the frame a grey one, the canvas its pixels, the url() of a style is embedded, the script is gone', /^data:image\/svg\+xml/.test( s.log.image ) && svg.indexOf('foreignObject') !== -1
+			&& /^data:image\/jpeg;base64,/.test( page[0].attrs.src ) && page[0].attrs.srcset === undefined && page[0].attrs.loading === undefined
+			&& page[1].attrs.src === undefined
+			&& page[2].tag === 'div' && page[2].attrs.style.indexOf('background') === -1 && page[2].attrs.style.indexOf('width:100px') !== -1
+			&& page[3].tag === 'div' && page[3].attrs.style.indexOf('background:#c8c8c8') !== -1 && page[3].attrs.style.indexOf('display:inline-block') !== -1 && page[3].attrs.class === 'embed'
+			&& page[4].tag === 'img' && page[4].attrs.src === 'data:image/png;base64,CANVAS'
+			&& /^background:url\("data:image\/jpeg;base64,/.test( page[5].attrs.style ) && page[6].removed === true );
+
+		const css = s.log.styles[0].textContent;
+
+		check( 'the css: :root is written as :root, html, the url()s are embedded against the file of the sheet, animations are off', css.indexOf(':root, html { --a: 1 }') !== -1 && css.indexOf('url("data:image/jpeg;base64,') !== -1 && s.log.fetched.indexOf('http://localhost/site/font.woff2') !== -1 && s.log.fetched.indexOf('http://localhost/site/bg.png') !== -1 && css.indexOf('animation:none!important') !== -1 );
+		check( 'an image in view that waits to be loaded (lazy) is loaded before the page is measured', s.log.originals[0].attrs.loading === 'eager' );
+		check( 'an image of another origin is never asked for', s.log.fetched.every( function( address ) { return address.indexOf('elsewhere.test') === -1 } ) );
+
+		// Save picture: the one request, with the stamp and the file as the browser made it; the answer is the one of an upload
+		const model = s.w.h.admin['theme-lab'].model;
+
+		check( 'the main answer is worded like the title', findAll( dialog, function( n ) { return n.tagName === 'BUTTON' } ).some( function( one ) { return one.textContent.trim() === T('details/picture/make/title') } ) );
+		s.w.press( T('details/picture/make/title') );
+
+		const sent = s.pictures();
+
+		check( 'Save picture sends one request: the picture on the stamp, a WebP file', sent.length === 1 && s.w.requests.filter( function( request ) { return request.action === 'theme-lab/picture' } )[0].payload.stamp === 'stamp-1' && sent[0].file.type === 'image/webp' && sent[0].file.name === 'preview.webp' );
+
+		const address = 'data:image/webp;base64,AAAA';
+
+		s.w.reply( 'theme-lab/picture', 200, { stamp : 'stamp-9', picture : address } );
+		check( 'the answer\'s stamp is the screen\'s, the picture is the one of the theme, nothing is in the draft', model.state.stamp === 'stamp-9' && model.isDirty() === false && findAll( s.w.mount, function( n ) { return n.tagName === 'IMG' && n.src === address } ).length === 1 );
+	}
+
+	{
+		// Cancel and Escape send nothing
+		const s = shotWorld();
+
+		await s.press();
+		await s.load( function() { return s.w.dialog() !== null } );
+		s.w.press( 'Cancel' );
+		check( 'Cancel closes the dialog and sends nothing', s.w.dialog() === null && s.pictures().length === 0 );
+
+		await s.press();
+		await s.load( function() { return s.w.dialog() !== null } );
+		s.w.dialog().close();
+		check( 'Escape is Cancel: nothing is sent', s.w.dialog() === null && s.pictures().length === 0 && s.w.requests.every( function( request ) { return request.action !== 'theme-lab/picture' } ) );
+	}
+
+	{
+		// A screen that was drawn anew while the picture was made is no screen to show it on: no dialog, nothing sent
+		const s = shotWorld();
+
+		await s.press();
+		s.w.h.admin['theme-lab'].model.state.gen++;
+		await s.load( function() { return s.hidden() === undefined } );
+		check( 'a screen that changed while the picture was made opens no dialog and sends nothing', s.w.dialog() === null && s.pictures().length === 0 && s.hidden() === undefined );
+	}
+
+	{
+		// A page that does not load in time: the timer of the capture runs out, the field says so
+		const s = shotWorld();
+
+		await s.press();
+		s.w.rest();
+		await until( function() { return text( s.w.mount ).indexOf( T('details/picture/make/failed') ) !== -1 } );
+		check( 'a frame that does not load in time fails the capture: the field says so, the frame is gone, no dialog', text( s.w.mount ).indexOf( T('details/picture/make/failed') ) !== -1 && s.hidden() === undefined && s.w.dialog() === null && s.pictures().length === 0 );
+	}
+
+	{
+		// The refusals of the server are said as they are for an upload: the words of the code at the field, a stale stamp reads the panel anew
+		const s = shotWorld();
+		const model = s.w.h.admin['theme-lab'].model;
+
+		await s.press();
+		await s.load( function() { return s.w.dialog() !== null } );
+		s.w.press( T('details/picture/make/title') );
+		s.w.reply( 'theme-lab/picture', 400, { code : 'theme-lab_picture_type', params : [] } );
+		check( 'a picture the server refuses is said at the field in the words of the code, and the screen keeps its stamp', model.state.stamp === 'stamp-1' && text( s.w.mount ).indexOf( own.en['/_admin/error/theme-lab_picture_type'] ) !== -1 );
+
+		await s.press();
+		await s.load( function() { return s.w.dialog() !== null } );
+		s.w.press( T('details/picture/make/title') );
+		s.w.reply( 'theme-lab/picture', 409, { code : 'theme-lab_changed' } );
+		check( 'a picture made on a stale stamp: the panel is read anew', s.w.requests.length === 1 && s.w.requests[0].action === 'theme-lab/list' );
+	}
+
+	{
+		// Where the browser gives a PNG for the WebP it was asked for, the PNG goes to the same action
+		const s = shotWorld( { type : 'image/png' } );
+
+		await s.press();
+		await s.load( function() { return s.w.dialog() !== null } );
+
+		const shown = findAll( s.w.dialog(), function( n ) { return n.tagName === 'IMG' } )[0];
+
+		check( 'a PNG is shown as it is', /^data:image\/png;base64,/.test( shown.src ) );
+		s.w.press( T('details/picture/make/title') );
+		check( 'and sent to the same action as a file of its type', s.pictures().length === 1 && s.pictures()[0].file.type === 'image/png' && s.pictures()[0].file.name === 'preview.png' );
+	}
+
+	{
+		// A picture that cannot be made: the field says so, there is no dialog and no request, the frame is gone and the button is ready
+		for( const [ label, options, load ] of [
+			[ 'the svg picture does not load', { svg : false }, true ],
+			[ 'the canvas gives no picture', { blob : null }, true ],
+			[ 'the page does not load', {}, false ],
+		] ) {
+
+			const s = shotWorld( options );
+
+			await s.press();
+
+			if( load === true )
+				await s.load( function() { return text( s.w.mount ).indexOf( T('details/picture/make/failed') ) !== -1 } );
+			else {
+				fire( s.hidden(), 'error' );
+				await until( function() { return text( s.w.mount ).indexOf( T('details/picture/make/failed') ) !== -1 } );
+			}
+
+			check( 'a picture that cannot be made - '+ label+ ' - is said at the field: no dialog, no request, the frame is gone', text( s.w.mount ).indexOf( T('details/picture/make/failed') ) !== -1 && s.w.dialog() === null && s.pictures().length === 0 && s.hidden() === undefined && s.button().disabled === false );
+		}
+	}
+} )();
+
+picture.then( function() {
+
+	// --- F. the words --------------------------------------------------------------------------------------------------------------
+
+	{
+		const own_ = Object.keys( own.en ).sort();
+		const de = Object.keys( own.de ).sort();
+
+		check( 'the languages have the same keys', JSON.stringify( own_ ) === JSON.stringify( de ) );
+
+		const missing = [ ...asked ].filter( function( key ) { return /^\/_admin\/theme-lab\//.test( key ) && own.en[key] === undefined } );
+
+		check( 'every key of the panel the script asked for is a fill of English'+ ( missing.length > 0 ? ': '+ missing.join(', ') : '' ), missing.length === 0 );
+
+		const missingDe = [ ...asked ].filter( function( key ) { return /^\/_admin\/theme-lab\//.test( key ) && own.de[key] === undefined } );
+
+		check( 'and of German'+ ( missingDe.length > 0 ? ': '+ missingDe.join(', ') : '' ), missingDe.length === 0 );
+	}
+
+	done();
+} );

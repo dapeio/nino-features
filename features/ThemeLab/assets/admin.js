@@ -39,7 +39,8 @@
  *										the hand has rested: a css that keeps it goes into the draft, one that does not stays in the field with the findings - each with its line - and out of the draft, and
  *										Save is blocked while it stands. The area Details holds the name and the description in each language of the site, the version, the licence, the picture and the proposal
  *										for the brand: they go into the draft as the theme.json of the working theme with the details changed. The picture is a file that is sent at once (the action picture), on
- *										the stamp, and not a part of the draft. The brand is written into the draft by one button only, with the values the project holds in Design, and taken out by another.
+ *										the stamp, and not a part of the draft; it is a screenshot the hand chooses or a picture the browser makes of the preview - a page of a frame of its own at 1280 by 800, drawn
+ *										into a canvas - which is shown in a dialog first and sent when the hand says so, and the button waits while a draft stands. The brand is written into the draft by one button only, with the values the project holds in Design, and taken out by another.
  *										Above the areas stand "Save as theme" (a name, which Theme makes a key of; a key that is taken asks whether to replace it or to give another name) and "Download as file";
  *										both are made of the saved theme and wait while a draft stands.
  *
@@ -96,6 +97,9 @@
 		writes	: 0,
 		hooks		: { frame : [], reset : [], saved : [], before : [], adopted : [] },
 	};
+
+	// The button that makes the picture of the preview, while the area Details is drawn, and whether a picture is being made: it waits for both
+	const M = { button : null, busy : false };
 
 	// The element the lab is watched on to tell that it left the screen, and the function that watches it (set at the end of this file)
 	let watched = null;
@@ -168,6 +172,12 @@
 			button.disabled = isDirty();
 			button.title = isDirty() === true ? word('draft/wait') : '';
 		} );
+
+		// The picture of the preview shows the draft and is made of the saved theme, so it waits like them
+		if( M.button !== null ) {
+			M.button.disabled = isDirty() === true || M.busy === true;
+			M.button.title = isDirty() === true ? word('details/picture/make/wait') : '';
+		}
 	};
 
 	// An area has input that is not in the draft yet, or that is kept out of it, or has taken it back
@@ -2995,7 +3005,348 @@
 		return box;
 	};
 
-	// The picture of the theme: what is there and the choice of a screenshot, which is sent at once
+	// --- the picture of the preview -----------------------------------------------------------------------------------
+
+	// The picture of a theme is the page as a desktop shows it, and what the capture waits for (a page to load, images in view to settle) at most, in milliseconds
+	const SHOT = { width : 1280, height : 800, wait : 15000, settle : 5000 };
+
+	// The address of a file or a data address that holds it, read as the browser reads it
+	const readData = function( blob ) {
+
+		return new Promise( function( resolve, reject ) {
+
+			const reader = new wn.FileReader();
+
+			reader.onload = function() { resolve( reader.result ) };
+			reader.onerror = function() { reject( new Error('read') ) };
+			reader.readAsDataURL( blob );
+		} );
+	};
+
+	// What a url() of a stylesheet or of a style attribute is made: the data address of the file, asked once for each address. A file that cannot be had (the host
+	// refuses it, or it is of another origin, which the connect-src of the workbench refuses) stays the address it was
+	const embedder = function() {
+
+		const held = new Map();
+
+		return function( url, base ) {
+
+			let address = '';
+
+			try {
+				address = new wn.URL( url, base ).href;
+			} catch( e ) {
+				return Promise.resolve( url );
+			}
+
+			if( /^data:/i.test( address ) === true )
+				return Promise.resolve( address );
+
+			if( held.has( address ) === false )
+				held.set( address, wn.fetch( address ).then( function( answer ) { return answer.ok === true ? answer.blob() : null } ).then( function( blob ) { return blob === null ? address : readData( blob ) } ).catch( function() { return address } ) );
+
+			return held.get( address );
+		};
+	};
+
+	// The css with every url() in it embedded; the addresses are read against the file the css comes from
+	const embedCss = function( css, base, embed ) {
+
+		const urls = /url\(\s*(['"]?)([^'")]+)\1\s*\)/g;
+		const found = [];
+
+		css.replace( urls, function( whole, quote, url ) { found.push( url ); return whole } );
+
+		return Promise.all( found.map( function( url ) { return embed( url, base ) } ) ).then( function( data ) {
+
+			const by = new Map();
+
+			found.forEach( function( url, at ) { by.set( url, data[at] ) } );
+
+			return css.replace( urls, function( whole, quote, url ) { return 'url("'+ by.get( url )+ '")' } );
+		} );
+	};
+
+	/**
+	 *	The page of the preview as a picture in the browser: a frame of its own, 1280 by 800, loads the address; the page - its css with the fonts and the images that are in view embedded,
+	 *	no animation - is made an svg with the page in a foreignObject, which is drawn into a canvas and made a WebP picture (the browser makes a PNG where it has no WebP encoder: the
+	 *	server makes the WebP of it).
+	 *
+	 *	Why a frame of its own and not the one the preview shows: that one is as wide as the width chosen - a narrow window has no box in it at all - and a page chooses its images (srcset,
+	 *	sizes) by the width it is laid out at, so only a load at 1280 gives the picture of a desktop; the frame is a box that is not shown (not display:none, which has no boxes to measure),
+	 *	out of the way of the page and of a screen reader, and it is removed whatever comes of the capture. The workbench's policy of content refuses a blob: address in an image, so
+	 *	the picture is shown from a data address. What an svg picture cannot draw is filled: a frame or a video is a grey box of its size, a canvas is its own pixels, an image of
+	 *	another origin an empty box of its size, so that what stands beside them does not move; a url() in a style attribute is embedded like the ones of the stylesheets. :root is
+	 *	written as :root, html - the html element of the page is not the root of the picture. vh is the height of the svg, 800.
+	 *
+	 *	@param		{string}		address				The address of the page, the one the preview shows
+	 *
+	 *	@return		{Promise}								Resolves { file, address }: the picture as a file and as a data address; rejects where it could not be made
+	 */
+	const shoot = function( address ) {
+
+		const frame = dc.createElement('iframe');
+		let timer = 0;
+
+		frame.className = 'theme-lab-shot';
+		frame.setAttribute( 'aria-hidden', 'true' );
+		frame.setAttribute( 'tabindex', '-1' );
+
+		const loaded = new Promise( function( resolve, reject ) {
+
+			// A page of this origin only: it is read into the picture
+			try {
+				if( new wn.URL( address, wn.location.href ).origin !== wn.location.origin )
+					throw new Error('origin');
+			} catch( e ) {
+				reject( e );
+				return;
+			}
+
+			frame.addEventListener( 'load', function() { resolve() } );
+			frame.addEventListener( 'error', function() { reject( new Error('load') ) } );
+			timer = wn.setTimeout( function() { reject( new Error('wait') ) }, SHOT.wait );
+			frame.setAttribute( 'src', address );
+			dc.body.appendChild( frame );
+		} );
+
+		return loaded.then( function() {
+
+			const doc = frame.contentDocument;
+
+			if( !doc || !doc.documentElement || !doc.body )
+				throw new Error('page');
+
+			const html = doc.documentElement;
+			const fonts = typeof doc.fonts === 'object' && doc.fonts !== null ? doc.fonts.ready : Promise.resolve();
+
+			// An image in view that waits to be loaded (loading="lazy") is loaded: a frame that is not shown is no viewport that the browser scrolls images into
+			const inView = function( node ) {
+
+				const box = node.getBoundingClientRect();
+
+				return box.bottom >= 0 && box.top < SHOT.height && box.right >= 0 && box.left < SHOT.width;
+			};
+
+			const waits = Array.from( html.querySelectorAll('img') ).filter( function( image ) { return inView( image ) === true } ).map( function( image ) {
+
+				if( image.getAttribute('loading') === 'lazy' )
+					image.setAttribute( 'loading', 'eager' );
+
+				return image.complete === true ? Promise.resolve() : new Promise( function( resolve ) {
+					image.addEventListener( 'load', function() { resolve() } );
+					image.addEventListener( 'error', function() { resolve() } );
+				} );
+			} );
+
+			return Promise.all( [ fonts, Promise.race( [ Promise.all( waits ), new Promise( function( resolve ) { wn.setTimeout( resolve, SHOT.settle ) } ) ] ) ] ).then( function() { return doc } );
+		} ).then( function( doc ) {
+
+			const html = doc.documentElement;
+			const view = doc.defaultView;
+			const embed = embedder();
+			const jobs = [];
+			const drop = [];
+			const originals = Array.from( html.querySelectorAll('*') );
+			const clone = html.cloneNode( true );
+			const copies = Array.from( clone.querySelectorAll('*') );
+
+			// The measures are read before anything is written, from the live page
+			const seen = originals.map( function( node ) {
+
+				const box = node.getBoundingClientRect();
+
+				return { visible : box.bottom >= 0 && box.top < SHOT.height && box.right >= 0 && box.left < SHOT.width, width : box.width, height : box.height, display : view.getComputedStyle( node ).display };
+			} );
+
+			// A box of the size of what the svg cannot draw: the class stays, so that the rules that place it do
+			const stand = function( at, tag, fill ) {
+
+				const box = doc.createElement( tag );
+				const shown = seen[at].display === 'inline' ? 'inline-block' : seen[at].display;
+				const style = [ 'display:'+ shown, 'box-sizing:border-box', 'width:'+ seen[at].width+ 'px', 'height:'+ seen[at].height+ 'px' ];
+
+				if( copies[at].getAttribute('class') !== null )
+					box.setAttribute( 'class', copies[at].getAttribute('class') );
+
+				if( fill === true )
+					style.push( 'background:#c8c8c8' );
+
+				box.setAttribute( 'style', style.join(';') );
+
+				return box;
+			};
+
+			originals.forEach( function( node, at ) {
+
+				const copy = copies[at];
+				const tag = node.tagName.toLowerCase();
+
+				if( tag === 'script' || tag === 'style' || tag === 'link' || ( tag === 'source' && node.parentNode !== null && node.parentNode.tagName.toLowerCase() === 'picture' ) ) {
+					drop.push( copy );
+					return;
+				}
+
+				if( tag === 'iframe' || tag === 'video' ) {
+					copy.replaceWith( stand( at, 'div', true ) );
+					return;
+				}
+
+				if( tag === 'canvas' ) {
+
+					let data = '';
+
+					try {
+						data = node.toDataURL();
+					} catch( e ) {
+						data = '';
+					}
+
+					// The pixels of a canvas that no origin has tainted; the box of its size where they cannot be read
+					if( data === '' )
+						copy.replaceWith( stand( at, 'div', false ) );
+					else {
+
+						const image = stand( at, 'img', false );
+
+						image.setAttribute( 'src', data );
+						image.setAttribute( 'alt', '' );
+						copy.replaceWith( image );
+					}
+
+					return;
+				}
+
+				if( tag === 'img' ) {
+
+					const src = node.currentSrc || node.getAttribute('src') || '';
+					let foreign = false;
+
+					try {
+						foreign = src !== '' && /^data:/i.test( src ) === false && new wn.URL( src, doc.baseURI ).origin !== wn.location.origin;
+					} catch( e ) {
+						foreign = true;
+					}
+
+					// An image of another origin cannot be had, and the picture would show the sign of a broken one
+					if( foreign === true ) {
+						copy.replaceWith( stand( at, 'div', false ) );
+						return;
+					}
+
+					[ 'srcset', 'sizes', 'loading' ].forEach( function( name ) { copy.removeAttribute( name ) } );
+
+					// Only what is in view is embedded: a page of thirty pictures below the fold would be a picture of megabytes
+					if( seen[at].visible === true && src !== '' )
+						jobs.push( embed( src, doc.baseURI ).then( function( data ) { copy.setAttribute( 'src', data ) } ) );
+					else
+						copy.removeAttribute('src');
+
+					return;
+				}
+
+				const style = copy.getAttribute('style');
+
+				if( seen[at].visible === true && style !== null && style.indexOf('url(') !== -1 )
+					jobs.push( embedCss( style, doc.baseURI, embed ).then( function( css ) { copy.setAttribute( 'style', css ) } ) );
+			} );
+
+			drop.forEach( function( node ) { node.remove() } );
+
+			// The stylesheets as the page has them, each read against its own address; one of another origin cannot be read and is left out
+			const sheets = Array.from( doc.styleSheets ).map( function( sheet ) {
+
+				let css = '';
+
+				try {
+					css = Array.from( sheet.cssRules ).map( function( rule ) { return rule.cssText } ).join('\n');
+				} catch( e ) {
+					css = '';
+				}
+
+				return embedCss( css, sheet.href || doc.baseURI, embed );
+			} );
+
+			return Promise.all( [ Promise.all( sheets ), Promise.all( jobs ) ] ).then( function( done ) {
+
+				const style = doc.createElement('style');
+
+				style.textContent = done[0].join('\n').replace( /:root\b/g, ':root, html' )+ '\n*,*::before,*::after{animation:none!important;transition:none!important}';
+
+				let head = clone.querySelector('head');
+
+				if( head === null ) {
+					head = doc.createElement('head');
+					clone.insertBefore( head, clone.firstChild );
+				}
+
+				head.appendChild( style );
+				clone.setAttribute( 'xmlns', 'http://www.w3.org/1999/xhtml' );
+				clone.style.width = SHOT.width+ 'px';
+
+				const xml = new wn.XMLSerializer().serializeToString( clone );
+
+				return '<svg xmlns="http://www.w3.org/2000/svg" width="'+ SHOT.width+ '" height="'+ SHOT.height+ '"><foreignObject x="0" y="0" width="100%" height="100%">'+ xml+ '</foreignObject></svg>';
+			} );
+		} ).then( function( svg ) {
+
+			const image = new wn.Image();
+
+			image.width = SHOT.width;
+			image.height = SHOT.height;
+
+			return new Promise( function( resolve, reject ) {
+				image.onload = function() { resolve( image ) };
+				image.onerror = function() { reject( new Error('svg') ) };
+				image.src = 'data:image/svg+xml;charset=utf-8,'+ encodeURIComponent( svg );
+			} );
+		} ).then( function( image ) {
+
+			const canvas = dc.createElement('canvas');
+
+			canvas.width = SHOT.width;
+			canvas.height = SHOT.height;
+
+			// White under the page: a page with no ground of its own would be transparent, and a WebP keeps that
+			const context = canvas.getContext('2d');
+
+			context.fillStyle = '#fff';
+			context.fillRect( 0, 0, SHOT.width, SHOT.height );
+			context.drawImage( image, 0, 0 );
+
+			// A canvas that an image of another origin tainted refuses its pixels: toBlob() throws or answers null
+			return new Promise( function( resolve ) {
+
+				try {
+					canvas.toBlob( resolve, 'image/webp', 0.82 );
+				} catch( e ) {
+					resolve( null );
+				}
+			} );
+		} ).then( function( blob ) {
+
+			if( blob === null || blob === undefined )
+				throw new Error('blob');
+
+			return readData( blob ).then( function( data ) {
+				return { file : new wn.File( [ blob ], blob.type === 'image/webp' ? 'preview.webp' : 'preview.png', { type : blob.type } ), address : data };
+			} );
+		} ).then( function( shot ) {
+
+			wn.clearTimeout( timer );
+			frame.remove();
+
+			return shot;
+		}, function( problem ) {
+
+			wn.clearTimeout( timer );
+			frame.remove();
+
+			throw problem;
+		} );
+	};
+
+	// The picture of the theme: what is there, the picture the browser makes of the preview and the choice of a screenshot - both are sent at once, on the stamp
 	const pictureSection = function() {
 
 		const box = el( 'div', 'theme-lab-picture' );
@@ -3014,6 +3365,35 @@
 				holder.appendChild( image );
 			} else
 				holder.appendChild( el( 'p', 'theme-lab-picture-none', word('details/picture/none') ) );
+		};
+
+		// A picture the screen has - a screenshot that was chosen or the one that was made of the preview - is sent at once on the stamp, and the answer is the same for both
+		const send = function( file ) {
+
+			D.lab.call( 'picture', { stamp : S.stamp }, function( status, response ) {
+
+				field.clear();
+
+				if( status === 200 && response !== null && typeof response === 'object' && typeof response.stamp === 'string' ) {
+
+					// The theme has the picture and a new stamp: the draft goes on with it
+					S.stamp = response.stamp;
+					show( response.picture );
+					Nino.adminUi.say( word('details/picture/saved') );
+
+					if( isDirty() === true )
+						S.loop.schedule();
+
+					return;
+				}
+
+				if( response !== null && typeof response === 'object' && response.code === 'theme-lab_changed' ) {
+					moved();
+					return;
+				}
+
+				field.error( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/picture' ) );
+			}, { file : file } );
 		};
 
 		const limits = Nino.adminUi.limits();
@@ -3037,38 +3417,117 @@
 						return;
 					}
 
-					D.lab.call( 'picture', { stamp : S.stamp }, function( status, response ) {
-
-						field.clear();
-
-						if( status === 200 && response !== null && typeof response === 'object' && typeof response.stamp === 'string' ) {
-
-							// The theme has the picture and a new stamp: the draft goes on with it
-							S.stamp = response.stamp;
-							show( response.picture );
-							Nino.adminUi.say( word('details/picture/saved') );
-
-							if( isDirty() === true )
-								S.loop.schedule();
-
-							return;
-						}
-
-						if( response !== null && typeof response === 'object' && response.code === 'theme-lab_changed' ) {
-							moved();
-							return;
-						}
-
-						field.error( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/picture' ) );
-					}, { file : file } );
+					send( file );
 				} );
 			},
 		} );
 
+		// The picture is shown before anything is sent: a picture that lacks something is cancelled, and the screenshot is chosen. choiceDialog() and not confirm(), which cannot
+		// show a picture and is not asked at all where the policy of a site in development answers it
+		const ask = function( shot ) {
+
+			const content = el( 'div', 'theme-lab-picture-dialog-body' );
+			const image = dc.createElement('img');
+
+			image.src = shot.address;
+			image.alt = '';
+			content.appendChild( el( 'p', '', word('details/picture/make/message') ) );
+			content.appendChild( image );
+
+			Nino.adminUi.choiceDialog( {
+				title			: word('details/picture/make/title'),
+				message		: word('details/picture/make/message'),
+				content		: content,
+				size			: 'wide',
+				className	: 'theme-lab-picture-dialog',
+				opener		: make,
+				choices		: [
+					{ value : 'cancel', label : Nino.adminUi.text('/_admin/common/label/cancel'), kind : 'secondary' },
+					{ value : 'save', label : word('details/picture/make/title'), kind : 'primary' },
+				],
+				onChoose	: function( value ) {
+
+					if( value === 'save' )
+						send( shot.file );
+				},
+			} );
+		};
+
+		// The page of the preview is made a picture: the draft is sent first, so that the token of the address is a fresh one, and the frame of the capture loads the address the preview shows
+		const made = function() {
+
+			if( isDirty() === true || M.busy === true || S.view === null )
+				return;
+
+			const drawn = S.gen;
+			const frame = S.view.split.frame;
+
+			const failed = function() {
+
+				M.busy = false;
+				sync();
+
+				if( drawn === S.gen )
+					field.error( word('details/picture/make/failed') );
+			};
+
+			field.clear();
+			M.busy = true;
+			sync();
+
+			S.loop.flush( function( ok ) {
+
+				if( drawn !== S.gen ) {
+					M.busy = false;
+					return;
+				}
+
+				if( ok !== true ) {
+					failed();
+					return;
+				}
+
+				const capture = function() {
+
+					let address = '';
+
+					try {
+						address = frame.contentWindow.location.href;
+					} catch( e ) {
+						address = '';
+					}
+
+					shoot( address ).then( function( shot ) {
+
+						M.busy = false;
+						sync();
+
+						if( drawn === S.gen )
+							ask( shot );
+					}, failed );
+				};
+
+				// The preview loads the draft it was sent: the address it shows is the one with the token
+				if( frame.getAttribute('aria-busy') === 'true' )
+					frame.addEventListener( 'load', capture, { once : true } );
+				else
+					capture();
+			} );
+		};
+
+		const make = Nino.adminUi.button( word('details/picture/make'), made, { kind : 'secondary', id : 'theme-lab-picture-make' } );
+		const row = el( 'div', 'theme-lab-picture-row' );
+
+		M.button = make;
+		M.busy = false;
+		sync();
+		row.appendChild( field.el );
+		row.appendChild( make );
+
 		show( D.lab.data.picture );
 		D.show = show;
 		box.appendChild( holder );
-		box.appendChild( field.el );
+		box.appendChild( row );
 
 		return box;
 	};
@@ -3572,6 +4031,8 @@
 
 		S.loop = null;
 		S.view = null;
+		M.button = null;
+		M.busy = false;
 		S.on = true;
 		S.panel = panel;
 		S.data = data;

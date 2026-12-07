@@ -126,6 +126,34 @@
 	height: auto;
 }
 
+/* The file field and the button that makes the picture of the preview stand in one row, which wraps in a narrow pane */
+#theme-lab-list .theme-lab-picture-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var(--nino-admin-space-3);
+}
+
+/* The frame the picture of the preview is made in: a page of 1280 by 800 that is not shown, not display:none - a page in it has no boxes to measure then */
+.theme-lab-shot {
+	position: fixed;
+	top: 0;
+	left: -20000px;
+	width: 1280px;
+	height: 800px;
+	border: 0;
+	visibility: hidden;
+	pointer-events: none;
+}
+
+/* The dialog that shows the picture before it is saved stands in the root of the workbench and not in the panel */
+.theme-lab-picture-dialog img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border: 1px solid var(--editor-border);
+}
+
 #theme-lab-list .theme-lab-picture-none,
 #theme-lab-list .theme-lab-brand-none {
 	margin: 0;

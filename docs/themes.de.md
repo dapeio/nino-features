@@ -345,7 +345,7 @@ Ein Block des Arbeitstheme, dessen Schlüssel der Schlüssel eines Blocks eines 
 
 ### Angaben, Bild, Version
 
-**Angaben** enthält **Name**, **Beschreibung**, **Version**, **Lizenz** und **Bild**. Name und Version können sich ändern; der Schlüssel des Arbeitstheme bleibt, was er war, und die Datei, die Du herunterlädst, heißt `<key>-<version>.tar.gz`. **Bildschirmfoto wählen** macht aus einem Bildschirmfoto (PNG, JPEG oder WebP) ein WebP-Bild für die Liste der Themes und speichert es sofort. Der Vorschlag für die Marke steht im selben Bereich: **Farben und Schriften des Projekts übernehmen** mischt die Werte hinein, die das Projekt gesetzt hat, und **Vorschlag entfernen** leert ihn. Nichts liest diese Werte von selbst aus dem Projekt.
+**Angaben** enthält **Name**, **Beschreibung**, **Version**, **Lizenz** und **Bild**. Name und Version können sich ändern; der Schlüssel des Arbeitstheme bleibt, was er war, und die Datei, die Du herunterlädst, heißt `<key>-<version>.tar.gz`. **Bildschirmfoto wählen** macht aus einem Bildschirmfoto (PNG, JPEG oder WebP) ein WebP-Bild für die Liste der Themes und speichert es sofort; **Bild aus der Vorschau erstellen** macht das Bild im Browser aus der Seite, die die Vorschau zeigt, 1280 × 800 Pixel, und zeigt es zuerst: gespeichert wird es erst mit **Bild speichern**, und der Knopf wartet, solange ein Entwurf steht. Der Vorschlag für die Marke steht im selben Bereich: **Farben und Schriften des Projekts übernehmen** mischt die Werte hinein, die das Projekt gesetzt hat, und **Vorschlag entfernen** leert ihn. Nichts liest diese Werte von selbst aus dem Projekt.
 
 ### Als Theme speichern, herunterladen
 
