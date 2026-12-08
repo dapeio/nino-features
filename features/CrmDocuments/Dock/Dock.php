@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Nino\Modules\CrmDocuments {
 
 	/**
-	 *	Dock		Where the package enters the portal: the shortcode of the page /portal/documents, its answer where the portal is not on, the places on the start page, in the list of the projects and on the page of a project (among them the button to the documents of a project and the sentence where an offer holds its files back), the words, and - where
+	 *	Dock		Where the package enters the portal: the shortcode of the page /portal/documents, its answer for a document or a project of the query that is not the client's, the places on the start page, in the list of the projects and on the page of a project (among them the button to the documents of a project and the sentence where an offer holds its files back), the words, and - where
 	 *							the portal is on, and nowhere else - the routes of the customer (the posts and the download). The files of the page (style, script) come with the portal's own bundles.
 	 *
 	 *	@package						Dape/Nino
@@ -21,7 +21,7 @@ namespace Nino\Modules\CrmDocuments {
 		];
 
 		/**
-		 *	The shortcode and the answer of the route of the page: whether the portal is on or not (the route is the project's, which keeps it when the portal is switched off or removed, and a page whose shortcode is not there would be shown as text)
+		 *	The shortcode and the answer of the route of the page: whether the portal is on or not (a page whose shortcode is not there would be shown as text; the route answers only while the portal is on)
 		 *
 		 *	@param		array 		&$appData
 		 *

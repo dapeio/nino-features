@@ -96,7 +96,7 @@ namespace Nino\Modules {
 				Signing::register( $appData );
 			}
 
-			// The page of the customers' documents is drawn by a shortcode of the package, whether the portal is on or not (its route is the project's, which keeps it when the portal is switched off or removed): where the portal is not on the route answers as a page that is not there
+			// The page of the customers' documents is drawn by a shortcode of the package, whether the portal is on or not (a page of the project may hold it): its route answers only while the portal is on
 			Dock::shortcode( $appData );
 
 			// What Pdf asks of the documents: which templates they name, which tokens a template may use

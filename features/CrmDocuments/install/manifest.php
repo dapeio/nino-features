@@ -3,12 +3,12 @@ declare(strict_types=1);
 
 // The unit \Nino\Features::activate() applies, add-only (see docs/features.md, "The install unit"): the ten fragments of the PDF of a document and the nine markups of the mails of the portal part - the markup is the project's, so that it can look like the project -, and the
 // element type the items are kept in. The words of the PDF come with the text files. The templates, the text blocks and the layout of the six kinds of document are no part of the unit: Pdf keeps them in files of
-// its own, and the line of the status that says they are missing mends them (the fix reads pdf-<locale>.php). For the portal the page where a customer reads the released documents - its route, the page template, the parts it is drawn from and the words of its name, title and description. The route and the words are of use where
-// the portal is on; a project without it has a page nothing links. The places of the package in the portal are entered by CrmDocuments::init()
+// its own, and the line of the status that says they are missing mends them (the fix reads pdf-<locale>.php). For the portal the page where a customer reads the released documents - its route, the page template, the parts it is drawn from and the words of its name, title and description. The route names the features crm-documents and crm-portal and answers only while both are on; the words are of use where
+// the portal is on. The places of the package in the portal are entered by CrmDocuments::init()
 return [
 	'elements'		=> [ 'privacy' => 'elements/privacy.php' ],
 	'routes'			=> [
-		'GET://portal/documents' => [ 'uri' => '/portal/documents', 'body' => '[template /templates/page-portal-documents]' ],
+		'GET://portal/documents' => [ 'uri' => '/portal/documents', 'body' => '[template /templates/page-portal-documents]', 'feature' => [ 'crm-documents', 'crm-portal' ] ],
 	],
 	'templates'		=> [
 		'pdf/crm-documents-address.tpl', 'pdf/crm-documents-address-line.tpl', 'pdf/crm-documents-line.tpl', 'pdf/crm-documents-line-description.tpl', 'pdf/crm-documents-line-break.tpl', 'pdf/crm-documents-line-rate.tpl',

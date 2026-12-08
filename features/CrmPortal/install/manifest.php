@@ -4,7 +4,7 @@ declare(strict_types=1);
 // The unit \Nino\Features::activate() applies, add-only (see docs/features.md, "The install unit"): the section of the privacy policy of the website for what the portal keeps, the pages of the portal (a route each, in both
 // languages where the address has a word of its own), the frame and the parts they are drawn from - files of the project, which the feature never reads from its own folder -, the lightbox of the first visit (a template of the
 // project in each language, which the owner writes and the setting welcome switches), the element type of the sentences of the greeting with the sentences themselves, the place of the picture of the icon of the app, and the
-// words of the pages and of the parts. The routes of the forms, the manifest and the icons of the app are registered by CrmPortal::init(); the pages other packages draw (the documents, the files) are theirs
+// words of the pages and of the parts. The routes of the forms, the manifest and the icons of the app are registered by CrmPortal::init(); the pages other packages draw (the documents, the files) are theirs. Each route names the feature crm-portal, so that a page of the portal is a 404 of the project while the portal is off or removed
 return [
 	'elementTypes' => [ 'crm-greetings.php' ],
 	'elements' => [ 'privacy' => 'elements/privacy.php', 'crm-greetings' => 'elements/crm-greetings.php' ],
@@ -13,13 +13,13 @@ return [
 		'/icon/crm-portal' => [ 'label' => [ 'en_US' => 'App icon client portal', 'de_DE' => 'App-Icon Kundenportal' ], 'width' => 512, 'height' => 512 ],
 	],
 	'routes' => [
-		'GET://portal' => [ 'uri' => '/portal', 'body' => '[template /templates/page-portal]' ],
-		'GET://portal/projects' => [ 'uri' => '/portal/projects', 'locale' => 'en_US', 'body' => '[template /templates/page-portal-projects]' ],
-		'GET://portal/projekte' => [ 'uri' => '/portal/projects', 'locale' => 'de_DE', 'body' => '[template /templates/page-portal-projects]' ],
-		'GET://portal/my-data' => [ 'uri' => '/portal/my-data', 'locale' => 'en_US', 'body' => '[template /templates/page-portal-my-data]' ],
-		'GET://portal/meine-daten' => [ 'uri' => '/portal/my-data', 'locale' => 'de_DE', 'body' => '[template /templates/page-portal-my-data]' ],
-		'GET://portal/privacy' => [ 'uri' => '/portal/privacy', 'locale' => 'en_US', 'body' => '[template /templates/page-portal-privacy]' ],
-		'GET://portal/datenschutz' => [ 'uri' => '/portal/privacy', 'locale' => 'de_DE', 'body' => '[template /templates/page-portal-privacy]' ],
+		'GET://portal' => [ 'uri' => '/portal', 'body' => '[template /templates/page-portal]', 'feature' => 'crm-portal' ],
+		'GET://portal/projects' => [ 'uri' => '/portal/projects', 'locale' => 'en_US', 'body' => '[template /templates/page-portal-projects]', 'feature' => 'crm-portal' ],
+		'GET://portal/projekte' => [ 'uri' => '/portal/projects', 'locale' => 'de_DE', 'body' => '[template /templates/page-portal-projects]', 'feature' => 'crm-portal' ],
+		'GET://portal/my-data' => [ 'uri' => '/portal/my-data', 'locale' => 'en_US', 'body' => '[template /templates/page-portal-my-data]', 'feature' => 'crm-portal' ],
+		'GET://portal/meine-daten' => [ 'uri' => '/portal/my-data', 'locale' => 'de_DE', 'body' => '[template /templates/page-portal-my-data]', 'feature' => 'crm-portal' ],
+		'GET://portal/privacy' => [ 'uri' => '/portal/privacy', 'locale' => 'en_US', 'body' => '[template /templates/page-portal-privacy]', 'feature' => 'crm-portal' ],
+		'GET://portal/datenschutz' => [ 'uri' => '/portal/privacy', 'locale' => 'de_DE', 'body' => '[template /templates/page-portal-privacy]', 'feature' => 'crm-portal' ],
 	],
 	'templates' => [
 		'portal-header.tpl', 'portal-footer.tpl', 'page-portal.tpl', 'page-portal-projects.tpl', 'page-portal-my-data.tpl', 'page-portal-privacy.tpl', 'page-portal-signin.tpl', 'page-portal-confirm.tpl', 'page-portal-busy.tpl', 'portal-welcome.tpl', 'portal-welcome-en.tpl',

@@ -13,8 +13,8 @@ namespace Nino\Modules\CrmDocuments {
 
 	/**
 	 *	Page		The page /portal/documents: the documents of the signed-in client that are released, as a list that unfolds - the offer with its lines, its sums and the order (the box of the sentence, the boxes of consent, the decline), the open invoice with the
-	 *							way to pay and the report of a payment - and the files to download. The shortcode [crm-documents-portal] draws it (guarded, and for a client whose gate has no step pending), the route is the project's and answers 404 where the portal is
-	 *							not on, and for a signed-in client also where ?document= names a document that is not the client's to see or ?project= a project that is not the client's. The values the page shows are tokens, each escaped by View::esc(); the
+	 *							way to pay and the report of a payment - and the files to download. The shortcode [crm-documents-portal] draws it (guarded, and for a client whose gate has no step pending), the route of the install unit names the features crm-documents and crm-portal and answers only while both are
+	 *							on, and for a signed-in client it answers 404 where ?document= names a document that is not the client's to see or ?project= a project that is not the client's. The values the page shows are tokens, each escaped by View::esc(); the
 	 *							words are the package's own (/feature/crm-documents/portal-<part>/<name>). The page reads the documents once through Customer.
 	 *
 	 *	@package						Dape/Nino
@@ -56,7 +56,7 @@ namespace Nino\Modules\CrmDocuments {
 		 */
 		public static function doDocuments( array &$appData, array $args ): string {
 
-			// The classes of the portal are not there where it is removed: the page is no page then (see callbackResponse())
+			// The classes of the portal are not there where it is removed: the shortcode draws nothing then, on a page of the project as well
 			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === false )
 				return '';
 
@@ -77,7 +77,7 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	'/nino/http/response/GET://portal/documents': where the portal is not on the route the install unit entered is a page that is not there; for a signed-in client a document or a project the query names and that is not its own is not there either
+		 *	'/nino/http/response/GET://portal/documents': for a signed-in client a document or a project the query names and that is not its own is a page that is not there
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -86,7 +86,7 @@ namespace Nino\Modules\CrmDocuments {
 		 */
 		public static function callbackResponse( array &$appData, array &$request ): void {
 
-			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === true && self::named( $appData, $request ) === true )
+			if( self::named( $appData, $request ) === true )
 				return;
 
 			$request['/nino/http/response']['statusCode'] = 404;

@@ -88,7 +88,7 @@ namespace Nino\Modules\CrmFiles {
 		 */
 		public static function doUpload( array &$appData, array $args ): string {
 
-			// The classes of the portal are not there where it is removed: the page is no page then (see callbackResponse())
+			// The classes of the portal are not there where it is removed: the shortcode draws nothing then, on a page of the project as well
 			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === false )
 				return '';
 
@@ -104,23 +104,6 @@ namespace Nino\Modules\CrmFiles {
 
 				return $head. Chrome::gated( $appData, static fn( array $client ): string => self::page( $appData ) );
 			} );
-		}
-
-		/**
-		 *	'/nino/http/response/GET://portal/upload': where the portal is not on the route the install unit entered is a page that is not there - the answer is a 404 with no page in it, and the shortcode draws nothing
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		array 		&$request
-		 *
-		 *	@return 	void
-		 */
-		public static function callbackResponse( array &$appData, array &$request ): void {
-
-			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === true )
-				return;
-
-			$request['/nino/http/response']['statusCode'] = 404;
-			$request['/nino/http/response']['body'] = '';
 		}
 
 		/**

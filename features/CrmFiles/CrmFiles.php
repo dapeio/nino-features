@@ -92,10 +92,9 @@ namespace Nino\Modules {
 			Status::register( $appData );
 			\Nino\Modules\Crm\Surface\Texts::add( $appData, __DIR__. '/Surface/text', $package );
 
-			// The page of the customers' upload is drawn by a shortcode of the package, whether Files is on or not and whether the portal is on or not (its route is the project's, which keeps it when the portal is switched off or removed, and a page whose shortcode is not there
-			// would show it as text and say so in the log on each visit): where Files is off the page says that the upload is not reachable, and where the portal is not on the route answers as a page that is not there
+			// The page of the customers' upload is drawn by a shortcode of the package, whether Files is on or not and whether the portal is on or not (a page whose shortcode is not there would show it as text and say so in the log on each visit): where Files is off the page says that the upload is not
+			// reachable, and the route answers only while the portal is on
 			Dock::shortcode( $appData );
-			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://portal/upload', [ \Nino\Modules\CrmFiles\Upload::class, 'callbackResponse' ] );
 
 			if( Crm::featureOn( $appData, 'files' ) === false )
 				return;

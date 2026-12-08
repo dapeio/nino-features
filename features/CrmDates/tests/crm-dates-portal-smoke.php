@@ -352,6 +352,24 @@ check( 'no warning or notice of PHP was raised by the states of the portal', nin
 
 echo "The table of the dates cannot be read\n";
 
+echo "The route of the page names its features\n";
+
+[ $whereK, $ownerK, $accK ] = $world( 'pd-route', [ 'basis', 'members', 'events', 'crm', 'crm-portal', 'crm-dates' ] );
+$a = pdRequest( $whereK, $ownerK );
+$configK = (array) \Nino\Filesystem::getFileContent( $a, '/config.php', [] );
+$routeK = (array) ( $configK['/nino/http/routes']['GET://portal/dates'] ?? [] );
+$bothOn = pdServe( $whereK, $accK['ann']['session'], '/portal/dates' );
+check( 'the route the unit installs names the features crm-dates and crm-portal, as config.php has it after the activation', ( $routeK['feature'] ?? null ) === [ 'crm-dates', 'crm-portal' ] );
+check( 'with the portal and the package on the page answers 200 for the account, with its dates', $bothOn[0] === 200 && $slugs( $bothOn ) !== [] );
+
+$a = pdRequest( $whereK, $ownerK );
+$packageOff = \Nino\Features::deactivate( $a, 'crm-dates' );
+ninoWarnings();
+$offPackage = pdServe( $whereK, $accK['ann']['session'], '/portal/dates' );
+$gonePackage = [];
+$offPackageVisitor = pdServe( $whereK, $gonePackage, '/portal/dates' );
+check( 'with the package off and the portal on the page is a 404 with no page in it, for the account and for a visitor, and nothing is said to the log', $packageOff === true && $offPackage[0] === 404 && trim( (string) $offPackage[2] ) === '' && $offPackageVisitor[0] === 404 && trim( (string) $offPackageVisitor[2] ) === '' && ninoWarnings() === [] );
+
 [ $whereF, $ownerF, $accF ] = $world( 'pd-fail', [ 'basis', 'members', 'events', 'crm', 'crm-portal', 'crm-dates' ] );
 $a = pdRequest( $whereF, $ownerF );
 \Nino\Modules\Crm\Db::exec( $a, 'DROP TABLE crm_dates' );

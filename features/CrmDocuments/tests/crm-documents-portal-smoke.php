@@ -610,6 +610,25 @@ foreach( [ 'off' => [ &$web2, $offWhere, $offInvoice ], 'removed' => [ &$web3, $
 
 unset( $site );
 
+echo "The route of the page names its features\n";
+
+[ $routed, $routedWhere ] = dpWorld( 'dp-portal-route', [ 'basis', 'members', 'crm', 'pdf', 'crm-documents', 'crm-portal' ] );
+$web4 = dpRequest( $routedWhere );
+ninoWarnings();
+$config4 = (array) \Nino\Filesystem::getFileContent( $web4, '/config.php', [] );
+$route4 = (array) ( $config4['/nino/http/routes']['GET://portal/documents'] ?? [] );
+$both = dpPage( $routedWhere, $web4, '', '/portal/documents' );
+check( 'the route the unit installs names the features crm-documents and crm-portal, as config.php has it after the activation', ( $route4['feature'] ?? null ) === [ 'crm-documents', 'crm-portal' ] );
+check( 'with the portal and the package on the page answers 200 for a visitor, with the door of the portal', $both[0] === 200 && trim( (string) $both[2] ) !== '' );
+
+$web4 = dpRequest( $routedWhere );
+$packageOff = \Nino\Features::deactivate( $web4, 'crm-documents' );
+ninoWarnings();
+$web4 = dpRequest( $routedWhere );
+$offPackage = dpPage( $routedWhere, $web4, '', '/portal/documents' );
+check( 'with the package off and the portal on the page is a 404 with no page in it, and nothing is said to the log', $packageOff === true && $offPackage[0] === 404 && trim( (string) $offPackage[2] ) === '' && ninoWarnings() === [] );
+
+
 // --- Probe (g): a client that is deleted, the test phase -----------------------------------------------------------------------------------------
 echo "The deletion of a client and the test phase (g)\n";
 

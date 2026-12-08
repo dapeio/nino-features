@@ -859,6 +859,10 @@ $onCore = apCore( $w, $sessions['crm@example.org'] );
 check( 'the project the pages are compared with has the core and Members and no portal: the pages of the workbench and of its todo list, their manifests and the icon, all answered 200', array_keys( $core ) === AP_CORE && array_values( array_unique( array_column( $core, 0 ) ) ) === [ 200 ] );
 check( '...and with the portal on the page of the workbench is not the same: it links the style sheet and the script of the portal, which the comparison below looks for', $onCore['/crm'][1] !== $core['/crm'][1] && preg_match( '~/crm/assets/[0-9a-f]+-crm-portal\.(css|js)~', $onCore['/crm'][1] ) === 1 );
 
+$routeConfig = (array) ptAsk( $w, static fn( array &$a ): array => (array) \Nino\Filesystem::getFileContent( $a, '/config.php', [] ) );
+$pageRoutes = array_filter( (array) ( $routeConfig['/nino/http/routes'] ?? [] ), static fn( mixed $route, string $key ): bool => str_starts_with( $key, 'GET://portal' ) === true && is_array( $route ) === true && isset( $route['body'] ) === true && str_starts_with( (string) $route['body'], '[template /templates/page-portal' ) === true, ARRAY_FILTER_USE_BOTH );
+check( 'the seven routes of the pages that the unit installs name the feature crm-portal, as config.php has them after the activation', array_keys( $pageRoutes ) === [ 'GET://portal', 'GET://portal/projects', 'GET://portal/projekte', 'GET://portal/my-data', 'GET://portal/meine-daten', 'GET://portal/privacy', 'GET://portal/datenschutz' ] && array_unique( array_column( $pageRoutes, 'feature' ) ) === [ 'crm-portal' ] && count( array_column( $pageRoutes, 'feature' ) ) === 7 );
+
 [ $off, $offSessions ] = ptWorld( 'off' );
 $offMade = apMake( $off, 'o' );
 ptSwitch( $off, 'crm-portal', false );
@@ -890,8 +894,8 @@ $offWarnings = ninoWarnings();
 $visitor = [];
 $offGets = apSweep( $off, [ 'member' => $offMade['ben'][1], 'visitor' => $visitor ], array_map( static fn( string $uri ): array => [ 'GET', $uri, [] ], array_merge( AP_PAGES, AP_QUIET ) ) );
 $offPosts = apSweep( $off, [ 'member' => $offMade['ben'][1], 'visitor' => $visitor ], array_map( static fn( string $uri ): array => [ 'POST', $uri, [ 'text' => 'A report' ] ], AP_FORMS ) );
-check( 'with the portal off no route that it registers answers, a form is the 404 of a route that is not there, and nothing fails: no 5xx - the pages of its addresses are files of the project, and answer as the pages of the project',
-	array_values( array_unique( $offPosts ) ) === [ 404 ] && array_values( array_unique( array_diff_key( $offGets, array_flip( array_filter( array_keys( $offGets ), static fn( string $key ): bool => preg_match( '~ GET /portal(/projects|/projekte|/my-data|/meine-daten|/privacy|/datenschutz|\\?welcome=1)?$~', $key ) === 1 ) ) ) ) ) === [ 404 ] && array_filter( $offGets + $offPosts, static fn( int $status ): bool => $status >= 500 ) === [] );
+check( 'with the portal off no route that it registers answers, a form is the 404 of a route that is not there, each page of its addresses is the 404 of the project, and nothing fails: no 5xx',
+	array_values( array_unique( $offPosts ) ) === [ 404 ] && array_values( array_unique( $offGets ) ) === [ 404 ] && array_filter( $offGets + $offPosts, static fn( int $status ): bool => $status >= 500 ) === [] );
 check( '...the data of the portal are the data of a package that is not on: the database names it as one with data and no package, and the deletion of a client says so and deletes nothing',
 	array_column( (array) ptAsk( $off, static fn( array &$a ): array => (array) \Nino\Modules\Crm\Db::orphans( $a ) ), 'package' ) === [ 'crm-portal' ]
 	&& ptAnswer( $off, $offAdmin, 'crm-clients/delete', [ 'id' => (string) $offMade['ann'][0]['id'], 'confirm' => $offMade['ann'][0]['number'] ] ) === '409 crm_package_off'
@@ -910,7 +914,7 @@ $goneOrphans = array_column( (array) ptAsk( $off, static fn( array &$a ): array 
 $goneWarnings = ninoWarnings();
 rename( $features. '-portal-hidden', $features. '/CrmPortal' );
 ninoWarnings();
-check( 'with the folder of the portal gone the pages of the core are those of a project that never had it, no route of a form answers, and nothing fails: no 5xx, no warning', $goneCore === $core && array_values( array_unique( $gonePosts ) ) === [ 404 ] && array_filter( $goneGets + $gonePosts, static fn( int $status ): bool => $status >= 500 ) === [] && $goneWarnings === [] );
+check( 'with the folder of the portal gone the pages of the core are those of a project that never had it, no route of a form answers, no page of its addresses answers, and nothing fails: no 5xx, no warning', $goneCore === $core && array_values( array_unique( $gonePosts ) ) === [ 404 ] && array_values( array_unique( $goneGets ) ) === [ 404 ] && array_filter( $goneGets + $gonePosts, static fn( int $status ): bool => $status >= 500 ) === [] && $goneWarnings === [] );
 check( '...the data of the portal are still named as the data of a package that is not there, and the deletion of a client does not go on', $goneOrphans === [ 'crm-portal' ] && $goneDelete === '409 crm_package_data' && ptRows( $off, 'SELECT COUNT(*) AS n FROM client_accounts' )[0]['n'] === 2 );
 
 echo "\nMembers switched off\n";

@@ -109,10 +109,10 @@ echo "The portal off and on\n";
 $visible = cfFile( $web, $folder, 'Visible.01.mp3', 'V' );
 $shareOff = cfAnswer( $web, 'crm-files/share', [ 'id' => $visible['id'] ] );
 check( 'without the portal there is no action that makes a link for a customer, and no route of the customers\' side: no /.crm/files route answers, and no upload of a customer is entered', $shareOff === '404 action' && cfGet( $web, '/.crm/files/final.zip?project='. $project )[0] === 404 && cfGet( $web, '/portal/upload' )[0] === 404 && count( $actionsOf( $web ) ) === 24 );
-check( 'without the portal the package enters nothing in its places: no hook of the grants of a guest and none of the places of the portal (the shortcode of the page is registered, and the page answers a 404 - see the requests above)',
+check( 'without the portal the package enters nothing in its places: no hook of the grants of a guest and none of the places of the portal (the shortcode of the page is registered, and the route answers a 404 - see the requests above)',
 	in_array( [ \Nino\Modules\CrmFiles\Access::class, 'callbackGranted' ], \Nino\Callbacks::registered( $web, '/files/granted' ), true ) === false && isset( $web['./nino/html/shortcodes']['crm-files-upload'] ) === true && ( $web['./crm/portal/slots'] ?? [] ) === [] );
 
-// The route of the page of the uploads is the project's once the install unit is applied: with the portal off, or removed after the unit was applied, a request for the page is drawn for real and is answered like a page that is not there, with nothing said to the log
+// The route of the page of the uploads names the features crm-files and crm-portal once the install unit is applied: with the portal off, or removed after the unit was applied, a request for the page is answered by the kernel like a page that is not there, with nothing said to the log
 foreach( [ 'off' => [ 'cf-alone-page-off', [] ], 'removed' => [ 'cf-alone-page-removed', [ 'crm-portal' ] ] ] as $state => [ $name, $more ] ) {
 
 	[ $pageWeb, $pageWhere ] = cfAloneWorld( $name, $more );
@@ -120,9 +120,23 @@ foreach( [ 'off' => [ 'cf-alone-page-off', [] ], 'removed' => [ 'cf-alone-page-r
 	ninoWarnings();
 	$visitor = [];
 	$drawn = cpServe( $pageWhere, $visitor, '/portal/upload' );
-	check( 'with the portal '. $state. ' a request for the page of the uploads is answered as a page that is not there: a 404 with no page in it, and nothing said to the log by the shortcode that is not registered (status '. $drawn[0]. ', '. strlen( (string) $drawn[2] ). ' bytes)',
+	check( 'with the portal '. $state. ' a request for the page of the uploads is answered as a page that is not there: a 404 with no page in it, and nothing said to the log (status '. $drawn[0]. ', '. strlen( (string) $drawn[2] ). ' bytes)',
 		$removed === true && $drawn[0] === 404 && trim( (string) $drawn[2] ) === '' && ninoWarnings() === [] );
 }
+
+// The route the unit installs names both features: the page answers while the package and the portal are on, and is a page that is not there while either is off
+[ $routeWeb, $routeWhere ] = cfAloneWorld( 'cf-alone-route', [ 'crm-portal' ] );
+$routeConfig = (array) \Nino\Filesystem::getFileContent( $routeWeb, '/config.php', [] );
+$routeEntry = (array) ( $routeConfig['/nino/http/routes']['GET://portal/upload'] ?? [] );
+$routeVisitor = [];
+$routeBoth = cpServe( $routeWhere, $routeVisitor, '/portal/upload' );
+check( 'the route the unit installs names the features crm-files and crm-portal, as config.php has it after the activation', ( $routeEntry['feature'] ?? null ) === [ 'crm-files', 'crm-portal' ] );
+check( 'with the portal and the package on the page answers 200 for a visitor, with the door of the portal (status '. $routeBoth[0]. ')', $routeBoth[0] === 200 && trim( (string) $routeBoth[2] ) !== '' );
+$routeOff = \Nino\Features::deactivate( $routeWeb, 'crm-files' );
+ninoWarnings();
+$routeVisitor = [];
+$routeGone = cpServe( $routeWhere, $routeVisitor, '/portal/upload' );
+check( 'with the package off and the portal on the page is a 404 with no page in it, and nothing is said to the log (status '. $routeGone[0]. ')', $routeOff === true && $routeGone[0] === 404 && trim( (string) $routeGone[2] ) === '' && ninoWarnings() === [] );
 
 [ $web, $where, $client, $project, $folder, $file ] = cfAloneWorld( 'cf-alone-portal-on', [ 'crm-portal' ] );
 $visible = cfFile( $web, $folder, 'Visible.01.mp3', 'V' );

@@ -9,7 +9,7 @@ namespace Nino\Modules\CrmDates {
 
 	/**
 	 *	Portal		The dates in the portal of the customer: the page /portal/dates, the card and the key figure of the start page, the button that subscribes to the calendar, and the zone of the site for the greeting. The page is drawn by
-	 *						the shortcode [crm-dates-portal] (guarded, and for a client whose gate has no step pending), the route is the project's and answers 404 where the portal is not on (callbackResponse()).
+	 *						the shortcode [crm-dates-portal] (guarded, and for a client whose gate has no step pending), the route of the install unit names the features crm-dates and crm-portal and answers only while both are on.
 	 *
 	 *						WHAT A CLIENT SEES is what upcoming() reads: the dates of the client - the rows of the table of the package that name the client, whose element carries the group of that client (Dates::groupOf(), k-0003) - that are not over
 	 *						and begin within the days Events looks ahead (its setting), as Events selects them (Events::dates(): a date that has begun and is not over is in it, a day is over when its day ends), soonest first, in the language of the
@@ -55,7 +55,7 @@ namespace Nino\Modules\CrmDates {
 		 */
 		public static function doDates( array &$appData, array $args ): string {
 
-			// The classes of the portal are not there where it is removed: the page is no page then (see callbackResponse())
+			// The classes of the portal are not there where it is removed: the shortcode draws nothing then, on a page of the project as well
 			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === false )
 				return '';
 
@@ -76,23 +76,6 @@ namespace Nino\Modules\CrmDates {
 					return self::page( $appData, $client, $classes );
 				} );
 			} );
-		}
-
-		/**
-		 *	'/nino/http/response/GET://portal/dates': where the portal is not on the route the install unit entered is a page that is not there - the answer is a 404 with no page in it, and the shortcode draws nothing
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		array 		&$request
-		 *
-		 *	@return 	void
-		 */
-		public static function callbackResponse( array &$appData, array &$request ): void {
-
-			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === true )
-				return;
-
-			$request['/nino/http/response']['statusCode'] = 404;
-			$request['/nino/http/response']['body'] = '';
 		}
 
 		/**

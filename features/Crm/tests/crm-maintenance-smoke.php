@@ -453,7 +453,7 @@ try {
 	check( 'no route carries the field with another value than false', $odd === [] );
 	$b = mntRequest( $where );
 	$held = (array) ( (array) \Nino\Filesystem::getFileContent( $b, '/config.php', [] ) )['/nino/http/routes'];
-	check( 'the pages of the portal that the project holds in config.php carry no field there: the unit that made them is add-only, and the portal says the field for them', $held['GET://portal'] === [ 'uri' => '/portal', 'body' => '[template /templates/page-portal]' ] );
+	check( 'the pages of the portal that the project holds in config.php carry no field there: the unit that made them is add-only, and the portal says the field for them', $held['GET://portal'] === [ 'uri' => '/portal', 'body' => '[template /templates/page-portal]', 'feature' => 'crm-portal' ] );
 }
 catch( \Throwable $e ) {
 	mntCrashed( 'the routes', $e );

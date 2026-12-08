@@ -26,7 +26,7 @@ namespace Nino\Modules {
 	 *
 	 *										The page of the dates in the portal of the customer (Portal, Dock) is the half that docks to the feature crm-portal, and only where that is on: the page /portal/dates with its parts, style sheet and words, the card and the key
 	 *										figure of the next date on the start page, the button of the calendar in the head of the page, the paths of the calendar of Events the portal host answers for, and the answer to the zone of the site that the greeting asks. A client
-	 *										sees the dates of its own group that the table of this package names for it, and no other. Where the portal is off or removed the package enters no place there and answers no question of it; the shortcode of the page stays, and the route that the install unit entered - the project's own - answers 404 with no page in it. The actions and the surface of the CRM are as they are: this feature stands without the portal.
+	 *										sees the dates of its own group that the table of this package names for it, and no other. Where the portal is off or removed the package enters no place there and answers no question of it; the shortcode of the page stays, and the route that the install unit entered names the feature and answers 404 of the project. The actions and the surface of the CRM are as they are: this feature stands without the portal.
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -74,8 +74,7 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, '/crm/client/holds', [ \Nino\Modules\CrmDates\Erasure::class, 'callbackHolds' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/events/organizer', [ \Nino\Modules\CrmDates\Organizer::class, 'callbackOrganizer' ] );
 
-			// The page of the dates in the portal is drawn by a shortcode of the package whether the portal is on or not (its route is the project's, which keeps it when the portal is switched off or removed): where the portal is not on the route
-			// answers as a page that is not there. The places of the package in the portal are entered only where it is on
+			// The page of the dates in the portal is drawn by a shortcode of the package whether the portal is on or not (a page of the project may hold it): its route answers only while the portal is on. The places of the package in the portal are entered only where it is on
 			\Nino\Modules\CrmDates\Dock::shortcode( $appData );
 
 			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === true )

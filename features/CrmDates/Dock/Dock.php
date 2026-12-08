@@ -13,8 +13,7 @@ namespace Nino\Modules\CrmDates {
 	class Dock {
 
 		/**
-		 *	Enter the shortcode of the page of the dates and the answer of its route: the page is the one the route of the package draws, and a page whose shortcode is not there would show it as text. Where the portal is not on
-		 *	the page answers as a page that is not there
+		 *	Enter the shortcode of the page of the dates: the page is the one the route of the package draws, and a page whose shortcode is not there would show it as text
 		 *
 		 *	@param		array 		&$appData
 		 *
@@ -23,7 +22,6 @@ namespace Nino\Modules\CrmDates {
 		public static function shortcode( array &$appData ): void {
 
 			\Nino\Feature::shortcode( $appData, 'crm-dates-portal', [ Portal::class, 'doDates' ], false );
-			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://portal/dates', [ Portal::class, 'callbackResponse' ] );
 		}
 
 		/**

@@ -2,11 +2,11 @@
 declare(strict_types=1);
 
 // The unit \Nino\Features::activate() applies, add-only (see docs/features.md, "The install unit"): the section of the privacy policy, and for the portal the page where a customer sends files - its route, the page template, the parts it is drawn from (files of the project,
-// which the feature never reads from its own folder) and the words of the page and of the parts. The route and the words are of use where the portal is on; a project without it has a page nothing links. The places of the package in the portal are entered by CrmFiles::init()
+// which the feature never reads from its own folder) and the words of the page and of the parts. The route names the features crm-files and crm-portal and answers only while both are on; the words are of use where the portal is on. The places of the package in the portal are entered by CrmFiles::init()
 return [
 	'elements' => [ 'privacy' => 'elements/privacy.php' ],
 	'routes' => [
-		'GET://portal/upload' => [ 'uri' => '/portal/upload', 'body' => '[template /templates/page-portal-upload]' ],
+		'GET://portal/upload' => [ 'uri' => '/portal/upload', 'body' => '[template /templates/page-portal-upload]', 'feature' => [ 'crm-files', 'crm-portal' ] ],
 	],
 	'templates' => [
 		'page-portal-upload.tpl',
