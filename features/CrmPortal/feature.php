@@ -133,6 +133,10 @@ return [
 				'en_US' => 'Opens the links of the navigation of the law in a tab of their own and, on the host of the portal, names the pages of the site by their address on the site.',
 				'de_DE' => 'Öffnet die Links der Rechts-Navigation in einem eigenen Tab und nennt auf dem Host des Portals die Seiten der Website mit ihrer Adresse auf der Website.',
 			],
+			'/design/roles' => [
+				'en_US' => 'Answers second, since the menu of the portal is drawn in the second colour of the brand, so that Design offers that colour.',
+				'de_DE' => 'Antwortet second, denn das Menü des Portals wird in der zweiten Farbe der Marke gezeichnet, damit Design diese Farbe anbietet.',
+			],
 			'/members/login' => [
 				'en_US' => 'Keeps a sign-in of an account as a visit, so that the portal knows the first one.',
 				'de_DE' => 'Hält eine Anmeldung eines Kontos als Besuch fest, damit das Portal die erste kennt.',

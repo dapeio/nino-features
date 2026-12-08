@@ -25,6 +25,9 @@ namespace Nino\Modules\CrmPortal {
 		public const string STYLE = '/features/CrmPortal/assets/portal.css';
 		public const string SCRIPT = '/features/CrmPortal/assets/portal.js';
 
+		/**	The hook of Design that asks for the roles of the brand the website paints	*/
+		public const string ROLES = '/design/roles';
+
 		/**	What the request keeps: the Element-URI of the page that is answered, and that the database was held while the page was drawn	*/
 		private const string URI = './crm/portal/uri';
 		private const string BUSY = './crm/portal/busy';
@@ -59,6 +62,7 @@ namespace Nino\Modules\CrmPortal {
 			\Nino\Feature::shortcode( $appData, 'crm-portal-foot', [ self::class, 'doFoot' ], false );
 			\Nino\Feature::shortcode( $appData, 'crm-portal-app', [ App::class, 'doHead' ], false );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/portal/legal', [ self::class, 'callbackLegal' ] );
+			\Nino\Callbacks::registerCallback( $appData, self::ROLES, [ self::class, 'callbackRoles' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/output', [ self::class, 'callbackBusy' ], 0 );
 
 			// The sign-in page of Members is the door of the portal where the sign-in is for a page of the portal
@@ -69,6 +73,25 @@ namespace Nino\Modules\CrmPortal {
 
 			App::init( $appData );
 			Fragments::init( $appData );
+		}
+
+		/**
+		 *	The answer to the hook of Design that asks which roles of the brand the website paints (/design/roles, see Design): the menu of the portal is drawn in the second colour (assets/portal.css,
+		 *	--crm-menu), so Design offers that colour while the portal is on. The hook is named by its path: the portal does not require Design, and where Design is not there nobody asks
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		mixed			$args					What the callbacks before this one answered: a list of roles
+		 *
+		 *	@return 	array											The list, with 'second' added once
+		 */
+		public static function callbackRoles( array &$appData, mixed $args = null ): array {
+
+			$roles = is_array( $args ) === true ? $args : [];
+
+			if( in_array( 'second', $roles, true ) === false )
+				$roles[] = 'second';
+
+			return $roles;
 		}
 
 		/**

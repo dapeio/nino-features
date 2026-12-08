@@ -879,6 +879,13 @@ foreach( [ $w => $sessions, $off => $offSessions ] as $where => $ses ) {
 }
 
 check( '...and the files of the portal that the page of the workbench linked with it are there while it is on and are not answered once it is off', count( $assets[0] ) === 2 && $assetAnswers[$w] === [ 200, 200 ] && $assetAnswers[$off] === [ 404, 404 ] );
+// The roles of the brand: Design asks the hook by its path, and the portal answers it while it is on - the menu of the portal is drawn in the second colour
+$roles = static fn( string $where, array $before ): mixed => ptAsk( $where, static function( array &$a ) use ( $before ): mixed {
+	$args = $before;
+	return \Nino\Callbacks::registered( $a, '/design/roles' ) === [] ? null : \Nino\Callbacks::doCallbacks( $a, '/design/roles', $args );
+} );
+check( 'the portal answers the question of Design which roles of the brand the website paints with the second colour, once, after what was answered before it; switched off it does not answer',
+	$roles( $w, [] ) === [ 'second' ] && $roles( $w, [ 'accent' ] ) === [ 'accent', 'second' ] && $roles( $w, [ 'second' ] ) === [ 'second' ] && $roles( $off, [] ) === null );
 $offWarnings = ninoWarnings();
 $visitor = [];
 $offGets = apSweep( $off, [ 'member' => $offMade['ben'][1], 'visitor' => $visitor ], array_map( static fn( string $uri ): array => [ 'GET', $uri, [] ], array_merge( AP_PAGES, AP_QUIET ) ) );
