@@ -125,6 +125,7 @@ function ccRequest( string $sandbox, ?array $session = null ): array {
 	$config																		= (array) \Nino\Filesystem::getFileContent( $appData, '/config.php', [] );
 	$appData['/nino/modules']									= array_values( array_unique( array_merge( [ '\\Nino\\Modules\\Cache' ], (array) ( $config['/nino/modules'] ?? [] ) ) ) );
 	$appData['/nino/auth/user']								= (array) ( $config['/nino/auth/user'] ?? [] );
+	$appData['/nino/install/texts']						= (string) ( $config['/nino/install/texts'] ?? '' );
 	$appData['./nino/test/sandbox']						= $sandbox;
 	$appData['./crm-probe/domain']						= true;
 	$appData['./crm-probe/page']							= '/portal/files';
@@ -378,16 +379,17 @@ function ccOlder( string $where ): void {
  *	@param		string		$where
  *	@param		array 		|null	$session
  *	@param		array 		$cases				action => the data
+ *	@param		bool			$older				That the base texts are put back to an older version before each (false: they stand at this version)
  *
  *	@return 	array											action => what it did: the status, or the names of what changed
  */
-function ccReadsWrite( string $where, ?array $session, array $cases ): array {
+function ccReadsWrite( string $where, ?array $session, array $cases, bool $older = true ): array {
 
 	$wrote = [];
 
 	foreach( $cases as $action => $data ) {
 
-		ccOlder( $where );
+		$older === true && ccOlder( $where );
 		ccBackdate( $where );
 		$before = ccImage( $where );
 		[ $status ] = ccPost( $where, $session, $action, $data );
@@ -617,7 +619,7 @@ try {
 	$reads = [
 		'crm-dates' => [ 6, [ 'crm-dates/get', 'crm-dates/list' ] ],
 		'crm-documents' => [ 20, [ 'crm-documents/figures', 'crm-documents/get', 'crm-documents/items', 'crm-documents/list', 'crm-documents/templates' ] ],
-		'crm-pdf' => [ 15, [] ],
+		'crm-pdf' => [ 15, [ 'crm-pdf/blocks-list', 'crm-pdf/context', 'crm-pdf/layout-get', 'crm-pdf/layout-preview', 'crm-pdf/preview', 'crm-pdf/template-get', 'crm-pdf/templates-list' ] ],
 		'crm-portal' => [ 13, [ 'crm-portal/accounts', 'crm-portal/activity', 'crm-portal/records', 'crm-portal/unlinked' ] ],
 		'crm-files' => [ 25, [ 'crm-files/list', 'crm-files/overview', 'crm-files/project', 'crm-files/read', 'crm-files/share', 'crm-files/tree', 'crm-files/uploads', 'crm-files/zip' ] ],
 		'crm-workshops' => [ 29, [ 'crm-workshops/checkin-list', 'crm-workshops/checkin-lookup', 'crm-workshops/cron', 'crm-workshops/invoices', 'crm-workshops/message', 'crm-workshops/messages', 'crm-workshops/settings' ] ],
@@ -702,6 +704,8 @@ try {
 			'crm-workshops/messages' => [ 'uid' => $uid ], 'crm-workshops/message' => [ 'uid' => $uid, 'id' => (string) ( $message['message']['uid'] ?? '' ) ], 'crm-workshops/checkin-list' => [ 'uid' => $uid ],
 			'crm-workshops/checkin-lookup' => [ 'uid' => $uid, 'email' => 'ada@example.org' ], 'crm-workshops/cron' => [], 'crm-workshops/invoices' => [ 'uid' => $uid ], 'crm-workshops/settings' => [],
 			'crm-mediareview/comments' => [ 'file' => $audio ], 'crm-mediareview/approvals' => [ 'project' => $projectId ],
+			'crm-pdf/context' => [], 'crm-pdf/layout-get' => [], 'crm-pdf/layout-preview' => [], 'crm-pdf/blocks-list' => [], 'crm-pdf/templates-list' => [], 'crm-pdf/template-get' => [ 'key' => 'offer' ],
+			'crm-pdf/preview' => [ 'name' => 'Cache', 'tag' => '', 'blocks' => [] ],
 		];
 		$entered = array_keys( array_filter( $table, static fn( array $action ): bool => $action['reads'] === true && in_array( $action['package'], array_keys( $packages ), true ) === true ) );
 		sort( $entered );
@@ -709,13 +713,20 @@ try {
 		sort( $listed );
 		check( 'the world of the suite has a question for each action of the packages that is entered as a read ('. count( $entered ). ')', $entered === $listed );
 
-		$wrote = ccReadsWrite( $home, $owner, $data );
+		// The reads of crm-pdf pass the guard of the PDF panel (Admin::guardPerm()), which brings the base texts up after an update of the kernel and drops the page cache itself where it adds words: they are asked of a project
+		// whose base texts are of this version, and the rest with the base texts of an older one
+		$pdf = array_filter( $data, static fn( string $action ): bool => str_starts_with( $action, 'crm-pdf/' ), ARRAY_FILTER_USE_KEY );
+		$wrote = ccReadsWrite( $home, $owner, array_diff_key( $data, $pdf ) );
+		// The first request of a session that the workbench guards writes the line of the sign-in to the log, and a browser keeps the session it was given: the reads go on with the session of that request
+		ccPost( $home, $owner, 'crm-pdf/blocks-list' );
+		$guarded = $_SESSION;
+		$wrote += ccReadsWrite( $home, $guarded, $pdf, false );
 		check( 'an action of a package that is entered as a read writes nothing: it answers 200, and no file below private/ or public/ and no row of crm.sqlite is another after it, with the base texts of the project at an older version'. ( $wrote === [] ? '' : ' ['. json_encode( $wrote ). ']' ), $wrote === [] );
 
 		$pairs = [
 			'crm-dates' => [ [ 'crm-dates/list', [] ], [ 'crm-dates/save', [ 'client' => $id, 'title' => 'A visit', 'start' => '2030-12-01T10:00', 'end' => '', 'place' => 'Hall' ] ] ],
 			'crm-documents' => [ [ 'crm-documents/figures', [] ], [ 'crm-documents/save', [ 'category' => 'offer', 'client_id' => (int) $id, 'template_key' => 'offer', 'lines' => [ [ 'title' => 'Mix', 'qty' => '1', 'price' => '100,00' ] ] ] ] ],
-			'crm-pdf' => [ null, [ 'crm-pdf/block-save', [ 'key' => 'cache-block', 'isNew' => true, 'title' => 'Block', 'html' => '<p>x</p>' ] ] ],
+			'crm-pdf' => [ [ 'crm-pdf/blocks-list', [] ], [ 'crm-pdf/block-save', [ 'key' => 'cache-block', 'isNew' => true, 'title' => 'Block', 'html' => '<p>x</p>' ] ] ],
 			'crm-portal' => [ [ 'crm-portal/activity', [] ], [ 'crm-portal/message', [ 'id' => $id, 'text' => 'Welcome' ] ] ],
 			'crm-files' => [ [ 'crm-files/tree', [] ], [ 'crm-files/upload-folder', [ 'client' => $id ] ] ],
 			'crm-workshops' => [ [ 'crm-workshops/cron', [] ], [ 'crm-workshops/get', [ 'uid' => $uid ] ] ],

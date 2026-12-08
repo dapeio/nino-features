@@ -30,6 +30,9 @@ namespace Nino\Modules\CrmPdf {
 	 */
 	class Api {
 
+		// The actions that only read: the lists, the template and the layout for the editor, what the screens show beside them, and the two previews, whose bytes go back in the answer and are written nowhere
+		public const array READS = [ 'crm-pdf/context', 'crm-pdf/layout-get', 'crm-pdf/layout-preview', 'crm-pdf/blocks-list', 'crm-pdf/templates-list', 'crm-pdf/template-get', 'crm-pdf/preview' ];
+
 		// The texts of the site a template may place: the company of the site (the words of the wizard's company step)
 		private const string SITE_KEY = '~^/project/company/[a-z0-9_-]+/[a-z0-9_-]+$~D';
 

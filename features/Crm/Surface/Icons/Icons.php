@@ -242,9 +242,9 @@ namespace Nino\Modules\Crm\Surface {
 		}
 
 		/**
-		 *	The style sheets the brand is read from, in the order the cascade gives them: Nino.css first, once, wherever the list holds it, then the files of the bundle sorted by layer - what a feature or a module adds, then assets/theme.css, then
-		 *	the other files of the project's assets/ - and in the order of the list within a layer. The bundle puts each file in a layer, and a layer that comes later wins whatever the place of its file in the list, so theme.css loses against style.css even
-		 *	where it is listed behind it. The rule is the one of \Nino\Modules\Assets::_layerOf(), which is private to the kernel and mirrored here.
+		 *	The style sheets the brand is read from, in the order the cascade gives them: Nino.css first, once, wherever the list holds it, then the files of the bundle sorted by the layer the kernel puts each in
+		 *	(\Nino\Modules\Assets::layerOf(), in the order Assets::LAYERS declares) and in the order of the list within a layer. A layer that comes later wins whatever the place of its file in the list, so theme.css loses against
+		 *	style.css even where it is listed behind it
 		 *
 		 *	@param		array 		&$appData
 		 *
@@ -253,18 +253,15 @@ namespace Nino\Modules\Crm\Surface {
 		private static function sheets( array &$appData ): array {
 
 			$kernel = \Nino\Filesystem::path( $appData, self::KERNEL_SHEET );
-			$theme = \Nino\Filesystem::path( $appData, '/assets/theme.css' );
-			$project = \Nino\Filesystem::path( $appData, '/assets' ). '/';
+			$layers = array_flip( array_map( 'trim', explode( ',', rtrim( substr( \Nino\Modules\Assets::LAYERS, strlen( '@layer ' ) ), ';' ) ) ) );
 			$ranked = [];
 
 			foreach( array_values( array_filter( \Nino\Html::getAssets( $appData, self::BUNDLE ), 'is_string' ) ) as $at => $file ) {
 
-				$path = \Nino\Filesystem::path( $appData, $file );
-
-				if( $path === $kernel )
+				if( \Nino\Filesystem::path( $appData, $file ) === $kernel )
 					continue;
 
-				$ranked[] = [ $path === $theme ? 1 : ( str_starts_with( $path, $project ) === true ? 2 : 0 ), $at, $file ];
+				$ranked[] = [ $layers[ \Nino\Modules\Assets::layerOf( $appData, $file ) ] ?? count( $layers ), $at, $file ];
 			}
 
 			usort( $ranked, static fn( array $one, array $other ): int => [ $one[0], $one[1] ] <=> [ $other[0], $other[1] ] );

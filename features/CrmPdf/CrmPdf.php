@@ -65,7 +65,9 @@ namespace Nino\Modules {
 			$package = [ 'package' => self::KEY ];
 			$folder = __DIR__. '/Surface';
 
-			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmPdf\Api::actions(), $package );
+			// The actions that only read leave the page cache of the site standing. Their guard is the one of the PDF panel (Admin::guardPerm()), which brings the base texts of the project up after an update of the kernel - and drops
+			// the page cache itself where it adds words, so that what it writes is never a reason for the endpoint to drop
+			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmPdf\Api::actions(), $package + [ 'reads' => \Nino\Modules\CrmPdf\Api::READS ] );
 			\Nino\Modules\Crm\Surface\Texts::add( $appData, $folder. '/text', $package );
 			\Nino\Modules\Crm\Surface\Scripts::addStyle( $appData, 'crm-pdf.css', $folder. '/assets/crm-pdf.css', $package );
 			\Nino\Modules\Crm\Surface\Scripts::add( $appData, 'crm-pdf.js', $folder. '/assets/crm-pdf.js', $package );
