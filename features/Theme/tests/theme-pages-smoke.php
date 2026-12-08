@@ -1610,6 +1610,32 @@ file_put_contents( $dir. '/private/assets/style.css', '.rule { color: red; }' );
 [ , $open ] = wsAction( $app, 'theme/open' );
 check( 'where a run stopped before the copy of style.css, the offer says the rules are in the style.css of the project', $open['convert']['stopped'] !== null && $open['convert']['style'] === true );
 
+// Without a state that names the conversion, the copies in before/ say that one began: style.css alone, one template alone, or nothing
+foreach( glob( $dir. '/private/data/theme/states/*' ) ?: [] as $stateDir )
+	\Nino\Filesystem::removeDir( $stateDir );
+$beforeDir = $dir. '/private/data/theme/before';
+\Nino\Filesystem::removeDir( $beforeDir );
+$began = [ 'backup' => '', 'state' => '', 'there' => false ];
+check( 'with nothing in before/ and no state of the conversion, none began', \Nino\Modules\Theme\Convert::begun( $app ) === null );
+mkdir( $beforeDir, 0755, true );
+file_put_contents( $beforeDir. '/style.css', '.rule { color: red; }' );
+check( 'a style.css alone in before/ says that a conversion began', \Nino\Modules\Theme\Convert::begun( $app ) === $began );
+unlink( $beforeDir. '/style.css' );
+mkdir( $beforeDir. '/templates', 0755, true );
+file_put_contents( $beforeDir. '/templates/x.tpl', 'x' );
+check( 'a template alone in before/ says that a conversion began', \Nino\Modules\Theme\Convert::begun( $app ) === $began );
+unlink( $beforeDir. '/templates/x.tpl' );
+check( 'a folder of templates without a template says none began', \Nino\Modules\Theme\Convert::begun( $app ) === null );
+
+// Nino runs on musl on the server of its owner: what only the glibc knows is not used, in any file of the feature but its tests
+$glibc = [];
+
+foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( dirname( __DIR__ ), \FilesystemIterator::SKIP_DOTS ) ) as $file )
+	if( $file->getExtension() === 'php' && str_contains( $file->getPathname(), '/tests/' ) === false && preg_match( '#GLOB_BRACE|strptime\(|setlocale\(|//TRANSLIT#', (string) file_get_contents( $file->getPathname() ) ) === 1 )
+		$glibc[] = $file->getPathname();
+
+check( 'nothing of the glibc alone is in the code of the feature: no GLOB_BRACE, no strptime(, no setlocale(, no //TRANSLIT', $glibc === [] );
+
 $ignored = ninoWarnings();
 
 $empty = [];

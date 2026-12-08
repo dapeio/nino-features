@@ -115,7 +115,10 @@ namespace Nino\Modules\Theme {
 				return [ 'backup' => $backup, 'state' => (string) $state['id'], 'there' => preg_match( '/^[0-9A-Za-z._-]+$/D', $backup ) === 1 && is_file( \Nino\Modules\Backups::dir( $appData ). '/'. $backup. '.php' ) === true ];
 			}
 
-			if( count( array_filter( glob( \Nino\Filesystem::path( $appData, Feature::BEFORE ). '/{style.css,templates/*.tpl}', GLOB_BRACE ) ?: [], 'is_file' ) ) === 0 )
+			// Two patterns, not one with braces: the brace flag of glob() is glibc's, and a php on musl has no such constant - there the call ends in an exception and every request of the panel with it
+			$before = \Nino\Filesystem::path( $appData, Feature::BEFORE );
+
+			if( count( array_filter( array_merge( glob( $before. '/style.css' ) ?: [], glob( $before. '/templates/*.tpl' ) ?: [] ), 'is_file' ) ) === 0 )
 				return null;
 
 			return [ 'backup' => '', 'state' => '', 'there' => false ];
