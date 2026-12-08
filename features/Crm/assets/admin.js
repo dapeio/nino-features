@@ -61,12 +61,13 @@
 		 *	The badge of a state: a sign and the word - the sign says it, not the colour alone - and the look the state has
 		 *
 		 *	@param		{string}	state
+		 *	@param		{boolean}	[hint]			A line that is only a hint: what is not as it should be and no fault is quiet, as the owner may leave it
 		 *
 		 *	@return		{Object}
 		 */
-		badge : function( state ) {
+		badge : function( state, hint ) {
 
-			const look = FINE.indexOf( state ) !== -1 ? 'ok' : ( QUIET.indexOf( state ) !== -1 ? 'muted' : ( FAULT.indexOf( state ) !== -1 ? 'error' : 'warn' ) );
+			const look = FINE.indexOf( state ) !== -1 ? 'ok' : ( QUIET.indexOf( state ) !== -1 || ( hint === true && FAULT.indexOf( state ) === -1 ) ? 'muted' : ( FAULT.indexOf( state ) !== -1 ? 'error' : 'warn' ) );
 			const sign = look === 'ok' ? '✓ ' : ( look === 'muted' ? '○ ' : '● ' );
 			return { text : sign + ( has( 'state/'+ state ) || state ), state : look };
 		},
@@ -115,7 +116,7 @@
 		 *	@return		{Object}
 		 */
 		rowOf : function( line ) {
-			return Object.assign( {}, line, { label : data.label( line ), status : data.badge( line.state ), note : data.detail( line ) } );
+			return Object.assign( {}, line, { label : data.label( line ), status : data.badge( line.state, line.hint ), note : data.detail( line ) } );
 		},
 
 		/**

@@ -1061,14 +1061,19 @@
 
 	// --- The setup, the extras, the test phase -----------------------------------------------------------------------------
 
-	// The accounts the portal has: counted by the server when the page was made, so that the step is as current as the page. A project without the count (the database was busy) draws no row
-	crm.setup.addStep( { key : 'portal-accounts', rank : 700, word : function( page ) { return page.t( 'portal.step' ) }, done : function() {
+	// The accounts the portal has: the line portal-accounts of the status, which the server reads each time the setup is drawn - the page data is as old as the page, and a step that is closed on the page would stay open.
+	// A line that is not there or does not know (state error) draws no row
+	const accountsLine = function( status ) {
+		return Array.isArray( status.lines ) === true ? status.lines.find( function( line ) { return line.key === 'portal-accounts' } ) ?? null : null;
+	};
 
-		const accounts = data().accounts;
+	crm.setup.addStep( { key : 'portal-accounts', rank : 700, word : function( page ) { return page.t( 'portal.step' ) }, done : function( status ) {
 
-		return typeof accounts === 'number' ? accounts > 0 : null;
-	}, hint : function() { return data().accounts === 0 }, draw : function( page ) {
-		return page.el( 'span', { class : 'state-note block', text : page.t( data().accounts > 0 ? 'portal.step-ok' : 'portal.step-todo' ) } );
+		const line = accountsLine( status );
+
+		return line === null || ( line.state !== 'ok' && line.state !== 'none' ) ? null : line.state === 'ok';
+	}, hint : function( status ) { return accountsLine( status )?.state === 'none' }, draw : function( page, status ) {
+		return page.el( 'span', { class : 'state-note block', text : page.t( accountsLine( status )?.state === 'ok' ? 'portal.step-ok' : 'portal.step-todo' ) } );
 	} } );
 
 	crm.extras.add( { key : 'crm-host-note', word : function( page ) { return ' '+ page.t( 'portal-extra.crm-host-note' ) } } );

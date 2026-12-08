@@ -3,17 +3,18 @@ declare(strict_types=1);
 
 namespace Nino\Modules\CrmPortal {
 
+	use Nino\Modules\Crm\Db;
 	use Nino\Modules\Crm\Settings;
 	use Nino\Modules\Crm\Surface\Texts;
 
 	/**
-	 *	Setup		The places of the portal in the settings and the status of the core: the keys of the settings the package owns, the three lines it adds to the status and what the owner is told of the portal in the settings.
+	 *	Setup		The places of the portal in the settings and the status of the core: the keys of the settings the package owns, the four lines it adds to the status and what the owner is told of the portal in the settings.
 	 *
 	 *							The settings: portal_message (the message to every client) (the time it was written is kept by the package in portal_state), privacy_text (the text of the privacy policy the clients take note of; the day it
 	 *							changed is kept in portal_state), consent_social and consent_archive (the sentences beside the boxes of a consent), portal_legal, greet_hello, greet_sentence, greet_facts and welcome (switches, 1 or 0), app_name (the name of the app on the
 	 *							home screen), portal_host (the host the portal is served under: a name other than the website's, the CRM's and the app's, and only while every page of the portal lies below its base) and bug_report (nav, data or off).
 	 *
-	 *							The status: portal-pages (every page of the portal the gate and the redirects name has a route in the project: Pages::NEEDED), portal-members (the base of the portal is a protected path of Members and the start page
+	 *							The status: portal-accounts (whether the portal has an account: read whenever the setup is drawn, so that the step of the setup of the same key stands as the accounts do; only a hint, so that a project without accounts is still whole), portal-pages (every page of the portal the gate and the redirects name has a route in the project: Pages::NEEDED), portal-members (the base of the portal is a protected path of Members and the start page
 	 *							after the sign-in; the fix writes both into the settings of Members, which only the owner who presses the button does - the core never writes the settings of another feature) and portal-host (with a portal host set, no page of
 	 *							the portal lies outside the base the host maps). A line is a read: nothing is made, a line that fails is 'error' and nothing else breaks.
 	 *
@@ -28,6 +29,7 @@ namespace Nino\Modules\CrmPortal {
 		public const string PAGES = 'portal-pages';
 		public const string MEMBERS = 'portal-members';
 		public const string HOST = 'portal-host';
+		public const string ACCOUNTS = 'portal-accounts';
 
 		/**
 		 *	Enter the settings of the portal in the settings of the core, each with its default and its rule, in the place the screen shows it. Where the portal is not on there are no such keys
@@ -138,9 +140,28 @@ namespace Nino\Modules\CrmPortal {
 
 			$package = [ 'package' => \Nino\Modules\CrmPortal::KEY ];
 
+			\Nino\Modules\Crm\Status::add( $appData, $package + [ 'key' => self::ACCOUNTS, 'rank' => 630, 'hint' => true, 'state' => [ self::class, 'stateAccounts' ] ] );
 			\Nino\Modules\Crm\Status::add( $appData, $package + [ 'key' => self::PAGES, 'rank' => 600, 'state' => [ self::class, 'statePages' ] ] );
 			\Nino\Modules\Crm\Status::add( $appData, $package + [ 'key' => self::MEMBERS, 'rank' => 610, 'state' => [ self::class, 'stateMembers' ], 'fix' => [ self::class, 'fixMembers' ] ] );
 			\Nino\Modules\Crm\Status::add( $appData, $package + [ 'key' => self::HOST, 'rank' => 620, 'state' => [ self::class, 'stateHost' ] ] );
+		}
+
+		/**
+		 *	The line portal-accounts: whether the portal has an account. The count is not caught here: where it throws (the table is gone) the status makes the state 'error' of the line, and the surface draws no row
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	array											state (ok or none), label and detail
+		 */
+		public static function stateAccounts( array &$appData ): array {
+
+			$has = (int) ( Db::row( $appData, 'SELECT COUNT(*) AS n FROM client_accounts' )['n'] ?? 0 ) > 0;
+
+			return [
+				'state'  => $has === true ? 'ok' : 'none',
+				'label'  => Texts::word( $appData, 'portal.step' ),
+				'detail' => Texts::word( $appData, $has === true ? 'portal.step-ok' : 'portal.step-todo' ),
+			];
 		}
 
 		/**

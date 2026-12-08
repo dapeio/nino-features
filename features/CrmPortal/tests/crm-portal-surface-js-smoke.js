@@ -474,7 +474,7 @@ const RECORDS = [
 ];
 
 const PAGES = { start : '/portal', projects : '/portal/projects', data : '/portal/my-data', privacy : '/portal/privacy' };
-const PORTAL = { perm : true, members : true, pages : PAGES, accounts : 3 };
+const PORTAL = { perm : true, members : true, pages : PAGES };
 
 const SETTINGS = { start_client : '1', start_project : '1', seller_name : '', brand_word : 'Studio', brand_domain : '', brand_color : '', brand_ink : '', crm_host : '', app_host : '', portal_message : 'To all', privacy_text : 'The privacy text', consent_social : 'Social', consent_archive : '', portal_legal : '0', greet_hello : '1', greet_sentence : '1', greet_facts : '0', welcome : '1', app_name : 'My app', portal_host : '', bug_report : 'nav' };
 
@@ -745,15 +745,33 @@ const portalData = function( over ) { return { 'crm-portal' : Object.assign( {},
 	const noActivity = world( { hash : '#overview', answers : answers( { 'crm-portal/activity' : function() { return [ 503, { error : 'busy', code : 'crm_busy' } ] } } ), packages : portalData() } );
 	await settle();
 	check( 'events that cannot be read are no "nothing happened": the block says so', inMain( noActivity, '#activity-error' ).length === 1 && hasText( inMain( noActivity, '#portal-activity' )[0], texts['activity.none'] ) === false );
-	const setup = world( { hash : '#setup', answers : answers( { 'crm/status' : function() { return [ 200, { lines : [ { key : 'database', hint : false, fixable : true, state : 'missing' } ], whole : false, open : { address : '/crm' }, orphans : [] } ] } } ), packages : portalData() } );
+	// The line of the accounts is the one the server read for this draw of the setup: the page data of the portal say nothing of it
+	const statusOf = function( state ) {
+		return function() { return [ 200, { lines : [ { key : 'database', hint : false, fixable : false, state : 'ok' } ].concat( state === null ? [] : [ { key : 'portal-accounts', hint : true, fixable : false, state : state, label : 'x', detail : 'y' } ] ), whole : false, open : { address : '/crm' }, orphans : [] } ] };
+	};
+	const rowOf = function( w ) { return inMain( w, '#setup-rows li' ).filter( function( li ) { return li.dataset.key === 'portal-accounts' } ) };
+	const setup = world( { hash : '#setup', answers : answers( { 'crm/status' : statusOf( 'ok' ) } ), packages : portalData() } );
 	await settle();
-	check( 'the setup has a row for the accounts, done where the portal has one - and one that is not done does not keep the list from being whole', inMain( setup, '#setup-rows li' ).some( function( li ) { return li.dataset.key === 'portal-accounts' && li.dataset.state === 'ok' } ) );
-	const setupNone = world( { hash : '#setup', answers : answers( { 'crm/status' : function() { return [ 200, { lines : [ { key : 'database', hint : false, fixable : true, state : 'missing' } ], whole : false, open : { address : '/crm' }, orphans : [] } ] } } ), packages : portalData( { accounts : 0 } ) } );
+	check( 'the setup has a row for the accounts, done where the line of the status says the portal has one', rowOf( setup ).length === 1 && rowOf( setup )[0].dataset.state === 'ok' && hasText( rowOf( setup )[0], texts['portal.step-ok'] ) );
+	const setupNone = world( { hash : '#setup', answers : answers( { 'crm/status' : statusOf( 'none' ) } ), packages : portalData() } );
 	await settle();
-	check( '...and without accounts the row says what to do', inMain( setupNone, '#setup-rows li' ).some( function( li ) { return li.dataset.key === 'portal-accounts' && li.dataset.state === 'todo' && hasText( li, texts['portal.step-todo'] ) } ) );
-	const setupUnknown = world( { hash : '#setup', answers : answers( { 'crm/status' : function() { return [ 200, { lines : [ { key : 'database', hint : false, fixable : true, state : 'missing' } ], whole : false, open : { address : '/crm' }, orphans : [] } ] } } ), packages : portalData( { accounts : null } ) } );
+	check( '...and without accounts the row says what to do', rowOf( setupNone ).length === 1 && rowOf( setupNone )[0].dataset.state === 'todo' && hasText( rowOf( setupNone )[0], texts['portal.step-todo'] ) );
+	check( '...and one that is not done does not keep the list from being whole: the way on to the overview is there, and the line is drawn once, as the step', inMain( setupNone, '#setup-done' ).length === 1 && inMain( setupNone, '#setup-rows li' ).length === 2 );
+	const setupUnknown = world( { hash : '#setup', answers : answers( { 'crm/status' : statusOf( 'error' ) } ), packages : portalData() } );
 	await settle();
-	check( '...and with a count that could not be read there is no row', inMain( setupUnknown, '#setup-rows li' ).every( function( li ) { return li.dataset.key !== 'portal-accounts' } ) );
+	check( '...and with a count that could not be read, or no line at all, there is no row', rowOf( setupUnknown ).length === 0 && rowOf( world( { hash : '#setup', answers : answers( { 'crm/status' : statusOf( null ) } ), packages : portalData() } ) ).length === 0 );
+
+	// An account is made on the card of a client while the page stays: the setup, drawn again, is read from the server again and closes the step
+	let accountsNow = 'none';
+	const lived = world( { hash : '#setup', answers : answers( { 'crm/status' : function() { return statusOf( accountsNow )() } } ), packages : portalData() } );
+	await settle();
+	const livedBefore = rowOf( lived ).map( function( li ) { return li.dataset.state } );
+	accountsNow = 'ok';
+	lived.location.hash = '#overview';
+	await settle();
+	lived.location.hash = '#setup';
+	await settle();
+	check( 'the step of the accounts is closed after an account was made on the same page: the row is todo, then ok, with the sentence of a step that is done', livedBefore.join() === 'todo' && rowOf( lived ).map( function( li ) { return li.dataset.state } ).join() === 'ok' && hasText( rowOf( lived )[0], texts['portal.step-ok'] ) );
 
 	const fresh = world( { hash : '#client-new', answers : answers(), packages : portalData() } );
 	await settle();
@@ -1059,7 +1077,7 @@ const portalData = function( over ) { return { 'crm-portal' : Object.assign( {},
 	check( 'an address of a page that is no path - a script, a quote - is no link: the menu leaves it out', menuItems( evilLink ).map( textOf ).includes( texts['plink.menu-data'] ) === false && menuItems( evilLink ).map( textOf ).includes( texts['plink.menu-privacy'] ) === true );
 
 	check( 'nothing a person wrote - names, addresses, messages, texts - was written as markup in any of the worlds', markupWrites.length === 0 );
-	check( 'nothing the script did raised an error in the page, in any of the worlds', [ boot, card, refused, busy, busyList, plain, membersOff, off, head, long, busyMessage, list, over, noActivity, setup, setupNone, fresh, first, set, refuse, busySave, hostRefused, unread, away, english, englishSettings, evil, evilHead, evilActivity, evilSettings, evilLink ].every( function( one ) { return one.errors.filter( function( error ) { return /portal|crm_busy|forbidden/i.test( String( error && error.message ? error.message : error ) ) === true && false } ).length === 0 } ) );
+	check( 'nothing the script did raised an error in the page, in any of the worlds', [ boot, card, refused, busy, busyList, plain, membersOff, off, head, long, busyMessage, list, over, noActivity, setup, setupNone, setupUnknown, lived, fresh, first, set, refuse, busySave, hostRefused, unread, away, english, englishSettings, evil, evilHead, evilActivity, evilSettings, evilLink ].every( function( one ) { return one.errors.filter( function( error ) { return /portal|crm_busy|forbidden/i.test( String( error && error.message ? error.message : error ) ) === true && false } ).length === 0 } ) );
 
 	} catch( error ) {
 		check( 'the suite ran to its end: '+ ( error && error.stack ? String( error.stack ).split( '\n' ).slice( 0, 4 ).join( ' | ' ) : String( error ) ), false );

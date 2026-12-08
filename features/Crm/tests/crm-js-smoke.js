@@ -158,6 +158,10 @@ const block = function( name, run ) {
 		const unknown = keyed.panel.model.rowOf( { key : 'x-line', hint : false, fixable : false, state : 'brand-new', label : '' } );
 
 		check( 'A. a line and a state the panel has no word for are shown by their keys and not by a raw key of a word: the key of the line, the state as it came, and no sentence', unknown.label === 'x-line' && unknown.status.text === '● brand-new' && unknown.note === '' && unknown.status.state === 'warn' );
+		const rowLook = function( line ) { return keyed.panel.model.rowOf( Object.assign( { fixable : false, label : '' }, line ) ).status };
+		check( 'A. a line that is only a hint is quiet where it is not as it should be - none is a warning for a line that is no hint, and a fault is a fault for either',
+			rowLook( { key : 'x-hint', hint : true, state : 'none' } ).state === 'muted' && rowLook( { key : 'x-hint', hint : true, state : 'none' } ).text.startsWith( '○ ' ) && rowLook( { key : 'x-line', hint : false, state : 'none' } ).state === 'warn'
+			&& rowLook( { key : 'x-hint', hint : true, state : 'invalid' } ).state === 'error' && rowLook( { key : 'x-hint', hint : true, state : 'ok' } ).state === 'ok' );
 	} );
 
 	// --- B. the way to the surface ---------------------------------------------------------------------------------------------------

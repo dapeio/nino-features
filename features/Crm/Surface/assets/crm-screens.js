@@ -2093,6 +2093,9 @@
 					toast( t( 'values.saved' ) );
 					state.wfocus = 'save';
 
+					// Everything typed is stored: the way to the saved element is no way out of unsaved input (measured: the guard of the page asked "Discard changes?" at this very step)
+					form.dirty = false;
+
 					if( given === undefined )
 						wn.location.hash = valuesHash( type.type, 'e/'+ uri );
 					else

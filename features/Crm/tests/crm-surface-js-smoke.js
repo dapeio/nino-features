@@ -1065,6 +1065,30 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 			check( 'the next save of the same screen was read as it was written: the value the server answered, not the one that was read at first', w.all( 'elements/save' ).length === 2 && JSON.stringify( w.last( 'elements/save' ).data.was ) === JSON.stringify( { order : 25 } ) && k.store.global.order === 30 );
 		}
 
+		// A new value is stored by its save: the screen goes on to the value that was made, and nothing asks whether to discard what was typed - it is stored
+		{
+			const [ w ] = await open( { hash : '#values/crm-phases/new' } );
+
+			type( pressOf( w, 'f-title-de_DE' ), 'Fresh' );
+			type( pressOf( w, 'f-order' ), '35' );
+			await submit( w );
+
+			check( 'a new value is saved with its key and the screen opens the value that was made, without the question whether to discard what was typed', w.all( 'elements/save' ).length === 1 && w.last( 'elements/save' ).data.isNew === true && w.last( 'elements/save' ).data.uri === 'fresh' && w.location.hash === '#values/crm-phases/e/fresh' && w.dialogs.length === 0 );
+			check( 'and the page asks nothing when it is left after it: nothing is unstored', unloads( w ) === false );
+		}
+
+		// A new value in two languages whose second post is refused: the first is stored, the second is not, and the page still asks before it is left
+		{
+			const [ w, k ] = await open( { hash : '#values/crm-phases/new' } );
+
+			k.refuse.locale = 'en_US';
+			type( pressOf( w, 'f-title-de_DE' ), 'Zwei' );
+			type( pressOf( w, 'f-title-en_US' ), 'Two' );
+			await submit( w );
+
+			check( 'a new value whose later post is refused stays on its screen and is stored for the first language only, and the page asks before it is left: the second text is not stored', w.all( 'elements/save' ).length === 2 && k.store.locales.de_DE.title === 'Zwei' && k.store.locales.en_US.title === 'Mix EN' && w.location.hash === '#values/crm-phases/new' && unloads( w ) === true );
+		}
+
 		{
 			const [ w, k ] = await open( { locale : 'en_US' } );
 

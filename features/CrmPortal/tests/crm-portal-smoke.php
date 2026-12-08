@@ -777,7 +777,8 @@ check( 'the thirteen actions are entered at the endpoint, each named by the key 
 	'crm-portal/account-forget', 'crm-portal/account-remove', 'crm-portal/message', 'crm-portal/records', 'crm-portal/activity' ] );
 
 $status = array_filter( \Nino\Modules\Crm\Register::all( $a, './crm/status/lines' ), static fn( array $one ): bool => $one['package'] === 'crm-portal' );
-check( 'the three lines of the status are entered with their state and, for the one that can be mended, its fix', array_keys( $status ) === [ 'portal-pages', 'portal-members', 'portal-host' ]
+check( 'the four lines of the status are entered with their state and, for the one that can be mended, its fix; the line of the accounts is only a hint', array_keys( $status ) === [ 'portal-accounts', 'portal-pages', 'portal-members', 'portal-host' ] && $status['portal-accounts']['hint'] === true && $status['portal-accounts']['fix'] === null
+	&& $status['portal-accounts']['state'] === [ \Nino\Modules\CrmPortal\Setup::class, 'stateAccounts' ] && $status['portal-pages']['hint'] === false
 	&& array_column( $status, 'rank', 'rank' ) !== [] && $status['portal-members']['fix'] === [ \Nino\Modules\CrmPortal\Setup::class, 'fixMembers' ] && $status['portal-pages']['fix'] === null && $status['portal-host']['fix'] === null
 	&& $status['portal-pages']['state'] === [ \Nino\Modules\CrmPortal\Setup::class, 'statePages' ] );
 
@@ -909,6 +910,17 @@ $statusOf = static function( string $where, array $session, string $key ): strin
 
 check( 'the line portal-pages is ok where the project has a route for the start page and the pages of the privacy text and of the data, and portal-members is missing while the base is no protected path of Members',
 	$statusOf( $gate, $gateOwner, 'portal-pages' ) === 'ok' && $statusOf( $gate, $gateOwner, 'portal-members' ) === 'missing' && $statusOf( $gate, $gateOwner, 'portal-host' ) === 'ok' );
+[ $acw, $acSes ] = ptWorld( 'portal-accounts-line' );
+$acOwner = $acSes['admin@example.org'];
+$acBefore = $statusOf( $acw, $acOwner, 'portal-accounts' );
+$acListed = array_column( (array) ( ptPost( $acw, $acOwner, 'crm/status' )[1]['lines'] ?? [] ), null, 'key' )['portal-accounts'] ?? [];
+ptMember( $acw, ptClient( $acw, [ 'company' => 'Count Ltd' ] ), 'count@client.example', 'Count' );
+check( 'the line portal-accounts is none while the portal has no account and ok on the next read once one is there: the step of the setup stands as the accounts do, not as the page was when it was made',
+	$acBefore === 'none' && ( $acListed['hint'] ?? null ) === true && ( $acListed['state'] ?? null ) === 'none' && $statusOf( $acw, $acOwner, 'portal-accounts' ) === 'ok' && ninoWarnings() === [] );
+check( 'its detail is the sentence of the step',
+	ptAsk( $acw, static fn( array &$a ): bool => \Nino\Modules\CrmPortal\Setup::stateAccounts( $a )['detail'] === \Nino\Modules\Crm\Surface\Texts::word( $a, 'portal.step-ok' ) ) === true );
+ptAsk( $acw, static fn( array &$a ): int => (int) \Nino\Modules\Crm\Db::pdo( $a )->exec( 'DROP TABLE client_accounts' ) );
+check( 'a count that throws (the table is gone) is the state error of the line, not none and not an answer that fails: the status is answered', $statusOf( $acw, $acOwner, 'portal-accounts' ) === 'error' && $statusOf( $acw, $acOwner, 'portal-pages' ) === 'ok' );
 check( 'its fix writes the base into the protected paths of Members and makes it the start page, and the line is ok then; the fix of a line that has none is refused, and the one without the permission of the CRM is the 403',
 	ptAnswer( $gate, $gateSessions['plain@example.org'], 'crm/setup', [ 'key' => 'portal-members' ] ) === '403 not_allowed' && ptAnswer( $gate, $gateOwner, 'crm/setup', [ 'key' => 'portal-pages' ] ) === '409 crm_setup_none'
 	&& ptAnswer( $gate, $gateOwner, 'crm/setup', [ 'key' => 'portal-members' ] ) === '200 -' && $statusOf( $gate, $gateOwner, 'portal-members' ) === 'ok'
@@ -1551,9 +1563,9 @@ echo "\nWhat the portal gives the page /crm: its data, its need on the overview 
 
 ninoWarnings();
 $pageData = ptAsk( $gate, static fn( array &$a ): array => \Nino\Modules\Crm\Surface\Data::all( $a )['crm-portal'] ?? [], $gateOwner );
-check( 'the page data of the portal say whether the signed-in user may show a link, that Members is on, the address of each page of the portal and how many accounts there are',
-	array_keys( $pageData ) === [ 'perm', 'members', 'pages', 'accounts' ] && $pageData['perm'] === true && $pageData['members'] === true && array_keys( $pageData['pages'] ) === [ 'start', 'projects', 'data', 'privacy' ]
-	&& $pageData['pages']['start'] === '/portal' && is_int( $pageData['accounts'] ) === true && $pageData['accounts'] >= 1 && ninoWarnings() === [] );
+check( 'the page data of the portal say whether the signed-in user may show a link, that Members is on, and the address of each page of the portal',
+	array_keys( $pageData ) === [ 'perm', 'members', 'pages' ] && $pageData['perm'] === true && $pageData['members'] === true && array_keys( $pageData['pages'] ) === [ 'start', 'projects', 'data', 'privacy' ]
+	&& $pageData['pages']['start'] === '/portal' && ninoWarnings() === [] );
 $pageNone = ptAsk( $gate, static fn( array &$a ): array => \Nino\Modules\Crm\Surface\Data::all( $a )['crm-portal'] ?? [], $gateSessions['crm@example.org'] );
 check( 'a user who lacks the permission of Members is told so in the page data: no link may be shown to them', ( $pageNone['perm'] ?? null ) === false && ninoWarnings() === [] );
 $overview = ptBody( $gate, $gateOwner, 'crm/overview' );
