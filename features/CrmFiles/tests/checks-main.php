@@ -695,7 +695,7 @@ if( $warned !== [] )
 
 echo "The hooks, the setting and the switches\n";
 
-// The hook '/crm-documents/released' is PREPARED: crm-documents of this catalogue fires it nowhere yet (it will, with its part for the portal), so the suite fires it itself, as that part will
+// The hook '/crm-documents/released' is fired by crm-documents in the transaction of a release; here the suite fires it itself, to hold the listener apart from a release
 check( 'the package listens to the release of a document only where crm-documents is on, and to nothing of the PDF files of a document: in the world without it the hook has no listener of the package', array_filter( \Nino\Callbacks::registered( $web, '/crm-documents/released' ), static fn( mixed $callback ): bool => is_array( $callback ) === true && str_contains( (string) $callback[0], 'CrmFiles' ) ) === [] );
 check( 'the package registers the hook of Files that narrows what a member has, and no hook of the PDF of a document', in_array( [ \Nino\Modules\CrmFiles\Access::class, 'callbackAllowed' ], \Nino\Callbacks::registered( $web, '/files/allowed' ), true ) === true && array_filter( \Nino\Callbacks::registered( $web, '/pdf/template/uses' ), static fn( mixed $callback ): bool => is_array( $callback ) === true && str_contains( (string) $callback[0], 'CrmFiles' ) ) === [] );
 

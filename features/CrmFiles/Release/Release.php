@@ -10,7 +10,7 @@ namespace Nino\Modules\CrmFiles {
 
 	/**
 	 *	Release		Whether the client of a project may download its files: the row of the project in files_downloads, written by the owner (the action crm-files/download) or by a package that opens the files with something it releases
-	 *							(a document: the hook '/crm-documents/released', heard where crm-documents is on - prepared: crm-documents fires it nowhere yet). No row means closed. The row names the client the project belonged to when it was opened: a project that belongs to another client
+	 *							(a document: the hook '/crm-documents/released', heard where crm-documents is on, fired by its release of an invoice). No row means closed. The row names the client the project belonged to when it was opened: a project that belongs to another client
 	 *							since is closed again until the owner opens it for the new one (on() asks the client of the project now) - a switch the owner turned for one client is no switch for another.
 	 *
 	 *							The day and the account are those of the first opening: a project that is open stays open since that day, however often the owner presses. What is read and what is written are one step in a Db::transaction()
@@ -176,7 +176,7 @@ namespace Nino\Modules\CrmFiles {
 		}
 
 		/**
-		 *	'/crm-documents/released': a document that is released to its client may open the files of its project in the same transaction. Heard only where crm-documents is on, and prepared only: nothing fires it yet (crm-documents will with its part for the portal). The argument is document (as Documents has it: the
+		 *	'/crm-documents/released': a document that is released to its client may open the files of its project in the same transaction. Heard only where crm-documents is on, which fires it in the transaction of the release of a document (CrmDocuments\Release::release()). The argument is document (as Documents has it: the
 		 *	project it names is what is read), download (whether the owner asked for the files to be opened), by (the account) and refusal, which a refusal of the opening is written to - the release then does not happen
 		 *
 		 *	@param		array 		&$appData

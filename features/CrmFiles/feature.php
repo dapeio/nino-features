@@ -119,8 +119,8 @@ return [
 				'de_DE' => 'Fügt den Projektzeilen Dateien, Ordner und Download hinzu, der ersten Seite Platz und Übergabebedarf, und hält einen Kunden zurück, solange sich der Index nicht lesen lässt.',
 			],
 			'/crm-documents/released' => [
-				'en_US' => 'Prepared and heard only where crm-documents is on: it fires the hook nowhere yet; a released document will open the download of its project in the same transaction.',
-				'de_DE' => 'Vorbereitet, nur gehört, wo crm-documents an ist: Es feuert den Haken noch nirgends; ein freigegebener Beleg wird den Download seines Projekts in derselben Transaktion öffnen.',
+				'en_US' => 'Heard only where crm-documents is on: a released invoice opens the download of its project in the transaction of the release, where the owner asked for it.',
+				'de_DE' => 'Nur gehört, wo crm-documents an ist: Eine freigegebene Rechnung öffnet den Download ihres Projekts in der Transaktion der Freigabe, wo der Besitzer es verlangt.',
 			],
 		],
 		'install' => [

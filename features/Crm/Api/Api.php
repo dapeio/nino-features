@@ -16,7 +16,7 @@ namespace Nino\Modules\Crm {
 	 *				refused, with a warning, and none of the actions is entered. A line of the activity log is written by the action itself, with made(): the dispatcher puts it into the log after an answer of 200, and a read writes none.
 	 *
 	 *				The page cache of the site: the kernel drops it only after a post below /_admin that went through, and the CRM writes what the site shows - the texts of the company, the elements, the dates - through this endpoint. So the
-	 *				dispatcher drops it (\Nino\Modules\Cache::_invalidate()) after every action that is not entered as a read and was run, whatever it answers - one that answers 409 or 500 may have written before it did - and where php ends in
+	 *				dispatcher drops it (\Nino\Modules\Cache::drop()) after every action that is not entered as a read and was run, whatever it answers - one that answers 409 or 500 may have written before it did - and where php ends in
 	 *				the middle of it, from a function of the shutdown. What is turned away before an action is called (the token, the session, the permission of the endpoint, an action that is none, a body that is none, a feature that is off)
 	 *				drops nothing, and neither does a read. An action that is not said to read is a write: a package that does not name its reads is dropped after every action, which is the safe side.
 	 *
@@ -447,7 +447,7 @@ namespace Nino\Modules\Crm {
 
 			$appData = &$keep[0];
 			$keep = null;
-			\Nino\Modules\Cache::_invalidate( $appData );
+			\Nino\Modules\Cache::drop( $appData );
 		}
 
 		/**

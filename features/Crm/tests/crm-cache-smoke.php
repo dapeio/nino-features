@@ -204,7 +204,7 @@ function ccStored( string $where ): int {
 function ccPrime( string $where ): array {
 
 	$a = ccRequest( $where );
-	\Nino\Modules\Cache::_invalidate( $a );
+	\Nino\Modules\Cache::drop( $a );
 
 	[ $body ] = ccVisit( $where );
 
@@ -579,7 +579,7 @@ try {
 	/*	The order: the drop comes after the action. A page that a visitor draws while the action is between its write and its answer is not the state the site has after it: it is gone when the action is done	*/
 	$primed = ccPrime( $where );
 	$a = ccRequest( $where );
-	\Nino\Modules\Cache::_invalidate( $a );
+	\Nino\Modules\Cache::drop( $a );
 	$drawn = 0;
 	[ $status ] = ccPost( $where, $admin, 'crm-probe/write', [ 'what' => 'a line' ], [ 'between' => static function() use ( $where, &$drawn ): void {
 
@@ -756,7 +756,7 @@ try {
 	$off = ccRequest( $where, $admin );
 	$off['/nino/cache/status'] = false;
 	ninoWarnings();
-	\Nino\Modules\Cache::_invalidate( $off );
+	\Nino\Modules\Cache::drop( $off );
 	check( 'a drop where the cache is off raises no warning', ninoWarnings() === [] );
 }
 catch( \Throwable $e ) {
