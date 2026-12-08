@@ -6,7 +6,8 @@ declare(strict_types=1);
  *	crm-maintenance-smoke.php		The test of what the CRM, the portal and the sign-in of the clients do while the site is in maintenance (\Nino\Modules\Maintenance::set()): every route of the CRM and of its packages, of the portal
  *															and of the sign-in of Members answers as it does with the switch off - a request for each of them, GET and POST with the token of the session -, the pages of the
  *															portal that a project holds in config.php too, and the routes that belong to the website (the calendar feed, the signing, the sign-out of the kernel, the refusals of a host, an address nobody has) answer
- *															the maintenance page, on the host of the website and on the host of the CRM. The routes are counted: the list of those that carry 'maintenance' => false and the list of those that do not are each
+ *															the maintenance page, on the host of the website and on the host of the CRM. The routes are counted: the list of those that carry 'maintenance' => false and the list of those that do not (among them the pages
+ *															of the portal and the sign-in of Members, which the portal keeps open for the request through \Nino\Modules\Maintenance::open()) are each
  *															the whole of what the features register, so a route that comes into the catalogue is told here. A device that stays signed in comes back before the maintenance page is asked, also to a page of a package
  *															whose route says nothing about it; the sign-in by the link of an invitation, by a code and the sign-out of a client end on the portal, those of a member of the website on the start page of Members, whichever way the switch stands (each request followed
  *															to the page it ends on); the routes of Files are open for the file of a client's project and the upload to its folder and for nothing else; the modules may start in any order; the workbench is open as the kernel opens it, and the request that moves a bookmark of the workbench to its host stays open. The last part runs the request in a process
@@ -231,7 +232,7 @@ function mntSwitch( string $where, bool $on ): void {
  *	@param		string		$uri
  *	@param		array 		$o						session (the session of an account), cookies, host (the Host header), body (the body of a post), set (a function the app data is given once its modules have started), token (false: none is posted)
  *
- *	@return 	array											[ status, headers, body, ended (whether the switch answered), the app data ]
+ *	@return 	array											[ status, headers, body, ended (whether the switch answered), the app data, the session, the request ]
  */
 function mntServe( string $where, string $method, string $uri, array $o = [] ): array {
 
@@ -282,7 +283,27 @@ function mntServe( string $where, string $method, string $uri, array $o = [] ): 
 
 	$_POST = [];
 
-	return [ (int) $request['/nino/http/response']['statusCode'], (array) ( $request['/nino/http/response']['header'] ?? [] ), $request['/nino/http/response']['body'] ?? null, $ended, $a, $_SESSION ];
+	return [ (int) $request['/nino/http/response']['statusCode'], (array) ( $request['/nino/http/response']['header'] ?? [] ), $request['/nino/http/response']['body'] ?? null, $ended, $a, $_SESSION, $request ];
+}
+
+/**
+ *	How many banners of the maintenance mode a page of html is given in the answer of a request: the output of the switch, run over a page of the answer's request
+ *
+ *	@param		array 		$answer				What mntServe() answered
+ *
+ *	@return 	int
+ */
+function mntBanners( array $answer ): int {
+
+	// The template and the words of the banner are files of the module, which the checkout has and the project of the suite has not: the account is the one of the request, the files are the checkout's
+	$a = $answer[4];
+	$a['./nino/filesystem/path'] = $GLOBALS['root'];
+	$request = $answer[6];
+	$request['/nino/http/response']['header']['Content-Type'] = 'text/html; charset=utf-8';
+	$request['/nino/http/response']['body'] = '<html><body><p>page</p></body></html>';
+	\Nino\Modules\Maintenance::callbackOutput( $a, $request );
+
+	return substr_count( (string) $request['/nino/http/response']['body'], 'role="status"' );
 }
 
 /**
@@ -363,18 +384,25 @@ const MNT_OPEN = [
 	'GET://crm/workshops', 'GET://crm/workshops/manifest.webmanifest', 'GET://crm/workshops/icon.svg', 'GET://crm/workshops/icon.png', 'GET://crm/workshops/icon-192.png', 'GET://crm/workshops/icon-512.png',
 	'GET://.crm/pdf/*', 'GET://.crm/xml/*', 'GET://crm/preview/*', 'GET://crm/export/*',
 	'POST://.crm/mediareview/comment', 'POST://.crm/mediareview/approve',
-	'GET://portal/documents', 'GET://portal/events/*', 'GET://.crm/documents/pdf/*', 'GET://.crm/documents/xml/*', 'POST://.crm/documents/order', 'POST://.crm/documents/decline', 'POST://.crm/documents/payment',
-	// The sign-in and the sign-out of Members, which the portal sends its clients through
-	'POST://.members/login', 'POST://.members/code', 'GET://.members/login', 'GET://.members/logout', 'POST://.members/logout', 'POST://.members/confirm',
-	// The portal: the pages the project holds in config.php, the forms, the fragments, the host, the robots file, the manifest and the icons of its app
-	'GET://portal', 'GET://portal/projects', 'GET://portal/projekte', 'GET://portal/upload', 'GET://portal/dates', 'GET://portal/my-data', 'GET://portal/meine-daten', 'GET://portal/privacy', 'GET://portal/datenschutz',
+	'GET://.crm/documents/pdf/*', 'GET://.crm/documents/xml/*', 'POST://.crm/documents/order', 'POST://.crm/documents/decline', 'POST://.crm/documents/payment',
+	// The portal: the forms, the fragments, the host, the robots file, the manifest and the icons of its app
 	'POST://.crm/portal/privacy', 'POST://.crm/portal/data', 'POST://.crm/portal/address', 'POST://.crm/portal/address/code', 'POST://.crm/portal/devices', 'POST://.crm/portal/language', 'POST://.crm/portal/consent/revoke',
 	'POST://.crm/portal/message/dismiss', 'POST://.crm/portal/problem', 'POST://.crm/portal/welcome', 'GET://.crm/portal/fragment', 'GET://.crm/portal/host', 'GET://portal/robots.txt',
 	'GET://portal/manifest.webmanifest', 'GET://portal/icon.svg', 'GET://portal/icon.png', 'GET://portal/icon-192.png', 'GET://portal/icon-512.png',
 ];
 
+/**	The routes the portal keeps open for the request (Maintenance::open()) and that carry no field: the sign-in and the sign-out of Members, which the portal sends its clients through, and the pages of the portal that its packages make and the project holds in config.php	*/
+const MNT_KEPT = [
+	'POST://.members/login', 'POST://.members/code', 'GET://.members/login', 'GET://.members/logout', 'POST://.members/logout', 'POST://.members/confirm',
+	'GET://portal', 'GET://portal/projects', 'GET://portal/projekte', 'GET://portal/my-data', 'GET://portal/meine-daten', 'GET://portal/privacy', 'GET://portal/datenschutz',
+	'GET://portal/upload', 'GET://portal/dates', 'GET://portal/documents', 'GET://portal/events/*',
+];
+
+/**	The pages of the portal that a project made by hand - a star, a capital and an underscore are no shape of the unit's - and the portal keeps open as well	*/
+const MNT_KEPT_PROBE = [ 'GET://portal/news/*', 'GET://portal/Info_Seite' ];
+
 /**	The icons of the app of the package of the suite: the surface registers them for every app, and says the field on them	*/
-const MNT_PROBE_OPEN = [ 'GET://portal/news/*', 'GET://portal/Info_Seite', 'GET://crm/probeapp/icon.svg', 'GET://crm/probeapp/icon.png', 'GET://crm/probeapp/icon-192.png', 'GET://crm/probeapp/icon-512.png' ];
+const MNT_PROBE_OPEN = [ 'GET://crm/probeapp/icon.svg', 'GET://crm/probeapp/icon.png', 'GET://crm/probeapp/icon-192.png', 'GET://crm/probeapp/icon-512.png' ];
 
 /**	What the website keeps in maintenance: the routes of Events and Sign, which no part of the CRM or of the portal calls, the sign-out of the kernel, the answer that refuses a request for another host, and the page of the package of the suite	*/
 const MNT_SITE = [ 'GET://.files/*', 'POST://.files/upload', 'POST://.nino/auth/logout', 'GET://.events.ics', 'GET://.events/*', 'GET://events/*', 'POST://events/*', 'POST://portal/events/*', 'GET://.sign', 'POST://.sign', 'GET://.sign/pdf', 'GET://.crm/place', 'GET://crm/probe', 'GET://crm/probeapp' ];
@@ -445,11 +473,11 @@ try {
 	sort( $open );
 	sort( $site );
 	sort( $expectedOpen );
-	$expectedSite = MNT_SITE;
+	$expectedSite = array_merge( MNT_SITE, MNT_KEPT, MNT_KEPT_PROBE );
 	sort( $expectedSite );
 
-	check( 'the routes that carry maintenance false are the '. count( $expectedOpen ). ' of the CRM and its packages, the portal, the sign-in of Members and the sign-in of the kernel, and no other: this is what the features register', $open === $expectedOpen );
-	check( 'the routes that carry nothing are the '. count( $expectedSite ). ' of Events, Sign, Files (a file, an upload: they are open per request, never by the route), the sign-out of the kernel, the refusal of a host and the two pages of the package of the suite, and no other', $site === $expectedSite );
+	check( 'the routes that carry maintenance false are the '. count( $expectedOpen ). ' of the CRM and its packages, the portal and the sign-in of the kernel, and no other: this is what the features register', $open === $expectedOpen );
+	check( 'the routes that carry nothing are the '. count( $expectedSite ). ' of Events, Sign, Files (a file, an upload: they are open per request, never by the route), the sign-out of the kernel, the refusal of a host, the two pages of the package of the suite, and the '. ( count( MNT_KEPT ) + count( MNT_KEPT_PROBE ) ). ' that the portal keeps open for the request (the sign-in of Members, its pages), and no other', $site === $expectedSite );
 	check( 'no route carries the field with another value than false', $odd === [] );
 	$b = mntRequest( $where );
 	$held = (array) ( (array) \Nino\Filesystem::getFileContent( $b, '/config.php', [] ) )['/nino/http/routes'];
@@ -471,13 +499,14 @@ try {
 	};
 
 	$off = [];
+	$every = array_merge( MNT_OPEN, MNT_KEPT, MNT_KEPT_PROBE );
 
-	foreach( MNT_OPEN as $key )
+	foreach( $every as $key )
 		$off[$key] = $visit( $key );
 
 	mntSwitch( $where, true );
 
-	foreach( MNT_OPEN as $key ) {
+	foreach( $every as $key ) {
 
 		$on = $visit( $key );
 		$method = substr( $key, 0, (int) strpos( $key, ':' ) );
@@ -492,7 +521,7 @@ try {
 
 	// The website: each page is the maintenance page with the switch on and its own answer with it off
 	$pages = [ 'GET /about-us' => [ 'GET', '/about-us' ], 'GET /impressum (no page has it: the 404 page)' => [ 'GET', '/impressum' ], 'GET / (the start page)' => [ 'GET', '/' ], 'GET /.events.ics' => [ 'GET', '/.events.ics' ], 'GET /.events/x.ics' => [ 'GET', '/.events/x.ics' ],
-		'GET /.sign?t=x' => [ 'GET', '/.sign?t=x' ], 'POST /.sign' => [ 'POST', '/.sign' ], 'GET /.sign/pdf?t=x' => [ 'GET', '/.sign/pdf?t=x&kind=shown' ], 'POST /.nino/auth/logout' => [ 'POST', '/.nino/auth/logout' ] ];
+		'GET /.crm/place (the route of the refusals, asked for by hand)' => [ 'GET', '/.crm/place' ], 'GET /.sign?t=x' => [ 'GET', '/.sign?t=x' ], 'POST /.sign' => [ 'POST', '/.sign' ], 'GET /.sign/pdf?t=x' => [ 'GET', '/.sign/pdf?t=x&kind=shown' ], 'POST /.nino/auth/logout' => [ 'POST', '/.nino/auth/logout' ] ];
 	$siteOff = [];
 
 	foreach( $pages as $label => [ $method, $uri ] )
@@ -558,6 +587,107 @@ try {
 }
 catch( \Throwable $e ) {
 	mntCrashed( 'the portal', $e );
+}
+
+/*	The portal keeps open its pages and the sign-in by the method each has: a post below /portal is the website's and stays the maintenance page, and an account that is signed in sees no banner on what stays open	*/
+try {
+
+	[ $where, $S ] = mntWorld( 'kept' );
+	$posts = [ 'POST /portal/events/x (the sign-up for a workshop)' => [ 'POST', '/portal/events/x' ], 'POST /portal/events/x/y' => [ 'POST', '/portal/events/x/y' ], 'POST /portal (the page takes none)' => [ 'POST', '/portal' ],
+		'POST /portal/projekte (a page of the portal takes none)' => [ 'POST', '/portal/projekte' ], 'GET /.members/code (only a post is a route of the sign-in)' => [ 'GET', '/.members/code' ], 'GET /.members/confirm (only a post is a route of the sign-in)' => [ 'GET', '/.members/confirm' ] ];
+	$off = [];
+
+	foreach( $posts as $label => [ $method, $uri ] )
+		$off[$label] = mntServe( $where, $method, $uri );
+
+	mntSwitch( $where, true );
+
+	foreach( $posts as $label => [ $method, $uri ] ) {
+
+		$on = mntServe( $where, $method, $uri );
+		check( $label. ' is the maintenance page with the switch on (503, Retry-After, no store) and its own answer ('. $off[$label][0]. ') with it off', $on[0] === 503 && $on[3] === true && isset( $on[1]['Retry-After'] ) === true && ( $on[1]['Cache-Control'] ?? '' ) === 'no-store' && $off[$label][0] !== 503 );
+	}
+
+	// A route of Members at the path of the sign-in with a method the sign-in has not: the path is named to the switch, the method decides
+	$other = static function( array &$a ): void {
+
+		$a['/nino/http/routes']['PUT://.members/login'] = [ 'uri' => '/.members/login', 'body' => '<p>put</p>' ];
+	};
+	mntSwitch( $where, false );
+	$putOff = mntServe( $where, 'PUT', '/.members/login', [ 'set' => $other ] );
+	mntSwitch( $where, true );
+	$putOn = mntServe( $where, 'PUT', '/.members/login', [ 'set' => $other ] );
+	check( 'PUT /.members/login, a route at the path of the sign-in that is none of its six, is the maintenance page with the switch on (503) and its own answer ('. $putOff[0]. ') with it off', $putOn[0] === 503 && $putOn[3] === true && $putOff[0] !== 503 );
+
+	// A route at an address below /portal that renders a page of the website is no page of the portal
+	$shop = static function( array &$a ): void {
+
+		$a['/nino/http/routes']['GET://portal/shop'] = [ 'uri' => '/shop', 'body' => '<p>shop</p>' ];
+	};
+	mntSwitch( $where, false );
+	$shopOff = mntServe( $where, 'GET', '/portal/shop', [ 'set' => $shop ] );
+	mntSwitch( $where, true );
+	$shopOn = mntServe( $where, 'GET', '/portal/shop', [ 'set' => $shop ] );
+	check( 'GET /portal/shop, a route that renders a page of the website below the address of the portal, is the maintenance page with the switch on (503) and its own answer ('. $shopOff[0]. ') with it off', $shopOn[0] === 503 && $shopOn[3] === true && $shopOff[0] === 200 );
+
+	$kept = [ 'GET /portal' => [ 'GET', '/portal' ], 'GET /portal/projekte' => [ 'GET', '/portal/projekte' ], 'GET /portal/events/x' => [ 'GET', '/portal/events/x' ], 'GET /.members/login' => [ 'GET', '/.members/login' ], 'POST /.members/login' => [ 'POST', '/.members/login' ] ];
+
+	foreach( $kept as $label => [ $method, $uri ] ) {
+
+		$owner = mntServe( $where, $method, $uri, [ 'session' => $S['admin@example.org'] ] );
+		check( $label. ' is answered as it is for a signed-in account, with no banner of the maintenance mode: the page stays open for visitors', $owner[3] === false && $owner[0] !== 503 && mntBanners( $owner ) === 0 );
+	}
+
+	$about = mntServe( $where, 'GET', '/about-us', [ 'session' => $S['admin@example.org'] ] );
+	check( 'a page of the website is shown to a signed-in account with the banner of the maintenance mode, which the pages above are not', $about[3] === false && mntBanners( $about ) === 1 );
+}
+catch( \Throwable $e ) {
+	mntCrashed( 'the kept pages', $e );
+}
+
+/*	An address is a word of the project: the start page of the portal and its projects renamed to /kundenbereich stay open, on the host of the site and on the host of the portal, which maps / to the base	*/
+try {
+	[ $where ] = mntWorld( 'renamed' );
+	$b = mntRequest( $where );
+	\Nino\Filesystem::mutate( $b, '/config.php', static function( mixed $content ): array {
+
+		$content = is_array( $content ) === true ? $content : [];
+		$routes = (array) ( $content['/nino/http/routes'] ?? [] );
+		$content['/nino/http/routes']['GET://kundenbereich'] = $routes['GET://portal'];
+		$content['/nino/http/routes']['GET://kundenbereich/projekte'] = $routes['GET://portal/projekte'];
+		unset( $content['/nino/http/routes']['GET://portal'], $content['/nino/http/routes']['GET://portal/projekte'] );
+
+		return $content;
+	}, [] );
+	// The site answers the pages of the portal on its own host until a host of the portal is set; from then on the host of the portal does
+	$hosts = [ 'the host of the site' => [ 'GET /kundenbereich' => [ '/kundenbereich', [] ], 'GET /kundenbereich/projekte' => [ '/kundenbereich/projekte', [] ] ],
+		'the host of the portal' => [ 'GET /' => [ '/', [ 'host' => 'portal.example.org' ] ], 'GET /projekte' => [ '/projekte', [ 'host' => 'portal.example.org' ] ] ] ];
+
+	foreach( $hosts as $host => $renamed ) {
+
+		if( $host === 'the host of the portal' ) {
+
+			$b = mntRequest( $where );
+			\Nino\Modules\Crm\Settings::set( $b, 'portal_host', 'portal.example.org' );
+		}
+
+		mntSwitch( $where, false );
+		$off = [];
+
+		foreach( $renamed as $label => [ $uri, $o ] )
+			$off[$label] = mntServe( $where, 'GET', $uri, $o );
+
+		mntSwitch( $where, true );
+
+		foreach( $renamed as $label => [ $uri, $o ] ) {
+
+			$on = mntServe( $where, 'GET', $uri, $o );
+			check( $label. ' on '. $host. ', a page of the portal at a renamed address, is answered with the switch on as with it off ('. $off[$label][0]. ')', $off[$label][0] === 200 && $on[0] === 200 && $on[3] === $off[$label][3] );
+		}
+	}
+}
+catch( \Throwable $e ) {
+	mntCrashed( 'the renamed address', $e );
 }
 
 /*	The host of the CRM: the surface is open, the pages of the website are the maintenance page there too, and the bookmark of the workbench is moved to its host	*/
@@ -811,10 +941,11 @@ try {
 			'the file of the client, asked by a visitor' => [ 'GET', '/.files/'. $made['client'], null, [] ], 'the file of the client, asked by a member of the club' => [ 'GET', '/.files/'. $made['client'], &$cleo, [] ],
 			'an upload to the folder of the client by a member of the club' => [ 'POST', '/.files/upload', &$cleo, [ 'folder' => $project['id'] ] ], 'a file nobody has' => [ 'GET', '/.files/ffffffffffff', &$client, [] ],
 			'an upload to the folder of the client' => [ 'POST', '/.files/upload', &$client, [ 'folder' => $project['id'] ] ], 'an upload to the folder of the club' => [ 'POST', '/.files/upload', &$cleo, [ 'folder' => $club['id'] ] ],
-			'an upload to a folder nobody has' => [ 'POST', '/.files/upload', &$client, [ 'folder' => 'ffffffffffff' ] ], 'an upload that names no folder' => [ 'POST', '/.files/upload', &$client, [] ] ] as $label => [ $method, $uri, $session, $post ] ) {
+			'an upload to a folder nobody has' => [ 'POST', '/.files/upload', &$client, [ 'folder' => 'ffffffffffff' ] ], 'an upload that names no folder' => [ 'POST', '/.files/upload', &$client, [] ],
+				'a path below the file of the client, signed in as his member' => [ 'GET', '/.files/'. $made['client']. '/x', &$client, [] ], 'the path of the upload asked with GET, signed in as a member of the client' => [ 'GET', '/.files/upload', &$client, [] ] ] as $label => [ $method, $uri, $session, $post ] ) {
 
 			$answer = mntServe( $where, $method, $uri, [ 'session' => $session, 'post' => $post ] );
-			$answers[$label] = [ $answer[0], $answer[3], (string) ( $answer[1]['Content-Type'] ?? '' ) ];
+			$answers[$label] = [ $answer[0], $answer[3], (string) ( $answer[1]['Content-Type'] ?? '' ), (string) $answer[2], (string) ( $answer[1]['Retry-After'] ?? '' ) ];
 		}
 
 		return $answers;
@@ -832,11 +963,21 @@ try {
 	check( 'in maintenance a visitor and a member of another group get the maintenance page for the file of a client as for a file nobody has: the answer does not tell whose a file is, and without maintenance Files refuses both alike',
 		$on['the file of the client, asked by a visitor'][0] === 503 && $on['the file of the client, asked by a visitor'][1] === true && $on['the file of the client, asked by a member of the club'][0] === 503 && $on['the file of the client, asked by a member of the club'][1] === true
 		&& $off['the file of the client, asked by a visitor'][0] === $off['a file nobody has'][0] && $off['the file of the client, asked by a member of the club'][0] === $off['a file nobody has'][0] );
+	$alike = static fn( array $one, array $other ): bool => $one[0] === $other[0] && $one[2] === $other[2] && $one[3] === $other[3] && $one[4] === $other[4];
+	check( 'in maintenance the answer for the file of a client to a visitor and to a member of another group is the one for a file nobody has, to the byte: status, headers and page', $on['the file of the client, asked by a visitor'][3] !== '' && $alike( $on['the file of the client, asked by a visitor'], $on['a file nobody has'] ) === true
+		&& $on['the file of the client, asked by a member of the club'][3] !== '' && $alike( $on['the file of the client, asked by a member of the club'], $on['a file nobody has'] ) === true && $on['an upload to the folder of the club'][3] === $on['an upload to a folder nobody has'][3] );
 	check( 'in maintenance an upload of a member of another group to the folder of a client is the maintenance page (503)', $on['an upload to the folder of the client by a member of the club'][0] === 503 && $on['an upload to the folder of the client by a member of the club'][1] === true );
 	check( 'in maintenance a file nobody has is the maintenance page: what cannot be found is no file of a client (fail closed)', $on['a file nobody has'][0] === 503 && $on['a file nobody has'][1] === true && $off['a file nobody has'][0] === 404 );
 	check( 'in maintenance an upload to the folder of a client is answered by Files as without maintenance (' . $off['an upload to the folder of the client'][0]. '), never with the maintenance page', $off['an upload to the folder of the client'][0] !== 503 && $on['an upload to the folder of the client'][0] === $off['an upload to the folder of the client'][0] && $on['an upload to the folder of the client'][1] === false );
 	check( 'in maintenance an upload to the folder of the club is the maintenance page (503), without maintenance it is answered by Files', $on['an upload to the folder of the club'][0] === 503 && $on['an upload to the folder of the club'][1] === true && $off['an upload to the folder of the club'][0] !== 503 );
+	check( 'in maintenance a path below a file and the path of the upload asked with GET are the maintenance page for a member of the client (503), as without maintenance they are no file', $on['a path below the file of the client, signed in as his member'][0] === 503 && $on['a path below the file of the client, signed in as his member'][1] === true
+		&& $on['the path of the upload asked with GET, signed in as a member of the client'][0] === 503 && $on['the path of the upload asked with GET, signed in as a member of the client'][1] === true && $off['a path below the file of the client, signed in as his member'][0] !== 503 && $off['the path of the upload asked with GET, signed in as a member of the client'][0] !== 503 );
 	check( 'in maintenance an upload to a folder nobody has and an upload that names none are the maintenance page (fail closed)', $on['an upload to a folder nobody has'][0] === 503 && $on['an upload that names no folder'][0] === 503 && $off['an upload to a folder nobody has'][0] !== 503 && $off['an upload that names no folder'][0] !== 503 );
+
+	// What decide() cannot read keeps the file shut: with the database of the CRM unreadable the group of the folder is no client the CRM can name, and the member of the client gets the maintenance page
+	file_put_contents( $where. '/private/data/crm.sqlite', 'no database' );
+	$broken = mntServe( $where, 'GET', '/.files/'. $made['client'], [ 'session' => $client ] );
+	check( 'in maintenance the file of a client is the maintenance page for his member while the database of the CRM cannot be read (503, fail closed), not the file and not a failure of the server ('. $broken[0]. ')', $broken[0] === 503 && $broken[3] === true );
 }
 catch( \Throwable $e ) {
 	mntCrashed( 'the files', $e );
@@ -906,6 +1047,8 @@ try {
 	check( 'the registered module lets the page of the CRM through: the request goes on to its route', ( $crmPage['went'] ?? false ) === true && ( $crmPage['status'] ?? 0 ) === 200 );
 	$portal = $serve( 'GET', '/portal' );
 	check( 'the registered module lets the start page of the portal through', ( $portal['went'] ?? false ) === true && ( $portal['status'] ?? 0 ) !== 503 );
+	$signup = $serve( 'POST', '/portal/events/x' );
+	check( 'the registered module ends a post below /portal at the maintenance page: the sign-up for a workshop is the website\'s', ( $signup['status'] ?? 0 ) === 503 && ( $signup['went'] ?? false ) === false );
 	$login = $serve( 'GET', '/.members/login' );
 	check( 'the registered module lets the sign-in of Members through', ( $login['went'] ?? false ) === true && ( $login['status'] ?? 0 ) !== 503 );
 }

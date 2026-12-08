@@ -78,6 +78,10 @@ namespace Nino\Modules\Crm {
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://.crm/place', [ self::class, 'callbackRedirect' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://.crm/probe', [ self::class, 'callbackProbe' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/html/absolute-url', [ self::class, 'callbackAbsoluteUrl' ] );
+
+			// The route that answers what was refused also answers a bookmark of the workbench that was moved: while the site is in maintenance the route is the maintenance page for every refusal, as each is a page of the website to the switch, and moving() says which request is the move
+			if( class_exists( \Nino\Modules\Maintenance::class ) === true )
+				\Nino\Modules\Maintenance::open( $appData, [ self::ROUTE ], [ self::class, 'moving' ] );
 		}
 
 		/**
@@ -558,9 +562,6 @@ namespace Nino\Modules\Crm {
 
 			unset( $request[self::REDIRECT], $request[self::CLOSED] );
 
-			// A request that is refused is never one that stays open while the site is in maintenance, whatever an earlier listener said of it (towards())
-			unset( $request['/nino/http/response']['maintenance'] );
-
 			if( $closed === true )
 				$request[self::CLOSED] = true;
 
@@ -602,10 +603,25 @@ namespace Nino\Modules\Crm {
 			$query = self::query( $request );
 			$request[self::REDIRECT] = [ 'to' => 'https://'. $app. $uri. ( $query === '' ? '' : '?'. $query ), 'status' => 301 ];
 
-			// The request is the route of the answer from here on, and the switch of the maintenance page reads the path of the request: it does not see the path of the workbench, which it always leaves open, so this answer says that it stays reachable. Every other refusal is for a page of the website, and the switch answers it as it answers the page
-			$request['/nino/http/response']['maintenance'] = false;
+			// The request is the route of the answer from here on, and the switch of the maintenance page reads the path of the request: it does not see the path of the workbench, which it always leaves open. This answer stays reachable through moving(); every other refusal is for a page of the website, and the switch answers it as it answers the page
 			$request['/nino/http/request']['uri'] = self::ROUTE;
 			$request['/nino/http/response']['uri'] = self::ROUTE;
+		}
+
+		/**
+		 *	Whether the request at the route of the answer is a bookmark of the workbench that towards() moved to its host: it carries the redirect of that move (301), which a refusal takes away. The question of
+		 *	\Nino\Modules\Maintenance::open() for ROUTE, asked while the site is in maintenance; it reads and writes nothing, and the route asked for by hand carries no redirect
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$request
+		 *
+		 *	@return 	bool
+		 */
+		public static function moving( array &$appData, array $request ): bool {
+
+			$redirect = $request[self::REDIRECT] ?? null;
+
+			return is_array( $redirect ) === true && is_string( $redirect['to'] ?? null ) === true && ( $redirect['status'] ?? null ) === 301;
 		}
 
 		/**

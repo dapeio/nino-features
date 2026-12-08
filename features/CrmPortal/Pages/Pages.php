@@ -63,9 +63,10 @@ namespace Nino\Modules\CrmPortal {
 		}
 
 		/**
-		 *	Keep what the portal needs of the project open while the site is in maintenance: the routes of its pages, which the project holds in config.php - the unit that made them is add-only, so a project that has them already has them
-		 *	without the field - and the sign-in routes of Members, which a client who is not signed in goes through to reach the page. A client is a member and no account of the workbench: the switch takes him for a visitor of the website, and
-		 *	the website's own pages stay as they are. A page is one whose Element-URI is /portal or lies below it - the rule of the host of the portal (Host::internal()), which does not ask for the shape of a name: a route with a star or a capital is the portal's too
+		 *	Keep what the portal needs of the project open while the site is in maintenance, for the request: the pages of the portal and the sign-in routes of Members, which a client who is not signed in goes through to reach the page. A client is a member
+		 *	and no account of the workbench: the switch takes him for a visitor of the website, and the website's own pages stay as they are. The pages are the GET routes that answer a path of /portal or below it, or the address of a route of a page of the portal, and render a page of the portal (inside(): the
+		 *	rule of the host of the portal, which does not ask for the shape of a name - a route with a star or a capital is the portal's too), the pages the project holds in config.php among them; a post below /portal (the sign-up for a workshop) is the
+		 *	website's and stays shut. The sign-in routes are the six of SIGN_IN, each with its own method. Both are questions of \Nino\Modules\Maintenance::open(), asked for the path the routes read, so the order of the modules decides nothing. Called from init()
 		 *
 		 *	@param		array 		&$appData
 		 *
@@ -73,26 +74,59 @@ namespace Nino\Modules\CrmPortal {
 		 */
 		public static function open( array &$appData ): void {
 
-			foreach( (array) ( $appData['/nino/http/routes'] ?? [] ) as $key => $route )
-				if( is_string( $key ) === true && str_starts_with( $key, 'GET:/' ) === true && is_array( $route ) === true && is_string( $route['uri'] ?? null ) === true && ( $route['uri'] === self::HOME || str_starts_with( $route['uri'], self::HOME. '/' ) === true ) )
-					$appData['/nino/http/routes'][$key]['maintenance'] = false;
+			if( class_exists( \Nino\Modules\Maintenance::class ) === false )
+				return;
 
-			foreach( self::SIGN_IN as $key )
-				if( is_array( $appData['/nino/http/routes'][$key] ?? null ) === true )
-					$appData['/nino/http/routes'][$key]['maintenance'] = false;
+			// The paths are /portal and below it, and the address of every GET route that renders a page of the portal: an address is a word of the project, and a start page renamed to /kundenbereich is
+			// the portal's as /portal is (the host of the portal maps / to it). The routes of config.php are there before the modules start. An address that is no plain path is left out - Maintenance::open()
+			// refuses a list with one in it
+			$paths = [ self::HOME, self::HOME. '/*' ];
+
+			foreach( (array) ( $appData['/nino/http/routes'] ?? [] ) as $key => $route ) {
+
+				if( is_string( $key ) === false || str_starts_with( $key, 'GET://' ) === false || is_array( $route ) === false || is_string( $route['uri'] ?? null ) === false || ( $route['uri'] !== self::HOME && str_starts_with( $route['uri'], self::HOME. '/' ) === false ) )
+					continue;
+
+				$path = substr( $key, 5 );
+				$plain = str_ends_with( $path, '/*' ) === true ? substr( $path, 0, -2 ) : $path;
+
+				if( preg_match( '#^/[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~-]+)*$#D', $plain ) === 1 && array_intersect( explode( '/', $plain ), [ '.', '..' ] ) === [] )
+					$paths[] = $path;
+			}
+
+			\Nino\Modules\Maintenance::open( $appData, array_values( array_unique( $paths ) ), [ self::class, 'page' ] );
+			\Nino\Modules\Maintenance::open( $appData, [ '/.members/login', '/.members/code', '/.members/confirm', '/.members/logout' ], [ self::class, 'signIn' ] );
 		}
 
 		/**
-		 *	'/nino/http/request': open() for the request, whichever order the modules of Members and of the portal are listed in - the routes of Members are there whenever the request is routed
+		 *	Whether the request is for a page of the portal: a GET whose route renders the Element-URI /portal or one below it. The question of open() for the paths of the portal
 		 *
 		 *	@param		array 		&$appData
-		 *	@param		array 		&$request
+		 *	@param		array 		$request
 		 *
-		 *	@return 	void
+		 *	@return 	bool
 		 */
-		public static function callbackRequest( array &$appData, array &$request ): void {
+		public static function page( array &$appData, array $request ): bool {
 
-			self::open( $appData );
+			if( ( $request['/nino/http/request']['method'] ?? '' ) !== 'GET' )
+				return false;
+
+			$route = \Nino\Http::requestRoute( $appData, (string) ( $request['/nino/http/request']['uri'] ?? '' ), 'GET' );
+
+			return is_array( $route ) === true && is_string( $route['uri'] ?? null ) === true && ( $route['uri'] === self::HOME || str_starts_with( $route['uri'], self::HOME. '/' ) === true );
+		}
+
+		/**
+		 *	Whether the request is one of the sign-in routes of Members: the method and the path make a key of SIGN_IN. The question of open() for the paths of the sign-in
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$request
+		 *
+		 *	@return 	bool
+		 */
+		public static function signIn( array &$appData, array $request ): bool {
+
+			return in_array( ( $request['/nino/http/request']['method'] ?? '' ). ':/'. ( $request['/nino/http/request']['uri'] ?? '' ), self::SIGN_IN, true );
 		}
 
 		/**

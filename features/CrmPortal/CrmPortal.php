@@ -163,8 +163,8 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/save', [ Setup::class, 'callbackSave' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/changed', [ Setup::class, 'callbackChanged' ] );
 
-			// The pages of the portal and the sign-in of its clients answer while the site is in maintenance: said for each request, so that the order of the modules decides nothing
-			\Nino\Callbacks::registerCallback( $appData, '/nino/http/request', [ Pages::class, 'callbackRequest' ] );
+			// The pages of the portal and the sign-in of its clients answer while the site is in maintenance
+			Pages::open( $appData );
 
 			// The frame, the pages and the door of the portal
 			Chrome::init( $appData );
