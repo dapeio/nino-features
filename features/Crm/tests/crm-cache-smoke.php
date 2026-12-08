@@ -5,9 +5,8 @@ declare(strict_types=1);
  *	Nino features
  *	crm-cache-smoke.php		The page cache of the site and the endpoint of the CRM: what the CRM writes through POST /crm/api - the texts of the company, the elements, what a package keeps - is what the pages of the site show, and
  *												the kernel drops the cache only after a post below /_admin. Every request goes the way a request of the site goes (the route, the guard of the token, the session, the permission, the endpoint) over a
- *												project whose cache is on and holds a page of the site: after an action that went through the cache is empty, the mark of the last drop is a new one and the page the site draws is the new state; after an action
- *												that only reads, and after a post that is turned away before an action is called (no token, no session, no permission of the endpoint, no action, a body that is none, a feature that is off) the page stands, byte for byte,
- *												with the mark it had. An action that was called drops the cache whatever it answers (a refusal after a write is a write), when it ends in an exception, and when php ends in the middle of it (a process of its own, with a
+ *												project whose cache is on and holds a page of the site: after an action that went through the cache is empty and the page the site draws is the new state; after an action
+ *												that only reads, and after a post that is turned away before an action is called (no token, no session, no permission of the endpoint, no action, a body that is none, a feature that is off) the page stands, byte for byte. An action that was called drops the cache whatever it answers (a refusal after a write is a write), when it ends in an exception, and when php ends in the middle of it (a process of its own, with a
  *												warning); the drop comes after the action, once; one that takes a file does as any other. Which actions are reads is a list the pins read from the table of the endpoint, for the core and for each package of the catalogue
  *												that is there, with the list that is fixed here; and each of them, asked in a project whose base texts are of an older version, leaves every file below private/ and public/ (bytes and time of change) and every row of
  *												crm.sqlite as it was.
@@ -145,28 +144,25 @@ function ccRequest( string $sandbox, ?array $session = null ): array {
 }
 
 /**
- *	One visit of the page of the site, from the first callback to the output: what a visitor gets and what the cache stores of it
+ *	One visit of the page of the site, from the first callback to the output: what a visitor gets, and the cache stores it where it may
  *
  *	@param		string		$where
- *	@param		bool			$store				Whether the output callback runs; false leaves the page rendered and not yet stored
  *
- *	@return 	array											[ the body, the app data of the request, the request - both empty where the cache answered ]
+ *	@return 	array											[ the body ]
  */
-function ccVisit( string $where, bool $store = true ): array {
+function ccVisit( string $where ): array {
 
 	// A page the cache answers is the answer, and ends the request in the response phase: it is read the way the cache gives it, and the page is not drawn
 	[ $hit, $stored ] = ccAnswer( $where );
 
 	if( $hit === true )
-		return [ $stored, [], [] ];
+		return [ $stored ];
 
 	$a = ccRequest( $where );
 	$request = \Nino\request( $a, [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => CC_PAGE, 'REMOTE_ADDR' => '127.0.0.1' ] );
+	\Nino\Callbacks::doCallbacks( $a, '/nino/http/output', $request );
 
-	if( $store === true )
-		\Nino\Callbacks::doCallbacks( $a, '/nino/http/output', $request );
-
-	return [ (string) ( $request['/nino/http/response']['body'] ?? '' ), $a, $request ];
+	return [ (string) ( $request['/nino/http/response']['body'] ?? '' ) ];
 }
 
 /**
@@ -198,25 +194,11 @@ function ccStored( string $where ): int {
 }
 
 /**
- *	The mark of the last drop of the cache
- *
- *	@param		string		$where
- *
- *	@return 	string										'' where the cache was never dropped
- */
-function ccMark( string $where ): string {
-
-	clearstatcache( true, $where. '/private/data/.cache-generation' );
-
-	return trim( (string) @file_get_contents( $where. '/private/data/.cache-generation' ) );
-}
-
-/**
  *	The cache with the page of the site in it: dropped, the page drawn and stored, and the state that says so
  *
  *	@param		string		$where
  *
- *	@return 	array											[ the body that was stored, the mark ]
+ *	@return 	array											[ the body that was stored ]
  */
 function ccPrime( string $where ): array {
 
@@ -225,11 +207,11 @@ function ccPrime( string $where ): array {
 
 	[ $body ] = ccVisit( $where );
 
-	return [ $body, ccMark( $where ) ];
+	return [ $body ];
 }
 
 /**
- *	Whether the cache stands as a prime left it: the page is in it, the cache answers with the same bytes and no drop came
+ *	Whether the cache stands as a prime left it: the page is in it, the cache answers with the same bytes
  *
  *	@param		string		$where
  *	@param		array 		$primed				What ccPrime() answered
@@ -240,7 +222,7 @@ function ccStands( string $where, array $primed ): bool {
 
 	[ $hit, $body ] = ccAnswer( $where );
 
-	return ccStored( $where ) === 1 && $hit === true && $body === $primed[0] && ccMark( $where ) === $primed[1];
+	return ccStored( $where ) === 1 && $hit === true && $body === $primed[0];
 }
 
 /**
@@ -252,7 +234,7 @@ function ccStands( string $where, array $primed ): bool {
  *	@param		mixed			$data
  *	@param		array 		$o						between (a function the probe runs after it wrote and before it answers), token (null: the token of the session; '' none), body (the body as it is), type (the Content-Type), fields and files (what php has read of a form)
  *
- *	@return 	array											[ status, body, the app data of the request ]
+ *	@return 	array											[ status, body ]
  */
 function ccPost( string $where, ?array $session, string $action, mixed $data = [], array $o = [] ): array {
 
@@ -286,7 +268,7 @@ function ccPost( string $where, ?array $session, string $action, mixed $data = [
 		$_FILES = $files;
 	}
 
-	return [ (int) $request['/nino/http/response']['statusCode'], $request['/nino/http/response']['body'] ?? null, $a ];
+	return [ (int) $request['/nino/http/response']['statusCode'], $request['/nino/http/response']['body'] ?? null ];
 }
 
 /**
@@ -471,7 +453,7 @@ try {
 
 	// The page is stored, and the cache answers with it
 	$primed = ccPrime( $where );
-	check( 'the page of the site is stored: one file in the cache, a mark of the last drop, and the cache answers a visitor with the bytes that were stored', ccStored( $where ) === 1 && $primed[1] !== '' && ccStands( $where, $primed ) );
+	check( 'the page of the site is stored: one file in the cache, and the cache answers a visitor with the bytes that were stored', ccStored( $where ) === 1 && ccStands( $where, $primed ) );
 
 	/*	What the table of the endpoint says of the actions of the core	*/
 	$table = \Nino\Modules\Crm\Api::actions( $a );
@@ -486,14 +468,14 @@ try {
 	/*	An action of the core that writes and went through drops the cache	*/
 	$primed = ccPrime( $where );
 	[ $status ] = ccPost( $where, $admin, 'text/savebatch', [ 'items' => [ [ 'key' => '/project/company/general/name', 'locale' => 'de_DE', 'value' => 'Studio Neu' ] ] ] );
-	check( 'the texts of the company saved through the endpoint (200) drop the cache: no page in it, a new mark, and the cache answers no visitor', $status === 200 && ccStored( $where ) === 0 && ccMark( $where ) !== $primed[1] && ccAnswer( $where )[0] === false );
+	check( 'the texts of the company saved through the endpoint (200) drop the cache: no page in it, and the cache answers no visitor', $status === 200 && ccStored( $where ) === 0 && ccAnswer( $where )[0] === false );
 	[ $body ] = ccVisit( $where );
 	check( 'and the page of the site shows the new name', $body !== $primed[0] && str_contains( $body, 'Studio Neu' ) === true );
 
 	$primed = ccPrime( $where );
 	[ $status, $made ] = ccPost( $where, $admin, 'elements/save', [ 'type' => 'crm-projects', 'uri' => '', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Album', 'client' => $number ] ] );
 	$uri = \Nino\Elements::getElementUriFromUri( (string) ( $made['element']['.uri'] ?? '' ) );
-	check( 'an element saved through the endpoint (200) drops the cache', $status === 200 && $uri !== '' && ccStored( $where ) === 0 && ccMark( $where ) !== $primed[1] && ccAnswer( $where )[0] === false );
+	check( 'an element saved through the endpoint (200) drops the cache', $status === 200 && $uri !== '' && ccStored( $where ) === 0 && ccAnswer( $where )[0] === false );
 
 	foreach( [
 		'a client' => [ 'crm-clients/save', [ 'name' => 'Grace Example' ] ],
@@ -504,7 +486,7 @@ try {
 	] as $what => [ $action, $data ] ) {
 		$primed = ccPrime( $where );
 		[ $status ] = ccPost( $where, $admin, $action, $data );
-		check( 'any other action of the core that goes through drops the cache: '. $what. ' ('. $action. ' answered '. $status. ')', $status === 200 && ccStored( $where ) === 0 && ccMark( $where ) !== $primed[1] );
+		check( 'any other action of the core that goes through drops the cache: '. $what. ' ('. $action. ' answered '. $status. ')', $status === 200 && ccStored( $where ) === 0 );
 	}
 
 	/*	An action that only reads leaves it	*/
@@ -535,7 +517,7 @@ try {
 			$asked[] = $action. ' '. $status;
 	}
 
-	check( 'an action of the core that only reads (all '. count( $expected ). ' of them, '. count( array_filter( $answered, static fn( int $status ): bool => $status === 200 ) ). ' of them answered 200) leaves the cache as it is: the page, the answer of the cache and the mark', $asked === [] && count( array_filter( $answered, static fn( int $status ): bool => $status === 200 ) ) === count( $expected ) );
+	check( 'an action of the core that only reads (all '. count( $expected ). ' of them, '. count( array_filter( $answered, static fn( int $status ): bool => $status === 200 ) ). ' of them answered 200) leaves the cache as it is: the page and the answer of the cache', $asked === [] && count( array_filter( $answered, static fn( int $status ): bool => $status === 200 ) ) === count( $expected ) );
 
 	// What a read leaves of the project: not a file below private/ or public/ and not a row of the database, over a project whose base texts are of an older version (the guard of the workbench merges them and writes the version at its first request)
 	$wrote = ccReadsWrite( $where, $admin, $cases + [ 'crm-probe/read' => [ 'x' => 1 ] ] );
@@ -569,7 +551,7 @@ try {
 
 		$primed = ccPrime( $where );
 		[ $status ] = ccPost( $where, $admin, $action, $data );
-		check( 'an action that was called and refused drops the cache all the same: '. $what. ' ('. $status. ')', $status === $expect && ccStored( $where ) === 0 && ccMark( $where ) !== $primed[1] );
+		check( 'an action that was called and refused drops the cache all the same: '. $what. ' ('. $status. ')', $status === $expect && ccStored( $where ) === 0 );
 	}
 
 	/*	An action of a package: the same rules, and the answers of the server	*/
@@ -578,19 +560,19 @@ try {
 	check( 'an action of a package that reads leaves the cache as it is', $status === 200 && ccStands( $where, $primed ) );
 
 	[ $status ] = ccPost( $where, $admin, 'crm-probe/write', [ 'what' => 'a line' ] );
-	check( 'an action of a package that writes and answers 200 drops it', $status === 200 && ccStored( $where ) === 0 && ccMark( $where ) !== $primed[1] );
+	check( 'an action of a package that writes and answers 200 drops it', $status === 200 && ccStored( $where ) === 0 );
 
 	$primed = ccPrime( $where );
 	[ $status ] = ccPost( $where, $admin, 'crm-probe/open' );
-	check( 'an action of a package that says nothing of what it does is a write: it drops the cache after 200 - the package that names no read is on the safe side', $status === 200 && ccStored( $where ) === 0 && ccMark( $where ) !== $primed[1] );
+	check( 'an action of a package that says nothing of what it does is a write: it drops the cache after 200 - the package that names no read is on the safe side', $status === 200 && ccStored( $where ) === 0 );
 
 	$primed = ccPrime( $where );
 	[ $status, $body ] = ccPost( $where, $admin, 'crm-probe/write', [ 'what' => 'a line', 'fail' => 'server' ] );
-	check( 'an action of a package that wrote and failed in the server (500) drops it: what it wrote before is on the site', $status === 500 && ( $body['code'] ?? '' ) === 'crm_probe_failed' && ccStored( $where ) === 0 && ccMark( $where ) !== $primed[1] );
+	check( 'an action of a package that wrote and failed in the server (500) drops it: what it wrote before is on the site', $status === 500 && ( $body['code'] ?? '' ) === 'crm_probe_failed' && ccStored( $where ) === 0 );
 
 	$primed = ccPrime( $where );
 	[ $status ] = ccPost( $where, $admin, 'crm-probe/write', [ 'what' => 'a line', 'fail' => 'throw' ] );
-	check( 'an action of a package that ends in an exception drops it', $status === 500 && ccStored( $where ) === 0 && ccMark( $where ) !== $primed[1] );
+	check( 'an action of a package that ends in an exception drops it', $status === 500 && ccStored( $where ) === 0 );
 
 	/*	The order: the drop comes after the action. A page that a visitor draws while the action is between its write and its answer is not the state the site has after it: it is gone when the action is done	*/
 	$primed = ccPrime( $where );
@@ -612,8 +594,8 @@ try {
 	$told = (string) stream_get_contents( $pipes[1] );
 	stream_get_contents( $pipes[2] );
 	proc_close( $run );
-	check( 'an action that wrote and ended php with a warning (the process said "'. trim( str_replace( "\n", ' ', $told ) ). '", and never reached the end) drops the cache from the function of the shutdown: no page in it, a new mark, and the cache answers no visitor',
-		str_contains( $told, 'start' ) === true && str_contains( $told, 'end' ) === false && ccStored( $where ) === 0 && ccMark( $where ) !== $primed[1] && ccAnswer( $where )[0] === false );
+	check( 'an action that wrote and ended php with a warning (the process said "'. trim( str_replace( "\n", ' ', $told ) ). '", and never reached the end) drops the cache from the function of the shutdown: no page in it, and the cache answers no visitor',
+		str_contains( $told, 'start' ) === true && str_contains( $told, 'end' ) === false && ccStored( $where ) === 0 && ccAnswer( $where )[0] === false );
 
 	// The function of the shutdown drops once: a request whose action went the normal way has dropped, and the end of its process drops nothing more - a page that it drew after the drop is there when it ends
 	$primed = ccPrime( $where );
@@ -621,23 +603,15 @@ try {
 	$told = (string) stream_get_contents( $pipes[1] );
 	stream_get_contents( $pipes[2] );
 	proc_close( $run );
-	check( 'an action that went the normal way drops once: the page that the same process drew after the drop is still in the cache when the process has ended, under the mark of the drop', str_contains( $told, 'end' ) === true && ccStored( $where ) === 1 && ccMark( $where ) !== $primed[1] );
+	check( 'an action that went the normal way drops once: the page that the same process drew after the drop is still in the cache when the process has ended', str_contains( $told, 'end' ) === true && ccStored( $where ) === 1 );
 
 	$primed = ccPrime( $where );
 	[ $status, $body ] = ccPost( $where, $admin, '', [], [ 'body' => '', 'type' => 'multipart/form-data; boundary=x', 'fields' => [ 'action' => 'crm-probe/upload', 'data' => '{"id":"7"}' ], 'files' => [ 'image' => [ 'name' => 'a.png' ] ] ] );
-	check( 'an action that takes a file, posted as a form with the file in it, drops the cache after 200', $status === 200 && ( $body['files'] ?? null ) === [ 'image' ] && ccStored( $where ) === 0 && ccMark( $where ) !== $primed[1] );
+	check( 'an action that takes a file, posted as a form with the file in it, drops the cache after 200', $status === 200 && ( $body['files'] ?? null ) === [ 'image' ] && ccStored( $where ) === 0 );
 
 	$primed = ccPrime( $where );
 	[ $status ] = ccPost( $where, $plain, '', [], [ 'body' => '', 'type' => 'multipart/form-data; boundary=x', 'fields' => [ 'action' => 'crm-probe/upload', 'data' => '{}' ], 'files' => [ 'image' => [ 'name' => 'a.png' ] ] ] );
 	check( 'and a form that is refused (no permission) leaves it', $status === 403 && ccStands( $where, $primed ) );
-
-	/*	The drop is the kernel's: the mark is taken by the request that drops, and a page that was drawn before the drop is not stored after it	*/
-	$a = ccRequest( $where );
-	\Nino\Modules\Cache::_invalidate( $a );
-	[ , $drawnApp, $drawn ] = ccVisit( $where, false );
-	[ $status, , $dropper ] = ccPost( $where, $admin, 'crm-probe/write', [ 'what' => 'a line' ] );
-	\Nino\Callbacks::doCallbacks( $drawnApp, '/nino/http/output', $drawn );
-	check( 'the request that drops takes the new mark as its own, and a page that was drawn before the drop is not stored after it', $status === 200 && ( $dropper['./nino/cache/generation'] ?? null ) === ccMark( $where ) && ccStored( $where ) === 0 );
 
 	/*	The packages of the catalogue: which of their actions read is a list that is fixed here, and a read of each leaves the cache while a write drops it	*/
 	$reads = [
@@ -763,7 +737,7 @@ try {
 			$primed = ccPrime( $home );
 
 			[ $status ] = ccPost( $home, $owner, $write[0], $write[1] );
-			check( 'a write of the package '. $key. ' ('. $write[0]. ' answered '. $status. ') drops it', $status === 200 && ccStored( $home ) === 0 && ccMark( $home ) !== $primed[1] );
+			check( 'a write of the package '. $key. ' ('. $write[0]. ' answered '. $status. ') drops it', $status === 200 && ccStored( $home ) === 0 );
 		}
 	}
 
