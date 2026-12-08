@@ -18,7 +18,7 @@ namespace Nino\Modules {
 	 *										of the package that is managed in the CRM alone, and it is whole without any other package: the public page of an event and the sign-up (the portal), the invoices and the project of an event (documents,
 	 *										files) are parts that come beside it and are not needed for it.
 	 *
-	 *										Where the parts live: the data in the database of the CRM (five tables of its own, prefix workshop_, entered with Db::addSchema(): the daily backup of the core carries them, and the deletion of a client
+	 *										Where the parts live: the data in the database of the CRM (six tables of its own, prefix workshop_, entered with Db::addSchema(): the daily backup of the core carries them, and the deletion of a client
 	 *										and the test phase take what they hold of a client in their own transaction), the pictures of the events below images/workshops/<uid>/ (they belong to the rows that name them and are carried by the
 	 *										backup of the images), the page of the owner at /crm/workshops - an app of the surface of the CRM (Surface), with the check-in on the day as one of its screens -, its words, its script and its style sheet
 	 *										through the places the surface offers, and its actions behind the endpoint of the CRM (Api). What the owner does to the people of an event - a seat given by hand, a seat given back, a person moved up, a
@@ -40,7 +40,7 @@ namespace Nino\Modules {
 		public const string CLOCK = './crm-workshops/now';
 
 		/**	The tables of the package, in the file of the CRM	*/
-		public const array TABLES = [ 'workshop_events', 'workshop_registrations', 'workshop_tokens', 'workshop_messages', 'workshop_recipients' ];
+		public const array TABLES = [ 'workshop_events', 'workshop_registrations', 'workshop_tokens', 'workshop_messages', 'workshop_recipients', 'workshop_host' ];
 
 		/**
 		 *	Dock to the core: the schema, the actions, the kinds of the logbook, the words of the mails, the line of the status, the steps of the deletion of a client and of the test phase, the app with its words, script,
@@ -58,8 +58,10 @@ namespace Nino\Modules {
 
 			$package = [ 'package' => self::KEY ];
 
-			\Nino\Modules\Crm\Db::addSchema( $appData, $package + [ 'version' => 1, 'tables' => self::TABLES, 'file' => __DIR__. '/schema.php' ] );
-			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmWorkshops\Api::actions( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) ), $package + [ 'files' => \Nino\Modules\CrmWorkshops\Api::FILE_ACTIONS, 'reads' => [ 'crm-workshops/messages', 'crm-workshops/message', 'crm-workshops/checkin-list', 'crm-workshops/checkin-lookup', 'crm-workshops/cron' ] ] );
+			\Nino\Modules\Crm\Db::addSchema( $appData, $package + [ 'version' => 2, 'tables' => self::TABLES, 'file' => __DIR__. '/schema.php' ] );
+			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmWorkshops\Api::actions( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) ), $package + [ 'files' => \Nino\Modules\CrmWorkshops\Api::FILE_ACTIONS, 'reads' => [ 'crm-workshops/messages', 'crm-workshops/message', 'crm-workshops/invoices', 'crm-workshops/checkin-list', 'crm-workshops/checkin-lookup', 'crm-workshops/cron' ] ] );
+			// The fixing of the drafts is of crm-documents: the endpoint answers 409 crm_documents_off for it where the package is off. The closing is not: an event with no price is closed without one
+			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmWorkshops\Api::documenting(), $package + [ 'needs' => 'crm-documents' ] );
 			\Nino\Modules\Crm\Logbook::addKinds( $appData, \Nino\Modules\CrmWorkshops\Journal::kinds(), $package );
 			\Nino\Modules\Crm\Mail::addWords( $appData, '/feature/'. self::KEY. '/', $package );
 

@@ -19,7 +19,7 @@ namespace Nino\Modules\CrmWorkshops {
 	 *										of the surface for each thing that happened (logbook.<what>) with the title of the event and its day, which are the values of the line (data) as they were when it was written.
 	 *
 	 *										A line is written for: signed up (confirmed or waiting), added by the owner, moved up (by itself or by the owner), cancelled (by the participant or by the owner), attended (ticked off, or taken
-	 *										back), joined on the day, and a message to the person (one for each mail handed to the outbox). Its reference is the uid of the registration. None is written for a sign-up that has no client, none
+	 *										back), joined on the day, an invoice draft made for the person (the id of the document is in the data) and a message to the person (one for each mail handed to the outbox). Its reference is the uid of the registration. None is written for a sign-up that has no client, none
 	 *										where the step failed (the callers write after it has been kept), and a line that cannot be written is the CRM's warning and no failure of the step.
 	 *
 	 *	@package					Dape/Nino
@@ -36,6 +36,7 @@ namespace Nino\Modules\CrmWorkshops {
 			'cancelled-participant' => 'cancelled', 'cancelled-owner' => 'cancelled',
 			'attended' => 'attended', 'attended-undone' => 'attended-undone',
 			'onsite' => 'checked-in',
+			'invoice-draft' => 'invoice-draft',
 			'message' => 'message',
 		];
 

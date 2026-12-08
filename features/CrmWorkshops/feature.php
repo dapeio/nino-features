@@ -39,12 +39,12 @@ return [
 		],
 		'panel' => [
 			'crm-workshops/*' => [
-				'en_US' => 'The actions of the endpoint of the CRM that read, make and change the events, the people at them, the messages and the check-in, and say whether the cron job of the outbox runs.',
-				'de_DE' => 'Die Aktionen des Endpunkts des CRM, die die Events, die Teilnehmer, die Nachrichten und den Check-in lesen, anlegen und ändern und sagen, ob der Cron-Job des Postausgangs läuft.',
+				'en_US' => 'The CRM endpoint actions that read, make and change events, people, messages and the check-in, close an event with invoice drafts through crm-documents, and report the outbox cron.',
+				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die Events, Teilnehmer, Nachrichten und Check-in lesen und ändern, ein Event mit Rechnungsentwürfen über crm-documents abschließen und den Cron des Postausgangs melden.',
 			],
-			'workshop_events, workshop_registrations, workshop_tokens, workshop_messages, workshop_recipients (tables)' => [
-				'en_US' => 'The events, the people at them, their links and the messages, in the database of the CRM; a mail already in the outbox when a client is deleted is still delivered or expires there.',
-				'de_DE' => 'Die Events, die Teilnehmer, ihre Links und die Nachrichten, in der Datenbank des CRM; eine Mail, die beim Löschen eines Kunden schon im Postausgang liegt, wird noch zugestellt oder verfällt dort.',
+			'workshop_events, workshop_registrations, workshop_tokens, workshop_messages, workshop_recipients, workshop_host (tables)' => [
+				'en_US' => 'The events, the people at them with the id of their invoice, their links and the messages, in the CRM database; a mail in the outbox when a client is deleted is still delivered or expires there.',
+				'de_DE' => 'Die Events, die Teilnehmer mit der Id ihrer Rechnung, ihre Links und die Nachrichten, in der CRM-Datenbank; eine Mail im Postausgang beim Löschen eines Kunden wird noch zugestellt oder verfällt dort.',
 			],
 		],
 		'callbacks' => [

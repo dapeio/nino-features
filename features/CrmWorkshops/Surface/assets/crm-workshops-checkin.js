@@ -480,7 +480,8 @@
 				if( person !== undefined )
 					state.server.set( id, { attended : target, state : 'confirmed', position : null } );
 
-				toast( answer.body.moved === true ? t( 'checkin.set-moved', name ) : t( target === true ? 'checkin.set-on' : 'checkin.set-off', name ) );
+				// A tick that is taken back leaves the invoice the person has: the draft or the fixed invoice stays, and the toast says it
+				toast( answer.body.moved === true ? t( 'checkin.set-moved', name ) : ( target === false && ( answer.body.invoice === 'draft' || answer.body.invoice === 'fixed' ) ? t( 'checkin.set-off-'+ answer.body.invoice, name ) : t( target === true ? 'checkin.set-on' : 'checkin.set-off', name ) ) );
 			}
 			else {
 

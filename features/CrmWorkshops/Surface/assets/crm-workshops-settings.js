@@ -16,7 +16,7 @@
 	 *	What the logbook says of an entry the package wrote: the sentence of what happened with the title of the event and its day - which the line carries as values and the words of the page say in the language of the reader
 	 *
 	 *	@param		{Object}	page						The kit of the page
-	 *	@param		{Object}	entry						An entry of the logbook: data holds what, event, title, day and, for a message, its subject
+	 *	@param		{Object}	entry						An entry of the logbook: data holds what, event, title, day and, for a message, its subject; an entry that has no what (a line another install wrote, with its sentence finished) says its own text
 	 *
 	 *	@return		{string}
 	 */
@@ -24,6 +24,10 @@
 
 		const data = entry.data !== null && typeof entry.data === 'object' ? entry.data : {};
 		const what = typeof data.what === 'string' ? data.what : '';
+
+		// A line that carries its sentence and no thing that happened is said with that sentence, as it is
+		if( what === '' && typeof entry.text === 'string' && entry.text !== '' )
+			return entry.text;
 
 		if( /^[a-z-]{1,40}$/.test( what ) === false || page.has( 'workshops.logbook.'+ what ) === false )
 			return page.t( 'workshops.logbook.other' );
@@ -33,7 +37,7 @@
 		return what === 'message' ? page.t( 'workshops.logbook.message', String( data.title || '' ), String( data.subject || '' ) ) : page.t( 'workshops.logbook.'+ what, String( data.title || '' ), day );
 	};
 
-	[ 'signed-up', 'added', 'moved-up', 'cancelled', 'attended', 'attended-undone', 'checked-in', 'message' ].forEach( function( kind ) {
+	[ 'signed-up', 'added', 'moved-up', 'cancelled', 'attended', 'attended-undone', 'checked-in', 'invoice-draft', 'message' ].forEach( function( kind ) {
 		crm.logbook.addKind( { kind : kind, source : KEY, sentence : sentence } );
 	} );
 

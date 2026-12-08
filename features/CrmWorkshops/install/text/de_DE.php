@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 // The words of the mails of the feature and of the public page of an event, in this language. Merged into the project's own text/de_DE.php at every activation, add-only: a key the
 // project has stays. After that an editor keeps them in the Texts panel and never opens a feature directory. The words of the page of the owner are another set, in features/CrmWorkshops/Surface/text/.
-// {name}, {title}, {date}, {owner} and {subject} are places for values: the mail fills them after the word is written.
+// {name}, {title}, {date}, {owner} and {subject} are places for values: the mail fills them after the word is written. The word invoice/line is the one line of an invoice draft of the closing, in the main
+// language of the site, with the title and the day of the event.
 return [
 
 	'[[/feature/crm-workshops/mail/greeting]]'	=> 'Hallo,',
@@ -125,4 +126,5 @@ return [
 	'[[/feature/crm-workshops/mail/cancelled-participant]]'	=> 'Du hast abgesagt. Du kannst Dich auf der Seite des Events neu anmelden, solange es möglich ist.',
 	'[[/feature/crm-workshops/mail/cancelled-button]]'	=> 'Zum Event',
 	'[[/feature/crm-workshops/mail/message-button]]'	=> 'Zum Event',
+	'[[/feature/crm-workshops/invoice/line]]'	=> '{title}, {date}',
 ];

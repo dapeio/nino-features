@@ -143,6 +143,23 @@ namespace Nino\Modules\CrmWorkshops {
 		}
 
 		/**
+		 *	A title of an event as a line of an invoice or of a project: one line, none of the marks that show nothing or turn the text (the soft hyphen, the joiners, the marks of direction, the separators of a line) and no control character - the CRM refuses them in a title -, cut short
+		 *
+		 *	@param		string		$value
+		 *	@param		int				$max					The most characters
+		 *
+		 *	@return 	string
+		 */
+		public static function plain( string $value, int $max ): string {
+
+			// What the CRM refuses in a title is the controls and the formats of Unicode (the soft hyphen, U+200B to U+200F, U+2060, the byte order mark among them) and the separators of a line and a paragraph: they are taken out, not turned into a blank, so that a word a soft hyphen cut is one word
+			$value = (string) preg_replace( '/[\p{Cf}\x{2028}\x{2029}]/u', '', $value );
+			$value = (string) preg_replace( '/\p{Cc}+/u', ' ', $value );
+
+			return mb_substr( trim( (string) preg_replace( '/ {2,}/', ' ', $value ) ), 0, $max, 'UTF-8' );
+		}
+
+		/**
 		 *	The log line a person's name is written into: no control character, no mark that turns the text, one line, cut short
 		 *
 		 *	@param		string		$value

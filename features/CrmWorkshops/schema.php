@@ -1,10 +1,13 @@
 <?php
 declare(strict_types=1);
 
-// The schema of the workshops, version 1: the events, the people at them, the links of the people, the messages of the owner and the list of the people of each message, in the file of the CRM (Db::addSchema()).
+// The schema of the workshops, version 2: the events, the people at them, the links of the people, the messages of the owner, the list of the people of each message and the client the projects of the events lie with, in the file of the CRM (Db::addSchema()).
 // The tables carry the prefix workshop_: the names of the tables and of the indexes are one namespace of SQLite, and settings and events are words of the core and of Events. Time is whole seconds, a moment of an event is
 // the text 2026-12-10T18:30 in the zone the event keeps. A person at an event is a client of the CRM from the moment the person is taken in (client_id; a person that has asked for a link and has not finished has none yet),
-// and the key to the client restricts: a client with people at an event is not deleted behind the back of the package - its deletion takes the rows with it in its own transaction (Erasure)
+// and the key to the client restricts: a client with people at an event is not deleted behind the back of the package - its deletion takes the rows with it in its own transaction (Erasure).
+// The invoice of a person is a document of the package crm-documents that the registration names (document_id, no key: the package may be off, and a document that is gone is read as gone; one registration for each document), the code the CRM
+// last refused to fix it with is kept beside it (document_refused). The project of an event is the id of a project of the CRM (project, one event for each project), and the one client the projects lie with is the row of workshop_host:
+// the key to the client restricts, so that the client is not deleted behind the back of the package (Erasure) and the test phase takes the row before the clients
 return [
 	'create' => [
 		'CREATE TABLE workshop_events (
@@ -26,10 +29,12 @@ return [
 			image_alt TEXT NOT NULL DEFAULT \'\',
 			copied_from TEXT,
 			created_at INTEGER NOT NULL,
-			updated_at INTEGER NOT NULL
+			updated_at INTEGER NOT NULL,
+			project TEXT
 		)',
 		'CREATE INDEX workshop_events_starts ON workshop_events ( starts_at )',
 		'CREATE INDEX workshop_events_state ON workshop_events ( state )',
+		'CREATE UNIQUE INDEX workshop_events_project ON workshop_events ( project ) WHERE project IS NOT NULL',
 		'CREATE TABLE workshop_registrations (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			uid TEXT NOT NULL UNIQUE,
@@ -59,11 +64,14 @@ return [
 			cancelled_by TEXT,
 			updated_at INTEGER NOT NULL,
 			attended_at INTEGER,
-			attended_by TEXT
+			attended_by TEXT,
+			document_id INTEGER,
+			document_refused TEXT
 		)',
 		'CREATE UNIQUE INDEX workshop_registrations_live ON workshop_registrations ( event_id, email_key ) WHERE state <> \'cancelled\'',
 		'CREATE INDEX workshop_registrations_event ON workshop_registrations ( event_id, state )',
 		'CREATE INDEX workshop_registrations_client ON workshop_registrations ( client_id )',
+		'CREATE UNIQUE INDEX workshop_registrations_document ON workshop_registrations ( document_id ) WHERE document_id IS NOT NULL',
 		'CREATE TABLE workshop_tokens (
 			token_hash TEXT PRIMARY KEY,
 			registration_id INTEGER NOT NULL REFERENCES workshop_registrations ( id ) ON DELETE CASCADE,
@@ -97,6 +105,24 @@ return [
 		'CREATE UNIQUE INDEX workshop_recipients_person ON workshop_recipients ( message_id, registration_uid )',
 		'CREATE INDEX workshop_recipients_state ON workshop_recipients ( message_id, state, id )',
 		'CREATE INDEX workshop_recipients_registration ON workshop_recipients ( registration_uid )',
+		'CREATE TABLE workshop_host (
+			id INTEGER PRIMARY KEY CHECK ( id = 1 ),
+			client_id INTEGER NOT NULL REFERENCES clients ( id ) ON DELETE RESTRICT,
+			since INTEGER NOT NULL
+		)',
 	],
-	'steps' => [],
+	'steps' => [
+		2 => [
+			'ALTER TABLE workshop_events ADD COLUMN project TEXT',
+			'CREATE UNIQUE INDEX workshop_events_project ON workshop_events ( project ) WHERE project IS NOT NULL',
+			'ALTER TABLE workshop_registrations ADD COLUMN document_id INTEGER',
+			'ALTER TABLE workshop_registrations ADD COLUMN document_refused TEXT',
+			'CREATE UNIQUE INDEX workshop_registrations_document ON workshop_registrations ( document_id ) WHERE document_id IS NOT NULL',
+			'CREATE TABLE workshop_host (
+				id INTEGER PRIMARY KEY CHECK ( id = 1 ),
+				client_id INTEGER NOT NULL REFERENCES clients ( id ) ON DELETE RESTRICT,
+				since INTEGER NOT NULL
+			)',
+		],
+	],
 ];

@@ -22,6 +22,9 @@
 	const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 	const STATES = [ 'draft', 'open', 'full', 'cancelled', 'closed' ];
 	const Rules = { editable : [ 'draft', 'open', 'full' ] };
+
+	// The states of an event that has a closing with its invoices
+	const INVOICE_STATES = [ 'open', 'full', 'closed' ];
 	const FIELDS = [ 'title', 'description', 'location', 'starts_at', 'ends_at', 'capacity', 'signup_until', 'cancel_until', 'price', 'terms', 'image_alt' ];
 	const NBSP = ' ';
 
@@ -32,7 +35,7 @@
 	const WATCH = 15;
 
 	const state = {
-		base : '', lang : 'de', countries : [], locales : [], locale : '', rules : { limits : {}, maxPrice : 0, maxCapacity : 0 }, messages : { subject : 120, text : 4000 }, written : {}, banner : { bytes : 0, types : [], width : 0, height : 0 },
+		base : '', lang : 'de', countries : [], locales : [], locale : '', rules : { limits : {}, maxPrice : 0, maxCapacity : 0 }, messages : { subject : 120, text : 4000 }, written : {}, said : {}, banner : { bytes : 0, types : [], width : 0, height : 0 },
 		events : null, now : '', timezone : '', event : null, draft : null, saved : '', file : null, preview : '', current : '#events', busy : false, mount : null, view : 0, timers : [],
 	};
 
@@ -1935,6 +1938,414 @@
 	};
 
 
+	// --- the closing: the invoices of an event ---------------------------------------------------------------------------------------
+
+	/**
+	 *	The address of the document of a person in the surface of the CRM: the editor for a draft, the card for the rest (the hashes of the documents of the surface)
+	 *
+	 *	@param		{Object}	person					document (the id) and stand
+	 *
+	 *	@return		{string}
+	 */
+	const documentHash = function( person ) {
+		return '/crm#'+ ( person.stand === 'draft' ? 'draft-' : 'document-' )+ person.document;
+	};
+
+	/**
+	 *	The people who were there and lack a draft that can be made for them: the ones the closing makes a draft for
+	 *
+	 *	@param		{Object}	standing				The answer of workshops/invoices
+	 *
+	 *	@return		{Array}
+	 */
+	const invoiceWanted = function( standing ) {
+		return standing.people.filter( function( person ) {
+			return person.group === 'there' && ( person.stand === 'ready' || person.stand === 'missing' ) && person.why === '' && person.refused !== 'fixed';
+		} );
+	};
+
+	/**
+	 *	The people who were there and have a draft: the ones "fix all" fixes
+	 *
+	 *	@param		{Object}	standing
+	 *
+	 *	@return		{Array}
+	 */
+	const invoiceFixable = function( standing ) {
+		return standing.people.filter( function( person ) { return person.group === 'there' && person.stand === 'draft' } );
+	};
+
+	/**
+	 *	How many of the people who were there lack a draft, the ones who cannot get one among them: the event is closed when nobody does
+	 *
+	 *	@param		{Object}	standing
+	 *
+	 *	@return		{number}
+	 */
+	const invoiceLacking = function( standing ) {
+		return standing.people.filter( function( person ) {
+			return person.group === 'there' && ( person.stand === 'ready' || person.stand === 'blocked' || person.stand === 'missing' );
+		} ).length;
+	};
+
+	/**
+	 *	The sentence over some invoices: how many, for how much
+	 *
+	 *	@param		{number}	count
+	 *	@param		{number}	cents
+	 *
+	 *	@return		{string}
+	 */
+	const invoiceSummary = function( count, cents ) {
+		return count === 0 ? t( 'invoice.summary-none' ) : ( count === 1 ? t( 'invoice.summary-one', priceText( cents ) ) : t( 'invoice.summary-many', count, priceText( cents ) ) );
+	};
+
+	/**
+	 *	The sentence for a code the CRM refused to fix a draft with (or to make it, fixed): its kind (the part before the colon, the underscore written as a hyphen) says what, the rest is what it names
+	 *
+	 *	@param		{string}	code
+	 *
+	 *	@return		{string}
+	 */
+	const refusedText = function( code ) {
+
+		const at = code.indexOf( ':' );
+		const kind = ( at < 0 ? code : code.slice( 0, at ) ).replace( '_', '-' );
+
+		return /^[a-z-]+$/.test( kind ) === true && kit.has( 'workshops.invoice.refused-'+ kind ) === true ? t( 'invoice.refused-'+ kind, at < 0 ? '' : code.slice( at + 1 ) ) : t( 'invoice.refused-other', code );
+	};
+
+	/**
+	 *	The closing of an event as a card: who gets an invoice and for how much, who was there and cannot get one and why, who was not there, the stand of each person (draft, fixed with its
+	 *	number, missing) with a link to the document in the CRM, and the two buttons - close (make the drafts, in portions, and close the event when nobody lacks one) and fix all. Each asks
+	 *	first, with the numbers as the server counts them just then
+	 *
+	 *	@param		{Object}	event
+	 *
+	 *	@return		{Object}									The section
+	 */
+	const invoicesOf = function( event ) {
+
+		const section = el( 'section', { id : 'ws-invoices', class : 'card pad ws-invoices', 'aria-labelledby' : 'ws-h-invoices' } );
+		const lead = el( 'p', { class : 'state-note', id : 'ws-inv-lead' } );
+		const notice = el( 'p', { class : 'state-note ws-inv-notice', id : 'ws-inv-notice' } );
+		const summary = el( 'p', { class : 'ws-inv-summary', id : 'ws-inv-summary', text : t( 'invoice.loading' ) } );
+		const groups = el( 'div', { class : 'ws-inv-groups', id : 'ws-inv-groups' } );
+		const close = el( 'button', { type : 'button', class : 'btn primary', id : 'ws-inv-close', hidden : true } );
+		const fix = el( 'button', { type : 'button', class : 'btn', id : 'ws-inv-fix', hidden : true } );
+		const bar = el( 'div', { class : 'actions ws-inv-bar' }, close, fix );
+		const status = el( 'p', { class : 'state-note ws-inv-status', id : 'ws-inv-status', role : 'status', text : state.said[event.uid] || '' } );
+		let standing = null;
+		let busy = false;
+		let closing = false;
+		let fixing = false;
+
+		delete state.said[event.uid];
+
+		const lock = function( on ) {
+
+			busy = on;
+			close.disabled = on || close.dataset.blocked === 'true';
+			fix.disabled = on;
+		};
+
+		const rowOf = function( person ) {
+
+			// Where the documents are off a person who was there has no state: the name alone
+			const chip = person.group === 'absent' ? 'absent' : person.stand;
+			const cents = person.stand === 'draft' || person.stand === 'fixed' || person.stand === 'cancelled' ? person.amount : standing.price_cents;
+			const notes = [];
+
+			if( person.why !== '' )
+				notes.push( t( 'invoice.why-'+ person.why ) );
+
+			if( person.refused !== '' )
+				notes.push( refusedText( person.refused ) );
+
+			if( person.to !== '' )
+				notes.push( t( 'invoice.to', person.to ) );
+
+			if( person.credit !== '' )
+				notes.push( t( 'invoice.credit', person.credit ) );
+
+			if( person.stand === 'draft' && standing.price_cents > 0 && person.amount !== standing.price_cents )
+				notes.push( t( 'invoice.price-now', priceText( person.amount ), priceText( standing.price_cents ) ) );
+
+			return el( 'li', { class : 'ws-inv-person ws-inv-'+ chip, 'data-id' : person.id },
+				el( 'span', { class : 'ws-inv-name ws-title', text : person.name } ),
+				chip === '' ? null : el( 'span', { class : 'badge ws-inv-chip', text : person.stand === 'fixed' && person.group !== 'absent' ? t( 'invoice.stand-fixed', person.number ) : t( 'invoice.stand-'+ chip ) } ),
+				chip === '' || person.group === 'absent' || person.stand === 'free' || cents === 0 || person.why !== '' ? null : el( 'span', { class : 'ws-inv-amount', text : priceText( cents ) } ),
+				person.document === 0 ? null : el( 'a', { class : 'ws-inv-link', href : state.base+ documentHash( person ), 'aria-label' : t( 'invoice.link-aria', person.name ), text : t( 'invoice.link' ) } ),
+				notes.length === 0 ? null : el( 'span', { class : 'ws-meta ws-inv-why', text : notes.join( ' · ' ) } )
+			);
+		};
+
+		const paint = function( body ) {
+
+			standing = body;
+
+			const wanted = invoiceWanted( body );
+			const lacking = invoiceLacking( body );
+			const there = body.people.filter( function( person ) { return person.group === 'there' } );
+			const free = body.price_cents === 0;
+			const open = event.state === 'open' || event.state === 'full';
+			const parts = [];
+
+			lead.textContent = free === true ? t( 'invoice.free' ) : ( body.documents === true ? t( 'invoice.lead' ) : t( 'invoice.off' ) );
+
+			// Why the closing cannot be pressed: the event has not begun, or the CRM cannot make a draft at all
+			notice.textContent = open === true && body.begun === false ? t( 'invoice.early' ) : ( body.setup !== '' && body.documents === true ? t( 'invoice.setup-'+ body.setup ) : '' );
+			notice.classList.toggle( 'bad', body.setup !== '' );
+			notice.setAttribute( 'role', body.setup !== '' ? 'alert' : 'note' );
+
+			if( event.state === 'closed' && lacking === 0 )
+				parts.push( t( 'invoice.closed' ) );
+
+			if( event.state === 'closed' && lacking > 0 )
+				parts.push( lacking === 1 ? t( 'invoice.lack-one' ) : t( 'invoice.lack-many', lacking ) );
+
+			if( free === false && ( wanted.length > 0 || lacking === 0 ) )
+				parts.push( invoiceSummary( wanted.length, body.sum ) );
+
+			summary.textContent = parts.join( ' · ' );
+
+			while( groups.firstChild !== null )
+				groups.removeChild( groups.firstChild );
+
+			[ 'there', 'kept', 'absent' ].forEach( function( name ) {
+
+				const people = body.people.filter( function( person ) { return person.group === name } );
+
+				if( people.length === 0 )
+					return;
+
+				groups.appendChild( el( 'div', { class : 'ws-inv-group ws-inv-group-'+ name },
+					el( 'h3', { class : 'ws-h ws-inv-h', text : t( 'invoice.group-'+ name, people.length ) } ),
+					el( 'ul', { class : 'ws-inv-list' }, people.map( rowOf ) )
+				) );
+			} );
+
+			if( there.length === 0 && body.people.length === 0 )
+				groups.appendChild( el( 'p', { class : 'state-note', text : t( 'invoice.nobody' ) } ) );
+
+			// The press that closes is for an event that has begun, or for one that is closed and lacks a draft; it waits where nothing can be made
+			const pressable = ( open === true ? body.begun === true : ( event.state === 'closed' && lacking > 0 ) ) && ( body.documents === true || free === true );
+			const stuck = free === false && body.setup !== '';
+
+			close.hidden = pressable === false;
+			close.dataset.blocked = stuck === true ? 'true' : 'false';
+			close.disabled = busy === true || stuck === true;
+			close.textContent = closing === true || event.state === 'closed' || body.counts.draft + body.counts.fixed > 0 ? t( 'invoice.continue' ) : t( 'invoice.close' );
+			fix.hidden = body.drafts === 0;
+			fix.disabled = busy === true;
+			fix.textContent = fixing === true ? t( 'invoice.fix-continue' ) : t( 'invoice.fix' );
+		};
+
+		/**
+		 *	The state of the event changed under the card (it is closed): the card is drawn anew, and what was said stays said
+		 */
+		const refresh = function( body, say ) {
+
+			if( body.event !== undefined && body.event !== null && body.event.state !== event.state ) {
+				state.said[event.uid] = say;
+				replaceInList( body.event );
+				renderEvent( body.event, true );
+				return;
+			}
+
+			paint( body );
+			status.textContent = say;
+		};
+
+		const load = function() {
+
+			return api( 'workshops/invoices', { uid : event.uid } ).then( function( answer ) {
+
+				if( answer.ok !== true || answer.body === null || typeof answer.body !== 'object' || Array.isArray( answer.body.people ) === false ) {
+					summary.textContent = answer.ok === true ? t( 'invoice.error' ) : failed( answer, 'invoice.error' );
+					return null;
+				}
+
+				paint( answer.body );
+
+				return answer.body;
+			} );
+		};
+
+		// A question is asked with the numbers of that moment and what is posted is the people it named; where the server finds the standing another since, it says so and the question is asked anew
+		const attemptClose = function() {
+
+			return load().then( function( now ) {
+
+				if( now === null ) {
+					lock( false );
+					return null;
+				}
+
+				const wantedList = invoiceWanted( now );
+				const wanted = wantedList.length;
+				const missing = invoiceLacking( now );
+
+				// Nobody can have a draft yet (what the CRM lacks is put right there): the standing is read anew and said, and nothing is asked
+				if( now.price_cents > 0 && wanted === 0 && missing > 0 ) {
+					lock( false );
+					status.textContent = missing === 1 ? t( 'invoice.lack-one' ) : t( 'invoice.lack-many', missing );
+					return null;
+				}
+
+				// The event is closed by this press only where nobody stays without a draft and it is not closed yet
+				const staying = missing - wanted;
+				const closes = event.state !== 'closed' && staying === 0;
+				const sentence = wanted === 0 || now.price_cents === 0 ? t( 'invoice.close-none' )
+					: ( closes === true
+						? ( wanted === 1 ? t( 'invoice.close-one', priceText( now.sum ) ) : t( 'invoice.close-many', wanted, priceText( now.sum ) ) )
+						: ( wanted === 1 ? t( 'invoice.make-one', priceText( now.sum ) ) : t( 'invoice.make-many', wanted, priceText( now.sum ) ) ) );
+
+				return ask( { title : closes === true || wanted === 0 ? t( 'invoice.close-title' ) : t( 'invoice.make-title' ), text : sentence+ ( staying > 0 ? ' '+ t( 'invoice.stays-open', staying ) : '' ), yes : t( 'invoice.close-yes' ) } ).then( function( yes ) {
+
+					if( yes !== true ) {
+						lock( false );
+						close.focus();
+						return null;
+					}
+
+					status.textContent = t( 'invoice.working' );
+
+					return api( 'workshops/invoices-make', { uid : event.uid, ids : wantedList.map( function( person ) { return person.id } ) } ).then( function( answer ) {
+
+						if( answer.ok !== true && answer.body !== null && typeof answer.body === 'object' && answer.body.code === 'crm_workshops_invoice_changed' ) {
+							status.textContent = failed( answer );
+							return attemptClose();
+						}
+
+						lock( false );
+
+						if( answer.ok !== true ) {
+							status.textContent = failed( answer );
+							return null;
+						}
+
+						const ran = answer.body.ran;
+						const said = [];
+
+						if( ran.made > 0 )
+							said.push( t( 'invoice.made', ran.made ) );
+
+						if( ran.adopted > 0 )
+							said.push( t( 'invoice.adopted', ran.adopted ) );
+
+						if( ran.refused > 0 )
+							said.push( t( 'invoice.refused-count', ran.refused ) );
+
+						if( ran.closed === true )
+							said.push( t( 'invoice.closed' ) );
+
+						if( ran.stopped !== '' ) {
+							closing = true;
+							said.push( t( 'invoice.stopped-portion' ) );
+						}
+
+						refresh( answer.body, said.join( ' · ' ) );
+
+						return null;
+					} );
+				} );
+			} );
+		};
+
+		const attemptFix = function() {
+
+			return load().then( function( now ) {
+
+				const list = now === null ? [] : invoiceFixable( now );
+
+				if( list.length === 0 ) {
+					lock( false );
+					return null;
+				}
+
+				return ask( { title : t( 'invoice.fix-title' ), text : list.length === 1 ? t( 'invoice.fix-one', priceText( now.drafts_sum ) ) : t( 'invoice.fix-many', list.length, priceText( now.drafts_sum ) ), yes : t( 'invoice.fix-yes' ), danger : true } ).then( function( yes ) {
+
+					if( yes !== true ) {
+						lock( false );
+						fix.focus();
+						return null;
+					}
+
+					status.textContent = t( 'invoice.fixing' );
+
+					return api( 'workshops/invoices-fix', { uid : event.uid, ids : list.map( function( person ) { return person.id } ) } ).then( function( answer ) {
+
+						if( answer.ok !== true && answer.body !== null && typeof answer.body === 'object' && answer.body.code === 'crm_workshops_invoice_changed' ) {
+							status.textContent = failed( answer );
+							return attemptFix();
+						}
+
+						lock( false );
+
+						if( answer.ok !== true ) {
+							status.textContent = failed( answer );
+							return null;
+						}
+
+						const ran = answer.body.ran;
+						const said = [];
+
+						if( ran.fixed > 0 )
+							said.push( t( 'invoice.fixed-count', ran.fixed ) );
+
+						if( ran.refused > 0 )
+							said.push( t( 'invoice.stay-count', ran.refused ) );
+
+						if( ran.stopped !== '' ) {
+							fixing = true;
+							said.push( t( 'invoice.stopped-portion' ) );
+						}
+						else {
+							fixing = false;
+
+							if( answer.body.drafts === 0 )
+								said.push( t( 'invoice.fix-done' ) );
+						}
+
+						refresh( answer.body, said.join( ' · ' ) );
+
+						return null;
+					} );
+				} );
+			} );
+		};
+
+		close.addEventListener( 'click', function() {
+
+			if( busy === false ) {
+				lock( true );
+				attemptClose();
+			}
+		} );
+
+		fix.addEventListener( 'click', function() {
+
+			if( busy === false ) {
+				lock( true );
+				attemptFix();
+			}
+		} );
+
+		section.appendChild( el( 'h2', { id : 'ws-h-invoices', class : 'ws-h', text : t( 'card.invoices' ) } ) );
+		section.appendChild( lead );
+		section.appendChild( notice );
+		section.appendChild( summary );
+		section.appendChild( groups );
+		section.appendChild( bar );
+		section.appendChild( status );
+
+		lead.textContent = t( 'invoice.lead' );
+		load();
+
+		return section;
+	};
+
 	/**
 	 *	The card of an event, or of an event that is to be made
 	 *
@@ -2055,6 +2466,7 @@
 			form,
 			event === null ? null : peopleOf( event ),
 			event === null || event.state === 'draft' ? null : messagesOf( event ),
+			event === null || INVOICE_STATES.includes( event.state ) === false ? null : invoicesOf( event ),
 		].filter( function( node ) { return node !== null } ), back !== '' && form.querySelector( '#'+ back ) !== null ? form.querySelector( '#'+ back ) : ( event === null && keep !== true ? form.querySelector( '#ws-title' ) : undefined ) );
 
 		refreshBar( form );

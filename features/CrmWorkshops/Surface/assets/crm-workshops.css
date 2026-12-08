@@ -86,12 +86,12 @@
 .ws-people { margin-top: 12px }
 .ws-people-sum { margin: 0 0 10px; color: var(--fg-2) }
 .ws-people-list { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none }
-.ws-person { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius) }
+.ws-person { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-items: center; gap: 4px 12px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius) }
 .ws-person-main { display: grid; gap: 2px; min-width: 0 }
 .ws-person-mail { overflow-wrap: anywhere }
 .ws-person-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 12px }
 .ws-person-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px }
-.ws-person-state { height: 22px; padding: 0 10px; font-weight: 600; justify-self: end; background: var(--surface-2); color: var(--fg-2) }
+.ws-person-state { height: 22px; padding: 0 10px; font-weight: 600; max-width: 100%; background: var(--surface-2); color: var(--fg-2) }
 .ws-person-confirmed { background: var(--good-soft); color: var(--good) }
 .ws-person-waiting { background: var(--warn-soft); color: var(--warn) }
 .ws-person-cancelled { background: var(--bad-soft); color: var(--bad) }
@@ -248,3 +248,39 @@
 .ws-people-choice legend, .ci-which legend { padding: 0; font-weight: 600 }
 .ws-people-made { margin: 0 }
 .ws-people-made[hidden] { display: none }
+
+
+/* The closing: who gets an invoice, what became of each draft, and the two buttons */
+.ws-invoices { margin-top: 12px }
+.ws-invoices .state-note { margin: 0 0 8px }
+.ws-inv-notice:empty { display: none }
+.ws-inv-notice.bad { color: var(--bad) }
+.ws-inv-summary { margin: 0 0 10px; font-weight: 600 }
+.ws-inv-summary:empty { display: none }
+.ws-inv-groups { display: grid; gap: 14px; margin: 0 0 12px }
+.ws-inv-group { min-width: 0 }
+.ws-invoices .ws-h { color: var(--fg-2) }
+.ws-inv-h { margin-bottom: 6px }
+.ws-inv-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none }
+.ws-inv-person { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-items: center; gap: 4px 12px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius) }
+.ws-inv-name { min-width: 0; overflow-wrap: anywhere }
+.ws-inv-chip { height: 22px; padding: 0 10px; font-weight: 600; max-width: 100%; background: var(--surface-2); color: var(--fg-2) }
+.ws-inv-draft .ws-inv-chip { background: var(--info-soft); color: var(--info) }
+.ws-inv-fixed .ws-inv-chip { background: var(--good-soft); color: var(--good) }
+.ws-inv-missing .ws-inv-chip { background: var(--warn-soft); color: var(--warn) }
+.ws-inv-blocked .ws-inv-chip, .ws-inv-cancelled .ws-inv-chip { background: var(--bad-soft); color: var(--bad) }
+.ws-inv-amount { font-family: var(--mono); font-size: 12.5px; color: var(--fg) }
+.ws-inv-link { display: inline-flex; align-items: center; min-height: 32px; color: var(--accent) }
+.ws-inv-why { grid-column: 1 / -1; overflow-wrap: anywhere }
+.ws-inv-bar { margin-top: 4px }
+.ws-inv-bar[hidden], .ws-invoices .btn[hidden] { display: none }
+.ws-inv-status { min-height: 1.4em; margin: 10px 0 0; color: var(--fg) }
+@media (min-width: 700px) {
+	.ws-inv-person { grid-template-columns: minmax(0, 2fr) auto auto auto; justify-items: stretch }
+	.ws-inv-chip { justify-self: end }
+	.ws-inv-why { grid-column: 1 / -1 }
+}
+.ws-invoices .btn { height: 32px }
+@media (pointer: coarse) {
+	.ws-invoices .btn { height: 44px; min-height: 44px }
+	.ws-inv-link { min-height: 44px }

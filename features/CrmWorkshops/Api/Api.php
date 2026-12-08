@@ -30,6 +30,9 @@ namespace Nino\Modules\CrmWorkshops {
 	 *						crm-workshops/checkin-set				uid, id, attended (true or false: the state to reach, not a toggle) -> the check-in; a person of the waiting list who is ticked off is confirmed, and no mail goes out
 	 *						crm-workshops/checkin-lookup		uid, email -> what the person who joins on the day is shown: listed (ticked off by the next action), known (the name cut short, the terms of the event) or new (the form of a client, the terms), with the hash of the terms
 	 *						crm-workshops/checkin-add				uid, email, terms, terms_shown and the fields of a client -> the check-in, or the fields to put right (errors); the person joins confirmed and ticked off, the client is found or made as the sign-up does it, and no mail goes out
+	 *						crm-workshops/invoices					uid -> how the invoices of an event that is open, full or closed stand (invoices-make is the closing): who was there with the state of the invoice of each - ready, blocked, missing, draft, fixed, cancelled or free - and why, the numbers and sums; where crm-documents is off the people carry no state (documents is false)
+	 *						crm-workshops/invoices-make			uid, ids -> the closing, a portion of it: a draft for each person of ids who was there and lacks one, and the event closed where nobody who was there lacks one; ids are the people the owner was asked about (another list is a 409, and an empty one is the answer only where nobody lacks a draft); an event with no price is closed without drafts, an event with a price needs crm-documents (409 crm_documents_off)
+	 *						crm-workshops/invoices-fix			uid, ids -> the drafts of the people who were there fixed, a portion of them (finalise of crm-documents); entered with the need crm-documents
 	 *						crm-workshops/cron							-> when the cron job of the outbox of the kernel last ran, what waits in the outbox, and the entry of the crontab that does it (Cron)
 	 *
 	 *						What comes back of the owner's text is text: the answer is JSON, the page writes it with textContent, nothing here puts it into markup or into a line of the log (the log names the uid).
@@ -60,7 +63,7 @@ namespace Nino\Modules\CrmWorkshops {
 			$actions = [];
 
 			foreach( [ 'list', 'get', 'save', 'state', 'duplicate', 'delete', 'image', 'image-remove', 'participants', 'participant-add', 'participant-cancel', 'participant-promote', 'participant-resend', 'messages', 'message', 'message-send',
-				'message-continue', 'checkin-list', 'checkin-set', 'checkin-lookup', 'checkin-add', 'cron' ] as $name ) {
+				'message-continue', 'invoices', 'invoices-make', 'checkin-list', 'checkin-set', 'checkin-lookup', 'checkin-add', 'cron' ] as $name ) {
 
 				if( $name === 'participant-resend' && $portal === false )
 					continue;
@@ -69,6 +72,16 @@ namespace Nino\Modules\CrmWorkshops {
 			}
 
 			return $actions;
+		}
+
+		/**
+		 *	The action that needs the package crm-documents: the endpoint answers 409 crm_documents_off for it where the package is off, before the action is run
+		 *
+		 *	@return 	array											action => [ class, method ]
+		 */
+		public static function documenting(): array {
+
+			return [ self::KEY. '/invoices-fix' => [ self::class, 'apiInvoicesFix' ] ];
 		}
 
 		/**
@@ -952,7 +965,10 @@ namespace Nino\Modules\CrmWorkshops {
 				if( $done['changed'] === true )
 					Journal::say( $appData, $data['attended'] === true ? 'attended' : 'attended-undone', $row, $registration, self::actor( $appData ) );
 
-				\Nino\Http::ok( $request, self::checkin( $appData, (array) Store::get( $appData, $row['uid'] ) ) + [ 'changed' => $done['changed'], 'moved' => $done['moved'] ] );
+				// A tick that is taken back leaves the invoice of the person as it is, and the page says so: draft or fixed, '' for none
+				$invoice = $data['attended'] === false && $done['changed'] === true ? Invoices::kept( $appData, (array) Registrations::get( $appData, (string) $registration['uid'] ) ) : '';
+
+				\Nino\Http::ok( $request, self::checkin( $appData, (array) Store::get( $appData, $row['uid'] ) ) + [ 'changed' => $done['changed'], 'moved' => $done['moved'], 'invoice' => $invoice ] );
 
 				if( $done['changed'] === true )
 					\Nino\Modules\Crm\Api::made( $appData, ( $data['attended'] === true ? 'Checked in the participant ' : 'Took back the check-in of the participant ' ). $registration['uid']. ' of the event '. $row['uid']. ( $done['moved'] === true ? ' (moved up from the waiting list, no mail)' : '' ) );
@@ -1070,6 +1086,174 @@ namespace Nino\Modules\CrmWorkshops {
 				return;
 
 			\Nino\Http::ok( $request, [ 'outbox' => Cron::state( $appData ), 'entry' => Cron::entry( $appData ) ] );
+		}
+
+		/**
+		 *	How the invoices of an event stand: uid
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiInvoices( array &$appData, array &$request ): void {
+
+			$data = self::start( $appData, $request );
+
+			if( $data === null )
+				return;
+
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $data ): void {
+
+				$row = self::invoicing( $appData, $request, $data );
+
+				if( $row !== null )
+					\Nino\Http::ok( $request, Invoices::standing( $appData, $row ) );
+			}, true );
+		}
+
+		/**
+		 *	Close the event: the drafts the people who were there lack, a portion of them: uid and the people asked about (ids). An event with no price is closed without a draft, with or without crm-documents
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiInvoicesMake( array &$appData, array &$request ): void {
+
+			$data = self::start( $appData, $request );
+
+			if( $data === null )
+				return;
+
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $data ): void {
+
+				$row = self::invoicing( $appData, $request, $data );
+
+				if( $row === null )
+					return;
+
+				if( $row['state'] !== 'closed' && Invoices::begun( $appData, $row ) === false ) {
+					\Nino\Http::fail( $request, 409, 'the event has not begun', 'crm_workshops_invoice_early' );
+					return;
+				}
+
+				// The code and the sentence are the endpoint's own for an action that needs a package that is off: an event with a price needs crm-documents, one with none does not
+				if( (int) $row['price_cents'] > 0 && Invoices::on( $appData ) === false ) {
+					\Nino\Http::fail( $request, 409, 'the feature crm-documents is not active', 'crm_documents_off' );
+					return;
+				}
+
+				$setup = Invoices::setup( $appData, $row );
+
+				if( $setup !== '' ) {
+					\Nino\Http::fail( $request, 409, 'crm-documents cannot make the drafts', 'crm_workshops_invoice_setup', [ \Nino\Modules\Crm\Surface\Texts::word( $appData, 'workshops.invoice.setup-'. $setup ) ] );
+					return;
+				}
+
+				// What was asked is what is done: the people the owner saw in the question, and nobody else
+				$ids = self::asked( $request, $data, Invoices::wanted( Invoices::standing( $appData, $row ) ) );
+
+				if( $ids === null )
+					return;
+
+				$ran = Invoices::make( $appData, $row, self::actor( $appData ), \Nino\Modules\CrmWorkshops::clock( $appData ), $ids );
+				$fresh = (array) Store::get( $appData, $row['uid'] );
+
+				\Nino\Http::ok( $request, Invoices::standing( $appData, $fresh ) + [ 'event' => self::present( $appData, $fresh ), 'ran' => $ran ] );
+
+				if( $ran['made'] + $ran['adopted'] + $ran['refused'] > 0 || $ran['closed'] === true )
+					\Nino\Modules\Crm\Api::made( $appData, 'Made '. $ran['made']. ' invoice drafts for the event '. $row['uid']. ( $ran['adopted'] === 0 ? '' : ', took over '. $ran['adopted'] ). ( $ran['refused'] === 0 ? '' : ', '. $ran['refused']. ' refused' ). ( $ran['stopped'] === '' ? '' : ' (stopped: '. $ran['stopped']. ')' ). ( $ran['closed'] === true ? ' and closed it' : '' ) );
+			} );
+		}
+
+		/**
+		 *	Fix the drafts of the event, a portion of them: uid and the people asked about (ids)
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiInvoicesFix( array &$appData, array &$request ): void {
+
+			$data = self::start( $appData, $request );
+
+			if( $data === null )
+				return;
+
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $data ): void {
+
+				$row = self::invoicing( $appData, $request, $data );
+
+				if( $row === null )
+					return;
+
+				$ids = self::asked( $request, $data, array_column( Invoices::drafts( $appData, $row ), 'id' ) );
+
+				if( $ids === null )
+					return;
+
+				$ran = Invoices::fix( $appData, $row, $ids );
+
+				\Nino\Http::ok( $request, Invoices::standing( $appData, $row ) + [ 'event' => self::present( $appData, (array) Store::get( $appData, $row['uid'] ) ), 'ran' => $ran ] );
+
+				if( $ran['fixed'] + $ran['refused'] > 0 )
+					\Nino\Modules\Crm\Api::made( $appData, 'Fixed '. $ran['fixed']. ' invoices of the event '. $row['uid']. ( $ran['refused'] === 0 ? '' : ', '. $ran['refused']. ' stay drafts' ). ( $ran['stopped'] === '' ? '' : ' (stopped: '. $ran['stopped']. ')' ) );
+			} );
+		}
+
+		/**
+		 *	The people a request about invoices says it is about, checked against the people there are when the request is handled: the question the owner answered named them, and where the standing is another since, the answer is the 409
+		 *	crm_workshops_invoice_changed and nothing is done. A list that is no list of texts is a 400, and an empty list is the one for a standing in which nobody is asked about - never "everybody"
+		 *
+		 *	@param		array 		&$request
+		 *	@param		array 		$data					ids: the uids of the registrations
+		 *	@param		array 		$now					The uids the action would take when the request is handled
+		 *
+		 *	@return 	array|null								The ids; null with the failure made
+		 */
+		private static function asked( array &$request, array $data, array $now ): ?array {
+
+			$ids = $data['ids'] ?? null;
+
+			if( is_array( $ids ) === false || array_is_list( $ids ) === false || array_filter( $ids, static fn( mixed $id ): bool => is_string( $id ) === false ) !== [] ) {
+				\Nino\Http::fail( $request, 400, 'the request does not name the people', 'crm_workshops_invoice_ids', [], 'ids' );
+				return null;
+			}
+
+			$ids = array_values( array_unique( $ids ) );
+			sort( $ids );
+			sort( $now );
+
+			if( $ids !== $now ) {
+				\Nino\Http::fail( $request, 409, 'the people are not the ones asked about', 'crm_workshops_invoice_changed' );
+				return null;
+			}
+
+			return $ids;
+		}
+
+		/**
+		 *	The event of a request about invoices: open, full or closed
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *	@param		array 		$data
+		 *
+		 *	@return 	array|null								The row; null with the failure made
+		 */
+		private static function invoicing( array &$appData, array &$request, array $data ): ?array {
+
+			$row = self::find( $appData, $request, $data );
+
+			if( $row !== null && in_array( $row['state'], Invoices::STATES, true ) === false ) {
+				\Nino\Http::fail( $request, 409, 'only an event that is open, full or closed has invoices', 'crm_workshops_invoice_state' );
+				return null;
+			}
+
+			return $row;
 		}
 
 		/**

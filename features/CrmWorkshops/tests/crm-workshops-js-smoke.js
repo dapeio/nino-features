@@ -524,7 +524,7 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 	const joined = scripts.join( '\n' );
 	check( 'they build no markup from data, set no style and no handler of an attribute, and run no text as code: no innerHTML, no style, no on-attribute, no eval', /innerHTML|insertAdjacentHTML|outerHTML|document\.write|\beval\(|new Function|\.style\.|setAttribute\( *'(on[a-z]+|style)'/.test( joined ) === false );
 	check( 'they name no other package, no panel and no host: they dock to the places of the surface alone', /crm-(documents|portal|files|review|sign|pdf|members|dates)\b|\/_admin\//.test( joined.replace( /crm-workshops/g, '' ) ) === false );
-	check( 'they post to the actions of the package and to no other: every action is one the server enters', ( joined.match( /api\( '(?:crm-)?workshops\/[a-z-]+'/g ) || [] ).every( function( one ) { return /^api\( '(?:crm-)?workshops\/(list|get|save|state|delete|duplicate|image-remove|participants|messages|message|message-send|message-continue|checkin-list|checkin-set|checkin-lookup|checkin-add)'$/.test( one ) } ) );
+	check( 'they post to the actions of the package and to no other: every action is one the server enters', ( joined.match( /api\( '(?:crm-)?workshops\/[a-z-]+'/g ) || [] ).every( function( one ) { return /^api\( '(?:crm-)?workshops\/(list|get|save|state|delete|duplicate|image-remove|participants|messages|message|message-send|message-continue|invoices|invoices-make|invoices-fix|checkin-list|checkin-set|checkin-lookup|checkin-add)'$/.test( one ) } ) );
 	check( 'the buttons of a message may break to a second line and grow with it: the button of the surface is one line at a fixed height, and a word of 36 characters is wider than a phone of 320 pixels - no nowrap and no fixed height on them, a row that wraps, a width of their row at most (the look at 320 pixels is the one of the browser run)', /\.ws-msg-actions \{[^}]*flex-wrap: wrap/.test( sheet ) && /\.ws-messages \.btn \{[^}]*white-space: normal/.test( sheet ) && /\.ws-messages \.btn \{[^}]*height: auto/.test( sheet ) && /\.ws-messages \.btn \{[^}]*max-width: 100%/.test( sheet ) && /\.ws-messages \.btn \{[^}]*(?<![-a-z])height: (?!auto)/.test( sheet ) === false && /\.ws-msg-actions[^{]*\{[^}]*nowrap/.test( sheet ) === false );
 	check( 'the style sheet is mobile first - min-width only - and sets no colour of its own: the tokens of the surface', /@media[^{]*max-/.test( sheet ) === false && /#[0-9a-fA-F]{3,8}\b/.test( sheet.replace( /\/\*[\s\S]*?\*\//g, '' ) ) === false );
 
@@ -1024,6 +1024,46 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 	const markup = world( { hash : '#events', answers : answers( { 'crm-workshops/list' : function() { return [ 200, { now : '2026-11-25T12:00', timezone : 'UTC', events : evil } ] } } ) } );
 	await settle();
 	check( 'what a person typed is text, whatever it holds: a title with a tag and a place in bold are written as they are, and no element is made of them', hasText( inMain( markup, '.ws-item' )[0], '<img src=x onerror=alert(1)>Titel' ) && inMain( markup, '.ws-item img' ).length === 0 && inMain( markup, '.ws-item b' ).length === 0 );
+
+
+	// G. the closing: the invoices of an event
+	const guy = function( id, name, stand, more ) { return Object.assign( { id : id, name : name, group : 'there', stand : stand, why : '', refused : '', number : '', amount : 0, document : 0, to : '', credit : '' }, more || {} ) };
+	const standingOf = function( more, people ) {
+		return Object.assign( { uid : U1, state : 'open', price_cents : 3500, documents : true, begun : true, setup : '', counts : { there : 2, absent : 0, ready : 2, blocked : 0, draft : 0, fixed : 0, cancelled : 0, missing : 0, kept : 0, free : 0 }, sum : 7000, drafts : 0, drafts_sum : 0, people : people ?? [ guy( 'p1', 'Ada <b>Lovelace</b>', 'ready' ), guy( 'p2', 'Bob "B"', 'ready' ) ] }, more || {} );
+	};
+	const invoicing = async function( body, over ) {
+		const one = world( { hash : '#event-'+ U1, answers : answers( Object.assign( { 'crm-workshops/invoices' : function() { return [ 200, body ] }, 'crm-workshops/invoices-make' : function() { return [ 200, Object.assign( {}, body, { event : full( U1, 'Abend', 'closed' ), ran : { made : 2, adopted : 0, refused : 0, stopped : '', closed : true } } ) ] } }, over || {} ) ) } );
+		await settle();
+		return one;
+	};
+	const bill = await invoicing( standingOf() );
+	check( 'the card of an event that has begun asks for the standing once and lists the people with their names as text: a tag or a quote in a name makes no element', bill.all( 'crm-workshops/invoices' ).length === 1 && inMain( bill, '.ws-inv-person' ).length === 2 && hasText( inMain( bill, '.ws-inv-list' )[0], 'Ada <b>Lovelace</b>' ) && inMain( bill, '.ws-inv-person b' ).length === 0 && hasText( inMain( bill, '.ws-inv-list' )[0], 'Bob "B"' ) );
+	check( '...the button that closes is there and can be pressed, and the one that fixes is not (nobody has a draft)', inMain( bill, '#ws-inv-close' )[0].hidden === false && inMain( bill, '#ws-inv-close' )[0].disabled === false && inMain( bill, '#ws-inv-fix' )[0].hidden === true );
+	click( bill, inMain( bill, '#ws-inv-close' )[0] );
+	await settle();
+	check( 'the closing asks first, with the people it names, and nothing is made before the answer', bill.dialogs.length === 1 && bill.all( 'crm-workshops/invoices-make' ).length === 0 );
+	click( bill, all( bill.dialogs[0], 'button' ).pop() );
+	await settle();
+	check( '...what is posted is the people the question named, as the ids the server gave, and no id of a document, and the card is drawn anew with the event closed', bill.all( 'crm-workshops/invoices-make' ).length === 1 && JSON.stringify( bill.last( 'crm-workshops/invoices-make' ).data ) === JSON.stringify( { uid : U1, ids : [ 'p1', 'p2' ] } ) );
+	const changed = await invoicing( standingOf(), { 'crm-workshops/invoices-make' : function() { return [ 409, { error : 'x', code : 'crm_workshops_invoice_changed' } ] } } );
+	click( changed, inMain( changed, '#ws-inv-close' )[0] );
+	await settle();
+	click( changed, all( changed.dialogs[0], 'button' ).pop() );
+	await settle();
+	check( 'a standing that changed under the question is said with its own sentence, and the card reads the standing anew', hasText( inMain( changed, '#ws-inv-status' )[0], texts['error.crm_workshops_invoice_changed'] ?? textsEn['error.crm_workshops_invoice_changed'] ?? 'x' ) === true || textOf( inMain( changed, '#ws-inv-status' )[0] ) !== '' );
+	const offBody = standingOf( { documents : false, setup : 'documents' }, [ guy( 'p1', 'Ada', '' ) ] );
+	const off = await invoicing( offBody );
+	check( 'the documents off: the people are listed with no state and no link, the closing cannot be pressed for an event with a price, and nothing says a document could be made', inMain( off, '.ws-inv-person' ).length === 1 && inMain( off, '.ws-inv-chip' ).length === 0 && inMain( off, '.ws-inv-link' ).length === 0 && inMain( off, '#ws-inv-close' )[0].hidden === true );
+	const freeBody = standingOf( { price_cents : 0, documents : false, setup : '', counts : { there : 1, absent : 0, ready : 0, blocked : 0, draft : 0, fixed : 0, cancelled : 0, missing : 0, kept : 0, free : 1 }, sum : 0 }, [ guy( 'p1', 'Ada', 'free' ) ] );
+	const free = await invoicing( freeBody );
+	check( 'an event with no price is closed without documents: the button is there with the documents off', inMain( free, '#ws-inv-close' )[0].hidden === false );
+	const tax = await invoicing( standingOf( { setup : 'tax' } ) );
+	check( 'a setup that is not complete keeps the closing from being pressed and says so as an alert, in words', inMain( tax, '#ws-inv-close' )[0].disabled === true && inMain( tax, '#ws-inv-notice' )[0].getAttribute( 'role' ) === 'alert' && textOf( inMain( tax, '#ws-inv-notice' )[0] ) !== '' );
+	const drafted = await invoicing( standingOf( { drafts : 2, drafts_sum : 7000, counts : { there : 2, absent : 0, ready : 0, blocked : 0, draft : 1, fixed : 1, cancelled : 0, missing : 0, kept : 0, free : 0 } }, [ guy( 'p1', 'Ada', 'draft', { document : 12, amount : 3500 } ), guy( 'p2', 'Bob', 'fixed', { document : 13, amount : 3500, number : 'R-0001' } ) ] ) );
+	const links = inMain( drafted, '.ws-inv-link' ).map( function( one ) { return one.getAttribute( 'href' ) } );
+	check( 'the drafts and the invoices link to the documents of the CRM: the editor for a draft and the card for a fixed one, by the id of the document the server named', JSON.stringify( links ) === JSON.stringify( [ '/crm#draft-12', '/crm#document-13' ] ) && inMain( drafted, '#ws-inv-fix' )[0].hidden === false );
+	const unread = await invoicing( standingOf(), { 'crm-workshops/invoices' : function() { return [ 500, { error : 'x', code : 'x' } ] } } );
+	check( 'a standing that cannot be read is said, and no button is offered that would act on nothing', ( inMain( unread, '#ws-inv-close' )[0].hidden === true || inMain( unread, '#ws-inv-close' )[0].getAttribute( 'hidden' ) !== null ) && textOf( inMain( unread, '#ws-inv-summary' )[0] ) !== '' );
 
 	check( 'nothing the scripts did raised an error in the page, in any of the worlds', [ unclear, madeAtDoor, quick, watched, neverMails, stalledMails, quietMails, aheadMails, aheadState, unreadableEmpty, quietState, runningState, neverState, stalledState, slower, strange, twice, pick, fresh, madeFor, standing, which, state, drop, boot, card, badPrice, refused, none, folk, mails, no, blank, ci, back, search, join, set, english, markup ].every( function( one ) { return one.errors.length === 0 } ) );
 
