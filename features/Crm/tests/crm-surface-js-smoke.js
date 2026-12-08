@@ -791,6 +791,92 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 			check( 'the menu of the head by the keyboard: the arrow opens it on its first item, the arrows and End move among the items and wrap, Escape closes it and gives the focus back to its button', opened && second && last && wrapped && back && String( root.className ).split( ' ' ).includes( 'open' ) === false && trigger.focused === true && holder() === undefined );
 		}
 
+		// the list of the menu in a narrow window: the stand-in has no layout, so the boxes are given - the place a list takes is the class that the script chooses from them
+		{
+			const root = inMain( w, '.menu' )[0];
+			const trigger = root.children[0];
+			const list = root.querySelector( '.list' );
+			// The page has no root element in the stand-in: the one given has the width of the window and is taken away after the check
+			const was = w.page.documentElement;
+			const page = { lang : 'de', clientWidth : 0 };
+			w.page.documentElement = page;
+			const has = function( name ) { return String( root.className ).split( ' ' ).includes( name ) };
+			const classes = function() { return [ 'menu-left', 'menu-over' ].filter( has ).join( '' ) };
+			// The boxes of the list for each of the places it can hang at: a list of 220 px that hangs from the right edge of a button, from the left edge, and the sheet; none where the list is not drawn
+			const lay = function( window, button, width = 220 ) {
+				page.clientWidth = window;
+				list.getBoundingClientRect = function() {
+					const left = has( 'menu-over' ) ? 8 : ( has( 'menu-left' ) ? button[0] : button[1] - width );
+					const right = has( 'menu-over' ) ? window - 8 : left + width;
+					return { left : left, right : right, width : width === 0 ? 0 : right - left };
+				};
+			};
+			const click = function() { fire( trigger, 'click', { detail : 1 } ) };
+			const arrow = function() { fire( root, 'keydown', { key : 'ArrowDown', altKey : false, target : trigger, preventDefault : function() {} } ) };
+			const shut = function() { fire( root, 'keydown', { key : 'Escape', altKey : false, target : trigger, preventDefault : function() {} } ) };
+			const seen = {};
+
+			lay( 1280, [ 1221, 1260 ] );
+			click();
+			seen.wide = classes() === '' && has( 'open' );
+			shut();
+			lay( 320, [ 16, 80 ] );
+			click();
+			seen.left = classes() === 'menu-left';
+			shut();
+			seen.leftShut = classes() === '' && has( 'open' ) === false;
+			lay( 320, [ 180, 219 ] );
+			click();
+			seen.over = classes() === 'menu-over';
+			shut();
+			seen.overShut = classes() === '';
+			lay( 1280, [ 1221, 1260 ] );
+			click();
+			seen.reset = classes() === '';
+			shut();
+
+			// the keyboard opens the menu with the same decision
+			lay( 320, [ 16, 80 ] );
+			arrow();
+			seen.keyLeft = classes() === 'menu-left' && has( 'open' );
+			shut();
+			lay( 320, [ 180, 219 ] );
+			arrow();
+			seen.keyOver = classes() === 'menu-over';
+			shut();
+
+			// a menu that another one closes loses its class as well
+			const other = w.win.Nino.crm.kit.make( 'probe' ).menu( { label : 'Other', items : [ { label : 'One', run : function() {} } ] } );
+
+			w.main.appendChild( other );
+			lay( 320, [ 180, 219 ] );
+			click();
+			const held = classes() === 'menu-over';
+			fire( other.children[0], 'click', { detail : 1 } );
+			seen.closedByOther = held && classes() === '' && has( 'open' ) === false;
+			fire( other.children[0], 'click', { detail : 1 } );
+			other.remove();
+
+			// a list that lies in the window keeps its place at any distance from the edge, even none
+			lay( 320, [ 0, 220 ] );
+			click();
+			seen.flush = classes() === '';
+			shut();
+			lay( 320, [ 5, 225 ] );
+			click();
+			seen.near = classes() === '';
+			shut();
+
+			// a list that is not drawn has no box: nothing is decided
+			lay( 320, [ 180, 219 ], 0 );
+			click();
+			seen.none = classes() === '' && has( 'open' );
+			shut();
+			w.page.documentElement = was;
+
+			check( 'the list of a menu hangs from the right edge of its button where it lies in the window at any distance from the edge, from the left edge where it does not, and is a sheet over the window where neither does; a click and a key decide alike, each opening decides again, and a closed menu has none of the classes', Object.values( seen ).every( function( one ) { return one === true } ) && Object.keys( seen ).length === 12 );
+		}
+
 		click( w, inMain( w, '.menu button' ).find( function( button ) { return button.textContent === texts['client-delete.menu'] } ) );
 		await settle();
 

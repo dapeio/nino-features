@@ -63,6 +63,10 @@ main { padding-block: 16px 48px; padding-left: max(20px, env(safe-area-inset-lef
 .menu { position: relative }
 .menu .list { position: absolute; right: 0; top: 34px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 220px; padding: 4px; z-index: 5; display: none }
 .menu.open .list { display: block }
+/* A list that does not lie in the window hanging from the right edge of its button hangs from the left edge (menu-left), and where that does not fit either it is a sheet over the width of the window (menu-over): its place is the one of the next positioned ancestor, below the button */
+.menu.menu-left .list { right: auto; left: 0 }
+.menu.menu-over { position: static }
+.menu.menu-over .list[role="menu"] { right: max(8px, env(safe-area-inset-right, 0px)); left: max(8px, env(safe-area-inset-left, 0px)); top: auto; min-width: 0; max-width: none }
 .menu .list button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 7px 10px; border-radius: 4px; cursor: pointer }
 .menu .list button:hover { background: var(--surface-2) }
 .menu .list hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0 }

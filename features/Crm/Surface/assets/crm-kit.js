@@ -979,11 +979,17 @@
 	const api = function( action, data ) {
 		return post( { headers : { 'Content-Type' : 'application/json', 'X-CSRF-Token' : state.csrf }, body : JSON.stringify( { action : action, data : data || {} } ) } );
 	};
+	// A menu that is closed has no place of its own: the list hangs from the right edge of the button
+	const unplace = function( menu ) {
+		menu.classList.remove( 'menu-left' );
+		menu.classList.remove( 'menu-over' );
+	};
 	const closeMenus = function( except ) {
 
 		dc.querySelectorAll( '.menu' ).forEach( function( menu ) {
 			if( menu !== except ) {
 				menu.classList.remove( 'open' );
+				unplace( menu );
 				const button = menu.querySelector( 'button' );
 				if( button !== null )
 					button.setAttribute( 'aria-expanded', 'false' );
@@ -1004,10 +1010,43 @@
 		const choices = function() {
 			return Array.from( root.querySelectorAll( '[role="menuitem"]' ) ).filter( function( item ) { return item.disabled !== true } );
 		};
+		// The list hangs from the right edge of its button; where that puts its left edge out of the window (a button at the left of a narrow window) it hangs from the left edge ('menu-left'), and where that
+		// puts its right edge out as well it is a sheet over the width of the window ('menu-over'). A list that lies in the window, at whatever distance from its edge, stays as the style sheet draws it.
+		// The classes are taken away when the menu closes. Measured with Chromium at 320 px
+		const place = function() {
+
+			const list = root.querySelector( '.list' );
+			const view = dc.documentElement !== undefined && dc.documentElement !== null ? dc.documentElement.clientWidth : 0;
+
+			unplace( root );
+
+			if( list === null || typeof list.getBoundingClientRect !== 'function' || view <= 0 )
+				return;
+
+			const lies = function() {
+				const box = list.getBoundingClientRect();
+				return box.left >= 0 && box.right <= view;
+			};
+
+			if( lies() === true )
+				return;
+
+			root.classList.add( 'menu-left' );
+
+			if( lies() === false ) {
+				root.classList.remove( 'menu-left' );
+				root.classList.add( 'menu-over' );
+			}
+		};
 		const show = function( open, focus ) {
 			closeMenus( root );
 			root.classList.toggle( 'open', open );
 			button.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
+
+			if( open === true )
+				place();
+			else
+				unplace( root );
 
 			if( open === true && focus !== undefined && choices().length > 0 )
 				choices().at( focus ).focus();
