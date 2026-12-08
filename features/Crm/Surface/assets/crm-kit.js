@@ -1175,11 +1175,12 @@
 	 *	@param		{Function}	[dirty]					Whether it holds input that was not stored; without it the form is always the one to save - on a screen with one form
 	 *	@param		{Function}	[busy]					Whether a save of it is running; without it the shell cannot tell
 	 *	@param		{boolean}		[strict]				A form with nothing unstored is nothing to save even where it holds the focus
+	 *	@param		{Function}	[discard]				Called where the person answers the question before the screen is left with Discard and the form holds input that was not stored (dirty() says true): the package drops what it keeps of the input beyond the screen - a text it draws again when the screen is opened a second time. Not called for a form with nothing unstored, and not where the person stays
 	 *
 	 *	@return		{void}
 	 */
-	const saver = function( slot, node, run, dirty, busy, strict ) {
-		state.saver[slot] = { node : node, run : run, dirty : dirty, busy : busy, strict : strict === true };
+	const saver = function( slot, node, run, dirty, busy, strict, discard ) {
+		state.saver[slot] = { node : node, run : run, dirty : dirty, busy : busy, strict : strict === true, discard : discard };
 	};
 	const unsaver = function( slot ) {
 		delete state.saver[slot];
@@ -1198,7 +1199,7 @@
 	};
 	/**
 	 *	The one place the page asks before it lets go of what was not stored: a link, a key, the rail, the address typed and the back button of the browser all go through it. Nothing unstored: it goes on
-	 *	at once; else the question is asked, and a yes forgets what was typed and goes on
+	 *	at once; else the question is asked, and a yes forgets what was typed (a form that has a discard is told to drop what it keeps) and goes on
 	 *
 	 *	@param		{Function}	go							What to do when the screen may be left
 	 *
@@ -1220,6 +1221,9 @@
 
 			if( state.draft !== null )
 				state.draft.dirty = false;
+
+			// What a form holds that was not stored is dropped by the package that keeps it beyond the screen: the call of each form that says it holds input
+			Object.keys( state.saver ).map( function( slot ) { return state.saver[slot] } ).filter( function( one ) { return typeof one.discard === 'function' && typeof one.dirty === 'function' && one.dirty() === true } ).forEach( function( one ) { one.discard() } );
 
 			state.saver = {};
 			go();

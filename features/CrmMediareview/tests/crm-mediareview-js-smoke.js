@@ -840,6 +840,26 @@ const buttonWith = function( node, text ) { return all( node, 'button' ).filter(
 	await settle();
 	check( 'a thread that could not be read after an answer that does not say: the next press on a box reads it first and posts nothing', doneStale.all( 'crm-mediareview/done' ).length === doneAsks && doneStale.all( 'crm-mediareview/comments' ).length === 3 );
 
+	// An answer that is discarded where the page asks before the screen is left is gone with the question; an answer left on another screen and the threads that are open stay
+	{
+		const away = await tab();
+		const kept = away.win.Nino.crm.state.own( MEDIA, {} );
+		const link = all( away.nav, 'a' ).find( function( anchor ) { return anchor.getAttribute( 'href' ) === '#projects' } );
+
+		await open( away, 'f00000000002' );
+		kept.replies.c00000000099 = 'Left on another screen';
+		type( inMain( away, 'textarea[data-reply="c00000000001"]' )[0], 'Discard me', false );
+		click( away, link );
+		check( 'a link of the rail away from an answer that was typed asks first, and the answer stays until it is answered', away.dialogs.length === 1 && kept.replies.c00000000001 === 'Discard me' );
+		click( away, all( away.dialogs[0], 'button' )[0] );
+		await settle();
+		check( 'no keeps the answer', kept.replies.c00000000001 === 'Discard me' && away.location.hash === '#project-12-files' );
+		click( away, link );
+		click( away, all( away.dialogs[1], 'button' ).pop() );
+		await settle();
+		check( 'yes drops the answer of this thread from the state of the package, the answer of another screen and the open threads stay', kept.replies.c00000000001 === undefined && kept.replies.c00000000099 === 'Left on another screen' && kept.shown.f00000000002 === true && away.location.hash === '#projects' );
+	}
+
 	const fieldOf = function( v ) { return inMain( v, 'textarea[data-reply="c00000000001"]' )[0] };
 	const sendOf = function( v ) { return inMain( v, 'button[data-reply-send="c00000000001"]' )[0] };
 	const replyBusy = await failing( 'crm-mediareview/answer', unsure );

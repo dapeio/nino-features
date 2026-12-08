@@ -2155,6 +2155,30 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 			check( 'yes lets go: the screen of the address is drawn and nothing is posted for the notes', guard.location.hash === '#projects' && hasText( guard.main, texts['projects.title'] ) && guard.all( 'crm-clients/save' ).length === 0 );
 		}
 
+		// what a package keeps of what was typed beyond the screen: no keeps it, yes calls the discard of the forms that hold input that was not stored - and of no other
+		{
+			const held = world( { hash : '#projects', answers : server() } );
+			await settle();
+			const crm = held.win.Nino.crm;
+			const kit = crm.kit.make( 'discardpack' );
+			const link = all( held.nav, 'a' ).find( function( anchor ) { return anchor.getAttribute( 'href' ) === '#clients' } );
+			const called = [];
+			let typed = true;
+
+			kit.saver( 'typed', held.main, function() {}, function() { return typed }, undefined, true, function() { called.push( 'typed' ) } );
+			kit.saver( 'clean', held.main, function() {}, function() { return false }, undefined, true, function() { called.push( 'clean' ) } );
+			kit.saver( 'plain', held.main, function() {}, function() { return typed }, undefined, true );
+			click( held, link );
+			check( 'a link of the rail away from a form that holds input that was not stored asks first, and calls no discard yet', held.dialogs.length === 1 && held.location.hash === '#projects' && called.length === 0 );
+			click( held, all( held.dialogs[0], 'button' )[0] );
+			await settle();
+			check( 'no calls no discard and stays', called.length === 0 && held.location.hash === '#projects' );
+			click( held, link );
+			click( held, all( held.dialogs[1], 'button' ).pop() );
+			await settle();
+			check( 'yes calls the discard of the form that holds input that was not stored, once, and not that of a form with nothing unstored; a form with no discard goes on as it did', called.join() === 'typed' && held.location.hash === '#clients' );
+		}
+
 		// leaving the page with what was typed: the reload and the close ask as the form does, and the sign-out asks before the session ends
 		{
 			const door = world( { hash : '#client-1-notes', answers : server( { 'crm/signout' : function() { return [ 200, { ok : true } ] } } ) } );

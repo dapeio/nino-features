@@ -550,7 +550,7 @@
 		} } } );
 
 		// What is typed is asked about where the page is left: a link, the reload, the key of the shell
-		kit.saver( slot, area, function() { send.click() }, function() { return area.isConnected !== false && area.value.trim() !== '' }, function() { return send.disabled }, true );
+		kit.saver( slot, area, function() { send.click() }, function() { return area.isConnected !== false && area.value.trim() !== '' }, function() { return send.disabled }, true, function() { delete own.replies[comment.id] } );
 
 		if( comment.answers.length > 0 )
 			item.appendChild( kit.el( 'ul', { class : 'cm-answers' }, comment.answers.map( function( answer ) { return commentItem( st, answer, comment, redraw ) } ) ) );
