@@ -104,7 +104,7 @@ if( $worker === true ) {
 	$answer = cpServe( $whereOf, $session, '/.files/upload', 'POST', [ 'folder' => (string) getenv( 'CP_FOLDER' ), 'name' => 'Raced.txt', 'size' => (string) strlen( $bytes ), 'upload' => '', 'index' => '0', 'count' => '1' ],
 		[ 'files' => [ 'chunk' => [ 'name' => 'blob', 'type' => 'application/octet-stream', 'tmp_name' => $chunk, 'error' => UPLOAD_ERR_OK, 'size' => strlen( $bytes ) ] ] ] );
 	@unlink( $chunk );
-	echo json_encode( [ 'status' => $answer[0], 'warnings' => ninoWarnings() ] );
+	echo json_encode( [ 'status' => $answer[0], 'body' => $answer[2] ?? null, 'warnings' => ninoWarnings() ] );
 	exit( 0 );
 }
 
@@ -489,11 +489,16 @@ for( $round = 0; $round < $mostRounds && ( $round < $rounds || ( $statuses['200'
 	$statuses[(string) ( $u['status'] ?? '?' )] = ( $statuses[(string) ( $u['status'] ?? '?' )] ?? 0 ) + 1;
 	$rest = $left( $w3, $f );
 
-	if( ( $d['answer'] ?? '' ) !== '200 -' || in_array( $u['status'] ?? 0, [ 200, 404 ], true ) === false || $rest['files'] !== [] || $rest['folder'] !== null || glob( $at3. '/private/data/files/*' ) !== [] || ( $d['warnings'] ?? [ 'x' ] ) !== [] || ( $u['warnings'] ?? [ 'x' ] ) !== [] )
+	// Three answers are true. 200: the upload was through before the deletion took the client. 404: it came after, for a folder that is not there. 400 files_chunk: it was begun, and the deletion took its part (Files::dropParts() before the folders go) between the last
+	// byte and the putting together of the file - the upload is gone, and nothing of it is left. A 400 with any other code is a failure of the upload that has nothing to do with the deletion. Measured in 120 rounds: one 400 of this kind, none in 30 runs of 3 rounds
+	$told = is_array( $u['body'] ?? null ) === true ? $u['body'] : [];
+	$honest = ( $u['status'] ?? 0 ) === 400 && ( $told['code'] ?? '' ) === 'files_chunk';
+
+	if( ( $d['answer'] ?? '' ) !== '200 -' || ( in_array( $u['status'] ?? 0, [ 200, 404 ], true ) === false && $honest === false ) || $rest['files'] !== [] || $rest['folder'] !== null || glob( $at3. '/private/data/files/*' ) !== [] || ( $d['warnings'] ?? [ 'x' ] ) !== [] || ( $u['warnings'] ?? [ 'x' ] ) !== [] )
 		$kept[] = [ 'round' => $round, 'delete' => $d, 'upload' => $u, 'files' => count( $rest['files'] ), 'folder' => $rest['folder'] !== null ];
 }
 
-check( 'in '. ( $round ). ' rounds of an upload and the deletion of its client at the same time - the answers of the uploads: '. json_encode( $statuses ). ' - the deletion is through each time, the upload is answered with a 200 or refused, and nothing of the client is left and no process wrote to the log', $kept === [] );
+check( 'in '. ( $round ). ' rounds of an upload and the deletion of its client at the same time - the answers of the uploads: '. json_encode( $statuses ). ' - the deletion is through each time, the upload is answered with a 200, refused for a folder that is not there or refused as an upload that is gone, and nothing of the client is left and no process wrote to the log', $kept === [] );
 check( 'both ends of the race came: an upload that was through before the deletion took the client (a 200, and it was erased with the rest), and an upload that came after it was refused (a 404)', ( $statuses['200'] ?? 0 ) > 0 && ( $statuses['404'] ?? 0 ) > 0 );
 
 if( $kept !== [] )
