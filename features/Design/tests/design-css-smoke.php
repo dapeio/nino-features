@@ -398,8 +398,8 @@ $later = $link();
 
 check( 'a save moves the stamp of the bundle - the address of the stylesheet is another', $was !== $later && preg_match( '/style\.css\?v=([0-9a-f]+)/', $was ) === 1 );
 
-// A text saved over one of the same size in the second of the one before it: size and time in whole seconds do not tell the two apart, the hash of the content
-// the bundle takes for a file that is not older than the bundle does - here the old file has a time ahead of the clock, so that the case does not depend on it
+// A text saved over one of the same size: the bundle sees the save by the modification time alone (path, size and time, see Assets::_getFileHashes()) - here
+// the old file has a time ahead of the clock, so that the case does not depend on it; two saves in one second with the same size are not told apart
 $same = (string) file_get_contents( $sheet );
 $future = time() + 1000;
 touch( $sheet, $future );
@@ -410,7 +410,7 @@ $GLOBALS['site'] = $site;
 clearstatcache( true, $sheet );
 $site = cssReboot( $site );
 
-check( 'a text saved over one of the same size in the same second is a new stamp as well: the address of the stylesheet is another',
+check( 'a text saved over one of the same size at another modification time is a new stamp: the address of the stylesheet is another',
 	$twice === 200 && strlen( (string) file_get_contents( $sheet ) ) === strlen( $same ) && $link() !== $one );
 
 // The html cache is dropped by a save, and the drafts whose time is out go

@@ -505,8 +505,9 @@ check( 'a style.css that sets the first colour is followed by the accent, what i
 Design::restore( $own, [] );
 check( 'with nothing set the bundle holds no rule of the brand but those of the kernel and of style.css', str_contains( designBundle( $own ), '--brand-scale-size: 1.125' ) === false && designLast( designBundle( $own ), '--brand-color-1' ) === '#ff0000' );
 
-// A colour of the same length, saved in the second of the one before it: size and time in whole seconds do not tell the two apart, the hash of the
-// content the bundle takes for a file that is not older than the bundle does. The file before is given a time ahead, so that the case does not hang on the clock
+// A colour of the same length saved over the file of the one before it: the size is the same, and the bundle sees the save by the modification time
+// alone (path, size and time, see Assets::_getFileHashes()). The file before is given a time ahead, so that the case does not hang on the clock; two saves
+// in one second with the same size are not told apart
 $site = designSite( 'design-stamp' );
 $one = ninoSandboxDir( $site ). '/private/assets/brand.css';
 Design::restore( $site, [ 'color-1' => '#00aa00' ] );
@@ -519,7 +520,7 @@ $first = designBundle( $site );
 Design::restore( $site, [ 'color-1' => '#0000aa' ] );
 clearstatcache();
 $next = designBundle( $site );
-check( 'a colour of the same length written over a file that is not older than the bundle is one the bundle follows', designLast( $first, '--brand-color-1' ) === '#00aa00' && designLast( $next, '--brand-color-1' ) === '#0000aa' );
+check( 'a colour of the same length written over the file of the one before it, at another modification time, is one the bundle follows', designLast( $first, '--brand-color-1' ) === '#00aa00' && designLast( $next, '--brand-color-1' ) === '#0000aa' );
 
 check( 'building drops the cache of the finished pages', ( static function(): bool {
 	$site = designSite( 'design-cache' );
