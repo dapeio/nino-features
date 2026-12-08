@@ -2196,9 +2196,10 @@
 				// The event is closed by this press only where nobody stays without a draft and it is not closed yet
 				const staying = missing - wanted;
 				const closes = event.state !== 'closed' && staying === 0;
-				const sentence = wanted === 0 || now.price_cents === 0 ? t( 'invoice.close-none' )
+				const matching = closes === true && now.project !== null && now.project !== undefined ? ' '+ t( 'project.closing', now.project.keep, now.project.lose, now.project.gain ) : '';
+				const sentence = wanted === 0 || now.price_cents === 0 ? t( 'invoice.close-none' )+ matching
 					: ( closes === true
-						? ( wanted === 1 ? t( 'invoice.close-one', priceText( now.sum ) ) : t( 'invoice.close-many', wanted, priceText( now.sum ) ) )
+						? ( wanted === 1 ? t( 'invoice.close-one', priceText( now.sum ) ) : t( 'invoice.close-many', wanted, priceText( now.sum ) ) )+ matching
 						: ( wanted === 1 ? t( 'invoice.make-one', priceText( now.sum ) ) : t( 'invoice.make-many', wanted, priceText( now.sum ) ) ) );
 
 				return ask( { title : closes === true || wanted === 0 ? t( 'invoice.close-title' ) : t( 'invoice.make-title' ), text : sentence+ ( staying > 0 ? ' '+ t( 'invoice.stays-open', staying ) : '' ), yes : t( 'invoice.close-yes' ) } ).then( function( yes ) {
@@ -2239,6 +2240,15 @@
 
 						if( ran.closed === true )
 							said.push( t( 'invoice.closed' ) );
+
+						// The releases of the project follow the closing: what the match did is said, and a match that could not be done is said as well
+						const matched = answer.body.matched;
+
+						if( matched !== undefined && matched !== null && matched.status === 'done' && matched.added + matched.removed > 0 )
+							said.push( t( 'project.synced', matched.added, matched.removed ) );
+
+						if( matched !== undefined && matched !== null && ( matched.status === 'busy' || matched.status === 'locks' ) )
+							said.push( t( 'error.crm_workshops_'+ ( matched.status === 'busy' ? 'busy' : 'locks_unusable' ) ) );
 
 						if( ran.stopped !== '' ) {
 							closing = true;
@@ -2342,6 +2352,178 @@
 
 		lead.textContent = t( 'invoice.lead' );
 		load();
+
+		return section;
+	};
+
+	/**
+	 *	A client as the card writes it: its number and its title
+	 *
+	 *	@param		{string}	number
+	 *	@param		{string}	title
+	 *
+	 *	@return		{string}
+	 */
+	const clientLabel = function( number, title ) {
+		return title === '' ? number : number+ ' '+ title;
+	};
+
+	/**
+	 *	The project of an event as a card: where it lies and who sees it, what the match of the releases would do, and the two presses - make the project, match the releases. A press is locked while its request is out, so a second event of the same
+	 *	press makes nothing a second time (and the server makes one project however many presses arrive). The card is drawn anew in its place with the answer, and a status line says what was done
+	 *
+	 *	@param		{Object}	event						With the key project: the standing the server read
+	 *
+	 *	@return		{Object}									The section
+	 */
+	const projectOf = function( event ) {
+
+		const section = el( 'section', { id : 'ws-project', class : 'card pad ws-project', 'aria-labelledby' : 'ws-h-project' } );
+		const content = el( 'div', { class : 'ws-project-content', id : 'ws-project-content' } );
+		const make = el( 'button', { type : 'button', class : 'btn primary', id : 'ws-project-make', hidden : true, text : t( 'project.make' ) } );
+		const match = el( 'button', { type : 'button', class : 'btn', id : 'ws-project-match', hidden : true, text : t( 'project.sync' ) } );
+		const status = el( 'p', { class : 'state-note ws-project-status', id : 'ws-project-status', role : 'status', text : state.said[ 'project-'+ event.uid ] || '' } );
+		let busy = false;
+
+		delete state.said[ 'project-'+ event.uid ];
+
+		const note = function( id, text, bad ) {
+			return el( 'p', { class : 'state-note ws-project-note'+ ( bad === true ? ' bad' : '' ), id : id, text : text } );
+		};
+
+		const fact = function( text ) {
+			return text === '' ? null : el( 'li', { text : text } );
+		};
+
+		const paint = function() {
+
+			const info = event.project;
+			const setting = info.setting;
+			const project = info.project;
+			const label = clientLabel( setting.client, setting.title );
+
+			while( content.firstChild !== null )
+				content.removeChild( content.firstChild );
+
+			make.hidden = info.can !== true;
+			match.hidden = project === null;
+
+			if( project === null ) {
+
+				const why = info.can === true ? t( 'project.lead', label )
+					: ( setting.client === '' ? t( 'project.cannot-off' ) : ( setting.active === false ? t( 'project.cannot-inactive', label ) : t( 'project.cannot-state' ) ) );
+
+				content.appendChild( note( 'ws-project-lead', why ) );
+
+				if( info.lost === true )
+					content.appendChild( note( 'ws-project-lost', t( 'project.lost' ), true ) );
+
+				if( info.can === true && info.files_on === false )
+					content.appendChild( note( 'ws-project-files-off', t( 'project.files-off' ) ) );
+
+				return;
+			}
+
+			const sees = project.files === false ? t( 'project.reach-none' ) : ( info.shares === 0 ? t( 'project.sees-none' ) : ( info.shares === 1 ? t( 'project.sees-one' ) : t( 'project.sees-many', info.shares ) ) );
+			const pending = info.to_add + info.to_remove;
+
+			content.appendChild( el( 'p', { class : 'ws-project-title' },
+				el( 'a', { class : 'ws-project-link', id : 'ws-project-link', href : state.base+ project.link, 'aria-label' : t( 'project.open-aria', project.title ), text : project.title } ),
+				' ', el( 'span', { class : 'ws-meta', text : t( 'project.lies-with', clientLabel( project.client, project.client_title ) ) } )
+			) );
+
+			if( info.differs === true )
+				content.appendChild( note( 'ws-project-differs', t( 'project.differs', label ) ) );
+
+			if( info.cancelled === true )
+				content.appendChild( note( 'ws-project-cancelled', t( 'project.cancelled' ) ) );
+
+			content.appendChild( el( 'p', { class : 'ws-project-sees', id : 'ws-project-sees', text : sees } ) );
+			content.appendChild( el( 'ul', { class : 'ws-project-facts', id : 'ws-project-facts' },
+				fact( info.no_account > 0 ? t( 'project.no-account', info.no_account ) : '' ),
+				fact( info.idle > 0 ? t( 'project.idle', info.idle ) : '' ),
+				fact( info.others > 0 ? t( 'project.others', info.others ) : '' ),
+				fact( info.owner > 0 ? t( 'project.owner', info.owner ) : '' ),
+				fact( info.gone > 0 ? t( 'project.gone', info.gone ) : '' )
+			) );
+			content.appendChild( note( 'ws-project-basis', t( info.cancelled === true ? 'project.basis-cancelled' : 'project.basis-'+ info.basis )+ ' '+ ( pending === 0 ? t( 'project.in-sync' ) : t( 'project.pending', info.to_add, info.to_remove ) ) ) );
+		};
+
+		const lock = function( on ) {
+
+			busy = on;
+			make.disabled = on;
+			match.disabled = on;
+		};
+
+		/**
+		 *	One of the two presses: the card is drawn from the answer and the status line says what was done. A project that is there already or an event that is not what it was is read anew from the server
+		 */
+		const press = function( action, working, said, button ) {
+
+			if( busy === true )
+				return;
+
+			lock( true );
+			status.textContent = working;
+
+			api( action, { uid : event.uid } ).then( function( answer ) {
+
+				lock( false );
+
+				if( answer.ok !== true ) {
+
+					status.textContent = failed( answer );
+
+					api( 'workshops/get', { uid : event.uid } ).then( function( fresh ) {
+
+						if( fresh.ok === true && fresh.body.event !== undefined && fresh.body.event.project !== undefined && state.event !== null && state.event.uid === event.uid ) {
+							event.project = fresh.body.event.project;
+							paint();
+						}
+					} );
+
+					return;
+				}
+
+				event.project = answer.body.event.project;
+				paint();
+				status.textContent = said( answer.body );
+				button.focus();
+			} );
+		};
+
+		const outcome = function( ran ) {
+
+			if( ran.status === 'busy' || ran.status === 'locks' )
+				return t( 'error.crm_workshops_'+ ( ran.status === 'busy' ? 'busy' : 'locks_unusable' ) );
+
+			return ran.refused > 0 ? t( 'project.refused', ran.refused ) : '';
+		};
+
+		make.addEventListener( 'click', function() {
+			press( 'workshops/project-make', t( 'project.making' ), function( body ) {
+
+				const count = body.ran.added;
+				const first = body.made === 'adopted' ? t( 'project.taken' ) : ( count === 0 ? t( 'project.made-none' ) : ( count === 1 ? t( 'project.made-one' ) : t( 'project.made-many', count ) ) );
+
+				return [ first, outcome( body.ran ) ].filter( function( text ) { return text !== '' } ).join( ' ' );
+			}, match );
+		} );
+		match.addEventListener( 'click', function() {
+			press( 'workshops/project-match', t( 'project.syncing' ), function( body ) {
+
+				const first = body.ran.added + body.ran.removed === 0 ? t( 'project.synced-none' ) : t( 'project.synced', body.ran.added, body.ran.removed );
+
+				return [ first, outcome( body.ran ) ].filter( function( text ) { return text !== '' } ).join( ' ' );
+			}, match );
+		} );
+
+		paint();
+		section.appendChild( el( 'h2', { id : 'ws-h-project', class : 'ws-h', text : t( 'project.title' ) } ) );
+		section.appendChild( content );
+		section.appendChild( el( 'div', { class : 'actions ws-project-bar' }, make, match ) );
+		section.appendChild( status );
 
 		return section;
 	};
@@ -2467,6 +2649,7 @@
 			event === null ? null : peopleOf( event ),
 			event === null || event.state === 'draft' ? null : messagesOf( event ),
 			event === null || INVOICE_STATES.includes( event.state ) === false ? null : invoicesOf( event ),
+			event === null || event.project === undefined ? null : projectOf( event ),
 		].filter( function( node ) { return node !== null } ), back !== '' && form.querySelector( '#'+ back ) !== null ? form.querySelector( '#'+ back ) : ( event === null && keep !== true ? form.querySelector( '#ws-title' ) : undefined ) );
 
 		refreshBar( form );

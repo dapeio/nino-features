@@ -646,7 +646,7 @@ try {
 		'crm-pdf' => [ 15, [] ],
 		'crm-portal' => [ 13, [ 'crm-portal/accounts', 'crm-portal/activity', 'crm-portal/records', 'crm-portal/unlinked' ] ],
 		'crm-files' => [ 25, [ 'crm-files/list', 'crm-files/overview', 'crm-files/project', 'crm-files/read', 'crm-files/share', 'crm-files/tree', 'crm-files/uploads', 'crm-files/zip' ] ],
-		'crm-workshops' => [ 25, [ 'crm-workshops/checkin-list', 'crm-workshops/checkin-lookup', 'crm-workshops/cron', 'crm-workshops/invoices', 'crm-workshops/message', 'crm-workshops/messages' ] ],
+		'crm-workshops' => [ 29, [ 'crm-workshops/checkin-list', 'crm-workshops/checkin-lookup', 'crm-workshops/cron', 'crm-workshops/invoices', 'crm-workshops/message', 'crm-workshops/messages', 'crm-workshops/settings' ] ],
 		'crm-mediareview' => [ 5, [ 'crm-mediareview/approvals', 'crm-mediareview/comments' ] ],
 	];
 
@@ -726,7 +726,7 @@ try {
 			'crm-files/tree' => [ 'client' => $id ], 'crm-files/list' => [ 'folder' => $projectFolder ], 'crm-files/read' => [ 'id' => $text ], 'crm-files/zip' => [ 'ids' => [ $text ] ], 'crm-files/project' => [ 'id' => $projectId ],
 			'crm-files/overview' => [ 'client' => $id ], 'crm-files/uploads' => [], 'crm-files/share' => [ 'id' => $text ],
 			'crm-workshops/messages' => [ 'uid' => $uid ], 'crm-workshops/message' => [ 'uid' => $uid, 'id' => (string) ( $message['message']['uid'] ?? '' ) ], 'crm-workshops/checkin-list' => [ 'uid' => $uid ],
-			'crm-workshops/checkin-lookup' => [ 'uid' => $uid, 'email' => 'ada@example.org' ], 'crm-workshops/cron' => [], 'crm-workshops/invoices' => [ 'uid' => $uid ],
+			'crm-workshops/checkin-lookup' => [ 'uid' => $uid, 'email' => 'ada@example.org' ], 'crm-workshops/cron' => [], 'crm-workshops/invoices' => [ 'uid' => $uid ], 'crm-workshops/settings' => [],
 			'crm-mediareview/comments' => [ 'file' => $audio ], 'crm-mediareview/approvals' => [ 'project' => $projectId ],
 		];
 		$entered = array_keys( array_filter( $table, static fn( array $action ): bool => $action['reads'] === true && in_array( $action['package'], array_keys( $packages ), true ) === true ) );

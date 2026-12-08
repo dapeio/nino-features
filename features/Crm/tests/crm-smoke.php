@@ -3756,6 +3756,10 @@ Surface\App::values|( array &$appData, string $dir, string $app = 'crm' ): array
 Surface\App::json|( array $document ): string
 Surface\App::icons|( array &$appData, string $dir, string $app = 'crm' ): array
 Projects::exists|( array &$appData, string $id ): bool
+Projects::add|( array &$appData, int $clientId, array $project, array $by ): array|string
+Projects::share|( array &$appData, string $project, int $clientId, array $by ): array|string
+Projects::unshare|( array &$appData, string $project, int $clientId, array $by = [] ): array|string
+Projects::sharesOf|( array &$appData, string $project, ?int $clientId = null ): array
 Wipe::unfinished|( array &$appData ): bool
 LIST;
 $whole = (string) file_get_contents( $source. '/Crm.php' );
@@ -3815,7 +3819,7 @@ foreach( explode( "\n", $declared ) as $line ) {
 }
 
 check( 'the description says of the calls of the database what they are: a package is code with the rights of the kernel, and what Db::exec() and Db::pdo() let it write passes no check of the core', str_contains( $whole, 'with the rights of the kernel' ) === true && str_contains( $whole, 'Db::exec(), Db::pdo() - passes no check of the core' ) === true && str_contains( (string) substr( $described, (int) strpos( $described, '- Db::exec( array' ), 700 ), 'the tables of the core are not the package' ) === true );
-check( 'every call that the packages make of the core is declared in the description of the class with the signature php says - a public static method of that name, its parameters with their types, references and defaults, its type of answer - and every constant with its value: a signature that changes is a failure of this line, and so is a line of the description that is not what the code says ('. $seen. ' places)', $differ === [] && $seen === 133 );
+check( 'every call that the packages make of the core is declared in the description of the class with the signature php says - a public static method of that name, its parameters with their types, references and defaults, its type of answer - and every constant with its value: a signature that changes is a failure of this line, and so is a line of the description that is not what the code says ('. $seen. ' places)', $differ === [] && $seen === 137 );
 
 }
 catch( \Throwable $crash ) {

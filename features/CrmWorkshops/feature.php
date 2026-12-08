@@ -39,12 +39,12 @@ return [
 		],
 		'panel' => [
 			'crm-workshops/*' => [
-				'en_US' => 'The CRM endpoint actions that read, make and change events, people, messages and the check-in, close an event with invoice drafts through crm-documents, and report the outbox cron.',
-				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die Events, Teilnehmer, Nachrichten und Check-in lesen und ändern, ein Event mit Rechnungsentwürfen über crm-documents abschließen und den Cron des Postausgangs melden.',
+				'en_US' => 'The CRM actions that change events, people, messages and the check-in, close an event with invoice drafts (crm-documents), make its project, match releases, set its client, and report the cron.',
+				'de_DE' => 'Die CRM-Aktionen, die Events, Teilnehmer, Nachrichten und Check-in ändern, ein Event mit Rechnungsentwürfen (crm-documents) abschließen, sein Projekt anlegen, Freigaben abgleichen und den Cron melden.',
 			],
 			'workshop_events, workshop_registrations, workshop_tokens, workshop_messages, workshop_recipients, workshop_host (tables)' => [
-				'en_US' => 'The events, the people at them with the id of their invoice, their links and the messages, in the CRM database; a mail in the outbox when a client is deleted is still delivered or expires there.',
-				'de_DE' => 'Die Events, die Teilnehmer mit der Id ihrer Rechnung, ihre Links und die Nachrichten, in der CRM-Datenbank; eine Mail im Postausgang beim Löschen eines Kunden wird noch zugestellt oder verfällt dort.',
+				'en_US' => 'Events (with their project), people (with their invoice), links, messages and the client of the projects, in the CRM database; a mail in the outbox is still delivered or expires when a client goes.',
+				'de_DE' => 'Events (mit Projekt), Teilnehmer (mit Rechnung), Links, Nachrichten und der Kunde der Projekte in der CRM-Datenbank; eine Mail im Postausgang wird beim Löschen eines Kunden zugestellt oder verfällt.',
 			],
 		],
 		'callbacks' => [

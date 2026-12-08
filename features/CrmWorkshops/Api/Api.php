@@ -33,6 +33,10 @@ namespace Nino\Modules\CrmWorkshops {
 	 *						crm-workshops/invoices					uid -> how the invoices of an event that is open, full or closed stand (invoices-make is the closing): who was there with the state of the invoice of each - ready, blocked, missing, draft, fixed, cancelled or free - and why, the numbers and sums; where crm-documents is off the people carry no state (documents is false)
 	 *						crm-workshops/invoices-make			uid, ids -> the closing, a portion of it: a draft for each person of ids who was there and lacks one, and the event closed where nobody who was there lacks one; ids are the people the owner was asked about (another list is a 409, and an empty one is the answer only where nobody lacks a draft); an event with no price is closed without drafts, an event with a price needs crm-documents (409 crm_documents_off)
 	 *						crm-workshops/invoices-fix			uid, ids -> the drafts of the people who were there fixed, a portion of them (finalise of crm-documents); entered with the need crm-documents
+	 *						crm-workshops/project-make			uid -> the project of the event made with the client the settings name, once (a second press finds the first one's: 409 crm_workshops_project_exists), with a folder in Files where Files is on; the event with its project
+	 *						crm-workshops/project-match		uid -> the releases of the project matched to the people who count: released to the clients that lack it, taken back from those this package released it to for this event who do not count (409 crm_workshops_project_none for an event without a project); the numbers and the event
+	 *						crm-workshops/settings					-> the client the projects of the events lie with: its number, title and whether it is switched on
+	 *						crm-workshops/settings-save		client -> the same, the client set (a number K-0001) or none (''); 409 crm_workshops_settings_client for a client that is not there, crm_workshops_settings_inactive for one that is switched off
 	 *						crm-workshops/cron							-> when the cron job of the outbox of the kernel last ran, what waits in the outbox, and the entry of the crontab that does it (Cron)
 	 *
 	 *						What comes back of the owner's text is text: the answer is JSON, the page writes it with textContent, nothing here puts it into markup or into a line of the log (the log names the uid).
@@ -63,7 +67,7 @@ namespace Nino\Modules\CrmWorkshops {
 			$actions = [];
 
 			foreach( [ 'list', 'get', 'save', 'state', 'duplicate', 'delete', 'image', 'image-remove', 'participants', 'participant-add', 'participant-cancel', 'participant-promote', 'participant-resend', 'messages', 'message', 'message-send',
-				'message-continue', 'invoices', 'invoices-make', 'checkin-list', 'checkin-set', 'checkin-lookup', 'checkin-add', 'cron' ] as $name ) {
+				'message-continue', 'invoices', 'invoices-make', 'project-make', 'project-match', 'settings', 'settings-save', 'checkin-list', 'checkin-set', 'checkin-lookup', 'checkin-add', 'cron' ] as $name ) {
 
 				if( $name === 'participant-resend' && $portal === false )
 					continue;
@@ -1108,7 +1112,7 @@ namespace Nino\Modules\CrmWorkshops {
 				$row = self::invoicing( $appData, $request, $data );
 
 				if( $row !== null )
-					\Nino\Http::ok( $request, Invoices::standing( $appData, $row ) );
+					\Nino\Http::ok( $request, Invoices::standing( $appData, $row ) + [ 'project' => Projects::closing( $appData, $row ) ] );
 			}, true );
 		}
 
@@ -1161,7 +1165,10 @@ namespace Nino\Modules\CrmWorkshops {
 				$ran = Invoices::make( $appData, $row, self::actor( $appData ), \Nino\Modules\CrmWorkshops::clock( $appData ), $ids );
 				$fresh = (array) Store::get( $appData, $row['uid'] );
 
-				\Nino\Http::ok( $request, Invoices::standing( $appData, $fresh ) + [ 'event' => self::present( $appData, $fresh ), 'ran' => $ran ] );
+				// The people who count for the project are the ones who were ticked off at the closing: the releases follow the closing, one client at a time, after the closing is written and under the lock of the event
+				$matched = $ran['closed'] === true && Projects::of( $appData, $fresh ) !== null ? Projects::match( $appData, (string) $row['uid'] ) : null;
+
+				\Nino\Http::ok( $request, Invoices::standing( $appData, $fresh ) + [ 'event' => self::present( $appData, $fresh ), 'ran' => $ran, 'matched' => $matched ] );
 
 				if( $ran['made'] + $ran['adopted'] + $ran['refused'] > 0 || $ran['closed'] === true )
 					\Nino\Modules\Crm\Api::made( $appData, 'Made '. $ran['made']. ' invoice drafts for the event '. $row['uid']. ( $ran['adopted'] === 0 ? '' : ', took over '. $ran['adopted'] ). ( $ran['refused'] === 0 ? '' : ', '. $ran['refused']. ' refused' ). ( $ran['stopped'] === '' ? '' : ' (stopped: '. $ran['stopped']. ')' ). ( $ran['closed'] === true ? ' and closed it' : '' ) );
@@ -1202,6 +1209,166 @@ namespace Nino\Modules\CrmWorkshops {
 				if( $ran['fixed'] + $ran['refused'] > 0 )
 					\Nino\Modules\Crm\Api::made( $appData, 'Fixed '. $ran['fixed']. ' invoices of the event '. $row['uid']. ( $ran['refused'] === 0 ? '' : ', '. $ran['refused']. ' stay drafts' ). ( $ran['stopped'] === '' ? '' : ' (stopped: '. $ran['stopped']. ')' ) );
 			} );
+		}
+
+		/**
+		 *	Make the project of an event: uid
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiProjectMake( array &$appData, array &$request ): void {
+
+			$data = self::start( $appData, $request );
+
+			if( $data === null )
+				return;
+
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $data ): void {
+
+				$row = self::find( $appData, $request, $data );
+
+				if( $row === null )
+					return;
+
+				$ran = Projects::make( $appData, (string) $row['uid'] );
+
+				if( in_array( $ran['status'], [ 'made', 'adopted' ], true ) === false ) {
+					self::projectRefusal( $request, $ran['status'] );
+					return;
+				}
+
+				// The people who count are released the project at once, one client at a time under the lock of the event; what the match could not do (the lock not had, a release the CRM refused) is in its answer, and the press of "match" does the rest
+				$matched = Projects::match( $appData, (string) $row['uid'] );
+
+				\Nino\Http::ok( $request, [ 'event' => self::present( $appData, (array) Store::get( $appData, $row['uid'] ) ), 'made' => $ran['status'], 'ran' => $matched ] );
+				\Nino\Modules\Crm\Api::made( $appData, ( $ran['status'] === 'made' ? 'Made' : 'Took over' ). ' the project '. $ran['project']. ' of the event '. $row['uid'] );
+			} );
+		}
+
+		/**
+		 *	Match the releases of the project of an event to its people: uid
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiProjectMatch( array &$appData, array &$request ): void {
+
+			$data = self::start( $appData, $request );
+
+			if( $data === null )
+				return;
+
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $data ): void {
+
+				$row = self::find( $appData, $request, $data );
+
+				if( $row === null )
+					return;
+
+				$ran = Projects::match( $appData, (string) $row['uid'] );
+
+				if( $ran['status'] !== 'done' ) {
+					self::projectRefusal( $request, $ran['status'] );
+					return;
+				}
+
+				\Nino\Http::ok( $request, [ 'event' => self::present( $appData, (array) Store::get( $appData, $row['uid'] ) ), 'ran' => $ran ] );
+
+				if( $ran['added'] + $ran['removed'] > 0 )
+					\Nino\Modules\Crm\Api::made( $appData, 'Matched the releases of the project of the event '. $row['uid']. ': '. $ran['added']. ' added, '. $ran['removed']. ' taken back' );
+			} );
+		}
+
+		/**
+		 *	The client the projects of the events lie with
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiSettings( array &$appData, array &$request ): void {
+
+			if( self::start( $appData, $request ) === null )
+				return;
+
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request ): void {
+
+				\Nino\Http::ok( $request, Projects::setting( $appData ) );
+			}, true );
+		}
+
+		/**
+		 *	Set the client the projects of the events lie with, or none: client
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiSettingsSave( array &$appData, array &$request ): void {
+
+			$data = self::start( $appData, $request );
+
+			if( $data === null )
+				return;
+
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $data ): void {
+
+				$number = $data['client'] ?? null;
+
+				if( is_string( $number ) === false || ( $number !== '' && preg_match( '/^K-\d{4,18}$/D', $number ) !== 1 ) ) {
+					\Nino\Http::fail( $request, 400, 'the client is a number or empty', 'crm_workshops_settings_pick', [], 'client' );
+					return;
+				}
+
+				$was = Projects::setting( $appData )['client'];
+				$error = Projects::choose( $appData, $number, \Nino\Modules\CrmWorkshops::clock( $appData ) );
+
+				if( $error !== '' ) {
+					\Nino\Http::fail( $request, 409, $error === 'inactive' ? 'the client is switched off' : 'no such client', $error === 'inactive' ? 'crm_workshops_settings_inactive' : 'crm_workshops_settings_client', [], 'client' );
+					return;
+				}
+
+				\Nino\Http::ok( $request, Projects::setting( $appData ) );
+
+				if( $was !== $number )
+					\Nino\Modules\Crm\Api::made( $appData, $number === '' ? 'Took the client of the projects of the events away' : 'Set the client of the projects of the events' );
+			} );
+		}
+
+		/**
+		 *	The refusal of an action on the project of an event
+		 *
+		 *	@param		array 		&$request
+		 *	@param		string		$status				What Projects answered
+		 *
+		 *	@return 	void
+		 */
+		private static function projectRefusal( array &$request, string $status ): void {
+
+			$known = [
+				'exists'		=> [ 409, 'the event has a project', 'crm_workshops_project_exists' ],
+				'off'				=> [ 409, 'no client is set for the projects', 'crm_workshops_project_off' ],
+				'state'			=> [ 409, 'a project is made for an event that is open, full or closed', 'crm_workshops_project_state' ],
+				'client'		=> [ 409, 'the client of the projects is gone', 'crm_workshops_project_gone' ],
+				'inactive'	=> [ 409, 'the client of the projects is switched off', 'crm_workshops_project_inactive' ],
+				'files'			=> [ 403, 'the account may not make the folder of the project in Files', 'crm_workshops_project_files' ],
+				'refused'		=> [ 409, 'a listener of the CRM refused the project', 'crm_workshops_project_refused' ],
+				'type'			=> [ 409, 'the CRM has no projects', 'crm_workshops_project_type' ],
+				'wiping'		=> [ 409, 'a run of the test phase is not finished', 'crm_workshops_wiping' ],
+				'none'			=> [ 409, 'the event has no project', 'crm_workshops_project_none' ],
+				'unknown'		=> [ 404, 'no such event', 'crm_workshops_unknown' ],
+				'busy'			=> [ 409, 'the lock was not had within the limit', 'crm_workshops_busy' ],
+				'locks'			=> [ 500, 'the folder of the locks cannot be used', 'crm_workshops_locks_unusable' ],
+			][$status] ?? [ 409, 'the project was not written', 'crm_workshops_project_write' ];
+
+			\Nino\Http::fail( $request, $known[0], $known[1], $known[2] );
 		}
 
 		/**
@@ -1731,7 +1898,9 @@ namespace Nino\Modules\CrmWorkshops {
 			foreach( $urls as $width => $url )
 				$images[] = [ 'width' => $width, 'url' => $url ];
 
-			return [
+			$project = Projects::concerns( $appData, $row ) === true ? [ 'project' => Projects::standing( $appData, $row ) ] : [];
+
+			return $project + [
 				'uid'            => $row['uid'],
 				'title'          => $row['title'],
 				'description'    => $row['description'],

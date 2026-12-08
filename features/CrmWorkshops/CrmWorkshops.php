@@ -25,6 +25,9 @@ namespace Nino\Modules {
 	 *										message to the people - is a mail of the owner through the outbox of the kernel (Mails, Messages), and a message to 200 people needs a cron job that runs every minute: the status line of the package
 	 *										says when the cron job of the outbox last ran and the tab Workshops of the settings gives the entry of the crontab (Cron).
 	 *
+	 *										The project of an event (Projects) is the files of a workshop in one project of the CRM, made with the one client the settings name (the table workshop_host) and released to the clients of the people at the event; the CRM's own
+	 *										Projects::add(), share() and unshare() do it, a lock of the kernel for each event keeps two presses to one project, and the logbook of the CRM - not the number the event holds - says that the project is the event's.
+	 *
 	 *										init() docks to the core with the places it offers and writes nothing: the database is opened on first use. A package begins with the question whether the core is on.
 	 *
 	 *	@package					Dape/Nino
@@ -59,7 +62,7 @@ namespace Nino\Modules {
 			$package = [ 'package' => self::KEY ];
 
 			\Nino\Modules\Crm\Db::addSchema( $appData, $package + [ 'version' => 2, 'tables' => self::TABLES, 'file' => __DIR__. '/schema.php' ] );
-			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmWorkshops\Api::actions( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) ), $package + [ 'files' => \Nino\Modules\CrmWorkshops\Api::FILE_ACTIONS, 'reads' => [ 'crm-workshops/messages', 'crm-workshops/message', 'crm-workshops/invoices', 'crm-workshops/checkin-list', 'crm-workshops/checkin-lookup', 'crm-workshops/cron' ] ] );
+			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmWorkshops\Api::actions( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) ), $package + [ 'files' => \Nino\Modules\CrmWorkshops\Api::FILE_ACTIONS, 'reads' => [ 'crm-workshops/messages', 'crm-workshops/message', 'crm-workshops/invoices', 'crm-workshops/settings', 'crm-workshops/checkin-list', 'crm-workshops/checkin-lookup', 'crm-workshops/cron' ] ] );
 			// The fixing of the drafts is of crm-documents: the endpoint answers 409 crm_documents_off for it where the package is off. The closing is not: an event with no price is closed without one
 			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmWorkshops\Api::documenting(), $package + [ 'needs' => 'crm-documents' ] );
 			\Nino\Modules\Crm\Logbook::addKinds( $appData, \Nino\Modules\CrmWorkshops\Journal::kinds(), $package );
@@ -68,6 +71,7 @@ namespace Nino\Modules {
 			\Nino\Modules\Crm\Status::add( $appData, $package + [ 'key' => \Nino\Modules\CrmWorkshops\Status::MAIL, 'rank' => 540, 'hint' => true, 'state' => [ \Nino\Modules\CrmWorkshops\Status::class, 'mail' ] ] );
 
 			\Nino\Modules\Crm\Erasure::add( $appData, $package + [ 'key' => \Nino\Modules\CrmWorkshops\Erasure::KEY, 'count' => [ \Nino\Modules\CrmWorkshops\Erasure::class, 'count' ], 'rows' => [ \Nino\Modules\CrmWorkshops\Erasure::class, 'rows' ] ] );
+			\Nino\Modules\Crm\Erasure::add( $appData, $package + [ 'key' => \Nino\Modules\CrmWorkshops\Erasure::HOST, 'count' => [ \Nino\Modules\CrmWorkshops\Erasure::class, 'hosting' ], 'reason' => \Nino\Modules\CrmWorkshops\Erasure::HOST, 'answer' => [ 409, 'the client is the one the projects of the events lie with', 'crm_workshops_project_client' ] ] );
 			\Nino\Modules\Crm\Wipe::add( $appData, $package + [ 'key' => \Nino\Modules\CrmWorkshops\Erasure::KEY, 'count' => true, 'rows_before' => 'clients', 'rows' => [ \Nino\Modules\CrmWorkshops\Erasure::class, 'rowsAll' ] ] );
 
 			\Nino\Modules\Crm\Surface\Texts::add( $appData, __DIR__. '/Surface/text', $package );

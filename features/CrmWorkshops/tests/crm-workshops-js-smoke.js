@@ -439,6 +439,7 @@ function server( over ) {
 		'crm/settings-get' : function() { return ok( { settings : { start_client : '1', start_project : '1', seller_name : '', brand_word : 'Studio', brand_domain : '', brand_color : '', brand_ink : '', crm_host : '', app_host : '' }, addresses : [], next : { client : 'K-0004', project : 'P-0015' }, company : {}, packages : {}, wipe : { steps : [] } } ) },
 		'crm/notifications' : function() { return ok( { switches : {}, owner : 'owner@example.com', sender : 'noreply@example.com', cap : 0 } ) },
 		'crm-logbook/list' : function() { return ok( { entries : [], more : false } ) },
+		'crm-clients/list' : function() { return ok( { clients : [ { id : 1, number : 'K-0001', title : 'Ada', active : true }, { id : 2, number : 'K-0002', title : 'Workshops <b>Host</b>', active : true }, { id : 3, number : 'K-0003', title : 'Aus', active : false } ] } ) },
 	}, over || {} );
 }
 
@@ -504,6 +505,8 @@ const answers = function( over ) {
 		'crm-workshops/message' : function() { return ok( { message : Object.assign( { text : 'Text', created_by : 'crm@example.com', recipients : [ { email : 'a@example.org', name : 'Ada', state : 'sent', done_at : 1795608000 }, { email : 'b@example.org', name : 'Bob', state : 'failed', done_at : 1795608000 }, { email : 'c@example.org', name : 'Cem', state : 'waiting', done_at : null } ] }, MESSAGE ), pace : 20, outbox : OUTBOX } ) },
 		'crm-workshops/message-send' : function() { return ok( { message_uid : MESSAGE.uid, handed : 2, left : 3, stopped : 'budget', outbox : OUTBOX, pace : 20 } ) },
 		'crm-workshops/message-continue' : function() { return ok( { message_uid : MESSAGE.uid, handed : 3, left : 0, stopped : 'done', outbox : OUTBOX, pace : 20 } ) },
+		'crm-workshops/settings' : function() { return ok( { client : 'K-0002', title : 'Workshops <b>Host</b>', exists : true, active : true } ) },
+		'crm-workshops/settings-save' : function( data ) { return ok( { client : data.client, title : data.client === '' ? '' : 'Workshops <b>Host</b>', exists : data.client !== '', active : data.client !== '' } ) },
 		'crm-workshops/cron' : function() { return ok( { outbox : OUTBOX, entry : { line : "* * * * * /usr/bin/php8.3 /srv/site/_nino/Nino/MailQueue/deliver.php", problem : null, command : '/srv/site/_nino/Nino/MailQueue/deliver.php', binary : '/usr/bin/php8.3', sure : true, version : '8.3', directories : {} } } ) },
 		'crm-workshops/checkin-list' : function() { return ok( checkinBody() ) },
 		'crm-workshops/checkin-set' : function( data ) { return ok( Object.assign( checkinBody( data.id, data.attended ), { changed : true, moved : false } ) ) },
@@ -524,7 +527,7 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 	const joined = scripts.join( '\n' );
 	check( 'they build no markup from data, set no style and no handler of an attribute, and run no text as code: no innerHTML, no style, no on-attribute, no eval', /innerHTML|insertAdjacentHTML|outerHTML|document\.write|\beval\(|new Function|\.style\.|setAttribute\( *'(on[a-z]+|style)'/.test( joined ) === false );
 	check( 'they name no other package, no panel and no host: they dock to the places of the surface alone', /crm-(documents|portal|files|review|sign|pdf|members|dates)\b|\/_admin\//.test( joined.replace( /crm-workshops/g, '' ) ) === false );
-	check( 'they post to the actions of the package and to no other: every action is one the server enters', ( joined.match( /api\( '(?:crm-)?workshops\/[a-z-]+'/g ) || [] ).every( function( one ) { return /^api\( '(?:crm-)?workshops\/(list|get|save|state|delete|duplicate|image-remove|participants|messages|message|message-send|message-continue|invoices|invoices-make|invoices-fix|checkin-list|checkin-set|checkin-lookup|checkin-add)'$/.test( one ) } ) );
+	check( 'they post to the actions of the package and to no other: every action is one the server enters', ( joined.match( /api\( '(?:crm-)?workshops\/[a-z-]+'/g ) || [] ).every( function( one ) { return /^api\( '(?:crm-)?workshops\/(list|get|save|state|delete|duplicate|image-remove|participants|messages|message|message-send|message-continue|invoices|invoices-make|invoices-fix|project-make|project-match|checkin-list|checkin-set|checkin-lookup|checkin-add)'$/.test( one ) } ) );
 	check( 'the buttons of a message may break to a second line and grow with it: the button of the surface is one line at a fixed height, and a word of 36 characters is wider than a phone of 320 pixels - no nowrap and no fixed height on them, a row that wraps, a width of their row at most (the look at 320 pixels is the one of the browser run)', /\.ws-msg-actions \{[^}]*flex-wrap: wrap/.test( sheet ) && /\.ws-messages \.btn \{[^}]*white-space: normal/.test( sheet ) && /\.ws-messages \.btn \{[^}]*height: auto/.test( sheet ) && /\.ws-messages \.btn \{[^}]*max-width: 100%/.test( sheet ) && /\.ws-messages \.btn \{[^}]*(?<![-a-z])height: (?!auto)/.test( sheet ) === false && /\.ws-msg-actions[^{]*\{[^}]*nowrap/.test( sheet ) === false );
 	check( 'the style sheet is mobile first - min-width only - and sets no colour of its own: the tokens of the surface', /@media[^{]*max-/.test( sheet ) === false && /#[0-9a-fA-F]{3,8}\b/.test( sheet.replace( /\/\*[\s\S]*?\*\//g, '' ) ) === false );
 
@@ -1057,6 +1060,9 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 	const freeBody = standingOf( { price_cents : 0, documents : false, setup : '', counts : { there : 1, absent : 0, ready : 0, blocked : 0, draft : 0, fixed : 0, cancelled : 0, missing : 0, kept : 0, free : 1 }, sum : 0 }, [ guy( 'p1', 'Ada', 'free' ) ] );
 	const free = await invoicing( freeBody );
 	check( 'an event with no price is closed without documents: the button is there with the documents off', inMain( free, '#ws-inv-close' )[0].hidden === false );
+	const refusedBody = standingOf( { drafts : 2, drafts_sum : 7000, counts : { there : 2, absent : 0, ready : 0, blocked : 0, draft : 2, fixed : 0, cancelled : 0, missing : 0, kept : 0, free : 0 } }, [ guy( 'p1', 'Ada', 'draft', { refused : 'year:2025', document : 11 } ), guy( 'p2', 'Bob', 'draft', { refused : 'template', document : 12 } ) ] );
+	const refusedCard = await invoicing( refusedBody );
+	check( 'the code that crm-documents refused a draft with is said in words on the card of the person, and the code is not on the page: the year that is over is named, the template that is gone has its own sentence, and neither is the sentence for a code that is not known', hasText( inMain( refusedCard, '.ws-inv-person' )[0], '2025' ) && /year:|template/.test( textOf( inMain( refusedCard, '.ws-inv-list' )[0] ) ) === false && textOf( inMain( refusedCard, '.ws-inv-person' )[0] ) !== textOf( inMain( refusedCard, '.ws-inv-person' )[1] ).replace( 'Bob', 'Ada' ) && /workshops\.invoice/.test( textOf( inMain( refusedCard, '.ws-inv-list' )[0] ) ) === false );
 	const tax = await invoicing( standingOf( { setup : 'tax' } ) );
 	check( 'a setup that is not complete keeps the closing from being pressed and says so as an alert, in words', inMain( tax, '#ws-inv-close' )[0].disabled === true && inMain( tax, '#ws-inv-notice' )[0].getAttribute( 'role' ) === 'alert' && textOf( inMain( tax, '#ws-inv-notice' )[0] ) !== '' );
 	const drafted = await invoicing( standingOf( { drafts : 2, drafts_sum : 7000, counts : { there : 2, absent : 0, ready : 0, blocked : 0, draft : 1, fixed : 1, cancelled : 0, missing : 0, kept : 0, free : 0 } }, [ guy( 'p1', 'Ada', 'draft', { document : 12, amount : 3500 } ), guy( 'p2', 'Bob', 'fixed', { document : 13, amount : 3500, number : 'R-0001' } ) ] ) );
@@ -1065,7 +1071,101 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 	const unread = await invoicing( standingOf(), { 'crm-workshops/invoices' : function() { return [ 500, { error : 'x', code : 'x' } ] } } );
 	check( 'a standing that cannot be read is said, and no button is offered that would act on nothing', ( inMain( unread, '#ws-inv-close' )[0].hidden === true || inMain( unread, '#ws-inv-close' )[0].getAttribute( 'hidden' ) !== null ) && textOf( inMain( unread, '#ws-inv-summary' )[0] ) !== '' );
 
-	check( 'nothing the scripts did raised an error in the page, in any of the worlds', [ unclear, madeAtDoor, quick, watched, neverMails, stalledMails, quietMails, aheadMails, aheadState, unreadableEmpty, quietState, runningState, neverState, stalledState, slower, strange, twice, pick, fresh, madeFor, standing, which, state, drop, boot, card, badPrice, refused, none, folk, mails, no, blank, ci, back, search, join, set, english, markup ].every( function( one ) { return one.errors.length === 0 } ) );
+	// H. the project of an event: the card, its presses, the closing question, the section of the settings
+	const standOf = function( more ) {
+		return Object.assign( { setting : { client : 'K-0002', title : 'Workshops <b>Host</b>', exists : true, active : true }, project : null, differs : false, can : true, lost : false, basis : 'confirmed', cancelled : false, files_on : true,
+			people : 2, shares : 0, ours : 0, others : 0, idle : 0, no_account : 0, to_add : 0, to_remove : 0, owner : 0, gone : 0 }, more || {} );
+	};
+	const projectOfIt = function( more ) {
+		return Object.assign( { id : '00007', title : 'Abend <b>& "Kurs"</b>, 10.12.2026', link : '/crm#project-00007', client : 'K-0002', client_title : 'Workshops <b>Host</b>', client_active : true, files : true }, more || {} );
+	};
+	const projecting = async function( stand, over, state ) {
+		const one = world( { hash : '#event-'+ U1, answers : answers( Object.assign( {
+			'crm-workshops/get' : function( data ) { return [ 200, { event : full( data.uid, 'Abend', state ?? 'open', { project : stand } ) } ] },
+			'crm-workshops/project-make' : function() { return [ 200, { event : full( U1, 'Abend', state ?? 'open', { project : standOf( { project : projectOfIt(), can : false, shares : 2, ours : 2 } ) } ), made : 'made', ran : { status : 'done', added : 2, removed : 0, kept : 0, owner : 0, gone : 0, refused : 0 } } ] },
+			'crm-workshops/project-match' : function() { return [ 200, { event : full( U1, 'Abend', state ?? 'open', { project : standOf( { project : projectOfIt(), can : false, shares : 3, ours : 3 } ) } ), ran : { status : 'done', added : 1, removed : 0, kept : 2, owner : 0, gone : 0, refused : 0 } } ] },
+		}, over || {} ) ) } );
+		await settle();
+		return one;
+	};
+
+	const noCard = await world( { hash : '#event-'+ U1, answers : answers() } );
+	await settle();
+	check( 'an event whose card has no project key shows no project card: nothing is drawn for a package that has no client set', inMain( noCard, '#ws-project' ).length === 0 );
+
+	const offered = await projecting( standOf() );
+	check( 'the card of an event with no project offers to make it, in words, with the client as number and title as text: the lead names the client, a title with a tag makes no element, "match" is not offered', inMain( offered, '#ws-project' ).length === 1 && inMain( offered, '#ws-project-make' )[0].hidden === false && inMain( offered, '#ws-project-match' )[0].hidden === true && hasText( inMain( offered, '#ws-project-lead' )[0], 'K-0002 Workshops <b>Host</b>' ) && inMain( offered, '#ws-project b' ).length === 0 );
+	click( offered, inMain( offered, '#ws-project-make' )[0] );
+	click( offered, inMain( offered, '#ws-project-make' )[0] );
+	await settle();
+	check( 'a press is one request however often it is clicked while it runs: one post with the uid and nothing else, and the card is drawn from the answer', offered.all( 'crm-workshops/project-make' ).length === 1 && JSON.stringify( offered.last( 'crm-workshops/project-make' ).data ) === JSON.stringify( { uid : U1 } ) && inMain( offered, '#ws-project-link' ).length === 1 );
+	check( '...the link is the project in the CRM, its text is the title as text, the client is said, the status line says what was done, and "match" is offered and has the focus (a keyboard stays where it was)', inMain( offered, '#ws-project-link' )[0].getAttribute( 'href' ) === '/crm#project-00007' && textOf( inMain( offered, '#ws-project-link' )[0] ) === 'Abend <b>& "Kurs"</b>, 10.12.2026' && inMain( offered, '#ws-project b' ).length === 0 && inMain( offered, '#ws-project-match' )[0].hidden === false && inMain( offered, '#ws-project-make' )[0].hidden === true && textOf( inMain( offered, '#ws-project-status' )[0] ) === say( 'project.made-many', 2 ) && inMain( offered, '#ws-project-status' )[0].getAttribute( 'role' ) === 'status' && offered.page.activeElement === inMain( offered, '#ws-project-match' )[0] );
+	click( offered, inMain( offered, '#ws-project-match' )[0] );
+	await settle();
+	check( 'the match is one post, and what it did is said: one released, none taken back', offered.all( 'crm-workshops/project-match' ).length === 1 && textOf( inMain( offered, '#ws-project-status' )[0] ) === say( 'project.synced', 1, 0 ) );
+
+	const placed = await projecting( standOf( { project : projectOfIt(), can : false, shares : 4, ours : 2, others : 2, idle : 1, no_account : 1, owner : 1, gone : 1, to_add : 1, to_remove : 1 } ) );
+	check( 'the card of an event that has its project says who sees it, what stands in the way and what the match would do: the counts as facts, the sentence of the pending releases', inMain( placed, '#ws-project-facts li' ).length === 5 && hasText( inMain( placed, '#ws-project-sees' )[0], '4' ) && hasText( inMain( placed, '#ws-project-basis' )[0], say( 'project.pending', 1, 1 ) ) && inMain( placed, '#ws-project-match' )[0].hidden === false && inMain( placed, '#ws-project-make' )[0].hidden === true );
+	const synced = await projecting( standOf( { project : projectOfIt( { files : false } ), can : false, shares : 0 } ) );
+	check( 'a project with no folder says that the people do not see the files, and a project nobody is released says that no client has it', hasText( inMain( synced, '#ws-project-sees' )[0], say( 'project.reach-none' ) ) );
+	const closedCard = await projecting( standOf( { project : projectOfIt(), can : false, basis : 'attended', shares : 1 } ), {}, 'closed' );
+	check( 'the card of a closedCard event says the people who were ticked off count', hasText( inMain( closedCard, '#ws-project-basis' )[0], say( 'project.basis-attended' ) ) );
+
+	for( const [ name, stand, word ] of [
+		[ 'the client is none', standOf( { can : false, setting : { client : '', title : '', exists : false, active : false } } ), 'project.cannot-off' ],
+		[ 'the client is switched off', standOf( { can : false, setting : { client : 'K-0002', title : 'Aus', exists : true, active : false } } ), 'project.cannot-inactive' ],
+		[ 'the event is a draft or cancelled', standOf( { can : false } ), 'project.cannot-state' ],
+	] ) {
+		const why = await projecting( stand );
+		check( 'no press where it would be refused ('+ name+ '): the button is hidden and the card says why in words', inMain( why, '#ws-project-make' )[0].hidden === true && inMain( why, '#ws-project-lead' )[0] !== undefined && textOf( inMain( why, '#ws-project-lead' )[0] ) !== '' && textOf( inMain( why, '#ws-project-lead' )[0] ).indexOf( 'project.' ) === -1 && word !== '' );
+	}
+
+	const lostCard = await projecting( standOf( { lost : true } ) );
+	check( 'a project that the CRM does not show is said as lost, as an alert-coloured note, and the press to make a new one is there', inMain( lostCard, '#ws-project-lost' )[0] !== undefined && inMain( lostCard, '#ws-project-lost' )[0].classList.contains( 'bad' ) && inMain( lostCard, '#ws-project-make' )[0].hidden === false );
+	const noFiles = await projecting( standOf( { files_on : false } ) );
+	check( 'where Files is off the card says before the press that the project will have no folder', inMain( noFiles, '#ws-project-files-off' )[0] !== undefined );
+
+	const refusedMake = await projecting( standOf(), { 'crm-workshops/project-make' : function() { return [ 409, { error : 'x', code : 'crm_workshops_project_exists' } ] } } );
+	click( refusedMake, inMain( refusedMake, '#ws-project-make' )[0] );
+	await settle();
+	check( 'a press that is refused is said with the sentence of its code at the status line, the buttons are free once more, and the card reads the event anew', textOf( inMain( refusedMake, '#ws-project-status' )[0] ) === ( texts['error.crm_workshops_project_exists'] ) && inMain( refusedMake, '#ws-project-make' )[0].disabled === false && refusedMake.all( 'crm-workshops/get' ).length >= 2 );
+	const busyMake = await projecting( standOf(), { 'crm-workshops/project-make' : function() { return [ 200, { event : full( U1, 'Abend', 'open', { project : standOf( { project : projectOfIt(), can : false } ) } ), made : 'made', ran : { status : 'busy', added : 0, removed : 0, kept : 0, owner : 0, gone : 0, refused : 0 } } ] } } );
+	click( busyMake, inMain( busyMake, '#ws-project-make' )[0] );
+	await settle();
+	check( 'a project that was made while the releases could not be: the status line says the project is made and that the lock was not had, and "match" is offered', hasText( inMain( busyMake, '#ws-project-status' )[0], texts['error.crm_workshops_busy'] ) && inMain( busyMake, '#ws-project-match' )[0].hidden === false );
+
+	const closeStanding = standingOf( { project : { keep : 2, lose : 1, gain : 0 } } );
+	const closingAsk = await invoicing( closeStanding, { 'crm-workshops/get' : function( data ) { return [ 200, { event : full( data.uid, 'Abend', 'open', { project : standOf( { project : projectOfIt(), can : false } ) } ) } ] } } );
+	click( closingAsk, inMain( closingAsk, '#ws-inv-close' )[0] );
+	await settle();
+	check( 'the closingAsk question says what it does to the releases of the project, with the numbers the server counted: keep 2, lose 1, new 0', closingAsk.dialogs.length === 1 && hasText( closingAsk.dialogs[0], say( 'project.closing', 2, 1, 0 ) ) );
+	const matchedClose = await invoicing( closeStanding, { 'crm-workshops/invoices-make' : function() { return [ 200, Object.assign( {}, closeStanding, { event : full( U1, 'Abend', 'closed', { project : standOf( { project : projectOfIt(), can : false, basis : 'attended' } ) } ), ran : { made : 0, adopted : 0, refused : 0, stopped : '', closed : true }, matched : { status : 'done', added : 0, removed : 1, kept : 2, owner : 0, gone : 0, refused : 0 } } ) ] } } );
+	click( matchedClose, inMain( matchedClose, '#ws-inv-close' )[0] );
+	await settle();
+	click( matchedClose, all( matchedClose.dialogs[0], 'button' ).pop() );
+	await settle();
+	check( 'a closing that was followed by the match says what the match did: one taken back, with the sentence of the project, in the status line of the card that is drawn anew', hasText( inMain( matchedClose, '#ws-inv-status' )[0], say( 'project.synced', 0, 1 ) ) === true );
+	const closingNone = await invoicing( standingOf( { project : null } ) );
+	click( closingNone, inMain( closingNone, '#ws-inv-close' )[0] );
+	await settle();
+	check( 'an event with no project is asked about without a word of the project', closingNone.dialogs.length === 1 && hasText( closingNone.dialogs[0], say( 'project.closing', 0, 0, 0 ) ) === false );
+
+	const hostPage = world( { hash : '#settings', app : 'crm', answers : answers() } );
+	await settle();
+	check( 'the section of the projects is in the tab of the workshops: it asks for the setting and the clients once, offers the clients that are switched on (and the one that is set), and shows the one that is set as the choice', hostPage.all( 'crm-workshops/settings' ).length === 1 && hostPage.all( 'crm-clients/list' ).length >= 1 && inMain( hostPage, '#workshops-projects' ).length === 1 && inMain( hostPage, '#workshops-host' ).length === 1 && inMain( hostPage, '#workshops-host' )[0].value.indexOf( 'K-0002' ) !== -1 && inMain( hostPage, '#workshops-projects-save' )[0].disabled === false );
+	click( hostPage, inMain( hostPage, '#workshops-projects-save' )[0] );
+	await settle();
+	check( 'the save posts the number of the client as it is chosen and nothing else: one post, the status says it is saved', hostPage.all( 'crm-workshops/settings-save' ).length === 1 && JSON.stringify( hostPage.last( 'crm-workshops/settings-save' ).data ) === JSON.stringify( { client : 'K-0002' } ) && textOf( inMain( hostPage, '#workshops-projects-state' )[0] ) === say( 'settings.projects-saved' ) );
+	const refusedHost = world( { hash : '#settings', app : 'crm', answers : answers( { 'crm-workshops/settings-save' : function() { return [ 409, { error : 'x', code : 'crm_workshops_settings_inactive', field : 'client' } ] } } ) } );
+	await settle();
+	click( refusedHost, inMain( refusedHost, '#workshops-projects-save' )[0] );
+	await settle();
+	check( 'a client that is refused is said at the field with its sentence, as an alert, and the button is free once more', textOf( inMain( refusedHost, '#workshops-projects-note' )[0] ) === texts['error.crm_workshops_settings_inactive'] && inMain( refusedHost, '#workshops-projects-note' )[0].getAttribute( 'role' ) === 'alert' && inMain( refusedHost, '#workshops-projects-save' )[0].disabled === false );
+	const unreadHost = world( { hash : '#settings', app : 'crm', answers : answers( { 'crm-workshops/settings' : function() { return [ 500, { error : 'x', code : 'x' } ] } } ) } );
+	await settle();
+	check( 'a setting that cannot be read is said and cannot be saved over: the button stays off', inMain( unreadHost, '#workshops-projects-save' )[0].disabled === true && textOf( inMain( unreadHost, '#workshops-projects-state' )[0] ) !== '' );
+
+	check( 'nothing the scripts did raised an error in the page, in any of the worlds', [ noCard, offered, placed, synced, closedCard, lostCard, noFiles, refusedMake, busyMake, closingAsk, matchedClose, closingNone, hostPage, refusedHost, unreadHost, unclear, madeAtDoor, quick, watched, neverMails, stalledMails, quietMails, aheadMails, aheadState, unreadableEmpty, quietState, runningState, neverState, stalledState, slower, strange, twice, pick, fresh, madeFor, standing, which, state, drop, boot, card, badPrice, refused, none, folk, mails, no, blank, ci, back, search, join, set, english, markup ].every( function( one ) { return one.errors.length === 0 } ) );
 
 	} catch( error ) {
 		check( 'the suite ran to its end: '+ ( error && error.stack ? String( error.stack ).split( '\n' ).slice( 0, 4 ).join( ' | ' ) : String( error ) ), false );

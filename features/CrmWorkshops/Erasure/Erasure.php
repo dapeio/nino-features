@@ -13,6 +13,8 @@ namespace Nino\Modules\CrmWorkshops {
 	 *						takes a mail back (a wish to the kernel). It is delivered at the next run of the outbox, or it expires there - for a mail that cannot be delivered after the last try, after two days at the most. Of a
 	 *						message that was not handed over entirely, nothing more is handed to a person that is gone: its row went with the registration, and the next row the hand-over reads is the next person's. A deletion that commits between the choice of a row and the hand-over of its mail leaves that one mail in the outbox - the order is handed over, then deleted - and no line of the logbook of a client that is gone.
 	 *
+	 *						The client the projects of the events lie with is no client to delete while the settings name it (409 crm_workshops_project_client): the owner chooses another or none first. The test phase takes the row of the host and the names of the projects away before the clients; the projects themselves are the core's and go with the clients.
+	 *
 	 *						Where the package is off or gone, its rows are there: the core keeps the deletion and the test phase from going on (crm_package_off), and says so.
 	 *
 	 *	@package						Dape/Nino
@@ -21,6 +23,9 @@ namespace Nino\Modules\CrmWorkshops {
 
 		/**	The key of the step of the deletion and of the test phase: the name of its count	*/
 		public const string KEY = 'workshops';
+
+		/**	The key of the hold of the client the projects of the events lie with: the name of its count and its reason	*/
+		public const string HOST = 'workshopshost';
 
 		/**
 		 *	How many registrations the client has, in every state
@@ -59,7 +64,24 @@ namespace Nino\Modules\CrmWorkshops {
 		 */
 		public static function rowsAll( array &$appData, callable $run ): int {
 
+			// The projects the events name are the test phase's to delete with the clients: the events forget them and the host row goes, before the clients do (the key of the file would refuse their deletion)
+			$run( 'UPDATE workshop_events SET project = NULL WHERE project IS NOT NULL' );
+			$run( 'DELETE FROM workshop_host' );
+
 			return Registrations::eraseAll( $run );
+		}
+
+		/**
+		 *	Whether the client is the one the projects of the events lie with: 1 where it is, else 0
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$client				id, number and email
+		 *
+		 *	@return 	int
+		 */
+		public static function hosting( array &$appData, array $client ): int {
+
+			return Projects::hosts( $appData, (int) $client['id'] ) === true ? 1 : 0;
 		}
 	}
 }

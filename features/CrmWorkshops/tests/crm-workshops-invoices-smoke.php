@@ -744,6 +744,60 @@ check( '...the standing counts the person among the kept, not among the people w
 $untick = wsBody( $where, $crm, 'crm-workshops/checkin-set', [ 'uid' => $uid, 'id' => $people[1], 'attended' => false ], [ 'set' => wsClock( '2026-12-10T22:00' ) ] );
 check( '...a tick taken back after the invoice is fixed says fixed; and a tick taken back where there is no draft says nothing', ( $untick['invoice'] ?? null ) === 'fixed' && ( wsBody( $where, $crm, 'crm-workshops/checkin-set', [ 'uid' => $paid, 'id' => $paidPeople[0], 'attended' => true ], [ 'set' => $late ] )['invoice'] ?? 'x' ) === '' );
 
+echo "The fixing: the year, the code of a refusal, the closing once, the tick, the package off\n";
+
+$docOf = static fn( string $where, string $reg ): int => (int) wsRows( $where, 'SELECT document_id FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $reg ] )[0]['document_id'];
+$stateOf = static fn( string $where, int $id ): string => (string) wsRows( $where, 'SELECT state FROM documents WHERE id = :id', [ 'id' => $id ] )[0]['state'];
+[ $uid, $people ] = wsDay( $where, $crm, 3500, 3, 'Festschreiben', 'fx' );
+wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $uid, 'ids' => $people ], [ 'set' => $late ] );
+$docs = array_map( static fn( string $reg ): int => $docOf( $GLOBALS['where'], $reg ), $people );
+wsExec( $where, "UPDATE documents SET date = '2025-12-01' WHERE id = :id", [ 'id' => $docs[0] ] );
+wsExec( $where, "UPDATE documents SET template_key = '' WHERE id = :id", [ 'id' => $docs[1] ] );
+$fixRun = wsBody( $where, $crm, 'crm-workshops/invoices-fix', [ 'uid' => $uid, 'ids' => $people ], [ 'set' => $late ] );
+$byId = array_column( $fixRun['people'], null, 'id' );
+check( 'fixing never names the year of the document as the closed year: a draft dated in a year that is over stays a draft with the code year:2025, the registration and the standing say so, and the two others are not held up by it', $fixRun['ran']['fixed'] === 1 && $fixRun['ran']['refused'] === 2 && $stateOf( $where, $docs[0] ) === 'draft' && $stateOf( $where, $docs[2] ) !== 'draft' && wsRows( $where, 'SELECT document_refused FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $people[0] ] )[0]['document_refused'] === 'year:2025' && $byId[$people[0]]['refused'] === 'year:2025' && $byId[$people[0]]['stand'] === 'draft' && $byId[$people[2]]['stand'] === 'fixed' );
+check( 'a draft that crm-documents refuses for another cause keeps its code where the registration and the card can read it: the template that is gone is the code template, the draft stays, and the code is the one of the refusal and no other', $stateOf( $where, $docs[1] ) === 'draft' && wsRows( $where, 'SELECT document_refused FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $people[1] ] )[0]['document_refused'] === 'template' && $byId[$people[1]]['refused'] === 'template' && $fixRun['counts']['draft'] === 2 );
+
+// The closing is made once: the two processes that find nobody lacking a draft move the state from open once, and one of them says it closed the event
+$closedOnce = [];
+
+for( $round = 0; $round < 3; $round++ ) {
+	[ $uid, $people ] = wsDay( $where, $crm, 3500, 2, 'Einmal '. $round, 'on'. $round );
+	wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $uid, 'ids' => $people ], [ 'set' => $late ] );
+	wsExec( $where, "UPDATE workshop_events SET state = 'open' WHERE uid = :uid", [ 'uid' => $uid ] );
+	$ran = wsRace( [ 0 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "first", time(), null ) );', 1 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "second", time(), null ) );' ], [ 'where' => $where, 'uid' => $uid ] );
+	$closedOnce[] = [ ( $ran[0]['closed'] === true ? 1 : 0 ) + ( $ran[1]['closed'] === true ? 1 : 0 ), wsRows( $where, 'SELECT state FROM workshop_events WHERE uid = :uid', [ 'uid' => $uid ] )[0]['state'], (int) wsRows( $where, "SELECT COUNT(*) AS n FROM documents WHERE draft_mark IN ( SELECT 'crm-workshops:'|| uid FROM workshop_registrations WHERE event_id = ( SELECT id FROM workshop_events WHERE uid = :uid ) )", [ 'uid' => $uid ] )[0]['n'] ];
+}
+
+check( 'two processes that close the same event at the same moment close it once, in each of three rounds: exactly one of them says it closed the event, the state is closed, and the drafts are two, no more', array_unique( array_map( 'json_encode', $closedOnce ) ) === [ '[1,"closed",2]' ] );
+
+// The look at the person inside the making is its own: the tick taken back after the list was read leaves the person with no draft
+[ $uid, $people ] = wsDay( $where, $crm, 3500, 2, 'Haken', 'hk' );
+wsBody( $where, $crm, 'crm-workshops/checkin-set', [ 'uid' => $uid, 'id' => $people[0], 'attended' => false ], [ 'set' => $late ] );
+$one = new \ReflectionMethod( \Nino\Modules\CrmWorkshops\Invoices::class, 'one' );
+$aOne = wsRequest( $where, null, $late );
+$eOne = \Nino\Modules\CrmWorkshops\Store::get( $aOne, $uid );
+$untickedOutcome = $one->invokeArgs( null, [ &$aOne, $eOne, $people[0], 'x', time() ] );
+$tickedOutcome = $one->invokeArgs( null, [ &$aOne, $eOne, $people[1], 'x', time() ] );
+\Nino\Modules\Crm\Db::close( $aOne );
+check( 'the making of one draft looks at the tick itself, without the list that was read before: a person whose tick was taken back is gone - no document under the mark, no id in the registration - and the person whose tick stands is made one in the same way', $untickedOutcome === 'gone' && (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM documents WHERE draft_mark = :mark', [ 'mark' => 'crm-workshops:'. $people[0] ] )[0]['n'] === 0 && wsRows( $where, 'SELECT document_id FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $people[0] ] )[0]['document_id'] === null && $tickedOutcome === 'made' && (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM documents WHERE draft_mark = :mark', [ 'mark' => 'crm-workshops:'. $people[1] ] )[0]['n'] === 1 );
+
+// The package off after drafts were made: the registrations name documents and nothing of them is read
+[ $whereG, $sessionsG ] = wsSeller( 'offdrafts' );
+$crmG = $sessionsG['crm@example.org'];
+[ $uidG, $peopleG ] = wsDay( $whereG, $crmG, 3500, 2, 'Weg', 'gone' );
+wsAnswer( $whereG, $crmG, 'crm-workshops/invoices-make', [ 'uid' => $uidG, 'ids' => $peopleG ], [ 'set' => $late ] );
+$aG = wsRequest( $whereG );
+$offG = \Nino\Features::deactivate( $aG, 'crm-documents' );
+$namedG = (int) wsRows( $whereG, 'SELECT COUNT(*) AS n FROM workshop_registrations WHERE document_id IS NOT NULL' )[0]['n'];
+$readG = wsPost( $whereG, $crmG, 'crm-workshops/invoices', [ 'uid' => $uidG ], [ 'set' => $late ] );
+$cardG = wsPost( $whereG, $crmG, 'crm-workshops/get', [ 'uid' => $uidG ], [ 'set' => $late ] );
+$aRead = wsRequest( $whereG );
+$foundG = \Nino\Modules\CrmWorkshops\Invoices::documents( $aRead, array_map( static fn( string $reg ): int => (int) wsRows( $GLOBALS['whereG'], 'SELECT document_id FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $reg ] )[0]['document_id'], $peopleG ) );
+\Nino\Modules\Crm\Db::close( $aRead );
+check( 'the package crm-documents off where the registrations name drafts: the standing and the card are the 200, no person has a state, a number, an amount or a document, the documents are not read at all, and the registrations still name them', $offG === true && $namedG === 2 && $readG[0] === 200 && $cardG[0] === 200 && $readG[1]['documents'] === false && array_unique( array_column( $readG[1]['people'], 'stand' ) ) === [ '' ] && array_sum( array_column( $readG[1]['people'], 'document' ) ) === 0 && array_unique( array_column( $readG[1]['people'], 'number' ) ) === [ '' ] && $readG[1]['counts']['draft'] === 0 && $foundG === [] );
+check( '...and the drafts of the package off are no warning or notice of PHP', ninoWarnings() === [] );
+
 echo "Without crm-documents, without the template, without the seller\n";
 
 [ $whereOff, $sessionsOff ] = wsSeller( 'off' );

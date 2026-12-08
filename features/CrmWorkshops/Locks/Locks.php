@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Nino\Modules\CrmWorkshops {
 
 	/**
-	 *	Locks		The locks of the kernel that make a step of the package alone for what it is about: the address of a person (find or make the client, write the row) and a message (hand a row over, let go of the
+	 *	Locks		The locks of the kernel that make a step of the package alone for what it is about: the address of a person (find or make the client, write the row), an event (make its project, match the releases of it) and a message (hand a row over, let go of the
 	 *						rest). A lock is a file below /data/.locks that the kernel makes and never takes away, so the package holds a fixed number of them - STRIPES for each family, chosen by the first two hex digits of a
 	 *						hash of what the step is about - and none for a person or a message: nothing is left on the disk that says whether an address was ever signed up, and nothing grows. Two things that share a stripe
 	 *						wait for each other, which costs a moment and nothing else. A lock is waited for at most LIMIT seconds (a test sets the limit with LIMIT_KEY): after that the step is busy and nothing was
@@ -31,7 +31,7 @@ namespace Nino\Modules\CrmWorkshops {
 		/**
 		 *	The virtual path of the lock of a thing
 		 *
-		 *	@param		string		$family				person or message
+		 *	@param		string		$family				person, event or message
 		 *	@param		string		$thing				What the step is about, as it is compared
 		 *
 		 *	@return 	string

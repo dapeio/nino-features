@@ -284,3 +284,22 @@
 @media (pointer: coarse) {
 	.ws-invoices .btn { height: 44px; min-height: 44px }
 	.ws-inv-link { min-height: 44px }
+}
+.ws-project { margin-top: 12px }
+.ws-project .ws-h { color: var(--fg-2) }
+.ws-project .state-note { margin: 0 0 8px; overflow-wrap: anywhere }
+.ws-project-note.bad { color: var(--bad) }
+.ws-project-title { margin: 0 0 8px; font-weight: 600; overflow-wrap: anywhere }
+.ws-project-link { color: var(--accent); display: inline-flex; align-items: center; min-height: 32px }
+.ws-project-sees { margin: 0 0 6px; overflow-wrap: anywhere }
+.ws-project-facts { margin: 0 0 8px; padding-left: 18px; color: var(--fg-2); overflow-wrap: anywhere }
+.ws-project-facts:empty { display: none }
+.ws-project-bar { margin-top: 4px }
+.ws-project-bar .btn[hidden], .ws-project .btn[hidden] { display: none }
+.ws-project .btn { height: 32px }
+.ws-project-status { min-height: 1.4em; margin: 10px 0 0; color: var(--fg) }
+@media (pointer: coarse) {
+	.ws-project .btn { height: 44px; min-height: 44px }
+	.ws-project-link { min-height: 44px }
+}
+.ws-settings-projects .field select, .ws-settings-projects .field input { max-width: 100% }

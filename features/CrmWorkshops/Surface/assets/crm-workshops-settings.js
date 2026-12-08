@@ -126,4 +126,82 @@
 		return lines;
 	} } );
 
+	/**
+	 *	The client the projects of the events lie with: one choice of the clients of the CRM, or none. A client that is switched off is not offered (the one that is set stays in the list, with its state said). The choice is kept
+	 *	with the press of "Save", and the server's answer is the last word: a client that was deleted or switched off meanwhile is refused there, and said at the field
+	 */
+	crm.settings.addSection( { key : 'workshops-projects', tab : 'workshops', word : function( page ) { return page.t( 'workshops.settings.projects' ) }, rank : 20, build : function( page ) {
+
+		const t = function( key, ...params ) { return page.t( 'workshops.'+ key, ...params ) };
+		const state = page.el( 'p', { class : 'state-note', id : 'workshops-projects-state', role : 'status', text : t( 'settings.projects-loading' ) } );
+		const note = page.el( 'p', { class : 'state-note bad', id : 'workshops-projects-note', role : 'alert' } );
+		const save = page.el( 'button', { type : 'button', class : 'btn primary', id : 'workshops-projects-save', text : t( 'settings.projects-save' ), disabled : true } );
+		const slot = page.el( 'div', { class : 'field', id : 'workshops-projects-slot' } );
+		const box = page.el( 'div', { class : 'card pad gap ws-settings-projects', id : 'workshops-projects' },
+			page.el( 'h3', { text : t( 'settings.projects' ) } ),
+			page.el( 'p', { class : 'state-note', text : t( 'settings.projects-lead' ) } ),
+			state,
+			slot,
+			note,
+			page.el( 'div', { class : 'actions' }, save )
+		);
+		let picker = null;
+		let busy = false;
+
+		const say = function( text, bad ) {
+
+			state.textContent = text;
+			state.classList.toggle( 'bad', bad === true );
+		};
+
+		Promise.all( [ page.call( 'crm-workshops/settings', {}, 'workshops.settings.projects-error' ), page.call( 'crm-clients/list', {}, 'workshops.settings.projects-error' ) ] ).then( function( answers ) {
+
+			if( page.alive() === false )
+				return;
+
+			if( answers[0].ok !== true || answers[1].ok !== true || Array.isArray( answers[1].body.clients ) === false ) {
+				say( t( 'settings.projects-error' ), true );
+				return;
+			}
+
+			const setting = answers[0].body;
+			const clients = answers[1].body.clients.filter( function( one ) { return one.active === true || one.number === setting.client } );
+
+			picker = page.clientField( { id : 'workshops-host', label : t( 'settings.projects-client' ), placeholder : t( 'settings.projects-choose' ), empty : t( 'settings.projects-none' ) }, clients, setting.client );
+			slot.appendChild( page.el( 'label', { for : 'workshops-host' }, page.el( 'span', { text : t( 'settings.projects-client' ) } ) ) );
+			slot.appendChild( picker.node );
+			save.disabled = false;
+			say( clients.length === 0 ? t( 'settings.projects-nobody' ) : ( setting.client === '' ? t( 'settings.projects-cleared' ) : ( setting.active === false ? t( 'settings.projects-inactive' ) : '' ) ), setting.client !== '' && setting.active === false );
+		} );
+
+		save.addEventListener( 'click', function() {
+
+			if( busy === true || picker === null )
+				return;
+
+			busy = true;
+			save.disabled = true;
+			note.textContent = '';
+
+			page.call( 'crm-workshops/settings-save', { client : picker.value() }, 'workshops.settings.projects-error' ).then( function( answer ) {
+
+				busy = false;
+				save.disabled = false;
+
+				if( page.alive() === false )
+					return;
+
+				if( answer.ok !== true ) {
+					note.textContent = page.errorText( answer, 'workshops.settings.projects-error' );
+					picker.focus();
+					return;
+				}
+
+				say( answer.body.client === '' ? t( 'settings.projects-cleared' ) : t( 'settings.projects-saved' ), false );
+			} );
+		} );
+
+		return box;
+	} } );
+
 } )( window );
