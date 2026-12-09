@@ -93,8 +93,20 @@ function world() {
 	const panes = {};
 	const known = h.doc.getElementById;
 
+	// The pane of the workbench: the head with the title - the strip of the areas is put beside it - and the mount of the panel
+	const pane = element('div');
+	const head = element('div');
+	const title = element('h1');
+
+	pane.setAttribute( 'data-panel', 'theme-lab' );
+	head.className = 'admin-panel-head';
+	title.className = 'admin-panel-title';
+	title.textContent = 'Theme lab';
+	head.appendChild( title );
+	pane.appendChild( head );
 	mount.id = 'theme-lab-list';
-	h.page.appendChild( mount );
+	pane.appendChild( mount );
+	h.page.appendChild( pane );
 	h.doc.getElementById = function( id ) { return /^admin-(content|tab)-/.test( id ) === true ? ( panes[id] = panes[id] ?? element('div') ) : known( id ) };
 
 	h.Nino.content.getText = function( key ) {
@@ -129,7 +141,7 @@ function world() {
 	load( themeRelative, h.context );
 
 	const w = {
-		h : h, mount : mount, requests : requests,
+		h : h, mount : mount, head : head, requests : requests,
 		answer : function( status, body ) {
 			const request = requests.shift();
 			request.callback( { status : status, responseJSON : body } );
@@ -179,25 +191,54 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const model = lab.model;
 
 	check( 'the panel is drawn from the answer of the API: the screen holds it with its stamp', model.state.data !== null && model.state.stamp === 'stamp-1' && model.state.view !== null );
-	check( 'the context bar has the name of the working theme and its key', text( w.mount ).indexOf( 'Nino' ) !== -1 && text( w.mount ).indexOf( 'nino' ) !== -1 );
-	const strip = findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-areas-') === 0 } );
+	check( 'the top of the lab has no context bar: the screen starts with the surface', findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-contextbar') !== -1 } ).length === 0 && model.state.view.context === null && model.state.view.row === null );
+	check( 'the key of the working theme stands in the area Details, over the field of its name', text( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'details' } )[0] ).indexOf( w.h.ui.format( T('details/key'), 'nino' ) ) === 0 );
+	const strip = findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-areas-') === 0 } );
 
 	check( 'the areas are tabs: page, components, blocks, CSS and details, each with its renderer, the blocks between the components and the CSS', strip.length === 5 && text( w.mount ).indexOf( T('area/page/empty') ) === -1 && lab.areas.length === 5 && lab.areas.map( function( area ) { return area.key } ).join() === 'page,components,blocks,css,details' && lab.areas.every( function( area ) { return typeof area.render === 'function' } ) );
 	check( 'the tabs are the words of the areas', strip.map( function( tab ) { return tab.textContent.trim() } ).join() === [ 'Page', 'Components', 'Blocks', 'Theme CSS', 'Details' ].join() );
 
-	// The strip of the areas stands over the whole width, between the context bar and the surface - not in the column of the settings
+	// The strip of the areas stands in the head of the pane, beside the title - not in the column of the settings
 	const level = model.state.view.level;
 	const within = function( node, test ) { for( let up = node; up !== null && up !== undefined; up = up.parentNode ) { if( test( up ) === true ) return true } return false };
 	const classed = function( name ) { return function( node ) { return node.className !== undefined && String( node.className ).split(' ').indexOf( name ) !== -1 } };
 
-	check( 'the strip of the areas is not in the column of the settings but in a row of the level between the context bar and the surface', within( strip[0], classed('theme-lab-settings') ) === false && within( strip[0], classed('theme-lab-areas') ) === true
-		&& level.children.map( function( child ) { return String( child.className ).split(' ')[0] } ).slice( 0, 3 ).join() === 'nino-admin-contextbar,theme-lab-areas,nino-admin-split' );
-	check( 'Save as theme and Download as file are not in the context bar', findAll( findAll( w.mount, classed('nino-admin-contextbar') )[0], function( n ) { return n.id === 'theme-lab-keep' || n.id === 'theme-lab-file' } ).length === 0 );
+	check( 'the strip of the areas is not in the column of the settings but in the head of the pane, behind the title and in the class of the head\'s strip; the level holds the surface and the bar of the draft',
+		within( strip[0], classed('theme-lab-settings') ) === false && within( strip[0], classed('admin-panel-head') ) === true && within( strip[0], classed('theme-lab-level') ) === false
+		&& w.head.children.map( function( child ) { return String( child.className ).split(' ')[0] } ).join() === 'admin-panel-title,nino-admin-tabs'
+		&& String( w.head.children[1].className ).split(' ').indexOf('admin-panel-tabs') !== -1
+		&& level.children.map( function( child ) { return String( child.className ).split(' ')[0] } ).slice( 0, 1 ).join() === 'nino-admin-split' );
+	const reloads = findAll( level, function( n ) { return n.tagName === 'BUTTON' && ( n.textContent === '⟳' || String( n.className ).indexOf('nino-admin-previewtools-reload') !== -1 ) } );
+
+	check( 'the tools of the preview - the page it shows and its width - stand in the bar over the preview, beside its title',
+		model.state.view.split.tools !== null && within( model.state.view.tools.el, classed('nino-admin-split-bar') ) === true && within( model.state.view.tools.el, classed('nino-admin-split-tools') ) === true
+		&& findAll( model.state.view.tools.el, function( n ) { return n.tagName === 'SELECT' } ).length === 1 );
+	check( 'exactly one button loads the preview once more: the one of the bar over the preview, not one among the tools', reloads.length === 1 && within( reloads[0], classed('nino-admin-split-bar') ) === true && within( reloads[0], classed('nino-admin-previewtools') ) === false );
+
+	// The button sends the draft once more, once - a token that has run out holds no page - and the page the answer names is loaded without a second request
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+	w.requests.length = 0;
+	fire( reloads[0], 'click' );
+	w.rest();
+	check( 'a press on it sends the draft with the token the screen holds, and it is one request', w.requests.length === 1 && w.requests[0].action === 'theme-lab/preview' && w.requests[0].payload.token === 'tok1' );
+	w.answer( 200, { token : 'tok2', query : 'nino-preview=tok2', ttl : 900 } );
+	check( '...the page of the answer is loaded in the frame, and loading it asks for nothing more', w.requests.length === 0 && String( model.state.view.split.frame.attributes.src ?? model.state.view.split.frame.src ).indexOf('tok2') !== -1 );
 	check( 'the bar of the surface is there with Save, and there is nothing to save', model.state.view.bar.save.hidden === false && model.isDirty() === false );
 	check( 'the preview is a frame in the split', model.state.view.split.frame !== null && model.state.view.split.frame !== undefined );
 	check( 'the first page is the start page', model.state.page === 'page:/' );
 	check( 'the pages and the demos are what the preview may show', JSON.stringify( model.shows( ANSWER() ).map( function( e ) { return e.value } ) ) === JSON.stringify( [ 'page:/', 'page:/contact', 'demo:hero' ] ) );
 	check( 'a page with no title is its path, one with a title has both; a demo is said with its label', model.shows( ANSWER() )[1].label === '/contact' && model.shows( ANSWER() )[0].label === 'Home (/)' && model.shows( ANSWER() )[2].label === w.h.ui.format( T('preview/demo'), 'Hero' ) );
+}
+
+{
+	// A site that is no theme site, read after the lab was drawn: the strip of the areas leaves the head, and the sentence stands
+	const w = world();
+
+	w.open();
+	w.h.admin['theme-lab'].model.state.panel.reload();
+	w.reply( 'theme-lab/list', 200, ANSWER( { website : false } ) );
+	check( 'a lab read anew for a site with no theme has no strip of areas in the head, and says so', findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 0 && text( w.mount ).indexOf( T('no-theme') ) !== -1 );
 }
 
 // --- B. the address ------------------------------------------------------------------------------------------------------------
@@ -446,7 +487,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 
 	const model = w.h.admin['theme-lab'].model;
 	const view = model.state.view;
-	const tab = function( key ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-areas-'+ key } )[0] };
+	const tab = function( key ) { return findAll( w.head, function( n ) { return n.id === 'theme-lab-areas-'+ key } )[0] };
 	const whole = function() { return view.level.dataset.whole === 'true' };
 
 	check( 'the area Page stands beside the preview: the level has no mark of the whole width, and the settings column is the wide one', whole() === false && view.split.el.className.indexOf('nino-admin-split--settings-wide') !== -1 );
@@ -1211,7 +1252,7 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 }
 
 {
-	// Overwrite: the picture and the title of the context bar are the other hand's
+	// Overwrite: the picture and the name are the other hand's
 	const w = world();
 
 	w.open( FULL(), [ 'details' ] );
@@ -1226,7 +1267,7 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 
 	w.reply( 'theme-lab/list', 200, FULL( { stamp : 'stamp-8', picture : address, info : INFO.replace( '"name": "Nino"', '"name": "Morgen"' ) } ) );
 	check( 'the picture of the other hand is drawn after Overwrite', findAll( w.mount, function( n ) { return n.tagName === 'IMG' && n.src === address } ).length === 1 );
-	check( 'the title of the context bar is the name of the other hand after Overwrite', findAll( w.mount, function( n ) { return String( n.className ).indexOf( 'nino-admin-contextbar-title' ) !== -1 } ).some( function( n ) { return n.textContent === 'Morgen' } ) );
+	check( 'the name fields of the area Details hold the name of the other hand after Overwrite, one for each language', findAll( w.h.admin['theme-lab'].model.state.view.split.settings, function( n ) { return n.tagName === 'INPUT' && n.value === 'Morgen' } ).length === 2 );
 }
 
 {
@@ -1258,7 +1299,8 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 	typeInto( findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.value === 'Nino' } )[0], 'Sunset' );
 	w.h.admin['theme-lab'].model.state.view.bar.save.click();
 	w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', written : [ 'theme.json' ], parts : [], info : JSON.stringify( { key : 'nino', source : 'shipped', name : { de_DE : 'Abendrot', en_US : 'Sunset' }, version : '1.0.0', description : 'A theme' } ), css : '' } );
-	check( 'the context bar says the name that was saved: the one of the first language of the site that has a text', findAll( w.mount, function( n ) { return String( n.className ).indexOf( 'nino-admin-contextbar-title' ) !== -1 } ).some( function( n ) { return n.textContent === 'Sunset' } ) );
+	w.h.admin['theme-lab'].model.state.view.keep.click();
+	check( 'Save as theme proposes the name that was saved: the one of the first language of the site that has a text', w.dialog() !== null && findAll( w.dialog(), function( n ) { return n.tagName === 'INPUT' && n.value === 'Sunset' } ).length === 1 );
 }
 
 {
@@ -1359,10 +1401,10 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 	const brand = findAll( details, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-brand') !== -1 } )[0];
 	const inside = function( root, node ) { for( let up = node; up !== null && up !== undefined; up = up.parentNode ) { if( up === root ) return true } return false };
 	const order = findAll( details, function( n ) { return n.id === 'theme-lab-brand-take' || n.id === 'theme-lab-keep' || n.id === 'theme-lab-file' } ).map( function( n ) { return n.id } ).join();
-	const contextBar = findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-contextbar') !== -1 } )[0];
+	const contextBar = findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-split-bar') !== -1 } )[0];
 
 	check( 'Save as theme and Download as file stand in the area Details, under the brand, and both can be used while there is no draft', keep !== undefined && inside( details, keep ) === true && inside( details, buttonOf( w.mount, T('file') ) ) === true && order === 'theme-lab-brand-take,theme-lab-keep,theme-lab-file' && keep.disabled !== true && buttonOf( w.mount, T('file') ).disabled !== true );
-	check( '...they are not in the context bar, which has the tools of the preview alone', inside( contextBar, keep ) === false && inside( contextBar, buttonOf( w.mount, T('file') ) ) === false && findAll( contextBar, function( n ) { return n.tagName === 'BUTTON' } ).every( function( n ) { return n.id !== 'theme-lab-keep' && n.id !== 'theme-lab-file' } ) );
+	check( '...they are not in the bar over the preview, which has the tools of the preview alone', contextBar !== undefined && inside( contextBar, keep ) === false && inside( contextBar, buttonOf( w.mount, T('file') ) ) === false && findAll( contextBar, function( n ) { return n.tagName === 'BUTTON' } ).every( function( n ) { return n.id !== 'theme-lab-keep' && n.id !== 'theme-lab-file' } ) );
 	check( '...each has a sentence that says what it does: a copy of its own name with the themes of the project, a file to pass on or to keep', text( details ).indexOf( T('details/keep/hint') ) !== -1 && text( details ).indexOf( T('details/file/hint') ) !== -1 );
 
 	// The brand says that colours and fonts are the project's, and the way to Design is a link of the router
@@ -1980,7 +2022,9 @@ const tabsOf = function( w, group ) {
 	rowOpen( w, 'button' ).click();
 	check( 'a press on a row opens the component: the address is #theme-lab/components/button/tokens, and the level has the preview beside it', w.h.router.current().parts.join() === 'components,button,tokens' && view.level.dataset.whole !== 'true' );
 	check( 'the context bar is the one of the component: Back to the components, its name and its key', text( bar() ).indexOf( 'Components' ) !== -1 && text( bar() ).indexOf( 'Buttons' ) !== -1 && text( bar() ).indexOf( 'button' ) !== -1 && text( bar() ).indexOf( 'Nino' ) === -1 );
-	check( 'the tabs of the component stand in the place of the strip of the areas: Tokens, Looks, CSS, Part - the strip of the areas is gone from the row', tabsOf( w, 'button' ).map( function( n ) { return n.textContent.trim() } ).join() === 'Tokens,Looks,CSS,Part' && findAll( view.row, function( n ) { return String( n.id ).indexOf('theme-lab-areas-') === 0 } ).length === 0 );
+	check( 'the tabs of the component stand in a row of their own under the context bar of the component: Tokens, Looks, CSS, Part - and the head keeps the five tabs of the areas, which are not in that row', tabsOf( w, 'button' ).map( function( n ) { return n.textContent.trim() } ).join() === 'Tokens,Looks,CSS,Part' && findAll( view.row, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-areas-') === 0 } ).length === 0
+		&& findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-areas-') === 0 } ).length === 5 && view.level.children.map( function( child ) { return String( child.className ).split(' ')[0] } ).join() === 'nino-admin-contextbar,theme-lab-level-tabs,nino-admin-split,nino-admin-actionbar' );
+	check( 'in the level the head stays: its title and its strip of the areas are there, and the context bar of the level does not name the panel, which would take the head away (a bar with a panel name hides the head)', bar().dataset.panel === undefined && String( bar().getAttribute('data-panel') ?? '' ) === '' && findAll( w.head, function( n ) { return n.className === 'admin-panel-title' } ).length === 1 && findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 5 );
 	check( 'no inner tabs of the earlier area and no accordion are left in the view', findAll( w.mount, function( n ) { return String( n.id ).indexOf('theme-lab-components-') === 0 && n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 0 && findAll( w.mount, function( n ) { return String( n.className ).indexOf('nino-admin-accordion') !== -1 } ).length === 0 );
 
 	tabsOf( w, 'button' )[1].click();
@@ -1994,8 +2038,8 @@ const tabsOf = function( w, group ) {
 	check( 'the bar has Back to the components', back !== undefined );
 	back.click();
 	check( 'Back to the components leaves the component: the address is #theme-lab/components and the list has the whole width', w.h.router.current().parts.join() === 'components' && view.level.dataset.whole === 'true' );
-	check( '...the bar is the theme\'s once more', text( bar() ).indexOf( 'Nino' ) !== -1 && view.under === null );
-	check( '...and the strip is the areas\'', findAll( view.row, function( n ) { return n.id === 'theme-lab-areas-components' } ).length === 1 );
+	check( '...the level is gone: no context bar and no row of tabs stand under the head, and the surface follows it directly', bar() === undefined && view.under === null && view.context === null && view.row === null && view.level.children[0] === view.split.el );
+	check( '...and the head has the tabs of the areas, with Components the one that is open', findAll( w.head, function( n ) { return n.id === 'theme-lab-areas-components' } ).length === 1 && model.state.area === 'components' );
 	check( '...and the focus is on the row of the component that was left', w.h.doc.activeElement === rowOpen( w, 'button' ) );
 
 	// A held view is the same element when the component is opened a second time, with its tab as the address says
@@ -2005,7 +2049,7 @@ const tabsOf = function( w, group ) {
 	check( 'a view is built once and held: the same element comes back - and no second one is made - with the tab of the address', held !== undefined && findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.group === 'button' && String( n.className ).indexOf('theme-lab-component-view') !== -1 } ).length === 1 && w.h.router.current().parts.join() === 'components,button,tokens' );
 
 	// Leaving the area closes the component, and the bar and the strip are the theme's
-	check( 'while a component is open the strip of the areas is not there, and an area is reached by the way back', findAll( view.row, function( n ) { return n.id === 'theme-lab-areas-css' } ).length === 0 );
+	check( 'while a component is open the head has the tabs of the areas, and an area is reached by them', findAll( w.head, function( n ) { return n.id === 'theme-lab-areas-css' } ).length === 1 );
 }
 
 {
@@ -2099,7 +2143,7 @@ const tabsOf = function( w, group ) {
 	// It drops where the area is left
 	fire( chip('band'), 'click' );
 	sentPart();
-	findAll( w.mount, function( n ) { return n.id === 'theme-lab-areas-css' } ).forEach( function( n ) { n.click() } );
+	findAll( w.head, function( n ) { return n.id === 'theme-lab-areas-css' } ).forEach( function( n ) { n.click() } );
 	w.h.router.go( 'theme-lab', [ 'css' ] );
 	w.h.admin['theme-lab'].showCurrent();
 	check( '...and where the area is left', ( function() { const part = sentPart(); return part !== null && part.standard === undefined } )() );
@@ -2177,14 +2221,14 @@ const tabsOf = function( w, group ) {
 	model.state.view.strip.select('css');
 	w.h.router.go( 'theme-lab', [ 'css' ] );
 	w.h.admin['theme-lab'].showCurrent();
-	check( 'leaving the area closes the component: the bar is the theme\'s and the strip the areas\'', model.state.view.under === null && findAll( model.state.view.row, function( n ) { return n.id === 'theme-lab-areas-css' } ).length === 1 && model.state.view.level.dataset.whole !== 'true' );
+	check( 'leaving the area closes the component: no context bar stands under the head and the strip of the areas in the head has the area', model.state.view.under === null && model.state.view.context === null && findAll( w.head, function( n ) { return n.id === 'theme-lab-areas-css' } ).length === 1 && model.state.view.level.dataset.whole !== 'true' );
 	w.h.router.go( 'theme-lab', [ 'components' ] );
 	w.h.admin['theme-lab'].showCurrent();
 	check( '...and the way back to the area is the list', model.state.view.level.dataset.whole === 'true' && w.h.router.current().parts.join() === 'components' );
 }
 
 {
-	// The bar of a component: the way back keeps the draft, the tools of the preview are in the bar of the component and back in the bar of the theme
+	// The bar of a component: the way back keeps the draft, the tools of the preview stay in the bar over the preview
 	const w = world();
 
 	w.open( LISTED(), [ 'components', 'section', 'tokens' ] );
@@ -2195,10 +2239,12 @@ const tabsOf = function( w, group ) {
 	const back = findAll( bar(), function( n ) { return n.tagName === 'A' && String( n.className ).indexOf('nino-admin-back-link') !== -1 } )[0];
 
 	check( 'the way back of a component is a link that keeps the draft for the guard of the shell', back !== undefined && back.dataset.keepDraft !== undefined );
-	check( 'the tools of the preview are in the bar of the component', within( view.tools.el, bar() ) === true && view.under !== null );
+	const over = function() { return findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-split-bar') !== -1 } )[0] };
+
+	check( 'the tools of the preview are in the bar over the preview and not in the context bar of the component', within( view.tools.el, over() ) === true && within( view.tools.el, bar() ) === false && view.under !== null );
 	w.h.router.go( 'theme-lab', [ 'components' ] );
 	w.h.admin['theme-lab'].showCurrent();
-	check( '...and in the bar of the theme once the component is left', within( view.tools.el, bar() ) === true && view.under === null && text( bar() ).indexOf( 'Nino' ) !== -1 );
+	check( '...and in the bar over the preview once the component is left, where no context bar stands', within( view.tools.el, over() ) === true && view.under === null && bar() === undefined );
 }
 
 {
@@ -3173,7 +3219,7 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 }
 
 {
-	// The variants of a block are a view of their own under the area: the context bar says the way back, the name and the key; the strip of the areas is out of the way and the table is not in view
+	// The variants of a block are a view of their own under the area: the context bar under the head says the way back, the name and the key, with no row of tabs; the head keeps the strip of the areas and the table is not in view
 	const w = world();
 	const view = function() { return findAll( w.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-view') !== -1 } )[0] };
 	const main = function() { return findAll( w.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-main') !== -1 } )[0] };
@@ -3182,24 +3228,25 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 
 	w.h.Nino.admin.workLocale.current = 'en_US';
 	w.open( PREISE(), [ 'blocks' ] );
-	check( 'before the variants are opened the table is in view and the bar is the bar of the theme', main().hidden === false && view().hidden === true && model.state.view.row.hidden === false && findAll( bar(), function( n ) { return String( n.className ).indexOf('nino-admin-back-link') !== -1 } ).length === 0 );
+	check( 'before the variants are opened the table is in view and no context bar stands under the head', main().hidden === false && view().hidden === true && bar() === undefined && model.state.view.row === null && model.state.view.context === null );
 	openVariants( w, 'preise' );
-	check( 'Variants on a row opens them: the table is out of view, the view is in view, and the strip of the areas is out of the way', main().hidden === true && view().hidden === false && model.state.view.row.hidden === true && formRows( w ).length === 3 );
-	check( '...the bar has the way back to Blocks, the name of the block as the title and its key beside it - and the tools of the preview', ( function() {
+	check( 'Variants on a row opens them: the table is out of view, the view is in view, and the context bar of the block stands under the head, which keeps the strip of the areas', main().hidden === true && view().hidden === false && model.state.view.row === null && bar() !== undefined && findAll( w.head, function( n ) { return n.id === 'theme-lab-areas-blocks' } ).length === 1 && formRows( w ).length === 3 );
+	check( '...the bar has the way back to Blocks, the name of the block as the title and its key beside it - and not the tools of the preview, which stand in the bar over the preview', ( function() {
 
 		const said = text( bar() );
 		const back = findAll( bar(), function( n ) { return String( n.className ).indexOf('nino-admin-back-link') !== -1 } )[0];
 
-		return back !== undefined && flat( back ) === w.h.ui.format( w.h.Nino.adminUi.text('/_admin/common/label/back-to'), T('area/blocks') ) && said.indexOf( 'Name of preise' ) !== -1 && flat( findAll( bar(), function( n ) { return String( n.className ).indexOf('nino-admin-contextbar-code') !== -1 } )[0] ) === 'preise' && findAll( bar(), function( n ) { return n === model.state.view.tools.el } ).length === 1;
+		return back !== undefined && flat( back ) === w.h.ui.format( w.h.Nino.adminUi.text('/_admin/common/label/back-to'), T('area/blocks') ) && said.indexOf( 'Name of preise' ) !== -1 && flat( findAll( bar(), function( n ) { return String( n.className ).indexOf('nino-admin-contextbar-code') !== -1 } )[0] ) === 'preise' && findAll( bar(), function( n ) { return n === model.state.view.tools.el } ).length === 0 && findAll( findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-split-bar') !== -1 } )[0], function( n ) { return n === model.state.view.tools.el } ).length === 1;
 	} )() );
 	check( '...the focus is on the title of the block, where the hand opened the view', w.h.doc.activeElement !== null && w.h.doc.activeElement.tagName === 'H3' && flat( w.h.doc.activeElement ).indexOf( 'Name of preise' ) !== -1 );
+	check( '...the head stays: the context bar of the block does not name the panel', bar().dataset.panel === undefined && findAll( w.head, function( n ) { return n.className === 'admin-panel-title' } ).length === 1 && findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 5 );
 	check( '...the address stays the one of the area', w.h.router.current().parts.join('/') === 'blocks' );
 	check( '...the reading of the lab anew keeps the view: the table is out of view, the variants are there, the bar says the block', ( function() {
 
 		w.h.admin['theme-lab'].reload();
 		w.reply( 'theme-lab/list', 200, PREISE() );
 
-		return main().hidden === true && view().hidden === false && formRows( w ).length === 3 && text( bar() ).indexOf( 'Name of preise' ) !== -1 && model.state.view.row.hidden === true;
+		return main().hidden === true && view().hidden === false && formRows( w ).length === 3 && text( bar() ).indexOf( 'Name of preise' ) !== -1 && model.state.view.row === null;
 	} )() );
 	check( '...a variant that is made, renamed, ordered or removed ends with the lab read anew, which keeps the view', ( function() {
 
@@ -3213,8 +3260,8 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 
 	// The way back: the table is in view, the focus is on the button that opened the view
 	fire( findAll( bar(), function( n ) { return String( n.className ).indexOf('nino-admin-back-link') !== -1 } )[0], 'click' );
-	check( 'Back to Blocks shows the table, takes the view out of the way, gives the bar and the strip of the theme back, and the focus is on Variants of that block', main().hidden === false && view().hidden === true && model.state.view.row.hidden === false && text( bar() ).indexOf( 'Name of preise' ) === -1 && w.h.doc.activeElement === idOf( w, 'theme-lab-block-variants-preise' ) );
-	check( '...and the tools of the preview are back in the bar of the theme', findAll( bar(), function( n ) { return n === model.state.view.tools.el } ).length === 1 );
+	check( 'Back to Blocks shows the table, takes the view and the context bar out of the way, and the focus is on Variants of that block', main().hidden === false && view().hidden === true && bar() === undefined && model.state.view.context === null && w.h.doc.activeElement === idOf( w, 'theme-lab-block-variants-preise' ) );
+	check( '...and the tools of the preview stay in the bar over the preview', findAll( findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-split-bar') !== -1 } )[0], function( n ) { return n === model.state.view.tools.el } ).length === 1 );
 	check( '...a reading of the lab anew has the table', ( function() {
 
 		w.h.admin['theme-lab'].reload();
@@ -3227,7 +3274,7 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 	openVariants( w, 'preise' );
 	w.h.router.set( 'theme-lab', [ 'css' ] );
 	w.h.admin['theme-lab'].showCurrent();
-	check( 'another area leaves the variants: the table is what Blocks shows when it is shown the next time', view().hidden === true && main().hidden === false && model.state.view.row.hidden === false );
+	check( 'another area leaves the variants: the table is what Blocks shows when it is shown the next time', view().hidden === true && main().hidden === false && bar() === undefined );
 
 	// A block with no variants: block.tpl is the one form, with its sheet and no label to change
 	const x = world();

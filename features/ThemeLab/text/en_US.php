@@ -160,6 +160,7 @@ return [
 	'[[/_admin/theme-lab/css/why/page]]'	=> 'uses @page, which defines how a printed page looks. That belongs to the page, not to a theme.',
 	'[[/_admin/theme-lab/css/why/attr]]'	=> 'uses attr(), which reads the page\'s markup into the CSS and can load a file from it.',
 	'[[/_admin/theme-lab/css/why/control]]'	=> 'contains a control character (code %s), which isn\'t allowed in CSS.',
+	'[[/_admin/theme-lab/details/key]]'	=> 'Key: %s',
 	'[[/_admin/theme-lab/details/name]]'	=> 'Name',
 	'[[/_admin/theme-lab/details/name/help]]'	=> 'The theme\'s name in each language of the website. If it\'s the same everywhere, one text for all is enough.',
 	'[[/_admin/theme-lab/details/description]]'	=> 'Description',

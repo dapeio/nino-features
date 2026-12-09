@@ -937,7 +937,7 @@
 			reload	: false,
 		} );
 
-		const split = Nino.adminUi.split( { id : 'design-split', settings : accordion.el, tools : tools.el, preview : { src : '', title : word('preview/title') } } );
+		const split = Nino.adminUi.split( { id : 'design-split', fill : true, settings : accordion.el, tools : tools.el, preview : { src : '', title : word('preview/title') } } );
 
 		// The loop that keeps the preview in step with the draft: it is sent once the hand has rested, and what comes back says what the palette of the draft is
 		S.loop = Nino.adminUi.previewFrame( {

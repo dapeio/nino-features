@@ -2,7 +2,7 @@
 
 /**
  *	Nino features
- *	Theme lab					What the panel of the theme lab needs beyond the design system in _admin/assets/style.css: the strip of the areas over the whole width, the room of an area in the column beside the
+ *	Theme lab					What the panel of the theme lab needs beyond the design system in _admin/assets/style.css: the strip of the tabs of a level over the whole width, the room of an area in the column beside the
  *										preview - or in the whole width, where the level is marked data-whole and the preview is hidden - the rows of the tokens: a field, - and + and "Default" in one line, the measured value under it,
  *										and the table of the blocks with the view of their variants.
  *										The context bar, the surface, the tools of the preview, the tabs and the bar are the design system's. Scoped to the ids of the panel.
@@ -14,15 +14,15 @@
 
 @layer nino.tool {
 
-/* The strip of the areas stands over the whole width, between the context bar and the surface. The pane of a surface makes every element that holds the surface a column of flex; the row
-   holds none of it, and flex: none keeps its height whatever the column does (it matters once the row has an overflow of its own, where min-height: auto is 0) */
-#theme-lab-list .theme-lab-areas {
+/* The strip of the tabs of a level under an area (a component) stands over the whole width, between the context bar of the level and the surface. The pane of a surface makes every element that holds the surface a column of
+   flex; the row holds none of it, and flex: none keeps its height whatever the column does (it matters once the row has an overflow of its own, where min-height: auto is 0) */
+#theme-lab-list .theme-lab-level-tabs {
 	flex: none;
 	padding: 0 var(--nino-admin-content-inline);
 	border-bottom: 1px solid var(--editor-separator);
 }
 
-#theme-lab-list .theme-lab-areas .nino-admin-tabs--bar {
+#theme-lab-list .theme-lab-level-tabs .nino-admin-tabs--bar {
 	margin: 0;
 	border-bottom: 0;
 }

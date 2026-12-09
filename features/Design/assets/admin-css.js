@@ -242,7 +242,7 @@
 			reload	: false,
 		} );
 
-		const split = Nino.adminUi.split( { id : 'design-css-split', settings : settings, tools : tools.el, preview : { src : '', title : word('preview/title') } } );
+		const split = Nino.adminUi.split( { id : 'design-css-split', fill : true, settings : settings, tools : tools.el, preview : { src : '', title : word('preview/title') } } );
 
 		// The loop that keeps the preview in step with the text: it is sent once the hand has rested, and what comes back says what is wrong with the braces
 		C.loop = Nino.adminUi.previewFrame( {

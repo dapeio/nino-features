@@ -222,6 +222,13 @@ const answerPreview = function( w, faults ) { return w.answer( 200, { token : '0
 	check( 'B. the screen is registered with the shell for unsaved input under its uri; it holds none until the text is typed in, and then it does - and typing the text back is none once more',
 		typeof entry === 'object' && entry.isDirty() === false && ( type( w, 'a { color: blue; }' ), entry.isDirty() === true ) && saveButton( w ).disabled === false && ( type( w, 'a { color: red; }\n' ), entry.isDirty() === false ) );
 
+	// A work surface with a head: the surface fills the pane, and the tools of the preview stand in the bar over the preview
+	const surface = w.byClass( w.box(), 'nino-admin-split' );
+
+	check( 'B. the field and the preview are one work surface (fill), and the tools of the preview stand in the bar over the preview',
+		surface.length === 1 && String( surface[0].className ).split(' ').indexOf('nino-admin-split--fill') !== -1
+		&& w.byClass( surface[0], 'nino-admin-split-bar' ).length === 1 && w.byClass( w.byClass( surface[0], 'nino-admin-split-bar' )[0], 'nino-admin-previewtools' ).length === 1 );
+
 	check( 'B. the first preview is asked for at once with the text and no token, and the page it answers is loaded with its query in the frame of the preview',
 		w.requests.length === 1 && w.requests[0].action === 'design/css-preview' && w.requests[0].payload.css === 'a { color: red; }\n' && w.requests[0].payload.token === '' );
 	answerPreview( w );

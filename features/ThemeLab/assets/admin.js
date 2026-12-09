@@ -1,7 +1,7 @@
 /**
  *	Nino features
- *	Theme lab					The panel "Theme lab" (#theme-lab, see Modules\ThemeLab\Admin beside this file): the work surface at the working theme - the context bar with the name and the key of
- *										the theme and the tools of the preview, the strip of the areas over the whole width, the area under it and the bar of a work surface at the foot.
+ *	Theme lab					The panel "Theme lab" (#theme-lab, see Modules\ThemeLab\Admin beside this file): the work surface at the working theme - the head with the title and the strip of the areas beside it,
+ *										the area under it with the preview beside it - the tools of the preview stand in the bar over the preview - and the bar of a work surface at the foot.
  *
  *										The address is #theme-lab/theme-lab/<area>/<part>...: the area is the first part, and no theme is named - there is one working theme. The areas are
  *										the registry AREAS, in the order of their tabs: Page, Components, Blocks (admin-blocks.js), Theme CSS and Details. Each has its render( body, lab ), which draws into the element it is given and
@@ -24,10 +24,9 @@
  *
  *										The area Components is the list of the components - one row each with its name, a line of what it has and a badge Customised, Standard or Inactive, over it the search and "Take from a theme" -
  *										and, where a row was opened, one view of that component at #theme-lab/components/<group>/<tab> with the tabs Tokens, Looks, CSS and Part. A view is built once and held; the level under the area
- *										is under(): the context bar with the way back, and the strip of the tabs in the place of the strip of the areas. The preview shows the demo of the group and goes back to the page it showed, unless the hand
+ *										is under(): the context bar with the way back under the head, and the strip of its tabs under the bar. The preview shows the demo of the group and goes back to the page it showed, unless the hand
  *										chose another. A look can be shown in the preview alone: it goes into the files of the preview request only (as standard[component] of the part.json of its group), never into the draft.
- *										The area Blocks (admin-blocks.js) is a table of the blocks over the whole width. The variants of a block are a level under it as well: under() with no strip of tabs leaves the row of the strip empty
- *										and out of the way. An area may have show() and hide(), which enter() calls for the area that is shown and for the others; Blocks uses them to bring its view back after the lab is read anew.
+ *										The area Blocks (admin-blocks.js) is a table of the blocks over the whole width. The variants of a block are a level under it as well: under() with no strip of tabs has the context bar alone. An area may have show() and hide(), which enter() calls for the area that is shown and for the others; Blocks uses them to bring its view back after the lab is read anew.
 
  *										The tab Looks lists, for each component of the group of components and each component in it, the looks of the schema (read only), the looks the working theme made and the standard look - the look a
  *										component is drawn in where a page names none - as a choice. A look is made and edited in a dialog (the word, the label in each language, the css, which the action css asks of the
@@ -289,8 +288,9 @@
 	};
 
 	/**
-	 *	The bar and the strip of the level as they stand: the bar of the theme, or - where a level is under the area - the bar of that level with the way back, and the strip of its tabs in the place of the strip
-	 *	of the areas. The bar is built anew and put in the place of the old one: the tools of the preview are one element, which the new bar takes from the old, and they stay the ones the screen holds
+	 *	The level under the head as it stands: with no level open nothing stands between the head - the title, the strip of the areas - and the surface; with one open the context bar of that level (the way back,
+	 *	its name and its key) and the strip of its tabs, where it has one, stand under the head. The bar is built anew and put in the place of the old one. The head keeps its tabs, and the tools of the preview
+	 *	stand in the bar over the preview: neither is part of the level
 	 *
 	 *	@return		{void}
 	 */
@@ -299,17 +299,24 @@
 		const view = S.view;
 		const level = view.under;
 
+		if( view.context !== null )
+			view.context.remove();
+
+		if( view.row !== null )
+			view.row.remove();
+
+		view.context = null;
+		view.row = null;
+
+		if( level === null )
+			return;
+
 		const bar = Nino.adminUi.contextBar( {
-			panel		: Nino.adminUi.panelName( view.mount ),
-			back		: level === null ? undefined : level.back,
-			title		: level === null ? view.name.title : level.title,
-			code		: level === null ? view.name.code : level.code,
-			tools		: [ view.tools.el ],
+			back		: level.back,
+			title		: level.title,
+			code		: level.code,
 			within	: view.mount,
 		} );
-
-		// A level with no strip of tabs - the variants of a block - leaves the row empty, and the row is out of the way
-		const strip = level === null ? view.strip : level.strip;
 
 		// The way back goes up a level and keeps the draft: the guard of the shell asks nothing of a link that says so
 		const keep = function( node ) {
@@ -322,20 +329,25 @@
 
 		keep( bar );
 
-		view.context.replaceWith( bar );
+		view.level.insertBefore( bar, view.split.el );
 		view.context = bar;
-		view.row.innerHTML = '';
-		view.row.hidden = strip === undefined || strip === null;
 
-		if( view.row.hidden === false )
-			view.row.appendChild( strip.el );
+		// A level with no strip of tabs - the variants of a block - has no row
+		if( level.strip === undefined || level.strip === null )
+			return;
+
+		const row = el( 'div', 'theme-lab-level-tabs' );
+
+		row.appendChild( level.strip.el );
+		view.level.insertBefore( row, view.split.el );
+		view.row = row;
 	};
 
 	/**
-	 *	The level under an area: a component that is open, the variants of a block. The context bar is built anew with the way back, the name and the key of what is open, and the strip of the areas gives
-	 *	way to the strip of its tabs; the area stays the one that is open. Leaving it builds the bar of the theme once more, with the tools of the preview in it
+	 *	The level under an area: a component that is open, the variants of a block. The context bar with the way back, the name and the key of what is open stands under the head, and the strip of its tabs under
+	 *	the bar; the area stays the one that is open and keeps its tab in the head. Leaving the level takes the bar and the strip away
 	 *
-	 *	@param		{Object}		options					{ title, code, back, strip, focus } - back is { to, href, onClick } as the context bar takes it, strip a Nino.adminUi.tabs() (none: the row of the strip is hidden); focus puts the focus on the name
+	 *	@param		{Object}		options					{ title, code, back, strip, focus } - back is { to, href, onClick } as the context bar takes it, strip a Nino.adminUi.tabs() (none: no row of tabs); focus puts the focus on the name
 	 *
 	 *	@return		{Object}										{ leave() }
 	 */
@@ -4564,6 +4576,8 @@
 
 		const brand = brandSection();
 
+		// The key of the working theme stands over its name
+		body.appendChild( Nino.adminUi.hint( word( 'details/key', lab.data.theme.key ) ) );
 		body.appendChild( words( 'name', D.name, false ) );
 		body.appendChild( words( 'description', D.description, true ) );
 		body.appendChild( text( 'version', word('details/version'), D.version, function( typed ) { D.version = typed }, '1.0.0' ) );
@@ -4666,21 +4680,6 @@
 	// A moment as the workbench writes a date
 	const when = function( time ) {
 		return Nino.adminUi.dateText( new Date( time * 1000 ) );
-	};
-
-	// The title of the context bar says the name the theme was saved with last
-	const retitle = function() {
-
-		if( S.view !== null )
-			S.view.name.title = heldName();
-
-		// A level under the area has its own title: the bar of the theme is drawn anew when it is left
-		const title = S.view === null || S.view.under !== null || S.view.context === null || typeof S.view.context.querySelector !== 'function' ? null : S.view.context.querySelector('.nino-admin-contextbar-title');
-
-		if( title !== null ) {
-			title.textContent = heldName();
-			title.title = heldName();
-		}
 	};
 
 	// The name the working theme holds in its theme.json as it was saved last: the one of the first language of the site that has a text, else the one the list gave
@@ -4904,7 +4903,6 @@
 
 		S.stamp = response.stamp;
 		S.data.info = typeof response.info === 'string' ? response.info : S.data.info;
-		retitle();
 		S.files = Object.create( null );
 		S.hooks.saved.forEach( function( fn ) { fn( response.parts, response ) } );
 		sync();
@@ -4977,6 +4975,11 @@
 	const noTheme = function( mount ) {
 
 		const where = router();
+		const head = Nino.adminUi.panelHead( mount );
+
+		// The strip of the areas that an earlier drawing put beside the title has nothing to show
+		if( head !== null )
+			head.element.querySelectorAll(':scope > .admin-panel-tabs').forEach( function( strip ) { strip.remove() } );
 
 		mount.appendChild( Nino.adminUi.notice( word('no-theme'), { href : where !== null ? where.href( 'theme', [] ) : '#theme', label : word('no-theme/link') } ) );
 	};
@@ -5002,7 +5005,6 @@
 			S.data.tokens = response.tokens ?? S.data.tokens;
 			S.data.cssSet = response.cssSet ?? [];
 			S.data.info = typeof response.info === 'string' ? response.info : S.data.info;
-			retitle();
 			S.hooks.adopted.forEach( function( fn ) { fn( response.tokens ?? [], response ) } );
 			Nino.adminUi.say( word('adopted'), { kind : 'info' } );
 			S.loop.flush();
@@ -5010,7 +5012,7 @@
 	};
 
 	/**
-	 *	The screen: the areas beside the preview, and the bar under them
+	 *	The screen: the head with the title and the strip of the areas, the areas beside the preview, the tools of the preview in the bar over it, and the bar of the draft at the foot
 	 *
 	 *	@param		{Object}		data					What the API answered
 	 *	@param		{Object}		panel
@@ -5120,13 +5122,18 @@
 
 		items.forEach( function( item ) { settings.appendChild( item.panel ) } );
 
-		// The strip stands over the whole width, between the context bar and the surface
-		const row = el( 'div', 'theme-lab-areas' );
+		// The strip of the areas stands in the head of the pane beside the title, as the panel Design has its tabs; where the pane has no head it stands over the surface
+		const head = Nino.adminUi.panelHead( mount );
 
-		row.appendChild( strip.el );
+		if( head !== null )
+			head.tabs( strip.el );
+		else
+			level.appendChild( strip.el );
 
 		const tools = Nino.adminUi.previewTools( {
 			icons		: true,
+			// The one button that loads the preview once more is the one of the bar over it
+			reload	: false,
 			pages		: list,
 			page		: S.page,
 			width		: S.width,
@@ -5138,16 +5145,6 @@
 				S.width = name;
 				S.loop.width( name );
 			},
-			// The draft is sent once more and the page loaded with it
-			onReload	: function() { S.loop.flush() },
-		} );
-
-		const context = Nino.adminUi.contextBar( {
-			panel		: Nino.adminUi.panelName( mount ),
-			title		: data.theme.name !== '' ? data.theme.name : data.theme.key,
-			code		: data.theme.name !== '' ? data.theme.key : '',
-			tools		: [ tools.el ],
-			within	: mount,
 		} );
 
 		// The one bar of the panel: the state of the draft and Save, for every area that writes. The draft is one - the files of every area together - and Save writes all
@@ -5172,8 +5169,26 @@
 			fill		: true,
 			settingsWidth	: 'wide',
 			settings	: settings,
+			tools		: tools.el,
+			// The button of the bar sends the draft once more and loads the page with it: a token that has run out holds no page. The loop reloads the frame through split.reload() as well, which is no press
+			onReload	: function() { if( looping === false ) S.loop.flush() },
 			preview	: { src : 'about:blank', title : word('preview/title'), width : WIDTHS[S.width] },
 		} );
+
+		// The loop calls split.reload() by the property, the button of the bar calls the function it holds: the property tells the two apart
+		let looping = false;
+		const reloaded = split.reload;
+
+		split.reload = function( src ) {
+
+			looping = true;
+
+			try {
+				reloaded( src );
+			} finally {
+				looping = false;
+			}
+		};
 
 		// The loop that keeps the preview in step with the draft: it is sent once the hand has rested
 		S.loop = Nino.adminUi.previewFrame( {
@@ -5223,8 +5238,8 @@
 			Nino.admin.dirty.register( 'theme-lab', bar.entry( { discard : discard } ) );
 
 		S.view = {
-			level : level, bar : bar, split : split, tools : tools, strip : strip, context : context, keep : keepButton, file : fileButton,
-			mount : mount, row : row, under : null, name : { title : data.theme.name !== '' ? data.theme.name : data.theme.key, code : data.theme.name !== '' ? data.theme.key : '' },
+			level : level, bar : bar, split : split, tools : tools, strip : strip, context : null, keep : keepButton, file : fileButton,
+			mount : mount, row : null, under : null,
 		};
 
 		// The areas measure the page the frame has loaded: the draft was sent, the frame loads it, and the values beside the fields are those of that page
@@ -5232,8 +5247,6 @@
 			S.hooks.frame.forEach( function( fn ) { fn( frameDocument() ) } );
 		} );
 
-		level.appendChild( context );
-		level.appendChild( row );
 		level.appendChild( split.el );
 		level.appendChild( bar.el );
 		mount.appendChild( level );

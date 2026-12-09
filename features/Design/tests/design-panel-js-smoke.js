@@ -266,6 +266,14 @@ const wanted = new Set();
 		findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion' } ).length === 1 && findAll( w.mount, function( node ) { return node.tagName === 'IFRAME' } ).length === 1
 		&& findAll( w.mount, function( node ) { return String( node.className ).indexOf('nino-admin-btn-primary') !== -1 } ).length === 1 && findAll( w.mount, function( node ) { return node.tagName === 'FORM' } ).length === 0 );
 
+	// A work surface with a head: the surface fills the pane, and the tools of the preview stand in the bar over the preview
+	const surface = findAll( w.mount, function( node ) { return String( node.className ).split(' ').indexOf('nino-admin-split') !== -1 } );
+	const over = surface.length === 1 ? findAll( surface[0], function( node ) { return node.className === 'nino-admin-split-bar' } ) : [];
+
+	check( 'B. the sections and the preview are one work surface (fill), and the tools of the preview stand in the bar over the preview',
+		surface.length === 1 && String( surface[0].className ).split(' ').indexOf('nino-admin-split--fill') !== -1 && over.length === 1
+		&& findAll( over[0], function( node ) { return node.className === 'nino-admin-previewtools' } ).length === 1 );
+
 	const labels = findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion-label' } ).map( function( node ) { return node.textContent } );
 	const summaries = findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion-summary' } ).map( function( node ) { return node.textContent } );
 

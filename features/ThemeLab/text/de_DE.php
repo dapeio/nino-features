@@ -160,6 +160,7 @@ return [
 	'[[/_admin/theme-lab/css/why/page]]'	=> 'verwendet @page. Das legt fest, wie eine gedruckte Seite aussieht, und ist Sache der Seite, nicht des Themes.',
 	'[[/_admin/theme-lab/css/why/attr]]'	=> 'verwendet attr(). Das liest Markup der Seite ins CSS und kann daraus eine Datei laden.',
 	'[[/_admin/theme-lab/css/why/control]]'	=> 'enthält ein Steuerzeichen (Code %s), das in CSS nicht vorkommen darf.',
+	'[[/_admin/theme-lab/details/key]]'	=> 'Schlüssel: %s',
 	'[[/_admin/theme-lab/details/name]]'	=> 'Name',
 	'[[/_admin/theme-lab/details/name/help]]'	=> 'Der Name des Themes in jeder Sprache der Website. Ist er überall gleich, reicht ein Text für alle.',
 	'[[/_admin/theme-lab/details/description]]'	=> 'Beschreibung',
