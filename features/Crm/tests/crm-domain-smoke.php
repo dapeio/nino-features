@@ -1942,11 +1942,11 @@ check( 'a project a package holds is not deleted: 409, the sentence of the hold 
 check( 'its client does not change while it holds: 409 at the field client, with the code of the core where the package gave none that is one, and the key and the count as parameters', $status === 409 && $body['code'] === 'crm_project_client_held' && $body['params'] === [ 'crm-probe', 2 ] && $body['field'] === 'client' && \Nino\Modules\Crm\Projects::get( $a, $p3 )['client'] === 'K-0002' );
 check( 'other fields of the project change all the same', domAnswer( $a, 'elements/save', [ 'type' => 'crm-projects', 'uri' => $p3, 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'title' => 'Third, renamed' ] ] ) === '200 -' );
 $denied = ninoErrors( static function() use ( &$a, $p3, &$result ): void { $result = \Nino\Elements::deleteElement( $a, '/crm-projects/'. $p3, '*' ); } );
-check( 'the kernel vetoes the deletion wherever it is asked, not at the endpoint alone, and the veto names what holds - in the language of the request, from the words of the feature', $result !== true && str_contains( implode( ' ', array_column( $denied, 1 ) ), 'Things nennen das Projekt' ) === true );
+check( 'the kernel vetoes the deletion wherever it is asked, not at the endpoint alone, and the veto names what holds - in the language of the request, from the words of the feature', $result !== true && str_contains( implode( ' ', array_column( $denied, 1 ) ), 'Einträge von Things verweisen noch auf das Projekt' ) === true );
 $a['./crm/surface/texts/locale'] = 'en_US';
 unset( $a['./crm/surface/texts/words'] );
 $denied = ninoErrors( static function() use ( &$a, $p3, &$result ): void { $result = \Nino\Elements::deleteElement( $a, '/crm-projects/'. $p3, '*' ); } );
-check( '...and in English where the request is English', $result !== true && str_contains( implode( ' ', array_column( $denied, 1 ) ), 'Things name the project' ) === true && str_contains( implode( ' ', array_column( $denied, 1 ) ), 'nennen' ) === false );
+check( '...and in English where the request is English', $result !== true && str_contains( implode( ' ', array_column( $denied, 1 ) ), 'Entries of Things still refer to the project' ) === true && str_contains( implode( ' ', array_column( $denied, 1 ) ), 'verweisen' ) === false );
 unset( $a['./crm/surface/texts/locale'], $a['./crm/surface/texts/words'] );
 unset( $a['./crm-probe/steer'] );
 check( 'the holds are asked on their own: one listener that answers with nonsense takes nothing from the others, the entries of no form are one hold of the core that keeps the project, after the valid one', ( static function() use ( &$a, $p3 ): bool {
@@ -2006,7 +2006,7 @@ foreach( $flagForms as $label => $flags ) {
 	$kinds = array_column( \Nino\Modules\Crm\Projects::holds( $a, $p3 ), 'key' );
 	[ $delete, $client ] = [ domPost( $a, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $p3, 'locale' => 'de_DE' ] ), domPost( $a, 'elements/save', [ 'type' => 'crm-projects', 'uri' => $p3, 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'client' => 'K-0003' ] ] ) ];
 	$said = ninoWarnings();
-	$flagGot[$label] = $kinds === [ 'crm' ] && $delete[0] === 409 && $delete[1]['code'] === 'crm_project_unanswered' && $delete[1]['params'] === [ 1 ] && str_contains( (string) $delete[1]['error'], 'Paket hat nicht gesagt' ) === true
+	$flagGot[$label] = $kinds === [ 'crm' ] && $delete[0] === 409 && $delete[1]['code'] === 'crm_project_unanswered' && $delete[1]['params'] === [ 1 ] && str_contains( (string) $delete[1]['error'], 'Paket hat nicht beantwortet' ) === true
 		&& $client[0] === 409 && $client[1]['code'] === 'crm_project_unanswered' && $client[1]['field'] === 'client' && \Nino\Modules\Crm\Projects::get( $a, $p3 )['client'] === 'K-0002' && $said === [] && \Nino\Modules\Crm\Projects::get( $a, $p3 ) !== null;
 	unset( $a['./crm-probe/steer'] );
 }
@@ -2027,7 +2027,7 @@ check( 'a hold of no form for the delete of a project holds the client that it b
 		$stays = \Nino\Modules\Crm\Clients::get( $a, $id ) !== null && \Nino\Modules\Crm\Projects::get( $a, $project ) !== null;
 		unset( $a['./crm-probe/steer'] );
 		$deleted = domAnswer( $a, 'crm-clients/delete', [ 'id' => $id, 'confirm' => $number ] );
-		$all = $all && $status === 409 && ( $body['code'] ?? '' ) === 'crm_clients_delete_projects_held' && str_contains( (string) ( $body['params'][1] ?? '' ), 'Paket hat nicht gesagt' ) === true && $diff === [] && $stays === true && $deleted === '200 -';
+		$all = $all && $status === 409 && ( $body['code'] ?? '' ) === 'crm_clients_delete_projects_held' && str_contains( (string) ( $body['params'][1] ?? '' ), 'Paket hat nicht beantwortet' ) === true && $diff === [] && $stays === true && $deleted === '200 -';
 	}
 
 	return $all;
@@ -2076,7 +2076,7 @@ foreach( $unanswers as $label => [ $listeners, $warnings ] ) {
 	[ [ $delete, $client ], $stays ] = $answers;
 	$own = count( $listeners ) > 1 && $listeners[0] === $holders['valid'];
 	$gotHolds[$label] = $delete[0] === 409 && $client[0] === 409 && $client[1]['field'] === 'client' && $stays === 'K-0002' && \Nino\Modules\Crm\Projects::get( $a, $p3 ) !== null
-		&& ( $own === true ? [ $delete[1]['code'], $delete[1]['params'], $client[1]['code'], $client[1]['params'] ] === [ 'crm_probe_held', [ 2 ], 'crm_project_client_held', [ 'crm-probe', 2 ] ] : [ $delete[1]['code'], $delete[1]['params'], $client[1]['code'], $client[1]['params'] ] === [ 'crm_project_unanswered', [ 1 ], 'crm_project_unanswered', [ 1 ] ] && str_contains( (string) $delete[1]['error'], 'Paket hat nicht gesagt' ) === true && str_contains( (string) $client[1]['error'], $p3 ) === true )
+		&& ( $own === true ? [ $delete[1]['code'], $delete[1]['params'], $client[1]['code'], $client[1]['params'] ] === [ 'crm_probe_held', [ 2 ], 'crm_project_client_held', [ 'crm-probe', 2 ] ] : [ $delete[1]['code'], $delete[1]['params'], $client[1]['code'], $client[1]['params'] ] === [ 'crm_project_unanswered', [ 1 ], 'crm_project_unanswered', [ 1 ] ] && str_contains( (string) $delete[1]['error'], 'Paket hat nicht beantwortet' ) === true && str_contains( (string) $client[1]['error'], $p3 ) === true )
 		&& count( $said ) === $warnings * 2 && str_contains( implode( "\n", $said ), 'secretly' ) === false;
 }
 
@@ -2091,7 +2091,7 @@ check( 'the sentence of the hold of the core is a word of the surface in the lan
 	} );
 	[ $deleted, $changed ] = $said;
 
-	return $deleted[0] !== true && str_contains( $deleted[1], 'Paket hat nicht gesagt' ) === true && str_contains( $deleted[1], $p3 ) === true && $changed[0] !== true && str_contains( $changed[1], 'Paket hat nicht gesagt' ) === true && str_contains( $changed[1], $p3 ) === true
+	return $deleted[0] !== true && str_contains( $deleted[1], 'Paket hat nicht beantwortet' ) === true && str_contains( $deleted[1], $p3 ) === true && $changed[0] !== true && str_contains( $changed[1], 'Paket hat nicht beantwortet' ) === true && str_contains( $changed[1], $p3 ) === true
 		&& \Nino\Modules\Crm\Projects::get( $a, $p3 ) !== null && \Nino\Modules\Crm\Projects::get( $a, $p3 )['client'] === 'K-0002';
 } )() );
 check( 'a listener of the holds that answers nothing - null with the argument as it was - or with an empty list holds nothing', ( static function() use ( &$a, $p3, $holdAsk, $holders ): bool {
@@ -2133,8 +2133,8 @@ check( 'a project whose id is made of digits only - the id is an integer as the 
 		$named = $with( null, static function() use ( $said, &$r ): array { return [ $said( static function() use ( &$r ): void { \Nino\Elements::deleteElement( $r, '/crm-projects/42', '*' ); } ) ]; } );
 		ninoWarnings();
 
-		return $made === true && str_contains( $nobody, '42' ) === true && str_contains( $held[0], 'Things nennen das Projekt 42' ) === true && str_contains( $held[1], 'Things nennen das Projekt 42' ) === true
-			&& str_contains( $silent[0], 'Paket hat nicht gesagt' ) === true && str_contains( $silent[1], 'Paket hat nicht gesagt' ) === true && str_contains( $named[0], '42' ) === true && \Nino\Modules\Crm\Projects::get( $r, '42' )['client'] === 'K-0002';
+		return $made === true && str_contains( $nobody, '42' ) === true && str_contains( $held[0], 'Einträge von Things verweisen noch auf das Projekt 42' ) === true && str_contains( $held[1], 'Einträge von Things verweisen noch auf das Projekt 42' ) === true
+			&& str_contains( $silent[0], 'Paket hat nicht beantwortet' ) === true && str_contains( $silent[1], 'Paket hat nicht beantwortet' ) === true && str_contains( $named[0], '42' ) === true && \Nino\Modules\Crm\Projects::get( $r, '42' )['client'] === 'K-0002';
 	}
 	catch( \TypeError ) {
 		return false;
@@ -3373,7 +3373,7 @@ foreach( $clientCases as $label => [ $listeners, $warnings, $keys, $held ] ) {
 	[ [ [ $status, $body ] ] ] = $held === true ? $clientAsk( $listeners, static function() use ( &$a, $m ): array { return [ domPost( $a, 'crm-clients/delete', [ 'id' => $m['c'], 'confirm' => 'K-0003' ] ) ]; } ) : [ [ [ 0, [] ] ] ];
 	$core = array_values( array_filter( $plan['features'], static fn( array $one ): bool => $one['key'] === 'crm' ) );
 	$clientHeld[$label] = array_column( $plan['features'], 'key' ) === $keys && $plan['deletable'] === ( $held === false ) && $plan['reasons'] === ( $held === true ? [ 'held' ] : [] ) && $same === $plan && count( $said ) === $warnings * 2 && str_contains( implode( "\n", $said ), 'secretly' ) === false
-		&& ( in_array( 'crm', $keys, true ) === false || ( $core[0]['blocks'] === true && $core[0]['count'] === 1 && str_contains( $core[0]['why'], 'Paket hat nicht gesagt' ) === true && str_contains( $core[0]['why'], 'K-0003' ) === true && end( $plan['features'] )['key'] === 'crm' ) )
+		&& ( in_array( 'crm', $keys, true ) === false || ( $core[0]['blocks'] === true && $core[0]['count'] === 1 && str_contains( $core[0]['why'], 'Paket hat nicht beantwortet' ) === true && str_contains( $core[0]['why'], 'K-0003' ) === true && end( $plan['features'] )['key'] === 'crm' ) )
 		&& ( $held === false || ( $status === 409 && $body['code'] === 'crm_clients_delete_held' && $body['params'] === [ $plan['features'][0]['why'] ] ) ) && \Nino\Modules\Crm\Clients::get( $a, $m['c'] ) !== null && domDiff( $before, domTables( $a ) ) === [];
 }
 
@@ -3467,7 +3467,7 @@ check( 'a listener of the holds of the projects that does not answer is the hold
 	$diff = domDiff( $before, domTables( $a ) );
 	$answer = domAnswer( $a, 'crm-clients/delete', [ 'id' => $id, 'confirm' => $number ] );
 
-	return domSaw( $result === 'projects-held' && count( $done['kept'] ) === 1 && $done['kept'][0]['project'] === $project && $done['kept'][0]['key'] === 'crm' && str_contains( $done['kept'][0]['why'], 'Paket hat nicht gesagt' ) === true && $done['clients'] === 0
+	return domSaw( $result === 'projects-held' && count( $done['kept'] ) === 1 && $done['kept'][0]['project'] === $project && $done['kept'][0]['key'] === 'crm' && str_contains( $done['kept'][0]['why'], 'Paket hat nicht beantwortet' ) === true && $done['clients'] === 0
 		&& $status === 409 && $body['code'] === 'crm_clients_delete_projects_held' && $ended === true && $diff === [] && str_contains( $said, 'secretly' ) === false && $answer === '200 -', [ $result, $done['kept'] ?? null, $status, $body['code'] ?? null, $ended, $diff, $answer ] );
 } )() );
 check( 'the sentence of the hold of the core for a client has a word of the surface in both languages, and neither is the key', ( static function() use ( &$a ): bool {

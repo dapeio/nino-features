@@ -204,10 +204,10 @@ const block = function( name, run ) {
 
 		w.open();
 
-		const mend = function( key ) { return buttons( w.row( key ) ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Mend ') === 0 } ) };
+		const mend = function( key ) { return buttons( w.row( key ) ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Fix ') === 0 } ) };
 
 		check( 'C. a button at the line that has a fix and is not as it should be - the database that is missing, the schema that is behind - small, secondary, named by its line', mend('database').length === 1 && mend('schema').length === 1 && hasClass( mend('database')[0], 'nino-admin-btn-secondary' ) && hasClass( mend('database')[0], 'nino-admin-btn--small' ) );
-		check( 'C. none where the line is as it should be though it has a fix, none where there is no fix, none at a line that is only a hint', mend('probe-line').length === 0 && mend('writable').length === 0 && mend('mail').length === 0 && mend('addresses').length === 0 && buttons( w.mount ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Mend') === 0 } ).length === 2 );
+		check( 'C. none where the line is as it should be though it has a fix, none where there is no fix, none at a line that is only a hint', mend('probe-line').length === 0 && mend('writable').length === 0 && mend('mail').length === 0 && mend('addresses').length === 0 && buttons( w.mount ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Fix') === 0 } ).length === 2 );
 
 		click( mend('database')[0] );
 		check( 'C. a press sends one request for one line, with its key and nothing more - not every line', w.requests.length === 1 && w.requests[0].action === 'crm/setup' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { key : 'database' } ) && mend('database')[0].disabled === true );
@@ -221,23 +221,23 @@ const block = function( name, run ) {
 		better.whole = true;
 		w.answer( 200, better );
 
-		check( 'C. the answer is the screen: the lines are drawn again from it, the buttons are gone where the line is as it should be, and the toast says it was mended once', w.toasts.length === 1 && w.toasts[0] === W('msg/mended') && byClass( w.row('database'), 'nino-admin-badge' )[0].dataset.state === 'ok' && buttons( w.mount ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Mend') === 0 } ).length === 0 );
+		check( 'C. the answer is the screen: the lines are drawn again from it, the buttons are gone where the line is as it should be, and the toast says it was mended once', w.toasts.length === 1 && w.toasts[0] === W('msg/mended') && byClass( w.row('database'), 'nino-admin-badge' )[0].dataset.state === 'ok' && buttons( w.mount ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Fix') === 0 } ).length === 0 );
 		check( 'C. the focus is on the line that was mended, which is drawn again', w.focused() !== null && w.row('database').contains !== undefined && ( w.focused() === w.row('database') || findAll( w.row('database'), function( node ) { return node === w.focused() } ).length === 1 ) );
 
 		const failing = world();
 
 		failing.open();
-		click( buttons( failing.row('schema') ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Mend ') === 0 } )[0] );
+		click( buttons( failing.row('schema') ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Fix ') === 0 } )[0] );
 		failing.answer( 500, { error : 'x', code : 'crm_setup_step', params : [ 'schema' ] } );
 
 		const hinted = world();
 
 		hinted.open( Object.assign( clone( SCREEN ), { lines : [ { key : 'addresses', hint : true, fixable : true, state : 'invalid', crm : '', app : '' } ] } ) );
-		check( 'C. a line that is only a hint and has a fix and is not as it should be has no button either: the owner may leave it as it is', buttons( hinted.mount ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Mend ') === 0 } ).length === 0 && hinted.rows().length === 1 );
+		check( 'C. a line that is only a hint and has a fix and is not as it should be has no button either: the owner may leave it as it is', buttons( hinted.mount ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Fix ') === 0 } ).length === 0 && hinted.rows().length === 1 );
 
 		const notice = byClass( failing.mount, 'nino-admin-notice' );
 
-		check( 'C. a failure is said over the table with the sentence of its code and the line in it - no toast - and the button is there again', failing.toasts.length === 0 && notice.length === 1 && notice[0].textContent.indexOf('schema') !== -1 && buttons( failing.row('schema') ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Mend') === 0 && b.disabled === false } ).length === 1 );
+		check( 'C. a failure is said over the table with the sentence of its code and the line in it - no toast - and the button is there again', failing.toasts.length === 0 && notice.length === 1 && notice[0].textContent.indexOf('schema') !== -1 && buttons( failing.row('schema') ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Fix') === 0 && b.disabled === false } ).length === 1 );
 	} );
 
 	// --- D. the data of removed packages -----------------------------------------------------------------------------------------
@@ -248,7 +248,7 @@ const block = function( name, run ) {
 		w.open( Object.assign( clone( SCREEN ), { orphans : clone( ORPHANS ) } ) );
 
 		const orphanRows = function() { return w.rows().filter( function( row ) { return row.dataset.row === 'crm-gone' || row.dataset.row === 'crm-also' } ) };
-		const drop = function( row ) { return buttons( row ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Delete the data of') === 0 } ) };
+		const drop = function( row ) { return buttons( row ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Delete data of') === 0 } ) };
 
 		check( 'D. where packages left data there is a second table, under a title of its own, a row for each package with its state, the number of its tables and its version', byClass( w.mount, 'nino-admin-directory' ).length === 2 && text( w.mount ).indexOf( W('section/orphans') ) !== -1 && orphanRows().length === 2
 			&& byClass( w.row('crm-gone'), 'nino-admin-badge' )[0].textContent === '● '+ W('orphan/removed') && byClass( w.row('crm-also'), 'nino-admin-badge' )[0].textContent === '● '+ W('orphan/removed') && text( w.row('crm-gone') ).indexOf('3') !== -1 );
@@ -298,7 +298,7 @@ const block = function( name, run ) {
 
 		asked.h.ui.confirm = function( level, options ) { questions.push( [ level, options ] ); options.onChoose( true, 'something else' ) };
 		asked.open( Object.assign( clone( SCREEN ), { orphans : [ clone( ORPHANS[0] ) ] } ) );
-		click( buttons( asked.row('crm-gone') ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Delete the data of') === 0 } )[0] );
+		click( buttons( asked.row('crm-gone') ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Delete data of') === 0 } )[0] );
 		check( 'D. the question is of the level destructive, its answer that goes on is red, the name of the package is the word to be typed - and what was typed is what the server is sent, not the name: the server decides whether it was the name',
 			questions.length === 1 && questions[0][0] === 'destructive' && questions[0][1].kind === 'danger' && questions[0][1].typed === 'crm-gone' && questions[0][1].title === W('drop/title') && asked.requests.length === 1 && JSON.stringify( asked.requests[0].payload ) === JSON.stringify( { key : 'crm-gone', typed : 'something else' } ) );
 
