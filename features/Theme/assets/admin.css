@@ -42,6 +42,38 @@
 	margin-top: var(--nino-admin-space-4);
 }
 
+/* The answer of a finished conversion: one box in the colour of a success - the notice of the workbench is the amber of a warning, which this is not - with the particulars folded into it */
+#theme-list .theme-done {
+	margin: var(--nino-admin-space-4) 0;
+	padding: var(--nino-admin-space-4) var(--nino-admin-space-5);
+	border: 1px solid var(--editor-green);
+	border-inline-start: 4px solid var(--editor-green);
+	border-radius: var(--editor-radius);
+	background: var(--editor-green-soft);
+	color: var(--editor-text);
+	font-size: var(--nino-admin-text-sm);
+	line-height: 1.5;
+}
+#theme-list .theme-done-text {
+	margin: 0;
+}
+#theme-list .theme-done-more {
+	margin-top: var(--nino-admin-space-3);
+}
+#theme-list .theme-done-more > summary {
+	padding-block: var(--nino-admin-space-1);
+	color: var(--editor-blue);
+	font-weight: var(--nino-admin-weight-strong);
+	cursor: pointer;
+}
+#theme-list .theme-done-list {
+	display: grid;
+	gap: var(--nino-admin-space-2);
+	margin: var(--nino-admin-space-2) 0 0;
+	padding-inline-start: var(--nino-admin-space-5);
+	overflow-wrap: anywhere;
+}
+
 @media (max-width: 30rem) {
 	#theme-list .theme-fact {
 		grid-template-columns: minmax( 0, 1fr );

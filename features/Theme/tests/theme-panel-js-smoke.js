@@ -531,6 +531,29 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 		&& said.indexOf( 'my-text' ) !== -1 && said.indexOf( 'hero-band (' + T('converted/why/shipped') + ')' ) !== -1 && said.indexOf( 'broken (' ) !== -1 && said.indexOf( 'no text' ) !== -1 && said.indexOf( T('converted/look') ) !== -1 );
 	check( '...and the toast says it was done', w.toasts.pop() === T('converted') );
 
+	// One answer, one box: the sentence of what was done, the backup and what to look at stand in a single box of a success, and the particulars are folded into it; the amber notices are for what is no success
+	const boxes = function( mount ) { return findAll( mount, function( node ) { return /(^|\s)theme-done(\s|$)/.test( String( node.className ) ) } ) };
+	const folds = function( mount ) { return findAll( mount, function( node ) { return node.tagName === 'DETAILS' } ) };
+	const notes = function( mount ) { return findAll( mount, function( node ) { return /(^|\s)nino-admin-notice(\s|$)/.test( String( node.className ) ) } ).map( function( node ) { return node.textContent } ) };
+	const within = function( node, inner ) { return findAll( node, function( one ) { return one === inner } ).length === 1 };
+
+	check( 'a finished conversion is told in one box: its sentence, the backup and what to look at', boxes( w.mount ).length === 1 && boxes( w.mount )[0].getAttribute('role') === 'status'
+		&& boxes( w.mount )[0].children[0].textContent === [ T('converted'), w.h.ui.format( T('converted/backup'), '2023-11-14-221500-manual' ), T('converted/look') ].join(' ') );
+	check( '...the particulars are folded into that box, closed: what was replaced, absent, set aside, laid and moved, under the word for details', folds( w.mount ).length === 1 && within( boxes( w.mount )[0], folds( w.mount )[0] ) && folds( w.mount )[0].open !== true
+		&& folds( w.mount )[0].children[0].tagName === 'SUMMARY' && folds( w.mount )[0].children[0].textContent === T('converted/details')
+		&& [ 'frame-header, frame-footer, page-home, page-404', 'page-contact', 'style.css', '/home (main, footer)', 'my-text', 'hero-band (' + T('converted/why/shipped') + ')' ].every( function( word ) { return text( folds( w.mount )[0] ).indexOf( word ) !== -1 } ) );
+	check( '...the line that style.css is empty and where its rules are is among the particulars, and only where there were rules', text( folds( w.mount )[0] ).indexOf( T('converted/style') ) !== -1 && ( function() {
+		const plain = open( OFFER );
+		fire( button( plain )[0], 'click' );
+		plain.press( T('convert/title') );
+		plain.answer( 200, DONE( { style : false } ) );
+		plain.answer( 200, { theme : THEME, report : copy( REPORT ) } );
+		plain.answer( 200, STATES() );
+		return text( folds( plain.mount )[0] ).indexOf( T('converted/style') ) === -1;
+	}() ) );
+	check( '...and the box says neither the particulars nor a thing that is no success: no notice of the panel carries them', notes( w.mount ).every( function( note ) { return note.indexOf( 'frame-header' ) === -1 && note.indexOf( T('converted/look') ) === -1 && note.indexOf( '2023-11-14-221500-manual' ) === -1 } )
+		&& text( boxes( w.mount )[0] ).indexOf( T('converted/lacking').split('%s')[0] ) === -1 );
+
 	const quiet = open( OFFER, { on : false, may : false } );
 
 	fire( button( quiet )[0], 'click' );
@@ -667,7 +690,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	begun.answer( 200, DONE( { backupKind : 'first', backup : '2023-11-14-221500-manual' } ) );
 	begun.answer( 200, { theme : THEME, report : copy( REPORT ) } );
 	begun.answer( 200, STATES() );
-	check( '...and its answer says that the backup is the one made before the conversion began', text( begun.mount ).indexOf( begun.h.ui.format( T('converted/backup-first'), '2023-11-14-221500-manual' ) ) !== -1 );
+	check( '...and its answer says that the backup is the one made before the conversion began', text( begun.mount ).indexOf( begun.h.ui.format( T('converted/backup'), '2023-11-14-221500-manual' ) ) !== -1 );
 
 	const gone = open( Object.assign( {}, OFFER, { stopped : { backup : '2023-11-14-221500-manual', there : false } } ) );
 
@@ -681,6 +704,23 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	kinds.answer( 200, { theme : THEME, report : copy( REPORT ) } );
 	kinds.answer( 200, STATES() );
 	check( 'a backup that holds what the stop left says so, and a block that is a link or has no key is named with its reason', text( kinds.mount ).indexOf( kinds.h.ui.format( T('converted/backup-late'), '2023-11-14-221500-manual' ) ) !== -1 );
+
+	check( 'a backup that holds what the stop left is a notice of its own, and the box does not say that the website can be restored as it was', notes( kinds.mount ).includes( kinds.h.ui.format( T('converted/backup-late'), '2023-11-14-221500-manual' ) ) === true && boxes( kinds.mount ).length === 1
+		&& text( boxes( kinds.mount )[0] ).indexOf( '2023-11-14-221500-manual' ) === -1 );
+
+	// What is no success stays a notice of its own, each one, beside the box
+	const trouble = open( OFFER );
+
+	fire( button( trouble )[0], 'click' );
+	trouble.press( T('convert/title') );
+	trouble.answer( 200, DONE( { maintenance : false, built : false, lacking : [ '2023-11-01-000000-manual' ], menusFailed : [ '/about' ], blocks : { moved : [], kept : [], left : [ 'stuck' ] }, texts : 1 } ) );
+	trouble.answer( 200, { theme : THEME, report : copy( REPORT ) } );
+	trouble.answer( 200, STATES() );
+	check( 'what is not a success - files the backup lacks, pages in no menu, blocks that could not be taken out, no maintenance mode, a theme that was not built - is a notice each, beside the one box and not in it',
+		boxes( trouble.mount ).length === 1 && [ trouble.h.ui.format( T('converted/lacking'), '2023-11-01-000000-manual' ), trouble.h.ui.format( T('converted/menus-failed'), '/about' ), trouble.h.ui.format( T('converted/blocks-left'), 'stuck' ), T('converted/maintenance'), T('converted/built') ].every( function( sentence ) {
+			return notes( trouble.mount ).includes( sentence ) === true && text( boxes( trouble.mount )[0] ).indexOf( sentence ) === -1;
+		} ) );
+	check( '...a count of one text is said in the singular', text( folds( trouble.mount )[0] ).indexOf( T('converted/words-one') ) !== -1 && text( folds( trouble.mount )[0] ).indexOf( trouble.h.ui.format( T('converted/words'), 1 ) ) === -1 );
 
 	const reasons = open( OFFER );
 

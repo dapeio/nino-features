@@ -19,7 +19,8 @@
  *							A website of the setup wizard has no theme, and the panel offers to make it a
  *							theme website: the question says what is replaced, what stays and what to look
  *							at, and offers the maintenance mode as the other hard changes do. What was done
- *							and what stayed is said in the notices at the top of the panel afterwards.
+ *							and what stayed is said afterwards at the top of the panel: one box that says it is done, with
+ *							the particulars folded into it, and a notice of its own for each thing that did not go well.
  *							Everything the server sends of the files of the project is set as text.
  */
 
@@ -156,8 +157,9 @@
 		if( body === null || body === undefined )
 			return;
 
+		// A sentence is a notice of its own; an element is a box that was built for the answer and is put as it is
 		sentences.slice().reverse().forEach( function( sentence ) {
-			body.insertBefore( Nino.adminUi.notice( sentence ), body.firstChild );
+			body.insertBefore( typeof sentence === 'string' ? Nino.adminUi.notice( sentence ) : sentence, body.firstChild );
 		} );
 	};
 
@@ -331,10 +333,11 @@
 		return said;
 	};
 
-	// What the conversion did, in sentences: the backup, what was replaced and laid, what stayed where it was and what to look at. The server names the files and the keys; the words are the panel's
+	// What the conversion did: one box that says it is done, which backup holds the website as it was and what to look at, with the particulars folded into it - what was replaced, laid and
+	// set aside - and a notice of its own for each thing that is no success: a backup that holds the website after the stop, files the backup lacks, pages that are in no menu, blocks that
+	// could not be taken out of private/blocks, a maintenance mode that is not on and a theme that was not built. The server names the files and the keys; the words are the panel's
 	const convertSaid = function( response ) {
 
-		const said = [ Nino.adminUi.format( t( response.backupKind === 'first' ? '/_admin/theme/converted/backup-first' : response.backupKind === 'late' ? '/_admin/theme/converted/backup-late' : '/_admin/theme/converted/backup' ), response.backup ) ];
 		const why = function( kept ) {
 
 			if( kept.why === 'shipped' || kept.why === 'files' || kept.why === 'unreadable' || kept.why === 'link' || kept.why === 'key' )
@@ -343,48 +346,70 @@
 			return Nino.adminUi.format( t('/_admin/theme/converted/why/check'), kept.detail !== '' ? kept.detail : kept.why );
 		};
 
-		if( response.lacking.length > 0 )
-			said.push( Nino.adminUi.format( t('/_admin/theme/converted/lacking'), response.lacking.join( ', ' ) ) );
+		// The backup of a late conversion holds what the stop left: that is no success, and the box does not say the website can be had back as it was
+		const late = response.backupKind === 'late';
+		const lines = [];
+		const warned = [];
 
 		if( response.replaced.length > 0 )
-			said.push( Nino.adminUi.format( t('/_admin/theme/converted/replaced'), response.replaced.join( ', ' ) ) );
+			lines.push( Nino.adminUi.format( t('/_admin/theme/converted/replaced'), response.replaced.join( ', ' ) ) );
 
 		if( response.absent.length > 0 )
-			said.push( Nino.adminUi.format( t('/_admin/theme/converted/absent'), response.absent.join( ', ' ) ) );
+			lines.push( Nino.adminUi.format( t('/_admin/theme/converted/absent'), response.absent.join( ', ' ) ) );
 
 		if( response.before.length > 0 )
-			said.push( Nino.adminUi.format( t('/_admin/theme/converted/before'), response.before.join( ', ' ) ) );
+			lines.push( Nino.adminUi.format( t('/_admin/theme/converted/before'), response.before.join( ', ' ) ) );
 
 		if( response.style === true )
-			said.push( t('/_admin/theme/converted/style') );
+			lines.push( t('/_admin/theme/converted/style') );
 
 		if( response.texts > 0 )
-			said.push( Nino.adminUi.format( t('/_admin/theme/converted/words'), response.texts ) );
+			lines.push( Nino.adminUi.format( t( response.texts === 1 ? '/_admin/theme/converted/words-one' : '/_admin/theme/converted/words' ), response.texts ) );
 
 		if( response.menus.length > 0 )
-			said.push( Nino.adminUi.format( t('/_admin/theme/converted/menus'), response.menus.map( function( put ) { return put.uri+ ' ('+ put.menus.join( ', ' )+ ')' } ).join( ', ' ) ) );
-
-		if( response.menusFailed.length > 0 )
-			said.push( Nino.adminUi.format( t('/_admin/theme/converted/menus-failed'), response.menusFailed.join( ', ' ) ) );
+			lines.push( Nino.adminUi.format( t('/_admin/theme/converted/menus'), response.menus.map( function( put ) { return put.uri+ ' ('+ put.menus.join( ', ' )+ ')' } ).join( ', ' ) ) );
 
 		if( response.blocks.moved.length > 0 )
-			said.push( Nino.adminUi.format( t('/_admin/theme/converted/blocks'), response.blocks.moved.join( ', ' ) ) );
+			lines.push( Nino.adminUi.format( t('/_admin/theme/converted/blocks'), response.blocks.moved.join( ', ' ) ) );
 
 		if( response.blocks.kept.length > 0 )
-			said.push( Nino.adminUi.format( t('/_admin/theme/converted/blocks-kept'), response.blocks.kept.map( function( kept ) { return kept.key+ ' ('+ why( kept )+ ')' } ).join( '; ' ) ) );
+			lines.push( Nino.adminUi.format( t('/_admin/theme/converted/blocks-kept'), response.blocks.kept.map( function( kept ) { return kept.key+ ' ('+ why( kept )+ ')' } ).join( '; ' ) ) );
+
+		if( late === true )
+			warned.push( Nino.adminUi.format( t('/_admin/theme/converted/backup-late'), response.backup ) );
+
+		if( response.lacking.length > 0 )
+			warned.push( Nino.adminUi.format( t('/_admin/theme/converted/lacking'), response.lacking.join( ', ' ) ) );
+
+		if( response.menusFailed.length > 0 )
+			warned.push( Nino.adminUi.format( t('/_admin/theme/converted/menus-failed'), response.menusFailed.join( ', ' ) ) );
 
 		if( response.blocks.left.length > 0 )
-			said.push( Nino.adminUi.format( t('/_admin/theme/converted/blocks-left'), response.blocks.left.join( ', ' ) ) );
+			warned.push( Nino.adminUi.format( t('/_admin/theme/converted/blocks-left'), response.blocks.left.join( ', ' ) ) );
 
 		if( response.maintenance === false )
-			said.push( t('/_admin/theme/converted/maintenance') );
+			warned.push( t('/_admin/theme/converted/maintenance') );
 
 		if( response.built === false )
-			said.push( t('/_admin/theme/converted/built') );
+			warned.push( t('/_admin/theme/converted/built') );
 
-		said.push( t('/_admin/theme/converted/look') );
+		const box = el( 'div', 'theme-done' );
 
-		return said;
+		box.setAttribute( 'role', 'status' );
+		box.appendChild( el( 'p', 'theme-done-text', [ t('/_admin/theme/converted'), late === true ? '' : Nino.adminUi.format( t('/_admin/theme/converted/backup'), response.backup ), t('/_admin/theme/converted/look') ].filter( function( sentence ) { return sentence !== '' } ).join(' ') ) );
+
+		if( lines.length > 0 ) {
+
+			const more = el( 'details', 'theme-done-more' );
+			const list = el( 'ul', 'theme-done-list' );
+
+			more.appendChild( el( 'summary', '', t('/_admin/theme/converted/details') ) );
+			lines.forEach( function( line ) { list.appendChild( el( 'li', '', line ) ) } );
+			more.appendChild( list );
+			box.appendChild( more );
+		}
+
+		return [ box ].concat( warned );
 	};
 
 	// Make the website a theme website, after the question: what is replaced, what stays, what to look at, and that a backup is made first
