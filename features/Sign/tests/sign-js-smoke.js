@@ -261,6 +261,10 @@ function world( list, hash, locale ) {
 		w.answer( 200, {} );
 		check( 'B. the row says "cancelled" now without the list read again', byClass( w.rows()[0], 'nino-admin-badge' )[0].textContent === '● '+ W('state/cancelled') && w.requests.length === 0 );
 
+		check( 'B. the record of the withdrawn request has no Remind, no Cancel and no re-request button, and the deletion stays at the left', [ W('dialog/remind'), W('dialog/cancel'), W('label/again') ].every( function( label ) { return named( barOf( dialog ), label ).every( function( b ) { return b.hidden === true } ) } )
+			&& barOf( dialog ).children[0].hidden !== true && barOf( dialog ).children[0].textContent === W('confirm/delete-title') );
+		check( 'B. ... and its lines say what is true of it after the withdrawal: the state is "cancelled", and the day the link was good for is not a line of it', text( dialog ).indexOf( W('state/cancelled') ) !== -1 && text( dialog ).indexOf( W('state/requested') ) === -1 && text( dialog ).indexOf( W('label/expires') ) === -1 );
+
 		click( barOf( dialog ).children[0] );
 		check( 'B. the deletion asks on the record, with the name of the member, and sends nothing before the answer', w.h.dialogs.filter( function( one ) { return one.open === true } ).length === 2 && w.requests.length === 0 && text( w.dialog() ).indexOf('Ada Lovelace') !== -1 );
 		click( buttons( w.dialog() )[1] );

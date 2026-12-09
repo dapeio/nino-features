@@ -610,6 +610,11 @@
 					cancelRequest( row, pressed( ctx, w('dialog/cancel') ), true, function( went, result ) {
 						if( went === false )
 							S.directory.notice( result.error );
+
+						// The row of the withdrawn request is in the rows: the record draws it anew - its state and times as well as its buttons. A record that is only read holds no input, so no
+						// question stands first. The action's ctx is a copy made at the click: redraw() draws the entry that is open, so it is called only where that is the withdrawn one
+						if( went === true && S.record.key() === row.key )
+							ctx.redraw( { body : true } );
 					} );
 				}, hidden : function( row ) { return row.waiting !== true } },
 			],
