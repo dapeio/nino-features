@@ -4,68 +4,68 @@ return [
 	'key'					=> 'crm-dates',
 	'name'				=> [ 'en_US' => 'CRM dates', 'de_DE' => 'CRM-Termine' ],
 	'description'	=> [
-		'en_US' => 'The dates of a client in the surface of the CRM: a list of what is coming and what is over, a form to make, change and delete a date, a tab on the card of the client and the next date on the overview. The dates are the elements of the feature Events, filed under the group of the client, and the owner sees and changes only those of a client. Where the portal is on, a customer reads its own dates on a page of the portal, and the next one on its start page.',
-		'de_DE' => 'Die Termine eines Kunden in der Oberfläche des CRM: eine Liste dessen, was ansteht und was vorbei ist, ein Formular zum Anlegen, Ändern und Löschen eines Termins, ein Reiter an der Karte des Kunden und der nächste Termin auf der Übersicht. Die Termine sind die Elemente des Features Termine, unter der Gruppe des Kunden abgelegt, und der Inhaber sieht und ändert nur die eines Kunden. Wo das Portal an ist, liest ein Kunde seine Termine auf einer Seite des Portals, den nächsten auch auf dessen Startseite.',
+		'en_US' => 'A client\'s dates in the CRM: a list of upcoming and past dates, a form to create, edit and delete them, a tab on the client card and the next date on the overview. The dates are elements of the Events feature, filed under the client\'s group; in the CRM you see and edit only dates that belong to a client. With the portal turned on, clients see their dates on a portal page and the next one on their start page.',
+		'de_DE' => 'Die Termine eines Kunden im CRM: eine Liste der anstehenden und vergangenen Termine, ein Formular zum Anlegen, Ändern und Löschen, ein Reiter in der Kundenkarte und der nächste Termin in der Übersicht. Die Termine sind Elemente des Features Termine und unter der Gruppe des Kunden abgelegt; im CRM siehst und änderst Du nur Termine, die einem Kunden gehören. Ist das Portal eingeschaltet, sieht ein Kunde seine Termine auf einer Seite des Portals und den nächsten auf seiner Startseite.',
 	],
 	'manual'			=> [
 		'shortcodes' => [
 			'crm-dates-portal' => [
-				'en_US' => 'The page where a customer reads its coming dates, each with its place and a link into a calendar; drawn only where the portal is on.',
-				'de_DE' => 'Die Seite, auf der ein Kunde seine kommenden Termine liest, je mit Ort und einem Link in einen Kalender; gezeichnet nur bei laufendem Portal.',
+				'en_US' => 'The page where clients see their upcoming dates, each with its place and a link to add it to a calendar, shown only while the portal is turned on.',
+				'de_DE' => 'Die Seite, auf der ein Kunde seine anstehenden Termine sieht, jeweils mit Ort und einem Link für den Kalender, angezeigt nur, solange das Portal eingeschaltet ist.',
 			],
 		],
 		'markup' => [
 			'[[rows]], [[anchor]], [[iso]], [[day]], [[month]], [[title]], [[running]], [[when]], [[place]], [[ics]], [[feed]]' => [
-				'en_US' => 'The places in the templates crm-dates-portal/*.tpl of the project that draw the page of the dates, filled in one pass and escaped; the links of the calendar are drawn by Events.',
-				'de_DE' => 'Die Plätze in den Vorlagen crm-dates-portal/*.tpl des Projekts, die die Seite der Termine zeichnen, in einem Durchgang und maskiert gefüllt; die Links des Kalenders zeichnet Termine.',
+				'en_US' => 'The placeholders in the project\'s templates crm-dates-portal/*.tpl that render the dates page, filled in one pass and escaped; the calendar links come from Events.',
+				'de_DE' => 'Die Platzhalter in den Vorlagen crm-dates-portal/*.tpl des Projekts, aus denen die Terminseite besteht, in einem Durchgang und maskiert gefüllt; die Kalender-Links kommen vom Feature Termine.',
 			],
 		],
 		'routes' => [
 			'/portal/dates' => [
-				'en_US' => 'The page of the portal where a customer reads its dates, with the subscription to the calendar in its head; it answers 404 where the portal is not on.',
-				'de_DE' => 'Die Seite des Portals, auf der ein Kunde seine Termine liest, mit dem Abo des Kalenders in ihrem Kopf; sie antwortet 404, wo das Portal nicht an ist.',
+				'en_US' => 'The portal page where a client sees their dates, with the calendar subscription in the page head; it answers 404 while the portal is turned off.',
+				'de_DE' => 'Die Seite des Portals, auf der ein Kunde seine Termine sieht, mit dem Kalender-Abo im Kopf der Seite; sie antwortet mit 404, solange das Portal ausgeschaltet ist.',
 			],
 		],
 		'panel' => [
 			'/crm#dates' => [
-				'en_US' => 'The page Dates of the surface of the CRM, with the list of the dates of all clients, the form of a new date and the date itself; the tab Dates stands on the card of every client.',
-				'de_DE' => 'Die Seite Termine der Oberfläche des CRM, mit der Liste der Termine aller Kunden, dem Formular eines neuen Termins und dem Termin selbst; der Reiter Termine steht an der Karte jedes Kunden.',
+				'en_US' => 'The Dates page of the CRM with the list of all clients\' dates, the form for a new date and the date itself; the Dates tab is on every client card.',
+				'de_DE' => 'Die Seite „Termine“ im CRM mit der Liste der Termine aller Kunden, dem Formular für einen neuen Termin und dem Termin selbst; der Reiter „Termine“ steht auf jeder Kundenkarte.',
 			],
 			'crm-dates/list, crm-dates/get, crm-dates/save, crm-dates/delete' => [
-				'en_US' => 'The actions of the endpoint of the CRM that read, make, change and delete the dates of the clients, and no other element of the type Events.',
-				'de_DE' => 'Die Aktionen des Endpunkts des CRM, die die Termine der Kunden lesen, anlegen, ändern und löschen, und kein anderes Element des Typs Termine.',
+				'en_US' => 'The CRM endpoint actions that read, create, change and delete the clients\' dates and no other element of the Events type.',
+				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die die Termine der Kunden lesen, anlegen, ändern und löschen, und kein anderes Element des Typs Termine.',
 			],
 			'crm-dates/adopt' => [
-				'en_US' => 'Gives the dates that carry the group of a client and are nobody\'s to that client, or deletes them, one group at a time: deleting asks for the group typed, giving asks for a yes naming the client.',
-				'de_DE' => 'Ordnet Termine, die die Gruppe eines Kunden tragen und niemandem gehören, diesem Kunden zu oder löscht sie, je Gruppe: Löschen verlangt die getippte Gruppe, Zuordnen ein Ja, das den Kunden nennt.',
+				'en_US' => 'Assigns dates with a client\'s group that belong to no client to that client, or deletes them, per group: deleting asks you to type the group, assigning to confirm the client.',
+				'de_DE' => 'Ordnet Termine mit der Gruppe eines Kunden, die keinem Kunden zugeordnet sind, ihm zu oder löscht sie, je Gruppe: Zum Löschen tippst Du die Gruppe ein, zum Zuordnen bestätigst Du den Kunden.',
 			],
 			'crm_dates (table)' => [
-				'en_US' => 'Names the element and the client of every date in the database of the CRM, so that a number that is given to another client later inherits no date.',
-				'de_DE' => 'Hält Element und Kunde jedes Termins in der Datenbank des CRM, damit eine Nummer, die später an einen anderen Kunden geht, keinen Termin erbt.',
+				'en_US' => 'Stores the element and the client of every date in the CRM database, so that a client number given to another client later inherits no date.',
+				'de_DE' => 'Speichert zu jedem Termin Element und Kunde in der Datenbank des CRM, damit eine Kundennummer, die später an einen anderen Kunden geht, keinen Termin erbt.',
 			],
 		],
 		'callbacks' => [
 			'/crm/overview' => [
-				'en_US' => 'Answered with the next date of a client that is coming, for the tile of the overview.',
-				'de_DE' => 'Wird mit dem nächsten anstehenden Termin eines Kunden beantwortet, für die Kachel der Übersicht.',
+				'en_US' => 'Supplies a client\'s next upcoming date for the tile in the overview.',
+				'de_DE' => 'Liefert den nächsten anstehenden Termin eines Kunden für die Kachel in der Übersicht.',
 			],
 			'/crm/client/holds' => [
-				'en_US' => 'Answered with a hold that keeps a client from being deleted while the dates of the type Events cannot be read, so that none stays behind.',
-				'de_DE' => 'Wird mit einem Halt beantwortet, der einen Kunden vor dem Löschen zurückhält, solange sich die Termine des Typs Termine nicht lesen lassen, damit keiner zurückbleibt.',
+				'en_US' => 'Prevents a client from being deleted while the dates of the Events type can\'t be read, so that none is left behind.',
+				'de_DE' => 'Verhindert das Löschen eines Kunden, solange sich die Termine des Typs Termine nicht lesen lassen, damit keiner zurückbleibt.',
 			],
 			'/crm/portal/zone' => [
-				'en_US' => 'Answers the greeting of the portal with the timezone of the site as Events keeps it; entered only while the portal is on.',
-				'de_DE' => 'Antwortet der Begrüßung des Portals mit der Zeitzone der Website, wie Termine sie führt; nur eingetragen, solange das Portal an ist.',
+				'en_US' => 'Supplies the portal greeting with the website\'s time zone as the Events feature stores it; registered only while the portal is turned on.',
+				'de_DE' => 'Liefert der Begrüßung im Portal die Zeitzone der Website, wie das Feature Termine sie speichert; nur eingetragen, solange das Portal eingeschaltet ist.',
 			],
 			'/events/organizer' => [
-				'en_US' => 'Answered with the name and the contact of the owner where the setting is on, which it is not at first, so that a calendar file says whom the dates are with.',
-				'de_DE' => 'Wird mit dem Namen und dem Kontakt des Inhabers beantwortet, wo die Einstellung an ist, was sie zunächst nicht ist, damit eine Kalenderdatei sagt, bei wem die Termine sind.',
+				'en_US' => 'Supplies the owner\'s name and contact for the calendar file when the setting is turned on (off by default).',
+				'de_DE' => 'Liefert Namen und Kontakt des Inhabers für die Kalenderdatei, wenn die Einstellung eingeschaltet ist (standardmäßig aus).',
 			],
 		],
 		'install' => [
 			'install/manifest.php' => [
-				'en_US' => 'The route and the page of the dates in the portal with their parts and the texts of the package in both languages, add-only; they are used only while the portal is on.',
-				'de_DE' => 'Die Route und die Seite der Termine im Portal mit ihren Teilen und die Texte des Pakets in beiden Sprachen, nur ergänzend; sie werden nur gebraucht, solange das Portal an ist.',
+				'en_US' => 'The route and the page for the dates in the portal with their parts, and the package texts in both languages, add-only; they are used only while the portal is turned on.',
+				'de_DE' => 'Die Route und die Seite der Termine im Portal mit ihren Teilen und die Texte des Pakets in beiden Sprachen, nur ergänzend; sie werden nur gebraucht, solange das Portal eingeschaltet ist.',
 			],
 		],
 	],
@@ -82,8 +82,8 @@ return [
 			'type'		=> 'bool',
 			'label'		=> [ 'en_US' => 'Contact in the calendar file', 'de_DE' => 'Kontakt in der Kalenderdatei' ],
 			'hint'		=> [
-				'en_US' => 'Whether the calendar file of the public dates names you and your contact - the name, email, phone and address of the seller settings - as the organizer. The file is public: on, every visitor reads them. Off, it carries what Events says alone.',
-				'de_DE' => 'Ob die Kalenderdatei der öffentlichen Termine Dich und Deinen Kontakt nennt - Name, E-Mail, Telefon und Anschrift aus den Einstellungen des Rechnungsstellers - als Veranstalter. Die Datei ist öffentlich: An, liest sie jeder Besucher. Aus, trägt sie nur, was Termine selbst sagt.',
+				'en_US' => 'Lists you as the organizer in the calendar file of the public dates, with the name, email, phone and address from the seller settings. The file is public, so every visitor can read them. When off, the file contains only what Events provides.',
+				'de_DE' => 'Trägt Dich als Veranstalter in die Kalenderdatei der öffentlichen Termine ein, mit Name, E-Mail, Telefon und Anschrift aus den Einstellungen des Rechnungsstellers. Die Datei ist öffentlich, jeder Besucher kann diese Angaben lesen. Ausgeschaltet enthält sie nur, was das Feature Termine selbst liefert.',
 			],
 			'default'	=> false,
 		],

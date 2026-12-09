@@ -267,7 +267,7 @@ $good = (string) file_get_contents( $file );
 file_put_contents( $file, "<?php\nreturn 'x';\n" );
 $broken = $serve( 'ann', '/portal/dates' );
 $brokenStart = $serve( 'ann', '/portal', $withRow );
-check( 'where the type of Events cannot be read the page says so and lists nothing - it is not the sentence that nothing is coming - and the start page has no card and no figure', $broken[0] === 200 && $slugs( $broken ) === [] && $has( $broken, 'gerade nicht erreichbar' ) && $has( $broken, 'Im Moment stehen keine Termine an' ) === false && $has( $brokenStart, 'data-card="dates"' ) === false && $next( $brokenStart ) === [] );
+check( 'where the type of Events cannot be read the page says so and lists nothing - it is not the sentence that nothing is coming - and the start page has no card and no figure', $broken[0] === 200 && $slugs( $broken ) === [] && $has( $broken, 'gerade nicht laden' ) && $has( $broken, 'Im Moment stehen keine Termine an' ) === false && $has( $brokenStart, 'data-card="dates"' ) === false && $next( $brokenStart ) === [] );
 file_put_contents( $file, $good );
 check( 'with the type restored the page lists the dates it listed before the file was damaged', $slugs( $serve( 'ann', '/portal/dates' ) ) === $expected );
 $warnings = ninoWarnings();
@@ -396,7 +396,7 @@ $failed = pdServe( $whereF, $accF['ann']['session'], '/portal/dates' );
 $failedWarnings = ninoWarnings();
 $failedStart = pdServe( $whereF, $accF['ann']['session'], '/portal' );
 $failedStartWarnings = ninoWarnings();
-check( 'where the table of the dates cannot be read the page says the dates cannot be reached - it is no empty list, no sentence that nothing is coming, and no page of an error - and says so to the log', $failed[0] === 200 && $slugs( $failed ) === [] && $has( $failed, 'gerade nicht erreichbar' ) && $has( $failed, 'Im Moment stehen keine Termine an' ) === false && count( $failedWarnings ) === 1 && str_starts_with( $failedWarnings[0], 'CrmDates: the dates of a client could not be read (PDOException)' ) );
+check( 'where the table of the dates cannot be read the page says the dates cannot be reached - it is no empty list, no sentence that nothing is coming, and no page of an error - and says so to the log', $failed[0] === 200 && $slugs( $failed ) === [] && $has( $failed, 'gerade nicht laden' ) && $has( $failed, 'Im Moment stehen keine Termine an' ) === false && count( $failedWarnings ) === 1 && str_starts_with( $failedWarnings[0], 'CrmDates: the dates of a client could not be read (PDOException)' ) );
 check( 'and the start page is drawn without the card and the figure, the portal saying so in its log', $failedStart[0] === 200 && $has( $failedStart, 'data-card="dates"' ) === false && $next( $failedStart ) === [] && count( array_filter( $failedStartWarnings, static fn( string $warning ): bool => str_contains( $warning, '(dates)' ) ) ) === 3 );
 
 [ $whereR, $ownerR, $accR, $idsR ] = $world( 'pd-removed', [ 'basis', 'members', 'events', 'crm', 'crm-portal', 'crm-dates' ] );

@@ -2194,7 +2194,7 @@ ptAsk( $pw, static fn( array &$a ): array => \Nino\Features::saveSettings( $a, '
 $statusRows = static fn( array $session ): array => ptBody( $pw, $session, 'crm/status' )['lines'] ?? [];
 $fixLine = static fn( array $session ): array => array_values( array_filter( $statusRows( $session ), static fn( array $line ): bool => ( $line['key'] ?? '' ) === 'portal-members' ) )[0] ?? [];
 check( 'the line portal-members is red for everybody and offers its fix to an account that may manage Members only: the account of the CRM alone has no button, and the sentence of its line says that the right is the reason',
-	( $fixLine( $pwSes['crm@example.org'] )['state'] ?? '' ) === 'missing' && ( $fixLine( $pwSes['crm@example.org'] )['fixable'] ?? true ) === false && str_contains( (string) json_encode( $fixLine( $pwSes['crm@example.org'] ), JSON_UNESCAPED_UNICODE ), 'Recht, Members zu verwalten' ) === true
+	( $fixLine( $pwSes['crm@example.org'] )['state'] ?? '' ) === 'missing' && ( $fixLine( $pwSes['crm@example.org'] )['fixable'] ?? true ) === false && str_contains( (string) json_encode( $fixLine( $pwSes['crm@example.org'] ), JSON_UNESCAPED_UNICODE ), 'fehlt Deinem Konto die Berechtigung' ) === true
 	&& ( $fixLine( $pwAdmin )['state'] ?? '' ) === 'missing' && ( $fixLine( $pwAdmin )['fixable'] ?? false ) === true );
 check( '...and the press that is made all the same is the refusal the core gives for a fix that lacks a right (403 crm_setup_denied): nothing is written to the settings of Members',
 	ptAnswer( $pw, $pwSes['crm@example.org'], 'crm/setup', [ 'key' => 'portal-members' ] ) === '403 crm_setup_denied' && ptAsk( $pw, static fn( array &$a ): mixed => \Nino\Features::setting( $a, 'members', 'paths', [] ) ) === [] );

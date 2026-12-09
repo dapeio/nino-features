@@ -4,8 +4,8 @@ return [
 	'key'					=> 'crm-workshops',
 	'name'				=> [ 'en_US' => 'CRM workshops', 'de_DE' => 'CRM-Workshops' ],
 	'description'	=> [
-		'en_US' => 'The workshops, courses and evenings of the owner in the surface of the CRM: a page of its own, /crm/workshops, with the list of the events, a card to make and change an event with its banner, the people at it with the waiting list, the messages to them and the check-in on the day that a phone opens from its home screen. A person at an event is a client of the CRM, and where the portal is on every event has a public page where a visitor signs up in two steps and can cancel a seat. A seat given, given back or moved to a person and a message to the people are mails of the owner through the outbox of the kernel; a message to 200 people needs a cron job that runs every minute, and the settings say when the cron job of the outbox last ran and give the entry for the crontab. The deletion of a client and the test phase take what the package holds of a client with them.',
-		'de_DE' => 'Die Workshops, Kurse und Abende des Inhabers in der Oberfläche des CRM: eine eigene Seite, /crm/workshops, mit der Liste der Events, einer Karte zum Anlegen und Ändern eines Events mit seinem Banner, den Teilnehmern samt Warteliste, den Nachrichten an sie und dem Check-in am Tag, den ein Telefon vom Startbildschirm öffnet. Ein Teilnehmer ist ein Kunde des CRM, und wo das Portal an ist, hat jedes Event eine öffentliche Seite, auf der sich ein Besucher in zwei Schritten anmeldet und einen Platz absagen kann. Ein vergebener, zurückgegebener oder zugeteilter Platz und eine Nachricht an die Teilnehmer sind Mails des Inhabers über den Postausgang des Kernels; eine Nachricht an 200 Teilnehmer braucht einen Cron-Job, der jede Minute läuft, und die Einstellungen sagen, wann der Cron-Job des Postausgangs zuletzt lief, und geben den Eintrag für die Crontab.',
+		'en_US' => 'Workshops, courses and evening events in the CRM: a separate page, /crm/workshops, with the list of events, a card to create and edit an event with its banner, the participants with the waiting list, messages to them, and a check-in for the day of the event that a phone opens from its home screen. Every participant is a client in the CRM, and with the portal turned on, every event has a public page where visitors sign up in two steps and can cancel their seat. Emails about a confirmed, released or reassigned seat and messages to participants are sent as owner emails through the kernel\'s outbox; a message to 200 people needs a cron job that runs every minute, and the settings show when the outbox cron job last ran and provide the crontab entry. Deleting a client and the test phase also remove the package\'s data about that client.',
+		'de_DE' => 'Workshops, Kurse und Abendveranstaltungen im CRM: eine eigene Seite, /crm/workshops, mit der Liste der Events, einer Karte zum Anlegen und Bearbeiten eines Events samt Banner, den Teilnehmern mit Warteliste, Mitteilungen an sie und einem Check-in für den Veranstaltungstag, den ein Telefon vom Startbildschirm öffnet. Jeder Teilnehmer ist ein Kunde im CRM, und ist das Portal eingeschaltet, hat jedes Event eine öffentliche Seite, auf der sich Besucher in zwei Schritten anmelden und ihren Platz absagen können. Mails zu einem vergebenen, freigegebenen oder zugeteilten Platz und Mitteilungen an die Teilnehmer gehen als Mails des Inhabers über den Postausgang des Kernels; eine Mitteilung an 200 Teilnehmer braucht einen Cronjob, der jede Minute läuft, und die Einstellungen zeigen, wann der Cronjob zuletzt lief, und liefern den Eintrag für die Crontab. Beim Löschen eines Kunden und in der Testphase werden auch seine Daten in diesem Paket gelöscht.',
 	],
 	// What the Description tab shows: all six sections, the empty ones too
 	'manual'			=> [
@@ -49,12 +49,12 @@ return [
 		],
 		'callbacks' => [
 			'/nino/admin/restore' => [
-				'en_US' => 'After the database of a backup is written back, takes away the banners of events that database does not know.',
-				'de_DE' => 'Nimmt, nachdem die Datenbank einer Sicherung zurückgeschrieben ist, die Banner von Events weg, die diese Datenbank nicht kennt.',
+				'en_US' => 'After the database is restored from a backup, deletes the banners of events that database doesn\'t know.',
+				'de_DE' => 'Löscht, nachdem die Datenbank aus einem Backup zurückgespielt wurde, die Banner von Events, die diese Datenbank nicht kennt.',
 			],
 			'/members/open' => [
-				'en_US' => 'Opens /portal/<path>/* in the gate of Members, so that the public page needs no sign-in, only where the portal is on.',
-				'de_DE' => 'Öffnet /portal/<path>/* im Tor von Mitglieder, damit die öffentliche Seite keine Anmeldung braucht, nur wo das Portal an ist.',
+				'en_US' => 'Opens /portal/<path>/* in the access control of the Members feature so that the public page needs no sign-in, but only while the portal is turned on.',
+				'de_DE' => 'Öffnet /portal/<path>/* in der Zugangskontrolle des Features Mitglieder, damit die öffentliche Seite keine Anmeldung braucht – nur solange das Portal eingeschaltet ist.',
 			],
 			'/nino/http/output' => [
 				'en_US' => 'Marks every answer under /<path> noindex, sends the page of an event as never cached and with no Referer, and leads the redirect of the language picker back to the address that was asked for.',
@@ -67,20 +67,20 @@ return [
 				'de_DE' => 'Das Markup der Mails, die der Inhaber auslöst, und des Teils mit den Eckdaten des Events, nur ergänzend: Das Projekt darf sie ändern.',
 			],
 			'/feature/crm-workshops/mail/*' => [
-				'en_US' => 'The words of those mails in the Text panel, where the project keeps them.',
-				'de_DE' => 'Die Worte dieser Mails im Panel Texte, wo das Projekt sie pflegt.',
+				'en_US' => 'The texts of these emails in the Texts panel, where the project maintains them.',
+				'de_DE' => 'Die Texte dieser Mails im Panel „Texte“, wo das Projekt sie pflegt.',
 			],
 			'templates/page-workshops-card.tpl, templates/crm-workshops/block-*.tpl' => [
-				'en_US' => 'The page every public page of an event is drawn in and the markup of its blocks, add-only so that the project may change them, and a page without its template answers 503.',
-				'de_DE' => 'Die Seite, in der jede öffentliche Seite eines Events gezeichnet wird, und das Markup ihrer Blöcke, nur ergänzend, damit das Projekt sie ändern darf, und eine Seite ohne ihre Vorlage antwortet 503.',
+				'en_US' => 'The page every public event page is rendered in and the markup of its blocks, add-only so the project can change them; a page without its template answers 503.',
+				'de_DE' => 'Die Seite, in der jede öffentliche Event-Seite angezeigt wird, und das Markup ihrer Blöcke, nur ergänzend, damit das Projekt sie ändern kann; eine Seite ohne ihre Vorlage antwortet mit 503.',
 			],
 			'elements/privacy' => [
 				'en_US' => 'The section of the privacy policy of the Legal module about the sign-up, the check-in and the messages, added and never replacing one an editor changed.',
 				'de_DE' => 'Der Abschnitt der Datenschutzerklärung des Moduls Rechtliches über Anmeldung, Check-in und Nachrichten, ergänzend und nie einen ersetzend, den ein Redakteur geändert hat.',
 			],
 			'images/workshops/<uid>/' => [
-				'en_US' => 'The pictures of the events in three sizes below a folder for each event, carried by the backup of the images.',
-				'de_DE' => 'Die Bilder der Events in drei Größen unter einem Ordner je Event, getragen von der Sicherung der Bilder.',
+				'en_US' => 'The event images in three sizes, in one folder per event, included in the image backup.',
+				'de_DE' => 'Die Bilder der Events in drei Größen, in einem Ordner je Event, enthalten im Backup der Bilder.',
 			],
 		],
 	],
@@ -98,8 +98,8 @@ return [
 			'type'			=> 'string',
 			'label'			=> [ 'en_US' => 'Address of the event pages', 'de_DE' => 'Adresse der Event-Seiten' ],
 			'hint'			=> [
-				'en_US' => 'The word the public page of an event has in its address: example.com/events/<event>. Lower case letters, digits and hyphens. Links already sent keep the old word only until it is changed, so change it before the first mail goes out.',
-				'de_DE' => 'Das Wort, das die öffentliche Seite eines Events in ihrer Adresse hat: example.com/events/<Event>. Kleinbuchstaben, Ziffern und Bindestriche. Schon verschickte Links gelten nur unter dem alten Wort, ändere es also, bevor die erste Mail hinausgeht.',
+				'en_US' => 'The part of the address under which public event pages are found: example.com/events/<event>. Lowercase letters, digits and hyphens. Links that were already sent stop working when you change it, so set it before the first email goes out.',
+				'de_DE' => 'Der Teil der Adresse, unter dem die öffentlichen Event-Seiten erreichbar sind: example.com/events/<Event>. Erlaubt sind Kleinbuchstaben, Ziffern und Bindestriche. Bereits verschickte Links funktionieren nach einer Änderung nicht mehr, leg das Wort also fest, bevor die erste Mail verschickt wird.',
 			],
 			'default'		=> 'events',
 			'maxlength'	=> 40,

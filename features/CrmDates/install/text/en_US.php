@@ -6,9 +6,9 @@ return [
 
 	'[[/_nino/webpage/portal/dates/name]]' => 'Dates',
 	'[[/_nino/webpage/portal/dates/title]]' => 'Dates',
-	'[[/_nino/webpage/portal/dates/description]]' => 'See the dates {owner} has made with you and add them to your calendar.',
-	'[[/feature/crm-dates/portal/empty]]' => 'There are no dates coming up. As soon as {owner} enters a date with you, it will be listed here.',
-	'[[/feature/crm-dates/portal/unavailable]]' => 'The dates cannot be reached at the moment. Please try later.',
+	'[[/_nino/webpage/portal/dates/description]]' => 'Your dates with {owner}, ready to add to your calendar.',
+	'[[/feature/crm-dates/portal/empty]]' => 'No upcoming dates right now. When {owner} adds a date with you, it will show up here.',
+	'[[/feature/crm-dates/portal/unavailable]]' => 'The dates can\'t be loaded right now. Please try again later.',
 	'[[/feature/crm-dates/portal/all-day]]' => 'all day',
 	'[[/feature/crm-dates/portal/until]]' => 'until',
 	'[[/feature/crm-dates/portal/running]]' => 'running',

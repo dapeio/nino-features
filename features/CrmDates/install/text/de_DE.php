@@ -6,9 +6,9 @@ return [
 
 	'[[/_nino/webpage/portal/dates/name]]' => 'Termine',
 	'[[/_nino/webpage/portal/dates/title]]' => 'Termine',
-	'[[/_nino/webpage/portal/dates/description]]' => 'Sieh die Termine, die {owner} mit Dir ausgemacht hat, und lege sie in Deinen Kalender.',
-	'[[/feature/crm-dates/portal/empty]]' => 'Im Moment stehen keine Termine an. Sobald {owner} einen Termin mit Dir einträgt, steht er hier.',
-	'[[/feature/crm-dates/portal/unavailable]]' => 'Die Termine sind gerade nicht erreichbar. Bitte versuche es später.',
+	'[[/_nino/webpage/portal/dates/description]]' => 'Hier siehst Du Deine Termine mit {owner} und kannst sie in Deinen Kalender übernehmen.',
+	'[[/feature/crm-dates/portal/empty]]' => 'Im Moment stehen keine Termine an. Sobald {owner} einen Termin mit Dir einträgt, erscheint er hier.',
+	'[[/feature/crm-dates/portal/unavailable]]' => 'Die Termine lassen sich gerade nicht laden. Versuch es später noch einmal.',
 	'[[/feature/crm-dates/portal/all-day]]' => 'ganztägig',
 	'[[/feature/crm-dates/portal/until]]' => 'bis',
 	'[[/feature/crm-dates/portal/running]]' => 'läuft',
