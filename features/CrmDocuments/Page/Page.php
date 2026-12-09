@@ -77,7 +77,7 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	'/nino/http/response/GET://portal/documents': for a signed-in client a document or a project the query names and that is not its own is a page that is not there
+		 *	'/nino/http/response/GET://portal/documents': where the portal is not on the route is a page that is not there (the route the unit installs names the features and the kernel does not answer it then; a route of a project that does not name them reaches this answer); for a signed-in client a document or a project the query names and that is not its own is a page that is not there
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -86,7 +86,7 @@ namespace Nino\Modules\CrmDocuments {
 		 */
 		public static function callbackResponse( array &$appData, array &$request ): void {
 
-			if( self::named( $appData, $request ) === true )
+			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === true && self::named( $appData, $request ) === true )
 				return;
 
 			$request['/nino/http/response']['statusCode'] = 404;

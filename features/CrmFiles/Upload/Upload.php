@@ -107,6 +107,24 @@ namespace Nino\Modules\CrmFiles {
 		}
 
 		/**
+		 *	'/nino/http/response/GET://portal/upload': where the portal is not on the route is a page that is not there - the answer is a 404 with no page in it. The route the unit installs names the features and the kernel does not
+		 *	answer it then; a route of a project that does not name them reaches this answer
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackResponse( array &$appData, array &$request ): void {
+
+			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === true )
+				return;
+
+			$request['/nino/http/response']['statusCode'] = 404;
+			$request['/nino/http/response']['body'] = '';
+		}
+
+		/**
 		 *	The page for a client that may read it: the form and the list, or the sentence that says why there is none
 		 *
 		 *	@param		array 		&$appData

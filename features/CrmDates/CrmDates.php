@@ -74,7 +74,7 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, '/crm/client/holds', [ \Nino\Modules\CrmDates\Erasure::class, 'callbackHolds' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/events/organizer', [ \Nino\Modules\CrmDates\Organizer::class, 'callbackOrganizer' ] );
 
-			// The page of the dates in the portal is drawn by a shortcode of the package whether the portal is on or not (a page of the project may hold it): its route answers only while the portal is on. The places of the package in the portal are entered only where it is on
+			// The page of the dates in the portal is drawn by a shortcode of the package whether the portal is on or not (a page of the project may hold it): its route answers only while the portal is on, by the features it names and by the answer of the package. The places of the package in the portal are entered only where it is on
 			\Nino\Modules\CrmDates\Dock::shortcode( $appData );
 
 			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === true )

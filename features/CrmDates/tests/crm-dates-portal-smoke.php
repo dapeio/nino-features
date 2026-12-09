@@ -370,6 +370,23 @@ $gonePackage = [];
 $offPackageVisitor = pdServe( $whereK, $gonePackage, '/portal/dates' );
 check( 'with the package off and the portal on the page is a 404 with no page in it, for the account and for a visitor, and nothing is said to the log', $packageOff === true && $offPackage[0] === 404 && trim( (string) $offPackage[2] ) === '' && $offPackageVisitor[0] === 404 && trim( (string) $offPackageVisitor[2] ) === '' && ninoWarnings() === [] );
 
+// A route that was entered before the unit named features has no 'feature': the answer of the package is what makes the page a page that is not there where the portal is off
+[ $whereL, $ownerL, $accL ] = $world( 'pd-route-old', [ 'basis', 'members', 'events', 'crm', 'crm-portal', 'crm-dates' ] );
+$a = pdRequest( $whereL, $ownerL );
+$configL = (array) \Nino\Filesystem::getFileContent( $a, '/config.php', [] );
+unset( $configL['/nino/http/routes']['GET://portal/dates']['feature'] );
+\Nino\Filesystem::putFileContent( $a, '/config.php', $configL );
+$oldOn = pdServe( $whereL, $accL['ann']['session'], '/portal/dates' );
+$a = pdRequest( $whereL, $ownerL );
+$oldOff = \Nino\Features::deactivate( $a, 'crm-portal' );
+ninoWarnings();
+$oldRoute = (array) ( ( (array) \Nino\Filesystem::getFileContent( $a, '/config.php', [] ) )['/nino/http/routes']['GET://portal/dates'] ?? [] );
+$oldOffAccount = pdServe( $whereL, $accL['ann']['session'], '/portal/dates' );
+$oldOffVisitorSession = [];
+$oldOffVisitor = pdServe( $whereL, $oldOffVisitorSession, '/portal/dates' );
+check( 'a route of config.php that names no feature answers 200 with the dates while the portal is on', array_key_exists( 'feature', $oldRoute ) === false && $oldOn[0] === 200 && $slugs( $oldOn ) !== [] );
+check( 'a route of config.php that names no feature is a 404 with no page in it with the portal off, for the account and for a visitor, and nothing is said to the log', $oldOff === true && $oldOffAccount[0] === 404 && trim( (string) $oldOffAccount[2] ) === '' && $oldOffVisitor[0] === 404 && trim( (string) $oldOffVisitor[2] ) === '' && ninoWarnings() === [] );
+
 [ $whereF, $ownerF, $accF ] = $world( 'pd-fail', [ 'basis', 'members', 'events', 'crm', 'crm-portal', 'crm-dates' ] );
 $a = pdRequest( $whereF, $ownerF );
 \Nino\Modules\Crm\Db::exec( $a, 'DROP TABLE crm_dates' );

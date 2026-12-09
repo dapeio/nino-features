@@ -629,6 +629,22 @@ $offPackage = dpPage( $routedWhere, $web4, '', '/portal/documents' );
 check( 'with the package off and the portal on the page is a 404 with no page in it, and nothing is said to the log', $packageOff === true && $offPackage[0] === 404 && trim( (string) $offPackage[2] ) === '' && ninoWarnings() === [] );
 
 
+// A route that was entered before the unit named features has no 'feature': the answer of the package is what makes the page a page that is not there where the portal is off
+[ $oldSite, $oldWhere ] = dpWorld( 'dp-portal-route-old', [ 'basis', 'members', 'crm', 'pdf', 'crm-documents', 'crm-portal' ] );
+$web5 = dpRequest( $oldWhere );
+ninoWarnings();
+$config5 = (array) \Nino\Filesystem::getFileContent( $web5, '/config.php', [] );
+unset( $config5['/nino/http/routes']['GET://portal/documents']['feature'] );
+\Nino\Filesystem::putFileContent( $web5, '/config.php', $config5 );
+$web5 = dpRequest( $oldWhere );
+$oldOn = dpPage( $oldWhere, $web5, '', '/portal/documents' );
+$gone5 = \Nino\Features::deactivate( $web5, 'crm-portal' );
+ninoWarnings();
+$web5 = dpRequest( $oldWhere );
+$oldOff = dpPage( $oldWhere, $web5, '', '/portal/documents' );
+check( 'a route of config.php that names no feature answers 200 with the door of the portal while the portal is on', array_key_exists( 'feature', (array) ( ( (array) \Nino\Filesystem::getFileContent( $web5, '/config.php', [] ) )['/nino/http/routes']['GET://portal/documents'] ?? [] ) ) === false && $oldOn[0] === 200 && trim( (string) $oldOn[2] ) !== '' );
+check( 'a route of config.php that names no feature is a 404 with no page in it with the portal off, and nothing is said to the log', $gone5 === true && $oldOff[0] === 404 && trim( (string) $oldOff[2] ) === '' && ninoWarnings() === [] );
+
 // --- Probe (g): a client that is deleted, the test phase -----------------------------------------------------------------------------------------
 echo "The deletion of a client and the test phase (g)\n";
 

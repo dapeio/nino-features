@@ -138,6 +138,20 @@ $routeVisitor = [];
 $routeGone = cpServe( $routeWhere, $routeVisitor, '/portal/upload' );
 check( 'with the package off and the portal on the page is a 404 with no page in it, and nothing is said to the log (status '. $routeGone[0]. ')', $routeOff === true && $routeGone[0] === 404 && trim( (string) $routeGone[2] ) === '' && ninoWarnings() === [] );
 
+// A route that was entered before the unit named features has no 'feature': the answer of the package is what makes the page a page that is not there where the portal is off
+[ $oldWeb, $oldWhere ] = cfAloneWorld( 'cf-alone-route-old', [ 'crm-portal' ] );
+$oldConfig = (array) \Nino\Filesystem::getFileContent( $oldWeb, '/config.php', [] );
+unset( $oldConfig['/nino/http/routes']['GET://portal/upload']['feature'] );
+\Nino\Filesystem::putFileContent( $oldWeb, '/config.php', $oldConfig );
+$oldVisitor = [];
+$oldOn = cpServe( $oldWhere, $oldVisitor, '/portal/upload' );
+$oldGone = \Nino\Features::deactivate( $oldWeb, 'crm-portal' );
+ninoWarnings();
+$oldVisitor = [];
+$oldOff = cpServe( $oldWhere, $oldVisitor, '/portal/upload' );
+check( 'a route of config.php that names no feature answers 200 with the door of the portal while the portal is on (status '. $oldOn[0]. ')', array_key_exists( 'feature', (array) ( ( (array) \Nino\Filesystem::getFileContent( $oldWeb, '/config.php', [] ) )['/nino/http/routes']['GET://portal/upload'] ?? [] ) ) === false && $oldOn[0] === 200 && trim( (string) $oldOn[2] ) !== '' );
+check( 'a route of config.php that names no feature is a 404 with no page in it with the portal off, and nothing is said to the log (status '. $oldOff[0]. ')', $oldGone === true && $oldOff[0] === 404 && trim( (string) $oldOff[2] ) === '' && ninoWarnings() === [] );
+
 [ $web, $where, $client, $project, $folder, $file ] = cfAloneWorld( 'cf-alone-portal-on', [ 'crm-portal' ] );
 $visible = cfFile( $web, $folder, 'Visible.01.mp3', 'V' );
 $hidden = cfFile( $web, $folder, 'Hidden.01.mp3', 'H', [ 'kind' => 'owner', 'id' => '' ], false );
