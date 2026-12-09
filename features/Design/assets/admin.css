@@ -12,39 +12,43 @@
 
 @layer nino.tool {
 
-/* A value, with whether it is the project's own, the suggestion or the standard as a chip at the right end of the line of its label, and under it the way back */
+/* A value, with whether it is the project's own, the suggestion or the standard as a chip at the right end of the line of its label, and behind the chip the
+   reset button of the workbench */
 #design-list .design-field {
 	margin: 0 0 1rem;
 }
 
-/* The chip is the first thing in the line and floats to its end, so that the words of the label wrap beside it; the line is as high as the chip, and the
-   words are centred on it (the chip is 1.4 lines of the same size, its padding and its border) */
+/* The chip and the button stand in a box in front of the words of the label and float to its end, so that the words wrap beside it; the line of the words is as
+   high as the small icon button (1.5rem). The button keeps its place where there is nothing to reset, so the line does not move */
 #design-list .design-labelrow {
 	display: flow-root;
-	line-height: calc( 1.4em + .2rem + 2px );
+	line-height: 1.5rem;
 	overflow-wrap: anywhere;
 }
 
-#design-list .design-labelrow > .design-chip {
+#design-list .design-labelend {
 	float: inline-end;
+	display: flex;
+	align-items: center;
 	margin-inline-start: .5rem;
-	line-height: 1.4;
 	font-weight: normal;
 }
 
-/* Where the label is narrower than the field, the chip stands at the end of the field and the label wraps in its own width */
-#design-list .design-chip-wide {
-	position: relative;
+#design-list .design-chip {
+	line-height: 1.4;
 }
 
-#design-list .design-chip-wide > * .design-labelrow > .design-chip {
-	position: absolute;
-	inset-block-start: 0;
-	inset-inline-end: 0;
+/* Where the label is narrower than the field (the label of a colour stands in the first column of a grid, over the code, and the picker and the swatch have the
+   others), the box reaches over them to the end of the field: its end margin is the width of those two columns and their gaps, so that it is a float that takes
+   this much room less from the words, which wrap before it at any width */
+#design-list .design-chip-wide .design-labelend {
+	margin-inline-end: calc( -1 * ( 3rem + 3.4rem + 2 * var(--nino-admin-space-3) ) );
 }
 
-#design-list .design-origin {
-	margin: .4rem 0 0;
+/* The workbench hides the swatch while the code is no colour: its column stays, empty, with its gap, and the label column grows by the width of the swatch, so
+   the box reaches that much less far over the others */
+#design-list .design-chip-wide:has( .nino-admin-color-swatch[hidden] ) .design-labelend {
+	margin-inline-end: calc( -1 * ( 3rem + 2 * var(--nino-admin-space-3) ) );
 }
 
 /* A button and the (?) that tells what it does stay together on one line; the button to the images is a small one, which the workbench draws 23px high: the floor of a target is 24px */
@@ -54,8 +58,7 @@
 	gap: .1rem;
 }
 
-#design-list #design-logo-open,
-#design-list .design-origin button:not([hidden]) {
+#design-list #design-logo-open {
 	display: inline-flex;
 	align-items: center;
 	min-height: max(1.5rem, 24px);

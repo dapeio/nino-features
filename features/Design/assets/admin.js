@@ -4,8 +4,8 @@
  *										sizes, the way to the image places of the logo and the palette that is worked out of the colours - beside the website as the draft
  *										would draw it, and the bar of a work surface that saves it as a whole.
  *
- *										What the project has not set shows what is suggested for it, else the standard, with a chip that says which; Reset takes an own value
- *										back. The draft is what the screen holds until it is saved: it is sent to the preview once the hand has rested (Nino.adminUi.previewFrame()),
+ *										What the project has not set shows what is suggested for it, else the standard, with a chip that says which; the reset button at the right
+ *										of the label takes an own value back. The draft is what the screen holds until it is saved: it is sent to the preview once the hand has rested (Nino.adminUi.previewFrame()),
  *										and the answer carries the palette of the draft. A save is made on the stamp the values were opened with; another tab or another person that
  *										wrote them since is a conflict, and the question is the kernel's (Nino.adminUi.conflict()): Overwrite keeps what this tab set and takes
  *										the rest as the other tab saved it. Unsaved values are reported to the registry of the shell, which asks before they are lost.
@@ -275,37 +275,45 @@
 	// --- the fields ----------------------------------------------------------------------------------------------------
 
 	/**
-	 *	One value: the control, with whether the value is the project's own, the suggestion or the standard as a chip at the right of its label, and under
-	 *	it the way back to that
+	 *	One value: the control, with whether the value is the project's own, the suggestion or the standard as a chip at the right of its label, and behind
+	 *	the chip the reset button of the workbench, the way back to that
 	 *
 	 *	@param		{string}		key
-	 *	@param		{Object}		made		{ head, name, input, wide, control, set( value ), focus() } - the control of the value; name the element of its label that the chip goes
-	 *											into, input the control that a label names (null where a head of its own names the group), wide whether the label is narrower than the field
+	 *	@param		{Object}		made		{ head, name, input, wide, control, set( value ), focus() } - the control of the value; name the element of its label that the chip and
+	 *											the button go into, input the control that a label names (null where a head of its own names the group), wide whether the label is narrower
+	 *											than the field
 	 *
 	 *	@return		{Element}
 	 */
 	const row = function( key, made ) {
 
 		const root = el( 'div', 'design-field' );
-		const origin = el( 'div', 'design-origin' );
+		const end = el( 'span', 'design-labelend' );
 		const chip = el( 'span', 'nino-admin-badge design-chip' );
+
+		// What the button does, with the name of the value and the one it goes back to: the suggestion where there is one, else the standard
+		const backName = function() {
+
+			const suggested = isSize( key ) === false && ( S.data.suggested ?? {} )[key] !== undefined;
+
+			return word( suggested === true ? 'label/reset-suggested' : 'label/reset-standard', word( 'label/'+ key ), valueName( key, standardOf( key ) ) );
+		};
 
 		const paint = function() {
 
 			const own = isOwn( key );
 			const suggested = isSize( key ) === false && ( S.data.suggested ?? {} )[key] !== undefined;
-			const back = word( suggested === true ? 'label/reset-suggested' : 'label/reset-standard', valueName( key, standardOf( key ) ) );
+			const back = backName();
 
 			chip.textContent = own === true ? word('chip/own') : ( suggested === true ? word('chip/suggested') : word('chip/standard') );
 			chip.dataset.state = own === true ? 'ok' : 'muted';
-			reset.hidden = own === false;
-			origin.hidden = own === false;
+			reset.disabled = own === false;
 			reset.title = back;
 			reset.setAttribute( 'aria-label', back );
 		};
 
 		// The standard is the value: nothing is the project's own
-		const reset = Nino.adminUi.button( word('label/reset'), function() {
+		const reset = Nino.adminUi.resetButton( backName(), function() {
 
 			delete S.values[key];
 			made.set( standardOf( key ) );
@@ -322,12 +330,7 @@
 			paint();
 			changed();
 			S.loop.schedule();
-
-			const target = made.focus();
-
-			if( target !== null && target !== undefined && typeof target.focus === 'function' )
-				target.focus();
-		}, { small : true, id : 'design-reset-'+ key } );
+		}, { id : 'design-reset-'+ key, disabled : true, focus : function() { return made.focus() } } );
 
 		S.made[key] = made;
 
@@ -335,11 +338,23 @@
 			root.appendChild( made.head );
 
 		root.appendChild( made.control );
-		// The chip stands first in the line of the label, floated to its right end, so that the label wraps beside it. Inside a label it would be part of the
-		// name of the control: it is hidden from the name and the control is described by it instead
+		// The chip and the button stand in a box in front of the words of the label, floated to its right end, so that the words wrap beside it. The box is no part of
+		// the label's words, so that the name of the control is the words alone (aria-labelledby): the chip describes the control, and the button is a control of its own
 		root.classList.toggle( 'design-chip-wide', made.wide === true );
 		made.name.classList.add('design-labelrow');
-		made.name.insertBefore( chip, made.name.firstChild );
+		end.appendChild( chip );
+		end.appendChild( reset );
+		made.name.parentNode.insertBefore( end, made.name );
+
+		if( made.input !== null ) {
+			made.name.id = 'design-name-'+ key;
+			made.input.setAttribute( 'aria-labelledby', made.name.id );
+
+			// The label has the box as its first child, and a label with no target of its own takes the first control in it for one: the button. A press on the words or
+			// on the chip would reset the value. The label names its control, as the workbench does for the fields it builds
+			if( made.name.parentNode.tagName === 'LABEL' )
+				made.name.parentNode.htmlFor = made.input.id;
+		}
 
 		if( made.input !== null ) {
 			chip.id = 'nino-admin-note-design-chip-'+ key;
@@ -347,8 +362,6 @@
 			made.input.setAttribute( 'aria-describedby', String( made.input.getAttribute('aria-describedby') ?? '' ).split(/\s+/).filter( function( token ) { return token !== '' } ).concat( chip.id ).join(' ') );
 		}
 
-		origin.appendChild( reset );
-		root.appendChild( origin );
 		S.rows[key] = paint;
 		paint();
 
