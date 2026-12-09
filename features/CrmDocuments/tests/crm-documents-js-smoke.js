@@ -996,7 +996,7 @@ const yes = function( w ) {
 	check( '...only a document with a number and an amount can be chosen: an offer, an invoice, a credit note that are finalised - not a draft, not a contract', picks.map( function( box ) { return box.dataset.pick } ).sort().join() === '1,10,11,3,5,6,7' && inMain( w, '#selection' )[0].hidden === true );
 	picks.filter( function( box ) { return [ '6', '10', '1' ].includes( box.dataset.pick ) } ).forEach( function( box ) { box.checked = true; fire( box, 'change', { target : box } ) } );
 	await settle();
-	check( '...a choice says how many documents and what they come to, and what can be done with them - mark as paid for the invoices that were sent (2 of 3), note a reminder for the ones overdue (0), PDFs for all', inMain( w, '#selection' )[0].hidden === false && hasText( inMain( w, '#selection-status' )[0], '3 ausgewählt' ) && hasText( inMain( w, '#selection-status' )[0], 'davon noch offen 244,20' )
+	check( '...a choice says how many documents and what they come to, and what can be done with them - mark as paid for the invoices that were sent (2 of 3), note a reminder for the ones overdue (0), PDFs for all', inMain( w, '#selection' )[0].hidden === false && hasText( inMain( w, '#selection-status' )[0], '3 ausgewählt' ) && hasText( inMain( w, '#selection-status' )[0], 'davon offen: 244,20' )
 		&& hasText( inMain( w, '#selection-paid' )[0], '(2)' ) && inMain( w, '#selection-remind' )[0].disabled === true && hasText( inMain( w, '#selection-pdfs' )[0], '(3)' ) );
 	click( w, inMain( w, '#selection-paid' )[0] );
 	await settle();

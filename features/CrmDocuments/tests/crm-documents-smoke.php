@@ -2024,7 +2024,7 @@ check( 'the documents that name a project hold it: it is not deleted and does no
 
 $heldSaid = [];
 
-foreach( [ 'de_DE' => [ 'Belege', 'Belege nennen dieses Projekt.' ], 'en_US' => [ 'Documents', 'Documents name this project.' ] ] as $locale => [ $names, $why ] ) {
+foreach( [ 'de_DE' => [ 'Belege', 'Belege verweisen auf dieses Projekt.' ], 'en_US' => [ 'Documents', 'Documents refer to this project.' ] ] as $locale => [ $names, $why ] ) {
 	$web['./crm/surface/texts/locale'] = $locale;
 	unset( $web['./crm/surface/texts/words'] );
 	$one = array_column( \Nino\Modules\Crm\Projects::holds( $web, $pid ), null, 'key' )['crm-documents'] ?? [];
@@ -3776,7 +3776,7 @@ $web['./doc/probe'] = false;
 $words = static fn( string $key ): string => \Nino\Modules\Crm\Surface\Texts::word( $web, $key );
 
 check( 'a text that another package adds to the PDF is named by the package and the token, and not by a key of the code: the sentence says which package gave it',
-	docCode( $probeAnswer ) === '400 crm_documents_glyph' && ( $probeAnswer[1]['params'][2] ?? '' ) === 'Angabe des Pakets ProbePkg (/site/probe)' && ( $probeAnswer[1]['params'][0] ?? '' ) === 'Ж' && Documents::get( $web, (int) $probeDraft['id'] )['state'] === 'draft' );
+	docCode( $probeAnswer ) === '400 crm_documents_glyph' && ( $probeAnswer[1]['params'][2] ?? '' ) === 'Angabe des Features ProbePkg (/site/probe)' && ( $probeAnswer[1]['params'][0] ?? '' ) === 'Ж' && Documents::get( $web, (int) $probeDraft['id'] )['state'] === 'draft' );
 
 $pdfWords = array_map( static fn( string $key ): bool => str_starts_with( $words( 'glyph.pdf-'. $key ), 'glyph.' ) === false, \Nino\Modules\CrmDocuments\Render::PDF_FIELDS );
 

@@ -88,7 +88,7 @@ dpPost( $web, 'crm-documents/release', [ 'id' => $offer['id'] ] );
 $held = $page();
 
 check( 'the released offer holds the files: the line Download says that they wait for the answer, and there is no button of the final files, grey or not', $factOf( $held ) === 'Download erst nach Deiner Bestätigung des Angebots' && $buttonOf( $held ) === '' && str_contains( (string) $held[2], 'final.zip' ) === false && str_contains( (string) $held[2], 'crm-fp__final' ) === false );
-check( 'the sentence of the hold is on the same page, with the way to the offer', str_contains( (string) $held[2], 'Bitte bestätige zuerst das Angebot' ) && str_contains( (string) $held[2], '?document='. $offer['id'] ) );
+check( 'the sentence of the hold is on the same page, with the way to the offer', str_contains( (string) $held[2], 'Bestätige zuerst das Angebot' ) && str_contains( (string) $held[2], '?document='. $offer['id'] ) );
 
 echo "The offer is ordered\n";
 
@@ -97,7 +97,7 @@ $ordered = Orders::order( $web, $ada, $annMember, (int) $offer['id'], 'Ordered',
 $free = $page();
 
 check( 'the order was made', is_array( $ordered ) === true );
-check( 'once it is ordered the line says that the download is free and the button to the ZIP is there, with no sentence of a hold', str_starts_with( $factOf( $free ), 'Download frei' ) && str_contains( $factOf( $free ), 'erst nach' ) === false && str_contains( $buttonOf( $free ), 'final.zip?project='. $mix['id'] ) && str_contains( (string) $free[2], 'Bitte bestätige zuerst' ) === false );
+check( 'once it is ordered the line says that the download is free and the button to the ZIP is there, with no sentence of a hold', str_starts_with( $factOf( $free ), 'Download frei' ) && str_contains( $factOf( $free ), 'erst nach' ) === false && str_contains( $buttonOf( $free ), 'final.zip?project='. $mix['id'] ) && str_contains( (string) $free[2], 'Bestätige zuerst' ) === false );
 
 check( 'the requests of the suite made no warning', ninoWarnings() === [] );
 

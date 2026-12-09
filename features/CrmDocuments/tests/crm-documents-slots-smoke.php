@@ -159,12 +159,12 @@ dpPost( $web, 'crm-documents/release', [ 'id' => $open['id'] ] );
 $own = $overview( 'ann', $master );
 $hold = $holdOf( $own );
 
-check( 'the customer reads the sentence where the files are held, with the number of the offer, and a way to the offer', str_contains( $hold, 'Bitte bestätige zuerst das Angebot '. $pinned. '. Danach geht es mit den Dateien weiter.' ) && str_contains( $hold, 'href="/portal/documents?document='. $open['id']. '#document-'. $open['id']. '"' ) && str_contains( $hold, 'Angebot ansehen' ) );
+check( 'the customer reads the sentence where the files are held, with the number of the offer, and a way to the offer', str_contains( $hold, 'Bestätige zuerst das Angebot '. $pinned. '. Danach geht es mit den Dateien weiter.' ) && str_contains( $hold, 'href="/portal/documents?document='. $open['id']. '#document-'. $open['id']. '"' ) && str_contains( $hold, 'Angebot ansehen' ) );
 check( 'what the offer is called is text in it: escaped, no tag, no place of a template', str_contains( $own, $pin ) === false && str_contains( $hold, '<b>' ) === false );
 
 $english = $holdOf( $overview( 'ann', $master, 'en_US' ) );
 
-check( 'in English the sentence is the English one, with the same way to the offer', str_contains( $english, 'First, please confirm the offer '. $pinned. '. Then you can go on with the files.' ) && str_contains( $english, 'View the offer' ) && str_contains( $english, '?document='. $open['id'] ) );
+check( 'in English the sentence is the English one, with the same way to the offer', str_contains( $english, 'First confirm the offer '. $pinned. '. Then you can continue with the files.' ) && str_contains( $english, 'View the offer' ) && str_contains( $english, '?document='. $open['id'] ) );
 
 $guestPage = $overview( 'bob', $mix );
 dpPost( $web, 'crm-documents/unrelease', [ 'id' => $open['id'] ] );
@@ -172,7 +172,7 @@ $third = dpFinal( $web, 'offer', (int) $ada['id'], $forProject( $mix ) + [ 'titl
 dpPost( $web, 'crm-documents/release', [ 'id' => $third['id'] ] );
 $guestHeld = $holdOf( $overview( 'bob', $mix ) );
 
-check( 'a guest of the project reads the sentence without the offer: no number, no title, no address of it, no Dein', str_contains( $guestHeld, 'Die Dateien dieses Projekts sind erst offen, wenn das Angebot bestätigt ist.' ) && str_contains( $guestHeld, (string) $third['number'] ) === false && str_contains( $guestHeld, 'Third secret' ) === false && str_contains( $guestHeld, 'Bitte bestätige' ) === false && str_contains( $guestHeld, 'Dein' ) === false && str_contains( $guestHeld, 'crm-project__hold-link' ) === false && str_contains( $guestHeld, '?document=' ) === false );
+check( 'a guest of the project reads the sentence without the offer: no number, no title, no address of it, no Dein', str_contains( $guestHeld, 'Die Dateien dieses Projekts sind erst zugänglich, wenn das Angebot bestätigt ist.' ) && str_contains( $guestHeld, (string) $third['number'] ) === false && str_contains( $guestHeld, 'Third secret' ) === false && str_contains( $guestHeld, 'Bestätige zuerst' ) === false && str_contains( $guestHeld, 'Dein' ) === false && str_contains( $guestHeld, 'crm-project__hold-link' ) === false && str_contains( $guestHeld, '?document=' ) === false );
 check( 'the page of the guest has no button to documents, whatever the project holds', $buttonOf( $overview( 'bob', $mix ) ) === '' && $guestPage !== '' );
 
 $noOffer = $overview( 'ann', $master );
