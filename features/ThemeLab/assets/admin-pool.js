@@ -14,6 +14,9 @@
  *											picture, a block that needs a feature that is off says so, and neither has a button. The button takes the block into the working theme (theme-lab/pool-take, soft, on the stamp); of a theme
  *											the looks the block names that the working theme has not are offered (admin-take.js), of the pool the block says that it draws the default look there. The lab is read anew when it is done.
  *
+ *											The own pool (private/data/theme-lab/pool/) is written from here: a block of the working theme is copied into it (copy(), called from the Blocks table and the view of a block), any tile is duplicated
+ *											into it, a block of it is deleted, and above the view the whole pool is downloaded as one file (a post into a hidden frame, as the lab's file is).
+ *
  *	@package					Dape/Nino
  *	@author						David Perchermeier <mail@dape.io>
  *	@link							https://github.com/dapeio/nino
@@ -37,7 +40,7 @@
 	// What the view holds: the lab, the element it is drawn into, what the list read (the answer, its rows and when), what the hand chose that outlives every drawing (the state of the directory, the source),
 	// the pictures that were asked for (the newest 48 by the block and its source), what a tile said of its block (off, refused), the directory that is drawn, the observer of the tiles, and the id of the
 	// button that has the focus once the view is drawn
-	const P = { lab : null, host : null, mount : null, data : null, rows : [], at : 0, wait : false, failed : '', held : {}, source : '', tiles : {}, marks : {}, table : null, look : null, boxes : [], focus : '', taking : false, shown : false, pending : 0, out : {} };
+	const P = { lab : null, host : null, mount : null, data : null, rows : [], at : 0, wait : false, failed : '', held : {}, source : '', tiles : {}, marks : {}, table : null, look : null, boxes : [], focus : '', focusRow : '', taking : false, copying : false, shown : false, pending : 0, out : {} };
 
 	const word = function( key, ...params ) {
 		return Nino.adminUi.format( Nino.content.getText( '/_admin/theme-lab/'+ key ), ...params );
@@ -94,7 +97,9 @@
 				key					: block.key,
 				name				: name,
 				names				: Object.values( block.names ?? {} ).join(' '),
+				nameMap			: block.names !== null && typeof block.names === 'object' ? block.names : {},
 				own					: block.own === true,
+				covers			: block.covers === true,
 				category		: block.category,
 				categoryText	: categoryText( block.category ),
 				side				: block.side,
@@ -343,6 +348,305 @@
 		} );
 	};
 
+
+	// --- the own pool -----------------------------------------------------------------------------------------------
+
+	// A block of the pool that was replaced or deleted is another block under the same key: its pictures are asked for anew, under the tokens they have (the draft they
+	// hold is of the block that is gone), and what its tile said of it is said anew
+	const renew = function( block ) {
+
+		Object.keys( P.tiles ).forEach( function( key ) {
+
+			const part = key.split('|');
+
+			if( part[0] === 'pool' && part[2] === block )
+				P.tiles[key].until = 0;
+		} );
+
+		Object.keys( P.marks ).forEach( function( id ) {
+
+			const part = id.split('|');
+
+			if( part[0] === 'pool' && part[2] === block )
+				delete P.marks[id];
+		} );
+	};
+
+	// What the list read is old: it is read anew where the view is shown, or when it is next shown
+	const stale = function() {
+
+		P.at = 0;
+
+		if( P.shown === true && P.mount !== null )
+			load();
+	};
+
+	const cancelText = function() {
+		return Nino.content.getText('/_admin/common/label/cancel');
+	};
+
+	// The looks of the answer as the dialog names them: component/look, each once
+	const looksText = function( looks ) {
+		return ( Array.isArray( looks ) === true ? looks : [] ).map( function( one ) { return one.component+ '/'+ one.look } ).join(', ');
+	};
+
+	/**
+	 *	A block of the working theme is copied into the own pool. A key the pool holds, or a look the block names that no schema has, is asked first (the server answers 409 theme-lab_pool_ask and writes
+	 *	nothing); the dialog names the block that is replaced - the own or the delivered one - and says that the block shows in the standard look without its own looks. choiceDialog() and not
+	 *	confirm(): the question is always asked, whatever the mode of the site says
+	 *
+	 *	@param		{string}				key						The key of the block in the working theme
+	 *	@param		{string}				name					Its name, as it is shown
+	 *	@param		{Element|Function|null}	opener		The element that gets the focus back once the copy is done or the dialog is closed, or a function that answers it
+	 *
+	 *	@return		{void}
+	 */
+	const copy = function( key, name, opener ) {
+
+		// The button of a menu is gone once the menu is closed: the opener is a function that finds the control that has the block when it is needed, and the focus goes there where no dialog gives it back
+		const back = function() {
+
+			const one = typeof opener === 'function' ? opener() : opener;
+
+			if( one !== null && one !== undefined && one.isConnected === true )
+				one.focus();
+		};
+
+		if( P.lab === null || P.copying === true )
+			return;
+
+		if( P.lab.isDirty() === true ) {
+			say( word('blocks/wait') );
+			return;
+		}
+
+		P.copying = true;
+
+		const send = function( over ) {
+
+			P.lab.call( 'pool-copy', { stamp : P.lab.stamp(), block : key, over : over }, function( status, response ) {
+
+				const told = response !== null && typeof response === 'object';
+
+				P.copying = false;
+
+				if( status === 200 && told === true && response.key === key ) {
+
+					say( word( response.replaced === true ? 'pool/copied/over' : 'pool/copied', key ) );
+					renew( key );
+					stale();
+					back();
+					return;
+				}
+
+				if( told === true && response.code === 'theme-lab_changed' ) {
+					P.lab.moved();
+					return;
+				}
+
+				if( told === true && response.code === 'theme-lab_pool_ask' && over === false ) {
+					question( key, name, response, opener, function() { P.copying = true; send( true ) } );
+					return;
+				}
+
+				say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/pool/copy' ), 'error' );
+				back();
+			} );
+		};
+
+		send( false );
+	};
+
+	// The question of a copy: the block that is replaced, the looks that stay behind
+	const question = function( key, name, response, opener, yes ) {
+
+		const held = response.held !== null && typeof response.held === 'object' ? response.held : null;
+		const looks = Array.isArray( response.looks ) === true ? response.looks : [];
+		const content = el( 'div', 'theme-lab-pool-question' );
+
+		// choiceDialog() draws the content in the place of the message: the question is the first paragraph of the content
+		content.appendChild( el( 'p', '', word( 'pool/copy/message', name ) ) );
+
+		if( held !== null )
+			content.appendChild( el( 'p', '', word( held.own === true ? 'pool/copy/over/own' : 'pool/copy/over/delivered', key, held.name ) ) );
+
+		if( looks.length > 0 )
+			content.appendChild( el( 'p', '', word( 'pool/copy/looks', looksText( looks ) ) ) );
+
+		Nino.adminUi.choiceDialog( {
+			title			: word('pool/copy/title'),
+			message		: word( 'pool/copy/message', name ),
+			content		: content,
+			opener		: opener ?? undefined,
+			choices		: [
+				{ value : 'cancel', label : cancelText(), kind : 'secondary' },
+				{ value : 'yes', label : word( held !== null ? 'pool/copy/yes/over' : 'pool/copy/yes' ), kind : held !== null && held.own === true ? 'danger' : 'primary' },
+			],
+			onChoose	: function( value ) {
+
+				if( value === 'yes' )
+					yes();
+			},
+		} );
+	};
+
+	// Any block of the tiles is duplicated into the own pool: the name is asked for in each language the block has a name in
+	const duplicate = function( row ) {
+
+		const locales = Object.keys( row.nameMap ).length > 0 ? Object.keys( row.nameMap ) : ( Array.isArray( P.lab.data.locales ) === true && P.lab.data.locales.length > 0 ? P.lab.data.locales : [ Nino.admin.workLocale.current ] );
+		const limit = P.lab.data.blockMeta?.limits?.name;
+
+		Nino.adminUi.formDialog( {
+			title		: word('pool/duplicate/title'),
+			message	: word( 'pool/duplicate/message', row.name ),
+			submit	: word('pool/duplicate/submit'),
+			cancel	: cancelText(),
+			opener	: dc.getElementById( PREFIX+ 'duplicate-'+ row.n ) ?? undefined,
+			fields	: [ { key : 'names', type : 'locales', label : word('blocks/make/name'), locales : locales, work : Nino.admin.workLocale.current, values : row.nameMap, required : true, maxLength : typeof limit === 'number' ? limit : 60 } ],
+			onSubmit	: function( values, ctl ) {
+
+				P.lab.call( 'pool-duplicate', { kind : row.kind, key : row.sourceKey, block : row.key, names : values.names }, function( status, response ) {
+
+					if( status === 200 && response !== null && typeof response === 'object' && typeof response.key === 'string' ) {
+
+						ctl.close();
+						say( word( 'pool/duplicated', row.key, response.key ) );
+						P.focus = '';
+						P.focusRow = row.id;
+						stale();
+						return;
+					}
+
+					ctl.fail( 'names', Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/pool/duplicate' ) );
+				} );
+			},
+		} );
+	};
+
+	// A block of the own pool is deleted: no backup, and where a delivered block has the key it is the block of the pool once more
+	const remove = function( row ) {
+
+		Nino.adminUi.confirm( 'destructive', {
+			title		: word('pool/remove/title'),
+			message	: word( 'pool/remove/message', row.key )+ ( row.covers === true ? ' '+ word('pool/remove/covers') : '' ),
+			yes			: word('pool/remove/yes'),
+			no			: cancelText(),
+			onChoose	: function( yes ) {
+
+				if( yes !== true )
+					return;
+
+				P.lab.call( 'pool-remove', { block : row.key }, function( status, response ) {
+
+					if( status === 200 && response !== null && typeof response === 'object' && response.key === row.key ) {
+
+						say( word( response.shown === true ? 'pool/removed/shown' : 'pool/removed', row.key ) );
+						renew( row.key );
+						stale();
+						return;
+					}
+
+					say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/pool/remove' ), 'error' );
+				} );
+			},
+		} );
+	};
+
+	// --- the file ---------------------------------------------------------------------------------------------------
+
+	const F = { downloading : false };
+
+	// The frame has loaded something: a file that is saved does not load, so it is the refusal of the server, a json body
+	const downloaded = function( frame ) {
+
+		if( F.downloading === false )
+			return;
+
+		let body = null;
+
+		try {
+			if( frame.contentWindow.location.href === 'about:blank' )
+				return;
+		} catch( error ) {
+			return;
+		}
+
+		F.downloading = false;
+
+		try {
+			body = JSON.parse( frame.contentDocument.body.textContent );
+		} catch( error ) {
+			return;
+		}
+
+		if( body !== null && typeof body === 'object' )
+			say( Nino.adminUi.api.errorText( 409, { code : body.code, params : body.params }, '/_admin/theme-lab/error/pool/download' ), 'error' );
+	};
+
+	// The whole pool as one file: a form post into a hidden frame, so that the browser saves what the server answers with
+	const download = function() {
+
+		let frame = dc.getElementById('theme-lab-pool-file');
+
+		if( frame === null ) {
+			frame = dc.createElement('iframe');
+			frame.id = 'theme-lab-pool-file';
+			frame.name = 'theme-lab-pool-file';
+			frame.hidden = true;
+			frame.setAttribute( 'title', word('pool/download') );
+			frame.setAttribute( 'tabindex', '-1' );
+			frame.addEventListener( 'load', function() { downloaded( frame ) } );
+			dc.body.appendChild( frame );
+		}
+
+		const fields = { action : 'theme-lab/pool-download', data : JSON.stringify( {} ) };
+		const csrf = dc.querySelector( 'input[name="_csrf"]' );
+
+		if( csrf !== null )
+			fields._csrf = csrf.value;
+
+		const form = dc.createElement('form');
+
+		form.method = 'post';
+		form.action = ( typeof Nino.dir === 'string' ? Nino.dir : '' )+ [ '', '_admin', '' ].join('/');
+		form.target = 'theme-lab-pool-file';
+		form.hidden = true;
+
+		Object.keys( fields ).forEach( function( name ) {
+
+			const input = dc.createElement('input');
+
+			input.type = 'hidden';
+			input.name = name;
+			input.value = fields[name];
+			form.appendChild( input );
+		} );
+
+		dc.body.appendChild( form );
+		F.downloading = true;
+		form.submit();
+		dc.body.removeChild( form );
+	};
+
+	// The dialog says what the file is: the entire pool, and what it replaces
+	const downloadDialog = function() {
+
+		Nino.adminUi.choiceDialog( {
+			title			: word('pool/download/title'),
+			message		: word('pool/download/message'),
+			opener		: dc.getElementById( PREFIX+ 'download' ) ?? undefined,
+			choices		: [
+				{ value : 'cancel', label : cancelText(), kind : 'secondary' },
+				{ value : 'yes', label : word('pool/download/yes'), kind : 'primary' },
+			],
+			onChoose	: function( value ) {
+
+				if( value === 'yes' )
+					download();
+			},
+		} );
+	};
+
 	// --- the tiles --------------------------------------------------------------------------------------------------
 
 	const takeButton = function( row, icon ) {
@@ -355,6 +659,35 @@
 			one.setAttribute( 'aria-label', label );
 
 		one.dataset.poolTake = '';
+
+		return one;
+	};
+
+	const duplicateButton = function( row, icon ) {
+
+		const label = word( 'pool/duplicate/of', row.name );
+		const press = function() { duplicate( row ) };
+		const one = icon === true ? Nino.adminUi.iconButton( 'repeat', label, press, { small : true, id : PREFIX+ 'duplicate-'+ row.n } ) : Nino.adminUi.button( word('pool/duplicate'), press, { kind : 'secondary', id : PREFIX+ 'duplicate-'+ row.n, className : 'nino-admin-btn--small' } );
+
+		if( icon !== true )
+			one.setAttribute( 'aria-label', label );
+
+		return one;
+	};
+
+	// Only a block of the own pool is deleted: the button is not there for any other, and the server checks it too
+	const removable = function( row ) {
+		return row.kind === 'pool' && row.own === true;
+	};
+
+	const removeButton = function( row, icon ) {
+
+		const label = word( 'pool/remove/of', row.name );
+		const press = function() { remove( row ) };
+		const one = icon === true ? Nino.adminUi.iconButton( 'trash-2', label, press, { small : true, id : PREFIX+ 'remove-'+ row.n } ) : Nino.adminUi.button( word('pool/remove'), press, { kind : 'danger', id : PREFIX+ 'remove-'+ row.n, className : 'nino-admin-btn--small' } );
+
+		if( icon !== true )
+			one.setAttribute( 'aria-label', label );
 
 		return one;
 	};
@@ -398,12 +731,23 @@
 		if( row.kind === 'pool' )
 			bar.appendChild( el( 'span', 'nino-admin-badge theme-lab-pool-badge', row.own === true ? word('pool/own') : word('pool/delivered') ) );
 
+		const buttons = el( 'span', 'theme-lab-pool-buttons' );
+
 		if( takeable( row ) === true )
-			bar.appendChild( takeButton( row, true ) );
+			buttons.appendChild( takeButton( row, true ) );
 		else {
 			noteIn( picture, stateOf( row ) );
 			item.classList.add('theme-lab-pool-tile--off');
 		}
+
+		// The server reads the block and refuses what it cannot read, so that every tile has it, the one that shows no picture too
+		buttons.appendChild( duplicateButton( row, true ) );
+
+		if( removable( row ) === true )
+			buttons.appendChild( removeButton( row, true ) );
+
+		if( buttons.firstChild !== null )
+			bar.appendChild( buttons );
 
 		if( over === true )
 			picture.appendChild( bar );
@@ -445,10 +789,12 @@
 
 	const actionsOf = function( row ) {
 
-		if( takeable( row ) === false )
-			return [];
+		const buttons = takeable( row ) === true ? [ takeButton( row, false ), duplicateButton( row, false ) ] : [ duplicateButton( row, false ) ];
 
-		return [ takeButton( row, false ) ];
+		if( removable( row ) === true )
+			buttons.push( removeButton( row, false ) );
+
+		return buttons;
 	};
 
 	// --- the view ---------------------------------------------------------------------------------------------------
@@ -563,6 +909,10 @@
 			} );
 		}, { rootMargin : '120px' } ) : null;
 
+		const top = el( 'div', 'theme-lab-pool-top' );
+
+		top.appendChild( Nino.adminUi.button( word('pool/download'), downloadDialog, { kind : 'secondary', id : PREFIX+ 'download' } ) );
+		P.mount.appendChild( top );
 		P.mount.appendChild( notesOf() );
 
 		const body = el( 'div', 'theme-lab-pool-table' );
@@ -623,6 +973,17 @@
 					wn.setTimeout( function() { draw(); dc.getElementById( PREFIX+ 'source' )?.focus() }, 0 );
 			},
 		} );
+
+		// The block that was duplicated: its own button is in the list that is drawn, the new block is a row of its own with the same button
+		if( P.focus === '' && P.focusRow !== '' ) {
+
+			const found = P.rows.find( function( row ) { return row.id === P.focusRow } );
+
+			if( found !== undefined )
+				P.focus = PREFIX+ 'duplicate-'+ found.n;
+
+			P.focusRow = '';
+		}
 
 		if( P.focus !== '' ) {
 			dc.getElementById( P.focus )?.focus();
@@ -711,6 +1072,6 @@
 		P.shown = false;
 	};
 
-	Object.assign( panel(), { pool : { state : P, render : render, show : show, hide : hide, load : load, take : take } } );
+	Object.assign( panel(), { pool : { state : P, render : render, show : show, hide : hide, load : load, take : take, copy : copy, stale : stale } } );
 
 } )(window,document);

@@ -448,6 +448,8 @@
 		else
 			box.appendChild( el( 'p', 'theme-lab-block-variants-hint', word('blocks/variants/hint') ) );
 
+		box.appendChild( button( word('pool/copy/title'), function() { toPool( entry ) }, 'theme-lab-block-pool-view-'+ entry.key, word( 'pool/copy/of', entry.name ) ) );
+
 		const list = el( 'ol', 'theme-lab-block-forms' );
 
 		shown.forEach( function( form, index ) { list.appendChild( formRow( entry, form, index, shown.length, forms.length > 0 ) ) } );
@@ -699,6 +701,12 @@
 
 	// Edit and Variants stand in the row, Details, Rename and Delete are in its menu - a block the kernel does not read has only the last two, and they stand in the row. A button of the menu is in the
 	// page only while it is pressed (its dialog is opened by the handler), and the dialogs take it as their opener
+	// The block is copied into the own pool of the lab (admin-pool.js asks what there is to ask)
+	const toPool = function( entry ) {
+		// What gets the focus back is found when it is needed: the button of the menu item is gone with the menu, the menu button of the row and the button of the view are there
+		panel().pool.copy( entry.key, entry.name, function() { return B.open === entry.key ? dc.getElementById( 'theme-lab-block-pool-view-'+ entry.key ) : menuButtonOf( B.main, entry.key ) } );
+	};
+
 	const actionsOf = function( row ) {
 
 		const open = readable( row );
@@ -708,6 +716,7 @@
 			buttons.push( button( word('blocks/edit'), function() { edit( row.key ) }, 'theme-lab-block-edit-'+ row.key, word( 'blocks/edit/of', row.name ) ) );
 			buttons.push( button( word('blocks/variants/open'), function() { openVariants( row.key, { focus : true } ) }, 'theme-lab-block-variants-'+ row.key, word( 'blocks/variants/open/of', row.name ) ) );
 			buttons.push( button( word('blocks/details'), function() { detailsDialog( row ) }, 'theme-lab-block-details-'+ row.key, '' ) );
+			buttons.push( button( word('pool/copy/title'), function() { toPool( row ) }, 'theme-lab-block-pool-'+ row.key, '' ) );
 		}
 
 		buttons.push( button( word('blocks/rename'), function() { renameDialog( row ) }, 'theme-lab-block-rename-'+ row.key, open === true ? '' : word( 'blocks/rename/of', row.name ) ) );

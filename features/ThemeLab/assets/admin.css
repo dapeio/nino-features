@@ -420,6 +420,27 @@
 	justify-items: start;
 }
 
+/* Over the view: the file of the whole pool. In a tile the buttons of a block stand together at the end of the bar; the question of a copy stands in a dialog, which is outside the list */
+#theme-lab-list .theme-lab-pool-top {
+	display: flex;
+	justify-content: flex-end;
+}
+
+#theme-lab-list .theme-lab-pool-buttons {
+	display: flex;
+	flex: 0 0 auto;
+	gap: var(--nino-admin-space-1);
+}
+
+.theme-lab-pool-question {
+	display: grid;
+	gap: var(--nino-admin-space-2);
+}
+
+.theme-lab-pool-question > p {
+	margin: 0;
+}
+
 #theme-lab-list .theme-lab-pool-tile {
 	display: grid;
 	align-content: start;

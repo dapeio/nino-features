@@ -115,7 +115,7 @@ $folder = static function( string $key ) use ( $working ): array {
 };
 
 $actions = array_values( array_filter( array_keys( \Nino\Modules\ThemeLab\Admin::actions() ), static fn( string $action ): bool => str_starts_with( $action, 'theme-lab/pool-' ) === true || str_starts_with( $action, 'theme-lab/take-' ) === true ) );
-check( 'the panel has the three actions of the block pool and none of the dialog that took a block from a theme, and the log has a line for taking one with the block and the theme and one for the pool', $actions === [ 'theme-lab/pool-list', 'theme-lab/pool-tile', 'theme-lab/pool-take' ]
+check( 'the panel has the three actions of the block pool, the four of the own pool and none of the dialog that took a block from a theme, and the log has a line for taking one with the block and the theme and one for the pool', $actions === [ 'theme-lab/pool-list', 'theme-lab/pool-tile', 'theme-lab/pool-take', 'theme-lab/pool-copy', 'theme-lab/pool-duplicate', 'theme-lab/pool-remove', 'theme-lab/pool-download' ]
 	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/pool-take', [ 'block' => 'hero-band', 'kind' => 'own', 'key' => 'second' ] ), 'hero-band' ) === true
 	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/pool-take', [ 'block' => 'hero-band', 'kind' => 'own', 'key' => 'second' ] ), 'second' ) === true
 	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/pool-take', [ 'block' => 'hero-band', 'kind' => 'pool', 'key' => 'pool' ] ), 'pool' ) === true

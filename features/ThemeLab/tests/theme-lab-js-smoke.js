@@ -177,6 +177,7 @@ function world() {
 	return w;
 }
 
+const Nino_cancel = function( w ) { return w.h.Nino.content.getText('/_admin/common/label/cancel') };
 const text = function( root ) { return findAll( root, function( node ) { return true } ).map( function( node ) { return node.textContent } ).join('\n') };
 const T = function( key ) { return own.en['/_admin/theme-lab/'+ key] };
 
@@ -2943,7 +2944,7 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 	check( '...and the hint that a block of the theme hides the block of a feature, with the feature\'s name', said.indexOf( w.h.ui.format( T('blocks/hides'), 'Basic components' ) ) !== -1 );
 	check( '...each block has Edit and Variants in its row and Details, Rename and Delete in its menu, named as the buttons are; the area has Create, and no button that takes a block from a theme', [ 'edit', 'variants' ].every( function( one ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-'+ one +'-big-hero' } ).length === 1 } )
 		&& [ 'details', 'rename', 'remove' ].every( function( one ) { return idOf( w, 'theme-lab-block-'+ one +'-big-hero' ) === undefined } )
-		&& ( fire( menuOf( rowOf( w, 'big-hero' ) ), 'click' ), itemsOf( rowOf( w, 'big-hero' ) ).map( flat ).join() === [ T('blocks/details'), T('blocks/rename'), T('blocks/remove') ].join() )
+		&& ( fire( menuOf( rowOf( w, 'big-hero' ) ), 'click' ), itemsOf( rowOf( w, 'big-hero' ) ).map( flat ).join() === [ T('blocks/details'), T('pool/copy/title'), T('blocks/rename'), T('blocks/remove') ].join() )
 		&& idOf( w, 'theme-lab-block-make' ).textContent.trim() === T('blocks/make') && idOf( w, 'theme-lab-blocks-take' ) === undefined );
 	check( '...the row opens the editor: a press on it makes the address name the block, which opens its sheet', ( function() {
 
@@ -4343,6 +4344,183 @@ const poolWorld = function( data ) {
 	const ids = findAll( w.mount, function( n ) { return typeof n.id === 'string' && n.id !== '' } ).map( function( n ) { return n.id } );
 
 	check( 'with a group named blocks no id of the lab is there twice, the button of that group is its own, and the area Blocks has no button that takes a block from a theme', ids.length === new Set( ids ).size && ids.indexOf('theme-lab-take-blocks') !== -1 && ids.indexOf('theme-lab-blocks-take') === -1 );
+}
+
+// --- N2. The own pool: copying into it, duplicating, deleting and the file -----------------------------------------------------
+
+{
+	// The buttons: Duplicate on every tile, Delete on a block of the own pool alone
+	const w = poolWorld();
+	const named = function( tile, key ) { return findAll( tile, function( n ) { return n.tagName === 'BUTTON' && String( n.id ).indexOf( 'theme-lab-pool-'+ key +'-' ) === 0 } )[0] };
+
+	check( 'every tile has Duplicate, named with the block, the one the kernel refuses too: the server reads the block and says what it refuses', [ [ 'pool|pool', 'hero-a' ], [ 'pool|pool', 'solo' ], [ 'own|stock', 'hero-a' ], [ 'shipped|nino', 'hero-a' ] ].every( function( one ) { return named( tileOf( w, one[0], one[1] ), 'duplicate' ) !== undefined } )
+		&& named( tileOf( w, 'own|stock', 'broken' ), 'duplicate' ) !== undefined && named( tileOf( w, 'own|stock', 'broken' ), 'take' ) === undefined && named( tileOf( w, 'own|stock', 'hero-a' ), 'duplicate' ).getAttribute('aria-label') === w.h.ui.format( T('pool/duplicate/of'), 'Hero A' ) );
+	check( 'only the block of the own pool has Delete: not a delivered one, not one of a theme', named( tileOf( w, 'pool|pool', 'solo' ), 'remove' ) !== undefined && named( tileOf( w, 'pool|pool', 'solo' ), 'remove' ).getAttribute('aria-label') === w.h.ui.format( T('pool/remove/of'), 'Solo' )
+		&& [ [ 'pool|pool', 'hero-a' ], [ 'own|stock', 'hero-a' ], [ 'shipped|nino', 'hero-a' ] ].every( function( one ) { return named( tileOf( w, one[0], one[1] ), 'remove' ) === undefined } ) );
+}
+
+{
+	// Duplicating: the dialog has the names of the block, the request names the source and the block, a refusal keeps the dialog, the answer is said and the pool is read anew
+	const w = poolWorld();
+	const told = [];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	fire( findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return n.id === 'theme-lab-pool-duplicate-'+ w.h.admin['theme-lab'].pool.state.rows.find( function( r ) { return r.id === 'own|stock|hero-a' } ).n } )[0], 'click' );
+
+	const dialog = w.dialog();
+
+	check( 'Duplicate opens a dialog with the title, the name of the block in its field, and nothing is sent yet', dialog !== null && text( dialog ).indexOf( T('pool/duplicate/title') ) !== -1 && text( dialog ).indexOf( w.h.ui.format( T('pool/duplicate/message'), 'Hero A' ) ) !== -1
+		&& findAll( dialog, function( n ) { return n.tagName === 'INPUT' && n.value === 'Hero A' } ).length === 1 && w.requests.length === 0 );
+	w.press( T('pool/duplicate/submit') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/pool-duplicate' } );
+
+	check( 'the request has the kind and key of the source, the block and the names - and no path', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { kind : 'own', key : 'stock', block : 'hero-a', names : { en_US : 'Hero A' } } ) );
+	w.reply( 'theme-lab/pool-duplicate', 400, { error : 'x', code : 'theme-lab_pool_names', params : [], field : 'names' } );
+	check( 'a refusal is said in the dialog, which stays', w.dialog() !== null && text( w.dialog() ).indexOf( 'theme-lab_pool_names' ) === -1 && told.length === 0 );
+	w.press( T('pool/duplicate/submit') );
+	w.reply( 'theme-lab/pool-duplicate', 200, { key : 'hero-a-2', from : 'hero-a' } );
+	check( 'the answer closes the dialog, says the key of the copy, and the pool is read anew', w.dialog() === null && told[0] === w.h.ui.format( T('pool/duplicated'), 'hero-a', 'hero-a-2' ) && w.requests.some( function( r ) { return r.action === 'theme-lab/pool-list' } ) );
+	w.reply( 'theme-lab/pool-list', 200, copy( POOL() ) );
+	check( 'the focus is on Duplicate of the block that was duplicated, in the list that is drawn, and not on the page', w.h.doc.activeElement !== null && w.h.doc.activeElement.tagName === 'BUTTON'
+		&& w.h.doc.activeElement.id === 'theme-lab-pool-duplicate-'+ w.h.admin['theme-lab'].pool.state.rows.find( function( r ) { return r.id === 'own|stock|hero-a' } ).n );
+}
+
+{
+	// Deleting: a question first - with no backup said, and with the delivered block that is shown once more where one covers - then the request with the key alone
+	const data = POOL();
+
+	data.blocks[1].covers = true;
+
+	const w = poolWorld( data );
+	const told = [];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+
+	const row = w.h.admin['theme-lab'].pool.state.rows.find( function( r ) { return r.id === 'pool|pool|solo' } );
+	const levels = [];
+	const policy = w.h.admin.mode.policy;
+
+	w.h.admin.mode.policy = function( level ) { levels.push( level ); return policy( level ) };
+	fire( findAll( tileOf( w, 'pool|pool', 'solo' ), function( n ) { return n.id === 'theme-lab-pool-remove-'+ row.n } )[0], 'click' );
+	check( 'Delete is asked with the weight destructive, and with no other', levels.length > 0 && levels.every( function( level ) { return level === 'destructive' } ) );
+	check( 'Delete asks first, says that there is no backup and - the block covers a delivered one - that the delivered block is shown once more; nothing is sent', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('pool/remove/message'), 'solo' ) ) !== -1 && text( w.dialog() ).indexOf( T('pool/remove/covers') ) !== -1 && w.requests.length === 0 );
+	w.press( Nino_cancel( w ) );
+	check( 'Cancel sends nothing', w.requests.length === 0 && w.dialog() === null );
+	fire( findAll( tileOf( w, 'pool|pool', 'solo' ), function( n ) { return n.id === 'theme-lab-pool-remove-'+ row.n } )[0], 'click' );
+	w.press( T('pool/remove/yes') );
+	check( 'the request has the key of the block and nothing else', w.requests.length === 1 && w.requests[0].action === 'theme-lab/pool-remove' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { block : 'solo' } ) );
+	const tiles = w.h.admin['theme-lab'].pool.state.tiles;
+	const late = Date.now() + 600000;
+
+	tiles['pool|pool|solo|de_DE'] = { token : 'tok-solo', query : '', address : '', until : late };
+	tiles['own|stock|solo|de_DE'] = { token : 'tok-stock', query : '', address : '', until : late };
+	w.reply( 'theme-lab/pool-remove', 200, { key : 'solo', shown : true } );
+	check( 'the answer says that the delivered block is shown once more, and the pool is read anew', told[0] === w.h.ui.format( T('pool/removed/shown'), 'solo' ) && w.requests.some( function( r ) { return r.action === 'theme-lab/pool-list' } ) );
+	check( '...and the picture of the pool under that key is asked for anew, under its token: the draft it holds is of the block that is gone (S12); the block of a theme with that key keeps its picture', tiles['pool|pool|solo|de_DE'].until === 0 && tiles['pool|pool|solo|de_DE'].token === 'tok-solo' && tiles['own|stock|solo|de_DE'].until === late );
+}
+
+{
+	// A block that covers nothing: the question has no word of a delivered block
+	const w = poolWorld();
+	const row = w.h.admin['theme-lab'].pool.state.rows.find( function( r ) { return r.id === 'pool|pool|solo' } );
+
+	fire( findAll( tileOf( w, 'pool|pool', 'solo' ), function( n ) { return n.id === 'theme-lab-pool-remove-'+ row.n } )[0], 'click' );
+	check( 'a block that covers no delivered one is asked about without that sentence', w.dialog() !== null && text( w.dialog() ).indexOf( T('pool/remove/covers') ) === -1 );
+}
+
+{
+	// Copying from the table of the blocks: the question names the block that is replaced and the looks that stay behind; with the answer yes the request is sent once more with over
+	const w = world();
+	const told = [];
+
+	w.open( BLOCKS() );
+	w.requests.length = 0;
+	w.h.ui.say = function( words ) { told.push( words ) };
+	fire( menuOf( rowOf( w, 'big-hero' ) ), 'click' );
+	fire( itemsOf( rowOf( w, 'big-hero' ) ).find( function( one ) { return flat( one ) === T('pool/copy/title') } ), 'click' );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/pool-copy' } );
+
+	check( 'In den Blockpool kopieren is in the menu of a row and sends the key of the block, the stamp and over false - no path', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', block : 'big-hero', over : false } ) );
+	w.reply( 'theme-lab/pool-copy', 409, { error : 'x', code : 'theme-lab_pool_ask', params : [ 'big-hero' ], key : 'big-hero', held : { own : true, name : 'Mine' }, looks : [ { component : 'section-wrap', look : 'band' } ] } );
+	check( 'the dialog says what is asked, with the name of the block: the question is in the dialog', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('pool/copy/message'), 'Name of big-hero' ) ) !== -1 );
+	check( 'a key that is held asks first: the dialog names the block that is replaced, and the look the pool does not keep', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('pool/copy/over/own'), 'big-hero', 'Mine' ) ) !== -1
+		&& text( w.dialog() ).indexOf( w.h.ui.format( T('pool/copy/looks'), 'section-wrap/band' ) ) !== -1 && w.requests.length === 0 );
+	check( 'replacing a block of the own pool is the red button, and Cancel is not', buttonOf( w.dialog(), T('pool/copy/yes/over') ).className === 'nino-admin-btn-danger' && buttonOf( w.dialog(), Nino_cancel( w ) ).className === 'nino-admin-btn-secondary' );
+	w.press( T('pool/copy/yes/over') );
+
+	const second = w.requests.find( function( r ) { return r.action === 'theme-lab/pool-copy' } );
+
+	check( 'yes sends the request once more with over true', second !== undefined && second.payload.over === true && second.payload.block === 'big-hero' );
+	const tiles = w.h.admin['theme-lab'].pool.state.tiles;
+	const late = Date.now() + 600000;
+
+	tiles['pool|pool|big-hero|de_DE'] = { token : 'tok-big', query : '', address : '', until : late };
+	tiles['pool|pool|used-one|de_DE'] = { token : 'tok-used', query : '', address : '', until : late };
+	w.reply( 'theme-lab/pool-copy', 200, { key : 'big-hero', replaced : true, looks : [] } );
+	check( 'the answer says that the block replaced the one there', told[0] === w.h.ui.format( T('pool/copied/over'), 'big-hero' ) );
+	check( '...and the picture of the pool under that key is asked for anew, under its token: the draft it holds is of the block that was replaced (S12); another block of the pool keeps its picture', tiles['pool|pool|big-hero|de_DE'].until === 0 && tiles['pool|pool|big-hero|de_DE'].token === 'tok-big' && tiles['pool|pool|used-one|de_DE'].until === late );
+	check( 'the focus is on the menu button of the row, where the copy was started', w.h.doc.activeElement === menuOf( rowOf( w, 'big-hero' ) ) );
+
+	fire( menuOf( rowOf( w, 'big-hero' ) ), 'click' );
+	fire( itemsOf( rowOf( w, 'big-hero' ) ).find( function( one ) { return flat( one ) === T('pool/copy/title') } ), 'click' );
+	w.reply( 'theme-lab/pool-copy', 409, { error : 'x', code : 'theme-lab_pool_ask', params : [ 'big-hero' ], key : 'big-hero', held : { own : false, name : 'Delivered' }, looks : [] } );
+	check( 'replacing a delivered block is not the red button: the pool keeps the block it covers', buttonOf( w.dialog(), T('pool/copy/yes/over') ).className === 'nino-admin-btn-primary' );
+	check( 'a delivered block of the key is named as the one the copy takes the place of', text( w.dialog() ).indexOf( w.h.ui.format( T('pool/copy/over/delivered'), 'big-hero', 'Delivered' ) ) !== -1 && text( w.dialog() ).indexOf( T('pool/copy/looks').split('%s')[0] ) === -1 );
+	w.press( Nino_cancel( w ) );
+	check( 'Cancel sends nothing more', w.requests.length === 0 && w.dialog() === null );
+	fire( menuOf( rowOf( w, 'used-one' ) ), 'click' );
+	fire( itemsOf( rowOf( w, 'used-one' ) ).find( function( one ) { return flat( one ) === T('pool/copy/title') } ), 'click' );
+	idOf( w, 'theme-lab-block-make' ).focus();
+	w.reply( 'theme-lab/pool-copy', 200, { key : 'used-one', replaced : false, looks : [] } );
+	check( 'a copy that asks nothing puts the focus on the menu button of its row too, the button of the menu item being gone', w.dialog() === null && w.h.doc.activeElement === menuOf( rowOf( w, 'used-one' ) ) );
+	w.h.admin['theme-lab'].model.state.files['theme.css'] = 'x { }';
+	fire( menuOf( rowOf( w, 'big-hero' ) ), 'click' );
+	fire( itemsOf( rowOf( w, 'big-hero' ) ).find( function( one ) { return flat( one ) === T('pool/copy/title') } ), 'click' );
+	check( 'where a draft stands the copy waits and sends nothing', w.requests.length === 0 && told[told.length - 1] === T('blocks/wait') );
+	delete w.h.admin['theme-lab'].model.state.files['theme.css'];
+}
+
+{
+	// The view of a block has the button as well
+	const w = world();
+
+	w.open( PREISE() );
+	openVariants( w, 'preise' );
+	check( 'the view of a block has In den Blockpool kopieren, named with the block', idOf( w, 'theme-lab-block-pool-view-preise' ) !== undefined && idOf( w, 'theme-lab-block-pool-view-preise' ).getAttribute('aria-label') === w.h.ui.format( T('pool/copy/of'), 'Name of preise' ) );
+	fire( idOf( w, 'theme-lab-block-pool-view-preise' ), 'click' );
+	check( '...and it sends the copy', w.requests.some( function( r ) { return r.action === 'theme-lab/pool-copy' && r.payload.block === 'preise' } ) );
+}
+
+{
+	// The file of the whole pool: the button over the view, the dialog that says what the file is, the post into a hidden frame, the refusal of the server said
+	const w = poolWorld();
+	const told = [];
+	const posted = [];
+	const made = w.h.doc.createElement;
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	w.h.doc.createElement = function( tag ) {
+		const node = made.call( w.h.doc, tag );
+		if( tag === 'form' ) node.submit = function() { posted.push( node ) };
+		return node;
+	};
+	fire( idOf( w, 'theme-lab-pool-download' ), 'click' );
+	check( 'the button over the view opens a dialog that says that the file is the entire pool and replaces features/ThemeLab/pool/; nothing is posted yet', w.dialog() !== null && text( w.dialog() ).indexOf( T('pool/download/message') ) !== -1 && T('pool/download/message').indexOf('features/ThemeLab/pool/') !== -1 && posted.length === 0 );
+	w.press( T('pool/download/yes') );
+
+	const form = posted[0];
+	const field = function( name ) { return form === undefined ? undefined : findAll( form, function( n ) { return n.name === name } )[0] };
+
+	check( 'yes posts the action theme-lab/pool-download into a hidden frame, with nothing but the action', form !== undefined && field('action').value === 'theme-lab/pool-download' && form.target === 'theme-lab-pool-file' && form.method === 'post' && Object.keys( JSON.parse( field('data').value ) ).length === 0 );
+
+	const frame = findAll( w.h.doc.body, function( n ) { return n.id === 'theme-lab-pool-file' } )[0];
+
+	frame.contentWindow = { location : { href : '/site/_admin/' } };
+	frame.contentDocument = { body : { textContent : JSON.stringify( { error : 'x', code : 'theme-lab_pool_large', params : [ 200, 1000, 16 ] } ) } };
+	fire( frame, 'load' );
+	check( 'the refusal of the server loads into the frame and is said in the words of the download', told.length === 1 && told[0] !== '' );
 }
 
 // --- I2. the picture made of the preview -----------------------------------------------------------------------------------------

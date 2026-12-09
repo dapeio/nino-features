@@ -4,8 +4,8 @@ return [
 	'key'					=> 'theme-lab',
 	'name'				=> [ 'en_US' => 'Theme lab', 'de_DE' => 'Theme-Lab' ],
 	'description'	=> [
-		'en_US' => 'The theme lab is the workshop for the working theme of the project: a work surface with the website beside it, showing the changes that aren\'t saved yet. Only accounts with the lab permission can use it. Its five areas - page, components, blocks, theme CSS and details - set the tokens, looks, parts, blocks, CSS and details of the theme: the components are a list, each component opens with its tokens, looks, CSS and part, the blocks are a table whose variants open as a view of their own, next to it the block pool shows the blocks of every source as live tiles and copies one with a click, and only the areas and components that show something keep the preview beside them, and it saves the result as one of your themes or downloads it as a file.',
-		'de_DE' => 'Das Theme-Lab ist die Werkstatt für das Arbeits-Theme des Projekts: eine Arbeitsfläche mit der Website daneben, die die noch nicht gespeicherten Änderungen zeigt. Nur Konten mit der Berechtigung für das Lab können es nutzen. Seine fünf Bereiche - Seite, Komponenten, Blocks, Theme-CSS und Angaben - setzen Tokens, Stile, Teile, Blocks, CSS und Angaben des Themes: Die Komponenten sind eine Liste, jede Komponente öffnet sich mit ihren Tokens, Stilen, CSS und Teil, die Blocks sind eine Tabelle, deren Varianten sich in einer eigenen Ansicht öffnen, daneben zeigt der Blockpool die Blocks aller Quellen als Live-Kacheln und übernimmt einen per Klick, und nur die Bereiche und Komponenten, die etwas zeigen, behalten die Vorschau daneben, und das Ergebnis lässt sich als eigenes Theme speichern oder als Datei herunterladen.',
+		'en_US' => 'The theme lab is the workshop for the working theme of the project: a work surface with the website beside it, showing the changes that aren\'t saved yet. Only accounts with the lab permission can use it. Its five areas - page, components, blocks, theme CSS and details - set the tokens, looks, parts, blocks, CSS and details of the theme: the components are a list, each component opens with its tokens, looks, CSS and part, the blocks are a table whose variants open as a view of their own, next to it the block pool shows the blocks of every source as live tiles, copies one with a click, takes a block of the working theme into the pool of the project, duplicates and deletes the blocks of that pool and downloads the pool as a file, and only the areas and components that show something keep the preview beside them, and it saves the result as one of your themes or downloads it as a file.',
+		'de_DE' => 'Das Theme-Lab ist die Werkstatt für das Arbeits-Theme des Projekts: eine Arbeitsfläche mit der Website daneben, die die noch nicht gespeicherten Änderungen zeigt. Nur Konten mit der Berechtigung für das Lab können es nutzen. Seine fünf Bereiche - Seite, Komponenten, Blocks, Theme-CSS und Angaben - setzen Tokens, Stile, Teile, Blocks, CSS und Angaben des Themes: Die Komponenten sind eine Liste, jede Komponente öffnet sich mit ihren Tokens, Stilen, CSS und Teil, die Blocks sind eine Tabelle, deren Varianten sich in einer eigenen Ansicht öffnen, daneben zeigt der Blockpool die Blocks aller Quellen als Live-Kacheln, übernimmt einen per Klick, nimmt einen Block des Arbeits-Themes in den Blockpool des Projekts auf, dupliziert und löscht die Blocks dieses Pools und lädt den Pool als Datei herunter, und nur die Bereiche und Komponenten, die etwas zeigen, behalten die Vorschau daneben, und das Ergebnis lässt sich als eigenes Theme speichern oder als Datei herunterladen.',
 	],
 	// All six sections, the empty ones too
 	'manual'			=> [
@@ -21,8 +21,8 @@ return [
 				'de_DE' => 'Ein Block des Arbeits-Themes, der bearbeitet wird, allein auf einer eigenen Seite angezeigt, für die Sitzung mit dem Token seines Entwurfs und der Berechtigung für das Lab.',
 			],
 			'?nino-preview=<token> for the tile of a block' => [
-				'en_US' => 'A block of the block pool or of a theme, shown alone on a page of its own as the picture of its tile, in the stylesheet of the working theme and without the scripts of the website, for the session that has the token of its draft and the lab permission.',
-				'de_DE' => 'Ein Block aus dem Blockpool oder aus einem Theme, allein auf einer eigenen Seite als Bild seiner Kachel angezeigt, im Stylesheet des Arbeits-Themes und ohne die Skripte der Website, für die Sitzung mit dem Token seines Entwurfs und der Berechtigung für das Lab.',
+				'en_US' => 'A block of the pool or of a theme, alone on a page of its own as the picture of its tile, without the website\'s scripts, for the session with the token of its draft and the lab permission.',
+				'de_DE' => 'Ein Block aus dem Pool oder einem Theme, allein auf einer eigenen Seite als Bild seiner Kachel, für die Sitzung mit dem Token seines Entwurfs und der Berechtigung für das Lab.',
 			],
 			'/?nino-demo=<group>&nino-preview=<token>' => [
 				'en_US' => 'The demo of a group of components on a page of its own, for the account with the lab permission and the token of its draft; for everyone else the start page responds as usual.',
@@ -31,8 +31,8 @@ return [
 		],
 		'panel' => [
 			'Theme lab' => [
-				'en_US' => 'The work surface for the working theme with the preview beside it and its areas, including the blocks of the theme and the block pool; needs /_admin/theme-lab/manage, which no role has by default.',
-				'de_DE' => 'Die Arbeitsfläche für das Arbeits-Theme mit der Vorschau daneben und ihren Bereichen, darunter die Blocks des Themes und der Blockpool; braucht /_admin/theme-lab/manage, das keine Rolle von sich aus hat.',
+				'en_US' => 'The work surface for the working theme and its areas, with the block pool, kept in data/theme-lab/pool/; needs /_admin/theme-lab/manage, which no role has by default.',
+				'de_DE' => 'Die Arbeitsfläche für das Arbeits-Theme und seine Bereiche, mit dem Blockpool in data/theme-lab/pool/; braucht /_admin/theme-lab/manage, das keine Rolle von sich aus hat.',
 			],
 		],
 		'callbacks' => [
@@ -55,7 +55,7 @@ return [
 	'version'			=> '1.0.0',
 	'nino'				=> '^2.0',					// the kernel with the draft of a preview and the demo of a group of components
 	'requires'		=> [ 'basis', 'theme', 'builder', 'design' ],
-	// The feature keeps nothing of its own: the working theme is Theme's, and the draft is the kernel's preview
-	'data'				=> [],
+	// The own block pool of the project is the folder data/theme-lab/pool/. A backup holds it and a restore puts back exactly the pool the backup had, with no callback: the working theme is Theme's and the draft is the kernel's preview
+	'data'				=> [ '/data/theme-lab' ],
 	'settings'		=> [],
 ];

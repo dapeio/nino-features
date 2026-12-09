@@ -64,7 +64,9 @@ namespace Nino\Modules\ThemeLab {
 	 *										answer, each block with the source it is of, the second makes the draft of the tile of one block (the preview of the kernel, drawn live in the stylesheet of the working theme) and the
 	 *										third takes one as a copy, of a theme as Theme::take() does (the form blocks/<key>), of the pool as Theme::takeFolder() does, soft, on the stamp. A key that is taken is taken as -2, -3 ... and
 	 *										the answer says it (as); the answer also lists the looks the copy names that the working theme has not, each with whether the same theme has it - to be fetched with theme-lab/take - or
-	 *										not, when the block draws the standard look (a block of the pool brings no looks). The answer of the Builder's hook for keeping a block is the lab's too (Keep): see its class
+	 *										not, when the block draws the standard look (a block of the pool brings no looks). The own pool of the project is written by theme-lab/pool-copy (a block of the working theme into it, after the
+	 *										question of what it replaces and of the looks it leaves behind), theme-lab/pool-duplicate and theme-lab/pool-remove, and theme-lab/pool-download answers the whole pool as the file that replaces the
+	 *										folder pool/ of this feature in its repository: see the class BlockPool. The answer of the Builder's hook for keeping a block is the lab's too (Keep): see its class
 	 *										The variants of a block (Block, theme-lab/variant-*): theme-lab/variant-make makes one - empty or as a copy of another template of the block, at most as many as the kernel takes -,
 	 *										-rename gives it another label and, where no template names it, another key, -order puts them in the order block.json has them in, and -remove takes one away: soft where no
 	 *										template names it, a hard change (the state first, the occasion remove-variant) where one does or nobody can say. Each template is a sheet of its own: theme-lab/block-open,

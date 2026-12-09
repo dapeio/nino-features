@@ -51,6 +51,9 @@ foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Countdown' ] as $
 	poolRemove( $features. '/'. $name. '/tests' );
 }
 
+// The delivered pool of this run is the one the suite makes: a pool the checkout delivers is held by theme-lab-pool-delivered-smoke.php
+poolRemove( $features. '/ThemeLab/pool' );
+
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
