@@ -284,6 +284,8 @@ return [
 	'[[/_admin/builder/rows/shows-off]]'	=> '%s – hidden',
 	'[[/_admin/builder/rows/below-tablet]]'	=> 'Inherited from smartphone',
 	'[[/_admin/builder/rows/below-desktop]]'	=> 'Inherited from tablet',
+	'[[/_admin/builder/rows/reset-tablet]]'	=> 'Reset %s to the smartphone value',
+	'[[/_admin/builder/rows/reset-desktop]]'	=> 'Reset %s to the tablet value',
 	'[[/_admin/builder/field/outside]]'	=> '%s (not a valid value)',
 	'[[/_admin/builder/confirm/unit-title]]'	=> 'Delete free HTML',
 	'[[/_admin/builder/confirm/unit-message]]'	=> 'Remove the free HTML and the calls inside it from the block? Until you save, Undo brings it back. Only people with the Develop right can write it again.',

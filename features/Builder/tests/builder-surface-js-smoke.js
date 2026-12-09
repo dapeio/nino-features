@@ -825,7 +825,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return picker.length === 1 && radios.length === 3 && picture( picker[0] ) === 3 && atTablet === '3.1:size:m,3.1:align:m' && written === true && shown === '010' && atDesktop === '3.1:size:l,3.1:align:l' && coupled === true && x.S.top[2].c[3].c[1].a.size === undefined;
 	} )() );
 
-	check( 'I. 14: in a column the alignment is a strip of pictures for each width - with a first step that gives the width the value of the one below - and hiding is ONE row with three small switches, one under each device: a width that writes nothing is quiet (dimmed) and its row has no sentence - what it inherits is its name and tooltip -, a width that writes a value is drawn full, its device has a dot, and a small icon button gives it back to the one below',
+	check( 'I. 14: in a column the alignment is a strip of pictures for each width - with a first step that gives the width the value of the one below - and hiding is ONE row with three small switches, one under each device: a width that writes nothing is quiet (dimmed) and its row has no sentence - what it inherits is its name and tooltip -, a width that writes a value is drawn full, its device has a dot, and the reset button of the workbench - locked where nothing is written, none at the first width - gives it back to the one below and leaves the focus on the switch',
 		( function() {
 		const x = make( 4 );
 
@@ -839,19 +839,41 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		const quiet = rows.length === 1 && switches.length === 3 && withClass( rows[0], 'builder-device' ).length === 3 && withClass( col.dialog, 'builder-width-inherited' ).length === 2 && withClass( rows[0], 'nino-admin-hint' ).length === 0 && findAll( rows[0], function( el ) { return el.tagName === 'SMALL' } ).length === 0 && withClass( rows[0], 'builder-device-dot' ).length === 0;
 		const none = findAll( col.dialog, function( el ) { return el.tagName === 'SELECT' && /^3\.1:(?:align|hide):/.test( el.dataset.key ?? '' ) } ).length === 0;
 
+		const resets = function() { return findAll( col.dialog, function( el ) { return el.tagName === 'BUTTON' && String( el.className ).split(' ').indexOf('nino-admin-reset') !== -1 } ) };
+		const cells = withClass( rows[0], 'builder-switch-cell' );
+		const locked = resets().length === 2 && resets().every( function( button ) { return button.disabled === true } ) && withClass( cells[0], 'nino-admin-reset' ).length === 0 && withClass( cells[1], 'nino-admin-reset' ).length === 1 && withClass( cells[2], 'nino-admin-reset' ).length === 1;
+
 		hide().checked = true;
 		fire( hide(), 'change' );
 
-		const written = x.S.top[2].c[3].c[1].a.hide === 'off m:on' && withClass( col.dialog, 'builder-width-inherited' ).length === 1 && withClass( withClass( col.dialog, 'builder-switch-row' )[0], 'builder-device-dot' ).length === 1 && findAll( col.dialog, function( el ) { return el.tagName === 'BUTTON' && String( el.className ).indexOf('builder-width-back') !== -1 && el.attributes['aria-label'] === W('rows/below-tablet') } ).length === 1;
-		const back = findAll( col.dialog, function( el ) { return el.tagName === 'BUTTON' && String( el.className ).indexOf('builder-width-back') !== -1 } )[0];
+		const written = x.S.top[2].c[3].c[1].a.hide === 'off m:on' && withClass( col.dialog, 'builder-width-inherited' ).length === 1 && withClass( withClass( col.dialog, 'builder-switch-row' )[0], 'builder-device-dot' ).length === 1;
+		const names = resets().length === 2 && resets()[0].attributes['aria-label'] === W( 'rows/reset-tablet', 'Hide (Tablet and up)' ) && resets()[1].attributes['aria-label'] === W( 'rows/reset-desktop', 'Hide (Desktop and up)' ) && resets()[0].title === resets()[0].attributes['aria-label'];
+		const open = resets().length === 2 && resets()[0].disabled === false && resets()[1].disabled === true;
 
-		fire( back, 'click' );
+		if( resets().length === 2 )
+			fire( resets()[0], 'click' );
 
-		const gone = x.S.top[2].c[3].c[1].a.hide === undefined;
+		const gone = x.S.top[2].c[3].c[1].a.hide === undefined && resets().every( function( button ) { return button.disabled === true } ) && withClass( col.dialog, 'builder-width-inherited' ).length === 2;
+
+		// The press builds the box anew: the focus is on the switch of the same width in the new box, not on the body of the page
+		const focused = hide().focused === true;
+
+		// The desktop has its own way back, to the tablet: it is open when the desktop writes a value and takes only that value
+		const wide = function() { return findAll( col.dialog, function( el ) { return el.tagName === 'INPUT' && el.dataset.key === '3.1:hide:l' } )[0] };
+
+		wide().checked = true;
+		fire( wide(), 'change' );
+
+		const atDesktop = x.S.top[2].c[3].c[1].a.hide === 'off l:on' && resets().length === 2 && resets()[0].disabled === true && resets()[1].disabled === false;
+
+		if( resets().length === 2 )
+			fire( resets()[1], 'click' );
+
+		const desktopBack = x.S.top[2].c[3].c[1].a.hide === undefined && wide().focused === true;
 
 		col.close();
 
-		return strip !== undefined && picture( strip ) === 4 && quiet === true && none === true && written === true && gone === true;
+		return strip !== undefined && picture( strip ) === 4 && quiet === true && none === true && locked === true && written === true && names === true && open === true && gone === true && focused === true && atDesktop === true && desktopBack === true;
 	} )() );
 
 	check( 'I. 15: where a call opens its link stands with the link - under it, in the section Content, where the link is - and not among the looks of the call: the button has "Open in" under its link and the weight under the looks',

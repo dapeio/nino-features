@@ -123,7 +123,7 @@ const words = {
 	[ 'once', 'depth', 'self', 'place' ].forEach( function( key ) { asked.add( 'offer/why-'+ key ) } );
 	[ 'section', 'card', 'general', 'features', 'groups', 'loops' ].forEach( function( key ) { asked.add( 'offer/sec-'+ key ) } );
 	[ 'all', 'tablet', 'desktop' ].forEach( function( key ) { asked.add( 'rows/'+ key ) } );
-	[ 'shows-on', 'shows-off' ].forEach( function( key ) { asked.add( 'rows/'+ key ) } );
+	[ 'shows-on', 'shows-off', 'reset-tablet', 'reset-desktop' ].forEach( function( key ) { asked.add( 'rows/'+ key ) } );
 	asked.add('look/regular');
 	// The id of a section in its bar: what is wrong with a new one
 	[ 'form', 'long', 'taken', 'why-frame', 'why-block', 'why-content', 'why-locked' ].forEach( function( key ) { asked.add( 'ident/'+ key ) } );

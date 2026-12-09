@@ -908,11 +908,14 @@
 }
 
 .builder-lightbox .builder-switch-control {
-	display: flex;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 	align-items: center;
-	justify-content: center;
-	gap: var(--nino-admin-space-2);
 	min-height: 2rem;
+}
+
+.builder-lightbox .builder-switch-control > .builder-switch {
+	grid-column: 2;
 }
 
 .builder-lightbox .builder-switch .nino-admin-switch-copy,
@@ -930,8 +933,9 @@
 	opacity: .55;
 }
 
-.builder-lightbox .builder-width-back {
-	flex: none;
+.builder-lightbox .builder-switch-control > .builder-width-back {
+	grid-column: 3;
+	justify-self: start;
 }
 
 /* A narrow window shows the column or the preview, not both: with the properties open a low strip of the preview stands over the column - fixed while the column scrolls, a press on it

@@ -8436,7 +8436,7 @@
 
 	// A setting that is off or on for each width, in ONE row: its name, and at the right the three devices as the heads of three small switches. A switch that writes nothing is quiet and
 	// shows what it has from the width below - that is said by its name for a screen reader and by its tooltip, in no sentence of the row -, one that writes a value is drawn full, its device
-	// has a dot, and a small button gives it back to the width below
+	// has a dot, and the reset button at its side gives it back to the width below
 	const switchRow = function( rel, name, declared ) {
 
 		const label = localized( declared.label );
@@ -8480,8 +8480,14 @@
 
 			control.appendChild( field );
 
-			if( part !== '' && written === true )
-				control.appendChild( Nino.adminUi.iconButton( 'undo-2', below, function() { setPart( rel, name, declared, part, '' ); redrawBox() }, { className : 'builder-width-back' } ) );
+			// The way back stands at every width but the first and is locked where nothing is written, so the switch keeps its place when a value is written; a press builds the box
+			// anew, so the focus goes to the switch of the same width in the new box
+			if( part !== '' )
+				control.appendChild( Nino.adminUi.resetButton( word( part === 'm' ? 'rows/reset-tablet' : 'rows/reset-desktop', label+ ' ('+ deviceWord( device )+ ')' ), function() { setPart( rel, name, declared, part, '' ); redrawBox() }, {
+					className : 'builder-width-back',
+					disabled : written === false,
+					focus : function() { return S.box === null ? null : S.box.holder.querySelector( '[data-key="'+ rel+ ':'+ name+ ':'+ part+ '"]' ) },
+				} ) );
 
 			cell.appendChild( control );
 			cells.appendChild( cell );
@@ -8532,7 +8538,7 @@
 
 	/**
 	 *	The control of one setting at one width. A choice that is off or on is a switch: on is what this width does - it hides, it reverses -, and a width that writes nothing is
-	 *	quiet: the switch shows what it has from the width below it and says so in words, and a width that writes a value has a small button that gives it back to the one below.
+	 *	quiet: the switch shows what it has from the width below it and says so in words, and a width that writes a value has the reset button, which gives it back to the one below.
 	 *	A choice whose values have a picture - the alignments - is a strip of pictures, with a first step that is the value of the width below; any other is a choice
 	 *
 	 *	@param		{string}		rel
@@ -8572,7 +8578,7 @@
 				field.appendChild( el( 'small', 'nino-admin-hint', word( effective === 'on' ? 'rows/shows-on' : 'rows/shows-off', below ) ) );
 			}
 			else if( part !== '' )
-				field.appendChild( Nino.adminUi.button( below, function() { set( '' ) }, { className : 'nino-admin-btn--small builder-width-back' } ) );
+				field.appendChild( Nino.adminUi.resetButton( word( part === 'm' ? 'rows/reset-tablet' : 'rows/reset-desktop', label ), function() { set( '' ) }, { className : 'builder-width-back', focus : function() { return S.box === null ? null : S.box.holder.querySelector( '[data-key="'+ key+ '"]' ) } } ) );
 
 			return field;
 		}
@@ -10352,7 +10358,7 @@
 		if( S.box !== null || root === undefined || kindOf( root ) !== 'block' || idOf( root ) === '' )
 			return false;
 
-		const box = { panel : inPanel, leave : null, block : idOf( root ), rel : rel, width : undefined, open : '', code : null, notationOn : false, asked : 0, then : '', draw : null, close : null, gone : false, recount : null };
+		const box = { panel : inPanel, leave : null, block : idOf( root ), rel : rel, width : undefined, open : '', code : null, notationOn : false, asked : 0, then : '', draw : null, close : null, gone : false, recount : null, holder : null };
 
 		// The notation is read and copied from a small window of its own, for the account that designs: the one that writes content has no such button
 		if( S.level >= DESIGN && S.sheet === 'block' ) {
@@ -10373,6 +10379,9 @@
 		}
 
 		const holder = el( 'div', 'builder-box' );
+
+		box.holder = holder;
+
 		const body = function( rows ) {
 
 			const part = el( 'div', 'nino-admin-dialog-fields builder-box-body' );

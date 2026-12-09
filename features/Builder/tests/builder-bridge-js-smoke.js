@@ -75,7 +75,9 @@ console.log( '\nC. The work surface' );
 
 check( 'C1. the words of a width say what is inherited: "Inherited from tablet", "Inherited from smartphone", and the first step is the smartphone - in both languages, and from this panel',
 	word( de, 'rows/below-desktop' ) === 'Geerbt von Tablet' && word( de, 'rows/below-tablet' ) === 'Geerbt von Smartphone' && word( de, 'rows/all' ) === 'Smartphone'
-	&& word( en, 'rows/below-desktop' ) === 'Inherited from tablet' && word( en, 'rows/below-tablet' ) === 'Inherited from smartphone' && word( en, 'rows/all' ) === 'Smartphone' );
+	&& word( en, 'rows/below-desktop' ) === 'Inherited from tablet' && word( en, 'rows/below-tablet' ) === 'Inherited from smartphone' && word( en, 'rows/all' ) === 'Smartphone'
+	&& word( de, 'rows/reset-tablet' ) === '%s auf den Wert von Smartphone zurücksetzen' && word( de, 'rows/reset-desktop' ) === '%s auf den Wert von Tablet zurücksetzen'
+	&& word( en, 'rows/reset-tablet' ) === 'Reset %s to the smartphone value' && word( en, 'rows/reset-desktop' ) === 'Reset %s to the tablet value' );
 check( 'C2. the pencil is inside the frame of its component, in its top corner on the right, and nowhere else: one place for it, no side to go to and no row that has it at the left',
 	has( /const spot = penSpot\( box, size, view \);/ ) === true && has( /sides\[0\]|side : 'right'|row === true \? box\.left/ ) === false && has( /const PEN_INSET = 2;/ ) === true );
 check( 'C3. the pencil and the plus are ONE button of milk glass - a light, half see-through surface with a backdrop filter and a more solid one where there is none, a fine light edge, a soft shadow, a radius, a deep blue icon - and the rules are one string, GLASS_CSS, that both shadows take; the plus is 36 pixels with a 20 pixel icon, the pencil 32 with a 16 pixel one, none has a dashed edge, and the bar keeps the ground, the colour and the rings of the workbench',
