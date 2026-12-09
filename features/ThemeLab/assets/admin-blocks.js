@@ -989,7 +989,7 @@
 	const lab = panel();
 	const areas = lab.areas;
 
-	// Between Parts and Theme CSS
+	// Between Components and Theme CSS
 	areas.splice( Math.max( 0, areas.findIndex( function( one ) { return one.key === 'css' } ) ), 0, { key : 'blocks', render : render } );
 
 	// The shell shows the panel by its address: an address that names a block is its sheet, anything else is the lab

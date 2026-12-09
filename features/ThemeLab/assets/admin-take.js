@@ -1,7 +1,7 @@
 /**
  *	Nino features
  *	Theme lab / Take		Taking a block from another theme, in the area Blocks of the panel "Theme lab" (see admin-blocks.js beside this file): a dialog asks for the theme to take from - as the
- *											areas Looks and Parts do - and for one of its blocks, which is listed with its side and its variants. The block is taken as a copy by the action take-block, soft, on the stamp the
+ *											tabs Looks and Parts of Components do - and for one of its blocks, which is listed with its side and its variants. The block is taken as a copy by the action take-block, soft, on the stamp the
  *											screen read; the answer says the key the copy has (where the key was taken it is -2, -3 ...) and the looks the block names that the working theme has not. Those the theme has too
  *											are offered to be taken with the action take - the path of a look -, those it has not are said: the block draws the standard look there. The lab is read anew when it is done.
  *

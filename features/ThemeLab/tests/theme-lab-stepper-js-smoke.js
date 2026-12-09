@@ -1,6 +1,6 @@
 /**
  *	Nino features
- *	theme-lab-stepper-js-smoke.js		The arithmetic behind the fields of the area Tokens of the panel Theme lab - what a press on - or + does to a value, what the browser takes for a
+ *	theme-lab-stepper-js-smoke.js		The arithmetic behind the fields of the tokens of the panel Theme lab - what a press on - or + does to a value, what the browser takes for a
  *												value before the server says, and when the preview's measured value stands for the CSS - with no page and no frame:
  *
  *												A. a share goes by five points inside 1% and 1000%; a length by its unit and stays a length - a typed length is fixed, a typed percentage is relative
@@ -9,6 +9,7 @@
  *												D. a number goes by its step on the grid counted from its lowest value and stays inside its bounds; a time by its unit
  *												E. the coarse check of a typed value: what it takes and what it refuses, as the kernel's rule does, for every kind
  *												F. the measured value: pixels with one place, and the rule that says the CSS sets the token where the value on :root is at no element of the component
+ *												G. the default of a token, read for the words of the empty field: a var() that names one custom property, what is calculated, a plain value
  *
  *												The script is loaded over the kernel's stand-in of a page, as theme-lab-js-smoke.js does. theme-lab-smoke.php runs this where node is on the path.
  *
@@ -133,5 +134,13 @@ check( 'what is no length in pixels is nothing: normal, an empty text, a length 
 check( 'the CSS sets the token where :root has a value and at no element of the component is it the one of :root', S.overridden( 'calc( 1rem * 1 )', [ '0px', '0px' ] ) === true && S.overridden( 'calc( 1rem * 1 )', [ '0px' ] ) === true );
 check( 'it does not where one element has the value of :root: the draft reaches it', S.overridden( 'calc( 1rem * 1 )', [ '0px', 'calc( 1rem * 1 )' ] ) === false && S.overridden( 'calc( 1rem * 1 )', [ 'calc( 1rem * 1 )' ] ) === false );
 check( 'and not where the frame shows no element of the component, or the token has no value on :root', S.overridden( 'calc( 1rem * 1 )', [] ) === false && S.overridden( '', [ '0px' ] ) === false );
+
+// --- G. the default of a token -------------------------------------------------------------------------------------------------
+
+const read = function( text ) { return JSON.stringify( S.defaultOf( text ) ) };
+
+check( 'a var() that names one custom property is that token, with or without spaces inside it', read('var(--page-space-2)') === JSON.stringify( { type : 'token', token : '--page-space-2' } ) && read('var( --page-radius )') === JSON.stringify( { type : 'token', token : '--page-radius' } ) && read(' var(--brand-ink) ') === JSON.stringify( { type : 'token', token : '--brand-ink' } ) );
+check( 'what the browser works out is calculated: calc(), clamp(), min(), max(), a var() with a fallback, a list', [ 'calc( 3rem + 2 * var(--page-space-3) )', 'clamp( 2rem, 1.3rem + 3.2vw, 3.5rem )', 'min( 20rem, 100% )', 'max( 1rem, 2vw )', 'var(--page-gutter, 1rem)', 'a, b, serif', 'calc( var(--button-size) * .875 )' ].every( function( text ) { return read( text ) === JSON.stringify( { type : 'calculated' } ) } ) );
+check( 'a plain value is itself: a length, a number, a time, a word, nothing', read('.375rem') === JSON.stringify( { type : 'plain', text : '.375rem' } ) && read('1.6') === JSON.stringify( { type : 'plain', text : '1.6' } ) && read('.15s') === JSON.stringify( { type : 'plain', text : '.15s' } ) && read('none') === JSON.stringify( { type : 'plain', text : 'none' } ) && read('') === JSON.stringify( { type : 'plain', text : '' } ) && read( undefined ) === JSON.stringify( { type : 'plain', text : '' } ) );
 
 done();

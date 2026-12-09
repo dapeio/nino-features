@@ -14,12 +14,25 @@ return [
 	'[[/_admin/theme-lab/areas]]'	=> 'Bereiche',
 
 	// The areas, and what an area says that has nothing in it yet
+	'[[/_admin/theme-lab/area/page]]'	=> 'Seite',
+	'[[/_admin/theme-lab/area/components]]'	=> 'Komponenten',
 	'[[/_admin/theme-lab/area/tokens]]'	=> 'Tokens',
+	'[[/_admin/theme-lab/components/tabs]]'	=> 'Ansichten der Komponenten',
+	'[[/_admin/theme-lab/tokens/none]]'	=> 'Keine Komponente hat Tokens.',
 	'[[/_admin/theme-lab/area/css]]'	=> 'Theme-CSS',
 	'[[/_admin/theme-lab/area/details]]'	=> 'Angaben',
 
-	// The area Tokens: the sections, what stands at a field and what it says of a value
-	'[[/_admin/theme-lab/group/page]]'	=> 'Seite',
+	// The area Page: the search, the headings and what the empty field says of its default; and what stands at a field and what it says of a value
+	'[[/_admin/theme-lab/page/search]]'	=> 'Nach Name oder Custom Property suchen',
+	'[[/_admin/theme-lab/page/only]]'	=> 'Nur gesetzte (%d)',
+	'[[/_admin/theme-lab/page/none]]'	=> 'Kein Token passt zu Deiner Suche.',
+	'[[/_admin/theme-lab/page/section/size]]'	=> 'Maße',
+	'[[/_admin/theme-lab/page/section/space]]'	=> 'Abstände',
+	'[[/_admin/theme-lab/page/section/text]]'	=> 'Text',
+	'[[/_admin/theme-lab/page/section/shape]]'	=> 'Form und Bewegung',
+	'[[/_admin/theme-lab/page/section/other]]'	=> 'Weitere',
+	'[[/_admin/theme-lab/token/default/page]]'	=> 'Seite: %s',
+	'[[/_admin/theme-lab/token/default/calculated]]'	=> 'Berechnet',
 	'[[/_admin/theme-lab/token/summary]]'	=> '%d gesetzt',
 	'[[/_admin/theme-lab/token/less]]'	=> 'Weniger: %s',
 	'[[/_admin/theme-lab/token/more]]'	=> 'Mehr: %s',
@@ -155,6 +168,10 @@ return [
 	'[[/_admin/theme-lab/details/brand/project/none]]'	=> 'Das Projekt hat keine eigenen Farben und Schriften festgelegt.',
 	'[[/_admin/theme-lab/details/brand/take]]'	=> 'Farben und Schriften des Projekts übernehmen',
 	'[[/_admin/theme-lab/details/brand/clear]]'	=> 'Vorschlag entfernen',
+	'[[/_admin/theme-lab/details/brand/note]]'	=> 'Farben und Schriften gehören dem Projekt und werden im Panel „Design“ festgelegt. Das Theme bringt dafür nur einen Vorschlag mit.',
+	'[[/_admin/theme-lab/details/brand/design]]'	=> 'Design öffnen',
+	'[[/_admin/theme-lab/details/keep/hint]]'	=> 'Legt eine Kopie unter eigenem Namen bei Deinen Themes ab. Spätere Änderungen kommen dort erst an, wenn Du wieder speicherst.',
+	'[[/_admin/theme-lab/details/file/hint]]'	=> 'Packt das Theme als Datei, zum Weitergeben oder Sichern.',
 
 	// What the refusals of those say
 	'[[/_admin/error/theme-lab_css]]'	=> 'Die Prüfung des Kernels hat Fehler im CSS gefunden (Stellen: %s). Es wurde nichts gespeichert.',

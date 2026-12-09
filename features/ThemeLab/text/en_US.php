@@ -14,12 +14,25 @@ return [
 	'[[/_admin/theme-lab/areas]]'	=> 'Areas',
 
 	// The areas, and what an area says that has nothing in it yet
+	'[[/_admin/theme-lab/area/page]]'	=> 'Page',
+	'[[/_admin/theme-lab/area/components]]'	=> 'Components',
 	'[[/_admin/theme-lab/area/tokens]]'	=> 'Tokens',
+	'[[/_admin/theme-lab/components/tabs]]'	=> 'Views of the components',
+	'[[/_admin/theme-lab/tokens/none]]'	=> 'No component has tokens.',
 	'[[/_admin/theme-lab/area/css]]'	=> 'Theme CSS',
 	'[[/_admin/theme-lab/area/details]]'	=> 'Details',
 
-	// The area Tokens: the sections, what stands at a field and what it says of a value
-	'[[/_admin/theme-lab/group/page]]'	=> 'Page',
+	// The area Page: the search, the headings and what the empty field says of its default; and what stands at a field and what it says of a value
+	'[[/_admin/theme-lab/page/search]]'	=> 'Search by name or custom property',
+	'[[/_admin/theme-lab/page/only]]'	=> 'Only set (%d)',
+	'[[/_admin/theme-lab/page/none]]'	=> 'No token matches your search.',
+	'[[/_admin/theme-lab/page/section/size]]'	=> 'Sizes',
+	'[[/_admin/theme-lab/page/section/space]]'	=> 'Spacing',
+	'[[/_admin/theme-lab/page/section/text]]'	=> 'Text',
+	'[[/_admin/theme-lab/page/section/shape]]'	=> 'Shape and motion',
+	'[[/_admin/theme-lab/page/section/other]]'	=> 'Other',
+	'[[/_admin/theme-lab/token/default/page]]'	=> 'Page: %s',
+	'[[/_admin/theme-lab/token/default/calculated]]'	=> 'Calculated',
 	'[[/_admin/theme-lab/token/summary]]'	=> '%d set',
 	'[[/_admin/theme-lab/token/less]]'	=> 'Less: %s',
 	'[[/_admin/theme-lab/token/more]]'	=> 'More: %s',
@@ -155,6 +168,10 @@ return [
 	'[[/_admin/theme-lab/details/brand/project/none]]'	=> 'The project hasn\'t set colours or fonts of its own.',
 	'[[/_admin/theme-lab/details/brand/take]]'	=> 'Use the project\'s colours and fonts',
 	'[[/_admin/theme-lab/details/brand/clear]]'	=> 'Remove suggestion',
+	'[[/_admin/theme-lab/details/brand/note]]'	=> 'Colours and fonts belong to the project and are set in the Design panel. The theme only brings a suggestion.',
+	'[[/_admin/theme-lab/details/brand/design]]'	=> 'Open Design',
+	'[[/_admin/theme-lab/details/keep/hint]]'	=> 'Saves a copy under a name of your own with your themes. Later changes only reach it when you save again.',
+	'[[/_admin/theme-lab/details/file/hint]]'	=> 'Packs the theme as a file to pass on or to keep as a backup.',
 
 	// What the refusals of those say
 	'[[/_admin/error/theme-lab_css]]'	=> 'The kernel\'s check found problems in the CSS (places: %s). Nothing was saved.',

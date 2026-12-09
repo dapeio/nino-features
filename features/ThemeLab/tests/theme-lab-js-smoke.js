@@ -172,7 +172,19 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 
 	check( 'the panel is drawn from the answer of the API: the screen holds it with its stamp', model.state.data !== null && model.state.stamp === 'stamp-1' && model.state.view !== null );
 	check( 'the context bar has the name of the working theme and its key', text( w.mount ).indexOf( 'Nino' ) !== -1 && text( w.mount ).indexOf( 'nino' ) !== -1 );
-	check( 'the areas are tabs: tokens, looks, parts, blocks, CSS and details, each with its renderer, the blocks between the parts and the CSS', findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 6 && text( w.mount ).indexOf( T('area/tokens/empty') ) === -1 && w.h.admin['theme-lab'].areas.length === 6 && w.h.admin['theme-lab'].areas.map( function( area ) { return area.key } ).join() === 'tokens,looks,parts,blocks,css,details' && w.h.admin['theme-lab'].areas.every( function( area ) { return typeof area.render === 'function' } ) );
+	const strip = findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-areas-') === 0 } );
+
+	check( 'the areas are tabs: page, components, blocks, CSS and details, each with its renderer, the blocks between the components and the CSS', strip.length === 5 && text( w.mount ).indexOf( T('area/page/empty') ) === -1 && lab.areas.length === 5 && lab.areas.map( function( area ) { return area.key } ).join() === 'page,components,blocks,css,details' && lab.areas.every( function( area ) { return typeof area.render === 'function' } ) );
+	check( 'the tabs are the words of the areas', strip.map( function( tab ) { return tab.textContent.trim() } ).join() === [ 'Page', 'Components', 'Blocks', 'Theme CSS', 'Details' ].join() );
+
+	// The strip of the areas stands over the whole width, between the context bar and the surface - not in the column of the settings
+	const level = model.state.view.level;
+	const within = function( node, test ) { for( let up = node; up !== null && up !== undefined; up = up.parentNode ) { if( test( up ) === true ) return true } return false };
+	const classed = function( name ) { return function( node ) { return node.className !== undefined && String( node.className ).split(' ').indexOf( name ) !== -1 } };
+
+	check( 'the strip of the areas is not in the column of the settings but in a row of the level between the context bar and the surface', within( strip[0], classed('theme-lab-settings') ) === false && within( strip[0], classed('theme-lab-areas') ) === true
+		&& level.children.map( function( child ) { return String( child.className ).split(' ')[0] } ).slice( 0, 3 ).join() === 'nino-admin-contextbar,theme-lab-areas,nino-admin-split' );
+	check( 'Save as theme and Download as file are not in the context bar', findAll( findAll( w.mount, classed('nino-admin-contextbar') )[0], function( n ) { return n.id === 'theme-lab-keep' || n.id === 'theme-lab-file' } ).length === 0 );
 	check( 'the bar of the surface is there with Save, and there is nothing to save', model.state.view.bar.save.hidden === false && model.isDirty() === false );
 	check( 'the preview is a frame in the split', model.state.view.split.frame !== null && model.state.view.split.frame !== undefined );
 	check( 'the first page is the start page', model.state.page === 'page:/' );
@@ -186,7 +198,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const w = world();
 
 	w.open();
-	check( 'a lab with no part in its address is written over with the first area', w.h.router.current().panel === 'theme-lab' && JSON.stringify( w.h.router.current().parts ) === JSON.stringify( [ 'tokens' ] ) );
+	check( 'a lab with no part in its address is written over with the first area', w.h.router.current().panel === 'theme-lab' && JSON.stringify( w.h.router.current().parts ) === JSON.stringify( [ 'page' ] ) );
 
 	const css = world();
 
@@ -196,7 +208,31 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const none = world();
 
 	none.open( ANSWER(), [ 'nothing', 'x' ] );
-	check( 'an address that names no area is written over with the first', JSON.stringify( none.h.router.current().parts ) === JSON.stringify( [ 'tokens' ] ) );
+	check( 'an address that names no area is written over with the first', JSON.stringify( none.h.router.current().parts ) === JSON.stringify( [ 'page' ] ) );
+
+	// The addresses of the areas an earlier lab had name no area of this one: the first, with no redirect of their own
+	[ 'tokens', 'looks', 'parts' ].forEach( function( earlier ) {
+
+		const o = world();
+
+		o.open( ANSWER(), [ earlier ] );
+		check( 'the address #theme-lab/'+ earlier+ ' names no area: it is written over with the first', JSON.stringify( o.h.router.current().parts ) === JSON.stringify( [ 'page' ] ) && o.h.admin['theme-lab'].model.state.area === 'page' );
+	} );
+
+	const comp = world();
+
+	comp.open( ANSWER(), [ 'components' ] );
+	check( 'the area Components names its tab in the address: the first where the address has none', JSON.stringify( comp.h.router.current().parts ) === JSON.stringify( [ 'components', 'tokens' ] ) && comp.h.admin['theme-lab'].model.state.area === 'components' );
+
+	const tab = world();
+
+	tab.open( ANSWER(), [ 'components', 'looks' ] );
+	check( '...and keeps the tab it names', JSON.stringify( tab.h.router.current().parts ) === JSON.stringify( [ 'components', 'looks' ] ) );
+
+	const bogus = world();
+
+	bogus.open( ANSWER(), [ 'components', 'nothing' ] );
+	check( '...and a tab that is none is the first', JSON.stringify( bogus.h.router.current().parts ) === JSON.stringify( [ 'components', 'tokens' ] ) );
 
 	const model = w.h.admin['theme-lab'].model;
 
@@ -318,7 +354,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const panes = function( x ) { return findAll( x.mount, function( n ) { return /(^|\s)theme-lab-area(\s|$)/.test( n.className ?? '' ) } ) };
 	const shown = function( x ) { return panes( x ).filter( function( n ) { return n.hidden !== true } ).map( function( n ) { return n.dataset.area } ).join() };
 
-	check( 'only the open area is shown: the others are hidden, and the one the address names is open', panes( w ).length === 6 && shown( w ) === 'tokens' );
+	check( 'only the open area is shown: the others are hidden, and the one the address names is open', panes( w ).length === 5 && shown( w ) === 'page' );
 
 	check( 'a lab with no draft is clean for the shell', w.h.dirty.isDirty( [ 'theme-lab' ] ) === false );
 	lab.model.change( 'theme.css', '.a {}' );
@@ -381,6 +417,225 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( 'the step of the browser away from the lab and back to it reads the lab anew as well', y.requests.length === 1 && y.requests[0].action === 'theme-lab/list' );
 }
 
+// --- P. the whole width, the area Page and the area Components ---------------------------------------------------------------
+
+{
+	const w = world();
+
+	w.open();
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+
+	const model = w.h.admin['theme-lab'].model;
+	const view = model.state.view;
+	const tab = function( key ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-areas-'+ key } )[0] };
+	const whole = function() { return view.level.dataset.whole === 'true' };
+
+	check( 'the area Page stands beside the preview: the level has no mark of the whole width, and the settings column is the wide one', whole() === false && view.split.el.className.indexOf('nino-admin-split--settings-wide') !== -1 );
+
+	// What a hook of the areas is called with when the preview is back after an area with the whole width: the document of the frame, once the page has been drawn
+	const frames = [];
+
+	model.state.hooks.frame.push( function( doc ) { frames.push( doc ) } );
+
+	tab('components').click();
+	check( 'Components, Theme CSS and Page stand beside the preview, with no mark of the whole width', whole() === false && w.h.router.current().parts.join() === 'components,tokens' );
+	tab('css').click();
+	check( '...Theme CSS too', whole() === false && frames.length === 0 );
+
+	tab('blocks').click();
+	check( 'Blocks have the whole width: the level is marked, and the address names the area', whole() === true && w.h.router.current().parts.join() === 'blocks' && model.state.area === 'blocks' );
+	check( 'the one surface stays in the tree: the preview is hidden by the mark and the frame is still there', view.split.frame !== null && view.split.el.parentNode === view.level && view.split.preview !== null );
+
+	tab('details').click();
+	check( 'Details have the whole width as well, and a step from Blocks to them leaves the mark', whole() === true && model.state.area === 'details' && frames.length === 0 );
+
+	// The narrow view that shows the preview hides the settings: they are shown before an area takes the whole width
+	tab('page').click();
+	w.rest();
+	w.rest();
+	check( 'the preview is back after an area with the whole width: the hooks of the areas that measure the page are called once more with the document of the frame, after the next picture', whole() === false && frames.length === 1 );
+	view.split.show('preview');
+	check( 'in the narrow view of the preview (the settings are hidden by the design system)...', view.split.view() === 'preview' );
+	tab('details').click();
+	check( '...an area that has the whole width shows the settings first, so that it is not empty', view.split.view() === 'settings' && whole() === true );
+	tab('blocks').click();
+	w.rest();
+	w.rest();
+	check( 'a step between two areas with the whole width calls no hook', frames.length === 1 );
+	tab('css').click();
+	w.rest();
+	w.rest();
+	check( '...and one that leaves the whole width calls them once', whole() === false && frames.length === 2 );
+	tab('page').click();
+	w.rest();
+	w.rest();
+	check( '...a step between areas beside the preview calls none', frames.length === 2 );
+
+	// The hook that was due when the screen was drawn anew is not called on the new one: it was for the screen that is gone
+	tab('details').click();
+	tab('page').click();
+	w.h.admin['theme-lab'].model.state.view.level.dataset.whole = 'true';
+	w.rest();
+	w.rest();
+	check( 'the hooks are not called while the level keeps the whole width before the picture', frames.length === 2 );
+}
+
+{
+	// The area Page: the tokens of the page under their headings, the search and the switch
+	const answer = ANSWER();
+	const page = answer.tokens[0].components[0].tokens;
+
+	page.push( { key : 'gutter', token : '--page-gutter', label : 'Gutter', kind : 'space', default : 'var(--page-size)' } );
+	page.push( { key : 'text-5', token : '--page-text-5', label : 'Text 5', kind : 'text', default : 'clamp( 1.6rem, 1.25rem + 1.6vw, 2.25rem )' } );
+	page.push( { key : 'space-2', token : '--page-space-2', label : 'Space 2', kind : 'space', default : '.5rem' } );
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.space', token : '--section-title-space', label : 'Space under the title', kind : 'space', default : 'var(--page-space-2)' } );
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.size-s', token : '--section-title-size-s', label : 'Small size', kind : 'text', default : 'calc( var(--section-title-size) * .875 )' } );
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.mark', token : '--section-title-mark', label : 'Mark', kind : 'length', default : 'var(--brand-mark)' } );
+
+	const w = world();
+
+	w.open( answer );
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+
+	const model = w.h.admin['theme-lab'].model;
+	const area = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'page' } )[0];
+	const typeText = function( node, value ) { node.value = value; fire( node, 'input' ) };
+	const inputOf = function( key ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === key } )[0] };
+	const buttonOf = function( label ) { return findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('aria-label') === label } )[0] };
+	const byId = function( id ) { return findAll( w.mount, function( n ) { return n.id === id } )[0] };
+	const holders = function() { return findAll( area, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-token') !== -1 } ) };
+	const visible = function() { return holders().filter( function( n ) { return n.hidden !== true } ).length };
+	const headings = function() { return findAll( area, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-component-title') !== -1 } ).map( function( n ) { return n.textContent } ).join() };
+	const boxes = function() { return findAll( area, function( n ) { return n.dataset !== undefined && n.dataset.section !== undefined && n.hidden !== true } ).map( function( n ) { return n.dataset.section } ).join() };
+	const search = byId('theme-lab-page-search');
+	const only = byId('theme-lab-page-only');
+	const none = findAll( area, function( n ) { return n.textContent === T('page/none') } )[0];
+
+	check( 'the page has its tokens in an area of its own, in no accordion, under the headings Sizes, Spacing, Text and Shape and motion; Other stays out where every token has a heading', holders().length === 6 && headings() === [ 'Sizes', 'Spacing', 'Text', 'Shape and motion' ].join() && boxes() === 'size,space,text,shape'
+		&& findAll( area, function( n ) { return String( n.className ).indexOf('nino-admin-accordion') !== -1 } ).length === 0 );
+	check( '...the tokens of a heading stand under it, in the order of the list: size and gutter; space; text and weight; radius', findAll( area, function( n ) { return n.dataset !== undefined && n.dataset.section !== undefined } ).map( function( box ) { return box.dataset.section+ ':'+ findAll( box, function( n ) { return n.dataset !== undefined && n.dataset.key !== undefined && n.tagName === 'INPUT' } ).map( function( n ) { return n.dataset.key.replace( 'page/', '' ) } ).join('+') } ).join(' ') === 'size:size+gutter space:space-2 text:weight-title+text-5 shape:radius' );
+	check( 'a token no heading knows is listed under Other, the last heading', ( function() {
+		const x = ANSWER();
+
+		x.tokens[0].components[0].tokens.push( { key : 'odd', token : '--page-odd', label : 'Odd', kind : 'length', default : '1px' } );
+
+		const o = world();
+
+		o.open( x );
+		return findAll( o.mount, function( n ) { return n.dataset !== undefined && n.dataset.section === 'other' } ).length === 1 && text( findAll( o.mount, function( n ) { return n.dataset !== undefined && n.dataset.section === 'other' } )[0] ).indexOf( 'Other' ) !== -1;
+	} )() );
+	check( 'the switch says how many tokens of the page are set: none, and a search over the fields is there', only.textContent === 'Only set (0)' && search !== undefined && only.getAttribute('aria-pressed') === 'false' && visible() === 6 && none.hidden === true );
+
+	// The search reads the name and the custom property
+	search.value = 'RADIUS';
+	fire( search, 'input' );
+	check( 'the search narrows the fields to those whose name has the text, whatever its case: Corner radius', visible() === 1 && text( holders().filter( function( n ) { return n.hidden !== true } )[0] ).indexOf( 'Corner radius' ) !== -1 && boxes() === 'shape' );
+	search.value = '--page-text';
+	fire( search, 'input' );
+	check( '...and to those whose custom property has it: --page-text-5', visible() === 1 && boxes() === 'text' );
+	search.value = 'nothing like it';
+	fire( search, 'input' );
+	check( '...where no token fits one sentence says so, and no heading is left', visible() === 0 && none.hidden === false && boxes() === '' );
+	search.value = '';
+	fire( search, 'input' );
+	check( 'an empty search shows all of them', visible() === 6 && none.hidden === true && boxes() === 'size,space,text,shape' );
+
+	// "Only set" counts the draft, narrows the fields to the set ones, and is applied where it changes - never while a field is typed in
+	buttonOf( 'More: Corner radius' ).click();
+	check( 'a value in the draft is counted at once, and nothing is narrowed by it', only.textContent === 'Only set (1)' && visible() === 6 );
+	fire( only, 'click' );
+	check( 'the switch narrows the fields to the ones that are set', only.getAttribute('aria-pressed') === 'true' && visible() === 1 && boxes() === 'shape' );
+
+	const radius = inputOf('page/radius');
+
+	radius.focus();
+	typeText( radius, '' );
+	check( 'a value taken away by the hand that types in the field is no reason to take the field away: it stays where it is, with its focus, and only the count follows', model.state.files['parts/page/part.json'] === undefined && only.textContent === 'Only set (0)' && visible() === 1 && radius.hidden !== true && findAll( area, function( n ) { return n === radius } ).length === 1 && radius.focused === true );
+	typeText( radius, '3rem' );
+	check( '...and a value typed a second time counts, in the same field', only.textContent === 'Only set (1)' && visible() === 1 && JSON.parse( model.state.files['parts/page/part.json'] ).tokens.radius === '3rem' );
+	typeText( radius, '' );
+	model.discard();
+	check( 'a draft that is given up applies the narrowing: nothing is set, nothing is shown', only.textContent === 'Only set (0)' && visible() === 0 && none.hidden === false );
+
+	fire( only, 'click' );
+	check( 'the switch off shows them all', visible() === 6 && only.getAttribute('aria-pressed') === 'false' );
+
+	// A save applies the narrowing as well: what is set is what was stored
+	typeText( inputOf('page/radius'), '2rem' );
+	fire( only, 'click' );
+	check( 'with the switch on, a field that is set is the only one shown', visible() === 1 );
+	typeText( inputOf('page/radius'), '' );
+	typeText( inputOf('page/space-2'), '1rem' );
+	check( 'a value set in another field while the switch is on does not bring the field in: nothing is applied under the hand', visible() === 1 && inputOf('page/space-2').value === '1rem' && only.textContent === 'Only set (1)' );
+	model.state.view.bar.save.click();
+	w.answer( 200, { stamp : 'stamp-2', parts : { page : JSON.stringify( { contract : 'kernel@^2.0', tokens : { 'space-2' : '1rem' } } ) } } );
+	check( 'a save applies the narrowing: the field that is stored is shown, the one that was cleared is not', visible() === 1 && text( holders().filter( function( n ) { return n.hidden !== true } )[0] ).indexOf( 'Space 2' ) !== -1 && only.textContent === 'Only set (1)' );
+}
+
+{
+	// What the empty field says of its default: the token a var() points to by its name, "Page: ..." at a component, one word for what is calculated, the value as it is where it is plain
+	const answer = ANSWER();
+	const page = answer.tokens[0].components[0].tokens;
+
+	page.push( { key : 'gutter', token : '--page-gutter', label : 'Gutter', kind : 'space', default : 'var(--page-size)' } );
+	page.push( { key : 'text-5', token : '--page-text-5', label : 'Text 5', kind : 'text', default : 'clamp( 1.6rem, 1.25rem + 1.6vw, 2.25rem )' } );
+	page.push( { key : 'space-2', token : '--page-space-2', label : 'Space 2', kind : 'space', default : '.5rem' } );
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.space', token : '--section-title-space', label : 'Space under the title', kind : 'space', default : 'var(--page-space-2)' } );
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.size-s', token : '--section-title-size-s', label : 'Small size', kind : 'text', default : 'calc( var(--section-title-size) * .875 )' } );
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.mark', token : '--section-title-mark', label : 'Mark', kind : 'length', default : 'var(--brand-mark)' } );
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.same', token : '--section-title-same', label : 'Same as size', kind : 'text', default : 'var(--section-title-size)' } );
+
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.weight', token : '--section-title-weight', label : 'Weight of the title', kind : 'number', default : 'var(--page-weight-title)', min : 100, max : 900, step : 100 } );
+
+	const w = world();
+
+	w.open( answer );
+
+	const hint = function( key ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === key } )[0].placeholder };
+
+	check( 'a default that is a var() of another token of the page is that token\'s name, at the page itself: "Size of the page"', hint('page/gutter') === 'Size of the page' );
+	check( '...at a component it is "Page:" and the name: "Page: Space 2"', hint('section/section-title.space') === w.h.ui.format( T('token/default/page'), 'Space 2' ) && hint('section/section-title.space') === 'Page: Space 2' );
+	check( '...a token of the component\'s own group is its name without "Page:"', hint('section/section-title.same') === 'Size of the title' );
+	check( 'what is calculated - clamp(), calc() - is one word: Calculated', hint('page/text-5') === T('token/default/calculated') && hint('section/section-title.size-s') === T('token/default/calculated') && T('token/default/calculated') === 'Calculated' );
+	check( 'a plain default is the value, and a number has it as the hint too', hint('page/space-2') === '.5rem' && hint('page/weight-title') === '700' && hint('page/radius') === '.375rem' );
+	check( 'the empty number field names its default as well: "Page: Weight of titles"', hint('section/section-title.weight') === 'Page: Weight of titles' );
+	check( 'a custom property that no token of the list has - the brand\'s - stays as the group wrote it', hint('section/section-title.mark') === 'var(--brand-mark)' );
+}
+
+{
+	// The area Components: the tabs inside it, the accordions and the addresses
+	const w = world();
+
+	w.open( ANSWER(), [ 'components' ] );
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+
+	const model = w.h.admin['theme-lab'].model;
+	const inner = function() { return findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-components-') === 0 } ) };
+	const panes = function() { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part !== undefined } ) };
+	const shown = function() { return panes().filter( function( n ) { return n.hidden !== true } ).map( function( n ) { return n.dataset.part } ).join() };
+
+	check( 'the area Components has the tabs Tokens, Looks and Parts: the words of the three areas it took over, one pane each, the first shown', inner().map( function( n ) { return n.textContent.trim() } ).join() === 'Tokens,Looks,Parts' && panes().length === 3 && shown() === 'tokens' );
+	inner()[1].click();
+	check( 'a tab is a step in the address: #theme-lab/components/looks', shown() === 'looks' && w.h.router.current().parts.join() === 'components,looks' );
+
+	// The tab that is open stays where it is when the area is left and entered
+	findAll( w.mount, function( n ) { return n.id === 'theme-lab-areas-css' } )[0].click();
+	findAll( w.mount, function( n ) { return n.id === 'theme-lab-areas-components' } )[0].click();
+	check( '...and is the one the area comes back to', shown() === 'looks' && w.h.router.current().parts.join() === 'components,looks' );
+
+	// A step of the history: the tab follows the address and nothing is read
+	w.requests.length = 0;
+	w.h.router.go( 'theme-lab', [ 'components', 'parts' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'a step through the history to another tab shows that tab and reads nothing', shown() === 'parts' && model.state.area === 'components' && w.requests.length === 0 && w.h.router.current().parts.join() === 'components,parts' );
+	w.h.router.go( 'theme-lab', [ 'components' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( '...an address with no tab keeps the open one and writes it', shown() === 'parts' && w.h.router.current().parts.join() === 'components,parts' && w.requests.length === 0 );
+}
+
 // --- H. the area Tokens ----------------------------------------------------------------------------------------------------------
 
 {
@@ -406,10 +661,11 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 			answered();
 	};
 
-	check( 'the area is a section for the page and one for each group of the answer, the page open', heads().length === 2 && text( w.mount ).indexOf( T('group/page') ) !== -1 && text( w.mount ).indexOf( 'Section' ) !== -1 && inputOf('page/radius') !== undefined && inputOf('section/section-title.size') === undefined );
-	check( 'the section of a group is made when it is opened; the head of the closed one says how many values the working theme has set: 1 set', w.h.router.current().parts[0] === 'tokens' && text( w.mount ).indexOf( w.h.ui.format( T('token/summary'), 1 ) ) !== -1 );
+	check( 'the area Page has a field for each token of the page; the tab Tokens of the area Components has a section for each other group, the first open', heads().length === 1 && heads()[0].getAttribute('aria-expanded') === 'true' && text( w.mount ).indexOf( 'Section' ) !== -1 && inputOf('page/radius') !== undefined && inputOf('section/section-title.size') !== undefined );
+	heads()[0].click();
+	check( 'a closed section keeps its fields; its head says how many values the working theme has set: 1 set', w.h.router.current().parts.join() === 'components,tokens' && text( w.mount ).indexOf( w.h.ui.format( T('token/summary'), 1 ) ) !== -1 && inputOf('section/section-title.size') !== undefined );
+	heads()[0].click();
 
-	heads()[1].click();
 	check( 'opened, the section has a field for each token: the value of the working theme stands in it, a token with none is empty with its default as the hint', inputOf('section/section-title.size') !== undefined && inputOf('section/section-title.size').value === '120%' && inputOf('section/section-title.tracking').value === ''
 		&& inputOf('section/section-title.tracking').placeholder === '0em' && inputOf('page/radius').value === '' && inputOf('page/radius').placeholder === '.375rem' );
 	check( 'a choice and a colour are lists: the choice shows its default, the words of a colour are those of the brand', inputOf('section/section-title.transform').tagName === 'SELECT' && inputOf('section/section-title.transform').value === 'none' && inputOf('section/section-title.colour').value === 'ink'
@@ -564,9 +820,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
 
 	const model = w.h.admin['theme-lab'].model;
-	const heads = findAll( w.mount, function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } );
 
-	heads[1].click();
 
 	// A document that says what the browser would: the tokens on :root, and at the elements of a component
 	const rootOf = { '--page-radius' : 'calc( ( .375rem ) * 1 )', '--section-title-size' : 'calc( ( 2rem ) * 1 )', '--section-title-tracking' : '0em', '--section-title-transform' : 'none', '--section-title-colour' : 'light-dark( #1b1d21, #eceef1 )', '--page-weight-title' : '700', '--page-size' : '100%' };
@@ -601,10 +855,10 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 		return findAll( w.mount, function( n ) { return n.className !== undefined && String( n.className ).indexOf('theme-lab-measure') !== -1 } ).map( function( n ) { return n.textContent } );
 	};
 
-	// Page: radius; Section: size, tracking, transform, colour - and weight of titles of the page (a number)
-	check( 'the value beside a length is what the frame measures at the size of :root, in pixels: the radius of the page 6px; a length of the page that has no element is the body\'s', measures()[0] === '6px' );
+	// Page, in the order of its headings: size, weight of titles (a number), radius; Section: size, tracking, transform, colour
+	check( 'the value beside a length is what the frame measures at the size of :root, in pixels: the radius of the page 6px; a length of the page that has no element is the body\'s', measures()[2] === '6px' );
 	check( 'a number has none, and a token that the CSS sets at every element of its component says so in words, not a value: the size of the title is set at both titles of the frame', measures()[1] === '' && measures()[3] === T('token/css') && measures()[4] === '-0.32px' );
-	check( 'the size of the page is a share and no length: what it measures is the size of the text of :root itself, 16px', measures()[2] === '16px' );
+	check( 'the size of the page is a share and no length: what it measures is the size of the text of :root itself, 16px', measures()[0] === '16px' );
 	check( 'a choice has no measured value', measures()[5] === '' );
 	check( 'a colour has none, and is no override where the elements have another value than :root: under a ground the colour is the ground\'s by design', measures()[6] === '' );
 	check( 'where the frame cannot be read the fields say nothing: no document, no value', ( frame.contentDocument = null, fire( frame, 'load' ), measures().every( function( text ) { return text === '' } ) ) );
@@ -615,7 +869,6 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	x.open( ANSWER( { cssSet : [ '--section-title-size', '--section-title-transform' ] } ) );
 	x.rest();
 	x.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
-	findAll( x.mount, function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } )[1].click();
 
 	const measuresX = function() {
 		return findAll( x.mount, function( n ) { return n.className !== undefined && String( n.className ).indexOf('theme-lab-measure') !== -1 } ).map( function( n ) { return n.textContent } );
@@ -629,18 +882,18 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 
 	frameX.contentDocument = fakeDoc( rootOf, plain );
 	fire( frameX, 'load' );
-	check( 'where the elements have the value of :root - the theme CSS set it on :root - the field says "set by the CSS" and shows no number, as the draft cannot move it', measuresX()[3] === T('token/css') && measuresX()[0] === '6px' );
+	check( 'where the elements have the value of :root - the theme CSS set it on :root - the field says "set by the CSS" and shows no number, as the draft cannot move it', measuresX()[3] === T('token/css') && measuresX()[2] === '6px' );
 
 	// The CSS of the draft: a stylesheet of the draft that declares a token
 	x.h.admin['theme-lab'].model.change( 'theme.css', ':root { --page-radius: 2px; }\n/* --page-size: 3px; */' );
 	fire( frameX, 'load' );
-	check( 'a stylesheet of the draft that sets a token says so as well, and a token only named in a comment of it is not set', measuresX()[0] === T('token/css') && measuresX()[2] === '16px' );
+	check( 'a stylesheet of the draft that sets a token says so as well, and a token only named in a comment of it is not set', measuresX()[2] === T('token/css') && measuresX()[0] === '16px' );
 	x.h.admin['theme-lab'].model.change( 'theme.css', '.section-wrap--look-airy { --page-radius: 2px; }\n.a, .b { --page-size: 3px; }' );
 	fire( frameX, 'load' );
-	check( 'a stylesheet of the draft that sets a token only at an element - a look, a list of classes - does not say it: the number stays, the frame\'s element check is the one that tells', measuresX()[0] === '6px' && measuresX()[2] === '16px' );
+	check( 'a stylesheet of the draft that sets a token only at an element - a look, a list of classes - does not say it: the number stays, the frame\'s element check is the one that tells', measuresX()[2] === '6px' && measuresX()[0] === '16px' );
 	x.h.admin['theme-lab'].model.change( 'theme.css', null );
 	fire( frameX, 'load' );
-	check( 'and with the stylesheet gone from the draft the number is back', measuresX()[0] === '6px' );
+	check( 'and with the stylesheet gone from the draft the number is back', measuresX()[2] === '6px' );
 }
 
 // --- G2. Overwrite after a conflict, and input the fields do not take ----------------------------------------------------------
@@ -656,9 +909,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const inputOf = function( key ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === key } )[0] };
 	const buttonOf = function( label ) { return findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('aria-label') === label } )[0] };
 	const draftOf = function( group ) { return model.state.files['parts/'+ group+ '/part.json'] === undefined ? null : JSON.parse( model.state.files['parts/'+ group+ '/part.json'] ) };
-	const heads = findAll( w.mount, function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } );
 
-	heads[1].click();
 	buttonOf( 'Reset Size of the title to the default' ).click();
 	buttonOf( 'Less: Letter spacing' ).click();
 	check( 'a draft of the section part, made on the part as it was read: the size taken away, the letter spacing set', draftOf('section').tokens['section-title.size'] === undefined && draftOf('section').tokens['section-title.tracking'] === '-0.05em' );
@@ -696,7 +947,6 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const draftOf = function( group ) { return model.state.files['parts/'+ group+ '/part.json'] === undefined ? null : JSON.parse( model.state.files['parts/'+ group+ '/part.json'] ) };
 	const dirty = w.h.dirty;
 
-	findAll( w.mount, function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } )[1].click();
 
 	check( 'a lab with nothing typed is clean for the shell and says so in the bar', model.isDirty() === false && dirty.isDirty( [ 'theme-lab' ] ) === false );
 
@@ -1122,7 +1372,21 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 
 	const keep = buttonOf( w.mount, T('keep') );
 
-	check( 'the context bar has Save as theme and Download as file, and both can be used while there is no draft', keep !== undefined && buttonOf( w.mount, T('file') ) !== undefined && keep.disabled !== true );
+	const details = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'details' } )[0];
+	const brand = findAll( details, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-brand') !== -1 } )[0];
+	const inside = function( root, node ) { for( let up = node; up !== null && up !== undefined; up = up.parentNode ) { if( up === root ) return true } return false };
+	const order = findAll( details, function( n ) { return n.id === 'theme-lab-brand-take' || n.id === 'theme-lab-keep' || n.id === 'theme-lab-file' } ).map( function( n ) { return n.id } ).join();
+	const contextBar = findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-contextbar') !== -1 } )[0];
+
+	check( 'Save as theme and Download as file stand in the area Details, under the brand, and both can be used while there is no draft', keep !== undefined && inside( details, keep ) === true && inside( details, buttonOf( w.mount, T('file') ) ) === true && order === 'theme-lab-brand-take,theme-lab-keep,theme-lab-file' && keep.disabled !== true && buttonOf( w.mount, T('file') ).disabled !== true );
+	check( '...they are not in the context bar, which has the tools of the preview alone', inside( contextBar, keep ) === false && inside( contextBar, buttonOf( w.mount, T('file') ) ) === false && findAll( contextBar, function( n ) { return n.tagName === 'BUTTON' } ).every( function( n ) { return n.id !== 'theme-lab-keep' && n.id !== 'theme-lab-file' } ) );
+	check( '...each has a sentence that says what it does: a copy of its own name with the themes of the project, a file to pass on or to keep', text( details ).indexOf( T('details/keep/hint') ) !== -1 && text( details ).indexOf( T('details/file/hint') ) !== -1 );
+
+	// The brand says that colours and fonts are the project's, and the way to Design is a link of the router
+	const design = findAll( brand, function( n ) { return n.id === 'theme-lab-brand-design' } )[0];
+
+	check( 'the brand says that colours and fonts belong to the project and the theme brings a suggestion, with a link to Design', text( brand ).indexOf( T('details/brand/note') ) !== -1 && design !== undefined && design.tagName === 'A' && design.textContent === T('details/brand/design') );
+	check( '...the link is the address of the router for the panel Design - a link, not a button', ( design.getAttribute('href') ?? design.href ) === w.h.router.href( 'design', [] ) && /^#design/.test( design.getAttribute('href') ?? design.href ) === true );
 	fire( keep, 'click' );
 	check( 'the dialog asks for a name, and has the name of the working theme in it', w.dialog() !== null && text( w.dialog() ).indexOf( T('keep/message') ) !== -1 );
 	check( '...it names no catalogue', text( w.dialog() ).toLowerCase().indexOf( 'catalogue' ) === -1 );
@@ -1248,7 +1512,7 @@ const fieldsOf = function( dialog ) {
 	// The area lists the looks of each component: the schema's - read only - the theme's own, and the standard look as a choice; the finder says what the choice hits
 	const w = world();
 
-	w.open( STYLES(), [ 'looks' ] );
+	w.open( STYLES(), [ 'components', 'looks' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 	const said = text( w.mount );
@@ -1273,7 +1537,7 @@ const fieldsOf = function( dialog ) {
 	// A look is made: the word, the label in each language and the css; the css is asked of the rule, and what it refuses stays at the field
 	const w = world();
 
-	w.open( STYLES(), [ 'looks' ] );
+	w.open( STYLES(), [ 'components', 'looks' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 	const create = findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } )[0];
@@ -1356,7 +1620,7 @@ const fieldsOf = function( dialog ) {
 	// A label that says another word in each language is kept as it is by the dialog
 	spoken[0].components[0].own[0].label = { en_US : 'Band', de_DE : 'Streifen' };
 	spoken[0].components[0].own.push( { look : 'rim', label : { en_US : 'Rim', de_DE : 'Rand' }, text : 'Rim', ground : 'primary', css : '.section-wrap--look-rim { gap: 0; }\n', source : false, colours : false } );
-	w.open( STYLES( { looks : spoken } ), [ 'looks' ] );
+	w.open( STYLES( { looks : spoken } ), [ 'components', 'looks' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 	const choice = function( dialog ) { return findAll( dialog, function( n ) { return n.tagName === 'SELECT' } )[0]; };
@@ -1389,7 +1653,7 @@ const fieldsOf = function( dialog ) {
 	const tokened = TOKENS();
 
 	tokened.find( function( one ) { return one.group === 'section' } ).part = spoken[0].part;
-	v.open( STYLES( { looks : spoken, tokens : tokened } ), [ 'looks' ] );
+	v.open( STYLES( { looks : spoken, tokens : tokened } ), [ 'components', 'looks' ] );
 	fire( findAll( v.mount, function( n ) { return /^theme-lab-look-edit-/.test( n.id ) } )[1], 'click' );
 	choice( v.dialog() ).value = '';
 	fire( choice( v.dialog() ), 'change' );
@@ -1433,7 +1697,7 @@ const fieldsOf = function( dialog ) {
 	// A look the pages name is taken away hard: the dialog of the panel Theme names the pages and offers the tick; the state is the server's to save
 	const w = world();
 
-	w.open( STYLES(), [ 'looks' ] );
+	w.open( STYLES(), [ 'components', 'looks' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 	const remove = findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0];
@@ -1461,7 +1725,7 @@ const fieldsOf = function( dialog ) {
 	const w = world();
 	const data = STYLES( { uses : { known : true, looks : {}, bare : USES().bare } } );
 
-	w.open( data, [ 'looks' ] );
+	w.open( data, [ 'components', 'looks' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 	const remove = findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0];
@@ -1495,7 +1759,7 @@ const fieldsOf = function( dialog ) {
 
 	const w = world();
 
-	w.open( STYLES( { looks : looks } ), [ 'looks' ] );
+	w.open( STYLES( { looks : looks } ), [ 'components', 'looks' ] );
 
 	const create = findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } );
 
@@ -1506,7 +1770,7 @@ const fieldsOf = function( dialog ) {
 	// Nobody answers the finder: the screen says it does not know, and a removal is a hard one
 	const w = world();
 
-	w.open( STYLES( { uses : { known : false, looks : {}, bare : {} } } ), [ 'looks' ] );
+	w.open( STYLES( { uses : { known : false, looks : {}, bare : {} } } ), [ 'components', 'looks' ] );
 	check( 'where the finder is not answered the standard look says it is not known which pages draw it', text( w.mount ).indexOf( T('looks/hits/unknown') ) !== -1 );
 	fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
 	check( '...and Remove is a hard change that says it does not know the pages', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/unknown'), 'section-wrap.band' ) ) !== -1 );
@@ -1522,7 +1786,7 @@ const fieldsOf = function( dialog ) {
 
 		const w = world();
 
-		w.open( STYLES( { uses : { known : true, looks : { 'section-wrap' : { band : named } }, bare : {} } } ), [ 'looks' ] );
+		w.open( STYLES( { uses : { known : true, looks : { 'section-wrap' : { band : named } }, bare : {} } } ), [ 'components', 'looks' ] );
 		check( 'a look that only '+ ( where === 'frames' ? 'a header or a footer' : 'the last state of the builder' )+ ' names says it is named by one template', text( w.mount ).indexOf( w.h.ui.format( T('looks/used/one'), 1 ) ) !== -1 );
 		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
 		check( '...and Remove on it is the hard change, with the tick, and says the template', w.dialog() !== null && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/used/one'), 'section-wrap.band', 1, 'x-template' ) ) !== -1 );
@@ -1543,7 +1807,7 @@ const fieldsOf = function( dialog ) {
 	{
 		const w = world();
 
-		w.open( STYLES( { looks : looks, uses : USES() } ), [ 'looks' ] );
+		w.open( STYLES( { looks : looks, uses : USES() } ), [ 'components', 'looks' ] );
 		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
 		check( 'the hard dialog of the look that is the standard and that a page names says what the standard draws: the calls and where they are', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/standard'), hits( w, 3, 3 ) ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 1 );
 	}
@@ -1551,7 +1815,7 @@ const fieldsOf = function( dialog ) {
 	{
 		const w = world();
 
-		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : USES().bare } } ), [ 'looks' ] );
+		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : USES().bare } } ), [ 'components', 'looks' ] );
 		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
 		check( 'the look that is the standard and that no page names is a hard change where templates draw it: the dialog says what they draw, offers the tick, and the question of a routine removal is not asked',
 			w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/drawn'), 'section-wrap.band', hits( w, 3, 3 ) ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( T('looks/remove/message/standard').slice( 0, 30 ) ) === -1 );
@@ -1562,7 +1826,7 @@ const fieldsOf = function( dialog ) {
 	{
 		const w = world();
 
-		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : bare( { other : 1, calls : 1, templates : [ 'part-teaser' ] } ) } } ), [ 'looks' ] );
+		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : bare( { other : 1, calls : 1, templates : [ 'part-teaser' ] } ) } } ), [ 'components', 'looks' ] );
 		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
 		check( 'a template of the folder that is no page and no frame draws the standard look as well: it counts, the removal is hard, and the template is one place', w.dialog() !== null && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/hits'), w.h.ui.format( T('looks/calls/one'), 1 ), w.h.ui.format( T('looks/places/one'), 1 ) ) ) !== -1 );
 	}
@@ -1570,7 +1834,7 @@ const fieldsOf = function( dialog ) {
 	{
 		const w = world();
 
-		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : {} } } ), [ 'looks' ] );
+		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : {} } } ), [ 'components', 'looks' ] );
 		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
 		check( 'the question of the look that is the standard and that nothing draws is the routine one, with the count (none): no tick', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/message/standard'), 'section-wrap.band', T('looks/hits/none') ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 0 );
 	}
@@ -1579,7 +1843,7 @@ const fieldsOf = function( dialog ) {
 		const w = world();
 		const own = Object.assign( NAMED( 0, [] ), { other : 1, templates : [ 'social-links' ] } );
 
-		w.open( STYLES( { uses : { known : true, looks : { 'section-wrap' : { band : own } }, bare : {} } } ), [ 'looks' ] );
+		w.open( STYLES( { uses : { known : true, looks : { 'section-wrap' : { band : own } }, bare : {} } } ), [ 'components', 'looks' ] );
 		check( 'a look that only a template of the folder names says it is named by one template', text( w.mount ).indexOf( w.h.ui.format( T('looks/used/one'), 1 ) ) !== -1 );
 		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
 		check( '...and Remove on it is the hard change with the template named', w.dialog() !== null && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/used/one'), 'section-wrap.band', 1, 'social-links' ) ) !== -1 );
@@ -1593,7 +1857,7 @@ const fieldsOf = function( dialog ) {
 
 	const w = world();
 
-	w.open( STYLES( { looks : coloured, uses : { known : true, looks : {}, bare : {} } } ), [ 'looks' ] );
+	w.open( STYLES( { looks : coloured, uses : { known : true, looks : {}, bare : {} } } ), [ 'components', 'looks' ] );
 	check( 'a look of the theme that colours a look of the schema says so', text( w.mount ).indexOf( w.h.ui.format( T('looks/colours'), 'card' ) ) !== -1 && text( w.mount ).indexOf( w.h.ui.format( T('looks/colours'), 'band' ) ) === -1 );
 	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-remove-section-section-col-card' } )[0], 'click' );
 	check( '...and taking it away says nothing of a standard that goes: the word stays a look of the component', w.dialog() !== null && text( w.dialog() ).indexOf( T('looks/remove/message/standard').slice( 0, 30 ) ) === -1 && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/message'), 'section-col.card' ) ) !== -1 );
@@ -1604,7 +1868,7 @@ const fieldsOf = function( dialog ) {
 	const w = world();
 	const one = { known : true, looks : { 'section-wrap' : { band : NAMED( 1, [ 'page-home' ] ), ghost : NAMED( 2, [ 'page-a', 'page-b' ] ), regular : NAMED( 4, [ 'page-r' ] ) }, 'section-col' : { solo : NAMED( 1, [ 'page-c' ] ) } }, bare : { 'section-wrap' : { pages : 1, frames : 0, last : 0, calls : 1, templates : [ 'page-home' ], more : 0 } } };
 
-	w.open( STYLES( { uses : one } ), [ 'looks' ] );
+	w.open( STYLES( { uses : one } ), [ 'components', 'looks' ] );
 
 	const said = text( w.mount );
 	const lists = findAll( w.mount, function( n ) { return n.className.indexOf( 'theme-lab-looks-missing' ) !== -1 } );
@@ -1617,7 +1881,7 @@ const fieldsOf = function( dialog ) {
 
 	const unknown = world();
 
-	unknown.open( STYLES( { uses : { known : false, looks : { 'section-wrap' : { ghost : NAMED( 2, [ 'page-a' ] ) } }, bare : {} } } ), [ 'looks' ] );
+	unknown.open( STYLES( { uses : { known : false, looks : { 'section-wrap' : { ghost : NAMED( 2, [ 'page-a' ] ) } }, bare : {} } } ), [ 'components', 'looks' ] );
 	check( 'where nobody answers nothing is said of what pages name that is none', text( unknown.mount ).indexOf( T('looks/missing') ) === -1 );
 }
 
@@ -1627,7 +1891,7 @@ const fieldsOf = function( dialog ) {
 
 		const w = world();
 
-		w.open( STYLES(), [ 'looks' ] );
+		w.open( STYLES(), [ 'components', 'looks' ] );
 		fire( findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } )[0], 'click' );
 
 		const fields = fieldsOf( w.dialog() );
@@ -1668,15 +1932,15 @@ const areaOfPart = function( w, group ) {
 
 {
 	const headsOf = function( w, area ) {
-		return findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === area } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } );
+		return findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === area } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } );
 	};
 	const expanded = function( heads ) { return heads.map( function( head ) { return head.getAttribute('aria-expanded') === 'true' } ).join() };
 
-	[ [ 'tokens', STYLES ], [ 'looks', function() { return STYLES( { looks : LOOKS().concat( [ Object.assign( {}, LOOKS()[0], { group : 'footer', label : 'Footer' } ) ] ) } ) } ], [ 'parts', PARTS ] ].forEach( function( one ) {
+	[ [ 'tokens', function() { return STYLES( { tokens : TOKENS().concat( [ { group : 'footer', label : 'Footer', contract : 'basis@^1.0', part : '', components : [ { component : 'footer-wrap', label : '', tokens : [ { key : 'footer-wrap.gap', token : '--footer-wrap-gap', label : 'Gap', kind : 'space', default : '1rem' } ] } ] } ] ) } ) } ], [ 'looks', function() { return STYLES( { looks : LOOKS().concat( [ Object.assign( {}, LOOKS()[0], { group : 'footer', label : 'Footer' } ) ] ) } ) } ], [ 'parts', PARTS ] ].forEach( function( one ) {
 
 		const w = world();
 
-		w.open( one[1](), [ one[0] ] );
+		w.open( one[1](), [ 'components', one[0] ] );
 
 		const heads = headsOf( w, one[0] );
 		const first = expanded( heads );
@@ -1686,7 +1950,7 @@ const areaOfPart = function( w, group ) {
 		const closed = heads.findIndex( function( head ) { return head.getAttribute('aria-expanded') !== 'true' } );
 
 		heads[closed].click();
-		check( '...a press on a closed head opens that section and closes the one that was open, and the address names the one', expanded( heads ) === heads.map( function( head, at ) { return at === closed } ).join() && w.h.router.current().parts.length === 2 && w.h.router.current().parts[1].indexOf(',') === -1 );
+		check( '...a press on a closed head opens that section and closes the one that was open, and the address names the one', expanded( heads ) === heads.map( function( head, at ) { return at === closed } ).join() && w.h.router.current().parts.length === 3 && w.h.router.current().parts[2].indexOf(',') === -1 );
 		heads[closed].click();
 		check( '...a press on the open head closes it, and then none is open', expanded( heads ) === heads.map( function() { return false } ).join() );
 	} );
@@ -1696,10 +1960,10 @@ const areaOfPart = function( w, group ) {
 	// The area lists the parts of the working theme: where each came from, its contract, whether it applies or rests and why, the values the build leaves out, the looks it brings and its css
 	const w = world();
 
-	w.open( PARTS(), [ 'parts', 'button' ] );
+	w.open( PARTS(), [ 'components', 'parts', 'button' ] );
 
 	// One section is open at a time: the others are made when their head is pressed, and what was made stays in the page
-	findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'parts' } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } ).slice( 1 ).forEach( function( head ) { head.click() } );
+	findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'parts' } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } ).slice( 1 ).forEach( function( head ) { head.click() } );
 
 	const said = text( w.mount );
 
@@ -1713,7 +1977,7 @@ const areaOfPart = function( w, group ) {
 	check( 'the css of each part is in a field of its own with the working theme\'s text; the part of a group whose feature is off is read only, the others are not', areaOfPart( w, 'header' ).value === '.header-logo { min-height: 24px; }\n' && areaOfPart( w, 'footer' ).value === '' && areaOfPart( w, 'countdown' ).readOnly === true && areaOfPart( w, 'footer' ).readOnly !== true && said.indexOf( T('parts/css/off') ) !== -1 );
 	check( 'each part has Remove part, and a group that has no part has none to take away', findAll( w.mount, function( n ) { return /^theme-lab-part-remove-/.test( n.id ) } ).length === 4 && findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-remove-button' } ).length === 0 && w.h.admin['theme-lab'].model.isDirty() === false );
 	check( 'a group that has no part is in the list as drawing the standard part: no source, the contract a part would be made with, the sentence of the standard, and its css is a field that can be typed in', said.indexOf( T('parts/source/none') ) !== -1 && said.indexOf( w.h.ui.format( T('parts/standard'), 'basis@^1.0' ) ) !== -1 && areaOfPart( w, 'button' ).value === '' && areaOfPart( w, 'button' ).readOnly !== true
-		&& findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'parts' } )[0], function( n ) { return n.className === 'nino-admin-accordion-summary' } ).map( function( n ) { return n.textContent } ).indexOf( T('parts/summary/standard') ) === 0 );
+		&& findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'parts' } )[0], function( n ) { return n.className === 'nino-admin-accordion-summary' } ).map( function( n ) { return n.textContent } ).indexOf( T('parts/summary/standard') ) === 0 );
 }
 
 {
@@ -1725,9 +1989,9 @@ const areaOfPart = function( w, group ) {
 
 	const w = world();
 
-	w.open( PARTS( { partList : list } ), [ 'parts', 'footer' ] );
+	w.open( PARTS( { partList : list } ), [ 'components', 'parts', 'footer' ] );
 
-	const said = text( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'parts' } )[0] );
+	const said = text( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'parts' } )[0] );
 
 	check( 'one setting that is left out, and one template that names a look, are said in the singular', said.indexOf( w.h.ui.format( T('parts/dropped/one'), 'footer-col.gap = wide' ) ) !== -1 && said.indexOf( T('parts/looks/named/one') ) !== -1 && said.indexOf( w.h.ui.format( T('parts/looks/named'), 1 ) ) === -1 );
 	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-remove-footer' } )[0], 'click' );
@@ -1742,7 +2006,7 @@ const areaOfPart = function( w, group ) {
 
 	const w = world();
 
-	w.open( PARTS( { partList : list } ), [ 'parts', 'header' ] );
+	w.open( PARTS( { partList : list } ), [ 'components', 'parts', 'header' ] );
 	check( 'a part that rests says nothing of the settings the build leaves out', text( w.mount ).indexOf( 'header-logo.size' ) === -1 && text( w.mount ).indexOf( w.h.ui.format( T('parts/rests/version'), 'basis@^9.0', '1.0.3' ) ) !== -1 );
 }
 
@@ -1750,7 +2014,7 @@ const areaOfPart = function( w, group ) {
 	// What is typed in the css of a part is asked of the rule with the group once the hand has rested: a css it refuses stays at the field with the kernel's sentences, out of the draft
 	const w = world();
 
-	w.open( PARTS(), [ 'parts', 'footer' ] );
+	w.open( PARTS(), [ 'components', 'parts', 'footer' ] );
 	w.rest();
 	w.requests.length = 0;
 
@@ -1759,7 +2023,7 @@ const areaOfPart = function( w, group ) {
 
 	// A section the hand opened after the screen was drawn: the address the screen began with does not name it
 	check( 'the section of the header is closed until it is opened', areaOfPart( w, 'header' ) === undefined );
-	findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'parts' } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } )[3].click();
+	findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'parts' } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } )[3].click();
 	check( '...and its field is there when it is', areaOfPart( w, 'header' ) !== undefined );
 
 	typeInto( area, '.footer-wrap { gap: 0; }\n' );
@@ -1788,7 +2052,7 @@ const areaOfPart = function( w, group ) {
 	after[2].css = '.footer-wrap { gap: 2rem; }\n';
 	w.answer( 200, { stamp : 'stamp-2', written : [ 'parts/footer/part.css' ], parts : { section : '{}' }, partList : after } );
 	check( '...the answer is the new stamp and the parts anew: nothing is left to save, and the section that was open - the header, which the hand opened last - is the one that is open', model.state.stamp === 'stamp-2' && model.isDirty() === false && areaOfPart( w, 'header' ) !== undefined && areaOfPart( w, 'footer' ) === undefined );
-	findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'parts' } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } )[2].click();
+	findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'parts' } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } )[2].click();
 	check( '...and the css of the footer, made when its head is pressed, is the working theme\'s', areaOfPart( w, 'footer' ) !== undefined && areaOfPart( w, 'footer' ).value === '.footer-wrap { gap: 2rem; }\n' );
 
 	// The draft is thrown away: the field says what the working theme says
@@ -1801,7 +2065,7 @@ const areaOfPart = function( w, group ) {
 	// Css typed for a group that has no part brings the part.json with the contract into the same draft, so that the preview and the save see a part
 	const w = world();
 
-	w.open( PARTS(), [ 'parts', 'button' ] );
+	w.open( PARTS(), [ 'components', 'parts', 'button' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 	const area = areaOfPart( w, 'button' );
@@ -1837,11 +2101,11 @@ const areaOfPart = function( w, group ) {
 
 		const w = world();
 
-		w.open( withButton(), [ 'tokens', 'button' ] );
+		w.open( withButton(), [ 'components', 'tokens', 'button' ] );
 		w.rest();
 		w.requests.length = 0;
 
-		const inTokens = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'tokens' } )[0];
+		const inTokens = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'tokens' } )[0];
 		const space = findAll( inTokens, function( n ) { return n.dataset !== undefined && n.dataset.key === 'button/button.space' } )[0];
 
 		return { w : w, model : w.h.admin['theme-lab'].model, space : space };
@@ -1858,7 +2122,7 @@ const areaOfPart = function( w, group ) {
 
 	// The area Parts is drawn from the same answer: its field for the group
 	const typeCss = function( state, text ) {
-		state.w.h.router.set( 'theme-lab', [ 'parts', 'button' ] );
+		state.w.h.router.set( 'theme-lab', [ 'components', 'parts', 'button' ] );
 		state.w.h.admin['theme-lab'].showCurrent();
 		typeInto( areaOfPart( state.w, 'button' ), text );
 		state.w.rest();
@@ -1879,10 +2143,10 @@ const areaOfPart = function( w, group ) {
 	one = start();
 	typeCss( one, css );
 	check( 'css first: the draft has the part.css and a part.json that holds the contract', one.model.state.files['parts/button/part.css'] === css && part( one.model ) !== null && part( one.model ).contract === 'basis@^1.0' );
-	one.w.h.router.set( 'theme-lab', [ 'tokens', 'button' ] );
+	one.w.h.router.set( 'theme-lab', [ 'components', 'tokens', 'button' ] );
 	one.w.h.admin['theme-lab'].showCurrent();
 
-	const second = findAll( findAll( one.w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'tokens' } )[0], function( n ) { return n.dataset !== undefined && n.dataset.key === 'button/button.space' } )[0];
+	const second = findAll( findAll( one.w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'tokens' } )[0], function( n ) { return n.dataset !== undefined && n.dataset.key === 'button/button.space' } )[0];
 
 	typeInto( second, '110%' );
 	check( 'a value set in Tokens after the css is in the part.json beside the contract, and the css stays', part( one.model ) !== null && ( part( one.model ).tokens ?? {} )['button.space'] === '110%' && part( one.model ).contract === 'basis@^1.0' && one.model.state.files['parts/button/part.css'] === css );
@@ -1896,7 +2160,7 @@ const areaOfPart = function( w, group ) {
 	// Two questions to the rule that are answered in the wrong order: the answer about the css that was typed first is about a css that is gone
 	const w = world();
 
-	w.open( PARTS(), [ 'parts', 'footer' ] );
+	w.open( PARTS(), [ 'components', 'parts', 'footer' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 	const area = areaOfPart( w, 'footer' );
@@ -1918,7 +2182,7 @@ const areaOfPart = function( w, group ) {
 	// A working theme that moved while css was typed: the draft is laid over it, the css that was typed stays in its field and in the draft, the parts are the theme's
 	const w = world();
 
-	w.open( PARTS(), [ 'parts', 'footer' ] );
+	w.open( PARTS(), [ 'components', 'parts', 'footer' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 
@@ -1934,7 +2198,7 @@ const areaOfPart = function( w, group ) {
 	w.answer( 200, PARTS( { stamp : 'stamp-3', partList : moved } ) );
 
 	// The footer is the section that stays open; the header is made when its head is pressed
-	findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'parts' } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } )[3].click();
+	findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'parts' } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } )[3].click();
 	check( 'the draft lies over the theme as it is: the css typed in the field of the footer stays there and in the draft, the field of the header says the theme\'s new css', model.state.stamp === 'stamp-3' && areaOfPart( w, 'footer' ).value === '.footer-wrap { gap: 3rem; }\n' && model.state.files['parts/footer/part.css'] === '.footer-wrap { gap: 3rem; }\n' && areaOfPart( w, 'header' ).value === '.header-logo { min-height: 48px; }\n' && model.state.files['parts/header/part.css'] === undefined );
 }
 
@@ -1942,7 +2206,7 @@ const areaOfPart = function( w, group ) {
 	// A part is taken away: always hard, in the dialog of the panel Theme with the looks that go with it and the tick of the maintenance mode
 	const w = world();
 
-	w.open( PARTS(), [ 'parts', 'footer' ] );
+	w.open( PARTS(), [ 'components', 'parts', 'footer' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 	const remove = findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-remove-footer' } )[0];
@@ -1982,7 +2246,7 @@ const areaOfPart = function( w, group ) {
 	// The part of a group whose feature is off: the sentence says nothing draws the group afterwards; a refusal of the server is said and the panel is read anew after a change that began
 	const w = world();
 
-	w.open( PARTS(), [ 'parts', 'countdown' ] );
+	w.open( PARTS(), [ 'components', 'parts', 'countdown' ] );
 	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-remove-countdown' } )[0], 'click' );
 	check( 'the dialog of a part that rests says that its feature is off and nothing draws the group afterwards; there are no looks to name', text( w.dialog() ).indexOf( T('parts/remove/off') ) !== -1 && text( w.dialog() ).indexOf( T('parts/remove/standard') ) === -1 && text( w.dialog() ).indexOf( w.h.ui.format( T('parts/remove/looks'), '' ) ) === -1 );
 	w.press( T('parts/remove/title') );
@@ -1995,7 +2259,7 @@ const areaOfPart = function( w, group ) {
 
 	const failed = world();
 
-	failed.open( PARTS(), [ 'parts', 'footer' ] );
+	failed.open( PARTS(), [ 'components', 'parts', 'footer' ] );
 	fire( findAll( failed.mount, function( n ) { return n.id === 'theme-lab-part-remove-footer' } )[0], 'click' );
 	failed.press( T('parts/remove/title') );
 	failed.reply( 'theme-lab/remove-part', 409, { error : 'x', code : 'theme-lab_no_part', params : [ 'footer' ] } );
@@ -2010,7 +2274,7 @@ const areaOfPart = function( w, group ) {
 	// A website with no part in its working theme says so
 	const w = world();
 
-	w.open( PARTS( { partList : [] } ), [ 'parts' ] );
+	w.open( PARTS( { partList : [] } ), [ 'components', 'parts' ] );
 	check( 'a working theme with no part says so, and has nothing to take away', text( w.mount ).indexOf( T('parts/none') ) !== -1 && findAll( w.mount, function( n ) { return /^theme-lab-part-remove-/.test( n.id ) } ).length === 0 );
 }
 
@@ -2037,7 +2301,7 @@ const takeOf = function( w, area ) { return findAll( w.mount, function( n ) { re
 	// The dialog is in both areas, asks the themes there are to take from, and offers a part or a look of the one that is chosen
 	const w = world();
 
-	w.open( PARTS(), [ 'parts', 'footer' ] );
+	w.open( PARTS(), [ 'components', 'parts', 'footer' ] );
 	w.requests.length = 0;
 	check( 'the areas Parts and Styles have the button Take from a theme', takeOf( w, 'parts' ) !== undefined && takeOf( w, 'parts' ).textContent.trim() === T('take') );
 	check( '...and it asks nothing until it is pressed', none( w, 'theme-lab/sources' ) && w.h.admin['theme-lab'].model.isDirty() === false );
@@ -2093,7 +2357,7 @@ const takeOf = function( w, area ) { return findAll( w.mount, function( n ) { re
 	const w = world();
 	const told = [];
 
-	w.open( PARTS(), [ 'parts', 'footer' ] );
+	w.open( PARTS(), [ 'components', 'parts', 'footer' ] );
 	w.requests.length = 0;
 	w.h.ui.say = function( words ) { told.push( words ) };
 	takeOf( w, 'parts' ).click();
@@ -2115,7 +2379,7 @@ const takeOf = function( w, area ) { return findAll( w.mount, function( n ) { re
 	const told = [];
 	const modes = [];
 
-	w.open( PARTS(), [ 'parts', 'footer' ] );
+	w.open( PARTS(), [ 'components', 'parts', 'footer' ] );
 	w.requests.length = 0;
 	w.h.admin.mode.maintenance = function( on ) { modes.push( on ) };
 	w.h.ui.say = function( words ) { told.push( words ) };
@@ -2162,7 +2426,7 @@ const takeOf = function( w, area ) { return findAll( w.mount, function( n ) { re
 	const w = world();
 	const told = [];
 
-	w.open( STYLES(), [ 'looks' ] );
+	w.open( STYLES(), [ 'components', 'looks' ] );
 	w.requests.length = 0;
 	w.h.ui.say = function( words ) { told.push( words ) };
 	takeOf( w, 'looks' ).click();
@@ -2195,7 +2459,7 @@ const takeOf = function( w, area ) { return findAll( w.mount, function( n ) { re
 	const w = world();
 	const told = [];
 
-	w.open( PARTS(), [ 'parts', 'footer' ] );
+	w.open( PARTS(), [ 'components', 'parts', 'footer' ] );
 	w.requests.length = 0;
 	w.h.ui.say = function( words ) { told.push( words ) };
 	w.h.admin['theme-lab'].model.change( 'theme.css', '.x { color: red }\n' );

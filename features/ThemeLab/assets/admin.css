@@ -2,8 +2,9 @@
 
 /**
  *	Nino features
- *	Theme lab					What the panel of the theme lab needs beyond the design system in _admin/assets/style.css: the room of an area in the column beside the
- *										preview, and the rows of the area Tokens - a field, - and + and "Default" in one line, the measured value under it. The context bar, the surface, the tools of the preview, the tabs and the bar are the design system's. Scoped to the ids of the panel.
+ *	Theme lab					What the panel of the theme lab needs beyond the design system in _admin/assets/style.css: the strip of the areas over the whole width, the room of an area in the column beside the
+ *										preview - or in the whole width, where the level is marked data-whole and the preview is hidden - and the rows of the tokens: a field, - and + and "Default" in one line, the measured value under it.
+ *										The context bar, the surface, the tools of the preview, the tabs and the bar are the design system's. Scoped to the ids of the panel.
  *
  *	@package					Dape/Nino
  *	@author						David Perchermeier <mail@dape.io>
@@ -12,12 +13,45 @@
 
 @layer nino.tool {
 
-/* The column of the areas: the strip of the tabs, and an area under it with the room of a form */
+/* The strip of the areas stands over the whole width, between the context bar and the surface. The pane of a surface makes every element that holds the surface a column of flex; the row
+   holds none of it, and flex: none keeps its height whatever the column does (it matters once the row has an overflow of its own, where min-height: auto is 0) */
+#theme-lab-list .theme-lab-areas {
+	flex: none;
+	padding: 0 var(--nino-admin-content-inline);
+	border-bottom: 1px solid var(--editor-separator);
+}
+
+#theme-lab-list .theme-lab-areas .nino-admin-tabs--bar {
+	margin: 0;
+	border-bottom: 0;
+}
+
+/* The column of the areas: an area with the room of a form */
 #theme-lab-list .theme-lab-settings {
 	display: grid;
 	gap: var(--nino-admin-space-3);
 	padding: var(--nino-admin-space-3);
 	align-content: start;
+}
+
+/* The whole width: the preview and the switch to it are hidden, and the one column is the whole of the surface. The surface itself stays in the tree - it holds the mark of a surface, which an element
+   with no box loses - so the rule is a mark on the level and no more. A rule of the design system that hides the settings in the narrow view is overruled by the settings being shown first (see enter()) */
+#theme-lab-list .theme-lab-level[data-whole] .nino-admin-split-preview,
+#theme-lab-list .theme-lab-level[data-whole] .nino-admin-split-switch {
+	display: none;
+}
+
+#theme-lab-list .theme-lab-level[data-whole] .nino-admin-split-grid {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+#theme-lab-list .theme-lab-level[data-whole] .nino-admin-split-settings {
+	border-right: 0;
+}
+
+/* A form does not spread over the whole width */
+#theme-lab-list .theme-lab-area[data-area="details"] {
+	max-width: 56rem;
 }
 
 #theme-lab-list .theme-lab-area {
@@ -31,6 +65,24 @@
 	display: none;
 }
 
+/* The tabs inside the area Components, and what each holds */
+#theme-lab-list .theme-lab-sub {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	min-width: 0;
+}
+
+#theme-lab-list .theme-lab-sub[hidden] {
+	display: none;
+}
+
+/* The area Page: the search and the switch over the fields */
+#theme-lab-list .theme-lab-page-filter {
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--nino-admin-space-3);
+}
+
 /* The area Tokens: the components of a group one under the other, the fields of a component one under the other */
 #theme-lab-list .theme-lab-tokens {
 	display: grid;
@@ -41,6 +93,12 @@
 #theme-lab-list .theme-lab-component {
 	display: grid;
 	gap: var(--nino-admin-space-4);
+}
+
+/* A display above overrides hidden: the fields and the headings that the search leaves out stay out of the layout */
+#theme-lab-list .theme-lab-component[hidden],
+#theme-lab-list .theme-lab-token[hidden] {
+	display: none;
 }
 
 #theme-lab-list .theme-lab-component-title {
@@ -193,6 +251,29 @@
 	margin: 0;
 	padding-left: var(--nino-admin-space-4);
 	font-size: var(--nino-admin-text-sm);
+}
+
+/* Save as theme and Download as file under the brand: each a button with the sentence that says what it does */
+#theme-lab-list .theme-lab-share {
+	display: grid;
+	gap: var(--nino-admin-space-4);
+	margin-top: var(--nino-admin-space-4);
+}
+
+#theme-lab-list .theme-lab-brand-design {
+	white-space: nowrap;
+}
+
+#theme-lab-list .theme-lab-share-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--nino-admin-space-3);
+}
+
+#theme-lab-list .theme-lab-share-row > .nino-admin-hint {
+	flex: 1 1 16rem;
+	margin: 0;
 }
 
 #theme-lab-list .theme-lab-brand-buttons {
