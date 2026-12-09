@@ -1094,6 +1094,38 @@ async function addresses() {
 		check( 'N. a step to another file while the request runs leaves that file as it is: its Download, its Remove from the server and its fields',
 			shownButtons( other ).indexOf( W('label/download') ) !== -1 && shownButtons( other ).indexOf( W('label/remove') ) !== -1 && findAll( other.dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' } ).length === 2 && text( other.dialog ).indexOf( W('label/removed-day') ) === -1 );
 
+		// The entry shown when the request ends is another file with its own input: what is typed and toggled there is left as it is
+		const edited = stepped();
+
+		edited.key( 'ArrowRight' );
+
+		const second = findAll( edited.dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'text' } )[0];
+		const secondSwitch = findAll( edited.dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' } )[0];
+		const switched = secondSwitch.checked === false;
+
+		second.value = 'Other.mp3';
+		fire( second, 'input' );
+		secondSwitch.checked = switched;
+		fire( secondSwitch, 'change' );
+		edited.w.answer( 200, { file : Object.assign( {}, FILES[0], { gone : '2026-11-05T09:00:00Z' } ) } );
+		edited.w.answer( 200, removedList() );
+
+		const secondAfter = findAll( edited.dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'text' } )[0];
+		const switchAfter = findAll( edited.dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' } )[0];
+
+		check( 'N. a step to another file while the request runs leaves what was typed and switched in that file as it is', secondAfter !== undefined && secondAfter.value === 'Other.mp3' && switchAfter !== undefined && switchAfter.checked === switched
+			&& dirty( edited ) === true );
+
+		// A name typed when the bytes went is the one of that file only: a step to the next file and a Discard show the next file's own name, with nothing unsaved
+		const carried = opened( 'Typed.03.mp3' );
+
+		fire( carried.dialog, 'keydown', { altKey : true, shiftKey : true, key : 'ArrowRight' } );
+		fire( named( carried.w.h.dialogs.filter( function( d ) { return d.open } ).pop(), words('/_admin/common/label/discard') )[0], 'click' );
+
+		const nextName = findAll( carried.dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'text' } )[0];
+
+		check( 'N. after a removal that kept a typed name, a step to the next file and a Discard show the name of that file and nothing unsaved', nextName !== undefined && nextName.value === FILES[1].name && dirty( carried ) === false );
+
 		// A switch changed and not saved when the bytes went is not posted by the next save: the file has no switch any more
 		const toggled = stepped( true );
 
@@ -1112,6 +1144,10 @@ async function addresses() {
 		const typed = findAll( t.dialog, function( node ) { return node.tagName === 'INPUT' && node.type === 'text' } )[0];
 
 		check( 'N. a name typed and not saved when the bytes were removed stays in the field and stays unsaved', typed.value === 'Typed.03.mp3' && dirty( t ) === true && shownButtons( t ).indexOf( W('label/remove') ) === -1 );
+
+		// The name that stayed typed is the one the next save posts, over the file as the panel holds it
+		fire( named( t.bar, words('/_admin/common/label/save') )[0], 'click' );
+		check( 'N. a save after a removal that kept a typed name posts that name', t.w.requests.length === 1 && JSON.stringify( t.w.requests[0].payload ) === JSON.stringify( { id : F1, notify : false, name : 'Typed.03.mp3' } ) );
 	}
 }
 

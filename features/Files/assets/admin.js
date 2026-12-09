@@ -296,7 +296,7 @@
 	const S = {
 		groups : [], members : [], folders : [], files : [], types : [], notify : false, limits : { chunk : 0, max : 0, php : 0, quota : 0, used : 0, held : 0 },
 		ready : false, loading : false, loaded : '', filesFor : '', moved : false, working : 0,
-		list : null, view : null, record : null, shown : null, listState : {}, viewState : {}, failedList : null, failedFolder : null, handed : null, listShape : '',
+		list : null, view : null, record : null, shown : null, carried : null, listState : {}, viewState : {}, failedList : null, failedFolder : null, handed : null, listShape : '',
 	};
 
 	const folderOf = function( id ) {
@@ -1222,10 +1222,13 @@
 
 		// The handles of a form drawn before are gone with it: save() posts what the fields of this one hold. The ctx is the one the record keeps for save(): an action is given a copy of it
 		S.shown = ctx;
-		ctx.fields = fields;
 		ctx.folder = ctx.visible = ctx.final = undefined;
-		ctx.name = Nino.adminUi.textField( { key : 'name', label : w('label/name'), value : row.name, maxLength : 160, counter : true, required : true } );
+		ctx.name = Nino.adminUi.textField( { key : 'name', label : w('label/name'), value : S.carried ?? row.name, maxLength : 160, counter : true, required : true } );
 		fields.appendChild( ctx.name );
+
+		// A name that was typed and not saved when the body is drawn anew stays unsaved: the record counts a touch() of the body as an entry that holds input
+		if( S.carried !== null )
+			ctx.touch();
 
 		if( removed === false ) {
 
@@ -1258,9 +1261,9 @@
 
 	/**
 	 *	The record of a file whose bytes were just removed from the server shows what is true of the file after it: the fields only a file with bytes has are gone, the line that says
-	 *	when they went is there, and the buttons that need the bytes are not drawn. The record keeps the row it was opened with - it asks that row whether a button fits - so the row is
-	 *	brought to the file as the panel has it, and the form is drawn from it anew. A name that was typed and not saved stays typed and stays unsaved; the focus, which was on
-	 *	the button that is gone, is on the main button
+	 *	when they went is there, and the buttons that need the bytes are not drawn. The panel has put the file as the server holds it in its rows (the folder is read after the removal), and the
+	 *	record draws its body anew from them. A name that was typed and not saved goes into the new body (see body()), which says so to the record: it stays typed and stays unsaved, and the
+	 *	record does not ask about it
 	 *
 	 *	@param		{Object}		ctx							The record's, as the action was given it
 	 *
@@ -1271,31 +1274,20 @@
 		const shown = S.shown;
 		const file = fileOf( ctx.key );
 
-		if( file === null || shown === null || shown.key !== ctx.key || shown.fields === undefined || shown.fields.isConnected !== true )
+		// The action's ctx is a copy made at the click, and redraw() draws the entry the record shows: another entry (a step while the request ran) is left as it is
+		if( file === null || shown === null || shown.name === undefined || S.record === null || S.record.key() !== ctx.key )
 			return;
 
-		// The action's ctx is a copy made at the click: the record may have shown the entry anew since (a step to another entry and back), and what it asks and paints is the entry it shows
 		const typed = input( shown.name ).value;
-		const edited = typed !== shown.row.name;
 
-		Object.assign( shown.row, data.fileRows( [ file ] )[0] );
-		shown.fields.replaceWith( body( Object.assign( {}, shown.row, { name : typed } ), shown ) );
+		S.carried = typed === file.name ? null : typed;
+		const drawn = ctx.redraw( { body : true, ask : false } );
 
-		// What the form holds is the baseline of what is unsaved, and the name that was typed is the one change that is still there
-		Nino.admin.dirty.snapshot( 'files' );
+		S.carried = null;
 
-		if( edited === true )
-			shown.touch();
-
-		if( typeof shown.bar.paint === 'function' )
-			shown.bar.paint( { dirty : edited, fresh : edited === false } );
-
-		Array.from( shown.bar.el.querySelectorAll('button') ).forEach( function( button ) {
-			if( [ w('label/download'), w('label/remove') ].indexOf( button.textContent ) !== -1 )
-				button.hidden = true;
-		} );
-
-		( shown.bar.primary ?? shown.bar.el ).focus();
+		// The button that was clicked is drawn anew with the bar, and the focus, which was on it, is on the main button (S.shown is the ctx the new body was given, with the bar that is drawn)
+		if( drawn === true && S.shown.bar !== null && S.shown.bar.primary !== undefined )
+			S.shown.bar.primary.focus();
 	};
 
 	// The save of the record: what differs is posted, then the row and the directory are brought to what is saved
