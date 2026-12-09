@@ -65,7 +65,28 @@
 	display: none;
 }
 
-/* The tabs inside the area Components, and what each holds */
+/* The area Components: the list of the components over the whole width, and the view of one component with the tab it shows. A display above overrides hidden, so the list and the views that are
+   not open stay out of the layout */
+#theme-lab-list .theme-lab-components-list,
+#theme-lab-list .theme-lab-components-rows,
+#theme-lab-list .theme-lab-component-view {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	min-width: 0;
+}
+
+#theme-lab-list .theme-lab-components-list[hidden],
+#theme-lab-list .theme-lab-component-view[hidden] {
+	display: none;
+}
+
+#theme-lab-list .theme-lab-components-filter {
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--nino-admin-space-3);
+}
+
+/* What a tab of a component holds */
 #theme-lab-list .theme-lab-sub {
 	display: grid;
 	gap: var(--nino-admin-space-3);
@@ -76,8 +97,8 @@
 	display: none;
 }
 
-/* The area Page: the search and the switch over the fields */
-#theme-lab-list .theme-lab-page-filter {
+/* The search and the switch over the fields of the page and of a component */
+#theme-lab-list .theme-lab-tokens-filter {
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--nino-admin-space-3);
