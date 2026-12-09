@@ -733,7 +733,7 @@ async function addresses() {
 
 		fire( remove, 'click' );
 		check( 'K. its question stands on the record (nested), is of the level destructive, and says what stays - the entry with its name - and what goes - the bytes - before anything is sent', w.questions.length === 1 && w.questions[0].level === 'destructive' && w.questions[0].options.nested === true && w.questions[0].options.message === W('confirm/remove-one')
-			&& /bytes/.test( W('confirm/remove-one') ) && /stays/.test( W('confirm/remove-one') ) && w.requests.length === 0 );
+			&& /content/.test( W('confirm/remove-one') ) && /stays/.test( W('confirm/remove-one') ) && w.requests.length === 0 );
 	}
 
 	// --- L. a refusal of a change that something holds is said where the person is, and the person stays where the change was asked

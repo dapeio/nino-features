@@ -548,11 +548,11 @@ check( '...a query narrows by every pair it holds, a pair of a field that is non
 	&& eventsList( $appData, 'query="nothing"' ) === $upcoming && eventsList( $appData, 'query="a=b=c&=x&&"' ) === [] && eventsList( $appData, 'query="[template /templates/x]"' ) === $upcoming && ninoWarnings() === [] );
 
 check( 'where there is nothing to list the list says so in one line, in the words of the Text panel and of the scope', trim( strip_tags( eventsRender( $appData, '[events query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === 'Es stehen keine Termine an.'
-	&& trim( strip_tags( eventsRender( $appData, '[events scope="past" query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === 'Es hat noch nichts stattgefunden.'
+	&& trim( strip_tags( eventsRender( $appData, '[events scope="past" query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === 'Es gibt noch keine vergangenen Termine.'
 	&& trim( strip_tags( eventsRender( $appData, '[events scope="all" query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === 'Es gibt keine Termine.'
 	&& count( eventsFind( eventsRender( $appData, '[events query="place=Nowhere"][event-ics .slug][/events]' ), '//p[@class="events-empty"]' ) ) === 1 );
 $appData['./nino/locales/current'] = 'en_US';
-check( '...in English the English ones', trim( strip_tags( eventsRender( $appData, '[events query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === 'There is nothing coming up.' );
+check( '...in English the English ones', trim( strip_tags( eventsRender( $appData, '[events query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === 'No upcoming events.' );
 $appData['./nino/locales/current'] = 'de_DE';
 \Nino\Html::addFills( $appData, [ '[[/feature/events/state/upcoming]]' => '<i>&amp;[csrf]</i>' ], 'de_DE' );
 check( 'the line a list writes for nothing to list is text: the entity of a word of the Text panel is the character it stands for and is escaped once, a tag and a call in it are none', str_contains( eventsRender( $appData, '[events query="place=Nowhere"][event-ics .slug][/events]' ), '<p class="events-empty">&lt;i&gt;&amp;[csrf]&lt;/i&gt;</p>' ) === true );

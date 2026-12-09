@@ -19,6 +19,6 @@ return [
 	'[[/feature/events/organizer/at]]'		=> 'Termin bei',
 
 	'[[/feature/events/state/upcoming]]'	=> 'Es stehen keine Termine an.',
-	'[[/feature/events/state/past]]'			=> 'Es hat noch nichts stattgefunden.',
+	'[[/feature/events/state/past]]'			=> 'Es gibt noch keine vergangenen Termine.',
 	'[[/feature/events/state/all]]'			=> 'Es gibt keine Termine.',
 ];

@@ -1364,10 +1364,10 @@ if( signNoPdftotext( 'the record page' ) === false ) {
 	$record = preg_replace( '/\s+/', ' ', signText( $signed, '-f 2 -l 2' ) );
 	$first = preg_replace( '/\s+/', ' ', signText( $signed, '-f 1 -l 1' ) );
 	check( 'the record page says what the plan asks of it: who (the name and the address of the account), when, from where, which document by its hash, how, the sentence agreed to - and the first page is the document',
-		str_contains( $record, 'Beleg der Unterzeichnung' ) === true && str_contains( $record, 'Eine einfache elektronische Signatur' ) === true && str_contains( $record, 'Service & contract 2026' ) === true && str_contains( $record, $id ) === true && str_contains( $record, 'Ada Lovelace (ada@example.org)' ) === true
+		str_contains( $record, 'Nachweis der Unterzeichnung' ) === true && str_contains( $record, 'Eine einfache elektronische Signatur' ) === true && str_contains( $record, 'Service & contract 2026' ) === true && str_contains( $record, $id ) === true && str_contains( $record, 'Ada Lovelace (ada@example.org)' ) === true
 		&& preg_match( '/Zeit \(UTC\) (\d{4}-\d{2}-\d{2}) \d{2}:\d{2}:\d{2} UTC/', $record, $time ) === 1 && in_array( $time[1], $signedDay, true ) === true && str_contains( $record, 'Adresse 127.0.0.1' ) === true
 		&& str_contains( $record, 'Browser Mozilla/5.0 (Test) Browser/1.0' ) === true && str_contains( $record, substr( $shownHash, 0, 32 ) ) === true && str_contains( $record, substr( $shownHash, 32 ) ) === true
-		&& str_contains( $record, 'Auf der Seite gezeichnet' ) === true && str_contains( $record, $sentence ) === true && str_contains( $first, 'Between the club and Ada Lovelace' ) === true && str_contains( $first, 'Beleg' ) === false );
+		&& str_contains( $record, 'Auf der Seite gezeichnet' ) === true && str_contains( $record, $sentence ) === true && str_contains( $first, 'Between the club and Ada Lovelace' ) === true && str_contains( $first, 'Nachweis' ) === false );
 	check( '...and the footer of the layout counts the record page: page 1 of 2 and page 2 of 2', str_contains( $first, 'Page 1 / 2' ) === true && str_contains( $record, 'Page 2 / 2' ) === true );
 }
 
@@ -1566,7 +1566,7 @@ check( '...and the member signs it in the language of the page without the docum
 	&& $wordedMails[1]['to'] === 'owner@example.org' && $wordedMails[1]['subject'] === 'Ein Mitglied hat ein Dokument unterschrieben'
 	&& ( signNoPdftotext( 'pin 4' ) || ( str_contains( signText( $wordedSigned, '-f 1 -l 1' ), 'Word: Wort' ) === true && str_contains( signText( $wordedSigned, '-f 1 -l 1' ), 'Word: word' ) === false ) ) );
 check( '...the record of the signing is in the language the member signed in, with the sentence the page showed: English words, and the sentence of the English page',
-	signNoPdftotext( 'pin 5' ) || ( str_contains( signText( $wordedSigned, '-f 2 -l 2' ), 'Record of the signing' ) === true && str_contains( signText( $wordedSigned, '-f 2 -l 2' ), 'Beleg der Unterzeichnung' ) === false
+	signNoPdftotext( 'pin 5' ) || ( str_contains( signText( $wordedSigned, '-f 2 -l 2' ), 'Record of the signing' ) === true && str_contains( signText( $wordedSigned, '-f 2 -l 2' ), 'Nachweis der Unterzeichnung' ) === false
 		&& str_contains( preg_replace( '/\s+/', ' ', signText( $wordedSigned, '-f 2 -l 2' ) ), 'I have read the document' ) === true ) );
 \Nino\Modules\Pdf\Store::deleteTemplate( $appData, 'native-word' );
 $told = [];
@@ -1913,7 +1913,7 @@ foreach( \Nino\Modules\Sign::requests( $appData, $ada['id'] ) as $each )
 	\Nino\Modules\Sign::remove( $appData, $each['id'] );
 signServe( $appData, '/.sign?sign=x&sign-state=signed' );
 $empty = \Nino\Html::renderHtml( $appData, '[sign-list]' );
-check( 'a member with no requests is told so in a line, and the list has nothing else', signContent( signFind( $empty, '//li[@class="sign-list-none"]' ) ) === 'Es gibt keine Dokumente, die Du unterschreiben müsstest.' && count( signFind( $empty, '//li[contains(@class,"sign-list-row")]' ) ) === 0 );
+check( 'a member with no requests is told so in a line, and the list has nothing else', signContent( signFind( $empty, '//li[@class="sign-list-none"]' ) ) === 'Keine Dokumente, die Du unterschreiben musst.' && count( signFind( $empty, '//li[contains(@class,"sign-list-row")]' ) ) === 0 );
 $landed = signServe( $appData, '/.sign?sign=x&sign-state=declined' );
 $withState = \Nino\Html::renderHtml( $appData, '[sign-list]' );
 $landedBad = signServe( $appData, '/.sign?sign-state=%3Cb%3E' );

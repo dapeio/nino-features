@@ -36,10 +36,10 @@ return [
 
 	// Was die Formulare über ihrem Knopf sagen: die Zustände von ?members=
 	'[[/feature/members/state/code]]'		=> 'Gehört diese Adresse zu einem Konto, ist ein Code unterwegs. Schau auch in Deinen Spam-Ordner.',
-	'[[/feature/members/state/limit]]'		=> 'Zu viele Anfragen. Bitte versuche es in einer Stunde noch einmal.',
+	'[[/feature/members/state/limit]]'		=> 'Zu viele Anfragen. Versuch es in einer Stunde noch einmal.',
 	'[[/feature/members/state/invalid]]'	=> 'Dieser Link funktioniert nicht mehr. Fordere unten einen neuen an.',
 	'[[/feature/members/state/out]]'		=> 'Du bist abgemeldet.',
-	'[[/feature/members/state/expired]]'	=> 'Deine Sitzung ist abgelaufen. Bitte versuche es noch einmal.',
+	'[[/feature/members/state/expired]]'	=> 'Deine Sitzung ist abgelaufen. Versuch es noch einmal.',
 	'[[/feature/members/state/wrong]]'		=> 'Der Code stimmt nicht. Versuch es noch einmal.',
 	'[[/feature/members/state/gone]]'		=> 'Dieser Code gilt nicht mehr. Fordere einen neuen an.',
 
@@ -57,7 +57,7 @@ return [
 	'[[/feature/members/mail/code-notice]]'		=> 'Wenn Du ihn nicht angefordert hast, ignoriere diese E-Mail: Ohne den Code kann sich niemand mit Deiner Adresse anmelden.',
 	'[[/feature/members/mail/login-subject]]'	=> 'Dein Login-Link',
 	'[[/feature/members/mail/login-title]]'		=> 'Anmelden',
-	'[[/feature/members/mail/login-intro]]'		=> 'Du hast einen Link zum Anmelden angefordert. Der Button öffnet eine Seite, auf der Du die Anmeldung mit einem weiteren Klick bestätigst - ein Passwort brauchst Du nicht.',
+	'[[/feature/members/mail/login-intro]]'		=> 'Du hast einen Link zum Anmelden angefordert. Der Button öffnet eine Seite, auf der Du die Anmeldung mit einem weiteren Klick bestätigst – ein Passwort brauchst Du nicht.',
 	'[[/feature/members/mail/login-button]]'	=> 'Anmelden',
 	'[[/feature/members/mail/login-valid]]'		=> 'Der Link funktioniert einmal und ist gültig für',
 	'[[/feature/members/mail/login-minutes]]'	=> 'Minuten.',

@@ -4,8 +4,8 @@ return [
 	'key'					=> 'crm-mediareview',
 	'name'				=> [ 'en_US' => 'CRM media review', 'de_DE' => 'CRM-Medienabnahme' ],
 	'description'	=> [
-		'en_US' => 'The comments on the audio and video files of the clients in the CRM and the approval of a version: a customer writes a comment at a second of a track, the owner answers it, marks it done and deletes it, and a comment can become a task of the project; a customer approves a version of a title, and the approved version takes no comment, stays as it is and keeps its project. The feature keeps one table in the database of the CRM and nothing below the data folder; the files are the ones of CRM files, the approvals are records of the CRM. The deletion of a client and the test phase delete the comments and the approvals with it, and the owner is mailed of a comment where the setting says so and of every approval. The owner reads the comments on the surface of the CRM where CRM files lists a file, hears the place a comment names, and sees the approvals on the first screen and in the list of the projects.',
-		'de_DE' => 'Die Kommentare zu den Audio- und Videodateien der Kunden im CRM und die Abnahme einer Version: Ein Kunde schreibt einen Kommentar zu einer Sekunde eines Titels, der Inhaber antwortet darauf, setzt ihn auf erledigt und löscht ihn, und ein Kommentar kann eine Aufgabe des Projekts werden; ein Kunde nimmt eine Version eines Titels ab, und die abgenommene Version nimmt keine Kommentare mehr an, bleibt, wie sie ist, und hält ihr Projekt fest. Das Feature führt eine Tabelle in der Datenbank des CRM und nichts unter dem Datenordner; die Dateien sind die von CRM-Dateien, die Abnahmen sind Nachweise des CRM. Das Löschen eines Kunden und die Testphase löschen die Kommentare und die Abnahmen mit, und der Inhaber bekommt eine Mail zu einem Kommentar, wo die Einstellung es sagt, und zu jeder Abnahme. Der Inhaber liest die Kommentare auf der Oberfläche des CRM dort, wo CRM-Dateien eine Datei aufführt, hört die Stelle, die ein Kommentar nennt, und sieht die Abnahmen auf der ersten Seite und in der Projektliste.',
+		'en_US' => 'Comments on client audio and video files in the CRM, and the approval of a version: a client comments on a specific second of a track, and the owner replies, marks the comment done or deletes it; a comment can also become a project task. A client approves a version of a title; the approved version takes no more comments, stays as it is and keeps its project from being deleted. The feature keeps one table in the CRM database and nothing in the data folder; the files come from CRM files, the approvals are CRM records, and deleting a client or the test phase deletes both. The owner gets an email for each comment, if the setting says so, and for every approval, reads the comments in the CRM wherever CRM files lists a file, plays the spot a comment refers to, and sees the approvals in the overview and in the project list.',
+		'de_DE' => 'Kommentare zu den Audio- und Videodateien der Kunden im CRM und die Abnahme einer Version: Ein Kunde kommentiert eine bestimmte Sekunde eines Titels, der Inhaber antwortet darauf, markiert den Kommentar als erledigt oder löscht ihn; ein Kommentar kann auch zu einer Aufgabe des Projekts werden. Ein Kunde nimmt eine Version eines Titels ab; die abgenommene Version nimmt keine Kommentare mehr an, bleibt, wie sie ist, und schützt ihr Projekt vor dem Löschen. Das Feature legt eine Tabelle in der Datenbank des CRM an und nichts im Datenordner; die Dateien stammen aus CRM-Dateien, die Abnahmen sind Nachweise des CRM, und das Löschen eines Kunden oder die Testphase löscht beides mit. Der Inhaber bekommt eine Mail zu jedem Kommentar, wenn die Einstellung es vorsieht, und zu jeder Abnahme, liest die Kommentare im CRM überall dort, wo CRM-Dateien eine Datei auflistet, spielt die Stelle ab, auf die ein Kommentar verweist, und sieht die Abnahmen in der Übersicht und in der Projektliste.',
 	],
 	// What the Description tab shows: all six sections, the empty ones too
 	'manual'			=> [
@@ -13,70 +13,70 @@ return [
 		'markup' => [],
 		'routes' => [
 			'POST /.crm/mediareview/comment' => [
-				'en_US' => 'The form a signed-in customer writes a comment with, entered only while the portal is on; it answers with a redirect that carries the state.',
-				'de_DE' => 'Das Formular, mit dem ein angemeldeter Kunde einen Kommentar schreibt, nur eingetragen, solange das Portal an ist; es antwortet mit einer Weiterleitung, die den Zustand trägt.',
+				'en_US' => 'The form a signed-in client uses to write a comment; registered only while the portal is on; it responds with a redirect that includes the status.',
+				'de_DE' => 'Das Formular, mit dem ein angemeldeter Kunde einen Kommentar schreibt; nur registriert, solange das Portal eingeschaltet ist; es antwortet mit einer Weiterleitung, die den Status enthält.',
 			],
 			'POST /.crm/mediareview/approve' => [
-				'en_US' => 'The form a signed-in customer approves a version with, entered only while the portal is on; it keeps the approval, mails the owner and redirects with the state.',
-				'de_DE' => 'Das Formular, mit dem ein angemeldeter Kunde eine Version abnimmt, nur eingetragen, solange das Portal an ist; es hält die Abnahme fest, mailt dem Inhaber und leitet mit dem Zustand weiter.',
+				'en_US' => 'The form a signed-in client uses to approve a version; registered only while the portal is on; it saves the approval, emails the owner and redirects with the status.',
+				'de_DE' => 'Das Formular, mit dem ein angemeldeter Kunde eine Version abnimmt, nur bei eingeschaltetem Portal registriert; es speichert die Abnahme, schickt dem Inhaber eine Mail und leitet mit dem Status weiter.',
 			],
 		],
 		'panel' => [
 			'crm-mediareview/{comments,answer,done,delete,approvals}' => [
-				'en_US' => 'The actions of the CRM endpoint that list, answer, mark and delete the comments on a file of a client, and list the approvals of a project.',
-				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die die Kommentare zu einer Datei eines Kunden listen, beantworten, markieren und löschen, und die Abnahmen eines Projekts listen.',
+				'en_US' => 'The CRM endpoint actions that list, reply to, mark and delete the comments on a client file, and list the approvals of a project.',
+				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die Kommentare zu einer Datei eines Kunden auflisten, beantworten, markieren und löschen und die Abnahmen eines Projekts auflisten.',
 			],
 			'media_comments (table)' => [
-				'en_US' => 'The comments with their answers, one row each; the database of the CRM and its backup carry them.',
-				'de_DE' => 'Die Kommentare mit ihren Antworten, eine Zeile je Kommentar; die Datenbank des CRM und ihre Sicherung tragen sie.',
+				'en_US' => 'The comments with their replies, one row each; they are stored in the CRM database and included in its backup.',
+				'de_DE' => 'Die Kommentare mit ihren Antworten, eine Zeile je Kommentar; sie liegen in der Datenbank des CRM und sind in deren Backup enthalten.',
 			],
 		],
 		'callbacks' => [
 			'/crm-files/held' => [
-				'en_US' => 'Holds a file that a customer approved: it is not deleted, moved, renamed or written over, and the answer says so; its bytes can still be removed from the server.',
-				'de_DE' => 'Hält eine Datei fest, die ein Kunde abgenommen hat: Sie wird nicht gelöscht, verschoben, umbenannt oder überschrieben, und die Antwort sagt es; ihre Bytes lassen sich vom Server entfernen.',
+				'en_US' => 'Locks a file that a client approved: it can\'t be deleted, moved, renamed or overwritten, and the response says so; its content can still be removed from the server.',
+				'de_DE' => 'Sperrt eine Datei, die ein Kunde abgenommen hat: Sie lässt sich nicht löschen, verschieben, umbenennen oder überschreiben, die Antwort nennt den Grund; ihr Inhalt lässt sich vom Server entfernen.',
 			],
 			'/crm/project/holds' => [
-				'en_US' => 'Holds a project in which a customer approved a version: it is not deleted and its client does not change.',
-				'de_DE' => 'Hält ein Projekt fest, in dem ein Kunde eine Version abgenommen hat: Es wird nicht gelöscht, und sein Kunde wechselt nicht.',
+				'en_US' => 'Locks a project in which a client approved a version: it can\'t be deleted, and its client can\'t be changed.',
+				'de_DE' => 'Sperrt ein Projekt, in dem ein Kunde eine Version abgenommen hat: Es lässt sich nicht löschen, und sein Kunde lässt sich nicht ändern.',
 			],
 			'/crm/overview, /crm/project/figures, /crm/files/rows' => [
-				'en_US' => 'Adds the open comments and the approvals to the first screen, the rows of the projects and, for each file, the list of the files of a folder.',
-				'de_DE' => 'Fügt die offenen Kommentare und die Abnahmen der ersten Seite, den Projektzeilen und, je Datei, der Liste der Dateien eines Ordners hinzu.',
+				'en_US' => 'Adds the open comments and the approvals to the overview, the project rows and, per file, the file list of a folder.',
+				'de_DE' => 'Ergänzt die offenen Kommentare und die Abnahmen in der Übersicht, in den Projektzeilen und, je Datei, in der Dateiliste eines Ordners.',
 			],
 			'/members/removed' => [
-				'en_US' => 'Takes the account from the comments of a member that was deleted; the comments stay, as part of the conversation of the project.',
-				'de_DE' => 'Nimmt den Zugang von den Kommentaren eines gelöschten Mitglieds; die Kommentare bleiben, als Teil des Gesprächs des Projekts.',
+				'en_US' => 'Removes the account link from the comments of a deleted member; the comments stay as part of the project conversation.',
+				'de_DE' => 'Löst die Kommentare eines gelöschten Mitglieds von seinem Konto; die Kommentare bleiben als Teil der Unterhaltung im Projekt erhalten.',
 			],
 			'/crm/client/holds' => [
-				'en_US' => 'Holds the deletion of a client while the accounts of the members cannot be read: which comments the members wrote is not known then.',
-				'de_DE' => 'Hält die Löschung eines Kunden an, solange die Konten der Mitglieder nicht lesbar sind: welche Kommentare die Mitglieder schrieben, ist dann nicht bekannt.',
+				'en_US' => 'Blocks deleting a client while the member accounts can\'t be read, because it\'s then unclear which comments the members wrote.',
+				'de_DE' => 'Verhindert das Löschen eines Kunden, solange sich die Konten der Mitglieder nicht lesen lassen, weil dann unklar ist, welche Kommentare die Mitglieder geschrieben haben.',
 			],
 			'/crm-files/player' => [
-				'en_US' => 'Plays a file for a member of the client in the portal, with the form, the thread and the approval under it; others get the player of CRM files.',
-				'de_DE' => 'Spielt eine Datei für ein Mitglied des Kunden im Portal, mit Formular, Kommentaren und Abnahme darunter; andere bekommen den Player von CRM-Dateien.',
+				'en_US' => 'Plays a file for a member of the client in the portal, with the form, the comments and the approval below it; everyone else gets the CRM files player.',
+				'de_DE' => 'Spielt eine Datei für ein Mitglied des Kunden im Portal ab, mit Formular, Kommentaren und Abnahme darunter; alle anderen bekommen den Player von CRM-Dateien.',
 			],
 			'/files/delete' => [
-				'en_US' => 'Deletes the comments on a file that Files deleted.',
-				'de_DE' => 'Löscht die Kommentare zu einer Datei, die Dateien gelöscht hat.',
+				'en_US' => 'Deletes the comments on a file that the Files feature deleted.',
+				'de_DE' => 'Löscht die Kommentare zu einer Datei, die das Feature Dateien gelöscht hat.',
 			],
 		],
 		'install' => [
 			'install/elements/privacy.php' => [
-				'en_US' => 'The section of the privacy policy that says what a comment and an approval keep and who reads them, add-only; a starting point and no legal advice.',
-				'de_DE' => 'Der Abschnitt der Datenschutzerklärung, der sagt, was ein Kommentar und eine Abnahme festhalten und wer sie liest, nur ergänzend; ein Ausgangspunkt und keine Rechtsberatung.',
+				'en_US' => 'The privacy policy section that says what a comment and an approval store and who reads them, added without overwriting; a starting point, not legal advice.',
+				'de_DE' => 'Der Abschnitt der Datenschutzerklärung, der beschreibt, was ein Kommentar und eine Abnahme speichern und wer sie liest, nur ergänzend; ein Ausgangspunkt, keine Rechtsberatung.',
 			],
 			'install/templates/mail/crm-mediareview-answer.tpl' => [
-				'en_US' => 'The markup of the mail to a customer whose comment the owner answered, a file of the project that can look like the project.',
-				'de_DE' => 'Das Markup der Mail an einen Kunden, auf dessen Kommentar der Inhaber geantwortet hat, eine Datei des Projekts, die wie das Projekt aussehen kann.',
+				'en_US' => 'The markup of the email to a client whose comment the owner replied to; a project file that can be styled to match the project.',
+				'de_DE' => 'Das Markup der Mail an einen Kunden, auf dessen Kommentar der Inhaber geantwortet hat; eine Datei des Projekts, die sich an dessen Gestaltung anpassen lässt.',
 			],
 			'install/templates/crm-mediareview-portal/*.tpl' => [
-				'en_US' => 'The parts the player of the portal is drawn from, files of the project that can look like the project.',
-				'de_DE' => 'Die Teile, aus denen der Player des Portals gezeichnet wird, Dateien des Projekts, die wie das Projekt aussehen können.',
+				'en_US' => 'The parts the portal player is built from; project files that can be styled to match the project.',
+				'de_DE' => 'Die Teile, aus denen der Player des Portals aufgebaut ist; Dateien des Projekts, die sich an dessen Gestaltung anpassen lassen.',
 			],
 			'install/text/de_DE.php, install/text/en_US.php' => [
-				'en_US' => 'The words of the player in the portal and of the mails to the owner and to the customer, merged add-only into the text files of the project.',
-				'de_DE' => 'Die Worte des Players im Portal und der Mails an den Inhaber und an den Kunden, ergänzend in die Textdateien des Projekts eingefügt.',
+				'en_US' => 'The texts of the portal player and of the emails to the owner and the client, added to the project\'s text files without overwriting existing ones.',
+				'de_DE' => 'Die Texte des Players im Portal und der Mails an den Inhaber und den Kunden; sie werden in die Textdateien des Projekts eingefügt, ohne vorhandene zu überschreiben.',
 			],
 		],
 	],

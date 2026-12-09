@@ -113,22 +113,22 @@ echo "The download is closed\n";
 
 $p = $overview( 'ann', $mixId );
 
-check( 'the line Download says that the download is closed, in the details of the project', $p[0] === 200 && $factOf( $p ) === 'Download gesperrt: Download der finalen Dateien nach Freigabe' );
-check( 'the button of the final files is grey, with its reason beside it - the files are there and wait for the release - and leads nowhere', str_contains( $buttonOf( $p ), 'aria-disabled="true"' ) && str_contains( $buttonOf( $p ), '<button type="button"' ) && str_contains( $buttonOf( $p ), 'Dateien downloaden' )
-	&& str_contains( $text( $buttonOf( $p ) ), 'Die finalen Dateien kannst Du laden, sobald der Download freigegeben ist.' ) && str_contains( $buttonOf( $p ), 'href=' ) === false && str_contains( (string) $p[2], 'final.zip' ) === false );
+check( 'the line Download says that the download is closed, in the details of the project', $p[0] === 200 && $factOf( $p ) === 'Download gesperrt bis zur Freigabe' );
+check( 'the button of the final files is grey, with its reason beside it - the files are there and wait for the release - and leads nowhere', str_contains( $buttonOf( $p ), 'aria-disabled="true"' ) && str_contains( $buttonOf( $p ), '<button type="button"' ) && str_contains( $buttonOf( $p ), 'Dateien herunterladen' )
+	&& str_contains( $text( $buttonOf( $p ) ), 'Die finalen Dateien kannst Du herunterladen, sobald der Download freigegeben ist.' ) && str_contains( $buttonOf( $p ), 'href=' ) === false && str_contains( (string) $p[2], 'final.zip' ) === false );
 check( 'the button says what the grey button is for: the reason is the description of the button', preg_match( '~aria-describedby="(crm-fp-final-why)".*?id="\1"~s', $buttonOf( $p ) ) === 1 );
 
 $en = $overview( 'ann', $mixId, [ 'locale' => 'en_US' ] );
 
-check( 'in English the line and the button say so, and no key of a text is left on the page', $factOf( $en ) === 'Download locked: download of the final files after release' && str_contains( $text( $buttonOf( $en ) ), 'Download files' ) && str_contains( $text( $buttonOf( $en ) ), 'You can download the final files as soon as the download is released.' ) && str_contains( (string) $en[2], '[[/feature/' ) === false );
+check( 'in English the line and the button say so, and no key of a text is left on the page', $factOf( $en ) === 'Download locked until release' && str_contains( $text( $buttonOf( $en ) ), 'Download files' ) && str_contains( $text( $buttonOf( $en ) ), 'You can download the final files once the download is released.' ) && str_contains( (string) $en[2], '[[/feature/' ) === false );
 
 $demo = $overview( 'ann', $demoId );
 
-check( 'a project that has no final file shows the closed download and the reason that there is nothing to take', $factOf( $demo ) === 'Download gesperrt: Download der finalen Dateien nach Freigabe' && str_contains( $text( $buttonOf( $demo ) ), 'Es liegen noch keine finalen Dateien vor.' ) && str_contains( $buttonOf( $demo ), 'aria-disabled="true"' ) );
+check( 'a project that has no final file shows the closed download and the reason that there is nothing to take', $factOf( $demo ) === 'Download gesperrt bis zur Freigabe' && str_contains( $text( $buttonOf( $demo ) ), 'Es liegen noch keine finalen Dateien vor.' ) && str_contains( $buttonOf( $demo ), 'aria-disabled="true"' ) );
 
 $guest = $overview( 'bob', $mixId );
 
-check( 'a guest of the released project reads the same closed download and the grey button', $guest[0] === 200 && $factOf( $guest ) === 'Download gesperrt: Download der finalen Dateien nach Freigabe' && str_contains( $buttonOf( $guest ), 'aria-disabled="true"' ) && str_contains( (string) $guest[2], 'final.zip' ) === false );
+check( 'a guest of the released project reads the same closed download and the grey button', $guest[0] === 200 && $factOf( $guest ) === 'Download gesperrt bis zur Freigabe' && str_contains( $buttonOf( $guest ), 'aria-disabled="true"' ) && str_contains( (string) $guest[2], 'final.zip' ) === false );
 
 cfAs( $web, '' );
 cfSignIn( $web, 'admin@example.org' );
@@ -142,7 +142,7 @@ echo "The download is open\n";
 $open = $overview( 'ann', $mixId );
 
 check( 'the line Download says that the download is open since the day of its first opening, with the day as a time element', $factOf( $open ) === 'Download frei seit '. $shown && str_contains( $factHtml( $open ), '<time datetime="'. substr( $day, 0, 10 ). '">'. $shown. '</time>' ) );
-check( 'the button of the final files is the primary button to the ZIP of the project, the same address the files tab has', str_contains( $buttonOf( $open ), $zipHref( $mixId ) ) && str_contains( $buttonOf( $open ), 'crm-btn--primary' ) && str_contains( $buttonOf( $open ), 'Dateien downloaden' ) && str_contains( $buttonOf( $open ), 'aria-disabled' ) === false
+check( 'the button of the final files is the primary button to the ZIP of the project, the same address the files tab has', str_contains( $buttonOf( $open ), $zipHref( $mixId ) ) && str_contains( $buttonOf( $open ), 'crm-btn--primary' ) && str_contains( $buttonOf( $open ), 'Dateien herunterladen' ) && str_contains( $buttonOf( $open ), 'aria-disabled' ) === false
 	&& str_contains( (string) $open[2], $zipHref( $mixId ) ) );
 check( 'the button leads to the ZIP, and the member gets the final files and nothing else', ( function() use ( $get, $mixId ): bool {
 	$z = $get( 'ann', '/.crm/files/final.zip?project='. $mixId );
@@ -157,7 +157,7 @@ check( 'a guest of the released project reads the same open download, with the b
 
 $demoOpen = $overview( 'ann', $demoId );
 
-check( 'an open download with no final file to take says so and has the grey button: the file that was removed is no file to take', $factOf( $demoOpen ) === 'Download Es liegen noch keine finalen Dateien vor' && str_contains( $text( $buttonOf( $demoOpen ) ), 'Es liegen noch keine finalen Dateien vor.' ) && str_contains( $buttonOf( $demoOpen ), 'aria-disabled="true"' ) && str_contains( (string) $demoOpen[2], 'final.zip' ) === false );
+check( 'an open download with no final file to take says so and has the grey button: the file that was removed is no file to take', $factOf( $demoOpen ) === 'Download noch keine finalen Dateien' && str_contains( $text( $buttonOf( $demoOpen ) ), 'Es liegen noch keine finalen Dateien vor.' ) && str_contains( $buttonOf( $demoOpen ), 'aria-disabled="true"' ) && str_contains( (string) $demoOpen[2], 'final.zip' ) === false );
 
 // A line of the download that names another client than the one the project belongs to opens nothing: it is no line of this project's download
 \Nino\Modules\Crm\Db::exec( $web, 'UPDATE files_downloads SET client_id = :other WHERE project = :project', [ 'other' => (int) $bea['id'], 'project' => $mixId ] );
@@ -172,14 +172,14 @@ $waiting = $overview( 'ann', $mixId, $held( $mixId ) );
 
 check( 'while something waits for an answer the line says that the files come after it, and there is no button, grey or not', $factOf( $waiting ) === 'Download erst nach Deiner Bestätigung des Angebots' && $buttonOf( $waiting ) === '' && str_contains( (string) $waiting[2], 'final.zip' ) === false && str_contains( (string) $waiting[2], 'crm-fp__final' ) === false );
 check( 'the guest of the project is held back as the client is, though the guest is not the client the question is about, and the line does not speak to the guest as to the owner of the offer', $factOf( $overview( 'bob', $mixId, $held( $mixId ) ) ) === 'Download erst nach Bestätigung des Angebots' && str_contains( $factOf( $overview( 'bob', $mixId, $held( $mixId ) ) ), 'Deiner' ) === false && $factOf( $overview( 'bob', $mixId, $held( $mixId ) + [ 'locale' => 'en_US' ] ) ) === 'Download only after the offer is confirmed' && $buttonOf( $overview( 'bob', $mixId, $held( $mixId ) ) ) === '' );
-check( 'what holds one project back is no hold of the project beside it: the other project of the client has its own line', $factOf( $overview( 'ann', $demoId, $held( $mixId ) ) ) === 'Download Es liegen noch keine finalen Dateien vor' );
+check( 'what holds one project back is no hold of the project beside it: the other project of the client has its own line', $factOf( $overview( 'ann', $demoId, $held( $mixId ) ) ) === 'Download noch keine finalen Dateien' );
 check( 'once the hold is answered the line and the button are those of the download as it stands', $factOf( $overview( 'ann', $mixId ) ) === 'Download frei seit '. $shown && str_contains( $buttonOf( $overview( 'ann', $mixId ) ), $zipHref( $mixId ) ) );
 
 cfAs( $web, '' );
 cfSignIn( $web, 'admin@example.org' );
 cfPost( $web, 'crm-files/download', [ 'id' => $mixId, 'on' => false ] );
 
-check( 'the hold comes before the closed download: a project that is both says that the files wait for the answer', $factOf( $overview( 'ann', $mixId, $held( $mixId ) ) ) === 'Download erst nach Deiner Bestätigung des Angebots' && $factOf( $overview( 'ann', $mixId ) ) === 'Download gesperrt: Download der finalen Dateien nach Freigabe' );
+check( 'the hold comes before the closed download: a project that is both says that the files wait for the answer', $factOf( $overview( 'ann', $mixId, $held( $mixId ) ) ) === 'Download erst nach Deiner Bestätigung des Angebots' && $factOf( $overview( 'ann', $mixId ) ) === 'Download gesperrt bis zur Freigabe' );
 
 cfPost( $web, 'crm-files/download', [ 'id' => $mixId, 'on' => true ] );
 
@@ -212,7 +212,7 @@ $bare = $overview( 'ann', $bareId );
 check( 'a project that has no folder has neither the line nor the button', $bare[0] === 200 && $factOf( $bare ) === '' && $buttonOf( $bare ) === '' && str_contains( (string) $bare[2], 'crm-fp__final' ) === false );
 check( 'the guest of a project that has no folder has none either', $overview( 'bob', $bareId )[0] === 200 && $factOf( $overview( 'bob', $bareId ) ) === '' && $buttonOf( $overview( 'bob', $bareId ) ) === '' );
 check( 'the project of another client, an account of no client and a visitor are told nothing of the download of the project: the page is not the project', array_filter( [ $overview( 'ann', $secretId ), $overview( 'eve', $mixId ), $overview( '', $mixId ) ], static fn( array $r ): bool => $factOf( $r ) !== '' || $buttonOf( $r ) !== '' || str_contains( (string) $r[2], 'final.zip' ) ) === [] );
-check( 'the other client reads its own project, and that project is closed', ( function() use ( $overview, $secretId, $factOf ): bool { return $factOf( $overview( 'dan', $secretId ) ) === 'Download gesperrt: Download der finalen Dateien nach Freigabe'; } )() );
+check( 'the other client reads its own project, and that project is closed', ( function() use ( $overview, $secretId, $factOf ): bool { return $factOf( $overview( 'dan', $secretId ) ) === 'Download gesperrt bis zur Freigabe'; } )() );
 
 \Nino\Modules\Crm\Settings::set( $web, 'privacy_text', 'Privacy text' );
 $pending = $overview( 'ann', $mixId );

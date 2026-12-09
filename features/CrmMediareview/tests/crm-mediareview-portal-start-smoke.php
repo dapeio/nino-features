@@ -108,7 +108,7 @@ $en = $start( 'ann', [ 'locale' => 'en_US' ] );
 check( 'in English the row says Ready for approval', $en[0] === 200 && substr_count( (string) $en[2], 'Ready for approval' ) === 3 && str_contains( (string) $en[2], '[[/feature/' ) === false );
 
 $p = $page( 'ann', $two );
-check( 'the overview of the project has the line that says there are files to approve, with the way to the preview', $has( $p, 'class="crm-mr-need"' ) && $has( $p, 'Neue Dateien zur Revision' ) && $has( $p, 'tab=preview' ) );
+check( 'the overview of the project has the line that says there are files to approve, with the way to the preview', $has( $p, 'class="crm-mr-need"' ) && $has( $p, 'Neue Dateien zur Abnahme' ) && $has( $p, 'tab=preview' ) );
 
 echo "Who is asked of nothing\n";
 

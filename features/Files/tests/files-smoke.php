@@ -3659,7 +3659,7 @@ function filesSpecChecks( array &$appData, array $room, callable $panel ): void 
 
 	check( 'the kernel\'s backup carries the index and none of the bytes by the manifest\'s data - /data/files.php only - so that the daily archive does not grow with the files; the manual says that the operator saves /data/files, in both languages',
 		$feature['data'] === [ '/data/files.php' ] && $files === [ 'data/files.php' ] && in_array( 'data/files/'. $keep['id']. '.mp3', $carried, true ) === false
-		&& str_contains( $feature['manual']['install']['/data/files/']['en_US'], 'saves data/files with the server' ) === true && str_contains( $feature['manual']['install']['/data/files/']['de_DE'], 'sichert der Betreiber mit dem Server' ) === true );
+		&& str_contains( $feature['manual']['install']['/data/files/']['en_US'], 'backs up data/files with the server' ) === true && str_contains( $feature['manual']['install']['/data/files/']['de_DE'], 'sichert der Betreiber mit dem Server' ) === true );
 
 	// --- a restore of an index whose bytes are not on the server: the row stays, as removed from the server - the owner sees it, a member who may have it is told it is removed, nobody is offered bytes that are not there
 	$livePath = \Nino\Filesystem::path( $appData, $store::INDEX );

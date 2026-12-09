@@ -13,7 +13,7 @@ return [
 
 	// The link to one date, and the two links to the feed - the member's carries their dates too
 	'[[/feature/events/ics/label]]'			=> 'Add to calendar',
-	'[[/feature/events/feed/label]]'		=> 'Subscribe to the calendar',
+	'[[/feature/events/feed/label]]'		=> 'Subscribe to calendar',
 	'[[/feature/events/feed/member]]'		=> 'Subscribe to your calendar',
 
 	// What the calendar is called where neither the setting nor the company has a name
@@ -23,7 +23,7 @@ return [
 	'[[/feature/events/organizer/at]]'		=> 'Event at',
 
 	// What a list says where it has nothing to list
-	'[[/feature/events/state/upcoming]]'	=> 'There is nothing coming up.',
-	'[[/feature/events/state/past]]'			=> 'Nothing has taken place yet.',
-	'[[/feature/events/state/all]]'			=> 'There are no dates.',
+	'[[/feature/events/state/upcoming]]'	=> 'No upcoming events.',
+	'[[/feature/events/state/past]]'			=> 'No past events yet.',
+	'[[/feature/events/state/all]]'			=> 'No events.',
 ];
