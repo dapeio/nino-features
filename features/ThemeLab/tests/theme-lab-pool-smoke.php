@@ -14,6 +14,8 @@ declare(strict_types=1);
  *															   scripts of the site - for the account that has the token and for nobody else
  *															C. taking a block of the pool: a copy in the working theme with the source in block.json, soft, the key it has where the key is taken, the refusals and what they write
  *															D. the words: every key the lab's script asks for about the pool is in both languages with the same number of places
+ *															F. a key in both pools is the own block whole; a block of the pool with the key of a block of a feature leaves the register, the list of the Builder and its picture as they are
+ *															G. a key of a request - of a block or of a source - is never a path: no picture, no take, nothing written
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-pool-smoke.php
  *				 NINO_ROOT=../nino php features/ThemeLab/tests/theme-lab-pool-smoke.php
@@ -461,5 +463,80 @@ check( 'every word the script asks for about the pool and its views is a sentenc
 check( '...and has the same number of places in both languages', array_filter( $places, static fn( array $one ): bool => $one['en_US'] !== $one['de_DE'] ) === [] );
 check( 'the words of the dialog that took a block from a theme are gone in both languages, and the three that say what was taken are not', array_filter( [ 'en_US', 'de_DE' ], static fn( string $locale ): bool => array_intersect( array_map( static fn( string $end ): string => '[[/_admin/theme-lab/take/block'. $end. ']]', [ '', '/message', '/option', '/variants', '/variants/one', '/none', '/missing' ] ), array_keys( $sentences[$locale] ) ) !== [] ) === []
 	&& array_filter( [ 'en_US', 'de_DE' ], static fn( string $locale ): bool => isset( $sentences[$locale]['[[/_admin/theme-lab/take/block/taken]]'], $sentences[$locale]['[[/_admin/theme-lab/take/block/taken/as]]'], $sentences[$locale]['[[/_admin/theme-lab/take/block/named]]'] ) === false ) === [] );
+
+echo "\nF. The same key in the own pool and in the delivered one, and the register of the blocks\n";
+
+// The own block of a key is the block, whole: no file of the delivered block of that key is added to it - in the list, in the copy that is taken, in the picture
+$reduced = $heroFull;
+unset( $reduced['variants/plain.tpl'] );
+$reducedJson = (array) json_decode( $heroFull['block.json'], true );
+unset( $reducedJson['variants']['plain'] );
+$reduced['block.json'] = (string) json_encode( $reducedJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE );
+poolPut( $features. '/ThemeLab/pool/merge-me', $heroFull );
+poolPut( $poolDir. '/merge-me', $reduced );
+[ , $list ] = poolCall( $appData, 'pool-list' );
+$merged = array_column( array_filter( $list['blocks'] ?? [], static fn( array $row ): bool => $row['source']['key'] === 'pool' ), null, 'key' )['merge-me'] ?? [];
+[ , $mergedTaken ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'merge-me', 'stamp' => Theme::stamp( $appData ) ] );
+check( 'a key both pools have is the own block with the files it has: the list says one variant and the copy that is taken has the files of the own block and none of the delivered one that it lacks',
+	( $merged['own'] ?? null ) === true && ( $merged['variants'] ?? null ) === 1 && ( $mergedTaken['as'] ?? '' ) === 'merge-me'
+	&& array_keys( $folder( 'merge-me' ) ) === array_map( static fn( string $path ): string => 'blocks/merge-me/'. $path, array_keys( $reduced ) ) && isset( $folder( 'merge-me' )['blocks/merge-me/variants/plain.tpl'] ) === false );
+
+// A block of the pool of a key that a feature or the project has is no block of the project: the register, the Builder's list and its picture are as they are with no pool
+ninoUser( $appData, 'keeper@example.com', [ '/*' ] );
+\Nino\Blocks::forget( $appData );
+$registerBefore = (string) json_encode( \Nino\Blocks::all( $appData ) );
+[ , $offeredBefore ] = poolCall( $appData, 'builder/blocks', [ 'template' => 'page-home' ] );
+$named = static function( array $files, string $name ): array {
+	$json = (array) json_decode( $files['block.json'], true );
+	$json['name'] = [ 'de_DE' => $name, 'en_US' => $name ];
+
+	return [ 'block.json' => (string) json_encode( $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ) ] + $files;
+};
+poolPut( $poolDir. '/hero-full', $named( $heroFull, 'Shadow of the pool, own' ) );
+poolPut( $features. '/ThemeLab/pool/header-line', $named( $headerLine, 'Shadow of the pool, delivered' ) );
+\Nino\Blocks::forget( $appData );
+[ , $offeredAfter ] = poolCall( $appData, 'builder/blocks', [ 'template' => 'page-home' ] );
+[ $tileStatus ] = poolCall( $appData, 'builder/tile', [ 'template' => 'page-home', 'key' => 'hero-full' ] );
+check( 'a block of the own pool and one of the delivered pool with the key of a block of a feature leave the register as it is, byte for byte: the block of the feature is the block', (string) json_encode( \Nino\Blocks::all( $appData ) ) === $registerBefore
+	&& str_contains( $registerBefore, 'Shadow of the pool' ) === false );
+check( '...the Builder offers the same blocks, none of the pool - not by the name of the shadow - and draws the block of the feature: 200', $offeredAfter === $offeredBefore && str_contains( (string) json_encode( $offeredAfter ), 'Shadow of the pool' ) === false && $tileStatus === 200 );
+ninoUser( $appData, 'maker@example.com', [ ThemeLab::PERM ] );
+[ , $list ] = poolCall( $appData, 'pool-list' );
+$shadows = array_column( array_filter( $list['blocks'] ?? [], static fn( array $row ): bool => $row['source']['key'] === 'pool' && in_array( $row['key'], [ 'hero-full', 'header-line' ], true ) ), null, 'key' );
+check( '...and the pool lists both, as blocks of the pool', array_keys( $shadows ) === [ 'header-line', 'hero-full' ] && $shadows['hero-full']['own'] === true && $shadows['header-line']['own'] === false && $shadows['hero-full']['names']['en_US'] === 'Shadow of the pool, own' );
+
+echo "\nG. A key of a request is never a path\n";
+
+// A block that is a folder beside the pool and one below a folder of it: a key that is a path would find them
+poolPut( $dir. '/private/data/theme-lab/sibling-block', $heroFull );
+poolPut( $dir. '/private/data/theme-lab/pool/folder/inner-block', $heroFull );
+poolPut( $features. '/ThemeLab/sibling-block', $heroFull );
+$ownTheme( 'decoy-theme', $under( 'mine-hero', $heroFull ) );
+$treeNow = poolTree( $dir );
+$stamp = Theme::stamp( $appData );
+$answers = [];
+
+foreach( [ '..', '.', '../outside', '../sibling-block', 'folder/inner-block', '../../ThemeLab/sibling-block', 'a/b', 'a\\b', '.hidden', '.work-x', '', 'UPPER', str_repeat( 'a', 41 ), 'mine-hero/../x', "mine-hero\0", '/mine-hero', 'mine-hero/' ] as $block ) {
+
+	foreach( [ [ 'pool', 'pool' ], [ 'own', 'second' ] ] as [ $kind, $key ] ) {
+
+		[ $tileStatus, $tileBody ] = poolCall( $appData, 'pool-tile', [ 'kind' => $kind, 'key' => $key, 'block' => $block ] );
+		[ $takeStatus ] = poolCall( $appData, 'pool-take', [ 'kind' => $kind, 'key' => $key, 'block' => $block, 'stamp' => $stamp ] );
+		$answers[$kind. ' '. addcslashes( $block, "\0..\37" )] = [ $tileStatus, $takeStatus, isset( $tileBody['token'] ) ];
+	}
+}
+
+check( 'a block key that is a path, a dot, a name with a dot before it or with a capital, a key that is too long or none is no block of the pool or of a theme: 400 or 404 for the picture and for the take, no draft, nothing written', array_filter( $answers, static fn( array $one ): bool => in_array( $one[0], [ 400, 404 ], true ) === false || in_array( $one[1], [ 400, 404 ], true ) === false || $one[2] === true ) === [] && poolTree( $dir ) === $treeNow );
+$answers = [];
+
+foreach( [ [ '..', 'second' ], [ '.', 'second' ], [ 'own', '..' ], [ 'own', '.' ], [ 'own', 'second/..' ], [ 'own', '../second' ], [ 'own', '../own/decoy-theme' ], [ 'own', 'second/../decoy-theme' ], [ '../own', 'decoy-theme' ], [ 'own', 'a/b' ], [ 'own', '../../private' ], [ 'own', '' ], [ '../own', 'second' ], [ 'own/', 'second' ], [ 'pool', '../pool' ], [ 'pool', 'pool/..' ], [ 'shipped', '../own/second' ] ] as [ $kind, $key ] ) {
+
+	[ $tileStatus, $tileBody ] = poolCall( $appData, 'pool-tile', [ 'kind' => $kind, 'key' => $key, 'block' => 'mine-hero' ] );
+	[ $takeStatus, $takeBody ] = poolCall( $appData, 'pool-take', [ 'kind' => $kind, 'key' => $key, 'block' => 'mine-hero', 'stamp' => $stamp ] );
+	$answers[$kind. '|'. $key] = [ $tileStatus, $takeStatus. ' '. ( $takeBody['code'] ?? '' ), isset( $tileBody['token'] ) ];
+}
+
+check( 'a source that is a path - in its kind or in its key - is none of the sources: 404 for the picture, and for the take the 404 of a block the pool has not or the 409 theme_source of a source that is none, no draft, nothing written', array_filter( $answers, static fn( array $one ): bool => $one[0] !== 404 || in_array( $one[1], [ '404 theme-lab_take_block', '409 theme_source' ], true ) === false || $one[2] === true ) === [] && poolTree( $dir ) === $treeNow );
+check( 'it ended without a warning', ninoWarnings() === [] );
 
 ninoDone( $appData );

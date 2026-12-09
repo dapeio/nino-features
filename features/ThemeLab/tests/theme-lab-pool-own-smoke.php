@@ -13,7 +13,7 @@ declare(strict_types=1);
  *																	C. removing: only a block of the own pool, a delivered one is refused, a delivered block of the same key is the block of the pool once more, a key that is no key is refused
  *																	D. the limits: 200 blocks in the own pool and the files of a theme in it, a write that is cut off leaves nothing a reader sees and the next write sweeps it, a block that was moved
  *																	   aside is put back
- *																	E. the file: the delivered pool with the own blocks over it, as pool/<block>/ in an archive the kernel reads back, a block the kernel refuses and a pool over a limit are no file
+ *																	E. the file: the delivered pool with the own blocks over it - an own block of a key is the block with its own files only -, as pool/<block>/ in an archive the kernel reads back, a block the kernel refuses and a pool over a limit are no file
  *																	F. paths and rights: a key of a request is never a path, a link is no folder of the pool, an account that has no right of the lab is 403 for each of the four
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-pool-own-smoke.php
@@ -409,6 +409,25 @@ check( '...the folder of the feature and the own pool are as they were: a downlo
 [ , $second ] = ownCall( $appData, 'pool-download' );
 check( 'the same pool is the same bytes', $second === $bytes );
 
+// An own block that covers a delivered one is the block whole: the file has the files of the own block and none of the delivered one that it lacks
+$reduced = $heroFull;
+unset( $reduced['variants/plain.tpl'] );
+$reducedJson = (array) json_decode( $heroFull['block.json'], true );
+unset( $reducedJson['variants']['plain'] );
+$reduced['block.json'] = (string) json_encode( $reducedJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE );
+ownPut( $own. '/del-hero', $reduced );
+[ $status, $covered ] = ownCall( $appData, 'pool-download' );
+$readCovered = is_string( $covered ) === true ? \Nino\Archive::read( $covered, 'pool', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+$ofCovered = [];
+
+foreach( is_array( $readCovered ) === true ? $readCovered : [] as $path => $content )
+	if( str_starts_with( $path, 'del-hero/' ) === true )
+		$ofCovered[substr( $path, 9 )] = $content;
+
+ksort( $ofCovered );
+check( 'an own block that covers a delivered one of its key is in the file with its own files only: no variant of the delivered block that it lacks, and the folder of the feature is as it was', $status === 200 && $ofCovered === $reduced && ownTree( $delivered ) === $deliveredTree );
+ownRemove( $own. '/del-hero' );
+
 // A block the kernel refuses is no file: the file would leave it out of the repository
 ownPut( $own. '/bad-one', [ 'block.json' => $heroFull['block.json'], 'block.tpl' => "[section-wrap]\n[/section-wrap]", 'text/en_US.json' => $heroFull['text/en_US.json'] ] );
 [ $status, $body ] = ownCall( $appData, 'pool-download' );
@@ -464,7 +483,7 @@ file_put_contents( $dir. '/outside/keep.txt', 'keep' );
 ownPut( $dir. '/outside/linked', $heroFull );
 $before = ownTree( $dir );
 
-foreach( [ '..', '../outside', 'a/b', 'a\\b', '.hidden', '.work-x', '', 'UPPER', str_repeat( 'a', 41 ), 'seed-hero/../x' ] as $key ) {
+foreach( [ '..', '.', '../outside', 'a/b', 'a\\b', '.hidden', '.work-x', '', 'UPPER', str_repeat( 'a', 41 ), 'seed-hero/../x' ] as $key ) {
 
 	$said = [];
 
