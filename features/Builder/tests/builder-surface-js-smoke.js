@@ -894,7 +894,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return buttons.length === 2 && places.every( function( place ) { return place === true } ) && /\.builder-box-change\s*\{[^}]*justify-content:\s*flex-start/.test( sheet ) === true;
 	} )() );
 
-	check( 'I. 10: the dialog of the source of a link has the tabs "Internal page", "Address", "Choose a value", "New" in that order, and the one that shows what the link has now is open - the first where it has nothing', ( function() {
+	check( 'I. 10: the dialog of the source of a link has the tabs "Internal page", "Address", "Choose a value", "Create new" in that order, and the one that shows what the link has now is open - the first where it has nothing', ( function() {
 		const x = make( 4 );
 		const tabs = function( written ) {
 
@@ -915,7 +915,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		const address = tabs( 'https://example.org' );
 		const key = tabs( '~title' );
 
-		return none.order === 'Internal page|Address|Choose a value|New' && none.open === 'Internal page' && address.open === 'Address' && key.open === 'Choose a value';
+		return none.order === 'Internal page|Address|Choose a value|Create new' && none.open === 'Internal page' && address.open === 'Address' && key.open === 'Choose a value';
 	} )() );
 
 	check( 'F326 c. the dialog of the source lists each text with its words, where it is from and - quietly, in monospace, on a line of its own - the key it is saved under; the same key twice is ONE row, two keys with the same words are two rows each with its own key; no row says "Page Page ..." or "Another place"; the search finds a key as it finds words', ( function() {
@@ -1569,7 +1569,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 		const design = retargeted( 3, '~target' );
 
-		return design.tabs === 'Internal page|Address|Choose a value|New' && design.href === 'page:/contact' && design.key === '/a';
+		return design.tabs === 'Internal page|Address|Choose a value|Create new' && design.href === 'page:/contact' && design.key === '/a';
 	} )() );
 	check( 'H. the account that may design gets the tip, the target and the fixed text as fields and the buttons that change a source, and the markup of a call of html only from the step of the development', ( function() {
 		const two = ofLevel( 3 );

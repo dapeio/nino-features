@@ -4,20 +4,20 @@ return [
 	'key'					=> 'design',
 	'name'				=> [ 'en_US' => 'Design', 'de_DE' => 'Design' ],
 	'description'	=> [
-		'en_US' => 'Design holds the look that belongs to the project: the brand - two colours, the tone of the grounds, the mode of the page and a font each for titles, text and buttons - and three sizes, one for the page, one for the text and one for the space between things. It writes them into a stylesheet of its own, which stands behind the project\'s own stylesheet and names only what was set - and, where only the first colour was set, leaves the second to follow it. Whatever else suggests a value is followed only where the project set none.',
-		'de_DE' => 'Design hält das Aussehen, das dem Projekt gehört: die Marke - zwei Farben, den Ton der Flächen, den Modus der Seite und je eine Schrift für Titel, Text und Knöpfe - und drei Größen, eine für die Seite, eine für den Text und eine für die Abstände. Es schreibt sie in ein eigenes Stylesheet, das hinter dem eigenen Stylesheet des Projekts steht und nur nennt, was gesetzt wurde - und, wo nur die erste Farbe gesetzt wurde, die zweite ihr folgen lässt. Was sonst einen Wert vorschlägt, gilt nur dort, wo das Projekt keinen gesetzt hat.',
+		'en_US' => 'Design holds the look that belongs to the project: the brand – two colours, the surface tone, the colour mode and a font each for titles, text and buttons – and three sizes for the page, the text and the spacing. It writes them into a stylesheet of its own, which comes after the project\'s own stylesheet and contains only what was set; where only the first colour was set, the second follows it. Suggested values apply only where the project set none.',
+		'de_DE' => 'Design verwaltet das Aussehen des Projekts: die Marke – zwei Farben, den Grundton der Flächen, den Farbmodus und je eine Schrift für Titel, Text und Buttons – und drei Größen für Seite, Text und Abstände. Daraus erstellt es ein eigenes Stylesheet, das hinter dem eigenen Stylesheet des Projekts steht und nur enthält, was gesetzt wurde; ist nur die erste Farbe gesetzt, richtet sich die zweite nach ihr. Vorgeschlagene Werte gelten nur, wo das Projekt keinen Wert gesetzt hat.',
 	],
 	// All six sections, the empty ones too
 	'manual'			=> [
 		'shortcodes' => [],
 		'markup' => [
 			'private/data/design/design.json' => [
-				'en_US' => 'The values the project set, as one flat map: the seven values of the brand and the sizes size, text and space as small or large; medium is the standard and is not kept.',
-				'de_DE' => 'Die Werte, die das Projekt gesetzt hat, als eine flache Karte: die sieben Werte der Marke und die Größen size, text und space als small oder large; medium ist der Standard und wird nicht gehalten.',
+				'en_US' => 'The values the project set, as one flat map: the seven values of the brand and the sizes size, text and space as small or large; medium is the default and is not stored.',
+				'de_DE' => 'Die Werte, die das Projekt gesetzt hat, als eine flache Liste: die sieben Werte der Marke und die Größen size, text und space als small oder large; medium ist der Standard und wird nicht gespeichert.',
 			],
 			'private/assets/brand.css' => [
-				'en_US' => 'The stylesheet built from them: font faces and one :root rule of --brand-* tokens, put at the end of the bundle of the site; there is no file where nothing is set or suggested.',
-				'de_DE' => 'Das daraus gebaute Stylesheet: Schriftschnitte und eine :root-Regel aus --brand-*-Tokens, ans Ende des Bündels der Website gesetzt; wo nichts gesetzt oder vorgeschlagen ist, gibt es die Datei nicht.',
+				'en_US' => 'The stylesheet built from them: font faces and one :root rule of --brand-* tokens, put at the end of the site bundle; where nothing is set or suggested, there is no file.',
+				'de_DE' => 'Das daraus erstellte Stylesheet: Schriftschnitte und eine :root-Regel mit --brand-*-Tokens, ans Ende des Bundles der Website gesetzt; ist nichts gesetzt oder vorgeschlagen, gibt es die Datei nicht.',
 			],
 			'--brand-scale-size' => [
 				'en_US' => 'The factor of the page size, 0.9375 for small and 1.125 for large; --brand-scale-text (0.9, 1.1) and --brand-scale-space (0.8, 1.25) are the same for the text and the space, and medium writes no line.',
@@ -35,18 +35,18 @@ return [
 				'de_DE' => 'Die Schriften aus public/fonts/ mit Lizenz und ihrem Platz in der Marke, dazu die signierte Liste des Repositorys, geladen nur auf Knopfdruck, um eine Familie zu installieren.',
 			],
 			'Design > Settings' => [
-				'en_US' => 'The form of the two settings of the repository, its address and its public key, which the workbench draws from the manifest; it needs the right /_admin/features/manage.',
-				'de_DE' => 'Das Formular der zwei Einstellungen des Repositorys, Adresse und öffentlicher Schlüssel, das die Werkbank aus dem Manifest zeichnet; es braucht das Recht /_admin/features/manage.',
+				'en_US' => 'The form of the two repository settings, its address and its public key, which the workbench builds from the manifest; it needs the right /_admin/features/manage.',
+				'de_DE' => 'Das Formular der zwei Einstellungen des Repositorys, Adresse und öffentlicher Schlüssel, das die Workbench aus dem Manifest erstellt; es braucht das Recht /_admin/features/manage.',
 			],
-			'Design > Own CSS' => [
-				'en_US' => 'Writes the stylesheet of the project, private/assets/style.css, as it is, with a preview of the website, behind /_admin/design/css, which no role gets by itself.',
-				'de_DE' => 'Schreibt das Stylesheet des Projekts, private/assets/style.css, wie es ist, mit Vorschau der Website, hinter /_admin/design/css, das keine Rolle von sich aus bekommt.',
+			'Design > Custom CSS' => [
+				'en_US' => 'Edits the project stylesheet, private/assets/style.css, as it is, with a preview of the website, behind /_admin/design/css, which no role gets by itself.',
+				'de_DE' => 'Bearbeitet das Stylesheet des Projekts, private/assets/style.css, so, wie es ist, mit Vorschau der Website, hinter /_admin/design/css, das keine Rolle von sich aus bekommt.',
 			],
 		],
 		'callbacks' => [
 			'/nino/http/request' => [
-				'en_US' => 'Draws a page with the draft of the panel in place of the stylesheet of the brand, or the draft of the own css in place of the stylesheet of the project, for the session and account holding its token.',
-				'de_DE' => 'Zeichnet eine Seite mit dem Entwurf des Panels statt des Stylesheets der Marke oder dem Entwurf des eigenen CSS statt des Stylesheets des Projekts, für Sitzung und Konto, die sein Token halten.',
+				'en_US' => 'Renders a page with the draft of the panel in place of the brand stylesheet, or the draft of the custom CSS in place of the project stylesheet, for the session and account that hold its token.',
+				'de_DE' => 'Zeigt eine Seite mit dem Entwurf des Panels statt des Stylesheets der Marke oder dem Entwurf des eigenen CSS statt des Stylesheets des Projekts, für Sitzung und Konto, denen das Token gehört.',
 			],
 			'/nino/shortcodes/assets/output/css' => [
 				'en_US' => 'Answers the link to /.cache/style.css of a request with a draft with the bundle built in memory; a link to another bundle and the draft of another feature stay as they are.',
@@ -54,21 +54,21 @@ return [
 			],
 			'/nino/admin/restore' => [
 				'en_US' => 'Puts the values of the archive back itself and builds the stylesheet where the archive holds one; its file leaves the folder the kernel copies, and an archive with none leaves none.',
-				'de_DE' => 'Legt die Werte des Archivs selbst zurück und baut das Stylesheet, wo das Archiv eines enthält; seine Datei verlässt den Ordner, den der Kernel kopiert, und ein Archiv ohne lässt keines.',
+				'de_DE' => 'Spielt die Werte des Archivs selbst zurück und erstellt das Stylesheet, wo das Archiv eines enthält; die Datei liegt außerhalb des vom Kernel kopierten Ordners, ein Archiv ohne lässt keines.',
 			],
 			'/design/suggestion' => [
 				'en_US' => 'Asked whenever the stylesheet is built: a feature that answers it gives a map of the seven values of the brand or nothing, and a value stands only where the project set none.',
 				'de_DE' => 'Wird gefragt, sooft das Stylesheet gebaut wird: ein Feature, das ihn beantwortet, gibt eine Karte der sieben Werte der Marke oder nichts, und ein Wert gilt nur, wo das Projekt keinen gesetzt hat.',
 			],
 			'/design/roles' => [
-				'en_US' => 'Asked whenever the panel opens: an answer lists the roles of the brand a feature paints; the second colour is offered where nobody answers, an answer or the own css names it, or the project set it.',
-				'de_DE' => 'Gefragt beim Öffnen des Panels: eine Antwort listet die gemalten Rollen; die zweite Farbe wird angeboten, wo niemand antwortet, eine Antwort oder das eigene CSS sie nennt oder sie gesetzt ist.',
+				'en_US' => 'Asked whenever the panel opens: an answer lists the brand roles a feature uses; the second colour is offered where nobody answers, an answer or the custom CSS uses it, or the project set it.',
+				'de_DE' => 'Beim Öffnen des Panels: Eine Antwort nennt die Markenrollen eines Features; die zweite Farbe erscheint, wenn niemand antwortet, eine Antwort oder das eigene CSS sie nutzt oder sie gesetzt ist.',
 			],
 		],
 		'install' => [
 			'data/design/design.json' => [
 				'en_US' => 'An empty set of values, put there when the feature is switched on, so that a backup made before any value was set holds the folder and a restore of it takes values set later away.',
-				'de_DE' => 'Eine leere Menge von Werten, beim Einschalten des Features dorthin gelegt, damit eine Sicherung vor dem ersten Wert den Ordner enthält und ihre Wiederherstellung später gesetzte Werte wieder wegnimmt.',
+				'de_DE' => 'Eine leere Menge von Werten, beim Einschalten des Features angelegt, damit ein Backup vor dem ersten Wert den Ordner enthält und seine Wiederherstellung später gesetzte Werte wieder löscht.',
 			],
 			'public/fonts/<slug>/' => [
 				'en_US' => 'A family installed from the repository: .woff2 files, LICENSE.txt and font.json, checked against the signed list and moved into place whole; a folder put there by hand is not replaced.',

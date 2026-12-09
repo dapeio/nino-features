@@ -413,8 +413,8 @@ function world( options ) {
 
 	check( 'A. the row has no "›" at its end - the list is a table, not a list of rows that open - and a click on the row opens nothing: the pencil does',
 		findAll( w.list, function( el ) { return String( el.className ).indexOf('nino-admin-row-chev') !== -1 } ).length === 0 && ( function() { const before = w.state.hash; fire( w.row('header-shop'), 'click' ); return w.state.hash === before && w.state.opened.length === 0 } )() );
-	check( 'A. the second line of a named frame says "Word: landing" - the word after a colon - and the standard ones say "Standard"',
-		textOf( w.row('header-landing') ).indexOf('Word: landing') !== -1 && textOf( w.row('header') ).indexOf('Word:') === -1 );
+	check( 'A. the second line of a named frame says "Short name: landing" - the word after a colon - and the standard ones say "Standard"',
+		textOf( w.row('header-landing') ).indexOf('Short name: landing') !== -1 && textOf( w.row('header') ).indexOf('Short name:') === -1 );
 
 	// a pane as narrow as a phone: the pencil is the only button that stands in a row, everything else is behind "More actions" - the name and the heads have the room
 	const phone = world( { narrow : { matches : true } } );
