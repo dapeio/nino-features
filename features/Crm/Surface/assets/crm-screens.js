@@ -2802,6 +2802,7 @@
 		const timers = {};
 		const slots = [];
 		const busy = {};
+		const pending = {};
 		const field = el( 'textarea', { class: 'task-field', id: 'task-new-text', rows: 1, maxlength: '4000', placeholder: t( 'tasks.new' ), 'aria-label': t( 'tasks.new' ) } );
 		const add = el( 'button', { type: 'submit', class: 'btn sm primary', id: 'task-add', text: t( 'tasks.add' ) } );
 		const form = el( 'form', { class: 'task-new', id: 'task-new', novalidate: 'novalidate' }, field, add );
@@ -2866,6 +2867,9 @@
 			}
 		} );
 
+		// Whether a question stands over the page (a dialog is open)
+		const asking = function() { return Array.from( state.dialogs.children ).some( function( box ) { return box.open === true } ) };
+
 		const keep = function( id, area ) {
 
 			wn.clearTimeout( timers[id] );
@@ -2878,7 +2882,7 @@
 
 			busy[id] = true;
 
-			return call( 'crm-tasks/text', { id : id, text : text }, 'tasks.error' ).then( function( answer ) {
+			pending[id] = call( 'crm-tasks/text', { id : id, text : text }, 'tasks.error' ).then( function( answer ) {
 
 				busy[id] = false;
 
@@ -2895,6 +2899,8 @@
 				else if( drafts[id] !== undefined )
 					keep( id, area );
 			} );
+
+			return pending[id];
 		};
 
 		const act = function( action, id, extra ) {
@@ -3022,10 +3028,12 @@
 					drafts[task.id] = area.value;
 					growArea( area );
 					wn.clearTimeout( timers[task.id] );
-					timers[task.id] = wn.setTimeout( function() { if( live() === true ) keep( task.id, area ) }, TASK_PAUSE );
+					timers[task.id] = wn.setTimeout( function() { if( live() === true && asking() !== true ) keep( task.id, area ) }, TASK_PAUSE );
 				} );
-				area.addEventListener( 'blur', function() { if( drafts[task.id] !== undefined && live() === true ) keep( task.id, area ) } );
-				saver( slot, row, function() { keep( task.id, area ) }, function() { return drafts[task.id] !== undefined && drafts[task.id] !== task.text }, function() { return busy[task.id] === true } );
+				// The field stores what was typed when it is left or after a pause - not while the question before a screen is left stands: the focus moves into the question and would store the text that Discard is to drop
+				// (measured with Chromium: the text was stored with the question open, and Discard left it stored). What is on its way to the server is waited for before the page asks (leave()): text that was typed after it started, and text of a save that failed, count as not stored
+				area.addEventListener( 'blur', function() { if( drafts[task.id] !== undefined && live() === true && asking() !== true ) keep( task.id, area ) } );
+				saver( slot, row, function() { keep( task.id, area ) }, function() { return drafts[task.id] !== undefined && drafts[task.id] !== task.text }, function() { return busy[task.id] === true }, false, undefined, function() { return pending[task.id] ?? Promise.resolve() } );
 				slots.push( slot );
 				list.appendChild( row );
 				growArea( area );

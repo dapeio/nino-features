@@ -1177,10 +1177,12 @@
 	 *	@param		{boolean}		[strict]				A form with nothing unstored is nothing to save even where it holds the focus
 	 *	@param		{Function}	[discard]				Called where the person answers the question before the screen is left with Discard and the form holds input that was not stored (dirty() says true): the package drops what it keeps of the input beyond the screen - a text it draws again when the screen is opened a second time. Not called for a form with nothing unstored, and not where the person stays
 	 *
+	 *	@param		{Function}	[wait]					Called where the person goes away while busy() says a save runs: answers a promise that is settled when that save is through. The way out waits for it and asks again what is not stored: a save that went through leaves nothing to ask, one that failed leaves the question with the input in the form
+	 *
 	 *	@return		{void}
 	 */
-	const saver = function( slot, node, run, dirty, busy, strict, discard ) {
-		state.saver[slot] = { node : node, run : run, dirty : dirty, busy : busy, strict : strict === true, discard : discard };
+	const saver = function( slot, node, run, dirty, busy, strict, discard, wait ) {
+		state.saver[slot] = { node : node, run : run, dirty : dirty, busy : busy, strict : strict === true, discard : discard, wait : wait };
 	};
 	const unsaver = function( slot ) {
 		delete state.saver[slot];
@@ -1206,6 +1208,21 @@
 	 *	@return		{void}
 	 */
 	const leave = function( go ) {
+
+		// A save that runs is waited for, then the page asks again what is not stored: the text of a save that went through is stored, and one that failed is still in its form
+		const running = Object.keys( state.saver ).map( function( slot ) { return state.saver[slot] } ).filter( function( one ) { return typeof one.wait === 'function' && typeof one.busy === 'function' && one.busy() === true } );
+
+		if( running.length > 0 ) {
+
+			const mine = state.view;
+
+			Promise.all( running.map( function( one ) { return one.wait() } ) ).then( function() {
+				if( state.view === mine )
+					leave( go );
+			} );
+
+			return;
+		}
 
 		const what = unsaved();
 

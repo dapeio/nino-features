@@ -2179,6 +2179,122 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 			check( 'yes calls the discard of the form that holds input that was not stored, once, and not that of a form with nothing unstored; a form with no discard goes on as it did', called.join() === 'typed' && held.location.hash === '#clients' );
 		}
 
+		// the text of a task stores itself when the field is left or after a pause; the question before a screen is left is about what is not stored, and while it stands the field stores nothing: Discard drops the text, and a text
+		// that is on its way to the server is no reason to ask
+		{
+			const sent = [];
+			// The tasks are copied for each answer: the script keeps the text that was stored on the task it was given
+			const answers = server( { 'crm-tasks/list' : function() { return [ 200, { tasks : TASKS.map( function( one ) { return Object.assign( {}, one ) } ) } ] }, 'crm-tasks/text' : function( data ) { sent.push( data ); return [ 200, { ok : true } ] } } );
+			const typed = async function( how ) {
+
+				const w = world( { hash : '#project-12', answers : answers } );
+
+				await settle();
+				sent.length = 0;
+
+				const area = inMain( w, '.task-text' )[0];
+				const link = all( w.nav, 'a' ).find( function( anchor ) { return anchor.getAttribute( 'href' ) === '#clients' } );
+				const pause = function( spend ) { w.timers.filter( function( timer ) { return timer.ms === 1500 && timer.cleared !== true } ).forEach( function( timer ) { if( spend !== false ) timer.cleared = true; timer.fn() } ) };
+
+				type( area, 'Mix the second song with strings', false );
+
+				return { w : w, area : area, link : link, pause : pause };
+			};
+
+			const dropped = await typed();
+
+			click( dropped.w, dropped.link );
+			check( 'a text of a task that was typed and not stored: leaving the screen asks, and the page stays where it was', dropped.w.dialogs.length === 1 && dropped.w.location.hash === '#project-12' && sent.length === 0 );
+			fire( dropped.area, 'blur', { target : dropped.area } );
+			dropped.pause( false );
+			await settle();
+			check( 'the focus that moves into the question and the pause that runs out while it stands store nothing', sent.length === 0 && dropped.w.all( 'crm-tasks/text' ).length === 0 );
+			click( dropped.w, all( dropped.w.dialogs[0], 'button' ).pop() );
+			await settle();
+			dropped.pause();
+			fire( dropped.area, 'blur', { target : dropped.area } );
+			await settle();
+			check( 'Discard drops the text: the screen is left and nothing of what was typed is stored', dropped.w.location.hash === '#clients' && sent.length === 0 && dropped.w.all( 'crm-tasks/text' ).length === 0 );
+
+			const kept = await typed();
+
+			click( kept.w, kept.link );
+			fire( kept.area, 'blur', { target : kept.area } );
+			click( kept.w, all( kept.w.dialogs[0], 'button' )[0] );
+			await settle();
+			check( 'Cancel stays on the screen and stores nothing yet', kept.w.location.hash === '#project-12' && sent.length === 0 && kept.area.value === 'Mix the second song with strings' );
+			fire( kept.area, 'blur', { target : kept.area } );
+			await settle();
+			check( 'the field stores the text when it is left once the question is gone', sent.length === 1 && sent[0].text === 'Mix the second song with strings' && String( sent[0].id ) === '1' );
+
+			// A save that runs while the screen is left is waited for: one that went through leaves nothing to ask, one that failed leaves the question - and the text in its field - by the link, the sign-out and the tab of the app of the tasks
+			const outcomes = { saved : [ 200, { ok : true } ], 500 : [ 500, { error : 'x', code : 'crm_failed' } ], 409 : [ 409, { error : 'x', code : 'crm_tasks_unknown' } ], offline : 'offline' };
+			const leaving = async function( outcome, exit ) {
+
+				const posted = [];
+				const w = world( exit === 'tab' ? { hash : '', app : 'todo', answers : server( { 'crm-tasks/list' : answers['crm-tasks/list'], 'crm-tasks/text' : function( data ) { posted.push( data ); return outcomes[outcome] }, 'crm/signout' : function() { return [ 200, { ok : true } ] } } ) } : { hash : '#project-12', answers : server( { 'crm-tasks/list' : answers['crm-tasks/list'], 'crm-tasks/text' : function( data ) { posted.push( data ); return outcomes[outcome] }, 'crm/signout' : function() { return [ 200, { ok : true } ] } } ) } );
+
+				await settle();
+
+				const area = inMain( w, '.task-text' )[0];
+				const door = exit === 'link' ? all( w.nav, 'a' ).find( function( anchor ) { return anchor.getAttribute( 'href' ) === '#clients' } ) : ( exit === 'tab' ? inMain( w, '.todo-tabs a' )[0] : w.page.getElementById( 'signout' ) );
+
+				type( area, 'Mix the second song with strings', false );
+				fire( area, 'blur', { target : area } );
+				click( w, door );
+
+				const early = w.dialogs.length;
+
+				await settle();
+
+				return { w : w, posted : posted, area : area, early : early, left : exit === 'link' ? w.location.hash === '#clients' : ( exit === 'signout' ? w.all( 'crm/signout' ).length === 1 : w.dialogs.length === 0 ) };
+			};
+
+			for( const exit of [ 'link', 'signout', 'tab' ] ) {
+
+				const done = await leaving( 'saved', exit );
+
+				check( 'the '+ exit+ ' away while the text is on its way to the server waits for it and goes on without a question once it is stored', done.early === 0 && done.w.dialogs.length === 0 && done.left === true && done.posted.length === 1 && done.posted[0].text === 'Mix the second song with strings' );
+
+				for( const outcome of [ '500', '409', 'offline' ] ) {
+
+					const failed = await leaving( outcome, exit );
+
+					check( 'the '+ exit+ ' away while the save of the text fails ('+ outcome+ ') stays: the question comes with the text in its field and nothing was ended', failed.w.dialogs.length === 1 && failed.left === false && failed.area.value === 'Mix the second song with strings' && failed.w.all( 'crm/signout' ).length === 0 );
+				}
+			}
+
+			const failed = await leaving( '500', 'link' );
+
+			click( failed.w, all( failed.w.dialogs[0], 'button' )[0] );
+			await settle();
+			check( 'Cancel after the failed save keeps the screen and the text', failed.w.location.hash === '#project-12' && failed.area.value === 'Mix the second song with strings' && failed.posted.length === 1 );
+
+			// what is typed after the save has begun is not stored: the browser asks before the page is reloaded or closed, and the page stores it when the save is through
+			const more = world( { hash : '#project-12', answers : server( { 'crm-tasks/list' : answers['crm-tasks/list'], 'crm-tasks/text' : function( data ) { sent.push( data ); return [ 200, { ok : true } ] } } ) } );
+
+			await settle();
+			sent.length = 0;
+
+			const field = inMain( more, '.task-text' )[0];
+			const unload = function() {
+
+				const event = { prevented : false, returnValue : undefined, preventDefault : function() { this.prevented = true } };
+
+				more.send( 'beforeunload', event );
+
+				return event.prevented === true;
+			};
+
+			type( field, 'Mix the second song with strings', false );
+			fire( field, 'blur', { target : field } );
+			type( field, 'Mix the second song with strings and bells', false );
+			check( 'text typed after the save began is not stored: the reload and the close ask', unload() === true );
+			click( more, all( more.nav, 'a' ).find( function( anchor ) { return anchor.getAttribute( 'href' ) === '#clients' } ) );
+			await settle();
+			check( 'the way out waits, the rest is stored too, and nothing asks', more.dialogs.length === 0 && sent.length === 2 && sent[1].text === 'Mix the second song with strings and bells' );
+		}
+
 		// leaving the page with what was typed: the reload and the close ask as the form does, and the sign-out asks before the session ends
 		{
 			const door = world( { hash : '#client-1-notes', answers : server( { 'crm/signout' : function() { return [ 200, { ok : true } ] } } ) } );
