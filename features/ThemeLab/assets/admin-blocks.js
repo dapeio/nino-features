@@ -1,11 +1,14 @@
 /**
  *	Nino features
- *	Theme lab / Blocks		The area Blocks of the panel "Theme lab" (see admin.js beside this file): the blocks of the working theme - blocks/<key>/ - listed by their side, made, edited in the
+ *	Theme lab / Blocks		The area Blocks of the panel "Theme lab" (see admin.js beside this file): the blocks of the working theme - blocks/<key>/ - as a table over the whole width, made, edited in the
  *												editor of the Builder, renamed and taken away.
  *
- *												The list says for each block its name and key, its category, on how many templates the finder of the Builder finds it (not known where nobody answers, which is not none)
- *												and, where the block has the key of a block of a feature, that it hides that block. A block that the kernel does not read - a project block has its key, or the
- *												folder is no block - is listed with the reason and can be renamed or taken away.
+ *												The table (Nino.adminUi.directory) has a row for each block: its name with its key under it, its kind (its category, or the header or the footer), its variants - the number and their
+ *												labels - and on how many templates the finder of the Builder finds it (not known where nobody answers, which is not none) and which. A choice of the side - page, header or footer - and
+ *												the search narrow it; what they and the order and the page hold is kept in B and outlives the reading of the lab anew. A block that the kernel does not read - a project block has its key, or the
+ *												folder is no block - or that rests says why in its row and can be renamed or taken away; where the block has the key of a block of a feature it says that it hides that block. A press on a
+ *												row opens the editor. Edit and Variants stand in the row, Details, Rename and Delete are in its menu: the button of a menu item is in the page only while it is pressed, and the dialogs it
+ *												opens take it as their opener, which gives the focus back to the menu button of the row. The buttons Create block and Copy from a theme (admin-take.js) stand over the table.
  *
  *												A block is made from a name (which makes the key), a kind - a category of a page, or the header or the footer - and is written soft, on the stamp. A key that only a
  *												block of a feature holds is made over it only after the dialog says that the feature's block is hidden. The editor of the Builder (Nino.admin.builder.editor) works on the
@@ -14,10 +17,12 @@
  *												#theme-lab/blocks/<key>, the sheet of a variant #theme-lab/blocks/<key>/<variant>. Renaming a block that a template names is refused. Taking a block away is soft where no template names it, and a hard change - the state first, the
  *												pages named in the dialog, the tick of the maintenance mode (Nino.admin.theme.hard) - where one does or nobody can say. The lab is read anew after each change.
  *
- *												A block has up to eight variants besides block.tpl, each a template of its own: the list shows them under the block in the order they are offered, with what names each
- *												one, and makes, renames, orders and removes them. Each form - block.tpl and every variant - is a sheet of its own in the editor and has its own save; the texts and the pictures
+ *												A block has up to eight variants besides block.tpl, each a template of its own. Variants on a row opens them as a view of their own under the area (lab.under): the bar has the way back to
+ *												Blocks, the block's name and its key, the strip of the areas is out of the way and the table is not in view. The view has the forms - block.tpl first, then each variant in the order they are
+ *												offered - with what names each one, and makes, renames, orders and removes them. It has no address of its own; the block is held in B, so that the view is back after the lab is read anew and
+ *												after the sheet of a form is left. Each form - block.tpl and every variant - is a sheet of its own in the editor and has its own save; the texts and the pictures
  *												are the block's. A form that needs a feature that is off rests: it says so and has no sheet. A variant a template names is not renamed by its key and is taken away only by a
- *												hard change, as a block is.
+ *												hard change, as a block is. A block with no variants has no form in the answer: the view shows block.tpl, which has a sheet and no label to change.
  *
  *	@package					Dape/Nino
  *	@author						David Perchermeier <mail@dape.io>
@@ -35,8 +40,10 @@
 	// The name of the form that block.tpl is: no variant
 	const PLAIN = '';
 
-	// What the area holds while it is on screen: the answer the lab was drawn from, the lab's interface and the block whose sheet is open
-	const B = { lab : null, body : null, open : '', form : '', sheet : null };
+	// What the area holds while it is on screen: the answer the lab was drawn from, the lab's interface, the elements of the area (the table with the buttons over it, and the view of the variants of a block), the table
+	// and what it was left as - the search, the choice of the side, the order and the page - which outlive every reading of the lab, the block whose variants are in view ('' for the table) with the level under the area
+	// that says so, the block whose sheet is open with its form, and the id of the button that has the focus once the screen is drawn
+	const B = { lab : null, body : null, main : null, sub : null, head : null, table : null, held : {}, variants : '', level : null, open : '', form : '', sheet : null, focus : '' };
 
 	const word = function( key, ...params ) {
 		return Nino.adminUi.format( Nino.content.getText( '/_admin/theme-lab/'+ key ), ...params );
@@ -91,18 +98,6 @@
 			return null;
 
 		return uses.forms?.[key]?.[name] ?? { pages : 0, frames : 0, last : 0, other : 0, calls : 0, templates : [], more : 0 };
-	};
-
-	const usedText = function( key ) {
-
-		const used = usedOf( key );
-
-		if( used === null )
-			return word('blocks/used/unknown');
-
-		const count = tally( used );
-
-		return count === 0 ? word('blocks/used/none') : ( count === 1 ? word( 'blocks/used/one', namesOf( used ) ) : word( 'blocks/used', count, namesOf( used ) ) );
 	};
 
 	// --- the sheet: the editor of the Builder ----------------------------------------------------------------------
@@ -221,6 +216,8 @@
 		if( B.open === '' )
 			return;
 
+		// The focus goes back to what opened the sheet: the button of the form in the view of the variants, the one of the block in the table
+		B.focus = B.variants === '' ? 'theme-lab-block-edit-'+ B.open : 'theme-lab-variant-edit-'+ B.open+ ( B.form === '' ? '' : '-'+ B.form );
 		editor().close();
 		B.open = '';
 		B.form = '';
@@ -273,6 +270,9 @@
 		level.classList.add('builder-hosted');
 		B.open = '';
 		B.form = '';
+
+		// The sheet of a variant is a form of the block's variants and is left for them; the sheet of block.tpl is left for the view it was opened from - the table, where the hand did not come from the variants
+		B.variants = variant !== '' ? key : ( B.variants === key ? key : '' );
 
 		// The form is named only where it is a variant: block.tpl is the sheet a request without a form asks for
 		const asked = { key : key, locale : Nino.admin.workLocale.current };
@@ -353,9 +353,9 @@
 		return entry.state === 'resting' ? word('blocks/state/resting') : '';
 	};
 
-	const button = function( label, press, id, name ) {
+	const button = function( label, press, id, name, kind = 'secondary' ) {
 
-		const one = Nino.adminUi.button( label, press, { kind : 'secondary', id : id, className : 'nino-admin-btn--small' } );
+		const one = Nino.adminUi.button( label, press, { kind : kind, id : id, className : 'nino-admin-btn--small' } );
 
 		if( name !== '' )
 			one.setAttribute( 'aria-label', name );
@@ -363,28 +363,23 @@
 		return one;
 	};
 
-	// The variants of a block under its row: block.tpl first, then each variant in the order it is offered, with what names it, a form that rests says why, and the ways to edit, rename,
-	// order and remove it. A form is a sheet of its own; the order is the order of block.json
+	// The variants of a block, in the view the lab has for them: block.tpl first, then each variant in the order it is offered, with what names it, a form that rests says why, and the ways to edit, rename, order and
+	// remove it. A form is a sheet of its own; the order is the order of block.json. A block with no variants has no form in the answer: block.tpl is shown all the same, with its sheet to edit and nothing to rename
 	const formsOf = function( entry ) {
 
 		const forms = Array.isArray( entry.forms ) === true ? entry.forms : [];
+		const shown = forms.length === 0 ? [ { name : PLAIN, label : '', labels : {}, missing : [] } ] : forms;
 		const box = el( 'div', 'theme-lab-block-variants' );
-		const head = el( 'div', 'theme-lab-block-variants-head' );
-
-		head.appendChild( el( 'strong', 'theme-lab-block-variants-title', word('blocks/variants/title') ) );
-		box.appendChild( head );
 
 		if( forms.length === 0 )
 			box.appendChild( el( 'p', 'theme-lab-block-variants-none', word('blocks/variants/none') ) );
-		else {
-
+		else
 			box.appendChild( el( 'p', 'theme-lab-block-variants-hint', word('blocks/variants/hint') ) );
 
-			const list = el( 'ol', 'theme-lab-block-forms' );
+		const list = el( 'ol', 'theme-lab-block-forms' );
 
-			forms.forEach( function( form, index ) { list.appendChild( formRow( entry, form, index, forms.length ) ) } );
-			box.appendChild( list );
-		}
+		shown.forEach( function( form, index ) { list.appendChild( formRow( entry, form, index, shown.length, forms.length > 0 ) ) } );
+		box.appendChild( list );
 
 		if( forms.length > MOST )
 			box.appendChild( el( 'p', 'theme-lab-block-variants-most', word( 'blocks/variants/most', MOST ) ) );
@@ -394,12 +389,13 @@
 		return box;
 	};
 
-	const formRow = function( entry, form, index, count ) {
+	const formRow = function( entry, form, index, count, renamable ) {
 
 		const row = el( 'li', 'theme-lab-block-form' );
 		const head = el( 'div', 'theme-lab-block-form-head' );
 		const name = form.label === '' ? word('blocks/variants/standard') : form.label;
 		const id = entry.key+ ( form.name === '' ? '' : '-'+ form.name );
+		const text = el( 'div', 'theme-lab-block-form-text' );
 
 		row.dataset.form = form.name;
 		head.appendChild( el( 'strong', 'theme-lab-block-form-name', name ) );
@@ -409,20 +405,23 @@
 		else
 			head.appendChild( el( 'code', 'theme-lab-block-form-key', word('blocks/variants/standard') ) );
 
-		row.appendChild( head );
+		text.appendChild( head );
 
 		if( form.name !== '' )
-			row.appendChild( el( 'p', 'theme-lab-block-form-used', formUsedText( entry.key, form.name ) ) );
+			text.appendChild( el( 'p', 'theme-lab-block-form-used', formUsedText( entry.key, form.name ) ) );
 
 		if( form.missing.length > 0 )
-			row.appendChild( el( 'p', 'theme-lab-block-form-state', word( 'blocks/variants/off', form.missing.join(', ') ) ) );
+			text.appendChild( el( 'p', 'theme-lab-block-form-state', word( 'blocks/variants/off', form.missing.join(', ') ) ) );
+
+		row.appendChild( text );
 
 		const buttons = el( 'div', 'theme-lab-look-buttons' );
 
 		if( form.missing.length === 0 )
 			buttons.appendChild( button( word('blocks/variants/edit'), function() { edit( entry.key, form.name ) }, 'theme-lab-variant-edit-'+ id, word( 'blocks/variants/edit/of', name ) ) );
 
-		buttons.appendChild( button( word('blocks/variants/rename'), function() { renameVariantDialog( entry, form ) }, 'theme-lab-variant-rename-'+ id, word( 'blocks/variants/rename/of', name ) ) );
+		if( renamable === true )
+			buttons.appendChild( button( word('blocks/variants/rename'), function() { renameVariantDialog( entry, form ) }, 'theme-lab-variant-rename-'+ id, word( 'blocks/variants/rename/of', name ) ) );
 
 		// block.tpl is the first form and stays it: the variants are ordered among themselves
 		if( form.name !== '' ) {
@@ -433,7 +432,7 @@
 			if( index < count - 1 )
 				buttons.appendChild( button( word('blocks/variants/down'), function() { moveVariant( entry, form.name, 1 ) }, 'theme-lab-variant-down-'+ id, word( 'blocks/variants/down/of', name ) ) );
 
-			buttons.appendChild( button( word('blocks/variants/remove'), function() { removeVariant( entry, form ) }, 'theme-lab-variant-remove-'+ id, word( 'blocks/variants/remove/of', name ) ) );
+			buttons.appendChild( button( word('blocks/variants/remove'), function() { removeVariant( entry, form ) }, 'theme-lab-variant-remove-'+ id, word( 'blocks/variants/remove/of', name ), 'danger' ) );
 		}
 
 		row.appendChild( buttons );
@@ -454,78 +453,251 @@
 		return count === 0 ? word('blocks/used/none') : ( count === 1 ? word( 'blocks/used/one', namesOf( used ) ) : word( 'blocks/used', count, namesOf( used ) ) );
 	};
 
-	const rowOf = function( entry ) {
+	// --- the variants of a block: a view under the area -------------------------------------------------------------------------
 
-		const row = el( 'li', 'theme-lab-block' );
-		const head = el( 'div', 'theme-lab-block-head' );
-		const readable = entry.state === 'ok' || entry.state === 'resting';
+	const entryOf = function( key ) {
+		return ( Array.isArray( B.lab?.data?.blocks ) === true ? B.lab.data.blocks : [] ).find( function( one ) { return one.key === key } );
+	};
 
-		row.dataset.key = entry.key;
-		head.appendChild( el( 'strong', 'theme-lab-block-name', entry.name ) );
-		head.appendChild( el( 'code', 'theme-lab-block-key', entry.key ) );
+	// A block the kernel reads is one that has a sheet and forms
+	const readable = function( entry ) {
+		return entry.state === 'ok' || entry.state === 'resting';
+	};
 
-		if( readable === true )
-			head.appendChild( el( 'span', 'theme-lab-block-category', categoryText( entry.category ) ) );
+	// The menu button of the row of a block: the row is the one of the table that has the block's key
+	const menuButtonOf = function( node, key ) {
 
-		row.appendChild( head );
+		if( node === null || node === undefined )
+			return null;
 
-		if( readable === true )
-			row.appendChild( el( 'p', 'theme-lab-block-used', usedText( entry.key ) ) );
+		if( node.tagName === 'TR' && node.dataset?.row === key )
+			return Array.from( node.querySelectorAll('button') ).find( function( one ) { return one.getAttribute('aria-haspopup') === 'menu' } ) ?? null;
 
-		if( entry.hides.length > 0 )
-			row.appendChild( el( 'p', 'theme-lab-block-hides', word( 'blocks/hides', hidesText( entry ) ) ) );
+		for( const child of Array.from( node.children ?? [] ) ) {
 
-		if( readable === true )
-			row.appendChild( formsOf( entry ) );
+			const found = menuButtonOf( child, key );
 
-		if( stateText( entry ) !== '' )
-			row.appendChild( el( 'p', 'theme-lab-block-state', stateText( entry ) ) );
-
-		const buttons = el( 'div', 'theme-lab-look-buttons' );
-
-		if( readable === true ) {
-			buttons.appendChild( button( word('blocks/edit'), function() { edit( entry.key ) }, 'theme-lab-block-edit-'+ entry.key, word( 'blocks/edit/of', entry.name ) ) );
-			buttons.appendChild( button( word('blocks/details'), function() { detailsDialog( entry ) }, 'theme-lab-block-details-'+ entry.key, word( 'blocks/details/of', entry.name ) ) );
+			if( found !== null )
+				return found;
 		}
 
-		buttons.appendChild( button( word('blocks/rename'), function() { renameDialog( entry ) }, 'theme-lab-block-rename-'+ entry.key, word( 'blocks/rename/of', entry.name ) ) );
-		buttons.appendChild( button( word('blocks/remove'), function() { removeBlock( entry ) }, 'theme-lab-block-remove-'+ entry.key, word( 'blocks/remove/of', entry.name ) ) );
-		row.appendChild( buttons );
+		return null;
+	};
 
-		return row;
+	// The focus goes to the element of the screen that has this id, once the screen is drawn: a screen that is read anew has lost it. 'menu:<key>' is the menu button of the row of that block - a button of the
+	// menu has no id - and 'search' the search of the table, where the row the focus was on is gone
+	const focusAt = function( id ) {
+
+		let target = null;
+
+		if( id === 'search' )
+			B.table?.focusSearch();
+		else if( id.indexOf('menu:') === 0 )
+			target = menuButtonOf( B.main, id.slice( 5 ) );
+		else if( id !== '' )
+			target = dc.getElementById( id );
+
+		if( target !== null )
+			target.focus();
+	};
+
+	/**
+	 *	The variants of a block are a view of their own under the area: the context bar says the way back to Blocks, the name of the block and its key, and the table is not in view. The view has no address of
+	 *	its own and is held in B, so that it comes back after the lab is read anew and after the sheet of a form is left. Where the block is not there any more, or the kernel does not read it, the table is shown
+	 *
+	 *	@param		{string}		key
+	 *	@param		{Object}		[options]				{ focus } - focus puts the focus on the name, where the hand opened the view
+	 *
+	 *	@return		{void}
+	 */
+	const openVariants = function( key, options = {} ) {
+
+		const entry = entryOf( key );
+
+		if( entry === undefined || readable( entry ) === false ) {
+			closeVariants();
+			return;
+		}
+
+		B.variants = key;
+
+		// The view stands: it is drawn once for each reading of the lab
+		if( B.level !== null )
+			return;
+
+		B.sub.innerHTML = '';
+		B.sub.appendChild( formsOf( entry ) );
+		B.main.hidden = true;
+		B.sub.hidden = false;
+
+		const where = router();
+
+		B.level = B.lab.under( {
+			title	: entry.name,
+			code	: entry.key,
+			back	: {
+				to			: word('area/blocks'),
+				href		: where === null ? undefined : where.href( 'theme-lab', [ 'blocks' ] ),
+				onClick	: function() { closeVariants( { focus : true } ) },
+			},
+			focus	: options.focus === true,
+		} );
+	};
+
+	/**
+	 *	The table is back in view and the view of the variants is gone. The focus goes to the button of the block that was left, where the hand came back
+	 *
+	 *	@param		{Object}		[options]				{ focus }
+	 *
+	 *	@return		{void}
+	 */
+	const closeVariants = function( options = {} ) {
+
+		const key = B.variants;
+
+		B.variants = '';
+
+		if( B.level !== null ) {
+			B.level.leave();
+			B.level = null;
+		}
+
+		if( B.main === null || B.sub === null )
+			return;
+
+		B.sub.innerHTML = '';
+		B.sub.hidden = true;
+		B.main.hidden = false;
+
+		if( options.focus === true )
+			focusAt( 'theme-lab-block-variants-'+ key );
+	};
+
+	// --- the table --------------------------------------------------------------------------------------------------
+
+	// The kind of a block as the table says it: its category, the header or the footer; a block the kernel does not read has none
+	const kindOf = function( entry ) {
+		return readable( entry ) === true ? categoryText( entry.category ) : '';
+	};
+
+	// The variants of a block in the table: how many, and their labels in the order they are offered
+	const variantsOf = function( entry ) {
+
+		if( readable( entry ) === false )
+			return '';
+
+		const names = ( Array.isArray( entry.forms ) === true ? entry.forms : [] ).filter( function( form ) { return form.name !== PLAIN } ).map( function( form ) { return form.label === '' ? form.name : form.label } );
+
+		if( names.length === 0 )
+			return word('blocks/col/variants/none');
+
+		return names.length === 1 ? word( 'blocks/col/variants/one', names[0] ) : word( 'blocks/col/variants/many', names.length, names.join(', ') );
+	};
+
+	// Where the finder finds the block: the templates, or why it names none
+	const usedOfBlock = function( entry ) {
+
+		if( readable( entry ) === false )
+			return '';
+
+		const used = usedOf( entry.key );
+
+		if( used === null )
+			return word('blocks/col/used/unknown');
+
+		return tally( used ) === 0 ? word('blocks/col/used/none') : namesOf( used );
+	};
+
+	// The cell of the name: the name, under it the short name, and under that what is said of a block that is not drawn as a block of the site or that hides the block of a feature
+	const nameCell = function( value, row ) {
+
+		const cell = el( 'span', 'theme-lab-block-name' );
+
+		cell.appendChild( el( 'strong', 'theme-lab-block-title', value ) );
+		cell.appendChild( el( 'code', 'theme-lab-block-key', row.key ) );
+
+		if( row.hides.length > 0 )
+			cell.appendChild( el( 'span', 'theme-lab-block-hides', word( 'blocks/hides', hidesText( row ) ) ) );
+
+		if( stateText( row ) !== '' )
+			cell.appendChild( el( 'span', 'theme-lab-block-state', stateText( row ) ) );
+
+		return cell;
+	};
+
+	// Edit and Variants stand in the row, Details, Rename and Delete are in its menu - a block the kernel does not read has only the last two, and they stand in the row. A button of the menu is in the
+	// page only while it is pressed (its dialog is opened by the handler), and the dialogs take it as their opener
+	const actionsOf = function( row ) {
+
+		const open = readable( row );
+		const buttons = [];
+
+		if( open === true ) {
+			buttons.push( button( word('blocks/edit'), function() { edit( row.key ) }, 'theme-lab-block-edit-'+ row.key, word( 'blocks/edit/of', row.name ) ) );
+			buttons.push( button( word('blocks/variants/open'), function() { openVariants( row.key, { focus : true } ) }, 'theme-lab-block-variants-'+ row.key, word( 'blocks/variants/open/of', row.name ) ) );
+			buttons.push( button( word('blocks/details'), function() { detailsDialog( row ) }, 'theme-lab-block-details-'+ row.key, '' ) );
+		}
+
+		buttons.push( button( word('blocks/rename'), function() { renameDialog( row ) }, 'theme-lab-block-rename-'+ row.key, open === true ? '' : word( 'blocks/rename/of', row.name ) ) );
+		buttons.push( button( word('blocks/remove'), function() { removeBlock( row ) }, 'theme-lab-block-remove-'+ row.key, open === true ? '' : word( 'blocks/remove/of', row.name ), 'danger' ) );
+
+		return buttons;
 	};
 
 	const draw = function() {
 
-		const blocks = Array.isArray( B.lab.data.blocks ) === true ? B.lab.data.blocks : [];
+		// The blocks of the pages first, then the headers and the footers, each in the order the answer has them
+		const blocks = ( Array.isArray( B.lab.data.blocks ) === true ? B.lab.data.blocks : [] ).slice().sort( function( a, b ) { return SIDES.indexOf( a.side ) - SIDES.indexOf( b.side ) } );
 
 		B.body.innerHTML = '';
+		B.main = el( 'div', 'theme-lab-blocks-main' );
+		B.sub = el( 'div', 'theme-lab-blocks-view' );
+		B.sub.hidden = true;
+		B.head = el( 'div', 'theme-lab-blocks-head' );
+		B.level = null;
+		B.body.appendChild( B.main );
+		B.body.appendChild( B.sub );
 
 		if( B.lab.data.blockMeta?.shell === false )
-			B.body.appendChild( Nino.adminUi.notice( word('blocks/no-shell'), { kind : 'info' } ) );
+			B.main.appendChild( Nino.adminUi.notice( word('blocks/no-shell'), { kind : 'info' } ) );
 		else
-			B.body.appendChild( Nino.adminUi.button( word('blocks/make'), function() { makeDialog() }, { kind : 'secondary', id : 'theme-lab-block-make' } ) );
+			B.head.appendChild( Nino.adminUi.button( word('blocks/make'), function() { makeDialog() }, { kind : 'secondary', id : 'theme-lab-block-make' } ) );
 
-		if( blocks.length === 0 ) {
-			B.body.appendChild( Nino.adminUi.emptyState( word('blocks/none') ) );
-			return;
-		}
+		B.main.appendChild( B.head );
 
-		SIDES.forEach( function( side ) {
+		const mount = el( 'div', 'theme-lab-blocks-table' );
 
-			const list = blocks.filter( function( entry ) { return entry.side === side } );
+		B.main.appendChild( mount );
 
-			if( list.length === 0 )
-				return;
+		B.table = Nino.adminUi.directory( {
+			mount		: mount,
+			rows		: blocks.map( function( entry ) { return Object.assign( {}, entry, { kind : kindOf( entry ), variantsText : variantsOf( entry ), usedText : usedOfBlock( entry ) } ) } ),
+			rowKey	: 'key',
+			columns	: [
+				{ key : 'name', label : word('blocks/col/name'), primary : true, render : nameCell },
+				{ key : 'kind', label : word('blocks/col/kind') },
+				{ key : 'variantsText', label : word('blocks/col/variants'), cell : 'clamp', sortable : false },
+				{ key : 'usedText', label : word('blocks/col/used'), cell : 'clamp', sortable : false },
+			],
+			labels	: { search : word('blocks/search'), empty : word('blocks/none'), noMatch : word('blocks/nomatch') },
+			category	: {
+				id			: 'theme-lab-blocks-side',
+				label		: word('blocks/side/label'),
+				value		: '',
+				options	: [ { value : '', label : word('blocks/side/all') } ].concat( SIDES.map( function( side ) { return { value : side, label : word( 'blocks/side/choice/'+ side ) } } ) ),
+				match		: function( row, value ) { return value === '' || row.side === value },
+			},
+			// The short name and the names in each language are read by the search besides what the cells say
+			searchText	: function( row ) { return row.key+ ' '+ Object.values( row.names ?? {} ).join(' ') },
+			actions			: actionsOf,
+			actionsInline	: 2,
+			state				: B.held,
+			onState			: function( state ) { B.held = state },
+			onOpen			: function( row ) {
 
-			const group = el( 'div', 'theme-lab-blocks-side' );
-			const rows = el( 'ul', 'theme-lab-looks-list theme-lab-blocks' );
-
-			group.dataset.side = side;
-			group.appendChild( el( 'h6', 'theme-lab-looks-title', word( 'blocks/side/'+ side ) ) );
-			list.forEach( function( entry ) { rows.appendChild( rowOf( entry ) ) } );
-			group.appendChild( rows );
-			B.body.appendChild( group );
+				if( readable( row ) === true )
+					edit( row.key );
+			},
 		} );
 	};
 
@@ -648,6 +820,7 @@
 					if( status === 200 ) {
 						ctl.close();
 						Nino.adminUi.say( word( 'blocks/details/saved', entry.key ) );
+						B.focus = 'menu:'+ entry.key;
 						panel().reload();
 						return;
 					}
@@ -687,6 +860,7 @@
 						if( status === 200 ) {
 							ctl.close();
 							Nino.adminUi.say( word( 'blocks/renamed', response.from, response.key ) );
+							B.focus = 'menu:'+ response.key;
 							panel().reload();
 							return;
 						}
@@ -796,6 +970,7 @@
 					if( status === 200 ) {
 						ctl.close();
 						Nino.adminUi.say( word( 'blocks/variants/renamed', response.variant === '' ? name : response.variant ) );
+						B.focus = 'theme-lab-variant-rename-'+ entry.key+ ( response.variant === '' ? '' : '-'+ response.variant );
 						panel().reload();
 						return;
 					}
@@ -826,6 +1001,7 @@
 
 			if( status === 200 ) {
 				Nino.adminUi.say( word('blocks/variants/ordered') );
+				B.focus = 'theme-lab-variant-edit-'+ entry.key+ '-'+ name;
 				panel().reload();
 				return;
 			}
@@ -863,6 +1039,7 @@
 
 				if( status === 200 ) {
 					Nino.adminUi.say( response.hard === true ? word( 'blocks/variants/removed/hard', form.name ) : word( 'blocks/variants/removed', form.name ) );
+					B.focus = 'theme-lab-variant-make-'+ entry.key;
 					panel().reload();
 					return;
 				}
@@ -927,6 +1104,7 @@
 
 				if( status === 200 ) {
 					Nino.adminUi.say( response.hard === true ? word( 'blocks/removed/hard', entry.key ) : word( 'blocks/removed', entry.key ) );
+					B.focus = 'search';
 					panel().reload();
 					return;
 				}
@@ -986,11 +1164,35 @@
 		draw();
 	};
 
+	// The area is the one that is shown: the view of the variants a block was left in is back, and the focus is where the hand was
+	const show = function() {
+
+		if( B.body === null )
+			return;
+
+		if( B.variants !== '' )
+			openVariants( B.variants );
+
+		if( B.focus !== '' ) {
+			focusAt( B.focus );
+			B.focus = '';
+		}
+	};
+
+	// Another area is the one that is shown: the variants are left, and the table is what Blocks shows when it is shown the next time
+	const hide = function() {
+
+		B.focus = '';
+
+		if( B.body !== null && ( B.variants !== '' || B.level !== null ) )
+			closeVariants();
+	};
+
 	const lab = panel();
 	const areas = lab.areas;
 
 	// Between Components and Theme CSS
-	areas.splice( Math.max( 0, areas.findIndex( function( one ) { return one.key === 'css' } ) ), 0, { key : 'blocks', render : render } );
+	areas.splice( Math.max( 0, areas.findIndex( function( one ) { return one.key === 'css' } ) ), 0, { key : 'blocks', render : render, show : show, hide : hide } );
 
 	// The shell shows the panel by its address: an address that names a block is its sheet, anything else is the lab
 	const asked = lab.showCurrent;

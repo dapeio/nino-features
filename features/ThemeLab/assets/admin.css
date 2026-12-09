@@ -3,7 +3,8 @@
 /**
  *	Nino features
  *	Theme lab					What the panel of the theme lab needs beyond the design system in _admin/assets/style.css: the strip of the areas over the whole width, the room of an area in the column beside the
- *										preview - or in the whole width, where the level is marked data-whole and the preview is hidden - and the rows of the tokens: a field, - and + and "Default" in one line, the measured value under it.
+ *										preview - or in the whole width, where the level is marked data-whole and the preview is hidden - the rows of the tokens: a field, - and + and "Default" in one line, the measured value under it,
+ *										and the table of the blocks with the view of their variants.
  *										The context bar, the surface, the tools of the preview, the tabs and the bar are the design system's. Scoped to the ids of the panel.
  *
  *	@package					Dape/Nino
@@ -356,51 +357,53 @@
 	gap: var(--nino-admin-space-1);
 }
 
-/* The area Blocks: the blocks of the working theme by their side, each with its name, key, category, the places that name it and the buttons that work on it */
+/* The area Blocks: over the whole width the table of the blocks of the working theme - the buttons that make or copy a block over it - or, where the variants of a block were opened, their view. A display above
+   overrides hidden, so what is not in view stays out of the layout */
 #theme-lab-list .theme-lab-blocks-area {
 	display: grid;
-	gap: var(--nino-admin-space-4);
+	min-width: 0;
 }
 
-#theme-lab-list .theme-lab-blocks-side {
+#theme-lab-list .theme-lab-blocks-main,
+#theme-lab-list .theme-lab-blocks-view {
 	display: grid;
-	gap: var(--nino-admin-space-2);
+	gap: var(--nino-admin-space-3);
+	min-width: 0;
 }
 
-#theme-lab-list .theme-lab-block {
-	display: grid;
-	gap: var(--nino-admin-space-2);
-	padding-bottom: var(--nino-admin-space-3);
-	border-bottom: 1px solid var(--editor-border);
+#theme-lab-list .theme-lab-blocks-main[hidden],
+#theme-lab-list .theme-lab-blocks-view[hidden] {
+	display: none;
 }
 
-#theme-lab-list .theme-lab-block-head {
+#theme-lab-list .theme-lab-blocks-head {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: baseline;
-	gap: var(--nino-admin-space-2) var(--nino-admin-space-3);
+	gap: var(--nino-admin-space-2);
+}
+
+#theme-lab-list .theme-lab-blocks-head:empty {
+	display: none;
+}
+
+/* The cell of the name: the name, the short name and what is said of the block, one under the other. The sign that the row opens stands after it on the line of the first one, so the cell is a box of the line */
+#theme-lab-list .theme-lab-block-name {
+	display: inline-grid;
+	gap: var(--nino-admin-space-1);
+	justify-items: start;
 }
 
 #theme-lab-list .theme-lab-block-key,
-#theme-lab-list .theme-lab-block-category {
-	font-size: var(--nino-admin-text-sm);
-	color: var(--editor-text-secondary);
-}
-
-#theme-lab-list .theme-lab-block-used,
 #theme-lab-list .theme-lab-block-hides,
 #theme-lab-list .theme-lab-block-state {
-	margin: 0;
 	font-size: var(--nino-admin-text-sm);
 	color: var(--editor-text-secondary);
 }
 
-/* The variants of a block: the forms under its row, block.tpl first, each with its key, what names it and the buttons that work on it */
+/* The variants of a block: the forms in the order they are offered, block.tpl first, each with its short name, what names it and the buttons that work on it */
 #theme-lab-list .theme-lab-block-variants {
 	display: grid;
-	gap: var(--nino-admin-space-2);
-	padding-left: var(--nino-admin-space-3);
-	border-left: 2px solid var(--editor-border);
+	gap: var(--nino-admin-space-3);
 }
 
 #theme-lab-list .theme-lab-block-variants-none,
@@ -413,17 +416,32 @@
 	color: var(--editor-text-secondary);
 }
 
+#theme-lab-list .theme-lab-block-variants > button {
+	justify-self: start;
+}
+
 #theme-lab-list .theme-lab-block-forms {
 	display: grid;
-	gap: var(--nino-admin-space-2);
 	margin: 0;
 	padding: 0;
 	list-style: none;
+	border-top: 1px solid var(--editor-border);
 }
 
 #theme-lab-list .theme-lab-block-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--nino-admin-space-2) var(--nino-admin-space-4);
+	padding: var(--nino-admin-space-3) 0;
+	border-bottom: 1px solid var(--editor-border);
+}
+
+#theme-lab-list .theme-lab-block-form-text {
 	display: grid;
 	gap: var(--nino-admin-space-1);
+	min-width: 0;
 }
 
 #theme-lab-list .theme-lab-block-form-head {

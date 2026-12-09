@@ -115,6 +115,12 @@ function world() {
 	h.doc.createElement = function( tag ) {
 		return Object.assign( created.call( h.doc, tag ), { getBoundingClientRect : function() { return { top : 0, left : 0, width : 1280, height : 800 } } } );
 	};
+	// The menu of a row of a table listens on the document for a press beside it
+	if( typeof h.doc.addEventListener !== 'function' ) {
+		h.doc.addEventListener = function() {};
+		h.doc.removeEventListener = function() {};
+	}
+
 	Object.defineProperty( h.dirty, 'entries', { get : function() { return h.dirty._entries }, configurable : true } );
 	h.router.start();
 	load( relative, h.context );
@@ -2822,25 +2828,84 @@ const BLOCKS = function( extra ) {
 	return ANSWER( Object.assign( {
 		locales : [ 'en_US', 'de_DE' ], native : 'en_US', mode : { on : false, may : true },
 		blockMeta : { categories : [ 'intro', 'content', 'trust' ], limits : { name : 80, description : 300, key : 40, id : 32 }, shell : true },
-		blocks : [ ENTRY( 'big-hero', 'page', { category : 'intro', hides : [ { origin : 'basis', label : 'Basic components' } ] } ), ENTRY( 'used-one', 'page' ), ENTRY( 'top-bar', 'header' ), ENTRY( 'bottom-bar', 'footer' ) ],
+		// The order of the answer: by the name of the side - footer, header, page - as the server sorts them
+		blocks : [ ENTRY( 'bottom-bar', 'footer' ), ENTRY( 'top-bar', 'header' ), ENTRY( 'big-hero', 'page', { category : 'intro', hides : [ { origin : 'basis', label : 'Basic components' } ] } ), ENTRY( 'used-one', 'page' ) ],
 		uses : { known : true, looks : {}, bare : {}, blocks : { 'used-one' : NAMEDBY( 2, [ 'page-home', 'page-contact' ] ) } },
 	}, extra ?? {} ) );
 };
 
+// The variants of a block: block.tpl and the forms of the block, one sheet for each, and the ways to make, rename, order and remove them
+const FORM = function( name, label, missing ) { return { name : name, label : label, labels : label === '' ? {} : { en_US : label, de_DE : label }, missing : missing ?? [] } };
+const PREISE = function( extra, forms, named ) {
+
+	const list = forms ?? [ FORM( '', 'Three' ), FORM( 'vier', 'Four' ), FORM( 'drei-eins', 'Three plus one', [ 'countdown' ] ) ];
+
+	return BLOCKS( Object.assign( {
+		blocks : [ ENTRY( 'preise', 'page', { variants : list.length > 0 ? list.length - 1 : 0, forms : list } ), ENTRY( 'used-one', 'page' ) ],
+		uses : { known : true, looks : {}, bare : {}, blocks : { preise : NAMEDBY( 1, [ 'page-vier' ] ) }, forms : { preise : named ?? { vier : NAMEDBY( 1, [ 'page-vier' ] ) } } },
+	}, extra ?? {} ) );
+};
+const idOf = function( w, id ) { return findAll( w.mount, function( n ) { return n.id === id } )[0] };
+const formRows = function( w ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.form !== undefined } ) };
+const rowOf = function( w, key ) { return findAll( w.mount, function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row === key } )[0] };
+// The search over the table of the blocks
+const blockSearch = function( w ) { return findAll( findAll( w.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-table') !== -1 } )[0], function( n ) { return n.tagName === 'INPUT' && n.type === 'search' } )[0] };
+const rowKeys = function( w ) { return findAll( w.mount, function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row !== undefined } ).map( function( n ) { return n.dataset.row } ) };
+// What a node says with what is in it, on one line: the stand-in keeps the text of a node in its text nodes
+const flat = function( node ) { return [ node ].concat( findAll( node, function() { return true } ) ).map( function( n ) { return n.textContent } ).join('').trim() };
+const cellsOf = function( row ) { return findAll( row, function( n ) { return n.tagName === 'TD' } ).map( flat ) };
+const menuOf = function( row ) { return findAll( row, function( n ) { return n.getAttribute !== undefined && n.getAttribute('aria-haspopup') === 'menu' } )[0] };
+const itemsOf = function( row ) { return findAll( row, function( n ) { return n.getAttribute !== undefined && n.getAttribute('role') === 'menuitem' } ) };
+// A button of the menu of a row is in the page only while its press is handled: the menu is opened and the item that has the name is pressed
+const pressItem = function( w, key, name ) {
+
+	fire( menuOf( rowOf( w, key ) ), 'click' );
+
+	const item = itemsOf( rowOf( w, key ) ).find( function( one ) { return flat( one ) === name } );
+
+	if( item !== undefined )
+		fire( item, 'click' );
+
+	return item !== undefined;
+};
+// The variants of a block are a view of their own: the table is left for it
+const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-variants-'+ key ), 'click' ) };
+
 {
-	// The area is drawn from the list: the blocks by their side, each with its name, key, category and what names it - none, the pages, or unknown where nobody answers - and the hint of a hidden block
+	// The area is a table over the whole width: the blocks of the pages first, then the headers and the footers, each with its name and key, its kind, its variants and the templates that name it - none, the
+	// templates, or unknown where nobody answers - and the hint of a hidden block
 	const w = world();
 
 	w.open( BLOCKS(), [ 'blocks' ] );
 
 	const said = text( w.mount );
-	const sides = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.side !== undefined } ).map( function( n ) { return n.dataset.side } );
+	const heads = findAll( w.mount, function( n ) { return n.tagName === 'TH' } ).map( flat ).filter( function( one ) { return one !== '' } );
 
-	check( 'the area Blocks lists the blocks by their side: page, header and footer, each group with its heading', sides.join() === 'page,header,footer' && said.indexOf( T('blocks/side/page') ) !== -1 && said.indexOf( T('blocks/side/header') ) !== -1 && said.indexOf( T('blocks/side/footer') ) !== -1 );
-	check( '...each block with its name and its key, a block with its category', said.indexOf( 'Name of big-hero' ) !== -1 && said.indexOf( 'big-hero' ) !== -1 && said.indexOf( 'Name of top-bar' ) !== -1 );
-	check( '...what names it: no page for a block nothing names, the number and the names of the pages for one that is named', said.indexOf( T('blocks/used/none') ) !== -1 && said.indexOf( w.h.ui.format( T('blocks/used'), 2, 'page-home, page-contact' ) ) !== -1 );
+	check( 'the area Blocks is a table with the columns Name, Kind, Variants and Used in, one row for each block: the blocks of the pages, the headers, the footers', heads.join() === [ T('blocks/col/name'), T('blocks/col/kind'), T('blocks/col/variants'), T('blocks/col/used') ].join() && rowKeys( w ).join() === 'big-hero,used-one,top-bar,bottom-bar' );
+	check( '...the name of a block with its key under it, and its kind: the category of a block of a page, the header or the footer', cellsOf( rowOf( w, 'big-hero') )[0].indexOf( 'Name of big-hero' ) !== -1 && findAll( rowOf( w, 'big-hero' ), function( n ) { return n.tagName === 'CODE' && flat( n ) === 'big-hero' } ).length === 1 && cellsOf( rowOf( w, 'big-hero' ) )[1] === T('blocks/category/intro') && cellsOf( rowOf( w, 'top-bar' ) )[1] === T('blocks/category/header') );
+	check( '...what names it: not used for a block nothing names, the names of the templates for one that is named', cellsOf( rowOf( w, 'big-hero' ) )[3] === T('blocks/col/used/none') && cellsOf( rowOf( w, 'used-one' ) )[3] === 'page-home, page-contact' );
+	check( '...its variants: none, or the number and the labels', cellsOf( rowOf( w, 'big-hero' ) )[2] === T('blocks/col/variants/none') && ( function() {
+
+		const x = world();
+
+		x.open( PREISE(), [ 'blocks' ] );
+
+		return cellsOf( rowOf( x, 'preise' ) )[2] === x.h.ui.format( T('blocks/col/variants/many'), 2, 'Four, Three plus one' ) && cellsOf( rowOf( x, 'used-one' ) )[2] === T('blocks/col/variants/none');
+	} )() );
 	check( '...and the hint that a block of the theme hides the block of a feature, with the feature\'s name', said.indexOf( w.h.ui.format( T('blocks/hides'), 'Basic components' ) ) !== -1 );
-	check( '...each block has Edit, Details, Rename and Remove, and the area has Make', [ 'edit', 'details', 'rename', 'remove' ].every( function( one ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-'+ one +'-big-hero' } ).length === 1 } ) && findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-make' } ).length === 1 );
+	check( '...each block has Edit and Variants in its row and Details, Rename and Delete in its menu, named as the buttons are; the area has Create and Take', [ 'edit', 'variants' ].every( function( one ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-'+ one +'-big-hero' } ).length === 1 } )
+		&& [ 'details', 'rename', 'remove' ].every( function( one ) { return idOf( w, 'theme-lab-block-'+ one +'-big-hero' ) === undefined } )
+		&& ( fire( menuOf( rowOf( w, 'big-hero' ) ), 'click' ), itemsOf( rowOf( w, 'big-hero' ) ).map( flat ).join() === [ T('blocks/details'), T('blocks/rename'), T('blocks/remove') ].join() )
+		&& idOf( w, 'theme-lab-block-make' ).textContent.trim() === T('blocks/make') && idOf( w, 'theme-lab-blocks-take' ).textContent.trim() === T('take') );
+	check( '...the row opens the editor: a press on it makes the address name the block, which opens its sheet', ( function() {
+
+		const x = world();
+
+		x.open( BLOCKS(), [ 'blocks' ] );
+		fire( rowOf( x, 'used-one' ), 'click' );
+
+		return x.h.router.current().parts.join('/') === 'blocks/used-one';
+	} )() );
 
 	// A block that is hidden is no block of the site: it says why and has no Edit
 	const hidden = BLOCKS();
@@ -2849,7 +2914,46 @@ const BLOCKS = function( extra ) {
 	const x = world();
 
 	x.open( hidden, [ 'blocks' ] );
-	check( 'a block the kernel refuses says why and has no Edit and no Details, but it can be renamed and taken away', text( x.mount ).indexOf( w.h.ui.format( T('blocks/state/refused'), 'the root has no id' ) ) !== -1 && findAll( x.mount, function( n ) { return n.id === 'theme-lab-block-edit-dead-one' } ).length === 0 && findAll( x.mount, function( n ) { return n.id === 'theme-lab-block-remove-dead-one' } ).length === 1 );
+	check( 'a block the kernel refuses says why in its row and has no Edit, no Variants and no Details, but it can be renamed and taken away - both in the row, as it has no menu', text( x.mount ).indexOf( w.h.ui.format( T('blocks/state/refused'), 'the root has no id' ) ) !== -1 && findAll( x.mount, function( n ) { return n.id === 'theme-lab-block-edit-dead-one' || n.id === 'theme-lab-block-variants-dead-one' } ).length === 0
+		&& findAll( x.mount, function( n ) { return n.id === 'theme-lab-block-remove-dead-one' || n.id === 'theme-lab-block-rename-dead-one' } ).length === 2 && menuOf( rowOf( x, 'dead-one' ) ) === undefined );
+	check( '...a press on its row opens no editor', ( function() {
+
+		fire( rowOf( x, 'dead-one' ), 'click' );
+
+		return none( x, 'theme-lab/block-open' ) && x.h.router.current().parts.join('/') === 'blocks';
+	} )() );
+}
+
+{
+	// The choice of the side narrows the table, the search too; both - and the order - are held when the lab is read anew
+	const w = world();
+
+	w.open( BLOCKS(), [ 'blocks' ] );
+
+	const side = idOf( w, 'theme-lab-blocks-side' );
+
+	check( 'the choice of the side has All blocks, Page, Header and Footer', findAll( side, function( n ) { return n.tagName === 'OPTION' } ).map( function( n ) { return n.value+ '='+ n.textContent } ).join() === [ '='+ T('blocks/side/all'), 'page='+ T('blocks/side/choice/page'), 'header='+ T('blocks/side/choice/header'), 'footer='+ T('blocks/side/choice/footer') ].join() );
+	choose( side, 'header' );
+	check( 'a side leaves the blocks of that side', rowKeys( w ).join() === 'top-bar' );
+	choose( side, '' );
+
+	typeInto( blockSearch( w ), 'used-o' );
+	w.rest();
+	check( 'the search reads the name and the key', rowKeys( w ).join() === 'used-one' );
+
+	const quiet = BLOCKS();
+	const q = world();
+
+	quiet.blocks.push( ENTRY( 'quiet-one', 'page', { name : 'Plain', names : { en_US : 'Plain' } } ) );
+	q.open( quiet, [ 'blocks' ] );
+	typeInto( blockSearch( q ), 'quiet' );
+	q.rest();
+	check( 'the search finds a block by its key where the name has not the key in it', rowKeys( q ).join() === 'quiet-one' );
+
+	choose( idOf( w, 'theme-lab-blocks-side' ), 'page' );
+	w.h.admin['theme-lab'].reload();
+	w.reply( 'theme-lab/list', 200, BLOCKS() );
+	check( 'the lab read anew has the search and the side as they were, and the table they narrow', rowKeys( w ).join() === 'used-one' && idOf( w, 'theme-lab-blocks-side' ).value === 'page' && blockSearch( w ).value === 'used-o' );
 }
 
 {
@@ -2857,9 +2961,9 @@ const BLOCKS = function( extra ) {
 	const w = world();
 
 	w.open( BLOCKS( { uses : { known : false, looks : {}, bare : {}, blocks : {} } } ), [ 'blocks' ] );
-	check( 'where nobody answers what the pages name the block says it is not known - and not that no page names it', text( w.mount ).indexOf( T('blocks/used/unknown') ) !== -1 && text( w.mount ).indexOf( T('blocks/used/none') ) === -1 );
+	check( 'where nobody answers what the pages name the block says it is not known - and not that no page names it', cellsOf( rowOf( w, 'used-one' ) )[3] === T('blocks/col/used/unknown') && text( w.mount ).indexOf( T('blocks/col/used/none') ) === -1 );
 
-	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-remove-top-bar' } )[0], 'click' );
+	pressItem( w, 'top-bar', T('blocks/remove') );
 	check( '...and Remove is the hard change that says it does not know the pages', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/remove/unknown'), 'top-bar' ) ) !== -1 );
 }
 
@@ -2925,13 +3029,48 @@ const BLOCKS = function( extra ) {
 	const w = world();
 
 	w.open( BLOCKS(), [ 'blocks' ] );
-	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-remove-top-bar' } )[0], 'click' );
+	pressItem( w, 'top-bar', T('blocks/remove') );
 	check( 'Remove on a block no page names asks the question of a removal and sends nothing', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/remove/message'), 'top-bar' ) ) !== -1 && none( w, 'theme-lab/block-remove' ) );
 	w.press( T('blocks/remove/yes') );
 
 	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/block-remove' } );
 
 	check( '...and sends it soft: no hard flag, no tick', sent !== undefined && sent.payload.hard === false && sent.payload.maintenance === false && sent.payload.key === 'top-bar' && sent.payload.stamp === 'stamp-1' );
+	w.reply( 'theme-lab/block-remove', 200, { stamp : 'stamp-2', hard : false } );
+	w.reply( 'theme-lab/list', 200, BLOCKS() );
+	check( '...the row is gone with the lab read anew: the focus is on the search of the table', w.h.doc.activeElement === blockSearch( w ) );
+}
+
+{
+	// The details and the short name: once the answer is in and the lab is read anew, the focus is on the menu button of the row
+	const w = world();
+
+	const named = BLOCKS();
+
+	named.blocks.forEach( function( one ) { one.names = { en_US : 'Name of '+ one.key, de_DE : 'Name von '+ one.key } } );
+	w.open( named, [ 'blocks' ] );
+	pressItem( w, 'used-one', T('blocks/details') );
+	w.press( T('blocks/details/submit') );
+	w.reply( 'theme-lab/block-save', 200, { stamp : 'stamp-2' } );
+	w.reply( 'theme-lab/list', 200, BLOCKS() );
+	check( 'Details saved: the focus is on the menu button of that row', w.dialog() === null && w.h.doc.activeElement === menuOf( rowOf( w, 'used-one' ) ) );
+
+	const x = world();
+
+	x.open( BLOCKS(), [ 'blocks' ] );
+	pressItem( x, 'top-bar', T('blocks/rename') );
+
+	const field = findAll( x.dialog(), function( n ) { return n.tagName === 'INPUT' && n.value === 'top-bar' } )[0];
+
+	field.value = 'top-bar-2';
+	x.press( T('blocks/rename/submit') );
+	x.reply( 'theme-lab/block-rename', 200, { stamp : 'stamp-2', from : 'top-bar', key : 'top-bar-2' } );
+
+	const moved = BLOCKS();
+
+	moved.blocks.forEach( function( one ) { if( one.key === 'top-bar' ) one.key = 'top-bar-2' } );
+	x.reply( 'theme-lab/list', 200, moved );
+	check( 'Rename done: the focus is on the menu button of the row of the new key', x.dialog() === null && x.h.doc.activeElement === menuOf( rowOf( x, 'top-bar-2' ) ) );
 }
 
 {
@@ -2939,7 +3078,7 @@ const BLOCKS = function( extra ) {
 	const w = world();
 
 	w.open( BLOCKS(), [ 'blocks' ] );
-	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-remove-used-one' } )[0], 'click' );
+	pressItem( w, 'used-one', T('blocks/remove') );
 
 	const asked = w.dialog();
 
@@ -2999,25 +3138,12 @@ const BLOCKS = function( extra ) {
 	} )() );
 }
 
-// The variants of a block: the forms under its row, one sheet for each, and the ways to make, rename, order and remove them
-const FORM = function( name, label, missing ) { return { name : name, label : label, labels : label === '' ? {} : { en_US : label, de_DE : label }, missing : missing ?? [] } };
-const PREISE = function( extra, forms, named ) {
-
-	const list = forms ?? [ FORM( '', 'Three' ), FORM( 'vier', 'Four' ), FORM( 'drei-eins', 'Three plus one', [ 'countdown' ] ) ];
-
-	return BLOCKS( Object.assign( {
-		blocks : [ ENTRY( 'preise', 'page', { variants : list.length > 0 ? list.length - 1 : 0, forms : list } ), ENTRY( 'used-one', 'page' ) ],
-		uses : { known : true, looks : {}, bare : {}, blocks : { preise : NAMEDBY( 1, [ 'page-vier' ] ) }, forms : { preise : named ?? { vier : NAMEDBY( 1, [ 'page-vier' ] ) } } },
-	}, extra ?? {} ) );
-};
-const idOf = function( w, id ) { return findAll( w.mount, function( n ) { return n.id === id } )[0] };
-const formRows = function( w ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.form !== undefined } ) };
-
 {
 	// The list: block.tpl first under its label, then each variant with its key and what names it; a form that needs a feature that is off says so and has no Edit
 	const w = world();
 
 	w.open( PREISE(), [ 'blocks' ] );
+	openVariants( w, 'preise' );
 
 	const rows = formRows( w );
 	const said = text( w.mount );
@@ -3028,12 +3154,13 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	check( '...block.tpl has Edit and Rename and no Remove and no place to move to; the first variant can go down only, the last one up only, and each variant can be renamed and removed', idOf( w, 'theme-lab-variant-rename-preise' ) !== undefined && idOf( w, 'theme-lab-variant-remove-preise' ) === undefined && idOf( w, 'theme-lab-variant-up-preise' ) === undefined && idOf( w, 'theme-lab-variant-down-preise' ) === undefined
 		&& idOf( w, 'theme-lab-variant-up-preise-vier' ) === undefined && idOf( w, 'theme-lab-variant-down-preise-vier' ) !== undefined && idOf( w, 'theme-lab-variant-up-preise-drei-eins' ) !== undefined && idOf( w, 'theme-lab-variant-down-preise-drei-eins' ) === undefined
 		&& [ 'rename', 'remove' ].every( function( one ) { return idOf( w, 'theme-lab-variant-'+ one +'-preise-vier' ) !== undefined } ) );
-	check( '...each block has Make variant, and a block without variants says so and has it too', idOf( w, 'theme-lab-variant-make-preise' ) !== undefined && idOf( w, 'theme-lab-variant-make-used-one' ) !== undefined && said.indexOf( T('blocks/variants/none') ) !== -1 );
+	check( '...the view has Make variant', idOf( w, 'theme-lab-variant-make-preise' ) !== undefined && said.indexOf( T('blocks/variants/none') ) === -1 );
 	check( '...a variant the finder cannot be asked about is not said to be unused', ( function() {
 
 		const x = world();
 
 		x.open( PREISE( { uses : { known : false, looks : {}, bare : {}, blocks : {}, forms : {} } } ), [ 'blocks' ] );
+		openVariants( x, 'preise' );
 
 		return text( formRows( x )[1] ).indexOf( T('blocks/used/unknown') ) !== -1 && text( formRows( x )[1] ).indexOf( T('blocks/used/none') ) === -1;
 	} )() );
@@ -3041,7 +3168,168 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	const eight = world();
 
 	eight.open( PREISE( {}, [ FORM( '', 'Three' ) ].concat( [ 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h' ].map( function( one ) { return FORM( one, 'Form '+ one ) } ) ) ), [ 'blocks' ] );
+	openVariants( eight, 'preise' );
 	check( 'a block with eight variants says it has the most and offers no Make variant', text( eight.mount ).indexOf( w.h.ui.format( T('blocks/variants/most'), 8 ) ) !== -1 && idOf( eight, 'theme-lab-variant-make-preise' ) === undefined );
+}
+
+{
+	// The variants of a block are a view of their own under the area: the context bar says the way back, the name and the key; the strip of the areas is out of the way and the table is not in view
+	const w = world();
+	const view = function() { return findAll( w.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-view') !== -1 } )[0] };
+	const main = function() { return findAll( w.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-main') !== -1 } )[0] };
+	const bar = function() { return findAll( w.mount, function( n ) { return String( n.className ) === 'nino-admin-contextbar' } )[0] };
+	const model = w.h.admin['theme-lab'].model;
+
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.open( PREISE(), [ 'blocks' ] );
+	check( 'before the variants are opened the table is in view and the bar is the bar of the theme', main().hidden === false && view().hidden === true && model.state.view.row.hidden === false && findAll( bar(), function( n ) { return String( n.className ).indexOf('nino-admin-back-link') !== -1 } ).length === 0 );
+	openVariants( w, 'preise' );
+	check( 'Variants on a row opens them: the table is out of view, the view is in view, and the strip of the areas is out of the way', main().hidden === true && view().hidden === false && model.state.view.row.hidden === true && formRows( w ).length === 3 );
+	check( '...the bar has the way back to Blocks, the name of the block as the title and its key beside it - and the tools of the preview', ( function() {
+
+		const said = text( bar() );
+		const back = findAll( bar(), function( n ) { return String( n.className ).indexOf('nino-admin-back-link') !== -1 } )[0];
+
+		return back !== undefined && flat( back ) === w.h.ui.format( w.h.Nino.adminUi.text('/_admin/common/label/back-to'), T('area/blocks') ) && said.indexOf( 'Name of preise' ) !== -1 && flat( findAll( bar(), function( n ) { return String( n.className ).indexOf('nino-admin-contextbar-code') !== -1 } )[0] ) === 'preise' && findAll( bar(), function( n ) { return n === model.state.view.tools.el } ).length === 1;
+	} )() );
+	check( '...the focus is on the title of the block, where the hand opened the view', w.h.doc.activeElement !== null && w.h.doc.activeElement.tagName === 'H3' && flat( w.h.doc.activeElement ).indexOf( 'Name of preise' ) !== -1 );
+	check( '...the address stays the one of the area', w.h.router.current().parts.join('/') === 'blocks' );
+	check( '...the reading of the lab anew keeps the view: the table is out of view, the variants are there, the bar says the block', ( function() {
+
+		w.h.admin['theme-lab'].reload();
+		w.reply( 'theme-lab/list', 200, PREISE() );
+
+		return main().hidden === true && view().hidden === false && formRows( w ).length === 3 && text( bar() ).indexOf( 'Name of preise' ) !== -1 && model.state.view.row.hidden === true;
+	} )() );
+	check( '...a variant that is made, renamed, ordered or removed ends with the lab read anew, which keeps the view', ( function() {
+
+		fire( idOf( w, 'theme-lab-variant-down-preise-vier' ), 'click' );
+		w.reply( 'theme-lab/variant-order', 200, { stamp : 'stamp-2' } );
+		w.reply( 'theme-lab/list', 200, PREISE() );
+
+		return view().hidden === false && formRows( w ).length === 3;
+	} )() );
+	check( '...and the focus is on Edit of the variant that was moved, as the screen read anew has lost it', w.h.doc.activeElement === idOf( w, 'theme-lab-variant-edit-preise-vier' ) );
+
+	// The way back: the table is in view, the focus is on the button that opened the view
+	fire( findAll( bar(), function( n ) { return String( n.className ).indexOf('nino-admin-back-link') !== -1 } )[0], 'click' );
+	check( 'Back to Blocks shows the table, takes the view out of the way, gives the bar and the strip of the theme back, and the focus is on Variants of that block', main().hidden === false && view().hidden === true && model.state.view.row.hidden === false && text( bar() ).indexOf( 'Name of preise' ) === -1 && w.h.doc.activeElement === idOf( w, 'theme-lab-block-variants-preise' ) );
+	check( '...and the tools of the preview are back in the bar of the theme', findAll( bar(), function( n ) { return n === model.state.view.tools.el } ).length === 1 );
+	check( '...a reading of the lab anew has the table', ( function() {
+
+		w.h.admin['theme-lab'].reload();
+		w.reply( 'theme-lab/list', 200, PREISE() );
+
+		return main().hidden === false && view().hidden === true;
+	} )() );
+
+	// Another area takes the view away
+	openVariants( w, 'preise' );
+	w.h.router.set( 'theme-lab', [ 'css' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'another area leaves the variants: the table is what Blocks shows when it is shown the next time', view().hidden === true && main().hidden === false && model.state.view.row.hidden === false );
+
+	// A block with no variants: block.tpl is the one form, with its sheet and no label to change
+	const x = world();
+
+	x.open( PREISE( {}, [] ), [ 'blocks' ] );
+	openVariants( x, 'preise' );
+	check( 'a block with no variants shows block.tpl first: it can be edited and not renamed, it has no order and no Delete, the view says there is none and offers Make variant', formRows( x ).map( function( n ) { return n.dataset.form } ).join() === ''
+		&& idOf( x, 'theme-lab-variant-edit-preise' ) !== undefined && idOf( x, 'theme-lab-variant-rename-preise' ) === undefined && idOf( x, 'theme-lab-variant-remove-preise' ) === undefined && text( x.mount ).indexOf( T('blocks/variants/none') ) !== -1 && idOf( x, 'theme-lab-variant-make-preise' ) !== undefined );
+
+	// A block the kernel does not read has no view; the table is shown
+	const y = world();
+
+	y.open( BLOCKS(), [ 'blocks' ] );
+	y.h.admin['theme-lab'].blocks.state.variants = 'gone';
+	y.h.admin['theme-lab'].reload();
+	y.reply( 'theme-lab/list', 200, BLOCKS() );
+	check( 'a view of a block that is not in the answer any more is not drawn: the table is', findAll( y.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-main') !== -1 } )[0].hidden === false && y.h.admin['theme-lab'].blocks.state.variants === '' );
+}
+
+{
+	// The sheet of a form is left for the view it was opened from: the view of the variants for a form, the table for a block that was opened from the table
+	const w = world();
+	const sheet = element('div');
+	const known = w.h.doc.getElementById;
+	const closed = [];
+
+	sheet.id = 'theme-lab-sheet';
+	w.h.doc.getElementById = function( id ) { return id === 'theme-lab-sheet' ? sheet : known( id ) };
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.h.Nino.admin.builder = { editor : { open : function() { return true }, close : function() { closed.push( true ) }, state : function() { return { locale : 'en_US', extra : {} } } } };
+
+	const sheetOf = function( key, form ) {
+
+		w.reply( 'theme-lab/block-open', 200, { key : key, side : 'page', stamp : 'stamp-1', name : { en_US : 'Name of '+ key }, template : 'page-home', contentLocale : 'en_US', form : form, tree : [] } );
+	};
+	const leave = function() {
+
+		w.h.router.go( 'theme-lab', [ 'blocks' ] );
+		w.h.admin['theme-lab'].blocks.follow();
+		w.reply( 'theme-lab/list', 200, PREISE() );
+	};
+	const view = function() { return findAll( w.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-view') !== -1 } )[0] };
+
+	w.open( PREISE(), [ 'blocks' ] );
+	openVariants( w, 'preise' );
+	fire( idOf( w, 'theme-lab-variant-edit-preise-vier' ), 'click' );
+	sheetOf( 'preise', 'vier' );
+	leave();
+	check( 'leaving the sheet of a variant that was opened from the view of the variants shows that view, and the focus is on Edit of that variant', closed.length === 1 && view().hidden === false && w.h.admin['theme-lab'].blocks.state.variants === 'preise' && w.h.doc.activeElement === idOf( w, 'theme-lab-variant-edit-preise-vier' ) );
+
+	fire( idOf( w, 'theme-lab-variant-edit-preise' ), 'click' );
+	sheetOf( 'preise', '' );
+	leave();
+	check( '...so does the sheet of block.tpl opened from the view', view().hidden === false && w.h.doc.activeElement === idOf( w, 'theme-lab-variant-edit-preise' ) );
+
+	// From the table: the block is edited and the table is what comes back
+	const x = world();
+	const known_ = x.h.doc.getElementById;
+
+	x.h.doc.getElementById = function( id ) { return id === 'theme-lab-sheet' ? sheet : known_( id ) };
+	x.h.Nino.admin.builder = w.h.Nino.admin.builder;
+	x.h.Nino.admin.workLocale.current = 'en_US';
+	x.open( PREISE(), [ 'blocks' ] );
+	fire( idOf( x, 'theme-lab-block-edit-preise' ), 'click' );
+	x.reply( 'theme-lab/block-open', 200, { key : 'preise', side : 'page', stamp : 'stamp-1', name : { en_US : 'Name of preise' }, template : 'page-home', contentLocale : 'en_US', form : '', tree : [] } );
+	x.h.router.go( 'theme-lab', [ 'blocks' ] );
+	x.h.admin['theme-lab'].blocks.follow();
+	x.reply( 'theme-lab/list', 200, PREISE() );
+	check( 'the sheet of a block that was opened from the table gives the table back, and the focus is on Edit of that block', findAll( x.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-main') !== -1 } )[0].hidden === false && findAll( x.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-view') !== -1 } )[0].hidden === true && x.h.doc.activeElement === idOf( x, 'theme-lab-block-edit-preise' ) );
+
+	// A variant that is opened by its address - a link, a step of the history - belongs to the view of its block
+	const y = world();
+	const known_y = y.h.doc.getElementById;
+
+	y.h.doc.getElementById = function( id ) { return id === 'theme-lab-sheet' ? sheet : known_y( id ) };
+	y.h.Nino.admin.builder = w.h.Nino.admin.builder;
+	y.h.Nino.admin.workLocale.current = 'en_US';
+	y.open( PREISE(), [ 'blocks' ] );
+	y.h.router.go( 'theme-lab', [ 'blocks', 'preise', 'vier' ] );
+	y.h.admin['theme-lab'].blocks.follow();
+	y.reply( 'theme-lab/block-open', 200, { key : 'preise', side : 'page', stamp : 'stamp-1', name : { en_US : 'Name of preise' }, template : 'page-home', contentLocale : 'en_US', form : 'vier', tree : [] } );
+	y.h.router.go( 'theme-lab', [ 'blocks' ] );
+	y.h.admin['theme-lab'].blocks.follow();
+	y.reply( 'theme-lab/list', 200, PREISE() );
+	check( 'a variant opened by its address is left for the view of its block', findAll( y.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-view') !== -1 } )[0].hidden === false );
+}
+
+{
+	// Details, Rename and Delete are in the menu of the row: the press of the item opens the dialog, whose opener is the button of the item, and the focus goes back to the menu button of the row
+	const w = world();
+
+	w.open( BLOCKS(), [ 'blocks' ] );
+	check( 'Details in the menu opens the dialog of the details of that block', pressItem( w, 'used-one', T('blocks/details') ) === true && w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/details/title'), 'Name of used-one' ) ) !== -1 );
+	idOf( w, 'theme-lab-block-make' ).focus();
+	w.press( w.h.Nino.adminUi.text('/_admin/common/label/cancel') );
+	check( '...and the focus is on the menu button of the row once the dialog is closed', w.dialog() === null && w.h.doc.activeElement === menuOf( rowOf( w, 'used-one' ) ) );
+	check( '...the button of the item is out of the row once the dialog is closed', idOf( w, 'theme-lab-block-details-used-one' ) === undefined );
+	check( 'Rename in the menu opens the dialog of the short name of that block', pressItem( w, 'top-bar', T('blocks/rename') ) === true && w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/rename/title'), 'top-bar' ) ) !== -1 );
+	idOf( w, 'theme-lab-block-make' ).focus();
+	w.press( w.h.Nino.adminUi.text('/_admin/common/label/cancel') );
+	check( '...and the focus is on the menu button of that row', w.h.doc.activeElement === menuOf( rowOf( w, 'top-bar' ) ) );
+	check( 'Delete in the menu is the last item and opens the question', pressItem( w, 'top-bar', T('blocks/remove') ) === true && w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/remove/message'), 'top-bar' ) ) !== -1 && itemsOf( rowOf( w, 'top-bar' ) ).map( flat ).pop() === T('blocks/remove') );
 }
 
 {
@@ -3050,6 +3338,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 
 	w.h.Nino.admin.workLocale.current = 'de_DE';
 	w.open( PREISE( {}, [] ), [ 'blocks' ] );
+	openVariants( w, 'preise' );
 	fire( idOf( w, 'theme-lab-variant-make-preise' ), 'click' );
 
 	const dialog = w.dialog();
@@ -3073,6 +3362,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 
 	w.h.Nino.admin.workLocale.current = 'de_DE';
 	w.open( PREISE( {}, [] ), [ 'blocks' ] );
+	openVariants( w, 'preise' );
 	fire( idOf( w, 'theme-lab-variant-make-preise' ), 'click' );
 
 	const inputs = findAll( w.dialog(), function( n ) { return n.tagName === 'INPUT' } );
@@ -3096,6 +3386,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	w.h.Nino.admin.builder = { editor : { open : function() { return true }, close : function() {}, state : function() { return { locale : 'en_US', extra : {} } } } };
 	w.h.Nino.admin.workLocale.current = 'en_US';
 	w.open( PREISE(), [ 'blocks' ] );
+	openVariants( w, 'preise' );
 	fire( idOf( w, 'theme-lab-variant-make-preise' ), 'click' );
 
 	const dialog = w.dialog();
@@ -3118,6 +3409,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	const x = world();
 
 	x.open( PREISE(), [ 'blocks' ] );
+	openVariants( x, 'preise' );
 	fire( idOf( x, 'theme-lab-variant-make-preise' ), 'click' );
 	typeInto( findAll( x.dialog(), function( n ) { return n.tagName === 'INPUT' } )[0], 'Six' );
 	choose( findAll( x.dialog(), function( n ) { return n.tagName === 'SELECT' } )[0], '+' );
@@ -3127,6 +3419,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	const y = world();
 
 	y.open( PREISE(), [ 'blocks' ] );
+	openVariants( y, 'preise' );
 	fire( idOf( y, 'theme-lab-variant-make-preise' ), 'click' );
 	typeInto( findAll( y.dialog(), function( n ) { return n.tagName === 'INPUT' } )[0], 'Seven' );
 	y.press( T('blocks/variants/make/submit') );
@@ -3138,6 +3431,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	const w = world();
 
 	w.open( PREISE(), [ 'blocks' ] );
+	openVariants( w, 'preise' );
 	fire( idOf( w, 'theme-lab-variant-rename-preise-vier' ), 'click' );
 
 	const keyField = findAll( w.dialog(), function( n ) { return n.tagName === 'INPUT' && n.value === 'vier' } )[0];
@@ -3154,6 +3448,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	const x = world();
 
 	x.open( PREISE(), [ 'blocks' ] );
+	openVariants( x, 'preise' );
 	fire( idOf( x, 'theme-lab-variant-rename-preise-drei-eins' ), 'click' );
 	typeInto( findAll( x.dialog(), function( n ) { return n.tagName === 'INPUT' && n.value === 'drei-eins' } )[0], 'three-one' );
 	x.press( T('blocks/variants/rename/submit') );
@@ -3162,6 +3457,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	const y = world();
 
 	y.open( PREISE(), [ 'blocks' ] );
+	openVariants( y, 'preise' );
 	fire( idOf( y, 'theme-lab-variant-rename-preise' ), 'click' );
 	check( 'block.tpl has no key to change', findAll( y.dialog(), function( n ) { return n.tagName === 'INPUT' && n.value === 'vier' } ).length === 0 );
 	y.press( T('blocks/variants/rename/submit') );
@@ -3173,6 +3469,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	const w = world();
 
 	w.open( PREISE(), [ 'blocks' ] );
+	openVariants( w, 'preise' );
 	fire( idOf( w, 'theme-lab-variant-down-preise-vier' ), 'click' );
 
 	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/variant-order' } );
@@ -3182,6 +3479,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	const x = world();
 
 	x.open( PREISE(), [ 'blocks' ] );
+	openVariants( x, 'preise' );
 	fire( idOf( x, 'theme-lab-variant-up-preise-drei-eins' ), 'click' );
 	check( 'Up on the second sends the same list', JSON.stringify( x.requests.find( function( r ) { return r.action === 'theme-lab/variant-order' } )?.payload.order ) === JSON.stringify( [ 'drei-eins', 'vier' ] ) );
 }
@@ -3192,6 +3490,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 
 	w.h.Nino.admin.workLocale.current = 'en_US';
 	w.open( PREISE(), [ 'blocks' ] );
+	openVariants( w, 'preise' );
 	fire( idOf( w, 'theme-lab-variant-remove-preise-drei-eins' ), 'click' );
 	check( 'Remove on a variant no template names asks the question of a removal and sends nothing', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/variants/remove/message'), 'Three plus one', 'preise' ) ) !== -1 && none( w, 'theme-lab/variant-remove' ) );
 	w.press( T('blocks/variants/remove/yes') );
@@ -3204,6 +3503,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 
 	x.h.Nino.admin.workLocale.current = 'en_US';
 	x.open( PREISE(), [ 'blocks' ] );
+	openVariants( x, 'preise' );
 	fire( idOf( x, 'theme-lab-variant-remove-preise-vier' ), 'click' );
 
 	const asked = x.dialog();
@@ -3216,10 +3516,30 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	const y = world();
 
 	y.open( PREISE( { uses : { known : false, looks : {}, bare : {}, blocks : {}, forms : {} } } ), [ 'blocks' ] );
+	openVariants( y, 'preise' );
 	fire( idOf( y, 'theme-lab-variant-remove-preise-vier' ), 'click' );
 	check( 'where nobody answers what the pages name a variant is taken away as a named one: the dialog says it is not known', text( y.dialog() ).indexOf( y.h.ui.format( T('blocks/variants/remove/unknown'), 'Four' ) ) !== -1 );
 	y.press( T('blocks/variants/remove/yes') );
 	check( '...and the request is hard', y.requests.find( function( r ) { return r.action === 'theme-lab/variant-remove' } )?.payload.hard === true );
+}
+
+{
+	// A variant that is renamed or taken away: the lab is read anew, which has lost the button the hand was on - the focus is on Rename of the variant, or on Make variant where it is gone
+	const w = world();
+
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.open( PREISE(), [ 'blocks' ] );
+	openVariants( w, 'preise' );
+	fire( idOf( w, 'theme-lab-variant-rename-preise-vier' ), 'click' );
+	w.press( T('blocks/variants/rename/submit') );
+	w.reply( 'theme-lab/variant-rename', 200, { stamp : 'stamp-2', key : 'preise', variant : 'vier' } );
+	w.reply( 'theme-lab/list', 200, PREISE() );
+	check( 'Rename on a variant done: the view stays and the focus is on Rename of that variant', w.dialog() === null && idOf( w, 'theme-lab-variant-rename-preise-vier' ) !== undefined && w.h.doc.activeElement === idOf( w, 'theme-lab-variant-rename-preise-vier' ) );
+	fire( idOf( w, 'theme-lab-variant-remove-preise-drei-eins' ), 'click' );
+	w.press( T('blocks/variants/remove/yes') );
+	w.reply( 'theme-lab/variant-remove', 200, { stamp : 'stamp-3', hard : false } );
+	w.reply( 'theme-lab/list', 200, PREISE() );
+	check( 'Remove on a variant done: the focus is on Make variant', w.h.doc.activeElement === idOf( w, 'theme-lab-variant-make-preise' ) );
 }
 
 {
@@ -3235,6 +3555,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	w.h.Nino.admin.workLocale.current = 'en_US';
 	w.h.Nino.admin.builder = { editor : { open : function( adapter, response ) { opened.push( { adapter : adapter, response : response } ); return true }, close : function() {}, state : function() { return state } } };
 	w.open( PREISE(), [ 'blocks' ] );
+	openVariants( w, 'preise' );
 	fire( idOf( w, 'theme-lab-variant-edit-preise-vier' ), 'click' );
 
 	const asked = w.requests.find( function( r ) { return r.action === 'theme-lab/block-open' } );
@@ -3287,6 +3608,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	x.h.Nino.admin.workLocale.current = 'en_US';
 	x.h.Nino.admin.builder = { editor : { open : function( adapter, response ) { first.push( adapter ); return true }, close : function() {}, state : function() { return state } } };
 	x.open( PREISE(), [ 'blocks' ] );
+	openVariants( x, 'preise' );
 	fire( idOf( x, 'theme-lab-variant-edit-preise' ), 'click' );
 	check( 'Edit on block.tpl asks as it always did, with no form in the request', JSON.stringify( x.requests.find( function( r ) { return r.action === 'theme-lab/block-open' } )?.payload ) === JSON.stringify( { key : 'preise', locale : 'en_US' } ) && x.h.router.current().parts.join('/') === 'blocks/preise' );
 	x.reply( 'theme-lab/block-open', 200, { key : 'preise', side : 'page', stamp : 'stamp-1', name : { en_US : 'Prices' }, template : 'page-home', contentLocale : 'en_US', form : '', tree : [] } );
@@ -3298,6 +3620,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 	const w = world();
 
 	w.open( PREISE(), [ 'blocks' ] );
+	openVariants( w, 'preise' );
 	w.h.admin['theme-lab'].model.state.files['theme.css'] = 'x { }';
 	[ 'theme-lab-variant-make-preise', 'theme-lab-variant-rename-preise-vier', 'theme-lab-variant-remove-preise-vier', 'theme-lab-variant-down-preise-vier', 'theme-lab-variant-edit-preise-vier' ].forEach( function( id ) { fire( idOf( w, id ), 'click' ) } );
 	check( 'where a draft stands the area says to wait: no dialog, no request of the variants', w.dialog() === null && none( w, 'theme-lab/variant-make' ) && none( w, 'theme-lab/variant-order' ) && none( w, 'theme-lab/variant-remove' ) && none( w, 'theme-lab/block-open' ) );
@@ -3309,7 +3632,7 @@ const formRows = function( w ) { return findAll( w.mount, function( n ) { return
 
 	w.open( BLOCKS(), [ 'blocks' ] );
 	w.h.admin['theme-lab'].model.state.files['theme.css'] = 'x { }';
-	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-remove-top-bar' } )[0], 'click' );
+	pressItem( w, 'top-bar', T('blocks/remove') );
 	check( 'where a draft stands the area says to wait and opens no dialog', w.dialog() === null && none( w, 'theme-lab/block-remove' ) );
 }
 
@@ -3337,7 +3660,7 @@ const BAND_OFFER = [ { component : 'section-wrap', look : 'band', group : 'secti
 	w.requests.length = 0;
 	w.h.ui.say = function( words ) { told.push( words ) };
 
-	const button = findAll( w.mount, function( n ) { return n.id === 'theme-lab-take-blocks' } )[0];
+	const button = findAll( w.mount, function( n ) { return n.id === 'theme-lab-blocks-take' } )[0];
 
 	check( 'the area Blocks has the button Take from a theme beside Make, and it asks nothing until it is pressed', button !== undefined && button.textContent.trim() === T('take') && w.requests.length === 0 );
 
@@ -3383,7 +3706,7 @@ const BAND_OFFER = [ { component : 'section-wrap', look : 'band', group : 'secti
 	w.h.ui.say = function( words ) { told.push( words ) };
 
 	const start = function( w ) {
-		findAll( w.mount, function( n ) { return n.id === 'theme-lab-take-blocks' } )[0].click();
+		findAll( w.mount, function( n ) { return n.id === 'theme-lab-blocks-take' } )[0].click();
 		w.answer( 200, { sources : SOURCES() } );
 		choose( selectOf( w, 'source' ), 'own:stock' );
 		w.answer( 200, TAKEN_BLOCKS() );
@@ -3428,7 +3751,7 @@ const BAND_OFFER = [ { component : 'section-wrap', look : 'band', group : 'secti
 	w.h.ui.say = function( words ) { told.push( words ) };
 
 	const offerOf = function( w, looks ) {
-		findAll( w.mount, function( n ) { return n.id === 'theme-lab-take-blocks' } )[0].click();
+		findAll( w.mount, function( n ) { return n.id === 'theme-lab-blocks-take' } )[0].click();
 		w.answer( 200, { sources : SOURCES() } );
 		choose( selectOf( w, 'source' ), 'own:stock' );
 		w.answer( 200, TAKEN_BLOCKS() );
@@ -3473,7 +3796,7 @@ const BAND_OFFER = [ { component : 'section-wrap', look : 'band', group : 'secti
 	const taken = function( looks ) {
 		told.length = 0;
 		w.requests.length = 0;
-		findAll( w.mount, function( n ) { return n.id === 'theme-lab-take-blocks' } )[0].click();
+		findAll( w.mount, function( n ) { return n.id === 'theme-lab-blocks-take' } )[0].click();
 		w.answer( 200, { sources : SOURCES() } );
 		choose( selectOf( w, 'source' ), 'own:stock' );
 		w.answer( 200, TAKEN_BLOCKS() );
@@ -3483,8 +3806,21 @@ const BAND_OFFER = [ { component : 'section-wrap', look : 'band', group : 'secti
 
 	taken( [] );
 	check( 'a block that leaves no look to fetch says that it is taken and asks nothing; the lab is read anew', told.join() === w.h.ui.format( T('take/block/taken'), 'hero-a', 'Stock' ) && w.dialog() === null && w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+	w.reply( 'theme-lab/list', 200, BLOCKS() );
+	check( '...and the focus is on Take over the table, as the lab read anew has lost the button of the dialog', w.h.doc.activeElement === idOf( w, 'theme-lab-blocks-take' ) );
 	taken( [ BAND_OFFER[1] ] );
 	check( 'a block whose look no theme has says that it is drawn in the standard look - and there is nothing to take, so no dialog', told[1] === w.h.ui.format( T('take/looks/standard'), 'section-wrap.ghost' ) && w.dialog() === null && none( w, 'theme-lab/take' ) );
+}
+
+{
+	// A component group may be named blocks, as any group may: its button to take from a theme and the button of the area Blocks are two buttons with two ids
+	const w = world();
+
+	w.open( PARTS( { partList : PART_LIST().map( function( one ) { return one.group === 'footer' ? Object.assign( one, { group : 'blocks', label : 'Blocks' } ) : one } ) } ), [ 'components', 'blocks', 'part' ] );
+
+	const ids = findAll( w.mount, function( n ) { return typeof n.id === 'string' && n.id !== '' } ).map( function( n ) { return n.id } );
+
+	check( 'the button of the area Blocks has an id that no group can have: with a group named blocks no id of the lab is there twice, and each button is its own', ids.length === new Set( ids ).size && ids.indexOf('theme-lab-blocks-take') !== -1 && ids.indexOf('theme-lab-take-blocks') !== -1 && idOf( w, 'theme-lab-take-blocks' ) !== idOf( w, 'theme-lab-blocks-take' ) );
 }
 
 // --- I2. the picture made of the preview -----------------------------------------------------------------------------------------

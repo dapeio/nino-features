@@ -1,9 +1,10 @@
 /**
  *	Nino features
  *	Theme lab / Take		Taking a block from another theme, in the area Blocks of the panel "Theme lab" (see admin-blocks.js beside this file): a dialog asks for the theme to take from - as the
- *											tabs Looks and Parts of Components do - and for one of its blocks, which is listed with its side and its variants. The block is taken as a copy by the action take-block, soft, on the stamp the
+ *											tabs of a component do - and for one of its blocks, which is listed with its side and its variants. The block is taken as a copy by the action take-block, soft, on the stamp the
  *											screen read; the answer says the key the copy has (where the key was taken it is -2, -3 ...) and the looks the block names that the working theme has not. Those the theme has too
  *											are offered to be taken with the action take - the path of a look -, those it has not are said: the block draws the standard look there. The lab is read anew when it is done.
+ *											The button stands over the table of the blocks beside Create block, with the id theme-lab-blocks-take: the button of a component's group is theme-lab-take-<group>, and a group may be named blocks.
  *
  *	@package					Dape/Nino
  *	@author						David Perchermeier <mail@dape.io>
@@ -272,6 +273,9 @@
 				say( ( response.as === key ? word( 'take/block/taken', response.as, from ) : word( 'take/block/taken/as', key, from, response.as ) )+ ( typeof response.named === 'string' && response.named !== '' ? ' '+ word( 'take/block/named', response.named ) : '' ) );
 
 				if( response.looks.length === 0 ) {
+
+					// The lab is read anew and has lost the button of the dialog: the focus is on the button that opened it
+					panel().blocks.state.focus = 'theme-lab-blocks-take';
 					panel().reload();
 					return;
 				}
@@ -311,7 +315,7 @@
 		} );
 	};
 
-	// The button stands beside Make block, in the area as admin-blocks.js draws it: the area is given the same lab, and is drawn into the element the first child of which is that button
+	// The button stands beside Create block, in the row over the table that admin-blocks.js draws: the area is given the same lab
 	const entry = panel().areas.find( function( one ) { return one.key === 'blocks' } );
 
 	if( entry !== undefined ) {
@@ -323,12 +327,13 @@
 			drawn( body, lab );
 			T.lab = lab;
 
-			const area = panel().blocks.state.body;
+			const head = panel().blocks.state.head;
 
-			if( area === null || area === undefined )
+			if( head === null || head === undefined )
 				return;
 
-			area.insertBefore( Nino.adminUi.button( word('take'), dialog, { kind : 'secondary', id : 'theme-lab-take-blocks' } ), area.children[1] ?? null );
+			// Not theme-lab-take-<group>, which is the button of a component's group: a group may be named blocks
+			head.appendChild( Nino.adminUi.button( word('take'), dialog, { kind : 'secondary', id : 'theme-lab-blocks-take' } ) );
 		};
 	}
 

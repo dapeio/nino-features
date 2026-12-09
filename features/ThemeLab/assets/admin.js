@@ -26,6 +26,8 @@
  *										and, where a row was opened, one view of that component at #theme-lab/components/<group>/<tab> with the tabs Tokens, Looks, CSS and Part. A view is built once and held; the level under the area
  *										is under(): the context bar with the way back, and the strip of the tabs in the place of the strip of the areas. The preview shows the demo of the group and goes back to the page it showed, unless the hand
  *										chose another. A look can be shown in the preview alone: it goes into the files of the preview request only (as standard[component] of the part.json of its group), never into the draft.
+ *										The area Blocks (admin-blocks.js) is a table of the blocks over the whole width. The variants of a block are a level under it as well: under() with no strip of tabs leaves the row of the strip empty
+ *										and out of the way. An area may have show() and hide(), which enter() calls for the area that is shown and for the others; Blocks uses them to bring its view back after the lab is read anew.
 
  *										The tab Looks lists, for each component of the group of components and each component in it, the looks of the schema (read only), the looks the working theme made and the standard look - the look a
  *										component is drawn in where a page names none - as a choice. A look is made and edited in a dialog (the word, the label in each language, the css, which the action css asks of the
@@ -73,7 +75,8 @@
 	// of the frame each time the frame has loaded, and when the preview is back on the screen after an area that has the whole width), lab.onReset( fn ) (called where the draft is thrown away), lab.onSaved( fn ) (called where the draft was saved, with the parts and the
 	// answer), lab.onAdopted( fn ) (called where the draft was laid over a working theme that had moved), lab.onBeforeSave( fn ) (called before the draft is sent, as fn( next ), and answers next( true ) to go on and next( false ) to stop), lab.pending( key, on ) (the area has
 	// input that is not in the draft yet or is kept out of it: the draft counts as changed), lab.block( key, text ) (the sentence that says why Save waits, '' for none),
-	// lab.call( action, payload, done, extra ) (a request of the panel) and lab.keep and lab.file (the buttons Save as theme and Download as file, which the area Details places)
+	// lab.call( action, payload, done, extra ) (a request of the panel), lab.under( options ) (a level under the area, see under()) and lab.keep and lab.file (the buttons Save as theme and Download as file, which the area Details places).
+	// An area may have show() and hide() beside render(): show() is called each time the area is the one that is shown, hide() each time another one is - both are called over and over, and do nothing the second time
 	const AREAS = [
 		{ key : 'page', render : function( body, lab ) { renderPage( body, lab ) } },
 		{ key : 'components', render : function( body, lab ) { renderComponents( body, lab ) } },
@@ -272,6 +275,16 @@
 		if( key !== 'components' && CO.group !== '' )
 			closeComponent();
 
+		AREAS.forEach( function( area ) {
+			if( area.key !== key && typeof area.hide === 'function' )
+				area.hide();
+		} );
+
+		AREAS.forEach( function( area ) {
+			if( area.key === key && typeof area.show === 'function' )
+				area.show();
+		} );
+
 		layout();
 	};
 
@@ -295,6 +308,9 @@
 			within	: view.mount,
 		} );
 
+		// A level with no strip of tabs - the variants of a block - leaves the row empty, and the row is out of the way
+		const strip = level === null ? view.strip : level.strip;
+
 		// The way back goes up a level and keeps the draft: the guard of the shell asks nothing of a link that says so
 		const keep = function( node ) {
 
@@ -306,17 +322,20 @@
 
 		keep( bar );
 
-				view.context.replaceWith( bar );
+		view.context.replaceWith( bar );
 		view.context = bar;
 		view.row.innerHTML = '';
-		view.row.appendChild( level === null ? view.strip.el : level.strip.el );
+		view.row.hidden = strip === undefined || strip === null;
+
+		if( view.row.hidden === false )
+			view.row.appendChild( strip.el );
 	};
 
 	/**
 	 *	The level under an area: a component that is open, the variants of a block. The context bar is built anew with the way back, the name and the key of what is open, and the strip of the areas gives
 	 *	way to the strip of its tabs; the area stays the one that is open. Leaving it builds the bar of the theme once more, with the tools of the preview in it
 	 *
-	 *	@param		{Object}		options					{ title, code, back, strip, focus } - back is { to, href, onClick } as the context bar takes it, strip a Nino.adminUi.tabs(); focus puts the focus on the name
+	 *	@param		{Object}		options					{ title, code, back, strip, focus } - back is { to, href, onClick } as the context bar takes it, strip a Nino.adminUi.tabs() (none: the row of the strip is hidden); focus puts the focus on the name
 	 *
 	 *	@return		{Object}										{ leave() }
 	 */
@@ -5066,6 +5085,7 @@
 			onAdopted	: function( fn ) { S.hooks.adopted.push( fn ) },
 			stamp			: function() { return S.stamp },
 			moved			: moved,
+			under			: under,
 		};
 
 		// The areas, each in a pane of its own: one that is not built says so in a sentence
