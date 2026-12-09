@@ -426,7 +426,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 		const line = reset.parentNode;
 		const labelled = findAll( w.mount, function( n ) { return n.id === field.getAttribute('aria-labelledby') } )[0];
 
-		check( 'Default is an icon button in the line of the label, with its name as the tooltip and no word of its own', reset.className.indexOf('theme-lab-reset') !== -1 && reset.className.indexOf('nino-admin-btn-icon') !== -1 && reset.textContent === '' && reset.title === 'Reset Size of the title to the default' );
+		check( 'Default is an icon button in the line of the label, with its name as the tooltip and no word of its own', reset.className.indexOf('nino-admin-reset') !== -1 && reset.className.indexOf('theme-lab-reset') === -1 && reset.className.indexOf('nino-admin-btn-icon') !== -1 && reset.textContent === '' && reset.title === 'Reset Size of the title to the default' && reset.getAttribute('aria-label') === w.h.ui.format( workbench['/_admin/common/label/reset-default'], 'Size of the title' ) );
 		check( '...the line is the first thing of the token, above the field with its - and +, the width of the whole row: the name, the measured value, then the button', line.parentNode.children[0] === line && line.parentNode.children[1].children.indexOf( field.parentNode ) !== -1 && line.children.length === 3 && line.children[1].className.indexOf('theme-lab-measure') !== -1 && line.children[2] === reset );
 		check( '...the field is named by the words of the line alone - not by the value or the button', labelled !== undefined && labelled === line.children[0] && text( labelled ) === 'Size of the title' && field.id !== '' && text( field.parentNode ) === '' );
 		reset.focus();
@@ -456,6 +456,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	// Default
 	buttonOf( 'Reset Corner radius to the default' ).click();
 	check( 'Default takes the value away: the field is empty, and the part that was new is no change any more', inputOf('page/radius').value === '' && draftOf('page') === null && Object.keys( model.state.files ).join() === 'parts/section/part.json' );
+	check( 'a press on Default has nothing left to set back: the button is off, and the focus is in the field of the value rather than lost', buttonOf( 'Reset Corner radius to the default' ).disabled === true && inputOf('page/radius').focused === true );
 	buttonOf( 'Reset Size of the title to the default' ).click();
 	check( 'Default on a value the working theme has: the token is gone from the draft of the part, the rest of the part is kept', draftOf('section').tokens['section-title.size'] === undefined && draftOf('section').contract === 'basis@^1.0' && draftOf('section').looks['section-wrap'].band.label.en_US === 'Band' );
 	buttonOf( 'Reset Letter spacing to the default' ).click();

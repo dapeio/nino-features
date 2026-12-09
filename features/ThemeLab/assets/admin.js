@@ -816,7 +816,7 @@
 
 		const main = el( 'div', 'theme-lab-token-main' );
 		const measure = el( 'span', 'theme-lab-measure' );
-		const reset = Nino.adminUi.iconButton( 'undo-2', word( 'token/default/name', spec.label ), function() { S.typing = null; setValue( null ); input.focus() }, { small : true, className : 'theme-lab-reset' } );
+		const reset = Nino.adminUi.resetButton( Nino.adminUi.format( Nino.adminUi.text('/_admin/common/label/reset-default'), spec.label ), function() { S.typing = null; setValue( null ) }, { focus : input } );
 
 		main.appendChild( field );
 

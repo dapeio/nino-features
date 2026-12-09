@@ -96,16 +96,11 @@
 	line-height: 1.5rem;
 }
 
-/* The reset button stays in its place where there is nothing to reset, so that the line does not move when a value is set; it is out of sight and out of the tab order then */
-#theme-lab-list .theme-lab-reset {
+/* The reset button (Nino.adminUi.resetButton()) is the last of the line and keeps its size; the workbench sets its look and leaves it in its place, out of sight and out of the
+   tab order, where there is nothing to reset. Its own margin is left out here: the gap of the line already spaces it, as it does the measured value */
+#theme-lab-list .theme-lab-token-name > .nino-admin-reset {
 	flex: 0 0 auto;
-	background: transparent;
-	box-shadow: none;
-	color: var(--editor-blue);
-}
-
-#theme-lab-list .theme-lab-reset:disabled {
-	visibility: hidden;
+	margin-inline-start: 0;
 }
 
 /* The two buttons of a step are as wide as they are high, and a number field has no spin buttons of its own beside them */
