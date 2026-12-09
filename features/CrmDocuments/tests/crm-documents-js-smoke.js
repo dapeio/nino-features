@@ -2034,6 +2034,16 @@ const yes = function( w ) {
 	check( 'the tab Documents of the card of a client lists its documents (crm-documents/list for the client), what it still owes with the credit notes taken off, a menu for a new document - without a contract, which follows its offer - and a link to all of them', tab.all( 'crm-documents/list' ).some( function( call ) { return call.data.client === '1' } ) && inMain( tab, '#client-documents-list tbody tr' ).length === 8
 		&& hasText( inMain( tab, '#client-owed' )[0], 'Offen: 1.268,17' ) === false && owedLate( '[\\d.]+,\\d\\d\\s€', '1' ).test( textOf( inMain( tab, '#client-owed' )[0] ) ) && inMain( tab, '#client-documents-tab .menu [role="menuitem"]' ).length === 4 && inMain( tab, '#client-documents-all' ).length === 1 );
 	check( '...the card of the client shows what it owes as a fact, from what the server added to the client: the open invoices, the sum, how many are overdue', inMain( tab, '#client-owed-fact' ).length === 1 && owedLate( '1\\.272,17\\s€', '1' ).test( textOf( inMain( tab, '#client-owed-fact' )[0] ) ) );
+	// The card of a client that is opened before the settings or any document are read writes the fact in the currency the server names with it
+	const swiss = open( { hash : '#client-1', answers : answers( { 'crm-clients/get' : function( data ) {
+		const made = server()['crm-clients/get']( data );
+
+		made[1].client = Object.assign( {}, made[1].client, { packages : { 'crm-documents' : { open_count : 3, open : 127217, late : 1, currency : 'CHF' } } } );
+
+		return made;
+	} } ) } );
+	await settle();
+	check( '...the fact of a card opened before the settings were read is written in the currency the server names with it', swiss.all( 'crm/settings-get' ).length === 0 && inMain( swiss, '#client-owed-fact' ).length === 1 && /1\.272,17\sCHF/.test( textOf( inMain( swiss, '#client-owed-fact' )[0] ) ) && /€/.test( textOf( inMain( swiss, '#client-owed-fact' )[0] ) ) === false );
 	const proj = open( { hash : '#project-12-documents' } );
 	await settle();
 	check( 'the tab of a project lists the documents that name it, and a menu of a new document starts with the project; the fact counts them and the open offers', proj.all( 'crm-documents/list' ).some( function( call ) { return call.data.project === '12' } ) && inMain( proj, '#client-documents-list tbody tr' ).length === 1 );

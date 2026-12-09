@@ -259,6 +259,19 @@
 	};
 
 	/**
+	 *	Take over the currency a part of the package that came with a client names, so that an amount of the part is written in it before the settings are read
+	 *
+	 *	@param		{Object|null}	part					The part of the documents of a client
+	 *
+	 *	@return		{void}
+	 */
+	const adoptPart = function( part ) {
+
+		if( part !== null && typeof part.currency === 'string' )
+			own.currency = part.currency;
+	};
+
+	/**
 	 *	A rate of hundredths of a percent as the page says it
 	 *
 	 *	@param		{number}	rate
@@ -3137,6 +3150,7 @@
 
 				kit.clear( where );
 				kit.append( where, lines.length === 0 ? [ '–' ] : lines.map( function( line, index ) { return [ index === 0 ? null : kit.el( 'br' ), line ] } ) );
+				adoptPart( part );
 				owed.textContent = part === null ? '–' : cash( part.open );
 			} );
 		};
@@ -3735,6 +3749,8 @@
 		if( part === null )
 			return null;
 
+		adoptPart( part );
+
 		return kit.el( 'span', { id : 'client-owed-fact', class : part.late > 0 ? 'bad' : null, text : part.open_count === 0 ? kit.t( 'doc.fact-owed-none' ) : ( part.late > 0 ? kit.t( 'doc.owed-late', cash( part.open ), part.late ) : kit.t( 'doc.owed', cash( part.open ) ) ) } );
 	} } );
 
@@ -3774,8 +3790,7 @@
 
 		const part = overview.packages !== null && typeof overview.packages === 'object' && overview.packages[KEY] !== undefined ? overview.packages[KEY] : null;
 
-		if( part !== null && typeof part.currency === 'string' )
-			own.currency = part.currency;
+		adoptPart( part );
 
 		return part;
 	};

@@ -2839,6 +2839,14 @@ $invoiceOpenSum = array_sum( array_map( static fn( array $row ): int => $row['op
 check( 'the first screen, the client and the list count the same open sum, with the credit notes off: the summary, the card of the client and the list of the clients', $summary['gross'] === $invoiceOpenSum && ( $clientView['open'] ?? -1 ) === $clientsView['open'] && ( $clientView['open'] ?? -1 ) === array_sum( array_map( static fn( array $row ): int => $row['client_id'] === $payer ? $row['open'] : 0, Documents::list( $web, [ 'category' => 'invoice' ] ) ) )
 	&& ( $clientView['open'] ?? 0 ) >= 7000 && ( $clientView['late'] ?? -1 ) >= 0 && ( $clientView['open_count'] ?? 0 ) >= 1 );
 
+$currencyKept = docSetting( $web, 'currency' );
+docAnswer( $web, 'crm/settings-save', [ 'currency' => 'CHF' ] );
+$swissView = \Nino\Modules\Crm\Clients::view( $web, (array) \Nino\Modules\Crm\Clients::get( $web, $payer ) )['packages']['crm-documents'] ?? [];
+$swissViews = array_values( array_filter( \Nino\Modules\Crm\Clients::views( $web, \Nino\Modules\Crm\Clients::list( $web ) ), static fn( array $client ): bool => $client['id'] === $payer ) )[0]['packages']['crm-documents'] ?? [];
+docAnswer( $web, 'crm/settings-save', [ 'currency' => $currencyKept ] );
+
+check( 'what the card of a client and the list of the clients say of what it owes names the currency of the settings, so that the amount is written in it before the settings are read', ( $swissView['currency'] ?? '' ) === 'CHF' && ( $swissViews['currency'] ?? '' ) === 'CHF' && ( $swissView['open'] ?? -1 ) === $clientView['open'] );
+
 // On the first day of a year nothing of that year is overdue: the invoice that is late is of the year before, and the months of the figures are those of its last day
 $lateYear = docDay( 0, 'm-d' ) === '01-01' ? $thisYear - 1 : $thisYear;
 $figuresDay = $lateYear === $thisYear ? null : $lateYear. '-12-31';

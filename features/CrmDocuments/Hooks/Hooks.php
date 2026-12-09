@@ -137,7 +137,7 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	'/crm/client/view': what a client still owes - the open invoices it has, what of them is asked for (the credit notes taken off, see Documents::OPEN) and how many of them are overdue - under the key of the package
+		 *	'/crm/client/view': what a client still owes - the open invoices it has, what of them is asked for (the credit notes taken off, see Documents::OPEN) and how many of them are overdue - and the currency of the settings the amount is written in, under the key of the package
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$args				client and packages
@@ -148,7 +148,7 @@ namespace Nino\Modules\CrmDocuments {
 
 			$id = (int) ( $args['client']['id'] ?? 0 );
 
-			$args['packages']['crm-documents'] = self::owed( $appData, $id )[$id] ?? self::NOTHING_OWED;
+			$args['packages']['crm-documents'] = ( self::owed( $appData, $id )[$id] ?? self::NOTHING_OWED ) + [ 'currency' => Settings::get( $appData, 'currency' ) ];
 		}
 
 		/**
@@ -162,10 +162,11 @@ namespace Nino\Modules\CrmDocuments {
 		public static function callbackClientsView( array &$appData, array &$args ): void {
 
 			$owed = self::owed( $appData, null );
+			$currency = Settings::get( $appData, 'currency' );
 
 			foreach( is_array( $args['clients'] ?? null ) === true ? $args['clients'] : [] as $client )
 				if( is_array( $client ) === true && is_int( $client['id'] ?? null ) === true )
-					$args['packages']['crm-documents'][$client['id']] = $owed[$client['id']] ?? self::NOTHING_OWED;
+					$args['packages']['crm-documents'][$client['id']] = ( $owed[$client['id']] ?? self::NOTHING_OWED ) + [ 'currency' => $currency ];
 		}
 
 		/**
