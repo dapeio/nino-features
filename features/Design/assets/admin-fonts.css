@@ -2,8 +2,8 @@
 
 /**
  *	Nino features
- *	Design						What the tab of the fonts needs beyond the design system: the two halves side by side, the cards of the installed
- *										families, the rows of the list of the repository, the licence and the link to the source of a family. Scoped to the
+ *	Design						What the tab of the fonts needs beyond the design system: the two halves side by side, each with a list that scrolls on its own, the cards
+ *										of the installed families, the rows of the list of the repository, the licence and the link to the source of a family. Scoped to the
  *										mount of the tab; space, type, weight and height are the steps of the design system.
  *
  *	@package					Dape/Nino
@@ -29,15 +29,56 @@
 	align-items: start;
 }
 
+/* A half is a column of its own height: what stands above its list (the title, the bar that loads, the search) keeps its height, and the list takes what is left
+   and scrolls. Side by side the halves are as high as the window leaves room for - the window less what the shell holds above and below the pane (the context bar,
+   the room of the action bar and the space of the pane, and below 64rem the rail as well) and a line for what the tab says - and never lower than 26rem, so that
+   a short window scrolls its page and not a list of a row or two. One under the other each half has its own height, which leaves the second in sight */
+#design-fonts-list .design-fonts-half {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	max-height: min( 40rem, 90dvh );
+}
+
 @container design-fonts (min-width: 46rem) {
 
 	#design-fonts-list .design-fonts-cols {
 		grid-template-columns: repeat( 2, minmax( 0, 1fr ) );
 	}
+
+	#design-fonts-list .design-fonts-half {
+		max-height: max( 26rem, calc( 100dvh - var(--nino-admin-contextbar-height) - var(--nino-admin-space-6) - var(--nino-admin-actionbar-height) - var(--nino-admin-space-8) - 2rem ) );
+	}
 }
 
-#design-fonts-list .design-fonts-half {
-	min-width: 0;
+/* Below 64rem the rail is a bar at the head of the page, which the script of the workbench measures at 7.7rem: the halves leave that much more of the window */
+@media (max-width: 63.99rem) {
+
+	@container design-fonts (min-width: 46rem) {
+
+		#design-fonts-list .design-fonts-half {
+			max-height: max( 26rem, calc( 100dvh - 8rem - var(--nino-admin-contextbar-height) - var(--nino-admin-space-6) - var(--nino-admin-actionbar-height) - var(--nino-admin-space-8) - 2rem ) );
+		}
+	}
+}
+
+#design-fonts-list .design-fonts-half > * {
+	flex: 0 0 auto;
+}
+
+/* The list: it shrinks to what the half leaves and scrolls; the room around the content keeps the ring of a control and the shadow of a card from being cut at its edge. It is
+   a stop of the keyboard with the ring every other stop has */
+#design-fonts-list .design-fonts-half > .design-fonts-scroll {
+	flex: 0 1 auto;
+	margin-inline: calc( -1 * var(--nino-admin-space-2) );
+	padding: var(--nino-admin-space-2);
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+
+#design-fonts-list .design-fonts-scroll:focus-visible {
+	outline: 2px solid var(--editor-blue);
+	outline-offset: -2px;
 }
 
 #design-fonts-list .design-fonts-half > h3 {
@@ -161,6 +202,7 @@
 
 #design-fonts-list .design-fonts-pager {
 	display: flex;
+	margin-top: var(--nino-admin-space-3);
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--nino-admin-space-3);

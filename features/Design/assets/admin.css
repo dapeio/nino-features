@@ -2,8 +2,8 @@
 
 /**
  *	Nino features
- *	Design						What the panel needs beyond the design system: a value and under it where it comes from, the palette with its pairs, and the
- *										button to the images that stands with its (?). Scoped to the mount of the panel.
+ *	Design						What the panel needs beyond the design system: a value with its reset button at the end of the line of its label, the palette with its
+ *										pairs, and the button to the images that stands with its (?). Scoped to the mount of the panel.
  *
  *	@package					Dape/Nino
  *	@author						David Perchermeier <mail@dape.io>
@@ -12,14 +12,13 @@
 
 @layer nino.tool {
 
-/* A value, with whether it is the project's own, the suggestion or the standard as a chip at the right end of the line of its label, and behind the chip the
-   reset button of the workbench */
+/* A value, with the reset button of the workbench at the right end of the line of its label */
 #design-list .design-field {
 	margin: 0 0 1rem;
 }
 
-/* The chip and the button stand in a box in front of the words of the label and float to its end, so that the words wrap beside it; the line of the words is as
-   high as the small icon button (1.5rem). The button keeps its place where there is nothing to reset, so the line does not move */
+/* The button stands in a box in front of the words of the label and floats to its end, so that the words wrap beside it; the line of the words is as high as
+   the small icon button (1.5rem). The button keeps its place where there is nothing to reset, so the line does not move */
 #design-list .design-labelrow {
 	display: flow-root;
 	line-height: 1.5rem;
@@ -34,20 +33,16 @@
 	font-weight: normal;
 }
 
-#design-list .design-chip {
-	line-height: 1.4;
-}
-
 /* Where the label is narrower than the field (the label of a colour stands in the first column of a grid, over the code, and the picker and the swatch have the
    others), the box reaches over them to the end of the field: its end margin is the width of those two columns and their gaps, so that it is a float that takes
    this much room less from the words, which wrap before it at any width */
-#design-list .design-chip-wide .design-labelend {
+#design-list .design-wide .design-labelend {
 	margin-inline-end: calc( -1 * ( 3rem + 3.4rem + 2 * var(--nino-admin-space-3) ) );
 }
 
 /* The workbench hides the swatch while the code is no colour: its column stays, empty, with its gap, and the label column grows by the width of the swatch, so
    the box reaches that much less far over the others */
-#design-list .design-chip-wide:has( .nino-admin-color-swatch[hidden] ) .design-labelend {
+#design-list .design-wide:has( .nino-admin-color-swatch[hidden] ) .design-labelend {
 	margin-inline-end: calc( -1 * ( 3rem + 2 * var(--nino-admin-space-3) ) );
 }
 

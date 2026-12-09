@@ -4,8 +4,8 @@
  *										sizes, the way to the image places of the logo and the palette that is worked out of the colours - beside the website as the draft
  *										would draw it, and the bar of a work surface that saves it as a whole.
  *
- *										What the project has not set shows what is suggested for it, else the standard, with a chip that says which; the reset button at the right
- *										of the label takes an own value back. The draft is what the screen holds until it is saved: it is sent to the preview once the hand has rested (Nino.adminUi.previewFrame()),
+ *										What the project has not set shows what is suggested for it, else the standard; the reset button at the right of the label takes an own
+ *										value back, and is off while there is none. The draft is what the screen holds until it is saved: it is sent to the preview once the hand has rested (Nino.adminUi.previewFrame()),
  *										and the answer carries the palette of the draft. A save is made on the stamp the values were opened with; another tab or another person that
  *										wrote them since is a conflict, and the question is the kernel's (Nino.adminUi.conflict()): Overwrite keeps what this tab set and takes
  *										the rest as the other tab saved it. Unsaved values are reported to the registry of the shell, which asks before they are lost.
@@ -275,13 +275,13 @@
 	// --- the fields ----------------------------------------------------------------------------------------------------
 
 	/**
-	 *	One value: the control, with whether the value is the project's own, the suggestion or the standard as a chip at the right of its label, and behind
-	 *	the chip the reset button of the workbench, the way back to that
+	 *	One value: the control, with the reset button of the workbench at the right of its label, the way back to the suggestion or the standard - off while
+	 *	the value is not the project's own
 	 *
 	 *	@param		{string}		key
-	 *	@param		{Object}		made		{ head, name, input, wide, control, set( value ), focus() } - the control of the value; name the element of its label that the chip and
-	 *											the button go into, input the control that a label names (null where a head of its own names the group), wide whether the label is narrower
-	 *											than the field
+	 *	@param		{Object}		made		{ head, name, input, wide, control, set( value ), focus() } - the control of the value; name the element of its label that the button
+	 *											goes into, input the control that a label names (null where a head of its own names the group), wide whether the label is narrower than
+	 *											the field
 	 *
 	 *	@return		{Element}
 	 */
@@ -289,7 +289,6 @@
 
 		const root = el( 'div', 'design-field' );
 		const end = el( 'span', 'design-labelend' );
-		const chip = el( 'span', 'nino-admin-badge design-chip' );
 
 		// What the button does, with the name of the value and the one it goes back to: the suggestion where there is one, else the standard
 		const backName = function() {
@@ -302,11 +301,8 @@
 		const paint = function() {
 
 			const own = isOwn( key );
-			const suggested = isSize( key ) === false && ( S.data.suggested ?? {} )[key] !== undefined;
 			const back = backName();
 
-			chip.textContent = own === true ? word('chip/own') : ( suggested === true ? word('chip/suggested') : word('chip/standard') );
-			chip.dataset.state = own === true ? 'ok' : 'muted';
 			reset.disabled = own === false;
 			reset.title = back;
 			reset.setAttribute( 'aria-label', back );
@@ -338,11 +334,10 @@
 			root.appendChild( made.head );
 
 		root.appendChild( made.control );
-		// The chip and the button stand in a box in front of the words of the label, floated to its right end, so that the words wrap beside it. The box is no part of
-		// the label's words, so that the name of the control is the words alone (aria-labelledby): the chip describes the control, and the button is a control of its own
-		root.classList.toggle( 'design-chip-wide', made.wide === true );
+		// The button stands in a box in front of the words of the label, floated to its right end, so that the words wrap beside it. The box is no part of the
+		// label's words, so that the name of the control is the words alone (aria-labelledby): the button is a control of its own
+		root.classList.toggle( 'design-wide', made.wide === true );
 		made.name.classList.add('design-labelrow');
-		end.appendChild( chip );
 		end.appendChild( reset );
 		made.name.parentNode.insertBefore( end, made.name );
 
@@ -350,16 +345,10 @@
 			made.name.id = 'design-name-'+ key;
 			made.input.setAttribute( 'aria-labelledby', made.name.id );
 
-			// The label has the box as its first child, and a label with no target of its own takes the first control in it for one: the button. A press on the words or
-			// on the chip would reset the value. The label names its control, as the workbench does for the fields it builds
+			// The label has the box as its first child, and a label with no target of its own takes the first control in it for one: the button. A press on the words
+			// would reset the value. The label names its control, as the workbench does for the fields it builds
 			if( made.name.parentNode.tagName === 'LABEL' )
 				made.name.parentNode.htmlFor = made.input.id;
-		}
-
-		if( made.input !== null ) {
-			chip.id = 'nino-admin-note-design-chip-'+ key;
-			chip.setAttribute( 'aria-hidden', 'true' );
-			made.input.setAttribute( 'aria-describedby', String( made.input.getAttribute('aria-describedby') ?? '' ).split(/\s+/).filter( function( token ) { return token !== '' } ).concat( chip.id ).join(' ') );
 		}
 
 		S.rows[key] = paint;
@@ -426,10 +415,10 @@
 
 		return {
 			head		: null,
-			// The label of the field of the workbench holds its name as the first element; the chip goes into that line
+			// The label of the field of the workbench holds its name as the first element; the button goes into that line
 			name		: field.input.parentNode.children[0],
 			input		: field.input,
-			// The label of a colour stands in the first column of a grid, over the code: the chip goes to the end of the field, over the picker and the swatch
+			// The label of a colour stands in the first column of a grid, over the code: the button goes to the end of the field, over the picker and the swatch
 			wide		: true,
 			control	: field.el,
 			set			: function( value ) { field.set( value ) },
@@ -454,7 +443,7 @@
 			onChange		: function( value ) { setValue( key, value ) },
 		} );
 
-		// The group is named by the words of the head alone, not by the chip that stands in it
+		// The group is named by the words of the head alone, not by the button that stands in it
 		name.id = id;
 		head.appendChild( name );
 

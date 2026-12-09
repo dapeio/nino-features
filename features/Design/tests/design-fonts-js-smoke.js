@@ -11,6 +11,9 @@
  *														E. a delete and the licence
  *														F. the settings: the tab holds no field of them and leads to their form
  *														G. the words: every one the script asks for is a fill of both languages, and every fill of the tab is asked for
+ *														H. the two lists: each half scrolls in a region of its own with its title and its tools outside, a list that is drawn once more stays
+ *														   where it was scrolled to; an installed family is named in its own face, from the files of public/fonts/, and a family of the
+ *														   repository, which has no file to show, is not
  *
  *														The helpers - check(), done(), findAll(), fire(), element(), adminPage() and load() - are those of tests/harness.js of the checkout, three
  *														levels up or the one NINO_ROOT names. design-fonts-smoke.php runs this where node is on the path.
@@ -119,6 +122,27 @@ function world( options ) {
 	h.box.confirm = function() { return true };
 	h.ui.say = function() {};
 	h.box.IntersectionObserver = function() { this.observe = function() {}; this.unobserve = function() {}; this.disconnect = function() {} };
+
+	// The font API of the page: the faces the script hands to it are kept, to be read, and a face is taken out of the list with delete()
+	const faces = [];
+
+	h.box.FontFace = function( family, source, descriptors ) { this.family = family; this.source = source; this.descriptors = descriptors };
+	h.doc.fonts = { add : function( face ) { faces.push( face ) }, delete : function( face ) { const at = faces.indexOf( face ); if( at !== -1 ) faces.splice( at, 1 ) } };
+	h.doc.getElementById('admin-page-wrap').dataset.public = '/site/public';
+
+	// An element is a stop of the keyboard in a browser where it is a control, and no stop where it is none: the stand-in gives every element 0, which would let a region
+	// that never asked to be a stop pass for one
+	const made = h.doc.createElement;
+
+	h.doc.createElement = function( tag ) {
+
+		const node = made( tag );
+
+		if( /^(a|button|input|select|textarea)$/i.test( tag ) === false )
+			node.tabIndex = -1;
+
+		return node;
+	};
 	Object.defineProperty( h.dirty, 'entries', { get : function() { return h.dirty._entries }, configurable : true } );
 	h.router.start();
 
@@ -129,6 +153,7 @@ function world( options ) {
 		h : h, Nino : h.Nino, doc : h.doc, mount : mount, panelMount : panelMount, requests : requests, dialogs : dialogs,
 		panel : h.admin.design,
 		tab : h.admin['design-fonts'],
+		faces : faces,
 		sent : [],
 
 		/** Answer the oldest request that waits, and give back what it was */
@@ -593,6 +618,96 @@ function world( options ) {
 	check( 'F. the settings stand in one place, the tab the workbench draws from the manifest: this tab leads there by its address and holds no field of them - no input, no text area, no form',
 		link !== null && w.byTag( w.box(), 'input' ).length === 0 && w.byTag( w.box(), 'textarea' ).length === 0 && w.byTag( w.box(), 'form' ).length === 0 && /fontsUrl|fontsKey|features\/settings/.test( script ) === false );
 	check( 'F. the script makes no request of its own: every one goes to the API of the workbench, to an action of the fonts', /\bfetch\s*\(|XMLHttpRequest|sendBeacon/.test( script ) === false && ( script.match( /Nino\.adminUi\.api\.call\(/g ) ?? [] ).length === 1 && ( script.match( /\bcall\( '(fonts[a-z-]*)'/g ) ?? [] ).length === 5 );
+}
+
+// --- H. the two lists ---------------------------------------------------------------------------------------------------------
+
+{
+	const w = world();
+
+	w.show();
+	w.answer( 200, view( { installed : [ installed( 'open-sans', 'Open Sans', { version : '1.2' } ), installed( 'fraunces', 'Fraunces', { version : '0.9', faces : [ [ 600, 'normal', '600.woff2' ] ] } ) ], available : { fetched : 1794816000, stale : false, families : [ family( 'inter', 'Inter' ) ] } } ) );
+
+	// The name of an installed family is set in the family itself, from its own files
+	const titleOf = function( key ) { return w.doc.getElementById( 'design-fonts-title-'+ key ) };
+	const face = function( family, weight, style ) { return w.faces.find( function( one ) { return one.family === family && one.descriptors.weight === weight && one.descriptors.style === style } ) };
+
+	check( 'H. the name of an installed family is set in its own face, behind a system face that stands in while the file loads or where it is missing: the titles of the cards, and nothing else of the tab',
+		/^"nino-design-open-sans", .*(system-ui|sans-serif)/.test( titleOf('open-sans').style.fontFamily ) === true && /^"nino-design-fraunces", /.test( titleOf('fraunces').style.fontFamily ) === true && /sans-serif$/.test( titleOf('open-sans').style.fontFamily ) === true
+		&& w.byTag( w.box(), 'strong' ).every( function( node ) { return node.style.fontFamily === undefined } ));
+	check( 'H. the face is handed to the page from the files of public/fonts/ of the family, one for each of its faces with its weight and style, under a name of its own that no font of the website has',
+		w.faces.length === 3 + 1 && face( 'nino-design-open-sans', '400', 'normal' ) !== undefined && face( 'nino-design-open-sans', '700', 'normal' ) !== undefined && face( 'nino-design-open-sans', '400', 'italic' ) !== undefined && face( 'nino-design-fraunces', '600', 'normal' ) !== undefined
+		&& face( 'nino-design-open-sans', '700', 'normal' ).source === 'url("/site/public/fonts/open-sans/700.woff2?v=1.2")' && face( 'nino-design-open-sans', '700', 'normal' ).descriptors.display === 'swap' );
+	check( 'H. no file comes from another origin: every source is a path of the project', w.faces.length > 0 && w.faces.every( function( one ) { return /^url\("\/site\/public\/fonts\/[a-z0-9-]+\/[^"]+"\)$/.test( one.source ) === true } ) );
+
+	// An axis of a weight is a range, and a family that stands there once is handed over once
+	const axis = world();
+
+	axis.show();
+	axis.answer( 200, view( { installed : [ installed( 'inter-var', 'Inter', { faces : [ [ '100 900', 'normal', '100-900.woff2' ] ] } ) ] } ) );
+	check( 'H. a file with the axis of the weight is a face of the range', axis.faces.length === 1 && axis.faces[0].descriptors.weight === '100 900' );
+	const handed = axis.faces[0];
+
+	axis.tab.showCurrent();
+	axis.answer( 200, view( { installed : [ installed( 'inter-var', 'Inter', { faces : [ [ '100 900', 'normal', '100-900.woff2' ] ] } ) ] } ) );
+	check( 'H. a screen that is shown once more hands over no face twice, and the face of a family that did not change stays the one object that was handed over', axis.faces.length === 1 && axis.faces[0] === handed );
+
+	// A delete takes the faces of the family out of the page; an update takes the old ones out for the new ones
+	axis.tab.showCurrent();
+	axis.answer( 200, view( { installed : [ installed( 'inter-var', 'Inter', { version : '1.3', faces : [ [ '100 900', 'normal', '100-900.woff2' ], [ '100 900', 'italic', '100-900-italic.woff2' ] ] } ) ] } ) );
+	check( 'H. a family that has other files than before has exactly those faces, and the earlier ones are gone', axis.faces.length === 2 && axis.faces.every( function( one ) { return /v=1\.3/.test( one.source ) === true } ) );
+	const held = axis.faces.length;
+
+	axis.tab.showCurrent();
+	axis.answer( 200, view() );
+	check( 'H. a family that is not installed any more has no face left on the page', held === 2 && axis.faces.length === 0 );
+
+	// A page without the font API draws the same cards in the face of the system
+	const plain = world();
+
+	delete plain.h.box.FontFace;
+	plain.show();
+	plain.answer( 200, view( { installed : [ installed( 'inter-var', 'Inter' ) ] } ) );
+	check( 'H. where the page has no font API the card is drawn all the same, and nothing is handed over', plain.byClass( plain.box(), 'design-fonts-card' ).length === 1 && plain.faces.length === 0 );
+}
+
+{
+	const w = world();
+	const families = [];
+
+	for( let number = 1; number <= 14; number++ )
+		families.push( family( 'family-'+ String( number ).padStart( 2, '0' ), 'Family '+ String( number ).padStart( 2, '0' ) ) );
+
+	w.show();
+	w.answer( 200, view( { available : { fetched : 1794816000, stale : false, families : families }, installed : [ installed( 'open-sans', 'Open Sans', { version : '1.2' } ), installed( 'fraunces', 'Fraunces', { version : '0.9', faces : [ [ 600, 'normal', '600.woff2' ] ] } ) ] } ) );
+
+	const halves = w.byClass( w.box(), 'design-fonts-half' );
+	const regions = w.byClass( w.box(), 'design-fonts-scroll' );
+	const inside = function( region, node ) { return findAll( region, function( one ) { return one === node } ).length === 1 };
+	const heading = function( half ) { return w.byTag( half, 'h3' )[0] };
+
+	check( 'H. each half has one region of its own that scrolls, and the two are not the same', halves.length === 2 && regions.length === 2 && halves.every( function( half, at ) { return w.byClass( half, 'design-fonts-scroll' ).length === 1 && w.byClass( half, 'design-fonts-scroll' )[0] === regions[at] } ) );
+	check( 'H. the region is a stop of the keyboard with the name of its half and a role, so that what has no control to stop at can be scrolled', regions.every( function( region, at ) { return region.tabIndex === 0 && region.attributes.role === 'region' && region.attributes['aria-label'] === W( at === 0 ? 'installed/title' : 'available/title' ) } ) );
+	check( 'H. the title of a half stands outside its region, and so do the button that loads, the search, the category, the count and the pager: only the cards and the rows scroll',
+		halves.every( function( half ) { return inside( regions[ halves.indexOf( half ) ], heading( half ) ) === false } )
+		&& [ w.doc.getElementById('design-fonts-load'), w.doc.getElementById('design-fonts-search'), w.byTag( halves[1], 'select' )[0], w.byClass( halves[1], 'design-fonts-pager' )[0], w.byClass( halves[1], 'design-fonts-tools' )[0] ].every( function( node ) { return node !== undefined && node !== null && inside( regions[1], node ) === false && inside( halves[1], node ) === true } )
+		&& w.byClass( regions[0], 'design-fonts-card' ).length === 2 && w.byClass( regions[1], 'design-fonts-row' ).length === 12 && w.byClass( regions[0], 'design-fonts-row' ).length === 0 );
+
+	// A list that is drawn once more - an install - stays where it was scrolled to; a page or a search starts at the top
+	regions[0].scrollTop = 120;
+	regions[1].scrollTop = 340;
+	fire( w.button( halves[1], W('available/install') ), 'click' );
+	w.answer( 200, Object.assign( { result : { slug : 'family-01', updated : false } }, view( { available : { fetched : 1794816000, stale : false, families : families.map( function( one ) { return Object.assign( {}, one, one.slug === 'family-01' ? { installed : '1.0' } : {} ) } ) },
+		installed : [ installed( 'family-01', 'Family 01' ), installed( 'fraunces', 'Fraunces', { version : '0.9', faces : [ [ 600, 'normal', '600.woff2' ] ] } ), installed( 'open-sans', 'Open Sans', { version : '1.2' } ) ] } ) ) );
+
+	const redrawn = w.byClass( w.box(), 'design-fonts-scroll' );
+
+	check( 'H. a list that is drawn once more is scrolled to where it was: an install changes neither the place of the cards nor of the rows', redrawn.length === 2 && redrawn[0] !== regions[0] && redrawn[0].scrollTop === 120 && redrawn[1].scrollTop === 340 );
+	check( 'H. ...and the focus that goes to the card of the family that was installed is in its region', redrawn[0].children.length === 1 && inside( redrawn[0], w.doc.getElementById('design-fonts-title-family-01') ) === true && w.doc.getElementById('design-fonts-title-family-01').focused === true );
+
+	fire( w.button( w.box(), W('page/next') ), 'click' );
+	check( 'H. the next page of the list starts at the top of its region', w.byClass( w.box(), 'design-fonts-scroll' )[1].scrollTop === 0 );
+
 }
 
 // --- G. the words -------------------------------------------------------------------------------------------------------------

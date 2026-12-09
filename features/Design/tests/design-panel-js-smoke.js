@@ -5,7 +5,7 @@
  *
  *														A. the words: every key the script asks for is a fill of both interface languages and every fill of the panel is asked for - by the
  *														   script as it is written, and by every screen the suites below draw
- *														B. the screen: the sections, a value that is not set shows the suggestion or the standard with its chip, the palette and its pairs,
+ *														B. the screen: the sections, a value that is not set shows the suggestion or the standard, the palette and its pairs,
  *														   the three sizes as steps, the fonts there are, the logo is a way to the images
  *														C. a value: set, it is the project's own and the draft goes to the preview; the reset button takes it back; a size that is medium is none;
  *														   a colour that is typed and is no colour keeps the last one and keeps the draft from being saved
@@ -17,8 +17,8 @@
  *														G. every key a screen asked for was a fill of both languages, and no screen wrote markup
  *														H. the second colour: drawn where nobody says which roles are painted, an answer names it or the project has a value, and left out - with
  *														   its pair, the count and the verdict - where not; it follows the first colour where it is not set
- *														I. one section of the panel is open at a time; the chip of a value and the reset button of the workbench behind it stand
- *														   in the line of its label, and the button is disabled, in its place, where the value is not the project's own
+ *														I. one section of the panel is open at a time; the reset button of the workbench stands in the line of the label of a value
+ *														   - no value has a chip - and the button is disabled, in its place, where the value is not the project's own
  *
  *														The helpers - check(), done(), findAll(), fire(), element() and load() - are those of tests/harness.js of the checkout, three
  *														levels up or the one NINO_ROOT names. design-smoke.php runs this where node is on the path.
@@ -181,15 +181,14 @@ const said = function( node ) { return node.textContent+ findAll( node, function
 const stepOf = function( strip, label ) { return findAll( strip, function( node ) { return node.tagName === 'BUTTON' && said( node ).indexOf( label ) === 0 } )[0] };
 const choose = function( w, key, label ) { fire( stepOf( stripOf( w, key ), label ), 'click' ) };
 
-// The row of a value: its chip and its reset button - in the line of its label
+// The row of a value: its reset button - in the line of its label
 const rowOf = function( w, key ) {
 
 	const reset = byId( w.mount, 'design-reset-'+ key );
 	const end = reset.parentNode;
-	const chip = end.children[0];
 	const field = findAll( w.mount, function( node ) { return String( node.className ).split(' ').indexOf('design-field') !== -1 && findAll( node, function( inner ) { return inner === reset } ).length === 1 } )[0];
 
-	return { reset : reset, chip : chip, end : end, field : field };
+	return { reset : reset, end : end, field : field };
 };
 
 const draft = function( w ) { return w.requests.filter( function( request ) { return request.action === 'design/preview' } ).pop() };
@@ -272,10 +271,9 @@ const wanted = new Set();
 
 	check( 'B. the five sections are Colours, Type, Mode, Sizes and Logo, in this order, and say that no value of theirs is the project\'s own - but the logo, which says its two places',
 		labels.join() === [ W('word/colours'), W('word/type'), W('word/mode'), W('word/sizes'), W('word/logo') ].join() && summaries.join() === [ W('msg/own-none'), W('msg/own-none'), W('msg/own-none'), W('msg/own-none'), '/logo · /logo/dark' ].join() );
-	check( 'B. a value the project has not set shows the standard, with the chip "Standard" and no Reset: the colours, the tone, the mode, the fonts and the three sizes',
+	check( 'B. a value the project has not set shows the standard and no Reset: the colours, the tone, the mode, the fonts and the three sizes',
 		[ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'size', 'text', 'space' ].every( function( key ) {
-			const row = rowOf( w, key );
-			return row.chip.textContent === W('chip/standard') && row.reset.disabled === true;
+			return rowOf( w, key ).reset.disabled === true;
 		} ) && byId( w.mount, 'design-color-1' ).value === '#1c5db8' && byId( w.mount, 'design-color-2' ).value === '#17233a' );
 
 	const tone = stripOf( w, 'tone' );
@@ -313,17 +311,20 @@ const wanted = new Set();
 
 	w.open( Object.assign( copy( OPEN ), { suggested : suggested, effective : Object.assign( {}, DEFAULTS, suggested ), named : [ 'color-1', 'mode', 'font-text' ], palette : palette( '#aa0000', 'brand' ) } ) );
 
-	check( 'B. a value the project has not set shows what is suggested for it, with the chip "Suggested" and no Reset; the others stay the standard',
-		rowOf( w, 'color-1' ).chip.textContent === W('chip/suggested') && byId( w.mount, 'design-color-1' ).value === '#aa0000' && stepOf( stripOf( w, 'mode' ), W('word/mode-dark') ).getAttribute('aria-checked') === 'true'
-		&& byId( w.mount, 'design-font-text' ).value === 'open-sans' && rowOf( w, 'font-text' ).chip.textContent === W('chip/suggested') && rowOf( w, 'color-2' ).chip.textContent === W('chip/standard') && rowOf( w, 'color-1' ).reset.disabled === true );
-	check( 'B. a size is never suggested', rowOf( w, 'size' ).chip.textContent === W('chip/standard') );
+	check( 'B. a value the project has not set shows what is suggested for it and no Reset; the others stay the standard',
+		byId( w.mount, 'design-color-1' ).value === '#aa0000' && stepOf( stripOf( w, 'mode' ), W('word/mode-dark') ).getAttribute('aria-checked') === 'true'
+		&& byId( w.mount, 'design-font-text' ).value === 'open-sans' && byId( w.mount, 'design-color-2' ).value === '#4d1315' && rowOf( w, 'color-1' ).reset.disabled === true && rowOf( w, 'font-text' ).reset.disabled === true );
+	check( 'B. the name of the Reset of a suggested value is the suggestion, the one of a value that is not suggested the standard, and a size is never suggested',
+		rowOf( w, 'color-1' ).reset.getAttribute('aria-label') === W('label/reset-suggested').replace( '%s', W('label/color-1') ).replace( '%s', '#aa0000' )
+		&& rowOf( w, 'color-2' ).reset.getAttribute('aria-label') === W('label/reset-standard').replace( '%s', W('label/color-2') ).replace( '%s', '#4d1315' )
+		&& rowOf( w, 'size' ).reset.getAttribute('aria-label') === W('label/reset-standard').replace( '%s', W('label/size') ).replace( '%s', W('word/medium') ) );
 
 	// The text and the buttons are set in the font of the titles where nothing says otherwise: the standard follows the titles
 	const titled = world();
 
 	titled.open( Object.assign( copy( OPEN ), { values : { 'font-title' : 'open-sans' }, stamp : 'stamp-1' } ) );
-	check( 'B. the font of the text and of the buttons, not set, shows the font of the titles with the chip "Standard", and Reset names it', byId( titled.mount, 'design-font-text' ).value === 'open-sans' && byId( titled.mount, 'design-font-button' ).value === 'open-sans'
-		&& rowOf( titled, 'font-text' ).chip.textContent === W('chip/standard') && rowOf( titled, 'font-text' ).reset.disabled === true && rowOf( titled, 'font-text' ).reset.getAttribute('aria-label') === W('label/reset-standard').replace( '%s', W('label/font-text') ).replace( '%s', 'Open Sans' ) );
+	check( 'B. the font of the text and of the buttons, not set, shows the font of the titles, and Reset names it', byId( titled.mount, 'design-font-text' ).value === 'open-sans' && byId( titled.mount, 'design-font-button' ).value === 'open-sans'
+		&& rowOf( titled, 'font-text' ).reset.disabled === true && rowOf( titled, 'font-text' ).reset.getAttribute('aria-label') === W('label/reset-standard').replace( '%s', W('label/font-text') ).replace( '%s', 'Open Sans' ) );
 	byId( titled.mount, 'design-font-title' ).value = 'system-serif';
 	fire( byId( titled.mount, 'design-font-title' ), 'change' );
 	check( 'B. ...it follows the titles when they change, and goes back to the standard of the page when the titles are taken back', byId( titled.mount, 'design-font-text' ).value === 'system-serif' && byId( titled.mount, 'design-font-button' ).value === 'system-serif' );
@@ -335,12 +336,12 @@ const wanted = new Set();
 	fire( byId( titled.mount, 'design-font-title' ), 'change' );
 	check( 'B. ...a font of the text that the project set stays where the titles change, and the buttons that it did not set follow', byId( titled.mount, 'design-font-text' ).value === 'system-mono' && byId( titled.mount, 'design-font-button' ).value === 'system-serif' );
 
-	// The project's own values: the chip says it, and Reset names the value it goes back to
+	// The project's own values: Reset is there, and names the value it goes back to
 	const own = world();
 
 	own.open( Object.assign( copy( OPEN ), { values : { 'color-1' : '#9a4b1d', size : 'large' }, suggested : suggested, stamp : 'stamp-1' } ) );
 
-	check( 'B. an own value has the chip "Own value" and a Reset that names the value it goes back to: the suggestion, or the standard where there is none', rowOf( own, 'color-1' ).chip.textContent === W('chip/own') && rowOf( own, 'color-1' ).reset.disabled === false && rowOf( own, 'color-1' ).reset.textContent === ''
+	check( 'B. an own value has a Reset that names the value it goes back to: the suggestion, or the standard where there is none', rowOf( own, 'color-1' ).reset.disabled === false && rowOf( own, 'color-1' ).reset.textContent === ''
 		&& rowOf( own, 'color-1' ).reset.getAttribute('aria-label') === W('label/reset-suggested').replace( '%s', W('label/color-1') ).replace( '%s', '#aa0000' ) && rowOf( own, 'size' ).reset.getAttribute('aria-label') === W('label/reset-standard').replace( '%s', W('label/size') ).replace( '%s', W('word/medium') )
 		&& stepOf( stripOf( own, 'size' ), W('word/large') ).getAttribute('aria-checked') === 'true' && byId( own.mount, 'design-color-1' ).value === '#9a4b1d' );
 	check( 'B. what is saved is not unsaved: a screen that was just opened is clean', own.dirty.entries.design.isDirty() === false );
@@ -353,7 +354,7 @@ const wanted = new Set();
 	const select = byId( gone.mount, 'design-font-title' );
 
 	check( 'B. a font whose folder is gone stays the value, with a word that it is not there and a note that the system font is drawn for it', select.value === 'lost' && findAll( select, function( node ) { return node.textContent === W('msg/font-gone').replace( '%s', 'lost' ) } ).length === 1
-		&& byId( gone.mount, 'design-font-title-gone' ) !== null && select.getAttribute('aria-describedby') === 'design-font-title-gone nino-admin-note-design-chip-font-title' );
+		&& byId( gone.mount, 'design-font-title-gone' ) !== null && select.getAttribute('aria-describedby') === 'design-font-title-gone' );
 }
 
 // --- C. a value ----------------------------------------------------------------------------------------------------------
@@ -368,7 +369,7 @@ const wanted = new Set();
 	type( w, 'design-color-1', '#112233' );
 	let row = rowOf( w, 'color-1' );
 
-	check( 'C. a colour that is typed is the project\'s own: the chip says it, Reset is there, the screen is unsaved', row.chip.textContent === W('chip/own') && row.reset.disabled === false && w.dirty.entries.design.isDirty() === true );
+	check( 'C. a colour that is typed is the project\'s own: Reset is there, the screen is unsaved', row.reset.disabled === false && w.dirty.entries.design.isDirty() === true );
 
 	w.rest();
 	check( 'C. ...and the draft is sent to the preview once the hand has rested: the values of the draft and the token the preview has', w.requests.length === 1 && draft( w ).payload.values !== undefined && JSON.stringify( draft( w ).payload.values ) === '{"color-1":"#112233"}' && draft( w ).payload.token === 'a'.repeat( 32 ) );
@@ -390,14 +391,14 @@ const wanted = new Set();
 	// Medium is the standard: a size that is chosen medium is none
 	choose( w, 'size', W('word/medium') );
 	w.rest();
-	check( 'C. a size that is chosen "Medium" is no value of the project: the row says standard, Reset is gone and the draft has no "size"', JSON.stringify( Object.keys( draft( w ).payload.values ) ) === '["color-1","tone","mode","font-title","text","space"]' && rowOf( w, 'size' ).chip.textContent === W('chip/standard') && rowOf( w, 'size' ).reset.disabled === true );
+	check( 'C. a size that is chosen "Medium" is no value of the project: Reset is gone and the draft has no "size"', JSON.stringify( Object.keys( draft( w ).payload.values ) ) === '["color-1","tone","mode","font-title","text","space"]' && rowOf( w, 'size' ).reset.disabled === true );
 	w.preview( 'a'.repeat( 32 ) );
 
 	// Reset takes a value back: the standard is the value, and the key is gone from the draft
 	fire( rowOf( w, 'color-1' ).reset, 'click' );
 	row = rowOf( w, 'color-1' );
 
-	check( 'C. Reset takes an own value back: the field shows the standard, the chip says so, Reset is gone and the key is not in the draft', byId( w.mount, 'design-color-1' ).value === '#1c5db8' && row.chip.textContent === W('chip/standard') && row.reset.disabled === true );
+	check( 'C. Reset takes an own value back: the field shows the standard, Reset is gone and the key is not in the draft', byId( w.mount, 'design-color-1' ).value === '#1c5db8' && row.reset.disabled === true );
 	w.rest();
 	check( 'C. ...and the preview is told', draft( w ).payload.values['color-1'] === undefined && draft( w ).payload.values.tone === 'warm' );
 	w.preview( 'a'.repeat( 32 ) );
@@ -424,7 +425,7 @@ const wanted = new Set();
 	w.preview();
 	fire( rowOf( w, 'color-1' ).reset, 'click' );
 
-	check( 'C. Reset takes the colour back to the suggested one, which is what the field and the chip say', byId( w.mount, 'design-color-1' ).value === '#aa0000' && rowOf( w, 'color-1' ).chip.textContent === W('chip/suggested') && w.dirty.entries.design.isDirty() === true );
+	check( 'C. Reset takes the colour back to the suggested one, which is what the field says', byId( w.mount, 'design-color-1' ).value === '#aa0000' && rowOf( w, 'color-1' ).reset.disabled === true && w.dirty.entries.design.isDirty() === true );
 	w.rest();
 	check( 'C. ...and the draft names no colour: a suggestion is never sent as a value of the project', JSON.stringify( draft( w ).payload.values ) === '{}' );
 
@@ -458,7 +459,7 @@ const wanted = new Set();
 	second.value = '';
 	fire( second, 'input' );
 	fire( second, 'change' );
-	check( 'C. the second colour, emptied, is no own value: the field shows the standard - the colour the first one gives it, as the first is the project\'s own', rowOf( typed, 'color-2' ).chip.textContent === W('chip/standard') && second.value === '#232b33' );
+	check( 'C. the second colour, emptied, is no own value: the field shows the standard - the colour the first one gives it, as the first is the project\'s own', rowOf( typed, 'color-2' ).reset.disabled === true && second.value === '#232b33' );
 }
 
 // --- D. the preview ------------------------------------------------------------------------------------------------------
@@ -563,7 +564,7 @@ const wanted = new Set();
 
 	check( 'E. Overwrite saves once more on the stamp the other tab left: this tab\'s colour and mode, the other tab\'s second colour, and no force', second.action === 'design/save' && second.payload.base === 'stamp-9' && second.payload.force === false
 		&& JSON.stringify( Object.keys( second.payload.values ).sort() ) === '["color-1","color-2","mode"]' && second.payload.values['color-1'] === '#112233' && second.payload.values['color-2'] === '#445566' && second.payload.values.mode === 'dark' );
-	check( 'E. the screen shows the merge: the second colour of the other tab is in its field, as an own value', byId( w.mount, 'design-color-2' ).value === '#445566' && rowOf( w, 'color-2' ).chip.textContent === W('chip/own') );
+	check( 'E. the screen shows the merge: the second colour of the other tab is in its field, as an own value', byId( w.mount, 'design-color-2' ).value === '#445566' && rowOf( w, 'color-2' ).reset.disabled === false );
 }
 
 {
@@ -708,9 +709,9 @@ const wanted = new Set();
 	// Reset of the own value keeps the row until the screen is opened next
 	const own = opened( { roles : [], values : { 'color-2' : '#663399' }, stamp : 'stamp-2' } );
 
-	check( 'H. a value of its own is shown with the chip "own"', rowOf( own, 'color-2' ).chip.textContent === W('chip/own') && colour2( own ).value === '#663399' );
+	check( 'H. a value of its own is shown with its Reset on', rowOf( own, 'color-2' ).reset.disabled === false && colour2( own ).value === '#663399' );
 	fire( rowOf( own, 'color-2' ).reset, 'click' );
-	check( 'H. Reset takes the value back and keeps the row and its pair, with the standard in the field', colour2( own ) !== null && rowOf( own, 'color-2' ).chip.textContent === W('chip/standard') && colour2( own ).value === '#17233a' && onSecond( own ) === 1 );
+	check( 'H. Reset takes the value back and keeps the row and its pair, with the standard in the field', colour2( own ) !== null && rowOf( own, 'color-2' ).reset.disabled === true && colour2( own ).value === '#17233a' && onSecond( own ) === 1 );
 
 	const reopened = opened( { roles : [], values : {}, stamp : 'stamp-3' } );
 
@@ -719,10 +720,10 @@ const wanted = new Set();
 	// The second colour that is not set follows the first - which is what the page shows (the stylesheet writes initial for it), by the number the server works out as well
 	const first = opened( { roles : null, values : { 'color-1' : '#9a4b1d' }, stamp : 'stamp-4' } );
 
-	check( 'H. where the first colour is the project\'s own and the second is not set, the field of the second shows the colour derived from the first, as "standard", and Reset is not offered',
-		colour2( first ).value === '#472d20' && rowOf( first, 'color-2' ).chip.textContent === W('chip/standard') && rowOf( first, 'color-2' ).reset.disabled === true );
+	check( 'H. where the first colour is the project\'s own and the second is not set, the field of the second shows the colour derived from the first, and Reset is not offered',
+		colour2( first ).value === '#472d20' && rowOf( first, 'color-2' ).reset.disabled === true );
 	type( first, 'design-color-1', '#aa0000' );
-	check( 'H. ...it follows the first colour as that is typed', colour2( first ).value === '#4d1315' && rowOf( first, 'color-2' ).chip.textContent === W('chip/standard') );
+	check( 'H. ...it follows the first colour as that is typed', colour2( first ).value === '#4d1315' && rowOf( first, 'color-2' ).reset.disabled === true );
 	const derived = W('label/reset-standard').replace( '%s', W('label/color-2') ).replace( '%s', '#4d1315' );
 
 	check( 'H. ...and the name and the title of the button of the second colour name the colour it goes back to', rowOf( first, 'color-2' ).reset.getAttribute('aria-label') === derived && rowOf( first, 'color-2' ).reset.title === derived );
@@ -730,16 +731,17 @@ const wanted = new Set();
 	check( 'H. ...and goes back to the standard of Nino.css where the first colour is taken back', colour2( first ).value === '#17233a' );
 	type( first, 'design-color-2', '#112233' );
 	type( first, 'design-color-1', '#bb0000' );
-	check( 'H. a second colour of the project\'s own does not follow the first', colour2( first ).value === '#112233' && rowOf( first, 'color-2' ).chip.textContent === W('chip/own') );
+	check( 'H. a second colour of the project\'s own does not follow the first', colour2( first ).value === '#112233' && rowOf( first, 'color-2' ).reset.disabled === false );
 
 	const suggested = opened( { roles : null, suggested : { 'color-1' : '#aa0000' } } );
 	const both = opened( { roles : null, suggested : { 'color-1' : '#aa0000', 'color-2' : '#00aa00' } } );
 
-	check( 'H. a first colour that is suggested counts as set: the second follows it - and a second colour that is suggested is the suggestion', colour2( suggested ).value === '#4d1315' && rowOf( suggested, 'color-2' ).chip.textContent === W('chip/standard')
-		&& colour2( both ).value === '#00aa00' && rowOf( both, 'color-2' ).chip.textContent === W('chip/suggested') );
+	check( 'H. a first colour that is suggested counts as set: the second follows it - and a second colour that is suggested is the suggestion', colour2( suggested ).value === '#4d1315' && rowOf( suggested, 'color-2' ).reset.disabled === true
+		&& colour2( both ).value === '#00aa00' && rowOf( both, 'color-2' ).reset.disabled === true
+		&& rowOf( both, 'color-2' ).reset.getAttribute('aria-label') === W('label/reset-suggested').replace( '%s', W('label/color-2') ).replace( '%s', '#00aa00' ) );
 }
 
-// --- I. one section is open at a time, and the chip stands in the line of the label ---------------------------------------------
+// --- I. one section is open at a time, and the reset button stands in the line of the label ---------------------------------------------
 
 {
 	const w = world();
@@ -760,8 +762,11 @@ const wanted = new Set();
 	fire( heads[0], 'click' );
 	check( 'I. ...and the next opens alone', expanded().length === 1 && expanded()[0] === heads[0] );
 
-	// The chip of a value and the reset button behind it stand in one box in front of the words of its label - the words of the label of a colour and of a font, the
-	// head of a choice - and nothing of them stands under the control
+	// The reset button of a value stands in a box in front of the words of its label - the words of the label of a colour and of a font, the head of a choice - and
+	// nothing of it stands under the control; no value has a chip that says whether it is the project's own, the suggestion or the standard
+	check( 'I. no value of the panel has a chip: no element of the panel is a chip of a value, and no word of one was asked for',
+		findAll( w.mount, function( node ) { return /(^| )design-chip(-wide)?( |$)/.test( String( node.className ) ) } ).length === 0
+		&& Array.from( asked ).filter( function( key ) { return key.indexOf('/_admin/design/chip/') === 0 } ).length === 0 );
 	const field = function( key ) { return rowOf( w, key ).field };
 	const keys = [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'size', 'text', 'space' ];
 	const classes = function( node ) { return String( node.className ).split(' ') };
@@ -771,15 +776,15 @@ const wanted = new Set();
 		const row = rowOf( w, key );
 		const words = row.end.parentNode.children[ row.end.parentNode.children.indexOf( row.end ) + 1 ];
 
-		check( 'I. the chip of "'+ key+ '" and the reset button behind it stand in one box in front of the words of its label', classes( row.end ).indexOf('design-labelend') !== -1 && classes( words ).indexOf('design-labelrow') !== -1
-			&& said( words ).indexOf( W('label/'+ key) ) === 0 && row.end.children.length === 2 && row.end.children[0] === row.chip && row.end.children[1] === row.reset );
+		check( 'I. the reset button of "'+ key+ '" stands alone in a box in front of the words of its label', classes( row.end ).indexOf('design-labelend') !== -1 && classes( words ).indexOf('design-labelrow') !== -1
+			&& said( words ).indexOf( W('label/'+ key) ) === 0 && row.end.children.length === 1 && row.end.children[0] === row.reset );
 		check( 'I. the reset button of "'+ key+ '" is the button of the workbench, named by the value and where it goes back to, and nothing of it stands under the control', classes( row.reset ).indexOf('nino-admin-reset') !== -1
 			&& row.reset.getAttribute('aria-label').indexOf( W('label/reset-standard').replace( '%s', W('label/'+ key) ).split('%s')[0] ) === 0
 			&& findAll( field( key ), function( node ) { return classes( node ).indexOf('design-origin') !== -1 } ).length === 0 );
 	} );
 
 	// The label of a colour and of a font names its control: without a target of its own a label takes the first control in it for one, which is the reset button, and a
-	// press on the words or on the chip would reset the value
+	// press on the words would reset the value
 	[ 'color-1', 'color-2', 'font-title', 'font-text', 'font-button' ].forEach( function( key ) {
 
 		const label = rowOf( w, key ).end.parentNode;
@@ -787,31 +792,31 @@ const wanted = new Set();
 		check( 'I. the label of "'+ key+ '" is the label of its control: a press on its words goes to the field and not to the button', label.tagName === 'LABEL' && label.htmlFor === 'design-'+ key );
 	} );
 
-	// A chip or a button in a label would be a part of the name of the control: the words have an element of their own that names it, and the chip describes the control
+	// A button in a label would be a part of the name of the control: the words have an element of their own that names it, and nothing in the row describes it
 	[ 'color-1', 'font-text' ].forEach( function( key ) {
 
 		const row = rowOf( w, key );
 		const input = byId( w.mount, 'design-'+ key );
 		const words = input.getAttribute('aria-labelledby') === null ? null : byId( w.mount, input.getAttribute('aria-labelledby') );
 
-		check( 'I. the control of "'+ key+ '" is named by the words of its label alone, and described by the chip', row.chip.getAttribute('aria-hidden') === 'true' && input.getAttribute('aria-describedby').split(' ').indexOf( row.chip.id ) !== -1
-			&& words !== null && said( words ).indexOf( W('label/'+ key) ) === 0 && findAll( words, function( node ) { return node === row.chip || node === row.reset } ).length === 0 );
+		check( 'I. the control of "'+ key+ '" is named by the words of its label alone, and no element that describes it is missing', String( input.getAttribute('aria-describedby') ?? '' ).split(' ').filter( function( id ) { return id !== '' && byId( w.mount, id ) === null } ).length === 0
+			&& words !== null && said( words ).indexOf( W('label/'+ key) ) === 0 && findAll( words, function( node ) { return node === row.reset } ).length === 0 );
 	} );
 
 	const group = stripOf( w, 'tone' );
 	const named = byId( w.mount, group.getAttribute('aria-labelledby') );
 
-	check( 'I. a choice is named by the words of its head, without its chip and its button', named.textContent === W('label/tone') && findAll( named, function( node ) { return node === rowOf( w, 'tone' ).chip || node === rowOf( w, 'tone' ).reset } ).length === 0 );
+	check( 'I. a choice is named by the words of its head, without its button', named.textContent === W('label/tone') && findAll( named, function( node ) { return node === rowOf( w, 'tone' ).reset } ).length === 0 );
 
 	// The button is in its place where there is nothing to go back to - disabled, not hidden, not removed - and is enabled once the value is the project's own
 	check( 'I. a value that is not the project\'s own has its reset button in place and disabled', rowOf( w, 'color-1' ).reset.disabled === true && rowOf( w, 'tone' ).reset.disabled === true
-		&& rowOf( w, 'color-1' ).reset.hidden !== true && rowOf( w, 'color-1' ).end.children.indexOf( rowOf( w, 'color-1' ).reset ) === 1 );
+		&& rowOf( w, 'color-1' ).reset.hidden !== true && rowOf( w, 'color-1' ).end.children.indexOf( rowOf( w, 'color-1' ).reset ) === 0 );
 	type( w, 'design-color-1', '#112233' );
 	check( 'I. ...and the button is enabled once the value is the project\'s own, the others staying disabled', rowOf( w, 'color-1' ).reset.disabled === false && rowOf( w, 'tone' ).reset.disabled === true );
 
 	// A press takes the own value back, disables the button, and leaves the focus in the field
 	fire( rowOf( w, 'color-1' ).reset, 'click' );
-	check( 'I. a press on the button takes the own value back, disables the button and puts the focus in the field', rowOf( w, 'color-1' ).reset.disabled === true && rowOf( w, 'color-1' ).chip.textContent === W('chip/standard')
+	check( 'I. a press on the button takes the own value back, disables the button and puts the focus in the field', rowOf( w, 'color-1' ).reset.disabled === true
 		&& w.doc.activeElement === byId( w.mount, 'design-color-1' ) );
 }
 

@@ -8,6 +8,10 @@
  *										the manifest, and their form is the tab "Settings" the workbench gives the pane. Where the repository cannot be
  *										asked, the tab says why and leads there.
  *
+ *										Each half is a list of its own that scrolls in a region of its own, with its title - and for the repository the bar that loads, searches and
+ *										filters - standing above it. The name of an installed family is set in the family itself: its files of public/fonts/ are handed to the page as
+ *										a FontFace of a name of its own, which the website's faces and the workbench's do not share, and the system face stands in while they load.
+ *
  *										Everything it shows is the answer of the API. A change - a load, an install, a delete - is one request, and what
  *										it answers is what the screen is drawn from, once more. The brand picks its font from the list of the fonts of the
  *										panel Design: an install or a delete hands the answer's list to it (Nino.admin.design.fonts()), so that the brand
@@ -41,6 +45,8 @@
 		licenses	: {},
 		open		: {},
 		run			: 0,
+		// The faces handed to the page for the installed families: key => { stamp, faces }
+		faces		: {},
 	};
 
 	/**
@@ -101,6 +107,67 @@
 	// The language the page is in, as the tag of a browser says it, for a date and a number
 	const lang = function() {
 		return String( ( dc.documentElement && dc.documentElement.lang ) || '' ).replace( '_', '-' );
+	};
+
+	/**
+	 *	The family a card names its title by: the folder, behind a prefix that no font of the website or of the workbench has
+	 *
+	 *	@param		{string}		key
+	 *
+	 *	@return		{string}
+	 */
+	const aliasOf = function( key ) {
+		return 'nino-design-'+ key;
+	};
+
+	/**
+	 *	The faces of the installed families, handed to the page from their folders in public/fonts/ - the files the website loads, from this origin - and the
+	 *	faces of a family that is gone or has other files are taken out. A browser without the font API, or a face it cannot read, leaves the card in the face of the system
+	 *
+	 *	@param		{Array}		installed			The installed families of the answer
+	 *
+	 *	@return		{void}
+	 */
+	const offer = function( installed ) {
+
+		const set = dc.fonts;
+
+		if( set === undefined || set === null || typeof wn.FontFace !== 'function' )
+			return;
+
+		const keys = installed.map( function( font ) { return font.key } );
+
+		Object.keys( F.faces ).forEach( function( key ) {
+
+			if( keys.indexOf( key ) !== -1 )
+				return;
+
+			F.faces[key].faces.forEach( function( face ) { set.delete( face ) } );
+			delete F.faces[key];
+		} );
+
+		installed.forEach( function( font ) {
+
+			// What the folder holds, and which version it is: a family that was updated is read once more
+			const stamp = font.version+ '|'+ JSON.stringify( font.faces );
+
+			if( F.faces[font.key] !== undefined && F.faces[font.key].stamp === stamp )
+				return;
+
+			if( F.faces[font.key] !== undefined )
+				F.faces[font.key].faces.forEach( function( face ) { set.delete( face ) } );
+
+			F.faces[font.key] = { stamp : stamp, faces : font.faces.map( function( face ) {
+
+				const made = new wn.FontFace( aliasOf( font.key ), 'url("'+ Nino.admin.publicUrl( '/fonts/'+ encodeURIComponent( font.key )+ '/'+ encodeURIComponent( face[2] ) )+ ( font.version !== '' ? '?v='+ encodeURIComponent( font.version ) : '' )+ '")', { weight : String( face[0] ), style : face[1], display : 'swap' } );
+
+				// The page reads a file when a text is set in the face and no earlier: a family of sixty faces costs what the cards show. A file that cannot be read
+				// is no failure of the screen, the title stays in the face of the system
+				set.add( made );
+
+				return made;
+			} ) };
+		} );
 	};
 
 	/**
@@ -173,6 +240,7 @@
 	const adopt = function( response ) {
 
 		F.data = response;
+		offer( Array.isArray( response.installed ) === true ? response.installed : [] );
 
 		const panel = wn.Nino.admin.design;
 
@@ -234,6 +302,8 @@
 		title.id = 'design-fonts-title-'+ font.key;
 		title.title = font.name;
 		title.tabIndex = -1;
+		// The name is set in the family itself; the system face stands in until its file is there, and for a file that is not
+		title.style.fontFamily = '"'+ aliasOf( font.key )+ '", system-ui, sans-serif';
 		line.appendChild( title );
 
 		// What was put there by hand is not deleted from here (see Typefaces::remove()): the card has no button for it, and says why behind a (?) at its name
@@ -431,6 +501,29 @@
 	};
 
 	/**
+	 *	A region of a half that scrolls on its own, the title and the tools of the half standing above it. What scrolls and has no control a keyboard can stop
+	 *	at - a list of cards that have only a link or a disabled button - is a stop itself, with the name of its half, so that it can be scrolled with the arrow keys
+	 *
+	 *	@param		{string}		name				'installed' or 'available'
+	 *	@param		{Element}		content			What scrolls
+	 *	@param		{string}		label				The name of the region
+	 *
+	 *	@return		{Element}
+	 */
+	const scroller = function( name, content, label ) {
+
+		const region = el( 'div', 'design-fonts-scroll' );
+
+		region.dataset.list = name;
+		region.tabIndex = 0;
+		region.setAttribute( 'role', 'region' );
+		region.setAttribute( 'aria-label', label );
+		region.appendChild( content );
+
+		return region;
+	};
+
+	/**
 	 *	The half of the installed families
 	 *
 	 *	@return		{Element}
@@ -453,7 +546,7 @@
 		const wrap = el( 'div', 'design-fonts-cards' );
 
 		F.data.installed.slice().sort( function( a, b ) { return a.name.localeCompare( b.name ) } ).forEach( function( font ) { wrap.appendChild( cardOf( font ) ) } );
-		half.appendChild( wrap );
+		half.appendChild( scroller( 'installed', wrap, word('installed/title') ) );
 
 		return half;
 	};
@@ -617,6 +710,11 @@
 
 		F.page = Math.min( F.page, pages - 1 );
 		list.innerHTML = '';
+
+		// A page, a search or a category starts at the top of its list
+		if( list.parentNode !== null )
+			list.parentNode.scrollTop = 0;
+
 		pager.innerHTML = '';
 		count.textContent = word( 'available/count', found.length );
 
@@ -710,7 +808,7 @@
 		tools.appendChild( select );
 		half.appendChild( tools );
 		half.appendChild( count );
-		half.appendChild( list );
+		half.appendChild( scroller( 'available', list, word('available/title') ) );
 		half.appendChild( pager );
 		rows( list, pager, count );
 
@@ -732,6 +830,11 @@
 		if( content === null )
 			return;
 
+		// A request that is answered draws both halves once more, and each list stays where it was scrolled to
+		const scrolled = {};
+
+		Array.prototype.forEach.call( content.querySelectorAll('.design-fonts-scroll'), function( region ) { scrolled[region.dataset.list] = region.scrollTop } );
+
 		// What the project has and what it can get are two halves of one grid: side by side where the tab is wide enough, one under the other in the order they are needed
 		const columns = el( 'div', 'design-fonts-cols' );
 
@@ -739,6 +842,8 @@
 		columns.appendChild( installedHalf() );
 		columns.appendChild( availableHalf() );
 		content.appendChild( columns );
+
+		Array.prototype.forEach.call( content.querySelectorAll('.design-fonts-scroll'), function( region ) { region.scrollTop = scrolled[region.dataset.list] ?? 0 } );
 
 		if( keep !== '' )
 			say( keep, failed );

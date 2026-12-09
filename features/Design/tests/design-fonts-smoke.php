@@ -244,8 +244,8 @@ $sheet = (string) file_get_contents( $featureDir. '/assets/admin-fonts.css' );
 check( 'A. the tab names two files, its script and its stylesheet, both files of the feature, and the panel names its own two',
 	count( $assets ) === 2 && str_ends_with( $assets[0], '/features/Design/assets/admin-fonts.js' ) === true && str_ends_with( $assets[1], '/features/Design/assets/admin-fonts.css' ) === true && $script !== '' && $sheet !== '' && count( \Nino\Modules\Design\Admin::assets() ) === 2
 	&& $tabs['design-fonts']['assets'] === $assets && str_contains( $script, "const MOUNT = 'design-fonts-list';" ) === true && str_contains( $script, "wn.Nino.admin['design-fonts'] = {" ) === true );
-check( 'A. the script of the tab keeps to the CSP of the workbench: nothing is built from a string, nothing is written as markup, no style is set - and it makes no request of its own, to no address',
-	preg_match( '/\beval\s*\(|new\s+Function|setTimeout\s*\(\s*[\'"]|insertAdjacentHTML|document\.write|\.outerHTML\s*=/', $script ) === 0 && preg_match( '/innerHTML\s*=\s*[^\'\s]/', $script ) === 0 && preg_match( '/\.style\b|setAttribute\(\s*[\'"]style/', $script ) === 0
+check( 'A. the script of the tab keeps to the CSP of the workbench: nothing is built from a string, nothing is written as markup, no style attribute is written and the one property of a style that is set is the family of a title - and it makes no request of its own, to no address',
+	preg_match( '/\beval\s*\(|new\s+Function|setTimeout\s*\(\s*[\'"]|insertAdjacentHTML|document\.write|\.outerHTML\s*=/', $script ) === 0 && preg_match( '/innerHTML\s*=\s*[^\'\s]/', $script ) === 0 && preg_match( '/\.style\b(?!\.fontFamily\s*=)|setAttribute\(\s*[\'"]style/', $script ) === 0 && substr_count( $script, '.style.fontFamily' ) === 1
 	&& preg_match( '/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|https?:\/\/(?!github\.com\/dapeio)/', $script ) === 0 );
 
 preg_match_all( '/^([^\s@}\/][^{]*)\{/m', $sheet, $rules );
