@@ -272,7 +272,7 @@ namespace Nino\Modules\CrmFiles {
 
 			$directory = \Nino\Filesystem::path( $appData, Zip::DIRECTORY );
 
-			return array_values( array_filter( array_merge( glob( $directory. '/{files,uploads}-*.zip', GLOB_BRACE ) ?: [], glob( $directory. '/{files,uploads}-*.zip.*', GLOB_BRACE ) ?: [] ),
+			return array_values( array_filter( Zip::found( $directory, [ 'files', 'uploads' ] ),
 				static fn( string $path ): bool => is_file( $path ) === true && (int) @filemtime( $path ) < time() - Zip::STALE ) );
 		}
 

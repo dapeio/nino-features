@@ -479,21 +479,31 @@ check( 'a ZIP that cannot be made whole is no ZIP: nothing of it is left, with t
 $stale = $where. '/private/data/crm-zip/files-'. bin2hex( random_bytes( 4 ) ). '.zip';
 $staleTemp = $stale. '.a1b2c3';
 $young = $where. '/private/data/crm-zip/uploads-'. bin2hex( random_bytes( 4 ) ). '.zip';
+$staleFinal = $where. '/private/data/crm-zip/final-'. bin2hex( random_bytes( 4 ) ). '.zip';
 $foreignZip = $where. '/private/data/crm-zip/documents-'. bin2hex( random_bytes( 4 ) ). '.zip';
 $foreignName = $where. '/private/data/crm-zip/notes.txt';
 
-foreach( [ $stale, $staleTemp, $young, $foreignZip, $foreignName ] as $path )
+foreach( [ $stale, $staleTemp, $staleFinal, $young, $foreignZip, $foreignName ] as $path )
 	file_put_contents( $path, 'x' );
 
-foreach( [ $stale, $staleTemp, $foreignZip, $foreignName ] as $path )
+foreach( [ $stale, $staleTemp, $staleFinal, $foreignZip, $foreignName ] as $path )
 	touch( $path, time() - 7200 );
 
 $statusLeft = \Nino\Modules\CrmFiles\Status::left( $web );
 \Nino\Modules\CrmFiles\Zip::sweep( $web );
-check( 'a ZIP of a request that was killed is taken away by the next ZIP once it is older than an hour, with the file libzip left beside it; a younger one, the ZIPs of another package and a file that is no ZIP stay, and the status said so before',
-	$statusLeft['state'] === 'left' && $statusLeft['count'] === 2 && is_file( $stale ) === false && is_file( $staleTemp ) === false && is_file( $young ) === true && is_file( $foreignZip ) === true && is_file( $foreignName ) === true );
+check( 'a ZIP of a request that was killed is taken away by the next ZIP once it is older than an hour, with the file libzip left beside it and a final ZIP of a client; a younger one, the ZIPs of another package and a file that is no ZIP stay, and the status said so before (it counts the ZIPs of the files and the uploads)',
+	$statusLeft['state'] === 'left' && $statusLeft['count'] === 2 && is_file( $stale ) === false && is_file( $staleTemp ) === false && is_file( $staleFinal ) === false && is_file( $young ) === true && is_file( $foreignZip ) === true && is_file( $foreignName ) === true );
 @unlink( $young );
 @unlink( $foreignZip );
+
+// Nino runs on musl on the server of its owner: GLOB_BRACE is the glibc's alone, and PHP on musl stops at it with "Undefined constant" (measured 08.12.2026 on the musl instance of the owner, in the theme)
+$glibcSource = '';
+
+foreach( array_merge( glob( dirname( __DIR__ ). '/*.php' ) ?: [], glob( dirname( __DIR__ ). '/*/*.php' ) ?: [] ) as $file )
+	if( basename( dirname( $file ) ) !== 'tests' )
+		$glibcSource .= (string) file_get_contents( $file );
+
+check( 'nothing of the glibc alone is in the source of the package: no GLOB_BRACE, no strptime(), no setlocale(), no //TRANSLIT', $glibcSource !== '' && preg_match( '#GLOB_BRACE|strptime\\(|setlocale\\(|//TRANSLIT#', $glibcSource ) === 0 );
 @unlink( $foreignName );
 
 $zipSource = '';

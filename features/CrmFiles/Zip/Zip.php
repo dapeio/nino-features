@@ -347,11 +347,31 @@ namespace Nino\Modules\CrmFiles {
 			$gone = 0;
 			$directory = \Nino\Filesystem::path( $appData, self::DIRECTORY );
 
-			foreach( array_merge( glob( $directory. '/{files,uploads,final}-*.zip', GLOB_BRACE ) ?: [], glob( $directory. '/{files,uploads,final}-*.zip.*', GLOB_BRACE ) ?: [] ) as $zip )
+			foreach( self::found( $directory, [ 'files', 'uploads', 'final' ] ) as $zip )
 				if( is_file( $zip ) === true && (int) @filemtime( $zip ) < time() - self::STALE && @unlink( $zip ) === true )
 					$gone++;
 
 			return $gone;
+		}
+
+		/**
+		 *	The ZIPs of these kinds in a directory, whole and as the files libzip leaves beside a ZIP (<kind>-*.zip.*). One pattern for each: the glob of musl, where Nino runs, knows no braces -
+		 *	the flag for braces is a constant of the glibc alone, and PHP on musl stops at it with "Undefined constant"
+		 *
+		 *	@param		string		$directory
+		 *	@param		array 		$kinds
+		 *
+		 *	@return 	array											The paths
+		 */
+		public static function found( string $directory, array $kinds ): array {
+
+			$paths = [];
+
+			foreach( $kinds as $kind )
+				foreach( [ '.zip', '.zip.*' ] as $end )
+					$paths = array_merge( $paths, glob( $directory. '/'. $kind. '-*'. $end ) ?: [] );
+
+			return $paths;
 		}
 
 		/**
