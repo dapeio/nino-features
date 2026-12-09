@@ -291,8 +291,9 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	Whether a project is there, read from the disk at the time of the call and never from what this request has kept of the elements (the cache of the kernel is dropped first, so that a project another process deleted or made a moment ago is
-		 *	seen as it is). An id that is none (not of the shape ID) and an id the list of the projects does not have are no project: false. Where nobody knows which projects there are - elementIds() says null: the type file is not there, is no array, has no model or an empty one, has no bucket for all or one that is no list, an element that is none - there is no answer: the call throws a \RuntimeException, and is never "there" and never "gone": one rule, asked in one place.
+		 *	Whether a project is there, read at the time of the call and never from what this request has kept of the elements (the element cache of the kernel is dropped first, so that a project another process deleted or made a moment ago is
+		 *	seen as it is). The type file is read through \Nino\Filesystem::getFileContent(), which reads a file anew only where its modification time or size differs from its last read in this request: a type file another process wrote in the same
+		 *	second with the same size can be answered as it was read before. An id that is none (not of the shape ID) and an id the list of the projects does not have are no project: false. Where nobody knows which projects there are - elementIds() says null: the type file is not there, is no array, has no model or an empty one, has no bucket for all or one that is no list, an element that is none - there is no answer: the call throws a \RuntimeException, and is never "there" and never "gone": one rule, asked in one place.
 		 *
 		 *	What it guarantees under concurrency: the answer is true of the moment it was read - a project that was deleted by the CRM, whose deletion holds the write lock of the database until the element is gone, is
 		 *	seen either before that deletion (true) or after it (false), never half. What it does not: it is no lock. A project may be deleted in the Elements panel, or made, the moment after the answer; a package that
