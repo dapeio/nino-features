@@ -1120,13 +1120,15 @@
 		return body;
 	};
 
-	// The blocks of the draft as the sections of an accordion, drawn again whenever their number or their order changes
+	// The blocks of the draft as the sections of an accordion, redrawn whenever their number or their order changes.
+	// At most one block is open (collapsible): opening one closes the open one, a press on the open one closes it, and every
+	// caller passes at most one key in `open`
 	const drawBlocksOf = function( view, open ) {
 
 		view.clusters = [];
 
 		const accordion = Nino.adminUi.accordion( {
-			id : 'pdf-blocks-sections', multiple : true, open : open,
+			id : 'pdf-blocks-sections', collapsible : true, open : open,
 			sections : view.draft.blocks.map( function( block, at ) {
 				return { key : String( at ), label : ( at + 1 )+ '. '+ w( 'type/'+ block.type ), summary : summaryOf( block ), content : function() { return blockBody( view, block, at ) } };
 			} ),
@@ -1203,7 +1205,7 @@
 			view.blocksMount.parentNode.insertBefore( view.blocksError, view.blocksMount );
 
 			if( Number.isInteger( number ) === true && number >= 1 && number <= view.draft.blocks.length ) {
-				drawBlocksOf( view, view.accordion.get().concat( [ String( number - 1 ) ] ) );
+				drawBlocksOf( view, [ String( number - 1 ) ] );
 				target = view.clusters[ number - 1 ] === undefined ? view.add : view.accordion.body( String( number - 1 ) ).querySelector('input, select, textarea') || view.add;
 			}
 			else

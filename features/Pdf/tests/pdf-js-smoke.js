@@ -798,6 +798,64 @@ const head = function( root, at ) { return heads( root )[at] };
 	check( 'E. the block chosen is added at the end, its section is open, and the draft is unsaved', heads( w.mounts['pdf-templates-edit'] ).length === 4 && w.dirty.entries['pdf-templates'].isDirty() === true );
 }
 
+// The blocks that are open, by their place: at most one is open at a time
+const openBlocks = function( root ) { return heads( root ).map( function( button, at ) { return button.getAttribute('aria-expanded') === 'true' ? at : -1 } ).filter( function( at ) { return at !== -1 } ).join(',') };
+const toggled = function( root, at ) { return heads( root )[at].getAttribute('aria-disabled') };
+
+{
+	const w = opened();
+	const edit = w.mounts['pdf-templates-edit'];
+
+	check( 'E3. a template opens with no block open', openBlocks( edit ) === '' );
+
+	head( edit, 0 ).click();
+	check( 'E3. the first block is opened', openBlocks( edit ) === '0' );
+
+	head( edit, 1 ).click();
+	check( 'E3. opening the second block closes the first', openBlocks( edit ) === '1' );
+
+	head( edit, 1 ).click();
+	check( 'E3. a press on the open block closes it, and none is open', openBlocks( edit ) === '' && toggled( edit, 1 ) === null );
+
+	head( edit, 2 ).click();
+	head( edit, 0 ).click();
+	check( 'E3. the block that is open is the last one opened, whichever it was', openBlocks( edit ) === '0' );
+
+	// A move: the moved block alone is open, the one that was open before is closed
+	head( edit, 2 ).click();
+	named( edit, 'Move block 3. '+ W('type/signature') +' up' )[0].click();
+	check( 'E3. after a move the moved block alone is open, at its new place', openBlocks( edit ) === '1' );
+
+	head( edit, 0 ).click();
+	check( 'E3. ... and opening another block then closes it', openBlocks( edit ) === '0' );
+}
+
+{
+	// A block added opens alone
+	const w = opened();
+	const edit = w.mounts['pdf-templates-edit'];
+	const picks = [];
+
+	w.Nino.adminUi.pickDialog = function( options ) { picks.push( options ); return true };
+	head( edit, 0 ).click();
+	named( edit, W('label/add-block') )[0].click();
+	picks[0].onChoose( 'slot' );
+
+	check( 'E3. a block that is added is open and the block that was open is closed', heads( edit ).length === 4 && openBlocks( edit ) === '3' );
+}
+
+{
+	// A refusal about a block opens that block alone: the block that was open is closed
+	const w = opened();
+	const edit = w.mounts['pdf-templates-edit'];
+
+	head( edit, 0 ).click();
+	send( edit );
+	w.answer( 400, { error : 'x', code : 'pdf_signature_box', params : [ 3 ], field : 'blocks' } );
+
+	check( 'E3. a refusal about the third block opens the third block alone, and the one that was open is closed', openBlocks( edit ) === '2' );
+}
+
 {
 	// The way back from a template is the directory, and the focus is on the row of that template
 	const w = opened();
