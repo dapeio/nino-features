@@ -419,6 +419,21 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( 'Default is for a value that is set: it is off for the token that has none and on for the one that has', buttonOf( 'Reset Letter spacing to the default' ).disabled === true && buttonOf( 'Reset Size of the title to the default' ).disabled === false );
 	check( 'nothing is changed by looking at the fields', model.isDirty() === false && Object.keys( model.state.files ).length === 0 );
 
+	// The line of the label: the name, the measured value and the reset button, in the label before the field
+	{
+		const reset = buttonOf( 'Reset Size of the title to the default' );
+		const field = inputOf('section/section-title.size');
+		const line = reset.parentNode;
+		const labelled = findAll( w.mount, function( n ) { return n.id === field.getAttribute('aria-labelledby') } )[0];
+
+		check( 'Default is an icon button in the line of the label, with its name as the tooltip and no word of its own', reset.className.indexOf('theme-lab-reset') !== -1 && reset.className.indexOf('nino-admin-btn-icon') !== -1 && reset.textContent === '' && reset.title === 'Reset Size of the title to the default' );
+		check( '...the line is the first thing of the token, above the field with its - and +, the width of the whole row: the name, the measured value, then the button', line.parentNode.children[0] === line && line.parentNode.children[1].children.indexOf( field.parentNode ) !== -1 && line.children.length === 3 && line.children[1].className.indexOf('theme-lab-measure') !== -1 && line.children[2] === reset );
+		check( '...the field is named by the words of the line alone - not by the value or the button', labelled !== undefined && labelled === line.children[0] && text( labelled ) === 'Size of the title' && field.id !== '' && text( field.parentNode ) === '' );
+		reset.focus();
+		fire( labelled, 'click' );
+		check( '...a press on the words gives the focus to the field and does not press the button', field.focused === true && reset.focused !== true && buttonOf( 'Reset Size of the title to the default' ).disabled === false );
+	}
+
 	// A press
 	buttonOf( 'More: Size of the title' ).click();
 	check( 'a press on + moves a share by five points: the field says 125% and the draft is the part.json of the section, the working theme\'s with the token changed', inputOf('section/section-title.size').value === '125%' && model.isDirty() === true
@@ -1648,11 +1663,42 @@ const areaOfPart = function( w, group ) {
 	return box === undefined ? undefined : findAll( box, function( n ) { return n.tagName === 'TEXTAREA' } )[0];
 };
 
+// --- the accordions: one section open at a time ---------------------------------------------------------------------------------
+
+{
+	const headsOf = function( w, area ) {
+		return findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === area } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } );
+	};
+	const expanded = function( heads ) { return heads.map( function( head ) { return head.getAttribute('aria-expanded') === 'true' } ).join() };
+
+	[ [ 'tokens', STYLES ], [ 'looks', function() { return STYLES( { looks : LOOKS().concat( [ Object.assign( {}, LOOKS()[0], { group : 'footer', label : 'Footer' } ) ] ) } ) } ], [ 'parts', PARTS ] ].forEach( function( one ) {
+
+		const w = world();
+
+		w.open( one[1](), [ one[0] ] );
+
+		const heads = headsOf( w, one[0] );
+		const first = expanded( heads );
+
+		check( 'the area '+ one[0]+ ' has several sections and one of them is open at the start', heads.length > 1 && first.split(',').filter( function( on ) { return on === 'true' } ).length === 1 );
+
+		const closed = heads.findIndex( function( head ) { return head.getAttribute('aria-expanded') !== 'true' } );
+
+		heads[closed].click();
+		check( '...a press on a closed head opens that section and closes the one that was open, and the address names the one', expanded( heads ) === heads.map( function( head, at ) { return at === closed } ).join() && w.h.router.current().parts.length === 2 && w.h.router.current().parts[1].indexOf(',') === -1 );
+		heads[closed].click();
+		check( '...a press on the open head closes it, and then none is open', expanded( heads ) === heads.map( function() { return false } ).join() );
+	} );
+}
+
 {
 	// The area lists the parts of the working theme: where each came from, its contract, whether it applies or rests and why, the values the build leaves out, the looks it brings and its css
 	const w = world();
 
-	w.open( PARTS(), [ 'parts', 'button,countdown,footer,header,section' ] );
+	w.open( PARTS(), [ 'parts', 'button' ] );
+
+	// One section is open at a time: the others are made when their head is pressed, and what was made stays in the page
+	findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'parts' } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } ).slice( 1 ).forEach( function( head ) { head.click() } );
 
 	const said = text( w.mount );
 
@@ -1740,7 +1786,9 @@ const areaOfPart = function( w, group ) {
 
 	after[2].css = '.footer-wrap { gap: 2rem; }\n';
 	w.answer( 200, { stamp : 'stamp-2', written : [ 'parts/footer/part.css' ], parts : { section : '{}' }, partList : after } );
-	check( '...the answer is the new stamp and the parts anew: the css is the working theme\'s, nothing is left to save, and the sections that were open are open', model.state.stamp === 'stamp-2' && model.isDirty() === false && areaOfPart( w, 'footer' ) !== undefined && areaOfPart( w, 'footer' ).value === '.footer-wrap { gap: 2rem; }\n' && areaOfPart( w, 'header' ) !== undefined );
+	check( '...the answer is the new stamp and the parts anew: nothing is left to save, and the section that was open - the header, which the hand opened last - is the one that is open', model.state.stamp === 'stamp-2' && model.isDirty() === false && areaOfPart( w, 'header' ) !== undefined && areaOfPart( w, 'footer' ) === undefined );
+	findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'parts' } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } )[2].click();
+	check( '...and the css of the footer, made when its head is pressed, is the working theme\'s', areaOfPart( w, 'footer' ) !== undefined && areaOfPart( w, 'footer' ).value === '.footer-wrap { gap: 2rem; }\n' );
 
 	// The draft is thrown away: the field says what the working theme says
 	typeInto( areaOfPart( w, 'header' ), '.header-logo { min-height: 99px; }\n' );
@@ -1869,7 +1917,7 @@ const areaOfPart = function( w, group ) {
 	// A working theme that moved while css was typed: the draft is laid over it, the css that was typed stays in its field and in the draft, the parts are the theme's
 	const w = world();
 
-	w.open( PARTS(), [ 'parts', 'footer,header' ] );
+	w.open( PARTS(), [ 'parts', 'footer' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 
@@ -1883,6 +1931,9 @@ const areaOfPart = function( w, group ) {
 
 	moved[3].css = '.header-logo { min-height: 48px; }\n';
 	w.answer( 200, PARTS( { stamp : 'stamp-3', partList : moved } ) );
+
+	// The footer is the section that stays open; the header is made when its head is pressed
+	findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.area === 'parts' } )[0], function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } )[3].click();
 	check( 'the draft lies over the theme as it is: the css typed in the field of the footer stays there and in the draft, the field of the header says the theme\'s new css', model.state.stamp === 'stamp-3' && areaOfPart( w, 'footer' ).value === '.footer-wrap { gap: 3rem; }\n' && model.state.files['parts/footer/part.css'] === '.footer-wrap { gap: 3rem; }\n' && areaOfPart( w, 'header' ).value === '.header-logo { min-height: 48px; }\n' && model.state.files['parts/header/part.css'] === undefined );
 }
 

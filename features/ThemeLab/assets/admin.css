@@ -50,7 +50,7 @@
 	color: var(--editor-text-secondary);
 }
 
-/* A token: its field with - and + and "Default" at the foot of the field, and what the preview measures under them */
+/* A token: its field with - and + at the side, and in the line of its label the measured value and the reset button at the right */
 #theme-lab-list .theme-lab-token {
 	display: grid;
 	gap: var(--nino-admin-space-1);
@@ -69,12 +69,43 @@
 	margin-block-end: 0;
 }
 
-/* Under the field: "Default" at the left and the measured value at the right */
-#theme-lab-list .theme-lab-token-line {
+/* The line of the label spans the token row, over the field and its - and +: the name at the left, which wraps where the line is short, and the measured value and the
+   reset button at the right, which never leave the first line of it; a line is as high as the small icon button (1.5rem) */
+#theme-lab-list .theme-lab-token-name {
 	display: flex;
-	align-items: center;
-	justify-content: space-between;
+	flex-wrap: nowrap;
+	align-items: flex-start;
 	gap: var(--nino-admin-space-3);
+	min-width: 0;
+	color: var(--editor-text-secondary);
+	font-size: var(--nino-admin-text-xs);
+	font-weight: var(--nino-admin-weight-strong);
+}
+
+#theme-lab-list .theme-lab-token-name > :first-child {
+	line-height: 1.5rem;
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+#theme-lab-list .theme-lab-token-name > .theme-lab-measure {
+	flex: 0 0 auto;
+	margin-inline-start: auto;
+	font-weight: normal;
+	line-height: 1.5rem;
+}
+
+/* The reset button stays in its place where there is nothing to reset, so that the line does not move when a value is set; it is out of sight and out of the tab order then */
+#theme-lab-list .theme-lab-reset {
+	flex: 0 0 auto;
+	background: transparent;
+	box-shadow: none;
+	color: var(--editor-blue);
+}
+
+#theme-lab-list .theme-lab-reset:disabled {
+	visibility: hidden;
 }
 
 /* The two buttons of a step are as wide as they are high, and a number field has no spin buttons of its own beside them */

@@ -21,7 +21,6 @@ return [
 	// The area Tokens: the sections, what stands at a field and what it says of a value
 	'[[/_admin/theme-lab/group/page]]'	=> 'Page',
 	'[[/_admin/theme-lab/token/summary]]'	=> '%d set',
-	'[[/_admin/theme-lab/token/default]]'	=> 'Default',
 	'[[/_admin/theme-lab/token/default/name]]'	=> 'Reset %s to the default',
 	'[[/_admin/theme-lab/token/less]]'	=> 'Less: %s',
 	'[[/_admin/theme-lab/token/more]]'	=> 'More: %s',

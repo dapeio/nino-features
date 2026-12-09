@@ -816,8 +816,7 @@
 
 		const main = el( 'div', 'theme-lab-token-main' );
 		const measure = el( 'span', 'theme-lab-measure' );
-		const line = el( 'div', 'theme-lab-token-line' );
-		const reset = Nino.adminUi.button( word('token/default'), function() { S.typing = null; setValue( null ); input.focus() }, { kind : 'link', name : word( 'token/default/name', spec.label ) } );
+		const reset = Nino.adminUi.iconButton( 'undo-2', word( 'token/default/name', spec.label ), function() { S.typing = null; setValue( null ); input.focus() }, { small : true, className : 'theme-lab-reset' } );
 
 		main.appendChild( field );
 
@@ -840,10 +839,25 @@
 			main.appendChild( Nino.adminUi.button( '+', function() { press( 1 ) }, { small : true, name : word( 'token/more', spec.label ), className : 'theme-lab-step' } ) );
 		}
 
-		line.appendChild( reset );
-		line.appendChild( measure );
+		// The line of the label spans the whole token row, over the field and its - and +: the name at the left, the measured value and the reset button at the right. The name
+		// keeps a span of its own that names the field (aria-labelledby), so that the measure and the button are no part of what the field is called; a press on the name
+		// goes to the field, as it does in a label
+		const words = field.children[0];
+		const nameLine = el( 'span', 'theme-lab-token-name' );
+
+		if( !input.id )
+			input.id = 'theme-lab-token-input-'+ T.rows.length;
+
+		words.id = 'theme-lab-token-name-'+ T.rows.length;
+		field.removeChild( words );
+		nameLine.appendChild( words );
+		nameLine.appendChild( measure );
+		nameLine.appendChild( reset );
+		input.setAttribute( 'aria-labelledby', words.id );
+		words.addEventListener( 'click', function() { input.focus() } );
+		holder.appendChild( nameLine );
+
 		holder.appendChild( main );
-		holder.appendChild( line );
 
 		const clear = function() {
 
@@ -1000,7 +1014,7 @@
 		T.accordion = Nino.adminUi.accordion( {
 			id				: 'theme-lab-tokens',
 			level			: 4,
-			multiple	: true,
+			collapsible	: true,
 			open			: open.length > 0 ? open : [ T.groups[0].group ],
 			address		: { panel : 'theme-lab', parts : [ 'tokens' ] },
 			sections	: T.groups.map( function( entry ) {
@@ -1745,7 +1759,7 @@
 		L.accordion = Nino.adminUi.accordion( {
 			id				: 'theme-lab-looks',
 			level			: 4,
-			multiple	: true,
+			collapsible	: true,
 			open			: open.length > 0 ? open : [ L.groups[0].group ],
 			address		: { panel : 'theme-lab', parts : [ 'looks' ] },
 			sections	: L.groups.map( function( entry ) {
@@ -2368,7 +2382,7 @@
 		P.accordion = Nino.adminUi.accordion( {
 			id				: 'theme-lab-parts',
 			level			: 4,
-			multiple	: true,
+			collapsible	: true,
 			open			: first,
 			address		: { panel : 'theme-lab', parts : [ 'parts' ] },
 			sections	: P.groups.map( function( entry ) {
