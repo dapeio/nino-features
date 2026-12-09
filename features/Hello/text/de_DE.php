@@ -14,14 +14,14 @@ return [
 
 	'[[/_admin/hello/label/name]]'	=> 'Name',
 	'[[/_admin/hello/label/greeting]]'	=> 'Gruß',
-	'[[/_admin/hello/hint/name]]'	=> 'Wen der Gruß nennt, wo ein Aufruf keinen Namen trägt.',
+	'[[/_admin/hello/hint/name]]'	=> 'Dieser Name steht im Gruß, wenn die Komponente keinen eigenen angibt.',
 
 	// Was das Panel zu einem Fehler sagt, für den der Server kein Wort hatte: die
 	// Liste, der Schlüssel, den Nino.adminUi.panel() für ein Laden nimmt, das
 	// scheitert, und das Speichern
-	'[[/_admin/hello/error/load]]'	=> 'Es konnte nicht geladen werden.',
-	'[[/_admin/hello/error/save]]'	=> 'Es konnte nicht gespeichert werden.',
+	'[[/_admin/hello/error/load]]'	=> 'Laden hat nicht geklappt. Versuch es gleich noch einmal.',
+	'[[/_admin/hello/error/save]]'	=> 'Speichern hat nicht geklappt. Versuch es gleich noch einmal.',
 
 	// Der Satz zum Code hello_long, %s der längste Name (Admin::apiSave())
-	'[[/_admin/error/hello_long]]'	=> 'Der Name darf bis zu %s Zeichen haben.',
+	'[[/_admin/error/hello_long]]'	=> 'Der Name ist zu lang: erlaubt sind höchstens %s Zeichen.',
 ];

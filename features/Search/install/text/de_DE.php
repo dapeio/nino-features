@@ -8,7 +8,7 @@ declare(strict_types=1);
 return [
 
 	// Der Name des Eingabefelds für Screenreader; auf dem Bildschirm steht der Platzhalter
-	'[[/feature/search/form/label]]'	=> 'Suchen auf dieser Website',
+	'[[/feature/search/form/label]]'	=> 'Diese Website durchsuchen',
 	'[[/feature/search/form/placeholder]]'	=> 'Suchbegriff',
 	'[[/feature/search/form/button]]'	=> 'Suchen',
 

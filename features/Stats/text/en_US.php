@@ -5,7 +5,7 @@
 return [
 	'[[/_admin/nav/stats]]'						=> 'Stats',
 	'[[/_admin/stats/label/tile]]'			=> 'Views, last 7 days',
-	'[[/_admin/stats/error/load]]'			=> 'Failed to load.',
+	'[[/_admin/stats/error/load]]'			=> 'Couldn\'t load. Try again in a moment.',
 	'[[/_admin/stats/empty]]'						=> 'No views recorded yet.',
 	'[[/_admin/stats/empty/referrers]]'	=> 'No referrers recorded yet.',
 	'[[/_admin/stats/label/month]]'			=> 'Month',
@@ -28,5 +28,5 @@ return [
 	'[[/_admin/stats/nomatch]]'					=> 'Nothing matches this search.',
 
 	// The sentence of the code stats_month (Admin::apiMonth())
-	'[[/_admin/error/stats_month]]'				=> 'That is no month. A month is written like 2026-10.',
+	'[[/_admin/error/stats_month]]'				=> 'That isn\'t a valid month. Write it like 2026-10.',
 ];

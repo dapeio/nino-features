@@ -7,7 +7,7 @@ declare(strict_types=1);
 return [
 
 	'[[/feature/consent/banner/title]]'	=> 'Wir verwenden Cookies',
-	'[[/feature/consent/banner/text]]'	=> 'Wir verwenden Cookies und ähnliche Technologien, um diese Website zu betreiben. Notwendige Cookies halten sie funktionsfähig; die übrigen setzen wir nur mit Deiner Einwilligung ein, die Du jederzeit widerrufen kannst.',
+	'[[/feature/consent/banner/text]]'	=> 'Wir verwenden Cookies und ähnliche Technologien, um diese Website zu betreiben. Ohne die notwendigen Cookies funktioniert sie nicht. Alle anderen setzen wir nur mit Deiner Einwilligung ein, die Du jederzeit widerrufen kannst.',
 	'[[/feature/consent/banner/link]]'	=> 'Datenschutzerklärung',
 
 	'[[/feature/consent/action/accept-all]]'		=> 'Alle akzeptieren',
@@ -16,7 +16,7 @@ return [
 	'[[/feature/consent/action/open]]'				=> 'Cookie-Einstellungen',
 
 	'[[/feature/consent/category-necessary/name]]'	=> 'Notwendig',
-	'[[/feature/consent/category-necessary/hint]]'	=> 'Für den Betrieb der Website erforderlich; kann nicht deaktiviert werden.',
+	'[[/feature/consent/category-necessary/hint]]'	=> 'Für den Betrieb der Website erforderlich. Lässt sich nicht ausschalten.',
 	'[[/feature/consent/category-statistics/name]]'	=> 'Statistik',
 	'[[/feature/consent/category-statistics/hint]]'	=> 'Anonymisierte Nutzungsdaten, die uns helfen zu verstehen, wie die Website genutzt wird.',
 	'[[/feature/consent/category-marketing/name]]'	=> 'Marketing',

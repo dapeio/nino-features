@@ -13,12 +13,12 @@ return [
 	'[[/_nino/webpage/.protected/description]]'	=> 'Dieser Bereich der Website ist durch ein Passwort geschützt.',
 
 	'[[/template/page-protected/intro/title]]'	=> 'Geschützter Bereich',
-	'[[/template/page-protected/intro/text]]'	=> 'Dieser Bereich der Website ist passwortgeschützt. Bitte gib das Passwort ein, um fortzufahren.',
+	'[[/template/page-protected/intro/text]]'	=> 'Dieser Bereich der Website ist passwortgeschützt. Gib das Passwort ein, um fortzufahren.',
 
 	// The form (components/protected-form/) and the link (components/protected-logout/)
 	'[[/feature/protected/form/password]]'	=> 'Passwort',
 	'[[/feature/protected/form/submit]]'	=> 'Entsperren',
-	'[[/feature/protected/error/wrong]]'	=> 'Falsches Passwort. Bitte versuche es erneut.',
-	'[[/feature/protected/error/locked]]'	=> 'Zu viele falsche Versuche. Bitte versuche es in einer Stunde erneut.',
+	'[[/feature/protected/error/wrong]]'	=> 'Das Passwort ist falsch. Versuch es noch einmal.',
+	'[[/feature/protected/error/locked]]'	=> 'Zu viele falsche Versuche. Versuch es in einer Stunde noch einmal.',
 	'[[/feature/protected/logout/label]]'	=> 'Diesen Bereich wieder sperren',
 ];

@@ -11,8 +11,8 @@ return [
 	// Die Worte der Seite, die die Route /hello beantwortet: ihr Name im Builder und im Panel Routen, ihr Titel und ihre Beschreibung
 	'[[/_nino/webpage/hello/name]]'	=> 'Hallo Welt',
 	'[[/_nino/webpage/hello/title]]'	=> 'Hallo Welt',
-	'[[/_nino/webpage/hello/description]]'	=> 'Ein Gruß, den ein Feature speichert und zeichnet.',
+	'[[/_nino/webpage/hello/description]]'	=> 'Ein Gruß, den ein Feature speichert und anzeigt.',
 
 	'[[/template/page-hello/intro/title]]'	=> 'Hallo Welt',
-	'[[/template/page-hello/intro/text]]'	=> 'Diese Seite und der Gruß darunter kamen mit einem Feature. Beides gehört jetzt Dir: die Worte stehen im Panel Texte, die Seite in templates/page-hello.tpl.',
+	'[[/template/page-hello/intro/text]]'	=> 'Diese Seite und der Gruß darunter kommen von einem Feature. Beides gehört jetzt Dir: Die Texte bearbeitest Du im Panel „Texte“, die Seite liegt in templates/page-hello.tpl.',
 ];

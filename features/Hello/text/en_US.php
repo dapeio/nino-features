@@ -13,12 +13,12 @@ return [
 
 	'[[/_admin/hello/label/name]]'	=> 'Name',
 	'[[/_admin/hello/label/greeting]]'	=> 'Greeting',
-	'[[/_admin/hello/hint/name]]'	=> 'Who the greeting names where a call carries no name.',
+	'[[/_admin/hello/hint/name]]'	=> 'The name in the greeting when the component doesn\'t set one of its own.',
 
 	// What the panel says of a failure the server gave no word for: the list,
 	// which is the key Nino.adminUi.panel() takes for a failed load, and the save
-	'[[/_admin/hello/error/load]]'	=> 'It could not be loaded.',
-	'[[/_admin/hello/error/save]]'	=> 'It could not be saved.',
+	'[[/_admin/hello/error/load]]'	=> 'Couldn\'t load. Try again in a moment.',
+	'[[/_admin/hello/error/save]]'	=> 'Couldn\'t save. Try again in a moment.',
 
 	// The sentence of the code hello_long, %s the longest name (Admin::apiSave())
 	'[[/_admin/error/hello_long]]'	=> 'The name may have up to %s characters.',

@@ -16,7 +16,7 @@ return [
 	'[[/feature/consent/action/open]]'				=> 'Cookie settings',
 
 	'[[/feature/consent/category-necessary/name]]'	=> 'Necessary',
-	'[[/feature/consent/category-necessary/hint]]'	=> 'Required to operate the site; cannot be turned off.',
+	'[[/feature/consent/category-necessary/hint]]'	=> 'Required to run the site. Can\'t be turned off.',
 	'[[/feature/consent/category-statistics/name]]'	=> 'Statistics',
 	'[[/feature/consent/category-statistics/hint]]'	=> 'Anonymised usage data that helps us understand how the site is used.',
 	'[[/feature/consent/category-marketing/name]]'	=> 'Marketing',

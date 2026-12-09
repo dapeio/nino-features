@@ -14,7 +14,7 @@ return [
 
 	// Der Satz, an dem sich entscheidet, ob jemand drückt. Der Anbieter wird
 	// vom Shortcode dahinter gesetzt, der Satz endet also vor einem Namen
-	'[[/feature/embed/placeholder/note]]'	=> 'Beim Drücken werden Inhalte geladen von',
+	'[[/feature/embed/placeholder/note]]'	=> 'Beim Klick werden Inhalte geladen von',
 
 	// Der Ausweg im <noscript>, für Besucher, denen gar kein Rahmen gegeben
 	// werden kann. Gleiche Form: Es folgt ein Name

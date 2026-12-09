@@ -133,7 +133,7 @@ const open = function( w ) { return findAll( w.view, function( node ) { return S
 	const w = world();
 
 	w.at('#gallery/gallery/summer');
-	check( 'A. an album is opened by its key, at its pictures: the address stays what it is', hidden( w.view ) === false && title( w.view ) === 'summer' && w.state.hash === '#gallery/gallery/summer' && open( w ) === 'Pictures' );
+	check( 'A. an album is opened by its key, at its pictures: the address stays what it is', hidden( w.view ) === false && title( w.view ) === 'summer' && w.state.hash === '#gallery/gallery/summer' && open( w ) === 'Images' );
 
 	w.at('#gallery/gallery/summer/@settings');
 	check( 'A. the word @settings is the part of the album with its name and its sizes, and the address keeps it', open( w ) === 'Name and sizes' && w.state.hash === '#gallery/gallery/summer/@settings' );
@@ -141,13 +141,13 @@ const open = function( w ) { return findAll( w.view, function( node ) { return S
 	const called = world();
 
 	called.at('#gallery/gallery/settings');
-	check( 'A. an album called settings is an album: its key is no word, and it opens at its pictures', hidden( called.view ) === false && title( called.view ) === 'settings' && open( called ) === 'Pictures' && called.state.hash === '#gallery/gallery/settings' );
+	check( 'A. an album called settings is an album: its key is no word, and it opens at its pictures', hidden( called.view ) === false && title( called.view ) === 'settings' && open( called ) === 'Images' && called.state.hash === '#gallery/gallery/settings' );
 
 	called.at('#gallery/gallery/settings/@settings');
 	check( 'A. the album called settings has the part @settings, and the two are told apart by the segment as it is written', open( called ) === 'Name and sizes' && title( called.view ) === 'settings' && called.state.hash === '#gallery/gallery/settings/@settings' );
 
 	called.at('#gallery/gallery/settings/settings');
-	check( 'A. the key settings behind an album is no word, and no part: the pictures of the album stand, written without it', open( called ) === 'Pictures' && called.state.hash === '#gallery/gallery/settings' );
+	check( 'A. the key settings behind an album is no word, and no part: the pictures of the album stand, written without it', open( called ) === 'Images' && called.state.hash === '#gallery/gallery/settings' );
 
 	check( 'A. every address the panel wrote or drew was read back by the router as the same screen and the same parts, the word as a word and the key as a key', [ w, called ].every( function( one ) { return one.codec.mismatches.length === 0 } )
 		&& w.codec.written.some( function( written ) { return written.parts.length === 2 && typeof written.parts[1] === 'object' } ) && called.codec.written.some( function( written ) { return written.parts[0] === 'settings' && typeof written.parts[1] === 'object' } ) );
@@ -202,7 +202,7 @@ const open = function( w ) { return findAll( w.view, function( node ) { return S
 	w.panel.showCurrent();
 
 	check( 'E. an address that names the pictures of the album that is open shows them and asks nothing, and the form is not drawn again: the name that was typed is in it, and the list is not read from the server again',
-		open( w ) === 'Pictures' && w.asked.length === 0 && w.requests.length === 0 && findAll( w.view, function( node ) { return node.tagName === 'INPUT' && node.dataset.key === 'name' } )[0] === name && name.value === 'A draft' );
+		open( w ) === 'Images' && w.asked.length === 0 && w.requests.length === 0 && findAll( w.view, function( node ) { return node.tagName === 'INPUT' && node.dataset.key === 'name' } )[0] === name && name.value === 'A draft' );
 
 	w.hold.on = true;
 	w.state.hash = '#gallery';

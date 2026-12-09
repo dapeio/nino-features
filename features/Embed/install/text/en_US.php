@@ -14,7 +14,7 @@ return [
 
 	// The sentence that decides whether somebody presses. The host is put
 	// after it by the shortcode, so this one ends where a name follows
-	'[[/feature/embed/placeholder/note]]'	=> 'Pressing this loads content from',
+	'[[/feature/embed/placeholder/note]]'	=> 'Clicking loads content from',
 
 	// The <noscript> way out, for a visitor who cannot be given a frame at
 	// all. Same shape: a name follows

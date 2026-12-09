@@ -11,8 +11,8 @@ return [
 	'[[/_admin/greeting/nav]]'	=> 'Greeting',
 
 	// The panel: the card as the Dashboard draws it, the sentence for a card with all three lines off, and what it says of a failure the server gave no word for
-	'[[/_admin/greeting/empty]]'	=> 'All three lines of the card are switched off, so the Dashboard draws none.',
-	'[[/_admin/greeting/error/load]]'	=> 'It could not be loaded.',
+	'[[/_admin/greeting/empty]]'	=> 'All three lines of the card are turned off, so the Dashboard doesn\'t show the card.',
+	'[[/_admin/greeting/error/load]]'	=> 'Couldn\'t load. Try again in a moment.',
 
 	// The words of the card itself: the formula of the time of day, and the facts about the last visit
 	'[[/_admin/greeting/hello/early]]'	=> 'Good morning',
@@ -30,7 +30,7 @@ return [
 	'[[/_admin/greeting/fact/backup]]'	=> 'The last backup is %s days old',
 
 	// The Elements panel's own words for the type of the sentences: its fields, the words of the options and a line under the list
-	'[[/_admin/elements/type/greetings/hint]]'	=> 'The sentences the dashboard picks its greeting from. Hour, weekday and occasion say when a sentence fits; "Any" fits always. %s stands for the name of the account, and a sentence with %s is shown only to an account that has a name.',
+	'[[/_admin/elements/type/greetings/hint]]'	=> 'The sentences the Dashboard picks its greeting from. Time of day, weekday and occasion decide when a sentence fits; "Any" always fits. %s stands for the account\'s name, and a sentence with %s is only shown to accounts that have a name.',
 	'[[/_admin/elements/field/greetings/text]]'	=> 'Sentence',
 	'[[/_admin/elements/field/greetings/phase]]'	=> 'Time of day',
 	'[[/_admin/elements/field/greetings/day]]'	=> 'Weekday',

@@ -13,7 +13,7 @@ return [
 	'[[/_nino/webpage/.protected/description]]'	=> 'This part of the site is protected by a password.',
 
 	'[[/template/page-protected/intro/title]]'	=> 'Protected area',
-	'[[/template/page-protected/intro/text]]'	=> 'This part of the site is password protected. Please enter the password to continue.',
+	'[[/template/page-protected/intro/text]]'	=> 'This part of the site is password protected. Enter the password to continue.',
 
 	// The form (components/protected-form/) and the link (components/protected-logout/)
 	'[[/feature/protected/form/password]]'	=> 'Password',
