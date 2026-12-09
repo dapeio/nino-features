@@ -2,7 +2,7 @@
 
 **Sprache:** [English](themes.md) · Deutsch
 
-Diese Anleitung ist für alle, die ein Theme bauen - die Entwicklerin einer Website, den Designer, der in der Werkbank arbeitet - und für die Autorin eines Features, dessen Komponenten ein Theme gestalten soll. Sie zeigt ein ganzes Theme als Ordner, sagt, was jede Datei darin tut, und geht die Wege durch, auf denen ein Theme gemacht, gespeichert, auf eine andere Website gebracht und in Gebrauch genommen wird. Ein Wort der Werkbank steht fett, so wie das Bedienfeld es auf Deutsch zeigt; die englische Anleitung, [English](themes.md), zitiert die englischen Worte. Die Sätze des Prüfers sind englisch und stehen hier ebenso.
+Diese Anleitung ist für alle, die ein Theme bauen - die Entwicklerin einer Website, den Designer, der in der Werkbank arbeitet - und für die Autorin eines Features, dessen Komponenten ein Theme gestalten soll. Sie zeigt ein ganzes Theme als Ordner, sagt, was jede Datei darin tut, und geht die Wege durch, auf denen ein Theme gemacht, gespeichert, auf eine andere Website gebracht und in Gebrauch genommen wird. Ein Wort der Werkbank steht fett, so wie das Panel es auf Deutsch zeigt; die englische Anleitung, [English](themes.md), zitiert die englischen Worte. Die Sätze des Prüfers sind englisch und stehen hier ebenso.
 
 ## Was ein Theme ist
 
@@ -21,9 +21,9 @@ Jedes Theme hat dieselbe Form, und so wandert ein Ordner ohne Änderung zwischen
 <!-- table: places -->
 | Ort | Wo | Was es ist |
 | --- | --- | --- |
-| Arbeitstheme | `private/data/theme/current/` | das Theme, das die Website zeigt; das Theme-Lab schreibt es, und Du kannst es von Hand oder mit Git tun |
-| Eigener Bestand | `private/data/theme/own/<key>/` | Themes, die gespeichert oder hochgeladen wurden |
-| Stände | `private/data/theme/states/` | das Arbeitstheme und die Marke des Projekts, wie sie vor einer harten Änderung waren |
+| Arbeits-Theme | `private/data/theme/current/` | das Theme, das die Website zeigt; das Theme-Lab schreibt es, und Du kannst es von Hand oder mit Git tun |
+| Eigene Themes | `private/data/theme/own/<key>/` | Themes, die gespeichert oder hochgeladen wurden |
+| Sicherungen | `private/data/theme/states/` | das Arbeits-Theme und die Farben, Schriften und Größen des Projekts, wie sie vor einer Änderung waren, die sich nicht einfach zurücknehmen lässt |
 | Katalog | `private/packages/themes/<key>/` | Themes, die aus dem Katalog installiert wurden; niemand ändert sie |
 | Ausgeliefert | `features/Theme/install/data/theme/start/` | das Theme Nino, mit dem Feature `theme` geliefert |
 | Theme-Datei | `<key>-<version>.tar.gz` | der Ordner, gepackt |
@@ -231,7 +231,7 @@ Ein Schlüssel, eine Gruppe, eine Komponente, ein Stil und ein Block sind Slugs 
 | Texte eines Blocks | `Blocks::MAX_TEXTS` | 60 |
 | Bildplätze eines Blocks | `Blocks::MAX_IMAGES` | 8 |
 | Varianten eines Blocks | `Blocks::MAX_VARIANTS` | 8 |
-| Stände, die bleiben | `States::KEEP` | 10 |
+| Sicherungen, die bleiben | `States::KEEP` | 10 |
 | Bytes eines Bildes eines Platzes | `Blocks::MAX_PICTURE` | 524288 |
 
 Die Schlüssel, die eine Datei tragen darf:
@@ -246,7 +246,7 @@ Die Schlüssel, die eine Datei tragen darf:
 
 ## Tokens
 
-Eine Gruppe von Komponenten bietet Tokens an: einen Namen `<component>.<name>`, etwa `section-wrap.space`, und eine Art, die sagt, was ein Wert sein darf. Die Gruppe erklärt sie in ihrer `group.php`, mit einem Standardwert in der ersten `:root`-Regel ihres Standardteils; das Theme-Lab listet jedes Token jeder Gruppe, die das Projekt hat. Ein Theme setzt ein Token in `part.json` unter `tokens`. Der Prüfer hält einen Wert nur an seine Form; der Aufbau, der das Stylesheet schreibt, beurteilt den Wert an der Art des Tokens, und ein Wert, den das Token nicht nimmt, wird weggelassen und im Bedienfeld Theme genannt.
+Eine Gruppe von Komponenten bietet Tokens an: einen Namen `<component>.<name>`, etwa `section-wrap.space`, und eine Art, die sagt, was ein Wert sein darf. Die Gruppe erklärt sie in ihrer `group.php`, mit einem Standardwert in der ersten `:root`-Regel ihres Standardteils; das Theme-Lab listet jedes Token jeder Gruppe, die das Projekt hat. Ein Theme setzt ein Token in `part.json` unter `tokens`. Der Prüfer hält einen Wert nur an seine Form; der Aufbau, der das Stylesheet schreibt, beurteilt den Wert an der Art des Tokens, und ein Wert, den das Token nicht nimmt, wird weggelassen und im Panel Theme genannt.
 
 <!-- table: constants -->
 | Art | Konstante | Was ein Theme schreibt |
@@ -334,47 +334,47 @@ Ein Block ist eine Vorlage, `blocks/<block>/block.tpl`, ein Wurzelaufruf einer K
 
 Die `category` eines Blocks ist eines der Worte in der letzten Zeile der Tabelle der Schlüssel oben. Ein Block der Kategorie `header` oder `footer` ist ein Kopf- oder Fußbereich der Website; er darf die Texte und das Logo des Projekts lesen.
 
-Ein Block des Arbeitstheme, dessen Schlüssel der Schlüssel eines Blocks eines Features ist, verdeckt den Block des Features.
+Ein Block des Arbeits-Themes, dessen Schlüssel der Schlüssel eines Blocks eines Features ist, verdeckt den Block des Features.
 
 ## Ein Theme im Theme-Lab machen
 
-Öffne **Theme-Lab** in der Leiste der Werkbank; das Feature `theme-lab` muss an sein, und ebenso die Features, die es verlangt. Das Lab arbeitet am Arbeitstheme: eine Vorschau der Website steht neben den Bereichen **Tokens**, **Stile**, **Teile**, **Blocks**, **Theme-CSS** und **Angaben**. Änderungen werden als Entwurf gehalten, bis Du in der Leiste unten **Speichern** drückst; die Leiste sagt bis dahin **Ungespeicherte Änderungen** und danach **Gespeichert.** Das Speichern schreibt die Dateien des Arbeitstheme und baut das Stylesheet.
+Öffne **Theme-Lab** in der Leiste der Werkbank; das Feature `theme-lab` muss an sein, und ebenso die Features, die es verlangt. Das Lab arbeitet am Arbeits-Theme: eine Vorschau der Website steht neben den Bereichen **Tokens**, **Stile**, **Teile**, **Blocks**, **Theme-CSS** und **Angaben**. Änderungen werden als Entwurf gehalten, bis Du in der Leiste unten **Speichern** drückst; die Leiste sagt bis dahin **Ungespeicherte Änderungen** und danach **Gespeichert.** Das Speichern schreibt die Dateien des Arbeits-Themes und baut das Stylesheet.
 
 1. **Tokens**: zuerst die Seite, dann jede Gruppe von Komponenten mit ihren Tokens. Tippe einen Wert in das Feld eines Tokens (`150%`, `5rem`) oder schalte ihn mit den Knöpfen; **Standard** nimmt den Wert weg. Ein Token, das ein Stil oder das CSS des Themes dort setzt, wo es benutzt wird, zeigt **vom CSS gesetzt**.
-2. **Stile**: wähle die Gruppe und drücke an der Komponente **Neuer Stil**. Der Dialog fragt nach einem **Wort** (`band`), einer **Bezeichnung** in jeder Sprache, einem **Grund** - den Gründen der Komponente oder **kein Grund** - und dem **CSS**; **Stil anlegen** fügt ihn dem Entwurf hinzu. **Standardstil** wählt den Stil, den die Komponente nimmt, wo eine Seite keinen nennt; **regular (der eingebaute Stil)** ist der schlichte.
+2. **Stile**: wähle die Gruppe und drücke an der Komponente **Neuer Stil**. Der Dialog fragt nach einem **Wort** (`band`), einer **Bezeichnung** in jeder Sprache, einem **Hintergrund** - den Hintergründen der Komponente oder **kein Hintergrund** - und dem **CSS**; **Stil anlegen** fügt ihn dem Entwurf hinzu. **Standardstil** wählt den Stil, den die Komponente nimmt, wo eine Seite keinen nennt; **regular (der eingebaute Stil)** ist der schlichte.
 3. **Teile** zeigt, woher der Teil jeder Gruppe kommt, und sein CSS, und nimmt einen Teil aus einem anderen Theme. **Theme-CSS** ist `theme.css`.
 4. **Blocks**: **Block anlegen** macht einen; **Varianten** listet seine Formen, und **Variante anlegen** fügt eine mit einer eigenen Vorlage hinzu. Ein Block wird in das gespeicherte Theme geschrieben, speichere oder verwirf den Entwurf also zuerst.
 
 ### Angaben, Bild, Version
 
-**Angaben** enthält **Name**, **Beschreibung**, **Version**, **Lizenz** und **Bild**. Name und Version können sich ändern; der Schlüssel des Arbeitstheme bleibt, was er war, und die Datei, die Du herunterlädst, heißt `<key>-<version>.tar.gz`. **Bildschirmfoto wählen** macht aus einem Bildschirmfoto (PNG, JPEG oder WebP) ein WebP-Bild für die Liste der Themes und speichert es sofort; **Bild aus der Vorschau erstellen** macht das Bild im Browser aus der Seite, die die Vorschau zeigt, 1280 × 800 Pixel, und zeigt es zuerst: gespeichert wird es erst mit **Bild speichern**, und der Knopf wartet, solange ein Entwurf steht. Der Vorschlag für die Marke steht im selben Bereich: **Farben und Schriften des Projekts übernehmen** mischt die Werte hinein, die das Projekt gesetzt hat, und **Vorschlag entfernen** leert ihn. Nichts liest diese Werte von selbst aus dem Projekt.
+**Angaben** enthält **Name**, **Beschreibung**, **Version**, **Lizenz** und **Bild**. Name und Version können sich ändern; der Schlüssel des Arbeits-Themes bleibt, was er war, und die Datei, die Du herunterlädst, heißt `<key>-<version>.tar.gz`. **Bildschirmfoto wählen** macht aus einem Bildschirmfoto (PNG, JPEG oder WebP) ein WebP-Bild für die Liste der Themes und speichert es sofort; **Bild aus der Vorschau erstellen** macht das Bild im Browser aus der Seite, die die Vorschau zeigt, 1280 × 800 Pixel, und zeigt es zuerst: gespeichert wird es erst mit **Bild speichern**, und der Knopf wartet, solange ein Entwurf steht. Der Vorschlag für die Marke steht im selben Bereich: **Farben und Schriften des Projekts übernehmen** mischt die Werte hinein, die das Projekt gesetzt hat, und **Vorschlag entfernen** leert ihn. Nichts liest diese Werte von selbst aus dem Projekt.
 
 ### Als Theme speichern, herunterladen
 
-**Als Theme speichern** (im Kopf des Labs) hält das Arbeitstheme als eigenes Theme fest: der Dialog hat das Feld **Name des Themes**, macht den Schlüssel daraus und kopiert alle Teile, Stile und Blocks in den eigenen Bestand. Ist der Schlüssel vergeben, ersetzt Du jenes Theme oder gibst einen anderen Namen. Das Arbeitstheme bleibt, wie es ist. **Als Datei herunterladen** packt das Arbeitstheme als `<key>-<version>.tar.gz`; derselbe gepackte Ordner kommt, Byte für Byte, aus denselben Dateien. Speichere zuerst den Entwurf: die Kopie und die Datei werden aus dem gespeicherten Theme gemacht.
+**Als Theme speichern** (im Kopf des Labs) speichert das Arbeits-Theme als eigenes Theme: der Dialog hat das Feld **Name des Themes**, macht den Schlüssel daraus und kopiert alle Teile, Stile und Blocks in die eigenen Themes. Ist der Schlüssel vergeben, ersetzt Du jenes Theme oder gibst einen anderen Namen. Das Arbeits-Theme bleibt, wie es ist. **Als Datei herunterladen** packt das Arbeits-Theme als `<key>-<version>.tar.gz`; derselbe gepackte Ordner kommt, Byte für Byte, aus denselben Dateien. Speichere zuerst den Entwurf: die Kopie und die Datei werden aus dem gespeicherten Theme gemacht.
 
 ## Eine Website mit einem Theme beginnen
 
-*Eine neue Website.* Wähle im Einrichtungsassistenten die Anwendung `website` (der Katalog muss erreichbar sein). Ihre Installationseinheit legt Kopfbereich, Fußbereich, Startseite, Kontaktseite und 404-Seite in die Komponenten von Basis und macht das Theme Nino zum Arbeitstheme, weil das Projekt noch keine Seite hat. Die Anwendung listet `theme-catalogue` und nicht `theme-lab`; schalte das Feature `theme-lab` im Bedienfeld Features an, um am Theme zu arbeiten.
+*Eine neue Website.* Wähle im Einrichtungsassistenten die Anwendung `website` (der Katalog muss erreichbar sein). Ihre Installationseinheit legt Kopfbereich, Fußbereich, Startseite, Kontaktseite und 404-Seite in die Komponenten von Basis und macht das Theme Nino zum Arbeits-Theme, weil das Projekt noch keine Seite hat. Die Anwendung listet `theme-catalogue` und nicht `theme-lab`; schalte das Feature `theme-lab` im Panel Features an, um am Theme zu arbeiten.
 
-*Eine Website, die es gibt.* Das Bedienfeld **Theme** sagt **Diese Website ist noch keine Theme-Website.** und bietet **Diese Website umstellen** an. Der Dialog **Website umstellen** sagt, was er tut: er macht zuerst eine Sicherung des ganzen Projekts (wo sie sich nicht machen lässt, ändert sich nichts), legt eine Kopie der Vorlagen, die er ersetzt (Kopfbereich, Fußbereich, Startseite, Kontaktseite und 404-Seite, je dort, wo die Website eine hat), und von `style.css` in `private/data/theme/before/` ab, setzt die Vorlagen von Theme an ihre Stelle, beginnt `style.css` leer und macht Nino zum Arbeitstheme. Deine Worte und Bilder und jede andere Seite bleiben. Es geschieht einmal; die Sicherung ist der Weg zurück. **Website solange in den Wartungsmodus** ist standardmäßig angehakt.
+*Eine Website, die es gibt.* Das Panel **Theme** sagt **Diese Website verwendet noch kein Theme.** und bietet **Diese Website umstellen** an. Der Dialog **Website umstellen** sagt, was er tut: er legt zuerst ein Backup des ganzen Projekts an (wo es sich nicht anlegen lässt, ändert sich nichts), legt eine Kopie der Vorlagen, die er ersetzt (Kopfbereich, Fußbereich, Startseite, Kontaktseite und 404-Seite, je dort, wo die Website eine hat), und von `style.css` in `private/data/theme/before/` ab, setzt die Vorlagen von Theme an ihre Stelle, beginnt `style.css` leer und macht Nino zum Arbeits-Theme. Deine Worte und Bilder und jede andere Seite bleiben. Es geschieht einmal; das Backup ist der Weg zurück. **Währenddessen Wartungsmodus einschalten** ist standardmäßig angehakt.
 
 ## Theme-Katalog: hochladen, aktivieren, herunterladen
 
-Das Bedienfeld **Theme-Katalog** listet die Themes als Karten, jede mit ihrer Herkunft - **Ausgeliefert**, **Katalog** oder **Eigener Bestand** - und **Aktiv** am Arbeitstheme.
+Das Panel **Theme-Katalog** listet die Themes als Karten, jede mit ihrer Herkunft - **Ausgeliefert**, **Katalog** oder **Eigene Themes** - und **Aktiv** am Arbeits-Theme.
 
-- **Theme hochladen** nimmt eine Theme-Datei (`.tar.gz`). Der Dialog **Theme übernehmen** zeigt, was darin ist - Name, Schlüssel, Version, Lizenz, die Zahlen der Dateien, Teile, Stile und Blocks -, bevor etwas behalten wird. Steht der Schlüssel im eigenen Bestand, wähle **Ersetzen** oder **Beide behalten**; gehört der Schlüssel zu einem ausgelieferten oder installierten Theme, wird die Datei unter einem anderen Schlüssel behalten. Eine Datei, die kein Theme ist, wird mit der Datei und dem Code des Prüfers abgelehnt.
+- **Theme hochladen** nimmt eine Theme-Datei (`.tar.gz`). Der Dialog **Theme übernehmen** zeigt, was darin ist - Name, Schlüssel, Version, Lizenz, die Zahlen der Dateien, Teile, Stile und Blocks -, bevor etwas behalten wird. Steht der Schlüssel unter den eigenen Themes, wähle **Ersetzen** oder **Beide behalten**; gehört der Schlüssel zu einem ausgelieferten oder installierten Theme, wird die Datei unter einem anderen Schlüssel behalten. Eine Datei, die kein Theme ist, wird mit der Datei und dem Code des Prüfers abgelehnt.
 - **Aus dem Katalog** liest die Themes, die der Katalog anbietet, und **Installieren** legt eines in `private/packages/themes/` ab; es fragt nach dem Recht, Features zu verwalten, denn die Features, die das Theme braucht, werden mit ihm angeschaltet.
-- **Aktivieren** öffnet **Theme aktivieren**: die Dateien des Themes ersetzen die des Arbeitstheme, Farben, Schriften und Größen des Projekts bleiben, und zuvor wird ein Stand gespeichert. Die Antwort listet die Blocks und Stile, die Seiten benutzen und die dem neuen Theme fehlen (die Seiten behalten sie und zeichnen den Standardstil), und die Teile, die ruhen, weil ein Feature fehlt.
-- **Herunterladen** packt ein Theme des eigenen Bestands; **Löschen** entfernt es (nie das Arbeitstheme).
+- **Aktivieren** öffnet **Theme aktivieren**: die Dateien des Themes ersetzen die des Arbeits-Themes, Farben, Schriften und Größen des Projekts bleiben, und vorher wird eine Sicherung angelegt. Die Antwort listet die Blocks und Stile, die Seiten benutzen und die dem neuen Theme fehlen (die Seiten behalten sie und zeigen den Standardstil an), und die Teile, die inaktiv sind, weil ein Feature fehlt.
+- **Herunterladen** packt eines der eigenen Themes; **Löschen** entfernt es (nie das Arbeits-Theme).
 
-## Stände
+## Sicherungen
 
-Vor einer harten Änderung speichert das Feature einen *Stand*: das Arbeitstheme und die Farben, Schriften und Größen des Projekts. Eine Änderung ist hart, wo sie viel ersetzt oder entfernt, was eine Seite nennen kann: ein Theme aktivieren, einen Stand zurückholen, einen Teil aus einem anderen Theme nehmen, einen Teil entfernen und einen Stil, einen Block oder eine Variante entfernen, die eine Seite nennt; die Umstellung ist ebenfalls eine. Ein Token, das CSS oder die Angaben zu ändern, ist keine. Das Bedienfeld **Theme** listet die **Stände**; davon bleiben die jüngsten, so viele, wie die Zeile *Stände, die bleiben* der Grenzen oben sagt. **Wiederherstellen** holt einen Stand zurück, nachdem der gegenwärtige gespeichert ist, im Dialog **Stand wiederherstellen**; das Kästchen **auch Farben, Schriften und Größen von damals** ist nicht angehakt, die Marke des Projekts bleibt also, wie sie ist. **In den Bestand übernehmen** behält das Theme eines Standes für immer.
+Vor Änderungen, die sich nicht einfach zurücknehmen lassen, legt das Feature eine *Sicherung* an: das Arbeits-Theme und die Farben, Schriften und Größen des Projekts. Solche Änderungen sind: ein Theme aktivieren, eine Sicherung wiederherstellen, einen Teil aus einem anderen Theme übernehmen, einen Teil löschen und einen Stil, einen Block oder eine Variante löschen, die Seiten verwenden; die Umstellung ist ebenfalls eine. Ein Token, das CSS oder die Angaben zu ändern, legt keine Sicherung an. Das Panel **Theme** listet die **Sicherungen**; die neuesten davon werden behalten, so viele, wie die Zeile *Sicherungen, die bleiben* der Grenzen oben sagt. **Wiederherstellen** stellt eine Sicherung wieder her, nachdem das aktuelle Theme gesichert ist, im Dialog **Sicherung wiederherstellen**; das Kästchen **Auch Farben, Schriften und Größen wiederherstellen** ist nicht angehakt, Farben, Schriften und Größen des Projekts bleiben also, wie sie sind. **Als eigenes Theme speichern** behält das Theme einer Sicherung dauerhaft.
 
 ## Wenn der Prüfer ein Theme ablehnt
 
-Ein Prüfer, `\Nino\Packages::check()`, hält ein Theme jedes Mal, wenn es gelesen wird, an seine Form: beim Bau des Katalogs (`bin/catalogue.php`, `bin/build.php`), beim Hochladen und beim Aktivieren und für einen Ordner des Arbeitstheme von Hand. Er antwortet mit einem Code und dem Pfad der Datei; seine Sätze sind englisch, und ein Pfad steht vor dem Satz. Der Dialog des Hochladens nennt die Datei und den Code, `bin/catalogue.php` druckt `theme/<key>` und den Pfad vor den Satz, und das Bedienfeld Theme zeigt den Satz für einen Ordner, der kein Theme ist. Die häufigsten:
+Ein Prüfer, `\Nino\Packages::check()`, hält ein Theme jedes Mal, wenn es gelesen wird, an seine Form: beim Bau des Katalogs (`bin/catalogue.php`, `bin/build.php`), beim Hochladen und beim Aktivieren und für einen Ordner des Arbeits-Themes von Hand. Er antwortet mit einem Code und dem Pfad der Datei; seine Sätze sind englisch, und ein Pfad steht vor dem Satz. Der Dialog des Hochladens nennt die Datei und den Code, `bin/catalogue.php` druckt `theme/<key>` und den Pfad vor den Satz, und das Panel Theme zeigt den Satz für einen Ordner, der kein Theme ist. Die häufigsten:
 
 <!-- table: refusals -->
 | Code | Der Prüfer sagt |
@@ -406,7 +406,7 @@ Ein Theme kann die Komponenten eines Features gestalten, wenn das Feature eine G
 - [`blocks/hello-greeting/`](../features/Hello/blocks/hello-greeting/block.json) bringt einen Block aus den Komponenten von Basis und eigenen;
 - [`groups/hello/demo.tpl`](../features/Hello/groups/hello/demo.tpl) ist das Stück einer Seite, das das Theme-Lab zeichnet, um zu zeigen, was die Tokens tun.
 
-Ein Theme fügt dann `parts/hello/part.json` hinzu, mit dem Vertrag `hello@^2.0`, den Werten von `hello.space`, Stilen und einem Standardstil. Ein Teil für eine Gruppe, die das Projekt nicht hat, steht im Bedienfeld Theme unter **Teile ohne Gruppe in diesem Projekt** und tut nichts.
+Ein Theme fügt dann `parts/hello/part.json` hinzu, mit dem Vertrag `hello@^2.0`, den Werten von `hello.space`, Stilen und einem Standardstil. Ein Teil für eine Gruppe, die das Projekt nicht hat, steht im Panel Theme unter **Teile ohne Gruppe in diesem Projekt** und tut nichts.
 
 ## In den Katalog
 

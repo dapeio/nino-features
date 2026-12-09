@@ -917,7 +917,7 @@ const linesOf = function( node ) { return findAll( node, function( inner ) { ret
 	check( 'the words of the cards and of the hint are asked for', [ 'working', 'activate', 'origin/installed', 'version', 'no-theme', 'no-theme/link', 'empty' ].every( function( key ) { return asked.has( '/_admin/theme-catalogue/'+ key ) } ) );
 	check( 'the title of a dialog is a statement without punctuation, as the guide has it', [ 'upload/title', 'delete/title' ].every( function( key ) { return [ 'en', 'de' ].every( function( language ) { return /[?!.:]$/.test( own[language]['/_admin/theme-catalogue/'+ key] ) === false } ) } ) );
 	check( 'no fill is empty in either language', mine('en').every( function( key ) { return own.en[key] !== '' && own.de[key] !== '' } ) );
-	check( 'an installed theme is shown as Catalogue and as Katalog', own.en['/_admin/theme-catalogue/origin/installed'] === 'Catalogue' && own.de['/_admin/theme-catalogue/origin/installed'] === 'Katalog' && own.de['/_admin/theme-catalogue/origin/shipped'] === 'Ausgeliefert' && own.de['/_admin/theme-catalogue/origin/own'] === 'Eigener Bestand' );
+	check( 'an installed theme is shown as Catalogue and as Katalog', own.en['/_admin/theme-catalogue/origin/installed'] === 'Catalogue' && own.de['/_admin/theme-catalogue/origin/installed'] === 'Katalog' && own.de['/_admin/theme-catalogue/origin/shipped'] === 'Ausgeliefert' && own.de['/_admin/theme-catalogue/origin/own'] === 'Eigene Themes' );
 }
 
 done();

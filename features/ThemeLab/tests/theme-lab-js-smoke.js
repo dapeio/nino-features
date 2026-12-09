@@ -415,8 +415,8 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( 'a choice and a colour are lists: the choice shows its default, the words of a colour are those of the brand', inputOf('section/section-title.transform').tagName === 'SELECT' && inputOf('section/section-title.transform').value === 'none' && inputOf('section/section-title.colour').value === 'ink'
 		&& text( w.mount ).indexOf( T('colour/accent') ) !== -1 && text( w.mount ).indexOf( 'Capitals' ) !== -1 );
 	check( 'a field of a number or a length has - and + and Default, each with its name; a list has Default only', buttonOf( 'Less: Size of the title' ) !== undefined && buttonOf( 'More: Size of the title' ) !== undefined && buttonOf( 'Less: Size of the title' ).textContent === '−' && buttonOf( 'More: Size of the title' ).textContent === '+'
-		&& buttonOf( 'Less: Case' ) === undefined && buttonOf( 'Less: Colour' ) === undefined && buttonOf( 'Take the value of Case away: the default applies' ) !== undefined );
-	check( 'Default is for a value that is set: it is off for the token that has none and on for the one that has', buttonOf( 'Take the value of Letter spacing away: the default applies' ).disabled === true && buttonOf( 'Take the value of Size of the title away: the default applies' ).disabled === false );
+		&& buttonOf( 'Less: Case' ) === undefined && buttonOf( 'Less: Colour' ) === undefined && buttonOf( 'Reset Case to the default' ) !== undefined );
+	check( 'Default is for a value that is set: it is off for the token that has none and on for the one that has', buttonOf( 'Reset Letter spacing to the default' ).disabled === true && buttonOf( 'Reset Size of the title to the default' ).disabled === false );
 	check( 'nothing is changed by looking at the fields', model.isDirty() === false && Object.keys( model.state.files ).length === 0 );
 
 	// A press
@@ -433,17 +433,17 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	// Nothing stored: a signed length begins at its default, which is zero
 	buttonOf( 'Less: Letter spacing' ).click();
 	check( 'a field with no value starts from the default: a tracking of 0em goes to -0.05em with -, and the Default of the field is on', inputOf('section/section-title.tracking').value === '-0.05em' && draftOf('section').tokens['section-title.tracking'] === '-0.05em' && draftOf('section').tokens['section-title.size'] === '120%'
-		&& buttonOf( 'Take the value of Letter spacing away: the default applies' ).disabled === false );
+		&& buttonOf( 'Reset Letter spacing to the default' ).disabled === false );
 	buttonOf( 'More: Corner radius' ).click();
 	check( 'a field with a default that is a length starts from 100% of it: + is 105%', inputOf('page/radius').value === '105%' );
 	check( 'the page has no part in the working theme: its part is new, with the contract the list says, in the draft with its tokens only', JSON.stringify( draftOf('page') ) === JSON.stringify( { contract : 'kernel@^2.0', tokens : { radius : '105%' } } ) );
 
 	// Default
-	buttonOf( 'Take the value of Corner radius away: the default applies' ).click();
+	buttonOf( 'Reset Corner radius to the default' ).click();
 	check( 'Default takes the value away: the field is empty, and the part that was new is no change any more', inputOf('page/radius').value === '' && draftOf('page') === null && Object.keys( model.state.files ).join() === 'parts/section/part.json' );
-	buttonOf( 'Take the value of Size of the title away: the default applies' ).click();
+	buttonOf( 'Reset Size of the title to the default' ).click();
 	check( 'Default on a value the working theme has: the token is gone from the draft of the part, the rest of the part is kept', draftOf('section').tokens['section-title.size'] === undefined && draftOf('section').contract === 'basis@^1.0' && draftOf('section').looks['section-wrap'].band.label.en_US === 'Band' );
-	buttonOf( 'Take the value of Letter spacing away: the default applies' ).click();
+	buttonOf( 'Reset Letter spacing to the default' ).click();
 	check( 'a part that lost its last token has no key tokens in the draft, whatever the working part had: the form of a part with none is the form it began with', draftOf('section').tokens === undefined && draftOf('section').contract === 'basis@^1.0' && model.isDirty() === true );
 	inputOf('section/section-title.size').value = '';
 
@@ -489,7 +489,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	settle();
 
 	// What the saved values are the working theme's: a press from here is a change against them
-	buttonOf( 'Take the value of Weight of titles away: the default applies' ).click();
+	buttonOf( 'Reset Weight of titles to the default' ).click();
 	check( 'what was saved is what the draft is held against: Default on a saved value is a change, and the part of the page that was new, with its last token away, is the contract alone: the key tokens is not sent empty', draftOf('page') !== null && draftOf('page').tokens === undefined && JSON.stringify( Object.keys( draftOf('page') ) ) === JSON.stringify( [ 'contract' ] ) );
 	settle();
 	type( inputOf('page/weight-title'), '700' );
@@ -643,7 +643,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const heads = findAll( w.mount, function( n ) { return n.className !== undefined && String( n.className ).indexOf('nino-admin-accordion-button') !== -1 } );
 
 	heads[1].click();
-	buttonOf( 'Take the value of Size of the title away: the default applies' ).click();
+	buttonOf( 'Reset Size of the title to the default' ).click();
 	buttonOf( 'Less: Letter spacing' ).click();
 	check( 'a draft of the section part, made on the part as it was read: the size taken away, the letter spacing set', draftOf('section').tokens['section-title.size'] === undefined && draftOf('section').tokens['section-title.tracking'] === '-0.05em' );
 
@@ -663,7 +663,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( '...and the fields say what the draft says, on the new stamp', inputOf('section/section-title.size').value === '' && inputOf('section/section-title.tracking').value === '-0.05em' && model.state.stamp === 'stamp-9' && model.isDirty() === true );
 
 	// A token the screen took away stays away over the new part
-	buttonOf( 'Take the value of Letter spacing away: the default applies' ).click();
+	buttonOf( 'Reset Letter spacing to the default' ).click();
 	check( 'a token the screen took away is gone from the draft, the one that was not touched is the other hand\'s', draftOf('section').tokens['section-title.tracking'] === undefined && draftOf('section').tokens['section-title.weight'] === '600' );
 }
 
@@ -2091,7 +2091,7 @@ const takeOf = function( w, area ) { return findAll( w.mount, function( n ) { re
 	choose( selectOf( w, 'what' ), 'look:footer-wrap.mine' );
 	w.press( T('take/submit') );
 	w.reply( 'theme-lab/take', 200, { stamp : 'stamp-3', hard : false, state : '', maintenance : null, taken : { group : 'footer', component : 'footer-wrap', look : 'mine', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, part : { group : 'footer', word : 'rests', why : 'feature', have : '', contract : 'nothing@^1.0', dropped : [] }, parts : {}, looks : LOOKS(), uses : USES(), partList : PART_LIST(), mode : { on : false, may : true } } );
-	check( 'the sentence of a look taken into a part that rests says that the part rests', told.length === 2 && told[1] === w.h.ui.format( T('take/taken/look'), 'footer-wrap.mine', 'Stock' )+ ' '+ T('take/rests/feature') && T('take/rests/feature').indexOf( 'The part rests' ) === 0 );
+	check( 'the sentence of a look taken into a part that rests says that the part is inactive', told.length === 2 && told[1] === w.h.ui.format( T('take/taken/look'), 'footer-wrap.mine', 'Stock' )+ ' '+ T('take/rests/feature') && T('take/rests/feature').indexOf( 'The part is inactive' ) === 0 );
 
 	// A refusal after the change began: the mode is told - the screen learns it from the answer - and the theme is read anew
 	takeOf( w, 'parts' ).click();

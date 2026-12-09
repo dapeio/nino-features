@@ -22,8 +22,8 @@ Every theme has one form, and so a folder moves between these places without a c
 | Place | Where | What it is |
 | --- | --- | --- |
 | Working theme | `private/data/theme/current/` | the theme the website shows; the Theme lab writes it, and so can you by hand or with Git |
-| Own stock | `private/data/theme/own/<key>/` | themes that were saved or uploaded |
-| States | `private/data/theme/states/` | the working theme and the project's brand as they were before a hard change |
+| Your themes | `private/data/theme/own/<key>/` | themes that were saved or uploaded |
+| Theme backups | `private/data/theme/states/` | the working theme and the project's colours, fonts and sizes as they were before a change that is hard to undo |
 | Catalogue | `private/packages/themes/<key>/` | themes installed from the catalogue; nobody changes them |
 | Shipped | `features/Theme/install/data/theme/start/` | the theme Nino, delivered with the feature `theme` |
 | Theme file | `<key>-<version>.tar.gz` | the folder, packed |
@@ -78,7 +78,7 @@ sandstone/
     text/en_US.json
 ```
 
-`preview.webp` is a picture and not shown here; the Theme lab makes it from a screenshot (see [Details, picture, version](#details-picture-version)). Every other file is below, and each block names the file it is: write each one to the path in its marker and the folder is a theme the checker of the kernel takes.
+`preview.webp` is a picture and not shown here; the Theme lab makes it from a screenshot (see [Details, image, version](#details-image-version)). Every other file is below, and each block names the file it is: write each one to the path in its marker and the folder is a theme the checker of the kernel takes.
 
 <!-- file: theme.json -->
 ```json
@@ -231,7 +231,7 @@ A key, a group, a component, a look and a block are slugs of lower case letters,
 | texts of a block | `Blocks::MAX_TEXTS` | 60 |
 | picture slots of a block | `Blocks::MAX_IMAGES` | 8 |
 | variants of a block | `Blocks::MAX_VARIANTS` | 8 |
-| states that stay | `States::KEEP` | 10 |
+| theme backups that stay | `States::KEEP` | 10 |
 | bytes of a picture of a slot | `Blocks::MAX_PICTURE` | 524288 |
 
 The keys a file may carry:
@@ -341,36 +341,36 @@ A block of the working theme whose key is the key of a block of a feature hides 
 Open **Theme lab** in the rail of the workbench; the feature `theme-lab` must be on, and so must the features it asks for. The lab works on the working theme: a preview of the website stands beside the areas **Tokens**, **Looks**, **Parts**, **Blocks**, **Theme CSS** and **Details**. Changes are held as a draft until you press **Save** in the bar below; the bar says **Unsaved changes** until then and **Saved.** after it. Saving writes the files of the working theme and builds the stylesheet.
 
 1. **Tokens**: the page comes first, then each group of components with its tokens. Type a value in the field of a token (`150%`, `5rem`), or step it with the buttons; **Default** takes the value away. A token that a look or the CSS of the theme sets where it is used shows **set by the CSS**.
-2. **Looks**: choose the group, and at the component press **New look**. The dialog asks for a **Word** (`band`), a **Label** in each language, a **Ground** - the grounds of the component, or **no ground** - and the **CSS**; **Make look** adds it to the draft. **Standard look** chooses the look the component takes where a page names none; **regular (the built-in look)** is the plain one.
+2. **Looks**: choose the group, and at the component press **New look**. The dialog asks for a **Word** (`band`), a **Label** in each language, a **Background** - the backgrounds of the component, or **no background** - and the **CSS**; **Create look** adds it to the draft. **Default look** chooses the look the component takes where a page names none; **regular (the built-in look)** is the plain one.
 3. **Parts** shows where the part of each group comes from and its CSS, and takes a part from another theme. **Theme CSS** is `theme.css`.
-4. **Blocks**: **Make block** makes one; **Variants** lists its forms, and **Make variant** adds one with a template of its own. A block is written to the saved theme, so save or discard the draft first.
+4. **Blocks**: **Create block** creates one; **Variants** lists its forms, and **Create variant** adds one with a template of its own. A block is written to the saved theme, so save or discard the draft first.
 
-### Details, picture, version
+### Details, image, version
 
-**Details** holds **Name**, **Description**, **Version**, **Licence** and **Picture**. Name and version can change; the key of the working theme stays what it was, and the file you download is called `<key>-<version>.tar.gz`. **Choose screenshot** makes a WebP picture of a screenshot (PNG, JPEG or WebP) for the list of themes and saves it at once; **Make picture from the preview** makes the picture in the browser from the page the preview shows, 1280 by 800 pixels, and shows it first: it is saved only when you choose **Save picture**, and the button waits while a draft stands. The proposal for the brand is in the same area: **Take over the colours and fonts of the project** mixes the values the project has set into it, and **Remove the proposal** clears it. Nothing reads these values from the project by itself.
+**Details** holds **Name**, **Description**, **Version**, **Licence** and **Image**. Name and version can change; the key of the working theme stays what it was, and the file you download is called `<key>-<version>.tar.gz`. **Choose screenshot** makes a WebP image of a screenshot (PNG, JPEG or WebP) for the list of themes and saves it at once; **Create image from preview** creates the image in the browser from the page the preview shows, 1280 by 800 pixels, and shows it first: it is saved only when you choose **Save image**, and the button waits while a draft stands. The suggestion for the brand is in the same area: **Use the project's colours and fonts** mixes the values the project has set into it, and **Remove suggestion** clears it. Nothing reads these values from the project by itself.
 
 ### Save as theme, download
 
-**Save as theme** (in the head of the lab) keeps the working theme as a theme of its own: the dialog asks for the **Name of the theme**, makes the key from it, and copies all parts, looks and blocks to the own stock. If the key is taken you replace that theme or give another name. The working theme stays as it is. **Download as file** packs the working theme as `<key>-<version>.tar.gz`; the same packed folder, byte for byte, comes from the same files. Save the draft first: the copy and the file are made from the saved theme.
+**Save as theme** (in the head of the lab) saves the working theme as a theme of its own: the dialog asks for the **Name of the theme**, makes the key from it, and copies all parts, looks and blocks to your themes. If the key is taken you replace that theme or give another name. The working theme stays as it is. **Download as file** packs the working theme as `<key>-<version>.tar.gz`; the same packed folder, byte for byte, comes from the same files. Save the draft first: the copy and the file are made from the saved theme.
 
 ## Starting a website with a theme
 
 *A new website.* In the setup wizard choose the application `website` (the catalogue must be reachable). Its install unit places the header, the footer, the home page, the contact page and the 404 page in the components of Basis, and makes the theme Nino the working theme, because the project has no page yet. The application lists `theme-catalogue` and not `theme-lab`; switch on the feature `theme-lab` in the Features panel to work on the theme.
 
-*A website that exists.* The panel **Theme** says **This website is not a theme website yet.** and offers **Convert this website**. The dialog **Convert website** says what it does: it makes a backup of the whole project first (where that cannot be made, nothing changes), puts a copy of the templates it replaces (header, footer, home page, contact page and 404 page, each where the website has one) and of `style.css` in `private/data/theme/before/`, puts the templates of Theme in their place, starts `style.css` empty and makes Nino the working theme. Your words and pictures and every other page stay. It is done once; the backup is the way back. **Maintenance mode for the website meanwhile** is ticked by default.
+*A website that exists.* The panel **Theme** says **This website doesn't use a theme yet.** and offers **Convert this website**. The dialog **Convert website** says what it does: it makes a backup of the whole project first (where that cannot be made, nothing changes), puts a copy of the templates it replaces (header, footer, home page, contact page and 404 page, each where the website has one) and of `style.css` in `private/data/theme/before/`, puts the templates of Theme in their place, starts `style.css` empty and makes Nino the working theme. Your words and pictures and every other page stay. It is done once; the backup is the way back. **Turn on maintenance mode meanwhile** is ticked by default.
 
 ## Theme catalogue: upload, activate, download
 
-The panel **Theme catalogue** lists the themes as cards, each with its origin - **Shipped**, **Catalogue** or **Own stock** - and **In use** on the working theme.
+The panel **Theme catalogue** lists the themes as cards, each with its origin - **Shipped**, **Catalogue** or **Your themes** - and **In use** on the working theme.
 
-- **Upload theme** takes a theme file (`.tar.gz`). The dialog **Keep theme** shows what is in it - name, key, version, licence, the numbers of files, parts, looks and blocks - before anything is kept. If the key is in the own stock, choose **Replace** or **Keep both**; if the key belongs to a shipped or installed theme, the file is kept under another key. A file that is no theme is refused with the file and the code of the checker.
+- **Upload theme** takes a theme file (`.tar.gz`). The dialog **Save theme** shows what is in it - name, key, version, licence, the numbers of files, parts, looks and blocks - before anything is saved. If the key is in your themes, choose **Replace** or **Keep both**; if the key belongs to a shipped or installed theme, the file is saved under another key. A file that is no theme is refused with the file and the code of the checker.
 - **From the catalogue** reads the themes the catalogue offers and **Install** puts one into `private/packages/themes/`; it asks for the right to manage features, because the features the theme needs are switched on with it.
-- **Activate** opens **Activate theme**: the files of the theme replace those of the working theme, the colours, fonts and sizes of the project stay, and a state is saved first. The answer lists the blocks and looks that pages use and the new theme lacks (pages keep them and draw the standard look) and the parts that rest because a feature is missing.
-- **Download** packs a theme of the own stock; **Delete** removes it (never the working theme).
+- **Activate** opens **Activate theme**: the files of the theme replace those of the working theme, the colours, fonts and sizes of the project stay, and a theme backup is made first. The answer lists the blocks and looks that pages use and the new theme lacks (pages keep them and show the default look) and the parts that are inactive because a feature is missing.
+- **Download** packs one of your themes; **Delete** removes it (never the working theme).
 
-## States
+## Theme backups
 
-Before a hard change the feature saves a *state*: the working theme and the project's colours, fonts and sizes. A change is hard where it replaces much or removes what a page may name: activating a theme, restoring a state, taking a part from another theme, removing a part, and removing a look, a block or a variant that a page names; the conversion is one as well. Changing a token, the CSS or the details is not. The panel **Theme** lists the **States**; the youngest of them stay, as many as the row *states that stay* of the limits above says. **Restore** puts a state back after saving the present one, in the dialog **Restore state**; the box **Colours, fonts and sizes of that time too** is not ticked, so the project's brand stays as it is. **Keep in own themes** keeps the theme of a state for good.
+Before a change that is hard to undo, the feature makes a *theme backup*: the working theme and the project's colours, fonts and sizes. These changes are activating a theme, restoring a theme backup, copying a part from another theme, deleting a part, and deleting a look, a block or a variant that pages use; the conversion is one as well. Changing a token, the CSS or the details makes no theme backup. The panel **Theme** lists the **Theme backups**; the most recent of them are kept, as many as the row *theme backups that stay* of the limits above says. **Restore** brings a theme backup back after backing up the current theme, in the dialog **Restore theme backup**; the box **Also restore colours, fonts and sizes** is not ticked, so the project's colours, fonts and sizes stay as they are. **Save to your themes** keeps the theme of a theme backup for good.
 
 ## When the checker refuses a theme
 
@@ -406,7 +406,7 @@ A theme can style the components of a feature when the feature brings a group. T
 - [`blocks/hello-greeting/`](../features/Hello/blocks/hello-greeting/block.json) brings a block made of the components of Basis and its own;
 - [`groups/hello/demo.tpl`](../features/Hello/groups/hello/demo.tpl) is the piece of a page the Theme lab draws to show what the tokens do.
 
-A theme then adds `parts/hello/part.json` with the contract `hello@^2.0`, the values of `hello.space`, looks and a standard look. A part for a group the project does not have is listed in the Theme panel under **Parts without a group in this project** and does nothing.
+A theme then adds `parts/hello/part.json` with the contract `hello@^2.0`, the values of `hello.space`, looks and a default look. A part for a group the project does not have is listed in the Theme panel under **Parts without a group in this project** and does nothing.
 
 ## Into the catalogue
 

@@ -498,7 +498,7 @@ check( 'the guide holds the example theme in file blocks that name their files -
 
 // The detector: a heading dropped, a byte of a file block changed, a block added, a row added to a table
 $doctored = [
-	'a heading of another level'		=> str_replace( "\n## States\n", "\n### States\n", $english ),
+	'a heading of another level'		=> str_replace( "\n## Theme backups\n", "\n### Theme backups\n", $english ),
 	'a changed byte in a file block'	=> str_replace( '"version": "1.0.0"', '"version": "1.0.1"', $english ),
 	'one block more'								=> $english. "\n```sh\nls\n```\n",
 	'a row more in a table'					=> str_replace( "| `basis` | - |", "| `basis` | - |\n| `row` | - |", $english ),

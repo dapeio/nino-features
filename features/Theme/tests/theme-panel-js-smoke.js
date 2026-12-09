@@ -609,7 +609,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	laid.answer( 200, bare( OFFER ) );
 	laid.answer( 200, copy( STATES() ) );
 	check( 'a conversion that stopped at a file of the project says which file could not be written, and not that nothing was changed', text( laid.mount ).indexOf( laid.h.ui.format( words.en['/_admin/error/theme_convert_stopped'], laid.h.ui.format( words.en['/_admin/error/theme_laid_stopped'], 'templates/frame-footer.tpl' ), '2023-11-14-221500-manual' ) ) !== -1
-		&& text( laid.mount ).indexOf( 'templates/frame-footer.tpl could not be written' ) !== -1 && text( laid.mount ).indexOf( 'Nothing was changed' ) === -1 );
+		&& text( laid.mount ).indexOf( 'templates/frame-footer.tpl couldn\'t be written' ) !== -1 && text( laid.mount ).indexOf( 'Nothing was changed' ) === -1 );
 
 	const laidDe = open( OFFER );
 
@@ -619,7 +619,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	laidDe.answer( 500, { code : 'theme_convert_stopped', error : 'the conversion stopped: the file of the project cannot be written', params : [ 'laid', '2023-11-14-221500-manual', 'templates/frame-footer.tpl' ] } );
 	laidDe.answer( 200, bare( OFFER ) );
 	laidDe.answer( 200, copy( STATES() ) );
-	check( '...in German the same: the file is named and "Nichts wurde geändert" is not said', text( laidDe.mount ).indexOf( 'Die Datei templates/frame-footer.tpl ließ sich nicht schreiben.' ) !== -1 && text( laidDe.mount ).indexOf( 'Nichts wurde geändert' ) === -1 );
+	check( '...in German the same: the file is named and "Es wurde nichts geändert" is not said', text( laidDe.mount ).indexOf( 'Die Datei templates/frame-footer.tpl konnte nicht geschrieben werden.' ) !== -1 && text( laidDe.mount ).indexOf( 'Es wurde nichts geändert' ) === -1 );
 
 	// A refusal after the backup names the backup
 	const busy = open( OFFER );
@@ -692,7 +692,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	check( '...each with its own words', text( reasons.mount ).indexOf( 'linkdir (' + T('converted/why/link') + ')' ) !== -1 && text( reasons.mount ).indexOf( 'Upper (' + T('converted/why/key') + ')' ) !== -1 );
 }
 
-check( 'the words of an unfinished folder name the ways out: an activation and putting a state back, in both languages', /state back/.test( words.en['/_admin/theme/why/unfinished'] ) === true && /Wiederherstellen/.test( words.de['/_admin/theme/why/unfinished'] ) === true );
+check( 'the words of an unfinished folder name the ways out: an activation and restoring a theme backup, in both languages', /restore a theme backup/.test( words.en['/_admin/theme/why/unfinished'] ) === true && /Sicherung wieder her/.test( words.de['/_admin/theme/why/unfinished'] ) === true );
 
 // --- H. what the panel offers the catalogue of themes -------------------------------------------------------------------------
 

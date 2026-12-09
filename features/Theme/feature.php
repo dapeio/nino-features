@@ -4,40 +4,40 @@ return [
 	'key'					=> 'theme',
 	'name'				=> [ 'en_US' => 'Theme', 'de_DE' => 'Theme' ],
 	'description'	=> [
-		'en_US' => 'Theme holds the working theme of a project: a folder of parts, looks, blocks and a stylesheet in the one form every theme has. It builds the stylesheet the website reads and the list of looks the components are drawn with from that folder, and swaps both in whole. A theme of the project, an installed one or the one delivered with the feature can be taken as the working theme. A new website that is made from the components of Basis starts with the start page, the contact page and the 404 page, and with the theme Nino as its working theme.',
-		'de_DE' => 'Theme hält das Arbeits-Theme eines Projekts: einen Ordner mit Teilen, Stilen, Blocks und einem Stylesheet in der einen Form, die jedes Theme hat. Aus diesem Ordner baut es das Stylesheet, das die Website liest, und die Liste der Stile, mit denen die Komponenten gezeichnet werden, und tauscht beides als Ganzes aus. Ein eigenes, ein installiertes oder das mit dem Feature gelieferte Theme lässt sich als Arbeits-Theme übernehmen. Eine neue Website, die aus den Komponenten von Basis gebaut wird, beginnt mit Startseite, Kontaktseite und 404-Seite und mit dem Theme Nino als Arbeits-Theme.',
+		'en_US' => 'Theme manages the working theme of a project: a folder with parts, looks, blocks and a stylesheet, in the form every theme has. From this folder it builds the stylesheet of the website and the list of looks the components use, and replaces both as a whole. Your own themes, installed themes or the theme that comes with the feature can become the working theme. A new website built from the components of Basis starts with a start page, a contact page and a 404 page, and with the theme Nino as its working theme.',
+		'de_DE' => 'Theme verwaltet das Arbeits-Theme eines Projekts: einen Ordner mit Teilen, Stilen, Blocks und einem Stylesheet, in der Form, die jedes Theme hat. Aus diesem Ordner erstellt es das Stylesheet der Website und die Liste der Stile, die die Komponenten verwenden, und ersetzt beides als Ganzes. Eigene Themes, installierte Themes oder das mit dem Feature gelieferte Theme können zum Arbeits-Theme werden. Eine neue Website aus den Komponenten von Basis beginnt mit Startseite, Kontaktseite und 404-Seite und mit dem Theme Nino als Arbeits-Theme.',
 	],
 	// All six sections, the empty ones too
 	'manual'			=> [
 		'shortcodes' => [],
 		'markup' => [
 			'private/data/theme/current/' => [
-				'en_US' => 'The working theme as a folder of files - theme.json, theme.css, parts, looks, blocks - written file by file; a file the form of a theme does not name is left where it is.',
-				'de_DE' => 'Das Arbeits-Theme als Ordner von Dateien - theme.json, theme.css, Teile, Stile, Blocks - Datei für Datei geschrieben; eine Datei, die die Form eines Themes nicht nennt, bleibt, wo sie ist.',
+				'en_US' => 'The working theme as a folder of files - theme.json, theme.css, parts, looks, blocks - written file by file; files that aren\'t part of the form of a theme stay where they are.',
+				'de_DE' => 'Das Arbeits-Theme als Ordner mit Dateien - theme.json, theme.css, Teile, Stile, Blocks -, Datei für Datei geschrieben; Dateien, die nicht zur Form eines Themes gehören, bleiben, wo sie sind.',
 			],
 			'private/assets/theme.css' => [
-				'en_US' => 'The stylesheet built from the folder: the tokens the theme sets, the css of its parts and looks and its own css, with a head that names the checksum of what follows.',
-				'de_DE' => 'Das aus dem Ordner gebaute Stylesheet: die Tokens, die das Theme setzt, das CSS seiner Teile und Stile und sein eigenes CSS, mit einem Kopf, der die Prüfsumme des Folgenden nennt.',
+				'en_US' => 'The stylesheet built from the folder: the tokens the theme sets, the CSS of its parts and looks and its own CSS, with a header that contains the checksum of the rest.',
+				'de_DE' => 'Das aus dem Ordner erstellte Stylesheet: die Tokens, die das Theme setzt, das CSS seiner Teile und Stile und sein eigenes CSS, mit einem Kopf, der die Prüfsumme des Rests enthält.',
 			],
 			'private/data/theme/live/looks.php' => [
-				'en_US' => 'The looks the theme adds to each component, with their labels and the look drawn where a page names none; the components are drawn from this file and never from the folder.',
-				'de_DE' => 'Die Stile, die das Theme je Komponente dazutut, mit Beschriftungen und dem Stil, der gilt, wo eine Seite keinen nennt; die Komponenten werden nach dieser Datei gezeichnet, nie nach dem Ordner.',
+				'en_US' => 'The looks the theme adds to each component, with their labels and the default look for calls that specify none; the components read this file, never the folder.',
+				'de_DE' => 'Die Stile, die das Theme jeder Komponente hinzufügt, mit ihren Bezeichnungen und dem Standardstil für Aufrufe ohne Stil; die Komponenten lesen diese Datei, nie den Ordner.',
 			],
 			'private/data/theme/live/report.php' => [
-				'en_US' => 'What the last build did: when and for which stamp, the file that is no theme, parts that rest or were passed over, values that were left out and the stylesheet that was changed by hand.',
-				'de_DE' => 'Was der letzte Bau getan hat: wann und für welchen Stempel, die Datei, die kein Theme ist, Teile, die ruhen oder übergangen wurden, ausgelassene Werte und ein von Hand geändertes Stylesheet.',
+				'en_US' => 'What the last build did: when and for which stamp, the file that isn\'t a theme, parts that are inactive or were skipped, values that were left out and a stylesheet that was changed by hand.',
+				'de_DE' => 'Was der letzte Build ergeben hat: wann, für welchen Stempel, die Datei, die kein Theme ist, inaktive oder übersprungene Teile, ausgelassene Werte und ein von Hand geändertes Stylesheet.',
 			],
 			'private/data/theme/own/<key>/' => [
-				'en_US' => 'A theme of the project that is kept beside the working theme, in the same form; it is a source a theme can be taken from.',
-				'de_DE' => 'Ein Theme des Projekts, das neben dem Arbeits-Theme aufbewahrt wird, in derselben Form; es ist eine Quelle, aus der ein Theme übernommen werden kann.',
+				'en_US' => 'One of your themes, saved beside the working theme in the same form; it can become the working theme.',
+				'de_DE' => 'Ein eigenes Theme, neben dem Arbeits-Theme in derselben Form gespeichert; es kann zum Arbeits-Theme werden.',
 			],
 			'private/data/theme/states/<time>-<n>/' => [
-				'en_US' => 'A state saved before every hard change: the working theme as it was, the values of Design and a note of when, for what and by whom; the ten youngest stay, more after a change that failed.',
-				'de_DE' => 'Ein Stand vor jeder harten Änderung: das Arbeits-Theme, wie es war, die Werte von Design und ein Vermerk, wann, wofür und von wem; die zehn jüngsten bleiben, nach einer gescheiterten Änderung mehr.',
+				'en_US' => 'A theme backup made before every change that is hard to undo: the working theme, the Design values and a note of when, why and by whom; the ten most recent are kept, more after a failed change.',
+				'de_DE' => 'Eine Sicherung vor jeder Änderung, die sich nicht einfach zurücknehmen lässt: das Arbeits-Theme, die Werte von Design und wann, wofür und von wem; die zehn neuesten bleiben, nach einem Fehler mehr.',
 			],
 			'private/data/theme/before/' => [
-				'en_US' => 'What the conversion of a website of the setup wizard replaced: its templates and its style.css, as they were.',
-				'de_DE' => 'Was der Umstieg einer Website aus dem Assistenten ersetzt hat: ihre Vorlagen und ihre style.css, wie sie waren.',
+				'en_US' => 'What converting a website from the setup wizard replaced: its templates and its style.css, as they were.',
+				'de_DE' => 'Was die Umstellung einer Website aus dem Einrichtungsassistenten ersetzt hat: ihre Vorlagen und ihre style.css, wie sie waren.',
 			],
 		],
 		'routes' => [
@@ -56,34 +56,34 @@ return [
 		],
 		'panel' => [
 			'Theme' => [
-				'en_US' => 'The working theme and its states (put back, keep, delete), the conversion of a wizard website after a backup, the end of the maintenance mode; behind /_admin/theme/manage, which no role has by itself.',
-				'de_DE' => 'Arbeits-Theme und Stände (wiederherstellen, übernehmen, löschen), Umstieg einer Assistenten-Website nach Backup, Ende des Wartungsmodus; hinter /_admin/theme/manage, das keine Rolle von sich aus hat.',
+				'en_US' => 'The working theme and its theme backups (restore, save to your themes, delete), converting a setup wizard website after a backup, ending maintenance mode; needs /_admin/theme/manage.',
+				'de_DE' => 'Arbeits-Theme und Sicherungen (wiederherstellen, als eigenes Theme speichern, löschen), Umstellung einer Website aus dem Assistenten nach Backup, Ende des Wartungsmodus; braucht /_admin/theme/manage.',
 			],
 		],
 		'callbacks' => [
 			'/nino/components/looks' => [
-				'en_US' => 'Adds the looks of the working theme to the components, with their labels, and chooses the look drawn where a page names none; answered from the built file alone.',
-				'de_DE' => 'Fügt den Komponenten die Stile des Arbeits-Themes mit ihren Beschriftungen hinzu und wählt den Stil, der gilt, wo eine Seite keinen nennt; beantwortet allein aus der gebauten Datei.',
+				'en_US' => 'Adds the looks of the working theme to the components, with their labels, and sets the default look for calls that specify none; reads only the built file.',
+				'de_DE' => 'Fügt den Komponenten die Stile des Arbeits-Themes mit ihren Bezeichnungen hinzu und legt den Standardstil für Aufrufe ohne Stil fest; liest nur die erstellte Datei.',
 			],
 			'/nino/blocks' => [
-				'en_US' => 'Names the folder of the blocks of the working theme as a folder of blocks of the project, so that one of its blocks wins against a block of a feature of the same key.',
-				'de_DE' => 'Nennt den Ordner der Blocks des Arbeits-Themes als Ordner von Blocks des Projekts, sodass einer seiner Blocks gegen einen Block eines Features mit demselben Schlüssel gewinnt.',
+				'en_US' => 'Adds the block folder of the working theme as a block folder of the project, so its blocks take precedence over blocks of a feature with the same key.',
+				'de_DE' => 'Meldet den Blocks-Ordner des Arbeits-Themes als Blocks-Ordner des Projekts an, sodass seine Blocks Vorrang vor Blocks eines Features mit demselben Schlüssel haben.',
 			],
 			'/design/suggestion' => [
 				'en_US' => 'Answers with the brand of the theme.json of the working theme, as a suggestion for the values of the brand that the project has not set.',
 				'de_DE' => 'Antwortet mit der Marke aus der theme.json des Arbeits-Themes, als Vorschlag für die Werte der Marke, die das Projekt nicht gesetzt hat.',
 			],
 			'/design/roles' => [
-				'en_US' => 'Answers second where the built stylesheet of the working theme reads the second colour or a block of it draws a component of the tone secondary, so that Design offers that colour.',
-				'de_DE' => 'Antwortet second, wo das gebaute Stylesheet des Arbeits-Themes die zweite Farbe liest oder ein Block davon eine Komponente im Ton secondary zeichnet, damit Design diese Farbe anbietet.',
+				'en_US' => 'Answers second where the built stylesheet of the working theme uses the second colour or one of its blocks shows a component in the tone secondary, so that Design offers that colour.',
+				'de_DE' => 'Antwortet second, wo das erstellte Stylesheet des Arbeits-Themes die zweite Farbe verwendet oder ein Block davon eine Komponente im Ton secondary anzeigt, damit Design diese Farbe anbietet.',
 			],
 			'/theme/uses' => [
-				'en_US' => 'Asked after an activation and by the lab: an answerer gives the blocks, variants and looks that pages name and the calls with no look, each with how many; the report names what the new theme lacks.',
-				'de_DE' => 'Wird nach einer Aktivierung und vom Lab gefragt: Ein Antwortender gibt Blocks, Varianten und Stile, die Seiten nennen, und Aufrufe ohne Stil, je mit der Zahl; der Bericht nennt, was dem Theme fehlt.',
+				'en_US' => 'Asked after activating a theme and by the lab: returns the blocks, variants and looks that pages use and the calls without a look, each with a count; the report lists what the new theme lacks.',
+				'de_DE' => 'Wird nach dem Aktivieren eines Themes und vom Lab gefragt: liefert Blocks, Varianten und Stile, die Seiten verwenden, und Aufrufe ohne Stil, je mit Anzahl; der Bericht listet, was dem Theme fehlt.',
 			],
 			'/nino/http/request' => [
-				'en_US' => 'Builds the output for a signed-in account in the workbench where the folder changed, and once for a visitor where the output is missing; draws a page with the draft of a preview.',
-				'de_DE' => 'Baut die Ausgabe für ein angemeldetes Konto in der Werkstatt, wo der Ordner sich änderte, und einmal für einen Besucher, wo die Ausgabe fehlt; zeichnet eine Seite mit dem Entwurf einer Vorschau.',
+				'en_US' => 'Builds the output for a signed-in account in the workbench when the folder has changed, and once for a visitor when the output is missing; shows a page with the draft of a preview.',
+				'de_DE' => 'Erstellt die Ausgabe für ein angemeldetes Konto in der Werkbank, wenn sich der Ordner geändert hat, und einmal für Besucher, wenn sie fehlt; zeigt eine Seite mit dem Entwurf einer Vorschau an.',
 			],
 			'/nino/shortcodes/assets/output/css' => [
 				'en_US' => 'Answers the link to /.cache/style.css of a request with a draft with the bundle built in memory; a link to another bundle and the draft of another feature stay as they are.',
@@ -97,15 +97,15 @@ return [
 			],
 			'templates/frame-header.tpl' => [
 				'en_US' => 'The header of every page: the logo or the name, the main menu and a button in header-actions, which the token display of Basis shows or hides (a header of rows is changed by hand or in the Builder).',
-				'de_DE' => 'Der Kopf jeder Seite: das Logo oder der Name, das Hauptmenü und ein Button in header-actions, das der Token display von Basis zeigt oder verbirgt (ein Kopf aus Zeilen: von Hand oder im Builder).',
+				'de_DE' => 'Der Kopfbereich jeder Seite: Logo oder Name, Hauptmenü und ein Button in header-actions, den der Token display von Basis ein- oder ausblendet (ein Kopfbereich aus Zeilen: von Hand oder im Builder).',
 			],
 			'templates/frame-footer.tpl' => [
 				'en_US' => 'The footer of every page: the logo, the description of the company, the footer menu and the legal pages.',
-				'de_DE' => 'Der Fuß jeder Seite: das Logo, die Beschreibung des Unternehmens, das Fußmenü und die Rechtsseiten.',
+				'de_DE' => 'Der Fußbereich jeder Seite: das Logo, die Beschreibung des Unternehmens, das Fußmenü und die Rechtsseiten.',
 			],
 			'templates/page-home.tpl' => [
-				'en_US' => 'The start page, a title area with a picture and three cards.',
-				'de_DE' => 'Die Startseite, ein Titelbereich mit Bild und drei Karten.',
+				'en_US' => 'The start page: a title area with an image and three cards.',
+				'de_DE' => 'Die Startseite: ein Titelbereich mit Bild und drei Karten.',
 			],
 			'templates/page-contact.tpl' => [
 				'en_US' => 'The contact page, the address of the company beside the contact form.',
@@ -116,16 +116,16 @@ return [
 				'de_DE' => 'Die Seite für eine Adresse, die es nicht gibt, mit einem Button zur Startseite.',
 			],
 			'images/template/page-home/hero/background.svg' => [
-				'en_US' => 'The placeholder picture of the title area, in the picture place of the start page that the Images panel replaces.',
-				'de_DE' => 'Das Platzhalter-Bild des Titelbereichs, im Bildplatz der Startseite, den das Panel Bilder ersetzt.',
+				'en_US' => 'The placeholder image of the title area, in the image slot of the start page that you replace in the Images panel.',
+				'de_DE' => 'Das Platzhalterbild des Titelbereichs, im Bildplatz der Startseite, den Du im Panel Bilder ersetzt.',
 			],
 			'text/<locale>.php' => [
 				'en_US' => 'The words of the pages and the name, title and description of each page, in English and German.',
 				'de_DE' => 'Die Wörter der Seiten und Name, Titel und Beschreibung jeder Seite, auf Deutsch und Englisch.',
 			],
 			'data/theme/start/' => [
-				'en_US' => 'The theme Nino as a delivery that Theme makes the working theme of a new website where there is none, and removes where there is one.',
-				'de_DE' => 'Das Theme Nino als Lieferung, die Theme zum Arbeits-Theme einer neuen Website macht, wo es keines gibt, und entfernt, wo es eines gibt.',
+				'en_US' => 'The theme Nino as delivered, which Theme makes the working theme of a new website that has none, and removes where there is one.',
+				'de_DE' => 'Das Theme Nino in der gelieferten Form, die Theme zum Arbeits-Theme einer neuen Website ohne Theme macht und entfernt, wo es eines gibt.',
 			],
 		],
 	],
