@@ -17,6 +17,8 @@
  *														G. every key a screen asked for was a fill of both languages, and no screen wrote markup
  *														H. the second colour: drawn where nobody says which roles are painted, an answer names it or the project has a value, and left out - with
  *														   its pair, the count and the verdict - where not; it follows the first colour where it is not set
+ *														I. one section of the panel is open at a time; the chip of a value stands in the line of its label, and the row under the
+ *														   control, which holds the way back, is there only where the value is the project's own
  *
  *														The helpers - check(), done(), findAll(), fire(), element() and load() - are those of tests/harness.js of the checkout, three
  *														levels up or the one NINO_ROOT names. design-smoke.php runs this where node is on the path.
@@ -179,13 +181,14 @@ const said = function( node ) { return node.textContent+ findAll( node, function
 const stepOf = function( strip, label ) { return findAll( strip, function( node ) { return node.tagName === 'BUTTON' && said( node ).indexOf( label ) === 0 } )[0] };
 const choose = function( w, key, label ) { fire( stepOf( stripOf( w, key ), label ), 'click' ) };
 
-// The row of a value: its chip, and its Reset
+// The row of a value: its chip - in the line of its label - and its Reset
 const rowOf = function( w, key ) {
 
 	const reset = byId( w.mount, 'design-reset-'+ key );
 	const origin = reset.parentNode;
+	const chip = findAll( origin.parentNode, function( node ) { return String( node.className ).split(' ').indexOf('nino-admin-badge') !== -1 } )[0];
 
-	return { reset : reset, chip : origin.children[0], origin : origin };
+	return { reset : reset, chip : chip, origin : origin, field : origin.parentNode };
 };
 
 const draft = function( w ) { return w.requests.filter( function( request ) { return request.action === 'design/preview' } ).pop() };
@@ -349,7 +352,7 @@ const wanted = new Set();
 	const select = byId( gone.mount, 'design-font-title' );
 
 	check( 'B. a font whose folder is gone stays the value, with a word that it is not there and a note that the system font is drawn for it', select.value === 'lost' && findAll( select, function( node ) { return node.textContent === W('msg/font-gone').replace( '%s', 'lost' ) } ).length === 1
-		&& byId( gone.mount, 'design-font-title-gone' ) !== null && select.getAttribute('aria-describedby') === 'design-font-title-gone' );
+		&& byId( gone.mount, 'design-font-title-gone' ) !== null && select.getAttribute('aria-describedby') === 'design-font-title-gone nino-admin-note-design-chip-font-title' );
 }
 
 // --- C. a value ----------------------------------------------------------------------------------------------------------
@@ -728,6 +731,60 @@ const wanted = new Set();
 
 	check( 'H. a first colour that is suggested counts as set: the second follows it - and a second colour that is suggested is the suggestion', colour2( suggested ).value === '#4d1315' && rowOf( suggested, 'color-2' ).chip.textContent === W('chip/standard')
 		&& colour2( both ).value === '#00aa00' && rowOf( both, 'color-2' ).chip.textContent === W('chip/suggested') );
+}
+
+// --- I. one section is open at a time, and the chip stands in the line of the label ---------------------------------------------
+
+{
+	const w = world();
+
+	w.open();
+
+	const expanded = function() {
+		return findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && String( node.className ).indexOf('nino-admin-accordion-button') === 0 && node.getAttribute('aria-expanded') === 'true' } );
+	};
+	const heads = findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && String( node.className ).indexOf('nino-admin-accordion-button') === 0 } );
+
+	// The helper opens every section one after the other, as a person does: what is open at the end is the last one
+	check( 'I. the sections that are opened one after the other leave one open - the last', heads.length === 5 && expanded().length === 1 && expanded()[0] === heads[4] );
+	fire( heads[1], 'click' );
+	check( 'I. opening a section closes the one that was open', expanded().length === 1 && expanded()[0] === heads[1] );
+	fire( heads[1], 'click' );
+	check( 'I. a press on the open section closes it, so that none is open', expanded().length === 0 );
+	fire( heads[0], 'click' );
+	check( 'I. ...and the next opens alone', expanded().length === 1 && expanded()[0] === heads[0] );
+
+	// The chip of a value is the first thing in the line of its label - the words of the label of a colour and of a font, the head of a choice - and not in the row
+	// under the control, where the way back stands alone
+	const field = function( key ) { return rowOf( w, key ).field };
+
+	[ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'size', 'text', 'space' ].forEach( function( key ) {
+
+		const row = rowOf( w, key );
+		const line = row.chip.parentNode;
+
+		check( 'I. the chip of "'+ key+ '" is the first in the line of its label, and the way back is alone under the control', line.classList.contains('design-labelrow') === true && line.children[0] === row.chip
+			&& row.origin.children.length === 1 && row.origin.children[0] === row.reset && field( key ).children.indexOf( row.origin ) !== -1 );
+	} );
+
+	// A chip in a label would be a part of the name of the control: it is out of the name, and the control is described by it
+	[ 'color-1', 'font-text' ].forEach( function( key ) {
+
+		const chip = rowOf( w, key ).chip;
+		const input = byId( w.mount, 'design-'+ key );
+
+		check( 'I. the chip of "'+ key+ '" is out of the name of the control and describes it', chip.getAttribute('aria-hidden') === 'true' && input.getAttribute('aria-describedby').split(' ').indexOf( chip.id ) !== -1 );
+	} );
+
+	const group = stripOf( w, 'tone' );
+	const named = byId( w.mount, group.getAttribute('aria-labelledby') );
+
+	check( 'I. a choice is named by the words of its head, without its chip', named.textContent === W('label/tone') && rowOf( w, 'tone' ).chip.parentNode.children.indexOf( named ) !== -1 );
+
+	// The row of the way back is hidden where there is nothing to go back to, and shown once the value is the project's own
+	check( 'I. a value that is not the project\'s own has no row for the way back', rowOf( w, 'color-1' ).origin.hidden === true && rowOf( w, 'tone' ).origin.hidden === true );
+	type( w, 'design-color-1', '#112233' );
+	check( 'I. ...and the row is there once the value is the project\'s own, the others staying hidden', rowOf( w, 'color-1' ).origin.hidden === false && rowOf( w, 'tone' ).origin.hidden === true );
 }
 
 // --- G. every word the screens asked for ---------------------------------------------------------------------------------------

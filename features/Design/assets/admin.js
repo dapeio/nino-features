@@ -275,10 +275,12 @@
 	// --- the fields ----------------------------------------------------------------------------------------------------
 
 	/**
-	 *	One value: the control, and under it whether the value is the project's own, the suggestion or the standard, and the way back to that
+	 *	One value: the control, with whether the value is the project's own, the suggestion or the standard as a chip at the right of its label, and under
+	 *	it the way back to that
 	 *
 	 *	@param		{string}		key
-	 *	@param		{Object}		made		{ head, control, set( value ), focus() } - the control of the value
+	 *	@param		{Object}		made		{ head, name, input, wide, control, set( value ), focus() } - the control of the value; name the element of its label that the chip goes
+	 *											into, input the control that a label names (null where a head of its own names the group), wide whether the label is narrower than the field
 	 *
 	 *	@return		{Element}
 	 */
@@ -286,7 +288,7 @@
 
 		const root = el( 'div', 'design-field' );
 		const origin = el( 'div', 'design-origin' );
-		const chip = el( 'span', 'nino-admin-badge' );
+		const chip = el( 'span', 'nino-admin-badge design-chip' );
 
 		const paint = function() {
 
@@ -297,6 +299,7 @@
 			chip.textContent = own === true ? word('chip/own') : ( suggested === true ? word('chip/suggested') : word('chip/standard') );
 			chip.dataset.state = own === true ? 'ok' : 'muted';
 			reset.hidden = own === false;
+			origin.hidden = own === false;
 			reset.title = back;
 			reset.setAttribute( 'aria-label', back );
 		};
@@ -332,7 +335,18 @@
 			root.appendChild( made.head );
 
 		root.appendChild( made.control );
-		origin.appendChild( chip );
+		// The chip stands first in the line of the label, floated to its right end, so that the label wraps beside it. Inside a label it would be part of the
+		// name of the control: it is hidden from the name and the control is described by it instead
+		root.classList.toggle( 'design-chip-wide', made.wide === true );
+		made.name.classList.add('design-labelrow');
+		made.name.insertBefore( chip, made.name.firstChild );
+
+		if( made.input !== null ) {
+			chip.id = 'nino-admin-note-design-chip-'+ key;
+			chip.setAttribute( 'aria-hidden', 'true' );
+			made.input.setAttribute( 'aria-describedby', String( made.input.getAttribute('aria-describedby') ?? '' ).split(/\s+/).filter( function( token ) { return token !== '' } ).concat( chip.id ).join(' ') );
+		}
+
 		origin.appendChild( reset );
 		root.appendChild( origin );
 		S.rows[key] = paint;
@@ -399,6 +413,11 @@
 
 		return {
 			head		: null,
+			// The label of the field of the workbench holds its name as the first element; the chip goes into that line
+			name		: field.input.parentNode.children[0],
+			input		: field.input,
+			// The label of a colour stands in the first column of a grid, over the code: the chip goes to the end of the field, over the picker and the swatch
+			wide		: true,
 			control	: field.el,
 			set			: function( value ) { field.set( value ) },
 			focus		: function() { return field.input },
@@ -411,7 +430,8 @@
 	const choiceField = function( key, values ) {
 
 		const id = 'design-'+ key;
-		const head = el( 'div', 'nino-admin-field-name design-fieldname', word( 'label/'+ key ) );
+		const head = el( 'div', 'nino-admin-field-name design-fieldname' );
+		const name = el( 'span', '', word( 'label/'+ key ) );
 		const strip = Nino.adminUi.steps( {
 			labelledby	: id,
 			wide				: true,
@@ -421,9 +441,11 @@
 			onChange		: function( value ) { setValue( key, value ) },
 		} );
 
-		head.id = id;
+		// The group is named by the words of the head alone, not by the chip that stands in it
+		name.id = id;
+		head.appendChild( name );
 
-		return { head : head, control : strip.el, set : function( value ) { strip.set( value ) }, focus : function() { return strip.el.querySelector('[aria-checked="true"]') } };
+		return { head : head, name : head, input : null, control : strip.el, set : function( value ) { strip.set( value ) }, focus : function() { return strip.el.querySelector('[aria-checked="true"]') } };
 	};
 
 	// The options of a font: the stacks of the system and the folders of public/fonts/ the answer names, and the value where it is none of them
@@ -462,6 +484,8 @@
 
 		return {
 			head		: null,
+			name		: select.parentNode.children[0],
+			input		: select,
 			control	: control,
 			set			: function( value ) { select.value = value },
 			focus		: function() { return select },
@@ -892,7 +916,7 @@
 		const accordion = Nino.adminUi.accordion( {
 			id				: 'design-acc',
 			level			: 4,
-			multiple	: true,
+			collapsible	: true,
 			open			: [ 'colours' ],
 			sections	: SECTIONS.map( function( set ) {
 				return { key : set[0], label : word( 'word/'+ set[0] ), help : HELP[set[0]] === undefined ? '' : word( 'hint/'+ HELP[set[0]] ), summary : summary( set[0], set[1].filter( isOwn ).length ), badge : '', content : section( set[0] ) };

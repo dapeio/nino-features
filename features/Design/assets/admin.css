@@ -12,16 +12,38 @@
 
 @layer nino.tool {
 
-/* A value, and under it whether it is the project's own, the suggestion or the standard, with the way back */
+/* A value, with whether it is the project's own, the suggestion or the standard as a chip at the right end of the line of its label, and under it the way back */
 #design-list .design-field {
 	margin: 0 0 1rem;
 }
 
+/* The chip is the first thing in the line and floats to its end, so that the words of the label wrap beside it; the line is as high as the chip, and the
+   words are centred on it (the chip is 1.4 lines of the same size, its padding and its border) */
+#design-list .design-labelrow {
+	display: flow-root;
+	line-height: calc( 1.4em + .2rem + 2px );
+	overflow-wrap: anywhere;
+}
+
+#design-list .design-labelrow > .design-chip {
+	float: inline-end;
+	margin-inline-start: .5rem;
+	line-height: 1.4;
+	font-weight: normal;
+}
+
+/* Where the label is narrower than the field, the chip stands at the end of the field and the label wraps in its own width */
+#design-list .design-chip-wide {
+	position: relative;
+}
+
+#design-list .design-chip-wide > * .design-labelrow > .design-chip {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-end: 0;
+}
+
 #design-list .design-origin {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: .35rem .5rem;
 	margin: .4rem 0 0;
 }
 
