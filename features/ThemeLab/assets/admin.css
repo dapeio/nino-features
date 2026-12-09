@@ -357,7 +357,7 @@
 	gap: var(--nino-admin-space-1);
 }
 
-/* The area Blocks: over the whole width the table of the blocks of the working theme - the buttons that make or copy a block over it - or, where the variants of a block were opened, their view. A display above
+/* The area Blocks: over the whole width the table of the blocks of the working theme - the button that makes a block over it - or the Block pool, or, where the variants of a block were opened, their view. A display above
    overrides hidden, so what is not in view stays out of the layout */
 #theme-lab-list .theme-lab-blocks-area {
 	display: grid;
@@ -365,6 +365,7 @@
 }
 
 #theme-lab-list .theme-lab-blocks-main,
+#theme-lab-list .theme-lab-blocks-pool,
 #theme-lab-list .theme-lab-blocks-view {
 	display: grid;
 	gap: var(--nino-admin-space-3);
@@ -372,6 +373,7 @@
 }
 
 #theme-lab-list .theme-lab-blocks-main[hidden],
+#theme-lab-list .theme-lab-blocks-pool[hidden],
 #theme-lab-list .theme-lab-blocks-view[hidden] {
 	display: none;
 }
@@ -398,6 +400,112 @@
 #theme-lab-list .theme-lab-block-state {
 	font-size: var(--nino-admin-text-sm);
 	color: var(--editor-text-secondary);
+}
+
+/* The Block pool: the directory of the blocks of every source, in tiles or as a table. A tile is the picture of the block (the page of the website with the block alone on it, in a frame that is scaled into its box) and
+   a bar with the name, the source and the key, and the button. The bar of the shape 3 stands under the picture, the one of the shape 4 over its foot; the title is cut by an ellipsis and says all of it as its tooltip */
+#theme-lab-list .theme-lab-pool-area,
+#theme-lab-list .theme-lab-pool-notes,
+#theme-lab-list .theme-lab-pool-failed {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	min-width: 0;
+}
+
+#theme-lab-list .theme-lab-pool-notes:empty {
+	display: none;
+}
+
+#theme-lab-list .theme-lab-pool-failed {
+	justify-items: start;
+}
+
+#theme-lab-list .theme-lab-pool-tile {
+	display: grid;
+	align-content: start;
+	gap: var(--nino-admin-space-2);
+}
+
+#theme-lab-list .theme-lab-pool-picture {
+	pointer-events: none;
+}
+
+#theme-lab-list .theme-lab-pool-picture > .theme-lab-pool-bar {
+	pointer-events: auto;
+}
+
+#theme-lab-list .theme-lab-pool-frame {
+	position: absolute;
+	border: 0;
+	background: #fff;
+	transform-origin: 0 0;
+}
+
+/* A picture that says why there is none: the block is not read by the kernel, a feature it needs is off, or the picture could not be made */
+#theme-lab-list .theme-lab-pool-picture--note {
+	display: grid;
+	place-items: center;
+	padding: var(--nino-admin-space-3);
+	background: repeating-linear-gradient(135deg, var(--editor-bg-elevated), var(--editor-bg-elevated) .5rem, var(--editor-bg) .5rem, var(--editor-bg) 1rem);
+	text-align: center;
+}
+
+#theme-lab-list .theme-lab-pool-note {
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+	overflow-wrap: anywhere;
+}
+
+#theme-lab-list .theme-lab-pool-bar {
+	display: flex;
+	align-items: center;
+	gap: var(--nino-admin-space-2);
+	min-width: 0;
+}
+
+#theme-lab-list .theme-lab-pool-text {
+	display: grid;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+#theme-lab-list .theme-lab-pool-title,
+#theme-lab-list .theme-lab-pool-about {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#theme-lab-list .theme-lab-pool-about {
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
+#theme-lab-list .theme-lab-pool-forms,
+#theme-lab-list .theme-lab-pool-badge {
+	flex: 0 0 auto;
+}
+
+#theme-lab-list .theme-lab-pool-forms {
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
+/* The shape 4: the bar lies over the foot of the picture, on a ground that the page behind it cannot take the text from */
+#theme-lab-list .theme-lab-pool-tile--over .theme-lab-pool-picture > .theme-lab-pool-bar {
+	position: absolute;
+	inset: auto 0 0 0;
+	z-index: 1;
+	padding: var(--nino-admin-space-1) var(--nino-admin-space-2);
+	background: var(--editor-bg-elevated);
+	border-top: 1px solid var(--editor-border);
+}
+
+#theme-lab-list .theme-lab-pool-source {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--nino-admin-space-2);
 }
 
 /* The variants of a block: the forms in the order they are offered, block.tpl first, each with its short name, what names it and the buttons that work on it */

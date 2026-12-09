@@ -8,18 +8,22 @@
  *												the search narrow it; what they and the order and the page hold is kept in B and outlives the reading of the lab anew. A block that the kernel does not read - a project block has its key, or the
  *												folder is no block - or that rests says why in its row and can be renamed or taken away; where the block has the key of a block of a feature it says that it hides that block. A press on a
  *												row opens the editor. Edit and Variants stand in the row, Details, Rename and Delete are in its menu: the button of a menu item is in the page only while it is pressed, and the dialogs it
- *												opens take it as their opener, which gives the focus back to the menu button of the row. The buttons Create block and Copy from a theme (admin-take.js) stand over the table.
+ *												opens take it as their opener, which gives the focus back to the menu button of the row. The button Create block stands over the table.
+ *
+ *												Over the table stands the choice of the view: the blocks of the working theme, or the Block pool (admin-pool.js) - the blocks of every source there is to take from, as tiles. The pool has an address
+ *												of its own, #theme-lab/blocks/@pool (the word is no key a block can have), so that the step back and forward of the browser go between the two views; the view is held in B and is the table after
+ *												another area was shown.
  *
  *												A block is made from a name (which makes the key), a kind - a category of a page, or the header or the footer - and is written soft, on the stamp. A key that only a
  *												block of a feature holds is made over it only after the dialog says that the feature's block is hidden. The editor of the Builder (Nino.admin.builder.editor) works on the
  *												sheet of a block: the two calls of the frame of the site round the block, drawn alone on a page of the lab (the draft is held by the kernel's preview), and saves
  *												through the action block-save, soft. The sheet is the level theme-lab-sheet beside the surface of the lab and carries .builder-hosted; its address is
- *												#theme-lab/blocks/<key>, the sheet of a variant #theme-lab/blocks/<key>/<variant>. Renaming a block that a template names is refused. Taking a block away is soft where no template names it, and a hard change - the state first, the
+ *												#theme-lab/blocks/<key>, the sheet of a variant #theme-lab/blocks/<key>/<variant> (a key is a key and never the word @pool, which is the address of the pool). Renaming a block that a template names is refused. Taking a block away is soft where no template names it, and a hard change - the state first, the
  *												pages named in the dialog, the tick of the maintenance mode (Nino.admin.theme.hard) - where one does or nobody can say. The lab is read anew after each change.
  *
  *												A block has up to eight variants besides block.tpl, each a template of its own. Variants on a row opens them as a view of their own under the area (lab.under): the bar has the way back to
  *												Blocks, the block's name and its key, the strip of the areas is out of the way and the table is not in view. The view has the forms - block.tpl first, then each variant in the order they are
- *												offered - with what names each one, and makes, renames, orders and removes them. It has no address of its own; the block is held in B, so that the view is back after the lab is read anew and
+ *												offered - with what names each one, and makes, renames, orders and removes them. It has no address of its own - unlike the pool - and the block is held in B, so that the view is back after the lab is read anew and
  *												after the sheet of a form is left. Each form - block.tpl and every variant - is a sheet of its own in the editor and has its own save; the texts and the pictures
  *												are the block's. A form that needs a feature that is off rests: it says so and has no sheet. A variant a template names is not renamed by its key and is taken away only by a
  *												hard change, as a block is. A block with no variants has no form in the answer: the view shows block.tpl, which has a sheet and no label to change.
@@ -34,6 +38,8 @@
 	wn.Nino.admin = wn.Nino.admin || {};
 
 	const LEVEL = 'theme-lab-sheet';
+	// The word of the address of the pool: #theme-lab/blocks/@pool
+	const POOL = 'pool';
 	const SIDES = [ 'page', 'header', 'footer' ];
 	// What a block may have of variants besides block.tpl: the kernel's limit, which the server holds to as well
 	const MOST = 8;
@@ -42,8 +48,9 @@
 
 	// What the area holds while it is on screen: the answer the lab was drawn from, the lab's interface, the elements of the area (the table with the buttons over it, and the view of the variants of a block), the table
 	// and what it was left as - the search, the choice of the side, the order and the page - which outlive every reading of the lab, the block whose variants are in view ('' for the table) with the level under the area
-	// that says so, the block whose sheet is open with its form, and the id of the button that has the focus once the screen is drawn
-	const B = { lab : null, body : null, main : null, sub : null, head : null, table : null, held : {}, variants : '', level : null, open : '', form : '', sheet : null, focus : '' };
+	// that says so, the block whose sheet is open with its form, the id of the button that has the focus once the screen is drawn, and the view of the area that is wanted - 'list' for the table, 'pool' for the Block pool, which
+	// has its element and the two strips of tabs (one over the table and one over the pool)
+	const B = { lab : null, body : null, main : null, sub : null, head : null, table : null, held : {}, variants : '', level : null, open : '', form : '', sheet : null, focus : '', want : 'list', pool : null, strips : [] };
 
 	const word = function( key, ...params ) {
 		return Nino.adminUi.format( Nino.content.getText( '/_admin/theme-lab/'+ key ), ...params );
@@ -241,8 +248,15 @@
 
 		const where = router();
 		const named = where === null ? { panel : '', parts : [] } : where.current();
+		const pooled = where !== null && named.parts[0] === 'blocks' && where.isWord( named.parts, 1, POOL ) === true;
 
-		if( named.panel === 'theme-lab' && named.parts[0] === 'blocks' && typeof named.parts[1] === 'string' && named.parts[1] !== '' ) {
+		// The address of the area is the table, or the word of the pool: the view follows it
+		if( named.panel === 'theme-lab' && named.parts[0] === 'blocks' && ( named.parts[1] === undefined || pooled === true ) ) {
+			B.want = pooled === true ? 'pool' : 'list';
+			setView( B.want, { quiet : true } );
+		}
+
+		if( named.panel === 'theme-lab' && named.parts[0] === 'blocks' && pooled === false && typeof named.parts[1] === 'string' && named.parts[1] !== '' ) {
 
 			const variant = typeof named.parts[2] === 'string' ? named.parts[2] : '';
 
@@ -258,6 +272,64 @@
 		}
 
 		return false;
+	};
+
+	/**
+	 *	The view of the area that is shown: the table of the working theme, or the Block pool. The strips of tabs say it, the other view is hidden, and the pool - which reads nothing until it is shown - is told.
+	 *	The view of the variants is left for the pool. A quiet change moves the elements and tells the pool nothing: the area is not the one that is shown, or is being drawn
+	 *
+	 *	@param		{string}		view					'list' or 'pool'
+	 *	@param		{Object}		[options]				{ quiet }
+	 *
+	 *	@return		{void}
+	 */
+	const setView = function( view, options = {} ) {
+
+		B.want = view;
+
+		if( B.main === null || B.pool === null )
+			return;
+
+		const pooled = view === 'pool';
+
+		if( pooled === true && ( B.variants !== '' || B.level !== null ) )
+			closeVariants();
+
+		B.strips.forEach( function( strip ) { strip.select( view ) } );
+		B.main.hidden = pooled === true || B.variants !== '';
+		B.pool.hidden = pooled === false;
+
+		if( options.quiet === true || typeof panel().pool !== 'object' )
+			return;
+
+		if( pooled === true )
+			panel().pool.show();
+		else
+			panel().pool.hide();
+	};
+
+	// A press on a tab of the view writes the address, which the step back and forward of the browser go through as well
+	const goView = function( view ) {
+
+		const where = router();
+
+		if( where === null )
+			return;
+
+		where.go( 'theme-lab', view === 'pool' ? [ 'blocks', where.word( POOL ) ] : [ 'blocks' ] );
+		follow();
+		setView( B.want );
+	};
+
+	// The tabs of the two views: one stands over the table and one over the pool, and both say the view that is shown
+	const strip = function( id ) {
+
+		return Nino.adminUi.tabs( [ { key : 'list', label : word('blocks/view/theme') }, { key : 'pool', label : word('blocks/view/pool') } ], {
+			id			: id,
+			label		: word('blocks/views'),
+			active	: B.want,
+			onSelect	: goView,
+		} );
 	};
 
 	const openSheet = function( key, variant = PLAIN ) {
@@ -503,7 +575,7 @@
 
 	/**
 	 *	The variants of a block are a view of their own under the area: the context bar says the way back to Blocks, the name of the block and its key, and the table is not in view. The view has no address of
-	 *	its own and is held in B, so that it comes back after the lab is read anew and after the sheet of a form is left. Where the block is not there any more, or the kernel does not read it, the table is shown
+	 *	its own (the pool has: #theme-lab/blocks/@pool) and is held in B, so that it comes back after the lab is read anew and after the sheet of a form is left. Where the block is not there any more, or the kernel does not read it, the table is shown
 	 *
 	 *	@param		{string}		key
 	 *	@param		{Object}		[options]				{ focus } - focus puts the focus on the name, where the hand opened the view
@@ -567,7 +639,7 @@
 
 		B.sub.innerHTML = '';
 		B.sub.hidden = true;
-		B.main.hidden = false;
+		B.main.hidden = B.want === 'pool';
 
 		if( options.focus === true )
 			focusAt( 'theme-lab-block-variants-'+ key );
@@ -665,6 +737,17 @@
 
 		B.main.appendChild( B.head );
 
+		// The pool: its own element beside the table, with its strip of tabs over it; it reads and draws nothing until it is shown
+		B.pool = el( 'div', 'theme-lab-blocks-pool' );
+		B.pool.hidden = true;
+		B.body.insertBefore( B.pool, B.sub );
+		B.strips = [ strip('theme-lab-blocks-views'), strip('theme-lab-pool-views') ];
+		B.main.insertBefore( B.strips[0].el, B.main.firstChild );
+		B.pool.appendChild( B.strips[1].el );
+
+		if( typeof panel().pool === 'object' )
+			panel().pool.render( B.pool, B.lab );
+
 		const mount = el( 'div', 'theme-lab-blocks-table' );
 
 		B.main.appendChild( mount );
@@ -699,6 +782,8 @@
 					edit( row.key );
 			},
 		} );
+
+		setView( B.want, { quiet : true } );
 	};
 
 	// --- the dialogs ------------------------------------------------------------------------------------------------
@@ -1170,7 +1255,9 @@
 		if( B.body === null )
 			return;
 
-		if( B.variants !== '' )
+		setView( B.want );
+
+		if( B.want === 'list' && B.variants !== '' )
 			openVariants( B.variants );
 
 		if( B.focus !== '' ) {
@@ -1179,13 +1266,17 @@
 		}
 	};
 
-	// Another area is the one that is shown: the variants are left, and the table is what Blocks shows when it is shown the next time
+	// Another area is the one that is shown: the variants and the pool are left, and the table is what Blocks shows when it is shown the next time
 	const hide = function() {
 
 		B.focus = '';
+		B.want = 'list';
 
 		if( B.body !== null && ( B.variants !== '' || B.level !== null ) )
 			closeVariants();
+
+		if( B.body !== null && B.pool !== null )
+			setView('list');
 	};
 
 	const lab = panel();

@@ -49,6 +49,7 @@ const own = { en : fills( path.relative( root, path.join( featureDir, 'text/en_U
 const workbench = Object.assign( fills('_admin/text/en_US.php') );
 const blocksRelative = path.relative( root, path.join( featureDir, 'assets/admin-blocks.js' ) );
 const takeRelative = path.relative( root, path.join( featureDir, 'assets/admin-take.js' ) );
+const poolRelative = path.relative( root, path.join( featureDir, 'assets/admin-pool.js' ) );
 const themeDir = path.join( featureDir, '../Theme' );
 const themeRelative = path.relative( root, path.join( themeDir, 'assets/admin.js' ) );
 const themeWords = fills( path.relative( root, path.join( themeDir, 'text/en_US.php' ) ) );
@@ -138,6 +139,7 @@ function world() {
 	load( relative, h.context );
 	load( blocksRelative, h.context );
 	load( takeRelative, h.context );
+	load( poolRelative, h.context );
 	load( themeRelative, h.context );
 
 	const w = {
@@ -2939,10 +2941,10 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 		return cellsOf( rowOf( x, 'preise' ) )[2] === x.h.ui.format( T('blocks/col/variants/many'), 2, 'Four, Three plus one' ) && cellsOf( rowOf( x, 'used-one' ) )[2] === T('blocks/col/variants/none');
 	} )() );
 	check( '...and the hint that a block of the theme hides the block of a feature, with the feature\'s name', said.indexOf( w.h.ui.format( T('blocks/hides'), 'Basic components' ) ) !== -1 );
-	check( '...each block has Edit and Variants in its row and Details, Rename and Delete in its menu, named as the buttons are; the area has Create and Take', [ 'edit', 'variants' ].every( function( one ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-'+ one +'-big-hero' } ).length === 1 } )
+	check( '...each block has Edit and Variants in its row and Details, Rename and Delete in its menu, named as the buttons are; the area has Create, and no button that takes a block from a theme', [ 'edit', 'variants' ].every( function( one ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-block-'+ one +'-big-hero' } ).length === 1 } )
 		&& [ 'details', 'rename', 'remove' ].every( function( one ) { return idOf( w, 'theme-lab-block-'+ one +'-big-hero' ) === undefined } )
 		&& ( fire( menuOf( rowOf( w, 'big-hero' ) ), 'click' ), itemsOf( rowOf( w, 'big-hero' ) ).map( flat ).join() === [ T('blocks/details'), T('blocks/rename'), T('blocks/remove') ].join() )
-		&& idOf( w, 'theme-lab-block-make' ).textContent.trim() === T('blocks/make') && idOf( w, 'theme-lab-blocks-take' ).textContent.trim() === T('take') );
+		&& idOf( w, 'theme-lab-block-make' ).textContent.trim() === T('blocks/make') && idOf( w, 'theme-lab-blocks-take' ) === undefined );
 	check( '...the row opens the editor: a press on it makes the address name the block, which opens its sheet', ( function() {
 
 		const x = world();
@@ -3683,93 +3685,522 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 	check( 'where a draft stands the area says to wait and opens no dialog', w.dialog() === null && none( w, 'theme-lab/block-remove' ) );
 }
 
-// --- N. Taking a block from another theme --------------------------------------------------------------------------------------
+// --- N. The block pool: the second view of the area Blocks -------------------------------------------------------------------
 
-const TAKEN_BLOCKS = function() {
-	return { source : { kind : 'own', key : 'stock', version : '1.1.0', name : 'Stock' }, more : 0, blocks : [
-		{ key : 'hero-a', name : 'Hero A', description : '', category : 'intro', side : 'page', variants : [ { name : 'plain', label : 'Plain' }, { name : 'wide', label : 'Wide' } ], looks : [ { component : 'section-wrap', look : 'band' } ], pictures : 1, reason : '' },
-		{ key : 'top-bar', name : '', description : '', category : 'header', side : 'header', variants : [], looks : [], pictures : 0, reason : '' },
-		{ key : 'solo', name : 'Solo', description : '', category : 'content', side : 'page', variants : [ { name : 'plain', label : 'Plain' } ], looks : [], pictures : 0, reason : '' },
-		{ key : 'broken', name : 'Broken', description : '', category : 'content', side : 'page', variants : [], looks : [], pictures : 0, reason : 'the root has no id' },
+// The answer of the one request that reads every source: the pool and two themes, three of them with a block that has the key hero-a
+const POOL = function() {
+	return { sources : [
+		{ kind : 'pool', key : 'pool', name : 'Block pool', version : '1.0.0', count : 2, more : 0, failed : false },
+		{ kind : 'own', key : 'stock', name : 'Stock', version : '1.1.0', count : 3, more : 0, failed : false },
+		{ kind : 'shipped', key : 'nino', name : 'Nino', version : '1.0.0', count : 1, more : 0, failed : false },
+	], blocks : [
+		{ source : { kind : 'pool', key : 'pool' }, own : false, key : 'hero-a', names : { en_US : 'Hero A of the pool' }, category : 'intro', side : 'page', variants : 0, reason : '' },
+		{ source : { kind : 'pool', key : 'pool' }, own : true, key : 'solo', names : { en_US : 'Solo' }, category : 'content', side : 'page', variants : 1, reason : '' },
+		{ source : { kind : 'own', key : 'stock' }, own : false, key : 'hero-a', names : { en_US : 'Hero A' }, category : 'intro', side : 'page', variants : 2, reason : '' },
+		{ source : { kind : 'own', key : 'stock' }, own : false, key : 'top-bar', names : {}, category : 'header', side : 'header', variants : 0, reason : '' },
+		{ source : { kind : 'own', key : 'stock' }, own : false, key : 'broken', names : { en_US : 'Broken' }, category : 'content', side : 'page', variants : 0, reason : 'the root has no id' },
+		{ source : { kind : 'shipped', key : 'nino' }, own : false, key : 'hero-a', names : { en_US : 'Hero A of Nino' }, category : 'intro', side : 'page', variants : 0, reason : '' },
 	] };
 };
 const TAKE_ANSWER = function( extra ) {
-	return Object.assign( { stamp : 'stamp-2', as : 'hero-a', taken : { block : 'hero-a', as : 'hero-a', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, looks : [] }, extra ?? {} );
+	return Object.assign( { stamp : 'stamp-2', as : 'hero-a', named : '', taken : { block : 'hero-a', as : 'hero-a', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, looks : [] }, extra ?? {} );
 };
 const BAND_OFFER = [ { component : 'section-wrap', look : 'band', group : 'section', label : 'Band', fetch : true }, { component : 'section-wrap', look : 'ghost', group : '', label : '', fetch : false } ];
+const TILE_ANSWER = function( token ) { return { state : 'ok', token : token, query : 'nino-preview='+ token, ttl : 900, address : '/' } };
+
+// The tile of a row, by its source and key: its element, its picture, its bar and its button
+const tileOf = function( w, source, key ) { return findAll( w.mount, function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow === source+ '|'+ key } )[0] };
+const poolIn = function( w ) { return findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-blocks-pool') !== -1 } )[0] };
+const takeIn = function( tile ) { return findAll( tile, function( n ) { return n.dataset !== undefined && n.dataset.poolTake !== undefined } )[0] };
+
+// The observer that says which tiles are on screen is the test's: only the ones it names are
+const observe = function( w, looked ) {
+	w.h.box.IntersectionObserver = function( callback ) {
+		this.observe = function( target ) { looked.push( target ) };
+		this.unobserve = function( target ) { if( looked.indexOf( target ) !== -1 ) looked.splice( looked.indexOf( target ), 1 ) };
+		this.disconnect = function() { looked.length = 0 };
+		w.see = function( targets ) { callback( targets.map( function( target ) { return { isIntersecting : true, target : target } } ) ) };
+	};
+};
+
+// The lab is opened at the address of the pool and its one request is answered
+const poolWorld = function( data ) {
+
+	const w = world();
+	const looked = [];
+	const clock = { shift : 0 };
+	const Real = require('vm').runInContext( 'Date', w.h.context );
+
+	// The time of the page can be moved on: the draft of a picture ends after fifteen minutes
+	w.clock = clock;
+	w.h.box.Date = class extends Real {
+		constructor( ...given ) { given.length === 0 ? super( Real.now() + clock.shift ) : super( ...given ) }
+		static now() { return Real.now() + clock.shift }
+	};
+
+	observe( w, looked );
+	w.looked = looked;
+	w.open( BLOCKS(), [ 'blocks', w.h.router.word('pool') ] );
+	w.reply( 'theme-lab/pool-list', 200, copy( data ?? POOL() ) );
+	w.requests.length = 0;
+
+	return w;
+};
 
 {
-	// The area Blocks has the button; a draft that stands makes it wait; the themes are asked, then what the one that is chosen has - and the late answer of an earlier choice is dropped
+	// The address of the pool, reached while the variants of a block are open - a step of the history -, leaves the view of the variants
 	const w = world();
-	const told = [];
 
+	w.open( PREISE(), [ 'blocks' ] );
+	openVariants( w, 'preise' );
+	w.h.router.go( 'theme-lab', [ 'blocks', w.h.router.word('pool') ] );
+	w.h.admin['theme-lab'].blocks.follow();
+
+	check( 'the pool shown over the view of the variants closes that view: the pool is shown, the view of the variants and the table are not', poolIn( w ).hidden === false && w.h.admin['theme-lab'].blocks.state.variants === ''
+		&& findAll( w.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-view') !== -1 } ).every( function( one ) { return one.hidden === true } ) );
+}
+
+{
+	// The two views: the table of the working theme is the one that is shown; the pool asks nothing until it is shown, has its own address and the step back and forward go between the two
+	const w = world();
+
+	observe( w, [] );
 	w.open( BLOCKS(), [ 'blocks' ] );
 	w.requests.length = 0;
+
+	const tabs = function() { return findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-blocks-views-') === 0 } ) };
+
+	check( 'the area Blocks has the tabs Working theme and Block pool over the table, the table is shown and the pool is not, and nothing is asked for the pool', tabs().map( function( one ) { return one.textContent.trim() } ).join() === [ T('blocks/view/theme'), T('blocks/view/pool') ].join()
+		&& poolIn( w ).hidden === true && w.requests.length === 0 && idOf( w, 'theme-lab-blocks-take' ) === undefined && none( w, 'theme-lab/pool-list' ) );
+
+	fire( tabs()[1], 'click' );
+
+	check( 'a press on Block pool writes the address #theme-lab/blocks/@pool - the word, which no block key is - shows the pool, hides the table and asks for every source once, with nothing in the request',
+		w.h.router.current().parts.join('/') === 'blocks/@pool' && w.h.router.isWord( w.h.router.current().parts, 1, 'pool' ) === true && poolIn( w ).hidden === false && w.requests.length === 1 && w.requests[0].action === 'theme-lab/pool-list' && JSON.stringify( w.requests[0].payload ) === '{}' );
+	const selected = function( prefix ) { return findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf( prefix ) === 0 && n.getAttribute('aria-selected') === 'true' } ).map( function( n ) { return n.textContent.trim() } ).join() };
+
+	check( '...and the tab Block pool is the selected one over the table and over the pool', selected('theme-lab-blocks-views-') === T('blocks/view/pool') && selected('theme-lab-pool-views-') === T('blocks/view/pool') );
+	w.reply( 'theme-lab/pool-list', 200, POOL() );
+	check( '...and the table of the blocks of the working theme is out of view', findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-blocks-main') !== -1 } )[0].hidden === true );
+
+	// The step back is the address of the table: the view follows it and asks nothing
+	w.h.router.set( 'theme-lab', [ 'blocks' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'the step back to #theme-lab/blocks shows the table and asks nothing; the step forward shows the pool, which is not read a second time while what it read is fresh', poolIn( w ).hidden === true && w.requests.length === 0 && ( w.h.router.set( 'theme-lab', [ 'blocks', w.h.router.word('pool') ] ), w.h.admin['theme-lab'].showCurrent(), poolIn( w ).hidden === false && w.requests.length === 0 ) );
+
+	// A key of a block that reads like the word is a key: its sheet is opened, not the pool
+	w.h.router.set( 'theme-lab', [ 'blocks', '@pool' ] );
+	check( 'a block key that reads @pool - the string, not the word - is not the address of the pool', w.h.router.isWord( w.h.router.current().parts, 1, 'pool' ) === false );
+}
+
+{
+	// The picture is made in the language of the workbench: a tile seen after the language changed asks anew, with no token - the token it had is of the other language
+	const w = poolWorld();
+	const pictureOf = function( source, key ) { return findAll( tileOf( w, source, key ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
+	const shapes = findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } );
+
+	w.see( [ pictureOf( 'pool|pool', 'hero-a' ) ] );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER('tok-en') );
+	w.h.Nino.admin.workLocale.current = 'de_DE';
+	fire( shapes[1], 'click' );
+	fire( shapes[0], 'click' );
+	w.requests.length = 0;
+	w.see( [ pictureOf( 'pool|pool', 'hero-a' ) ] );
+
+	check( 'a tile seen after the language of the workbench changed asks anew in that language, with no token', w.requests.length === 1 && w.requests[0].payload.locale === 'de_DE' && w.requests[0].payload.token === '' );
+	w.h.Nino.admin.workLocale.current = 'en_US';
+}
+
+{
+	// A source that the pool does not list any more is not the choice any more
+	const w = poolWorld();
+	const select = function( id ) { return findAll( w.mount, function( n ) { return n.id === id } )[0] };
+
+	select('theme-lab-pool-source').value = 'own|stock';
+	fire( select('theme-lab-pool-source'), 'change' );
+	w.rest();
+	w.clock.shift += 31 * 1000;
+	w.h.router.set( 'theme-lab', [ 'blocks' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	w.h.router.set( 'theme-lab', [ 'blocks', w.h.router.word('pool') ] );
+	w.h.admin['theme-lab'].showCurrent();
+
+	const gone = POOL();
+
+	gone.sources = gone.sources.filter( function( one ) { return one.key !== 'stock' } );
+	gone.blocks = gone.blocks.filter( function( one ) { return one.source.key !== 'stock' } );
+	const read = w.requests.some( function( r ) { return r.action === 'theme-lab/pool-list' } );
+
+	if( read === true )
+		w.reply( 'theme-lab/pool-list', 200, gone );
+
+	w.rest();
+
+	check( 'where the source that was chosen is gone from the list the choice is all sources once more', read === true && select('theme-lab-pool-source').value === '' && findAll( w.mount, function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ).length === 3 );
+}
+
+{
+	// The server drops the oldest of the 48 drafts where a new one is made: on a page that is come back to, a held picture that would be the oldest is asked for with its token - which renews it - and its frame is made from the answer
+	const data = { sources : [ { kind : 'pool', key : 'pool', name : 'Block pool', version : '1.0.0', count : 60, more : 0, failed : false } ], blocks : [] };
+
+	for( let i = 0; i < 60; i++ )
+		data.blocks.push( { source : { kind : 'pool', key : 'pool' }, own : false, key : 'b-'+ ( i < 10 ? '0' : '' )+ i, names : { en_US : 'B '+ i }, category : 'intro', side : 'page', variants : 0, reason : '' } );
+
+	const w = poolWorld( data );
+	const frames = function() { return findAll( poolIn( w ), function( n ) { return n.tagName === 'IFRAME' } ) };
+	const step = function( at ) {
+
+		fire( findAll( poolIn( w ), function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-table-step') !== -1 } )[at], 'click' );
+		w.rest();
+	};
+	const seeAll = function() {
+
+		const boxes = findAll( poolIn( w ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } );
+
+		w.requests.length = 0;
+		w.see( boxes );
+		return boxes.length;
+	};
+	const answerAll = function( prefix ) {
+
+		while( w.requests.some( function( r ) { return r.action === 'theme-lab/pool-tile' } ) )
+			w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( prefix+ w.requests.find( function( r ) { return r.action === 'theme-lab/pool-tile' } ).payload.block ) );
+	};
+
+	w.requests.length = 0;
+	seeAll();
+	answerAll( 't-' );
+	step( 1 );
+	seeAll();
+	answerAll( 't-' );
+	step( 1 );
+	seeAll();
+	answerAll( 't-' );
+	step( 0 );
+	step( 0 );
+
+	const total = seeAll();
+	const asked = w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-tile' } );
+
+	check( 'back on a page whose pictures are held but are the oldest of the 48, none is framed with its token at once: each asks, with the token it has', total === 24 && asked.length === 24 && asked.filter( function( r ) { return r.payload.token !== '' } ).length === 12 && asked.every( function( r ) { return r.payload.token === '' || r.payload.token === 't-'+ r.payload.block } ) && frames().every( function( one ) { return one.getAttribute('src').indexOf( 'nino-preview=t-' ) === -1 } ) );
+	answerAll( 'r-' );
+	check( '...and the frame of each is made from the answer, which is the token the server renewed', frames().length === 24 && frames().every( function( one ) { return one.getAttribute('src').indexOf( 'nino-preview=r-' ) !== -1 } ) );
+
+	// Drafts that are being made count too: the oldest is dropped for each of them
+	const x = poolWorld( data );
+	const stepX = function( at ) { fire( findAll( poolIn( x ), function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-table-step') !== -1 } )[at], 'click' ); x.rest() };
+	const boxesX = function() { return findAll( poolIn( x ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } ) };
+
+	x.requests.length = 0;
+	x.see( boxesX() );
+	while( x.requests.some( function( r ) { return r.action === 'theme-lab/pool-tile' } ) )
+		x.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( 't-'+ x.requests.find( function( r ) { return r.action === 'theme-lab/pool-tile' } ).payload.block ) );
+
+	stepX( 1 );
+	x.see( boxesX() );
+	stepX( 0 );
+	x.requests.length = 0;
+	x.see( boxesX() );
+
+	check( 'a page that is come back to while the pictures of another page are being made asks for the pictures it holds, with their tokens: those drafts push the oldest out as well', x.requests.length === 24 && x.requests.every( function( r ) { return r.payload.token === 't-'+ r.payload.block } ) );
+}
+
+{
+	// A tile whose request is out is asked for once: a box that is drawn a second time for it waits for the answer, and the server makes one draft for it
+	const data = { sources : [ { kind : 'pool', key : 'pool', name : 'Block pool', version : '1.0.0', count : 60, more : 0, failed : false } ], blocks : [] };
+
+	for( let i = 0; i < 60; i++ )
+		data.blocks.push( { source : { kind : 'pool', key : 'pool' }, own : false, key : 'b-'+ ( i < 10 ? '0' : '' )+ i, names : { en_US : 'B '+ i }, category : 'intro', side : 'page', variants : 0, reason : '' } );
+
+	const w = poolWorld( data );
+	const frames = function() { return findAll( poolIn( w ), function( n ) { return n.tagName === 'IFRAME' } ) };
+	const boxes = function() { return findAll( poolIn( w ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } ) };
+	const step = function( at ) {
+
+		fire( findAll( poolIn( w ), function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-table-step') !== -1 } )[at], 'click' );
+		w.rest();
+	};
+	const asks = function() { return w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-tile' } ) };
+	const answerAll = function( prefix ) {
+
+		while( asks().length > 0 )
+			w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( prefix+ asks()[0].payload.block ) );
+	};
+
+	w.requests.length = 0;
+	w.see( boxes() );
+
+	const first = asks().length;
+
+	step( 1 );
+	step( 0 );
+	w.see( boxes() );
+
+	check( 'the pictures of a page are asked for once while their answers are out, though the page is drawn a second time and seen a second time: one request for each, none for a second draft', first === 24 && asks().length === 24 && asks().every( function( r ) { return r.payload.token === '' } ) );
+	answerAll( 'o-' );
+	check( '...and each box that waited gets its frame from the answer: 24 frames, each with the one token the server made', frames().length === 24 && frames().every( function( one ) { return one.getAttribute('src').indexOf( 'nino-preview=o-' ) !== -1 } ) );
+
+	// Both pages held: 48 drafts. Back on the first page, every one of its 24 would be the oldest to fall out of the drafts that the others make
+	step( 1 );
+	w.see( boxes() );
+	answerAll( 'o-' );
+	step( 0 );
+	w.requests.length = 0;
+	w.see( boxes() );
+
+	check( 'with 48 pictures held, the 24 of a page that is come back to are asked for together: each asks with its token, none is framed at once', asks().length === 24 && asks().every( function( r ) { return r.payload.token === 'o-'+ r.payload.block } ) && frames().length === 0 );
+}
+
+{
+	// A picture is held for its draft less half a minute: seen after that, it is asked for with its token
+	const data = { sources : [ { kind : 'pool', key : 'pool', name : 'Block pool', version : '1.0.0', count : 30, more : 0, failed : false } ], blocks : [] };
+
+	for( let i = 0; i < 30; i++ )
+		data.blocks.push( { source : { kind : 'pool', key : 'pool' }, own : false, key : 'b-'+ ( i < 10 ? '0' : '' )+ i, names : { en_US : 'B '+ i }, category : 'intro', side : 'page', variants : 0, reason : '' } );
+
+	const w = poolWorld( data );
+	const boxes = function() { return findAll( poolIn( w ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } ) };
+	const step = function( at ) {
+
+		fire( findAll( poolIn( w ), function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-table-step') !== -1 } )[at], 'click' );
+		w.rest();
+	};
+	const asks = function() { return w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-tile' } ) };
+
+	w.requests.length = 0;
+	w.see( boxes() );
+
+	while( asks().length > 0 )
+		w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( 'g-'+ asks()[0].payload.block ) );
+
+	step( 1 );
+	step( 0 );
+	w.clock.shift += 880 * 1000;
+	w.requests.length = 0;
+	w.see( boxes() );
+
+	check( 'a picture seen in the last thirty seconds of its draft is asked for, with its token: the draft may be gone before the frame has loaded', asks().length === boxes().length && asks().every( function( r ) { return r.payload.token === 'g-'+ r.payload.block } ) );
+}
+
+{
+	// The tiles that are asked for in the same turn make drafts too: a held picture with 24 newer ones and 23 asked together with it is asked for with its token
+	const data = { sources : [ { kind : 'pool', key : 'pool', name : 'Block pool', version : '1.0.0', count : 48, more : 0, failed : false } ], blocks : [] };
+
+	for( let i = 0; i < 48; i++ )
+		data.blocks.push( { source : { kind : 'pool', key : 'pool' }, own : false, key : 'b-'+ ( i < 10 ? '0' : '' )+ i, names : { en_US : 'B '+ i }, category : 'intro', side : 'page', variants : 0, reason : '' } );
+
+	const w = poolWorld( data );
+	const boxes = function() { return findAll( poolIn( w ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } ) };
+	const step = function( at ) {
+
+		fire( findAll( poolIn( w ), function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-table-step') !== -1 } )[at], 'click' );
+		w.rest();
+	};
+	const asks = function() { return w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-tile' } ) };
+
+	w.requests.length = 0;
+	w.see( boxes() );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( 'h-'+ asks()[0].payload.block ) );
+
+	while( asks().length > 0 )
+		w.reply( 'theme-lab/pool-tile', 500, null );
+
+	step( 1 );
+	w.see( boxes() );
+
+	while( asks().length > 0 )
+		w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( 'h-'+ asks()[0].payload.block ) );
+
+	step( 0 );
+	w.requests.length = 0;
+	w.see( boxes() );
+
+	check( 'the first tile of a page is held, 24 drafts are newer and 23 more are asked for with it: it is asked for with its token, not framed at once', asks().length === 24 && asks()[0].payload.token === 'h-b-00' );
+}
+
+{
+	// What the pool read is fresh for half a minute: shown after twenty seconds it is not read anew, after thirty-one it is
+	const w = poolWorld();
+	const toPool = function() {
+
+		w.h.router.set( 'theme-lab', [ 'blocks' ] );
+		w.h.admin['theme-lab'].showCurrent();
+		w.requests.length = 0;
+		w.h.router.set( 'theme-lab', [ 'blocks', w.h.router.word('pool') ] );
+		w.h.admin['theme-lab'].showCurrent();
+
+		return w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-list' } ).length;
+	};
+
+	w.clock.shift += 20 * 1000;
+
+	const early = toPool();
+
+	w.clock.shift += 11 * 1000;
+
+	check( 'the pool that is shown after twenty seconds is not read anew, and after thirty-one it is - every source, once', early === 0 && toPool() === 1 );
+}
+
+{
+	// The screen writes its address over once it is drawn: what the address wrote as a word stays a word, or the kernel reads %40pool - the key @pool - and the step back opens the sheet of a block that is none
+	const w = poolWorld();
+
+	check( 'the lab drawn at #theme-lab/blocks/@pool leaves the word in the address - not the key @pool, which would ask the server for a block of that key', w.h.router.isWord( w.h.router.current().parts, 1, 'pool' ) === true && w.h.router.current().parts.join('/') === 'blocks/@pool' && none( w, 'theme-lab/block-open' ) );
+}
+
+{
+	// Another area is shown: the table is what Blocks shows the next time; the pool is read on the first showing and not a second time where it is fresh
+	const w = poolWorld();
+
+	check( 'the pool is read once when the lab is opened at its address, and its tiles are drawn: three tiles with the key hero-a, one for each source, each saying its source and its key', w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-list' } ).length === 0
+		&& [ [ 'pool|pool', 'Block pool' ], [ 'own|stock', 'Stock' ], [ 'shipped|nino', 'Nino' ] ].every( function( one ) { return tileOf( w, one[0], 'hero-a' ) !== undefined && text( tileOf( w, one[0], 'hero-a' ) ).indexOf( w.h.ui.format( T('pool/about'), one[1], 'hero-a' ) ) !== -1 } ) );
+	check( '...a block with no name in the language has its key, and the badge of the pool says whether the block is the project\'s own or the one that is delivered', text( tileOf( w, 'own|stock', 'top-bar' ) ).indexOf( 'top-bar' ) !== -1 && text( tileOf( w, 'pool|pool', 'solo' ) ).indexOf( T('pool/own') ) !== -1 && text( tileOf( w, 'pool|pool', 'hero-a' ) ).indexOf( T('pool/delivered') ) !== -1 );
+
+	w.h.router.set( 'theme-lab', [ 'components' ] );
+	w.h.admin['theme-lab'].showCurrent();
+
+	// The pool is out of sight: a tile that is reported seen asks for no picture
+	w.see( [ findAll( tileOf( w, 'pool|pool', 'hero-a' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] ] );
+	check( 'a tile that is reported seen while another area is shown asks for no picture', none( w, 'theme-lab/pool-tile' ) );
+
+	w.h.router.set( 'theme-lab', [ 'blocks' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'after another area the address of the area is the table: the pool is not what Blocks shows', poolIn( w ).hidden === true && w.requests.length === 0 );
+}
+
+{
+	// The toolbar: the categories with their counts, the choice of the source - which gives the categories their counts anew -, the search and the shapes
+	const w = poolWorld();
+	const select = function( id ) { return findAll( w.mount, function( n ) { return n.id === id } )[0] };
+	const labels = function( id ) { return Array.from( findAll( select( id ), function( n ) { return n.tagName === 'OPTION' } ) ).map( function( n ) { return n.textContent } ) };
+	const tiles = function() { return findAll( w.mount, function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ) };
+	const fmt = w.h.ui.format;
+
+	check( 'the categories are listed with how many blocks each has, all of them first, the categories of the lab in its order and then what else there is', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), 'Intro', 3 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Header', 1 ) ].join() );
+	check( '...the sources are listed with the name and the number of their blocks: all of them, the pool, the themes together and each theme by its name', labels('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 6 ), fmt( T('pool/source/choice'), 'Block pool', 2 ), fmt( T('pool/source/themes'), 4 ), fmt( T('pool/source/choice'), 'Stock', 3 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join() && tiles().length === 6 );
+
+	choose( select('theme-lab-pool-source'), 'own|stock' );
+	w.rest();
+
+	check( 'a source that is chosen narrows the tiles to its blocks and gives the categories the counts of that source', tiles().length === 3 && labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 3 ), fmt( T('pool/category/choice'), 'Intro', 1 ), fmt( T('pool/category/choice'), 'Content', 1 ), fmt( T('pool/category/choice'), 'Header', 1 ) ].join() );
+
+	choose( select('theme-lab-pool-category'), 'header' );
+	check( 'a category narrows the tiles of the source', tiles().length === 1 && tiles()[0].dataset.poolRow === 'own|stock|top-bar' );
+
+	choose( select('theme-lab-pool-source'), '@themes' );
+	w.rest();
+	check( 'the themes together are every source but the pool: the counts of the categories are those of the four blocks of the themes, and the category that is chosen narrows them', labels('theme-lab-pool-category')[0] === fmt( T('pool/category/all'), 4 ) && tiles().length === 1 && tiles()[0].dataset.poolRow === 'own|stock|top-bar' );
+	choose( select('theme-lab-pool-category'), '' );
+	check( '...without a category they are four tiles and none of them is of the pool', tiles().length === 4 && tiles().every( function( one ) { return one.dataset.poolRow.indexOf('pool|') !== 0 } ) );
+	choose( select('theme-lab-pool-category'), 'header' );
+
+	choose( select('theme-lab-pool-source'), '' );
+	w.rest();
+	check( 'all sources once more: the category stays, with the counts of all of them', tiles().length === 1 && labels('theme-lab-pool-category')[0] === fmt( T('pool/category/all'), 6 ) );
+	choose( select('theme-lab-pool-category'), '' );
+
+	const shapes = findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } );
+	const grid = function() { return findAll( w.mount, function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles') !== -1 } )[0] };
+
+	check( 'three shapes - large tiles, small tiles and the table - and the large tiles are the one that is shown', shapes.map( function( one ) { return one.getAttribute('aria-label') } ).join() === [ T('pool/view/3'), T('pool/view/4'), T('pool/view/table') ].join() && String( grid().className ).split(' ').indexOf('nino-admin-tiles--3') !== -1 );
+	fire( shapes[1], 'click' );
+	check( 'the small tiles have the bar over the foot of the picture, the large ones under it', String( grid().className ).split(' ').indexOf('nino-admin-tiles--4') !== -1 && findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 && n.parentNode !== null && String( n.parentNode.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } ).length === 1 );
+	fire( shapes[0], 'click' );
+	check( '...and in the large tiles the bar is a child of the tile and no part of the picture', findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 && n.parentNode === tileOf( w, 'own|stock', 'hero-a' ) } ).length === 1 );
+	fire( shapes[2], 'click' );
+
+	const rows = findAll( poolIn( w ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row !== undefined } );
+
+	check( 'the table has a row for each block with its source and its key, and the sources have their own column', rows.length === 6 && rows.filter( function( r ) { return r.dataset.row === 'own|stock|hero-a' } ).length === 1 && text( rows[0] ).indexOf('Block pool') !== -1 );
+}
+
+{
+	// The pictures: asked for when the tile is on screen, once, with the source and the key, and drawn as a frame the browser makes a picture of
+	const w = poolWorld();
+	const pictureOf = function( source, key ) { return findAll( tileOf( w, source, key ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
+
+	check( 'no picture is asked for while no tile is on screen: 6 tiles are drawn, the 5 that have a picture to make are observed and none is asked', w.looked.length === 5 && none( w, 'theme-lab/pool-tile' ) );
+
+	w.see( [ pictureOf( 'own|stock', 'hero-a' ), pictureOf( 'pool|pool', 'hero-a' ) ] );
+	check( 'a tile that is seen asks for its picture with its source, its key and the language of the workbench - and a token only where it has one -; the two that are on screen ask, the other four do not', w.requests.length === 2 && w.requests.every( function( r ) { return r.action === 'theme-lab/pool-tile' } )
+		&& JSON.stringify( w.requests[0].payload ) === JSON.stringify( { kind : 'own', key : 'stock', block : 'hero-a', locale : w.h.admin.workLocale.current, token : '' } ) && w.requests[1].payload.kind === 'pool' && w.requests[1].payload.key === 'pool' );
+
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER('tok-a') );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER('tok-b') );
+
+	const frames = findAll( poolIn( w ), function( n ) { return n.tagName === 'IFRAME' } );
+	const own = findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return n.tagName === 'IFRAME' } )[0];
+
+	check( 'the answer puts a frame in the picture: the address and the query of the draft in the directory of the site, no right at all - a picture, not a page -, and nothing a hand can reach', frames.length === 2 && own.getAttribute('src') === '/site/?nino-preview=tok-a' && own.getAttribute('sandbox') === ''
+		&& own.getAttribute('tabindex') === '-1' && own.getAttribute('aria-hidden') === 'true' );
+
+	// A tile that is drawn a second time - the shape of the tiles changed - takes the picture it has and asks nothing, as long as the draft holds
+	const shapes = findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } );
+
+	fire( shapes[1], 'click' );
+	w.see( [ pictureOf( 'own|stock', 'hero-a' ) ] );
+	check( 'a picture that was asked for is not asked for a second time while its draft holds: the tiles of another shape take it', none( w, 'theme-lab/pool-tile' ) && findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return n.tagName === 'IFRAME' } ).length === 1 );
+
+	// The draft ends after its time: a tile asks anew with the token it had, so that the server renews the draft that is its own
+	w.clock.shift += 901 * 1000;
+	fire( shapes[0], 'click' );
+	w.see( [ pictureOf( 'own|stock', 'hero-a' ) ] );
+	check( 'once the time of the draft is over a tile asks anew, with the token it had', w.requests.length === 1 && w.requests[0].payload.token === 'tok-a' );
+}
+
+{
+	// A block that is off or that the kernel does not read: it says so in its picture, and has no button; the answer of the tile is what says it where the list did not
+	const w = poolWorld();
+	const pictureOf = function( source, key ) { return findAll( tileOf( w, source, key ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
+
+	check( 'a block the kernel does not read says why in its picture and has no button; it is not looked at for a picture', takeIn( tileOf( w, 'own|stock', 'broken' ) ) === undefined && text( pictureOf( 'own|stock', 'broken' ) ).indexOf( w.h.ui.format( T('blocks/state/refused'), 'the root has no id' ) ) !== -1
+		&& takeIn( tileOf( w, 'own|stock', 'hero-a' ) ) !== undefined && w.looked.every( function( one ) { return one !== pictureOf( 'own|stock', 'broken' ) } ) );
+
+	w.see( [ pictureOf( 'pool|pool', 'solo' ), pictureOf( 'shipped|nino', 'hero-a' ) ] );
+	w.reply( 'theme-lab/pool-tile', 200, { state : 'off' } );
+	w.reply( 'theme-lab/pool-tile', 200, { state : 'refused', reason : 'the block names no place' } );
+	check( 'a block that needs a feature that is off says so in its picture and loses its button; one the kernel refuses says why', text( pictureOf( 'pool|pool', 'solo' ) ).indexOf( T('pool/tile/off') ) !== -1 && takeIn( tileOf( w, 'pool|pool', 'solo' ) ) === undefined
+		&& text( pictureOf( 'shipped|nino', 'hero-a' ) ).indexOf( w.h.ui.format( T('blocks/state/refused'), 'the block names no place' ) ) !== -1 && takeIn( tileOf( w, 'shipped|nino', 'hero-a' ) ) === undefined );
+
+	w.see( [ pictureOf( 'pool|pool', 'hero-a' ) ] );
+	w.reply( 'theme-lab/pool-tile', 500, { error : 'x' } );
+	check( 'a picture that could not be made says so and the block can still be taken', text( pictureOf( 'pool|pool', 'hero-a' ) ).indexOf( T('pool/tile/failed') ) !== -1 && takeIn( tileOf( w, 'pool|pool', 'hero-a' ) ) !== undefined );
+}
+
+{
+	// Taking: the request names the source and the block and carries the stamp; the answer is said with the key the copy has, and the looks the block names are offered
+	const w = poolWorld();
+	const told = [];
+
 	w.h.ui.say = function( words ) { told.push( words ) };
+	w.requests.length = 0;
 
-	const button = findAll( w.mount, function( n ) { return n.id === 'theme-lab-blocks-take' } )[0];
+	const button = takeIn( tileOf( w, 'own|stock', 'hero-a' ) );
 
-	check( 'the area Blocks has the button Take from a theme beside Make, and it asks nothing until it is pressed', button !== undefined && button.textContent.trim() === T('take') && w.requests.length === 0 );
+	check( 'the button of a tile is named with the block and its source, so that three buttons of one key can be told apart', button.getAttribute('aria-label') === w.h.ui.format( T('pool/take/of'), 'Hero A', 'Stock' ) && button.textContent.trim() === '' && button.tagName === 'BUTTON' );
 
 	w.h.admin['theme-lab'].model.state.files['theme.css'] = 'x { }';
 	button.click();
-	check( 'where a draft stands the button says to wait and asks nothing', told.join() === T('take/wait') && w.requests.length === 0 && w.dialog() === null );
+	check( 'where a draft stands the button says to wait and asks nothing', told.join() === T('pool/wait') && w.requests.length === 0 );
 	delete w.h.admin['theme-lab'].model.state.files['theme.css'];
 	told.length = 0;
 
 	button.click();
-	check( 'pressed, it asks the sources with nothing else in the request', w.requests.length === 1 && w.requests[0].action === 'theme-lab/sources' && JSON.stringify( w.requests[0].payload ) === '{}' );
-	w.answer( 200, { sources : SOURCES() } );
 
-	const dialog = w.dialog();
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/pool-take' } );
 
-	check( 'the dialog says that a block is taken as a copy and has the two choices, the block waiting for the theme', dialog !== null && text( dialog ).indexOf( T('take/block/message') ) !== -1 && findAll( dialog, function( n ) { return n.tagName === 'SELECT' } ).length === 2
-		&& findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' } ).length === 1 );
+	check( 'the block is sent with its source and the stamp the screen read, and nothing else - no path', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', kind : 'own', key : 'stock', block : 'hero-a' } ) );
+	check( '...while it is out no second take starts', ( button.click(), w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-take' } ).length === 1 ) );
 
-	choose( selectOf( w, 'source' ), 'own:stock' );
-	choose( selectOf( w, 'source' ), 'shipped:nino' );
-	check( 'each choice of a theme asks what it has - the kind and the key and nothing else', w.requests.length === 2 && w.requests.every( function( r ) { return r.action === 'theme-lab/take-blocks' } ) && JSON.stringify( w.requests[1].payload ) === JSON.stringify( { kind : 'shipped', key : 'nino' } ) );
-	w.answer( 200, TAKEN_BLOCKS() );
-	check( 'the answer of the earlier choice is dropped: the list of blocks waits for the answer of the theme that is the one chosen', findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' } ).length === 1 );
-	w.answer( 200, TAKEN_BLOCKS() );
+	const waiting = findAll( poolIn( w ), function( n ) { return n.tagName === 'BUTTON' && String( n.id ).indexOf('theme-lab-pool-take-') === 0 } );
 
-	const options = Array.from( findAll( selectOf( w, 'what' ), function( n ) { return n.tagName === 'OPTION' } ) ).map( function( n ) { return [ n.value, n.textContent, n.disabled === true ] } );
+	check( '...and while it is out every button of the pool waits: a block is taken into the saved theme one at a time', waiting.length > 1 && waiting.every( function( one ) { return one.disabled === true } ) );
 
-	check( 'the blocks of the theme are listed with name, key, side and the number of variants - one is told in the form of one -; a block with no name has its key; a block the kernel does not read stays in the list, greyed out with its reason', JSON.stringify( options ) === JSON.stringify( [
-		[ 'hero-a', w.h.ui.format( T('take/block/option'), 'Hero A', 'hero-a', T('blocks/side/page')+ ', '+ w.h.ui.format( T('take/block/variants'), 2 ) ), false ],
-		[ 'top-bar', w.h.ui.format( T('take/block/option'), 'top-bar', 'top-bar', T('blocks/side/header') ), false ],
-		[ 'solo', w.h.ui.format( T('take/block/option'), 'Solo', 'solo', T('blocks/side/page')+ ', '+ T('take/block/variants/one') ), false ],
-		[ 'broken', w.h.ui.format( T('take/block/option'), 'Broken', 'broken', T('blocks/side/page') )+ ' - the root has no id', true ],
-	] ) );
-}
-
-{
-	// Taking: the request names the theme and the block and carries the stamp; the answer is said with the key the copy has, and the looks the block names are offered
-	const w = world();
-	const told = [];
-
-	w.open( BLOCKS(), [ 'blocks' ] );
-	w.requests.length = 0;
-	w.h.ui.say = function( words ) { told.push( words ) };
-
-	const start = function( w ) {
-		findAll( w.mount, function( n ) { return n.id === 'theme-lab-blocks-take' } )[0].click();
-		w.answer( 200, { sources : SOURCES() } );
-		choose( selectOf( w, 'source' ), 'own:stock' );
-		w.answer( 200, TAKEN_BLOCKS() );
-	};
-
-	start( w );
-	w.press( T('take/submit') );
-
-	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/take-block' } );
-
-	check( 'the block that is chosen is sent with the theme and the stamp the screen read, and nothing else - no path', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', kind : 'own', key : 'stock', block : 'hero-a' } ) );
-
-	w.reply( 'theme-lab/take-block', 404, { error : 'x', code : 'theme-lab_take_block', params : [ 'hero-a' ], field : 'block' } );
-	check( 'a refusal is said in the dialog, which stays open', w.dialog() !== null && text( w.dialog() ).indexOf( 'hero-a' ) !== -1 && told.length === 0 );
-	w.press( T('take/submit') );
-	w.reply( 'theme-lab/take-block', 200, TAKE_ANSWER( { as : 'hero-a-2', named : 'Hero A 2', taken : { block : 'hero-a', as : 'hero-a-2', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, looks : BAND_OFFER } ) );
+	w.reply( 'theme-lab/pool-take', 404, { error : 'x', code : 'theme-lab_take_block', params : [ 'hero-a' ], field : 'block' } );
+	check( 'a refusal is said and the tile can be pressed once more - every button of the pool does', told.length === 1 && takeIn( tileOf( w, 'own|stock', 'hero-a' ) ).disabled !== true && waiting.every( function( one ) { return one.disabled !== true } ) );
+	told.length = 0;
+	takeIn( tileOf( w, 'own|stock', 'hero-a' ) ).click();
+	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { as : 'hero-a-2', named : 'Hero A 2', taken : { block : 'hero-a', as : 'hero-a-2', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, looks : BAND_OFFER } ) );
 	check( 'a copy that has another key than the block has says so: the block, the theme and the key of the copy - and the name it was given where its own was taken', told[0] === w.h.ui.format( T('take/block/taken/as'), 'hero-a', 'Stock', 'hero-a-2' )+ ' '+ w.h.ui.format( T('take/block/named'), 'Hero A 2' ) );
 
 	const offer = w.dialog();
@@ -3789,22 +4220,41 @@ const BAND_OFFER = [ { component : 'section-wrap', look : 'band', group : 'secti
 }
 
 {
-	// A look that is in the working theme meanwhile is no reason to stop; a stamp that moved closes the offer and reads the lab anew; leaving the offer reads the lab anew too
-	const w = world();
+	// A block of the pool: no theme to fetch looks from - the block says that it uses the standard look, and the lab is read anew
+	const w = poolWorld();
 	const told = [];
 
-	w.open( BLOCKS(), [ 'blocks' ] );
-	w.requests.length = 0;
 	w.h.ui.say = function( words ) { told.push( words ) };
+	const pictureOf = function( source, key ) { return findAll( tileOf( w, source, key ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
 
+	w.see( [ pictureOf( 'pool|pool', 'hero-a' ) ] );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER('tok-p') );
+	w.requests.length = 0;
+	takeIn( tileOf( w, 'pool|pool', 'hero-a' ) ).click();
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/pool-take' } );
+
+	check( 'a block of the pool is sent with the kind and the key of the pool', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', kind : 'pool', key : 'pool', block : 'hero-a' } ) );
+	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { taken : { block : 'hero-a', as : 'hero-a', source : { key : 'pool', name : 'Block pool', version : '1.0.0' } }, looks : [ BAND_OFFER[1] ] } ) );
+	check( 'the answer is said with the pool as its source, then a hint that the block uses the standard look where the working theme lacks a look; no dialog, nothing is fetched, and the lab is read anew',
+		told[0] === w.h.ui.format( T('take/block/taken'), 'hero-a', 'Block pool' ) && told[1] === T('pool/looks') && w.dialog() === null && none( w, 'theme-lab/take' ) && w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+	w.reply( 'theme-lab/list', 200, BLOCKS() );
+	check( '...and the pool is still the view that is shown, with the focus on the button of the tile that was taken', poolIn( w ).hidden === false && w.h.doc.activeElement === idOf( w, 'theme-lab-pool-take-0' ) );
+
+	// The copy may have given the working theme a look the pictures are drawn in: a picture that was made is asked for anew after a take, with the token it had
+	w.requests.length = 0;
+	w.see( [ pictureOf( 'pool|pool', 'hero-a' ) ] );
+	check( '...and the pictures are asked for anew after a take, under the token they have: the draft of the stylesheet of before is not the picture of the stylesheet that is there', w.requests.length === 1 && w.requests[0].action === 'theme-lab/pool-tile' && w.requests[0].payload.token === 'tok-p' );
+}
+
+{
+	// A look that is in the working theme meanwhile is no reason to stop; a stamp that moved closes the offer and reads the lab anew; leaving the offer reads the lab anew too
 	const offerOf = function( w, looks ) {
-		findAll( w.mount, function( n ) { return n.id === 'theme-lab-blocks-take' } )[0].click();
-		w.answer( 200, { sources : SOURCES() } );
-		choose( selectOf( w, 'source' ), 'own:stock' );
-		w.answer( 200, TAKEN_BLOCKS() );
-		w.press( T('take/submit') );
-		w.reply( 'theme-lab/take-block', 200, TAKE_ANSWER( { looks : looks } ) );
+		w.requests.length = 0;
+		takeIn( tileOf( w, 'own|stock', 'hero-a' ) ).click();
+		w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { looks : looks } ) );
 	};
+	const w = poolWorld();
 
 	offerOf( w, [ BAND_OFFER[0], { component : 'footer-wrap', look : 'dark', group : 'footer', label : 'Dark', fetch : true }, { component : 'header-wrap', look : 'bar', group : 'header', label : 'Bar', fetch : true } ] );
 	w.requests.length = 0;
@@ -3816,11 +4266,9 @@ const BAND_OFFER = [ { component : 'section-wrap', look : 'band', group : 'secti
 	w.reply( 'theme-lab/take', 409, { error : 'x', code : 'theme-lab_changed' } );
 	check( 'a working theme that moved ends the offer and reads the lab anew', w.dialog() === null && w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
 
-	const x = world();
+	const x = poolWorld();
 
-	x.open( BLOCKS(), [ 'blocks' ] );
-	x.requests.length = 0;
-	x.h.ui.say = function( words ) { told.push( words ) };
+	x.h.ui.say = function() {};
 	offerOf( x, BAND_OFFER );
 	x.requests.length = 0;
 	x.press( T('take/looks/submit') );
@@ -3833,41 +4281,68 @@ const BAND_OFFER = [ { component : 'section-wrap', look : 'band', group : 'secti
 
 {
 	// A block that names no look the theme lacks, and one whose looks no theme has: no question to ask
-	const w = world();
+	const w = poolWorld();
 	const told = [];
 
-	w.open( BLOCKS(), [ 'blocks' ] );
-	w.requests.length = 0;
 	w.h.ui.say = function( words ) { told.push( words ) };
 
 	const taken = function( looks ) {
 		told.length = 0;
 		w.requests.length = 0;
-		findAll( w.mount, function( n ) { return n.id === 'theme-lab-blocks-take' } )[0].click();
-		w.answer( 200, { sources : SOURCES() } );
-		choose( selectOf( w, 'source' ), 'own:stock' );
-		w.answer( 200, TAKEN_BLOCKS() );
-		w.press( T('take/submit') );
-		w.reply( 'theme-lab/take-block', 200, TAKE_ANSWER( { looks : looks } ) );
+		takeIn( tileOf( w, 'own|stock', 'hero-a' ) ).click();
+		w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { looks : looks } ) );
 	};
 
 	taken( [] );
 	check( 'a block that leaves no look to fetch says that it is taken and asks nothing; the lab is read anew', told.join() === w.h.ui.format( T('take/block/taken'), 'hero-a', 'Stock' ) && w.dialog() === null && w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
 	w.reply( 'theme-lab/list', 200, BLOCKS() );
-	check( '...and the focus is on Take over the table, as the lab read anew has lost the button of the dialog', w.h.doc.activeElement === idOf( w, 'theme-lab-blocks-take' ) );
 	taken( [ BAND_OFFER[1] ] );
 	check( 'a block whose look no theme has says that it is drawn in the standard look - and there is nothing to take, so no dialog', told[1] === w.h.ui.format( T('take/looks/standard'), 'section-wrap.ghost' ) && w.dialog() === null && none( w, 'theme-lab/take' ) );
 }
 
 {
-	// A component group may be named blocks, as any group may: its button to take from a theme and the button of the area Blocks are two buttons with two ids
+	// The list that cannot be read, and the sources that are only part of it
+	const w = world();
+
+	w.open( BLOCKS(), [ 'blocks', w.h.router.word('pool') ] );
+	w.reply( 'theme-lab/pool-list', 500, {} );
+	w.requests.length = 0;
+	check( 'a list that could not be read says so, with a button to ask once more, and no tile', text( poolIn( w ) ).indexOf( T('error/pool') ) !== -1 && idOf( w, 'theme-lab-pool-retry' ) !== undefined );
+	idOf( w, 'theme-lab-pool-retry' ).click();
+	check( 'the button asks once more', w.requests.length === 1 && w.requests[0].action === 'theme-lab/pool-list' );
+
+	const data = POOL();
+
+	data.sources[1].failed = true;
+	data.sources[2].more = 7;
+	w.reply( 'theme-lab/pool-list', 200, data );
+	check( 'a source that failed is said, and one with more blocks than are listed says how many are left out; the others are drawn', text( poolIn( w ) ).indexOf( w.h.ui.format( T('pool/source/failed'), 'Stock' ) ) !== -1 && text( poolIn( w ) ).indexOf( w.h.ui.format( T('pool/more'), 'Nino', 7 ) ) !== -1 && tileOf( w, 'pool|pool', 'solo' ) !== undefined );
+
+	const empty = world();
+
+	empty.open( BLOCKS(), [ 'blocks', empty.h.router.word('pool') ] );
+	empty.reply( 'theme-lab/pool-list', 200, { sources : [ { kind : 'pool', key : 'pool', name : 'Block pool', version : '1.0.0', count : 0, more : 0, failed : false } ], blocks : [] } );
+	check( 'a pool with no block says so and says how a block gets there', text( poolIn( empty ) ).indexOf( T('pool/empty') ) !== -1 );
+
+	const bare = world();
+	const some = POOL();
+
+	some.blocks = some.blocks.filter( function( one ) { return one.source.kind !== 'pool' } );
+	some.sources[0].count = 0;
+	bare.open( BLOCKS(), [ 'blocks', bare.h.router.word('pool') ] );
+	bare.reply( 'theme-lab/pool-list', 200, some );
+	check( 'a pool with no block beside themes that have some says so over their tiles', text( poolIn( bare ) ).indexOf( T('pool/empty') ) !== -1 && tileOf( bare, 'own|stock', 'hero-a' ) !== undefined );
+}
+
+{
+	// A component group may be named blocks, as any group may: no id of the lab is there twice, and the area Blocks has no button of the old dialog
 	const w = world();
 
 	w.open( PARTS( { partList : PART_LIST().map( function( one ) { return one.group === 'footer' ? Object.assign( one, { group : 'blocks', label : 'Blocks' } ) : one } ) } ), [ 'components', 'blocks', 'part' ] );
 
 	const ids = findAll( w.mount, function( n ) { return typeof n.id === 'string' && n.id !== '' } ).map( function( n ) { return n.id } );
 
-	check( 'the button of the area Blocks has an id that no group can have: with a group named blocks no id of the lab is there twice, and each button is its own', ids.length === new Set( ids ).size && ids.indexOf('theme-lab-blocks-take') !== -1 && ids.indexOf('theme-lab-take-blocks') !== -1 && idOf( w, 'theme-lab-take-blocks' ) !== idOf( w, 'theme-lab-blocks-take' ) );
+	check( 'with a group named blocks no id of the lab is there twice, the button of that group is its own, and the area Blocks has no button that takes a block from a theme', ids.length === new Set( ids ).size && ids.indexOf('theme-lab-take-blocks') !== -1 && ids.indexOf('theme-lab-blocks-take') === -1 );
 }
 
 // --- I2. the picture made of the preview -----------------------------------------------------------------------------------------

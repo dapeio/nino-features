@@ -7,7 +7,7 @@ declare(strict_types=1);
  *											of the lab, the real action of the Builder and real requests of the website
  *
  *											A. the actions, the log line and the words of the two codes this suite holds
- *											B. what a source has to take: the blocks with side, variants, looks and pictures; looking changes nothing; the right; a source that is none
+ *											B. what the sources have to take, in one request: every source with its blocks, side, variants and reason; looking changes nothing; the right; a source that is none
  *											C. taking a block: every file of the folder - variants, texts, images - byte-equal, the source in block.json, soft - no state -, no key taken over: -2 and -3, a key of a feature -2;
  *											   the refusals - a stale stamp, a key the source has not - and nothing written for them
  *											D. the looks the block names: the ones the working theme has not are told, the ones the source has are fetched by the path of a look, the ones the source lacks too are told
@@ -114,11 +114,12 @@ $folder = static function( string $key ) use ( $working ): array {
 	return array_filter( $working(), static fn( string $path ): bool => str_starts_with( $path, 'blocks/'. $key. '/' ), ARRAY_FILTER_USE_KEY );
 };
 
-$actions = array_values( array_filter( array_keys( \Nino\Modules\ThemeLab\Admin::actions() ), static fn( string $action ): bool => str_starts_with( $action, 'theme-lab/take-' ) === true ) );
-check( 'the panel has the two actions of taking a block, and the log has a line for taking one with the block and the theme', $actions === [ 'theme-lab/take-blocks', 'theme-lab/take-block' ]
-	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/take-block', [ 'block' => 'hero-band', 'key' => 'second' ] ), 'hero-band' ) === true
-	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/take-block', [ 'block' => 'hero-band', 'key' => 'second' ] ), 'second' ) === true
-	&& \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/take-blocks', [ 'key' => 'second' ] ) === '' );
+$actions = array_values( array_filter( array_keys( \Nino\Modules\ThemeLab\Admin::actions() ), static fn( string $action ): bool => str_starts_with( $action, 'theme-lab/pool-' ) === true || str_starts_with( $action, 'theme-lab/take-' ) === true ) );
+check( 'the panel has the three actions of the block pool and none of the dialog that took a block from a theme, and the log has a line for taking one with the block and the theme and one for the pool', $actions === [ 'theme-lab/pool-list', 'theme-lab/pool-tile', 'theme-lab/pool-take' ]
+	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/pool-take', [ 'block' => 'hero-band', 'kind' => 'own', 'key' => 'second' ] ), 'hero-band' ) === true
+	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/pool-take', [ 'block' => 'hero-band', 'kind' => 'own', 'key' => 'second' ] ), 'second' ) === true
+	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/pool-take', [ 'block' => 'hero-band', 'kind' => 'pool', 'key' => 'pool' ] ), 'pool' ) === true
+	&& \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/pool-list', [ 'key' => 'second' ] ) === '' && \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/pool-tile', [ 'block' => 'hero-band' ] ) === '' );
 check( 'the two codes of this suite have a sentence in both languages, and a sentence of one parameter', ( function() use ( $sentences ): bool {
 
 	foreach( [ 'en_US', 'de_DE' ] as $locale )
@@ -195,35 +196,40 @@ check( 'the button and the dialog of the Builder say Save as block / Als Block s
 echo "\nB. What a source has to take\n";
 
 $before = tklTree( $dir );
-[ $status, $body ] = tklCall( $app, 'take-blocks', [ 'kind' => 'own', 'key' => 'second' ] );
-$blocks = array_column( $body['blocks'] ?? [], null, 'key' );
-check( 'the blocks of a source are listed by key with name, side, variants, looks and the number of pictures, in the language of the session, and no reason where the kernel reads the block', $status === 200 && array_keys( $blocks ) === [ 'hero-band', 'hero-full', 'pic-hero', 'top-line' ]
-	&& $blocks['pic-hero']['side'] === 'page' && $blocks['top-line']['side'] === 'header' && $blocks['top-line']['variants'] === [] && $blocks['top-line']['pictures'] === 0 && $blocks['pic-hero']['name'] === 'Hero mit Vollbild' && array_column( $blocks['pic-hero']['variants'], 'name' ) === [ 'image-compact', 'plain' ] && $blocks['pic-hero']['pictures'] === 1 && $blocks['pic-hero']['reason'] === ''
-	&& $blocks['hero-band']['looks'] === [ [ 'component' => 'section-wrap', 'look' => 'band' ] ] && ( $body['source']['key'] ?? '' ) === 'second' && ( $body['source']['version'] ?? '' ) === '9.0.0' && $body['more'] === 0 );
+[ $status, $body ] = tklCall( $app, 'pool-list', [] );
+$sources = array_column( $body['sources'] ?? [], null, 'key' );
+$blocks = array_column( array_filter( $body['blocks'] ?? [], static fn( array $row ): bool => ( $row['source']['key'] ?? '' ) === 'second' ), null, 'key' );
+check( 'one request lists every source - the pool first, then the themes there are to take from, never the working theme - each with its name, version, how many blocks it lists and none that failed', $status === 200
+	&& array_column( $body['sources'] ?? [], 'key' ) === [ 'pool', 'nino', 'bare', 'second' ] && array_column( $body['sources'], 'kind' ) === [ 'pool', 'shipped', 'own', 'own' ] && ( $sources['second']['name'] ?? '' ) === 'Quelle second' && ( $sources['second']['version'] ?? '' ) === '9.0.0'
+	&& ( $sources['second']['count'] ?? 0 ) === 4 && ( $sources['second']['more'] ?? 1 ) === 0 && array_column( $body['sources'], 'failed' ) === [ false, false, false, false ] );
+check( 'the blocks of a source are listed by key with their names in every language, side, category, the number of variants and no reason where the kernel reads the block, each with the source it is of', array_keys( $blocks ) === [ 'hero-band', 'hero-full', 'pic-hero', 'top-line' ]
+	&& $blocks['pic-hero']['side'] === 'page' && $blocks['top-line']['side'] === 'header' && $blocks['top-line']['variants'] === 0 && ( $blocks['pic-hero']['names']['de_DE'] ?? '' ) === 'Hero mit Vollbild' && ( $blocks['pic-hero']['names']['en_US'] ?? '' ) === 'Hero, full screen'
+	&& $blocks['pic-hero']['variants'] === 2 && $blocks['pic-hero']['reason'] === '' && $blocks['pic-hero']['category'] === 'intro' && $blocks['pic-hero']['own'] === false && $blocks['pic-hero']['source'] === [ 'kind' => 'own', 'key' => 'second' ] );
 check( 'looking changed nothing on the disk of the project', tklTree( $dir ) === $before && $states() === [] );
 
 foreach( [ [ 'own', 'nothing' ], [ 'shipped', 'other' ], [ 'nonsense', 'second' ], [ '', '' ] ] as [ $kind, $key ] ) {
-	[ $status, $body ] = tklCall( $app, 'take-blocks', [ 'kind' => $kind, 'key' => $key ] );
-	check( 'a theme that is none ('. $kind. ':'. $key. ') is refused: 409 and the code theme_source of the panel Theme', $status === 409 && ( $body['code'] ?? '' ) === 'theme_source' );
+	[ $status, $body ] = tklCall( $app, 'pool-take', [ 'kind' => $kind, 'key' => $key, 'block' => 'hero-band', 'stamp' => Theme::stamp( $app ) ] );
+	check( 'a source that is none ('. $kind. ':'. $key. ') is refused by the take: 409 and the code theme_source of the panel Theme, and nothing is written', $status === 409 && ( $body['code'] ?? '' ) === 'theme_source' && tklTree( $dir ) === $before );
 }
 
 ninoUser( $app, 'theme-only@example.com', [ Theme::PERM ] );
-[ $listStatus ] = tklCall( $app, 'take-blocks', [ 'kind' => 'own', 'key' => 'second' ] );
-[ $takeStatus ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'second', 'block' => 'pic-hero', 'stamp' => Theme::stamp( $app ) ] );
-check( 'with the right of Theme alone nothing is listed and nothing is taken: 403 for both, nothing written', $listStatus === 403 && $takeStatus === 403 && tklTree( $dir ) === $before );
+[ $listStatus ] = tklCall( $app, 'pool-list', [] );
+[ $tileStatus ] = tklCall( $app, 'pool-tile', [ 'kind' => 'own', 'key' => 'second', 'block' => 'pic-hero', 'locale' => 'en_US' ] );
+[ $takeStatus ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'second', 'block' => 'pic-hero', 'stamp' => Theme::stamp( $app ) ] );
+check( 'with the right of Theme alone nothing is listed, no picture is made and nothing is taken: 403 for all three, nothing written', $listStatus === 403 && $tileStatus === 403 && $takeStatus === 403 && tklTree( $dir ) === $before );
 ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM ] );
 
 echo "\nC. Taking a block\n";
 
 $idsBefore = $states();
 $treeBefore = tklTree( $dir );
-[ $status, $body ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'second', 'block' => 'pic-hero', 'stamp' => 'not the stamp' ] );
+[ $status, $body ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'second', 'block' => 'pic-hero', 'stamp' => 'not the stamp' ] );
 check( 'a stamp that is not the working theme\'s is refused: 409 and the code theme-lab_changed, nothing is written', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_changed' && tklTree( $dir ) === $treeBefore );
-[ $status, $body ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'second', 'block' => 'nothing-of-that', 'stamp' => Theme::stamp( $app ) ] );
+[ $status, $body ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'second', 'block' => 'nothing-of-that', 'stamp' => Theme::stamp( $app ) ] );
 $said['theme-lab_take_block'] = $body['code'] ?? '';
 check( 'a block the source has not is 404 with the code theme-lab_take_block, the key as its parameter and the field block', $status === 404 && ( $body['code'] ?? '' ) === 'theme-lab_take_block' && ( $body['params'] ?? [] ) === [ 'nothing-of-that' ] && ( $body['field'] ?? '' ) === 'block' && tklTree( $dir ) === $treeBefore );
 foreach( [ '', 'Hero', 'a/b', '../x', str_repeat( 'a', 41 ) ] as $bad ) {
-	[ $status, $body ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'second', 'block' => $bad, 'stamp' => Theme::stamp( $app ) ] );
+	[ $status, $body ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'second', 'block' => $bad, 'stamp' => Theme::stamp( $app ) ] );
 	check( 'a block that is no key ('. substr( $bad, 0, 12 ). ') is 400 with the same code, and nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_take_block' && tklTree( $dir ) === $treeBefore );
 }
 
@@ -246,7 +252,7 @@ $sameFiles = static function( array $got, array $wanted, string $key ): bool {
 	return true;
 };
 $stamp = Theme::stamp( $app );
-[ $status, $taken ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'second', 'block' => 'pic-hero', 'stamp' => $stamp ] );
+[ $status, $taken ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'second', 'block' => 'pic-hero', 'stamp' => $stamp ] );
 $copy = $folder( 'pic-hero' );
 $want = $blockFiles( 'pic-hero' );
 ksort( $want );
@@ -265,27 +271,27 @@ check( '...it is soft: no state of the theme is saved; the kernel lists the copy
 check( '...the answer names the source and the block, and says no look is to be fetched: the block names none', ( $taken['taken']['block'] ?? '' ) === 'pic-hero' && ( $taken['taken']['source']['key'] ?? '' ) === 'second' && $taken['looks'] === [] );
 
 // The key is taken: the copy gets -2, then -3, and the answer says so
-[ $status, $second ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'second', 'block' => 'pic-hero', 'stamp' => Theme::stamp( $app ) ] );
-[ $statusThree, $third ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'second', 'block' => 'pic-hero', 'stamp' => Theme::stamp( $app ) ] );
+[ $status, $second ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'second', 'block' => 'pic-hero', 'stamp' => Theme::stamp( $app ) ] );
+[ $statusThree, $third ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'second', 'block' => 'pic-hero', 'stamp' => Theme::stamp( $app ) ] );
 check( 'a key the working theme holds is not taken over: the copy is pic-hero-2, and the next pic-hero-3; the first copy is as it was', $status === 200 && ( $second['as'] ?? '' ) === 'pic-hero-2' && $statusThree === 200 && ( $third['as'] ?? '' ) === 'pic-hero-3'
 	&& ( $second['taken']['block'] ?? '' ) === 'pic-hero' && array_keys( $folder( 'pic-hero-2' ) ) === array_keys( array_diff_key( $folder( 'pic-hero-2' ), [ 'x' => 1 ] ) ) && array_map( static fn( string $path ): string => str_replace( 'pic-hero-2/', 'pic-hero/', $path ), array_keys( $folder( 'pic-hero-2' ) ) ) === array_keys( $copy ) && $folder( 'pic-hero' ) === $copy );
 $nameOf = static fn( string $key ): string => (string) ( \Nino\Blocks::all( $app )[$key]['name']['de_DE'] ?? '' );
 check( 'the copy of a key that was taken has a name of its own, as the key has a number: the three copies are called Hero mit Vollbild 2, 3 and 4, and the answer of the take says the name it gave - the lab then takes each of them as a block of its own', ( $second['named'] ?? '' ) === 'Hero mit Vollbild 3' && ( $third['named'] ?? '' ) === 'Hero mit Vollbild 4'
 	&& [ $nameOf( 'pic-hero' ), $nameOf( 'pic-hero-2' ), $nameOf( 'pic-hero-3' ) ] === [ 'Hero mit Vollbild 2', 'Hero mit Vollbild 3', 'Hero mit Vollbild 4' ] && count( array_unique( array_map( $nameOf, array_keys( \Nino\Blocks::all( $app ) ) ) ) ) === count( \Nino\Blocks::all( $app ) ) - 0 );
-[ $status, $feature ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'second', 'block' => 'hero-full', 'stamp' => Theme::stamp( $app ) ] );
+[ $status, $feature ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'second', 'block' => 'hero-full', 'stamp' => Theme::stamp( $app ) ] );
 check( 'a key a block of a feature holds is taken as well: hero-full comes as hero-full-2, and the block of the feature is not hidden', $status === 200 && ( $feature['as'] ?? '' ) === 'hero-full-2' && $folder( 'hero-full' ) === []
 	&& ( \Nino\Blocks::all( $app )['hero-full']['origin'] ?? 'theme' ) !== 'theme' );
 
 echo "\nD. The looks a block names\n";
 
 $beforeBand = tklTree( $dir );
-[ $status, $band ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'bare', 'block' => 'hero-band', 'stamp' => Theme::stamp( $app ) ] );
+[ $status, $band ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'bare', 'block' => 'hero-band', 'stamp' => Theme::stamp( $app ) ] );
 check( 'a block that names a look the working theme has not and its source has not either: the answer says so - no group, nothing to fetch', $status === 200 && ( $band['as'] ?? '' ) === 'hero-band'
 	&& ( $band['looks'] ?? [] ) === [ [ 'component' => 'section-wrap', 'look' => 'band', 'group' => '', 'label' => '', 'fetch' => false ] ] );
 check( '...and nothing else is written: the working theme has the block and no look of the band', array_keys( array_diff_key( tklTree( $dir ), $beforeBand ) ) !== [] && isset( $working()['parts/section/looks/section-wrap.band.css'] ) === false
 	&& str_contains( $working()['parts/section/part.json'], 'band' ) === false );
 
-[ $status, $second ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'second', 'block' => 'hero-band', 'stamp' => Theme::stamp( $app ) ] );
+[ $status, $second ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'second', 'block' => 'hero-band', 'stamp' => Theme::stamp( $app ) ] );
 check( 'the same block from a source that has the look: the key is taken, so the copy is hero-band-2, and the look is offered - its group, its label in the language of the session, to be fetched',
 	$status === 200 && ( $second['as'] ?? '' ) === 'hero-band-2' && ( $second['looks'] ?? [] ) === [ [ 'component' => 'section-wrap', 'look' => 'band', 'group' => 'section', 'label' => 'Band', 'fetch' => true ] ] );
 check( '...the offer is of what is missing: the look is in no part of the working theme yet', isset( $working()['parts/section/looks/section-wrap.band.css'] ) === false );
@@ -295,7 +301,7 @@ $offer = $second['looks'][0];
 $part = json_decode( $working()['parts/section/part.json'] ?? 'null', true );
 check( 'the look is fetched by the path of a look: 200, soft, and the working theme has the look of the source - its file byte-equal - with its source', $status === 200 && ( $fetched['hard'] ?? true ) === false
 	&& ( $working()['parts/section/looks/section-wrap.band.css'] ?? '' ) === (string) file_get_contents( $shippedDir. '/parts/section/looks/section-wrap.band.css' ) && ( $part['looks']['section-wrap']['band']['source']['theme'] ?? '' ) === 'second' && $states() === $idsBefore );
-[ $status, $after ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'second', 'block' => 'hero-band', 'stamp' => Theme::stamp( $app ) ] );
+[ $status, $after ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'second', 'block' => 'hero-band', 'stamp' => Theme::stamp( $app ) ] );
 check( 'once the look is there a block that names it leaves nothing to fetch: hero-band-3 comes with no looks', $status === 200 && ( $after['as'] ?? '' ) === 'hero-band-3' && $after['looks'] === [] );
 
 // A look the working theme has not and no theme has, whatever the word: the block is taken whole, and the answer says the block draws the standard look there
@@ -305,7 +311,7 @@ foreach( tklFilesOf( $shippedDir. '/blocks/hero-band' ) as $path => $bytes )
 	$ghost['blocks/ghost-block/'. $path] = str_replace( 'look="band"', 'look="missing"', $bytes );
 
 $ownTheme( 'ghosts', $ghost );
-[ $status, $ghosted ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'ghosts', 'block' => 'ghost-block', 'stamp' => Theme::stamp( $app ) ] );
+[ $status, $ghosted ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'ghosts', 'block' => 'ghost-block', 'stamp' => Theme::stamp( $app ) ] );
 check( 'a look of a word the working theme has not and the source has not is named whatever the word: the block is taken, and the answer lists the word as one the block draws in the standard look',
 	$status === 200 && ( $ghosted['as'] ?? '' ) === 'ghost-block' && ( $ghosted['looks'] ?? [] ) === [ [ 'component' => 'section-wrap', 'look' => 'missing', 'group' => '', 'label' => '', 'fetch' => false ] ] );
 
@@ -314,17 +320,16 @@ $varLook = $blockFiles( 'var-look' );
 $varLook['blocks/var-look/variants/plain.tpl'] = str_replace( 'ground="dark"', 'ground="dark" look="variantonly"', $varLook['blocks/var-look/variants/plain.tpl'] );
 $longKey = 'long-'. str_repeat( 'k', \Nino\Components::NAME_LENGTH - 5 );
 $ownTheme( 'varlook', $varLook + $blockFiles( $longKey ) );
-[ $status, $listed ] = tklCall( $app, 'take-blocks', [ 'kind' => 'own', 'key' => 'varlook' ] );
-$byKey = array_column( (array) ( $listed['blocks'] ?? [] ), null, 'key' );
-check( 'a look that only a variant of a block names is listed with the block by the list of its source', $status === 200 && in_array( [ 'component' => 'section-wrap', 'look' => 'variantonly' ], (array) ( $byKey['var-look']['looks'] ?? [] ), true ) === true
-	&& in_array( 'variantonly', array_column( (array) ( $byKey['pic-hero']['looks'] ?? [] ), 'look' ), true ) === false );
-[ $status, $named ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'varlook', 'block' => 'var-look', 'stamp' => Theme::stamp( $app ) ] );
+[ $status, $listed ] = tklCall( $app, 'pool-list', [] );
+$byKey = array_column( array_filter( (array) ( $listed['blocks'] ?? [] ), static fn( array $row ): bool => ( $row['source']['key'] ?? '' ) === 'varlook' ), null, 'key' );
+check( 'a block whose variant names a look the list does not carry is listed with its source like any other: the list says nothing of looks, the answer of the take does', $status === 200 && ( $byKey['var-look']['reason'] ?? 'x' ) === '' && ( $byKey['var-look']['variants'] ?? 0 ) >= 1 && array_key_exists( 'looks', $byKey['var-look'] ) === false );
+[ $status, $named ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'varlook', 'block' => 'var-look', 'stamp' => Theme::stamp( $app ) ] );
 check( 'a look that only a variant names is offered by the answer of the take as well: the working theme has not got it and its source has not either, so it draws the standard look', $status === 200 && ( $named['as'] ?? '' ) === 'var-look'
 	&& in_array( [ 'component' => 'section-wrap', 'look' => 'variantonly', 'group' => '', 'label' => '', 'fetch' => false ], (array) ( $named['looks'] ?? [] ), true ) === true );
 
 // A key of the most characters is kept as it is called; its copy is cut so that it still is a key, and ends in -2
-[ , $longOne ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'varlook', 'block' => $longKey, 'stamp' => Theme::stamp( $app ) ] );
-[ , $longTwo ] = tklCall( $app, 'take-block', [ 'kind' => 'own', 'key' => 'varlook', 'block' => $longKey, 'stamp' => Theme::stamp( $app ) ] );
+[ , $longOne ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'varlook', 'block' => $longKey, 'stamp' => Theme::stamp( $app ) ] );
+[ , $longTwo ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'varlook', 'block' => $longKey, 'stamp' => Theme::stamp( $app ) ] );
 check( 'a key of the most characters is taken as it is called, the next copy of it is cut to the most characters and ends in -2: the answer says it and the working theme has both', strlen( $longKey ) === \Nino\Components::NAME_LENGTH && ( $longOne['as'] ?? '' ) === $longKey
 	&& strlen( (string) ( $longTwo['as'] ?? '' ) ) === \Nino\Components::NAME_LENGTH && str_ends_with( (string) ( $longTwo['as'] ?? '' ), '-2' ) === true && preg_match( \Nino\Components::NAME, (string) ( $longTwo['as'] ?? '' ) ) === 1 && $folder( (string) $longTwo['as'] ) !== [] );
 

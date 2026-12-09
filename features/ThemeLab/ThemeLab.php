@@ -42,6 +42,10 @@ namespace Nino\Modules {
 	 *										Builder, renamed and taken away through Theme alone; the sheet of the editor is Sheet's, and the page that draws a block alone is the lab's own (alone()), a draft of the kind
 	 *										BLOCK. The looks that the blocks of the working theme name count for the finder of the looks: a look that such a block names is named, and taking it away is a hard change.
 	 *
+	 *										Beside the table the area has a second view, the Block pool (Pool, at #theme-lab/blocks/@pool): the blocks of every source there is to take from - the pool of the project and each theme - in one
+	 *										list (theme-lab/pool-list), each as a live tile whose picture is the page of the website with the block alone on it (theme-lab/pool-tile, a draft of the kind TILE, drawn in the stylesheet of
+	 *										the working theme without the scripts of the site) and taken into the working theme with a click (theme-lab/pool-take: Theme::take() for a theme, Theme::takeFolder() for the pool).
+	 *
 	 *										The demo of a group of components - the piece of a page its groups/<group>/demo.tpl brings - is a page of the lab's own: a request for the start page that holds the
 	 *										draft of the lab and says nino-demo=<group> is answered with a page that holds the demo, drawn with the bundle of the draft. A request that is not the lab's has
 	 *										the start page as it is. The feature registers no stylesheet and no script for the website and writes no file of the project: where it is switched off the website
@@ -58,9 +62,16 @@ namespace Nino\Modules {
 		public const string PERM = '/_admin/theme-lab/manage';
 		public const string KIND = 'theme-lab';
 
+		// The key of this feature, which is the theme a block of the pool says it comes from
+		public const string KEY = 'theme-lab';
+
 		// The kind of the draft of a block that is worked on in the editor of the Builder: the page that draws it alone is alone(). Theme draws the stylesheet of the working theme with it
 		// (Theme::draftFor()), the draft holds no changed file of the theme
 		public const string BLOCK = 'theme-lab-block';
+
+		// The kind of the draft of the tile of a block of the pool (ThemeLab\BlockPool): the block alone on a page of the website - a header at the top, a footer at the foot - drawn in the stylesheet
+		// of the working theme, without the scripts of the site. The session holds 48 of them, two pages of the view; the draft is the one of a block, with its side and no hint
+		public const string TILE = 'theme-lab-tile';
 
 		// The word of the query that asks for the demo of a group, and the folder of the page that draws it
 		public const string DEMO = 'nino-demo';
@@ -124,6 +135,7 @@ namespace Nino\Modules {
 
 			\Nino\Modules\Theme::draftFor( $appData, self::KIND, self::PERM, true );
 			\Nino\Modules\Theme::draftFor( $appData, self::BLOCK, self::PERM, true );
+			\Nino\Modules\Theme::draftFor( $appData, self::TILE, self::PERM, true );
 
 			if( in_array( [ self::class, 'request' ], \Nino\Callbacks::registered( $appData, '/nino/http/request' ), true ) === false )
 				\Nino\Callbacks::registerCallback( $appData, '/nino/http/request', [ self::class, 'request' ] );
@@ -161,6 +173,12 @@ namespace Nino\Modules {
 			// The draft of a block that is worked on: drawn alone, where the session holds it and the account still has the right
 			if( isset( $request['/nino/http/request']['query'][\Nino\Preview::QUERY] ) === true && ( $held = \Nino\Preview::held( $appData, $request, self::BLOCK, self::PERM ) ) !== null ) {
 				self::alone( $appData, $request, $held['data'] );
+				return;
+			}
+
+			// The tile of a block of the pool: the same page, as a picture - the scripts of the site do not run in it
+			if( isset( $request['/nino/http/request']['query'][\Nino\Preview::QUERY] ) === true && ( $held = \Nino\Preview::held( $appData, $request, self::TILE, self::PERM ) ) !== null ) {
+				self::alone( $appData, $request, $held['data'], false );
 				return;
 			}
 
@@ -251,10 +269,11 @@ namespace Nino\Modules {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			&$request			(reference) The request
 		 *	@param		array			$draft				template, source, fills, slots, locale, hint, side as the server wrote them
+		 *	@param		bool			$trace				Whether the page carries the trace the editor finds its components by; a tile is drawn without it, and without the scripts of the site
 		 *
 		 *	@return 	bool											Whether it was drawn
 		 */
-		public static function alone( array &$appData, array &$request, array $draft ): bool {
+		public static function alone( array &$appData, array &$request, array $draft, bool $trace = true ): bool {
 
 			$page = self::sheetPage( $appData, $draft );
 
@@ -264,7 +283,7 @@ namespace Nino\Modules {
 			\Nino\Modules\Template::swap( $appData, \Nino\Modules\ThemeLab\Sheet::FRAMES[0], $page[0] );
 			\Nino\Modules\Template::swap( $appData, \Nino\Modules\ThemeLab\Sheet::FRAMES[1], $page[1] );
 
-			return \Nino\Modules\Builder::draw( $appData, $request, $draft, true, true );
+			return \Nino\Modules\Builder::draw( $appData, $request, $draft, true, $trace );
 		}
 
 		/**

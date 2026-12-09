@@ -158,12 +158,22 @@
 		const list = Array.isArray( parts ) === true ? parts : [];
 		const at = AREAS.findIndex( function( area ) { return area.key === list[0] } );
 
-		return at === -1 ? { area : AREAS[0].key, parts : [] } : { area : AREAS[at].key, parts : list.slice( 1 ) };
+		if( at === -1 )
+			return { area : AREAS[0].key, parts : [] };
+
+		// What the address wrote as a word (the @pool of Blocks) stays one behind the area: the kernel reads it as a key once it is written as text
+		const rest = list.slice( 1 );
+		rest.words = Array.isArray( list.words ) === true ? list.words.slice( 1 ) : undefined;
+
+		return { area : AREAS[at].key, parts : rest };
 	};
 
 	// The parts of the address of an area
 	const partsOf = function( area, rest ) {
-		return [ area ].concat( rest ?? [] );
+
+		const given = Array.isArray( rest ) === true ? rest : [];
+
+		return [ area ].concat( given.map( function( part, at ) { return given.words !== undefined && given.words[at] === true ? { word : part } : part } ) );
 	};
 
 	// The parts of the address the screen writes for an area: the area Components names the component that is open and its tab, every other area the parts it was given
