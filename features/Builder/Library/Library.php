@@ -149,7 +149,21 @@ namespace Nino\Modules\Builder {
 		 */
 		public static function block( array &$appData, string $key, string $variant, string $side = self::PAGE ): ?array {
 
-			$block = \Nino\Blocks::get( $appData, $key );
+			return self::blockOf( $appData, \Nino\Blocks::get( $appData, $key ), $key, $variant, $side );
+		}
+
+		/**
+		 *	One block as it is put into a page, made of a block that is read already: what block() answers for the block \Nino\Blocks::get() gives, or for one that \Nino\Blocks::validate() answers
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array|null	$block				The block as \Nino\Blocks::get() or validate() answers it
+		 *	@param		string		$key
+		 *	@param		string		$variant			The name of the variant; '' for block.tpl
+		 *	@param		string		$side					The side the block is of: the page, or the header or the footer for a frame
+		 *
+		 *	@return 	array|null								As block() answers; null for a block that is not one of this side, for a variant it has not and for a form - block.tpl or a variant - that needs a feature that is off
+		 */
+		public static function blockOf( array &$appData, ?array $block, string $key, string $variant, string $side ): ?array {
 
 			// A block whose block.tpl needs a feature that is off is no block to put in as it is; a variant of it that needs none is
 			if( $block === null || $block['side'] !== $side || ( $variant === '' && ( $block['missing'] ?? [] ) !== [] ) )
@@ -702,9 +716,43 @@ namespace Nino\Modules\Builder {
 
 			$block = self::block( $appData, $key, $variant, $side );
 
-			if( $block === null )
-				return null;
+			return $block === null ? null : self::_tile( $appData, $template, $block, $locale, $own );
+		}
 
+		/**
+		 *	The draft of the tile of a block that is not one of the register - one the theme lab keeps in its pool - made of the block as \Nino\Blocks::validate() answers it. The pictures
+		 *	of the tile are the placeholders of the kernel: a picture a block has of its own is read from the register, which does not know this block. A block of the key of one of the register
+		 *	gets the marks of that key
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$template			The page the dialog is on, whose place in the site the draft takes
+		 *	@param		array			$block				The block as \Nino\Blocks::validate() answers it
+		 *	@param		string		$locale
+		 *	@param		string		$side					The side the block is of: the page, or the header or the footer for a frame
+		 *
+		 *	@return 	array|null								As tile() answers; null for a block that is not of this side or that needs a feature that is off
+		 */
+		public static function tileOf( array &$appData, string $template, array $block, string $locale, string $side ): ?array {
+
+			$drawn = self::blockOf( $appData, $block, (string) ( $block['key'] ?? '' ), '', $side );
+
+			return $drawn === null ? null : self::_tile( $appData, $template, $drawn, $locale, false );
+		}
+
+		/**
+		 *	The draft of a tile, made of a block as block() answers it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$template			The page the dialog is on
+		 *	@param		array			$block				As block() answers
+		 *	@param		string		$locale
+		 *	@param		bool			$own					Whether the pictures a block has of its own are drawn
+		 *
+		 *	@return 	array											As tile() answers
+		 */
+		private static function _tile( array &$appData, string $template, array $block, string $locale, bool $own ): array {
+
+			$key = (string) $block['key'];
 			$registry = \Nino\Components::components( $appData );
 			$fills = [];
 			$pictures = [];

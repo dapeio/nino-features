@@ -1560,6 +1560,91 @@ foreach( array_keys( $offered ) as $key ) {
 
 check( 'the tile of every block that is offered draws its block as it is put in - the same tree, laid out, with nothing against it by the register - so that it draws nothing a save would refuse, and nothing of the header and the footer of the site', $same === true );
 
+// the tile of a block that is read, not looked up: tileOf() draws what \Nino\Blocks::validate() answers, and for a block of the register it is the draft tile() makes - the pictures of the block of its own
+// are the placeholders of the kernel in it, since the register is not asked for a block it has not
+$tileDir = ninoSandboxDir( $site ). '/private/blocks';
+$tileBlock = static function( string $name, bool $picture ) use ( $tileDir ): void {
+
+	@mkdir( $tileDir. '/'. $name. '/text', 0777, true );
+	@mkdir( $tileDir. '/'. $name. '/images', 0777, true );
+	$tpl = "[section-wrap id=\"tile-". $name. "\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n". ( $picture === true ? "\t\t\t[image ~bild]\n" : '' ). "\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]";
+	$images = $picture === true ? [ 'bild' => [ 'placeholder' => '/nino/placeholder/landscape', 'width' => 800, 'height' => 600, 'label' => [ 'de_DE' => 'Bild', 'en_US' => 'Picture' ] ] ] : (object) [];
+	file_put_contents( $tileDir. '/'. $name. '/block.json', json_encode( [ 'name' => [ 'de_DE' => 'Kachel '. $name, 'en_US' => 'Tile '. $name ], 'description' => [ 'de_DE' => 'Beschreibung', 'en_US' => 'Description' ], 'category' => 'content', 'rank' => 5, 'images' => $images ] ) );
+	file_put_contents( $tileDir. '/'. $name. '/block.tpl', $tpl );
+
+	foreach( [ 'de_DE', 'en_US' ] as $locale )
+		file_put_contents( $tileDir. '/'. $name. '/text/'. $locale. '.json', json_encode( [ 'title' => 'Titel '. $name. ' '. $locale ] ) );
+
+	if( $picture === true ) {
+
+		$image = imagecreatetruecolor( 120, 90 );
+		imagefill( $image, 0, 0, (int) imagecolorallocate( $image, 200, 30, 30 ) );
+		ob_start();
+		imagepng( $image );
+		file_put_contents( $tileDir. '/'. $name. '/images/bild.png', (string) ob_get_clean() );
+	}
+};
+$tileParts = static function( string $name ) use ( $tileDir ): array {
+
+	$parts = [ 'json' => (string) file_get_contents( $tileDir. '/'. $name. '/block.json' ), 'tpl' => (string) file_get_contents( $tileDir. '/'. $name. '/block.tpl' ), 'texts' => [], 'pictures' => [], 'variants' => [] ];
+
+	foreach( [ 'de_DE', 'en_US' ] as $locale )
+		$parts['texts'][$locale] = (string) file_get_contents( $tileDir. '/'. $name. '/text/'. $locale. '.json' );
+
+	if( is_file( $tileDir. '/'. $name. '/images/bild.png' ) === true )
+		$parts['pictures']['bild.png'] = (string) file_get_contents( $tileDir. '/'. $name. '/images/bild.png' );
+
+	return $parts;
+};
+$tileRemove = static function( string $dir ): void {
+
+	foreach( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $dir, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::CHILD_FIRST ) as $entry )
+		$entry->isDir() === true ? rmdir( $entry->getPathname() ) : unlink( $entry->getPathname() );
+
+	rmdir( $dir );
+};
+$tileBlock( 'tile-plain', false );
+$tileBlock( 'tile-own', true );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'], $site['./nino/blocks/said'] );
+$tileRead = static fn( string $key ): array|string => \Nino\Blocks::validate( $site, $key, $tileParts( $key ) );
+$plainRead = $tileRead( 'tile-plain' );
+$ownRead = $tileRead( 'tile-own' );
+$ownDraft = is_array( $ownRead ) === true ? \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', $ownRead, 'de_DE', 'page' ) : null;
+$ownOwn = \Nino\Modules\Builder\Library::tile( $site, 'page-home', 'tile-own', '', 'de_DE', true );
+$ownPlain = \Nino\Modules\Builder\Library::tile( $site, 'page-home', 'tile-own', '', 'de_DE', false );
+$narrowRead = \Nino\Blocks::get( $site, 'text-narrow' );
+
+check( 'tileOf() of a block of the register, as the kernel reads it from its folder, is the draft that tile() makes of the key: the fills, the pictures and the source are the same',
+	is_array( $plainRead ) === true && is_array( $ownRead ) === true && $ownDraft !== null && $ownPlain !== null
+	&& \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', $plainRead, 'de_DE', 'page' ) === \Nino\Modules\Builder\Library::tile( $site, 'page-home', 'tile-plain', '', 'de_DE' )
+	&& \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', $plainRead, 'en_US', 'page' ) === \Nino\Modules\Builder\Library::tile( $site, 'page-home', 'tile-plain', '', 'en_US' )
+	&& $ownDraft === $ownPlain );
+
+check( 'a block that has a picture of its own: tile() with the pictures of the block has a slot of it, and tileOf() has the placeholder of the kernel and no slot',
+	$ownOwn !== null && count( $ownOwn['slots'] ) === 1 && $ownDraft !== null && $ownDraft['slots'] === [] && $ownDraft['source'] !== $ownOwn['source'] && str_contains( (string) $ownDraft['source'], '/nino/placeholder/landscape' ) === true );
+
+// a block that the register does not have: the same block under another key is no block of the register, and its draft is made all the same
+$tileBlock( 'tile-pool', true );
+$poolRead = $tileRead( 'tile-pool' );
+$tileRemove( $tileDir. '/tile-pool' );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'], $site['./nino/blocks/said'] );
+$poolDraft = is_array( $poolRead ) === true ? \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', $poolRead, 'de_DE', 'page' ) : null;
+
+check( 'a block that validate() takes and the register does not have has a draft: its title is the text it has, and the register is not asked for it',
+	\Nino\Blocks::get( $site, 'tile-pool' ) === null && is_array( $poolRead ) === true && $poolDraft !== null && $poolDraft['fills'] !== [] && in_array( 'Titel tile-pool de_DE', $poolDraft['fills'], true ) === true && $poolDraft['slots'] === []
+	&& \Nino\Modules\Builder\Library::tile( $site, 'page-home', 'tile-pool', '', 'de_DE' ) === null );
+
+check( 'a block of the page is no block of a header or a footer: tileOf() of the other side is null, and a block that needs a feature that is off has no draft',
+	is_array( $plainRead ) === true && \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', $plainRead, 'de_DE', 'header' ) === null && \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', $plainRead, 'de_DE', 'footer' ) === null
+	&& is_array( $narrowRead ) === true && \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', [ 'missing' => [ 'collections' ] ] + $narrowRead, 'de_DE', 'page' ) === null );
+
+$tileRemove( $tileDir. '/tile-plain' );
+$tileRemove( $tileDir. '/tile-own' );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'], $site['./nino/blocks/said'] );
+
 // a block that is left out: a feature it needs is off - it is told with the name of the feature - and any other block that is refused is not told at all
 $dir = ninoSandboxDir( $site ). '/private/blocks';
 $write = static function( string $name, string $tpl, array $words = [ 'title' => 'Word' ] ) use ( $dir ): void {

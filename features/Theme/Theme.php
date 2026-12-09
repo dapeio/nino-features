@@ -945,17 +945,7 @@ namespace Nino\Modules {
 
 				$folder = self::_folder( $taken['files'], $block );
 				$json = json_decode( $folder['block.json'], true );
-				$parts = [ 'json' => $folder['block.json'], 'tpl' => $folder['block.tpl'] ?? '', 'texts' => [], 'pictures' => [], 'variants' => [] ];
-
-				foreach( $folder as $name => $bytes ) {
-
-					if( preg_match( '#^text/([^/]+)\.json$#D', (string) $name, $found ) === 1 )
-						$parts['texts'][$found[1]] = $bytes;
-					else if( preg_match( '#^images/([^/]+)$#D', (string) $name, $found ) === 1 )
-						$parts['pictures'][$found[1]] = $bytes;
-					else if( preg_match( '#^variants/([^/]+)\.tpl$#D', (string) $name, $found ) === 1 )
-						$parts['variants'][$found[1]] = $bytes;
-				}
+				$parts = self::blockParts( $folder );
 
 				$json = is_array( $json ) === true ? $json : [];
 				$read = \Nino\Blocks::validate( $appData, $block, $parts );
@@ -1107,6 +1097,48 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	The files of a block of the working theme: the path below blocks/<key>/ => the bytes, as the one list of the theme holds them (a path that begins with a dot is not in it) - the way a block is
+		 *	read to be kept elsewhere, in the direction opposite to takeFolder()
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key					The key of the block in the working theme
+		 *
+		 *	@return 	array											path => bytes; [] for a key the working theme has no folder of, and where the folder of the theme cannot be read
+		 */
+		public static function blockFolder( array &$appData, string $key ): array {
+
+			// A key is one segment: a path such as 'hero/images' would match the prefix of a subfolder in _folder() and read part of a block
+			if( $key === '' || str_starts_with( $key, '.' ) === true || str_contains( $key, '/' ) === true || str_contains( $key, '\\' ) === true )
+				return [];
+
+			return self::_folder( \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) )['files'], $key );
+		}
+
+		/**
+		 *	The parts of a block the kernel checks it by, made of the files of its folder: what \Nino\Blocks::validate() is given
+		 *
+		 *	@param		array			$folder				path => bytes below the folder of the block, as blockFolder() answers them
+		 *
+		 *	@return 	array											[ 'json' => block.json, 'tpl' => block.tpl ('' for a folder that has none), 'texts' => locale => the text of the file, 'pictures' => name => bytes, 'variants' => name => the text of its template ]
+		 */
+		public static function blockParts( array $folder ): array {
+
+			$parts = [ 'json' => $folder['block.json'] ?? '', 'tpl' => $folder['block.tpl'] ?? '', 'texts' => [], 'pictures' => [], 'variants' => [] ];
+
+			foreach( $folder as $name => $bytes ) {
+
+				if( preg_match( '#^text/([^/]+)\.json$#D', (string) $name, $found ) === 1 )
+					$parts['texts'][$found[1]] = $bytes;
+				else if( preg_match( '#^images/([^/]+)$#D', (string) $name, $found ) === 1 )
+					$parts['pictures'][$found[1]] = $bytes;
+				else if( preg_match( '#^variants/([^/]+)\.tpl$#D', (string) $name, $found ) === 1 )
+					$parts['variants'][$found[1]] = $bytes;
+			}
+
+			return $parts;
+		}
+
+		/**
 		 *	The files of a block in a list of the files of a theme: the path below blocks/<key>/ => the bytes
 		 *
 		 *	@param		array			$files				path => bytes, as \Nino\Packages::read() answers them
@@ -1251,7 +1283,53 @@ namespace Nino\Modules {
 			if( is_array( $json ) === false || isset( $folder['block.tpl'] ) === false )
 				return [ 'problem' => [ 'code' => 'missing', 'path' => $answer['path'], 'params' => [ $key ] ] ] + $answer;
 
-			$says = $taken['says'];
+			return self::_putFolder( $appData, $folder, $json, $taken['says'], $block, $stamp, $answer );
+		}
+
+		/**
+		 *	Take the folder of a block that is not one of a theme of the project as a copy: the way a block of a pool is taken. The files of the folder go to blocks/<as>/ of the working theme with their
+		 *	bytes and the block.json says where they come from, by the key, the name and the one path of take() of a block: the key of the copy is the key of the block where nothing holds it, else the key
+		 *	with -2, -3 ... behind it, chosen under the lock from the folder of the theme as it is there
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$folder				path => bytes below the folder of the block, as blockFolder() answers them
+		 *	@param		array			$says					Where the block comes from: [ 'theme' => the key, 'name' => its name, 'version' => its version ], as \Nino\Packages::sourceValid() takes it
+		 *	@param		string		$block				The key of the block
+		 *	@param		string		$stamp				As current() or stamp() answered it
+		 *
+		 *	@return 	array											As take() answers it for a block, with 'source' => null and 'path' => blocks/<block>; 'problem' is also source where $says is no source, and missing where the folder has no block.json
+		 *																that is an object or no block.tpl, with the key of the block as the parameter
+		 */
+		public static function takeFolder( array &$appData, array $folder, array $says, string $block, string $stamp ): array {
+
+			$answer = [ 'problem' => null, 'source' => null, 'path' => 'blocks/'. $block, 'as' => '', 'named' => '', 'hard' => false, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'part' => null ];
+
+			if( \Nino\Packages::sourceValid( $says ) === false )
+				return [ 'problem' => [ 'code' => 'source', 'path' => '', 'params' => [ $block ] ] ] + $answer;
+
+			$json = json_decode( $folder['block.json'] ?? '', true );
+
+			if( is_array( $json ) === false || isset( $folder['block.tpl'] ) === false )
+				return [ 'problem' => [ 'code' => 'missing', 'path' => $answer['path'], 'params' => [ $block ] ] ] + $answer;
+
+			return self::_putFolder( $appData, $folder, $json, $says, $block, $stamp, $answer );
+		}
+
+		/**
+		 *	Put the folder of a block into the working theme as a copy under the lock: what take() of a block and takeFolder() do after they have checked what they were given
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$folder				path => bytes below the folder of the block
+		 *	@param		array			$json					The block.json of the folder, decoded
+		 *	@param		array			$says					Where the block comes from
+		 *	@param		string		$block				The key of the block
+		 *	@param		string		$stamp				As current() or stamp() answered it
+		 *	@param		array			$answer				What take() answers where nothing was done
+		 *
+		 *	@return 	array											As take() answers it
+		 */
+		private static function _putFolder( array &$appData, array $folder, array $json, array $says, string $block, string $stamp, array $answer ): array {
+
 			$result = Store::under( $appData, static function() use ( &$appData, $folder, $json, $says, $block, $stamp, $answer ): array {
 
 				if( Store::stamp( $appData ) !== $stamp )

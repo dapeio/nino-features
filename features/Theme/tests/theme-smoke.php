@@ -287,8 +287,8 @@ $read = Theme::current( $appData );
 check( 'the working theme is read through the list of the kernel: all the files, nothing skipped, no fault, its theme.json, the stamp', $read['files'] === $base && $read['skipped'] === [] && $read['problem'] === null && $read['theme']['key'] === 'probe-one' && $read['stamp'] === $put['stamp'] && $read['dir'] === $current );
 
 $packed = Theme::pack( $appData, $current );
-$again = Theme::pack( $appData, $current );
-check( 'it is packed - every file of it - and packed twice is the same bytes', $packed['problem'] === null && $packed['files'] === count( $base ) && $packed['file'] === 'probe-one-1.0.0.tar.gz' && $packed['bytes'] === $again['bytes'] && strlen( $packed['bytes'] ) > 0
+$reread = Theme::pack( $appData, $current );
+check( 'it is packed - every file of it - and packed twice is the same bytes', $packed['problem'] === null && $packed['files'] === count( $base ) && $packed['file'] === 'probe-one-1.0.0.tar.gz' && $packed['bytes'] === $reread['bytes'] && strlen( $packed['bytes'] ) > 0
 	&& \Nino\Archive::read( $packed['bytes'], 'probe-one', 3000, \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS['theme']['bytes'] ) === $base );
 
 $unpacked = Theme::unpack( $appData, $packed['bytes'] );
@@ -2785,8 +2785,8 @@ $entry = $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['wide'] ?
 check( 'a look is taken soft: no state is saved, the file is the source\'s, the entry carries the label of the source and its source, and the part itself no source', $one['problem'] === null && $one['hard'] === false && $one['state'] === '' && States::ids( $tk ) === $tkIds && ( $tkTree()[$look] ?? '' ) === $tkSrc[$look]
 	&& $entry === [ 'label' => [ 'de_DE' => 'Breit', 'en_US' => 'Wide' ], 'source' => [ 'theme' => 'tk-src', 'name' => [ 'de_DE' => 'Probe tk-src', 'en_US' => 'Probe tk-src' ], 'version' => '2.0.0' ] ] && isset( $tkJson( 'parts/section/part.json' )['source'] ) === false );
 $tkOnce = $tkDigest();
-$again = Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false );
-check( 'a word that is taken is exists, with the look in its words, and nothing is written; any how but replace is the same', ( $again['problem']['code'] ?? '' ) === 'exists' && ( $again['problem']['params'] ?? [] ) === [ 'section-wrap.wide' ] && ( Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false, 'Replace' )['problem']['code'] ?? '' ) === 'exists' && $tkDigest() === $tkOnce );
+$reread = Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false );
+check( 'a word that is taken is exists, with the look in its words, and nothing is written; any how but replace is the same', ( $reread['problem']['code'] ?? '' ) === 'exists' && ( $reread['problem']['params'] ?? [] ) === [ 'section-wrap.wide' ] && ( Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false, 'Replace' )['problem']['code'] ?? '' ) === 'exists' && $tkDigest() === $tkOnce );
 // A look whose entry says more than a label is taken whole, with where it came from: the copy is the whole entry, so the check of the kernel decides. A key it takes - the ground - is kept; one it takes none of refuses the copy, nothing is written
 $groundSrc = $tkSrc;
 $groundPart = (array) json_decode( $groundSrc['parts/section/part.json'], true );
@@ -2876,6 +2876,79 @@ check( 'a key the working theme has a folder of that the kernel does not list as
 $longOne = Theme::take( $tk, 'own', 'tk-blocks', 'blocks/'. $tkLong, $tkStamp() );
 $longTwo = Theme::take( $tk, 'own', 'tk-blocks', 'blocks/'. $tkLong, $tkStamp() );
 check( 'a key of the longest length is kept as it is, and its copy is cut so that the whole is a key still: at most 40 characters, ending in -2', $longOne['as'] === $tkLong && strlen( $longTwo['as'] ) <= \Nino\Components::NAME_LENGTH && str_ends_with( $longTwo['as'], '-2' ) === true && isset( \Nino\Blocks::all( $tk )[$longTwo['as']] ) === true );
+
+// The folder of a block taken whole, and given back whole: takeFolder() puts the folder it is given where take() puts a block of a source - the same files, the same key, the same name, the same
+// answer - and blockFolder() reads the folder of a block of the working theme the one way the theme is read
+$folderOf = static fn( array $files, string $key ): array => array_combine( array_map( static fn( string $path ): string => substr( $path, strlen( 'blocks/'. $key. '/' ) ), array_keys( array_filter( $files, static fn( string $path ): bool => str_starts_with( $path, 'blocks/'. $key. '/' ), ARRAY_FILTER_USE_KEY ) ) ), array_values( array_filter( $files, static fn( string $path ): bool => str_starts_with( $path, 'blocks/'. $key. '/' ), ARRAY_FILTER_USE_KEY ) ) );
+$poolFolder = $folderOf( $tkBlocks, 'hero-free' );
+$says = (array) ( $freeJson['source'] ?? [] );
+$viaTake = Theme::take( $tk, 'own', 'tk-blocks', 'blocks/hero-free', $tkStamp() );
+$takenFiles = $folderOf( $tkTree(), (string) $viaTake['as'] );
+$viaFolder = Theme::takeFolder( $tk, $poolFolder, $says, 'hero-free', $tkStamp() );
+$folderFiles = $folderOf( $tkTree(), (string) $viaFolder['as'] );
+$takenJson = (array) json_decode( $takenFiles['block.json'] ?? '', true );
+$folderJson = (array) json_decode( $folderFiles['block.json'] ?? '', true );
+$nextOf = static fn( string $as ): string => 'hero-free-'. ( (int) substr( $as, (int) strrpos( $as, '-' ) + 1 ) + 1 );
+
+check( 'takeFolder() writes the files that take() writes of the same block: every file of the folder with the bytes it has, under the next key that is free, and block.json says the source it was given - the answer has the keys of the answer of take()',
+	$viaTake['problem'] === null && $viaFolder['problem'] === null && $viaFolder['as'] === $nextOf( (string) $viaTake['as'] ) && array_keys( $folderFiles ) === array_keys( $takenFiles ) && array_keys( $folderFiles ) === array_keys( $poolFolder )
+	&& array_diff_key( $folderFiles, [ 'block.json' => 1 ] ) === array_diff_key( $takenFiles, [ 'block.json' => 1 ] ) && ( $folderJson['source'] ?? null ) === $says && ( $takenJson['source'] ?? null ) === $says
+	&& array_keys( $viaFolder ) === array_keys( $viaTake ) && $viaFolder['hard'] === false && $viaFolder['state'] === '' && $viaFolder['written'] !== [] && $viaFolder['path'] === 'blocks/hero-free' && $viaFolder['source'] === null );
+$numbered = static fn( array $name ): array => array_map( static fn( string $text ): array => [ preg_replace( '/ [0-9]+$/D', '', $text ), (int) substr( $text, (int) strrpos( $text, ' ' ) + 1 ) ], $name );
+check( '...the name is the one take() gives: the name of the block and the first number behind it that no block holds, in each language - the next one after the copy that take() made - and the answer says it',
+	$viaFolder['named'] !== '' && $viaFolder['named'] === $folderJson['name'] && array_column( $numbered( $folderJson['name'] ), 0 ) === array_values( (array) $srcJson['name'] ) && array_column( $numbered( $takenJson['name'] ), 0 ) === array_values( (array) $srcJson['name'] )
+	&& array_map( static fn( array $one ): int => $one[1] - 1, $numbered( $folderJson['name'] ) ) === array_map( static fn( array $one ): int => $one[1], $numbered( $takenJson['name'] ) ) && array_diff_key( $folderJson, [ 'name' => 1 ] ) === array_diff_key( $takenJson, [ 'name' => 1 ] ) );
+
+$first = Theme::takeFolder( $tk, $poolFolder, $says, 'pool-block', $tkStamp() );
+$second = Theme::takeFolder( $tk, $poolFolder, $says, 'pool-block', $tkStamp() );
+check( 'a key that nothing holds is the key of the block, and the next one of it is -2: a folder is taken twice as two blocks', $first['as'] === 'pool-block' && $second['as'] === 'pool-block-2' && isset( $tkTree()['blocks/pool-block/block.tpl'], $tkTree()['blocks/pool-block-2/images/background.svg'] ) );
+
+$tkBefore = $tkDigest();
+$tkIds = States::ids( $tk );
+$badSays = [ [], [ 'theme' => 'tk-blocks', 'name' => (array) $says['name'] ], $says + [ 'more' => 'x' ], [ 'theme' => 'Tk Blocks' ] + $says, [ 'version' => 'x' ] + $says ];
+$refused = array_map( static fn( array $bad ): string => (string) ( Theme::takeFolder( $tk, $poolFolder, $bad, 'hero-free', $tkStamp() )['problem']['code'] ?? '' ), $badSays );
+$lacking = array_diff_key( $poolFolder, [ 'block.tpl' => 1 ] );
+check( 'a source that is none - not the three words of a theme, a key that is no key, a version that is none - is the problem source and nothing is written; a folder with no block.tpl or a block.json that is no object is missing, and a stamp that is not the working theme\'s is changed',
+	$refused === array_fill( 0, count( $badSays ), 'source' ) && ( Theme::takeFolder( $tk, $lacking, $says, 'hero-free', $tkStamp() )['problem']['code'] ?? '' ) === 'missing'
+	&& ( Theme::takeFolder( $tk, [ 'block.json' => '[1', 'block.tpl' => 'x' ], $says, 'hero-free', $tkStamp() )['problem']['code'] ?? '' ) === 'missing' && ( Theme::takeFolder( $tk, $poolFolder, $says, 'hero-free', 'not the stamp' )['problem']['code'] ?? '' ) === 'changed'
+	&& $tkDigest() === $tkBefore && States::ids( $tk ) === $tkIds );
+
+$byHand = Store::dir( $tk ). '/blocks/hero-free/.note';
+file_put_contents( $byHand, 'by hand' );
+$read = Theme::blockFolder( $tk, 'hero-free' );
+unlink( $byHand );
+check( 'blockFolder() is the files of blocks/<key>/ of the working theme, the path below the folder and the bytes, and a path that begins with a dot is not among them; a key the theme has no folder of is []',
+	$read === $folderOf( $tkTree(), 'hero-free' ) && isset( $read['block.json'], $read['block.tpl'], $read['images/background.svg'], $read['variants/plain.tpl'] ) === true && array_filter( array_keys( $read ), static fn( string $path ): bool => str_contains( $path, '.note' ) === true ) === []
+	&& Theme::blockFolder( $tk, 'nothing-here' ) === [] && Theme::blockFolder( $tk, '' ) === [] );
+check( 'a key that is no key of a block names no folder: .., a path through a folder of another block, ., a path of two parts, a subfolder of a block and an absolute path give [] - nothing of the working theme beside the folder of a block is read',
+	array_filter( array_map( static fn( string $odd ): array => Theme::blockFolder( $tk, $odd ), [ '..', 'hero-free/../hero-probe', '.', 'a/b', '/etc', 'hero-free/', 'hero-free/images', 'hero-free/text' ] ) ) === [] );
+$reread = Theme::takeFolder( $tk, Theme::blockFolder( $tk, 'hero-free' ), $says, 'hero-reread', $tkStamp() );
+$rereadFiles = $folderOf( $tkTree(), (string) $reread['as'] );
+check( '...what blockFolder() gives is what takeFolder() takes: the folder of a block, read and put in, is a block with the same files - block.json has the source it was given and the name of a copy',
+	$reread['problem'] === null && $reread['as'] === 'hero-reread' && array_keys( $rereadFiles ) === array_keys( $read ) && array_diff_key( $rereadFiles, [ 'block.json' => 1 ] ) === array_diff_key( $read, [ 'block.json' => 1 ] )
+	&& array_diff_key( (array) json_decode( $rereadFiles['block.json'], true ), [ 'name' => 1 ] ) === array_diff_key( (array) json_decode( $read['block.json'], true ), [ 'name' => 1 ] ) );
+
+// A path of the folder that goes up, stands on itself or is empty is no path of a block, though it names a file a block has once it is cleaned: the kernel refuses it and nothing is written - not in the folder of the block, not beside it
+$tkBefore = $tkDigest();
+$tkIds = States::ids( $tk );
+$outside = static fn(): array => [ is_file( $tkPrivate. '/data/theme/evil.txt' ), is_file( $tkPrivate. '/data/theme/current/blocks/evil.txt' ), is_file( $tkPrivate. '/data/theme/current/evil.txt' ), is_dir( $tkPrivate. '/data/theme/current/blocks/hero-bad' ) ];
+$codes = [];
+
+foreach( [ '../evil.txt', 'a/../../evil.txt', './evil.txt', 'sub/./evil.txt', 'sub//evil.txt', '.evil', 'x/../block.tpl', 'images/../images/background.svg', './block.json', 'text//de_DE.json' ] as $bad ) {
+
+	$told = Theme::takeFolder( $tk, $poolFolder + [ $bad => 'x' ], $says, 'hero-bad', $tkStamp() );
+	$codes[] = $told['problem']['code'] ?? '';
+	$codes[] = $told['as'] === '' && $told['written'] === [] ? 'nothing' : 'written';
+}
+
+check( 'a folder with a path that goes up, one that stands on itself, an empty one or a hidden one is refused with a code and nothing is written - no file of the working theme changes, no state is saved, and nothing is made beside the folder of the block',
+	$codes === array_merge( ...array_fill( 0, 10, [ 'not-allowed', 'nothing' ] ) ) && $tkDigest() === $tkBefore && States::ids( $tk ) === $tkIds && $outside() === [ false, false, false, false ] );
+
+$partsOf = Theme::blockParts( $poolFolder );
+check( 'blockParts() is what the kernel is given to check a block by: block.json and block.tpl as they are written, the text of each language, the picture by the name of its file and each variant by its name - and the kernel takes it',
+	$partsOf === [ 'json' => $tkBlocks['blocks/hero-free/block.json'], 'tpl' => $tkBlocks['blocks/hero-free/block.tpl'], 'texts' => [ 'de_DE' => $tkBlocks['blocks/hero-free/text/de_DE.json'], 'en_US' => $tkBlocks['blocks/hero-free/text/en_US.json'] ],
+		'pictures' => [ 'background.svg' => $tkBlocks['blocks/hero-free/images/background.svg'] ], 'variants' => [ 'image-compact' => $tkBlocks['blocks/hero-free/variants/image-compact.tpl'], 'plain' => $tkBlocks['blocks/hero-free/variants/plain.tpl'] ] ]
+	&& is_array( \Nino\Blocks::validate( $tk, 'hero-free', $partsOf ) ) === true && Theme::blockParts( [] ) === [ 'json' => '', 'tpl' => '', 'texts' => [], 'pictures' => [], 'variants' => [] ] );
 
 // A block the check of the kernel refuses is refused whole
 $tkBroken = $tkSrc;
