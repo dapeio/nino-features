@@ -5,6 +5,10 @@ declare(strict_types=1);
 // which the feature never reads from its own folder) and the words of the page and of the parts. The route names the features crm-files and crm-portal and answers only while both are on; the words are of use where the portal is on. The places of the package in the portal are entered by CrmFiles::init()
 return [
 	'elements' => [ 'privacy' => 'elements/privacy.php' ],
+	// The icon of the app of the files, a square of 512 pixels the panel cuts the picture to; the app draws its own motif until the owner uploads one
+	'imageSlots' => [
+		'/icon/crm-files' => [ 'label' => [ 'en_US' => 'App icon files', 'de_DE' => 'App-Icon Dateien' ], 'width' => 512, 'height' => 512 ],
+	],
 	'routes' => [
 		'GET://portal/upload' => [ 'uri' => '/portal/upload', 'body' => '[template /templates/page-portal-upload]', 'feature' => [ 'crm-files', 'crm-portal' ] ],
 	],

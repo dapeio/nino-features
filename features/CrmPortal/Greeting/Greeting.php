@@ -93,6 +93,40 @@ namespace Nino\Modules\CrmPortal {
 		}
 
 		/**
+		 *	The names of the sentences the install unit of the package brings to the type, read from the file of the unit so that the list is kept in one place
+		 *
+		 *	@return 	array											The names; [] where the file cannot be read, so that no sentence is taken for one the unit brings
+		 */
+		public static function seeded(): array {
+
+			$file = dirname( __DIR__ ). '/install'. self::FILE;
+			$data = is_file( $file ) === true ? ( static fn( string $file ): mixed => include $file )( $file ) : [];
+			$names = [];
+
+			foreach( is_array( $data ) === true ? $data : [] as $bucket )
+				foreach( is_array( $bucket ) === true ? array_keys( $bucket ) : [] as $name )
+					if( $name !== '*' )
+						$names[(string) $name] = true;
+
+			return array_map( 'strval', array_keys( $names ) );
+		}
+
+		/**
+		 *	The notification of the kernel that an element was written or deleted ('/nino/elements/committed'): a sentence the unit brings that the owner deleted for good is remembered as deleted, so that applying the unit once more
+		 *	does not bring it back, and one that is made anew under its name is forgotten (Projects::keepRemoved(), the way the four phases are kept)
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		mixed			&$change			operation, type, uri and locale
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackCommitted( array &$appData, mixed &$change ): void {
+
+			if( is_array( $change ) === true && ( $change['type'] ?? '' ) === self::TYPE )
+				\Nino\Modules\Crm\Projects::keepRemoved( $appData, self::TYPE, self::seeded(), $change );
+		}
+
+		/**
 		 *	The part of the day an hour belongs to
 		 *
 		 *	@param		int				$hour					0 to 23
