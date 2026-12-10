@@ -10,6 +10,7 @@
 	--header-nav-transform: none;
 	--header-nav-tracking: 0em;
 	--header-nav-font: var(--brand-font-text);
+	--header-nav-align: flex-end;
 	--header-nav-toggle: 2.75rem;
 	--header-nav-radius: var(--page-radius);
 	--header-actions-display: flex;
@@ -98,7 +99,8 @@
 		.header-nav:not( .header-nav--collapse-always ) .header-nav-details::details-content { display: block; content-visibility: visible; }
 		.header-wrap-inner .header-nav:not( .header-nav--collapse-always ) .header-nav-details::details-content { flex: 1 1 0; }
 		.header-nav:not( .header-nav--collapse-always ) .header-nav-toggle { display: none; }
-		.header-nav:not( .header-nav--collapse-always ) .header-nav-list { position: static; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: var(--page-space-1) var(--header-nav-gap); margin-top: 0; }
+		/*	The menu lies in the room between the logo and the actions, so centre is the middle of that room and not of the page (measured at 1280 px: the entries 525 to 705 px, their middle at 615 px, the page's at 640 px)	*/
+		.header-nav:not( .header-nav--collapse-always ) .header-nav-list { position: static; flex-direction: row; flex-wrap: wrap; justify-content: var(--header-nav-align); gap: var(--page-space-1) var(--header-nav-gap); margin-top: 0; }
 		.header-nav:not( .header-nav--collapse-always ) .header-nav-list a { padding-block: var(--page-space-2); font-size: var(--header-nav-size); }
 	}
 }

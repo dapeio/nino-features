@@ -675,6 +675,16 @@ Theme::write( $appData, $files, Theme::stamp( $appData ) );
 check( 'the word block is not an option of header-actions.display: it is named as dropped and not written',
 	Theme::report( $appData )['dropped'] === [ [ 'part' => 'header', 'token' => 'header-actions.display', 'value' => 'block', 'why' => 'value' ] ] && isset( $root( (string) file_get_contents( $sheet ), 1 )['--header-actions-display'] ) === false );
 
+$files['parts/header/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'tokens' => [ 'header-nav.align' => 'center' ] ] );
+$put = Theme::write( $appData, $files, Theme::stamp( $appData ) );
+$css = (string) file_get_contents( $sheet );
+check( 'a theme that sets header-nav.align to center writes --header-nav-align: center on :root',
+	$put['problem'] === null && Theme::report( $appData )['dropped'] === [] && ( $root( $css, 1 )['--header-nav-align'] ?? null ) === 'center' );
+$files['parts/header/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'tokens' => [ 'header-nav.align' => 'space-between' ] ] );
+Theme::write( $appData, $files, Theme::stamp( $appData ) );
+check( 'the word space-between is not an option of header-nav.align: it is named as dropped and not written',
+	Theme::report( $appData )['dropped'] === [ [ 'part' => 'header', 'token' => 'header-nav.align', 'value' => 'space-between', 'why' => 'value' ] ] && isset( $root( (string) file_get_contents( $sheet ), 1 )['--header-nav-align'] ) === false );
+
 $empty = [ 'theme.json' => $base['theme.json'] ];
 $put = Theme::write( $appData, array_fill_keys( array_diff( array_keys( themeTree( $current ) ), [ 'theme.json' ] ), null ), Theme::stamp( $appData ) );
 $css = (string) file_get_contents( $sheet );

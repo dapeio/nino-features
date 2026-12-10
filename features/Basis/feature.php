@@ -150,8 +150,12 @@ return [
 				'de_DE' => 'Die Tokens von header-logo: height, size.',
 			],
 			'Tokens: header-nav' => [
-				'en_US' => 'The tokens of header-nav: gap, size, weight, transform, tracking (signed: may be negative), font, toggle, radius.',
-				'de_DE' => 'Die Tokens von header-nav: gap, size, weight, transform, tracking (signed: darf negativ sein), font, toggle, radius.',
+				'en_US' => 'The tokens of header-nav: gap, size, weight, transform, tracking (signed: may be negative), align (left, centre or right), font, toggle, radius.',
+				'de_DE' => 'Die Tokens von header-nav: gap, size, weight, transform, tracking (signed: darf negativ sein), align (links, Mitte oder rechts), font, toggle, radius.',
+			],
+			'Token: header-nav.align' => [
+				'en_US' => 'header-nav.align places a menu straight in header-wrap from 768 px; in a column of a row the column places it with its own align.',
+				'de_DE' => 'header-nav.align richtet ein Menü direkt in header-wrap ab 768 px aus; in einer Spalte einer Zeile richtet die Spalte es mit ihrem align aus.',
 			],
 			'Tokens: header-actions' => [
 				'en_US' => 'The tokens of header-actions: display shows or hides the actions of a header that holds them straight in header-wrap (a header of rows is changed by hand or in the Builder), and gap.',

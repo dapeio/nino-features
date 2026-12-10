@@ -975,7 +975,12 @@ $looseAt = array_search( '[data-nino-preview="loose"] .header-wrap--sticky', $he
 check( 'the sticky header is static under the mark the preview of the workbench sets on its page, by a rule that stands after the one that sticks it - and nothing else of the part reads the mark'
 	, $looseAt !== false && $looseAt > array_search( '.header-wrap--sticky', $headerSelectors, true ) && trim( basisBody( basisRules( $partOf( 'header' ) ), '[data-nino-preview="loose"] .header-wrap--sticky' ) ) === 'position: static;'
 	&& substr_count( $partOf( 'header' ), 'data-nino-preview' ) === 1 );
-// the tokens of basis are the ones the group.php files hold, sixty-three of them: a custom property, a kind and the default the kernel reports from the part, each
+// the alignment of the menu is read by one rule only: the list of the menu from 768 px with the room for ::details-content, not the list that is never folded (collapse-never, under 768 px as well) and not the base rule of the list
+$alignReaders = array_values( array_filter( basisRules( $partOf( 'header' ) ), static fn( array $rule ): bool => str_contains( $rule['body'], 'var(--header-nav-align)' ) ) );
+check( 'the token header-nav.align is read by the one rule of the list of the menu that stands from 768 px with ::details-content, as the value of justify-content - no other rule of the part reads it'
+	, count( $alignReaders ) === 1 && $alignReaders[0]['at'] === '@media (min-width: 768px) @supports selector( ::details-content )'
+	&& $alignReaders[0]['selector'] === '.header-nav:not( .header-nav--collapse-always ) .header-nav-list' && str_contains( $alignReaders[0]['body'], ' justify-content: var(--header-nav-align);' ) === true );
+// the tokens of basis are the ones the group.php files hold, sixty-four of them: a custom property, a kind and the default the kernel reports from the part, each
 $rows = [];
 
 foreach( $read['groups'] as $declared )
@@ -983,7 +988,7 @@ foreach( $read['groups'] as $declared )
 		$rows[] = '| `'. $tokenKey. '` | `'. $tokenOf['token']. '` | '. ( $tokenOf['kind'] ?? '' ). ' | `'. ( $tokenOf['default'] ?? '' ). '` |';
 
 check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text, length, number, choice, colour or font and a default',
-	count( $rows ) === 63 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 63 );
+	count( $rows ) === 64 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 64 );
 
 // the tokens that carry the size, the weight, the case, the spacing and the lines of the writing and of the controls: each with its kind and the value the page has without a token set
 $baseTokens = [
@@ -1000,7 +1005,7 @@ $baseTokens = [
 	'text.size-s' => [ 'text', 'calc( var(--text-size) * .875 )' ], 'text.size-l' => [ 'text', 'calc( var(--text-size) * 1.125 )' ], 'text.measure' => [ 'length', '70ch' ],
 	'image.caption-size' => [ 'text', 'var(--page-text-1)' ], 'header-wrap.line' => [ 'length', 'var(--page-line)' ], 'header-logo.size' => [ 'text', 'var(--page-text-2)' ],
 	'header-nav.size' => [ 'text', 'var(--page-text-2)' ], 'header-nav.weight' => [ 'number', 'var(--page-weight-text)' ], 'header-nav.transform' => [ 'choice', 'none' ], 'header-nav.tracking' => [ 'length', '0em' ],
-	'header-nav.font' => [ 'font', 'var(--brand-font-text)' ], 'header-nav.toggle' => [ 'length', '2.75rem' ], 'header-nav.radius' => [ 'length', 'var(--page-radius)' ], 'header-actions.display' => [ 'choice', 'flex' ], 'header-actions.gap' => [ 'space', 'var(--page-space-2)' ],
+	'header-nav.align' => [ 'choice', 'flex-end' ], 'header-nav.font' => [ 'font', 'var(--brand-font-text)' ], 'header-nav.toggle' => [ 'length', '2.75rem' ], 'header-nav.radius' => [ 'length', 'var(--page-radius)' ], 'header-actions.display' => [ 'choice', 'flex' ], 'header-actions.gap' => [ 'space', 'var(--page-space-2)' ],
 	'footer-wrap.size' => [ 'text', 'var(--page-text-1)' ], 'footer-logo.height' => [ 'length', '2rem' ],
 ];
 $baseSeen = [];
@@ -1019,12 +1024,12 @@ foreach( $read['groups'] as $declared )
 			if( $baseKind === 'number' && ( ( $tokenOf['min'] ?? null ) === null || ( $tokenOf['max'] ?? null ) === null || ( $tokenOf['step'] ?? null ) === null ) )
 				$baseProblems[] = $tokenKey. ' has no min, max and step';
 
-			if( $baseKind === 'choice' && array_keys( $tokenOf['options'] ?? [] ) !== ( $tokenKey === 'header-actions.display' ? [ 'flex', 'none' ] : [ 'none', 'uppercase' ] ) )
+			if( $baseKind === 'choice' && array_keys( $tokenOf['options'] ?? [] ) !== ( [ 'header-actions.display' => [ 'flex', 'none' ], 'header-nav.align' => [ 'flex-start', 'center', 'flex-end' ] ][$tokenKey] ?? [ 'none', 'uppercase' ] ) )
 				$baseProblems[] = $tokenKey. ' has not its options';
 		}
 
 check( 'the '. count( $baseTokens ). ' tokens of the size, the weight, the case, the spacing and the lines are declared with their kind and with the value the page had before they were tokens as their default'. ( $baseProblems === [] ? '' : ' - '. implode( ', ', $baseProblems ) ),
-	count( $baseSeen ) === count( $baseTokens ) && $baseProblems === [] && count( $baseTokens ) === 46 );
+	count( $baseSeen ) === count( $baseTokens ) && $baseProblems === [] && count( $baseTokens ) === 47 );
 
 // the four letter spacings may be negative and no other token may; a spacing of -0.02em is a value they take, a share of the default or a rounding with a minus is not
 $signed = [];
