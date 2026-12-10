@@ -64,7 +64,7 @@ namespace Nino\Modules\ThemeLab {
 	 *										answer, each block with the source it is of, the second makes the draft of the tile of one block (the preview of the kernel, drawn live in the stylesheet of the working theme) and the
 	 *										third takes one as a copy, of a theme as Theme::take() does (the form blocks/<key>), of the pool as Theme::takeFolder() does, soft, on the stamp. A key that is taken is taken as -2, -3 ... and
 	 *										the answer says it (as); the answer also lists the looks the copy names that the working theme has not, each with whether the same theme has it - to be fetched with theme-lab/take - or
-	 *										not, when the block draws the standard look (a block of the pool brings no looks). The own pool of the project is written by theme-lab/pool-copy (a block of the working theme into it, after the
+	 *										not, when the block draws the standard look; for a block of the pool it is the looks the block brings (parts/), each fetched by theme-lab/take with the kind pool and the block, soft. The own pool of the project is written by theme-lab/pool-copy (a block of the working theme into it, after the
 	 *										question of what it replaces and of the looks it leaves behind), theme-lab/pool-duplicate and theme-lab/pool-remove, and theme-lab/pool-download answers the whole pool as the file that replaces the
 	 *										folder pool/ of this feature in its repository: see the class BlockPool. The answer of the Builder's hook for keeping a block is the lab's too (Keep): see its class
 	 *										The variants of a block (Block, theme-lab/variant-*): theme-lab/variant-make makes one - empty or as a copy of another template of the block, at most as many as the kernel takes -,
@@ -119,7 +119,7 @@ namespace Nino\Modules\ThemeLab {
 				$component = \Nino\Admin\Admin::postString( $data, 'component' );
 
 				return ( $component === '' ? 'Take part "'. \Nino\Admin\Admin::postString( $data, 'group' ). '"' : 'Take look "'. $component. '.'. \Nino\Admin\Admin::postString( $data, 'look' ). '" of "'. \Nino\Admin\Admin::postString( $data, 'group' ). '"' )
-					. ' from the theme "'. \Nino\Admin\Admin::postString( $data, 'key' ). '"';
+					. ( \Nino\Admin\Admin::postString( $data, 'kind' ) === BlockPool::KIND ? ' from the block "'. \Nino\Admin\Admin::postString( $data, 'block' ). '" of the block pool' : ' from the theme "'. \Nino\Admin\Admin::postString( $data, 'key' ). '"' );
 			}
 
 			if( str_starts_with( $action, 'theme-lab/block-' ) === true || str_starts_with( $action, 'theme-lab/variant-' ) === true )
@@ -765,7 +765,9 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			$done = Theme::take( $appData, $kind, $key, $path, $stamp, $maintenance, \Nino\Admin\Admin::postString( $data, 'how' ) );
+			$done = $kind === BlockPool::KIND
+				? BlockPool::takeLook( $appData, $key === BlockPool::KEY ? \Nino\Admin\Admin::postString( $data, 'block' ) : '', $path, $stamp, \Nino\Admin\Admin::postString( $data, 'how' ) )
+				: Theme::take( $appData, $kind, $key, $path, $stamp, $maintenance, \Nino\Admin\Admin::postString( $data, 'how' ) );
 
 			// A part is a hard change: whatever the failure was - before the state was saved or after - the screen is told the state ('' where none) and the mode, as the removal of a part tells it, and reads the theme anew
 			if( $done['problem'] !== null ) {

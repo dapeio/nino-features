@@ -1,0 +1,12 @@
+/*	Classic frames - pill: from 768 px a quiet pill stands behind the link the pointer or the focus is on, and the current page is filled in the accent. It replaces the line that grows under a link in the bar with a rule, stacked and with a contact strip	*/
+@media (min-width: 768px) {
+	@supports selector( ::details-content ) {
+		.header-nav.header-nav--look-pill:not( .header-nav--collapse-always ) .header-nav-list a { padding-inline: .8rem; border-radius: 999rem; text-decoration: none; transition: background-color .2s ease, color .2s ease; }
+		.header-nav.header-nav--look-pill:not( .header-nav--collapse-always ) .header-nav-list a::after { content: none; }
+		.header-nav.header-nav--look-pill:not( .header-nav--collapse-always ) .header-nav-list a:is( :hover, :focus-visible ) { background-color: color-mix( in srgb, var(--brand-ink) 8%, transparent ); }
+		.header-nav.header-nav--look-pill:not( .header-nav--collapse-always ) .header-nav-list a[aria-current] { background-color: var(--brand-accent); color: var(--brand-on-accent); }
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.header-nav--look-pill .header-nav-list a { transition: none; }
+}

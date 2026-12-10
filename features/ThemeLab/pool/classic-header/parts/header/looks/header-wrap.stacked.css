@@ -1,0 +1,15 @@
+/*	Classic frames - stacked: from 768 px the logo in the middle over a row with the links and the button; below it a bar as the bar with a rule has it. The links take the line in the accent that grows under them	*/
+.header-wrap--look-stacked { border-bottom: var(--header-wrap-line) solid var(--brand-line); }
+@media (min-width: 768px) {
+	@supports selector( ::details-content ) {
+		.header-wrap--look-stacked .header-wrap-inner { row-gap: var(--page-space-3); }
+		.header-wrap--look-stacked .header-logo { flex: 1 0 100%; justify-items: center; margin-inline-end: 0; }
+		.header-wrap--look-stacked .header-nav:not( .header-nav--collapse-always ) .header-nav-list { justify-content: center; }
+		.header-wrap--look-stacked .header-nav:not( .header-nav--collapse-always ) .header-nav-list a { position: relative; padding-inline: var(--page-space-1); letter-spacing: .04em; text-decoration: none; }
+		.header-wrap--look-stacked .header-nav:not( .header-nav--collapse-always ) .header-nav-list a::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 2px; background-color: var(--brand-accent); transform: scaleX( 0 ); transform-origin: right; transition: transform .2s ease; }
+		.header-wrap--look-stacked .header-nav:not( .header-nav--collapse-always ) .header-nav-list a:is( :hover, :focus-visible, [aria-current] )::after { transform: scaleX( 1 ); transform-origin: left; }
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.header-wrap--look-stacked .header-nav-list a::after { transition: none; }
+}

@@ -4221,7 +4221,7 @@ const poolWorld = function( data ) {
 }
 
 {
-	// A block of the pool: no theme to fetch looks from - the block says that it uses the standard look, and the lab is read anew
+	// A block of the pool that brings no look it names: the block says that it uses the standard look, and the lab is read anew
 	const w = poolWorld();
 	const told = [];
 
@@ -4246,6 +4246,84 @@ const poolWorld = function( data ) {
 	w.requests.length = 0;
 	w.see( [ pictureOf( 'pool|pool', 'hero-a' ) ] );
 	check( '...and the pictures are asked for anew after a take, under the token they have: the draft of the stylesheet of before is not the picture of the stylesheet that is there', w.requests.length === 1 && w.requests[0].action === 'theme-lab/pool-tile' && w.requests[0].payload.token === 'tok-p' );
+}
+
+{
+	// A block of the pool that brings looks: the dialog lists them with a tick, those its templates use are ticked, the one the theme has is shown and not to be ticked; only the ticked ones are taken, with the kind pool and the block
+	const w = poolWorld();
+	const told = [];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+
+	const pictureOf = function( source, key ) { return findAll( tileOf( w, source, key ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
+	const POOL_LOOKS = [
+		{ component : 'header-nav', look : 'fade', group : 'header', label : 'Fade', fetch : true, named : false, have : false },
+		{ component : 'header-wrap', look : 'bar', group : 'header', label : 'Bar', fetch : false, named : true, have : true },
+		{ component : 'header-wrap', look : 'line', group : 'header', label : 'Line', fetch : true, named : true, have : false },
+		{ component : 'header-wrap', look : 'ghost', group : '', label : '', fetch : false, named : true, have : false },
+	];
+
+	w.see( [ pictureOf( 'pool|pool', 'hero-a' ) ] );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER('tok-q') );
+	w.requests.length = 0;
+	takeIn( tileOf( w, 'pool|pool', 'hero-a' ) ).click();
+	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { taken : { block : 'hero-a', as : 'hero-a', source : { key : 'pool', name : 'Block pool', version : '1.1.0' } }, looks : POOL_LOOKS } ) );
+
+	const offer = w.dialog();
+	const boxes = offer === null ? [] : findAll( offer, function( n ) { return n.tagName === 'INPUT' && n.type === 'checkbox' } );
+	const state = function( box ) { return box.checked === true ? 'on' : ( box.disabled === true ? 'locked' : 'off' ) };
+
+	check( 'the looks a block of the pool brings are offered in a list to tick: every look it brings, the one its templates use is ticked, the one that is not used is not, and the one the working theme has is shown and cannot be ticked',
+		offer !== null && text( offer ).indexOf( w.h.ui.format( T('pool/take/looks/message'), 'hero-a' ) ) !== -1 && boxes.map( state ).join() === 'off,on,locked' && text( offer ).indexOf( 'header-nav.fade' ) !== -1 && text( offer ).indexOf( T('pool/take/looks/state/have') ) !== -1 );
+	check( '...the notes say which look the theme has already, and which look the block uses and does not bring', text( offer ).indexOf( w.h.ui.format( T('pool/take/looks/have'), 'header-wrap.bar' ) ) !== -1 && text( offer ).indexOf( w.h.ui.format( T('pool/take/looks/standard'), 'header-wrap.ghost' ) ) !== -1 && none( w, 'theme-lab/take' ) );
+
+	w.requests.length = 0;
+	w.press( T('take/looks/submit') );
+
+	const pooled = w.requests.filter( function( r ) { return r.action === 'theme-lab/take' } );
+
+	check( 'only the ticked look is taken, with the kind pool, the key and the block it comes from, on the stamp the answer of the take gave', pooled.length === 1
+		&& JSON.stringify( pooled[0].payload ) === JSON.stringify( { stamp : 'stamp-2', kind : 'pool', key : 'pool', group : 'header', component : 'header-wrap', look : 'line', hard : false, maintenance : false, how : '', block : 'hero-a' } ) );
+	w.reply( 'theme-lab/take', 200, { stamp : 'stamp-3', hard : false, taken : { group : 'header', component : 'header-wrap', look : 'line', source : { key : 'pool', name : 'Block pool', version : '1.1.0' } } } );
+	check( '...and the dialog is gone and the lab is read anew', w.dialog() === null && w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+}
+
+{
+	// A part holds at most eight looks of a component: the dialog ticks only as many as fit, says how many are free, and does not take more than fit
+	const w = poolWorld();
+
+	w.h.ui.say = function() {};
+
+	const pictureOf = function( source, key ) { return findAll( tileOf( w, source, key ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
+	const entry = function( look ) { return { component : 'header-wrap', look : look, group : 'header', label : look, fetch : true, named : true, have : false, room : 2, limit : 8 } };
+
+	w.see( [ pictureOf( 'pool|pool', 'hero-a' ) ] );
+	w.reply( 'theme-lab/pool-tile', 200, Object.assign( TILE_ANSWER('tok-r'), { cut : true } ) );
+	check( 'a tile whose block has looks left off for want of room says so in its picture, and keeps its button', text( tileOf( w, 'pool|pool', 'hero-a' ) ).indexOf( T('pool/tile/cut') ) !== -1 && takeIn( tileOf( w, 'pool|pool', 'hero-a' ) ) !== undefined );
+	w.requests.length = 0;
+	takeIn( tileOf( w, 'pool|pool', 'hero-a' ) ).click();
+	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { taken : { block : 'hero-a', as : 'hero-a', source : { key : 'pool', name : 'Block pool', version : '1.1.0' } }, looks : [ entry( 'a' ), entry( 'b' ), entry( 'c' ) ] } ) );
+
+	const offer = w.dialog();
+	const boxes = offer === null ? [] : findAll( offer, function( n ) { return n.tagName === 'INPUT' && n.type === 'checkbox' } );
+
+	check( 'where the part has room for two of three looks of a component the dialog ticks two and says that a theme has at most eight looks per component and how many are free', boxes.map( function( b ) { return b.checked === true ? 'on' : 'off' } ).join() === 'on,on,off'
+		&& text( offer ).indexOf( w.h.ui.format( T('pool/take/looks/room'), 8, 'header-wrap', 2 ) ) !== -1 );
+
+	check( 'a part with no room at all ticks none: the sentence says that no place is free', ( function() {
+		const none = poolWorld();
+
+		none.h.ui.say = function() {};
+		takeIn( tileOf( none, 'pool|pool', 'hero-a' ) ).click();
+		none.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { taken : { block : 'hero-a', as : 'hero-a', source : { key : 'pool', name : 'Block pool', version : '1.1.0' } }, looks : [ Object.assign( entry( 'a' ), { room : 0 } ), Object.assign( entry( 'b' ), { room : 0 } ) ] } ) );
+
+		return findAll( none.dialog(), function( n ) { return n.tagName === 'INPUT' && n.type === 'checkbox' && n.checked === true } ).length === 0 && text( none.dialog() ).indexOf( none.h.ui.format( T('pool/take/looks/room'), 8, 'header-wrap', 0 ) ) !== -1;
+	} )() );
+
+	boxes[2].checked = true;
+	w.requests.length = 0;
+	w.press( T('take/looks/submit') );
+	check( 'more looks ticked than fit are not taken: nothing is sent, the dialog stays and says how many fit', none( w, 'theme-lab/take' ) && w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('pool/take/looks/over'), 'header-wrap', 2 ) ) !== -1 );
 }
 
 {

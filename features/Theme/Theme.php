@@ -994,7 +994,7 @@ namespace Nino\Modules {
 		 *	takes one look - soft. The part of a group replaces the one of the working theme: its part.json with the values, the looks and the standard, its part.css and the css of its looks,
 		 *	each as the source has them, with 'source' => [ 'theme', 'name', 'version' ] of the source in the part.json; no file of the old part stays. A look is put beside the looks of the
 		 *	part of the working theme - made, with the contract of the source's part, where it has none - as its css file and its entry, the entry with the label of the source and its
-		 *	'source'; a word the part has already is the problem exists unless $how is 'replace'. blocks/<key> takes the folder of a block of the source - its templates, its variants, its texts and its pictures,
+		 *	'source' (takeLook() does that); a word the part has already is the problem exists unless $how is 'replace'. blocks/<key> takes the folder of a block of the source - its templates, its variants, its texts and its pictures,
 		 *	every file the one list of a theme holds below blocks/<key>/ - as blocks/<as>/ of the working theme, with 'source' in its block.json: soft, with no state. The key of the copy is the key of the block
 		 *	where nothing holds it - no block the kernel lists, no folder of the working theme, no block of the project and none a feature brings that a block of that key would hide - else the key with -2, -3 ...
 		 *	behind it, cut so that it is at most as long as a key may be; the answer says it ('as'). The root of the copy keeps the id it has. Anything else is unknown
@@ -1041,41 +1041,78 @@ namespace Nino\Modules {
 			$files = $taken['files'];
 			$says = $taken['says'];
 			$json = json_decode( (string) ( $files['parts/'. $group. '/part.json'] ?? '' ), true );
-			$entry = $look === null ? null : ( is_array( $json ) === true ? $json['looks'][$look[2]][$look[3]] ?? null : null );
 
 			// What is not there to take is told before the lock is asked for: a source is only read
-			if( is_array( $json ) === false || ( $look !== null && ( is_array( $entry ) === false || isset( $entry['label'] ) === false ) ) )
+			if( is_array( $json ) === false )
 				return [ 'problem' => [ 'code' => 'missing', 'path' => $path, 'params' => [ $key ] ] ] + $answer;
 
-			$result = Store::under( $appData, static function() use ( &$appData, $files, $says, $json, $entry, $group, $look, $path, $stamp, $maintenance, $how, $answer ): array {
+			if( $look !== null )
+				return [ 'source' => $taken['source'] ] + self::takeLook( $appData, $json, $files[$path] ?? null, $says, $path, $stamp, $how );
+
+			$result = Store::under( $appData, static function() use ( &$appData, $files, $says, $json, $group, $stamp, $maintenance, $answer ): array {
 
 				if( Store::stamp( $appData ) !== $stamp )
 					return [ 'problem' => [ 'code' => 'changed', 'path' => '', 'params' => [] ] ] + $answer;
 
 				$working = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) )['files'];
 				$put = [];
+				$below = 'parts/'. $group. '/';
 
-				if( $look === null ) {
+				foreach( $files as $name => $bytes )
+					if( str_starts_with( (string) $name, $below ) === true )
+						$put[(string) $name] = $bytes;
 
-					$below = 'parts/'. $group. '/';
+				$put[$below. 'part.json'] = (string) json_encode( [ 'source' => $says ] + $json );
 
-					foreach( $files as $name => $bytes )
-						if( str_starts_with( (string) $name, $below ) === true )
-							$put[(string) $name] = $bytes;
+				// No file of the old part stays: what the source's part does not have goes
+				foreach( array_keys( $working ) as $name )
+					if( str_starts_with( (string) $name, $below ) === true && isset( $put[(string) $name] ) === false )
+						$put[(string) $name] = null;
 
-					$put[$below. 'part.json'] = (string) json_encode( [ 'source' => $says ] + $json );
+				$done = self::_hard( $appData, 'take-part', $group, $maintenance, static fn(): array => self::_changed( $appData, $put ) );
 
-					// No file of the old part stays: what the source's part does not have goes
-					foreach( array_keys( $working ) as $name )
-						if( str_starts_with( (string) $name, $below ) === true && isset( $put[(string) $name] ) === false )
-							$put[(string) $name] = null;
+				return [ 'hard' => true, 'part' => $done['problem'] === null ? self::_word( $done['report'], $group ) : null ] + $done + $answer;
+			}, $problem );
 
-					$done = self::_hard( $appData, 'take-part', $group, $maintenance, static fn(): array => self::_changed( $appData, $put ) );
+			return $result ?? [ 'problem' => $problem ] + $answer;
+		}
 
-					return [ 'hard' => true, 'part' => $done['problem'] === null ? self::_word( $done['report'], $group ) : null ] + $done + $answer;
-				}
+		/**
+		 *	Take one look of a part as a copy: the one path of the take of a look, the way take() takes it from a theme and a block of the pool brings it. The look is put beside the looks of the part of the
+		 *	working theme - made, with the contract of the part the look comes from, where the working theme has none - as its css file and its entry, the entry with the label of the source (and what else
+		 *	it says, as a ground will) and 'source' => $says. A word the part has already is the problem exists unless $how is 'replace'. Soft: no state is saved. The caller says where the look comes from
+		 *	and has read it: $json is the part.json of the source's part, $css the css file of the look ('' is a file, null is none: the css of a look that is replaced does not stay)
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$json					The part.json of the source's part, decoded
+		 *	@param		string|null	$css				The css file of the look in the source
+		 *	@param		array			$says					Where the look comes from: [ 'theme' => the key, 'name' => its name, 'version' => its version ]
+		 *	@param		string		$path					parts/<group>/looks/<component>.<look>.css
+		 *	@param		string		$stamp				As current() or stamp() answered it
+		 *	@param		string		$how					'' or 'replace': what is done with a look whose word the working theme has
+		 *
+		 *	@return 	array											As take() answers it for a look, with 'source' => null; 'problem' is also unknown (the path is no look of a group) and missing (the part has no entry with a label for it), with the key of the source as the parameter
+		 */
+		public static function takeLook( array &$appData, array $json, ?string $css, array $says, string $path, string $stamp, string $how = '' ): array {
 
-				$held = 'parts/'. $group. '/part.json';
+			$answer = [ 'problem' => null, 'source' => null, 'path' => $path, 'as' => '', 'named' => '', 'hard' => false, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'part' => null ];
+			$how = $how === 'replace' ? 'replace' : '';
+
+			if( preg_match( self::TAKE_LOOK, $path, $look ) !== 1 || $look[1] === 'page' )
+				return [ 'problem' => [ 'code' => 'unknown', 'path' => $path, 'params' => [] ] ] + $answer;
+
+			$entry = $json['looks'][$look[2]][$look[3]] ?? null;
+
+			if( is_array( $entry ) === false || isset( $entry['label'] ) === false )
+				return [ 'problem' => [ 'code' => 'missing', 'path' => $path, 'params' => [ (string) ( $says['theme'] ?? '' ) ] ] ] + $answer;
+
+			$result = Store::under( $appData, static function() use ( &$appData, $css, $says, $json, $entry, $look, $path, $stamp, $how, $answer ): array {
+
+				if( Store::stamp( $appData ) !== $stamp )
+					return [ 'problem' => [ 'code' => 'changed', 'path' => '', 'params' => [] ] ] + $answer;
+
+				$working = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) )['files'];
+				$held = 'parts/'. $look[1]. '/part.json';
 				$mine = json_decode( (string) ( $working[$held] ?? '' ), true );
 				$has = ( is_array( $mine ) === true && is_array( $mine['looks'][$look[2]][$look[3]] ?? null ) === true ) || isset( $working[$path] ) === true;
 
@@ -1088,9 +1125,9 @@ namespace Nino\Modules {
 				$mine['looks'][$look[2]][$look[3]] = array_replace( $entry, [ 'source' => $says ] );
 
 				// A look of the source that has an entry and no css is taken so: the css of the look that is replaced does not stay
-				$done = self::_changed( $appData, [ $held => (string) json_encode( $mine ), $path => $files[$path] ?? null ] );
+				$done = self::_changed( $appData, [ $held => (string) json_encode( $mine ), $path => $css ] );
 
-				return [ 'part' => $done['problem'] === null ? self::_word( $done['report'], $group ) : null ] + $done + $answer;
+				return [ 'part' => $done['problem'] === null ? self::_word( $done['report'], $look[1] ) : null ] + $done + $answer;
 			}, $problem );
 
 			return $result ?? [ 'problem' => $problem ] + $answer;

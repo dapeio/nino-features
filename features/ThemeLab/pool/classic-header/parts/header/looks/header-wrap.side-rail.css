@@ -1,0 +1,19 @@
+/*	Classic frames - side rail: from 1024 px the header is a rail down the left edge of the window, the logo at the top, the links one below the other between thin rules, the description of the company at the foot. A look reaches no element outside the header, so the page makes room for the rail itself: the project's style.css moves main and the footer by the width of the rail. Below 1024 px it is a bar as the standard part has it, and the description is hidden; from 1024 px the description follows the token header-actions.display	*/
+.header-wrap--look-side-rail { border-bottom: var(--header-wrap-line) solid var(--brand-line); }
+.header-wrap--look-side-rail .header-actions { display: none; }
+@media (min-width: 1024px) {
+	.header-wrap--look-side-rail { position: fixed; inset-block: 0; inset-inline-start: 0; z-index: 100; box-sizing: border-box; width: clamp( 15rem, 20vw, 19rem ); padding: var(--page-space-5) var(--page-space-4); overflow-y: auto; border-bottom: 0; border-inline-end: var(--header-wrap-line) solid var(--brand-line); }
+	.header-wrap--look-side-rail .header-wrap-inner { flex-direction: column; flex-wrap: nowrap; align-items: stretch; width: 100%; min-height: 100%; gap: var(--page-space-5); }
+	.header-wrap--look-side-rail .header-logo { margin-inline-end: 0; }
+	.header-wrap--look-side-rail .header-actions { display: var(--header-actions-display); margin-top: auto; color: var(--brand-ink-quiet); font-size: .75rem; }
+	@supports selector( ::details-content ) {
+		.header-wrap--look-side-rail .header-nav:not( .header-nav--collapse-always ) .header-nav-list { flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; gap: 0; }
+		.header-wrap--look-side-rail .header-nav:not( .header-nav--collapse-always ) .header-nav-list li { border-top: 1px solid color-mix( in srgb, var(--brand-ink) 16%, transparent ); }
+		.header-wrap--look-side-rail .header-nav:not( .header-nav--collapse-always ) .header-nav-list li:last-child { border-bottom: 1px solid color-mix( in srgb, var(--brand-ink) 16%, transparent ); }
+		.header-wrap--look-side-rail .header-nav:not( .header-nav--collapse-always ) .header-nav-list a { padding-block: .9rem; font-size: calc( var(--header-nav-size) * .82 ); letter-spacing: .1em; text-transform: uppercase; text-decoration: none; transition: color .2s ease, padding-inline-start .2s ease; }
+		.header-wrap--look-side-rail .header-nav:not( .header-nav--collapse-always ) .header-nav-list a:is( :hover, :focus-visible, [aria-current] ) { color: var(--brand-accent); padding-inline-start: var(--page-space-1); }
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.header-wrap--look-side-rail .header-nav-list a { transition: none; }
+}

@@ -1,0 +1,6 @@
+[footer-wrap id="footer" look="legal-row"]
+	[footer-col]
+		[footer-nav]
+	[/footer-col]
+	[footer-legal]
+[/footer-wrap]

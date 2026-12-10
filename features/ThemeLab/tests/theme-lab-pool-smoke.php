@@ -262,6 +262,90 @@ check( 'a block that needs a feature that is off has no draft: the answer says o
 [ $status, $refused ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'bad-one' ] );
 check( 'a block the kernel does not read has no draft: the answer says refused and why', $status === 200 && ( $refused['state'] ?? '' ) === 'refused' && ( $refused['reason'] ?? '' ) === $rows['pool']['bad-one']['reason'] );
 
+// A block that brings looks: its parts are read and checked, and its tile is drawn with the looks the working theme has not
+$classic = poolFilesOf( dirname( __DIR__, 2 ). '/ThemeLab/pool/classic-header' );
+$ownLooks = $dir. '/private/data/theme-lab/pool';
+$partJson = (array) json_decode( $classic['parts/header/part.json'], true );
+poolPut( $ownLooks. '/look-header', $classic );
+poolPut( $ownLooks. '/look-broken', array_merge( $classic, [ 'parts/header/looks/header-wrap.pill-menu.css' => "body { color: red; }\n" ] ) );
+poolPut( $ownLooks. '/look-extra', array_merge( $classic, [ 'parts/header/part.json' => (string) json_encode( $partJson + [ 'tokens' => [ 'header-nav' => [ 'align' => 'center' ] ] ] ) ] ) );
+poolPut( $ownLooks. '/look-stray', array_merge( $classic, [ 'parts/header/part.css' => "a { color: red; }\n" ] ) );
+
+[ , $list ] = poolCall( $appData, 'pool-list' );
+$lookRows = [];
+
+foreach( $list['blocks'] ?? [] as $row )
+	if( $row['source']['key'] === 'pool' )
+		$lookRows[$row['key']] = $row;
+
+check( 'the limit of looks the lab holds is the limit of the kernel: the private constant MAX_LOOKS of Packages', ( new \ReflectionClassConstant( \Nino\Packages::class, 'MAX_LOOKS' ) )->getValue() === \Nino\Modules\ThemeLab\BlockPool::MAX_LOOKS );
+check( 'a block with looks is listed with no reason, and the files of its parts do not make it a block the kernel refuses', ( $lookRows['look-header']['reason'] ?? 'not listed' ) === '' && $lookRows['look-header']['variants'] === 6 );
+check( 'a look whose css the kernel refuses is the reason of the block, and so is a part.json that holds more than the contract and the looks', str_contains( (string) ( $lookRows['look-broken']['reason'] ?? '' ), 'pill-menu' ) === true
+	&& str_contains( (string) ( $lookRows['look-extra']['reason'] ?? '' ), 'parts/header/part.json' ) === true );
+check( 'a file of a part that is none of the contract and the looks - a part.css - is not read: the block has no reason, and the files the pool reads of it have none', ( $lookRows['look-stray']['reason'] ?? 'not listed' ) === '' && isset( \Nino\Modules\ThemeLab\BlockPool::block( $appData, 'look-stray' )['folder']['parts/header/part.css'] ) === false );
+
+$treeLooks = poolTree( $dir );
+[ , $tileLooks ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header' ] );
+unset( $appData['./nino/template/swapped'] );
+$lookPage = poolAnswer( $appData, (string) ( $tileLooks['address'] ?? '/' ). '?'. ( $tileLooks['query'] ?? '' ) );
+check( 'the tile of a block with looks is drawn with them: the working theme has none of them, and the page has the css of its looks, which the stylesheet of the working theme has not', ( $tileLooks['state'] ?? '' ) === 'ok' && $lookPage['statusCode'] === 200
+	&& str_contains( (string) $lookPage['body'], 'header-wrap--look-pill-menu' ) === true && str_contains( (string) $lookPage['body'], 'header-wrap--look-side-rail' ) === true && poolTree( $dir ) === $treeLooks );
+check( '...the working theme is not changed by drawing it', array_filter( array_keys( $working() ), static fn( string $path ): bool => str_contains( $path, 'pill-menu' ) === true ) === [] );
+
+// A part holds at most 8 looks of a component: the theme's looks and the block's together may be more. The looks of the working theme this part of the suite sets, and puts back
+$headerPart = (string) ( $working()['parts/header/part.json'] ?? '' );
+$setHeaderLooks = static function( array $names, array $css = [] ) use ( &$appData, $working, $headerPart ): void {
+
+	$json = (array) json_decode( $headerPart, true );
+	$files = [ 'parts/header/part.json' => $headerPart ];
+
+	foreach( array_keys( $working() ) as $path )
+		if( preg_match( '#^parts/header/looks/header-wrap\.(?!bar\.)#', $path ) === 1 )
+			$files[$path] = null;
+
+	foreach( $names as $name ) {
+		$json['looks']['header-wrap'][$name] = [ 'label' => [ 'de_DE' => $name, 'en_US' => $name ] ];
+		$files['parts/header/looks/header-wrap.'. $name. '.css'] = $css[$name] ?? '.header-wrap--look-'. $name. " { margin: 0; }\n";
+	}
+
+	$files['parts/header/part.json'] = (string) json_encode( $json );
+	Theme::write( $appData, $files, Theme::stamp( $appData ) );
+};
+$lookClasses = [ 'floating', 'line', 'overlay', 'pill-menu', 'side-rail', 'stacked', 'top-bar' ];
+$drawn = static function( string $block ) use ( &$appData, $lookClasses ): array {
+
+	[ , $answer ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => $block ] );
+	unset( $appData['./nino/template/swapped'] );
+	$answerPage = ( $answer['state'] ?? '' ) === 'ok' ? poolAnswer( $appData, (string) $answer['address']. '?'. $answer['query'] ) : [ 'body' => '' ];
+
+	return [ $answer, (string) $answerPage['body'], array_values( array_filter( $lookClasses, static fn( string $look ): bool => str_contains( (string) $answerPage['body'], 'header-wrap--look-'. $look ) === true ) ) ];
+};
+
+$setHeaderLooks( [ 'extra' ] );
+[ $roomTile, $roomBody, $roomDrawn ] = $drawn( 'look-header' );
+check( 'a theme that has two looks of the component and a block that brings seven would hold nine: the tile is drawn with as many looks of the block as fit - six - and the look of block.tpl is one of them', ( $roomTile['state'] ?? '' ) === 'ok' && ( $roomTile['cut'] ?? false ) === true && count( $roomDrawn ) === 6 && in_array( 'line', $roomDrawn, true ) === true && in_array( 'top-bar', $roomDrawn, true ) === false );
+$setHeaderLooks( [ 'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7' ] );
+[ $fullTile, , $fullDrawn ] = $drawn( 'look-header' );
+check( 'a theme that holds eight looks of the component has no room for the looks of the block: the block is still a block - the tile is drawn, in the standard look, and says that the looks were left off', ( $fullTile['state'] ?? '' ) === 'ok' && ( $fullTile['cut'] ?? false ) === true && $fullDrawn === [] );
+
+$setHeaderLooks( [ 'e1', 'e2', 'e3', 'e4', 'e5', 'e6' ] );
+[ $lastTile, , $lastDrawn ] = $drawn( 'look-header' );
+check( 'where one place is left the look block.tpl names takes it, whatever the order of the looks of the block: the tile is drawn with that one', ( $lastTile['state'] ?? '' ) === 'ok' && $lastDrawn === [ 'line' ] );
+
+// The look of the working theme is the one the tile draws where the block brings one of the same name: it is what is left after the take
+poolPut( $ownLooks. '/look-same', array_merge( $classic, [ 'parts/header/looks/header-wrap.line.css' => ".header-wrap--look-line { border-top: 9px solid #123456; }\n" ] ) );
+$setHeaderLooks( [ 'line' ], [ 'line' => ".header-wrap--look-line { border-top: 3px solid #654321; }\n" ] );
+[ $sameTile, $sameBody ] = $drawn( 'look-same' );
+check( 'a look of the same name in the working theme is the one that is drawn: the css of the theme is in the page and the css of the block is not', ( $sameTile['state'] ?? '' ) === 'ok' && str_contains( $sameBody, '654321' ) === true && str_contains( $sameBody, '123456' ) === false );
+$setHeaderLooks( [] );
+check( '...and the working theme has the looks it had', ( $working()['parts/header/part.json'] ?? '' ) === $headerPart && array_filter( array_keys( $working() ), static fn( string $path ): bool => preg_match( '#^parts/header/looks/header-wrap\.(?!bar\.)#', $path ) === 1 ) === [] );
+
+foreach( [ 'look-broken', 'look-extra' ] as $name ) {
+	[ , $refusedTile ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => $name ] );
+	[ $refusedStatus ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => $name, 'stamp' => Theme::stamp( $appData ) ] );
+	check( 'the block '. $name. ' has no draft - the answer says refused and why - and cannot be taken', ( $refusedTile['state'] ?? '' ) === 'refused' && ( $refusedTile['reason'] ?? '' ) === $lookRows[$name]['reason'] && $refusedStatus === 400 && $folder( $name ) === [] );
+}
+
 foreach( [ [ 'pool', 'pool', 'nothing-of-that', 404 ], [ 'pool', 'pool', '../x', 400 ], [ 'own', 'nothing', 'mine-hero', 404 ], [ 'nonsense', 'second', 'mine-hero', 404 ], [ 'pool', 'other', 'mine-hero', 404 ] ] as [ $kind, $key, $block, $wanted ] ) {
 	[ $status, $body ] = poolCall( $appData, 'pool-tile', [ 'kind' => $kind, 'key' => $key, 'block' => $block ] );
 	check( 'a picture of '. $kind. ':'. $key. ' '. $block. ' is refused with '. $wanted. ' and makes no draft', $status === $wanted && isset( $body['token'] ) === false );
@@ -304,6 +388,71 @@ $seen = poolAnswer( $appData, (string) $tile['address']. '?'. $tile['query'] );
 check( 'a visitor who has the token does not see the picture: the page is the one that any visitor has', (string) $seen['body'] === (string) poolAnswer( $appData, '/' )['body'] && str_contains( (string) $seen['body'], 'section-wrap--height-100' ) === false );
 ninoUser( $appData, 'maker@example.com', [ ThemeLab::PERM ] );
 
+echo "\nC2. A block that brings looks\n";
+
+// The picture above laid the looks on the register of this process; a request of its own starts with the register of the theme
+poolRestart( $appData );
+[ $takeStatus, $takenLooks ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'stamp' => Theme::stamp( $appData ) ] );
+$offered = [];
+
+foreach( (array) ( $takenLooks['looks'] ?? [] ) as $one )
+	$offered[$one['component']. '.'. $one['look']] = $one;
+
+ksort( $offered );
+check( 'taking it copies its files below blocks/<key>/ and no part: the working theme has no file below parts/ from it', $takeStatus === 200 && ( $takenLooks['as'] ?? '' ) === 'look-header' && array_keys( $folder( 'look-header' ) ) !== []
+	&& array_filter( array_keys( $folder( 'look-header' ) ), static fn( string $path ): bool => str_contains( $path, '/parts/' ) === true ) === [] && array_filter( array_keys( $working() ), static fn( string $path ): bool => str_starts_with( $path, 'parts/header/looks/header-wrap.pill-menu' ) === true ) === [] );
+check( '...and the answer offers every look the block brings, to fetch: the ones its templates name are named, the two of the menu are not', count( $offered ) === 9 && array_filter( $offered, static fn( array $one ): bool => $one['fetch'] !== true ) === []
+	&& array_keys( array_filter( $offered, static fn( array $one ): bool => $one['named'] !== true ) ) === [ 'header-nav.fade', 'header-nav.pill' ] && ( $offered['header-wrap.pill-menu']['group'] ?? '' ) === 'header' );
+
+$path = 'parts/header/looks/header-wrap.pill-menu.css';
+$partCss = $working()['parts/header/part.css'] ?? null;
+$stampNow = static fn(): string => Theme::stamp( $appData );
+[ $lookStatus, $lookBody ] = poolCall( $appData, 'take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'group' => 'header', 'component' => 'header-wrap', 'look' => 'pill-menu', 'stamp' => $stampNow() ] );
+$themeJson = (array) json_decode( (string) ( $working()['parts/header/part.json'] ?? '' ), true );
+check( 'a look of the block is taken into the working theme: its css, and its entry in part.json with the source of the pool', $lookStatus === 200 && ( $working()[$path] ?? '' ) === $classic[$path] && ( $themeJson['looks']['header-wrap']['pill-menu']['label']['en_US'] ?? '' ) !== ''
+	&& ( $themeJson['looks']['header-wrap']['pill-menu']['source']['theme'] ?? '' ) === 'theme-lab' );
+check( '...it is soft: no state is saved; and the look it did not take is not there', ( $working()['parts/header/looks/header-wrap.side-rail.css'] ?? null ) === null );
+
+$before = $working()[$path] ?? '';
+[ $againStatus, $againBody ] = poolCall( $appData, 'take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'group' => 'header', 'component' => 'header-wrap', 'look' => 'pill-menu', 'stamp' => $stampNow() ] );
+check( 'a look the working theme has is not replaced: 409, and the files are what they were', $againStatus === 409 && ( $working()[$path] ?? '' ) === $before );
+file_put_contents( $dir. '/unused', '' );
+$wrapped = $working();
+[ $changedStatus ] = poolCall( $appData, 'take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'group' => 'header', 'component' => 'header-wrap', 'look' => 'side-rail', 'stamp' => 'not the stamp' ] );
+check( 'a stamp that is not the working theme\'s is 409 and nothing is taken', $changedStatus === 409 && $working() === $wrapped );
+[ $replaceStatus ] = poolCall( $appData, 'take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'group' => 'header', 'component' => 'header-wrap', 'look' => 'pill-menu', 'how' => 'replace', 'stamp' => $stampNow() ] );
+check( 'with how = replace the look is taken over the one the theme has', $replaceStatus === 200 );
+[ $missingStatus ] = poolCall( $appData, 'take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'group' => 'header', 'component' => 'header-wrap', 'look' => 'nothing-of-that', 'stamp' => $stampNow() ] );
+[ $hardStatus, $hardBody ] = poolCall( $appData, 'take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'group' => 'header', 'hard' => true, 'stamp' => $stampNow() ] );
+[ $noBlockStatus ] = poolCall( $appData, 'take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'nothing-of-that', 'group' => 'header', 'component' => 'header-wrap', 'look' => 'side-rail', 'stamp' => $stampNow() ] );
+check( 'a look the block does not bring, a part of a block of the pool and a block the pool has not are refused, and the working theme has no look that was not asked for', $missingStatus >= 400 && $hardStatus === 409 && ( $hardBody['code'] ?? '' ) === 'theme-lab_take_path' && $noBlockStatus >= 400 && ( $working()['parts/header/looks/header-wrap.side-rail.css'] ?? null ) === null && ( $working()['parts/header/part.css'] ?? null ) === $partCss );
+
+poolRestart( $appData );
+[ , $secondTake ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'stamp' => $stampNow() ] );
+$haves = [];
+
+foreach( (array) ( $secondTake['looks'] ?? [] ) as $one )
+	$haves[$one['component']. '.'. $one['look']] = [ $one['have'], $one['fetch'] ];
+
+check( 'taking the block once more offers the same looks, and says of the one the theme has taken that it has it and that there is nothing to fetch', ( $haves['header-wrap.pill-menu'] ?? [] ) === [ true, false ] && ( $haves['header-wrap.side-rail'] ?? [] ) === [ false, true ] && count( $haves ) === 9 );
+
+$setHeaderLooks( [ 'extra' ] );
+poolRestart( $appData );
+[ , $roomTake ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'stamp' => $stampNow() ] );
+$rooms = [];
+
+foreach( (array) ( $roomTake['looks'] ?? [] ) as $one )
+	if( $one['fetch'] === true )
+		$rooms[$one['component']] = [ $one['room'], $one['limit'] ];
+
+check( 'the offer says how many looks of a component the part of the working theme can still take, and the limit: bar and one more look of the theme leave six of eight for the header, the menu has all eight', ( $rooms['header-wrap'] ?? [] ) === [ 6, 8 ] && ( $rooms['header-nav'] ?? [] ) === [ 8, 8 ] );
+$setHeaderLooks( [ 'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7' ] );
+poolRestart( $appData );
+[ $fullStatus, $fullTake ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'stamp' => $stampNow() ] );
+check( 'a part of the working theme that holds eight looks of the component is no reason to refuse the block: it is taken, and the offer says that no room is left for the looks of the header', $fullStatus === 200 && ( $fullTake['as'] ?? '' ) !== ''
+	&& array_values( array_unique( array_map( static fn( array $one ): int => $one['room'], array_filter( (array) ( $fullTake['looks'] ?? [] ), static fn( array $one ): bool => $one['component'] === 'header-wrap' && $one['fetch'] === true ) ) ) ) === [ 0 ] );
+$setHeaderLooks( [] );
+
 echo "\nC. Taking a block of the pool\n";
 
 $idsBefore = \Nino\Modules\Theme\States::ids( $appData );
@@ -324,7 +473,7 @@ check( 'a block of the pool is taken: 200, the key the copy has, the stamp that 
 	&& array_keys( $copy ) === array_map( static fn( string $path ): string => 'blocks/mine-hero/'. $path, array_keys( $heroFull ) ) && $copy['blocks/mine-hero/block.tpl'] === $heroFull['block.tpl'] && $copy['blocks/mine-hero/variants/plain.tpl'] === $heroFull['variants/plain.tpl'] );
 check( '...the source is in block.json: this feature, the name of the pool and the version of the feature', ( $copyJson['source']['theme'] ?? '' ) === 'theme-lab' && ( $copyJson['source']['name']['en_US'] ?? '' ) === 'Block pool' && ( $copyJson['source']['name']['de_DE'] ?? '' ) === 'Blockpool'
 	&& ( $copyJson['source']['version'] ?? '' ) === $sources['pool']['version'] );
-check( '...it is soft: no state of the theme is saved, and the answer names the source and the block, and the looks the block names that the working theme has not - the pool has none to fetch', \Nino\Modules\Theme\States::ids( $appData ) === $idsBefore && ( $taken['taken']['block'] ?? '' ) === 'mine-hero'
+check( '...it is soft: no state of the theme is saved, and the answer names the source and the block, and the looks the block names that the working theme has not - a block with no parts has none to fetch', \Nino\Modules\Theme\States::ids( $appData ) === $idsBefore && ( $taken['taken']['block'] ?? '' ) === 'mine-hero'
 	&& ( $taken['taken']['source']['key'] ?? '' ) === 'pool' && ( $taken['taken']['source']['name'] ?? '' ) === 'Blockpool' && array_filter( (array) $taken['looks'], static fn( array $one ): bool => $one['fetch'] === true ) === [] );
 check( '...the pool is as it was: a copy is a copy', poolFilesOf( $dir. '/private/data/theme-lab/pool/mine-hero' ) === $heroFull );
 

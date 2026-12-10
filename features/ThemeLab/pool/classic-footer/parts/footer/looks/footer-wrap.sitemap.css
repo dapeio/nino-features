@@ -1,0 +1,10 @@
+/*	Classic frames - sitemap: the logo, the description and the address on the left, every page of the menu in small columns beside it from 768 px, the legal line under a thin rule. For sites with a lot of pages	*/
+.footer-wrap--look-sitemap .footer-col:first-child { gap: var(--page-space-2); }
+.footer-wrap--look-sitemap .footer-col:first-child > div { max-width: 26rem; line-height: 1.6; }
+.footer-wrap--look-sitemap .footer-col:first-child > div:nth-child( 2 ) { margin-bottom: var(--page-space-2); opacity: .85; }
+.footer-wrap--look-sitemap .footer-legal { border-top-color: color-mix( in srgb, currentColor 20%, transparent ); }
+.footer-wrap--look-sitemap a:is( :hover, :focus-visible ) { text-decoration: underline; text-underline-offset: .25em; }
+@media (min-width: 768px) {
+	.footer-wrap--look-sitemap .footer-nav ul { display: block; column-count: 3; column-gap: var(--page-space-4); }
+	.footer-wrap--look-sitemap .footer-nav li { break-inside: avoid; margin-bottom: .45rem; }
+}

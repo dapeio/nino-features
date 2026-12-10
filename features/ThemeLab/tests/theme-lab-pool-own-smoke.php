@@ -219,7 +219,7 @@ $before = ownTree( $dir );
 check( 'a block that names a look no schema has asks, with the look, though no key is held: it is told that the look stays behind, and nothing is written', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_pool_ask' && array_key_exists( 'held', $body ) === true && $body['held'] === null
 	&& ( $body['looks'] ?? [] ) === [ [ 'component' => 'section-wrap', 'look' => 'band' ] ] && ownTree( $dir ) === $before );
 [ $status, $body ] = ownCall( $appData, 'pool-copy', [ 'block' => 'seed-looks', 'stamp' => Theme::stamp( $appData ), 'over' => true ] );
-check( '...with over it is copied all the same: the folder of the block, and not a file of the look - the pool has no part', $status === 200 && ( $body['replaced'] ?? null ) === false && ownFilesOf( $own. '/seed-looks' ) === $folder( 'seed-looks' )
+check( '...with over it is copied all the same: the folder of the block, and not a file of the look - the looks of the theme are reported and not copied', $status === 200 && ( $body['replaced'] ?? null ) === false && ownFilesOf( $own. '/seed-looks' ) === $folder( 'seed-looks' )
 	&& array_filter( array_keys( ownFilesOf( $own. '/seed-looks' ) ), static fn( string $path ): bool => str_starts_with( $path, 'parts/' ) === true ) === [] );
 $one = ownFilesOf( $own. '/seed-hero' );
 check( 'a block with no look of its own and a key the pool has not is no question: seed-hero named no look', array_filter( array_keys( $one ), static fn( string $path ): bool => str_contains( $path, 'look' ) === true ) === [] );
@@ -525,6 +525,30 @@ $tree = ownTree( $dir. '/outside' );
 check( 'where the folder of the own pool is a link nothing is written through it: the copy is refused, and what it points to is as it was', $status >= 400 && ownTree( $dir. '/outside' ) === $tree );
 unlink( $own );
 rename( $keep, $own );
+
+echo "\nG. A block that brings looks\n";
+
+$classic = ownFilesOf( dirname( __DIR__, 2 ). '/ThemeLab/pool/classic-header' );
+$classicParts = array_filter( $classic, static fn( string $path ): bool => str_starts_with( $path, 'parts/' ), ARRAY_FILTER_USE_KEY );
+ownRemove( $own );
+ownPut( $own. '/looks-src', $classic );
+[ $status, $body ] = ownCall( $appData, 'pool-duplicate', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'looks-src', 'names' => [ 'en_US' => 'Looks' ] ] );
+$twin = ownFilesOf( $own. '/'. ( $body['key'] ?? 'none' ) );
+check( 'a block with looks is duplicated with its looks: the copy has every file below parts/ the original has, byte for byte', $status === 200 && ( $body['key'] ?? '' ) === 'looks-src-2' && count( $classicParts ) === 10
+	&& array_filter( $twin, static fn( string $path ): bool => str_starts_with( $path, 'parts/' ), ARRAY_FILTER_USE_KEY ) === $classicParts );
+[ $status, $bytes ] = ownCall( $appData, 'pool-download' );
+$read = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'pool', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+check( 'the file of the pool has the looks of the block: each file below parts/ of both blocks, in the form of a theme', $status === 200 && is_array( $read ) === true && array_filter( $read, static fn( string $path ): bool => str_starts_with( $path, 'looks-src/parts/' ), ARRAY_FILTER_USE_KEY ) !== []
+	&& count( array_filter( $read, static fn( string $path ): bool => str_contains( $path, '/parts/' ) === true, ARRAY_FILTER_USE_KEY ) ) === 2 * count( $classicParts ) );
+
+// A look the kernel refuses stops the file, with the block and the reason
+ownPut( $own. '/looks-src', [ 'parts/header/looks/header-wrap.pill-menu.css' => "body { color: red; }\n" ] );
+$before = ownTree( $dir );
+[ $status, $body ] = ownCall( $appData, 'pool-download' );
+check( 'a block whose look the kernel refuses stops the file: 400 theme-lab_block_invalid, with the block and the reason', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_block_invalid' && str_contains( (string) ( $body['params'][0] ?? '' ), 'looks-src: ' ) === true && str_contains( (string) ( $body['params'][0] ?? '' ), 'pill-menu' ) === true && ownTree( $dir ) === $before );
+ownRemove( $own. '/looks-src' );
+ownRemove( $own. '/looks-src-2' );
+check( 'it ended without a warning after the looks', ninoWarnings() === [] );
 
 // An account that builds and has no right of the lab
 ninoUser( $appData, 'theme-only@example.com', [ Theme::PERM ] );

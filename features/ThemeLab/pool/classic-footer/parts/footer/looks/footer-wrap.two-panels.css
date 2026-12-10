@@ -1,0 +1,15 @@
+/*	Classic frames - two panels: on the dark ground the foot split into two fields that stand against each other over the whole width, the logo and a sentence about the company in the first, the contact and the menu on a lighter field in the second, and the legal line under them. A footer that names another ground stands on that one	*/
+.footer-wrap--look-two-panels { padding-top: 0; }
+.footer-wrap--look-two-panels > .footer-wrap-inner { --footer-col-gap: 0px; width: 100%; gap: 0; }
+.footer-wrap--look-two-panels .footer-col { justify-content: flex-end; gap: var(--page-space-3); padding: var(--page-space-5) max( var(--page-gutter), var(--page-space-4) ); }
+.footer-wrap--look-two-panels .footer-col:first-child > div { max-width: 34rem; font-size: clamp( 1.2rem, 2vw, 1.8rem ); line-height: 1.35; }
+.footer-wrap--look-two-panels .footer-col:first-child .footer-logo img { height: calc( var(--footer-logo-height) * 1.75 ); }
+.footer-wrap--look-two-panels .footer-col + .footer-col { gap: var(--page-space-1); background-color: color-mix( in srgb, var(--brand-ink) 8%, var(--brand-ground) ); }
+.footer-wrap--look-two-panels .footer-col + .footer-col > div:first-child { margin-bottom: var(--page-space-1); font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.footer-wrap--look-two-panels .footer-nav { margin-top: var(--page-space-3); }
+.footer-wrap--look-two-panels .footer-nav ul { flex-direction: column; gap: .55rem; }
+.footer-wrap--look-two-panels .footer-legal { margin-top: var(--page-space-4); padding-top: 0; border-top: 0; opacity: .75; }
+.footer-wrap--look-two-panels a:is( :hover, :focus-visible ) { text-decoration: underline; text-underline-offset: .25em; }
+@media (min-width: 1024px) {
+	.footer-wrap--look-two-panels .footer-col { min-height: 18rem; padding: clamp( var(--page-space-4), 7vw, var(--page-space-6) ); }
+}

@@ -1,0 +1,10 @@
+/*	Classic frames - statement: on the dark ground the name of the company as a kicker and its description as a sentence in large type the site wants read, the contact beside it, the menu over the width under it and the legal line below. A footer that names another ground stands on that one	*/
+.footer-wrap--look-statement { padding-top: var(--page-space-6); }
+.footer-wrap--look-statement .footer-wrap-inner { row-gap: var(--page-space-5); }
+.footer-wrap--look-statement .footer-col:first-child > div:first-child, .footer-wrap--look-statement .footer-col:first-child + .footer-col > div:first-child { margin-bottom: var(--page-space-2); font-size: .74rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.footer-wrap--look-statement .footer-col:first-child > div + div { max-width: 54rem; font-family: var(--brand-font-title); font-size: clamp( 2rem, 4vw, 2.8rem ); font-weight: var(--page-weight-title); line-height: 1.05; letter-spacing: -.03em; }
+.footer-wrap--look-statement .footer-col:last-child { padding-top: var(--page-space-3); border-top: var(--page-line) solid var(--brand-line); }
+.footer-wrap--look-statement .footer-nav { width: 100%; }
+.footer-wrap--look-statement .footer-nav ul { justify-content: space-between; gap: var(--page-space-1) var(--page-space-4); }
+.footer-wrap--look-statement .footer-legal { opacity: .75; }
+.footer-wrap--look-statement a:is( :hover, :focus-visible ) { text-decoration: underline; text-underline-offset: .25em; }

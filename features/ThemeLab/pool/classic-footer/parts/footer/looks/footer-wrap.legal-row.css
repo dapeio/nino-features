@@ -1,0 +1,12 @@
+/*	Classic frames - one row: the copyright, the menu, the legal pages and the languages on a single row, one below the other under 768 px. The smallest footer there is: the box of the legal line gives its parts to the row of the footer	*/
+.footer-wrap--look-legal-row { display: flex; flex-direction: column; flex-wrap: wrap; align-items: flex-start; gap: var(--page-space-2) var(--page-space-5); padding: var(--page-space-3) max( var(--page-gutter), ( 100% - var(--page-width) ) / 2 ); }
+.footer-wrap--look-legal-row > .footer-wrap-inner { flex: 0 0 auto; width: auto; margin: 0; }
+.footer-wrap--look-legal-row .footer-legal { display: contents; }
+.footer-wrap--look-legal-row .footer-legal-copyright { order: -1; margin: 0; }
+.footer-wrap--look-legal-row .footer-nav ul { flex-direction: column; gap: var(--page-space-1) var(--page-space-4); }
+.footer-wrap--look-legal-row a:is( :hover, :focus-visible ) { text-decoration: underline; text-underline-offset: .25em; }
+@media (min-width: 768px) {
+	.footer-wrap--look-legal-row { flex-direction: row; align-items: center; }
+	.footer-wrap--look-legal-row > .footer-wrap-inner { flex: 1 1 auto; }
+	.footer-wrap--look-legal-row .footer-nav ul { flex-direction: row; }
+}

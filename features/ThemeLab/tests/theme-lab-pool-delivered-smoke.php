@@ -120,6 +120,33 @@ $places = array_merge( [ 'project', 'theme' ], array_keys( array_filter( \Nino\F
 check( 'every block the feature delivers - '. count( $names ). ' - is a block to the kernel'. ( $invalid !== [] ? ': '. json_encode( $invalid ) : '' ), $status === 200 && $invalid === [] );
 check( 'the list of the pool has each of them, as the feature\'s and with no reason, and no other block of the pool is listed', $unlisted === [] && array_diff( array_keys( array_filter( $rows, static fn( array $row ): bool => $row['own'] === false ) ), $names ) === [] );
 check( 'none of them is a block of the register of the project: it reads no place that is not the project, the working theme or a feature with a folder of blocks, and the folder pool/ is none', array_diff( $origins, $places ) === [] && in_array( 'theme-lab', $origins, true ) === false );
+echo "\nC. The looks the delivered blocks bring\n";
+
+$classic = [ 'classic-header' => [ 'header' => [ 'header-wrap' => 7, 'header-nav' => 2 ] ], 'classic-footer' => [ 'footer' => [ 'footer-wrap' => 7 ] ] ];
+
+foreach( $classic as $name => $groups ) {
+
+	$files = dlvFilesOf( $pool. '/'. $name );
+	$parts = \Nino\Modules\ThemeLab\BlockPool::parts( $files );
+	$counts = [];
+
+	foreach( $parts as $part )
+		foreach( $part['looks'] as $look )
+			$counts[$part['group']][$look['component']] = ( $counts[$part['group']][$look['component']] ?? 0 ) + 1;
+
+	ksort( $counts );
+	ksort( $groups[array_key_first( $groups )] );
+	$extra = [];
+
+	foreach( $files as $path => $bytes )
+		if( str_starts_with( $path, 'parts/' ) === true && str_ends_with( $path, '/part.json' ) === true && array_diff( array_keys( (array) json_decode( $bytes, true ) ), [ 'contract', 'looks' ] ) !== [] )
+			$extra[] = $path;
+
+	check( $name. ' brings the looks '. json_encode( $groups ), $counts === $groups );
+	check( $name. ': a part.json holds the contract and the looks and no more, and the list of the pool has no reason for the block with its looks', $extra === [] && ( $rows[$name]['reason'] ?? 'not listed' ) === '' );
+	check( $name. ': every look file is stylesheet text of a look the part names, and no part.css is delivered', array_filter( array_keys( $files ), static fn( string $path ): bool => str_ends_with( $path, '/part.css' ) === true ) === [] && count( array_filter( array_keys( $files ), static fn( string $path ): bool => preg_match( '#^parts/[a-z-]+/looks/[a-z-]+\.[a-z-]+\.css$#D', $path ) === 1 ) ) === array_sum( $groups[array_key_first( $groups )] ) );
+}
+
 check( 'it ended without a warning', ninoWarnings() === [] );
 
 ninoDone( $appData );

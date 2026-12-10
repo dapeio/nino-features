@@ -196,6 +196,10 @@ check( 'the manifest names the folder of the own pool under data, and no callbac
 echo "A. A backup with a pool, the feature on\n";
 
 check( 'a block is copied into the own pool', $copy( 'del-hero' ) === 200 && backNames( $own ) === [ 'del-hero' ] );
+backPut( $own. '/del-hero', [
+	'parts/section/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'section-wrap' => [ 'band' => [ 'label' => [ 'de_DE' => 'Band', 'en_US' => 'Band' ] ] ] ] ] ),
+	'parts/section/looks/section-wrap.band.css' => ".section-wrap--look-band { padding: 0; }\n",
+] );
 $kept = backFilesOf( $own. '/del-hero' );
 $id = $makeBackup();
 check( 'the backup is made, and its archive has the files of the block of the pool', $id !== '' && $kept !== [] );
@@ -211,6 +215,7 @@ backRestart( $appData );
 check( 'the restore is made: 200', $status === 200 );
 check( 'the block that was copied after the backup is gone: no folder of it, nothing of it in the list', backNames( $own ) === [ 'del-hero' ] && backListed( $appData ) === [ 'del-hero' ] );
 check( 'the block that was in the backup is what it was, byte for byte, and what was made in it after the backup is gone', backFilesOf( $own. '/del-hero' ) === $kept );
+check( 'the looks of the block are in the backup as the other files are: the folder parts/ is what it was, byte for byte', isset( $kept['parts/section/part.json'], $kept['parts/section/looks/section-wrap.band.css'] ) === true && ( backFilesOf( $own. '/del-hero' )['parts/section/looks/section-wrap.band.css'] ?? '' ) === ".section-wrap--look-band { padding: 0; }\n" );
 check( 'the delivered pool of the feature is not touched by it, and no block of the pool is a block of the project', backFilesOf( $delivered ) === $deliveredTree && array_keys( \Nino\Blocks::all( $appData ) ) === $registerBefore );
 check( 'it ended without a warning', ninoWarnings() === [] );
 

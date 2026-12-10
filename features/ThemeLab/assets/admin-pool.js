@@ -12,7 +12,7 @@
  *											The picture of a tile is a page of the website with the block alone on it, in the stylesheet of the working theme (theme-lab/pool-tile, a frame the browser draws as a picture): it is asked
  *											for when the tile is on screen and not before, once for as long as the draft the server keeps for it holds, and the server keeps the newest 48. A block the kernel does not read says why in its
  *											picture, a block that needs a feature that is off says so, and neither has a button. The button takes the block into the working theme (theme-lab/pool-take, soft, on the stamp); of a theme
- *											the looks the block names that the working theme has not are offered (admin-take.js), of the pool the block says that it draws the default look there. The lab is read anew when it is done.
+ *											the looks the block names that the working theme has not are offered (admin-take.js), of the pool the looks the block brings (parts/) are offered the same way, the ones its templates use ticked. The lab is read anew when it is done.
  *
  *											The own pool (private/data/theme-lab/pool/) is written from here: a block of the working theme is copied into it (copy(), called from the Blocks table and the view of a block), any tile is duplicated
  *											into it, a block of it is deleted, and above the view the whole pool is downloaded as one file (a post into a hidden frame, as the lab's file is).
@@ -245,7 +245,14 @@
 
 			Object.keys( P.tiles ).slice( 0, Math.max( 0, Object.keys( P.tiles ).length - TILES ) ).forEach( function( old ) { delete P.tiles[old] } );
 
-			boxes.forEach( function( one ) { frameOf( one, P.tiles[key] ) } );
+			boxes.forEach( function( one ) {
+
+				frameOf( one, P.tiles[key] );
+
+				// The theme has no room for every look of the block: the picture says so
+				if( response.cut === true )
+					one.appendChild( el( 'span', 'theme-lab-pool-cut', word('pool/tile/cut') ) );
+			} );
 		} );
 	};
 
@@ -330,21 +337,13 @@
 			Object.keys( P.tiles ).forEach( function( key ) { P.tiles[key].until = 0 } );
 			P.focus = PREFIX+ 'take-'+ row.n;
 
-			if( row.kind === 'pool' ) {
-
-				if( response.looks.length > 0 )
-					say( word('pool/looks') );
-
-				panel().reload();
-				return;
-			}
-
 			if( response.looks.length === 0 ) {
 				panel().reload();
 				return;
 			}
 
-			panel().take.offer( P.lab, { kind : row.kind, key : row.sourceKey, name : from }, response.as, response.looks, response.stamp );
+			// Of a block of the pool the offer needs the key it has there: its looks are looked for in that block
+			panel().take.offer( P.lab, Object.assign( { kind : row.kind, key : row.sourceKey, name : from }, row.kind === 'pool' ? { block : row.key } : {} ), response.as, response.looks, response.stamp );
 		} );
 	};
 

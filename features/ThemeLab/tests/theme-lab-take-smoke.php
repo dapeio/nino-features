@@ -333,6 +333,38 @@ check( 'a look that only a variant names is offered by the answer of the take as
 check( 'a key of the most characters is taken as it is called, the next copy of it is cut to the most characters and ends in -2: the answer says it and the working theme has both', strlen( $longKey ) === \Nino\Components::NAME_LENGTH && ( $longOne['as'] ?? '' ) === $longKey
 	&& strlen( (string) ( $longTwo['as'] ?? '' ) ) === \Nino\Components::NAME_LENGTH && str_ends_with( (string) ( $longTwo['as'] ?? '' ), '-2' ) === true && preg_match( \Nino\Components::NAME, (string) ( $longTwo['as'] ?? '' ) ) === 1 && $folder( (string) $longTwo['as'] ) !== [] );
 
+echo "\nD2. The looks a block of the block pool brings\n";
+
+$poolFiles = [];
+
+foreach( $blockFiles( 'pool-looks' ) as $path => $bytes )
+	$poolFiles[substr( $path, strlen( 'blocks/pool-looks/' ) )] = $bytes;
+
+$poolFiles['variants/plain.tpl'] = str_replace( 'ground="dark"', 'ground="dark" look="ghostly"', $poolFiles['variants/plain.tpl'] );
+$poolFiles['parts/section/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'looks' => [ 'section-wrap' => [ 'band' => [ 'label' => $words( 'Band', 'Band' ) ], 'edge' => [ 'label' => $words( 'Kante', 'Edge' ) ] ] ] ] );
+$poolFiles['parts/section/looks/section-wrap.band.css'] = ".section-wrap--look-band { padding: 2px; }\n";
+$poolFiles['parts/section/looks/section-wrap.edge.css'] = ".section-wrap--look-edge { padding: 3px; }\n";
+
+foreach( $poolFiles as $path => $bytes ) {
+	$target = $dir. '/private/data/theme-lab/pool/pool-looks/'. $path;
+	is_dir( dirname( $target ) ) === true || mkdir( dirname( $target ), 0777, true );
+	file_put_contents( $target, $bytes );
+}
+
+[ $status, $poolTaken ] = tklCall( $app, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'pool-looks', 'stamp' => Theme::stamp( $app ) ] );
+$byLook = array_column( (array) ( $poolTaken['looks'] ?? [] ), null, 'look' );
+ksort( $byLook );
+check( 'the looks a block of the pool brings are all offered, each with its group and its label in the language of the session: the one the working theme has is marked have and is not to fetch, the one it lacks is to fetch whether a template names it or not, and a look that is named and not brought is said', $status === 200
+	&& array_keys( $byLook ) === [ 'band', 'edge', 'ghostly' ] && ( $byLook['edge'] ?? [] ) === [ 'component' => 'section-wrap', 'look' => 'edge', 'group' => 'section', 'label' => 'Kante', 'fetch' => true, 'named' => false, 'have' => false, 'room' => 7, 'limit' => 8 ]
+	&& ( $byLook['band']['have'] ?? false ) === true && ( $byLook['band']['fetch'] ?? true ) === false && ( $byLook['ghostly'] ?? [] ) === [ 'component' => 'section-wrap', 'look' => 'ghostly', 'group' => '', 'label' => '', 'fetch' => false, 'named' => true, 'have' => false, 'room' => 0, 'limit' => 8 ] );
+check( '...the files of the parts are not copied into the block, and the working theme has no look it did not have', array_filter( array_keys( $folder( (string) ( $poolTaken['as'] ?? 'none' ) ) ), static fn( string $path ): bool => str_contains( $path, '/parts/' ) === true ) === []
+	&& isset( $working()['parts/section/looks/section-wrap.edge.css'] ) === false );
+[ $status, $edge ] = tklCall( $app, 'take', [ 'stamp' => $poolTaken['stamp'], 'kind' => 'pool', 'key' => 'pool', 'block' => 'pool-looks', 'group' => 'section', 'component' => 'section-wrap', 'look' => 'edge' ] );
+[ $status2 ] = tklCall( $app, 'take', [ 'stamp' => $edge['stamp'] ?? '', 'kind' => 'pool', 'key' => 'pool', 'block' => 'pool-looks', 'group' => 'section', 'component' => 'section-wrap', 'look' => 'band' ] );
+$part = json_decode( $working()['parts/section/part.json'] ?? 'null', true );
+check( 'a look is taken from the block with the kind pool and the block: the file and the entry are the block\'s, with the pool as the source; the one the theme has is 409 and stays what it was', $status === 200 && ( $working()['parts/section/looks/section-wrap.edge.css'] ?? '' ) === $poolFiles['parts/section/looks/section-wrap.edge.css']
+	&& ( $part['looks']['section-wrap']['edge']['source']['theme'] ?? '' ) === 'theme-lab' && $status2 === 409 && ( $working()['parts/section/looks/section-wrap.band.css'] ?? '' ) !== $poolFiles['parts/section/looks/section-wrap.band.css'] );
+
 echo "\nE. The hook /builder/keep\n";
 
 /** A block of the library put into the page as the editor does it: the ids, the words, and the claim the save holds the root to - [ 'tree', 'texts', 'inserted', 'id', 'at' ] */

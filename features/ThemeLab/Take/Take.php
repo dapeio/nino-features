@@ -8,8 +8,8 @@ namespace Nino\Modules\ThemeLab {
 	/**
 	 *	Nino							A compact filesystembased php framework
 	 *	ThemeLab\Take			What a copy of a block leaves to do: the looks its templates name that the working theme has not. Those the source of the copy has are offered to be fetched by the look
-	 *										path of Theme::take() (theme-lab/take); those it has not - and every one for a block of the block pool, which brings no looks - are said: the block is drawn in the standard look
-	 *										there. The copy itself is made by ThemeLab\BlockPool (theme-lab/pool-take); this class changes nothing
+	 *										path of Theme::take() (theme-lab/take); those it has not are said: the block is drawn in the standard look
+	 *										there. For a block of the block pool the looks the block brings are offered (carried by the block, ticked where its templates name them), and a look the working theme has is left as it is. The copy itself is made by ThemeLab\BlockPool (theme-lab/pool-take); this class changes nothing
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -42,15 +42,19 @@ namespace Nino\Modules\ThemeLab {
 		 *	source it was taken from - the theme the request names - says whether it has the look: then 'group' and 'label' are its own and the look is to be fetched with theme-lab/take, else the
 		 *	group is '' and the block draws the standard look of the component there
 		 *
+		 *	The block of the pool brings its looks itself: every look of its parts is listed, the ones its templates name as 'named' and the ones the working theme has as 'have' - those are not fetched, the
+		 *	look of the working theme stays as it is. The looks its templates name that its parts have none of are listed as a theme's are, with no group
+		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$kind					The kind of the source the block was taken from, '' for a block of the pool
 		 *	@param		string		$key					The key of the source, '' for a block of the pool
 		 *	@param		string		$block				The key of the block in the working theme
 		 *	@param		string		$locale				The language of the labels
+		 *	@param		string		$from					The key of the block in the pool where it was taken from the pool, else ''
 		 *
-		 *	@return 	array											[ [ 'component', 'look', 'group', 'label', 'fetch' => bool ], ... ] by component and look
+		 *	@return 	array											[ [ 'component', 'look', 'group', 'label', 'fetch' => bool ], ... ] by component and look; for a block of the pool each entry has 'named', 'have', 'room' - how many more looks of the component the part of the working theme can take - and 'limit', the most a part has of one component as well
 		 */
-		public static function looks( array &$appData, string $kind, string $key, string $block, string $locale ): array {
+		public static function looks( array &$appData, string $kind, string $key, string $block, string $locale, string $from = '' ): array {
 
 			$listed = \Nino\Blocks::all( $appData )[$block] ?? null;
 
@@ -65,6 +69,9 @@ namespace Nino\Modules\ThemeLab {
 						$named[(string) $component][(string) $look] = true;
 
 			ksort( $named );
+
+			if( $from !== '' )
+				return self::_poolLooks( $appData, $from, $named, $locale );
 
 			$source = [];
 
@@ -95,6 +102,70 @@ namespace Nino\Modules\ThemeLab {
 						'group'			=> $there === null ? '' : self::shown( $there['group'], \Nino\Components::NAME_LENGTH ),
 						'label'			=> $there === null ? '' : self::words( $there['label'], $locale ),
 						'fetch'			=> $there !== null,
+					];
+				}
+			}
+
+			return $out;
+		}
+
+		/**
+		 *	The looks of a block taken from the pool: those its parts bring, whether its templates name them or not, and those its templates name that its parts have none of and the working theme has not
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$from					The key of the block in the pool
+		 *	@param		array			$named				component => look => true, the looks the templates of the copy name
+		 *	@param		string		$locale				The language of the labels
+		 *
+		 *	@return 	array											As looks() answers it, each entry with 'named' - the templates of the copy name the look -, 'have' - the working theme has the look: it is not fetched and stays as it is -, 'room' and 'limit' (see looks())
+		 */
+		private static function _poolLooks( array &$appData, string $from, array $named, string $locale ): array {
+
+			$carried = [];
+
+			foreach( BlockPool::parts( BlockPool::block( $appData, $from )['folder'] ?? [] ) as $part )
+				foreach( $part['looks'] as $look )
+					$carried[$look['component']][$look['look']] = [ 'group' => $part['group'], 'label' => $look['entry']['label'] ];
+
+			$all = $named;
+
+			foreach( $carried as $component => $words )
+				foreach( array_keys( $words ) as $look )
+					$all[$component][$look] = true;
+
+			ksort( $all );
+
+			$out = [];
+			$working = Theme::current( $appData )['files'];
+
+			foreach( $all as $component => $words ) {
+
+				// A component the website has none of - the feature of it is off - has no looks to have: the block is not drawn there at all
+				if( isset( $appData[\Nino\Components::REGISTRY][$component] ) === false )
+					continue;
+
+				$have = \Nino\Components::looks( $appData, (string) $component )['looks'];
+				ksort( $words );
+
+				foreach( array_keys( $words ) as $look ) {
+
+					$there = $carried[$component][$look] ?? null;
+					$has = array_key_exists( $look, $have );
+
+					// A look the block's parts have none of is said as a theme's is, and only where the working theme has none
+					if( $has === true && $there === null )
+						continue;
+
+					$out[] = [
+						'component'	=> self::shown( (string) $component, \Nino\Components::NAME_LENGTH ),
+						'look'			=> self::shown( (string) $look, \Nino\Components::NAME_LENGTH ),
+						'group'			=> $there === null ? '' : self::shown( $there['group'], \Nino\Components::NAME_LENGTH ),
+						'label'			=> $there === null ? '' : self::words( $there['label'], $locale ),
+						'fetch'			=> $there !== null && $has === false,
+						'named'			=> isset( $named[$component][$look] ),
+						'have'			=> $has,
+						'room'			=> $there === null ? 0 : BlockPool::room( $working, $there['group'], (string) $component ),
+						'limit'			=> BlockPool::MAX_LOOKS,
 					];
 				}
 			}

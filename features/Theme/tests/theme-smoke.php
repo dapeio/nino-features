@@ -2824,6 +2824,24 @@ Theme::write( $tk, [ $look => ".section-wrap--look-wide { padding: 0; }\n", 'par
 $replaced = Theme::take( $tk, 'own', 'tk-src', $look, $tkStamp(), false, 'replace' );
 check( 'with how replace the look of the source takes the place of the one there', $replaced['problem'] === null && ( $tkTree()[$look] ?? '' ) === $tkSrc[$look] && $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['wide'] === $entry );
 
+echo "\n- a look of files that are not a theme's: takeLook() puts the look beside the looks of the part, soft\n";
+
+$lookJson = (array) json_decode( $tkSrc['parts/section/part.json'], true );
+$lookSays = [ 'theme' => 'pool-x', 'name' => [ 'de_DE' => 'Pool X', 'en_US' => 'Pool X' ], 'version' => '3.1.0' ];
+Theme::write( $tk, [ $look => null, 'parts/section/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0' ] ) ], $tkStamp() );
+$tkIds = States::ids( $tk );
+$given = Theme::takeLook( $tk, $lookJson, $tkSrc[$look], $lookSays, $look, $tkStamp() );
+$entry = $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['wide'] ?? null;
+check( 'a look that is given as a part.json and a css is taken soft: no state is saved, the file is the css given, and the entry has the label and the source it is told', $given['problem'] === null && $given['hard'] === false && $given['state'] === '' && States::ids( $tk ) === $tkIds
+	&& ( $tkTree()[$look] ?? '' ) === $tkSrc[$look] && ( $entry['label'] ?? [] ) === ( $lookJson['looks']['section-wrap']['wide']['label'] ?? null ) && ( $entry['source'] ?? [] ) === $lookSays );
+$tkOnce = $tkDigest();
+check( 'a look the working theme has is exists, with the look in its words, and nothing is written', ( Theme::takeLook( $tk, $lookJson, $tkSrc[$look], $lookSays, $look, $tkStamp() )['problem']['code'] ?? '' ) === 'exists' && $tkDigest() === $tkOnce );
+check( 'with how replace it is taken over the one there', Theme::takeLook( $tk, $lookJson, ".section-wrap--look-wide { padding: 1px; }\n", $lookSays, $look, $tkStamp(), 'replace' )['problem'] === null );
+check( 'an entry that has no label (and so no look) and a path that is no look are missing and unknown, a stamp that is not the working theme\'s is changed - and none of them writes', ( Theme::takeLook( $tk, [ 'looks' => [ 'section-wrap' => [ 'wide' => [ 'ground' => 'alt' ] ] ] ], $tkSrc[$look], $lookSays, $look, $tkStamp(), 'replace' )['problem']['code'] ?? '' ) === 'missing'
+	&& ( Theme::takeLook( $tk, $lookJson, 'x', $lookSays, 'parts/section/part.css', $tkStamp(), 'replace' )['problem']['code'] ?? '' ) === 'unknown'
+	&& ( Theme::takeLook( $tk, $lookJson, $tkSrc[$look], $lookSays, $look, 'not the stamp', 'replace' )['problem']['code'] ?? '' ) === 'changed' && ( $tkTree()[$look] ?? '' ) === ".section-wrap--look-wide { padding: 1px; }\n" );
+Theme::write( $tk, [ $look => ".section-wrap--look-wide { padding: 0; }\n", 'parts/section/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'section-wrap' => [ 'wide' => $entry ] ] ] ) ], $tkStamp() );
+
 echo "\n- a block of the source is taken as a copy\n";
 
 // A source with the blocks of the fixture: the one the working theme has under the same key, one it has not, one whose key a feature holds, and one with a key as long as a key may be

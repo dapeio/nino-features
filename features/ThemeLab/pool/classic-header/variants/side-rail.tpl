@@ -1,0 +1,7 @@
+[header-wrap id="header" look="side-rail"]
+	[header-logo]
+	[header-nav]
+	[header-actions]
+		[text /project/company/general/description format="inline" size="s"]
+	[/header-actions]
+[/header-wrap]

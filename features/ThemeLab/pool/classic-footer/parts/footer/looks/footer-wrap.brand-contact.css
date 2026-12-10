@@ -1,0 +1,8 @@
+/*	Classic frames - brand and contact: the logo and the description on the left, a contact block under its small title and the menu one below the other beside it, and the line of the legal pages on a ground of its own over the whole width under it	*/
+.footer-wrap--look-brand-contact { padding-bottom: 0; }
+.footer-wrap--look-brand-contact .footer-col:first-child { max-width: 36rem; }
+.footer-wrap--look-brand-contact .footer-col:first-child + .footer-col { gap: var(--page-space-1); }
+.footer-wrap--look-brand-contact .footer-col:first-child + .footer-col > div:first-child { margin-bottom: var(--page-space-1); font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.footer-wrap--look-brand-contact .footer-nav ul { flex-direction: column; gap: .45rem; }
+.footer-wrap--look-brand-contact .footer-legal { margin-top: var(--footer-wrap-space); padding-block: var(--page-space-3); border-top: 0; background-color: color-mix( in srgb, var(--brand-ink) 6%, var(--brand-ground) ); box-shadow: 0 0 0 100vmax color-mix( in srgb, var(--brand-ink) 6%, var(--brand-ground) ); clip-path: inset( 0 -100vmax ); }
+.footer-wrap--look-brand-contact a:is( :hover, :focus-visible ) { text-decoration: underline; text-underline-offset: .25em; }
