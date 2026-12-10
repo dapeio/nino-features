@@ -847,6 +847,130 @@ check( 'without the portal no first step is answered', wsVisit( $bare, 'POST', '
 [ $statusResend, $answerResend ] = wsOwner( $bare, $bareSessions['crm@example.org'], 'crm-workshops/participant-resend', [ 'uid' => $bareUid, 'id' => 'x' ], [ 'set' => $NOW ] );
 check( 'without the portal the owner is told no public address and the action of a new link is not there', $statusGet === 200 && ( $bareEvent['event']['public_url'] ?? $bareEvent['public_url'] ?? null ) === '' && $statusResend === 404 && ( $answerResend['code'] ?? '' ) === 'action' );
 
+// --- A class behind one router ----------------------------------------------------------------------------------------------
+
+// The mails a sign-up sends to the address a visitor typed, or a link proved, are confirmations to the outbox: they do not count against the five mails an hour a network may set off, but against twenty of their own for the link, the
+// confirmation and the cancellation of all its people together. The network of this part has the five of the kind CLIENT spent, so that a mail of that kind would be refused
+$GLOBALS['wsSet'] = [ '/nino/mail/cap' => 5 ];
+[ $class ] = wsWorld( 'class' );
+
+$classSpend = static function( string $ip ) use ( $class ): bool {
+
+	$_SERVER['REMOTE_ADDR'] = $ip;
+	$a = wsRequest( $class );
+
+	for( $i = 0; $i < 5; $i++ )
+		\Nino\Mail::queue( $a, [ 'to' => 'fill'. $i. '@example.org', 'subject' => 'Fill', 'body' => 'Fill' ], \Nino\Mail::CLIENT, 'fill/'. str_replace( '.', '-', $ip ). '-'. $i );
+
+	$spent = \Nino\Mail::queue( $a, [ 'to' => 'fill9@example.org', 'subject' => 'Fill', 'body' => 'Fill' ], \Nino\Mail::CLIENT, 'fill/'. str_replace( '.', '-', $ip ). '-9' ) === '' && ( $a['./nino/mail/ratelimited'] ?? false ) === true;
+	$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+	\Nino\Modules\Crm\Db::close( $a );
+
+	return $spent;
+};
+$classWaiting = static function() use ( $class ): array {
+
+	$a = wsRequest( $class );
+	$state = \Nino\MailQueue::decode( (string) @file_get_contents( \Nino\Filesystem::path( $a, \Nino\MailQueue::WAITING ) ) );
+	\Nino\Modules\Crm\Db::close( $a );
+
+	return is_array( $state ) === true ? array_values( (array) ( $state['waiting'] ?? [] ) ) : [];
+};
+$classMailsTo = static fn( int $from, string $address ): array => array_values( array_filter( wsMailsSince( $GLOBALS['class'], $from ), static fn( array $mail ): bool => $mail['to'] === $address ) );
+$classFinish = static function( string $uid, string $token, string $ip ) use ( $class, $NOW ): array {
+
+	$set = [ 'set' => $NOW + [ './crm-workshops/sync' => true ], 'ip' => $ip ];
+	[ , , , , $session ] = wsVisit( $class, 'GET', '/events/'. $uid. '/r/'. $token, [], $set );
+
+	return wsVisit( $class, 'POST', '/events/'. $uid. '/r/'. $token, [ 'do' => 'complete', 'name' => 'Person', 'company' => '', 'street' => 'Str 1', 'zip' => '12345', 'city' => 'Ort', 'country' => 'DE', 'terms' => '1', 'terms_shown' => hash( 'sha256', 'Bitte pünktlich' ), 'privacy' => '1', 'privacy_shown' => hash( 'sha256', 'Wir speichern Name und Adresse.' ) ], $set + [ 'session' => $session ] );
+};
+
+$GLOBALS['class'] = $class;
+$classUid = wsMake( $class, [ 'capacity' => 50 ] );
+$router = [ 'ip' => '10.4.0.1' ];
+$classSpent = $classSpend( '10.4.0.1' );
+check( 'the network of the class has spent its five mails of a visitor: a sixth of the kind CLIENT is refused over the cap', $classSpent === true );
+
+// Ten people ask for their link first, then all ten finish: each has a link and a confirmation, whatever the order
+$classMails = count( $GLOBALS['wsMails'] );
+$classAnswers = [];
+
+for( $i = 1; $i <= 10; $i++ ) {
+	$classAnswer = wsAsk( $class, $classUid, sprintf( 'class%02d@example.org', $i ), $router );
+	$classAnswers[] = [ $classAnswer[0], $classAnswer[2]['Location'] ?? '' ];
+}
+
+$classStored = array_values( array_filter( $classWaiting(), static fn( array $entry ): bool => str_starts_with( (string) $entry['to'], 'class' ) ) );
+$classLinks = array_values( array_filter( wsMailsSince( $class, $classMails ), static fn( array $mail ): bool => str_starts_with( $mail['to'], 'class' ) ) );
+check( 'ten people behind one router each get a registration and a mail with their link, where the outbox allows a network five mails of a visitor an hour', count( wsRows( $class, 'SELECT id FROM workshop_registrations' ) ) === 10 && count( $classLinks ) === 10 && count( array_unique( array_column( $classLinks, 'to' ) ) ) === 10 && count( array_filter( $classLinks, static fn( array $mail ): bool => wsTokenOf( $mail ) !== '' ) ) === 10 && count( array_unique( $classAnswers, SORT_REGULAR ) ) === 1 );
+check( 'the mails of the sign-ups wait in the outbox as mails of the kind CLIENT, which is how it stores a confirmation', count( $classStored ) === 10 && array_unique( array_column( $classStored, 'kind' ) ) === [ 'client' ] );
+
+$classMails = count( $GLOBALS['wsMails'] );
+$classDone = [];
+
+foreach( $classLinks as $mail )
+	$classDone[] = $classFinish( $classUid, wsTokenOf( $mail ), '10.4.0.1' )[0];
+
+$classConfirmed = wsMailsSince( $class, $classMails );
+check( 'the same ten finish their sign-ups and each gets the confirmation with the link to the state, so that the link and the confirmation of ten people are the twenty mails of the network', $classDone === array_fill( 0, 10, 303 ) && count( wsRows( $class, "SELECT id FROM workshop_registrations WHERE state = 'confirmed'" ) ) === 10 && count( $classConfirmed ) === 10 && count( array_unique( array_column( $classConfirmed, 'to' ) ) ) === 10 && count( array_filter( $classConfirmed, static fn( array $mail ): bool => wsTokenOf( $mail ) !== '' ) ) === 10 );
+
+$classMails = count( $GLOBALS['wsMails'] );
+$classOver = wsAsk( $class, $classUid, 'class11@example.org', $router );
+$classOverNext = wsAsk( $class, $classUid, 'class12@example.org', $router );
+check( 'the eleventh try of that network makes no registration and no mail, and is answered as the first was - and so is the next one', [ $classOver[0], $classOver[2]['Location'] ?? '' ] === $classAnswers[0] && [ $classOverNext[0], $classOverNext[2]['Location'] ?? '' ] === $classAnswers[0] && wsRows( $class, "SELECT id FROM workshop_registrations WHERE email_key IN ( 'class11@example.org', 'class12@example.org' )" ) === [] && wsMailsSince( $class, $classMails ) === [] );
+wsAsk( $class, $classUid, 'other@example.org', [ 'ip' => '10.4.0.2' ] );
+check( 'a network that has not asked yet is not held back by the full one: a registration and a mail', count( wsRows( $class, "SELECT id FROM workshop_registrations WHERE email_key = 'other@example.org'" ) ) === 1 && count( wsMailsSince( $class, $classMails ) ) === 1 );
+
+// The whole life of a sign-up in a network that has spent its mails of the kind CLIENT: the link, the confirmation and the cancellation are mailed
+$lifeNet = [ 'ip' => '10.8.0.1' ];
+$classSpend( '10.8.0.1' );
+$classMails = count( $GLOBALS['wsMails'] );
+wsAsk( $class, $classUid, 'life@example.org', $lifeNet );
+$classLink = $classMailsTo( $classMails, 'life@example.org' );
+check( 'the link of the first step is mailed to a network that has spent its five mails of a visitor', count( $classLink ) === 1 && wsTokenOf( $classLink[0] ) !== '' );
+
+$classMails = count( $GLOBALS['wsMails'] );
+[ $classDoneOne ] = $classFinish( $classUid, wsTokenOf( $classLink[0] ?? [] ), '10.8.0.1' );
+$classConfirmedOne = $classMailsTo( $classMails, 'life@example.org' );
+check( 'the confirmation of the second step is mailed to that network too, with the link to the state of the sign-up', $classDoneOne === 303 && wsRows( $class, "SELECT state FROM workshop_registrations WHERE email_key = 'life@example.org'" ) === [ [ 'state' => 'confirmed' ] ] && count( $classConfirmedOne ) === 1 && wsTokenOf( $classConfirmedOne[0] ) !== '' );
+
+$classMails = count( $GLOBALS['wsMails'] );
+$classSet = [ 'set' => $NOW + [ './crm-workshops/sync' => true ] ] + $lifeNet;
+[ , , , , $classSession ] = wsVisit( $class, 'GET', '/events/'. $classUid. '/r/'. wsTokenOf( $classConfirmedOne[0] ?? [] ), [], $classSet );
+[ $classCancelled ] = wsVisit( $class, 'POST', '/events/'. $classUid. '/r/'. wsTokenOf( $classConfirmedOne[0] ?? [] ), [ 'do' => 'cancel' ], $classSet + [ 'session' => $classSession ] );
+check( 'the cancellation by the participant is mailed to that network too', $classCancelled === 303 && wsRows( $class, "SELECT state FROM workshop_registrations WHERE email_key = 'life@example.org'" ) === [ [ 'state' => 'cancelled' ] ] && count( $classMailsTo( $classMails, 'life@example.org' ) ) === 1 );
+
+// The mail to the person who moves up is for another person's address: it is of the kind CLIENT and is not held to the cap of the network for confirmations. The network of this part has used that cap up
+$moveUid = wsMake( $class, [ 'title' => 'Nachrücken', 'capacity' => 1 ] );
+$moveFolk = [];
+
+foreach( [ 'seat@example.org' => '10.9.1.1', 'wait@example.org' => '10.9.1.2' ] as $address => $ip ) {
+	$classMails = count( $GLOBALS['wsMails'] );
+	wsAsk( $class, $moveUid, $address, [ 'ip' => $ip ] );
+	$moveLink = $classMailsTo( $classMails, $address );
+	$classMails = count( $GLOBALS['wsMails'] );
+	$classFinish( $moveUid, wsTokenOf( $moveLink[0] ?? [] ), $ip );
+	$moveFolk[$address] = $classMailsTo( $classMails, $address )[0] ?? [];
+}
+
+$_SERVER['REMOTE_ADDR'] = '10.9.0.1';
+$a = wsRequest( $class );
+
+for( $i = 0; $i < \Nino\Mail::CONFIRM_NET_CAP; $i++ )
+	\Nino\Mail::queue( $a, [ 'to' => 'burn'. $i. '@example.org', 'subject' => 'Burn', 'body' => 'Burn' ], \Nino\Mail::CONFIRM, 'burn/'. $i );
+
+$burnt = \Nino\Mail::queue( $a, [ 'to' => 'burn99@example.org', 'subject' => 'Burn', 'body' => 'Burn' ], \Nino\Mail::CONFIRM, 'burn/99' ) === '' && ( $a['./nino/mail/ratelimited'] ?? false ) === true;
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+\Nino\Modules\Crm\Db::close( $a );
+$moveSet = [ 'set' => $NOW + [ './crm-workshops/sync' => true ], 'ip' => '10.9.0.1' ];
+$moveToken = wsTokenOf( $moveFolk['seat@example.org'] );
+[ , , , , $moveSession ] = wsVisit( $class, 'GET', '/events/'. $moveUid. '/r/'. $moveToken, [], $moveSet );
+$classMails = count( $GLOBALS['wsMails'] );
+[ $moveCancelled ] = wsVisit( $class, 'POST', '/events/'. $moveUid. '/r/'. $moveToken, [ 'do' => 'cancel' ], $moveSet + [ 'session' => $moveSession ] );
+$moveSent = array_values( array_filter( wsMailsSince( $class, $classMails ), static fn( array $mail ): bool => str_starts_with( $mail['to'], 'burn' ) === false ) );
+check( 'the network of the next check has used up its cap for confirmations: one more mail of that kind is refused over the cap', $burnt === true );
+check( 'a person who gives the seat back from a network whose cap for confirmations is used up has the cancellation refused by the outbox, and the person who moves up is mailed all the same', $moveCancelled === 303 && wsRows( $class, "SELECT state FROM workshop_registrations WHERE email_key = 'wait@example.org'" ) === [ [ 'state' => 'confirmed' ] ] && array_column( $moveSent, 'to' ) === [ 'wait@example.org' ] );
+
 foreach( $GLOBALS['wsSandboxes'] as $dir )
 	wsRemove( $dir );
 

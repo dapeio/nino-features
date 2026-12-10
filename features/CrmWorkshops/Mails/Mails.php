@@ -25,7 +25,7 @@ namespace Nino\Modules\CrmWorkshops {
 	 *
 	 *										The mails of the owner have no link: they are the ones without the button and the address of a page. The mails that lead a person to the public page of an event - the link that finishes
 	 *										a sign-up (link), the state of a sign-up the address of which was typed in a second time (status), and the confirmed, waiting, promoted and cancelled of what the person does on that page - are
-	 *										set off by the visitor and are of the kind CLIENT: the option token says the mail has the link (the address of the page of the link, or of the event where the token is '' - cancelled), and
+	 *										set off by the visitor: all but promoted go to an address the visitor typed or a link proved and are of the kind CONFIRM, promoted goes to another person and is of the kind CLIENT. The option token says the mail has the link (the address of the page of the link, or of the event where the token is '' - cancelled), and
 	 *										the template of that mail is crm-workshops-<kind>-button. The mail of the first step carries an expiry as long as the link (Registrations::PENDING_TTL).
 	 *
 	 *										The language of a mail is the language of the page the person signed up on, kept with the registration: a person that moves up and an owner that cancels write in it, whatever language the request
@@ -68,7 +68,7 @@ namespace Nino\Modules\CrmWorkshops {
 		 *	@param		array 		$registration	A row of workshop_registrations
 		 *	@param		array 		$options			by: who gave the seat back (cancelled: participant or owner); subject and text: what the owner wrote (message); token: the token of the link the mail carries, '' for the page of the event
 		 *	@param		string		$key					The key of the mail in the outbox; '' for the key of the kind and the registration
-		 *	@param		string		$class				The kind of the mail of the kernel: \Nino\Mail::OWNER for what the owner does in the CRM, \Nino\Mail::CLIENT for what a visitor does
+		 *	@param		string		$class				The kind of the mail of the kernel: \Nino\Mail::OWNER for what the owner does in the CRM, \Nino\Mail::CONFIRM for a mail to the address a visitor typed or a link proved, \Nino\Mail::CLIENT for any other mail a visitor sets off
 		 *
 		 *	@return 	array											[ 'queued' => bool, 'id' => the id of the outbox, 'reason' => '' or why not, 'code' => '' or the word for the page: session, method, full, invalid, conflict, unwritable, kind, address, template, word ]
 		 */

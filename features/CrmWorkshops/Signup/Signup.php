@@ -45,7 +45,7 @@ namespace Nino\Modules\CrmWorkshops {
 	 *
 	 *										The guard of the kernel refuses a post without the token of the session (403, the page is shown a second time with a sentence). Every state is a value of the query that is looked up in a list, never written out.
 	 *										An address that belongs to several active clients is the first one's (the lowest id): the visitor is asked nothing and is shown the first name and the initial of that client only, as for one.
-	 *										The mails the visitor sets off are of the kind CLIENT (Mails::queue()); a person gets none that the counter did not allow.
+	 *										The mails to the address the visitor types or a link proves (link, status, confirmed, waiting, cancelled) are of the kind CONFIRM, the one to a person who moves up is of the kind CLIENT (Mails::queue()); a person gets none that the counter did not allow.
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -74,8 +74,8 @@ namespace Nino\Modules\CrmWorkshops {
 		private const string BY_MAILBOX = 'workshops-mailbox';
 		private const string BY_LOG = 'workshops-lost';
 
-		/**	How many tries of the first step a visitor and an address at one event get in an hour, and how many mails an hour one mailbox gets over all events	*/
-		private const int PER_VISITOR = 10;
+		/**	How many tries of the first step a visitor and an address at one event get in an hour, and how many mails an hour one mailbox gets over all events. The outbox counts the link, the confirmation and the cancellation of a person against the one cap of the network for the kind CONFIRM (\Nino\Mail::CONFIRM_NET_CAP), so a network gets half of it in tries: that is the link and the confirmation of each of its people, in any order	*/
+		private const int PER_VISITOR = \Nino\Mail::CONFIRM_NET_CAP >> 1;
 		private const int PER_ADDRESS = 3;
 		private const int PER_MAILBOX = 6;
 
@@ -410,7 +410,7 @@ namespace Nino\Modules\CrmWorkshops {
 					$kind = $registration['state'] === 'pending' ? 'link' : 'status';
 
 					// The key is the registration and the moment of this ask: a link asked for a second time is a mail of its own, and the same ask twice is one mail
-					$sent = Mails::queue( $appData, $kind, $event, $registration, [ 'token' => $asked['token'] ], \Nino\Modules\CrmWorkshops::KEY. '/'. $kind. '-'. $registration['uid']. '-'. max( (int) $registration['updated_at'], $clock ), \Nino\Mail::CLIENT );
+					$sent = Mails::queue( $appData, $kind, $event, $registration, [ 'token' => $asked['token'] ], \Nino\Modules\CrmWorkshops::KEY. '/'. $kind. '-'. $registration['uid']. '-'. max( (int) $registration['updated_at'], $clock ), \Nino\Mail::CONFIRM );
 
 					if( $sent['queued'] === false )
 						self::lost( $appData, $kind, $event, $registration, $sent['reason'] );
@@ -581,7 +581,7 @@ namespace Nino\Modules\CrmWorkshops {
 				Journal::privacy( $appData, $done['registration'] );
 				Journal::say( $appData, 'signed-up-'. $done['seat'], $done['event'], $done['registration'], 'visitor' );
 
-				$sent = Mails::queue( $appData, $kind, $done['event'], $done['registration'], [ 'token' => $done['token'] ], '', \Nino\Mail::CLIENT );
+				$sent = Mails::queue( $appData, $kind, $done['event'], $done['registration'], [ 'token' => $done['token'] ], '', \Nino\Mail::CONFIRM );
 
 				\Nino\Modules\Crm\Api::record( $appData, 'The sign-up '. $registration['uid']. ' of the event '. $event['uid']. ' is '. $done['seat']. ( $done['created'] === true ? ', a client was made' : '' ) );
 
@@ -631,7 +631,7 @@ namespace Nino\Modules\CrmWorkshops {
 
 				\Nino\Modules\Crm\Api::record( $appData, 'The sign-up '. $registration['uid']. ' of the event '. $event['uid']. ' was cancelled by the participant' );
 				Journal::say( $appData, 'cancelled-participant', $event, $registration, 'visitor' );
-				$sent = Mails::queue( $appData, 'cancelled', $event, $registration, [ 'by' => 'participant', 'token' => '' ], '', \Nino\Mail::CLIENT );
+				$sent = Mails::queue( $appData, 'cancelled', $event, $registration, [ 'by' => 'participant', 'token' => '' ], '', \Nino\Mail::CONFIRM );
 
 				if( $sent['queued'] === false )
 					self::lost( $appData, 'cancelled', $event, $registration, $sent['reason'] );
