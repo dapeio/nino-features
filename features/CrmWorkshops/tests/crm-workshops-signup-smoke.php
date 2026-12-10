@@ -79,6 +79,53 @@ $GLOBALS['wsMails'] = [];
 const WS_T0 = 1900000000;
 
 /**
+ *	The day the suite counts from: midnight, UTC, of the day before the one it runs on. Every date of a fixture is a number of days from it, so that no check depends on the day of the year the suite runs on, and none on a second or on midnight: a day is far from the next one in every check. It is the day before so that each clock of the suite that sits on it lies in the past of the machine, as the logbook of the CRM wants a line to
+ */
+define( 'WS_DAY', intdiv( time(), 86400 ) * 86400 - 86400 );
+
+/**
+ *	The second the suite hands every function that is given a clock: noon of WS_DAY
+ */
+define( 'WS_NOW', WS_DAY + 43200 );
+
+/**
+ *	A moment of the suite, as the fields and the clock of the site write it
+ *
+ *	@param		int				$days					Days from WS_DAY
+ *	@param		string		$time					HH:MM
+ *
+ *	@return 	string										2026-12-10T18:30
+ */
+function wsOn( int $days, string $time = '00:00' ): string {
+
+	return gmdate( 'Y-m-d', WS_DAY + $days * 86400 ). 'T'. $time;
+}
+
+/**
+ *	A day of the suite, as the logbook writes it
+ *
+ *	@param		int				$days					Days from WS_DAY
+ *
+ *	@return 	string										2026-12-10
+ */
+function wsOnDay( int $days ): string {
+
+	return gmdate( 'Y-m-d', WS_DAY + $days * 86400 );
+}
+
+/**
+ *	A day of the suite, as the German lines of a document write it
+ *
+ *	@param		int				$days					Days from WS_DAY
+ *
+ *	@return 	string										10.12.2026
+ */
+function wsOnDe( int $days ): string {
+
+	return gmdate( 'd.m.Y', WS_DAY + $days * 86400 );
+}
+
+/**
  *	A request of a project that exists: the app data of a sandbox that is on the disk already, the way a request builds it, with the session of the account that is signed in
  *
  *	@param		string		$sandbox							The directory of the project
@@ -107,7 +154,8 @@ function wsRequest( string $sandbox, ?array $session = null, array $set = [] ): 
 	$appData['/nino/features']								= (array) ( $config['/nino/features'] ?? [] );
 	$appData['/nino/http/routes']							= (array) ( $config['/nino/http/routes'] ?? $appData['/nino/http/routes'] ?? [] );
 	$appData['./nino/test/sandbox']						= $sandbox;
-	$appData																	= $set + ( $GLOBALS['wsSet'] ?? [] ) + [ './nino/mail/now' => WS_T0 ] + $appData;
+	// A request that is not given a clock has the clock of the suite, so that no check reads the clock of the machine
+	$appData																	= $set + ( $GLOBALS['wsSet'] ?? [] ) + [ './nino/mail/now' => WS_T0 ] + wsClock( wsOn( 0, '12:00' ) ) + $appData;
 
 	// The modules of the kernel that draw a page: the scaffold, the bundles, the token, the language picker
 	foreach( [ '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Csrf', '\\Nino\\Modules\\Jstext', '\\Nino\\Modules\\Localepicker', '\\Nino\\Modules\\Navigation' ] as $module )
@@ -269,7 +317,7 @@ function wsClock( string $local ): array {
  */
 function wsEvent( array $over = [] ): array {
 
-	return $over + [ 'title' => 'Kurs Holz', 'description' => "Erste Zeile [[/project/company/general/name]] [crm-workshops-action]\n\nZweiter Absatz", 'location' => 'Werkstatt', 'starts_at' => '2026-12-10T18:30', 'ends_at' => '2026-12-10T21:00', 'capacity' => 2, 'signup_until' => '2026-12-09T12:00', 'cancel_until' => '2026-12-08T12:00', 'price_cents' => 3500, 'terms' => 'Bitte pünktlich', 'image_alt' => '' ];
+	return $over + [ 'title' => 'Kurs Holz', 'description' => "Erste Zeile [[/project/company/general/name]] [crm-workshops-action]\n\nZweiter Absatz", 'location' => 'Werkstatt', 'starts_at' => wsOn( 15, '18:30' ), 'ends_at' => wsOn( 15, '21:00' ), 'capacity' => 2, 'signup_until' => wsOn( 14, '12:00' ), 'cancel_until' => wsOn( 13, '12:00' ), 'price_cents' => 3500, 'terms' => 'Bitte pünktlich', 'image_alt' => '' ];
 }
 
 /**
@@ -355,7 +403,7 @@ function wsMake( string $where, array $over = [], string $state = 'open' ): stri
  */
 function wsAsk( string $where, string $uid, string $address, array $o = [] ): array {
 
-	$o['set'] = ( $o['set'] ?? [] ) + wsClock( '2026-11-25T12:00' ) + [ './crm-workshops/sync' => true ];
+	$o['set'] = ( $o['set'] ?? [] ) + wsClock( wsOn( 0, '12:00' ) ) + [ './crm-workshops/sync' => true ];
 	[ , , , , $session ] = wsVisit( $where, 'GET', '/events/'. $uid, [], $o );
 	$o['session'] = $session;
 
@@ -512,7 +560,7 @@ $GLOBALS['wsSandboxes'] = [];
 
 // The kernel lets one visitor set off five mails an hour by default; the limits of the package are what the pins below look at, so the cap of the kernel is out of their way
 $GLOBALS['wsSet'] = [ '/nino/mail/cap' => 100 ];
-$NOW = wsClock( '2026-11-25T12:00' );
+$NOW = wsClock( wsOn( 0, '12:00' ) );
 
 [ $where, $sessions ] = wsWorld( 'public' );
 $owner = $sessions['crm@example.org'];
@@ -619,9 +667,9 @@ $mails = count( $GLOBALS['wsMails'] );
 wsAsk( $where, $uid, 'late@example.org' );
 $lateToken = wsTokenOf( wsMailsSince( $where, $mails )[0] ?? [] );
 [ , , , , $lateSession ] = wsVisit( $where, 'GET', '/events/'. $uid, [], [ 'set' => $NOW ] );
-[ $lateStatus ] = wsVisit( $where, 'POST', '/events/'. $uid. '/r/'. $lateToken, $finish, [ 'set' => wsClock( '2026-11-28T12:00' ) + [ './crm-workshops/sync' => true ], 'session' => $lateSession ] );
+[ $lateStatus ] = wsVisit( $where, 'POST', '/events/'. $uid. '/r/'. $lateToken, $finish, [ 'set' => wsClock( wsOn( 3, '12:00' ) ) + [ './crm-workshops/sync' => true ], 'session' => $lateSession ] );
 check( 'a link that has run out is the 404 for a post too: the row stays pending, no client, no mail', $lateStatus === 404 && wsRows( $where, "SELECT state FROM workshop_registrations WHERE email_key = 'late@example.org'" ) === [ [ 'state' => 'pending' ] ] && count( wsRows( $where, 'SELECT id FROM clients' ) ) === 1 && wsMailsSince( $where, count( $GLOBALS['wsMails'] ) ) === [] );
-check( 'a link that has run out is the same 404', $lateToken !== '' && wsVisit( $where, 'GET', '/events/'. $uid. '/r/'. $lateToken, [], [ 'set' => wsClock( '2026-11-28T12:00' ) ] )[0] === 404 );
+check( 'a link that has run out is the same 404', $lateToken !== '' && wsVisit( $where, 'GET', '/events/'. $uid. '/r/'. $lateToken, [], [ 'set' => wsClock( wsOn( 3, '12:00' ) ) ] )[0] === 404 );
 
 // --- The state, the cancellation, the move up ---------------------------------------------------------------------------------
 
@@ -634,7 +682,7 @@ check( 'the cancellation with no token of the session is 403 and cancels nothing
 [ $status, , $headers ] = wsVisit( $where, 'POST', '/events/'. $uid. '/r/'. $stateToken, [ 'do' => 'cancel' ], [ 'set' => $NOW, 'session' => $session ] );
 check( 'the cancellation is 303 to ?state=cancelled and the registration is cancelled', $status === 303 && str_ends_with( (string) ( $headers['Location'] ?? '' ), '?state=cancelled' ) === true && wsRows( $where, "SELECT state FROM workshop_registrations WHERE email_key = 'anna@example.org'" )[0]['state'] === 'cancelled' );
 
-[ $status, $html ] = wsVisit( $where, 'GET', '/events/'. $uid, [], [ 'set' => wsClock( '2026-12-09T13:00' ) ] );
+[ $status, $html ] = wsVisit( $where, 'GET', '/events/'. $uid, [], [ 'set' => wsClock( wsOn( 14, '13:00' ) ) ] );
 check( 'past the last day to sign up the page says so and has no form', $status === 200 && str_contains( $html, 'name="email"' ) === false );
 
 // --- The words of the owner on the page -----------------------------------------------------------------------------------

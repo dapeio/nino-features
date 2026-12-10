@@ -97,6 +97,53 @@ $GLOBALS['wsMails'] = [];
 const WS_T0 = 1900000000;
 
 /**
+ *	The day the suite counts from: midnight, UTC, of the day before the one it runs on. Every date of a fixture is a number of days from it, so that no check depends on the day of the year the suite runs on, and none on a second or on midnight: a day is far from the next one in every check. It is the day before so that each clock of the suite that sits on it lies in the past of the machine, as the logbook of the CRM wants a line to
+ */
+define( 'WS_DAY', intdiv( time(), 86400 ) * 86400 - 86400 );
+
+/**
+ *	The second the suite hands every function that is given a clock: noon of WS_DAY
+ */
+define( 'WS_NOW', WS_DAY + 43200 );
+
+/**
+ *	A moment of the suite, as the fields and the clock of the site write it
+ *
+ *	@param		int				$days					Days from WS_DAY
+ *	@param		string		$time					HH:MM
+ *
+ *	@return 	string										2026-12-10T18:30
+ */
+function wsOn( int $days, string $time = '00:00' ): string {
+
+	return gmdate( 'Y-m-d', WS_DAY + $days * 86400 ). 'T'. $time;
+}
+
+/**
+ *	A day of the suite, as the logbook writes it
+ *
+ *	@param		int				$days					Days from WS_DAY
+ *
+ *	@return 	string										2026-12-10
+ */
+function wsOnDay( int $days ): string {
+
+	return gmdate( 'Y-m-d', WS_DAY + $days * 86400 );
+}
+
+/**
+ *	A day of the suite, as the German lines of a document write it
+ *
+ *	@param		int				$days					Days from WS_DAY
+ *
+ *	@return 	string										10.12.2026
+ */
+function wsOnDe( int $days ): string {
+
+	return gmdate( 'd.m.Y', WS_DAY + $days * 86400 );
+}
+
+/**
  *	A request of a project that exists: the app data of a sandbox that is on the disk already, the way a request builds it, with the session of the account that is signed in
  *
  *	@param		string		$sandbox							The directory of the project
@@ -124,7 +171,8 @@ function wsRequest( string $sandbox, ?array $session = null, array $set = [] ): 
 	$appData['/nino/auth/user']								= (array) ( $config['/nino/auth/user'] ?? [] );
 	$appData['/nino/features']								= (array) ( $config['/nino/features'] ?? [] );
 	$appData['./nino/test/sandbox']						= $sandbox;
-	$appData																	= $set + ( $GLOBALS['wsSet'] ?? [] ) + [ './nino/mail/now' => WS_T0 ] + $appData;
+	// A request that is not given a clock has the clock of the suite, so that no check reads the clock of the machine
+	$appData																	= $set + ( $GLOBALS['wsSet'] ?? [] ) + [ './nino/mail/now' => WS_T0 ] + wsClock( wsOn( 0, '12:00' ) ) + $appData;
 
 	\Nino\Html::init( $appData );
 	\Nino\Csrf::init( $appData );
@@ -367,7 +415,7 @@ function wsClock( string $local ): array {
  */
 function wsEvent( array $over = [] ): array {
 
-	return $over + [ 'title' => 'Kurs Holz', 'description' => "Erste Zeile\n\nZweiter Absatz", 'location' => 'Werkstatt', 'starts_at' => '2026-12-10T18:30', 'ends_at' => '2026-12-10T21:00', 'capacity' => 2, 'signup_until' => '2026-12-09T12:00', 'cancel_until' => '2026-12-08T12:00', 'price_cents' => 3500, 'terms' => 'Bitte pünktlich', 'image_alt' => '' ];
+	return $over + [ 'title' => 'Kurs Holz', 'description' => "Erste Zeile\n\nZweiter Absatz", 'location' => 'Werkstatt', 'starts_at' => wsOn( 15, '18:30' ), 'ends_at' => wsOn( 15, '21:00' ), 'capacity' => 2, 'signup_until' => wsOn( 14, '12:00' ), 'cancel_until' => wsOn( 13, '12:00' ), 'price_cents' => 3500, 'terms' => 'Bitte pünktlich', 'image_alt' => '' ];
 }
 
 /**
@@ -382,11 +430,11 @@ function wsEvent( array $over = [] ): array {
  */
 function wsMake( string $where, array $session, array $over = [], bool $open = true ): string {
 
-	$made = wsBody( $where, $session, 'crm-workshops/save', wsEvent( $over ), [ 'set' => wsClock( '2026-11-25T12:00' ) ] );
+	$made = wsBody( $where, $session, 'crm-workshops/save', wsEvent( $over ), [ 'set' => wsClock( wsOn( 0, '12:00' ) ) ] );
 	$uid = (string) ( $made['event']['uid'] ?? '' );
 
 	if( $uid !== '' && $open === true )
-		wsBody( $where, $session, 'crm-workshops/state', [ 'uid' => $uid, 'state' => 'open' ], [ 'set' => wsClock( '2026-11-25T12:00' ) ] );
+		wsBody( $where, $session, 'crm-workshops/state', [ 'uid' => $uid, 'state' => 'open' ], [ 'set' => wsClock( wsOn( 0, '12:00' ) ) ] );
 
 	return $uid;
 }
@@ -580,16 +628,16 @@ function wsDay( string $where, array $session, int $price, int $people, string $
 
 		$mail = $prefix. $i. '-'. substr( $uid, 0, 4 ). '@example.org';
 		wsClient( $where, $admin, $mail );
-		$added = wsBody( $where, $session, 'crm-workshops/participant-add', [ 'uid' => $uid, 'email' => $mail, 'name' => 'Person '. $i, 'mail' => false ], [ 'set' => wsClock( '2026-11-25T12:00' ) ] );
+		$added = wsBody( $where, $session, 'crm-workshops/participant-add', [ 'uid' => $uid, 'email' => $mail, 'name' => 'Person '. $i, 'mail' => false ], [ 'set' => wsClock( wsOn( 0, '12:00' ) ) ] );
 		$uids[] = (string) ( $added['added'] ?? '' );
-		wsBody( $where, $session, 'crm-workshops/checkin-set', [ 'uid' => $uid, 'id' => $uids[$i - 1], 'attended' => true ], [ 'set' => wsClock( '2026-12-10T18:40' ) ] );
+		wsBody( $where, $session, 'crm-workshops/checkin-set', [ 'uid' => $uid, 'id' => $uids[$i - 1], 'attended' => true ], [ 'set' => wsClock( wsOn( 15, '18:40' ) ) ] );
 	}
 
 	return [ $uid, $uids ];
 }
 
 $GLOBALS['wsSandboxes'] = [];
-$late = wsClock( '2026-12-10T22:00' );
+$late = wsClock( wsOn( 15, '22:00' ) );
 [ $where, $sessions ] = wsSeller( 'invoices' );
 $admin = $sessions['admin@example.org'];
 $crm = $sessions['crm@example.org'];
@@ -608,7 +656,7 @@ check( 'a request with no list of people is the 400 at the field, a list that is
 check( 'a list that is not the people the owner was asked about is the 409 changed - fewer, more, a stranger, and an empty one where somebody is asked about - and nothing is made', wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $paid, 'ids' => array_slice( $paidPeople, 0, 2 ) ], [ 'set' => $late ] ) === '409 crm_workshops_invoice_changed' && wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $paid, 'ids' => array_merge( $paidPeople, [ 'aaaaaaaaaaaaaaaa' ] ) ], [ 'set' => $late ] ) === '409 crm_workshops_invoice_changed' && wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $paid, 'ids' => [ 'aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb', 'cccccccccccccccc' ] ], [ 'set' => $late ] ) === '409 crm_workshops_invoice_changed' && wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $paid, 'ids' => [] ], [ 'set' => $late ] ) === '409 crm_workshops_invoice_changed' && (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM documents' )[0]['n'] === 0 );
 $other = wsMake( $where, $crm, [ 'title' => 'Anderer Kurs', 'price_cents' => 11900 ] );
 check( 'the people of another event are strangers too: the 409 changed, and an event that is none is the 404', wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $other, 'ids' => $paidPeople ], [ 'set' => $late ] ) === '409 crm_workshops_invoice_changed' && wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => 'aaaaaaaaaaaaaaaa', 'ids' => [] ], [ 'set' => $late ] ) === '404 crm_workshops_unknown' );
-check( 'an event that has not begun is the 409 early, and a draft event the 409 state', wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $other, 'ids' => [] ], [ 'set' => wsClock( '2026-11-25T12:00' ) ] ) === '409 crm_workshops_invoice_early' && wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => wsMake( $where, $crm, [ 'title' => 'Entwurf' ], false ), 'ids' => [] ], [ 'set' => $late ] ) === '409 crm_workshops_invoice_state' );
+check( 'an event that has not begun is the 409 early, and a draft event the 409 state', wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $other, 'ids' => [] ], [ 'set' => wsClock( wsOn( 0, '12:00' ) ) ] ) === '409 crm_workshops_invoice_early' && wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => wsMake( $where, $crm, [ 'title' => 'Entwurf' ], false ), 'ids' => [] ], [ 'set' => $late ] ) === '409 crm_workshops_invoice_state' );
 check( 'the standing of an event with nobody is empty, and its ids are an empty list: [] is for the event where nobody is asked about, and the event is closed by it', wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $other, 'ids' => [] ], [ 'set' => $late ] ) === '200 -' && wsBody( $where, $crm, 'crm-workshops/get', [ 'uid' => $other ] )['event']['state'] === 'closed' );
 
 echo "The drafts\n";
@@ -627,7 +675,7 @@ check( 'the logbook of each client has one line of the draft, with the id of the
 check( 'the invoices of the standing are the drafts: they are not fixed, and the people have their number once they are', $second['people'][0]['stand'] === 'draft' && $second['people'][0]['document'] > 0 );
 
 $lines = wsRows( $where, "SELECT l.* FROM document_lines l ORDER BY l.id" );
-check( 'the line of a draft is one line of one unit at the net price: the title of the event and its day, no more', count( $lines ) === 3 && str_contains( (string) $lines[0]['title'], 'Kurs Holz' ) === true && str_contains( (string) $lines[0]['title'], '10.12.2026' ) === true );
+check( 'the line of a draft is one line of one unit at the net price: the title of the event and its day, no more', count( $lines ) === 3 && str_contains( (string) $lines[0]['title'], 'Kurs Holz' ) === true && str_contains( (string) $lines[0]['title'], wsOnDe( 15 ) ) === true );
 
 [ $status, $fixedAll ] = wsPost( $where, $crm, 'crm-workshops/invoices-fix', [ 'uid' => $paid, 'ids' => [] ], [ 'set' => $late ] );
 check( 'fixing with an empty list where drafts are is the 409 changed - never everybody - and nothing is fixed', $status === 409 && $fixedAll['code'] === 'crm_workshops_invoice_changed' && (int) wsRows( $where, "SELECT COUNT(*) AS n FROM documents WHERE state = 'draft'" )[0]['n'] === 3 );
@@ -682,7 +730,7 @@ $title = "<b>\"Ä\"</b> [[/project/company/general/name]] {{facts}} {date} K\u{A
 $told = wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $uid, 'ids' => $people ], [ 'set' => $late ] );
 $line = wsRows( $where, 'SELECT l.title FROM workshop_registrations r JOIN document_lines l ON l.document_id = r.document_id WHERE r.uid = :uid', [ 'uid' => $people[0] ] )[0]['title'] ?? '';
 $notes = wsRows( $where, 'SELECT d.notes FROM workshop_registrations r JOIN documents d ON d.id = r.document_id WHERE r.uid = :uid', [ 'uid' => $people[0] ] )[0]['notes'] ?? '';
-check( 'a title with a tag, a quote, the place of a word, a fill and marks that turn or hide the text is made into the line as text, in one pass: the characters are the title, the fill and the place are not filled, and what is invisible is gone', $told === '200 -' && str_contains( $line, '<b>"Ä"</b> [[/project/company/general/name]] {{facts}} {date} Kurs x' ) === true && str_contains( $line, "\u{AD}" ) === false && str_contains( $line, "\u{200B}" ) === false && str_contains( $line, "\u{202E}" ) === false && str_ends_with( $line, ', 10.12.2026' ) === true );
+check( 'a title with a tag, a quote, the place of a word, a fill and marks that turn or hide the text is made into the line as text, in one pass: the characters are the title, the fill and the place are not filled, and what is invisible is gone', $told === '200 -' && str_contains( $line, '<b>"Ä"</b> [[/project/company/general/name]] {{facts}} {date} Kurs x' ) === true && str_contains( $line, "\u{AD}" ) === false && str_contains( $line, "\u{200B}" ) === false && str_contains( $line, "\u{202E}" ) === false && str_ends_with( $line, ', '. wsOnDe( 15 ) ) === true );
 check( '...and the note of the invoice holds the title the same way, with no fill', str_contains( $notes, '[[/project/company/general/name]]' ) === true && str_contains( $notes, '{{facts}}' ) === true && str_contains( $notes, "\u{AD}" ) === false );
 $lineWord = static function( string $to ) use ( $where ): void { foreach( [ 'de_DE', 'en_US' ] as $locale ) { $file = $where. '/private/text/'. $locale. '.php'; file_put_contents( $file, preg_replace( "~'\[\[/feature/crm-workshops/invoice/line\]\]'\s*=>\s*'[^']*'~", "'[[/feature/crm-workshops/invoice/line]]' => '". $to. "'", (string) file_get_contents( $file ) ) ); } };
 [ $wordUid, $wordPeople ] = wsDay( $where, $crm, 3500, 1, 'Wort', 'word' );
@@ -701,7 +749,7 @@ for( $round = 0; $round < 3; $round++ ) {
 	wsExec( $where, 'UPDATE workshop_registrations SET document_id = NULL WHERE event_id = ( SELECT id FROM workshop_events WHERE uid = :uid )', [ 'uid' => $uid ] );
 	wsExec( $where, "DELETE FROM documents WHERE draft_mark LIKE 'crm-workshops:%' AND draft_mark IN ( SELECT 'crm-workshops:'|| uid FROM workshop_registrations WHERE event_id = ( SELECT id FROM workshop_events WHERE uid = :uid ) )", [ 'uid' => $uid ] );
 	wsExec( $where, "UPDATE workshop_events SET state = 'open' WHERE uid = :uid", [ 'uid' => $uid ] );
-	$ran = wsRace( [ 0 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "first", time(), $ids ) );', 1 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "second", time(), $ids ) );' ], [ 'where' => $where, 'uid' => $uid, 'ids' => $people ] );
+	$ran = wsRace( [ 0 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "first", WS_NOW, $ids ) );', 1 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "second", WS_NOW, $ids ) );' ], [ 'where' => $where, 'uid' => $uid, 'ids' => $people ] );
 	$marks = array_column( wsRows( $where, "SELECT draft_mark FROM documents WHERE draft_mark IN ( SELECT 'crm-workshops:'|| uid FROM workshop_registrations WHERE event_id = ( SELECT id FROM workshop_events WHERE uid = :uid ) )", [ 'uid' => $uid ] ), 'draft_mark' );
 	$named = array_column( wsRows( $where, 'SELECT document_id FROM workshop_registrations WHERE event_id = ( SELECT id FROM workshop_events WHERE uid = :uid ) AND document_id IS NOT NULL', [ 'uid' => $uid ] ), 'document_id' );
 	$results[] = [ $ran, count( $marks ), count( array_unique( $marks ) ), count( $named ), count( array_unique( $named ) ), ( $ran[0]['made'] ?? 0 ) + ( $ran[1]['made'] ?? 0 ) + ( $ran[0]['adopted'] ?? 0 ) + ( $ran[1]['adopted'] ?? 0 ) ];
@@ -711,7 +759,7 @@ check( 'two processes that make the drafts of four people at the same moment mak
 check( '...what the two did is four drafts and nothing more: no person was given a draft by both (made + adopted is four in each round)', array_unique( array_column( $results, 5 ) ) === [ 4 ] );
 
 [ $uid, $people ] = wsDay( $where, $crm, 3500, 2, 'Abbruch', 'abort' );
-$died = wsRace( [ 0 => '$a = wsRequest( $where, null, [ \Nino\Modules\CrmWorkshops\Invoices::HOLD_KEY => static function(): void { exit( 9 ); } ] ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "dying", time(), $ids );' ], [ 'where' => $where, 'uid' => $uid, 'ids' => $people ] );
+$died = wsRace( [ 0 => '$a = wsRequest( $where, null, [ \Nino\Modules\CrmWorkshops\Invoices::HOLD_KEY => static function(): void { exit( 9 ); } ] ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "dying", WS_NOW, $ids );' ], [ 'where' => $where, 'uid' => $uid, 'ids' => $people ] );
 $halfway = wsRows( $where, "SELECT COUNT(*) AS n FROM documents WHERE draft_mark = :mark", [ 'mark' => 'crm-workshops:'. $people[0] ] )[0]['n'];
 check( 'a process that stops between the draft and the line that names it leaves the draft and no name: one document under the mark, and the registration has no document', $died === [ null ] && (int) $halfway === 1 && wsRows( $where, 'SELECT document_id FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $people[0] ] )[0]['document_id'] === null );
 $stood = wsBody( $where, $crm, 'crm-workshops/invoices', [ 'uid' => $uid ], [ 'set' => $late ] );
@@ -721,7 +769,7 @@ check( '...every person has one line of the draft in the logbook after it', (int
 
 // A draft that was fixed before its id was written: the owner fixed it between, and the person is one who is missing, not one who is made a second time
 [ $uid, $people ] = wsDay( $where, $crm, 3500, 1, 'Fertig', 'fix' );
-wsRace( [ 0 => '$a = wsRequest( $where, null, [ \Nino\Modules\CrmWorkshops\Invoices::HOLD_KEY => static function(): void { exit( 9 ); } ] ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "dying", time(), $ids );' ], [ 'where' => $where, 'uid' => $uid, 'ids' => $people ] );
+wsRace( [ 0 => '$a = wsRequest( $where, null, [ \Nino\Modules\CrmWorkshops\Invoices::HOLD_KEY => static function(): void { exit( 9 ); } ] ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "dying", WS_NOW, $ids );' ], [ 'where' => $where, 'uid' => $uid, 'ids' => $people ] );
 $draftId = (int) wsRows( $where, 'SELECT id FROM documents WHERE draft_mark = :mark', [ 'mark' => 'crm-workshops:'. $people[0] ] )[0]['id'];
 $a = wsRequest( $where, $crm );
 $finalised = \Nino\Modules\CrmDocuments\Finalise::finalise( $a, $draftId, null, null );
@@ -737,11 +785,11 @@ echo "The check-in after a draft\n";
 [ $uid, $people ] = wsDay( $where, $crm, 3500, 2, 'Zurueck', 'back' );
 wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $uid, 'ids' => [ $people[0] ] ], [ 'set' => $late ] ) === '409 crm_workshops_invoice_changed' || print( "unexpected\n" );
 wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $uid, 'ids' => $people ], [ 'set' => $late ] );
-$back = wsBody( $where, $crm, 'crm-workshops/checkin-set', [ 'uid' => $uid, 'id' => $people[0], 'attended' => false ], [ 'set' => wsClock( '2026-12-10T22:00' ) ] );
+$back = wsBody( $where, $crm, 'crm-workshops/checkin-set', [ 'uid' => $uid, 'id' => $people[0], 'attended' => false ], [ 'set' => wsClock( wsOn( 15, '22:00' ) ) ] );
 check( 'a tick taken back after the draft leaves the draft, and the answer says it is a draft: the person is not asked about a second time, and the draft is kept', ( $back['invoice'] ?? null ) === 'draft' && (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM documents' )[0]['n'] >= 1 && wsRows( $where, 'SELECT document_id FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $people[0] ] )[0]['document_id'] !== null );
 $kept = wsBody( $where, $crm, 'crm-workshops/invoices', [ 'uid' => $uid ], [ 'set' => $late ] );
 check( '...the standing counts the person among the kept, not among the people who were there, and the fixing leaves their draft alone', array_column( array_filter( $kept['people'], static fn( array $p ): bool => $p['id'] === $people[0] ), 'group' ) === [ 'kept' ] && $kept['counts']['kept'] === 1 && wsAnswer( $where, $crm, 'crm-workshops/invoices-fix', [ 'uid' => $uid, 'ids' => [ $people[1] ] ], [ 'set' => $late ] ) === '200 -' && (int) wsRows( $where, "SELECT COUNT(*) AS n FROM documents d JOIN workshop_registrations r ON r.document_id = d.id WHERE d.state = 'draft' AND r.uid = :uid", [ 'uid' => $people[0] ] )[0]['n'] === 1 );
-$untick = wsBody( $where, $crm, 'crm-workshops/checkin-set', [ 'uid' => $uid, 'id' => $people[1], 'attended' => false ], [ 'set' => wsClock( '2026-12-10T22:00' ) ] );
+$untick = wsBody( $where, $crm, 'crm-workshops/checkin-set', [ 'uid' => $uid, 'id' => $people[1], 'attended' => false ], [ 'set' => wsClock( wsOn( 15, '22:00' ) ) ] );
 check( '...a tick taken back after the invoice is fixed says fixed; and a tick taken back where there is no draft says nothing', ( $untick['invoice'] ?? null ) === 'fixed' && ( wsBody( $where, $crm, 'crm-workshops/checkin-set', [ 'uid' => $paid, 'id' => $paidPeople[0], 'attended' => true ], [ 'set' => $late ] )['invoice'] ?? 'x' ) === '' );
 
 echo "The fixing: the year, the code of a refusal, the closing once, the tick, the package off\n";
@@ -751,11 +799,13 @@ $stateOf = static fn( string $where, int $id ): string => (string) wsRows( $wher
 [ $uid, $people ] = wsDay( $where, $crm, 3500, 3, 'Festschreiben', 'fx' );
 wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $uid, 'ids' => $people ], [ 'set' => $late ] );
 $docs = array_map( static fn( string $reg ): int => $docOf( $GLOBALS['where'], $reg ), $people );
-wsExec( $where, "UPDATE documents SET date = '2025-12-01' WHERE id = :id", [ 'id' => $docs[0] ] );
+// The year that is over is the one before the year the package calls current: the clock of the package is the machine's, not the one of this suite
+$yearOver = (string) ( \Nino\Modules\CrmDocuments\Clock::year() - 1 );
+wsExec( $where, 'UPDATE documents SET date = :date WHERE id = :id', [ 'id' => $docs[0], 'date' => $yearOver. '-12-01' ] );
 wsExec( $where, "UPDATE documents SET template_key = '' WHERE id = :id", [ 'id' => $docs[1] ] );
 $fixRun = wsBody( $where, $crm, 'crm-workshops/invoices-fix', [ 'uid' => $uid, 'ids' => $people ], [ 'set' => $late ] );
 $byId = array_column( $fixRun['people'], null, 'id' );
-check( 'fixing never names the year of the document as the closed year: a draft dated in a year that is over stays a draft with the code year:2025, the registration and the standing say so, and the two others are not held up by it', $fixRun['ran']['fixed'] === 1 && $fixRun['ran']['refused'] === 2 && $stateOf( $where, $docs[0] ) === 'draft' && $stateOf( $where, $docs[2] ) !== 'draft' && wsRows( $where, 'SELECT document_refused FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $people[0] ] )[0]['document_refused'] === 'year:2025' && $byId[$people[0]]['refused'] === 'year:2025' && $byId[$people[0]]['stand'] === 'draft' && $byId[$people[2]]['stand'] === 'fixed' );
+check( 'fixing never names the year of the document as the closed year: a draft dated in a year that is over stays a draft with the code year: and the year, the registration and the standing say so, and the two others are not held up by it', $fixRun['ran']['fixed'] === 1 && $fixRun['ran']['refused'] === 2 && $stateOf( $where, $docs[0] ) === 'draft' && $stateOf( $where, $docs[2] ) !== 'draft' && wsRows( $where, 'SELECT document_refused FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $people[0] ] )[0]['document_refused'] === 'year:'. $yearOver && $byId[$people[0]]['refused'] === 'year:'. $yearOver && $byId[$people[0]]['stand'] === 'draft' && $byId[$people[2]]['stand'] === 'fixed' );
 check( 'a draft that crm-documents refuses for another cause keeps its code where the registration and the card can read it: the template that is gone is the code template, the draft stays, and the code is the one of the refusal and no other', $stateOf( $where, $docs[1] ) === 'draft' && wsRows( $where, 'SELECT document_refused FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $people[1] ] )[0]['document_refused'] === 'template' && $byId[$people[1]]['refused'] === 'template' && $fixRun['counts']['draft'] === 2 );
 
 // The closing is made once: the two processes that find nobody lacking a draft move the state from open once, and one of them says it closed the event
@@ -765,7 +815,7 @@ for( $round = 0; $round < 3; $round++ ) {
 	[ $uid, $people ] = wsDay( $where, $crm, 3500, 2, 'Einmal '. $round, 'on'. $round );
 	wsAnswer( $where, $crm, 'crm-workshops/invoices-make', [ 'uid' => $uid, 'ids' => $people ], [ 'set' => $late ] );
 	wsExec( $where, "UPDATE workshop_events SET state = 'open' WHERE uid = :uid", [ 'uid' => $uid ] );
-	$ran = wsRace( [ 0 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "first", time(), null ) );', 1 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "second", time(), null ) );' ], [ 'where' => $where, 'uid' => $uid ] );
+	$ran = wsRace( [ 0 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "first", WS_NOW, null ) );', 1 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "second", WS_NOW, null ) );' ], [ 'where' => $where, 'uid' => $uid ] );
 	$closedOnce[] = [ ( $ran[0]['closed'] === true ? 1 : 0 ) + ( $ran[1]['closed'] === true ? 1 : 0 ), wsRows( $where, 'SELECT state FROM workshop_events WHERE uid = :uid', [ 'uid' => $uid ] )[0]['state'], (int) wsRows( $where, "SELECT COUNT(*) AS n FROM documents WHERE draft_mark IN ( SELECT 'crm-workshops:'|| uid FROM workshop_registrations WHERE event_id = ( SELECT id FROM workshop_events WHERE uid = :uid ) )", [ 'uid' => $uid ] )[0]['n'] ];
 }
 
@@ -777,8 +827,8 @@ wsBody( $where, $crm, 'crm-workshops/checkin-set', [ 'uid' => $uid, 'id' => $peo
 $one = new \ReflectionMethod( \Nino\Modules\CrmWorkshops\Invoices::class, 'one' );
 $aOne = wsRequest( $where, null, $late );
 $eOne = \Nino\Modules\CrmWorkshops\Store::get( $aOne, $uid );
-$untickedOutcome = $one->invokeArgs( null, [ &$aOne, $eOne, $people[0], 'x', time() ] );
-$tickedOutcome = $one->invokeArgs( null, [ &$aOne, $eOne, $people[1], 'x', time() ] );
+$untickedOutcome = $one->invokeArgs( null, [ &$aOne, $eOne, $people[0], 'x', WS_NOW ] );
+$tickedOutcome = $one->invokeArgs( null, [ &$aOne, $eOne, $people[1], 'x', WS_NOW ] );
 \Nino\Modules\Crm\Db::close( $aOne );
 check( 'the making of one draft looks at the tick itself, without the list that was read before: a person whose tick was taken back is gone - no document under the mark, no id in the registration - and the person whose tick stands is made one in the same way', $untickedOutcome === 'gone' && (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM documents WHERE draft_mark = :mark', [ 'mark' => 'crm-workshops:'. $people[0] ] )[0]['n'] === 0 && wsRows( $where, 'SELECT document_id FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $people[0] ] )[0]['document_id'] === null && $tickedOutcome === 'made' && (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM documents WHERE draft_mark = :mark', [ 'mark' => 'crm-workshops:'. $people[1] ] )[0]['n'] === 1 );
 
@@ -837,7 +887,7 @@ for( $round = 1; $round <= 8; $round++ ) {
 	[ $uid, $people ] = wsDay( $whereR, $crmR, 3500, 1, 'Lauf '. $round, 'r'. $round );
 	$client = (int) wsRows( $whereR, 'SELECT client_id FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $people[0] ] )[0]['client_id'];
 	$results = wsRace( [
-		0 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( [ \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "x", time(), $ids )["made"] ] );',
+		0 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( [ \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "x", WS_NOW, $ids )["made"] ] );',
 		1 => '$a = wsRequest( $where, $admin ); $r = \Nino\Modules\Crm\Clients::delete( $a, (int) $client ); wsResult( [ is_array( $r ) ? "deleted" : $r ] );',
 	], [ 'where' => $whereR, 'admin' => $adminR, 'uid' => $uid, 'ids' => $people, 'client' => $client ] );
 	$documents = (int) wsRows( $whereR, 'SELECT COUNT(*) AS n FROM documents WHERE draft_mark = :mark', [ 'mark' => 'crm-workshops:'. $people[0] ] )[0]['n'];
@@ -857,7 +907,7 @@ for( $round = 1; $round <= 3; $round++ ) {
 
 	[ $uid, $people ] = wsDay( $whereR, $crmR, 3500, 2, 'Wipe '. $round, 'w'. $round );
 	$results = wsRace( [
-		0 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( [ \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "x", time(), $ids )["made"] ] );',
+		0 => '$a = wsRequest( $where ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); wsResult( [ \Nino\Modules\CrmWorkshops\Invoices::make( $a, $e, "x", WS_NOW, $ids )["made"] ] );',
 		1 => 'wsResult( [ wsPost( $where, $admin, "crm/wipe", [ "confirm" => $word ] )[0] ] );',
 	], [ 'where' => $whereR, 'admin' => $adminR, 'uid' => $uid, 'ids' => $people, 'word' => $wipeWord ] );
 	$wipes[] = [ $results[1][0] ?? 0, [ (int) wsRows( $whereR, 'SELECT COUNT(*) AS n FROM documents' )[0]['n'], (int) wsRows( $whereR, 'SELECT COUNT(*) AS n FROM workshop_registrations' )[0]['n'], (int) wsRows( $whereR, 'SELECT COUNT(*) AS n FROM clients' )[0]['n'] ], $results[0] !== null ];

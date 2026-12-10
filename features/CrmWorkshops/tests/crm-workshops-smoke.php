@@ -96,6 +96,53 @@ $GLOBALS['wsMails'] = [];
 const WS_T0 = 1900000000;
 
 /**
+ *	The day the suite counts from: midnight, UTC, of the day before the one it runs on. Every date of a fixture is a number of days from it, so that no check depends on the day of the year the suite runs on, and none on a second or on midnight: a day is far from the next one in every check. It is the day before so that each clock of the suite that sits on it lies in the past of the machine, as the logbook of the CRM wants a line to
+ */
+define( 'WS_DAY', intdiv( time(), 86400 ) * 86400 - 86400 );
+
+/**
+ *	The second the suite hands every function that is given a clock: noon of WS_DAY
+ */
+define( 'WS_NOW', WS_DAY + 43200 );
+
+/**
+ *	A moment of the suite, as the fields and the clock of the site write it
+ *
+ *	@param		int				$days					Days from WS_DAY
+ *	@param		string		$time					HH:MM
+ *
+ *	@return 	string										2026-12-10T18:30
+ */
+function wsOn( int $days, string $time = '00:00' ): string {
+
+	return gmdate( 'Y-m-d', WS_DAY + $days * 86400 ). 'T'. $time;
+}
+
+/**
+ *	A day of the suite, as the logbook writes it
+ *
+ *	@param		int				$days					Days from WS_DAY
+ *
+ *	@return 	string										2026-12-10
+ */
+function wsOnDay( int $days ): string {
+
+	return gmdate( 'Y-m-d', WS_DAY + $days * 86400 );
+}
+
+/**
+ *	A day of the suite, as the German lines of a document write it
+ *
+ *	@param		int				$days					Days from WS_DAY
+ *
+ *	@return 	string										10.12.2026
+ */
+function wsOnDe( int $days ): string {
+
+	return gmdate( 'd.m.Y', WS_DAY + $days * 86400 );
+}
+
+/**
  *	A request of a project that exists: the app data of a sandbox that is on the disk already, the way a request builds it, with the session of the account that is signed in
  *
  *	@param		string		$sandbox							The directory of the project
@@ -123,7 +170,8 @@ function wsRequest( string $sandbox, ?array $session = null, array $set = [] ): 
 	$appData['/nino/auth/user']								= (array) ( $config['/nino/auth/user'] ?? [] );
 	$appData['/nino/features']								= (array) ( $config['/nino/features'] ?? [] );
 	$appData['./nino/test/sandbox']						= $sandbox;
-	$appData																	= $set + ( $GLOBALS['wsSet'] ?? [] ) + [ './nino/mail/now' => WS_T0 ] + $appData;
+	// A request that is not given a clock has the clock of the suite, so that no check reads the clock of the machine
+	$appData																	= $set + ( $GLOBALS['wsSet'] ?? [] ) + [ './nino/mail/now' => WS_T0 ] + wsClock( wsOn( 0, '12:00' ) ) + $appData;
 
 	\Nino\Html::init( $appData );
 	\Nino\Csrf::init( $appData );
@@ -366,7 +414,7 @@ function wsClock( string $local ): array {
  */
 function wsEvent( array $over = [] ): array {
 
-	return $over + [ 'title' => 'Kurs Holz', 'description' => "Erste Zeile\n\nZweiter Absatz", 'location' => 'Werkstatt', 'starts_at' => '2026-12-10T18:30', 'ends_at' => '2026-12-10T21:00', 'capacity' => 2, 'signup_until' => '2026-12-09T12:00', 'cancel_until' => '2026-12-08T12:00', 'price_cents' => 3500, 'terms' => 'Bitte pünktlich', 'image_alt' => '' ];
+	return $over + [ 'title' => 'Kurs Holz', 'description' => "Erste Zeile\n\nZweiter Absatz", 'location' => 'Werkstatt', 'starts_at' => wsOn( 15, '18:30' ), 'ends_at' => wsOn( 15, '21:00' ), 'capacity' => 2, 'signup_until' => wsOn( 14, '12:00' ), 'cancel_until' => wsOn( 13, '12:00' ), 'price_cents' => 3500, 'terms' => 'Bitte pünktlich', 'image_alt' => '' ];
 }
 
 /**
@@ -381,11 +429,11 @@ function wsEvent( array $over = [] ): array {
  */
 function wsMake( string $where, array $session, array $over = [], bool $open = true ): string {
 
-	$made = wsBody( $where, $session, 'crm-workshops/save', wsEvent( $over ), [ 'set' => wsClock( '2026-11-25T12:00' ) ] );
+	$made = wsBody( $where, $session, 'crm-workshops/save', wsEvent( $over ), [ 'set' => wsClock( wsOn( 0, '12:00' ) ) ] );
 	$uid = (string) ( $made['event']['uid'] ?? '' );
 
 	if( $uid !== '' && $open === true )
-		wsBody( $where, $session, 'crm-workshops/state', [ 'uid' => $uid, 'state' => 'open' ], [ 'set' => wsClock( '2026-11-25T12:00' ) ] );
+		wsBody( $where, $session, 'crm-workshops/state', [ 'uid' => $uid, 'state' => 'open' ], [ 'set' => wsClock( wsOn( 0, '12:00' ) ) ] );
 
 	return $uid;
 }
@@ -396,7 +444,7 @@ $GLOBALS['wsSandboxes'] = [];
 $admin = $sessions['admin@example.org'];
 $crm = $sessions['crm@example.org'];
 $plain = $sessions['plain@example.org'];
-$now = wsClock( '2026-11-25T12:00' );
+$now = wsClock( wsOn( 0, '12:00' ) );
 
 echo "The places the package docks to\n";
 
@@ -445,7 +493,7 @@ $refused = [];
 foreach( array_keys( \Nino\Modules\CrmWorkshops\Api::actions( false ) ) as $action )
 	$refused[$action] = wsAnswer( $where, $plain, $action, [ 'uid' => 'aaaaaaaaaaaaaaaa' ] );
 check( 'every action of the package holds the permission itself: a session without it gets the 403 from each of the twenty-seven, and nothing is written', array_values( array_unique( $refused ) ) === [ '403 not_allowed' ] && count( $refused ) === 27 && (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_events' )[0]['n'] === 0 );
-check( 'the list of an empty project is empty, with the clock and the zone of the site', ( static function() use ( $where, $crm, $now ): bool { $list = wsBody( $where, $crm, 'crm-workshops/list', [], [ 'set' => $now ] ); return $list['events'] === [] && $list['now'] === '2026-11-25T12:00' && $list['timezone'] === 'UTC'; } )() );
+check( 'the list of an empty project is empty, with the clock and the zone of the site', ( static function() use ( $where, $crm, $now ): bool { $list = wsBody( $where, $crm, 'crm-workshops/list', [], [ 'set' => $now ] ); return $list['events'] === [] && $list['now'] === wsOn( 0, '12:00' ) && $list['timezone'] === 'UTC'; } )() );
 
 
 echo "The events\n";
@@ -461,10 +509,10 @@ $refusals = [
 	'a title that is too long'	=> [ wsEvent( [ 'title' => str_repeat( 'x', 121 ) ] ), '400 crm_workshops_text_long' ],
 	'a begin that is none'			=> [ wsEvent( [ 'starts_at' => '2026-13-40T18:30' ] ), '400 crm_workshops_moment_invalid' ],
 	'a begin as a number'				=> [ wsEvent( [ 'starts_at' => 20261210 ] ), '400 crm_workshops_moment_invalid' ],
-	'an end before the begin'		=> [ wsEvent( [ 'ends_at' => '2026-12-10T18:00' ] ), '400 crm_workshops_end_before_start' ],
+	'an end before the begin'		=> [ wsEvent( [ 'ends_at' => wsOn( 15, '18:00' ) ] ), '400 crm_workshops_end_before_start' ],
 	'an end with no begin'			=> [ wsEvent( [ 'starts_at' => null ] ), '400 crm_workshops_moment_needs_start' ],
-	'a last day after the begin'	=> [ wsEvent( [ 'signup_until' => '2026-12-11T10:00' ] ), '400 crm_workshops_signup_after_start' ],
-	'a cancel day after the begin'	=> [ wsEvent( [ 'cancel_until' => '2026-12-11T10:00' ] ), '400 crm_workshops_cancel_after_start' ],
+	'a last day after the begin'	=> [ wsEvent( [ 'signup_until' => wsOn( 16, '10:00' ) ] ), '400 crm_workshops_signup_after_start' ],
+	'a cancel day after the begin'	=> [ wsEvent( [ 'cancel_until' => wsOn( 16, '10:00' ) ] ), '400 crm_workshops_cancel_after_start' ],
 	'no seats at all'						=> [ wsEvent( [ 'capacity' => 0 ] ), '400 crm_workshops_capacity_invalid' ],
 	'seats as a fraction'				=> [ wsEvent( [ 'capacity' => '1.5' ] ), '400 crm_workshops_capacity_invalid' ],
 	'a negative price'					=> [ wsEvent( [ 'price_cents' => -1 ] ), '400 crm_workshops_price_invalid' ],
@@ -526,7 +574,7 @@ wsBody( $where, $crm, 'crm-workshops/state', [ 'uid' => $other, 'state' => 'canc
 check( 'a cancelled event is history: no save, no new state, no picture', wsAnswer( $where, $crm, 'crm-workshops/save', [ 'uid' => $other, 'title' => 'x' ] ) === '409 crm_workshops_locked' && wsAnswer( $where, $crm, 'crm-workshops/state', [ 'uid' => $other, 'state' => 'open' ] ) === '409 crm_workshops_state_change' && wsAnswer( $where, $crm, 'crm-workshops/image-remove', [ 'uid' => $other ] ) === '409 crm_workshops_locked' );
 $list = wsBody( $where, $crm, 'crm-workshops/list', [], [ 'set' => $now ] );
 check( 'the list has the upcoming events first, soonest first, and the ones that are over after them, latest first; a draft with no begin comes last of the upcoming', count( $list['events'] ) >= 4 && $list['events'][0]['past'] === false && array_filter( $list['events'], static fn( array $row ): bool => $row['uid'] === $uid )[array_key_first( array_filter( $list['events'], static fn( array $row ): bool => $row['uid'] === $uid ) )]['confirmed'] === 0 );
-check( 'the clock of the site decides what is over: the same events are all upcoming a month before and all over a month after', ( static function() use ( $where, $crm ): bool { $before = wsBody( $where, $crm, 'crm-workshops/list', [], [ 'set' => wsClock( '2026-10-01T00:00' ) ] ); $after = wsBody( $where, $crm, 'crm-workshops/list', [], [ 'set' => wsClock( '2027-02-01T00:00' ) ] ); return array_filter( $before['events'], static fn( array $row ): bool => $row['past'] === true ) === [] && count( array_filter( $after['events'], static fn( array $row ): bool => $row['past'] === true ) ) === count( array_filter( $after['events'], static fn( array $row ): bool => $row['starts_at'] !== null ) ); } )() );
+check( 'the clock of the site decides what is over: the same events are all upcoming a month before and all over a month after', ( static function() use ( $where, $crm ): bool { $before = wsBody( $where, $crm, 'crm-workshops/list', [], [ 'set' => wsClock( wsOn( -55, '00:00' ) ) ] ); $after = wsBody( $where, $crm, 'crm-workshops/list', [], [ 'set' => wsClock( wsOn( 68, '00:00' ) ) ] ); return array_filter( $before['events'], static fn( array $row ): bool => $row['past'] === true ) === [] && count( array_filter( $after['events'], static fn( array $row ): bool => $row['past'] === true ) ) === count( array_filter( $after['events'], static fn( array $row ): bool => $row['starts_at'] !== null ) ); } )() );
 
 
 echo "The people at an event\n";
@@ -635,7 +683,7 @@ for( $round = 0; $round < 3; $round++ ) {
 		$a = wsRequest( ' . var_export( $where, true ) . ' );
 		$event = \Nino\Modules\CrmWorkshops\Store::get( $a, ' . var_export( $race, true ) . ' );
 		$who = [ "x" . $GLOBALS["wsChild"] . "@example.org", "Person " . $GLOBALS["wsChild"] ];
-		$given = \Nino\Modules\CrmWorkshops\Registrations::give( $a, $event, [ "email" => $who[0], "key" => $who[0] ], [ "name" => $who[1], "company" => "", "street" => "", "zip" => "", "city" => "", "country" => "" ], "de_DE", time() );
+		$given = \Nino\Modules\CrmWorkshops\Registrations::give( $a, $event, [ "email" => $who[0], "key" => $who[0] ], [ "name" => $who[1], "company" => "", "street" => "", "zip" => "", "city" => "", "country" => "" ], "de_DE", WS_NOW );
 		exit( $given["status"] === "done" ? ( $given["seat"] === "confirmed" ? 10 : 11 ) : 12 );
 	' );
 	$seats = array_column( wsRows( $where, 'SELECT state, COUNT(*) AS n FROM workshop_registrations WHERE event_id = :id GROUP BY state', [ 'id' => $raceId ] ), 'n', 'state' );
@@ -915,7 +963,7 @@ $lena = (int) $given['participants'][0]['client']['id'];
 wsPost( $where, $crm, 'crm-workshops/message-send', [ 'uid' => $logged, 'key' => 'log-key-00001', 'subject' => 'Zeile', 'text' => 'x', 'audience' => 'confirmed' ], [ 'set' => $now ] );
 wsPost( $where, $crm, 'crm-workshops/message-send', [ 'uid' => $logged, 'key' => 'log-key-00001', 'subject' => 'Zeile', 'text' => 'x', 'audience' => 'confirmed' ], [ 'set' => $now ] );
 $lines = wsRows( $where, "SELECT kind, source, client_id, ref, data FROM logbook WHERE source = 'crm-workshops' AND client_id = :id ORDER BY id", [ 'id' => $lena ] );
-check( 'the clients of the people have the lines in the logbook, written without a sentence in the kinds of the package: added by the owner, and one message - the second press of the same form wrote none - with the title, the day and the subject as the values', array_column( $lines, 'kind' ) === [ 'added', 'message' ] && json_decode( (string) $lines[1]['data'], true )['subject'] === 'Zeile' && json_decode( (string) $lines[1]['data'], true )['title'] === 'Protokoll' && json_decode( (string) $lines[1]['data'], true )['day'] === '2026-12-10' && json_decode( (string) $lines[0]['data'], true )['what'] === 'added-confirmed' );
+check( 'the clients of the people have the lines in the logbook, written without a sentence in the kinds of the package: added by the owner, and one message - the second press of the same form wrote none - with the title, the day and the subject as the values', array_column( $lines, 'kind' ) === [ 'added', 'message' ] && json_decode( (string) $lines[1]['data'], true )['subject'] === 'Zeile' && json_decode( (string) $lines[1]['data'], true )['title'] === 'Protokoll' && json_decode( (string) $lines[1]['data'], true )['day'] === wsOnDay( 15 ) && json_decode( (string) $lines[0]['data'], true )['what'] === 'added-confirmed' );
 
 echo "The check-in\n";
 
@@ -1151,8 +1199,8 @@ for( $round = 1; $round <= $rounds; $round++ ) {
 	$byArrive = $round % 2 === 0;
 	$results = wsRace( [
 		$byArrive === true
-			? '$a = wsRequest( $where, $admin ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); $r = \Nino\Modules\CrmWorkshops\Registrations::arrive( $a, (int) $e["id"], [ "email" => $email, "key" => $email ], [ "terms" => true, "terms_shown" => hash( "sha256", "Bitte pünktlich" ) ], "de_DE", "crm@example.org", time() ); wsResult( [ $r["status"] ] );'
-			: '$a = wsRequest( $where, $admin ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); $r = \Nino\Modules\CrmWorkshops\Registrations::give( $a, $e, [ "email" => $email, "key" => $email ], [ "name" => "x" ], "de_DE", time() ); wsResult( [ $r["status"] ] );',
+			? '$a = wsRequest( $where, $admin ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); $r = \Nino\Modules\CrmWorkshops\Registrations::arrive( $a, (int) $e["id"], [ "email" => $email, "key" => $email ], [ "terms" => true, "terms_shown" => hash( "sha256", "Bitte pünktlich" ) ], "de_DE", "crm@example.org", WS_NOW ); wsResult( [ $r["status"] ] );'
+			: '$a = wsRequest( $where, $admin ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); $r = \Nino\Modules\CrmWorkshops\Registrations::give( $a, $e, [ "email" => $email, "key" => $email ], [ "name" => "x" ], "de_DE", WS_NOW ); wsResult( [ $r["status"] ] );',
 		'$a = wsRequest( $where, $admin ); $r = \Nino\Modules\Crm\Clients::delete( $a, (int) $id ); wsResult( [ is_array( $r ) ? "deleted" : $r ] );',
 	], [ 'where' => $where4, 'admin' => $admin4, 'uid' => $raceEvent, 'email' => 'race'. $round. '@example.org', 'id' => $client['id'] ] );
 
@@ -1189,7 +1237,7 @@ for( $round = 1; $round <= $rounds; $round++ ) {
 	wsClient( $where4, $admin4, 'old'. $round. '@example.org' );
 	$word = \Nino\Modules\Crm\Wipe::word( $aw );
 	$results = wsRace( [
-		'$a = wsRequest( $where, $admin ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); $r = \Nino\Modules\CrmWorkshops\Registrations::give( $a, $e, [ "email" => $email, "key" => $email ], [ "name" => "Neu" ], "de_DE", time() ); wsResult( [ $r["status"], $r["error"] ?? "" ] );',
+		'$a = wsRequest( $where, $admin ); $e = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid ); $r = \Nino\Modules\CrmWorkshops\Registrations::give( $a, $e, [ "email" => $email, "key" => $email ], [ "name" => "Neu" ], "de_DE", WS_NOW ); wsResult( [ $r["status"], $r["error"] ?? "" ] );',
 		'$a = wsRequest( $where, $admin ); $r = \Nino\Modules\Crm\Wipe::run( $a ); wsResult( [ is_array( $r ) ? "wiped" : $r ] );',
 	], [ 'where' => $where4, 'admin' => $admin4, 'uid' => $raceEvent, 'email' => $email ] );
 
@@ -1322,7 +1370,7 @@ function wsUpload( string $where, array $session, string $uid, ?string $file, ar
 
 	$files = $file === null ? [] : [ 'file' => $part + [ 'name' => 'any.png', 'type' => 'image/png', 'tmp_name' => $file, 'error' => UPLOAD_ERR_OK, 'size' => (int) filesize( $file ) ] ];
 
-	return wsPost( $where, $session, 'crm-workshops/image', [], [ 'body' => '', 'post' => [ 'action' => 'crm-workshops/image', 'data' => json_encode( [ 'uid' => $uid ] ) ], 'files' => $files, 'set' => wsClock( '2026-11-25T12:00' ) ] );
+	return wsPost( $where, $session, 'crm-workshops/image', [], [ 'body' => '', 'post' => [ 'action' => 'crm-workshops/image', 'data' => json_encode( [ 'uid' => $uid ] ) ], 'files' => $files, 'set' => wsClock( wsOn( 0, '12:00' ) ) ] );
 }
 
 [ $where5, $sessions5 ] = wsWorld( 'banner' );
@@ -2269,15 +2317,15 @@ check( 'no arrow function of the package takes the app data in from the code rou
 $askEvent = wsMake( $where8, $admin8, [ 'title' => 'Zweiter Schritt', 'capacity' => 20 ] );
 $aAsk = wsRequest( $where8, $admin8 );
 $askRow = \Nino\Modules\CrmWorkshops\Store::get( $aAsk, $askEvent );
-$asked = \Nino\Modules\CrmWorkshops\Registrations::ask( $aAsk, (array) $askRow, [ 'email' => 'zwei@firma.de', 'key' => 'zwei@firma.de' ], 'de_DE', time() );
+$asked = \Nino\Modules\CrmWorkshops\Registrations::ask( $aAsk, (array) $askRow, [ 'email' => 'zwei@firma.de', 'key' => 'zwei@firma.de' ], 'de_DE', WS_NOW );
 $twoClients = [];
 
 foreach( [ 'Eins Zwei', 'Zwei Zwei' ] as $name )
 	$twoClients[] = (int) ( (array) \Nino\Modules\Crm\Clients::add( $aAsk, [ 'name' => $name, 'email' => 'zwei@firma.de', 'street' => 'Weg 1', 'zip' => '12345', 'city' => 'Ort', 'country' => 'DE' ] ) )['id'];
 
-$noWord = \Nino\Modules\CrmWorkshops\Registrations::complete( $aAsk, (int) $asked['registration']['id'], [], [], time() );
+$noWord = \Nino\Modules\CrmWorkshops\Registrations::complete( $aAsk, (int) $asked['registration']['id'], [], [], WS_NOW );
 $aWord = wsRequest( $where8, $admin8 );
-$withWord = \Nino\Modules\CrmWorkshops\Registrations::complete( $aWord, (int) $asked['registration']['id'], [], [], time(), (string) $twoClients[1] );
+$withWord = \Nino\Modules\CrmWorkshops\Registrations::complete( $aWord, (int) $asked['registration']['id'], [], [], WS_NOW, (string) $twoClients[1] );
 check( 'the second step of a sign-up keeps the rules of the others: an address of two clients is ambiguous - nothing is written - and the id of one settles it: the row carries that client', ( $noWord['status'] ?? '' ) === 'ambiguous' && count( $noWord['clients'] ?? [] ) === 2 && ( $withWord['status'] ?? '' ) === 'done' && (int) wsRows( $where8, "SELECT client_id FROM workshop_registrations WHERE email_key = 'zwei@firma.de'" )[0]['client_id'] === $twoClients[1] );
 ninoWarnings();
 
