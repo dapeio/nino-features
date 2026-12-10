@@ -410,15 +410,43 @@ function world( options ) {
 	const search = w.doc.getElementById('design-fonts-search');
 
 	check( 'C. a list that is loaded is said, with the number of its families, and the focus goes to the search', w.said() === W( 'msg/loaded', 32 ) && search !== null && search.focused === true && w.text( w.doc.getElementById('design-fonts-load') ) === W('available/reload') );
-	check( 'C. the list shows twelve families of a page, by name, and says how many there are and which page it is', rowsOf().length === 12 && rowsOf()[0].dataset.slug === 'family-01' && w.text( w.box() ).indexOf( W( 'available/count', 32 ) ) !== -1 && w.text( w.box() ).indexOf( W( 'page/of', 1, 3 ) ) !== -1 );
+	check( 'C. the list shows twenty-four families of a page, by name, and says how many there are and which page it is', rowsOf().length === 24 && rowsOf()[0].dataset.slug === 'family-01' && w.text( w.box() ).indexOf( W( 'available/count', 32 ) ) !== -1 && w.text( w.box() ).indexOf( W( 'page/of', 1, 2 ) ) !== -1 );
+
+	// The tools of the list: the category and the search in the one bar of the workbench, the category first, no label to be seen, each named for a screen reader
+	const bar = w.byClass( w.box(), 'nino-admin-filterbar' );
+	const tools = bar.length === 1 ? bar[0] : null;
+	const named = tools === null ? [] : tools.children;
+
+	check( 'C. the category and the search stand in one bar, the category before the search, and the bar is the one of the workbench',
+		tools !== null && tools.className.split(/\s+/).indexOf('design-fonts-tools') !== -1 && tools.attributes.role === 'search' && named.length === 2 && named[0].tagName === 'SELECT' && named[1] === w.doc.getElementById('design-fonts-search') && named[1].tagName === 'INPUT' );
+	check( 'C. neither has a visible label: the half holds no label at all, and each is named for a screen reader by the word of its field - the search has that word for its placeholder as well',
+		w.byTag( w.byClass( w.box(), 'design-fonts-half' )[1], 'label' ).length === 0 && named[0].attributes['aria-label'] === W('available/category') && named[1].attributes['aria-label'] === W('available/search') && named[1].placeholder === W('available/search') );
+
+	// The title row of the repository: the title with its (?), and at its right the button that loads and the word of when it was loaded
+	const heads = w.byClass( w.box(), 'design-fonts-head' );
+	const titled = heads.length === 1 ? heads[0] : null;
+	const loader = w.doc.getElementById('design-fonts-load');
+
+	check( 'C. the button that loads the list and the word of when it was loaded stand in the title row of the half, after the title and its (?), and in no line of their own under it',
+		titled !== null && titled.children[0].tagName === 'H3' && w.text( titled.children[0] ).indexOf( W('available/title') ) === 0 && findAll( titled, function( node ) { return node === loader } ).length === 1
+		&& w.text( titled ).indexOf( W( 'available/loaded', '' ).replace( /\s+$/, '' ) ) !== -1 && w.text( titled ).indexOf( W('available/unloaded') ) === -1 && w.byClass( w.box(), 'design-fonts-bar' ).length === 1 && w.byClass( w.box(), 'design-fonts-bar' )[0].parentNode === titled );
+
+	// The count stands at the left of the line of the pager, and its buttons and the page at the right
+	const foot = w.byClass( w.box(), 'design-fonts-pager' );
+	const steps = foot.length === 1 ? foot[0].children : [];
+
+	check( 'C. the number of the families is the first thing of the line of the pager, a status, and the buttons of the pager and the page follow it',
+		foot.length === 1 && steps.length === 2 && steps[0].tagName === 'P' && steps[0].attributes.role === 'status' && w.text( steps[0] ) === W( 'available/count', 32 ) && steps[1].className === 'design-fonts-pager-steps'
+		&& steps[1].children.length === 3 && steps[1].children[0].tagName === 'BUTTON' && w.text( steps[1].children[1] ) === W( 'page/of', 1, 2 ) && steps[1].children[2].tagName === 'BUTTON' );
 
 	fire( w.button( w.box(), W('page/next') ), 'click' );
-	fire( w.button( w.box(), W('page/next') ), 'click' );
-	check( 'C. the last page holds the rest, its button for the next cannot be pressed and the focus is on the one for the page before', rowsOf().length === 8 && w.button( w.box(), W('page/next') ).disabled === true && w.button( w.box(), W('page/previous') ).focused === true && w.text( w.box() ).indexOf( W( 'page/of', 3, 3 ) ) !== -1 );
+	check( 'C. the last page holds the rest, its button for the next cannot be pressed and the focus is on the one for the page before', rowsOf().length === 8 && w.button( w.box(), W('page/next') ).disabled === true && w.button( w.box(), W('page/previous') ).focused === true && w.text( w.box() ).indexOf( W( 'page/of', 2, 2 ) ) !== -1 );
 
 	search.value = 'SANS';
 	fire( search, 'input' );
 	check( 'C. the search finds by the name and by the slug, whatever the case, from the first page on - and asks nobody', rowsOf().map( function( one ) { return one.dataset.slug } ).join() === 'noto,open-sans,system-sans' && w.requests.length === 0 && w.text( w.box() ).indexOf( W( 'available/count', 3 ) ) !== -1 );
+	check( 'C. a list of one page has no buttons and no page, and the number of its families stands in the line of the pager all the same', w.byClass( w.box(), 'design-fonts-pager' ).length === 1 && w.text( w.byClass( w.box(), 'design-fonts-pager' )[0].children[0] ) === W( 'available/count', 3 )
+		&& w.byTag( w.byClass( w.box(), 'design-fonts-pager' )[0], 'button' ).length === 0 && w.byClass( w.box(), 'design-fonts-pager' )[0].children[0].attributes.role === 'status' );
 	check( 'C. a name of the list is text and never markup', w.byTag( w.box(), 'i' ).length === 0 && w.text( row('noto') ).indexOf( 'Noto <i>Sans</i> 2.0' ) !== -1 );
 	check( 'C. a family the brand cannot name and one whose slug is a stack of the system say why and have no button', w.text( row('noto') ).indexOf( W('available/problem-family') ) !== -1 && w.byTag( row('noto'), 'button' ).length === 0 && w.text( row('system-sans') ).indexOf( W('available/problem-system') ) !== -1 && w.byTag( row('system-sans'), 'button' ).length === 0 );
 	check( 'C. a family that is installed in the version of the list says so and has no button', w.text( row('open-sans') ).indexOf( W('available/installed') ) !== -1 && w.byTag( row('open-sans'), 'button' ).length === 0 );
@@ -677,7 +705,7 @@ function world( options ) {
 	const w = world();
 	const families = [];
 
-	for( let number = 1; number <= 14; number++ )
+	for( let number = 1; number <= 30; number++ )
 		families.push( family( 'family-'+ String( number ).padStart( 2, '0' ), 'Family '+ String( number ).padStart( 2, '0' ) ) );
 
 	w.show();
@@ -693,7 +721,7 @@ function world( options ) {
 	check( 'H. the title of a half stands outside its region, and so do the button that loads, the search, the category, the count and the pager: only the cards and the rows scroll',
 		halves.every( function( half ) { return inside( regions[ halves.indexOf( half ) ], heading( half ) ) === false } )
 		&& [ w.doc.getElementById('design-fonts-load'), w.doc.getElementById('design-fonts-search'), w.byTag( halves[1], 'select' )[0], w.byClass( halves[1], 'design-fonts-pager' )[0], w.byClass( halves[1], 'design-fonts-tools' )[0] ].every( function( node ) { return node !== undefined && node !== null && inside( regions[1], node ) === false && inside( halves[1], node ) === true } )
-		&& w.byClass( regions[0], 'design-fonts-card' ).length === 2 && w.byClass( regions[1], 'design-fonts-row' ).length === 12 && w.byClass( regions[0], 'design-fonts-row' ).length === 0 );
+		&& w.byClass( regions[0], 'design-fonts-card' ).length === 2 && w.byClass( regions[1], 'design-fonts-row' ).length === 24 && w.byClass( regions[0], 'design-fonts-row' ).length === 0 );
 
 	// A list that is drawn once more - an install - stays where it was scrolled to; a page or a search starts at the top
 	regions[0].scrollTop = 120;
@@ -745,8 +773,8 @@ function world( options ) {
 
 	const w = pictured();
 
-	check( 'I. a list that says its names have pictures asks for those of the page that is shown when the list is drawn: one request design/fonts-previews with the twelve slugs of the page in the order they stand, and nothing else',
-		w.requests.length === 1 && w.requests[0].action === 'design/fonts-previews' && payload( w ) === JSON.stringify( { slugs : page( 1, 12 ) } ) && w.slugs().join() === page( 1, 12 ).join() );
+	check( 'I. a list that says its names have pictures asks for those of the page that is shown when the list is drawn: the page holds twenty-four, the server draws twelve to a question, so two requests design/fonts-previews - the first twelve slugs in the order they stand, then the next twelve - and nothing else',
+		w.requests.length === 2 && w.requests.every( function( one ) { return one.action === 'design/fonts-previews' } ) && payload( w, 0 ) === JSON.stringify( { slugs : page( 1, 12 ) } ) && payload( w, 1 ) === JSON.stringify( { slugs : page( 13, 24 ) } ) && w.slugs().join() === page( 1, 24 ).join() );
 	check( 'I. until the answer is here the rows are as they were: no picture, and the name is the first thing of the text of the row, in its <strong>', w.svgs().length === 0 && w.row( slugOf(1) ).children[0].children[0].tagName === 'STRONG' );
 
 	// The icons of the workbench are svg as well: what is noted is what the answer makes
@@ -767,33 +795,33 @@ function world( options ) {
 	check( 'I. its size is the stylesheet\'s alone: no style is written on the svg nor on its path, and the name stays text in the row',
 		one.attributes.style === undefined && Object.keys( one.style ).join() === 'setProperty' && one.children[0].attributes.style === undefined && Object.keys( one.children[0].style ).join() === 'setProperty' && w.text( w.row( slugOf(1) ) ).indexOf( 'Family 01' ) !== -1 );
 
+	// the second question of the page is answered for the families of its own twelve
+	w.answer( 200, { previews : { [slugOf(13)] : SHAPE() } } );
+	check( 'I. the answer to the second question is put in the rows of its twelve', w.svgs( slugOf(13) ).length === 1 && w.svgs().length === 3 && w.requests.length === 0 );
+
 	// a page and back: a family is asked for once
 	w.press('page/next');
-	check( 'I. the next page asks for its own twelve and no family that was asked for, and its rows are as the first were: no picture until the answer', w.previewRequests().length === 1 && payload( w ) === JSON.stringify( { slugs : page( 13, 24 ) } ) && w.svgs().length === 0 );
-	w.answer( 200, { previews : { [slugOf(13)] : SHAPE() } } );
-	check( 'I. ...and its answer is put in its rows', w.svgs( slugOf(13) ).length === 1 && w.svgs().length === 1 );
+	check( 'I. the next page asks for the six that are left and for no family that was asked for, and its rows are as the first were: no picture until the answer', w.previewRequests().length === 1 && payload( w ) === JSON.stringify( { slugs : page( 25, 30 ) } ) && w.svgs().length === 0 );
+	w.answer( 200, { previews : { [slugOf(25)] : SHAPE() } } );
+	check( 'I. ...and its answer is put in its rows', w.svgs( slugOf(25) ).length === 1 && w.svgs().length === 1 );
 
 	w.press('page/previous');
 	check( 'I. back on the first page its pictures stand at once and nothing is asked: what was answered is kept, and a family that has none is not asked for a second time - a family is asked for once, whatever the answer was',
-		w.requests.length === 0 && w.svgs( slugOf(1) ).length === 1 && w.svgs( slugOf(3) ).length === 1 && w.svgs( slugOf(2) ).length === 0 && w.svgs().length === 2 );
-
-	w.press('page/next');
-	w.press('page/next');
-	check( 'I. the last page asks for the six that are left, and passing the page between asked nothing', w.previewRequests().length === 1 && payload( w ) === JSON.stringify( { slugs : page( 25, 30 ) } ) );
-	w.answer( 200, { previews : {} } );
+		w.requests.length === 0 && w.svgs( slugOf(1) ).length === 1 && w.svgs( slugOf(3) ).length === 1 && w.svgs( slugOf(2) ).length === 0 && w.svgs().length === 3 );
 
 	// a search asks for what it stands up and was not asked for
 	w.type('family-1');
 	check( 'I. a search that stands up families that were asked for asks nothing, and shows the pictures that were answered', w.requests.length === 0 && w.slugs().length === 10 && w.svgs( slugOf(13) ).length === 1 );
 	w.type('');
-	check( 'I. a search that is emptied shows the first page from what was kept, with no request', w.requests.length === 0 && w.slugs().join() === page( 1, 12 ).join() && w.svgs().length === 2 );
+	check( 'I. a search that is emptied shows the first page from what was kept, with no request', w.requests.length === 0 && w.slugs().join() === page( 1, 24 ).join() && w.svgs().length === 3 );
 
 	// a search that stands up families that were not asked for asks for those alone
 	const found = pictured();
 
 	found.answer( 200, { previews : {} } );
+	found.answer( 200, { previews : {} } );
 	found.type('family-2');
-	check( 'I. a search asks for the families it stands up that were not asked for - the ten of the twenties, in the order they stand', found.previewRequests().length === 1 && payload( found ) === JSON.stringify( { slugs : page( 20, 29 ) } ) );
+	check( 'I. a search asks for the families it stands up that were not asked for - the five of the twenties that the first page did not hold, in the order they stand', found.previewRequests().length === 1 && payload( found ) === JSON.stringify( { slugs : page( 25, 29 ) } ) );
 	found.type('family-2');
 	check( 'I. ...and a key that changes nothing asks for nothing more', found.previewRequests().length === 1 );
 
@@ -801,10 +829,11 @@ function world( options ) {
 	const mixed = pictured();
 
 	mixed.answer( 200, { previews : { [slugOf(12)] : SHAPE() } } );
-	mixed.type('family-1');
-	check( 'I. a search that stands up families with a picture and families that were not asked for asks for the latter alone', mixed.previewRequests().length === 1 && payload( mixed ) === JSON.stringify( { slugs : page( 13, 19 ) } ) && mixed.svgs( slugOf(12) ).length === 1 );
-	mixed.answer( 200, { previews : { [slugOf(14)] : SHAPE() } } );
-	check( 'I. ...and the answer that comes adds the picture of the family it brings and leaves the one a row has as it is: one picture in a row, never two', mixed.svgs( slugOf(14) ).length === 1 && mixed.svgs( slugOf(12) ).length === 1 && mixed.svgs().length === 2 );
+	mixed.answer( 200, { previews : {} } );
+	mixed.type('2');
+	check( 'I. a search that stands up families with a picture and families that were not asked for asks for the latter alone', mixed.previewRequests().length === 1 && payload( mixed ) === JSON.stringify( { slugs : page( 25, 29 ) } ) && mixed.svgs( slugOf(12) ).length === 1 );
+	mixed.answer( 200, { previews : { [slugOf(26)] : SHAPE() } } );
+	check( 'I. ...and the answer that comes adds the picture of the family it brings and leaves the one a row has as it is: one picture in a row, never two', mixed.svgs( slugOf(26) ).length === 1 && mixed.svgs( slugOf(12) ).length === 1 && mixed.svgs().length === 2 );
 
 	// a list that has no pictures asks for none, whatever is done with it
 	const none = pictured( { previews : false } );
@@ -817,11 +846,12 @@ function world( options ) {
 
 	silent.show();
 	silent.answer( 200, view( { available : { fetched : 1794816000, stale : false, families : families } } ) );
-	check( 'I. a list that says nothing of pictures asks for none either', silent.requests.length === 0 && silent.byClass( silent.box(), 'design-fonts-row' ).length === 12 );
+	check( 'I. a list that says nothing of pictures asks for none either', silent.requests.length === 0 && silent.byClass( silent.box(), 'design-fonts-row' ).length === 24 );
 
 	// an answer that is no answer: the names stay as they are, nothing is said, and the same families are not asked for a second time
 	const failed = pictured();
 
+	failed.answer( 500, { error : 'a failure', code : 'design_fonts_unknown', params : [], field : '' } );
 	failed.answer( 500, { error : 'a failure', code : 'design_fonts_unknown', params : [], field : '' } );
 	check( 'I. a request that fails leaves the names as they are and says nothing: no picture, no line on the screen, no mark on a row', failed.svgs().length === 0 && failed.said() === '' && failed.byClass( failed.box(), 'nino-admin-error' ).length === 0 );
 	failed.press('page/next');
@@ -837,14 +867,16 @@ function world( options ) {
 	const empty = pictured();
 
 	empty.answer( 200, { previews : [] } );
+	empty.answer( 200, { previews : {} } );
 	check( 'I. an empty answer, as a list or an object, draws nothing and is no failure', empty.svgs().length === 0 && empty.requests.length === 0 && empty.said() === '' );
 
 	// a late answer: the rows that stand when it comes, and no others
 	const late = pictured();
 	const first = late.requests.shift();
 
+	late.requests.shift();
 	late.press('page/next');
-	first.callback( { status : 200, responseJSON : { previews : { [slugOf(1)] : SHAPE(), [slugOf(13)] : SHAPE() } } } );
+	first.callback( { status : 200, responseJSON : { previews : { [slugOf(1)] : SHAPE(), [slugOf(25)] : SHAPE() } } } );
 	check( 'I. an answer that comes when the page was turned draws into no row of the page that stands - what it brings for the first page, and what it brings for a family it was not asked for, are in no row of the second - and the question of the second page is still out', late.svgs().length === 0 && late.previewRequests().length === 1 );
 	late.requests.shift();
 	late.press('page/previous');
@@ -854,9 +886,10 @@ function world( options ) {
 	const redrawn = pictured();
 	const out = redrawn.requests.shift();
 
+	redrawn.requests.shift();
 	redrawn.tab.showCurrent();
 	redrawn.answer( 200, listed() );
-	check( 'I. the tab shown once more while the question is out draws the list over and asks nothing for the families that were asked for', redrawn.requests.length === 0 && redrawn.byClass( redrawn.box(), 'design-fonts-row' ).length === 12 );
+	check( 'I. the tab shown once more while the question is out draws the list over and asks nothing for the families that were asked for', redrawn.requests.length === 0 && redrawn.byClass( redrawn.box(), 'design-fonts-row' ).length === 24 );
 	out.callback( { status : 200, responseJSON : { previews : { [slugOf(2)] : SHAPE() } } } );
 	check( 'I. ...and the answer that comes after puts its picture in the row of the screen that stands, and not in the one that was drawn over', redrawn.svgs( slugOf(2) ).length === 1 && redrawn.svgs().length === 1 );
 
@@ -864,9 +897,11 @@ function world( options ) {
 	const reload = pictured();
 	const before = reload.requests.shift();
 
+	reload.requests.shift();
+
 	fire( reload.doc.getElementById('design-fonts-load'), 'click' );
 	reload.answer( 200, Object.assign( { loaded : 30 }, listed( { fetched : 1794816999 } ) ) );
-	check( 'I. a list that is loaded once more is a new list: the families of its page are asked for anew', reload.previewRequests().length === 1 && payload( reload ) === JSON.stringify( { slugs : page( 1, 12 ) } ) );
+	check( 'I. a list that is loaded once more is a new list: the families of its page are asked for anew', reload.previewRequests().length === 2 && payload( reload, 0 ) === JSON.stringify( { slugs : page( 1, 12 ) } ) && payload( reload, 1 ) === JSON.stringify( { slugs : page( 13, 24 ) } ) );
 	before.callback( { status : 200, responseJSON : { previews : { [slugOf(1)] : SHAPE( { path : 'M9 9Z' } ) } } } );
 	check( 'I. ...and the answer to the question that was asked of the list before it is thrown away: no picture of it in a row', reload.svgs().length === 0 );
 	reload.answer( 200, { previews : { [slugOf(1)] : SHAPE( { path : 'M1 1Z' } ) } } );

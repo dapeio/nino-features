@@ -153,21 +153,32 @@
 	overflow-wrap: anywhere;
 }
 
-#design-fonts-list .design-fonts-bar {
-	align-items: center;
-	margin-bottom: var(--nino-admin-space-3);
-}
-
-#design-fonts-list .design-fonts-tools {
+/* The title of the half of the repository and, at its right, the button that loads the list with the word of when it was loaded: where the two do not fit in one
+   line the button and the word stand under the title, at the left, and nothing covers anything */
+#design-fonts-list .design-fonts-head {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--nino-admin-space-3) var(--nino-admin-space-6);
-	align-items: end;
-	margin: var(--nino-admin-space-3) 0;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--nino-admin-space-2) var(--nino-admin-space-5);
+	margin: 0 0 var(--nino-admin-space-3);
 }
 
-#design-fonts-list .design-fonts-tools .nino-admin-field {
-	min-width: min(100%, 14rem);
+#design-fonts-list .design-fonts-head > h3 {
+	margin: 0;
+	min-width: 0;
+}
+
+#design-fonts-list .design-fonts-bar {
+	align-items: center;
+	min-width: 0;
+	margin: 0;
+}
+
+/* The category and the search in the one bar of the design system, whose own styles lay the select left of the search and stack the two under 30 rem; only
+   the room around it is the tab's */
+#design-fonts-list .design-fonts-tools {
+	margin: var(--nino-admin-space-3) 0;
 }
 
 /* The families of the list: a row each between hairlines, the words on the left and the button at the right edge, under one another where there is no room for both */
@@ -211,12 +222,26 @@
 	overflow: visible;
 }
 
+/* The line under the list: the count of the families at the left, the buttons of the pager and the page at the right - the count stands alone where there is one page */
 #design-fonts-list .design-fonts-pager {
 	display: flex;
 	margin-top: var(--nino-admin-space-3);
 	flex-wrap: wrap;
 	align-items: center;
+	justify-content: space-between;
 	gap: var(--nino-admin-space-3);
+}
+
+#design-fonts-list .design-fonts-pager > p {
+	margin: 0;
+}
+
+#design-fonts-list .design-fonts-pager-steps {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--nino-admin-space-3);
+	margin-left: auto;
 }
 
 #design-fonts-list .design-fonts-link {

@@ -34,7 +34,10 @@
 	const MOUNT = 'design-fonts-list';
 
 	// How many families a page of the list shows
-	const PAGE = 12;
+	const PAGE = 24;
+
+	// How many names the server draws in one question (Repository::MAX_PREVIEW_SLUGS): a page of the list is asked for in as many questions as it takes
+	const PREVIEWS = 12;
 
 	// The namespace of an svg element, which createElementNS() needs and a page of html does not know
 	const SVG = 'http://www.w3.org/2000/svg';
@@ -735,34 +738,41 @@
 		const lists = F.lists;
 
 		slugs.forEach( function( slug ) { F.previews[slug] = null } );
-		call( 'fonts-previews', { slugs : slugs }, function( status, response ) {
 
-			// Another list while the question was out: its answer is of no use. A failure leaves the names as they are
-			if( lists !== F.lists || status !== 200 || response === null || typeof response.previews !== 'object' || response.previews === null )
-				return;
+		// The server answers for the first PREVIEWS slugs of a question and for no others: a page of more is asked for in questions of that size, in the order it stands
+		for( let from = 0; from < slugs.length; from += PREVIEWS ) {
 
-			Object.keys( response.previews ).forEach( function( slug ) {
+			const asked = slugs.slice( from, from + PREVIEWS );
 
-				const shape = response.previews[slug];
+			call( 'fonts-previews', { slugs : asked }, function( status, response ) {
 
-				if( slugs.indexOf( slug ) !== -1 && typeof shape === 'object' && shape !== null )
-					F.previews[slug] = shape;
+				// Another list while the question was out: its answer is of no use. A failure leaves the names as they are
+				if( lists !== F.lists || status !== 200 || response === null || typeof response.previews !== 'object' || response.previews === null )
+					return;
+
+				Object.keys( response.previews ).forEach( function( slug ) {
+
+					const shape = response.previews[slug];
+
+					if( asked.indexOf( slug ) !== -1 && typeof shape === 'object' && shape !== null )
+						F.previews[slug] = shape;
+				} );
+
+				// The rows that stand when the answer comes - the screen may have been drawn once more, or the page turned - and no other
+				const mount = dc.getElementById( MOUNT );
+
+				if( mount === null )
+					return;
+
+				Array.prototype.forEach.call( mount.querySelectorAll('.design-fonts-row'), function( row ) {
+
+					const entry = F.data.available === null ? undefined : F.data.available.families.find( function( one ) { return one.slug === row.dataset.slug } );
+
+					if( entry !== undefined )
+						picture( row, entry );
+				} );
 			} );
-
-			// The rows that stand when the answer comes - the screen may have been drawn once more, or the page turned - and no other
-			const mount = dc.getElementById( MOUNT );
-
-			if( mount === null )
-				return;
-
-			Array.prototype.forEach.call( mount.querySelectorAll('.design-fonts-row'), function( row ) {
-
-				const entry = F.data.available === null ? undefined : F.data.available.families.find( function( one ) { return one.slug === row.dataset.slug } );
-
-				if( entry !== undefined )
-					picture( row, entry );
-			} );
-		} );
+		}
 	};
 
 	/**
@@ -819,8 +829,8 @@
 	 *	The search, the category and the page of the list of families, and the pager - drawn once more in place, so that what is typed keeps its focus
 	 *
 	 *	@param		{Element}		list				Where the rows stand
-	 *	@param		{Element}		pager				Where the pager stands
-	 *	@param		{Element}		count				The line that says how many match
+	 *	@param		{Element}		pager				Where the buttons of the pager stand, at the right of the line that holds the count
+	 *	@param		{Element}		count				The line that says how many match, at the left of the buttons
 	 *
 	 *	@return		{void}
 	 */
@@ -883,9 +893,13 @@
 		const title = el( 'h3', '', word('available/title') );
 		const repository = F.data.repository;
 
+		// The title and, at its right, what loads the list and says when it was loaded: one line that wraps under the title where there is no room
+		const head = el( 'div', 'design-fonts-head' );
+
 		title.id = 'design-fonts-available-title';
 		title.tabIndex = -1;
-		half.appendChild( title );
+		head.appendChild( title );
+		half.appendChild( head );
 
 		if( repository.state !== 'ready' ) {
 
@@ -912,7 +926,7 @@
 
 		button.setAttribute( 'aria-describedby', help.sentenceId );
 		bar.appendChild( el( 'span', 'nino-admin-hint', available === null ? word('available/unloaded') : word( 'available/loaded', new Date( available.fetched * 1000 ).toLocaleString( lang() === '' ? undefined : lang(), { dateStyle : 'medium', timeStyle : 'short' } ) ) ) );
-		half.appendChild( bar );
+		head.appendChild( bar );
 
 		if( available === null )
 			return half;
@@ -920,20 +934,24 @@
 		if( available.stale === true )
 			half.appendChild( Nino.adminUi.notice( word('available/stale') ) );
 
-		const tools = el( 'div', 'design-fonts-tools' );
-		const search = Nino.adminUi.textField( { label : word('available/search'), type : 'search', value : F.query, id : 'design-fonts-search', autocomplete : 'off', maxLength : 60, onInput : function( value ) { F.query = value; F.page = 0; rows( list, pager, count ) } } );
-		const select = Nino.adminUi.selectField( { label : word('available/category'), value : F.category, options : [ { value : 'all', label : word('category/all') } ].concat( CATEGORIES.map( function( category ) { return { value : category, label : word( 'category/'+ category ) } } ) ), onChange : function( value ) { F.category = value; F.page = 0; rows( list, pager, count ) } } );
+		// The category and the search in one bar, the category left of the search: no visible labels, each named for a screen reader by its label. The bar only draws
+		const tools = Nino.adminUi.filterBar( {
+			className	: 'design-fonts-tools',
+			filter		: { label : word('available/category'), value : F.category, options : [ { value : 'all', label : word('category/all') } ].concat( CATEGORIES.map( function( category ) { return { value : category, label : word( 'category/'+ category ) } } ) ), onChange : function( value ) { F.category = value; F.page = 0; rows( list, pager, count ) } },
+			search		: { label : word('available/search'), value : F.query, id : 'design-fonts-search', onInput : function( value ) { F.query = value; F.page = 0; rows( list, pager, count ) } },
+		} );
 		const count = el( 'p', 'nino-admin-hint' );
 		const list = el( 'ul', 'design-fonts-rows' );
-		const pager = el( 'div', 'design-fonts-pager' );
+		const foot = el( 'div', 'design-fonts-pager' );
+		const pager = el( 'div', 'design-fonts-pager-steps' );
 
+		tools.input.maxLength = 60;
 		count.setAttribute( 'role', 'status' );
-		tools.appendChild( search );
-		tools.appendChild( select );
-		half.appendChild( tools );
-		half.appendChild( count );
+		foot.appendChild( count );
+		foot.appendChild( pager );
+		half.appendChild( tools.el );
 		half.appendChild( scroller( 'available', list, word('available/title') ) );
-		half.appendChild( pager );
+		half.appendChild( foot );
 		rows( list, pager, count );
 
 		return half;
