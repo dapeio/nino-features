@@ -9,6 +9,8 @@ declare(strict_types=1);
  *														A. the pieces: the actions, the files of the panel, the two settings, the limits, the words, what no file does
  *														B. the settings and the state of the repository: off, internal, a key that is none - and a view that asks nobody
  *														C. the list: the signature, what is fetched and how, what is refused as a whole, what is kept and for how long
+ *														C2. the pictures of the names: the bundle the list names, what is asked of it and what is believed, an entry that is not right
+ *														   and the answer for a page of the list
  *														D. an install: what lands in public/fonts/, what the brand and the stylesheet make of it, an update
  *														E. an install that is refused: the archive, its files, its names, its host, a folder that is somebody else's,
  *														   two at a time - and that nothing of it is left
@@ -39,6 +41,7 @@ $sandboxes	= [];
 $numbers		= [];
 
 const FONTS_LIST = 'https://fonts.example.test/webfonts.json';
+const FONTS_PREVIEWS = 'https://fonts.example.test/previews.json';
 
 /**
  *	A site as a sandbox of its own, booted the way \Nino\init() does it: Assets and the feature, the bundle of the stylesheet, and the
@@ -179,7 +182,7 @@ function fontsDigest( string $dir ): string {
 
 /**
  *	What an install or a delete left of its work: a folder of public/fonts/ whose name begins with a dot, and anything below data/ but the list
- *	that is kept and the lock. Nothing, where every one cleaned up after itself
+ *	that is kept, its bundle of pictures and the lock. Nothing, where every one cleaned up after itself
  *
  *	@param		array 		&$appData			(reference) A site
  *
@@ -195,7 +198,7 @@ function fontsWork( array &$appData ): array {
 		if( in_array( $name, [ '.', '..' ], true ) === false && str_starts_with( (string) $name, '.' ) === true )
 			$left[] = 'public/fonts/'. $name;
 
-	foreach( array_diff( is_dir( $data ) === true ? (array) scandir( $data ) : [], [ '.', '..', 'list.json', 'install.lock' ] ) as $name )
+	foreach( array_diff( is_dir( $data ) === true ? (array) scandir( $data ) : [], [ '.', '..', 'list.json', 'previews.json', 'install.lock' ] ) as $name )
 		$left[] = 'data/'. $name;
 
 	return $left;
@@ -227,8 +230,8 @@ $site = fontsSite();
 ninoUser( $site, 'designer@example.com' );
 
 $actions = array_keys( Typefaces::actions() );
-check( 'A. the fonts have five actions of their own beside the three of the panel, each is one the workbench dispatches and each is a method of Typefaces',
-	$actions === [ 'design/fonts', 'design/fonts-load', 'design/fonts-install', 'design/fonts-remove', 'design/fonts-license' ] && array_keys( \Nino\Modules\Design\Admin::actions() ) === [ 'design/open', 'design/save', 'design/preview' ]
+check( 'A. the fonts have six actions of their own beside the three of the panel, each is one the workbench dispatches and each is a method of Typefaces',
+	$actions === [ 'design/fonts', 'design/fonts-load', 'design/fonts-previews', 'design/fonts-install', 'design/fonts-remove', 'design/fonts-license' ] && array_keys( \Nino\Modules\Design\Admin::actions() ) === [ 'design/open', 'design/save', 'design/preview' ]
 	&& array_diff( $actions, array_keys( \Nino\Admin\Admin::actions( $site ) ) ) === [] && array_filter( Typefaces::actions(), static fn( array $target ): bool => is_callable( $target ) === false ) === [] );
 
 $panels = \Nino\Admin\Admin::panels( $site );
@@ -244,9 +247,9 @@ $sheet = (string) file_get_contents( $featureDir. '/assets/admin-fonts.css' );
 check( 'A. the tab names two files, its script and its stylesheet, both files of the feature, and the panel names its own two',
 	count( $assets ) === 2 && str_ends_with( $assets[0], '/features/Design/assets/admin-fonts.js' ) === true && str_ends_with( $assets[1], '/features/Design/assets/admin-fonts.css' ) === true && $script !== '' && $sheet !== '' && count( \Nino\Modules\Design\Admin::assets() ) === 2
 	&& $tabs['design-fonts']['assets'] === $assets && str_contains( $script, "const MOUNT = 'design-fonts-list';" ) === true && str_contains( $script, "wn.Nino.admin['design-fonts'] = {" ) === true );
-check( 'A. the script of the tab keeps to the CSP of the workbench: nothing is built from a string, nothing is written as markup, no style attribute is written and the one property of a style that is set is the family of a title - and it makes no request of its own, to no address',
+check( 'A. the script of the tab keeps to the CSP of the workbench: nothing is built from a string, nothing is written as markup, no style attribute is written and the one property of a style that is set is the family of a title - and it makes no request of its own, and no address stands in it but the namespace of svg, which names no host to ask',
 	preg_match( '/\beval\s*\(|new\s+Function|setTimeout\s*\(\s*[\'"]|insertAdjacentHTML|document\.write|\.outerHTML\s*=/', $script ) === 0 && preg_match( '/innerHTML\s*=\s*[^\'\s]/', $script ) === 0 && preg_match( '/\.style\b(?!\.fontFamily\s*=)|setAttribute\(\s*[\'"]style/', $script ) === 0 && substr_count( $script, '.style.fontFamily' ) === 1
-	&& preg_match( '/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|https?:\/\/(?!github\.com\/dapeio)/', $script ) === 0 );
+	&& preg_match( '/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|https?:\/\/(?!github\.com\/dapeio|www\.w3\.org\/2000\/svg)/', $script ) === 0 );
 
 preg_match_all( '/^([^\s@}\/][^{]*)\{/m', $sheet, $rules );
 check( 'A. the stylesheet of the tab is scoped to its mount: every one of its '. count( $rules[1] ). ' rules begins with the id of the mount, and it loads nothing',
@@ -258,6 +261,12 @@ check( 'A. the stylesheet of the tab puts the two halves in two columns from 46 
 	preg_match( '/@container\s+design-fonts\s+\(min-width:\s*46rem\)\s*\{[^@]*grid-template-columns:\s*repeat\(\s*2\b/', $sheet ) === 1 && count( $declared[1] ) > 20
 	&& array_filter( $declared[1], static fn( string $value ): bool => preg_match( '/^(?:0|auto|var\(--(?:nino-admin|editor)-[a-z0-9-]+\))(?: (?:0|auto|var\(--(?:nino-admin|editor)-[a-z0-9-]+\)))*$/D', trim( $value ) ) !== 1 ) === [] );
 
+// the picture of a name: its size is the stylesheet's alone, and the class is the one the script gives the svg it builds
+preg_match( '/^#design-fonts-list \.design-fonts-preview\s*\{([^}]*)\}/m', $sheet, $picture );
+$declarations = array_map( 'trim', array_filter( explode( ';', $picture[1] ?? '' ), static fn( string $line ): bool => trim( $line ) !== '' ) );
+check( 'A. the stylesheet sizes the picture of a name by its class and by nothing else: a height of 1.75rem, the width its outline gives it and no more than the row, the colour of the text, and room for an outline that reaches out of its box - and the script gives its svg that class',
+	$declarations === [ 'height: 1.75rem', 'width: auto', 'max-width: 100%', 'fill: currentColor', 'overflow: visible' ] && str_contains( $script, "'design-fonts-preview'" ) === true );
+
 $manifest = \Nino\Features::get( $site, 'design' );
 $settings = ( require $featureDir. '/feature.php' )['settings'];
 check( 'A. the manifest declares the two settings of the repository and no other: an address, whose default is the list of the feature, and a text for the key, empty by default - both with a label and a hint in two languages',
@@ -266,14 +275,16 @@ check( 'A. the manifest declares the two settings of the repository and no other
 	&& array_keys( $settings['fontsUrl']['label'] ) === [ 'en_US', 'de_DE' ] && array_keys( $settings['fontsUrl']['hint'] ) === [ 'en_US', 'de_DE' ] && array_keys( $settings['fontsKey']['label'] ) === [ 'en_US', 'de_DE' ] && array_keys( $settings['fontsKey']['hint'] ) === [ 'en_US', 'de_DE' ] );
 
 $constant = static fn( string $class, string $name ): mixed => ( new ReflectionClassConstant( $class, $name ) )->getValue();
-check( 'A. the limits are what they are written as: a list of a megabyte, a signature of 4096 bytes, an archive of ten megabytes, a file of four, a family of sixteen, twelve faces, two thousand families, fifteen and sixty seconds, a day, an hour for what a killed request left',
+check( 'A. the limits are what they are written as: a list of a megabyte, a signature of 4096 bytes, an archive of ten megabytes, a file of four, a family of sixteen, twelve faces, two thousand families, fifteen and sixty seconds, a day, an hour for what a killed request left - and for the pictures of the names a bundle of four megabytes, an outline of 32 KB made of the commands of a font tool, numbers to 100000 and twelve names to an answer',
 	$constant( Repository::class, 'MAX_LIST_BYTES' ) === 1048576 && $constant( Repository::class, 'MAX_SIGNATURE_BYTES' ) === 4096 && $constant( Repository::class, 'MAX_ARCHIVE_BYTES' ) === 10485760 && $constant( Repository::class, 'MAX_FILE_BYTES' ) === 4194304
 	&& $constant( Repository::class, 'MAX_FAMILY_BYTES' ) === 16777216 && $constant( Repository::class, 'MAX_FACES' ) === 12 && $constant( Repository::class, 'MAX_FAMILIES' ) === 2000 && $constant( Repository::class, 'TIMEOUT_LIST' ) === 15
-	&& $constant( Repository::class, 'TIMEOUT_ARCHIVE' ) === 60 && $constant( Repository::class, 'FRESH' ) === 86400 && $constant( Repository::class, 'FORMAT' ) === 1 && $constant( Typefaces::class, 'MAX_LICENSE_BYTES' ) === 65536 && $constant( Typefaces::class, 'WORK_AGE' ) === 3600 );
+	&& $constant( Repository::class, 'TIMEOUT_ARCHIVE' ) === 60 && $constant( Repository::class, 'FRESH' ) === 86400 && $constant( Repository::class, 'FORMAT' ) === 1 && $constant( Typefaces::class, 'MAX_LICENSE_BYTES' ) === 65536 && $constant( Typefaces::class, 'WORK_AGE' ) === 3600
+	&& $constant( Repository::class, 'MAX_PREVIEWS_BYTES' ) === 4194304 && $constant( Repository::class, 'MAX_PREVIEW_PATH' ) === 32768 && $constant( Repository::class, 'MAX_PREVIEW_UNITS' ) === 100000 && $constant( Repository::class, 'MAX_PREVIEW_SLUGS' ) === 12
+	&& $constant( Repository::class, 'PREVIEW_PATH' ) === '/^[MLHVCQZ0-9 .-]{1,32768}$/D' && $constant( Repository::class, 'PREVIEWS_FORMAT' ) === 1 );
 check( 'A. what the repository takes for a name the brand can use is what the brand takes: the pattern of a family, the length of a folder and the number of faces are those of Brand',
 	$constant( Repository::class, 'BRAND_FAMILY' ) === $constant( Brand::class, 'FAMILY' ) && $constant( Repository::class, 'BRAND_SLUG_LENGTH' ) === $constant( Brand::class, 'SLUG_LENGTH' ) && $constant( Repository::class, 'MAX_FACES' ) === $constant( Brand::class, 'FACES' ) );
-check( 'A. the key of the feature is a public key that openssl reads, of the curve the scheme signs with; the list and the lock are below data/ in a folder whose name begins with a dot, the work of an install is a folder of public/fonts/ whose name begins with one, and the licence of a family is a file with the ending of a text',
-	is_array( $details = openssl_pkey_get_details( openssl_pkey_get_public( Repository::PUBLIC_KEY ) ) ) === true && ( $details['ec']['curve_name'] ?? '' ) === 'prime256v1' && Typefaces::WORK === '.work-' && Repository::CACHE === '/data/design/.fonts/list.json' && Typefaces::LOCK === '/data/design/.fonts/install.lock' && Typefaces::LICENSE === 'LICENSE.txt' );
+check( 'A. the key of the feature is a public key that openssl reads, of the curve the scheme signs with; the list, the bundle of the pictures and the lock are below data/ in a folder whose name begins with a dot, the work of an install is a folder of public/fonts/ whose name begins with one, and the licence of a family is a file with the ending of a text',
+	is_array( $details = openssl_pkey_get_details( openssl_pkey_get_public( Repository::PUBLIC_KEY ) ) ) === true && ( $details['ec']['curve_name'] ?? '' ) === 'prime256v1' && Typefaces::WORK === '.work-' && Repository::CACHE === '/data/design/.fonts/list.json' && Repository::PREVIEWS === '/data/design/.fonts/previews.json' && Typefaces::LOCK === '/data/design/.fonts/install.lock' && Typefaces::LICENSE === 'LICENSE.txt' );
 
 // what no file of the two classes does
 $sources = [];
@@ -283,7 +294,7 @@ foreach( [ 'Repository/Repository.php', 'Typefaces/Typefaces.php' ] as $file )
 
 $code = implode( "\n", $sources );
 check( 'A. the two classes ask the network through the client of the kernel and through nothing else, run no program, read no archive with a class that writes it to a disk, and name nothing that only one C library has',
-	substr_count( $code, '\\Nino\\Fetch::get(' ) === 3 && preg_match( '/\bcurl_|fsockopen|stream_socket|stream_context|allow_url|\bexec\s*\(|shell_exec|proc_open|passthru|popen\s*\(|\bsystem\s*\(|PharData|ZipArchive|\beval\s*\(|unserialize|\binclude\b|\brequire\b/', $code ) === 0
+	substr_count( $code, '\\Nino\\Fetch::get(' ) === 4 && preg_match( '/\bcurl_|fsockopen|stream_socket|stream_context|allow_url|\bexec\s*\(|shell_exec|proc_open|passthru|popen\s*\(|\bsystem\s*\(|PharData|ZipArchive|\beval\s*\(|unserialize|\binclude\b|\brequire\b/', $code ) === 0
 	&& preg_match( '/GLOB_'. 'BRACE|strptime|setlocale|TRANSLIT|\bglob\s*\(/', $code ) === 0 && preg_match( '/file_get_contents\(\s*[\'"]https?:/', $code ) === 0 );
 
 $words = [ 'en_US' => \Nino\Admin\Admin::textFills( $site, '/features/Design/text', 'en_US' ), 'de_DE' => \Nino\Admin\Admin::textFills( $site, '/features/Design/text', 'de_DE' ) ];
@@ -330,7 +341,7 @@ check( 'A. every failure the two classes name ('. count( $codes ). ') and every 
 
 check( 'A. the log names the three actions that change something and shows the slug as a slug, whatever was posted',
 	Typefaces::log( 'design/fonts-load', [] ) === 'Load Font List' && Typefaces::log( 'design/fonts-install', [ 'slug' => 'open-sans' ] ) === 'Install Font open-sans'
-	&& Typefaces::log( 'design/fonts-remove', [ 'slug' => "a\n<b>". str_repeat( 'x', 200 ) ] ) === 'Delete Font a??b?'. str_repeat( 'x', 55 ) && Typefaces::log( 'design/fonts', [] ) === '' && Typefaces::log( 'design/fonts-license', [] ) === '' );
+	&& Typefaces::log( 'design/fonts-remove', [ 'slug' => "a\n<b>". str_repeat( 'x', 200 ) ] ) === 'Delete Font a??b?'. str_repeat( 'x', 55 ) && Typefaces::log( 'design/fonts', [] ) === '' && Typefaces::log( 'design/fonts-license', [] ) === '' && Typefaces::log( 'design/fonts-previews', [ 'slugs' => [ 'open-sans' ] ] ) === '' );
 
 // ------------------------------------------------------------------------------------------------------------------------------------
 echo "\nB. The settings and the state of the repository\n";
@@ -552,6 +563,267 @@ foreach( [ 'a day and a second ago' => time() - 86401, 'an hour ahead' => time()
 
 check( 'C. a list that was fetched more than a day ago, or at a time that is still to come, is shown as old and nothing is installed from it, 409 and no request - it is loaded once more first',
 	array_unique( array_values( $ages ) ) === [ true ] && count( $asked ) === 0 && is_dir( $fontsOf( $site ) ) === false && fontsCall( $site, 'design/fonts-load' )[0] === 200 && fontsCall( $site, 'design/fonts' )[1]['available']['stale'] === false );
+
+// ------------------------------------------------------------------------------------------------------------------------------------
+echo "\nC2. The pictures of the names\n";
+
+$pv = fontsSite();
+ninoUser( $pv, 'designer@example.com' );
+
+$pvFile = \Nino\Filesystem::path( $pv, Repository::PREVIEWS );
+$pvKeys = [ 'slug', 'family', 'category', 'version', 'license', 'source', 'weights', 'styles', 'size', 'problem', 'installed', 'foreign' ];
+
+/** The pictures of the names of some slugs, as the page of the list asks for them: [ status, previews as the browser reads them ] */
+$pvAsk = static function( array $slugs ) use ( &$pv ): array {
+
+	[ $status, $body ] = fontsCall( $pv, 'design/fonts-previews', [ 'slugs' => $slugs ] );
+
+	return [ $status, json_decode( (string) json_encode( $body ), true ) ];
+};
+
+/** A load of what a repository serves: the answer, and what was asked of the network, in order */
+$pvLoad = static function( array $serves ) use ( &$pv ): array {
+
+	$asked = fontsServe( $pv, $serves );
+	[ $status, $body ] = fontsCall( $pv, 'design/fonts-load' );
+
+	return [ $status, $body, array_column( (array) $asked, 0 ), $asked ];
+};
+
+$outline = fontsPreview( 'Open Sans' );
+$other2 = fontsPreview( 'Fraunces', [ 'width' => 1800, 'path' => 'M10 0L20 -30.5Q40 -50 60 0Z' ] );
+$bundle = fontsBundle( [ 'open-sans' => $outline, 'fraunces' => $other2 ] );
+$served = fontsRepository( [ $open, $serif ], [ 'previews' => fontsBundled( $bundle ) ] ) + [ FONTS_PREVIEWS => $bundle ];
+$pictured = [ 'open-sans' => [ 'width' => 2136, 'ascent' => 969, 'descent' => 241, 'path' => 'M0 0H500V-700H0Z' ], 'fraunces' => [ 'width' => 1800, 'ascent' => 969, 'descent' => 241, 'path' => 'M10 0L20 -30.5Q40 -50 60 0Z' ] ];
+
+[ $status, $body, $urls, $asked ] = $pvLoad( $served );
+check( 'C2. a list that names a bundle of previews has it fetched after the list and its signature - three requests, the third to the address the list names, with the size the list gives plus one byte as its limit and to the addresses that were looked up - and its bytes are kept beside the list',
+	$status === 200 && $body['loaded'] === 2 && $urls === [ FONTS_LIST, FONTS_LIST. '.sig', FONTS_PREVIEWS ] && $asked[2][1] === [ 'timeout' => 15, 'maxBytes' => strlen( $bundle ) + 1, 'addresses' => [ '93.184.216.34' ] ]
+	&& \Nino\Filesystem::getFileContent( $pv, Repository::PREVIEWS, null ) === [ 'bundle' => $bundle ] && is_file( $pvFile ) === true );
+check( 'C2. the view says with one switch of the list that the names have pictures, and has no key of it in a family nor the address, the digest or a byte of the bundle',
+	$body['available']['previews'] === true && array_keys( $body['available']['families'][0] ) === $pvKeys && array_keys( $body['available'] ) === [ 'fetched', 'stale', 'previews', 'families' ] && fontsCall( $pv, 'design/fonts' )[1]['available']['previews'] === true
+	&& str_contains( json_encode( $body ), 'previews.json' ) === false && str_contains( json_encode( $body ), hash( 'sha256', $bundle ) ) === false && str_contains( json_encode( $body ), 'M0 0H500V' ) === false );
+
+[ $status, $got ] = $pvAsk( [ 'open-sans', 'fraunces' ] );
+check( 'C2. design/fonts-previews gives the pictures of the families that are asked for - the width, the ascent, the descent and the path of each, and not the text - and asks nobody: the bundle that was kept is read',
+	$status === 200 && $got === [ 'previews' => $pictured ] && array_keys( $got['previews']['open-sans'] ) === [ 'width', 'ascent', 'descent', 'path' ] && count( $asked ) === 3 && $pvAsk( [ 'fraunces' ] )[1] === [ 'previews' => [ 'fraunces' => $pictured['fraunces'] ] ] );
+
+$junk = [ '../open-sans', 7, null, [ 'open-sans' ], 'OPEN-SANS', "open-sans\0", '', 'inter' ];
+check( 'C2. what is asked for and is no slug of the list gives no picture - a slug the list does not name, however good its entry in the bundle, no slug at all, a slug twice is one - and a request with no slugs, with something else than a list or with none at all gives an empty answer, which is an object',
+	$pvAsk( $junk )[1] === [ 'previews' => [] ] && $pvAsk( [ 'open-sans', 'open-sans' ] )[1] === [ 'previews' => [ 'open-sans' => $pictured['open-sans'] ] ] && json_encode( fontsCall( $pv, 'design/fonts-previews', [ 'slugs' => $junk ] )[1] ) === '{"previews":{}}'
+	&& json_encode( fontsCall( $pv, 'design/fonts-previews', [] )[1] ) === '{"previews":{}}' && json_encode( fontsCall( $pv, 'design/fonts-previews', [ 'slugs' => 'open-sans' ] )[1] ) === '{"previews":{}}' );
+
+// a list without the key: the list holds and has no pictures
+$plain = fontsRepository( [ $open, $serif ] );
+$oldKept = (string) file_get_contents( $pvFile );
+[ $status, $body, $urls ] = $pvLoad( $plain );
+check( 'C2. a list without previews is the list as it always was: two requests, none to a bundle, the families are offered, the switch says there are no pictures, and the bundle of the list before it is gone - no picture of another list is shown',
+	$status === 200 && $body['loaded'] === 2 && $urls === [ FONTS_LIST, FONTS_LIST. '.sig' ] && $body['available']['previews'] === false && count( $body['available']['families'] ) === 2 && is_file( $pvFile ) === false && $pvAsk( [ 'open-sans', 'fraunces' ] )[1] === [ 'previews' => [] ] );
+
+// the old bundle put back by hand: the list names none, so it is not believed
+file_put_contents( $pvFile, $oldKept );
+check( 'C2. a bundle that is there while the list names none is not read: nothing is shown and the switch is off',
+	$pvAsk( [ 'open-sans' ] )[1] === [ 'previews' => [] ] && fontsCall( $pv, 'design/fonts' )[1]['available']['previews'] === false );
+
+// a list that names another bundle, which is not served: the one that was kept is gone, and if it is put back it does not hold against the list
+$bundle2 = fontsBundle( [ 'open-sans' => fontsPreview( 'Open Sans', [ 'path' => 'M5 5H9Z' ] ) ] );
+$lost = fontsRepository( [ $open, $serif ], [ 'previews' => fontsBundled( $bundle2 ) ] );
+file_put_contents( $pvFile, $oldKept );
+[ $status, $body, $urls ] = $pvLoad( $lost );
+check( 'C2. a bundle that cannot be fetched leaves the list whole and the bundle of the earlier list gone: three requests, 200, no picture',
+	$status === 200 && count( $body['available']['families'] ) === 2 && $urls === [ FONTS_LIST, FONTS_LIST. '.sig', FONTS_PREVIEWS ] && is_file( $pvFile ) === false && $body['available']['previews'] === false && $pvAsk( [ 'open-sans' ] )[1] === [ 'previews' => [] ] );
+file_put_contents( $pvFile, $oldKept );
+check( 'C2. the bundle of an earlier list put back by hand does not hold against the digest and the size of the list that is believed: nothing is shown',
+	$pvAsk( [ 'open-sans', 'fraunces' ] )[1] === [ 'previews' => [] ] && fontsCall( $pv, 'design/fonts' )[1]['available']['previews'] === false );
+
+// the bundle that holds, and then what a hand does to the file
+[ $status ] = $pvLoad( $served );
+$stored = \Nino\Filesystem::getFileContent( $pv, Repository::PREVIEWS, null );
+$altered = [
+	'a byte of its path changed'	=> [ 'bundle' => str_replace( 'M0 0H500V-700H0Z', 'M0 0H501V-700H0Z', $stored['bundle'] ) ],
+	'cut short'										=> [ 'bundle' => substr( $stored['bundle'], 0, -2 ). '}' ],
+	'no bytes'										=> [ 'bundle' => '' ],
+	'the bytes as a list'					=> [ 'bundle' => [ 1 ] ],
+	'no wrapper'									=> [ 'x' => $stored['bundle'] ],
+];
+$shown = [];
+
+foreach( $altered as $label => $content ) {
+	\Nino\Filesystem::putFileContent( $pv, Repository::PREVIEWS, $content );
+	$shown[$label] = $pvAsk( [ 'open-sans' ] )[1] === [ 'previews' => [] ] && fontsCall( $pv, 'design/fonts' )[1]['available']['previews'] === false;
+}
+
+file_put_contents( $pvFile, 'not json' );
+$shown['no json at all'] = $pvAsk( [ 'open-sans' ] )[1] === [ 'previews' => [] ];
+\Nino\Filesystem::putFileContent( $pv, Repository::PREVIEWS, $stored );
+check( 'C2. a bundle that was changed by a hand is not shown: it has to hold the length and the sha256 the signed list gives, whatever stands in the file - '. implode( ', ', array_keys( $shown ) ). ' - and put right it is shown',
+	$status === 200 && count( $shown ) === 6 && array_unique( array_values( $shown ) ) === [ true ] && $pvAsk( [ 'open-sans' ] )[1] === [ 'previews' => [ 'open-sans' => $pictured['open-sans'] ] ] );
+
+// what goes wrong with the bundle is never the list's: the list is offered, the answer is that of a load, and there is no sentence for it
+$wrong = [
+	'a wrong digest'							=> [ fontsBundled( $bundle, [ 'sha256' => str_repeat( 'a', 64 ) ] ), $bundle, 3, false ],
+	'a size too large'						=> [ fontsBundled( $bundle, [ 'size' => strlen( $bundle ) + 1 ] ), $bundle, 3, false ],
+	'a size too small'						=> [ fontsBundled( $bundle, [ 'size' => strlen( $bundle ) - 5 ] ), $bundle, 3, false ],
+	'bytes that are not it'				=> [ fontsBundled( $bundle ), str_replace( 'Open Sans', 'Open Sanz', $bundle ), 3, false ],
+	'a bundle that is not found'	=> [ fontsBundled( $bundle ), null, 3, false ],
+	'over the limit of the list'	=> [ fontsBundled( $bundle, [ 'size' => Repository::MAX_PREVIEWS_BYTES + 1 ] ), $bundle, 2, false ],
+	'no https'										=> [ fontsBundled( $bundle, [ 'url' => 'http://fonts.example.test/previews.json' ] ), $bundle, 2, false ],
+	'an address and no name'			=> [ fontsBundled( $bundle, [ 'url' => 'https://93.184.216.34/previews.json' ] ), $bundle, 2, false ],
+	'no json'											=> [ fontsBundled( 'not json' ), 'not json', 3, true ],
+	'another format'							=> [ fontsBundled( fontsBundle( [ 'open-sans' => $outline ], [ 'format' => 2 ] ) ), fontsBundle( [ 'open-sans' => $outline ], [ 'format' => 2 ] ), 3, true ],
+	'no previews in it'						=> [ fontsBundled( '{"format":1}' ), '{"format":1}', 3, true ],
+	'previews that are a string'	=> [ fontsBundled( '{"format":1,"previews":"x"}' ), '{"format":1,"previews":"x"}', 3, true ],
+];
+$kept = [];
+
+foreach( $wrong as $label => [ $field, $bytes, $requests, $written ] ) {
+
+	$serves = fontsRepository( [ $open, $serif ], [ 'previews' => $field ] ) + ( $bytes === null ? [] : [ $field['url'] => $bytes ] );
+	[ $status, $body, $urls ] = $pvLoad( $serves );
+	$kept[$label] = $status === 200 && $body['loaded'] === 2 && count( $urls ) === $requests && is_file( $pvFile ) === $written && array_column( $body['available']['families'], 'slug' ) === [ 'open-sans', 'fraunces' ] && $body['available']['previews'] === false && isset( $body['code'] ) === false
+		&& $pvAsk( [ 'open-sans', 'fraunces' ] )[1] === [ 'previews' => [] ] && fontsCall( $pv, 'design/fonts' )[1]['available']['previews'] === false;
+}
+
+check( 'C2. a bundle that does not hold - '. implode( ', ', array_keys( $wrong ) ). ' - leaves the list as a load answers it, with no picture and no sentence - and nothing is kept of a bundle that does not match the list, nor of one the list gives no address or size that can be asked for, where only bytes that are no bundle are kept, and not shown',
+	count( $kept ) === 12 && array_unique( array_values( $kept ) ) === [ true ] );
+
+// the host of the bundle is judged as the host of an archive is, with a lookup: a name that leads to the local network is not asked
+$internal = fontsBundled( $bundle, [ 'url' => 'https://previews.example.test/previews.json' ] );
+$pv['./nino/fetch/resolve'] = static fn( string $host ): array => $host === 'previews.example.test' ? [ '93.184.216.34', '10.0.0.8' ] : [ '93.184.216.34' ];
+[ $status, $body, $urls ] = $pvLoad( fontsRepository( [ $open, $serif ], [ 'previews' => $internal ] ) + [ $internal['url'] => $bundle ] );
+unset( $pv['./nino/fetch/resolve'] );
+check( 'C2. a bundle at a name that the lookup leads to an internal address is not asked for: two requests, the list is offered, no picture',
+	$status === 200 && $urls === [ FONTS_LIST, FONTS_LIST. '.sig' ] && $body['available']['previews'] === false && is_file( $pvFile ) === false && $pvAsk( [ 'open-sans' ] )[1] === [ 'previews' => [] ] );
+
+// what the list says of its bundle, by the reader itself: whatever is not right is null and never a reason to refuse the list
+$field = fontsBundled( $bundle );
+$says = [
+	'a string'				=> 'previews.json',
+	'a list'					=> [ FONTS_PREVIEWS, hash( 'sha256', $bundle ), 5 ],
+	'no url'					=> array_diff_key( $field, [ 'url' => 1 ] ),
+	'a url that is no string'	=> array_replace( $field, [ 'url' => 7 ] ),
+	'no digest'				=> array_diff_key( $field, [ 'sha256' => 1 ] ),
+	'a short digest'	=> array_replace( $field, [ 'sha256' => 'abc' ] ),
+	'a digest that is no hex'	=> array_replace( $field, [ 'sha256' => str_repeat( 'g', 64 ) ] ),
+	'a digest of 65'	=> array_replace( $field, [ 'sha256' => str_repeat( 'a', 65 ) ] ),
+	'no size'					=> array_diff_key( $field, [ 'size' => 1 ] ),
+	'a size of 0'			=> array_replace( $field, [ 'size' => 0 ] ),
+	'a size as a string'	=> array_replace( $field, [ 'size' => (string) $field['size'] ] ),
+	'a size with a fraction'	=> array_replace( $field, [ 'size' => 5.5 ] ),
+	'a size over the limit'	=> array_replace( $field, [ 'size' => Repository::MAX_PREVIEWS_BYTES + 1 ] ),
+	'an address with a user'	=> array_replace( $field, [ 'url' => 'https://user@fonts.example.test/previews.json' ] ),
+];
+$read = [];
+
+foreach( $says as $label => $value ) {
+
+	$parsed = Repository::parse( fontsList( [ $entry ], [ 'previews' => $value ] ) );
+	$read[$label] = is_array( $parsed ) === true && $parsed['previews'] === null && count( $parsed['families'] ) === 1;
+}
+
+$upper = Repository::parse( fontsList( [ $entry ], [ 'previews' => array_replace( $field, [ 'sha256' => strtoupper( $field['sha256'] ) ] ) ] ) );
+$edge = Repository::parse( fontsList( [ $entry ], [ 'previews' => array_replace( $field, [ 'size' => Repository::MAX_PREVIEWS_BYTES ] ) ] ) );
+check( 'C2. what a list says of its bundle that is not an https address, a digest of 64 hex characters and a size of 1 to four megabytes is no previews and no reason to refuse the list - '. implode( ', ', array_keys( $says ) ). ' - and one that is right is read, the digest in lower case, and is no key of a family',
+	count( $read ) === 14 && array_unique( array_values( $read ) ) === [ true ] && $upper['previews'] === $field && array_keys( $upper['families'][0] ) === array_keys( Repository::parse( fontsList( [ $entry ] ) )['families'][0] ) && $edge['previews']['size'] === 4194304
+	&& Repository::parse( fontsList( [ $entry ] ) )['previews'] === null );
+
+// an entry that is not right is left out alone
+$cases = [
+	'good'											=> [ [], true ],
+	'a descent of 0'						=> [ [ 'descent' => 0 ], true ],
+	'decimals in the path'			=> [ [ 'path' => 'M82.03125 -700.5Q10 20.25 30 40.5C1 2 3 4 5 6V-7H8L9 10Z' ], true ],
+	'the largest numbers'				=> [ [ 'width' => 100000, 'ascent' => 100000, 'descent' => 100000 ], true ],
+	'the smallest numbers'			=> [ [ 'width' => 1, 'ascent' => 1, 'descent' => 0 ], true ],
+	'a path of 32768 bytes'			=> [ [ 'path' => 'M'. str_repeat( '0 ', 16383 ). '0' ], true ],
+	'a width of 0'							=> [ [ 'width' => 0 ], false ],
+	'a width over 100000'				=> [ [ 'width' => 100001 ], false ],
+	'a width with a fraction'		=> [ [ 'width' => 2136.5 ], false ],
+	'a width that is a float'		=> [ [ 'width' => 2136.0 ], false ],
+	'a width as a string'				=> [ [ 'width' => '2136' ], false ],
+	'no width'									=> [ [ 'width' => null ], false ],
+	'an ascent of 0'						=> [ [ 'ascent' => 0 ], false ],
+	'an ascent over 100000'			=> [ [ 'ascent' => 100001 ], false ],
+	'an ascent as a string'			=> [ [ 'ascent' => '969' ], false ],
+	'a descent below 0'					=> [ [ 'descent' => -1 ], false ],
+	'a descent over 100000'			=> [ [ 'descent' => 100001 ], false ],
+	'a descent that is true'		=> [ [ 'descent' => true ], false ],
+	'an empty path'							=> [ [ 'path' => '' ], false ],
+	'a path of 32769 bytes'			=> [ [ 'path' => 'M'. str_repeat( '0 ', 16384 ) ], false ],
+	'a path in lower case'			=> [ [ 'path' => 'm0 0h500v-700h-500z' ], false ],
+	'a path with commas'				=> [ [ 'path' => 'M0,0L5,5Z' ], false ],
+	'a path with an exponent'		=> [ [ 'path' => 'M1e5 0Z' ], false ],
+	'a path with an arc'				=> [ [ 'path' => 'M0 0A5 5 0 0 1 9 9Z' ], false ],
+	'a path with a newline'			=> [ [ 'path' => "M0 0\nZ" ], false ],
+	'a path with a newline at its end'	=> [ [ 'path' => "M0 0Z\n" ], false ],
+	'a path that is markup'			=> [ [ 'path' => 'M0 0"/><script>' ], false ],
+	'a path that is a number'		=> [ [ 'path' => 5 ], false ],
+	'no path'										=> [ [ 'path' => null ], false ],
+	'a text that is another name'	=> [ [ 'text' => 'Case 00' ], false ],
+	'a text in another case'		=> [ [ 'text' => 'CASE 29' ], false ],
+	'no text'										=> [ [ 'text' => null ], false ],
+];
+$members = [];
+$entries = [];
+$expect = [];
+$number = 0;
+
+foreach( $cases as [ $change, $holds ] ) {
+
+	$number++;
+	$slug = 'case-'. str_pad( (string) $number, 2, '0', STR_PAD_LEFT );
+	$name = 'Case '. str_pad( (string) $number, 2, '0', STR_PAD_LEFT );
+	$entry = array_replace( fontsPreview( $name ), $change );
+
+	// A field that is null here is a field the entry does not have
+	foreach( $change as $key => $value )
+		if( $value === null )
+			unset( $entry[$key] );
+
+	$members[] = fontsFamily( $slug, $name, [ [ 400, 'normal' ] ] );
+	$entries[$slug] = $entry;
+
+	if( $holds === true )
+		$expect[$slug] = [ 'width' => $entry['width'], 'ascent' => $entry['ascent'], 'descent' => $entry['descent'], 'path' => $entry['path'] ];
+}
+
+// an entry that is no object, and one of a family the list does not name
+$members[] = fontsFamily( 'case-98', 'Case 98', [ [ 400, 'normal' ] ] );
+$members[] = fontsFamily( 'case-99', 'Case 99', [ [ 400, 'normal' ] ] );
+$entries['case-98'] = 'a string';
+$entries['case-99'] = [ 1, 2, 3 ];
+$entries['evil'] = fontsPreview( 'Evil' );
+
+$every = fontsBundle( $entries );
+[ $status ] = $pvLoad( fontsRepository( $members, [ 'previews' => fontsBundled( $every ) ] ) + [ FONTS_PREVIEWS => $every ] );
+$answers = [];
+
+foreach( array_chunk( array_keys( $entries ), 12 ) as $chunk )
+	$answers += $pvAsk( $chunk )[1]['previews'];
+
+$off = [];
+
+foreach( array_keys( $cases ) as $at => $label )
+	if( isset( $answers[ 'case-'. str_pad( (string) ( $at + 1 ), 2, '0', STR_PAD_LEFT ) ] ) !== $cases[$label][1] )
+		$off[] = $label;
+
+check( 'C2. an entry of the bundle that is not right is left out, alone, and the others come: '. implode( ', ', array_keys( $cases ) ). ', an entry that is no object, and an entry of a family the list does not name - the numbers are whole and in range, a descent of 0 and the dot of a decimal hold, the path is made of M L H V C Q Z, digits, dots, spaces and hyphens and is at most 32768 bytes, the text is the name of the family'. ( $off === [] ? '' : ' - NOT: '. implode( ', ', $off ) ),
+	$status === 200 && $off === [] && count( $cases ) === 32 && $answers === $expect && count( $expect ) === 6 && isset( $answers['evil'] ) === false );
+
+// at most twelve to an answer: the page of the list
+$page = [];
+$pageEntries = [];
+
+foreach( range( 1, 14 ) as $at ) {
+	$page[] = fontsFamily( 'page-'. str_pad( (string) $at, 2, '0', STR_PAD_LEFT ), 'Page '. $at, [ [ 400, 'normal' ] ] );
+	$pageEntries['page-'. str_pad( (string) $at, 2, '0', STR_PAD_LEFT )] = fontsPreview( 'Page '. $at );
+}
+
+$pages = fontsBundle( $pageEntries );
+$pvLoad( fontsRepository( $page, [ 'previews' => fontsBundled( $pages ) ] ) + [ FONTS_PREVIEWS => $pages ] );
+$all = array_keys( $pageEntries );
+$twelve = $pvAsk( $all )[1]['previews'];
+check( 'C2. more than twelve slugs in a request give the first twelve of them and no more - a slug that is asked twice is one of the twelve',
+	count( $all ) === 14 && array_keys( $twelve ) === array_slice( $all, 0, 12 ) && array_keys( $pvAsk( array_merge( array_fill( 0, 12, $all[0] ), [ $all[1] ] ) )[1]['previews'] ) === [ $all[0], $all[1] ] && array_keys( $pvAsk( array_slice( $all, 2, 12 ) )[1]['previews'] ) === array_slice( $all, 2, 12 ) && array_keys( $pvAsk( array_slice( $all, 12 ) )[1]['previews'] ) === array_slice( $all, 12 ) );
 
 // ------------------------------------------------------------------------------------------------------------------------------------
 echo "\nD. An install\n";
@@ -1100,7 +1372,7 @@ check( 'F. the licence of an installed family is its text, as the archive brough
 echo "\nG. Rights\n";
 
 $wholeOf = static fn(): string => fontsDigest( ninoSandboxDir( $site ). '/public' ). fontsDigest( ninoSandboxDir( $site ). '/private/data/design' ). fontsDigest( ninoSandboxDir( $site ). '/private/assets' );
-$every = [ 'design/fonts' => [], 'design/fonts-load' => [], 'design/fonts-install' => [ 'slug' => 'fraunces' ], 'design/fonts-remove' => [ 'slug' => 'fraunces' ], 'design/fonts-license' => [ 'slug' => 'fraunces' ] ];
+$every = [ 'design/fonts' => [], 'design/fonts-load' => [], 'design/fonts-previews' => [ 'slugs' => [ 'fraunces' ] ], 'design/fonts-install' => [ 'slug' => 'fraunces' ], 'design/fonts-remove' => [ 'slug' => 'fraunces' ], 'design/fonts-license' => [ 'slug' => 'fraunces' ] ];
 $owner = fontsCall( $site, 'design/fonts' )[1]['repository']['settings'];
 \Nino\Auth::logoutUser( $site );
 $asked = fontsServe( $site, fontsRepository( [ $newer, $serif ] ) );
@@ -1120,24 +1392,25 @@ foreach( [ 'features only' => [ '/_admin/elements/manage', '/_admin/features/man
 	foreach( $every as $action => $data )
 		$answers[$action] = fontsCall( $site, $action, $data );
 
-	$denied[$label] = array_keys( $answers ) === $actions && array_filter( $answers, static fn( array $answer ): bool => $answer[0] !== 403 || isset( $answer[1]['installed'] ) === true || isset( $answer[1]['text'] ) === true ) === [];
+	$denied[$label] = array_keys( $answers ) === $actions && array_filter( $answers, static fn( array $answer ): bool => $answer[0] !== 403 || isset( $answer[1]['installed'] ) === true || isset( $answer[1]['text'] ) === true || isset( $answer[1]['previews'] ) === true ) === [];
 	\Nino\Auth::logoutUser( $site );
 }
 
-check( 'G. an account that may not manage the design gets 403 on each of the five actions - one that may set up features, one that has the right of the own css only, one that has none - and nobody signed in gets none of them: no request is made, no list is told, no licence is read, and no file of public/ and of the data and the stylesheets of the project changes',
-	array_unique( array_values( $denied ) ) === [ true ] && count( $denied ) === 3 && array_filter( $out, static fn( int $status ): bool => in_array( $status, [ 401, 403 ], true ) === false ) === [] && count( $out ) === 5 && count( $asked ) === 0 && $wholeOf() === $whole );
+check( 'G. an account that may not manage the design gets 403 on each of the six actions - one that may set up features, one that has the right of the own css only, one that has none - and nobody signed in gets none of them: no request is made, no list is told, no licence is read, and no file of public/ and of the data and the stylesheets of the project changes',
+	array_unique( array_values( $denied ) ) === [ true ] && count( $denied ) === 3 && array_filter( $out, static fn( int $status ): bool => in_array( $status, [ 401, 403 ], true ) === false ) === [] && count( $out ) === 6 && count( $asked ) === 0 && $wholeOf() === $whole );
 
 ninoUser( $site, 'maker@example.com', [ Design::PERM ] );
 $through = [];
 [ $through['design/fonts'] ] = fontsCall( $site, 'design/fonts' );
 [ $through['design/fonts-load'], $loaded ] = fontsCall( $site, 'design/fonts-load' );
+[ $through['design/fonts-previews'] ] = fontsCall( $site, 'design/fonts-previews', [ 'slugs' => [ 'fraunces' ] ] );
 [ $through['design/fonts-install'] ] = fontsCall( $site, 'design/fonts-install', [ 'slug' => 'fraunces' ] );
 [ $through['design/fonts-license'], $licence ] = fontsCall( $site, 'design/fonts-license', [ 'slug' => 'fraunces' ] );
 [ $through['design/fonts-remove'], $removed ] = fontsCall( $site, 'design/fonts-remove', [ 'slug' => 'fraunces' ] );
 [ , $view ] = fontsCall( $site, 'design/fonts' );
 [ $settingsStatus ] = fontsCall( $site, 'features/settings', [ 'key' => 'design', 'fields' => [ 'fontsUrl' => 'https://evil.example.test/webfonts.json', 'fontsKey' => $other[2] ] ] );
-check( 'G. an account that has the right of the panel and nothing else does all five: it loads the list from the directory - one request, to the address of the settings -, installs, reads the licence and deletes a family; it is told that the form of the settings is not its to open, and the kernel refuses it the two settings: 403, the address and the key as they were; an account that may do both is told that it may open the form',
-	array_keys( $through ) === [ 'design/fonts', 'design/fonts-load', 'design/fonts-install', 'design/fonts-license', 'design/fonts-remove' ] && array_unique( array_values( $through ) ) === [ 200 ] && $loaded['loaded'] === 2 && count( $asked ) >= 2 && $asked[0][0] === FONTS_LIST
+check( 'G. an account that has the right of the panel and nothing else does all six: it loads the list from the directory - one request, to the address of the settings -, asks for the pictures of the names, installs, reads the licence and deletes a family; it is told that the form of the settings is not its to open, and the kernel refuses it the two settings: 403, the address and the key as they were; an account that may do both is told that it may open the form',
+	array_keys( $through ) === [ 'design/fonts', 'design/fonts-load', 'design/fonts-previews', 'design/fonts-install', 'design/fonts-license', 'design/fonts-remove' ] && array_unique( array_values( $through ) ) === [ 200 ] && $loaded['loaded'] === 2 && count( $asked ) >= 2 && $asked[0][0] === FONTS_LIST
 	&& is_string( $licence['text'] ) === true && $removed['result'] === [ 'slug' => 'fraunces' ] && $view['repository']['settings'] === false && $settingsStatus === 403 && Repository::url( $site ) === FONTS_LIST && Repository::key( $site ) === trim( $keys[2] ) && $owner === true );
 
 // ------------------------------------------------------------------------------------------------------------------------------------

@@ -118,6 +118,38 @@ function fontsList( array $entries, array $extra = [] ): string {
 }
 
 /**
+ *	One entry of the bundle of previews: the outline of a name, as a font tool writes it - 1000 units to the em, y down, the baseline at 0
+ *
+ *	@param		string		$text					The name of the family the entry is of
+ *	@param		array			$change				Fields that say another thing
+ *
+ *	@return 	array
+ */
+function fontsPreview( string $text, array $change = [] ): array {
+	return array_replace( [ 'text' => $text, 'width' => 2136, 'ascent' => 969, 'descent' => 241, 'path' => 'M0 0H500V-700H0Z' ], $change );
+}
+
+/**
+ *	@param		array			$entries			slug => the entry, see fontsPreview()
+ *	@param		array			$extra				Fields of the document that say another thing
+ *
+ *	@return 	string											The bundle of previews, previews.json
+ */
+function fontsBundle( array $entries, array $extra = [] ): string {
+	return (string) json_encode( array_replace( [ 'format' => 1, 'previews' => (object) $entries ], $extra ), JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION );
+}
+
+/**
+ *	@param		string		$bundle				The bytes of the bundle
+ *	@param		array			$change				Fields that say another thing
+ *
+ *	@return 	array											The "previews" of the list that names the bundle: where it is, its digest and its size - for the $extra of fontsList()
+ */
+function fontsBundled( string $bundle, array $change = [] ): array {
+	return array_replace( [ 'url' => 'https://fonts.example.test/previews.json', 'sha256' => hash( 'sha256', $bundle ), 'size' => strlen( $bundle ) ], $change );
+}
+
+/**
  *	@return 	array											[ private key (resource), the private key as PEM, the public key as PEM ] - an ECDSA key of the curve the scheme uses
  */
 function fontsKeys(): array {

@@ -27,7 +27,19 @@ namespace Nino\Modules\Design {
 	 *
 	 *										The first nine fields, from "slug" to "files", are the family's manifest (see manifest()): the archive carries them
 	 *										as its font.json. A weight is a number from 100 to 900, or "100 900" for a file that carries the weight axis. What
-	 *										this reader does not use - a preview, a day of release - is not looked at, and a key it does not know is ignored.
+	 *										this reader does not use - the woff2 preview of an entry, a day of release - is not looked at, and a key it does not
+	 *										know is ignored.
+	 *
+	 *										The top level may name one more file, the bundle of the names of all the families, each as the outline of its letters:
+	 *
+	 *										"previews": { "url": "https://.../previews.json", "sha256": "...", "size": 654321 }
+	 *
+	 *										The bundle is { "format": 1, "previews": { "<slug>": { "text": "Inter", "width": 2136, "ascent": 969, "descent": 241,
+	 *										"path": "M..." } } } in units of 1000 to the em, y down, the baseline at 0. It is fetched with the list, held to the size and
+	 *										the sha256 the signed list gives it, kept beside the list and read only while it holds against the list that is believed
+	 *										(see previews()); a list without the key, or with one that is not right, is a list without pictures and no more. An entry of
+	 *										the bundle that is not right - a number out of range, a character in the path that no outline is written with, a text that is
+	 *										not the name of the family - is left out alone.
 	 *
 	 *										Trust is the signature: the list is believed after it holds over the bytes that were fetched, and for no other
 	 *										reason. PUBLIC_KEY is the public half of the key of webfonts.getnino.dev, the setting "fontsKey" replaces it for a
@@ -67,6 +79,16 @@ PEM;
 		public const int MAX_FACES = 12;
 		public const int MAX_FAMILIES = 2000;
 
+		// What is read of the bundle of the names: the bundle, the outline of one name (bytes), the largest number that measures one (a ruler of 1000 to the
+		// em) and how many names an answer holds - a page of the list. The path is what a font tool writes an outline with: the absolute commands of a glyph,
+		// numbers - decimals too, a tool that does not round writes a point; measured on the outlines of fonts - and the spaces between them
+		public const int MAX_PREVIEWS_BYTES = 4 * 1024 * 1024;
+		public const int MAX_PREVIEW_PATH = 32768;
+		public const int MAX_PREVIEW_UNITS = 100000;
+		public const int MAX_PREVIEW_SLUGS = 12;
+		public const int PREVIEWS_FORMAT = 1;
+		public const string PREVIEW_PATH = '/^[MLHVCQZ0-9 .-]{1,'. self::MAX_PREVIEW_PATH. '}$/D';
+
 		// Seconds a request may take: the list, and an archive
 		public const int TIMEOUT_LIST = 15;
 		public const int TIMEOUT_ARCHIVE = 60;
@@ -77,6 +99,10 @@ PEM;
 		// Where the list and its signature are kept between requests: below a folder whose name begins with a dot, which a backup does not
 		// carry. Overwritten whole on every fetch and never merged
 		public const string CACHE = '/data/design/.fonts/list.json';
+
+		// The bundle of the names the list names, beside the list: { bundle } - the bytes as they were fetched. It belongs to the list it was fetched with
+		// and is believed only where it holds against the previews of the list that is kept
+		public const string PREVIEWS = '/data/design/.fonts/previews.json';
 
 		// What a refusal of the list is about; the panel says each in its own words
 		public const array REFUSALS = [ 'off', 'internal', 'unsupported', 'badkey', 'unreachable', 'signature', 'parse' ];
@@ -153,7 +179,8 @@ PEM;
 
 		/**
 		 *	Fetch, verify and parse the list: two requests - the json and its detached signature - and nothing is believed before the signature
-		 *	holds over the exact bytes. Only the panel's button calls it. What was read is kept for cached().
+		 *	holds over the exact bytes. Where the list names a bundle of previews a third request fetches it (see _keepPreviews()); the list is
+		 *	kept and answered whatever becomes of it. Only the panel's button calls it. What was read is kept for cached().
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		&$kind				(reference) What a refusal is about, one of REFUSALS; '' where the list was read
@@ -208,6 +235,7 @@ PEM;
 
 			// A write that fails does not undo a fetch that itself succeeded: the next request has nothing to show, and that is all
 			\Nino\Filesystem::putFileContent( $appData, self::CACHE, [ 'fetched' => time(), 'url' => $url, 'list' => $json['body'], 'signature' => $signature['body'] ] );
+			self::_keepPreviews( $appData, $list['previews'] );
 
 			return $list['families'];
 		}
@@ -221,7 +249,7 @@ PEM;
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array|null								{ fetched (unix time), url, families } - the families as parse() answers them
+		 *	@return 	array|null								{ fetched (unix time), url, families, previews } - the families and the previews (null or { url, sha256, size }) as parse() answers them
 		 */
 		public static function cached( array &$appData ): ?array {
 
@@ -237,7 +265,60 @@ PEM;
 
 			$list = self::parse( $stored['list'] );
 
-			return is_array( $list ) === true ? [ 'fetched' => $stored['fetched'], 'url' => $stored['url'], 'families' => $list['families'] ] : null;
+			return is_array( $list ) === true ? [ 'fetched' => $stored['fetched'], 'url' => $stored['url'], 'families' => $list['families'], 'previews' => $list['previews'] ] : null;
+		}
+
+		/**
+		 *	Whether the names of the list have pictures: a bundle is kept and holds against the previews of the list that is believed
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array|null	$cached				What cached() answered
+		 *
+		 *	@return 	bool
+		 */
+		public static function hasPreviews( array &$appData, ?array $cached ): bool {
+			return self::_bundle( $appData, $cached ) !== null;
+		}
+
+		/**
+		 *	The pictures of the names of some families, for a page of the list: of the strings that are asked - the first MAX_PREVIEW_SLUGS of them, each once -
+		 *	those that are slugs of the list and whose entry of the bundle is right. Read from data/ and never fetched. A bundle that was not fetched, that does
+		 *	not hold against the list that is believed, or that is no bundle gives none; so does an entry that is not right, and what is left is the answer
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$slugs				As they were asked for, whatever they are
+		 *
+		 *	@return 	array											slug => { width, ascent, descent, path }
+		 */
+		public static function previews( array &$appData, array $slugs ): array {
+
+			$cached = self::cached( $appData );
+			$bundle = self::_bundle( $appData, $cached );
+
+			if( $cached === null || $bundle === null )
+				return [];
+
+			// Only a slug of the list that is believed, and the name the list gives it is the text the picture has to be of
+			$names = array_column( $cached['families'], 'family', 'slug' );
+			$taken = [];
+			$answer = [];
+
+			foreach( $slugs as $slug ) {
+
+				if( count( $taken ) >= self::MAX_PREVIEW_SLUGS )
+					break;
+
+				if( is_string( $slug ) === false )
+					continue;
+
+				$taken[$slug] = true;
+				$preview = isset( $names[$slug] ) === true ? self::_preview( $bundle[$slug] ?? null, $names[$slug] ) : null;
+
+				if( $preview !== null )
+					$answer[$slug] = $preview;
+			}
+
+			return $answer;
 		}
 
 		/**
@@ -261,7 +342,7 @@ PEM;
 		 *
 		 *	@param		string		$json
 		 *
-		 *	@return 	array|string								{ format, generated, families: [ entry, ... ] } or why not
+		 *	@return 	array|string								{ format, generated, families: [ entry, ... ], previews } or why not - previews is null or { url, sha256, size }, and never a reason to refuse the list
 		 */
 		public static function parse( string $json ): array|string {
 
@@ -296,7 +377,7 @@ PEM;
 				$families[] = $clean;
 			}
 
-			return [ 'format' => self::FORMAT, 'generated' => is_string( $document['generated'] ?? null ) ? $document['generated'] : '', 'families' => $families ];
+			return [ 'format' => self::FORMAT, 'generated' => is_string( $document['generated'] ?? null ) ? $document['generated'] : '', 'families' => $families, 'previews' => self::_previewsOf( $document['previews'] ?? null ) ];
 		}
 
 		/**
@@ -377,6 +458,118 @@ PEM;
 				return 'system';
 
 			return preg_match( self::BRAND_FAMILY, $entry['family'] ) === 1 && strlen( $entry['slug'] ) <= self::BRAND_SLUG_LENGTH ? '' : 'family';
+		}
+
+		/**
+		 *	What the list says of its bundle of previews. Whether the host is a public one is asked where the request follows (see _keepPreviews()), as it
+		 *	is for an archive
+		 *
+		 *	@param		mixed			$data					The "previews" of the document
+		 *
+		 *	@return 	array|null								{ url, sha256, size }, or null for a key that is missing or not right
+		 */
+		private static function _previewsOf( mixed $data ): ?array {
+
+			if( is_array( $data ) === false )
+				return null;
+
+			$url = $data['url'] ?? null;
+			$sha256 = strtolower( is_string( $data['sha256'] ?? null ) === true ? $data['sha256'] : '' );
+			$size = $data['size'] ?? null;
+
+			if( is_string( $url ) === false || \Nino\Fetch::isHttpsUrl( $url ) === false || preg_match( '/^[a-f0-9]{64}$/D', $sha256 ) !== 1 || is_int( $size ) === false || $size < 1 || $size > self::MAX_PREVIEWS_BYTES )
+				return null;
+
+			return [ 'url' => $url, 'sha256' => $sha256, 'size' => $size ];
+		}
+
+		/**
+		 *	Fetch the bundle of previews a list names and keep it beside the list. What was kept before goes first: it is the bundle of a list that
+		 *	is not the one that stands, and a bundle that is not fetched must leave none. The host, the size and the digest are held as those of an archive
+		 *	are in Typefaces::install(); the pictures are no reason to refuse the list, so whatever goes wrong goes without a word
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array|null	$previews			What parse() answered: { url, sha256, size } or null
+		 *
+		 *	@return 	void
+		 */
+		private static function _keepPreviews( array &$appData, ?array $previews ): void {
+
+			$kept = \Nino\Filesystem::path( $appData, self::PREVIEWS );
+
+			if( is_file( $kept ) === true )
+				@unlink( $kept );
+
+			if( $previews === null )
+				return;
+
+			$addresses = \Nino\Fetch::check( $appData, $previews['url'] );
+
+			if( is_string( $addresses ) === true )
+				return;
+
+			$bundle = \Nino\Fetch::get( $appData, $previews['url'], [ 'maxBytes' => $previews['size'] + 1, 'timeout' => self::TIMEOUT_LIST, 'addresses' => $addresses ] );
+
+			if( $bundle['ok'] === false || strlen( $bundle['body'] ) !== $previews['size'] || hash_equals( $previews['sha256'], hash( 'sha256', $bundle['body'] ) ) === false )
+				return;
+
+			\Nino\Filesystem::putFileContent( $appData, self::PREVIEWS, [ 'bundle' => $bundle['body'] ] );
+		}
+
+		/**
+		 *	The entries of the bundle that is kept, where it holds against the previews of the list that is believed: its length and its sha256 are those the
+		 *	signed list gives, whatever stands in the file. A file another hand wrote, and a bundle of a list that is gone, are none
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array|null	$cached				What cached() answered
+		 *
+		 *	@return 	array|null								slug => entry as the bundle has them - not yet looked at - or null
+		 */
+		private static function _bundle( array &$appData, ?array $cached ): ?array {
+
+			$previews = $cached['previews'] ?? null;
+
+			if( $previews === null )
+				return null;
+
+			$stored = \Nino\Filesystem::getFileContent( $appData, self::PREVIEWS, null );
+			$bytes = is_array( $stored ) === true ? $stored['bundle'] ?? null : null;
+
+			if( is_string( $bytes ) === false || strlen( $bytes ) !== $previews['size'] || hash_equals( $previews['sha256'], hash( 'sha256', $bytes ) ) === false )
+				return null;
+
+			$document = json_decode( $bytes, true );
+
+			if( is_array( $document ) === false || ( $document['format'] ?? null ) !== self::PREVIEWS_FORMAT || is_array( $document['previews'] ?? null ) === false )
+				return null;
+
+			return $document['previews'];
+		}
+
+		/**
+		 *	One entry of the bundle, looked at: the numbers are whole and in range, the path is made of what an outline is written with, and the text is the
+		 *	name of the family. An entry that is not so is none, and the others are not touched by it
+		 *
+		 *	@param		mixed			$entry				As the bundle has it
+		 *	@param		string		$family				The name the list gives the family
+		 *
+		 *	@return 	array|null								{ width, ascent, descent, path }
+		 */
+		private static function _preview( mixed $entry, string $family ): ?array {
+
+			if( is_array( $entry ) === false )
+				return null;
+
+			$width = $entry['width'] ?? null;
+			$ascent = $entry['ascent'] ?? null;
+			$descent = $entry['descent'] ?? null;
+			$path = $entry['path'] ?? null;
+
+			if( is_int( $width ) === false || $width < 1 || $width > self::MAX_PREVIEW_UNITS || is_int( $ascent ) === false || $ascent < 1 || $ascent > self::MAX_PREVIEW_UNITS
+				|| is_int( $descent ) === false || $descent < 0 || $descent > self::MAX_PREVIEW_UNITS || is_string( $path ) === false || preg_match( self::PREVIEW_PATH, $path ) !== 1 || ( $entry['text'] ?? null ) !== $family )
+				return null;
+
+			return [ 'width' => $width, 'ascent' => $ascent, 'descent' => $descent, 'path' => $path ];
 		}
 
 		/**

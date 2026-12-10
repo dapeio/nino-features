@@ -12,6 +12,10 @@
  *										filters - standing above it. The name of an installed family is set in the family itself: its files of public/fonts/ are handed to the page as
  *										a FontFace of a name of its own, which the website's faces and the workbench's do not share, and the system face stands in while they load.
  *
+ *										A name of the list is shown in its own letters as a picture the server holds: the outline of the name, which the browser draws as an svg
+ *										it builds itself (no font is fetched, no file loaded). The pictures are asked for by the page of the list that is shown, once for each family,
+ *										and a family that has none stays a name in the face of the system.
+ *
  *										Everything it shows is the answer of the API. A change - a load, an install, a delete - is one request, and what
  *										it answers is what the screen is drawn from, once more. The brand picks its font from the list of the fonts of the
  *										panel Design: an install or a delete hands the answer's list to it (Nino.admin.design.fonts()), so that the brand
@@ -32,6 +36,9 @@
 	// How many families a page of the list shows
 	const PAGE = 12;
 
+	// The namespace of an svg element, which createElementNS() needs and a page of html does not know
+	const SVG = 'http://www.w3.org/2000/svg';
+
 	// The categories of the list, in the order the select has them
 	const CATEGORIES = [ 'sans', 'serif', 'display', 'handwriting', 'mono', 'other' ];
 
@@ -47,6 +54,13 @@
 		run			: 0,
 		// The faces handed to the page for the installed families: key => { stamp, faces }
 		faces		: {},
+		// The pictures of the names of the list, by slug: the outline, or null for a family that was asked for and has none. A slug that is not here was not asked for.
+		// Without a prototype: a slug such as "constructor" would otherwise read as a picture that was answered
+		previews	: Object.create( null ),
+		// The list the pictures are of - when it was fetched, and whether it has pictures at all - and a count of the lists there were: the answer of a question
+		// asked of an earlier list is of no use
+		listed		: '',
+		lists		: 0,
 	};
 
 	/**
@@ -68,7 +82,7 @@
 	/**
 	 *	One action of the API of the fonts
 	 *
-	 *	@param		{string}		action			'fonts', 'fonts-load', 'fonts-install', 'fonts-remove' or 'fonts-license'
+	 *	@param		{string}		action			'fonts', 'fonts-load', 'fonts-previews', 'fonts-install', 'fonts-remove' or 'fonts-license'
 	 *	@param		{Object}		payload
 	 *	@param		{Function}	done				( status, response )
 	 *
@@ -240,6 +254,17 @@
 	const adopt = function( response ) {
 
 		F.data = response;
+
+		// A list that was fetched has pictures of its own, so what was asked for of the list before it is asked for anew. The tab shown and a family installed leave the list as it is
+		const available = response.available ?? null;
+		const listed = available === null ? '' : available.fetched+ ( available.previews === true ? ' pictured' : '' );
+
+		if( listed !== F.listed ) {
+			F.listed = listed;
+			F.lists++;
+			F.previews = Object.create( null );
+		}
+
 		offer( Array.isArray( response.installed ) === true ? response.installed : [] );
 
 		const panel = wn.Nino.admin.design;
@@ -646,6 +671,101 @@
 	};
 
 	/**
+	 *	The picture of a name, built here: an svg with the outline for its path - set as an attribute and never read as markup. Its size is the stylesheet's;
+	 *	what the name says is the label of the picture
+	 *
+	 *	@param		{Object}		entry				A family of the list
+	 *	@param		{Object}		shape				{ width, ascent, descent, path }
+	 *
+	 *	@return		{Element}
+	 */
+	const pictureOf = function( entry, shape ) {
+
+		const svg = dc.createElementNS( SVG, 'svg' );
+		const outline = dc.createElementNS( SVG, 'path' );
+
+		svg.setAttribute( 'class', 'design-fonts-preview' );
+		svg.setAttribute( 'viewBox', '0 -'+ shape.ascent+ ' '+ shape.width+ ' '+ ( shape.ascent + shape.descent ) );
+		svg.setAttribute( 'preserveAspectRatio', 'xMinYMid meet' );
+		svg.setAttribute( 'role', 'img' );
+		svg.setAttribute( 'aria-label', entry.family );
+		outline.setAttribute( 'd', shape.path );
+		svg.appendChild( outline );
+
+		return svg;
+	};
+
+	/**
+	 *	Put the picture of a name above the name, where there is one and the row has none yet
+	 *
+	 *	@param		{Element}		row
+	 *	@param		{Object}		entry				A family of the list
+	 *
+	 *	@return		{void}
+	 */
+	const picture = function( row, entry ) {
+
+		const shape = F.previews[entry.slug];
+		const text = row.querySelector('.design-fonts-row-text');
+
+		if( shape === undefined || shape === null || text === null || text.querySelector('.design-fonts-preview') !== null )
+			return;
+
+		text.insertBefore( pictureOf( entry, shape ), text.firstChild );
+	};
+
+	/**
+	 *	Ask for the pictures of the names of a page of the list that were not asked for, and put them in the rows that stand when they come. A list that
+	 *	says it has none asks nothing; a family is asked for once, whatever the answer was
+	 *
+	 *	@param		{Array}			page				The families of the page
+	 *
+	 *	@return		{void}
+	 */
+	const pictures = function( page ) {
+
+		if( F.data.available.previews !== true )
+			return;
+
+		const slugs = page.filter( function( entry ) { return F.previews[entry.slug] === undefined } ).map( function( entry ) { return entry.slug } );
+
+		if( slugs.length === 0 )
+			return;
+
+		const lists = F.lists;
+
+		slugs.forEach( function( slug ) { F.previews[slug] = null } );
+		call( 'fonts-previews', { slugs : slugs }, function( status, response ) {
+
+			// Another list while the question was out: its answer is of no use. A failure leaves the names as they are
+			if( lists !== F.lists || status !== 200 || response === null || typeof response.previews !== 'object' || response.previews === null )
+				return;
+
+			Object.keys( response.previews ).forEach( function( slug ) {
+
+				const shape = response.previews[slug];
+
+				if( slugs.indexOf( slug ) !== -1 && typeof shape === 'object' && shape !== null )
+					F.previews[slug] = shape;
+			} );
+
+			// The rows that stand when the answer comes - the screen may have been drawn once more, or the page turned - and no other
+			const mount = dc.getElementById( MOUNT );
+
+			if( mount === null )
+				return;
+
+			Array.prototype.forEach.call( mount.querySelectorAll('.design-fonts-row'), function( row ) {
+
+				const entry = F.data.available === null ? undefined : F.data.available.families.find( function( one ) { return one.slug === row.dataset.slug } );
+
+				if( entry !== undefined )
+					picture( row, entry );
+			} );
+		} );
+	};
+
+	/**
 	 *	One family of the list as a row: what it is and the button that installs it - or what stands in the way
 	 *
 	 *	@param		{Object}		entry
@@ -669,6 +789,7 @@
 			text.appendChild( el( 'span', 'nino-admin-hint nino-admin-error', word('available/foreign') ) );
 
 		row.appendChild( text );
+		picture( row, entry );
 
 		if( entry.problem !== '' || entry.foreign === true )
 			return row;
@@ -718,7 +839,10 @@
 		pager.innerHTML = '';
 		count.textContent = word( 'available/count', found.length );
 
-		found.slice( F.page * PAGE, ( F.page + 1 ) * PAGE ).forEach( function( entry ) { list.appendChild( rowOf( entry ) ) } );
+		const page = found.slice( F.page * PAGE, ( F.page + 1 ) * PAGE );
+
+		page.forEach( function( entry ) { list.appendChild( rowOf( entry ) ) } );
+		pictures( page );
 
 		if( found.length === 0 )
 			list.appendChild( el( 'li', 'nino-admin-empty', F.data.available.families.length === 0 ? word('available/none') : word('available/nomatch') ) );

@@ -31,8 +31,8 @@ return [
 				'de_DE' => 'Legt die Marke und die drei Größen - Seite, Text und Abstände - fest, mit Palette und Vorschau der Website, hinter /_admin/design/manage, das keine Rolle von sich aus bekommt.',
 			],
 			'Design > Fonts' => [
-				'en_US' => 'The fonts of public/fonts/ with their licence and their place in the brand, and the signed list of the repository, loaded on the button alone, to install a family from.',
-				'de_DE' => 'Die Schriften aus public/fonts/ mit Lizenz und ihrem Platz in der Marke, dazu die signierte Liste des Repositorys, geladen nur auf Knopfdruck, um eine Familie zu installieren.',
+				'en_US' => 'The fonts of public/fonts/ with their licence and place in the brand, and the signed list of the repository, loaded on the button alone, each name shown as a picture in its own letters.',
+				'de_DE' => 'Die Schriften aus public/fonts/ mit Lizenz und ihrem Platz in der Marke, dazu die signierte Liste des Repositorys, geladen nur auf Knopfdruck, jeder Name als Bild in der eigenen Schrift.',
 			],
 			'Design > Settings' => [
 				'en_US' => 'The form of the two repository settings, its address and its public key, which the workbench builds from the manifest; it needs the right /_admin/features/manage.',
@@ -75,8 +75,8 @@ return [
 				'de_DE' => 'Eine aus dem Repository installierte Familie: .woff2-Dateien, LICENSE.txt und font.json, gegen die signierte Liste geprüft und als Ganzes abgelegt; ein Ordner von Hand wird nicht ersetzt.',
 			],
 			'data/design/.fonts/' => [
-				'en_US' => 'The list of the repository as it was fetched last, with its signature, and the lock of an install; a backup does not carry them.',
-				'de_DE' => 'Die zuletzt geholte Liste des Repositorys mit ihrer Signatur und die Sperre einer Installation; das Backup nimmt beides nicht mit.',
+				'en_US' => 'The list of the repository as it was fetched last, with its signature, the bundle of name pictures it names and the lock of an install; a backup carries none of them.',
+				'de_DE' => 'Die zuletzt geholte Liste des Repositorys mit ihrer Signatur, das darin genannte Bündel der Namensbilder und die Sperre einer Installation; das Backup nimmt nichts davon mit.',
 			],
 		],
 	],

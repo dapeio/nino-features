@@ -25,7 +25,9 @@ namespace Nino\Modules\Design {
 	 *
 	 *										fonts					the families that are installed, where the brand has each, and what the repository is: its state, the list
 	 *																	that was last fetched. Fetches nothing
-	 *										fonts-load		fetch the signed list on the request of the person (the one request the repository gets until an install), verify it and keep it
+	 *										fonts-load		fetch the signed list on the request of the person (the only time the repository is asked before an install), verify it and keep it,
+	 *																	with the bundle of the pictures of the names where the list names one
+	 *										fonts-previews	the pictures of the names of up to twelve families of the list, as the page of the list shows them. Reads only
 	 *										fonts-install	install one family of the list that was kept
 	 *										fonts-remove	delete one installed family
 	 *										fonts-license	the licence text of an installed family
@@ -109,6 +111,7 @@ namespace Nino\Modules\Design {
 			return [
 				'design/fonts'				=> [ self::class, 'apiFonts' ],
 				'design/fonts-load'		=> [ self::class, 'apiLoad' ],
+				'design/fonts-previews'	=> [ self::class, 'apiPreviews' ],
 				'design/fonts-install'	=> [ self::class, 'apiInstall' ],
 				'design/fonts-remove'	=> [ self::class, 'apiRemove' ],
 				'design/fonts-license'	=> [ self::class, 'apiLicense' ],
@@ -133,6 +136,18 @@ namespace Nino\Modules\Design {
 				return;
 
 			\Nino\Http::ok( $request, self::view( $appData ) );
+		}
+
+		// The outlines of the names of the families a page of the list shows. It reads and changes nothing, so the log has no line for it
+		public static function apiPreviews( array &$appData, array &$request ): void {
+
+			if( \Nino\Admin\Admin::guardPerm( $appData, $request, Admin::perm() ) === false )
+				return;
+
+			$slugs = \Nino\Admin\Admin::postData()['slugs'] ?? null;
+
+			// An object, also where it holds nothing
+			\Nino\Http::ok( $request, [ 'previews' => (object) Repository::previews( $appData, is_array( $slugs ) === true ? $slugs : [] ) ] );
 		}
 
 		public static function apiLoad( array &$appData, array &$request ): void {
@@ -254,7 +269,8 @@ namespace Nino\Modules\Design {
 						'foreign'		=> isset( $have[$entry['slug']] ) === true && $have[$entry['slug']]['made'] === false,
 					];
 
-				$available = [ 'fetched' => $cached['fetched'], 'stale' => Repository::old( $cached['fetched'] ), 'families' => $families ];
+				// Whether the names have pictures to ask for - one switch for the list, and no key in a family
+				$available = [ 'fetched' => $cached['fetched'], 'stale' => Repository::old( $cached['fetched'] ), 'previews' => Repository::hasPreviews( $appData, $cached ), 'families' => $families ];
 			}
 
 			$url = Repository::url( $appData );

@@ -3,7 +3,7 @@
 /**
  *	Nino features
  *	Design						What the tab of the fonts needs beyond the design system: the two halves side by side, each with a list that scrolls on its own, the cards
- *										of the installed families, the rows of the list of the repository, the licence and the link to the source of a family. Scoped to the
+ *										of the installed families, the rows of the list of the repository with the picture of a name, the licence and the link to the source of a family. Scoped to the
  *										mount of the tab; space, type, weight and height are the steps of the design system.
  *
  *	@package					Dape/Nino
@@ -198,6 +198,17 @@
 	min-width: 0;
 	flex: 1 1 14rem;
 	overflow-wrap: anywhere;
+}
+
+/* The name of a family as the picture of its letters, which the script builds as an svg: a fixed height, the width its outline gives it - narrower where the
+   row is, and then the name is smaller whole and not cut - and the colour of the text. The outline starts a little left of its box for some italics, so it may
+   reach out of it */
+#design-fonts-list .design-fonts-preview {
+	height: 1.75rem;
+	width: auto;
+	max-width: 100%;
+	fill: currentColor;
+	overflow: visible;
 }
 
 #design-fonts-list .design-fonts-pager {
