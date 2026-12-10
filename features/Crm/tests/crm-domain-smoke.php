@@ -161,6 +161,9 @@ function domRequest( string $sandbox, array $set = [] ): array {
 	$config																		= (array) \Nino\Filesystem::getFileContent( $appData, '/config.php', [] );
 	$appData['/nino/modules']									= (array) ( $config['/nino/modules'] ?? [] );
 	$appData['/nino/auth/user']								= (array) ( $config['/nino/auth/user'] ?? [] );
+
+	// The record of each feature (the version its activation wrote) is part of what a request has from the start: the kernel keeps the name of an element of an install unit that is deleted for good only for a feature that has one
+	$appData['/nino/features']								= (array) ( $config['/nino/features'] ?? [] );
 	$appData['./nino/test/sandbox']						= $sandbox;
 	$appData									= $set + $appData;
 

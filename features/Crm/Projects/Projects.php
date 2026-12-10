@@ -550,7 +550,7 @@ namespace Nino\Modules\Crm {
 
 		/**
 		 *	The notification of the kernel that an element was written or deleted ('/nino/elements/committed'): the row of its state and its tasks go with a project that is gone; a phase that is written or
-		 *	deleted makes the list of the phases be read anew, and one of the four the unit brings that the owner deleted is remembered as deleted, so that applying the unit again does not bring it back
+		 *	deleted makes the list of the phases be read anew. That a phase of the unit that was deleted for good is not brought back is the kernel's (\Nino\Elements keeps the list of the elements deleted of an install unit, whether the package is on or off)
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		mixed			&$change			operation, type and uri
@@ -562,10 +562,8 @@ namespace Nino\Modules\Crm {
 			if( is_array( $change ) === true && in_array( $change['type'] ?? '', [ self::TYPE, self::PHASE_TYPE ], true ) )
 				self::forget( $appData );
 
-			if( is_array( $change ) === true && ( $change['type'] ?? '' ) === self::PHASE_TYPE ) {
-				self::keepRemoved( $appData, self::PHASE_TYPE, self::PHASES, $change );
+			if( is_array( $change ) === true && ( $change['type'] ?? '' ) === self::PHASE_TYPE )
 				return;
-			}
 
 			if( is_array( $change ) === true && ( $change['operation'] ?? '' ) === 'insert' && ( $change['type'] ?? '' ) === self::TYPE ) {
 				self::added( $appData, \Nino\Elements::getElementUriFromUri( (string) ( $change['uri'] ?? '' ) ) );
@@ -828,56 +826,6 @@ namespace Nino\Modules\Crm {
 			}
 			catch( \PDOException $e ) {
 				trigger_error( 'Crm: the logbook entry of the project '. $id. ' could not be written', E_USER_WARNING );
-			}
-		}
-
-		/**
-		 *	The list the kernel keeps of the elements a unit must not bring back (Elements::REMOVED): an element of those the unit brings is on it once it is deleted for good (in every language: the delete of the element as a whole), and off it
-		 *	again when an element of that name is made. The four phases and the sentences of the greeting are kept this way
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		string		$type					The element type, /phasen
-		 *	@param		array 		$names				The names of the elements the unit brings to the type
-		 *	@param		array 		$change				operation, uri and locale of the write
-		 *
-		 *	@return 	void
-		 */
-		public static function keepRemoved( array &$appData, string $type, array $names, array $change ): void {
-
-			$key = \Nino\Elements::getElementUriFromUri( (string) ( $change['uri'] ?? '' ) );
-			$operation = (string) ( $change['operation'] ?? '' );
-			$name = trim( $type, '/' );
-
-			if( in_array( $key, $names, true ) === false || in_array( $operation, [ 'delete', 'insert' ], true ) === false || ( $operation === 'delete' && ( $change['locale'] ?? '' ) !== '*' ) )
-				return;
-
-			$removed = \Nino\AppData::stored( $appData, \Nino\Elements::REMOVED, [] );
-			$removed = is_array( $removed ) === true ? $removed : [];
-			$list = array_values( array_map( 'strval', (array) ( $removed[$name] ?? [] ) ) );
-
-			if( ( $operation === 'delete' ) === in_array( $key, $list, true ) )
-				return;
-
-			if( \Nino\Filesystem::lockFile( $appData, '/config.php' ) === false )
-				return;
-
-			try {
-				$list = $operation === 'delete' ? array_merge( $list, [ $key ] ) : array_values( array_diff( $list, [ $key ] ) );
-
-				if( $list === [] )
-					unset( $removed[$name] );
-				else
-					$removed[$name] = $list;
-
-				if( $removed === [] )
-					unset( $appData[\Nino\Elements::REMOVED] );
-				else
-					$appData[\Nino\Elements::REMOVED] = $removed;
-
-				\Nino\AppData::writeContentData( $appData, [ \Nino\Elements::REMOVED ] );
-			}
-			finally {
-				\Nino\Filesystem::unlockFile( $appData, '/config.php' );
 			}
 		}
 

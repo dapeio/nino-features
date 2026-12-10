@@ -19,7 +19,6 @@ namespace Nino\Modules {
 	use Nino\Modules\CrmPortal\Consent;
 	use Nino\Modules\CrmPortal\Erasure;
 	use Nino\Modules\CrmPortal\Gate;
-	use Nino\Modules\CrmPortal\Greeting;
 	use Nino\Modules\CrmPortal\Host;
 	use Nino\Modules\CrmPortal\Language;
 	use Nino\Modules\CrmPortal\Message;
@@ -163,9 +162,6 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/view', [ Setup::class, 'callbackView' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/save', [ Setup::class, 'callbackSave' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/changed', [ Setup::class, 'callbackChanged' ] );
-
-			// A sentence of the greeting the owner deleted stays deleted when the unit is applied once more
-			\Nino\Callbacks::registerCallback( $appData, '/nino/elements/committed', [ Greeting::class, 'callbackCommitted' ] );
 
 			// The pages of the portal and the sign-in of its clients answer while the site is in maintenance
 			Pages::open( $appData );

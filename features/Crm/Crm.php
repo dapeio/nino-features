@@ -191,7 +191,6 @@ namespace Nino\Modules {
 	 *											- Projects::sharesOf( array &$appData, string $project, ?int $clientId = null ): array: the clients a project is released to, the earliest release first, each with client_id, number, title, active, since, by, source and ref
 	 *											- Wipe::unfinished( array &$appData ): bool: whether a run of the test phase is not finished (the row wiping.run is there, readable or not); asked inside Db::transaction() it is true of the moment the package writes - where it is true the package makes nothing; a database that cannot be read throws the \PDOException
 	 *											- Projects::titles( array &$appData ): array: the titles of all projects, by id
-	 *											- Projects::keepRemoved( array &$appData, string $type, array $names, array $change ): void: for the listener of '/nino/elements/committed' of a package whose install unit brings elements to a type: an element of $names that is deleted for good (in every language) is put on the list of the kernel that keeps a unit from bringing it back, and one made anew under its name is taken off it; $type is the type with its slash, $change is what the listener was given
 	 *											- Records::of( array &$appData, int $clientId, ?string $kind = null, ?string $purpose = null ): array: the records of a client
 	 *											- Records::ofClients( array &$appData, array $ids, string $kind ): array: the records of many clients
 	 *											- Records::names( array &$appData, string $thing, string $id ): bool: whether a record names a thing

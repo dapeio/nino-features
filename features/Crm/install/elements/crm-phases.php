@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // features/Crm/install/elements/crm-phases.php - the four phases a project can be put into, brought to the type 'crm-phases' by the unit's elements key, which only ever adds (\Nino\Elements::seed()): a phase
-// the owner changed is not touched and one the owner deleted does not come back (the core remembers it, see Projects::callbackCommitted()). The names are the keys the rows of the projects hold, so they do not
+// the owner changed is not touched and one the owner deleted does not come back (the kernel remembers it, whether the package is on or off). The names are the keys the rows of the projects hold, so they do not
 // change; the titles are the words of the surface in each language, the order the order of the work. There is no model: the type is the unit's own file
 return [
 	'*' => [
