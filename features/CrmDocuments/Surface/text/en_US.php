@@ -437,7 +437,7 @@ return [
 	'error.crm_documents_restore_foreign' => 'Another file, a link or a folder is already stored under the file\'s name. It is not overwritten. Remove it by hand first.',
 	'error.crm_documents_restore_nothing' => 'No file of this document is missing.',
 	'error.crm_documents_format' => 'The value has an invalid format.',
-	'error.crm_documents_glyph' => 'The character %s (%s) can\'t be shown in the PDF: it would appear as a question mark, as another character or not at all. It\'s here: %s. Replace it, then finalize the document.',
+	'error.crm_documents_glyph' => 'The character %s (%s) can\'t be shown in the PDF: a question mark or nothing would appear in its place. It\'s here: %s. Replace it, then finalize the document.',
 	'error.crm_documents_gross' => 'An invoice needs an amount above 0, and an offer can\'t be below 0. Issue refunds as a credit note.',
 	'error.crm_documents_id' => 'Invalid document ID.',
 	'error.crm_documents_inactive' => 'The client is deactivated. Activate them on the client\'s card.',

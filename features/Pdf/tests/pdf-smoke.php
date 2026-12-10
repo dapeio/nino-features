@@ -76,7 +76,7 @@ $sentence = static function( string $code, string $locale ) use ( &$appData ): s
 
 $manifest = \Nino\Features::manifest( dirname( __DIR__ ) );
 check( 'the manifest validates without a warning', is_array( $manifest ) && ninoWarnings() === [] );
-check( '...it names the data it owns, the extensions it needs, the kernel it is written for and a setting of tags that is a list of slugs', $manifest['data'] === [ '/data/pdf', '/data/pdf-fonts' ] && $manifest['php'] === [ 'ext' => [ 'gd', 'dom', 'iconv', 'zlib' ] ] && $manifest['nino'] === '^2.0'
+check( '...it names the data it owns, the extensions it needs, the kernel it is written for and a setting of tags that is a list of slugs', $manifest['data'] === [ '/data/pdf', '/data/pdf-fonts' ] && $manifest['php'] === [ 'ext' => [ 'gd', 'dom', 'zlib' ] ] && $manifest['nino'] === '^2.0'
 	&& $manifest['requires'] === [] && $manifest['category'] === 'content' && isset( $manifest['components'], $manifest['stacks'], $manifest['assets'] ) === false && $manifest['settings']['tags']['type'] === 'lines' && count( $manifest['settings'] ) === 1
 	&& $manifest['settings']['tags']['default'] === [] );
 check( '...and the six sections of its manual, in both languages', array_keys( $manifest['manual'] ) === [ 'shortcodes', 'markup', 'routes', 'panel', 'callbacks', 'install' ] && \Nino\Features::manualSections( $manifest['manual'], 'de_DE' ) !== null
@@ -461,7 +461,7 @@ else
 
 // --- the characters a PDF does not print as they are ----------------------------------------
 
-// The answer is the question put to the encoder: a character is named where what encode() makes of it is not that character in the code page, whatever the letters are that iconv has for it. Oracle of the sweep: the strict conversion, which has
+// The answer is the question put to the encoder: a character is named where what encode() makes of it is not that character in the code page, and no letters are made of it. Oracle of the sweep: the strict conversion, which has
 // the character or has not
 $itself = static function( string $char ): bool {
 	$strict = @iconv( 'UTF-8', 'WINDOWS-1252', $char );
@@ -479,13 +479,18 @@ check( 'unprintable() names the characters of a text that are not printed as the
 	$wrongNamed === [] && count( $named ) > 1000 && count( $named ) < count( $sweep ) && Pdf::unprintable( '' ) === [] && Pdf::unprintable( 'Plain text 0123456789 !"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~' ) === [] );
 check( '...what the code page has stays out - the umlauts, the sharp s, the euro sign, the typographic quotes, the dashes, the bullet, the trade mark, the non-breaking space - and so do the blanks the layout prints as a space: the space, the tab, the line feed and the carriage return',
 	Pdf::unprintable( "\u{E4}\u{F6}\u{FC}\u{C4}\u{DF}\u{20AC}\u{2018}\u{2019}\u{201C}\u{201D}\u{2013}\u{2014}\u{2022}\u{2122}\u{2026}\u{160}\u{17E}\u{152}\u{A0}\u{A9} \t\r\n" ) === [] );
-check( '...and an emoji, an l with a stroke, a ligature, a letter of another script, a non-breaking hyphen, an em space and a combining mark are named: iconv has letters for some of them and none for others, and the PDF prints something else for all of them',
+check( '...and an emoji, an l with a stroke, a ligature, a letter of another script, a non-breaking hyphen, an em space and a combining mark are named: the PDF prints a question mark or nothing for all of them',
 	Pdf::unprintable( "\u{1F642}\u{142}\u{133}\u{3A9}\u{65E5}\u{2011}\u{2003}\u{301}" ) === [ "\u{1F642}", "\u{142}", "\u{133}", "\u{3A9}", "\u{65E5}", "\u{2011}", "\u{2003}", "\u{301}" ] );
 check( '...each once, in the order of the first place: a text that has a character twice names it at its first, and the answer is a list', Pdf::unprintable( "x\u{142}\u{1F642}y\u{142}\u{1F642}\u{3A9}\u{142}" ) === [ "\u{142}", "\u{1F642}", "\u{3A9}" ] && array_is_list( Pdf::unprintable( "\u{3A9}a\u{3A9}" ) ) === true );
 check( '...what the encoder drops is named - the soft hyphen, the zero width space and joiners, the byte order mark, a control character, the delete character - and the characters next to it are not',
 	Pdf::unprintable( "a\u{AD}b\u{200B}c\u{200C}d\u{200D}e\u{FEFF}f\x01g\x0Bh\x7Fi" ) === [ "\u{AD}", "\u{200B}", "\u{200C}", "\u{200D}", "\u{FEFF}", "\x01", "\x0B", "\x7F" ] );
 check( '...a text that is no UTF-8 names the replacement character once, wherever the bytes are none, and the text around it is read as it stands; numbers of other scripts are no number of the key',
 	Pdf::unprintable( "a\xFFb\xE2\x82" ) === [ "\u{FFFD}" ] && Pdf::unprintable( "\xC3\xA4\xFF\xFE" ) === [ "\u{FFFD}" ] && Pdf::unprintable( "\u{FF11}\u{FF12}1\u{661}" ) === [ "\u{FF11}", "\u{FF12}", "\u{661}" ] );
+
+// The bytes are the table of mbstring, which is the same on every server, and no letter is made of a character the code page has not - an l with a stroke is a question mark, not an l
+check( 'encode() writes what the code page has as its bytes - the umlauts, the sharp s, the euro sign, the typographic quotes, the dashes, the ellipsis, the copyright sign, the trade mark - and every other character, the five bytes the code page leaves unassigned and what is no UTF-8 as a question mark',
+	Pdf\Layout\Text::encode( "M\u{FC}ller Stra\u{DF}e \u{20AC}\u{201E}\u{201C}\u{2013}\u{2026}\u{A9}\u{2122}" ) === "M\xFCller Stra\xDFe \x80\x84\x93\x96\x85\xA9\x99" && Pdf\Layout\Text::encode( "\u{142} \u{150} \u{1F600} \u{3A9}" ) === '? ? ? ?'
+	&& Pdf\Layout\Text::encode( "\u{81}\u{8D}\u{8F}\u{90}\u{9D}\u{80}" ) === '??????' && Pdf\Layout\Text::encode( "a\xFFb\xE2\x82" ) === 'a?b?' && Pdf\Layout\Text::encode( "a\u{AD}b\u{200B}c" ) === 'abc' && Pdf\Layout\Text::encode( '' ) === '' );
 
 // What is named is printed as something else in a document, and what is not named is printed as it stands: the characters in one token, each between two letters, set in a real document; the bytes of the content stream, where pdftotext is not there
 $print = [ "\u{E4}", "\u{E9}", "\u{20AC}", "\u{201C}", "\u{2026}", "\u{2022}", "\u{2013}", "\u{2122}", "\u{DF}", "\u{17D}", "\u{A9}", "\u{1F642}", "\u{142}", "\u{15D}", "\u{133}", "\u{3A9}", "\u{65E5}", "\u{2011}", "\u{2764}", "\u{1C6}" ];
@@ -1901,8 +1906,8 @@ function pinCharacters( array &$appData, callable $post, callable $words, bool $
 	$post( 'pdf/layout/save', [ 'format' => 'a4', 'margins' => [ 20, 20, 20, 20 ], 'font' => 'helvetica', 'size' => 10, 'header' => '', 'footer' => '' ] );
 	$post( 'pdf/templates/save', [ 'key' => 'characters', 'isNew' => true, 'name' => 'Characters', 'tag' => 'information', 'blocks' => [ [ 'type' => 'slot', 'name' => 'rows' ] ] ] );
 
-	// An o umlaut has a place in the code page of the font; a ligature, a Greek capital and an emoji have none and are named. The word on the page is what pdftotext reads of it: the ligature as its two letters, the emoji as the face the transliteration makes of it
-	$characters = [ "\u{E4}" => [ [], "\u{E4}" ], "\u{133}" => [ [ "\u{133}" ], 'ij' ], "\u{3A9}" => [ [ "\u{3A9}" ], '?' ], "\u{1F600}" => [ [ "\u{1F600}" ], ':-D' ] ];
+	// An o umlaut has a place in the code page of the font; a ligature, a Greek capital and an emoji have none and are named. The word on the page is what pdftotext reads of it: each of the three as a question mark
+	$characters = [ "\u{E4}" => [ [], "\u{E4}" ], "\u{133}" => [ [ "\u{133}" ], '?' ], "\u{3A9}" => [ [ "\u{3A9}" ], '?' ], "\u{1F600}" => [ [ "\u{1F600}" ], '?' ] ];
 
 	// The element round the character, the text a save stores, and the text the layout reads of it: a tag that is not listed is its text, a title goes with what it holds, and a plaintext has no end
 	$elements = [
@@ -1955,7 +1960,7 @@ function pinCharacters( array &$appData, callable $post, callable $words, bool $
 	check( '...and in the text the layout reads of it, and in what is named as not printed as it is: the ligature, the capital and the emoji, and not the o umlaut', $wrong['read'] === [] && $wrong['named'] === [] );
 
 	if( $pdftotext === true )
-		check( '...and in the words of the document: the o umlaut as it is, the ligature as ij, the capital as ? and the emoji as :-D, each between the words of its paragraphs, and none as the digits of a character reference', $wrong['words'] === [] );
+		check( '...and in the words of the document: the o umlaut as it is, the ligature, the capital and the emoji as a question mark each, between the words of its paragraphs, and none as the digits of a character reference', $wrong['words'] === [] );
 
 	// A reference the owner typed is the character in an element that holds plain text as in any other; a reference spelled out with its ampersand is the text it spells
 	check( '...a decimal or lower-case hexadecimal reference the owner typed above ASCII is the character it names in an xmp, and a reference spelled out with its ampersand is no character: in a p, a section and an unknown tag it stays the text it spells',

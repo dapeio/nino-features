@@ -109,9 +109,9 @@ return [
 	'category'		=> 'content',
 	'version'			=> '2.0.0',
 	'nino'				=> '^2.0',
-	// gd decodes a picture that is no JPEG, dom reads the HTML of a document, zlib compresses every stream of the file and
-	// iconv writes the text in the code page of the fonts; mbstring, which the kernel names, is not named again
-	'php'					=> [ 'ext' => [ 'gd', 'dom', 'iconv', 'zlib' ] ],
+	// gd decodes a picture that is no JPEG, dom reads the HTML of a document and zlib compresses every stream of the file;
+	// mbstring, which writes the text in the code page of the fonts, is one the kernel names and is left out here
+	'php'					=> [ 'ext' => [ 'gd', 'dom', 'zlib' ] ],
 	'requires'		=> [],
 	// The layout, the blocks, the templates and the two pictures, and the numbers read from the owner's fonts
 	'data'				=> [ '/data/pdf', '/data/pdf-fonts' ],

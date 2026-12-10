@@ -2937,17 +2937,47 @@ check( 'a document with no language in its row is written with the signs it alwa
 	&& \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', 'en_GB' ) === '27/11/2026' && \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', 'en_AU' ) === '27/11/2026' && \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', 'de_DE' ) === '27.11.2026'
 	&& \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', 'ru_RU' ) === '27.11.2026' && \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', '' ) === '27.11.2026' );
 
-// A character the PDF has not: the sentence names it and the field, and nothing is numbered. The characters iconv turns into letters (Ł into L) are printed as letters and are no refusal
-$glyphDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Łódź café', 'qty' => '1', 'price' => '10,00' ], [ 'title' => 'Second', 'description' => "Line one\nΩmega", 'qty' => '1', 'price' => '5,00' ] ] ] );
+// A character the PDF has not: the sentence names it and the field, and nothing is numbered. No character is written as another letter (an l with a stroke is no l), and what the code page has is printed and never named
+$glyphDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Müller café', 'qty' => '1', 'price' => '10,00' ], [ 'title' => 'Second', 'description' => "Line one\nΩmega", 'qty' => '1', 'price' => '5,00' ] ] ] );
 $glyphNext = $nextOf( $thisYear );
 $glyph = docPost( $web, 'crm-documents/finalise', [ 'id' => $glyphDraft['id'] ] );
 
 check( 'a character the font of the PDF has not is refused at the finalising with the character, its code point and the field: 400, no number spent, the draft stays', docCode( $glyph ) === '400 crm_documents_glyph' && $glyph[1]['field'] === 'lines.1.description' && $glyph[1]['params'][0] === 'Ω' && $glyph[1]['params'][1] === 'U+03A9'
 	&& $glyph[1]['params'][2] === 'Position 2, Beschreibung' && $nextOf( $thisYear ) === $glyphNext && Documents::get( $web, (int) $glyphDraft['id'] )['state'] === 'draft' );
 
-docAnswer( $web, 'crm-documents/save', [ 'id' => $glyphDraft['id'], 'lines' => [ [ 'title' => 'Łódź café', 'qty' => '1', 'price' => '10,00' ] ] ] );
+docAnswer( $web, 'crm-documents/save', [ 'id' => $glyphDraft['id'], 'lines' => [ [ 'title' => 'Müller café', 'qty' => '1', 'price' => '10,00' ] ] ] );
 
-check( 'the same draft without the character is finalised: Ł and ź are printed as letters by the sheet and are not named', docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => $glyphDraft['id'] ] ) ) === '200 -' );
+check( 'the same draft without the character is finalised', docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => $glyphDraft['id'] ] ) ) === '200 -' );
+
+// What the code page of Windows has is printed: the file carries its bytes (ü FC, ß DF, euro 80, low quote 84, high quotes 93 and 94, en dash 96, ellipsis 85) - and the answer is the same on a server whose iconv has no //TRANSLIT
+$printedDocument = docFinal( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Müller Straße €', 'description' => '„Zitat“ – Ende …', 'qty' => '1', 'price' => '10,00' ] ] ] );
+$printedStream = $printedDocument === [] ? '' : docPdfText( \Nino\Filesystem::path( $web, $printedDocument['pdf_path'] ) );
+
+check( 'a document with Müller, Straße, € and „Zitat“ – Ende … is finalised and its file holds the bytes of the code page of Windows for them',
+	$printedDocument !== [] && str_contains( $printedStream, \Nino\Modules\Pdf\Document\Document::literal( "M\xFCller Stra\xDFe \x80" ). ' Tj' ) === true
+	&& str_contains( $printedStream, \Nino\Modules\Pdf\Document\Document::literal( "\x84Zitat\x93 \x96 Ende \x85" ). ' Tj' ) === true && str_contains( $printedStream, '(M?ller' ) === false );
+
+// What it has not is named with the character and the field, whatever iconv of the server would make of it: an l with a stroke, an o with a double acute, an emoji, a combining mark that stands alone and the soft hyphen
+$notPrinted = [];
+
+foreach( [ "\u{142}" => 'U+0142', "\u{150}" => 'U+0150', "\u{1F600}" => 'U+1F600', "\u{301}" => 'U+0301', "\u{AD}" => 'U+00AD' ] as $char => $point ) {
+
+	$char = (string) $char;
+	$one = docPost( $web, 'crm-documents/finalise', [ 'id' => docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Mix', 'description' => 'a '. $char. ' b', 'qty' => '1', 'price' => '10,00' ] ] ] )['id'] ?? 0 ] );
+
+	if( $char === "\u{AD}" ) {
+		// The save takes the soft hyphen out of a text (Lines::normal()); a document from before holds it and is refused with it - the row is written as an older version wrote it
+		$old = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Mix', 'qty' => '1', 'price' => '10,00' ] ] ] );
+		\Nino\Modules\Crm\Db::exec( $web, 'UPDATE document_lines SET description = :value WHERE document_id = :id', [ 'value' => 'a'. $char. 'b', 'id' => (int) $old['id'] ] );
+		$one = docPost( $web, 'crm-documents/finalise', [ 'id' => $old['id'] ] );
+		$notPrinted[$point] = docCode( $one ) === '400 crm_documents_glyph_invisible' && ( $one[1]['params'][0] ?? '' ) === 'U+00AD';
+		continue;
+	}
+
+	$notPrinted[$point] = docCode( $one ) === '400 crm_documents_glyph' && ( $one[1]['params'][0] ?? '' ) === $char && ( $one[1]['params'][1] ?? '' ) === $point && ( $one[1]['field'] ?? '' ) === 'lines.0.description';
+}
+
+check( 'a character the code page has not is named at the finalising, none written as a letter of its own: l with a stroke, o with a double acute, a face, a combining mark that stands alone, the soft hyphen', array_filter( $notPrinted, static fn( bool $one ): bool => $one === false ) === [] && count( $notPrinted ) === 5 );
 
 $glyphClient = docClient( $web, [ 'name' => 'Ada Ω', 'street' => 'Weg 1' ] );
 $glyphKinds = [
@@ -2960,7 +2990,7 @@ $glyphAnswers = array_map( static fn( array $kind ): array => [ docPost( $web, '
 check( 'the title of a document without lines, an input of its template and the master data of the client are looked at as well, each named by its field', array_filter( $glyphAnswers, static fn( array $answer ): bool => docCode( $answer[0] ) !== '400 crm_documents_glyph' || $answer[0][1]['field'] !== $answer[1] || $answer[0][1]['params'][2] !== $answer[2] ) === [] );
 
 $glyphEn = docPost( $web, 'crm-documents/save', [ 'id' => $glyphKinds['title'][0]['id'], 'title' => 'Datenschutz' ] );
-check( 'what the sheet turns into letters or sets is no refusal, a character it cannot turn or drops is, a text that is not UTF-8 gives the replacement character, and a refused title may be changed', Glyphs::first( 'Ł ź ł ß ä € – “ ” … ™' ) === null && Glyphs::first( "a\xC3\x28b" ) === "\u{FFFD}" && Glyphs::first( 'a 中 b' ) === '中' && Glyphs::first( "a\u{AD}b" ) === "\u{AD}" && Glyphs::first( "a\u{200B}b" ) === "\u{200B}" && Glyphs::first( "a\u{200D}b" ) === "\u{200D}" && Glyphs::point( 'Ω' ) === 'U+03A9' && docCode( $glyphEn ) === '200 -' );
+check( 'what the code page has is no refusal, a character it has not or the sheet drops is, a text that is not UTF-8 gives the replacement character, and a refused title may be changed', Glyphs::first( 'ß ä ö ü Ä Ö Ü € – “ ” „ … ™ ©' ) === null && Glyphs::first( 'a ł b' ) === 'ł' && Glyphs::first( 'Ő' ) === 'Ő' && Glyphs::first( 'Ł ź' ) === 'Ł' && Glyphs::first( "a\xC3\x28b" ) === "\u{FFFD}" && Glyphs::first( "\u{142}\xFF" ) === "\u{FFFD}" && Glyphs::first( 'a 中 b' ) === '中' && Glyphs::first( "a\u{AD}b" ) === "\u{AD}" && Glyphs::first( "a\u{200B}b" ) === "\u{200B}" && Glyphs::first( "a\u{200D}b" ) === "\u{200D}" && Glyphs::point( 'Ω' ) === 'U+03A9' && docCode( $glyphEn ) === '200 -' );
 
 // Everything the package hands to the PDF is looked at: the unit of a line, each field of the frozen client, the particulars of the seller and the currency; a mark that stands alone and that the sheet drops is as little to print as a question mark
 $unitDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Mix', 'unit' => 'Ω', 'qty' => '1', 'price' => '10,00' ] ] ] );
@@ -2969,7 +2999,7 @@ $aloneDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => "\u
 $aloneAnswer = docPost( $web, 'crm-documents/finalise', [ 'id' => $aloneDraft['id'] ?? 0 ] );
 
 check( 'the unit of a line is looked at: Ω in it is refused with its field, and a combining mark that stands alone - which the sheet would drop - is refused with its code point, nothing is numbered', docCode( $unitAnswer ) === '400 crm_documents_glyph' && ( $unitAnswer[1]['field'] ?? '' ) === 'lines.0.unit' && ( $unitAnswer[1]['params'][2] ?? '' ) === 'Position 1, Einheit'
-	&& docCode( $aloneAnswer ) === '400 crm_documents_glyph' && ( $aloneAnswer[1]['params'][1] ?? '' ) === 'U+0301' && ( $aloneAnswer[1]['field'] ?? '' ) === 'lines.0.title' && Glyphs::first( "a \u{0301}" ) === "\u{0301}" && Glyphs::first( "\n\t x" ) === null && Glyphs::first( "a\u{00A0}b\u{2003}c" ) === null );
+	&& docCode( $aloneAnswer ) === '400 crm_documents_glyph' && ( $aloneAnswer[1]['params'][1] ?? '' ) === 'U+0301' && ( $aloneAnswer[1]['field'] ?? '' ) === 'lines.0.title' && Glyphs::first( "a \u{0301}" ) === "\u{0301}" && Glyphs::first( "\n\t x" ) === null && Glyphs::first( "a\x01b\x0Bc\x0Cd\x7Fe" ) === null && Glyphs::first( "a\u{00A0}b" ) === null && Glyphs::first( "a\u{2003}c" ) === "\u{2003}" );
 
 $clientFields = [ 'company' => [ 'Firma Ω', 'Kunde, Firma' ], 'street' => [ 'Weg Ω', 'Kunde, Straße' ], 'city' => [ 'Ωstadt', 'Kunde, Ort' ] ];
 $clientAnswers = [];
@@ -2987,7 +3017,7 @@ $settingSave = static fn( array $data ): string => docAnswer( $web, 'crm/setting
 $particularsBefore = [ docSetting( $web, 'tax_id' ), docSetting( $web, 'bank_name' ), docSetting( $web, 'currency' ) ];
 
 check( 'the particulars of the seller that the PDF prints refuse a character it cannot print when they are saved: the tax number, the name of the bank and the currency, and nothing is changed', $settingSave( [ 'tax_id' => 'Steuer Ж-12' ] ) === '400 crm_documents_particular_tax_id' && $settingSave( [ 'bank_name' => 'Bank Ж' ] ) === '400 crm_documents_particular_bank_name'
-	&& $settingSave( [ 'currency' => 'Ж' ] ) === '400 crm_documents_setting' && $settingSave( [ 'bank_name' => 'Bank Łódź', 'currency' => 'zł' ] ) === '200 -' && [ docSetting( $web, 'tax_id' ), docSetting( $web, 'bank_name' ), docSetting( $web, 'currency' ) ] === [ $particularsBefore[0], 'Bank Łódź', 'zł' ] );
+	&& $settingSave( [ 'currency' => 'Ж' ] ) === '400 crm_documents_setting' && $settingSave( [ 'bank_name' => 'Bank Łódź' ] ) === '400 crm_documents_particular_bank_name' && $settingSave( [ 'bank_name' => 'Bank Düsseldorf', 'currency' => '£' ] ) === '200 -' && [ docSetting( $web, 'tax_id' ), docSetting( $web, 'bank_name' ), docSetting( $web, 'currency' ) ] === [ $particularsBefore[0], 'Bank Düsseldorf', '£' ] );
 
 $settingSave( [ 'bank_name' => $particularsBefore[1], 'currency' => $particularsBefore[2] ] );
 
@@ -3000,7 +3030,7 @@ $legacyAnswer = docPost( $web, 'crm-documents/finalise', [ 'id' => $legacyDraft[
 check( 'a particular of the seller that is in the settings from before and cannot be printed is refused at the finalising with its setting named, and the draft stays a draft', docCode( $legacyAnswer ) === '400 crm_documents_glyph' && ( $legacyAnswer[1]['params'][0] ?? '' ) === 'Ж' && ( $legacyAnswer[1]['params'][2] ?? '' ) === 'Einstellungen, Bank'
 	&& Documents::get( $web, (int) $legacyDraft['id'] )['state'] === 'draft' && docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => $legacyDraft['id'] ] ) ) === '200 -' );
 
-// An emoji is a picture the sheet of the PDF cannot draw, and iconv turns some of them into signs of their own - a face into :-), a heart into <3 - which the sheet would print in its place: the finalising refuses it in every text the PDF prints,
+// An emoji is a picture the sheet of the PDF cannot draw, and the sheet would print a question mark in its place: the finalising refuses it in every text the PDF prints,
 // with the character in the sentence, and nothing is numbered
 $face = "\u{1F642}";
 $faceLine = static fn( array $line ): array => [ 'lines' => [ $line + [ 'title' => 'Mix', 'qty' => '1', 'price' => '10,00' ] ] ];
@@ -3044,7 +3074,7 @@ check( 'an emoji in any text the PDF prints is refused at the finalising with th
 
 $faceOnes = [ "\u{1F642}", "\u{1F600}", "\u{2764}", "\u{263A}", "\u{2665}", "a \u{1F642} b", "\u{1F600}\u{FE0F}" ];
 
-check( 'what iconv turns into a sign of its own is named like the character the code page cannot carry at all, and what the code page has - the copyright sign, the registered sign, the trade mark - is none',
+check( 'an emoji is named like every character the code page has not, and what the code page has - the copyright sign, the registered sign, the trade mark - is none',
 	array_filter( $faceOnes, static fn( string $one ): bool => Glyphs::first( $one ) === null ) === [] && Glyphs::first( "a \u{1F642} b" ) === "\u{1F642}" && Glyphs::first( "\u{A9} \u{AE} \u{2122} \u{2026} \u{20AC}" ) === null );
 
 $faceSettings = [ docAnswer( $web, 'crm/settings-save', [ 'tax_id' => '12/'. $face ] ), docAnswer( $web, 'crm/settings-save', [ 'bank_name' => 'Bank '. $face ] ), docAnswer( $web, 'crm/settings-save', [ 'currency' => $face ] ) ];

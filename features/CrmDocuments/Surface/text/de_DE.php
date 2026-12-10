@@ -437,7 +437,7 @@ return [
 	'error.crm_documents_restore_foreign' => 'Unter dem Dateinamen liegt bereits eine andere Datei, ein Link oder ein Ordner. Das wird nicht überschrieben. Entferne es zuerst von Hand.',
 	'error.crm_documents_restore_nothing' => 'Von diesem Beleg fehlt keine Datei.',
 	'error.crm_documents_format' => 'Der Wert hat ein ungültiges Format.',
-	'error.crm_documents_glyph' => 'Das Zeichen %s (%s) kann im PDF nicht dargestellt werden: Es erschiene als Fragezeichen, als anderes Zeichen oder gar nicht. Es steht hier: %s. Ersetze es und schreib den Beleg dann fest.',
+	'error.crm_documents_glyph' => 'Das Zeichen %s (%s) kann im PDF nicht dargestellt werden: Dort stünde ein Fragezeichen oder gar nichts. Es steht hier: %s. Ersetze es und schreib den Beleg dann fest.',
 	'error.crm_documents_gross' => 'Eine Rechnung braucht einen Betrag über 0, ein Angebot darf nicht unter 0 liegen. Rückerstattungen stellst Du als Stornorechnung aus.',
 	'error.crm_documents_id' => 'Belegnummer ist ungültig.',
 	'error.crm_documents_inactive' => 'Der Kunde ist deaktiviert. Aktiviere ihn auf der Kundenkarte.',

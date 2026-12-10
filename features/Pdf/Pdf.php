@@ -370,8 +370,8 @@ namespace Nino\Modules {
 
 		/**
 		 *	The characters of a text that a PDF does not print as they are. Every text is set in the WinAnsi code page (Windows-1252) in every font, the twelve standard ones and the TrueType files of the project alike: a character
-		 *	the code page has is one byte and stands as itself, and any other is written as what the encoder makes of it - the letters iconv has for it (an l with a stroke is an l, a face is :-) ), a question mark where it has none,
-		 *	nothing for the soft hyphen, the zero width characters and the control characters. A caller whose text is the books asks first and refuses what it cannot have printed in other letters than it was written.
+		 *	the code page has is one byte and stands as itself, and any other is a question mark (an l with a stroke is no l, a face is no sign of letters),
+		 *	nothing for the soft hyphen, the zero width characters and the control characters. A caller whose text is the books asks first and refuses what it cannot have printed as it was written.
 		 *	The answer is the encoder's own: each character is put to \Nino\Modules\Pdf\Layout\Text::encode(), and it is named where what comes out is not that character in one byte. The space, the tab, the line feed and
 		 *	the carriage return are blanks, which the layout prints as a space, and are not named; the form feed is named, for the HTML parser of an older libxml drops it from a token and an input sets a space for it. What a TrueType file of the project lacks of the code page is no question of the encoder and is not named, nor is a token that the layout takes out
 		 *	because nobody has it. What is no UTF-8 is the replacement character, once, wherever a sequence of bytes is none

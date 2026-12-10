@@ -818,8 +818,8 @@ cpPost( $where8, $sessions8['both@example.org'], 'crm-pdf/layout-save', [ 'forma
 $tokens = cpPost( $where8, $sessions8['both@example.org'], 'crm-pdf/preview', [ 'name' => 'Tokens', 'tag' => '', 'blocks' => [ $ownHtml( '<p>Number [[/document/number]], name [[probe.name]], unknown [[/nothing/here]] [[page]]</p>' ) ] ] );
 $tokensLayout = cpPost( $where8, $sessions8['both@example.org'], 'crm-pdf/layout-preview' );
 $printedTokens = cpPrinted( (string) base64_decode( (string) ( $tokens[1]['pdf'] ?? '' ), true ) );
-check( 'the sample value of a token is not the owner\'s text and is not asked: it is printed - the character of it that the code page does not have as a letter of its own - and the answer names nothing, in the text and in the header, and in the preview of the layout',
-	$tokens[0] === 200 && str_contains( $printedTokens, 'Number MK-l-x' ) === true && str_contains( $printedTokens, '[/nothing/here]' ) === true && $tokens[1]['unprintable'] === [] && $tokensLayout[1]['unprintable'] === [] );
+check( 'the sample value of a token is not the owner\'s text and is not asked: it is printed - the character of it that the code page does not have as a question mark - and the answer names nothing, in the text and in the header, and in the preview of the layout',
+	$tokens[0] === 200 && str_contains( $printedTokens, 'Number MK-?-x' ) === true && str_contains( $printedTokens, '[/nothing/here]' ) === true && $tokens[1]['unprintable'] === [] && $tokensLayout[1]['unprintable'] === [] );
 unset( $GLOBALS['cpSet'] );
 
 // The limit: the answer names the first of them and counts the others, whatever the texts hold
@@ -855,7 +855,7 @@ $probes = $send( [ $ownHtml( "<p>a\0b \u{142}</p><img src=\"x\" onerror=\"alert(
 	[ 'type' => 'input', 'name' => 'probe-one', 'label' => "A\0B <b>x</b> \"q\" [[page]]", 'multiline' => false, 'required' => false ] ] );
 check( 'a NUL byte and markup that is none of the layout\'s are texts: the answer is made, it names the three letters that are not printed as they are and the NUL byte of a label - what a parser makes of a NUL byte in the HTML is the parser\'s, and the answer holds nothing else but that - and raises no PHP message', $probes[0] === 200 && array_values( array_intersect( $probes[1]['unprintable'], [ "\u{142}", "\u{3A9}", "\u{133}" ] ) ) === [ "\u{142}", "\u{3A9}", "\u{133}" ]
 	&& in_array( "\0", $probes[1]['unprintable'], true ) === true && array_diff( $probes[1]['unprintable'], [ "\u{142}", "\u{3A9}", "\u{133}", "\0", "\u{FFFD}" ] ) === [] && $probes[1]['unprintableMore'] === 0 && ninoWarnings() === []
-	&& str_contains( cpPrinted( $bytesOf( $probes ) ), 'ij' ) === true && str_contains( cpPrinted( $bytesOf( $probes ) ), 'alert' ) === false );
+	&& str_contains( cpPrinted( $bytesOf( $probes ) ), 'ij' ) === false && str_contains( cpPrinted( $bytesOf( $probes ) ), '?' ) === true && str_contains( cpPrinted( $bytesOf( $probes ) ), 'alert' ) === false );
 
 // A label is trimmed as the feature trims it, and what is printed is what is named: the NUL byte and the vertical tab around a label are no part of it
 $trimmed = $send( [ [ 'type' => 'input', 'name' => 'field-one', 'label' => "\0Name\x0B", 'multiline' => false, 'required' => false ], [ 'type' => 'signature', 'name' => 'sign-one', 'party' => 'owner', 'label' => "Sig\0", 'page' => 'last', 'x' => 20, 'y' => 200, 'w' => 60, 'h' => 20, 'line' => false ] ] );

@@ -959,7 +959,17 @@ namespace Nino\Modules\Crm\Surface {
 		private static function draw( string $initials, string $brand ): ?string {
 
 			$size = 180;
-			$text = (string) @iconv( 'UTF-8', 'ISO-8859-1//IGNORE', $initials );
+			// A letter ISO-8859-1 does not have is left out (the table of mbstring is the same on every server, the answers of iconv are not)
+			$substitute = mb_substitute_character();
+
+			try {
+				mb_substitute_character( 'none' );
+				$text = (string) mb_convert_encoding( $initials, 'ISO-8859-1', 'UTF-8' );
+			}
+			finally {
+				mb_substitute_character( $substitute );
+			}
+
 			$text = $text === '' ? '?' : $text;
 			$font = 5;
 			$cell = [ imagefontwidth( $font ) * strlen( $text ), imagefontheight( $font ) ];

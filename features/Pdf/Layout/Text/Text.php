@@ -16,8 +16,8 @@ namespace Nino\Modules\Pdf\Layout {
 	 *	Nino							A compact filesystembased php framework
 	 *	Text							Wrapping and measuring over the metrics of the standard fonts.
 	 *
-	 *										Text is turned into WinAnsi bytes first (iconv, a character the
-	 *										code page cannot carry becomes a question mark) and then into
+	 *										Text is turned into WinAnsi bytes first (mbstring, a character the
+	 *										code page does not have becomes a question mark) and then into
 	 *										atoms, each measured: a word, a space, a forced break, a picture.
 	 *										Whitespace collapses the way a browser collapses it - a run of it
 	 *										is one space - and a no-break space stays inside its word.
@@ -46,8 +46,8 @@ namespace Nino\Modules\Pdf\Layout {
 		public const float LEADING = 1.35;
 
 		/**
-		 *	UTF-8 as WinAnsi (Windows-1252) bytes. What the code page cannot carry becomes a question
-		 *	mark; the soft hyphen and the zero width characters are dropped
+		 *	UTF-8 as WinAnsi (Windows-1252) bytes. What the code page does not have becomes a question
+		 *	mark - an l with a stroke is no l, a face is no sign of letters; the soft hyphen and the zero width characters are dropped
 		 *
 		 *	@param		string		$text
 		 *
@@ -60,22 +60,25 @@ namespace Nino\Modules\Pdf\Layout {
 			if( $text === '' )
 				return '';
 
-			$ansi = @iconv( 'UTF-8', 'WINDOWS-1252//TRANSLIT', $text );
+			// The table of mbstring is the same on every server; iconv is not (the one of musl converts no character it has no letter for). Bytes that are not UTF-8 are a question mark each, like a character the code page does not have
+			$substitute = mb_substitute_character();
 
-			if( $ansi === false ) {
-
-				// Bytes that are not UTF-8: each one a question mark, the rest as it is
-				$substitute = mb_substitute_character();
+			try {
 				mb_substitute_character( 0x3F );
 				$ansi = (string) mb_convert_encoding( $text, 'Windows-1252', 'UTF-8' );
+			}
+			finally {
 				mb_substitute_character( $substitute );
 			}
+
+			// The five bytes the code page leaves unassigned (measured with mbstring of PHP 8.3: U+0081, U+008D, U+008F, U+0090 and U+009D come out as the byte of the same number, the other controls as a question mark): a question mark like the rest
+			$ansi = strtr( $ansi, [ "\x81" => '?', "\x8D" => '?', "\x8F" => '?', "\x90" => '?', "\x9D" => '?' ] );
 
 			return (string) preg_replace( '/[\x00-\x08\x0B\x0E-\x1F\x7F]/', '', $ansi );
 		}
 
 		/**
-		 *	The characters of a text that encode() does not print as they are: one it turns into others (an l with a stroke into l, a face into :-) ), one it turns into a question mark, and one it drops (the soft hyphen,
+		 *	The characters of a text that encode() does not print as they are: one it turns into a question mark (an l with a stroke, a face, a letter of another script) and one it drops (the soft hyphen,
 		 *	the zero width characters, a control character). A character is printed as itself where what encode() makes of it is one byte that is the character in the code page - the question is put to encode() itself, so that
 		 *	there is no second set of rules. The space, the tab, the line feed and the carriage return are blanks: the layout prints each as a space. The form feed is no such blank on every server - the HTML parser of an older libxml drops it from the text of a token, and an input sets a space for it - so it is named. What a font of the project lacks of the code page is not asked here
 		 *
@@ -107,7 +110,7 @@ namespace Nino\Modules\Pdf\Layout {
 				$ansi = self::encode( $char );
 
 				// encode() keeps the form feed, and the layout does not print it as itself on every way a text goes in (measured: gone from a token with libxml 2.9 and a space with a parser that takes it for a blank, a space in an input)
-				$printed[$char] = strlen( $ansi ) === 1 && @iconv( 'WINDOWS-1252', 'UTF-8', $ansi ) === $char && $char !== "\f";
+				$printed[$char] = strlen( $ansi ) === 1 && mb_convert_encoding( $ansi, 'UTF-8', 'Windows-1252' ) === $char && $char !== "\f";
 
 				if( $printed[$char] === false )
 					$found[] = $char;
