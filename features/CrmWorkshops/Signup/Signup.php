@@ -33,7 +33,7 @@ namespace Nino\Modules\CrmWorkshops {
 	 *																												cancelled and closed with the sentence, over and past the last day to sign up with the sentence and without the form. ?state=sent is the answer of
 	 *																												the first step. Every answer under /<path> carries X-Robots-Tag noindex, nofollow, whatever the state and whichever host
 	 *										POST  /<path>/<uid>/signup							the first step: the address, the token of the form and a honeypot. Whatever the address is - unknown, a client, registered, waiting, cancelled, rate
-	 *																												limited - the answer is the same redirect to ?state=sent and it goes out before any work is done: the counting (10 tries an hour for a visitor, 3 for
+	 *																												limited - the answer is the same redirect to ?state=sent and it goes out before any work is done: the counting (half of \Nino\Mail::CONFIRM_NET_CAP tries an hour for a visitor, 3 for
 	 *																												an address at one event, 6 for a mailbox, the "+tag" of an address not counted), the row or the link and the mail come after the answer (later()), so
 	 *																												that what the answer costs says nothing of the address. No mail goes to an address that was not counted
 	 *										GET   /<path>/<uid>/r/<token>						the second step: it shows and changes nothing (a mail scanner opens links). A pending registration: the state of the seats and - for an address that
