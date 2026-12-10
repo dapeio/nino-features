@@ -64,12 +64,9 @@
 	font-size: max(.75rem, 12px);
 }
 
-/* The head of the list of all pairs is a control: the floor of a target is 24px, and the workbench draws the summary of a details 22px high */
-#design-list .design-allpairs > summary {
-	display: flex;
-	align-items: center;
-	min-height: max(1.5rem, 24px);
-	cursor: pointer;
+/* The palette and the contrast of its pairs are two accordions of one section each: the second stands a little below the first, and the sentence at the top of its body is the one the person reads first */
+#design-list .design-palette > .nino-admin-accordion + .nino-admin-accordion {
+	margin-block-start: .75rem;
 }
 
 #design-list .design-palette-mode {

@@ -129,8 +129,8 @@ function world() {
 			h.admin.design.showCurrent();
 			w.answer( 200, copy( body ?? OPEN ) );
 
-			// A section is drawn when it is opened: the sections are opened one by one, as a person does
-			findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && String( node.className ).indexOf('nino-admin-accordion-button') === 0 && node.getAttribute('aria-expanded') === 'false' } ).forEach( function( head ) { fire( head, 'click' ) } );
+			// A section is drawn when it is opened: the sections are opened one by one, as a person does - the heads of the sections, not those of the two accordions of the palette, whose state is what a suite looks at
+			findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && String( node.id ).indexOf('design-acc-') === 0 && node.getAttribute('aria-expanded') === 'false' } ).forEach( function( head ) { fire( head, 'click' ) } );
 		},
 		// What the next preview request holds, answered with a draft that has a token of its own
 		preview : function( token, extra ) {
@@ -190,6 +190,26 @@ const rowOf = function( w, key ) {
 
 	return { reset : reset, end : end, field : field };
 };
+
+// The two accordions of the palette: the colours, and the contrast of the pairs - each one section, with its head, its chip and its body
+const palettePart = function( w, name ) {
+
+	const head = byId( w.mount, 'design-'+ name+ '-acc-0-head' );
+	const chip = head === null ? [] : findAll( head, function( node ) { return String( node.className ).split(' ').indexOf('nino-admin-accordion-badge') !== -1 } );
+
+	return {
+		head : head,
+		label : head === null ? null : findAll( head, function( node ) { return node.className === 'nino-admin-accordion-label' } )[0].textContent,
+		chip : chip.length === 1 && chip[0].hidden !== true ? chip[0].textContent : '',
+		tone : chip.length === 1 ? chip[0].dataset.state : '',
+		open : head !== null && head.getAttribute('aria-expanded') === 'true',
+		body : byId( w.mount, 'design-'+ name+ '-acc-0-body' ),
+	};
+};
+// What of a class a part holds - nothing where its body was not made, as a head that has never been opened has none
+const within = function( part, name ) { return part.body === null ? [] : findAll( part.body, function( node ) { return node.className === name } ) };
+const pairsPart = function( w ) { return palettePart( w, 'pairs' ) };
+const colourPart = function( w ) { return palettePart( w, 'palette' ) };
 
 const draft = function( w ) { return w.requests.filter( function( request ) { return request.action === 'design/preview' } ).pop() };
 
@@ -263,7 +283,7 @@ const wanted = new Set();
 	w.open();
 
 	check( 'B. the screen is a work surface of its own: the sections, the preview beside them and one bar with one main button - nothing but the workbench\'s blocks',
-		findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion' } ).length === 1 && findAll( w.mount, function( node ) { return node.tagName === 'IFRAME' } ).length === 1
+		findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion' } ).length === 3 && findAll( w.mount, function( node ) { return node.tagName === 'IFRAME' } ).length === 1
 		&& findAll( w.mount, function( node ) { return String( node.className ).indexOf('nino-admin-btn-primary') !== -1 } ).length === 1 && findAll( w.mount, function( node ) { return node.tagName === 'FORM' } ).length === 0 );
 
 	// A work surface with a head: the surface fills the pane, and the tools of the preview stand in the bar over the preview
@@ -274,8 +294,10 @@ const wanted = new Set();
 		surface.length === 1 && String( surface[0].className ).split(' ').indexOf('nino-admin-split--fill') !== -1 && over.length === 1
 		&& findAll( over[0], function( node ) { return node.className === 'nino-admin-previewtools' } ).length === 1 );
 
-	const labels = findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion-label' } ).map( function( node ) { return node.textContent } );
-	const summaries = findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion-summary' } ).map( function( node ) { return node.textContent } );
+	// The five sections are the heads of the accordion of the screen; the palette and its pairs are accordions of their own inside the first
+	const heads = findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && String( node.id ).indexOf('design-acc-') === 0 } );
+	const labels = heads.map( function( head ) { return findAll( head, function( node ) { return node.className === 'nino-admin-accordion-label' } )[0].textContent } );
+	const summaries = heads.map( function( head ) { return findAll( head, function( node ) { return node.className === 'nino-admin-accordion-summary' } )[0].textContent } );
 
 	check( 'B. the five sections are Colours, Type, Mode, Sizes and Logo, in this order, and say that no value of theirs is the project\'s own - but the logo, which says its two places',
 		labels.join() === [ W('word/colours'), W('word/type'), W('word/mode'), W('word/sizes'), W('word/logo') ].join() && summaries.join() === [ W('msg/own-none'), W('msg/own-none'), W('msg/own-none'), W('msg/own-none'), '/logo · /logo/dark' ].join() );
@@ -297,9 +319,9 @@ const wanted = new Set();
 	const fonts = findAll( byId( w.mount, 'design-font-title' ), function( node ) { return node.tagName === 'OPTION' } ).map( function( option ) { return option.textContent } );
 
 	check( 'B. the fonts are the three of the system, named in words, and the folders of the project, named as their font.json names them', fonts.join() === [ W('word/font-system-sans'), W('word/font-system-serif'), W('word/font-system-mono'), 'Open Sans' ].join() );
-	check( 'B. the palette is the eight colours of each mode, with the sentence of its contrast and the list of every pair behind a summary', findAll( w.mount, function( node ) { return node.className === 'design-role' } ).length === 16
-		&& text( w.mount ).indexOf( 'design-least' ) === -1 && findAll( w.mount, function( node ) { return node.className === 'design-least' } )[0].textContent.indexOf('4.4') !== -1
-		&& findAll( w.mount, function( node ) { return node.className === 'design-allpairs' } )[0].open === true && findAll( w.mount, function( node ) { return node.tagName === 'SUMMARY' } )[0].textContent === 'All 9 pairs' );
+	check( 'B. the palette is the eight colours of each mode, with the sentence of its contrast and the list of every pair behind a head', findAll( w.mount, function( node ) { return node.className === 'design-role' } ).length === 16
+		&& text( w.mount ).indexOf( 'design-least' ) === -1 && within( pairsPart( w ), 'design-least' ).map( function( node ) { return node.textContent } ).join().indexOf('4.4') !== -1
+		&& within( pairsPart( w ), 'design-pair' ).length === 9 );
 	check( 'B. a pair that falls short is said in words and with a mark, and the others reach', findAll( w.mount, function( node ) { return node.className === 'design-pair' && node.dataset.state === 'error' } ).length === 1
 		&& findAll( w.mount, function( node ) { return node.className === 'design-pair' && node.dataset.state === 'ok' } ).length === 8
 		&& text( findAll( w.mount, function( node ) { return node.className === 'design-pair' && node.dataset.state === 'error' } )[0] ).indexOf( W('word/falls-short') ) !== -1 );
@@ -668,7 +690,6 @@ const wanted = new Set();
 {
 	const pairsOf = function( w ) { return findAll( w.mount, function( node ) { return node.className === 'design-pair' } ) };
 	const onSecond = function( w ) { return pairsOf( w ).filter( function( node ) { return text( node ).indexOf( W('role/on-second') ) !== -1 } ).length };
-	const summary = function( w ) { return findAll( w.mount, function( node ) { return node.tagName === 'SUMMARY' } )[0].textContent };
 	const least = function( w ) { return findAll( w.mount, function( node ) { return node.className === 'design-least' } )[0].textContent };
 	const colour2 = function( w ) { return byId( w.mount, 'design-color-2' ) };
 
@@ -692,9 +713,12 @@ const wanted = new Set();
 	check( 'H. where the roles painted are none and the project has no value, the field of the second colour and its row are not drawn - the first colour and the tone are',
 		colour2( hidden ) === null && byId( hidden.mount, 'design-reset-color-2' ) === null && byId( hidden.mount, 'design-color-1' ) !== null && byId( hidden.mount, 'design-reset-tone' ) !== null
 		&& text( hidden.mount ).indexOf( W('label/color-2') ) === -1 );
-	check( 'H. ...the text on the second colour leaves the pairs, the count and the verdict: 8 pairs that all reach, and the pair that falls short is not told',
-		onSecond( hidden ) === 0 && summary( hidden ) === 'All 8 pairs' && pairsOf( hidden ).length === 8 && least( hidden ).indexOf('4.6') !== -1 && pairsOf( hidden ).every( function( node ) { return node.dataset.state === 'ok' } )
-		&& findAll( hidden.mount, function( node ) { return node.className === 'design-allpairs' } )[0].open === false );
+	// The body of an accordion is made when it is first opened: the pairs are looked at once the head is pressed
+	const closed = pairsPart( hidden ).open === false && pairsOf( hidden ).length === 0;
+
+	fire( pairsPart( hidden ).head, 'click' );
+	check( 'H. ...the text on the second colour leaves the pairs, the chip and the verdict: the head says OK and is closed, and its 8 pairs all reach, the pair that falls short is not told',
+		closed === true && onSecond( hidden ) === 0 && pairsPart( hidden ).chip === W('state/pairs-ok') && pairsOf( hidden ).length === 8 && least( hidden ).indexOf('4.6') !== -1 && pairsOf( hidden ).every( function( node ) { return node.dataset.state === 'ok' } ) );
 	hidden.preview();
 	type( hidden, 'design-color-1', '#334455' );
 	hidden.rest();
@@ -706,7 +730,7 @@ const wanted = new Set();
 
 		const w = opened( one[1] );
 
-		shown[one[0]] = colour2( w ) !== null && byId( w.mount, 'design-reset-color-2' ) !== null && onSecond( w ) === 1 && summary( w ) === 'All 9 pairs' && least( w ).indexOf('3.1') !== -1
+		shown[one[0]] = colour2( w ) !== null && byId( w.mount, 'design-reset-color-2' ) !== null && onSecond( w ) === 1 && pairsPart( w ).chip === '1 too weak' && least( w ).indexOf('3.1') !== -1
 			&& pairsOf( w ).filter( function( node ) { return node.dataset.state === 'error' } ).length === 1;
 	} );
 
@@ -723,7 +747,7 @@ const wanted = new Set();
 
 	const reopened = opened( { roles : [], values : {}, stamp : 'stamp-3' } );
 
-	check( 'H. ...and the screen opened after the value is gone from the project draws none of it', colour2( reopened ) === null && onSecond( reopened ) === 0 && summary( reopened ) === 'All 8 pairs' );
+	check( 'H. ...and the screen opened after the value is gone from the project draws none of it', colour2( reopened ) === null && onSecond( reopened ) === 0 && pairsPart( reopened ).chip === W('state/pairs-ok') );
 
 	// The second colour that is not set follows the first - which is what the page shows (the stylesheet writes initial for it), by the number the server works out as well
 	const first = opened( { roles : null, values : { 'color-1' : '#9a4b1d' }, stamp : 'stamp-4' } );
@@ -757,9 +781,9 @@ const wanted = new Set();
 	w.open();
 
 	const expanded = function() {
-		return findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && String( node.className ).indexOf('nino-admin-accordion-button') === 0 && node.getAttribute('aria-expanded') === 'true' } );
+		return findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && String( node.id ).indexOf('design-acc-') === 0 && node.getAttribute('aria-expanded') === 'true' } );
 	};
-	const heads = findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && String( node.className ).indexOf('nino-admin-accordion-button') === 0 } );
+	const heads = findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && String( node.id ).indexOf('design-acc-') === 0 } );
 
 	// The helper opens every section one after the other, as a person does: what is open at the end is the last one
 	check( 'I. the sections that are opened one after the other leave one open - the last', heads.length === 5 && expanded().length === 1 && expanded()[0] === heads[4] );
@@ -826,6 +850,80 @@ const wanted = new Set();
 	fire( rowOf( w, 'color-1' ).reset, 'click' );
 	check( 'I. a press on the button takes the own value back, disables the button and puts the focus in the field', rowOf( w, 'color-1' ).reset.disabled === true
 		&& w.doc.activeElement === byId( w.mount, 'design-color-1' ) );
+}
+
+// --- J. the palette and the contrast of its pairs are two accordions of one section each ------------------------------------------------
+
+{
+	const ok = copy( OPEN.palette );
+
+	ok.contrast['dark quiet/picture'] = 4.6;
+
+	const weak = copy( ok );
+
+	weak.contrast['light quiet/base'] = 3.2;
+	weak.contrast['dark quiet/picture'] = 3.9;
+
+	// A draft is sent and answered, and the screen is redrawn from the answer: the hand types, rests, and the server says what the palette is
+	const redraw = function( w, extra ) {
+
+		type( w, 'design-color-1', '#334455' );
+		w.rest();
+		w.preview( 'b'.repeat( 32 ), extra );
+	};
+	const start = function( palette ) {
+
+		const w = world();
+
+		w.open( Object.assign( copy( OPEN ), { palette : copy( palette ) } ) );
+		w.preview( undefined, { palette : copy( palette ) } );
+
+		return w;
+	};
+
+	const w = start( ok );
+	const colours = colourPart( w );
+	const pairs = pairsPart( w );
+
+	check( 'J. the palette and the contrast of the pairs are two accordions with one section each: the heads "Palette" and "Contrast of the text pairs", the title without the number of pairs',
+		findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion' } ).length === 3 && colours.label === W('label/palette') && pairs.label === W('label/pairs') && pairs.label === 'Contrast of the text pairs'
+		&& /\d/.test( pairs.label ) === false && text( w.mount ).indexOf( W('hint/palette') ) !== -1
+		&& findAll( w.mount, function( node ) { return /^design-(palette|pairs)-acc-\d+-head$/.test( node.id ) } ).length === 2 );
+	check( 'J. the palette is open at the start with its eight colours of each mode, and a press on its head closes it and a second opens it (collapsible)',
+		colours.open === true && findAll( colours.body, function( node ) { return node.className === 'design-role' } ).length === 16 && ( fire( colours.head, 'click' ), colourPart( w ).open === false ) && ( fire( colours.head, 'click' ), colourPart( w ).open === true ) );
+	check( 'J. where every pair reaches the chip says "OK" in the tone of a good state and the head is closed',
+		pairs.chip === 'OK' && pairs.chip === W('state/pairs-ok') && pairs.tone === 'ok' && pairs.open === false );
+
+	// The sentence of the lowest contrast and the pairs are in the body of the head
+	fire( pairs.head, 'click' );
+	check( 'J. ...the sentence of the lowest contrast and the pairs of both modes and of the colours are in its body, which opens by a press',
+		pairsPart( w ).open === true && within( pairsPart( w ), 'design-least' ).length === 1 && within( pairsPart( w ), 'design-pair' ).length === 9
+		&& within( pairsPart( w ), 'design-least' ).map( function( node ) { return node.textContent } ).join().indexOf('4.6') !== -1 );
+
+	// A press is kept where the palette is recalculated
+	fire( colours.head, 'click' );
+	redraw( w, { palette : copy( ok ) } );
+	check( 'J. what the person opened and closed stays so when a new value brings a new palette: the pairs stay open, the palette stays closed',
+		pairsPart( w ).open === true && colourPart( w ).open === false && pairsPart( w ).chip === 'OK' && byId( w.mount, 'design-color-1' ).value === '#334455' );
+
+	// The verdict changes: a pair falls short, and the pairs open of themselves, in words
+	redraw( w, { palette : copy( weak ) } );
+	check( 'J. where a pair falls short the chip says so in a word and a number - "2 too weak" - in the tone of a warning, the pairs and the sentence of the lowest contrast are open, and the sentence names it',
+		pairsPart( w ).chip === '2 too weak' && pairsPart( w ).chip === W('state/pairs-short').replace( '%d', '2' ) && pairsPart( w ).tone === 'warn' && pairsPart( w ).open === true
+		&& within( pairsPart( w ), 'design-least' ).map( function( node ) { return node.textContent } ).join().indexOf('3.2') !== -1
+		&& within( pairsPart( w ), 'design-pair' ).filter( function( node ) { return node.dataset.state === 'error' } ).length === 2 );
+
+	// The person closes it while it is weak: the next draft that is as weak leaves it closed; the one that is good and then a weak one opens it
+	const second = start( weak );
+
+	check( 'J. a screen that starts with a pair that falls short has its pairs open of themselves', pairsPart( second ).open === true && pairsPart( second ).chip === '2 too weak' );
+	fire( pairsPart( second ).head, 'click' );
+	redraw( second, { palette : copy( weak ) } );
+	check( 'J. ...a press that closes them is kept while the verdict is the same', pairsPart( second ).open === false && pairsPart( second ).chip === '2 too weak' );
+	redraw( second, { palette : copy( ok ) } );
+	check( 'J. ...and the verdict that turns to "OK" is said at once, the head closed', pairsPart( second ).chip === 'OK' && pairsPart( second ).open === false );
+	redraw( second, { palette : copy( weak ) } );
+	check( 'J. ...and a pair that falls short after a verdict of "OK" opens them of themselves, the press given up with the old verdict', pairsPart( second ).open === true && pairsPart( second ).chip === '2 too weak' );
 }
 
 // --- G. every word the screens asked for ---------------------------------------------------------------------------------------

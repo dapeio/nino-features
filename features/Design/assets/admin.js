@@ -55,6 +55,11 @@
 		second	: true,
 		view		: null,
 		loop		: null,
+		// What the person did with the two accordions of the palette, kept over a redraw of them: the palette is open at the start, and the pairs are
+		// open of themselves where one falls short (null: the person has not pressed them since the verdict last changed)
+		paletteOpen	: true,
+		pairsOpen		: null,
+		pairsShort	: null,
 	};
 
 	/**
@@ -510,17 +515,6 @@
 
 	// --- the palette -------------------------------------------------------------------------------------------------
 
-	// A title with the sentence that says what it is behind a (?)
-	const titled = function( title, sentence ) {
-
-		const head = el( 'div', 'nino-admin-field-name design-fieldname design-titled' );
-
-		head.appendChild( el( 'span', '', title ) );
-		head.appendChild( Nino.adminUi.fieldHelp( sentence, { name : title } ) );
-
-		return head;
-	};
-
 	// A contrast as it is said everywhere: cut, not rounded, as the field of the colour cuts it, and written the way the language of the interface writes a number
 	const ratioSaid = function( ratio ) {
 		return word( 'msg/ratio', Nino.adminUi.colorModel.truncate( ratio ) );
@@ -570,16 +564,15 @@
 		const ratios = Object.keys( palette.contrast ).filter( function( pair ) { return pair !== 'second' || S.second === true } ).map( function( pair ) { return palette.contrast[pair] } );
 		const least = Math.min( ...ratios );
 		const short = ratios.filter( function( ratio ) { return ratio < Nino.adminUi.colorModel.ENOUGH } ).length;
-		const list = el( 'details', 'design-allpairs' );
-
-		box.appendChild( titled( word('label/palette'), word('hint/palette') ) );
+		const list = el('div');
+		const colours = el('div');
 
 		[ 'light', 'dark' ].forEach( function( mode ) {
 
 			const roles = el( 'ul', 'design-roles' );
 			const pairs = el( 'ul', 'design-pairs' );
 
-			box.appendChild( el( 'h5', 'design-palette-mode', word( 'word/mode-'+ mode ) ) );
+			colours.appendChild( el( 'h5', 'design-palette-mode', word( 'word/mode-'+ mode ) ) );
 
 			ROLES.forEach( function( role ) {
 
@@ -607,7 +600,7 @@
 			if( palette.contrast[mode+ ' button'] !== undefined )
 				pairs.appendChild( pairItem( word('role/on'), palette.contrast[mode+ ' button'], colors[mode].on, colors[mode].accent ) );
 
-			box.appendChild( roles );
+			colours.appendChild( roles );
 			list.appendChild( el( 'h5', 'design-palette-mode', word( 'word/mode-'+ mode ) ) );
 			list.appendChild( pairs );
 		} );
@@ -625,11 +618,38 @@
 			list.appendChild( primary );
 		}
 
-		// The eight colours and one sentence are what is seen; the pairs are there to be opened, and open of themselves where one of them falls short
-		box.appendChild( el( 'p', 'design-least', short === 0 ? word( 'msg/palette-ok', Nino.adminUi.colorModel.truncate( least ) ) : word( 'msg/palette-bad', short, Nino.adminUi.colorModel.truncate( least ) ) ) );
-		list.open = short > 0;
-		list.insertBefore( el( 'summary', '', word( 'label/all-pairs', ratios.length ) ), list.firstChild );
-		box.appendChild( list );
+		// Two accordions of one section each, the second in step with the verdict: its head says in a word whether every pair reaches, or how many fall short,
+		// and its body opens of itself where one does. The person's press is kept over the redraw that every new value brings; where the verdict changes the
+		// press is given up, so that a pair that falls short is never left behind a closed head
+		if( S.pairsShort !== short > 0 ) {
+			S.pairsShort = short > 0;
+			S.pairsOpen = null;
+		}
+
+		const swatches = Nino.adminUi.accordion( {
+			id				: 'design-palette-acc',
+			level			: 5,
+			collapsible	: true,
+			open			: S.paletteOpen === true ? [ 'palette' ] : [],
+			sections	: [ { key : 'palette', label : word('label/palette'), help : word('hint/palette'), content : colours } ],
+			onToggle	: function( keys ) { S.paletteOpen = keys.length > 0 },
+		} );
+
+		list.insertBefore( el( 'p', 'design-least', short === 0 ? word( 'msg/palette-ok', Nino.adminUi.colorModel.truncate( least ) ) : word( 'msg/palette-bad', short, Nino.adminUi.colorModel.truncate( least ) ) ), list.firstChild );
+
+		const contrast = Nino.adminUi.accordion( {
+			id				: 'design-pairs-acc',
+			level			: 5,
+			collapsible	: true,
+			open			: ( S.pairsOpen ?? short > 0 ) === true ? [ 'pairs' ] : [],
+			sections	: [ { key : 'pairs', label : word('label/pairs'), badge : short === 0 ? word('state/pairs-ok') : word( 'state/pairs-short', short ), content : list } ],
+			onToggle	: function( keys ) { S.pairsOpen = keys.length > 0 },
+		} );
+
+		// The chip of an accordion is a warning; where every pair reaches it is a calm "OK" - the word says it, the tone only agrees
+		contrast.head('pairs').querySelector('.nino-admin-accordion-badge').dataset.state = short === 0 ? 'ok' : 'warn';
+		box.appendChild( swatches.el );
+		box.appendChild( contrast.el );
 	};
 
 	// What was done to colour 1 for the text and the buttons that are drawn with it, where something was: the colour that is read on a ground is not always the
@@ -882,6 +902,9 @@
 
 		S.loop = null;
 		S.view = null;
+		S.paletteOpen = true;
+		S.pairsOpen = null;
+		S.pairsShort = null;
 		S.rows = {};
 		S.made = {};
 		mount.innerHTML = '';
