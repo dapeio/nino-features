@@ -940,6 +940,7 @@
 	// What the default of a token is made of: a var() with nothing else in it (a custom property that is the value), something the browser works out - calc(), clamp(), min(), max(), a var()
 	// with a fallback, a list - or a plain value
 	const REFERENCE = /^\s*var\(\s*(--[a-z0-9-]+)\s*\)\s*$/;
+	const SPACE_STEP = /^--page-space-[2-6]$/;
 	const CALCULATED = /(?:calc|clamp|min|max|var)\s*\(|,/;
 
 	/**
@@ -982,6 +983,10 @@
 				} );
 			} );
 		} );
+
+		// Space 2 to 6 of the page are worked out by Nino.css and are no tokens of the list: the words come from the text of the lab, with the number of the step
+		if( named === null && SPACE_STEP.test( read.token ) === true )
+			named = { group : 'page', spec : { label : word( 'token/default/space', read.token.slice( -1 ) ), key : read.token } };
 
 		if( named === null )
 			return spec.default;
@@ -1306,7 +1311,7 @@
 	// The headings of the tokens of the page and which keys stand under each; what no heading knows is "other", and a heading with no token is left out
 	const PAGE_SECTIONS = [
 		{ key : 'size', keys : /^(?:size|width|gutter)$/ },
-		{ key : 'space', keys : /^(?:space-\d+|scroll-pad)$/ },
+		{ key : 'space', keys : /^(?:space-1|space-spread|scroll-pad)$/ },
 		{ key : 'text', keys : /^(?:text-\d+|leading|weight-[a-z]+)$/ },
 		{ key : 'shape', keys : /^(?:radius|line|motion)$/ },
 		{ key : 'other', keys : null },

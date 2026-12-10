@@ -55,6 +55,7 @@ return [
 	'[[/_admin/theme-lab/page/section/shape]]'	=> 'Form und Bewegung',
 	'[[/_admin/theme-lab/page/section/other]]'	=> 'Weitere',
 	'[[/_admin/theme-lab/token/default/page]]'	=> 'Seite: %s',
+	'[[/_admin/theme-lab/token/default/space]]'	=> 'Abstand %s',
 	'[[/_admin/theme-lab/token/default/calculated]]'	=> 'Berechnet',
 	'[[/_admin/theme-lab/token/summary]]'	=> '%d gesetzt',
 	'[[/_admin/theme-lab/token/less]]'	=> 'Weniger: %s',

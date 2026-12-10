@@ -55,6 +55,7 @@ return [
 	'[[/_admin/theme-lab/page/section/shape]]'	=> 'Shape and motion',
 	'[[/_admin/theme-lab/page/section/other]]'	=> 'Other',
 	'[[/_admin/theme-lab/token/default/page]]'	=> 'Page: %s',
+	'[[/_admin/theme-lab/token/default/space]]'	=> 'Space %s',
 	'[[/_admin/theme-lab/token/default/calculated]]'	=> 'Calculated',
 	'[[/_admin/theme-lab/token/summary]]'	=> '%d set',
 	'[[/_admin/theme-lab/token/less]]'	=> 'Less: %s',

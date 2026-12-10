@@ -96,7 +96,7 @@ sandstone/
 
 <!-- file: parts/page/part.json -->
 ```json
-{ "contract": "kernel@^2.0", "tokens": { "radius": "150%", "space-6": "5rem", "motion": "0.3s" } }
+{ "contract": "kernel@^2.0", "tokens": { "radius": "150%", "space-spread": "1.25", "motion": "0.3s" } }
 ```
 
 Der Teil der Seite enthält den Vertrag `kernel@<Bedingung>` und die Werte der Tokens der Seite, ohne `--page-` benannt. Er hat kein `part.css` und keine Stile.
@@ -270,11 +270,7 @@ Die Tokens der Seite gehören dem Kernel. Der Teil der Seite nennt sie ohne `--p
 | `width` | `length` | `72rem` |
 | `gutter` | `space` | `var(--page-space-3)` |
 | `space-1` | `space` | `.25rem` |
-| `space-2` | `space` | `.5rem` |
-| `space-3` | `space` | `1rem` |
-| `space-4` | `space` | `1.5rem` |
-| `space-5` | `space` | `2.5rem` |
-| `space-6` | `space` | `4rem` |
+| `space-spread` | `number` | `1` |
 | `text-1` | `text` | `.875rem` |
 | `text-2` | `text` | `1rem` |
 | `text-3` | `text` | `1.125rem` |
@@ -288,6 +284,8 @@ Die Tokens der Seite gehören dem Kernel. Der Teil der Seite nennt sie ohne `--p
 | `line` | `length` | `1px` |
 | `motion` | `time` | `.15s` |
 | `scroll-pad` | `space` | `calc( 3rem + 2 * var(--page-space-3) )` |
+
+`space-spread` ist eine Zahl von .25 bis 2 in Schritten von .05. Abstand 2 bis 6 sind keine Tokens: Sie folgen aus `space-1` und `space-spread`, bei einem Multiplikator von 1 im Verhältnis 2 · 4 · 6 · 10 · 16 zu `space-1`; ein Wert für `space-2` bis `space-6` im Teil der Seite wird verworfen und genannt, der Rest des Teils wird gebaut.
 
 Das Theme-Lab zeigt sie mit den Bezeichnungen des Kernels, zum Beispiel **Rundung**.
 

@@ -96,7 +96,7 @@ sandstone/
 
 <!-- file: parts/page/part.json -->
 ```json
-{ "contract": "kernel@^2.0", "tokens": { "radius": "150%", "space-6": "5rem", "motion": "0.3s" } }
+{ "contract": "kernel@^2.0", "tokens": { "radius": "150%", "space-spread": "1.25", "motion": "0.3s" } }
 ```
 
 The part of the page holds the contract `kernel@<constraint>` and the values of the tokens of the page, named without `--page-`. It has no `part.css` and no looks.
@@ -270,11 +270,7 @@ The tokens of the page belong to the kernel. The part of the page names them wit
 | `width` | `length` | `72rem` |
 | `gutter` | `space` | `var(--page-space-3)` |
 | `space-1` | `space` | `.25rem` |
-| `space-2` | `space` | `.5rem` |
-| `space-3` | `space` | `1rem` |
-| `space-4` | `space` | `1.5rem` |
-| `space-5` | `space` | `2.5rem` |
-| `space-6` | `space` | `4rem` |
+| `space-spread` | `number` | `1` |
 | `text-1` | `text` | `.875rem` |
 | `text-2` | `text` | `1rem` |
 | `text-3` | `text` | `1.125rem` |
@@ -288,6 +284,8 @@ The tokens of the page belong to the kernel. The part of the page names them wit
 | `line` | `length` | `1px` |
 | `motion` | `time` | `.15s` |
 | `scroll-pad` | `space` | `calc( 3rem + 2 * var(--page-space-3) )` |
+
+`space-spread` is a number from .25 to 2 on steps of .05. Space 2 to 6 are no tokens: they follow from `space-1` and `space-spread`, in the ratios 2 · 4 · 6 · 10 · 16 to `space-1` at a multiplier of 1, so that a value for `space-2` to `space-6` in the part of the page is dropped and named, and the rest of the part is built.
 
 The Theme lab shows these with the labels of the kernel, for example **Corner radius**.
 

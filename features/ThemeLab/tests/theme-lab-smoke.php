@@ -464,7 +464,9 @@ $cases = [
 	[ 'page', 'motion', '3', false, '' ],
 	[ 'page', 'radius', '120%', true, '--page-radius: calc( ( .375rem ) * 1.2 );' ],
 	[ 'page', 'size', '110%', true, '--page-size: calc( ( 100% ) * 1.1 );' ],
-	[ 'page', 'space-3', '3rem', true, '--page-space-3: calc( 3rem * var(--brand-scale-space) );' ],
+	[ 'page', 'space-1', '3rem', true, '--page-space-1: calc( 3rem * var(--brand-scale-space) );' ],
+	[ 'page', 'space-spread', '1.5', true, '--page-space-spread: 1.5;' ],
+	[ 'page', 'space-spread', '2.05', false, '' ],
 ];
 
 foreach( $cases as [ $group, $key, $value, $takes, $line ] ) {
@@ -483,6 +485,35 @@ foreach( $cases as [ $group, $key, $value, $takes, $line ] ) {
 	if( $takes === true )
 		$save( $group, [] );
 }
+
+echo "\n- the spacing of the page: space one and the multiplier\n";
+
+/** The part of the page written to the working theme as a whole, as a theme brings it: the problem of the write and the report of the build */
+$pageBuilt = static function( array $tokens ) use ( &$app ): array {
+
+	$made = Theme::write( $app, [ 'parts/page/part.json' => (string) json_encode( [ 'contract' => ThemeLab::contract( $app, 'page' ), 'tokens' => $tokens ], JSON_PRETTY_PRINT ) ], Theme::stamp( $app ) );
+
+	return [ $made['problem'], Theme::report( $app ) ];
+};
+
+// A part of the page that names space 3 is built: the token is no token of the page, it is named as dropped and not written
+[ $problem, $report ] = $pageBuilt( [ 'space-3' => '3rem', 'radius' => '.5rem' ] );
+$start = labAnswer( $app, '/' );
+check( 'a part of the page with space-3 is built: the token is dropped with why token, the rest of the part is written, and the website is drawn with status 200', $problem === null && $report['problem'] === null && $report['dropped'] === [ [ 'part' => 'page', 'token' => 'space-3', 'value' => '3rem', 'why' => 'token' ] ]
+	&& str_contains( $sheet(), '--page-space-3:' ) === false && str_contains( $sheet(), '--page-radius:' ) === true && $start['statusCode'] === 200 && strlen( (string) $start['body'] ) > 1000 );
+
+// The multiplier is a plain number: written as it is, with no factor of the brand; space 1 has the factor, once
+[ $problem, $report ] = $pageBuilt( [ 'space-spread' => '1.5' ] );
+check( 'the multiplier is written as it is, --page-space-spread: 1.5; with no factor of the brand, and nothing is dropped', $problem === null && $report['dropped'] === [] && substr_count( $sheet(), '--page-space-spread: 1.5;' ) === 1 && str_contains( $sheet(), '--page-space-spread: calc(' ) === false );
+[ $problem, $report ] = $pageBuilt( [ 'space-1' => '.5rem', 'space-spread' => '2' ] );
+check( 'space one carries the factor of the brand once, the multiplier none', $problem === null && $report['dropped'] === [] && substr_count( $sheet(), '--page-space-1: calc( .5rem * var(--brand-scale-space) );' ) === 1 && preg_match_all( '~--page-space-[0-9a-z-]+: [^;]*var\(--brand-scale-space\)~', $sheet() ) === 1 && substr_count( $sheet(), '--page-space-spread: 2;' ) === 1 );
+
+foreach( [ '2.05', '0.2', '1.27', '0', '3' ] as $number ) {
+	[ $problem, $report ] = $pageBuilt( [ 'space-spread' => $number ] );
+	check( 'a multiplier of '. $number. ' - beyond .25 to 2 or beside the steps of .05 - is dropped with why value and not written; the theme is built', $problem === null && $report['problem'] === null && $report['dropped'] === [ [ 'part' => 'page', 'token' => 'space-spread', 'value' => $number, 'why' => 'value' ] ] && str_contains( $sheet(), '--page-space-spread' ) === false );
+}
+
+$save( 'page', [] );
 
 echo "\n- the colour of a token is set under every ground, the value of the theme with it\n";
 

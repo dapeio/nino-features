@@ -549,8 +549,10 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const page = answer.tokens[0].components[0].tokens;
 
 	page.push( { key : 'gutter', token : '--page-gutter', label : 'Gutter', kind : 'space', default : 'var(--page-size)' } );
+	page.push( { key : 'space-1', token : '--page-space-1', label : 'Space 1', kind : 'space', default : '.25rem' } );
+	page.push( { key : 'space-spread', token : '--page-space-spread', label : 'Multiplier', kind : 'number', default : '1', min : 0.25, max : 2, step : 0.05 } );
 	page.push( { key : 'text-5', token : '--page-text-5', label : 'Text 5', kind : 'text', default : 'clamp( 1.6rem, 1.25rem + 1.6vw, 2.25rem )' } );
-	page.push( { key : 'space-2', token : '--page-space-2', label : 'Space 2', kind : 'space', default : '.5rem' } );
+	page.push( { key : 'scroll-pad', token : '--page-scroll-pad', label : 'Space when jumping to a heading', kind : 'space', default : 'calc( 3rem + 2 * var(--page-space-3) )' } );
 	answer.tokens[1].components[0].tokens.push( { key : 'section-title.space', token : '--section-title-space', label : 'Space under the title', kind : 'space', default : 'var(--page-space-2)' } );
 	answer.tokens[1].components[0].tokens.push( { key : 'section-title.size-s', token : '--section-title-size-s', label : 'Small size', kind : 'text', default : 'calc( var(--section-title-size) * .875 )' } );
 	answer.tokens[1].components[0].tokens.push( { key : 'section-title.mark', token : '--section-title-mark', label : 'Mark', kind : 'length', default : 'var(--brand-mark)' } );
@@ -575,9 +577,9 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const only = byId('theme-lab-page-only');
 	const none = findAll( area, function( n ) { return n.textContent === T('tokens/nomatch') } )[0];
 
-	check( 'the page has its tokens in an area of its own, in no accordion, under the headings Sizes, Spacing, Text and Shape and motion; Other stays out where every token has a heading', holders().length === 6 && headings() === [ 'Sizes', 'Spacing', 'Text', 'Shape and motion' ].join() && boxes() === 'size,space,text,shape'
+	check( 'the page has its tokens in an area of its own, in no accordion, under the headings Sizes, Spacing, Text and Shape and motion; Other stays out where every token has a heading', holders().length === 8 && headings() === [ 'Sizes', 'Spacing', 'Text', 'Shape and motion' ].join() && boxes() === 'size,space,text,shape'
 		&& findAll( area, function( n ) { return String( n.className ).indexOf('nino-admin-accordion') !== -1 } ).length === 0 );
-	check( '...the tokens of a heading stand under it, in the order of the list: size and gutter; space; text and weight; radius', findAll( area, function( n ) { return n.dataset !== undefined && n.dataset.section !== undefined } ).map( function( box ) { return box.dataset.section+ ':'+ findAll( box, function( n ) { return n.dataset !== undefined && n.dataset.key !== undefined && n.tagName === 'INPUT' } ).map( function( n ) { return n.dataset.key.replace( 'page/', '' ) } ).join('+') } ).join(' ') === 'size:size+gutter space:space-2 text:weight-title+text-5 shape:radius' );
+	check( '...the tokens of a heading stand under it, in the order of the list: size and gutter; space; text and weight; radius', findAll( area, function( n ) { return n.dataset !== undefined && n.dataset.section !== undefined } ).map( function( box ) { return box.dataset.section+ ':'+ findAll( box, function( n ) { return n.dataset !== undefined && n.dataset.key !== undefined && n.tagName === 'INPUT' } ).map( function( n ) { return n.dataset.key.replace( 'page/', '' ) } ).join('+') } ).join(' ') === 'size:size+gutter space:space-1+space-spread+scroll-pad text:weight-title+text-5 shape:radius' );
 	check( 'a token no heading knows is listed under Other, the last heading', ( function() {
 		const x = ANSWER();
 
@@ -588,7 +590,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 		o.open( x );
 		return findAll( o.mount, function( n ) { return n.dataset !== undefined && n.dataset.section === 'other' } ).length === 1 && text( findAll( o.mount, function( n ) { return n.dataset !== undefined && n.dataset.section === 'other' } )[0] ).indexOf( 'Other' ) !== -1;
 	} )() );
-	check( 'the switch says how many tokens of the page are set: none, and a search over the fields is there', only.textContent === 'Only set (0)' && search !== undefined && only.getAttribute('aria-pressed') === 'false' && visible() === 6 && none.hidden === true );
+	check( 'the switch says how many tokens of the page are set: none, and a search over the fields is there', only.textContent === 'Only set (0)' && search !== undefined && only.getAttribute('aria-pressed') === 'false' && visible() === 8 && none.hidden === true );
 
 	// The search reads the name and the custom property
 	search.value = 'RADIUS';
@@ -602,11 +604,11 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( '...where no token fits one sentence says so, and no heading is left', visible() === 0 && none.hidden === false && boxes() === '' );
 	search.value = '';
 	fire( search, 'input' );
-	check( 'an empty search shows all of them', visible() === 6 && none.hidden === true && boxes() === 'size,space,text,shape' );
+	check( 'an empty search shows all of them', visible() === 8 && none.hidden === true && boxes() === 'size,space,text,shape' );
 
 	// "Only set" counts the draft, narrows the fields to the set ones, and is applied where it changes - never while a field is typed in
 	buttonOf( 'More: Corner radius' ).click();
-	check( 'a value in the draft is counted at once, and nothing is narrowed by it', only.textContent === 'Only set (1)' && visible() === 6 );
+	check( 'a value in the draft is counted at once, and nothing is narrowed by it', only.textContent === 'Only set (1)' && visible() === 8 );
 	fire( only, 'click' );
 	check( 'the switch narrows the fields to the ones that are set', only.getAttribute('aria-pressed') === 'true' && visible() === 1 && boxes() === 'shape' );
 
@@ -622,18 +624,18 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( 'a draft that is given up applies the narrowing: nothing is set, nothing is shown', only.textContent === 'Only set (0)' && visible() === 0 && none.hidden === false );
 
 	fire( only, 'click' );
-	check( 'the switch off shows them all', visible() === 6 && only.getAttribute('aria-pressed') === 'false' );
+	check( 'the switch off shows them all', visible() === 8 && only.getAttribute('aria-pressed') === 'false' );
 
 	// A save applies the narrowing as well: what is set is what was stored
 	typeText( inputOf('page/radius'), '2rem' );
 	fire( only, 'click' );
 	check( 'with the switch on, a field that is set is the only one shown', visible() === 1 );
 	typeText( inputOf('page/radius'), '' );
-	typeText( inputOf('page/space-2'), '1rem' );
-	check( 'a value set in another field while the switch is on does not bring the field in: nothing is applied under the hand', visible() === 1 && inputOf('page/space-2').value === '1rem' && only.textContent === 'Only set (1)' );
+	typeText( inputOf('page/space-1'), '1rem' );
+	check( 'a value set in another field while the switch is on does not bring the field in: nothing is applied under the hand', visible() === 1 && inputOf('page/space-1').value === '1rem' && only.textContent === 'Only set (1)' );
 	model.state.view.bar.save.click();
-	w.answer( 200, { stamp : 'stamp-2', parts : { page : JSON.stringify( { contract : 'kernel@^2.0', tokens : { 'space-2' : '1rem' } } ) } } );
-	check( 'a save applies the narrowing: the field that is stored is shown, the one that was cleared is not', visible() === 1 && text( holders().filter( function( n ) { return n.hidden !== true } )[0] ).indexOf( 'Space 2' ) !== -1 && only.textContent === 'Only set (1)' );
+	w.answer( 200, { stamp : 'stamp-2', parts : { page : JSON.stringify( { contract : 'kernel@^2.0', tokens : { 'space-1' : '1rem' } } ) } } );
+	check( 'a save applies the narrowing: the field that is stored is shown, the one that was cleared is not', visible() === 1 && text( holders().filter( function( n ) { return n.hidden !== true } )[0] ).indexOf( 'Space 1' ) !== -1 && only.textContent === 'Only set (1)' );
 }
 
 {
@@ -642,9 +644,14 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const page = answer.tokens[0].components[0].tokens;
 
 	page.push( { key : 'gutter', token : '--page-gutter', label : 'Gutter', kind : 'space', default : 'var(--page-size)' } );
+	page.push( { key : 'space-1', token : '--page-space-1', label : 'Space 1', kind : 'space', default : '.25rem' } );
+	page.push( { key : 'space-spread', token : '--page-space-spread', label : 'Multiplier', kind : 'number', default : '1', min : 0.25, max : 2, step : 0.05 } );
 	page.push( { key : 'text-5', token : '--page-text-5', label : 'Text 5', kind : 'text', default : 'clamp( 1.6rem, 1.25rem + 1.6vw, 2.25rem )' } );
-	page.push( { key : 'space-2', token : '--page-space-2', label : 'Space 2', kind : 'space', default : '.5rem' } );
+	page.push( { key : 'inset', token : '--page-inset', label : 'Inset', kind : 'space', default : 'var(--page-space-3)' } );
 	answer.tokens[1].components[0].tokens.push( { key : 'section-title.space', token : '--section-title-space', label : 'Space under the title', kind : 'space', default : 'var(--page-space-2)' } );
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.gap', token : '--section-title-gap', label : 'Gap of the title', kind : 'space', default : 'var(--page-space-4)' } );
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.after', token : '--section-title-after', label : 'Space after the title', kind : 'space', default : 'var(--page-space-6)' } );
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.lead', token : '--section-title-lead', label : 'Lead of the title', kind : 'space', default : 'var(--page-space-1)' } );
 	answer.tokens[1].components[0].tokens.push( { key : 'section-title.size-s', token : '--section-title-size-s', label : 'Small size', kind : 'text', default : 'calc( var(--section-title-size) * .875 )' } );
 	answer.tokens[1].components[0].tokens.push( { key : 'section-title.mark', token : '--section-title-mark', label : 'Mark', kind : 'length', default : 'var(--brand-mark)' } );
 	answer.tokens[1].components[0].tokens.push( { key : 'section-title.same', token : '--section-title-same', label : 'Same as size', kind : 'text', default : 'var(--section-title-size)' } );
@@ -659,11 +666,42 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 
 	check( 'a default that is a var() of another token of the page is that token\'s name, at the page itself: "Size of the page"', hint('page/gutter') === 'Size of the page' );
 	check( '...at a component it is "Page:" and the name: "Page: Space 2"', hint('section/section-title.space') === w.h.ui.format( T('token/default/page'), 'Space 2' ) && hint('section/section-title.space') === 'Page: Space 2' );
+	check( '...space 2 to 6 are no tokens of the list, so that their name is the text of the lab with the number: "Page: Space 4" and "Page: Space 6" at a component, "Space 3" at the page itself', hint('section/section-title.gap') === 'Page: Space 4' && hint('section/section-title.after') === 'Page: Space 6' && hint('page/inset') === 'Space 3' && T('token/default/space') === 'Space %s' );
+	check( '...space 1 is a token of the list and has its name from it: "Page: Space 1"', hint('section/section-title.lead') === 'Page: Space 1' );
 	check( '...a token of the component\'s own group is its name without "Page:"', hint('section/section-title.same') === 'Size of the title' );
 	check( 'what is calculated - clamp(), calc() - is one word: Calculated', hint('page/text-5') === T('token/default/calculated') && hint('section/section-title.size-s') === T('token/default/calculated') && T('token/default/calculated') === 'Calculated' );
-	check( 'a plain default is the value, and a number has it as the hint too', hint('page/space-2') === '.5rem' && hint('page/weight-title') === '700' && hint('page/radius') === '.375rem' );
+	check( 'a plain default is the value, and a number has it as the hint too', hint('page/space-1') === '.25rem' && hint('page/space-spread') === '1' && hint('page/weight-title') === '700' && hint('page/radius') === '.375rem' );
 	check( 'the empty number field names its default as well: "Page: Weight of titles"', hint('section/section-title.weight') === 'Page: Weight of titles' );
 	check( 'a custom property that no token of the list has - the brand\'s - stays as the group wrote it', hint('section/section-title.mark') === 'var(--brand-mark)' );
+}
+
+{
+	// The multiplier of the spaces is a number like the leading: a press goes by its step, a typed value has to be on the grid and within the limits
+	const answer = ANSWER();
+
+	answer.tokens[0].components[0].tokens.push( { key : 'space-spread', token : '--page-space-spread', label : 'Multiplier', kind : 'number', default : '1', min : 0.25, max : 2, step : 0.05 } );
+
+	const w = world();
+
+	w.open( answer );
+
+	const model = w.h.admin['theme-lab'].model;
+	const inputOf = function( key ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === key } )[0] };
+	const buttonOf = function( label ) { return findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('aria-label') === label } )[0] };
+	const draftOf = function( group ) { return model.state.files['parts/'+ group+ '/part.json'] === undefined ? null : JSON.parse( model.state.files['parts/'+ group+ '/part.json'] ) };
+	const type = function( input, value ) { input.value = value; fire( input, 'input' ); };
+
+	type( inputOf('page/space-spread'), '1.27' );
+	check( 'the multiplier takes a value on its grid of .05 only: 1.27 is not taken', draftOf('page') === null );
+	type( inputOf('page/space-spread'), '2.05' );
+	check( '...nor is 2.05, beyond 2', draftOf('page') === null );
+	type( inputOf('page/space-spread'), '1.25' );
+	check( '...and 1.25 is: it is in the draft of the page as written', draftOf('page') !== null && draftOf('page').tokens['space-spread'] === '1.25' );
+	buttonOf( 'More: Multiplier' ).click();
+	check( 'a press on + goes by its step of .05: 1.3', inputOf('page/space-spread').value === '1.3' );
+	buttonOf( 'Less: Multiplier' ).click();
+	buttonOf( 'Less: Multiplier' ).click();
+	check( '...a press on - goes back by it: 1.2', inputOf('page/space-spread').value === '1.2' );
 }
 
 // --- H. the area Tokens ----------------------------------------------------------------------------------------------------------
