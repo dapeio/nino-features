@@ -1,0 +1,39 @@
+/*	accordion - the standard part: the entries are details of the browser, boxes whose lines lie over each other, so that two entries have one line between them	*/
+:root {
+	--accordion-gap: 0px;
+	--accordion-line: var(--page-line);
+	--accordion-radius: 0px;
+	--accordion-item-pad: var(--page-space-3);
+	--accordion-item-size: var(--page-text-4);
+	--accordion-item-weight: var(--page-weight-title);
+	--accordion-item-marker: plus;
+}
+/*	A column of a section has its children at the start and as wide as they are: the accordion is as wide as the column	*/
+.accordion { display: flex; flex-direction: column; gap: var(--accordion-gap); align-self: stretch; }
+.accordion-item { border: var(--accordion-line) solid var(--brand-line); border-radius: var(--accordion-radius); color: var(--brand-ink); }
+.accordion-item + .accordion-item { margin-block-start: calc( var(--accordion-line) * -1 ); }
+.accordion-item-head { display: flex; align-items: center; justify-content: space-between; gap: var(--page-space-2); padding: var(--accordion-item-pad); border-radius: inherit; cursor: pointer; list-style: none; }
+.accordion-item-head::-webkit-details-marker { display: none; }
+.accordion-item-head:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: -2px; }
+.accordion-item-title { margin: 0; font-family: var(--brand-font-title); font-size: var(--accordion-item-size); font-weight: var(--accordion-item-weight); overflow-wrap: anywhere; }
+.accordion-item-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--accordion-item-pad); padding: 0 var(--accordion-item-pad) var(--accordion-item-pad); }
+
+/*	The marker is the ::after of the title: its glyph is --accordion-item--glyph, turned by --accordion-item--turn. plus is drawn by plain rules, so that a browser with no style queries shows
+	the plus and never nothing; chevron and none are style queries on --accordion-item-marker (a word is no value of content), measured in Chromium, not in Firefox or Safari. The glyph has an
+	empty alternative where the browser knows one, or a screen reader reads "Question +" for "Question" (measured in Chromium). The token is read by var() in the rule of the ::after as well	*/
+.accordion-item-head { --accordion-item--glyph: "+"; --accordion-item--turn: 0deg; }
+.accordion-item[open] > .accordion-item-head { --accordion-item--glyph: "\2212"; }
+.accordion-item-head::after { --accordion-item--read: var(--accordion-item-marker); content: var(--accordion-item--glyph); flex: none; width: 1em; font-size: calc( var(--accordion-item-size) * 1.2 ); line-height: 1; text-align: center; color: var(--brand-accent); rotate: var(--accordion-item--turn); }
+@container style( --accordion-item-marker: chevron ) {
+	.accordion-item-head, .accordion-item[open] > .accordion-item-head { --accordion-item--glyph: "\203A"; --accordion-item--turn: 90deg; }
+	.accordion-item[open] > .accordion-item-head { --accordion-item--turn: -90deg; }
+}
+@container style( --accordion-item-marker: none ) {
+	.accordion-item-head::after { display: none; }
+}
+@supports ( content: "" / "" ) {
+	.accordion-item-head::after { content: var(--accordion-item--glyph) / ""; }
+}
+@media ( prefers-reduced-motion: no-preference ) {
+	.accordion-item-head::after { transition: rotate var(--page-motion); }
+}

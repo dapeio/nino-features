@@ -9,6 +9,7 @@ declare(strict_types=1);
  *												B. what is told of them where a block is listed: their origin and the label of it, the order of the roots - Basis first, then the
  *													 project, then the other features by key - and the variants two of them name
  *												C. the roots of a block that Basis brings: the three components, each with the side of its page
+ *												E. a block whose accordion reads the titles of its entries as places of the block, and the page it makes
  *
  *												What a block is, what makes one fail, what is kept, what a frame reads and how a root is told is tests/blocks-smoke.php, on the blocks
  *												of the test feature.
@@ -343,5 +344,28 @@ $probe = static function( string $attribute ) use ( $every ): int {
 
 check( 'every block.tpl, variant template, demo.tpl and install template of the run is read, and none of them writes variant on a component or names a component the run lacks'. ( $foreign === [] ? '' : ' - '. implode( ', ', $foreign ) ),
 	count( $templates ) > 0 && $foreign === [] && $probe( 'variant' ) === 1 && $probe( 'look' ) === 0 );
+
+// --- E. the accordion in a block -----------------------------------------------------------------------
+
+echo "\nE. The title of an entry as a place of a block\n";
+
+$questions = blocksParts();
+$questions['json'] = (string) json_encode( [ 'name' => [ 'de_DE' => 'Fragen', 'en_US' => 'Questions' ], 'description' => [ 'de_DE' => 'Fragen und Antworten', 'en_US' => 'Questions and answers' ], 'category' => 'content', 'rank' => 5 ] );
+$questions['tpl'] = '[section-wrap id="faq"][section-row][section-col][accordion][accordion-item title="~q1"][text ~a1][/accordion-item][accordion-item title="~q2"][text ~a2][/accordion-item][/accordion][/section-col][/section-row][/section-wrap]';
+$questions['texts'] = [ 'de_DE' => (string) json_encode( [ 'q1' => 'Wie lange?', 'a1' => 'Zwei Wochen.', 'q2' => 'Wie viel?', 'a2' => 'Fragen Sie uns.' ] ), 'en_US' => (string) json_encode( [ 'q1' => 'How long?', 'a1' => 'Two weeks.', 'q2' => 'How much?', 'a2' => 'Ask us.' ] ) ];
+blocksWrite( $own, 'questions', $questions );
+blocksRequest( $appData );
+$faq = \Nino\Blocks::get( $appData, 'questions' );
+$rejected = \Nino\Blocks::rejected( $appData );
+ninoWarnings();
+check( 'a block whose entries read title="~q1" is read: the titles are places of the block, named q1 and q2 like any text of its root, and the block is made of Basis alone',
+	$faq !== null && ( $rejected['project/questions'] ?? null ) === null && $faq['missing'] === [] && array_column( $faq['slots'], 'name' ) === [ 'q1', 'a1', 'q2', 'a2' ] && array_unique( array_column( $faq['slots'], 'kind' ) ) === [ 'text' ]
+	&& $faq['slots'][0]['source'] === '~q1' && $faq['slots'][0]['scope'] === '' && $faq['features'] === [ 'basis' ] );
+
+$appData['/nino/html/images'] = [];
+\Nino\Html::addFills( $appData, [ '/template/page-faq/faq/q1' => 'Wie lange?', '/template/page-faq/faq/a1' => 'Zwei Wochen.', '/template/page-faq/faq/q2' => 'Wie viel?', '/template/page-faq/faq/a2' => 'Fragen Sie uns.' ], 'de_DE' );
+$html = \Nino\Components::render( $appData, $faq['tree'], [ 'template' => 'page-faq' ] );
+check( 'put in a page, the block draws the texts it was given under the titles: a heading with the title of each entry, and the answer in its body', str_contains( $html, '<h3 class="accordion-item-title">Wie lange?</h3>' ) === true && str_contains( $html, '<h3 class="accordion-item-title">Wie viel?</h3>' ) === true
+	&& str_contains( $html, '<div class="accordion-item-body"><div class="text"><p>Zwei Wochen.</p></div></div>' ) === true && ninoWarnings() === [] );
 
 ninoDone( $appData );

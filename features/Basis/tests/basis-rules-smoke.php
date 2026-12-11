@@ -10,6 +10,7 @@ declare(strict_types=1);
  *														 below it, and the ones that are once in it
  *													B. check() of the logo of the header at the wrong place, and the templates and the demos that come with the kernel, which
  *														 are written in the components of Basis
+ *													C. check() of an accordion: an entry outside of one, text in one, an accordion in an entry
  *
  *												The rules themselves, on the components of a feature of the tests, are tests/components-rules-smoke.php.
  *
@@ -216,5 +217,14 @@ foreach( glob( __DIR__. '/fixtures/basis/starter/pages/*/templates/*.tpl' ) ?: [
 }
 
 check( 'the pages of the starter fixtures are written in the components of Basis ('. $shapeCount. ' templates)'. ( $shapeFailures === [] ? '' : ' - '. implode( ' | ', $shapeFailures ) ), $shapeFailures === [] && $shapeCount >= 3 );
+
+// The accordion and its entries: an entry stands in an accordion and nowhere else, an accordion holds entries only, and an accordion in an entry is refused
+$ok = '[section-wrap][section-row][section-col][accordion][accordion-item title="A"][text text="a"][/accordion-item][/accordion][/section-col][/section-row][/section-wrap]';
+$alone = '[section-wrap][section-row][section-col][accordion-item title="A"]a[/accordion-item][/section-col][/section-row][/section-wrap]';
+$text = '[section-wrap][section-row][section-col][accordion][text text="a"][/accordion][/section-col][/section-row][/section-wrap]';
+$inside = '[section-wrap][section-row][section-col][accordion][accordion-item title="A"][accordion][accordion-item title="B"]b[/accordion-item][/accordion][/accordion-item][/accordion][/section-col][/section-row][/section-wrap]';
+check( 'an accordion with entries has nothing against it; an entry with no accordion, a text in an accordion and an accordion in an entry are found at the place they stand',
+	rulesCodes( $appData, $ok ) === [] && rulesCodes( $appData, $alone ) === [ '0.0.0.0' => [ 'place' ] ] && rulesCodes( $appData, $text ) === [ '0.0.0.0.0' => [ 'place' ] ]
+	&& rulesCodes( $appData, $inside ) === [ '0.0.0.0.0.0.0' => [ 'self' ] ] );
 
 ninoDone( $appData );

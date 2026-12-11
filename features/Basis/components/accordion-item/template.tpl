@@ -1,0 +1,1 @@
+<details[[id]] class="[[class]]"[[name]][[open]]><summary class="accordion-item-head"><[[tag]] class="accordion-item-title">[[title]]</[[tag]]></summary><div class="accordion-item-body">[[content]]</div></details>

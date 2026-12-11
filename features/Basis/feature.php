@@ -111,6 +111,14 @@ return [
 				'en_US' => 'A block of markup that is cleaned before it is drawn, in a page or in flow; where Basis is off it and what stands in it draws nothing.',
 				'de_DE' => 'Ein Block Markup, der gesäubert wird, bevor er gezeichnet wird, in einer Seite oder im Fluss; wo Basis aus ist, zeichnet er nichts, und was darin steht, auch nicht.',
 			],
+			'[accordion]' => [
+				'en_US' => 'A list of entries that open and close with no script: single lets one entry stay open or several, open first opens the first one to begin with, and each entry is an [accordion-item].',
+				'de_DE' => 'Eine Liste von Einträgen, die sich ohne Skript öffnen und schließen: single lässt einen Eintrag offen oder mehrere, open first öffnet anfangs den ersten, und jeder Eintrag ist ein [accordion-item].',
+			],
+			'[accordion-item title="~question"]' => [
+				'en_US' => 'One entry of an accordion: title is the line that is always shown, tag div, h2, h3 or h4 names the element it is written in, and what stands in it is shown while it is open.',
+				'de_DE' => 'Ein Eintrag eines Akkordeons: title ist die Zeile, die immer zu sehen ist, tag div, h2, h3 oder h4 nennt ihr Element, und was im Eintrag steht, ist zu sehen, solange er offen ist.',
+			],
 		],
 		'markup' => [
 			'<name>--ground-<word>' => [
@@ -189,6 +197,22 @@ return [
 				'en_US' => 'The tokens of text: size, size-s, size-l, gap, measure.',
 				'de_DE' => 'Die Tokens von text: size, size-s, size-l, gap, measure.',
 			],
+			'Tokens: accordion' => [
+				'en_US' => 'The tokens of accordion: gap, line, radius.',
+				'de_DE' => 'Die Tokens von accordion: gap, line, radius.',
+			],
+			'Tokens: accordion-item' => [
+				'en_US' => 'The tokens of accordion-item: pad, size, weight, marker (plus, chevron or none); chevron and none need a browser that answers style queries, another one shows the plus.',
+				'de_DE' => 'Die Tokens von accordion-item: pad, size, weight, marker (plus, chevron oder none); chevron und none brauchen einen Browser mit Style-Queries, ein anderer zeigt das Plus.',
+			],
+			'details[name="accordion-<n>"]' => [
+				'en_US' => 'With single on, the entries of one accordion share the name accordion-<n>, so that the browser keeps one open; an older browser does not know it and opens several.',
+				'de_DE' => 'Bei single on teilen sich die Einträge eines Akkordeons den Namen accordion-<n>, sodass der Browser einen offen hält; ein älterer Browser kennt ihn nicht und öffnet mehrere.',
+			],
+			'Print: accordion-item' => [
+				'en_US' => 'A closed entry prints no text: only the title of it and what an open entry holds are on paper.',
+				'de_DE' => 'Ein geschlossener Eintrag druckt seinen Text nicht: Auf Papier stehen nur sein Titel und das, was ein offener Eintrag enthält.',
+			],
 			'gap="2", pad="2", height="3"' => [
 				'en_US' => 'The fixed steps 0 to 4 of gap, pad and height are factors on the token of the same size, so a token set on :root turns every step with it and the steps keep their order.',
 				'de_DE' => 'Die festen Stufen 0 bis 4 von gap, pad und height sind Faktoren auf dem Token gleicher Größe, sodass ein Token auf :root jede Stufe mitdreht und die Stufen ihre Reihenfolge behalten.',
@@ -242,8 +266,8 @@ return [
 		'panel' => [],
 		'callbacks' => [
 			'/nino/components/parts' => [
-				'en_US' => 'Asked for the standard part of each of its six groups before it goes into the style bundle; a theme answers another css file, or an empty one for none.',
-				'de_DE' => 'Wird für den Standard-Teil jeder seiner sechs Gruppen gefragt, bevor er ins Stil-Bündel kommt; ein Theme antwortet eine andere css-Datei oder eine leere für keine.',
+				'en_US' => 'Asked for the standard part of each of its seven groups before it goes into the style bundle; a theme answers another css file, or an empty one for none.',
+				'de_DE' => 'Wird für den Standard-Teil jeder seiner sieben Gruppen gefragt, bevor er ins Stil-Bündel kommt; ein Theme antwortet eine andere css-Datei oder eine leere für keine.',
 			],
 		],
 		'install' => [

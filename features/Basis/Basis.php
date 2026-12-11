@@ -18,8 +18,8 @@ namespace Nino\Modules {
 	 *										with a standard look. A feature of the catalogue, switched off until a project switches it on
 	 *
 	 *										What this class holds is what the schemas of components/ cannot say: the renderers
-	 *										of the twelve components that compute (a picture looked up, the entries of a menu, a link
-	 *										that is none, a text that is cleaned) and the options of the attribute that names
+	 *										of the fourteen components that compute (a picture looked up, the entries of a menu, a link
+	 *										that is none, a text that is cleaned, the name that ties the entries of an accordion together) and the options of the attribute that names
 	 *										a menu. The kernel reads the folders, registers the components and puts the standard
 	 *										part of each group into the style bundle (\Nino\Features::registerComponents(),
 	 *										registerParts()); there is nothing to register here, so there is no init(). The other
@@ -58,6 +58,7 @@ namespace Nino\Modules {
 			'page'				=> ' aria-current="page"',
 			'language'		=> ' aria-current="true"',
 			'open'				=> ' open',
+			'name'				=> ' name="[[name]]"',
 			'legal'				=> '<ul class="footer-legal-pages">[[entries]]</ul>',
 			'locales'			=> '<ul class="footer-legal-locales">[[entries]]</ul>',
 			'locale'			=> '<li><a href="[[href]]" lang="[[lang]]" hreflang="[[lang]]"[[current]]>[[name]]</a></li>',
@@ -66,6 +67,11 @@ namespace Nino\Modules {
 
 		// Where the log has been told that a picture is a link with no name: once for each picture of the request
 		private const string NOTICED = './nino/basis/noticed';
+
+		// The count of the components of one kind a request has drawn, for the names a group of them makes up for itself (the same key a menu and a set of tabs count by), and the name and the
+		// open state an accordion hands the entry it is drawing: the register draws the children of a component before the component, so an entry cannot ask its accordion for either
+		private const string COUNT = './nino/components/count';
+		private const string ACCORDION = './nino/basis/accordion';
 
 		/**
 		 *	The menus of the project, for the attribute menu of header-nav and footer-nav
@@ -496,6 +502,68 @@ namespace Nino\Modules {
 			$clean = \Nino\Components::clean( \Nino\Html::sanitizeHtml( $content, 'blocks', true ) );
 
 			return $clean === '' ? '' : \Nino\Components::fill( $appData, 'html', $args, $clean, [] );
+		}
+
+		/**
+		 *	Replace accordion: its children drawn one by one, each told the name every entry of this accordion shares - accordion-<n>, n the count of the
+		 *	request, so that one page has one name for each accordion on every request and the cache of a page is no harm - and whether it is the one that stands
+		 *	open. The name is what lets the browser keep one entry open (the attribute name of details); it is none where single is off. A child that is no entry
+		 *	is drawn as it is. Each child keeps its own position in the tree, which is what a preview follows
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$args					The arguments made ready by the register
+		 *	@param		string		$content			''
+		 *	@param		array			$context			The place the call stands in, with the children
+		 *
+		 *	@return 	string
+		 */
+		public static function componentAccordion( array &$appData, array $args, string $content, array $context ): string {
+
+			$count = $appData[self::COUNT]['accordion'] = (int) ( $appData[self::COUNT]['accordion'] ?? 0 ) + 1;
+			$name = $args['single'] === '1' ? 'accordion-'. (string) $count : '';
+			$first = $args['open'] === 'first';
+			$children = (array) ( $context['children'] ?? [] );
+			unset( $context['children'] );
+
+			// An accordion in an entry of another one hands its own entries their name and gives the state back when it is drawn
+			$held = $appData[self::ACCORDION] ?? null;
+			$drawn = '';
+
+			foreach( $children as $at => $node ) {
+
+				$entry = is_array( $node ) === true && ( $node['n'] ?? null ) === 'accordion-item';
+				$appData[self::ACCORDION] = [ 'name' => $name, 'open' => $entry === true && $first === true ];
+				$first = $first === true && $entry === false;
+				$drawn .= \Nino\Components::render( $appData, [ $at => $node ], $context );
+			}
+
+			if( $held === null )
+				unset( $appData[self::ACCORDION] );
+			else
+				$appData[self::ACCORDION] = $held;
+
+			return \Nino\Components::fill( $appData, 'accordion', $args, $drawn, [] );
+		}
+
+		/**
+		 *	Replace accordion-item: a details whose summary holds the title in its heading, and the name and the open state its accordion handed it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$args					The arguments made ready by the register
+		 *	@param		string		$content			What the children drew
+		 *	@param		array			$context			The place the call stands in
+		 *
+		 *	@return 	string
+		 */
+		public static function componentAccordionItem( array &$appData, array $args, string $content, array $context ): string {
+
+			$held = (array) ( $appData[self::ACCORDION] ?? [] );
+			$name = is_string( $held['name'] ?? null ) === true ? $held['name'] : '';
+
+			return \Nino\Components::fill( $appData, 'accordion-item', $args, $content, [
+				'[[name]]'	=> $name === '' ? '' : str_replace( '[[name]]', $name, self::$html['name'] ),
+				'[[open]]'	=> ( $held['open'] ?? false ) === true ? self::$html['open'] : '',
+			] );
 		}
 	}
 }
