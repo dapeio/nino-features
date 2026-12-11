@@ -235,7 +235,7 @@ namespace Nino\Modules\CrmFiles {
 					'[[current]]'	=> $index === $open ? ' aria-current="true"' : '',
 					'[[icon]]'		=> View::icon( $appData, Upload::icon( (string) $shown['mime'] ) ),
 					'[[name]]'		=> View::esc( (string) $title['title'] ),
-					'[[meta]]'		=> View::esc( Format::day( substr( (string) $shown['created'], 0, 10 ) ) ),
+					'[[meta]]'		=> View::esc( Format::day( substr( (string) $shown['created'], 0, 10 ), \Nino\Locales::getCurrentLocale( $appData ) ) ),
 					'[[new]]'			=> $member !== null && self::titleNew( $appData, $member, $title ) === true ? View::draw( $appData, 'upload-new', [], [], Upload::DIRECTORY ) : '',
 				], [], Upload::DIRECTORY );
 			}
@@ -387,7 +387,7 @@ namespace Nino\Modules\CrmFiles {
 					'[[href]]'			=> View::esc( Projects::address( $appData, $id, 'preview' ). '&file='. rawurlencode( (string) $version['id'] ) ),
 					'[[current]]'		=> $version['id'] === $file['id'] ? ' aria-current="true"' : '',
 					'[[label]]'			=> View::esc( (string) $version['name'] ),
-					'[[date]]'			=> View::esc( Format::day( substr( (string) $version['created'], 0, 10 ) ) ),
+					'[[date]]'			=> View::esc( Format::day( substr( (string) $version['created'], 0, 10 ), \Nino\Locales::getCurrentLocale( $appData ) ) ),
 					'[[created]]'		=> View::esc( (string) $version['created'] ),
 					'[[gone]]'			=> isset( $version['gone'] ) === true ? View::draw( $appData, 'project-version-gone', [], [], Upload::DIRECTORY ) : '',
 				], [], Upload::DIRECTORY );
@@ -496,7 +496,7 @@ namespace Nino\Modules\CrmFiles {
 				'[[name]]'			=> $name,
 				'[[size]]'			=> View::esc( Store::size( (int) $file['size'], $words ) ),
 				'[[created]]'		=> View::esc( $created ),
-				'[[date]]'			=> View::esc( Format::day( substr( $created, 0, 10 ) ) ),
+				'[[date]]'			=> View::esc( Format::day( substr( $created, 0, 10 ), \Nino\Locales::getCurrentLocale( $appData ) ) ),
 				'[[current]]'		=> $asked !== '' && $asked === (string) $file['id'] ? ' aria-current="true"' : '',
 			];
 

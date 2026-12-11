@@ -629,6 +629,18 @@ $confirmed = $get( $adaSes, '/portal/privacy?state=agreed' );
 $dump( 'privacy-agreed', $confirmed );
 check( '...the page then says who agreed and when, and has no form', $has( $confirmed, 'crm-privacy__standing--agreed' ) && $has( $confirmed, 'name="agree"' ) === false && $has( $confirmed, 'crm-note--success' ) );
 check( '...the card of the data page says so too, with the pill that the text is confirmed and the way to the page', $has( $get( $adaSes, '/portal/my-data' ), 'crm-pill--success' ) );
+// A day of a page is written the way the language of the account writes it: the day is the one the record keeps
+[ $standY, $standM, $standD ] = explode( '-', ptAsk( $w, static fn( array &$a ): string => substr( (string) \Nino\Modules\CrmPortal\Privacy::standing( $a, (int) $ada['id'] )['at'], 0, 10 ) ) );
+$agreedOn = [];
+
+foreach( [ 'de_DE' => $standD. '.'. $standM. '.'. $standY, 'en_US' => $standM. '/'. $standD. '/'. $standY ] as $locale => $day ) {
+
+	ptAsk( $w, static fn( array &$a ): int => \Nino\Modules\Crm\Db::exec( $a, 'UPDATE client_accounts SET locale = :l WHERE member_id = :m', [ 'l' => $locale, 'm' => $adaAcc['id'] ] ) );
+	$agreedOn[$locale] = $has( $get( $adaSes, '/portal/my-data' ), ' '. $day. ' ' );
+}
+
+ptAsk( $w, static fn( array &$a ): int => \Nino\Modules\Crm\Db::exec( $a, 'UPDATE client_accounts SET locale = \'\' WHERE member_id = :m', [ 'm' => $adaAcc['id'] ] ) );
+check( 'the day the agreement was given is written on the page of the data in the order of the language of the account: 05.12.2026 for German, 12/05/2026 for American English', $agreedOn === [ 'de_DE' => true, 'en_US' => true ] );
 $set( 'privacy_text', '' );
 $none = $get( $adaSes, '/portal/privacy' );
 check( 'where the owner has no text the page says so and asks for nothing', $none[0] === 200 && $has( $none, 'name="agree"' ) === false && $has( $none, 'crm-privacy__text' ) && $has( $none, 'crm-privacy__standing-box' ) === false );
@@ -1155,6 +1167,23 @@ check( 'the page of a project is headed with the path (the list, then the projec
 	&& preg_match( '~<p class="crm-project__description">Line one &#91;csrf\]<br>\s*Line two &lt;b&gt;bold&lt;/b&gt;</p>~', (string) $page[2] ) === 1 && $masked( $page, 'project' ) );
 check( '...the facts are the number, the client and the start, and the lines the packages entered; what a package says of a project is drawn after the portal\'s own lines, and what throws is left out with a warning',
 	preg_match_all( '~crm-overview__fact--([a-z-]+)~', (string) $page[2], $facts ) >= 3 && array_slice( $facts[1], 0, 4 ) === [ 'number', 'client', 'started', 'probe' ] && $has( $page, '<span class="probe-fact">fact</span>' ) && $has( $page, 'probe-need">Album' ) && $has( $page, 'class="probe-button"' ) );
+// The start of a project (2026-01-10) is written in the language of the account: on the page of the project, in the list and on the start page, and on the page of the project for a language the site has no addresses for
+$startedIn = static function( string $locale ) use ( $g4, $annSes, $annAcc, $w4, $p1 ): array {
+
+	ptAsk( $w4, static fn( array &$a ): int => \Nino\Modules\Crm\Db::exec( $a, 'UPDATE client_accounts SET locale = :l WHERE member_id = :m', [ 'l' => $locale, 'm' => $annAcc['id'] ] ) );
+
+	$set = [ 'set' => [ '/nino/locales/available' => [ 'de_DE', 'en_US', 'en_GB' ] ] ];
+
+	return array_map( static fn( string $uri ): array => $g4( $annSes, $uri, $set ), $locale === 'en_GB' ? [ '/portal/projekte?project='. $p1 ] : [ '/portal/projekte?project='. $p1, '/portal/projekte', '/portal' ] );
+};
+$startedRead = [];
+
+foreach( [ 'de_DE' => '10.01.2026', 'en_US' => '01/10/2026', 'en_GB' => '10/01/2026' ] as $locale => $day )
+	$startedRead[$locale] = array_map( static fn( array $answer ): bool => $answer[0] === 200 && str_contains( (string) $answer[2], $day ), $startedIn( $locale ) );
+
+$startedIn( '' );
+check( 'the start of a project is written in the order of the language of the account: 10.01.2026 for German, 01/10/2026 for American English, 10/01/2026 for British English',
+	$startedRead === [ 'de_DE' => [ true, true, true ], 'en_US' => [ true, true, true ], 'en_GB' => [ true ] ] );
 $noHold = $page;
 $set4( [ './crm-portal-probe/hold' => true ] );
 $held = $g4( $annSes, '/portal/projekte?project='. $p1 );

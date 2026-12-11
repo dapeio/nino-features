@@ -2470,7 +2470,8 @@ echo "\nThe formats\n";
 
 try {
 
-check( 'day() writes a Y-m-d as d.m.Y and nothing else as a day: a date with a time, a day with other separators, a blank, a day written short and no text are none', \Nino\Modules\Crm\Format::day( '2026-11-24' ) === '24.11.2026' && array_filter( [ '2026-11-24 10:00', '2026/11/24', '', ' 2026-11-24', '26-11-24', '2026-1-4', "2026-11-24\n", 'x' ], static fn( string $date ): bool => \Nino\Modules\Crm\Format::day( $date ) !== '' ) === [] );
+check( 'day() writes a Y-m-d as the language of the reader writes it: German as d.m.Y, American English (en_US and a bare en) as m/d/Y, any other English as d/m/Y, every other language as Y-m-d', array_map( static fn( string $locale ): string => \Nino\Modules\Crm\Format::day( '2026-12-05', $locale ), [ 'de_DE', 'de_AT', 'en_US', 'en', 'en_GB', 'en_AU', 'fr_FR', 'sv_SE', '' ] ) === [ '05.12.2026', '05.12.2026', '12/05/2026', '12/05/2026', '05/12/2026', '05/12/2026', '2026-12-05', '2026-12-05', '2026-12-05' ] );
+check( '...and nothing else as a day, in any language: a date with a time, a day with other separators, a blank, a day written short and no text are none', array_filter( [ '2026-11-24 10:00', '2026/11/24', '', ' 2026-11-24', '26-11-24', '2026-1-4', "2026-11-24\n", 'x' ], static fn( string $date ): bool => \Nino\Modules\Crm\Format::day( $date, 'de_DE' ) !== '' || \Nino\Modules\Crm\Format::day( $date, 'en_US' ) !== '' || \Nino\Modules\Crm\Format::day( $date, 'fr_FR' ) !== '' ) === [] );
 check( 'country() names a country in the language it is asked for where the intl extension is there and gives the code where it is not, for a code that is none and for a language that is none', extension_loaded( 'intl' ) === false || ( \Nino\Modules\Crm\Format::country( 'AT', 'de_DE' ) === 'Österreich' && \Nino\Modules\Crm\Format::country( 'AT', 'en_US' ) === 'Austria' ) );
 check( '...and gives the code for a code that is none, for a language that is none and for a null byte', \Nino\Modules\Crm\Format::country( 'a', 'de_DE' ) === 'a' && \Nino\Modules\Crm\Format::country( 'AT', 'german' ) === 'AT' && \Nino\Modules\Crm\Format::country( "AT\0", 'de_DE' ) === "AT\0" && \Nino\Modules\Crm\Format::country( 'AT', '' ) === 'AT' && \Nino\Modules\Crm\Format::country( 'ZZ', 'de_DE' ) !== '' );
 }
@@ -3660,7 +3661,7 @@ Db::rows|( array &$appData, string $sql, array $params = [] ): array
 Erasure::add|( array &$appData, array $spec ): bool
 Erasure::peel|( callable $run, string $table, string $column, int $client, array $only = [] ): int
 Format::country|( string $code, string $locale ): string
-Format::day|( string $date ): string
+Format::day|( string $date, string $locale ): string
 Hosts::share|( array &$appData, array $prefixes, array $exact = [], array $opts = [] ): bool
 Hosts::refuse|( array &$request, bool $closed = false ): void
 Hosts::towards|( string $app, array &$request ): void

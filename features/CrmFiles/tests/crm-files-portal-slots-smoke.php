@@ -136,6 +136,7 @@ cfPost( $web, 'crm-files/download', [ 'id' => $mixId, 'on' => true ] );
 cfPost( $web, 'crm-files/download', [ 'id' => $demoId, 'on' => true ] );
 $day = (string) ( \Nino\Modules\CrmFiles\Release::row( $web, $mixId )['at'] ?? '' );
 $shown = preg_match( '~^(\d{4})-(\d{2})-(\d{2})~', $day, $found ) === 1 ? $found[3]. '.'. $found[2]. '.'. $found[1] : '?';
+$shownEn = preg_match( '~^(\d{4})-(\d{2})-(\d{2})~', $day, $found ) === 1 ? $found[2]. '/'. $found[3]. '/'. $found[1] : '?';
 
 echo "The download is open\n";
 
@@ -149,7 +150,7 @@ check( 'the button leads to the ZIP, and the member gets the final files and not
 
 	return $z[0] === 200 && ( $z[1]['Content-Type'] ?? '' ) === 'application/zip';
 } )() );
-check( 'in English the line says open since and the button says Download files', $factOf( $overview( 'ann', $mixId, [ 'locale' => 'en_US' ] ) ) === 'Download open since '. $shown && str_contains( $buttonOf( $overview( 'ann', $mixId, [ 'locale' => 'en_US' ] ) ), 'Download files' ) );
+check( 'in English the line says open since, with the day as American English writes it, and the button says Download files', $factOf( $overview( 'ann', $mixId, [ 'locale' => 'en_US' ] ) ) === 'Download open since '. $shownEn && str_contains( $buttonOf( $overview( 'ann', $mixId, [ 'locale' => 'en_US' ] ) ), 'Download files' ) );
 
 $guestOpen = $overview( 'bob', $mixId );
 

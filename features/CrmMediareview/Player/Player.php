@@ -350,7 +350,7 @@ namespace Nino\Modules\CrmMediareview {
 		}
 
 		/**
-		 *	The day of a time as the language of the page writes it: 06.11.2026 for German, 2026-11-06 for the others
+		 *	The day of a time as the language of the page writes it: 06.11.2026 for German, 11/06/2026 for American English, 06/11/2026 for another English, 2026-11-06 for the others
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$time					As the store has it
@@ -360,8 +360,9 @@ namespace Nino\Modules\CrmMediareview {
 		private static function day( array &$appData, string $time ): string {
 
 			$day = substr( $time, 0, 10 );
+			$written = \Nino\Modules\Crm\Format::day( $day, \Nino\Locales::getCurrentLocale( $appData ) );
 
-			return str_starts_with( \Nino\Locales::getCurrentLocale( $appData ), 'de' ) === true && \Nino\Modules\Crm\Format::day( $day ) !== '' ? \Nino\Modules\Crm\Format::day( $day ) : $day;
+			return $written !== '' ? $written : $day;
 		}
 	}
 }

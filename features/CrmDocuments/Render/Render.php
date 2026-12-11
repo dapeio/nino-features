@@ -1026,7 +1026,7 @@ namespace Nino\Modules\CrmDocuments {
 		public static function day( string $date, string $locale = '' ): string {
 
 			if( self::english( $locale ) === false || preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $found ) !== 1 )
-				return Format::day( $date );
+				return Format::day( $date, 'de_DE' );
 
 			return in_array( $locale, [ 'en', 'en_US' ], true ) === true ? $found[2]. '/'. $found[3]. '/'. $found[1] : $found[3]. '/'. $found[2]. '/'. $found[1];
 		}

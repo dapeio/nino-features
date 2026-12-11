@@ -233,6 +233,41 @@ check( 'the tabs say their words in German: Vorschau, Dateien, Medien - and no k
 $en = $page( 'ann', '', [ 'locale' => 'en_US' ] );
 check( 'in English the tabs say Preview, Files and Media, and the player says its words in English', $en[0] === 200 && $has( $en, 'aria-label="Preview"' ) && $has( $en, 'aria-label="Files"' ) && $has( $en, 'aria-label="Media"' ) && $has( $en, 'Versions' ) && str_contains( (string) $en[2], '[[/feature/' ) === false && $has( $en, 'Versionen' ) === false );
 
+// The day of a file is written in the order of the language of the page, in the element that carries exactly that day: the meta of a title, the day of a version and the row of the files tab
+$shown = static function( string $iso, string $locale ): string {
+
+	[ $year, $month, $day ] = explode( '-', substr( $iso, 0, 10 ) );
+
+	return $locale === 'en_US' ? $month. '/'. $day. '/'. $year : $day. '.'. $month. '.'. $year;
+};
+$daysOf = static function( array $answer, string $locale, string $tab, string $pattern ) use ( $section, $shown ): array {
+
+	$pane = $section( $answer, $tab );
+
+	if( $pane === null || preg_match_all( $pattern, $pane[1], $found, PREG_SET_ORDER ) < 1 )
+		return [ 'none' ];
+
+	return array_map( static fn( array $one ): bool => isset( $one[2] ) === true ? $one[2] === $shown( $one[1], $locale ) : $one[1] !== '', $found );
+};
+$pageIn = [ 'de_DE' => $p, 'en_US' => $en ];
+$versionDays = static function( string $locale ) use ( $pageIn, $section, $shown ): array {
+
+	preg_match_all( '~<time class="crm-fp__date" datetime="([^"]+)">~', (string) $section( $pageIn[$locale], 'preview' )[1], $found );
+
+	return array_map( static fn( string $iso ): string => $shown( $iso, $locale ), $found[1] );
+};
+check( 'the meta of a title of the preview carries the day of its file in the order of the language of the page: d.m.Y in German, m/d/Y in American English',
+	array_map( static function( string $locale ) use ( $pageIn, $section, $versionDays ): bool {
+
+		preg_match_all( '~<span class="crm-fp__meta">([^<]*)</span>~', (string) $section( $pageIn[$locale], 'preview' )[1], $found );
+
+		return $found[1] !== [] && array_diff( $found[1], $versionDays( $locale ) ) === [];
+	}, [ 'de_DE', 'en_US' ] ) === [ true, true ] );
+check( 'the day of a version of a title is written in the order of the language of the page, in the element of the version: d.m.Y in German, m/d/Y in American English',
+	array_map( static fn( string $locale ): array => $daysOf( $pageIn[$locale], $locale, 'preview', '~<time class="crm-fp__date" datetime="([^"]+)">([^<]*)</time>~' ), [ 'de_DE', 'en_US' ] ) === [ [ true, true ], [ true, true ] ] );
+check( 'the day of a file in the row of the files tab is written in the order of the language of the page, in the element of the row: d.m.Y in German, m/d/Y in American English',
+	array_map( static fn( string $locale ): array => $daysOf( $pageIn[$locale], $locale, 'files', '~<time class="crm-up__date" datetime="([^"]+)">([^<]*)</time>~' ), [ 'de_DE', 'en_US' ] ) === [ [ true, true, true ], [ true, true, true ] ] );
+
 $preview = $section( $p, 'preview' );
 $files = $section( $p, 'files' );
 $media = $section( $p, 'media' );

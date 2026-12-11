@@ -207,6 +207,9 @@ $page = $get( 'ann', '/portal/upload' );
 check( 'a file of the owner in the folder is listed with the mark that it is new, and the newest stands first', $has( $page, 'Back.pdf' ) && strpos( (string) $page[2], 'Ann Notes.txt' ) < strpos( (string) $page[2], 'Back.pdf' ) && $has( $page, 'crm-up__new' ) );
 $en = $get( 'ann', '/portal/upload', [ 'locale' => 'en_US' ] );
 check( 'in English the page speaks English: the head, the form and the list have no key and no German in them', $en[0] === 200 && $has( $en, 'id="crm-up-form-heading">New file</h2>' ) && $has( $en, 'id="crm-up-heading">Sent</h2>' ) && preg_match( '~\[\[/feature/|Dateien senden~', (string) $en[2] ) === 0 && $has( $en, 'Back.pdf' ) );
+[ $madeY, $madeM, $madeD ] = explode( '-', substr( (string) $files( $uf )[0]['created'], 0, 10 ) );
+$madeDe = $get( 'ann', '/portal/upload', [ 'locale' => 'de_DE' ] );
+check( 'the day of a file is written in the order of the language of the page: d.m.Y in German, m/d/Y in American English', $has( $madeDe, '>'. $madeD. '.'. $madeM. '.'. $madeY. '<' ) && $has( $en, '>'. $madeM. '/'. $madeD. '/'. $madeY. '<' ) && $has( $en, $madeD. '.'. $madeM. '.'. $madeY ) === false );
 check( 'the page says nothing of a file the member may not list: a hidden file of the folder is not in the list', ( function() use ( &$web, $uf, $get ): bool { cfFile( $web, $uf, 'Hidden.txt', 'H', [ 'kind' => 'owner', 'id' => '' ], false ); return str_contains( (string) $get( 'ann', '/portal/upload' )[2], 'Hidden.txt' ) === false; } )() );
 
 // What a file or a project is called enters the markup escaped: a name that is markup is text on the page of the uploads and on the start page

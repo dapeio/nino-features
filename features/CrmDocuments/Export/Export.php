@@ -112,17 +112,18 @@ namespace Nino\Modules\CrmDocuments {
 
 			$lines = [ self::line( array_map( static fn( string $key ): string => (string) ( $texts['export.col-'. $key] ?? $key ), [ 'number', 'category', 'date', 'client', 'net', 'vat', 'gross', 'state', 'paid', 'project' ] ) ) ];
 
+			// The days are d.m.Y whatever language the surface is in: the file is for the accountant's books
 			foreach( $rows as $row )
 				$lines[] = self::line( [
 					self::text( $row['number'] ),
 					self::text( (string) ( $texts['category.'. $row['category']] ?? $row['category'] ) ),
-					Format::day( $row['date'] ),
+					Format::day( $row['date'], 'de_DE' ),
 					self::text( $row['client_title'] ),
 					self::amount( $row['net'] ),
 					self::amount( $row['vat'] ),
 					self::amount( $row['gross'] ),
 					self::text( (string) ( $texts['state.'. $row['state']] ?? $row['state'] ) ),
-					Format::day( $row['paid_at'] ),
+					Format::day( $row['paid_at'], 'de_DE' ),
 					self::text( Projects::named( (string) $row['project'], (string) $row['project_title'] ) ),
 				] );
 

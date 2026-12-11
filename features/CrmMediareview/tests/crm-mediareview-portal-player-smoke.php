@@ -233,6 +233,12 @@ $p = $page( 'ann', $two );
 $t = $block( $p, $two );
 check( 'the approval is given by the post of the dialog - a 303 with the state', $approved[0] === 303 && mrApprovalState( (string) ( $approved[1]['Location'] ?? '' ) ) === 'approved' );
 check( 'an approved version says when and by whom - German day, the name of the account - and carries the note as text; no button, no form, the sentence that the version takes no more comments', str_contains( $t, 'Abgenommen am' ) && str_contains( $t, gmdate( 'd.m.Y' ) ) && str_contains( $t, ' von ' ) && str_contains( $t, 'Ann' ) && str_contains( $t, 'Fine &lt;b&gt;work&lt;/b&gt;' ) && str_contains( $t, '&#91;&#91;csrf]]' ) && str_contains( $t, 'data-mr-open' ) === false && str_contains( $t, 'data-mr-form' ) === false && str_contains( $t, 'Kommentare sind nicht mehr möglich' ) );
+$tEn = $block( $page( 'ann', $two, '', [ 'locale' => 'en_US' ] ), $two );
+$dayOf = static fn( string $block, string $pattern ): string => preg_match( $pattern, $block, $found ) === 1 ? $found[1] : '';
+$approvalDay = '~crm-mr-approve__done.*?<time datetime="[^"]*">([^<]*)</time>~s';
+$commentDay = '~<time class="crm-mr__date" datetime="[^"]*">([^<]*)</time>~';
+check( 'the day of the approval is written in the order of the language of the page, in the line of the approval itself: m/d/Y in American English, d.m.Y in German', $dayOf( $tEn, $approvalDay ) === gmdate( 'm/d/Y' ) && $dayOf( $t, $approvalDay ) === gmdate( 'd.m.Y' ) );
+check( 'the day of a comment is written in the order of the language of the page, in its own time element: m/d/Y in American English, d.m.Y in German', $dayOf( $tEn, $commentDay ) === gmdate( 'm/d/Y' ) && $dayOf( $t, $commentDay ) === gmdate( 'd.m.Y' ) );
 check( 'the thread of an approved version is there to read, and the dialog is not', str_contains( $t, 'crm-mr__box' ) && str_contains( $t, '<dialog' ) === false );
 check( 'the other version of the title, the older one, has no button either: a newer version was approved', str_contains( $block( $page( 'ann', $one ), $one ), 'data-mr-open' ) === false );
 

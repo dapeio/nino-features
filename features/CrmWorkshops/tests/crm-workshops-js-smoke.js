@@ -990,6 +990,7 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 	const english = world( { hash : '#events', locale : 'en_US', answers : answers() } );
 	await settle();
 	check( 'in English the page has the English words and no key stands for a word', hasText( english.main, textsEn['workshops.list.title'] ) && /\bworkshops\.[a-z-]+/.test( textOf( english.main ) ) === false );
+	check( 'the day of an event in the list is written the way the language writes it: 12/10/2026 in English, 10.12.2026 in German', hasText( inMain( english, '.ws-item' )[0], '12/10/2026, 18:30–21:00' ) && hasText( inMain( english, '.ws-item' )[0], '10.12.2026' ) === false && hasText( inMain( boot, '.ws-item' )[0], '10.12.2026, 18:30–21:00' ) );
 	check( 'both languages have the same keys, and none is empty', Object.keys( own.de_DE ).join() === Object.keys( own.en_US ).join() && Object.values( own.de_DE ).concat( Object.values( own.en_US ) ).every( function( one ) { return one !== '' } ) );
 	const lost = [];
 	const known = function( key ) { return typeof own.de_DE[key] === 'string' && typeof own.en_US[key] === 'string' || typeof texts[key] === 'string' && typeof textsEn[key] === 'string' };

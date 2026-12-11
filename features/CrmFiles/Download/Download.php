@@ -97,7 +97,7 @@ namespace Nino\Modules\CrmFiles {
 			if( $state['state'] === '' )
 				return '';
 
-			$day = $state['state'] === 'free' ? Format::day( $state['at'] ) : '';
+			$day = $state['state'] === 'free' ? Format::day( $state['at'], \Nino\Locales::getCurrentLocale( $appData ) ) : '';
 			$word = $state['state'] === 'free' && $day !== '' ? 'since' : $state['state']. ( $state['state'] === 'waiting' && $project['guest'] !== false ? '-guest' : '' );
 			$since = $day === '' ? '' : ' '. View::draw( $appData, 'project-since', [ '[[iso]]' => View::esc( $state['at'] ), '[[date]]' => View::esc( $day ) ], [], Upload::DIRECTORY );
 

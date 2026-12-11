@@ -155,7 +155,7 @@ namespace Nino\Modules {
 	 *											- Erasure::add( array &$appData, array $spec ): bool: enter what a package holds of a client that goes with it
 	 *											- Erasure::peel( callable $run, string $table, string $column, int $client, array $only = [] ): int: delete the rows of a table of a client that name themselves, the rows nobody names first
 	 *											- Format::country( string $code, string $locale ): string: the name of a country in a language
-	 *											- Format::day( string $date ): string: a day as the language writes it
+	 *											- Format::day( string $date, string $locale ): string: a day as the language of the reader writes it
 	 *											- Hosts::share( array &$appData, array $prefixes, array $exact = [], array $opts = [] ): bool: paths that every host answers
 	 *											- Hosts::refuse( array &$request, bool $closed = false ): void: turn a request away
 	 *											- Hosts::towards( string $app, array &$request ): void: move a request to another host

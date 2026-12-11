@@ -37,13 +37,14 @@ namespace Nino\Modules\CrmPortal {
 		/**
 		 *	A date of a record as the page writes it
 		 *
+		 *	@param		array 		&$appData
 		 *	@param		string		$at						As the record keeps it, UTC
 		 *
-		 *	@return 	string										Escaped
+		 *	@return 	string										Escaped, in the language the page is written in
 		 */
-		private static function day( string $at ): string {
+		private static function day( array &$appData, string $at ): string {
 
-			return View::esc( Format::day( substr( $at, 0, 10 ) ) );
+			return View::esc( Format::day( substr( $at, 0, 10 ), \Nino\Locales::getCurrentLocale( $appData ) ) );
 		}
 
 		/**
@@ -259,7 +260,7 @@ namespace Nino\Modules\CrmPortal {
 				return self::card( $appData, 'privacy', 'shield-check', '/feature/crm-portal/data/privacy-title', View::note( $appData, 'muted', 'info', View::text( $appData, '/feature/crm-portal/data/privacy-none' ) ) );
 
 			$agreed = $standing['agreed'] === true;
-			$text = $agreed === true ? View::text( $appData, '/feature/crm-portal/privacy/agreed-on' ). ' '. self::day( (string) $standing['at'] ). ' '. View::text( $appData, '/feature/crm-portal/privacy/agreed-by' ). ' '. View::esc( (string) $standing['member_name'] ). '.' : View::text( $appData, '/feature/crm-portal/privacy/open' );
+			$text = $agreed === true ? View::text( $appData, '/feature/crm-portal/privacy/agreed-on' ). ' '. self::day( $appData, (string) $standing['at'] ). ' '. View::text( $appData, '/feature/crm-portal/privacy/agreed-by' ). ' '. View::esc( (string) $standing['member_name'] ). '.' : View::text( $appData, '/feature/crm-portal/privacy/open' );
 
 			return self::card( $appData, 'privacy', 'shield-check', '/feature/crm-portal/data/privacy-title', View::draw( $appData, 'data-privacy', [
 				'[[standing]]'	=> $text,
@@ -293,7 +294,7 @@ namespace Nino\Modules\CrmPortal {
 
 				$after = $revoked === null
 					? View::draw( $appData, 'consent-form', [ '[[action]]' => View::esc( Host::href( $appData, Consent::ROUTE ) ), '[[id]]' => (string) (int) $consent['id'] ] )
-					: View::draw( $appData, 'consent-revoked', [ '[[iso]]' => View::esc( (string) $revoked['at'] ), '[[date]]' => self::day( (string) $revoked['at'] ), '[[name]]' => View::esc( (string) $revoked['member_name'] ) ] );
+					: View::draw( $appData, 'consent-revoked', [ '[[iso]]' => View::esc( (string) $revoked['at'] ), '[[date]]' => self::day( $appData, (string) $revoked['at'] ), '[[name]]' => View::esc( (string) $revoked['member_name'] ) ] );
 
 				$rows .= View::draw( $appData, 'consent-row', [
 					'[[id]]'					=> (string) (int) $consent['id'],
@@ -301,7 +302,7 @@ namespace Nino\Modules\CrmPortal {
 					'[[state]]'				=> $revoked === null ? 'holds' : 'revoked',
 					'[[purpose-text]]'	=> $purpose === '' ? '' : View::text( $appData, '/feature/crm-portal/consent/purpose-'. $purpose ),
 					'[[iso]]'					=> View::esc( (string) $consent['at'] ),
-					'[[date]]'				=> self::day( (string) $consent['at'] ),
+					'[[date]]'				=> self::day( $appData, (string) $consent['at'] ),
 					'[[name]]'				=> View::esc( (string) $consent['member_name'] ),
 					'[[sentence]]'		=> View::esc( (string) ( $consent['shown'] ?? '' ) ),
 					'[[after]]'				=> $after,
@@ -387,7 +388,7 @@ namespace Nino\Modules\CrmPortal {
 
 			if( $standing['agreed'] === true ) {
 
-				$line = View::text( $appData, '/feature/crm-portal/privacy/agreed-on' ). ' '. self::day( (string) $standing['at'] ). ' '. View::text( $appData, '/feature/crm-portal/privacy/agreed-by' ). ' '. View::esc( (string) $standing['member_name'] ). '.';
+				$line = View::text( $appData, '/feature/crm-portal/privacy/agreed-on' ). ' '. self::day( $appData, (string) $standing['at'] ). ' '. View::text( $appData, '/feature/crm-portal/privacy/agreed-by' ). ' '. View::esc( (string) $standing['member_name'] ). '.';
 				$block = View::draw( $appData, 'privacy-standing', [ '[[kind]]' => 'agreed', '[[icon]]' => Icons::svg( 'circle-check' ), '[[text]]' => $line ] );
 				$form = '';
 			}

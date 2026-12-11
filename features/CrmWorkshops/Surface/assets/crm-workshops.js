@@ -319,7 +319,7 @@
 
 
 	/**
-	 *	The date and the time of a moment as 10.12.2026, 18:30
+	 *	The date and the time of a moment, the day written the way the language of the surface writes it: 10.12.2026, 18:30 in German, 12/10/2026, 18:30 in English
 	 *
 	 *	@param		{string}	moment				2026-12-10T18:30
 	 *
@@ -330,7 +330,7 @@
 		if( typeof moment !== 'string' || MOMENT.test( moment ) === false )
 			return '';
 
-		return moment.slice( 8, 10 )+ '.'+ moment.slice( 5, 7 )+ '.'+ moment.slice( 0, 4 )+ ', '+ moment.slice( 11 );
+		return wn.Nino.crm.format.day( moment.slice( 0, 10 ) )+ ', '+ moment.slice( 11 );
 	};
 
 

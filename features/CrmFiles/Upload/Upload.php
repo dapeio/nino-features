@@ -224,7 +224,7 @@ namespace Nino\Modules\CrmFiles {
 				'[[name]]'			=> $name,
 				'[[size]]'			=> View::esc( Store::size( (int) $file['size'], $words ) ),
 				'[[created]]'		=> View::esc( $created ),
-				'[[date]]'			=> View::esc( Format::day( substr( $created, 0, 10 ) ) ),
+				'[[date]]'			=> View::esc( Format::day( substr( $created, 0, 10 ), \Nino\Locales::getCurrentLocale( $appData ) ) ),
 				'[[current]]'		=> $asked !== '' && $asked === (string) $file['id'] ? ' aria-current="true"' : '',
 			];
 

@@ -233,7 +233,7 @@ namespace Nino\Modules\CrmPortal {
 
 			foreach( array_slice( $projects, 0, self::ROWS ) as $project ) {
 
-				$day = Format::day( (string) $project['started'] );
+				$day = Format::day( (string) $project['started'], \Nino\Locales::getCurrentLocale( $appData ) );
 				$state = $project['done'] === true ? '' : View::text( $appData, '/feature/crm-portal/projects/state-open' );
 				$address = Projects::address( $appData, (string) $project['id'] );
 

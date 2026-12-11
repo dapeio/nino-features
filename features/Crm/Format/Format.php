@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Nino\Modules\Crm {
 
 	/**
-	 *	Format		How the core writes what several parts show: a day as d.m.Y (day()) and a country by its name in a language (country()). The money of the documents is
+	 *	Format		How the core writes what several parts show: a day as the language of the reader writes it (day()) and a country by its name in a language (country()). The money of the documents is
 	 *							the documents', the name of a document its own.
 	 *
 	 *	@package						Dape/Nino
@@ -12,15 +12,27 @@ namespace Nino\Modules\Crm {
 	class Format {
 
 		/**
-		 *	d.m.Y of a Y-m-d
+		 *	A Y-m-d as the language of the reader writes it: German (de, de_AT, de_CH) 24.11.2026; American English (en_US and a bare en) 11/24/2026, the order of the month, the day and the year; any other English (en_GB, en_AU)
+		 *	24/11/2026. Every other language is written 2026-11-24, the one order that nobody reads as another: a reader of a language the core has no habit for is not shown a day that can be two
 		 *
-		 *	@param		string		$date
+		 *	@param		string		$date					Y-m-d
+		 *	@param		string		$locale				The language the page or the mail is written in for this reader, a locale of the site (en_US) or a bare language (en)
 		 *
 		 *	@return 	string										'' for anything that is not a day written Y-m-d
 		 */
-		public static function day( string $date ): string {
+		public static function day( string $date, string $locale ): string {
 
-			return preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $found ) === 1 ? $found[3]. '.'. $found[2]. '.'. $found[1] : '';
+			if( preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $found ) !== 1 )
+				return '';
+
+			$language = strtolower( (string) strstr( $locale. '_', '_', true ) );
+
+			return match( true ) {
+				$language === 'de' => $found[3]. '.'. $found[2]. '.'. $found[1],
+				$language === 'en' && in_array( $locale, [ 'en', 'en_US' ], true ) === true => $found[2]. '/'. $found[3]. '/'. $found[1],
+				$language === 'en' => $found[3]. '/'. $found[2]. '/'. $found[1],
+				default => $date,
+			};
 		}
 
 		/**

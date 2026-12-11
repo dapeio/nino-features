@@ -384,7 +384,7 @@ namespace Nino\Modules\CrmPortal {
 		public static function row( array &$appData, array $project ): string {
 
 			$id = (string) $project['id'];
-			$day = Format::day( (string) $project['started'] );
+			$day = Format::day( (string) $project['started'], \Nino\Locales::getCurrentLocale( $appData ) );
 			$state = $project['done'] === true ? 'done' : 'open';
 			$counts = '';
 
@@ -660,7 +660,7 @@ namespace Nino\Modules\CrmPortal {
 		 */
 		private static function overview( array &$appData, array $client, array $project, array &$context ): string {
 
-			$day = Format::day( (string) $project['started'] );
+			$day = Format::day( (string) $project['started'], \Nino\Locales::getCurrentLocale( $appData ) );
 			$state = $project['done'] === true ? 'done' : 'open';
 			$since = $day === '' ? '' : View::draw( $appData, 'head-since', [ '[[iso]]' => View::esc( (string) $project['started'] ), '[[date]]' => View::esc( $day ) ] );
 			$guest = $project['guest'] === true ? View::draw( $appData, 'project-guest' ) : '';
