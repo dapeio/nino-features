@@ -161,7 +161,7 @@
 		if( at === -1 )
 			return { area : AREAS[0].key, parts : [] };
 
-		// What the address wrote as a word (the @pool of Blocks) stays one behind the area: the kernel reads it as a key once it is written as text
+		// What the address wrote as a word stays one behind the area: the kernel reads it as a key once it is written as text
 		const rest = list.slice( 1 );
 		rest.words = Array.isArray( list.words ) === true ? list.words.slice( 1 ) : undefined;
 
@@ -5057,7 +5057,7 @@
 		S.typing = null;
 		S.pending = Object.create( null );
 		S.blocks = Object.create( null );
-		S.hooks = { frame : [], reset : [], saved : [], before : [], adopted : [] };
+		S.hooks = { frame : [], reset : [], saved : [], before : [], adopted : [], lead : Object.create( null ) };
 		mount.innerHTML = '';
 
 		if( data.website !== true ) {
@@ -5100,6 +5100,9 @@
 			block			: block,
 			call			: function( action, payload, done, extra ) { if( action === 'picture' ) writing( S.panel, action, payload, done, extra ); else S.panel.call( action, payload, done, extra ) },
 			onAdopted	: function( fn ) { S.hooks.adopted.push( fn ) },
+			// The buttons at the left of the bar: the area that owns one gets its element (null before the bar is built) and says what a press does
+			lead			: function( key ) { return S.view !== null ? ( S.view.bar.buttons[key] ?? null ) : null },
+			onLead		: function( key, fn ) { S.hooks.lead[key] = fn },
 			stamp			: function() { return S.stamp },
 			moved			: moved,
 			under			: under,
@@ -5166,6 +5169,8 @@
 		const bar = Nino.adminUi.saveBar( {
 			id			: 'theme-lab-bar',
 			restore	: false,
+			// Import opens the block pool; only the area Blocks shows it
+			lead		: [ { key : 'import', label : word('blocks/import'), onPress : function() { if( typeof S.hooks.lead.import === 'function' ) S.hooks.lead.import() } } ],
 			onSave	: function( done ) {
 
 				save( function( ok ) {
@@ -5247,6 +5252,8 @@
 				bar.line.error( status, response, '/_admin/theme-lab/error/preview' );
 			},
 		} );
+
+		bar.buttons.import.hidden = true;
 
 		// Leaving the lab with a draft that is not saved is asked about by the shell; Discard is the draft given up
 		if( typeof Nino.admin.dirty === 'object' && Nino.admin.dirty !== null )

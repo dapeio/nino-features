@@ -357,7 +357,7 @@
 	gap: var(--nino-admin-space-1);
 }
 
-/* The area Blocks: over the whole width the table of the blocks of the working theme - the button that makes a block over it - or the Block pool, or, where the variants of a block were opened, their view. A display above
+/* The area Blocks: over the whole width the table of the blocks of the working theme - the button that makes a block over it - or, where the variants of a block were opened, their view. A display above
    overrides hidden, so what is not in view stays out of the layout */
 #theme-lab-list .theme-lab-blocks-area {
 	display: grid;
@@ -365,7 +365,6 @@
 }
 
 #theme-lab-list .theme-lab-blocks-main,
-#theme-lab-list .theme-lab-blocks-pool,
 #theme-lab-list .theme-lab-blocks-view {
 	display: grid;
 	gap: var(--nino-admin-space-3);
@@ -373,7 +372,6 @@
 }
 
 #theme-lab-list .theme-lab-blocks-main[hidden],
-#theme-lab-list .theme-lab-blocks-pool[hidden],
 #theme-lab-list .theme-lab-blocks-view[hidden] {
 	display: none;
 }
@@ -389,7 +387,8 @@
 }
 
 /* The cell of the name: the name, the short name and what is said of the block, one under the other. The sign that the row opens stands after it on the line of the first one, so the cell is a box of the line */
-#theme-lab-list .theme-lab-block-name {
+#theme-lab-list .theme-lab-block-name,
+.theme-lab-pool-lightbox .theme-lab-block-name {
 	display: inline-grid;
 	gap: var(--nino-admin-space-1);
 	justify-items: start;
@@ -397,36 +396,61 @@
 
 #theme-lab-list .theme-lab-block-key,
 #theme-lab-list .theme-lab-block-hides,
-#theme-lab-list .theme-lab-block-state {
+#theme-lab-list .theme-lab-block-state,
+.theme-lab-pool-lightbox .theme-lab-block-key,
+.theme-lab-pool-lightbox .theme-lab-block-state {
 	font-size: var(--nino-admin-text-sm);
 	color: var(--editor-text-secondary);
 }
 
-/* The Block pool: the directory of the blocks of every source, in tiles or as a table. A tile is the picture of the block (the page of the website with the block alone on it, in a frame that is scaled into its box) and
-   a bar with the name, the source and the key, and the button. The bar of the shape 3 stands under the picture, the one of the shape 4 over its foot; the title is cut by an ellipsis and says all of it as its tooltip */
-#theme-lab-list .theme-lab-pool-area,
-#theme-lab-list .theme-lab-pool-notes,
-#theme-lab-list .theme-lab-pool-failed {
+/* The block pool: the directory of the blocks of every source, in tiles or as a table, in a window over the lab. The window is outside #theme-lab-list, so these rules hang on its class. A tile is the picture of a form of a block (the page of the website with the form alone on it, in a frame that is scaled into its box) and
+   a bar with the name, the source and the key, and the buttons. The bar of the shape 3 stands under the picture, the one of the shape 4 over its foot; the title is cut by an ellipsis and says all of it as its tooltip */
+.theme-lab-pool-lightbox .theme-lab-pool-area,
+.theme-lab-pool-lightbox .theme-lab-pool-notes,
+.theme-lab-pool-lightbox .theme-lab-pool-failed {
 	display: grid;
 	gap: var(--nino-admin-space-3);
 	min-width: 0;
 }
 
-#theme-lab-list .theme-lab-pool-notes:empty {
+.theme-lab-pool-lightbox .theme-lab-pool-notes:empty {
 	display: none;
 }
 
-#theme-lab-list .theme-lab-pool-failed {
+.theme-lab-pool-lightbox .theme-lab-pool-failed {
 	justify-items: start;
 }
 
-/* Over the view: the file of the whole pool. In a tile the buttons of a block stand together at the end of the bar; the question of a copy stands in a dialog, which is outside the list */
-#theme-lab-list .theme-lab-pool-top {
-	display: flex;
-	justify-content: flex-end;
+/* The line the window says things in, at the top of its content: a toast does not show above a window that fills the screen. In a tile the buttons of a block stand together at the end of the bar; the question of a copy stands in a dialog, which is outside the list */
+/* The line stays at the top of the window while the tiles scroll under it: what was done is seen wherever in the list the hand was */
+.theme-lab-pool-lightbox .theme-lab-pool-line {
+	position: sticky;
+	top: 0;
+	z-index: 3;
+	padding: var(--nino-admin-space-2) var(--nino-admin-space-3);
+	border: 1px solid var(--editor-border);
+	background: var(--editor-bg-elevated);
 }
 
-#theme-lab-list .theme-lab-pool-buttons {
+.theme-lab-pool-lightbox .theme-lab-pool-line > p {
+	margin: 0;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-line[hidden] {
+	display: none;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-body {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	min-width: 0;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-body[hidden] {
+	display: none;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-buttons {
 	display: flex;
 	flex: 0 0 auto;
 	gap: var(--nino-admin-space-1);
@@ -441,21 +465,21 @@
 	margin: 0;
 }
 
-#theme-lab-list .theme-lab-pool-tile {
+.theme-lab-pool-lightbox .theme-lab-pool-tile {
 	display: grid;
 	align-content: start;
 	gap: var(--nino-admin-space-2);
 }
 
-#theme-lab-list .theme-lab-pool-picture {
+.theme-lab-pool-lightbox .theme-lab-pool-picture {
 	pointer-events: none;
 }
 
-#theme-lab-list .theme-lab-pool-picture > .theme-lab-pool-bar {
+.theme-lab-pool-lightbox .theme-lab-pool-picture > .theme-lab-pool-bar {
 	pointer-events: auto;
 }
 
-#theme-lab-list .theme-lab-pool-frame {
+.theme-lab-pool-lightbox .theme-lab-pool-frame {
 	position: absolute;
 	border: 0;
 	background: #fff;
@@ -463,7 +487,7 @@
 }
 
 /* A picture that says why there is none: the block is not read by the kernel, a feature it needs is off, or the picture could not be made */
-#theme-lab-list .theme-lab-pool-picture--note {
+.theme-lab-pool-lightbox .theme-lab-pool-picture--note {
 	display: grid;
 	place-items: center;
 	padding: var(--nino-admin-space-3);
@@ -471,13 +495,13 @@
 	text-align: center;
 }
 
-#theme-lab-list .theme-lab-pool-note {
+.theme-lab-pool-lightbox .theme-lab-pool-note {
 	font-size: var(--nino-admin-text-sm);
 	color: var(--editor-text-secondary);
 	overflow-wrap: anywhere;
 }
 
-#theme-lab-list .theme-lab-pool-cut {
+.theme-lab-pool-lightbox .theme-lab-pool-cut {
 	position: absolute;
 	inset: auto 0 0 0;
 	padding: var(--nino-admin-space-1) var(--nino-admin-space-2);
@@ -486,43 +510,81 @@
 	color: var(--editor-text-secondary);
 }
 
-#theme-lab-list .theme-lab-pool-bar {
+.theme-lab-pool-lightbox .theme-lab-pool-bar {
 	display: flex;
 	align-items: center;
 	gap: var(--nino-admin-space-2);
 	min-width: 0;
 }
 
-#theme-lab-list .theme-lab-pool-text {
+.theme-lab-pool-lightbox .theme-lab-pool-text {
 	display: grid;
 	flex: 1 1 auto;
 	min-width: 0;
 }
 
-#theme-lab-list .theme-lab-pool-title,
-#theme-lab-list .theme-lab-pool-about {
+.theme-lab-pool-lightbox .theme-lab-pool-title,
+.theme-lab-pool-lightbox .theme-lab-pool-about {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-#theme-lab-list .theme-lab-pool-about {
+/* The title names the block and its form, which is longer than the name alone: it takes two lines before it is cut */
+.theme-lab-pool-lightbox .theme-lab-pool-title {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-about {
 	font-size: var(--nino-admin-text-sm);
 	color: var(--editor-text-secondary);
 }
 
-#theme-lab-list .theme-lab-pool-forms,
-#theme-lab-list .theme-lab-pool-badge {
+.theme-lab-pool-lightbox .theme-lab-pool-badge,
+.theme-lab-pool-lightbox .theme-lab-pool-imported {
 	flex: 0 0 auto;
 }
 
-#theme-lab-list .theme-lab-pool-forms {
-	font-size: var(--nino-admin-text-sm);
-	color: var(--editor-text-secondary);
+/* The step that takes the place of the tiles: the looks of the block that was imported, with its two buttons at the foot */
+.theme-lab-pool-lightbox .theme-lab-take-step {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	max-width: 40rem;
+}
+
+.theme-lab-pool-lightbox .theme-lab-take-step-title,
+.theme-lab-pool-lightbox .theme-lab-take-step-message,
+.theme-lab-pool-lightbox .theme-lab-take-step-error {
+	margin: 0;
+}
+
+.theme-lab-pool-lightbox .theme-lab-take-step-error {
+	color: var(--editor-red-ink);
+}
+
+.theme-lab-pool-lightbox .theme-lab-take-step-error[hidden] {
+	display: none;
+}
+
+.theme-lab-pool-lightbox .theme-lab-take-step-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--nino-admin-space-2);
+}
+
+.theme-lab-pool-lightbox .theme-lab-take-looks-list {
+	margin: 0;
+	padding-left: var(--nino-admin-space-4);
 }
 
 /* The shape 4: the bar lies over the foot of the picture, on a ground that the page behind it cannot take the text from */
-#theme-lab-list .theme-lab-pool-tile--over .theme-lab-pool-picture > .theme-lab-pool-bar {
+.theme-lab-pool-lightbox .theme-lab-pool-tile--over .theme-lab-pool-picture > .theme-lab-pool-bar {
 	position: absolute;
 	inset: auto 0 0 0;
 	z-index: 1;
@@ -531,7 +593,7 @@
 	border-top: 1px solid var(--editor-border);
 }
 
-#theme-lab-list .theme-lab-pool-source {
+.theme-lab-pool-lightbox .theme-lab-pool-source {
 	display: inline-flex;
 	flex-wrap: wrap;
 	align-items: center;

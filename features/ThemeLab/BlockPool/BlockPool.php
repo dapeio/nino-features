@@ -69,8 +69,9 @@ namespace Nino\Modules\ThemeLab {
 		// The most blocks of a folder of the pool that a list holds; the others are counted
 		public const int MOST = 200;
 
-		// The most drafts of tiles a session holds: two pages of the view, which has 24 tiles to a page (\Nino\Preview::MAX holds 24)
-		public const int TILES = 48;
+		// The most drafts of tiles a session holds: two pages of the largest page the view offers (96 tiles), so that a page and the page paged back to keep
+		// every draft of their own. Measured with 96 tiles to a page, forward and back: with 48 drafts half of the page lost its drafts and showed blank tiles
+		public const int TILES = 192;
 
 		// The folders of a block below its own: the pictures, the variants and the texts
 		private const array BELOW = [ 'images', 'variants', 'text' ];

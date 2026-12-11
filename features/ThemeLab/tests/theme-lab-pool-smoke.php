@@ -504,16 +504,16 @@ check( 'a variant whose template needs a feature that is off says off for itself
 
 echo "\nB2. The drafts a session keeps\n";
 
-// The session keeps the newest 48 pictures: the draft of the first goes when the 49th is asked for
+// The session keeps the newest 192 pictures - two pages of 96 tiles -: the draft of the first goes when the 193rd is asked for
 $kept = [];
 
-for( $i = 0; $i < 49; $i++ ) {
+for( $i = 0; $i < 193; $i++ ) {
 	[ , $one ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'mine-hero' ] );
 	$kept[] = $one;
 }
 
 unset( $appData['./nino/template/swapped'] );
-$newest = poolAnswer( $appData, (string) $kept[48]['address']. '?'. $kept[48]['query'] );
+$newest = poolAnswer( $appData, (string) $kept[192]['address']. '?'. $kept[192]['query'] );
 unset( $appData['./nino/template/swapped'] );
 $second = poolAnswer( $appData, (string) $kept[1]['address']. '?'. $kept[1]['query'] );
 
@@ -526,7 +526,7 @@ $renewedPage = poolAnswer( $appData, (string) $kept[1]['address']. '?'. $kept[1]
 // The one that is not held is asked last: an answer of the website that is none leaves the next one none as well
 unset( $appData['./nino/template/swapped'] );
 $oldest = poolAnswer( $appData, (string) $kept[0]['address']. '?'. $kept[0]['query'] );
-check( 'a session keeps the newest 48 pictures: with the 49th the first draft is gone - its address is the page any visitor has - and the 48 after it are drawn', count( array_unique( array_column( $kept, 'token' ) ) ) === 49 && str_contains( (string) $oldest['body'], 'id="hero"' ) === false && str_contains( (string) $newest['body'], 'id="hero"' ) === true && str_contains( (string) $second['body'], 'id="hero"' ) === true );
+check( 'a session keeps the newest 192 pictures: with the 193rd the first draft is gone - its address is the page any visitor has - and the 192 after it are drawn', count( array_unique( array_column( $kept, 'token' ) ) ) === 193 && str_contains( (string) $oldest['body'], 'id="hero"' ) === false && str_contains( (string) $newest['body'], 'id="hero"' ) === true && str_contains( (string) $second['body'], 'id="hero"' ) === true );
 check( 'a draft that is asked for with its token is the newest of the session: it is the same one, and one new draft later it is still drawn', ( $renewedOldest['token'] ?? '' ) === $kept[1]['token'] && str_contains( (string) $renewedPage['body'], 'id="hero"' ) === true );
 
 [ , $tile ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'mine-hero' ] );

@@ -1,9 +1,12 @@
 /**
  *	Nino features
- *	Theme lab / Take		What a block that was taken into the working theme leaves to do, in the area Blocks of the panel "Theme lab" (see admin-pool.js beside this file, which takes the blocks): the looks the
- *											block names that the working theme has not. The ones the theme it was taken from has too are offered to be taken with the action take - the path of a look -, in a dialog;
- *											the ones it has not are said: the block draws the standard look there. A block of the block pool brings looks of its own: all of them are offered in a dialog with a list to tick - the ones its templates use are ticked, the
- *											ones the working theme has are shown and stay as they are -, and each one ticked is taken with the kind pool and the block. The lab is read anew when it is done.
+ *	Theme lab / Take		What a block that was imported into the working theme leaves to do, in the window of the block pool (see admin-pool.js beside this file, which imports the blocks): the looks the
+ *											block names that the working theme has not. The ones the theme it was imported from has too are offered to be imported with the action take - the path of a look -;
+ *											the ones it has not are said: the block draws the standard look there. A block of the block pool brings looks of its own: all of them are offered with a list to tick - the ones its templates use are ticked, the
+ *											ones the working theme has are shown and stay as they are -, and each one ticked is imported with the kind pool and the block.
+ *
+ *											The offer is a step of the window of the pool and no dialog of its own: it takes the place of the tiles (win.show), its two buttons stand in its content, and win.leave() gives the tiles
+ *											back. Every sentence it says goes through win.say(), which also shows it in the window - a toast does not show above a window that fills the screen.
  *
  *	@package					Dape/Nino
  *	@author						David Perchermeier <mail@dape.io>
@@ -22,27 +25,91 @@
 		return Nino.admin['theme-lab'];
 	};
 
-	const say = function( text, kind ) {
-		Nino.adminUi.say( text, { kind : kind ?? 'info' } );
-	};
-
 	const nameOf = function( one ) {
 		return one.name !== '' ? one.name : one.key;
 	};
 
 	/**
-	 *	The looks of the list are taken one after the other: one request each, the stamp of each answer is the stamp of the next. A look the working theme has is no fault, and the dialog is closed after the
-	 *	last one with a sentence for the number that was taken
+	 *	The step in the window: the title, the sentence, what there is to choose, a line for what went wrong, and the two buttons. The buttons are in the content, not in the buttons of the window, which
+	 *	stay those of the tiles.
+	 *
+	 *	@param		{Object}		win						The window of the pool
+	 *	@param		{Object}		config				{ title, message, body, check, submit, leave, send( ctl ) } - check is the control of the list to tick, if there is one
+	 *
+	 *	@return		{void}
+	 */
+	const step = function( win, config ) {
+
+		const node = Nino.adminUi.el( 'div', 'theme-lab-take-step' );
+		const error = Nino.adminUi.el( 'p', 'theme-lab-take-step-error' );
+		const buttons = Nino.adminUi.el( 'div', 'theme-lab-take-step-buttons' );
+		let send = null;
+		let leave = null;
+
+		error.setAttribute( 'role', 'alert' );
+		error.hidden = true;
+
+		const idle = function( yes ) {
+			send.disabled = yes === false;
+			leave.disabled = yes === false;
+		};
+
+		const ctl = {
+			close : function() { win.leave() },
+			fail : function( field, text ) {
+
+				idle( true );
+
+				if( field !== null && config.check !== undefined ) {
+					config.check.error( text );
+					config.check.focus();
+					return;
+				}
+
+				error.textContent = text;
+				error.hidden = false;
+			},
+		};
+
+		leave = Nino.adminUi.button( config.leave, function() { win.leave() }, { kind : 'secondary', id : 'theme-lab-take-leave' } );
+		send = Nino.adminUi.button( config.submit, function() {
+
+			error.hidden = true;
+			error.textContent = '';
+
+			if( config.check !== undefined )
+				config.check.clear();
+
+			idle( false );
+			config.send( ctl );
+		}, { kind : 'primary', id : 'theme-lab-take-submit' } );
+
+		buttons.appendChild( leave );
+		buttons.appendChild( send );
+
+		node.appendChild( Nino.adminUi.el( 'h3', 'theme-lab-take-step-title', config.title ) );
+		node.appendChild( Nino.adminUi.el( 'p', 'theme-lab-take-step-message', config.message ) );
+		node.appendChild( config.body );
+		node.appendChild( error );
+		node.appendChild( buttons );
+
+		win.show( node, function() { ( config.check !== undefined ? config.check : send ).focus() } );
+	};
+
+	/**
+	 *	The looks of the list are imported one after the other: one request each, the stamp of each answer is the stamp of the next (and the window keeps it, so that the next block imported without
+	 *	closing the window is on it). A look the working theme has is no fault, and the step is left after the last one with a sentence for the number that was imported
 	 *
 	 *	@param		{Object}		lab						The lab's interface the area was given
 	 *	@param		{Object}		source				{ kind, key, name, block } - the block is the key of the block in the pool where the source is the pool
 	 *	@param		{Array}			list					[ { component, look, group, label } ]
-	 *	@param		{string}		stamp					The stamp the take of the block answered
-	 *	@param		{Object}		ctl						The handle of the dialog
+	 *	@param		{string}		stamp					The stamp the import of the block answered
+	 *	@param		{Object}		ctl						The handle of the step
+	 *	@param		{Object}		win						The window of the pool
 	 *
 	 *	@return		{void}
 	 */
-	const takeAll = function( lab, source, list, stamp, ctl ) {
+	const takeAll = function( lab, source, list, stamp, ctl, win ) {
 
 		let at = 0;
 		let have = stamp;
@@ -54,7 +121,7 @@
 				ctl.close();
 
 				if( list.length > 0 )
-					say( list.length === 1 ? word( 'take/looks/taken/one', nameOf( source ) ) : word( 'take/looks/taken', list.length, nameOf( source ) ) );
+					win.say( list.length === 1 ? word( 'take/looks/taken/one', nameOf( source ) ) : word( 'take/looks/taken', list.length, nameOf( source ) ) );
 
 				return;
 			}
@@ -72,19 +139,19 @@
 
 				if( status === 200 ) {
 					have = told === true && typeof response.stamp === 'string' ? response.stamp : have;
+					win.stamp( have );
 					next();
 					return;
 				}
 
-				// The look is in the working theme: there is nothing to take
+				// The look is in the working theme: there is nothing to import
 				if( told === true && response.code === 'theme-lab_taken' ) {
 					next();
 					return;
 				}
 
 				if( told === true && response.code === 'theme-lab_changed' ) {
-					ctl.close();
-					lab.moved();
+					win.moved();
 					return;
 				}
 
@@ -96,18 +163,19 @@
 	};
 
 	/**
-	 *	The offer of the looks a block of the pool brings with it: the dialog lists every look of the block's parts - the ones its templates use ticked, the ones the working theme has already said and
-	 *	left alone - and takes the ones that are ticked. Where the block brings nothing that the working theme lacks, there is no dialog and the sentences say what there is to say
+	 *	The offer of the looks a block of the pool brings with it: the step lists every look of the block's parts - the ones its templates use ticked, the ones the working theme has already said and
+	 *	left alone - and imports the ones that are ticked. Where the block brings nothing that the working theme lacks, there is no step and the sentences say what there is to say
 	 *
 	 *	@param		{Object}		lab						The lab's interface the area was given
 	 *	@param		{Object}		source				{ kind, key, name, block }
 	 *	@param		{string}		block					The key the copy has
 	 *	@param		{Array}			looks					[ { component, look, group, label, fetch, named, have, room, limit } ] - room is how many more looks of the component the part can take, of at most limit
-	 *	@param		{string}		stamp					The stamp the take of the block answered
+	 *	@param		{string}		stamp					The stamp the import of the block answered
+	 *	@param		{Object}		win						The window of the pool
 	 *
 	 *	@return		{void}
 	 */
-	const offerPool = function( lab, source, block, looks, stamp ) {
+	const offerPool = function( lab, source, block, looks, stamp, win ) {
 
 		const fetch = looks.filter( function( one ) { return one.fetch === true } );
 		const have = looks.filter( function( one ) { return one.have === true } );
@@ -118,11 +186,11 @@
 		if( fetch.length === 0 ) {
 
 			if( rest.length > 0 )
-				say( word('pool/looks') );
+				win.say( word('pool/looks') );
 			else if( have.length > 0 )
-				say( word( 'pool/take/looks/have', have.map( lookName ).join(', ') ) );
+				win.say( word( 'pool/take/looks/have', have.map( lookName ).join(', ') ) );
 
-			panel().reload();
+			win.leave();
 			return;
 		}
 
@@ -133,7 +201,7 @@
 
 		rest.forEach( function( one ) { notes.push( word( 'pool/take/looks/standard', lookName( one ) ) ) } );
 
-		// A part holds a limited number of looks of one component: only as many are ticked as fit, and the dialog says how many are free
+		// A part holds a limited number of looks of one component: only as many are ticked as fit, and the step says how many are free
 		const room = {};
 		const wanted = {};
 
@@ -165,16 +233,18 @@
 			return { value : one.component+ '/'+ one.look, label : lookName( one )+ ( one.label !== '' ? ' - '+ one.label : '' ), state : one.have === true ? word('pool/take/looks/state/have') : ( one.named === true ? word('pool/take/looks/state/named') : '' ), disabled : one.have === true };
 		} );
 
-		Nino.adminUi.formDialog( {
-			title			: word('take/looks/title'),
-			message		: word( 'pool/take/looks/message', block ),
-			submit		: word('take/looks/submit'),
-			cancel		: word('take/looks/leave'),
-			size			: 'form',
-			fields		: [ { key : 'looks', type : 'checklist', label : word('pool/take/looks/field'), note : notes.join(' '), options : options, value : preset } ],
-			onSubmit	: function( values, ctl ) {
+		const check = Nino.adminUi.checklist( { key : 'looks', label : word('pool/take/looks/field'), note : notes.join(' '), options : options, value : preset } );
 
-				const ticked = Array.isArray( values.looks ) === true ? values.looks : [];
+		step( win, {
+			title		: word('take/looks/title'),
+			message	: word( 'pool/take/looks/message', block ),
+			body		: check.el,
+			check		: check,
+			submit	: word('take/looks/submit'),
+			leave		: word('take/looks/leave'),
+			send		: function( ctl ) {
+
+				const ticked = check.value();
 				const chosen = fetch.filter( function( one ) { return ticked.indexOf( one.component+ '/'+ one.look ) !== -1 } );
 				const count = {};
 
@@ -188,28 +258,28 @@
 					}
 				}
 
-				takeAll( lab, source, chosen, stamp, ctl );
+				takeAll( lab, source, chosen, stamp, ctl, win );
 			},
-			onClose		: function() { panel().reload() },
 		} );
 	};
 
 	/**
-	 *	The offer of the looks a block names that the working theme has not: the ones the theme has are taken when the dialog is sent, one request each, the stamp of each answer is the
+	 *	The offer of the looks a block names that the working theme has not: the ones the theme has are imported when the step is sent, one request each, the stamp of each answer is the
 	 *	stamp of the next; the ones it has not are said
 	 *
 	 *	@param		{Object}		lab						The lab's interface the area was given
 	 *	@param		{Object}		source				{ kind, key, name } - and the key of the block in the pool where the source is the pool
 	 *	@param		{string}		block					The key the copy has
 	 *	@param		{Array}			looks					[ { component, look, group, label, fetch } ]
-	 *	@param		{string}		stamp					The stamp the take of the block answered
+	 *	@param		{string}		stamp					The stamp the import of the block answered
+	 *	@param		{Object}		win						The window of the pool: { show( node, focus ), leave(), moved(), say( text, kind ), stamp( value ) } - moved() closes the window and reads the lab anew
 	 *
 	 *	@return		{void}
 	 */
-	const offer = function( lab, source, block, looks, stamp ) {
+	const offer = function( lab, source, block, looks, stamp, win ) {
 
 		if( source.kind === 'pool' ) {
-			offerPool( lab, source, block, looks, stamp );
+			offerPool( lab, source, block, looks, stamp, win );
 			return;
 		}
 
@@ -231,20 +301,18 @@
 		// Nothing the theme could give: the sentences are all there is to say
 		if( fetch.length === 0 ) {
 
-			rest.forEach( function( one ) { say( word( 'take/looks/standard', one.component+ '.'+ one.look ) ) } );
-			panel().reload();
+			rest.forEach( function( one ) { win.say( word( 'take/looks/standard', one.component+ '.'+ one.look ) ) } );
+			win.leave();
 			return;
 		}
 
-		Nino.adminUi.formDialog( {
-			title			: word('take/looks/title'),
-			message		: word( 'take/looks/message', block ),
-			submit		: word('take/looks/submit'),
-			cancel		: word('take/looks/leave'),
-			size			: 'form',
-			body			: holder,
-			onSubmit	: function( values, ctl ) { takeAll( lab, source, fetch, stamp, ctl ) },
-			onClose		: function() { panel().reload() },
+		step( win, {
+			title		: word('take/looks/title'),
+			message	: word( 'take/looks/message', block ),
+			body		: holder,
+			submit	: word('take/looks/submit'),
+			leave		: word('take/looks/leave'),
+			send		: function( ctl ) { takeAll( lab, source, fetch, stamp, ctl, win ) },
 		} );
 	};
 
