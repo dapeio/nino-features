@@ -109,6 +109,11 @@ namespace Nino\Modules {
 		// The links and the codes that are out: [ <sha256 of the token, or of nonce|code> => [ account, kind, expires, target ] ] - and the new address, for the code of a change
 		public const string TOKENS = '/data/members-tokens.php';
 
+		// The keys the outbox holds the mails of the codes under, one for each mail of a code that was queued and has not been seen leaving the outbox: [ <key> => <the second it was queued> ]. A key
+		// names no address - it is a hash of the session, the address, the nonce and the time slot, under 'members/code-' or 'members/change-' - and the file is what the brake counts (see _braked()). It describes the
+		// outbox, which no backup carries (see \Nino\Backup), so it is not in the manifest's 'data': a restore leaves it as it is, and the keys of the mails that wait stay counted
+		public const string MAILS = '/data/members-mails.php';
+
 		// The session epoch - what 'sign everybody out' rewrites: [ 'epoch' => <32 hex> ]
 		public const string EPOCH = '/data/members-session.php';
 
@@ -152,8 +157,8 @@ namespace Nino\Modules {
 		private const int ADDRESS_LIMIT = 3;
 		private const int DEFAULT_ATTEMPTS = 5;
 
-		// The share of the places of the outbox that the requests for a code may hold at once: half of them, thirty of MailQueue::MAX_CLIENT. What a visitor's mail of any other feature
-		// needs stays free (see _braked())
+		// The share of the places of the outbox that the mails of the codes may hold at once: half of them, thirty of MailQueue::MAX_CLIENT. Only the mails of this feature's own codes are counted - the
+		// ones it queued under the keys of the file MAILS -, so that what a visitor's mail of any other feature needs stays free and no mail of another feature, or of the owner, holds a code back (see _braked())
 		private const int SITE_DIVISOR = 2;
 
 		// The most live records of codes the file of the codes holds, the ones of accounts and the ones of addresses with no account together: a write that would leave more drops the oldest
@@ -2290,7 +2295,7 @@ namespace Nino\Modules {
 		 *
 		 *	A second request of the session in the slot of a request that was queued makes nothing and asks the outbox for nothing, for every address (the slot and the nonce are kept in the
 		 *	session): a double click across the end of a slot is the one case that queues twice, the same for both kinds, and the code of the first mail is then no code (one is live). Before
-		 *	anything is done the outbox is looked at (see _braked()): where it holds the share, nothing is kept and nothing is queued, for every address alike. What the outbox answers changes nothing the visitor can see: 'conflict', 'full', 'ratelimited', 'unwritable' and the rest end the same. The log says why, in a
+		 *	anything is done the outbox is looked at (see _braked()): where the mails of the codes hold the share, nothing is kept and nothing is queued, for every address alike. What the outbox answers changes nothing the visitor can see: 'conflict', 'full', 'ratelimited', 'unwritable' and the rest end the same. The log says why, in a
 		 *	line that names no address and at most once an hour for each reason - except for 'conflict', which a double click of the visitor causes and is routine
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -2336,8 +2341,18 @@ namespace Nino\Modules {
 			// where no test sets one) and less one: the outbox reads its clock once more inside the call, and a second that turns in between would put the end of the mail after the end of the code,
 			// where it now lapses in the last second of the code at the latest. The bounds of the setting keep the value within what the outbox takes: five minutes to a day, less the seconds
 			// this request has used
-			$queued = \Nino\Mail::queue( $appData, [ 'to' => $email, 'subject' => $subject, 'body' => $body, 'replyTo' => $replyTo, 'expires' => $until - time() - 1 ], $real === true ? \Nino\Mail::CLIENT : \Nino\Mail::VOID,
-				'members/'. $kind. '-'. hash( 'sha256', \Nino\Csrf::getToken( $appData ). '|'. $email. '|'. $nonce. '|'. intdiv( \Nino\MailQueue::now( $appData ), \Nino\MailQueue::KEY_MEMORY ) ) );
+			$key = 'members/'. $kind. '-'. hash( 'sha256', \Nino\Csrf::getToken( $appData ). '|'. $email. '|'. $nonce. '|'. intdiv( \Nino\MailQueue::now( $appData ), \Nino\MailQueue::KEY_MEMORY ) );
+			$queued = \Nino\Mail::queue( $appData, [ 'to' => $email, 'subject' => $subject, 'body' => $body, 'replyTo' => $replyTo, 'expires' => $until - time() - 1 ], $real === true ? \Nino\Mail::CLIENT : \Nino\Mail::VOID, $key );
+
+			// The key goes into the file the brake counts, for every mail the outbox took - to somebody or to nobody - and for one it knew already ('conflict' leaves the key as it is). A mail that
+			// cannot be counted is taken back: one that waits and is no part of the count would let the requests hold more than their share
+			if( $queued !== '' && self::_noteMail( $appData, $key ) === false ) {
+				\Nino\Mail::withdraw( $appData, $key );
+				self::_spendHash( $appData, $hash );
+				trigger_error( 'Members: a mail could not be counted', E_USER_WARNING );
+
+				return;
+			}
 
 			if( $queued !== '' ) {
 				\Nino\Runtime::setSessionValue( $appData, $held, $hash );
@@ -2356,12 +2371,27 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	Whether the requests for a code hold their share of the outbox: as many mails wait in it as half of the places for visitors. It goes by what waits and not by how
-		 *	many requests came, so that nothing is held back while the mails are delivered - they wait only a moment - and where the delivery stalls (the server drops the work after the answer,
-		 *	the transport is down) the requests hold at most that share and the mails of the other features keep their places. The same read for every request that gets as far as a code,
-		 *	before any address is looked at, and a mail to nobody waits like a mail of a member until it is let go, so both kinds see the same state and decide the same - no oracle. A mail that has lapsed counts as waiting for as long as it lies in the file, which is until the next run of the outbox, the work after the next request that sets one off: that request is held, the one after it is not, and where the transport is still down and the share fills anew it is held again. Where the brake
-		 *	holds nothing is kept and nothing is queued, but the steps that change nothing are taken all the same (the lock and the read of the file of the codes, a read of the outbox, the mail
-		 *	made from the template), so that the time before the answer says as little as can be said without a wait; one line without an address says it once an hour. The file of the
+		 *	Whether the mails of the codes hold their share of the outbox: as many of THEM wait in it as half of the places for visitors. Only a mail of this feature's codes - the kinds 'code' and 'change', to
+		 *	somebody (CLIENT) or to nobody (VOID) - is counted: the outbox counts every mail that waits (\Nino\Mail::queued()), the confirmations of CrmWorkshops (CONFIRM) and the round mail of the owner
+		 *	(OWNER) among them, and a count of those would hold every code back while another feature fills its places - a visitor is told 'sent' all the same. The mails are known by the keys of the file MAILS,
+		 *	which every mail that was queued is put in (see _noteMail()), and what the outbox says of each key decides (\Nino\Mail::states(): the files of the outbox are read once for all of them). What holds:
+		 *	1. No mail of the codes is left out: one counts as long as the outbox says it waits - the mail of a code that a new code of its session took back (the record goes, the mail waits on), a mail to nobody
+		 *	   (which waits like any other until it is let go) and the mail of a record that CODE_MAX thinned away alike. A key is dropped from the file by the next write after the outbox says its mail does
+		 *	   not wait, so the file holds the mails that wait - at most as many as the outbox has places - and the ones that left since the last write. A mail waits until its code runs out (it carries
+		 *	   'expires'), and from the second its code runs out the outbox says it failed - whether a run has taken it out of the file yet or not - and it is not counted. The mails that lapsed and lie in the
+		 *	   file until the next run, which any request that finds a mail due sets off after its answer, hold their places there for that moment only
+		 *	2. No oracle: a mail to somebody and a mail to nobody are put under their keys the same way, and the request that asks reads the same files whatever the address - the share is looked at before any
+		 *	   address is, and a mail to nobody waits like a mail of a member until it is let go, so both kinds see the same state and decide the same. The file names no address
+		 *	3. What cannot be read is not 'none': a mail whose state the outbox cannot tell (STATE_UNREADABLE, a file of the outbox that is there and cannot be read) counts as waiting, which holds the requests
+		 *	   for the keys that the file names (where \Nino\Mail::queued() counts what it could read, here the keys are known, so a mail that may wait counts); such a key is not dropped by a write either.
+		 *	   The same for the file MAILS: where it is there and cannot be read, does not parse or holds anything that is no key, what it held is lost and the brake is on, with one line in the log that names no address
+		 *	   an hour. The braked request replaces the file by an empty one (_noteMail()), so the brake of a file that cannot be used lasts for the one request that finds it, and no hand has to mend it: the
+		 *	   mails that waited under the lost keys count no more, for at most the time a code is good and a run of the outbox. Where the file cannot be replaced either, requests are held back and the log says so
+		 *	   every hour. A file that is not there holds none. A file MAILS that cannot be written leaves no mail queued (see _issueCode())
+		 *	4. Two requests at once lose no key: the file is written under its lock, by \Nino\Filesystem::mutate(), after the mail was queued - a key is added to what the file holds then, and a key the outbox does
+		 *	   not know yet is never dropped
+		 *	Where the brake holds nothing is kept and nothing is queued, but the steps that change nothing are taken all the same (the lock and the read of the file of the codes, the write of the file MAILS back as
+		 *	it is, a read of the outbox, the mail made from the template), so that the time before the answer says as little as can be said without a wait; one line without an address says it once an hour. The file of the
 		 *	codes is bounded apart from this: CODE_MAX live records in all, of which only the ones for addresses with no account are ever dropped, and for the accounts the cap of three requests an hour for an address (see _keep())
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -2370,7 +2400,9 @@ namespace Nino\Modules {
 		 */
 		private static function _braked( array &$appData ): bool {
 
-			if( \Nino\Mail::queued( $appData )['waiting'] < self::siteShare() )
+			$waiting = self::_waiting( $appData );
+
+			if( $waiting !== null && $waiting < self::siteShare() )
 				return false;
 
 			// The steps of a request that is let through, taken with nothing changed: the accounts are read, the file of the codes is read and written back as it is
@@ -2378,11 +2410,120 @@ namespace Nino\Modules {
 			\Nino\Filesystem::mutate( $appData, self::TOKENS, static fn( mixed $state ): array => is_array( $state ) === true ? $state : [], [] );
 			\Nino\MailQueue::peek( $appData, \Nino\Mail::CLIENT, '' );
 			self::_compose( $appData, '', 'code', '000000', false, '' );
+			self::_noteMail( $appData, '' );
+
+			if( $waiting === null && \Nino\Feature::count( $appData, self::COUNTER, 'said-keys', 1, self::WINDOW ) === true )
+				trigger_error( 'Members: the file of the keys of the mails of the codes cannot be used, it is replaced by an empty one and requests for a code are held back', E_USER_WARNING );
 
 			if( \Nino\Feature::count( $appData, self::COUNTER, 'said-braked', 1, self::WINDOW ) === true )
 				trigger_error( 'Members: requests for a code are held back, mails wait in the outbox', E_USER_WARNING );
 
 			return true;
+		}
+
+		/**
+		 *	How many mails of the codes wait in the outbox: the keys of the file MAILS of which the outbox says 'waiting' - or cannot say (see _braked())
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	int|null									null where the file MAILS is there and cannot be used: the brake holds then (see _braked() and _readMails())
+		 */
+		private static function _waiting( array &$appData ): ?int {
+
+			$held = self::_readMails( $appData );
+
+			if( $held === null )
+				return null;
+
+			if( $held === [] )
+				return 0;
+
+			return count( array_filter( \Nino\Mail::states( $appData, array_keys( $held ) ), static fn( string $state ): bool => $state === \Nino\Mail::STATE_WAITING || $state === \Nino\Mail::STATE_UNREADABLE ) );
+		}
+
+		/**
+		 *	The keys the file MAILS holds. A file that is not there holds none; one that is there and cannot be read, does not parse, is no array or holds anything but the keys of
+		 *	_mailKeys() is not known to hold none - what it held is lost - and answers null, which holds the brake (what the outbox does for a file of its own that it cannot read)
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array|null								key => the second; null for a file that cannot be used
+		 */
+		private static function _readMails( array &$appData ): ?array {
+
+			$path = \Nino\Filesystem::path( $appData, self::MAILS );
+			clearstatcache( true, $path );
+
+			if( @lstat( $path ) === false )
+				return [];
+
+			// An include of a file that does not parse throws, one that cannot be opened is false with a warning
+			try {
+				$state = @\Nino\Filesystem::getFileContent( $appData, self::MAILS, null );
+			}
+			catch( \Throwable ) {
+				return null;
+			}
+
+			if( is_array( $state ) === false )
+				return null;
+
+			$keys = self::_mailKeys( $state );
+
+			return count( $keys ) === count( $state ) ? $keys : null;
+		}
+
+		/**
+		 *	The keys of the file MAILS that are well formed: a key of a mail of a code - 'members/code-' or 'members/change-' and 64 hex digits - and the second it was put in
+		 *
+		 *	@param		mixed			$state				As the file holds it
+		 *
+		 *	@return 	array										key => the second
+		 */
+		private static function _mailKeys( mixed $state ): array {
+
+			$keys = [];
+
+			foreach( is_array( $state ) === true ? $state : [] as $key => $at )
+				if( is_string( $key ) === true && preg_match( '~^members/(?:code|change)-[0-9a-f]{64}$~D', $key ) === 1 && is_int( $at ) === true )
+					$keys[$key] = $at;
+
+			return $keys;
+		}
+
+		/**
+		 *	Put the key of a mail of a code that the outbox took in the file MAILS, and take out the keys of the mails that do not wait. What the outbox says of the keys is read before the write, outside
+		 *	the lock of the file: a key that was put in after that read is not among them and stays
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key					The key the mail was queued under; '' to write the file back with the keys that are gone taken out, and none put in
+		 *
+		 *	@return 	bool											Whether the file was written
+		 */
+		private static function _noteMail( array &$appData, string $key ): bool {
+
+			$now = time();
+			$read = self::_readMails( $appData );
+
+			// A file that cannot be used is replaced by one that holds the key of this mail alone, or none: the brake is on for the one request that found it, and that is the way out
+			if( $read === null )
+				return \Nino\Filesystem::putFileContent( $appData, self::MAILS, $key === '' ? [] : [ $key => $now ] );
+
+			$states = $read === [] ? [] : \Nino\Mail::states( $appData, array_keys( $read ) );
+
+			return \Nino\Filesystem::mutate( $appData, self::MAILS, static function( mixed $state ) use ( $key, $states, $now ): array {
+
+				$held = self::_mailKeys( $state );
+
+				foreach( $held as $name => $at )
+					if( isset( $states[$name] ) === true && $states[$name] !== \Nino\Mail::STATE_WAITING && $states[$name] !== \Nino\Mail::STATE_UNREADABLE )
+						unset( $held[$name] );
+
+				if( $key !== '' )
+					$held[$key] = $held[$key] ?? $now;
+
+				return $held;
+			}, [] );
 		}
 
 		/**
@@ -2396,7 +2537,7 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	What the panel tells about the sign-in: whether the share of the site is used up for this hour, and the cap of mails of the kernel for a visitor where the setting for requests
+		 *	What the panel tells about the sign-in: whether the share of the site is used up by the mails of the codes that wait (what _braked() counts), and the cap of mails of the kernel for a visitor where the setting for requests
 		 *	is above it (that cap acts first, and is shared with the other features)
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -2407,7 +2548,9 @@ namespace Nino\Modules {
 
 			$cap = (int) ( $appData['/nino/mail/cap'] ?? \Nino\AppData::DEFAULTS['/nino/mail/cap'] );
 
-			return [ 'braked' => \Nino\Mail::queued( $appData )['waiting'] >= self::siteShare(), 'cap' => $cap > 0 && self::_attempts( $appData ) > $cap ? $cap : 0 ];
+			$waiting = self::_waiting( $appData );
+
+			return [ 'braked' => $waiting === null || $waiting >= self::siteShare(), 'cap' => $cap > 0 && self::_attempts( $appData ) > $cap ? $cap : 0 ];
 		}
 
 		/**

@@ -180,6 +180,10 @@ return [
 				'en_US' => 'The open links and codes, stored as hashes, included in backups.',
 				'de_DE' => 'Die offenen Links und Codes, als Hashwerte gespeichert; ein Backup enthält sie.',
 			],
+			'/data/members-mails.php' => [
+				'en_US' => 'The keys of the mails of codes that wait in the outbox, which hold the sign-in back; like the outbox, not in backups.',
+				'de_DE' => 'Die Schlüssel der Code-Mails im Postausgang, die die Anmeldung bremsen; wie der Postausgang nicht in einem Backup.',
+			],
 			'/data/members-session.php' => [
 				'en_US' => 'The session epoch that "Sign out all" replaces, included in backups.',
 				'de_DE' => 'Die Sitzungsepoche, die „Alle abmelden“ ersetzt; ein Backup enthält sie.',

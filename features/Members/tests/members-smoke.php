@@ -259,10 +259,31 @@ function membersAnswer( array $request ): array {
  */
 function membersFile( array &$appData, string $name ): array {
 
-	$file = [ 'accounts' => '/data/members.php', 'tokens' => '/data/members-tokens.php', 'session' => '/data/members-session.php' ][$name] ?? '';
+	$file = [ 'accounts' => '/data/members.php', 'tokens' => '/data/members-tokens.php', 'mails' => '/data/members-mails.php', 'session' => '/data/members-session.php' ][$name] ?? '';
 	$state = $name === 'tries' ? ninoCounter( $appData, 'members-tries' ) : \Nino\Filesystem::getFileContent( $appData, $file, [] );
 
 	return is_array( $state ) === true ? $state : [];
+}
+
+/**
+ *	A mail of a code that waits in the outbox, made the way a request for a code makes it - under the key of the feature, which the file of the keys of its mails holds - without a request:
+ *	for the pins that need the share of the site full of the mails of the codes, in a state the kernel's outbox holds the same way
+ *
+ *	@param		array 		&$appData
+ *	@param		int				$n						Which mail: the key is made of it
+ *	@param		string		$to						The address of the mail
+ *	@param		string		$kind					The kind of the code, 'code' or 'change'
+ *	@param		string		$mailKind			The kind of the mail in the outbox: \Nino\Mail::CLIENT, or VOID for a mail to nobody
+ *
+ *	@return 	string										The key
+ */
+function membersOwnMail( array &$appData, int $n, string $to, string $kind = 'code', string $mailKind = \Nino\Mail::CLIENT ): string {
+
+	$key = 'members/'. $kind. '-'. hash( 'sha256', 'own mail '. $n );
+	\Nino\Mail::queue( $appData, [ 'to' => $to, 'subject' => 's', 'body' => 'b', 'replyTo' => '' ], $mailKind, $key );
+	\Nino\Filesystem::putFileContent( $appData, '/data/members-mails.php', membersFile( $appData, 'mails' ) + [ $key => time() ] );
+
+	return $key;
 }
 
 /**
@@ -528,7 +549,7 @@ check( 'key, class and version are what the directory and the plan say: category
 	&& $manifest['nino'] === '^2.0' && $manifest['requires'] === [ 'basis' ] );
 check( 'it names itself in both interface languages', is_array( $manifest ) && \Nino\Features::localized( $manifest['name'], 'de_DE' ) !== \Nino\Features::localized( $manifest['name'], 'en_US' )
 	&& \Nino\Features::localized( $manifest['description'], 'de_DE' ) !== \Nino\Features::localized( $manifest['description'], 'en_US' ) );
-check( 'it owns the three files of the accounts, the links and the epoch - and not the counter, which is an hour long', is_array( $manifest ) && $manifest['data'] === [ '/data/members.php', '/data/members-tokens.php', '/data/members-session.php' ] );
+check( 'it owns the three files of the accounts, the links and the epoch - and neither the counter, which is an hour long, nor the keys of the mails of the codes, which describe the outbox and are no backup content', is_array( $manifest ) && $manifest['data'] === [ '/data/members.php', '/data/members-tokens.php', '/data/members-session.php' ] );
 check( 'the settings are the six of the plan, each with its default and its bounds', is_array( $manifest ) && array_keys( $manifest['settings'] ) === [ 'paths', 'start', 'linkMinutes', 'inviteDays', 'attempts', 'rememberDays' ]
 	&& $manifest['settings']['paths']['type'] === 'lines' && $manifest['settings']['start']['default'] === '/'
 	&& [ $manifest['settings']['linkMinutes']['default'], $manifest['settings']['linkMinutes']['min'], $manifest['settings']['linkMinutes']['max'] ] === [ 15, 5, 1440 ]
@@ -3233,7 +3254,7 @@ function membersExpiryChecks( array &$appData ): void {
 
 		global $mails, $delivery;
 
-		foreach( [ \Nino\MailQueue::WAITING, \Nino\MailQueue::DUE, \Nino\MailQueue::FAILED, '/data/mail-status.php', '/data/mail-queue-lapsed.php', '/data/mail-queue-untried.php', '/data/members-tokens.php' ] as $name )
+		foreach( [ \Nino\MailQueue::WAITING, \Nino\MailQueue::DUE, \Nino\MailQueue::FAILED, '/data/mail-status.php', '/data/mail-queue-lapsed.php', '/data/mail-queue-untried.php', '/data/members-tokens.php', '/data/members-mails.php' ] as $name )
 			@unlink( \Nino\Filesystem::path( $appData, $name ) );
 
 		unset( $appData['./nino/filesystem/cache'], $appData['./nino/mail/now'] );
@@ -3387,6 +3408,19 @@ function membersExpiryChecks( array &$appData ): void {
 	check( 'the notice to the old address is queued with no expiry - it is worth as much a day later - and a link of the owner is never in the outbox, which has no expiry for it', $answer === 'ok' && count( $notice ) === 1 && ( $notice[0]['to'] ?? '' ) === 'ada@example.org'
 		&& array_key_exists( 'expires', $notice[0] ) === false );
 
+	// --- the code of a change of address is a mail of the codes as well: its key is in the file the brake counts, and the outbox says it waits ---
+
+	$reset();
+	membersSignIn( $appData, $ada );
+	membersFresh( $appData );
+	$delivery = false;
+	$members::askChange( $appData, (array) $members::current( $appData ), 'ada.keys@example.org' );
+	$changeKeys = array_keys( membersFile( $appData, 'mails' ) );
+	$delivery = true;
+	check( 'the request for a code for a new address puts the key of its mail in the file of the keys, and the outbox says that the mail under it waits',
+		count( $changeKeys ) === 1 && preg_match( '~^members/change-[0-9a-f]{64}$~D', $changeKeys[0] ) === 1 && \Nino\Mail::state( $appData, $changeKeys[0] ) === \Nino\Mail::STATE_WAITING );
+	membersAfter( $appData, '' );
+
 	// --- the mail that has lapsed: no transport, no text in any file, and failed for the outbox - for the address with an account and the one with none alike ---
 
 	$key = static fn( string $email, array $pending ): string => 'members/code-'. hash( 'sha256', \Nino\Csrf::getToken( $GLOBALS['appData'] ). '|'. $email. '|'. ( $pending['nonce'] ?? '' ). '|'. intdiv( \Nino\MailQueue::now( $GLOBALS['appData'] ), \Nino\MailQueue::KEY_MEMORY ) );
@@ -3451,7 +3485,7 @@ function membersExpiryChecks( array &$appData ): void {
 		&& array_column( $answers['lapsed']['zed@example.org'], 1 ) === array_column( $answers['delivered']['zed@example.org'], 1 ) && array_filter( $rows( $answers['lapsed'] ), static fn( array $row ): bool => $row[2] !== null || $row[0] !== \Nino\Mail::STATE_FAILED ) === []
 		&& array_filter( $rows( $answers['delivered'] ), static fn( array $row ): bool => $row[2] !== null || $row[0] !== \Nino\Mail::STATE_SENT ) === [] );
 
-	// --- the brake of the site counts what waits: a mail that lapsed is counted until the outbox has taken it out, and not after ---
+	// --- the brake of the site counts what waits: a mail that lapsed is no mail that waits - the outbox says it failed from the second its expiry names, whether a run took it out of the file or not ---
 
 	$sendFrom = static function( int $n, string $email ) use ( &$appData ): string {
 
@@ -3484,10 +3518,10 @@ function membersExpiryChecks( array &$appData ): void {
 	$second = $sendFrom( 101, 'late2@example.org' );
 	$secondMails = array_column( $mails, 'to' );
 	check( 'the share of the site is full of mails that wait - '. $share. ' - and the panel is told that sign-ins are held back', $full === [ $share, true ] );
-	check( 'a request after their expiry is still held, as the outbox counts a mail that waits to be taken out as waiting - the answer is the same, no mail goes, the log says that requests are held back - and the run after that request takes them all out: nothing waits, the brake is off',
-		$first === '/join?members=sent' && $firstMails === 0 && $firstCounts['waiting'] === 0 && $firstCounts['failed'] === $share && $members::standing( $appData )['braked'] === false
-		&& in_array( 'Members: requests for a code are held back, mails wait in the outbox', $firstWords, true ) === true && count( $outbox() ) === 0 );
-	check( '...and the next request is let through: its mail goes to the transport, and the mails that lapsed are no reason to hold it - the outbox counts none of them as waiting', $second === '/join?members=sent' && $secondMails === [ 'late2@example.org' ] && \Nino\Mail::queued( $appData )['waiting'] === 0
+	check( 'a request after their expiry is let through, as the outbox says of a mail whose expiry has passed that it failed, whether a run took it out of the file or not - its mail goes to the transport, no line says that requests are held back - and the run after that request takes them all out: nothing waits, the brake is off',
+		$first === '/join?members=sent' && $firstMails === 1 && $firstCounts['waiting'] === 0 && $firstCounts['failed'] === $share && $members::standing( $appData )['braked'] === false
+		&& in_array( 'Members: requests for a code are held back, mails wait in the outbox', $firstWords, true ) === false && count( $outbox() ) === 0 );
+	check( '...and the next request is let through as well: its mail goes to the transport, and the mails that lapsed are no reason to hold it', $second === '/join?members=sent' && $secondMails === [ 'late1@example.org', 'late2@example.org' ] && \Nino\Mail::queued( $appData )['waiting'] === 0
 		&& $members::standing( $appData )['braked'] === false );
 
 	// --- the brake holds again where the share fills anew while the transport is still down: the mails that lapsed were taken out and are on record as failed, and that is no reason to let a request through ---
@@ -3509,9 +3543,197 @@ function membersExpiryChecks( array &$appData ): void {
 	$sendFrom( 140, 'late2@example.org' );
 	$again = [ \Nino\Mail::queued( $appData ), count( $outbox() ) ];
 	$delivery = true;
-	check( 'the transport is down and the mails of '. $share. ' requests lapsed: the run after the next request takes them out of the outbox and counts them as failed, none as waiting', $swept['waiting'] === 0 && $swept['failed'] === $share );
+	check( 'the transport is down and the mails of '. $share. ' requests lapsed: the request after the expiry is let through and waits with its own mail, and the run after it takes the lapsed ones out of the outbox and counts them as failed - none of them as waiting', $swept['waiting'] === 1 && $swept['failed'] === $share );
 	check( '...and when '. $share. ' requests fill the share anew while the transport is still down - failed mails on record - the brake holds again: a request after that queues nothing and the outbox keeps the '. $share. ' that wait',
 		$refilled[0]['waiting'] === $share && $refilled[0]['failed'] > 0 && $refilled[1] === true && $refilled[2] === $share && $again[0]['waiting'] === $share && $again[1] === $share );
+
+	// --- the brake counts the mails of the codes and no others: what other features hold in the outbox - the confirmations of a sign-up, the round mail of the owner - holds no code back, and the panel
+	// is not told that sign-ins are held back. The transport is down for all of them, so what is queued waits ---
+
+	$members::add( $appData, 'brake@example.org', 'Brake', '' );
+	$foreign = [];
+
+	foreach( [ 'confirmations' => \Nino\MailQueue::MAX_CONFIRM, 'round mail' => 200 ] as $name => $count ) {
+
+		$reset();
+		$delivery = false;
+
+		for( $n = 0; $n < $count; $n++ )
+			if( $name === 'confirmations' )
+				\Nino\Mail::queue( $appData, [ 'to' => 'c'. $n. '@example.com', 'subject' => 's', 'body' => 'b', 'replyTo' => '' ], \Nino\Mail::CONFIRM, 'foreign/confirm-'. $n );
+			else
+				\Nino\MailQueue::add( $appData, [ 'to' => 'o'. $n. '@example.com', 'subject' => 's', 'body' => 'b', 'replyTo' => '' ], \Nino\Mail::OWNER, hash( 'sha256', 'foreign/round-'. $n ), hash( 'sha256', 'round '. $n ) );
+
+		$held = [ \Nino\Mail::queued( $appData )['waiting'], $members::standing( $appData )['braked'] ];
+		$answer = $sendFrom( 200, 'brake@example.org' );
+		$foreign[$name] = [ $held, $answer, \Nino\Mail::queued( $appData )['waiting'], $members::standing( $appData )['braked'], count( membersFile( $appData, 'tokens' ) ), count( membersFile( $appData, 'mails' ) ), ninoWarnings() ];
+	}
+
+	check( 'thirty confirmations of a sign-up wait in the outbox, the transport is down: the panel is not told that sign-ins are held back, the request for a code is let through - its mail waits beside theirs, its code is kept, its key is counted - and no line says that requests are held back',
+		$foreign['confirmations'] === [ [ \Nino\MailQueue::MAX_CONFIRM, false ], '/join?members=sent', \Nino\MailQueue::MAX_CONFIRM + 1, false, 1, 1, [] ] );
+	check( 'two hundred mails of the owner wait in the outbox, the transport is down: the same - the request for a code is let through and the panel says nothing is held back',
+		$foreign['round mail'] === [ [ 200, false ], '/join?members=sent', 201, false, 1, 1, [] ] );
+
+	// --- ...and the brake counts every mail of a code that waits: the ones to nobody, and the one of a code that a new code of its session took back - its record is gone, its mail waits on. Twenty-nine
+	// records of codes hold thirty mails: a count of the records would let the thirtieth request through ---
+
+	$reset();
+	$delivery = false;
+	$base = \Nino\MailQueue::now( $appData );
+	$_SERVER['REMOTE_ADDR'] = '192.0.2.200';
+	membersVisitor();
+	$post( 'brake@example.org' );
+	$appData['./nino/mail/now'] = $base + \Nino\MailQueue::KEY_MEMORY;
+	$post( 'brake@example.org' );
+	$session = [ count( $outbox() ), count( membersFile( $appData, 'tokens' ) ), count( membersFile( $appData, 'mails' ) ) ];
+
+	// The answer only: the work after it - which lets a mail to nobody go - is not run, so that the mails to nobody wait as they do where the server drops the work
+	foreach( [ 210 => 'e%02d@example.org', 230 => 'nobody%02d@example.org' ] as $from => $format )
+		for( $n = 0; $n < 14; $n++ ) {
+			$_SERVER['REMOTE_ADDR'] = '192.0.2.'. ( $from + $n );
+			membersVisitor();
+			$post( sprintf( $format, $n ) );
+		}
+
+	$own = [ count( $outbox() ), count( membersFile( $appData, 'tokens' ) ), count( membersFile( $appData, 'mails' ) ), $members::standing( $appData )['braked'] ];
+	ninoWarnings();
+	$_SERVER['REMOTE_ADDR'] = '192.0.2.250';
+	membersVisitor();
+	$post( 'e20@example.org' );
+	$kept = [ count( $outbox() ), count( membersFile( $appData, 'tokens' ) ), ninoWarnings() ];
+	check( 'a session that asks twice, ten minutes apart, has one record of a code and two mails in the outbox, and the file of the keys names both',
+		$session === [ 2, 1, 2 ] );
+	check( 'thirty mails of codes wait - a mail of a code that was taken back, fourteen to members and fourteen to nobody - for twenty-nine records of codes: the panel is told that sign-ins are held back, and the next request queues nothing, keeps no code and says why once, without an address',
+		$own === [ 30, 29, 30, true ] && $kept[0] === 30 && $kept[1] === 29 && $kept[2] === [ 'Members: requests for a code are held back, mails wait in the outbox' ] );
+
+	// The transport takes the mails: they go, the brake is off for the panel and the next request, and the file of the keys keeps nothing of what went out - only the mail that this request queued
+	$delivery = true;
+	\Nino\Mail::deliverQueued( $appData, 100 );
+	$off = [ $members::standing( $appData )['braked'], count( $outbox() ) ];
+	$mails = [];
+	$later = $sendFrom( 251, 'e21@example.org' );
+	\Nino\Mail::deliverQueued( $appData, 100 );
+	check( 'once the mails of the codes are delivered the brake is off: the panel says so, the next request is let through, and the file of the keys holds no key of a mail that left the outbox - that request\'s mail alone, which has gone out too',
+		$off === [ false, 0 ] && $later === '/join?members=sent' && count( array_filter( $mails, static fn( array $mail ): bool => ( $mail['to'] ?? '' ) === 'e21@example.org' ) ) === 1 && count( membersFile( $appData, 'mails' ) ) === 1
+		&& $members::standing( $appData )['braked'] === false );
+	$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+
+	// --- a mail whose state the outbox cannot tell counts as waiting: thirty keys, the outbox that holds them unreadable, and the requests are held - the same thirty keys with a readable outbox, which says none of them waits, hold nothing ---
+
+	$reset();
+	$delivery = true;
+
+	for( $n = 0; $n < $share; $n++ )
+		membersOwnMail( $appData, $n, 'u'. $n. '@example.com' );
+
+	\Nino\Mail::deliverQueued( $appData, 100 );
+	\Nino\Mail::queue( $appData, [ 'to' => 'other@example.com', 'subject' => 's', 'body' => 'b', 'replyTo' => '' ], \Nino\Mail::CLIENT, 'other/waits' );
+	$readable = $members::standing( $appData )['braked'];
+	\Nino\Filesystem::putFileContent( $appData, '/data/members-mails.php', array_fill_keys( array_map( static fn( int $n ): string => 'members/code-'. hash( 'sha256', 'own mail '. $n ), range( 0, $share - 1 ) ), time() ) );
+	unset( $appData['./nino/filesystem/cache'] );
+	FaultFs::on( [ 'read' => static fn( string $path ): bool => str_ends_with( $path, 'mail-queue.php' ) ] );
+	$unreadable = $members::standing( $appData )['braked'];
+	FaultFs::off();
+	check( 'thirty keys of mails of codes and an outbox that is there and cannot be read: the brake holds, since what became of the mails is not known - and with the outbox readable, which says that none waits, it does not',
+		$readable === false && $unreadable === true );
+
+	// --- a key of the code of a change of address counts as one of a sign-in code, and a write does not drop the key of a mail whose state is not known ---
+
+	$reset();
+	$delivery = true;
+
+	for( $n = 0; $n < $share; $n++ )
+		membersOwnMail( $appData, $n, 'ch'. $n. '@example.com', 'change' );
+
+	$changes = [ $members::standing( $appData )['braked'], count( membersFile( $appData, 'mails' ) ) ];
+	check( 'thirty mails of codes for new addresses wait: the brake holds, as it does for thirty mails of codes to sign in', $changes === [ true, $share ] );
+
+	$_SERVER['REMOTE_ADDR'] = '192.0.2.77';
+	membersVisitor();
+	$_POST = [ 'email' => 'brake@example.org', 'return' => '/join', '_csrf' => \Nino\Csrf::getToken( $appData ) ];
+	$request = ninoVisit( $appData, '/.members/login', 'POST' );
+	FaultFs::on( [ 'read' => static fn( string $path ): bool => str_ends_with( $path, 'mail-queue.php' ) ] );
+	\Nino\Http::response( $appData, $request );
+	FaultFs::off();
+	$_POST = [];
+	$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+	unset( $appData['./nino/filesystem/cache'] );
+	check( 'a request that is held back while the outbox cannot be read writes the file of the keys back with every key: a mail whose state is not known may wait, and its key stays', count( membersFile( $appData, 'mails' ) ) === $share );
+	ninoWarnings();
+
+	// --- a file of the keys that cannot be used holds the brake for the one request that finds it, and is replaced by an empty one: it does not lock anybody out. A file that is not there holds none ---
+
+	$broken = [
+		'does not parse'		=> '<?php return [ ;',
+		'is no array'				=> "<?php return 'x';",
+		'holds what is no key'	=> "<?php return [ 'members/code-nothing' => 5 ];",
+		'holds a key with no second'	=> "<?php return [ 'members/code-". str_repeat( 'a', 64 ). "' => 'x' ];",
+	];
+	$kinds = [];
+	// The file as a reader that has no care for it finds it: a file that does not parse is no count
+	$keysIn = static function() use ( &$appData ): int {
+
+		try {
+			return count( membersFile( $appData, 'mails' ) );
+		}
+		catch( \Throwable ) {
+			return -1;
+		}
+	};
+
+	foreach( $broken as $name => $content ) {
+
+		$reset();
+		$delivery = true;
+		file_put_contents( \Nino\Filesystem::path( $appData, '/data/members-mails.php' ), $content );
+		unset( $appData['./nino/filesystem/cache'] );
+		clearstatcache();
+		$panel = $members::standing( $appData )['braked'];
+		ninoWarnings();
+		$first = $sendFrom( 90, 'brake@example.org' );
+		$told = ninoWarnings();
+		$heldMails = count( $mails );
+		$second = $sendFrom( 91, 'brake@example.org' );
+		$kinds[$name] = [ $panel, $first, $heldMails, count( $told ), str_contains( (string) ( $told[0] ?? '' ), 'cannot be used' ), $second, count( $mails ), $members::standing( $appData )['braked'], $keysIn() ];
+	}
+
+	check( 'a file of the keys that does not parse, is no array, holds what is no key or a key with no second: the panel says the sign-in is held back, the first request is told sent all the same and mails nothing - one line in the log names the file and no address, beside the one that says requests are held back - and the file is replaced by an empty one, so that the next request is mailed and its key is the one in the file',
+		array_filter( $kinds, static fn( array $row ): bool => $row !== [ true, '/join?members=sent', 0, 2, true, '/join?members=sent', 1, false, 1 ] ) === [] && count( $kinds ) === 4 );
+
+	$reset();
+	file_put_contents( \Nino\Filesystem::path( $appData, '/data/members-mails.php' ), "<?php return [];" );
+	@unlink( \Nino\Filesystem::path( $appData, '/data/members-mails.php' ) );
+	unset( $appData['./nino/filesystem/cache'] );
+	check( 'a file of the keys that is not there holds none: the sign-in is not held back', $members::standing( $appData )['braked'] === false );
+
+	$reset();
+	membersOwnMail( $appData, 1, 'x@example.com' );
+	unset( $appData['./nino/filesystem/cache'] );
+	FaultFs::on( [ 'read' => static fn( string $path ): bool => str_ends_with( $path, 'members-mails.php' ) ] );
+	$unopened = $members::standing( $appData )['braked'];
+	FaultFs::off();
+	check( 'a file of the keys that is there and cannot be opened holds the sign-in back, and is not taken for an empty one', $unopened === true );
+
+	// --- the keys of the mails describe the outbox, and no backup carries the outbox: a restore leaves the file as it is, so that the thirty mails that wait are counted after a restore of an archive made when two waited ---
+
+	$reset();
+	$delivery = false;
+	membersOwnMail( $appData, 0, 'r0@example.com' );
+	membersOwnMail( $appData, 1, 'r1@example.com' );
+	$archive = \Nino\Modules\Backups::now( $appData );
+
+	for( $n = 2; $n < $share; $n++ )
+		membersOwnMail( $appData, $n, 'r'. $n. '@example.com' );
+
+	$notice = null;
+	$restored = is_string( $archive ) === true ? \Nino\Modules\Backups\Admin::restore( $appData, $archive, $notice ) : [ 0, 'no archive' ];
+	unset( $appData['./nino/filesystem/cache'] );
+	clearstatcache();
+	$manifest = \Nino\Backup::manifest( $appData );
+	check( 'a restore of an archive made when two mails of codes waited leaves the file of the keys with the thirty that wait: the brake holds after it, and the archive does not carry the file',
+		is_string( $archive ) === true && is_array( $restored ) === false && count( membersFile( $appData, 'mails' ) ) === $share && $members::standing( $appData )['braked'] === true
+		&& in_array( 'data/members-mails.php', $manifest, true ) === false && in_array( 'data/members.php', $manifest, true ) === true );
+	$delivery = true;
 
 	// --- the run after the expiry is the same for every address: the request that takes a lapsed mail out does the same file operations and gives the same answer - the same status, the
 	// same header lines, the same page - whether the mail was to a member, to nobody or to a switched-off account. Where the transport works or no run came before the expiry, which is where
@@ -5061,7 +5283,7 @@ function membersVoidChecks( array &$appData ): void {
 
 		global $mails;
 
-		foreach( [ \Nino\MailQueue::WAITING, \Nino\MailQueue::DUE, \Nino\MailQueue::FAILED, '/data/mail-status.php', '/data/members-tokens.php' ] as $name )
+		foreach( [ \Nino\MailQueue::WAITING, \Nino\MailQueue::DUE, \Nino\MailQueue::FAILED, '/data/mail-status.php', '/data/members-tokens.php', '/data/members-mails.php' ] as $name )
 			@unlink( \Nino\Filesystem::path( $appData, $name ) );
 
 		unset( $appData['./nino/filesystem/cache'] );
@@ -5245,7 +5467,7 @@ function membersVoidChecks( array &$appData ): void {
 			$appData['/nino/mail/cap'] = 0;
 
 			for( $i = 0; $i < $GLOBALS['members']::siteShare(); $i++ )
-				\Nino\Mail::queue( $appData, [ 'to' => sprintf( 'seed%02d@example.com', $i ), 'subject' => 's', 'body' => 'b', 'replyTo' => '' ], \Nino\Mail::CLIENT );
+				membersOwnMail( $appData, $i, sprintf( 'seed%02d@example.com', $i ) );
 		}, 'braked' ],
 		'ratelimited'	=> [ [], static function() use ( &$appData ): void {
 			$appData['/nino/mail/cap'] = 1;
@@ -5280,6 +5502,7 @@ function membersVoidChecks( array &$appData ): void {
 		$refusals['braked'][1]();
 		\Nino\Filesystem::putFileContent( $appData, $members::TOKENS, [ hash( 'sha256', 'live' ) => [ 'account' => 'aaaaaaaaaaaa', 'kind' => 'code', 'expires' => time() + 500, 'target' => '' ] ] );
 		$contentBefore = (string) file_get_contents( \Nino\Filesystem::path( $appData, $members::TOKENS ) );
+		$keysBefore = (string) file_get_contents( \Nino\Filesystem::path( $appData, $members::MAILS ) );
 		$_POST = [ 'email' => $address, 'return' => '/join', '_csrf' => \Nino\Csrf::getToken( $appData ) ];
 		$request = ninoVisit( $appData, '/.members/login', 'POST' );
 		FaultFs::on();
@@ -5291,7 +5514,8 @@ function membersVoidChecks( array &$appData ): void {
 		$writes = array_values( array_filter( $log, static fn( string $line ): bool => preg_match( '~^write \S+members-tokens\.php\.X\.tmp \d+$~', $line ) === 1 ) );
 		$after = array_slice( $log, ( $rename[0] ?? count( $log ) ) + 1 );
 		$steps[$address] = [ count( $rename ), $writes, count( array_filter( $after, static fn( string $line ): bool => str_contains( $line, 'private/data/mail-queue.php rb' ) === true ) ), count( array_filter( $after, static fn( string $line ): bool => str_contains( $line, 'mail-code.tpl rb' ) === true ) ),
-			(string) file_get_contents( \Nino\Filesystem::path( $appData, $members::TOKENS ) ) === $contentBefore, (string) ( $request['/nino/http/response']['header']['Location'] ?? '' ) ];
+			(string) file_get_contents( \Nino\Filesystem::path( $appData, $members::TOKENS ) ) === $contentBefore, (string) ( $request['/nino/http/response']['header']['Location'] ?? '' ),
+			'keyWrites' => count( array_filter( $log, static fn( string $line ): bool => preg_match( '~^rename \S+members-mails\.php\.X\.tmp \S+members-mails\.php$~', $line ) === 1 ) ), 'keysKept' => (string) file_get_contents( \Nino\Filesystem::path( $appData, $members::MAILS ) ) === $keysBefore ];
 
 		foreach( \Nino\Http::prepareAfter( $appData, $request ) as $work )
 			$work();
@@ -5302,6 +5526,23 @@ function membersVoidChecks( array &$appData ): void {
 	check( 'a braked request takes the steps that change nothing, for an address with an account and for one with none: before the answer it writes the file of the codes once, back, with the bytes it has and nothing added, then reads the outbox and then the template of the mail - and keeps no code',
 		$steps['ada@example.org'] === $steps['zed@example.org'] && $steps['zed@example.org'][0] === 1 && array_sum( array_map( static fn( string $line ): int => (int) substr( $line, strrpos( $line, ' ' ) + 1 ), $steps['zed@example.org'][1] ) ) === $steps['zed@example.org']['sizeBefore']
 		&& $steps['zed@example.org'][2] >= 1 && $steps['zed@example.org'][3] === 1 && $steps['zed@example.org'][4] === true && str_ends_with( $steps['zed@example.org'][5], '?members=sent' ) );
+	check( '...and the file of the keys of the mails of the codes is written once as well, back, with the keys of the mails that wait and nothing added - for both alike',
+		$steps['zed@example.org']['keyWrites'] === 1 && $steps['zed@example.org']['keysKept'] === true );
+
+	// The file of the keys cannot be written: the mail the outbox took is taken back and the code is spent, for an address with an account and for one with none alike - no mail, no code, one line
+	// in the log that names no address, and the same answer
+	$unwritable = [];
+
+	foreach( [ 'ada@example.org', 'zed@example.org' ] as $address ) {
+		$ask( $address, [ 'rename' => static fn( string $path ): bool => str_ends_with( $path, 'members-mails.php' ) ] );
+		$unwritable[$address] = $ask( $address, [ 'rename' => static fn( string $path ): bool => str_ends_with( $path, 'members-mails.php' ) ] );
+	}
+
+	check( 'where the file of the keys of the mails cannot be written the mail is taken back out of the outbox and the code is spent: no mail waits, none is sent, no record of a code is kept, one line in the log without an address, and the answer, the log of the disk and the session are the same for an address with an account and for one with none',
+		$unwritable['ada@example.org']['log'] === $unwritable['zed@example.org']['log'] && $unwritable['ada@example.org']['answer'] === $unwritable['zed@example.org']['answer'] && $unwritable['zed@example.org']['answer'][0] === 303
+		&& $unwritable['ada@example.org']['sent'] === 0 && $unwritable['zed@example.org']['sent'] === 0 && $unwritable['ada@example.org']['waiting'] === 0 && $unwritable['zed@example.org']['waiting'] === 0
+		&& $unwritable['ada@example.org']['tokens'] === 0 && $unwritable['zed@example.org']['tokens'] === 0 && $unwritable['ada@example.org']['warnings'] === [ 'Members: a mail could not be counted' ] && $unwritable['ada@example.org']['warnings'] === $unwritable['zed@example.org']['warnings']
+		&& $unwritable['ada@example.org']['counts'] === $unwritable['zed@example.org']['counts'] );
 
 	// The same reason is said once an hour: a second request that is refused for it says nothing more, for both
 	$quiet = [];
@@ -5497,6 +5738,31 @@ function membersVoidChecks( array &$appData ): void {
 
 	check( 'twenty processes asking at once for one address: three are told sent and seventeen limit - the cap of the address, whoever asks - the files stay whole, three codes are kept, and three mails are delivered: to the address with an account, to nobody for the one with none',
 		$burst['ada@example.org'] === [ [ '/join?members=limit' => 17, '/join?members=sent' => 3 ], 3, 0, 0, 3, 3 ] && $burst['zed@example.org'] === [ [ '/join?members=limit' => 17, '/join?members=sent' => 3 ], 0, 3, 0, 3, 0 ] );
+
+	// --- twenty-eight processes at once, each for an address of its own: every mail of a code is in the file of the keys - no key is lost to a write that came at the same time ---
+
+	$reset();
+	ninoCounterSet( $appData, 'members-tries', [] );
+	$procs = [];
+	$pipesOf = [];
+
+	for( $n = 1; $n <= 28; $n++ ) {
+		$procs[$n] = proc_open( [ PHP_BINARY, __FILE__, 'burst-worker', $sandbox, '203.0.113.'. ( 100 + $n ), sprintf( 'race%02d@example.org', $n ) ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes );
+		$pipesOf[$n] = $pipes;
+	}
+
+	$said = [];
+
+	foreach( $procs as $n => $process ) {
+		$said[] = trim( (string) stream_get_contents( $pipesOf[$n][1] ) );
+		stream_get_contents( $pipesOf[$n][2] );
+		proc_close( $process );
+	}
+
+	unset( $appData['./nino/filesystem/cache'] );
+	clearstatcache();
+	check( 'twenty-eight processes at once, each asking for a code for an address of its own: all are told sent, twenty-eight mails wait in the outbox, and the file of the keys names every one of them',
+		array_count_values( $said ) === [ '/join?members=sent' => 28 ] && count( $outbox() ) === 28 && count( membersFile( $appData, 'mails' ) ) === 28 && $members::standing( $appData )['braked'] === false );
 
 	// --- the mails of the owner: in the request, never in the outbox ---
 
