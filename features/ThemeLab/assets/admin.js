@@ -2523,7 +2523,9 @@
 
 		if( row.kind === 'missing' ) {
 
-			const make = made( word('looks/make'), word( 'looks/make/of', row.look ), 'make', function( button ) { addDialog( group, component, { word : row.look }, button ) } );
+			const make = Nino.adminUi.iconButton( 'plus', word('looks/make'), function() { addDialog( group, component, { word : row.look }, make ) }, { small : true, id : id('make') } );
+
+			make.setAttribute( 'aria-label', word( 'looks/make/of', row.look ) );
 
 			if( atLimit( group, component ) === true ) {
 				make.disabled = true;

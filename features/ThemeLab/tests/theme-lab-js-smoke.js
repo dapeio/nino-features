@@ -207,7 +207,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const strip = findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-areas-') === 0 } );
 
 	check( 'the areas are tabs: styles, blocks and details, each with its renderer, the blocks between the styles and the details', strip.length === 3 && lab.areas.length === 3 && lab.areas.map( function( area ) { return area.key } ).join() === 'looks,blocks,details' && lab.areas.every( function( area ) { return typeof area.render === 'function' } ) );
-	check( 'the tabs are the words of the areas', strip.map( function( tab ) { return tab.textContent.trim() } ).join() === [ 'Styles', 'Blocks', 'Details' ].join() );
+	check( 'the tabs are the words of the areas', strip.map( function( tab ) { return tab.textContent.trim() } ).join() === [ 'Looks', 'Blocks', 'Details' ].join() );
 
 	// The strip of the areas stands in the head of the pane, beside the title - not in the column of the settings
 	const level = model.state.view.level;
@@ -2001,6 +2001,7 @@ const detailsOf = function( w ) {
 	check( 'the missing styles are rows after the others: ghost for the wrap, solo for the column - and regular is no such style, band is the theme\'s', styleRows( w, 'section-wrap' ).map( function( row ) { return row.dataset.row } ).join() === 'regular,band,ghost' && styleRows( w, 'section-col' ).map( function( row ) { return row.dataset.row } ).join() === 'regular,card,solo' );
 	check( '...a missing style is marked missing with how many templates use it, and says which', styleMarks( styleRow( w, 'section-wrap', 'ghost' ) ).join() === w.h.ui.format( T('looks/mark/missing'), 2 ) && text( styleRow( w, 'section-wrap', 'ghost' ) ).indexOf( 'page-a, page-b' ) !== -1 && styleMarks( styleRow( w, 'section-col', 'solo' ) ).join() === w.h.ui.format( T('looks/mark/missing/one'), 1 ) );
 	check( '...and has one button, Create, and no edit', styleActions( styleRow( w, 'section-wrap', 'ghost' ) ).join() === 'make' && styleButton( w, 'edit', 'section-wrap', 'ghost' ) === undefined );
+	check( '...which is the plus icon button with the name Create look ghost, as Add is in a row', String( styleButton( w, 'make', 'section-wrap', 'ghost' ).className ).indexOf('nino-admin-btn-icon') !== -1 && styleButton( w, 'make', 'section-wrap', 'ghost' ).getAttribute('aria-label') === w.h.ui.format( T('looks/make/of'), 'ghost' ) );
 	fire( styleButton( w, 'make', 'section-wrap', 'ghost' ), 'click' );
 	check( 'Create opens the dialog that adds a style with the word of the missing one', w.dialog() !== null && fieldsOf( w.dialog() ).inputs[0].value === 'ghost' );
 	w.press( 'Cancel' );
@@ -2990,13 +2991,13 @@ const tabsOf = function( w, group ) {
 	check( 'a row has the name of the group - its label, else its key - and the row Page is called Page', rowsOf( w ).map( function( row ) { return findAll( row, function( n ) { return n.tagName === 'STRONG' } )[0].textContent } ).join() === 'Page,Section,Buttons,countdown,Footer,Header' );
 	check( 'the heads of the columns are Name, Components, Styles and Tokens, and no head is a button: no column sorts', ( function() {
 		const heads = findAll( rowsOf( w )[0].parentNode.parentNode, function( n ) { return n.tagName === 'TH' && n.textContent.trim() !== '' } );
-		return heads.map( function( n ) { return n.textContent.trim() } ).join() === 'Name,Components,Styles,Tokens' && heads.every( function( n ) { return findAll( n, function( one ) { return one.tagName === 'BUTTON' } ).length === 0 } );
+		return heads.map( function( n ) { return n.textContent.trim() } ).join() === 'Name,Components,Looks,Tokens' && heads.every( function( n ) { return findAll( n, function( one ) { return one.tagName === 'BUTTON' } ).length === 0 } );
 	} )() );
 	check( 'the only mark a row has is Inactive, where its part does not apply, with the reason beside it - no Customised and no Standard', rowsOf( w ).map( function( row ) { return rowText( row, 'badge' ) } ).join() === [ null, T('components/state/inactive'), null, T('components/state/inactive'), null, T('components/state/inactive') ].join()
 		&& text( rowsOf( w )[3] ).indexOf( T('components/why/absent') ) !== -1 && text( rowsOf( w )[5] ).indexOf( w.h.ui.format( T('components/why/version'), 'basis@^9.0' ) ) !== -1 && text( rowsOf( w )[1] ).indexOf( w.h.ui.format( T('components/why/feature'), 'nothing@^1.0' ) ) !== -1
 		&& text( w.mount ).indexOf( 'Customised' ) === -1 );
 	check( 'the Components column says how many components a group has where it has several, and none where it has one', tableCells( rowsOf( w )[1] )[1] === '3 components' && tableCells( rowsOf( w )[0] )[1] === '' && tableCells( rowsOf( w )[2] )[1] === '' );
-	check( 'the Styles column says how many styles the components of a group have - the built-in style, those of the schema and the own ones: Section has the built-in style and the card of its columns, the built-in one and the band of its wraps', tableCells( rowsOf( w )[1] )[2] === '4 styles' && tableCells( rowsOf( w )[0] )[2] === '1 style' && tableCells( rowsOf( w )[2] )[2] === '' );
+	check( 'the Styles column says how many styles the components of a group have - the built-in style, those of the schema and the own ones: Section has the built-in style and the card of its columns, the built-in one and the band of its wraps', tableCells( rowsOf( w )[1] )[2] === '4 looks' && tableCells( rowsOf( w )[0] )[2] === '1 look' && tableCells( rowsOf( w )[2] )[2] === '' );
 	check( 'the Tokens column says how many tokens are set, and that the part has css of its own', tableCells( rowsOf( w )[1] )[3] === w.h.ui.format( T('token/summary'), 1 ) && tableCells( rowsOf( w )[5] )[3] === T('components/summary/css') && tableCells( rowsOf( w )[0] )[3] === '' && tableCells( rowsOf( w )[4] )[3] === '' );
 
 	// Every head that could be pressed is pressed: the row Page stays first
@@ -3028,7 +3029,7 @@ const tabsOf = function( w, group ) {
 
 	looked.looks[0].components[0].standard = 'band';
 	other.open( looked, [ 'looks' ] );
-	check( 'the Styles column names the standard style where it is not the built-in one: with its component where the group has several', tableCells( rowsOf( other )[1] )[2] === '4 styles · Default: section-wrap.band' );
+	check( 'the Styles column names the standard style where it is not the built-in one: with its component where the group has several', tableCells( rowsOf( other )[1] )[2] === '4 looks · Default: section-wrap.band' );
 
 	const single = world();
 	const one = LISTED();
@@ -3037,7 +3038,7 @@ const tabsOf = function( w, group ) {
 	one.looks[0].components[0].standard = 'band';
 	one.tokens.splice( 1, 1 );
 	single.open( one, [ 'looks' ] );
-	check( '...and with the word alone where the group has one component, and no count of components', tableCells( rowsOf( single )[1] )[2] === '2 styles · Default: band' && tableCells( rowsOf( single )[1] )[1] === '' );
+	check( '...and with the word alone where the group has one component, and no count of components', tableCells( rowsOf( single )[1] )[2] === '2 looks · Default: band' && tableCells( rowsOf( single )[1] )[1] === '' );
 
 	// The keyboard opens a row as a press does: a row with no control in it is a stop of the Tab key, and Enter on it opens its group
 	check( 'a row is a stop of the Tab key', rowOpen( w, 'footer' ).tabIndex === 0 );
@@ -3059,7 +3060,7 @@ const tabsOf = function( w, group ) {
 
 	rowOpen( w, 'button' ).click();
 	check( 'a press on a row opens the group: the address is #theme-lab/looks/button, and the list of its styles has the whole width, with no preview', w.h.router.current().parts.join() === 'looks,button' && view.level.dataset.whole === 'true' );
-	check( 'the context bar is the one of the group: Back to the styles, its name and its key', text( bar() ).indexOf( 'Styles' ) !== -1 && text( bar() ).indexOf( 'Buttons' ) !== -1 && text( bar() ).indexOf( 'button' ) !== -1 && text( bar() ).indexOf( 'Nino' ) === -1 );
+	check( 'the context bar is the one of the group: Back to the styles, its name and its key', text( bar() ).indexOf( 'Looks' ) !== -1 && text( bar() ).indexOf( 'Buttons' ) !== -1 && text( bar() ).indexOf( 'button' ) !== -1 && text( bar() ).indexOf( 'Nino' ) === -1 );
 	check( 'the list of the styles of a group has no row of tabs and the menu Part beside its name: the level is the context bar, the surface and the bar of the draft - and the head keeps the three tabs of the areas', tabsOf( w, 'button' ).length === 0 && findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-menu-button' } ).length === 1 && view.row === null
 		&& findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-areas-') === 0 } ).length === 3 && view.level.children.map( function( child ) { return String( child.className ).split(' ')[0] } ).join() === 'nino-admin-contextbar,nino-admin-split,nino-admin-actionbar' );
 	check( 'in the level the head stays: its title and its strip of the areas are there, and the context bar of the level does not name the panel, which would take the head away (a bar with a panel name hides the head)', bar().dataset.panel === undefined && String( bar().getAttribute('data-panel') ?? '' ) === '' && findAll( w.head, function( n ) { return n.className === 'admin-panel-title' } ).length === 1 && findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 3 );
@@ -3067,7 +3068,7 @@ const tabsOf = function( w, group ) {
 
 
 	// Back to the styles: the table is back with the whole width, the bar and the strip of the areas as they were
-	const back = findAll( bar(), function( n ) { return n.tagName === 'A' || ( n.tagName === 'BUTTON' && n.textContent.indexOf( 'Styles' ) !== -1 ) } ).find( function( n ) { return n.textContent.indexOf( 'Styles' ) !== -1 } );
+	const back = findAll( bar(), function( n ) { return n.tagName === 'A' || ( n.tagName === 'BUTTON' && n.textContent.indexOf( 'Looks' ) !== -1 ) } ).find( function( n ) { return n.textContent.indexOf( 'Looks' ) !== -1 } );
 
 	check( 'the bar has Back to the styles', back !== undefined );
 	back.click();
@@ -3142,11 +3143,11 @@ const tabsOf = function( w, group ) {
 	const where = function() { return w.h.router.current().parts.join() };
 	const go = function( parts ) { w.h.router.go( 'theme-lab', parts ); w.h.admin['theme-lab'].showCurrent() };
 
-	check( 'the list of the styles of the page has the way back to the styles, the name Page and its key, and no menu Part and no button that adds a style', text( bar() ).indexOf( 'Styles' ) !== -1 && text( bar() ).indexOf( 'Page' ) !== -1 && findAll( w.mount, function( n ) { return String( n.id ).indexOf('theme-lab-part-menu-') === 0 || String( n.id ).indexOf('theme-lab-look-create-') === 0 } ).length === 0 && tabKeys() === '' );
+	check( 'the list of the styles of the page has the way back to the styles, the name Page and its key, and no menu Part and no button that adds a style', text( bar() ).indexOf( 'Looks' ) !== -1 && text( bar() ).indexOf( 'Page' ) !== -1 && findAll( w.mount, function( n ) { return String( n.id ).indexOf('theme-lab-part-menu-') === 0 || String( n.id ).indexOf('theme-lab-look-create-') === 0 } ).length === 0 && tabKeys() === '' );
 	check( '...and the preview keeps the page it had', model.state.page === 'page:/' );
 
 	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-edit-page-page-regular' } )[0], 'click' );
-	check( 'Edit opens the editor of the base style: the head is Page and Base look, the way back is the list of the styles of the page, and the address names it', text( bar() ).indexOf( 'Page \u00b7 '+ T('looks/base') ) !== -1 && where() === 'looks,page,page,regular' && bar().textContent.indexOf( 'Styles' ) === -1 );
+	check( 'Edit opens the editor of the base style: the head is Page and Base look, the way back is the list of the styles of the page, and the address names it', text( bar() ).indexOf( 'Page \u00b7 '+ T('looks/base') ) !== -1 && where() === 'looks,page,page,regular' && bar().textContent.indexOf( 'Looks' ) === -1 );
 	check( '...it has the tabs Tokens and CSS and no tab Details', tabKeys() === 'tokens,css' );
 	check( '...and the preview still shows the page the hand chose - no demo', model.state.page === 'page:/' );
 

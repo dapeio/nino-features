@@ -33,9 +33,6 @@ return [
 	'[[/_admin/theme-lab/components/col/tokens]]'	=> 'Tokens',
 	'[[/_admin/theme-lab/components/nomatch]]'	=> 'Kein Eintrag passt zur Suche.',
 	'[[/_admin/theme-lab/components/summary/css]]'	=> 'eigenes CSS',
-	// The guide names these two words in bold: they stay with it until the guide is rewritten
-	'[[/_admin/theme-lab/components/state/custom]]'	=> 'Angepasst',
-	'[[/_admin/theme-lab/components/state/standard]]'	=> 'Standard',
 	'[[/_admin/theme-lab/components/state/inactive]]'	=> 'Inaktiv',
 	'[[/_admin/theme-lab/components/why/absent]]'	=> 'Feature der Gruppe ausgeschaltet',
 	'[[/_admin/theme-lab/components/why/version]]'	=> 'Version passt nicht zu %s',
@@ -43,11 +40,10 @@ return [
 	'[[/_admin/theme-lab/tokens/search]]'	=> 'Nach Name oder Custom Property suchen',
 	'[[/_admin/theme-lab/tokens/only]]'	=> 'Nur gesetzte (%d)',
 	'[[/_admin/theme-lab/tokens/nomatch]]'	=> 'Kein Token passt zur Suche.',
-	'[[/_admin/theme-lab/looks/intro]]'	=> 'Ein Stil ist eine benannte Fassung einer Komponente, die eine Seite wählen kann. Der Standardstil gilt, wo eine Seite keinen wählt.',
+	'[[/_admin/theme-lab/looks/intro]]'	=> 'Ein Stil ist eine benannte Fassung einer Komponente, die eine Seite wählen kann. Der Grundstil ist der eingebaute Stil, den jede Komponente hat. Der Standardstil gilt, wo eine Seite keinen wählt.',
 	'[[/_admin/theme-lab/area/details]]'	=> 'Angaben',
 
-	// The area Page: the search, the headings and what the empty field says of its default; and what stands at a field and what it says of a value
-	'[[/_admin/theme-lab/page/tab/css]]'	=> 'Theme-CSS',
+	// The tokens of the page and of a group: the search, the headings and what the empty field says of its default; and what stands at a field and what it says of a value
 	'[[/_admin/theme-lab/page/section/size]]'	=> 'Maße',
 	'[[/_admin/theme-lab/page/section/space]]'	=> 'Abstände',
 	'[[/_admin/theme-lab/page/section/text]]'	=> 'Text',
@@ -105,7 +101,7 @@ return [
 	'[[/_admin/error/theme-lab_part]]'	=> 'Der Teil %s unterscheidet sich vom Arbeits-Theme nicht nur in Tokens, Stilen und Standardstilen.',
 	'[[/_admin/error/theme-lab_token]]'	=> '%s ist kein Token dieser Website.',
 	'[[/_admin/error/theme-lab_value]]'	=> 'Für das Token %s ist der Wert %s ungültig.',
-	// The areas Theme CSS and Details, and Save as theme and Download as file
+	// The CSS of the theme, the area Details, and Save as theme and Download as file
 	'[[/_admin/theme-lab/draft/wait]]'	=> 'Speichere zuerst die Änderungen. „Als Theme speichern“ und „Als Datei herunterladen“ verwenden das gespeicherte Theme.',
 	'[[/_admin/theme-lab/keep]]'	=> 'Als Theme speichern',
 	'[[/_admin/theme-lab/file]]'	=> 'Als Datei herunterladen',
@@ -212,7 +208,7 @@ return [
 	'[[/_admin/error/theme-lab_picture_decode]]'	=> 'Das Bild kann nicht gelesen werden.',
 	'[[/_admin/error/theme-lab_picture_fit]]'	=> 'Das Bild ist auch verkleinert größer als %s KB.',
 
-	// The area Styles: the looks of the schema and of the theme, the standard look, the dialogs that make, edit and take away a look
+	// The area Looks: the table of a group's looks, the dialogs that add, reset and delete a look
 	'[[/_admin/theme-lab/looks/more]]'	=> ' und %d weitere',
 	'[[/_admin/theme-lab/looks/hits]]'	=> 'Ohne Angabe eines Stils im Standardstil angezeigt: %s in %s.',
 	'[[/_admin/theme-lab/looks/hits/none]]'	=> 'Soweit bekannt, zeigt keine Seite diese Komponente im Standardstil an.',
@@ -227,12 +223,6 @@ return [
 	'[[/_admin/theme-lab/looks/remove/used/one]]'	=> 'Der Stil %s wird in %d Vorlage verwendet: %s. Wenn Du ihn löschst, wird diese Seite im Standardstil angezeigt. Vorher wird das Theme automatisch gesichert.',
 	'[[/_admin/theme-lab/looks/used/one]]'	=> 'in %d Vorlage verwendet',
 	'[[/_admin/theme-lab/looks/add]]'	=> 'Stil hinzufügen',
-	// The names below are still set in bold in the guide: they stay until the guide is rewritten
-	'[[/_admin/theme-lab/looks/preview]]'	=> 'In Vorschau zeigen',
-	'[[/_admin/theme-lab/looks/create]]'	=> 'Neuer Stil',
-	'[[/_admin/theme-lab/looks/regular]]'	=> 'regular (der eingebaute Stil)',
-	'[[/_admin/theme-lab/looks/standard]]'	=> 'Standardstil',
-	'[[/_admin/theme-lab/looks/own]]'	=> 'Stile dieses Themes',
 	'[[/_admin/theme-lab/looks/create/title]]'	=> 'Stil für %s hinzufügen',
 	'[[/_admin/theme-lab/looks/create/message]]'	=> 'Ein Stil für die Komponente %s: ein Wort und eine Bezeichnung in jeder Sprache, leer oder als Kopie eines Stils des Themes. Er kommt in den Entwurf.',
 	'[[/_admin/theme-lab/looks/create/submit]]'	=> 'Stil anlegen',
@@ -281,7 +271,7 @@ return [
 	'[[/_admin/theme-lab/looks/reset/title]]'	=> 'Stil zurücksetzen',
 	'[[/_admin/theme-lab/looks/reset/yes]]'	=> 'Zurücksetzen',
 	'[[/_admin/theme-lab/looks/reset/message]]'	=> 'Stil %s zurücksetzen? Seine Anpassung und sein CSS werden aus dem Theme gelöscht. Keine Seite verwendet ihn. Danach gilt der eingebaute Stil.',
-	'[[/_admin/theme-lab/looks/reset/message/standard]]'	=> 'Stil %s zurücksetzen? Seine Anpassung und sein CSS werden aus dem Theme gelöscht. Keine Vorlage nennt ihn, aber er ist der Standardstil seiner Komponente, daher verliert auch jeder Aufruf ohne Stil die Anpassung. Danach gilt der eingebaute Stil. %s',
+	'[[/_admin/theme-lab/looks/reset/message/standard]]'	=> 'Stil %s zurücksetzen? Seine Anpassung und sein CSS werden aus dem Theme gelöscht. Keine Vorlage verwendet ihn, aber er ist der Standardstil seiner Komponente, daher verliert auch jeder Aufruf ohne Stil die Anpassung. Danach gilt der eingebaute Stil. %s',
 	'[[/_admin/theme-lab/looks/reset/drawn]]'	=> 'Der Stil %s ist der Standardstil seiner Komponente. Keine Vorlage gibt ihn ausdrücklich an, aber er wird überall verwendet, wo ein Aufruf keinen Stil angibt. Wenn Du ihn zurücksetzt, zeigen diese Stellen danach den eingebauten Stil. %s Vorher wird das Theme automatisch gesichert.',
 	'[[/_admin/theme-lab/looks/reset/standard]]'	=> 'Der Stil ist der Standardstil seiner Komponente, daher verlieren auch die Aufrufe ohne Stil die Anpassung. %s',
 	'[[/_admin/theme-lab/looks/reset/used]]'	=> 'Der Stil %s wird in %d Vorlagen verwendet: %s. Wenn Du ihn zurücksetzt, zeigen diese Seiten danach den eingebauten Stil. Vorher wird das Theme automatisch gesichert.',
@@ -292,9 +282,9 @@ return [
 	'[[/_admin/theme-lab/looks/reset/done/hard]]'	=> 'Stil %s wurde zurückgesetzt. Die Sicherung davor findest Du im Panel „Theme“.',
 	'[[/_admin/theme-lab/looks/used]]'	=> 'in %d Vorlagen verwendet',
 	'[[/_admin/theme-lab/looks/limit]]'	=> 'Eine Komponente kann höchstens %d Stile aus einem Theme haben.',
-	'[[/_admin/theme-lab/looks/colours]]'	=> 'färbt den eingebauten Stil %s',
+	'[[/_admin/theme-lab/looks/colours]]'	=> 'passt den eingebauten Stil %s an',
 	'[[/_admin/theme-lab/looks/word]]'	=> 'Wort',
-	'[[/_admin/theme-lab/looks/word/help]]'	=> 'Kleinbuchstaben und Ziffern, Teile mit Bindestrich verbunden, beginnend mit einem Buchstaben, höchstens 40 Zeichen. Mit dem Wort eines eingebauten Stils legst Du einen Stil an, der diesen Stil einfärbt. regular ist der eingebaute Standard und kann nicht vergeben werden.',
+	'[[/_admin/theme-lab/looks/word/help]]'	=> 'Kleinbuchstaben und Ziffern, Teile mit Bindestrich verbunden, beginnend mit einem Buchstaben, höchstens 40 Zeichen. Mit dem Wort eines eingebauten Stils legst Du einen Stil an, der diesen Stil anpasst. regular ist der eingebaute Standard und kann nicht vergeben werden.',
 	'[[/_admin/theme-lab/looks/label]]'	=> 'Bezeichnung',
 	'[[/_admin/theme-lab/looks/label/help]]'	=> 'Der Name des Stils in jeder Sprache, höchstens %d Byte, ohne Markup und Steuerzeichen.',
 	'[[/_admin/theme-lab/looks/ground]]'	=> 'Hintergrund',
@@ -367,7 +357,7 @@ return [
 	'[[/_admin/error/theme-lab_hard]]'	=> 'Der Teil %s wurde nicht gelöscht, weil das Löschen erst bestätigt werden muss.',
 	'[[/_admin/theme-lab/bar/import]]'	=> 'Aus Pool importieren',
 	'[[/_admin/theme-lab/bar/take]]'	=> 'Aus Theme importieren',
-	'[[/_admin/theme-lab/take]]'	=> 'Aus einem Theme importieren',
+	'[[/_admin/theme-lab/take]]'	=> 'Aus Theme importieren',
 	'[[/_admin/theme-lab/take/message]]'	=> 'Importiere einen Teil oder Stil aus einem anderen Theme als Kopie. Die Kopie gehört zum Arbeits-Theme. Sie merkt sich ihre Herkunft, Änderungen an der Quelle werden aber nicht importiert.',
 	'[[/_admin/theme-lab/take/submit]]'	=> 'Importieren',
 	'[[/_admin/theme-lab/take/source]]'	=> 'Theme, aus dem importiert wird',
