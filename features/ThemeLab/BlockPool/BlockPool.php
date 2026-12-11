@@ -457,7 +457,7 @@ namespace Nino\Modules\ThemeLab {
 
 		/**
 		 *	The parts of a block of the pool: for each group that a part.json of the block is of - the contract it says and the looks it has, each with its entry as the part.json writes it - the looks that have
-		 *	their css as well. A look whose entry has no label or whose css is not there is none of them. Looking changes nothing
+		 *	their css as well or set tokens. A look whose entry has no label, or has neither its css nor tokens, is none of them. Looking changes nothing
 		 *
 		 *	@param		array			$folder				path below the folder of the block => bytes
 		 *
@@ -477,7 +477,7 @@ namespace Nino\Modules\ThemeLab {
 
 				foreach( is_array( $json ) === true && is_array( $json['looks'] ?? null ) === true ? $json['looks'] : [] as $component => $words )
 					foreach( is_array( $words ) === true ? $words : [] as $look => $entry )
-						if( is_array( $entry ) === true && isset( $entry['label'] ) === true && isset( $folder['parts/'. $found[1]. '/looks/'. $component. '.'. $look. '.css'] ) === true )
+						if( is_array( $entry ) === true && isset( $entry['label'] ) === true && ( isset( $folder['parts/'. $found[1]. '/looks/'. $component. '.'. $look. '.css'] ) === true || Theme::tokened( $entry ) === true ) )
 							$looks[] = [ 'component' => (string) $component, 'look' => (string) $look, 'entry' => $entry ];
 
 				usort( $looks, static fn( array $one, array $other ): int => strcmp( $one['component']. '.'. $one['look'], $other['component']. '.'. $other['look'] ) );
@@ -589,7 +589,11 @@ namespace Nino\Modules\ThemeLab {
 					}
 
 					$json['looks'][$look['component']][$look['look']] = $look['entry'];
-					$files[$path] = $folder[$path];
+
+					// A look of tokens only has no file to bring
+					if( isset( $folder[$path] ) === true )
+						$files[$path] = $folder[$path];
+
 					$added = true;
 				}
 
@@ -918,8 +922,10 @@ namespace Nino\Modules\ThemeLab {
 			$folder = self::block( $appData, $block )['folder'] ?? [];
 			$json = json_decode( (string) ( $folder[preg_replace( '#/looks/[^/]+$#D', '/part.json', $path )] ?? '' ), true );
 
-			// A look the pool has no css of is none of the block's looks
-			$done = Theme::takeLook( $appData, is_array( $json ) === true && isset( $folder[$path] ) === true ? $json : [], $folder[$path] ?? null, $says, $path, $stamp, $how );
+			$entry = is_array( $json ) === true && preg_match( '#^parts/[^/]+/looks/([^/.]+)\.([^/.]+)\.css$#D', $path, $found ) === 1 ? ( $json['looks'][$found[1]][$found[2]] ?? null ) : null;
+
+			// A look the pool has neither css nor tokens of is none of the block's looks
+			$done = Theme::takeLook( $appData, isset( $folder[$path] ) === true || Theme::tokened( $entry ) === true ? (array) $json : [], $folder[$path] ?? null, $says, $path, $stamp, $how );
 			$done['source'] = $source;
 
 			if( $done['problem'] !== null && ( $done['problem']['code'] ?? '' ) === 'missing' )

@@ -1415,6 +1415,9 @@ check( 'the answer of the hook has the grounds of the theme before those an earl
 	&& \Nino\Components::looks( $site, 'section-wrap' )['grounds'] === [ 'band' => 'alt' ] && Theme::looks( $site, [ 'name' => 'probe-box' ] + $asked )['grounds'] === [] );
 check( 'the form of the file puts the ground of a look between its label and its source, and the file the build wrote has it', array_keys( (array) json_decode( \Nino\Modules\Theme\Store::form( 'parts/section/part.json', $json( [ 'contract' => 'basis@^1.0', 'looks' => [ 'section-wrap' => [ 'x' => [ 'source' => [ 'theme' => 'a' ], 'ground' => 'alt', 'label' => 'X' ] ] ] ] ) ), true )['looks']['section-wrap']['x'] ) === [ 'label', 'ground', 'source' ]
 	&& array_keys( (array) json_decode( (string) file_get_contents( $siteCurrent. '/parts/section/part.json' ), true )['looks']['section-wrap']['band'] ) === [ 'label', 'ground' ] );
+check( 'the form of the file puts the tokens of a look between its ground and its source, each map by name; a look with no tokens, or an empty map, has the keys it had', array_keys( (array) json_decode( \Nino\Modules\Theme\Store::form( 'parts/section/part.json', $json( [ 'contract' => 'basis@^1.0', 'looks' => [ 'section-wrap' => [ 'x' => [ 'source' => [ 'theme' => 'a' ], 'tokens' => [ 'section-wrap.space' => '1rem', 'section-wrap.line' => '1px' ], 'ground' => 'alt', 'label' => 'X' ] ] ] ] ) ), true )['looks']['section-wrap']['x'] ) === [ 'label', 'ground', 'tokens', 'source' ]
+	&& array_keys( (array) json_decode( \Nino\Modules\Theme\Store::form( 'parts/section/part.json', $json( [ 'contract' => 'basis@^1.0', 'looks' => [ 'section-wrap' => [ 'x' => [ 'tokens' => [ 'b.b' => '1', 'a.a' => '2' ], 'label' => 'X' ] ] ] ] ) ), true )['looks']['section-wrap']['x']['tokens'] ) === [ 'a.a', 'b.b' ]
+	&& array_keys( (array) json_decode( \Nino\Modules\Theme\Store::form( 'parts/section/part.json', $json( [ 'contract' => 'basis@^1.0', 'looks' => [ 'section-wrap' => [ 'x' => [ 'tokens' => [], 'source' => [ 'theme' => 'a' ], 'label' => 'X' ] ] ] ] ) ), true )['looks']['section-wrap']['x'] ) === [ 'label', 'source' ] );
 $set = Theme::write( $site, [ 'parts/section/part.json' => $json( $partFile ) ], Theme::stamp( $site ) );
 check( 'a part that names no ground leaves no grounds in looks.php and in the answer', $set['problem'] === null && array_key_exists( 'grounds', ( include $looksFile )['section-wrap'] ) === false && Theme::looks( $site, $asked )['grounds'] === [] );
 
@@ -2968,6 +2971,33 @@ check( 'an entry that has no label (and so no look) and a path that is no look a
 	&& ( Theme::takeLook( $tk, $lookJson, 'x', $lookSays, 'parts/section/part.css', $tkStamp(), 'replace' )['problem']['code'] ?? '' ) === 'unknown'
 	&& ( Theme::takeLook( $tk, $lookJson, $tkSrc[$look], $lookSays, $look, 'not the stamp', 'replace' )['problem']['code'] ?? '' ) === 'changed' && ( $tkTree()[$look] ?? '' ) === ".section-wrap--look-wide { padding: 1px; }\n" );
 Theme::write( $tk, [ $look => ".section-wrap--look-wide { padding: 0; }\n", 'parts/section/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'section-wrap' => [ 'wide' => $entry ] ] ] ) ], $tkStamp() );
+
+echo "\n- a look that sets tokens: listed and taken with or without a css file\n";
+
+// A source whose section has a look of tokens alone, one with tokens and css, and one that says only its label: the first two are looks of the source, the third is none
+$tokSrc = themeFiles( 'tk-tok', '2.0.0', 'T' ) + $tkSrc;
+$tokPart = (array) json_decode( $tokSrc['parts/section/part.json'], true );
+$tokPart['looks']['section-wrap'] = [
+	'wide'	=> [ 'label' => 'Wide', 'tokens' => [ 'section-wrap.space' => '4rem' ] ],
+	'tall'	=> [ 'label' => 'Tall', 'tokens' => [ 'section-wrap.space' => '6rem' ] ],
+	'bare'	=> [ 'label' => 'Bare' ],
+];
+$tokSrc['parts/section/part.json'] = Store::form( 'parts/section/part.json', (string) json_encode( $tokPart ) );
+$tokSrc['parts/section/looks/section-wrap.tall.css'] = ".section-wrap--look-tall { margin: 0; }\n";
+unset( $tokSrc['parts/section/looks/section-wrap.wide.css'] );
+themeOwn( $tkPrivate, 'tk-tok', $tokSrc );
+$tokRead = Theme::sourceParts( $tk, 'own', 'tk-tok' );
+check( 'a look of tokens alone and a look with tokens and css are looks of a source; a look that says only its label, with no css, is none', $tokRead['problem'] === null && array_map( static fn( array $look ): string => $look['look'], array_column( $tokRead['parts'], 'looks', 'group' )['section'] ?? [] ) === [ 'tall', 'wide' ] );
+check( 'tokened() is the one question the readers ask of an entry: a map with something in it', Theme::tokened( [ 'tokens' => [ 'a.b' => '1px' ] ] ) === true && Theme::tokened( [ 'tokens' => [] ] ) === false && Theme::tokened( [ 'label' => 'X' ] ) === false && Theme::tokened( [ 'tokens' => 'x' ] ) === false && Theme::tokened( 'x' ) === false );
+Theme::write( $tk, [ $look => null, 'parts/section/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0' ] ) ], $tkStamp() );
+$tokTaken = Theme::take( $tk, 'own', 'tk-tok', 'parts/section/looks/section-wrap.wide.css', $tkStamp() );
+$tokEntry = $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['wide'] ?? [];
+check( 'a look of tokens alone is taken from a theme with its tokens and no file: the part.json is the one file written, and the entry keeps its keys in the order of the form', $tokTaken['problem'] === null && $tokTaken['written'] === [ 'parts/section/part.json' ]
+	&& isset( $tkTree()['parts/section/looks/section-wrap.wide.css'] ) === false && array_keys( $tokEntry ) === [ 'label', 'tokens', 'source' ] && $tokEntry['tokens'] === [ 'section-wrap.space' => '4rem' ] );
+$tokTaken = Theme::take( $tk, 'own', 'tk-tok', 'parts/section/looks/section-wrap.tall.css', $tkStamp() );
+check( 'a look with tokens and css is taken with both', $tokTaken['problem'] === null && ( $tkTree()['parts/section/looks/section-wrap.tall.css'] ?? '' ) === ".section-wrap--look-tall { margin: 0; }\n" && ( $tkJson( 'parts/section/part.json' )['looks']['section-wrap']['tall']['tokens'] ?? [] ) === [ 'section-wrap.space' => '6rem' ] );
+Theme::write( $tk, [ 'parts/section/part.json' => null, 'parts/section/looks/section-wrap.tall.css' => null ], $tkStamp() );
+Theme::write( $tk, [ $look => null, 'parts/section/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0' ] ) ], $tkStamp() );
 
 echo "\n- a block of the source is taken as a copy\n";
 

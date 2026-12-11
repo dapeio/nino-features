@@ -859,8 +859,19 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	Whether the entry of a look in a part.json sets tokens: a look with values and no css file is a look as one with a file is
+		 *
+		 *	@param		mixed			$entry				The entry of the look
+		 *
+		 *	@return 	bool
+		 */
+		public static function tokened( mixed $entry ): bool {
+			return is_array( $entry ) === true && is_array( $entry['tokens'] ?? null ) === true && $entry['tokens'] !== [];
+		}
+
+		/**
 		 *	What a source has to take: for each group of components it has a part of - the part of the page is no group - its contract, how many values it sets, whether it has a part.css,
-		 *	the standard looks it names and the looks it brings with their labels as the source writes them. Only words: no path and no file is in the answer, and nothing of the source or of the
+		 *	the standard looks it names and the looks it brings - those with a css file and those with tokens - with their labels as the source writes them. Only words: no path and no file is in the answer, and nothing of the source or of the
 		 *	working theme is changed
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -892,7 +903,7 @@ namespace Nino\Modules {
 
 				foreach( is_array( $json['looks'] ?? null ) === true ? $json['looks'] : [] as $component => $words )
 					foreach( is_array( $words ) === true ? $words : [] as $look => $entry )
-						if( is_array( $entry ) === true && isset( $taken['files']['parts/'. $found[1]. '/looks/'. $component. '.'. $look. '.css'] ) === true )
+						if( is_array( $entry ) === true && ( isset( $taken['files']['parts/'. $found[1]. '/looks/'. $component. '.'. $look. '.css'] ) === true || self::tokened( $entry ) === true ) )
 							$looks[] = [ 'component' => (string) $component, 'look' => (string) $look, 'label' => $entry['label'] ?? '' ];
 
 				$answer['parts'][] = [

@@ -730,20 +730,38 @@ namespace Nino\Modules {
 
 				$had = (array) ( $held['tokens'] ?? [] );
 
-				foreach( (array) ( $json['tokens'] ?? [] ) as $key => $value ) {
+				if( ( $problem = self::_tokensProblem( $appData, $group, (array) ( $json['tokens'] ?? [] ), $had ) ) !== null )
+					return $problem;
+			}
 
-					// A value the working theme has already is left as it is, whatever the project makes of it: the compiler names what it drops
-					if( array_key_exists( $key, $had ) === true && $had[$key] === $value )
-						continue;
+			return null;
+		}
 
-					$spec = is_string( $key ) === true ? self::spec( $appData, $group, $key ) : null;
+		/**
+		 *	What is wrong with the tokens of a part or of a look of it: a token the project does not have, or a value its kind does not take. A value the working theme has already is left as
+		 *	it is, whatever the project makes of it: the compiler names what it drops
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$group				PAGE or a group
+		 *	@param		array			$tokens				The tokens of the draft
+		 *	@param		array			$had					The tokens the working theme has at that place
+		 *
+		 *	@return 	array|null								null where all is as it should be; else [ 'code', 'params' ]
+		 */
+		private static function _tokensProblem( array &$appData, string $group, array $tokens, array $had ): ?array {
 
-					if( $spec === null )
-						return [ 'code' => 'theme-lab_token', 'params' => [ (string) $key ] ];
+			foreach( $tokens as $key => $value ) {
 
-					if( \Nino\Components::validValue( $spec, $value ) === false )
-						return [ 'code' => 'theme-lab_value', 'params' => [ (string) $key, mb_substr( (string) preg_replace( '/[\x00-\x1F\x7F]/', '', is_string( $value ) === true ? $value : (string) json_encode( $value ) ), 0, 60 ) ] ];
-				}
+				if( array_key_exists( $key, $had ) === true && $had[$key] === $value )
+					continue;
+
+				$spec = is_string( $key ) === true ? self::spec( $appData, $group, $key ) : null;
+
+				if( $spec === null )
+					return [ 'code' => 'theme-lab_token', 'params' => [ (string) $key ] ];
+
+				if( \Nino\Components::validValue( $spec, $value ) === false )
+					return [ 'code' => 'theme-lab_value', 'params' => [ (string) $key, mb_substr( (string) preg_replace( '/[\x00-\x1F\x7F]/', '', is_string( $value ) === true ? $value : (string) json_encode( $value ) ), 0, 60 ) ] ];
 			}
 
 			return null;
@@ -751,7 +769,7 @@ namespace Nino\Modules {
 
 		/**
 		 *	What is wrong with the looks and the standard of the part of a group that is to be saved: a look the working theme has stays - taking one away is remove(), which asks the pages
-		 *	first - and a look that is new or changed is an entry with a label and a ground and nothing else (the source of an entry is the working theme's), in a component of the group, with a word that
+		 *	first - and a look that is new or changed is an entry with a label, a ground and tokens and nothing else (the source of an entry is the working theme's), in a component of the group, with a word that
 		 *	\Nino\Components::NAME takes and that is not regular, a label of at most LABEL bytes in each language and, where it has a ground, a word of the attribute ground of the component but none; a standard that is new or changed is regular or a look the component has
 		 *	- of its schema or of the part. How many looks a component may have is the kernel's rule, which every write is held to: it is not asked here
 		 *
@@ -791,7 +809,7 @@ namespace Nino\Modules {
 					if( is_array( $was[$component] ?? null ) === true && array_key_exists( $word, $was[$component] ) === true && self::_sorted( (array) $was[$component][$word] ) === self::_sorted( is_array( $entry ) === true ? $entry : [ $entry ] ) )
 						continue;
 
-					if( in_array( $component, $components, true ) === false || is_array( $entry ) === false || array_diff_key( $entry, [ 'label' => 1, 'ground' => 1, 'source' => 1 ] ) !== [] )
+					if( in_array( $component, $components, true ) === false || is_array( $entry ) === false || array_diff_key( $entry, [ 'label' => 1, 'ground' => 1, 'tokens' => 1, 'source' => 1 ] ) !== [] || is_array( $entry['tokens'] ?? [] ) === false )
 						return $part;
 
 					if( $word === 'regular' )
@@ -810,6 +828,10 @@ namespace Nino\Modules {
 					// The ground is a word the attribute ground of the component takes but none: a component without that attribute has no word, and none is said by leaving the key out
 					if( array_key_exists( 'ground', $entry ) === true && ( is_string( $entry['ground'] ) === false || in_array( $entry['ground'], self::_grounds( $schemas[$component] ?? [] ), true ) === false ) )
 						return [ 'code' => 'theme-lab_look_ground', 'params' => [ $component. '.'. $word, self::_clean( is_string( $entry['ground'] ) === true ? $entry['ground'] : '', 40 ) ] ];
+
+					// The tokens of a look are judged as the tokens of the part are; the form (the component they belong to, none for regular) is the kernel's, asked when the file is written
+					if( ( $problem = self::_tokensProblem( $appData, $group, (array) ( $entry['tokens'] ?? [] ), (array) ( $was[$component][$word]['tokens'] ?? [] ) ) ) !== null )
+						return $problem;
 				}
 			}
 
@@ -1044,7 +1066,7 @@ namespace Nino\Modules {
 		 *
 		 *	@return 	array											[ [ 'group', 'label', 'contract', 'part' => the bytes of its part.json, '' where it has none, 'components' => [ [ 'component', 'label', 'standard',
 		 *																	'grounds' => [ [ 'word', 'label' ], ... ] the grounds of its attribute ground but none, [] for a component without it, 'schema' => [ [ 'look', 'label' ], ... ],
-		 *																	'own' => [ [ 'look', 'label', 'text', 'css', 'ground', 'source', 'colours' ], ... ] ], ... ] ], ... ]
+		 *																	'own' => [ [ 'look', 'label', 'text', 'css', 'ground', 'tokens', 'source', 'colours' ], ... ] ], ... ] ], ... ]
 		 */
 		public static function looks( array &$appData, string $locale ): array {
 
@@ -1088,6 +1110,7 @@ namespace Nino\Modules {
 							'text'			=> self::_clean( \Nino\Features::localized( $label, $locale ), 120 ),
 							'css'				=> (string) ( $files['parts/'. $group. '/looks/'. $name. '.'. $word. '.css'] ?? '' ),
 							'ground'		=> is_array( $entry ) === true && is_string( $entry['ground'] ?? null ) === true ? $entry['ground'] : '',
+							'tokens'		=> is_array( $entry ) === true && is_array( $entry['tokens'] ?? null ) === true ? $entry['tokens'] : [],
 							'source'		=> is_array( $entry ) === true && is_array( $entry['source'] ?? null ) === true,
 							'colours'		=> in_array( $word, $words, true ),
 						];

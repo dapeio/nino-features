@@ -17,7 +17,7 @@ namespace Nino\Modules\ThemeLab {
 	 *										methods that carry the word internal - and no list, no key and no entry. A look of a block of the block pool is not in this pool, and no block names a look of this one.
 	 *
 	 *										An entry is a part in the form a theme has it, with one look in it: parts/<group>/part.json - the contract and the looks, no more, and in looks one component with one look - and the css of
-	 *										that look, parts/<group>/looks/<component>.<look>.css, and no other file. The kernel checks it as it checks the parts of a theme (BlockPool::partsProblem(): \Nino\Packages::check() over the files
+	 *										that look, parts/<group>/looks/<component>.<look>.css - a look that sets tokens may have none -, and no other file. The kernel checks it as it checks the parts of a theme (BlockPool::partsProblem(): \Nino\Packages::check() over the files
 	 *										with a theme.json that is made for it - the ground of a look is the kernel's to hold); the pool holds it to what the kernel leaves open: one part.json with one look, no standard, a word that is not
 	 *										regular and not one the schema of the component has (the looks of the schema are the component's, and a look of the pool is one more). What is refused is listed with its reason and has no tile and
 	 *										cannot be imported. A component the register does not know - its feature is off - is no fault: the entry is listed as off.
@@ -171,7 +171,7 @@ namespace Nino\Modules\ThemeLab {
 		 *
 		 *	@param		array			$folder				path below the folder of the entry => bytes
 		 *
-		 *	@return 	array|string							[ 'group', 'component', 'look', 'json' => the part.json, decoded, 'entry' => the entry of the look, 'contract', 'css' => the text of the file, 'path' => the path of the css ]; else the reason
+		 *	@return 	array|string							[ 'group', 'component', 'look', 'json' => the part.json, decoded, 'entry' => the entry of the look, 'contract', 'css' => the text of the file, null for a look of tokens that has none, 'path' => the path of the css ]; else the reason
 		 */
 		private static function _one( array $folder ): array|string {
 
@@ -200,14 +200,16 @@ namespace Nino\Modules\ThemeLab {
 
 			$path = 'parts/'. $group. '/looks/'. $component. '.'. $look. '.css';
 			$held = array_map( 'strval', array_keys( $folder ) );
-			$wanted = [ $path, $parts[0] ];
+
+			// The css of a look is not asked of a look that sets tokens: it has none where the tokens are all it says
+			$wanted = isset( $folder[$path] ) === true || Theme::tokened( $entry ) === false ? [ $path, $parts[0] ] : [ $parts[0] ];
 			sort( $held, SORT_STRING );
 			sort( $wanted, SORT_STRING );
 
 			if( $held !== $wanted )
-				return 'an entry of the look pool holds the part.json and the css of its look and no more';
+				return 'an entry of the look pool holds the part.json and the css of its look - or its tokens in place of the css - and no more';
 
-			return [ 'group' => $group, 'component' => $component, 'look' => $look, 'json' => $json, 'entry' => $entry, 'contract' => (string) ( $json['contract'] ?? '' ), 'css' => (string) $folder[$path], 'path' => $path ];
+			return [ 'group' => $group, 'component' => $component, 'look' => $look, 'json' => $json, 'entry' => $entry, 'contract' => (string) ( $json['contract'] ?? '' ), 'css' => isset( $folder[$path] ) === true ? (string) $folder[$path] : null, 'path' => $path ];
 		}
 
 		/**
@@ -405,7 +407,7 @@ namespace Nino\Modules\ThemeLab {
 			$json = is_array( $mine ) === true ? $mine : [ 'contract' => $read['contract'] ];
 			$json['looks'][$read['component']][$read['look']] = $read['entry'];
 			$json['standard'][$read['component']] = $read['look'];
-			$files = [ $held => (string) json_encode( $json ), $read['path'] => $read['css'] ];
+			$files = [ $held => (string) json_encode( $json ) ] + ( $read['css'] === null ? [] : [ $read['path'] => $read['css'] ] );
 			$problem = \Nino\Packages::check( $appData, \Nino\Packages::THEME, array_replace( $working, $files ) );
 
 			if( $problem !== null ) {
@@ -580,10 +582,11 @@ namespace Nino\Modules\ThemeLab {
 			unset( $entry['source'] );
 
 			$path = 'parts/'. $group. '/looks/'. $component. '.'. $look. '.css';
-			$folder = [
-				'parts/'. $group. '/part.json'	=> (string) json_encode( [ 'contract' => (string) ( $part['contract'] ?? '' ), 'looks' => [ $component => [ $look => $entry ] ] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n",
-				$path														=> (string) ( $working[$path] ?? '' ),
-			];
+			$folder = [ 'parts/'. $group. '/part.json' => (string) json_encode( [ 'contract' => (string) ( $part['contract'] ?? '' ), 'looks' => [ $component => [ $look => $entry ] ] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n" ];
+
+			// A look that sets tokens and has no file is copied with none; a look that says nothing else than its label is the one with the file, empty as it is
+			if( isset( $working[$path] ) === true || Theme::tokened( $entry ) === false )
+				$folder[$path] = (string) ( $working[$path] ?? '' );
 			$why = self::analyse( $appData, $key, $folder )['reason'];
 
 			if( $why !== '' ) {
@@ -688,12 +691,13 @@ namespace Nino\Modules\ThemeLab {
 			}
 
 			// The class of the look is the component's with the word: the word it had is the word it has
-			$css = (string) preg_replace( '/--look-'. preg_quote( $one['look'], '/' ). '(?![a-z0-9-])/', '--look-'. $word, $one['css'] );
+			$css = $one['css'] === null ? null : (string) preg_replace( '/--look-'. preg_quote( $one['look'], '/' ). '(?![a-z0-9-])/', '--look-'. $word, $one['css'] );
 			$json = [ 'contract' => $one['contract'], 'looks' => [ $one['component'] => [ $word => array_replace( $one['entry'], [ 'label' => $names ] ) ] ] ];
-			$folder = [
-				'parts/'. $one['group']. '/part.json'	=> (string) json_encode( $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n",
-				'parts/'. $one['group']. '/looks/'. $one['component']. '.'. $word. '.css'	=> $css,
-			];
+			$folder = [ 'parts/'. $one['group']. '/part.json' => (string) json_encode( $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n" ];
+
+			// The file is written where the entry has one
+			if( $css !== null )
+				$folder['parts/'. $one['group']. '/looks/'. $one['component']. '.'. $word. '.css'] = $css;
 			$why = self::analyse( $appData, $key, $folder )['reason'];
 
 			if( $why !== '' ) {

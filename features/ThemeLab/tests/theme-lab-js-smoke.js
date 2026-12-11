@@ -1700,6 +1700,133 @@ const fieldsOf = function( dialog ) {
 }
 
 {
+	// The tokens of a look: the screen does not show them, and they stay through every edit of the label, the ground and the css, through the save, and over a theme that moved
+	const space = { 'section-wrap.line' : '2px', 'section-wrap.space' : '4rem' };
+	const spoken = LOOKS();
+	const held = JSON.parse( spoken[0].part );
+
+	held.looks['section-wrap'].band.tokens = space;
+	held.looks['section-wrap'].plain = { label : { en_US : 'Plain' } };
+	spoken[0].part = JSON.stringify( held );
+	spoken[0].components[0].own[0].tokens = space;
+	spoken[0].components[0].own.push( { look : 'plain', label : { en_US : 'Plain' }, text : 'Plain', ground : '', tokens : [], css : '', source : false, colours : false } );
+
+	const tokened = TOKENS();
+
+	tokened.find( function( one ) { return one.group === 'section' } ).part = spoken[0].part;
+
+	const w = world();
+
+	w.open( STYLES( { looks : spoken, tokens : tokened } ), [ 'components', 'section', 'looks' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+	const edits = function( world ) { return findAll( world.mount, function( n ) { return /^theme-lab-look-edit-/.test( n.id ) } ) };
+	const entryOf = function( world ) { return JSON.parse( world.h.admin['theme-lab'].model.state.files['parts/section/part.json'] ?? 'null' ) };
+
+	fire( edits( w )[0], 'click' );
+
+	const fields = fieldsOf( w.dialog() );
+
+	typeInto( fields.inputs[0], 'Band, edited' );
+	w.press( T('looks/edit/submit') );
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+
+	const edited = entryOf( w );
+
+	check( 'the label of a look with tokens is edited: the draft has the new label and the tokens as the working theme has them', edited !== null && edited.looks['section-wrap'].band.label.en_US === 'Band, edited' && JSON.stringify( edited.looks['section-wrap'].band.tokens ) === JSON.stringify( space ) );
+	check( 'the look that has none says none: no key tokens in its entry, and the entry is not in the draft as a change', edited.looks['section-wrap'].plain !== undefined && Object.keys( edited.looks['section-wrap'].plain ).join() === 'label' );
+
+	// The ground is edited on a second look of the part: the tokens stay
+	fire( edits( w )[0], 'click' );
+	const ground = findAll( w.dialog(), function( n ) { return n.tagName === 'SELECT' } )[0];
+
+	ground.value = 'dark';
+	fire( ground, 'change' );
+	w.press( T('looks/edit/submit') );
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	check( 'the ground of a look with tokens is edited: the entry has the ground and the tokens', entryOf( w ).looks['section-wrap'].band.ground === 'dark' && JSON.stringify( entryOf( w ).looks['section-wrap'].band.tokens ) === JSON.stringify( space ) );
+
+	// Save sends it and the answer has the tokens as the server stored them
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+	model.save( function() {} );
+	const saved = w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', parts : { section : '{}' }, looks : spoken, uses : USES() } );
+
+	check( 'the save sends the part.json with the tokens of the look in it', JSON.parse( saved.payload.files['parts/section/part.json'] ).looks['section-wrap'].band.tokens['section-wrap.space'] === '4rem' );
+
+	// A look with the same label and ground as the working theme's and other tokens is another look: a theme that moved while the label was edited
+	const other = world();
+
+	other.open( STYLES( { looks : spoken, tokens : tokened } ), [ 'components', 'section', 'looks' ] );
+	fire( edits( other )[0], 'click' );
+	typeInto( fieldsOf( other.dialog() ).inputs[0], 'Band, mine' );
+	other.press( T('looks/edit/submit') );
+	other.reply( 'theme-lab/css', 200, { findings : [] } );
+	other.rest();
+	other.answer( 200, { token : 'tok2', query : 'nino-preview=tok2', ttl : 900 } );
+
+	const moved = JSON.parse( JSON.stringify( spoken ) );
+	const movedPart = JSON.parse( moved[0].part );
+
+	movedPart.looks['section-wrap'].band.tokens = { 'section-wrap.space' : '9rem' };
+	moved[0].part = JSON.stringify( movedPart );
+	moved[0].components[0].own[0].tokens = { 'section-wrap.space' : '9rem' };
+
+	const movedTokens = TOKENS();
+
+	movedTokens.find( function( one ) { return one.group === 'section' } ).part = moved[0].part;
+	other.answer( 409, { code : 'theme-lab_changed' } );
+	other.press( 'Overwrite' );
+	other.answer( 200, ANSWER( { stamp : 'stamp-9', tokens : movedTokens, looks : moved } ) );
+
+	const laid = entryOf( other );
+
+	check( 'a draft over a theme that moved keeps its label and takes the tokens the theme moved to: the screen did not change them', laid !== null && laid.looks['section-wrap'].band.label.en_US === 'Band, mine' && JSON.stringify( laid.looks['section-wrap'].band.tokens ) === JSON.stringify( { 'section-wrap.space' : '9rem' } ) );
+}
+
+{
+	// A look the screen made and another hand wrote with the same label and css but tokens: after Overwrite the draft differs from the theme in its tokens alone, and the draft's look wins as it is
+	const w = world();
+
+	w.open( STYLES(), [ 'components', 'section', 'looks' ] );
+	fire( findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } )[0], 'click' );
+
+	const fields = fieldsOf( w.dialog() );
+	const css = '.section-wrap--look-ridge { gap: 1rem; }\n';
+
+	typeInto( fields.inputs[0], 'ridge' );
+	typeInto( fields.inputs[1], 'Ridge' );
+	typeInto( fields.inputs[2], 'Grat' );
+	typeInto( fields.css, css );
+	w.press( T('looks/create/submit') );
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+
+	const moved = LOOKS();
+	const part = JSON.parse( moved[0].part );
+	const label = { en_US : 'Ridge', de_DE : 'Grat' };
+
+	part.looks['section-wrap'].ridge = { label : label, tokens : { 'section-wrap.space' : '9rem' } };
+	moved[0].part = JSON.stringify( part );
+	moved[0].components[0].own.push( { look : 'ridge', label : label, text : 'Ridge', ground : '', tokens : { 'section-wrap.space' : '9rem' }, css : css, source : false, colours : false } );
+
+	const list = TOKENS();
+
+	list.find( function( one ) { return one.group === 'section' } ).part = moved[0].part;
+	w.rest();
+	w.answer( 409, { code : 'theme-lab_changed' } );
+	w.press( 'Overwrite' );
+	w.answer( 200, ANSWER( { stamp : 'stamp-9', tokens : list, looks : moved } ) );
+
+	const model = w.h.admin['theme-lab'].model;
+	const drafted = JSON.parse( model.state.files['parts/section/part.json'] ?? 'null' );
+
+	check( 'a look that differs from the working theme in its tokens alone is a draft: the part.json is in it, and the look of the draft has no tokens - the draft\'s new look wins as it is', drafted !== null && model.isDirty() === true
+		&& drafted.looks['section-wrap'].ridge !== undefined && Object.keys( drafted.looks['section-wrap'].ridge ).join() === 'label' );
+}
+
+{
 	// The ground of a look: chosen in the dialog it is the entry's; where it is the working theme's the draft has nothing of it; a component without grounds has no field
 	const w = world();
 	const spoken = LOOKS();

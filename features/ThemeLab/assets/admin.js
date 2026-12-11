@@ -1483,7 +1483,13 @@
 		} );
 	};
 
-	// What the working theme says of the looks of a group: component => look => { label, ground, css, source }, and component => the word of its standard look
+	// The tokens of a look as a map: the server says none as an empty list
+	const lookTokens = function( tokens ) {
+
+		return tokens !== null && typeof tokens === 'object' && Array.isArray( tokens ) === false ? Object.assign( {}, tokens ) : {};
+	};
+
+	// What the working theme says of the looks of a group: component => look => { label, ground, tokens, css, source }, and component => the word of its standard look
 	const stateOf = function( entry ) {
 
 		const state = { looks : {}, standard : {} };
@@ -1494,7 +1500,7 @@
 				state.looks[component.component] = {};
 
 			component.own.forEach( function( own ) {
-				state.looks[component.component][own.look] = { label : own.label, ground : own.ground, css : own.css, source : own.source === true };
+				state.looks[component.component][own.look] = { label : own.label, ground : own.ground, tokens : lookTokens( own.tokens ), css : own.css, source : own.source === true };
 			} );
 
 			if( component.standard !== 'regular' )
@@ -1538,7 +1544,7 @@
 
 				const was = working.looks[component]?.[look];
 
-				if( was !== undefined && stable( was.label ) === stable( draft.looks[component][look].label ) && was.ground === draft.looks[component][look].ground )
+				if( was !== undefined && stable( was.label ) === stable( draft.looks[component][look].label ) && was.ground === draft.looks[component][look].ground && stable( was.tokens ) === stable( draft.looks[component][look].tokens ) )
 					return;
 
 				const held = typeof looks[component] === 'object' && looks[component] !== null ? looks[component] : {};
@@ -1551,6 +1557,12 @@
 					entry.ground = draft.looks[component][look].ground;
 				else
 					delete entry.ground;
+
+				// The tokens of a look are the draft's: a look with none says none by leaving the key out
+				if( Object.keys( draft.looks[component][look].tokens ?? {} ).length > 0 )
+					entry.tokens = Object.assign( {}, draft.looks[component][look].tokens );
+				else
+					delete entry.tokens;
 
 				held[look] = entry;
 				looks[component] = held;
@@ -1571,7 +1583,7 @@
 		}
 	};
 
-	// Whether the looks and the standard of a group are the working theme's: the labels, the grounds and the words, which the part.json holds - the css is a file of its own
+	// Whether the looks and the standard of a group are the working theme's: the labels, the grounds, the tokens and the words, which the part.json holds - the css is a file of its own
 	const looksSame = function( group ) {
 
 		const draft = L.draft[group];
@@ -1586,7 +1598,7 @@
 
 			Object.keys( state.looks ).forEach( function( component ) {
 				made[component] = {};
-				Object.keys( state.looks[component] ).forEach( function( look ) { made[component][look] = [ state.looks[component][look].label, state.looks[component][look].ground ] } );
+				Object.keys( state.looks[component] ).forEach( function( look ) { made[component][look] = [ state.looks[component][look].label, state.looks[component][look].ground, state.looks[component][look].tokens ] } );
 			} );
 
 			return { looks : made, standard : state.standard };
@@ -1974,7 +1986,7 @@
 					const state = L.draft[group];
 
 					state.looks[component.component] = state.looks[component.component] ?? {};
-					state.looks[component.component][typed] = { label : stored, ground : values.ground ?? '', css : values.css, source : held !== null && held.source === true };
+					state.looks[component.component][typed] = { label : stored, ground : values.ground ?? '', tokens : held !== null ? held.tokens : {}, css : values.css, source : held !== null && held.source === true };
 					ctl.close();
 					lookDrafted( group );
 
@@ -2366,8 +2378,13 @@
 						if( stable( mine[entry.group].looks[component][look] ) === stable( was[entry.group].looks[component]?.[look] ) )
 							return;
 
+						const kept = mine[entry.group].looks[component][look];
+						const before = was[entry.group].looks[component]?.[look];
+						const moved = L.working[entry.group].looks[component]?.[look];
+
+						// The tokens of a look are the working theme's as it moved, unless the draft changed them: the screen edits the label, the ground and the css
 						L.draft[entry.group].looks[component] = L.draft[entry.group].looks[component] ?? {};
-						L.draft[entry.group].looks[component][look] = mine[entry.group].looks[component][look];
+						L.draft[entry.group].looks[component][look] = moved !== undefined && before !== undefined && stable( kept.tokens ) === stable( before.tokens ) ? Object.assign( {}, kept, { tokens : moved.tokens } ) : kept;
 					} );
 				} );
 
