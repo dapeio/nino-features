@@ -286,16 +286,21 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	} );
 
 	// The addresses of the areas Page, Theme CSS and Components lead to the place that took them over - in areaOf, with no memory of the lab
-	const selected = function( one, group ) {
-		return findAll( one.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf( 'theme-lab-component-'+ group+ '-' ) === 0 && n.getAttribute('aria-selected') === 'true' } ).map( function( n ) { return n.id.slice( ( 'theme-lab-component-'+ group+ '-' ).length ) } ).join();
+	const selected = function( one, group, base = 'theme-lab-component-' ) {
+		return findAll( one.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf( base+ group+ '-' ) === 0 && n.getAttribute('aria-selected') === 'true' } ).map( function( n ) { return n.id.slice( ( base+ group+ '-' ).length ) } ).join();
 	};
 
-	[ [ [ 'page' ], 'tokens' ], [ [ 'page', 'x' ], 'tokens' ], [ [ 'css' ], 'css' ] ].forEach( function( earlier ) {
+	// The tab the editor of the base style of the page shows
+	const pageTab = function( one ) {
+		return selected( one, 'editor-page-page-regular', 'theme-lab-' );
+	};
+
+	[ [ [ 'page' ], 'tokens', [] ], [ [ 'page', 'x' ], 'tokens', [] ], [ [ 'css' ], 'css', [ 'css' ] ] ].forEach( function( earlier ) {
 
 		const o = world();
 
 		o.open( ANSWER(), earlier[0] );
-		check( 'the address #theme-lab/'+ earlier[0].join('/')+ ' of an earlier lab is the row Page of the area Styles, with the tab it showed: the address is #theme-lab/looks/page', JSON.stringify( o.h.router.current().parts ) === JSON.stringify( [ 'looks', 'page' ] ) && o.h.admin['theme-lab'].model.state.area === 'looks' && openGroup( o ) === 'page' && selected( o, 'page' ) === earlier[1] );
+		check( 'the address #theme-lab/'+ earlier[0].join('/')+ ' of an earlier lab is the editor of the base style of the page, with the tab it showed: the address is #theme-lab/looks/page/page/regular'+ ( earlier[2].length > 0 ? '/css' : '' ), JSON.stringify( o.h.router.current().parts ) === JSON.stringify( [ 'looks', 'page', 'page', 'regular' ].concat( earlier[2] ) ) && o.h.admin['theme-lab'].model.state.area === 'looks' && openGroup( o ) === 'page' && pageTab( o ) === earlier[1] );
 	} );
 
 	const comp = world();
@@ -329,7 +334,18 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const page = world();
 
 	page.open( ANSWER(), [ 'looks', 'page' ] );
-	check( 'the page in the address opens the row Page', JSON.stringify( page.h.router.current().parts ) === JSON.stringify( [ 'looks', 'page' ] ) && openGroup( page ) === 'page' );
+	check( 'the page in the address opens the list of its styles: one row, the base style with its Edit button, no button that adds a style and no menu Part', ( function() {
+		const view = findAll( page.mount, function( n ) { return n.dataset !== undefined && n.dataset.group === 'page' } )[0];
+		const rows = findAll( view, function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row !== undefined } );
+		const ids = findAll( view, function( n ) { return n.tagName === 'BUTTON' && n.id !== '' } ).map( function( n ) { return n.id } );
+		return JSON.stringify( page.h.router.current().parts ) === JSON.stringify( [ 'looks', 'page' ] ) && openGroup( page ) === 'page' && rows.length === 1 && rows[0].dataset.row === 'regular' && text( rows[0] ).indexOf( T('looks/base') ) !== -1
+			&& ids.indexOf('theme-lab-look-edit-page-page-regular') !== -1 && ids.every( function( id ) { return id.indexOf('theme-lab-look-create-') !== 0 } ) && pageTab( page ) === '';
+	} )() );
+
+	const pageEdit = world();
+
+	pageEdit.open( ANSWER(), [ 'looks', 'page', 'page', 'regular', 'css' ] );
+	check( 'the address of the editor of the base style of the page opens it on the tab the address names', JSON.stringify( pageEdit.h.router.current().parts ) === JSON.stringify( [ 'looks', 'page', 'page', 'regular', 'css' ] ) && openGroup( pageEdit ) === 'page' && pageTab( pageEdit ) === 'css' );
 
 	const editor = world();
 
@@ -344,7 +360,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const model = w.h.admin['theme-lab'].model;
 
 	check( 'areaOf reads the area and its parts, partsOf writes them', JSON.stringify( model.areaOf( [ 'details', 'a', 'b' ] ) ) === JSON.stringify( { area : 'details', parts : [ 'a', 'b' ] } ) && JSON.stringify( model.partsOf( 'looks', [ 'x' ] ) ) === JSON.stringify( [ 'looks', 'x' ] ) );
-	check( 'areaOf takes the address of an earlier area to the place that took it over', JSON.stringify( model.areaOf( [ 'css' ] ) ) === JSON.stringify( { area : 'looks', parts : [ 'page', 'css' ] } ) && JSON.stringify( model.areaOf( [ 'components', 'section', 'css' ] ) ) === JSON.stringify( { area : 'looks', parts : [ 'section', 'css' ] } ) && JSON.stringify( model.areaOf( [ 'components' ] ) ) === JSON.stringify( { area : 'looks', parts : [] } ) && JSON.stringify( model.areaOf( [ 'looks', 'section' ] ) ) === JSON.stringify( { area : 'looks', parts : [ 'section' ] } ) );
+	check( 'areaOf takes the address of an earlier area to the place that took it over', JSON.stringify( model.areaOf( [ 'css' ] ) ) === JSON.stringify( { area : 'looks', parts : [ 'page', 'page', 'regular', 'css' ] } ) && JSON.stringify( model.areaOf( [ 'page' ] ) ) === JSON.stringify( { area : 'looks', parts : [ 'page', 'page', 'regular' ] } ) && JSON.stringify( model.areaOf( [ 'components', 'section', 'css' ] ) ) === JSON.stringify( { area : 'looks', parts : [ 'section', 'css' ] } ) && JSON.stringify( model.areaOf( [ 'components' ] ) ) === JSON.stringify( { area : 'looks', parts : [] } ) && JSON.stringify( model.areaOf( [ 'looks', 'section' ] ) ) === JSON.stringify( { area : 'looks', parts : [ 'section' ] } ) );
 }
 
 // --- C. the draft --------------------------------------------------------------------------------------------------------------
@@ -540,10 +556,14 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const whole = function() { return view.level.dataset.whole === 'true' };
 	const rowOf = function( key ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.row === key } )[0] };
 
-	// The row Page of the table: the area Styles, and the page open beside the preview
+	// The row Page of the table opens the list of its styles, and its Edit button the editor of the base style, beside the preview
+	const editPage = function() {
+		fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-edit-page-page-regular' } )[0], 'click' );
+	};
 	const toPage = function() {
 		tab('looks').click();
 		fire( rowOf('page'), 'click' );
+		editPage();
 	};
 
 	check( 'the table of the area Styles has the whole width: the level is marked, the settings column is the wide one, and the address is #theme-lab/looks', whole() === true && view.split.el.className.indexOf('nino-admin-split--settings-wide') !== -1 && w.h.router.current().parts.join() === 'looks' );
@@ -554,7 +574,9 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	model.state.hooks.frame.push( function( doc ) { frames.push( doc ) } );
 
 	fire( rowOf('page'), 'click' );
-	check( 'the row Page opens beside the preview: no mark of the whole width, and the address says it', whole() === false && w.h.router.current().parts.join() === 'looks,page' && frames.length === 0 );
+	check( 'the row Page opens the list of its styles over the whole width, and the address says it', whole() === true && w.h.router.current().parts.join() === 'looks,page' && frames.length === 0 );
+	editPage();
+	check( 'the editor of its base style opens beside the preview: no mark of the whole width, and the address says it', whole() === false && w.h.router.current().parts.join() === 'looks,page,page,regular' && frames.length === 0 );
 	w.rest();
 	w.rest();
 	check( 'the preview is back after the table, which has the whole width: the hooks of the areas that measure the page are called once more with the document of the frame, after the next picture', frames.length === 1 );
@@ -614,7 +636,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 
 	const w = world();
 
-	w.open( answer );
+	w.open( answer, [ 'looks', 'page', 'page', 'regular' ] );
 	w.rest();
 	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
 
@@ -1134,7 +1156,7 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 	// The area Theme CSS: what is typed is asked of the rule once the hand has rested; a css the rule refuses stays in the field, out of the draft, with its findings
 	const w = world();
 
-	w.open( FULL(), [ 'looks', 'page', 'css' ] );
+	w.open( FULL(), [ 'looks', 'page', 'page', 'regular', 'css' ] );
 
 	const lab = w.h.admin['theme-lab'];
 	const model = lab.model;
@@ -1179,7 +1201,7 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 	// Save asks for the css that was typed last, before it goes out
 	const w = world();
 
-	w.open( FULL(), [ 'looks', 'page', 'css' ] );
+	w.open( FULL(), [ 'looks', 'page', 'page', 'regular', 'css' ] );
 	w.rest();
 	w.requests.length = 0;
 
@@ -1582,7 +1604,7 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 	// While there is a draft the two buttons wait: they keep the working theme, not the draft
 	const w = world();
 
-	w.open( FULL(), [ 'looks', 'page', 'css' ] );
+	w.open( FULL(), [ 'looks', 'page', 'page', 'regular', 'css' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 
@@ -3077,7 +3099,7 @@ const tabsOf = function( w, group ) {
 	const ids = findAll( w.mount, function( n ) { return typeof n.id === 'string' && n.id !== '' } ).map( function( n ) { return n.id } );
 
 	check( 'the ids in the page are one each, with two views held', ids.length === new Set( ids ).size );
-	check( '...and the ids of a view have its group in them', ids.indexOf('theme-lab-editor-section-section-wrap-regular-pane-tokens') !== -1 && ids.indexOf('theme-lab-component-page-pane-tokens') !== -1 && ids.indexOf('theme-lab-page-search') !== -1 );
+	check( '...and the ids of a view have its group in them', ids.indexOf('theme-lab-editor-section-section-wrap-regular-pane-tokens') !== -1 && ids.indexOf('theme-lab-editor-page-page-regular-pane-tokens') !== -1 && ids.indexOf('theme-lab-page-search') !== -1 );
 }
 
 {
@@ -3105,6 +3127,85 @@ const tabsOf = function( w, group ) {
 	x.h.router.go( 'theme-lab', [ 'looks' ] );
 	x.h.admin['theme-lab'].showCurrent();
 	check( 'a page the hand chose in the meantime is kept when the component is left', x.h.admin['theme-lab'].model.state.page === 'page:/contact' );
+}
+
+{
+	// The page has its list of styles - the base style alone - and its editor, whose tabs are the tokens and the css; the preview shows the page the hand chose, never a demo
+	const w = world();
+
+	w.open( LISTED(), [ 'looks', 'page' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+	const bar = function() { return findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-contextbar') !== -1 } )[0] };
+	const tabKeys = function() { return findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-editor-page-page-regular-') === 0 && n.id.indexOf('-pane-') === -1 && n.hidden !== true } ).map( function( n ) { return n.id.slice( 'theme-lab-editor-page-page-regular-'.length ) } ).join() };
+	const field = function( key ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === key } )[0] };
+	const where = function() { return w.h.router.current().parts.join() };
+	const go = function( parts ) { w.h.router.go( 'theme-lab', parts ); w.h.admin['theme-lab'].showCurrent() };
+
+	check( 'the list of the styles of the page has the way back to the styles, the name Page and its key, and no menu Part and no button that adds a style', text( bar() ).indexOf( 'Styles' ) !== -1 && text( bar() ).indexOf( 'Page' ) !== -1 && findAll( w.mount, function( n ) { return String( n.id ).indexOf('theme-lab-part-menu-') === 0 || String( n.id ).indexOf('theme-lab-look-create-') === 0 } ).length === 0 && tabKeys() === '' );
+	check( '...and the preview keeps the page it had', model.state.page === 'page:/' );
+
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-edit-page-page-regular' } )[0], 'click' );
+	check( 'Edit opens the editor of the base style: the head is Page and Base look, the way back is the list of the styles of the page, and the address names it', text( bar() ).indexOf( 'Page \u00b7 '+ T('looks/base') ) !== -1 && where() === 'looks,page,page,regular' && bar().textContent.indexOf( 'Styles' ) === -1 );
+	check( '...it has the tabs Tokens and CSS and no tab Details', tabKeys() === 'tokens,css' );
+	check( '...and the preview still shows the page the hand chose - no demo', model.state.page === 'page:/' );
+
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-editor-page-page-regular-css' } )[0], 'click' );
+	check( 'the tab CSS is in the address, the tab Tokens is not', where() === 'looks,page,page,regular,css' );
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-editor-page-page-regular-tokens' } )[0], 'click' );
+	check( '...and a press on the tab Tokens writes the address without it', where() === 'looks,page,page,regular' );
+
+	// A draft survives the steps between the page, the editor of another style and the table
+	typeInto( field('page/radius'), '3rem' );
+	check( 'a token typed in the editor of the page is counted at its tab Tokens', ( function() {
+		const badge = findAll( tabsOf( w, 'page' )[0], function( n ) { return String( n.className ).indexOf('nino-admin-tab-badge') !== -1 } )[0];
+		return badge !== undefined && badge.textContent === '1';
+	} )() );
+	typeInto( findAll( w.mount, function( n ) { return n.tagName === 'TEXTAREA' && n.dataset !== undefined && n.dataset.key === 'theme-css' } )[0], '.b { color: blue }\n' );
+	w.rest();
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	go( [ 'looks', 'section', 'section-wrap', 'regular' ] );
+	check( 'the editor of a style of a group shows its demo, and the page is left', model.state.page === 'demo:section' );
+	go( [ 'looks', 'page', 'page', 'regular' ] );
+	check( 'the editor of the page shows the page the hand chose last, not the demo of the group that was open', model.state.page === 'page:/' && where() === 'looks,page,page,regular' );
+	go( [ 'looks' ] );
+	go( [ 'looks', 'page' ] );
+	go( [ 'looks', 'page', 'page', 'regular' ] );
+	check( 'the token and the css that were typed are still in their fields and in the draft after the steps over a style of a group, the table and the list of the page', field('page/radius').value === '3rem' && model.state.files['parts/page/part.json'] !== undefined && JSON.parse( model.state.files['parts/page/part.json'] ).tokens.radius === '3rem' && findAll( w.mount, function( n ) { return n.tagName === 'TEXTAREA' && n.dataset !== undefined && n.dataset.key === 'theme-css' } )[0].value === '.b { color: blue }\n' && model.state.files['theme.css'] === '.b { color: blue }\n' );
+
+	// The page the hand chose in the meantime stays through the editor of the page
+	model.state.page = 'page:/contact';
+	go( [ 'looks', 'page' ] );
+	go( [ 'looks', 'page', 'page', 'regular' ] );
+	check( 'a page the hand chose is the page of the preview while the editor of the page is open and after it', model.state.page === 'page:/contact' );
+	go( [ 'looks', 'page' ] );
+	check( 'the way back from the editor is the list of the styles of the page', where() === 'looks,page' && tabKeys() === '' );
+}
+
+{
+	// What the visible tab of the editor of the page shows, the row that opens it, the focus on the way back, and no sentence of an empty group under its list
+	const w = world();
+
+	w.open( LISTED(), [ 'looks', 'page' ] );
+
+	const shown = function( n ) { for( let at = n; at !== null && at !== undefined; at = at.parentNode ) if( at.hidden === true ) return false; return true };
+	const seen = function( filter ) { return findAll( w.mount, function( n ) { return filter( n ) && shown( n ) } ) };
+	const pageFields = function() { return seen( function( n ) { return n.tagName === 'INPUT' && n.dataset !== undefined && /^page\//.test( n.dataset.key ?? '' ) } ).length };
+	const cssFields = function() { return seen( function( n ) { return n.tagName === 'TEXTAREA' && n.dataset !== undefined && n.dataset.key === 'theme-css' } ).length };
+	const where = function() { return w.h.router.current().parts.join() };
+	const row = function() { return findAll( w.mount, function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row === 'regular' && shown( n ) } )[0] };
+
+	check( 'the list of the styles of the page says nothing of an empty group under its table, and shows no field of the editor', text( seen( function( n ) { return n.dataset !== undefined && n.dataset.group === 'page' } )[0] ).indexOf( T('component/none') ) === -1 && pageFields() === 0 && cssFields() === 0 );
+
+	fire( row(), 'click' );
+	check( 'a press on the row Base look opens the editor of the page', where() === 'looks,page,page,regular' );
+	check( 'the tab Tokens shows the fields of the page and no field of the css', pageFields() > 0 && cssFields() === 0 );
+
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-editor-page-page-regular-css' } )[0], 'click' );
+	check( 'the tab CSS shows the field of the theme css and no field of the tokens', cssFields() === 1 && pageFields() === 0 );
+
+	fire( findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-contextbar') !== -1 } )[0].querySelector('a'), 'click' );
+	check( 'Back leaves the editor of the page: the list, with the focus on the row Base look', where() === 'looks,page' && w.h.doc.activeElement === row() );
 }
 
 {
@@ -3761,7 +3862,7 @@ const takeOf = function( w, group ) { return partItem( w, group === 'parts' || g
 	// The row Page of the table follows the css that was saved: the table is drawn after the area of the css took the answer
 	const w = world();
 
-	w.open( LISTED( { css : '' } ), [ 'looks', 'page', 'css' ] );
+	w.open( LISTED( { css : '' } ), [ 'looks', 'page', 'page', 'regular', 'css' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 	const area = findAll( w.mount, function( n ) { return n.tagName === 'TEXTAREA' } )[0];
@@ -3783,19 +3884,19 @@ const takeOf = function( w, group ) { return partItem( w, group === 'parts' || g
 	// The page without css says none, and a draft with css says it; the counter of the tab Tokens of the page is read when the view is built
 	const w = world();
 
-	w.open( LISTED( { tokens : TOKENS().map( function( entry ) { return entry.group === 'page' ? Object.assign( {}, entry, { part : JSON.stringify( { tokens : { radius : '1rem', size : '90%' } } ) } ) : entry } ) } ), [ 'looks', 'page' ] );
+	w.open( LISTED( { tokens : TOKENS().map( function( entry ) { return entry.group === 'page' ? Object.assign( {}, entry, { part : JSON.stringify( { tokens : { radius : '1rem', size : '90%' } } ) } ) : entry } ) } ), [ 'looks', 'page', 'page', 'regular' ] );
 
 	const badgeOf = function( one ) {
 		const badge = findAll( tabsOf( one, 'page' )[0], function( n ) { return String( n.className ).indexOf('nino-admin-tab-badge') !== -1 } )[0];
 		return badge === undefined ? '' : badge.textContent;
 	};
 
-	check( 'the tab Tokens of the page has the counter of the tokens the page sets, when the view is built', badgeOf( w ) === '2' );
+	check( 'the tab Tokens of the page has the counter of the tokens the page sets, when the editor is built', badgeOf( w ) === '2' );
 }
 
 {
 	// An old address opened while the lab is open lands on the new place
-	[ [ [ 'page' ], 'looks,page', 'tokens' ], [ [ 'css' ], 'looks,page', 'css' ], [ [ 'components', 'section', 'looks' ], 'looks,section', '' ] ].forEach( function( one ) {
+	[ [ [ 'page' ], 'looks,page,page,regular', 'tokens' ], [ [ 'css' ], 'looks,page,page,regular,css', 'css' ], [ [ 'components', 'section', 'looks' ], 'looks,section', '' ] ].forEach( function( one ) {
 
 		const w = world();
 
@@ -3804,9 +3905,10 @@ const takeOf = function( w, group ) { return partItem( w, group === 'parts' || g
 		w.h.admin['theme-lab'].showCurrent();
 
 		const group = one[1].split(',')[1];
-		const tab = findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf( 'theme-lab-component-'+ group+ '-' ) === 0 && n.getAttribute('aria-selected') === 'true' } ).map( function( n ) { return n.id.slice( ( 'theme-lab-component-'+ group+ '-' ).length ) } ).join();
+		const base = group === 'page' ? 'theme-lab-editor-page-page-regular-' : 'theme-lab-component-'+ group+ '-';
+		const tab = findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf( base ) === 0 && n.getAttribute('aria-selected') === 'true' } ).map( function( n ) { return n.id.slice( base.length ) } ).join();
 
-		check( 'the address #theme-lab/'+ one[0].join('/')+ ' opened while the lab is open lands on #theme-lab/'+ one[1].replace( ',', '/' )+ ( one[2] === '' ? ', the list of its looks with no tab' : ', tab '+ one[2] ), w.h.router.current().parts.join() === one[1] && w.h.admin['theme-lab'].model.state.area === 'looks' && tab === one[2] );
+		check( 'the address #theme-lab/'+ one[0].join('/')+ ' opened while the lab is open lands on #theme-lab/'+ one[1].replace( /,/g, '/' )+ ( one[2] === '' ? ', the list of its looks with no tab' : ', tab '+ one[2] ), w.h.router.current().parts.join() === one[1] && w.h.admin['theme-lab'].model.state.area === 'looks' && tab === one[2] );
 	} );
 }
 

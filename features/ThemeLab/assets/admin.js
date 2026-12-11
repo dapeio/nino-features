@@ -138,15 +138,15 @@
 
 	// --- the address ------------------------------------------------------------------------------------------------
 
-	// The addresses of the areas an earlier lab had, and the place that took them over: the page and the CSS of the theme are the row Page of the area Styles - the CSS with the tab Theme CSS -, a component with its tab is
+	// The addresses of the areas an earlier lab had, and the place that took them over: the page and the CSS of the theme are the editor of the base style of the row Page of the area Styles - the CSS with its tab CSS -, a component with its tab is
 	// the group in the area Styles with that tab. The one place that reads them: a bookmark of the lab is an address, and every reader of an address asks areaOf() or namesArea()
 	const earlier = function( list ) {
 
 		if( list[0] === 'page' )
-			return Object.assign( [ 'looks', 'page' ], { words : undefined } );
+			return Object.assign( [ 'looks', 'page', 'page', 'regular' ], { words : undefined } );
 
 		if( list[0] === 'css' )
-			return Object.assign( [ 'looks', 'page', 'css' ], { words : undefined } );
+			return Object.assign( [ 'looks', 'page', 'page', 'regular', 'css' ], { words : undefined } );
 
 		if( list[0] !== 'components' )
 			return list;
@@ -286,7 +286,7 @@
 		const level = S.view.level;
 		const had = level.dataset.whole === 'true';
 
-		if( WHOLE.indexOf( S.area ) !== -1 || ( S.area === 'looks' && ( CO.group === '' || ( CO.group !== 'page' && CO.edit === null ) ) ) ) {
+		if( WHOLE.indexOf( S.area ) !== -1 || ( S.area === 'looks' && ( CO.group === '' || CO.edit === null ) ) ) {
 
 			S.view.split.show('settings');
 			level.dataset.whole = 'true';
@@ -1746,12 +1746,6 @@
 		} );
 	};
 
-	// The number of own looks a group has in the draft
-	const ownCount = function( group ) {
-
-		return Object.keys( L.draft[group].looks ).reduce( function( count, component ) { return count + Object.keys( L.draft[group].looks[component] ).length }, 0 );
-	};
-
 	// The draft of a group went into the files; its tabs follow
 	const lookDrafted = function( group ) {
 
@@ -2673,6 +2667,17 @@
 		view.tables = Object.create( null );
 		view.waited = isDirty();
 
+		// The page has the one style that is its tokens and its CSS: a table of one row, no button that adds a style and no menu Part
+		if( group === 'page' ) {
+
+			const only = el( 'div', 'theme-lab-tokens theme-lab-looks' );
+
+			only.appendChild( pageBox( view ) );
+			pane.appendChild( only );
+			focusBack( view );
+			return;
+		}
+
 		if( entry === undefined || entry.components.length === 0 ) {
 			pane.appendChild( Nino.adminUi.emptyState( word('component/none') ) );
 			return;
@@ -2684,16 +2689,52 @@
 		entry.components.forEach( function( component ) { list.appendChild( looksBox( group, entry, component, view ) ) } );
 		pane.appendChild( list );
 
-		// A row that was pressed gets the focus back: the table was drawn anew
-		if( view.refocus !== undefined ) {
+		focusBack( view );
+	};
 
-			const back = view.refocus;
+	// A row that was pressed gets the focus back: the table was drawn anew
+	const focusBack = function( view ) {
 
-			delete view.refocus;
+		if( view.refocus === undefined )
+			return;
 
-			if( view.tables[back.component] !== undefined )
-				view.tables[back.component].focusRow( back.look );
-		}
+		const back = view.refocus;
+
+		delete view.refocus;
+
+		if( view.tables[back.component] !== undefined )
+			view.tables[back.component].focusRow( back.look );
+	};
+
+	// The table of the page: its base style, with the button that opens the editor of it
+	const pageBox = function( view ) {
+
+		const box = el( 'div', 'theme-lab-component theme-lab-looks-component' );
+		const mount = el( 'div', 'theme-lab-looks-rows' );
+
+		box.dataset.component = 'page';
+		box.appendChild( mount );
+
+		view.tables.page = Nino.adminUi.table( {
+			mount			: mount,
+			rows			: [ { look : 'regular', text : word('looks/base') } ],
+			rowKey		: 'look',
+			cards			: true,
+			columns		: [ { key : 'look', label : word('looks/col/look'), primary : true, sortable : false, render : lookCell } ],
+			labels		: { empty : word('components/nomatch'), noMatch : word('components/nomatch') },
+			actions		: function( row ) {
+
+				const edit = Nino.adminUi.iconButton( 'pencil', word('looks/edit'), function() { editLook( 'page', PAGE_STYLE, row.look ) }, { small : true, id : 'theme-lab-look-edit-page-page-'+ row.look } );
+
+				edit.setAttribute( 'aria-label', word( 'looks/edit/title', row.look ) );
+
+				return [ edit ];
+			},
+			actionsInline	: 3,
+			onRowClick	: function( row ) { editLook( 'page', PAGE_STYLE, row.look ) },
+		} );
+
+		return box;
 	};
 
 	// The list of the group that is open says once more what waits for the draft: a button that works on the saved theme is off while a draft stands. Called where the draft changes
@@ -3626,6 +3667,9 @@
 	// the hand chose another page since), the level under the area while a group is open, and whether the table is older than the draft
 	const SUBS = [ 'tokens', 'css', 'details' ];
 	const PAGE_SUBS = [ 'tokens', 'css' ];
+
+	// The component of the style of the page: the word is only in the address, the label is the title of its editor
+	const PAGE_STYLE = { component : 'page', get label() { return word('components/page') } };
 	const CO = { lab : null, body : null, list : null, table : null, held : {}, views : Object.create( null ), group : '', edit : null, tab : SUBS[0], before : '', jumped : '', level : null, stale : false, focus : '' };
 
 	// The components of the answer: the groups of the tokens but the page, in the order of the answer, then the groups only the looks or only the parts have - each with the name of the first list that gives one
@@ -3655,15 +3699,6 @@
 	// The css a group has in the draft: the file of the draft where it holds one, else the working theme's
 	const cssOf = function( group ) {
 		return S.files['parts/'+ group+ '/part.css'] ?? P.working[group] ?? '';
-	};
-
-	// What the draft says of a group, as the tabs of its view count it: how many tokens it sets and how many looks of its own it has
-	const standing = function( group ) {
-
-		return {
-			set		: setCount( group ),
-			looks	: L.draft[group] === undefined ? 0 : ownCount( group ),
-		};
 	};
 
 	// The component words a group has: those of its tokens and those of its looks
@@ -3800,9 +3835,6 @@
 		if( view === undefined )
 			return;
 
-		if( view.strip !== null && view.strip !== undefined )
-			view.strip.badge( 'tokens', setCount( group ) > 0 ? setCount( group ) : '' );
-
 		Object.keys( view.editors ?? {} ).forEach( function( key ) {
 
 			const editor = view.editors[key];
@@ -3857,7 +3889,7 @@
 			return CO.views[group];
 
 		const name = componentList().find( function( one ) { return one.group === group } ).name;
-		const view = { group : group, name : name, el : el( 'div', 'theme-lab-component-view' ), list : el( 'div', 'theme-lab-looks-view' ), edit : el( 'div', 'theme-lab-look-editor' ), editors : Object.create( null ), tables : Object.create( null ), strip : null, waited : null, cssHost : undefined };
+		const view = { group : group, name : name, el : el( 'div', 'theme-lab-component-view' ), list : el( 'div', 'theme-lab-looks-view' ), edit : el( 'div', 'theme-lab-look-editor' ), editors : Object.create( null ), tables : Object.create( null ), waited : null, cssHost : undefined };
 
 		view.el.dataset.group = group;
 		view.el.hidden = true;
@@ -3875,6 +3907,10 @@
 
 	// The component of a group by its word, and whether a style of it is one the editor can open: the base style, one of the schema and one the draft has
 	const editable = function( group, component, look ) {
+
+		// The page has the one style, its base style
+		if( group === 'page' )
+			return component === PAGE_STYLE.component && look === 'regular' ? PAGE_STYLE : null;
 
 		const held = componentOf( group, component );
 
@@ -4195,8 +4231,8 @@
 	};
 
 	/**
-	 *	The view of the page: the tokens of the page under their headings and the theme.css of the working theme, each in a tab. It is built with the area, as the fields of the css hold what was typed
-	 *	and the hooks of the draft belong to the screen
+	 *	The view of the page: the list of its styles - the base style alone - and the editor of the base style, whose tabs are the tokens of the page under their headings and the theme.css of the working theme.
+	 *	It is built with the area, as the fields of the css hold what was typed and the hooks of the draft belong to the screen
 	 *
 	 *	@param		{Object}		lab						What the screen gives an area
 	 *
@@ -4204,37 +4240,38 @@
 	 */
 	const pageView = function( lab ) {
 
-		const view = { group : 'page', name : word('components/page'), el : el( 'div', 'theme-lab-component-view' ), panes : Object.create( null ), strip : null };
+		const view = { group : 'page', name : word('components/page'), el : el( 'div', 'theme-lab-component-view' ), list : el( 'div', 'theme-lab-looks-view' ), edit : el( 'div', 'theme-lab-look-editor' ), editors : Object.create( null ), tables : Object.create( null ), waited : null, cssHost : undefined };
 
 		view.el.dataset.group = 'page';
 		view.el.hidden = true;
+		view.edit.hidden = true;
+		view.el.appendChild( view.list );
+		view.el.appendChild( view.edit );
 
-		const items = PAGE_SUBS.map( function( key ) {
+		const editor = { group : 'page', component : PAGE_STYLE.component, look : 'regular', base : true, keys : PAGE_SUBS, owner : baseOwner( 'page' ), el : el( 'div', 'theme-lab-look-editor-one' ), panes : Object.create( null ), strip : null, row : null, had : null };
+
+		editor.el.dataset.component = PAGE_STYLE.component;
+		editor.el.dataset.look = 'regular';
+		editor.el.hidden = true;
+		view.editors[PAGE_STYLE.component+ '.regular'] = editor;
+		view.edit.appendChild( editor.el );
+
+		PAGE_SUBS.forEach( function( key ) {
 
 			const pane = el( 'div', 'theme-lab-sub' );
 
 			pane.dataset.part = key;
-			view.panes[key] = pane;
-			view.el.appendChild( pane );
-
-			return { key : key, label : word( key === 'css' ? 'page/tab/css' : 'component/tab/'+ key ), panel : pane };
+			editor.panes[key] = pane;
+			editor.el.appendChild( pane );
 		} );
 
-		renderPage( view.panes.tokens, lab );
-		renderCss( view.panes.css, lab );
+		renderPage( editor.panes.tokens, lab );
+		renderCss( editor.panes.css, lab );
+		stripOf( editor, PAGE_SUBS[0] );
 
-		const held = standing( 'page' );
-
-		items[0].badge = held.set > 0 ? held.set : undefined;
-
-		view.strip = Nino.adminUi.tabs( items, {
-			id			: 'theme-lab-component-page',
-			label		: word('component/tabs'),
-			active	: PAGE_SUBS[0],
-			onSelect	: function( key ) { CO.tab = key },
-		} );
-
+		CO.views.page = view;
 		CO.body.appendChild( view.el );
+		drawLooks( 'page' );
 
 		return view;
 	};
@@ -4323,9 +4360,8 @@
 				href		: where === null ? undefined : where.href( 'theme-lab', [ 'looks' ] ),
 				onClick	: leave( function() { closeComponent( { focus : true } ) } ),
 			},
-			// The page has its tabs, a group its menu Part
+			// A group has its menu Part, the page none
 			icons	: group === 'page' ? undefined : [ partMenu( group ) ],
-			strip	: group === 'page' ? view.strip : undefined,
 			focus	: options.focus === true,
 		} );
 	};
@@ -4337,7 +4373,7 @@
 	 *	@param		{string}		group						The key of a group of the answer, or 'page'
 	 *	@param		{string}		tab
 	 *	@param		{Object}		options					{ initial, focus } - initial where the screen is being drawn (the preview is loaded at its end), focus where the hand opened it
-	 *	@param		{Object|null}	[target]				{ component, look } of the style whose editor is open; none for the list of the styles. The page has no editor of a style
+	 *	@param		{Object|null}	[target]				{ component, look } of the style whose editor is open; none for the list of the styles. The page has the one editor of its base style
 	 *
 	 *	@return		{void}
 	 */
@@ -4363,10 +4399,7 @@
 
 		CO.edit = target;
 
-		if( group === 'page' ) {
-			CO.tab = tab;
-			view.strip.select( tab );
-		} else if( target === null ) {
+		if( target === null ) {
 
 			view.edit.hidden = true;
 			view.list.hidden = false;
@@ -4391,11 +4424,14 @@
 
 				Object.keys( view.editors ).forEach( function( key ) { view.editors[key].el.hidden = view.editors[key] !== editor } );
 
-				if( editor.base === true )
+				// The css of the page is its own field, and the preview keeps the page it shows
+				if( editor.base === true && group !== 'page' )
 					mountCss( editor );
 
 				editor.strip.select( shown );
-				showLook( group, target.component, target.look );
+
+				if( group !== 'page' )
+					showLook( group, target.component, target.look );
 			} else
 				editor.strip.select( shown );
 		}
@@ -4507,7 +4543,7 @@
 			router().set( 'theme-lab', placed( 'looks', [] ) );
 	};
 
-	// What an address says of the area: no group is the table, the page or a group of the answer is open. The page has the tab the address names after it (the address of an earlier lab: the screen writes none);
+	// What an address says of the area: no group is the table, the page or a group of the answer is open. The page is a group like the others, with the one style that is its base style (its component word is page);
 	// a group is the list of its styles - or, where the address goes on to a component, a style and a tab, the editor of that style. The address of an earlier lab that names a tab of a group (the group
 	// was a view of four tabs) is the list of its styles as well
 	const showComponent = function( rest, options ) {
@@ -4519,16 +4555,8 @@
 			return;
 		}
 
-		if( group === 'page' ) {
-
-			const named = rest.length === 2 && PAGE_SUBS.indexOf( rest[1] ) !== -1 ? rest[1] : '';
-
-			openComponent( group, named !== '' ? named : ( CO.group === group && PAGE_SUBS.indexOf( CO.tab ) !== -1 ? CO.tab : PAGE_SUBS[0] ), options ?? {} );
-			return;
-		}
-
 		if( rest.length >= 3 && editable( group, rest[1], rest[2] ) !== null ) {
-			openLook( group, rest[1], rest[2], options ?? {}, SUBS.indexOf( rest[3] ) !== -1 ? rest[3] : SUBS[0] );
+			openLook( group, rest[1], rest[2], options ?? {}, ( group === 'page' ? PAGE_SUBS : SUBS ).indexOf( rest[3] ) !== -1 ? rest[3] : SUBS[0] );
 			return;
 		}
 
