@@ -215,8 +215,8 @@
 			],
 			actions	: function( row ) {
 
-				const edit = Nino.adminUi.button( w('label/edit'), function() { go( row.key, 'fields' ) }, { small : true } );
-				const drop = Nino.adminUi.button( t('/_admin/common/label/delete'), function() { removeForm( row, drop ) }, { small : true, kind : 'danger' } );
+				const edit = Nino.adminUi.iconButton( 'pencil', w('label/edit'), function() { go( row.key, 'fields' ) }, { small : true } );
+				const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { removeForm( row, drop ) }, { small : true, danger : true } );
 
 				// The form the kernel falls back to is no definition yet: there is nothing to delete
 				return S.isDefault === true ? [ edit ] : [ edit, drop ];

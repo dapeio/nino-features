@@ -161,6 +161,11 @@ function world( shellMode ) {
 }
 
 const buttons = function( root ) { return findAll( root, function( node ) { return node.tagName === 'BUTTON' } ) };
+// The svg of a button against the one Nino.adminUi.icon() draws for the name
+const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
+const drawn = function( ui, button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( ui.icon( icon ) ) };
+// Delete is the last button of a card, since the cards of the kernel keep the order they are given
+const lastIsDelete = function( one ) { return buttons( one )[buttons( one ).length - 1].getAttribute('aria-label') === 'Delete' };
 const text = function( root ) { return findAll( root, function( node ) { return true } ).map( function( node ) { return node.textContent } ).join('\n') };
 const named = function( root, label ) { return buttons( root ).filter( function( button ) { return button.textContent.trim() === label || button.getAttribute('aria-label') === label } ) };
 const ticks = function( root ) { return findAll( root, function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' } ) };
@@ -197,6 +202,10 @@ const neutrals = function( root ) { return findAll( root, function( node ) { ret
 	check( 'the badges are the working mark and the origin and no more, so that they are read whole beside the name', JSON.stringify( badgesOf( nino ) ) === JSON.stringify( [ T('working'), T('origin/shipped') ] ) && JSON.stringify( badgesOf( mine ) ) === JSON.stringify( [ T('origin/own') ] ) );
 	check( 'the working theme says so and has no button; an installed theme has one, Activate; a theme of the own themes has three at most - Activate, Download and Delete', text( nino ).indexOf( T('working') ) !== -1 && buttons( nino ).length === 0 && buttons( catalogue ).length === 1 && named( catalogue, T('activate') ).length === 1
 		&& buttons( mine ).length === 3 && buttons( bare ).length === 3 && named( mine, T('download') ).length === 1 && named( mine, 'Delete' ).length === 1 && named( catalogue, T('download') ).length === 0 && named( catalogue, 'Delete' ).length === 0 );
+	check( 'Delete of a card is an icon button with its name - the trash icon, no text, the name as aria-label and title, red, last - and Activate and Download stay words', [ mine, bare ].every( function( one ) {
+		return lastIsDelete( one ) && named( one, 'Delete' ).length === 1 && named( one, 'Delete' ).every( function( button ) { return drawn( w.h.ui, button, 'trash-2' ) && button.textContent === '' && button.title === 'Delete' && String( button.className ).indexOf('nino-admin-btn-icon') !== -1 && String( button.className ).indexOf('nino-admin-btn-danger') !== -1 } )
+			&& named( one, T('activate') )[0].textContent === T('activate') && named( one, T('download') )[0].textContent === T('download');
+	} ) );
 	check( 'no card is the working one but that', [ catalogue, mine, bare ].every( function( one ) { return text( one ).indexOf( T('working') ) === -1 } ) );
 
 	// The pictures: only one card has one; it is asked for, and until it has come the card is the name on a neutral surface
@@ -724,6 +733,9 @@ const linesOf = function( node ) { return findAll( node, function( inner ) { ret
 	check( 'with it the button is above the list, beside the choice of a file', named( w.mount, N('button') ).length === 1 && N('button') === 'From the catalogue' && own.de['/_admin/theme-catalogue/net/button'] === 'Aus dem Katalog' );
 	check( 'an installed theme has Delete beside Activate, the working one of them has neither, a theme of the own themes has its three and the delivered one none', buttons( card( w, 'cat' ) ).length === 2 && named( card( w, 'cat' ), 'Delete' ).length === 1 && named( card( w, 'cat' ), T('activate') ).length === 1
 		&& buttons( card( w, 'busy' ) ).length === 0 && buttons( card( w, 'mine' ) ).length === 3 && buttons( card( w, 'nino' ) ).length === 0 );
+	check( 'Delete of an installed theme is the trash icon, red, named, without text and the last button of its card, after Activate as a word', buttons( card( w, 'cat' ) ).length === 2 && lastIsDelete( card( w, 'cat' ) ) && named( card( w, 'cat' ), 'Delete' ).every( function( button ) {
+		return drawn( w.h.ui, button, 'trash-2' ) && button.textContent === '' && button.title === 'Delete' && String( button.className ).indexOf('nino-admin-btn-icon') !== -1 && String( button.className ).indexOf('nino-admin-btn-danger') !== -1;
+	} ) && named( card( w, 'cat' ), T('activate') )[0].textContent === T('activate') );
 }
 
 {

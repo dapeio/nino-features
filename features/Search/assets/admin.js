@@ -301,7 +301,7 @@
 			],
 			actions	: function( row ) {
 
-				const edit = Nino.adminUi.button( t('/_admin/search/label/edit'), function() { go( partsOf( 'types', slugOf( row.type ) ) ) }, { small : true } );
+				const edit = Nino.adminUi.iconButton( 'pencil', t('/_admin/search/label/edit'), function() { go( partsOf( 'types', slugOf( row.type ) ) ) }, { small : true } );
 
 				return [ edit ];
 			},

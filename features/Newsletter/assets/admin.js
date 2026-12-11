@@ -203,7 +203,7 @@
 			],
 			actions	: function( row ) {
 
-				const drop = Nino.adminUi.button( t('/_admin/common/label/delete'), function() { remove( entries, row.email, drop ) }, { small : true, kind : 'danger' } );
+				const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { remove( entries, row.email, drop ) }, { small : true, danger : true } );
 
 				return [ drop ];
 			},

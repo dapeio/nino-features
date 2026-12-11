@@ -191,7 +191,7 @@ function world( options ) {
 		byClass : function( from, cls ) { return findAll( from, function( node ) { return String( node.className ).split(/\s+/).indexOf( cls ) !== -1 } ) },
 		byTag : function( from, tag ) { return findAll( from, function( node ) { return node.tagName === tag.toUpperCase() } ) },
 		text : function( node ) { return node === undefined || node === null ? '' : node.textContent + node.children.map( w.text ).join('') },
-		button : function( from, label ) { return findAll( from, function( node ) { return node.tagName === 'BUTTON' && w.text( node ).trim() === label } )[0] },
+		button : function( from, label ) { return findAll( from, function( node ) { return node.tagName === 'BUTTON' && ( w.text( node ).trim() === label || node.getAttribute('aria-label') === label ) } )[0] },
 		said : function() { return w.text( h.doc.getElementById('design-fonts-say') ) },
 
 		/** The select of the font of a role in the panel, by the id the panel gives it */
@@ -289,6 +289,18 @@ function world( options ) {
 		&& reason !== undefined && full.text( reason ) === W('installed/used-note') && blocked.attributes['aria-describedby'] === reason.id && blocked.parentNode === reason.parentNode.parentNode );
 	check( 'B. a family the brand does not use says so and can be deleted', full.text( full.doc.getElementById('design-fonts-used-inter-var') ) === W('installed/unused') && full.button( card('inter-var'), W('installed/remove') ).disabled === false );
 
+	const dropButton = full.button( card('inter-var'), W('installed/remove') );
+
+	const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
+	const trash = full.byTag( dropButton, 'svg' )[0];
+	const ofCard = function( slug ) { return full.byTag( card( slug ), 'button' ) };
+
+	check( 'B. Delete of a family draws the trash icon and is the last button of its card, after the licence; where the brand uses the family it still comes after the licence, and its (?) follows it',
+		trash !== undefined && dump( trash ) === dump( full.Nino.adminUi.icon('trash-2') ) && ofCard('inter-var')[ofCard('inter-var').length - 1] === dropButton
+		&& ofCard('open-sans').indexOf( blocked ) > ofCard('open-sans').indexOf( full.button( card('open-sans'), W('installed/license-show') ) ) && ofCard('open-sans')[ofCard('open-sans').length - 1] !== blocked );
+	check( 'B. Delete of a family is an icon button with its name - no text, the name as aria-label, red - and the licence stays a word', dropButton.textContent === '' && dropButton.getAttribute('aria-label') === W('installed/remove') && dropButton.title === W('installed/remove') && String( dropButton.className ).indexOf('nino-admin-btn-icon') !== -1
+		&& String( dropButton.className ).indexOf('nino-admin-btn-danger') !== -1 && full.button( card('inter-var'), W('installed/license-show') ) !== undefined );
+
 	const source = full.byTag( card('open-sans'), 'a' )[0];
 
 	check( 'B. the source of a family is a link that opens apart from the workbench and tells the other side nothing; a family without one has no link', source.href === 'https://github.com/example/open-sans' && source.target === '_blank' && source.rel === 'noopener noreferrer' && full.byTag( card('by-hand'), 'a' ).length === 0 );
@@ -303,9 +315,10 @@ function world( options ) {
 	// what stays in view is a case: an error, a count, a state
 	const explaining = function( w, sentences ) {
 
-		// Every element of the tab whose text is one of the sentences is the sentence behind a (?), and no paragraph, hint or notice says it open
+		// Every element of the tab whose text is one of the sentences is the sentence behind a (?), and no paragraph, hint or notice says it open.
+		// An element that holds nothing else but such an element - the span round an icon button and its (?) - says the same text and is not counted
 		return sentences.every( function( sentence ) {
-			const found = findAll( w.box(), function( node ) { return node.tagName !== undefined && w.text( node ) === sentence } );
+			const found = findAll( w.box(), function( node ) { return node.tagName !== undefined && w.text( node ) === sentence && node.children.every( function( child ) { return w.text( child ) !== sentence } ) } );
 			return found.length > 0 && found.every( function( node ) { return [ 'nino-admin-help', 'nino-admin-help-text' ].indexOf( String( node.className ) ) !== -1 } );
 		} );
 	};

@@ -217,13 +217,13 @@
 				actions	: function( row ) {
 
 					const open = Nino.adminUi.button( t('/_admin/gallery/label/open'), function() { go( [ row.key ] ) }, { small : true } );
-					const drop = Nino.adminUi.button( t('/_admin/common/label/delete'), function() {
+					const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() {
 
 						removeAlbum( albumOf( row.key ), drop, function( keys ) {
 							drawList();
 							focusAround( mount, keys, row.key );
 						} );
-					}, { small : true, kind : 'danger' } );
+					}, { small : true, danger : true } );
 
 					return [ open, drop ];
 				},
@@ -357,8 +357,8 @@
 				picture.alt = name;
 				picture.loading = 'lazy';
 
-				const edit = Nino.adminUi.button( t('/_admin/gallery/label/edit'), function() { editImage( album, image ) }, { small : true } );
-				const drop = Nino.adminUi.button( t('/_admin/common/label/delete'), function() { removeImage( album, image, drop ) }, { small : true, kind : 'danger' } );
+				const edit = Nino.adminUi.iconButton( 'pencil', t('/_admin/gallery/label/edit'), function() { editImage( album, image ) }, { small : true } );
+				const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { removeImage( album, image, drop ) }, { small : true, danger : true } );
 
 				return { key : image.id, title : name, picture : picture, badges : [ String( index + 1 ) ], actions : [ edit, drop ] };
 			} ), { label : t('/_admin/gallery/label/images') } ) );

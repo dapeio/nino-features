@@ -152,11 +152,11 @@ function panel( options ) {
 	const found = function( rootEl, predicate ) { return findAll( rootEl, predicate )[0] || null };
 
 	return {
-		codec : codec, said : said, list : list, type : type, calls : calls, panel : Nino.admin.search, router : router, followers : followers, workLocale : Nino.admin.workLocale,
+		ui : Nino.adminUi, codec : codec, said : said, list : list, type : type, calls : calls, panel : Nino.admin.search, router : router, followers : followers, workLocale : Nino.admin.workLocale,
 		hidden : function( el ) { return el.classList.contains('admin-hidden') },
 		tabs : function() { return withClass( list, 'nino-admin-tab' ) },
 		asked : function( action ) { return calls.filter( function( call ) { return call.action === action } ) },
-		button : function( rootEl, words ) { return found( rootEl, function( el ) { return el.tagName === 'BUTTON' && el.textContent === words } ) },
+		button : function( rootEl, words ) { return found( rootEl, function( el ) { return el.tagName === 'BUTTON' && ( el.textContent === words || el.getAttribute('aria-label') === words ) } ) },
 		// The tab a row is looked for in: the index and the types both list every type
 		pane : function( id ) { return found( list, function( el ) { return el.id === id } ) },
 		row : function( uri, pane ) { return found( pane || list, function( el ) { return el.tagName === 'TR' && el.dataset.row === uri } ) },
@@ -202,6 +202,11 @@ check( 'a row says the state of its index as the workbench\'s badge: current is 
 check( 'Rebuild stands only at the row where there is something to rebuild, as a small button; every other index is rebuilt with the one of the bar',
 	open.button( open.row( '/old', open.pane('search-index') ), WORDS['/_admin/search/label/rebuild'] ) !== null && open.button( open.row( '/old', open.pane('search-index') ), WORDS['/_admin/search/label/rebuild'] ).classList.contains('nino-admin-btn--small') === true
 	&& open.button( open.row( '/products', open.pane('search-index') ), WORDS['/_admin/search/label/rebuild'] ) === null );
+
+const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
+const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( open.ui.icon( icon ) ) };
+const editOf = open.button( open.row( '/products', open.pane('search-types') ), WORDS['/_admin/search/label/edit'] );
+check( 'Edit of a type is an icon button with its name: no text, the name as aria-label and title', editOf !== null && drawn( editOf, 'pencil' ) && editOf.textContent === '' && editOf.title === WORDS['/_admin/search/label/edit'] && editOf.classList.contains('nino-admin-btn-icon') === true );
 
 fire( open.button( open.list, WORDS['/_admin/search/label/rebuild-all'] ), 'click' );
 check( 'Rebuild all asks for every index, and the list is asked for again after it', open.asked('search/createindex').length === 1 && JSON.stringify( open.asked('search/createindex')[0].data ) === '{}' && open.asked('search/list').length === 2 );

@@ -8,6 +8,7 @@
  *											C. an address the panel does not know - an album that is not there, a word it has not, a key written as a word - is the albums
  *											D. saving the name and the sizes of an album says "Saved." once
  *											E. an address that moves inside the album that is open keeps what was typed and asks nothing; one that leaves the album asks first
+ *											F. the standard actions of a row and of a card are icon buttons that carry their name: Delete of an album, Edit and Delete of a picture
  *
  *											The helpers - check(), done(), findAll(), fire(), element(), documentOf(), load() and shellRouter() - are those of tests/harness.js
  *											of the checkout, three levels up or the one NINO_ROOT names. gallery-smoke.php runs this where node is on the path.
@@ -214,6 +215,37 @@ const open = function( w ) { return findAll( w.view, function( node ) { return S
 	answer( w, JSON.parse( JSON.stringify( LIST ) ) );
 
 	check( 'E. and where the answer lets it go the albums are shown', hidden( w.list ) === false && w.state.hash === '#gallery' );
+}
+
+// --- F. the standard actions are icon buttons ---------------------------------------------------------------------------------------
+
+{
+	const w = world();
+	const buttons = function( root ) { return findAll( root, function( node ) { return node.tagName === 'BUTTON' } ) };
+	const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
+	const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( w.Nino.adminUi.icon( icon ) ) };
+	// An icon button draws the icon, has no text, says its name as aria-label and title, and is the red one where it takes something away
+	const iconOf = function( root, name, danger, icon ) {
+		return buttons( root ).filter( function( node ) {
+			return node.getAttribute('aria-label') === name && node.title === name && node.textContent === '' && String( node.className ).indexOf('nino-admin-btn-icon') !== -1 && String( node.className ).indexOf('nino-admin-btn-danger') !== -1 === danger && drawn( node, icon );
+		} );
+	};
+
+	w.at('#gallery');
+	check( 'F. a row of the albums has Open as a word and Delete as an icon button with its name', iconOf( w.list, workbench['/_admin/common/label/delete'], true, 'trash-2' ).length === 3
+		&& buttons( w.list ).filter( function( node ) { return node.textContent === words['/_admin/gallery/label/open'] } ).length === 3 );
+
+	// The album the server answers holds two pictures for as long as the album is opened
+	LIST.albums[0].images = [ { id : 'a1', caption : {}, alt : {}, thumbUrl : '/a1.jpg' }, { id : 'a2', caption : {}, alt : {}, thumbUrl : '/a2.jpg' } ];
+	w.at('#gallery/gallery/summer');
+	LIST.albums[0].images = [];
+
+	const cards = findAll( w.view, function( node ) { return node.tagName === 'ARTICLE' } );
+
+	check( 'F. a card of a picture has Edit and Delete as icon buttons, Delete last and red', cards.length === 2 && cards.every( function( card ) {
+		const own = buttons( card );
+		return own.length === 2 && iconOf( card, words['/_admin/gallery/label/edit'], false, 'pencil' ).length === 1 && iconOf( card, workbench['/_admin/common/label/delete'], true, 'trash-2' ).length === 1 && own[1].getAttribute('aria-label') === workbench['/_admin/common/label/delete'];
+	} ) );
 }
 
 done();

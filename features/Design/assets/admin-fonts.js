@@ -391,7 +391,7 @@
 
 		if( font.made === true ) {
 
-			const remove = Nino.adminUi.button( word('installed/remove'), function() { removeFont( font, remove ) }, { small : true, kind : 'danger', disabled : used } );
+			const remove = Nino.adminUi.iconButton( 'trash-2', word('installed/remove'), function() { removeFont( font, remove ) }, { small : true, danger : true, disabled : used } );
 
 			// A button that cannot be pressed says why behind a (?) beside it and as its title; the sentence describes the button for a screen reader
 			if( used === true ) {

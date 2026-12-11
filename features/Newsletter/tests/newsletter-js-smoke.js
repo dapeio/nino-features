@@ -86,7 +86,7 @@ function world( list ) {
 	load( relative, context );
 
 	const w = {
-		list : mount, requests : requests, toasts : toasts, questions : questions, exported : exported, copied : copied, state : state, doc : doc, panel : Nino.admin.newsletter,
+		list : mount, requests : requests, toasts : toasts, questions : questions, exported : exported, copied : copied, state : state, doc : doc, panel : Nino.admin.newsletter, ui : Nino.adminUi,
 		answer : function( status, body ) {
 			const request = requests.shift();
 			request.callback( { status : status, responseJSON : body } );
@@ -103,7 +103,7 @@ function world( list ) {
 
 const text = function( root ) { return findAll( root, function() { return true } ).map( function( node ) { return node.textContent } ).join('\n') };
 const buttons = function( root ) { return findAll( root, function( node ) { return node.tagName === 'BUTTON' } ) };
-const named = function( root, name ) { return buttons( root ).filter( function( button ) { return button.textContent === name } ) };
+const named = function( root, name ) { return buttons( root ).filter( function( button ) { return button.textContent === name || button.getAttribute('aria-label') === name } ) };
 const rowsOf = function( root ) { return findAll( root, function( node ) { return node.tagName === 'TR' && node.dataset.row !== undefined } ) };
 const settle = function() { return new Promise( function( resolve ) { setImmediate( resolve ) } ) };
 
@@ -126,6 +126,11 @@ const settle = function() { return new Promise( function( resolve ) { setImmedia
 			return badges.length === 3 && badges[0].textContent === '● '+ W('status/pending') && badges[0].dataset.state === 'warn' && badges[1].textContent === '✓ '+ W('status/subscribed') && badges[1].dataset.state === 'ok';
 		} )() );
 		check( 'A. a row is no target that opens something: no row listens for a click, and the delete of each row is a button of its own', rows.every( function( row ) { return ( row.listeners.click ?? [] ).length === 0 } ) && named( w.list, words['/_admin/common/label/delete'] ).length === 3 );
+		const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
+		const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( w.ui.icon( icon ) ) };
+		check( 'A. Delete of a row is an icon button with its name: no text, the name as aria-label and title, the red one', named( w.list, words['/_admin/common/label/delete'] ).every( function( button ) {
+			return drawn( button, 'trash-2' ) && button.textContent === '' && button.title === words['/_admin/common/label/delete'] && String( button.className ).indexOf('nino-admin-btn-icon') !== -1 && String( button.className ).indexOf('nino-admin-btn-danger') !== -1;
+		} ) );
 		check( 'A. the list has its search, the bar of the list with the two buttons, and the page a subscriber asks for a link at', findAll( w.list, function( node ) { return node.tagName === 'INPUT' && node.type === 'search' } ).length >= 1
 			&& named( w.list, W('label/copy-bcc') ).length === 1 && named( w.list, W('label/export') ).length === 1 && text( w.list ).indexOf( LIST.unsubscribeUrl ) !== -1 );
 	}

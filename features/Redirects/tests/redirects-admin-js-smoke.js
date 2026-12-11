@@ -6,6 +6,7 @@
  *											A. the tabs and the probe are words: @missing and @probe, written as they are, and the rules are the screen as it starts
  *											B. what the panel writes into the address is read back by the router as the same screen and the same parts
  *											C. an address the panel does not know - a key where a word stands, a word it has not - is the rules
+ *											D. the standard actions of a row of the rules and of the addresses nothing answered are icon buttons that carry their name
  *
  *											The helpers - check(), done(), findAll(), fire(), element(), documentOf(), load() and shellRouter() - are those of tests/harness.js
  *											of the checkout, three levels up or the one NINO_ROOT names. redirects-smoke.php runs this where node is on the path.
@@ -138,6 +139,36 @@ const open = function( w ) { return findAll( w.list, function( node ) { return S
 		w.at( pair[0] );
 		check( 'C. '+ pair[0]+ ' ('+ pair[1]+ ') is no tab of the panel: the rules stand and the address is written over by the one of the rules', open( w ) === words['/_admin/redirects/tab/rules'] && w.state.hash === '#redirects' && hidden( w.probe ) === true );
 	} );
+}
+
+// --- D. the standard actions of a row -----------------------------------------------------------------------------------------------
+
+{
+	const w = world();
+
+	w.at( '#redirects', { rules : [ { from : '/a', to : '/b', status : 301, subtree : false, hits : 0, last : '' } ] } );
+
+	const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
+	const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( w.Nino.adminUi.icon( icon ) ) };
+	const iconOf = function( row, name, icon ) {
+		return findAll( row, function( node ) {
+			return node.tagName === 'BUTTON' && drawn( node, icon ) && node.getAttribute('aria-label') === name && node.title === name && node.textContent === '' && String( node.className ).indexOf('nino-admin-btn-icon') !== -1;
+		} );
+	};
+	const rowOf = function( uri ) { return findAll( w.list, function( node ) { return node.tagName === 'TR' && node.dataset.row === uri } )[0] };
+	const buttonsOf = function( row ) { return findAll( row, function( node ) { return node.tagName === 'BUTTON' } ) };
+
+	const rule = rowOf('/a');
+	const ruleButtons = buttonsOf( rule );
+
+	check( 'D. a rule has Edit and Delete as icon buttons with their name, Delete red and last', ruleButtons.length === 2 && iconOf( rule, words['/_admin/redirects/label/edit'], 'pencil' ).length === 1 && iconOf( rule, workbench['/_admin/common/label/delete'], 'trash-2' ).length === 1
+		&& ruleButtons[1] === iconOf( rule, workbench['/_admin/common/label/delete'], 'trash-2' )[0] && String( ruleButtons[1].className ).indexOf('nino-admin-btn-danger') !== -1 );
+
+	const miss = rowOf('/old');
+	const missButtons = buttonsOf( miss );
+
+	check( 'D. an address nothing answered keeps its word button to make a rule, and Remove is an icon button with its name, red and last', missButtons.length === 2 && missButtons[0].textContent === words['/_admin/redirects/label/make']
+		&& iconOf( miss, workbench['/_admin/common/label/remove'], 'trash-2' ).length === 1 && missButtons[1] === iconOf( miss, workbench['/_admin/common/label/remove'], 'trash-2' )[0] && String( missButtons[1].className ).indexOf('nino-admin-btn-danger') !== -1 );
 }
 
 done();

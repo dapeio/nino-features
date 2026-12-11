@@ -2,7 +2,7 @@
  *	Nino features
  *	forms-js-smoke.js	What the script of the panel does over the kernel's stand-in of a page and the real Nino.adminUi, a few pins:
  *
- *											A. the directory: a row for each form, a name is text and never markup, New is an address
+ *											A. the directory: a row for each form, a name is text and never markup, New is an address, Edit and Delete of a row are icon buttons
  *											B. a form: the three tabs, one main button, a row for each field with the cluster that moves and removes it
  *											C. an order and a removal are the draft's, and what is saved is the draft in that order, with the words of each language
  *											D. unsaved input: the form is dirty as soon as a control or a row changed, and not before
@@ -157,6 +157,15 @@ const named = function( root, name ) { return buttons( root ).filter( function( 
 
 	check( 'A. the directory has a row for each form, by its key', rows.map( function( row ) { return row.dataset.row } ).join() === 'contact,evil' );
 	check( 'A. a name is text and never markup: nothing of the name that spells an element is one', findAll( w.list, function( node ) { return node.tagName === 'IMG' } ).length === 0 && text( w.list ).indexOf( '<img src=x onerror=alert(1)>' ) !== -1 );
+
+	const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
+	const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( w.Nino.adminUi.icon( icon ) ) };
+	const iconNamed = function( root, name, icon ) { return named( root, name ).filter( function( button ) { return drawn( button, icon ) && button.textContent === '' && button.title === name && String( button.className ).indexOf('nino-admin-btn-icon') !== -1 } ) };
+
+	check( 'A. Edit and Delete of a row are icon buttons that carry their name, Delete is red and stands last', rows.every( function( row ) {
+		const own = buttons( row );
+		return iconNamed( row, W('label/edit'), 'pencil' ).length === 1 && iconNamed( row, Nino_text( 'delete' ), 'trash-2' ).length === 1 && String( iconNamed( row, Nino_text( 'delete' ), 'trash-2' )[0].className ).indexOf('nino-admin-btn-danger') !== -1 && own[own.length - 1].getAttribute('aria-label') === Nino_text( 'delete' );
+	} ) );
 
 	named( w.list, W('label/new') )[0].click();
 

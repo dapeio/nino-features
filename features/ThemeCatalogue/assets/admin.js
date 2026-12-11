@@ -671,11 +671,11 @@
 				actions.push( Nino.adminUi.button( t('/_admin/theme-catalogue/download'), function() { download( theme, panel ) }, { kind : 'secondary', small : true } ) );
 
 			if( theme.kind === 'own' && theme.working === false )
-				actions.push( Nino.adminUi.button( t('/_admin/common/label/delete'), function() { remove( theme, panel ) }, { kind : 'danger', small : true } ) );
+				actions.push( Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { remove( theme, panel ) }, { danger : true, small : true } ) );
 
 			// An installed theme is taken away by the right that places packages, which the list says the account has; the working theme has no Delete
 			if( theme.kind === 'installed' && theme.working === false && data.catalogue === true )
-				actions.push( Nino.adminUi.button( t('/_admin/common/label/delete'), function() { removeInstalled( theme, panel ) }, { kind : 'danger', small : true } ) );
+				actions.push( Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { removeInstalled( theme, panel ) }, { danger : true, small : true } ) );
 
 			if( known !== undefined )
 				place( holder, known );

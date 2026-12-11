@@ -283,8 +283,8 @@
 				],
 				actions	: function( row ) {
 
-					const edit = Nino.adminUi.button( t('/_admin/redirects/label/edit'), function() { openRule( ruleOf( row ), edit ) }, { small : true } );
-					const drop = Nino.adminUi.button( t('/_admin/common/label/delete'), function() { removeRule( row, drop ) }, { small : true, kind : 'danger' } );
+					const edit = Nino.adminUi.iconButton( 'pencil', t('/_admin/redirects/label/edit'), function() { openRule( ruleOf( row ), edit ) }, { small : true } );
+					const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { removeRule( row, drop ) }, { small : true, danger : true } );
 
 					return [ edit, drop ];
 				},
@@ -373,7 +373,7 @@
 						openRule( { from : row.path, to : '', status : 301, subtree : false, was : '' }, make );
 					}, { small : true } );
 
-					const drop = Nino.adminUi.button( t('/_admin/common/label/remove'), function() {
+					const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/remove'), function() {
 
 						Nino.admin.redirects.call( 'forget', { path : row.path }, function( status, response ) {
 
@@ -387,7 +387,7 @@
 							focusAround( dc.getElementById('redirects-missing'), keys, row.path );
 							Nino.adminUi.say( t('/_admin/redirects/msg/removed') );
 						} );
-					}, { small : true } );
+					}, { small : true, danger : true } );
 
 					return [ make, drop ];
 				},

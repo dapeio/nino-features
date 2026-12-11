@@ -9,6 +9,7 @@
  *											D. saving a menu says "Saved." once
  *											E. an address that moves inside the menu that is open keeps the working copy and asks nothing; one that leaves the menu asks first
  *											F. the table has the notice above it where the server says no header draws a menu of the panel, and none where it does not
+ *											G. Edit and Delete of a row of the table are icon buttons that carry their name
  *
  *											The helpers - check(), done(), findAll(), fire(), element(), documentOf(), load() and shellRouter() - are those of tests/harness.js
  *											of the checkout, three levels up or the one NINO_ROOT names. menu-smoke.php runs this where node is on the path.
@@ -244,6 +245,29 @@ const shown = function( w, id ) { return findAll( w.page, function( node ) { ret
 
 	check( 'F. where no header draws a menu of the panel the table has one notice, in the words of the panel, above it', one.length === 1 && words['/_admin/menu/hint/unshown'] !== undefined && one[0].textContent === words['/_admin/menu/hint/unshown'] && one[0].parentNode.children[0] === one[0] && shown( shownOne, 'menu-list' ) === true );
 	check( 'F. where a header draws one there is no notice', notices( quiet ).length === 0 && shown( quiet, 'menu-list' ) === true );
+}
+
+// --- G. the standard actions of a row ------------------------------------------------------------------------------------------------
+
+{
+	const w = world();
+
+	w.at('#menu');
+
+	const rows = findAll( w.page, function( node ) { return node.tagName === 'TR' && node.dataset.row !== undefined } );
+	const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
+	const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( w.Nino.adminUi.icon( icon ) ) };
+	const iconOf = function( row, name, icon ) {
+		return findAll( row, function( node ) {
+			return node.tagName === 'BUTTON' && drawn( node, icon ) && node.getAttribute('aria-label') === name && node.title === name && node.textContent === '' && String( node.className ).indexOf('nino-admin-btn-icon') !== -1;
+		} );
+	};
+
+	check( 'G. every row of the table has Edit and Delete as icon buttons with their name, Delete red and last', rows.length > 0 && rows.every( function( row ) {
+		const own = findAll( row, function( node ) { return node.tagName === 'BUTTON' } );
+		const drop = iconOf( row, workbench['/_admin/common/label/delete'], 'trash-2' );
+		return own.length === 2 && iconOf( row, words['/_admin/menu/label/edit'], 'pencil' ).length === 1 && drop.length === 1 && own[1] === drop[0] && String( drop[0].className ).indexOf('nino-admin-btn-danger') !== -1;
+	} ) );
 }
 
 done();

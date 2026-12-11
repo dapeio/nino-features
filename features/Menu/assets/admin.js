@@ -391,8 +391,8 @@
 			],
 			actions	: function( row ) {
 
-				const edit = Nino.adminUi.button( w('label/edit'), function() { go( [ row.key ] ) }, { small : true } );
-				const drop = Nino.adminUi.button( t('/_admin/common/label/delete'), function() { removeMenu( row.key, drop ) }, { small : true, kind : 'danger' } );
+				const edit = Nino.adminUi.iconButton( 'pencil', w('label/edit'), function() { go( [ row.key ] ) }, { small : true } );
+				const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { removeMenu( row.key, drop ) }, { small : true, danger : true } );
 
 				return [ edit, drop ];
 			},

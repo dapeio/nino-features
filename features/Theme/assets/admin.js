@@ -559,7 +559,7 @@
 					actions.push( Nino.adminUi.button( t('/_admin/theme/state/keep'), function() { keep( state, panel, holder ) }, { kind : 'secondary', small : true } ) );
 			}
 
-			actions.push( Nino.adminUi.button( t('/_admin/common/label/delete'), function() { remove( state, data, panel, holder ) }, { kind : 'danger', small : true } ) );
+			actions.push( Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { remove( state, data, panel, holder ) }, { danger : true, small : true } ) );
 
 			return {
 				key			: state.id,
