@@ -42,9 +42,9 @@ namespace Nino\Modules {
 	 *										Builder, renamed and taken away through Theme alone; the sheet of the editor is Sheet's, and the page that draws a block alone is the lab's own (alone()), a draft of the kind
 	 *										BLOCK. The looks that the blocks of the working theme name count for the finder of the looks: a look that such a block names is named, and taking it away is a hard change.
 	 *
-	 *										Beside the table the area has a second view, the Block pool (BlockPool, at #theme-lab/blocks/@pool): the blocks of every source there is to take from - the pool of the project and each theme - in one
-	 *										list (theme-lab/pool-list), each as a live tile whose picture is the page of the website with the block alone on it (theme-lab/pool-tile, a draft of the kind TILE, drawn in the stylesheet of
-	 *										the working theme without the scripts of the site) and taken into the working theme with a click (theme-lab/pool-take: Theme::take() for a theme, Theme::takeFolder() for the pool).
+	 *										The area has a window over it, the Block pool (BlockPool), which the button Import of the bar opens and which has no address of its own: the blocks of every source there is to import from - the pool of the project and each theme - in one
+	 *										list (theme-lab/pool-list), each form as a live tile whose picture is the page of the website with the block alone on it (theme-lab/pool-tile, a draft of the kind TILE, drawn in the stylesheet of
+	 *										the working theme without the scripts of the site) and imported into the working theme with a click (theme-lab/pool-take: Theme::take() for a theme, Theme::takeFolder() for the pool).
 	 *										The own pool is written from the panel: a block of the working theme is copied into it (theme-lab/pool-copy, asked first where the key is held or the block names looks no schema has), any tile is duplicated
 	 *										into it under a free key (theme-lab/pool-duplicate), a block of it is deleted (theme-lab/pool-remove) and the whole pool is one file (theme-lab/pool-download). Each block passes \Nino\Blocks::validate().
 	 *
