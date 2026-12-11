@@ -391,22 +391,38 @@
 #theme-lab-list .theme-lab-look-note,
 #theme-lab-list .theme-lab-look-used,
 #theme-lab-list .theme-lab-look-none,
-#theme-lab-list .theme-lab-look-help,
 #theme-lab-list .theme-lab-look-hits {
 	margin: 0;
 	font-size: var(--nino-admin-text-sm);
 	color: var(--editor-text-secondary);
 }
 
-#theme-lab-list .theme-lab-look-buttons {
+/* A component of a group: the button that adds a style and how many of the most there may be, over the table of its styles. The table is short and its rows keep their order - the base style first - so
+   the search and the pager the table draws are not offered */
+#theme-lab-list .theme-lab-looks-head {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--nino-admin-space-2);
+	align-items: center;
+	gap: var(--nino-admin-space-2) var(--nino-admin-space-3);
 }
 
-#theme-lab-list .theme-lab-look-standard {
-	display: grid;
-	gap: var(--nino-admin-space-1);
+#theme-lab-list .theme-lab-looks-count {
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
+#theme-lab-list .theme-lab-looks-rows .nino-admin-table-toolbar,
+#theme-lab-list .theme-lab-looks-rows .nino-admin-table-pager {
+	display: none;
+}
+
+#theme-lab-list .theme-lab-look-name,
+#theme-lab-list .theme-lab-look-marks {
+	display: inline-flex;
+	justify-content: flex-start;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--nino-admin-space-1) var(--nino-admin-space-2);
 }
 
 /* The area Blocks: over the whole width the table of the blocks of the working theme - the button that makes a block over it - or, where the variants of a block were opened, their view. A display above

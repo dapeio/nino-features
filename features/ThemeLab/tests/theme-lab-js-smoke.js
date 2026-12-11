@@ -300,7 +300,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 		const o = world();
 
 		o.open( ANSWER(), earlier );
-		check( 'the address #theme-lab/'+ earlier.join('/')+ ' of an earlier lab is the styles of the group, with the tab it named where it is one: the tab is no part of the address the screen writes', JSON.stringify( o.h.router.current().parts ) === JSON.stringify( [ 'looks', 'section' ] ) && openGroup( o ) === 'section' && selected( o, 'section' ) === ( earlier[2] === 'looks' ? 'looks' : 'tokens' ) );
+		check( 'the address #theme-lab/'+ earlier.join('/')+ ' of an earlier lab is the list of the styles of the group, whatever tab it named: the address is #theme-lab/looks/section and no tab is open', JSON.stringify( o.h.router.current().parts ) === JSON.stringify( [ 'looks', 'section' ] ) && openGroup( o ) === 'section' && selected( o, 'section' ) === '' );
 	} );
 
 	const gone = world();
@@ -326,7 +326,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const editor = world();
 
 	editor.open( ANSWER(), [ 'looks', 'section', 'section-title', 'regular', 'css' ] );
-	check( 'the address of the editor of a style opens the styles of its group, and the address says so', JSON.stringify( editor.h.router.current().parts ) === JSON.stringify( [ 'looks', 'section' ] ) && openGroup( editor ) === 'section' );
+	check( 'the address of the editor of a style the group has no styles of is the list of the styles of its group, and the address says so', JSON.stringify( editor.h.router.current().parts ) === JSON.stringify( [ 'looks', 'section' ] ) && openGroup( editor ) === 'section' );
 
 	const nothing = world();
 
@@ -579,7 +579,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	w.h.admin['theme-lab'].showCurrent();
 	w.rest();
 	w.rest();
-	check( '...a step between groups beside the preview calls none', whole() === false && w.h.router.current().parts.join() === 'looks,section' && frames.length === 3 );
+	check( '...the list of the styles of a group has the whole width, as the list of the groups has, and a step to it calls no hook', whole() === true && w.h.router.current().parts.join() === 'looks,section' && frames.length === 3 );
 
 	// The hook that was due when the screen was drawn anew is not called on the new one: it was for the screen that is gone
 	tab('details').click();
@@ -1642,112 +1642,401 @@ const fieldsOf = function( dialog ) {
 	return { inputs : findAll( dialog, function( n ) { return n.tagName === 'INPUT' && n.type !== 'checkbox' } ), css : findAll( dialog, function( n ) { return n.tagName === 'TEXTAREA' } )[0], ticks : findAll( dialog, function( n ) { return n.tagName === 'INPUT' && n.type === 'checkbox' } ) };
 };
 
+// The table of the styles of a component in the group Section, its rows by the word of the style, what a row says and the buttons it has
+const boxOf = function( w, component ) {
+	return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.component === component && String( n.className ).indexOf('theme-lab-looks-component') !== -1 } )[0];
+};
+const styleRows = function( w, component ) {
+	return findAll( boxOf( w, component ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row !== undefined } );
+};
+const styleRow = function( w, component, look ) {
+	return styleRows( w, component ).find( function( row ) { return row.dataset.row === look } );
+};
+const styleCells = function( row ) {
+	return findAll( row, function( n ) { return n.tagName === 'TD' } ).map( function( cell ) { return [ cell ].concat( findAll( cell, function() { return true } ) ).map( function( n ) { return n.textContent } ).join('').trim() } );
+};
+const styleMarks = function( row ) {
+	return findAll( row, function( n ) { return String( n.className ).indexOf('nino-admin-badge') !== -1 } ).map( function( n ) { return n.textContent } );
+};
+const styleButton = function( w, what, component, look ) {
+	return findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-'+ what+ '-section-'+ component+ '-'+ look } )[0];
+};
+const styleMenu = function( row ) {
+	return findAll( row, function( n ) { return n.getAttribute && n.getAttribute('role') === 'menuitem' } );
+};
+const styleItem = function( row, label ) {
+	return styleMenu( row ).find( function( n ) { return n.textContent.trim() === label } );
+};
+// The buttons that stand in a row, by what they are called: the ids of the ones that have one, the name of the others
+const styleActions = function( row ) {
+	return findAll( row, function( n ) { return n.tagName === 'BUTTON' && findAll( row, function( m ) { return m.getAttribute && m.getAttribute('role') === 'menuitem' && m === n } ).length === 0 } ).map( function( n ) { return n.id !== '' ? n.id.replace( /^theme-lab-look-/, '' ).replace( /-section-.*$/, '' ) : n.getAttribute('aria-label') } );
+};
+// Edit on a row opens the editor of the style; its details tab has the button that opens the dialog of the label, the ground and the css
+const editDialog = function( w, component, look ) {
+
+	fire( styleButton( w, 'edit', component, look ), 'click' );
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-dialog-section-'+ component+ '-'+ look } )[0], 'click' );
+};
+
 {
-	// The area lists the looks of each component: the schema's - read only - the theme's own, and the standard look as a choice; the finder says what the choice hits
+	// The list of the styles of a group: a table for each component - the name of the component over it where the group has several -, the base style first, then the built-in ones, the theme's own
+	// and the ones the templates name that nobody has; what a row says of the style and the buttons it has depend on what the style is
 	const w = world();
 
-	w.open( STYLES(), [ 'looks', 'section', 'looks' ] );
+	w.open( STYLES(), [ 'looks', 'section' ] );
 
 	const model = w.h.admin['theme-lab'].model;
-	const said = text( w.mount );
 
-	check( 'the area Styles draws the group with its components, the looks of the schema with their labels and the own looks of the theme with theirs', said.indexOf( 'Wrap' ) !== -1 && said.indexOf( 'Column' ) !== -1 && said.indexOf( 'Card' ) !== -1 && said.indexOf( 'band' ) !== -1 && said.indexOf( 'Band' ) !== -1 && said.indexOf( T('looks/schema') ) !== -1 && said.indexOf( T('looks/own') ) !== -1 );
-	check( '...each own look has Edit and Remove, each component has New look, and a look the pages name says how many do: one', findAll( w.mount, function( n ) { return /^theme-lab-look-edit-/.test( n.id ) } ).length === 1 && findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } ).length === 1 && findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } ).length === 2 && said.indexOf( w.h.ui.format( T('looks/used/one'), 1 ) ) !== -1 );
-	check( '...the standard look says what a change of it hits: the calls that name no look and the pages and frames they are in', said.indexOf( w.h.ui.format( T('looks/hits'), w.h.ui.format( T('looks/calls'), 3 ), w.h.ui.format( T('looks/places'), 3 ) ) ) !== -1 && model.isDirty() === false );
+	check( 'the list of a group has a table for each component, with the name of the component over it', boxOf( w, 'section-wrap' ) !== undefined && boxOf( w, 'section-col' ) !== undefined && text( boxOf( w, 'section-wrap' ) ).indexOf( 'Wrap' ) !== -1 && text( boxOf( w, 'section-col' ) ).indexOf( 'Column' ) !== -1 && text( w.mount ).indexOf( T('looks/intro') ) !== -1 );
+	check( 'the rows are the base style first, then the built-in styles of the schema, then the theme\'s own: Grundstil, band for the wrap; the base style and the card for the column', styleRows( w, 'section-wrap' ).map( function( row ) { return row.dataset.row } ).join() === 'regular,band' && styleRows( w, 'section-col' ).map( function( row ) { return row.dataset.row } ).join() === 'regular,card' );
+	check( 'the base style is called the base style, with its word, and is the standard where no other style is', styleCells( styleRow( w, 'section-wrap', 'regular' ) )[0].indexOf( T('looks/base') ) === 0 && styleMarks( styleRow( w, 'section-wrap', 'regular' ) ).join() === T('looks/mark/standard') );
+	check( 'a built-in style is marked Built in; an own style of the theme says how many templates use it', styleMarks( styleRow( w, 'section-col', 'card' ) ).join() === T('looks/mark/builtin') && styleCells( styleRow( w, 'section-wrap', 'band' ) )[1] === w.h.ui.format( T('looks/used/one'), 1 ) && styleMarks( styleRow( w, 'section-wrap', 'band' ) ).length === 0 );
+	check( 'the heads of the columns are the style and its marks, and none of them sorts', ( function() {
+		const heads = findAll( boxOf( w, 'section-wrap' ), function( n ) { return n.tagName === 'TH' && n.textContent.trim() !== '' } );
+		return heads.map( function( n ) { return n.textContent.trim() } ).join() === T('looks/col/look')+ ','+ T('looks/col/marks') && heads.every( function( n ) { return findAll( n, function( one ) { return one.tagName === 'BUTTON' } ).length === 0 } );
+	} )() );
 
-	const select = findAll( w.mount, function( n ) { return n.tagName === 'SELECT' && n.value === 'regular' } )[0];
-
-	select.value = 'band';
-	fire( select, 'change' );
-	const part = JSON.parse( model.state.files['parts/section/part.json'] ?? 'null' );
-
-	check( 'the standard look chosen is in the draft as the part.json of its group - the tokens and the looks of the working theme are in it, and standard is the component\'s word - and the draft is dirty', part !== null && part.standard !== undefined && part.standard['section-wrap'] === 'band' && part.tokens['section-title.size'] === '120%' && part.looks['section-wrap'].band !== undefined && model.isDirty() === true );
-	select.value = 'regular';
-	fire( select, 'change' );
-	check( '...and the choice back to the standard of the working theme leaves the draft: nothing is in it', model.state.files['parts/section/part.json'] === undefined && model.isDirty() === false );
+	// The buttons of a row, by the kind of style
+	check( 'the base style that is the standard has Edit alone', styleActions( styleRow( w, 'section-wrap', 'regular' ) ).join() === 'edit' );
+	check( 'a built-in style has Edit and the button that makes it the standard - Reset only where the theme has an entry for it', styleActions( styleRow( w, 'section-col', 'card' ) ).join() === 'edit,standard' );
+	check( 'an own style has Edit, the menu of more actions, and Delete last: the standard, a copy and the copy to the look pool are in the menu', styleActions( styleRow( w, 'section-wrap', 'band' ) ).join() === 'edit,more,remove'
+		&& styleMenu( styleRow( w, 'section-wrap', 'band' ) ).map( function( n ) { return n.textContent.trim() } ).join() === [ T('looks/standard/set'), T('looks/duplicate'), T('looks/pool') ].join() );
+	check( 'the buttons are icons with the name of the style in their names: Edit has the pencil and Delete the bin, which is the danger button of the row', styleButton( w, 'edit', 'section-wrap', 'band' ).getAttribute('aria-label') === w.h.ui.format( T('looks/edit/title'), 'band' ) && styleButton( w, 'remove', 'section-wrap', 'band' ).getAttribute('aria-label') === w.h.ui.format( T('looks/remove/of'), 'band' ) && String( styleButton( w, 'remove', 'section-wrap', 'band' ).className ).indexOf('nino-admin-btn-danger') !== -1 );
+	check( 'the standard look says what a change of it hits: the calls that name no look and the pages and frames they are in, under the table of its component', text( boxOf( w, 'section-wrap' ) ).indexOf( w.h.ui.format( T('looks/hits'), w.h.ui.format( T('looks/calls'), 3 ), w.h.ui.format( T('looks/places'), 3 ) ) ) !== -1 && model.isDirty() === false );
+	check( 'the limit of the component is said beside the button that adds a style: how many of how many', text( boxOf( w, 'section-wrap' ) ).indexOf( w.h.ui.format( T('looks/count'), 1, 8 ) ) !== -1 && text( boxOf( w, 'section-col' ) ).indexOf( w.h.ui.format( T('looks/count'), 0, 8 ) ) !== -1 );
 }
 
 {
-	// A look is made: the word, the label in each language and the css; the css is asked of the rule, and what it refuses stays at the field
+	// A group of one component has no name over its table
+	const one = LOOKS();
+
+	one[0].components.splice( 1, 1 );
+
 	const w = world();
 
-	w.open( STYLES(), [ 'looks', 'section', 'looks' ] );
+	w.open( STYLES( { looks : one } ), [ 'looks', 'section' ] );
+	check( 'a group of one component has no heading over its table: the head of the view says the name', findAll( boxOf( w, 'section-wrap' ), function( n ) { return n.tagName === 'H5' } ).length === 0 && styleRows( w, 'section-wrap' ).length === 2 );
+}
+
+{
+	// As the standard: the draft has the part.json with the standard of the component; taking the base style as the standard takes it away; a click on a row opens the editor
+	const w = world();
+
+	w.open( STYLES(), [ 'looks', 'section' ] );
 
 	const model = w.h.admin['theme-lab'].model;
-	const create = findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } )[0];
+
+	fire( styleItem( styleRow( w, 'section-wrap', 'band' ), T('looks/standard/set') ), 'click' );
+
+	const part = JSON.parse( model.state.files['parts/section/part.json'] ?? 'null' );
+
+	check( 'Make default on an own style puts it in the draft as the part.json of its group - the tokens and the looks of the working theme are in it, and standard is the component\'s word - and the draft is dirty', part !== null && part.standard !== undefined && part.standard['section-wrap'] === 'band' && part.tokens['section-title.size'] === '120%' && part.looks['section-wrap'].band !== undefined && model.isDirty() === true );
+	check( '...the table says so: the style is the standard, the base style is not and offers the button, and the style has no button for it in its menu', styleMarks( styleRow( w, 'section-wrap', 'band' ) ).join() === T('looks/mark/standard') && styleMarks( styleRow( w, 'section-wrap', 'regular' ) ).length === 0 && styleActions( styleRow( w, 'section-wrap', 'regular' ) ).join() === 'edit,standard'
+		&& styleItem( styleRow( w, 'section-wrap', 'band' ), T('looks/standard/set') ) === undefined );
+
+	fire( styleButton( w, 'standard', 'section-wrap', 'regular' ), 'click' );
+	check( 'Make default on the base style takes the standard away: the part is the working theme\'s and nothing is in the draft', model.state.files['parts/section/part.json'] === undefined && model.isDirty() === false && styleMarks( styleRow( w, 'section-wrap', 'regular' ) ).join() === T('looks/mark/standard') );
+
+	// A built-in style as the standard
+	fire( styleButton( w, 'standard', 'section-col', 'card' ), 'click' );
+	check( 'Make default on a built-in style puts its word in the draft as the standard of its component', JSON.parse( model.state.files['parts/section/part.json'] ?? 'null' ).standard['section-col'] === 'card' && styleMarks( styleRow( w, 'section-col', 'card' ) ).join() === T('looks/mark/standard')+ ','+ T('looks/mark/builtin') );
+	fire( styleButton( w, 'standard', 'section-col', 'regular' ), 'click' );
+	check( '...and the base style takes it back', model.state.files['parts/section/part.json'] === undefined && model.isDirty() === false );
+
+	// The standard is a word that no style has: the base style is the standard, as the page draws it
+	const stray = LOOKS();
+
+	stray[0].components[0].standard = 'ghost';
+
+	const x = world();
+
+	x.open( STYLES( { looks : stray } ), [ 'looks', 'section' ] );
+	check( 'a standard that names no style of the component leaves the base style the standard, as the page draws it', styleMarks( styleRow( x, 'section-wrap', 'regular' ) ).join() === T('looks/mark/standard') );
+
+	// A press on the row is Edit
+	const y = world();
+
+	y.open( STYLES(), [ 'looks', 'section' ] );
+	fire( styleRow( y, 'section-wrap', 'band' ), 'click' );
+	check( 'a press on a row opens the editor of the style: the address is #theme-lab/looks/section/section-wrap/band', y.h.router.current().parts.join() === 'looks,section,section-wrap,band' );
+}
+
+{
+	// A style is added: the word, the label in each language, empty or as a copy; no ground and no css in the dialog. The style is in the draft, and its editor opens
+	const w = world();
+
+	w.open( STYLES(), [ 'looks', 'section' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+	const create = findAll( boxOf( w, 'section-wrap' ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/add') } )[0];
 
 	fire( create, 'click' );
 
 	let fields = fieldsOf( w.dialog() );
+	const choice = function( dialog ) { return findAll( dialog, function( n ) { return n.tagName === 'SELECT' } )[0] };
 
-	check( 'New look opens a dialog with the word, the label in each language of the site, and the css', w.dialog() !== null && fields.inputs.length === 3 && fields.css !== undefined && text( w.dialog() ).indexOf( T('looks/word') ) !== -1 );
+	check( 'Add style opens a dialog with the word and the label in each language of the site - and no ground and no css, which are the editor\'s', w.dialog() !== null && fields.inputs.length === 3 && fields.css === undefined && text( w.dialog() ).indexOf( T('looks/word') ) !== -1 && findAll( w.dialog(), function( n ) { return n.tagName === 'SELECT' } ).length === 1 );
+	check( '...and the choice what it starts from: empty first, then a copy of each style of the theme with its label and word; a component with no style of the theme has no such choice', choice( w.dialog() ) !== undefined && choice( w.dialog() ).value === ''
+		&& findAll( choice( w.dialog() ), function( n ) { return n.tagName === 'OPTION' } ).map( function( o ) { return o.textContent } ).join() === T('looks/from/empty')+ ','+ w.h.ui.format( T('looks/from/copy'), 'Band', 'band' ) );
 
-	const grounds = function( dialog ) { return findAll( dialog, function( n ) { return n.tagName === 'SELECT' } )[0]; };
-	const field = grounds( w.dialog() );
-
-	check( 'the dialog has the field Ground of a component that has grounds: a choice, empty at first - no ground - and then the words of the component, each with its label', field !== undefined && text( w.dialog() ).indexOf( T('looks/ground') ) !== -1 && field.value === ''
-		&& findAll( field, function( n ) { return n.tagName === 'OPTION' } ).map( function( o ) { return o.value } ).join() === ',base,alt,primary,dark' && findAll( field, function( n ) { return n.tagName === 'OPTION' } )[0].textContent === T('looks/ground/none')
-		&& findAll( field, function( n ) { return n.tagName === 'OPTION' } ).map( function( o ) { return o.textContent } ).join() === T('looks/ground/none')+ ',Default (base),Offset (alt),Brand color (primary),Dark (dark)' );
-
-	const send = function( word, en, de, css ) {
+	const send = function( word, en, de ) {
 
 		fields = fieldsOf( w.dialog() );
 		typeInto( fields.inputs[0], word );
 		typeInto( fields.inputs[1], en );
 		typeInto( fields.inputs[2], de );
-		typeInto( fields.css, css );
 		w.press( T('looks/create/submit') );
 	};
 
-	send( 'regular', 'Regular', 'Regulaer', '' );
-	check( 'regular is refused at the word, with the sentence of the lab, and nothing is asked', none( w, 'theme-lab/css' ) && text( w.dialog() ).indexOf( T('looks/error/regular') ) !== -1 );
-	send( 'Bad Word', 'Bad', 'Schlecht', '' );
-	check( 'a word that is none is refused at the word', none( w, 'theme-lab/css' ) && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/error/word'), 40 ) ) !== -1 );
-	send( 'band', 'Band', 'Band', '' );
-	check( 'a word the component has made already is refused at the word', none( w, 'theme-lab/css' ) && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/error/exists'), 'band' ) ) !== -1 );
-	send( 'ridge', 'x'.repeat( 201 ), 'Grat', '' );
-	check( 'a label of more than 200 bytes is refused at the label', none( w, 'theme-lab/css' ) && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/error/label'), 200 ) ) !== -1 );
+	send( 'regular', 'Regular', 'Regulaer' );
+	check( 'regular is refused at the word, with the sentence of the lab', text( w.dialog() ).indexOf( T('looks/error/regular') ) !== -1 );
+	send( 'Bad Word', 'Bad', 'Schlecht' );
+	check( 'a word that is none is refused at the word', text( w.dialog() ).indexOf( w.h.ui.format( T('looks/error/word'), 40 ) ) !== -1 );
+	send( 'band', 'Band', 'Band' );
+	check( 'a word the component has made already is refused at the word', text( w.dialog() ).indexOf( w.h.ui.format( T('looks/error/exists'), 'band' ) ) !== -1 );
+	send( 'ridge', 'x'.repeat( 201 ), 'Grat' );
+	check( 'a label of more than 200 bytes is refused at the label', text( w.dialog() ).indexOf( w.h.ui.format( T('looks/error/label'), 200 ) ) !== -1 && model.isDirty() === false );
 
-	send( 'ridge', 'Ridge', 'Grat', '.section-wrap--look-ridge { background: url(x.png); }\n' );
-	check( 'a css is asked of the rule with the group of the look, and nothing is in the draft yet', w.requests.filter( function( r ) { return r.action === 'theme-lab/css' } ).length === 1 && w.requests.find( function( r ) { return r.action === 'theme-lab/css' } ).payload.group === 'section' && w.requests.find( function( r ) { return r.action === 'theme-lab/css' } ).payload.css.indexOf( 'ridge' ) !== -1 && model.isDirty() === false );
-	w.reply( 'theme-lab/css', 200, { findings : [ { code : '', params : [], line : null, text : 'The css uses url(), which a theme has no use for.' } ] } );
-	check( 'the sentences of the kernel are said at the css field, the dialog stays open, and the draft has nothing', w.dialog() !== null && text( w.dialog() ).indexOf( 'The css uses url(), which a theme has no use for.' ) !== -1 && model.isDirty() === false );
-
-	typeInto( fieldsOf( w.dialog() ).css, '.section-wrap--look-ridge { gap: 1rem; }\n' );
-	w.press( T('looks/create/submit') );
-	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	send( 'ridge', 'Ridge', 'Grat' );
 
 	const part = JSON.parse( model.state.files['parts/section/part.json'] ?? 'null' );
 
-	check( 'a look made with no ground has no ground in its entry', part !== null && Object.keys( part.looks['section-wrap'].ridge ).join() === 'label' );
-	check( 'a css the rule takes closes the dialog, and the look is in the draft: its entry in the part.json with the label of each language, and its css as the file of the look', w.dialog() === null && part !== null && JSON.stringify( part.looks['section-wrap'].ridge ) === JSON.stringify( { label : { en_US : 'Ridge', de_DE : 'Grat' } } ) && model.state.files['parts/section/looks/section-wrap.ridge.css'] === '.section-wrap--look-ridge { gap: 1rem; }\n' && model.isDirty() === true );
-	check( '...the list shows it at once, as an own look of the component', text( w.mount ).indexOf( 'ridge' ) !== -1 && text( w.mount ).indexOf( 'Ridge' ) !== -1 );
+	check( 'an empty style is in the draft: its entry in the part.json has its label in each language and nothing else - no source, no ground, no tokens - and no file of css; the css is not asked of the rule', w.dialog() === null && part !== null && JSON.stringify( part.looks['section-wrap'].ridge ) === JSON.stringify( { label : { en_US : 'Ridge', de_DE : 'Grat' } } ) && Object.keys( model.state.files ).join() === 'parts/section/part.json' && none( w, 'theme-lab/css' ) && model.isDirty() === true );
+	check( '...the table has it as an own style, and its editor is open: the address is #theme-lab/looks/section/section-wrap/ridge', styleRow( w, 'section-wrap', 'ridge' ) !== undefined && w.h.router.current().parts.join() === 'looks,section,section-wrap,ridge' );
+	check( '...and the preview shows it: the next request has it as the standard of its component, which the draft has not', ( function() {
+		w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+		w.rest();
 
-	// A look that is edited: the label and the css are the ones of the dialog, and the file is the draft's only where it differs from the working theme's
-	const edit = findAll( w.mount, function( n ) { return /^theme-lab-look-edit-/.test( n.id ) } )[0];
+		const request = w.requests.filter( function( r ) { return r.action === 'theme-lab/preview' } ).pop();
 
-	fire( edit, 'click' );
-	fields = fieldsOf( w.dialog() );
-	check( 'Edit opens the dialog of the look with its label in each language and its css, and no field for the word', fields.inputs.length === 2 && fields.inputs[0].value === 'Band' && fields.css.value === '.section-wrap--look-band { gap: 0; }\n' );
+		return request !== undefined && JSON.parse( request.payload.files['parts/section/part.json'] ).standard['section-wrap'] === 'ridge';
+	} )() && JSON.parse( model.state.files['parts/section/part.json'] ).standard === undefined );
+}
+
+{
+	// A copy: the tokens, the ground and the css of the style it copies, the css with its class under the new word, longer words untouched; no source
+	const looks = LOOKS();
+	const held = JSON.parse( looks[0].part );
+	const css = '.section-wrap--look-band { gap: 0; }\n.section-wrap--look-band-wide { gap: 1px; }\n.section-wrap--look-bands { gap: 2px; }\n';
+
+	held.looks['section-wrap'].band.tokens = { 'section-wrap.space' : '4rem' };
+	held.looks['section-wrap'].band.ground = 'dark';
+	looks[0].part = JSON.stringify( held );
+	looks[0].components[0].own[0].css = css;
+	looks[0].components[0].own[0].ground = 'dark';
+	looks[0].components[0].own[0].tokens = { 'section-wrap.space' : '4rem' };
+	looks[0].components[0].own[0].source = true;
+
+	const tokened = TOKENS();
+
+	tokened.find( function( one ) { return one.group === 'section' } ).part = looks[0].part;
+
+	const w = world();
+
+	w.open( STYLES( { looks : looks, tokens : tokened } ), [ 'looks', 'section' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+
+	fire( findAll( boxOf( w, 'section-wrap' ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/add') } )[0], 'click' );
+
+	const fields = fieldsOf( w.dialog() );
+
+	typeInto( fields.inputs[0], 'ridge' );
+	typeInto( fields.inputs[1], 'Ridge' );
+	typeInto( fields.inputs[2], 'Grat' );
+	findAll( w.dialog(), function( n ) { return n.tagName === 'SELECT' } )[0].value = 'band';
+	fire( findAll( w.dialog(), function( n ) { return n.tagName === 'SELECT' } )[0], 'change' );
+	w.press( T('looks/create/submit') );
+
+	const part = JSON.parse( model.state.files['parts/section/part.json'] ?? 'null' );
+
+	check( 'a copy of a style has its own label, the ground and the tokens of the style it copies, and no source: it is the theme\'s own', part !== null && JSON.stringify( part.looks['section-wrap'].ridge ) === JSON.stringify( { label : { en_US : 'Ridge', de_DE : 'Grat' }, ground : 'dark', tokens : { 'section-wrap.space' : '4rem' } } ) );
+	check( '...and its css is the file of the new style, with --look-band the class of the new word - not in --look-band-wide and --look-bands - and the original is not touched', model.state.files['parts/section/looks/section-wrap.ridge.css'] === '.section-wrap--look-ridge { gap: 0; }\n.section-wrap--look-band-wide { gap: 1px; }\n.section-wrap--look-bands { gap: 2px; }\n' && model.state.files['parts/section/looks/section-wrap.band.css'] === undefined );
+	check( '...the entry the copy came from keeps its source and its tokens in the draft', JSON.parse( model.state.files['parts/section/part.json'] ).looks['section-wrap'].band.tokens['section-wrap.space'] === '4rem' );
+}
+
+{
+	// Duplicate: the same dialog, with the style it copies chosen, a word that is free - the word with the first number after it - and the label as it is
+	const w = world();
+
+	w.open( STYLES(), [ 'looks', 'section' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+
+	fire( styleItem( styleRow( w, 'section-wrap', 'band' ), T('looks/duplicate') ), 'click' );
+
+	const fields = fieldsOf( w.dialog() );
+
+	check( 'Duplicate opens the dialog that adds a style, with the word band-2, the label of the style in each language, and the style as what it starts from', w.dialog() !== null && fields.inputs[0].value === 'band-2' && fields.inputs[1].value === 'Band' && fields.inputs[2].value === 'Band' && findAll( w.dialog(), function( n ) { return n.tagName === 'SELECT' } )[0].value === 'band' );
+	w.press( T('looks/create/submit') );
+	check( '...and sends nothing to the server: the copy is in the draft with its css, and the editor of the copy is open', none( w, 'theme-lab/css' ) && JSON.parse( model.state.files['parts/section/part.json'] ).looks['section-wrap']['band-2'] !== undefined && model.state.files['parts/section/looks/section-wrap.band-2.css'] === '.section-wrap--look-band-2 { gap: 0; }\n' && w.h.router.current().parts.join() === 'looks,section,section-wrap,band-2' );
+
+	// The word that is free is the next one, and none where the word would be too long
+	const looks = LOOKS();
+
+	looks[0].components[0].own.push( { look : 'band-2', label : 'Two', text : 'Two', css : '', source : false, colours : false } );
+	looks[0].components[0].own.push( { look : 'x'.repeat( 39 ), label : 'Long', text : 'Long', css : '', source : false, colours : false } );
+
+	const x = world();
+
+	x.open( STYLES( { looks : looks } ), [ 'looks', 'section' ] );
+	fire( styleItem( styleRow( x, 'section-wrap', 'band' ), T('looks/duplicate') ), 'click' );
+	check( 'the word offered is the first that the component does not have: band-3 where band-2 is there', fieldsOf( x.dialog() ).inputs[0].value === 'band-3' );
+	x.press( 'Cancel' );
+	fire( styleItem( styleRow( x, 'section-wrap', 'x'.repeat( 39 ) ), T('looks/duplicate') ), 'click' );
+	check( '...and none where the word and the number would be longer than a word is allowed to be', fieldsOf( x.dialog() ).inputs[0].value === '' );
+}
+
+{
+	// Eight own styles are the most a theme has for a component: Add is off and says why, and so does Duplicate where it is pressed
+	const looks = LOOKS();
+
+	for( let n = 0; n < 7; n++ )
+		looks[0].components[0].own.push( { look : 'more-'+ n, label : 'More', text : 'More', css : '', source : false, colours : false } );
+
+	const w = world();
+
+	w.open( STYLES( { looks : looks } ), [ 'looks', 'section' ] );
+
+	const create = findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/add') } );
+
+	check( 'a component with eight own styles has Add style off, with the limit in its title and the count beside it; the other component has it on', create[0].disabled === true && create[0].title === w.h.ui.format( T('looks/limit'), 8 ) && create[1].disabled !== true && text( boxOf( w, 'section-wrap' ) ).indexOf( w.h.ui.format( T('looks/count'), 8, 8 ) ) !== -1 );
+	fire( styleItem( styleRow( w, 'section-wrap', 'band' ), T('looks/duplicate') ), 'click' );
+	check( 'Duplicate at the limit opens no dialog and says why', w.dialog() === null );
+}
+
+{
+	// Make default by its button redraws the list - and twice where the draft starts or ends with it: the focus is on the row of the style once all of it is drawn
+	const w = world();
+
+	w.open( STYLES(), [ 'looks', 'section' ] );
+
+	const inRow = function( look ) {
+		const row = styleRow( w, 'section-col', look );
+		const active = w.h.doc.activeElement;
+
+		return row !== undefined && active !== null && ( active === row || findAll( row, function( n ) { return n === active } ).length === 1 );
+	};
+
+	fire( styleButton( w, 'standard', 'section-col', 'card' ), 'click' );
+	check( 'a Make default that starts the draft leaves the focus on the row of the style', w.h.admin['theme-lab'].model.isDirty() === true && inRow('card') );
+	fire( styleButton( w, 'standard', 'section-col', 'regular' ), 'click' );
+	check( '...and one that ends the draft leaves it on the row of the style as well', w.h.admin['theme-lab'].model.isDirty() === false && inRow('regular') );
+}
+
+{
+	// Every way into the dialog that adds a style meets the limit: the button, a missing style made by its button or by its row, a copy - none opens the dialog or puts a ninth style in the draft
+	const looks = LOOKS();
+
+	for( let n = 0; n < 7; n++ )
+		looks[0].components[0].own.push( { look : 'more-'+ n, label : 'More', text : 'More', css : '', source : false, colours : false } );
+
+	const uses = { known : true, looks : { 'section-wrap' : { band : NAMED( 1, [ 'page-home' ] ), ghost : NAMED( 2, [ 'page-a', 'page-b' ] ) } }, bare : {} };
+	const w = world();
+	const told = [];
+
+	w.open( STYLES( { looks : looks, uses : uses } ), [ 'looks', 'section' ] );
+	w.h.ui.say = function( words ) { told.push( words ) };
+
+	const limit = w.h.ui.format( T('looks/limit'), 8 );
+
+	check( 'Create on a missing style at the limit is off, with the limit at the button', styleButton( w, 'make', 'section-wrap', 'ghost' ).disabled === true && styleButton( w, 'make', 'section-wrap', 'ghost' ).title === limit );
+	fire( styleRow( w, 'section-wrap', 'ghost' ), 'click' );
+	check( 'a press on the row of a missing style at the limit opens no dialog and says the limit', w.dialog() === null && told.join() === limit );
+	fire( styleItem( styleRow( w, 'section-wrap', 'band' ), T('looks/duplicate') ), 'click' );
+	check( 'Duplicate at the limit opens no dialog and says the limit as well', w.dialog() === null && told.join() === [ limit, limit ].join() );
+	check( '...and the draft has no ninth style', w.h.admin['theme-lab'].model.isDirty() === false );
+}
+
+{
+	// A style the pages name that neither the component nor the theme has is a row of its own, with how many templates use it and which, and Create, which opens the dialog with its word
+	const w = world();
+	const one = { known : true, looks : { 'section-wrap' : { band : NAMED( 1, [ 'page-home' ] ), ghost : NAMED( 2, [ 'page-a', 'page-b' ] ), regular : NAMED( 4, [ 'page-r' ] ) }, 'section-col' : { solo : NAMED( 1, [ 'page-c' ] ) } }, bare : { 'section-wrap' : { pages : 1, frames : 0, last : 0, calls : 1, templates : [ 'page-home' ], more : 0 } } };
+
+	w.open( STYLES( { uses : one } ), [ 'looks', 'section' ] );
+
+	const said = text( w.mount );
+
+	check( 'one call in one template is said in the singular, and the templates that name a style that is none are counted in the standard style\'s hits: two of the wrap, one of the column',
+		said.indexOf( w.h.ui.format( T('looks/hits'), w.h.ui.format( T('looks/calls/one'), 1 ), w.h.ui.format( T('looks/places/one'), 1 ) ) ) !== -1 && said.indexOf( w.h.ui.format( T('looks/hits/missing'), 2 ) ) !== -1 && said.indexOf( w.h.ui.format( T('looks/hits/missing/one'), 1 ) ) !== -1 );
+	check( 'the missing styles are rows after the others: ghost for the wrap, solo for the column - and regular is no such style, band is the theme\'s', styleRows( w, 'section-wrap' ).map( function( row ) { return row.dataset.row } ).join() === 'regular,band,ghost' && styleRows( w, 'section-col' ).map( function( row ) { return row.dataset.row } ).join() === 'regular,card,solo' );
+	check( '...a missing style is marked missing with how many templates use it, and says which', styleMarks( styleRow( w, 'section-wrap', 'ghost' ) ).join() === w.h.ui.format( T('looks/mark/missing'), 2 ) && text( styleRow( w, 'section-wrap', 'ghost' ) ).indexOf( 'page-a, page-b' ) !== -1 && styleMarks( styleRow( w, 'section-col', 'solo' ) ).join() === w.h.ui.format( T('looks/mark/missing/one'), 1 ) );
+	check( '...and has one button, Create, and no edit', styleActions( styleRow( w, 'section-wrap', 'ghost' ) ).join() === 'make' && styleButton( w, 'edit', 'section-wrap', 'ghost' ) === undefined );
+	fire( styleButton( w, 'make', 'section-wrap', 'ghost' ), 'click' );
+	check( 'Create opens the dialog that adds a style with the word of the missing one', w.dialog() !== null && fieldsOf( w.dialog() ).inputs[0].value === 'ghost' );
+	w.press( 'Cancel' );
+	fire( styleRow( w, 'section-wrap', 'ghost' ), 'click' );
+	check( 'a press on the row of a missing style is Create as well', w.dialog() !== null && fieldsOf( w.dialog() ).inputs[0].value === 'ghost' );
+
+	const unknown = world();
+
+	unknown.open( STYLES( { uses : { known : false, looks : { 'section-wrap' : { ghost : NAMED( 2, [ 'page-a' ] ) } }, bare : {} } } ), [ 'looks', 'section' ] );
+	check( 'where nobody answers nothing is said of what pages name that is none: no such row', styleRow( unknown, 'section-wrap', 'ghost' ) === undefined );
+}
+
+{
+	// The editor of a style: the address names it and its tab; the base style has the tokens and the css of its group, another style the details besides - with the button that opens the dialog of the label, the ground and the css
+	const w = world();
+
+	w.open( STYLES(), [ 'looks', 'section', 'section-wrap', 'band' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+	const tabs = function( one, group ) { return findAll( one.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf( 'theme-lab-component-'+ group+ '-' ) === 0 } ) };
+	const bar = function( one ) { return findAll( one.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-contextbar') !== -1 } )[0] };
+
+	check( 'the address of the editor of a style opens it: the address stays, the tabs are Tokens, CSS and Details', w.h.router.current().parts.join() === 'looks,section,section-wrap,band' && tabs( w, 'section' ).map( function( n ) { return n.textContent.trim() } ).join() === 'Tokens,CSS,Details' );
+	check( 'the context bar of the editor is Back to the group, the component with the style, and the key of the group', text( bar( w ) ).indexOf( 'Section' ) !== -1 && text( bar( w ) ).indexOf( 'Wrap · band' ) !== -1 && text( bar( w ) ).indexOf( 'section' ) !== -1 );
+	check( 'the list of the group is not in view: its level is the editor\'s', ( function() {
+		const view = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.group === 'section' && String( n.className ).indexOf('theme-lab-component-view') !== -1 } )[0];
+		return findAll( view, function( n ) { return String( n.className ) === 'theme-lab-looks-view' } )[0].hidden === true && findAll( view, function( n ) { return String( n.className ) === 'theme-lab-look-editor' } )[0].hidden !== true;
+	} )() );
+
+	tabs( w, 'section' )[1].click();
+	check( 'a tab of the editor is in the address, unless it is the first: #theme-lab/looks/section/section-wrap/band/css', w.h.router.current().parts.join() === 'looks,section,section-wrap,band,css' );
+	tabs( w, 'section' )[0].click();
+	check( '...and the first tab leaves it out', w.h.router.current().parts.join() === 'looks,section,section-wrap,band' );
+
+	// The details: the dialog of the label and the css
+	editDialog( w, 'section-wrap', 'band' );
+
+	const fields = fieldsOf( w.dialog() );
+
+	check( 'the button of the details opens the dialog of the style with its label in each language and its css, and no field for the word', fields.inputs.length === 2 && fields.inputs[0].value === 'Band' && fields.css.value === '.section-wrap--look-band { gap: 0; }\n' );
 	typeInto( fields.inputs[0], 'Band, edited' );
 	w.press( T('looks/edit/submit') );
 	w.reply( 'theme-lab/css', 200, { findings : [] } );
 
 	const edited = JSON.parse( model.state.files['parts/section/part.json'] );
 
-	check( 'what is edited is in the draft: the label of the look, and no css file where the css is the working theme\'s', w.dialog() === null && edited.looks['section-wrap'].band.label.en_US === 'Band, edited' && edited.looks['section-wrap'].band.label.de_DE === 'Band' && model.state.files['parts/section/looks/section-wrap.band.css'] === undefined );
+	check( 'what is edited is in the draft: the label of the style, and no css file where the css is the working theme\'s', w.dialog() === null && edited.looks['section-wrap'].band.label.en_US === 'Band, edited' && edited.looks['section-wrap'].band.label.de_DE === 'Band' && model.state.files['parts/section/looks/section-wrap.band.css'] === undefined );
 
-	// Save sends the files of the draft, and the answer is what the screen holds
-	w.rest();
-	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
-	model.save( function() {} );
-	const saved = w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', parts : { section : '{}' }, looks : LOOKS(), uses : USES() } );
+	// The base style: no details, the tabs of its group
+	const base = world();
 
-	check( 'the save sends the part and the css file of the look, on the stamp the screen read; the answer\'s stamp is the screen\'s and the draft is gone', Object.keys( saved.payload.files ).sort().join() === 'parts/section/looks/section-wrap.ridge.css,parts/section/part.json' && saved.payload.stamp === 'stamp-1' && model.state.stamp === 'stamp-2' && model.isDirty() === false );
+	base.open( STYLES(), [ 'looks', 'section', 'section-wrap', 'regular', 'css' ] );
+	check( 'the editor of the base style has the tokens and the css and no details; the address names the tab css and it is the one that is open', base.h.router.current().parts.join() === 'looks,section,section-wrap,regular,css' && tabs( base, 'section' ).map( function( n ) { return n.textContent.trim() } ).join() === 'Tokens,CSS' && tabs( base, 'section' )[1].getAttribute('aria-selected') === 'true' && text( bar( base ) ).indexOf( 'Wrap · '+ T('looks/base') ) !== -1 );
+
+	// A built-in style the theme has no entry for: the details say what to do
+	const card = world();
+
+	card.open( STYLES(), [ 'looks', 'section', 'section-col', 'card' ] );
+	check( 'the editor of a built-in style the theme has no entry for says that, and has no button of the dialog', text( findAll( card.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'details' } )[0] ).indexOf( card.h.ui.format( T('looks/editor/none'), 'card' ) ) !== -1 && findAll( card.mount, function( n ) { return /^theme-lab-look-dialog-/.test( n.id ) } ).length === 0 );
+
+	// An address that names a style that is none is the list
+	const gone = world();
+
+	gone.open( STYLES(), [ 'looks', 'section', 'section-wrap', 'nothing' ] );
+	check( 'the address of a style the component does not have is the list of the styles of its group', gone.h.router.current().parts.join() === 'looks,section' );
+
+	// Back: the list, with the focus on the row of the style that was left
+	const back = findAll( bar( w ), function( n ) { return n.tagName === 'A' } )[0];
+
+	back.click();
+	check( 'Back leaves the editor: the address is that of the group and the focus is on the row of the style that was left', w.h.router.current().parts.join() === 'looks,section' && w.h.doc.activeElement === styleRow( w, 'section-wrap', 'band' ) );
 }
 
 {
-	// The tokens of a look: the screen does not show them, and they stay through every edit of the label, the ground and the css, through the save, and over a theme that moved
+	// The tokens of a style: the screen does not show them, and they stay through every edit of the label, the ground and the css, through the save, and over a theme that moved
 	const space = { 'section-wrap.line' : '2px', 'section-wrap.space' : '4rem' };
 	const spoken = LOOKS();
 	const held = JSON.parse( spoken[0].part );
@@ -1764,13 +2053,12 @@ const fieldsOf = function( dialog ) {
 
 	const w = world();
 
-	w.open( STYLES( { looks : spoken, tokens : tokened } ), [ 'looks', 'section', 'looks' ] );
+	w.open( STYLES( { looks : spoken, tokens : tokened } ), [ 'looks', 'section' ] );
 
 	const model = w.h.admin['theme-lab'].model;
-	const edits = function( world ) { return findAll( world.mount, function( n ) { return /^theme-lab-look-edit-/.test( n.id ) } ) };
 	const entryOf = function( world ) { return JSON.parse( world.h.admin['theme-lab'].model.state.files['parts/section/part.json'] ?? 'null' ) };
 
-	fire( edits( w )[0], 'click' );
+	editDialog( w, 'section-wrap', 'band' );
 
 	const fields = fieldsOf( w.dialog() );
 
@@ -1780,18 +2068,19 @@ const fieldsOf = function( dialog ) {
 
 	const edited = entryOf( w );
 
-	check( 'the label of a look with tokens is edited: the draft has the new label and the tokens as the working theme has them', edited !== null && edited.looks['section-wrap'].band.label.en_US === 'Band, edited' && JSON.stringify( edited.looks['section-wrap'].band.tokens ) === JSON.stringify( space ) );
-	check( 'the look that has none says none: no key tokens in its entry, and the entry is not in the draft as a change', edited.looks['section-wrap'].plain !== undefined && Object.keys( edited.looks['section-wrap'].plain ).join() === 'label' );
+	check( 'the label of a style with tokens is edited: the draft has the new label and the tokens as the working theme has them', edited !== null && edited.looks['section-wrap'].band.label.en_US === 'Band, edited' && JSON.stringify( edited.looks['section-wrap'].band.tokens ) === JSON.stringify( space ) );
+	check( 'the style that has none says none: no key tokens in its entry, and the entry is not in the draft as a change', edited.looks['section-wrap'].plain !== undefined && Object.keys( edited.looks['section-wrap'].plain ).join() === 'label' );
 
-	// The ground is edited on a second look of the part: the tokens stay
-	fire( edits( w )[0], 'click' );
+	// The ground is edited on a second style of the part: the tokens stay
+	editDialog( w, 'section-wrap', 'band' );
+
 	const ground = findAll( w.dialog(), function( n ) { return n.tagName === 'SELECT' } )[0];
 
 	ground.value = 'dark';
 	fire( ground, 'change' );
 	w.press( T('looks/edit/submit') );
 	w.reply( 'theme-lab/css', 200, { findings : [] } );
-	check( 'the ground of a look with tokens is edited: the entry has the ground and the tokens', entryOf( w ).looks['section-wrap'].band.ground === 'dark' && JSON.stringify( entryOf( w ).looks['section-wrap'].band.tokens ) === JSON.stringify( space ) );
+	check( 'the ground of a style with tokens is edited: the entry has the ground and the tokens', entryOf( w ).looks['section-wrap'].band.ground === 'dark' && JSON.stringify( entryOf( w ).looks['section-wrap'].band.tokens ) === JSON.stringify( space ) );
 
 	// Save sends it and the answer has the tokens as the server stored them
 	w.rest();
@@ -1799,13 +2088,13 @@ const fieldsOf = function( dialog ) {
 	model.save( function() {} );
 	const saved = w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', parts : { section : '{}' }, looks : spoken, uses : USES() } );
 
-	check( 'the save sends the part.json with the tokens of the look in it', JSON.parse( saved.payload.files['parts/section/part.json'] ).looks['section-wrap'].band.tokens['section-wrap.space'] === '4rem' );
+	check( 'the save sends the part.json with the tokens of the style in it', JSON.parse( saved.payload.files['parts/section/part.json'] ).looks['section-wrap'].band.tokens['section-wrap.space'] === '4rem' );
 
-	// A look with the same label and ground as the working theme's and other tokens is another look: a theme that moved while the label was edited
+	// A style with the same label and ground as the working theme's and other tokens is another style: a theme that moved while the label was edited
 	const other = world();
 
-	other.open( STYLES( { looks : spoken, tokens : tokened } ), [ 'looks', 'section', 'looks' ] );
-	fire( edits( other )[0], 'click' );
+	other.open( STYLES( { looks : spoken, tokens : tokened } ), [ 'looks', 'section' ] );
+	editDialog( other, 'section-wrap', 'band' );
 	typeInto( fieldsOf( other.dialog() ).inputs[0], 'Band, mine' );
 	other.press( T('looks/edit/submit') );
 	other.reply( 'theme-lab/css', 200, { findings : [] } );
@@ -1832,21 +2121,18 @@ const fieldsOf = function( dialog ) {
 }
 
 {
-	// A look the screen made and another hand wrote with the same label and css but tokens: after Overwrite the draft differs from the theme in its tokens alone, and the draft's look wins as it is
+	// A style the screen made and another hand wrote with the same label and css but tokens: after Overwrite the draft differs from the theme in its tokens alone, and the draft's style wins as it is
 	const w = world();
 
-	w.open( STYLES(), [ 'looks', 'section', 'looks' ] );
-	fire( findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } )[0], 'click' );
+	w.open( STYLES(), [ 'looks', 'section' ] );
+	fire( findAll( boxOf( w, 'section-wrap' ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/add') } )[0], 'click' );
 
 	const fields = fieldsOf( w.dialog() );
-	const css = '.section-wrap--look-ridge { gap: 1rem; }\n';
 
 	typeInto( fields.inputs[0], 'ridge' );
 	typeInto( fields.inputs[1], 'Ridge' );
 	typeInto( fields.inputs[2], 'Grat' );
-	typeInto( fields.css, css );
 	w.press( T('looks/create/submit') );
-	w.reply( 'theme-lab/css', 200, { findings : [] } );
 	w.rest();
 	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
 
@@ -1856,7 +2142,7 @@ const fieldsOf = function( dialog ) {
 
 	part.looks['section-wrap'].ridge = { label : label, tokens : { 'section-wrap.space' : '9rem' } };
 	moved[0].part = JSON.stringify( part );
-	moved[0].components[0].own.push( { look : 'ridge', label : label, text : 'Ridge', ground : '', tokens : { 'section-wrap.space' : '9rem' }, css : css, source : false, colours : false } );
+	moved[0].components[0].own.push( { look : 'ridge', label : label, text : 'Ridge', ground : '', tokens : { 'section-wrap.space' : '9rem' }, css : '', source : false, colours : false } );
 
 	const list = TOKENS();
 
@@ -1869,53 +2155,53 @@ const fieldsOf = function( dialog ) {
 	const model = w.h.admin['theme-lab'].model;
 	const drafted = JSON.parse( model.state.files['parts/section/part.json'] ?? 'null' );
 
-	check( 'a look that differs from the working theme in its tokens alone is a draft: the part.json is in it, and the look of the draft has no tokens - the draft\'s new look wins as it is', drafted !== null && model.isDirty() === true
+	check( 'a style that differs from the working theme in its tokens alone is a draft: the part.json is in it, and the style of the draft has no tokens - the draft\'s new style wins as it is', drafted !== null && model.isDirty() === true
 		&& drafted.looks['section-wrap'].ridge !== undefined && Object.keys( drafted.looks['section-wrap'].ridge ).join() === 'label' );
 }
 
 {
-	// The ground of a look: chosen in the dialog it is the entry's; where it is the working theme's the draft has nothing of it; a component without grounds has no field
+	// The ground of a style: chosen in the dialog it is the entry's; where it is the working theme's the draft has nothing of it; a component without grounds has no field
 	const w = world();
 	const spoken = LOOKS();
 
 	// A label that says another word in each language is kept as it is by the dialog
 	spoken[0].components[0].own[0].label = { en_US : 'Band', de_DE : 'Streifen' };
 	spoken[0].components[0].own.push( { look : 'rim', label : { en_US : 'Rim', de_DE : 'Rand' }, text : 'Rim', ground : 'primary', css : '.section-wrap--look-rim { gap: 0; }\n', source : false, colours : false } );
-	w.open( STYLES( { looks : spoken } ), [ 'looks', 'section', 'looks' ] );
+	w.open( STYLES( { looks : spoken } ), [ 'looks', 'section' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 	const choice = function( dialog ) { return findAll( dialog, function( n ) { return n.tagName === 'SELECT' } )[0]; };
-	const edit = function() { fire( findAll( w.mount, function( n ) { return /^theme-lab-look-edit-/.test( n.id ) } )[0], 'click' ); };
+	const edit = function( look ) { editDialog( w, 'section-wrap', look ) };
 	const choose = function( word ) {
 
-		edit();
+		edit( 'band' );
 		choice( w.dialog() ).value = word;
 		fire( choice( w.dialog() ), 'change' );
 		w.press( T('looks/edit/submit') );
 		w.reply( 'theme-lab/css', 200, { findings : [] } );
 	};
 
-	edit();
-	check( 'Edit shows the ground of the look in the field Ground: none for a look of the working theme that names none', choice( w.dialog() ).value === '' );
+	edit( 'band' );
+	check( 'Edit shows the ground of the style in the field Ground: none for a style of the working theme that names none', choice( w.dialog() ).value === '' );
 	w.press( 'Cancel' );
 
-	fire( findAll( w.mount, function( n ) { return /^theme-lab-look-edit-/.test( n.id ) } )[1], 'click' );
-	check( 'the dialog of a look that the working theme has on a ground has it in the field, and the working theme is not a draft', choice( w.dialog() ).value === 'primary' && model.isDirty() === false );
+	edit( 'rim' );
+	check( 'the dialog of a style that the working theme has on a ground has it in the field, and the working theme is not a draft', choice( w.dialog() ).value === 'primary' && model.isDirty() === false );
 	w.press( T('looks/edit/submit') );
 	w.reply( 'theme-lab/css', 200, { findings : [] } );
-	// The working theme holds the look rim on the ground primary: emptying the field is a draft whose entry has no ground
+	// The working theme holds the style rim on the ground primary: emptying the field is a draft whose entry has no ground
 	const held = JSON.parse( spoken[0].part );
 	const v = world();
 
 	held.looks['section-wrap'].rim = { label : { en_US : 'Rim', de_DE : 'Rand' }, ground : 'primary' };
 	spoken[0].part = JSON.stringify( held );
 
-	// The part of the group is the one the area Tokens holds: it has the look with its ground as well
+	// The part of the group is the one the area Tokens holds: it has the style with its ground as well
 	const tokened = TOKENS();
 
 	tokened.find( function( one ) { return one.group === 'section' } ).part = spoken[0].part;
-	v.open( STYLES( { looks : spoken, tokens : tokened } ), [ 'looks', 'section', 'looks' ] );
-	fire( findAll( v.mount, function( n ) { return /^theme-lab-look-edit-/.test( n.id ) } )[1], 'click' );
+	v.open( STYLES( { looks : spoken, tokens : tokened } ), [ 'looks', 'section' ] );
+	editDialog( v, 'section-wrap', 'rim' );
 	choice( v.dialog() ).value = '';
 	fire( choice( v.dialog() ), 'change' );
 	v.press( T('looks/edit/submit') );
@@ -1923,17 +2209,17 @@ const fieldsOf = function( dialog ) {
 
 	const emptied = JSON.parse( v.h.admin['theme-lab'].model.state.files['parts/section/part.json'] ?? 'null' );
 
-	check( 'a ground the working theme holds is emptied by the field: the draft is the part.json whose entry of the look has no ground key', emptied !== null && v.h.admin['theme-lab'].model.isDirty() === true && Object.keys( emptied.looks['section-wrap'].rim ).join() === 'label' );
-	check( 'a look that is applied as it is, ground and all, is not a draft', model.state.files['parts/section/part.json'] === undefined && model.isDirty() === false );
+	check( 'a ground the working theme holds is emptied by the field: the draft is the part.json whose entry of the style has no ground key', emptied !== null && v.h.admin['theme-lab'].model.isDirty() === true && Object.keys( emptied.looks['section-wrap'].rim ).join() === 'label' );
+	check( 'a style that is applied as it is, ground and all, is not a draft', model.state.files['parts/section/part.json'] === undefined && model.isDirty() === false );
 
 	choose( 'alt' );
 
 	const part = JSON.parse( model.state.files['parts/section/part.json'] ?? 'null' );
 
-	check( 'a ground chosen is in the draft: the entry of the look has it beside its label - and the label is the working theme\'s, so the ground alone made the draft', part !== null && JSON.stringify( part.looks['section-wrap'].band ) === JSON.stringify( { label : { en_US : 'Band', de_DE : 'Streifen' }, ground : 'alt' } ) && model.isDirty() === true && w.dialog() === null );
+	check( 'a ground chosen is in the draft: the entry of the style has it beside its label - and the label is the working theme\'s, so the ground alone made the draft', part !== null && JSON.stringify( part.looks['section-wrap'].band ) === JSON.stringify( { label : { en_US : 'Band', de_DE : 'Streifen' }, ground : 'alt' } ) && model.isDirty() === true && w.dialog() === null );
 
-	edit();
-	check( 'and the dialog of that look has the ground in its field', choice( w.dialog() ).value === 'alt' );
+	edit( 'band' );
+	check( 'and the dialog of that style has the ground in its field', choice( w.dialog() ).value === 'alt' );
 	w.press( 'Cancel' );
 
 	choose( 'primary' );
@@ -1948,60 +2234,61 @@ const fieldsOf = function( dialog ) {
 	model.save( function() {} );
 	const saved = w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', parts : { section : '{}' }, looks : LOOKS(), uses : USES() } );
 
-	check( 'the save sends the part.json with the ground of the look, and no css file: the css of the look is the working theme\'s', Object.keys( saved.payload.files ).join() === 'parts/section/part.json' && JSON.parse( saved.payload.files['parts/section/part.json'] ).looks['section-wrap'].band.ground === 'dark' );
+	check( 'the save sends the part.json with the ground of the style, and no css file: the css of the style is the working theme\'s', Object.keys( saved.payload.files ).join() === 'parts/section/part.json' && JSON.parse( saved.payload.files['parts/section/part.json'] ).looks['section-wrap'].band.ground === 'dark' );
 
-	fire( findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } )[1], 'click' );
-	check( 'the dialog of a new look of a component without grounds has no field Ground', w.dialog() !== null && choice( w.dialog() ) === undefined && text( w.dialog() ).indexOf( T('looks/ground') ) === -1 && text( w.dialog() ).indexOf( T('looks/word') ) !== -1 );
+	fire( findAll( boxOf( w, 'section-col' ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/add') } )[0], 'click' );
+	check( 'the dialog of a new style of a component without grounds has no field Ground, and no choice of what it starts from where the component has no style of the theme', w.dialog() !== null && choice( w.dialog() ) === undefined && text( w.dialog() ).indexOf( T('looks/ground') ) === -1 && text( w.dialog() ).indexOf( T('looks/word') ) !== -1 );
 }
 
 {
-	// A look the pages name is taken away hard: the dialog of the panel Theme names the pages and offers the tick; the state is the server's to save
+	// A style the pages name is taken away hard: the dialog of the panel Theme names the pages and offers the tick; the state is the server's to save
 	const w = world();
 
-	w.open( STYLES(), [ 'looks', 'section', 'looks' ] );
+	w.open( STYLES(), [ 'looks', 'section' ] );
 
 	const model = w.h.admin['theme-lab'].model;
-	const remove = findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0];
 
-	fire( remove, 'click' );
+	fire( styleButton( w, 'remove', 'section-wrap', 'band' ), 'click' );
 
 	const asked = w.dialog();
 
-	check( 'Remove on a look that is named opens the dialog of the hard change: it says the look, the number of templates and their names, and the state that is saved first', asked !== null && text( asked ).indexOf( 'section-wrap.band' ) !== -1 && text( asked ).indexOf( 'page-home' ) !== -1 && text( asked ).indexOf( w.h.ui.format( T('looks/remove/used/one'), 'section-wrap.band', 1, 'page-home' ) ) !== -1 && text( asked ).indexOf( T('looks/remove/standard').slice( 0, 30 ) ) === -1 && none( w, 'theme-lab/remove' ) );
+	check( 'Delete on a style that is named opens the dialog of the hard change: it says the style, the number of templates and their names, and the state that is saved first', asked !== null && text( asked ).indexOf( 'section-wrap.band' ) !== -1 && text( asked ).indexOf( 'page-home' ) !== -1 && text( asked ).indexOf( w.h.ui.format( T('looks/remove/used/one'), 'section-wrap.band', 1, 'page-home' ) ) !== -1 && text( asked ).indexOf( T('looks/remove/standard').slice( 0, 30 ) ) === -1 && none( w, 'theme-lab/remove' ) );
 	check( '...and the tick of the maintenance mode of the panel Theme, ticked, as the account may switch it', fieldsOf( asked ).ticks.length === 1 && fieldsOf( asked ).ticks[0].checked === true );
 	w.press( T('looks/remove/title') );
 	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/remove' } );
 
-	check( 'the answer Remove sends the look with the hard flag and the tick, on the stamp the screen read', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', group : 'section', component : 'section-wrap', look : 'band', hard : true, maintenance : true } ) );
+	check( 'the answer Delete sends the style with the hard flag and the tick, on the stamp the screen read', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', group : 'section', component : 'section-wrap', look : 'band', hard : true, maintenance : true } ) );
 
 	const after = LOOKS();
 
 	after[0].components[0].own = [];
 	w.reply( 'theme-lab/remove', 200, { stamp : 'stamp-2', hard : true, state : '20260101000000-1', maintenance : true, removed : { component : 'section-wrap', look : 'band' }, parts : { section : '{}' }, looks : after, uses : { known : true, looks : {}, bare : USES().bare }, mode : { on : true, may : true } } );
-	check( 'the answer takes the look off the screen, the stamp is the new one, and nothing is in the draft', text( w.mount ).indexOf( T('looks/own/none') ) !== -1 && findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } ).length === 0 && model.state.stamp === 'stamp-2' && model.isDirty() === false );
+	check( 'the answer takes the style off the screen, the stamp is the new one, and nothing is in the draft', styleRow( w, 'section-wrap', 'band' ) === undefined && styleButton( w, 'remove', 'section-wrap', 'band' ) === undefined && model.state.stamp === 'stamp-2' && model.isDirty() === false );
 }
 
 {
-	// A look no page names is taken away soft: a question of a removal, no hard flag, no tick; a draft that stands waits first; a refusal of the server is said
+	// A style no page names is taken away soft: a question of a removal, no hard flag, no tick; a draft that stands has the button off, with the reason in it; a refusal of the server is said
 	const w = world();
 	const data = STYLES( { uses : { known : true, looks : {}, bare : USES().bare } } );
 
-	w.open( data, [ 'looks', 'section', 'looks' ] );
+	w.open( data, [ 'looks', 'section' ] );
 
 	const model = w.h.admin['theme-lab'].model;
-	const remove = findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0];
 
+	check( 'with no draft Delete is on and has no reason in its title beyond its name', styleButton( w, 'remove', 'section-wrap', 'band' ).disabled !== true && styleButton( w, 'remove', 'section-wrap', 'band' ).title === T('looks/remove') );
 	model.change( 'theme.css', '.x { color: red }\n' );
-	fire( remove, 'click' );
-	check( 'a draft that stands is not asked about: the removal waits for it, with a sentence, and no dialog', w.dialog() === null && w.requests.every( function( r ) { return r.action !== 'theme-lab/remove' } ) );
+	check( 'a draft that stands turns Delete off, and the reason stands at the button: the draft is saved or discarded first', styleButton( w, 'remove', 'section-wrap', 'band' ).disabled === true && styleButton( w, 'remove', 'section-wrap', 'band' ).title === T('looks/remove/wait') );
+	fire( styleButton( w, 'remove', 'section-wrap', 'band' ), 'click' );
+	check( '...and where the press comes all the same nothing is asked: no dialog and no request', w.dialog() === null && none( w, 'theme-lab/remove' ) );
 	model.change( 'theme.css', null );
+	check( 'the draft gone, Delete is on with no reason', styleButton( w, 'remove', 'section-wrap', 'band' ).disabled !== true && styleButton( w, 'remove', 'section-wrap', 'band' ).title === T('looks/remove') );
 
 	const levels = [];
 	const policy = w.h.admin.mode.policy;
 
 	w.h.admin.mode.policy = function( level ) { levels.push( level ); return policy( level ) };
-	fire( remove, 'click' );
-	check( 'a look that nobody names is asked about as a removal is, and the dialog does not offer the tick', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/message'), 'section-wrap.band' ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 0 );
+	fire( styleButton( w, 'remove', 'section-wrap', 'band' ), 'click' );
+	check( 'a style that nobody names is asked about as a removal is, and the dialog does not offer the tick', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/message'), 'section-wrap.band' ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 0 );
 	check( '...its weight is destructive: the shell is asked for no other', levels.length > 0 && levels.every( function( level ) { return level === 'destructive' } ) );
 	w.press( T('looks/remove/yes') );
 	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/remove' } );
@@ -2012,33 +2299,17 @@ const fieldsOf = function( dialog ) {
 }
 
 {
-	// Eight own looks are the most a theme has for a component: the button is off and says why; the kernel decides in the end
-	const looks = LOOKS();
-
-	for( let n = 0; n < 7; n++ )
-		looks[0].components[0].own.push( { look : 'more-'+ n, label : 'More', text : 'More', css : '', source : false, colours : false } );
-
-	const w = world();
-
-	w.open( STYLES( { looks : looks } ), [ 'looks', 'section', 'looks' ] );
-
-	const create = findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } );
-
-	check( 'a component with eight own looks has its New look off, with the limit in its title; the other component has it on', create[0].disabled === true && create[0].title === w.h.ui.format( T('looks/limit'), 8 ) && create[1].disabled !== true );
-}
-
-{
 	// Nobody answers the finder: the screen says it does not know, and a removal is a hard one
 	const w = world();
 
-	w.open( STYLES( { uses : { known : false, looks : {}, bare : {} } } ), [ 'looks', 'section', 'looks' ] );
-	check( 'where the finder is not answered the standard look says it is not known which pages draw it', text( w.mount ).indexOf( T('looks/hits/unknown') ) !== -1 );
-	fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
-	check( '...and Remove is a hard change that says it does not know the pages', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/unknown'), 'section-wrap.band' ) ) !== -1 );
+	w.open( STYLES( { uses : { known : false, looks : {}, bare : {} } } ), [ 'looks', 'section' ] );
+	check( 'where the finder is not answered the standard style says it is not known which pages draw it', text( w.mount ).indexOf( T('looks/hits/unknown') ) !== -1 );
+	fire( styleButton( w, 'remove', 'section-wrap', 'band' ), 'click' );
+	check( '...and Delete is a hard change that says it does not know the pages', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/unknown'), 'section-wrap.band' ) ) !== -1 );
 }
 
 {
-	// The finder counts a template of a header or a footer and a last state of the builder as well: a look only they name is a hard change, and the screen says how many name it
+	// The finder counts a template of a header or a footer and a last state of the builder as well: a style only they name is a hard change, and the screen says how many name it
 	for( const where of [ 'frames', 'last' ] ) {
 
 		const named = Object.assign( NAMED( 0, [] ), { calls : 0, templates : [ 'x-template' ] } );
@@ -2047,17 +2318,17 @@ const fieldsOf = function( dialog ) {
 
 		const w = world();
 
-		w.open( STYLES( { uses : { known : true, looks : { 'section-wrap' : { band : named } }, bare : {} } } ), [ 'looks', 'section', 'looks' ] );
-		check( 'a look that only '+ ( where === 'frames' ? 'a header or a footer' : 'the last state of the builder' )+ ' names says it is named by one template', text( w.mount ).indexOf( w.h.ui.format( T('looks/used/one'), 1 ) ) !== -1 );
-		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
-		check( '...and Remove on it is the hard change, with the tick, and says the template', w.dialog() !== null && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/used/one'), 'section-wrap.band', 1, 'x-template' ) ) !== -1 );
+		w.open( STYLES( { uses : { known : true, looks : { 'section-wrap' : { band : named } }, bare : {} } } ), [ 'looks', 'section' ] );
+		check( 'a style that only '+ ( where === 'frames' ? 'a header or a footer' : 'the last state of the builder' )+ ' names says it is named by one template', text( styleRow( w, 'section-wrap', 'band' ) ).indexOf( w.h.ui.format( T('looks/used/one'), 1 ) ) !== -1 );
+		fire( styleButton( w, 'remove', 'section-wrap', 'band' ), 'click' );
+		check( '...and Delete on it is the hard change, with the tick, and says the template', w.dialog() !== null && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/used/one'), 'section-wrap.band', 1, 'x-template' ) ) !== -1 );
 		w.press( T('looks/remove/title') );
 		check( '...and sends it with the hard flag', w.requests.find( function( r ) { return r.action === 'theme-lab/remove' } ).payload.hard === true );
 	}
 }
 
 {
-	// The standard look is the one that a call that names no look draws: taking it away says how many calls change, soft or hard; the note is for the look that is the standard only
+	// The standard style is the one that a call that names no style draws: taking it away says how many calls change, soft or hard; the note is for the style that is the standard only
 	const looks = LOOKS();
 
 	looks[0].components[0].standard = 'band';
@@ -2068,17 +2339,17 @@ const fieldsOf = function( dialog ) {
 	{
 		const w = world();
 
-		w.open( STYLES( { looks : looks, uses : USES() } ), [ 'looks', 'section', 'looks' ] );
-		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
-		check( 'the hard dialog of the look that is the standard and that a page names says what the standard draws: the calls and where they are', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/standard'), hits( w, 3, 3 ) ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 1 );
+		w.open( STYLES( { looks : looks, uses : USES() } ), [ 'looks', 'section' ] );
+		fire( styleButton( w, 'remove', 'section-wrap', 'band' ), 'click' );
+		check( 'the hard dialog of the style that is the standard and that a page names says what the standard draws: the calls and where they are', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/standard'), hits( w, 3, 3 ) ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 1 );
 	}
 
 	{
 		const w = world();
 
-		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : USES().bare } } ), [ 'looks', 'section', 'looks' ] );
-		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
-		check( 'the look that is the standard and that no page names is a hard change where templates draw it: the dialog says what they draw, offers the tick, and the question of a routine removal is not asked',
+		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : USES().bare } } ), [ 'looks', 'section' ] );
+		fire( styleButton( w, 'remove', 'section-wrap', 'band' ), 'click' );
+		check( 'the style that is the standard and that no page names is a hard change where templates draw it: the dialog says what they draw, offers the tick, and the question of a routine removal is not asked',
 			w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/drawn'), 'section-wrap.band', hits( w, 3, 3 ) ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( T('looks/remove/message/standard').slice( 0, 30 ) ) === -1 );
 		w.press( T('looks/remove/title') );
 		check( '...and it is sent with the hard flag', w.requests.find( function( r ) { return r.action === 'theme-lab/remove' } ).payload.hard === true );
@@ -2087,30 +2358,32 @@ const fieldsOf = function( dialog ) {
 	{
 		const w = world();
 
-		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : bare( { other : 1, calls : 1, templates : [ 'part-teaser' ] } ) } } ), [ 'looks', 'section', 'looks' ] );
-		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
-		check( 'a template of the folder that is no page and no frame draws the standard look as well: it counts, the removal is hard, and the template is one place', w.dialog() !== null && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/hits'), w.h.ui.format( T('looks/calls/one'), 1 ), w.h.ui.format( T('looks/places/one'), 1 ) ) ) !== -1 );
+		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : bare( { other : 1, calls : 1, templates : [ 'part-teaser' ] } ) } } ), [ 'looks', 'section' ] );
+		fire( styleButton( w, 'remove', 'section-wrap', 'band' ), 'click' );
+		check( 'a template of the folder that is no page and no frame draws the standard style as well: it counts, the removal is hard, and the template is one place', w.dialog() !== null && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/hits'), w.h.ui.format( T('looks/calls/one'), 1 ), w.h.ui.format( T('looks/places/one'), 1 ) ) ) !== -1 );
 	}
 
 	{
 		const w = world();
 
-		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : {} } } ), [ 'looks', 'section', 'looks' ] );
-		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
-		check( 'the question of the look that is the standard and that nothing draws is the routine one, with the count (none): no tick', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/message/standard'), 'section-wrap.band', T('looks/hits/none') ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 0 );
+		w.open( STYLES( { looks : looks, uses : { known : true, looks : {}, bare : {} } } ), [ 'looks', 'section' ] );
+		fire( styleButton( w, 'remove', 'section-wrap', 'band' ), 'click' );
+		check( 'the question of the style that is the standard and that nothing draws is the routine one, with the count (none): no tick', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/message/standard'), 'section-wrap.band', T('looks/hits/none') ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 0 );
 	}
 
 	{
 		const w = world();
 		const own = Object.assign( NAMED( 0, [] ), { other : 1, templates : [ 'social-links' ] } );
 
-		w.open( STYLES( { uses : { known : true, looks : { 'section-wrap' : { band : own } }, bare : {} } } ), [ 'looks', 'section', 'looks' ] );
-		check( 'a look that only a template of the folder names says it is named by one template', text( w.mount ).indexOf( w.h.ui.format( T('looks/used/one'), 1 ) ) !== -1 );
-		fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
-		check( '...and Remove on it is the hard change with the template named', w.dialog() !== null && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/used/one'), 'section-wrap.band', 1, 'social-links' ) ) !== -1 );
+		w.open( STYLES( { uses : { known : true, looks : { 'section-wrap' : { band : own } }, bare : {} } } ), [ 'looks', 'section' ] );
+		check( 'a style that only a template of the folder names says it is named by one template', text( styleRow( w, 'section-wrap', 'band' ) ).indexOf( w.h.ui.format( T('looks/used/one'), 1 ) ) !== -1 );
+		fire( styleButton( w, 'remove', 'section-wrap', 'band' ), 'click' );
+		check( '...and Delete on it is the hard change with the template named', w.dialog() !== null && fieldsOf( w.dialog() ).ticks.length === 1 && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/used/one'), 'section-wrap.band', 1, 'social-links' ) ) !== -1 );
 	}
+}
 
-	// A look of the schema that the theme only colours stays the standard when the colouring goes: it is no note
+{
+	// A built-in style the theme colours: its row says Adjusted, it is reset - the entry of the theme is taken away the way a style is - and the question says the pages show the built-in style afterwards
 	const coloured = LOOKS();
 
 	coloured[0].components[1].own = [ { look : 'card', label : { en_US : 'Coloured' }, text : 'Coloured', css : '', source : false, colours : true } ];
@@ -2118,32 +2391,99 @@ const fieldsOf = function( dialog ) {
 
 	const w = world();
 
-	w.open( STYLES( { looks : coloured, uses : { known : true, looks : {}, bare : {} } } ), [ 'looks', 'section', 'looks' ] );
-	check( 'a look of the theme that colours a look of the schema says so', text( w.mount ).indexOf( w.h.ui.format( T('looks/colours'), 'card' ) ) !== -1 && text( w.mount ).indexOf( w.h.ui.format( T('looks/colours'), 'band' ) ) === -1 );
-	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-remove-section-section-col-card' } )[0], 'click' );
-	check( '...and taking it away says nothing of a standard that goes: the word stays a look of the component', w.dialog() !== null && text( w.dialog() ).indexOf( T('looks/remove/message/standard').slice( 0, 30 ) ) === -1 && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/message'), 'section-col.card' ) ) !== -1 );
+	w.open( STYLES( { looks : coloured, uses : { known : true, looks : {}, bare : {} } } ), [ 'looks', 'section' ] );
+	check( 'the row of a built-in style that the theme has an entry for says Built in and Adjusted, and Default where it is the standard', styleMarks( styleRow( w, 'section-col', 'card' ) ).join() === [ T('looks/mark/standard'), T('looks/mark/builtin'), T('looks/mark/custom') ].join() && styleMarks( styleRow( w, 'section-col', 'regular' ) ).length === 0 );
+	check( '...and it has Edit and Reset - no Delete, and no button of the standard, which it is - and the own style of the other component has no Reset', styleActions( styleRow( w, 'section-col', 'card' ) ).join() === 'edit,reset' && styleButton( w, 'reset', 'section-wrap', 'band' ) === undefined );
+	check( 'a style that only colours a built-in one is no row of its own: the table has the one row of the word', styleRows( w, 'section-col' ).map( function( row ) { return row.dataset.row } ).join() === 'regular,card' );
+
+	fire( styleButton( w, 'reset', 'section-col', 'card' ), 'click' );
+	check( 'Reset of the style that is the standard asks, and says that the calls without a style lose the adjustment as well - with what the table says of them', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/reset/message/standard'), 'section-col.card', T('looks/hits/none') ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 0 );
+	w.press( T('looks/reset/yes') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/remove' } );
+
+	check( '...and sends the removal of the entry on the stamp the screen read, soft - nobody names the style', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', group : 'section', component : 'section-col', look : 'card', hard : false, maintenance : false } ) );
+
+	// A draft that stands: the button is off and says so, as Delete does
+	const model = w.h.admin['theme-lab'].model;
+
+	model.change( 'theme.css', '.x { color: red }\n' );
+	check( 'a draft that stands turns Reset off, with the reason at the button', styleButton( w, 'reset', 'section-col', 'card' ).disabled === true && styleButton( w, 'reset', 'section-col', 'card' ).title === T('looks/reset/wait') );
+	model.change( 'theme.css', null );
 }
 
 {
-	// What the standard look hits is said in the singular for one call and one template; a look the pages name that neither the component nor the theme has is listed, read only, with its count, and draws the standard
+	// A built-in style that is the standard of its component, with calls that name no style: they draw the adjustment, so the reset is the hard change and the question says so
+	const coloured = LOOKS();
+
+	coloured[0].components[1].own = [ { look : 'card', label : { en_US : 'Coloured' }, text : 'Coloured', css : '', source : false, colours : true } ];
+	coloured[0].components[1].standard = 'card';
+
+	const uses = { known : true, looks : {}, bare : { 'section-col' : { pages : 2, frames : 1, last : 0, calls : 7, templates : [ 'page-home' ], more : 0 } } };
 	const w = world();
-	const one = { known : true, looks : { 'section-wrap' : { band : NAMED( 1, [ 'page-home' ] ), ghost : NAMED( 2, [ 'page-a', 'page-b' ] ), regular : NAMED( 4, [ 'page-r' ] ) }, 'section-col' : { solo : NAMED( 1, [ 'page-c' ] ) } }, bare : { 'section-wrap' : { pages : 1, frames : 0, last : 0, calls : 1, templates : [ 'page-home' ], more : 0 } } };
 
-	w.open( STYLES( { uses : one } ), [ 'looks', 'section', 'looks' ] );
+	w.open( STYLES( { looks : coloured, uses : uses } ), [ 'looks', 'section' ] );
+	fire( styleButton( w, 'reset', 'section-col', 'card' ), 'click' );
+	const hits = w.h.ui.format( T('looks/hits'), w.h.ui.format( T('looks/calls'), 7 ), w.h.ui.format( T('looks/places'), 3 ) );
 
-	const said = text( w.mount );
-	const lists = findAll( w.mount, function( n ) { return n.className.indexOf( 'theme-lab-looks-missing' ) !== -1 } );
+	check( 'Reset of the standard style that calls without a style draw says so with the number of calls, and is the hard change with its tick', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/reset/drawn'), 'section-col.card', hits ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 1 );
+	w.press( T('looks/reset/title') );
+	check( '...and it is sent with the hard flag', w.requests.find( function( r ) { return r.action === 'theme-lab/remove' } ).payload.hard === true );
 
-	check( 'one call in one template is said in the singular, and the templates that name a look that is none are counted in the standard look\'s hits: two of the wrap, one of the column',
-		said.indexOf( w.h.ui.format( T('looks/hits'), w.h.ui.format( T('looks/calls/one'), 1 ), w.h.ui.format( T('looks/places/one'), 1 ) ) ) !== -1 && said.indexOf( w.h.ui.format( T('looks/hits/missing'), 2 ) ) !== -1 && said.indexOf( w.h.ui.format( T('looks/hits/missing/one'), 1 ) ) !== -1 );
-	check( 'the list names the looks that pages name and that are none, for each component, with the count and the templates: ghost named by two, solo by one - and regular is no such look, band is the theme\'s',
-		lists.length === 2 && text( lists[0] ).indexOf( 'ghost' ) !== -1 && text( lists[0] ).indexOf( w.h.ui.format( T('looks/used'), 2 ) ) !== -1 && text( lists[0] ).indexOf( 'page-a, page-b' ) !== -1 && text( lists[1] ).indexOf( 'solo' ) !== -1 && text( lists[1] ).indexOf( w.h.ui.format( T('looks/used/one'), 1 ) ) !== -1 && said.indexOf( T('looks/missing') ) !== -1
-		&& text( lists[0] ).indexOf( 'regular' ) === -1 && text( lists[0] ).indexOf( 'band' ) === -1 && findAll( lists[0], function( n ) { return n.tagName === 'BUTTON' } ).length === 0 );
+	check( 'a built-in style that is not the standard has no such sentence: its reset stays soft', ( function() {
+		const plain = LOOKS();
+
+		plain[0].components[1].own = coloured[0].components[1].own;
+
+		const x = world();
+
+		x.open( STYLES( { looks : plain, uses : uses } ), [ 'looks', 'section' ] );
+		fire( styleButton( x, 'reset', 'section-col', 'card' ), 'click' );
+
+		return x.dialog() !== null && text( x.dialog() ).indexOf( x.h.ui.format( T('looks/reset/message'), 'section-col.card' ) ) !== -1 && fieldsOf( x.dialog() ).ticks.length === 0;
+	} )() );
+}
+
+{
+	// A built-in style the pages name: Reset is the hard change, and its sentences say that the pages show the built-in style afterwards
+	const coloured = LOOKS();
+
+	coloured[0].components[1].own = [ { look : 'card', label : { en_US : 'Coloured' }, text : 'Coloured', css : '', source : false, colours : true } ];
+
+	const w = world();
+
+	w.open( STYLES( { looks : coloured, uses : { known : true, looks : { 'section-col' : { card : NAMED( 2, [ 'page-home', 'page-posts' ] ) } }, bare : {} } } ), [ 'looks', 'section' ] );
+	fire( styleButton( w, 'reset', 'section-col', 'card' ), 'click' );
+	check( 'Reset on a style that templates name opens the dialog of the hard change with the templates and the sentence about the built-in style, and the tick', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/reset/used'), 'section-col.card', 2, 'page-home, page-posts' ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 1 );
+	w.press( T('looks/reset/title') );
+	check( '...and it is sent with the hard flag', w.requests.find( function( r ) { return r.action === 'theme-lab/remove' } ).payload.hard === true );
+
+	const after = LOOKS();
+
+	w.reply( 'theme-lab/remove', 200, { stamp : 'stamp-2', hard : true, state : '20260101000000-1', maintenance : true, removed : { component : 'section-col', look : 'card' }, parts : { section : '{}' }, looks : after, uses : { known : true, looks : {}, bare : {} }, mode : { on : true, may : true } } );
+	check( '...the answer takes the entry away: the row says Built in alone', styleMarks( styleRow( w, 'section-col', 'card' ) ).join() === T('looks/mark/builtin') && styleButton( w, 'reset', 'section-col', 'card' ) === undefined );
 
 	const unknown = world();
 
-	unknown.open( STYLES( { uses : { known : false, looks : { 'section-wrap' : { ghost : NAMED( 2, [ 'page-a' ] ) } }, bare : {} } } ), [ 'looks', 'section', 'looks' ] );
-	check( 'where nobody answers nothing is said of what pages name that is none', text( unknown.mount ).indexOf( T('looks/missing') ) === -1 );
+	unknown.open( STYLES( { looks : coloured, uses : { known : false, looks : {}, bare : {} } } ), [ 'looks', 'section' ] );
+	fire( styleButton( unknown, 'reset', 'section-col', 'card' ), 'click' );
+	check( 'where nobody answers the finder Reset is hard as well and says it does not know the pages', unknown.dialog() !== null && text( unknown.dialog() ).indexOf( unknown.h.ui.format( T('looks/reset/unknown'), 'section-col.card' ) ) !== -1 );
+}
+
+{
+	// A style of the theme that colours a built-in one says so in the dialog that adds it: a word of the schema is allowed, and the sentence is said
+	const w = world();
+
+	w.open( STYLES(), [ 'looks', 'section' ] );
+	fire( findAll( boxOf( w, 'section-col' ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/add') } )[0], 'click' );
+
+	const fields = fieldsOf( w.dialog() );
+
+	typeInto( fields.inputs[0], 'card' );
+	typeInto( fields.inputs[1], 'Coloured' );
+	typeInto( fields.inputs[2], 'Gefaerbt' );
+	w.press( T('looks/create/submit') );
+	check( 'a style with the word of a built-in one is added and its row says Built in and Adjusted: it colours that style', w.dialog() === null && styleMarks( styleRow( w, 'section-col', 'card' ) ).join() === T('looks/mark/builtin')+ ','+ T('looks/mark/custom') && w.h.router.current().parts.join() === 'looks,section,section-col,card' );
 }
 
 {
@@ -2152,21 +2492,20 @@ const fieldsOf = function( dialog ) {
 
 		const w = world();
 
-		w.open( STYLES(), [ 'looks', 'section', 'looks' ] );
-		fire( findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } )[0], 'click' );
+		w.open( STYLES(), [ 'looks', 'section' ] );
+		fire( findAll( boxOf( w, 'section-wrap' ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/add') } )[0], 'click' );
 
 		const fields = fieldsOf( w.dialog() );
 
 		typeInto( fields.inputs[0], 'umlaut' );
 		typeInto( fields.inputs[1], 'ä'.repeat( count ) );
 		typeInto( fields.inputs[2], 'Umlaut' );
-		typeInto( fields.css, '' );
 		w.press( T('looks/create/submit') );
 
 		const refused = text( w.dialog() ?? w.mount ).indexOf( w.h.ui.format( T('looks/error/label'), 200 ) ) !== -1;
 
-		check( count === 101 ? 'a label of 101 times ä - 202 bytes - is refused at the label and nothing is asked' : 'a label of 100 times ä - 200 bytes - is not refused at the label',
-			count === 101 ? refused === true && none( w, 'theme-lab/css' ) : refused === false );
+		check( count === 101 ? 'a label of 101 times ä - 202 bytes - is refused at the label and nothing is added' : 'a label of 100 times ä - 200 bytes - is not refused at the label',
+			count === 101 ? refused === true && w.h.admin['theme-lab'].model.isDirty() === false : refused === false );
 	}
 }
 
@@ -2187,6 +2526,25 @@ const PARTS = function( extra ) {
 const areaOfPart = function( w, group ) {
 	const box = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.group === group } )[0];
 	return box === undefined ? undefined : findAll( box, function( n ) { return n.tagName === 'TEXTAREA' } )[0];
+};
+// The menu Part of a group: its items by their label, and the dialog of the item that says what is known of the part
+const partItems = function( w, group ) {
+	const button = findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-menu-'+ group } )[0];
+	return button === undefined ? [] : findAll( button.parentNode, function( n ) { return n.getAttribute && n.getAttribute('role') === 'menuitem' } );
+};
+const partItem = function( w, group, label ) {
+	return partItems( w, group ).find( function( n ) { return n.textContent.trim() === label } );
+};
+const partSaid = function( w, group ) {
+	w.h.router.go( 'theme-lab', [ 'looks', group ] );
+	w.h.admin['theme-lab'].showCurrent();
+	fire( partItem( w, group, T('parts/info') ), 'click' );
+
+	const said = text( w.dialog() );
+
+	w.press( 'Close' );
+
+	return said;
 };
 
 // --- the area Components: the list and the view of a component ------------------------------------------------------------------
@@ -2217,7 +2575,8 @@ const tableSearch = function( w ) {
 };
 // A step of the history to a component and a tab: the view is built if it was not, and nothing is read
 const visit = function( w, group, tab ) {
-	w.h.router.go( 'theme-lab', [ 'looks', group, tab ] );
+	// The tabs are the editor's: the base style of the first component of the group stands for it
+	w.h.router.go( 'theme-lab', tab === undefined ? [ 'looks', group ] : [ 'looks', group, 'section-wrap', 'regular' ].concat( tab === 'tokens' ? [] : [ tab ] ) );
 	w.h.admin['theme-lab'].showCurrent();
 };
 const tabsOf = function( w, group ) {
@@ -2306,17 +2665,13 @@ const tabsOf = function( w, group ) {
 	const bar = function() { return findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-contextbar') !== -1 } )[0] };
 
 	rowOpen( w, 'button' ).click();
-	check( 'a press on a row opens the group: the address is #theme-lab/looks/button, and the level has the preview beside it', w.h.router.current().parts.join() === 'looks,button' && view.level.dataset.whole !== 'true' );
+	check( 'a press on a row opens the group: the address is #theme-lab/looks/button, and the list of its styles has the whole width, with no preview', w.h.router.current().parts.join() === 'looks,button' && view.level.dataset.whole === 'true' );
 	check( 'the context bar is the one of the group: Back to the styles, its name and its key', text( bar() ).indexOf( 'Styles' ) !== -1 && text( bar() ).indexOf( 'Buttons' ) !== -1 && text( bar() ).indexOf( 'button' ) !== -1 && text( bar() ).indexOf( 'Nino' ) === -1 );
-	check( 'the tabs of the component stand in a row of their own under the context bar of the component: Tokens, Looks, CSS, Part - and the head keeps the five tabs of the areas, which are not in that row', tabsOf( w, 'button' ).map( function( n ) { return n.textContent.trim() } ).join() === 'Tokens,Looks,CSS,Part' && findAll( view.row, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-areas-') === 0 } ).length === 0
-		&& findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-areas-') === 0 } ).length === 3 && view.level.children.map( function( child ) { return String( child.className ).split(' ')[0] } ).join() === 'nino-admin-contextbar,theme-lab-level-tabs,nino-admin-split,nino-admin-actionbar' );
+	check( 'the list of the styles of a group has no row of tabs and the menu Part beside its name: the level is the context bar, the surface and the bar of the draft - and the head keeps the three tabs of the areas', tabsOf( w, 'button' ).length === 0 && findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-menu-button' } ).length === 1 && view.row === null
+		&& findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-areas-') === 0 } ).length === 3 && view.level.children.map( function( child ) { return String( child.className ).split(' ')[0] } ).join() === 'nino-admin-contextbar,nino-admin-split,nino-admin-actionbar' );
 	check( 'in the level the head stays: its title and its strip of the areas are there, and the context bar of the level does not name the panel, which would take the head away (a bar with a panel name hides the head)', bar().dataset.panel === undefined && String( bar().getAttribute('data-panel') ?? '' ) === '' && findAll( w.head, function( n ) { return n.className === 'admin-panel-title' } ).length === 1 && findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 3 );
 	check( 'no inner tabs of the earlier area and no accordion are left in the view', findAll( w.mount, function( n ) { return String( n.id ).indexOf('theme-lab-components-') === 0 && n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 0 && findAll( w.mount, function( n ) { return String( n.className ).indexOf('nino-admin-accordion') !== -1 } ).length === 0 );
 
-	tabsOf( w, 'button' )[1].click();
-	check( 'a tab is no step in the address: the address names the group alone, and the tab is the one that was pressed', w.h.router.current().parts.join() === 'looks,button' && tabsOf( w, 'button' )[1].getAttribute('aria-selected') === 'true' );
-	tabsOf( w, 'button' )[3].click();
-	check( '...the tab Part likewise', w.h.router.current().parts.join() === 'looks,button' && tabsOf( w, 'button' )[3].getAttribute('aria-selected') === 'true' );
 
 	// Back to the styles: the table is back with the whole width, the bar and the strip of the areas as they were
 	const back = findAll( bar(), function( n ) { return n.tagName === 'A' || ( n.tagName === 'BUTTON' && n.textContent.indexOf( 'Styles' ) !== -1 ) } ).find( function( n ) { return n.textContent.indexOf( 'Styles' ) !== -1 } );
@@ -2332,7 +2687,7 @@ const tabsOf = function( w, group ) {
 	const held = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.group === 'button' && String( n.className ).indexOf('theme-lab-component-view') !== -1 } )[0];
 
 	rowOpen( w, 'button' ).click();
-	check( 'a view is built once and held: the same element comes back - and no second one is made - with the tab it was left on', held !== undefined && findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.group === 'button' && String( n.className ).indexOf('theme-lab-component-view') !== -1 } ).length === 1 && w.h.router.current().parts.join() === 'looks,button' && tabsOf( w, 'button' )[0].getAttribute('aria-selected') === 'true' );
+	check( 'a view is built once and held: the same element comes back - and no second one is made - ', held !== undefined && findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.group === 'button' && String( n.className ).indexOf('theme-lab-component-view') !== -1 } ).length === 1 && w.h.router.current().parts.join() === 'looks,button' );
 
 	// Leaving the area closes the component, and the bar and the strip are the theme's
 	check( 'while a component is open the head has the tabs of the areas, and an area is reached by them', findAll( w.head, function( n ) { return n.id === 'theme-lab-areas-blocks' } ).length === 1 );
@@ -2345,13 +2700,13 @@ const tabsOf = function( w, group ) {
 	w.open( LISTED(), [ 'looks', 'section', 'tokens' ] );
 	w.h.router.go( 'theme-lab', [ 'looks' ] );
 	w.h.admin['theme-lab'].showCurrent();
-	w.h.router.go( 'theme-lab', [ 'looks', 'footer', 'part' ] );
+	w.h.router.go( 'theme-lab', [ 'looks', 'footer' ] );
 	w.h.admin['theme-lab'].showCurrent();
 
 	const ids = findAll( w.mount, function( n ) { return typeof n.id === 'string' && n.id !== '' } ).map( function( n ) { return n.id } );
 
 	check( 'the ids in the page are one each, with two views held', ids.length === new Set( ids ).size );
-	check( '...and the ids of a view have its group in them', ids.indexOf('theme-lab-tokens-search-section') !== -1 && ids.indexOf('theme-lab-component-section-pane-looks') !== -1 && ids.indexOf('theme-lab-component-footer-part') !== -1 );
+	check( '...and the ids of a view have its group in them', ids.indexOf('theme-lab-tokens-search-section') !== -1 && ids.indexOf('theme-lab-component-page-pane-tokens') !== -1 && ids.indexOf('theme-lab-page-search') !== -1 );
 }
 
 {
@@ -2382,15 +2737,14 @@ const tabsOf = function( w, group ) {
 }
 
 {
-	// "Show in preview": a style goes into the files of the preview request only - never into the files of the screen or the saved data - and drops with its component or its draft
+	// A style is shown in the preview while its editor is open: in the preview request only - never in the files of the screen or the saved data - and it drops where the editor is left
 	const w = world();
 
-	w.open( LISTED(), [ 'looks', 'section', 'looks' ] );
+	w.open( LISTED(), [ 'looks', 'section' ] );
 	w.rest();
 	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
 
 	const model = w.h.admin['theme-lab'].model;
-	const chip = function( look ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-show-section-section-wrap-'+ look } )[0] };
 	const sentPart = function() {
 		w.rest();
 
@@ -2404,30 +2758,18 @@ const tabsOf = function( w, group ) {
 		return files === null ? null : ( files['parts/section/part.json'] === undefined ? {} : JSON.parse( files['parts/section/part.json'] ) );
 	};
 
-	check( 'a style has the switch Show in preview, off at the start', chip('band') !== undefined && chip('band').getAttribute('aria-pressed') === 'false' && chip('regular') !== undefined );
-	fire( chip('band'), 'click' );
+	check( 'a list of the styles shows none of them in the preview: the request has no standard', ( function() { const part = sentPart(); return part === null || part.standard === undefined } )() );
+	fire( styleButton( w, 'edit', 'section-wrap', 'band' ), 'click' );
+
 	const shown = sentPart();
 
-	check( 'the switch on puts the style in the preview request as standard[component] of the part.json of its group', shown !== null && shown.standard !== undefined && shown.standard['section-wrap'] === 'band' && shown.looks['section-wrap'].band !== undefined );
-	check( '...and not in the files of the screen: no draft, nothing to save, the switch is on', Object.keys( model.state.files ).length === 0 && model.isDirty() === false && chip('band').getAttribute('aria-pressed') === 'true' );
-	fire( chip('regular'), 'click' );
-	check( 'a second style of the component takes the first one\'s place: one style at a time', chip('band').getAttribute('aria-pressed') === 'false' && chip('regular').getAttribute('aria-pressed') === 'true' );
-	fire( chip('band'), 'click' );
-	sentPart();
-	fire( chip('band'), 'click' );
-	check( 'the switch off takes the style out of the next preview request', ( function() { const part = sentPart(); return part !== null && part.standard === undefined } )() && Object.keys( model.state.files ).length === 0 );
-
-	// It drops where the component is left
-	fire( chip('band'), 'click' );
-	sentPart();
-	w.h.router.go( 'theme-lab', [ 'looks' ] );
+	check( 'the editor of a style puts it in the preview request as standard[component] of the part.json of its group', shown !== null && shown.standard !== undefined && shown.standard['section-wrap'] === 'band' && shown.looks['section-wrap'].band !== undefined );
+	check( '...and not in the files of the screen: no draft, nothing to save', Object.keys( model.state.files ).length === 0 && model.isDirty() === false );
+	w.h.router.go( 'theme-lab', [ 'looks', 'section' ] );
 	w.h.admin['theme-lab'].showCurrent();
-	check( 'a style that is shown is not shown any more once the component is left: the next request has none', ( function() { const part = sentPart(); return part !== null && part.standard === undefined } )() );
-	visit( w, 'section', 'looks' );
-	check( '...and the switch is off when the component is opened a second time', chip('band').getAttribute('aria-pressed') === 'false' );
-
-	// It drops where the area is left
-	fire( chip('band'), 'click' );
+	check( 'a style is not shown any more once its editor is left: the next request has none', ( function() { const part = sentPart(); return part !== null && part.standard === undefined } )() );
+	w.h.router.go( 'theme-lab', [ 'looks', 'section', 'section-wrap', 'band' ] );
+	w.h.admin['theme-lab'].showCurrent();
 	sentPart();
 	findAll( w.head, function( n ) { return n.id === 'theme-lab-areas-details' } ).forEach( function( n ) { n.click() } );
 	w.h.router.go( 'theme-lab', [ 'details' ] );
@@ -2436,39 +2778,56 @@ const tabsOf = function( w, group ) {
 }
 
 {
-	// A style made in the dialog is shown at once, and drops when it leaves the draft
+	// The css of a style is asked of the rule with the group once the dialog is sent: the sentences of the kernel are said at the field, the dialog stays and the draft has nothing; a css the rule takes is the file of the style
 	const w = world();
 
-	w.open( LISTED(), [ 'looks', 'section', 'looks' ] );
+	w.open( STYLES(), [ 'looks', 'section' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+
+	editDialog( w, 'section-wrap', 'band' );
+	typeInto( fieldsOf( w.dialog() ).css, '.section-wrap--look-band { background: url(x.png); }\n' );
+	w.press( T('looks/edit/submit') );
+
+	const asked = w.requests.filter( function( r ) { return r.action === 'theme-lab/css' } );
+
+	check( 'a css is asked of the rule with the group of the style, and nothing is in the draft yet', asked.length === 1 && asked[0].payload.group === 'section' && asked[0].payload.css.indexOf( 'url(x.png)' ) !== -1 && model.isDirty() === false );
+	w.reply( 'theme-lab/css', 200, { findings : [ { code : '', params : [], line : null, text : 'The css uses url(), which a theme has no use for.' } ] } );
+	check( 'the sentences of the kernel are said at the css field, the dialog stays open, and the draft has nothing', w.dialog() !== null && text( w.dialog() ).indexOf( 'The css uses url(), which a theme has no use for.' ) !== -1 && model.isDirty() === false );
+
+	typeInto( fieldsOf( w.dialog() ).css, '.section-wrap--look-band { gap: 1rem; }\n' );
+	w.press( T('looks/edit/submit') );
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	check( 'a css the rule takes closes the dialog and is the file of the style in the draft', w.dialog() === null && model.state.files['parts/section/looks/section-wrap.band.css'] === '.section-wrap--look-band { gap: 1rem; }\n' && model.isDirty() === true );
+}
+
+{
+	// A style added and then given up with the draft: its editor is left, the list is back, and the preview shows none of it
+	const w = world();
+
+	w.open( STYLES(), [ 'looks', 'section' ] );
 	w.rest();
 	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
 
 	const model = w.h.admin['theme-lab'].model;
 
-	fire( findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } )[0], 'click' );
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-create-section-section-wrap' } )[0], 'click' );
 
 	const fields = fieldsOf( w.dialog() );
 
 	typeInto( fields.inputs[0], 'ridge' );
 	typeInto( fields.inputs[1], 'Ridge' );
 	typeInto( fields.inputs[2], 'Grat' );
-	typeInto( fields.css, '.section-wrap--look-ridge { gap: 1rem; }\n' );
 	w.press( T('looks/create/submit') );
-	w.reply( 'theme-lab/css', 200, { findings : [] } );
 	w.rest();
-
-	const request = w.requests.filter( function( r ) { return r.action === 'theme-lab/preview' } ).pop();
-	const part = JSON.parse( request.payload.files['parts/section/part.json'] );
-
-	check( 'a style made in the dialog is shown in the preview at once: the request has it as the standard of its component, and the switch of its row is on', part.standard['section-wrap'] === 'ridge' && findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-show-section-section-wrap-ridge' } )[0].getAttribute('aria-pressed') === 'true' );
-	check( '...the saved data has not got it as the standard: the draft holds the style only, and the files of the draft are the part.json without standard', JSON.parse( model.state.files['parts/section/part.json'] ).standard === undefined );
+	check( 'a style that was added has its editor open and is the style the preview shows', w.h.router.current().parts.join() === 'looks,section,section-wrap,ridge' && JSON.parse( w.requests.filter( function( r ) { return r.action === 'theme-lab/preview' } ).pop().payload.files['parts/section/part.json'] ).standard['section-wrap'] === 'ridge' );
 	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
 	model.discard();
 	w.rest();
 
 	const gone = w.requests.filter( function( r ) { return r.action === 'theme-lab/preview' } ).pop();
 
-	check( 'the style leaves the draft (Discard): it is not shown any more, and the request has no file', gone !== undefined && Object.keys( gone.payload.files ).length === 0 );
+	check( 'the style leaves the draft (Discard): its editor is left for the list of the group, and the request has no file', w.h.router.current().parts.join() === 'looks,section' && gone !== undefined && Object.keys( gone.payload.files ).length === 0 );
 }
 
 {
@@ -2503,7 +2862,7 @@ const tabsOf = function( w, group ) {
 	w.h.router.go( 'theme-lab', [ 'looks' ] );
 	w.h.admin['theme-lab'].showCurrent();
 	check( 'a group whose part has css in the draft says so in the table when the table is drawn anew', tableCells( rowOpen( w, 'button' ) )[3] === T('components/summary/css') );
-	visit( w, 'footer', 'part' );
+	visit( w, 'footer' );
 	model.state.view.strip.select('css');
 	w.h.router.go( 'theme-lab', [ 'details' ] );
 	w.h.admin['theme-lab'].showCurrent();
@@ -2537,11 +2896,8 @@ const tabsOf = function( w, group ) {
 	// An address with no tab keeps the tab that is open; the list and the tabs follow the draft
 	const w = world();
 
-	w.open( LISTED(), [ 'looks', 'section', 'looks' ] );
-	w.h.router.go( 'theme-lab', [ 'looks', 'section' ] );
-	w.h.admin['theme-lab'].showCurrent();
-	check( 'an address with the group and no tab keeps the open tab and writes the group', w.h.router.current().parts.join() === 'looks,section' && tabsOf( w, 'section' )[1].getAttribute('aria-selected') === 'true' );
-
+	w.open( LISTED(), [ 'looks', 'section', 'section-wrap', 'regular', 'css' ] );
+	check( 'the editor of the base style opens on the tab its address names', tabsOf( w, 'section' )[1].getAttribute('aria-selected') === 'true' && w.h.router.current().parts.join() === 'looks,section,section-wrap,regular,css' );
 	visit( w, 'section', 'tokens' );
 
 	const input = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === 'section/section-title.tracking' } )[0];
@@ -2566,34 +2922,6 @@ const tabsOf = function( w, group ) {
 }
 
 {
-	// A look that is shown and then taken away is not in the next preview request
-	const w = world();
-
-	w.open( STYLES( { demos : [], partList : PART_LIST(), uses : { known : true, looks : {}, bare : USES().bare } } ), [ 'looks', 'section', 'looks' ] );
-	w.rest();
-	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
-	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-show-section-section-wrap-band' } )[0], 'click' );
-	w.rest();
-
-	const first = w.requests.filter( function( r ) { return r.action === 'theme-lab/preview' } ).pop();
-
-	check( 'the look is in the request while it is shown', JSON.parse( first.payload.files['parts/section/part.json'] ).standard['section-wrap'] === 'band' );
-	w.reply( 'theme-lab/preview', 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
-	fire( findAll( w.mount, function( n ) { return /^theme-lab-look-remove-/.test( n.id ) } )[0], 'click' );
-	w.press( T('looks/remove/yes') );
-
-	const gone = LOOKS();
-
-	gone[0].components[0].own = [];
-	w.reply( 'theme-lab/remove', 200, { stamp : 'stamp-2', hard : false, parts : { section : JSON.stringify( { contract : 'basis@^1.0', tokens : WORKING.tokens } ) }, looks : gone, uses : USES() } );
-	w.rest();
-
-	const next = w.requests.filter( function( r ) { return r.action === 'theme-lab/preview' } ).pop();
-
-	check( 'a look taken away by the action remove is not in the next preview request', next !== undefined && next !== first && Object.keys( next.payload.files ).length === 0 );
-}
-
-{
 	// An inactive component names why in its line
 	const w = world();
 
@@ -2609,15 +2937,16 @@ const tabsOf = function( w, group ) {
 	// The area lists the parts of the working theme: where each came from, its contract, whether it applies or rests and why, the values the build leaves out, the looks it brings and its css
 	const w = world();
 
-	w.open( PARTS(), [ 'looks', 'button', 'part' ] );
+	w.open( PARTS(), [ 'looks', 'button' ] );
 
 	// A view is built when its component is opened, and what was made stays in the page
 	[ 'countdown', 'footer', 'header', 'section' ].forEach( function( group ) {
-		w.h.router.go( 'theme-lab', [ 'looks', group, 'part' ] );
+		w.h.router.go( 'theme-lab', [ 'looks', group ] );
 		w.h.admin['theme-lab'].showCurrent();
 	} );
 
-	const said = text( w.mount );
+	// What is known of the part of a group is in the dialog of the menu Part; the css of the part is in the field of the view
+	const said = [ 'countdown', 'footer', 'header', 'section', 'button' ].map( function( group ) { return partSaid( w, group ) } ).join('\n')+ '\n'+ text( w.mount );
 
 	check( 'the area Parts has a section for each part of the answer, with the label of its group or its name', said.indexOf( 'Footer' ) !== -1 && said.indexOf( 'Header' ) !== -1 && said.indexOf( 'countdown' ) !== -1 );
 	check( 'a part with a source says it: the name, the theme and the version, and that it is a copy; a part with none says it is the theme\'s own', said.indexOf( w.h.ui.format( T('parts/source/from'), 'Cosy', 'cosy', '1.2.0' ) ) !== -1 && said.indexOf( T('parts/source/own') ) !== -1 );
@@ -2631,7 +2960,11 @@ const tabsOf = function( w, group ) {
 	} )() );
 	check( 'the settings the build leaves out are named for a part that applies - a value as the token and its value, a standard look as a look, not as a value - and the looks the part brings with how many templates name each', said.indexOf( w.h.ui.format( T('parts/dropped'), 2, 'footer-col.gap = wide, '+ w.h.ui.format( T('parts/dropped/look'), 'footer-wrap', 'ghost' ) ) ) !== -1 && said.indexOf( 'footer-wrap.dark' ) !== -1 && said.indexOf( w.h.ui.format( T('parts/looks/named'), 2 ) ) !== -1 && said.indexOf( 'header-wrap.bar' ) !== -1 );
 	check( 'the css of each part is in a field of its own with the working theme\'s text; the part of a group whose feature is off is read only, the others are not', areaOfPart( w, 'header' ).value === '.header-logo { min-height: 24px; }\n' && areaOfPart( w, 'footer' ).value === '' && areaOfPart( w, 'countdown' ).readOnly === true && areaOfPart( w, 'footer' ).readOnly !== true && said.indexOf( T('parts/css/off') ) !== -1 );
-	check( 'each part has Remove part, and a group that has no part has none to take away', findAll( w.mount, function( n ) { return /^theme-lab-part-remove-/.test( n.id ) } ).length === 4 && findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-remove-button' } ).length === 0 && w.h.admin['theme-lab'].model.isDirty() === false );
+	check( 'the menu Part of a group has the three items - what is known of the part, the import and Remove part -, and a group that has no part has the first two', ( function() {
+		const names = function( group ) { w.h.router.go( 'theme-lab', [ 'looks', group ] ); w.h.admin['theme-lab'].showCurrent(); return partItems( w, group ).map( function( n ) { return n.textContent.trim() } ).join() };
+
+		return names('footer') === [ T('parts/info'), T('bar/take'), T('parts/remove') ].join() && names('button') === [ T('parts/info'), T('bar/take') ].join();
+	} )() && w.h.admin['theme-lab'].model.isDirty() === false );
 	check( 'a group that has no part is in the list as drawing the standard part: no source, the contract a part would be made with, the sentence of the standard, and its css is a field that can be typed in', said.indexOf( T('parts/source/none') ) !== -1 && said.indexOf( w.h.ui.format( T('parts/standard'), 'basis@^1.0' ) ) !== -1 && areaOfPart( w, 'button' ).value === '' && areaOfPart( w, 'button' ).readOnly !== true && rowText( rowOpen( w, 'button' ), 'badge' ) === null );
 }
 
@@ -2644,12 +2977,15 @@ const tabsOf = function( w, group ) {
 
 	const w = world();
 
-	w.open( PARTS( { partList : list } ), [ 'looks', 'footer', 'part' ] );
+	w.open( PARTS( { partList : list } ), [ 'looks', 'footer' ] );
 
-	const said = text( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'part' } )[0] );
+	const said = partSaid( w, 'footer' );
 
 	check( 'one setting that is left out, and one template that names a look, are said in the singular', said.indexOf( w.h.ui.format( T('parts/dropped/one'), 'footer-col.gap = wide' ) ) !== -1 && said.indexOf( T('parts/looks/named/one') ) !== -1 && said.indexOf( w.h.ui.format( T('parts/looks/named'), 1 ) ) === -1 );
-	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-remove-footer' } )[0], 'click' );
+	fire( partItem( w, 'footer', T('parts/info') ), 'click' );
+	check( 'the look of a part and the number of templates that name it are apart in the text of its line, not run into each other: a space stands between them', text( w.dialog() ).indexOf( 'footer-wrap.dark\n \n'+ T('parts/looks/named/one') ) !== -1 );
+	w.press( 'Close' );
+	fire( partItem( w, 'footer', T('parts/remove') ), 'click' );
 	check( 'the dialog of a part says that one template names the looks that go with it', text( w.dialog() ).indexOf( T('parts/remove/named/one') ) !== -1 );
 }
 
@@ -2661,15 +2997,17 @@ const tabsOf = function( w, group ) {
 
 	const w = world();
 
-	w.open( PARTS( { partList : list } ), [ 'looks', 'header', 'part' ] );
-	check( 'a part that rests says nothing of the settings the build leaves out', text( w.mount ).indexOf( 'header-logo.size' ) === -1 && text( w.mount ).indexOf( w.h.ui.format( T('parts/rests/version'), 'basis@^9.0', '1.0.3' ) ) !== -1 );
+	w.open( PARTS( { partList : list } ), [ 'looks', 'header' ] );
+	const said = partSaid( w, 'header' );
+
+	check( 'a part that rests says nothing of the settings the build leaves out', said.indexOf( 'header-logo.size' ) === -1 && said.indexOf( w.h.ui.format( T('parts/rests/version'), 'basis@^9.0', '1.0.3' ) ) !== -1 );
 }
 
 {
 	// What is typed in the css of a part is asked of the rule with the group once the hand has rested: a css it refuses stays at the field with the kernel's sentences, out of the draft
 	const w = world();
 
-	w.open( PARTS(), [ 'looks', 'footer', 'part' ] );
+	w.open( PARTS(), [ 'looks', 'footer' ] );
 	w.rest();
 	w.requests.length = 0;
 
@@ -2677,7 +3015,7 @@ const tabsOf = function( w, group ) {
 	const area = areaOfPart( w, 'footer' );
 
 	check( 'the view of the header is not built until its component is opened', areaOfPart( w, 'header' ) === undefined );
-	visit( w, 'header', 'part' );
+	visit( w, 'header' );
 	check( '...and its field is there when it is opened', areaOfPart( w, 'header' ) !== undefined );
 
 	typeInto( area, '.footer-wrap { gap: 0; }\n' );
@@ -2706,7 +3044,7 @@ const tabsOf = function( w, group ) {
 	after[2].css = '.footer-wrap { gap: 2rem; }\n';
 	w.answer( 200, { stamp : 'stamp-2', written : [ 'parts/footer/part.css' ], parts : { section : '{}' }, partList : after } );
 	check( '...the answer is the new stamp and the parts anew: nothing is left to save, and the views that are held are drawn anew from it: the css of the footer is the working theme\'s', model.state.stamp === 'stamp-2' && model.isDirty() === false && areaOfPart( w, 'header' ) !== undefined && areaOfPart( w, 'footer' ).value === '.footer-wrap { gap: 2rem; }\n' );
-	visit( w, 'footer', 'part' );
+	visit( w, 'footer' );
 	check( '...and it is the same when the view is shown a second time', areaOfPart( w, 'footer' ) !== undefined && areaOfPart( w, 'footer' ).value === '.footer-wrap { gap: 2rem; }\n' );
 
 	// The draft is thrown away: the field says what the working theme says
@@ -2719,7 +3057,7 @@ const tabsOf = function( w, group ) {
 	// Css typed for a group that has no part brings the part.json with the contract into the same draft, so that the preview and the save see a part
 	const w = world();
 
-	w.open( PARTS(), [ 'looks', 'button', 'part' ] );
+	w.open( PARTS(), [ 'looks', 'button' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 	const area = areaOfPart( w, 'button' );
@@ -2776,7 +3114,7 @@ const tabsOf = function( w, group ) {
 
 	// The area Parts is drawn from the same answer: its field for the group
 	const typeCss = function( state, text ) {
-		state.w.h.router.set( 'theme-lab', [ 'looks', 'button', 'part' ] );
+		state.w.h.router.set( 'theme-lab', [ 'looks', 'button' ] );
 		state.w.h.admin['theme-lab'].showCurrent();
 		typeInto( areaOfPart( state.w, 'button' ), text );
 		state.w.rest();
@@ -2814,7 +3152,7 @@ const tabsOf = function( w, group ) {
 	// Two questions to the rule that are answered in the wrong order: the answer about the css that was typed first is about a css that is gone
 	const w = world();
 
-	w.open( PARTS(), [ 'looks', 'footer', 'part' ] );
+	w.open( PARTS(), [ 'looks', 'footer' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 	const area = areaOfPart( w, 'footer' );
@@ -2836,7 +3174,7 @@ const tabsOf = function( w, group ) {
 	// A working theme that moved while css was typed: the draft is laid over it, the css that was typed stays in its field and in the draft, the parts are the theme's
 	const w = world();
 
-	w.open( PARTS(), [ 'looks', 'footer', 'part' ] );
+	w.open( PARTS(), [ 'looks', 'footer' ] );
 
 	const model = w.h.admin['theme-lab'].model;
 
@@ -2852,7 +3190,7 @@ const tabsOf = function( w, group ) {
 	w.answer( 200, PARTS( { stamp : 'stamp-3', partList : moved } ) );
 
 	// The footer is the section that stays open; the header is made when its head is pressed
-	visit( w, 'header', 'part' );
+	visit( w, 'header' );
 	check( 'the draft lies over the theme as it is: the css typed in the field of the footer stays there and in the draft, the field of the header says the theme\'s new css', model.state.stamp === 'stamp-3' && areaOfPart( w, 'footer' ).value === '.footer-wrap { gap: 3rem; }\n' && model.state.files['parts/footer/part.css'] === '.footer-wrap { gap: 3rem; }\n' && areaOfPart( w, 'header' ).value === '.header-logo { min-height: 48px; }\n' && model.state.files['parts/header/part.css'] === undefined );
 }
 
@@ -2860,10 +3198,10 @@ const tabsOf = function( w, group ) {
 	// A part is taken away: always hard, in the dialog of the panel Theme with the looks that go with it and the tick of the maintenance mode
 	const w = world();
 
-	w.open( PARTS(), [ 'looks', 'footer', 'part' ] );
+	w.open( PARTS(), [ 'looks', 'footer' ] );
 
 	const model = w.h.admin['theme-lab'].model;
-	const remove = findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-remove-footer' } )[0];
+	const remove = partItem( w, 'footer', T('parts/remove') );
 
 	model.change( 'theme.css', '.x { color: red }\n' );
 	fire( remove, 'click' );
@@ -2900,8 +3238,8 @@ const tabsOf = function( w, group ) {
 	// The part of a group whose feature is off: the sentence says nothing draws the group afterwards; a refusal of the server is said and the panel is read anew after a change that began
 	const w = world();
 
-	w.open( PARTS(), [ 'looks', 'countdown', 'part' ] );
-	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-remove-countdown' } )[0], 'click' );
+	w.open( PARTS(), [ 'looks', 'countdown' ] );
+	fire( partItem( w, 'countdown', T('parts/remove') ), 'click' );
 	check( 'the dialog of a part that rests says that its feature is off and nothing draws the group afterwards; there are no looks to name', text( w.dialog() ).indexOf( T('parts/remove/off') ) !== -1 && text( w.dialog() ).indexOf( T('parts/remove/standard') ) === -1 && text( w.dialog() ).indexOf( w.h.ui.format( T('parts/remove/looks'), '' ) ) === -1 );
 	w.press( T('parts/remove/title') );
 
@@ -2913,12 +3251,12 @@ const tabsOf = function( w, group ) {
 
 	const failed = world();
 
-	failed.open( PARTS(), [ 'looks', 'footer', 'part' ] );
-	fire( findAll( failed.mount, function( n ) { return n.id === 'theme-lab-part-remove-footer' } )[0], 'click' );
+	failed.open( PARTS(), [ 'looks', 'footer' ] );
+	fire( partItem( failed, 'footer', T('parts/remove') ), 'click' );
 	failed.press( T('parts/remove/title') );
 	failed.reply( 'theme-lab/remove-part', 409, { error : 'x', code : 'theme-lab_no_part', params : [ 'footer' ] } );
 	check( 'a refusal of the server is said with its words and the panel is not read anew for a change that did not begin', failed.requests.every( function( r ) { return r.action !== 'theme-lab/list' } ) );
-	fire( findAll( failed.mount, function( n ) { return n.id === 'theme-lab-part-remove-footer' } )[0], 'click' );
+	fire( partItem( failed, 'footer', T('parts/remove') ), 'click' );
 	failed.press( T('parts/remove/title') );
 	failed.reply( 'theme-lab/remove-part', 500, { error : 'x', code : 'theme-lab_x', state : '20260101000000-3' } );
 	check( '...and a change that failed after it began, with a state saved, reads the panel anew', failed.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
@@ -2928,7 +3266,7 @@ const tabsOf = function( w, group ) {
 	// A website with no part in its working theme says so
 	const w = world();
 
-	w.open( PARTS( { partList : [] } ), [ 'looks', 'section', 'part' ] );
+	w.open( PARTS( { partList : [] } ), [ 'looks', 'section' ] );
 	check( 'a working theme with no part says there is nothing to show of it in the tab Part, and has nothing to take away', text( w.mount ).indexOf( T('component/none') ) !== -1 && findAll( w.mount, function( n ) { return /^theme-lab-part-remove-/.test( n.id ) } ).length === 0 );
 }
 
@@ -2950,15 +3288,15 @@ const SOURCE_PARTS = function() {
 const selectOf = function( w, key ) { return findAll( w.dialog(), function( n ) { return n.tagName === 'SELECT' } )[key === 'source' ? 0 : 1] };
 const choose = function( select, value ) { select.value = value; fire( select, 'change' ) };
 // The button of the dialog in the tab Part of the component that is open
-const takeOf = function( w, group ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-take-'+ ( group === 'parts' || group === 'looks' ? 'footer' : group ) } )[0] };
+const takeOf = function( w, group ) { return partItem( w, group === 'parts' || group === 'looks' ? 'footer' : group, T('bar/take') ) };
 
 {
 	// The dialog is in both areas, asks the themes there are to take from, and offers a part or a look of the one that is chosen
 	const w = world();
 
-	w.open( PARTS(), [ 'looks', 'footer', 'part' ] );
+	w.open( PARTS(), [ 'looks', 'footer' ] );
 	w.requests.length = 0;
-	check( 'the tab Part of a component and the list of the components have the button Take from a theme', takeOf( w, 'parts' ) !== undefined && takeOf( w, 'parts' ).textContent.trim() === T('take') );
+	check( 'the menu Part of a group has the item Take from a theme', takeOf( w, 'parts' ) !== undefined && takeOf( w, 'parts' ).textContent.trim() === T('bar/take') );
 	check( '...and it asks nothing until it is pressed', none( w, 'theme-lab/sources' ) && w.h.admin['theme-lab'].model.isDirty() === false );
 
 	const told = [];
@@ -3084,7 +3422,7 @@ const takeOf = function( w, group ) { return findAll( w.mount, function( n ) { r
 
 {
 	// An old address opened while the lab is open lands on the new place
-	[ [ [ 'page' ], 'looks,page', 'tokens' ], [ [ 'css' ], 'looks,page', 'css' ], [ [ 'components', 'section', 'looks' ], 'looks,section', 'looks' ] ].forEach( function( one ) {
+	[ [ [ 'page' ], 'looks,page', 'tokens' ], [ [ 'css' ], 'looks,page', 'css' ], [ [ 'components', 'section', 'looks' ], 'looks,section', '' ] ].forEach( function( one ) {
 
 		const w = world();
 
@@ -3095,7 +3433,7 @@ const takeOf = function( w, group ) { return findAll( w.mount, function( n ) { r
 		const group = one[1].split(',')[1];
 		const tab = findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf( 'theme-lab-component-'+ group+ '-' ) === 0 && n.getAttribute('aria-selected') === 'true' } ).map( function( n ) { return n.id.slice( ( 'theme-lab-component-'+ group+ '-' ).length ) } ).join();
 
-		check( 'the address #theme-lab/'+ one[0].join('/')+ ' opened while the lab is open lands on #theme-lab/'+ one[1].replace( ',', '/' )+ ', tab '+ one[2], w.h.router.current().parts.join() === one[1] && w.h.admin['theme-lab'].model.state.area === 'looks' && tab === one[2] );
+		check( 'the address #theme-lab/'+ one[0].join('/')+ ' opened while the lab is open lands on #theme-lab/'+ one[1].replace( ',', '/' )+ ( one[2] === '' ? ', the list of its looks with no tab' : ', tab '+ one[2] ), w.h.router.current().parts.join() === one[1] && w.h.admin['theme-lab'].model.state.area === 'looks' && tab === one[2] );
 	} );
 }
 
@@ -3120,7 +3458,7 @@ const takeOf = function( w, group ) { return findAll( w.mount, function( n ) { r
 	const w = world();
 	const told = [];
 
-	w.open( PARTS(), [ 'looks', 'footer', 'part' ] );
+	w.open( PARTS(), [ 'looks', 'footer' ] );
 	w.requests.length = 0;
 	w.h.ui.say = function( words ) { told.push( words ) };
 	takeOf( w, 'parts' ).click();
@@ -3142,7 +3480,7 @@ const takeOf = function( w, group ) { return findAll( w.mount, function( n ) { r
 	const told = [];
 	const modes = [];
 
-	w.open( PARTS(), [ 'looks', 'footer', 'part' ] );
+	w.open( PARTS(), [ 'looks', 'footer' ] );
 	w.requests.length = 0;
 	w.h.admin.mode.maintenance = function( on ) { modes.push( on ) };
 	w.h.ui.say = function( words ) { told.push( words ) };
@@ -3189,7 +3527,7 @@ const takeOf = function( w, group ) { return findAll( w.mount, function( n ) { r
 	const w = world();
 	const told = [];
 
-	w.open( PARTS(), [ 'looks', 'section', 'part' ] );
+	w.open( PARTS(), [ 'looks', 'section' ] );
 	w.requests.length = 0;
 	w.h.ui.say = function( words ) { told.push( words ) };
 	takeOf( w, 'section' ).click();
@@ -3222,7 +3560,7 @@ const takeOf = function( w, group ) { return findAll( w.mount, function( n ) { r
 	const w = world();
 	const told = [];
 
-	w.open( PARTS(), [ 'looks', 'footer', 'part' ] );
+	w.open( PARTS(), [ 'looks', 'footer' ] );
 	w.requests.length = 0;
 	w.h.ui.say = function( words ) { told.push( words ) };
 	w.h.admin['theme-lab'].model.change( 'theme.css', '.x { color: red }\n' );
@@ -5005,11 +5343,11 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	// A component group may be named blocks, as any group may: no id of the lab is there twice, and the area Blocks has no button of the old dialog
 	const w = world();
 
-	w.open( PARTS( { partList : PART_LIST().map( function( one ) { return one.group === 'footer' ? Object.assign( one, { group : 'blocks', label : 'Blocks' } ) : one } ) } ), [ 'looks', 'blocks', 'part' ] );
+	w.open( PARTS( { partList : PART_LIST().map( function( one ) { return one.group === 'footer' ? Object.assign( one, { group : 'blocks', label : 'Blocks' } ) : one } ) } ), [ 'looks', 'blocks' ] );
 
 	const ids = findAll( w.mount, function( n ) { return typeof n.id === 'string' && n.id !== '' } ).map( function( n ) { return n.id } );
 
-	check( 'with a group named blocks no id of the lab is there twice, the button of that group is its own, and the area Blocks has no button that takes a block from a theme', ids.length === new Set( ids ).size && ids.indexOf('theme-lab-take-blocks') !== -1 && ids.indexOf('theme-lab-blocks-take') === -1 );
+	check( 'with a group named blocks no id of the lab is there twice, the button of that group is its own, and the area Blocks has no button that takes a block from a theme', ids.length === new Set( ids ).size && ids.indexOf('theme-lab-part-menu-blocks') !== -1 && ids.indexOf('theme-lab-blocks-take') === -1 );
 }
 
 // --- N2. The own pool: copying into it, duplicating, deleting and the file -----------------------------------------------------
@@ -5613,7 +5951,7 @@ const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n
 }
 
 {
-	// Copy into the pool, from the tab Looks of a component: a button at a look of the theme that is no word of the schema; the request names the group, the component and the word on the stamp; a key the pool holds is asked
+	// Copy into the pool, from the list of the styles of a group: an item in the menu of a look of the theme that is no word of the schema; the request names the group, the component and the word on the stamp; a key the pool holds is asked
 	const data = STYLES();
 
 	data.looks[0].components[1].own = [ { look : 'card', label : { en_US : 'Card' }, text : 'Card', ground : '', css : '.section-col--look-card { gap: 0; }\n', source : false, colours : true } ];
@@ -5622,17 +5960,19 @@ const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n
 	const f = w.h.ui.format;
 	const told = [];
 
-	w.open( data, [ 'looks', 'section', 'looks' ] );
+	w.open( data, [ 'looks', 'section' ] );
 	w.requests.length = 0;
 	w.h.ui.say = function( words ) { told.push( words ) };
 
-	const copyOf = function( word ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-pool-section-'+ word } )[0] };
+	// The item of the menu of a row, and the button that opens the menu, where the focus comes back
+	const copyOf = function( word ) { return styleItem( styleRow( w, word.replace( /-[a-z]+$/, '' ), word.replace( /^.*-/, '' ) ), T('looks/pool') ) };
+	const moreOf = function( word ) { return styleButton( w, 'more', word.replace( /-[a-z]+$/, '' ), word.replace( /^.*-/, '' ) ) };
 
-	check( 'a look of the theme has the button Copy to look pool, named with the look, and a look that colours a look of the schema has none', copyOf('section-wrap-band') !== undefined && copyOf('section-wrap-band').textContent.trim() === T('looks/pool') && copyOf('section-wrap-band').getAttribute('aria-label') === f( T('looks/pool/of'), 'band' )
-		&& findAll( w.mount, function( n ) { return /^theme-lab-look-pool-/.test( n.id ) } ).length === 1 && findAll( w.mount, function( n ) { return /^theme-lab-look-edit-section-section-col-card/.test( n.id ) } ).length === 1 );
-	check( '...the looks of the schema have none: the schema\'s are the component\'s', findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-pool-section-section-wrap-regular' || n.id === 'theme-lab-look-pool-section-section-col-regular' } ).length === 0 );
+	check( 'a look of the theme has the item Copy to look pool in its menu, and a look that colours a look of the schema has none', copyOf('section-wrap-band') !== undefined && copyOf('section-wrap-band').textContent.trim() === T('looks/pool')
+		&& styleItem( styleRow( w, 'section-col', 'card' ), T('looks/pool') ) === undefined && styleRow( w, 'section-col', 'card' ) !== undefined );
+	check( '...the looks of the schema have none: the schema\'s are the component\'s', styleItem( styleRow( w, 'section-wrap', 'regular' ), T('looks/pool') ) === undefined && styleItem( styleRow( w, 'section-col', 'regular' ), T('looks/pool') ) === undefined );
 
-	copyOf('section-wrap-band').focus();
+	moreOf('section-wrap-band').focus();
 	fire( copyOf('section-wrap-band'), 'click' );
 	check( 'a press sends the group, the component and the word on the stamp - no path, no key - and nothing is asked first', w.requests.length === 1 && w.requests[0].action === 'theme-lab/lookpool-copy' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { stamp : 'stamp-1', group : 'section', component : 'section-wrap', look : 'band', over : false } ) && w.dialog() === null );
 	w.reply( 'theme-lab/lookpool-copy', 409, { error : 'x', code : 'theme-lab_pool_look_ask', params : [ 'section-wrap-band' ], key : 'section-wrap-band', held : { own : true, labels : { en_US : 'Old band' } } } );
@@ -5640,13 +5980,13 @@ const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n
 	w.press( T('lookpool/copy/yes/over') );
 	check( 'Replace and copy sends the request a second time with over', w.requests.length === 1 && w.requests[0].payload.over === true );
 	w.reply( 'theme-lab/lookpool-copy', 200, { key : 'section-wrap-band', replaced : true } );
-	check( 'the answer is said, and the focus is on the button that was pressed', told.indexOf( f( T('lookpool/copied/over'), 'band', 'section-wrap' ) ) !== -1 && w.h.doc.activeElement === copyOf('section-wrap-band') );
+	check( 'the answer is said, and the focus is on the button that was pressed', told.indexOf( f( T('lookpool/copied/over'), 'band', 'section-wrap' ) ) !== -1 && w.h.doc.activeElement === moreOf('section-wrap-band') );
 
 	fire( copyOf('section-wrap-band'), 'click' );
 	// The hand moves on while the answer is on its way: the focus comes back to the button that was pressed
-	findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n !== copyOf('section-wrap-band') } )[0].focus();
+	findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n !== moreOf('section-wrap-band') } )[0].focus();
 	w.reply( 'theme-lab/lookpool-copy', 200, { key : 'section-wrap-band', replaced : false } );
-	check( 'a key the pool does not hold is copied with no question, and the focus is back on the button that was pressed', told.indexOf( f( T('lookpool/copied'), 'band', 'section-wrap' ) ) !== -1 && w.h.doc.activeElement === copyOf('section-wrap-band') );
+	check( 'a key the pool does not hold is copied with no question, and the focus is back on the button that was pressed', told.indexOf( f( T('lookpool/copied'), 'band', 'section-wrap' ) ) !== -1 && w.h.doc.activeElement === moreOf('section-wrap-band') );
 	// A theme that was changed meanwhile is read anew
 	w.requests.length = 0;
 	fire( copyOf('section-wrap-band'), 'click' );
@@ -5659,10 +5999,10 @@ const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n
 	const w = world();
 	const told = [];
 
-	w.open( STYLES(), [ 'looks', 'section', 'looks' ] );
+	w.open( STYLES(), [ 'looks', 'section' ] );
 	w.h.ui.say = function( words ) { told.push( words ) };
 
-	fire( findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } )[0], 'click' );
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-create-section-section-wrap' } )[0], 'click' );
 
 	const fields = fieldsOf( w.dialog() );
 
@@ -5671,10 +6011,10 @@ const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n
 	typeInto( fields.inputs[2], 'Grat' );
 	w.press( T('looks/create/submit') );
 
-	const copyOf = function( word ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-pool-section-section-wrap-'+ word } )[0] };
+	const copyOf = function( word ) { return styleItem( styleRow( w, 'section-wrap', word ), T('looks/pool') ) };
 
 	w.requests.length = 0;
-	check( 'a look that is only in the draft has the button too', copyOf('ridge') !== undefined && copyOf('band') !== undefined );
+	check( 'a look that is only in the draft has the item too', copyOf('ridge') !== undefined && copyOf('band') !== undefined );
 	fire( copyOf('ridge'), 'click' );
 	check( 'but it copies nothing: it says that the look is not saved yet', w.requests.length === 0 && told.length === 1 && told[0] === w.h.ui.format( T('looks/pool/draft'), 'ridge' ) );
 	fire( copyOf('band'), 'click' );
