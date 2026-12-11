@@ -130,10 +130,17 @@
 	color: var(--editor-text-secondary);
 }
 
-/* A token: its field with - and + at the side, and in the line of its label the measured value and the reset button at the right */
+/* A token: its field with - and + at the side, and in the line of its label the measured value and the reset button at the right. The box of a component is a
+   .nino-admin-fieldgrid and a token a .nino-admin-field of it: in the settings column of the lab, from the width at which the workbench puts the name of a field at the left
+   of it (see below), the token is the grid of the workbench - the name at the left, the field with its - and + at the right - and under that width the name stands above */
 #theme-lab-list .theme-lab-token {
 	display: grid;
-	gap: var(--nino-admin-space-1);
+	row-gap: var(--nino-admin-space-1);
+	margin: 0;
+}
+
+#theme-lab-list .theme-lab-token > .theme-lab-token-name {
+	margin: 0;
 }
 
 #theme-lab-list .theme-lab-token-main {
@@ -181,6 +188,51 @@
 #theme-lab-list .theme-lab-token-name > .nino-admin-reset {
 	flex: 0 0 auto;
 	margin-inline-start: 0;
+}
+
+/* The name of the token stands in the column of the names of the workbench (45% of the fieldgrid from 29 rem of the settings column, see .nino-admin-fieldgrid): the reset button is the last of the
+   line of the name, at its right, and the measured value is the second line of the column. Only the box of the tokens is a fieldgrid; the boxes of the looks and of the details
+   keep their own spacing. The line between two tokens is drawn by the second visible token on, so that a search that leaves out the first ones draws none under the heading */
+@container nino-settings (min-width: 29rem) {
+	#theme-lab-list .theme-lab-component.nino-admin-fieldgrid {
+		gap: 0;
+	}
+
+	#theme-lab-list .theme-lab-component.nino-admin-fieldgrid > .theme-lab-component-title {
+		margin-bottom: var(--nino-admin-space-2);
+	}
+
+	#theme-lab-list .theme-lab-component.nino-admin-fieldgrid > .theme-lab-token {
+		border-top: 0;
+	}
+
+	#theme-lab-list .theme-lab-component.nino-admin-fieldgrid > .theme-lab-token:not([hidden]) ~ .theme-lab-token:not([hidden]) {
+		border-top: 1px solid var(--editor-separator);
+	}
+
+	#theme-lab-list .theme-lab-token-name {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: start;
+		column-gap: var(--nino-admin-space-2);
+	}
+
+	#theme-lab-list .theme-lab-token-name > :first-child {
+		grid-column: 1;
+		grid-row: 1;
+	}
+
+	#theme-lab-list .theme-lab-token-name > .nino-admin-reset {
+		grid-column: 2;
+		grid-row: 1;
+	}
+
+	#theme-lab-list .theme-lab-token-name > .theme-lab-measure {
+		grid-column: 1 / -1;
+		grid-row: 2;
+		margin-inline-start: 0;
+		line-height: 1.25rem;
+	}
 }
 
 /* The two buttons of a step are as wide as they are high, and a number field has no spin buttons of its own beside them */

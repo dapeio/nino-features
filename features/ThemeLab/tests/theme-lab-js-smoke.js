@@ -750,6 +750,27 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 		check( 'Default is an icon button in the line of the label, with its name as the tooltip and no word of its own', reset.className.indexOf('nino-admin-reset') !== -1 && reset.className.indexOf('theme-lab-reset') === -1 && reset.className.indexOf('nino-admin-btn-icon') !== -1 && reset.textContent === '' && reset.title === 'Reset Size of the title to the default' && reset.getAttribute('aria-label') === w.h.ui.format( workbench['/_admin/common/label/reset-default'], 'Size of the title' ) );
 		check( '...the line is the first thing of the token, above the field with its - and +, the width of the whole row: the name, the measured value, then the button', line.parentNode.children[0] === line && line.parentNode.children[1].children.indexOf( field.parentNode ) !== -1 && line.children.length === 3 && line.children[1].className.indexOf('theme-lab-measure') !== -1 && line.children[2] === reset );
 		check( '...the field is named by the words of the line alone - not by the value or the button', labelled !== undefined && labelled === line.children[0] && text( labelled ) === 'Size of the title' && field.id !== '' && text( field.parentNode ) === '' );
+		// The tokens of a box stand as the fields of the workbench's .nino-admin-fieldgrid: the box is the grid, a token a .nino-admin-field of it, and the line of the name its first child, which the
+		// workbench puts in the column of the names (the rules are the kernel's: the settings column decides, from 29 rem, whether the name stands at the left)
+		const classes = function( node ) { return String( node.className ).split(' ') };
+		const box = line.parentNode.parentNode;
+		const all = findAll( w.mount, function( n ) { return classes( n ).indexOf('theme-lab-token') !== -1 } );
+
+		check( 'a token is a field of the workbench\'s grid of fields: the box of its component is a .nino-admin-fieldgrid, the token a .nino-admin-field in it, the line of the name its first child and the field with its - and + its second',
+			classes( box ).indexOf('theme-lab-component') !== -1 && classes( box ).indexOf('nino-admin-fieldgrid') !== -1 && classes( line.parentNode ).indexOf('nino-admin-field') !== -1
+			&& line.tagName === 'SPAN' && line.parentNode.children.length === 2 && line.parentNode.parentNode === box );
+		check( '...and every token of the page is one: none is drawn outside a fieldgrid, none without the class of a field', all.length > 0 && all.every( function( n ) { return classes( n ).indexOf('nino-admin-field') !== -1 && classes( n.parentNode ).indexOf('nino-admin-fieldgrid') !== -1 } ) );
+		{
+			const sheet = fs.readFileSync( path.join( featureDir, 'assets/admin.css' ), 'utf8' ).replace( /\/\*[\s\S]*?\*\//g, '' );
+			const wide = /@container nino-settings \(min-width: 29rem\) \{([\s\S]*?)\n\}\n/.exec( sheet );
+
+			check( '...from the width of the settings column at which the workbench puts the name at the left, the line of the name is a grid of the name and the reset button with the measured value under them, and the spacing of the box is the grid\'s own',
+				wide !== null && /\.theme-lab-token-name\s*\{[^}]*display:\s*grid/.test( wide[1] ) && /\.theme-lab-token-name > \.nino-admin-reset\s*\{[^}]*grid-column:\s*2/.test( wide[1] ) && /\.theme-lab-token-name > \.theme-lab-measure\s*\{[^}]*grid-row:\s*2/.test( wide[1] )
+				&& /\.theme-lab-component\.nino-admin-fieldgrid\s*\{\s*gap:\s*0/.test( wide[1] ) );
+			check( '...and only the box of the tokens is touched: every rule of it names the fieldgrid, so the boxes of the looks and of the details keep their spacing; the line between tokens is drawn from the second visible token on',
+				wide !== null && wide[1].split('{').map( function( part ) { return part.split('}').pop().trim() } ).filter( function( selector ) { return selector.indexOf('theme-lab-component') !== -1 } ).every( function( selector ) { return /theme-lab-component\.nino-admin-fieldgrid/.test( selector ) } )
+				&& /\.theme-lab-token:not\(\[hidden\]\) ~ \.theme-lab-token:not\(\[hidden\]\)\s*\{[^}]*border-top:\s*1px solid/.test( wide[1] ) );
+		}
 		reset.focus();
 		fire( labelled, 'click' );
 		check( '...a press on the words gives the focus to the field and does not press the button', field.focused === true && reset.focused !== true && buttonOf( 'Reset Size of the title to the default' ).disabled === false );

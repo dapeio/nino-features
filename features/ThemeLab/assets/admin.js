@@ -1010,7 +1010,7 @@
 	const stepper = function( group, component, spec ) {
 
 		const id = group+ '/'+ spec.key;
-		const holder = el( 'div', 'theme-lab-token' );
+		const holder = el( 'div', 'theme-lab-token nino-admin-field' );
 		const isWord = WORDS.indexOf( spec.kind ) !== -1;
 		const name = function( text ) { return spec.kind === 'colour' ? word( 'colour/'+ text ) : ( spec.kind === 'font' ? word( 'font/'+ text ) : text ) };
 
@@ -1391,7 +1391,7 @@
 
 		boxes.forEach( function( one ) {
 
-			const box = el( 'div', 'theme-lab-component' );
+			const box = el( 'div', 'theme-lab-component nino-admin-fieldgrid' );
 			const entries = [];
 
 			if( one.section !== undefined )
