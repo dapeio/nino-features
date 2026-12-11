@@ -1,6 +1,5 @@
-/*	Form, bold: square fields in a frame of twice the line in the ink of the ground, the labels in small capitals, and the button in the ink with the ground as its writing; a field in use takes the frame in the accent	*/
+/*	Form, bold: fields in a frame of twice the line in the ink of the ground, the labels in small capitals, and the button in the ink with the ground as its writing; a field in use takes the frame in the accent. The square corners of the fields, the button and the message are the value of a token, in the part.json of the look	*/
 .form--look-bold .form-label { font-size: var(--page-text-1); text-transform: uppercase; letter-spacing: calc( var(--form-size) * .08 ); }
-.form--look-bold .form-control { border: calc( var(--page-line) * 2 ) solid var(--brand-ink); border-radius: 0; }
+.form--look-bold .form-control { border: calc( var(--page-line) * 2 ) solid var(--brand-ink); }
 .form--look-bold .form-control:focus-visible { border-color: var(--brand-accent); }
-.form--look-bold .form-submit { border-color: var(--brand-ink); border-radius: 0; background: var(--brand-ink); color: var(--brand-ground); text-transform: uppercase; letter-spacing: calc( var(--form-size) * .08 ); }
-.form--look-bold .form-message { border-radius: 0; }
+.form--look-bold .form-submit { border-color: var(--brand-ink); background: var(--brand-ink); color: var(--brand-ground); text-transform: uppercase; letter-spacing: calc( var(--form-size) * .08 ); }

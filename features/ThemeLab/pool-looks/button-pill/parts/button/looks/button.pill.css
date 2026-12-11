@@ -1,2 +1,0 @@
-/*	Button, pill: the corners are as round as the largest height allows and the sides carry a quarter more padding; the weights, their colours and their sizes stay the tones' and the sizes' own	*/
-.button--look-pill { border-radius: var(--button-height-l); padding-inline: calc( var(--button-space-inline) * 1.25 ); }

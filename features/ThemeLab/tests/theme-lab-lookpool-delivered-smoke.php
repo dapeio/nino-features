@@ -5,12 +5,14 @@ declare(strict_types=1);
  *	Nino features
  *	theme-lab-lookpool-delivered-smoke.php		Contract test for the looks the feature delivers in pool-looks/<entry>/: every one is an entry to the check of the look pool with every feature of the catalogue switched
  *																						on, one look of one component, a word the schema of the component has not, labels in both languages, only the tokens of its own component and the brand in its css, and the
- *																						working theme takes it. The folder is not there while the maintainer has put no entry in it: the suite then says so and holds what it can
+ *																						working theme takes it. A look says what a token can say - a radius, a transform, the padding at the sides - as a value of that token and keeps the rest in its css; a look
+ *																						of values alone has no css. The folder is not there while the maintainer has put no entry in it: the suite then says so and holds what it can
  *
  *																						A. the folder pool-looks/ of the feature: what is in it, and no folder parts/ or looks/ beside it that the kernel would read as a part or the looks of the feature
  *																						B. each entry: listed without a reason, not off, one part.json with one look and its css and no other file, the key <component>-<look>, the word, the labels, the contract
  *																						C. the rule of the build: no colour and no measure of its own in the css - the values are tokens of its component, of the page or of the brand
  *																						D. importing: every entry is taken into the working theme, and the css of the website has the look
+ *																						E. the values: the ones each look delivers, the checker of the kernel and the compiler take them all without a word dropped, and the stylesheet writes them under the class of the look
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-lookpool-delivered-smoke.php
  *				 NINO_ROOT=../nino php features/ThemeLab/tests/theme-lab-lookpool-delivered-smoke.php
@@ -47,6 +49,20 @@ function ldvFilesOf( string $base ): array {
 	ksort( $files );
 
 	return $files;
+}
+
+/** What is wrong with the values of a look, '' for none: a string each, for a token of the component of the look, in the order of the names */
+function ldvValuesProblem( array $values, string $component ): string {
+
+	$keys = array_map( 'strval', array_keys( $values ) );
+	$sorted = $keys;
+	sort( $sorted );
+
+	foreach( $values as $key => $value )
+		if( is_string( $value ) === false || $value === '' || str_starts_with( (string) $key, $component. '.' ) === false )
+			return 'the value of '. $key. ' is no string or the token is no token of '. $component;
+
+	return $keys === $sorted ? '' : 'the names are not in order';
 }
 
 /** One action of the panel of the lab, as the workbench sends it */
@@ -115,7 +131,8 @@ foreach( $names as $name ) {
 		continue;
 	}
 
-	if( count( $parts ) !== 1 || count( $css ) !== 1 || count( $files ) !== 2 ) {
+	// One part.json, and the css of the look where the look has anything to say that a token cannot
+	if( count( $parts ) !== 1 || count( $css ) > 1 || count( $files ) !== 1 + count( $css ) ) {
 		$problems[$name] = 'files: '. implode( ', ', array_keys( $files ) );
 		continue;
 	}
@@ -128,8 +145,10 @@ foreach( $names as $name ) {
 
 	if( array_keys( $json ) !== [ 'contract', 'looks' ] || count( (array) $json['looks'] ) !== 1 || count( $words ) !== 1 )
 		$problems[$name] = 'part.json is more than the contract and one look of one component';
-	elseif( $name !== $component. '-'. $word || basename( $css[0] ) !== $component. '.'. $word. '.css' )
+	elseif( $name !== $component. '-'. $word || ( $css !== [] && basename( $css[0] ) !== $component. '.'. $word. '.css' ) )
 		$problems[$name] = 'key or file does not say <component>-<look>';
+	elseif( array_diff_key( $entry, [ 'label' => 1, 'ground' => 1, 'tokens' => 1 ] ) !== [] || ldvValuesProblem( (array) ( $entry['tokens'] ?? [] ), $component ) !== '' )
+		$problems[$name] = 'the entry says more than labels, a ground and values'. ( ldvValuesProblem( (array) ( $entry['tokens'] ?? [] ), $component ) !== '' ? ': '. ldvValuesProblem( (array) ( $entry['tokens'] ?? [] ), $component ) : '' );
 	elseif( $word === 'regular' || in_array( $word, (array) ( $appData[\Nino\Components::REGISTRY][$component]['looks'] ?? [] ), true ) === true )
 		$problems[$name] = 'the word is one of the schema of the component';
 	elseif( array_keys( (array) ( $entry['label'] ?? [] ) ) !== [ 'de_DE', 'en_US' ] || in_array( '', (array) $entry['label'], true ) === true )
@@ -137,7 +156,7 @@ foreach( $names as $name ) {
 	elseif( ( $row['labels'] ?? [] ) !== $entry['label'] || ( $row['component'] ?? '' ) !== $component || ( $row['look'] ?? '' ) !== $word )
 		$problems[$name] = 'the list does not say what the entry says';
 	else
-		$looks[$name] = [ 'component' => $component, 'word' => $word, 'css' => $files[$css[0]], 'ground' => $entry['ground'] ?? null, 'group' => $row['group'] ?? '' ];
+		$looks[$name] = [ 'component' => $component, 'word' => $word, 'css' => $css === [] ? null : $files[$css[0]], 'tokens' => (array) ( $entry['tokens'] ?? [] ), 'ground' => $entry['ground'] ?? null, 'group' => $row['group'] ?? '' ];
 }
 
 check( 'every look the feature delivers - '. count( $names ). ' - is an entry to the check of the look pool, one look of one component, with a word of its own, its key and its labels'. ( $problems !== [] ? ': '. json_encode( $problems ) : '' ), $problems === [] );
@@ -151,7 +170,7 @@ $loose = [];
 foreach( $looks as $name => $look ) {
 
 	// What a stylesheet does not carry of its own: a colour (hex, a function, a name of one the way a keyword is) and a length that has a unit - a number with no unit is a ratio, 0 is none
-	$bare = (string) preg_replace( [ '#/\*.*?\*/#s', '#var\(\s*--[a-z0-9-]+\s*\)#i' ], '', $look['css'] );
+	$bare = (string) preg_replace( [ '#/\*.*?\*/#s', '#var\(\s*--[a-z0-9-]+\s*\)#i' ], '', (string) $look['css'] );
 
 	if( preg_match( '/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i', $bare ) === 1 )
 		$loose[$name][] = 'a colour of its own';
@@ -185,7 +204,7 @@ foreach( $looks as $name => $look )
 	if( ( $working['parts/'. $look['group']. '/looks/'. $look['component']. '.'. $look['word']. '.css'] ?? null ) !== $look['css'] )
 		$missing[] = $name;
 
-check( 'the css of each is in the working theme, byte for byte'. ( $missing !== [] ? ': '. json_encode( $missing ) : '' ), $missing === [] );
+check( 'the css of each is in the working theme, byte for byte, and a look with no css has no file'. ( $missing !== [] ? ': '. json_encode( $missing ) : '' ), $missing === [] );
 
 $request = [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'REMOTE_ADDR' => '127.0.0.1' ];
 \Nino\Http::request( $appData, $request );
@@ -203,6 +222,74 @@ foreach( $looks as $name => $look )
 		$absent[] = $name;
 
 check( 'the css of the website has each look after the import'. ( $absent !== [] ? ': '. json_encode( $absent ) : '' ), $absent === [] );
+
+echo "\nE. The values\n";
+
+// What each look says as a value of a token - the planned split of what a token says exactly or in its effect (a radius, a letter case, the padding at the sides) from what only css says
+$said = [
+	'button-caps' => [ 'button.radius' => '0', 'button.transform' => 'uppercase' ],
+	'button-offset' => [ 'button.radius' => '0' ],
+	'button-pill' => [ 'button.radius' => '999px', 'button.space-inline' => '125%' ],
+	'button-underline' => [ 'button.radius' => '0', 'button.space-inline' => '0' ],
+	'form-bold' => [ 'form.radius' => '0' ],
+];
+
+check( 'the looks of values are the ones planned and say the values planned: no other look has a value', array_filter( array_map( static fn( array $look ): array => $look['tokens'], $looks ) ) === $said );
+check( 'a look that has nothing left for its css has no css: the pill', array_keys( array_filter( $looks, static fn( array $look ): bool => $look['css'] === null ) ) === [ 'button-pill' ] );
+
+$files = Theme::current( $appData )['files'];
+$travelled = [];
+
+foreach( $said as $name => $values )
+	if( ( (array) json_decode( (string) ( $files['parts/'. $looks[$name]['group']. '/part.json'] ?? '' ), true )['looks'][$looks[$name]['component']][$looks[$name]['word']]['tokens'] ?? [] ) !== $values )
+		$travelled[] = $name;
+
+check( 'the values of each look are in the part.json of the working theme as they are delivered'. ( $travelled !== [] ? ': '. json_encode( $travelled ) : '' ), $travelled === [] );
+// The control: the checker refuses a value of no form and a token of another component; a word the kind has not is the compiler's to drop
+$poisoned = static function( array $files, string $group, string $component, string $look, array $values ) use ( &$appData ): ?array {
+
+	$part = (array) json_decode( (string) $files['parts/'. $group. '/part.json'], true );
+	$part['looks'][$component][$look]['tokens'] = $values;
+	$files['parts/'. $group. '/part.json'] = (string) json_encode( $part );
+
+	return \Nino\Packages::check( $appData, 'theme', $files );
+};
+
+check( 'the checker of the kernel takes the working theme with every look, and refuses it with a value of no form or a token of another component in one of them',
+	\Nino\Packages::check( $appData, 'theme', $files ) === null && $poisoned( $files, 'button', 'button', 'caps', [ 'button.transform' => 'UPPER' ] ) !== null && $poisoned( $files, 'button', 'button', 'caps', [ 'form.radius' => '0' ] ) !== null
+	&& $poisoned( $files, 'button', 'button', 'caps', [ 'button.radius' => '0', 'button.transform' => 'uppercase' ] ) === null );
+
+$compiled = Theme\Compiler::compile( $appData, $files );
+// The control: a word the kind has not passes the checker (its form is good) and is dropped by the compiler, with its look
+$shout = (array) json_decode( $files['parts/button/part.json'], true );
+$shout['looks']['button']['caps']['tokens'] = [ 'button.transform' => 'shout' ];
+$shouted = Theme\Compiler::compile( $appData, array_replace( $files, [ 'parts/button/part.json' => (string) json_encode( $shout ) ] ) );
+
+check( 'the compiler drops none of the values of the looks - and drops a word the kind has not, with its look'. ( $compiled['dropped'] !== [] ? ': '. json_encode( $compiled['dropped'] ) : '' ),
+	$compiled['dropped'] === [] && $poisoned( $files, 'button', 'button', 'caps', [ 'button.transform' => 'shout' ] ) === null
+	&& $shouted['dropped'] === [ [ 'part' => 'button', 'token' => 'button.transform', 'value' => 'shout', 'why' => 'value', 'look' => 'button.caps' ] ] );
+
+$groups = \Nino\Components::groups( $appData );
+$unwritten = [];
+
+foreach( $said as $name => $values ) {
+
+	$look = $looks[$name];
+	$from = strpos( $compiled['css'], '/* look '. $look['component']. '.'. $look['word']. ' */' );
+	$rule = $from === false ? '' : (string) strstr( substr( $compiled['css'], $from ), '}', true );
+
+	foreach( $values as $key => $value ) {
+
+		$spec = $groups[$look['group']]['tokens'][$key];
+
+		if( str_contains( $rule, '.'. $look['component']. '--look-'. $look['word']. ' {' ) === false || str_contains( $rule, $spec['token']. ': '. \Nino\Components::written( $spec, $value ). ';' ) === false )
+			$unwritten[] = $name. ' '. $key;
+	}
+}
+
+check( 'the stylesheet has each value under the class of its look, as the kernel writes the value of the kind'. ( $unwritten !== [] ? ': '. json_encode( $unwritten ) : '' ), $unwritten === [] );
+
+check( 'the pill says the padding at the sides as a share of the default of the token, which reads the padding of the button: the rule works it out where it is set', str_contains( $compiled['css'], '--button-space-inline: calc( ( calc( var(--button-space) * 2.5 ) ) * 1.25 );' ) === true );
 
 check( 'it ended without a warning', ninoWarnings() === [] );
 

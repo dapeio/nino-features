@@ -1,5 +1,5 @@
-/*	Button, offset shadow: square corners, a frame in the ink of the ground and a hard shadow of the same ink four lines wide that the pointer presses flat. The fill stays the tone's; two classes, so that the frame wins over the tone's colours	*/
-.button.button--look-offset { border-color: var(--brand-ink); border-radius: 0; box-shadow: calc( var(--button-line) * 4 ) calc( var(--button-line) * 4 ) 0 var(--brand-ink); transition: transform var(--page-motion), box-shadow var(--page-motion); }
+/*	Button, offset shadow: a frame in the ink of the ground and a hard shadow of the same ink four lines wide that the pointer presses flat. The fill stays the tone's; two classes, so that the frame wins over the tone's colours. The square corners are a value of a token, in the part.json of the look	*/
+.button.button--look-offset { border-color: var(--brand-ink); box-shadow: calc( var(--button-line) * 4 ) calc( var(--button-line) * 4 ) 0 var(--brand-ink); transition: transform var(--page-motion), box-shadow var(--page-motion); }
 a.button.button--look-offset:hover { transform: translate( calc( var(--button-line) * 4 ), calc( var(--button-line) * 4 ) ); box-shadow: 0 0 0 var(--brand-ink); filter: none; }
 @media (prefers-reduced-motion: reduce) {
 	.button--look-offset { transition: none; }

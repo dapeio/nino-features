@@ -6,6 +6,10 @@
 				"label": {
 					"de_DE": "Pille",
 					"en_US": "Pill"
+				},
+				"tokens": {
+					"button.radius": "999px",
+					"button.space-inline": "125%"
 				}
 			}
 		}

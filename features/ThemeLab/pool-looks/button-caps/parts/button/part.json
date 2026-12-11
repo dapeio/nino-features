@@ -6,6 +6,10 @@
 				"label": {
 					"de_DE": "Versalien",
 					"en_US": "Capitals"
+				},
+				"tokens": {
+					"button.radius": "0",
+					"button.transform": "uppercase"
 				}
 			}
 		}

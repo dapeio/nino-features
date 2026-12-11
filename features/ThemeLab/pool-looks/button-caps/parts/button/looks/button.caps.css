@@ -1,2 +1,2 @@
-/*	Button, capitals: square corners, the words in capital letters one step heavier than the token says and spaced out by a tenth of the font size; the weights keep the colours of their tones	*/
-.button--look-caps { border-radius: 0; text-transform: uppercase; letter-spacing: calc( var(--button-size) * .1 ); font-weight: calc( var(--button-weight) + 100 ); }
+/*	Button, capitals: the words one step heavier than the token says and spaced out by a tenth of the font size; the weights keep the colours of their tones. The square corners and the capital letters are values of tokens, in the part.json of the look	*/
+.button--look-caps { letter-spacing: calc( var(--button-size) * .1 ); font-weight: calc( var(--button-weight) + 100 ); }

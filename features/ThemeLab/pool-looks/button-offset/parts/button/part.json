@@ -6,6 +6,9 @@
 				"label": {
 					"de_DE": "Versetzter Schatten",
 					"en_US": "Offset shadow"
+				},
+				"tokens": {
+					"button.radius": "0"
 				}
 			}
 		}

@@ -6,6 +6,9 @@
 				"label": {
 					"de_DE": "Kräftig",
 					"en_US": "Bold"
+				},
+				"tokens": {
+					"form.radius": "0"
 				}
 			}
 		}

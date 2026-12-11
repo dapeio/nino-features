@@ -592,6 +592,16 @@ ninoWarnings();
 check( 'the build of the working theme takes it whole: no problem, no part without a group or at rest, and no value left out', $put['problem'] === null && array_key_exists( 'problem', $report ) === true && $report['problem'] === null && ( $report['dropped'] ?? [ 'x' ] ) === [] && ( $report['absent'] ?? [ 'x' ] ) === []
 	&& ( $report['resting'] ?? [ 'x' ] ) === [] && ( $report['suggestion']['color-1'] ?? '' ) === '#a8542b' && is_file( ninoSandboxDir( $app ). '/private/assets/theme.css' ) === true );
 
+// What the guide says of the values of a look: the build writes them as a rule of the class of the look, in front of its css, and a share is a share of the default of the token,
+// not of the value the part gives it (the part has 120 %, the look 150 %)
+$sheet = (string) file_get_contents( ninoSandboxDir( $app ). '/private/assets/theme.css' );
+$space = (array) ( \Nino\Components::groups( $app )['section']['tokens']['section-wrap.space'] ?? [] );
+$rule = $space === [] ? '' : '.section-wrap--look-frame {'. "\n\t". $space['token']. ': '. \Nino\Components::written( $space, '150%' ). ';';
+
+check( 'the build writes the value of the look frame as a rule of its class, a share of the default of the token and not of the 120 % of the part, in front of the css of the look',
+	$space !== [] && str_contains( $sheet, $rule ) === true && str_contains( $sheet, $space['token']. ': '. \Nino\Components::written( $space, '120%' ). ';' ) === true && str_contains( $sheet, \Nino\Components::written( $space, '120%' ). ' ) * 1.5' ) === false
+	&& strpos( $sheet, $rule ) < strpos( $sheet, '.section-wrap--look-frame { border:' ) && strpos( $sheet, '/* look section-wrap.frame */' ) < strpos( $sheet, $rule ) );
+
 // What the guide says the build does with a value the kind of a token does not take: the checker lets it pass, the build leaves it out
 $other = $files;
 $other['parts/section/part.json'] = (string) json_encode( [ 'tokens' => [ 'section-title.transform' => 'sparkling' ] ] + (array) json_decode( $files['parts/section/part.json'], true ) );
@@ -646,6 +656,7 @@ $mutants = [
 	'part-key'				=> $json( 'parts/section/part.json', static fn( array $data ): array => $data + [ 'ground' => 'tint' ] ),
 	'part-token'			=> $json( 'parts/section/part.json', static function( array $data ): array { $data['tokens']['section-wrap.space'] = 'calc( 1px )'; return $data; } ),
 	'looks'						=> $json( 'parts/section/part.json', static function( array $data ): array { $data['looks']['section-wrap']['band']['ground'] = 'pink'; return $data; } ),
+	'look-token'			=> $json( 'parts/section/part.json', static function( array $data ): array { $data['looks']['section-wrap']['frame']['tokens'] = [ 'button.radius' => '0' ]; return $data; } ),
 	'look-file'				=> static fn( array $set ): array => $set + [ 'parts/section/looks/section-wrap.ghost.css' => '.section-wrap--look-ghost { color: red; }' ],
 	'page-css'				=> static fn( array $set ): array => $set + [ 'parts/page/part.css' => '.section-wrap { color: red; }' ],
 	'css'							=> static function( array $set ): array { $set['parts/section/looks/section-wrap.band.css'] .= "\n.section-wrap--look-band { color: red !important; }"; return $set; },
@@ -663,7 +674,7 @@ foreach( $mutants as $code => $change ) {
 
 $wrongCode = array_keys( array_filter( $expected, static fn( array $answer, string $code ): bool => $answer[0] !== $code, ARRAY_FILTER_USE_BOTH ) );
 
-check( 'each change of the example is refused by the checker under the code of its row'. ( $wrongCode === [] ? '' : ' - NOT: '. implode( ', ', $wrongCode ) ), $wrongCode === [] && count( $expected ) === 12 );
+check( 'each change of the example is refused by the checker under the code of its row'. ( $wrongCode === [] ? '' : ' - NOT: '. implode( ', ', $wrongCode ) ), $wrongCode === [] && count( $expected ) === 13 );
 
 foreach( [ 'English' => $english, 'German' => $german ] as $language => $guide ) {
 

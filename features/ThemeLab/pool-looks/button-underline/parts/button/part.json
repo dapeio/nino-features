@@ -6,6 +6,10 @@
 				"label": {
 					"de_DE": "Unterstrichen",
 					"en_US": "Underlined"
+				},
+				"tokens": {
+					"button.radius": "0",
+					"button.space-inline": "0"
 				}
 			}
 		}
