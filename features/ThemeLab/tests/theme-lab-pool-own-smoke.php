@@ -54,6 +54,7 @@ foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Countdown', 'Comp
 
 // The delivered pool of this run is the one the suite makes: a pool the checkout delivers is held by theme-lab-pool-delivered-smoke.php
 ownRemove( $features. '/ThemeLab/pool' );
+ownRemove( $features. '/ThemeLab/pool-looks' );
 
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
@@ -107,6 +108,23 @@ function ownFilesOf( string $base ): array {
 			$files[substr( $file->getPathname(), strlen( $base ) + 1 )] = (string) file_get_contents( $file->getPathname() );
 
 	ksort( $files );
+
+	return $files;
+}
+
+/** What the kernel reads back of the file of the pool: the files of one folder of the feature, pool or pool-looks - path below it => bytes; null where the kernel reads no file */
+function ownRead( mixed $bytes, string $folder ): ?array {
+
+	$all = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'ThemeLab', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+
+	if( is_array( $all ) === false )
+		return null;
+
+	$files = [];
+
+	foreach( $all as $path => $content )
+		if( str_starts_with( (string) $path, $folder. '/' ) === true )
+			$files[substr( (string) $path, strlen( $folder ) + 1 )] = $content;
 
 	return $files;
 }
@@ -382,7 +400,7 @@ ownPut( $own. '/del-header', [ 'block.json' => (string) json_encode( array_repla
 $deliveredTree = ownTree( $delivered );
 [ $status, $bytes, $request ] = ownCall( $appData, 'pool-download' );
 $header = $request['/nino/http/response']['header'] ?? [];
-$read = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'pool', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+$read = ownRead( $bytes, 'pool' );
 check( 'the pool is the answer as a file: gzip, an attachment named theme-lab-pool-<version>-<date>.tar.gz', $status === 200 && is_string( $bytes ) === true && ( $header['Content-Type'] ?? '' ) === 'application/gzip'
 	&& preg_match( '/^attachment; filename="?theme-lab-pool-'. preg_quote( $version, '/' ). '-\d{4}-\d{2}-\d{2}\.tar\.gz"?$/', (string) ( $header['Content-Disposition'] ?? '' ) ) === 1 );
 $expect = [];
@@ -402,7 +420,7 @@ $compare = ownFilesOf( $features. '/Compare/blocks/compare-before-after' );
 $refused = \Nino\Blocks::validate( $appData, 'compare-off', Theme::blockParts( $compare ) );
 ownPut( $own. '/compare-off', $compare );
 [ $status, $withOff, ] = ownCall( $appData, 'pool-download' );
-$readOff = is_string( $withOff ) === true ? \Nino\Archive::read( $withOff, 'pool', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+$readOff = ownRead( $withOff, 'pool' );
 check( 'a block the kernel refuses only because the feature of its component is off - '. ( is_string( $refused ) === true ? substr( $refused, 0, 60 ) : 'valid' ). ' - is in the file: no refusal, and its files are packed', $status === 200 && is_array( $readOff ) === true && isset( $readOff['compare-off/block.tpl'] ) === true );
 ownRemove( $own. '/compare-off' );
 check( '...the folder of the feature and the own pool are as they were: a download changes nothing', ownTree( $delivered ) === $deliveredTree );
@@ -417,7 +435,7 @@ unset( $reducedJson['variants']['plain'] );
 $reduced['block.json'] = (string) json_encode( $reducedJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE );
 ownPut( $own. '/del-hero', $reduced );
 [ $status, $covered ] = ownCall( $appData, 'pool-download' );
-$readCovered = is_string( $covered ) === true ? \Nino\Archive::read( $covered, 'pool', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+$readCovered = ownRead( $covered, 'pool' );
 $ofCovered = [];
 
 foreach( is_array( $readCovered ) === true ? $readCovered : [] as $path => $content )
@@ -470,7 +488,7 @@ check( 'the same pool without the own blocks is a file: 1000 files is within the
 ownRemove( $delivered );
 
 [ $status, $bytes ] = ownCall( $appData, 'pool-download' );
-$empty = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'pool', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, 16777216 ) : null;
+$empty = ownRead( $bytes, 'pool' );
 check( 'a pool with no block is the file of an empty folder pool: the file that empties the folder of the repository', $status === 200 && $empty === [] );
 check( 'none of it ended in a warning', ninoWarnings() === [] );
 
@@ -537,7 +555,7 @@ $twin = ownFilesOf( $own. '/'. ( $body['key'] ?? 'none' ) );
 check( 'a block with looks is duplicated with its looks: the copy has every file below parts/ the original has, byte for byte', $status === 200 && ( $body['key'] ?? '' ) === 'looks-src-2' && count( $classicParts ) === 10
 	&& array_filter( $twin, static fn( string $path ): bool => str_starts_with( $path, 'parts/' ), ARRAY_FILTER_USE_KEY ) === $classicParts );
 [ $status, $bytes ] = ownCall( $appData, 'pool-download' );
-$read = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'pool', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+$read = ownRead( $bytes, 'pool' );
 check( 'the file of the pool has the looks of the block: each file below parts/ of both blocks, in the form of a theme', $status === 200 && is_array( $read ) === true && array_filter( $read, static fn( string $path ): bool => str_starts_with( $path, 'looks-src/parts/' ), ARRAY_FILTER_USE_KEY ) !== []
 	&& count( array_filter( $read, static fn( string $path ): bool => str_contains( $path, '/parts/' ) === true, ARRAY_FILTER_USE_KEY ) ) === 2 * count( $classicParts ) );
 

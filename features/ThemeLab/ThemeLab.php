@@ -72,7 +72,9 @@ namespace Nino\Modules {
 		public const string BLOCK = 'theme-lab-block';
 
 		// The kind of the draft of the tile of a block of the pool (ThemeLab\BlockPool): the block alone on a page of the website - a header at the top, a footer at the foot - drawn in the stylesheet
-		// of the working theme, without the scripts of the site. The session holds 48 of them, two pages of the view; the draft is the one of a block, with its side and no hint
+		// of the working theme, without the scripts of the site; the draft is the one of a block, with its side and no hint. It is also the kind of the draft of the tile of an entry of the look pool
+		// (ThemeLab\LookPool): the demo of a group - the group is in the draft - drawn in the working theme with the look, also without the scripts. The tiles of both share the drafts a session holds
+		// (BlockPool::TILES)
 		public const string TILE = 'theme-lab-tile';
 
 		// The word of the query that asks for the demo of a group, and the folder of the page that draws it
@@ -121,8 +123,9 @@ namespace Nino\Modules {
 		// What the screen changes of a part: the keys of its part.json that are not the contract and the source
 		private const array PART_EDITS = [ 'tokens', 'looks', 'standard' ];
 
-		// The group whose demo the request names, '' for none
+		// The group whose demo the request names, '' for none, and whether the demo is drawn without the scripts of the site (the tile of a look)
 		private static string $_demo = '';
+		private static bool $_bare = false;
 
 		/**
 		 *	Says the kind and the right of the draft to Theme, watches the first stage of a request for a demo and answers the hook of the Builder for the blocks that are kept
@@ -134,6 +137,7 @@ namespace Nino\Modules {
 		public static function init( array &$appData ): void {
 
 			self::$_demo = '';
+			self::$_bare = false;
 
 			\Nino\Modules\Theme::draftFor( $appData, self::KIND, self::PERM, true );
 			\Nino\Modules\Theme::draftFor( $appData, self::BLOCK, self::PERM, true );
@@ -161,7 +165,8 @@ namespace Nino\Modules {
 		/**
 		 *	The first stage of a request: does it ask for the demo of a group, and may it have it. Only a request that holds the draft of the lab - the token of this session, of the
 		 *	account that is signed in and holds the right of the lab - is answered with a demo, and only for the name of a group that the register has with a demo: the text of the demo
-		 *	is the register's and nothing of the request ever is
+		 *	is the register's and nothing of the request ever is. The draft of a tile (TILE) that names a group - the tile of a look of the look pool - is answered with the demo of that group as well,
+		 *	the group being the one the draft holds
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			&$request			(reference) The request
@@ -171,6 +176,7 @@ namespace Nino\Modules {
 		public static function request( array &$appData, array &$request ): void {
 
 			self::$_demo = '';
+			self::$_bare = false;
 
 			// The draft of a block that is worked on: drawn alone, where the session holds it and the account still has the right
 			if( isset( $request['/nino/http/request']['query'][\Nino\Preview::QUERY] ) === true && ( $held = \Nino\Preview::held( $appData, $request, self::BLOCK, self::PERM ) ) !== null ) {
@@ -178,19 +184,28 @@ namespace Nino\Modules {
 				return;
 			}
 
+			$tile = null;
+
 			// The tile of a block of the pool: the same page, as a picture - the scripts of the site do not run in it
 			if( isset( $request['/nino/http/request']['query'][\Nino\Preview::QUERY] ) === true && ( $held = \Nino\Preview::held( $appData, $request, self::TILE, self::PERM ) ) !== null ) {
-				self::alone( $appData, $request, $held['data'], false );
-				return;
+
+				if( is_string( $held['data']['demo'] ?? null ) === false ) {
+					self::alone( $appData, $request, $held['data'], false );
+					return;
+				}
+
+				// The tile of a look of the look pool is the demo of a group, drawn in the draft, as a picture - without the scripts. The group is the draft's: the server wrote it there, and the request never names one
+				$tile = $held['data']['demo'];
 			}
 
-			$demo = $request['/nino/http/request']['query'][self::DEMO] ?? null;
+			$demo = $tile ?? $request['/nino/http/request']['query'][self::DEMO] ?? null;
 
 			if( is_string( $demo ) === false || strlen( $demo ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $demo ) !== 1
-				|| ( \Nino\Components::groups( $appData )[$demo]['demo'] ?? '' ) === '' || \Nino\Preview::held( $appData, $request, self::KIND, self::PERM ) === null )
+				|| ( \Nino\Components::groups( $appData )[$demo]['demo'] ?? '' ) === '' || ( $tile === null && \Nino\Preview::held( $appData, $request, self::KIND, self::PERM ) === null ) )
 				return;
 
 			self::$_demo = $demo;
+			self::$_bare = $tile !== null;
 
 			if( in_array( [ self::class, 'demo' ], \Nino\Callbacks::registered( $appData, '/nino/http/response' ), true ) === false )
 				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response', [ self::class, 'demo' ] );
@@ -220,8 +235,9 @@ namespace Nino\Modules {
 
 			$at = [ 'header' => '[[before]]', 'footer' => '[[after]]' ][self::$_demo] ?? '[[main]]';
 
-			// One pass: what the demo holds is no template of this page
-			$request['/nino/http/response']['body'] = strtr( $page, [ '[[before]]' => $at === '[[before]]' ? $source : '', '[[main]]' => $at === '[[main]]' ? $source : '', '[[after]]' => $at === '[[after]]' ? $source : '', '[[hidden]]' => $at === '[[main]]' ? '' : ' hidden' ] );
+			// One pass: what the demo holds is no template of this page. The tile of a look has no scripts: the texts for them and the script of the site are left out
+			$request['/nino/http/response']['body'] = strtr( $page, [ '[[before]]' => $at === '[[before]]' ? $source : '', '[[main]]' => $at === '[[main]]' ? $source : '', '[[after]]' => $at === '[[after]]' ? $source : '', '[[hidden]]' => $at === '[[main]]' ? '' : ' hidden',
+				'[[scripts]]' => self::$_bare === true ? '' : "[jstext]\n\t\t[assets /.cache/script.js]" ] );
 			$request['/nino/http/response']['statusCode'] = 200;
 			$request['/nino/http/response']['header'] = [ 'Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex' ] + (array) ( $request['/nino/http/response']['header'] ?? [] );
 		}
@@ -788,7 +804,7 @@ namespace Nino\Modules {
 					if( self::_sorted( [ 'source' => $entry['source'] ?? null ] ) !== self::_sorted( [ 'source' => $was[$component][$word]['source'] ?? null ] ) )
 						return $part;
 
-					if( self::_labelProblem( $entry['label'] ?? null ) === true )
+					if( self::labelProblem( $entry['label'] ?? null ) === true )
 						return [ 'code' => 'theme-lab_look_label', 'params' => [ $component. '.'. $word, self::LABEL ] ];
 
 					// The ground is a word the attribute ground of the component takes but none: a component without that attribute has no word, and none is said by leaving the key out
@@ -832,7 +848,7 @@ namespace Nino\Modules {
 		 *
 		 *	@return 	bool											true where the label is wrong
 		 */
-		private static function _labelProblem( mixed $label ): bool {
+		public static function labelProblem( mixed $label ): bool {
 
 			if( is_string( $label ) === false && ( is_array( $label ) === false || $label === [] ) )
 				return true;

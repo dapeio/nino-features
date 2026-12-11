@@ -11,7 +11,7 @@
  *											has one row for the block with how many forms it has. What the hand chose - the shape, the source, the category, the search - is kept when the window is closed and is there when it is opened.
  *
  *											The picture of a tile is a page of the website with the form of the block alone on it, in the stylesheet of the working theme (theme-lab/pool-tile, a frame the browser draws as a picture): it is asked
- *											for when the tile is on screen and not before, once for as long as the draft the server keeps for it holds, and the server keeps the newest 48. A block the kernel does not read says why in its
+ *											for when the tile is on screen and not before, once for as long as the draft the server keeps for it holds, and the server keeps the newest 192 (TILES), which the tiles of the blocks and the tiles of the looks of the look pool share. A block the kernel does not read says why in its
  *											picture, a block that needs a feature that is off says so, and neither has a button. The button imports the block - every form of it - into the working theme (theme-lab/pool-take, soft, on the stamp)
  *											and the window stays open: the block says Imported on every tile and row it is in, and the next block is imported on the stamp the answer gave (the lab itself is read anew when the window is
  *											closed). Of a theme the looks the block names that the working theme has not are offered (admin-take.js), of the pool the looks the block brings (parts/) are offered the same way, the ones
@@ -44,7 +44,7 @@
 	const THEMES = '@themes';
 
 	// What the window holds: the lab, what the list read (the answer, its tiles - a row for each form - and its blocks - a row for each block - and when), what the hand chose that outlives every drawing and every
-	// opening (the state of the directory, the source, the shape), the pictures that were asked for (the newest 48 by the form of the block and its source), what a tile said of its block (off, refused), the
+	// opening (the state of the directory, the source, the shape), the pictures that were asked for (the newest 192 by the form of the block and its source), what a tile said of its block (off, refused), the
 	// directory that is drawn, the observer of the tiles, the id of the button that has the focus once the window is drawn, the blocks that were imported while the window is open, the stamp the last import
 	// answered ('' before the first), and the window itself with the elements of its content (the line, the body, the step that takes the place of the body) and what called it
 	const P = {

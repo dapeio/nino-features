@@ -14,7 +14,6 @@
 			[[main]]
 		</main>
 		[[after]]
-		[jstext]
-		[assets /.cache/script.js]
+		[[scripts]]
 	</body>
 </html>

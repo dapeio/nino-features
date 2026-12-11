@@ -80,9 +80,11 @@ Further rules:
   back exactly the state of the backup, whether the feature is on or off.
   Such a folder is written one entry at a time: into a folder with a dot
   before its name, then renamed, under a lock; a rest with a dot is removed
-  by the next write. The delivered state of the pool is `pool/<block>/` of
-  the feature; the file "Download pool" makes of the whole pool replaces that
-  folder here, and the version is raised by the maintainer.
+  by the next write. The delivered state of the pools is `pool/<block>/` and
+  `pool-looks/<entry>/` of the feature; the file "Download pool" makes of
+  both pools replaces both folders here - delete both before it is unpacked
+  into `features/`, never `ThemeLab/` as a whole - and the version is raised
+  by the maintainer.
 
 After editing:
 

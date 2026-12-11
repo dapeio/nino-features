@@ -1,0 +1,865 @@
+<?php
+declare(strict_types=1);
+
+/**
+ *	Nino features
+ *	theme-lab-lookpool-smoke.php		Contract test for the look pool of the lab: the entries of the pool - one look of a component each - read, refused, drawn as a tile, imported into the working theme, and the own
+ *																	pool written from the working theme and from an entry, through the real actions of the panel and real requests of the website
+ *
+ *																	A. the feature: the six actions, the log, the folder of the own pool in the backup of the project
+ *																	B. reading: the delivered entries and the own ones laid over them, each refusal an entry can have - two looks, the word of a look of the schema, regular, a standard, no part.json,
+ *																	   a fault the kernel finds, more files than the look, a part with no label - listed with its reason and no tile, a component of a feature that is off marked off, what is no entry
+ *																	   (a name with a dot, a link, a name that is no key), the list reads pool-looks/ and never pool/, the block list never pool-looks/, and nothing of the pool is in the
+ *																	   register or in the css of the website before it is imported
+ *																	C. the tile: the demo of the group in the working theme with the look as the standard look, drawn without the scripts of the website, only in the draft - nothing is written,
+ *																	   the group is the draft's and never the request's, a visitor and an account without the right have the start page, a refused entry, an entry that is off, a group without a
+ *																	   demo and a component that has the most looks have no draft
+ *																	D. importing: a copy of the look beside the looks of the part of its group with its source, a part that is made with the contract of the entry, a look the theme has is
+ *																	   theme-lab_taken and replace puts the entry in its place, the ninth look of a component is its own code, a stale stamp, an entry that is refused or off, the css of the website after it
+ *																	E. copying a look of the working theme into the own pool: the saved theme and not the draft, the key it is given, the question where the key is held and over, what is not copied
+ *																	F. duplicating: a free key, the new word and labels, the class of the look written with the new word, the words of the lab for a word, the word of the schema, the labels
+ *																	G. removing: the own entry only, a delivered one is refused, a delivered entry of the key is the entry of the pool once more
+ *																	H. the limits and what a write leaves: 200 entries in the own pool, a cut write is swept by the next one, a link as the folder of the pool
+ *																	I. the file: the delivered pool and the own one - blocks below ThemeLab/pool/ and entries below ThemeLab/pool-looks/, the own one of a key being the one -, an entry that is refused
+ *																	   and a pool that is too large are no file
+ *																	J. a backup and a restore of the own look pool: exactly the pool of the backup, with the feature on or off
+ *																	K. paths and rights: a key of a request is never a path, an account without the right is 403 for each action, a website with no theme is theme-lab_no_theme
+ *																	L. the words: a sentence in both languages for each code of the pool, and for no other
+ *
+ *	Usage: php features/ThemeLab/tests/theme-lab-lookpool-smoke.php
+ *				 NINO_ROOT=../nino php features/ThemeLab/tests/theme-lab-lookpool-smoke.php
+ */
+
+$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+
+/** Copy a folder with everything in it */
+function lookCopy( string $from, string $to ): void {
+
+	mkdir( $to, 0755, true );
+
+	foreach( (array) scandir( $from ) as $name )
+		if( $name !== '.' && $name !== '..' )
+			is_dir( $from. '/'. $name ) === true ? lookCopy( $from. '/'. $name, $to. '/'. $name ) : copy( $from. '/'. $name, $to. '/'. $name );
+}
+
+/** Remove a folder this test made */
+function lookRemove( string $dir ): void {
+
+	foreach( is_dir( $dir ) === true ? (array) scandir( $dir ) : [] as $name )
+		if( $name !== '.' && $name !== '..' )
+			is_dir( $dir. '/'. $name ) === true && is_link( $dir. '/'. $name ) === false ? lookRemove( $dir. '/'. $name ) : unlink( $dir. '/'. $name );
+
+	@rmdir( $dir );
+}
+
+// The features directory of this run: the features the lab asks for, and the one whose component is off - the pools are the ones this suite makes. The pool of the block pool the checkout
+// delivers is held by theme-lab-pool-delivered-smoke.php; it is left here to show that the list of the looks never reads it
+$features = sys_get_temp_dir(). '/nino-theme-lab-lookpool-'. bin2hex( random_bytes( 6 ) );
+mkdir( $features, 0755, true );
+register_shutdown_function( static fn() => lookRemove( $features ) );
+
+foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Countdown' ] as $name ) {
+	lookCopy( dirname( __DIR__, 2 ). '/'. $name, $features. '/'. $name );
+	lookRemove( $features. '/'. $name. '/tests' );
+}
+
+lookRemove( $features. '/ThemeLab/pool-looks' );
+
+defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', $features );
+require $root. '/tests/harness.php';
+
+use Nino\Modules\Theme;
+use Nino\Modules\ThemeLab;
+use Nino\Modules\ThemeLab\BlockPool;
+use Nino\Modules\ThemeLab\LookPool;
+use Nino\Preview;
+
+/** The next request: the register is read anew and the modules start */
+function lookRestart( array &$appData ): void {
+
+	$appData['/nino/modules'] = array_values( array_unique( array_merge( [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Jstext', '\\Nino\\Modules\\Csrf', '\\Nino\\Modules\\Elements', '\\Nino\\Modules\\Navigation' ], (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] ) ) ) );
+	unset( $appData['/nino/html/assets']['/.cache/style.css'], $appData['./nino/theme/drafts'] );
+	\Nino\Html::init( $appData );
+	\Nino\Features::registerAssets( $appData );
+	\Nino\Features::registerComponents( $appData );
+	\Nino\Modules::callModules( $appData, 'init' );
+	\Nino\Features::registerParts( $appData );
+}
+
+/** One action of the panel of the lab, as the workbench sends it; the body of an answer that is no json (the file) is as it is */
+function lookCall( array &$appData, string $action, array $data = [] ): array {
+
+	$data += [ 'locale' => 'en_US' ];
+	[ $status, $body, $request ] = ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], $data, 'theme-lab/'. $action );
+
+	return [ $status, is_string( $body ) === true ? $body : json_decode( (string) json_encode( $body ), true ), $request ];
+}
+
+/** The whole answer to a request of the website: the request, the response of the route with its callbacks, and the drawing of the page */
+function lookAnswer( array &$appData, string $uri ): array {
+
+	$request = [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri, 'REMOTE_ADDR' => '127.0.0.1' ];
+	\Nino\Http::request( $appData, $request );
+	\Nino\Http::response( $appData, $request );
+	\Nino\Html::response( $appData, $request );
+
+	return $request['/nino/http/response'];
+}
+
+/** The files of a folder, relative path => md5; what the kernel keeps on its own - the hidden folders (locks, logs, previews) and the register - is left out */
+function lookTree( string $base ): array {
+
+	$tree = [];
+
+	foreach( is_dir( $base ) === true ? new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $base, \FilesystemIterator::SKIP_DOTS ) ) : [] as $file )
+		if( $file->isFile() === true && preg_match( '~/\\.|^/private/config\\.php$|^/private/data/cache/|/live/report\\.php$~', substr( $file->getPathname(), strlen( $base ) ) ) !== 1 )
+			$tree[substr( $file->getPathname(), strlen( $base ) )] = md5_file( $file->getPathname() );
+
+	ksort( $tree );
+
+	return $tree;
+}
+
+/** The files of a folder, path below it => bytes */
+function lookFilesOf( string $base ): array {
+
+	$files = [];
+
+	foreach( is_dir( $base ) === true ? new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $base, \FilesystemIterator::SKIP_DOTS ) ) : [] as $file )
+		if( $file->isFile() === true )
+			$files[substr( $file->getPathname(), strlen( $base ) + 1 )] = (string) file_get_contents( $file->getPathname() );
+
+	ksort( $files );
+
+	return $files;
+}
+
+/** An entry put in a folder: path below it => bytes */
+function lookPut( string $dir, array $files ): void {
+
+	foreach( $files as $path => $bytes ) {
+
+		$file = $dir. '/'. $path;
+		is_dir( dirname( $file ) ) === true || mkdir( dirname( $file ), 0777, true );
+		file_put_contents( $file, $bytes );
+	}
+}
+
+/** The names in a folder, the ones with a dot included */
+function lookNames( string $dir ): array {
+	return array_values( array_diff( is_dir( $dir ) === true ? (array) scandir( $dir ) : [], [ '.', '..' ] ) );
+}
+
+/** The files of an entry in the order lookFilesOf() has them */
+function lookSorted( array $files ): array {
+
+	ksort( $files );
+
+	return $files;
+}
+
+/** The files of an entry: the part.json of its group with the one look and the css of the look */
+function lookEntry( string $group, string $component, string $word, string $css, array $entry = [], string $contract = 'basis@^1.0', array $part = [] ): array {
+
+	return [
+		'parts/'. $group. '/part.json'	=> (string) json_encode( [ 'contract' => $contract, 'looks' => [ $component => [ $word => $entry + [ 'label' => [ 'de_DE' => ucfirst( $word ), 'en_US' => ucfirst( $word ) ] ] ] ] ] + $part, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ). "\n",
+		'parts/'. $group. '/looks/'. $component. '.'. $word. '.css'	=> $css,
+	];
+}
+
+/** What the css of the website holds: the bundle the response builds, and the stylesheet the theme builds from its parts */
+function lookSite( array &$appData ): string {
+
+	lookAnswer( $appData, '/' );
+	$dir = ninoSandboxDir( $appData );
+	$css = (string) @file_get_contents( $dir. '/private/assets/theme.css' );
+
+	foreach( glob( $dir. '/public/.cache/*.css' ) ?: [] as $file )
+		$css .= (string) file_get_contents( $file );
+
+	return $css;
+}
+
+/** A restore of a backup, as the panel of the backups does it; the files the restore may sweep are older than the second it is made in */
+function lookRestore( array &$appData, string $id ): int {
+
+	$sandbox = ninoSandboxDir( $appData );
+
+	foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $sandbox, \FilesystemIterator::SKIP_DOTS ) ) as $file )
+		if( $file->isFile() === true && $file->isLink() === false )
+			touch( $file->getPathname(), time() - 10 );
+
+	clearstatcache();
+	\Nino\Backup::$second = time() + 100;
+	$restored = ninoCall( $appData, [ \Nino\Modules\Backups\Admin::class, 'apiRestore' ], [ 'date' => $id ] );
+	\Nino\Backup::$second = null;
+	unset( $appData['./nino/filesystem/cache'] );
+	clearstatcache();
+	\Nino\Auth::loginUser( $appData, 'maker@example.com', 'correct horse battery staple' );
+
+	return $restored[0];
+}
+
+/** What the kernel reads back of the file: the files of one folder of the feature, pool or pool-looks - path below it => bytes; null where the kernel reads no file */
+function lookRead( mixed $bytes, string $folder ): ?array {
+
+	$all = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'ThemeLab', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+
+	if( is_array( $all ) === false )
+		return null;
+
+	$files = [];
+
+	foreach( $all as $path => $content )
+		if( str_starts_with( (string) $path, $folder. '/' ) === true )
+			$files[substr( (string) $path, strlen( $folder ) + 1 )] = $content;
+
+	return $files;
+}
+
+/**
+ *	A project with the features switched on and a signed-in account that holds the right of the lab - the backup and the restore of the project are made in it as well
+ *
+ *	@param		bool			$withPage			Whether the project has a page of its own - then it is no theme website
+ *
+ *	@return 	array											$appData
+ */
+$project = static function( bool $withPage ): array {
+
+	$appData = ninoSandbox( 'theme-lab-lookpool' );
+	$dir = ninoSandboxDir( $appData );
+	mkdir( $dir. '/private', 0755, true );
+	mkdir( $dir. '/public', 0755, true );
+
+	foreach( [ '/private/templates', '/private/text', '/private/assets' ] as $sub )
+		is_dir( $dir. $sub ) === true || mkdir( $dir. $sub, 0777, true );
+
+	\Nino\Filesystem::putFileContent( $appData, '/config.php', [
+		'/nino/error/display'			=> true,
+		'/nino/auth/maxtries'			=> 5,
+		'/nino/auth/cooldown'			=> 3600,
+		'/nino/locales/native'		=> $appData['/nino/locales/native'],
+		'/nino/locales/available'	=> $appData['/nino/locales/available'],
+	] );
+	$appData['/nino/auth/roles'] = \Nino\Modules\Users\Roles::defaults( $appData );
+
+	if( $withPage === true ) {
+		$appData['/nino/http/routes']['GET://'] = [ 'uri' => '/start', 'body' => '[template /templates/page-start]', 'navs' => [ 'main' => 1 ] ];
+		\Nino\AppData::writeContentData( $appData, [ '/nino/http/routes' ] );
+	}
+
+	foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab' ] as $key )
+		if( \Nino\Features::activate( $appData, $key ) !== true )
+			throw new \RuntimeException( 'cannot switch on '. $key );
+
+	lookRestart( $appData );
+	ninoUser( $appData, 'maker@example.com' );
+
+	return $appData;
+};
+
+$appData = $project( false );
+$dir = ninoSandboxDir( $appData );
+$own = $dir. '/private/data/theme-lab/pool-looks';
+$delivered = $features. '/ThemeLab/pool-looks';
+$version = (string) \Nino\Features::get( $appData, 'theme-lab' )['version'];
+
+// What a refusal says: every code of the pool that an action answered, to be held to its sentences at the end
+$said = [];
+$call = static function( string $action, array $data = [] ) use ( &$appData, &$said ): array {
+
+	$answer = lookCall( $appData, $action, $data );
+
+	if( is_array( $answer[1] ) === true && is_string( $answer[1]['code'] ?? null ) === true && str_starts_with( $answer[1]['code'], 'theme-lab_pool_look_' ) === true )
+		$said[$answer[1]['code']] = $answer[1]['params'] ?? [];
+
+	return $answer;
+};
+
+$stamp = static function() use ( &$appData ): string { return Theme::stamp( $appData ); };
+$working = static function() use ( &$appData ): array { return Theme::current( $appData )['files']; };
+$part = static function( string $group ) use ( $working ): array { return (array) json_decode( (string) ( $working()['parts/'. $group. '/part.json'] ?? '' ), true ); };
+
+$pillCss = ".button--look-pill { border-radius: 999px; letter-spacing: .04em; }\n";
+$softCss = ".button--look-soft { border-radius: var(--page-radius); }\n";
+$tileCss = ".section-col--look-tile { border-radius: var(--page-radius); }\n";
+
+// The delivered pool: three good entries, one of a feature that is off, and each of the ways an entry is refused
+$deliveredEntries = [
+	'button-pill'			=> lookEntry( 'button', 'button', 'pill', $pillCss ),
+	'button-soft'			=> lookEntry( 'button', 'button', 'soft', $softCss, [ 'label' => [ 'de_DE' => 'Weich', 'en_US' => 'Soft' ] ] ),
+	'section-col-tile'	=> lookEntry( 'section', 'section-col', 'tile', $tileCss, [ 'ground' => 'alt' ] ),
+	'countdown-soft'	=> lookEntry( 'countdown', 'countdown', 'soft', ".countdown--look-soft { --countdown-radius: 2px; }\n", [], 'countdown@^1.0' ),
+	'bad-two'					=> [ 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => [ 'one' => [ 'label' => 'One' ], 'two' => [ 'label' => 'Two' ] ] ] ] ), 'parts/button/looks/button.one.css' => ".button--look-one { border-radius: 1px; }\n", 'parts/button/looks/button.two.css' => ".button--look-two { border-radius: 2px; }\n" ],
+	'bad-schema'			=> lookEntry( 'section', 'section-col', 'card', ".section-col--look-card { border-radius: 3px; }\n", [ 'ground' => 'alt' ] ),
+	'bad-regular'			=> lookEntry( 'button', 'button', 'regular', ".button--look-regular { border-radius: 4px; }\n" ),
+	'bad-standard'		=> lookEntry( 'button', 'button', 'std', ".button--look-std { border-radius: 5px; }\n", [], 'basis@^1.0', [ 'standard' => [ 'button' => 'std' ] ] ),
+	'bad-nopart'			=> [ 'parts/button/looks/button.lone.css' => ".button--look-lone { border-radius: 6px; }\n" ],
+	'bad-kernel'			=> lookEntry( 'button', 'button', 'heavy', ".button--look-heavy { color: red !important; }\n" ),
+	'bad-extra'				=> lookEntry( 'button', 'button', 'extra', ".button--look-extra { border-radius: 7px; }\n" ) + [ 'block.json' => "{}\n" ],
+	'bad-nolabel'			=> [ 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => [ 'bare' => [ 'ground' => 'x' ] ] ] ] ), 'parts/button/looks/button.bare.css' => ".button--look-bare { border-radius: 8px; }\n" ],
+	'bad-twocomp'			=> [ 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => [ 'one' => [ 'label' => 'One' ] ], 'button-group' => [ 'two' => [ 'label' => 'Two' ] ] ] ] ), 'parts/button/looks/button.one.css' => ".button--look-one { border-radius: 1px; }\n", 'parts/button/looks/button-group.two.css' => ".button-group--look-two { gap: 1px; }\n" ],
+	'bad-twoparts'		=> lookEntry( 'button', 'button', 'first', ".button--look-first { border-radius: 9px; }\n" ) + lookEntry( 'section', 'section-col', 'second', ".section-col--look-second { border-radius: 9px; }\n" ),
+];
+
+foreach( $deliveredEntries as $key => $files )
+	lookPut( $delivered. '/'. $key, $files );
+
+mkdir( $delivered. '/bad-empty', 0755, true );
+mkdir( $delivered. '/.hidden-entry', 0755, true );
+mkdir( $delivered. '/Bad_Key', 0755, true );
+lookPut( $delivered. '/.hidden-entry', lookEntry( 'button', 'button', 'ghost', ".button--look-ghost { border-radius: 1px; }\n" ) );
+lookPut( $delivered. '/Bad_Key', lookEntry( 'button', 'button', 'ghost', ".button--look-ghost { border-radius: 1px; }\n" ) );
+mkdir( $features. '/outside-entry', 0755, true );
+lookPut( $features. '/outside-entry', lookEntry( 'button', 'button', 'linked', ".button--look-linked { border-radius: 1px; }\n" ) );
+symlink( $features. '/outside-entry', $delivered. '/linked-entry' );
+
+$keysOf = static function( array $entries ): array { return array_column( $entries, 'key' ); };
+$row = static function( array $entries, string $key ): array {
+
+	foreach( $entries as $one )
+		if( $one['key'] === $key )
+			return $one;
+
+	return [];
+};
+
+echo "A. The feature\n";
+
+$lookActions = array_values( array_filter( array_keys( \Nino\Modules\ThemeLab\Admin::actions() ), static fn( string $action ): bool => str_starts_with( $action, 'theme-lab/lookpool-' ) === true ) );
+check( 'the panel has six actions of the look pool: list, tile, take, copy, duplicate and remove', $lookActions === [ 'theme-lab/lookpool-list', 'theme-lab/lookpool-tile', 'theme-lab/lookpool-take', 'theme-lab/lookpool-copy', 'theme-lab/lookpool-duplicate', 'theme-lab/lookpool-remove' ]
+	&& array_keys( LookPool::actions() ) === $lookActions && array_intersect( array_keys( BlockPool::actions() ), $lookActions ) === [] );
+check( 'the log has a line for each action that changes something, in English, naming the look - and none for the list and the tile', str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/lookpool-take', [ 'entry' => 'button-pill' ] ), 'button-pill' ) === true
+	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/lookpool-copy', [ 'component' => 'button', 'look' => 'mine' ] ), 'button.mine' ) === true
+	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/lookpool-duplicate', [ 'entry' => 'button-pill', 'word' => 'round' ] ), 'round' ) === true
+	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/lookpool-remove', [ 'entry' => 'button-pill' ] ), 'button-pill' ) === true
+	&& \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/lookpool-list', [] ) === '' && \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/lookpool-tile', [ 'entry' => 'button-pill' ] ) === ''
+	&& \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/pool-take', [ 'block' => 'x', 'kind' => 'pool', 'key' => 'pool' ] ) === 'Take block "x" from the block pool' );
+check( 'the folder of the own look pool lies in the data the manifest names for the backup - /data/theme-lab, with the own block pool - and the feature answers no backup and no restore itself', ( include $features. '/ThemeLab/feature.php' )['data'] === [ '/data/theme-lab' ]
+	&& str_starts_with( LookPool::OWN, ( include $features. '/ThemeLab/feature.php' )['data'][0]. '/' ) === true && array_key_exists( 'answers', include $features. '/ThemeLab/feature.php' ) === false );
+check( 'the delivered folder is pool-looks/ of the feature, and no folder the kernel reads as the parts or the looks of a feature', LookPool::DELIVERED === '/ThemeLab/pool-looks' && BlockPool::DELIVERED === '/ThemeLab/pool' );
+
+echo "\nB. Reading\n";
+
+$workingBefore = $working();
+$treeBefore = lookTree( $dir );
+[ $status, $list ] = $call( 'lookpool-list' );
+$entries = $list['entries'] ?? [];
+check( 'the list is the answer: 200, the entries of the delivered folder by key, and how many more the folders have than the list holds', $status === 200 && array_keys( $list ) === [ 'entries', 'more' ] && $list['more'] === 0
+	&& $keysOf( $entries ) === [ 'bad-empty', 'bad-extra', 'bad-kernel', 'bad-nolabel', 'bad-nopart', 'bad-regular', 'bad-schema', 'bad-standard', 'bad-two', 'bad-twocomp', 'bad-twoparts', 'button-pill', 'button-soft', 'countdown-soft', 'section-col-tile' ] );
+check( 'looking changes nothing: the working theme and the files of the project are as they were', $working() === $workingBefore && lookTree( $dir ) === $treeBefore );
+check( 'a name with a dot, a name that is no key and a link are no entries: ghost, Bad_Key and linked-entry are not in the list', array_diff( [ '.hidden-entry', 'Bad_Key', 'linked-entry', 'ghost' ], $keysOf( $entries ) ) === [ '.hidden-entry', 'Bad_Key', 'linked-entry', 'ghost' ] );
+
+$pill = $row( $entries, 'button-pill' );
+check( 'a good entry has its group, component and look, the labels in each language, the name of its component, and is neither own nor covering, refused, off or in the working theme', $pill === [ 'key' => 'button-pill', 'group' => 'button', 'component' => 'button', 'componentLabel' => $pill['componentLabel'] ?? '', 'look' => 'pill', 'labels' => [ 'de_DE' => 'Pill', 'en_US' => 'Pill' ],
+	'own' => false, 'covers' => false, 'off' => false, 'reason' => '', 'has' => false ] && ( $pill['componentLabel'] ?? '' ) !== '' );
+$tile = $row( $entries, 'section-col-tile' );
+check( 'an entry of another group has that group: section-col of the group section, with the labels it says', ( $tile['group'] ?? '' ) === 'section' && ( $tile['component'] ?? '' ) === 'section-col' && ( $row( $entries, 'button-soft' )['labels'] ?? [] ) === [ 'de_DE' => 'Weich', 'en_US' => 'Soft' ] && ( $tile['reason'] ?? 'x' ) === '' );
+
+// Each way an entry is refused: its reason, no group of a shape that is none, and the reason says what is wrong
+$reasons = [
+	'bad-two'				=> 'one look of one component',
+	'bad-schema'		=> 'built in',
+	'bad-regular'		=> 'is the built-in look of every component',
+	'bad-standard'	=> 'one look and no more',
+	'bad-nopart'		=> 'exactly one part.json',
+	'bad-empty'			=> 'exactly one part.json',
+	'bad-twocomp'		=> 'one look of one component',
+	'bad-twoparts'	=> 'exactly one part.json',
+	'bad-extra'			=> 'and no more',
+	'bad-nolabel'		=> 'no label',
+];
+
+foreach( $reasons as $key => $words )
+	check( 'the entry '. $key. ' is listed with the reason that says it - '. $words. ' - and is not off', ( $row( $entries, $key )['reason'] ?? '' ) !== '' && str_contains( $row( $entries, $key )['reason'], $words ) === true && ( $row( $entries, $key )['off'] ?? null ) === false && ( $row( $entries, $key )['has'] ?? null ) === false );
+
+check( 'an entry the kernel refuses - the css has !important - is listed with the sentence of the kernel', str_contains( (string) ( $row( $entries, 'bad-kernel' )['reason'] ?? '' ), 'important' ) === true );
+check( 'an entry of a component the register does not know - its feature is off - is no fault: off, with no reason, and the group and the look it has', ( $row( $entries, 'countdown-soft' )['off'] ?? null ) === true && ( $row( $entries, 'countdown-soft' )['reason'] ?? 'x' ) === '' && ( $row( $entries, 'countdown-soft' )['group'] ?? '' ) === 'countdown' && ( $row( $entries, 'countdown-soft' )['componentLabel'] ?? 'x' ) === '' );
+check( 'every entry of the list that is none of those is good: three have no reason', count( array_filter( $entries, static fn( array $one ): bool => $one['reason'] === '' && $one['off'] === false ) ) === 3 );
+
+// The own pool is laid over the delivered one: an own entry of the key of a delivered one is the one, and says it covers
+lookPut( $own. '/button-pill', lookEntry( 'button', 'button', 'pill', ".button--look-pill { border-radius: 2px; }\n", [ 'label' => [ 'de_DE' => 'Eigene Pille', 'en_US' => 'Own pill' ] ] ) );
+lookPut( $own. '/button-own', lookEntry( 'button', 'button', 'mine', ".button--look-mine { border-radius: 3px; }\n" ) );
+[ , $list ] = $call( 'lookpool-list' );
+$entries = $list['entries'];
+check( 'an own entry of the key of a delivered one is the one that is listed, marked own, and covers it: its labels, not the delivered ones', ( $row( $entries, 'button-pill' )['own'] ?? null ) === true && ( $row( $entries, 'button-pill' )['covers'] ?? null ) === true
+	&& ( $row( $entries, 'button-pill' )['labels'] ?? [] ) === [ 'de_DE' => 'Eigene Pille', 'en_US' => 'Own pill' ] && count( array_filter( $entries, static fn( array $one ): bool => $one['key'] === 'button-pill' ) ) === 1 );
+check( 'an own entry of a key the feature does not deliver is own and covers none', ( $row( $entries, 'button-own' )['own'] ?? null ) === true && ( $row( $entries, 'button-own' )['covers'] ?? null ) === false && ( $row( $entries, 'button-soft' )['own'] ?? null ) === false );
+check( 'the entry that covers is read from the own folder, the delivered folder keeps what it had', LookPool::entry( $appData, 'button-pill' )['own'] === true && lookFilesOf( $delivered. '/button-pill' ) === array_replace( [], ( static function( array $files ): array { ksort( $files ); return $files; } )( $deliveredEntries['button-pill'] ) ) );
+
+// The two pools do not read one another's folders: pool/ is the block pool's, pool-looks/ the look pool's
+check( 'the list of the looks reads pool-looks/ and never pool/: the block classic-header, which has looks of its own below parts/, is no entry, and no entry has the group header', is_dir( $features. '/ThemeLab/pool/classic-header/parts' ) === true
+	&& array_diff( [ 'classic-header', 'classic-footer' ], $keysOf( $entries ) ) === [ 'classic-header', 'classic-footer' ] && array_filter( $entries, static fn( array $one ): bool => $one['group'] === 'header' ) === [] );
+lookPut( $dir. '/private/data/theme-lab/pool/own-block', [ 'block.json' => "{}\n", 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0' ] ) ] );
+[ , $list2 ] = $call( 'lookpool-list' );
+check( 'a folder of the own block pool is no entry of the look pool either', $keysOf( $list2['entries'] ) === $keysOf( $entries ) );
+lookRemove( $dir. '/private/data/theme-lab/pool' );
+[ , $blocks ] = lookCall( $appData, 'pool-list' );
+$poolKeys = array_map( static fn( array $block ): string => $block['key'], array_filter( $blocks['blocks'] ?? [], static fn( array $block ): bool => $block['source']['kind'] === 'pool' ) );
+check( 'the list of the blocks never reads pool-looks/: no entry of the look pool is a block of the pool, though the list has the blocks the feature delivers', in_array( 'classic-header', $poolKeys, true ) === true && array_intersect( $poolKeys, $keysOf( $entries ) ) === [] && array_diff( array_keys( \Nino\Blocks::all( $appData ) ), [ 'x' ] ) !== [] );
+
+// Falle: the kernel reads nothing of pool-looks/ - not as a part or a look of the feature, not in the css of the website, not in the register of the looks of a component
+$siteBefore = lookSite( $appData );
+check( 'nothing of the pool is in the css of the website before it is imported: no look of an entry, delivered or own, is in it', array_filter( [ 'look-pill', 'look-soft', 'look-mine', 'look-tile', 'look-heavy', 'look-ghost', 'look-linked' ], static fn( string $word ): bool => str_contains( $siteBefore, $word ) === true ) === [] && $siteBefore !== '' );
+check( 'nothing of it is in the register: the looks of a component are the ones of its schema', \Nino\Components::looks( $appData, 'button' )['looks'] === [] || array_diff( array_keys( \Nino\Components::looks( $appData, 'button' )['looks'] ), [ 'regular' ] ) === [] );
+check( 'the parts of the working theme are as they were: no look of the pool', $working() === $workingBefore && ninoWarnings() === [] );
+
+echo "\nC. The tile\n";
+
+// The own entries of the first sections are gone: the delivered ones are the pool
+lookRemove( $own );
+$workingBefore = $working();
+$treeBefore = lookTree( $dir );
+$stampBefore = $stamp();
+[ $status, $made ] = $call( 'lookpool-tile', [ 'entry' => 'button-pill', 'token' => '' ] );
+check( 'a tile of a good entry is a draft: 200, state ok, the token and the query that asks for it, how long it holds, and the address of the start page', $status === 200 && ( $made['state'] ?? '' ) === 'ok' && preg_match( Preview::TOKEN, (string) ( $made['token'] ?? '' ) ) === 1
+	&& $made['query'] === Preview::QUERY. '='. $made['token'] && $made['ttl'] === Preview::TTL && $made['address'] === '/' && array_keys( $made ) === [ 'state', 'token', 'query', 'ttl', 'address' ] );
+check( 'it writes nothing: the files of the project - the working theme, the own pool, the delivered one - are as they were, and so is the stamp', $working() === $workingBefore && lookTree( $dir ) === $treeBefore && $stamp() === $stampBefore && is_dir( $own ) === false && lookFilesOf( $delivered. '/button-pill' ) !== [] );
+[ , $renewed ] = $call( 'lookpool-tile', [ 'entry' => 'button-pill', 'token' => $made['token'] ] );
+check( 'the token the screen holds for the tile is renewed and not made anew', ( $renewed['token'] ?? '' ) === $made['token'] );
+
+$start = lookAnswer( $appData, '/' );
+$visit = lookAnswer( $appData, '/?'. $made['query'] );
+$body = (string) $visit['body'];
+// The page of the demo is the first that asks for the compiled stylesheet of the website, which is a cache of the working theme: what the website has is compared from there
+$siteBefore = lookSite( $appData );
+check( 'the request that holds the token is answered with the demo of the group of the component - a page of its own, not the start page - though it names no demo', $visit['statusCode'] === 200 && str_contains( $body, '<title>Preview</title>' ) === true
+	&& str_contains( (string) $start['body'], '<title>Preview</title>' ) === false && preg_match( '#<main id="nino-main" tabindex="-1">(.*?)</main>#s', $body, $inner ) === 1 && str_contains( $inner[1], 'class="button' ) === true );
+check( 'every button of the demo is drawn in the look: it is the standard look of its component in the draft', substr_count( $body, 'button--look-pill' ) >= 6 && preg_match_all( '/class="button[^"]*"/', $body, $classes ) > 6 && count( array_filter( $classes[0], static fn( string $class ): bool => str_contains( $class, 'button--look-pill' ) === false ) ) < count( $classes[0] ) );
+check( 'it is drawn with the draft: the stylesheet in it is the one of the draft and holds the css of the look', substr_count( $body, '<style data-nino-theme-preview>' ) === 1 && str_contains( $body, '.button--look-pill { border-radius: 999px; letter-spacing: .04em; }' ) === true );
+check( 'it is drawn without the scripts of the website: no script element, no script.js, no text for the scripts', str_contains( $body, '<script' ) === false && str_contains( $body, 'script.js' ) === false && str_contains( $body, '[jstext]' ) === false && str_contains( $body, '[[' ) === false );
+check( 'it is kept by nobody and indexed by nobody', ( $visit['header']['Cache-Control'] ?? '' ) === 'no-store' && ( $visit['header']['X-Robots-Tag'] ?? '' ) === 'noindex' );
+check( 'the group is the draft\'s: the demo another group is asked for in the request is not drawn - the answer is the same page', (string) lookAnswer( $appData, '/?'. ThemeLab::DEMO. '=section&'. $made['query'] )['body'] === $body && (string) lookAnswer( $appData, '/?'. $made['query']. '&'. ThemeLab::DEMO. '=nothing-of-the-kind' )['body'] === $body );
+[ $status, $pushed ] = $call( 'lookpool-tile', [ 'entry' => 'button-pill', 'group' => 'section', 'demo' => 'section', 'component' => 'section-col', 'look' => 'tile' ] );
+check( 'the fields of the action never set the group: a group or a demo named in the request of the tile is not the draft\'s - the tile shows the demo of the group of the entry', $status === 200 && ( $pushed['state'] ?? '' ) === 'ok'
+	&& (string) lookAnswer( $appData, '/?'. ( $pushed['query'] ?? '' ) )['body'] === $body );
+check( 'only the start address: any other page with the token is that page', (string) lookAnswer( $appData, '/contact?'. $made['query'] )['body'] === (string) lookAnswer( $appData, '/contact' )['body'] );
+check( 'the website is as it was while the draft is drawn: the same stylesheet, no look of the pool in it, and the working theme is as it was', lookSite( $appData ) === $siteBefore && str_contains( $siteBefore, 'look-pill' ) === false && $working() === $workingBefore );
+
+// The demo of the lab, which the draft of the lab asks for with the query, has the scripts of the website: the tile is the only one drawn without them
+$labDraft = lookCall( $appData, 'preview', [ 'stamp' => $stamp(), 'files' => [ 'theme.css' => ".lab-probe { padding: 1px; }\n" ] ] );
+$labBody = (string) lookAnswer( $appData, '/?'. ThemeLab::DEMO. '=button&'. ( $labDraft[1]['query'] ?? '' ) )['body'];
+check( 'the demo of the lab is as it is: the same page with the scripts of the website, for the draft of the lab and the query that names the group', str_contains( $labBody, '<title>Preview</title>' ) === true && str_contains( $labBody, '<script' ) === true );
+check( 'the token of the lab draws the demo of the group the query names and not the draft of a tile, and the token of a tile asks for no demo of the query: two kinds of draft, each its own', str_contains( (string) lookAnswer( $appData, '/?'. $labDraft[1]['query'] )['body'], '<title>Preview</title>' ) === false );
+
+// Nobody else: a visitor, an account without the right of the lab
+ninoUser( $appData, 'other@example.com', [ Theme::PERM ] );
+check( 'an account without the right of the lab has the start page', (string) lookAnswer( $appData, '/?'. $made['query'] )['body'] === (string) $start['body'] );
+\Nino\Auth::logoutUser( $appData );
+check( 'a visitor has the start page', (string) lookAnswer( $appData, '/?'. $made['query'] )['body'] === (string) $start['body'] );
+\Nino\Auth::loginUser( $appData, 'maker@example.com', 'correct horse battery staple' );
+
+// What the answer says where there is no draft
+[ $status, $refused ] = $call( 'lookpool-tile', [ 'entry' => 'bad-schema' ] );
+check( 'an entry that is refused has no draft: state refused with its reason, and no token', $status === 200 && ( $refused['state'] ?? '' ) === 'refused' && str_contains( (string) ( $refused['reason'] ?? '' ), 'built in' ) === true && array_keys( $refused ) === [ 'state', 'reason' ] );
+[ $status, $off ] = $call( 'lookpool-tile', [ 'entry' => 'countdown-soft' ] );
+check( 'an entry of a component whose feature is off has no draft: state off', $status === 200 && $off === [ 'state' => 'off' ] );
+$buttonDemo = $appData[\Nino\Components::GROUPS]['button']['demo'];
+$appData[\Nino\Components::GROUPS]['button']['demo'] = '';
+[ $status, $bare ] = $call( 'lookpool-tile', [ 'entry' => 'button-pill' ] );
+check( 'an entry of a group that has no demo has no draft: state demo', $status === 200 && $bare === [ 'state' => 'demo' ] );
+$appData[\Nino\Components::GROUPS]['button']['demo'] = $buttonDemo;
+[ , $drawn ] = $call( 'lookpool-tile', [ 'entry' => 'button-pill' ] );
+check( 'the same entry with a demo has its draft: the check above fails for the demo and for nothing else', ( $drawn['state'] ?? '' ) === 'ok' );
+[ $status, $none ] = $call( 'lookpool-tile', [ 'entry' => 'nothing-of-that' ] );
+check( 'an entry the pool has not is 404 with the code theme-lab_pool_look_missing and the key', $status === 404 && ( $none['code'] ?? '' ) === 'theme-lab_pool_look_missing' && ( $none['params'] ?? [] ) === [ 'nothing-of-that' ] && ( $none['field'] ?? '' ) === 'entry' );
+
+// A look the working theme has is drawn as the entry has it, and the working theme's own is not touched
+$mine = [ 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => [ 'pill' => [ 'label' => [ 'de_DE' => 'Meine', 'en_US' => 'Mine' ] ] ] ] ] ), 'parts/button/looks/button.pill.css' => ".button--look-pill { border-radius: 3px; }\n" ];
+[ $status, $saved ] = lookCall( $appData, 'save', [ 'stamp' => $stamp(), 'files' => $mine ] );
+check( 'the working theme has a look of the word of the entry: saved through the lab', $status === 200 && ( $part( 'button' )['looks']['button']['pill']['label']['en_US'] ?? '' ) === 'Mine' );
+$workingMine = $working();
+[ , $listed ] = $call( 'lookpool-list' );
+check( 'the list says that the working theme has it', ( $row( $listed['entries'], 'button-pill' )['has'] ?? null ) === true && ( $row( $listed['entries'], 'button-soft' )['has'] ?? null ) === false );
+[ , $over ] = $call( 'lookpool-tile', [ 'entry' => 'button-pill' ] );
+$overBody = (string) lookAnswer( $appData, '/?'. ( $over['query'] ?? '' ) )['body'];
+check( 'its tile is drawn with the css of the entry in place of the theme\'s, and the theme is not changed', str_contains( $overBody, 'border-radius: 999px' ) === true && str_contains( $overBody, 'border-radius: 3px' ) === false && $working() === $workingMine );
+
+// The most looks of a component: a part with eight looks of it takes no ninth, and the tile has no draft for it. The part keeps the look it has: a save that drops a look is no save
+$eight = [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => $part( 'button' )['looks']['button'] ] ];
+$eightFiles = [];
+
+for( $i = 1; $i <= 7; $i++ ) {
+	$eight['looks']['button']['l'. $i] = [ 'label' => [ 'de_DE' => 'L'. $i, 'en_US' => 'L'. $i ] ];
+	$eightFiles['parts/button/looks/button.l'. $i. '.css'] = ".button--look-l". $i. " { border-radius: ". $i. "px; }\n";
+}
+
+[ $status ] = lookCall( $appData, 'save', [ 'stamp' => $stamp(), 'files' => [ 'parts/button/part.json' => (string) json_encode( $eight ) ] + $eightFiles ] );
+check( 'the working theme has eight looks of the button', $status === 200 && count( $part( 'button' )['looks']['button'] ) === 8 );
+$workingEight = $working();
+[ $status, $full ] = $call( 'lookpool-tile', [ 'entry' => 'button-soft' ] );
+check( 'a component that has the most looks has no draft for a look it lacks: state limit', $status === 200 && $full === [ 'state' => 'limit' ] );
+[ $status, $present ] = $call( 'lookpool-tile', [ 'entry' => 'button-pill' ] );
+check( 'a look it has is not one more: the entry of the look the part holds has its draft', $status === 200 && ( $present['state'] ?? '' ) === 'ok' && $working() === $workingEight );
+check( 'none of it ended in a warning', ninoWarnings() === [] );
+
+
+// The next sections start in a project of their own: the working theme as the lab ships it, no own pool
+$fresh = static function( bool $withPage = false ) use ( &$appData, &$dir, &$own, $project ): void {
+
+	$appData = $project( $withPage );
+	$dir = ninoSandboxDir( $appData );
+	$own = $dir. '/private/data/theme-lab/pool-looks';
+};
+$take = static function( string $entry, array $more = [] ) use ( $call, $stamp ): array { return $call( 'lookpool-take', [ 'entry' => $entry, 'stamp' => $stamp() ] + $more ); };
+
+echo "\nD. Importing\n";
+
+$fresh();
+$workingBefore = $working();
+$siteBefore = lookSite( $appData );
+check( 'the working theme has no part of the button and nothing of the pool before the import', isset( $workingBefore['parts/button/part.json'] ) === false && str_contains( $siteBefore, 'look-pill' ) === false );
+$stampBefore = $stamp();
+[ $status, $taken ] = $take( 'button-pill' );
+check( 'an entry is imported: 200 with the new stamp, what was taken, its source, the parts and the looks the screen shows', $status === 200 && $taken['stamp'] === $stamp() && $taken['stamp'] !== $stampBefore
+	&& ( $taken['taken']['entry'] ?? '' ) === 'button-pill' && ( $taken['taken']['group'] ?? '' ) === 'button' && ( $taken['taken']['component'] ?? '' ) === 'button' && ( $taken['taken']['look'] ?? '' ) === 'pill'
+	&& in_array( $taken['taken']['source']['name'] ?? '', [ 'Look pool', 'Stilpool' ], true ) === true && ( $taken['taken']['source']['version'] ?? '' ) === $version && is_array( $taken['parts'] ?? null ) === true && is_array( $taken['looks'] ?? null ) === true && is_array( $taken['uses'] ?? null ) === true );
+$made = $part( 'button' );
+check( 'the part of the group is made where the theme has none, with the contract of the entry, and holds the look with its labels and where it came from: the lab, the look pool, the version', ( $made['contract'] ?? '' ) === 'basis@^1.0'
+	&& array_keys( $made['looks']['button'] ?? [] ) === [ 'pill' ] && ( $made['looks']['button']['pill']['label'] ?? [] ) === [ 'de_DE' => 'Pill', 'en_US' => 'Pill' ]
+	&& ( $made['looks']['button']['pill']['source'] ?? [] ) === [ 'theme' => 'theme-lab', 'name' => [ 'en_US' => 'Look pool', 'de_DE' => 'Stilpool' ], 'version' => $version ] );
+check( 'the css of the look is the css of the entry, byte for byte, below the part of its group, and nothing else of the theme changed', ( $working()['parts/button/looks/button.pill.css'] ?? '' ) === $pillCss
+	&& array_keys( array_diff_assoc( $working(), $workingBefore ) ) === [ 'parts/button/looks/button.pill.css', 'parts/button/part.json' ] && array_diff_key( $workingBefore, $working() ) === [] );
+check( 'the pool is as it was: the delivered entry is not touched and no own entry is made', lookFilesOf( $delivered. '/button-pill' ) === lookSorted( $deliveredEntries['button-pill'] ) && is_dir( $own ) === false );
+lookAnswer( $appData, '/' );
+check( 'the css of the website has the look after the import - the pool has no style in the website before', str_contains( lookSite( $appData ), 'button--look-pill' ) === true && str_contains( $siteBefore, 'button--look-pill' ) === false );
+
+[ $status, $twice ] = $take( 'button-pill' );
+check( 'the look is in the working theme: 409 theme-lab_taken with the look, and the theme is as it was', $status === 409 && ( $twice['code'] ?? '' ) === 'theme-lab_taken' && ( $twice['params'] ?? [] ) !== [] && $working()['parts/button/looks/button.pill.css'] === $pillCss );
+$mineCss = ".button--look-pill { border-radius: 2px; }\n";
+[ $status ] = lookCall( $appData, 'save', [ 'stamp' => $stamp(), 'files' => [ 'parts/button/looks/button.pill.css' => $mineCss ] ] );
+check( 'the look is changed in the lab: saved', $status === 200 && ( $working()['parts/button/looks/button.pill.css'] ?? '' ) === $mineCss );
+[ $status ] = $take( 'button-pill' );
+check( 'a look that was changed is still the theme\'s: 409 and the change is kept', $status === 409 && $working()['parts/button/looks/button.pill.css'] === $mineCss );
+[ $status ] = $take( 'button-pill', [ 'how' => 'replace' ] );
+check( 'replace puts the entry in its place: 200, its css and its source are the entry\'s', $status === 200 && $working()['parts/button/looks/button.pill.css'] === $pillCss && ( $part( 'button' )['looks']['button']['pill']['source']['theme'] ?? '' ) === 'theme-lab' );
+[ $status ] = $take( 'button-soft' );
+check( 'a second look of the component comes beside the first', $status === 200 && array_keys( $part( 'button' )['looks']['button'] ) === [ 'pill', 'soft' ] );
+[ $status ] = $take( 'section-col-tile' );
+check( 'an entry of another group is a part of its own: the group\'s part is made, and the ground of the look is kept', $status === 200 && isset( $part( 'section' )['looks']['section-col']['tile'] ) === true && ( $part( 'section' )['looks']['section-col']['tile']['ground'] ?? '' ) === 'alt' );
+
+$before = $working();
+[ $status, $stale ] = $call( 'lookpool-take', [ 'entry' => 'button-soft', 'stamp' => 'stale', 'how' => 'replace' ] );
+check( 'a stamp the screen read before another change is 409 theme-lab_changed and nothing is written', $status === 409 && ( $stale['code'] ?? '' ) === 'theme-lab_changed' && $working() === $before );
+[ $status, $none ] = $take( 'nothing-of-that' );
+check( 'an entry the pool has not is 404 theme-lab_pool_look_missing', $status === 404 && ( $none['code'] ?? '' ) === 'theme-lab_pool_look_missing' );
+$refusedCodes = [];
+
+foreach( [ 'bad-two', 'bad-schema', 'bad-regular', 'bad-standard', 'bad-nopart', 'bad-kernel', 'bad-extra', 'bad-nolabel', 'bad-twocomp', 'bad-twoparts', 'bad-empty' ] as $bad ) {
+	[ $status, $body ] = $take( $bad );
+	$refusedCodes[$bad] = $status. ' '. ( $body['code'] ?? '' );
+}
+
+check( 'an entry that is refused is taken by nobody: 4xx for each, the theme is as it was', count( array_filter( $refusedCodes, static fn( string $says ): bool => $says[0] === '4' ) ) === count( $refusedCodes ) && $working() === $before );
+[ $status, $off ] = $take( 'countdown-soft' );
+check( 'an entry of a component the register does not know is 409 theme-lab_pool_look_off and nothing is written', $status === 409 && ( $off['code'] ?? '' ) === 'theme-lab_pool_look_off' && $working() === $before );
+
+// The ninth look: a part with eight looks of a component takes no ninth, and the answer is the lab's own code in the language of the screen
+$fresh();
+$eight = [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => [] ] ];
+$eightFiles = [];
+
+for( $i = 1; $i <= 8; $i++ ) {
+	$eight['looks']['button']['l'. $i] = [ 'label' => [ 'de_DE' => 'L'. $i, 'en_US' => 'L'. $i ] ];
+	$eightFiles['parts/button/looks/button.l'. $i. '.css'] = ".button--look-l". $i. " { border-radius: ". $i. "px; }\n";
+}
+
+[ $status ] = lookCall( $appData, 'save', [ 'stamp' => $stamp(), 'files' => [ 'parts/button/part.json' => (string) json_encode( $eight ) ] + $eightFiles ] );
+check( 'the working theme has eight looks of the button', $status === 200 && count( $part( 'button' )['looks']['button'] ) === 8 );
+$workingEight = $working();
+[ $status, $ninth ] = $take( 'button-pill' );
+check( 'the ninth look is refused with the code of the look pool - the entry, the component, the most - and not with the English sentence of the kernel', $status === 409 && ( $ninth['code'] ?? '' ) === 'theme-lab_pool_look_limit' && ( $ninth['params'] ?? [] ) === [ 'pill', 'button', 8 ]
+	&& str_contains( (string) ( $ninth['error'] ?? '' ), 'theme_fault' ) === false && $working() === $workingEight );
+
+echo "\nE. Copying a look of the working theme\n";
+
+$fresh();
+$take( 'button-pill' );
+$take( 'button-soft' );
+$before = lookTree( $dir );
+[ $status, $ask ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'stamp' => $stamp() ] );
+check( 'a look whose key the delivered pool holds is a question: 409 theme-lab_pool_look_ask with the key and the entry that would be replaced - delivered, with its labels - and nothing is written', $status === 409 && ( $ask['code'] ?? '' ) === 'theme-lab_pool_look_ask'
+	&& ( $ask['key'] ?? '' ) === 'button-pill' && ( $ask['held']['own'] ?? null ) === false && ( $ask['held']['labels'] ?? [] ) !== [] && lookTree( $dir ) === $before && is_dir( $own ) === false );
+$mine = ".button--look-pill { border-radius: 5px; padding-inline: 2em; }\n";
+[ $status ] = lookCall( $appData, 'save', [ 'stamp' => $stamp(), 'files' => [ 'parts/button/looks/button.pill.css' => $mine ] ] );
+[ $status, $copied ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => 'my-pill', 'stamp' => $stamp() ] );
+$entryFiles = lookFilesOf( $own. '/my-pill' );
+$entryJson = json_decode( (string) ( $entryFiles['parts/button/part.json'] ?? '' ), true );
+check( 'a look is copied under the key the request names: 200, not replaced; the folder has the part.json and the css of the look and nothing else', $status === 200 && $copied === [ 'key' => 'my-pill', 'replaced' => false ]
+	&& array_keys( $entryFiles ) === [ 'parts/button/looks/button.pill.css', 'parts/button/part.json' ] && $entryFiles['parts/button/looks/button.pill.css'] === $mine );
+check( 'its part.json has the contract of the theme\'s part and the one look with its labels and no source - what the theme says of where it came from stays with the theme - and no standard', ( $entryJson['contract'] ?? '' ) === 'basis@^1.0'
+	&& array_keys( $entryJson ) === [ 'contract', 'looks' ] && array_keys( $entryJson['looks'] ) === [ 'button' ] && array_keys( $entryJson['looks']['button'] ) === [ 'pill' ] && isset( $entryJson['looks']['button']['pill']['source'] ) === false && ( $entryJson['looks']['button']['pill']['label']['en_US'] ?? '' ) === 'Pill' );
+[ , $listed ] = $call( 'lookpool-list' );
+$mineRow = $row( $listed['entries'], 'my-pill' );
+check( 'the list has it as an own entry of the group, the component and the look, and the working theme has it', ( $mineRow['own'] ?? null ) === true && ( $mineRow['group'] ?? '' ) === 'button' && ( $mineRow['look'] ?? '' ) === 'pill' && ( $mineRow['has'] ?? null ) === true && ( $mineRow['reason'] ?? 'x' ) === '' );
+
+// The saved theme, not the draft
+$draftCss = ".button--look-pill { border-radius: 77px; }\n";
+[ $status, $draft ] = lookCall( $appData, 'preview', [ 'stamp' => $stamp(), 'files' => [ 'parts/button/looks/button.pill.css' => $draftCss ] ] );
+[ $status, $kept ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => 'my-pill', 'stamp' => $stamp() ] );
+check( 'a key the own pool holds is a question too, with the entry that would be replaced - an own one - and the entry is as it was', $status === 409 && ( $kept['code'] ?? '' ) === 'theme-lab_pool_look_ask' && ( $kept['held']['own'] ?? null ) === true && lookFilesOf( $own. '/my-pill' ) === $entryFiles );
+[ $status, $over ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => 'my-pill', 'stamp' => $stamp(), 'over' => true ] );
+check( 'over replaces it: 200, replaced; the css is the saved css of the theme and never the draft of the lab', $status === 200 && ( $over['replaced'] ?? null ) === true && lookFilesOf( $own. '/my-pill' )['parts/button/looks/button.pill.css'] === $mine && str_contains( implode( '', lookFilesOf( $own. '/my-pill' ) ), '77px' ) === false );
+[ $status, $named ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'soft', 'stamp' => $stamp(), 'over' => true ] );
+check( 'with no key the key is the component and the look: button-soft - which the delivered pool holds, so the own entry is laid over it', $status === 200 && ( $named['key'] ?? '' ) === 'button-soft' && ( $named['replaced'] ?? null ) === true && is_file( $own. '/button-soft/parts/button/part.json' ) === true );
+$before = lookTree( $dir );
+[ $status, $schema ] = $call( 'lookpool-copy', [ 'group' => 'section', 'component' => 'section-col', 'look' => 'card', 'stamp' => $stamp() ] );
+check( 'a look of the schema is no look of the working theme: 404 theme-lab_no_look, nothing is written', $status === 404 && ( $schema['code'] ?? '' ) === 'theme-lab_no_look' && lookTree( $dir ) === $before );
+[ $status, $absent ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'nothing', 'stamp' => $stamp() ] );
+check( 'a look the theme has not is 404 theme-lab_no_look', $status === 404 && ( $absent['code'] ?? '' ) === 'theme-lab_no_look' && lookTree( $dir ) === $before );
+[ $status, $stale ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => 'fresh-one', 'stamp' => 'stale' ] );
+check( 'a stamp that is stale is 409 theme-lab_changed, nothing is written', $status === 409 && ( $stale['code'] ?? '' ) === 'theme-lab_changed' && lookTree( $dir ) === $before );
+[ $status ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => '../escape', 'stamp' => $stamp() ] );
+check( 'a key that is a path is 400 and writes nothing', $status === 400 && lookTree( $dir ) === $before && is_dir( $dir. '/escape' ) === false );
+[ $status, $badLook ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => '../pill', 'stamp' => $stamp() ] );
+check( 'a look that is a path makes no key: 400 theme-lab_pool_look_missing and nothing is written', $status === 400 && ( $badLook['code'] ?? '' ) === 'theme-lab_pool_look_missing' && lookTree( $dir ) === $before );
+check( 'it ended without a warning', ninoWarnings() === [] );
+
+echo "\nF. Duplicating\n";
+
+$names = [ 'de_DE' => 'Rund', 'en_US' => 'Round' ];
+[ $status, $dup ] = $call( 'lookpool-duplicate', [ 'entry' => 'button-pill', 'word' => 'round', 'names' => $names ] );
+check( 'a delivered entry is duplicated under the first free key: 200, button-pill-2, and the answer names the one it comes from', $status === 200 && $dup === [ 'key' => 'button-pill-2', 'from' => 'button-pill' ] );
+$dupFiles = lookFilesOf( $own. '/button-pill-2' );
+$dupJson = json_decode( (string) ( $dupFiles['parts/button/part.json'] ?? '' ), true );
+check( 'the entry has the new word and the labels of the request, in both languages, and the class of its css is the class of the new word', array_keys( $dupFiles ) === [ 'parts/button/looks/button.round.css', 'parts/button/part.json' ] && array_keys( $dupJson['looks']['button'] ?? [] ) === [ 'round' ]
+	&& ( $dupJson['looks']['button']['round']['label'] ?? [] ) === $names && $dupFiles['parts/button/looks/button.round.css'] === str_replace( '--look-pill', '--look-round', $pillCss ) && str_contains( $dupFiles['parts/button/looks/button.round.css'], 'look-pill' ) === false );
+check( 'the entry it comes from is as it was', lookFilesOf( $delivered. '/button-pill' ) === lookSorted( $deliveredEntries['button-pill'] ) );
+[ $status, $dup3 ] = $call( 'lookpool-duplicate', [ 'entry' => 'button-pill', 'word' => 'round', 'names' => $names ] );
+check( 'the key is free: the next duplicate is button-pill-3', $status === 200 && ( $dup3['key'] ?? '' ) === 'button-pill-3' && is_dir( $own. '/button-pill-2' ) === true );
+[ $status, $dupOwn ] = $call( 'lookpool-duplicate', [ 'entry' => 'my-pill', 'word' => 'wide', 'names' => [ 'en_US' => 'Wide' ] ] );
+check( 'an own entry is duplicated too, with the label of the one language the request gives', $status === 200 && ( $dupOwn['key'] ?? '' ) === 'my-pill-2' && ( json_decode( (string) lookFilesOf( $own. '/my-pill-2' )['parts/button/part.json'], true )['looks']['button']['wide']['label'] ?? [] ) === [ 'en_US' => 'Wide' ] );
+$before = lookTree( $dir );
+$refusals = [];
+
+foreach( [
+	'no label'				=> [ [ 'entry' => 'button-pill', 'word' => 'round', 'names' => [] ], 400, 'theme-lab_pool_names' ],
+	'empty label'			=> [ [ 'entry' => 'button-pill', 'word' => 'round', 'names' => [ 'en_US' => '  ' ] ], 400, 'theme-lab_pool_names' ],
+	'regular'					=> [ [ 'entry' => 'button-pill', 'word' => 'regular', 'names' => $names ], 400, 'theme-lab_look_regular' ],
+	'word with a dot'	=> [ [ 'entry' => 'button-pill', 'word' => 'a.b', 'names' => $names ], 400, 'theme-lab_look_word' ],
+	'word too long'		=> [ [ 'entry' => 'button-pill', 'word' => str_repeat( 'a', 80 ), 'names' => $names ], 400, 'theme-lab_look_word' ],
+	'schema word'			=> [ [ 'entry' => 'section-col-tile', 'word' => 'card', 'names' => $names ], 409, 'theme-lab_pool_look_schema' ],
+	'long label'			=> [ [ 'entry' => 'button-pill', 'word' => 'round', 'names' => [ 'en_US' => str_repeat( 'x', 500 ) ] ], 400, 'theme-lab_look_label' ],
+	'no such entry'		=> [ [ 'entry' => 'nothing-of-that', 'word' => 'round', 'names' => $names ], 404, 'theme-lab_pool_look_missing' ],
+	'refused entry'		=> [ [ 'entry' => 'bad-schema', 'word' => 'round', 'names' => $names ], 400, 'theme-lab_pool_look_invalid' ],
+] as $why => [ $data, $wantStatus, $wantCode ] ) {
+	[ $status, $body ] = $call( 'lookpool-duplicate', $data );
+	$refusals[$why] = [ $status, $body['code'] ?? '' ] === [ $wantStatus, $wantCode ];
+}
+
+check( 'each refusal of a duplicate is its own code - '. implode( ', ', array_keys( $refusals ) ), array_filter( $refusals, static fn( bool $ok ): bool => $ok === false ) === [] );
+check( 'a refused duplicate writes nothing', lookTree( $dir ) === $before && ninoWarnings() === [] );
+
+echo "\nG. Removing\n";
+
+[ $status, $gone ] = $call( 'lookpool-remove', [ 'entry' => 'button-pill-2' ] );
+check( 'an own entry is removed: 200 with the key, not delivered, and no folder of it is left - no rest with a dot either', $status === 200 && $gone === [ 'key' => 'button-pill-2', 'shown' => false ] && lookNames( $own ) === [ 'button-pill-3', 'button-soft', 'my-pill', 'my-pill-2' ] );
+$deliveredBefore = lookFilesOf( $delivered );
+[ $status, $deliveredOne ] = $call( 'lookpool-remove', [ 'entry' => 'section-col-tile' ] );
+check( 'a delivered entry is no entry to remove: 409 theme-lab_pool_look_own, and it is as it was', $status === 409 && ( $deliveredOne['code'] ?? '' ) === 'theme-lab_pool_look_own' && lookFilesOf( $delivered ) === $deliveredBefore );
+[ $status, $missing ] = $call( 'lookpool-remove', [ 'entry' => 'nothing-of-that' ] );
+check( 'an entry the pool has not is 404', $status === 404 && ( $missing['code'] ?? '' ) === 'theme-lab_pool_look_missing' );
+[ , $listed ] = $call( 'lookpool-list' );
+check( 'the own entry of a key lies over the delivered one: button-soft is the own one and covers', ( $row( $listed['entries'], 'button-soft' )['own'] ?? null ) === true && ( $row( $listed['entries'], 'button-soft' )['covers'] ?? null ) === true );
+[ $status, $back ] = $call( 'lookpool-remove', [ 'entry' => 'button-soft' ] );
+[ , $listed ] = $call( 'lookpool-list' );
+check( 'the delivered entry of the key is the entry once more: removing the own one says shown, and the list has the delivered one - not own, not covering - with its own labels', $status === 200 && ( $back['shown'] ?? null ) === true
+	&& ( $row( $listed['entries'], 'button-soft' )['own'] ?? null ) === false && ( $row( $listed['entries'], 'button-soft' )['covers'] ?? null ) === false && ( $row( $listed['entries'], 'button-soft' )['labels']['en_US'] ?? '' ) === 'Soft' && is_dir( $own. '/button-soft' ) === false );
+check( 'it ended without a warning', ninoWarnings() === [] );
+
+echo "\nH. The limits and what a write leaves\n";
+
+lookRemove( $own );
+
+for( $i = 1; $i <= LookPool::MOST; $i++ )
+	lookPut( $own. '/e'. $i, lookEntry( 'button', 'button', 'w'. $i, ".button--look-w". $i. " { border-radius: 1px; }\n" ) );
+
+$before = lookTree( $dir );
+[ $status, $full ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => 'one-more', 'stamp' => $stamp() ] );
+check( 'the own pool holds 200 entries and no more: the 201st is 409 theme-lab_pool_look_full with the numbers, and nothing is written', $status === 409 && ( $full['code'] ?? '' ) === 'theme-lab_pool_look_full' && ( $full['params'][0] ?? 0 ) === 200 && lookTree( $dir ) === $before );
+[ $status, $fullDup ] = $call( 'lookpool-duplicate', [ 'entry' => 'e1', 'word' => 'round', 'names' => $names ] );
+check( 'a duplicate of a full pool is the same refusal', $status === 409 && ( $fullDup['code'] ?? '' ) === 'theme-lab_pool_look_full' && lookTree( $dir ) === $before );
+[ $status, $replaced ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => 'e1', 'stamp' => $stamp(), 'over' => true ] );
+check( 'an entry that is replaced is no entry more: over in a full pool is 200', $status === 200 && ( $replaced['replaced'] ?? null ) === true && count( lookNames( $own ) ) === 200 );
+
+// A write that was cut off leaves a folder with a dot: the next write sweeps it, and none of them is an entry
+lookRemove( $own );
+lookPut( $own. '/.work-e1', [ 'x' => '1' ] );
+lookPut( $own. '/.gone-e2', [ 'x' => '1' ] );
+lookPut( $own. '/.old-lost', lookEntry( 'button', 'button', 'lost', ".button--look-lost { border-radius: 1px; }\n" ) );
+[ , $listed ] = $call( 'lookpool-list' );
+check( 'what a cut-off write leaves is no entry: the list has none of it', array_filter( $listed['entries'], static fn( array $one ): bool => str_starts_with( $one['key'], '.' ) === true || $one['key'] === 'lost' ) === [] );
+[ $status ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => 'after-cut', 'stamp' => $stamp() ] );
+check( 'the next write sweeps the rests - the folder that was moved aside, whose key has no entry, is the entry once more - and writes its own', $status === 200 && lookNames( $own ) === [ 'after-cut', 'lost' ] );
+
+// A link where the pool lies is no pool, and a link where an entry lies is replaced as a folder
+lookRemove( $own );
+mkdir( $dir. '/outside', 0755, true );
+file_put_contents( $dir. '/outside/keep.txt', 'kept' );
+lookPut( $dir. '/outside/inner-entry', lookEntry( 'button', 'button', 'inner', ".button--look-inner { border-radius: 1px; }\n" ) );
+symlink( $dir. '/outside', $own );
+$outside = lookTree( $dir. '/outside' );
+[ $status, $linked ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => 'through-link', 'stamp' => $stamp() ] );
+check( 'where the folder of the own pool is a link nothing is written through it: the copy is refused - 500 theme-lab_pool_look_write - and what it points to is as it was', $status === 500 && ( $linked['code'] ?? '' ) === 'theme-lab_pool_look_write' && lookTree( $dir. '/outside' ) === $outside );
+[ $status ] = $call( 'lookpool-remove', [ 'entry' => 'inner-entry' ] );
+check( 'a link as the pool has no entry to remove: 404 and what it points to is as it was', $status === 404 && lookTree( $dir. '/outside' ) === $outside );
+unlink( $own );
+
+echo "\nI. The file\n";
+
+$fresh();
+$take( 'button-pill' );
+$all = lookCall( $appData, 'pool-download' );
+check( 'an entry that is refused stops the file: 400 theme-lab_pool_look_invalid with the entry and the reason, and no file', $all[0] === 400 && ( $all[1]['code'] ?? '' ) === 'theme-lab_pool_look_invalid' && ( $all[1]['params'][0] ?? '' ) === 'bad-empty' && ( $all[1]['field'] ?? '' ) === 'entry' && is_array( $all[1] ) === true );
+
+foreach( [ 'bad-two', 'bad-schema', 'bad-regular', 'bad-standard', 'bad-nopart', 'bad-kernel', 'bad-extra', 'bad-nolabel', 'bad-twocomp', 'bad-twoparts' ] as $bad )
+	lookRemove( $delivered. '/'. $bad );
+
+lookRemove( $delivered. '/bad-empty' );
+lookRemove( $delivered. '/.hidden-entry' );
+lookRemove( $delivered. '/Bad_Key' );
+unlink( $delivered. '/linked-entry' );
+lookRemove( $features. '/outside-entry' );
+
+$goodKeys = [ 'button-pill', 'button-soft', 'countdown-soft', 'section-col-tile' ];
+[ $status, $bytes ] = lookCall( $appData, 'pool-download' );
+$looksIn = lookRead( $bytes, 'pool-looks' );
+$blocksIn = lookRead( $bytes, 'pool' );
+check( 'the file is one file with both pools: the entries below ThemeLab/pool-looks/ and the blocks below ThemeLab/pool/, the files of an entry as they are delivered', $status === 200 && is_array( $looksIn ) === true && is_array( $blocksIn ) === true && $blocksIn !== []
+	&& array_keys( array_filter( $looksIn, static fn( string $path ): bool => substr_count( $path, '/' ) === 3, ARRAY_FILTER_USE_KEY ) ) !== [] && array_unique( array_map( static fn( string $path ): string => explode( '/', $path )[0], array_keys( $looksIn ) ) ) !== []
+	&& array_values( array_unique( array_map( static fn( string $path ): string => explode( '/', $path )[0], array_keys( $looksIn ) ) ) ) === $goodKeys );
+$expected = [];
+
+foreach( $goodKeys as $key )
+	foreach( lookFilesOf( $delivered. '/'. $key ) as $path => $content )
+		$expected[$key. '/'. $path] = $content;
+
+ksort( $expected );
+ksort( $looksIn );
+check( 'what is below pool-looks/ is the delivered entries, byte for byte, and nothing else; no entry is below pool/ and no block below pool-looks/', $looksIn === $expected && array_filter( array_keys( $blocksIn ), static fn( string $path ): bool => str_starts_with( $path, 'pool-looks' ) === true ) === []
+	&& array_filter( array_keys( $blocksIn ), static fn( string $path ): bool => in_array( explode( '/', $path )[0], $goodKeys, true ) === true ) === [] );
+
+// The own entry of a key is the one
+$mine = ".button--look-pill { border-radius: 1px; }\n";
+lookCall( $appData, 'save', [ 'stamp' => $stamp(), 'files' => [ 'parts/button/looks/button.pill.css' => $mine ] ] );
+$call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => 'button-pill', 'stamp' => $stamp(), 'over' => true ] );
+$call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => 'my-pill', 'stamp' => $stamp() ] );
+[ $status, $bytes ] = lookCall( $appData, 'pool-download' );
+$looksIn = lookRead( $bytes, 'pool-looks' );
+check( 'the own entry of a key is the entry of the file, the delivered one under that key is not, and an own entry with a key of its own is in it', $status === 200 && ( $looksIn['button-pill/parts/button/looks/button.pill.css'] ?? '' ) === $mine && isset( $looksIn['my-pill/parts/button/part.json'] ) === true
+	&& ( $looksIn['button-soft/parts/button/looks/button.soft.css'] ?? '' ) === $softCss && lookFilesOf( $delivered. '/button-pill' ) === lookSorted( $deliveredEntries['button-pill'] ) );
+
+// The pool that is too large
+for( $i = 1; $i <= 401; $i++ )
+	mkdir( $own. '/z'. $i, 0755, true );
+
+[ $status, $large ] = lookCall( $appData, 'pool-download' );
+check( 'more entries than twice the own pool may have are no file: 409 theme-lab_pool_large', $status === 409 && ( $large['code'] ?? '' ) === 'theme-lab_pool_large' && is_array( $large ) === true );
+lookRemove( $own );
+
+// A file that Archive reads back: the folder of the feature is the one folder
+$ownRead = lookCall( $appData, 'pool-download' );
+check( 'the file is one the kernel reads back as one folder, ThemeLab: nothing is outside of it', $ownRead[0] === 200 && is_array( \Nino\Archive::read( (string) $ownRead[1], 'ThemeLab', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) ) === true
+	&& is_string( \Nino\Archive::read( (string) $ownRead[1], 'Other', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) ) === true );
+
+echo "\nJ. A backup and a restore\n";
+
+$fresh();
+$take( 'button-pill' );
+$call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => 'my-pill', 'stamp' => $stamp() ] );
+$kept = lookFilesOf( $own. '/my-pill' );
+$id = \Nino\Modules\Backups::now( $appData );
+check( 'a backup is made and the own look pool is in it', is_string( $id ) === true && $id !== '' && $kept !== [] );
+$call( 'lookpool-duplicate', [ 'entry' => 'my-pill', 'word' => 'round', 'names' => $names ] );
+file_put_contents( $own. '/my-pill/parts/button/looks/button.pill.css', "changed after the backup\n" );
+check( 'the own pool has an entry more and a changed one: it is not what the backup has', lookNames( $own ) === [ 'my-pill', 'my-pill-2' ] && lookFilesOf( $own. '/my-pill' ) !== $kept );
+$status = lookRestore( $appData, (string) $id );
+lookRestart( $appData );
+[ , $listed ] = $call( 'lookpool-list' );
+check( 'a restore puts back exactly the pool of the backup: the entry made after it is gone, the changed one is as it was, byte for byte - and the list reads it', $status === 200 && lookNames( $own ) === [ 'my-pill' ] && lookFilesOf( $own. '/my-pill' ) === $kept && ( $row( $listed['entries'], 'my-pill' )['own'] ?? null ) === true && $row( $listed['entries'], 'my-pill-2' ) === [] );
+
+// With the feature off when the backup is restored
+check( 'the feature is switched off', \Nino\Features::deactivate( $appData, 'theme-lab' ) === true );
+lookRestart( $appData );
+lookPut( $own. '/later', lookEntry( 'button', 'button', 'later', ".button--look-later { border-radius: 1px; }\n" ) );
+$status = lookRestore( $appData, (string) $id );
+check( 'a restore with the feature off sweeps the entry made after the backup and puts back the one in it', $status === 200 && lookNames( $own ) === [ 'my-pill' ] && lookFilesOf( $own. '/my-pill' ) === $kept );
+check( 'the feature is switched on and lists the entry', \Nino\Features::activate( $appData, 'theme-lab' ) === true );
+lookRestart( $appData );
+\Nino\Auth::loginUser( $appData, 'maker@example.com', 'correct horse battery staple' );
+[ , $listed ] = $call( 'lookpool-list' );
+check( 'the entry of the backup is in the list', ( $row( $listed['entries'], 'my-pill' )['own'] ?? null ) === true );
+
+echo "\nK. Paths and rights\n";
+
+$fresh();
+mkdir( $features. '/outside-entry', 0755, true );
+lookPut( $features. '/outside-entry', lookEntry( 'button', 'button', 'linked', ".button--look-linked { border-radius: 1px; }\n" ) );
+mkdir( $own, 0755, true );
+symlink( $features. '/outside-entry', $own. '/linked-entry' );
+$outside = lookTree( $features. '/outside-entry' );
+$before = lookTree( $dir );
+$beforeWorking = $working();
+$paths = [];
+
+foreach( [ '../outside-entry', '../../ThemeLab/pool-looks/button-pill', '.hidden', 'a/b', 'Bad_Key', 'linked-entry', str_repeat( 'a', 80 ) ] as $path )
+	foreach( [ 'lookpool-tile' => [], 'lookpool-take' => [ 'stamp' => $stamp() ], 'lookpool-duplicate' => [ 'word' => 'round', 'names' => $names ], 'lookpool-remove' => [] ] as $action => $more ) {
+		[ $status ] = $call( $action, [ 'entry' => $path ] + $more );
+		$paths[$action. ' '. $path] = $status;
+	}
+
+check( 'a key of a request is never a path: tile, take, duplicate and remove of a path, a name with a dot, a name that is no key, a link and a key too long are all refused - 400 or 404, never 200', array_filter( $paths, static fn( int $status ): bool => $status !== 400 && $status !== 404 && ( $status !== 200 ) === false ) === [] && array_filter( $paths, static fn( int $status ): bool => $status === 200 ) === [] );
+[ $status ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => 'linked-entry', 'stamp' => $stamp() ] );
+check( 'nothing was written or read through them: the project, the working theme and what the link points to are as they were - a copy under the key of a link is no copy of a look the theme has', $status === 404 && lookTree( $features. '/outside-entry' ) === $outside && $working() === $beforeWorking );
+[ , $listed ] = $call( 'lookpool-list' );
+check( 'a link in the own pool is no entry: it is not listed', $row( $listed['entries'], 'linked-entry' ) === [] && lookTree( $dir ) === $before );
+
+ninoUser( $appData, 'theme-only@example.com', [ Theme::PERM ] );
+$denied = [];
+$before = lookTree( $dir );
+
+foreach( [ 'lookpool-list' => [], 'lookpool-tile' => [ 'entry' => 'button-pill' ], 'lookpool-take' => [ 'entry' => 'button-pill', 'stamp' => $stamp() ], 'lookpool-copy' => [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'stamp' => $stamp() ],
+	'lookpool-duplicate' => [ 'entry' => 'button-pill', 'word' => 'round', 'names' => $names ], 'lookpool-remove' => [ 'entry' => 'button-pill' ] ] as $action => $data ) {
+	[ $status ] = $call( $action, $data );
+	$denied[$action] = $status;
+}
+
+check( 'with the right of Theme alone each of the six actions is 403 and nothing is written', array_filter( $denied, static fn( int $status ): bool => $status !== 403 ) === [] && count( $denied ) === 6 && lookTree( $dir ) === $before && $working() === $beforeWorking );
+\Nino\Auth::loginUser( $appData, 'maker@example.com', 'correct horse battery staple' );
+
+$fresh( true );
+$noTheme = [];
+
+foreach( [ 'lookpool-list' => [], 'lookpool-tile' => [ 'entry' => 'button-pill' ], 'lookpool-take' => [ 'entry' => 'button-pill', 'stamp' => 'x' ], 'lookpool-copy' => [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'stamp' => 'x' ],
+	'lookpool-duplicate' => [ 'entry' => 'button-pill', 'word' => 'round', 'names' => $names ], 'lookpool-remove' => [ 'entry' => 'button-pill' ] ] as $action => $data ) {
+	[ $status, $body ] = $call( $action, $data );
+	$noTheme[$action] = $status. ' '. ( $body['code'] ?? '' );
+}
+
+check( 'in a project that is no theme website each of the six actions is 409 theme-lab_no_theme', array_filter( $noTheme, static fn( string $says ): bool => $says !== '409 theme-lab_no_theme' ) === [] && count( $noTheme ) === 6 && is_dir( $own ) === false );
+check( 'it ended without a warning', ninoWarnings() === [] );
+
+echo "\nL. The words\n";
+
+$sentences = [ 'de_DE' => include $features. '/ThemeLab/text/de_DE.php', 'en_US' => include $features. '/ThemeLab/text/en_US.php' ];
+$ofLooks = [];
+
+foreach( $sentences as $locale => $texts )
+	foreach( $texts as $key => $text )
+		if( preg_match( '~^\[\[/_admin/error/(theme-lab_pool_look_[a-z_]+)\]\]$~', (string) $key, $found ) === 1 )
+			$ofLooks[$locale][$found[1]] = (string) $text;
+
+ksort( $said );
+$sent = array_keys( $said );
+check( 'every code the look pool sent has its sentence in both languages, and every sentence of the look pool has a code that was sent: '. implode( ', ', $sent ), array_keys( $ofLooks['en_US'] ?? [] ) !== [] && array_diff( $sent, array_keys( $ofLooks['en_US'] ) ) === [] && array_diff( $sent, array_keys( $ofLooks['de_DE'] ) ) === []
+	&& array_diff( array_keys( $ofLooks['en_US'] ), $sent ) === [] && array_diff( array_keys( $ofLooks['de_DE'] ), $sent ) === [] );
+$bad = [];
+
+foreach( $ofLooks['en_US'] ?? [] as $code => $text )
+	if( preg_match_all( '/%[sd]/', $text ) !== preg_match_all( '/%[sd]/', $ofLooks['de_DE'][$code] ?? '' ) || preg_match_all( '/%[sd]/', $text ) > count( $said[$code] ?? [] ) )
+		$bad[] = $code;
+
+check( 'the two languages have the same places for the numbers and the words, and no more than the code sends', $bad === [] );
+check( 'it ended without a warning', ninoWarnings() === [] );
+
+ninoDone( $appData );

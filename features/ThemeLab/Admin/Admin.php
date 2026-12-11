@@ -66,7 +66,11 @@ namespace Nino\Modules\ThemeLab {
 	 *										the answer says it (as); the answer also lists the looks the copy names that the working theme has not, each with whether the same theme has it - to be fetched with theme-lab/take - or
 	 *										not, when the block draws the standard look; for a block of the pool it is the looks the block brings (parts/), each fetched by theme-lab/take with the kind pool and the block, soft. The own pool of the project is written by theme-lab/pool-copy (a block of the working theme into it, after the
 	 *										question of what it replaces and of the looks it leaves behind), theme-lab/pool-duplicate and theme-lab/pool-remove, and theme-lab/pool-download answers the whole pool as the file that replaces the
-	 *										folder pool/ of this feature in its repository: see the class BlockPool. The answer of the Builder's hook for keeping a block is the lab's too (Keep): see its class
+	 *										folders pool/ and pool-looks/ of this feature in its repository: see the class BlockPool. The answer of the Builder's hook for keeping a block is the lab's too (Keep): see its class
+	 *
+	 *										The look pool (LookPool, theme-lab/lookpool-list, -tile, -take, -copy, -duplicate and -remove): the entries of the pool of looks - one look of a component each - listed, drawn as a tile (the demo of the
+	 *										group of the component, in the working theme with the look), imported into the working theme as a copy, and the own pool of the project written from a look of the working theme and from an entry: see the
+	 *										class LookPool
 	 *										The variants of a block (Block, theme-lab/variant-*): theme-lab/variant-make makes one - empty or as a copy of another template of the block, at most as many as the kernel takes -,
 	 *										-rename gives it another label and, where no template names it, another key, -order puts them in the order block.json has them in, and -remove takes one away: soft where no
 	 *										template names it, a hard change (the state first, the occasion remove-variant) where one does or nobody can say. Each template is a sheet of its own: theme-lab/block-open,
@@ -100,7 +104,7 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/sources'	=> [ self::class, 'apiSources' ],
 				'theme-lab/source'	=> [ self::class, 'apiSource' ],
 				'theme-lab/take'		=> [ self::class, 'apiTake' ],
-			] + Block::actions() + BlockPool::actions();
+			] + Block::actions() + BlockPool::actions() + LookPool::actions();
 		}
 
 		/**
@@ -127,6 +131,9 @@ namespace Nino\Modules\ThemeLab {
 
 			if( str_starts_with( $action, 'theme-lab/pool-' ) === true )
 				return BlockPool::log( $action, $data );
+
+			if( str_starts_with( $action, 'theme-lab/lookpool-' ) === true )
+				return LookPool::log( $action, $data );
 
 			if( $action === 'theme-lab/remove-part' )
 				return 'Remove part "'. \Nino\Admin\Admin::postString( $data, 'group' ). '" from the working theme';

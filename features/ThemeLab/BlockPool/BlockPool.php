@@ -39,11 +39,11 @@ namespace Nino\Modules\ThemeLab {
 	 *										the block names that no schema of a component has (the looks of a theme: they are not copied, and the block taken from the pool is shown without them in the standard look), and nothing is written. theme-lab/pool-duplicate puts
 	 *										a block of any source into it under a key that is free in the delivered and in the own pool (-2, -3 ...), with the names the request gives, the source the block comes from and a root id of
 	 *										its own. theme-lab/pool-remove takes a block of the own pool away, and no block the feature delivers (theme-lab_pool_own): a delivered block of the same key is the block of the pool
-	 *										once more. theme-lab/pool-download answers the whole pool - the delivered blocks with the own ones laid over them - as the file that replaces the folder pool/ of this feature in its repository.
+	 *										once more. theme-lab/pool-download answers the whole pool - the delivered blocks with the own ones laid over them, and the entries of the look pool the same way (LookPool) - as the file that replaces the folders pool/ and pool-looks/ of this feature in its repository.
 	 *										Each block that is written or packed goes through \Nino\Blocks::validate() first. A block is written into a folder with a dot before its key and then renamed to it, so that a reader never
 	 *										sees half a block; what a write that was cut off leaves - a folder with a dot - is removed by the next write, except a block that was moved aside to be replaced and whose replacement did
 	 *										not arrive, which is put back. The own pool holds at most MOST blocks and what a theme may hold of files and bytes (\Nino\Packages::LIMITS), as the file does; a block over that is refused
-	 *										with theme-lab_pool_full. The writes take one lock (LOCK), so that two requests are two writes one after the other. A request names the block by its key, which is checked against the
+	 *										with theme-lab_pool_full. The writes take one lock (LOCK) - the own look pool's as well, which lies beside the own block pool - so that two requests are two writes one after the other. A request names the block by its key, which is checked against the
 	 *										folders there are - never a path
 	 *
 	 *	@package					Dape/Nino
@@ -60,7 +60,7 @@ namespace Nino\Modules\ThemeLab {
 		public const string DELIVERED = '/ThemeLab/pool';
 		public const string OWN = '/data/theme-lab/pool';
 
-		// The lock the writes of the own pool are made under, and what a write leaves while it is on its way: the block that is made, the block that is replaced and the block that is taken away
+		// The lock the writes of the own pool and of the own look pool are made under, and what a write leaves while it is on its way: the block that is made, the block that is replaced and the block that is taken away
 		public const string LOCK = '/data/theme-lab/pool.lock';
 		private const string WORK = '.work-';
 		private const string OLD = '.old-';
@@ -70,7 +70,8 @@ namespace Nino\Modules\ThemeLab {
 		public const int MOST = 200;
 
 		// The most drafts of tiles a session holds: two pages of the largest page the view offers (96 tiles), so that a page and the page paged back to keep
-		// every draft of their own. Measured with 96 tiles to a page, forward and back: with 48 drafts half of the page lost its drafts and showed blank tiles
+		// every draft of their own. Measured with 96 tiles to a page, forward and back: with 48 drafts half of the page lost its drafts and showed blank tiles.
+		// The tiles of the blocks and the tiles of the looks of the look pool are drafts of one kind (Feature::TILE) and share them
 		public const int TILES = 192;
 
 		// The folders of a block below its own: the pictures, the variants and the texts
@@ -156,7 +157,7 @@ namespace Nino\Modules\ThemeLab {
 
 			foreach( [ [ true, \Nino\Filesystem::path( $appData, self::OWN ) ], [ false, \Nino\Features::dir(). self::DELIVERED ] ] as [ $own, $dir ] ) {
 
-				$folder = self::_folder( $dir. '/'. $key, $key );
+				$folder = self::folder( $dir. '/'. $key, $key );
 
 				if( is_array( $folder ) === true && isset( $folder['block.json'] ) === true )
 					return [ 'own' => $own, 'folder' => $folder ];
@@ -180,7 +181,7 @@ namespace Nino\Modules\ThemeLab {
 
 			foreach( [ [ false, \Nino\Features::dir(). self::DELIVERED ], [ true, \Nino\Filesystem::path( $appData, self::OWN ) ] ] as [ $own, $dir ] ) {
 
-				$names = self::_folders( $dir );
+				$names = self::folders( $dir );
 				$more += max( 0, count( $names ) - self::MOST );
 				$files = 0;
 				$bytes = 0;
@@ -188,7 +189,7 @@ namespace Nino\Modules\ThemeLab {
 				foreach( array_slice( $names, 0, self::MOST ) as $key ) {
 
 					$counted = [ $files, $bytes ];
-					$folder = self::_folder( $dir. '/'. $key, $key, $files, $bytes );
+					$folder = self::folder( $dir. '/'. $key, $key, $files, $bytes );
 
 					// A block that passes a limit is none of the pool and does not count: the blocks after it are read
 					if( is_array( $folder ) === false )
@@ -225,7 +226,7 @@ namespace Nino\Modules\ThemeLab {
 			if( $source === null || is_link( $source['dir']. '/blocks' ) === true )
 				return null;
 
-			$folder = self::_folder( $source['dir']. '/blocks/'. $block, $block );
+			$folder = self::folder( $source['dir']. '/blocks/'. $block, $block );
 
 			// The looks of a block are the pool's: the folder of a block of a theme has no parts/ of its own, and a theme has its looks in the parts of the theme
 			if( is_array( $folder ) === true )
@@ -251,11 +252,13 @@ namespace Nino\Modules\ThemeLab {
 		/**
 		 *	The names of the folders that are blocks of a folder of the pool: a name that is a key, no dot, no link, a folder
 		 *
+		 *	@internal		Shared with the look pool of the Theme lab (ThemeLab\LookPool), which reads its folders the same way
+		 *
 		 *	@param		string		$dir
 		 *
 		 *	@return 	array											The names, sorted
 		 */
-		private static function _folders( string $dir ): array {
+		public static function folders( string $dir ): array {
 
 			$names = [];
 
@@ -272,6 +275,8 @@ namespace Nino\Modules\ThemeLab {
 		 *	The files of the folder of a block: the files whose path has a form in a theme under blocks/<key>/ (\Nino\Packages::shape()) and that are no link and have no dot in a name, each no larger
 		 *	than a picture of a block. The limits of a theme count the files and the bytes of the folders of one reading, as they count those of the folders of a theme
 		 *
+		 *	@internal		Shared with the look pool of the Theme lab (ThemeLab\LookPool): its entries are read the same way, and only the parts/ of a folder have a form there
+		 *
 		 *	@param		string		$dir					The folder of the block
 		 *	@param		string		$key					The key of the block
 		 *	@param		int				&$files				How many files the reading holds
@@ -279,7 +284,7 @@ namespace Nino\Modules\ThemeLab {
 		 *
 		 *	@return 	array|null								path below the folder => bytes; null where the folder is no folder, a limit is passed or a file cannot be read
 		 */
-		private static function _folder( string $dir, string $key, int &$files = 0, int &$bytes = 0 ): ?array {
+		public static function folder( string $dir, string $key, int &$files = 0, int &$bytes = 0 ): ?array {
 
 			if( is_dir( $dir ) === false || is_link( $dir ) === true )
 				return null;
@@ -408,7 +413,7 @@ namespace Nino\Modules\ThemeLab {
 			$json = json_decode( (string) ( $folder['block.json'] ?? '' ), true );
 			$json = is_array( $json ) === true ? $json : [];
 			$read = \Nino\Blocks::validate( $appData, $key, Theme::blockParts( $folder ) );
-			$why = is_string( $read ) === true ? $read : self::_partsProblem( $appData, $key, $folder );
+			$why = is_string( $read ) === true ? $read : self::partsProblem( $appData, $key, $folder );
 			$category = is_string( $json['category'] ?? null ) === true ? $json['category'] : '';
 			$names = self::_names( $json['name'] ?? null, $key );
 
@@ -489,13 +494,15 @@ namespace Nino\Modules\ThemeLab {
 		 *	\Nino\Packages::check() with a theme.json that is made for it, and the fault is the sentence of the kernel. A part.json that holds more than the contract and the looks is refused: the values and the
 		 *	css of a part are the theme's. A block with no parts has nothing to find
 		 *
+		 *	@internal		Shared with the look pool of the Theme lab (ThemeLab\LookPool), whose entries are the parts of a block and no block
+		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$key					The key of the block
 		 *	@param		array			$folder				path below the folder of the block => bytes
 		 *
 		 *	@return 	string											'' where the parts are good, or there are none; else the reason
 		 */
-		private static function _partsProblem( array &$appData, string $key, array $folder ): string {
+		public static function partsProblem( array &$appData, string $key, array $folder ): string {
 
 			$files = [];
 
@@ -596,9 +603,11 @@ namespace Nino\Modules\ThemeLab {
 		/**
 		 *	The right of the panel and a theme website
 		 *
+		 *	@internal		Shared with the look pool of the Theme lab (ThemeLab\LookPool)
+		 *
 		 *	@return 	bool											False after the answer
 		 */
-		private static function _gate( array &$appData, array &$request ): bool {
+		public static function gate( array &$appData, array &$request ): bool {
 
 			if( \Nino\Admin\Admin::guardPerm( $appData, $request, Feature::PERM ) === false )
 				return false;
@@ -659,7 +668,7 @@ namespace Nino\Modules\ThemeLab {
 		 */
 		public static function apiList( array &$appData, array &$request ): void {
 
-			if( self::_gate( $appData, $request ) === false )
+			if( self::gate( $appData, $request ) === false )
 				return;
 
 			$locale = \Nino\Admin\Admin::sessionLocale( $appData );
@@ -730,7 +739,7 @@ namespace Nino\Modules\ThemeLab {
 		 */
 		public static function apiTile( array &$appData, array &$request ): void {
 
-			if( self::_gate( $appData, $request ) === false )
+			if( self::gate( $appData, $request ) === false )
 				return;
 
 			$data = \Nino\Admin\Admin::postData();
@@ -756,7 +765,7 @@ namespace Nino\Modules\ThemeLab {
 
 			$read = \Nino\Blocks::validate( $appData, $block, Theme::blockParts( $found ) );
 
-			$why = is_string( $read ) === true ? $read : self::_partsProblem( $appData, $block, $found );
+			$why = is_string( $read ) === true ? $read : self::partsProblem( $appData, $block, $found );
 
 			// A form is block.tpl ('') or one of the variants the kernel reads of the block, by its name: a block that is refused has the one form block.tpl
 			$variant = \Nino\Admin\Admin::postString( $data, 'variant' );
@@ -837,7 +846,7 @@ namespace Nino\Modules\ThemeLab {
 		 */
 		public static function apiTake( array &$appData, array &$request ): void {
 
-			if( self::_gate( $appData, $request ) === false )
+			if( self::gate( $appData, $request ) === false )
 				return;
 
 			$named = self::_named( $request );
@@ -860,7 +869,7 @@ namespace Nino\Modules\ThemeLab {
 				}
 
 				// A block whose looks the kernel refuses is no block to take: the tile says why and has no button
-				$why = self::_partsProblem( $appData, $block, $found['folder'] );
+				$why = self::partsProblem( $appData, $block, $found['folder'] );
 
 				if( $why !== '' ) {
 					\Nino\Http::fail( $request, 400, 'the looks of the block are not valid: '. $why, 'theme-lab_block_invalid', [ Take::shown( $block. ': '. $why, 300 ) ], 'block' );
@@ -924,27 +933,42 @@ namespace Nino\Modules\ThemeLab {
 		/**
 		 *	The key of a block of a request that names one: a key as a component is named, and the one the block of the pool or the working theme has
 		 *
+		 *	@internal		Shared with the look pool of the Theme lab (ThemeLab\LookPool), which names an entry the same way and says it with a code of its own
+		 *
 		 *	@param		array			&$request
 		 *	@param		string		$block				What the request posted
 		 *	@param		string		$field				The field of the screen that has it
+		 *	@param		string		$code					The code of the refusal
+		 *	@param		string		$says					The words of the refusal for the log
 		 *
 		 *	@return 	bool											False after the answer
 		 */
-		private static function _keyed( array &$request, string $block, string $field = 'block' ): bool {
+		public static function keyed( array &$request, string $block, string $field = 'block', string $code = 'theme-lab_take_block', string $says = 'the request names no block' ): bool {
 
 			if( strlen( $block ) <= \Nino\Components::NAME_LENGTH && preg_match( \Nino\Components::NAME, $block ) === 1 )
 				return true;
 
-			\Nino\Http::fail( $request, 400, 'the request names no block', 'theme-lab_take_block', [ Take::shown( $block, \Nino\Components::NAME_LENGTH ) ], $field );
+			\Nino\Http::fail( $request, 400, $says, $code, [ Take::shown( $block, \Nino\Components::NAME_LENGTH ) ], $field );
 
 			return false;
+		}
+
+		/**
+		 *	Whether a folder is an entry of the block pool: it has a block.json
+		 *
+		 *	@param		array			$folder				path below the folder of the block => bytes
+		 *
+		 *	@return 	bool
+		 */
+		private static function _isBlock( array $folder ): bool {
+			return isset( $folder['block.json'] ) === true;
 		}
 
 		/**
 		 *	The refusal that a write of the pool answers with: the pool is full, or the folder could not be written
 		 *
 		 *	@param		array			&$request
-		 *	@param		string		$code					What _write() answered
+		 *	@param		string		$code					What write() answered
 		 *	@param		string		$block				The key of the block
 		 */
 		private static function _unwritten( array &$request, string $code, string $block ): void {
@@ -958,14 +982,16 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	Run something that writes the own pool under its lock
+		 *	Run something that writes the own pool under its lock - the one lock of the own block pool and the own look pool, which lie in the same folder of the data
+		 *
+		 *	@internal		Shared with the look pool of the Theme lab (ThemeLab\LookPool)
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		\Closure	$run
 		 *
 		 *	@return 	mixed											What $run answers; null where the lock could not be had
 		 */
-		private static function _under( array &$appData, \Closure $run ): mixed {
+		public static function under( array &$appData, \Closure $run ): mixed {
 
 			$held = \Nino\Filesystem::isLocked( $appData, self::LOCK );
 
@@ -986,9 +1012,11 @@ namespace Nino\Modules\ThemeLab {
 		 *	What a write that was cut off left in the folder of the own pool: a name with a dot before it. A block that was moved aside to be replaced, whose replacement did not arrive,
 		 *	is put back; the rest is removed
 		 *
+		 *	@internal		Shared with the look pool of the Theme lab (ThemeLab\LookPool)
+		 *
 		 *	@param		string		$base					The folder of the own pool
 		 */
-		private static function _sweep( string $base ): void {
+		public static function sweep( string $base ): void {
 
 			foreach( (array) scandir( $base ) as $name ) {
 
@@ -1002,6 +1030,36 @@ namespace Nino\Modules\ThemeLab {
 
 				\Nino\Filesystem::removeDir( $base. '/'. $name );
 			}
+		}
+
+		/**
+		 *	Take an entry away from the own pool, under the lock: it is moved to a folder with a dot before the key - the rest of a write that was cut off goes first - and removed there, so that a reader never sees half of it
+		 *
+		 *	@internal		Shared with the look pool of the Theme lab (ThemeLab\LookPool)
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$own					The virtual path of the folder of the own pool
+		 *	@param		string		$key					The key of the entry, which the caller has found in the folder
+		 *
+		 *	@return 	bool											Whether the entry is gone; false where it could not be moved or the lock could not be had
+		 */
+		public static function away( array &$appData, string $own, string $key ): bool {
+
+			$base = \Nino\Filesystem::path( $appData, $own );
+
+			$done = self::under( $appData, static function() use ( $base, $key ): bool {
+
+				self::sweep( $base );
+
+				return @rename( $base. '/'. $key, $base. '/'. self::GONE. $key ) === true || is_dir( $base. '/'. $key ) === false;
+			} );
+
+			if( $done !== true )
+				return false;
+
+			\Nino\Filesystem::removeDir( $base. '/'. self::GONE. $key );
+
+			return true;
 		}
 
 		/**
@@ -1045,7 +1103,7 @@ namespace Nino\Modules\ThemeLab {
 		private static function _fits( string $base, string $key, array $folder ): bool {
 
 			$limits = \Nino\Packages::LIMITS[\Nino\Packages::THEME];
-			$names = array_values( array_diff( self::_folders( $base ), [ $key ] ) );
+			$names = array_values( array_diff( self::folders( $base ), [ $key ] ) );
 			$files = count( $folder );
 			$bytes = array_sum( array_map( 'strlen', $folder ) );
 
@@ -1054,7 +1112,7 @@ namespace Nino\Modules\ThemeLab {
 
 			// A folder that cannot be read counts what was read of it before the limit: a pool at its limit has no room
 			foreach( $names as $name )
-				self::_folder( $base. '/'. $name, $name, $files, $bytes );
+				self::folder( $base. '/'. $name, $name, $files, $bytes );
 
 			return $files <= $limits['files'] && $bytes <= $limits['bytes'];
 		}
@@ -1063,26 +1121,30 @@ namespace Nino\Modules\ThemeLab {
 		 *	The folder of a block written into the own pool, under the lock of the caller: into a folder with a dot before the key, which is then renamed to the key - the block that has the key is
 		 *	moved aside first and removed once the new one is in place. Every path is held to the form a path has in a theme
 		 *
+		 *	@internal		Shared with the look pool of the Theme lab (ThemeLab\LookPool): the folder of the own pool and what an entry of it has to be are the caller's
+		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$own					The virtual path of the folder of the own pool
 		 *	@param		string		$key					The key of the block
 		 *	@param		array			$folder				path below the folder of the block => bytes
+		 *	@param		\Closure	$entry				Whether the folder is an entry of that pool: it is given the folder and answers a bool
 		 *
 		 *	@return 	string										'' once it is written; full where the pool has no room for it; write where it could not be written
 		 */
-		private static function _write( array &$appData, string $key, array $folder ): string {
+		public static function write( array &$appData, string $own, string $key, array $folder, \Closure $entry ): string {
 
-			\Nino\Filesystem::forceDir( $appData, self::OWN );
+			\Nino\Filesystem::forceDir( $appData, $own );
 
-			$base = \Nino\Filesystem::path( $appData, self::OWN );
+			$base = \Nino\Filesystem::path( $appData, $own );
 
-			if( is_dir( $base ) === false || is_link( $base ) === true || preg_match( \Nino\Components::NAME, $key ) !== 1 || isset( $folder['block.json'] ) === false )
+			if( is_dir( $base ) === false || is_link( $base ) === true || preg_match( \Nino\Components::NAME, $key ) !== 1 || $entry( $folder ) !== true )
 				return 'write';
 
 			foreach( array_keys( $folder ) as $path )
 				if( self::_shaped( $key, (string) $path ) === false )
 					return 'write';
 
-			self::_sweep( $base );
+			self::sweep( $base );
 
 			if( self::_fits( $base, $key, $folder ) === false )
 				return 'full';
@@ -1179,13 +1241,13 @@ namespace Nino\Modules\ThemeLab {
 		 */
 		public static function apiCopy( array &$appData, array &$request ): void {
 
-			if( self::_gate( $appData, $request ) === false )
+			if( self::gate( $appData, $request ) === false )
 				return;
 
 			$data = \Nino\Admin\Admin::postData();
 			$block = \Nino\Admin\Admin::postString( $data, 'block' );
 
-			if( self::_keyed( $request, $block ) === false )
+			if( self::keyed( $request, $block ) === false )
 				return;
 
 			if( \Nino\Admin\Admin::postString( $data, 'stamp' ) !== Theme::stamp( $appData ) ) {
@@ -1224,7 +1286,7 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			$code = self::_under( $appData, static function() use ( &$appData, $block, $folder ): string { return self::_write( $appData, $block, $folder ); } ) ?? 'write';
+			$code = self::under( $appData, static function() use ( &$appData, $block, $folder ): string { return self::write( $appData, self::OWN, $block, $folder, self::_isBlock( ... ) ); } ) ?? 'write';
 
 			if( $code !== '' ) {
 				self::_unwritten( $request, $code, $block );
@@ -1295,14 +1357,18 @@ namespace Nino\Modules\ThemeLab {
 		/**
 		 *	The first key of $key, $key-2, $key-3 ... that neither the delivered nor the own pool has, cut so that it is at most as long as a key may be
 		 *
+		 *	@internal		Shared with the look pool of the Theme lab (ThemeLab\LookPool): the two folders of the pool are the caller's
+		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$key
+		 *	@param		string		$delivered		The virtual path of the folder the feature delivers, below the folder of the features
+		 *	@param		string		$own					The virtual path of the folder of the own pool
 		 *
 		 *	@return 	string										'' where none is free
 		 */
-		private static function _free( array &$appData, string $key ): string {
+		public static function free( array &$appData, string $key, string $delivered, string $own ): string {
 
-			$held = array_flip( array_merge( self::_folders( \Nino\Features::dir(). self::DELIVERED ), self::_folders( \Nino\Filesystem::path( $appData, self::OWN ) ) ) );
+			$held = array_flip( array_merge( self::folders( \Nino\Features::dir(). $delivered ), self::folders( \Nino\Filesystem::path( $appData, $own ) ) ) );
 
 			for( $number = 2; $number < 1000; $number++ ) {
 
@@ -1327,7 +1393,7 @@ namespace Nino\Modules\ThemeLab {
 		 */
 		public static function apiDuplicate( array &$appData, array &$request ): void {
 
-			if( self::_gate( $appData, $request ) === false )
+			if( self::gate( $appData, $request ) === false )
 				return;
 
 			$named = self::_named( $request );
@@ -1376,9 +1442,9 @@ namespace Nino\Modules\ThemeLab {
 			// and a language the request leaves out keeps its name. A block whose name is no map has the first name the request gives
 			$name = is_array( $json['name'] ?? null ) === true ? array_replace( $json['name'], array_intersect_key( $names, $json['name'] ) ) : (string) reset( $names );
 
-			$made = self::_under( $appData, static function() use ( &$appData, $found, $json, $says, $name, $block, $side ): array {
+			$made = self::under( $appData, static function() use ( &$appData, $found, $json, $says, $name, $block, $side ): array {
 
-				$as = self::_free( $appData, $block );
+				$as = self::free( $appData, $block, self::DELIVERED, self::OWN );
 
 				if( $as === '' )
 					return [ 'code' => 'full' ];
@@ -1398,7 +1464,7 @@ namespace Nino\Modules\ThemeLab {
 				if( is_string( $read ) === true && self::_callsOff( $appData, $folder ) === false )
 					return [ 'code' => 'invalid', 'reason' => $read ];
 
-				return [ 'code' => self::_write( $appData, $as, $folder ), 'key' => $as ];
+				return [ 'code' => self::write( $appData, self::OWN, $as, $folder, self::_isBlock( ... ) ), 'key' => $as ];
 			} ) ?? [ 'code' => 'write' ];
 
 			if( $made['code'] === 'invalid' ) {
@@ -1425,18 +1491,18 @@ namespace Nino\Modules\ThemeLab {
 		 */
 		public static function apiRemove( array &$appData, array &$request ): void {
 
-			if( self::_gate( $appData, $request ) === false )
+			if( self::gate( $appData, $request ) === false )
 				return;
 
 			$block = \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'block' );
 
-			if( self::_keyed( $request, $block ) === false )
+			if( self::keyed( $request, $block ) === false )
 				return;
 
 			$base = \Nino\Filesystem::path( $appData, self::OWN );
-			$shown = in_array( $block, self::_folders( \Nino\Features::dir(). self::DELIVERED ), true ) === true;
+			$shown = in_array( $block, self::folders( \Nino\Features::dir(). self::DELIVERED ), true ) === true;
 
-			if( in_array( $block, self::_folders( $base ), true ) === false ) {
+			if( in_array( $block, self::folders( $base ), true ) === false ) {
 
 				if( $shown === true )
 					\Nino\Http::fail( $request, 409, 'the block is delivered with the feature', 'theme-lab_pool_own', [ $block ], 'block' );
@@ -1446,26 +1512,19 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			$done = self::_under( $appData, static function() use ( $base, $block ): bool {
-
-				self::_sweep( $base );
-
-				return @rename( $base. '/'. $block, $base. '/'. self::GONE. $block ) === true || is_dir( $base. '/'. $block ) === false;
-			} );
-
-			if( $done !== true ) {
+			if( self::away( $appData, self::OWN, $block ) === false ) {
 				self::_unwritten( $request, 'write', $block );
 				return;
 			}
 
-			\Nino\Filesystem::removeDir( $base. '/'. self::GONE. $block );
 			\Nino\Http::ok( $request, [ 'key' => $block, 'shown' => $shown ] );
 		}
 
 		/**
-		 *	The whole pool as a file: every block of the delivered pool and of the own one - the own block of a key is the one - as pool/<block>/... in a .tar.gz of the limits of a theme. Each block goes
-		 *	through the kernel's check first; one it refuses, a folder that cannot be read and a pool that is over a limit refuse the file with the reason, and nothing is answered but that. The file is the
-		 *	pool and not an addition to it: it replaces the folder pool/ of this feature in its repository
+		 *	The whole pool as a file: every block of the delivered pool and of the own one - the own block of a key is the one - as pool/<block>/... and every entry of the look pool the same way as
+		 *	pool-looks/<entry>/... (LookPool::pack()), in one .tar.gz of the limits of a theme below the folder ThemeLab/. Each block and each entry goes through the kernel's check first; one it refuses, a folder
+		 *	that cannot be read and a pool that is over a limit refuse the file with the reason, and nothing is answered but that. The file is the pool of both kinds and not an addition to it: it replaces the
+		 *	folders pool/ and pool-looks/ of this feature in its repository, and no other folder of the feature
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -1474,12 +1533,12 @@ namespace Nino\Modules\ThemeLab {
 		 */
 		public static function apiDownload( array &$appData, array &$request ): void {
 
-			if( self::_gate( $appData, $request ) === false )
+			if( self::gate( $appData, $request ) === false )
 				return;
 
 			$limits = \Nino\Packages::LIMITS[\Nino\Packages::THEME];
 			$large = [ self::MOST, $limits['files'], intdiv( $limits['bytes'], 1048576 ) ];
-			$keys = array_values( array_unique( array_merge( self::_folders( \Nino\Features::dir(). self::DELIVERED ), self::_folders( \Nino\Filesystem::path( $appData, self::OWN ) ) ) ) );
+			$keys = array_values( array_unique( array_merge( self::folders( \Nino\Features::dir(). self::DELIVERED ), self::folders( \Nino\Filesystem::path( $appData, self::OWN ) ) ) ) );
 			sort( $keys, SORT_STRING );
 
 			if( count( $keys ) > self::MOST * 2 ) {
@@ -1514,7 +1573,7 @@ namespace Nino\Modules\ThemeLab {
 				}
 
 				// The looks of a block go with it, and a file that packs a block whose looks the kernel refuses would put it into the repository
-				$why = is_array( $read ) === true ? self::_partsProblem( $appData, $key, $found['folder'] ) : '';
+				$why = is_array( $read ) === true ? self::partsProblem( $appData, $key, $found['folder'] ) : '';
 
 				if( $why !== '' ) {
 					\Nino\Http::fail( $request, 400, 'the looks of the block are not valid: '. $why, 'theme-lab_block_invalid', [ Take::shown( $key. ': '. $why, 300 ) ], 'block' );
@@ -1522,15 +1581,32 @@ namespace Nino\Modules\ThemeLab {
 				}
 
 				foreach( $found['folder'] as $path => $bytes )
-					$files[$key. '/'. $path] = $bytes;
+					$files['pool/'. $key. '/'. $path] = $bytes;
 			}
 
+			// The entries of the look pool are counted for themselves: MOST of them in a folder, and the files of the blocks and the files of the entries each within the files of a theme. What both are together is
+			// the limit of the archive (the entries and the bytes of Archive::write())
 			if( count( $files ) > $limits['files'] ) {
 				\Nino\Http::fail( $request, 409, 'the pool is too large for a file', 'theme-lab_pool_large', $large );
 				return;
 			}
 
-			$bytes = \Nino\Archive::write( 'pool', $files, \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, $limits['bytes'], 0 );
+			$looks = LookPool::pack( $appData );
+
+			if( ( $looks['fault']['code'] ?? '' ) === 'large' || count( $looks['files'] ) > $limits['files'] ) {
+				\Nino\Http::fail( $request, 409, 'the pool is too large for a file', 'theme-lab_pool_large', $large );
+				return;
+			}
+
+			if( $looks['fault'] !== null ) {
+				\Nino\Http::fail( $request, 400, 'the look cannot be packed: '. $looks['fault']['reason'], 'theme-lab_pool_look_invalid', [ Take::shown( $looks['fault']['key'], \Nino\Components::NAME_LENGTH ), Take::shown( $looks['fault']['reason'], 300 ) ], 'entry' );
+				return;
+			}
+
+			$files += $looks['files'];
+
+			// The one folder of the file is the folder of this feature, which holds pool/ and pool-looks/: a reader that takes it back is given the paths below it
+			$bytes = \Nino\Archive::write( 'ThemeLab', $files, \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, $limits['bytes'], 0 );
 
 			if( is_array( $bytes ) === true ) {
 
@@ -1540,7 +1616,7 @@ namespace Nino\Modules\ThemeLab {
 			}
 
 			// What leaves is what a reader takes back as the same files, and the file is no larger than the catalogue takes a theme
-			$back = \Nino\Archive::read( $bytes, 'pool', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, $limits['bytes'] );
+			$back = \Nino\Archive::read( $bytes, 'ThemeLab', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, $limits['bytes'] );
 
 			if( strlen( $bytes ) > \Nino\Catalogue::ARCHIVE_BYTES[\Nino\Packages::THEME] || is_array( $back ) === false || $back != $files ) {
 				\Nino\Http::fail( $request, 409, 'the pool is too large for a file', 'theme-lab_pool_large', $large );
