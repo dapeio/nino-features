@@ -321,7 +321,7 @@
 			labels : { search : w('label/search-orphans'), empty : w('label/empty-orphans'), noMatch : w('label/nomatch-orphans') },
 			actions : function( row ) {
 
-				const button = Nino.adminUi.button( w('label/drop'), function() { drop( row, button ) }, { kind : 'danger', small : true, name : Nino.adminUi.format( w('label/drop-of'), row.package ) } );
+				const button = Nino.adminUi.iconButton( 'trash-2', Nino.adminUi.format( w('label/drop-of'), row.package ), function() { drop( row, button ) }, { small : true, danger : true } );
 
 				return [ button ];
 			},

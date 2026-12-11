@@ -782,11 +782,18 @@
 
 				const folder = folderOf( row.id );
 				const open = Nino.adminUi.button( w('label/open'), function() { go( viewParts( row.id ) ) }, { small : true, name : Nino.adminUi.format( w('label/open-folder'), row.name ) } );
-				const rename = Nino.adminUi.button( w('label/rename'), function() { renameFolder( folder, rename ) }, { small : true } );
-				const mark = Nino.adminUi.button( w( folder.upload === true ? 'label/unmark' : 'label/mark' ), function() { markFolder( folder ) }, { small : true } );
-				const drop = Nino.adminUi.button( t('/_admin/common/label/delete'), function() { removeFolders( [ row.id ], drop ) }, { small : true, kind : 'danger' } );
+				// A row holds three buttons at the most, the one that takes away is the last of them: what a folder can also do (rename, upload folder) stands behind one menu button, and the focus goes back to it after a dialog
+				const more = Nino.adminUi.menuButton( {
+					label : Nino.adminUi.format( w('label/more-folder'), row.name ),
+					small : true,
+					items : [
+						{ label : w('label/rename'), onClick : function() { renameFolder( folder, more.button ) } },
+						{ label : w( folder.upload === true ? 'label/unmark' : 'label/mark' ), onClick : function() { markFolder( folder ) } },
+					],
+				} );
+				const drop = Nino.adminUi.iconButton( 'trash-2', Nino.adminUi.format( w('label/delete-folder-of'), row.name ), function() { removeFolders( [ row.id ], drop ) }, { small : true, danger : true } );
 
-				return [ open, rename, mark, drop ];
+				return [ open, more.el, drop ];
 			},
 			onOpen	: function( row ) { go( viewParts( row.id ) ) },
 		} );
@@ -1510,7 +1517,7 @@
 				if( data.can( row ).indexOf('download') !== -1 )
 					buttons.push( Nino.adminUi.button( w('label/download'), function() { download( row ) }, { small : true } ) );
 
-				buttons.push( Nino.adminUi.button( t('/_admin/common/label/delete'), function() { takeFiles( 'delete', [ row.key ], null ) }, { small : true, kind : 'danger' } ) );
+				buttons.push( Nino.adminUi.iconButton( 'trash-2', Nino.adminUi.format( w('label/delete-file-of'), row.name ), function() { takeFiles( 'delete', [ row.key ], null ) }, { small : true, danger : true } ) );
 
 				return buttons;
 			},

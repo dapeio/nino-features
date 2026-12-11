@@ -60,6 +60,10 @@ const hasClass = function( node, name ) { return String( node.className ).split(
 const byClass = function( root, name ) { return findAll( root, function( node ) { return hasClass( node, name ) } ) };
 const buttons = function( root ) { return findAll( root, function( node ) { return node.tagName === 'BUTTON' } ) };
 const named = function( root, label ) { return buttons( root ).filter( function( button ) { return button.textContent === label || button.attributes['aria-label'] === label } ) };
+// The drawing of an icon: its tag, its attributes and what it holds - the way to tell which icon of the set a button shows (the stand-in keeps no namespace, so the name is not on the element)
+const shape = function( node ) { return JSON.stringify( [ node.tagName, node.attributes, ( node.children ?? [] ).map( shape ) ] ) };
+const iconOf = function( button ) { return findAll( button, function( node ) { return node.tagName === 'SVG' } ).map( shape ).join() };
+const drawn = function( ui, name ) { return shape( ui.icon( name ) ) };
 const atFolder = function( id ) { return function( h ) { return h.router.href( 'files', [ id ] ) } };
 const atFile = function( folder, file ) { return function( h ) { return h.router.href( 'files', [ folder, file ] ) } };
 const choose = function( root, ids ) { ids.forEach( function( id ) { const row = rowsOf( root ).filter( function( each ) { return each.dataset.row === id } )[0]; const box = findAll( row, function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' } )[0]; box.checked = true; fire( box, 'click' ) } ) };
@@ -191,11 +195,20 @@ const idsOf = function( root ) { return rowsOf( root ).map( function( row ) { re
 
 	check( 'A. the group is the category of the directory with every group and "all" first - there are three groups', select !== undefined && select.children.map( function( option ) { return option.value } ).join('|') === '|guests|staff|tourists' );
 	check( 'A. the upload folder of a group wears a badge with a sign and a word', text( rowsOf( w.folders )[0] ).indexOf('✓ '+ W('state/upload') ) !== -1 && text( rowsOf( w.folders )[1] ).indexOf( W('state/upload') ) === -1 );
-	check( 'A. a row has the buttons of a folder: the first opens it, then rename and the mark, the deletion last and in red', ( function() {
+	check( 'A. a row has three buttons of a folder at the most: Open with the name of the folder, the menu of the others (rename, the mark) and the deletion last, as the icon trash-2 in red named for the folder', ( function() {
 		const row = rowsOf( w.folders )[0];
-		const labels = buttons( row ).map( function( button ) { return button.textContent } );
-		return labels[0] === W('label/open') && buttons( row )[0].attributes['aria-label'] === fmt( W('label/open-folder'), 'Room' ) && labels.indexOf( W('label/rename') ) !== -1 && labels.indexOf( W('label/unmark') ) !== -1 && labels.indexOf( words('/_admin/common/label/delete') ) !== -1;
+		const own = byClass( row, 'nino-admin-row-actions' )[0].children;
+		const direct = own.filter( function( node ) { return node.tagName === 'BUTTON' } );
+		const menu = byClass( row, 'nino-admin-menu' )[0];
+		const drop = direct[direct.length - 1];
+
+		return own.length === 3 && own[0] === direct[0] && own[2] === drop && direct[0].textContent === W('label/open') && direct[0].attributes['aria-label'] === fmt( W('label/open-folder'), 'Room' )
+			&& menu !== undefined && own[1] === menu && buttons( menu )[0].attributes['aria-label'] === fmt( W('label/more-folder'), 'Room' ) && buttons( menu )[0].attributes['aria-haspopup'] === 'menu'
+			&& named( menu, W('label/rename') ).length === 1 && named( menu, W('label/unmark') ).length === 1 && named( row, W('label/mark') ).length === 0
+			&& drop.attributes['aria-label'] === fmt( W('label/delete-folder-of'), 'Room' ) && drop.title === drop.attributes['aria-label'] && drop.textContent === '' && hasClass( drop, 'nino-admin-btn-danger' )
+			&& hasClass( drop, 'nino-admin-btn-icon' ) && iconOf( drop ) === drawn( w.h.ui, 'trash-2' ) && own.filter( function( node ) { return hasClass( node, 'nino-admin-btn-danger' ) } ).length === 1;
 	} )() );
+	check( 'A. the name of the deletion of a folder, of a file and of the menu of a folder is in both languages and has the place for the name - an icon alone has no word', [ 'delete-folder-of', 'delete-file-of', 'more-folder' ].every( function( key ) { return [ german, english ].every( function( set ) { return String( set['/_admin/files/label/'+ key] ?? '' ).indexOf('%s') !== -1 } ) } ) );
 	check( 'A. the one bar of the list has the one main button, New folder', named( w.folders, W('label/new') ).length === 1 && byClass( w.folders, 'nino-admin-btn-primary' ).length === 1 );
 }
 
@@ -316,6 +329,7 @@ function words( key ) { return english[key] }
 	let made = w.controller();
 
 	check( 'C. the dialog of a rename holds the name the folder has and names its group above it', dialog.title === W('dialog/rename') && dialog.message === 'staff' && dialog.fields[0].value === 'Room' );
+	check( 'C. the dialog of a rename from the row gives the focus back to the menu button of the row: that is the opener it was given', dialog.opener === buttons( byClass( rowsOf( w.folders )[0], 'nino-admin-menu' )[0] )[0] );
 	dialog.onSubmit( { name : 'Room' }, made.ctl );
 	check( 'C. a name that did not change posts nothing and closes', w.requests.length === 0 && made.said.closed === 1 );
 	made = w.controller();
@@ -393,6 +407,14 @@ function words( key ) { return english[key] }
 	check( 'E. the state is a badge with a word and a sign; a member who is gone is said as such, the owner as the owner, a member by name', text( rows[0] ).indexOf('✓ '+ W('state/visible') ) !== -1 && text( rows[1] ).indexOf('● '+ W('state/hidden') ) !== -1 && text( rows[2] ).indexOf( W('state/removed') ) !== -1
 		&& text( rows[2] ).indexOf( W('label/by-gone') ) !== -1 && text( rows[0] ).indexOf( W('label/by-owner') ) !== -1 && text( rows[1] ).indexOf('Ada Lovelace') !== -1 );
 	check( 'E. a file with bytes has its pencil, the download and the deletion in its row - one that was removed from the server has the pencil and the deletion', buttons( rows[0] ).length >= 3 && named( rows[0], W('label/download') ).length === 1 && named( rows[2], W('label/download') ).length === 0 );
+	check( 'E. the buttons of a file row are the pencil, the download as a word and the deletion last - the icon trash-2 in red, named for the file - and a removed file has the pencil and the deletion', ( function() {
+		const own = function( row ) { return byClass( row, 'nino-admin-row-actions' )[0].children };
+		const last = function( row ) { const all = own( row ); return all[all.length - 1] };
+		const ok = function( row, name ) { const drop = last( row ); return drop.attributes['aria-label'] === fmt( W('label/delete-file-of'), name ) && drop.title === drop.attributes['aria-label'] && drop.textContent === '' && hasClass( drop, 'nino-admin-btn-danger' ) && hasClass( drop, 'nino-admin-btn-icon' ) && iconOf( drop ) === drawn( w.h.ui, 'trash-2' ) };
+
+		return own( rows[0] ).length === 3 && own( rows[0] )[0].attributes['aria-label'] === fmt( W('label/edit-file'), 'Demo.03.mp3' ) && own( rows[0] )[1].textContent === W('label/download') && ok( rows[0], 'Demo.03.mp3' )
+			&& own( rows[1] ).filter( function( node ) { return hasClass( node, 'nino-admin-btn-danger' ) } ).length === 1 && ok( rows[1], '<b>bold</b> [csrf].mp3' ) && own( rows[2] ).length === 2 && ok( rows[2], 'Gone.mp3' );
+	} )() );
 	check( 'E. the bar has the deletion of the folder at the left, rename and the mark beside it and the upload as the one main button at the right', ( function() {
 		const bar = byClass( w.view, 'nino-admin-actionbar' )[0];
 		const labels = buttons( bar ).map( function( button ) { return button.textContent } );
@@ -744,7 +766,7 @@ async function addresses() {
 		const sayings = function( root ) { return alertsOf( root ).map( function( node ) { return text( node ) } ).join('') };
 		// The page finds the search field by its type, which the stand-in keeps as a property and its selectors do not read: the folder's element answers the question with the field
 		const searchOf = function( root ) { return findAll( root, function( node ) { return node.tagName === 'INPUT' && node.type === 'search' } )[0] };
-		const deleteOf = function( root, id ) { return named( rowsOf( root ).filter( function( each ) { return each.dataset.row === id } )[0], words('/_admin/common/label/delete') )[0] };
+		const deleteOf = function( root, id ) { return buttons( rowsOf( root ).filter( function( each ) { return each.dataset.row === id } )[0] ).filter( function( button ) { return hasClass( button, 'nino-admin-btn-danger' ) } )[0] };
 		const markOf = function( root, id ) { return named( rowsOf( root ).filter( function( each ) { return each.dataset.row === id } )[0], W('label/mark') )[0] };
 
 		// The folders after a folder was open: the refusal of a deletion in the directory is said over the directory, which is what is on screen

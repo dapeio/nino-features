@@ -26,7 +26,6 @@ return [
 	'[[/_admin/crm/label/search-orphans]]' => 'Pakete suchen',
 	'[[/_admin/crm/label/empty-orphans]]' => 'Keine Daten entfernter Pakete.',
 	'[[/_admin/crm/label/nomatch-orphans]]' => 'Kein Paket gefunden.',
-	'[[/_admin/crm/label/drop]]' => 'Daten löschen',
 	'[[/_admin/crm/label/drop-of]]' => 'Daten von %s löschen',
 
 	'[[/_admin/crm/open/none]]' => 'Das CRM lässt sich von hier nicht öffnen, weil es keine gültige Adresse hat.',

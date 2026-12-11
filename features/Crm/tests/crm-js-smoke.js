@@ -253,6 +253,16 @@ const block = function( name, run ) {
 		check( 'D. where packages left data there is a second table, under a title of its own, a row for each package with its state, the number of its tables and its version', byClass( w.mount, 'nino-admin-directory' ).length === 2 && text( w.mount ).indexOf( W('section/orphans') ) !== -1 && orphanRows().length === 2
 			&& byClass( w.row('crm-gone'), 'nino-admin-badge' )[0].textContent === '● '+ W('orphan/removed') && byClass( w.row('crm-also'), 'nino-admin-badge' )[0].textContent === '● '+ W('orphan/removed') && text( w.row('crm-gone') ).indexOf('3') !== -1 );
 		check( 'D. the button that deletes the data is at each package that is gone, one at each, and is red', drop( w.row('crm-gone') ).length === 1 && drop( w.row('crm-also') ).length === 1 && String( drop( w.row('crm-gone') )[0].className ).indexOf('danger') !== -1 );
+		check( 'D. that button is the icon trash-2 with no word in it: its name - the title and the label - is Delete data of the package, and it is the last button of the row', ( function() {
+			const row = w.row('crm-gone');
+			const own = byClass( row, 'nino-admin-row-actions' )[0].children;
+			const button = drop( row )[0];
+			const shape = function( node ) { return JSON.stringify( [ node.tagName, node.attributes, ( node.children ?? [] ).map( shape ) ] ) };
+			const drawn = tag( button, 'svg' ).map( shape ).join();
+
+			return own[own.length - 1] === button && button.textContent === '' && button.attributes['aria-label'] === W('label/drop-of').replace( '%s', 'crm-gone' ) && button.title === button.attributes['aria-label'] && hasClass( button, 'nino-admin-btn-icon' ) && hasClass( button, 'nino-admin-btn-danger' )
+				&& drawn !== '' && drawn === shape( w.h.ui.icon('trash-2') );
+		} )() );
 
 		const opener = drop( w.row('crm-gone') )[0];
 
