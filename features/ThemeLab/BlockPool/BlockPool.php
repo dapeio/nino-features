@@ -398,24 +398,55 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$key
 		 *	@param		array			$folder				path below the folder of the block => bytes
+		 *	@param		string		$locale				The language of the labels of the forms
 		 *
-		 *	@return 	array											[ 'key', 'names' => locale => text, 'category', 'side', 'variants' => how many, 'reason' ]
+		 *	@return 	array											[ 'key', 'names' => locale => text, 'category', 'side', 'variants' => how many, 'forms', 'reason' ]
 		 */
-		private static function _row( array &$appData, string $key, array $folder ): array {
+		private static function _row( array &$appData, string $key, array $folder, string $locale ): array {
 
 			$json = json_decode( (string) ( $folder['block.json'] ?? '' ), true );
 			$json = is_array( $json ) === true ? $json : [];
 			$read = \Nino\Blocks::validate( $appData, $key, Theme::blockParts( $folder ) );
 			$why = is_string( $read ) === true ? $read : self::_partsProblem( $appData, $key, $folder );
 			$category = is_string( $json['category'] ?? null ) === true ? $json['category'] : '';
+			$names = self::_names( $json['name'] ?? null, $key );
+
 			return [
 				'key'				=> $key,
-				'names'			=> self::_names( $json['name'] ?? null, $key ),
+				'names'			=> $names,
 				'category'	=> Take::shown( $category, 20 ),
 				'side'			=> is_array( $read ) === true && in_array( $read['side'] ?? '', [ 'page', 'header', 'footer' ], true ) === true ? (string) $read['side'] : ( in_array( $category, [ 'header', 'footer' ], true ) === true ? $category : 'page' ),
 				'variants'	=> is_array( $json['variants'] ?? null ) === true ? count( $json['variants'] ) : 0,
+				'forms'			=> self::_forms( $key, $names, is_array( $read ) === true && $why === '' ? $read['form'] : null, is_array( $read ) === true ? array_map( static fn( array $one ): mixed => $one['label'] ?? '', (array) $read['variants'] ) : [], $locale ),
 				'reason'		=> Take::shown( $why, 300 ),
 			];
+		}
+
+		/**
+		 *	The forms of a block - block.tpl and each variant, in the order of block.json - as the lab lists them: the key of the form ('' for block.tpl) and its label in a language. A form with no label in
+		 *	the language or in English is labelled by its key, block.tpl by the name of the block. A block the kernel refuses has the one form block.tpl
+		 *
+		 *	@param		string		$key					The key of the block
+		 *	@param		array			$names				The names of the block, locale => text
+		 *	@param		array|null	$form					The label of block.tpl, locale => text ([] where it has none); null for a block that is refused
+		 *	@param		array			$labels				The labels of the variants, name => the label as the source writes it (a text or locale => text)
+		 *	@param		string		$locale
+		 *
+		 *	@return 	array											[ [ 'key', 'label' ], ... ]
+		 */
+		private static function _forms( string $key, array $names, ?array $form, array $labels, string $locale ): array {
+
+			$label = Take::words( $form ?? [], $locale );
+			$label = $label === '' ? Take::words( $names, $locale ) : $label;
+			$forms = [ [ 'key' => '', 'label' => $label === '' ? $key : $label ] ];
+
+			foreach( $form === null ? [] : $labels as $variant => $text ) {
+
+				$label = Take::words( $text, $locale );
+				$forms[] = [ 'key' => (string) $variant, 'label' => $label === '' ? (string) $variant : $label ];
+			}
+
+			return $forms;
 		}
 
 		/**
@@ -503,11 +534,11 @@ namespace Nino\Modules\ThemeLab {
 		/**
 		 *	The files a tile of a block is drawn with besides the working theme: the looks of the block's parts that the working theme has not - the entry in the part.json of the group, made with the contract of the
 		 *	block's part where the theme has none, and the css file of the look. Where the working theme has the look - the entry or the file - it is the theme's. A part holds at most MAX_LOOKS looks of a component:
-		 *	where those of the theme and of the block are more, the looks the block's own template names come first and as many as fit are drawn, the others are left off. Nothing is written
+		 *	where those of the theme and of the block are more, the looks the template that is drawn names come first and as many as fit are drawn, the others are left off. Nothing is written
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$folder				path below the folder of the block => bytes
-		 *	@param		array			$first				component => the looks block.tpl names: the ones that must fit
+		 *	@param		array			$first				component => the looks the template that is drawn names - block.tpl or a variant: the ones that must fit
 		 *
 		 *	@param		bool			&$cut					(reference) Set where a look of the block is left off for want of room
 		 *
@@ -539,7 +570,7 @@ namespace Nino\Modules\ThemeLab {
 						$list[] = [ in_array( $look['look'], (array) ( $first[$look['component']] ?? [] ), true ) === true ? 0 : 1, $path, $look ];
 				}
 
-				// The looks of block.tpl first, the others in the order of the list
+				// The looks of the template that is drawn first, the others in the order of the list
 				usort( $list, static fn( array $one, array $other ): int => $one[0] <=> $other[0] );
 
 				foreach( $list as [ $rank, $path, $look ] ) {
@@ -645,21 +676,27 @@ namespace Nino\Modules\ThemeLab {
 				$answer['sources'][] = $named + [ 'name' => Take::words( $source['name'], $locale ), 'version' => Take::shown( $source['version'], 32 ), 'count' => count( $rows ), 'more' => $more, 'failed' => $failed ];
 			};
 
-			$put( $source, array_map( static fn( array $block ): array => [ 'own' => $block['own'], 'covers' => $block['covers'] ] + self::_row( $appData, $block['key'], $block['folder'] ), $pool['blocks'] ), $pool['more'], false );
+			$put( $source, array_map( static fn( array $block ): array => [ 'own' => $block['own'], 'covers' => $block['covers'] ] + self::_row( $appData, $block['key'], $block['folder'], $locale ), $pool['blocks'] ), $pool['more'], false );
 
 			foreach( Theme::takeSources( $appData ) as $theme ) {
 
 				$read = Theme::sourceBlocks( $appData, (string) $theme['kind'], (string) $theme['key'] );
 
-				$put( $theme, array_map( static fn( array $block ): array => [
-					'own'				=> false,
-					'key'				=> $block['key'],
-					'names'			=> self::_names( $block['name'], $block['key'] ),
-					'category'	=> Take::shown( $block['category'], 20 ),
-					'side'			=> $block['side'],
-					'variants'	=> count( $block['variants'] ),
-					'reason'		=> Take::shown( $block['reason'], 300 ),
-				], $read['blocks'] ), $read['more'], $read['problem'] !== null );
+				$put( $theme, array_map( static function( array $block ) use ( $locale ): array {
+
+					$names = self::_names( $block['name'], $block['key'] );
+
+					return [
+						'own'				=> false,
+						'key'				=> $block['key'],
+						'names'			=> $names,
+						'category'	=> Take::shown( $block['category'], 20 ),
+						'side'			=> $block['side'],
+						'variants'	=> count( $block['variants'] ),
+						'forms'			=> self::_forms( $block['key'], $names, $block['reason'] === '' ? $block['form'] : null, $block['variants'], $locale ),
+						'reason'		=> Take::shown( $block['reason'], 300 ),
+					];
+				}, $read['blocks'] ), $read['more'], $read['problem'] !== null );
 			}
 
 			\Nino\Http::ok( $request, $answer );
@@ -683,7 +720,7 @@ namespace Nino\Modules\ThemeLab {
 		/**
 		 *	The draft of the tile of one block, held for the session: the block alone on a page of the website, a header at the top of the page and a footer at the foot of it, drawn in the stylesheet
 		 *	of the working theme (Feature::request()). The pictures of the tile are the placeholders of the kernel. A block the kernel refuses, or that needs a feature that is off, has no draft: the
-		 *	answer says which, and why. The request names the source, the block, the language of the texts and the token it holds for this tile, which a new draft takes the place of
+		 *	answer says which, and why. The request names the source, the block, the form of it that is drawn (block.tpl, or one of its variants), the language of the texts and the token it holds for this tile, which a new draft takes the place of
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -720,6 +757,14 @@ namespace Nino\Modules\ThemeLab {
 
 			$why = is_string( $read ) === true ? $read : self::_partsProblem( $appData, $block, $found );
 
+			// A form is block.tpl ('') or one of the variants the kernel reads of the block, by its name: a block that is refused has the one form block.tpl
+			$variant = \Nino\Admin\Admin::postString( $data, 'variant' );
+
+			if( $variant !== '' && ( $why !== '' || isset( $read['variants'][$variant] ) === false ) ) {
+				\Nino\Http::fail( $request, 404, 'the block has no such variant', 'theme-lab_block_variant_unknown', [ Take::shown( $variant, 40 ) ], 'variant' );
+				return;
+			}
+
 			if( $why !== '' ) {
 				\Nino\Http::ok( $request, [ 'state' => 'refused', 'reason' => Take::shown( $why, 300 ) ] );
 				return;
@@ -732,8 +777,9 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			// A block that needs a feature that is off has no tile: the tile says it
-			$tile = $read['missing'] === [] ? Library::tileOf( $appData, $shell['template'], $read, $locale, (string) $read['side'] ) : null;
+			// A form that needs a feature that is off has no tile: the tile says it, and says it of that form alone
+			$form = $variant === '' ? $read : $read['variants'][$variant];
+			$tile = $form['missing'] === [] ? Library::tileOf( $appData, $shell['template'], $read, $locale, (string) $read['side'], $variant ) : null;
 
 			if( $tile === null ) {
 				\Nino\Http::ok( $request, [ 'state' => 'off' ] );
@@ -742,7 +788,7 @@ namespace Nino\Modules\ThemeLab {
 
 			$draft = [ 'template' => $shell['template'], 'source' => self::_sheet( $appData, $tile['source'] ), 'fills' => $tile['fills'], 'slots' => $tile['slots'], 'locale' => $locale, 'side' => (string) $read['side'], 'hint' => '' ];
 			$cut = false;
-			$looks = self::_tileLooks( $appData, $found, $read['looks'], $cut );
+			$looks = self::_tileLooks( $appData, $found, $form['looks'], $cut );
 
 			// The tile is drawn in the stylesheet of the working theme with the looks of the block that the theme has not: a draft of the changes - those files - on the stamp they were made on
 			if( $looks !== [] )

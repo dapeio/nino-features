@@ -16,6 +16,8 @@ declare(strict_types=1);
  *															D. the words: every key the lab's script asks for about the pool is in both languages with the same number of places
  *															F. a key in both pools is the own block whole; a block of the pool with the key of a block of a feature leaves the register, the list of the Builder and its picture as they are
  *															G. a key of a request - of a block or of a source - is never a path: no picture, no take, nothing written
+ *															H. the forms of a block - block.tpl and each variant: the list names them with their labels, the picture is drawn of one of them, with its own style where the room for styles is short,
+ *															   and says off for the form that needs a feature that is off and for that form alone; a variant that is none of the block's is refused
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-pool-smoke.php
  *				 NINO_ROOT=../nino php features/ThemeLab/tests/theme-lab-pool-smoke.php
@@ -353,6 +355,154 @@ foreach( [ [ 'pool', 'pool', 'nothing-of-that', 404 ], [ 'pool', 'pool', '../x',
 
 [ $status ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'mine-hero', 'locale' => 'xx_XX' ] );
 check( 'a language the website does not have is 400', $status === 400 );
+
+echo "\nH. The forms of a block: in the list, and one picture for each\n";
+
+/** The forms a list has of a block of a source, [ key => label ] in their order, in the language of the session */
+$formsOf = static function( string $locale, string $source, string $block ) use ( &$appData ): ?array {
+
+	\Nino\Runtime::setSessionValue( $appData, './admin/locale', $locale );
+	[ , $answer ] = poolCall( $appData, 'pool-list' );
+
+	foreach( $answer['blocks'] ?? [] as $row )
+		if( $row['source']['key'] === $source && $row['key'] === $block )
+			return [ 'keys' => array_column( (array) ( $row['forms'] ?? [] ), 'key' ), 'labels' => array_column( (array) ( $row['forms'] ?? [] ), 'label' ), 'shape' => array_map( static fn( array $form ): array => array_keys( $form ), (array) ( $row['forms'] ?? [] ) ) ];
+
+	return null;
+};
+
+$classicWords = [
+	'en_US' => [ 'Bar with a rule', 'Floating', 'Pill menu', 'Stacked', 'With a contact strip', 'Menu over the page', 'Side rail' ],
+	'de_DE' => [ 'Leiste mit Linie', 'Schwebend', 'Menü als Pille', 'Gestapelt', 'Mit Kontaktzeile', 'Menü über der Seite', 'Seitenleiste' ],
+];
+$classicKeys = [ '', 'floating', 'pill-menu', 'stacked', 'top-bar', 'overlay', 'side-rail' ];
+
+foreach( [ 'en_US', 'de_DE' ] as $locale ) {
+
+	$forms = $formsOf( $locale, 'pool', 'look-header' );
+	check( 'the list gives a block of the pool every form it has, in the order of block.json - block.tpl first, with the key \'\' - and the label of each in the language of the session: '. $locale,
+		$forms !== null && $forms['keys'] === $classicKeys && $forms['labels'] === $classicWords[$locale] && array_unique( $forms['shape'], SORT_REGULAR ) === [ [ 'key', 'label' ] ] );
+}
+
+$heroWords = [ 'en_US' => [ 'Full height', 'Compact', 'No picture' ], 'de_DE' => [ 'Volle Höhe', 'Kompakt', 'Ohne Bild' ] ];
+
+foreach( [ 'en_US', 'de_DE' ] as $locale ) {
+
+	$forms = $formsOf( $locale, 'second', 'mine-hero' );
+	check( 'a block of a theme has its forms in the same way, the label of block.tpl among them: '. $locale, $forms !== null && $forms['keys'] === [ '', 'image-compact', 'plain' ] && $forms['labels'] === $heroWords[$locale] );
+}
+
+$forms = $formsOf( 'de_DE', 'pool', 'del-header' );
+check( 'a block with no variants has the one form block.tpl, labelled with the name of the block; one the kernel refuses has that one form as well, whatever block.json says of variants', $forms !== null && $forms['keys'] === [ '' ] && $forms['labels'] === [ $rows['pool']['del-header']['names']['de_DE'] ]
+	&& ( $formsOf( 'de_DE', 'pool', 'bad-one' )['keys'] ?? null ) === [ '' ] && $rows['pool']['bad-one']['variants'] === 2 );
+
+// Two forms of a block are two pictures: each has a draft of its own, the page of each is the block drawn in that form, and the working theme is as it was
+$setHeaderLooks( [] );
+$formTile = static function( string $kind, string $key, string $block, string $variant ) use ( &$appData ): array {
+
+	[ $status, $answer ] = poolCall( $appData, 'pool-tile', [ 'kind' => $kind, 'key' => $key, 'block' => $block, 'variant' => $variant ] );
+	unset( $appData['./nino/template/swapped'] );
+	$page = ( $answer['state'] ?? '' ) === 'ok' ? poolAnswer( $appData, (string) $answer['address']. '?'. $answer['query'] ) : [ 'body' => '' ];
+
+	return [ $status, $answer, (string) $page['body'] ];
+};
+$classicLook = static fn( string $variant ): string => $variant === '' ? 'line' : $variant;
+$treeForms = poolTree( $dir );
+$formAnswers = [];
+
+foreach( $classicKeys as $variant )
+	$formAnswers[$variant] = $formTile( 'pool', 'pool', 'look-header', $variant );
+
+check( 'every form of a block has a picture: 200, the state ok and a token of its own for each', array_filter( $formAnswers, static fn( array $one ): bool => $one[0] !== 200 || ( $one[1]['state'] ?? '' ) !== 'ok' ) === [] && count( array_unique( array_column( array_column( $formAnswers, 1 ), 'token' ) ) ) === 7 );
+$wears = static fn( string $body, string $look ): bool => preg_match( '~<header[^>]* class="[^"]*\bheader-wrap--look-'. preg_quote( $look, '~' ). '[ "]~', $body ) === 1;
+check( '...and each is the block drawn in that form: the header of its page has the style the template of the form names and the style of no other form', array_filter( $formAnswers, static fn( array $one, string $variant ): bool => array_filter( $classicKeys, static fn( string $other ): bool => $wears( $one[2], $classicLook( $other ) ) === ( $other === $variant ) ) !== $classicKeys, ARRAY_FILTER_USE_BOTH ) === [] );
+[ , $noVariant ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header' ] );
+unset( $appData['./nino/template/swapped'] );
+check( '...the form named by \'\' is block.tpl: its page is the page of a request that names no variant', ( $noVariant['state'] ?? '' ) === 'ok' && (string) poolAnswer( $appData, (string) $noVariant['address']. '?'. $noVariant['query'] )['body'] === $formAnswers[''][2] );
+check( '...and the theme as it was: drawing writes nothing', poolTree( $dir ) === $treeForms && array_filter( array_keys( $working() ), static fn( string $path ): bool => str_contains( $path, 'header-wrap.stacked' ) === true ) === [] );
+
+// A theme that has three looks of its own of the component, made as the lab makes them - saved by the screen: with bar that is four of eight, and the block brings seven. Each form is drawn with its own look
+$headerJson = (array) json_decode( $headerPart, true );
+$ownFiles = [];
+
+foreach( [ 'one', 'two', 'three' ] as $word ) {
+	$headerJson['looks']['header-wrap'][$word] = [ 'label' => [ 'de_DE' => $word, 'en_US' => $word ] ];
+	$ownFiles['parts/header/looks/header-wrap.'. $word. '.css'] = '.header-wrap--look-'. $word. " { margin: 0; }\n";
+}
+
+[ $saveStatus ] = poolCall( $appData, 'save', [ 'stamp' => Theme::stamp( $appData ), 'files' => [ 'parts/header/part.json' => (string) json_encode( $headerJson ) ] + $ownFiles ] );
+$crowded = [];
+
+foreach( $classicKeys as $variant )
+	$crowded[$variant] = $formTile( 'pool', 'pool', 'look-header', $variant );
+
+check( 'a theme with three looks of its own of header-wrap, saved by the lab, leaves room for four of the seven the block brings: the pictures say that looks were left off', $saveStatus === 200 && count( array_filter( $working(), static fn( string $path ): bool => preg_match( '#^parts/header/looks/header-wrap\.(one|two|three)\.css$#D', $path ) === 1, ARRAY_FILTER_USE_KEY ) ) === 3
+	&& array_filter( $crowded, static fn( array $one ): bool => ( $one[1]['cut'] ?? false ) !== true ) === [] );
+check( '...and each form is drawn with its own look, though the room is short: the look the template of the form names comes first', array_filter( $crowded, static fn( array $one, string $variant ): bool => ( $one[1]['state'] ?? '' ) !== 'ok' || $wears( $one[2], $classicLook( $variant ) ) === false || count( array_filter( $classicKeys, static fn( string $other ): bool => str_contains( $one[2], 'header-wrap--look-'. $classicLook( $other ) ) ) ) !== 4 , ARRAY_FILTER_USE_BOTH ) === [] );
+$setHeaderLooks( [] );
+
+// A variant that is none of the variants of the block is no form: 404 and the words of the variant, no draft, nothing written
+$treeForms = poolTree( $dir );
+$badForms = [];
+
+foreach( [ [ 'pool', 'pool', 'look-header' ], [ 'own', 'second', 'mine-hero' ], [ 'pool', 'pool', 'del-header' ], [ 'pool', 'pool', 'bad-one' ] ] as [ $kind, $key, $block ] )
+	foreach( [ '..', '.x', '.hidden', 'a/b', 'a\\b', 'nope', 'Plain', 'floating/..', '../floating', str_repeat( 'a', 70 ) ] as $variant ) {
+
+		[ $status, $answer ] = poolCall( $appData, 'pool-tile', [ 'kind' => $kind, 'key' => $key, 'block' => $block, 'variant' => $variant ] );
+
+		if( $status !== 404 || ( $answer['code'] ?? '' ) !== 'theme-lab_block_variant_unknown' || ( $answer['field'] ?? '' ) !== 'variant' || isset( $answer['token'] ) === true )
+			$badForms[$kind. ' '. $block. ' '. $variant] = [ $status, $answer['code'] ?? '' ];
+	}
+
+check( 'a variant that is a path, a name with a dot before it, a name the block has not or a name of another block is 404 with the code theme-lab_block_variant_unknown at the field variant, for the pool and for a theme, and for a block that has no variants or that the kernel refuses: no draft, nothing written', $badForms === [] && poolTree( $dir ) === $treeForms );
+check( '...a form of one block is no form of another: the variant of look-header asked of mine-hero is 404', poolCall( $appData, 'pool-tile', [ 'kind' => 'own', 'key' => 'second', 'block' => 'mine-hero', 'variant' => 'floating' ] )[0] === 404 );
+
+// A block the kernel refuses has the one form block.tpl, whatever block.json says of variants: a block of a theme, and a block of the pool whose parts are faulty though the kernel reads the block
+$ownTheme( 'refused', $under( 'refused-hero', $brokenBlock ) );
+[ , $refusedList ] = poolCall( $appData, 'pool-list' );
+$refusedForms = static function( string $source, string $block ) use ( $refusedList ): ?array {
+
+	foreach( $refusedList['blocks'] ?? [] as $row )
+		if( $row['source']['key'] === $source && $row['key'] === $block )
+			return [ 'keys' => array_column( (array) ( $row['forms'] ?? [] ), 'key' ), 'reason' => $row['reason'] ];
+
+	return null;
+};
+$themeRefused = $refusedForms( 'refused', 'refused-hero' );
+$partsRefused = $refusedForms( 'pool', 'look-broken' );
+[ $faultyStatus, $faulty ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-broken', 'variant' => 'floating' ] );
+check( 'a block of a theme that the kernel refuses has one form, block.tpl, though its block.json names variants', $themeRefused !== null && $themeRefused['reason'] !== '' && $themeRefused['keys'] === [ '' ] && count( (array) json_decode( $brokenBlock['block.json'], true )['variants'] ) === 2 );
+check( 'a block of the pool that the kernel reads and whose parts are faulty has one form as well, and a variant of it is 404 theme-lab_block_variant_unknown for the picture', $partsRefused !== null && $partsRefused['reason'] !== '' && $partsRefused['keys'] === [ '' ]
+	&& ( $refusedForms( 'pool', 'look-header' )['keys'] ?? [] ) === $classicKeys && $faultyStatus === 404 && ( $faulty['code'] ?? '' ) === 'theme-lab_block_variant_unknown' );
+[ , $long ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'variant' => str_repeat( 'a', 70 ) ] );
+check( 'the name of the variant in the sentence of a refusal is cut to 40 characters', ( $long['code'] ?? '' ) === 'theme-lab_block_variant_unknown' && ( $long['params'] ?? [] ) === [ str_repeat( 'a', 40 ) ] );
+
+// A form that needs a feature that is off has no picture - and it is that form alone: the others of the block are drawn. A theme's block is held to the same
+$countdown = '[countdown to="2030-06-01 12:00" look="big"]';
+$formOff = $heroFull;
+$formOff['variants/plain.tpl'] = str_replace( '[section-subtitle ~subtitle]', '[section-subtitle ~subtitle]'. "\n\t\t\t". $countdown, $heroFull['variants/plain.tpl'] );
+$baseOffJson = (array) json_decode( $launch['block.json'], true );
+$baseOffJson['label'] = [ 'de_DE' => 'Mit Zähler', 'en_US' => 'With a counter' ];
+$baseOffJson['variants'] = [ 'calm' => [ 'label' => [ 'de_DE' => 'Ruhig', 'en_US' => 'Calm' ] ] ];
+$formOffBase = [ 'block.json' => (string) json_encode( $baseOffJson, JSON_UNESCAPED_UNICODE ), 'variants/calm.tpl' => "[section-wrap id=\"launch-calm\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title tag=\"h2\"]\n\t\t\t[text ~text]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]" ] + $launch;
+poolPut( $ownLooks. '/form-off', $formOff );
+poolPut( $ownLooks. '/form-off-base', $formOffBase );
+$ownTheme( 'forms', $under( 'form-off', $formOff ) + $under( 'form-off-base', $formOffBase ) );
+$states = [];
+
+foreach( [ [ 'pool', 'pool' ], [ 'own', 'forms' ] ] as [ $kind, $key ] ) {
+
+	foreach( [ 'form-off' => [ '', 'image-compact', 'plain' ], 'form-off-base' => [ '', 'calm' ] ] as $block => $variants )
+		foreach( $variants as $variant )
+			$states[$kind. ' '. $block. ' '. $variant] = ( poolCall( $appData, 'pool-tile', [ 'kind' => $kind, 'key' => $key, 'block' => $block, 'variant' => $variant ] )[1]['state'] ?? '' );
+}
+
+check( 'a variant whose template needs a feature that is off says off for itself alone - block.tpl and the other variant are drawn - and block.tpl that needs one says off while the variant that needs none is drawn, for the pool and for a theme alike', $states === [
+	'pool form-off ' => 'ok', 'pool form-off image-compact' => 'ok', 'pool form-off plain' => 'off', 'pool form-off-base ' => 'off', 'pool form-off-base calm' => 'ok',
+	'own form-off ' => 'ok', 'own form-off image-compact' => 'ok', 'own form-off plain' => 'off', 'own form-off-base ' => 'off', 'own form-off-base calm' => 'ok',
+] );
+
+echo "\nB2. The drafts a session keeps\n";
 
 // The session keeps the newest 48 pictures: the draft of the first goes when the 49th is asked for
 $kept = [];

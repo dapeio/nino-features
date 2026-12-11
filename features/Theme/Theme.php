@@ -921,7 +921,8 @@ namespace Nino\Modules {
 		 *	@param		string		$key					The key of the theme
 		 *
 		 *	@return 	array											'problem' => null, or source (there is no such theme) or a fault of the folder; 'source' => [ 'kind', 'key', 'version', 'name' ]; 'more' => how many blocks are left out of the
-		 *																list (it has at most SOURCE_BLOCKS); 'blocks' => [ [ 'key', 'name', 'description' => text or locale => text, 'category', 'side' => page, header or footer, 'variants' => name => the label as the
+		 *																list (it has at most SOURCE_BLOCKS); 'blocks' => [ [ 'key', 'name', 'description' => text or locale => text, 'category', 'side' => page, header or footer, 'form' => the label of block.tpl as the kernel
+		 *																reads it, locale => text, [] where it has none (and for a block the kernel refuses), 'variants' => name => the label as the
 		 *																source writes it, 'looks' => component => [ look, ... ], 'pictures' => [ slot, ... ], 'reason' => '' or what the kernel refuses of the block ], ... ] by key
 		 */
 		public static function sourceBlocks( array &$appData, string $kind, string $key ): array {
@@ -973,6 +974,7 @@ namespace Nino\Modules {
 					'description'	=> $json['description'] ?? '',
 					'category'		=> $category,
 					'side'				=> is_array( $read ) === true && in_array( $read['side'] ?? '', [ 'page', 'header', 'footer' ], true ) === true ? (string) $read['side'] : ( in_array( $category, [ 'header', 'footer' ], true ) === true ? $category : 'page' ),
+					'form'				=> is_array( $read ) === true && is_array( $read['form'] ?? null ) === true ? $read['form'] : [],
 					'variants'		=> $variants,
 					'looks'				=> $looks,
 					'pictures'		=> $pictures,
