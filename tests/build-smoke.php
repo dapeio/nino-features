@@ -184,7 +184,7 @@ echo "bin/build.php - two features into a catalogue of format 2\n";
 
 [ $status, $stdout, $stderr ] = buildTree( $tree, $out );
 
-$expected = [ 'catalogue.json', 'catalogue.json.sig', 'feature-basis-1.0.0.tar.gz', 'feature-collections-1.0.0.tar.gz' ];
+$expected = [ 'catalogue.json', 'catalogue.json.sig', 'feature-basis-1.1.0.tar.gz', 'feature-collections-1.0.0.tar.gz' ];
 
 check( 'the build of the tree succeeds, says nothing on stderr, and writes one archive per package, the index and its signature', $status === 0 && $stderr === '' && array_keys( filesOf( $out ) ) === $expected );
 

@@ -616,7 +616,7 @@ $report = Theme::report( $appData );
 $lines = $root( $css, 0 );
 check( 'a part whose group the project has not is passed over and named, and stays in the folder', $put['problem'] === null && $report['absent'] === [ 'cards' ] && is_file( $current. '/parts/cards/part.json' ) === true && str_contains( $css, '.card {' ) === false );
 check( 'a part whose contract is not met - of a feature, and of the kernel - rests: nothing of it is written, the report names it with the version there is',
-	$report['resting'] === [ [ 'part' => 'header', 'contract' => 'basis@^9.0', 'why' => 'version', 'have' => '1.0.0' ], [ 'part' => 'page', 'contract' => 'kernel@^9.0', 'why' => 'version', 'have' => \Nino\VERSION ] ]
+	$report['resting'] === [ [ 'part' => 'header', 'contract' => 'basis@^9.0', 'why' => 'version', 'have' => '1.1.0' ], [ 'part' => 'page', 'contract' => 'kernel@^9.0', 'why' => 'version', 'have' => \Nino\VERSION ] ]
 	&& str_contains( $css, '.header-wrap { color: red; }' ) === false && str_contains( $css, '--header-wrap-space' ) === false && str_contains( $css, '--page-radius' ) === false );
 check( 'a token the group has not, a value its kind refuses and a standard that is no look are left out and named - the part stands: its value that is good, its css and its look are in',
 	$report['dropped'] === [
@@ -1091,7 +1091,7 @@ $stale();
 $encoded = json_encode( $open );
 $open = (array) json_decode( (string) $encoded, true );
 check( 'what the build left out is in the answer of the panel, as text it can set: the part that rests with what it asks for and what there is, the value the token does not take and the token there is none of, the part without a group, the path that is no text, the brand and the stylesheet changed by hand',
-	$status === 200 && $encoded !== false && ( $open['report']['resting'][0]['part'] ?? '' ) === 'section' && $open['report']['resting'][0]['why'] === 'version' && $open['report']['resting'][0]['contract'] === 'basis@^9.0' && $open['report']['resting'][0]['have'] === '1.0.0'
+	$status === 200 && $encoded !== false && ( $open['report']['resting'][0]['part'] ?? '' ) === 'section' && $open['report']['resting'][0]['why'] === 'version' && $open['report']['resting'][0]['contract'] === 'basis@^9.0' && $open['report']['resting'][0]['have'] === '1.1.0'
 	&& array_column( $open['report']['dropped'], 'why', 'token' ) === [ 'probe-box.nothing' => 'token' ] && $open['report']['absent'] === [ 'cards' ] && $open['report']['brand'] === 'mode' && $open['report']['foreign'] === true && count( $open['report']['skipped'] ) === 1 && $open['report']['more']['skipped'] === 1
 	&& mb_check_encoding( (string) $open['report']['skipped'][0], 'UTF-8' ) === true && $open['theme']['name'] === 'Probe eins' && $open['theme']['source']['key'] === 'nino' && $open['report']['problem'] === null );
 

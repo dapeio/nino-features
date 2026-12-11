@@ -308,6 +308,6 @@ return [
 	],
 	'assets'			=> [ '/features/Basis/assets/header-nav.js' ],
 	'category'		=> 'content',
-	'version'			=> '1.0.0',
+	'version'			=> '1.1.0',
 	'nino'				=> '^2.0',
 ];

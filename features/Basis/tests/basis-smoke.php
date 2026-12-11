@@ -2096,7 +2096,7 @@ $config = (array) \Nino\Filesystem::getFileContent( $project, '/config.php', [] 
 $de = (array) \Nino\Filesystem::getFileContent( $project, '/text/de_DE.php', [] );
 $en = (array) \Nino\Filesystem::getFileContent( $project, '/text/en_US.php', [] );
 check( 'it is switched on in the Features panel: the class is listed, the version recorded, the three words are in the Text of both languages', $result === true && in_array( '\\Nino\\Modules\\Basis', (array) ( $config['/nino/modules'] ?? [] ), true ) === true
-	&& ( $config['/nino/features']['basis']['version'] ?? '' ) === '1.0.0' && ( $de['[['. $textRoot. 'navigation/primary]]'] ?? '' ) === 'Hauptnavigation' && ( $en['[['. $textRoot. 'navigation/menu]]'] ?? '' ) === 'Menu' && count( $de ) === 3 && count( $en ) === 3 );
+	&& ( $config['/nino/features']['basis']['version'] ?? '' ) === '1.1.0' && ( $de['[['. $textRoot. 'navigation/primary]]'] ?? '' ) === 'Hauptnavigation' && ( $en['[['. $textRoot. 'navigation/menu]]'] ?? '' ) === 'Menu' && count( $de ) === 3 && count( $en ) === 3 );
 unset( $project['./nino/features/all'] );
 check( 'switching it off lists it off again', \Nino\Features::deactivate( $project, 'basis' ) === true
 	&& in_array( '\\Nino\\Modules\\Basis', (array) \Nino\Filesystem::getFileContent( $project, '/config.php', [] )['/nino/modules'], true ) === false );
