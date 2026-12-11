@@ -17,7 +17,9 @@ carry this file. Nino, which every feature runs in, carries the same notice
 in its own `THIRD-PARTY-NOTICES.md`. The Social links feature, whose icons are
 what it draws on a site, carries its licenses in its own directory:
 `features/Social/icons/LICENSE`, and `LICENSE-0.577.0` for the six brand icons
-it takes from Lucide 0.577.0.
+it takes from Lucide 0.577.0. The Basis feature does the same for the 80
+pictures of its icon component, taken from Lucide 0.577.0:
+`features/Basis/icons/LICENSE` and `LICENSE-0.577.0`.
 
 ## Lucide
 

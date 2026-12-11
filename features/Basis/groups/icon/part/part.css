@@ -1,0 +1,14 @@
+/*	icon - the standard part: a line icon in the colour the ground gives it, as large as its size says	*/
+:root {
+	--icon-size-s: 1rem;
+	--icon-size: 1.5rem;
+	--icon-size-l: 2.5rem;
+	--icon-size-xl: 4rem;
+	--icon-stroke: 2;
+	--icon-colour: var(--brand-accent);
+}
+.icon { display: inline-flex; flex: none; width: var(--icon-size); height: var(--icon-size); color: var(--icon-colour); vertical-align: middle; }
+.icon svg { width: 100%; height: 100%; stroke-width: var(--icon-stroke); }
+.icon--size-s { width: var(--icon-size-s); height: var(--icon-size-s); }
+.icon--size-l { width: var(--icon-size-l); height: var(--icon-size-l); }
+.icon--size-xl { width: var(--icon-size-xl); height: var(--icon-size-xl); }

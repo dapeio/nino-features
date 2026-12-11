@@ -264,7 +264,7 @@ foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
 
 $appData['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] );
 themeRestart( $appData );
-check( 'the project has the groups of Basis and the group of the fixture with a token of every kind, and starts without a warning', array_keys( \Nino\Components::groups( $appData ) ) === [ 'accordion', 'button', 'footer', 'header', 'text', 'image', 'section', 'probe' ] && ninoWarnings() === [] );
+check( 'the project has the groups of Basis and the group of the fixture with a token of every kind, and starts without a warning', array_keys( \Nino\Components::groups( $appData ) ) === [ 'accordion', 'button', 'footer', 'header', 'text', 'icon', 'image', 'section', 'probe' ] && ninoWarnings() === [] );
 check( 'the paths: the working theme, the themes of the project, the output and the lock, below the data of the project', Theme::CURRENT === '/data/theme/current' && Theme::OWN === '/data/theme/own' && Theme::LOOKS === '/data/theme/live/looks.php'
 	&& Theme::REPORT === '/data/theme/live/report.php' && Theme::SHEET === '/assets/theme.css' && Theme::LOCK === '/data/theme/state.lock' && Store::dir( $appData ) === $current );
 check( 'there is no working theme before the first write: no theme website, nothing built, no source of the shipped kind', Theme::isTheme( $appData ) === false && Theme::build( $appData ) === [ 'problem' => null, 'built' => false, 'report' => null ]

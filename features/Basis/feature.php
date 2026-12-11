@@ -59,6 +59,10 @@ return [
 				'en_US' => 'The quieter line below the title of a column, a leaf with no attribute of its own, written as plain text with inline markup.',
 				'de_DE' => 'Die ruhigere Zeile unter dem Titel einer Spalte, ein Blatt ohne eigenes Attribut, als schlichter Text mit Inline-Markup geschrieben.',
 			],
+			'[section-col beside]' => [
+				'en_US' => 'A column that sets its first item, an icon as a rule, on the left of the rest, which stands stacked beside it - also on a narrow screen; align says where the rest stands.',
+				'de_DE' => 'Eine Spalte, die ihr erstes Element, in der Regel ein Icon, links neben die übrigen setzt, die daneben untereinander stehen - auch auf einem schmalen Schirm; align sagt, wo die übrigen stehen.',
+			],
 			'[header-logo]' => [
 				'en_US' => 'The logo of the project in the header: light for a light ground, dark for a dark ground and href for the link, the start page by default; it stands once in a header.',
 				'de_DE' => 'Das Logo des Projekts im Kopf: light für hellen Grund, dark für dunklen Grund und href für den Link, standardmäßig die Startseite; es steht einmal in einem Kopf.',
@@ -106,6 +110,10 @@ return [
 			'[spacer]' => [
 				'en_US' => 'Room between two things, size 1 to 6 with 2 by default, a step of the page and no token of a part.',
 				'de_DE' => 'Raum zwischen zwei Dingen, size 1 bis 6, standardmäßig 2, ein Schritt der Seite und kein Token eines Teils.',
+			],
+			'[icon]' => [
+				'en_US' => 'One of the pictures of icons/ as a line drawing in the colour of its ground: name, size s, m, l or xl (m by default) and label as the name for a screen reader - without it the icon is decoration.',
+				'de_DE' => 'Eines der Bilder aus icons/ als Strichzeichnung in der Farbe ihres Grunds: name, size s, m, l oder xl (standardmäßig m) und label als Name für einen Screenreader - ohne ist das Icon Zierde.',
 			],
 			'[html]' => [
 				'en_US' => 'A block of markup that is cleaned before it is drawn, in a page or in flow; where Basis is off it and what stands in it draws nothing.',
@@ -169,6 +177,26 @@ return [
 				'en_US' => 'The tokens of header-actions: display shows or hides the actions of a header that holds them straight in header-wrap (a header of rows is changed by hand or in the Builder), and gap.',
 				'de_DE' => 'Die Tokens von header-actions: display zeigt oder verbirgt die Aktionen eines Kopfs, der sie direkt in header-wrap hat (ein Kopf aus Zeilen wird von Hand oder im Builder geändert), und gap.',
 			],
+			'icons: accessibility to chef-hat' => [
+				'en_US' => 'Names: accessibility, activity, arrow-down, arrow-left, arrow-right, arrow-up, arrow-up-right, award, badge-check, banknote, beer, briefcase, cake, calendar, calendar-check, car, check, chef-hat.',
+				'de_DE' => 'Namen: accessibility, activity, arrow-down, arrow-left, arrow-right, arrow-up, arrow-up-right, award, badge-check, banknote, beer, briefcase, cake, calendar, calendar-check, car, check, chef-hat.',
+			],
+			'icons: chevron-right to heart' => [
+				'en_US' => 'Names: chevron-right, circle-check, clipboard-check, clock, coffee, cog, contact, credit-card, drill, droplet, euro, file-text, flower-2, folder, gavel, globe, hammer, handshake, hard-hat, heart.',
+				'de_DE' => 'Namen: chevron-right, circle-check, clipboard-check, clock, coffee, cog, contact, credit-card, drill, droplet, euro, file-text, flower-2, folder, gavel, globe, hammer, handshake, hard-hat, heart.',
+			],
+			'icons: heart-pulse to printer' => [
+				'en_US' => 'Names: heart-pulse, hospital, house, landmark, leaf, lightbulb, mail, map, map-pin, message-circle, mountain, navigation, paintbrush, phone, phone-call, piggy-bank, pill, pizza, plug, printer.',
+				'de_DE' => 'Namen: heart-pulse, hospital, house, landmark, leaf, lightbulb, mail, map, map-pin, message-circle, mountain, navigation, paintbrush, phone, phone-call, piggy-bank, pill, pizza, plug, printer.',
+			],
+			'icons: receipt to zap' => [
+				'en_US' => 'Names: receipt, recycle, ruler, scale, send, shield-check, smartphone, square-check, star, stethoscope, sun, syringe, thumbs-up, tree-pine, truck, user, users, utensils, wallet, wine, wrench, zap.',
+				'de_DE' => 'Namen: receipt, recycle, ruler, scale, send, shield-check, smartphone, square-check, star, stethoscope, sun, syringe, thumbs-up, tree-pine, truck, user, users, utensils, wallet, wine, wrench, zap.',
+			],
+			'Tokens: icon' => [
+				'en_US' => 'The tokens of icon: size, size-s, size-l, size-xl, stroke, colour (follows the ground).',
+				'de_DE' => 'Die Tokens von icon: size, size-s, size-l, size-xl, stroke, colour (folgt dem Grund).',
+			],
 			'Tokens: image' => [
 				'en_US' => 'The tokens of image: radius, height, caption-size.',
 				'de_DE' => 'Die Tokens von image: radius, height, caption-size.',
@@ -213,6 +241,7 @@ return [
 				'en_US' => 'A closed entry prints no text: only the title of it and what an open entry holds are on paper.',
 				'de_DE' => 'Ein geschlossener Eintrag druckt seinen Text nicht: Auf Papier stehen nur sein Titel und das, was ein offener Eintrag enthält.',
 			],
+
 			'gap="2", pad="2", height="3"' => [
 				'en_US' => 'The fixed steps 0 to 4 of gap, pad and height are factors on the token of the same size, so a token set on :root turns every step with it and the steps keep their order.',
 				'de_DE' => 'Die festen Stufen 0 bis 4 von gap, pad und height sind Faktoren auf dem Token gleicher Größe, sodass ein Token auf :root jede Stufe mitdreht und die Stufen ihre Reihenfolge behalten.',
@@ -266,8 +295,8 @@ return [
 		'panel' => [],
 		'callbacks' => [
 			'/nino/components/parts' => [
-				'en_US' => 'Asked for the standard part of each of its seven groups before it goes into the style bundle; a theme answers another css file, or an empty one for none.',
-				'de_DE' => 'Wird für den Standard-Teil jeder seiner sieben Gruppen gefragt, bevor er ins Stil-Bündel kommt; ein Theme antwortet eine andere css-Datei oder eine leere für keine.',
+				'en_US' => 'Asked for the standard part of each of its eight groups before it goes into the style bundle; a theme answers another css file, or an empty one for none.',
+				'de_DE' => 'Wird für den Standard-Teil jeder seiner acht Gruppen gefragt, bevor er ins Stil-Bündel kommt; ein Theme antwortet eine andere css-Datei oder eine leere für keine.',
 			],
 		],
 		'install' => [

@@ -18,9 +18,9 @@ namespace Nino\Modules {
 	 *										with a standard look. A feature of the catalogue, switched off until a project switches it on
 	 *
 	 *										What this class holds is what the schemas of components/ cannot say: the renderers
-	 *										of the fourteen components that compute (a picture looked up, the entries of a menu, a link
-	 *										that is none, a text that is cleaned, the name that ties the entries of an accordion together) and the options of the attribute that names
-	 *										a menu. The kernel reads the folders, registers the components and puts the standard
+	 *										of the fifteen components that compute (a picture looked up, the entries of a menu, a link
+	 *										that is none, a text that is cleaned, the name that ties the entries of an accordion together, an icon read from a file) and the options of the attributes
+	 *										that name a menu and an icon. The kernel reads the folders, registers the components and puts the standard
 	 *										part of each group into the style bundle (\Nino\Features::registerComponents(),
 	 *										registerParts()); there is nothing to register here, so there is no init(). The other
 	 *										eight components are drawn from their template alone.
@@ -73,6 +73,99 @@ namespace Nino\Modules {
 		private const string COUNT = './nino/components/count';
 		private const string ACCORDION = './nino/basis/accordion';
 
+		// Where the pictures of the component icon are: one file each, named as the list below
+		private const string ICONS_DIR = '/features/Basis/icons';
+
+		// The picture a call that names none of ICONS is drawn with
+		private const string ICON = 'check';
+
+		/**
+		 *	The pictures there are, one file each in ICONS_DIR and one option each of the attribute name of icon: the one
+		 *	list a picture is held to, whatever a call says. name => its label
+		 */
+		public const array ICONS = [
+			'phone' => [ 'de_DE' => 'Telefon', 'en_US' => 'Phone' ],
+			'phone-call' => [ 'de_DE' => 'Anruf', 'en_US' => 'Call' ],
+			'mail' => [ 'de_DE' => 'E-Mail', 'en_US' => 'Email' ],
+			'message-circle' => [ 'de_DE' => 'Nachricht', 'en_US' => 'Message' ],
+			'smartphone' => [ 'de_DE' => 'Handy', 'en_US' => 'Mobile phone' ],
+			'send' => [ 'de_DE' => 'Senden', 'en_US' => 'Send' ],
+			'contact' => [ 'de_DE' => 'Kontakt', 'en_US' => 'Contact' ],
+			'user' => [ 'de_DE' => 'Person', 'en_US' => 'Person' ],
+			'users' => [ 'de_DE' => 'Team', 'en_US' => 'Team' ],
+			'globe' => [ 'de_DE' => 'Website', 'en_US' => 'Website' ],
+			'clock' => [ 'de_DE' => 'Uhrzeit', 'en_US' => 'Time' ],
+			'calendar' => [ 'de_DE' => 'Kalender', 'en_US' => 'Calendar' ],
+			'calendar-check' => [ 'de_DE' => 'Termin', 'en_US' => 'Appointment' ],
+			'map-pin' => [ 'de_DE' => 'Standort', 'en_US' => 'Location' ],
+			'map' => [ 'de_DE' => 'Karte', 'en_US' => 'Map' ],
+			'navigation' => [ 'de_DE' => 'Anfahrt', 'en_US' => 'Directions' ],
+			'car' => [ 'de_DE' => 'Auto', 'en_US' => 'Car' ],
+			'house' => [ 'de_DE' => 'Haus', 'en_US' => 'House' ],
+			'wrench' => [ 'de_DE' => 'Schraubenschlüssel', 'en_US' => 'Wrench' ],
+			'hammer' => [ 'de_DE' => 'Hammer', 'en_US' => 'Hammer' ],
+			'drill' => [ 'de_DE' => 'Bohrmaschine', 'en_US' => 'Drill' ],
+			'paintbrush' => [ 'de_DE' => 'Pinsel', 'en_US' => 'Paintbrush' ],
+			'ruler' => [ 'de_DE' => 'Lineal', 'en_US' => 'Ruler' ],
+			'plug' => [ 'de_DE' => 'Stecker', 'en_US' => 'Plug' ],
+			'zap' => [ 'de_DE' => 'Strom', 'en_US' => 'Electricity' ],
+			'cog' => [ 'de_DE' => 'Zahnrad', 'en_US' => 'Gear' ],
+			'hard-hat' => [ 'de_DE' => 'Bauhelm', 'en_US' => 'Hard hat' ],
+			'truck' => [ 'de_DE' => 'Lieferwagen', 'en_US' => 'Truck' ],
+			'heart-pulse' => [ 'de_DE' => 'Herzschlag', 'en_US' => 'Heartbeat' ],
+			'stethoscope' => [ 'de_DE' => 'Stethoskop', 'en_US' => 'Stethoscope' ],
+			'pill' => [ 'de_DE' => 'Tablette', 'en_US' => 'Pill' ],
+			'activity' => [ 'de_DE' => 'Puls', 'en_US' => 'Pulse' ],
+			'syringe' => [ 'de_DE' => 'Spritze', 'en_US' => 'Syringe' ],
+			'hospital' => [ 'de_DE' => 'Krankenhaus', 'en_US' => 'Hospital' ],
+			'accessibility' => [ 'de_DE' => 'Barrierefreiheit', 'en_US' => 'Accessibility' ],
+			'utensils' => [ 'de_DE' => 'Besteck', 'en_US' => 'Cutlery' ],
+			'coffee' => [ 'de_DE' => 'Kaffee', 'en_US' => 'Coffee' ],
+			'chef-hat' => [ 'de_DE' => 'Kochmütze', 'en_US' => 'Chef\'s hat' ],
+			'wine' => [ 'de_DE' => 'Wein', 'en_US' => 'Wine' ],
+			'beer' => [ 'de_DE' => 'Bier', 'en_US' => 'Beer' ],
+			'pizza' => [ 'de_DE' => 'Pizza', 'en_US' => 'Pizza' ],
+			'cake' => [ 'de_DE' => 'Kuchen', 'en_US' => 'Cake' ],
+			'briefcase' => [ 'de_DE' => 'Aktentasche', 'en_US' => 'Briefcase' ],
+			'file-text' => [ 'de_DE' => 'Dokument', 'en_US' => 'Document' ],
+			'folder' => [ 'de_DE' => 'Ordner', 'en_US' => 'Folder' ],
+			'scale' => [ 'de_DE' => 'Waage', 'en_US' => 'Scales' ],
+			'gavel' => [ 'de_DE' => 'Richterhammer', 'en_US' => 'Gavel' ],
+			'landmark' => [ 'de_DE' => 'Behörde', 'en_US' => 'Public building' ],
+			'clipboard-check' => [ 'de_DE' => 'Checkliste', 'en_US' => 'Checklist' ],
+			'printer' => [ 'de_DE' => 'Drucker', 'en_US' => 'Printer' ],
+			'euro' => [ 'de_DE' => 'Euro', 'en_US' => 'Euro' ],
+			'credit-card' => [ 'de_DE' => 'Kreditkarte', 'en_US' => 'Credit card' ],
+			'wallet' => [ 'de_DE' => 'Geldbörse', 'en_US' => 'Wallet' ],
+			'piggy-bank' => [ 'de_DE' => 'Sparschwein', 'en_US' => 'Piggy bank' ],
+			'receipt' => [ 'de_DE' => 'Beleg', 'en_US' => 'Receipt' ],
+			'banknote' => [ 'de_DE' => 'Geldschein', 'en_US' => 'Banknote' ],
+			'leaf' => [ 'de_DE' => 'Blatt', 'en_US' => 'Leaf' ],
+			'tree-pine' => [ 'de_DE' => 'Nadelbaum', 'en_US' => 'Pine tree' ],
+			'sun' => [ 'de_DE' => 'Sonne', 'en_US' => 'Sun' ],
+			'flower-2' => [ 'de_DE' => 'Blume', 'en_US' => 'Flower' ],
+			'droplet' => [ 'de_DE' => 'Tropfen', 'en_US' => 'Drop' ],
+			'mountain' => [ 'de_DE' => 'Berg', 'en_US' => 'Mountain' ],
+			'recycle' => [ 'de_DE' => 'Recycling', 'en_US' => 'Recycling' ],
+			'arrow-right' => [ 'de_DE' => 'Pfeil nach rechts', 'en_US' => 'Arrow right' ],
+			'arrow-left' => [ 'de_DE' => 'Pfeil nach links', 'en_US' => 'Arrow left' ],
+			'arrow-up' => [ 'de_DE' => 'Pfeil nach oben', 'en_US' => 'Arrow up' ],
+			'arrow-down' => [ 'de_DE' => 'Pfeil nach unten', 'en_US' => 'Arrow down' ],
+			'arrow-up-right' => [ 'de_DE' => 'Pfeil nach rechts oben', 'en_US' => 'Arrow up right' ],
+			'chevron-right' => [ 'de_DE' => 'Pfeilspitze nach rechts', 'en_US' => 'Chevron right' ],
+			'check' => [ 'de_DE' => 'Haken', 'en_US' => 'Check mark' ],
+			'circle-check' => [ 'de_DE' => 'Haken im Kreis', 'en_US' => 'Check mark in a circle' ],
+			'square-check' => [ 'de_DE' => 'Haken im Kästchen', 'en_US' => 'Check mark in a box' ],
+			'badge-check' => [ 'de_DE' => 'Geprüft', 'en_US' => 'Verified' ],
+			'shield-check' => [ 'de_DE' => 'Geschützt', 'en_US' => 'Protected' ],
+			'star' => [ 'de_DE' => 'Stern', 'en_US' => 'Star' ],
+			'heart' => [ 'de_DE' => 'Herz', 'en_US' => 'Heart' ],
+			'award' => [ 'de_DE' => 'Auszeichnung', 'en_US' => 'Award' ],
+			'thumbs-up' => [ 'de_DE' => 'Daumen hoch', 'en_US' => 'Thumbs up' ],
+			'lightbulb' => [ 'de_DE' => 'Idee', 'en_US' => 'Idea' ],
+			'handshake' => [ 'de_DE' => 'Handschlag', 'en_US' => 'Handshake' ],
+		];
+
 		/**
 		 *	The menus of the project, for the attribute menu of header-nav and footer-nav
 		 *
@@ -90,6 +183,18 @@ namespace Nino\Modules {
 					$menus[$menu] = $menu;
 
 			return $menus;
+		}
+
+		/**
+		 *	The pictures of the component icon, for its attribute name
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$attribute		The attribute that asks
+		 *
+		 *	@return 	array										name => its label
+		 */
+		public static function icons( array &$appData, string $attribute ): array {
+			return self::ICONS;
 		}
 
 		/**
@@ -483,6 +588,33 @@ namespace Nino\Modules {
 				'[[close]]'			=> $close,
 				'[[figcaption]]'	=> $args['caption'] === '' ? '' : str_replace( '[[caption]]', $args['caption'], self::$html['figcaption'] ),
 			] );
+		}
+
+		/**
+		 *	Replace icon: one picture of ICONS drawn inline in the colour of the text, in a span that carries its size. A call
+		 *	with no label is decoration and hidden from assistive technology; one with a label is an image of that name. A name
+		 *	that is none of ICONS draws the picture ICON: the file is read by a name of the list and never by what a call says
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$args					The arguments made ready by the register
+		 *	@param		string		$content			What the children drew
+		 *	@param		array			$context			The place the call stands in
+		 *
+		 *	@return 	string
+		 */
+		public static function componentIcon( array &$appData, array $args, string $content, array $context ): string {
+
+			$name = isset( self::ICONS[$args['name']] ) === true ? $args['name'] : self::ICON;
+			$svg = \Nino\Filesystem::getFileContent( $appData, self::ICONS_DIR. '/'. $name. '.svg', '' );
+			$svg = is_string( $svg ) === true ? trim( $svg ) : '';
+
+			if( str_starts_with( $svg, '<svg' ) === false )
+				return '';
+
+			// The label arrives escaped, once
+			$label = trim( $args['label'] );
+
+			return \Nino\Components::fill( $appData, 'icon', $args, $content, [ '[[svg]]' => $svg, '[[aria]]' => $label === '' ? ' aria-hidden="true"' : ' role="img" aria-label="'. $label. '"' ] );
 		}
 
 		/**

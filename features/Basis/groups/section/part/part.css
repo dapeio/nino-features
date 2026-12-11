@@ -68,7 +68,7 @@
 
 /*	A column is as wide as its share of the row less its share of the gaps: --section-col--n is how many of it fill a row	*/
 .section-col {
-	--section-col--n: 1; --section-col--f: 1; --section-col--inset: calc( var(--section-col-pad) * var(--section-col--f) );
+	--section-col--n: 1; --section-col--f: 1; --section-col--j: start; --section-col--d: flex; --section-col--inset: calc( var(--section-col-pad) * var(--section-col--f) );
 	--section-col--w: calc( 100% / var(--section-col--n) - var(--section-row--space) * ( var(--section-col--n) - 1 ) / var(--section-col--n) ); flex: 0 0 var(--section-col--w);
 	min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--section-title-space);
 }
@@ -83,8 +83,16 @@
 /*	auto and fill are a size at every width as the others are: a size of a width that is a number gives the share of the row back (the second rule of each width)	*/
 .section-col--size-auto { flex: 0 1 auto; }
 .section-col--size-fill { flex: 1 1 0; }
-.section-col--align-center { align-items: center; text-align: center; }
-.section-col--align-end { align-items: flex-end; text-align: end; }
+/*	A column that sets its first child - an icon, as a rule - beside the rest: the first child spans the rows of the left track, the others stack in the right one, so the
+	text wraps beside it. No row gap: an empty row would add one each; the third child on takes the space as a margin. align sets --section-col--j, where the rest stands.
+	It stands before the rules of hide, which set display too: hide off gives back the display the column has, --section-col--d. The left track is as wide as the
+	first child at most - a third of the column, so a picture there cannot press the text out	*/
+.section-col--beside { display: grid; --section-col--d: grid; grid-template-columns: fit-content(33%) minmax( 0, 1fr ); column-gap: var(--section-title-space); row-gap: 0; justify-items: var(--section-col--j); }
+.section-col--beside > :first-child { grid-column: 1; grid-row: 1 / span 99; align-self: start; justify-self: start; }
+.section-col--beside > :not( :first-child ) { grid-column: 2; }
+.section-col--beside > :nth-child( n + 3 ) { margin-top: var(--section-title-space); }
+.section-col--align-center { align-items: center; text-align: center; --section-col--j: center; }
+.section-col--align-end { align-items: flex-end; text-align: end; --section-col--j: end; }
 .section-col--hide-on { display: none; }
 .section-col--pad-0 { --section-col--f: 0; }
 .section-col--pad-1 { --section-col--f: .5; }
@@ -134,11 +142,11 @@
 	.section-col--m-size-25 { --section-col--n: 4; }
 	.section-col--m-size-20 { --section-col--n: 5; }
 	.section-col--m-size-16 { --section-col--n: 6; }
-	.section-col--m-align-start { align-items: flex-start; text-align: start; }
-	.section-col--m-align-center { align-items: center; text-align: center; }
-	.section-col--m-align-end { align-items: flex-end; text-align: end; }
+	.section-col--m-align-start { align-items: flex-start; text-align: start; --section-col--j: start; }
+	.section-col--m-align-center { align-items: center; text-align: center; --section-col--j: center; }
+	.section-col--m-align-end { align-items: flex-end; text-align: end; --section-col--j: end; }
 	.section-col--m-hide-on { display: none; }
-	.section-col--m-hide-off { display: flex; }
+	.section-col--m-hide-off { display: var(--section-col--d); }
 }
 @media (min-width: 1024px) {
 	.section-row--l-reverse-on { flex-direction: row-reverse; flex-wrap: wrap-reverse; }
@@ -155,11 +163,11 @@
 	.section-col--l-size-25 { --section-col--n: 4; }
 	.section-col--l-size-20 { --section-col--n: 5; }
 	.section-col--l-size-16 { --section-col--n: 6; }
-	.section-col--l-align-start { align-items: flex-start; text-align: start; }
-	.section-col--l-align-center { align-items: center; text-align: center; }
-	.section-col--l-align-end { align-items: flex-end; text-align: end; }
+	.section-col--l-align-start { align-items: flex-start; text-align: start; --section-col--j: start; }
+	.section-col--l-align-center { align-items: center; text-align: center; --section-col--j: center; }
+	.section-col--l-align-end { align-items: flex-end; text-align: end; --section-col--j: end; }
 	.section-col--l-hide-on { display: none; }
-	.section-col--l-hide-off { display: flex; }
+	.section-col--l-hide-off { display: var(--section-col--d); }
 }
 
 /*	Without light-dark() the pairs of the palette have no value: a section with a picture is written out in the colours of the dark page, which is all

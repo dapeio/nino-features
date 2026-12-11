@@ -25,6 +25,7 @@
 				[text ~text size="s"]
 			[/section-col]
 			[section-col id="card-2" size="100 m:33" look="card" ground="tint" pad="3"]
+				[icon name="clock" size="l" label="Opening hours"]
 				[section-title ~title tag="h3" size="s"]
 				[text ~text]
 				[button ~more href="https://example.test/docs" target="blank" tone="quiet"]
