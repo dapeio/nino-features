@@ -62,7 +62,7 @@ return [
 	],
 	// It is a way through what is already written on a page, which is the
 	// thing the Features panel files under content
-	'category'		=> 'content',
+	'category'		=> 'ui',
 	'version'			=> '2.0.0',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],

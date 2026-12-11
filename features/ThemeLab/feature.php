@@ -51,7 +51,7 @@ return [
 		],
 		'install' => [],
 	],
-	'category'		=> 'ui',
+	'category'		=> 'design',
 	'version'			=> '1.2.0',
 	'nino'				=> '^2.0',					// the kernel with the draft of a preview and the demo of a group of components
 	'requires'		=> [ 'basis', 'theme', 'builder', 'design' ],

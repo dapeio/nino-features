@@ -21,7 +21,7 @@ return [
 		'callbacks' => [],
 		'install' => [],
 	],
-	'category'		=> 'ui',
+	'category'		=> 'design',
 	'version'			=> '1.0.0',
 	'nino'				=> '^2.0',					// the kernel with the form of a theme in \Nino\Packages
 	'requires'		=> [ 'theme' ],

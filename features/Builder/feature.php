@@ -109,7 +109,7 @@ return [
 			],
 		],
 	],
-	'category'		=> 'ui',
+	'category'		=> 'design',
 	'version'			=> '1.1.0',
 	'nino'				=> '^2.0',					// the kernel with the draft of a preview, the trace of the drawing, the words put in one step and the bars of the workbench
 	'php'					=> [],

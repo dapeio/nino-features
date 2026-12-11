@@ -80,7 +80,7 @@ return [
 			],
 		],
 	],
-	'category'		=> 'ui',
+	'category'		=> 'design',
 	'version'			=> '1.0.0',
 	'nino'				=> '^2.0',					// the kernel with the layers of the stylesheet and the factors of the sizes in Nino.css
 	'requires'		=> [],
