@@ -7,7 +7,7 @@
  *	1 Tokens		Every value is a property of :where(:root) (no specificity: a rule of the project that moves one wins by order) and is made of a role of the brand (--brand-ground, -ground-alt, -ink,
  *							-ink-quiet, -line, -accent, -on-accent, -second, -on-second, -font-title|text|button) or of the page (--page-radius, -line, -motion, -space-N, -text-N). The values that are the portal's own
  *							are said here: the three tones of a state (success, warning, danger), which no role of the brand holds, with their light and their dark value, each measured against the
- *							surfaces of the portal (text 4.5:1 as the ink of a pill or a note on its tint, 3:1 as a line or an icon); the type and spacing steps; the heights of the bar and of the touch target.
+ *							surfaces of the portal (text 4.5:1 as the ink of a pill or a note on its tint, 3:1 as a line or an icon); the type and spacing steps; the heights of the bar, of the bar of tabs and of the touch target.
  *							Three components set a role of the brand again for what is inside them, so that a field, the door card and the menu keep their ground (--brand-ground, -ink and -accent, local to the rule).
  *	2 Page			.crm-portal, .crm-page, .crm-head: the ground, the column, the title.
  *	3 Surfaces, pills, notes, buttons, forms, empty states: the parts every page is made of.
@@ -94,6 +94,7 @@
 	--crm-pill-height: 1.375rem;
 	--crm-touch: 44px;
 	--crm-bar: 64px;
+	--crm-nav-height: 56px;
 	--crm-page-max: 80rem;
 }
 
@@ -108,7 +109,7 @@
 .crm-main {
 	display: block;
 	min-height: 60vh;
-	padding-bottom: calc( 56px + var(--crm-5) );
+	padding-bottom: calc( var(--crm-nav-height) + var(--crm-5) );
 }
 
 .crm-page {
@@ -3810,13 +3811,18 @@ html:has(.crm-bar):has(.crm-filter:not([hidden])) {
 }
 
 /*	The tabs of the foot of the window	*/
+/*	A control the keyboard reaches ends above the bar: the browser takes what is in the window for seen, and a control behind the bar is in it (measured at 390 x 844 in Chromium: Save, Send and Download stood fully behind the bar)	*/
+html:has(.crm-nav) {
+	scroll-padding-bottom: calc( var(--crm-nav-height) + var(--crm-4) );
+}
+
 .crm-nav {
 	position: fixed;
 	right: 0;
 	bottom: 0;
 	left: 0;
 	z-index: 20;
-	height: 56px;
+	height: var(--crm-nav-height);
 	border-top: 1px solid var(--crm-menu-line);
 	background-color: var(--crm-menu);
 }
@@ -3922,6 +3928,10 @@ html:has(.crm-bar):has(.crm-filter:not([hidden])) {
 
 	.crm-bar__inner {
 		padding-inline: var(--page-space-4);
+	}
+
+	html:has(.crm-nav) {
+		scroll-padding-bottom: auto;
 	}
 
 	.crm-nav {
