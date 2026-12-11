@@ -55,7 +55,7 @@ namespace Nino\Modules\Theme {
 	 *											'skipped'	the paths of the folder that have no form in a theme (\Nino\Packages::read()): they stay and are never touched
 	 *											'absent'	the groups of the parts that were passed over because the project has no feature that brings them
 	 *											'resting'	[ [ 'part' => group or page, 'contract' => as the part says, 'why' => feature or version, 'have' => the version there is, '' for none ], ... ]
-	 *											'dropped'	[ [ 'part', 'token', 'value', 'why' => token (the group has none), value (its kind refuses it) or standard (no such look) ], ... ]
+	 *											'dropped'	[ [ 'part', 'token', 'value', 'why' => token (the group has none, or the token of a look is not of the component of the look), value (its kind refuses it) or standard (no such look), and 'look' => <component>.<look> for a token of a look ], ... ]
 	 *											'foreign'	true where private/assets/theme.css was not what the compiler wrote when this build replaced it
 	 *											'brand'		null, or [ 'key' => the key of the brand of theme.json that \Nino\Modules\Design\Brand::suggestion() refuses ]
 	 *											'suggestion'	the brand the theme.json of that output suggests to Design, [] for none; Theme::brand() answers it, so that the brand is always the one of the output
@@ -116,7 +116,7 @@ namespace Nino\Modules\Theme {
 			$page = [];
 			$tokens = [];
 			$sheets = [];
-			$lookSheets = [];
+			$lookParts = [];
 			$added = [];
 			$grounds = [];
 			$standard = [];
@@ -160,13 +160,26 @@ namespace Nino\Modules\Theme {
 
 				ksort( $part['looks'] );
 
-				foreach( $part['looks'] as $component => $looks ) {
+				// The looks that have a file or tokens: component => [ look => [ css, the tokens of the look ] ]
+				$words = [];
+
+				foreach( $part['looks'] as $component => $looks )
+					foreach( $looks as $look => $css )
+						$words[$component][$look] = [ $css, [] ];
+
+				foreach( (array) ( $part['json']['looks'] ?? [] ) as $component => $looks )
+					foreach( (array) $looks as $look => $entry )
+						if( is_array( $entry ) === true && is_array( $entry['tokens'] ?? null ) === true && $entry['tokens'] !== [] )
+							$words[$component][$look] = [ $words[$component][$look][0] ?? '', $entry['tokens'] ];
+
+				ksort( $words );
+
+				foreach( $words as $component => $looks ) {
 
 					ksort( $looks );
 
-					foreach( $looks as $look => $css )
-						if( $css !== '' )
-							$lookSheets[] = '/* look '. $component. '.'. $look. ' */'. "\n". $css;
+					foreach( $looks as $look => [ $css, $values ] )
+						$lookParts[] = [ (string) $group, (string) $component, (string) $look, $css, $values ];
 				}
 
 				foreach( (array) ( $part['json']['looks'] ?? [] ) as $component => $looks )
@@ -180,6 +193,17 @@ namespace Nino\Modules\Theme {
 
 				foreach( (array) ( $part['json']['standard'] ?? [] ) as $component => $look )
 					$standard[(string) $component] = [ (string) $group, (string) $look ];
+			}
+
+			// The section of each look: its token values, where it has any, and its css. The tokens of the theme are all known here, from every part
+			$lookSheets = [];
+
+			foreach( $lookParts as [ $group, $component, $look, $css, $values ] ) {
+
+				$rule = self::_lookRule( (array) ( $groups[$group] ?? [] ), (array) ( $tokens[$group] ?? [] ), $group, $component, $look, $values, $answer['dropped'] );
+
+				if( $rule !== '' || $css !== '' )
+					$lookSheets[] = '/* look '. $component. '.'. $look. ' */'. ( $rule === '' ? '' : "\n". $rule ). ( $css === '' ? '' : "\n". $css );
 			}
 
 			// The standard look is one the component has: of the schema or added by the theme. Anything else is named and the component keeps its own standard
@@ -473,6 +497,100 @@ namespace Nino\Modules\Theme {
 				return [ 'why' => 'feature', 'have' => '' ];
 
 			return \Nino\Features::satisfies( $constraint, (string) $have ) === true ? null : [ 'why' => 'version', 'have' => (string) $have ];
+		}
+
+		/**
+		 *	The rule of the token values of a look: .<component>--look-<look> { (a) the values of the look, in the order of their keys, (b) each token of the group that
+		 *	reads one of them, directly or through others, and that the look does not set, with the text it has on :root, in the order of their keys }. A value that
+		 *	cannot be written is left out and named in $dropped
+		 *
+		 *	A token that is worked out from another one - --button-space-inline reads --button-space - is worked out where it is set, which is :root: a look that
+		 *	sets --button-space on its element leaves it alone (measured in Chromium: the padding at the sides and the small and large sizes do not follow). So the
+		 *	rule repeats each of them, with the text it has on :root - the value of the theme where the theme sets it, else the default of the group - and
+		 *	each works out from the tokens of the look where it is set. A token that reads none of them, a fixed length of the theme among them, is not repeated.
+		 *	No :where() stands before the selector: the rule has to win against the rule of the grounds and against the colour tokens on :root
+		 *
+		 *	@param		array			$group				The declared group, as \Nino\Components::groups() has it
+		 *	@param		array			$set					The tokens the theme writes for the group: key => [ token, written, colour ]
+		 *	@param		string		$part					The group of the part
+		 *	@param		string		$component		The component of the look
+		 *	@param		string		$look					The look
+		 *	@param		array			$values				key => value, as the part.json has them under tokens of the look
+		 *	@param		array			&$dropped			(reference) The dropped values of the build; the ones of this look are added
+		 *
+		 *	@return 	string										'' where the look has no value that can be written
+		 */
+		private static function _lookRule( array $group, array $set, string $part, string $component, string $look, array $values, array &$dropped ): string {
+
+			$own = [];
+
+			foreach( $values as $key => $value ) {
+
+				$key = (string) $key;
+				$spec = $group['tokens'][$key] ?? null;
+				$value = is_scalar( $value ) === true ? (string) $value : '';
+				$why = 'token';
+
+				if( is_array( $spec ) === true && explode( '.', $key, 2 )[0] === $component )
+					$why = \Nino\Components::validValue( $spec, $value ) === true ? null : 'value';
+
+				if( $why === null )
+					$own[$key] = \Nino\Components::written( $spec, $value );
+				else
+					$dropped[] = [ 'part' => $part, 'token' => $key, 'value' => $value, 'why' => $why, 'look' => $component. '.'. $look ];
+			}
+
+			if( $own === [] )
+				return '';
+
+			ksort( $own );
+
+			$lines = [];
+			$reading = [];
+			$texts = [];
+
+			foreach( $own as $key => $value ) {
+
+				$lines[$group['tokens'][$key]['token']] = $value;
+				$reading[$group['tokens'][$key]['token']] = true;
+			}
+
+			foreach( (array) $group['tokens'] as $key => $spec )
+				if( isset( $own[$key] ) === false )
+					$texts[(string) $key] = (string) ( isset( $set[$key] ) === true ? $set[$key][1] : ( $spec['default'] ?? '' ) );
+
+			ksort( $texts );
+
+			$repeated = [];
+
+			// Each pass adds the tokens that read one found before; the last adds none
+			do {
+
+				$added = false;
+
+				foreach( $texts as $key => $text ) {
+
+					$token = $group['tokens'][$key]['token'];
+
+					if( isset( $reading[$token] ) === true )
+						continue;
+
+					preg_match_all( '/var\((--[a-z0-9-]+)\)/', $text, $found );
+
+					if( array_intersect_key( array_flip( $found[1] ), $reading ) !== [] ) {
+						$reading[$token] = true;
+						$repeated[$key] = $text;
+						$added = true;
+					}
+				}
+			} while( $added === true );
+
+			ksort( $repeated );
+
+			foreach( $repeated as $key => $text )
+				$lines[$group['tokens'][$key]['token']] = $text;
+
+			return self::_root( $lines, '.'. $component. '--look-'. $look );
 		}
 
 		/**

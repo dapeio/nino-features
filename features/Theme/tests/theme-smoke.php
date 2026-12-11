@@ -627,6 +627,133 @@ check( 'a token the group has not, a value its kind refuses and a standard that 
 	&& str_contains( $css, '.section-wrap--look-band' ) === true && ( include $looksFile )['section-wrap'] === [ 'looks' => [ 'band' => 'Band' ] ] && ( include $looksFile )['section-col'] ?? null === null );
 check( 'the standard look of a component is a look the schema has or the theme adds: card is one of the schema', ( include $looksFile )['probe-box']['standard'] === 'soft' );
 
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The token values of a look: the rule of the look sets them under its class, and the tokens that are worked out from them at :root are repeated
+$lookRule = static function( string $css, string $component, string $look ): string {
+
+	preg_match( '/\/\* look '. preg_quote( $component. '.'. $look, '/' ). ' \*\/\n(\.'. preg_quote( $component. '--look-'. $look, '/' ). ' \{\n(?:\t[^\n]*\n)*\})/', $css, $found );
+
+	return $found[1] ?? '';
+};
+// The working theme as the suites after this one have it, put back when the looks are done
+$kept = $features. '/kept-working-theme';
+themeCopy( $current, $kept );
+
+// A build of exactly these files: the folder of the working theme is emptied first, a file of the last one does not stay
+$rebuild = static function( array $files ) use ( &$appData, $current ): array {
+
+	themeRemove( $current );
+
+	return Theme::write( $appData, $files, Theme::stamp( $appData ) );
+};
+$buttonLooks = static fn( array $tokens, array $looks, array $more = [] ): array => [ 'contract' => 'basis@^1.0', 'tokens' => $tokens, 'looks' => [ 'button' => $looks ] ] + $more;
+
+$mine = $base;
+$mine['parts/button/part.json'] = $json( $buttonLooks( [], [
+	'x' => [ 'label' => 'X', 'tokens' => [ 'button.space' => '2rem', 'button.size' => '120%' ] ],
+	'y' => [ 'label' => 'Y', 'tokens' => [ 'button.radius' => '200%' ] ],
+] ) );
+$mine['parts/button/looks/button.y.css'] = ".button--look-y { text-transform: none; }\n";
+$put = $rebuild( $mine );
+$css = (string) file_get_contents( $sheet );
+$report = Theme::report( $appData );
+check( 'a look with token values and no file has its section: the values of the look, then each token of the group that is worked out from them, with the text it has on :root, in the order of the keys',
+	$put['problem'] === null && $lookRule( $css, 'button', 'x' ) === ".button--look-x {\n\t--button-size: calc( ( var(--page-text-2) ) * 1.2 );\n\t--button-space: calc( 2rem * var(--brand-scale-space) );\n\t--button-size-l: calc( var(--button-size) * 1.125 );\n\t--button-size-s: calc( var(--button-size) * .875 );\n\t--button-space-inline: calc( var(--button-space) * 2.5 );\n}"
+	&& $report['dropped'] === [] );
+check( 'a look whose values read by no other token has the rule alone, before its css: the section is the mark, the rule, then the file of the look - and the looks stay in the order of their words',
+	str_contains( $css, "/* look button.y */\n.button--look-y {\n\t--button-radius: calc( ( var(--page-radius) ) * 2 );\n}\n.button--look-y { text-transform: none; }" ) === true
+	&& strpos( $css, '/* look button.x */' ) < strpos( $css, '/* look button.y */' ) && strpos( $css, '/* look button.y */' ) < strpos( $css, '/* look probe-box.calm */' ) && strpos( $css, '/* look probe-box.calm */' ) < strpos( $css, '/* look section-wrap.band */' ) );
+$rebuild( $base );
+check( 'a theme that sets no token in a look is built to the same bytes whatever the compiler does for the looks that have them: the stylesheet of the theme of this suite, with its looks of a file alone',
+	hash( 'sha256', (string) file_get_contents( $sheet ) ) === '1d51a356ab224dc5002a580de14075b6d4e95ba0b8479c101b120da136556f10' );
+
+// The theme sets a token that is worked out: a share of it keeps the reading of the token the look sets, a fixed length reads none
+$mine['parts/button/part.json'] = $json( $buttonLooks( [ 'button.space-inline' => '120%' ], [ 'x' => [ 'label' => 'X', 'tokens' => [ 'button.space' => '2rem' ] ] ] ) );
+unset( $mine['parts/button/looks/button.y.css'] );
+$rebuild( $mine );
+$shared = $lookRule( (string) file_get_contents( $sheet ), 'button', 'x' );
+$mine['parts/button/part.json'] = $json( $buttonLooks( [ 'button.space-inline' => '3rem' ], [ 'x' => [ 'label' => 'X', 'tokens' => [ 'button.space' => '2rem' ] ] ] ) );
+$rebuild( $mine );
+$fixed = $lookRule( (string) file_get_contents( $sheet ), 'button', 'x' );
+check( 'a token the theme sets as a share of its default is repeated with the text the theme wrote for it, which still reads the token of the look; one the theme sets as a length is not repeated',
+	$shared === ".button--look-x {\n\t--button-space: calc( 2rem * var(--brand-scale-space) );\n\t--button-space-inline: calc( ( calc( var(--button-space) * 2.5 ) ) * 1.2 );\n}" && $fixed === ".button--look-x {\n\t--button-space: calc( 2rem * var(--brand-scale-space) );\n}" );
+
+// A look that sets a token that is worked out itself: it is set once
+$mine['parts/button/part.json'] = $json( $buttonLooks( [], [ 'x' => [ 'label' => 'X', 'tokens' => [ 'button.space-inline' => '4rem', 'button.space' => '2rem' ] ] ] ) );
+$rebuild( $mine );
+$both = $lookRule( (string) file_get_contents( $sheet ), 'button', 'x' );
+check( 'a look that sets a token that is worked out as well as the token it reads sets each once, its own values and no other line', $both === ".button--look-x {\n\t--button-space: calc( 2rem * var(--brand-scale-space) );\n\t--button-space-inline: calc( 4rem * var(--brand-scale-space) );\n}" );
+
+// A token of another component of the group, a token the group has not, a value the kind refuses: left out and named with the look
+$mine['parts/button/part.json'] = $json( $buttonLooks( [], [
+	'x' => [ 'label' => 'X', 'tokens' => [ 'button.nothing' => '1rem', 'button.weight' => '650', 'button.radius' => '999px' ] ],
+	'z' => [ 'label' => 'Z', 'tokens' => [ 'button.nothing' => '1rem' ] ],
+] ) );
+$section = (array) json_decode( $mine['parts/section/part.json'], true );
+$section['looks']['section-col']['card'] = [ 'label' => 'Card', 'tokens' => [ 'section-col.radius' => '200%' ] ];
+$section['standard']['section-col'] = 'card';
+$mine['parts/section/part.json'] = $json( $section );
+$put = $rebuild( $mine );
+$css = (string) file_get_contents( $sheet );
+$report = Theme::report( $appData );
+check( 'a token the group has not and a value the kind refuses are dropped, each with the look; what is good is written',
+	$put['problem'] === null && $report['dropped'] === [
+		[ 'part' => 'button', 'token' => 'button.nothing', 'value' => '1rem', 'why' => 'token', 'look' => 'button.x' ], [ 'part' => 'button', 'token' => 'button.weight', 'value' => '650', 'why' => 'value', 'look' => 'button.x' ],
+		[ 'part' => 'button', 'token' => 'button.nothing', 'value' => '1rem', 'why' => 'token', 'look' => 'button.z' ],
+	] && $lookRule( $css, 'button', 'x' ) === ".button--look-x {\n\t--button-radius: 999px;\n}" );
+
+// A token of another component of the group is one the kernel refuses in a theme; the compiler is not the one that asked, and leaves it out too
+$foreign = $mine;
+$foreign['parts/button/part.json'] = $json( $buttonLooks( [], [ 'x' => [ 'label' => 'X', 'tokens' => [ 'button-group.gap' => '1rem', 'button.radius' => '999px' ] ] ] ) );
+$compiled = Compiler::compile( $appData, $foreign );
+check( 'a token of another component of the group is dropped with the look, whatever the kernel says of the folder: the token of the component stands',
+	\Nino\Packages::check( $appData, 'theme', $foreign ) !== null && $compiled['dropped'] === [ [ 'part' => 'button', 'token' => 'button-group.gap', 'value' => '1rem', 'why' => 'token', 'look' => 'button.x' ] ]
+	&& $lookRule( $compiled['css'], 'button', 'x' ) === ".button--look-x {\n\t--button-radius: 999px;\n}" && str_contains( $compiled['css'], '--button-group-gap' ) === false );
+check( 'a look whose values are all dropped and that has no file has no section', str_contains( $css, '/* look button.z */' ) === false );
+check( 'the look of the schema that the theme gives values, and the look it makes the standard, are written as any other: the class is the one of the component and the word',
+	$lookRule( $css, 'section-col', 'card' ) === ".section-col--look-card {\n\t--section-col-radius: calc( ( var(--page-radius) ) * 2 );\n}" && ( include $looksFile )['section-col']['standard'] === 'card' );
+
+// A colour token: the rule stands after the block of the colours of the theme and has no :where(), so that it wins against it and the rule of the grounds
+$mine['parts/probe/part.json'] = $json( [ 'contract' => 'probe@^1.0', 'tokens' => [ 'probe-box.ink' => 'ink-quiet' ], 'looks' => [ 'probe-box' => [ 'calm' => [ 'label' => 'Calm', 'tokens' => [ 'probe-box.ink' => 'accent' ] ] ] ] ] );
+$mine['parts/probe/looks/probe-box.calm.css'] = ".probe-box--look-calm { margin: 0; }\n";
+$rebuild( $mine );
+$css = (string) file_get_contents( $sheet );
+$colours = strpos( $css, ':root, :where(' );
+check( 'the values of a look of a colour token stand after the block of the colours of the theme and before the css of the look, on the class alone - no :where() in front of it',
+	$colours !== false && $lookRule( $css, 'probe-box', 'calm' ) === ".probe-box--look-calm {\n\t--probe-box-ink: var(--brand-accent);\n}" && strpos( $css, '.probe-box--look-calm {' ) > $colours && strpos( $css, "--brand-accent);\n}\n.probe-box--look-calm { margin: 0; }" ) !== false
+	&& str_contains( $css, ':where(.probe-box--look-calm' ) === false && substr_count( $css, ':where(' ) === 1 );
+
+// Two steps: a token that reads one that reads the token of the look. The group of the register is made so, for this one pin
+$chain = $appData;
+$chain[\Nino\Components::GROUPS]['probe']['tokens'] += [
+	'probe-box.m' => [ 'token' => '--probe-box-m', 'kind' => 'space', 'default' => 'calc( 1rem * 2 )', 'label' => [ 'de_DE' => 'M', 'en_US' => 'M' ] ],
+	'probe-box.l' => [ 'token' => '--probe-box-l', 'kind' => 'space', 'default' => 'calc( var(--probe-box-m) * 2 )', 'label' => [ 'de_DE' => 'L', 'en_US' => 'L' ] ],
+	'probe-box.k' => [ 'token' => '--probe-box-k', 'kind' => 'space', 'default' => 'calc( var(--probe-box-l) + 1px )', 'label' => [ 'de_DE' => 'K', 'en_US' => 'K' ] ],
+	'probe-box.j' => [ 'token' => '--probe-box-j', 'kind' => 'space', 'default' => 'calc( var(--probe-box-d) + var(--probe-box-m) )', 'label' => [ 'de_DE' => 'J', 'en_US' => 'J' ] ],
+	'probe-side.n' => [ 'token' => '--probe-side-n', 'kind' => 'space', 'default' => 'calc( var(--probe-box-m) + 1px )', 'label' => [ 'de_DE' => 'N', 'en_US' => 'N' ] ],
+	'probe-box.d' => [ 'token' => '--probe-box-d', 'kind' => 'space', 'default' => 'var(--probe-box-gap)', 'label' => [ 'de_DE' => 'D', 'en_US' => 'D' ] ],
+];
+$chained = static function( array $theme ) use ( &$chain, $base, $json, $lookRule ): string {
+
+	$files = $base;
+	$files['parts/probe/part.json'] = $json( [ 'contract' => 'probe@^1.0', 'tokens' => $theme, 'looks' => [ 'probe-box' => [ 'chain' => [ 'label' => 'Chain', 'tokens' => [ 'probe-box.m' => '2rem' ] ] ] ] ] );
+
+	return $lookRule( Compiler::compile( $chain, $files )['css'], 'probe-box', 'chain' );
+};
+check( 'a token that reads a token that reads the one of the look is repeated as well, whatever the order of their keys, and one that reads none of them is not',
+	$chained( [] ) === ".probe-box--look-chain {\n\t--probe-box-m: calc( 2rem * var(--brand-scale-space) );\n\t--probe-box-j: calc( var(--probe-box-d) + var(--probe-box-m) );\n\t--probe-box-k: calc( var(--probe-box-l) + 1px );\n\t--probe-box-l: calc( var(--probe-box-m) * 2 );\n\t--probe-side-n: calc( var(--probe-box-m) + 1px );\n}" );
+check( 'the theme sets the token in the middle as a length: it reads none of the look, and the one behind it reads only that - neither is repeated; as a share, both are',
+	$chained( [ 'probe-box.l' => '3rem' ] ) === ".probe-box--look-chain {\n\t--probe-box-m: calc( 2rem * var(--brand-scale-space) );\n\t--probe-box-j: calc( var(--probe-box-d) + var(--probe-box-m) );\n\t--probe-side-n: calc( var(--probe-box-m) + 1px );\n}"
+	&& $chained( [ 'probe-box.l' => '120%' ] ) === ".probe-box--look-chain {\n\t--probe-box-m: calc( 2rem * var(--brand-scale-space) );\n\t--probe-box-j: calc( var(--probe-box-d) + var(--probe-box-m) );\n\t--probe-box-k: calc( var(--probe-box-l) + 1px );\n\t--probe-box-l: calc( ( calc( var(--probe-box-m) * 2 ) ) * 1.2 );\n\t--probe-side-n: calc( var(--probe-box-m) + 1px );\n}" );
+
+// The draft of the workbench is the same compile
+$draft = Theme::draft( $appData, $mine );
+check( 'the draft that the preview draws carries the values of a look as the build does', Compiler::isOwn( $draft ) === true && str_contains( $draft, ".probe-box--look-calm {\n\t--probe-box-ink: var(--brand-accent);\n}" ) === true );
+
+themeRemove( $current );
+themeCopy( $kept, $current );
+themeRemove( $kept );
+
 // A token of the page that the kernel does not list and a value its kind refuses are passed over and named, as the tokens of a group are: the folder is a theme and the tokens that are good stand
 $files = $base;
 $files['parts/page/part.json'] = $json( [ 'contract' => 'kernel@^2.0', 'tokens' => [ 'nope' => '1rem', 'radius' => '120%', 'weight-title' => '1000' ] ] );

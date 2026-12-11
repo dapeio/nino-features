@@ -183,6 +183,37 @@ check( 'the first request of the workbench built: the stylesheet with its head, 
 	&& $report['stamp'] === Theme::stamp( $appData ) && $report['problem'] === null && $report['resting'] === [] && $report['dropped'] === [] && $report['absent'] === [] && $report['skipped'] === [] && $report['foreign'] === false && $report['brand'] === null );
 
 $css = (string) file_get_contents( $private. '/assets/theme.css' );
+// The stylesheet of a theme with no token in a look is the css of its files and nothing more: the body is made here from the files of the delivery alone - the css
+// of each part, then the css of each look under its mark, by group, component and look, then the theme.css - so that it follows any change of the theme Nino
+$sections = [ 'part' => [], 'look' => [] ];
+
+foreach( $shipped as $path => $bytes )
+	if( trim( $bytes ) === '' )
+		continue;
+	else if( preg_match( '#^parts/([a-z0-9-]+)/part\.css$#', $path, $found ) === 1 )
+		$sections['part'][$found[1]] = '/* part '. $found[1]. " */\n". trim( $bytes );
+	else if( preg_match( '#^parts/([a-z0-9-]+)/looks/([a-z0-9-]+)\.([a-z0-9-]+)\.css$#', $path, $found ) === 1 )
+		$sections['look'][$found[1]][$found[2]][$found[3]] = '/* look '. $found[2]. '.'. $found[3]. " */\n". trim( $bytes );
+
+ksort( $sections['part'], SORT_STRING );
+ksort( $sections['look'], SORT_STRING );
+$body = array_values( $sections['part'] );
+
+foreach( $sections['look'] as $components ) {
+
+	ksort( $components, SORT_STRING );
+
+	foreach( $components as $looks ) {
+		ksort( $looks, SORT_STRING );
+		array_push( $body, ...array_values( $looks ) );
+	}
+}
+
+if( trim( $shipped['theme.css'] ?? '' ) !== '' )
+	$body[] = "/* theme.css */\n". trim( $shipped['theme.css'] );
+
+check( 'the stylesheet of the theme Nino, which sets no token, is the css of its files and no byte more: below the head, the css of each part and each look under its mark, in their order',
+	\Nino\Modules\Theme\Compiler::isOwn( $css ) === true && substr( $css, strpos( $css, "\n" ) + 1 ) === implode( "\n\n", $body ). "\n" );
 check( 'the stylesheet has the css of the three looks, the part of the header and the rule below the title in the name the section has it, and no token of a value',
 	str_contains( $css, '.header-wrap--look-bar' ) === true && str_contains( $css, '/* look footer-wrap.dark */' ) === true && str_contains( $css, '.section-wrap--look-band' ) === true && str_contains( $css, '.header-logo' ) === true
 	&& str_contains( $css, 'var(--section-title-rule)' ) === true && str_contains( $css, 'x-rule' ) === false && str_contains( $css, ':root' ) === false && str_contains( $css, '--variant' ) === false );
