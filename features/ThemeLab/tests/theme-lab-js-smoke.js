@@ -3888,9 +3888,9 @@ const poolWorld = function( data ) {
 	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
 	check( 'the source and the shape the hand chose are kept for the next time: the stock, in the small tiles', select('theme-lab-pool-source').value === 'own|stock' && findAll( poolIn( w ), function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles--4') !== -1 } ).length === 1 );
 
-	w.h.router.set( 'theme-lab', [ 'components' ] );
+	w.h.router.set( 'theme-lab', [ 'css' ] );
 	w.h.admin['theme-lab'].showCurrent();
-	check( 'another area closes the window and hides Import: it is a button of Blocks', lightbox( w ) === undefined && idOf( w, 'theme-lab-bar-import' ).hidden === true );
+	check( 'another area - one that has no pool - closes the window and hides Import', lightbox( w ) === undefined && idOf( w, 'theme-lab-bar-import' ).hidden === true );
 	w.h.router.set( 'theme-lab', [ 'blocks' ] );
 	w.h.admin['theme-lab'].showCurrent();
 	check( '...and it is shown with Blocks', idOf( w, 'theme-lab-bar-import' ).hidden === false );
@@ -4835,6 +4835,485 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	frame.contentDocument = { body : { textContent : JSON.stringify( { error : 'x', code : 'theme-lab_pool_large', params : [ 200, 1000, 16 ] } ) } };
 	fire( frame, 'load' );
 	check( 'the refusal of the server loads into the frame and is said in the words of the download', told.length === 1 && told[0] !== '' );
+}
+
+// --- N3. The look pool: the second pool, a window over the area Components --------------------------------------------------------
+
+// The answer of the one request that reads the look pool: a look of a component of the theme, an own one the theme has, one it has not, one the pool refuses and one whose feature is off
+const LOOKPOOL = function() {
+
+	const entry = function( key, group, component, label, look, extra ) {
+		return Object.assign( { key : key, group : group, component : component, componentLabel : label, look : look, labels : { en_US : look.charAt(0).toUpperCase()+ look.slice(1) }, own : false, covers : false, off : false, reason : '', has : false }, extra ?? {} );
+	};
+
+	return { more : 0, entries : [
+		entry( 'section-col-frame', 'section', 'section-col', 'Column', 'frame' ),
+		entry( 'button-ghost', 'button', 'button', 'Button', 'ghost', { own : true, has : true } ),
+		entry( 'button-soft', 'button', 'button', 'Button', 'soft' ),
+		entry( 'button-twice', 'button', 'button', 'Button', 'twice', { own : true, reason : 'the entry has more than one look' } ),
+		entry( 'form-line', 'form', 'form', 'Form', 'line', { off : true } ),
+	] };
+};
+// The lab with a second group: the components the project has are the groups of its looks
+const COMPONENTS = function() {
+
+	const data = STYLES();
+
+	data.looks.push( { group : 'button', label : 'Button', contract : 'basis@^1.0', part : '', components : [ { component : 'button', label : 'Button', standard : 'regular', grounds : [], schema : [ { look : 'regular', label : '' } ], own : [] } ] } );
+
+	return data;
+};
+const LOOKS_TAKEN = function( key, extra ) {
+	return Object.assign( { stamp : 'stamp-2', taken : { entry : key, group : 'button', component : 'button', look : key.replace( 'button-', '' ), source : { name : 'Look pool', version : '1.0.0' } } }, extra ?? {} );
+};
+
+const looksLightbox = function( w ) { return w.h.dialogs.filter( function( one ) { return one.open === true && String( one.className ).split(' ').indexOf('theme-lab-looks-lightbox') !== -1 } ).pop() };
+const looksTile = function( w, key ) { return looksLightbox( w ) === undefined ? undefined : findAll( looksLightbox( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow === key } )[0] };
+const looksIn = function( w ) { return looksLightbox( w ) === undefined ? undefined : findAll( looksLightbox( w ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-area') !== -1 } )[0] };
+const closeOf = function( w ) { return findAll( looksLightbox( w ) ?? lightbox( w ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === w.h.Nino.content.getText('/_admin/common/label/close') } )[0] };
+const lookButton = function( tile, key ) { return findAll( tile, function( n ) { return n.tagName === 'BUTTON' && String( n.id ).indexOf( 'theme-lab-looks-'+ key+ '-' ) === 0 } )[0] };
+const idsOf = function( root ) { return findAll( root, function( n ) { return n.id !== undefined && n.id !== '' } ).map( function( n ) { return n.id } ) };
+
+// The lab at the area Components - or the view of a component - and the window of the looks opened with its one request answered
+const looksWorld = function( parts, data, open = true, pool = null ) {
+
+	const w = world();
+	const looked = [];
+
+	observe( w, looked );
+	w.looked = looked;
+	w.open( data ?? COMPONENTS(), parts ?? [ 'components' ] );
+
+	if( open === true ) {
+		fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
+		w.reply( 'theme-lab/lookpool-list', 200, copy( pool ?? LOOKPOOL() ) );
+	}
+
+	w.requests.length = 0;
+
+	return w;
+};
+const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n ) { return n.id === id } )[0] };
+
+{
+	// Import in the bar of the area Components: shown over the list and in the view of a component, opening the window of the looks; in Blocks it opens the block pool; in any other area it is not there
+	const w = world();
+
+	observe( w, [] );
+	w.open( COMPONENTS(), [ 'components' ] );
+
+	const button = idOf( w, 'theme-lab-bar-import' );
+
+	check( 'the bar has Import over the list of the components: shown, named Import, before Save', button !== undefined && button.hidden === false && button.textContent.trim() === T('blocks/import') );
+	w.requests.length = 0;
+	button.focus();
+	fire( button, 'click' );
+
+	const box = looksLightbox( w );
+
+	check( 'a press on it opens the window of the looks - titled Import looks, a dialog that fills the screen - and asks for the entries of the look pool with nothing in the request',
+		box !== undefined && String( box.className ).indexOf('nino-admin-dialog--full') !== -1 && text( box ).indexOf( T('lookpool/title') ) !== -1 && w.requests.length === 1 && w.requests[0].action === 'theme-lab/lookpool-list' && JSON.stringify( w.requests[0].payload ) === '{}' );
+	check( '...and no block is asked for: the window is the one of the looks', none( w, 'theme-lab/pool-list' ) );
+	w.reply( 'theme-lab/lookpool-list', 200, copy( LOOKPOOL() ) );
+	check( '...the tiles are in the window and not in the lab behind it', looksTile( w, 'button-soft' ) !== undefined && findAll( w.mount, function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ).length === 0 );
+
+	fire( closeOf( w ), 'click' );
+	check( 'Close closes the window and gives the focus back to Import, and nothing was imported: the lab is not read anew', looksLightbox( w ) === undefined && w.h.doc.activeElement === button && none( w, 'theme-lab/list' ) );
+
+	// The view of a component has Import as well
+	const view = world();
+
+	observe( view, [] );
+	view.open( COMPONENTS(), [ 'components', 'section', 'looks' ] );
+	check( 'the view of a component has Import too', idOf( view, 'theme-lab-bar-import' ).hidden === false );
+
+	// Blocks keeps its own pool
+	const blocks = world();
+
+	observe( blocks, [] );
+	blocks.open( BLOCKS(), [ 'blocks' ] );
+	blocks.requests.length = 0;
+	fire( idOf( blocks, 'theme-lab-bar-import' ), 'click' );
+	check( 'in the area Blocks the same button opens the block pool and not the look pool', blocks.requests.length === 1 && blocks.requests[0].action === 'theme-lab/pool-list' && looksLightbox( blocks ) === undefined && lightbox( blocks ) !== undefined );
+
+	// The areas that have no pool do not have the button
+	const other = world();
+
+	other.open( COMPONENTS(), [ 'css' ] );
+	check( 'the other areas hide it', idOf( other, 'theme-lab-bar-import' ).hidden === true );
+}
+
+{
+	// Leaving: Escape closes the window and gives the focus back to Import; so does the step back of the browser; another area closes it and hides Import
+	const w = looksWorld( [ 'components' ] );
+	const button = idOf( w, 'theme-lab-bar-import' );
+
+	button.focus();
+	fire( looksLightbox( w ), 'keydown', { key : 'Escape' } );
+	check( 'Escape closes the window of the looks and the focus is on Import', looksLightbox( w ) === undefined && w.h.doc.activeElement === button );
+
+	fire( button, 'click' );
+	w.h.hashchange();
+	check( 'a step of the history - the browser\'s Back - closes it', looksLightbox( w ) === undefined );
+
+	fire( button, 'click' );
+	check( 'it is read at the next opening only when what it read is old: the list is there at once', looksTile( w, 'button-soft' ) !== undefined );
+	w.h.router.set( 'theme-lab', [ 'css' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'another area closes the window and hides Import', looksLightbox( w ) === undefined && button.hidden === true );
+	w.h.router.set( 'theme-lab', [ 'components' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( '...and Components shows it', button.hidden === false );
+}
+
+{
+	// The choice over the tiles is the component: the groups the project has - and the ones the pool has looks of - with how many, in front of them All; there is no choice of a source
+	const w = looksWorld( [ 'components' ] );
+	const category = lookSelect( w, 'theme-lab-looks-category' );
+	const options = findAll( category, function( n ) { return n.tagName === 'OPTION' } );
+	const f = w.h.ui.format;
+
+	check( 'the choice is named Component, and has All and then the components the project has - Section and Button, not Form, which the register has no group of - each with its count',
+		category !== undefined && text( looksIn( w ) ).indexOf( T('lookpool/category') ) !== -1 && options.map( function( o ) { return o.textContent } ).join('|') === [ f( T('lookpool/category/all'), 5 ), f( T('lookpool/category/choice'), 'Section', 1 ), f( T('lookpool/category/choice'), 'Button', 3 ) ].join('|') && category.value === '' );
+	check( '...there is no choice of a source, and the table of the first window is not drawn twice', lookSelect( w, 'theme-lab-looks-source' ) === undefined && lookSelect( w, 'theme-lab-pool-source' ) === undefined );
+	check( 'every look is a tile, the one whose feature is off too', [ 'section-col-frame', 'button-ghost', 'button-soft', 'button-twice', 'form-line' ].every( function( key ) { return looksTile( w, key ) !== undefined } ) );
+
+	category.value = 'button';
+	fire( category, 'change' );
+	w.rest();
+	check( 'a component chosen shows its looks alone', looksTile( w, 'button-soft' ) !== undefined && looksTile( w, 'section-col-frame' ) === undefined && looksTile( w, 'form-line' ) === undefined );
+
+	fire( closeOf( w ), 'click' );
+	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
+	check( 'the choice of the hand is kept for the next opening over the list', lookSelect( w, 'theme-lab-looks-category' ).value === 'button' );
+}
+
+{
+	// Opened over the view of a component, its component is chosen - whatever the hand chose before
+	const w = looksWorld( [ 'components', 'section', 'tokens' ] );
+
+	check( 'the component of the view is the one that is chosen: its looks are the tiles', lookSelect( w, 'theme-lab-looks-category' ).value === 'section' && looksTile( w, 'section-col-frame' ) !== undefined && looksTile( w, 'button-soft' ) === undefined );
+
+	const list = looksWorld( [ 'components' ] );
+
+	check( 'over the list nothing is chosen', lookSelect( list, 'theme-lab-looks-category' ).value === '' && looksTile( list, 'button-soft' ) !== undefined && looksTile( list, 'section-col-frame' ) !== undefined );
+
+	// A component the pool has no look of is a choice with 0 and the window says that it is empty
+	const bare = world();
+
+	observe( bare, [] );
+	bare.open( COMPONENTS(), [ 'components', 'button', 'tokens' ] );
+	fire( idOf( bare, 'theme-lab-bar-import' ), 'click' );
+
+	const none_ = LOOKPOOL();
+
+	none_.entries = none_.entries.filter( function( one ) { return one.group !== 'button' } );
+	bare.reply( 'theme-lab/lookpool-list', 200, none_ );
+	check( 'the component of the view is the choice even where the pool has no look of it: it says 0', lookSelect( bare, 'theme-lab-looks-category' ).value === 'button' && findAll( lookSelect( bare, 'theme-lab-looks-category' ), function( n ) { return n.tagName === 'OPTION' && n.value === 'button' } )[0].textContent === bare.h.ui.format( T('lookpool/category/choice'), 'Button', 0 ) );
+
+	// The pool has looks, the component has none: the window says that, and not that the pool is empty
+	check( 'a component with no look in a pool that has looks says so - and not that the pool is empty', text( looksIn( bare ) ).indexOf( T('lookpool/none') ) !== -1 && text( looksIn( bare ) ).indexOf( T('lookpool/empty') ) === -1 );
+
+	// The component of a view is chosen for that opening alone: over the list the window has All chosen
+	fire( closeOf( bare ), 'click' );
+	bare.h.router.set( 'theme-lab', [ 'components' ] );
+	bare.h.admin['theme-lab'].showCurrent();
+	fire( idOf( bare, 'theme-lab-bar-import' ), 'click' );
+	check( 'over the list after a view the window has All chosen and shows the looks of the pool', lookSelect( bare, 'theme-lab-looks-category' ).value === '' && looksTile( bare, 'section-col-frame' ) !== undefined && looksTile( bare, 'button-ghost' ) === undefined );
+
+	// A component the hand chose in the window stays, whatever the opening was
+	const hand = looksWorld( [ 'components', 'section', 'tokens' ] );
+	const pick = lookSelect( hand, 'theme-lab-looks-category' );
+
+	pick.value = 'button';
+	fire( pick, 'change' );
+	hand.rest();
+	fire( closeOf( hand ), 'click' );
+	hand.h.router.set( 'theme-lab', [ 'components' ] );
+	hand.h.admin['theme-lab'].showCurrent();
+	fire( idOf( hand, 'theme-lab-bar-import' ), 'click' );
+	check( 'a component the hand chose in a window opened over a view is kept for the next opening', lookSelect( hand, 'theme-lab-looks-category' ).value === 'button' );
+
+	// A pool that holds nothing says that it is empty
+	const empty = looksWorld( [ 'components' ], null, true, Object.assign( LOOKPOOL(), { entries : [] } ) );
+
+	check( 'a pool that holds no look says that it is empty', text( looksIn( empty ) ).indexOf( T('lookpool/empty') ) !== -1 && text( looksIn( empty ) ).indexOf( T('lookpool/none') ) === -1 );
+}
+
+{
+	// Two windows one after the other: no id is in both - the ids of each have the prefix of its pool - and none is twice in one. The shapes: the small tiles are the first of the looks, the large ones of the blocks
+	const w = poolWorld();
+	// The ids of the kernel's own parts (a dialog's title) are the kernel's to keep apart: the ids of the lab are the ones in question
+	const labOnly = function( ids ) { return ids.filter( function( id ) { return id.indexOf('theme-lab-') === 0 } ) };
+	const blocks = labOnly( idsOf( lightbox( w ) ) );
+
+	check( 'the block pool starts in the large tiles', w.h.admin['theme-lab'].pool.state.view === '3' && findAll( poolIn( w ), function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles--3') !== -1 } ).length === 1 );
+	fire( closeOf( w ), 'click' );
+	w.h.router.set( 'theme-lab', [ 'components' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
+	w.reply( 'theme-lab/lookpool-list', 200, copy( LOOKPOOL() ) );
+
+	const looks = labOnly( idsOf( looksLightbox( w ) ) );
+
+	check( 'the ids of the two windows are told apart: not one is in both, and the ones of each have the prefix of its pool', blocks.length > 0 && looks.length > 0 && looks.every( function( id ) { return blocks.indexOf( id ) === -1 } )
+		&& looks.every( function( id ) { return id.indexOf('theme-lab-looks-') === 0 } ) && blocks.every( function( id ) { return id.indexOf('theme-lab-pool-') === 0 } ) );
+	check( '...no id is in a window twice', new Set( blocks ).size === blocks.length && new Set( looks ).size === looks.length );
+	check( 'the look pool starts in the small tiles: four to a row, the bar over the picture', w.h.admin['theme-lab'].lookpool.state.view === '4' && findAll( looksIn( w ), function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles--4') !== -1 } ).length === 1
+		&& findAll( looksTile( w, 'button-soft' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 && n.parentNode !== null && String( n.parentNode.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } ).length === 1 );
+}
+
+{
+	// The tile: the picture, the component and the look, the mark Own, Import, Duplicate and - on an own look alone - Delete; a look the theme has says so; a look that is refused or whose feature is off has no picture and no button to import by
+	const w = looksWorld( [ 'components' ] );
+	const f = w.h.ui.format;
+	const soft = looksTile( w, 'button-soft' );
+	const ghost = looksTile( w, 'button-ghost' );
+	const twice = looksTile( w, 'button-twice' );
+	const off = looksTile( w, 'form-line' );
+	const badge = function( tile ) { return findAll( tile, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-badge') !== -1 } ).map( function( n ) { return n.textContent } ).join() };
+	const picture = function( tile ) { return findAll( tile, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
+
+	check( 'a tile says the component and the look, "Button · Soft", and it has the mark Own only on a look of the own pool', text( soft ).indexOf( f( T('pool/tile/title'), 'Button', 'Soft' ) ) !== -1 && badge( soft ) === '' && badge( ghost ) === T('pool/own') );
+	check( 'a look the theme has not has Import, one it has says so under its name: Already in the theme', takeIn( soft ) !== undefined && text( soft ).indexOf( T('pool/take/looks/state/have') ) === -1 && takeIn( ghost ) !== undefined && text( ghost ).indexOf( T('pool/take/looks/state/have') ) !== -1 );
+	check( 'Import is named with the component and the look', takeIn( soft ).getAttribute('aria-label') === f( T('lookpool/take/of'), 'Button · Soft' ) );
+	check( 'every tile has Duplicate, and Delete is on a look of the own pool alone: not on a delivered one', lookButton( soft, 'duplicate' ) !== undefined && lookButton( ghost, 'duplicate' ) !== undefined && lookButton( soft, 'remove' ) === undefined && lookButton( ghost, 'remove' ) !== undefined && lookButton( looksTile( w, 'section-col-frame' ), 'remove' ) === undefined );
+	check( 'a look the pool refuses has no picture and no Import: it says why', takeIn( twice ) === undefined && text( picture( twice ) ).indexOf( f( T('lookpool/state/refused'), 'the entry has more than one look' ) ) !== -1 && twice.className.indexOf('theme-lab-pool-tile--off') !== -1 );
+	check( 'a look whose feature is off has no picture and no Import: it says that the feature is off', takeIn( off ) === undefined && text( picture( off ) ).indexOf( T('lookpool/state/off') ) !== -1 );
+	check( 'the window has the file of the pool: Download pool', findAll( looksLightbox( w ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('pool/download') } ).length === 1 );
+}
+
+{
+	// The picture of a tile: asked for when it is on screen, with the key of the entry and the token it has - never a path -; a tile that says that it has no demo or no room still has Import, one that says its feature is off has none
+	const w = looksWorld( [ 'components' ] );
+	const pictureOf = function( key ) { return findAll( looksTile( w, key ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
+
+	w.see( [ pictureOf( 'button-soft' ), pictureOf( 'section-col-frame' ), pictureOf( 'button-ghost' ) ] );
+	check( 'a tile seen asks for its picture with the entry and no token; nothing else is in the request', w.requests.length === 3 && w.requests.every( function( r ) { return r.action === 'theme-lab/lookpool-tile' && r.payload.token === '' && Object.keys( r.payload ).sort().join() === 'entry,token' } )
+		&& w.requests.map( function( r ) { return r.payload.entry } ).sort().join() === 'button-ghost,button-soft,section-col-frame' );
+
+	w.reply( 'theme-lab/lookpool-tile', 200, { state : 'ok', token : 'tok-a', query : 'nino-preview=tok-a', ttl : 900, address : '/' } );
+	w.reply( 'theme-lab/lookpool-tile', 200, { state : 'demo' } );
+	w.reply( 'theme-lab/lookpool-tile', 200, { state : 'limit' } );
+
+	const frames = function( key ) { return findAll( pictureOf( key ), function( n ) { return n.tagName === 'IFRAME' } ) };
+
+	check( 'an answer with a draft is a frame in the picture', frames( 'button-ghost' ).length + frames( 'button-soft' ).length + frames( 'section-col-frame' ).length === 1 );
+
+	const demo = [ 'button-ghost', 'button-soft', 'section-col-frame' ].filter( function( key ) { return text( pictureOf( key ) ).indexOf( T('lookpool/state/demo') ) !== -1 } );
+	const limit = [ 'button-ghost', 'button-soft', 'section-col-frame' ].filter( function( key ) { return text( pictureOf( key ) ).indexOf( T('lookpool/state/limit') ) !== -1 } );
+
+	check( 'one tile says that it has no demo, one that the theme has no room - in its picture - and both have Import', demo.length === 1 && limit.length === 1 && takeIn( looksTile( w, demo[0] ) ) !== undefined && takeIn( looksTile( w, limit[0] ) ) !== undefined );
+
+	// A feature that is off, said by the tile: no picture and no Import
+	const off = looksWorld( [ 'components' ] );
+	const target = findAll( looksTile( off, 'section-col-frame' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0];
+
+	off.see( [ target ] );
+	off.reply( 'theme-lab/lookpool-tile', 200, { state : 'off' } );
+	check( 'a tile that says its feature is off loses Import and says it in its picture', takeIn( looksTile( off, 'section-col-frame' ) ) === undefined && text( target ).indexOf( T('lookpool/state/off') ) !== -1 );
+	check( '...and keeps its bar, which stands in the picture in the small tiles: the name and Duplicate are still there', lookButton( looksTile( off, 'section-col-frame' ), 'duplicate' ) !== undefined && text( looksTile( off, 'section-col-frame' ) ).indexOf( 'Column · Frame' ) !== -1 );
+
+	// The same in the block pool, in its small tiles
+	const blocks = poolWorld();
+	const shapes = findAll( poolIn( blocks ), function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } );
+
+	fire( shapes[1], 'click' );
+	blocks.see( [ findAll( tileOf( blocks, 'own|stock', 'hero-a' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] ] );
+	blocks.reply( 'theme-lab/pool-tile', 200, { state : 'off' } );
+	check( 'a block that says its feature is off in the small tiles keeps its bar too: the name and Duplicate', findAll( tileOf( blocks, 'own|stock', 'hero-a' ), function( n ) { return n.tagName === 'BUTTON' && String( n.id ).indexOf('theme-lab-pool-duplicate-') === 0 } ).length === 1
+		&& takeIn( tileOf( blocks, 'own|stock', 'hero-a' ) ) === undefined && text( tileOf( blocks, 'own|stock', 'hero-a' ) ).indexOf( 'Hero A' ) !== -1 );
+}
+
+{
+	// Import of a look the theme has not: no question, one request - the entry, the stamp the screen read and how = nothing -, the window stays open, the tile says Imported, the next import goes on the stamp of the answer, and the lab is read anew when the window is closed
+	const w = looksWorld( [ 'components' ] );
+	const f = w.h.ui.format;
+	const told = [];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	fire( takeIn( looksTile( w, 'button-soft' ) ), 'click' );
+
+	check( 'Import asks nothing of a look the theme has not: the one request is the entry on the stamp, with no way of replacing', w.dialog() === looksLightbox( w ) && w.requests.length === 1 && w.requests[0].action === 'theme-lab/lookpool-take' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { stamp : 'stamp-1', entry : 'button-soft', how : '' } ) );
+	w.reply( 'theme-lab/lookpool-take', 200, LOOKS_TAKEN( 'button-soft' ) );
+
+	const imported = findAll( looksTile( w, 'button-soft' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-imported') !== -1 } )[0];
+
+	check( 'the tile says Imported in place of the button, the window says it in its line and stays open, and the lab is not read anew yet', imported !== undefined && imported.textContent === T('pool/imported') && takeIn( looksTile( w, 'button-soft' ) ) === undefined
+		&& looksLightbox( w ) !== undefined && text( looksIn( w ) ).indexOf( f( T('lookpool/taken'), 'Soft', 'Button' ) ) !== -1 && none( w, 'theme-lab/list' ) );
+
+	fire( takeIn( looksTile( w, 'section-col-frame' ) ), 'click' );
+	check( 'the next import goes on the stamp the answer gave', w.requests.length === 1 && w.requests[0].payload.stamp === 'stamp-2' && w.requests[0].payload.entry === 'section-col-frame' );
+	w.reply( 'theme-lab/lookpool-take', 409, { error : 'x', code : 'theme-lab_pool_look_limit', params : [ 'frame', 'section-col', 8 ], field : 'entry' } );
+	check( 'a refusal is said with the sentence of the server - no room - and the tile keeps Import', text( looksIn( w ) ).indexOf( f( own.en['/_admin/error/theme-lab_pool_look_limit'], 'frame', 'section-col', 8 ) ) !== -1 && takeIn( looksTile( w, 'section-col-frame' ) ) !== undefined );
+
+	fire( closeOf( w ), 'click' );
+	check( 'closing the window reads the lab anew, because something was imported', w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+	w.reply( 'theme-lab/list', 200, COMPONENTS() );
+	check( 'and the focus is on Import, which the lab that is drawn anew has', w.h.doc.activeElement !== null && w.h.doc.activeElement.id === 'theme-lab-bar-import' );
+}
+
+{
+	// Import of a look the theme has: the question first - with the weight destructive - and the request goes with how = replace; Cancel sends nothing; a look the list did not say the theme has is asked about on the answer of the server
+	const w = looksWorld( [ 'components' ] );
+	const f = w.h.ui.format;
+	const levels = [];
+	const policy = w.h.admin.mode.policy;
+
+	w.h.admin.mode.policy = function( level ) { levels.push( level ); return policy( level ) };
+	fire( takeIn( looksTile( w, 'button-ghost' ) ), 'click' );
+
+	const dialog = w.dialog();
+
+	check( 'Import of a look the theme has asks first, nothing is sent: the title and the question name the look and the component, and the answer that goes on is Import', dialog !== looksLightbox( w ) && w.requests.length === 0 && text( dialog ).indexOf( T('lookpool/take/replace/title') ) !== -1
+		&& text( dialog ).indexOf( f( T('lookpool/take/replace'), 'Ghost', 'Button' ) ) !== -1 && findAll( dialog, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('pool/take') } ).length === 1 && levels.every( function( level ) { return level === 'destructive' } ) && levels.length > 0 );
+	w.press( Nino_cancel( w ) );
+	check( 'Cancel sends nothing and leaves the window open', w.requests.length === 0 && w.dialog() === looksLightbox( w ) );
+	fire( takeIn( looksTile( w, 'button-ghost' ) ), 'click' );
+	w.press( T('pool/take') );
+	check( 'Import sends how = replace on the stamp', w.requests.length === 1 && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { stamp : 'stamp-1', entry : 'button-ghost', how : 'replace' } ) );
+	w.reply( 'theme-lab/lookpool-take', 200, LOOKS_TAKEN( 'button-ghost' ) );
+	check( 'the tile says Imported, and the line that says the theme has the look is gone', findAll( looksTile( w, 'button-ghost' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-imported') !== -1 } ).length === 1 && text( looksTile( w, 'button-ghost' ) ).indexOf( T('pool/take/looks/state/have') ) === -1 );
+
+	// The list is older than the theme: the server says that the theme has the look
+	fire( takeIn( looksTile( w, 'button-soft' ) ), 'click' );
+	check( 'a look the list does not say the theme has is sent at once', w.requests.length === 1 && w.requests[0].payload.how === '' );
+	w.reply( 'theme-lab/lookpool-take', 409, { error : 'x', code : 'theme-lab_taken', params : [ 'soft' ], field : 'entry' } );
+	check( 'theme-lab_taken from the server asks the same question, and nothing more is sent', w.dialog() !== looksLightbox( w ) && w.requests.length === 0 && text( w.dialog() ).indexOf( f( T('lookpool/take/replace'), 'Soft', 'Button' ) ) !== -1 );
+	w.press( T('pool/take') );
+	check( '...and Import sends the same entry with how = replace', w.requests.length === 1 && w.requests[0].payload.entry === 'button-soft' && w.requests[0].payload.how === 'replace' );
+}
+
+{
+	// A draft that stands makes the import wait; a theme that moved closes the window and reads the lab anew
+	const w = looksWorld( [ 'components' ] );
+
+	w.h.admin['theme-lab'].model.change( 'css/site.css', 'body{}' );
+	fire( takeIn( looksTile( w, 'button-soft' ) ), 'click' );
+	check( 'where a draft stands Import asks for nothing and says that the draft is to be saved or discarded', w.requests.length === 0 && text( looksIn( w ) ).indexOf( T('lookpool/wait') ) !== -1 );
+
+	const moved = looksWorld( [ 'components' ] );
+
+	fire( takeIn( looksTile( moved, 'button-soft' ) ), 'click' );
+	moved.reply( 'theme-lab/lookpool-take', 409, { error : 'x', code : 'theme-lab_changed' } );
+	check( 'a theme that was changed meanwhile closes the window and reads the lab anew', looksLightbox( moved ) === undefined && moved.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+}
+
+{
+	// Duplicate: a dialog with the word and the label in each language of the look, the request is the entry, the word and the labels; a refusal of the word is said at the word; the answer is said and the pool is read anew
+	const w = looksWorld( [ 'components' ] );
+	const f = w.h.ui.format;
+	const told = [];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	fire( lookButton( looksTile( w, 'button-soft' ), 'duplicate' ), 'click' );
+
+	const dialog = w.dialog();
+	const inputs = findAll( dialog, function( n ) { return n.tagName === 'INPUT' && n.type !== 'checkbox' } );
+
+	check( 'Duplicate opens a dialog on the window: the title, the question with the look, a field for the word - empty - and one for the label with the label of the look', dialog !== looksLightbox( w ) && text( dialog ).indexOf( T('lookpool/duplicate/title') ) !== -1
+		&& text( dialog ).indexOf( f( T('lookpool/duplicate/message'), 'Button · Soft' ) ) !== -1 && inputs.length === 2 && inputs[0].value === '' && inputs[1].value === 'Soft' && w.requests.length === 0 );
+	typeInto( inputs[0], 'solid' );
+	w.press( T('lookpool/duplicate/submit') );
+	check( 'the request has the entry, the word and the labels - and no path', w.requests.length === 1 && w.requests[0].action === 'theme-lab/lookpool-duplicate' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { entry : 'button-soft', word : 'solid', names : { en_US : 'Soft' } } ) );
+	w.reply( 'theme-lab/lookpool-duplicate', 409, { error : 'x', code : 'theme-lab_pool_look_schema', params : [ 'button', 'solid' ], field : 'word' } );
+	check( 'a refusal is said in the dialog, which stays', w.dialog() === dialog && text( dialog ).indexOf( f( own.en['/_admin/error/theme-lab_pool_look_schema'], 'button', 'solid' ) ) !== -1 && told.length === 0 );
+	// A refusal that names a field puts the hand on that field: the word, or the label
+	check( 'a refusal at the word puts the focus on the field of the word', w.h.doc.activeElement === inputs[0] );
+	w.press( T('lookpool/duplicate/submit') );
+	w.reply( 'theme-lab/lookpool-duplicate', 409, { error : 'x', code : 'theme-lab_pool_look_schema', params : [ 'button', 'other' ], field : 'names' } );
+	check( 'a refusal at the labels puts the focus on the field of the labels, and the dialog stays', w.dialog() === dialog && w.h.doc.activeElement === inputs[1] );
+	w.press( T('lookpool/duplicate/submit') );
+	w.reply( 'theme-lab/lookpool-duplicate', 200, { key : 'button-soft-2', from : 'button-soft' } );
+	check( 'the answer closes the dialog and says the key of the copy; the window stays and reads the pool anew', w.dialog() === looksLightbox( w ) && text( looksIn( w ) ).indexOf( f( T('lookpool/duplicated'), 'button-soft', 'button-soft-2' ) ) !== -1 && w.requests.some( function( r ) { return r.action === 'theme-lab/lookpool-list' } ) );
+}
+
+{
+	// Delete: a question with the weight destructive that says that there is no backup - and the delivered look that is shown once more where one covers - then the request with the entry alone
+	const data = LOOKPOOL();
+
+	data.entries[1].covers = true;
+
+	const w = looksWorld( [ 'components' ], null, true, data );
+	const f = w.h.ui.format;
+	fire( lookButton( looksTile( w, 'button-ghost' ), 'remove' ), 'click' );
+
+	const dialog = w.dialog();
+
+	check( 'Delete asks first: the title, the question with the look, the delivered look that is shown once more, and nothing is sent', dialog !== looksLightbox( w ) && w.requests.length === 0 && text( dialog ).indexOf( T('lookpool/remove/title') ) !== -1 && text( dialog ).indexOf( f( T('lookpool/remove/message'), 'Button · Ghost' ) ) !== -1 && text( dialog ).indexOf( T('lookpool/remove/covers') ) !== -1 );
+	w.press( T('lookpool/remove/yes') );
+	check( 'the request has the entry alone', w.requests.length === 1 && w.requests[0].action === 'theme-lab/lookpool-remove' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { entry : 'button-ghost' } ) );
+	w.reply( 'theme-lab/lookpool-remove', 200, { key : 'button-ghost', shown : true } );
+	check( 'the answer is said - with the delivered look that is shown once more - and the pool is read anew', text( looksIn( w ) ).indexOf( f( T('lookpool/removed/shown'), 'Button · Ghost' ) ) !== -1 && w.requests.some( function( r ) { return r.action === 'theme-lab/lookpool-list' } ) );
+}
+
+{
+	// Copy into the pool, from the tab Looks of a component: a button at a look of the theme that is no word of the schema; the request names the group, the component and the word on the stamp; a key the pool holds is asked
+	const data = STYLES();
+
+	data.looks[0].components[1].own = [ { look : 'card', label : { en_US : 'Card' }, text : 'Card', ground : '', css : '.section-col--look-card { gap: 0; }\n', source : false, colours : true } ];
+
+	const w = world();
+	const f = w.h.ui.format;
+	const told = [];
+
+	w.open( data, [ 'components', 'section', 'looks' ] );
+	w.requests.length = 0;
+	w.h.ui.say = function( words ) { told.push( words ) };
+
+	const copyOf = function( word ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-pool-section-'+ word } )[0] };
+
+	check( 'a look of the theme has the button Copy to look pool, named with the look, and a look that colours a look of the schema has none', copyOf('section-wrap-band') !== undefined && copyOf('section-wrap-band').textContent.trim() === T('looks/pool') && copyOf('section-wrap-band').getAttribute('aria-label') === f( T('looks/pool/of'), 'band' )
+		&& findAll( w.mount, function( n ) { return /^theme-lab-look-pool-/.test( n.id ) } ).length === 1 && findAll( w.mount, function( n ) { return /^theme-lab-look-edit-section-section-col-card/.test( n.id ) } ).length === 1 );
+	check( '...the looks of the schema have none: the schema\'s are the component\'s', findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-pool-section-section-wrap-regular' || n.id === 'theme-lab-look-pool-section-section-col-regular' } ).length === 0 );
+
+	copyOf('section-wrap-band').focus();
+	fire( copyOf('section-wrap-band'), 'click' );
+	check( 'a press sends the group, the component and the word on the stamp - no path, no key - and nothing is asked first', w.requests.length === 1 && w.requests[0].action === 'theme-lab/lookpool-copy' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { stamp : 'stamp-1', group : 'section', component : 'section-wrap', look : 'band', over : false } ) && w.dialog() === null );
+	w.reply( 'theme-lab/lookpool-copy', 409, { error : 'x', code : 'theme-lab_pool_look_ask', params : [ 'section-wrap-band' ], key : 'section-wrap-band', held : { own : true, labels : { en_US : 'Old band' } } } );
+	check( 'a key the pool holds is asked about: the look that is replaced is named, and nothing is written until the answer', w.dialog() !== null && text( w.dialog() ).indexOf( T('lookpool/copy/title') ) !== -1 && text( w.dialog() ).indexOf( f( T('lookpool/copy/over/own'), 'section-wrap-band', 'Old band' ) ) !== -1 && w.requests.length === 0 );
+	w.press( T('lookpool/copy/yes/over') );
+	check( 'Replace and copy sends the request a second time with over', w.requests.length === 1 && w.requests[0].payload.over === true );
+	w.reply( 'theme-lab/lookpool-copy', 200, { key : 'section-wrap-band', replaced : true } );
+	check( 'the answer is said, and the focus is on the button that was pressed', told.indexOf( f( T('lookpool/copied/over'), 'band', 'section-wrap' ) ) !== -1 && w.h.doc.activeElement === copyOf('section-wrap-band') );
+
+	fire( copyOf('section-wrap-band'), 'click' );
+	// The hand moves on while the answer is on its way: the focus comes back to the button that was pressed
+	findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n !== copyOf('section-wrap-band') } )[0].focus();
+	w.reply( 'theme-lab/lookpool-copy', 200, { key : 'section-wrap-band', replaced : false } );
+	check( 'a key the pool does not hold is copied with no question, and the focus is back on the button that was pressed', told.indexOf( f( T('lookpool/copied'), 'band', 'section-wrap' ) ) !== -1 && w.h.doc.activeElement === copyOf('section-wrap-band') );
+	// A theme that was changed meanwhile is read anew
+	w.requests.length = 0;
+	fire( copyOf('section-wrap-band'), 'click' );
+	w.reply( 'theme-lab/lookpool-copy', 409, { error : 'x', code : 'theme-lab_changed' } );
+	check( 'a theme that was changed meanwhile is read anew and no question is asked', w.dialog() === null && w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+}
+
+{
+	// The server reads the saved theme: a look that is only in the draft - or has been changed in it - is not copied, and the button says so
+	const w = world();
+	const told = [];
+
+	w.open( STYLES(), [ 'components', 'section', 'looks' ] );
+	w.h.ui.say = function( words ) { told.push( words ) };
+
+	fire( findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/create') } )[0], 'click' );
+
+	const fields = fieldsOf( w.dialog() );
+
+	typeInto( fields.inputs[0], 'ridge' );
+	typeInto( fields.inputs[1], 'Ridge' );
+	typeInto( fields.inputs[2], 'Grat' );
+	w.press( T('looks/create/submit') );
+
+	const copyOf = function( word ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-pool-section-section-wrap-'+ word } )[0] };
+
+	w.requests.length = 0;
+	check( 'a look that is only in the draft has the button too', copyOf('ridge') !== undefined && copyOf('band') !== undefined );
+	fire( copyOf('ridge'), 'click' );
+	check( 'but it copies nothing: it says that the look is not saved yet', w.requests.length === 0 && told.length === 1 && told[0] === w.h.ui.format( T('looks/pool/draft'), 'ridge' ) );
+	fire( copyOf('band'), 'click' );
+	check( 'a look that is saved is copied, with a draft elsewhere', w.requests.length === 1 && w.requests[0].action === 'theme-lab/lookpool-copy' );
 }
 
 // --- I2. the picture made of the preview -----------------------------------------------------------------------------------------

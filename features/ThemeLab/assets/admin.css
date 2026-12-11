@@ -550,6 +550,12 @@
 	flex: 0 0 auto;
 }
 
+/* The line that says the theme has the look is a sentence, not a name: a tile is narrow, so the sentence wraps and is shown whole */
+.theme-lab-looks-lightbox .theme-lab-pool-about {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
 /* The step that takes the place of the tiles: the looks of the block that was imported, with its two buttons at the foot */
 .theme-lab-pool-lightbox .theme-lab-take-step {
 	display: grid;

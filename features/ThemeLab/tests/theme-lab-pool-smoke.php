@@ -745,9 +745,12 @@ check( 'it ended without a warning', ninoWarnings() === [] );
 
 echo "\nD. The words\n";
 
-$script = (string) file_get_contents( dirname( __DIR__ ). '/assets/admin-pool.js' ). (string) file_get_contents( dirname( __DIR__ ). '/assets/admin-blocks.js' );
+$script = (string) file_get_contents( dirname( __DIR__ ). '/assets/admin-pool.js' ). (string) file_get_contents( dirname( __DIR__ ). '/assets/admin-blocks.js' ). (string) file_get_contents( dirname( __DIR__ ). '/assets/admin.js' );
 preg_match_all( "~word\\(\\s*'([a-z0-9/-]+)'~", $script, $found );
-$wanted = array_values( array_unique( array_merge( [ 'pool/view/3', 'pool/view/4', 'pool/view/table' ], array_filter( $found[1], static fn( string $key ): bool => ( str_starts_with( $key, 'pool/' ) === true || str_starts_with( $key, 'blocks/view' ) === true ) && str_ends_with( $key, '/' ) === false ) ) ) );
+// The words the descriptions of the two pools name in a table - 'lookpool/title' - and the words of the errors of a request that is asked for with the key of a sentence
+preg_match_all( "~'((?:look)?pool/[a-z0-9/-]+)'~", $script, $tabled );
+preg_match_all( "~'/_admin/theme-lab/(error/(?:look)?pool[a-z0-9/-]*)'~", $script, $errors );
+$wanted = array_values( array_unique( array_merge( [ 'pool/view/3', 'pool/view/4', 'pool/view/table' ], $errors[1], array_filter( array_merge( $found[1], $tabled[1] ), static fn( string $key ): bool => ( str_starts_with( $key, 'pool/' ) === true || str_starts_with( $key, 'lookpool/' ) === true || str_starts_with( $key, 'looks/pool' ) === true || str_starts_with( $key, 'blocks/view' ) === true ) && str_ends_with( $key, '/' ) === false ) ) ) );
 $missing = [];
 $places = [];
 
@@ -758,7 +761,7 @@ foreach( $wanted as $key )
 		else
 			$places[$key][$locale] = preg_match_all( '/%[sd]/', $sentences[$locale]['[[/_admin/theme-lab/'. $key. ']]'] );
 
-check( 'every word the script asks for about the pool and its views is a sentence of both languages', $wanted !== [] && $missing === [] );
+check( 'every word the script asks for about the pools - the block pool, the look pool - and their views is a sentence of both languages', $wanted !== [] && $missing === [] && in_array( 'lookpool/title', $wanted, true ) === true && in_array( 'error/lookpool/take', $wanted, true ) === true && in_array( 'looks/pool', $wanted, true ) === true );
 check( '...and has the same number of places in both languages', array_filter( $places, static fn( array $one ): bool => $one['en_US'] !== $one['de_DE'] ) === [] );
 check( 'the words of the dialog that took a block from a theme are gone in both languages, and the three that say what was taken are not', array_filter( [ 'en_US', 'de_DE' ], static fn( string $locale ): bool => array_intersect( array_map( static fn( string $end ): string => '[[/_admin/theme-lab/take/block'. $end. ']]', [ '', '/message', '/option', '/variants', '/variants/one', '/none', '/missing' ] ), array_keys( $sentences[$locale] ) ) !== [] ) === []
 	&& array_filter( [ 'en_US', 'de_DE' ], static fn( string $locale ): bool => isset( $sentences[$locale]['[[/_admin/theme-lab/take/block/taken]]'], $sentences[$locale]['[[/_admin/theme-lab/take/block/taken/as]]'], $sentences[$locale]['[[/_admin/theme-lab/take/block/named]]'] ) === false ) === [] );

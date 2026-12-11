@@ -10,7 +10,7 @@
  *												row opens the editor. Edit and Variants stand in the row, Details, Rename and Delete are in its menu: the button of a menu item is in the page only while it is pressed, and the dialogs it
  *												opens take it as their opener, which gives the focus back to the menu button of the row. The button Create block stands over the table.
  *
- *												Import in the bar, at its left and only where Blocks is shown, opens the block pool (admin-pool.js) as a window over the lab: the blocks of every source there is to import from, a tile for each
+ *												Import in the bar, at its left, opens in Blocks the block pool (admin-pool.js) as a window over the lab: the blocks of every source there is to import from, a tile for each
  *												form of a block. The window has no address; the step back of the browser closes it. An address that ends in a word behind blocks/ - the pool had one - shows the table.
  *
  *												A block is made from a name (which makes the key), a kind - a category of a page, or the header or the footer - and is written soft, on the stamp. A key that only a
@@ -702,7 +702,7 @@
 						panel().reload();
 					}
 				} );
-			} );
+			}, 'blocks' );
 		}
 
 		const mount = el( 'div', 'theme-lab-blocks-table' );

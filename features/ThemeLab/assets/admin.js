@@ -78,7 +78,7 @@
 	// An area may have show() and hide() beside render(): show() is called each time the area is the one that is shown, hide() each time another one is - both are called over and over, and do nothing the second time
 	const AREAS = [
 		{ key : 'page', render : function( body, lab ) { renderPage( body, lab ) } },
-		{ key : 'components', render : function( body, lab ) { renderComponents( body, lab ) } },
+		{ key : 'components', render : function( body, lab ) { renderComponents( body, lab ) }, show : function() { showImport() }, hide : function() { hideImport() } },
 		{ key : 'css', render : function( body, lab ) { renderCss( body, lab ) } },
 		{ key : 'details', render : function( body, lab ) { renderDetails( body, lab ) } },
 	];
@@ -2138,6 +2138,32 @@
 		return chip;
 	};
 
+	/**
+	 *	A look of the working theme is copied into the own look pool (admin-pool.js asks what there is to ask). The server reads the saved theme: a look that is not saved - one that is only in the draft, or has
+	 *	been changed in it - is not copied, and the screen says so instead
+	 *
+	 *	@param		{string}		group
+	 *	@param		{Object}		component					The component of the model, with its word and its label
+	 *	@param		{string}		look							The word of the look
+	 *	@param		{Element}		opener						The button that was pressed: it has the focus back once the copy is done
+	 *
+	 *	@return		{void}
+	 */
+	const toLookPool = function( group, component, look, opener ) {
+
+		const held = L.draft[group].looks[component.component]?.[look];
+
+		if( typeof lookPool() !== 'object' )
+			return;
+
+		if( held === undefined || stable( held ) !== stable( L.working[group].looks[component.component]?.[look] ) ) {
+			Nino.adminUi.say( word( 'looks/pool/draft', look ), { kind : 'info' } );
+			return;
+		}
+
+		lookPool().copy( { group : group, component : component.component, look : look, name : textOf( held.label ) }, opener );
+	};
+
 	// A component with its looks: the standard look, the looks of the schema, its own looks and the button that makes one. A component that has the built-in look alone is a line: its name and that button
 	const looksBox = function( group, entry, component ) {
 
@@ -2197,6 +2223,15 @@
 				row.appendChild( el( 'span', 'theme-lab-look-used', many( 'looks/used', named ) ) );
 
 			row.appendChild( showChip( group, component, look ) );
+			// A look of the theme is copied into the own look pool; a word of the schema is no look of the pool, which the server refuses too
+			if( component.schema.some( function( one ) { return one.look === look } ) === false ) {
+
+				const pool = Nino.adminUi.button( word('looks/pool'), function() { toLookPool( group, component, look, pool ) }, { kind : 'secondary', id : 'theme-lab-look-pool-'+ group+ '-'+ component.component+ '-'+ look } );
+
+				pool.setAttribute( 'aria-label', word( 'looks/pool/of', look ) );
+				buttons.appendChild( pool );
+			}
+
 			buttons.appendChild( Nino.adminUi.button( word('looks/edit'), function() { lookDialog( group, component, look ) }, { kind : 'secondary', id : 'theme-lab-look-edit-'+ group+ '-'+ component.component+ '-'+ look } ) );
 			buttons.appendChild( Nino.adminUi.button( word('looks/remove'), function() { removeLook( group, component, look ) }, { kind : 'secondary', id : 'theme-lab-look-remove-'+ group+ '-'+ component.component+ '-'+ look } ) );
 			row.appendChild( buttons );
@@ -3067,7 +3102,7 @@
 	// the demo of its group the page (and the demo, to tell whether the hand chose another page since), the level under the area while a component is open, and whether the list is older than the draft
 	const SUBS = [ 'tokens', 'looks', 'css', 'part' ];
 	const STATES = { custom : 'ok', standard : 'muted', inactive : 'warn' };
-	const CO = { lab : null, body : null, list : null, bar : null, rows : null, query : '', views : Object.create( null ), group : '', tab : SUBS[0], before : '', jumped : '', level : null, stale : false };
+	const CO = { lab : null, body : null, list : null, bar : null, rows : null, query : '', views : Object.create( null ), group : '', tab : SUBS[0], before : '', jumped : '', level : null, stale : false, focus : '' };
 
 	// The components of the answer: the groups of the tokens but the page, in the order of the answer, then the groups only the looks or only the parts have - each with the name of the first list that gives one
 	const componentList = function() {
@@ -3485,6 +3520,61 @@
 		CO.list.appendChild( CO.rows );
 		body.appendChild( CO.list );
 		drawList();
+
+		// Import in the bar opens the look pool over the lab; the pool is given the lab and reads nothing until it is opened
+		if( typeof lookPool() === 'object' ) {
+
+			lookPool().attach( lab );
+			lab.onLead( 'import', importLooks, 'components' );
+		}
+	};
+
+	// The look pool of the lab (admin-pool.js, loaded after this file): the object is there once the page is, and a page that has not loaded it has no Import in this area
+	const lookPool = function() {
+		return Nino.admin['theme-lab'].lookpool;
+	};
+
+	// Import in the bar of the area Components: the window of the looks, over the list and over the view of a component - which has its group chosen in it. Where something was imported the lab is read anew
+	// and the focus is on the button that opened the window
+	const importLooks = function() {
+
+		lookPool().open( CO.lab.lead('import'), function( imported ) {
+
+			if( imported === true ) {
+				CO.focus = 'import';
+				S.panel.reload();
+			}
+		}, { category : CO.group } );
+	};
+
+	// The area is the one that is shown: Import is there, and the focus is on it where the window of the looks was closed after an import (the lab was read anew)
+	const showImport = function() {
+
+		const button = CO.lab === null ? null : CO.lab.lead('import');
+
+		if( button === null )
+			return;
+
+		button.hidden = false;
+
+		if( CO.focus === 'import' ) {
+			button.focus();
+			CO.focus = '';
+		}
+	};
+
+	// Another area is the one that is shown: Import is Blocks' there, and the window of the looks is closed
+	const hideImport = function() {
+
+		const button = CO.lab === null ? null : CO.lab.lead('import');
+
+		CO.focus = '';
+
+		if( button !== null )
+			button.hidden = true;
+
+		if( typeof lookPool() === 'object' )
+			lookPool().close();
 	};
 
 	// --- taking from a theme ----------------------------------------------------------------------------------------
@@ -5102,7 +5192,7 @@
 			onAdopted	: function( fn ) { S.hooks.adopted.push( fn ) },
 			// The buttons at the left of the bar: the area that owns one gets its element (null before the bar is built) and says what a press does
 			lead			: function( key ) { return S.view !== null ? ( S.view.bar.buttons[key] ?? null ) : null },
-			onLead		: function( key, fn ) { S.hooks.lead[key] = fn },
+			onLead		: function( key, fn, area ) { S.hooks.lead[key] = S.hooks.lead[key] ?? Object.create( null ); S.hooks.lead[key][area] = fn },
 			stamp			: function() { return S.stamp },
 			moved			: moved,
 			under			: under,
@@ -5169,8 +5259,8 @@
 		const bar = Nino.adminUi.saveBar( {
 			id			: 'theme-lab-bar',
 			restore	: false,
-			// Import opens the block pool; only the area Blocks shows it
-			lead		: [ { key : 'import', label : word('blocks/import'), onPress : function() { if( typeof S.hooks.lead.import === 'function' ) S.hooks.lead.import() } } ],
+			// Import opens the pool of the area that is shown - the block pool in Blocks, the look pool in Components -, and no other area shows it
+			lead		: [ { key : 'import', label : word('blocks/import'), onPress : function() { const open = S.hooks.lead.import?.[S.area]; if( typeof open === 'function' ) open() } } ],
 			onSave	: function( done ) {
 
 				save( function( ok ) {
