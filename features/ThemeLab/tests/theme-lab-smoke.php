@@ -1911,6 +1911,25 @@ foreach( [ 'en_US', 'de_DE' ] as $locale ) {
 
 check( 'both languages have the same keys, and every key is of the panel or an error of it', $sentences['en_US'] === $sentences['de_DE'] && array_filter( $sentences['en_US'], static fn( string $key ): bool => str_starts_with( $key, '[[/_admin/theme-lab/' ) === false && str_starts_with( $key, '[[/_admin/error/theme-lab_' ) === false && $key !== '[[/_admin/error/blocks_changed]]' ) === [] );
 
+echo "\nM. The demos\n";
+
+// A demo shows each component in the standard style the editor of a style takes over for its preview: a component a demo calls with a look is also called with none, whatever look the preview sets
+foreach( [ 'Basis/groups/section', 'Collections/groups/collection', 'Countdown/groups/countdown', 'Forms/groups/form', 'Gallery/groups/gallery', 'Social/groups/social' ] as $demo ) {
+	$source = (string) @file_get_contents( NINO_FEATURES_DIR. '/'. $demo. '/demo.tpl' );
+	$plain = [];
+	$styled = [];
+
+	preg_match_all( '/\[([a-z][a-z0-9]*(?:-[a-z0-9]+)+)((?:\s[^\]]*)?)\]/', $source, $found, PREG_SET_ORDER );
+
+	foreach( $found as $call )
+		if( preg_match( '/(?:^|\s)look="/', $call[2] ) === 1 )
+			$styled[$call[1]] = true;
+		else
+			$plain[$call[1]] = true;
+
+	check( 'the demo of '. $demo. ' calls every component it calls with a look at least once with none: '. implode( ', ', array_keys( array_diff_key( $styled, $plain ) ) ), $source !== '' && array_diff_key( $styled, $plain ) === [] );
+}
+
 echo "\nK. The script\n";
 
 $node = trim( (string) shell_exec( 'command -v node 2>/dev/null' ) );
