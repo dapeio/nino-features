@@ -189,6 +189,8 @@ namespace Nino\Modules\Crm {
 				'csrf'     => \Nino\Csrf::getToken( $appData ),
 				'today'    => date( 'Y-m-d' ),
 				'locale'   => Surface\Texts::locale( $appData ),
+				// The language of the reader as the session or the site names it (en_GB), where 'locale' is one of the two languages the surface has words in: a day is written by the first
+				'dayLocale' => Values::locale( $appData ),
 				'user'     => [ 'name' => (string) $user['mail'] ],
 				'perm'     => \Nino\Modules\Crm::MANAGE_PERM,
 				'perms'    => [ 'crm' => true, 'elements' => \Nino\Auth::checkPermission( $appData, Values::PERM ), 'text' => \Nino\Auth::checkPermission( $appData, Company::PERM ) ],

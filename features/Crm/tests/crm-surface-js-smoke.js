@@ -130,7 +130,7 @@ function world( options ) {
 
 	const block = element('script');
 	block.id = 'crm-data';
-	block.textContent = JSON.stringify( { base : '', csrf : 'token-1', today : opts.today ?? '2026-11-24', locale : opts.locale ?? 'de_DE', user : { name : 'crm@example.com' }, app : opts.app, perm : '/_admin/crm/manage', perms : opts.perms === undefined ? { crm : true, elements : true, text : true } : opts.perms, device : opts.device, menu : opts.menu, texts : Object.assign( {}, ( opts.locale ?? 'de_DE' ) === 'de_DE' ? texts : textsEn, serverWords[opts.locale ?? 'de_DE'], opts.words ?? {} ), links : { workbench : '/_admin/', site : '/', users : '/_admin/#users' }, packages : opts.packages ?? {} } );
+	block.textContent = JSON.stringify( { base : '', csrf : 'token-1', today : opts.today ?? '2026-11-24', locale : opts.locale ?? 'de_DE', dayLocale : opts.dayLocale, user : { name : 'crm@example.com' }, app : opts.app, perm : '/_admin/crm/manage', perms : opts.perms === undefined ? { crm : true, elements : true, text : true } : opts.perms, device : opts.device, menu : opts.menu, texts : Object.assign( {}, ( opts.locale ?? 'de_DE' ) === 'de_DE' ? texts : textsEn, serverWords[opts.locale ?? 'de_DE'], opts.words ?? {} ), links : { workbench : '/_admin/', site : '/', users : '/_admin/#users' }, packages : opts.packages ?? {} } );
 	mount.appendChild( block );
 
 	const page = documentOf( mount );
@@ -696,6 +696,14 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 		format.locale( 'en_US' );
 
 		check( 'in English the comma separates the groups and the point the cents, a rate has its point, a day is written month first', format.money( 123456, '€' ) === '1,234.56'+ NB+ '€' && format.rate( 550 ) === '5.5 %' && format.day( '2026-03-04' ) === '03/04/2026' && format.parseMoney( '1,234.56' ) === 123456 && format.parseMoney( '1.234,56' ) === null );
+
+		const written = [ 'de_DE', 'de_AT', 'de-CH', 'en', 'en_US', 'en-US', 'en_GB', 'en_AU', 'fr_FR', 'fr' ].map( function( code ) { format.locale( code, code ); return format.day( '2026-11-24' ) } );
+
+		check( 'a day is written by the language as it is told: German d.m.Y, en_US and a bare en m/d/Y, any other English d/m/Y, any other language Y-m-d', JSON.stringify( written ) === JSON.stringify( [ '24.11.2026', '24.11.2026', '24.11.2026', '11/24/2026', '11/24/2026', '11/24/2026', '24/11/2026', '24/11/2026', '2026-11-24', '2026-11-24' ] ) );
+
+		format.locale( 'en_US', 'en_GB' );
+
+		check( 'the words of the surface are English where the reader is British, the day is written d/m/Y, the money stays English, and a code alone sets both again', format.locale() === 'en_US' && format.day( '2026-11-24' ) === '24/11/2026' && format.day( '2026-11-24T10:00:00Z' ) === '24/11/2026' && format.money( 123456 ) === '1,234.56' && ( format.locale( 'en_US' ), format.day( '2026-11-24' ) === '11/24/2026' ) );
 	}
 
 	// === C. the screens of the core
@@ -2080,6 +2088,11 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 		await settle();
 
 		check( 'in English the page says its words in English and writes the day and the money as the language does', hasText( english.main, textsEn['card.master'] ) && hasText( english.main, '01/05/2026' ) && english.win.Nino.crm.format.locale() === 'en_US' && hasText( english.main, textsEn['card.since'] ) );
+
+		const british = world( { hash : '#client-1', locale : 'en_US', dayLocale : 'en_GB', answers : answers } );
+		await settle();
+
+		check( 'a British reader gets the words in English and the day d/m/Y: 05/01/2026 where the American one reads 01/05/2026', hasText( british.main, textsEn['card.master'] ) && hasText( british.main, '05/01/2026' ) && hasText( british.main, '01/05/2026' ) === false && british.win.Nino.crm.format.locale() === 'en_US' );
 
 		const german = world( { hash : '#client-1', answers : answers } );
 		await settle();

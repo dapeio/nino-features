@@ -1271,6 +1271,10 @@ try {
 	check( 'a site whose native language the surface has no words in is shown in English, whatever its own is', str_contains( (string) $body, '<html lang="en-US">' ) === true );
 	[ $status, $body ] = srfGet( $where, '/crm', $crm );
 	check( 'and so is the page', srfData( $body )['locale'] === 'en_US' );
+	check( 'the page tells the language of the reader as it is besides: a French site says fr_FR, so that a day is written by it and the words stay English', srfData( $body )['dayLocale'] === 'fr_FR' );
+	$GLOBALS['srfNative'] = 'en_GB';
+	[ $status, $body ] = srfGet( $where, '/crm', $crm );
+	check( 'a British site: the words are English, the language of the reader is en_GB, so that a day is written d/m/Y', srfData( $body )['locale'] === 'en_US' && srfData( $body )['dayLocale'] === 'en_GB' );
 	unset( $GLOBALS['srfNative'] );
 
 	// The words of the surface: the same keys in both languages, the same places for values, no word that is empty

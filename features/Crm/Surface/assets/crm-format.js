@@ -5,10 +5,10 @@
  *				  money( cents, currency? )		1.234,56 EUR in German, 1,234.56 EUR in English: the cents with the group and the decimal sign of the language, the currency behind a no-break space; none for the number alone
  *				  parseMoney( text )					What money( cents, '' ) writes, and the plain 1234.56 and 1234,56, back to cents; null for any other text and for one past the highest price
  *				  rate( hundredths )					A rate of hundredths of a percent: 19 % or 5,5 % (5.5 % in English)
- *				  day( iso )								A day Y-m-d, or a time that begins with it, as the language writes a day: 24.11.2026 in German, 11/24/2026 in English; '' for any other text
+ *				  day( iso )								A day Y-m-d, or a time that begins with it, as the language writes a day: 24.11.2026 in German, 11/24/2026 in American English (en_US and a bare en), 24/11/2026 in any other English, 2026-11-24 in any other language; '' for any other text
  *				  time( iso )								The time of day of a time of the server in the time of the browser, HH:MM; '' for none
  *				  stamp( iso )							The day, and the time of day unless the time is midnight
- *				  locale( code? )						The language: de_DE or en_US; with a code it is set (anything but de_DE is en_US)
+ *				  locale( code?, full? )			The language: de_DE or en_US; with a code it is set (anything but de_DE is en_US). full is the language of the reader as it is (en_GB): day() writes by it, and by code where there is none
  */
 
 ( function( wn, dc ) {
@@ -28,15 +28,21 @@
 
 	let current = '';
 
+	// The language of the reader as it was told (en_GB), apart from current, which is one of de_DE and en_US: a day is written by the first
+	let written = '';
+
 	/**
 	 *	@param		{string}	[code]
+	 *	@param		{string}	[full]						The language of the reader as it is, en_GB; day() writes by it. Without it day() writes by code
 	 *
 	 *	@return		{string}									de_DE or en_US
 	 */
-	const locale = function( code ) {
+	const locale = function( code, full ) {
 
-		if( typeof code === 'string' && code !== '' )
+		if( typeof code === 'string' && code !== '' ) {
 			current = code.toLowerCase().startsWith( 'de' ) === true ? 'de_DE' : 'en_US';
+			written = typeof full === 'string' && full !== '' ? full : code;
+		}
 
 		if( current === '' ) {
 
@@ -128,7 +134,17 @@
 		if( typeof iso !== 'string' || /^\d{4}-\d{2}-\d{2}/.test( iso ) === false )
 			return '';
 
-		return locale() === 'de_DE' ? iso.slice( 8, 10 )+ '.'+ iso.slice( 5, 7 )+ '.'+ iso.slice( 0, 4 ) : iso.slice( 5, 7 )+ '/'+ iso.slice( 8, 10 )+ '/'+ iso.slice( 0, 4 );
+		// The rule of the server (Format::day): German d.m.Y, en_US and a bare en m/d/Y, any other English d/m/Y, any other language Y-m-d. The tag of the document (en-GB) is a code too
+		const [ language, region = '' ] = ( written !== '' ? written : ( current !== '' ? current : String( dc?.documentElement?.lang ?? '' ) ) ).toLowerCase().split( /[-_]/ );
+		const y = iso.slice( 0, 4 ), m = iso.slice( 5, 7 ), d = iso.slice( 8, 10 );
+
+		if( language === 'de' )
+			return d+ '.'+ m+ '.'+ y;
+
+		if( language === 'en' )
+			return region === '' || region === 'us' ? m+ '/'+ d+ '/'+ y : d+ '/'+ m+ '/'+ y;
+
+		return y+ '-'+ m+ '-'+ d;
 	};
 
 	/**

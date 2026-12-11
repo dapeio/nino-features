@@ -365,7 +365,7 @@
 				state.perms[key] = state.packages[key].perm;
 		} );
 
-		wn.Nino.crm.format.locale( state.locale );
+		wn.Nino.crm.format.locale( state.locale, data.dayLocale );
 		packageStates.forEach( function( own ) { own.reset() } );
 		state.device = Object.assign( { remembered : false, count : 0 }, data.device );
 		state.user = data.user.name;
