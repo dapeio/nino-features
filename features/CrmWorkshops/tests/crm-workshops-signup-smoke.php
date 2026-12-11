@@ -976,6 +976,103 @@ $moveSent = array_values( array_filter( wsMailsSince( $class, $classMails ), sta
 check( 'the network of the next check has used up its cap for confirmations: one more mail of that kind is refused over the cap', $burnt === true );
 check( 'a person who gives the seat back from a network whose cap for confirmations is used up has the cancellation refused by the outbox, and the person who moves up is mailed all the same', $moveCancelled === 303 && wsRows( $class, "SELECT state FROM workshop_registrations WHERE email_key = 'wait@example.org'" ) === [ [ 'state' => 'confirmed' ] ] && array_column( $moveSent, 'to' ) === [ 'wait@example.org' ] );
 
+// --- The line that asks to cancel in time, in the mail of a place -----------------------------------------------------------
+
+/**
+ *	A visitor's whole way to a place: the first step, the link of the mail, the second step; the mails of the way are collected
+ *
+ *	@param		string		$where
+ *	@param		string		$uid
+ *	@param		string		$address
+ *	@param		string		$ip
+ *	@param		string		$locale				The language of the page the address is typed on
+ *	@param		string		$name				The name the visitor types in the second step
+ *
+ *	@return 	array											[ the link mail, the mail that comes after the second step, the registration row, the settings of the visitor's requests ]
+ */
+function wsWay( string $where, string $uid, string $address, string $ip, string $locale, string $name = 'Person' ): array {
+
+	$set = [ 'set' => wsClock( wsOn( 0, '12:00' ) ) + [ './crm-workshops/sync' => true, './nino/locales/current' => $locale ], 'ip' => $ip ];
+	wsMailsSince( $where, 0 );
+	$from = count( $GLOBALS['wsMails'] );
+	wsAsk( $where, $uid, $address, $set );
+	$link = wsMailsSince( $where, $from )[0] ?? [];
+	$from = count( $GLOBALS['wsMails'] );
+	[ , , , , $session ] = wsVisit( $where, 'GET', '/events/'. $uid. '/r/'. wsTokenOf( $link ), [], $set );
+	wsVisit( $where, 'POST', '/events/'. $uid. '/r/'. wsTokenOf( $link ), [ 'do' => 'complete', 'name' => $name, 'company' => '', 'street' => 'Str 1', 'zip' => '12345', 'city' => 'Ort', 'country' => 'DE', 'terms' => '1', 'terms_shown' => hash( 'sha256', 'Bitte pünktlich' ), 'privacy' => '1', 'privacy_shown' => hash( 'sha256', 'Wir speichern Name und Adresse.' ) ], $set + [ 'session' => $session ] );
+
+	return [ $link, wsMailsSince( $where, $from )[0] ?? [], wsRows( $where, 'SELECT * FROM workshop_registrations WHERE email_key = :key', [ 'key' => strtolower( $address ) ] )[0] ?? [], $set ];
+}
+
+/**
+ *	Whether the body of a mail has the sentence that asks to cancel in time, once, with the day in it, and no place of the template left: what a person typed (the $typed pieces, escaped) is cut out before the body is read for a brace or a fill
+ *
+ *	@param		array 		$mail
+ *	@param		string		$sentence			The word of the mail with the day filled in
+ *	@param		array 		$typed				What the visitor and the owner typed, as the mail has it
+ *
+ *	@return 	bool
+ */
+function wsAsksToCancel( array $mail, string $sentence, array $typed = [] ): bool {
+
+	$body = (string) ( $mail['body'] ?? '' );
+	$rest = str_replace( $typed, '', str_replace( $sentence, '', $body ) );
+
+	return $sentence !== '' && substr_count( $body, $sentence ) === 1 && str_contains( $rest, '{' ) === false && str_contains( $rest, '[[' ) === false;
+}
+
+$askDe = static fn( string $day ): string => 'Wenn Du nicht kommen kannst, sag bitte bis '. $day. ' ab, damit jemand anderes den Platz bekommt.';
+$askEn = static fn( string $day ): string => 'If you can\'t come, please cancel by '. $day. ' so someone else can have the place.';
+$dayOf = static fn( string $local, string $locale ): string => \Nino\Components::escape( \Nino\Modules\CrmWorkshops\Display::moment( $local, 'UTC', $locale ) );
+$reach = [];
+
+foreach( [ 'de_DE' => $askDe, 'en_US' => $askEn ] as $locale => $sentence ) {
+
+	// A place won at once: the last day to cancel is the one the owner set
+	$mailUid = wsMake( $where, [ 'title' => 'Frist '. $locale, 'capacity' => 1 ] );
+	[ , $confirmedMail ] = wsWay( $where, $mailUid, 'seat-'. $locale. '@example.org', '10.12.'. strlen( $locale ). '.1', $locale );
+	$reach[$locale. '-confirmed'] = wsAsksToCancel( $confirmedMail, $sentence( $dayOf( wsOn( 13, '12:00' ), $locale ) ) );
+
+	// The next one is on the waiting list; the seat is given back, and the mail of the one who moves up has the sentence too
+	[ , , $waitRow, $waitSet ] = wsWay( $where, $mailUid, 'wait-'. $locale. '@example.org', '10.12.'. strlen( $locale ). '.2', $locale );
+	[ , , , , $seatSession ] = wsVisit( $where, 'GET', '/events/'. $mailUid. '/r/'. wsTokenOf( $confirmedMail ), [], $waitSet );
+	$from = count( $GLOBALS['wsMails'] );
+	wsVisit( $where, 'POST', '/events/'. $mailUid. '/r/'. wsTokenOf( $confirmedMail ), [ 'do' => 'cancel' ], $waitSet + [ 'session' => $seatSession ] );
+	$promoted = array_values( array_filter( wsMailsSince( $where, $from ), static fn( array $mail ): bool => $mail['to'] === 'wait-'. $locale. '@example.org' ) );
+	$reach[$locale. '-promoted'] = ( $waitRow['state'] ?? '' ) === 'waiting' && count( $promoted ) === 1 && wsAsksToCancel( $promoted[0], $sentence( $dayOf( wsOn( 13, '12:00' ), $locale ) ) );
+
+	// An event with no last day to cancel: the start of the event is the last day, and the sentence says it
+	$openUid = wsMake( $where, [ 'title' => 'Ohne Frist '. $locale, 'cancel_until' => null, 'capacity' => 5 ] );
+	[ , $openMail ] = wsWay( $where, $openUid, 'open-'. $locale. '@example.org', '10.12.'. strlen( $locale ). '.3', $locale );
+	$reach[$locale. '-start'] = wsAsksToCancel( $openMail, $sentence( $dayOf( wsOn( 15, '18:30' ), $locale ) ) );
+}
+
+check( 'the mail of a place won at once says by which day to cancel, with the day in it, and holds no brace - in German and in English', ( $reach['de_DE-confirmed'] ?? false ) === true && ( $reach['en_US-confirmed'] ?? false ) === true );
+check( 'the mail to the person who moves up says by which day to cancel, with the day in it, and holds no brace - in German and in English', ( $reach['de_DE-promoted'] ?? false ) === true && ( $reach['en_US-promoted'] ?? false ) === true );
+check( 'an event with no last day to cancel names its start as the day, in both mails', ( $reach['de_DE-start'] ?? false ) === true && ( $reach['en_US-start'] ?? false ) === true );
+
+// An event with no day at all asks nothing: the place of the sentence goes from the template with its line
+$bareUid = wsMake( $where, [ 'title' => 'Ohne Tag', 'starts_at' => null, 'ends_at' => null, 'cancel_until' => null, 'signup_until' => null, 'capacity' => 5 ] );
+[ , $bareMail ] = wsWay( $where, $bareUid, 'noday@example.org', '10.12.9.1', 'de_DE' );
+$bareBody = (string) ( $bareMail['body'] ?? '' );
+check( 'a mail of a place for an event with no day at all has no sentence, no brace, and the button follows the facts with no empty line between', str_contains( $bareBody, 'Ohne Tag' ) === true && str_contains( $bareBody, 'sag bitte' ) === false && str_contains( $bareBody, '{' ) === false && str_contains( $bareBody, "</div>\n\t<p style=\"margin:0 0 1rem; text-align:center;\">" ) === true );
+
+// What a person typed is text: the title and the place of the event and the name of the visitor hold the places of the template and tags, and the mail has them as they are, escaped, beside one sentence
+$trap = '{cancel} {deadline} {facts} {greeting} {detail} <b>x</b>';
+$trapEsc = \Nino\Components::escape( $trap );
+$trapUid = wsMake( $where, [ 'title' => 'T '. $trap, 'location' => 'O '. $trap, 'capacity' => 5 ] );
+$typed = [ 'T '. $trapEsc, 'O '. $trapEsc, 'N '. $trapEsc ];
+[ , $trapMail ] = wsWay( $where, $trapUid, 'trap@example.org', '10.12.9.2', 'de_DE', 'N '. $trap );
+check( 'the title and the place of an event and the name of a visitor that hold {cancel}, {deadline} and a tag stand in the mail as typed and escaped, beside exactly one sentence', wsAsksToCancel( $trapMail, $askDe( $dayOf( wsOn( 13, '12:00' ), 'de_DE' ) ), $typed ) === true && str_contains( (string) $trapMail['body'], '<b>x</b>' ) === false && str_contains( (string) $trapMail['body'], 'T '. $trapEsc ) === true && str_contains( (string) $trapMail['body'], 'O '. $trapEsc ) === true && str_contains( (string) $trapMail['body'], 'N '. $trapEsc ) === true );
+
+// The owner words the sentence with the name and the title: what the visitor typed in them is escaped in the sentence too
+$a = wsRequest( $where );
+\Nino\Filesystem::mutate( $a, '/text/de_DE.php', static function( mixed $texts ): array { return array_merge( (array) $texts, [ '[[/feature/crm-workshops/mail/confirmed-cancel]]' => '{name}, sag bitte für {title} bis {deadline} ab.' ] ); } );
+\Nino\Modules\Crm\Db::close( $a );
+$wordUid = wsMake( $where, [ 'title' => 'Wort <i>w</i> {deadline}', 'capacity' => 5 ] );
+[ , $wordMail ] = wsWay( $where, $wordUid, 'word@example.org', '10.12.9.3', 'de_DE', 'Name <b>y</b>' );
+check( 'a sentence the owner worded with the name and the title has what the visitor and the owner typed in them as typed and escaped, a place of the template among it left alone', str_contains( (string) $wordMail['body'], 'Name &lt;b&gt;y&lt;/b&gt;, sag bitte für Wort &lt;i&gt;w&lt;/i&gt; {deadline} bis '. $dayOf( wsOn( 13, '12:00' ), 'de_DE' ). ' ab.' ) === true && str_contains( (string) $wordMail['body'], '<b>y</b>' ) === false );
+
 foreach( $GLOBALS['wsSandboxes'] as $dir )
 	wsRemove( $dir );
 

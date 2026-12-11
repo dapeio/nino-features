@@ -205,7 +205,7 @@ namespace Nino\Modules\CrmWorkshops {
 				'cancelled'	=> 'cancelled-'. ( ( $options['by'] ?? '' ) === 'owner' ? 'owner' : 'participant' ),
 				default			=> '',
 			};
-			// The line that asks to cancel in time is told only where the owner set a last day to cancel
+			// The line that asks to cancel in time is told where there is a last day to cancel: the one the owner set, or else the start of the event
 			$cancel = $token !== null && in_array( $kind, [ 'confirmed', 'promoted' ], true ) === true && Rules::cancelBy( $event ) !== null;
 			$keys = [ self::WORDS. $kind. '-subject' => true, self::WORDS. $greeting => true ];
 			if( $cancel === true )
@@ -242,6 +242,8 @@ namespace Nino\Modules\CrmWorkshops {
 				$row = \Nino\Html::renderHtml( $appData, $facts );
 				$hello = \Nino\Html::renderHtml( $appData, '[['. self::WORDS. $greeting. ']]' );
 				$more = $detail === '' ? '' : \Nino\Html::renderHtml( $appData, '[['. self::WORDS. $detail. ']]' );
+				$ask = $cancel === true ? \Nino\Html::renderHtml( $appData, '[['. self::WORDS. $kind. '-cancel]]' ) : '';
+				$paragraph = $cancel === true ? \Nino\Html::renderHtml( $appData, $note ) : '';
 				$labels = [];
 
 				foreach( $shown as $fact )
@@ -285,7 +287,10 @@ namespace Nino\Modules\CrmWorkshops {
 				if( $value !== '' )
 					$rows .= strtr( $row, [ '{label}' => $escape( $labels[$fact] ), '{value}' => $escape( $value ) ] );
 
-			$body = strtr( $body, $words( false ) + $own + [ '{facts}' => $rows, '{greeting}' => strtr( $hello, $words( false ) ), '{detail}' => strtr( $more, $words( false ) ) ] );
+			// The line that asks to cancel in time is a paragraph of the template of the note with the sentence in it, the last day filled in and escaped; where there is none, the line of the template that holds its place goes with it
+			$ask = $cancel === true ? strtr( $paragraph, [ '{text}' => strtr( $ask, $words( false ) ) ] ) : '';
+			$body = $cancel === true ? $body : (string) preg_replace( '~^[ \t]*\{cancel\}[ \t]*\R?~m', '', $body );
+			$body = strtr( $body, $words( false ) + $own + [ '{facts}' => $rows, '{greeting}' => strtr( $hello, $words( false ) ), '{detail}' => strtr( $more, $words( false ) ), '{cancel}' => $ask ] );
 
 			// A link mail is worth nothing once the link has run out: the outbox drops it, and its text with the address of the link is nowhere
 			return [ 'to' => (string) $registration['email'], 'subject' => trim( strtr( $subject, $words( true ) ) ), 'body' => $body, 'replyTo' => trim( $replyTo ) ] + ( $kind === 'link' ? [ 'expires' => Registrations::PENDING_TTL ] : [] );
