@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button": {
+			"underline": {
+				"label": {
+					"de_DE": "Unterstrichen",
+					"en_US": "Underlined"
+				}
+			}
+		}
+	}
+}

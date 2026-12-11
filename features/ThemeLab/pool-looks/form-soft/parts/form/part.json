@@ -1,0 +1,13 @@
+{
+	"contract": "forms@^2.0",
+	"looks": {
+		"form": {
+			"soft": {
+				"label": {
+					"de_DE": "Weich",
+					"en_US": "Soft"
+				}
+			}
+		}
+	}
+}

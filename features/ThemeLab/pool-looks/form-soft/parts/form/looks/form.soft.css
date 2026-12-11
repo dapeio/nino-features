@@ -1,0 +1,4 @@
+/*	Form, soft: the fields have no frame, a tint of the ink and rounder corners, twice the radius of the token and at least the small space; a field in use turns to the ground of the page and keeps the ring. The button and the message are as round	*/
+.form--look-soft .form-control { padding-inline: calc( var(--page-space-3) * 1.25 ); border-width: 0; border-radius: max( calc( var(--form-radius) * 2 ), var(--page-space-2) ); background: color-mix( in srgb, var(--brand-ink) 8%, var(--brand-ground) ); }
+.form--look-soft .form-control:focus-visible { background: var(--brand-ground); outline-offset: 0; }
+.form--look-soft .form-submit, .form--look-soft .form-message { border-radius: max( calc( var(--form-radius) * 2 ), var(--page-space-2) ); }

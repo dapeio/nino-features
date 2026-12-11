@@ -1,0 +1,2 @@
+/*	Column, accent edge: no surface, a bar in the accent at the start of the column that is four times the width of the line, and the padding of the column between the bar and what it holds	*/
+.section-col--look-accent { padding-block: calc( var(--section-col--inset) / 2 ); padding-inline-start: var(--section-col--inset); border-inline-start: calc( var(--section-col-line) * 4 ) solid var(--brand-accent); }

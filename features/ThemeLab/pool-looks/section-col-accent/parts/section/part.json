@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"accent": {
+				"label": {
+					"de_DE": "Akzentkante",
+					"en_US": "Accent edge"
+				}
+			}
+		}
+	}
+}

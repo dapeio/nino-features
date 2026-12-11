@@ -1,0 +1,14 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"tile": {
+				"label": {
+					"de_DE": "Kachel",
+					"en_US": "Tile"
+				},
+				"ground": "tint"
+			}
+		}
+	}
+}

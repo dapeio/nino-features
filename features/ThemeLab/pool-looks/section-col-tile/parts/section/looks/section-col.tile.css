@@ -1,0 +1,2 @@
+/*	Column, tile: a surface of its own on the ground the look names - the kernel puts it on a column that names none - with the corners of the token and the padding of the column, and no line	*/
+.section-col--look-tile { padding: var(--section-col--inset); border-radius: var(--section-col-radius); overflow: hidden; }

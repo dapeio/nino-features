@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button": {
+			"offset": {
+				"label": {
+					"de_DE": "Versetzter Schatten",
+					"en_US": "Offset shadow"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,13 @@
+{
+	"contract": "forms@^2.0",
+	"looks": {
+		"form": {
+			"bold": {
+				"label": {
+					"de_DE": "Kräftig",
+					"en_US": "Bold"
+				}
+			}
+		}
+	}
+}
