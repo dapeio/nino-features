@@ -1640,6 +1640,25 @@ check( 'a block of the page is no block of a header or a footer: tileOf() of the
 	is_array( $plainRead ) === true && \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', $plainRead, 'de_DE', 'header' ) === null && \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', $plainRead, 'de_DE', 'footer' ) === null
 	&& is_array( $narrowRead ) === true && \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', [ 'missing' => [ 'collections' ] ] + $narrowRead, 'de_DE', 'page' ) === null );
 
+// a variant of a block that is read: tileOf() draws the template of the variant that is named, and no name that is none of the variants of the block
+$formParts = $tileParts( 'tile-plain' );
+$formJson = json_decode( $formParts['json'], true );
+$formJson['label'] = [ 'de_DE' => 'Standard', 'en_US' => 'Standard' ];
+$formJson['variants'] = [ 'wide' => [ 'label' => [ 'de_DE' => 'Breit', 'en_US' => 'Wide' ] ] ];
+$formParts['json'] = (string) json_encode( $formJson );
+$formParts['variants']['wide'] = "[section-wrap id=\"tile-form-wide\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]";
+$formRead = \Nino\Blocks::validate( $site, 'tile-plain', $formParts );
+$formDraw = static fn( string $variant ): ?array => is_array( $formRead ) === true ? \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', $formRead, 'de_DE', 'page', $variant ) : null;
+$formBase = $formDraw( '' );
+$formWide = $formDraw( 'wide' );
+
+check( 'tileOf() of a variant draws the template of that variant: its draft is another than the one of block.tpl, and the draft of block.tpl is the one that is drawn with no variant named',
+	is_array( $formRead ) === true && $formBase !== null && $formWide !== null && $formWide['source'] !== $formBase['source'] && str_contains( (string) $formWide['source'], 'tile-form-wide' ) === true && str_contains( (string) $formBase['source'], 'tile-form-wide' ) === false
+	&& $formBase === \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', $formRead, 'de_DE', 'page' ) );
+
+check( 'a name that is none of the variants of a block has no draft: an unknown name, "..", a name with a dot before it and one with a slash in it',
+	$formWide !== null && $formDraw( 'nope' ) === null && $formDraw( '..' ) === null && $formDraw( '.wide' ) === null && $formDraw( 'wide/..' ) === null && $formDraw( 'a/b' ) === null );
+
 $tileRemove( $tileDir. '/tile-plain' );
 $tileRemove( $tileDir. '/tile-own' );
 \Nino\Blocks::forget( $site );

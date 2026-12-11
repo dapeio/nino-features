@@ -729,12 +729,13 @@ namespace Nino\Modules\Builder {
 		 *	@param		array			$block				The block as \Nino\Blocks::validate() answers it
 		 *	@param		string		$locale
 		 *	@param		string		$side					The side the block is of: the page, or the header or the footer for a frame
+		 *	@param		string		$form					The form that is drawn: the name of a variant, '' for block.tpl
 		 *
-		 *	@return 	array|null								As tile() answers; null for a block that is not of this side or that needs a feature that is off
+		 *	@return 	array|null								As tile() answers; null for a block that is not of this side, for a variant it has not (a name that is none of its variants, whatever it looks like) or that needs a feature that is off
 		 */
-		public static function tileOf( array &$appData, string $template, array $block, string $locale, string $side ): ?array {
+		public static function tileOf( array &$appData, string $template, array $block, string $locale, string $side, string $form = '' ): ?array {
 
-			$drawn = self::blockOf( $appData, $block, (string) ( $block['key'] ?? '' ), '', $side );
+			$drawn = self::blockOf( $appData, $block, (string) ( $block['key'] ?? '' ), $form, $side );
 
 			return $drawn === null ? null : self::_tile( $appData, $template, $drawn, $locale, false );
 		}
