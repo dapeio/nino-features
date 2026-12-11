@@ -1244,8 +1244,8 @@
 	const lab = panel();
 	const areas = lab.areas;
 
-	// Between Components and Theme CSS
-	areas.splice( Math.max( 0, areas.findIndex( function( one ) { return one.key === 'css' } ) ), 0, { key : 'blocks', render : render, show : show, hide : hide } );
+	// Between Styles and Details. Details is looked for by its key: a key that is not in the list would put Blocks in front of Styles
+	areas.splice( Math.max( 0, areas.findIndex( function( one ) { return one.key === 'details' } ) ), 0, { key : 'blocks', render : render, show : show, hide : hide } );
 
 	// The shell shows the panel by its address: an address that names a block is its sheet, anything else is the lab
 	const asked = lab.showCurrent;

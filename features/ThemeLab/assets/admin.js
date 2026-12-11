@@ -68,7 +68,7 @@
 	const WIDTHS = { mobile : 390, tablet : 768, desktop : 1280 };
 	const GROUP = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
-	// The areas of the lab, in the order of their tabs (admin-blocks.js adds Blocks before Theme CSS). An area that is built has its render( body, lab ): it draws into the element it is given and says what it
+	// The areas of the lab, in the order of their tabs (admin-blocks.js adds Blocks before Details). An area that is built has its render( body, lab ): it draws into the element it is given and says what it
 	// changes of the draft through lab.change( path, text ), with null for a file that is back to what the working theme has; one that has none shows the sentence
 	// of /_admin/theme-lab/area/<key>/empty. What else an area is given: lab.parts (the parts of the address behind the area), lab.onFrame( fn ) (called with the document
 	// of the frame each time the frame has loaded, and when the preview is back on the screen after an area that has the whole width), lab.onReset( fn ) (called where the draft is thrown away), lab.onSaved( fn ) (called where the draft was saved, with the parts and the
@@ -77,9 +77,7 @@
 	// lab.call( action, payload, done, extra ) (a request of the panel), lab.under( options ) (a level under the area, see under()) and lab.keep and lab.file (the buttons Save as theme and Download as file, which the area Details places).
 	// An area may have show() and hide() beside render(): show() is called each time the area is the one that is shown, hide() each time another one is - both are called over and over, and do nothing the second time
 	const AREAS = [
-		{ key : 'page', render : function( body, lab ) { renderPage( body, lab ) } },
-		{ key : 'components', render : function( body, lab ) { renderComponents( body, lab ) }, show : function() { showImport() }, hide : function() { hideImport() } },
-		{ key : 'css', render : function( body, lab ) { renderCss( body, lab ) } },
+		{ key : 'looks', render : function( body, lab ) { renderComponents( body, lab ) }, show : function() { showImport() }, hide : function() { hideImport() } },
 		{ key : 'details', render : function( body, lab ) { renderDetails( body, lab ) } },
 	];
 
@@ -145,9 +143,29 @@
 
 	// --- the address ------------------------------------------------------------------------------------------------
 
+	// The addresses of the areas an earlier lab had, and the place that took them over: the page and the CSS of the theme are the row Page of the area Styles - the CSS with the tab Theme CSS -, a component with its tab is
+	// the group in the area Styles with that tab. The one place that reads them: a bookmark of the lab is an address, and every reader of an address asks areaOf() or namesArea()
+	const earlier = function( list ) {
+
+		if( list[0] === 'page' )
+			return Object.assign( [ 'looks', 'page' ], { words : undefined } );
+
+		if( list[0] === 'css' )
+			return Object.assign( [ 'looks', 'page', 'css' ], { words : undefined } );
+
+		if( list[0] !== 'components' )
+			return list;
+
+		const moved = [ 'looks' ].concat( list.slice( 1, 3 ) );
+
+		moved.words = Array.isArray( list.words ) === true ? [ false ].concat( list.words.slice( 1, 3 ) ) : undefined;
+
+		return moved;
+	};
+
 	/**
 	 *	What an address names: the area, which is the first part where it is the key of one, and the parts that are the area's. An address that names no area is the first
-	 *	one - the screen writes the true address over it. No part at all is the lab as it starts
+	 *	one - the screen writes the true address over it. No part at all is the lab as it starts. The addresses of the earlier areas Page, Theme CSS and Components name the place that took them over
 	 *
 	 *	@param		{Array}			parts				The parts of the address, as Nino.admin.router.current() reads them
 	 *
@@ -155,7 +173,7 @@
 	 */
 	const areaOf = function( parts ) {
 
-		const list = Array.isArray( parts ) === true ? parts : [];
+		const list = earlier( Array.isArray( parts ) === true ? parts : [] );
 		const at = AREAS.findIndex( function( area ) { return area.key === list[0] } );
 
 		if( at === -1 )
@@ -168,6 +186,14 @@
 		return { area : AREAS[at].key, parts : rest };
 	};
 
+	// Whether the address names an area of the lab, an earlier one included
+	const namesArea = function( parts ) {
+
+		const list = earlier( Array.isArray( parts ) === true ? parts : [] );
+
+		return AREAS.some( function( area ) { return area.key === list[0] } );
+	};
+
 	// The parts of the address of an area
 	const partsOf = function( area, rest ) {
 
@@ -176,9 +202,10 @@
 		return [ area ].concat( given.map( function( part, at ) { return given.words !== undefined && given.words[at] === true ? { word : part } : part } ) );
 	};
 
-	// The parts of the address the screen writes for an area: the area Components names the component that is open and its tab, every other area the parts it was given
+	// The parts of the address the screen writes for an area: the area Styles names the group that is open - the address of an editor of a style, which this lab has no view of yet, is the list of its group -,
+	// every other area the parts it was given
 	const placed = function( area, rest ) {
-		return area === 'components' ? partsOf( area, CO.group === '' ? [] : [ CO.group, CO.tab ] ) : partsOf( area, rest );
+		return area === 'looks' ? partsOf( area, CO.group === '' ? [] : [ CO.group ] ) : partsOf( area, rest );
 	};
 
 	// --- the draft --------------------------------------------------------------------------------------------------
@@ -251,7 +278,7 @@
 		const level = S.view.level;
 		const had = level.dataset.whole === 'true';
 
-		if( WHOLE.indexOf( S.area ) !== -1 || ( S.area === 'components' && CO.group === '' ) ) {
+		if( WHOLE.indexOf( S.area ) !== -1 || ( S.area === 'looks' && CO.group === '' ) ) {
 
 			S.view.split.show('settings');
 			level.dataset.whole = 'true';
@@ -281,7 +308,7 @@
 
 		S.area = key;
 
-		if( key !== 'components' && CO.group !== '' )
+		if( key !== 'looks' && CO.group !== '' )
 			closeComponent();
 
 		AREAS.forEach( function( area ) {
@@ -1434,7 +1461,7 @@
 	};
 
 	/**
-	 *	The area: the tokens of the page under their headings, over them the search and the switch "Only set"
+	 *	The tokens of the page under their headings, over them the search and the switch "Only set"
 	 *
 	 *	@param		{Element}		body
 	 *	@param		{Object}		lab						What the screen gives an area
@@ -1442,8 +1469,6 @@
 	 *	@return		{void}
 	 */
 	const renderPage = function( body, lab ) {
-
-		initTokens( lab );
 
 		const group = T.groups.find( function( entry ) { return entry.group === 'page' } );
 		const specs = group === undefined ? [] : group.components.reduce( function( all, component ) { return all.concat( component.tokens ) }, [] );
@@ -2542,7 +2567,7 @@
 	};
 
 	/**
-	 *	The area: a field for the theme.css of the working theme, and under it what the rule of the kernel finds
+	 *	The theme.css of the working theme in a field, and under it what the rule of the kernel finds
 	 *
 	 *	@param		{Element}		body
 	 *	@param		{Object}		lab						What the screen gives an area
@@ -2604,6 +2629,9 @@
 		lab.onSaved( function( parts, answer ) {
 
 			C.working = typeof answer.css === 'string' ? answer.css : C.working;
+
+			// The table reads the saved css for the row Page, and its own hook of this event ran before this one
+			refresh();
 		} );
 
 		// The draft was laid over a working theme that had moved: the css the theme holds is the other hand's, and what was typed stays the draft unless it says the same
@@ -2996,7 +3024,8 @@
 			P.lab.block( key, '' );
 		} );
 
-		Object.keys( CO.views ).forEach( function( group ) {
+		// The view of the page has no part: its tabs are the tokens and the theme.css
+		Object.keys( CO.views ).filter( function( group ) { return group !== 'page' } ).forEach( function( group ) {
 
 			const entry = list.find( function( one ) { return one.group === group } );
 
@@ -3112,14 +3141,14 @@
 		} );
 	};
 
-	// --- the area Components ----------------------------------------------------------------------------------------------
+	// --- the area Styles ----------------------------------------------------------------------------------------------
 
-	// The tabs of a component, in their order; the badges of the states a component has in the list; and what the area holds: the lab it was given, the element it is drawn into, the list (the search and the rows),
-	// the views that are built - one for each component that was opened, held as it is - the component that is open ('' for the list) with its tab, the page the preview showed before the component made
-	// the demo of its group the page (and the demo, to tell whether the hand chose another page since), the level under the area while a component is open, and whether the list is older than the draft
+	// The tabs of a component, in their order; the tabs of the page; and what the area holds: the lab it was given, the element it is drawn into, the table of the page and the groups (its element, the table, what
+	// the person left it at), the views that are built - one for each group that was opened, held as it is - the group that is open ('' for the table) with its tab, the page the preview showed before the group made
+	// the demo of its group the page (and the demo, to tell whether the hand chose another page since), the level under the area while a group is open, and whether the table is older than the draft
 	const SUBS = [ 'tokens', 'looks', 'css', 'part' ];
-	const STATES = { custom : 'ok', standard : 'muted', inactive : 'warn' };
-	const CO = { lab : null, body : null, list : null, bar : null, rows : null, query : '', views : Object.create( null ), group : '', tab : SUBS[0], before : '', jumped : '', level : null, stale : false, focus : '' };
+	const PAGE_SUBS = [ 'tokens', 'css' ];
+	const CO = { lab : null, body : null, list : null, table : null, held : {}, views : Object.create( null ), group : '', tab : SUBS[0], before : '', jumped : '', level : null, stale : false, focus : '' };
 
 	// The components of the answer: the groups of the tokens but the page, in the order of the answer, then the groups only the looks or only the parts have - each with the name of the first list that gives one
 	const componentList = function() {
@@ -3150,96 +3179,140 @@
 		return S.files['parts/'+ group+ '/part.css'] ?? P.working[group] ?? '';
 	};
 
-	// What the draft says of a group: how many tokens it has and sets, how many looks of its own, whether it has css, and the line of its part
+	// What the draft says of a group, as the tabs of its view count it: how many tokens it sets and how many looks of its own it has
 	const standing = function( group ) {
 
-		const tokens = T.groups.find( function( one ) { return one.group === group } );
-
 		return {
-			tokens	: tokens === undefined ? 0 : tokens.components.reduce( function( count, one ) { return count + one.tokens.length }, 0 ),
-			set			: setCount( group ),
-			looks		: L.draft[group] === undefined ? 0 : ownCount( group ),
-			standard	: L.draft[group] !== undefined && Object.keys( L.draft[group].standard ).length > 0,
-			css			: cssOf( group ) !== '',
-			part		: P.groups.find( function( one ) { return one.group === group } ) ?? null,
+			set		: setCount( group ),
+			looks	: L.draft[group] === undefined ? 0 : ownCount( group ),
 		};
 	};
 
-	// The state a component is in: inactive where its part does not apply, adjusted where the theme has a part of it or the draft sets something, else standard
-	const conditionOf = function( group ) {
+	// The component words a group has: those of its tokens and those of its looks
+	const componentsOf = function( group ) {
 
-		const held = standing( group );
+		const found = [];
+		const tokens = T.groups.find( function( one ) { return one.group === group } );
+		const looks = L.groups.find( function( one ) { return one.group === group } );
 
-		if( held.part !== null && held.part.applies === false )
-			return 'inactive';
+		[ tokens, looks ].forEach( function( entry ) {
 
-		return ( held.part !== null && held.part.exists === true ) || S.files['parts/'+ group+ '/part.json'] !== undefined || held.set > 0 || held.looks > 0 || held.standard === true || held.css === true ? 'custom' : 'standard';
+			( entry === undefined ? [] : entry.components ).forEach( function( one ) {
+				if( one.component !== '' && found.indexOf( one.component ) === -1 )
+					found.push( one.component );
+			} );
+		} );
+
+		return found;
 	};
 
-	// The line under the name of a component in the list: what is there to set and what is set - only what applies
-	const detailOf = function( group ) {
+	// The looks a group has in the draft, by component: the built-in look, those of the schema and its own
+	const looksOf = function( group ) {
 
-		const held = standing( group );
+		const entry = L.groups.find( function( one ) { return one.group === group } );
+
+		return ( entry === undefined ? [] : entry.components ).map( function( component ) {
+
+			const words = [ 'regular' ].concat( component.schema.map( function( one ) { return one.look } ), Object.keys( L.draft[group]?.looks[component.component] ?? {} ) );
+
+			return { component : component.component, count : words.filter( function( one, at ) { return words.indexOf( one ) === at } ).length, standard : L.draft[group]?.standard[component.component] ?? 'regular' };
+		} );
+	};
+
+	// The Styles column of a group: how many looks its components have, and the standard look where it is not the built-in one - by its word, with the component's where the group has several
+	const looksText = function( group ) {
+
+		const held = looksOf( group );
+
+		if( held.length === 0 )
+			return '';
+
+		const said = [ many( 'components/looks', held.reduce( function( count, one ) { return count + one.count }, 0 ) ) ];
+		const standard = held.filter( function( one ) { return one.standard !== 'regular' } ).map( function( one ) { return held.length > 1 ? one.component+ '.'+ one.standard : one.standard } );
+
+		if( standard.length > 0 )
+			said.push( word( 'components/looks/standard', standard.join(', ') ) );
+
+		return said.join(' · ');
+	};
+
+	// The Tokens column of a group: how many tokens the draft sets, and that its part has css of its own
+	const tokensText = function( group, css ) {
+
 		const said = [];
+		const set = setCount( group );
 
-		// A part that does not apply says why
-		if( held.part !== null && held.part.applies === false && [ 'absent', 'version', 'feature' ].indexOf( held.part.why ) !== -1 )
-			said.push( word( 'components/why/'+ held.part.why, held.part.contract ) );
+		if( set > 0 )
+			said.push( word( 'token/summary', set ) );
 
-		if( held.tokens > 0 )
-			said.push( many( 'components/summary/tokens', held.tokens ) );
-
-		if( held.set > 0 )
-			said.push( word( 'token/summary', held.set ) );
-
-		if( held.looks > 0 )
-			said.push( many( 'components/summary/looks', held.looks ) );
-
-		if( held.css === true )
+		if( css === true )
 			said.push( word('components/summary/css') );
 
 		return said.join(' · ');
 	};
 
-	// The list of the components, drawn anew into its place: the search narrows it, a row opens the component
+	// Whether the part of a group does not apply: null where it does, else the sentence that says why - empty where the part has no reason to say
+	const inactiveOf = function( group ) {
+
+		const part = P.groups.find( function( one ) { return one.group === group } );
+
+		if( part === undefined || part.applies !== false )
+			return null;
+
+		return [ 'absent', 'version', 'feature' ].indexOf( part.why ) !== -1 ? word( 'components/why/'+ part.why, part.contract ) : '';
+	};
+
+	// The rows of the table: the page first, then a row for each group of the answer
+	const tableRows = function() {
+
+		const css = ( S.files['theme.css'] ?? C.working ?? '' ) !== '';
+
+		return [ { key : 'page', name : word('components/page'), components : '', looks : many( 'components/looks', 1 ), tokens : tokensText( 'page', css ), inactive : null } ].concat( componentList().map( function( one ) {
+
+			const count = componentsOf( one.group ).length;
+
+			return {
+				key				: one.group,
+				name			: one.name,
+				components	: count > 1 ? word( 'components/count', count ) : '',
+				looks			: looksText( one.group ),
+				tokens		: tokensText( one.group, cssOf( one.group ) !== '' ),
+				inactive	: inactiveOf( one.group ),
+			};
+		} ) );
+	};
+
+	// The cell of the name: the name, and where the part of the group does not apply, the badge Inactive and what the reason is
+	const nameCell = function( value, row ) {
+
+		const cell = el( 'span', 'theme-lab-component-name' );
+
+		cell.appendChild( el( 'strong', 'theme-lab-component-title', value ) );
+
+		if( row.inactive !== null ) {
+
+			const badge = el( 'span', 'nino-admin-badge', word('components/state/inactive') );
+
+			badge.setAttribute( 'data-state', 'warn' );
+			cell.appendChild( badge );
+
+			if( row.inactive !== '' )
+				cell.appendChild( el( 'span', 'theme-lab-component-why', row.inactive ) );
+		}
+
+		return cell;
+	};
+
+	// The table, drawn anew into its place when it is there: the draft changed what it says. The search and the sort stay as the person left them
 	const drawList = function() {
 
 		CO.stale = false;
-		CO.rows.innerHTML = '';
 
-		const all = componentList();
-		const query = CO.query.trim().toLowerCase();
-		const found = all.filter( function( one ) { return query === '' || one.name.toLowerCase().indexOf( query ) !== -1 || one.group.indexOf( query ) !== -1 } );
-		const where = router();
-
-		CO.bar.el.hidden = all.length === 0;
-
-		if( all.length === 0 ) {
-			CO.rows.appendChild( Nino.adminUi.emptyState( word('components/none') ) );
-			return;
-		}
-
-		if( found.length === 0 ) {
-			CO.rows.appendChild( Nino.adminUi.hint( word('components/nomatch') ) );
-			return;
-		}
-
-		CO.rows.appendChild( Nino.adminUi.list( found.map( function( one ) {
-
-			const state = conditionOf( one.group );
-
-			return {
-				key			: one.group,
-				title		: one.name,
-				detail	: detailOf( one.group ),
-				badge		: { text : word( 'components/state/'+ state ), state : STATES[state] },
-				href		: where === null ? undefined : where.href( 'theme-lab', [ 'components', one.group, SUBS[0] ] ),
-				onOpen	: function() { openByHand( one.group ) },
-			};
-		} ), { label : word('components/list') } ) );
+		if( CO.table !== null )
+			CO.table.setRows( tableRows(), { keep : true } );
 	};
 
-	// The draft changed what the list says of a component, and the tabs of its view what they count
+	// The draft changed what the table says of a group, and the tabs of its view what they count
 	const badges = function( group ) {
 
 		const view = CO.views[group];
@@ -3255,10 +3328,10 @@
 		view.strip.badge( 'looks', held.looks > 0 ? held.looks : '' );
 	};
 
-	// The list is drawn anew where it is on screen; while a component is open it is drawn when that is left
+	// The table is drawn anew where it is on screen; while a group is open it is drawn when that is left
 	const refresh = function() {
 
-		if( CO.rows !== null && CO.group === '' )
+		if( CO.table !== null && CO.group === '' )
 			drawList();
 	};
 
@@ -3333,15 +3406,53 @@
 			id			: 'theme-lab-component-'+ group,
 			label		: word('component/tabs'),
 			active	: CO.tab,
-			onSelect	: function( key ) {
+			// The tab is the screen's and not the address's: the address names the group
+			onSelect	: function( key ) { CO.tab = key },
+		} );
 
-				const where = router();
+		CO.body.appendChild( view.el );
 
-				CO.tab = key;
+		return view;
+	};
 
-				if( where !== null )
-					where.go( 'theme-lab', placed( 'components', [] ) );
-			},
+	/**
+	 *	The view of the page: the tokens of the page under their headings and the theme.css of the working theme, each in a tab. It is built with the area, as the fields of the css hold what was typed
+	 *	and the hooks of the draft belong to the screen
+	 *
+	 *	@param		{Object}		lab						What the screen gives an area
+	 *
+	 *	@return		{Object}
+	 */
+	const pageView = function( lab ) {
+
+		const view = { group : 'page', name : word('components/page'), el : el( 'div', 'theme-lab-component-view' ), panes : Object.create( null ), chips : Object.create( null ), strip : null };
+
+		view.el.dataset.group = 'page';
+		view.el.hidden = true;
+
+		const items = PAGE_SUBS.map( function( key ) {
+
+			const pane = el( 'div', 'theme-lab-sub' );
+
+			pane.dataset.part = key;
+			view.panes[key] = pane;
+			view.el.appendChild( pane );
+
+			return { key : key, label : word( key === 'css' ? 'page/tab/css' : 'component/tab/'+ key ), panel : pane };
+		} );
+
+		renderPage( view.panes.tokens, lab );
+		renderCss( view.panes.css, lab );
+
+		const held = standing( 'page' );
+
+		items[0].badge = held.set > 0 ? held.set : undefined;
+
+		view.strip = Nino.adminUi.tabs( items, {
+			id			: 'theme-lab-component-page',
+			label		: word('component/tabs'),
+			active	: PAGE_SUBS[0],
+			onSelect	: function( key ) { CO.tab = key },
 		} );
 
 		CO.body.appendChild( view.el );
@@ -3357,7 +3468,7 @@
 		CO.before = S.page;
 		CO.jumped = '';
 
-		if( S.page === demo || ( S.data.demos ?? [] ).some( function( one ) { return one.key === group } ) === false )
+		if( group === 'page' || S.page === demo || ( S.data.demos ?? [] ).some( function( one ) { return one.key === group } ) === false )
 			return;
 
 		S.page = demo;
@@ -3380,9 +3491,9 @@
 	};
 
 	/**
-	 *	A component is open: its view takes the place of the list, the preview shows its demo, the context bar and the strip of the level are those of the component, and the tab is the one asked for
+	 *	A group is open: its view takes the place of the table, the preview shows its demo, the context bar and the strip of the level are those of the group, and the tab is the one asked for
 	 *
-	 *	@param		{string}		group
+	 *	@param		{string}		group						The key of a group of the answer, or 'page'
 	 *	@param		{string}		tab
 	 *	@param		{Object}		options					{ initial, focus } - initial where the screen is being drawn (the preview is loaded at its end), focus where the hand opened it
 	 *
@@ -3411,14 +3522,14 @@
 					title	: view.name,
 					code	: group,
 					back	: {
-						to			: word('area/components'),
-						href		: where === null ? undefined : where.href( 'theme-lab', [ 'components' ] ),
+						to			: word('area/looks'),
+						href		: where === null ? undefined : where.href( 'theme-lab', [ 'looks' ] ),
 						onClick	: function() {
 
 							closeComponent( { focus : true } );
 
 							if( where !== null )
-								where.go( 'theme-lab', placed( 'components', [] ) );
+								where.go( 'theme-lab', placed( 'looks', [] ) );
 						},
 					},
 					strip	: view.strip,
@@ -3434,9 +3545,9 @@
 	};
 
 	/**
-	 *	The component that is open is left: the list is back, the preview shows the page it showed before - where the hand has not chosen another - and the looks it was asked to show are not shown any more
+	 *	The group that is open is left: the table is back, the preview shows the page it showed before - where the hand has not chosen another - and the looks it was asked to show are not shown any more
 	 *
-	 *	@param		{Object}		[options]				{ keep, focus } - keep where another component is opened at once, focus where the focus goes to the row of the component that was left
+	 *	@param		{Object}		[options]				{ keep, focus } - keep where another group is opened at once, focus where the focus goes to the row of the group that was left
 	 *
 	 *	@return		{void}
 	 */
@@ -3466,43 +3577,42 @@
 		drawList();
 		layout();
 
-		if( options.focus === true ) {
-
-			const row = Array.prototype.slice.call( CO.rows.querySelectorAll('li') ).find( function( one ) { return one.dataset.row === group } );
-			const open = row === undefined ? null : row.querySelector('.nino-admin-row-open');
-
-			if( open !== null )
-				open.focus();
-		}
+		if( options.focus === true )
+			CO.table.focusRow( group );
 	};
 
-	// What an address says of the area: no component is the list, a component of the answer is open with the tab the address names - the one that is open where the address names none for the same component
+	// What an address says of the area: no group is the table, the page or a group of the answer is open - with the tab the address names after the group (the address of an earlier lab; the screen writes the group alone),
+	// else the tab it had where it was open, else the first. An address that goes on to a component and a style (the editor of a style) is the group's: the lab has no view of a single style yet
 	const showComponent = function( rest, options ) {
 
 		const group = rest[0] ?? '';
 
-		if( group === '' || componentList().some( function( one ) { return one.group === group } ) === false ) {
+		if( group !== 'page' && ( group === '' || componentList().some( function( one ) { return one.group === group } ) === false ) ) {
 			closeComponent( options );
 			return;
 		}
 
-		openComponent( group, SUBS.indexOf( rest[1] ) !== -1 ? rest[1] : ( CO.group === group ? CO.tab : SUBS[0] ), options ?? {} );
+		const tabs = group === 'page' ? PAGE_SUBS : SUBS;
+
+		const named = rest.length === 2 && tabs.indexOf( rest[1] ) !== -1 ? rest[1] : '';
+
+		openComponent( group, named !== '' ? named : ( CO.group === group && tabs.indexOf( CO.tab ) !== -1 ? CO.tab : tabs[0] ), options ?? {} );
 	};
 
-	// A row of the list is pressed: the component is open, and the address says so
+	// A row of the table is pressed: the group is open, and the address says so
 	const openByHand = function( group ) {
 
 		const where = router();
 
-		showComponent( [ group, SUBS[0] ], { focus : true } );
+		showComponent( [ group ], { focus : true } );
 
 		if( where !== null )
-			where.go( 'theme-lab', placed( 'components', [] ) );
+			where.go( 'theme-lab', placed( 'looks', [] ) );
 	};
 
 	/**
-	 *	The area: over the whole width the list of the components - the search, "Take from a theme" and a row for each component with what it has and what is set - and, where a row was opened, the view of
-	 *	that component beside the preview. The looks, the parts and the tokens are drawn for all the components in the models of the screen; a view is built when it is opened
+	 *	The area: over the whole width the table of the page and the groups - the search and a row for each with what it has and what is set - and, where a row was opened, the view of that row beside the preview.
+	 *	The tokens, the looks and the parts are drawn for all the groups in the models of the screen; a view is built when it is opened, the view of the page is built here
 	 *
 	 *	@param		{Element}		body
 	 *	@param		{Object}		lab						What the screen gives an area
@@ -3511,6 +3621,7 @@
 	 */
 	const renderComponents = function( body, lab ) {
 
+		initTokens( lab );
 		initLooks( lab );
 		initParts( lab );
 
@@ -3519,31 +3630,52 @@
 		CO.views = Object.create( null );
 		CO.group = '';
 		CO.tab = SUBS[0];
-		CO.query = '';
+		CO.held = {};
 		CO.before = '';
 		CO.jumped = '';
 		CO.level = null;
 		CO.stale = false;
+		CO.table = null;
 		CO.list = el( 'div', 'theme-lab-components-list' );
-		CO.rows = el( 'div', 'theme-lab-components-rows' );
 
-		CO.bar = Nino.adminUi.filterBar( {
-			className	: 'theme-lab-components-filter',
-			search		: { label : word('components/search'), placeholder : word('components/search'), id : 'theme-lab-components-search', onInput : function( value ) { CO.query = value; drawList() } },
-			items			: [ takeButton('') ],
+		const mount = el( 'div', 'theme-lab-components-rows' );
+
+		CO.list.appendChild( mount );
+		body.appendChild( CO.list );
+		CO.views.page = pageView( lab );
+
+		// The sort is off in every column: the row Page stands first, whatever a head was pressed
+		CO.table = Nino.adminUi.directory( {
+			mount		: mount,
+			rows		: tableRows(),
+			rowKey	: 'key',
+			columns	: [
+				{ key : 'name', label : word('components/col/name'), primary : true, sortable : false, render : nameCell },
+				{ key : 'components', label : word('components/col/components'), sortable : false },
+				{ key : 'looks', label : word('components/col/looks'), sortable : false },
+				{ key : 'tokens', label : word('components/col/tokens'), sortable : false },
+			],
+			labels		: { search : word('components/search'), empty : word('components/nomatch'), noMatch : word('components/nomatch') },
+			// The key is read by the search besides what the cells say: a group is found by its word as well
+			searchText	: function( row ) { return row.key },
+			state			: CO.held,
+			onState		: function( state ) { CO.held = state },
+			onOpen		: function( row ) { openByHand( row.key ) },
 		} );
 
-		CO.list.appendChild( CO.bar.el );
-		CO.list.appendChild( CO.rows );
-		body.appendChild( CO.list );
-		drawList();
-
-		// Import in the bar opens the look pool over the lab; the pool is given the lab and reads nothing until it is opened
+		// Import and Import from a theme in the bar open the look pool and the dialog of the themes over the lab; the pool is given the lab and reads nothing until it is opened
 		if( typeof lookPool() === 'object' ) {
 
 			lookPool().attach( lab );
-			lab.onLead( 'import', importLooks, 'components' );
+			lab.onLead( 'import', importLooks, 'looks' );
 		}
+
+		lab.onLead( 'take', function() { takeDialog( scopeOf() ) }, 'looks' );
+	};
+
+	// The group the window of the looks and the dialog of the themes offer first: the one that is open, none for the page and over the table
+	const scopeOf = function() {
+		return CO.group === 'page' ? '' : CO.group;
 	};
 
 	// The look pool of the lab (admin-pool.js, loaded after this file): the object is there once the page is, and a page that has not loaded it has no Import in this area
@@ -3551,7 +3683,7 @@
 		return Nino.admin['theme-lab'].lookpool;
 	};
 
-	// Import in the bar of the area Components: the window of the looks, over the list and over the view of a component - which has its group chosen in it. Where something was imported the lab is read anew
+	// Import in the bar of the area Styles: the window of the looks, over the table and over the view of a group - which has its group chosen in it. Where something was imported the lab is read anew
 	// and the focus is on the button that opened the window
 	const importLooks = function() {
 
@@ -3561,13 +3693,17 @@
 				CO.focus = 'import';
 				S.panel.reload();
 			}
-		}, { category : CO.group } );
+		}, { category : scopeOf() } );
 	};
 
-	// The area is the one that is shown: Import is there, and the focus is on it where the window of the looks was closed after an import (the lab was read anew)
+	// The area is the one that is shown: Import and Import from a theme are there, and the focus is on Import where the window of the looks was closed after an import (the lab was read anew)
 	const showImport = function() {
 
 		const button = CO.lab === null ? null : CO.lab.lead('import');
+		const take = CO.lab === null ? null : CO.lab.lead('take');
+
+		if( take !== null )
+			take.hidden = false;
 
 		if( button === null )
 			return;
@@ -3580,15 +3716,19 @@
 		}
 	};
 
-	// Another area is the one that is shown: Import is Blocks' there, and the window of the looks is closed
+	// Another area is the one that is shown: Import is Blocks' there, Import from a theme is nobody's, and the window of the looks is closed
 	const hideImport = function() {
 
 		const button = CO.lab === null ? null : CO.lab.lead('import');
+		const take = CO.lab === null ? null : CO.lab.lead('take');
 
 		CO.focus = '';
 
 		if( button !== null )
 			button.hidden = true;
+
+		if( take !== null )
+			take.hidden = true;
 
 		if( typeof lookPool() === 'object' )
 			lookPool().close();
@@ -3596,9 +3736,9 @@
 
 	// --- taking from a theme ----------------------------------------------------------------------------------------
 
-	// The button of the dialog, over the list of the components and in the view of a component: the dialog is the same, and the group ('' over the list) says what it offers first
+	// The button of the dialog in the view of a group: the dialog is the one of the bar, and the group says what it offers first
 	const takeButton = function( group ) {
-		return Nino.adminUi.button( word('take'), function() { takeDialog( group ) }, { kind : 'secondary', id : group === '' ? 'theme-lab-take' : 'theme-lab-take-'+ group } );
+		return Nino.adminUi.button( word('take'), function() { takeDialog( group ) }, { kind : 'secondary', id : 'theme-lab-take-'+ group } );
 	};
 
 	// What the build says of the part that was taken, as a sentence that goes behind the one that says it is taken: it rests (its feature is off, or its contract is not met), or values are left out
@@ -3862,7 +4002,7 @@
 	/**
 	 *	Take a part or a look from another theme: the themes there are to take from are asked first, then the dialog is drawn. A draft that stands makes it wait: what is taken is taken into the saved theme
 	 *
-	 *	@param		{string}		scope						The group that is open: what is of it is offered first ('' over the list)
+	 *	@param		{string}		scope						The group that is open: what is of it is offered first ('' over the table and in the page)
 	 *
 	 *	@return		{void}
 	 */
@@ -5178,7 +5318,7 @@
 		const wanted = areaOf( named.panel === 'theme-lab' ? named.parts : [] );
 
 		// An address that names no area is the area that was open: a coming back to the lab by the rail is #theme-lab and lands where it was left
-		const named_ = named.panel === 'theme-lab' && AREAS.some( function( one ) { return one.key === named.parts[0] } ) === true;
+		const named_ = named.panel === 'theme-lab' && namesArea( named.parts ) === true;
 		const at = named_ === true ? wanted : { area : S.area, parts : [] };
 
 		S.page = firstPage( list );
@@ -5276,8 +5416,10 @@
 		const bar = Nino.adminUi.saveBar( {
 			id			: 'theme-lab-bar',
 			restore	: false,
-			// Import opens the pool of the area that is shown - the block pool in Blocks, the look pool in Components -, and no other area shows it
-			lead		: [ { key : 'import', label : word('blocks/import'), onPress : function() { const open = S.hooks.lead.import?.[S.area]; if( typeof open === 'function' ) open() } } ],
+			// Import from pool opens the pool of the area that is shown - the block pool in Blocks, the look pool in Styles -, and no other area shows it; Import from theme is the area Styles' alone
+			lead		: [ 'import', 'take' ].map( function( key ) {
+				return { key : key, label : word( 'bar/'+ key ), onPress : function() { const open = S.hooks.lead[key]?.[S.area]; if( typeof open === 'function' ) open() } };
+			} ),
 			onSave	: function( done ) {
 
 				save( function( ok ) {
@@ -5361,6 +5503,7 @@
 		} );
 
 		bar.buttons.import.hidden = true;
+		bar.buttons.take.hidden = true;
 
 		// Leaving the lab with a draft that is not saved is asked about by the shell; Discard is the draft given up
 		if( typeof Nino.admin.dirty === 'object' && Nino.admin.dirty !== null )
@@ -5383,8 +5526,8 @@
 		// The area the address names has its width: the whole of it, or beside the preview
 		enter( at.area );
 
-		// A component the address names is open, with its tab
-		if( at.area === 'components' )
+		// A group the address names is open
+		if( at.area === 'looks' )
 			showComponent( at.parts, { initial : true } );
 
 		// The address is the one the screen has: a part that was cut or an area that is none is written over
@@ -5458,7 +5601,7 @@
 				return;
 
 			const at = areaOf( named.parts );
-			const named_ = AREAS.some( function( one ) { return one.key === named.parts[0] } );
+			const named_ = namesArea( named.parts );
 			const area = named_ === true ? at.area : S.area;
 			const rest = named_ === true ? at.parts : [];
 
@@ -5466,8 +5609,8 @@
 			enter( area );
 			S.view.strip.select( area );
 
-			// The component of the area Components that the address names, with its tab: none is the list
-			if( area === 'components' )
+			// The group of the area Styles that the address names: none is the table
+			if( area === 'looks' )
 				showComponent( rest, {} );
 
 			where.set( 'theme-lab', placed( area, rest ) );
