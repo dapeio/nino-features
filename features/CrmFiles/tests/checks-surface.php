@@ -26,6 +26,19 @@ check( 'the words of the package are in both languages with the same keys, none 
 		&& \Nino\Modules\Crm\Surface\Texts::word( $surface, 'filetab.tab' ) === $de['filetab.tab'] && \Nino\Modules\Crm\Surface\Texts::word( $surface, 'upload.send' ) === $de['upload.send'];
 } )() === true );
 
+check( 'the two switches of the mails in the settings of the CRM have their label and their sentence in both languages: the settings draw no raw key for them', ( static function() use ( $surface ): bool {
+	$folder = dirname( __DIR__ ). '/Surface/text/';
+	$de = (array) require $folder. 'de_DE.php';
+	$en = (array) require $folder. 'en_US.php';
+	$all = [];
+
+	foreach( [ 'files_owner', 'files_members' ] as $key )
+		foreach( [ 'sw', 'hint' ] as $part )
+			$all[] = isset( $de['mailnotes.'. $part. '-'. $key], $en['mailnotes.'. $part. '-'. $key] ) === true && \Nino\Modules\Crm\Surface\Texts::word( $surface, 'mailnotes.'. $part. '-'. $key ) === $de['mailnotes.'. $part. '-'. $key];
+
+	return array_unique( $all ) === [ true ];
+} )() === true );
+
 // --- The app Files ------------------------------------------------------------------------------------------------------------
 
 [ $status, $page ] = cfGet( $surface, '/crm/files' );

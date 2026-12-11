@@ -285,4 +285,8 @@ return [
 	'browser.editor-big' => 'Die Datei ist für den Editor zu groß.',
 	'browser.editor-utf8' => 'Die Datei ist kein Text in UTF-8, deshalb öffnet der Editor sie nicht.',
 	'browser.error-write' => 'Der Text konnte nicht gespeichert werden.',
+	'mailnotes.sw-files_owner' => 'Mail an mich, wenn ein Kunde eine Datei hochlädt',
+	'mailnotes.hint-files_owner' => 'Die Mail geht an die Kontaktadresse der Firma. Je Upload kommt eine Mail, auch wenn er mehrere Dateien enthält.',
+	'mailnotes.sw-files_members' => 'Mail an den Kunden, wenn ich ihm Dateien sichtbar mache',
+	'mailnotes.hint-files_members' => 'Jedes aktive Konto der Kundengruppe bekommt eine Mail, wenn Du eine sichtbare Datei hochlädst oder eine Datei sichtbar machst. Die Dateien einer Aktion kommen in einer Mail.',
 ];

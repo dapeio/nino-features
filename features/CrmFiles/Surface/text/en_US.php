@@ -285,4 +285,8 @@ return [
 	'browser.editor-big' => 'The file is too large for the editor.',
 	'browser.editor-utf8' => 'The file isn\'t UTF-8 text, so the editor doesn\'t open it.',
 	'browser.error-write' => 'The text couldn\'t be saved.',
+	'mailnotes.sw-files_owner' => 'Email me when a client uploads a file',
+	'mailnotes.hint-files_owner' => 'The email goes to the company\'s contact address. Each upload sends one email, even if it contains several files.',
+	'mailnotes.sw-files_members' => 'Email the client when I make files visible to them',
+	'mailnotes.hint-files_members' => 'Every active account of the client\'s group gets an email when you upload a visible file or make a file visible. The files of one action go out in one email.',
 ];
