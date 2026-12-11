@@ -25,7 +25,7 @@ const path = require('path');
 const vm = require('vm');
 
 const root = fs.realpathSync( process.env.NINO_ROOT || path.join( __dirname, '../../..' ) );
-const { check, done, load, findAll, fire, element, documentOf, matches } = require( path.join( root, 'tests/harness.js' ) );
+const { check, done, load, findAll, fire, element, documentOf, matches, adminPage } = require( path.join( root, 'tests/harness.js' ) );
 
 // A promise that is rejected and that no test waits for is a failed check with its own line - not the end of the run
 process.on( 'unhandledRejection', function( error ) {
@@ -526,7 +526,8 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 
 	check( 'no file builds markup from data: no innerHTML, outerHTML, insertAdjacentHTML, document.write, eval or Function in it', /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test( pageScript ) === false );
 	check( 'no file sets an inline style: the look is in the stylesheet (no style attribute, no .style. assignment)', /setAttribute\( *'style'|\.style\.|cssText/.test( pageScript ) === false );
-	check( 'the files post only to the endpoint of the page (one fetch) and carry no address of a host', ( pageScript.match( /wn\.fetch\(/g ) || [] ).length === 1 && /https?:\/\//.test( pageScript ) === false );
+	// The one address that stands in the files is the namespace of SVG, which names no host to ask: createElementNS() needs it to draw an icon
+	check( 'the files post only to the endpoint of the page (one fetch) and carry no address of a host', ( pageScript.match( /wn\.fetch\(/g ) || [] ).length === 1 && /https?:\/\//.test( pageScript.replaceAll( 'http://www.w3.org/2000/svg', '' ) ) === false );
 	check( 'no file of the core names a package: no feature key, no panel of a package, no word of one in its code', /crm-(documents|portal|files|review|dates|events|workshops|sign|pdf|members|termine)\b|\b(Members|Pdf|CrmDocuments|CrmPortal|CrmFiles|Money)\b|\/crm\/(dateien|files|export|uploads)/.test( pageScript ) === false );
 	check( 'no file of the core carries a German word in its code or its comments: no umlaut, no word of the screens of the first version', ( pageScript.match( /[äöüßÄÖÜ]|\b(beleg|kunde|kunden|projekt|projekte|termin|termine|datei|dateien|einstellungen|aufgaben|logbuch|uebersicht|einrichtung|freigaben)\b/i ) === null ) );
 
@@ -540,7 +541,7 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 
 	// What the scripts of the packages call under Nino.crm is declared in the description of the class Crm (Crm.php), and held here: each name is there, is a function and is written in that description
 	const declaredPoints = ['kit.make', 'state.own', 'keys.add', 'menu.add', 'pages.add', 'overview.addTile', 'wipe.addCount', 'cards.addTab', 'cards.addFact', 'cards.define', 'cards.addHead', 'overview.addBlock', 'overview.addNeed', 'overview.addData', 'settings.addTab', 'settings.addSection', 'search.add', 'lists.addColumn', 'lists.addMark', 'logbook.addKind', 'setup.addStep', 'apps.add', 'kit.publish'];
-	const declaredKit = ['append', 'ask', 'badge', 'card', 'cardList', 'clear', 'clientField', 'dmy', 'el', 'formList', 'formOf', 'format.locale', 'has', 'kv', 'link', 'menu', 'note', 'submitter', 't', 'toast', 'unsaver', 'valuesOfForm', 'api', 'call', 'crumb', 'search', 'sortHead', 'keepSearch', 'refuseAt', 'failed', 'errorText', 'saver', 'reveal', 'loading', 'loadFailed', 'data', 'dialog', 'head', 'format.money', 'format.parseMoney', 'format.rate'];
+	const declaredKit = ['append', 'ask', 'badge', 'card', 'cardList', 'clear', 'clientField', 'dmy', 'el', 'formList', 'formOf', 'format.locale', 'has', 'icon', 'iconButton', 'kv', 'link', 'menu', 'note', 'submitter', 't', 'toast', 'unsaver', 'valuesOfForm', 'api', 'call', 'crumb', 'search', 'sortHead', 'keepSearch', 'refuseAt', 'failed', 'errorText', 'saver', 'reveal', 'loading', 'loadFailed', 'data', 'dialog', 'head', 'format.money', 'format.parseMoney', 'format.rate'];
 	const declaredText = fs.readFileSync( path.join( featureDir, 'Crm.php' ), 'utf8' );
 	const missing = declaredPoints.filter( function( name ) {
 
@@ -554,8 +555,30 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 		return typeof found !== 'function' || declaredText.includes( 'kit.'+ name+ '(' ) === false;
 	} ) );
 
-	check( 'every name under Nino.crm that the scripts of the packages call is declared in the description of the class and is a function - '+ declaredPoints.length+ ' registration points and the kit of a package with '+ declaredKit.length+ ' members: a name that goes, or that the description does not write, is a failure of this line', missing.length === 0 && declaredPoints.length === 23 && declaredKit.length === 41 );
+	check( 'every name under Nino.crm that the scripts of the packages call is declared in the description of the class and is a function - '+ declaredPoints.length+ ' registration points and the kit of a package with '+ declaredKit.length+ ' members: a name that goes, or that the description does not write, is a failure of this line', missing.length === 0 && declaredPoints.length === 23 && declaredKit.length === 43 );
 	check( 'the kit a package gets at load time names what the packages after the core need and is frozen: no main, no alive, no title, no form', kitNames.length > 60 && [ 'main', 'alive', 'title', 'form', 'mine' ].every( function( name ) { return kitNames.includes( name ) === false } ) === true && Object.isFrozen( first.win.Nino.crm.kit.make( 'probe' ) ) === true );
+	// The icons of the kit are the drawings of the workbench: what Nino.adminUi.icon() of the kernel draws for a name, element by element and attribute by attribute (only the class is the kit's own), over the real script of the workbench
+	{
+		const shape = function( node ) {
+
+			const attrs = Object.keys( node.attributes ).filter( function( name ) { return name !== 'class' } ).sort().map( function( name ) { return name+ '='+ node.attributes[name] } );
+
+			return node.tagName.toLowerCase()+ '['+ attrs.join( ';' )+ ']'+ '{'+ node.children.map( shape ).join( ',' )+ '}';
+		};
+		const kernel = adminPage().ui;
+		const kit = first.win.Nino.crm.kit.make( 'probe' );
+		const names = [ 'pencil', 'copy', 'arrow-up', 'arrow-down', 'trash-2', 'ellipsis' ];
+		const button = kit.iconButton( 'trash-2', 'Remove the line', { class : 'del', danger : true, dataset : { del : 3 } } );
+		let unnamed = false;
+		let unknown = false;
+
+		try { kit.iconButton( 'trash-2', ' ' ) } catch( error ) { unnamed = error.name === 'TypeError' }
+		try { kit.icon( 'smile' ) } catch( error ) { unknown = error.name === 'TypeError' }
+
+		check( 'the six icons of the surface (pencil, copy, arrow-up, arrow-down, trash-2, ellipsis) are what the workbench draws for them: the same elements and attributes on a grid of 24, in the colour of the text, 16 pixels, hidden from a screen reader', names.every( function( name ) { return shape( kit.icon( name ) ) === shape( kernel.icon( name ) ) } ) && shape( kit.icon( 'pencil' ) ).includes( 'aria-hidden=true' ) && shape( kit.icon( 'pencil' ) ).includes( 'stroke=currentColor' ) && shape( kit.icon( 'pencil' ) ).includes( 'width=16' ) );
+		check( 'an icon button has the name as its title and its aria-label, no text, one icon, the class it was given and danger, and the data it was given; one with no name or with an icon the surface does not have is refused', button.tagName === 'BUTTON' && button.title === 'Remove the line' && button.getAttribute( 'aria-label' ) === 'Remove the line' && button.type === 'button' && button.textContent === '' && button.children.length === 1 && button.children[0].tagName.toLowerCase() === 'svg' && String( button.className ).split( ' ' ).sort().join( ' ' ) === 'danger del iconbtn' && button.dataset.del === '3' && button.getAttribute( 'danger' ) === null && unnamed === true && unknown === true );
+	}
+
 	check( 'the kit has the names of the first group a package draws with (el, t, api, toast, link, note, kv, head, dmy, stamp, clear, append, dialog, ask, projectLabel, projectText, badge, card, today, errorText, clientField)', [ 'el', 't', 'api', 'toast', 'link', 'note', 'kv', 'head', 'dmy', 'stamp', 'clear', 'append', 'dialog', 'ask', 'projectLabel', 'projectText', 'badge', 'card', 'today', 'errorText', 'clientField' ].every( function( name ) { return kitNames.includes( name ) } ) );
 	check( 'the kit has the names of the second group (hm, format, step, failed, loadFailed, loading, reveal, route, wordOf, extra, extraText, search, menu, saver, unsaver, projectNo, clientTitle, pickerClients, cardList, sortHead, keepRoles, phone, pagerOf, keepSearch, refusedText, cardTabs, cardBody, headParts, headItems, headChoice, headHasAction, headLines, PHONE, PAGE_SIZE, settingsOrdered, sitePage, quietField, quietText, saveFrom, showLink)', [ 'hm', 'format', 'step', 'failed', 'loadFailed', 'loading', 'reveal', 'route', 'wordOf', 'extra', 'extraText', 'search', 'menu', 'saver', 'unsaver', 'projectNo', 'clientTitle', 'pickerClients', 'cardList', 'sortHead', 'keepRoles', 'phone', 'pagerOf', 'keepSearch', 'refusedText', 'cardTabs', 'cardBody', 'headParts', 'headItems', 'headChoice', 'headHasAction', 'headLines', 'PHONE', 'PAGE_SIZE', 'settingsOrdered', 'sitePage', 'quietField', 'quietText', 'saveFrom', 'showLink' ].every( function( name ) { return kitNames.includes( name ) } ) );
 
@@ -579,7 +602,7 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 			one[1].split( ' ' ).filter( function( name ) { return /^[a-z][a-z0-9-]*$/.test( name ) && name.endsWith( '-' ) === false } ).forEach( function( name ) { set.add( name ) } );
 
 		const bare = [ ...set ].filter( function( name ) { return new RegExp( '\\.'+ name.replace( /-/g, '\\-' )+ '(?![\\w-])' ).test( css ) === false } ).sort();
-		const hooks = [ 'logbook-by', 'logbook-project', 'picker-options', 'secret', 'share', 'share-end', 'share-keep', 'share-source', 'shared-row', 'task-copy', 'task-date', 'task-delete', 'task-down', 'task-up', 'tasks-block' ];
+		const hooks = [ 'logbook-by', 'logbook-project', 'picker-options', 'secret', 'share', 'share-end', 'share-keep', 'share-source', 'shared-row', 'task-date', 'task-delete', 'task-down', 'task-up', 'tasks-block' ];
 
 		check( 'every class the script sets has a rule in the style sheet or is one of the hooks that have none'+ ( bare.join() === hooks.join() ? '' : ' - '+ bare.join( ' ' ) ), set.size > 100 && bare.join() === hooks.join() );
 	}
@@ -971,6 +994,61 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 		const phases = world( { hash : '#values', answers : server( { 'elements/types' : function() { return [ 200, { types : [ { type : 'crm-phases', title : 'Phasen', hint : 'The hint of the type', model : { title : { type : 'string', locale : true, label : 'Label of the title' }, order : { type : 'integer', label : 'Label of the order' } }, rights : {}, autoincrement : false } ] } ] }, 'elements/list' : function() { return [ 200, { columns : [ 'title', 'order' ], elements : [] } ] } } ) } );
 		await settle();
 		check( 'the head of a column of a type is the label its model has in the language, the key where it has none, and the sentence over the list is the hint the server sends for the type', hasText( phases.main, 'Label of the order' ) && inMain( phases, '#values-hint' ).length === 1 && inMain( phases, '#values-hint' )[0].textContent === 'The hint of the type');
+	}
+
+	// the standard actions of a row are icon buttons: an icon of the surface, no character as text, and the name as title and aria-label - the tasks (up, down, duplicate, delete) and the values (up, down)
+	{
+		const pictured = function( button, icon, name ) {
+			return button !== undefined && button.children.length === 1 && button.children[0].tagName.toLowerCase() === 'svg' && button.textContent === '' && button.title === name && button.getAttribute( 'aria-label' ) === name
+				&& button.children[0].getAttribute( 'aria-hidden' ) === 'true' && button.children[0].children.map( function( shape ) { return shape.getAttribute( 'd' ) ?? shape.tagName.toLowerCase() } ).join( ' ' ) === first.win.Nino.crm.kit.make( 'probe' ).icon( icon ).children.map( function( shape ) { return shape.getAttribute( 'd' ) ?? shape.tagName.toLowerCase() } ).join( ' ' );
+		};
+		const noSign = function( w ) { return all( w.main, 'button' ).every( function( button ) { return /^[\\u2191\\u2193\\u29C9\\u2715\\u00D7\\u22EF]$/.test( button.textContent.trim() ) === false } ) };
+		const w = world( { hash : '#project-12', answers : server() } );
+
+		await settle();
+
+		const open = inMain( w, 'li.task' ).find( function( li ) { return li.dataset.id === '1' } );
+		const set = open === undefined ? {} : { up : all( open, '.task-up' )[0], down : all( open, '.task-down' )[0], del : all( open, '.task-delete' )[0] };
+		const more = open === undefined ? undefined : all( open, '.task-more button' )[0];
+
+		check( 'a task has exactly three icon buttons, up, down and delete (arrow-up, arrow-down, trash-2), in this order, named by their words, delete in the red of danger and last', open !== undefined && all( open, '.task-icons button' ).length === 3 && all( open, '.task-icons button' ).every( function( button, at ) { return button === [ set.up, set.down, set.del ][at] } ) && pictured( set.up, 'arrow-up', texts['tasks.up'] ) && pictured( set.down, 'arrow-down', texts['tasks.down'] ) && pictured( set.del, 'trash-2', texts['tasks.delete'] ) && String( set.del.className ).split( ' ' ).includes( 'danger' ) === true && all( open, '.task-copy' ).length === 0 );
+		check( '...the copy is in the menu of the row, whose button is the icon ellipsis named by its word and not three dots as text', pictured( more, 'ellipsis', texts['tasks.menu'] ) && more.getAttribute( 'aria-haspopup' ) === 'true' && all( open, '.task-more [role="menuitem"]' ).some( function( item ) { return textOf( item ) === texts['tasks.copy'] } ) );
+		check( '...and no button of the screen is a character alone', noSign( w ) === true );
+
+		// kit.menu() itself: a label of three dots with a name is the icon whatever the class of the button; with no name, or with another word, it stays the word
+		{
+			const kit = first.win.Nino.crm.kit.make( 'probe' );
+			const made = [ '', 'sm quiet', 'sm', 'primary' ].map( function( button ) { return kit.menu( { label : '\u22ef', aria : 'More actions', button : button, items : [ { label : 'One', run : function() {} } ] } ).children[0] } );
+			const word = kit.menu( { label : 'Actions', aria : 'More actions', items : [] } ).children[0];
+			const bare = kit.menu( { label : '\u22ef', items : [] } ).children[0];
+
+			check( 'a menu whose label is three dots and that has a name draws the icon ellipsis, whatever the class of its button: the name as title and aria-label, no text, the menu still opens by it', made.every( function( button ) { return pictured( button, 'ellipsis', 'More actions' ) && button.getAttribute( 'aria-haspopup' ) === 'true' } ) && word.textContent === 'Actions' && word.children.length === 0 && bare.textContent === '\u22ef' );
+		}
+
+		const card = world( { hash : '#client-1', answers : server() } );
+
+		await settle();
+
+		const heads = all( card.main, 'button' ).filter( function( button ) { return button.getAttribute( 'aria-haspopup' ) === 'true' } );
+
+		check( '...the menu of the head of a client, which has no class on its button, is that icon, and no button of the card is a character alone', heads.length > 0 && heads.every( function( button ) { return pictured( button, 'ellipsis', button.getAttribute( 'aria-label' ) ) } ) && noSign( card ) === true );
+
+		// The row of a task shows its menu at every width: the rule that hides it is the one of the narrow window and none other (the harness has no layout)
+		{
+			const css = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm.css' ), 'utf8' );
+			const plain = css.replace( /@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '' );
+			const rule = plain.match( /(?:^|\n)\.task-more \{([^}]*)\}/ );
+
+			check( 'the menu of a task is not hidden outside a media query: copy is reachable at the width of a desktop', rule !== null && /display:\s*none/.test( rule[1] ) === false && /\.task-icons \{[^}]*display:\s*none/.test( plain ) === false );
+		}
+
+		const values = world( { hash : '#values', answers : server( { 'elements/list' : function() { return [ 200, { columns : [ 'title', 'order' ], elements : [ { uri : 'recording', label : 'Aufnahme', values : { title : 'Aufnahme', order : 10 } }, { uri : 'mix', label : 'Mix', values : { title : 'Mix', order : 20 } } ] } ] } } ) } );
+
+		await settle();
+
+		const arrows = all( values.main, 'button[data-move]' );
+
+		check( 'a value of a type with an order has up and down as icon buttons that say whose they are, the first with no way up and the last none down', arrows.length === 4 && pictured( arrows[0], 'arrow-up', texts['values.up'].replace( '%s', 'Aufnahme' ) ) && pictured( arrows[1], 'arrow-down', texts['values.down'].replace( '%s', 'Aufnahme' ) ) && arrows[0].disabled === true && arrows[3].disabled === true && arrows[1].disabled !== true && noSign( values ) === true );
 	}
 
 	// two windows: a save and a delete of a value send what was read, and where another window changed it since, the person sees what stands there and what is typed here and chooses - nothing typed is lost before
@@ -1428,7 +1506,7 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 		}
 
 		check( 'a task that is deleted in a list that was scrolled down leaves the page where it was: the list is drawn anew, and the place is put back to what it was before', [ icon, menu, last, alone ].every( function( w ) { return w.scrolls.length > 0 && JSON.stringify( w.scrolls[w.scrolls.length - 1] ) === JSON.stringify( [ 0, 1234 ] ) } ) );
-		check( 'the focus goes to the control of the same kind of the task that was next to the one deleted, the one before it where it was the last, and to the list where none is left', icon.focused === '3 btn sm quiet task-delete' && last.focused === '3 btn sm quiet task-delete' && alone.focused === 'tasks' && menu.focused.startsWith( '3 ' ) === true && menu.focused.includes( 'task-delete' ) === false );
+		check( 'the focus goes to the control of the same kind of the task that was next to the one deleted, the one before it where it was the last, and to the list where none is left', icon.focused.startsWith( '3 ' ) === true && icon.focused.includes( 'task-delete' ) === true && last.focused.startsWith( '3 ' ) === true && last.focused.includes( 'task-delete' ) === true && alone.focused === 'tasks' && menu.focused.startsWith( '3 ' ) === true && menu.focused.includes( 'task-delete' ) === false );
 	}
 
 	// a dialog that holds a frame: Escape in a frame of the page's own origin is the no of the dialog, as it is in the page; a cancel that a listener refuses keeps the dialog

@@ -408,7 +408,7 @@
 			} );
 		} } } );
 
-		const remove = kit.el( 'button', { type : 'button', class : 'btn sm quiet danger', dataset : { delete : comment.id }, text : kit.t( 'mediareview.delete' ), 'aria-label' : kit.t( 'mediareview.delete-of', who ), on : { click : function() {
+		const remove = kit.iconButton( 'trash-2', kit.t( 'mediareview.delete-of', who ), { class : 'btn sm quiet', danger : true, dataset : { delete : comment.id }, on : { click : function() {
 
 			const answers = parent === undefined && Array.isArray( comment.answers ) === true ? comment.answers.length : 0;
 			let gone = false;

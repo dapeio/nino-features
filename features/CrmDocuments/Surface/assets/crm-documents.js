@@ -3360,7 +3360,7 @@
 						kit.el( 'td', { dataset : { col : 'price', label : kit.t( 'doc.column-price' ) } }, lineField( index, 'price', { 'aria-label' : kit.t( 'doc.column-price' ), inputmode : 'decimal' }, 'r' ) ),
 						rate === null ? null : kit.el( 'td', { dataset : { col : 'rate', label : kit.t( 'doc.column-rate' ) } }, rate ),
 						kit.el( 'td', { class : 'r num amount', dataset : { col : 'amount', label : kit.t( 'doc.column-amount' ) }, text : '' } ),
-						kit.el( 'td', { dataset : { col : 'del' } }, kit.el( 'button', { type : 'button', class : 'del', title : kit.t( 'doc.line-remove' ), 'aria-label' : kit.t( 'doc.line-remove' ), text : '×', dataset : { del : index }, on : { click : function() {
+						kit.el( 'td', { dataset : { col : 'del' } }, kit.iconButton( 'trash-2', kit.t( 'doc.line-remove' ), { class : 'del', danger : true, dataset : { del : index }, on : { click : function() {
 							draft.lines.splice( index, 1 );
 							touch();
 							drawLines();

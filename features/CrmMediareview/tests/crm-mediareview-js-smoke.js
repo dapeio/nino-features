@@ -9,7 +9,7 @@ const path = require('path');
 const vm = require('vm');
 
 const root = fs.realpathSync( process.env.NINO_ROOT || path.join( __dirname, '../../..' ) );
-const { check, done, load, fire, element, documentOf, matches } = require( path.join( root, 'tests/harness.js' ) );
+const { check, done, load, fire, element, documentOf, matches, adminPage } = require( path.join( root, 'tests/harness.js' ) );
 
 // A promise that is rejected and that no test waits for is a failed check with its own line - not the end of the run
 process.on( 'unhandledRejection', function( error ) {
@@ -65,6 +65,23 @@ const own = { de_DE : wordsIn( path.join( featureDir, 'Surface/text/de_DE.php' )
 const filesWords = { de_DE : wordsIn( path.join( filesDir, 'Surface/text/de_DE.php' ) ), en_US : wordsIn( path.join( filesDir, 'Surface/text/en_US.php' ) ) };
 const texts = Object.assign( {}, wordsIn( path.join( coreDir, 'Surface/text/de_DE.php' ) ), filesWords.de_DE, own.de_DE );
 const textsEn = Object.assign( {}, wordsIn( path.join( coreDir, 'Surface/text/en_US.php' ) ), filesWords.en_US, own.en_US );
+
+/**
+ *	Whether a button is an icon button of the surface: one icon that the workbench draws the same way, no text, the name as its title and its aria-label
+ *
+ *	@param		{Object}	button
+ *	@param		{string}	icon
+ *	@param		{string}	name
+ *
+ *	@return		{boolean}
+ */
+function pictured( button, icon, name ) {
+
+	const paths = function( svg ) { return svg.children.map( function( shape ) { return shape.getAttribute( 'd' ) ?? shape.tagName.toLowerCase()+ JSON.stringify( shape.attributes ) } ).join( ' ' ) };
+
+	return button !== undefined && button !== null && button.children.length === 1 && button.children[0].tagName.toLowerCase() === 'svg' && button.textContent === '' && button.title === name && button.getAttribute( 'aria-label' ) === name
+		&& button.children[0].getAttribute( 'aria-hidden' ) === 'true' && paths( button.children[0] ) === paths( adminPage().ui.icon( icon ) );
+}
 const serverWords = { de_DE : serverWordsOf( 'de_DE' ), en_US : serverWordsOf( 'en_US' ) };
 const script = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-mediareview.js' ), 'utf8' );
 const sheet = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-mediareview.css' ), 'utf8' );
@@ -760,6 +777,7 @@ const buttonWith = function( node, text ) { return all( node, 'button' ).filter(
 	const typed = function() { return w.win.Nino.crm.state.own( MEDIA, {} ).replies };
 	const ids = function() { return inMain( w, 'li.cm[data-comment]' ).map( function( one ) { return one.dataset.comment } ).join() };
 	type( reply( 'c00000000001' ), 'not sent' );
+	check( 'the button that deletes a comment is an icon button (trash-2) named by who wrote it, in the red of danger, and carries no word of its own', pictured( inMain( w, 'button[data-delete="c00000000001"]' )[0], 'trash-2', word( 'mediareview.delete-of', 'Lena Brandt' ) ) && String( inMain( w, 'button[data-delete="c00000000001"]' )[0].className ).split( ' ' ).includes( 'danger' ) === true );
 	const deletes = w.all( 'crm-mediareview/delete' ).length;
 	click( w, inMain( w, 'button[data-delete="c00000000001"]' )[0] );
 	await settle();

@@ -786,9 +786,9 @@
 					el( 'span', { class : 'kind' }, kind[0], kind[1] === null ? null : [ ' ', el( 'span', { class : 'tag', text : kind[1] } ) ] ),
 					bodyOf( b ), err ),
 				el( 'div', { class : 'ctl' },
-					el( 'button', { type : 'button', class : 'up', 'aria-label' : t( 'pdf.up' ), title : t( 'pdf.up' ), text : '↑', disabled : index === 0, on : { click : function() { shift( index, -1 ) } } } ),
-					el( 'button', { type : 'button', class : 'down', 'aria-label' : t( 'pdf.down' ), title : t( 'pdf.down' ), text : '↓', disabled : index === draft.blocks.length - 1, on : { click : function() { shift( index, 1 ) } } } ),
-					el( 'button', { type : 'button', class : 'del', 'aria-label' : t( 'pdf.remove' ), title : t( 'pdf.remove' ), text : '×', on : { click : function() { drop( index ) } } } ) ) );
+					kit.iconButton( 'arrow-up', t( 'pdf.up' ), { class : 'up', disabled : index === 0, on : { click : function() { shift( index, -1 ) } } } ),
+					kit.iconButton( 'arrow-down', t( 'pdf.down' ), { class : 'down', disabled : index === draft.blocks.length - 1, on : { click : function() { shift( index, 1 ) } } } ),
+					kit.iconButton( 'trash-2', t( 'pdf.remove' ), { class : 'del', danger : true, on : { click : function() { drop( index ) } } } ) ) );
 		};
 
 		const drawBlocks = function() {

@@ -28,7 +28,7 @@ const path = require('path');
 const vm = require('vm');
 
 const root = fs.realpathSync( process.env.NINO_ROOT || path.join( __dirname, '../../..' ) );
-const { check, done, load, fire, element, documentOf, matches, findAll } = require( path.join( root, 'tests/harness.js' ) );
+const { check, done, load, fire, element, documentOf, matches, findAll, adminPage } = require( path.join( root, 'tests/harness.js' ) );
 
 // A promise that is rejected and that no test waits for is a failed check with its own line - not the end of the run
 process.on( 'unhandledRejection', function( error ) {
@@ -82,6 +82,23 @@ function serverWordsOf( locale ) {
 const own = { de_DE : wordsIn( path.join( featureDir, 'Surface/text/de_DE.php' ) ), en_US : wordsIn( path.join( featureDir, 'Surface/text/en_US.php' ) ) };
 const texts = Object.assign( {}, wordsIn( path.join( coreDir, 'Surface/text/de_DE.php' ) ), own.de_DE );
 const textsEn = Object.assign( {}, wordsIn( path.join( coreDir, 'Surface/text/en_US.php' ) ), own.en_US );
+
+/**
+ *	Whether a button is an icon button of the surface: one icon that the workbench draws the same way, no text, the name as its title and its aria-label
+ *
+ *	@param		{Object}	button
+ *	@param		{string}	icon
+ *	@param		{string}	name
+ *
+ *	@return		{boolean}
+ */
+function pictured( button, icon, name ) {
+
+	const paths = function( svg ) { return svg.children.map( function( shape ) { return shape.getAttribute( 'd' ) ?? shape.tagName.toLowerCase()+ JSON.stringify( shape.attributes ) } ).join( ' ' ) };
+
+	return button !== undefined && button !== null && button.children.length === 1 && button.children[0].tagName.toLowerCase() === 'svg' && button.textContent === '' && button.title === name && button.getAttribute( 'aria-label' ) === name
+		&& button.children[0].getAttribute( 'aria-hidden' ) === 'true' && paths( button.children[0] ) === paths( adminPage().ui.icon( icon ) );
+}
 const serverWords = { de_DE : serverWordsOf( 'de_DE' ), en_US : serverWordsOf( 'en_US' ) };
 const script = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-documents.js' ), 'utf8' );
 const sheet = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-documents.css' ), 'utf8' );
@@ -1614,6 +1631,9 @@ const yes = function( w ) {
 	fire( enter, 'keydown', { key : 'Enter', target : enter, preventDefault : function() {} } );
 	await settle();
 	check( '...the field of the catalogue takes the item the text finds with Enter: the line has its title, unit, unit code and price - the price of the item as it stands in a field', ( byId( fresh, 'f-lines.1.title' ) === undefined ? 0 : 1 ) === 1 && byId( fresh, 'f-lines.1.title' ).value === 'Mixing' && byId( fresh, 'f-lines.1.price' ).value === '80,00' && byId( fresh, 'f-lines.1.unit' ).value === 'Std.' );
+	const dots = inMain( fresh, 'button' ).filter( function( button ) { return button.getAttribute( 'aria-haspopup' ) === 'true' && button.getAttribute( 'aria-label' ) === texts['menu.more'] } );
+	check( '...the menu with the three dots of the editor is the icon ellipsis named by its word, with no text', dots.length === 1 && pictured( dots[0], 'ellipsis', texts['menu.more'] ) );
+	check( '...the button that takes a line out is an icon button (trash-2) with its name, in the red of danger, and no button of the editor is a character alone', pictured( inMain( fresh, 'button.del' )[1], 'trash-2', texts['doc.line-remove'] ) && String( inMain( fresh, 'button.del' )[1].className ).split( ' ' ).includes( 'danger' ) === true && inMain( fresh, 'button' ).every( function( button ) { return /^[\\u2191\\u2193\\u29C9\\u2715\\u00D7\\u22EF]$/.test( button.textContent.trim() ) === false } ) );
 	click( fresh, inMain( fresh, 'button.del' )[1] );
 	check( '...a line is taken out with its button, and the sums follow', inMain( fresh, 'button.del' ).length === 1 && textOf( inMain( fresh, '#gross' )[0] ) === '3.672,82 €' );
 

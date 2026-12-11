@@ -15,7 +15,7 @@
 	'use strict';
 
 	const core = wn.Nino.crm.core;
-	const { ADDRESS, CLIENT_FIELDS, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientTitle, dialog, dmy, el, errorText, failed, formList, formOf, head, hm, keepRoles, keepSearch, kv, link, loadFailed, loading, menu, note, pagerOf, phone, pickerClients, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reveal, saver, search, showLink, sortHead, stamp, state, step, submitter, t, toast, today, unsaver, valuesOfForm } = core;
+	const { ADDRESS, CLIENT_FIELDS, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientTitle, dialog, dmy, el, errorText, failed, formList, formOf, head, hm, icon, iconButton, keepRoles, keepSearch, kv, link, loadFailed, loading, menu, note, pagerOf, phone, pickerClients, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reveal, saver, search, showLink, sortHead, stamp, state, step, submitter, t, toast, today, unsaver, valuesOfForm } = core;
 
 	/**
 	 *	The hits of a text in the lists the search sources have loaded: for each source, at most SEARCH_MAX hits, in the order of the source and of its list
@@ -572,7 +572,7 @@
 
 		const base = {
 			PAGE_SIZE : PAGE_SIZE, PHONE : PHONE,
-			el : el, t : t, api : api, call : call, toast : toast, link : link, note : note, kv : kv, formOf : formOf, formList : formList, valuesOfForm : valuesOfForm, refuseAt : refuseAt, submitter : submitter,
+			el : el, icon : icon, iconButton : iconButton, t : t, api : api, call : call, toast : toast, link : link, note : note, kv : kv, formOf : formOf, formList : formList, valuesOfForm : valuesOfForm, refuseAt : refuseAt, submitter : submitter,
 			head : head, crumb : core.crumb, search : search, menu : menu, saver : saver, unsaver : unsaver,
 			// What a package draws its own parts with: the date and the time as the surface writes them in the language of the page, the money, the node helpers, the dialog and the question, the label of a project
 			format : wn.Nino.crm.format, dmy : dmy, hm : hm, stamp : stamp, today : today, clear : clear, append : append, dialog : dialog, ask : ask, projectLabel : projectLabel, projectText : projectText, projectNo : projectNo,

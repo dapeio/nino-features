@@ -138,6 +138,68 @@
 
 		return node;
 	};
+	// The icons of icon(): the geometry of Lucide on its 24 by 24 grid, the very paths of ICONS in the workbench's Nino.admin.js (the notice of the licence is in THIRD-PARTY-NOTICES.md of the kernel; this page loads none of the
+	// workbench's scripts). A string is the "d" of a path, an array is [ tag, attributes ]. An action of a row that has no word beside it is one of these - a character (an arrow, a cross) is no icon
+	const ICONS = {
+		'arrow-down' : [ 'M12 5v14', 'm19 12-7 7-7-7' ],
+		'arrow-up' : [ 'm5 12 7-7 7 7', 'M12 19V5' ],
+		copy : [ [ 'rect', { width : '14', height : '14', x : '8', y : '8', rx : '2', ry : '2' } ], 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2' ],
+		ellipsis : [ [ 'circle', { cx : '12', cy : '12', r : '1' } ], [ 'circle', { cx : '19', cy : '12', r : '1' } ], [ 'circle', { cx : '5', cy : '12', r : '1' } ] ],
+		pencil : [ 'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z', 'm15 5 4 4' ],
+		'trash-2' : [ 'M10 11v6', 'M14 11v6', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6', 'M3 6h18', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2' ],
+	};
+	/**
+	 *	An icon: an inline SVG of 16 pixels in the colour of the text around it, hidden from a screen reader - the name of what it stands for is the button's, not the drawing's
+	 *
+	 *	@param		{string}	name						'pencil', 'copy', 'arrow-up', 'arrow-down', 'trash-2' or 'ellipsis'
+	 *
+	 *	@return		{Object}									The svg; a name that is none of these is a TypeError
+	 */
+	const icon = function( name ) {
+
+		if( typeof name !== 'string' || Object.hasOwn( ICONS, name ) === false )
+			throw new TypeError( 'The surface has no icon named '+ String( name ) );
+
+		const space = 'http://www.w3.org/2000/svg';
+		const svg = dc.createElementNS( space, 'svg' );
+
+		[ [ 'class', 'crm-icon' ], [ 'width', '16' ], [ 'height', '16' ], [ 'viewBox', '0 0 24 24' ], [ 'fill', 'none' ], [ 'stroke', 'currentColor' ], [ 'stroke-width', '2' ], [ 'stroke-linecap', 'round' ], [ 'stroke-linejoin', 'round' ], [ 'aria-hidden', 'true' ], [ 'focusable', 'false' ] ].forEach( function( pair ) { svg.setAttribute( pair[0], pair[1] ) } );
+
+		ICONS[name].forEach( function( part ) {
+
+			const shape = dc.createElementNS( space, typeof part === 'string' ? 'path' : part[0] );
+
+			if( typeof part === 'string' )
+				shape.setAttribute( 'd', part );
+			else
+				Object.keys( part[1] ).forEach( function( key ) { shape.setAttribute( key, part[1][key] ) } );
+
+			svg.appendChild( shape );
+		} );
+
+		return svg;
+	};
+	/**
+	 *	A button that shows an icon and no word. The name is its title and its aria-label, and it is not optional: an icon is no name. The size of the target is the stylesheet's (at least 24 pixels)
+	 *
+	 *	@param		{string}	name						The name of the icon, as icon() has it
+	 *	@param		{string}	label						What the button does, as a person reads it
+	 *	@param		{Object}	[attrs]						As el() takes them (class, dataset, disabled, on); danger : true makes it red - the action that takes something away, which stands last in a row
+	 *
+	 *	@return		{Object}									The button, type button
+	 */
+	const iconButton = function( name, label, attrs ) {
+
+		if( typeof label !== 'string' || label.trim() === '' )
+			throw new TypeError( 'A button with an icon alone needs a name' );
+
+		const given = Object.assign( {}, attrs );
+		const danger = given.danger === true;
+
+		delete given.danger;
+
+		return el( 'button', Object.assign( given, { type : 'button', class : [ 'iconbtn', danger === true ? 'danger' : '', given.class ?? '' ].filter( function( one ) { return one !== '' } ).join( ' ' ), title : label, 'aria-label' : label } ), icon( name ) );
+	};
 	/**
 	 *	@param		{Object}	node
 	 *
@@ -999,7 +1061,7 @@
 	/**
 	 *	A menu: a button and the list under it
 	 *
-	 *	@param		{Object}	spec						label, aria (what a screen reader calls the button), button (the class of the button), align, tall (a long list that scrolls), items ([ { label, run, href, saved, danger } | { heading } | 'sep' ])
+	 *	@param		{Object}	spec						label (the word of the button; '⋯' alone is drawn as the icon 'ellipsis', named by aria), aria (what a screen reader calls the button), button (the class of the button), align, tall (a long list that scrolls), items ([ { label, run, href, saved, danger } | { heading } | 'sep' ])
 	 *
 	 *	@return		{Object}
 	 */
@@ -1051,7 +1113,8 @@
 			if( open === true && focus !== undefined && choices().length > 0 )
 				choices().at( focus ).focus();
 		};
-		const button = el( 'button', { type: 'button', class: 'btn '+ ( spec.button || '' ), 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': spec.aria, text: spec.label, on: { click: function( event ) {
+		const dots = spec.label === '⋯' && typeof spec.aria === 'string' && spec.aria !== '';
+		const button = el( 'button', { type: 'button', class: ( dots === true ? 'iconbtn ' : '' )+ 'btn '+ ( spec.button || '' ), 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': spec.aria, title: dots === true ? spec.aria : null, text: dots === true ? null : spec.label, on: { click: function( event ) {
 			const open = root.classList.contains( 'open' ) === false;
 			// A click of the keyboard (Enter, Space) has no position: the focus goes into the list, as it does for a menu
 			show( open, open === true && event.detail === 0 ? 0 : undefined );
@@ -1080,6 +1143,9 @@
 			if( root.classList.contains( 'open' ) === true && event.relatedTarget !== null && root.contains( event.relatedTarget ) === false )
 				show( false );
 		} );
+
+		if( dots === true )
+			button.appendChild( icon( 'ellipsis' ) );
 
 		root.appendChild( button );
 		root.appendChild( el( 'div', { class: spec.tall === true ? 'list tall' : 'list', role: 'menu' }, spec.items.map( function( item ) {
@@ -2378,6 +2444,6 @@
 		return el( 'span', { class: 'pno num', text: projectLabel( id ) } );
 	};
 
-	Object.assign( core, { ADDRESS, CLIENT_FIELDS, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientPicker, clientTitle, closeMenus, countOpen, deviceCard, dialog, dmy, el, errorText, failed, formList, formOf, head, hm, holds, home, homeHint, homeOffer, homePut, keepRoles, keepSearch, kv, leave, link, loadFailed, loading, mailtoOf, menu, note, owe, pagerOf, phone, pickerClients, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reset, reveal, saver, search, searchBox, unsaved, shortcut, showLink, sortHead, stamp, state, step, submitter, t, telOf, tile, toast, today, unsaver, valuesOfForm } );
+	Object.assign( core, { ADDRESS, CLIENT_FIELDS, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientPicker, clientTitle, closeMenus, countOpen, deviceCard, dialog, dmy, el, errorText, failed, formList, formOf, head, hm, holds, home, homeHint, homeOffer, homePut, icon, iconButton, keepRoles, keepSearch, kv, leave, link, loadFailed, loading, mailtoOf, menu, note, owe, pagerOf, phone, pickerClients, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reset, reveal, saver, search, searchBox, unsaved, shortcut, showLink, sortHead, stamp, state, step, submitter, t, telOf, tile, toast, today, unsaver, valuesOfForm } );
 
 } )( window, document );

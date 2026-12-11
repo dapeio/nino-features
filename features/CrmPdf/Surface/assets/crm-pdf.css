@@ -13,7 +13,7 @@
 .block .ctl { display: flex; flex-direction: row; gap: 4px }
 .block .ctl button { width: 32px; height: 32px; border: 1px solid var(--control); border-radius: var(--radius); background: var(--surface); color: var(--fg-2); cursor: pointer; line-height: 1 }
 .block .ctl button:hover:not([disabled]) { background: var(--surface-2); color: var(--fg) }
-.block .ctl button.del:hover { color: var(--bad) }
+.block .ctl button.del, .block .ctl button.del:hover:not([disabled]) { color: var(--bad) }
 .block .ctl button[disabled] { opacity: .35; cursor: default }
 .block .berr:empty { display: none }
 .block .state-note { margin: 0 }

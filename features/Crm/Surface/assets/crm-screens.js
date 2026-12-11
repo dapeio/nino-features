@@ -10,7 +10,7 @@
 	'use strict';
 
 	const core = wn.Nino.crm.core;
-	const { ADDRESS, CLIENT_FIELDS, PAGE_SIZE, WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, api, append, ask, badge, call, card, cardFacts, cardList, cardStrip, clear, clientField, clientPicker, clientTitle, columnRole, columnTd, columnTh, copyText, coreValues, countOpen, dataList, deviceCard, dialog, dmy, el, entryFailed, entryNode, errorText, extraText, failed, formDone, formList, formOf, formParts, formValues, guarded, has, head, headItems, headParts, holds, homeHint, keepSearch, kitOf, kv, link, listColumns, listMarks, loadColumns, loadFailed, loading, logbookKind, mailtoOf, menu, needExtra, needKnown, note, overviewBlocks, overviewTiles, owe, packageStates, pagerOf, pickerClients, projectLabel, projectNo, refresh, refuseAt, reveal, saver, search, searchBox, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, sortHead, stamp, state, step, stepList, stepStand, submitter, t, tabPattern, telOf, tile, toast, unsaver, valuesOfForm, wipeLines, wipeSentence, wordOf } = core;
+	const { ADDRESS, CLIENT_FIELDS, PAGE_SIZE, WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, api, append, ask, badge, call, card, cardFacts, cardList, cardStrip, clear, clientField, clientPicker, clientTitle, columnRole, columnTd, columnTh, copyText, coreValues, countOpen, dataList, deviceCard, dialog, dmy, el, entryFailed, entryNode, errorText, extraText, failed, formDone, formList, formOf, formParts, formValues, guarded, has, head, headItems, headParts, holds, homeHint, iconButton, keepSearch, kitOf, kv, link, listColumns, listMarks, loadColumns, loadFailed, loading, logbookKind, mailtoOf, menu, needExtra, needKnown, note, overviewBlocks, overviewTiles, owe, packageStates, pagerOf, pickerClients, projectLabel, projectNo, refresh, refuseAt, reveal, saver, search, searchBox, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, sortHead, stamp, state, step, stepList, stepStand, submitter, t, tabPattern, telOf, tile, toast, unsaver, valuesOfForm, wipeLines, wipeSentence, wordOf } = core;
 
 	/**
 	 *	@param		{Object}	need						An entry of needs()
@@ -1569,8 +1569,8 @@
 
 			const at = ordered.indexOf( one );
 
-			return el( 'td', { class: 'r act' }, el( 'button', { type: 'button', class: 'btn sm', dataset: { move: 'up' }, 'aria-label': t( 'values.up', named( one ) ), disabled: at === 0, text: '↑', on: { click: function( event ) { event.stopPropagation(); move( at, -1 ) } } } ),
-				el( 'button', { type: 'button', class: 'btn sm', dataset: { move: 'down' }, 'aria-label': t( 'values.down', named( one ) ), disabled: at === ordered.length - 1, text: '↓', on: { click: function( event ) { event.stopPropagation(); move( at, 1 ) } } } ) );
+			return el( 'td', { class: 'r act' }, iconButton( 'arrow-up', t( 'values.up', named( one ) ), { class: 'btn sm', dataset: { move: 'up' }, disabled: at === 0, on: { click: function( event ) { event.stopPropagation(); move( at, -1 ) } } } ),
+				iconButton( 'arrow-down', t( 'values.down', named( one ) ), { class: 'btn sm', dataset: { move: 'down' }, disabled: at === ordered.length - 1, on: { click: function( event ) { event.stopPropagation(); move( at, 1 ) } } } ) );
 		};
 
 		const heads = [ t( 'values.column-title' ), t( 'values.column-key' ) ].concat( columns.map( function( key ) { return labelOf( type, key ) } ) );
@@ -3011,10 +3011,9 @@
 				const shown = items.filter( function( item ) { return item.off !== true } );
 				const dated = options.app === true ? null : el( 'span', { class: 'task-date muted', text: task.done === true ? t( 'tasks.done-on', dmy( task.done_at ) ) : dmy( task.created_at ) } );
 				const icons = options.app === true ? null : el( 'span', { class: 'task-icons' }, [
-					task.done === true ? null : el( 'button', { type: 'button', class: 'btn sm quiet task-up', title: t( 'tasks.up' ), 'aria-label': t( 'tasks.up' ), disabled: first, text: '↑', on: { click: function() { act( 'crm-tasks/move', task.id, { dir : 'up' } ) } } } ),
-					task.done === true ? null : el( 'button', { type: 'button', class: 'btn sm quiet task-down', title: t( 'tasks.down' ), 'aria-label': t( 'tasks.down' ), disabled: last, text: '↓', on: { click: function() { act( 'crm-tasks/move', task.id, { dir : 'down' } ) } } } ),
-					el( 'button', { type: 'button', class: 'btn sm quiet task-copy', title: t( 'tasks.copy' ), 'aria-label': t( 'tasks.copy' ), text: '⧉', on: { click: function() { copy( task ) } } } ),
-					el( 'button', { type: 'button', class: 'btn sm quiet task-delete', title: t( 'tasks.delete' ), 'aria-label': t( 'tasks.delete' ), text: '✕', on: { click: function() { remove( task, 'icon' ) } } } ) ] );
+					task.done === true ? null : iconButton( 'arrow-up', t( 'tasks.up' ), { class: 'btn sm quiet task-up', disabled: first, on: { click: function() { act( 'crm-tasks/move', task.id, { dir : 'up' } ) } } } ),
+					task.done === true ? null : iconButton( 'arrow-down', t( 'tasks.down' ), { class: 'btn sm quiet task-down', disabled: last, on: { click: function() { act( 'crm-tasks/move', task.id, { dir : 'down' } ) } } } ),
+					iconButton( 'trash-2', t( 'tasks.delete' ), { class: 'btn sm quiet task-delete', danger: true, on: { click: function() { remove( task, 'icon' ) } } } ) ] );
 				const row = el( 'li', { class: 'task'+ ( task.done === true ? ' done' : '' ), dataset: { id: String( task.id ) } },
 					el( 'label', { class: 'hit task-hit' }, box ),
 					el( 'div', { class: 'task-main' }, area,

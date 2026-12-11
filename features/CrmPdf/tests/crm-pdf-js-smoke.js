@@ -25,7 +25,7 @@ const path = require('path');
 const vm = require('vm');
 
 const root = fs.realpathSync( process.env.NINO_ROOT || path.join( __dirname, '../../..' ) );
-const { check, done, load, element, fire, documentOf, matches, markupWrites } = require( path.join( root, 'tests/harness.js' ) );
+const { check, done, load, element, fire, documentOf, matches, markupWrites, adminPage } = require( path.join( root, 'tests/harness.js' ) );
 
 process.on( 'unhandledRejection', function( error ) {
 	check( 'no promise of the script is left rejected: '+ String( error && error.message ), false );
@@ -77,6 +77,23 @@ function pageWords( locale ) {
 }
 
 const texts = { de_DE : pageWords( 'de_DE' ), en_US : pageWords( 'en_US' ) };
+
+/**
+ *	Whether a button is an icon button of the surface: one icon that the workbench draws the same way, no text, the name as its title and its aria-label
+ *
+ *	@param		{Object}	button
+ *	@param		{string}	icon
+ *	@param		{string}	name
+ *
+ *	@return		{boolean}
+ */
+function pictured( button, icon, name ) {
+
+	const paths = function( svg ) { return svg.children.map( function( shape ) { return shape.getAttribute( 'd' ) ?? shape.tagName.toLowerCase()+ JSON.stringify( shape.attributes ) } ).join( ' ' ) };
+
+	return button !== undefined && button !== null && button.children.length === 1 && button.children[0].tagName.toLowerCase() === 'svg' && button.textContent === '' && button.title === name && button.getAttribute( 'aria-label' ) === name
+		&& button.children[0].getAttribute( 'aria-hidden' ) === 'true' && paths( button.children[0] ) === paths( adminPage().ui.icon( icon ) );
+}
 
 // --- the world: the page, the browser and the endpoint as stand-ins ------------------------------------------------
 
@@ -475,6 +492,9 @@ function server( over ) {
 		check( '...a template that a package uses says so at the top of the editor, with the packages', textOf( one( w, '#tpl-used' ) ).indexOf( 'crm-documents (3)' ) !== -1 );
 		check( '...the first block has no way up and the last none down; the others have both', all( cards[0], 'button.up' )[0].disabled === true && all( cards[5], 'button.down' )[0].disabled === true && all( cards[2], 'button.up' )[0].disabled !== true && all( cards[2], 'button.down' )[0].disabled !== true );
 
+		check( '...up, down and remove are icon buttons (arrow-up, arrow-down, trash-2) with their names, remove is red and last, and no button of the editor is a character alone', pictured( all( cards[2], 'button.up' )[0], 'arrow-up', texts.de_DE['pdf.up'] ) && pictured( all( cards[2], 'button.down' )[0], 'arrow-down', texts.de_DE['pdf.down'] ) && pictured( all( cards[2], 'button.del' )[0], 'trash-2', texts.de_DE['pdf.remove'] ) && all( cards[2], '.ctl button' ).pop() === all( cards[2], 'button.del' )[0] && String( all( cards[2], 'button.del' )[0].className ).split( ' ' ).includes( 'danger' ) === true && all( w.main, 'button' ).every( function( button ) { return /^[\\u2191\\u2193\\u29C9\\u2715\\u00D7\\u22EF]$/.test( button.textContent.trim() ) === false } ) );
+
+		check( '...the menu behind the three dots of the editor is the icon ellipsis named by its word, the button of the menu of any class', all( w.main, 'button' ).filter( function( button ) { return button.getAttribute( 'aria-haspopup' ) === 'true' } ).length > 0 && all( w.main, 'button' ).filter( function( button ) { return button.getAttribute( 'aria-haspopup' ) === 'true' } ).filter( function( button ) { return button.getAttribute( 'aria-label' ) === texts.de_DE['pdf.more'] } ).length === 1 && all( w.main, 'button' ).filter( function( button ) { return button.getAttribute( 'aria-haspopup' ) === 'true' } ).filter( function( button ) { return button.getAttribute( 'aria-label' ) === texts.de_DE['pdf.more'] } ).every( function( button ) { return pictured( button, 'ellipsis', texts.de_DE['pdf.more'] ) } ) );
 		click( all( cards[2], 'button.up' )[0] );
 		await settle();
 		check( 'a block is moved up with its button, and the focus stays on that arrow at the new place of the card', all( w.main, '.block' ).map( function( card ) { return card.dataset.type } ).join() === 'html,slot,html,input,signature,pagebreak'
