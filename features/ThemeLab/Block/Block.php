@@ -45,6 +45,8 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/variant-make'		=> [ self::class, 'apiVariantMake' ],
 				'theme-lab/variant-rename'	=> [ self::class, 'apiVariantRename' ],
 				'theme-lab/variant-order'		=> [ self::class, 'apiVariantOrder' ],
+				'theme-lab/variant-standard'	=> [ self::class, 'apiVariantStandard' ],
+				'theme-lab/variant-hidden'	=> [ self::class, 'apiVariantHidden' ],
 				'theme-lab/variant-remove'	=> [ self::class, 'apiVariantRemove' ],
 			];
 		}
@@ -69,6 +71,8 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/variant-make'	=> 'Make variant "'. Sheet::keyOf( self::_first( $data['label'] ?? '' ), Sheet::VARIANT ). '" of block "'. $key. '"',
 				'theme-lab/variant-rename'	=> 'Rename variant "'. \Nino\Admin\Admin::postString( $data, 'variant' ). '" of block "'. $key. '"',
 				'theme-lab/variant-order'	=> 'Order the variants of block "'. $key. '"',
+				'theme-lab/variant-standard'	=> 'Make form "'. \Nino\Admin\Admin::postString( $data, 'variant' ). '" the standard form of block "'. $key. '"',
+				'theme-lab/variant-hidden'	=> ( ( $data['hidden'] ?? false ) === true ? 'Hide' : 'Show' ). ' form "'. \Nino\Admin\Admin::postString( $data, 'variant' ). '" of block "'. $key. '"',
 				'theme-lab/variant-remove'	=> 'Remove variant "'. \Nino\Admin\Admin::postString( $data, 'variant' ). '" of block "'. $key. '"',
 				default										=> '',
 			};
@@ -978,8 +982,8 @@ namespace Nino\Modules\ThemeLab {
 					if( isset( $details['images'][$name] ) === true )
 						$meta['images'][$name] = $details['images'][$name];
 
-				// What the block names and the sheet does not touch stays as the file has it
-				foreach( [ 'label', 'variants', 'source' ] as $kept )
+				// What the block names and the sheet does not touch stays as the file has it: the label of block.tpl, the variants, the standard form and the hidden block.tpl
+				foreach( [ 'label', 'variants', 'standard', 'hidden', 'source' ] as $kept )
 					if( array_key_exists( $kept, $was ) === true )
 						$meta[$kept] = $was[$kept];
 
@@ -1471,10 +1475,14 @@ namespace Nino\Modules\ThemeLab {
 
 				$renamed = [];
 
+				// A variant that is renamed keeps what else it has - it may be hidden - and takes the standard form with it
 				foreach( $variants as $name => $variant )
-					$renamed[$name === $form ? $to : $name] = $name === $form && $labels !== [] ? [ 'label' => $labels ] : $variant;
+					$renamed[$name === $form ? $to : $name] = $name === $form && $labels !== [] ? array_replace( (array) $variant, [ 'label' => $labels ] ) : $variant;
 
 				$meta['variants'] = $renamed;
+
+				if( $to !== $form && ( $meta['standard'] ?? '' ) === $form )
+					$meta['standard'] = $to;
 
 				if( $to !== $form ) {
 					$parts['variants'] = [];
@@ -1521,6 +1529,79 @@ namespace Nino\Modules\ThemeLab {
 				$meta['variants'][$name] = $variants[$name];
 
 			self::_written( $appData, $request, $call, [ 'json' => json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n" ] + $call['old'], [] );
+		}
+
+		/**
+		 *	Make a form the standard form of the block: the one that is put in where a person makes no choice and that stands first in every list. block.tpl is '' (the key is left out of block.json); a
+		 *	hidden form that becomes the standard form is shown in the same write, since the standard form is always offered. No file is swapped. Soft, on the stamp the screen read
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiVariantStandard( array &$appData, array &$request ): void {
+
+			$call = self::_variants( $appData, $request );
+			$form = $call === null ? null : self::_form( $appData, $request, $call['key'], false );
+
+			if( $call === null || $form === null )
+				return;
+
+			$meta = $call['meta'];
+
+			if( $form === '' ) {
+				unset( $meta['standard'], $meta['hidden'] );
+			}
+			else {
+				$meta['standard'] = $form;
+				unset( $meta['variants'][$form]['hidden'] );
+			}
+
+			self::_written( $appData, $request, $call, [ 'json' => json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n" ] + $call['old'], [ 'variant' => $form ] );
+		}
+
+		/**
+		 *	Hide a form of the block from the choice where a page is built, or show it: block.tpl is '' ("hidden": true at the top of block.json), a variant has its own. The standard form is
+		 *	always offered and is refused (theme-lab_block_variant_standard). The form stays in the lab, the pool and the files of the theme, and the pages that have it keep it. Soft, on the
+		 *	stamp the screen read
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiVariantHidden( array &$appData, array &$request ): void {
+
+			$call = self::_variants( $appData, $request );
+			$form = $call === null ? null : self::_form( $appData, $request, $call['key'], false );
+
+			if( $call === null || $form === null )
+				return;
+
+			$meta = $call['meta'];
+			$hide = ( $call['data']['hidden'] ?? false ) === true;
+
+			if( $hide === true && (string) ( $meta['standard'] ?? '' ) === $form ) {
+				self::_fail( $request, 409, 'the standard form is always offered', 'theme-lab_block_variant_standard', [], 'variant' );
+				return;
+			}
+
+			if( $form === '' ) {
+
+				if( $hide === true )
+					$meta['hidden'] = true;
+				else
+					unset( $meta['hidden'] );
+			}
+			else if( $hide === true ) {
+				$meta['variants'][$form]['hidden'] = true;
+			}
+			else {
+				unset( $meta['variants'][$form]['hidden'] );
+			}
+
+			self::_written( $appData, $request, $call, [ 'json' => json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n" ] + $call['old'], [ 'variant' => $form, 'hidden' => $hide ] );
 		}
 
 		/**

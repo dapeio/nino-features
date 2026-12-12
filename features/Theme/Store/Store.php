@@ -55,7 +55,7 @@ namespace Nino\Modules\Theme {
 		private const array ORDER = [
 			'theme.json'	=> [ 'key', 'version', 'name', 'description', 'license', 'brand', 'source' ],
 			'part.json'		=> [ 'contract', 'tokens', 'looks', 'standard', 'source' ],
-			'block.json'	=> [ 'name', 'description', 'category', 'rank', 'images', 'label', 'variants', 'source' ],
+			'block.json'	=> [ 'name', 'description', 'category', 'rank', 'images', 'label', 'variants', 'standard', 'hidden', 'source' ],
 		];
 
 		// How far below the folder the files of the list lie: blocks/<block>/images/<file>

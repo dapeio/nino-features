@@ -70,7 +70,7 @@ function varCall( array &$appData, string $action, array $data = [] ): array {
 
 	$data += [ 'locale' => 'de_DE' ];
 
-	if( in_array( $action, [ 'block-make', 'variant-make', 'variant-rename', 'variant-order', 'variant-remove' ], true ) === true )
+	if( in_array( $action, [ 'block-make', 'variant-make', 'variant-rename', 'variant-order', 'variant-standard', 'variant-hidden', 'variant-remove' ], true ) === true )
 		$data += [ 'stamp' => Theme::stamp( $appData ) ];
 
 	[ $status, $body ] = ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], $data, 'theme-lab/'. $action );
@@ -244,15 +244,17 @@ $folder = static function( string $key ) use ( $working ): array {
 	return array_keys( array_filter( $working(), static fn( string $path ): bool => str_starts_with( $path, 'blocks/'. $key. '/' ), ARRAY_FILTER_USE_KEY ) );
 };
 $variantActions = array_values( array_filter( array_keys( \Nino\Modules\ThemeLab\Admin::actions() ), static fn( string $action ): bool => str_starts_with( $action, 'theme-lab/variant-' ) === true ) );
-check( 'the panel has the four actions of the variants, each a call of the class Block', $variantActions === [ 'theme-lab/variant-make', 'theme-lab/variant-rename', 'theme-lab/variant-order', 'theme-lab/variant-remove' ] );
+check( 'the panel has the six actions of the variants, each a call of the class Block', $variantActions === [ 'theme-lab/variant-make', 'theme-lab/variant-rename', 'theme-lab/variant-order', 'theme-lab/variant-standard', 'theme-lab/variant-hidden', 'theme-lab/variant-remove' ] );
 check( 'the activity log has a line for each, with the key of the block and the variant where the request names it', str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/variant-make', [ 'key' => 'preise', 'label' => 'Vier Spalten' ] ), 'vier-spalten' ) === true
 	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/variant-rename', [ 'key' => 'preise', 'variant' => 'vier' ] ), 'preise' ) === true
 	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/variant-order', [ 'key' => 'preise' ] ), 'preise' ) === true
+	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/variant-standard', [ 'key' => 'preise', 'variant' => 'vier' ] ), 'vier' ) === true
+	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/variant-hidden', [ 'key' => 'preise', 'variant' => 'vier', 'hidden' => true ] ), 'Hide' ) === true
 	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/variant-remove', [ 'key' => 'preise', 'variant' => 'vier' ] ), 'vier' ) === true );
 
 // The panel sends the language with each of them: a request without it is refused, and nothing is written
 $tree = varTree( $dir );
-foreach( [ 'variant-make' => [ 'key' => 'preise', 'label' => 'Quiet' ], 'variant-rename' => [ 'key' => 'preise', 'variant' => '', 'label' => 'Quiet' ], 'variant-order' => [ 'key' => 'preise', 'order' => [] ], 'variant-remove' => [ 'key' => 'preise', 'variant' => 'vier', 'hard' => true ] ] as $action => $data ) {
+foreach( [ 'variant-make' => [ 'key' => 'preise', 'label' => 'Quiet' ], 'variant-rename' => [ 'key' => 'preise', 'variant' => '', 'label' => 'Quiet' ], 'variant-order' => [ 'key' => 'preise', 'order' => [] ], 'variant-standard' => [ 'key' => 'preise', 'variant' => 'vier' ], 'variant-hidden' => [ 'key' => 'preise', 'variant' => 'vier', 'hidden' => true ], 'variant-remove' => [ 'key' => 'preise', 'variant' => 'vier', 'hard' => true ] ] as $action => $data ) {
 	[ $status, $body ] = ninoCall( $app, [ \Nino\Admin\Admin::class, 'handlePost' ], $data + [ 'stamp' => Theme::stamp( $app ) ], 'theme-lab/'. $action );
 	check( $action. ' without the language of the request is refused: 400, theme-lab_block_language, nothing written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_block_language' && varTree( $dir ) === $tree );
 }
@@ -616,6 +618,101 @@ $tree = varTree( $dir );
 check( 'where nobody answers a variant is not taken away as an unnamed one: hard, 409, theme-lab_block_variant_used with the count 0 and no answer of the pages', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_block_variant_used' && ( $body['params'] ?? [] ) === [ 'vier', 0 ] && array_key_exists( 'used', $body ) === true && $body['used'] === null && varTree( $dir ) === $tree );
 $app['./nino/callbacks'][Theme::USES] = $answerers;
 
+echo "\nF2. The standard form and the hidden forms\n";
+
+$app = $project();
+$dir = ninoSandboxDir( $app );
+check( 'the fixture is the block Preise with block.tpl and two variants', $fixture( $app )['problem'] === null );
+varFresh( $app );
+$formsOf = static function( array &$app ): array {
+
+	[ , $list ] = varCall( $app, 'block-list' );
+	$entries = array_values( array_filter( $list['blocks'] ?? [], static fn( array $entry ): bool => $entry['key'] === 'preise' ) );
+
+	return $entries[0]['forms'] ?? [];
+};
+$flags = static function( array $forms ): array {
+	return array_map( static fn( array $form ): string => ( $form['name'] === '' ? '-' : $form['name'] ). ( $form['standard'] === true ? '*' : '' ). ( $form['concealed'] === true ? '~' : '' ), $forms );
+};
+check( 'a block that names no standard form has block.tpl as it, and no form is hidden: the list marks it', $flags( $formsOf( $app ) ) === [ '-*', 'vier', 'drei-eins' ] && isset( $meta( 'preise' )['standard'] ) === false );
+
+// Set as standard
+$before = $states();
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'preise', 'variant' => 'vier' ] );
+check( 'a variant is made the standard form: 200, soft - no state is kept -, block.json names it, the answer names the variant and the list marks it', $status === 200 && ( $body['variant'] ?? '' ) === 'vier' && ( $meta( 'preise' )['standard'] ?? '' ) === 'vier' && $states() === $before
+	&& $flags( array_values( array_filter( $body['blocks'] ?? [], static fn( array $entry ): bool => $entry['key'] === 'preise' ) )[0]['forms'] ) === [ '-', 'vier*', 'drei-eins' ] );
+check( 'the kernel takes the file: it lists the block with its standard form', ( \Nino\Blocks::all( $app )['preise']['standard'] ?? '' ) === 'vier' );
+
+// Hide
+[ $status, $body ] = varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => 'drei-eins', 'hidden' => true ] );
+check( 'a variant is hidden: 200, the entry of the variant carries hidden, the answer says so, no state is kept, and the label stays', $status === 200 && ( $body['hidden'] ?? null ) === true && ( $meta( 'preise' )['variants']['drei-eins']['hidden'] ?? null ) === true && $states() === $before && ( $meta( 'preise' )['variants']['drei-eins']['label']['en_US'] ?? '' ) === 'Three plus one'
+	&& $flags( $formsOf( $app ) ) === [ '-', 'vier*', 'drei-eins~' ] );
+[ $status, $body ] = varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => '', 'hidden' => true ] );
+check( 'block.tpl is hidden with the key at the top of block.json', $status === 200 && ( $meta( 'preise' )['hidden'] ?? null ) === true && $flags( $formsOf( $app ) ) === [ '-~', 'vier*', 'drei-eins~' ] );
+[ $status, $body ] = varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => '', 'hidden' => false ] );
+check( 'and shown: the key is gone, not set to false', $status === 200 && array_key_exists( 'hidden', $meta( 'preise' ) ) === false && $flags( $formsOf( $app ) ) === [ '-', 'vier*', 'drei-eins~' ] );
+[ $status, $body ] = varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => 'drei-eins', 'hidden' => false ] );
+check( 'a variant that is shown has no key hidden', $status === 200 && array_key_exists( 'hidden', $meta( 'preise' )['variants']['drei-eins'] ) === false );
+
+// The standard form is never hidden
+$tree = varTree( $dir );
+[ $status, $body ] = varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => 'vier', 'hidden' => true ] );
+$said['theme-lab_block_variant_standard'] = $body['code'] ?? '';
+check( 'the standard form is not hidden: 409, theme-lab_block_variant_standard, nothing written', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_block_variant_standard' && varTree( $dir ) === $tree );
+[ $status, $body ] = varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => 'nirgends', 'hidden' => true ] );
+check( 'a form the block has not is 404, theme-lab_block_variant_unknown', $status === 404 && ( $body['code'] ?? '' ) === 'theme-lab_block_variant_unknown' && varTree( $dir ) === $tree );
+
+// A hidden form that is made the standard is shown in the same write
+varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => 'drei-eins', 'hidden' => true ] );
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'preise', 'variant' => 'drei-eins' ] );
+check( 'a hidden form made the standard form is shown in the same write', $status === 200 && ( $meta( 'preise' )['standard'] ?? '' ) === 'drei-eins' && array_key_exists( 'hidden', $meta( 'preise' )['variants']['drei-eins'] ) === false );
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'preise', 'variant' => 'nirgends' ] );
+check( 'a form the block has not is 404, theme-lab_block_variant_unknown', $status === 404 && ( $body['code'] ?? '' ) === 'theme-lab_block_variant_unknown' );
+
+// Carried through: renaming
+[ $status, $body ] = varCall( $app, 'variant-rename', [ 'key' => 'preise', 'variant' => 'drei-eins', 'to' => 'three-one' ] );
+check( 'renaming the standard form moves the standard with it', $status === 200 && ( $meta( 'preise' )['standard'] ?? '' ) === 'three-one' && isset( $meta( 'preise' )['variants']['three-one'] ) === true );
+varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => 'vier', 'hidden' => true ] );
+[ $status, $body ] = varCall( $app, 'variant-rename', [ 'key' => 'preise', 'variant' => 'vier', 'to' => 'four' ] );
+check( 'renaming a hidden form keeps it hidden and leaves the standard where it is', $status === 200 && ( $meta( 'preise' )['variants']['four']['hidden'] ?? null ) === true && ( $meta( 'preise' )['standard'] ?? '' ) === 'three-one' );
+[ $status, $body ] = varCall( $app, 'variant-rename', [ 'key' => 'preise', 'variant' => 'four', 'label' => 'Quattro' ] );
+check( 'renaming the label of a hidden form keeps it hidden', $status === 200 && ( $meta( 'preise' )['variants']['four']['hidden'] ?? null ) === true );
+
+// Carried through: saving a sheet
+[ $status, $three ] = varCall( $app, 'block-open', [ 'key' => 'preise' ] );
+[ $status, $saved ] = varCall( $app, 'block-save', [ 'key' => 'preise', 'tree' => $three['tree'], 'texts' => $three['texts'], 'base' => $three['stamp'] ] );
+check( 'saving the sheet of block.tpl keeps the standard form and the hidden forms', $status === 200 && ( $meta( 'preise' )['standard'] ?? '' ) === 'three-one' && ( $meta( 'preise' )['variants']['four']['hidden'] ?? null ) === true && array_keys( $meta( 'preise' )['variants'] ) === [ 'four', 'three-one' ] );
+[ $status, $four ] = varCall( $app, 'block-open', [ 'key' => 'preise', 'variant' => 'four' ] );
+[ $status, $saved ] = varCall( $app, 'block-save', [ 'key' => 'preise', 'variant' => 'four', 'tree' => $four['tree'], 'texts' => $four['texts'], 'base' => $four['stamp'] ] );
+check( 'saving the sheet of a variant keeps them too', $status === 200 && ( $meta( 'preise' )['standard'] ?? '' ) === 'three-one' && ( $meta( 'preise' )['variants']['four']['hidden'] ?? null ) === true );
+
+// Carried through: removing
+[ $status, $body ] = varCall( $app, 'variant-remove', [ 'key' => 'preise', 'variant' => 'three-one' ] );
+check( 'removing the standard form makes block.tpl the standard form in the same write: no key standard is left', $status === 200 && array_key_exists( 'standard', $meta( 'preise' ) ) === false && array_keys( $meta( 'preise' )['variants'] ) === [ 'four' ] && $flags( $formsOf( $app ) ) === [ '-*', 'four~' ] );
+[ $status, $body ] = varCall( $app, 'variant-remove', [ 'key' => 'preise', 'variant' => 'four' ] );
+check( 'the last variant takes standard and hidden with it', $status === 200 && array_intersect( [ 'variants', 'label', 'standard' ], array_keys( $meta( 'preise' ) ) ) === [] && ( \Nino\Blocks::all( $app )['preise']['variants'] ?? [] ) === [] );
+
+// block.tpl as the standard form: no key
+$fixture( $app );
+varFresh( $app );
+varCall( $app, 'variant-standard', [ 'key' => 'preise', 'variant' => 'vier' ] );
+varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => '', 'hidden' => true ] );
+check( 'block.json keeps its keys in the order of the store: the standard form and the hidden mark stand after the variants', array_values( array_intersect( array_keys( $meta( 'preise' ) ), [ 'label', 'variants', 'standard', 'hidden' ] ) ) === [ 'label', 'variants', 'standard', 'hidden' ] );
+check( 'the store writes the standard form and the hidden mark after the variants and before the source', array_keys( (array) json_decode( \Nino\Modules\Theme\Store::form( 'blocks/x/block.json', (string) json_encode( [ 'source' => [ 'theme' => 'a' ], 'hidden' => true, 'standard' => 'b', 'variants' => [ 'b' => [ 'hidden' => true ] ], 'name' => 'X' ] ) ), true ) ) === [ 'name', 'variants', 'standard', 'hidden', 'source' ] );
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'preise', 'variant' => '' ] );
+$fixture( $app );
+varFresh( $app );
+varCall( $app, 'variant-standard', [ 'key' => 'preise', 'variant' => 'vier' ] );
+varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => '', 'hidden' => true ] );
+[ $status, $body ] = varCall( $app, 'variant-remove', [ 'key' => 'preise', 'variant' => 'vier' ] );
+check( 'removing the standard form while block.tpl is hidden succeeds and leaves block.tpl the standard form and shown: no key standard, no key hidden', $status === 200 && array_key_exists( 'standard', $meta( 'preise' ) ) === false && array_key_exists( 'hidden', $meta( 'preise' ) ) === false && array_keys( $meta( 'preise' )['variants'] ) === [ 'drei-eins' ] );
+$fixture( $app );
+varFresh( $app );
+varCall( $app, 'variant-standard', [ 'key' => 'preise', 'variant' => 'vier' ] );
+varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => '', 'hidden' => true ] );
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'preise', 'variant' => '' ] );
+check( 'block.tpl made the standard form drops the key standard, and is shown', $status === 200 && array_key_exists( 'standard', $meta( 'preise' ) ) === false && array_key_exists( 'hidden', $meta( 'preise' ) ) === false );
+
 echo "\nG. The right\n";
 
 $tree = varTree( $dir );
@@ -627,17 +724,17 @@ foreach( [ 'the right of Theme alone' => [ Theme::PERM ], 'no right' => [] ] as 
 	$denied = [];
 
 	foreach( [ 'variant-make' => [ 'key' => 'preise', 'label' => 'Intruder' ], 'variant-rename' => [ 'key' => 'preise', 'variant' => 'vier', 'label' => 'Moved' ], 'variant-order' => [ 'key' => 'preise', 'order' => [ 'drei-eins', 'vier' ] ],
-		'variant-remove' => [ 'key' => 'preise', 'variant' => 'vier', 'hard' => true ], 'block-open' => [ 'key' => 'preise', 'variant' => 'vier' ], 'block-save' => [ 'key' => 'preise', 'variant' => 'vier', 'base' => $stamp ] ] as $action => $data ) {
+		'variant-standard' => [ 'key' => 'preise', 'variant' => 'vier' ], 'variant-hidden' => [ 'key' => 'preise', 'variant' => 'vier', 'hidden' => true ], 'variant-remove' => [ 'key' => 'preise', 'variant' => 'vier', 'hard' => true ], 'block-open' => [ 'key' => 'preise', 'variant' => 'vier' ], 'block-save' => [ 'key' => 'preise', 'variant' => 'vier', 'base' => $stamp ] ] as $action => $data ) {
 		[ $status, $body ] = varCall( $app, $action, $data + [ 'stamp' => $stamp ] );
 		$denied[$action] = $status === 403 && ( $body['code'] ?? '' ) === 'not_allowed';
 	}
 
-	check( 'with '. $label. ' every action of the variants is refused with 403 and writes nothing', array_filter( $denied ) === $denied && count( $denied ) === 6 && varTree( $dir ) === $tree );
+	check( 'with '. $label. ' every action of the variants is refused with 403 and writes nothing', array_filter( $denied ) === $denied && count( $denied ) === 8 && varTree( $dir ) === $tree );
 }
 
 ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM ] );
 
-foreach( [ 'variant-make' => [ 'key' => 'preise', 'label' => 'Late' ], 'variant-rename' => [ 'key' => 'preise', 'variant' => 'vier', 'label' => 'Moved' ], 'variant-order' => [ 'key' => 'preise', 'order' => [ 'drei-eins', 'vier' ] ], 'variant-remove' => [ 'key' => 'preise', 'variant' => 'drei-eins', 'hard' => true ] ] as $action => $data ) {
+foreach( [ 'variant-make' => [ 'key' => 'preise', 'label' => 'Late' ], 'variant-rename' => [ 'key' => 'preise', 'variant' => 'vier', 'label' => 'Moved' ], 'variant-order' => [ 'key' => 'preise', 'order' => [ 'drei-eins', 'vier' ] ], 'variant-standard' => [ 'key' => 'preise', 'variant' => 'vier' ], 'variant-hidden' => [ 'key' => 'preise', 'variant' => 'vier', 'hidden' => true ], 'variant-remove' => [ 'key' => 'preise', 'variant' => 'drei-eins', 'hard' => true ] ] as $action => $data ) {
 	[ $status, $body ] = varCall( $app, $action, [ 'stamp' => 'f00f' ] + $data );
 	$said['theme-lab_changed'] = $body['code'] ?? '';
 	check( 'on a stamp the working theme has left '. $action. ' is 409 with the code theme-lab_changed and writes nothing', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_changed' && varTree( $dir ) === $tree );
@@ -648,7 +745,7 @@ echo "\nH. The words\n";
 $codes = array_values( array_unique( array_filter( $said ) ) );
 sort( $codes );
 $own = array_values( array_filter( $codes, static fn( string $code ): bool => str_starts_with( $code, 'theme-lab_block_variant_' ) === true ) );
-$expected = [ 'theme-lab_block_variant_key', 'theme-lab_block_variant_label', 'theme-lab_block_variant_most', 'theme-lab_block_variant_off', 'theme-lab_block_variant_order', 'theme-lab_block_variant_taken', 'theme-lab_block_variant_unknown', 'theme-lab_block_variant_used' ];
+$expected = [ 'theme-lab_block_variant_key', 'theme-lab_block_variant_label', 'theme-lab_block_variant_most', 'theme-lab_block_variant_off', 'theme-lab_block_variant_order', 'theme-lab_block_variant_standard', 'theme-lab_block_variant_taken', 'theme-lab_block_variant_unknown', 'theme-lab_block_variant_used' ];
 check( 'the refusals the suite saw are the variant codes the lab sends: '. implode( ', ', $own ), $own === $expected );
 
 foreach( [ 'en_US', 'de_DE' ] as $locale ) {

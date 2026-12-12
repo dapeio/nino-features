@@ -265,17 +265,18 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		array			$block				As \Nino\Blocks::all() lists it
 		 *	@param		string		$locale
 		 *
-		 *	@return 	array											[ [ 'name', 'label', 'labels' => locale => label, 'missing' => [ feature, ... ] ], ... ]; [] where the block has no variant
+		 *	@return 	array											[ [ 'name', 'label', 'labels' => locale => label, 'missing' => [ feature, ... ], 'standard' => whether it is the standard form, 'concealed' => whether it is hidden from the choice ], ... ]; [] where the block has no variant
 		 */
 		public static function forms( array $block, string $locale ): array {
 
 			if( (array) ( $block['variants'] ?? [] ) === [] )
 				return [];
 
-			$forms = [ [ 'name' => '', 'label' => self::_localized( $block['form'] ?? null, $locale, '' ), 'labels' => (object) array_map( 'strval', (array) ( $block['form'] ?? [] ) ), 'missing' => array_values( array_map( 'strval', (array) ( $block['missing'] ?? [] ) ) ) ] ];
+			$standard = (string) ( $block['standard'] ?? '' );
+			$forms = [ [ 'name' => '', 'label' => self::_localized( $block['form'] ?? null, $locale, '' ), 'labels' => (object) array_map( 'strval', (array) ( $block['form'] ?? [] ) ), 'missing' => array_values( array_map( 'strval', (array) ( $block['missing'] ?? [] ) ) ), 'standard' => $standard === '', 'concealed' => ( $block['hidden'] ?? false ) === true ] ];
 
 			foreach( (array) $block['variants'] as $name => $variant )
-				$forms[] = [ 'name' => (string) $name, 'label' => self::_localized( $variant['label'] ?? null, $locale, (string) $name ), 'labels' => (object) array_map( 'strval', (array) ( $variant['label'] ?? [] ) ), 'missing' => array_values( array_map( 'strval', (array) ( $variant['missing'] ?? [] ) ) ) ];
+				$forms[] = [ 'name' => (string) $name, 'label' => self::_localized( $variant['label'] ?? null, $locale, (string) $name ), 'labels' => (object) array_map( 'strval', (array) ( $variant['label'] ?? [] ) ), 'missing' => array_values( array_map( 'strval', (array) ( $variant['missing'] ?? [] ) ) ), 'standard' => $standard === (string) $name, 'concealed' => ( $variant['hidden'] ?? false ) === true ];
 
 			return $forms;
 		}
@@ -678,8 +679,13 @@ namespace Nino\Modules\ThemeLab {
 
 			unset( $meta['variants'][$variant] );
 
+			// block.tpl is the standard form where the standard form goes, and the standard form is always offered
+			if( (string) ( $meta['standard'] ?? '' ) === $variant )
+				unset( $meta['standard'], $meta['hidden'] );
+
+			// The one form that is left is block.tpl and the standard form
 			if( ( $meta['variants'] ?? [] ) === [] )
-				unset( $meta['variants'], $meta['label'] );
+				unset( $meta['variants'], $meta['label'], $meta['standard'], $meta['hidden'] );
 
 			if( isset( $meta['images'] ) === true ) {
 

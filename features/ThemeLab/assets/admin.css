@@ -444,16 +444,6 @@
 	display: none;
 }
 
-#theme-lab-list .theme-lab-blocks-head {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--nino-admin-space-2);
-}
-
-#theme-lab-list .theme-lab-blocks-head:empty {
-	display: none;
-}
-
 /* The cell of the name: the name, the short name and what is said of the block, one under the other. The sign that the row opens stands after it on the line of the first one, so the cell is a box of the line */
 #theme-lab-list .theme-lab-block-name,
 .theme-lab-pool-lightbox .theme-lab-block-name {
@@ -674,7 +664,8 @@
 	gap: var(--nino-admin-space-2);
 }
 
-/* The variants of a block: the forms in the order they are offered, block.tpl first, each with its short name, what names it and the buttons that work on it */
+/* The forms of a block: New variant and Copy to the block pool over a table with a row for each form, block.tpl first and then the variants in the order of block.json. The table is short and its rows keep
+   their order, so the search and the pager it draws are not offered */
 #theme-lab-list .theme-lab-block-variants {
 	display: grid;
 	gap: var(--nino-admin-space-3);
@@ -683,46 +674,29 @@
 #theme-lab-list .theme-lab-block-variants-none,
 #theme-lab-list .theme-lab-block-variants-hint,
 #theme-lab-list .theme-lab-block-variants-most,
-#theme-lab-list .theme-lab-block-form-used,
 #theme-lab-list .theme-lab-block-form-state {
 	margin: 0;
 	font-size: var(--nino-admin-text-sm);
 	color: var(--editor-text-secondary);
 }
 
-#theme-lab-list .theme-lab-block-variants > button {
-	justify-self: start;
-}
-
-#theme-lab-list .theme-lab-block-forms {
-	display: grid;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-	border-top: 1px solid var(--editor-border);
-}
-
-#theme-lab-list .theme-lab-block-form {
+#theme-lab-list .theme-lab-block-variants-bar {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	justify-content: space-between;
-	gap: var(--nino-admin-space-2) var(--nino-admin-space-4);
-	padding: var(--nino-admin-space-3) 0;
-	border-bottom: 1px solid var(--editor-border);
+	gap: var(--nino-admin-space-2);
 }
 
-#theme-lab-list .theme-lab-block-form-text {
-	display: grid;
+#theme-lab-list .theme-lab-block-forms .nino-admin-table-toolbar,
+#theme-lab-list .theme-lab-block-forms .nino-admin-table-pager {
+	display: none;
+}
+
+#theme-lab-list .theme-lab-block-form-name,
+#theme-lab-list .theme-lab-block-form-marks {
+	display: inline-grid;
 	gap: var(--nino-admin-space-1);
-	min-width: 0;
-}
-
-#theme-lab-list .theme-lab-block-form-head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	gap: var(--nino-admin-space-2) var(--nino-admin-space-3);
+	justify-items: start;
 }
 
 #theme-lab-list .theme-lab-block-form-key {

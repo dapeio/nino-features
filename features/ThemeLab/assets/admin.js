@@ -6467,8 +6467,8 @@
 		const bar = Nino.adminUi.saveBar( {
 			id			: 'theme-lab-bar',
 			restore	: false,
-			// Import from pool opens the pool of the area that is shown - the block pool in Blocks, the look pool in Styles -, and no other area shows it; Import from theme is the area Styles' alone
-			lead		: [ 'import', 'take' ].map( function( key ) {
+			// Import from pool opens the pool of the area that is shown - the block pool in Blocks, the look pool in Styles -, and no other area shows it; New block is the area Blocks' alone, beside Import from pool; Import from theme is the area Styles' alone
+			lead		: [ 'import', 'make', 'take' ].map( function( key ) {
 				return { key : key, label : word( 'bar/'+ key ), onPress : function() { const open = S.hooks.lead[key]?.[S.area]; if( typeof open === 'function' ) open() } };
 			} ),
 			onSave	: function( done ) {
@@ -6554,6 +6554,7 @@
 		} );
 
 		bar.buttons.import.hidden = true;
+		bar.buttons.make.hidden = true;
 		bar.buttons.take.hidden = true;
 
 		// Leaving the lab with a draft that is not saved is asked about by the shell; Discard is the draft given up
