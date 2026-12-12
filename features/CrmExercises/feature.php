@@ -41,6 +41,14 @@ return [
 				'en_US' => 'Create the link of a file of a medium, or give the one it has, and take the link back; a new link has a new token.',
 				'de_DE' => 'Erstellen den Link zu einer Datei eines Mediums oder geben den vorhandenen und ziehen den Link zurück; ein neuer Link hat ein neues Token.',
 			],
+			'crm-exercises/plan' => [
+				'en_US' => 'The plan of a client for the owner: view, text, the assignments in order and the stand of each account of the client; it works where Files is off.',
+				'de_DE' => 'Der Plan eines Kunden für den Inhaber: Ansicht, Text, die Zuweisungen in Reihenfolge und der Stand je Konto des Kunden; er geht auch, wenn die Dateien aus sind.',
+			],
+			'crm-exercises/{plan-save,item-add,item-save,item-move,item-remove}' => [
+				'en_US' => 'Save the view and text of a plan, add exercises at its end, change or move assignments and take one out; a window that read an older state gets a 409 with the stored plan.',
+				'de_DE' => 'Speichern Ansicht und Text eines Plans, fügen Übungen ans Ende an, ändern und verschieben Zuweisungen und nehmen eine heraus; ein Fenster mit älterem Stand bekommt 409 und den gespeicherten Plan.',
+			],
 			'exercises_share_hits (setting)' => [
 				'en_US' => 'How many times an hour one network address may fetch links to files; 600 by default.',
 				'de_DE' => 'Wie oft eine Netzadresse Links zu Dateien je Stunde abrufen darf; Vorgabe 600.',
@@ -52,6 +60,14 @@ return [
 			'/crm status lines exercises-files, exercises-lost' => [
 				'en_US' => 'Two hints of the CRM status: files in the folder of the exercises that no medium names, and media whose file is not on the server; neither is deleted or fixed by itself.',
 				'de_DE' => 'Zwei Hinweise im Status des CRM: Dateien im Ordner der Übungen, die zu keinem Medium gehören, und Medien, deren Datei nicht auf dem Server liegt; nichts davon wird von selbst gelöscht oder behoben.',
+			],
+			'/crm status line exercises-missing' => [
+				'en_US' => 'A hint of the CRM status: the assignments of clients whose exercise is gone from the type; the owner takes them out in the plan of the client.',
+				'de_DE' => 'Ein Hinweis im Status des CRM: die Zuweisungen von Kunden, deren Übung im Typ fehlt; der Inhaber nimmt sie im Plan des Kunden heraus.',
+			],
+			'exercise-assigned, exercise-removed (logbook)' => [
+				'en_US' => 'Two kinds of the logbook of a client, one line for each assignment that is added or taken out, with the title of the exercise; text, day and order write none.',
+				'de_DE' => 'Zwei Arten im Logbuch eines Kunden, je eine Zeile für jede angefügte oder entfernte Zuweisung, mit dem Titel der Übung; Text, Datum und Reihenfolge schreiben keine.',
 			],
 			'/crm status lines exercises-type, exercises-library' => [
 				'en_US' => 'The status of the CRM says whether the element type of the exercises is whole and whether the folder for their files exists; Fix creates the folder in Files.',
@@ -75,6 +91,10 @@ return [
 				'en_US' => 'Vetoes the deletion of an exercise that an assignment or a standard plan has, in the surface and in the Elements panel alike.',
 				'de_DE' => 'Verhindert das Löschen einer Übung, die eine Zuweisung oder ein Standardplan enthält, in der Oberfläche wie im Panel Elemente.',
 			],
+			'/members/removed' => [
+				'en_US' => 'Deletes the ticks of an account that was deleted, in a transaction of its own or in the one that deletes the account.',
+				'de_DE' => 'Löscht die Haken eines gelöschten Kontos, in einer eigenen Transaktion oder in der, die das Konto löscht.',
+			],
 			'/nino/elements/committed' => [
 				'en_US' => 'Deletes the media and links of an exercise that was deleted, and then their files from Files.',
 				'de_DE' => 'Löscht die Medien und Links einer gelöschten Übung und danach ihre Dateien aus den Dateien.',
@@ -86,8 +106,8 @@ return [
 				'de_DE' => 'Der Elementtyp der Übungen mit den Feldern Name, Beschreibung und Ausgeblendet, nur ergänzend, wo das Projekt keinen Typ dieses Namens hat.',
 			],
 			'elements/privacy.php' => [
-				'en_US' => 'The section of the privacy policy at position 895: which exercise an account marked as done on which day, and when; a starting point, not legal advice.',
-				'de_DE' => 'Der Abschnitt der Datenschutzerklärung an Position 895: welche Übung ein Konto an welchem Tag als erledigt markiert hat und wann; ein Ausgangspunkt, keine Rechtsberatung.',
+				'en_US' => 'The section of the privacy policy at position 895: which exercise an account marked as done on which day, deleted with the account or the client; a starting point, not legal advice.',
+				'de_DE' => 'Der Abschnitt der Datenschutzerklärung an Position 895: welche Übung ein Konto an welchem Tag als erledigt markiert hat, gelöscht mit Konto oder Kunde; ein Ausgangspunkt, keine Rechtsberatung.',
 			],
 		],
 	],

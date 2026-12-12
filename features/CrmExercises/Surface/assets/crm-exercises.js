@@ -1731,4 +1731,26 @@
 
 	crm.menu.add( { key : 'exercises', word : function() { return kit.t( 'nav.exercises' ) }, rank : 75, page : 'exercises' } );
 
+	// --- The logbook ---------------------------------------------------------------------------------------------------
+
+	/**
+	 *	What the logbook says of an assignment that was made or taken out: the title of the exercise the server set down in the entry. It is text, and it stays text - the sentence is made with the word of the package and is shown as text
+	 *
+	 *	@param		{string}	made						The word of the entry with the title in it
+	 *	@param		{string}	plain						The word where the entry has no title: the exercise was gone
+	 *
+	 *	@return		{Function}								sentence( page, entry )
+	 */
+	const logged = function( made, plain ) {
+		return function( page, entry ) {
+
+			const title = entry.data !== null && typeof entry.data === 'object' && typeof entry.data.title === 'string' ? entry.data.title : '';
+
+			return title !== '' ? page.t( made, title ) : page.t( plain );
+		};
+	};
+
+	crm.logbook.addKind( { kind : 'exercise-assigned', source : KEY, sentence : logged( 'exercises.log-assigned', 'exercises.log-assigned-plain' ) } );
+	crm.logbook.addKind( { kind : 'exercise-removed', source : KEY, sentence : logged( 'exercises.log-removed', 'exercises.log-removed-plain' ) } );
+
 }( window, document ) );

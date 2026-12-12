@@ -1274,6 +1274,20 @@ const file = function( name, size ) {
 	await settle();
 	check( 'the text of an image for a reader is the label as it is, with its characters', all( inMain( wildImagePage, '#media-list li' )[0], 'img' )[0].getAttribute( 'alt' ) === W );
 
+	// The logbook: the two kinds the package writes are said in its own words, in both languages, and the title the server set down in an entry is text whatever it holds
+	const entry = function( id, kind, data ) { return { id : id, at : '2026-03-02T09:00:00Z', source : 'crm-exercises', kind : kind, text : '', by : 'owner@example.com', data : data, project : '', project_label : '', project_known : false } };
+	const journal = function() { return [ 200, { entries : [ entry( 4, 'exercise-assigned', { title : W, day : '' } ), entry( 3, 'exercise-removed', { title : W, day : '2026-12-14' } ), entry( 2, 'exercise-assigned', { title : '', day : '' } ), entry( 1, 'exercise-removed', {} ) ], more : false } ] };
+	const logs = library( { 'crm-logbook/list' : journal } );
+	const logPage = world( { hash : '#client-1-logbook', answers : logs.answers, packages : packages_() } );
+	await settle();
+	const lines = inMain( logPage, '.logbook-row' );
+	check( 'the logbook of a client says the kinds of the package in its own words: the title of the exercise in the sentence, and a sentence with no title where the entry has none - the title with a shortcode and markup in it is text, as typed', lines.length === 4 && asText( lines[0], own.de_DE['exercises.log-assigned'].replace( '%s', W ) ) && asText( lines[1], own.de_DE['exercises.log-removed'].replace( '%s', W ) ) && hasText( lines[2], own.de_DE['exercises.log-assigned-plain'] ) && hasText( lines[3], own.de_DE['exercises.log-removed-plain'] ) );
+	const logEn = world( { hash : '#client-1-logbook', locale : 'en_US', answers : library( { 'crm-logbook/list' : journal } ).answers, packages : packages_() } );
+	await settle();
+	const linesEn = inMain( logEn, '.logbook-row' );
+	check( 'the same in English', linesEn.length === 4 && asText( linesEn[0], own.en_US['exercises.log-assigned'].replace( '%s', W ) ) && hasText( linesEn[3], own.en_US['exercises.log-removed-plain'] ) );
+	check( 'the logbook knows the two kinds under the key of the package and no other', crm.logbook.kinds().filter( function( one ) { return one.source === 'crm-exercises' } ).map( function( one ) { return one.kind } ).join() === 'exercise-assigned,exercise-removed' );
+
 	const clash = library();
 	const hostileConflict = world( { hash : '#exercise-00001', answers : clash.answers, packages : packages_() } );
 	await settle();
@@ -1291,7 +1305,7 @@ const file = function( name, size ) {
 	await settle();
 	check( 'the sentence of a veto is text, whatever the package wrote in it', hasText( inMain( vetoed, '#exercise-veto' )[0], 'Die Übung <b>[[x]]</b> wird gebraucht.' ) && all( inMain( vetoed, '#exercise-note' )[0], 'b' ).length === 0 );
 
-	check( 'nothing the script did raised an error in the page, in any of the worlds', [ boot, empty, onlyHidden, broken, noRight, fresh, refused, w, free, gone, del, lost, unread, noElements, odd, nomedia, board, origin, noClip, refusedClip, noFiles, sender, small, nothing_, out, lost_, drop, english, englishOne, hostileConflict, vetoed ].every( function( one ) { return one.errors.length === 0 } ) );
+	check( 'nothing the script did raised an error in the page, in any of the worlds', [ logPage, logEn, boot, empty, onlyHidden, broken, noRight, fresh, refused, w, free, gone, del, lost, unread, noElements, odd, nomedia, board, origin, noClip, refusedClip, noFiles, sender, small, nothing_, out, lost_, drop, english, englishOne, hostileConflict, vetoed ].every( function( one ) { return one.errors.length === 0 } ) );
 
 	} catch( error ) {
 		check( 'the suite ran to its end: '+ ( error && error.stack ? String( error.stack ).split( '\n' ).slice( 0, 4 ).join( ' | ' ) : String( error ) ), false );

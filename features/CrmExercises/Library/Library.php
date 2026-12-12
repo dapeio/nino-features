@@ -123,6 +123,57 @@ namespace Nino\Modules\CrmExercises {
 		}
 
 		/**
+		 *	The exercises that are there with what an assignment shows of them: their title and whether they are hidden. The type file is read as ids() reads it; the defaults of a bucket (its entry '*') stand for a field an exercise does not carry, and an exercise
+		 *	that more than one bucket has is the first bucket's
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	array|null								A list of [ id (text), title, hidden ] in the order of the file; null where the type is missing or broken (state()): nothing is known of the exercises then
+		 */
+		public static function exercises( array &$appData ): ?array {
+
+			if( self::state( $appData ) !== 'ok' )
+				return null;
+
+			try {
+				$file = \Nino\Filesystem::getFileContent( $appData, self::FILE, false );
+			}
+			catch( \Throwable $e ) {
+
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
+				return null;
+			}
+
+			if( is_array( $file ) === false )
+				return null;
+
+			$found = [];
+
+			foreach( $file as $key => $bucket ) {
+
+				if( in_array( $key, self::BESIDES, true ) === true || is_array( $bucket ) === false )
+					continue;
+
+				$defaults = is_array( $bucket['*'] ?? null ) === true ? $bucket['*'] : [];
+
+				foreach( $bucket as $id => $fields ) {
+
+					$id = (string) $id;
+
+					if( $id === '*' || isset( $found[$id] ) === true || is_array( $fields ) === false )
+						continue;
+
+					$title = $fields['title'] ?? $defaults['title'] ?? '';
+					$found[$id] = [ 'id' => $id, 'title' => is_string( $title ) === true ? $title : '', 'hidden' => ( $fields['hidden'] ?? $defaults['hidden'] ?? false ) === true ];
+				}
+			}
+
+			return array_values( $found );
+		}
+
+		/**
 		 *	Whether an exercise is there: said apart from "the type cannot be read", which is no "there is no such exercise"
 		 *
 		 *	@param		array 		&$appData

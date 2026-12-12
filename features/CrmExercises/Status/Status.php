@@ -12,7 +12,8 @@ namespace Nino\Modules\CrmExercises {
 	 *						owner applies the content of the feature a second time, which adds a type that is missing and never replaces one that is there. exercises-library: whether the folder of the library is in Files
 	 *						(Library::folderState()), in the states the surface knows - ok, missing (Fix makes it), unreadable (the index of Files cannot be read: nothing is known of the folder and none is made) and off (Files is not on).
 	 *						Fix is offered to an account that may manage Files, the right Files asks for making a folder, and is no use where the folder is there: a second press makes no second folder (Library::make()).
-	 *						exercises-files and exercises-lost are hints about the media, with a number and no fix: the files in the folders of the library that no medium names, and the media whose file is not there (Files does not know it, carries it as gone or has no bytes).
+	 *						exercises-files and exercises-lost are hints about the media, with a number and no fix: the files in the folders of the library that no medium names, and the media whose file is not there (Files does not know it, carries it as gone or has no bytes). exercises-missing is a hint with a number as well: the assignments of the clients whose exercise the type has not.
+	 *						It needs no Files, and where the type cannot be read it says so and counts none.
 	 *						The label and the sentence are the words of the surface in the language of the account.
 	 *
 	 *	@package						Dape/Nino
@@ -24,6 +25,7 @@ namespace Nino\Modules\CrmExercises {
 		public const string LIBRARY = 'exercises-library';
 		public const string FILES = 'exercises-files';
 		public const string LOST = 'exercises-lost';
+		public const string MISSING = 'exercises-missing';
 
 		/**
 		 *	@param		array 		&$appData
@@ -121,6 +123,39 @@ namespace Nino\Modules\CrmExercises {
 				'label'		=> Texts::word( $appData, 'exercises.lost-label' ),
 				'detail'	=> $state === 'lost' ? sprintf( Texts::word( $appData, 'exercises.lost-lost' ), $count ) : Texts::word( $appData, 'exercises.lost-'. $state ),
 				'count'		=> $count,
+				'fixable'	=> false,
+			];
+		}
+
+		/**
+		 *	exercises-missing, a hint: the assignments of the clients whose exercise the type has not (an exercise deleted in the panel Elements, a backup of the type from before it, an assignment made while it was deleted). The owner takes them out in the plan of the
+		 *	client, which shows them as "exercise missing": no fix here. Where the type cannot be read nothing is known of them, and the line says so - it never says "none"
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	array											state ok, missing (with count) or unreadable (the count is null: nothing is known); never fixable
+		 */
+		public static function missing( array &$appData ): array {
+
+			$exercises = Library::exercises( $appData );
+			$count = 0;
+
+			if( $exercises !== null ) {
+
+				$there = array_flip( array_column( $exercises, 'id' ) );
+
+				foreach( Db::rows( $appData, 'SELECT exercise FROM exercise_items' ) as $row )
+					if( isset( $there[(string) $row['exercise']] ) === false )
+						$count++;
+			}
+
+			$state = $exercises === null ? 'unreadable' : ( $count > 0 ? 'missing' : 'ok' );
+
+			return [
+				'state'		=> $state,
+				'label'		=> Texts::word( $appData, 'exercises.missing-label' ),
+				'detail'	=> $state === 'missing' ? sprintf( Texts::word( $appData, 'exercises.missing-missing' ), $count ) : Texts::word( $appData, 'exercises.missing-'. $state ),
+				'count'		=> $exercises === null ? null : $count,
 				'fixable'	=> false,
 			];
 		}

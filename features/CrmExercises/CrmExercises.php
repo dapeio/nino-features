@@ -23,9 +23,13 @@ namespace Nino\Modules {
 	 *										and where the index of Files cannot be read there is none to name - an index that is unreadable is not an index without the folder.
 	 *
 	 *										The package docks to the core with the places the core offers and calls of another package only what the package declares for others - of Files indexState(), folders(), files(), file(), path(), disposition(), upload(), deleteFile(), MANAGE_PERM and
-	 *										the data layer Store (addFolder(), deleteFile(), folder(), inline(), cleanName(), types(), chunkBytes()), of the portal Accounts::actor(), Gate::pending() and Slots::owned(): the schema (Db::addSchema), the element type (Values::addType, screen own), the four lines of the
-	 *										status - the type of the exercises is whole, the folder of the library is there, which Fix makes, the files no medium names, the media with no file - (Status), the actions of the library at the endpoint (Api), the page of the library with its script, style sheet and part of the data block (Surface), and what goes with a client that is deleted and with the test phase: the ticks, the
-	 *										assignments and the plan of the client, in this order (Erasure). The library, the media, the links and the standard plans belong to no client and stay. Where the core or this package is off the package enters nothing.
+	 *										the data layer Store (addFolder(), deleteFile(), folder(), inline(), cleanName(), types(), chunkBytes()), of the portal Accounts::actor(), Accounts::accountsDetailed(), Gate::pending(), Greeting::zone() and clock() and Slots::owned(): the schema (Db::addSchema), the element type (Values::addType, screen own), the five lines of the
+	 *										status - the type of the exercises is whole, the folder of the library is there, which Fix makes, the files no medium names, the media with no file, the assignments whose exercise is gone - (Status), the actions of the library at the endpoint (Api), the page of the library with its script, style sheet and part of the data block (Surface), and what goes with a client that is deleted and with the test phase: the ticks, the
+	 *										assignments and the plan of the client, in this order (Erasure), and the ticks of an account that is deleted. The library, the media, the links and the standard plans belong to no client and stay. Where the core or this package is off the package enters nothing.
+	 *
+	 *										THE PLAN. The plan of a client is read and kept by the owner over the endpoint (PlanApi), and the answer is one form (Plan): the view and the text of the page, the assignments in their order with the title of their exercise, and the stand of each account of the
+	 *										client. When an assignment is due is one rule of calendar days (Schedule: pure functions, no database and no clock; the day of the server is Plan::today()). A write is one transaction with the state of the plan the window read in it (Items): two windows never
+	 *										overwrite one another, and a client that is deleted at the same moment is deleted whole or not written for. The plan needs no file, so its actions are entered where Files is off; the actions of the media are not.
 	 *
 	 *										THE MEDIA. A medium is a file of Files in the folder of the library or an address (Media); its bytes reach nobody through /.files/<id> - the folders of the group are withheld from every member and a file a medium names is held (Hold) - but through two
 	 *										routes of the package alone: /.crm/exercises/file/<id> for the owner and a client whose plan has the exercise, decided in one place (Access::may()), and /.crm/exercises/shared/<token> for whoever holds the link of a file (Share); every no is one
@@ -66,6 +70,13 @@ namespace Nino\Modules {
 
 			\Nino\Modules\Crm\Erasure::add( $appData, $package + [ 'key' => \Nino\Modules\CrmExercises\Erasure::KEY, 'count' => [ \Nino\Modules\CrmExercises\Erasure::class, 'count' ], 'rows' => [ \Nino\Modules\CrmExercises\Erasure::class, 'rows' ] ] );
 			\Nino\Modules\Crm\Wipe::add( $appData, $package + [ 'key' => \Nino\Modules\CrmExercises\Erasure::KEY, 'count' => true, 'rows_before' => 'clients', 'rows' => [ \Nino\Modules\CrmExercises\Erasure::class, 'rowsAll' ] ] );
+
+			\Nino\Modules\Crm\Status::add( $appData, $package + [ 'key' => \Nino\Modules\CrmExercises\Status::MISSING, 'rank' => 554, 'hint' => true, 'state' => [ \Nino\Modules\CrmExercises\Status::class, 'missing' ] ] );
+
+			// The plan of a client: its actions need no file, so they are there where Files is off; the kinds of the logbook the owner's steps write; the ticks of an account that is deleted go with it
+			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmExercises\PlanApi::actions(), $package + [ 'reads' => \Nino\Modules\CrmExercises\PlanApi::reads() ] );
+			\Nino\Modules\Crm\Logbook::addKinds( $appData, \Nino\Modules\CrmExercises\Items::KINDS, $package );
+			\Nino\Callbacks::registerCallback( $appData, '/members/removed', [ \Nino\Modules\CrmExercises\Erasure::class, 'callbackRemoved' ] );
 
 			\Nino\Modules\Crm\Surface\Texts::add( $appData, __DIR__. '/Surface/text', $package );
 
