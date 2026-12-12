@@ -1,0 +1,2 @@
+/*	Section, accent edge: a broad edge across the top of the section, six times the line of the page, in the accent colour of its ground	*/
+.section-wrap--look-stripe { border-top: calc( var(--page-line) * 6 ) solid var(--brand-accent); }

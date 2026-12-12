@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-wrap": {
+			"frame": {
+				"label": {
+					"de_DE": "Rahmen",
+					"en_US": "Frame"
+				},
+				"directions": [
+					"sharp",
+					"poster"
+				]
+			}
+		}
+	}
+}

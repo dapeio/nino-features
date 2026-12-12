@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-wrap": {
+			"split": {
+				"label": {
+					"de_DE": "Zweigeteilt",
+					"en_US": "Split"
+				},
+				"directions": [
+					"editorial",
+					"modern"
+				]
+			}
+		}
+	}
+}

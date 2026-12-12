@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-wrap": {
+			"rail": {
+				"label": {
+					"de_DE": "Seitenlinie",
+					"en_US": "Side rule"
+				},
+				"directions": [
+					"editorial",
+					"fine"
+				]
+			}
+		}
+	}
+}

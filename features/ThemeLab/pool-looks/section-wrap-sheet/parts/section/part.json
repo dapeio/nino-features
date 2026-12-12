@@ -1,0 +1,20 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-wrap": {
+			"sheet": {
+				"label": {
+					"de_DE": "Blatt",
+					"en_US": "Sheet"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				],
+				"tokens": {
+					"section-wrap.space": "125%"
+				}
+			}
+		}
+	}
+}

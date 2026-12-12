@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-wrap": {
+			"spotlight": {
+				"label": {
+					"de_DE": "Lichtkegel",
+					"en_US": "Spotlight"
+				},
+				"directions": [
+					"modern"
+				]
+			}
+		}
+	}
+}

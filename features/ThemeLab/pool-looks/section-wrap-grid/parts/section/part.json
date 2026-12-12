@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-wrap": {
+			"grid": {
+				"label": {
+					"de_DE": "Linienraster",
+					"en_US": "Line grid"
+				},
+				"directions": [
+					"technical"
+				]
+			}
+		}
+	}
+}

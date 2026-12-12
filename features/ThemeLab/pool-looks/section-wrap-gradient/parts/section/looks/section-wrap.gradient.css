@@ -1,0 +1,2 @@
+/*	Section, gradient: the ground runs from its own colour at the top into a breath of the accent colour at the bottom; the colour of the ground stays under the gradient, so a browser that does not know it shows the plain ground	*/
+.section-wrap--look-gradient { background-image: linear-gradient( var(--brand-ground), color-mix( in srgb, var(--brand-accent) 14%, var(--brand-ground) ) ); }

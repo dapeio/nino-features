@@ -1,0 +1,2 @@
+/*	Section, slant: a surface of its own, the ground tinted with the ink so that it reads on every ground, cut at the bottom edge, whole on the right and three quarters of the space of the section higher on the left, so that the cut shows the page behind and stays inside the padding at the bottom whatever the space token is	*/
+.section-wrap--look-slant { background-color: color-mix( in srgb, var(--brand-ground) 92%, var(--brand-ink) ); clip-path: polygon( 0 0, 100% 0, 100% 100%, 0 calc( 100% - var(--section-wrap-space) * .75 ) ); }

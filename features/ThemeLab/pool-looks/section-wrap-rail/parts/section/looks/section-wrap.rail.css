@@ -1,0 +1,2 @@
+/*	Section, side rule: every row of the section stands at a vertical rule in the accent colour at its start, three times the line of the page, with the space of the page between the rule and the columns	*/
+.section-wrap--look-rail > .section-row { padding-inline-start: var(--page-space-4); border-inline-start: calc( var(--page-line) * 3 ) solid var(--brand-accent); }

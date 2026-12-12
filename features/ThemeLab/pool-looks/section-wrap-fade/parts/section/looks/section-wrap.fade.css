@@ -1,0 +1,2 @@
+/*	Section, fade: the ground holds for the upper seven tenths and runs out into the ground tinted with the ink at the bottom, so that the section is parted from the next one by a soft edge and not a line	*/
+.section-wrap--look-fade { background-image: linear-gradient( var(--brand-ground) 70%, color-mix( in srgb, var(--brand-ground) 90%, var(--brand-ink) ) ); }

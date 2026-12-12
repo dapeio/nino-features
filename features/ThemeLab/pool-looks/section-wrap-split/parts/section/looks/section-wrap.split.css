@@ -1,0 +1,2 @@
+/*	Section, split: from the width of 768 pixels on, the left half is the ground and the right half the ground tinted with the ink, with a hard edge in the middle, for two columns; below that width the section is the plain ground	*/
+@media (min-width: 768px) { .section-wrap--look-split { background-image: linear-gradient( 90deg, var(--brand-ground) 50%, color-mix( in srgb, var(--brand-ground) 91%, var(--brand-ink) ) 50% ); } }

@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-wrap": {
+			"fade": {
+				"label": {
+					"de_DE": "Auslauf",
+					"en_US": "Fade"
+				},
+				"directions": [
+					"soft",
+					"fine"
+				]
+			}
+		}
+	}
+}

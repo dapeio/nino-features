@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-wrap": {
+			"dots": {
+				"label": {
+					"de_DE": "Punktraster",
+					"en_US": "Dot grid"
+				},
+				"directions": [
+					"playful",
+					"technical"
+				]
+			}
+		}
+	}
+}

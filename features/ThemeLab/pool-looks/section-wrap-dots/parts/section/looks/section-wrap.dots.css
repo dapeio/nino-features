@@ -1,0 +1,2 @@
+/*	Section, dot grid: round dots, one in every cell of the fourth space of the page, in the line colour of the ground mixed half into the ground so that the writing on a ground whose line colour is light stays readable, drawn as a background that repeats over the whole section	*/
+.section-wrap--look-dots { background-image: radial-gradient( circle, color-mix( in srgb, var(--brand-line) 55%, var(--brand-ground) ) calc( var(--page-line) * 2 ), transparent calc( var(--page-line) * 2 ) ); background-size: var(--page-space-4) var(--page-space-4); }

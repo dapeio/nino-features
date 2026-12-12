@@ -1,0 +1,20 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-wrap": {
+			"slant": {
+				"label": {
+					"de_DE": "Schräge",
+					"en_US": "Slant"
+				},
+				"directions": [
+					"poster",
+					"playful"
+				],
+				"tokens": {
+					"section-wrap.space": "130%"
+				}
+			}
+		}
+	}
+}

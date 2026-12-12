@@ -1,0 +1,2 @@
+/*	Section, double rule: two thin lines across the top of the section in the line colour of its ground, drawn as one border of three times the line of the page so that the browser leaves a gap between the two	*/
+.section-wrap--look-double { border-top: calc( var(--page-line) * 3 ) double var(--brand-line); }

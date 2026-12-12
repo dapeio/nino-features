@@ -1,0 +1,2 @@
+/*	Section, spotlight: a soft glow of the accent colour from the top middle of the section that fades out towards the sides and the bottom, over the ground	*/
+.section-wrap--look-spotlight { background-image: radial-gradient( ellipse 70% 80% at 50% 0, color-mix( in srgb, var(--brand-accent) 28%, transparent ), transparent ); }
