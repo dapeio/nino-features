@@ -1885,8 +1885,16 @@ namespace Nino\Modules\Builder {
 
 			$current = [ 'header' => null, 'footer' => null ];
 			$locked = [ 'header' => false, 'footer' => false ];
+			$looks = [];
+			$other = false;
 
 			foreach( Tree::read( $appData, (string) $opened[1]['source'] ) as $node ) {
+
+				if( ( $word = Tree::lookChoice( $node ) ) !== null )
+					$looks[] = $word;
+				// A call of page that is none of the form the choice writes is a piece of the page as it is written, and the choice of a look is not offered over it
+				else if( ( $node['n'] ?? '' ) === 'page' )
+					$other = true;
 
 				if( ( $choice = Tree::frameChoice( $node ) ) !== null )
 					$current[$choice[0]] = $choice[1];
@@ -1925,7 +1933,48 @@ namespace Nino\Modules\Builder {
 				if( $entry['default'] === false && $entry['name'] !== '' )
 					$called[$entry['side']][substr( $entry['template'], strlen( 'frame-'. $entry['side'] ) + 1 )] = $entry['name'];
 
-			\Nino\Http::ok( $request, [ 'sides' => $sides, 'names' => $called, 'level' => $level ] );
+			\Nino\Http::ok( $request, [ 'sides' => $sides, 'names' => $called, 'look' => self::_pageLook( $appData, $current['header'] !== null, $looks, $other ), 'level' => $level ] );
+		}
+
+		/**
+		 *	What a page chooses for its look: the looks the theme brings for the page, the one a page that chooses none has, the one the page has chosen and whether the call that chooses it can
+		 *	be written. The looks are the kernel's to say (\Nino\Components::pageLooks()), whoever answers for them
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		bool			$headed				Whether the page calls its head: the call that chooses the look is written behind it
+		 *	@param		array			$chosen				The words of the calls that choose a look, in the order the page has them
+		 *	@param		bool			$other				Whether the page has a call of page that is none of the form of a choice
+		 *
+		 *	@return 	array|null								[ 'standard' => word, 'options' => the words to choose from, 'labels' => word => text or locale => text, 'current' => word or null, 'missing' => bool, 'locked' => bool ];
+		 *																null where there is nothing to choose: the site has no look of the page, or the page calls no head
+		 */
+		private static function _pageLook( array &$appData, bool $headed, array $chosen, bool $other ): ?array {
+
+			$known = \Nino\Components::pageLooks( $appData );
+
+			if( $headed === false || $known['looks'] === [] )
+				return null;
+
+			$current = $chosen[0] ?? null;
+			$options = array_values( array_diff( array_keys( $known['looks'] ), $known['hidden'] ) );
+			$labels = [];
+
+			// A look that is hidden stays among the choices where the page has it; regular is the look of the page itself, and a page that says it has it
+			if( $current !== null && ( array_key_exists( $current, $known['looks'] ) === true || $current === 'regular' ) && in_array( $current, $options, true ) === false && ( $current !== 'regular' || $known['standard'] !== 'regular' ) )
+				$options[] = $current;
+
+			foreach( array_unique( array_merge( $options, [ $known['standard'] ] ) ) as $word )
+				if( ( $known['looks'][$word] ?? null ) !== null )
+					$labels[(string) $word] = $known['looks'][$word];
+
+			return [
+				'standard'	=> $known['standard'],
+				'options'		=> array_map( 'strval', $options ),
+				'labels'		=> $labels,
+				'current'		=> $current,
+				'missing'		=> $current !== null && $current !== 'regular' && array_key_exists( $current, $known['looks'] ) === false,
+				'locked'		=> $other === true || count( $chosen ) > 1,
+			];
 		}
 
 		/**

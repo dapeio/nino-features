@@ -992,6 +992,11 @@
 	overflow-wrap: anywhere;
 }
 
+/* The looks of the page in "Appearance of this page" are chosen by their names: their tiles have no surface for a picture */
+.nino-admin-pick-group[data-group="look"] .nino-admin-pick-image {
+	display: none;
+}
+
 /* A double click on a row of a tree, of the outline or of a list opens what the row is for and marks no text: the words of a row are not there to be chosen - a field in it stays as it is.
    The tree is the workbench's and no class of it is named here: its two places in this feature are, and the rows are in them */
 .builder-adv-tree,

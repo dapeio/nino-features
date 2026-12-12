@@ -19,6 +19,10 @@ return [
 				'en_US' => 'The header and the footer appear on every page as two quiet rows; in the Header/footer tab, people who may design create, edit, rename and delete them.',
 				'de_DE' => 'Kopf- und Fußbereich erscheinen auf jeder Seite als zwei unauffällige Zeilen; im Reiter „Kopf-/Fußbereich“ legen alle, die gestalten dürfen, sie an, bearbeiten, benennen und löschen sie.',
 			],
+			'[page look="<look>"]' => [
+				'en_US' => 'On a line of its own behind the header call it chooses the look of the page; the dialog Appearance of this page writes and removes it.',
+				'de_DE' => 'In einer eigenen Zeile hinter dem Kopfbereich wählt der Aufruf den Seiten-Stil; der Dialog „Darstellung dieser Seite“ schreibt und entfernt ihn.',
+			],
 		],
 		'routes' => [
 			'?nino-preview=<token>' => [

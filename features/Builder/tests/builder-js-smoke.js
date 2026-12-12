@@ -1147,6 +1147,114 @@ check( 'F285. a choice that is the choice is no change and makes no step; a word
 		return same === false && bad.every( function( one ) { return one === false } ) && content === false && frame === false && S.undo.length === steps && JSON.stringify( S.top ) === before;
 	} )() );
 
+/** The calls of the top level that choose the look of the page, as the words they choose */
+const lookCalls = function() {
+	return S.top.filter( function( node ) { return node.n === 'page' } ).map( function( node ) { return node.a.look } );
+};
+
+check( 'F. the look of the page is written as the call [page look="..."] on a line of its own right behind the call of the head, in ONE step of the undo that brings back the tree it was - and the call of the scaffold stays the call of the scaffold',
+	( function() {
+		fresh();
+		S.sheet = 'page';
+		const before = JSON.stringify( S.top );
+		const steps = S.undo.length;
+		const ok = builder.setFrames( { look : 'narrow' } );
+		const head = S.top.findIndex( function( node ) { return builder.sideOfCall( node ) === 'header' } );
+		const written = JSON.stringify( S.top.slice( head, head + 4 ) ) === JSON.stringify( [ { n : 'template', s : '/templates/html-header', a : {}, c : null }, { t : '\n' }, { n : 'page', s : '', a : { look : 'narrow' }, c : null }, { t : '\n' } ] );
+		const one = S.undo.length === steps + 1;
+
+		builder.undo();
+
+		return ok === true && written === true && one === true && JSON.stringify( S.top ) === before;
+	} )() );
+
+check( 'F. another look takes the place of the call the page has - one call, in its place - and the standard look takes the call out with the line break behind it, so that the tree is the one it was before the choice',
+	( function() {
+		fresh();
+		S.sheet = 'page';
+		const before = JSON.stringify( S.top );
+
+		builder.setFrames( { look : 'narrow' } );
+		const written = JSON.stringify( S.top );
+		const swapped = builder.setFrames( { look : 'wide' } );
+		const words = lookCalls().join();
+		const same = JSON.stringify( S.top ).replace( 'wide', 'narrow' ) === written;
+		const taken = builder.setFrames( { look : '-' } );
+
+		return swapped === true && words === 'wide' && same === true && taken === true && lookCalls().length === 0 && JSON.stringify( S.top ) === before;
+	} )() );
+
+check( 'F. a look that is the look of the page is no change and makes no step - nor is the standard look of a page that has none -; a word that is no word of a look, a page that calls no head, the one who may not design, a frame of the site and a sheet that is no page change nothing',
+	( function() {
+		fresh();
+		S.sheet = 'page';
+		builder.setFrames( { look : 'narrow' } );
+		const steps = S.undo.length;
+		const before = JSON.stringify( S.top );
+		const same = builder.setFrames( { look : 'narrow' } );
+		const bad = [ 'Narrow', 'a b', 'a--b', '', '/templates/x', '-x', '1a', 'a"b' ].map( function( word ) { return builder.setFrames( { look : word } ) } );
+
+		S.level = 1;
+		const content = builder.setFrames( { look : 'wide' } );
+		S.level = 3;
+		S.frame = true;
+		const frame = builder.setFrames( { look : 'wide' } );
+		S.frame = false;
+		S.sheet = 'frame';
+		const sheet = builder.setFrames( { look : 'wide' } );
+		const kept = S.undo.length === steps && JSON.stringify( S.top ) === before;
+
+		fresh();
+		S.sheet = 'page';
+		const none = builder.setFrames( { look : '-' } );
+		S.top = S.top.filter( function( node ) { return builder.sideOfCall( node ) === null } );
+		const headless = builder.setFrames( { look : 'narrow' } );
+
+		return same === false && bad.every( function( one ) { return one === false } ) && content === false && frame === false && sheet === false && kept === true && none === false && headless === false && lookCalls().length === 0 && S.undo.length === 0;
+	} )() );
+
+check( 'F. the look and the frames are one step: the frames are written as calls of a frame, the look behind the call of the head - and a choice of the look alone leaves a call of the scaffold as it is',
+	( function() {
+		fresh();
+		S.sheet = 'page';
+		const before = JSON.stringify( S.top );
+		const ok = builder.setFrames( { header : 'landing', footer : 'none', look : 'wide' } );
+		const calls = frameCalls().join();
+		const at = S.top.findIndex( function( node ) { return node.n === 'page' } );
+		const behind = at > 0 && S.top[at - 2].n === 'frame' && S.top[at - 2].s === '/templates/frame-header-landing';
+
+		builder.undo();
+
+		const undone = JSON.stringify( S.top ) === before && S.undo.length === 0;
+
+		builder.setFrames( { look : 'wide' } );
+
+		return ok === true && calls === 'frame /templates/frame-header-landing,frame /templates/frame-footer-none' && behind === true && undone === true && frameCalls().join() === 'template /templates/html-header,template /templates/html-footer';
+	} )() );
+
+check( 'F. the call that chooses the look is exactly [page look="word"]: one attribute, a word of lower-case letters, digits and hyphens that starts with a letter, no source and no content - any other call of page is none',
+	( function() {
+		const call = function( more ) { return Object.assign( { n : 'page', s : '', a : { look : 'narrow' }, c : null }, more ) };
+
+		return builder.lookOfCall( call( {} ) ) === 'narrow' && builder.lookOfCall( call( { a : { look : 'a1-b2' } } ) ) === 'a1-b2' && builder.lookOfCall( call( { a : { look : 'narrow', y : true } } ) ) === null && builder.lookOfCall( call( { a : {} } ) ) === null
+			&& builder.lookOfCall( call( { s : '/narrow' } ) ) === null && builder.lookOfCall( call( { c : [ { t : 'x' } ] } ) ) === null && builder.lookOfCall( call( { a : { look : 'Narrow' } } ) ) === null && builder.lookOfCall( call( { a : { look : '1a' } } ) ) === null
+			&& builder.lookOfCall( call( { a : { look : 'a'.repeat( 41 ) } } ) ) === null && builder.lookOfCall( call( { a : { look : 'a'.repeat( 40 ) } } ) ) === 'a'.repeat( 40 ) && builder.lookOfCall( call( { n : 'text' } ) ) === null && builder.lookOfCall( { t : 'page' } ) === null;
+	} )() );
+
+check( 'F. the call that chooses the look is no row of the outline - the rows are the blocks and the calls of the frames - and a place behind the head is behind the call as well, so that a block put in goes behind it',
+	( function() {
+		fresh();
+		S.sheet = 'page';
+		const rows = builder.items().map( function( item ) { return item.kind } ).join();
+
+		builder.setFrames( { look : 'narrow' } );
+
+		const withLook = builder.items();
+		const spot = builder.points().find( function( place ) { return place.b === 1 } );
+
+		return withLook.map( function( item ) { return item.kind } ).join() === rows && spot !== undefined && S.top[spot.after].n === 'page' && S.top[spot.after + 1].t === '\n';
+	} )() );
+
 check( 'F285. the lightbox "Frames of this page" is the workbench\'s dialog with one choice of tiles for the header and one for the footer - the block of the workbench for tiles, or the same tiles from one place of the feature where it has none -, the chosen tile marked, one main answer that sets both; beside the name of the page, for the one who designs, with an icon and the name as its words',
 	( function() {
 		const script = require('fs').readFileSync( require('path').join( __dirname, '../assets/admin.js' ), 'utf8' );

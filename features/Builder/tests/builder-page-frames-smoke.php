@@ -12,6 +12,8 @@ declare(strict_types=1);
  *												   changes none of it; no token, no right, no frame
  *												D. a new page calls its frame where the scaffold carries the place, and the scaffold of an older site is turned by the one call that is in it
  *												E. the head first and the foot last, the choice of a page with one call of the scaffold and one of a frame, the side that cannot be chosen, the frame that is missing, the call that is a call, the scaffold that is kept
+ *												F. the look of the page: what a page offers of the looks the theme brings - none without one, the hidden ones left out and the hidden one it has kept -, [page look="..."] written as a line of its own behind
+ *												   the head, changed in its place and taken out for the standard look, only a word the theme has, the right of the design, a call of another form kept to the byte, and the class the page that is drawn carries
  *
  *	Usage: php features/Builder/tests/builder-page-frames-smoke.php
  *				 NINO_ROOT=../nino php features/Builder/tests/builder-page-frames-smoke.php
@@ -316,5 +318,213 @@ $kept = ninoSandboxDir( $site ). '/private/data/builder/scaffold/html-header.tpl
 check( 'the scaffold is turned at the one call that is a call - a call in a comment or written as text is none and a call in another spelling is refused with 409 - and the text that was turned away from is kept in a file that the answer names',
 	$onlyComment === 409 && $otherSpelling === 409 && $escaped === 409 && $turned === 200 && $file( 'html-header' ) === str_replace( "\n[template /templates/frame-header]\n<main>", "\n[[header]]\n<main>", $source )
 	&& ( $answer['kept'] ?? '' ) === 'private/data/builder/scaffold/html-header.tpl' && is_file( $kept ) === true && file_get_contents( $kept ) === $source );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nF. The look of the page\n";
+
+$put( $site, 'html-header', "<!doctype html>\n<html><body>\n[[header]]\n<main>\n" );
+$put( $site, 'html-footer', "</main>\n[[footer]]\n</body></html>\n" );
+unset( $site['./nino/html/cache'] );
+$site['/nino/http/routes']['GET://home'] = [ 'uri' => '/home', 'body' => '[template /templates/page-home]' ];
+$site['/nino/http/routes']['GET://old'] = [ 'uri' => '/old-page', 'body' => '[template /templates/page-old]' ];
+$put( $site, 'page-headless', "[section-wrap id=\"h\"]\n\t[section-row]\n\t[/section-row]\n[/section-wrap]\n" );
+$site['/nino/http/routes']['GET://headless'] = [ 'uri' => '/headless', 'body' => '[template /templates/page-headless]' ];
+$put( $site, 'page-home', "[frame /templates/frame-header]\n[section-wrap id=\"x\"]\n\t[section-row]\n\t[/section-row]\n[/section-wrap]\n[frame /templates/frame-footer]\n" );
+
+// What the theme says of the page: the callback of the kernel is asked for the name page, and whoever answers - here the test - brings the looks
+$theme = [ 'looks' => [], 'standard' => 'regular', 'labels' => [], 'hidden' => [] ];
+\Nino\Callbacks::registerCallback( $site, \Nino\Components::LOOKS, static function( array &$appData, array $asked ) use ( &$theme ): array {
+	return ( $asked['name'] ?? '' ) === 'page' && $theme['looks'] !== [] ? $theme + $asked : $asked;
+} );
+
+$designer = [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ];
+$withLook = static function( array $tree, string $word ) use ( $site ): array {
+
+	$call = [ 'n' => 'page', 's' => '', 'a' => [ 'look' => $word ], 'c' => null ];
+	$at = array_key_first( array_filter( $tree, static fn( array $node ): bool => ( $node['n'] ?? '' ) === 'frame' ) );
+
+	return array_merge( array_slice( $tree, 0, $at + 1 ), [ [ 't' => "\n" ], $call ], array_slice( $tree, $at + 1 ) );
+};
+// The standard look: the call goes and takes the line break behind it, so that the text is what it was before the call was put in
+$withoutLook = static function( array $tree ): array {
+
+	foreach( $tree as $at => $node )
+		if( ( $node['n'] ?? '' ) === 'page' ) {
+
+			array_splice( $tree, $at, 2 );
+
+			return $tree;
+		}
+
+	return $tree;
+};
+$send = static fn( array $tree, array $open, string $template = 'page-home' ): int => pfCall( $GLOBALS['site'], 'builder/save', [ 'template' => $template, 'tree' => $tree, 'texts' => $open['texts'], 'base' => $open['stamp'] ] )[0];
+$lines = static fn( string $text ): array => array_values( array_filter( explode( "\n", $text ), static fn( string $line ): bool => str_starts_with( $line, '[page' ) ) );
+
+ninoUser( $site, 'designer@example.com', $designer );
+$was = $file( 'page-home' );
+[ , $open ] = pfCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+[ , $none ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+$snapshot = pfSnapshot( $site );
+$noHearer = $send( $withLook( $open['tree'], 'narrow' ), $open );
+
+check( 'a site whose theme brings no look of the page offers none - the answer has no look to choose, and a line that names one is refused, and nothing is written',
+	array_key_exists( 'look', $none ) === true && $none['look'] === null && $noHearer === 403 && $file( 'page-home' ) === $was && pfSnapshot( $site ) === $snapshot );
+
+$theme = [ 'looks' => [ 'narrow', 'dark', 'wide' ], 'standard' => 'regular', 'labels' => [ 'narrow' => [ 'de_DE' => 'Schmal', 'en_US' => 'Narrow' ], 'dark' => 'Dark' ], 'hidden' => [ 'dark' ] ];
+[ , $offer ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+[ , $bare ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-headless' ] );
+
+check( 'a page offers the standard look, the looks of the theme that are not hidden - in the order of the theme - and the words they are called by; it has chosen none, nothing is missing and the call can be written; a page that calls no head has none to choose',
+	( $offer['look']['standard'] ?? '' ) === 'regular' && ( $offer['look']['options'] ?? [] ) === [ 'narrow', 'wide' ] && ( $offer['look']['labels'] ?? [] ) === [ 'narrow' => [ 'de_DE' => 'Schmal', 'en_US' => 'Narrow' ] ]
+	&& array_key_exists( 'current', $offer['look'] ?? [] ) === true && $offer['look']['current'] === null && $offer['look']['missing'] === false && $offer['look']['locked'] === false && array_key_exists( 'look', $bare ) === true && $bare['look'] === null );
+
+// The line goes behind the head, on a line of its own, and nothing else of the page changes
+[ $wrote ] = pfCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $withLook( $open['tree'], 'narrow' ), 'texts' => $open['texts'], 'base' => $open['stamp'] ] );
+$text = $file( 'page-home' );
+
+check( 'the choice is saved with the page: one line, [page look="narrow"], on a line of its own right behind the call of the head, and every other line of the page is as it was',
+	$wrote === 200 && $lines( $text ) === [ '[page look="narrow"]' ] && str_starts_with( $text, "[frame /templates/frame-header]\n[page look=\"narrow\"]\n" ) === true && str_replace( "[page look=\"narrow\"]\n", '', $text ) === $was );
+
+[ , $chosen ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+$request = static function( string $source ) use ( &$site ): string {
+
+	$app = $site;
+	$call = ninoVisit( $app, '/home' );
+	$call['/nino/http/response']['body'] = $source;
+	\Nino\Html::response( $app, $call );
+
+	return (string) $call['/nino/http/response']['body'];
+};
+unset( $site['./nino/html/cache'] );
+$narrow = $request( '[template /templates/page-home]' );
+$other = $request( '[template /templates/page-old]' );
+
+check( 'what the page has chosen is what it offers as its choice, and the page that is drawn carries the class of the look on its <html> - exactly once - where a page that chose none carries none',
+	( $chosen['look']['current'] ?? '' ) === 'narrow' && substr_count( $narrow, 'page--look-narrow' ) === 1 && str_contains( $narrow, '<html class="page--look-narrow">' ) === true && str_contains( $other, 'page--look-' ) === false );
+
+[ , $reopened ] = pfCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+$swapped = array_map( static fn( array $node ): array => ( $node['n'] ?? '' ) === 'page' ? [ 'n' => 'page', 's' => '', 'a' => [ 'look' => 'wide' ], 'c' => null ] : $node, $reopened['tree'] );
+[ $changed ] = pfCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $swapped, 'texts' => $reopened['texts'], 'base' => $reopened['stamp'] ] );
+$text = $file( 'page-home' );
+
+check( 'another look takes the place of the call that is there - one line, never two, and the rest of the page is as it was',
+	$changed === 200 && $lines( $text ) === [ '[page look="wide"]' ] && str_replace( "[page look=\"wide\"]\n", '', $text ) === $was );
+
+[ , $reopened ] = pfCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+[ $standard ] = pfCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $withoutLook( $reopened['tree'] ), 'texts' => $reopened['texts'], 'base' => $reopened['stamp'] ] );
+unset( $site['./nino/html/cache'] );
+
+check( 'the standard look takes the line out: the text of the page is the one it was before the choice, to the byte, and the page that is drawn has no class of a look',
+	$standard === 200 && $file( 'page-home' ) === $was && str_contains( $request( '[template /templates/page-home]' ), 'page--look-' ) === false );
+
+// Only a word of the looks of the theme is written, in the one form the kernel reads
+[ , $open ] = pfCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+$snapshot = pfSnapshot( $site );
+$form = static fn( array $call ): array => array_merge( array_slice( $open['tree'], 0, 1 ), [ [ 't' => "\n" ], $call ], array_slice( $open['tree'], 1 ) );
+$refusedLooks = [
+	'a word the theme has not'		=> $send( $form( [ 'n' => 'page', 's' => '', 'a' => [ 'look' => 'nobody' ], 'c' => null ] ), $open ),
+	'regular'											=> $send( $form( [ 'n' => 'page', 's' => '', 'a' => [ 'look' => 'regular' ], 'c' => null ] ), $open ),
+	'a capital'										=> $send( $form( [ 'n' => 'page', 's' => '', 'a' => [ 'look' => 'Narrow' ], 'c' => null ] ), $open ),
+	'a quote'											=> $send( $form( [ 'n' => 'page', 's' => '', 'a' => [ 'look' => 'a"b' ], 'c' => null ] ), $open ),
+	'a second attribute'					=> $send( $form( [ 'n' => 'page', 's' => '', 'a' => [ 'look' => 'narrow', 'x' => 'y' ], 'c' => null ] ), $open ),
+	'a flag'											=> $send( $form( [ 'n' => 'page', 's' => '', 'a' => [ 'look' => 'narrow', 'y' => true ], 'c' => null ] ), $open ),
+	'no attribute'								=> $send( $form( [ 'n' => 'page', 's' => '', 'a' => [], 'c' => null ] ), $open ),
+	'a source'										=> $send( $form( [ 'n' => 'page', 's' => '/narrow', 'a' => [ 'look' => 'narrow' ], 'c' => null ] ), $open ),
+	'a content'										=> $send( $form( [ 'n' => 'page', 's' => '', 'a' => [ 'look' => 'narrow' ], 'c' => [ [ 't' => 'x' ] ] ] ), $open ),
+	'two calls'										=> $send( array_merge( array_slice( $open['tree'], 0, 1 ), [ [ 't' => "\n" ], [ 'n' => 'page', 's' => '', 'a' => [ 'look' => 'narrow' ], 'c' => null ], [ 't' => "\n" ], [ 'n' => 'page', 's' => '', 'a' => [ 'look' => 'wide' ], 'c' => null ] ], array_slice( $open['tree'], 1 ) ), $open ),
+];
+[ , $refusal ] = pfCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $form( [ 'n' => 'page', 's' => '', 'a' => [ 'look' => 'nobody' ], 'c' => null ] ), 'texts' => $open['texts'], 'base' => $open['stamp'] ] );
+
+check( 'only a word of the looks of the theme is written, in the form of the kernel: a word that is not one, regular, a capital, a quote, a second attribute, a flag, none, a source, a content and a second call are refused - 403, with the code of the page style - and nothing is written',
+	array_filter( $refusedLooks, static fn( int $code ): bool => $code !== 403 ) === [] && ( $refusal['code'] ?? '' ) === 'builder_refused_page' && $file( 'page-home' ) === $was && pfSnapshot( $site ) === $snapshot );
+
+// A look that is hidden is not offered, and a page that has it keeps it, as its choice
+[ $hiddenSaved ] = pfCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $withLook( $open['tree'], 'dark' ), 'texts' => $open['texts'], 'base' => $open['stamp'] ] );
+[ , $hidden ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+$theme['hidden'] = [ 'dark', 'narrow' ];
+[ , $hiddenToo ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+
+check( 'a look the theme hides is no choice of a page that has none, and the page that has it keeps it as its current choice among the others - and a theme that hides every look but offers none leaves the page with its choice',
+	$hiddenSaved === 200 && ( $hidden['look']['current'] ?? '' ) === 'dark' && ( $hidden['look']['options'] ?? [] ) === [ 'narrow', 'wide', 'dark' ] && ( $hidden['look']['missing'] ?? true ) === false
+	&& ( $hiddenToo['look']['options'] ?? [] ) === [ 'wide', 'dark' ] );
+
+// A look the theme has not is said as missing and the page draws the standard look
+$theme = [ 'looks' => [ 'narrow', 'wide' ], 'standard' => 'regular', 'labels' => [], 'hidden' => [] ];
+unset( $site['./nino/html/cache'] );
+[ , $gone ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+
+check( 'a look the theme has not any more is said as missing - the page draws the standard look - and is not among the choices',
+	( $gone['look']['missing'] ?? false ) === true && ( $gone['look']['current'] ?? '' ) === 'dark' && in_array( 'dark', $gone['look']['options'] ?? [ 'dark' ], true ) === false && str_contains( $request( '[template /templates/page-home]' ), 'page--look-' ) === false );
+
+[ , $open ] = pfCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+[ $takenOut ] = pfCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $withoutLook( $open['tree'] ), 'texts' => $open['texts'], 'base' => $open['stamp'] ] );
+
+check( 'a call whose look is gone is taken out like any other: the standard look removes it, the page is saved without it', $takenOut === 200 && $lines( $file( 'page-home' ) ) === [] );
+
+// The one who builds and the one who writes the content change no line of it - none put in, none taken out, none changed - by any save of the whole tree
+$put( $site, 'page-home', "[frame /templates/frame-header]\n[page look=\"narrow\"]\n[section-wrap id=\"x\"]\n\t[section-row]\n\t[/section-row]\n[/section-wrap]\n[frame /templates/frame-footer]\n" );
+$with = $file( 'page-home' );
+$counted = \Nino\Modules\Builder::uses( $site );
+
+check( 'the pages that choose a look of the page are counted for whoever asks what the pages use, as the pages that name a look of a component are: the look, and how many pages choose it',
+	( $counted['looks']['page']['narrow']['pages'] ?? 0 ) === 1 && isset( $counted['looks']['page']['wide'] ) === false );
+
+$rights = [];
+
+foreach( [ 'content' => [ '/_admin/builder/manage', '/_admin/builder/content/*' ], 'build' => [ '/_admin/builder/manage', '/_admin/builder/build/*', '/_admin/routes/manage' ] ] as $step => $perms ) {
+
+	ninoUser( $site, $step. '-look@example.com', $perms );
+	[ , $open ] = pfCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+	$without = $withoutLook( $open['tree'] );
+	$changed = array_map( static fn( array $node ): array => ( $node['n'] ?? '' ) === 'page' ? [ 'n' => 'page', 's' => '', 'a' => [ 'look' => 'wide' ], 'c' => null ] : $node, $open['tree'] );
+	[ , $offers ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+	$rights[$step] = [ $send( $without, $open ), $send( $changed, $open ), $send( $open['tree'], $open ) ];
+	$rights[$step][] = $offers === [] ? 0 : 1;
+}
+
+ninoUser( $site, 'designer@example.com', $designer );
+$put( $site, 'page-home', $was );
+[ , $open ] = pfCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+$rights['add'] = [];
+
+foreach( [ 'content' => [ '/_admin/builder/manage', '/_admin/builder/content/*' ], 'build' => [ '/_admin/builder/manage', '/_admin/builder/build/*', '/_admin/routes/manage' ] ] as $step => $perms ) {
+
+	ninoUser( $site, $step. '-look@example.com', $perms );
+	[ , $open ] = pfCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+	$rights['add'][$step] = $send( $withLook( $open['tree'], 'narrow' ), $open );
+}
+
+check( 'the line is the design\'s: an account that builds and one that writes the content are refused - 403 - the line put in, the line taken out and the line changed, by the save of the whole tree, and the page as it is saves - nothing of the page is written by the refusals',
+	$rights['content'] === [ 403, 403, 200, 1 ] && $rights['build'] === [ 403, 403, 200, 1 ] && $rights['add'] === [ 'content' => 403, 'build' => 403 ] && $file( 'page-home' ) === $was );
+
+ninoUser( $site, 'designer@example.com', $designer );
+
+// regular is the look of the page itself: a page that says it is not missing, and where the standard look of the theme is another it is a choice of its own, which stays as it is
+$plain = "[frame /templates/frame-header]\n[page look=\"regular\"]\n[section-wrap id=\"x\"]\n\t[section-row]\n\t[/section-row]\n[/section-wrap]\n[frame /templates/frame-footer]\n";
+$put( $site, 'page-home', $plain );
+[ , $open ] = pfCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+[ , $regular ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+$theme['standard'] = 'wide';
+[ , $other ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+$kept = $send( $open['tree'], $open );
+$theme['standard'] = 'regular';
+
+check( 'a page that says regular has not chosen a look that is missing: where the standard look is regular it is the standard, where the theme has another it is a choice of its own among the others; the call is kept to the byte by a save that changes nothing',
+	( $regular['look']['current'] ?? '' ) === 'regular' && ( $regular['look']['missing'] ?? true ) === false && ( $regular['look']['options'] ?? [] ) === [ 'narrow', 'wide' ]
+	&& ( $other['look']['current'] ?? '' ) === 'regular' && ( $other['look']['missing'] ?? true ) === false && ( $other['look']['options'] ?? [] ) === [ 'narrow', 'wide', 'regular' ] && $kept === 200 && $file( 'page-home' ) === $plain );
+
+// A call of page that is no choice - one the kernel reads as it is written - is a piece of the page like every call that has no schema: kept to the byte, and the choice is not offered over it
+$hand = "[frame /templates/frame-header]\n[page look=\"narrow\" y]\n[section-wrap id=\"x\"]\n\t[section-row]\n\t[/section-row]\n[/section-wrap]\n[frame /templates/frame-footer]\n";
+$put( $site, 'page-home', $hand );
+[ , $open ] = pfCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+[ , $handOffer ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+$dropped = $send( $withoutLook( $open['tree'] ), $open );
+$same = $send( $open['tree'], $open );
+
+check( 'a call of page of another form - [page look="narrow" y] - is kept to the byte by the save of the page, cannot be taken out, and the choice of a look is said to be locked for the page',
+	$same === 200 && $file( 'page-home' ) === $hand && $dropped === 403 && ( $handOffer['look']['locked'] ?? false ) === true && ( $handOffer['look']['current'] ?? '' ) === '' );
+
+$put( $site, 'page-home', $was );
 
 ninoDone( $site );

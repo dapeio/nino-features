@@ -1535,6 +1535,112 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 			&& title.controls === 2 && fixed === null && markup === null
 			&& x.model.setFrames( { header : 'landing' } ) === false && framesOf( x ) === 0 && framesOf( designs ) === 1;
 	} )() );
+	// The lightbox "Appearance of this page" over the real tiles of the workbench: what the server says of the looks of the page, drawn as the first group
+	const appearance = function( look, extra ) {
+
+		const x = ofLevel( 3 );
+		const side = function( current ) { return { locked : false, missing : false, current : current, options : [ 'default', 'none' ], framed : true } };
+
+		x.S.sheet = 'page';
+		x.S.stale = false;
+
+		// The draft of the page has the call that chooses the look the server says the page has
+		if( look !== null && look !== undefined && typeof look.current === 'string' )
+			x.S.top.splice( 1, 0, { t : '\n' }, { n : 'page', s : '', a : { look : look.current }, c : null } );
+
+		x.w.requests.length = 0;
+		x.model.openPageFrames( element('button') );
+		x.w.reply( 200, Object.assign( { sides : { header : side( 'default' ), footer : side( 'default' ) }, names : { header : {}, footer : {} }, look : look, level : 3 }, extra ?? {} ) );
+
+		const dialog = x.w.dialogs[x.w.dialogs.length - 1];
+		const groups = findAll( dialog, function( el ) { return el.className === 'nino-admin-pick-group' } );
+		const tilesOf = function( key ) {
+			return findAll( dialog, function( el ) { return el.dataset !== undefined && el.dataset.group === key && el.attributes !== undefined && el.attributes.role === 'radio' } );
+		};
+		const group = function( key ) { return groups.find( function( box ) { return box.dataset.group === key } ) };
+
+		return { x : x, dialog : dialog, groups : groups.map( function( box ) { return box.dataset.group } ), tilesOf : tilesOf, group : group,
+			names : function( key ) { return tilesOf( key ).map( function( tile ) { return textOf( findAll( tile, function( el ) { return el.className === 'nino-admin-pick-name' } )[0] ).trim() } ) },
+			hints : function( key ) { return tilesOf( key ).map( function( tile ) { return findAll( tile, function( el ) { return el.className.indexOf('nino-admin-tilechoice-hint') !== -1 } ).map( textOf ).join() } ) },
+			values : function( key ) { return tilesOf( key ).map( function( tile ) { return tile.dataset.value } ) },
+			checked : function( key ) { return tilesOf( key ).filter( function( tile ) { return tile.attributes['aria-checked'] === 'true' } ).map( function( tile ) { return tile.dataset.value } ) },
+			press : function( label ) {
+				const button = findAll( dialog, function( el ) { return el.tagName === 'BUTTON' && textOf( el ).trim() === label } )[0];
+				fire( button, 'click' );
+			} };
+	};
+	const looks = { standard : 'regular', options : [ 'narrow', 'wide' ], labels : { narrow : { de_DE : 'Schmal', en_US : 'Narrow' }, wide : 'Wide' }, current : null, missing : false, locked : false };
+
+	check( 'H. the lightbox of the appearance of a page has the look of the page as its first group - before the header and the footer - with the standard look called by its name and every look the theme offers, and the standard look is the one that is marked where the page has chosen none',
+		( function() {
+			const shown = appearance( looks );
+
+			return shown.groups.join() === 'look,header,footer' && shown.values('look').join() === '-,narrow,wide' && shown.names('look').join() === W('frames/look-standard', 'Regular')+ ',Narrow,Wide' && shown.checked('look').join() === '-'
+				&& shown.hints('look').join('|') === '|narrow|wide' && textOf( shown.group('look') ).indexOf( W('frames/look') ) !== -1 && shown.x.w.requests.filter( function( request ) { return request.action === 'builder/pageframetile' && request.payload.side === 'look' } ).length === 0;
+		} )() );
+
+	check( 'H. a look that the page has chosen is marked, one that is hidden stays among the choices as it was sent, and a look the theme has not marks no tile and is said in the note of the group; a call that cannot be changed here is said and has no tile',
+		( function() {
+			const chosen = appearance( Object.assign( {}, looks, { current : 'narrow' } ) );
+			const hidden = appearance( Object.assign( {}, looks, { options : [ 'narrow', 'wide', 'dark' ], current : 'dark' } ) );
+			const gone = appearance( Object.assign( {}, looks, { current : 'old', missing : true } ) );
+			const locked = appearance( Object.assign( {}, looks, { locked : true } ) );
+			const note = function( shown ) { return textOf( shown.group('look') ) };
+
+			return chosen.checked('look').join() === 'narrow' && hidden.values('look').join() === '-,narrow,wide,dark' && hidden.checked('look').join() === 'dark' && hidden.names('look')[3] === 'dark'
+				&& gone.checked('look').length === 0 && note( gone ).indexOf( W( 'frames/look-missing', 'old' ) ) !== -1 && locked.values('look').length === 0 && note( locked ).indexOf( W('frames/look-locked') ) !== -1;
+		} )() );
+
+	check( 'H. a site with no look of the page - none in the answer, or none sent at all - has no such field: the lightbox is the header and the footer, and a standard look that is a look of the theme is called by its label',
+		( function() {
+			const none = appearance( null );
+			const silent = appearance( undefined );
+			const named = appearance( Object.assign( {}, looks, { standard : 'wide' } ) );
+
+			return none.groups.join() === 'header,footer' && silent.groups.join() === 'header,footer' && none.tilesOf('look').length === 0 && named.names('look')[0] === W( 'frames/look-standard', 'Wide' );
+		} )() );
+
+	check( 'H. what is chosen in the first group is written with the choice of the frames - one answer, one step - as the call of the look behind the head, and the standard look takes the call out; a choice that changes nothing writes nothing',
+		( function() {
+			const shown = appearance( looks );
+			const steps = shown.x.S.undo.length;
+			const head = function( x ) { return x.S.top.findIndex( function( node ) { return node.n === 'template' && node.s === '/templates/html-header' } ) };
+			const none = appearance( looks );
+
+			none.press( W('frames/page-set') );
+
+			const quiet = JSON.stringify( none.x.S.top ).indexOf( '"page"' ) === -1 && none.x.S.undo.length === steps;
+
+			fire( shown.tilesOf('look')[1], 'click' );
+			shown.press( W('frames/page-set') );
+
+			const at = head( shown.x );
+			const written = shown.x.S.top[at + 2].n === 'page' && shown.x.S.top[at + 2].a.look === 'narrow' && shown.x.S.undo.length === steps + 1;
+			const second = appearance( Object.assign( {}, looks, { current : 'narrow' } ) );
+
+			fire( second.tilesOf('look')[0], 'click' );
+			second.press( W('frames/page-set') );
+
+			return quiet === true && written === true && second.x.S.top.filter( function( node ) { return node.n === 'page' } ).length === 0;
+		} )() );
+
+	check( 'H. a page that says regular - the page itself - has the standard tile marked where regular is the standard look, and the call stays where nothing is changed; where the theme has another standard look the call is a tile of its own, marked, and the standard look takes it out',
+		( function() {
+			const same = appearance( Object.assign( {}, looks, { current : 'regular' } ) );
+			const steps = same.x.S.undo.length;
+
+			same.press( W('frames/page-set') );
+
+			const kept = same.x.S.top.filter( function( node ) { return node.n === 'page' } ).length === 1 && same.x.S.undo.length === steps && same.checked('look').join() === '-';
+			const other = appearance( Object.assign( {}, looks, { standard : 'wide', options : [ 'narrow', 'wide', 'regular' ], current : 'regular' } ) );
+			const shown = other.values('look').join() === '-,narrow,wide,regular' && other.checked('look').join() === 'regular' && other.names('look')[0] === W( 'frames/look-standard', 'Wide' );
+
+			fire( other.tilesOf('look')[0], 'click' );
+			other.press( W('frames/page-set') );
+
+			return kept === true && shown === true && other.x.S.top.filter( function( node ) { return node.n === 'page' } ).length === 0;
+		} )() );
+
 	check( 'H. the window a link opens in is the design\'s: the lightbox of a link has the choice of it for the account that designs, and none for the one that writes the content or the one that builds', ( function() {
 
 		const has = function( level ) {

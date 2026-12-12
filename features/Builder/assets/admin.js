@@ -991,6 +991,17 @@
 			if( kind === 'gap' || ( node.t !== undefined && /^\s*(?:<!--[\s\S]*?-->\s*)+$/.test( node.t ) === true ) )
 				return;
 
+			// The call that chooses the look of the page is written by the dialog of its appearance and is no row: a place behind the head is behind this call as well
+			if( lookOfCall( node ) !== null ) {
+
+				const head = list[list.length - 1];
+
+				if( head !== undefined && head.kind === 'frame' && S.top.slice( head.last + 1, at ).every( function( between ) { return kindOf( between ) === 'gap' } ) === true )
+					head.last = at;
+
+				return;
+			}
+
 			const row = kind === 'block' ? 'block' : ( isCall( node ) === true ? 'frame' : 'free' );
 			const before = list[list.length - 1];
 
@@ -1322,6 +1333,18 @@
 		return found === null ? 'default' : found[1];
 	};
 
+	// The value of the choice of the look that stands for the standard look of the page: no word of a look is this, a word begins with a letter
+	const LOOK_STANDARD = '-';
+
+	// The look a call chooses for the page - [page look="narrow"] -, null for a node that is no such call: the form the server holds the call to (Tree::lookChoice())
+	const lookOfCall = function( node ) {
+
+		if( node.n !== 'page' || ( node.s ?? '' ) !== '' || ( node.c ?? null ) !== null || Object.keys( node.a ?? {} ).join() !== 'look' )
+			return null;
+
+		return typeof node.a.look === 'string' && node.a.look.length <= 40 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test( node.a.look ) === true ? node.a.look : null;
+	};
+
 	// calls of the two frames have a key of their own
 	const keyAt = function( at ) {
 
@@ -1549,11 +1572,60 @@
 	};
 
 	/**
+	 *	The call that chooses the look of the page, written into the draft - or taken out of it for the standard look: [page look="narrow"] on a line of its own behind the call of the head,
+	 *	or in the place of the call the page has. The line that is taken out takes one line break with it. Called in a step of the undo
+	 *
+	 *	@param		{string}		look					LOOK_STANDARD or a word
+	 */
+	const putLook = function( look ) {
+
+		const at = S.top.findIndex( function( node ) { return lookOfCall( node ) !== null } );
+		const text = function( node ) { return node !== undefined && node.t !== undefined && node.n === undefined && node.f === undefined };
+
+		if( look === LOOK_STANDARD ) {
+
+			if( at === -1 )
+				return;
+
+			if( text( S.top[at+1] ) === true && S.top[at+1].t.charAt( 0 ) === '\n' )
+				S.top[at+1] = { t : S.top[at+1].t.slice( 1 ) };
+			else if( text( S.top[at-1] ) === true && S.top[at-1].t.slice( -1 ) === '\n' )
+				S.top[at-1] = { t : S.top[at-1].t.slice( 0, -1 ) };
+
+			S.top.splice( at, 1 );
+			S.top = normalize( S.top );
+
+			return;
+		}
+
+		const call = { n : 'page', s : '', a : { look : look }, c : null };
+
+		if( at !== -1 ) {
+			S.top[at] = call;
+			return;
+		}
+
+		const head = S.top.findIndex( function( node ) { return sideOfCall( node ) === 'header' } );
+
+		if( head === -1 )
+			return;
+
+		if( text( S.top[head+1] ) === true && S.top[head+1].t.charAt( 0 ) === '\n' )
+			S.top.splice( head + 1, 1, { t : '\n' }, call, { t : S.top[head+1].t } );
+		else
+			S.top.splice( head + 1, 0, { t : '\n' }, call, { t : '\n' } );
+
+		S.top = normalize( S.top );
+	};
+
+	/**
 	 *	The frames a page chooses, written into its draft: the call of the head and the call of the foot become the call of the frame - [frame /templates/frame-header-landing] - with the
 	 *	word that is chosen, in ONE step of the undo; the call that is not there is put where it belongs. The word is one of the choices the server offered and the server holds the call to it
 	 *	again when it draws and saves
 	 *
-	 *	@param		{Object}		choices				{ header : 'default' | 'none' | the word, footer : ... } - a side that is left out is as it is
+	 *	The look of the page is the same step: the call [page look="narrow"] behind the head, or none for the standard look
+	 *
+	 *	@param		{Object}		choices				{ header : 'default' | 'none' | the word, footer : ..., look : LOOK_STANDARD | the word } - a side or the look that is left out is as it is
 	 *
 	 *	@return		{boolean}										Whether the draft changed
 	 */
@@ -1563,6 +1635,12 @@
 			return false;
 
 		const wanted = {};
+		const kept = S.top.find( function( node ) { return lookOfCall( node ) !== null } );
+		const head = S.top.some( function( node ) { return sideOfCall( node ) === 'header' } );
+
+		// The look of the page is written behind the call of its head, or taken out: a page that calls none has none to write, and a word that is none of a look is none
+		const look = typeof choices.look === 'string' && head === true && ( choices.look === LOOK_STANDARD || /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test( choices.look ) === true )
+			&& choices.look !== ( kept === undefined ? LOOK_STANDARD : lookOfCall( kept ) ) ? choices.look : null;
 
 		[ 'header', 'footer' ].forEach( function( side ) {
 
@@ -1575,19 +1653,23 @@
 				wanted[side] = { n : 'frame', s : '/templates/frame-'+ side+ ( choices[side] === 'default' ? '' : '-'+ choices[side] ), a : {}, c : null };
 		} );
 
-		if( Object.keys( wanted ).length === 0 )
+		if( Object.keys( wanted ).length === 0 && look === null )
 			return false;
 
 		// The first change of a page that calls the scaffold itself writes both calls as the call of the frame - the other side with the standard frame it had
-		[ 'header', 'footer' ].forEach( function( side ) {
+		if( Object.keys( wanted ).length > 0 )
+			[ 'header', 'footer' ].forEach( function( side ) {
 
-			const have = S.top.find( function( node ) { return sideOfCall( node ) === side } );
+				const have = S.top.find( function( node ) { return sideOfCall( node ) === side } );
 
-			if( wanted[side] === undefined && have !== undefined && have.n === 'template' && Object.keys( have.a ?? {} ).length === 0 && ( have.c ?? null ) === null )
-				wanted[side] = { n : 'frame', s : '/templates/frame-'+ side, a : {}, c : null };
-		} );
+				if( wanted[side] === undefined && have !== undefined && have.n === 'template' && Object.keys( have.a ?? {} ).length === 0 && ( have.c ?? null ) === null )
+					wanted[side] = { n : 'frame', s : '/templates/frame-'+ side, a : {}, c : null };
+			} );
 
 		change( function() {
+
+			if( look !== null )
+				putLook( look );
 
 			[ 'header', 'footer' ].forEach( function( side ) {
 
@@ -1650,7 +1732,7 @@
 	};
 
 	/**
-	 *	The groups of the lightbox "Frames of this page", as the block of the workbench for tiles takes them: a group for the header and one for the footer, each with the tiles of the frames the
+	 *	The groups of the lightbox "Appearance of this page", as the block of the workbench for tiles takes them: the look of the page first, then a group for the header and one for the footer, each with the tiles of the frames the
 	 *	site has - the standard one, the named ones by their name with the word beside it, none -, the tile the page has chosen marked, and the line that says why a side shows no tiles or
 	 *	what is wrong with the one it has
 	 *
@@ -1661,7 +1743,7 @@
 	 */
 	const frameGroups = function( response, have ) {
 
-		return [ 'header', 'footer' ].map( function( side ) {
+		return lookGroups( response, have ).concat( [ 'header', 'footer' ].map( function( side ) {
 
 			const info = response.sides[side];
 			const group = { key : side, label : word( 'frame/'+ side ), value : null, items : [], note : '' };
@@ -1684,7 +1766,46 @@
 				group.note = word( 'frames/missing-note', info.current );
 
 			return group;
-		} );
+		} ) );
+	};
+
+	/**
+	 *	The look of the page as the first group of the lightbox: the standard look - "Standard (<its name>)" - and every look the theme offers, the one the page has marked, and the line that
+	 *	says that the call that chooses it cannot be changed here or that the look it names is gone. No group where the answer has none: the site has no look of the page
+	 *
+	 *	@param		{Object}		response			The answer of pageframes
+	 *	@param		{Object}		have					The choice of the page, under 'look' LOOK_STANDARD or the word
+	 *
+	 *	@return		{Array}										The group, or none
+	 */
+	const lookGroups = function( response, have ) {
+
+		const info = response.look;
+
+		if( info === undefined || info === null )
+			return [];
+
+		const called = function( look ) { return labelOfLook( info.labels, look ) };
+		const group = { key : 'look', label : word('frames/look'), help : word('frames/look-help'), value : null, items : [], note : '' };
+
+		if( info.locked === true ) {
+			group.note = word('frames/look-locked');
+			return [ group ];
+		}
+
+		group.items = [ { value : LOOK_STANDARD, label : word( 'frames/look-standard', called( info.standard ) || info.standard ), hint : '' } ].concat( info.options.map( function( look ) {
+			return { value : look, label : called( look ) || look, hint : called( look ) === '' ? '' : look };
+		} ) );
+		// regular is the page itself: a page that says it has the standard look where the theme's standard is regular too, and the call that says it stays where the choice is not changed
+		if( have.look === 'regular' && info.standard === 'regular' )
+			group.same = 'regular';
+
+		group.value = markedFrame( group.items.map( function( item ) { return item.value } ), group.same === undefined ? have.look : LOOK_STANDARD );
+
+		if( info.missing === true )
+			group.note = word( 'frames/look-missing', info.current );
+
+		return [ group ];
 	};
 
 	/**
@@ -1700,6 +1821,10 @@
 
 			if( group.items.length > 0 )
 				picks[group.key] = values[group.key] ?? have[group.key];
+
+			// The standard look of a page that says regular is the word it says
+			if( group.same !== undefined && picks[group.key] === LOOK_STANDARD )
+				picks[group.key] = group.same;
 		} );
 
 		return picks;
@@ -1827,7 +1952,7 @@
 	};
 
 	/**
-	 *	"Frames of this page": the lightbox beside the name of the page. The header and the footer are two groups, each a choice of ONE tile - the standard frame, the frames of the site by their
+	 *	"Appearance of this page": the lightbox beside the name of the page. The look of the page, the header and the footer are groups, each a choice of ONE tile - the standard frame, the frames of the site by their
 	 *	word, none - with the picture of the page in the frame; the one the page has now is marked. The main answer sets both in one step of the undo. Where the scaffold of the site does not
 	 *	carry the place for the choice, the lightbox says so and offers to turn it
 	 *
@@ -1858,6 +1983,11 @@
 				have[side] = call === undefined ? 'default' : choiceOfCall( call );
 			} );
 
+			// The look the page has: the one its call chooses
+			const chosen = S.top.map( lookOfCall ).find( function( look ) { return look !== null } );
+
+			have.look = chosen === undefined ? LOOK_STANDARD : chosen;
+
 			const groups = frameGroups( response, have );
 			const tiles = frameTileChoice( groups );
 			const root = tiles.el;
@@ -1865,7 +1995,7 @@
 			// A side that is not turned has the button that turns it, in its group
 			groups.forEach( function( group ) {
 
-				if( response.sides[group.key].framed === true )
+				if( group.key === 'look' || response.sides[group.key].framed === true )
 					return;
 
 				const side = group.key;
@@ -1904,7 +2034,7 @@
 					host.appendChild( turn );
 			} );
 
-			const some = [ 'header', 'footer' ].some( function( side ) { return response.sides[side].framed === true && response.sides[side].locked !== true } );
+			const some = [ 'header', 'footer' ].some( function( side ) { return response.sides[side].framed === true && response.sides[side].locked !== true } ) || groups.some( function( group ) { return group.key === 'look' && group.items.length > 0 } );
 			const shown = Nino.adminUi.choiceDialog( {
 				title		: word('frames/page-title'),
 				message	: word('frames/page-note'),
@@ -1928,6 +2058,10 @@
 
 			// The picture of each frame: the page in it, drawn as the tiles of the blocks are
 			groups.forEach( function( group ) {
+
+				// The looks of the page have no picture of the page in them
+				if( group.key === 'look' )
+					return;
 
 				group.items.forEach( function( item ) {
 
@@ -5281,7 +5415,7 @@
 			return one;
 		} );
 
-		// "Frames of this page": for the one who designs a page - the header and the footer it has - beside its name
+		// "Appearance of this page": for the one who designs a page - its look, the header and the footer it has - beside its name
 		if( S.sheet === 'page' && S.frame === false && advanced === false && S.level >= DESIGN ) {
 
 			const frames = Nino.adminUi.iconButton( 'panels-top-left', word('frames/page'), function( event ) { openPageFrames( event.currentTarget ) }, { small : true, className : 'builder-context-button' } );
@@ -11335,7 +11469,7 @@
 			addComponent : addComponent, relNode : relNode, sourceOf : sourceOf, setAttr : setAttr, widthsOf : widthsOf, widthsWritten : widthsWritten, fixAttrs : fixAttrs, hintOf : hintOf, partsOf : partsOf,
 			slugOf : slugOf, loopOf : loopOf, keyOf : keyOf, applySource : applySource, fallbackText : fallbackText, picturesNow : picturesNow, pictureTargets : pictureTargets, layoutsOf : layoutsOf, freshText : freshText, backOf : backOf, paintBar : paintBar, api : api, save : save,
 			build : build, keyAt : keyAt, atOf : atOf, rowOf : rowOf, outlineItems : outlineItems, leaveExtended : leaveExtended, penOf : penOf, iconOf : iconOf, activeOf : activeOf, lookOf : lookOf,
-			glyphOf : glyphOf, glyph : glyph, DEVICES : DEVICES, selectBlock : selectBlock, variantOfBlock : variantOfBlock, stepOver : stepOver, chooseVariant : chooseVariant, blockVariantField : blockVariantField, tileOf : tileOf, typeTitle : typeTitle, loopElements : loopElements, pageDrawn : pageDrawn, seatAfter : seatAfter, roveTo : roveTo, tileTo : tileTo, markedFrame : markedFrame, shownOf : shownOf, rowAction : rowAction, redrawBox : redrawBox, focusWork : focusWork, sortSteps : sortSteps, sortWritten : sortWritten, sortSentence : sortSentence, directionWord : directionWord, sortKind : sortKind, penSpot : penSpot, PEN_INSET : PEN_INSET, PEN_SIZE : PEN_SIZE, markBox : markBox, boxOf : boxOf, aimFor : aimFor, seamAt : seamAt, renameBlock : renameBlock, setFrames : setFrames, sideOfCall : sideOfCall, choiceOfCall : choiceOfCall, frameWord : frameWord, frameGroups : frameGroups, frameValues : frameValues, frameTileChoice : frameTileChoice, legacyTiles : legacyTiles, identProblem : identProblem, identWhy : identWhy, sectionPen : sectionPen, carrierOf : carrierOf, seatOf : seatOf, stopsOf : stopsOf, loopStopsOf : loopStopsOf, openProperties : openProperties, readsOf : readsOf, frameCss : frameCss, paintOutline : paintOutline, elementsOfKey : elementsOfKey, keyInPage : keyInPage,
+			glyphOf : glyphOf, glyph : glyph, DEVICES : DEVICES, selectBlock : selectBlock, variantOfBlock : variantOfBlock, stepOver : stepOver, chooseVariant : chooseVariant, blockVariantField : blockVariantField, tileOf : tileOf, typeTitle : typeTitle, loopElements : loopElements, pageDrawn : pageDrawn, seatAfter : seatAfter, roveTo : roveTo, tileTo : tileTo, markedFrame : markedFrame, shownOf : shownOf, rowAction : rowAction, redrawBox : redrawBox, focusWork : focusWork, sortSteps : sortSteps, sortWritten : sortWritten, sortSentence : sortSentence, directionWord : directionWord, sortKind : sortKind, penSpot : penSpot, PEN_INSET : PEN_INSET, PEN_SIZE : PEN_SIZE, markBox : markBox, boxOf : boxOf, aimFor : aimFor, seamAt : seamAt, renameBlock : renameBlock, setFrames : setFrames, lookOfCall : lookOfCall, lookGroups : lookGroups, sideOfCall : sideOfCall, choiceOfCall : choiceOfCall, frameWord : frameWord, frameGroups : frameGroups, frameValues : frameValues, frameTileChoice : frameTileChoice, legacyTiles : legacyTiles, identProblem : identProblem, identWhy : identWhy, sectionPen : sectionPen, carrierOf : carrierOf, seatOf : seatOf, stopsOf : stopsOf, loopStopsOf : loopStopsOf, openProperties : openProperties, readsOf : readsOf, frameCss : frameCss, paintOutline : paintOutline, elementsOfKey : elementsOfKey, keyInPage : keyInPage,
 		},
 
 		/**

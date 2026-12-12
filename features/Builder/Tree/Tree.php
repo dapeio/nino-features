@@ -1004,6 +1004,14 @@ namespace Nino\Modules\Builder {
 			if( self::framesRefused( $appData, $old, $new ) === true )
 				return 'frame';
 
+			// The line that chooses the look of the page - [page look="narrow"] - is the design's to write and to take out: the word is the theme's to say, and what is left of the page
+			// is held to the rest of the rules without it, as a line that is no piece of the page
+			if( self::looksRefused( $appData, $old, $new ) === true )
+				return 'page';
+
+			$old = self::unchosen( $old );
+			$new = self::unchosen( $new );
+
 			$old = self::unframed( $old );
 			$new = self::unframed( $new );
 
@@ -1293,6 +1301,86 @@ namespace Nino\Modules\Builder {
 			}
 
 			return false;
+		}
+
+		/**
+		 *	The look a call chooses for the page - [page look="narrow"] -: the argument is the whole of what is read, in the form of the kernel's call (\Nino\Modules\Template::doPage()), exactly
+		 *	one attribute, look, with a word of lower-case letters, digits and hyphens that starts with a letter, and no source and no content. Any other call of page is a piece of the page like
+		 *	every call that has no schema
+		 *
+		 *	@param		array			$node
+		 *
+		 *	@return 	string|null								The word; null for a node that is no such call
+		 */
+		public static function lookChoice( array $node ): ?string {
+
+			if( ( $node['n'] ?? '' ) !== 'page' || ( $node['s'] ?? '' ) !== '' || ( $node['c'] ?? null ) !== null || is_array( $node['a'] ?? null ) === false || array_keys( $node['a'] ) !== [ 'look' ] )
+				return null;
+
+			$look = $node['a']['look'];
+
+			return is_string( $look ) === true && strlen( $look ) <= \Nino\Components::NAME_LENGTH && preg_match( \Nino\Components::NAME, $look ) === 1 ? $look : null;
+		}
+
+		/**
+		 *	Whether the tree has a call that chooses the look of the page and is none the site may have: a call of page that is not in the old tree to the byte must be the call of a look - a word
+		 *	of the looks the theme brings, hidden or not - and there is at most one, or as many as the old tree has
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$old
+		 *	@param		array			$new
+		 *
+		 *	@return 	bool
+		 */
+		public static function looksRefused( array &$appData, array $old, array $new ): bool {
+
+			$was = [];
+			$chosen = 0;
+			$stood = 0;
+
+			foreach( $old as $node ) {
+
+				if( ( $node['n'] ?? '' ) !== 'page' )
+					continue;
+
+				$was[(string) json_encode( $node )] = ( $was[(string) json_encode( $node )] ?? 0 ) + 1;
+				$stood += self::lookChoice( $node ) === null ? 0 : 1;
+			}
+
+			$known = null;
+
+			foreach( $new as $node ) {
+
+				if( ( $node['n'] ?? '' ) !== 'page' )
+					continue;
+
+				$chosen += self::lookChoice( $node ) === null ? 0 : 1;
+				$code = (string) json_encode( $node );
+
+				if( ( $was[$code] ?? 0 ) > 0 ) {
+					$was[$code]--;
+					continue;
+				}
+
+				$known ??= \Nino\Components::pageLooks( $appData )['looks'];
+				$word = self::lookChoice( $node );
+
+				if( $word === null || array_key_exists( $word, $known ) === false )
+					return true;
+			}
+
+			return $chosen > max( 1, $stood );
+		}
+
+		/**
+		 *	The top level of a tree without the calls that choose the look of the page, for the rules that ask what the page is made of
+		 *
+		 *	@param		array			$nodes
+		 *
+		 *	@return 	array
+		 */
+		public static function unchosen( array $nodes ): array {
+			return array_values( array_filter( $nodes, static fn( array $node ): bool => self::lookChoice( $node ) === null ) );
 		}
 
 		/**
