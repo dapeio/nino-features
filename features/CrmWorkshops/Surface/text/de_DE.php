@@ -271,6 +271,8 @@ return [
 	'workshops.checkin.join-new' => 'Wir kennen Dich noch nicht. Gib Deine Rechnungsdaten ein.',
 	'workshops.checkin.join-me' => 'Das bin ich',
 	'workshops.checkin.joined' => '%s ist da (am Gerät eingetragen).',
+	'workshops.checkin.join-stopped' => 'Der Check-in wurde abgebrochen.',
+	'workshops.checkin.join-stopped-hint' => 'Gib das Gerät an den Veranstalter zurück.',
 	'workshops.checkin.join-done' => 'Willkommen, Du bist angemeldet und eingetragen.',
 	'workshops.checkin.join-close' => 'Fertig – zurück zur Liste (Veranstalter)',
 	'workshops.checkin.join-email-missing' => 'Gib Deine E-Mail-Adresse ein.',

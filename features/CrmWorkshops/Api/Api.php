@@ -29,7 +29,7 @@ namespace Nino\Modules\CrmWorkshops {
 	 *						crm-workshops/checkin-list			uid -> the check-in of an event that is open, full or closed (a draft is a 404, a cancelled event a 409, and no data comes with either): the event, the numbers (there, confirmed, waiting) and the confirmed (by name) and the waiting (by the queue), each with the name, the company, the address and the marks
 	 *						crm-workshops/checkin-set				uid, id, attended (true or false: the state to reach, not a toggle) -> the check-in; a person of the waiting list who is ticked off is confirmed, and no mail goes out
 	 *						crm-workshops/checkin-lookup		uid, email -> what the person who joins on the day is shown: listed (ticked off by the next action), known (the name cut short, the terms of the event) or new (the form of a client, the terms), with the hash of the terms
-	 *						crm-workshops/checkin-add				uid, email, terms, terms_shown and the fields of a client -> the check-in, or the fields to put right (errors); the person joins confirmed and ticked off, the client is found or made as the sign-up does it, and no mail goes out
+	 *						crm-workshops/checkin-add				uid, email, terms, terms_shown and the fields of a client -> the event and the numbers of the check-in with the person who was entered, and no list of people, or the fields to put right (errors); the person joins confirmed and ticked off, the client is found or made as the sign-up does it, and no mail goes out
 	 *						crm-workshops/invoices					uid -> how the invoices of an event that is open, full or closed stand (invoices-make is the closing): who was there with the state of the invoice of each - ready, blocked, missing, draft, fixed, cancelled or free - and why, the numbers and sums; where crm-documents is off the people carry no state (documents is false)
 	 *						crm-workshops/invoices-make			uid, ids -> the closing, a portion of it: a draft for each person of ids who was there and lacks one, and the event closed where nobody who was there lacks one; ids are the people the owner was asked about (another list is a 409, and an empty one is the answer only where nobody lacks a draft); an event with no price is closed without drafts, an event with a price needs crm-documents (409 crm_documents_off)
 	 *						crm-workshops/invoices-fix			uid, ids -> the drafts of the people who were there fixed, a portion of them (finalise of crm-documents); entered with the need crm-documents
@@ -1067,7 +1067,11 @@ namespace Nino\Modules\CrmWorkshops {
 					Journal::say( $appData, $done['existing'] === true ? 'attended' : 'onsite', $row, $done['registration'], self::actor( $appData ) );
 				}
 
-				\Nino\Http::ok( $request, self::checkin( $appData, (array) Store::get( $appData, $row['uid'] ) ) + [ 'added' => $done['registration']['uid'], 'existing' => $done['existing'], 'created' => $done['created'] ] );
+				// The device that asks is in the hands of the person who joins: the answer names the person and holds the numbers, and no list with the names and addresses of the others (the owner asks for the list when the view is left)
+				$state = self::checkin( $appData, (array) Store::get( $appData, $row['uid'] ) );
+				unset( $state['people'] );
+
+				\Nino\Http::ok( $request, $state + [ 'added' => $done['registration']['uid'], 'existing' => $done['existing'], 'created' => $done['created'] ] );
 
 				// A person who is ticked off already, or a second post for the same address, changes nothing and is no line of the log
 				if( $done['changed'] === true )

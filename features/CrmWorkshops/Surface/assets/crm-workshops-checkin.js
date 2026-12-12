@@ -7,6 +7,8 @@
  *						A tap sets the state a row is to have (the action says true or false, never "toggle"), is shown at once and is taken back with a word if the server refuses it. A second device is followed by asking for the
  *						state again every few seconds and when the page comes back to the front; an answer that a tap has overtaken is dropped. The way in for a person who joins is a view of its own that covers the screen: the
  *						list is hidden and inert behind it, so that the person who holds the device sees nothing of anyone else, and the search, the list and the other people are not reachable by the keyboard either.
+ *						Every way out of the view ends in the step that only the owner's button leaves: the welcome after the person joined, and after Cancel, Escape or a reload the step that says the check-in was stopped. The list comes
+ *						back when the owner taps the button, and not by tapping Cancel, by pressing Escape, by the back button, by waiting or by reloading the page.
  */
 
 ( function( wn, dc ) {
@@ -17,6 +19,9 @@
 	const kit = crm.kit.make( 'crm-workshops' );
 	const KEY = 'crm-workshops';
 
+	// The tab remembers that the view of a person who joins is open (the uid of the event), so that a reloaded page shows the step of the owner and not the list
+	const OPEN = 'crm-workshops-checkin-join';
+
 	/**
 	 *	The start of every screen: what the check-in holds is made again
 	 *
@@ -26,7 +31,7 @@
 		return {
 			base : '', uid : '', poll : 15, lang : 'de', countries : [], view : 0,
 			event : null, counts : null, people : [], server : new Map(), rows : new Map(), query : '',
-			inflight : 0, seq : 0, busy : {}, wanted : {}, joining : false, leaving : false, pushed : false, timer : 0,
+			inflight : 0, seq : 0, busy : {}, wanted : {}, joining : false, stopped : false, leaving : false, pushed : false, timer : 0,
 			app : null, mount : null, join : null, ui : null, last : null, page : null,
 		};
 	};
@@ -521,13 +526,49 @@
 	// --- the way in for a person who joins ---------------------------------------------------------------------------------------
 
 	/**
-	 *	Leave the view of the person who joins: it is emptied, the list is shown again and asked for anew
+	 *	Keep or forget in the tab that the view of the person who joins is open
 	 *
-	 *	@param		{Object}	[body]		The state the last answer gave
+	 *	@param		{string}	mode		'open' while the person is asked, 'welcome' once the person is entered, '' to forget
 	 *
 	 *	@return		{void}
 	 */
-	const closeJoin = function( body ) {
+	const remember = function( mode ) {
+
+		try {
+
+			if( mode !== '' )
+				wn.sessionStorage.setItem( OPEN, state.uid+ '|'+ mode );
+			else
+				wn.sessionStorage.removeItem( OPEN );
+		}
+		catch( e ) {}
+	};
+
+	/**
+	 *	What the tab had of the view of a person who joins for this event when the page was loaded
+	 *
+	 *	@return		{string}					'open', 'welcome' or ''
+	 */
+	const remembered = function() {
+
+		try {
+			const kept = String( wn.sessionStorage.getItem( OPEN ) );
+
+			return kept.startsWith( state.uid+ '|' ) === true ? kept.slice( state.uid.length + 1 ) : '';
+		}
+		catch( e ) {
+			return '';
+		}
+	};
+
+	/**
+	 *	Leave the view of the person who joins, by the button of the owner: it is emptied, the list is shown and asked for. Nothing else leaves it
+	 *
+	 *	@param		{string}	[added]		The person who was entered on the device: the owner is told in the words of the list
+	 *
+	 *	@return		{void}
+	 */
+	const closeJoin = function( added ) {
 
 		clear( state.join );
 		state.join.hidden = true;
@@ -535,7 +576,9 @@
 		state.app.removeAttribute( 'inert' );
 		state.app.removeAttribute( 'aria-hidden' );
 		state.joining = false;
+		state.stopped = false;
 		state.seq++;
+		remember( '' );
 
 		// The entry the view put into the history of the browser goes with it
 		if( state.pushed === true ) {
@@ -551,20 +594,31 @@
 			}
 		}
 
-		if( body !== undefined && body !== null ) {
+		// The list is asked for here and not taken from the answer of the sign-up: that answer, which the device of the person who joined gets, holds no list
+		refresh().then( function() {
 
-			apply( body );
+			const person = added === undefined ? undefined : state.people.find( function( each ) { return each.id === added } );
 
-			// The owner is told who was entered on the device, in the words of the list
-			const added = state.people.find( function( each ) { return each.id === body.added } );
-
-			if( added !== undefined )
-				toast( t( 'checkin.joined', shown( added ) ) );
-		}
-		else
-			refresh();
+			if( person !== undefined )
+				toast( t( 'checkin.joined', shown( person ) ) );
+		} );
 
 		state.ui.add.focus();
+	};
+
+	/**
+	 *	Stop the view of the person who joins (Cancel, Escape, a page loaded while it was open): the step of the owner, which the list does not follow until the owner taps its button
+	 *
+	 *	@return		{void}
+	 */
+	const stop = function() {
+
+		state.stopped = true;
+
+		step( t( 'checkin.join-stopped' ), el( 'p', { class : 'ci-sub', text : t( 'checkin.join-stopped-hint' ) } ),
+			el( 'button', { type : 'button', class : 'btn', text : t( 'checkin.join-close' ), on : { click : function() { closeJoin() } } } ) );
+
+		state.join.firstChild.className = 'ci-join-box ci-welcome';
 	};
 
 
@@ -635,14 +689,18 @@
 
 
 	/**
-	 *	Open the view of the person who joins: the list is hidden and inert, the first step asks for the address
+	 *	Open the view of the person who joins: the list is hidden and inert, the first step asks for the address. A page that is loaded while the tab has the view open starts in the step of the owner
+	 *
+	 *	@param		{string|boolean}	[resumed]		What the tab remembered: 'welcome' starts in the welcome, 'open' in the step of the owner
 	 *
 	 *	@return		{void}
 	 */
-	const openJoin = function() {
+	const openJoin = function( resumed ) {
 
 		state.joining = true;
+		state.stopped = false;
 		state.seq++;
+		remember( resumed === 'welcome' ? 'welcome' : 'open' );
 		state.app.hidden = true;
 		state.app.setAttribute( 'inert', '' );
 		state.app.setAttribute( 'aria-hidden', 'true' );
@@ -657,7 +715,12 @@
 			state.pushed = false;
 		}
 
-		askAddress( '' );
+		if( resumed === 'welcome' )
+			welcome( undefined );
+		else if( resumed === 'open' )
+			stop();
+		else
+			askAddress( '' );
 	};
 
 
@@ -673,7 +736,7 @@
 		const input = el( 'input', { type : 'email', name : 'email', value : typed, autocomplete : 'off', autocapitalize : 'none', autocorrect : 'off', spellcheck : 'false', inputmode : 'email', maxlength : '160' } );
 		const next = el( 'button', { type : 'submit', class : 'btn primary', text : t( 'checkin.join-next' ) } );
 		const form = el( 'form', { class : 'ci-form', novalidate : true }, field( 'email', t( 'people.email' ), input ), el( 'div', { class : 'ci-actions' },
-			el( 'button', { type : 'button', class : 'btn', text : t( 'checkin.join-cancel' ), on : { click : function() { closeJoin() } } } ), next ) );
+			el( 'button', { type : 'button', class : 'btn', text : t( 'checkin.join-cancel' ), on : { click : stop } } ), next ) );
 
 		form.addEventListener( 'submit', function( event ) {
 
@@ -693,6 +756,10 @@
 			api( 'workshops/checkin-lookup', { uid : state.uid, email : email } ).then( function( answer ) {
 
 				next.disabled = false;
+
+				// The person stopped while the question was on its way
+				if( state.stopped === true )
+					return;
 
 				if( answer.ok !== true ) {
 
@@ -737,7 +804,7 @@
 		} );
 
 		step( t( 'checkin.join-hello', seen.label ), el( 'p', { text : t( 'checkin.join-for', seen.title ) } ), el( 'div', { class : 'ci-actions' },
-			el( 'button', { type : 'button', class : 'btn', text : t( 'checkin.join-cancel' ), on : { click : function() { closeJoin() } } } ), me ) );
+			el( 'button', { type : 'button', class : 'btn', text : t( 'checkin.join-cancel' ), on : { click : stop } } ), me ) );
 	};
 
 
@@ -749,7 +816,7 @@
 	const askOrganiser = function() {
 
 		step( t( 'checkin.join-title' ), el( 'p', { class : 'ci-sub', id : 'ci-ambiguous', role : 'status', text : t( 'checkin.join-ambiguous' ) } ),
-			el( 'div', { class : 'ci-actions' }, el( 'button', { type : 'button', class : 'btn primary', text : t( 'checkin.join-cancel' ), on : { click : function() { closeJoin() } } } ) ) );
+			el( 'div', { class : 'ci-actions' }, el( 'button', { type : 'button', class : 'btn primary', text : t( 'checkin.join-cancel' ), on : { click : stop } } ) ) );
 	};
 
 
@@ -804,7 +871,7 @@
 
 		const go = el( 'button', { type : 'submit', class : 'btn primary', text : t( 'checkin.join-send' ) } );
 
-		form.appendChild( el( 'div', { class : 'ci-actions' }, el( 'button', { type : 'button', class : 'btn', text : t( 'checkin.join-cancel' ), on : { click : function() { closeJoin() } } } ), go ) );
+		form.appendChild( el( 'div', { class : 'ci-actions' }, el( 'button', { type : 'button', class : 'btn', text : t( 'checkin.join-cancel' ), on : { click : stop } } ), go ) );
 
 		form.addEventListener( 'submit', function( event ) {
 
@@ -855,11 +922,15 @@
 			if( again !== undefined )
 				again();
 
+			// The person stopped while the question was on its way: a refusal says nothing on the stopped step, a person who was entered is welcomed all the same
+			if( state.stopped === true && answer.ok !== true )
+				return;
+
 			if( answer.ok !== true ) {
 
 				if( answer.status === 409 && answer.body !== null && answer.body.code === 'crm_workshops_text_changed' ) {
 					toast( t( 'checkin.join-changed' ), true );
-					api( 'workshops/checkin-lookup', { uid : state.uid, email : seen.email } ).then( function( fresh ) { if( fresh.ok === true ) askDetails( fresh.body, kept || {} ) } );
+					api( 'workshops/checkin-lookup', { uid : state.uid, email : seen.email } ).then( function( fresh ) { if( fresh.ok === true && state.stopped !== true ) askDetails( fresh.body, kept || {} ) } );
 					return;
 				}
 
@@ -900,7 +971,7 @@
 				return;
 			}
 
-			welcome( answer.body );
+			welcome( answer.body.added );
 		} );
 	};
 
@@ -909,14 +980,16 @@
 	 *	The end: a short welcome. It stays until the owner takes the device back and taps the button, whose word is written to the owner: the person who joined
 	 *	does not get the list by tapping or by waiting
 	 *
-	 *	@param		{Object}	body			The state the answer gave
+	 *	@param		{string}	[added]			The person who was entered, as the answer of the sign-up names them; a page that is reloaded after the sign-up has none
 	 *
 	 *	@return		{void}
 	 */
-	const welcome = function( body ) {
+	const welcome = function( added ) {
+
+		remember( 'welcome' );
 
 		const heading = step( t( 'checkin.join-done' ), el( 'p', { class : 'ci-mark', 'aria-hidden' : 'true', text : '✓' } ),
-			el( 'button', { type : 'button', class : 'btn', text : t( 'checkin.join-close' ), on : { click : function() { closeJoin( body ) } } } ) );
+			el( 'button', { type : 'button', class : 'btn', text : t( 'checkin.join-close' ), on : { click : function() { closeJoin( added ) } } } ) );
 
 		state.join.firstChild.className = 'ci-join-box ci-welcome';
 		heading.focus();
@@ -938,7 +1011,7 @@
 		const waiting = el( 'span', { class : 'ci-waiting', hidden : true } );
 		const counter = el( 'p', { class : 'ci-counter', role : 'group' }, count, el( 'span', { class : 'ci-counter-label', text : t( 'checkin.counter' ) } ), waiting );
 		const input = el( 'input', { type : 'search', id : 'ci-search', autocomplete : 'off', autocapitalize : 'none', spellcheck : 'false', enterkeyhint : 'search', placeholder : t( 'checkin.search-hint' ) } );
-		const add = el( 'button', { type : 'button', class : 'btn primary', id : 'ci-add', text : t( 'checkin.add' ), on : { click : openJoin } } );
+		const add = el( 'button', { type : 'button', class : 'btn primary', id : 'ci-add', text : t( 'checkin.add' ), on : { click : function() { openJoin( false ) } } } );
 		const status = el( 'p', { class : 'ci-note', role : 'status', text : t( 'checkin.loading' ) } );
 		const stamp = el( 'p', { class : 'ci-stamp' } );
 		const none = el( 'p', { class : 'ci-note', hidden : true } );
@@ -1035,10 +1108,10 @@
 
 		hear( dc, 'visibilitychange', function() { if( screen( mine ) === true && dc.visibilityState !== 'hidden' ) refresh() } );
 
-		// Escape leaves the way in for a person who joins - but not the welcome, which only the owner's button leaves
+		// Escape stops the way in for a person who joins - but not the welcome and the stopped step, which only the owner's button leaves
 		hear( dc, 'keydown', function( event ) {
 			if( screen( mine ) === true && event.key === 'Escape' && state.joining === true && ( state.join.firstChild === null || state.join.firstChild.className.includes( 'ci-welcome' ) === false ) )
-				closeJoin();
+				stop();
 		} );
 
 		// The back button of the browser, while the view is open, leaves nothing: the entry that was put there is put back
@@ -1062,6 +1135,9 @@
 				}
 			}
 		} );
+
+		if( remembered() !== '' )
+			openJoin( remembered() );
 
 		refresh();
 	};

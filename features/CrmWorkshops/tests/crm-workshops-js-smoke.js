@@ -100,7 +100,8 @@ function world( options ) {
 	const dialogs = [];
 	const opened = [];
 	const downloads = [];
-	const storage = {};
+	const storage = opts.storage === undefined ? {} : opts.storage;
+	const pushes = [];
 	const local = opts.store === undefined ? new Map() : opts.store;
 	const reloads = [];
 	const tabs = [];
@@ -236,7 +237,12 @@ function world( options ) {
 
 	const win = {
 		location : location,
-		history : { replaceState : function( a, b, hash ) { location._hash = hash } },
+		// The entries that the page puts into the history, and the back button that takes the last one away and tells the page
+		history : {
+			replaceState : function( a, b, hash ) { location._hash = hash },
+			pushState : function( entry ) { pushes.push( entry ) },
+			back : function() { pushes.pop(); ( windowListeners.popstate || [] ).forEach( function( fn ) { fn( {} ) } ) },
+		},
 		addEventListener : function( name, fn ) {
 			if( name === 'hashchange' )
 				hashListeners.push( fn );
@@ -303,7 +309,7 @@ function world( options ) {
 	const app = win.Nino.crm.app;
 
 	const made = {
-		errors : errors, app : app, win : win, page : page, calls : calls, tabs : tabs, main : main, toast : toast, dialogRoot : dialogRoot, nav : nav, timers : timers, dialogs : dialogs, opened : opened, downloads : downloads, reloads : reloads, storage : storage, answers : opts.answers,
+		errors : errors, app : app, win : win, page : page, calls : calls, tabs : tabs, main : main, toast : toast, dialogRoot : dialogRoot, nav : nav, timers : timers, dialogs : dialogs, opened : opened, downloads : downloads, reloads : reloads, pushes : pushes, storage : storage, answers : opts.answers,
 		location : location, documentListeners : documentListeners, windowListeners : windowListeners, scrolled : scrolled, scrolls : scrolls,
 		queries : queries, local : local,
 		send : function( name, event ) { ( windowListeners[name] || [] ).forEach( function( fn ) { fn( event ) } ) },
@@ -511,10 +517,17 @@ const answers = function( over ) {
 		'crm-workshops/checkin-list' : function() { return ok( checkinBody() ) },
 		'crm-workshops/checkin-set' : function( data ) { return ok( Object.assign( checkinBody( data.id, data.attended ), { changed : true, moved : false } ) ) },
 		'crm-workshops/checkin-lookup' : function( data ) { return ok( { kind : 'new', label : '', terms : 'Die Regeln', terms_hash : 'a'.repeat( 64 ), email : data.email, title : 'Tag', price : '35,00 €' } ) },
-		'crm-workshops/checkin-add' : function() { return ok( { added : true } ) },
+		'crm-workshops/checkin-add' : function() { return ok( { added : 'c1', existing : false, created : false, event : checkinBody().event, counts : checkinBody().counts } ) },
 	}, over || {} ) );
 };
 
+// Whether the list of the check-in can be seen and reached: the page of the app is neither hidden nor inert
+const listShown = function( w ) { return w.main.parentNode.hidden !== true && w.main.parentNode.getAttribute( 'inert' ) === null };
+// Whether the list is hidden AND inert: either alone is not enough (a hidden page can be reached by the keyboard when it is not inert, an inert one is seen when it is not hidden)
+const listGone = function( w ) { return w.main.parentNode.hidden === true && w.main.parentNode.getAttribute( 'inert' ) !== null };
+// Whether the way in shows the step of the owner after a stop: its one button is the one of the owner
+const stoppedStep = function( w ) { return all( w.page.querySelector( '#ci-join' ), 'button' ).length === 1 && all( w.page.querySelector( '#ci-join' ), 'button' )[0].textContent === texts['workshops.checkin.join-close'] && all( w.page.querySelector( '#ci-join' ), 'form' ).length === 0 };
+const press = function( w, key ) { ( w.documentListeners.keydown || [] ).slice().forEach( function( fn ) { fn( { key : key } ) } ) };
 const inMain = function( w, selector ) { return all( w.main, selector ) };
 const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !== -1 };
 
@@ -920,7 +933,130 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 	check( 'at the check-in an address of several clients leads to a step that says the address is not clear and the person is to turn to the organiser: no radio, no name, no company, no number of a client on the device, and nothing is posted', all( which.page.querySelector( '#ci-join' ), 'input[type="radio"]' ).length === 0 && which.page.querySelector( '#ci-ambiguous' ) !== null && textOf( which.page.querySelector( '#ci-ambiguous' ) ).length > 20 && /K-\d|Bernd|Bea|Firma/.test( joinText ) === false && which.all( 'crm-workshops/checkin-add' ).length === 0 );
 	click( which, all( which.page.querySelector( '#ci-join' ), 'button' )[0] );
 	await settle();
-	check( '...the button leaves the way in, and the list of the check-in is as it was', which.page.querySelector( '#ci-join' ).hidden === true && inMain( which, '.ci-row' ).length === 3 );
+	check( '...Cancel leads to the step of the owner and not to the list: the way in stays, the list stays hidden and inert, no address is on the screen, and the list is not asked for', which.page.querySelector( '#ci-join' ).hidden === false && listGone( which ) && stoppedStep( which ) === true && /example\.org/.test( textOf( which.page.querySelector( '#ci-join' ) ) ) === false && which.all( 'crm-workshops/checkin-list' ).length === 1 );
+	click( which, all( which.page.querySelector( '#ci-join' ), 'button' )[0] );
+	await settle();
+	check( '...the button of the owner leaves the way in, and the list is asked for and shown', which.page.querySelector( '#ci-join' ).hidden === true && listShown( which ) === true && inMain( which, '.ci-row' ).length === 3 && which.all( 'crm-workshops/checkin-list' ).length === 2 );
+	// === the check-in: every way out of the view of a person who joins ends in the step of the owner, never in the list
+	const steps = [
+		[ 'the step of the address', async function() {} ],
+		[ 'the step of a person on the list', async function( w ) { type( all( w.page.querySelector( '#ci-join' ), 'input' )[0], 'adam@example.org' ); submitIn( w ); await settle() }, { 'crm-workshops/checkin-lookup' : function( data ) { return [ 200, { kind : 'listed', label : 'Adam Ä.', email : data.email, title : 'Tag', price : '35,00 €' } ] } } ],
+		[ 'the form of a new person', async function( w ) { type( all( w.page.querySelector( '#ci-join' ), 'input' )[0], 'neu@firma.de' ); submitIn( w ); await settle() } ],
+	];
+	const submitIn = function( w ) { const form = all( w.page.querySelector( '#ci-join' ), 'form' )[0]; fire( form, 'submit', { target : form, preventDefault : function() {} } ) };
+	const worlds = [];
+
+	for( const how of [ 'cancel', 'escape' ] ) {
+
+		for( const [ name, go, over ] of steps ) {
+
+			const w = world( { hash : '#checkin-'+ U2, phone : true, answers : answers( over ) } );
+			worlds.push( w );
+			await settle();
+			click( w, inMain( w, '#ci-add' )[0] );
+			await settle();
+			await go( w );
+
+			if( how === 'cancel' )
+				click( w, all( w.page.querySelector( '#ci-join' ), 'button' ).find( function( one ) { return one.textContent === texts['workshops.checkin.join-cancel'] } ) );
+			else
+				press( w, 'Escape' );
+
+			await settle();
+			check( how+ ' in '+ name+ ' leads to the step of the owner: the list stays hidden and inert, no name and no address is on the screen, and the list is not asked for', listGone( w ) && w.page.querySelector( '#ci-join' ).hidden === false && stoppedStep( w ) === true && /example\.org|firma\.de|Adam|Bea|Firma/.test( textOf( w.page.querySelector( '#ci-join' ) ) ) === false && w.all( 'crm-workshops/checkin-list' ).length === 1 );
+		}
+	}
+
+	const gone = worlds[0];
+	press( gone, 'Escape' );
+	await settle();
+	check( '...Escape does not leave the step of the owner', listGone( gone ) && stoppedStep( gone ) === true );
+	gone.windowListeners.popstate.forEach( function( fn ) { fn( {} ) } );
+	gone.timers.filter( function( one ) { return one.every === true && one.cleared !== true } ).forEach( function( one ) { one.fn() } );
+	gone.documentListeners.visibilitychange.forEach( function( fn ) { fn() } );
+	await settle();
+	check( '...nor does the back button, the timer of the poll or the return of the page to the front: the list is hidden and was not asked for, and the entry of the history is put back', listGone( gone ) && stoppedStep( gone ) === true && gone.all( 'crm-workshops/checkin-list' ).length === 1 && gone.pushes.length === 2 );
+
+	// a page that is loaded while the tab has the way in open starts in the step of the owner
+	const reloaded = world( { hash : '#checkin-'+ U2, answers : answers(), storage : gone.storage } );
+	await settle();
+	check( 'a page that is reloaded while the way in was open starts in the step of the owner: the list is hidden and inert and was not asked for', listGone( reloaded ) && reloaded.page.querySelector( '#ci-join' ).hidden === false && stoppedStep( reloaded ) === true && reloaded.all( 'crm-workshops/checkin-list' ).length === 0 );
+	click( reloaded, all( reloaded.page.querySelector( '#ci-join' ), 'button' )[0] );
+	await settle();
+	check( '...the button of the owner shows the list, asks for it, and a page that is reloaded after that starts with the list', listShown( reloaded ) === true && inMain( reloaded, '.ci-row' ).length === 3 && reloaded.all( 'crm-workshops/checkin-list' ).length === 1 && world( { hash : '#checkin-'+ U2, answers : answers(), storage : reloaded.storage } ).storage[ 'crm-workshops-checkin-join' ] === undefined );
+
+	// a person who is entered: the welcome stays until the owner's button, and the list comes from the list, not from the answer of the sign-up
+	const entered = world( { hash : '#checkin-'+ U2, answers : answers( { 'crm-workshops/checkin-lookup' : function( data ) { return [ 200, { kind : 'listed', label : 'Adam Ä.', email : data.email, title : 'Tag', price : '35,00 €' } ] } } ) } );
+	await settle();
+	click( entered, inMain( entered, '#ci-add' )[0] );
+	await settle();
+	type( all( entered.page.querySelector( '#ci-join' ), 'input' )[0], 'adam@example.org' );
+	submitIn( entered );
+	await settle();
+	click( entered, all( entered.page.querySelector( '#ci-join' ), 'button' ).find( function( one ) { return one.textContent === texts['workshops.checkin.join-me'] } ) );
+	await settle();
+	check( 'a person who is entered sees the welcome and not the list, and the list is not asked for', listGone( entered ) && textOf( entered.page.querySelector( '#ci-join' ) ).indexOf( texts['workshops.checkin.join-done'] ) !== -1 && entered.all( 'crm-workshops/checkin-list' ).length === 1 );
+	press( entered, 'Escape' );
+	await settle();
+	check( '...Escape does not leave the welcome', listGone( entered ) );
+	const welcomed = world( { hash : '#checkin-'+ U2, answers : answers(), storage : entered.storage } );
+	await settle();
+	check( '...a page that is reloaded after the sign-up shows the welcome and not a word of a check-in that was stopped: the list is hidden and inert and was not asked for', listGone( welcomed ) && textOf( welcomed.page.querySelector( '#ci-join' ) ).indexOf( texts['workshops.checkin.join-done'] ) !== -1 && textOf( welcomed.page.querySelector( '#ci-join' ) ).indexOf( texts['workshops.checkin.join-stopped'] ) === -1 && welcomed.all( 'crm-workshops/checkin-list' ).length === 0 );
+	click( welcomed, all( welcomed.page.querySelector( '#ci-join' ), 'button' )[0] );
+	await settle();
+	check( '...and its button of the owner shows the list', listShown( welcomed ) && inMain( welcomed, '.ci-row' ).length === 3 );
+	click( entered, all( entered.page.querySelector( '#ci-join' ), 'button' )[0] );
+	await settle();
+	check( '...the button of the owner shows the list, which is asked for, and says who was entered', listShown( entered ) === true && entered.all( 'crm-workshops/checkin-list' ).length === 2 && hasText( entered.toast, 'Adam Ärmel' ) && entered.pushes.length === 0 );
+
+	// an answer that comes after the person stopped: the lookup does not take the step back, a refusal says nothing, a sign-up that was made is welcomed and the list stays away
+	const pending = function() { const one = {}; one.promise = new Promise( function( resolve ) { one.release = resolve } ); return one };
+	const lateLook = pending();
+	const late = world( { hash : '#checkin-'+ U2, answers : answers( { 'crm-workshops/checkin-lookup' : function() { return lateLook.promise } } ) } );
+	await settle();
+	click( late, inMain( late, '#ci-add' )[0] );
+	await settle();
+	type( all( late.page.querySelector( '#ci-join' ), 'input' )[0], 'spaet@example.org' );
+	submitIn( late );
+	await settle();
+	click( late, all( late.page.querySelector( '#ci-join' ), 'button' ).find( function( one ) { return one.textContent === texts['workshops.checkin.join-cancel'] } ) );
+	await settle();
+	lateLook.release( [ 200, { kind : 'new', label : '', terms : '', terms_hash : '', email : 'spaet@example.org', title : 'Tag', price : '35,00 €' } ] );
+	await settle();
+	check( 'an answer of the lookup that comes after Cancel does not take the step of the owner away: no form, the list stays hidden and inert', stoppedStep( late ) === true && listGone( late ) );
+	const lateAdd = pending();
+	const lateOk = world( { hash : '#checkin-'+ U2, answers : answers( { 'crm-workshops/checkin-lookup' : function( data ) { return [ 200, { kind : 'new', label : '', terms : '', terms_hash : '', email : data.email, title : 'Tag', price : '35,00 €' } ] }, 'crm-workshops/checkin-add' : function() { return lateAdd.promise } } ) } );
+	await settle();
+	click( lateOk, inMain( lateOk, '#ci-add' )[0] );
+	await settle();
+	type( all( lateOk.page.querySelector( '#ci-join' ), 'input' )[0], 'spaet@example.org' );
+	submitIn( lateOk );
+	await settle();
+	type( all( lateOk.page.querySelector( '#ci-join' ), 'input' ).find( function( one ) { return one.getAttribute( 'name' ) === 'name' } ), 'Spaet Person' );
+	submitIn( lateOk );
+	await settle();
+	click( lateOk, all( lateOk.page.querySelector( '#ci-join' ), 'button' ).find( function( one ) { return one.textContent === texts['workshops.checkin.join-cancel'] } ) );
+	await settle();
+	lateAdd.release( [ 200, { added : 'c1', existing : false, created : true, event : checkinBody().event, counts : checkinBody().counts } ] );
+	await settle();
+	check( 'a sign-up that was made while the person pressed Cancel is welcomed, and the list stays hidden and inert and is not asked for', listGone( lateOk ) && textOf( lateOk.page.querySelector( '#ci-join' ) ).indexOf( texts['workshops.checkin.join-done'] ) !== -1 && lateOk.all( 'crm-workshops/checkin-list' ).length === 1 );
+	const lateNo = pending();
+	const lateRefused = world( { hash : '#checkin-'+ U2, answers : answers( { 'crm-workshops/checkin-lookup' : function( data ) { return [ 200, { kind : 'new', label : '', terms : '', terms_hash : '', email : data.email, title : 'Tag', price : '35,00 €' } ] }, 'crm-workshops/checkin-add' : function() { return lateNo.promise } } ) } );
+	await settle();
+	click( lateRefused, inMain( lateRefused, '#ci-add' )[0] );
+	await settle();
+	type( all( lateRefused.page.querySelector( '#ci-join' ), 'input' )[0], 'spaet@example.org' );
+	submitIn( lateRefused );
+	await settle();
+	type( all( lateRefused.page.querySelector( '#ci-join' ), 'input' ).find( function( one ) { return one.getAttribute( 'name' ) === 'name' } ), 'Spaet Person' );
+	submitIn( lateRefused );
+	await settle();
+	click( lateRefused, all( lateRefused.page.querySelector( '#ci-join' ), 'button' ).find( function( one ) { return one.textContent === texts['workshops.checkin.join-cancel'] } ) );
+	await settle();
+	lateNo.release( [ 409, { error : 'x', code : 'crm_workshops_client_ambiguous' } ] );
+	await settle();
+	check( 'a refusal of the sign-up that comes after Cancel (the address became unclear) does not replace the step of the owner', stoppedStep( lateRefused ) === true && listGone( lateRefused ) );
+
 	const unclear = world( { hash : '#checkin-'+ U2, answers : answers( {
 		'crm-workshops/checkin-lookup' : function( data ) { return [ 200, { kind : 'new', label : '', terms : '', terms_hash : '', email : data.email, title : 'Tag', price : '35,00 €' } ] },
 		'crm-workshops/checkin-add' : function() { return [ 409, { error : 'x', code : 'crm_workshops_client_ambiguous' } ] },
@@ -1166,7 +1302,7 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 	await settle();
 	check( 'a setting that cannot be read is said and cannot be saved over: the button stays off', inMain( unreadHost, '#workshops-projects-save' )[0].disabled === true && textOf( inMain( unreadHost, '#workshops-projects-state' )[0] ) !== '' );
 
-	check( 'nothing the scripts did raised an error in the page, in any of the worlds', [ noCard, offered, placed, synced, closedCard, lostCard, noFiles, refusedMake, busyMake, closingAsk, matchedClose, closingNone, hostPage, refusedHost, unreadHost, unclear, madeAtDoor, quick, watched, neverMails, stalledMails, quietMails, aheadMails, aheadState, unreadableEmpty, quietState, runningState, neverState, stalledState, slower, strange, twice, pick, fresh, madeFor, standing, which, state, drop, boot, card, badPrice, refused, none, folk, mails, no, blank, ci, back, search, join, set, english, markup ].every( function( one ) { return one.errors.length === 0 } ) );
+	check( 'nothing the scripts did raised an error in the page, in any of the worlds', [ noCard, offered, placed, synced, closedCard, lostCard, noFiles, refusedMake, busyMake, closingAsk, matchedClose, closingNone, hostPage, refusedHost, unreadHost, gone, reloaded, entered, welcomed, late, lateOk, lateRefused, unclear, madeAtDoor, quick, watched, neverMails, stalledMails, quietMails, aheadMails, aheadState, unreadableEmpty, quietState, runningState, neverState, stalledState, slower, strange, twice, pick, fresh, madeFor, standing, which, state, drop, boot, card, badPrice, refused, none, folk, mails, no, blank, ci, back, search, join, set, english, markup ].concat( worlds ).every( function( one ) { return one.errors.length === 0 } ) );
 
 	} catch( error ) {
 		check( 'the suite ran to its end: '+ ( error && error.stack ? String( error.stack ).split( '\n' ).slice( 0, 4 ).join( ' | ' ) : String( error ) ), false );

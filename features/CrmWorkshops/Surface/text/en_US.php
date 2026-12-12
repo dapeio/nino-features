@@ -271,6 +271,8 @@ return [
 	'workshops.checkin.join-new' => 'We don\'t know you yet. Enter your billing details.',
 	'workshops.checkin.join-me' => 'That\'s me',
 	'workshops.checkin.joined' => '%s is here (added on this device).',
+	'workshops.checkin.join-stopped' => 'Check-in canceled.',
+	'workshops.checkin.join-stopped-hint' => 'Hand the device back to the organizer.',
 	'workshops.checkin.join-done' => 'Welcome! You\'re signed up and checked in.',
 	'workshops.checkin.join-close' => 'Done – back to the list (organizer)',
 	'workshops.checkin.join-email-missing' => 'Enter your email address.',

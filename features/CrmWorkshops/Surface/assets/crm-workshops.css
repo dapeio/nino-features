@@ -208,7 +208,7 @@
 /* The way in for a person who joins: a view of its own that fills the screen; the list behind it is hidden and inert */
 .ci-join { position: fixed; inset: 0; z-index: 15; overflow-y: auto; background: var(--bg); color: var(--fg); padding: max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)) }
 .ci-join[hidden] { display: none }
-.ci-join-box { max-width: 640px; margin: 0 auto; display: grid; gap: 16px }
+.ci-join-box { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px }
 .ci-join h2 { margin: 0; font-size: 26px; font-weight: 600 }
 .ci-join h2:focus { outline: 0 }
 .ci-join p { margin: 0; font-size: 18px }
@@ -228,6 +228,7 @@
 .ci-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between }
 .ci-actions .btn { flex: 1 1 100% }
 .ci-welcome { text-align: center; padding-top: 12vh }
+.ci-welcome .btn { height: auto; min-height: 48px; padding: 12px 20px; white-space: normal }
 .ci-welcome .ci-mark { font-size: 64px; color: var(--good) }
 
 
