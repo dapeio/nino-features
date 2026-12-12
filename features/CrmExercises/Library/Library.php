@@ -25,6 +25,9 @@ namespace Nino\Modules\CrmExercises {
 		/**	The reserved group of Files the folders of the library are in	*/
 		public const string GROUP = 'crm-exercises';
 
+		/**	The shape of the short name of an exercise: what the kernel takes for the name of an element, written as text wherever it is kept	*/
+		public const string ID = '/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/D';
+
 		/**	The tables of the package	*/
 		public const array TABLES = [ 'exercise_media', 'exercise_shares', 'exercise_plans', 'exercise_items', 'exercise_done', 'exercise_templates', 'exercise_template_items' ];
 
@@ -75,6 +78,66 @@ namespace Nino\Modules\CrmExercises {
 			}
 
 			return 'ok';
+		}
+
+		/**
+		 *	The short names of the exercises that are there, in any language: the type file is read and every bucket of it - the one for all and each of the languages - is a list of elements. A name of digits is a whole number
+		 *	as soon as it is an array key ('2' and '00002' are two exercises), so every name is made text here and nowhere else
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	array|null								The names, as text; null where the type is missing or broken (state()): nothing is known of the exercises then
+		 */
+		public static function ids( array &$appData ): ?array {
+
+			if( self::state( $appData ) !== 'ok' )
+				return null;
+
+			try {
+				$file = \Nino\Filesystem::getFileContent( $appData, self::FILE, false );
+			}
+			catch( \Throwable $e ) {
+
+				if( $e instanceof \Nino\Failure )
+					throw $e;
+
+				return null;
+			}
+
+			if( is_array( $file ) === false )
+				return null;
+
+			$ids = [];
+
+			foreach( $file as $key => $bucket ) {
+
+				if( in_array( $key, self::BESIDES, true ) === true || is_array( $bucket ) === false )
+					continue;
+
+				foreach( array_keys( $bucket ) as $id )
+					if( $id !== '*' )
+						$ids[(string) $id] = true;
+			}
+
+			return array_map( 'strval', array_keys( $ids ) );
+		}
+
+		/**
+		 *	Whether an exercise is there: said apart from "the type cannot be read", which is no "there is no such exercise"
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$id						The short name
+		 *
+		 *	@return 	string										yes; no (the type is whole and has no such element); unreadable (nothing is known)
+		 */
+		public static function exists( array &$appData, string $id ): string {
+
+			$ids = self::ids( $appData );
+
+			if( $ids === null )
+				return 'unreadable';
+
+			return in_array( $id, $ids, true ) === true ? 'yes' : 'no';
 		}
 
 		/**

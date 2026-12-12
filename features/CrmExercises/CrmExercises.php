@@ -22,9 +22,15 @@ namespace Nino\Modules {
 	 *										clients (Clients::GROUP), so that no list of the folders of a client holds it. The library is every folder of that group; the folder the package uploads into is the oldest of them (Library::folder()),
 	 *										and where the index of Files cannot be read there is none to name - an index that is unreadable is not an index without the folder.
 	 *
-	 *										The package docks to the core with the places the core offers and calls of another package only what Files declares for others (indexState(), folders(), MANAGE_PERM and Store::addFolder()): the schema (Db::addSchema), the element type (Values::addType, screen own), the two lines of the
-	 *										status - the type of the exercises is whole, the folder of the library is there, which Fix makes - (Status), and what goes with a client that is deleted and with the test phase: the ticks, the assignments and the
-	 *										plan of the client, in this order (Erasure). The library, the media, the links and the standard plans belong to no client and stay. Where the core or this package is off the package enters nothing.
+	 *										The package docks to the core with the places the core offers and calls of another package only what the package declares for others - of Files indexState(), folders(), files(), file(), path(), disposition(), upload(), deleteFile(), MANAGE_PERM and
+	 *										the data layer Store (addFolder(), deleteFile(), folder(), inline(), cleanName(), types()), of the portal Accounts::actor(), Gate::pending() and Slots::owned(): the schema (Db::addSchema), the element type (Values::addType, screen own), the four lines of the
+	 *										status - the type of the exercises is whole, the folder of the library is there, which Fix makes, the files no medium names, the media with no file - (Status), the actions of the library at the endpoint (Api), and what goes with a client that is deleted and with the test phase: the ticks, the
+	 *										assignments and the plan of the client, in this order (Erasure). The library, the media, the links and the standard plans belong to no client and stay. Where the core or this package is off the package enters nothing.
+	 *
+	 *										THE MEDIA. A medium is a file of Files in the folder of the library or an address (Media); its bytes reach nobody through /.files/<id> - the folders of the group are withheld from every member and a file a medium names is held (Hold) - but through two
+	 *										routes of the package alone: /.crm/exercises/file/<id> for the owner and a client whose plan has the exercise, decided in one place (Access::may()), and /.crm/exercises/shared/<token> for whoever holds the link of a file (Share); every no is one
+	 *										404 (Download). An exercise that is deleted takes its media with it (Removal), and where the media are deleted by the owner the row goes first, then the file - nothing of Files is ever called inside a transaction of the database, since Files asks
+	 *										'/files/held' under the lock of its index and that answer reads the database.
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -62,6 +68,35 @@ namespace Nino\Modules {
 			\Nino\Modules\Crm\Wipe::add( $appData, $package + [ 'key' => \Nino\Modules\CrmExercises\Erasure::KEY, 'count' => true, 'rows_before' => 'clients', 'rows' => [ \Nino\Modules\CrmExercises\Erasure::class, 'rowsAll' ] ] );
 
 			\Nino\Modules\Crm\Surface\Texts::add( $appData, __DIR__. '/Surface/text', $package );
+
+			// What goes with the deletion of an exercise, in the surface and in the panel Elements alike: the veto of an exercise that is assigned, the clearing of its media once it is gone
+			\Nino\Callbacks::registerCallback( $appData, '/nino/elements/delete'. \Nino\Modules\CrmExercises\Library::TYPE, [ \Nino\Modules\CrmExercises\Removal::class, 'callbackDelete' ] );
+			\Nino\Callbacks::registerCallback( $appData, '/nino/elements/committed', [ \Nino\Modules\CrmExercises\Removal::class, 'callbackCommitted' ] );
+
+			// The media are files of Files: without it there is nothing of them to enter
+			if( \Nino\Modules\Crm::featureOn( $appData, 'files' ) === false )
+				return;
+
+			\Nino\Modules\Crm\Status::add( $appData, $package + [ 'key' => \Nino\Modules\CrmExercises\Status::FILES, 'rank' => 552, 'hint' => true, 'state' => [ \Nino\Modules\CrmExercises\Status::class, 'files' ] ] );
+			\Nino\Modules\Crm\Status::add( $appData, $package + [ 'key' => \Nino\Modules\CrmExercises\Status::LOST, 'rank' => 553, 'hint' => true, 'state' => [ \Nino\Modules\CrmExercises\Status::class, 'lost' ] ] );
+
+			\Nino\Modules\Crm\Settings::add( $appData, [ $package + [ 'key' => \Nino\Modules\CrmExercises\Share::HITS, 'default' => (string) \Nino\Modules\CrmExercises\Share::DEFAULT_HITS, 'clean' => [ \Nino\Modules\CrmExercises\Share::class, 'cleanHits' ] ] ] );
+			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmExercises\Api::actions(), $package + [ 'files' => [ 'crm-exercises/media-upload' ], 'reads' => \Nino\Modules\CrmExercises\Api::reads() ] );
+
+			// The bytes of a medium come through the two routes of the package and no other: the folder is withheld from every member and a file a medium names is held. The routes are open while the site is in maintenance, as those of the files of the CRM are,
+			// and every host answers them - the owner and the client use the same address - the host of the portal as the portal's own path
+			\Nino\Callbacks::registerCallback( $appData, '/files/folder-allowed', [ \Nino\Modules\CrmExercises\Hold::class, 'callbackFolder' ] );
+			\Nino\Callbacks::registerCallback( $appData, '/files/held', [ \Nino\Modules\CrmExercises\Hold::class, 'callbackHeld' ] );
+
+			foreach( [ \Nino\Modules\CrmExercises\Download::FILE => 'callbackFile', \Nino\Modules\CrmExercises\Download::SHARED => 'callbackShared' ] as $path => $method ) {
+				$appData['/nino/http/routes']['GET:/'. $path. '*'] = [ 'uri' => $path. '*', 'maintenance' => false ];
+				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET:/'. $path. '*', [ \Nino\Modules\CrmExercises\Download::class, $method ] );
+			}
+
+			\Nino\Modules\Crm\Hosts::share( $appData, [ \Nino\Modules\CrmExercises\Download::SHARE ], [], $package );
+
+			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === true )
+				\Nino\Modules\CrmExercises\Dock::enter( $appData );
 		}
 	}
 }

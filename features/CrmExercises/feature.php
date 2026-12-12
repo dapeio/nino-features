@@ -10,15 +10,44 @@ return [
 	'manual'			=> [
 		'shortcodes' => [],
 		'markup' => [],
-		'routes' => [],
+		'routes' => [
+			'/.crm/exercises/file/<id>' => [
+				'en_US' => 'The file of a medium for the owner and for a client whose plan has the exercise; every other request gets the same 404.',
+				'de_DE' => 'Die Datei eines Mediums für den Inhaber und für einen Kunden, dessen Plan die Übung enthält; jede andere Anfrage bekommt dieselbe 404.',
+			],
+			'/.crm/exercises/shared/<token>' => [
+				'en_US' => 'The raw file of a medium for anyone who has its link, until the owner takes the link back; the fetches an hour from one address are counted, and over the number the answer is the same 404.',
+				'de_DE' => 'Die rohe Datei eines Mediums für jeden, der ihren Link hat, bis der Inhaber den Link zurückzieht; die Abrufe je Stunde von einer Adresse werden gezählt, darüber kommt dieselbe 404.',
+			],
+		],
 		'panel' => [
 			'elements/types, elements/list, elements/get, elements/save, elements/delete' => [
 				'en_US' => 'The CRM endpoint actions of the Elements panel, which also serve the exercises of the type crm-exercises: name, description and hidden.',
 				'de_DE' => 'Die Aktionen des CRM-Endpunkts für Elemente, die auch die Übungen des Typs crm-exercises bedienen: Name, Beschreibung und Ausgeblendet.',
 			],
+			'crm-exercises/{library,media}' => [
+				'en_US' => 'The CRM endpoint actions that read the exercises with the numbers of their media, assignments and standard plans, and the media of one exercise.',
+				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die die Übungen mit den Zahlen ihrer Medien, Zuweisungen und Standardpläne lesen und die Medien einer Übung.',
+			],
+			'crm-exercises/{media-upload,media-link,media-label,media-move,media-delete}' => [
+				'en_US' => 'The owner\'s chunked upload of a file to an exercise, adding a link, naming a medium, putting the media in order and deleting a medium; they need the permission of the Files panel as well.',
+				'de_DE' => 'Upload in Teilen, Link hinzufügen, Bezeichnung, Reihenfolge und Löschen eines Mediums, für den Inhaber; sie brauchen auch das Recht des Panels Dateien.',
+			],
+			'crm-exercises/{share-make,share-revoke}' => [
+				'en_US' => 'Create the link of a file of a medium, or give the one it has, and take the link back; a new link has a new token.',
+				'de_DE' => 'Erstellen den Link zu einer Datei eines Mediums oder geben den vorhandenen und ziehen den Link zurück; ein neuer Link hat ein neues Token.',
+			],
+			'exercises_share_hits (setting)' => [
+				'en_US' => 'How many times an hour one network address may fetch links to files; 600 by default.',
+				'de_DE' => 'Wie oft eine Netzadresse Links zu Dateien je Stunde abrufen darf; Vorgabe 600.',
+			],
 			'exercise_* (tables)' => [
 				'en_US' => 'Stores the media of an exercise, their links, the plan and the assignments of a client, what a client ticked off and the standard plans in the CRM database, which its backup carries.',
 				'de_DE' => 'Speichert die Medien einer Übung, ihre Links, den Plan und die Zuweisungen eines Kunden, was ein Kunde abgehakt hat und die Standardpläne in der Datenbank des CRM, die ihr Backup enthält.',
+			],
+			'/crm status lines exercises-files, exercises-lost' => [
+				'en_US' => 'Two hints of the CRM status: files in the folder of the exercises that no medium names, and media whose file is not on the server; neither is deleted or fixed by itself.',
+				'de_DE' => 'Zwei Hinweise im Status des CRM: Dateien im Ordner der Übungen, die zu keinem Medium gehören, und Medien, deren Datei nicht auf dem Server liegt; nichts davon wird von selbst gelöscht oder behoben.',
 			],
 			'/crm status lines exercises-type, exercises-library' => [
 				'en_US' => 'The status of the CRM says whether the element type of the exercises is whole and whether the folder for their files exists; Fix creates the folder in Files.',
@@ -29,7 +58,24 @@ return [
 				'de_DE' => 'Die Dateien der Medien liegen in einem Ordner der Dateien in der reservierten Gruppe crm-exercises; ihre Bytes sind nicht in der täglichen Sicherung, nur der Index, der Server muss sie also sichern.',
 			],
 		],
-		'callbacks' => [],
+		'callbacks' => [
+			'/files/folder-allowed' => [
+				'en_US' => 'Withholds every folder of the group crm-exercises from every member for every purpose, also from an account that was put in the group by hand.',
+				'de_DE' => 'Hält jeden Ordner der Gruppe crm-exercises für jedes Mitglied und jeden Zweck zurück, auch für ein Konto, das von Hand in die Gruppe gesetzt wurde.',
+			],
+			'/files/held' => [
+				'en_US' => 'Holds deleting, removing, moving and overwriting a file that a medium names, and moving the folder of the library, with a message; renaming stays free.',
+				'de_DE' => 'Sperrt das Löschen, Entfernen, Verschieben und Überschreiben einer Datei, die ein Medium verwendet, und das Verschieben des Ordners der Bibliothek, mit einer Meldung; Umbenennen bleibt frei.',
+			],
+			'/nino/elements/delete/crm-exercises' => [
+				'en_US' => 'Vetoes the deletion of an exercise that an assignment or a standard plan has, in the surface and in the Elements panel alike.',
+				'de_DE' => 'Verhindert das Löschen einer Übung, die eine Zuweisung oder ein Standardplan enthält, in der Oberfläche wie im Panel Elemente.',
+			],
+			'/nino/elements/committed' => [
+				'en_US' => 'Deletes the media and links of an exercise that was deleted, and then their files from Files.',
+				'de_DE' => 'Löscht die Medien und Links einer gelöschten Übung und danach ihre Dateien aus den Dateien.',
+			],
+		],
 		'install' => [
 			'install/crm-exercises.php' => [
 				'en_US' => 'The element type of the exercises with the fields name, description and hidden, added only where the project has no type of that name.',
