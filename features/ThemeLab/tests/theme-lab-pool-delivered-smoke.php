@@ -10,6 +10,8 @@ declare(strict_types=1);
  *																				A. the check: a block of a feature is valid, a block that names no place and one whose block.json says nothing are not
  *																				B. the folder pool/ of the feature: what is in it, and each block of it - valid, listed without a reason, not in the register of the blocks of the project
  *																				C. the looks of each block that has a parts/ folder: its part.json holds the contract and the looks, each look file belongs to a look it names, no part.css
+ *																				D. the pool as a whole: its keys, the category, the look of the root and the forms of each block, the contact strip of the heads, the same word with the same bytes in every block,
+ *																				   the looks of the earlier pool with the bytes of the fixture, the looks each template names, the empty column of the lite description foot, the class of the look in each rule
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-pool-delivered-smoke.php
  *				 NINO_ROOT=../nino php features/ThemeLab/tests/theme-lab-pool-delivered-smoke.php
@@ -46,6 +48,61 @@ function dlvFilesOf( string $base ): array {
 	ksort( $files );
 
 	return $files;
+}
+
+/** Every node of a tree of \Nino\Markup::parse(), depth first */
+function dlvNodes( array $nodes ): array {
+
+	$out = [];
+
+	foreach( $nodes as $node )
+		if( isset( $node['n'] ) === true ) {
+			$out[] = $node;
+			$out = array_merge( $out, dlvNodes( (array) ( $node['c'] ?? [] ) ) );
+		}
+
+	return $out;
+}
+
+/** The selectors of the rules of a stylesheet, the rules inside an @media included: comments are cut, a prelude is split at the commas outside of brackets */
+function dlvSelectors( string $css ): array {
+
+	$css = (string) preg_replace( '#/\*.*?\*/#s', '', $css );
+	$out = [];
+	$prelude = '';
+
+	for( $i = 0, $length = strlen( $css ); $i < $length; $i++ )
+		if( $css[$i] === '{' ) {
+
+			$head = trim( $prelude );
+			$prelude = '';
+
+			if( $head !== '' && $head[0] !== '@' ) {
+
+				$depth = 0;
+				$selector = '';
+
+				foreach( str_split( $head ) as $char ) {
+
+					$depth += $char === '(' || $char === '[' ? 1 : ( $char === ')' || $char === ']' ? -1 : 0 );
+
+					if( $char === ',' && $depth === 0 ) {
+						$out[] = trim( $selector );
+						$selector = '';
+					}
+					else
+						$selector .= $char;
+				}
+
+				$out[] = trim( $selector );
+			}
+		}
+		elseif( $css[$i] === '}' || $css[$i] === ';' )
+			$prelude = '';
+		else
+			$prelude .= $css[$i];
+
+	return $out;
 }
 
 /** What the kernel says of the files of a block: '' where it reads them, its reason where it does not */
@@ -177,6 +234,178 @@ foreach( $withParts as $name ) {
 	check( $name. ': a part.json holds the contract and the looks and no more, and the list of the pool has no reason for the block with its looks', $extra === [] && ( $rows[$name]['reason'] ?? 'not listed' ) === '' );
 	check( $name. ': every look file belongs to a look the part.json of its part names, and no part.css is delivered'. ( $stray !== [] ? ': '. json_encode( $stray ) : '' ), $stray === [] && array_filter( array_keys( $files ), static fn( string $path ): bool => str_ends_with( $path, '/part.css' ) === true ) === [] );
 }
+
+echo "\nD. The pool as a whole\n";
+
+$fixtures = __DIR__. '/fixtures/pool';
+$expect = [
+	'header-bar' => [ 'header', 'header-wrap', 'line', true ], 'header-floating' => [ 'header', 'header-wrap', 'floating', true ], 'header-stacked' => [ 'header', 'header-wrap', 'stacked', true ],
+	'header-overlay' => [ 'header', 'header-wrap', 'overlay', true ], 'header-pill' => [ 'header', 'header-wrap', 'pill-menu', true ], 'header-rail' => [ 'header', 'header-wrap', 'side-rail', true ],
+	'footer-brand' => [ 'footer', 'footer-wrap', 'brand-contact', true ], 'footer-description' => [ 'footer', 'footer-wrap', 'description', true ], 'footer-centred' => [ 'footer', 'footer-wrap', 'centred', true ],
+	'footer-sitemap' => [ 'footer', 'footer-wrap', 'sitemap', true ], 'footer-statement' => [ 'footer', 'footer-wrap', 'statement', true ], 'footer-panels' => [ 'footer', 'footer-wrap', 'two-panels', true ],
+	'footer-row' => [ 'footer', 'footer-wrap', 'legal-row', false ], 'footer-bar' => [ 'footer', 'footer-wrap', 'bar', false ],
+];
+$containers = \Nino\Components::containers( $appData );
+$parse = static fn( string $source ): array => \Nino\Markup::parse( $source, $containers );
+$folders = [];
+
+foreach( $names as $name )
+	$folders[$name] = dlvFilesOf( $pool. '/'. $name );
+
+$told = [];
+$rootLooks = [];
+
+foreach( $expect as $name => [ $category, $root, $look, $lite ] ) {
+
+	$json = (array) json_decode( $folders[$name]['block.json'] ?? '', true );
+	$forms = array_keys( (array) ( $json['variants'] ?? [] ) );
+
+	if( ( $json['category'] ?? null ) !== $category )
+		$told[$name] = 'category '. json_encode( $json['category'] ?? null );
+	elseif( $forms !== ( $lite === true ? [ 'lite' ] : [] ) || array_keys( array_filter( $folders[$name] ?? [], static fn( string $path ): bool => str_starts_with( $path, 'variants/' ) === true, ARRAY_FILTER_USE_KEY ) ) !== ( $lite === true ? [ 'variants/lite.tpl' ] : [] ) )
+		$told[$name] = 'forms '. json_encode( $forms );
+
+	foreach( array_merge( [ 'block.tpl' ], $lite === true ? [ 'variants/lite.tpl' ] : [] ) as $path ) {
+
+		$wrap = array_values( array_filter( $parse( $folders[$name][$path] ?? '' ), static fn( array $node ): bool => isset( $node['n'] ) === true ) );
+		$rootLooks[$name. ':'. $path] = count( $wrap ) === 1 && $wrap[0]['n'] === $root && ( $wrap[0]['a']['id'] ?? '' ) === $category && ( $wrap[0]['a']['look'] ?? '' ) === $look;
+	}
+}
+
+check( 'the pool holds these fourteen blocks and no other'. ( array_diff( $names, array_keys( $expect ) ) !== [] ? ': '. json_encode( array_values( array_diff( $names, array_keys( $expect ) ) ) ) : '' ), count( $names ) === 14 && array_diff( $names, array_keys( $expect ) ) === [] && array_diff( array_keys( $expect ), $names ) === [] );
+check( 'each block has its category and its forms: the standard form, and Lite where it has contact details to leave out'. ( $told !== [] ? ': '. json_encode( $told ) : '' ), $told === [] && count( $expect ) === 14 );
+check( 'the root of each form of each block is the header or footer wrap with the look of its block'. ( array_filter( $rootLooks ) !== $rootLooks ? ': '. json_encode( array_keys( array_filter( $rootLooks, static fn( bool $ok ): bool => $ok === false ) ) ) : '' ), count( $rootLooks ) === 26 && array_filter( $rootLooks ) === $rootLooks );
+check( 'no key of the pool is a key of the register of the blocks', array_intersect( $names, array_keys( \Nino\Blocks::all( $appData ) ) ) === [] );
+
+// The contact strip: the base form of a head has exactly one header-actions with the look strip and exactly one button, the lite form has no header-actions
+$strips = [];
+
+foreach( array_filter( $expect, static fn( array $row ): bool => $row[0] === 'header' ) as $name => $row ) {
+
+	$base = dlvNodes( $parse( $folders[$name]['block.tpl'] ?? '' ) );
+	$lite = dlvNodes( $parse( $folders[$name]['variants/lite.tpl'] ?? '' ) );
+	$strip = array_filter( $base, static fn( array $node ): bool => $node['n'] === 'header-actions' && ( $node['a']['look'] ?? '' ) === 'strip' );
+	$buttons = array_filter( $base, static fn( array $node ): bool => $node['n'] === 'button' );
+
+	if( count( $strip ) !== 1 )
+		$strips[$name] = 'strips '. count( $strip );
+	elseif( count( $buttons ) !== 1 )
+		$strips[$name] = 'buttons '. count( $buttons );
+	elseif( array_filter( $lite, static fn( array $node ): bool => $node['n'] === 'header-actions' ) !== [] )
+		$strips[$name] = 'lite has header-actions';
+}
+
+check( 'the base form of each head has one header-actions with the look strip and one button, its lite form has no header-actions'. ( $strips !== [] ? ': '. json_encode( $strips ) : '' ), $strips === [] && count( array_filter( $expect, static fn( array $row ): bool => $row[0] === 'header' ) ) === 6 );
+
+// The same word is the same bytes in every block: a look file that several blocks bring is one text, and the part.json of each says one entry for it
+$files = [];
+$entries = [];
+
+foreach( $folders as $name => $folder )
+	foreach( $folder as $path => $bytes )
+		if( preg_match( '#^parts/([a-z-]+)/looks/([a-z-]+)\.([a-z-]+)\.css$#D', $path, $found ) === 1 ) {
+
+			$files[$path][$name] = $bytes;
+			$entries[$path][$name] = json_encode( ( (array) json_decode( $folder['parts/'. $found[1]. '/part.json'] ?? '', true ) )['looks'][$found[2]][$found[3]] ?? null );
+		}
+
+$shared = array_filter( $files, static fn( array $blocks ): bool => count( $blocks ) > 1 );
+$differ = array_keys( array_filter( $shared, static fn( array $blocks ): bool => count( array_unique( $blocks ) ) > 1 ) );
+$entryDiffer = array_keys( array_filter( $shared, static fn( array $blocks ): bool => false ) );
+
+foreach( array_keys( $shared ) as $path )
+	if( count( array_unique( $entries[$path] ) ) > 1 || in_array( 'null', $entries[$path], true ) === true )
+		$entryDiffer[] = $path;
+
+check( 'a look that several blocks bring has the same bytes in each of them, and the strip is in the six heads'. ( $differ !== [] ? ': '. json_encode( $differ ) : '' ), $differ === [] && count( $files['parts/header/looks/header-actions.strip.css'] ?? [] ) === 6 );
+check( 'a look that several blocks bring has the same entry in the part.json of each of them'. ( $entryDiffer !== [] ? ': '. json_encode( $entryDiffer ) : '' ), $entryDiffer === [] && $shared !== [] );
+
+// The looks of the forms the earlier pool had keep their bytes and their entries (the fixtures hold that pool): a theme that has one of them from there shows the new block right
+$wanted = [];
+
+foreach( [ 'header-bar' => 'line', 'header-floating' => 'floating', 'header-stacked' => 'stacked', 'header-overlay' => 'overlay', 'header-pill' => 'pill-menu', 'header-rail' => 'side-rail' ] as $name => $look )
+	$wanted[] = [ $name, 'header', 'header-wrap', $look ];
+
+foreach( [ 'fade', 'pill' ] as $look )
+	$wanted[] = [ 'header-bar', 'header', 'header-nav', $look ];
+
+foreach( [ 'footer-brand' => 'brand-contact', 'footer-description' => 'description', 'footer-centred' => 'centred', 'footer-sitemap' => 'sitemap', 'footer-statement' => 'statement', 'footer-panels' => 'two-panels', 'footer-row' => 'legal-row' ] as $name => $look )
+	$wanted[] = [ $name, 'footer', 'footer-wrap', $look ];
+
+$old = [ 'header' => dlvFilesOf( $fixtures. '/seven-forms-header' ), 'footer' => dlvFilesOf( $fixtures. '/seven-forms-footer' ) ];
+$oldJson = [ 'header' => (array) json_decode( $old['header']['parts/header/part.json'] ?? '', true ), 'footer' => (array) json_decode( $old['footer']['parts/footer/part.json'] ?? '', true ) ];
+$wrong = [];
+
+foreach( $wanted as [ $name, $group, $component, $look ] ) {
+
+	$path = 'parts/'. $group. '/looks/'. $component. '.'. $look. '.css';
+	$own = (array) json_decode( $folders[$name]['parts/'. $group. '/part.json'] ?? '', true );
+
+	if( isset( $old[$group][$path] ) === false || ( $folders[$name][$path] ?? null ) !== $old[$group][$path] )
+		$wrong[] = $name. ': '. $path;
+	elseif( ( $own['looks'][$component][$look] ?? 'own' ) !== ( $oldJson[$group]['looks'][$component][$look] ?? 'fixture' ) )
+		$wrong[] = $name. ': entry '. $component. '.'. $look;
+}
+
+check( 'the looks of the forms the earlier pool had have the bytes and the part.json entry of the fixture, the grounds of statement and two-panels included'. ( $wrong !== [] ? ': '. json_encode( $wrong ) : '' ), $wrong === [] && count( $wanted ) === 15 && ( $oldJson['footer']['looks']['footer-wrap']['statement']['ground'] ?? '' ) === 'dark' && ( $oldJson['footer']['looks']['footer-wrap']['two-panels']['ground'] ?? '' ) === 'dark' );
+
+// Each look a template names is a look the block brings in its own part.json or one the component has of its own
+$named = [];
+$checked = 0;
+
+foreach( $folders as $name => $folder ) {
+
+	$own = [];
+
+	foreach( $folder as $path => $bytes )
+		if( preg_match( '#^parts/[a-z-]+/part\.json$#D', $path ) === 1 )
+			foreach( (array) ( ( (array) json_decode( $bytes, true ) )['looks'] ?? [] ) as $component => $words )
+				foreach( array_keys( (array) $words ) as $look )
+					$own[$component][] = (string) $look;
+
+	foreach( array_filter( $folder, static fn( string $path ): bool => $path === 'block.tpl' || str_starts_with( $path, 'variants/' ) === true, ARRAY_FILTER_USE_KEY ) as $path => $bytes )
+		foreach( dlvNodes( $parse( $bytes ) ) as $node )
+			if( isset( $node['a']['look'] ) === true ) {
+
+				$checked++;
+
+				if( in_array( (string) $node['a']['look'], array_merge( $own[$node['n']] ?? [], array_keys( \Nino\Components::looks( $appData, $node['n'] )['looks'] ) ), true ) === false )
+					$named[] = $name. '/'. $path. ': '. $node['n']. ' look="'. $node['a']['look']. '"';
+			}
+}
+
+check( 'each look that a template of the pool names is one the block brings or one the component has'. ( $named !== [] ? ': '. json_encode( $named ) : '' ), $named === [] && $checked >= 26 );
+
+// The lite form of the description foot ends with an empty column: footer.css counts .footer-col:last-child as the column of the contact details, and without it that rule would meet the menu
+$cols = array_values( array_filter( (array) ( $parse( $folders['footer-description']['variants/lite.tpl'] ?? '' )[0]['c'] ?? [] ), static fn( array $node ): bool => ( $node['n'] ?? '' ) === 'footer-col' ) );
+$last = end( $cols );
+
+check( 'the lite form of the foot with the description ends its columns with an empty one, after the column of the menu', count( $cols ) === 4 && is_array( $last ) === true && array_filter( (array) ( $last['c'] ?? [] ), static fn( array $node ): bool => isset( $node['n'] ) === true || trim( (string) ( $node['t'] ?? '' ) ) !== '' ) === [] && array_filter( (array) ( $cols[2]['c'] ?? [] ), static fn( array $node ): bool => ( $node['n'] ?? '' ) === 'footer-nav' ) !== [] );
+
+// Every rule of the css of a look starts with the class of that look: the kernel does not ask it of the look of a component, and a rule that starts otherwise meets the forms of other looks
+$loose = [];
+$read = 0;
+
+foreach( $folders as $name => $folder )
+	foreach( $folder as $path => $bytes )
+		if( preg_match( '#^parts/[a-z-]+/looks/([a-z-]+)\.([a-z-]+)\.css$#D', $path, $found ) === 1 ) {
+
+			$selectors = dlvSelectors( $bytes );
+			$read += count( $selectors );
+
+			foreach( $selectors as $selector ) {
+
+				$own = '\.'. preg_quote( $found[1], '/' ). '--look-'. preg_quote( $found[2], '/' ). '(?![a-z0-9-])';
+
+				// A rule names the class of its own look, and starts with it, with the class of its component (.header-nav.header-nav--look-fade) or with the class of a look (the head a strip is meant for)
+				$start = '\.(?:'. preg_quote( $found[1], '/' ). '(?![a-z0-9-])|[a-z][a-z0-9-]*--look-[a-z][a-z0-9-]*(?![a-z0-9-]))';
+
+				if( preg_match( '/'. $own. '/', $selector ) !== 1 || preg_match( '/^'. $start. '/', $selector ) !== 1 )
+					$loose[] = $name. '/'. $path. ': '. $selector;
+			}
+		}
+
+check( 'every rule of the css of a look starts with the class of its look'. ( $loose !== [] ? ': '. json_encode( array_slice( $loose, 0, 5 ) ) : '' ), $loose === [] && $read > 100 );
 
 check( 'it ended without a warning', ninoWarnings() === [] );
 
