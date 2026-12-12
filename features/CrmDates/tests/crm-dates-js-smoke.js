@@ -826,7 +826,7 @@ const texts_of = function( nodes ) { return nodes.map( textOf ) };
 	click( open, inMain( open, '#date-save' )[0] );
 	fire( inMain( open, '#date-info' )[0], 'submit', { target : inMain( open, '#date-info' )[0], preventDefault : function() {} } );
 	await settle();
-	check( 'a change sends the name of the date and everything the form holds - and the words only if they were changed: they were not, so the lists the type holds are not turned into paragraphs by a form that has no lists', JSON.stringify( open.last( 'crm-dates/save' ).data ) === JSON.stringify( { client : '1', title : 'Kickoff moved', start : '2026-12-01T10:00', end : '2026-12-01T12:00', place : 'Hall 1', id : 'on-1' } )
+	check( 'a change sends the name of the date, everything the form holds and what each field held when it was read (was) - and the words only if they were changed: they were not, so the lists the type holds are not turned into paragraphs by a form that has no lists', JSON.stringify( open.last( 'crm-dates/save' ).data ) === JSON.stringify( { client : '1', title : 'Kickoff moved', start : '2026-12-01T10:00', end : '2026-12-01T12:00', place : 'Hall 1', id : 'on-1', was : { client : '1', title : 'Kickoff', start : '2026-12-01T10:00', end : '2026-12-01T12:00', place : 'Hall 1', text : 'Bring slides\n\nand a pen' } } )
 		&& inMain( open, '#date-save' ).length === 0 );
 	click( open, menuItems( open )[0] );
 	await settle();
@@ -834,6 +834,102 @@ const texts_of = function( nodes ) { return nodes.map( textOf ) };
 	fire( inMain( open, '#date-info' )[0], 'submit', { target : inMain( open, '#date-info' )[0], preventDefault : function() {} } );
 	await settle();
 	check( 'words that were changed are sent', open.last( 'crm-dates/save' ).data.text === 'New words' );
+
+	// --- Another window changed the date: the form says so and keeps what was typed until the person chooses
+	const theirsDate = Object.assign( {}, UPCOMING[1], { title : 'Kickoff by another window', text : 'Bring slides\n\nand a pen', link : '' } );
+	const changedAnswer = function( code ) { return [ 409, { error : 'x', code : code, params : [], field : '', stored : theirsDate, changed : [ 'title' ] } ] };
+	const savedAnswer = function( data ) { return [ 200, Object.assign( listBody(), { date : Object.assign( date( data.id, data.title, data.start, data.end, { place : data.place } ), { text : data.text ?? 'Bring slides\n\nand a pen', link : '' } ) } ) ] };
+	const submitted = function( w ) { fire( inMain( w, '#date-info' )[0], 'submit', { target : inMain( w, '#date-info' )[0], preventDefault : function() {} } ) };
+	let clashes = 0;
+	const clash = world( { hash : '#date-on-1', answers : answers( { 'crm-dates/save' : function( data ) { return ++clashes === 1 ? changedAnswer( 'crm_dates_edit_changed' ) : savedAnswer( data ) } } ) } );
+	await settle();
+	click( clash, menuItems( clash )[0] );
+	await settle();
+	type( control( clash, 'f-title' ), 'Kickoff mine' );
+	type( control( clash, 'f-place' ), 'Hall 2' );
+	submitted( clash );
+	await settle();
+	check( 'a save that another window made stale shows what stands there and what was typed for the field, with the two ways on; the form keeps everything that was typed and nothing else was sent',
+		clash.all( 'crm-dates/save' ).length === 1 && inMain( clash, '#date-conflict-title' ).length === 1 && hasText( inMain( clash, '#date-conflict' )[0], 'Kickoff by another window' ) && hasText( inMain( clash, '#date-conflict' )[0], 'Kickoff mine' )
+		&& hasText( inMain( clash, '#date-conflict' )[0], texts['error.crm_dates_edit_changed'] ) && inMain( clash, '#date-conflict-mine' ).length === 1 && inMain( clash, '#date-conflict-take' ).length === 1
+		&& control( clash, 'f-title' ).value === 'Kickoff mine' && control( clash, 'f-place' ).value === 'Hall 2' && inMain( clash, '#date-save' ).length === 1 && clash.location.hash === '#date-on-1' );
+	submitted( clash );
+	await settle();
+	check( 'while the person has not chosen, Save sends nothing', clash.all( 'crm-dates/save' ).length === 1 );
+	click( clash, inMain( clash, '#date-conflict-mine' )[0] );
+	await settle();
+	check( 'my version sends the form a second time with what stands there as the version it read for that field and the typed value, and the form of the date is the saved one', clash.all( 'crm-dates/save' ).length === 2
+		&& clash.last( 'crm-dates/save' ).data.title === 'Kickoff mine' && clash.last( 'crm-dates/save' ).data.place === 'Hall 2' && ( clash.last( 'crm-dates/save' ).data.was || {} ).title === 'Kickoff by another window' && ( clash.last( 'crm-dates/save' ).data.was || {} ).place === 'Hall 1'
+		&& inMain( clash, '#date-conflict-title' ).length === 0 && inMain( clash, '#date-save' ).length === 0 && hasText( inMain( clash, '#date-info' )[0], 'Hall 2' ) );
+
+	clashes = 0;
+	const taking = world( { hash : '#date-on-1', answers : answers( { 'crm-dates/save' : function( data ) { return ++clashes === 1 ? changedAnswer( 'crm_dates_edit_changed' ) : savedAnswer( data ) } } ) } );
+	await settle();
+	click( taking, menuItems( taking )[0] );
+	await settle();
+	type( control( taking, 'f-title' ), 'Kickoff mine' );
+	type( control( taking, 'f-place' ), 'Hall 2' );
+	submitted( taking );
+	await settle();
+	click( taking, inMain( taking, '#date-conflict-take' )[0] );
+	await settle();
+	check( 'the stored version takes the field it is about and leaves what else was typed: the title is the stored one, the place is the typed one, nothing was sent, the box is gone', taking.all( 'crm-dates/save' ).length === 1 && inMain( taking, '#date-conflict-title' ).length === 0
+		&& control( taking, 'f-title' ).value === 'Kickoff by another window' && control( taking, 'f-place' ).value === 'Hall 2' );
+	submitted( taking );
+	await settle();
+	check( 'the next save after that carries the stored title as the one it read and sends the title as it stands: nothing of the first window is written over', taking.all( 'crm-dates/save' ).length === 2 && taking.last( 'crm-dates/save' ).data.title === 'Kickoff by another window'
+		&& ( taking.last( 'crm-dates/save' ).data.was || {} ).title === 'Kickoff by another window' && taking.last( 'crm-dates/save' ).data.place === 'Hall 2' );
+
+	// Every field of a conflict is taken as the stored version has it: the client, the pair of the start and the end - also where the refusal names one of the two - and the words
+	const elsewhere = Object.assign( {}, UPCOMING[1], { start : '2026-12-02T09:00', end : '2026-12-02T10:00', client_id : 3, client : 'K-0003', client_title : '', text : 'Words elsewhere', link : '', group : 'k-0003' } );
+	let pairs = 0;
+	const pairing = world( { hash : '#date-on-1', answers : answers( { 'crm-dates/save' : function( data ) { return ++pairs === 1 ? [ 409, { error : 'x', code : 'crm_dates_edit_changed', params : [], field : '', stored : elsewhere, changed : [ 'client', 'start', 'text' ] } ] : savedAnswer( data ) } } ) } );
+	await settle();
+	click( pairing, menuItems( pairing )[0] );
+	await settle();
+	type( control( pairing, 'f-title' ), 'Title typed' );
+	type( control( pairing, 'f-end-time' ), '11:00' );
+	submitted( pairing );
+	await settle();
+	check( 'a conflict about the start names the end with it: both fields are listed with what stands there', hasText( inMain( pairing, '#date-conflict' )[0], texts['dates.conflict-f-start'] ) && hasText( inMain( pairing, '#date-conflict' )[0], texts['dates.conflict-f-end'] ) && hasText( inMain( pairing, '#date-conflict' )[0], '10:00' ) );
+	click( pairing, inMain( pairing, '#date-conflict-take' )[0] );
+	await settle();
+	check( 'the stored version takes the client, the day and time of the start and of the end together - the end too where only the start is named - and the words; what was typed in another field stays',
+		control( pairing, 'f-client' ).value.indexOf( 'K-0003' ) !== -1 && control( pairing, 'f-start-day' ).value === '2026-12-02' && control( pairing, 'f-start-time' ).value === '09:00' && control( pairing, 'f-end-day' ).value === '2026-12-02' && control( pairing, 'f-end-time' ).value === '10:00'
+		&& control( pairing, 'f-description' ).value === 'Words elsewhere' && control( pairing, 'f-title' ).value === 'Title typed' );
+	submitted( pairing );
+	await settle();
+	const after = pairing.last( 'crm-dates/save' ).data;
+	check( 'the next save carries the stored client, start, end and words as the version it read, sends the client, and leaves the words out: they were not changed after the stored version was taken', pairing.all( 'crm-dates/save' ).length === 2 && ( after.was || {} ).client === '3' && ( after.was || {} ).start === '2026-12-02T09:00' && ( after.was || {} ).end === '2026-12-02T10:00'
+		&& ( after.was || {} ).text === 'Words elsewhere' && after.client === '3' && after.end === '2026-12-02T10:00' && after.text === undefined );
+
+	let erased = 0;
+	const sweep = world( { hash : '#date-on-1', answers : answers( { 'crm-dates/delete' : function() { return ++erased === 1 ? changedAnswer( 'crm_dates_delete_changed' ) : [ 200, listBody() ] } } ) } );
+	await settle();
+	click( sweep, menuItems( sweep )[1] );
+	await settle();
+	click( sweep, all( sweep.dialogs[0], 'button' ).pop() );
+	await settle();
+	check( 'a delete sends what the form read; where another window changed the date it says so, names what stands there and deletes nothing: the page stays and the two ways on are there',
+		sweep.all( 'crm-dates/delete' ).length === 1 && ( sweep.last( 'crm-dates/delete' ).data.was || {} ).title === 'Kickoff' && ( sweep.last( 'crm-dates/delete' ).data.was || {} ).client === '1' && sweep.location.hash === '#date-on-1'
+		&& hasText( inMain( sweep, '#date-conflict' )[0], 'Kickoff by another window' ) && hasText( inMain( sweep, '#date-conflict' )[0], texts['error.crm_dates_delete_changed'] ) && inMain( sweep, '#date-conflict-mine' ).length === 1 && inMain( sweep, '#date-conflict-take' ).length === 1 );
+	click( sweep, inMain( sweep, '#date-conflict-mine' )[0] );
+	await settle();
+	check( 'delete anyway sends the delete a second time with the date as it stands as the one it read, and goes to the dates of the client', sweep.all( 'crm-dates/delete' ).length === 2 && ( sweep.last( 'crm-dates/delete' ).data.was || {} ).title === 'Kickoff by another window' && sweep.location.hash === '#client-1-dates' );
+
+	erased = 0;
+	const kept2 = world( { hash : '#date-on-1', answers : answers( { 'crm-dates/delete' : function() { return ++erased === 1 ? changedAnswer( 'crm_dates_delete_changed' ) : [ 200, listBody() ] } } ) } );
+	await settle();
+	click( kept2, menuItems( kept2 )[1] );
+	await settle();
+	click( kept2, all( kept2.dialogs[0], 'button' ).pop() );
+	await settle();
+	const reads = kept2.all( 'crm-dates/get' ).length;
+	click( kept2, inMain( kept2, '#date-conflict-take' )[0] );
+	await settle();
+	check( 'keeping the date reads it anew and deletes nothing', kept2.all( 'crm-dates/delete' ).length === 1 && kept2.all( 'crm-dates/get' ).length === reads + 1 && inMain( kept2, '#date-conflict-title' ).length === 0 && kept2.location.hash === '#date-on-1' );
+	check( 'the words of the conflict and of its two refusals are in both languages, none of them empty', [ 'dates.conflict-delete', 'dates.conflict-empty', 'dates.conflict-f-end', 'dates.conflict-f-start', 'dates.conflict-help-delete', 'dates.conflict-help-save', 'dates.conflict-keep', 'dates.conflict-mine', 'dates.conflict-read',
+		'dates.conflict-take', 'dates.conflict-taken', 'dates.conflict-theirs', 'dates.conflict-title', 'dates.conflict-yours', 'error.crm_dates_delete_changed', 'error.crm_dates_edit_changed' ].every( function( key ) { return own.de_DE[key] !== undefined && own.de_DE[key] !== '' && own.en_US[key] !== undefined && own.en_US[key] !== '' } ) );
 
 	const day = world( { hash : '#date-on-2', answers : answers() } );
 	await settle();

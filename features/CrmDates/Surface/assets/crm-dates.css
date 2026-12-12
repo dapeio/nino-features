@@ -6,3 +6,10 @@
 details.fold { margin-top: 12px }
 .dates-group { white-space: nowrap; font-weight: 600 }
 details.fold > summary { cursor: pointer; color: var(--fg-2); margin-bottom: 8px; min-height: 28px }
+#date-conflict:not(:empty) { margin-bottom: 12px }
+#date-conflict h3 { margin-top: 0 }
+#date-conflict .kv dd > div + div { margin-top: 6px }
+#date-conflict .actions .btn { max-width: 100%; height: auto; min-height: 30px; white-space: normal; text-align: center; line-height: 1.3; padding-block: 5px }
+@media (max-width: 759px) {
+	#date-conflict .actions .btn { min-height: 44px }
+}

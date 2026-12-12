@@ -399,26 +399,79 @@
 		return { start : start, end : end };
 	};
 
+	// The fields a form reads of a date and sends back as `was`, in the order a conflict lists them
+	const STAMP = [ 'client', 'title', 'start', 'end', 'place', 'text' ];
+
+	// The words of the fields a conflict lists: the start and the end are one field each there, not a day and a time
+	const LABELS = { client : 'dates.f-client', title : 'dates.f-title', start : 'dates.conflict-f-start', end : 'dates.conflict-f-end', place : 'dates.f-place', text : 'dates.f-description' };
+
+	/**
+	 *	What a form read of a date: the value of each field as the server will compare it - the client as its id
+	 *
+	 *	@param		{Object}	date						As crm-dates/get has it
+	 *
+	 *	@return		{Object}									client, title, start, end, place, text
+	 */
+	const stampOf = function( date ) {
+		return { client : String( date.client_id ), title : date.title, start : date.start, end : date.end, place : date.place, text : date.text };
+	};
+
+	/**
+	 *	The day and the time of the start and the end of a date, as the controls of the form hold them: a day has no time, and a start that is no time has neither
+	 *
+	 *	@param		{Object|null}	date				As crm-dates/get has it; null for a new date
+	 *
+	 *	@return		{Object}									startDay, startTime, endDay, endTime
+	 */
+	const partsOf = function( date ) {
+
+		if( date === null )
+			return { startDay : '', startTime : '', endDay : '', endTime : '' };
+
+		return {
+			startDay : date.start.slice( 0, 10 ),
+			startTime : date.all_day === true || date.unreadable === true ? '' : date.start.slice( 11, 16 ),
+			endDay : date.end === '' ? '' : date.end.slice( 0, 10 ),
+			endTime : date.end === '' ? '' : date.end.slice( 11, 16 )
+		};
+	};
+
+	/**
+	 *	The fields a conflict is about: the start and the end are one pair, so that one of them is never taken or kept without the other
+	 *
+	 *	@param		{Array}		keys
+	 *
+	 *	@return		{Array}
+	 */
+	const pair = function( keys ) {
+		return keys.includes( 'start' ) === true || keys.includes( 'end' ) === true ? STAMP.filter( function( key ) { return keys.includes( key ) === true || key === 'start' || key === 'end' } ) : keys;
+	};
+
 	/**
 	 *	The form of a date: a new one, or the one that is changed. Title, client, the day and the time it begins and ends, the place and the words
 	 *
+	 *	A form of a date that is there sends what each field held when it was read as `was`, so that the server refuses a field that another window changed meanwhile (409 crm_dates_edit_changed); take() and mine()
+	 *	are the two ways on after such a refusal
+	 *
 	 *	@param		{Object}	spec						clients (those that can be chosen), zone, date (as crm-dates/get has it; null for a new one), preset (the number of the client of a new one)
 	 *
-	 *	@return		{Object}									form, list and posts()
+	 *	@return		{Object}									form, list, posts(), take() and mine()
 	 */
 	const makeForm = function( spec ) {
 
 		const form = kit.formOf();
 		const date = spec.date;
 		const chooser = kit.clientField( { id : 'f-client', placeholder : kit.t( 'dates.pick-client' ) }, spec.clients, date === null ? spec.preset : date.client );
-		const words = date === null ? '' : date.text;
+		const known = date === null ? null : stampOf( date );
+		const parts = partsOf( date );
+		let words = date === null ? '' : date.text;
 		const rows = [
 			{ name : 'title', label : kit.t( 'dates.f-title' ), control : kit.el( 'input', { id : 'f-title', type : 'text', maxlength : '200', autocomplete : 'off', value : date === null ? '' : date.title } ) },
 			{ name : 'client', label : kit.t( 'dates.f-client' ), control : chooser.input, node : chooser.node, picker : chooser },
-			{ name : 'start-day', label : kit.t( 'dates.f-start' ), control : kit.el( 'input', { id : 'f-start-day', type : 'date', value : date === null ? '' : date.start.slice( 0, 10 ) } ) },
-			{ name : 'start-time', label : kit.t( 'dates.f-start-time' ), control : kit.el( 'input', { id : 'f-start-time', type : 'time', value : date === null || date.all_day === true || date.unreadable === true ? '' : date.start.slice( 11, 16 ) } ), hint : kit.t( 'dates.hint-time', spec.zone ) },
-			{ name : 'end-day', label : kit.t( 'dates.f-end' ), control : kit.el( 'input', { id : 'f-end-day', type : 'date', value : date === null || date.end === '' ? '' : date.end.slice( 0, 10 ) } ), hint : kit.t( 'form.optional' ) },
-			{ name : 'end-time', label : kit.t( 'dates.f-end-time' ), control : kit.el( 'input', { id : 'f-end-time', type : 'time', value : date === null || date.end === '' ? '' : date.end.slice( 11, 16 ) } ), hint : kit.t( 'form.optional' ) },
+			{ name : 'start-day', label : kit.t( 'dates.f-start' ), control : kit.el( 'input', { id : 'f-start-day', type : 'date', value : parts.startDay } ) },
+			{ name : 'start-time', label : kit.t( 'dates.f-start-time' ), control : kit.el( 'input', { id : 'f-start-time', type : 'time', value : parts.startTime } ), hint : kit.t( 'dates.hint-time', spec.zone ) },
+			{ name : 'end-day', label : kit.t( 'dates.f-end' ), control : kit.el( 'input', { id : 'f-end-day', type : 'date', value : parts.endDay } ), hint : kit.t( 'form.optional' ) },
+			{ name : 'end-time', label : kit.t( 'dates.f-end-time' ), control : kit.el( 'input', { id : 'f-end-time', type : 'time', value : parts.endTime } ), hint : kit.t( 'form.optional' ) },
 			{ name : 'place', label : kit.t( 'dates.f-place' ), control : kit.el( 'input', { id : 'f-place', type : 'text', maxlength : '200', autocomplete : 'off', value : date === null ? '' : date.place } ), hint : kit.t( 'form.optional' ) },
 			{ name : 'description', label : kit.t( 'dates.f-description' ), control : kit.el( 'textarea', { id : 'f-description', rows : 4, maxlength : '2000', value : words } ), hint : kit.t( 'form.optional' ) },
 		];
@@ -449,8 +502,10 @@
 
 			const post = { client : String( client.id ), title : title, start : made.start, end : made.end, place : values.place.trim() };
 
-			if( date !== null )
+			if( date !== null ) {
 				post.id = date.id;
+				post.was = Object.assign( {}, known );
+			}
 
 			if( date === null ? values.description.trim() !== '' : values.description.trim() !== words )
 				post.text = values.description;
@@ -458,7 +513,58 @@
 			return { post : post };
 		};
 
-		return { form : form, list : fields, posts : posts };
+		/**
+		 *	Take the stored version of fields: the controls hold it and the form has read it, so that what was typed in these fields is gone and the save sends them only where they are changed once more
+		 *
+		 *	@param		{Object}	stored					The date as the server holds it
+		 *	@param		{Array}		keys						The fields
+		 *
+		 *	@return		{void}
+		 */
+		const take = function( stored, keys ) {
+
+			const put = partsOf( stored );
+			const now = stampOf( stored );
+
+			pair( keys ).forEach( function( key ) {
+
+				known[key] = now[key];
+
+				if( key === 'title' || key === 'place' )
+					form.controls[key].value = now[key];
+				else if( key === 'client' )
+					chooser.set( stored.client );
+				else if( key === 'start' ) {
+					form.controls['start-day'].value = put.startDay;
+					form.controls['start-time'].value = put.startTime;
+				}
+				else if( key === 'end' ) {
+					form.controls['end-day'].value = put.endDay;
+					form.controls['end-time'].value = put.endTime;
+				}
+				else if( key === 'text' ) {
+					words = now.text;
+					form.controls.description.value = now.text;
+				}
+			} );
+		};
+
+		/**
+		 *	Keep what was typed in fields that another window changed: the form has read the stored version of them, so the next save writes this one over it
+		 *
+		 *	@param		{Object}	stored					The date as the server holds it
+		 *	@param		{Array}		keys						The fields
+		 *
+		 *	@return		{void}
+		 */
+		const mine = function( stored, keys ) {
+
+			const now = stampOf( stored );
+
+			pair( keys ).forEach( function( key ) { known[key] = now[key] } );
+		};
+
+		return { form : form, list : fields, posts : posts, take : take, mine : mine };
 	};
 
 	/**
@@ -494,6 +600,88 @@
 			form.controls[name].removeAttribute( 'aria-invalid' );
 			form.notes[name].textContent = '';
 		} );
+	};
+
+	/**
+	 *	A value of a field as a conflict says it: the client with its number, a moment as day and time, a field that holds nothing says so
+	 *
+	 *	@param		{string}	key						One of STAMP
+	 *	@param		{string}	value					As the stamp holds it: the client as its id
+	 *	@param		{Array}		clients
+	 *
+	 *	@return		{string}
+	 */
+	const said = function( key, value, clients ) {
+
+		let text = String( value );
+
+		if( key === 'client' ) {
+			const found = clients.find( function( one ) { return String( one.id ) === text } );
+
+			text = found === undefined ? '' : ( typeof found.title === 'string' && found.title !== '' ? found.title+ ' · ' : '' )+ found.number;
+		}
+		else if( key === 'start' || key === 'end' )
+			text = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test( text ) === false ? '' : kit.dmy( text )+ ( text.slice( 11, 16 ) === '00:00' ? '' : ' '+ text.slice( 11, 16 ) );
+
+		return text === '' ? kit.t( 'dates.conflict-empty' ) : text;
+	};
+
+	/**
+	 *	Say that another window changed the date: what stands there and what is held here for each field that differs, and the two ways on. Nothing that was typed is dropped before one of them is pressed
+	 *
+	 *	@param		{Object}	view
+	 *	@param		{Object}	answer					The refusal: its stored and changed
+	 *	@param		{string}	kind						save or delete
+	 *	@param		{Object}	held						What is held here, field => value as the stamp holds it
+	 *	@param		{Function}	mine					What the person's own version does
+	 *	@param		{Function}	take					What the stored version does
+	 *
+	 *	@return		{Object}									The head of the box, where the focus is
+	 */
+	const conflicted = function( view, answer, kind, held, mine, take ) {
+
+		const stored = stampOf( answer.body.stored );
+		const named = pair( answer.body.changed );
+		const lines = STAMP.filter( function( key ) { return named.includes( key ) === true } ).map( function( key ) {
+			return [ kit.t( LABELS[key] ), kit.el( 'div', {},
+				kit.el( 'div', {}, kit.el( 'span', { class : 'state-note', text : kit.t( 'dates.conflict-theirs' ) } ), ' ', kit.el( 'span', { class : 'pre', text : said( key, stored[key], view.clients ) } ) ),
+				kit.el( 'div', {}, kit.el( 'span', { class : 'state-note', text : kit.t( kind === 'save' ? 'dates.conflict-yours' : 'dates.conflict-read' ) } ), ' ', kit.el( 'span', { class : 'pre', text : said( key, held[key], view.clients ) } ) ) ) ];
+		} );
+		const title = kit.el( 'h3', { id : 'date-conflict-title', tabindex : '-1', text : kit.t( 'dates.conflict-title' ) } );
+		const choose = function( button, run ) {
+			button.addEventListener( 'click', function() {
+				button.disabled = true;
+				run();
+			} );
+			return button;
+		};
+
+		kit.clear( view.conflict );
+		view.conflict.appendChild( kit.el( 'section', { class : 'card pad', role : 'group', 'aria-labelledby' : 'date-conflict-title' }, title,
+			kit.note( 'bad', kit.errorText( answer, kind === 'save' ? 'dates.error-save' : 'dates.error-delete' ) ),
+			kit.el( 'p', { class : 'state-note', text : kit.t( 'dates.conflict-help-'+ kind ) } ),
+			lines.length === 0 ? null : kit.kv( lines ),
+			kit.el( 'div', { class : 'actions top' },
+				choose( kit.el( 'button', { type : 'button', class : 'btn '+ ( kind === 'delete' ? 'danger' : 'primary' ), id : 'date-conflict-mine', text : kit.t( kind === 'save' ? 'dates.conflict-mine' : 'dates.conflict-delete' ) } ), mine ),
+				choose( kit.el( 'button', { type : 'button', class : 'btn', id : 'date-conflict-take', text : kit.t( kind === 'save' ? 'dates.conflict-take' : 'dates.conflict-keep' ) } ), take ) ) ) );
+		title.focus();
+
+		return title;
+	};
+
+	/**
+	 *	Whether an answer is the refusal of a save or a delete that another window made: 409 with the date as it stands and the fields that differ
+	 *
+	 *	@param		{Object}	answer
+	 *	@param		{string}	code
+	 *
+	 *	@return		{boolean}
+	 */
+	const changedBy = function( answer, code ) {
+
+		const body = answer.body !== null && typeof answer.body === 'object' ? answer.body : null;
+
+		return answer.ok !== true && answer.status === 409 && body !== null && body.code === code && body.stored !== null && typeof body.stored === 'object' && Array.isArray( body.changed ) === true;
 	};
 
 	/**
@@ -684,12 +872,10 @@
 		const save = kit.el( 'button', { type : 'submit', class : 'btn sm primary', id : 'date-save', title : kit.t( 'save.shortcut' ), text : kit.t( 'form.save' ) } );
 		let saving = false;
 
-		const box = kit.el( 'form', { class : 'card pad', id : 'date-info', novalidate : 'novalidate', on : { submit : function( event ) {
+		// The refusal the person has not decided yet: the form keeps what was typed until one of the two ways on is chosen
+		let held = null;
 
-			event.preventDefault();
-
-			if( saving === true )
-				return;
+		const send = function() {
 
 			unmark( form );
 
@@ -708,6 +894,27 @@
 				saving = false;
 				save.disabled = false;
 
+				// Another window changed what this form changed: nothing was saved, and the person says which version stands
+				if( changedBy( answer, 'crm_dates_edit_changed' ) === true ) {
+
+					const keys = answer.body.changed.filter( function( key ) { return STAMP.includes( key ) } );
+					const typed = {};
+
+					keys.forEach( function( key ) { typed[key] = key === 'text' ? result.post.text : ( result.post[key] ?? '' ) } );
+					held = conflicted( view, answer, 'save', typed, function() {
+						made.mine( answer.body.stored, keys );
+						held = null;
+						kit.clear( view.conflict );
+						send();
+					}, function() {
+						made.take( answer.body.stored, keys );
+						held = null;
+						kit.clear( view.conflict );
+						kit.toast( kit.t( 'dates.conflict-taken' ) );
+					} );
+					return;
+				}
+
 				if( answer.ok !== true ) {
 					inner.refuseAt( form, answer, 'dates.error-save' );
 					return;
@@ -722,10 +929,27 @@
 					drawOne( inner, view );
 				}
 			} );
+		};
+
+		const box = kit.el( 'form', { class : 'card pad', id : 'date-info', novalidate : 'novalidate', on : { submit : function( event ) {
+
+			event.preventDefault();
+
+			if( saving === true )
+				return;
+
+			// The person has not said yet which of the two versions stands: the save waits for the choice
+			if( held !== null ) {
+				held.focus();
+				return;
+			}
+
+			send();
 		} } }, kit.el( 'h3', { text : kit.t( 'dates.card' ) } ), made.list,
 			kit.el( 'div', { class : 'actions top' }, save, kit.el( 'button', { type : 'button', class : 'btn sm', id : 'date-cancel', text : kit.t( 'form.cancel' ), on : { click : function() {
 				form.dirty = false;
 				view.editing = false;
+				kit.clear( view.conflict );
 				view.info.replaceWith( view.info = infoCard( inner, view ) );
 			} } } ) ) );
 
@@ -757,6 +981,33 @@
 				view.info.replaceWith( view.info = infoCard( inner, view ) );
 			} } );
 
+		// A delete sends what the form read of the date, as `was`: where another window changed it since, nothing is deleted and the person says whether it is deleted as it stands
+		const erase = function( was ) {
+
+			inner.api( 'crm-dates/delete', { id : date.id, was : was } ).then( function( answer ) {
+
+				if( answer.ok === true ) {
+
+					if( inner.alive() === true ) {
+						kit.toast( kit.t( 'dates.deleted' ) );
+						wn.location.hash = '#client-'+ date.client_id+ '-dates';
+					}
+
+					return;
+				}
+
+				if( inner.alive() !== true )
+					return;
+
+				if( changedBy( answer, 'crm_dates_delete_changed' ) === true ) {
+					conflicted( view, answer, 'delete', stampOf( date ), function() { erase( stampOf( answer.body.stored ) ) }, function() { inner.route() } );
+					return;
+				}
+
+				kit.failed( answer, 'dates.error-delete' );
+			} );
+		};
+
 		if( view.can.delete === true )
 			items.push( 'sep', { label : kit.t( 'dates.delete' ), danger : true, run : function() {
 				kit.ask( { title : kit.t( 'dates.delete' ), text : kit.t( 'dates.delete-text', date.title !== '' ? date.title : date.id ), yes : kit.t( 'dates.delete' ), danger : true } ).then( function( yes ) {
@@ -764,12 +1015,7 @@
 					if( yes !== true || inner.alive() !== true )
 						return;
 
-					inner.call( 'crm-dates/delete', { id : date.id }, 'dates.error-delete' ).then( function( answer ) {
-						if( answer.ok === true && inner.alive() === true ) {
-							kit.toast( kit.t( 'dates.deleted' ) );
-							wn.location.hash = '#client-'+ date.client_id+ '-dates';
-						}
-					} );
+					erase( stampOf( date ) );
 				} );
 			} } );
 
@@ -778,6 +1024,8 @@
 			kit.el( 'span', { class : 'sub', text : whenOf( date ) } ), kit.el( 'span', { class : 'grow' } ),
 			items.length === 0 ? null : kit.menu( { label : '⋯', aria : kit.t( 'menu.more' ), items : items } ) ) );
 
+		view.conflict = kit.el( 'div', { id : 'date-conflict' } );
+		inner.main.appendChild( view.conflict );
 		view.info = infoCard( inner, view );
 		inner.main.appendChild( view.info );
 	};

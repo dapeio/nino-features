@@ -618,10 +618,11 @@ function dtProcOpen(): bool {
  *	@param		callable	$meanwhile			Called with the app data that holds the lock, once the save waits; it does what happens in the meantime
  *	@param		callable|null	$hook				Given to the request of the save, to register what it is to meet
  *	@param		array 		$set						What the request has before its modules start
+ *	@param		string		$action					The action that is held back: a save, or the delete of a date
  *
  *	@return 	array											[ the status and the code, the number of warnings the save raised ]; [ 'no /proc', 0 ] where the system does not tell
  */
-function dtSaveMeets( string $where, array $session, array $data, callable $meanwhile, ?callable $hook = null, array $set = [] ): array {
+function dtSaveMeets( string $where, array $session, array $data, callable $meanwhile, ?callable $hook = null, array $set = [], string $action = 'crm-dates/save' ): array {
 
 	if( dtProcOpen() === false )
 		return [ 'no /proc', 0 ];
@@ -634,7 +635,7 @@ function dtSaveMeets( string $where, array $session, array $data, callable $mean
 
 		try {
 			dtWaitFor( $out. '.start' );
-			[ $status, $body ] = dtPost( $where, $session, 'crm-dates/save', $data, [ 'hook' => $hook, 'set' => $set ] );
+			[ $status, $body ] = dtPost( $where, $session, $action, $data, [ 'hook' => $hook, 'set' => $set ] );
 			file_put_contents( $out, $status. ' '. ( is_array( $body ) === true ? (string) ( $body['code'] ?? '-' ) : '-' ). ' '. count( ninoWarnings() ) );
 		}
 		catch( \Throwable $e ) {
@@ -746,6 +747,37 @@ function dtActionWaits( string $where, array $session, string $action, array $da
 	@unlink( $out. '.ready' );
 
 	return $answer === '' ? 'no answer' : $answer;
+}
+
+/**
+ *	A post in a process of its own that starts when the file $go is there and writes the status and the code of the answer into a file: two windows that save at the same moment
+ *
+ *	@param		string		$where
+ *	@param		array 		$session
+ *	@param		array 		$data
+ *	@param		string		$go							The file the process waits for
+ *	@param		string		$out						The file for the answer
+ *
+ *	@return 	int												The process id
+ */
+function dtRace( string $where, array $session, array $data, string $go, string $out ): int {
+
+	$pid = pcntl_fork();
+
+	if( $pid !== 0 )
+		return $pid;
+
+	try {
+		dtWaitFor( $go );
+		[ $status, $body ] = dtPost( $where, $session, 'crm-dates/save', $data );
+		file_put_contents( $out, $status. ' '. ( is_array( $body ) === true ? (string) ( $body['code'] ?? '-' ) : '-' ). ' '. (string) ( is_array( $body ) === true ? ( $body['stored']['title'] ?? '' ) : '' ) );
+	}
+	catch( \Throwable $e ) {
+		file_put_contents( $out, 'thrown' );
+	}
+
+	posix_kill( getmypid(), SIGKILL );
+	exit( 0 );
 }
 
 $clock = dtClock( '2026-11-25T12:00', 'UTC' );
@@ -1015,6 +1047,219 @@ check( 'a listener that holds a date back from its deletion is 409 crm_dates_kep
 
 	return $status === 409 && ( $body['code'] ?? '' ) === 'crm_dates_kept' && in_array( 'on-a-past', dtNames( $where ), true ) === true;
 } )() === true );
+
+echo "\nTwo windows that change the same date\n";
+
+[ $whereS, $sS, $idsS ] = dtStart( 'stamp' );
+$editor = $sS['elements@example.org'];
+$idDora = (int) ( dtBody( $whereS, $sS['admin@example.org'], 'crm-clients/save', [ 'name' => 'Dora Dritte' ] )['client']['id'] ?? 0 );
+
+// What a form of the date sends: the date as it was read (was) and every field as the form shows it; the words only where they were changed
+$formRead = static function( string $name ) use ( $whereS, $editor ): array {
+
+	$date = dtBody( $whereS, $editor, 'crm-dates/get', [ 'id' => $name ] )['date'] ?? [];
+
+	return [ 'date' => $date, 'was' => [ 'client' => (string) ( $date['client_id'] ?? '' ), 'title' => (string) ( $date['title'] ?? '' ), 'start' => (string) ( $date['start'] ?? '' ), 'end' => (string) ( $date['end'] ?? '' ), 'place' => (string) ( $date['place'] ?? '' ), 'text' => (string) ( $date['text'] ?? '' ) ] ];
+};
+$formSave = static fn( array $read, array $change = [] ): array => $change + [ 'id' => $read['date']['id'], 'client' => $read['was']['client'], 'title' => $read['was']['title'], 'start' => $read['was']['start'], 'end' => $read['was']['end'], 'place' => $read['was']['place'], 'was' => $read['was'] ];
+$formPost = static fn( array $post ): array => dtPost( $whereS, $editor, 'crm-dates/save', $post );
+
+// Two saves with the same was: the second is refused, and what the first wrote stands
+$read = $formRead( 'on-a-future' );
+$bytes = dtFile( $whereS );
+[ $firstStatus ] = $formPost( $formSave( $read, [ 'title' => 'First window' ] ) );
+$afterFirst = dtFile( $whereS );
+[ $secondStatus, $second ] = $formPost( $formSave( $read, [ 'title' => 'Second window' ] ) );
+check( 'two saves of the same date that carry the same was: the first is 200, the second is 409 crm_dates_edit_changed with the date as it stands (stored) and the field that differs (changed), and the file is the bytes the first save left',
+	$firstStatus === 200 && $afterFirst !== $bytes && $secondStatus === 409 && ( $second['code'] ?? '' ) === 'crm_dates_edit_changed' && ( $second['changed'] ?? [] ) === [ 'title' ] && ( $second['stored']['title'] ?? '' ) === 'First window'
+	&& ( $second['stored']['place'] ?? '' ) === 'Hall 1' && dtFile( $whereS ) === $afterFirst && ( dtOne( $whereS, 'on-a-future' )['title'] ?? '' ) === 'First window' );
+
+// The fields are separate: what one window changed and the other did not is kept
+$read = $formRead( '20261224' );
+$formPost( $formSave( $read, [ 'title' => 'Title of the first' ] ) );
+[ $placeStatus ] = $formPost( $formSave( $read, [ 'place' => 'Place of the second' ] ) );
+$kept = dtOne( $whereS, '20261224' );
+check( 'a field only the first window changed and a field only the second changed are both there: the second form sends the title it read, and the title the first wrote is not written back',
+	$placeStatus === 200 && ( $kept['title'] ?? '' ) === 'Title of the first' && ( $kept['place'] ?? '' ) === 'Place of the second' );
+
+$bytes = dtFile( $whereS );
+[ $bothStatus, $both ] = $formPost( $formSave( $read, [ 'place' => 'Third place', 'start' => '2026-12-24T19:00' ] ) );
+check( 'a save that changes a field the other window changed and one it did not is refused as a whole: 409 for the first field only, and the other field is not written either',
+	$bothStatus === 409 && ( $both['changed'] ?? [] ) === [ 'place' ] && dtFile( $whereS ) === $bytes && ( dtOne( $whereS, '20261224' )['start'] ?? '' ) === '2026-12-24T18:00' );
+
+$read = $formRead( 'on-a-now' );
+$formPost( $formSave( $read, [ 'start' => '2026-11-25T10:30' ] ) );
+[ $placeOnlyStatus ] = $formPost( $formSave( $read, [ 'place' => 'Place beside the start' ] ) );
+$bytes = dtFile( $whereS );
+[ $endStatus, $endBody ] = $formPost( $formSave( $read, [ 'end' => '2026-11-25T12:00' ] ) );
+$now = dtOne( $whereS, 'on-a-now' );
+check( 'the start and the end are one pair: a window that shortens the end while another moved the start is refused for both fields - 409 with start and end in changed, the file is the bytes it was, no end before the start is written - and a field that is no part of the pair is kept apart',
+	$placeOnlyStatus === 200 && $endStatus === 409 && ( $endBody['code'] ?? '' ) === 'crm_dates_edit_changed' && array_diff( [ 'start', 'end' ], (array) ( $endBody['changed'] ?? [] ) ) === [] && dtFile( $whereS ) === $bytes && ( $now['start'] ?? '' ) === '2026-11-25T10:30' && ( $now['end'] ?? '' ) === '2026-11-25T13:00' );
+$read = $formRead( 'on-a-now' );
+$formPost( $formSave( $read, [ 'end' => '2026-11-25T14:00' ] ) );
+[ $startStatus, $startBody ] = $formPost( $formSave( $read, [ 'start' => '2026-11-25T09:00' ] ) );
+check( 'the same the other way round: a window that moves the start while another changed the end is refused for both', $startStatus === 409 && array_diff( [ 'start', 'end' ], (array) ( $startBody['changed'] ?? [] ) ) === [] && ( dtOne( $whereS, 'on-a-now' )['start'] ?? '' ) === '2026-11-25T10:30' );
+
+$read = $formRead( 'on-a-past' );
+$formPost( $formSave( $read, [ 'text' => "Words of the first\nwindow" ] ) );
+[ $wordsStatus, $words ] = $formPost( $formSave( $read, [ 'text' => 'Words of the second window' ] ) );
+[ $titleStatus ] = $formPost( $formSave( $read, [ 'title' => 'Earlier, renamed' ] ) );
+check( 'the words are a field like the others: two windows that change them are refused with the words that stand, and a save that leaves them out does not take them away',
+	$wordsStatus === 409 && ( $words['changed'] ?? [] ) === [ 'text' ] && ( $words['stored']['text'] ?? '' ) === "Words of the first\nwindow" && $titleStatus === 200
+	&& ( dtOne( $whereS, 'on-a-past' )['text'] ?? '' ) === '<p>Words of the first<br>window</p>' && ( dtOne( $whereS, 'on-a-past' )['title'] ?? '' ) === 'Earlier, renamed' );
+
+// The client: a form that did not change it does not send the date back to the client it read
+$read = $formRead( 'on-b-future' );
+$formPost( $formSave( $read, [ 'client' => (string) $idsS['K-0001'] ] ) );
+[ $stayStatus ] = $formPost( $formSave( $read, [ 'place' => 'Stays with the first client' ] ) );
+check( 'a date that another window moved to a client stays there when a form that did not change the client saves another field', $stayStatus === 200 && ( dtOne( $whereS, 'on-b-future' )['group'] ?? '' ) === 'k-0001' && ( dtOne( $whereS, 'on-b-future' )['place'] ?? '' ) === 'Stays with the first client' );
+
+$read = $formRead( 'on-a-far' );
+$formPost( $formSave( $read, [ 'client' => (string) $idsS['K-0002'] ] ) );
+[ $moveStatus, $move ] = $formPost( $formSave( $read, [ 'client' => (string) $idDora ] ) );
+check( 'a date that two windows move to different clients is moved by the first: the second is 409 for the client, the date is with the first client, in the row and in the element',
+	$moveStatus === 409 && ( $move['changed'] ?? [] ) === [ 'client' ] && ( $move['stored']['client'] ?? '' ) === 'K-0002' && ( dtOne( $whereS, 'on-a-far' )['group'] ?? '' ) === 'k-0002' && ( array_column( dtRows( $whereS ), 1, 0 )['on-a-far'] ?? 0 ) === $idsS['K-0002'] );
+
+// Without was the save is what it is: every field that differs from the date is written
+$read = $formRead( 'on-a-future' );
+[ $plainStatus ] = dtPost( $whereS, $editor, 'crm-dates/save', [ 'id' => 'on-a-future', 'client' => $read['was']['client'], 'title' => 'No stamp', 'start' => $read['was']['start'], 'end' => $read['was']['end'], 'place' => $read['was']['place'] ] );
+check( 'a save without was is 200 and writes what differs, as a save of a page that read the date before the stamp existed', $plainStatus === 200 && ( dtOne( $whereS, 'on-a-future' )['title'] ?? '' ) === 'No stamp' );
+check( 'was that is none is refused before anything is written: a text, a list of the wrong shape, a field that is no text - for a save and for a delete', [
+	dtAnswer( $whereS, $editor, 'crm-dates/save', [ 'was' => 'x' ] + $formSave( $read ) ), dtAnswer( $whereS, $editor, 'crm-dates/save', [ 'was' => [ 'title' => 5 ] ] + $formSave( $read ) ),
+	dtAnswer( $whereS, $editor, 'crm-dates/delete', [ 'id' => 'on-a-future', 'was' => 'x' ] ), dtAnswer( $whereS, $editor, 'crm-dates/delete', [ 'id' => 'on-a-future', 'was' => [ 'place' => [ 'x' ] ] ] ) ]
+	=== [ '400 crm_dates_format', '400 crm_dates_format', '400 crm_dates_format', '400 crm_dates_format' ] && ( dtOne( $whereS, 'on-a-future' )['title'] ?? '' ) === 'No stamp' );
+
+// A new date has no was, and one that is sent is of no matter
+[ $newStatus ] = dtPost( $whereS, $editor, 'crm-dates/save', [ 'client' => (string) $idsS['K-0001'], 'title' => 'New with a stamp', 'start' => '2026-12-30T10:00', 'end' => '', 'place' => '', 'was' => [ 'title' => 'Other' ] ] );
+check( 'a new date that carries a was is made', $newStatus === 200 );
+
+// Delete: a date that another window changed is not deleted
+$read = $formRead( 'on-c-future' );
+$formPost( $formSave( $read, [ 'title' => 'Carla meets later' ] ) );
+$bytes = dtFile( $whereS );
+[ $deleteStatus, $delete ] = dtPost( $whereS, $editor, 'crm-dates/delete', [ 'id' => 'on-c-future', 'was' => $read['was'] ] );
+check( 'a delete that carries the was of a date another window changed since is 409 crm_dates_delete_changed with the date as it stands and the fields that differ; nothing is deleted - the file is the bytes it was and the row stays',
+	$deleteStatus === 409 && ( $delete['code'] ?? '' ) === 'crm_dates_delete_changed' && ( $delete['changed'] ?? [] ) === [ 'title' ] && ( $delete['stored']['title'] ?? '' ) === 'Carla meets later' && dtFile( $whereS ) === $bytes && in_array( 'on-c-future', array_column( dtRows( $whereS ), 0 ), true ) === true );
+$fresh = $formRead( 'on-c-future' );
+check( 'the same delete with the was of the date as it stands is 200 and the date and its row are gone; a delete without was is 200 as it was', dtAnswer( $whereS, $editor, 'crm-dates/delete', [ 'id' => 'on-c-future', 'was' => $fresh['was'] ] ) === '200 -'
+	&& in_array( 'on-c-future', dtNames( $whereS ), true ) === false && in_array( 'on-c-future', array_column( dtRows( $whereS ), 0 ), true ) === false
+	&& dtAnswer( $whereS, $editor, 'crm-dates/delete', [ 'id' => 'typo' ] ) === '404 crm_dates_unknown' && dtAnswer( $whereS, $editor, 'crm-dates/delete', [ 'id' => 'on-a-far' ] ) === '200 -' );
+
+// The same at the lock of the type: the save has read the date and checked it against what the form read, and waits to write; the other window writes first
+if( dtProcOpen() === false )
+	echo "  SKIP  - the system tells nothing of what another process holds open (no /proc): the saves and deletes that meet another window are not run\n";
+
+$read = $formRead( '20261224' );
+[ $lockAnswer ] = dtSaveMeets( $whereS, $editor, $formSave( $read, [ 'title' => 'Written second' ] ), static function( array &$holder ): void {
+	\Nino\Elements::updateElement( $holder, '/events/20261224', [ 'title' => 'Written first' ], 'de_DE' );
+}, null, [] );
+check( 'a save that has passed the look at the date and meets a write of another window at the lock of the type is 409 crm_dates_edit_changed, written by the kernel\'s comparison under that lock, and the title of the other window stands',
+	dtProcOpen() === false || ( $lockAnswer === '409 crm_dates_edit_changed' && ( dtOne( $whereS, '20261224' )['title'] ?? '' ) === 'Written first' ) );
+
+$read = $formRead( '20261224' );
+[ $lockDelete ] = dtSaveMeets( $whereS, $editor, [ 'id' => '20261224', 'was' => $read['was'] ], static function( array &$holder ): void {
+	\Nino\Elements::updateElement( $holder, '/events/20261224', [ 'place' => 'Changed at the lock' ], 'de_DE' );
+}, null, [], 'crm-dates/delete' );
+check( 'a delete that has passed the look at the date and meets a write of another window at the lock of the type is 409 crm_dates_delete_changed and the date stays with the write of the other window', dtProcOpen() === false
+	|| ( $lockDelete === '409 crm_dates_delete_changed' && ( dtOne( $whereS, '20261224' )['place'] ?? '' ) === 'Changed at the lock' && in_array( '20261224', array_column( dtRows( $whereS ), 0 ), true ) === true ) );
+
+// The stamp of every field is compared under the lock: each field a form changes, with another window writing the same field while the save waits - and the partner of the start or the end
+$lockBase = [ 'title' => 'Lock base', 'start' => '2026-12-22T10:00', 'end' => '2026-12-22T12:00', 'place' => 'Lock place', 'text' => '<p>Lock words</p>', 'group' => 'k-0001' ];
+$lockEdit = [ 'title' => 'Title of the form', 'place' => 'Place of the form', 'start' => '2026-12-22T09:00', 'end' => '2026-12-22T13:00', 'text' => 'Words of the form' ];
+$lockMeet = [ 'title' => [ 'title', 'Title of the other' ], 'place' => [ 'place', 'Place of the other' ], 'start' => [ 'start', '2026-12-22T08:00' ], 'end' => [ 'end', '2026-12-22T14:00' ], 'text' => [ 'text', '<p>Words of the other</p>' ], 'start-end' => [ 'end', '2026-12-22T14:00' ] ];
+$lockResults = [];
+
+foreach( $lockMeet as $case => [ $other, $value ] ) {
+
+	$name = 'lock-'. $case;
+	$edited = $case === 'start-end' ? 'start' : $case;
+	dtMake( $whereS, $name, $lockBase );
+	$read = $formRead( $name );
+	[ $answerL ] = dtSaveMeets( $whereS, $editor, $formSave( $read, [ $edited => $lockEdit[$edited] ] ), static function( array &$holder ) use ( $name, $other, $value ): void {
+		\Nino\Elements::updateElement( $holder, '/events/'. $name, [ $other => $value ], 'de_DE' );
+	}, null, [] );
+	$lockResults[$case] = dtProcOpen() === false || ( $answerL === '409 crm_dates_edit_changed' && (string) ( dtOne( $whereS, $name )[$other] ?? '' ) === $value && (string) ( dtOne( $whereS, $name )[$edited] ?? '' ) !== $lockEdit[$edited] );
+}
+
+check( 'every field of the stamp is compared at the lock of the type: title, place, start, end and words each refuse a save that meets a write of the same field, and a save that changes the start meets a write of the end', array_keys( array_filter( $lockResults, static fn( bool $ok ): bool => $ok === false ) ) === [] );
+
+// The window between the first look and the second: a stale copy of the date in the request, as a write between the two looks leaves it; the delete is made of one reading of the file
+dtMake( $whereS, 'stale-delete', $lockBase );
+$readS = $formRead( 'stale-delete' );
+$a = dtRequest( $whereS );
+$stale = \Nino\Elements::getElement( $a, '/events/stale-delete', 'de_DE' );
+\Nino\Elements::updateElement( $a, '/events/stale-delete', [ 'start' => '2026-12-22T11:30' ], 'de_DE' );
+[ $staleStatus, $staleBody ] = dtPost( $whereS, $editor, 'crm-dates/delete', [ 'id' => 'stale-delete', 'was' => $readS['was'] ], [ 'set' => [ './nino/elements/cache' => [ 'elements' => [ '/events/stale-delete' => [ 'de_DE' => $stale ] ] ] ] ] );
+check( 'a delete whose first look at the date is a copy that a write has outdated since is 409 crm_dates_delete_changed for the start - the date is not deleted on the word of an older look than the one the kernel compares', is_array( $stale ) === true && $staleStatus === 409 && ( $staleBody['code'] ?? '' ) === 'crm_dates_delete_changed'
+	&& in_array( 'start', (array) ( $staleBody['changed'] ?? [] ), true ) === true && in_array( 'stale-delete', dtNames( $whereS ), true ) === true );
+
+// A delete compares every field the form showed: another window changes one field of a date, and the delete that read it before is refused for that field
+$deleteResults = [];
+$deleteOther = [ 'client' => [ 'client' => (string) $idsS['K-0002'] ], 'title' => [ 'title' => 'Title elsewhere' ], 'start' => [ 'start' => '2026-12-22T11:00' ], 'end' => [ 'end' => '2026-12-22T14:00' ], 'place' => [ 'place' => 'Place elsewhere' ], 'text' => [ 'text' => 'Words elsewhere' ] ];
+
+foreach( $deleteOther as $field => $change ) {
+
+	$name = 'del-'. $field;
+	dtMake( $whereS, $name, $lockBase );
+	$readD = $formRead( $name );
+	$formPost( $formSave( $readD, $change ) + [ 'was' => $readD['was'] ] );
+	[ $deleteState, $deleteBody ] = dtPost( $whereS, $editor, 'crm-dates/delete', [ 'id' => $name, 'was' => $readD['was'] ] );
+	$deleteResults[$field] = $deleteState === 409 && ( $deleteBody['code'] ?? '' ) === 'crm_dates_delete_changed' && ( $deleteBody['changed'] ?? [] ) === [ $field ] && in_array( $name, dtNames( $whereS ), true ) === true;
+}
+
+check( 'a delete is refused for each field the form showed that another window changed - the client, title, start, end, place and words - naming that field and no other, and the date stays', array_keys( array_filter( $deleteResults, static fn( bool $ok ): bool => $ok === false ) ) === [] );
+
+// And at the row: a window that moves the date to another client while this save waits for the database
+$read = $formRead( 'on-a-now' );
+$moved = dtActionWaits( $whereS, $editor, 'crm-dates/save', $formSave( $read, [ 'client' => (string) $idsS['K-0002'] ] ), static function( \PDO $pdo ) use ( $idDora ): void {
+	$pdo->exec( 'UPDATE crm_dates SET client_id = '. $idDora. ' WHERE name = \'on-a-now\'' );
+} );
+check( 'a save that moves the date meets another window that moved it to a client first: 409 crm_dates_edit_changed, the row names the client of the other window and the element has the group it had', dtProcOpen() === false
+	|| ( $moved === '409 crm_dates_edit_changed' && ( array_column( dtRows( $whereS ), 1, 0 )['on-a-now'] ?? 0 ) === $idDora && ( dtOne( $whereS, 'on-a-now' )['group'] ?? '' ) === 'k-0001' ) );
+
+// A loop of two windows at the same moment, each in a process of its own: of two saves with the same was one is written, the other is refused, and the file holds the one that was written
+if( dtProcOpen() === true && function_exists( 'pcntl_fork' ) === true ) {
+
+	$rounds = 0;
+	$wrong = [];
+
+	for( $round = 0; $round < 200; $round++ ) {
+
+		$a = dtRequest( $whereS );
+		\Nino\Elements::updateElement( $a, '/events/20261224', [ 'title' => 'Round '. $round ], 'de_DE' );
+		\Nino\Modules\Crm\Db::close( $a );
+
+		$read = $formRead( '20261224' );
+		$go = $whereS. '/race-go-'. $round;
+		$out = $whereS. '/race-out-'. $round;
+		$pid = dtRace( $whereS, $editor, $formSave( $read, [ 'title' => 'Child '. $round ] ), $go, $out );
+		touch( $go );
+		[ $status, $body ] = dtPost( $whereS, $editor, 'crm-dates/save', $formSave( $read, [ 'title' => 'Parent '. $round ] ) );
+		pcntl_waitpid( $pid, $code );
+		$child = explode( ' ', trim( (string) @file_get_contents( $out ) ), 3 );
+		$written = dtOne( $whereS, '20261224' )['title'] ?? '';
+		@unlink( $go );
+		@unlink( $out );
+		$rounds++;
+
+		// The one that was written is the parent where the parent's answer is 200: the other's refusal says the title that stands
+		$parentWon = $status === 200;
+		$winner = ( $parentWon === true ? 'Parent ' : 'Child ' ). $round;
+		$loserCode = $parentWon === true ? ( $child[1] ?? '' ) : (string) ( $body['code'] ?? '' );
+		$loserStored = $parentWon === true ? ( $child[2] ?? '' ) : (string) ( $body['stored']['title'] ?? '' );
+		$statuses = [ $status, (int) ( $child[0] ?? 0 ) ];
+
+		if( ( $statuses !== [ 200, 409 ] && $statuses !== [ 409, 200 ] ) || $written !== $winner || $loserCode !== 'crm_dates_edit_changed' || $loserStored !== $winner )
+			$wrong[] = $round. ': '. $status. ' '. implode( ' ', $child ). ' / '. $written;
+	}
+
+	check( 'a loop of '. $rounds. ' rounds of two windows that save the same date at the same moment, each in a process of its own: one save is 200 and one is 409 crm_dates_edit_changed in every round, the file holds the title of the one that was written, and the refusal shows that title', $rounds === 200 && $wrong === [] );
+
+	if( $wrong !== [] )
+		echo '        '. implode( "\n        ", array_slice( $wrong, 0, 5 ) ). "\n";
+}
+
+check( 'no warning or notice of PHP was raised by two windows that change the same date', ninoWarnings() === [] );
 
 echo "\nThe rights of the Elements panel\n";
 

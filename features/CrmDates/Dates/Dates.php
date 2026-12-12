@@ -374,7 +374,34 @@ namespace Nino\Modules\CrmDates {
 			if( $client === null || $element === null || self::fits( $element, $client ) === false )
 				return null;
 
+			return self::shaped( $appData, $id, $element, $client );
+		}
+
+		/**
+		 *	A date as get() has it, made of an element and the client it belongs to: the refusal of a save or a delete that another window made unknown shows the date as the file holds it, and that is not the element this request has cached
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$id						The name of the element
+		 *	@param		array 		$element			The fields of the element in the native language
+		 *	@param		array 		$client
+		 *
+		 *	@return 	array
+		 */
+		public static function shaped( array &$appData, string $id, array $element, array $client ): array {
+
 			return self::entry( $appData, $id, $element, $client, \Nino\Modules\Events::now( $appData ) )[0] + [ 'text' => self::plain( self::text( $element, 'text' ) ), 'link' => self::text( $element, 'link' ) ];
+		}
+
+		/**
+		 *	What a form reads of a date and sends back as `was`: the client (its id as text), title, start, end, place and words, each as the form shows it
+		 *
+		 *	@param		array 		$date					As get() has it
+		 *
+		 *	@return 	array											field => text
+		 */
+		public static function stamp( array $date ): array {
+
+			return [ 'client' => (string) $date['client_id'], 'title' => (string) $date['title'], 'start' => (string) $date['start'], 'end' => (string) $date['end'], 'place' => (string) $date['place'], 'text' => (string) $date['text'] ];
 		}
 
 		/**
