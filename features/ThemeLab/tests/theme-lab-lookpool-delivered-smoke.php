@@ -11,8 +11,8 @@ declare(strict_types=1);
  *																						A. the folder pool-looks/ of the feature: what is in it, and no folder parts/ or looks/ beside it that the kernel would read as a part or the looks of the feature
  *																						B. each entry: listed without a reason, not off, one part.json with one look and its css and no other file, the key <component>-<look>, the word, the labels, the contract
  *																						C. the rule of the build: no colour and no measure of its own in the css - the values are tokens of its component, of the page or of the brand
- *																						D. importing: every entry is taken into the working theme, and the css of the website has the look
- *																						E. the values: the ones each look delivers, the checker of the kernel and the compiler take them all without a word dropped, and the stylesheet writes them under the class of the look
+ *																						D. importing: every entry is taken into the working theme - in rounds of as many looks of a component as the working theme has room for - and the css of the website has the look
+ *																						E. the values: the ones each look delivers, the checker of the kernel and the compiler take them all, round by round, without a word dropped, and the stylesheet writes them under the class of the look
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-lookpool-delivered-smoke.php
  *				 NINO_ROOT=../nino php features/ThemeLab/tests/theme-lab-lookpool-delivered-smoke.php
@@ -94,7 +94,35 @@ $pool = $feature. '/pool-looks';
 
 echo "A. The folder of the feature\n";
 
-check( 'the features of the lab are on, and so are the features whose components the entries are of: Forms, Tabs, Slider and Counter', array_diff( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'forms', 'tabs', 'slider', 'counter' ], array_keys( \Nino\Features::all( $appData ) ) ) === [] && array_intersect( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'forms', 'tabs', 'slider', 'counter' ], array_keys( $off ) ) === [] );
+// The features the lab needs and the features whose components the entries are of: one a line, in the order of the alphabet
+$needed = [
+	'basis',
+	'builder',
+	'collections',
+	'counter',
+	'design',
+	'forms',
+	'gallery',
+	'hours',
+	'menu',
+	'slider',
+	'social',
+	'tabs',
+	'theme',
+	'theme-lab',
+];
+
+// The list holds the features the lab asks for and the feature of the contract of every entry, no more and no less
+$wanted = [ 'basis', 'builder', 'design', 'theme', 'theme-lab' ];
+
+foreach( glob( $pool. '/*/parts/*/part.json' ) ?: [] as $file )
+	$wanted[] = explode( '@', (string) ( ( (array) json_decode( (string) file_get_contents( $file ), true ) )['contract'] ?? '' ) )[0];
+
+$wanted = array_values( array_unique( $wanted ) );
+sort( $wanted );
+
+check( 'the list of the features is the features the lab asks for and the features of the contracts of the entries, no more and no less', $needed === $wanted );
+check( 'the features of the lab are on, and so are the features whose components the entries are of, the ones listed above', array_diff( $needed, array_keys( \Nino\Features::all( $appData ) ) ) === [] && array_intersect( $needed, array_keys( $off ) ) === [] );
 check( 'the feature has no folder parts/ and no folder looks/ of its own: the kernel would read them as the part and the looks of the feature', is_dir( $feature. '/parts' ) === false && is_dir( $feature. '/looks' ) === false );
 
 $names = is_dir( $pool ) === true ? array_values( array_diff( (array) scandir( $pool ), [ '.', '..' ] ) ) : [];
@@ -186,42 +214,88 @@ check( 'no entry has a colour or a measure of its own in its css'. ( $loose !== 
 
 echo "\nD. Importing\n";
 
-$taken = [];
-$refused = [];
+// The working theme starts with looks of the button of its own, as the working theme of a website has them: the entries of the button then need more than one round
+$part = (array) json_decode( (string) ( Theme::current( $appData )['files']['parts/button/part.json'] ?? '' ), true );
+$part['contract'] ??= 'basis@^1.0';
+$ownFiles = [];
 
-foreach( array_keys( $looks ) as $name ) {
-
-	[ $status, $body ] = ldvCall( $appData, 'lookpool-take', [ 'entry' => $name, 'stamp' => Theme::stamp( $appData ) ] );
-	$status === 200 ? $taken[] = $name : $refused[$name] = [ $status, $body['code'] ?? '' ];
+foreach( [ 'one', 'two', 'three' ] as $word ) {
+	$part['looks']['button']['mine-'. $word] = [ 'label' => [ 'de_DE' => 'Eigener '. $word, 'en_US' => 'Own '. $word ] ];
+	$ownFiles['parts/button/looks/button.mine-'. $word. '.css'] = '.button--look-mine-'. $word. " { text-decoration: underline; }\n";
 }
 
-check( 'the working theme takes every entry, one after the other'. ( $refused !== [] ? ': '. json_encode( $refused ) : '' ), $refused === [] && $taken === array_keys( $looks ) );
+[ $status ] = ldvCall( $appData, 'save', [ 'stamp' => Theme::stamp( $appData ), 'files' => [ 'parts/button/part.json' => (string) json_encode( $part ) ] + $ownFiles ] );
 
-$working = Theme::current( $appData )['files'];
+check( 'the working theme starts with three looks of the button of its own, written through the lab', $status === 200 && count( (array) ( (array) json_decode( (string) ( Theme::current( $appData )['files']['parts/button/part.json'] ?? '' ), true )['looks']['button'] ?? [] ) ) >= 3 );
+
+// A working theme holds at most BlockPool::MAX_LOOKS looks of a component, so the entries go in rounds: a round has of a component as many entries as the working theme before the first round has room for, and
+// before every further round the working theme is written back to the files it had then. A component with no room there has all its entries in the first round, where the lab refuses them and the check names them
+$start = Theme::current( $appData )['files'];
+$rounds = [];
+$filled = [];
+$roundOf = [];
+
+foreach( $looks as $name => $look ) {
+
+	$room = ThemeLab\BlockPool::room( $start, $look['group'], $look['component'] );
+
+	for( $round = 0; $room > 0 && ( $filled[$round][$look['component']] ?? 0 ) >= $room; $round++ );
+
+	$filled[$round][$look['component']] = ( $filled[$round][$look['component']] ?? 0 ) + 1;
+	$rounds[$round][] = $name;
+	$roundOf[$name] = $round;
+}
+
+$taken = [];
+$refused = [];
 $missing = [];
-
-foreach( $looks as $name => $look )
-	if( ( $working['parts/'. $look['group']. '/looks/'. $look['component']. '.'. $look['word']. '.css'] ?? null ) !== $look['css'] )
-		$missing[] = $name;
-
-check( 'the css of each is in the working theme, byte for byte, and a look with no css has no file'. ( $missing !== [] ? ': '. json_encode( $missing ) : '' ), $missing === [] );
-
-$request = [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'REMOTE_ADDR' => '127.0.0.1' ];
-\Nino\Http::request( $appData, $request );
-\Nino\Http::response( $appData, $request );
-\Nino\Html::response( $appData, $request );
-$site = (string) @file_get_contents( $dir. '/private/assets/theme.css' );
-
-foreach( glob( $dir. '/public/.cache/*.css' ) ?: [] as $file )
-	$site .= (string) file_get_contents( $file );
-
 $absent = [];
+$roundFiles = [];
+$cssChecked = 0;
+$siteChecked = 0;
 
-foreach( $looks as $name => $look )
-	if( str_contains( $site, $look['component']. '--look-'. $look['word'] ) === false )
-		$absent[] = $name;
+foreach( $rounds as $round => $names ) {
 
-check( 'the css of the website has each look after the import'. ( $absent !== [] ? ': '. json_encode( $absent ) : '' ), $absent === [] );
+	if( $round > 0 ) {
+
+		$current = Theme::current( $appData )['files'];
+		$laid = Theme::write( $appData, array_fill_keys( array_keys( array_diff_key( $current, $start ) ), null ) + array_diff_assoc( $start, $current ), Theme::stamp( $appData ) );
+
+		if( $laid['problem'] !== null )
+			$refused['round '. $round] = [ 0, json_encode( $laid['problem'] ) ];
+	}
+
+	foreach( $names as $name ) {
+
+		[ $status, $body ] = ldvCall( $appData, 'lookpool-take', [ 'entry' => $name, 'stamp' => Theme::stamp( $appData ) ] );
+		$status === 200 ? $taken[] = $name : $refused[$name] = [ $status, $body['code'] ?? '' ];
+	}
+
+	$roundFiles[$round] = Theme::current( $appData )['files'];
+
+	foreach( $names as $name )
+		if( ++$cssChecked && ( $roundFiles[$round]['parts/'. $looks[$name]['group']. '/looks/'. $looks[$name]['component']. '.'. $looks[$name]['word']. '.css'] ?? null ) !== $looks[$name]['css'] )
+			$missing[] = $name;
+
+	$request = [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'REMOTE_ADDR' => '127.0.0.1' ];
+	\Nino\Http::request( $appData, $request );
+	\Nino\Http::response( $appData, $request );
+	\Nino\Html::response( $appData, $request );
+	$site = (string) @file_get_contents( $dir. '/private/assets/theme.css' );
+
+	foreach( glob( $dir. '/public/.cache/*.css' ) ?: [] as $file )
+		$site .= (string) file_get_contents( $file );
+
+	foreach( $names as $name )
+		if( ++$siteChecked && str_contains( $site, $looks[$name]['component']. '--look-'. $looks[$name]['word'] ) === false )
+			$absent[] = $name;
+}
+
+sort( $taken );
+
+check( 'the working theme takes every entry, in rounds that the room of its components allows'. ( $refused !== [] ? ': '. json_encode( $refused ) : '' ), $refused === [] && $taken === array_keys( $looks ) );
+check( 'the css of each is in the working theme of its round, byte for byte, and a look with no css has no file'. ( $missing !== [] ? ': '. json_encode( $missing ) : '' ), $missing === [] );
+check( 'the css of the website has each look after the import of its round'. ( $absent !== [] ? ': '. json_encode( $absent ) : '' ), $absent === [] );
 
 echo "\nE. The values\n";
 
@@ -255,8 +329,29 @@ $said = [
 ];
 
 check( 'the looks of values are the ones planned and say the values planned: no other look has a value', array_filter( array_map( static fn( array $look ): array => $look['tokens'], $looks ) ) === $said );
-check( 'the looks that stand on a ground are the ones planned, each on the ground planned: no other look has one', array_filter( array_map( static fn( array $look ): ?string => $look['ground'], $looks ) ) === [ 'section-col-feature' => 'primary', 'section-col-shadow' => 'base', 'section-col-tile' => 'tint', 'section-wrap-boxed' => 'tint', 'section-wrap-slim' => 'alt' ] );
-check( 'a look that has nothing left for its css has no css: the pill, the square button, the boxed accordion, the rounded gallery, the round image, the eyebrow and the slim band', array_keys( array_filter( $looks, static fn( array $look ): bool => $look['css'] === null ) ) === [ 'accordion-boxed', 'button-pill', 'button-square', 'gallery-rounded', 'image-round', 'section-title-eyebrow', 'section-wrap-slim' ] );
+// The ground each look stands on
+$grounds = [
+	'section-col-feature' => 'primary',
+	'section-col-shadow' => 'base',
+	'section-col-tile' => 'tint',
+	'section-wrap-boxed' => 'tint',
+	'section-wrap-slim' => 'alt',
+];
+
+check( 'the looks that stand on a ground are the ones planned, each on the ground planned: no other look has one', array_filter( array_map( static fn( array $look ): ?string => $look['ground'], $looks ) ) === $grounds );
+
+// The looks that have nothing left for their css
+$withoutCss = [
+	'accordion-boxed',
+	'button-pill',
+	'button-square',
+	'gallery-rounded',
+	'image-round',
+	'section-title-eyebrow',
+	'section-wrap-slim',
+];
+
+check( 'a look that has nothing left for its css has no css: the ones planned, and no other look is without', array_keys( array_filter( $looks, static fn( array $look ): bool => $look['css'] === null ) ) === $withoutCss );
 
 // The directions each look speaks, in the order the kernel keeps them in
 $directions = [
@@ -313,14 +408,13 @@ $directions = [
 check( 'every delivered look carries directions the kernel accepts: one to three different words of its list, in its order', array_keys( array_filter( $looks, static fn( array $look ): bool => \Nino\Components::directionsValid( $look['directions'] ) === false ) ) === [] );
 check( 'the directions of each look are the ones planned: no look lacks them, none has others', array_map( static fn( array $look ): mixed => $look['directions'], $looks ) === $directions );
 
-$files = Theme::current( $appData )['files'];
 $travelled = [];
 
 foreach( $said as $name => $values )
-	if( ( (array) json_decode( (string) ( $files['parts/'. $looks[$name]['group']. '/part.json'] ?? '' ), true )['looks'][$looks[$name]['component']][$looks[$name]['word']]['tokens'] ?? [] ) !== $values )
+	if( ( (array) json_decode( (string) ( $roundFiles[$roundOf[$name] ?? 0]['parts/'. $looks[$name]['group']. '/part.json'] ?? '' ), true )['looks'][$looks[$name]['component']][$looks[$name]['word']]['tokens'] ?? [] ) !== $values )
 		$travelled[] = $name;
 
-check( 'the values of each look are in the part.json of the working theme as they are delivered'. ( $travelled !== [] ? ': '. json_encode( $travelled ) : '' ), $travelled === [] );
+check( 'the values of each look are in the part.json of the working theme of its round as they are delivered'. ( $travelled !== [] ? ': '. json_encode( $travelled ) : '' ), $travelled === [] );
 // The control: the checker refuses a value of no form and a token of another component; a word the kind has not is the compiler's to drop
 $poisoned = static function( array $files, string $group, string $component, string $look, array $values ) use ( &$appData ): ?array {
 
@@ -330,19 +424,22 @@ $poisoned = static function( array $files, string $group, string $component, str
 
 	return \Nino\Packages::check( $appData, 'theme', $files );
 };
+$capsFiles = $roundFiles[$roundOf['button-caps'] ?? 0];
+$checkedOf = array_filter( $roundFiles, static fn( array $files ): bool => \Nino\Packages::check( $appData, 'theme', $files ) === null );
 
-check( 'the checker of the kernel takes the working theme with every look, and refuses it with a value of no form or a token of another component in one of them',
-	\Nino\Packages::check( $appData, 'theme', $files ) === null && $poisoned( $files, 'button', 'button', 'caps', [ 'button.transform' => 'UPPER' ] ) !== null && $poisoned( $files, 'button', 'button', 'caps', [ 'form.radius' => '0' ] ) !== null
-	&& $poisoned( $files, 'button', 'button', 'caps', [ 'button.radius' => '0', 'button.transform' => 'uppercase' ] ) === null );
+check( 'the checker of the kernel takes the working theme of every round, and refuses it with a value of no form or a token of another component in one of the looks',
+	count( $checkedOf ) === count( $roundFiles ) && $poisoned( $capsFiles, 'button', 'button', 'caps', [ 'button.transform' => 'UPPER' ] ) !== null && $poisoned( $capsFiles, 'button', 'button', 'caps', [ 'form.radius' => '0' ] ) !== null
+	&& $poisoned( $capsFiles, 'button', 'button', 'caps', [ 'button.radius' => '0', 'button.transform' => 'uppercase' ] ) === null );
 
-$compiled = Theme\Compiler::compile( $appData, $files );
+$compiledOf = array_map( static fn( array $files ): array => Theme\Compiler::compile( $appData, $files ), $roundFiles );
+$dropped = array_merge( ...array_column( $compiledOf, 'dropped' ) );
 // The control: a word the kind has not passes the checker (its form is good) and is dropped by the compiler, with its look
-$shout = (array) json_decode( $files['parts/button/part.json'], true );
+$shout = (array) json_decode( $capsFiles['parts/button/part.json'], true );
 $shout['looks']['button']['caps']['tokens'] = [ 'button.transform' => 'shout' ];
-$shouted = Theme\Compiler::compile( $appData, array_replace( $files, [ 'parts/button/part.json' => (string) json_encode( $shout ) ] ) );
+$shouted = Theme\Compiler::compile( $appData, array_replace( $capsFiles, [ 'parts/button/part.json' => (string) json_encode( $shout ) ] ) );
 
-check( 'the compiler drops none of the values of the looks - and drops a word the kind has not, with its look'. ( $compiled['dropped'] !== [] ? ': '. json_encode( $compiled['dropped'] ) : '' ),
-	$compiled['dropped'] === [] && $poisoned( $files, 'button', 'button', 'caps', [ 'button.transform' => 'shout' ] ) === null
+check( 'the compiler drops none of the values of the looks - and drops a word the kind has not, with its look'. ( $dropped !== [] ? ': '. json_encode( $dropped ) : '' ),
+	$dropped === [] && $poisoned( $capsFiles, 'button', 'button', 'caps', [ 'button.transform' => 'shout' ] ) === null
 	&& $shouted['dropped'] === [ [ 'part' => 'button', 'token' => 'button.transform', 'value' => 'shout', 'why' => 'value', 'look' => 'button.caps' ] ] );
 
 $groups = \Nino\Components::groups( $appData );
@@ -351,8 +448,9 @@ $unwritten = [];
 foreach( $said as $name => $values ) {
 
 	$look = $looks[$name];
-	$from = strpos( $compiled['css'], '/* look '. $look['component']. '.'. $look['word']. ' */' );
-	$rule = $from === false ? '' : (string) strstr( substr( $compiled['css'], $from ), '}', true );
+	$css = (string) ( $compiledOf[$roundOf[$name] ?? 0]['css'] ?? '' );
+	$from = strpos( $css, '/* look '. $look['component']. '.'. $look['word']. ' */' );
+	$rule = $from === false ? '' : (string) strstr( substr( $css, $from ), '}', true );
 
 	foreach( $values as $key => $value ) {
 
@@ -363,9 +461,14 @@ foreach( $said as $name => $values ) {
 	}
 }
 
+// Every entry is held to the checker and the compiler in its round, and to the import in D: a round the loops leave out leaves entries unchecked
+$covered = array_sum( array_map( static fn( int $round ): int => count( $rounds[$round] ), array_keys( array_intersect_key( $compiledOf, $checkedOf ) ) ) );
+
+check( 'every entry is checked in its round - '. count( $looks ). ': arrived with its css, on the website, held to the checker and the compiler'. ( [ $cssChecked, $siteChecked, $covered ] !== [ count( $looks ), count( $looks ), count( $looks ) ] ? ': '. json_encode( [ $cssChecked, $siteChecked, $covered ] ) : '' ), [ $cssChecked, $siteChecked, $covered ] === [ count( $looks ), count( $looks ), count( $looks ) ] );
+
 check( 'the stylesheet has each value under the class of its look, as the kernel writes the value of the kind'. ( $unwritten !== [] ? ': '. json_encode( $unwritten ) : '' ), $unwritten === [] );
 
-check( 'the pill says the padding at the sides as a share of the default of the token, which reads the padding of the button: the rule works it out where it is set', str_contains( $compiled['css'], '--button-space-inline: calc( ( calc( var(--button-space) * 2.5 ) ) * 1.25 );' ) === true );
+check( 'the pill says the padding at the sides as a share of the default of the token, which reads the padding of the button: the rule works it out where it is set', str_contains( (string) ( $compiledOf[$roundOf['button-pill'] ?? 0]['css'] ?? '' ), '--button-space-inline: calc( ( calc( var(--button-space) * 2.5 ) ) * 1.25 );' ) === true );
 
 check( 'it ended without a warning', ninoWarnings() === [] );
 
