@@ -97,7 +97,7 @@ namespace Nino\Modules {
 
 		// What the details of a theme are - the keys of theme.json the screen changes; the key and the source are the working theme's and the screen never changes them
 		private const array DETAILS = [ 'name', 'description', 'version', 'license', 'brand' ];
-		private const array KEPT = [ 'key', 'source' ];
+		private const array KEPT = [ 'key', 'source', 'frames' ];
 
 		// The most findings of the rule for a css that an answer names
 		public const int FINDINGS = 100;

@@ -17,7 +17,7 @@ declare(strict_types=1);
  *														   is rebuilt, the pages draw as they did - and where the project lacks a page, that page and no other is added
  *														D. switched off and removed: templates, words, routes and menus stay, and the pages draw as they did
  *														E. the conversion of a project the wizard made: a site nobody touched, words of the project in two languages, a project without a contact page,
- *														   pages and templates of others - Builder, Members, names that only begin like the five -, blocks of the project, the backup (refused,
+ *														   pages and templates of others - Builder, Members, names that only begin like the three -, blocks of the project, the backup (refused,
  *														   busy, tried once more, made before the maintenance mode), a second conversion, the rights, a stop in the middle and the run that ends it
  *
  *	Usage: php features/Theme/tests/theme-pages-smoke.php
@@ -388,6 +388,33 @@ function wsWithoutHeader( string $page ): string {
 }
 
 /**
+ *	The parts of the footer of a page that the footer of the theme Nino has in common with the footer of the Basis fixtures: the menu, and the line of the legal pages. The fixtures draw the
+ *	footer as a row of columns (section-row), which is no place for a menu in a block - a block of a footer has its columns in footer-col -, so the two footers are compared by what they say
+ *
+ *	@param		string		$page
+ *
+ *	@return 	string
+ */
+function wsFooterParts( string $page ): string {
+
+	preg_match( '#<nav class="footer-nav".*?</nav>#s', $page, $nav );
+	preg_match( '#<div class="footer-legal">.*?</footer>#s', $page, $legal );
+
+	return ( $nav[0] ?? '' ). ( $legal[0] ?? '' );
+}
+
+/**
+ *	A page with its header and its footer taken out, so that the rest of it is compared byte for byte
+ *
+ *	@param		string		$page
+ *
+ *	@return 	string
+ */
+function wsWithoutFrames( string $page ): string {
+	return (string) preg_replace( '#<footer\b.*?</footer>#s', '<footer/>', wsWithoutHeader( $page ), 1 );
+}
+
+/**
  *	The header the delivered pages hold, made of the header of a fixture page: the Basis fixtures draw the header as a row of three columns, the
  *	delivered header holds the logo, the menu and header-actions with the button straight in header-wrap, with the same logo, menu and button
  *
@@ -491,14 +518,24 @@ $routes = wsRoutes( $app );
 $unit = (array) include $unitDir. '/manifest.php';
 $projectTemplates = array_map( static fn( string $name ): string => (string) file_get_contents( $dir. '/private/templates/'. $name ), $unit['templates'] );
 
-check( 'the pages are the unit\'s: its three routes and no other page route, its five templates byte for byte - the wizard wrote no page of its own beside them, and no header or footer of the starter',
+check( 'the pages are the unit\'s: its three routes and no other page route, its three templates byte for byte - the wizard wrote no page of its own beside them, and neither the wizard nor the unit wrote a header or a footer: the theme builds them',
 	wsPageRoutes( $routes ) === [ 'GET://', 'GET://contact', 'GET://404' ] && array_map( static fn( string $key ): array => array_diff_key( $routes[$key], [ 'navs' => 1 ] ), [ 'GET://', 'GET://contact', 'GET://404' ] ) === array_map( static fn( string $key ): array => array_diff_key( $unit['routes'][$key], [ 'navs' => 1 ] ), [ 'GET://', 'GET://contact', 'GET://404' ] )
 	&& $projectTemplates === array_map( static fn( string $name ): string => (string) file_get_contents( $unitDir. '/templates/'. $name ), $unit['templates'] )
-	&& str_contains( (string) file_get_contents( $dir. '/private/templates/frame-header.tpl' ), '[header-wrap' ) === true );
+	&& is_file( $dir. '/private/templates/frame-header.tpl' ) === false && is_file( $dir. '/private/templates/frame-footer.tpl' ) === false );
 
 check( 'the end of the wizard leaves the theme Nino as a delivery, the folder of the unit byte for byte, and no working theme', $unitTheme !== [] && wsFolder( $dir. '/private/data/theme/start' ) === $unitTheme && file_exists( $dir. '/private/data/theme/current' ) === false );
 wsVisit( $dir, 'en', '/' );
 check( 'the first request of a visitor makes it the working theme of the project: the folder of the unit, every file byte for byte, not a file of it missing, the delivery is gone and the request built the stylesheet of the theme', wsFolder( $dir. '/private/data/theme/current' ) === $unitTheme && file_exists( $dir. '/private/data/theme/start' ) === false && is_file( $dir. '/private/assets/theme.css' ) === true );
+
+// The header and the footer are built by the build of that request, from the blocks of the theme, in the languages of the project
+$blockOf = static fn( string $name ): string => (string) file_get_contents( $unitDir. '/data/theme/start/blocks/'. $name. '/block.tpl' );
+$headerWords = [ 'de_DE' => 'Jetzt kontaktieren', 'en_US' => 'Contact us' ];
+$frameMap = (array) include $dir. '/private/data/theme/live/frames.php';
+check( 'the same request built the header and the footer from the blocks of the theme: frame-header.tpl and frame-footer.tpl are block.tpl of start-header and start-footer byte for byte, the button of the header and its link are words of both languages under the keys the template reads, and the map names the build\'s files',
+	(string) file_get_contents( $dir. '/private/templates/frame-header.tpl' ) === $blockOf( 'start-header' ) && (string) file_get_contents( $dir. '/private/templates/frame-footer.tpl' ) === $blockOf( 'start-footer' )
+	&& array_filter( $headerWords, function( string $word, string $locale ) use ( &$app ): bool { return ( \Nino\Filesystem::getFileContent( $app, '/text/'. $locale. '.php', [] )['[[/template/frame-header/header/button]]'] ?? '' ) !== $word
+		|| ( \Nino\Filesystem::getFileContent( $app, '/text/'. $locale. '.php', [] )['[[/template/frame-header/header/link]]'] ?? '' ) !== 'page:/contact'; }, ARRAY_FILTER_USE_BOTH ) === []
+	&& $frameMap['files'] === [ 'frame-footer-start-footer.tpl', 'frame-footer.tpl', 'frame-header-start-header.tpl', 'frame-header.tpl' ] && $frameMap['header']['standard'] === [ 'block' => 'start-header', 'variant' => '', 'own' => true ] );
 
 check( 'the unit ran before the end of the wizard and in the languages the project has: the 404 page it brings is the one that answers, and the words of its pages are in both languages\' files',
 	( $routes['GET://404']['statusCode'] ?? 0 ) === 404 && isset( \Nino\Filesystem::getFileContent( $app, '/text/de_DE.php', [] )['[[/_nino/webpage/home/name]]'], \Nino\Filesystem::getFileContent( $app, '/text/en_US.php', [] )['[[/_nino/webpage/home/name]]'] ) === true );
@@ -526,11 +563,12 @@ foreach( $drawn as $name => $body ) {
 
 	$fixture = (string) file_get_contents( $fixtures. '/drawn/'. $name );
 
-	if( wsWithoutHeader( wsStamps( $body ) ) !== wsWithoutHeader( wsStamps( $fixture ) ) || wsStamps( wsHeaderOf( $body ) ) !== wsStamps( wsDirectHeader( $fixture ) ) || wsDirectHeader( $fixture ) === '' )
+	if( wsWithoutFrames( wsStamps( $body ) ) !== wsWithoutFrames( wsStamps( $fixture ) ) || wsStamps( wsHeaderOf( $body ) ) !== wsStamps( wsDirectHeader( $fixture ) ) || wsDirectHeader( $fixture ) === ''
+		|| wsFooterParts( wsStamps( $body ) ) !== wsFooterParts( wsStamps( $fixture ) ) || wsFooterParts( $body ) === '' )
 		$differing[] = $name;
 }
 
-check( 'the starter pages in both languages are drawn byte for byte as the fixtures hold them, but for the stamps of the bundles and the header in direct form'. ( $differing === [] ? '' : ' - '. implode( ', ', $differing ) ), $differing === [] && count( $drawn ) === 8 );
+check( 'the starter pages in both languages are drawn byte for byte as the fixtures hold them, but for the stamps of the bundles, the header in direct form and the footer, whose menu and legal line are the fixtures\''. ( $differing === [] ? '' : ' - '. implode( ', ', $differing ) ), $differing === [] && count( $drawn ) === 8 );
 
 [ $statusHome, $home ] = wsVisit( $dir, 'de_DE', '/' );
 [ $statusNone, $none ] = wsVisit( $dir, 'de_DE', '/gibt-es-nicht' );
@@ -589,11 +627,12 @@ foreach( [ 'de_DE', 'en_US' ] as $one ) {
 		$expected = wsStamps( (string) file_get_contents( $fixtures. '/drawn/'. $name ) );
 		$expected = (string) preg_replace( '#<ul class="footer-legal-locales">.*?</ul>#s', '', $expected );
 
-		if( wsWithoutHeader( wsStamps( $body ) ) !== wsWithoutHeader( $expected ) || wsStamps( wsHeaderOf( $body ) ) !== wsStamps( wsDirectHeader( $expected ) ) || wsDirectHeader( $expected ) === '' )
+		if( wsWithoutFrames( wsStamps( $body ) ) !== wsWithoutFrames( $expected ) || wsStamps( wsHeaderOf( $body ) ) !== wsStamps( wsDirectHeader( $expected ) ) || wsDirectHeader( $expected ) === ''
+			|| wsFooterParts( wsStamps( $body ) ) !== wsFooterParts( $expected ) || wsFooterParts( $body ) === '' )
 			$differing[] = $name;
 	}
 
-	check( $one. ': the pages are drawn as the fixtures hold them, but for the stamps of the bundles, the header in direct form and the list of languages, which a project with one language does not have'. ( $differing === [] ? '' : ' - '. implode( ', ', $differing ) ),
+	check( $one. ': the pages are drawn as the fixtures hold them, but for the stamps of the bundles, the header in direct form, the footer and the list of languages, which a project with one language does not have'. ( $differing === [] ? '' : ' - '. implode( ', ', $differing ) ),
 		$status === 200 && $differing === [] && count( $drawn ) === 4 && str_contains( $drawn['home.'. $one. '.html'], 'footer-legal-locales' ) === false );
 
 	$text = \Nino\Filesystem::getFileContent( $app, '/text/'. $one. '.php', [] );
@@ -728,8 +767,8 @@ $result = \Nino\Features::activate( $app, 'theme', [], $report );
 unset( $app['./nino/features/all'] );
 [ $statusHome, $home ] = wsVisit( $dir, 'de_DE', '/' );
 
-check( 'a project without a page, which has switched the feature on in the Features panel, has the whole start of a site: its three routes, its five templates, the picture place, and the start page is drawn from components under one header',
-	$result === true && wsPageRoutes( wsRoutes( $app ) ) === [ 'GET://', 'GET://contact', 'GET://404' ] && wsPageRoutes( $none ) === [] && ( $report['skipped'] ?? '' ) === '' && $report['routes']['added'] === 3 && $report['templates']['added'] === 5
+check( 'a project without a page, which has switched the feature on in the Features panel, has the whole start of a site: its three routes, its three templates, the picture place, and the start page is drawn from components under one header, built by the first request',
+	$result === true && wsPageRoutes( wsRoutes( $app ) ) === [ 'GET://', 'GET://contact', 'GET://404' ] && wsPageRoutes( $none ) === [] && ( $report['skipped'] ?? '' ) === '' && $report['routes']['added'] === 3 && $report['templates']['added'] === 3
 	&& isset( \Nino\Filesystem::getFileContent( $app, '/config.php', [] )['/nino/html/images']['/template/page-home/hero/background'] ) === true && $statusHome === 200 && substr_count( $home, '<header' ) === 1 && substr_count( $home, 'class="header-nav-list"' ) === 1 );
 
 check( 'a project without a page gets the working theme with the pages: the folder of the unit, byte for byte', wsFolder( $dir. '/private/data/theme/current' ) === $unitTheme );
@@ -935,11 +974,56 @@ function wsBytes( string $base ): array {
 $unitFiles = (array) include $unitDir. '/manifest.php';
 $five = array_map( static fn( string $file ): string => basename( $file, '.tpl' ), $unitFiles['templates'] );
 $unitTemplates = [];
+// What the conversion replaces of a project the wizard made: the templates of the unit and the header and the footer the theme brings its own of
+$replaced = array_merge( $five, [ 'frame-header', 'frame-footer' ] );
 
 foreach( $unitFiles['templates'] as $file )
 	$unitTemplates[$file] = (string) file_get_contents( $unitDir. '/templates/'. $file );
 
 ksort( $unitTemplates );
+
+/**
+ *	The templates a conversion puts into before/: the ones of the unit and the header and the footer of the project, by their file names
+ *
+ *	@param		array		$unit
+ *
+ *	@return 	array
+ */
+function wsBefore( array $unit ): array {
+
+	$all = $unit + [ 'frame-header.tpl' => '', 'frame-footer.tpl' => '' ];
+	ksort( $all );
+
+	return $all;
+}
+
+/**
+ *	What is left of a set of templates or words when what the build writes for the header and the footer is taken out: the names that begin with frame- and the keys of them
+ *
+ *	@param		array		$set
+ *
+ *	@return 	array
+ */
+function wsPlain( array $set ): array {
+	return array_filter( $set, static fn( string $key ): bool => str_starts_with( $key, 'frame-' ) === false && str_starts_with( $key, '[[/template/frame-' ) === false, ARRAY_FILTER_USE_KEY );
+}
+
+/**
+ *	Whether every word that was there is there as it was - the conversion adds the words of the frames the theme brings, and nothing else
+ *
+ *	@param		array		$was
+ *	@param		array		$after
+ *
+ *	@return 	bool
+ */
+function wsKeeps( array $was, array $after ): bool {
+
+	foreach( $was as $file => $keys )
+		if( array_intersect_key( $after[$file] ?? [], $keys ) !== $keys || array_filter( array_keys( array_diff_key( $after[$file] ?? [], $keys ) ), static fn( string $key ): bool => str_starts_with( $key, '[[/template/frame-' ) === false ) !== [] )
+			return false;
+
+	return true;
+}
 
 /**
  *	The files of a project a request can change - without the backups and the logs, which every action writes
@@ -980,32 +1064,32 @@ $wasConfig = (string) file_get_contents( $dir. '/private/config.php' );
 $wasHome = wsVisit( $dir, 'de_DE', '/' );
 $wasBefore = [ 'style.css' => $wasStyle ];
 
-foreach( $five as $name )
+foreach( $replaced as $name )
 	$wasBefore['templates/'. $name. '.tpl'] = $wasTemplates[$name. '.tpl'];
 
 ksort( $wasBefore );
 
-check( 'a project the wizard made, with the three features switched on, is no theme website: no working theme, five templates of the wizard, a style.css with rules', is_dir( $dir. '/private/data/theme/current' ) === false && count( array_intersect_key( $wasTemplates, $unitTemplates ) ) === 5
+check( 'a project the wizard made, with the three features switched on, is no theme website: no working theme, three templates of the wizard, a style.css with rules', is_dir( $dir. '/private/data/theme/current' ) === false && count( array_intersect_key( $wasTemplates, $unitTemplates ) ) === 3
 	&& array_intersect_key( $wasTemplates, $unitTemplates ) !== $unitTemplates && strlen( $wasStyle ) > 1000 );
 
 [ $status, $open ] = wsAction( $app, 'theme/open' );
-check( 'the panel offers the conversion: what is replaced is the five templates of the unit, the rules of style.css are named, and it says what the mode is', $status === 200 && $open['theme'] === null && $open['convert'] === [ 'replaces' => $five, 'absent' => [], 'style' => true, 'stopped' => null ] && $open['mode'] === [ 'on' => false, 'may' => true, 'design' => false ] );
+check( 'the panel offers the conversion: what is replaced is the three templates of the unit, the rules of style.css are named, and it says what the mode is', $status === 200 && $open['theme'] === null && $open['convert'] === [ 'replaces' => $replaced, 'absent' => [], 'style' => true, 'stopped' => null ] && $open['mode'] === [ 'on' => false, 'may' => true, 'design' => false ] );
 
 [ $status, $done ] = wsAction( $app, 'theme/convert', [ 'maintenance' => false ] );
 $tree = wsKept( $dir );
 $changed = array_keys( array_filter( $tree, static fn( string $md5, string $path ): bool => ( $wasTree[$path] ?? null ) !== $md5, ARRAY_FILTER_USE_BOTH ) );
 sort( $changed );
-$expected = array_merge( [ '/private/assets/brand.css', '/private/assets/style.css', '/private/assets/theme.css', '/private/config.php' ], array_map( static fn( string $name ): string => '/private/templates/'. $name. '.tpl', $five ) );
+$expected = array_merge( [ '/private/assets/brand.css', '/private/assets/style.css', '/private/assets/theme.css', '/private/config.php', '/private/templates/frame-header.tpl', '/private/templates/frame-footer.tpl', '/private/templates/frame-header-start-header.tpl', '/private/templates/frame-footer-start-footer.tpl', '/private/text/de_DE.php', '/private/text/en_US.php' ], array_map( static fn( string $name ): string => '/private/templates/'. $name. '.tpl', $five ) );
 sort( $expected );
 
-check( 'the conversion answers 200: a backup of the kernel, the five templates replaced, style.css set aside, no block, a state saved, built', $status === 200 && $done['converted'] === true && preg_match( '/^\d{4}-\d\d-\d\d-\d{6}-manual$/', $done['backup'] ) === 1 && $done['replaced'] === $five && $done['absent'] === []
+check( 'the conversion answers 200: a backup of the kernel, the three templates replaced, style.css set aside, no block, a state saved, built', $status === 200 && $done['converted'] === true && preg_match( '/^\d{4}-\d\d-\d\d-\d{6}-manual$/', $done['backup'] ) === 1 && $done['replaced'] === $replaced && $done['absent'] === []
 	&& $done['style'] === true && $done['blocks'] === [ 'moved' => [], 'kept' => [], 'left' => [] ] && $done['built'] === true && $done['maintenance'] === null && $done['lacking'] === [] );
 check( 'the conversion that was made writes one line into the activity log', wsLogged( $app, 'Convert the website to a theme website' ) === 1 && wsLogged( $app, 'The conversion to a theme website stopped' ) === 0 );
-check( 'the files of the project that changed are the five templates, style.css and config.php (the menus) - and brand.css and theme.css, which the builds write; no file is gone, no other is new, no image, no other template', $changed === $expected
+check( 'the files of the project that changed are the three templates, style.css and config.php (the menus) - and brand.css and theme.css, which the builds write; no file is gone, no other is new, no image, no other template', $changed === $expected
 	&& array_diff_key( $wasTree, $tree ) === [] );
-check( 'the words are what they were, byte for byte: every key in both languages and in global.php', wsWords( $app ) === $wasWords && (string) file_get_contents( $dir. '/private/text/de_DE.php' ) !== '' );
-check( 'the five templates are the unit\'s, byte for byte; every other template is what it was', array_intersect_key( wsTemplates( $dir ), $unitTemplates ) === $unitTemplates && array_diff_key( wsTemplates( $dir ), $unitTemplates ) === array_diff_key( $wasTemplates, $unitTemplates ) );
-check( 'style.css is empty, and what was replaced is in before/ byte for byte: the five templates of the wizard and the style.css with its rules', (string) file_get_contents( $dir. '/private/assets/style.css' ) === '' && wsBytes( $dir. '/private/data/theme/before' ) === $wasBefore );
+check( 'the words are what they were, byte for byte: every key in both languages and in global.php', wsKeeps( $wasWords, wsWords( $app ) ) && (string) file_get_contents( $dir. '/private/text/de_DE.php' ) !== '' );
+check( 'the three templates are the unit\'s, byte for byte; every other template is what it was', array_intersect_key( wsTemplates( $dir ), $unitTemplates ) === $unitTemplates && wsPlain( array_diff_key( wsTemplates( $dir ), $unitTemplates ) ) === wsPlain( array_diff_key( $wasTemplates, $unitTemplates ) ) );
+check( 'style.css is empty, and what was replaced is in before/ byte for byte: the three templates of the wizard and the style.css with its rules', (string) file_get_contents( $dir. '/private/assets/style.css' ) === '' && wsBytes( $dir. '/private/data/theme/before' ) === $wasBefore );
 
 ksort( $wasRoutes );
 $routes = wsRoutes( $app );
@@ -1050,7 +1134,7 @@ $wasWords = wsWords( $app );
 [ $status, $done ] = wsAction( $app, 'theme/convert', [] );
 $words = wsWords( $app );
 $page = wsVisit( $dir, 'de_DE', '/' )[1];
-check( 'a project with words of its own in every key of the five templates and of its pages, in two languages: the conversion keeps every one, byte for byte - both files and global.php are what they were', $status === 200 && count( $own['de_DE'] ) >= 16 && $words === $wasWords && $done['texts'] === 0
+check( 'a project with words of its own in every key of the three templates and of its pages, in two languages: the conversion keeps every one, byte for byte - both files and global.php are what they were', $status === 200 && count( $own['de_DE'] ) >= 16 && wsKeeps( $wasWords, $words ) && $done['texts'] === 0
 	&& str_contains( $page, 'Mein Wort &quot;de_DE&quot; für [[/template/page-home/hero/title]]' ) === false );
 check( '...and the page says them: the title of the start page the project wrote is the title of the page', str_contains( html_entity_decode( $page ), 'Mein Wort "de_DE" für [[/_nino/webpage/home/title]] – größer & Maß „fix“ ’s' ) === true );
 
@@ -1068,7 +1152,7 @@ $wasWords = wsWords( $app );
 [ $status, $done ] = wsAction( $app, 'theme/convert', [] );
 $words = wsWords( $app );
 $unitEnglish = (array) include $unitDir. '/text/en_US.php';
-check( 'a word the templates need and the project lacks is laid in the language it lacks it, with the words of the unit - and no other word is written, not the one of the project that stands next to it: the answer counts it', $status === 200 && $done['texts'] === 1 && ( $words['en_US'][$key] ?? null ) === $unitEnglish[$key] && $words['en_US'][$ownKey] === 'A word of the project, not the one of the unit' && array_diff_key( $words['en_US'], [ $key => 1 ] ) === $wasWords['en_US'] && $words['de_DE'] === $wasWords['de_DE'] && $words['global'] === $wasWords['global'] );
+check( 'a word the templates need and the project lacks is laid in the language it lacks it, with the words of the unit - and no other word is written, not the one of the project that stands next to it: the answer counts it', $status === 200 && $done['texts'] === 1 && ( $words['en_US'][$key] ?? null ) === $unitEnglish[$key] && $words['en_US'][$ownKey] === 'A word of the project, not the one of the unit' && wsPlain( array_diff_key( $words['en_US'], [ $key => 1 ] ) ) === wsPlain( $wasWords['en_US'] ) && wsPlain( $words['de_DE'] ) === wsPlain( $wasWords['de_DE'] ) && $words['global'] === $wasWords['global'] );
 
 // --- E3. A project without a contact page
 
@@ -1092,11 +1176,11 @@ $offered = $done['convert'];
 [ $status, $done ] = wsAction( $app, 'theme/convert', [] );
 $routes = wsRoutes( $app );
 $words = wsWords( $app );
-check( 'a project without its contact page: the dialog names four templates and the one that is not there, the conversion replaces four and lays no fifth', $offered['replaces'] === array_values( array_diff( $five, [ 'page-contact' ] ) ) && $offered['absent'] === [ 'page-contact' ] && $status === 200 && $done['replaced'] === $offered['replaces'] && $done['absent'] === [ 'page-contact' ]
+check( 'a project without its contact page: the dialog names two templates and the one that is not there, the conversion replaces two and lays no third', $offered['replaces'] === array_values( array_diff( $replaced, [ 'page-contact' ] ) ) && $offered['absent'] === [ 'page-contact' ] && $status === 200 && $done['replaced'] === $offered['replaces'] && $done['absent'] === [ 'page-contact' ]
 	&& is_file( $dir. '/private/templates/page-contact.tpl' ) === false && is_file( $dir. '/private/data/theme/before/templates/page-contact.tpl' ) === false );
-check( 'it makes no route, no menu entry and no word for it, and the start page is put into the menus', isset( $routes['GET://contact'] ) === false && ( $routes['GET://']['navs'] ?? [] ) === [ 'main' => 1, 'footer' => 1 ] && $words === $wasWords && $done['menus'] === [ [ 'uri' => '/home', 'menus' => [ 'main', 'footer' ] ] ] && wsVisit( $dir, 'de_DE', '/' )[0] === 200 );
+check( 'it makes no route, no menu entry and no word for it, and the start page is put into the menus', isset( $routes['GET://contact'] ) === false && ( $routes['GET://']['navs'] ?? [] ) === [ 'main' => 1, 'footer' => 1 ] && wsKeeps( $wasWords, $words ) && $done['menus'] === [ [ 'uri' => '/home', 'menus' => [ 'main', 'footer' ] ] ] && wsVisit( $dir, 'de_DE', '/' )[0] === 200 );
 
-// --- E4. What others made stays: pages of the project, templates of other features, names that only begin like the five
+// --- E4. What others made stays: pages of the project, templates of other features, names that only begin like the three
 
 $app = $wizardSite( $locales );
 $dir = ninoSandboxDir( $app );
@@ -1128,11 +1212,12 @@ $wasWords = wsWords( $app );
 $offered = $done['convert'];
 [ $status, $done ] = wsAction( $app, 'theme/convert', [] );
 $routes = wsRoutes( $app );
-$left = array_intersect_key( wsTemplates( $dir ), $others );
-check( 'pages and templates that are not the five stay as they were, byte for byte: the templates of Members, a page of the project, and the names that only begin like the five - the list is the unit\'s, never a prefix', $status === 200 && $offered['replaces'] === $five && $done['replaced'] === $five && $left === $others
-	&& array_keys( wsBytes( $dir. '/private/data/theme/before/templates' ) ) === array_keys( $unitTemplates ) );
+$left = array_intersect_key( wsTemplates( $dir ), $others ) + [ 'frame-header-slim.tpl' => (string) @file_get_contents( $dir. '/private/templates/frame-header-slim.tpl' ) ];
+ksort( $left );
+check( 'pages and templates that are not the three stay as they were, byte for byte: the templates of Members, a page of the project, and the names that only begin like the three - the list is the unit\'s, never a prefix', $status === 200 && $offered['replaces'] === $replaced && $done['replaced'] === $replaced && $left === $others
+	&& array_keys( wsBytes( $dir. '/private/data/theme/before/templates' ) ) === array_keys( wsBefore( $unitTemplates ) ) );
 check( '...their routes and their menus are what they were, and so are the words of every page - the page of the project keeps its place in the main menu, the start page and the contact page come after it', $routes['GET://ueber'] === $wasRoutes['GET://ueber'] && $routes['GET://extra'] === $wasRoutes['GET://extra']
-	&& ( $routes['GET://']['navs'] ?? [] ) === [ 'main' => 4, 'footer' => 5 ] && ( $routes['GET://contact']['navs'] ?? [] ) === [ 'main' => 5, 'footer' => 6 ] && wsWords( $app ) === $wasWords );
+	&& ( $routes['GET://']['navs'] ?? [] ) === [ 'main' => 4, 'footer' => 5 ] && ( $routes['GET://contact']['navs'] ?? [] ) === [ 'main' => 5, 'footer' => 6 ] && wsKeeps( $wasWords, wsWords( $app ) ) );
 
 // A page that is in one of the menus already stays where it is in it and is put into the other
 $app = $wizardSite( $locales );
@@ -1251,7 +1336,7 @@ $restoreWarnings = ninoWarnings();
 unset( $app['./nino/filesystem/cache'] );
 clearstatcache();
 $config = \Nino\Filesystem::getFileContent( $app, '/config.php', [] );
-check( 'the backup the conversion made holds the website as it was: restored, the maintenance mode is off, and the templates and style.css are the wizard\'s', $status === 200 && ( $config['/nino/maintenance/status'] ?? false ) !== true && wsTemplates( $dir ) === $wasTemplates && (string) file_get_contents( $dir. '/private/assets/style.css' ) === $wasStyle );
+check( 'the backup the conversion made holds the website as it was: restored, the maintenance mode is off, and the templates and style.css are the wizard\'s', $status === 200 && ( $config['/nino/maintenance/status'] ?? false ) !== true && array_intersect_key( wsTemplates( $dir ), $wasTemplates ) === $wasTemplates && (string) file_get_contents( $dir. '/private/assets/style.css' ) === $wasStyle );
 
 // --- E7. The rights
 
@@ -1282,13 +1367,13 @@ $dir = ninoSandboxDir( $app );
 $wasTree = wsKept( $dir );
 $wasSettings = \Nino\Filesystem::getFileContent( $app, '/config.php', [] );
 unset( $wasSettings['/nino/maintenance/status'] );
-mkdir( $dir. '/private/data/theme/before/templates/frame-header.tpl', 0755, true );
+mkdir( $dir. '/private/data/theme/before/templates/page-home.tpl', 0755, true );
 [ $status, $done ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
 $config = \Nino\Filesystem::getFileContent( $app, '/config.php', [] );
 unset( $config['/nino/maintenance/status'] );
-check( 'a file that cannot be written before a file of the project was changed is refused with its path: nothing of the project is changed, the state that was saved for it is taken away, and the maintenance mode is not on', $status === 500 && $done['code'] === 'theme_laid' && $done['params'] === [ 'data/theme/before/templates/frame-header.tpl' ]
+check( 'a file that cannot be written before a file of the project was changed is refused with its path: nothing of the project is changed, the state that was saved for it is taken away, and the maintenance mode is not on', $status === 500 && $done['code'] === 'theme_laid' && $done['params'] === [ 'data/theme/before/templates/page-home.tpl' ]
 	&& array_diff_key( wsKept( $dir ), [ '/private/config.php' => 1 ] ) === array_diff_key( $wasTree, [ '/private/config.php' => 1 ] ) && $config === $wasSettings && \Nino\Modules\Theme::states( $app ) === [] && \Nino\Modules\Theme::maintenanceOn( $app ) === false && is_file( $dir. '/private/data/theme/current/theme.json' ) === false );
-rmdir( $dir. '/private/data/theme/before/templates/frame-header.tpl' );
+rmdir( $dir. '/private/data/theme/before/templates/page-home.tpl' );
 
 // A stop after the first file of the project was changed: a folder is where the working theme is to write its theme.json
 $app = $wizardSite( $locales );
@@ -1302,7 +1387,7 @@ check( 'a stop after the files of the project were changed is told as one: the c
 	&& is_file( \Nino\Modules\Backups::dir( $app ). '/'. $done['params'][1]. '.php' ) === true );
 check( 'what it leaves is what the files say: the templates of the unit are laid and style.css is empty, the originals are in before/, a state of the project was saved and the maintenance mode is on - and the panel says that the website is no theme website and offers the conversion',
 	array_intersect_key( wsTemplates( $dir ), $unitTemplates ) === $unitTemplates && (string) file_get_contents( $dir. '/private/assets/style.css' ) === '' && (string) file_get_contents( $dir. '/private/data/theme/before/style.css' ) === $wasStyle
-	&& count( \Nino\Modules\Theme::states( $app ) ) === 1 && \Nino\Modules\Theme::maintenanceOn( $app ) === true && $statusOpen === 200 && $open['theme'] === null && $open['convert']['replaces'] === $five );
+	&& count( \Nino\Modules\Theme::states( $app ) ) === 1 && \Nino\Modules\Theme::maintenanceOn( $app ) === true && $statusOpen === 200 && $open['theme'] === null && $open['convert']['replaces'] === $replaced );
 $first = $done['params'][1];
 check( 'the panel does not say that nothing began: the offer names the conversion that stopped and the first backup, which is in the folder of the backups, and its style is the one of before/', $open['convert']['stopped'] === [ 'backup' => $first, 'there' => true ] && $open['convert']['style'] === true );
 $backups = glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [];
@@ -1312,8 +1397,8 @@ rmdir( $dir. '/private/data/theme/current/theme.json' );
 [ $status, $done ] = wsAction( $app, 'theme/convert', [] );
 $ended = $done;
 check( 'a run that ends a stopped conversion makes no backup: the archive it names is the first one, the folder of the backups is what it was, and the answer says that it is the first', $status === 200 && $ended['backup'] === $first && $ended['backupKind'] === 'first' && ( glob( \Nino\Modules\Backups::dir( $app ). '/*.php' ) ?: [] ) === $backups && count( \Nino\Modules\Theme::states( $app ) ) === 2 );
-check( 'the conversion run a second time ends where the first stopped: the working theme is the theme Nino, and before/ still holds the templates and the style.css of the wizard, not the ones the first run laid', $status === 200 && $done['converted'] === true && $done['before'] === [] && $done['replaced'] === $five
-	&& array_intersect_key( wsTemplates( $dir ), $unitTemplates ) === $unitTemplates && wsBytes( $dir. '/private/data/theme/before/templates' ) === array_intersect_key( $wasTemplates, $unitTemplates )
+check( 'the conversion run a second time ends where the first stopped: the working theme is the theme Nino, and before/ still holds the templates and the style.css of the wizard, not the ones the first run laid', $status === 200 && $done['converted'] === true && $done['before'] === [] && $done['replaced'] === $replaced
+	&& array_intersect_key( wsTemplates( $dir ), $unitTemplates ) === $unitTemplates && wsBytes( $dir. '/private/data/theme/before/templates' ) === array_intersect_key( $wasTemplates, wsBefore( $unitTemplates ) )
 	&& (string) file_get_contents( $dir. '/private/data/theme/before/style.css' ) === $wasStyle && wsCurrent( $dir )[0] === array_diff_key( $unitTheme, [ '/theme.json' => 1 ] ) );
 
 check( 'none of it was a warning, but the notes of the restore - the files the conversion made are not in the archive and stay - and the notes of the kernel on the blocks it does not list, which the report of the conversion asks for', array_filter( $beforeRestore, static fn( string $warning ): bool => preg_match( '/^Blocks: block ".*" of "(project|theme)": .* - not listed$/D', $warning ) !== 1 ) === [] && $restoreWarnings !== [] && array_filter( $restoreWarnings, static fn( string $warning ): bool => str_starts_with( $warning, 'Restore: ' ) === false ) === [] && ninoWarnings() === [] );
@@ -1346,7 +1431,7 @@ unset( $app['./nino/filesystem/cache'] );
 clearstatcache();
 $config = \Nino\Filesystem::getFileContent( $app, '/config.php', [] );
 check( 'the backup a run that ends a stopped conversion names is the first one: restored, the maintenance mode is off, the templates are the wizard\'s', $ended['backup'] === $stopped['params'][1] && $ended['backupKind'] === 'first' && $statusRestore === 200
-	&& ( $config['/nino/maintenance/status'] ?? false ) !== true && wsTemplates( $dir ) === $wasTemplates );
+	&& ( $config['/nino/maintenance/status'] ?? false ) !== true && array_intersect_key( wsTemplates( $dir ), $wasTemplates ) === $wasTemplates );
 check( '...the notes of that restore are the ones of files the conversion made', $beforeRestore === [] && array_filter( $restoreWarnings, static fn( string $warning ): bool => str_starts_with( $warning, 'Restore: ' ) === false ) === [] );
 
 // A conversion that stopped and whose first archive is gone: with the maintenance mode on no backup is made - it would hold the mode - and nothing is changed; the offer says the archive is gone
@@ -1411,7 +1496,7 @@ check( '...and the panel says what is true: no theme website, a conversion that 
 $firstArchive = basename( $archives[0], '.php' );
 [ $status, $done ] = wsAction( $app, 'theme/convert', [] );
 check( 'the run that ends it takes no backup and names the first: the other templates are laid, before/ is still the wizard\'s', $status === 200 && $done['backup'] === $firstArchive && $done['backupKind'] === 'first' && ( glob( \Nino\Modules\Backups::dir( $app ). '/*-manual.php' ) ?: [] ) === $archives
-	&& array_intersect_key( wsTemplates( $dir ), $unitTemplates ) === $unitTemplates && wsBytes( $dir. '/private/data/theme/before/templates' ) === array_intersect_key( $wasTemplates, $unitTemplates ) );
+	&& array_intersect_key( wsTemplates( $dir ), $unitTemplates ) === $unitTemplates && wsBytes( $dir. '/private/data/theme/before/templates' ) === array_intersect_key( $wasTemplates, wsBefore( $unitTemplates ) ) );
 
 // The copies in before/ never follow a link out of the project
 $app = $wizardSite( $locales );
@@ -1502,13 +1587,13 @@ check( 'two conversions at once: one is done (200) and the other is refused with
 // A refusal at the copy step is no change: the copies this run made are taken away, so the panel does not say that a conversion began, and the run that follows is a normal first one
 $app = $wizardSite( $locales );
 $dir = ninoSandboxDir( $app );
-mkdir( $dir. '/private/data/theme/before/templates/frame-footer.tpl', 0755, true );
+mkdir( $dir. '/private/data/theme/before/templates/page-contact.tpl', 0755, true );
 $wasBefore = wsBytes( $dir. '/private/data/theme/before' );
 [ $status, $refused ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
 [ , $open ] = wsAction( $app, 'theme/open' );
-check( 'a refusal at the copy step, after the first copy was made, leaves before/ as it was and says it is no conversion that stopped: the offer has no stopped, no state is left, the mode is off', $status === 500 && $refused['code'] === 'theme_laid' && $refused['params'] === [ 'data/theme/before/templates/frame-footer.tpl' ]
-	&& wsBytes( $dir. '/private/data/theme/before' ) === $wasBefore && is_file( $dir. '/private/data/theme/before/templates/frame-header.tpl' ) === false && $open['convert']['stopped'] === null && \Nino\Modules\Theme::states( $app ) === [] && \Nino\Modules\Theme::maintenanceOn( $app ) === false );
-rmdir( $dir. '/private/data/theme/before/templates/frame-footer.tpl' );
+check( 'a refusal at the copy step, after the first copy was made, leaves before/ as it was and says it is no conversion that stopped: the offer has no stopped, no state is left, the mode is off', $status === 500 && $refused['code'] === 'theme_laid' && $refused['params'] === [ 'data/theme/before/templates/page-contact.tpl' ]
+	&& wsBytes( $dir. '/private/data/theme/before' ) === $wasBefore && is_file( $dir. '/private/data/theme/before/templates/page-home.tpl' ) === false && $open['convert']['stopped'] === null && \Nino\Modules\Theme::states( $app ) === [] && \Nino\Modules\Theme::maintenanceOn( $app ) === false );
+rmdir( $dir. '/private/data/theme/before/templates/page-contact.tpl' );
 [ $status, $done ] = wsAction( $app, 'theme/convert', [] );
 check( '...and the run that follows makes its first backup as any run does, with the words of one', $status === 200 && $done['backupKind'] === 'new' && $done['converted'] === true );
 
@@ -1555,7 +1640,7 @@ foreach( [ 'data/theme' => null, 'data/theme/before/templates' => 'before' ] as 
 	$wasTemplates = wsTemplates( $dir );
 	[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
 	check( 'where '. $name. ' is a link the conversion is refused with the code laid and its path, and no copy and no file of the project is written: nothing outside, the templates are the wizard\'s', ( $status === 409 || $status === 500 ) && $done['code'] === 'theme_laid' && $done['params'] === [ $name ]
-		&& array_keys( wsBytes( $outside ) ) === [] && wsTemplates( $dir ) === $wasTemplates && (string) file_get_contents( $dir. '/private/assets/style.css' ) !== '' );
+		&& array_keys( wsBytes( $outside ) ) === [] && array_intersect_key( wsTemplates( $dir ), $wasTemplates ) === $wasTemplates && (string) file_get_contents( $dir. '/private/assets/style.css' ) !== '' );
 }
 
 // A late backup that is refused afterwards says what it holds

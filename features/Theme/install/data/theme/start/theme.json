@@ -13,5 +13,9 @@
         "font-title": "system-sans",
         "font-text": "system-sans",
         "font-button": "system-sans"
+    },
+    "frames": {
+        "header": "start-header",
+        "footer": "start-footer"
     }
 }

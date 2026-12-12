@@ -127,8 +127,8 @@ echo "\nB. The list\n";
 $before = blkTree( $dir );
 [ $status, $list ] = blkCall( $app, 'block-list' );
 $keys = array_column( $list['blocks'], 'key' );
-check( 'the list has the blocks of the working theme and none of a feature: the delivered theme has hero-band, a block of the page, with its name, its category and its rank', $status === 200 && $keys === [ 'hero-band' ]
-	&& $list['blocks'][0]['side'] === 'page' && $list['blocks'][0]['category'] === 'intro' && $list['blocks'][0]['rank'] === 30 && $list['blocks'][0]['name'] === 'Hero mit Band' && $list['blocks'][0]['names']['en_US'] === 'Hero with a band' && $list['blocks'][0]['state'] === 'ok' );
+check( 'the list has the blocks of the working theme and none of a feature: the delivered theme has its header and footer blocks and hero-band, a block of the page, with its name, its category and its rank', $status === 200 && $keys === [ 'start-footer', 'start-header', 'hero-band' ]
+	&& $list['blocks'][2]['side'] === 'page' && $list['blocks'][2]['category'] === 'intro' && $list['blocks'][2]['rank'] === 30 && $list['blocks'][2]['name'] === 'Hero mit Band' && $list['blocks'][2]['names']['en_US'] === 'Hero with a band' && $list['blocks'][2]['state'] === 'ok' && array_column( $list['blocks'], 'side' ) === [ 'footer', 'header', 'page' ] );
 check( 'it carries the stamp of the working theme, what a new block is made with and the finder: the block is named by no page', $list['stamp'] === Theme::stamp( $app ) && ( $list['blockMeta']['limits']['key'] ?? 0 ) === 40 && ( $list['blockMeta']['limits']['id'] ?? 0 ) === 32
 	&& in_array( 'content', $list['blockMeta']['categories'] ?? [], true ) === true && ( $list['uses']['known'] ?? null ) === true && array_key_exists( 'hero-band', $list['uses']['blocks'] ?? [] ) === false );
 check( 'looking changed nothing on the disk of the project', blkTree( $dir ) === $before && ninoWarnings() === [] );
@@ -170,7 +170,7 @@ $meta = json_decode( $working()['blocks/studio-banner/block.json'] ?? '', true )
 check( 'block.json has the name for each language, the category and the rank of a block of the own', ( $meta['name'] ?? [] ) === [ 'de_DE' => 'Studio Banner', 'en_US' => 'Studio Banner' ] && ( $meta['category'] ?? '' ) === 'intro' && ( $meta['rank'] ?? 0 ) === \Nino\Modules\Builder\Custom::RANK );
 check( 'the root has the id of the key, and the kernel lists the block with the origin theme', str_contains( $working()['blocks/studio-banner/block.tpl'] ?? '', 'id="studio-banner"' ) === true && ( \Nino\Blocks::all( $app )['studio-banner']['origin'] ?? '' ) === 'theme' && ( \Nino\Blocks::all( $app )['studio-banner']['side'] ?? '' ) === 'page' );
 check( 'the list has it with the state ok and, where no page names it, the count 0 - not unknown', ( function() use ( &$app ): bool { [ , $list ] = blkCall( $app, 'block-list' ); $at = array_search( 'studio-banner', array_column( $list['blocks'], 'key' ), true ); return $at !== false && $list['blocks'][$at]['state'] === 'ok' && ( $list['uses']['known'] ?? null ) === true; } )() );
-check( 'making wrote the working theme and nothing else: no file of the project outside the theme and what its build lays - the stylesheets -, no block of the project', array_filter( array_diff_assoc( blkTree( $dir ), $tree ), static fn( string $path ): bool => str_starts_with( $path, '/private/data/theme/' ) === false && str_starts_with( $path, '/private/assets/' ) === false, ARRAY_FILTER_USE_KEY ) === [] && is_dir( $dir. '/private/blocks' ) === false );
+check( 'making wrote the working theme and nothing else: no file of the project outside the theme and what its build lays - the stylesheets, the header and footer templates and their texts -, no block of the project', array_filter( array_diff_assoc( blkTree( $dir ), $tree ), static fn( string $path ): bool => str_starts_with( $path, '/private/data/theme/' ) === false && str_starts_with( $path, '/private/assets/' ) === false && str_starts_with( $path, '/private/templates/frame-' ) === false && str_starts_with( $path, '/private/text/' ) === false, ARRAY_FILTER_USE_KEY ) === [] && is_dir( $dir. '/private/blocks' ) === false );
 
 // The key is cut to forty characters, and the id of the root to thirty-two; two blocks whose ids would be the same are told apart
 $long = 'Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda';
@@ -246,7 +246,7 @@ $sides = [];
 foreach( $list['blocks'] as $block )
 	$sides[$block['side']][] = $block['key'];
 
-check( 'the list tells the sides: the blocks of the header and of the footer are of their sides, the others of the page', ( $sides['header'] ?? [] ) === [ 'own-header' ] && ( $sides['footer'] ?? [] ) === [ 'own-footer' ] && in_array( 'studio-banner', $sides['page'] ?? [], true ) === true && in_array( 'hero-band', $sides['page'] ?? [], true ) === true );
+check( 'the list tells the sides: the blocks of the header and of the footer are of their sides, the others of the page', ( $sides['header'] ?? [] ) === [ 'start-header', 'own-header' ] && ( $sides['footer'] ?? [] ) === [ 'start-footer', 'own-footer' ] && in_array( 'studio-banner', $sides['page'] ?? [], true ) === true && in_array( 'hero-band', $sides['page'] ?? [], true ) === true );
 
 echo "\nD. The sheet\n";
 

@@ -262,8 +262,8 @@ check( 'Setup, the account, every feature of it in its order and the end of the 
 $config = \Nino\Filesystem::getFileContent( $app, '/config.php', [] );
 $pageRoutes = array_keys( array_filter( (array) $config['/nino/http/routes'], static fn( mixed $route, string $key ): bool => str_starts_with( $key, 'GET://' ) === true && preg_match( '~^\[template /templates/page-(?!legal)~', (string) ( $route['body'] ?? '' ) ) === 1, ARRAY_FILTER_USE_BOTH ) );
 
-check( 'the project has the three pages of the feature Theme and no other, in components: the header and the footer are the unit\'s, no template of the starter site of the kernel is there',
-	$pageRoutes === [ 'GET://', 'GET://contact', 'GET://404' ] && str_contains( (string) file_get_contents( $dir. '/private/templates/frame-header.tpl' ), '[header-wrap' ) === true && str_contains( (string) file_get_contents( $dir. '/private/templates/page-home.tpl' ), '[section-wrap' ) === true
+check( 'the project has the three pages of the feature Theme and no other, in components: the header and the footer are not laid by the unit but built from the blocks of the theme by the first request, no template of the starter site of the kernel is there',
+	$pageRoutes === [ 'GET://', 'GET://contact', 'GET://404' ] && is_file( $dir. '/private/templates/frame-header.tpl' ) === false && is_file( $dir. '/private/templates/frame-footer.tpl' ) === false && str_contains( (string) file_get_contents( $dir. '/private/templates/page-home.tpl' ), '[section-wrap' ) === true
 	&& array_filter( glob( $dir. '/private/templates/*.tpl' ) ?: [], static fn( string $file ): bool => str_contains( (string) file_get_contents( $file ), 'site-header' ) === true || str_contains( (string) file_get_contents( $file ), 'class="hero' ) === true ) === [] );
 
 // A visitor's request of the project: booted as a request boots it
@@ -302,7 +302,10 @@ check( 'the pages are drawn from components, one header, one footer and one h1 e
 	array_column( $drawn, 0 ) === [ 200, 200, 404, 200 ] && array_filter( $drawn, static fn( array $page ): bool => substr_count( $page[1], '<header' ) !== 1 || substr_count( $page[1], '<footer' ) !== 1 || substr_count( $page[1], '<h1' ) !== 1
 		|| str_contains( $page[1], 'class="header-wrap' ) === false || str_contains( $page[1], 'class="header-nav' ) === false ) === [] && ninoWarnings() === [] );
 check( '...the page of the posts, where the application has them, is drawn in the same header and footer, and the legal check finds nothing to tell', $posts[0] === 200 && substr_count( $posts[1], '<header' ) === 1 && substr_count( $posts[1], '<footer' ) === 1 && $legal === [] && ninoWarnings() === [] );
-check( 'the start page, the header and the footer are those of the feature Theme, byte for byte, whatever the features that stand before it in the list brought: no feature of the application places a page ahead of the feature that is the start of the site',
+check( 'the header and the footer the first request built are the blocks of the theme Nino of the feature Theme, byte for byte, and the pages show them',
+	(string) file_get_contents( $dir. '/private/templates/frame-header.tpl' ) === (string) file_get_contents( $repo. '/features/Theme/install/data/theme/start/blocks/start-header/block.tpl' )
+	&& (string) file_get_contents( $dir. '/private/templates/frame-footer.tpl' ) === (string) file_get_contents( $repo. '/features/Theme/install/data/theme/start/blocks/start-footer/block.tpl' ) && str_contains( $drawn['start'][1], 'id="header"' ) === true && str_contains( $drawn['start'][1], 'id="footer"' ) === true );
+check( 'the start page is the one of the feature Theme, byte for byte, whatever the features that stand before it in the list brought: no feature of the application places a page ahead of the feature that is the start of the site',
 	(string) file_get_contents( $dir. '/private/templates/page-home.tpl' ) === (string) file_get_contents( $repo. '/features/Theme/install/templates/page-home.tpl' )
 	&& (string) file_get_contents( $dir. '/private/templates/page-contact.tpl' ) === (string) file_get_contents( $repo. '/features/Theme/install/templates/page-contact.tpl' )
 	&& ( $config['/nino/http/routes']['GET://']['body'] ?? '' ) === '[template /templates/page-home]' && ( $config['/nino/http/routes']['GET://404']['statusCode'] ?? 0 ) === 404 );

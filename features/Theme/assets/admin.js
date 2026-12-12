@@ -288,6 +288,10 @@
 					if( response.unfinished === true )
 						said.push( t('/_admin/theme/restored/unfinished') );
 
+					// What the theme that came back lacks of what pages and frames name, and the header or the footer of the project that it took over
+					if( response.unmet !== undefined )
+						activatedSaid( { state : '', maintenance : true, built : true, resting : [], rejected : [], unmet : response.unmet, more : response.more, frames : response.frames } ).forEach( function( line ) { said.push( line ) } );
+
 					panel.reload( function() {
 						announce( panel, said );
 						Nino.adminUi.say( t('/_admin/theme/restored') );
@@ -329,6 +333,12 @@
 
 		if( response.unmet.looks.length > 0 )
 			said.push( Nino.adminUi.format( t('/_admin/theme/activated/looks'), listed( response.unmet.looks.map( function( look ) { return entry( look.component+ ' / '+ look.look, look ) } ), response.more.looks ) ) );
+
+		if( response.unmet.words !== undefined && response.unmet.words.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/activated/words'), listed( response.unmet.words.map( function( row ) { return row.side+ ' / '+ row.word+ ' ('+ row.pages+ ')' } ), response.more.words ) ) );
+
+		if( response.frames !== undefined && response.frames.adopted.length > 0 )
+			said.push( Nino.adminUi.format( t('/_admin/theme/activated/frames'), response.frames.backup ) );
 
 		return said;
 	};

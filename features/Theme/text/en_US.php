@@ -68,7 +68,7 @@ return [
 
 	// Restoring a state: the question, and what the answer tells
 	'[[/_admin/theme/restore/title]]'	=> 'Restore theme backup',
-	'[[/_admin/theme/restore/message]]'	=> 'Restore the theme backup from %s? The working theme will be replaced with the theme from this backup. The theme is backed up automatically first, so you can undo this too.',
+	'[[/_admin/theme/restore/message]]'	=> 'Restore the theme backup from %s? The working theme will be replaced with the theme from this backup. The theme is backed up automatically first, so you can undo this too. If the theme has a header or a footer and the website has its own, it is replaced; a backup of the whole project is made first.',
 	'[[/_admin/theme/restore/design]]'	=> 'Also restore colours, fonts and sizes',
 	'[[/_admin/theme/restore/design-help]]'	=> 'Leave this unchecked to keep the project\'s current colours, fonts and sizes.',
 	'[[/_admin/theme/restored]]'	=> 'Theme backup restored.',
@@ -182,11 +182,12 @@ return [
 	'[[/_admin/error/theme_laid]]'	=> 'The file %s couldn\'t be written. Nothing was changed.',
 	'[[/_admin/error/theme_convert_stopped]]'	=> 'The conversion stopped before it finished. %s The website is converted as far as its files show: the templates may already be the ones from Theme, and the panel shows the working theme as it is now. The backup %s contains the project as it was before.',
 	'[[/_admin/error/theme_laid_stopped]]'	=> 'The file %s couldn\'t be written.',
+	'[[/_admin/error/theme_frames_mode]]'	=> 'Maintenance mode is on, and a backup would include it. Turn maintenance mode off first. Nothing was changed.',
 	'[[/_admin/error/theme_convert_mode_on]]'	=> 'Maintenance mode is on, and a backup would include it. Turn maintenance mode off first. Nothing was changed.',
 
 	// Activating a theme from a list of themes: the question, what the answer tells and what a refusal says
 	'[[/_admin/theme/activate/title]]'	=> 'Activate theme',
-	'[[/_admin/theme/activate/message]]'	=> 'Activate the theme %s? Its files replace those of the working theme. The project\'s colours, fonts and sizes stay. The theme is backed up automatically first; the %s most recent theme backups are kept.',
+	'[[/_admin/theme/activate/message]]'	=> 'Activate the theme %s? Its files replace those of the working theme. The project\'s colours, fonts and sizes stay. The theme is backed up automatically first; the %s most recent theme backups are kept. If the theme has a header or a footer and the website has its own, it is replaced; a backup of the whole project is made first.',
 	'[[/_admin/theme/activated]]'	=> 'The theme %s is now the working theme.',
 	'[[/_admin/theme/activated/state]]'	=> 'A theme backup from %s was made first. You can restore it under Theme backups in the Theme panel.',
 	'[[/_admin/theme/activated/maintenance]]'	=> 'Maintenance mode couldn\'t be turned on. The theme was activated anyway.',
@@ -194,6 +195,8 @@ return [
 	'[[/_admin/theme/activated/resting]]'	=> 'These parts of the theme are inactive because the project doesn\'t meet their requirements: %s.',
 	'[[/_admin/theme/activated/rejected]]'	=> 'The kernel doesn\'t accept these blocks of the theme: %s. They aren\'t offered for pages.',
 	'[[/_admin/theme/activated/blocks]]'	=> 'Pages, headers and footers use blocks this theme doesn\'t have: %s. They stay as they are. The number in brackets is how many pages, headers and footers use the block.',
+	'[[/_admin/theme/activated/words]]'	=> 'Pages choose headers or footers this theme doesn\'t have: %s. The default is shown there. The number in brackets is how many pages choose them.',
+	'[[/_admin/theme/activated/frames]]'	=> 'The header and the footer of the website were replaced by those of the theme. The backup %s holds the website as it was.',
 	'[[/_admin/theme/activated/looks]]'	=> 'Pages use looks this theme doesn\'t have: %s. Those parts are shown in the default look. The number in brackets is how many pages, headers and footers use the look.',
 	'[[/_admin/theme/error/activate]]'	=> 'The theme couldn\'t be activated.',
 ];

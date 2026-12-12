@@ -402,6 +402,17 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	check( 'what did not happen as asked is said: the mode was not switched, the values of the state did not come back, the state was not finished', shown.indexOf( T('restored/maintenance') ) !== -1 && shown.indexOf( T('restored/design') ) !== -1 && shown.indexOf( T('restored/unfinished') ) !== -1 );
 	check( '...and the bar is told the mode is off', notSwitched.told.pop() === false );
 
+	const taken = world();
+
+	taken.open();
+	send( taken, { unmet : { blocks : [], looks : [], words : [ { side : 'footer', word : 'nobody', pages : 4 } ] }, more : { resting : 0, rejected : 0, blocks : 0, looks : 0, words : 1 }, frames : { adopted : [ 'header' ], backup : '2026-12-01-101500-manual' } } );
+	taken.answer( 200, { theme : THEME, report : copy( REPORT ) } );
+	taken.answer( 200, STATES() );
+
+	const takenShown = text( taken.mount );
+
+	check( 'a restore that took the header over says it with the backup, and names the word of a frame that pages choose and the restored theme does not have', takenShown.indexOf( w.h.ui.format( T('activated/frames'), '2026-12-01-101500-manual' ) ) !== -1 && takenShown.indexOf( 'footer / nobody (4)' ) !== -1 );
+
 	const changed = world();
 
 	changed.open();
@@ -758,6 +769,13 @@ check( 'the words of an unfinished folder name the ways out: an activation and r
 		said.indexOf( T('activated/maintenance') ) !== -1 && said.indexOf( T('activated/built') ) !== -1 && said.indexOf( 'header (basis@^2.0)' ) !== -1 && said.indexOf( 'hero-odd (a file)' ) !== -1
 		&& said.indexOf( 'hero-band (2), hero-probe / plain (2)' ) !== -1 && said.indexOf( 'section-wrap / band (3)' ) !== -1 );
 	check( '...the number of the entries that were cut off is said where the answer holds more than it lists', said.indexOf( w.h.ui.format( T('more'), 3 ) ) !== -1 );
+	const frameSaid = hard.activated( {
+		state : '', maintenance : true, built : true, resting : [], rejected : [], unmet : { blocks : [], looks : [], words : [ { side : 'header', word : 'landing', pages : 2 } ] }, more : { resting : 0, rejected : 0, blocks : 0, looks : 0, words : 1 },
+		frames : { adopted : [ 'header' ], backup : '2026-12-01-101500-manual' },
+	} ).join('\n');
+
+	check( 'an activation that took over the header says it, with the backup, and names the words of frames that pages choose and the theme does not have',
+		frameSaid.indexOf( w.h.ui.format( T('activated/frames'), '2026-12-01-101500-manual' ) ) !== -1 && frameSaid.indexOf( 'header / landing (2)' ) !== -1 );
 	check( 'an activation that did nothing to say says nothing', hard.activated( { state : '', maintenance : true, built : true, resting : [], rejected : [], unmet : { blocks : [], looks : [] }, more : { resting : 0, rejected : 0, blocks : 0, looks : 0 } } ).length === 0 );
 
 	// The dialog of an activation: no tick of the design, the maintenance tick where the account may

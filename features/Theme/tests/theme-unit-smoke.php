@@ -145,8 +145,9 @@ $report = [];
 $switchOn( $appData, $report );
 $private = $sandbox. '/private';
 
-$templates = [ 'frame-header.tpl', 'frame-footer.tpl', 'page-home.tpl', 'page-contact.tpl', 'page-404.tpl' ];
-check( 'the five templates of the unit are the project\'s, byte for byte', array_filter( $templates, static fn( string $name ): bool => is_file( $private. '/templates/'. $name ) === false || file_get_contents( $private. '/templates/'. $name ) !== file_get_contents( $unit. '/templates/'. $name ) ) === [] );
+$templates = [ 'page-home.tpl', 'page-contact.tpl', 'page-404.tpl' ];
+check( 'the three templates of the unit are the project\'s, byte for byte, and the unit lays no header and no footer: the theme builds them', array_filter( $templates, static fn( string $name ): bool => is_file( $private. '/templates/'. $name ) === false || file_get_contents( $private. '/templates/'. $name ) !== file_get_contents( $unit. '/templates/'. $name ) ) === []
+	&& is_file( $private. '/templates/frame-header.tpl' ) === false && is_file( $private. '/templates/frame-footer.tpl' ) === false && is_file( $unit. '/templates/frame-header.tpl' ) === false );
 
 $placed = $routes( $appData );
 check( 'the three routes are there with the menus the start page and the contact page stand in, and the page for an address that is not there answers 404 and is in none',
@@ -164,7 +165,7 @@ check( 'the words of the pages are there in both languages: the title of the sta
 	&& ( $words['en_US']['[[/_nino/webpage/404/name]]'] ?? '' ) !== '' && ( (array) include $private. '/text/global.php' )['[[/_nino/webpage/home/uri]]'] === '/' );
 check( 'the picture of the title area is a place of the Images panel and its file is there', is_file( $sandbox. '/public/images/template/page-home/hero/background.svg' ) === true );
 
-check( 'the working theme is there: the delivery of the unit as it is, every file byte for byte, the delivery is gone, and the website is a theme website', unitTree( $private. '/data/theme/current' ) === $shipped && count( $shipped ) === 14 && isset( $shipped['preview.webp'] ) === true && Theme::isTheme( $appData ) === true
+check( 'the working theme is there: the delivery of the unit as it is, every file byte for byte, the delivery is gone, and the website is a theme website', unitTree( $private. '/data/theme/current' ) === $shipped && count( $shipped ) === 22 && isset( $shipped['preview.webp'] ) === true && Theme::isTheme( $appData ) === true
 	&& file_exists( $private. '/data/theme/start' ) === false );
 
 $current = Theme::current( $appData );

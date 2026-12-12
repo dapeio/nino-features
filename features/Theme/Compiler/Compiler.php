@@ -34,7 +34,8 @@ namespace Nino\Modules\Theme {
 	 *										names it. The folder is checked as a theme (\Nino\Packages::check()) before anything is made of it: a folder that is no theme leaves
 	 *										the output as it is, and the report says which file is wrong and why.
 	 *
-	 *										The three files are made beside their places and swapped by rename, the stylesheet first, then looks.php, then report.php. Each file is
+	 *										The header and the footer of the website - the templates frame-header.tpl, frame-footer.tpl and the forms of the blocks of the theme - and their map (live/frames.php) are
+	 *										made by the same build, between looks.php and report.php: see Frames. The files are made beside their places and swapped by rename, the stylesheet first, then looks.php, then report.php. Each file is
 	 *										whole at every moment. A reader that reads looks.php and then the stylesheet never meets a looks.php that is newer than the stylesheet;
 	 *										the other order meets the stylesheet of the next build and the looks of the last for the length of one rename. The report is the last
 	 *										to change, so that a request that finds the stamp of the folder in the report finds the output built from it.
@@ -64,6 +65,8 @@ namespace Nino\Modules\Theme {
 	 *																		the visitors see, whatever the folder holds at the moment
 	 *											'handed'	whether Design built its stylesheet of the brand with that suggestion. A build whose suggestion is not the one of the last report has Design build it, and so
 	 *																		has the first build of a site; where that did not succeed, this is false and the next check of the workbench builds and asks Design afresh
+	 *											'frames'	[ 'missing' => side => the block theme.json names for it that the theme has not (the website has no header or footer there: the standard frame is written empty where the build owns it),
+	 *																		'images' => the blocks of the sides that carry pictures and are not built, 'foreign' => the sides whose frame is the project's and stays ], see Frames
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -364,7 +367,7 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	Build the output from the working theme, under the lock of the writers: compile it, and swap the stylesheet, the looks and the report in that order. A
+		 *	Build the output from the working theme, under the lock of the writers: compile it, and swap the stylesheet, the looks, the templates of the frames, the map of them and the report in that order. A
 		 *	folder with no file of a theme in it is no theme of the project, and nothing is done; one that is no theme leaves the output where it was and has the
 		 *	report say why. Where a change of several files did not end (Store::unfinished()) nothing is built, whatever $always says: the output stays, the report holds
 		 *	the problem unfinished, and the answer names it
@@ -372,14 +375,15 @@ namespace Nino\Modules\Theme {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		bool			$always				Whether to build where the report already holds the stamp of the folder
 		 *	@param		bool			$wait					Whether to wait a short time for the lock of the writers; a build that does not wait is refused as busy at once
+		 *	@param		array			$adopt				The sides whose standard frame the build takes over where the project has one that no build wrote (Frames; Theme::adoptFrames() has made the backup)
 		 *
 		 *	@return 	array											'problem' => null, or [ 'code', 'path', 'params' ] of what stopped the build (busy, unlockable, unfinished, swap); 'built' => whether the output was
 		 *																written; 'report' => the report as it stands after, null where the folder holds no theme
 		 */
-		public static function build( array &$appData, bool $always = false, bool $wait = true ): array {
+		public static function build( array &$appData, bool $always = false, bool $wait = true, array $adopt = [] ): array {
 
 			$answer = static fn( ?array $problem, bool $built, ?array $report ): array => [ 'problem' => $problem, 'built' => $built, 'report' => $report ];
-			$result = Store::under( $appData, function() use ( &$appData, $always, $answer ): array {
+			$result = Store::under( $appData, function() use ( &$appData, $always, $answer, $adopt ): array {
 
 				$stamp = Store::stamp( $appData );
 				$last = self::report( $appData );
@@ -417,6 +421,7 @@ namespace Nino\Modules\Theme {
 				}
 
 				$made = self::compile( $appData, $read['files'] );
+				$frames = Frames::plan( $appData, $read['files'], $adopt );
 				$existing = is_file( $sheet ) === true ? (string) file_get_contents( $sheet ) : null;
 				$looks = '<?php return '. var_export( $made['looks'], true ). ';';
 				$report = [
@@ -432,9 +437,16 @@ namespace Nino\Modules\Theme {
 					'brand'		=> $made['brand'],
 					'suggestion'	=> $made['suggestion'],
 					'handed'	=> ( $last['suggestion'] ?? null ) === $made['suggestion'] && ( $last['handed'] ?? true ) !== false,
+					'frames'	=> $frames['report'],
 				];
 
-				$problem = self::_put( $appData, [ $sheet => $made['css'], \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::LOOKS ) => $looks ], $report );
+				// The texts of the frames first: a template that is swapped reads them
+				$failed = Frames::write( $appData, $frames );
+
+				if( $failed !== null )
+					return $answer( [ 'code' => 'swap', 'path' => $failed, 'params' => [] ], false, $report );
+
+				$problem = self::_put( $appData, [ $sheet => $made['css'], \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::LOOKS ) => $looks ], $report, $frames );
 
 				return $answer( $problem, $problem === null, $report );
 			}, $problem, $wait );
@@ -473,7 +485,7 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	Whether the three files of the output are there: the stylesheet, the looks and the report. One that is missing is made by the next build, whatever the report says of the stamp
+		 *	Whether the four files of the output are there: the stylesheet, the looks, the map of the frames and the report. One that is missing is made by the next build, whatever the report says of the stamp
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -481,7 +493,7 @@ namespace Nino\Modules\Theme {
 		 */
 		public static function complete( array &$appData ): bool {
 
-			foreach( [ \Nino\Modules\Theme::SHEET, \Nino\Modules\Theme::LOOKS, \Nino\Modules\Theme::REPORT ] as $path )
+			foreach( [ \Nino\Modules\Theme::SHEET, \Nino\Modules\Theme::LOOKS, \Nino\Modules\Theme::MAP, \Nino\Modules\Theme::REPORT ] as $path )
 				if( is_file( \Nino\Filesystem::path( $appData, $path ) ) === false )
 					return false;
 
@@ -535,7 +547,7 @@ namespace Nino\Modules\Theme {
 		 *	@return 	array
 		 */
 		private static function _empty(): array {
-			return [ 'built' => null, 'theme' => null, 'absent' => [], 'resting' => [], 'dropped' => [], 'foreign' => false, 'brand' => null, 'suggestion' => null, 'handed' => true ];
+			return [ 'built' => null, 'theme' => null, 'absent' => [], 'resting' => [], 'dropped' => [], 'foreign' => false, 'brand' => null, 'suggestion' => null, 'handed' => true, 'frames' => [ 'missing' => [], 'images' => [], 'foreign' => [] ] ];
 		}
 
 		/**
@@ -680,13 +692,26 @@ namespace Nino\Modules\Theme {
 		 *
 		 *	@return 	array|null								null where all was swapped; else [ 'code' => 'swap', 'path' => the file, 'params' => [] ]
 		 */
-		private static function _put( array &$appData, array $outputs, array $report ): ?array {
+		private static function _put( array &$appData, array $outputs, array $report, ?array $frames = null ): ?array {
+
+			$templates = [];
+
+			// The templates of the frames and their map come before the report, so that the report that holds the stamp is the last to change. A template is swapped before the map names its word, and
+			// the templates that go are removed after it: a page that names a word the map has not draws the standard frame, and none draws a file that is half there
+			if( $frames !== null ) {
+
+				foreach( $frames['put'] as $name => $bytes )
+					$outputs[\Nino\Filesystem::path( $appData, '/templates/'. $name )] = $bytes;
+
+				$outputs[\Nino\Filesystem::path( $appData, \Nino\Modules\Theme::MAP )] = '<?php return '. var_export( array_diff_key( $frames['map'], [ 'built' => 1 ] ), true ). ';';
+				$templates = array_map( static fn( string $name ): string => \Nino\Filesystem::path( $appData, '/templates/'. $name ), array_values( array_filter( $frames['gone'], [ Frames::class, 'isFrame' ] ) ) );
+			}
 
 			$outputs[\Nino\Filesystem::path( $appData, \Nino\Modules\Theme::REPORT )] = '<?php return '. var_export( $report, true ). ';';
 			$staged = [];
 			$sheet = \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::SHEET );
 
-			foreach( [ '/assets', \Nino\Modules\Theme::LIVE ] as $folder )
+			foreach( [ '/assets', \Nino\Modules\Theme::LIVE ] + ( $frames !== null ? [ 2 => '/templates' ] : [] ) as $folder )
 				\Nino\Filesystem::forceDir( $appData, $folder );
 
 			foreach( $outputs as $path => $bytes ) {
@@ -715,6 +740,11 @@ namespace Nino\Modules\Theme {
 			$before = is_file( $sheet ) === true ? (int) filemtime( $sheet ) : 0;
 			$swapped = in_array( $sheet, $staged, true );
 			$relooked = in_array( \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::LOOKS ), $staged, true );
+			$retemplated = $frames !== null && ( $frames['texts']['set'] !== [] || $frames['texts']['drop'] !== []);
+
+			foreach( $staged as $path )
+				if( str_starts_with( $path, \Nino\Filesystem::path( $appData, '/templates' ). '/' ) === true )
+					$retemplated = true;
 
 			foreach( $staged as $temp => $path ) {
 
@@ -749,12 +779,17 @@ namespace Nino\Modules\Theme {
 				self::$_stamped[$sheet] = (int) filemtime( $sheet );
 			}
 
+			// A template of a frame the build wrote that no form asks for any more: its file goes after the map that no more names its word
+			foreach( $templates as $path )
+				if( is_file( $path ) === true && is_link( $path ) === false && @unlink( $path ) === true )
+					$retemplated = true;
+
 			unset( $appData['./nino/html/cache'] );
 
 			// The looks are in the pages that are kept: the class of a look of the page, and the look each component is drawn with where a page names none, are written into the
 			// page before it is stored. A build that no post of the workbench follows - the folder was changed by hand, and a GET of the workbench builds it - leaves the stored pages
 			// with the standard of the build before until their time is out (measured in a project: the page of the cache answered with the class of the old standard on the <html>)
-			if( $relooked === true )
+			if( $relooked === true || $retemplated === true )
 				\Nino\Modules\Cache::drop( $appData );
 
 			return null;

@@ -197,7 +197,7 @@ A theme holds the files of these forms and no others. Any other path - a PHP fil
 
 | Path | What it holds |
 | --- | --- |
-| `theme.json` | key, version, name, description, license, brand, source |
+| `theme.json` | key, version, name, description, license, brand, frames, source |
 | `theme.css` | the CSS of the theme as a whole |
 | `parts/page/part.json` | contract, the tokens of the page, looks of the page (each with label, ground, hidden, tokens, source), standard |
 | `parts/<group>/part.json` | contract, tokens, looks (each with label, ground, tokens, source), standard, source |
@@ -240,7 +240,7 @@ The keys a file may carry:
 <!-- table: constants -->
 | File | Constant | Keys |
 | --- | --- | --- |
-| `theme.json` | `Packages::THEME_KEYS` | `key`, `version`, `name`, `description`, `license`, `brand`, `source` |
+| `theme.json` | `Packages::THEME_KEYS` | `key`, `version`, `name`, `description`, `license`, `brand`, `frames`, `source` |
 | `part.json` | `Packages::PART_KEYS` | `contract`, `tokens`, `looks`, `standard`, `source` |
 | `brand` of `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button` |
 | `category` of `block.json` | `Blocks::CATEGORIES` | `intro`, `content`, `trust`, `offer`, `action`, `contact`, `header`, `footer` |
@@ -375,6 +375,16 @@ The `category` of a block is one of the words in the last row of the table of ke
 
 A block of the working theme whose key is the key of a block of a feature hides the block of the feature.
 
+## Header and footer from the theme
+
+The header and the footer of the website are blocks of the working theme. `theme.json` names them under `frames`: `"frames": { "header": "<block>", "footer": "<block>" }` - the key of a block of the category `header` or `footer`, one for each side, both optional. A block of another category is refused by the checker (`frames-side`); a block the theme does not have is no fault of the file, the theme can be taken without it.
+
+Each build writes the templates the kernel draws from them. `templates/frame-header.tpl` and `templates/frame-footer.tpl` are the standard form of the block that `frames` names, byte for byte the source of the form without the marks `block` and `variant`. For every form of every block of the category in the working theme, whether `frames` names the side or not, - the standard form, each variant, the hidden ones too - there is `templates/frame-<side>-<word>.tpl`, so that a page can choose it with `[frame /templates/frame-header-<word>]`. The word is the key of the block, and the name of the variant behind it, cut to 40 characters; where a template of the project already has the word, the form takes the next free one (`<word>-2`, `<word>-3`). `private/data/theme/live/frames.php` is the map of the build: the standard of each side, each word with its block, its variant and whether it is hidden, and the files the build owns. Theme answers the hook `/theme/frames` from it, with the name of each form as "Block · Form" in each language of the project; where no build wrote the map, the answer is empty. A page that chooses a word the map does not have draws the standard; the activation says it as `unmet`.
+
+The texts of a frame are the texts of its block, written to the project for the template of each form (`/template/frame-header/...`) for each language of the project on its own, when the form is new or its text in that language changed; a text a person changed in the Texte panel stays through every other build, a new language included. The conversion of a website keeps the texts the project has under those keys and writes the missing ones. What the build wrote and is out of date - the form was taken out, the theme was replaced - is removed with its texts. A file the build did not write is never touched: a `frame-header-<word>.tpl` of the project stays, and the word of the form gives way to it. A block that `frames` names and the theme does not have gives an empty `frame-<side>.tpl` that the build owns, and the report says it.
+
+A website that has a `frame-header.tpl` or `frame-footer.tpl` of its own keeps it until `Theme::adoptFrames()` takes it over: activating or restoring a theme that names the side, and the conversion, call it. It makes a backup of the whole project first, as the conversion does, and the file belongs to the build from then on. The questions of the panel say so in one sentence. A state keeps the `frame-header.tpl` and `frame-footer.tpl` the website owned when it was saved; restoring it lays them back byte for byte as the website's own files, and does not take those sides over.
+
 ## Making a theme in the Theme lab
 
 Open **Theme lab** in the rail of the workbench; the feature `theme-lab` must be on, and so must the features it asks for. The lab works on the working theme: a strip of the areas **Looks**, **Blocks** and **Details** stands over the work surface. The editor of a look has a preview of the website beside it; **Blocks**, **Details**, the table of the looks and the list of the looks of a group have the whole width and no preview. Changes are held as a draft until you press **Save** in the bar below; the bar says **Unsaved changes** until then and **Saved.** after it. Saving writes the files of the working theme and builds the stylesheet.
@@ -421,9 +431,9 @@ The feature delivers eight looks as models: for the `button` the `pill` ("Pill":
 
 ## Starting a website with a theme
 
-*A new website.* In the setup wizard choose the application `website` (the catalogue must be reachable). Its install unit places the header, the footer, the home page, the contact page and the 404 page in the components of Basis, and makes the theme Nino the working theme, because the project has no page yet. The application lists `theme-catalogue` and not `theme-lab`; switch on the feature `theme-lab` in the Features panel to work on the theme.
+*A new website.* In the setup wizard choose the application `website` (the catalogue must be reachable). Its install unit places the home page, the contact page and the 404 page in the components of Basis, and makes the theme Nino the working theme, because the project has no page yet; the first request builds the header and the footer from the blocks of that theme. The application lists `theme-catalogue` and not `theme-lab`; switch on the feature `theme-lab` in the Features panel to work on the theme.
 
-*A website that exists.* The panel **Theme** says **This website doesn't use a theme yet.** and offers **Convert this website**. The dialog **Convert website** says what it does: it makes a backup of the whole project first (where that cannot be made, nothing changes), puts a copy of the templates it replaces (header, footer, home page, contact page and 404 page, each where the website has one) and of `style.css` in `private/data/theme/before/`, puts the templates of Theme in their place, starts `style.css` empty and makes Nino the working theme. Your words and pictures and every other page stay. It is done once; the backup is the way back. **Turn on maintenance mode meanwhile** is ticked by default.
+*A website that exists.* The panel **Theme** says **This website doesn't use a theme yet.** and offers **Convert this website**. The dialog **Convert website** says what it does: it makes a backup of the whole project first (where that cannot be made, nothing changes), puts a copy of the templates it replaces (home page, contact page and 404 page, each where the website has one) and of `style.css` in `private/data/theme/before/`, puts the templates of Theme in their place, starts `style.css` empty and makes Nino the working theme. Your words and pictures and every other page stay. It is done once; the backup is the way back. **Turn on maintenance mode meanwhile** is ticked by default.
 
 ## Theme catalogue: upload, activate, download
 

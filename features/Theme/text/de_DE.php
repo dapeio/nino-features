@@ -68,7 +68,7 @@ return [
 
 	// Restoring a state: the question, and what the answer tells
 	'[[/_admin/theme/restore/title]]'	=> 'Sicherung wiederherstellen',
-	'[[/_admin/theme/restore/message]]'	=> 'Sicherung vom %s wiederherstellen? Das Arbeits-Theme wird durch das Theme aus dieser Sicherung ersetzt. Vorher wird automatisch gesichert, damit Du auch das rückgängig machen kannst.',
+	'[[/_admin/theme/restore/message]]'	=> 'Sicherung vom %s wiederherstellen? Das Arbeits-Theme wird durch das Theme aus dieser Sicherung ersetzt. Vorher wird automatisch gesichert, damit Du auch das rückgängig machen kannst. Hat das Theme einen Kopf- oder Fußbereich und die Website einen eigenen, wird er ersetzt; vorher wird ein Backup des ganzen Projekts angelegt.',
 	'[[/_admin/theme/restore/design]]'	=> 'Auch Farben, Schriften und Größen wiederherstellen',
 	'[[/_admin/theme/restore/design-help]]'	=> 'Ohne Haken behält das Projekt seine aktuellen Farben, Schriften und Größen.',
 	'[[/_admin/theme/restored]]'	=> 'Sicherung wurde wiederhergestellt.',
@@ -182,11 +182,12 @@ return [
 	'[[/_admin/error/theme_laid]]'	=> 'Die Datei %s konnte nicht geschrieben werden. Es wurde nichts geändert.',
 	'[[/_admin/error/theme_convert_stopped]]'	=> 'Die Umstellung wurde vor ihrem Ende abgebrochen. %s Die Website ist so weit umgestellt, wie die Dateien es zeigen: Die Vorlagen können schon die von Theme sein, und das Panel zeigt das Arbeits-Theme im aktuellen Zustand. Das Backup %s enthält das Projekt im Zustand davor.',
 	'[[/_admin/error/theme_laid_stopped]]'	=> 'Die Datei %s konnte nicht geschrieben werden.',
+	'[[/_admin/error/theme_frames_mode]]'	=> 'Der Wartungsmodus ist eingeschaltet, und ein Backup würde ihn mitsichern. Schalte den Wartungsmodus zuerst aus. Es wurde nichts geändert.',
 	'[[/_admin/error/theme_convert_mode_on]]'	=> 'Der Wartungsmodus ist eingeschaltet, und ein Backup würde ihn mitsichern. Schalte den Wartungsmodus zuerst aus. Es wurde nichts geändert.',
 
 	// Ein Theme aus einer Liste von Themes aktivieren: die Rückfrage, was die Antwort sagt und was eine Ablehnung sagt
 	'[[/_admin/theme/activate/title]]'	=> 'Theme aktivieren',
-	'[[/_admin/theme/activate/message]]'	=> 'Theme %s aktivieren? Seine Dateien ersetzen die des Arbeits-Themes. Die Farben, Schriften und Größen des Projekts bleiben erhalten. Vorher wird automatisch gesichert; die %s neuesten Sicherungen werden behalten.',
+	'[[/_admin/theme/activate/message]]'	=> 'Theme %s aktivieren? Seine Dateien ersetzen die des Arbeits-Themes. Die Farben, Schriften und Größen des Projekts bleiben erhalten. Vorher wird automatisch gesichert; die %s neuesten Sicherungen werden behalten. Hat das Theme einen Kopf- oder Fußbereich und die Website einen eigenen, wird er ersetzt; vorher wird ein Backup des ganzen Projekts angelegt.',
 	'[[/_admin/theme/activated]]'	=> 'Das Theme %s ist das Arbeits-Theme.',
 	'[[/_admin/theme/activated/state]]'	=> 'Vorher wurde eine Sicherung vom %s angelegt. Du findest sie im Panel „Theme“ unter „Sicherungen“ und kannst sie dort wiederherstellen.',
 	'[[/_admin/theme/activated/maintenance]]'	=> 'Der Wartungsmodus konnte nicht eingeschaltet werden. Das Theme ist trotzdem aktiviert.',
@@ -194,6 +195,8 @@ return [
 	'[[/_admin/theme/activated/resting]]'	=> 'Diese Teile des Themes sind inaktiv, weil das Projekt ihre Voraussetzungen nicht erfüllt: %s.',
 	'[[/_admin/theme/activated/rejected]]'	=> 'Diese Blocks des Themes werden vom Kernel nicht aufgenommen: %s. Sie stehen für Seiten nicht zur Auswahl.',
 	'[[/_admin/theme/activated/blocks]]'	=> 'Seiten, Kopf- und Fußbereiche verwenden Blocks, die dieses Theme nicht hat: %s. Sie bleiben, wie sie sind. Die Zahl in Klammern gibt an, wie viele Seiten, Kopf- und Fußbereiche den Block verwenden.',
+	'[[/_admin/theme/activated/words]]'	=> 'Seiten wählen Kopf- oder Fußbereiche, die dieses Theme nicht hat: %s. Dort wird der Standard gezeigt. Die Zahl in Klammern gibt an, wie viele Seiten sie wählen.',
+	'[[/_admin/theme/activated/frames]]'	=> 'Der Kopf- und Fußbereich der Website wurde durch die des Themes ersetzt. Das Backup %s hält die Website, wie sie vorher war.',
 	'[[/_admin/theme/activated/looks]]'	=> 'Seiten verwenden Stile, die dieses Theme nicht hat: %s. Diese Stellen werden im Standardstil angezeigt. Die Zahl in Klammern gibt an, wie viele Seiten, Kopf- und Fußbereiche den Stil verwenden.',
 	'[[/_admin/theme/error/activate]]'	=> 'Das Theme konnte nicht aktiviert werden.',
 ];

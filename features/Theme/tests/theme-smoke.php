@@ -1959,6 +1959,17 @@ $late = Theme::restore( $sts, $stateWithout, $stampBefore );
 check( 'a restore with the stamp of a folder that was changed meanwhile is refused with the code changed: no state is saved, nothing is changed', $late['problem']['code'] === 'changed' && $late['state'] === '' && themeTree( $stsCurrent ) === $treeStale && States::ids( $sts ) === $idsStale );
 [ $status, $answer ] = $call( 'theme/restore', [ 'id' => $stateWithout, 'stamp' => $stampBefore ] );
 check( 'and the panel is told with the words of the workbench, status and code', $status === 409 && $answer['code'] === 'theme_changed' );
+// The panel's restore says what the theme that came back lacks of the frames pages choose - the words of the hook USES - and nothing of it where nobody names a word
+$restoreWords = false;
+\Nino\Callbacks::registerCallback( $sts, Theme::USES, static function( array &$appData, mixed &$answer = null ) use ( &$restoreWords ): array {
+	return $restoreWords === false ? ( is_array( $answer ) === true ? $answer : [] ) : [ 'blocks' => [], 'looks' => [], 'words' => [ 'footer' => [ 'nobody' => 4 ] ] ];
+} );
+[ $quietStatus, $quiet ] = $call( 'theme/restore', [ 'id' => $lost, 'stamp' => Theme::stamp( $sts ) ] );
+$restoreWords = true;
+[ $wordStatus, $worded ] = $call( 'theme/restore', [ 'id' => $lost, 'stamp' => Theme::stamp( $sts ) ] );
+$restoreWords = false;
+check( 'the restore of the panel names the words of frames that pages choose and the restored theme has none for, with their number - and says nothing of frames where nobody names a word', $quietStatus === 200 && isset( $quiet['unmet']['words'] ) === false && array_key_exists( 'frames', $quiet ) === false
+	&& $wordStatus === 200 && ( $worded['unmet']['words'] ?? [] ) === [ [ 'side' => 'footer', 'word' => 'nobody', 'pages' => 4 ] ] && ( $worded['more']['words'] ?? 0 ) === 1 );
 [ $status, $answer ] = $call( 'theme/restore', [ 'id' => '20200101000000-1', 'stamp' => Theme::stamp( $sts ) ] );
 check( 'a state that is not there is refused with its code, and so is a name that is no name of a state', $status === 404 && $answer['code'] === 'theme_nostate' && $call( 'theme/restore', [ 'id' => '../data', 'stamp' => Theme::stamp( $sts ) ] )[0] === 404 );
 

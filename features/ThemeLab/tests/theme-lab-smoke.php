@@ -673,8 +673,8 @@ echo "\n- what a save does not touch\n";
 $designAfter = labTree( $dir );
 $changedFiles = array_keys( array_diff_assoc( $designAfter, $treeSaved ) + array_diff_assoc( $treeSaved, $designAfter ) );
 sort( $changedFiles );
-check( 'nothing of Design was written by any save: design.json is the bytes it was, and what changed in the project is the working theme and what its build writes - the stylesheets and the caches, no page, no text, no setting: '. implode( ', ', $changedFiles ), (string) file_get_contents( $design ) === $designBytes
-	&& array_filter( $changedFiles, static fn( string $file ): bool => str_starts_with( $file, '/private/data/theme/' ) === false && str_starts_with( $file, '/private/assets/' ) === false && str_starts_with( $file, '/private/data/cache/' ) === false ) === [] );
+check( 'nothing of Design was written by any save: design.json is the bytes it was, and what changed in the project is the working theme and what its build writes - the stylesheets, the caches, the templates of the header and the footer and their words, no page, no setting: '. implode( ', ', $changedFiles ), (string) file_get_contents( $design ) === $designBytes
+	&& array_filter( $changedFiles, static fn( string $file ): bool => str_starts_with( $file, '/private/data/theme/' ) === false && str_starts_with( $file, '/private/assets/' ) === false && str_starts_with( $file, '/private/data/cache/' ) === false && str_starts_with( $file, '/private/templates/frame-' ) === false && str_starts_with( $file, '/private/text/' ) === false ) === [] );
 
 // The draft of a token is drawn by the preview before it is saved, and saving does not change what it drew
 [ , $list ] = labCall( $app, 'list' );
@@ -742,8 +742,9 @@ $drafted['license'] = 'MIT';
 $text = (string) json_encode( $drafted, JSON_PRETTY_PRINT );
 [ $status, $body ] = $put( [ 'theme.json' => $text ] );
 check( 'the details are written to theme.json: name and description, version and licence', $status === 200 && $body['written'] === [ 'theme.json' ] && $info()['name'] === [ 'de_DE' => 'Mein Look', 'en_US' => 'My look' ] && $info()['description'] === 'A theme for tests' && $info()['version'] === '1.2.0' && $info()['license'] === 'MIT' );
+check( 'saving the details keeps the frames of the theme as they were: the header and the footer the theme names are still named', ( $info()['frames'] ?? null ) === [ 'header' => 'start-header', 'footer' => 'start-footer' ] );
 $form = $working()['theme.json'];
-check( 'in the one form of the store: its keys in the order of a theme.json, the languages sorted, a line feed at the end', $form === \Nino\Modules\Theme\Store::form( 'theme.json', $form ) && array_keys( $info() ) === array_values( array_intersect( [ 'key', 'version', 'name', 'description', 'license', 'brand', 'source' ], array_keys( $info() ) ) ) && str_ends_with( $form, "}\n" ) === true );
+check( 'in the one form of the store: its keys in the order of a theme.json, the languages sorted, a line feed at the end', $form === \Nino\Modules\Theme\Store::form( 'theme.json', $form ) && array_keys( $info() ) === array_values( array_intersect( [ 'key', 'version', 'name', 'description', 'license', 'brand', 'frames', 'source' ], array_keys( $info() ) ) ) && str_ends_with( $form, "}\n" ) === true );
 $mtime = filemtime( Theme::current( $app )['dir']. '/theme.json' );
 [ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( array_reverse( $drafted, true ) ) ] );
 check( 'saved twice - by a draft that says the same in another order - it is the same bytes and no file is written', $status === 200 && $body['written'] === [] && $working()['theme.json'] === $form && filemtime( Theme::current( $app )['dir']. '/theme.json' ) === $mtime );
@@ -752,7 +753,7 @@ check( 'the list answers the theme.json as it is, the languages of the site and 
 
 $treeInfo = labTree( $dir );
 
-foreach( [ 'the key changed' => [ 'key', 'other' ], 'the source changed' => [ 'source', [ 'theme' => 'x', 'name' => 'X', 'version' => '1.0.0' ] ], 'a key a theme.json has not' => [ 'colour', 'red' ], 'a name that is a number' => [ 'name', 5 ], 'a version that is a list' => [ 'version', [ '1.0.0' ] ] ] as $label => [ $key, $value ] ) {
+foreach( [ 'the key changed' => [ 'key', 'other' ], 'the source changed' => [ 'source', [ 'theme' => 'x', 'name' => 'X', 'version' => '1.0.0' ] ], 'the frames changed' => [ 'frames', [ 'header' => 'other' ] ], 'a key a theme.json has not' => [ 'colour', 'red' ], 'a name that is a number' => [ 'name', 5 ], 'a version that is a list' => [ 'version', [ '1.0.0' ] ] ] as $label => [ $key, $value ] ) {
 	$changed = $info();
 	$changed[$key] = $value;
 	[ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( $changed ) ] );
@@ -1373,7 +1374,8 @@ $footerPart = static function( array $standard ) use ( $working ): string {
 $idsCalm = $states();
 [ $removeStatus, $body ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'footer', 'component' => 'footer-col', 'look' => 'calm' ] );
 $part = json_decode( $working()[ThemeLab::partPath( 'footer' )], true );
-check( 'the look that is the standard look is soft where nothing draws it - no template calls the component without a look: no flag, no state, the standard goes with it', $status === 200 && isset( $list['uses']['bare']['footer-col'] ) === false && $removeStatus === 200 && ( $body['hard'] ?? null ) === false && $states() === $idsCalm && isset( $part['standard']['footer-col'] ) === false && isset( $part['looks']['footer-col'] ) === false );
+// The footer of the delivered theme draws the component in two frames, so a standard look of it is not soft here: the take-away is refused without the flag and nothing changes
+check( 'the look that is the standard look of a component the frames of the theme draw is not soft: the take-away without the flag is refused 409, no state is saved and the part is as it was', $status === 200 && ( $list['uses']['bare']['footer-col']['frames'] ?? 0 ) === 2 && $removeStatus === 409 && $states() === $idsCalm && ( $part['standard']['footer-col'] ?? '' ) === 'calm' && isset( $part['looks']['footer-col']['calm'] ) === true );
 
 echo "\nN. Parts\n";
 

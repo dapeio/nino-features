@@ -47,7 +47,7 @@ namespace Nino\Modules\Theme {
 			'mark' => 409, 'unfinished' => 409, 'state_unfinished' => 409, 'fault' => 409,
 			'source' => 409, 'many' => 409, 'working' => 409, 'stage' => 500, 'unstaged' => 409, 'ownremove' => 500,
 			'archive_broken' => 400, 'archive_limit' => 400, 'archive_form' => 400, 'archive_unsupported' => 500, 'archive_large' => 413,
-			'converted' => 409, 'convert_mode' => 409, 'convert_mode_on' => 409, 'convert_open' => 409, 'unit' => 500, 'backup' => 409, 'backup_busy' => 409, 'backup_disk' => 507, 'laid' => 500,
+			'frames_mode' => 409, 'converted' => 409, 'convert_mode' => 409, 'convert_mode_on' => 409, 'convert_open' => 409, 'unit' => 500, 'backup' => 409, 'backup_busy' => 409, 'backup_disk' => 507, 'laid' => 500,
 		];
 
 		public static function perm(): string {
@@ -96,9 +96,10 @@ namespace Nino\Modules\Theme {
 			$resting = array_values( array_filter( (array) ( $report['resting'] ?? [] ), 'is_array' ) );
 			$blocks = (array) ( $done['unmet']['blocks'] ?? [] );
 			$looks = (array) ( $done['unmet']['looks'] ?? [] );
+			$frameWords = array_values( array_filter( (array) ( $done['unmet']['words'] ?? [] ), static fn( mixed $row ): bool => is_array( $row ) === true && is_string( $row['side'] ?? null ) === true && is_string( $row['word'] ?? null ) === true ) );
 			$rejected = array_values( array_filter( (array) ( $report['rejected'] ?? [] ), static fn( mixed $block ): bool => is_array( $block ) === true && is_string( $block['block'] ?? null ) === true && is_string( $block['why'] ?? null ) === true ) );
 
-			return [
+			$answer = [
 				'activated'		=> [ 'key' => self::_shown( (string) ( $source['key'] ?? '' ) ), 'name' => self::_words( $source['name'] ?? '', $locale ), 'version' => self::_shown( (string) ( $source['version'] ?? '' ) ) ],
 				'state'				=> (string) $done['state'],
 				'maintenance'	=> $done['maintenance'],
@@ -112,6 +113,20 @@ namespace Nino\Modules\Theme {
 				'more'				=> [ 'resting' => count( $resting ), 'rejected' => count( $rejected ), 'blocks' => count( $blocks ), 'looks' => count( $looks ) ],
 				'mode'				=> self::_mode( $appData ),
 			];
+
+			// What Theme says of the header and the footer is in the answer only where there is something to say: the words of frames that pages choose and the theme has no frame for, and the sides it took over
+			if( $frameWords !== [] ) {
+
+				$answer['unmet']['words'] = array_map( static fn( array $row ): array => [ 'side' => $row['side'], 'word' => self::_shown( $row['word'] ), 'pages' => (int) ( $row['pages'] ?? 0 ) ], array_slice( $frameWords, 0, self::MOST ) );
+				$answer['more']['words'] = count( $frameWords );
+			}
+
+			$adopted = array_values( array_intersect( (array) ( $done['adopted'] ?? [] ), Feature::SIDES ) );
+
+			if( $adopted !== [] )
+				$answer['frames'] = [ 'adopted' => $adopted, 'backup' => self::_shown( (string) ( $done['backup'] ?? '' ) ) ];
+
+			return $answer;
 		}
 
 		public static function actions(): array {
@@ -307,7 +322,7 @@ namespace Nino\Modules\Theme {
 				'design'			=> $done['design'],
 				'unfinished'	=> $done['unfinished'],
 				'built'				=> $done['report'] !== null && ( $done['report']['problem'] ?? null ) === null,
-			] + self::_states( $appData ) );
+			] + array_intersect_key( self::activated( $appData, $done ), [ 'unmet' => 1, 'more' => 1, 'frames' => 1 ] ) + self::_states( $appData ) );
 		}
 
 		/**

@@ -197,7 +197,7 @@ Ein Theme enthält Dateien dieser Formen und keine anderen. Jeder andere Pfad - 
 
 | Pfad | Was er enthält |
 | --- | --- |
-| `theme.json` | key, version, name, description, license, brand, source |
+| `theme.json` | key, version, name, description, license, brand, frames, source |
 | `theme.css` | das CSS des Themes als Ganzes |
 | `parts/page/part.json` | Vertrag, die Tokens der Seite, Stile der Seite (jeder mit label, ground, hidden, tokens, source), Standard |
 | `parts/<group>/part.json` | Vertrag, Tokens, Stile (jeder mit label, ground, tokens, source), Standard, source |
@@ -240,7 +240,7 @@ Die Schlüssel, die eine Datei tragen darf:
 <!-- table: constants -->
 | Datei | Konstante | Schlüssel |
 | --- | --- | --- |
-| `theme.json` | `Packages::THEME_KEYS` | `key`, `version`, `name`, `description`, `license`, `brand`, `source` |
+| `theme.json` | `Packages::THEME_KEYS` | `key`, `version`, `name`, `description`, `license`, `brand`, `frames`, `source` |
 | `part.json` | `Packages::PART_KEYS` | `contract`, `tokens`, `looks`, `standard`, `source` |
 | `brand` in `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button` |
 | `category` in `block.json` | `Blocks::CATEGORIES` | `intro`, `content`, `trust`, `offer`, `action`, `contact`, `header`, `footer` |
@@ -375,6 +375,16 @@ Die `category` eines Blocks ist eines der Worte in der letzten Zeile der Tabelle
 
 Ein Block des Arbeits-Themes, dessen Schlüssel der Schlüssel eines Blocks eines Features ist, verdeckt den Block des Features.
 
+## Kopf- und Fußbereich aus dem Theme
+
+Der Kopf- und der Fußbereich der Website sind Blocks des Arbeits-Themes. `theme.json` nennt sie unter `frames`: `"frames": { "header": "<Block>", "footer": "<Block>" }` - der Schlüssel eines Blocks der Kategorie `header` oder `footer`, einer je Seite, beide freiwillig. Ein Block einer anderen Kategorie wird vom Prüfer abgewiesen (`frames-side`); ein Block, den das Theme nicht hat, ist kein Fehler der Datei, das Theme lässt sich auch ohne ihn übernehmen.
+
+Jeder Build schreibt daraus die Vorlagen, die der Kernel zeichnet. `templates/frame-header.tpl` und `templates/frame-footer.tpl` sind die Standardform des Blocks, den `frames` nennt, Byte für Byte der Quelltext der Form ohne die Marken `block` und `variant`. Für jede Form jedes Blocks der Kategorie im Arbeits-Theme, ob `frames` die Seite nennt oder nicht, - die Standardform, jede Variante, auch die versteckten - gibt es `templates/frame-<Seite>-<Wort>.tpl`, damit eine Seite sie mit `[frame /templates/frame-header-<Wort>]` wählen kann. Das Wort ist der Schlüssel des Blocks und dahinter der Name der Variante, auf 40 Zeichen gekürzt; hat eine Vorlage des Projekts das Wort schon, nimmt die Form das nächste freie (`<Wort>-2`, `<Wort>-3`). `private/data/theme/live/frames.php` ist die Karte des Builds: die Standardform jeder Seite, jedes Wort mit seinem Block, seiner Variante und ob sie versteckt ist, und die Dateien, die der Build besitzt. Aus ihr beantwortet Theme den Hook `/theme/frames`, mit dem Namen jeder Form als „Block · Form" in jeder Sprache des Projekts; wo kein Build die Karte geschrieben hat, ist die Antwort leer. Eine Seite, die ein Wort wählt, das die Karte nicht hat, zeichnet den Standard; die Aktivierung sagt es als `unmet`.
+
+Die Texte eines Kopf- oder Fußbereichs sind die Texte seines Blocks, für die Vorlage jeder Form ins Projekt geschrieben (`/template/frame-header/...`), für jede Sprache des Projekts für sich, wenn die Form neu ist oder sich ihr Text in dieser Sprache geändert hat; ein Text, den jemand im Panel Texte geändert hat, bleibt durch jeden anderen Build stehen, auch durch eine neue Sprache. Das Umstellen einer Website behält die Texte, die das Projekt unter diesen Schlüsseln hat, und schreibt die fehlenden. Was der Build geschrieben hat und nicht mehr gilt - die Form wurde herausgenommen, das Theme wurde ersetzt -, wird mit seinen Texten entfernt. Eine Datei, die der Build nicht geschrieben hat, rührt er nie an: ein `frame-header-<Wort>.tpl` des Projekts bleibt, und das Wort der Form weicht ihm aus. Ein Block, den `frames` nennt und das Theme nicht hat, ergibt ein leeres `frame-<Seite>.tpl`, das dem Build gehört, und der Bericht sagt es.
+
+Eine Website, die ein eigenes `frame-header.tpl` oder `frame-footer.tpl` hat, behält es, bis `Theme::adoptFrames()` es übernimmt: das Aktivieren oder Wiederherstellen eines Themes, das die Seite nennt, und das Umstellen rufen es auf. Es legt zuerst ein Backup des ganzen Projekts an, wie das Umstellen es tut, und die Datei gehört danach dem Build. Die Fragen des Panels sagen das in einem Satz. Ein Stand behält die `frame-header.tpl` und `frame-footer.tpl`, die der Website beim Speichern gehörten; das Wiederherstellen legt sie Byte für Byte als Dateien der Website zurück und übernimmt diese Seiten nicht.
+
 ## Ein Theme im Theme-Lab machen
 
 Öffne **Theme-Lab** in der Leiste der Werkbank; das Feature `theme-lab` muss an sein, und ebenso die Features, die es verlangt. Das Lab arbeitet am Arbeits-Theme: eine Leiste mit den Bereichen **Stile**, **Blocks** und **Angaben** steht über der Arbeitsfläche. Neben dem Editor eines Stils steht eine Vorschau der Website; **Blocks**, **Angaben**, die Tabelle der Stile und die Liste der Stile einer Gruppe haben die ganze Breite und keine Vorschau. Änderungen werden als Entwurf gehalten, bis Du in der Leiste unten **Speichern** drückst; die Leiste sagt bis dahin **Ungespeicherte Änderungen** und danach **Gespeichert.** Das Speichern schreibt die Dateien des Arbeits-Themes und baut das Stylesheet.
@@ -421,9 +431,9 @@ Das Feature liefert acht Stile als Muster mit: für den `button` `pill` ("Pille"
 
 ## Eine Website mit einem Theme beginnen
 
-*Eine neue Website.* Wähle im Einrichtungsassistenten die Anwendung `website` (der Katalog muss erreichbar sein). Ihre Installationseinheit legt Kopfbereich, Fußbereich, Startseite, Kontaktseite und 404-Seite in die Komponenten von Basis und macht das Theme Nino zum Arbeits-Theme, weil das Projekt noch keine Seite hat. Die Anwendung listet `theme-catalogue` und nicht `theme-lab`; schalte das Feature `theme-lab` im Panel Features an, um am Theme zu arbeiten.
+*Eine neue Website.* Wähle im Einrichtungsassistenten die Anwendung `website` (der Katalog muss erreichbar sein). Ihre Installationseinheit legt Startseite, Kontaktseite und 404-Seite in die Komponenten von Basis und macht das Theme Nino zum Arbeits-Theme, weil das Projekt noch keine Seite hat; die erste Anfrage baut Kopf- und Fußbereich aus den Blocks dieses Themes. Die Anwendung listet `theme-catalogue` und nicht `theme-lab`; schalte das Feature `theme-lab` im Panel Features an, um am Theme zu arbeiten.
 
-*Eine Website, die es gibt.* Das Panel **Theme** sagt **Diese Website verwendet noch kein Theme.** und bietet **Diese Website umstellen** an. Der Dialog **Website umstellen** sagt, was er tut: er legt zuerst ein Backup des ganzen Projekts an (wo es sich nicht anlegen lässt, ändert sich nichts), legt eine Kopie der Vorlagen, die er ersetzt (Kopfbereich, Fußbereich, Startseite, Kontaktseite und 404-Seite, je dort, wo die Website eine hat), und von `style.css` in `private/data/theme/before/` ab, setzt die Vorlagen von Theme an ihre Stelle, beginnt `style.css` leer und macht Nino zum Arbeits-Theme. Deine Worte und Bilder und jede andere Seite bleiben. Es geschieht einmal; das Backup ist der Weg zurück. **Währenddessen Wartungsmodus einschalten** ist standardmäßig angehakt.
+*Eine Website, die es gibt.* Das Panel **Theme** sagt **Diese Website verwendet noch kein Theme.** und bietet **Diese Website umstellen** an. Der Dialog **Website umstellen** sagt, was er tut: er legt zuerst ein Backup des ganzen Projekts an (wo es sich nicht anlegen lässt, ändert sich nichts), legt eine Kopie der Vorlagen, die er ersetzt (Startseite, Kontaktseite und 404-Seite, je dort, wo die Website eine hat), und von `style.css` in `private/data/theme/before/` ab, setzt die Vorlagen von Theme an ihre Stelle, beginnt `style.css` leer und macht Nino zum Arbeits-Theme. Deine Worte und Bilder und jede andere Seite bleiben. Es geschieht einmal; das Backup ist der Weg zurück. **Währenddessen Wartungsmodus einschalten** ist standardmäßig angehakt.
 
 ## Theme-Katalog: hochladen, aktivieren, herunterladen
 

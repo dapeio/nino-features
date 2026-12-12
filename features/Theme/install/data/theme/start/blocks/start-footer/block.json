@@ -1,0 +1,13 @@
+{
+    "name": {
+        "de_DE": "Fußbereich",
+        "en_US": "Footer"
+    },
+    "description": {
+        "de_DE": "Logo mit Beschreibung, Fußmenü und Rechtliches, wie das Theme Nino den Fußbereich der Website zeichnet.",
+        "en_US": "A logo with a description, the footer menu and the legal links, as the theme Nino draws the footer of the website."
+    },
+    "category": "footer",
+    "rank": 10,
+    "images": []
+}

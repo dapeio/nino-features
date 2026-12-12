@@ -21,7 +21,7 @@ namespace Nino\Modules\Theme {
 	 *										kernel, the copies in before/, the templates, the words, the menus and the blocks of the project.
 	 *
 	 *										The templates are the fixed list of the unit of this feature (install/manifest.php), never a name that begins with page- or frame-: what other features
-	 *										laid - the pages of Members, Sign, Posts - is not in it and is not touched. Of the five, those the project has are replaced, and no other is laid: a project
+	 *										laid - the pages of Members, Sign, Posts - is not in it and is not touched. Of the three, those the project has are replaced, and no other is laid: a project
 	 *										without a contact page gets none. Words are laid only where the project has no word of that key; a word of the project is never written. The pictures and the
 	 *										picture place of the title area are the project's and stay.
 	 *
@@ -67,6 +67,28 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
+		 *	The header and the footer of the project that the conversion replaces: the standard frames of the sides the theme of the unit names, where the project has the file. They are copied to
+		 *	before/ and listed with the templates that are replaced; the theme Nino brings its own, which the build writes (Theme::convert() hands the sides to it), with the texts the project has
+		 *	under the keys of the frame kept
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$unit					As unit() answers it
+		 *
+		 *	@return 	array											The names, without .tpl: frame-header, frame-footer
+		 */
+		public static function frames( array &$appData, array $unit ): array {
+
+			$named = (array) json_decode( (string) @file_get_contents( $unit['dir']. '/data/theme/start/theme.json' ), true );
+			$names = [];
+
+			foreach( Feature::SIDES as $side )
+				if( is_string( ( $named['frames'] ?? [] )[$side] ?? null ) === true && is_file( \Nino\Filesystem::path( $appData, '/templates/frame-'. $side. '.tpl' ) ) === true )
+					$names[] = 'frame-'. $side;
+
+			return $names;
+		}
+
+		/**
 		 *	What the conversion would do to this project, for the dialog: offered while the project has pages of its own and the working theme has no theme.json
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -81,6 +103,7 @@ namespace Nino\Modules\Theme {
 				return null;
 
 			$has = array_values( array_filter( $unit['templates'], static fn( string $name ): bool => is_file( \Nino\Filesystem::path( $appData, '/templates/'. $name. '.tpl' ) ) === true ) );
+			$has = array_merge( $has, self::frames( $appData, $unit ) );
 			$sheet = \Nino\Filesystem::path( $appData, self::STYLE );
 
 			$begun = self::begun( $appData );
@@ -208,6 +231,8 @@ namespace Nino\Modules\Theme {
 			foreach( $unit['templates'] as $name )
 				$answer[is_file( \Nino\Filesystem::path( $appData, '/templates/'. $name. '.tpl' ) ) === true ? 'replaced' : 'absent'][] = $name;
 
+			$answer['replaced'] = array_merge( $answer['replaced'], self::frames( $appData, $unit ) );
+
 			// What is replaced is copied first, and a copy that is there is the project's own and stays: the run that follows a stop copies nothing over it
 			$before = \Nino\Filesystem::path( $appData, Feature::BEFORE );
 
@@ -251,6 +276,10 @@ namespace Nino\Modules\Theme {
 			}
 
 			foreach( $answer['replaced'] as $name ) {
+
+				// A header or a footer is not laid: the build writes it from the block of the theme
+				if( str_starts_with( $name, 'frame-' ) === true )
+					continue;
 
 				$path = \Nino\Filesystem::path( $appData, '/templates/'. $name. '.tpl' );
 				$bytes = (string) file_get_contents( $unit['dir']. '/templates/'. $name. '.tpl' );

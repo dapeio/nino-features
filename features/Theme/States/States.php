@@ -16,7 +16,9 @@ namespace Nino\Modules\Theme {
 	 *	Modules\Theme			The states: what the website was before a hard change - the working theme and the values of Design - kept in a folder each
 	 *
 	 *										private/data/theme/states/<time>-<n>/ holds theme/ (the files of the working theme that the list of \Nino\Packages knows, in the forms of the list), design.json
-	 *										(what \Nino\Modules\Design::values() answered) and state.json (when, by what, which theme, which account). A project that has no theme has a state with design.json
+	 *										(what \Nino\Modules\Design::values() answered), state.json (when, by what, which theme, which account) and, where the project owns the standard frame of a side at that
+	 *										moment, frames/frame-<side>.tpl (the template of the project, byte for byte: a file that is there, no link, within \Nino\Blocks::MAX_TEMPLATE, and none of the files the build of the
+	 *										frames wrote - a state does not hold what a build writes again). A project that has no theme has a state with design.json
 	 *										alone. A working theme whose change did not end (Store::unfinished()) is saved as far as it is there, and the state says so: restoring it sets the mark.
 	 *
 	 *										A state is written beside its place, as a folder with a name that ends in .tmp, and renamed. Writing, pruning and removing are done under the lock of the working
@@ -43,6 +45,9 @@ namespace Nino\Modules\Theme {
 		public const string THEME = 'theme';
 		public const string DESIGN = 'design.json';
 		public const string STATE = 'state.json';
+
+		// The folder of the standard frames that the project owned when the state was saved
+		public const string FRAMES = 'frames';
 
 		// The most bytes of a state.json that is read
 		private const int MAX_JSON = 1048576;
@@ -174,7 +179,35 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	Write a state of the project as it is at that moment: the working theme as the list reads it, the values of Design and the state.json. The caller holds the lock of the working
+		 *	The standard frames of the sides that a state holds: the templates of the project at the moment it was saved. A state saved before they were held has none
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id
+		 *
+		 *	@return 	array											side => the bytes of frame-<side>.tpl; [] where the state holds none
+		 */
+		public static function frames( array &$appData, string $id ): array {
+
+			$state = self::path( $appData, $id );
+			$dir = $state. '/'. self::FRAMES;
+			$held = [];
+
+			if( $state === '' || is_dir( $dir ) === false || is_link( $dir ) === true )
+				return [];
+
+			foreach( \Nino\Modules\Theme::SIDES as $side ) {
+
+				$file = $dir. '/frame-'. $side. '.tpl';
+
+				if( is_file( $file ) === true && is_link( $file ) === false && (int) filesize( $file ) <= \Nino\Blocks::MAX_TEMPLATE && ( $bytes = @file_get_contents( $file ) ) !== false )
+					$held[$side] = $bytes;
+			}
+
+			return $held;
+		}
+
+		/**
+		 *	Write a state of the project as it is at that moment: the working theme as the list reads it, the standard frames the project owns, the values of Design and the state.json. The caller holds the lock of the working
 		 *	theme (Store::under()). Nothing is removed: prune() does that, after the change the state is for
 		 *
 		 *	A folder is made first beside its place and renamed into it, so that a state is there whole or not at all. Where the states cannot be written - the folder is no
@@ -238,6 +271,11 @@ namespace Nino\Modules\Theme {
 			if( $files !== [] && ( $made = Package::write( $stage. '/'. self::THEME, $files ) ) !== null )
 				$problem = self::THEME. '/'. $made['path'];
 
+			$held = self::_held( $appData );
+
+			if( $problem === null && $held !== [] && ( $made = Package::write( $stage. '/'. self::FRAMES, array_combine( array_map( static fn( string $side ): string => 'frame-'. $side. '.tpl', array_keys( $held ) ), $held ) ) ) !== null )
+				$problem = self::FRAMES. '/'. $made['path'];
+
 			if( $problem === null && @file_put_contents( $stage. '/'. self::DESIGN, $form( \Nino\Modules\Design::stored( \Nino\Modules\Design::values( $appData ) ) ) ) === false )
 				$problem = self::DESIGN;
 
@@ -295,6 +333,29 @@ namespace Nino\Modules\Theme {
 			\Nino\Filesystem::removeDir( $dir );
 
 			return @lstat( $dir ) === false;
+		}
+
+		/**
+		 *	The standard frames of the sides that the project owns at this moment: the file is there, is no link, is within the size of a template of a block and is none that the build of the frames wrote
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											side => bytes
+		 */
+		private static function _held( array &$appData ): array {
+
+			$owned = Frames::map( $appData )['files'];
+			$held = [];
+
+			foreach( \Nino\Modules\Theme::SIDES as $side ) {
+
+				$file = \Nino\Filesystem::path( $appData, '/templates/frame-'. $side. '.tpl' );
+
+				if( is_file( $file ) === true && is_link( $file ) === false && in_array( 'frame-'. $side. '.tpl', $owned, true ) === false && (int) filesize( $file ) <= \Nino\Blocks::MAX_TEMPLATE && ( $bytes = @file_get_contents( $file ) ) !== false )
+					$held[$side] = $bytes;
+			}
+
+			return $held;
 		}
 
 		/**

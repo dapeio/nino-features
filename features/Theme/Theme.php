@@ -13,6 +13,7 @@ namespace Nino\Modules {
 
 	use Nino\Modules\Theme\Compiler;
 	use Nino\Modules\Theme\Convert;
+	use Nino\Modules\Theme\Frames;
 	use Nino\Modules\Theme\Package;
 	use Nino\Modules\Theme\Picture;
 	use Nino\Modules\Theme\Sources;
@@ -42,7 +43,7 @@ namespace Nino\Modules {
 	 *										stamp of the folder is not the one of the report; a request of a visitor builds nothing, except once where the stylesheet is not there at all
 	 *										(a looks.php or a report that is missing is made by the next request of the workbench).
 	 *
-	 *										A website of the setup wizard becomes a theme website by convert(), once: after a backup of the kernel it replaces the five templates of the unit, empties
+	 *										A website of the setup wizard becomes a theme website by convert(), once: after a backup of the kernel it replaces the three templates of the unit and, where the theme names the header or the footer, takes the project's own over (adoptFrames()), empties
 	 *										the stylesheet of the project and takes the theme Nino as the working theme (see Convert).
 	 *
 	 *										The install unit puts the theme Nino into private/data/theme/start/, which is a delivery and no theme the site reads. Where the project
@@ -77,6 +78,7 @@ namespace Nino\Modules {
 		public const string LIVE = '/data/theme/live';
 		public const string LOOKS = '/data/theme/live/looks.php';
 		public const string REPORT = '/data/theme/live/report.php';
+		public const string MAP = '/data/theme/live/frames.php';
 		public const string LOCK = '/data/theme/state.lock';
 
 		// The most themes the own themes of the project hold
@@ -97,6 +99,15 @@ namespace Nino\Modules {
 		// 'bare' => component => [ 'pages' => n, 'frames' => n ] for the calls of the component that name no look and so draw its standard ]; an entry may say more (the names of the templates, how many
 		// only a last state of the Builder holds). A callback is handed what the ones before it answered and answers the whole map. Nobody answering is no naming (uses()). An activation puts what the new theme lacks of it into its answer
 		public const string USES = '/theme/uses';
+
+		// The hook this feature answers: the frames of the website - the header and the footer the theme names, and the forms of the blocks of the working theme that a page may choose (Frames::answer()). The
+		// answer is a map side => [ 'standard' => null or [ 'word' => '', 'block', 'variant' ('' for block.tpl), 'label' => locale => "block · form", 'hidden' => false, 'own' => whether the file frame-<side>.tpl is built by
+		// this feature ], 'forms' => [ [ 'word', 'block', 'variant', 'label', 'hidden' ], ... ] ] for header and footer, built from live/frames.php; no entry at all where no build has written the map and where the project is
+		// no theme website. The word is what a page writes behind frame-<side>- in [frame /templates/frame-<side>-<word>], '' being the standard. A caller that wants the form of a word asks this hook and reads no file of this feature
+		public const string FRAMES = '/theme/frames';
+
+		// The sides of a page that have a frame: the kernel's list
+		public const array SIDES = [ 'header', 'footer' ];
 
 		// The right to work in the panel and through its actions, which no role gets by itself, and the kind of the drafts of a preview: { files: path => bytes, all
 		// the files of a theme } as Theme::draft() takes them
@@ -151,6 +162,7 @@ namespace Nino\Modules {
 			'backup_busy'			=> 'a backup or a restore is running, so no backup could be made; nothing was changed',
 			'backup_disk'			=> 'the disk has too little room for the backup of the project (about %s MB needed, %s MB free); nothing was changed',
 			'laid'						=> 'the file of the project cannot be written',
+			'frames_mode'			=> 'the website is in the maintenance mode: the backup before the header and the footer are replaced would hold the mode; end the mode first',
 			'convert_open'		=> 'the state names the backup of a conversion that is not ended, and is not deleted',
 			'convert_mode'		=> 'a conversion stopped and its first backup is gone, and the website is in the maintenance mode: a backup then would hold the mode; end the mode first',
 			'convert_mode_on'	=> 'the website is in the maintenance mode: the backup before the conversion would hold the mode; end the mode first',
@@ -196,6 +208,7 @@ namespace Nino\Modules {
 				[ \Nino\Blocks::HOOK, 'blocks' ],
 				[ Design::SUGGESTION, 'suggestion' ],
 				[ Design::ROLES, 'roles' ],
+				[ self::FRAMES, 'frames' ],
 				[ '/nino/http/request', 'request' ],
 			] as [ $hook, $method ] )
 				if( in_array( [ self::class, $method ], \Nino\Callbacks::registered( $appData, $hook ), true ) === false )
@@ -276,6 +289,19 @@ namespace Nino\Modules {
 			$roots[] = [ 'dir' => $dir, 'origin' => 'theme', 'label' => self::_label( Compiler::report( $appData )['theme']['name'] ?? null ), 'first' => true ];
 
 			return $roots;
+		}
+
+		/**
+		 *	The frames of the website, for the hook FRAMES: the standard frame and the forms of each side, as Frames::answer() says it, from the map the last build wrote. Nothing is read of the working
+		 *	theme folder; where no build has written the map the answer is empty
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		mixed			$args					What the callbacks before this one answered
+		 *
+		 *	@return 	array											As the constant FRAMES says
+		 */
+		public static function frames( array &$appData, mixed $args = null ): array {
+			return Frames::answer( $appData );
 		}
 
 		/**
@@ -750,12 +776,13 @@ namespace Nino\Modules {
 		 *	@return 	array											'problem' => null, or source (there is no such theme), a fault of the source as a theme, busy, unlockable, changed, state, mark (the mark of a change that did not end is no file), or what write() says;
 		 *																'source' => [ 'kind', 'key', 'version', 'name' ]; 'written', 'removed' => the paths; 'stamp' => after; 'report' => the report of the build;
 		 *																'state' => the name of the state that was saved, '' for none; 'maintenance' => null where it was not asked for, else whether the mode is on;
-		 *																'unmet' => [ 'blocks' => [ [ 'block', 'variant' ('' for the block itself), 'pages', 'frames' ], ... ], 'looks' => [ [ 'component', 'look', 'pages', 'frames' ], ... ] ] - what pages and
-		 *																frames name and the working theme, built, does not have; both empty where nobody answers USES or the change did not end
+		 *																'unmet' => [ 'blocks' => [ [ 'block', 'variant' ('' for the block itself), 'pages', 'frames' ], ... ], 'looks' => [ [ 'component', 'look', 'pages', 'frames' ], ... ], 'words' => [ [ 'side', 'word', 'pages' ], ... ] where there are some ] - what pages and
+		 *																frames name and the working theme, built, does not have, the words of the frames of pages among them; all empty where nobody answers USES or the change did not end;
+		 *																'backup' => the name of the backup of the kernel made before the header or the footer of the project was replaced, '' where none was needed; 'adopted' => the sides it replaced
 		 */
 		public static function activate( array &$appData, string $kind, string $key, string $stamp, bool $maintenance = false ): array {
 
-			$answer = [ 'problem' => null, 'source' => null, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'unmet' => [ 'blocks' => [], 'looks' => [] ] ];
+			$answer = [ 'problem' => null, 'source' => null, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'unmet' => [ 'blocks' => [], 'looks' => [] ], 'backup' => '', 'adopted' => [] ];
 			$taken = self::_source( $appData, $kind, $key );
 
 			if( $taken['problem'] !== null )
@@ -764,18 +791,32 @@ namespace Nino\Modules {
 			$files = $taken['files'];
 			$answer['source'] = $taken['source'];
 
-			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer, $key, $maintenance ): array {
+			// The header or the footer of the project that no theme wrote is replaced by the one the theme names: the backup of the kernel is made first, before any lock of the working theme is taken
+			$adopt = Frames::foreign( $appData, $files );
+
+			if( $adopt !== [] ) {
+
+				$adopted = self::adoptFrames( $appData, $adopt, false );
+
+				if( $adopted['problem'] !== null )
+					return [ 'problem' => $adopted['problem'] ] + $answer;
+
+				$answer['backup'] = $adopted['backup'];
+				$answer['adopted'] = $adopted['adopted'];
+			}
+
+			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer, $key, $maintenance, $adopt ): array {
 
 				if( Store::stamp( $appData ) !== $stamp )
 					return [ 'problem' => [ 'code' => 'changed', 'path' => '', 'params' => [] ] ] + $answer;
 
-				return self::_hard( $appData, 'activate', $key, $maintenance, static function() use ( &$appData, $files ): array {
+				return self::_hard( $appData, 'activate', $key, $maintenance, static function() use ( &$appData, $files, $adopt ): array {
 
 					// The files of the old theme that the list knows and the source has none of go; the others of it are replaced
 					$old = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) );
 
 					// A whole activation is the one change that goes on where a change of several files did not end, and ends it
-					return self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ), true );
+					return self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ), true, false, $adopt );
 				} ) + $answer;
 			}, $problem );
 
@@ -1524,7 +1565,8 @@ namespace Nino\Modules {
 		/**
 		 *	Put a state back: the working theme is replaced by the theme of the state, as an activation replaces it, and built. Before that a state of the project as it is at that moment is
 		 *	saved, in the same request, and where it cannot be saved nothing is changed. The values of Design stay as they are, unless $design says that the values of the state come
-		 *	back with the theme (Design::restore()). A state that was saved from a change that did not end puts back the folder as it was and sets the mark: nothing is built
+		 *	back with the theme (Design::restore()). The standard frames of the sides that the project owned when the state was saved (States::frames()) are laid back after the build as the
+		 *	project's - byte for byte, not in the map of the build, their texts untouched - and those sides are not taken over (no backup for them); a state that holds none is put back as the theme says. A state that was saved from a change that did not end puts back the folder as it was and sets the mark: nothing is built
 		 *	from it until a whole change has ended it. A state with no theme - the project had none - is refused: it holds only the values of Design
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -1533,13 +1575,13 @@ namespace Nino\Modules {
 		 *	@param		bool			$design				Whether the colours, fonts and sizes of the state come back too
 		 *	@param		bool			$maintenance	As activate() takes it
 		 *
-		 *	@return 	array											As activate() answers it, without 'source', and 'restored' => the name of the state put back; 'unfinished' => whether the state is one of a change that did not end,
+		 *	@return 	array											As activate() answers it, without 'source', and 'restored' => the name of the state put back; 'unmet', 'backup' and 'adopted' as there; 'unfinished' => whether the state is one of a change that did not end,
 		 *																the folder is that mix and the build refused it; 'design' => null where the values of Design were not asked for, else whether they were put back.
 		 *																'problem' is also nostate (there is no such state) and notheme (it holds none)
 		 */
 		public static function restore( array &$appData, string $id, string $stamp, bool $design = false, bool $maintenance = false ): array {
 
-			$answer = [ 'problem' => null, 'restored' => $id, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'unfinished' => false, 'design' => null ];
+			$answer = [ 'problem' => null, 'restored' => $id, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'unfinished' => false, 'design' => null, 'unmet' => [ 'blocks' => [], 'looks' => [] ], 'backup' => '', 'adopted' => [] ];
 			$state = States::get( $appData, $id );
 
 			if( $state === null )
@@ -1558,16 +1600,37 @@ namespace Nino\Modules {
 			$files = $read['files'];
 			$unfinished = $state['unfinished'];
 
-			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer, $id, $maintenance, $unfinished ): array {
+			// The standard frames the project owned when the state was saved come back as the project's after the build, so the sides they are for are not taken over; a state saved before
+			// they were held has none and takes over what activate() does
+			$held = $unfinished === true ? [] : States::frames( $appData, $id );
+
+			// A header or footer of the project that no theme wrote, where the theme of the state names one: see activate()
+			$adopt = $unfinished === true ? [] : array_values( array_diff( Frames::foreign( $appData, $files ), array_keys( $held ) ) );
+
+			if( $adopt !== [] ) {
+
+				$adopted = self::adoptFrames( $appData, $adopt, false );
+
+				if( $adopted['problem'] !== null )
+					return [ 'problem' => $adopted['problem'] ] + $answer;
+
+				$answer['backup'] = $adopted['backup'];
+				$answer['adopted'] = $adopted['adopted'];
+			}
+
+			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer, $id, $maintenance, $unfinished, $adopt, $held ): array {
 
 				if( Store::stamp( $appData ) !== $stamp )
 					return [ 'problem' => [ 'code' => 'changed', 'path' => '', 'params' => [] ] ] + $answer;
 
-				return self::_hard( $appData, 'restore', $id, $maintenance, static function() use ( &$appData, $files, $unfinished ): array {
+				return self::_hard( $appData, 'restore', $id, $maintenance, static function() use ( &$appData, $files, $unfinished, $adopt, $held ): array {
 
 					$old = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) );
 
-					$made = self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ), true, $unfinished );
+					$made = self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ), true, $unfinished, $adopt );
+
+					if( $made['problem'] === null && $held !== [] && Frames::lay( $appData, $held ) === false )
+						$made['problem'] = [ 'code' => 'laid', 'path' => 'templates', 'params' => [] ];
 
 					// The mark that the state sets is no refusal of the way back: the folder is what the state held, and the build says that it is not built
 					if( $unfinished === true && ( $made['problem']['code'] ?? '' ) === 'unfinished' )
@@ -1589,7 +1652,75 @@ namespace Nino\Modules {
 			else if( $result['unfinished'] === false )
 				Design::build( $appData );
 
+			// What the pages name that the theme of the state has not: a state that did not end was not built, and its folder is the mix that the build refused
+			if( $result['unfinished'] === false )
+				$result['unmet'] = self::_unmet( $appData );
+
 			return $result;
+		}
+
+		/**
+		 *	Make the header or the footer of the project the theme's: the standard frames of the sides (templates/frame-header.tpl, frame-footer.tpl) that the project has and no build of
+		 *	a theme wrote are replaced by the next build, so before that a backup of the kernel is made - like the conversion makes one, with Convert::backup(), and for the same reason: what a
+		 *	person built in the file, and the texts under /template/frame-<side>/, are not in a state of the theme (States holds theme/ and design.json) and come back with the backup
+		 *	only. Where no file of the sides is the project's, nothing is made and the answer says so
+		 *
+		 *	activate(), restore() and convert() call it where the theme they bring names a header or a footer, and the Theme lab calls it before it names one ("As standard of the website").
+		 *	The backup is made before any lock of the working theme is taken, so a caller does not hold the lock of the writers; the maintenance mode must be off for it, as for the conversion:
+		 *	a backup made in the mode would put the mode into every restore of it. With $mark the sides are the build's from then on - the next build of the working theme writes each from the block theme.json names
+		 *	for it, and removes it where theme.json names none; without it the caller passes the sides to Compiler::build() itself
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$sides				The sides to take, header and footer; [] for those the working theme names and whose file is the project's
+		 *	@param		bool			$mark					Whether the sides become the build's at once
+		 *
+		 *	@return 	array											'problem' => null, or frames_mode (the website is in the maintenance mode), backup, backup_busy, backup_disk (as convert() says them), busy, unlockable, laid (the list of the files that the build owns cannot be written);
+		 *																'adopted' => the sides whose file is the project's and is replaced, [] where there is none; 'backup' => the name of the archive, '' where none was made; 'lacking' => the files the archive lacks
+		 */
+		public static function adoptFrames( array &$appData, array $sides = [], bool $mark = true ): array {
+
+			$answer = [ 'problem' => null, 'adopted' => [], 'backup' => '', 'lacking' => [] ];
+
+			if( $sides === [] )
+				$sides = Frames::foreign( $appData, Store::read( $appData )['files'] );
+
+			$sides = array_values( array_intersect( self::SIDES, $sides ) );
+			$owned = Frames::map( $appData )['files'];
+
+			// Only a file that is there and the build did not write is the project's
+			$sides = array_values( array_filter( $sides, static function( string $side ) use ( &$appData, $owned ): bool {
+
+				$file = \Nino\Filesystem::path( $appData, '/templates/frame-'. $side. '.tpl' );
+
+				return ( is_file( $file ) === true || is_link( $file ) === true ) && in_array( 'frame-'. $side. '.tpl', $owned, true ) === false;
+			} ) );
+
+			if( $sides === [] )
+				return $answer;
+
+			if( self::maintenanceOn( $appData ) === true )
+				return [ 'problem' => [ 'code' => 'frames_mode', 'path' => '', 'params' => [] ] ] + $answer;
+
+			$backup = Convert::backup( $appData );
+
+			if( $backup['problem'] !== null )
+				return [ 'problem' => $backup['problem'] ] + $answer;
+
+			$answer['backup'] = $backup['id'];
+			$answer['lacking'] = $backup['lacking'];
+			$answer['adopted'] = $sides;
+
+			if( $mark === false )
+				return $answer;
+
+			$done = Store::under( $appData, static function() use ( &$appData, $sides ): bool {
+				return Frames::adopt( $appData, $sides );
+			}, $problem );
+
+			if( $done !== true )
+				return [ 'problem' => $problem ?? [ 'code' => 'laid', 'path' => ltrim( self::MAP, '/' ), 'params' => [] ] ] + $answer;
+
+			return $answer;
 		}
 
 		/**
@@ -1712,8 +1843,9 @@ namespace Nino\Modules {
 					$files = $taken['files'] + $blocks['files'];
 					$old = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) );
 
-					// The working theme is the files of the theme Nino and the blocks that move, as a whole change: it goes on over a change that did not end, and ends it
-					$made = self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ), true );
+					// The working theme is the files of the theme Nino and the blocks that move, as a whole change: it goes on over a change that did not end, and ends it. The header and the footer the
+					// setup wizard made are replaced by the ones the theme names - the backup of the conversion holds them
+					$made = self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ), true, false, array_merge( Frames::foreign( $appData, $taken['files'] ), [ 'keep' ] ) );
 					$blocks['left'] = $made['problem'] === null ? Convert::release( $appData, $blocks['moved'] ) : $blocks['moved'];
 
 					return [ 'written' => array_merge( $laid['written'], $made['written'] ), 'laid' => $laid, 'blocks' => $blocks ] + $made;
@@ -2231,7 +2363,7 @@ namespace Nino\Modules {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											[ 'blocks' => [ [ 'block', 'variant', 'pages', 'frames' ], ... ], 'looks' => [ [ 'component', 'look', 'pages', 'frames' ], ... ] ], each sorted by what it names
+		 *	@return 	array											[ 'blocks' => [ [ 'block', 'variant', 'pages', 'frames' ], ... ], 'looks' => [ [ 'component', 'look', 'pages', 'frames' ], ... ], 'words' => [ [ 'side', 'word', 'pages' ], ... ] where there are some ], each sorted by what it names
 		 */
 		private static function _unmet( array &$appData ): array {
 
@@ -2290,6 +2422,12 @@ namespace Nino\Modules {
 
 					$unmet['looks'][] = [ 'component' => $component, 'look' => $look ] + $named;
 				}
+
+			// The words of the frames the pages choose: a page that names a word the map of the frames has not draws the standard frame. The answerers of USES say them, as side => word => the number of pages
+			$words = Frames::unknown( $appData, $asked['words'] ?? null );
+
+			if( $words !== [] )
+				$unmet['words'] = $words;
 
 			usort( $unmet['blocks'], static fn( array $one, array $other ): int => [ $one['block'], $one['variant'] ] <=> [ $other['block'], $other['variant'] ] );
 			usort( $unmet['looks'], static fn( array $one, array $other ): int => [ $one['component'], $one['look'] ] <=> [ $other['component'], $other['look'] ] );
@@ -2388,10 +2526,11 @@ namespace Nino\Modules {
 		 *	@param		bool			$whole				Whether the change is a whole one - the files of a theme that is whole, so that the folder is that theme when it is done - and goes on where a change did
 		 *																not end: an activation is one; the way back to a state and the conversion are to be (see Store::write())
 		 *	@param		bool			$unfinished		Whether the files are the ones of a state that was saved from a change that did not end: the mark is set before the first file and stands through the build, which then refuses
+		 *	@param		array			$adopt				The sides whose standard frame the build takes over from the project (Frames), after the backup that adoptFrames() makes
 		 *
 		 *	@return 	array											'problem', 'written', 'removed', 'stamp', 'report'
 		 */
-		private static function _changed( array &$appData, array $files, bool $whole = false, bool $unfinished = false ): array {
+		private static function _changed( array &$appData, array $files, bool $whole = false, bool $unfinished = false, array $adopt = [] ): array {
 
 			$made = Store::write( $appData, $files, $whole, $unfinished );
 
@@ -2399,7 +2538,7 @@ namespace Nino\Modules {
 			if( $made['problem'] !== null )
 				return $made + [ 'stamp' => Store::stamp( $appData ) ];
 
-			$built = Compiler::build( $appData, true );
+			$built = Compiler::build( $appData, true, true, $adopt );
 
 			return [ 'problem' => $built['problem'], 'written' => $made['written'], 'removed' => $made['removed'], 'stamp' => Store::stamp( $appData ), 'report' => self::_told( $appData, $built['report'] ) ];
 		}

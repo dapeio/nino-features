@@ -1,0 +1,443 @@
+<?php
+declare(strict_types=1);
+
+/**
+ *	Nino features
+ *	theme-frames-smoke.php	Contract test for the header and the footer of the website that the working theme builds: the templates and the map the build writes, the forms of the blocks,
+ *													the words, the texts, what is foreign and stays, what the takeover of a foreign frame does, the change of the theme and the way back, the answer of the hook
+ *													of the frames and the words of the pages that are unmet
+ *
+ *													A. the build: a template for the standard form and for each form of the blocks of the category, the hidden ones too; the map; the texts
+ *													B. a change of a form changes the template; the texts of the panel stay where the form of the block did not change them
+ *													C. what is foreign stays: a template of a word that is not the build's, a standard frame that the build did not write, until it is taken over
+ *													D. the takeover: the activation of a theme that names a side replaces the foreign frame and makes a backup of the kernel first
+ *													E. another theme brings its own header and the files of the last one are gone; the way back brings the old one
+ *													F. a block that is not there: an empty frame and the report says it
+ *													G. the hook of the frames and the unmet words
+ *													H. the pages: the website shows the header after each change, no page of the cache is stale, and the word none stays empty
+ *
+ *	Usage: php features/Theme/tests/theme-frames-smoke.php
+ *				 NINO_ROOT=../nino php features/Theme/tests/theme-frames-smoke.php
+ */
+
+$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+
+/** Copy a folder with everything in it */
+function ftCopy( string $from, string $to ): void {
+
+	mkdir( $to, 0755, true );
+
+	foreach( (array) scandir( $from ) as $name )
+		if( $name !== '.' && $name !== '..' )
+			is_dir( $from. '/'. $name ) === true ? ftCopy( $from. '/'. $name, $to. '/'. $name ) : copy( $from. '/'. $name, $to. '/'. $name );
+}
+
+/** Remove a folder this test made */
+function ftRemove( string $dir ): void {
+
+	foreach( is_dir( $dir ) === true ? (array) scandir( $dir ) : [] as $name )
+		if( $name !== '.' && $name !== '..' )
+			is_dir( $dir. '/'. $name ) === true && is_link( $dir. '/'. $name ) === false ? ftRemove( $dir. '/'. $name ) : unlink( $dir. '/'. $name );
+
+	@rmdir( $dir );
+}
+
+$features = sys_get_temp_dir(). '/nino-theme-frames-'. bin2hex( random_bytes( 6 ) );
+mkdir( $features, 0755, true );
+register_shutdown_function( static fn() => ftRemove( $features ) );
+
+foreach( [ 'Basis', 'Design', 'Theme' ] as $name )
+	ftCopy( dirname( __DIR__, 2 ). '/'. $name, $features. '/'. $name );
+
+ftRemove( $features. '/Theme/tests' );
+// This test makes its own themes; the start theme is the business of the unit
+ftRemove( $features. '/Theme/install' );
+
+defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', $features );
+require $root. '/tests/harness.php';
+
+use Nino\Modules\Theme;
+use Nino\Modules\Theme\Compiler;
+
+$json = static fn( array $data ): string => json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n";
+$words = static fn( string $de, string $en ): array => [ 'de_DE' => $de, 'en_US' => $en ];
+
+/** A header the way a block writes it, told apart by a sticky bar ('s' is the plain one) */
+function ftHeader( string $size = 's' ): string {
+	return "[header-wrap id=\"header\"". ( $size === 's' ? '' : ' sticky' ). "]\n\t[header-logo]\n\t[header-nav]\n\t[header-actions]\n\t\t[button ~button href=\"~link\" size=\"s\"]\n\t[/header-actions]\n[/header-wrap]\n";
+}
+
+/** A header of one logo only */
+function ftSlim(): string {
+	return "[header-wrap id=\"header\"]\n\t[header-logo]\n[/header-wrap]\n";
+}
+
+/** A footer */
+function ftFooter(): string {
+	return "[footer-wrap id=\"footer\"]\n\t[footer-col size=\"100\"]\n\t\t[footer-nav]\n\t[/footer-col]\n\t[footer-legal]\n[/footer-wrap]\n";
+}
+
+/**
+ *	The files of a theme with a header block (with a slim and a hidden form) and a footer block
+ *
+ *	@param		string		$key
+ *	@param		string		$size					Tells one header from another
+ *	@param		array 		$named				What theme.json names under frames
+ *	@param		string		$head					The block of the header
+ *	@param		string		$button				The text of the button
+ *
+ *	@return 	array
+ */
+function ftTheme( string $key, string $size = 's', array $named = [ 'header' => 'ft-head', 'footer' => 'ft-foot' ], string $head = 'ft-head', string $button = 'Kontakt' ): array {
+
+	global $json, $words;
+
+	$files = [
+		'theme.json'	=> $json( [ 'key' => $key, 'version' => '1.0.0', 'name' => $words( 'Probe '. $key, 'Probe '. $key ), 'description' => $words( 'Zum Prüfen.', 'To test.' ), 'license' => 'MIT', 'frames' => $named ] ),
+		'blocks/'. $head. '/block.json'	=> $json( [ 'name' => $words( 'Kopf', 'Head' ), 'description' => $words( 'Ein Kopf.', 'A head.' ), 'category' => 'header', 'rank' => 10, 'images' => [],
+			'label' => $words( 'Voll', 'Full' ), 'variants' => [ 'slim' => [ 'label' => $words( 'Schlank', 'Slim' ) ], 'secret' => [ 'label' => $words( 'Geheim', 'Secret' ), 'hidden' => true ], 'x' => [ 'label' => $words( 'X', 'X' ) ] ] ] ),
+		'blocks/'. $head. '/block.tpl'	=> ftHeader( $size ),
+		'blocks/'. $head. '/variants/slim.tpl'	=> ftSlim(),
+		'blocks/'. $head. '/variants/secret.tpl'	=> ftSlim(),
+		'blocks/'. $head. '/variants/x.tpl'	=> ftSlim(),
+		'blocks/'. $head. '/text/de_DE.json'	=> $json( [ 'button' => $button, 'link' => 'page:/' ] ),
+		'blocks/'. $head. '/text/en_US.json'	=> $json( [ 'button' => $button. ' EN', 'link' => 'page:/' ] ),
+	];
+
+	if( $head === 'ft-head' )
+		$files += [
+			'blocks/ft-foot/block.json'	=> $json( [ 'name' => $words( 'Fuß', 'Foot' ), 'description' => $words( 'Ein Fuß.', 'A foot.' ), 'category' => 'footer', 'rank' => 10, 'images' => [] ] ),
+			'blocks/ft-foot/block.tpl'	=> ftFooter(),
+			'blocks/ft-foot/text/de_DE.json'	=> '[]'. "\n",
+			'blocks/ft-foot/text/en_US.json'	=> '[]'. "\n",
+		];
+
+	return $files;
+}
+
+/** Put a theme into the own themes of the project, as a folder */
+function ftOwn( string $private, string $key, array $files ): void {
+
+	foreach( $files as $path => $bytes ) {
+		@mkdir( dirname( $private. '/data/theme/own/'. $key. '/'. $path ), 0755, true );
+		file_put_contents( $private. '/data/theme/own/'. $key. '/'. $path, $bytes );
+	}
+}
+
+/** The next request: the register is read anew and the modules start */
+function ftRestart( array &$appData ): void {
+
+	\Nino\Html::init( $appData );
+	\Nino\Features::registerAssets( $appData );
+	\Nino\Features::registerComponents( $appData );
+	\Nino\Features::registerParts( $appData );
+	\Nino\Modules::callModules( $appData, 'init' );
+}
+
+/** The files below a folder, path => bytes */
+function ftTreeOf( string $dir, string $below = '' ): array {
+
+	$found = [];
+
+	foreach( is_dir( $dir. $below ) === true ? (array) scandir( $dir. $below ) : [] as $name )
+		if( $name !== '.' && $name !== '..' )
+			is_dir( $dir. $below. '/'. $name ) === true ? $found += ftTreeOf( $dir, $below. '/'. $name ) : $found[$below. '/'. $name] = (string) file_get_contents( $dir. $below. '/'. $name );
+
+	ksort( $found );
+
+	return $found;
+}
+
+/** The text of a project in a language */
+function ftText( array &$appData, string $locale ): array {
+	return (array) \Nino\Filesystem::getFileContent( $appData, '/text/'. $locale. '.php', [] );
+}
+
+/** A request of a visitor to the page of this test, the whole way: the body */
+function ftVisit( string $sandbox, string $uri ): string {
+
+	$_SESSION = [];
+	$appData = [ './nino/uid' => $sandbox ];
+	\Nino\AppData::prepare( $appData );
+	$appData['./nino/filesystem/path']				= $sandbox;
+	$appData['./nino/filesystem/configpath']	= $sandbox. '/private';
+	$appData['./nino/filesystem/contentpath']	= $sandbox. '/private';
+	$appData['./nino/filesystem/publicpath']	= $sandbox. '/public';
+	$appData['./nino/test/sandbox']						= $sandbox;
+	\Nino\Filesystem::init( $appData );
+	\Nino\AppData::init( $appData );
+	$appData['/nino/dir'] = '';
+	\Nino\Locales::init( $appData );
+	\Nino\Csrf::init( $appData );
+	\Nino\Html::init( $appData );
+	\Nino\Auth::init( $appData );
+	\Nino\Features::registerAssets( $appData );
+	\Nino\Features::registerComponents( $appData );
+	\Nino\Modules::callModules( $appData, 'init' );
+	// The sandbox has no kernel module of its own: the shortcodes of the frame are the kernel's
+	\Nino\Modules\Template::init( $appData );
+	\Nino\Features::registerParts( $appData );
+	$appData['./nino/locales/current'] = 'de_DE';
+	\Nino\Runtime::setSessionValue( $appData, './nino/csrf/token', str_repeat( 'c', 64 ) );
+	$appData['./nino/jstext/nonce'] = str_repeat( 'a', 32 );
+	$request = \Nino\request( $appData, [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri, 'REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'example.com', 'HTTPS' => 'on' ] );
+
+
+	return (string) ( $request['/nino/http/response']['body'] ?? '' );
+}
+
+$appData = ninoSandbox( 'theme-frames' );
+$sandbox = ninoSandboxDir( $appData );
+$private = $sandbox. '/private';
+$templates = $private. '/templates';
+$mapFile = $private. '/data/theme/live/frames.php';
+
+ninoUser( $appData, 'dev@example.com' );
+
+foreach( [ 'basis', 'design', 'theme' ] as $key )
+	\Nino\Features::activate( $appData, $key );
+
+$appData['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] );
+ftRestart( $appData );
+
+// The routes of a page that draws the header and the footer, and of a page that draws the word none
+@mkdir( $templates, 0755, true );
+// The scaffold of a new site, which carries [[header]] and [[footer]] where the frames go
+foreach( [ 'html-header.tpl', 'html-footer.tpl' ] as $scaffold )
+	copy( $root. '/_admin/install/library/base/templates/'. $scaffold, $templates. '/'. $scaffold );
+
+\Nino\Filesystem::mutate( $appData, '/config.php', static function( array $content ): array {
+	$content['/nino/locales/native'] = 'de_DE';
+	$content['/nino/http/routes']['GET://ft'] = [ 'uri' => '/ft', 'body' => '[frame /templates/frame-header]<main>FT-PAGE</main>[frame /templates/frame-footer]' ];
+	$content['/nino/http/routes']['GET://ft-none'] = [ 'uri' => '/ft-none', 'body' => '[frame /templates/frame-header-none]<main>FT-NONE</main>[frame /templates/frame-footer]' ];
+	return $content;
+} );
+
+echo "\nA. The build, and what is foreign stays\n";
+
+// A project with a header of its own and a template of a word the build would take: nobody built them
+file_put_contents( $templates. '/frame-header.tpl', '<header>Meiner</header>' );
+file_put_contents( $templates. '/frame-header-ft-head-x.tpl', '<header>Von Hand X</header>' );
+
+$first = Theme::write( $appData, ftTheme( 'ft-one' ), Theme::stamp( $appData ) );
+$map = (array) @include $mapFile;
+check( 'the first write of a theme that names a header and a footer: the footer is built from block.tpl of the block, byte for byte, with no problem', $first['problem'] === null && (string) @file_get_contents( $templates. '/frame-footer.tpl' ) === ftFooter() );
+check( 'a frame-header.tpl that the project had stays as it is, no kernel backup is made without adoptFrames(), and the map says the standard of the header is not the build\'s', (string) file_get_contents( $templates. '/frame-header.tpl' ) === '<header>Meiner</header>'
+	&& ( $map['header']['standard']['own'] ?? null ) === false && in_array( 'frame-header.tpl', $map['files'] ?? [], true ) === false && \Nino\Modules\Theme\Frames::foreign( $appData, Theme::current( $appData )['files'] ) === [ 'header' ] );
+check( 'a frame-header-ft-head-x.tpl of the project stays as it is, and the form of the block that would have the word takes the next free one: -2', (string) file_get_contents( $templates. '/frame-header-ft-head-x.tpl' ) === '<header>Von Hand X</header>'
+	&& (string) @file_get_contents( $templates. '/frame-header-ft-head-x-2.tpl' ) === ftSlim() && ( $map['header']['words']['ft-head-x-2']['variant'] ?? '' ) === 'x' && in_array( 'frame-header-ft-head-x.tpl', $map['files'], true ) === false );
+check( 'every other form of the header block has its template, the hidden form too, from the source of the form - with no mark of block or variant - and the map names its block, its variant and whether it is hidden', (string) @file_get_contents( $templates. '/frame-header-ft-head.tpl' ) === ftHeader()
+	&& (string) @file_get_contents( $templates. '/frame-header-ft-head-slim.tpl' ) === ftSlim() && (string) @file_get_contents( $templates. '/frame-header-ft-head-secret.tpl' ) === ftSlim() && (string) @file_get_contents( $templates. '/frame-footer-ft-foot.tpl' ) === ftFooter()
+	&& ( $map['header']['words']['ft-head-secret'] ?? [] ) === [ 'block' => 'ft-head', 'variant' => 'secret', 'hidden' => true ] && ( $map['header']['words']['ft-head-slim'] ?? [] ) === [ 'block' => 'ft-head', 'variant' => 'slim', 'hidden' => false ]
+	&& ( $map['footer']['standard'] ?? [] ) === [ 'block' => 'ft-foot', 'variant' => '', 'own' => true ] && in_array( 'frame-header-ft-head-secret.tpl', $map['files'], true ) === true && in_array( 'frame-footer.tpl', $map['files'], true ) === true );
+check( 'the texts of the forms are written in both languages from the texts of the block, under the name of the template', ( ftText( $appData, 'de_DE' )['[[/template/frame-header-ft-head-slim/header/button]]'] ?? null ) === null
+	&& ( ftText( $appData, 'de_DE' )['[[/template/frame-header-ft-head/header/button]]'] ?? '' ) === 'Kontakt' && ( ftText( $appData, 'en_US' )['[[/template/frame-header-ft-head/header/button]]'] ?? '' ) === 'Kontakt EN' );
+$page = ftVisit( $sandbox, '/ft' );
+check( 'the page draws the header of the project and the footer of the theme', str_contains( $page, 'Meiner' ) === true && str_contains( $page, 'id="footer"' ) === true && str_contains( $page, 'FT-PAGE' ) === true );
+
+echo "\nB. The takeover\n";
+
+ftOwn( $private, 'ft-two', ftTheme( 'ft-two', 's', [ 'header' => 'ft-two-head', 'footer' => 'ft-foot' ], 'ft-two-head', 'Zwei' ) + array_filter( ftTheme( 'ft-one' ), static fn( string $path ): bool => str_starts_with( $path, 'blocks/ft-foot/' ), ARRAY_FILTER_USE_KEY ) );
+$backups = glob( $private. '/.backups/*' ) ?: [];
+$activated = Theme::activate( $appData, 'own', 'ft-two', Theme::stamp( $appData ) );
+$map = (array) @include $mapFile;
+check( 'the activation of a theme that names the header replaces the project\'s header with the one of the block, and says it made a backup of the kernel and that it took the header over', $activated['problem'] === null && $activated['adopted'] === [ 'header' ]
+	&& is_string( $activated['backup'] ) === true && $activated['backup'] !== '' && count( glob( $private. '/.backups/*' ) ?: [] ) === count( $backups ) + 1 && (string) file_get_contents( $templates. '/frame-header.tpl' ) === ftHeader()
+	&& ( $map['header']['standard']['own'] ?? null ) === true && in_array( 'frame-header.tpl', $map['files'], true ) === true );
+check( 'the foreign template of a word stays through the takeover', (string) file_get_contents( $templates. '/frame-header-ft-head-x.tpl' ) === '<header>Von Hand X</header>' );
+
+echo "\nC. Another theme, and the way back\n";
+
+check( 'the files of the header of the last theme are gone, with their texts, and those of the new header are there', is_file( $templates. '/frame-header-ft-head-slim.tpl' ) === false && is_file( $templates. '/frame-header-ft-head-secret.tpl' ) === false
+	&& is_file( $templates. '/frame-header-ft-two-head-slim.tpl' ) === true && ( ftText( $appData, 'de_DE' )['[[/template/frame-header-ft-head/header/button]]'] ?? null ) === null && ( ftText( $appData, 'de_DE' )['[[/template/frame-header/header/button]]'] ?? '' ) === 'Zwei' );
+check( 'and the foreign file stays', (string) file_get_contents( $templates. '/frame-header-ft-head-x.tpl' ) === '<header>Von Hand X</header>' );
+$restored = Theme::restore( $appData, $activated['state'], Theme::stamp( $appData ) );
+$map = (array) @include $mapFile;
+check( 'a state put back gives back the header the project had when it was saved - its own, which the activation took over - and the forms of the old theme, and no file of the other is left; the header is not the build\'s', $restored['problem'] === null && $restored['adopted'] === [] && (string) file_get_contents( $templates. '/frame-header.tpl' ) === '<header>Meiner</header>'
+	&& in_array( 'frame-header.tpl', $map['files'], true ) === false && is_file( $templates. '/frame-header-ft-head-slim.tpl' ) === true && is_file( $templates. '/frame-header-ft-two-head-slim.tpl' ) === false );
+
+echo "\nD. A form changes, a text of the panel stays\n";
+
+// The way back left the header with the project: the sections that follow work on a header the build owns, so it is made the build's here (no backup: the backups of the kernel are few)
+\Nino\Modules\Theme\Frames::adopt( $appData, [ 'header' ] );
+Theme::build( $appData, true );
+
+\Nino\Filesystem::mutate( $appData, '/text/de_DE.php', static function( array $content ): array {
+	$content['[[/template/frame-header/header/button]]'] = 'Von Hand';
+	return $content;
+} );
+$built = Theme::build( $appData, true );
+check( 'a build with no change of a form leaves the templates and the text of the panel as they are', $built['problem'] === null && ftText( $appData, 'de_DE' )['[[/template/frame-header/header/button]]'] === 'Von Hand' && (string) file_get_contents( $templates. '/frame-header.tpl' ) === ftHeader() );
+// A language that is added in the panel of the languages: the build that follows writes the texts of the new language and leaves those a person changed in the others
+[ $langStatus ] = ninoCall( $appData, [ \Nino\Modules\Language\Admin::class, 'apiAddLocale' ], [ 'locale' => 'it_IT' ] );
+$built = Theme::build( $appData, true );
+check( 'a language added in the panel of the languages: the next build keeps the text a person changed in the panel of the texts, in every language that was there, and writes the texts of the form into the new one', $langStatus === 200 && $built['problem'] === null
+	&& ftText( $appData, 'de_DE' )['[[/template/frame-header/header/button]]'] === 'Von Hand' && ( ftText( $appData, 'it_IT' )['[[/template/frame-header/header/button]]'] ?? null ) === 'Kontakt' );
+$put = Theme::write( $appData, ftTheme( 'ft-one', 'xl' ), Theme::stamp( $appData ) );
+check( 'a form saved with another source changes its template and the templates of its word', $put['problem'] === null && (string) file_get_contents( $templates. '/frame-header.tpl' ) === ftHeader( 'xl' ) && (string) file_get_contents( $templates. '/frame-header-ft-head.tpl' ) === ftHeader( 'xl' )
+	&& ftText( $appData, 'de_DE' )['[[/template/frame-header/header/button]]'] === 'Von Hand' );
+$page = ftVisit( $sandbox, '/ft' );
+check( 'the page a request draws after the change shows the new header (the sandbox has no page cache: this checks the drawn page, not the dropping of a cache)', str_contains( $page, 'sticky' ) === true || preg_match( '/id="header"[^>]*sticky|header--sticky|sticky/', $page ) === 1 );
+$put = Theme::write( $appData, ftTheme( 'ft-one', 'xl', [ 'header' => 'ft-head', 'footer' => 'ft-foot' ], 'ft-head', 'Anders' ), Theme::stamp( $appData ) );
+check( 'a text of the block that changes is written to the project', $put['problem'] === null && ftText( $appData, 'de_DE' )['[[/template/frame-header/header/button]]'] === 'Anders' );
+
+echo "\nE. The page that chooses none\n";
+
+$none = ftVisit( $sandbox, '/ft-none' );
+check( 'a page with the frame none draws no header, whatever the theme has', str_contains( $none, 'FT-NONE' ) === true && str_contains( $none, 'id="header"' ) === false );
+
+echo "\nF. A block that is not there\n";
+
+$hadText = ftText( $appData, 'de_DE' )['[[/template/frame-header/header/button]]'] ?? null;
+$put = Theme::write( $appData, [ 'theme.json' => $json( [ 'key' => 'ft-one', 'version' => '1.0.0', 'name' => $words( 'Probe', 'Probe' ), 'description' => $words( 'Zum Prüfen.', 'To test.' ), 'license' => 'MIT', 'frames' => [ 'header' => 'ft-ghost', 'footer' => 'ft-foot' ] ] ) ] + ftTheme( 'ft-one' ), Theme::stamp( $appData ) );
+$report = Theme::report( $appData );
+check( 'a header the theme names and does not have: the file of the build is empty, and the report says which block is missing', $put['problem'] === null && (string) file_get_contents( $templates. '/frame-header.tpl' ) === '' && ( $report['frames']['missing'] ?? [] ) !== [] );
+check( 'and the words of that frame go with it: the text the block had written under frame-header is gone from both languages, where it was there before', $hadText === 'Anders' && ( ftText( $appData, 'de_DE' )['[[/template/frame-header/header/button]]'] ?? null ) === null
+	&& ( ftText( $appData, 'en_US' )['[[/template/frame-header/header/button]]'] ?? null ) === null );
+
+$put = Theme::write( $appData, [ 'theme.json' => $json( [ 'key' => 'ft-one', 'version' => '1.0.0', 'name' => $words( 'Probe', 'Probe' ), 'description' => $words( 'Zum Prüfen.', 'To test.' ), 'license' => 'MIT', 'frames' => [ 'header' => 'ft-head' ] ] ) ] + ftTheme( 'ft-one' ), Theme::stamp( $appData ) );
+$map = (array) @include $mapFile;
+check( 'a theme that names no footer takes the standard footer of the build away with its texts, and keeps the template of every form: the header stays', $put['problem'] === null && is_file( $templates. '/frame-footer.tpl' ) === false && is_file( $templates. '/frame-footer-ft-foot.tpl' ) === true
+	&& is_file( $templates. '/frame-header.tpl' ) === true && $map['footer']['standard'] === null && isset( $map['footer']['words']['ft-foot'] ) === true && in_array( 'frame-footer.tpl', $map['files'], true ) === false && ( ftText( $appData, 'de_DE' )['[[/template/frame-footer/footer/legal]]'] ?? null ) === null );
+
+echo "\nG. The hook of the frames and the words that are unmet\n";
+
+Theme::write( $appData, ftTheme( 'ft-one' ), Theme::stamp( $appData ) );
+$ask = [];
+$answer = \Nino\Callbacks::doCallbacks( $appData, Theme::FRAMES, $ask );
+$answer = is_array( $answer ) === true ? $answer : [];
+$forms = array_column( (array) ( $answer['header']['forms'] ?? [] ), null, 'word' );
+check( 'the hook answers the standard frame and the forms of each side, with "block - form" per language, and tells the hidden ones', ( $answer['header']['standard']['block'] ?? '' ) === 'ft-head' && ( $forms['ft-head-slim']['label']['de_DE'] ?? '' ) === 'Kopf · Schlank'
+	&& ( $forms['ft-head-slim']['label']['en_US'] ?? '' ) === 'Head · Slim' && ( $forms['ft-head-secret']['hidden'] ?? null ) === true && ( $answer['footer']['standard']['label']['de_DE'] ?? '' ) === 'Fuß' );
+$wordsOn = false;
+\Nino\Callbacks::registerCallback( $appData, Theme::USES, static function( array &$appData, mixed &$answer = null ) use ( &$wordsOn ): array {
+	return $wordsOn === false ? ( is_array( $answer ) === true ? $answer : [] ) : [ 'blocks' => [], 'looks' => [], 'words' => [ 'header' => [ 'ft-head-slim' => 2, 'nobody' => 3, 'none' => 1 ], 'footer' => [ 'default' => 1 ] ] ];
+} );
+ftOwn( $private, 'ft-one', ftTheme( 'ft-one' ) );
+$wordsOn = true;
+$kept = Theme::activate( $appData, 'own', 'ft-one', Theme::stamp( $appData ) );
+check( 'a word of a page that the build has no frame for is a row of unmet: the side, the word and the pages - the words that exist, none and default are no row', $kept['problem'] === null && ( $kept['unmet']['words'] ?? [] ) === [ [ 'side' => 'header', 'word' => 'nobody', 'pages' => 3 ] ] );
+$told = \Nino\Modules\Theme\Admin::activated( $appData, $kept );
+check( 'the panel says the unmet word and the number of them, and where nothing was taken over it has no frames in its answer', ( $told['unmet']['words'] ?? [] ) === [ [ 'side' => 'header', 'word' => 'nobody', 'pages' => 3 ] ] && ( $told['more']['words'] ?? 0 ) === 1 && array_key_exists( 'frames', $told ) === false );
+$told = \Nino\Modules\Theme\Admin::activated( $appData, [ 'adopted' => [ 'header' ], 'backup' => '2026-12-01-101500-manual' ] + $kept );
+check( 'a takeover is in the answer with its backup', ( $told['frames'] ?? [] ) === [ 'adopted' => [ 'header' ], 'backup' => '2026-12-01-101500-manual' ] );
+$wordsOn = false;
+$kept = Theme::activate( $appData, 'own', 'ft-one', Theme::stamp( $appData ) );
+check( 'where nobody names a word the answer has no words', array_key_exists( 'words', $kept['unmet'] ) === false );
+
+echo "\nH. The standard form, the words and what is left out\n";
+
+// The standard frame is the standard form of the block, not block.tpl
+$standardForm = ftTheme( 'ft-one' );
+$standardForm['blocks/ft-head/block.json'] = $json( [ 'name' => $words( 'Kopf', 'Head' ), 'description' => $words( 'Ein Kopf.', 'A head.' ), 'category' => 'header', 'rank' => 10, 'images' => [], 'standard' => 'slim', 'label' => $words( 'Voll', 'Full' ),
+	'variants' => [ 'slim' => [ 'label' => $words( 'Schlank', 'Slim' ) ], 'secret' => [ 'label' => $words( 'Geheim', 'Secret' ), 'hidden' => true ], 'x' => [ 'label' => $words( 'X', 'X' ) ] ] ] );
+$put = Theme::write( $appData, $standardForm, Theme::stamp( $appData ) );
+check( 'the standard frame is the standard form of the block that block.json names, not block.tpl', $put['problem'] === null && (string) file_get_contents( $templates. '/frame-header.tpl' ) === ftSlim() && (string) file_get_contents( $templates. '/frame-header-ft-head.tpl' ) === ftHeader() );
+
+// The word of a form stays through the builds, also when the file that made it dodge is gone
+unlink( $templates. '/frame-header-ft-head-x.tpl' );
+Theme::build( $appData, true );
+$map = (array) @include $mapFile;
+check( 'the word of a form stays through the builds: the form that took -2 keeps it when the file it gave way to is gone', isset( $map['header']['words']['ft-head-x-2'] ) === true && is_file( $templates. '/frame-header-ft-head-x-2.tpl' ) === true && isset( $map['header']['words']['ft-head-x'] ) === false );
+
+// A word is cut to forty characters, and a reserved word is not given
+$long = str_repeat( 'a', 30 ). '-block';
+$odd = ftTheme( 'ft-one' );
+
+foreach( [ 'none', 'default', $long ] as $key )
+	$odd += [
+		'blocks/'. $key. '/block.json'	=> $json( [ 'name' => $words( 'Kopf', 'Head' ), 'description' => $words( 'Ein Kopf.', 'A head.' ), 'category' => 'header', 'rank' => 20, 'images' => [], 'label' => $words( 'Voll', 'Full' ), 'variants' => [ 'slim' => [ 'label' => $words( 'Schlank', 'Slim' ) ] ] ] ),
+		'blocks/'. $key. '/block.tpl'		=> ftHeader(),
+		'blocks/'. $key. '/variants/slim.tpl'	=> ftSlim(),
+		'blocks/'. $key. '/text/de_DE.json'	=> $json( [ 'button' => 'K', 'link' => 'page:/' ] ),
+		'blocks/'. $key. '/text/en_US.json'	=> $json( [ 'button' => 'K', 'link' => 'page:/' ] ),
+	];
+
+$put = Theme::write( $appData, $odd, Theme::stamp( $appData ) );
+$map = (array) @include $mapFile;
+$known = array_keys( $map['header']['words'] ?? [] );
+check( 'a reserved word is never the word of a form: the blocks none and default get none-2 and default-2, and no word is longer than forty characters', $put['problem'] === null && in_array( 'none', $known, true ) === false && in_array( 'default', $known, true ) === false
+	&& in_array( 'none-2', $known, true ) === true && in_array( 'default-2', $known, true ) === true && array_filter( $known, static fn( string $word ): bool => strlen( $word ) > 40 ) === [] && count( array_filter( $known, static fn( string $word ): bool => str_starts_with( $word, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-block' ) ) ) === 2 && count( array_filter( $known, static fn( string $word ): bool => strlen( $word ) === 40 ) ) === 1 );
+
+// A block with a picture is not built, and the report says it
+$picture = ftTheme( 'ft-one' );
+$picture['blocks/ft-pic/block.json'] = $json( [ 'name' => $words( 'Bild', 'Pic' ), 'description' => $words( 'Mit Bild.', 'With a picture.' ), 'category' => 'header', 'rank' => 30,
+	'images' => [ 'background' => [ 'placeholder' => '/nino/placeholder/landscape', 'width' => 1920, 'height' => 1080, 'label' => $words( 'Bild', 'Picture' ) ] ] ] );
+$picture['blocks/ft-pic/text/de_DE.json'] = '[]'. "\n";
+$picture['blocks/ft-pic/text/en_US.json'] = '[]'. "\n";
+$picture['blocks/ft-pic/block.tpl'] = "[header-wrap id=\"header\" image=\"~background\"]\n\t[header-logo]\n[/header-wrap]\n";
+$put = Theme::write( $appData, $picture, Theme::stamp( $appData ) );
+$report = Theme::report( $appData );
+check( 'a block with a picture is not built into a template and the report names it', $put['problem'] === null && glob( $templates. '/frame-header-ft-pic*.tpl' ) === [] && in_array( 'ft-pic', $report['frames']['images'] ?? [], true ) === true );
+
+// A language of the project the block has no texts in has the texts of the native language
+$put = Theme::write( $appData, ftTheme( 'ft-one' ), Theme::stamp( $appData ) );
+check( 'a language the block has no texts in has the texts of the native language: the language added above reads Kontakt, not the English text', $put['problem'] === null && ( ftText( $appData, 'it_IT' )['[[/template/frame-header-ft-head/header/button]]'] ?? '' ) === 'Kontakt' );
+
+// The map is part of what a build must have written
+Theme::write( $appData, ftTheme( 'ft-one' ), Theme::stamp( $appData ) );
+$complete = Compiler::complete( $appData );
+unlink( $mapFile );
+$without = Compiler::complete( $appData );
+Theme::build( $appData );
+check( 'a build that lacks the map is not complete, and the next build writes it', $complete === true && $without === false && is_file( $mapFile ) === true && Compiler::complete( $appData ) === true );
+
+// A word the project has a template for is not unmet
+file_put_contents( $templates. '/frame-header-mine.tpl', '<header>Mein Kopf</header>' );
+$mineOn = false;
+\Nino\Callbacks::registerCallback( $appData, Theme::USES, static function( array &$appData, mixed &$answer = null ) use ( &$mineOn ): array {
+	return $mineOn === false ? ( is_array( $answer ) === true ? $answer : [] ) : [ 'blocks' => [], 'looks' => [], 'words' => [ 'header' => [ 'mine' => 1, 'ghost' => 2 ] ] ];
+} );
+$mineOn = true;
+$kept = Theme::activate( $appData, 'own', 'ft-one', Theme::stamp( $appData ) );
+$mineOn = false;
+check( 'a word that has a template of the project is no unmet word, one that has none is', ( $kept['unmet']['words'] ?? [] ) === [ [ 'side' => 'header', 'word' => 'ghost', 'pages' => 2 ] ] );
+
+echo "\nI. The takeover by a restore, and the maintenance mode\n";
+
+// A state to put back, and a header of the project that no build wrote
+$two = Theme::activate( $appData, 'own', 'ft-two', Theme::stamp( $appData ) );
+$noHeader = Theme::write( $appData, [ 'theme.json' => $json( [ 'key' => 'ft-two', 'version' => '1.0.0', 'name' => $words( 'Probe', 'Probe' ), 'description' => $words( 'Zum Prüfen.', 'To test.' ), 'license' => 'MIT', 'frames' => [ 'footer' => 'ft-foot' ] ] ) ] + ftTheme( 'ft-two', 's', [ 'footer' => 'ft-foot' ], 'ft-two-head', 'Zwei' ), Theme::stamp( $appData ) );
+file_put_contents( $templates. '/frame-header.tpl', '<header>Wieder meiner</header>' );
+$backups = count( glob( $private. '/.backups/*' ) ?: [] );
+$back = Theme::restore( $appData, $two['state'], Theme::stamp( $appData ) );
+check( 'putting a state back that names the header replaces the header of the project, with a backup of the kernel first', $back['problem'] === null && $back['adopted'] === [ 'header' ] && is_string( $back['backup'] ) === true && $back['backup'] !== ''
+	&& count( glob( $private. '/.backups/*' ) ?: [] ) === $backups + 1 && (string) file_get_contents( $templates. '/frame-header.tpl' ) !== '<header>Wieder meiner</header>' );
+
+// In the maintenance mode no backup of the kernel can be made: nothing is changed
+Theme::write( $appData, $noHeader['problem'] === null ? [ 'theme.json' => $json( [ 'key' => 'ft-two', 'version' => '1.0.0', 'name' => $words( 'Probe', 'Probe' ), 'description' => $words( 'Zum Prüfen.', 'To test.' ), 'license' => 'MIT', 'frames' => [ 'footer' => 'ft-foot' ] ] ) ] + ftTheme( 'ft-two', 's', [ 'footer' => 'ft-foot' ], 'ft-two-head', 'Zwei' ) : [], Theme::stamp( $appData ) );
+file_put_contents( $templates. '/frame-header.tpl', '<header>Meiner im Wartungsmodus</header>' );
+$appData['/nino/maintenance/status'] = true;
+$backups = count( glob( $private. '/.backups/*' ) ?: [] );
+$treeBefore = ftTreeOf( $private. '/data/theme/current' );
+$refused = Theme::activate( $appData, 'own', 'ft-one', Theme::stamp( $appData ) );
+check( 'in the maintenance mode the takeover is refused with frames_mode: no backup, the header of the project and the working theme are as they were', ( $refused['problem']['code'] ?? '' ) === 'frames_mode' && count( glob( $private. '/.backups/*' ) ?: [] ) === $backups
+	&& (string) file_get_contents( $templates. '/frame-header.tpl' ) === '<header>Meiner im Wartungsmodus</header>' && ftTreeOf( $private. '/data/theme/current' ) === $treeBefore );
+unset( $appData['/nino/maintenance/status'] );
+
+echo "\nJ. The way back brings the header of the project\n";
+
+// The project has a header of its own (the working theme names none): an activation that names the header takes it over, and the state it made holds the file
+$own = '<header>Eigener Kopf</header>';
+file_put_contents( $templates. '/frame-header.tpl', $own );
+$map = (array) @include $mapFile;
+$owned = in_array( 'frame-header.tpl', $map['files'] ?? [], true );
+$took = Theme::activate( $appData, 'own', 'ft-one', Theme::stamp( $appData ) );
+$map = (array) @include $mapFile;
+$held = $took['state'] !== '' ? Theme\States::frames( $appData, $took['state'] ) : [];
+check( 'a state made by an activation that takes the header over holds the template of the project byte for byte, in a folder of its own, and the theme of the state names no header', $owned === false && $took['problem'] === null && $took['adopted'] === [ 'header' ] && $held === [ 'header' => $own ]
+	&& (string) @file_get_contents( Theme\States::path( $appData, $took['state'] ). '/frames/frame-header.tpl' ) === $own && (string) file_get_contents( $templates. '/frame-header.tpl' ) !== $own && in_array( 'frame-header.tpl', $map['files'], true ) === true );
+$back = Theme::restore( $appData, $took['state'], Theme::stamp( $appData ) );
+$map = (array) @include $mapFile;
+$page = ftVisit( $sandbox, '/ft' );
+check( 'the way back brings the header of the project: the file is there byte for byte, the build does not own it, nothing was taken over and no backup was made', $back['problem'] === null && $back['adopted'] === [] && $back['backup'] === '' && (string) @file_get_contents( $templates. '/frame-header.tpl' ) === $own
+	&& in_array( 'frame-header.tpl', $map['files'], true ) === false && ( $map['header']['standard'] ?? null ) === null );
+check( 'and the page shows the header of the project', str_contains( $page, 'Eigener Kopf' ) === true && str_contains( $page, 'FT-PAGE' ) === true );
+
+// A state that holds no such folder is put back as the theme of the state says: its theme names no header, so the file of the build goes
+$second = Theme::activate( $appData, 'own', 'ft-one', Theme::stamp( $appData ) );
+ftRemove( Theme\States::path( $appData, $second['state'] ). '/frames' );
+$old = Theme::restore( $appData, $second['state'], Theme::stamp( $appData ) );
+check( 'a state with no folder of frames is put back as the theme of the state says: the file of the build goes with the theme that names no header, and nothing is laid', $second['adopted'] === [ 'header' ] && $old['problem'] === null && is_file( $templates. '/frame-header.tpl' ) === false );
+
+ninoDone( $appData );

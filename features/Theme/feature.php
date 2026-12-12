@@ -27,6 +27,14 @@ return [
 				'en_US' => 'What the last build did: when and for which stamp, the file that isn\'t a theme, parts that are inactive or were skipped, values that were left out and a stylesheet that was changed by hand.',
 				'de_DE' => 'Was der letzte Build ergeben hat: wann, für welchen Stempel, die Datei, die kein Theme ist, inaktive oder übersprungene Teile, ausgelassene Werte und ein von Hand geändertes Stylesheet.',
 			],
+			'private/data/theme/live/frames.php' => [
+				'en_US' => 'The map of the headers and footers the last build wrote: the standard of each side, each word with its block and form, and the template files the build owns.',
+				'de_DE' => 'Die Karte der Kopf- und Fußbereiche des letzten Builds: Standardform jeder Seite, jedes Wort mit Block und Form und die Vorlagen, die der Build besitzt; der Hook der Frames antwortet daraus.',
+			],
+			'private/templates/frame-<header|footer>[-<word>].tpl' => [
+				'en_US' => 'The header and the footer of the website, built from the blocks of the working theme: the standard form and every form of every block of the category; a file you wrote yourself is never overwritten.',
+				'de_DE' => 'Kopf- und Fußbereich der Website, aus den Blocks des Arbeits-Themes gebaut: jede Form jedes Blocks der Kategorie; eine Datei, die Du selbst geschrieben hast, bleibt unberührt.',
+			],
 			'private/data/theme/own/<key>/' => [
 				'en_US' => 'One of your themes, saved beside the working theme in the same form; it can become the working theme.',
 				'de_DE' => 'Ein eigenes Theme, neben dem Arbeits-Theme in derselben Form gespeichert; es kann zum Arbeits-Theme werden.',

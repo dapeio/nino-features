@@ -1,0 +1,13 @@
+{
+    "name": {
+        "de_DE": "Kopfbereich",
+        "en_US": "Header"
+    },
+    "description": {
+        "de_DE": "Logo, Hauptmenü und ein Button, wie das Theme Nino den Kopfbereich der Website zeichnet.",
+        "en_US": "A logo, the main menu and a button, as the theme Nino draws the header of the website."
+    },
+    "category": "header",
+    "rank": 10,
+    "images": []
+}

@@ -1,7 +1,5 @@
 <?php return [
 
-	'[[/template/frame-header/header/button]]' => 'Contact us',
-
 	'[[/template/page-home/hero/title]]' => 'Welcome.',
 	'[[/template/page-home/hero/subtitle]]' => 'This is your first impression.',
 	'[[/template/page-home/start/title]]' => 'What you find here',
