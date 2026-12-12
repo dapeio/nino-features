@@ -9,7 +9,7 @@
  *											stylesheet of the working theme, from the pool of the project (its own looks and the ones the feature delivers) - there is no choice of a source, and the choice over the tiles is the component.
  *
  *											One request (theme-lab/pool-list, theme-lab/lookpool-list) reads every row; it is made when the window is opened and the list is older than half a minute. The directory (Nino.adminUi.directory with views)
- *											has two shapes of tiles - three to a row with a bar under the picture, four to a row with the bar over it - and the table; over them stand the choice of the category, the search and, in the
+ *											has two shapes of tiles - three and four to a row, both with the bar under the picture - and the table; over them stand the choice of the category, the search and, in the
  *											block pool, the choice of the source, and the choice of the shape (the block pool starts with three to a row, the look pool with four). A block is a block of its source and its key: the same key in the pool and in two themes are three
  *											blocks, and each says its source and its key. A tile of the block pool is a form of a block - block.tpl and each variant - so that a block with seven forms has seven tiles, each in its own style, and the table
  *											has one row for the block with how many forms it has. A tile of the look pool is a look of a component, and so is a row of its table. What the hand chose - the shape, the source, the category, the search - is kept when the window is closed and is there when it is opened.
@@ -630,23 +630,21 @@
 		};
 
 		/**
-		 *	One tile of the directory: the picture, and the bar with the name of the form or of the look, the line under it (K.about) and the buttons. Of the shape 3 the bar is under the picture, of the shape 4 over it
+		 *	One tile of the directory: the picture, and the bar with the name of the form or of the look, the line under it (K.about) and the buttons. The bar is under the picture in every shape: a bar over the foot of the picture hides the foot of a footer, and in a narrow tile it leaves no room for the title
 		 *
 		 *	@param		{Object}		row
 		 *	@param		{Element}		item					The li the directory gave
-		 *	@param		{string}		shape
 		 *
 		 *	@return		{void}
 		 */
-		const tileOf = function( row, item, shape ) {
+		const tileOf = function( row, item ) {
 
-			const over = shape === '4';
 			const picture = el( 'div', 'nino-admin-tiles-picture theme-lab-pool-picture' );
 			const bar = el( 'div', 'theme-lab-pool-bar' );
 			const text = el( 'span', 'theme-lab-pool-text' );
 			const title = el( 'strong', 'theme-lab-pool-title', row.title );
 
-			item.classList.add( 'theme-lab-pool-tile', over === true ? 'theme-lab-pool-tile--over' : 'theme-lab-pool-tile--under' );
+			item.classList.add( 'theme-lab-pool-tile' );
 			item.dataset.poolRow = row.id;
 			title.title = row.title;
 			text.appendChild( title );
@@ -668,6 +666,10 @@
 			if( badge !== '' )
 				bar.appendChild( el( 'span', 'nino-admin-badge theme-lab-pool-badge', badge ) );
 
+			// A form that is left out of the choice of a page is listed all the same, and says so
+			if( row.formHidden === true )
+				bar.appendChild( el( 'span', 'nino-admin-badge theme-lab-pool-badge theme-lab-pool-hidden', word( 'pool/form/hidden' ) ) );
+
 			const buttons = el( 'span', 'theme-lab-pool-buttons' );
 
 			if( K.takeable( row ) === true )
@@ -687,13 +689,8 @@
 			if( buttons.firstChild !== null )
 				bar.appendChild( buttons );
 
-			if( over === true )
-				picture.appendChild( bar );
-
 			item.appendChild( picture );
-
-			if( over === false )
-				item.appendChild( bar );
+			item.appendChild( bar );
 
 			watch( picture, row );
 		};
@@ -1147,6 +1144,7 @@
 						id					: common.formIds[at],
 						formKey			: String( form.key ),
 						formLabel		: String( form.label ),
+						formHidden	: form.hidden === true,
 						title				: forms.length > 1 ? word( 'pool/tile/title', name, label ) : name,
 						searchText	: block.key+ ' '+ common.names+ ' '+ common.sourceName+ ' '+ String( form.label ),
 					}, common ) );

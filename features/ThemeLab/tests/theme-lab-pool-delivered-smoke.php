@@ -117,6 +117,28 @@ foreach( $names as $name ) {
 $origins = array_values( array_unique( array_column( \Nino\Blocks::all( $appData ), 'origin' ) ) );
 $places = array_merge( [ 'project', 'theme' ], array_keys( array_filter( \Nino\Features::all( $appData ), static fn( array $feature ): bool => is_dir( $feature['dir']. '/blocks' ) === true ) ) );
 
+// What block.json says of the standard form and of the hidden forms is what the list says of each form of a delivered block: a block that says nothing has block.tpl as its standard form and no hidden form
+$told = [];
+
+foreach( $names as $name ) {
+
+	$json = (array) json_decode( (string) ( dlvFilesOf( $pool. '/'. $name )['block.json'] ?? '' ), true );
+	$expect = [ '' => [ 'standard' => (string) ( $json['standard'] ?? '' ) === '', 'hidden' => ( $json['hidden'] ?? false ) === true ] ];
+
+	foreach( (array) ( $json['variants'] ?? [] ) as $variant => $entry )
+		$expect[(string) $variant] = [ 'standard' => (string) ( $json['standard'] ?? '' ) === (string) $variant, 'hidden' => ( $entry['hidden'] ?? false ) === true ];
+
+	$forms = array_column( (array) ( $rows[$name]['forms'] ?? [] ), null, 'key' );
+
+	if( array_keys( $forms ) !== array_keys( $expect ) || array_filter( $forms, static fn( array $form ): bool => array_diff_key( $form, [ 'key' => 1, 'label' => 1, 'standard' => 1, 'hidden' => 1 ] ) !== [] || array_keys( $form ) !== [ 'key', 'label', 'standard', 'hidden' ] ) !== [] )
+		$told[$name] = 'forms';
+	else
+		foreach( $expect as $key => $flags )
+			if( $forms[$key]['standard'] !== $flags['standard'] || $forms[$key]['hidden'] !== $flags['hidden'] )
+				$told[$name] = $key;
+}
+
+check( 'the list says of each form of a delivered block whether it is the standard form and whether it is hidden, as its block.json does'. ( $told !== [] ? ': '. json_encode( $told ) : '' ), $names !== [] && $told === [] && ( $rows['classic-header']['forms'][0]['standard'] ?? null ) === true );
 check( 'every block the feature delivers - '. count( $names ). ' - is a block to the kernel'. ( $invalid !== [] ? ': '. json_encode( $invalid ) : '' ), $status === 200 && $invalid === [] );
 check( 'the list of the pool has each of them, as the feature\'s and with no reason, and no other block of the pool is listed', $unlisted === [] && array_diff( array_keys( array_filter( $rows, static fn( array $row ): bool => $row['own'] === false ) ), $names ) === [] );
 check( 'none of them is a block of the register of the project: it reads no place that is not the project, the working theme or a feature with a folder of blocks, and the folder pool/ is none', array_diff( $origins, $places ) === [] && in_array( 'theme-lab', $origins, true ) === false );

@@ -423,36 +423,57 @@ namespace Nino\Modules\ThemeLab {
 				'category'	=> Take::shown( $category, 20 ),
 				'side'			=> is_array( $read ) === true && in_array( $read['side'] ?? '', [ 'page', 'header', 'footer' ], true ) === true ? (string) $read['side'] : ( in_array( $category, [ 'header', 'footer' ], true ) === true ? $category : 'page' ),
 				'variants'	=> is_array( $json['variants'] ?? null ) === true ? count( $json['variants'] ) : 0,
-				'forms'			=> self::_forms( $key, $names, is_array( $read ) === true && $why === '' ? $read['form'] : null, is_array( $read ) === true ? array_map( static fn( array $one ): mixed => $one['label'] ?? '', (array) $read['variants'] ) : [], $locale ),
+				'forms'			=> self::_forms( $key, $names, is_array( $read ) === true && $why === '' ? $read['form'] : null, is_array( $read ) === true ? array_map( static fn( array $one ): mixed => $one['label'] ?? '', (array) $read['variants'] ) : [], $locale, is_array( $read ) === true && $why === '' ? (string) $read['standard'] : '', is_array( $read ) === true && $why === '' ? self::_hidden( $read ) : [] ),
 				'reason'		=> Take::shown( $why, 300 ),
 			];
 		}
 
 		/**
-		 *	The forms of a block - block.tpl and each variant, in the order of block.json - as the lab lists them: the key of the form ('' for block.tpl) and its label in a language. A form with no label in
-		 *	the language or in English is labelled by its key, block.tpl by the name of the block. A block the kernel refuses has the one form block.tpl
+		 *	The forms of a block - block.tpl and each variant, in the order of block.json - as the lab lists them: the key of the form ('' for block.tpl), its label in a language, whether it is the standard
+		 *	form and whether it is hidden (left out of the choice of a page; the pool lists it all the same). A form with no label in the language or in English is labelled by its key, block.tpl by the
+		 *	name of the block. A block the kernel refuses has the one form block.tpl
 		 *
 		 *	@param		string		$key					The key of the block
 		 *	@param		array			$names				The names of the block, locale => text
 		 *	@param		array|null	$form					The label of block.tpl, locale => text ([] where it has none); null for a block that is refused
 		 *	@param		array			$labels				The labels of the variants, name => the label as the source writes it (a text or locale => text)
 		 *	@param		string		$locale
+		 *	@param		string		$standard			The key of the standard form, '' for block.tpl
+		 *	@param		array			$hidden				The keys of the hidden forms
 		 *
-		 *	@return 	array											[ [ 'key', 'label' ], ... ]
+		 *	@return 	array											[ [ 'key', 'label', 'standard' => bool, 'hidden' => bool ], ... ]
 		 */
-		private static function _forms( string $key, array $names, ?array $form, array $labels, string $locale ): array {
+		private static function _forms( string $key, array $names, ?array $form, array $labels, string $locale, string $standard = '', array $hidden = [] ): array {
 
 			$label = Take::words( $form ?? [], $locale );
 			$label = $label === '' ? Take::words( $names, $locale ) : $label;
-			$forms = [ [ 'key' => '', 'label' => $label === '' ? $key : $label ] ];
+			$forms = [ [ 'key' => '', 'label' => $label === '' ? $key : $label, 'standard' => $standard === '', 'hidden' => in_array( '', $hidden, true ) ] ];
 
 			foreach( $form === null ? [] : $labels as $variant => $text ) {
 
 				$label = Take::words( $text, $locale );
-				$forms[] = [ 'key' => (string) $variant, 'label' => $label === '' ? (string) $variant : $label ];
+				$forms[] = [ 'key' => (string) $variant, 'label' => $label === '' ? (string) $variant : $label, 'standard' => $standard === (string) $variant, 'hidden' => in_array( (string) $variant, $hidden, true ) ];
 			}
 
 			return $forms;
+		}
+
+		/**
+		 *	The keys of the forms of a block that the kernel reads as hidden: '' for block.tpl and the name of each variant
+		 *
+		 *	@param		array			$read					What \Nino\Blocks::validate() answered
+		 *
+		 *	@return 	array
+		 */
+		private static function _hidden( array $read ): array {
+
+			$hidden = ( $read['hidden'] ?? false ) === true ? [ '' ] : [];
+
+			foreach( (array) ( $read['variants'] ?? [] ) as $name => $one )
+				if( ( $one['hidden'] ?? false ) === true )
+					$hidden[] = (string) $name;
+
+			return $hidden;
 		}
 
 		/**
@@ -707,7 +728,7 @@ namespace Nino\Modules\ThemeLab {
 						'category'	=> Take::shown( $block['category'], 20 ),
 						'side'			=> $block['side'],
 						'variants'	=> count( $block['variants'] ),
-						'forms'			=> self::_forms( $block['key'], $names, $block['reason'] === '' ? $block['form'] : null, $block['variants'], $locale ),
+						'forms'			=> self::_forms( $block['key'], $names, $block['reason'] === '' ? $block['form'] : null, $block['variants'], $locale, (string) $block['standard'], (array) $block['hidden'] ),
 						'reason'		=> Take::shown( $block['reason'], 300 ),
 					];
 				}, $read['blocks'] ), $read['more'], $read['problem'] !== null );

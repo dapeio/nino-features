@@ -162,6 +162,13 @@ $own = $dir. '/private/data/theme-lab/pool';
 $delivered = $features. '/ThemeLab/pool';
 $version = (string) \Nino\Features::get( $appData, 'theme-lab' )['version'];
 $heroFull = ownFilesOf( $features. '/Basis/blocks/hero-full' );
+
+// A block with a standard form and hidden forms: image-compact is the standard, block.tpl and plain are left out of the choice of a page. Every file that is compared with $heroFull below carries them
+$heroJson = (array) json_decode( $heroFull['block.json'], true );
+$heroJson['standard'] = 'image-compact';
+$heroJson['hidden'] = true;
+$heroJson['variants']['plain']['hidden'] = true;
+$heroFull['block.json'] = (string) json_encode( $heroJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n";
 $headerLine = ownFilesOf( $features. '/Basis/blocks/header-line' );
 $launch = ownFilesOf( $features. '/Countdown/blocks/countdown-launch' );
 
@@ -206,6 +213,8 @@ check( 'a block the working theme has not is 404 with the code theme-lab_take_bl
 [ $status, $body ] = ownCall( $appData, 'pool-copy', [ 'block' => 'seed-hero', 'stamp' => Theme::stamp( $appData ) ] );
 check( 'a block the pool has not is copied with no question: 200, the key, and nothing replaced', $status === 200 && ( $body['key'] ?? '' ) === 'seed-hero' && ( $body['replaced'] ?? null ) === false && ( $body['looks'] ?? null ) === [] );
 check( '...the own pool has every file of the block, byte for byte as the working theme has it, and nothing with a dot before it', ownFilesOf( $own. '/seed-hero' ) === $folder( 'seed-hero' ) && ownNames( $own ) === [ 'seed-hero' ] );
+$copied = (array) json_decode( (string) ( ownFilesOf( $own. '/seed-hero' )['block.json'] ?? '' ), true );
+check( '...the standard form and the hidden forms of block.json are in the copy: image-compact is the standard, block.tpl and plain are hidden', ( $copied['standard'] ?? null ) === 'image-compact' && ( $copied['hidden'] ?? null ) === true && ( $copied['variants']['plain']['hidden'] ?? null ) === true && array_key_exists( 'hidden', $copied['variants']['image-compact'] ?? [] ) === false );
 check( '...the working theme is as it was, and the block of the pool is no block of the project', $folder( 'seed-hero' ) !== [] && array_key_exists( 'seed-hero', \Nino\Blocks::all( $appData ) ) === true && ( \Nino\Blocks::all( $appData )['seed-hero']['origin'] ?? '' ) === 'theme' );
 [ , $list ] = ownCall( $appData, 'pool-list' );
 $row = array_values( array_filter( $list['blocks'], static fn( array $one ): bool => $one['source']['kind'] === 'pool' && $one['key'] === 'seed-hero' ) )[0] ?? [];
@@ -269,6 +278,7 @@ $made = ownFilesOf( $own. '/del-hero-2' );
 $json = (array) json_decode( (string) ( $made['block.json'] ?? '' ), true );
 check( 'a block of the pool is duplicated under the first free key - del-hero-2 - with the names of the request, 200', $status === 200 && ( $body['key'] ?? '' ) === 'del-hero-2' && ( $body['from'] ?? '' ) === 'del-hero' && ( $json['name'] ?? [] ) == [ 'en_US' => 'My hero', 'de_DE' => 'Mein Hero' ] );
 check( '...the source is the pool: this feature, its name and its version', ( $json['source'] ?? [] ) === [ 'theme' => 'theme-lab', 'name' => [ 'en_US' => 'Block pool', 'de_DE' => 'Blockpool' ], 'version' => $version ] && \Nino\Packages::sourceValid( $json['source'] ) === true );
+check( '...it keeps the standard form and the hidden forms of the original', ( $json['standard'] ?? null ) === 'image-compact' && ( $json['hidden'] ?? null ) === true && ( $json['variants']['plain']['hidden'] ?? null ) === true && array_key_exists( 'hidden', $json['variants']['image-compact'] ?? [] ) === false );
 $originalId = (string) ( \Nino\Blocks::validate( $appData, 'del-hero', Theme::blockParts( $heroFull ) )['id'] ?? '' );
 check( '...it has the files of the original and a root id of its own - the same in block.tpl and in each variant, and not the one of the original - and the original is as it was', array_keys( $made ) === array_keys( $heroFull )
 	&& array_keys( $ids( $made ) ) === [ 'block.tpl', 'variants/image-compact.tpl', 'variants/plain.tpl' ] && count( array_unique( $ids( $made ) ) ) === 1 && array_values( $ids( $made ) )[0] !== $originalId && array_values( $ids( $made ) )[0] !== ''
@@ -412,6 +422,8 @@ foreach( [ 'del-hero' => $heroFull, 'hero-launch' => $launch, 'seed-hero' => $he
 check( 'the kernel reads it back as the folder pool with every block of both pools: the delivered ones, the own ones, and the own one of a key that both have in place of the delivered one - the whole pool', is_array( $read ) === true
 	&& array_keys( array_filter( $read, static fn( string $path ): bool => str_starts_with( $path, 'del-header/' ), ARRAY_FILTER_USE_KEY ) ) === array_map( static fn( string $path ): string => 'del-header/'. $path, array_keys( $headerLine ) )
 	&& json_decode( $read['del-header/block.json'], true )['name']['en_US'] === 'Own header' && array_diff_key( $read, array_flip( array_filter( array_keys( $read ), static fn( string $path ): bool => str_starts_with( $path, 'del-header/' ) ) ) ) == $expect );
+$packed = is_array( $read ) === true ? (array) json_decode( (string) ( $read['del-hero/block.json'] ?? '' ), true ) : [];
+check( '...the standard form and the hidden forms of a block are in the file', ( $packed['standard'] ?? null ) === 'image-compact' && ( $packed['hidden'] ?? null ) === true && ( $packed['variants']['plain']['hidden'] ?? null ) === true && array_key_exists( 'hidden', $packed['variants']['image-compact'] ?? [] ) === false );
 $off = \Nino\Blocks::validate( $appData, 'hero-launch', Theme::blockParts( $launch ) );
 check( 'a block that needs a feature that is off - the countdown - is valid to the kernel with that feature in missing, and it is in the file all the same: no instance with a feature off loses it', is_array( $off ) === true && ( $off['missing'] ?? [] ) === [ 'countdown' ]
 	&& is_array( $read ) === true && isset( $read['hero-launch/block.tpl'] ) === true );

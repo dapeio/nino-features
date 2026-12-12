@@ -152,6 +152,13 @@ ninoUser( $appData, 'maker@example.com', [ ThemeLab::PERM ] );
 
 // The blocks the pool has: the own ones in the data of the project, the delivered ones in the folder of the feature. The key both is in both, and the own one is the one that counts
 $heroFull = poolFilesOf( $features. '/Basis/blocks/hero-full' );
+
+// The block of the pool that has a standard form and hidden forms: image-compact is the standard, block.tpl and plain are left out of the choice of a page
+$heroJson = (array) json_decode( $heroFull['block.json'], true );
+$heroJson['standard'] = 'image-compact';
+$heroJson['hidden'] = true;
+$heroJson['variants']['plain']['hidden'] = true;
+$heroFull['block.json'] = (string) json_encode( $heroJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n";
 $headerLine = poolFilesOf( $features. '/Basis/blocks/header-line' );
 $launch = poolFilesOf( $features. '/Countdown/blocks/countdown-launch' );
 $brokenBlock = [ 'block.json' => $heroFull['block.json'], 'block.tpl' => "[section-wrap]\n[/section-wrap]", 'text/en_US.json' => $heroFull['text/en_US.json'], 'text/de_DE.json' => $heroFull['text/de_DE.json'] ];
@@ -381,8 +388,30 @@ foreach( [ 'en_US', 'de_DE' ] as $locale ) {
 
 	$forms = $formsOf( $locale, 'pool', 'look-header' );
 	check( 'the list gives a block of the pool every form it has, in the order of block.json - block.tpl first, with the key \'\' - and the label of each in the language of the session: '. $locale,
-		$forms !== null && $forms['keys'] === $classicKeys && $forms['labels'] === $classicWords[$locale] && array_unique( $forms['shape'], SORT_REGULAR ) === [ [ 'key', 'label' ] ] );
+		$forms !== null && $forms['keys'] === $classicKeys && $forms['labels'] === $classicWords[$locale] && array_unique( $forms['shape'], SORT_REGULAR ) === [ [ 'key', 'label', 'standard', 'hidden' ] ] );
 }
+
+// What block.json says of the standard form and of the hidden forms is in the list for each form: the pool lists a hidden form all the same (it is no choice of a page, and still a picture of the pool)
+$flagsOf = static function( string $source, string $block ) use ( &$appData ): array {
+
+	[ , $answer ] = poolCall( $appData, 'pool-list' );
+
+	foreach( $answer['blocks'] ?? [] as $row )
+		if( $row['source']['key'] === $source && $row['key'] === $block )
+			return array_column( (array) ( $row['forms'] ?? [] ), null, 'key' );
+
+	return [];
+};
+$flags = $flagsOf( 'pool', 'mine-hero' );
+check( 'a block of the pool with a standard form and hidden forms says it for each form: image-compact is the standard, block.tpl and plain are hidden, and all three are listed',
+	array_keys( $flags ) === [ '', 'image-compact', 'plain' ] && array_column( $flags, 'standard' ) === [ false, true, false ] && array_column( $flags, 'hidden' ) === [ true, false, true ] );
+$flags = $flagsOf( 'second', 'mine-hero' );
+check( '...a block of a theme says it the same way: image-compact is the standard form, block.tpl and plain are hidden', array_keys( $flags ) === [ '', 'image-compact', 'plain' ] && array_column( $flags, 'standard' ) === [ false, true, false ] && array_column( $flags, 'hidden' ) === [ true, false, true ] );
+$flags = $flagsOf( 'pool', 'look-header' );
+check( '...and a block that has none of the two keys has block.tpl as its standard form and no hidden form',
+	array_column( $flags, 'standard', 'key' ) === array_replace( array_fill_keys( $classicKeys, false ), [ '' => true ] ) && in_array( true, array_column( $flags, 'hidden' ), true ) === false );
+$flags = $flagsOf( 'pool', 'bad-one' );
+check( '...a block the kernel refuses has the one form block.tpl, which is the standard form and not hidden', array_keys( $flags ) === [ '' ] && $flags['']['standard'] === true && $flags['']['hidden'] === false );
 
 $heroWords = [ 'en_US' => [ 'Full height', 'Compact', 'No picture' ], 'de_DE' => [ 'Volle Höhe', 'Kompakt', 'Ohne Bild' ] ];
 
@@ -626,11 +655,15 @@ check( '...the source is in block.json: this feature, the name of the pool and t
 check( '...it is soft: no state of the theme is saved, and the answer names the source and the block, and the looks the block names that the working theme has not - a block with no parts has none to fetch', \Nino\Modules\Theme\States::ids( $appData ) === $idsBefore && ( $taken['taken']['block'] ?? '' ) === 'mine-hero'
 	&& ( $taken['taken']['source']['key'] ?? '' ) === 'pool' && ( $taken['taken']['source']['name'] ?? '' ) === 'Blockpool' && array_filter( (array) $taken['looks'], static fn( array $one ): bool => $one['fetch'] === true ) === [] );
 check( '...the pool is as it was: a copy is a copy', poolFilesOf( $dir. '/private/data/theme-lab/pool/mine-hero' ) === $heroFull );
+check( '...the standard form and the hidden forms are in the block.json of the copy as the pool has them, and the kernel reads them so', ( $copyJson['standard'] ?? null ) === 'image-compact' && ( $copyJson['hidden'] ?? null ) === true && ( $copyJson['variants']['plain']['hidden'] ?? null ) === true && array_key_exists( 'hidden', $copyJson['variants']['image-compact'] ) === false
+	&& ( \Nino\Blocks::all( $appData )['mine-hero']['standard'] ?? null ) === 'image-compact' && ( \Nino\Blocks::all( $appData )['mine-hero']['hidden'] ?? null ) === true && ( \Nino\Blocks::all( $appData )['mine-hero']['variants']['plain']['hidden'] ?? null ) === true );
 
 [ , $second ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'mine-hero', 'stamp' => Theme::stamp( $appData ) ] );
 [ , $fromTheme ] = poolCall( $appData, 'pool-take', [ 'kind' => 'own', 'key' => 'second', 'block' => 'mine-hero', 'stamp' => Theme::stamp( $appData ) ] );
 check( 'the same key a second time is taken as mine-hero-2 and from a theme as mine-hero-3: the working theme has the three, the key the first one has stays', ( $second['as'] ?? '' ) === 'mine-hero-2' && ( $fromTheme['as'] ?? '' ) === 'mine-hero-3' && $folder( 'mine-hero-2' ) !== [] && $folder( 'mine-hero-3' ) !== []
 	&& ( $folder( 'mine-hero' )['blocks/mine-hero/block.tpl'] ?? '' ) === $heroFull['block.tpl'] );
+$fromThemeJson = (array) json_decode( (string) ( $folder( 'mine-hero-3' )['blocks/mine-hero-3/block.json'] ?? '' ), true );
+check( '...a block taken from a theme has the standard form and the hidden forms of that theme\'s block.json too', ( $fromThemeJson['standard'] ?? null ) === 'image-compact' && ( $fromThemeJson['hidden'] ?? null ) === true && ( $fromThemeJson['variants']['plain']['hidden'] ?? null ) === true );
 
 [ , $both ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'both', 'stamp' => Theme::stamp( $appData ) ] );
 $bothJson = (array) json_decode( (string) ( $folder( 'both' )['blocks/both/block.json'] ?? '' ), true );

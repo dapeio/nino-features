@@ -556,6 +556,7 @@ return [
 	'[[/_admin/theme-lab/pool/forms/one]]'	=> '1 Form',
 	'[[/_admin/theme-lab/pool/col/forms]]'	=> 'Formen',
 	'[[/_admin/theme-lab/pool/form/base]]'	=> 'Grundform',
+	'[[/_admin/theme-lab/pool/form/hidden]]'	=> 'Ausgeblendet',
 	'[[/_admin/theme-lab/pool/tile/title]]'	=> '%s · %s',
 	'[[/_admin/theme-lab/pool/imported]]'	=> 'Importiert',
 	'[[/_admin/theme-lab/pool/about]]'	=> '%s: %s',

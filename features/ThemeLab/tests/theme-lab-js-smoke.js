@@ -5486,7 +5486,9 @@ const poolWorld = function( data ) {
 
 	check( 'three shapes - large tiles, small tiles and the table - and the large tiles are the one that is shown', shapes.map( function( one ) { return one.getAttribute('aria-label') } ).join() === [ T('pool/view/3'), T('pool/view/4'), T('pool/view/table') ].join() && String( grid().className ).split(' ').indexOf('nino-admin-tiles--3') !== -1 );
 	fire( shapes[1], 'click' );
-	check( 'the small tiles have the bar over the foot of the picture, the large ones under it', String( grid().className ).split(' ').indexOf('nino-admin-tiles--4') !== -1 && findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 && n.parentNode !== null && String( n.parentNode.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } ).length === 1 );
+	check( 'the small tiles have the bar after the picture, a child of the tile and no part of the picture, so that it covers none of it', String( grid().className ).split(' ').indexOf('nino-admin-tiles--4') !== -1 && findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 && n.parentNode === tileOf( w, 'own|stock', 'hero-a' ) } ).length === 1
+		&& findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 && findAll( n, function( m ) { return String( m.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 } ).length === 0 } ).length === 1
+		&& tileOf( w, 'own|stock', 'hero-a' ).children.length === 2 && tileOf( w, 'own|stock', 'hero-a' ).children[1] === findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 } )[0] );
 	fire( shapes[0], 'click' );
 	check( '...and in the large tiles the bar is a child of the tile and no part of the picture', findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 && n.parentNode === tileOf( w, 'own|stock', 'hero-a' ) } ).length === 1 );
 	fire( shapes[2], 'click' );
@@ -5697,7 +5699,7 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	// A block that is imported says Imported on every form of it, and in the table; a block has a tile for each of its forms
 	const data = POOL();
 
-	data.blocks[2].forms = [ { key : '', label : 'Hero A' }, { key : 'wide', label : 'Wide' }, { key : 'dark', label : 'Dark' } ];
+	data.blocks[2].forms = [ { key : '', label : 'Hero A', standard : true, hidden : false }, { key : 'wide', label : 'Wide', standard : false, hidden : true }, { key : 'dark', label : 'Dark', standard : false, hidden : false } ];
 	data.blocks[2].variants = 2;
 
 	const w = poolWorld( data );
@@ -5705,6 +5707,10 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	w.h.ui.say = function() {};
 	check( 'a block with three forms has three tiles - one for each form, each with its own key made of the source, the block and the form - and every tile has its own button', [ '', 'wide', 'dark' ].every( function( form ) { return tileOf( w, 'own|stock', 'hero-a', form ) !== undefined && takeIn( tileOf( w, 'own|stock', 'hero-a', form ) ) !== undefined } ) );
 	check( '...a tile says its form: the name of the block and the label of the form, and the form that is block.tpl says Base form', text( tileOf( w, 'own|stock', 'hero-a', 'wide' ) ).indexOf( w.h.ui.format( T('pool/tile/title'), 'Hero A', 'Wide' ) ) !== -1 && text( tileOf( w, 'own|stock', 'hero-a', '' ) ).indexOf( w.h.ui.format( T('pool/tile/title'), 'Hero A', 'Hero A' ) ) === -1 && text( tileOf( w, 'own|stock', 'hero-a', '' ) ).indexOf( w.h.ui.format( T('pool/tile/title'), 'Hero A', T('pool/form/base') ) ) !== -1 );
+	const hiddenMark = function( tile ) { return findAll( tile, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-hidden') !== -1 } ) };
+	check( 'a form that block.json hides is listed all the same, with the mark Hidden in the bar of its tile - and the forms that are not hidden have none', tileOf( w, 'own|stock', 'hero-a', 'wide' ) !== undefined && hiddenMark( tileOf( w, 'own|stock', 'hero-a', 'wide' ) ).length === 1
+		&& hiddenMark( tileOf( w, 'own|stock', 'hero-a', 'wide' ) )[0].textContent === T('pool/form/hidden') && hiddenMark( tileOf( w, 'own|stock', 'hero-a', 'wide' ) )[0].parentNode === findAll( tileOf( w, 'own|stock', 'hero-a', 'wide' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 } )[0]
+		&& hiddenMark( tileOf( w, 'own|stock', 'hero-a', '' ) ).length === 0 && hiddenMark( tileOf( w, 'own|stock', 'hero-a', 'dark' ) ).length === 0 );
 	w.requests.length = 0;
 	w.see( [ findAll( tileOf( w, 'own|stock', 'hero-a', 'wide' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] ] );
 	check( 'the picture of a form is asked for with the key of the form as the variant, and the one of block.tpl with an empty one', w.requests.length === 1 && w.requests[0].payload.variant === 'wide' && w.requests[0].payload.block === 'hero-a' && w.requests[0].payload.token === '' );
@@ -6368,8 +6374,8 @@ const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n
 	check( 'the ids of the two windows are told apart: not one is in both, and the ones of each have the prefix of its pool', blocks.length > 0 && looks.length > 0 && looks.every( function( id ) { return blocks.indexOf( id ) === -1 } )
 		&& looks.every( function( id ) { return id.indexOf('theme-lab-looks-') === 0 } ) && blocks.every( function( id ) { return id.indexOf('theme-lab-pool-') === 0 } ) );
 	check( '...no id is in a window twice', new Set( blocks ).size === blocks.length && new Set( looks ).size === looks.length );
-	check( 'the look pool starts in the small tiles: four to a row, the bar over the picture', w.h.admin['theme-lab'].lookpool.state.view === '4' && findAll( looksIn( w ), function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles--4') !== -1 } ).length === 1
-		&& findAll( looksTile( w, 'button-soft' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 && n.parentNode !== null && String( n.parentNode.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } ).length === 1 );
+	check( 'the look pool starts in the small tiles: four to a row, the bar after the picture, in the tile and not in the picture', w.h.admin['theme-lab'].lookpool.state.view === '4' && findAll( looksIn( w ), function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles--4') !== -1 } ).length === 1
+		&& findAll( looksTile( w, 'button-soft' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 && n.parentNode === looksTile( w, 'button-soft' ) } ).length === 1 );
 }
 
 {

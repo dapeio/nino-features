@@ -948,7 +948,7 @@ namespace Nino\Modules {
 		 *	@return 	array											'problem' => null, or source (there is no such theme) or a fault of the folder; 'source' => [ 'kind', 'key', 'version', 'name' ]; 'more' => how many blocks are left out of the
 		 *																list (it has at most SOURCE_BLOCKS); 'blocks' => [ [ 'key', 'name', 'description' => text or locale => text, 'category', 'side' => page, header or footer, 'form' => the label of block.tpl as the kernel
 		 *																reads it, locale => text, [] where it has none (and for a block the kernel refuses), 'variants' => name => the label as the
-		 *																source writes it, 'looks' => component => [ look, ... ], 'pictures' => [ slot, ... ], 'reason' => '' or what the kernel refuses of the block ], ... ] by key
+		 *																source writes it, 'standard' => the name of the standard form, '' for block.tpl (and for a block the kernel refuses), 'hidden' => the keys of the hidden forms, '' for block.tpl ([] for a block the kernel refuses), 'looks' => component => [ look, ... ], 'pictures' => [ slot, ... ], 'reason' => '' or what the kernel refuses of the block ], ... ] by key
 		 */
 		public static function sourceBlocks( array &$appData, string $kind, string $key ): array {
 
@@ -990,6 +990,13 @@ namespace Nino\Modules {
 				foreach( is_array( $json['variants'] ?? null ) === true ? $json['variants'] : [] as $name => $entry )
 					$variants[(string) $name] = is_array( $entry ) === true ? ( $entry['label'] ?? '' ) : '';
 
+				// The keys of the forms the block leaves out of the choice of a page: '' for block.tpl and the name of each variant
+				$hidden = is_array( $read ) === true && ( $read['hidden'] ?? false ) === true ? [ '' ] : [];
+
+				foreach( is_array( $read ) === true ? (array) ( $read['variants'] ?? [] ) : [] as $name => $one )
+					if( ( $one['hidden'] ?? false ) === true )
+						$hidden[] = (string) $name;
+
 				$pictures = array_map( static fn( string $file ): string => (string) preg_replace( '#\.[a-z]+$#D', '', $file ), array_keys( $parts['pictures'] ) );
 				sort( $pictures );
 
@@ -1001,6 +1008,8 @@ namespace Nino\Modules {
 					'side'				=> is_array( $read ) === true && in_array( $read['side'] ?? '', [ 'page', 'header', 'footer' ], true ) === true ? (string) $read['side'] : ( in_array( $category, [ 'header', 'footer' ], true ) === true ? $category : 'page' ),
 					'form'				=> is_array( $read ) === true && is_array( $read['form'] ?? null ) === true ? $read['form'] : [],
 					'variants'		=> $variants,
+					'standard'		=> is_array( $read ) === true ? (string) ( $read['standard'] ?? '' ) : '',
+					'hidden'			=> $hidden,
 					'looks'				=> $looks,
 					'pictures'		=> $pictures,
 					'reason'			=> is_string( $read ) === true ? $read : '',

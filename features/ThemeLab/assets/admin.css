@@ -533,10 +533,6 @@
 	pointer-events: none;
 }
 
-.theme-lab-pool-lightbox .theme-lab-pool-picture > .theme-lab-pool-bar {
-	pointer-events: auto;
-}
-
 .theme-lab-pool-lightbox .theme-lab-pool-frame {
 	position: absolute;
 	border: 0;
@@ -647,14 +643,13 @@
 	padding-left: var(--nino-admin-space-4);
 }
 
-/* The shape 4: the bar lies over the foot of the picture, on a ground that the page behind it cannot take the text from */
-.theme-lab-pool-lightbox .theme-lab-pool-tile--over .theme-lab-pool-picture > .theme-lab-pool-bar {
-	position: absolute;
-	inset: auto 0 0 0;
-	z-index: 1;
-	padding: var(--nino-admin-space-1) var(--nino-admin-space-2);
-	background: var(--editor-bg-elevated);
-	border-top: 1px solid var(--editor-border);
+/* The small tiles are narrow: the title takes the width of the bar and the badge and the buttons wrap under it, inside the tile (measured at 1280, 1024 and 768 px) */
+.theme-lab-pool-lightbox .nino-admin-tiles--4 .theme-lab-pool-bar {
+	flex-wrap: wrap;
+}
+
+.theme-lab-pool-lightbox .nino-admin-tiles--4 .theme-lab-pool-text {
+	flex: 1 1 100%;
 }
 
 .theme-lab-pool-lightbox .theme-lab-pool-source {
