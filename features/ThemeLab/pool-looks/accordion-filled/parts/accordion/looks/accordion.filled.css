@@ -1,0 +1,2 @@
+/*	Accordion, filled: every entry is a surface, a tint of the ink, an open one as well as a closed one. The line, the corners and the space between the entries are values of tokens, in the part.json of the look	*/
+.accordion--look-filled .accordion-item { background: color-mix( in srgb, var(--brand-ink) 6%, transparent ); }

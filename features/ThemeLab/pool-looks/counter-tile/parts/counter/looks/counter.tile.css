@@ -1,0 +1,2 @@
+/*	Counter, tile: the number and its label on a surface of their own, a tint of the ink with the corners of the page and the middle space round them	*/
+.counter--look-tile { padding: var(--page-space-3); border-radius: var(--page-radius); background: color-mix( in srgb, var(--brand-ink) 6%, transparent ); }

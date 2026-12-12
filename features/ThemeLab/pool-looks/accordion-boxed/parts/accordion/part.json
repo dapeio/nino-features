@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"accordion": {
+			"boxed": {
+				"label": {
+					"de_DE": "Kästen",
+					"en_US": "Boxed"
+				},
+				"tokens": {
+					"accordion.gap": "0.75rem",
+					"accordion.radius": "0.75rem"
+				}
+			}
+		}
+	}
+}

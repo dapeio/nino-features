@@ -1,0 +1,18 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"accordion": {
+			"filled": {
+				"label": {
+					"de_DE": "Gefüllt",
+					"en_US": "Filled"
+				},
+				"tokens": {
+					"accordion.gap": "0.5rem",
+					"accordion.line": "0",
+					"accordion.radius": "0.5rem"
+				}
+			}
+		}
+	}
+}

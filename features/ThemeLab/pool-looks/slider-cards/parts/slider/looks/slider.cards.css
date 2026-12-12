@@ -1,0 +1,2 @@
+/*	Slider, cards: each slide is a card - a frame in the line colour on the ground itself, with no tint, and more room inside. The larger corners and the space between the cards are values of tokens, in the part.json of the look	*/
+.slider--look-cards .slide { padding: var(--page-space-4); border: var(--page-line) solid var(--brand-line); background: var(--brand-ground); }

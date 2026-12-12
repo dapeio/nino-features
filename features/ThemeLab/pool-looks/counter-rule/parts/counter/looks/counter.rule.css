@@ -1,0 +1,2 @@
+/*	Counter, rule: a bar in the accent at the start of the number and its label, three times the line of the page, with the middle space between the bar and the words	*/
+.counter--look-rule { padding-inline-start: var(--page-space-3); border-inline-start: calc( var(--page-line) * 3 ) solid var(--brand-accent); }

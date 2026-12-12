@@ -1,0 +1,5 @@
+/*	Tabs, boxed: each label is a box with a frame in the line colour and the corners of the page, the chosen one filled with a tint of the ink, and the fields stand in a box of their own with the middle space inside. The bar has no line under it, the space between the bar and the fields and between the fields is the token of the tabs, and the line is values in the part.json of the look	*/
+.tabs--look-boxed .tabs-bar { gap: var(--page-space-1); }
+.tabs--look-boxed .tabs-tab { border: var(--page-line) solid var(--brand-line); border-radius: var(--page-radius); }
+.tabs--look-boxed .tabs-tab.tabs-tab-is-selected { border-color: var(--brand-ink); background: color-mix( in srgb, var(--brand-ink) 15%, transparent ); }
+.tabs--look-boxed .tabs-panels { padding: var(--page-space-3); border: var(--page-line) solid var(--brand-line); border-radius: var(--page-radius); }

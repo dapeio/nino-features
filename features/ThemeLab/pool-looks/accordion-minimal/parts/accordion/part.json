@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"accordion": {
+			"minimal": {
+				"label": {
+					"de_DE": "Nur Linien",
+					"en_US": "Rules only"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,2 @@
+/*	Icon, tint: the picture on a pale surface, a share of the accent, with the corners of the page and the middle space round it, so that the size of the token stays the size of the picture and the surface grows around it. As the standard look of icon this reaches the arrows of a slider as well, which are icons	*/
+.icon--look-tint { box-sizing: content-box; padding: var(--page-space-2); border-radius: var(--page-radius); background: color-mix( in srgb, var(--brand-accent) 15%, transparent ); }

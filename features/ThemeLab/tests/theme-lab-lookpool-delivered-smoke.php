@@ -94,7 +94,7 @@ $pool = $feature. '/pool-looks';
 
 echo "A. The folder of the feature\n";
 
-check( 'the features of the lab are on, and so is Forms, whose component form two of the entries are of', array_diff( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'forms' ], array_keys( \Nino\Features::all( $appData ) ) ) === [] && array_intersect( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'forms' ], array_keys( $off ) ) === [] );
+check( 'the features of the lab are on, and so are the features whose components the entries are of: Forms, Tabs, Slider and Counter', array_diff( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'forms', 'tabs', 'slider', 'counter' ], array_keys( \Nino\Features::all( $appData ) ) ) === [] && array_intersect( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'forms', 'tabs', 'slider', 'counter' ], array_keys( $off ) ) === [] );
 check( 'the feature has no folder parts/ and no folder looks/ of its own: the kernel would read them as the part and the looks of the feature', is_dir( $feature. '/parts' ) === false && is_dir( $feature. '/looks' ) === false );
 
 $names = is_dir( $pool ) === true ? array_values( array_diff( (array) scandir( $pool ), [ '.', '..' ] ) ) : [];
@@ -227,6 +227,8 @@ echo "\nE. The values\n";
 
 // What each look says as a value of a token - the planned split of what a token says exactly or in its effect (a radius, a letter case, the padding at the sides) from what only css says
 $said = [
+	'accordion-boxed' => [ 'accordion.gap' => '0.75rem', 'accordion.radius' => '0.75rem' ],
+	'accordion-filled' => [ 'accordion.gap' => '0.5rem', 'accordion.line' => '0', 'accordion.radius' => '0.5rem' ],
 	'button-caps' => [ 'button.radius' => '0', 'button.transform' => 'uppercase' ],
 	'button-offset' => [ 'button.radius' => '0' ],
 	'button-pill' => [ 'button.radius' => '999px', 'button.space-inline' => '125%' ],
@@ -246,12 +248,15 @@ $said = [
 	'section-title-eyebrow' => [ 'section-title.colour' => 'accent', 'section-title.size' => '50%', 'section-title.size-l' => '45%', 'section-title.size-s' => '65%', 'section-title.size-xl' => '40%', 'section-title.tracking' => '0.12em', 'section-title.transform' => 'uppercase', 'section-title.weight' => '600' ],
 	'section-title-rule' => [ 'section-title.rule' => '0.125rem' ],
 	'section-wrap-slim' => [ 'section-wrap.space' => '40%' ],
+	'slider-cards' => [ 'slider.gap' => '150%', 'slider.radius' => '200%' ],
 	'social-plain' => [ 'social.size' => '85%' ],
+	'tabs-boxed' => [ 'tabs.line' => '0' ],
+	'tabs-pills' => [ 'tabs.line' => '0' ],
 ];
 
 check( 'the looks of values are the ones planned and say the values planned: no other look has a value', array_filter( array_map( static fn( array $look ): array => $look['tokens'], $looks ) ) === $said );
 check( 'the looks that stand on a ground are the ones planned, each on the ground planned: no other look has one', array_filter( array_map( static fn( array $look ): ?string => $look['ground'], $looks ) ) === [ 'section-col-feature' => 'primary', 'section-col-shadow' => 'base', 'section-col-tile' => 'tint', 'section-wrap-boxed' => 'tint', 'section-wrap-slim' => 'alt' ] );
-check( 'a look that has nothing left for its css has no css: the pill, the square button, the rounded gallery, the round image, the eyebrow and the slim band', array_keys( array_filter( $looks, static fn( array $look ): bool => $look['css'] === null ) ) === [ 'button-pill', 'button-square', 'gallery-rounded', 'image-round', 'section-title-eyebrow', 'section-wrap-slim' ] );
+check( 'a look that has nothing left for its css has no css: the pill, the square button, the boxed accordion, the rounded gallery, the round image, the eyebrow and the slim band', array_keys( array_filter( $looks, static fn( array $look ): bool => $look['css'] === null ) ) === [ 'accordion-boxed', 'button-pill', 'button-square', 'gallery-rounded', 'image-round', 'section-title-eyebrow', 'section-wrap-slim' ] );
 
 $files = Theme::current( $appData )['files'];
 $travelled = [];

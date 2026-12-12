@@ -1,0 +1,2 @@
+/*	Icon, square: the picture in a frame in the accent, with the corners of the page and the middle space round it, so that the size of the token stays the size of the picture and the frame grows around it. As the standard look of icon this reaches the arrows of a slider as well, which are icons	*/
+.icon--look-square { box-sizing: content-box; padding: var(--page-space-2); border: var(--page-line) solid var(--brand-accent); border-radius: var(--page-radius); }

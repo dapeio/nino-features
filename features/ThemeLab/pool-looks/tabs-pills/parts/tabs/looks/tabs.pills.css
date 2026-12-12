@@ -1,0 +1,8 @@
+/*	Tabs, pills: each label is a round surface, a tint of the ink, and the chosen one is filled with the ink; the bar has no line under it, the line of the token is a value in the part.json of the look. The roundness is a large multiple of the radius of the page, as tab.radius is no token of tabs	*/
+.tabs--look-pills .tabs-bar { gap: var(--page-space-1); }
+.tabs--look-pills .tabs-tab { border-radius: calc( var(--page-radius) * 100 ); background: color-mix( in srgb, var(--brand-ink) 8%, transparent ); }
+.tabs--look-pills .tabs-tab:hover { background: color-mix( in srgb, var(--brand-ink) 16%, transparent ); }
+.tabs--look-pills .tabs-tab.tabs-tab-is-selected { background: var(--brand-ink); color: var(--brand-ground); }
+/*	The ring of the focus lies inside the pill, as the bar rolls and cuts off what reaches out of it: in the ink on a pill of tint, in the ground on the chosen pill, which is filled with the ink and would hide a ring of the same colour, so that the arrow keys, which choose at once, show where they are	*/
+.tabs--look-pills .tabs-tab:focus-visible { outline-offset: calc( var(--page-line) * -3 ); }
+.tabs--look-pills .tabs-tab.tabs-tab-is-selected:focus-visible { outline-color: var(--brand-ground); }

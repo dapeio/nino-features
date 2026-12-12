@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"icon": {
+			"square": {
+				"label": {
+					"de_DE": "Quadrat",
+					"en_US": "Square"
+				}
+			}
+		}
+	}
+}

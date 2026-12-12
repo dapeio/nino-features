@@ -1,0 +1,16 @@
+{
+	"contract": "tabs@^1.0",
+	"looks": {
+		"tabs": {
+			"boxed": {
+				"label": {
+					"de_DE": "Kästen",
+					"en_US": "Boxed"
+				},
+				"tokens": {
+					"tabs.line": "0"
+				}
+			}
+		}
+	}
+}

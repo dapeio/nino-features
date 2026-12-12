@@ -1,0 +1,13 @@
+{
+	"contract": "counter@^1.0",
+	"looks": {
+		"counter": {
+			"rule": {
+				"label": {
+					"de_DE": "Linie",
+					"en_US": "Rule"
+				}
+			}
+		}
+	}
+}

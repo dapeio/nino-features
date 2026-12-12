@@ -1,0 +1,4 @@
+/*	Tabs, underlined: every label has a line of its own in the accent, set apart from the next, where the standard look has one line under the bar; the chosen label has the line twice as thick and the words in the ink, the others are quiet. The script sets the chosen one: before it runs, all labels stand with the thin line	*/
+.tabs--look-underline .tabs-bar { gap: var(--page-space-3); box-shadow: none; }
+.tabs--look-underline .tabs-tab { border-bottom-color: var(--brand-accent); border-radius: 0; color: var(--brand-ink-quiet); }
+.tabs--look-underline .tabs-tab.tabs-tab-is-selected { border-bottom-color: var(--brand-accent); box-shadow: inset 0 calc( var(--tabs-line) * -1 ) 0 var(--brand-accent); color: var(--brand-ink); }

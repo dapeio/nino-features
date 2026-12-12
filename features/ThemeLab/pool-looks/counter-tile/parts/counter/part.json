@@ -1,0 +1,13 @@
+{
+	"contract": "counter@^1.0",
+	"looks": {
+		"counter": {
+			"tile": {
+				"label": {
+					"de_DE": "Kachel",
+					"en_US": "Tile"
+				}
+			}
+		}
+	}
+}

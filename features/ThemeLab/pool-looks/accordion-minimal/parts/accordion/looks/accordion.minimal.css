@@ -1,0 +1,2 @@
+/*	Accordion, minimal: a rule above and below each entry and nothing at the sides, so that the entries are a list of lines. The rules are the line of the token and lie over each other as in the standard part	*/
+.accordion--look-minimal .accordion-item { border-inline: 0; }

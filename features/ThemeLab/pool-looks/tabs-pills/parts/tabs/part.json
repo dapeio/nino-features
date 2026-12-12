@@ -1,0 +1,16 @@
+{
+	"contract": "tabs@^1.0",
+	"looks": {
+		"tabs": {
+			"pills": {
+				"label": {
+					"de_DE": "Pillen",
+					"en_US": "Pills"
+				},
+				"tokens": {
+					"tabs.line": "0"
+				}
+			}
+		}
+	}
+}

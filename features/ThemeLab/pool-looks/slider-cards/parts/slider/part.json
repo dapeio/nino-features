@@ -1,0 +1,17 @@
+{
+	"contract": "slider@^1.0",
+	"looks": {
+		"slider": {
+			"cards": {
+				"label": {
+					"de_DE": "Karten",
+					"en_US": "Cards"
+				},
+				"tokens": {
+					"slider.gap": "150%",
+					"slider.radius": "200%"
+				}
+			}
+		}
+	}
+}
